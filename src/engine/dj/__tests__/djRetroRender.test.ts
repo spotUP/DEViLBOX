@@ -5,6 +5,9 @@
  * Before: the render worker threw "Retro platform formats not yet supported in DJ renderer" for every retro file.
  * PT3 -> aylet (Bulba player in the .ay wrapper, one lock-step solo instance per AY channel); KSS -> game-music-emu;
  * SC68 -> sc68 (mix only: Sc68.wasm has no per-voice tap).
+ *
+ * DJR-retro uncovered: SNDH, SAP, MDX and PMD threw "not yet rendered" although psgplay, ASAP, mdxmini and pmdmini
+ * play them in the tracker. Now each renders on that engine (PMD mix only: pmdmini has no mute).
  */
 import { describe, it, expect, beforeAll } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -34,6 +37,9 @@ describe('a retro platform song renders for the DJ deck', () => {
   it.each([
     ['pt3', 'D-Juice_-_Plaintive__1999_.pt3'],
     ['kss', 'gradius 2.kss'],
+    ['sndh/2spaces', 'wizards.snd'],
+    ['sap', 'chop suey.sap'],
+    ['mdx', '1943kaia.mdx'],
   ])('%s/%s: one scope and one stem per voice, voices carry signal', async (dir, name) => {
     const r = await renderWithRetro(song(dir, name), name, 0, () => {}, SECONDS, true);
     expect(r.left.length).toBeGreaterThan(r.sampleRate * 5);
@@ -53,7 +59,14 @@ describe('a retro platform song renders for the DJ deck', () => {
     expect(peak(r.left)).toBeGreaterThan(0.01);
   });
 
+  it('pmd: the mix renders on pmdmini', async () => {
+    const name = 'ah01.m';
+    const r = await renderWithRetro(song('pmd', name), name, 0, () => {}, SECONDS, true);
+    expect(r.left.length).toBeGreaterThan(r.sampleRate * 5);
+    expect(peak(r.left)).toBeGreaterThan(0.01);
+  });
+
   it('a retro format with no engine wired says so by name', async () => {
-    await expect(renderWithRetro(new ArrayBuffer(16), 'tune.rmt', 0, () => {}, SECONDS, true)).rejects.toThrow(/\.rmt .*not yet rendered/);
+    await expect(renderWithRetro(new ArrayBuffer(16), 'tune.mgs', 0, () => {}, SECONDS, true)).rejects.toThrow(/\.mgs .*not yet rendered/);
   });
 });

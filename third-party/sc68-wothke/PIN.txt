@@ -1,0 +1,2 @@
+https://github.com/wothke/sc68-2.2.1 @ 21979695a9ab17dc8689adabf69c0a09ccbc12de (master, 2026-11-28), vendored via git archive
+Removed after archive: emscripten/htdocs/backend_sc68.js (upstream's prebuilt emscripten output; our build is sc68-wasm/).

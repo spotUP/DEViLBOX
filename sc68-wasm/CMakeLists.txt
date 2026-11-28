@@ -4,7 +4,8 @@ project(sc68_wasm C)
 set(CMAKE_C_STANDARD 99)
 
 # SC68 source root (wothke's Emscripten-ready port)
-set(SC68_SRC /tmp/sc68-wothke)
+# Vendored pin: see third-party/sc68-wothke/PIN.txt
+set(SC68_SRC ${CMAKE_SOURCE_DIR}/../third-party/sc68-wothke)
 
 # --- Source files (matching wothke's makeEmscripten.sh) ---
 
@@ -99,7 +100,7 @@ set_target_properties(sc68_wasm PROPERTIES
         -s MODULARIZE=1 \
         -s EXPORT_NAME='createSc68' \
         -s EXPORTED_FUNCTIONS='[\"_malloc\",\"_free\",\"_sc68_wasm_init\",\"_sc68_wasm_render\",\"_sc68_wasm_stop\",\"_sc68_wasm_set_channel_gain\"]' \
-        -s EXPORTED_RUNTIME_METHODS='[\"ccall\",\"cwrap\"]' \
+        -s EXPORTED_RUNTIME_METHODS='[\"ccall\",\"cwrap\",\"HEAPU8\",\"HEAPF32\"]' \
         -s ALLOW_MEMORY_GROWTH=1 \
         -s INITIAL_MEMORY=16777216 \
         --no-entry \

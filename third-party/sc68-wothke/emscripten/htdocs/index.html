@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8" />
+<!--
+ jack-in-the-box: HTML5 Audio/JavaScript port of sc68.
+
+ (C) Juergen Wothke
+
+ Original C code of "sc68" (see http://sc68.atari.org/).
+ Copyright (C) Benjamin Gerard (original licensing applies)
+
+ Credits: The visualization used on this page was strongly "inspired" by this demo:
+ http://html5-demos.appspot.com/static/webaudio/createMediaSourceElement.html
+
+ LICENSE
+ 
+ This library is free software; you can redistribute it and/or modify it
+ under the terms of the GNU General Public License as published by
+ the Free Software Foundation; either version 2.1 of the License, or (at
+ your option) any later version. This library is distributed in the hope
+ that it will be useful, but WITHOUT ANY WARRANTY; without even the implied
+ warranty of MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+ GNU General Public License for more details.
+ 
+ You should have received a copy of the GNU General Public
+ License along with this library; if not, write to the Free Software
+ Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301 USA
+-->
+<meta http-equiv="X-UA-Compatible" content="chrome=1" />
+<title>jack-in-the-box - the sc68 music player for the Web</title>
+
+<meta name="description" content="Experimental JavaScript version of sc68">
+<meta name="author" content="Juergen Wothke">
+<meta name="keywords" content="Web Audio API, HTML5, JavaScript, Atari music">
+
+<link href="stdlib/font.css" rel="stylesheet" type="text/css">
+<link href="stdlib/common.css" rel="stylesheet" type="text/css">
+<link href="add_on.css" rel="stylesheet" type="text/css">
+
+<link rel="image_src" href="screenshot.gif" />
+<meta property="og:image" content="http://www.wothke.ch/webaudio68/screenshot.gif" />
+
+<link rel="icon" href="favicon.ico" type="image/x-icon">
+<link rel="shortcut icon" type="image/x-icon" href="favicon.ico" />
+<link type="image/x-icon" href="favicon.ico" />
+
+<script type="text/javascript" src="stdlib/jquery1.11.min.js"></script>
+<script type="text/javascript" src="stdlib/jquery.details.min.js"></script>
+<script type="text/javascript" src="stdlib/scriptprocessor_player.min.js"></script>
+
+<script>window.openDetails=false;</script>
+<script type="text/javascript" src="stdlib/mini_display.js"></script>
+<script type="text/javascript" src="stdlib/mini_controls.js"></script>
+
+<script type="text/javascript" src="backend_sc68.js"></script>
+<script>
+var playerControls;
+var	songDisplay;
+	
+// configure what music infos to display in SongDisplay
+SC68DisplayAccessor = (function(){ var $this = function (doGetSongInfo) {
+		$this.base.call(this, doGetSongInfo);
+	}; 
+	extend(DisplayAccessor, $this, {
+		getDisplayTitle: function() 	{ return "jack-in-the-box";},
+		getDisplaySubtitle: function() 	{ return "more music nostalgia..";},
+		getDisplayLine1: function() { return this.getSongInfo().title;},
+		getDisplayLine2: function() { return this.getSongInfo().author;},
+		getDisplayLine3: function() { return this.getSongInfo().hwname;}
+	});	return $this; })();
+		
+// link player events to "controls" and "display"
+function doOnTrackEnd(){
+	if (playerControls) playerControls.playNextSong();  
+}
+function doOnTrackReadyToPlay(){ 	
+	ScriptNodePlayer.getInstance().play();
+	songDisplay.redrawSongInfo();
+}
+function doOnPlayerReady() {
+	if (playerControls) playerControls.playNextSong();
+}
+function doOnUpdate(){} // unused
+
+function init() {
+	// --------------------------- SC68 music player -----------------------
+	var basePath= '';		// not needed here
+	ScriptNodePlayer.createInstance(new SC68BackendAdapter(), basePath, [], true, doOnPlayerReady,
+										doOnTrackReadyToPlay, doOnTrackEnd, doOnUpdate);
+		
+	// --------------------------- UI - basic player controls --------------
+	var songs = [
+		'music/Credits (Nostagic-O-Demo).sc68',
+		'music/Undead Psychosomatic Sound (unreleased) Demo.sc68;6',
+		'music/Xenon.sc68',
+		'music/Shadow Of The Beast.sc68',
+		'music/Time Machine.sc68',
+		'music/Speedball.sc68',
+		'music/Aprentice Title.sc68',
+		'music/SilkWorm.sc68',
+		'music/quiksilv.snd;3',
+		'music/Gyroscope Bug.sc68',
+		'music/Unreal.sc68',
+		'music/Crazy Comets.sc68',
+		'music/Dyter.sc68',
+		'music/Gold Runner.sc68',
+		'music/Conspiracy - Cracktro.sc68',
+		'music/RSI.sc68',
+		'music/About-Intro.sc68',
+		'music/Zoolook.sc68',
+		'music/Xenon II.sc68',
+		'music/Martin Galway Remix.sc68',
+		'music/Battle Valley.sc68',
+		'music/Big Demo Digital Department.sc68',
+		'music/dual crew.sc68',
+		'music/fairlight.sc68',
+		'music/faster than light.sc68',
+		'music/Golden Axe.sc68',
+		'music/Rings Of Medusa.sc68',
+		'music/burn\'n burn.sc68',
+		'music/3 ziphoid-think twice.sc68',
+		'music/auf wiedersehen monty (adaptation).sc68',
+		'music/comic bakery (jam cracker adaptation).sc68',
+		'music/flimbo\'s quest.sc68',
+		'music/last v8.sc68',
+		'music/menace.sc68',
+		'music/noisy pillars (adaptation).sc68',
+	];
+	playerControls= new BasicPlayerControls(songs, true, false,
+				(function(someSong) {
+					var arr= someSong.split(";");	
+					if (arr.length >1) someSong= arr[0];
+					var track= arr.length>1?parseInt(arr[1]):0;		
+					var options= {};
+					options.track= track;
+					
+					return [someSong, options];
+				})
+			);
+
+	// limit rendering to 50% of the available time (sc68 seems to be fast enough)
+	songDisplay= new SongDisplay(new SC68DisplayAccessor((function(){return playerControls.getSongInfo();})), 
+								"colors.jpg", 0, 0.5, (function(){playerControls.animate()}));
+
+	playerControls.playNextSong();
+}
+</script>
+<script type="text/javascript" src="stdlib/analytics.js"></script>
+</head>
+
+<body onload="init();">
+<div class="tooltip" id="tooltip" alt= "If you like my work and you'd like to see more of it in the future, please join the sponsors and make a contribution. Thank you!"></div>
+<div id="photon" class="photon">
+<span>sponsored by</span> <a href="http://www.photonstorm.com/" target="_blank"><img src="PhotonStorm_med.gif"/></a>
+</div>
+
+<details>
+  <summary>What's this?</summary>
+  <div>
+  <p>jack-in-the-box: JavaScript/HTML5 version of <a href="http://sc68.atari.org/" target="_blank">sc68</a>. This program is dedicated to the father of the C64 :-) Realization of this project was made possible through the kind sponsoring of <a href="http://www.photonstorm.com/" target="_blank">Photon Storm</a>.</p>
+
+  <p>To play your own music files simply drag&amp;drop them onto the "Music folder" (one song file at a time).</p>
+
+  <p>2014 by Juergen Wothke  (The source code can be found <a target="_blank" href="https://github.com/wothke/">here</a>.)</p>
+ 
+  <p>Credits: Original sc68 by Benjamin Gerard. The sc68 JavaScript code was generated using <a href="https://github.com/kripken/emscripten/wiki" target="_blank">emscripten</a>.</p>
+
+  <p>Please use the below controls to navigate between the songs that you have dropped on the player:
+  <span id="controls"></span>
+ </div>
+</details>
+<aside></aside>
+<section>
+  <div id="logo">
+		<!-- in new Chrome the SHIT reflections disapear dependig on the canvas height.. what a fucking joke -->
+		<div id="moz-reflect-logo"><canvas  id="logoCanvas"  width="450" height="100"></canvas></div>	
+  </div>
+  
+  <div id="spectrum" >
+		<!-- use "hight" greater than 80 and the fucking reflection is gone.. FUCK YOU IDIOTS -->
+		<div id="moz-reflect-spectrum"><canvas id="spectrumCanvas" width="800" height="80"></canvas></div>
+  </div>
+  <div id="drop" class="drop"><img src="folder.gif" width=200 height=200/></div><!--see BasicPlayerControls-->
+</section>
+</body>
+</html>

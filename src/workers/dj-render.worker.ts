@@ -204,7 +204,7 @@ const RETRO_EXTENSIONS = new Set([
   'mgs', 'bgm',           // MSX MuSICA
   'mdx',                  // Sharp X68000
   'pdx',                  // X68000 PCM (companion)
-  'm', 'm2', 'mz',        // PC-98 PMD
+  'm', 'm2', 'mz', 'pmd', // PC-98 PMD
   'sap', 'tm8',           // Atari 8-bit
   'rmt',                  // Atari RMT
   'prg',                  // Commodore Plus/4
