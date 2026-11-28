@@ -68,6 +68,9 @@ run_step() {
 # check and the commit-to-test selection can use it.
 PUSH_REFS=""
 [ -t 0 ] || PUSH_REFS="$(cat)"
+# git notes refs (refs/notes/*) hold no source: drop them so their commits are
+# never type-checked as code (2026-11-28: a notes commit failed the gate, exit 254).
+PUSH_REFS="$(printf '%s\n' "$PUSH_REFS" | awk '$3 !~ /^refs\/notes\//' || true)"
 
 # Git leaves rejected refs (non-fast-forward, stale) and up-to-date refs out of
 # the list. Piped but empty means nothing will be pushed: there is nothing to
