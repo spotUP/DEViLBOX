@@ -78,6 +78,26 @@ ${PC_TRACKER_VOLUME_COLUMN.map((l) => `- ${l}`).join('\n')}
 - Speed versus tempo: in MOD and XM one command (Fxx) carries both, split at 20 hex. In S3M and IT they are two commands (A speed, T tempo) that both land in effTyp 15 after import.
 - Not applicable here: Amiga-specific and chip-specific formats (Furnace chips, private command blocks above 35) have their own topics.
 
+## Scratch command X (effTyp 33)
+
+The tracker view and the DJ decks play effect X as a scratch command (SCR-TRACKER): the row starts a scratch pattern on the song output, the same slot numbers as the DJ deck. X00 stops the running pattern. X1x is the DJ deck's fader rhythm and does nothing in the tracker view.
+In an XM, IT or S3M song (and every other note-number format) X1x and X2x stay FT2 extra fine portamento, so only X01 to X0F scratch there.
+MOD, XM, IT and S3M files cannot hold scratch commands: export drops them with one warning and never writes them as extra fine portamento.
+
+| Command | Pattern | Command | Pattern |
+|---|---|---|---|
+| X00 | stop | X09 | Scribble |
+| X01 | Baby Scratch | X0A | Tear |
+| X02 | Transformer | X0B | Uzi |
+| X03 | Flare | X0C | Twiddle |
+| X04 | Hydroplane | X0D | 8-Finger Crab |
+| X05 | Crab | X0E | 3-Click Flare |
+| X06 | Orbit | X0F | Laser |
+| X07 | Chirp | X20 | Phaser |
+| X08 | Stab | X21 | Tweak |
+| | | X22 | Drag |
+| | | X23 | Vibrato |
+
 ## Not verified
 
 - Parameter ranges are the editor's own description strings; they were not re-measured by ear.

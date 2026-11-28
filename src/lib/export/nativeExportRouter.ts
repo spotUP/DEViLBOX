@@ -411,7 +411,7 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
     run: async (s) => {
       const { exportWithOpenMPT } = await import('./OpenMPTExporter');
       const format = songIds(s).format.toLowerCase() as 'xm' | 'it' | 's3m';
-      return exportWithOpenMPT(s.patterns, s.instruments, s.songPositions, { format, moduleName: s.name, initialBPM: s.initialBPM, initialSpeed: s.initialSpeed });
+      return exportWithOpenMPT(s.patterns, s.instruments, s.songPositions, { format, moduleName: s.name, initialBPM: s.initialBPM, initialSpeed: s.initialSpeed, songFormat: s.format });
     } },
   // MODParser tags its layout 'mod'; any other layout on a 'MOD' song names a different format.
   { id: 'mod', matches: (s) => songIds(s).format === 'MOD' && (!songIds(s).layoutFormatId || songIds(s).layoutFormatId === 'mod'),

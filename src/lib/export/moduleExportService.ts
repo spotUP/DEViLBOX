@@ -35,6 +35,7 @@ export async function exportModuleFile(
     moduleName: song.name,
     initialBPM: song.initialBPM,
     initialSpeed: song.initialSpeed,
+    songFormat: song.format,
     ...options,
   });
 }

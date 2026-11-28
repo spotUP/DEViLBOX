@@ -11,6 +11,8 @@ import type { InstrumentConfig } from '@/types/instrument';
 import * as osl from '@lib/import/wasm/OpenMPTSoundlib';
 import type { SaveFormat, PatternCell } from '@lib/import/wasm/OpenMPTSoundlib';
 import { mapNoteToOpenMPT } from '@lib/import/wasm/OpenMPTConverter';
+import { songUsesAmigaPeriods } from '@/lib/amiga/periodNotes';
+import { isTrackerScratchCommand } from '@engine/dj/DJScratchEngine';
 
 export interface OpenMPTExportOptions {
   format: SaveFormat;
@@ -18,6 +20,8 @@ export interface OpenMPTExportOptions {
   channelLimit?: number;
   initialBPM?: number;
   initialSpeed?: number;
+  /** The song's format (TrackerSong.format): decides whether effect X is a scratch command or extra fine portamento. */
+  songFormat?: string;
 }
 
 export interface OpenMPTExportResult {
@@ -132,6 +136,10 @@ export async function exportWithOpenMPT(
 
     // Write pattern data. Cells are named by their song's own format.
     const cellFormat = patterns[0]?.importMetadata?.sourceFormat;
+    // Tracker scratch Xnn has no MOD/XM/IT/S3M command: dropped, never written as extra fine portamento (SCR-TRACKER P11.4).
+    const songFormat = options.songFormat ?? cellFormat;
+    const xmPeriods = songFormat ? !songUsesAmigaPeriods(songFormat) : false;
+    let droppedScratch = 0;
     for (let p = 0; p < patterns.length; p++) {
       const pat = patterns[p];
       const numRows = pat.length || 64;
@@ -147,7 +155,9 @@ export async function exportWithOpenMPT(
 
           const note = mapNoteToOpenMPT(cell.note, cellFormat);
           const { volcmd, volval } = mapVolumeToOpenMPT(cell.volume);
-          const fx = mapEffectToOpenMPT(cell.effTyp, cell.eff);
+          const scratch = cell.effTyp === 0x21 && isTrackerScratchCommand(cell.eff, xmPeriods);
+          if (scratch) droppedScratch++;
+          const fx = scratch ? { cmd: 0, param: 0 } : mapEffectToOpenMPT(cell.effTyp, cell.eff);
 
           if (note || cell.instrument || volcmd || fx.cmd) {
             const patCell: PatternCell = {
@@ -162,6 +172,10 @@ export async function exportWithOpenMPT(
           }
         }
       }
+    }
+
+    if (droppedScratch > 0) {
+      warnings.push(`${droppedScratch} scratch command(s) (effect X) dropped: ${format.toUpperCase()} cannot hold them.`);
     }
 
     // Write order list

@@ -12,6 +12,7 @@ import { isDubEffectTypeForDisplay } from '@/engine/dub/moveTable';
 import { getFT2EffectDescription } from '@/utils/ft2EffectDescriptions';
 import { TW_FX_BASE, TW_EFFECT_MEANINGS } from '@/lib/import/formats/tonyWilliamsEffectGlyphs';
 import { jxsDescribe } from '@/lib/import/formats/jxsEffectGlyphs';
+import { scratchEffectSlot, SCRATCH_PATTERNS } from '@/engine/dj/DJScratchEngine';
 
 export interface EffectCellDescription {
   /** Short command text as drawn in the grid, e.g. "D05". */
@@ -34,6 +35,15 @@ export function describeEffectCell(effTyp: number, eff: number): EffectCellDescr
 
   const jx = jxsDescribe(effTyp, eff);
   if (jx) return { command, ...jx };
+
+  // X (0x21): the tracker scratch command (SCR-TRACKER P11.3); X1x/X2x are extra fine portamento in note-number songs.
+  if (effTyp === 0x21) {
+    const slot = scratchEffectSlot(eff);
+    const porta = 'In an XM, IT or S3M song X1x and X2x are extra fine portamento instead; only X01 to X0F scratch there.';
+    if (slot === 'stop') return { command, name: 'Scratch: Stop', meaning: 'Stops the running scratch pattern.', value: 'None' };
+    if (slot) return { command, name: `Scratch: ${slot.name}`, meaning: `Plays the ${slot.name} scratch pattern on the song output, the same slot as the DJ deck. ${porta}`, value: `Slot ${SCRATCH_PATTERNS.indexOf(slot) + 1}` };
+    return { command, name: 'Extra Fine Portamento', meaning: `Pitch slide by quarter fine steps (X1x up, X2x down). In a DJ deck X1x sets the fader rhythm; the tracker view ignores it.`, value: `Speed ${eff & 0x0f}` };
+  }
 
   if (effTyp < 0x40 && !isDubEffectTypeForDisplay(effTyp)) {
     const d = getFT2EffectDescription(command);
