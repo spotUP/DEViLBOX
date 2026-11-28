@@ -20,6 +20,7 @@ import { useDrumPadStore } from '../../stores/useDrumPadStore';
 import { useTransportStore } from '../../stores/useTransportStore';
 import { useDJStore } from '../../stores/useDJStore';
 import { bpmSyncedEchoRate, getActiveBpm } from '../dub/DubActions';
+import { wakeMaster } from '@/engine/audio/masterIdle';
 import {
   beginDubTransient,
   setDubTransient,
@@ -256,6 +257,7 @@ export class DrumPadEngine {
   }
 
   startSiren(): () => void {
+    wakeMaster();
     return this.dubBus.startSiren();
   }
 
@@ -511,6 +513,7 @@ export class DrumPadEngine {
    * Trigger a pad with velocity
    */
   triggerPad(pad: DrumPad, velocity: number): void {
+    wakeMaster(); // pads feed the master chain: plug it in before the hit
     // Select sample: check velocity layers first, fall back to main sample
     let sampleBuffer = pad.sample?.audioBuffer ?? null;
     let layerLevelOffset = 0;

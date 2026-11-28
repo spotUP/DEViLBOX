@@ -9,6 +9,7 @@ import { createPortal } from 'react-dom';
 import { useThemeStore } from '@stores/useThemeStore';
 import { haptics } from '@/utils/haptics';
 import { subscribeToParamLiveValue } from '@/midi/performance/parameterRouter';
+import { wakeMaster } from '@engine/audio/masterIdle';
 
 interface KnobProps {
   // Core (both versions)
@@ -320,6 +321,7 @@ export const Knob: React.FC<KnobProps> = React.memo(({
 
   const handlePointerDown = useCallback((e: React.PointerEvent) => {
     if (disabled) return;
+    wakeMaster(); // a knob grabbed in a silent app: the master is in before the first value lands
     if (activePointerRef.current !== null) return; // second finger: ignore
     e.preventDefault();
 

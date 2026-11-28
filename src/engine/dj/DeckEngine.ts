@@ -12,6 +12,7 @@ import { TrackerReplayer, type TrackerSong } from '@/engine/TrackerReplayer';
 import { getToneEngine } from '@/engine/ToneEngine';
 import { getNativeAudioNode } from '@/utils/audio-context';
 import { tapWhileSounding, isSounding, subscribeSounding } from '@/engine/audio/signalPresence';
+import { IDLE_RECHECK_MS, wakeOnActions } from '@/engine/audio/masterIdle';
 import { useSettingsStore } from '@/stores/useSettingsStore';
 import { useDJStore } from '@/stores/useDJStore';
 import { ScratchPlayback, getPatternByName, type PatternStart } from './DJScratchEngine';
@@ -39,9 +40,6 @@ import type { DeckScratchSnapshot } from './scratch/scratchSnapshot';
 import { instrumentChannelUsage, instrumentNoteUsage } from '@/lib/song/instrumentChannelUsage';
 
 
-/** Past the signal gate's ~2 s hangover: a deck woken by a silent action unplugs again. */
-const IDLE_RECHECK_MS = 2500;
-
 /**
  * The deck actions that only read (get*, is*, has*) or tear down (dispose):
  * they never make sound, and the per-frame readers must not keep a deck
@@ -50,21 +48,6 @@ const IDLE_RECHECK_MS = 2500;
  */
 export function deckActionIsSilent(name: string): boolean {
   return /^(get|is|has)[A-Z]/.test(name) || name === 'dispose' || name === 'wake';
-}
-
-/** Route every sound-capable public method of a deck through deck.wake(). */
-function wakeOnEveryAction(deck: DeckEngine): void {
-  const proto = Object.getPrototypeOf(deck) as Record<string, unknown>;
-  for (const name of Object.getOwnPropertyNames(proto)) {
-    if (name === 'constructor' || name.startsWith('_') || deckActionIsSilent(name)) continue;
-    const desc = Object.getOwnPropertyDescriptor(proto, name);
-    if (!desc || typeof desc.value !== 'function') continue;
-    const action = desc.value as (...a: unknown[]) => unknown;
-    Object.defineProperty(deck, name, {
-      configurable: true, writable: true,
-      value: function (this: DeckEngine, ...args: unknown[]) { deck.wake(); return action.apply(this, args); },
-    });
-  }
 }
 
 export type PlaybackMode = 'tracker' | 'audio';
@@ -475,7 +458,7 @@ export class DeckEngine {
     // Kick off async worklet init (non-blocking)
     void this._initScratchBuffer();
 
-    wakeOnEveryAction(this);
+    wakeOnActions(this, () => this.wake(), (name) => !deckActionIsSilent(name));
     this._unsubIdle = subscribeSounding(() => this._unplugIfIdle());
   }
 
@@ -486,7 +469,7 @@ export class DeckEngine {
   // filters, Key Lock and limiter (an idle DJ view cost ~15 % of a core of
   // audio thread, measured 2026-10-12). A cut deck cannot make the sound
   // that would wake the signal gate, so the wake comes from intent: every
-  // action on the deck runs through wakeOnEveryAction, which plugs the deck
+  // action on the deck runs through wakeOnActions (engine/audio/masterIdle.ts), which plugs the deck
   // back in synchronously, before the action starts anything - the first
   // quantum it renders reaches the mixer, no added latency.
 

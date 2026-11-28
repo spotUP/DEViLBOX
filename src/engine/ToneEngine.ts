@@ -8,6 +8,7 @@ import { isWholeSongSynth } from './wholeSongSynths';
 import { installWorkletProfiler, installNodeCensus } from './audio/workletProfiler';
 import { installIdleGate } from './audio/idleGate';
 import { watchSignal, isSounding, subscribeSounding } from './audio/signalPresence';
+import { installMasterIdleUnplug, masterActionIsIntent, wakeMaster, wakeOnActions } from './audio/masterIdle';
 import { EngineGainDuck } from './engineGainDuck';
 import * as Tone from 'tone';
 import type { InstrumentConfig, EffectConfig } from '@typedefs/instrument';
@@ -622,6 +623,18 @@ export class ToneEngine {
 
     // The format engines report channel levels through ChannelMeterFeed.report().
     registerChannelMeterSink(this);
+
+    // A silent app takes the master out of the graph (~28 % of the audio
+    // thread idle); every action that can make sound plugs it back first
+    // (engine/audio/masterIdle.ts). The signal tap stays on the destination
+    // output, which the context always pulls.
+    const destination = Tone.getDestination();
+    installMasterIdleUnplug(
+      () => this.masterChannel.connect(destination),
+      () => this.masterChannel.disconnect(destination),
+      () => this._isPlaying,
+    );
+    wakeOnActions(this, wakeMaster, masterActionIsIntent);
   }
 
   /**

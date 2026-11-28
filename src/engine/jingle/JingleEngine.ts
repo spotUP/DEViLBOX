@@ -9,6 +9,7 @@
  */
 
 import { getDevilboxAudioContext, getNativeAudioNode } from '@/utils/audio-context';
+import { wakeMaster } from '@/engine/audio/masterIdle';
 
 /** The app's shared context and the native node of its master input. */
 async function sharedMasterInput(): Promise<{ ctx: AudioContext; input: AudioNode }> {
@@ -90,6 +91,7 @@ export class JingleEngine {
 
   /** Play the audible part of the jingle; `onEnd` fires when that part is over. */
   play(): void {
+    wakeMaster(); // the jingle plays through the master
     if (!this.audioCtx || !this.buffer || !this.analyserNode) return;
     this.unlock();
     this.source = this.audioCtx.createBufferSource();

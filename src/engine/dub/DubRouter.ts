@@ -61,6 +61,7 @@ import { routeParameterToEngine } from '@/midi/performance/parameterRouter';
 import { getSongTimeSec } from './songTime';
 import { getCurrentRow as currentRow, msToNextGridBoundary } from './dubGrid';
 import { LiveEchoGuard } from '@/lib/dub/liveEcho';
+import { wakeMaster } from '@/engine/audio/masterIdle';
 
 const MOVES: Record<string, DubMove> = {
   echoThrow,
@@ -239,6 +240,7 @@ export function fire(
     origin?: DubFireOrigin;
   },
 ): DubMoveHandle | null {
+  wakeMaster(); // the dub bus returns into the master chain
   const move = MOVES[moveId];
   if (!move) {
     console.warn(`[DubRouter] unknown moveId "${moveId}" — ignoring`);

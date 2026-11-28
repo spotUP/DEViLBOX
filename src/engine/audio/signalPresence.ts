@@ -16,6 +16,8 @@
 import { installIdleGate } from './idleGate';
 
 let sounding = false;
+/** True once the presence node listens: only then does a silence report mean silence. */
+let watched = false;
 const listeners = new Set<() => void>();
 
 function set(next: boolean): void {
@@ -47,6 +49,7 @@ export function watchSignal(ctx: AudioContext, source: AudioNode): Promise<void>
     });
     node.port.onmessage = (e: MessageEvent<{ sounding: boolean }>) => set(e.data.sounding);
     source.connect(node);
+    watched = true;
   }).catch(() => {
     // No sentinel: never report silence, so nothing stops drawing.
     set(true);
@@ -54,9 +57,23 @@ export function watchSignal(ctx: AudioContext, source: AudioNode): Promise<void>
   return installed;
 }
 
+/**
+ * Whether the presence node is listening. Before it is (audio locked, worklet
+ * still loading) or after a failed install, silence is unknown: nothing may
+ * be cut from the graph on the strength of isSounding() alone.
+ */
+export function isSignalWatched(): boolean {
+  return watched;
+}
+
 /** Tests only. */
 export function _setSoundingForTest(next: boolean): void {
   set(next);
+}
+
+/** Tests only. */
+export function _setSignalWatchedForTest(next: boolean): void {
+  watched = next;
 }
 
 /**

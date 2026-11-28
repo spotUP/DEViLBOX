@@ -20,6 +20,7 @@ import { unlockIOSAudio } from '@utils/ios-audio-unlock';
 import { useUIStore } from './useUIStore';
 import { gtUltraOwnsTransport, gtUltraPlay, gtUltraStop, gtUltraTogglePlay } from '@engine/gtultra/gtUltraTransport';
 import { getFormatStoreRefOrNull } from './storeAccess';
+import { holdMasterAwake, wakeMaster } from '@engine/audio/masterIdle';
 
 /** The format store's editor mode, late-bound (the format store imports this store). */
 function editorModeNow(): string | undefined {
@@ -268,6 +269,7 @@ export const useTransportStore = create<TransportStore>()(
 
     play: async () => {
       const gen = ++_playGeneration;
+      wakeMaster();
       // GoatTracker: its own engine plays; the TS scheduler has nothing to voice.
       if (gtUltraOwnsTransport(editorModeNow())) {
         if (await gtUltraPlay()) { set((state) => { state.isPlaying = true; state.isPaused = false; }); return; }
@@ -608,3 +610,7 @@ export const useTransportStore = create<TransportStore>()(
  * `lib/dev/keepAcrossHmr.ts`.
  */
 keepAcrossHmr(import.meta.hot, useTransportStore, 'transport');
+
+// A playing transport keeps the master in the graph, through silent rows too
+// (engine/audio/masterIdle.ts); play() plugs it in before its first await.
+useTransportStore.subscribe((s) => holdMasterAwake('transport', s.isPlaying));
