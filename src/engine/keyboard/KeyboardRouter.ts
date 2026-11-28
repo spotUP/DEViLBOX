@@ -22,6 +22,7 @@ interface RouterState {
   initialized: boolean;
   globalHandler: KeyboardHandler | null;
   viewHandlers: Map<ViewType, KeyboardHandler>;
+  viewKeyUpHandlers: Map<ViewType, KeyboardHandler>;
   debug: boolean;
 }
 
@@ -29,6 +30,7 @@ const state: RouterState = {
   initialized: false,
   globalHandler: null,
   viewHandlers: new Map(),
+  viewKeyUpHandlers: new Map(),
   debug: false,
 };
 
@@ -69,7 +71,8 @@ function handleKeyDown(e: KeyboardEvent): void {
   // at 30Hz which caps scroll FPS at 30. useTrackerInput drives cursor movement
   // via its own RAF loop at 60fps. Killing repeats here (the first capture-phase
   // listener) prevents ALL downstream handlers from wasting time on them.
-  if (e.repeat && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+  // The DJ view needs the repeats (hold-repeat pitch), so only other views drop them.
+  if (e.repeat && (e.key === 'ArrowUp' || e.key === 'ArrowDown') && useUIStore.getState().activeView !== 'dj') {
     e.preventDefault();
     e.stopImmediatePropagation();
     return;
@@ -131,13 +134,10 @@ function handleKeyUp(e: KeyboardEvent): void {
     return;
   }
 
-  const activeView = useUIStore.getState().activeView;
-
-  // View-specific handler for keyup
-  const viewHandler = state.viewHandlers.get(activeView);
-  if (viewHandler) {
-    // View handlers can check for keyup internally if needed
-    // We pass the event so they can distinguish
+  const viewHandler = state.viewKeyUpHandlers.get(useUIStore.getState().activeView);
+  if (viewHandler?.(KeyboardNormalizer.normalize(e), e)) {
+    e.preventDefault();
+    e.stopPropagation();
   }
 }
 
@@ -174,6 +174,7 @@ export function destroyKeyboardRouter(): void {
   state.initialized = false;
   state.globalHandler = null;
   state.viewHandlers.clear();
+  state.viewKeyUpHandlers.clear();
 }
 
 /**
@@ -195,6 +196,17 @@ export function registerViewHandler(view: ViewType, handler: KeyboardHandler): (
   state.viewHandlers.set(view, handler);
   return () => {
     state.viewHandlers.delete(view);
+  };
+}
+
+/**
+ * Register a view-specific keyup handler (release of held keys). Same view
+ * isolation as registerViewHandler; views without one ignore keyup.
+ */
+export function registerViewKeyUpHandler(view: ViewType, handler: KeyboardHandler): () => void {
+  state.viewKeyUpHandlers.set(view, handler);
+  return () => {
+    state.viewKeyUpHandlers.delete(view);
   };
 }
 

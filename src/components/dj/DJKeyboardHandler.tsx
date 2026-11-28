@@ -35,6 +35,19 @@ import {
 } from '@/engine/dj/DJQuantizedFX';
 import { syncBPMToOther, phaseAlign } from '@/engine/dj/DJAutoSync';
 
+// Physical key -> the character on a US layout, so Shift+1 still matches '1' (e.key is '!').
+const CODE_CHARS: Record<string, string> = {
+  Space: ' ', Minus: '-', Equal: '=', Backslash: '\\', Backquote: '`', Comma: ',', Period: '.',
+  Slash: '/', Semicolon: ';', Quote: "'",
+};
+export function djKeyFromEvent(e: Pick<KeyboardEvent, 'code' | 'key'>): string {
+  const c = e.code;
+  if (/^Key[A-Z]$/.test(c)) return c.slice(3).toLowerCase();
+  if (/^Digit\d$/.test(c)) return c.slice(5);
+  if (CODE_CHARS[c]) return CODE_CHARS[c];
+  return (c || e.key).toLowerCase();
+}
+
 type LoopSize = 1 | 2 | 4 | 8 | 16 | 32;
 
 const LOOP_SIZES: LoopSize[] = [1, 2, 4, 8, 16, 32];
@@ -64,7 +77,7 @@ export function useDJKeyboardHandler(): void {
 
     // ── Ctrl+key combos: beat jumps + Serato loop activation ──
     if (e.ctrlKey || e.metaKey) {
-      const key = e.key.toLowerCase();
+      const key = djKeyFromEvent(e);
       switch (key) {
         // Beat jump Deck A: Ctrl+Z/X/C/V = -16/-4/+4/+16 beats
         case 'z': beatJump('A', -16); break;
@@ -94,7 +107,8 @@ export function useDJKeyboardHandler(): void {
       handled = true; // reset for main switch
     }
 
-    switch (e.key.toLowerCase()) {
+    const k = djKeyFromEvent(e);
+    switch (k) {
       // ================================================================
       // PANIC — silence FX/drumpads/mic, keep songs playing
       // Modals intercept ESC first via stopPropagation; this only fires
@@ -103,6 +117,11 @@ export function useDJKeyboardHandler(): void {
       case 'escape':
         djPanic();
         break;
+
+      // Focus deck for the PT-1210 keys
+      case 'home': store.setDjFocusDeck('A'); break;
+      case 'end': store.setDjFocusDeck('B'); break;
+      case 'pagedown': store.setDjFocusDeck('C'); break;
 
       // ================================================================
       // DECK A (left hand)
@@ -178,7 +197,7 @@ export function useDJKeyboardHandler(): void {
       }
 
       case '1': case '2': case '3': case '4': {
-        const ch = parseInt(e.key) - 1;
+        const ch = parseInt(k) - 1;
         if (shift) {
           // Solo: enable only this channel
           store.setAllDeckChannels('A', false);
@@ -273,7 +292,7 @@ export function useDJKeyboardHandler(): void {
 
       case '7': case '8': case '9': case '0': {
         const chMap: Record<string, number> = { '7': 0, '8': 1, '9': 2, '0': 3 };
-        const ch = chMap[e.key];
+        const ch = chMap[k];
         if (shift) {
           store.setAllDeckChannels('B', false);
           store.toggleDeckChannel('B', ch);

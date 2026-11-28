@@ -391,6 +391,8 @@ export const DJDeck: React.FC<DJDeckProps> = ({ deckId }) => {
   // Deck C is the scratch deck until a human loads a track on it (then it is a full track deck)
   const scratchOnly = deckId === 'C' && !hasFileLoaded;
   const isB = deckId === 'B';
+  const focused = useDJStore((s) => s.djFocusDeck === deckId);
+  const focusDeck = useCallback(() => useDJStore.getState().setDjFocusDeck(deckId), [deckId]);
   const deckNum = deckNumber(deckId);
   const deckColor = deckId === 'A' ? 'text-deck-a' : deckId === 'B' ? 'text-deck-b' : 'text-deck-c';
   const deckBorderColor = deckId === 'A' ? 'border-deck-a/30' : deckId === 'B' ? 'border-deck-b/30' : 'border-deck-c/30';
@@ -399,8 +401,9 @@ export const DJDeck: React.FC<DJDeckProps> = ({ deckId }) => {
   return (
     <div
       className={`relative flex flex-col bg-dark-bg rounded-lg border min-w-0 h-full overflow-hidden transition-all ${
-        isDragOver ? deckHighlight : deckBorderColor
+        isDragOver ? deckHighlight : focused ? 'border-accent-primary' : deckBorderColor
       }`}
+      onPointerDownCapture={focusDeck}
       style={{ gap: layout.deck.gap, padding: layout.deck.padding }}
       onDragEnter={handleDragEnter}
       onDragLeave={handleDragLeave}

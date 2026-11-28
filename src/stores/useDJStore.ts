@@ -331,6 +331,8 @@ interface DJState {
   /** The crate record Deck C's scratch pads play (scratchCatalogue id). */
   deckCRecordId: string;
   thirdDeckActive: boolean;
+  /** Deck the PT-1210 keys act on (Home=A, End=B, PageDown=C, deck click). Not persisted. */
+  djFocusDeck: DeckId;
   crossfaderPosition: number;
   crossfaderCurve: CrossfaderCurve;
   hamsterSwitch: boolean; // Reverse crossfader direction
@@ -426,6 +428,7 @@ interface DJActions {
   setDeckPanelOpen: (deck: 'A' | 'B' | 'C', open: boolean) => void;
   setDeckCRecordId: (id: string) => void;
   setThirdDeckActive: (active: boolean) => void;
+  setDjFocusDeck: (deck: DeckId) => void;
   setCrossfader: (position: number) => void;
   setCrossfaderCurve: (curve: CrossfaderCurve) => void;
   setHamsterSwitch: (enabled: boolean) => void;
@@ -532,6 +535,7 @@ export const useDJStore = create<DJStore>()(
     deckPanelOpen: { A: false, B: false, C: false } as Record<'A' | 'B' | 'C', boolean>,
     deckCRecordId: CRATE_LOAD_ORDER[0]?.id ?? '',
     thirdDeckActive: false,
+    djFocusDeck: 'A' as DeckId,
     crossfaderPosition: 0.5,
     crossfaderCurve: 'smooth' as CrossfaderCurve,
     hamsterSwitch: false,
@@ -624,6 +628,11 @@ export const useDJStore = create<DJStore>()(
     setThirdDeckActive: (active) =>
       set((state) => {
         state.thirdDeckActive = active;
+      }),
+
+    setDjFocusDeck: (deck) =>
+      set((state) => {
+        state.djFocusDeck = deck;
       }),
 
     setCrossfader: (position) =>
