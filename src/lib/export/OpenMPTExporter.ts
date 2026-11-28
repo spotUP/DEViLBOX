@@ -12,7 +12,7 @@ import * as osl from '@lib/import/wasm/OpenMPTSoundlib';
 import type { SaveFormat, PatternCell } from '@lib/import/wasm/OpenMPTSoundlib';
 import { mapNoteToOpenMPT } from '@lib/import/wasm/OpenMPTConverter';
 import { songUsesAmigaPeriods } from '@/lib/amiga/periodNotes';
-import { isTrackerScratchCommand } from '@engine/dj/DJScratchEngine';
+import { cellScratchCommands } from '@engine/dj/DJScratchEngine';
 
 export interface OpenMPTExportOptions {
   format: SaveFormat;
@@ -139,7 +139,8 @@ export async function exportWithOpenMPT(
     // Tracker scratch Xnn has no MOD/XM/IT/S3M command: dropped, never written as extra fine portamento (SCR-TRACKER P11.4).
     const songFormat = options.songFormat ?? cellFormat;
     const xmPeriods = songFormat ? !songUsesAmigaPeriods(songFormat) : false;
-    let droppedScratch = 0;
+    // every effect column's X (MOD/XM/IT/S3M write column 1 only; columns 2-8 are dropped too, never silently)
+    const droppedScratch: string[] = [];
     for (let p = 0; p < patterns.length; p++) {
       const pat = patterns[p];
       const numRows = pat.length || 64;
@@ -155,8 +156,9 @@ export async function exportWithOpenMPT(
 
           const note = mapNoteToOpenMPT(cell.note, cellFormat);
           const { volcmd, volval } = mapVolumeToOpenMPT(cell.volume);
-          const scratch = cell.effTyp === 0x21 && isTrackerScratchCommand(cell.eff, xmPeriods);
-          if (scratch) droppedScratch++;
+          const scratchCols = cellScratchCommands(cell, xmPeriods);
+          for (const { column } of scratchCols) droppedScratch.push(`pattern ${p} row ${r} channel ${c + 1} column ${column}`);
+          const scratch = scratchCols.some((x) => x.column === 1);
           const fx = scratch ? { cmd: 0, param: 0 } : mapEffectToOpenMPT(cell.effTyp, cell.eff);
 
           if (note || cell.instrument || volcmd || fx.cmd) {
@@ -174,8 +176,8 @@ export async function exportWithOpenMPT(
       }
     }
 
-    if (droppedScratch > 0) {
-      warnings.push(`${droppedScratch} scratch command(s) (effect X) dropped: ${format.toUpperCase()} cannot hold them.`);
+    if (droppedScratch.length > 0) {
+      warnings.push(`${droppedScratch.length} scratch command(s) (effect X) dropped: ${format.toUpperCase()} cannot hold them (${droppedScratch.join('; ')}).`);
     }
 
     // Write order list

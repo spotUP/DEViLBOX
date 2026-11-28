@@ -25,7 +25,7 @@ import {
   renderGesture, renderFromMotion, renderMacro, parseMacro, catalogueDemoGesture, demoGestureName, demoGestureSteps, demoStepSamples, routineEndingDelay,
   DEMO_DECK_PROFILES, DEMO_RATE, type DemoSource, type GestureViz,
 } from './scratchRender';
-import { getDeckCMotion } from './deckCMotion';
+import { getDeckCMotion, DECK_C_MOTION_RATE } from './deckCMotion';
 import { needleDrop as ttNeedleDrop, needleLift as ttNeedleLift, linspace } from '@/engine/turntable/turntableSim';
 import type { ScratchCue, ScratchEventFx, ScratchGesture, ScratchRenderSpec, ScratchRole } from './scratchTypes';
 import { getScratchRecord, isSynthRecord, findRecords, lastWordSlice, registerExtraRecord, forgetExtraRecords, type ScratchRecord } from './scratchCatalogue';
@@ -51,6 +51,8 @@ export interface PerformOptions {
   fx?: ScratchEventFx;
   /** How the demo renders the stroke (seed, human timing, deck, bus); a one-off stroke on Deck C when omitted. */
   render?: ScratchRenderSpec;
+  /** Move Deck C's platter only (a tracker Xnn row, whose sound is the song's own): no stroke on a bus. */
+  visualOnly?: boolean;
 }
 
 export interface PerformHandle {
@@ -283,13 +285,16 @@ export class ScratchVoicePool {
     const cue = opts.render ? null : (opts.cue ?? this.anchor);
     scratchPoolStats.rendered++;
     const started = (async (): Promise<StrokeResult> => {
-      const bus = await this.deckCBus(spec.chain);
+      const bus = opts.visualOnly ? null : await this.deckCBus(spec.chain);
       const rendered = await this.renderStrokeViz(gesture, record ?? null, spec, opts.bpm, opts.velocity, cue);
       if (!rendered) return { ok: false, reason: `no ${gesture.id} without a record` };
       const samples = rendered.out;
-      const at = bus.busSampleAt(opts.at ?? this.ctx.currentTime);
+      // the Deck C bus clock (scratchDeckC busSampleAt) without a bus
+      const at = Math.trunc((opts.at ?? this.ctx.currentTime) * DECK_C_MOTION_RATE);
       let placed: number;
-      if (spec.section) {
+      if (!bus) {
+        placed = Math.max(0, at + spec.humanizeSamples);
+      } else if (spec.section) {
         // the overlay: the stroke's section on the demo's grid from the stroke's own step
         // (render_scratch_section: o = max(0, bar x bar_len + step x step_samp + off) from the section's start)
         // the section's step at the overlay's own tempo (a half-time overlay's step is two of the set's)

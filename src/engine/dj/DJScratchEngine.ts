@@ -21,6 +21,7 @@
 
 import * as Tone from 'tone';
 import type { DeckEngine } from './DeckEngine';
+import type { TrackerCell } from '@/types/tracker';
 import type { ScratchGesture, ScratchGestureId } from './scratch/scratchTypes';
 import { getGesture } from './scratch/scratchGestureCatalog';
 import { gestureMotion } from './scratch/scratchPhysics';
@@ -153,6 +154,17 @@ export function scratchEffectSlot(param: number): ScratchPattern | 'stop' | null
  *  XM-period song, where only X0n scratches (X1x/X2x stay portamento). Shared by the replayer and module export. */
 export function isTrackerScratchCommand(param: number, xmPeriods: boolean): boolean {
   return !xmPeriods || (param >> 4) === 0;
+}
+
+/** A cell's tracker scratch commands across all eight effect columns (column 1-8, the `Xnn` param). */
+export function cellScratchCommands(cell: TrackerCell, xmPeriods: boolean): Array<{ column: number; param: number }> {
+  const cols: ReadonlyArray<readonly [number | undefined, number | undefined]> = [
+    [cell.effTyp, cell.eff], [cell.effTyp2, cell.eff2], [cell.effTyp3, cell.eff3], [cell.effTyp4, cell.eff4],
+    [cell.effTyp5, cell.eff5], [cell.effTyp6, cell.eff6], [cell.effTyp7, cell.eff7], [cell.effTyp8, cell.eff8],
+  ];
+  const out: Array<{ column: number; param: number }> = [];
+  cols.forEach(([typ, param], i) => { if (typ === 0x21 && isTrackerScratchCommand(param ?? 0, xmPeriods)) out.push({ column: i + 1, param: param ?? 0 }); });
+  return out;
 }
 
 // ============================================================================

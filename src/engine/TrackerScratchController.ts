@@ -914,7 +914,18 @@ export class TrackerScratchController {
   onScratchEffect(param: number): void {
     const slot = scratchEffectSlot(param);
     if (slot === 'stop') this.stopFaderPattern();
-    else if (slot) this.startFaderPattern(slot.name);
+    else if (slot) {
+      this.startFaderPattern(slot.name);
+      // the DJ deck's platter makes the same gesture, through Auto Scratch's stroke path (only while the DJ engine lives)
+      // lazy: DJEngine imports this module (a static import is a cycle)
+      let bpm = 125;
+      try { bpm = Tone.getTransport().bpm.value || 125; } catch { /* fallback */ }
+      void Promise.all([import('./dj/DJEngine'), import('./dj/scratch/scratchVoicePool'), import('./dj/scratch/scratchGestureCatalog')])
+        .then(([dj, voices, gestures]) => {
+          if (dj.getDJEngineIfActive()) voices.getScratchVoicePool().perform(gestures.getGesture(slot.gestureId), { bpm, visualOnly: true });
+        })
+        .catch((err) => console.warn('[TrackerScratch] Deck C platter not driven:', err));
+    }
   }
 
   /**

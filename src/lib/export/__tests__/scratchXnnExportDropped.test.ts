@@ -32,7 +32,7 @@ describe('Xnn scratch commands on module export', () => {
   it('a MOD-format song: every X is a scratch command, all dropped, one warning', async () => {
     const res = await exportWithOpenMPT([pattern], [], [0], { format: 'xm', moduleName: 'x', songFormat: 'MOD' });
     expect(cells.every((c) => c.command === 0)).toBe(true);
-    expect(res.warnings.filter((w) => w.includes('scratch'))).toEqual(['3 scratch command(s) (effect X) dropped: XM cannot hold them.']);
+    expect(res.warnings.filter((w) => w.includes('scratch'))).toEqual(['3 scratch command(s) (effect X) dropped: XM cannot hold them (pattern 0 row 0 channel 1 column 1; pattern 0 row 1 channel 1 column 1; pattern 0 row 2 channel 1 column 1).']);
   });
 
   it('an XM-period song: X07 / X00 dropped, X12 kept as extra fine portamento', async () => {
@@ -40,5 +40,13 @@ describe('Xnn scratch commands on module export', () => {
     expect(cells.find((c) => c.row === 0)!.command).toBe(0);
     expect(cells.find((c) => c.row === 2)).toEqual({ row: 2, command: 28, param: 0x12 });
     expect(res.warnings.filter((w) => w.includes('scratch')).length).toBe(1);
+  });
+
+  it('X in effect columns 2-8 is dropped with the same warning, every cell listed', async () => {
+    const cell = { ...row(0x0c, 0x20), effTyp2: 0x21, eff2: 0x03, effTyp8: 0x21, eff8: 0x00 };
+    const pat = { id: 'p0', name: '', length: 1, channels: [{ rows: [cell] }] } as unknown as Pattern;
+    const res = await exportWithOpenMPT([pat], [], [0], { format: 'mod', moduleName: 'x', songFormat: 'MOD' });
+    expect(cells[0]).toEqual({ row: 0, command: 13, param: 0x20 });   // column 1 volume still written
+    expect(res.warnings.filter((w) => w.includes('scratch'))).toEqual(['2 scratch command(s) (effect X) dropped: MOD cannot hold them (pattern 0 row 0 channel 1 column 2; pattern 0 row 0 channel 1 column 8).']);
   });
 });
