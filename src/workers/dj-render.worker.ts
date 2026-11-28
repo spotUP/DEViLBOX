@@ -31,6 +31,7 @@ import { NuadeDriver } from '@/engine/nuade/nuadeDriver';
 import { uadeGlueForWorker, instantiateUadeWasm, addUadeCompanion, type UadeWasm } from '@/engine/uade/uadeWasmInstance';
 import { loadNuadeModuleFromPublic } from '@/engine/nuade/nuadeModule';
 import { renderWithConsole } from './dj-render/consoleRender';
+import { songdbCapSeconds } from './dj-render/songLength';
 import { renderWithRetro } from './dj-render/retroRender';
 import { renderWithAdPlug } from './dj-render/adlibRender';
 import { renderWithSynth } from './dj-render/synthRender';
@@ -374,8 +375,9 @@ async function renderWithUADE(
   withStems = true,
 ): Promise<RenderResult> {
   const t0 = Date.now();
+  const cap = await songdbCapSeconds(fileBuffer, subsong, maxSeconds);
   const loaded = await loadUADE(fileBuffer, filename, companions);
-  const result = await renderWithUADEContinue(loaded.wasm, loaded.safeFilename, subsong, id, maxSeconds);
+  const result = await renderWithUADEContinue(loaded.wasm, loaded.safeFilename, subsong, id, cap);
   const track = result.channelScopes;
   if (!withStems || !track) return result;
 
@@ -1466,6 +1468,8 @@ async function renderWithNuade(
   withStems = true,
 ): Promise<RenderResult> {
   const sampleRate = 44100;
+  // Before the shared driver is touched: a loop the player's own end detection misses stops at the database length.
+  maxSeconds = (await songdbCapSeconds(fileBuffer, subsong, maxSeconds)) ?? maxSeconds;
   nuadeDriver ??= loadNuadeModuleFromPublic().then((m) => NuadeDriver.fromModule(m, sampleRate));
   const nu = await nuadeDriver;
   postProgress(id, 10);
