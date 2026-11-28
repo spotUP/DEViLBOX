@@ -24,7 +24,7 @@
     "dev": "node scripts/kill-own-vite.cjs && npm run asbuild && vite",
     "dev:fullstack": "./dev.sh",
     "dev:persistent": "./dev-persistent.sh",
-    "build": "npm run asbuild && npm run type-check && vite build",
+    "build": "npm run asbuild && npm run type-check && node --max-old-space-size=8192 node_modules/vite/bin/vite.js build",
     "type-check": "node --max-old-space-size=8192 node_modules/typescript/bin/tsc -b --force",
     "type-check:fast": "node --max-old-space-size=8192 node_modules/typescript/bin/tsc -b",
     "test": "vitest run",
