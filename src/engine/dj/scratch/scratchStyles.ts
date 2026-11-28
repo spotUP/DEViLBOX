@@ -274,7 +274,10 @@ export function phraseBarsFor(bpm: number, base = 4): number {
   return bpm <= BPM_SUITABILITY.slowBpm ? base * 2 : base;
 }
 
-const SCRATCH_MODES: readonly ScratchMode[] = ['OFF', 'SAFE', 'MUSICAL', 'PERFORMER', 'BATTLE'];
+export const SCRATCH_MODES: readonly ScratchMode[] = ['OFF', 'SAFE', 'MUSICAL', 'PERFORMER', 'BATTLE'];
+export const SCRATCH_MODE_LABELS: Readonly<Record<ScratchMode, string>> = {
+  OFF: 'Off', SAFE: 'Safe', MUSICAL: 'Musical', PERFORMER: 'Performer', BATTLE: 'Battle',
+};
 
 /** The store's Auto Scratch mode string as a mode (an unknown value plays safe: OFF). */
 export function scratchModeOf(value: string | undefined): ScratchMode {

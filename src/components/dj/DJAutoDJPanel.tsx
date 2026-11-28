@@ -22,7 +22,7 @@ import { DJAutoDJDebugPanel } from './DJAutoDJDebugPanel';
 import { AutoScratchParamsPanel } from './AutoScratchParamsPanel';
 import { ThreeDeckShowcasePanel } from './ThreeDeckShowcasePanel';
 import { JUGGLE_MODES, type JuggleMode } from '@/engine/dj/autodj/juggle/juggleTypes';
-import { SCRATCH_RENDER_LABELS, SCRATCH_RENDER_MODES, scratchRenderModeOf } from '@/engine/dj/scratch/scratchStyles';
+import { SCRATCH_MODES, SCRATCH_MODE_LABELS, SCRATCH_RENDER_LABELS, SCRATCH_RENDER_MODES, SCRATCH_STYLES, scratchModeOf, scratchRenderModeOf } from '@/engine/dj/scratch/scratchStyles';
 
 const JUGGLE_MODE_LABELS: Record<JuggleMode, string> = { OFF: 'Off', SAFE: 'Safe', MUSICAL: 'Musical', PERFORMER: 'Performer', AGGRESSIVE: 'Aggressive', CHAOS: 'Chaos' };
 
@@ -70,6 +70,8 @@ export const DJAutoDJPanel: React.FC<DJAutoDJPanelProps> = ({ onClose }) => {
   const juggleIntensity = useDJStore((s) => s.autoDJJuggleIntensity);
   const creativeRisk = useDJStore((s) => s.autoDJCreativeRisk);
   const scratchRender = useDJStore((s) => s.autoDJScratchRender);
+  const scratchMode = useDJStore((s) => s.autoDJScratchMode);
+  const scratchStyle = useDJStore((s) => s.autoDJScratchStyle);
   const [showDebug, setShowDebug] = useState(false);
   const [showScratchSettings, setShowScratchSettings] = useState(false);
 
@@ -575,6 +577,25 @@ export const DJAutoDJPanel: React.FC<DJAutoDJPanelProps> = ({ onClose }) => {
           ]}
           className="text-[10px]"
           title="Juggle intensity ladder: phrase trading, two-bar trading, one-bar trading, beat juggling, peak"
+        />
+        <span className="text-text-muted whitespace-nowrap">Auto Scratch:</span>
+        <CustomSelect
+          value={scratchModeOf(scratchMode)}
+          onChange={(v) => setConfig({ scratchMode: v })}
+          options={SCRATCH_MODES.map((m) => ({ value: m, label: SCRATCH_MODE_LABELS[m] }))}
+          className="text-[10px]"
+          title="Auto Scratch mode: Off never scratches, Safe keeps to the simplest gestures, Musical, Performer and Battle play the whole gesture ladder at rising density"
+        />
+        <span className="text-text-muted whitespace-nowrap">Scratch Style:</span>
+        <CustomSelect
+          value={scratchStyle in SCRATCH_STYLES ? scratchStyle : 'auto'}
+          onChange={(v) => setConfig({ scratchStyle: v })}
+          options={[
+            { value: 'auto', label: 'Automatic' },
+            ...Object.values(SCRATCH_STYLES).map((p) => ({ value: p.id, label: p.name })),
+          ]}
+          className="text-[10px]"
+          title="Auto Scratch style palette: Automatic picks from the track's genre and the DJ style"
         />
         <span className="text-text-muted whitespace-nowrap">Scratch Render:</span>
         <CustomSelect
