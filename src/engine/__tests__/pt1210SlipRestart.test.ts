@@ -8,8 +8,6 @@
  * Second case: F3 (new cue) after F2 (arm) wins, because the cue is read at pattern end.
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { TrackerReplayer } from '../TrackerReplayer';
-import type { TrackerSong } from '../TrackerReplayer';
 
 const deck = vi.hoisted(() => ({ replayer: null as unknown as { setSlipRestart: (g: (() => number) | null) => void } }));
 
@@ -40,6 +38,9 @@ vi.mock('@/engine/dj/DJEngine', () => ({
 
 import { setDeckSlipRestart } from '@/engine/dj/DJActions';
 import { useDJStore } from '@/stores/useDJStore';
+// After DJActions: importing TrackerReplayer first enters an import cycle that leaves DJEngine uninitialised.
+import { TrackerReplayer } from '../TrackerReplayer';
+import type { TrackerSong } from '../TrackerReplayer';
 
 const pat = (id: string) => ({ id, name: id, length: 4, channels: [] });
 const makeSong = (): TrackerSong => ({
