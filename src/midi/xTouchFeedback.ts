@@ -72,10 +72,7 @@ const MCU_BUTTON_LED_ON = 127;
 // Ring mode assignments kept for documentation — Standard mode firmware
 // ignores separate mode commands; ring display style is set in the device preset.
 
-// Compact buttons are generated dynamically in buildCompactMessages based on:
-// - Row 1 (notes 16-23) + Encoder buttons (notes 0-7): active dub moves (from activeMoveNotes)
-// - Row 2 (notes 24-31): channel mute state
-// - Row 3 (notes 32-39): channel solo state
+// Compact button lamps are built from the preset's note map (compactButtonLeds).
 
 const MCU_BUTTONS: MCUStatefulButton[] = [
   { note: 0, active: (state) => state.deckA.isPlaying },
@@ -144,7 +141,7 @@ export function buildXTouchFeedbackMessages(
 
   switch (preset.id) {
     case 'behringer-xtouch-compact':
-      return buildCompactMessages(state, touched);
+      return buildCompactMessages(preset, state, touched);
     case 'behringer-xtouch':
       return buildMCUMessages(state, touched, false);
     case 'behringer-xtouch-one':
@@ -168,7 +165,29 @@ export function resetFaderCache(): void {
 const _touchReleaseTime = new Map<number, number>();
 const TOUCH_GRACE_MS = 200;
 
-function buildCompactMessages(state: XTouchFeedbackState, touched: XTouchTouchedMap): number[][] {
+/**
+ * Every lamp the X-Touch Compact preset can drive, as [note, lit], read from the
+ * same note mappings that route the presses. Dub moves light from the active
+ * move notes; mixer mute and solo actions light from the mixer. Buttons with no
+ * state (transport) are left alone.
+ */
+export function compactButtonLeds(preset: DJControllerPreset, state: XTouchFeedbackState): Array<[number, boolean]> {
+  const leds: Array<[number, boolean]> = [];
+  for (const mapping of preset.noteMappings) {
+    if ('param' in mapping) {
+      if (!mapping.param.startsWith('dub.')) continue;
+      leds.push([mapping.note, state.activeMoveNotes.has(mapping.note)]);
+      continue;
+    }
+    const m = /^channel_(mute|solo)_(\d+)$/.exec(mapping.action);
+    if (!m) continue;
+    const flags = m[1] === 'mute' ? state.channelMutes : state.channelSolos;
+    leds.push([mapping.note, flags[Number(m[2]) - 1] ?? false]);
+  }
+  return leds;
+}
+
+function buildCompactMessages(preset: DJControllerPreset, state: XTouchFeedbackState, touched: XTouchTouchedMap): number[][] {
   const messages: number[][] = [];
 
   // When dub bus is active, faders 1-8 reflect per-channel dub sends
@@ -230,31 +249,13 @@ function buildCompactMessages(state: XTouchFeedbackState, touched: XTouchTouched
   // parameter values, in `useXTouchFeedback` — one table naming each control,
   // and a message only when a value actually changes.
 
-  // Button LEDs — dub moves (all button rows), mute (row 2), solo (row 3)
-  // Row 1: notes 16-23 (dub hold moves)
-  for (let i = 0; i < 8; i++) {
-    const note = 16 + i;
-    messages.push(encodeCompactButtonLED(note, state.activeMoveNotes.has(note)));
-  }
-  // Top encoder buttons: notes 0-7 (dub triggers)
-  for (let i = 0; i < 8; i++) {
-    messages.push(encodeCompactButtonLED(i, state.activeMoveNotes.has(i)));
-  }
-  // Right encoder buttons: notes 8-15 (more dub triggers)
-  for (let i = 0; i < 8; i++) {
-    messages.push(encodeCompactButtonLED(8 + i, state.activeMoveNotes.has(8 + i)));
-  }
-  // Row 2: notes 24-31 (channel mute)
-  for (let i = 0; i < 8; i++) {
-    messages.push(encodeCompactButtonLED(24 + i, state.channelMutes[i] ?? false));
-  }
-  // Row 3: notes 32-39 (channel solo)
-  for (let i = 0; i < 8; i++) {
-    messages.push(encodeCompactButtonLED(32 + i, state.channelSolos[i] ?? false));
-  }
-  // Select row: notes 40-48 (hold/toggle dub moves)
-  for (let i = 0; i < 9; i++) {
-    messages.push(encodeCompactButtonLED(40 + i, state.activeMoveNotes.has(40 + i)));
+  // Button LEDs come from the preset's own note map, so a lamp is always the
+  // button that was pressed. A fixed table here lit mixer mutes on notes 24-31
+  // and solos on 32-39, which the preset gives to the hold moves and one-shots:
+  // muting channel 1 lit Filter Drop, and a one-shot's flash was overwritten by
+  // the solo state on the next flush. Layer B buttons got no lamp at all.
+  for (const [note, lit] of compactButtonLeds(preset, state)) {
+    messages.push(encodeCompactButtonLED(note, lit));
   }
 
   return messages;

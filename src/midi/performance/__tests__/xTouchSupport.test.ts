@@ -4,6 +4,7 @@ import { resolve } from 'node:path';
 import { detectDJPreset } from '../../djControllerPresets';
 import {
   buildXTouchFeedbackMessages,
+  compactButtonLeds,
   encodeXTouchPitchBend,
   type XTouchFeedbackState
 } from '../../xTouchFeedback';
@@ -160,5 +161,51 @@ describe('the hook does not gate the faders on the bus being on', () => {
 
   it('still prefers the live value, so an AutoDub ride moves the motor', () => {
     expect(HOOK).toContain('Math.max(ch?.dubSend ?? 0, liveSends[i] ?? 0)');
+  });
+});
+
+/**
+ * T14: "wrong button lights up in the big bank". Every lamp must be the button
+ * that was pressed. For each button in the Compact preset's note map, make
+ * only that button active and check the one lit LED is that same note.
+ */
+describe('X-Touch Compact lamps follow the input note map', () => {
+  const preset = detectDJPreset('Behringer X-Touch Compact');
+  const allOff: XTouchFeedbackState = {
+    ...FEEDBACK_STATE,
+    channelMutes: new Array(8).fill(false),
+    channelSolos: new Array(8).fill(false),
+    activeMoveNotes: new Set(),
+  };
+  const stateFor = (note: number): XTouchFeedbackState | null => {
+    const mapping = preset!.noteMappings.find((m) => m.note === note)!;
+    if ('param' in mapping) {
+      return mapping.param.startsWith('dub.') ? { ...allOff, activeMoveNotes: new Set([note]) } : null;
+    }
+    const m = /^channel_(mute|solo)_(\d+)$/.exec(mapping.action);
+    if (!m) return null;
+    const flags = new Array(8).fill(false);
+    flags[Number(m[2]) - 1] = true;
+    return m[1] === 'mute' ? { ...allOff, channelMutes: flags } : { ...allOff, channelSolos: flags };
+  };
+
+  it('lights exactly the pressed button for every stateful button', () => {
+    let checked = 0;
+    for (const mapping of preset!.noteMappings) {
+      const state = stateFor(mapping.note);
+      if (!state) continue;
+      const lit = compactButtonLeds(preset!, state).filter(([, on]) => on).map(([n]) => n);
+      expect(lit, `button note ${mapping.note}`).toEqual([mapping.note]);
+      checked++;
+    }
+    // Layer A rows, encoder pushes and select row (49) + Layer B rows (32).
+    expect(checked).toBe(81);
+  });
+
+  it('a mixer mute no longer lights the Filter Drop button', () => {
+    const muted = { ...allOff, channelMutes: [true, false, false, false, false, false, false, false] };
+    const messages = buildXTouchFeedbackMessages(preset, muted);
+    expect(messages).toContainEqual([0x91, 24, 0]);
+    expect(messages).toContainEqual([0x91, 87, 2]);
   });
 });
