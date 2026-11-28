@@ -98,12 +98,13 @@ files.sort();
 
 /** The song of each format the table runs (an explicit file wins over the registry's extension match). */
 const FILE: Record<string, string> = {
-  suntronic: 'SUNTronicTunes/mule.src',
+  suntronic: 'suntronic/mule.src',
   eupmini: 'euphony/Mondschein/Mondschein.eup',
   // the walker reads the song player; the sfx-only blinkys file is a variant it does not parse
   tonyWilliams: 'sound-images/future basketball main.tw',
   robHubbard: files.find((f) => f.endsWith('.rh')) ?? '',
-  davidWhittaker: files.find((f) => f.endsWith('.dw')) ?? '',
+  // the songs the rows were measured on before the per-format sort made apb.dw / bombfusion.riff the first name match
+  davidWhittaker: 'david-whittaker/garfield2+.dw',
   benDaglish: files.find((f) => f.endsWith('.bd')) ?? '',
   jochenHippelST: files.find((f) => f.endsWith('.hst')) ?? '',
   activisionPro: files.find((f) => f.endsWith('.avp')) ?? '',
@@ -141,6 +142,7 @@ const FILE: Record<string, string> = {
   med: 'octamed-mmd3/bounty hunter - outro (remixed).mmd3',
   sidmon2: 'sidmon-2/bruno_time.sid2',
   jamcracker: 'jamcracker/analogue_vibes.jam',
+  riffRaff: 'riff-raff/riffraff_smallest.riff',
 };
 /** Formats UADE plays from the module bytes: the Paula stream is the sound. */
 const PAULA = new Set(['suntronic', 'robHubbard', 'davidWhittaker', 'benDaglish', 'jochenHippelST', 'activisionPro', 'fred', 'actionamics', 'soundMaster', 'digitalSonixChrome', 'sidmon1']);

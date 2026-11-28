@@ -137,6 +137,8 @@ export const NOTE_NUMBER_FORMATS: ReadonlySet<string> = new Set([
   'MDX', 'PMD', 'FMP', 'PiyoPiyo', 'TFM',
   // PC speaker: cell note = BASIC PLAY semitone + 1 (O4 C = note 49 = 261.6 Hz, C-4 as in XM)
   'AnsiMusic',
+  // own WASM players whose cells hold MIDI-style note numbers (PieceParser, AxsParser)
+  'PIECE', 'AXS',
 ]);
 
 /**

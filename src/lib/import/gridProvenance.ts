@@ -266,6 +266,8 @@ export const LIVE_EDIT: Record<string, LiveEditStatus> = {
   // OPL imports, measured 2026-11-26 (liveEditHeard.test.ts): the TypeScript scheduler voices the grid.
   fmTracker: 'n/a',
   cdfm67: 'n/a',
+  // Anders 0land, measured 2026-11-26: the edit swaps into the Nuade engine.
+  anders0land: 'pass',
 };
 
 /**
@@ -457,6 +459,8 @@ export const ADD_ON_EMPTY_ROW: Record<string, AddOnEmptyRow> = {
   // OPL imports, measured 2026-11-26 (liveEditHeard.test.ts): the TypeScript scheduler voices the grid.
   fmTracker: 'n/a',
   cdfm67: 'n/a',
+  // anders0land: measured fail at 70859363e8 (pre-commit snapshot); the event-split insert (insertAnders0landNote) is not committed yet.
+  anders0land: 'fail',
 };
 
 export const GRID_PLAN_FILE = 'thoughts/shared/plans/2026-10-07-grid-from-replayer-walk.md';

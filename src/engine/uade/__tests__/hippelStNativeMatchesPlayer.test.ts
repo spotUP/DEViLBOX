@@ -27,7 +27,7 @@ const SONGS: Array<[string, string]> = [
   ['hippel-st', 'crown russia.hst'],
   ['hippel-st', 'crown viking.hst'],
   ['hippel-st', 'demo music10.sog'],
-  ['formats', 'astaroth.sog'],
+  ['hippel-st', 'astaroth.sog'],
   ['hippel-st-coso', 'ghostbattle titletune.soc'],
 ];
 
