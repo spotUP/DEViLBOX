@@ -56,6 +56,26 @@ interface AudioStore {
   setMasterEffects: (effects: EffectConfig[], presetGainCompensationDb?: number) => void;
 }
 
+/**
+ * A saved chain (project, DJ setup file, playlist) can carry a wet or a number
+ * parameter that is null or NaN: JSON writes NaN as null, and `null / 100` is
+ * a 0 that can silence the master. Such values fall back to the type's
+ * default; every other value is kept as saved.
+ */
+export function repairNonFiniteEffectValues(effect: EffectConfig): EffectConfig {
+  const wetOk = typeof effect.wet === 'number' && Number.isFinite(effect.wet);
+  const params = effect.parameters ?? {};
+  const bad = Object.keys(params).filter(k => typeof params[k] !== 'string' && !(typeof params[k] === 'number' && Number.isFinite(params[k])));
+  if (wetOk && bad.length === 0 && effect.parameters) return effect;
+  const defaults = getDefaultEffectParameters(effect.type);
+  const parameters = { ...params };
+  for (const k of bad) {
+    if (k in defaults) parameters[k] = defaults[k];
+    else delete parameters[k];
+  }
+  return { ...effect, wet: wetOk ? effect.wet : getDefaultEffectWet(effect.type), parameters };
+}
+
 export const useAudioStore = create<AudioStore>()(
   immer((set, get) => {
     const batch = createBatchedSet<AudioStore>(set as any);
@@ -295,7 +315,8 @@ export const useAudioStore = create<AudioStore>()(
         state.presetGainCompensationDb = presetGainCompensationDb ?? 0;
 
         // Migrate old effects without category field (backward compatibility)
-        const migratedEffects = effects.map(effect => {
+        const migratedEffects = effects.map(raw => {
+          const effect = repairNonFiniteEffectValues(raw);
           const withCategory = {
             ...effect,
             // Add category if missing - default to 'tonejs' for old saved songs

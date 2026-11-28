@@ -97,6 +97,9 @@ export function snapshotDJEnvironment(): DJEnvironment {
 
 // ── Restore ──────────────────────────────────────────────────────────────────
 
+/** A level saved as null/NaN would clamp to 0 (silence): only finite numbers are restored. */
+const isNum = (v: unknown): v is number => typeof v === 'number' && Number.isFinite(v);
+
 /** Restore a DJ environment snapshot to all stores */
 export function restoreDJEnvironment(env: DJEnvironment): void {
   if (!env || typeof env !== 'object') return;
@@ -107,12 +110,12 @@ export function restoreDJEnvironment(env: DJEnvironment): void {
   // ── DJ Store settings ──────────────────────────────────────────────
   if (env.crossfaderCurve) djStore.setCrossfaderCurve(env.crossfaderCurve);
   if (env.hamsterSwitch !== undefined) djStore.setHamsterSwitch(env.hamsterSwitch);
-  if (env.masterVolume !== undefined) djStore.setMasterVolume(env.masterVolume);
-  if (env.boothVolume !== undefined) djStore.setBoothVolume(env.boothVolume);
-  if (env.sessionMonitorVolume !== undefined) djStore.setSessionMonitorVolume(env.sessionMonitorVolume);
-  if (env.cueMix !== undefined) djStore.setCueMix(env.cueMix);
-  if (env.cueVolume !== undefined) djStore.setCueVolume(env.cueVolume);
-  if (env.jogWheelSensitivity !== undefined) djStore.setJogWheelSensitivity(env.jogWheelSensitivity);
+  if (isNum(env.masterVolume)) djStore.setMasterVolume(env.masterVolume);
+  if (isNum(env.boothVolume)) djStore.setBoothVolume(env.boothVolume);
+  if (isNum(env.sessionMonitorVolume)) djStore.setSessionMonitorVolume(env.sessionMonitorVolume);
+  if (isNum(env.cueMix)) djStore.setCueMix(env.cueMix);
+  if (isNum(env.cueVolume)) djStore.setCueVolume(env.cueVolume);
+  if (isNum(env.jogWheelSensitivity)) djStore.setJogWheelSensitivity(env.jogWheelSensitivity);
   if (env.deckViewMode) djStore.setDeckViewMode(env.deckViewMode);
   if (env.thirdDeckActive !== undefined) djStore.setThirdDeckActive(env.thirdDeckActive);
 
@@ -186,7 +189,7 @@ function restoreDrumpadEnvironment(drumEnv: DJEnvironment['drumpad']): void {
   }
   if (drumEnv.busLevels) {
     for (const [bus, level] of Object.entries(drumEnv.busLevels)) {
-      store.setBusLevel(bus, level);
+      if (isNum(level)) store.setBusLevel(bus, level);
     }
   }
   if (drumEnv.noteRepeatEnabled !== undefined) store.setNoteRepeatEnabled(drumEnv.noteRepeatEnabled);
