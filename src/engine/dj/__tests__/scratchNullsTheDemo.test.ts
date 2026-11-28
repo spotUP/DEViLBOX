@@ -18,6 +18,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { installRealWebAudio, resolveWorkletsFromPublic, servePublicToFetch } from '@/test/audio/realWebAudio';
 import { loadFixture } from '@/engine/uprough/__tests__/loadFixture';
+import { CLEAN_CRATE_POOL } from '@/engine/dj/scratch/scratchCatalogue';
 const fixture = loadFixture(import.meta.url, '../scratch/__tests__/fixtures/scratch_null.json');
 const overlayFixture = loadFixture(import.meta.url, '../scratch/__tests__/fixtures/scratch_overlay_null.json');
 
@@ -142,7 +143,8 @@ describe('the scratch nulls against the Up Rough demo', () => {
     const ctx = { beatConfidence: 1, scratchPermission: 1, style: 'boomBap', meter: 4, sectionName: 'hook', vocalActivity: 0 } as unknown as import('@/engine/dj/scratch/scratchContext').ScratchPerformanceContext;
     const plan = planScratch(ctx, {
       mode: 'MUSICAL', seed: O.seed, fromBar: 0, bars: O.bars, sectionAt: () => ({ name: 'hook', startBar: 0, bars: O.bars }),
-      profile: 'boomBap', routine: 'auto', records: true, vocalByBar: Array(O.bars).fill(0),
+      // the fixture is render_scratch_section(allowed_sources=record_set('clean')): the clean crate checked, not 'style'
+      profile: 'boomBap', routine: 'auto', records: CLEAN_CRATE_POOL, vocalByBar: Array(O.bars).fill(0),
     });
     // the DJ brain's strokes are the demo's plan, on the section's record (pick_source)
     // (hook_call_response takes the closing two bars)
@@ -177,7 +179,7 @@ describe('the scratch nulls against the Up Rough demo', () => {
     const ctx = { beatConfidence: 1, scratchPermission: 1, style: 'boomBap', meter: 4, sectionName: 'showcase', vocalActivity: 0.95 } as unknown as import('@/engine/dj/scratch/scratchContext').ScratchPerformanceContext;
     const plan = planScratch(ctx, {
       mode: 'MUSICAL', seed: O.denseSeed, fromBar: 0, bars: O.denseBars, sectionAt: () => ({ name: 'showcase', startBar: 0, bars: O.denseBars }),
-      profile: 'boomBap', records: true, vocalByBar: Array(O.denseBars).fill(0.95),
+      profile: 'boomBap', records: CLEAN_CRATE_POOL, vocalByBar: Array(O.denseBars).fill(0.95),
     });
     const demo = plan.events.filter((e) => e.layer === 'demo');
     const inTime = [...O.densePlan].sort((a, b) => (a.bar * 16 + a.step) - (b.bar * 16 + b.step));

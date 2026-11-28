@@ -84,7 +84,8 @@ describe('the scratch planners plan what the Up Rough demo plans (SCR-PHRASING-P
       // the demo's list in time order (a stable sort: its two step-15 strokes keep the demo's order)
       const demo = row.events.map((e) => ({ bar: e.bar, step: e.step, gesture: gid(e.gesture), velocity: e.velocity }))
         .sort((a, b) => (a.bar * 16 + a.step) - (b.bar * 16 + b.step));
-      const mine = devilboxOverlay(track, row.routine);
+      // the fixture is the demo with a record set: the clean crate checked
+      const mine = devilboxOverlay(track, row.routine, 'BATTLE', ctxFor(track), CLEAN_CRATE_POOL);
       const key = (e: { bar: number; step: number; gesture: ScratchGestureId }): string => `${e.bar}:${e.step}:${e.gesture}`;
       expect(mine.map(key)).toEqual(demo.map(key));
       mine.forEach((e, i) => expect(e.velocity).toBeCloseTo(demo[i]!.velocity, 9));
@@ -112,6 +113,16 @@ describe('the scratch planners plan what the Up Rough demo plans (SCR-PHRASING-P
     const slots = devilboxOverlay(track, row.routine, 'BATTLE', ctxFor(track), SYNTH_SOURCE_NAMES).filter((e) => e.routineSlot);
     expect(slots.length).toBeGreaterThan(0);
     for (const e of slots) expect(e.record).toBe(synthWordRecordId(e.routineSlot!));
+  });
+
+  it('a routine with no record chosen scratches the demo word cues, not the bank mapping (`_routine_cues`, no allowed)', () => {
+    const row = (fixture.overlay as OverlayRow[]).find((r) => r.routine)!;
+    const track = spec.tracks.find((t) => t.name === row.track)! as SpecTrack;
+    const slots = devilboxOverlay(track, row.routine).filter((e) => e.routineSlot);
+    expect(slots.length).toBeGreaterThan(0);
+    for (const e of slots) expect(e.record).toBe(synthWordRecordId(e.routineSlot!));
+    const banked = devilboxOverlay(track, row.routine, 'BATTLE', ctxFor(track), CLEAN_CRATE_POOL).filter((e) => e.routineSlot);
+    for (const e of banked) expect(e.record).toBe(routineSlotRecord(e.routineSlot!));
   });
 
   it('the 32-bar showcase (scratch_dj.build_routine) for every style and seed, with its validation', () => {

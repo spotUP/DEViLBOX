@@ -50,7 +50,8 @@ export interface ScratchPlanOptions {
   /** The demo's routine option: none (the demo's default), 'auto' (`routine_for` closes each section), or one routine. */
   routine?: 'auto' | RoutineName | null;
   /** One record per section (`pick_source`) on every event: true = the clean crate (`record_set('clean')`), a list =
-   *  the checked records (R8: `record_set(sel)` or the per-record boxes), [] = 'off' (no overlay at all, as the demo). */
+   *  the checked records (R8: `record_set(sel)` or the per-record boxes), [] = 'off' (no overlay at all, as the demo).
+   *  true is "no record chosen": routine slots then scratch the demo's word cues (`_routine_cues` with no `allowed`). */
   records?: boolean | readonly string[];
   /** The demo's param_schema overrides (SCR D2: density, vocabulary, placement velocity, channel FX). */
   params?: ScratchParams;
@@ -308,8 +309,10 @@ export function planScratch(ctx: ScratchPerformanceContext, opts: ScratchPlanOpt
       const placed = r.events.filter((ev) => ev.bar * 16 + ev.step < demoRb * 16).map((ev): PlacedScratch => {
         const rb = first + ev.bar + Math.floor(ev.step / 16);
         const { bar, step } = onTheSet(sec, rb, ev.step % 16);
-        // with a record set each word slot scratches its own record, none checked: the demo's synthesized word (`_routine_cues`, R12)
-        const record = allowed ? routineSlotRecord(ev.sourceRole, allowed) ?? synthWordRecordId(ev.sourceRole) : undefined;
+        // with a record set each word slot scratches its own record; no record chosen (records true) or none checked:
+        // the demo's synthesized word (`_routine_cues`, R12)
+        const chosen = Array.isArray(opts.records) ? allowed : null;
+        const record = allowed ? (chosen && routineSlotRecord(ev.sourceRole, chosen)) || synthWordRecordId(ev.sourceRole) : undefined;
         return {
           bar, step, beat: stepToBeat({ bar, step }, grid, bpb), gesture: ev.gesture, velocity: ev.velocity, placementRole: ev.role === 'ANSWER' ? 'answer' as const : step >= 15 ? 'turnaround' as const : 'accent' as const, role: ev.role,
           render: folded(render.routine(ev.bar, ev.step, first, ev.tail)), routineSlot: ev.sourceRole, layer: 'demo', ...(record ? { record } : {}),
