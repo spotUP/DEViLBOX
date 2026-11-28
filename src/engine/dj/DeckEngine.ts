@@ -356,7 +356,7 @@ export class DeckEngine {
       // the scratch channel's tape delay and room (wet part only: the deck is the dry signal)
       this._scratchSpace = createScratchBus(ctx, limiter, { wetOnly: true });
 
-      const nativeLPF = getNativeAudioNode(this.filterLPF as unknown as Record<string, unknown>);
+      const nativeLPF = getNativeAudioNode(this.filterLPF.output as unknown as Record<string, unknown>);
       if (nativeLPF) {
         nativeLPF.connect(this._reverbSend);
       }
@@ -380,7 +380,7 @@ export class DeckEngine {
       this._echoTone.frequency.value = 4200;
       this._echoWet = ctx.createGain();
       this._echoWet.gain.value = 0.6;
-      const nativeLPF2 = getNativeAudioNode(this.filterLPF as unknown as Record<string, unknown>);
+      const nativeLPF2 = getNativeAudioNode(this.filterLPF.output as unknown as Record<string, unknown>);
       if (nativeLPF2) nativeLPF2.connect(this._echoSend);
       this._echoSend.connect(this._echoDelay);
       this._echoDelay.connect(this._echoTone);

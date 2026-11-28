@@ -104,7 +104,9 @@ export class DeckScratchBuffer {
   wireIntoChain(filter: Tone.Filter, outputNode: Tone.ToneAudioNode): void {
     if (!this.initialized || !this.captureNode) return;
 
-    const nativeFilter  = getNativeAudioNode(filter  as unknown as Record<string, unknown>);
+    // The filter's OUTPUT: getNativeAudioNode(filter) unwraps its input first, which
+    // would tap the signal before the filter and bypass it (GIG-DJ-LPF).
+    const nativeFilter  = getNativeAudioNode(filter.output as unknown as Record<string, unknown>);
     const nativeChannel = getNativeAudioNode(outputNode as unknown as Record<string, unknown>);
 
     if (!nativeFilter || !nativeChannel) {

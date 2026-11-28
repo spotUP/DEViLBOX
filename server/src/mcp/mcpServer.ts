@@ -2826,7 +2826,7 @@ export function createMcpServer({ callBrowser = relayCallBrowser }: { callBrowse
 
   server.tool(
     'dj_filter',
-    "Set a deck's filter knob (-1 low-pass .. 0 off .. 1 high-pass).",
+    "Set a deck's filter knob (-1 high-pass .. 0 off .. 1 low-pass).",
     { deckId: z.enum(['A', 'B', 'C']).optional().describe('Deck (default A)'), position: z.number().min(-1).max(1) },
     (p) => call('dj_filter', p),
   );
