@@ -85,6 +85,8 @@ function deckSnapshot(d: DeckState) {
     trackName: d.trackName,
     detectedBPM: d.detectedBPM,
     effectiveBPM: d.effectiveBPM,
+    /** Where the deck's bpm and beat grid come from: the module's timing walk or the audio analysis (null: not analysed). */
+    tempoSource: d.trackAnalysis?.tempoSource ?? null,
     elapsedMs: d.elapsedMs,
     durationMs: d.durationMs,
     audioPosition: d.audioPosition,
