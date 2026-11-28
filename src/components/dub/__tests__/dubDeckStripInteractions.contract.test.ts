@@ -172,7 +172,7 @@ describe('DubDeckStrip — the live sliders', () => {
   it('carries the controls a performer rides, not just the wet level', () => {
     const row = LIVE_ROW![0];
     expect(row).toMatch(/setDubBus\(\{ returnGain:/);
-    expect(row).toMatch(/setAutoDubIntensity\(/);
+    expect(row).toMatch(/onChange=\{setAutoDubIntensity\}/);
     expect(row).toMatch(/setDubBus\(\{ echoIntensity:/);
   });
 
@@ -180,7 +180,7 @@ describe('DubDeckStrip — the live sliders', () => {
     // The whole point of the change: AutoDubPanel may keep its own copy, but
     // reaching the cog must not be the only way to change how busy the
     // performer is.
-    expect(SOURCE).toMatch(/type="range"[\s\S]{0,200}setAutoDubIntensity\(/);
+    expect(SOURCE).toMatch(/<Fader[\s\S]{0,200}setAutoDubIntensity\b/);
   });
 
   it('follows the bus faders live instead of freezing at the stored value', () => {
@@ -205,8 +205,8 @@ describe('DubDeckStrip — the live sliders', () => {
     // cap so two sliders do not run the full width of a wide deck (the
     // 2026-10-04 complaint). Counted against the sliders actually present
     // rather than a fixed number - this said "three" and broke when VINYL
-    // joined on 2026-09-22.
-    const sliders = row.match(/type="range"/g) ?? [];
+    // joined on 2026-09-22. The sliders are design-system Faders since T21.
+    const sliders = row.match(/<Fader\b/g) ?? [];
     expect(sliders.length).toBeGreaterThanOrEqual(3);
     expect(row.match(/min-w-\[9rem\]/g) ?? []).toHaveLength(sliders.length);
     expect(row.match(/max-w-\[16rem\]/g) ?? []).toHaveLength(sliders.length);

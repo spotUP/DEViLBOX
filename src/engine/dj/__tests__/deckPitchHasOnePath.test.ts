@@ -32,6 +32,7 @@ vi.mock('@/engine/keyboard/KeyboardRouter', () => ({
     h.keyHandler = fn;
     return () => { h.keyHandler = null; };
   },
+  registerViewKeyUpHandler: () => () => {},
 }));
 
 import { useDJStore } from '@/stores/useDJStore';
