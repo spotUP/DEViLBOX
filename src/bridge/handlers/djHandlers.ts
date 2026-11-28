@@ -282,8 +282,9 @@ export async function djLoopClear(params: Record<string, unknown>): Promise<Reco
 export async function djAutoDJEnable(params: Record<string, unknown>): Promise<Record<string, unknown>> {
   const startIndex = params.startIndex as number | undefined;
   const actions = await getActions();
-  await actions.enableAutoDJ(startIndex);
-  return { ok: true };
+  // enable() refuses with a reason (no playable tracks, no deck would start): the caller hears it
+  const error = await actions.enableAutoDJ(startIndex);
+  return error ? { ok: false, error } : { ok: true };
 }
 
 export async function djAutoDJDisable(): Promise<Record<string, unknown>> {

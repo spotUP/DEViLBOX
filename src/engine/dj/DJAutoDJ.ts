@@ -380,6 +380,9 @@ class DJAutoDJ {
     const store = useDJStore.getState();
     store.setAutoDJEnabled(false);
     store.setAutoDJStatus('idle');
+    // the last tick's juggle / scratch reasons describe a set that is over: explain must not serve them as live
+    store.setAutoDJJuggleTelemetry(null);
+    store.setAutoDJScratchTelemetry(null);
     console.log('[AutoDJ] Disabled');
   }
 
