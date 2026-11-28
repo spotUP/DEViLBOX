@@ -2,7 +2,7 @@
  * PT-1210 REACHABILITY (owner-required, plan "Tests per item"): the real <DJView /> mounts the real
  * useDJKeyboardHandler, registered on the real KeyboardRouter. Space fired on window must change the
  * focus deck's play state. Proves the handler is wired into the view, not only that the switch works.
- * The F10 half (patternLoopStart) belongs to Phase 3 and is added with it.
+ * F10 changes patternLoopStart through the real DJActions.cycleDeckPatternLoop.
  *
  * Mocked: only what jsdom cannot run (engine, workers, canvases, heavy leaf widgets), same set as
  * djViewFitsEveryCommonResolution.test.tsx. DJActions is real; togglePlay is observed, not replaced.
@@ -80,13 +80,13 @@ vi.mock('@/hooks/dj/useDJHealth', () => ({ useDJHealth: () => null }));
 vi.mock('@/hooks/dj/useDeckStateSync', () => ({ useDeckStateSync: () => undefined }));
 vi.mock('@/engine/dj/DJActions', async (importOriginal) => {
   const real = await importOriginal<typeof import('@/engine/dj/DJActions')>();
-  return { ...real, togglePlay: vi.fn(real.togglePlay) };
+  return { ...real, togglePlay: vi.fn(real.togglePlay), cycleDeckPatternLoop: vi.fn(real.cycleDeckPatternLoop) };
 });
 
 import { DJView } from '../DJView';
 import { useDJStore } from '@/stores/useDJStore';
 import { useUIStore } from '@/stores/useUIStore';
-import { togglePlay } from '@/engine/dj/DJActions';
+import { togglePlay, cycleDeckPatternLoop } from '@/engine/dj/DJActions';
 import { initKeyboardRouter, destroyKeyboardRouter } from '@/engine/keyboard/KeyboardRouter';
 
 beforeAll(() => {
@@ -119,5 +119,14 @@ describe('PT-1210 keys reach the deck through the mounted DJView', () => {
 
     expect(vi.mocked(togglePlay)).toHaveBeenCalledWith('B');
     await waitFor(() => expect(useDJStore.getState().decks.B.isPlaying).toBe(true));
+  });
+
+  it('F10 on window runs the pattern loop on the focus deck', () => {
+    initKeyboardRouter();
+    useUIStore.getState().setActiveView('dj');
+    useDJStore.getState().setDjFocusDeck('B');
+    render(<DJView />);
+    window.dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, cancelable: true, code: 'F10', key: 'F10' }));
+    expect(vi.mocked(cycleDeckPatternLoop)).toHaveBeenCalledWith('B');
   });
 });

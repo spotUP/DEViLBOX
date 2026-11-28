@@ -26,6 +26,9 @@ import {
   releaseNudgeDeck,
   stepDeckTempo,
   setDeckSlipRestart,
+  cycleDeckPatternLoop,
+  stepDeckSongPos,
+  moveDeckRows,
   setDeckKeyLock,
 } from '@/engine/dj/DJActions';
 import type { DeckId } from '@/engine/dj/DeckEngine';
@@ -108,6 +111,13 @@ export function useDJKeyboardHandler(): void {
         case ',': beatJump('B', -4); break;
         case '.': beatJump('B', 4); break;
         case '/': beatJump('B', 16); break;
+        // PT-1210 cue pattern +1 / -1 (preventDefault: Ctrl+= and Ctrl+- zoom the browser)
+        case '=': case '-': {
+          e.preventDefault();
+          const next = store.decks[fd].cuePoint + (key === '=' ? 1 : -1);
+          store.setDeckCuePoint(fd, Math.max(0, Math.min(Math.max(store.decks[fd].totalPositions - 1, 0), next)));
+          break;
+        }
         // Serato loop Deck A: Ctrl+1-4
         case '1': activateSeratoLoop('A', 0); break;
         case '2': activateSeratoLoop('A', 1); break;
@@ -352,7 +362,7 @@ export function useDJKeyboardHandler(): void {
         break;
       }
 
-      case '-': // All channels on
+      case '6': // All channels on (was '-', which is now pattern -1)
         store.setAllDeckChannels('B', true);
         break;
 
@@ -474,40 +484,44 @@ export function useDJKeyboardHandler(): void {
       }
 
       // ================================================================
-      // HOT CUES — F5-F8 = Deck A cues 1-4, F9-F12 = Deck B cues 1-4
-      // Shift+F5-F8 = Deck A cues 5-8, Shift+F9-F12 = Deck B cues 5-8
+      // F5-F7 loop (focus deck), F10 pattern loop. Hot cues: Alt+F5-F8 = Deck A cues 1-4,
+      // Alt+F9-F12 = Deck B cues 1-4; Shift+Alt = cues 5-8.
       // ================================================================
-      case 'f5':
+      case 'f5': case 'f6': case 'f7': case 'f8': case 'f9': case 'f10': case 'f11': case 'f12': {
         e.preventDefault();
-        triggerHotCue('A', shift ? 4 : 0);
+        const n = parseInt(k.slice(1));
+        if (e.altKey) {
+          triggerHotCue(n <= 8 ? 'A' : 'B', ((n - 5) % 4) + (shift ? 4 : 0));
+        } else if (n === 5) {
+          if (store.decks[fd].loopActive) {
+            clearDeckLineLoop(fd);
+            store.setDeckLoop(fd, 'off', false);
+          } else {
+            setDeckLineLoop(fd, store.decks[fd].lineLoopSize);
+            store.setDeckLoop(fd, 'line', true);
+          }
+        } else if (n === 6 || n === 7) {
+          const size = LOOP_SIZES[LOOP_SIZES.indexOf(store.decks[fd].lineLoopSize) + (n === 6 ? -1 : 1)];
+          if (size) {
+            store.setDeckLoopSize(fd, size);
+            if (store.decks[fd].loopActive) setDeckLineLoop(fd, size);
+          }
+        } else if (n === 10) {
+          cycleDeckPatternLoop(fd);
+        }
         break;
-      case 'f6':
+      }
+
+      case '=': // Song position +1; Shift: move by the loop size in rows
         e.preventDefault();
-        triggerHotCue('A', shift ? 5 : 1);
+        if (shift) moveDeckRows(fd, store.decks[fd].lineLoopSize);
+        else stepDeckSongPos(fd, 1);
         break;
-      case 'f7':
+
+      case '-':
         e.preventDefault();
-        triggerHotCue('A', shift ? 6 : 2);
-        break;
-      case 'f8':
-        e.preventDefault();
-        triggerHotCue('A', shift ? 7 : 3);
-        break;
-      case 'f9':
-        e.preventDefault();
-        triggerHotCue('B', shift ? 4 : 0);
-        break;
-      case 'f10':
-        e.preventDefault();
-        triggerHotCue('B', shift ? 5 : 1);
-        break;
-      case 'f11':
-        e.preventDefault();
-        triggerHotCue('B', shift ? 6 : 2);
-        break;
-      case 'f12':
-        e.preventDefault();
-        triggerHotCue('B', shift ? 7 : 3);
+        if (shift) moveDeckRows(fd, -store.decks[fd].lineLoopSize);
+        else stepDeckSongPos(fd, -1);
         break;
 
       default:

@@ -914,6 +914,65 @@ export function setDeckSlipEnabled(deckId: DeckId, enabled: boolean): void {
   } catch { /* engine not ready */ }
 }
 
+/** PT-1210 F10: pattern loop in three presses. Start = song position, end = song position, then off. */
+export function cycleDeckPatternLoop(deckId: DeckId): void {
+  const s = useDJStore.getState();
+  const d = s.decks[deckId];
+  try {
+    const deck = getDJEngine().getDeck(deckId);
+    const pos = deck.replayer.getSongPos();
+    if (d.loopMode === 'pattern' && d.loopActive) {
+      deck.clearPatternLoop();
+      s.setDeckLoop(deckId, 'off', false);
+      s.setDeckState(deckId, { patternLoopStart: 0, patternLoopEnd: 0 });
+    } else if (d.patternLoopEnd === -1) { // start is armed, this press sets the end
+      const start = Math.min(d.patternLoopStart, pos);
+      const end = Math.max(d.patternLoopStart, pos);
+      deck.setPatternLoop(start, end);
+      s.setDeckLoop(deckId, 'pattern', true);
+      s.setDeckState(deckId, { patternLoopStart: start, patternLoopEnd: end });
+    } else {
+      s.setDeckState(deckId, { patternLoopStart: pos, patternLoopEnd: -1 });
+    }
+  } catch { /* engine not ready */ }
+}
+
+/** PT-1210 `=` / `-`: move the song position by whole patterns (clamped to the song). */
+export function stepDeckSongPos(deckId: DeckId, delta: number): void {
+  try {
+    const deck = getDJEngine().getDeck(deckId);
+    const len = useDJStore.getState().decks[deckId].totalPositions;
+    const pos = Math.max(0, Math.min(Math.max(len - 1, 0), deck.replayer.getSongPos() + delta));
+    deck.cue(pos, 0);
+  } catch { /* engine not ready */ }
+}
+
+/**
+ * PT-1210 Shift+`=` / Shift+`-`: move the play position by `rows` rows, carrying into the
+ * next or previous pattern (each pattern has its own length). Stops at the song ends.
+ */
+export function moveDeckRows(deckId: DeckId, rows: number): void {
+  try {
+    const deck = getDJEngine().getDeck(deckId);
+    const song = deck.replayer.getSong();
+    if (!song) return;
+    const lenAt = (p: number) => song.patterns[song.songPositions[p]]?.length ?? 64;
+    let pos = deck.replayer.getSongPos();
+    let row = deck.replayer.getPattPos() + rows;
+    while (row >= lenAt(pos)) {
+      if (pos >= song.songLength - 1) { row = lenAt(pos) - 1; break; }
+      row -= lenAt(pos);
+      pos++;
+    }
+    while (row < 0) {
+      if (pos <= 0) { row = 0; break; }
+      pos--;
+      row += lenAt(pos);
+    }
+    deck.cue(pos, row);
+  } catch { /* engine not ready */ }
+}
+
 /** PT-1210 F2: arm or disarm "at pattern end go to the cue pattern" on a deck. */
 export function setDeckSlipRestart(deckId: DeckId, armed: boolean): void {
   const s = useDJStore.getState();
