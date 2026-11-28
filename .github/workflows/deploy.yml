@@ -154,9 +154,16 @@ jobs:
           fetch-depth: 0
           filter: tree:0
 
-      # Windows cannot hold '>' in file names: leave the three Sonix "*.-=>PB.instr"
-      # files out of the Windows desktop build (the .smus scores look them up by the
-      # name stored inside the score, so they cannot be renamed).
+      # Windows cannot hold < > : " | ? * in file names: leave every such song file
+      # out of the Windows desktop build (the Sonix "*.-=>PB.instr" instruments are
+      # looked up by the name stored inside the score, so they cannot be renamed).
+      # Sparse-checkout alone is not enough: with core.protectNTFS on (the Git for
+      # Windows default) git rejects the path while reading the tree into the index,
+      # before the sparse filter applies. The filter still keeps the files off disk.
+      - name: Allow Windows-invalid paths in the index
+        if: matrix.platform == 'win'
+        run: git config --global core.protectNTFS false
+
       - name: Checkout (Windows)
         if: matrix.platform == 'win'
         uses: actions/checkout@v4
@@ -165,7 +172,7 @@ jobs:
           filter: tree:0
           sparse-checkout: |
             /*
-            !/public/data/songs/sonix-scores2/instruments/*=>PB.instr
+            !/public/data/songs/**/*[<>:"|?*]*
           sparse-checkout-cone-mode: false
 
       - name: Setup Node
