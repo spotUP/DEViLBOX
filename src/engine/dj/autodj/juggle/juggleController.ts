@@ -17,7 +17,7 @@ import { classifyWindow, materialRefs } from './juggleMaterial';
 import { PATTERN_INTENSITY, coarsenLadder, minLadderRung, phaseAt, rolesAt, transitionLadder } from './jugglePatterns';
 import { budgetFor, conditions, downbeatAtOrAfter, confidencePolicy, intensityFor, lowConfidenceReason, planJuggle, releasePattern, scoreJuggleQuality, type JuggleDecision } from './jugglePlanner';
 import { phaseUnverified, PHASE_VERIFIED_SEC } from './phaseVerification';
-import { cutTimings, executeJuggle, type JuggleActionSink, type JuggleClock, type JuggleEvent, type JuggleExecution, type JuggleExecutionResult } from './juggleExecutor';
+import { cutTimings, executeJuggle, JUGGLE_CUT_LEAD_MS, type JuggleActionSink, type JuggleClock, type JuggleEvent, type JuggleExecution, type JuggleExecutionResult } from './juggleExecutor';
 import type {
   DJDeckPerformanceState, DJJuggleHistory, DJJugglePerformanceContext, DJPerformanceMode, JuggleMode, JuggleQualityScore,
   JuggleTelemetry, DJJugglePatternType, JuggleNowState, StandaloneTelemetry, JuggleCutTiming,
@@ -406,7 +406,7 @@ export class DJJuggleController {
     this.record({ kind: 'jugglePatternSelected', beat: ctx.masterBeat, reason: decision.reason, pattern: pattern.id });
     const startedAt = this.now();
     const exec = executeJuggle(pattern, decision.startBeat, {
-      clock, sink: this.deps.sink, timers: this.deps.timers, onEvent: (e) => this.record(e),
+      clock, sink: this.deps.sink, timers: this.deps.timers, onEvent: (e) => this.record(e), cutLeadMs: JUGGLE_CUT_LEAD_MS,
       abortCheck: () => this.pendingAbort ?? phaseGate(),
     });
     this.execution = exec;

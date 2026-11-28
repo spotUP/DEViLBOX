@@ -37,6 +37,15 @@ export interface PatternParams {
  */
 export const RECUE_AFTER_CUT_BEATS = 1;
 
+/**
+ * A cue jump that sets up a cut fires this many beats before it, so it lands on the
+ * still-silent deck before the cut opens it. The executor fires the cut JUGGLE_CUT_LEAD_MS
+ * early (AUTO-DJ-CROSSFADER-LATE); a jump planned closer than that held the cut back
+ * behind it. A sixteenth clears the lead at any tempo up to 600 BPM and stays inside the
+ * half beat phaseKeptTarget rounds to the cut's beat.
+ */
+export const PRE_CUE_BEATS = 0.25;
+
 const other = (d: 'A' | 'B'): 'A' | 'B' => (d === 'A' ? 'B' : 'A');
 
 interface Builder {
@@ -162,11 +171,11 @@ export function callResponse(p: PatternParams): DJJugglePattern {
   const responder = other(p.primary);
   phase(b, 'ESTABLISH', 0, unit * 4);
   for (let r = 0; r < 2; r++) {
-    if (call) b.actions.push({ type: 'JumpToBar', deck: p.primary, executeAtBeat: Math.max(0, b.beat - 0.01), targetPosition: call.startSec, phase: 'ESTABLISH', reason: `call material at ${call.startSec.toFixed(1)} s` });
+    if (call) b.actions.push({ type: 'JumpToBar', deck: p.primary, executeAtBeat: b.beat - PRE_CUE_BEATS, targetPosition: call.startSec, phase: 'ESTABLISH', reason: `call material at ${call.startSec.toFixed(1)} s` });
     cutTo(b, p.primary, b.beat, 'ESTABLISH', `call: ${call ? call.primary : 'primary material'}`, 'bar');
     b.roles[b.roles.length - 1] = { beat: b.beat, A: p.primary === 'A' ? 'VOICE' : 'SILENT', B: p.primary === 'B' ? 'VOICE' : 'SILENT' };
     b.beat += unit;
-    if (resp) b.actions.push({ type: 'JumpToBar', deck: responder, executeAtBeat: Math.max(0, b.beat - 0.01), targetPosition: resp.startSec, phase: 'ESTABLISH', reason: `response material at ${resp.startSec.toFixed(1)} s` });
+    if (resp) b.actions.push({ type: 'JumpToBar', deck: responder, executeAtBeat: b.beat - PRE_CUE_BEATS, targetPosition: resp.startSec, phase: 'ESTABLISH', reason: `response material at ${resp.startSec.toFixed(1)} s` });
     cutTo(b, responder, b.beat, 'ESTABLISH', `response: ${resp ? resp.primary : 'responder material'}`, 'bar');
     b.roles[b.roles.length - 1] = { beat: b.beat, A: responder === 'A' ? 'RESPONSE' : 'SILENT', B: responder === 'B' ? 'RESPONSE' : 'SILENT' };
     b.beat += unit;
@@ -212,7 +221,7 @@ export function fillTrade(p: PatternParams): DJJugglePattern {
   for (const s of steps) {
     if (s === 'g') { cutTo(b, p.primary, b.beat, 'ESTABLISH', 'groove', 'bar'); b.roles[b.roles.length - 1] = { beat: b.beat, A: p.primary === 'A' ? 'FOUNDATION' : 'SILENT', B: p.primary === 'B' ? 'FOUNDATION' : 'SILENT' }; }
     else {
-      if (fill) b.actions.push({ type: 'JumpToBar', deck: fillDeck, executeAtBeat: Math.max(0, b.beat - 0.01), targetPosition: fill.startSec, phase: 'ESTABLISH', reason: `fill material at ${fill.startSec.toFixed(1)} s` });
+      if (fill) b.actions.push({ type: 'JumpToBar', deck: fillDeck, executeAtBeat: b.beat - PRE_CUE_BEATS, targetPosition: fill.startSec, phase: 'ESTABLISH', reason: `fill material at ${fill.startSec.toFixed(1)} s` });
       cutTo(b, fillDeck, b.beat, 'ESTABLISH', 'fill', 'bar');
       b.roles[b.roles.length - 1] = { beat: b.beat, A: fillDeck === 'A' ? 'FILL' : 'SILENT', B: fillDeck === 'B' ? 'FILL' : 'SILENT' };
     }

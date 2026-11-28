@@ -23,6 +23,7 @@
  */
 import '@/engine/dj/DJEngine'; // the mock first, alone: it must be registered before the store/engine import cycle starts
 import { JUGGLE_CUT_SWEEP_MS } from '../autodj/juggle/crossfaderSweep';
+import { JUGGLE_CUT_LEAD_MS } from '../autodj/juggle/juggleExecutor';
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 const holder = vi.hoisted(() => ({
@@ -133,8 +134,12 @@ describe('R3: Auto DJ plans and performs a juggle transition through the decks',
     const offsets = [0, 16, 32, 40, 48, 52, 56, 60, 64];
     const values = [0, 1, 0, 1, 0, 1, 0, 1, 1];
     const tick = 0.015 / BEAT;
-    ladderCuts.forEach((e, i) => expect(e.beat - (startBeat + offsets[i]), `cut ${i} at beat ${e.beat.toFixed(3)}`).toBeGreaterThanOrEqual(-1e-6));
-    ladderCuts.forEach((e, i) => expect(e.beat - (startBeat + offsets[i]), `cut ${i} at beat ${e.beat.toFixed(3)}`).toBeLessThanOrEqual(tick + 1e-6));
+    // A cut fires JUGGLE_CUT_LEAD_MS before its beat (its sweep midpoint is heard on it), within a tick.
+    // Cut 0 holds the outgoing the crossfader already plays, on the beat the transition starts the
+    // juggle: it fires on the first tick, no lead to take.
+    const lead = (i: number): number => (i === 0 ? 0 : JUGGLE_CUT_LEAD_MS / 1000 / BEAT);
+    ladderCuts.forEach((e, i) => expect(e.beat - (startBeat + offsets[i] - lead(i)), `cut ${i} at beat ${e.beat.toFixed(3)}`).toBeGreaterThanOrEqual(-1e-6));
+    ladderCuts.forEach((e, i) => expect(e.beat - (startBeat + offsets[i] - lead(i)), `cut ${i} at beat ${e.beat.toFixed(3)}`).toBeLessThanOrEqual(tick + 1e-6));
     // The mixer received each value at its beat.
     for (let i = 0; i < offsets.length; i++) {
       const want = startBeat + offsets[i];

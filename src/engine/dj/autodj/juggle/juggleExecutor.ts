@@ -11,6 +11,7 @@
 import { realTimers, type ExecutorTimers } from '../transitionExecutor';
 import type { DJJuggleAction, DJJugglePattern, JuggleCutTiming, JuggleEventKind } from './juggleTypes';
 import { phaseUnverified } from './phaseVerification';
+import { JUGGLE_CUT_SWEEP_MS } from './crossfaderSweep';
 
 /** The one musical clock: fractional master beats and the current beat period. */
 export interface JuggleClock {
@@ -74,6 +75,12 @@ export interface JuggleExecutionOptions {
   maxCutsPerBeat?: number;
   /** How late (beats) an action may fire before it is skipped as stale. */
   staleBeats?: number;
+  /**
+   * How early (ms) a crossfader action fires before its beat, so the move is heard on the beat: the
+   * sweep's midpoint lands JUGGLE_CUT_SWEEP_MS/2 after it starts and the tick samples the clock up to
+   * tickMs late (AUTO-DJ-CROSSFADER-LATE). Seeks and FX fire on the beat; queue order is kept.
+   */
+  cutLeadMs?: number;
 }
 
 export interface JuggleExecution {
@@ -91,6 +98,13 @@ export interface JuggleExecution {
   beatNow(): number;
   nextActions(count: number): Array<{ deck: string; type: DJJuggleAction['type']; beat: number }>;
 }
+
+/**
+ * The live cut lead: the sweep's half (its midpoint is the heard cut) plus half a 15 ms tick (the mean
+ * time the tick samples the clock after the beat). The deck position and the mixer ramp share the
+ * Tone.now() timeline, so the lookAhead cancels and adds nothing.
+ */
+export const JUGGLE_CUT_LEAD_MS = JUGGLE_CUT_SWEEP_MS / 2 + 15 / 2;
 
 const CUT_TYPES = new Set<DJJuggleAction['type']>(['CutIn', 'CutOut', 'HoldDeck', 'ReleaseDeck']);
 
@@ -114,6 +128,9 @@ export function executeJuggle(pattern: DJJugglePattern, startBeat: number, opts:
   const tickMs = opts.tickMs ?? 15;
   const staleBeats = opts.staleBeats ?? 1;
   const maxCuts = opts.maxCutsPerBeat ?? 4;
+  const cutLeadSec = Math.max(0, opts.cutLeadMs ?? 0) / 1000;
+  /** The beat an action fires at: a crossfader move its lead early, everything else on its beat. */
+  const fireAt = (q: { action: DJJuggleAction; at: number }): number => (CUT_TYPES.has(q.action.type) ? q.at - cutLeadSec / Math.max(1e-6, opts.clock.beatSec()) : q.at);
   const events: JuggleEvent[] = [];
   const trace: JuggleTraceEntry[] = [];
   const beatsPerBar = Math.max(1, Math.round(pattern.actions.reduce((m, a) => Math.max(m, a.executeAtBeat), 0) / Math.max(1, pattern.durationBars)));
@@ -217,12 +234,12 @@ export function executeJuggle(pattern: DJJugglePattern, startBeat: number, opts:
     const now = beatNow();
     const abortReason = opts.abortCheck?.();
     if (abortReason) { aborted = true; release(abortReason); finish(false, abortReason); return; }
-    while (cursor < queue.length && queue[cursor].at <= now) {
+    while (cursor < queue.length && fireAt(queue[cursor]) <= now) {
       const { action, at } = queue[cursor];
       cursor++;
       const info = { beatSec: opts.clock.beatSec(), beatNow: now, patternBeat: now - startBeat };
       if (now - at > staleBeats) { trace.push({ action, scheduledBeat: at, firedBeat: null, status: 'skipped', reason: 'stale' }); emit('juggleActionBlocked', 'stale action skipped', action); continue; }
-      const blocked = govern(action, now);
+      const blocked = govern(action, Math.max(now, at));
       if (blocked) { trace.push({ action, scheduledBeat: at, firedBeat: null, status: 'blocked', reason: blocked }); emit('juggleActionBlocked', blocked, action); continue; }
       const seeks = action.type === 'JumpToBar';
       const before = seeks ? opts.clock.beatNow() : 0;
