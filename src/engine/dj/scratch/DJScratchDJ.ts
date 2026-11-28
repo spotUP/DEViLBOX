@@ -11,6 +11,7 @@
  * executor speaks the master deck's beat clock; nothing here touches an engine.
  */
 
+import type { ScratchParams } from './scratchParams';
 import { scratchTempoFold } from './scratchTempo';
 import { barStartBeat, timeAtBeat, timelineAt } from '../autodj/beatGrid';
 import type { DJPerformanceContext, DJTrackAnalysis } from '../autodj/types';
@@ -95,6 +96,8 @@ export interface ScratchTickInput {
   /** The Records selector resolved (R8, `record_set`): the checked records; [] = off; null / none = 'style' (the
    *  overlay's clean crate until the synthesized sources exist, three_deck's whole bank). */
   records?: readonly string[] | null;
+  /** The demo's param_schema overrides (SCR D2 panel) the overlay plans with. */
+  params?: ScratchParams;
   /** The phrase dropped on Deck C (R5, the demo's `--wav`): its cue record per role; the three-deck routine
    *  scratches it (`cues_from_wav`) instead of the crate. */
   phrase?: Readonly<Record<CueRole, string>> | null;
@@ -471,7 +474,7 @@ export class DJScratchDJ {
       });
       const opts: ScratchPlanOptions = {
         mode: input.mode, seed, fromBar: from, bars, vocalByBar, genre: input.genre, densityShift,
-        sectionAt: (bar) => overlaySectionAt(track, bar), profile: input.profile, routine: input.routine ?? null, records: input.records ?? true, extras,
+        sectionAt: (bar) => overlaySectionAt(track, bar), profile: input.profile, routine: input.routine ?? null, records: input.records ?? true, extras, params: input.params,
         // the overlay at the demo's tempo too: half-time over a fast set, on the set's grid (SCRATCH-FOLD-OVERLAY)
         tempoFold: scratchTempoFold(ctx.bpm),
       };

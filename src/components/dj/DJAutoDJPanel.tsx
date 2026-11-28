@@ -19,6 +19,7 @@ import { Button } from '@/components/ui/Button';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { DJ_STYLE_NAMES } from '@/engine/dj/autodj/types';
 import { DJAutoDJDebugPanel } from './DJAutoDJDebugPanel';
+import { AutoScratchParamsPanel } from './AutoScratchParamsPanel';
 import { ThreeDeckShowcasePanel } from './ThreeDeckShowcasePanel';
 import { JUGGLE_MODES, type JuggleMode } from '@/engine/dj/autodj/juggle/juggleTypes';
 import { SCRATCH_RENDER_LABELS, SCRATCH_RENDER_MODES, scratchRenderModeOf } from '@/engine/dj/scratch/scratchStyles';
@@ -70,6 +71,7 @@ export const DJAutoDJPanel: React.FC<DJAutoDJPanelProps> = ({ onClose }) => {
   const creativeRisk = useDJStore((s) => s.autoDJCreativeRisk);
   const scratchRender = useDJStore((s) => s.autoDJScratchRender);
   const [showDebug, setShowDebug] = useState(false);
+  const [showScratchSettings, setShowScratchSettings] = useState(false);
 
   const activePlaylistId = useDJPlaylistStore((s) => s.activePlaylistId);
   const playlists = useDJPlaylistStore((s) => s.playlists);
@@ -582,6 +584,9 @@ export const DJAutoDJPanel: React.FC<DJAutoDJPanelProps> = ({ onClose }) => {
           className="text-[10px]"
           title="What Auto Scratch plays, as the demo's Render setting: Section Overlay scratches each section of the track, Three Deck Routine plays the 32-bar three-deck routine back to back, DJ Routine plays the 32-bar scratch DJ routine back to back"
         />
+        <Button variant="ghost" onClick={() => setShowScratchSettings(true)} title="Auto Scratch settings: records, grit, density, gesture variety, velocity response, placement velocity and channel effects">
+          Scratch Settings
+        </Button>
         <div className="flex-1" />
         <Button variant="ghost" onClick={() => setShowDebug((v) => !v)} title="Show the Auto DJ plan, confidence, risk and the reasons for every decision">
           {showDebug ? 'Hide Debug' : 'Debug'}
@@ -592,6 +597,13 @@ export const DJAutoDJPanel: React.FC<DJAutoDJPanelProps> = ({ onClose }) => {
         <ModalHeader title="Auto DJ Debug" onClose={() => setShowDebug(false)} />
         <div className="p-3 max-h-[calc(90vh-4rem)] overflow-y-auto" data-testid="autodj-debug-scroll">
           <DJAutoDJDebugPanel />
+        </div>
+      </Modal>
+
+      <Modal isOpen={showScratchSettings} onClose={() => setShowScratchSettings(false)} size="2xl">
+        <ModalHeader title="Auto Scratch Settings" onClose={() => setShowScratchSettings(false)} />
+        <div className="p-3 max-h-[calc(90vh-4rem)] overflow-y-auto">
+          <AutoScratchParamsPanel />
         </div>
       </Modal>
 

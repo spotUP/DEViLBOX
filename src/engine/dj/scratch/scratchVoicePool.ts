@@ -22,7 +22,7 @@ import { demoRecordPcm } from './scratchGrit';
 import { createDeckCBus, deckCDuck, deckCLevel, programmeSpan, DECK_C_TAPS, PRESET_CHAIN, type DeckCBus, type DeckCChainName } from './scratchDeckC';
 import { getGesture } from './scratchGestureCatalog';
 import {
-  renderGesture, renderFromMotion, renderMacro, parseMacro, catalogueDemoGesture, demoGestureName, demoGestureSteps, demoStepSamples, routineEndingDelay,
+  DEMO_VEL, type ScratchVel, renderGesture, renderFromMotion, renderMacro, parseMacro, catalogueDemoGesture, demoGestureName, demoGestureSteps, demoStepSamples, routineEndingDelay,
   DEMO_DECK_PROFILES, DEMO_RATE, type DemoSource, type GestureViz,
 } from './scratchRender';
 import { getDeckCMotion, DECK_C_MOTION_RATE } from './deckCMotion';
@@ -131,6 +131,13 @@ export class ScratchVoicePool {
     this.gritOn = on;
   }
 
+  /** The demo's velocity-response curves (`VEL`, SCR D2 panel) every stroke renders with. */
+  velocityResponse: ScratchVel = DEMO_VEL;
+
+  setVelocityResponse(vel: ScratchVel): void {
+    this.velocityResponse = vel;
+  }
+
   /** Resolve the record a gesture plays: named, current, or the catalogue's best fit. */
   resolveRecord(gesture: ScratchGesture, opts: Pick<PerformOptions, 'record' | 'role'>): ScratchRecord | undefined {
     if (opts.record) return this.transient.get(opts.record)?.record ?? getScratchRecord(opts.record);
@@ -221,7 +228,7 @@ export class ScratchVoicePool {
     // three_deck.render: `steps * r_step / rate` (whole samples a step, the product first)
     const durSec = spec.stepSamples ? steps * foldedStepSamples(spec.stepSamples, fold) / DEMO_RATE : steps * stepSec;
     const r = renderGesture(source, name ?? catalogueDemoGesture(gesture), durSec, DEMO_RATE, {
-      velocity: velocity ?? 1.0, profile: DEMO_DECK_PROFILES[spec.deck ?? 'boombap'], seed: spec.seed,
+      velocity: velocity ?? 1.0, profile: DEMO_DECK_PROFILES[spec.deck ?? 'boombap'], seed: spec.seed, vel: this.velocityResponse,
     });
     const out = spec.ending ? routineEndingDelay(r.out, routineStep, DEMO_RATE) : r.out;
     return { out, viz: r.viz };

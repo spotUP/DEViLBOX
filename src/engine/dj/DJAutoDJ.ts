@@ -42,6 +42,7 @@ import { HARMONIC_CLASH_REJECT } from './autodj/compatibility';
 import { registerAutoDJ } from './autoDJInstance';
 import { DJScratchDJ } from './scratch/DJScratchDJ';
 import { scratchRecordsFor } from './scratch/scratchCatalogue';
+import { scratchVelOf } from './scratch/scratchParams';
 import { createDeckScratchExecutor, deckTempoBpm, emergencyRelease, performTransitionScratch, prepareScratchSource, scratchShapeDecks } from './scratch/autoScratchRuntime';
 import { getScratchVoicePool, getScratchVoicePoolIfActive } from './scratch/scratchVoicePool';
 import { subscribeDjFxFires } from '@/engine/drumpad/DjFxActions';
@@ -1850,6 +1851,9 @@ class DJAutoDJ {
     if (mode === 'OFF' && !this.scratch) return;
     try {
       const c = this.getScratch();
+      // the panel's engine-wide settings (SCR D2): the velocity curves and the S950 grit every stroke renders with
+      const pool = getScratchVoicePoolIfActive();
+      if (pool) { pool.setVelocityResponse(scratchVelOf(s.autoDJScratchParams)); pool.setGrit(s.autoDJScratchGrit); }
       const transitioning = status === 'transitioning' || this.rewinding;
       const juggling = !!this.juggle?.isActive();
       const track = s.decks[this.activeDeck].trackAnalysis;
@@ -1868,7 +1872,7 @@ class DJAutoDJ {
       const song = track?.tracker ? (getDJEngine().getDeck(this.activeDeck).replayer.getSong() as { instruments?: TrackerSampleInstrument[] } | null) : null;
       c.tick({
         perf: this.performanceContext(timeRemaining), deck: this.ab(this.activeDeck), mode, style: choice.style,
-        genre: choice.modifiers, genreHint: choice.genre, profile: choice.profile, scratchPermission: permission, records: scratchRecordsFor(s.autoDJScratchRecords), phrase: s.autoDJScratchPhrase?.roles ?? null, render: scratchRenderModeOf(s.autoDJScratchRender),
+        genre: choice.modifiers, genreHint: choice.genre, profile: choice.profile, scratchPermission: permission, records: scratchRecordsFor(s.autoDJScratchRecords), phrase: s.autoDJScratchPhrase?.roles ?? null, render: scratchRenderModeOf(s.autoDJScratchRender), params: s.autoDJScratchParams,
         hold: transitioning, juggleActive: juggling, userControl,
         juggleShape: juggling ? juggleShapeOf(this.juggle?.currentExecution() ?? null) : null,
         decksPlaying: { A: this.deckPlaying('A'), B: this.deckPlaying('B') },

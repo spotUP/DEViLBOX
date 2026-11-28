@@ -6,6 +6,7 @@
  * confidence plays level 1 only with no routine and behaves as SAFE.
  */
 
+import { scratchFxOf, scratchPlanVelOf, type ScratchParams } from './scratchParams';
 import { barSeed, lfsr } from './scratchRandom';
 import {
   DENSITY_RATE, planPhrase, demoPhraseSteps, pickGesture, vocabulary, humanizeMs, isThrowGesture, sectionDensity, SECTION_ENERGY, PLAN_VEL,
@@ -51,6 +52,8 @@ export interface ScratchPlanOptions {
   /** One record per section (`pick_source`) on every event: true = the clean crate (`record_set('clean')`), a list =
    *  the checked records (R8: `record_set(sel)` or the per-record boxes), [] = 'off' (no overlay at all, as the demo). */
   records?: boolean | readonly string[];
+  /** The demo's param_schema overrides (SCR D2: density, vocabulary, placement velocity, channel FX). */
+  params?: ScratchParams;
   /** Genre modifiers (section 33): density multiplier, extra bias, level cap. */
   genre?: { densityScale?: number; restScale?: number; bias?: readonly ScratchGestureId[]; levelCap?: number; durationCapSteps?: number; fxScale?: number };
   /** Vocal activity per bar of the plan; every bar takes the context's reading when omitted. */
@@ -132,7 +135,7 @@ export interface OverlayRender {
   routine(routineBar: number, step: number, firstBar: number, ending: boolean): ScratchRenderSpec;
 }
 
-export function overlayRender(o: { key: string; bars: number; seed: number; profile: DemoProfileName; demoSteps: (bar: number) => readonly number[]; routineBars?: ReadonlySet<number> }): OverlayRender {
+export function overlayRender(o: { key: string; bars: number; seed: number; profile: DemoProfileName; demoSteps: (bar: number) => readonly number[]; routineBars?: ReadonlySet<number>; params?: ScratchParams }): OverlayRender {
   const prof = DEMO_PROFILES[o.profile];
   const rnd = lfsr(o.seed * 999 + 5);
   const draws: number[] = [];
@@ -147,7 +150,7 @@ export function overlayRender(o: { key: string; bars: number; seed: number; prof
     return counts[bar]!;
   };
   const used = new Map<number, Set<number>>();
-  const section = (step: number): NonNullable<ScratchRenderSpec['section']> => ({ key: o.key, step, bars: o.bars, fx: prof.fx });
+  const section = (step: number): NonNullable<ScratchRenderSpec['section']> => ({ key: o.key, step, bars: o.bars, fx: scratchFxOf(o.params, prof.fx) });
   return {
     stroke(bar, step, demo = true) {
       let humanizeSamples = 0;
@@ -212,6 +215,9 @@ export function planScratch(ctx: ScratchPerformanceContext, opts: ScratchPlanOpt
   const style = ctx.style;
   const profile = SCRATCH_PROFILES[opts.profile ?? PALETTE_PROFILE[style]];
   const genre = opts.genre ?? {};
+  const scale = opts.params?.scale ?? profile.scale;
+  const rateOverride = opts.params?.density_rate;
+  const tuning = { gestureCount: opts.params?.gesture_count, planVel: scratchPlanVelOf(opts.params) };
   const extrasOn = opts.extras !== false;
   // the extras' vocabulary: the profile's gestures inside the mode's level and the genre's modifiers
   const levelCap = Math.min(eff.levelCap ?? 4, genre.levelCap ?? 4, maxLevelFor(eff.mode, style) || 4);
@@ -276,7 +282,7 @@ export function planScratch(ctx: ScratchPerformanceContext, opts: ScratchPlanOpt
     const known = sections.get(key);
     if (known) return known;
     // the demo's density: the section's state on the profile's ladder, nothing else
-    const natural = sectionDensity(style, sec.name, profile.scale);
+    const natural = sectionDensity(style, sec.name, scale);
     // the extras' density: shifted by the evaluation, capped by the mode, scaled by the genre (they add only
     // where it is denser than the demo's)
     const shifted = natural === 'none' ? natural : DENSITY_ORDER[Math.max(0, Math.min(DENSITY_ORDER.length - 1, DENSITY_ORDER.indexOf(natural) + Math.trunc(opts.densityShift ?? 0)))]!;
@@ -291,8 +297,8 @@ export function planScratch(ctx: ScratchPerformanceContext, opts: ScratchPlanOpt
     const demoName = opts.routine ? (opts.routine === 'auto' ? routineFor(profile.id, sec.name) : opts.routine) : null;
     const demoRb = demoName ? Math.min(SCRATCH_ROUTINES[demoName].bars, rbars) : 0;
     const render = overlayRender({
-      key: `${sec.startBar}:${sec.name}`, bars: rbars, seed: sectionSeed, profile: demoProfile,
-      demoSteps: (b) => demoPhraseSteps({ style, section: sec.name, bar: b, bars: rbars, seed: sectionSeed, gestures: profile.gestures, scale: profile.scale }),
+      key: `${sec.startBar}:${sec.name}`, bars: rbars, seed: sectionSeed, profile: demoProfile, params: opts.params,
+      demoSteps: (b) => demoPhraseSteps({ style, section: sec.name, bar: b, bars: rbars, seed: sectionSeed, gestures: profile.gestures, scale, rateOverride }),
       routineBars: new Set(Array.from({ length: demoRb }, (_, k) => rbars - demoRb + k)),
     });
     // the demo's routine option: the routine takes the section's closing bars as written; a step past the section is trimmed
@@ -339,7 +345,7 @@ export function planScratch(ctx: ScratchPerformanceContext, opts: ScratchPlanOpt
       const known = sp.phrases.get(rb);
       if (known) return known;
       scratchOverlayStats.sectionBars++;
-      const raw = planPhrase({ style, section: sec.name, bar: rb, bars: sp.rbars, seed: opts.seed + sec.startBar, gestures: profile.gestures, scale: profile.scale, density: sp.natural, beatsPerBar: bpb, grid, demo: true });
+      const raw = planPhrase({ style, section: sec.name, bar: rb, bars: sp.rbars, seed: opts.seed + sec.startBar, gestures: profile.gestures, scale, rateOverride, ...tuning, density: sp.natural, beatsPerBar: bpb, grid, demo: true });
       const out = { placed: raw.map((e) => place(e, sec, rb, sp.render.stroke(rb, e.step), 'demo')), steps: new Set(raw.map((e) => e.step)) };
       sp.phrases.set(rb, out);
       return out;
@@ -364,7 +370,7 @@ export function planScratch(ctx: ScratchPerformanceContext, opts: ScratchPlanOpt
     if (rate > DENSITY_RATE[sp.natural] + 1e-12) {
       for (const rb of rbs) {
         const taken = phraseOf(rb).steps;
-        extra.push(...planPhrase({ style, section: sec.name, bar: rb, bars: sp.rbars, seed: opts.seed + sec.startBar, gestures: extraVocab, scale: profile.scale, density: sp.extraState, rateOverride: rate, beatsPerBar: bpb, grid })
+        extra.push(...planPhrase({ style, section: sec.name, bar: rb, bars: sp.rbars, seed: opts.seed + sec.startBar, gestures: extraVocab, scale, ...tuning, density: sp.extraState, rateOverride: rate, beatsPerBar: bpb, grid })
           .filter((e) => !taken.has(e.step))
           .map((e) => place(e, sec, rb, sp.render.stroke(rb, e.step, false), 'extra'))
           .filter((e) => e.bar === bar));
