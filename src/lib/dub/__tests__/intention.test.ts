@@ -5,6 +5,7 @@ import {
   buildPerformanceContext,
   readWetEnergy,
   type ArrangementSnapshot,
+  type WetEnergyInputs,
 } from '../performanceContext';
 import type { ChannelEventSource } from '../musicalEvents';
 import { buildMusicalChannelProfile } from '../musicalChannelProfile';
@@ -20,7 +21,7 @@ const RUNAWAY = { returnGain: 0.9, echoWet: 0.6, springWet: 0.2, echoIntensity: 
 interface CtxOpts {
   row?: number;
   sources?: ChannelEventSource[];
-  bus?: typeof CALM;
+  bus?: WetEnergyInputs;
   gestures?: number;
   arrangement?: ArrangementSnapshot | null;
   memory?: PerformanceMemory;
@@ -125,6 +126,23 @@ describe('IntentionPlanner — safety and energy outrank taste', () => {
     }));
     expect(d.intention).toBe('RESET');
     expect(d.target.kind).toBe('mix');
+  });
+
+  // AUTODUB-FEEDBACK-BASELINE-STALL (2026-11-28): the owner's echo knob at 1
+  // read as runaway, so AutoDub RESET every tick and fired nothing.
+  it('does not RESET on the owner\'s own feedback, only on what AutoDub added', () => {
+    const owner = { echoIntensity: 1, extFeedbackGain: 0.035 };
+    const parked = new IntentionPlanner().decide(ctx({
+      row: 3,
+      bus: { ...CALM, ...owner, ownerFeedback: owner },
+    }));
+    expect(parked.intention).not.toBe('RESET');
+
+    const ridden = new IntentionPlanner().decide(ctx({
+      row: 3,
+      bus: { ...CALM, echoIntensity: 0.95, extFeedbackGain: 0, ownerFeedback: { echoIntensity: 0.05, extFeedbackGain: 0 } },
+    }));
+    expect(ridden.intention).toBe('RESET');
   });
 
   it('gives SPACE instead of adding when the mix is already drenched', () => {

@@ -83,6 +83,7 @@ import { EnergyLedger, type EnergyBudget } from '@/lib/dub/moveEnergy';
 import {
   readWetEnergy,
   type ArrangementSnapshot,
+  type WetEnergyInputs,
   type Intention,
 } from '@/lib/dub/performanceContext';
 import { IntentionPlanner, type IntentionDecision } from '@/lib/dub/intention';
@@ -2309,19 +2310,26 @@ function buildCycleInput(
 
   // Wet energy from the settings that actually produce it. No bus (tracker
   // view not mounted) means nothing is wet, which is true.
-  let energyInputs = {
+  let energyInputs: WetEnergyInputs = {
     returnGain: 0, echoWet: 0, springWet: 0, echoIntensity: 0, extFeedbackGain: 0,
   };
   try {
     const bus = getActiveDubBus();
     if (bus) {
       const st = bus.getSettings();
+      // The owner's echo setting is where a ride on it started; with no ride
+      // the knob is all the owner's. extFeedbackGain is never ridden.
+      const echoRide = _rideBook.active.find(a => a.ride.param === 'dub.echoIntensity');
       energyInputs = {
         returnGain: st.returnGain,
         echoWet: st.echoWet,
         springWet: st.springWet,
         echoIntensity: st.echoIntensity,
         extFeedbackGain: st.extFeedbackGain ?? 0,
+        ownerFeedback: {
+          echoIntensity: echoRide?.from ?? st.echoIntensity,
+          extFeedbackGain: st.extFeedbackGain ?? 0,
+        },
       };
     }
   } catch { /* no bus */ }

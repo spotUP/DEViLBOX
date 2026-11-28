@@ -134,6 +134,13 @@ export interface WetEnergyInputs {
   springWet: number;
   echoIntensity: number;
   extFeedbackGain: number;
+  /**
+   * The owner's own feedback setting (the knob values with no AutoDub ride on
+   * them). `feedback` counts only what sits above it: the owner parked the
+   * echo at 1 on purpose, and treating that as runaway made AutoDub RESET
+   * every tick and fire nothing (2026-11-28). Absent means a zero baseline.
+   */
+  ownerFeedback?: { echoIntensity: number; extFeedbackGain: number };
 }
 
 /**
@@ -143,7 +150,8 @@ export interface WetEnergyInputs {
  * return closed nothing is audible however wet the stages are, and with the
  * stages dry the return carries nothing. `feedback` combines the echo's own
  * regeneration with the external feedback tap, which is the pair that decides
- * whether a tail rings on or dies.
+ * whether a tail rings on or dies, counted above the owner's own setting so
+ * only the feedback AutoDub added can trip its ceiling.
  */
 export function readWetEnergy(
   s: WetEnergyInputs,
@@ -151,9 +159,13 @@ export function readWetEnergy(
 ): EnergyState {
   const clamp01 = (v: number) => Math.max(0, Math.min(1, Number.isFinite(v) ? v : 0));
   const wettestStage = Math.max(clamp01(s.echoWet), clamp01(s.springWet));
+  const added = (v: number, base = 0) => Math.max(0, clamp01(v) - clamp01(base));
   return {
     wet: clamp01(s.returnGain) * wettestStage,
-    feedback: clamp01(clamp01(s.echoIntensity) + clamp01(s.extFeedbackGain)),
+    feedback: clamp01(
+      added(s.echoIntensity, s.ownerFeedback?.echoIntensity)
+      + added(s.extFeedbackGain, s.ownerFeedback?.extFeedbackGain),
+    ),
     spectralDensity: null,
     gesturesInFlight: Math.max(0, gesturesInFlight),
   };
