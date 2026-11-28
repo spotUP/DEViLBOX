@@ -1539,6 +1539,22 @@ function tickImpl(): void {
   const bpm = transport.bpm || 120;
   const { bar, barPos } = getAutoDubBarClock();
 
+  // The bar clock is the transport's row, so it runs BACKWARDS whenever the
+  // song restarts, loops or is seeked back. Every bar-keyed gate below
+  // (`bar - lastGlobalFireBar`, `bar - moveLastFiredBar`) then goes negative
+  // and holds every move shut until the clock climbs past the bar of the last
+  // fire again. Rides escaped because `releaseRides` clears their gate on stop;
+  // the move gates never did, so on a riddim restarted at row 53-60 AutoDub
+  // kept riding but never fired again (2026-11-28).
+  if (_lastBar >= 0 && bar < _lastBar) {
+    const rebased = rebaseAutoDubBarHistory(_moveLastFiredBar, _lastGlobalFireBar, _lastBar, bar);
+    _lastGlobalFireBar = rebased.lastGlobalFireBar;
+    if (_lastRideBar !== null) _lastRideBar = Math.min(bar, _lastRideBar - (_lastBar - bar));
+    // The planner's REST is committed until an absolute bar; its own contract
+    // says a seek voids commitments.
+    _intentionPlanner.reset();
+  }
+
   const isNewBar = bar !== _lastBar;
   if (isNewBar) {
     // Once a bar, close any transient that has been open far too long to be
@@ -1951,6 +1967,26 @@ function tickImpl(): void {
   } else {
     console.log(`[AutoDub] ▶ ONESHOT ${choice.moveId}${chStr}`);
   }
+}
+
+/**
+ * Shift bar-keyed fire history when the bar clock jumps back from `fromBar`
+ * to `toBar`, so cooldowns keep the spacing they had in bars PLAYED rather
+ * than comparing against bar numbers the transport has left behind.
+ * Mutates `moveLastFiredBar` in place; returns the shifted global fire bar.
+ */
+export function rebaseAutoDubBarHistory(
+  moveLastFiredBar: Map<string, number>,
+  lastGlobalFireBar: number,
+  fromBar: number,
+  toBar: number,
+): { lastGlobalFireBar: number } {
+  const shift = fromBar - toBar;
+  if (!(shift > 0)) return { lastGlobalFireBar };
+  for (const [moveId, firedBar] of moveLastFiredBar) {
+    moveLastFiredBar.set(moveId, Math.min(toBar, firedBar - shift));
+  }
+  return { lastGlobalFireBar: Math.min(toBar, lastGlobalFireBar - shift) };
 }
 
 // ───────────────────────── Public API ─────────────────────────
