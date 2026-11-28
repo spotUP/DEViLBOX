@@ -914,6 +914,16 @@ export function setDeckSlipEnabled(deckId: DeckId, enabled: boolean): void {
   } catch { /* engine not ready */ }
 }
 
+/** PT-1210 F2: arm or disarm "at pattern end go to the cue pattern" on a deck. */
+export function setDeckSlipRestart(deckId: DeckId, armed: boolean): void {
+  const s = useDJStore.getState();
+  s.setDeckState(deckId, { slipRestartArmed: armed });
+  try {
+    // Getter, not a value: the cue is read at pattern end, so F3 after F2 wins.
+    getDJEngine().getDeck(deckId).setSlipRestart(armed ? () => useDJStore.getState().decks[deckId].cuePoint : null);
+  } catch { /* engine not ready */ }
+}
+
 // ============================================================================
 // KILL ALL
 // ============================================================================
@@ -1114,6 +1124,17 @@ export function setDeckPitch(deckId: DeckId, semitones: number): void {
     const baseBPM = state.decks[deckId].detectedBPM || 120;
     state.decks[deckId].effectiveBPM = pitchedBpm(baseBPM, clamped);
   });
+}
+
+/**
+ * Step a deck's tempo by `deltaBpm` (PT-1210 Up/Down: +-1, with Shift +-1/16).
+ * Works from the unrounded pitched BPM so 16 fine steps equal one coarse step.
+ */
+export function stepDeckTempo(deckId: DeckId, deltaBpm: number): void {
+  const d = useDJStore.getState().decks[deckId];
+  const base = d.detectedBPM || 120;
+  const target = base * Math.pow(2, d.pitchOffset / 12) + deltaBpm;
+  if (target > 0) setDeckPitch(deckId, 12 * Math.log2(target / base));
 }
 
 export function setDeckRepitchLock(deckId: DeckId, locked: boolean): void {

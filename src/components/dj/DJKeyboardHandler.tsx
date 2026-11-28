@@ -7,7 +7,7 @@
 
 import { useEffect, useCallback } from 'react';
 import { useDJStore } from '@/stores/useDJStore';
-import { registerViewHandler } from '@/engine/keyboard/KeyboardRouter';
+import { registerViewHandler, registerViewKeyUpHandler } from '@/engine/keyboard/KeyboardRouter';
 import type { NormalizedKeyEvent } from '@/engine/keyboard/types';
 import { getDJEngine } from '@/engine/dj/DJEngine';
 import {
@@ -22,7 +22,13 @@ import {
   setDeckRepitchLock,
   djPanic,
   setDeckPitch,
+  holdNudgeDeck,
+  releaseNudgeDeck,
+  stepDeckTempo,
+  setDeckSlipRestart,
+  setDeckKeyLock,
 } from '@/engine/dj/DJActions';
+import type { DeckId } from '@/engine/dj/DeckEngine';
 import { DJBeatSync } from '@/engine/dj/DJBeatSync';
 import { beatJump, triggerHotCue, activateSeratoLoop } from '@/engine/dj/DJBeatJump';
 import {
@@ -48,6 +54,18 @@ export function djKeyFromEvent(e: Pick<KeyboardEvent, 'code' | 'key'>): string {
   return (c || e.key).toLowerCase();
 }
 
+// PT-1210 hold keys. Up/Down repeat only after this long held (OS repeat is ignored before).
+export const PITCH_REPEAT_DELAY_MS = 600;
+const FINE_STEP_BPM = 1 / 16;
+let pitchKeyDownAt = 0;
+let nudgeHeld: { deck: DeckId; code: string } | null = null;
+
+export function releaseHeldNudge(): void {
+  if (!nudgeHeld) return;
+  releaseNudgeDeck(nudgeHeld.deck);
+  nudgeHeld = null;
+}
+
 type LoopSize = 1 | 2 | 4 | 8 | 16 | 32;
 
 const LOOP_SIZES: LoopSize[] = [1, 2, 4, 8, 16, 32];
@@ -59,6 +77,7 @@ export function useDJKeyboardHandler(): void {
     const engine = getDJEngine();
     const store = useDJStore.getState();
     const shift = e.shiftKey;
+    const fd = store.djFocusDeck;
 
     // Helper: toggle EQ kill with quantize awareness
     const toggleEQKill = (deckId: 'A' | 'B', band: EQBand) => {
@@ -212,9 +231,40 @@ export function useDJKeyboardHandler(): void {
         store.setAllDeckChannels('A', true);
         break;
 
-      case 'tab': // Repitch lock toggle
+      // ================================================================
+      // PT-1210 keys on the focus deck (Home/End/PageDown pick the deck)
+      // ================================================================
+      case 'tab': // Repitch toggle = key lock toggle inverted (repitch ON = key lock OFF)
         e.preventDefault();
-        setDeckRepitchLock('A', !store.decks.A.repitchLock);
+        setDeckKeyLock(fd, !store.decks[fd].keyLockEnabled);
+        break;
+
+      case 'backspace': // Repitch lock
+        e.preventDefault();
+        setDeckRepitchLock(fd, !store.decks[fd].repitchLock);
+        break;
+
+      case 'arrowleft': case 'arrowright': { // Held nudge, -/+ 1 BPM (Shift: 6)
+        e.preventDefault();
+        if (e.repeat) break;
+        releaseHeldNudge();
+        nudgeHeld = { deck: fd, code: e.code };
+        holdNudgeDeck(fd, (k === 'arrowleft' ? -1 : 1) * (shift ? 6 : 1));
+        break;
+      }
+
+      case 'arrowup': case 'arrowdown': { // Tempo step, repeats after a 0.6 s hold
+        e.preventDefault();
+        const now = Date.now();
+        if (!e.repeat) pitchKeyDownAt = now;
+        else if (now - pitchKeyDownAt < PITCH_REPEAT_DELAY_MS) break;
+        stepDeckTempo(fd, (k === 'arrowup' ? 1 : -1) * (shift ? FINE_STEP_BPM : 1));
+        break;
+      }
+
+      case 'delete': // Pitch reset
+        e.preventDefault();
+        setDeckPitch(fd, 0);
         break;
 
       // ================================================================
@@ -313,9 +363,10 @@ export function useDJKeyboardHandler(): void {
       // ================================================================
       // GLOBAL
       // ================================================================
-      case ' ': // Crossfader: snap to center
+      case ' ': // Play/Pause on the focus deck; Shift+Space: crossfader to center
         e.preventDefault();
-        setCrossfader(0.5);
+        if (shift) setCrossfader(0.5);
+        else togglePlay(fd);
         break;
 
       case 'f': // Crossfader toward A
@@ -345,25 +396,30 @@ export function useDJKeyboardHandler(): void {
         killAllDecks();
         break;
 
-      case 'f1': // PFL Deck A toggle
+      case 'f1': // Restart at the cue pattern; Shift+F1: PFL Deck A toggle
         e.preventDefault();
-        store.setDeckPFL('A', !store.decks.A.pflEnabled);
+        if (shift) store.setDeckPFL('A', !store.decks.A.pflEnabled);
+        else cueDeck(fd, store.decks[fd].cuePoint);
         break;
 
-      case 'f2': // PFL Deck B toggle
+      case 'f2': // Slip restart (at pattern end go to the cue pattern); Shift+F2: PFL Deck B toggle
         e.preventDefault();
-        store.setDeckPFL('B', !store.decks.B.pflEnabled);
+        if (shift) store.setDeckPFL('B', !store.decks.B.pflEnabled);
+        else setDeckSlipRestart(fd, !store.decks[fd].slipRestartArmed);
         break;
 
-      case 'f4': // Slip mode toggle (whichever deck was last active)
+      case 'f3': // Cue pattern = current song position
         e.preventDefault();
-        {
-          // Toggle slip on deck A by default
-          const newSlip = !store.decks.A.slipEnabled;
-          store.setDeckSlip('A', newSlip);
-          setDeckSlipEnabled('A', newSlip);
-        }
+        store.setDeckCuePoint(fd, engine.getDeck(fd).replayer.getSongPos());
         break;
+
+      case 'f4': { // Slip mode toggle on the focus deck
+        e.preventDefault();
+        const newSlip = !store.decks[fd].slipEnabled;
+        store.setDeckSlip(fd, newSlip);
+        setDeckSlipEnabled(fd, newSlip);
+        break;
+      }
 
       // ================================================================
       // FX — DECK A (bottom row)
@@ -461,8 +517,21 @@ export function useDJKeyboardHandler(): void {
     return handled;
   }, []);
 
+  const handleKeyUp = useCallback((_n: NormalizedKeyEvent, e: KeyboardEvent): boolean => {
+    if (nudgeHeld?.code !== e.code) return false;
+    releaseHeldNudge();
+    return true;
+  }, []);
+
   useEffect(() => {
     const unregister = registerViewHandler('dj', handleKeyDown);
-    return unregister;
-  }, [handleKeyDown]);
+    const unregisterUp = registerViewKeyUpHandler('dj', handleKeyUp);
+    window.addEventListener('blur', releaseHeldNudge);
+    return () => {
+      unregister();
+      unregisterUp();
+      window.removeEventListener('blur', releaseHeldNudge);
+      releaseHeldNudge();
+    };
+  }, [handleKeyDown, handleKeyUp]);
 }

@@ -2311,6 +2311,11 @@ export class DeckEngine {
     this.audioPlayer.setLoopRegion(null, null);
   }
 
+  /** Arm (cue getter) or disarm (null) "at pattern end go to the cue pattern" (tracker decks). */
+  setSlipRestart(getCuePos: (() => number) | null): void {
+    this.replayer.setSlipRestart(getCuePos);
+  }
+
   setSlipEnabled(enabled: boolean): void {
     this._slipEnabled = enabled;
     if (this._playbackMode === 'audio') {

@@ -150,8 +150,8 @@ export const DeckPitchSlider: React.FC<DeckPitchSliderProps> = ({ deckId }) => {
         }
         onClick={() => setDeckRepitchLock(deckId, !repitchLock)}
         title={repitchLock
-          ? 'Repitch Lock ON — fader moves without changing pitch. Click or press Tab/\\ to unlock.'
-          : 'Repitch Lock OFF — pitch follows fader. Click or press Tab/\\ to lock.'}
+          ? 'Repitch Lock ON — fader moves without changing pitch. Click or press Backspace/\\ to unlock.'
+          : 'Repitch Lock OFF — pitch follows fader. Click or press Backspace/\\ to lock.'}
       >
         {repitchLock ? 'LOCK' : 'lock'}
       </button>

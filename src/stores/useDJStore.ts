@@ -114,6 +114,7 @@ export interface DeckState {
 
   // Slip
   slipEnabled: boolean;
+  slipRestartArmed: boolean;  // at pattern end go to the cue pattern (PT-1210 F2)
   slipSongPos: number;
   slipPattPos: number;
 
@@ -247,6 +248,7 @@ const makeDefaultDeckState = (): DeckState => ({
   audioLoopIn: null,
   audioLoopOut: null,
   slipEnabled: false,
+  slipRestartArmed: false,
   slipSongPos: 0,
   slipPattPos: 0,
   channelMask: 0xFFFF, // All channels enabled (16 bits)

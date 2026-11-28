@@ -785,6 +785,7 @@ export class TrackerReplayer {
   private patternLoopEndPos = -1;     // Pattern loop end song position
   private patternLoopActive = false;
   private slipEnabled = false;
+  private slipRestartCue: (() => number) | null = null; // armed: at pattern end go to the song position this returns (read then, so a later cue wins)
   private slipSongPos = 0;            // Ghost position (advances while looping)
   private slipPattPos = 0;
 
@@ -1206,6 +1207,11 @@ export class TrackerReplayer {
     )) return false;
     this.seekTo(this.patternLoopStartPos, 0);
     return true;
+  }
+
+  /** Arm (cue getter) or disarm (null) "at pattern end go to the cue pattern". */
+  setSlipRestart(getCuePos: (() => number) | null): void {
+    this.slipRestartCue = getCuePos;
   }
 
   /** Clear pattern loop */
@@ -4217,6 +4223,12 @@ export class TrackerReplayer {
           this._songEndFiredThisBatch = true;
           this.onSongEnd?.();
         }
+      }
+
+      // DJ slip restart: a pattern just ended, go to the cue pattern
+      if (this.slipRestartCue) {
+        const cue = this.slipRestartCue();
+        if (cue >= 0 && cue < this.song.songLength) this.songPos = cue;
       }
     }
 
