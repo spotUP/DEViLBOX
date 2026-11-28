@@ -656,6 +656,7 @@ export interface TrackerSong {
 export type { DisplayState } from './PlaybackCoordinator';
 import { PlaybackCoordinator, type DisplayState } from './PlaybackCoordinator';
 import { cellPeriod, songUsesAmigaPeriods } from '@/lib/amiga/periodNotes';
+import { isTrackerScratchCommand } from './dj/DJScratchEngine';
 
 export class TrackerReplayer {
   // Song data
@@ -1324,6 +1325,34 @@ export class TrackerReplayer {
     for (let ch = 0; ch < Math.min(this.channels.length, livePattern.channels.length); ch++) {
       const row = livePattern.channels[ch]?.rows[this.pattPos];
       if (row && isPitchedNote(row.note)) this.scheduleChannelMeter(ch, this.rowMeterLevel(row), time);
+    }
+  }
+
+  /**
+   * Replay the `Xnn` scratch effect (effTyp 0x21) of the row at `time` through onScratchEffect,
+   * on every effect column. The DJ deck wires it to its pattern player, the tracker view to
+   * TrackerScratchController (SCR-TRACKER P11.1). In an XM-period song X1x/X2x are FT2 extra fine
+   * portamento, so only X0n scratches there.
+   */
+  private fireScratchEffectsForRow(time: number): void {
+    const fire = this.onScratchEffect;
+    if (!fire || !this.song) return;
+    const patternNum = this.song.songPositions[this.songPos];
+    // The tracker view plays live store edits; a DJ deck plays its own loaded song.
+    const pattern = instance === this ? useTrackerStore.getState().patterns[patternNum] : this.song.patterns[patternNum];
+    if (!pattern) return;
+    for (const channel of pattern.channels) {
+      const row = channel?.rows[this.pattPos];
+      if (!row) continue;
+      for (const [eTyp, eVal] of [
+        [row.effTyp, row.eff], [row.effTyp2, row.eff2], [row.effTyp3, row.eff3], [row.effTyp4, row.eff4],
+        [row.effTyp5, row.eff5], [row.effTyp6, row.eff6], [row.effTyp7, row.eff7], [row.effTyp8, row.eff8],
+      ]) {
+        if (eTyp !== 0x21 || eVal === undefined) continue;
+        if (!isTrackerScratchCommand(eVal, this.useXMPeriods)) continue;
+        // shortcut: fires on the draw frame nearest the row (~16 ms), schedule gestures at audio time if that is heard late.
+        Tone.Draw.schedule(() => fire(eVal), time);
+      }
     }
   }
 
@@ -3495,6 +3524,7 @@ export class TrackerReplayer {
     // formats handle notes via fireHybridNotesForRow() from engine callbacks.
     if (!this._suppressNotes && this.currentTick === 0) {
       this.processRowForSynths(safeTime);
+      this.fireScratchEffectsForRow(safeTime);
     }
     if (!this._suppressNotes) this.stepFurnaceTicks(safeTime);
 
@@ -3588,7 +3618,11 @@ export class TrackerReplayer {
     this.coordinator.context.bpm = this.bpm;
     this.coordinator.context.speed = this.speed;
     this.coordinator.context.fireHybridNotes = (time) => this.fireHybridNotesForRow(time);
-    this.coordinator.context.triggerVUMeters = (time) => this.triggerVUMetersForRow(time);
+    this.coordinator.context.triggerVUMeters = (time) => {
+      this.triggerVUMetersForRow(time);
+      // processTick replays Xnn for the TS scheduler; this is the engine-driven row.
+      if (this._suppressNotes) this.fireScratchEffectsForRow(time);
+    };
     this.coordinator.context.applyAutomation = () => this.applyAutomationForRow();
     this.coordinator.context.audioContext = Tone.context.rawContext as AudioContext;
     this.coordinator.context.enforceLoop = (position) => this.enforcePatternLoopOnEngine(position);

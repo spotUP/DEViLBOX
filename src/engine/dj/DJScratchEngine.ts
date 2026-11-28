@@ -139,6 +139,22 @@ export function getPatternByName(name: string): ScratchPattern | undefined {
   return SCRATCH_PATTERNS.find(p => p.name === name);
 }
 
+/** Tracker `Xnn` parameter -> pattern slot: X00 'stop', X01..X0F slots 1-15, X20..X2F slots 16+;
+ *  null for the fader LFO nibble (X1n) and unknown slots. Shared by the DJ deck and tracker view paths. */
+export function scratchEffectSlot(param: number): ScratchPattern | 'stop' | null {
+  const hi = (param >> 4) & 0x0f;
+  const lo = param & 0x0f;
+  if (hi === 0x0 && lo === 0) return 'stop';
+  const slot = hi === 0x0 ? lo - 1 : hi === 0x2 ? 15 + lo : -1;
+  return (slot >= 0 ? SCRATCH_PATTERNS[slot] : undefined) ?? null;
+}
+
+/** Effect `Xnn` (effTyp 0x21) is a tracker scratch command, not FT2 extra fine portamento: always, except in an
+ *  XM-period song, where only X0n scratches (X1x/X2x stay portamento). Shared by the replayer and module export. */
+export function isTrackerScratchCommand(param: number, xmPeriods: boolean): boolean {
+  return !xmPeriods || (param >> 4) === 0;
+}
+
 // ============================================================================
 // SCRATCH PLAYBACK
 // ============================================================================

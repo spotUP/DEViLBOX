@@ -16,7 +16,7 @@
 
 import type { ScratchActionId } from '@/types/drumpad';
 import { fireDjFx, releaseDjFx, type DjFxActionId, type DjFxFireOptions, type DjFxSource } from '@/engine/drumpad/DjFxActions';
-import { SCRATCH_PATTERNS, getPatternByName } from '../DJScratchEngine';
+import { SCRATCH_PATTERNS, getPatternByName, scratchEffectSlot } from '../DJScratchEngine';
 import { useDJStore } from '@/stores/useDJStore';
 import type { DeckId } from '../DeckEngine';
 
@@ -74,13 +74,9 @@ export function fireScratchAction(id: ScratchActionId, start: boolean | undefine
 
 /** Tracker `Xnn` parameter -> registry action (null for the fader LFO nibble and unknown slots). */
 export function scratchEffectToFx(param: number): { id: DjFxActionId; kind: 'fire' } | null {
-  const hi = (param >> 4) & 0x0f;
-  const lo = param & 0x0f;
-  if (hi === 0x0 && lo === 0) return { id: 'fx_scratch_stop', kind: 'fire' };
-  const slot = hi === 0x0 ? lo - 1 : hi === 0x2 ? 15 + lo : -1;
-  const pattern = slot >= 0 ? SCRATCH_PATTERNS[slot] : undefined;
-  if (!pattern) return null;
-  return { id: `fx_scratch_${pattern.gestureId}`, kind: 'fire' };
+  const slot = scratchEffectSlot(param);
+  if (!slot) return null;
+  return { id: slot === 'stop' ? 'fx_scratch_stop' : `fx_scratch_${slot.gestureId}`, kind: 'fire' };
 }
 
 /** The `Xnn` effect fires through the registry (source `tracker`); the pattern player restarts on a new slot. */

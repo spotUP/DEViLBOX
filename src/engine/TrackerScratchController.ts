@@ -29,7 +29,7 @@ import { getNativeAudioNode } from '@/utils/audio-context';
 import { useUIStore } from '@/stores/useUIStore';
 import { useTransportStore } from '@/stores/useTransportStore';
 import { useTrackerStore } from '@/stores/useTrackerStore';
-import { SCRATCH_PATTERNS, type ScratchPattern, type ScratchFrame } from './dj/DJScratchEngine';
+import { SCRATCH_PATTERNS, scratchEffectSlot, type ScratchPattern, type ScratchFrame } from './dj/DJScratchEngine';
 import { TurntablePhysics } from './turntable/TurntablePhysics';
 
 // ─── Tuning constants ────────────────────────────────────────────────────────
@@ -907,6 +907,17 @@ export class TrackerScratchController {
   }
 
   /**
+   * Replay a tracker `Xnn` scratch effect on the song output (SCR-TRACKER P11.1): X00 stops,
+   * X01..X0F / X20..X2F start that slot's pattern (same slot numbers as the DJ deck). X1n is a
+   * deck fader LFO and has no tracker-view target.
+   */
+  onScratchEffect(param: number): void {
+    const slot = scratchEffectSlot(param);
+    if (slot === 'stop') this.stopFaderPattern();
+    else if (slot) this.startFaderPattern(slot.name);
+  }
+
+  /**
    * Toggle a fader pattern: start if not running this pattern, stop if it is.
    */
   toggleFaderPattern(patternName: string): void {
@@ -1091,6 +1102,9 @@ let _instance: TrackerScratchController | null = null;
 export function getTrackerScratchController(): TrackerScratchController {
   if (!_instance) {
     _instance = new TrackerScratchController();
+    // The tracker view's song replays its Xnn commands here (DJ decks wire their own replayers).
+    const ctrl = _instance;
+    getTrackerReplayer().onScratchEffect = (param) => ctrl.onScratchEffect(param);
     // Auto-stop scratch when transport stops
     // Lazy import to avoid circular dependency
     import('@/stores/useTransportStore').then(({ useTransportStore }) => {
