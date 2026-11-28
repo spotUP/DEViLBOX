@@ -2045,11 +2045,10 @@ export const DubDeckStrip: React.FC = () => {
             MIC {micActive ? 'ON' : 'OFF'}
           </button>
           {micActive && (
-            <input
-              type="range" min={0} max={1.5} step={0.05}
-              value={micGain}
-              onChange={(e) => {
-                const g = Number(e.target.value);
+            <Fader
+              orientation="horizontal" size="sm" length={64}
+              min={0} max={1.5} value={micGain}
+              onChange={(g) => {
                 setMicGain(g);
                 micTapRef.current?.setGain(g);
               }}
@@ -2098,14 +2097,14 @@ export const DubDeckStrip: React.FC = () => {
           {showLiveRowSlider('dub.returnGain') && (
           <div className="flex items-center gap-2 grow basis-[11rem] min-w-[9rem] max-w-[16rem]">
             <span className="text-text-muted text-[9px] font-mono shrink-0 uppercase">{DUB_BUS_PARAMS['dub.returnGain'].label}</span>
-            <input
-              type="range" min={0} max={1} step={0.01}
-              value={liveReturnGain}
-              onChange={(e) => setDubBus({ returnGain: Number(e.target.value) })}
-              {...holdLiveParam('returnGain')}
-              className="flex-1 min-w-0 accent-accent-primary cursor-pointer"
-              title={`${DUB_BUS_PARAMS['dub.returnGain'].label}: ${(liveReturnGain * 100).toFixed(0)}% — the echo and reverb return's level in the mix`}
-            />
+            <div className="flex-1 min-w-0" {...holdLiveParam('returnGain')}>
+              <Fader
+                orientation="horizontal" size="sm" length={96}
+                value={liveReturnGain}
+                onChange={(v) => setDubBus({ returnGain: v })}
+                title={`${DUB_BUS_PARAMS['dub.returnGain'].label}: ${(liveReturnGain * 100).toFixed(0)}% — the echo and reverb return's level in the mix`}
+              />
+            </div>
             <span className="text-text-secondary text-[9px] font-mono tabular-nums w-7 text-right shrink-0">
               {(liveReturnGain * 100).toFixed(0)}%
             </span>
@@ -2116,16 +2115,17 @@ export const DubDeckStrip: React.FC = () => {
               section breathes or drives. */}
           <div className="flex items-center gap-2 grow basis-[11rem] min-w-[9rem] max-w-[16rem]">
             <span className="text-text-muted text-[9px] font-mono shrink-0">INTENSITY</span>
-            <input
-              type="range" min={0} max={1} step={0.01}
-              value={autoDubIntensity}
-              onChange={(e) => setAutoDubIntensity(Number(e.target.value))}
-              className="flex-1 min-w-0 accent-accent-primary cursor-pointer disabled:opacity-40"
-              disabled={!autoDubEnabled}
-              title={autoDubEnabled
-                ? `Auto Dub intensity: ${(autoDubIntensity * 100).toFixed(0)}% — how often the performer fires`
-                : 'Auto Dub intensity — switch AUTO DUB on to use'}
-            />
+            <div className="flex-1 min-w-0">
+              <Fader
+                orientation="horizontal" size="sm" length={96}
+                value={autoDubIntensity}
+                onChange={setAutoDubIntensity}
+                disabled={!autoDubEnabled}
+                title={autoDubEnabled
+                  ? `Auto Dub intensity: ${(autoDubIntensity * 100).toFixed(0)}% — how often the performer fires`
+                  : 'Auto Dub intensity — switch AUTO DUB on to use'}
+              />
+            </div>
             <span className="text-text-secondary text-[9px] font-mono tabular-nums w-7 text-right shrink-0">
               {(autoDubIntensity * 100).toFixed(0)}%
             </span>
@@ -2142,13 +2142,14 @@ export const DubDeckStrip: React.FC = () => {
               than the inconsistency. */}
           <div className="flex items-center gap-2 grow basis-[11rem] min-w-[9rem] max-w-[16rem]">
             <span className="text-text-muted text-[9px] font-mono shrink-0">VINYL</span>
-            <input
-              type="range" min={0} max={10} step={0.5}
-              value={vinylLevel}
-              onChange={(e) => setVinylLevel(Number(e.target.value))}
-              className="flex-1 min-w-0 accent-accent-primary cursor-pointer"
-              title={`Vinyl wear: ${vinylLevel.toFixed(1)} / 10 — surface noise, clicks, wow and flutter, high-frequency roll-off, rumble, left/right drift. 0 = factory new, 10 = gutter-scraped Jamaican 7-inch.`}
-            />
+            <div className="flex-1 min-w-0">
+              <Fader
+                orientation="horizontal" size="sm" length={96}
+                min={0} max={10} value={vinylLevel}
+                onChange={(v) => setVinylLevel(Math.round(v * 2) / 2)}
+                title={`Vinyl wear: ${vinylLevel.toFixed(1)} / 10 — surface noise, clicks, wow and flutter, high-frequency roll-off, rumble, left/right drift. 0 = factory new, 10 = gutter-scraped Jamaican 7-inch.`}
+              />
+            </div>
             <span className="text-text-secondary text-[9px] font-mono tabular-nums w-7 text-right shrink-0">
               {vinylLevel.toFixed(1)}
             </span>
@@ -2159,14 +2160,14 @@ export const DubDeckStrip: React.FC = () => {
           {showLiveRowSlider('dub.echoIntensity') && (
           <div className="flex items-center gap-2 grow basis-[11rem] min-w-[9rem] max-w-[16rem]">
             <span className="text-text-muted text-[9px] font-mono shrink-0 uppercase">{DUB_BUS_PARAMS['dub.echoIntensity'].label}</span>
-            <input
-              type="range" min={0} max={1} step={0.01}
-              value={liveEchoIntensity}
-              onChange={(e) => setDubBus({ echoIntensity: Number(e.target.value) })}
-              {...holdLiveParam('echoIntensity')}
-              className="flex-1 min-w-0 accent-accent-primary cursor-pointer"
-              title={`${DUB_BUS_PARAMS['dub.echoIntensity'].label}: ${(liveEchoIntensity * 100).toFixed(0)}% — the echo's feedback: how long the repeats last`}
-            />
+            <div className="flex-1 min-w-0" {...holdLiveParam('echoIntensity')}>
+              <Fader
+                orientation="horizontal" size="sm" length={96}
+                value={liveEchoIntensity}
+                onChange={(v) => setDubBus({ echoIntensity: v })}
+                title={`${DUB_BUS_PARAMS['dub.echoIntensity'].label}: ${(liveEchoIntensity * 100).toFixed(0)}% — the echo's feedback: how long the repeats last`}
+              />
+            </div>
             <span className="text-text-secondary text-[9px] font-mono tabular-nums w-7 text-right shrink-0">
               {(liveEchoIntensity * 100).toFixed(0)}%
             </span>
