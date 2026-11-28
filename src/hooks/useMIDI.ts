@@ -5,6 +5,7 @@
  */
 
 import { useState, useEffect, useCallback, useRef } from 'react';
+import { wakeMaster } from '@engine/audio/masterIdle';
 
 export interface MIDIMessage {
   type: 'noteon' | 'noteoff' | 'cc' | 'pitchbend' | 'aftertouch' | 'unknown';
@@ -123,6 +124,8 @@ export function useMIDI(): UseMIDIReturn {
     const midiEvent = event as MIDIMessageEvent;
     if (!midiEvent.data) return;
     const message = parseMIDIMessage(midiEvent.data);
+    // This hook opens its own Web MIDI listener (grid, learn), beside MIDIManager: same wake rule.
+    if (message.type === 'noteon' || message.type === 'cc' || message.type === 'pitchbend') wakeMaster();
     setLastMessage(message);
 
     // Notify all listeners

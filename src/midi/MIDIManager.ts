@@ -10,6 +10,9 @@
 
 import type { MIDIDeviceInfo, MIDIMessage, MIDIMessageHandler, MIDIMessageType } from './types';
 import { isMobileDevice } from './BluetoothMIDIManager';
+import { wakeMaster } from '@engine/audio/masterIdle';
+
+const WAKE_TYPES: ReadonlySet<MIDIMessageType> = new Set<MIDIMessageType>(['noteOn', 'cc', 'pitchBend', 'programChange']);
 
 class MIDIManager {
   private static instance: MIDIManager | null = null;
@@ -306,12 +309,7 @@ class MIDIManager {
         const data = event.data;
         if (!data || data.length === 0) return;
         this.lastActivityTimestamp = Date.now();
-        const message = this.parseMIDIMessage(data[0], data, event.timeStamp);
-        this.messageHandlers.forEach((handler) => {
-          try { handler(message, deviceId); } catch (e) {
-            console.error('[MIDIManager] Handler error (additional input):', e);
-          }
-        });
+        this.emit(this.parseMIDIMessage(data[0], data, event.timeStamp), deviceId);
       };
       this.additionalInputIds.add(deviceId);
       console.log(`[MIDIManager] Additional input opened: ${input.name}`);
@@ -378,10 +376,19 @@ class MIDIManager {
       }
     }
 
-    // Dispatch to all handlers
+    this.emit(message, this.selectedInputId || '');
+  }
+
+  /**
+   * Every MIDI input (primary, additional, HID bridge) reaches the handlers here.
+   * Notes, CCs, bends and program changes are intent: plug the master in first
+   * (engine/audio/masterIdle.ts). Clock and transport bytes are not.
+   */
+  private emit(message: MIDIMessage, deviceId: string): void {
+    if (WAKE_TYPES.has(message.type)) wakeMaster();
     this.messageHandlers.forEach((handler) => {
       try {
-        handler(message, this.selectedInputId || '');
+        handler(message, deviceId);
       } catch (error) {
         console.error('[MIDIManager] Handler error:', error);
       }
@@ -551,13 +558,7 @@ class MIDIManager {
    */
   dispatchMessage(message: MIDIMessage): void {
     this.lastActivityTimestamp = Date.now();
-    this.messageHandlers.forEach((handler) => {
-      try {
-        handler(message, 'maschine-hid');
-      } catch (error) {
-        console.error('[MIDIManager] Handler error:', error);
-      }
-    });
+    this.emit(message, 'maschine-hid');
   }
 
   /**
