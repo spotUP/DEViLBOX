@@ -2052,7 +2052,6 @@ export const DubDeckStrip: React.FC = () => {
                 setMicGain(g);
                 micTapRef.current?.setGain(g);
               }}
-              className="w-16 accent-accent-primary"
               title={`Mic gain: ${micGain.toFixed(2)}×`}
             />
           )}
