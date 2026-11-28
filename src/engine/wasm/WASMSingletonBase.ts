@@ -23,6 +23,7 @@
  */
 
 import { getDevilboxAudioContext } from '@/utils/audio-context';
+import { getSettingsStoreRefOrNull, rebuildDubConnections, scheduleWasmEffectRebuild } from '@stores/storeAccess';
 
 /** Mutable cache stored as a static field on each subclass. */
 export interface WASMAssetsCache {
@@ -360,9 +361,9 @@ export abstract class WASMChannelOutputsEngine extends WASMSingletonBase {
     this._nodeReady = true;
     if (this.supportsStereoSeparation()) {
       WASMChannelOutputsEngine.stereoSeparationEngines.add(this);
-      void import('@stores/useSettingsStore').then(({ useSettingsStore }) => {
-        this.setStereoSeparation(useSettingsStore.getState().stereoSeparation);
-      }).catch(() => { /* settings not ready: worklet default (full Amiga) applies */ });
+      const settings = getSettingsStoreRefOrNull()?.getState() as { stereoSeparation?: number } | undefined;
+      // settings not loaded (DJ render worker): the worklet default (full Amiga) applies
+      if (settings?.stereoSeparation !== undefined) this.setStereoSeparation(settings.stereoSeparation);
     }
   }
 
@@ -418,11 +419,7 @@ export abstract class WASMChannelOutputsEngine extends WASMSingletonBase {
    * way libopenmpt/Hively/UADE do on play.
    */
   protected afterPlay(): void {
-    void import('@engine/tone/ChannelRoutedEffects').then(({ getChannelRoutedEffectsManager }) => {
-      try { void getChannelRoutedEffectsManager()?.rebuildDubConnections(); } catch { /* ok */ }
-    }).catch(() => {});
-    void import('@stores/useMixerStore').then(({ scheduleWasmEffectRebuild }) => {
-      scheduleWasmEffectRebuild();
-    }).catch(() => {});
+    rebuildDubConnections();
+    scheduleWasmEffectRebuild();
   }
 }

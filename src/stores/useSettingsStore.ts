@@ -9,6 +9,7 @@ import { persist } from 'zustand/middleware';
 import { dropPersistedNuadeDefaults, EAGLE_RUNNER_PREF_KEYS } from '@/engine/nuade/nuadeRouting';
 import type { FormatEngineChoice, UADEImportMode, FormatEnginePreferences } from '@/types/formatEngine';
 import type { SidChipModelSetting, SidClockSetting, SidBufferSizeSetting } from '@/lib/sid/SIDHeaderParser';
+import { registerSettingsStore } from './storeAccess';
 export type { FormatEngineChoice, UADEImportMode, FormatEnginePreferences };
 
 
@@ -529,13 +530,18 @@ export const useSettingsStore = create<SettingsStore>()(
       // Deep-merge formatEngine so new keys added after initial save get their
       // default values rather than being undefined in existing localStorage data.
       merge: (persisted, current) => {
-        const p = persisted as Partial<typeof current>;
+        const p = { ...(persisted as Partial<typeof current>) } as Record<string, unknown>;
+        // A number stored as null/NaN (JSON writes NaN as null) would replace a
+        // working default, e.g. masterTuning 0 Hz: keep the default instead.
+        for (const k of Object.keys(p)) {
+          if (typeof current[k as keyof typeof current] === 'number' && !Number.isFinite(p[k])) delete p[k];
+        }
         return {
           ...current,
-          ...p,
+          ...(p as Partial<typeof current>),
           formatEngine: {
             ...current.formatEngine,
-            ...(p.formatEngine ?? {}),
+            ...((p.formatEngine as Partial<typeof current.formatEngine> | undefined) ?? {}),
           },
         };
       },
@@ -581,3 +587,5 @@ export const useSettingsStore = create<SettingsStore>()(
     }
   )
 );
+
+registerSettingsStore(useSettingsStore);

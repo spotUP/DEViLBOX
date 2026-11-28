@@ -13,7 +13,9 @@ import { collectIns2Uploads } from './ins2Uploads';
 import type { PlaybackCoordinator } from '@engine/PlaybackCoordinator';
 import type { TrackerSong } from '@engine/TrackerReplayer';
 import type { IsolationCapableEngine } from '@engine/tone/ChannelRoutedEffects';
-import { registerIsolationEngineResolver } from '@engine/tone/ChannelRoutedEffects';
+// The 'furnace' isolation resolver is hardcoded in ChannelRoutedEffects; a static import of it from here put the app
+// graph into the DJ render worker bundle.
+import { rebuildDubConnections } from '@stores/storeAccess';
 import {
   createWASMAssetsCache,
   type WASMAssetsCache,
@@ -2137,9 +2139,7 @@ export class FurnaceDispatchEngine implements IsolationCapableEngine {
   seqPlay(order = 0, row = 0): void {
     this.workletNode?.port.postMessage({ type: 'seqPlay', order, row });
     // Re-hydrate per-channel dub sends (idempotent when none active).
-    void import('../tone/ChannelRoutedEffects').then(({ getChannelRoutedEffectsManager }) => {
-      try { void getChannelRoutedEffectsManager()?.rebuildDubConnections(); } catch { /* ok */ }
-    });
+    rebuildDubConnections();
   }
 
   /** Stop sequencer playback */
@@ -2424,12 +2424,3 @@ export class FurnaceDispatchEngine implements IsolationCapableEngine {
     FurnaceDispatchEngine.instance = null;
   }
 }
-
-// Register with the per-channel isolation system (furnace editor mode)
-registerIsolationEngineResolver(async () => {
-  if (FurnaceDispatchEngine.hasInstance()) {
-    const engine = FurnaceDispatchEngine.getInstance();
-    if (engine.isAvailable()) return engine;
-  }
-  return null;
-}, 'furnace');

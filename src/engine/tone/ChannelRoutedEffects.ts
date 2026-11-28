@@ -26,7 +26,7 @@ import { getNativeAudioNode } from '@utils/audio-context';
 import { applyEffectParametersDiff } from './EffectParameterEngine';
 import { PerChannelDubFx } from '../dub/PerChannelDubFx';
 import { DubChannelLifecycle, type DubChannelAction } from '@/lib/dub/dubChannelLifecycle';
-import { getMixerStoreRefOrNull, getTrackerStoreRef } from '@stores/storeAccess';
+import { getMixerStoreRefOrNull, getTrackerStoreRef, registerRebuildDubConnections } from '@stores/storeAccess';
 import { useDubStore } from '@stores/useDubStore';
 import { effectiveDubSend } from '@/lib/dub/sendAudibility';
 import { connectAudio } from './connectAudio';
@@ -1595,3 +1595,5 @@ export function disposeChannelRoutedEffectsManager(): void {
     routedEffectsInstance = null;
   }
 }
+
+registerRebuildDubConnections(() => { void getChannelRoutedEffectsManager()?.rebuildDubConnections(); });

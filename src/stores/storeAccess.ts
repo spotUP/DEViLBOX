@@ -49,6 +49,15 @@ let _formatStore: MinimalStore | null = null;
  * nativeSubsongPlayback and NativeEngineRouting, evaluate the whole app (about 20 s to import under vitest).
  */
 let _instrumentStore: MinimalStore | null = null;
+/**
+ * The settings store and two after-play hooks joined on 2026-11-28. The WASM engines reached useSettingsStore,
+ * useMixerStore and ChannelRoutedEffects through dynamic imports, and those pulled the whole app graph (about 2,900
+ * modules) into the DJ render worker bundle that hosts FurnaceDispatchEngine. The app modules register here; in the
+ * worker nothing registers, so the engines skip these steps.
+ */
+let _settingsStore: MinimalStore | null = null;
+let _rebuildDubConnections: (() => void) | null = null;
+let _scheduleWasmEffectRebuild: (() => void) | null = null;
 
 export function registerTrackerStore(store: unknown): void {
   _trackerStore = store as MinimalStore;
@@ -72,6 +81,33 @@ export function registerFormatStore(store: unknown): void {
 
 export function registerInstrumentStore(store: unknown): void {
   _instrumentStore = store as MinimalStore;
+}
+
+export function registerSettingsStore(store: unknown): void {
+  _settingsStore = store as MinimalStore;
+}
+
+/** Registered by ChannelRoutedEffects: re-post the open per-channel dub sends after a song starts. */
+export function registerRebuildDubConnections(fn: () => void): void {
+  _rebuildDubConnections = fn;
+}
+
+/** Registered by useMixerStore: rebuild the per-channel effect slots after a song starts. */
+export function registerScheduleWasmEffectRebuild(fn: () => void): void {
+  _scheduleWasmEffectRebuild = fn;
+}
+
+/** Null when the settings store is not loaded (always in the DJ render worker). */
+export function getSettingsStoreRefOrNull(): MinimalStore | null {
+  return _settingsStore;
+}
+
+export function rebuildDubConnections(): void {
+  try { _rebuildDubConnections?.(); } catch { /* engine not ready */ }
+}
+
+export function scheduleWasmEffectRebuild(): void {
+  _scheduleWasmEffectRebuild?.();
 }
 
 export function getTrackerStoreRef(): MinimalStore {

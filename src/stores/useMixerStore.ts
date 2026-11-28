@@ -9,7 +9,7 @@
  */
 
 import { keepAcrossHmr } from '@/lib/dev/keepAcrossHmr';
-import { registerMixerStore } from './storeAccess';
+import { registerMixerStore, registerScheduleWasmEffectRebuild } from './storeAccess';
 import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
 import { getToneEngine } from '../engine/ToneEngine';
@@ -1543,7 +1543,13 @@ export const useMixerStore = create<MixerStore>()(
         // Merge saved channels over defaults (partial — older saves may lack newer fields)
         const defaults = defaultChannels();
         for (let i = 0; i < Math.min(snapshot.channels.length, state.channels.length); i++) {
-          state.channels[i] = { ...defaults[i < defaults.length ? i : 0], ...migrateMixerChannelShape(snapshot.channels[i]) };
+          const base = defaults[i < defaults.length ? i : 0];
+          const saved: Record<string, unknown> = { ...migrateMixerChannelShape(snapshot.channels[i]) };
+          // A level saved as null/NaN (JSON writes NaN as null) keeps the default, never a silent 0.
+          for (const k of Object.keys(saved)) {
+            if (typeof (base as unknown as Record<string, unknown>)[k] === 'number' && !Number.isFinite(saved[k])) delete saved[k];
+          }
+          state.channels[i] = { ...base, ...(saved as Partial<MixerChannelState>) };
         }
         if (snapshot.sendBuses) {
           const defaultBuses = defaultSendBuses();
@@ -1584,3 +1590,4 @@ keepAcrossHmr(import.meta.hot, useMixerStore, 'mixer');
 // Late binding for engine-layer readers. See `storeAccess.ts` for why this is
 // a registry and not an import.
 registerMixerStore(useMixerStore);
+registerScheduleWasmEffectRebuild(scheduleWasmEffectRebuild);
