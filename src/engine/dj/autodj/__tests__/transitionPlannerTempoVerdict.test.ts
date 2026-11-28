@@ -16,15 +16,21 @@ const ctx = (over: Partial<Ctx> = {}): Ctx => ({
 });
 const best = (s: StyleScore[]) => [...s].sort((a, b) => b.score - a.score)[0].style;
 
-describe('scoreStyles honours the tempo verdict (DJ-K)', () => {
+// The first case pays the corpus build (38 s under a loaded pre-commit run): give it room.
+describe('scoreStyles honours the tempo verdict (DJ-K)', { timeout: 120_000 }, () => {
   it('offers no grid-locked blend when the verdict is avoid', () => {
     const styles = scoreStyles(ctx({ tempoBand: 'extreme', tempoMethod: 'avoid' })).map((s) => s.style);
     expect(styles).not.toContain('longBlend');
     expect(styles).not.toContain('bassSwap');
   });
   it('picks a short or punctuated exit across an unmatched gap', () => {
-    expect(['shortBlend', 'echoOut', 'reverbOut']).toContain(best(scoreStyles(ctx({ tempoBand: 'extreme', tempoMethod: 'avoid' }))));
-    expect(['shortBlend', 'echoOut', 'reverbOut']).toContain(best(scoreStyles(ctx({ tempoBand: 'extreme', tempoMethod: 'avoid', confidence: 0.3 }))));
+    expect(['shortBlend', 'echoOut', 'reverbOut', 'hardCut']).toContain(best(scoreStyles(ctx({ tempoBand: 'extreme', tempoMethod: 'avoid' }))));
+    expect(['shortBlend', 'echoOut', 'reverbOut', 'hardCut']).toContain(best(scoreStyles(ctx({ tempoBand: 'extreme', tempoMethod: 'avoid', confidence: 0.3 }))));
+  });
+  it('counts an extreme tempo gap as a cut trigger', () => {
+    expect(scoreStyles(ctx({ tempoBand: 'extreme', tempoMethod: 'avoid' })).map((s) => s.style)).toContain('hardCut');
+    expect(scoreStyles(ctx({ tempoBand: 'extreme', tempoMethod: 'avoid', confidence: 0.3 })).map((s) => s.style)).toContain('hardCut');
+    expect(scoreStyles(ctx()).map((s) => s.style)).not.toContain('hardCut');
   });
   it('keeps longBlend when the tempos match', () => {
     expect(scoreStyles(ctx()).map((s) => s.style)).toContain('longBlend');

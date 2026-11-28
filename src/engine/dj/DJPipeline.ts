@@ -28,7 +28,8 @@ import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { getDJEngineIfActive } from './DJEngine';
 import { autoMatchOnLoad, pitchedBpm } from './DJAutoSync';
 import type { ExtendedAnalysis } from './autodj/types';
-import { buildDJTrackAnalysis, DJ_AUDIO_ANALYSIS_VERSION } from './autodj/trackAnalysis';
+import { buildDJTrackAnalysis, DJ_AUDIO_ANALYSIS_VERSION, playlistMetaFromSummary, summarizeTrack } from './autodj/trackAnalysis';
+import { useDJPlaylistStore } from '@/stores/useDJPlaylistStore';
 import { EXTENDED_ANALYSIS_VERSION } from './autodj/activityTimelines';
 import { DemucsEngine } from '@engine/demucs/DemucsEngine';
 import { attachChannelScopes, type ChannelScopeTrack } from './channelScopeTrack';
@@ -918,6 +919,15 @@ export class DJPipeline {
       energy: analysis.genre.energy,
       danceability: analysis.genre.danceability,
     });
+    // One tempo per track on every load path (manual, UADE, Auto DJ's first track): the playlist row
+    // takes the deck's numbers, so the set planner never reads a stale add-time BPM (DJ-K: 94 vs 140.95).
+    if (trackAnalysis && deckState.fileName) {
+      const pl = useDJPlaylistStore.getState();
+      const tracks = pl.playlists.find((p) => p.id === pl.activePlaylistId)?.tracks ?? [];
+      const summary = summarizeTrack(trackAnalysis);
+      const updates = tracks.flatMap((t, index) => t.fileName === deckState.fileName ? [{ index, meta: { ...playlistMetaFromSummary(summary), djSummary: summary } }] : []);
+      if (pl.activePlaylistId && updates.length) pl.batchUpdateTrackMeta(pl.activePlaylistId, updates);
+    }
     autoMatchOnLoad(deckId);
   }
 

@@ -454,6 +454,8 @@ export function scoreStyles(ctx: {
     out.push({ style: 'shortBlend', score: 0.9 - rep('shortBlend'), reason: 'no beatmatch across this tempo gap: a short move' });
     add('echoOut', 0.6 + ctx.style.fxUsage * 0.4, 'no beatmatch across this tempo gap: echo the outgoing out');
     add('reverbOut', 0.55 + ctx.style.fxUsage * 0.3, 'no beatmatch across this tempo gap: reverb the outgoing out');
+    // An extreme tempo gap is itself a cut trigger: no drop or silence needed to justify it.
+    if (ctx.style.cutFrequency > 0) add('hardCut', 0.55 + ctx.style.cutFrequency * 0.4, 'no beatmatch across this tempo gap: cut straight over');
   }
   if (lowConf) return noBeatmatch ? out.filter((x) => !BEATMATCHED_STYLES.includes(x.style)) : out; // Low confidence: only the robust blends (plan section 35).
 

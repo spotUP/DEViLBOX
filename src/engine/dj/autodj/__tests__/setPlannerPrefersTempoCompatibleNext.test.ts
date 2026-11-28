@@ -31,4 +31,7 @@ describe('set planner tempo compatibility', () => {
     const p = plan([track(0, 140), track(1, 84), track(2, 154)]);
     expect(p.order.slice(0, 2)).toEqual([2, 1]);
   });
+  it('picks 125 over 84 from a 140 BPM deck (84 doubled is 168, further off)', () => {
+    expect(plan([track(0, 140), track(1, 84), track(2, 125)]).order[0]).toBe(2);
+  });
 });
