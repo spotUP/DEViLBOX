@@ -1,0 +1,1 @@
+Real content of this commit (the message is wrong; another agent overwrote the message file): APP-IDLE-CPU idle work. Analysers, reverse capture and audit meters connect lazily; the off dub bus is unplugged; stopped decks are unplugged and wake on every deck action; scratch capture idles; pull census. See thoughts/spot/todos.md APP-IDLE-CPU FINAL row.
