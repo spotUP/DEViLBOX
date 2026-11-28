@@ -38,6 +38,7 @@ export const DJAutoDJDebugPanel: React.FC<{ telemetry?: AutoDJTelemetry | null }
           Auto DJ Debug: no telemetry yet. Enable Auto DJ to see the plan.
         </div>
         <JuggleSection />
+        <ScratchSection />
       </div>
     );
   }
@@ -121,6 +122,7 @@ export const DJAutoDJDebugPanel: React.FC<{ telemetry?: AutoDJTelemetry | null }
         <div className="text-text-secondary">{t.sessionOrder.length ? t.sessionOrder.map((o) => `${o.index + 1}. ${o.name}`).join('  >  ') : 'No session order yet'}</div>
       </Section>
       <JuggleSection />
+      <ScratchSection />
     </div>
   );
 };
@@ -175,6 +177,37 @@ const JuggleSection: React.FC = () => {
         <Row label="Budget" value={`${(j.budget.juggledFraction * 100).toFixed(0)} % juggled, cooldown ${Math.round(j.budget.cooldownSec)} s`} />
         <Row label="Last Quality" value={j.lastQuality ? fmt(j.lastQuality.overall) : '-'} />
         <div className="text-text-secondary">{j.reason}</div>
+      </div>
+    </Section>
+  );
+};
+
+/** Auto Scratch telemetry (section 64): the scratch performer's state, arc, budget and reasons, from `autoDJScratchTelemetry`. */
+const ScratchSection: React.FC = () => {
+  const s = useDJStore((st) => st.autoDJScratchTelemetry);
+  if (!s) {
+    return (
+      <Section title="Auto Scratch">
+        <div className="text-text-muted" data-testid="autodj-scratch-empty">Auto Scratch has not run yet.</div>
+      </Section>
+    );
+  }
+  const o = s.opportunity;
+  const e = s.lastEvaluation;
+  return (
+    <Section title="Auto Scratch">
+      <div data-testid="autodj-scratch">
+        <Row label="Scratch Mode" value={s.mode} />
+        <Row label="Scratch State" value={s.state} />
+        <Row label="Style" value={s.style ?? 'Auto'} />
+        <Row label="Bar" value={String(s.bar)} />
+        <Row label="Arc Phase" value={s.arcPhase ?? '-'} />
+        <Row label="Arc So Far" value={s.arcPhases.join(', ') || '-'} />
+        <Row label="Source" value={s.source ?? '-'} />
+        <Row label="Opportunity" value={o ? `${o.kind} bar ${o.bar}, ${o.role}, up to level ${o.maxLevel}` : '-'} />
+        <Row label="Budget" value={`${fmt(s.budget)} (${s.budgetBand})${s.peak ? ', peak' : ''}`} />
+        <Row label="Last Phrase Fit" value={e ? `${fmt(e.fit)}, timing ${fmt(e.timingStableMs, 1)} ms` : '-'} />
+        <div className="text-text-secondary">{s.reasons.join('; ') || (o ? o.reason : '-')}</div>
       </div>
     </Section>
   );
