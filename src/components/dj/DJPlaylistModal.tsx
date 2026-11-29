@@ -634,6 +634,11 @@ const ModalTrackRow: React.FC<ModalTrackRowProps> = React.memo(({
                   ? 'bg-dark-bgHover'
                   : '';
 
+  // muted and secondary text vanish on bg-dark-bgHover in dark themes (owner theme ~#3a3a3a on #222): hovered rows use primary text.
+  const lifted = isHovered || isFocused;
+  const mutedText = lifted ? 'text-text-primary' : 'text-text-muted';
+  const secondaryText = lifted ? 'text-text-primary' : 'text-text-secondary';
+
   return (
     <div
       ref={setNodeRef}
@@ -656,7 +661,7 @@ const ModalTrackRow: React.FC<ModalTrackRowProps> = React.memo(({
       </div>
 
       {/* Track number */}
-      <span className="text-[20px] font-mono text-text-muted w-10 text-right shrink-0">
+      <span className={`text-[20px] font-mono ${mutedText} w-10 text-right shrink-0`}>
         {index + 1}
       </span>
 
@@ -687,17 +692,17 @@ const ModalTrackRow: React.FC<ModalTrackRowProps> = React.memo(({
 
       {/* Track name + author (author is smaller, dimmer, single line) */}
       <span className={`flex-1 min-w-0 flex flex-col justify-center leading-tight ${
-        isLoading ? 'text-accent-primary' : track.isBad ? 'text-accent-error/80' : track.played ? 'text-text-muted/40' : 'text-text-primary'
+        isLoading ? 'text-accent-primary' : track.isBad ? 'text-accent-error/80' : track.played ? (lifted ? 'text-text-secondary' : 'text-text-muted/40') : 'text-text-primary'
       }`}>
         <span className="text-[22px] font-mono truncate">{track.trackName}</span>
         {track.author && (
-          <span className="text-[13px] font-mono text-text-secondary truncate">{track.author}</span>
+          <span className={`text-[13px] font-mono ${secondaryText} truncate`}>{track.author}</span>
         )}
       </span>
 
       {/* Format badge — shortened for predictable column width */}
       <span
-        className="text-[18px] font-mono text-text-muted shrink-0 w-20 text-center px-1 bg-dark-bgTertiary rounded"
+        className={`text-[18px] font-mono ${mutedText} shrink-0 w-20 text-center px-1 bg-dark-bgTertiary rounded`}
         title={track.format}
       >
         {formatShort(track.format)}
@@ -707,7 +712,7 @@ const ModalTrackRow: React.FC<ModalTrackRowProps> = React.memo(({
            (e.g. 198.8) overflows a fixed column; DJs don't care about
            tenths in a list. Tooltip shows the precise value. */}
       <span
-        className="text-[22px] font-mono text-text-secondary shrink-0 w-14 text-right"
+        className={`text-[22px] font-mono ${secondaryText} shrink-0 w-14 text-right`}
         title={track.bpm > 0 ? `${track.bpm} BPM` : undefined}
       >
         {track.bpm > 0 ? Math.round(track.bpm) : ''}
@@ -750,7 +755,7 @@ const ModalTrackRow: React.FC<ModalTrackRowProps> = React.memo(({
       </span>
 
       {/* Duration */}
-      <span className="text-[22px] font-mono text-text-muted shrink-0 w-16 text-right">
+      <span className={`text-[22px] font-mono ${mutedText} shrink-0 w-16 text-right`}>
         {track.duration > 0 ? formatDuration(track.duration) : ''}
       </span>
 
@@ -761,7 +766,7 @@ const ModalTrackRow: React.FC<ModalTrackRowProps> = React.memo(({
           className={`p-2 rounded transition-all ${
             isPreviewing
               ? 'text-accent-success bg-accent-success/15 hover:bg-accent-success/25'
-              : `text-text-muted/30 hover:text-text-primary ${isHovered || isFocused ? 'opacity-100' : 'opacity-0'}`
+              : `text-text-secondary hover:text-text-primary ${isHovered || isFocused ? 'opacity-100' : 'opacity-0'}`
           }`}
           title={isPreviewing ? 'Stop preview' : 'Preview track'}
         >
@@ -775,7 +780,7 @@ const ModalTrackRow: React.FC<ModalTrackRowProps> = React.memo(({
           value={track.masterFxPreset || ''}
           onClick={(e) => e.stopPropagation()}
           onChange={(e) => { e.stopPropagation(); onSetFxPreset(index, e.target.value || undefined); }}
-          className="text-[18px] bg-transparent border border-dark-border/50 rounded text-text-muted/50 hover:text-text-muted px-2 max-w-[96px] cursor-pointer"
+          className="text-[18px] bg-transparent border border-dark-border/50 rounded text-text-secondary hover:text-text-primary px-2 max-w-[96px] cursor-pointer"
           title="Per-song master FX preset"
         >
           {/* Empty value + explicit "None" so selecting it reads as
@@ -818,7 +823,7 @@ const ModalTrackRow: React.FC<ModalTrackRowProps> = React.memo(({
           className={`p-2 transition-colors rounded hover:bg-dark-bgHover ${
             isReRendering
               ? 'text-accent-primary animate-spin'
-              : 'text-text-muted/50 hover:text-accent-primary'
+              : 'text-text-secondary hover:text-accent-primary'
           }`}
         >
           <RefreshCw size={20} />
