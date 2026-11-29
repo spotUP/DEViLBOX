@@ -73,6 +73,8 @@ export class DJEngine {
 
     // Wire cue engine to mixer
     this.mixer.setCueEngine(this.cueEngine);
+    // Speakers wait for the headphone path so cue and master stay in time.
+    this.cueEngine.setMasterDelaySink((sec) => this.mixer.setCueSyncDelay(sec));
 
     // Tap master output into cue engine for cue mix (PFL ↔ master blend)
     this.mixer.getMasterGain().connect(this.cueEngine.getMasterTap());

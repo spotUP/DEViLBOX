@@ -9,6 +9,7 @@
  */
 
 import * as Tone from 'tone';
+import { HEARD_DELAY_MAX_SEC, type LatencySource } from '../audioLatency';
 
 export type CueMode = 'multi-output' | 'split-stereo' | 'none';
 
@@ -24,6 +25,11 @@ export class DJCueEngine {
   // Multi-output mode
   private mediaStreamDest: MediaStreamAudioDestinationNode | null = null;
   private audioElement: HTMLAudioElement | null = null;
+  // Cue context on the headphone device (AudioContext.setSinkId): its latency is measurable, an <audio> element's is not.
+  private cueContext: AudioContext | null = null;
+  private cueDelay: DelayNode | null = null;
+  private alignTimer: ReturnType<typeof setInterval> | null = null;
+  private masterDelaySink: ((sec: number) => void) | null = null;
   // Split-stereo mode
   private merger: ChannelMergerNode | null = null;
   private mainSplitGain: GainNode | null = null;
@@ -128,7 +134,51 @@ export class DJCueEngine {
 
   /** Whether the cue output is sounding (on a headphone device). */
   isCueOutputPlaying(): boolean {
-    return !!this.audioElement && !this.audioElement.paused;
+    return (!!this.cueContext && this.cueContext.state === 'running') ||
+      (!!this.audioElement && !this.audioElement.paused);
+  }
+
+  /** Receives the delay the master needs so it reaches the speakers with the cue in the headphones (DJEngine wires the mixer). */
+  setMasterDelaySink(sink: (sec: number) => void): void {
+    this.masterDelaySink = sink;
+  }
+
+  /** Whether the browser can open an AudioContext on a chosen device (Chrome 110+). */
+  private static supportsContextSinkId(): boolean {
+    return typeof AudioContext !== 'undefined' && 'setSinkId' in AudioContext.prototype;
+  }
+
+  /** Delay the earlier of the two outputs by the measured difference (cueAlignmentDelays). */
+  private align(): void {
+    const cue = this.cueContext;
+    if (!cue || !this.cueDelay) return;
+    const { masterDelaySec, cueDelaySec } = cueAlignmentDelays(Tone.getContext().rawContext as unknown as LatencySource, cue);
+    if (Math.abs(this.cueDelay.delayTime.value - cueDelaySec) > 0.002) this.cueDelay.delayTime.value = cueDelaySec;
+    this.masterDelaySink?.(masterDelaySec);
+  }
+
+  private stopCueContext(): void {
+    if (this.alignTimer) { clearInterval(this.alignTimer); this.alignTimer = null; }
+    if (this.cueContext) void this.cueContext.suspend().catch(() => {});
+    this.masterDelaySink?.(0);
+  }
+
+  private async playOnCueContext(deviceId: string): Promise<void> {
+    const main = Tone.getContext().rawContext as unknown as AudioContext;
+    if (!this.cueContext) {
+      const cue = new AudioContext({ latencyHint: 'interactive', sampleRate: main.sampleRate });
+      this.cueDelay = cue.createDelay(HEARD_DELAY_MAX_SEC);
+      cue.createMediaStreamSource(this.mediaStreamDest!.stream).connect(this.cueDelay);
+      this.cueDelay.connect(cue.destination);
+      cue.onstatechange = () => this.align();
+      this.cueContext = cue;
+    }
+    const cue = this.cueContext as AudioContext & { setSinkId(id: string): Promise<void> };
+    await cue.setSinkId(deviceId);
+    await cue.resume();
+    this.align();
+    // outputLatency settles once the device runs and can move with the device; re-measure while cueing.
+    if (!this.alignTimer) this.alignTimer = setInterval(() => this.align(), 2000);
   }
 
   /**
@@ -142,8 +192,20 @@ export class DJCueEngine {
     const mainSinkId = typeof ctx.sinkId === 'string' ? ctx.sinkId : '';
     if (await cueDeviceIsMainOutput(deviceId, mainSinkId)) {
       el.pause();
+      this.stopCueContext();
       return;
     }
+    if (DJCueEngine.supportsContextSinkId()) {
+      el.pause();
+      try {
+        await this.playOnCueContext(deviceId as string);
+      } catch (err) {
+        this.stopCueContext();
+        console.error('[DJCueEngine] Failed to open cue device:', err);
+      }
+      return;
+    }
+    // shortcut: an <audio> element hides its output latency, so this fallback stays uncompensated (non-Chrome only).
     try {
       await (el as HTMLAudioElement & { setSinkId(id: string): Promise<void> }).setSinkId(deviceId as string);
       await el.play();
@@ -257,6 +319,12 @@ export class DJCueEngine {
   // ==========================================================================
 
   dispose(): void {
+    this.stopCueContext();
+    if (this.cueContext) {
+      void this.cueContext.close().catch(() => {});
+      this.cueContext = null;
+      this.cueDelay = null;
+    }
     if (this.audioElement) {
       this.audioElement.pause();
       this.audioElement.srcObject = null;
@@ -283,6 +351,24 @@ export class DJCueEngine {
     this.masterMixGain.dispose();
     this.cueMixer.dispose();
   }
+}
+
+/** Seconds from a context's graph to the ear: its processing latency plus the device path after it. */
+function contextLatencySec(ctx: LatencySource): number {
+  const v = (ctx.baseLatency ?? 0) + (ctx.outputLatency ?? 0);
+  return Number.isFinite(v) && v > 0 ? v : 0;
+}
+
+/**
+ * The delays that make one deck sample reach the speakers (main context) and
+ * the headphones (cue context) at the same time: the output with less latency
+ * waits for the other. Measured from each context's baseLatency + outputLatency;
+ * the MediaStream hop between the contexts is not reported by the browser.
+ */
+export function cueAlignmentDelays(main: LatencySource, cue: LatencySource): { masterDelaySec: number; cueDelaySec: number } {
+  const diff = contextLatencySec(cue) - contextLatencySec(main);
+  const clamp = (v: number) => Math.min(Math.max(0, v), HEARD_DELAY_MAX_SEC);
+  return { masterDelaySec: clamp(diff), cueDelaySec: clamp(-diff) };
 }
 
 /**

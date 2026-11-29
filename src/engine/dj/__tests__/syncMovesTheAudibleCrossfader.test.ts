@@ -28,7 +28,7 @@ vi.mock('../DJMixerEngine', () => ({
   },
 }));
 vi.mock('../DJCueEngine', () => ({
-  DJCueEngine: class { getMasterTap() { return {}; } init() { return Promise.resolve(); } dispose() {} },
+  DJCueEngine: class { getMasterTap() { return {}; } setMasterDelaySink() {} init() { return Promise.resolve(); } dispose() {} },
 }));
 vi.mock('../DJMicEngine', () => ({ DJMicEngine: class { dispose() {} } }));
 vi.mock('../DeckEngine', () => ({

@@ -111,6 +111,8 @@ export class DJMixerEngine {
   private limiter: SafetyLimiter;
   readonly masterMeter: Tone.Meter;
   private readonly masterMeterDelay: DelayNode;
+  /** Holds the master back by the headphone cue path's extra latency, so cue and speakers play the same sample together. */
+  private readonly cueSyncDelay: DelayNode;
   private untapMasterMeter: (() => void) | null = null;
 
   // Master FX chain (inserted between masterGain and duckGain)
@@ -155,6 +157,8 @@ export class DJMixerEngine {
     this.masterMeter = new Tone.Meter({ smoothing: 0.8 });
     this.masterMeterDelay = (Tone.getContext().rawContext as unknown as BaseAudioContext).createDelay(HEARD_DELAY_MAX_SEC);
     syncHeardDelay(this.masterMeterDelay, Tone.getContext().rawContext as unknown as LatencySource);
+    this.cueSyncDelay = (Tone.getContext().rawContext as unknown as BaseAudioContext).createDelay(HEARD_DELAY_MAX_SEC);
+    this.cueSyncDelay.delayTime.value = 0;
 
     // Wire: inputs → masterGain → limiter → destination + meter
     try {
@@ -172,13 +176,14 @@ export class DJMixerEngine {
 
       // Connect limiter to Destination INPUT (not .toDestination())
       // This allows DJ FX to tap from Destination OUTPUT
-      Tone.connect(this.limiter.output, Tone.getDestination().input as any);
+      Tone.connect(this.limiter.output, this.cueSyncDelay);
+      Tone.connect(this.cueSyncDelay, Tone.getDestination().input as any);
       // The master meter reads the heard signal (delayed by the output latency).
       Tone.connect(this.masterMeterDelay, this.masterMeter);
       // The meter joins only while the app sounds (tapWhileSounding).
       this.untapMasterMeter = tapWhileSounding(
-        () => Tone.connect(this.limiter.output, this.masterMeterDelay),
-        () => Tone.disconnect(this.limiter.output, this.masterMeterDelay),
+        () => Tone.connect(this.cueSyncDelay, this.masterMeterDelay),
+        () => Tone.disconnect(this.cueSyncDelay, this.masterMeterDelay),
       );
     } catch (err) {
       console.error('[DJMixerEngine] audio graph wiring failed:', err);
@@ -277,6 +282,12 @@ export class DJMixerEngine {
   getMasterLevel(): number | number[] {
     syncHeardDelay(this.masterMeterDelay, Tone.getContext().rawContext as unknown as LatencySource);
     return this.masterMeter.getValue();
+  }
+
+  /** Delay the master by the cue path's extra latency (DJCueEngine.cueAlignmentDelays); 0 when no headphones cue. */
+  setCueSyncDelay(sec: number): void {
+    const want = Math.min(Math.max(0, sec), HEARD_DELAY_MAX_SEC);
+    if (Math.abs(this.cueSyncDelay.delayTime.value - want) > 0.002) this.cueSyncDelay.delayTime.value = want;
   }
 
   /** Get the master gain node (for PFL/cue routing) */
@@ -586,5 +597,6 @@ export class DJMixerEngine {
     this.untapMasterMeter?.();
     this.masterMeter.dispose();
     try { this.masterMeterDelay.disconnect(); } catch { /* already disconnected */ }
+    try { this.cueSyncDelay.disconnect(); } catch { /* already disconnected */ }
   }
 }
