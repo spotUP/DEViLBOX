@@ -14,6 +14,7 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useFrameGate } from '@hooks/useFrameGate';
 import * as Tone from 'tone';
 import { TurntablePhysics } from '@engine/turntable/TurntablePhysics';
 import { getDJEngine } from '@engine/dj/DJEngine';
@@ -176,11 +177,14 @@ export const VJCanvas = React.forwardRef<VJCanvasHandle, VJCanvasProps>(
       return () => { cancelled = true; cancelAnimationFrame(initRaf); };
     }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-    // Render loop — runs continuously once ready; skips draw when not visible.
+    // Render loop — armed only while this layer is visible and the app sounds
+    // (useFrameGate): a silent or hidden VJ layer arms no frame at all.
+    const frameGate = useFrameGate();
+    const running = ready && visible && frameGate;
     // Only depends on `ready` (not `visible`) to avoid tearing down/recreating
     // the rAF chain during crossfade visibility toggles.
     useEffect(() => {
-      if (!ready) return;
+      if (!running) return;
       let cancelled = false;
       const render = () => {
         // Perf: skip work while the tab is hidden; loop stays armed.
@@ -193,7 +197,7 @@ export const VJCanvas = React.forwardRef<VJCanvasHandle, VJCanvasProps>(
       };
       rafRef.current = requestAnimationFrame(render);
       return () => { cancelled = true; cancelAnimationFrame(rafRef.current); };
-    }, [ready]);
+    }, [running]);
 
     // Handle resize
     useEffect(() => {

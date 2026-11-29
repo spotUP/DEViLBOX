@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useFrameGate } from '@hooks/useFrameGate';
 import { ProjectMEngine } from '@engine/vj/ProjectMEngine';
 import { AudioDataBus } from '@engine/vj/AudioDataBus';
 import { BUILTIN_PRESETS } from './projectm-builtin-presets';
@@ -313,10 +314,13 @@ export const ProjectMCanvas = React.forwardRef<VJCanvasHandle, ProjectMCanvasPro
       fetchPresetContent(names[nextIdx]);
     }, [onPresetChange]); // allPresetNames is module-level, not React state
 
-    // Render loop — runs continuously once ready; skips draw when not visible.
+    // Render loop — armed only while this layer is visible and the app sounds
+    // (useFrameGate): a silent or hidden VJ layer arms no frame at all.
+    const frameGate = useFrameGate();
+    const running = ready && visible && frameGate;
     // Stuck detection moved to separate 1Hz timer to avoid GPU→CPU stalls.
     useEffect(() => {
-      if (!ready) return;
+      if (!running) return;
       let cancelled = false;
 
       const render = () => {
@@ -347,7 +351,7 @@ export const ProjectMCanvas = React.forwardRef<VJCanvasHandle, ProjectMCanvasPro
       };
       rafRef.current = requestAnimationFrame(render);
       return () => { cancelled = true; cancelAnimationFrame(rafRef.current); };
-    }, [ready]); // doLoadPreset accessed via ref to avoid restarting the loop
+    }, [running]); // doLoadPreset accessed via ref to avoid restarting the loop
 
     // Stuck detection — 1Hz timer (off the render loop to avoid GPU→CPU sync stalls).
     // Samples center pixel from the WebGL canvas to detect frozen/alternating output.
