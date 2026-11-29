@@ -976,24 +976,30 @@ void cyd_set_env_frequency(CydEngine *cyd, CydChannel *chn, Uint16 frequency)
 }
 
 
+#ifndef CYD_DISABLE_BUZZ
+static void cyd_restart_ym_env(CydChannel *chn)
+{
+	if (chn->ym_env_shape & CYD_YM_ENV_ATT)
+	{
+		chn->adsr.envelope = 0;
+		chn->adsr.envelope_state = ATTACK;
+	}
+	else
+	{
+		chn->adsr.envelope = YM_LENGTH;
+		chn->adsr.envelope_state = DECAY;
+	}
+}
+#endif
+
+
 void cyd_set_env_shape(CydChannel *chn, Uint8 shape)
 {
 #ifndef CYD_DISABLE_BUZZ
 	chn->ym_env_shape = shape;
 
 	if ((chn->flags & CYD_CHN_ENABLE_KEY_SYNC) || (chn->adsr.envelope_state == DONE || chn->adsr.envelope_state == SUSTAIN))
-	{
-		if (shape & CYD_YM_ENV_ATT)
-		{
-			chn->adsr.envelope = 0;
-			chn->adsr.envelope_state = ATTACK;
-		}
-		else
-		{
-			chn->adsr.envelope = YM_LENGTH;
-			chn->adsr.envelope_state = DECAY;
-		}
-	}
+		cyd_restart_ym_env(chn);
 #endif
 }
 
@@ -1017,6 +1023,15 @@ void cyd_enable_gate(CydEngine *cyd, CydChannel *chn, Uint8 enable)
 #endif
 #endif
 		}
+#ifndef CYD_DISABLE_BUZZ
+		// Key-on while the previous note is still RELEASE (gate-off not yet cycled to DONE, or a
+		// non-buzz instrument's release tail) would leave the buzz envelope in RELEASE: the next
+		// cycle sets DONE, clears the gate and the note stays silent. Upstream klystron has the same gap.
+		else if (chn->adsr.envelope_state == RELEASE || chn->adsr.envelope_state == DONE)
+		{
+			cyd_restart_ym_env(chn);
+		}
+#endif
 
 		if (chn->flags & CYD_CHN_ENABLE_KEY_SYNC)
 		{

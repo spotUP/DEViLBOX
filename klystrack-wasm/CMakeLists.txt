@@ -123,6 +123,7 @@ if(EMSCRIPTEN)
         "SHELL:-s EXPORTED_RUNTIME_METHODS=['ccall','cwrap','setValue','getValue','UTF8ToString']"
         "SHELL:-s FILESYSTEM=0"
         "SHELL:-s INVOKE_RUN=0"
+        "SHELL:-s INCOMING_MODULE_JS_API=[wasmBinary,locateFile,print,printErr]"
         "-O2"
     )
 else()
