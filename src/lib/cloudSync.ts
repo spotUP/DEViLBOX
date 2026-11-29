@@ -18,6 +18,7 @@ import {
   saveFile,
   updateFile,
 } from '@/lib/serverFilesApi';
+import { notify } from '@/stores/useNotificationStore';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -41,6 +42,9 @@ const CACHE_TTL = 30_000; // 30 seconds
 let consecutiveFailures = 0;
 const MAX_FAILURES = 3;
 let backoffUntil = 0;
+
+// A push skipped for missing auth used to be silent, so a lost login killed sync unseen.
+let warnedNoAuth = false;
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -99,7 +103,15 @@ function invalidateCache() {
  * Fire-and-forget — never throws.
  */
 export async function pushToCloud<T>(key: string, data: T, version = 1): Promise<void> {
-  if (!isAuthenticated() || isBackedOff()) return;
+  if (!isAuthenticated()) {
+    // Nothing to mark dirty: useCloudSync pushes the full local set on the next login.
+    if (!warnedNoAuth) {
+      warnedNoAuth = true;
+      notify.warning('Cloud sync is off: log in to back up playlists and settings', 10000);
+    }
+    return;
+  }
+  if (isBackedOff()) return;
 
   const filename = syncFilename(key);
   const envelope: SyncEnvelope<T> = { version, data, updatedAt: Date.now() };

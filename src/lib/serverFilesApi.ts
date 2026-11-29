@@ -4,16 +4,22 @@
  */
 
 import { useAuthStore } from '@stores/useAuthStore';
+import { notify } from '@stores/useNotificationStore';
 
 /**
  * Authenticated fetch wrapper.
- * Clears local auth state when the server returns 403 (invalid/expired token).
+ * Clears local auth state only when the server's 403 says the token is invalid/expired
+ * (server/src/middleware/auth.ts); other 403s keep the login.
  */
 async function authFetch(url: string, init?: RequestInit): Promise<Response> {
   const response = await fetch(url, init);
   if (response.status === 403) {
-    // Token is invalid or expired — log out so the stale token is cleared
-    useAuthStore.getState().logout();
+    // Server also sends 403 for non-auth reasons (e.g. 'Invalid file path'); only a bad token logs out.
+    const body = await response.clone().json().catch(() => null) as { error?: unknown } | null;
+    if (body?.error === 'Invalid or expired token') {
+      useAuthStore.getState().logout();
+      notify.warning('Session expired, log in again', 10000);
+    }
   }
   return response;
 }
