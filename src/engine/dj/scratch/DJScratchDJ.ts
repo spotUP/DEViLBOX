@@ -611,10 +611,13 @@ export class DJScratchDJ {
       juggleActive: input.juggleActive,
       leadAt: track.tracker ? (b) => timelineAt(track.tracker!.melodyActivity.values, track.tracker!.melodyActivity.hopSec, at(b)) : undefined,
     };
+    // the routine as planned, the strokes the governor refuses included: the routine's level is measured on it
+    const routineEvents: ScratchEvent[] = [];
     plan.events.forEach((p, i) => {
       const e = events[i]!;
       const sourceKey = perEvent && p.record ? `crate:${p.record}` : windowKey;
       if (e.executeAtBeat < now || e.executeAtBeat < firstBeat) return;
+      routineEvents.push(e);
       // section 59: the governor has the last word on every event
       const verdict = checkScratch(e, safety, { demo: p.layer === 'demo' });
       if (!verdict.ok) { this.deps.onRefused?.(e, verdict.rule, verdict.reason); plan.reasons.push(`refused ${e.gesture}: ${verdict.rule}`); return; }
@@ -631,13 +634,15 @@ export class DJScratchDJ {
     // the routine's level (three_deck's, and its duck): the routine is planned whole, so its layer is known before
     // it plays - the demo levels a routine over its whole render. scratch_dj's routine too: levelled by the bus's
     // running estimate instead, its first strokes played up to +13 dB over the rest (AUTO-SCRATCH-LOUD-MOVES)
+    // The level is the WHOLE planned routine's: levelled on the strokes left after the governor's refusals (a vocal
+    // passage), a thinned routine's layer measured quieter and its remaining strokes played up to +6.4 dB over the rest.
     const sink = this.sink!.exec;
     if ((plan.routine === 'threeDeck' || plan.routine === 'scratchDj') && this.deps.shapeRoutine && sink.contextTimeAtBeat && sink.clockBpm && entries.length) {
       const startBeat = barStartBeat(track.downbeats, fromBar), endBeat = barStartBeat(track.downbeats, toBar);
       this.deps.shapeRoutine({
         deck: input.deck, track, chain: plan.routine, bpm: sink.clockBpm(),
         startSec: sink.contextTimeAtBeat(startBeat), endSec: sink.contextTimeAtBeat(endBeat), trackFromSec: timeAtBeat(track.beatGrid, startBeat),
-        strokes: entries.map((x) => ({ at: sink.contextTimeAtBeat!(x.event.executeAtBeat), event: x.event })),
+        strokes: routineEvents.map((e) => ({ at: sink.contextTimeAtBeat!(e.executeAtBeat), event: e })),
       });
     }
     this.deps.onPlan?.(plan, entries.map((x) => x.event), ctx);
