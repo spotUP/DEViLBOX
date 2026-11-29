@@ -589,6 +589,9 @@ async function renderWithUADEContinue(
   const readChannels = (max: number): number =>
     wasm._uade_wasm_read_channel_samples(chPtrs[0], chPtrs[1], chPtrs[2], chPtrs[3], max);
   if (hasChannelTap) readChannels(CH_FIFO);
+  // The player's tick clock (sidPlayerClock): ticks so far, stamped at each chunk's end in output frames.
+  const clock: PlayerCallSample[] = [];
+  const hasClock = typeof wasm._uade_wasm_get_player_tick_count === 'function';
 
   const audioChunks: { left: Float32Array; right: Float32Array }[] = [];
   let totalFrames = 0;
@@ -654,6 +657,7 @@ async function renderWithUADEContinue(
 
     audioChunks.push({ left: leftData, right: rightData });
     totalFrames += CHUNK;
+    if (hasClock) clock.push({ calls: wasm._uade_wasm_get_player_tick_count() >>> 0, lastCallCycle: totalFrames });
 
     // Progress: 10-80% during render
     if (totalFrames % (sampleRate * 5) < CHUNK) {
@@ -692,7 +696,9 @@ async function renderWithUADEContinue(
   }
   console.log(`[DJRenderWorker/UADE] ${safeFilename} rendered: ${totalFrames} frames (${(totalFrames/sampleRate).toFixed(1)}s), nonZero: ${nonZero}/${Math.min(totalFrames, 44100)}, maxAmp: ${maxAmp.toFixed(4)}`);
 
-  return { left, right, sampleRate, channelScopes: scopes?.finish() };
+  const playerCallHz = hasClock ? steadyPlayerCallHz(clock, sampleRate, 1) : undefined;
+  console.log(`[DJRenderWorker/UADE] player tick ${playerCallHz?.toFixed(4) ?? '-'} Hz`);
+  return { left, right, sampleRate, channelScopes: scopes?.finish(), playerCallHz };
 }
 
 // ── Hively Engine State ──────────────────────────────────────────────────────

@@ -84,8 +84,8 @@ describe('a SID render is one emulation pass', () => {
     const entry = await getCachedAudio(bytes, { allowPreview: true });
     expect(entry?.playerCallHz).toBeCloseTo(985249 / 19656, 4);
     expect(lacksPlayerClock(entry!)).toBe(false);
-    expect(lacksPlayerClock({ sourceData: bytes, playerCallHz: undefined })).toBe(true);
-    expect(lacksPlayerClock({ sourceData: bytes, playerCallHz: null })).toBe(false);
+    expect(lacksPlayerClock({ sourceData: bytes, playerCallHz: undefined, filename: 'tune.sid' })).toBe(true);
+    expect(lacksPlayerClock({ sourceData: bytes, playerCallHz: null, filename: 'tune.sid' })).toBe(false);
   }, 300_000);
 
   it('the render reports the player call rate: a VBI tune runs at the PAL frame rate', async () => {

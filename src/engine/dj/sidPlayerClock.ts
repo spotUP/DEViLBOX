@@ -10,6 +10,11 @@
  * here, past the tune's start-up (an RSID runs the kernal's 60 Hz timer before
  * it installs its own).
  *
+ * UADE songs use the same clock (owner 2026-11-29, AUTODJ-JUGGLE-NEVER): the
+ * Amiga player's interrupt (CIA timer or VBlank) is its tick, counted per
+ * render chunk in dj-render.worker; a format with no parsed patterns has no
+ * module grid, and without this its beat came from the audio detector alone.
+ *
  * Pure.
  */
 import { PLAUSIBLE_BPM_MIN, PLAUSIBLE_BPM_MAX } from './autodj/beatGrid';
@@ -38,15 +43,24 @@ function periodCycles(a: PlayerCallSample, b: PlayerCallSample): number | undefi
 /**
  * The tune's steady player call rate in Hz, or undefined when the tune makes
  * no steady IRQ calls (no player IRQ, a rate that changes over the render).
+ *
+ * `stampLagCalls`: how many call periods a sample's stamp may trail its latest
+ * call. WebSID stamps the call itself (0). UADE counts player ticks
+ * (uade_wasm_get_player_tick_count) but has no stamp, so the render stamps the
+ * chunk end, up to one tick period after the tick (1): each half's period is
+ * then off by up to one period over its span, and the halves may differ by that.
  */
-export function steadyPlayerCallHz(samples: PlayerCallSample[], clockHz: number): number | undefined {
+export function steadyPlayerCallHz(samples: PlayerCallSample[], clockHz: number, stampLagCalls = 0): number | undefined {
   if (!(clockHz > 0) || samples.length < 3) return undefined;
   const tail = samples.slice(Math.floor(samples.length * PLAYER_CLOCK_SETTLE_FRACTION));
   const first = tail[0], mid = tail[Math.floor(tail.length / 2)], last = tail[tail.length - 1];
   if (last.calls - first.calls < MIN_CALLS) return undefined;
   const whole = periodCycles(first, last);
   const a = periodCycles(first, mid), b = periodCycles(mid, last);
-  if (!whole || !a || !b || Math.abs(a - b) / whole > PLAYER_CLOCK_STEADY_TOLERANCE) return undefined;
+  if (!whole || !a || !b) return undefined;
+  const halfSpan = Math.min((mid.lastCallCycle - first.lastCallCycle) >>> 0, (last.lastCallCycle - mid.lastCallCycle) >>> 0);
+  const tolerance = PLAYER_CLOCK_STEADY_TOLERANCE + (2 * stampLagCalls * whole) / halfSpan;
+  if (Math.abs(a - b) / whole > tolerance) return undefined;
   return clockHz / whole;
 }
 

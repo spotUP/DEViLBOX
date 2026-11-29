@@ -11,6 +11,7 @@
 
 import { isSidFileBytes, sidForcedPlayback, type SidForcedPlayback } from '@/lib/sid/SIDHeaderParser';
 import { useSettingsStore } from '@/stores/useSettingsStore';
+import { isUADEFormat } from '@/lib/import/uadeExtensions';
 import { renderEngineSuffix } from './djRenderEngine';
 
 const DB_NAME = 'DEViLBOX_AudioCache';
@@ -133,12 +134,13 @@ function withChannelScopes<T extends CachedAudio | null | undefined>(entry: T): 
 }
 
 /**
- * A SID entry rendered before renders recorded the player call rate: its beat grid would fall back
- * to the audio detector, so a reader renders it again (once) instead of using the audio.
+ * A SID or UADE entry rendered before renders recorded the player call rate (UADE from 2026-11-29):
+ * its beat grid would fall back to the audio detector, so a reader renders it again (once) instead
+ * of using the audio. The re-render stores null when the player has no steady clock.
  */
-export function lacksPlayerClock(entry: Pick<CachedAudio, 'sourceData' | 'playerCallHz'>): boolean {
+export function lacksPlayerClock(entry: Pick<CachedAudio, 'sourceData' | 'playerCallHz' | 'filename'>): boolean {
   if (entry.playerCallHz !== undefined || !entry.sourceData) return false;
-  return isSidFileBytes(entry.sourceData);
+  return isSidFileBytes(entry.sourceData) || isUADEFormat(entry.filename);
 }
 
 /** Beat grid data — compatible with Serato beat markers */
