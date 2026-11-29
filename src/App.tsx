@@ -25,6 +25,7 @@ import { useGlobalKeyboardHandler } from './hooks/useGlobalKeyboardHandler';
 import { initKeyboardRouter, destroyKeyboardRouter } from './engine/keyboard/KeyboardRouter';
 import { useCloudSync } from './hooks/useCloudSync';
 import { useMediaSession } from './hooks/useMediaSession';
+import { useScreenWakeLock } from './hooks/useScreenWakeLock';
 import { setupCloudSyncSubscribers } from './lib/cloudSyncSubscribers';
 import { setupInstrumentSelectionSync } from './midi/instrumentSelectionWiring';
 import { getToneEngine } from '@engine/ToneEngine';
@@ -251,6 +252,8 @@ function App() {
   // Tell the OS we are a media player, so Bluetooth car kits open the audio
   // stream for us and the dashboard shows the tune instead of nothing.
   useMediaSession();
+  // Keep the screensaver and display sleep away while anything plays.
+  useScreenWakeLock();
   useEffect(() => { setupCloudSyncSubscribers(); }, []);
   useEffect(() => setupInstrumentSelectionSync(), []);
 
