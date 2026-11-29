@@ -141,7 +141,7 @@ export const DJDeck: React.FC<DJDeckProps> = ({ deckId }) => {
         try {
           void import('@/hooks/drumpad/useMIDIPadRouting').then(m => {
             m.getDrumPadEngine()?.getDubBus()?.unregisterDeckChannelTap(deckId, ch);
-          });
+          }).catch(() => { /* module never loaded: no tap to close */ });
         } catch { /* ok */ }
         try { src.dispose(); } catch { /* ok */ }
       }
@@ -150,9 +150,10 @@ export const DJDeck: React.FC<DJDeckProps> = ({ deckId }) => {
       // playing in the background if the DJ view un-mounts (e.g. user
       // switches views mid-set) and we don't want dangling FX chains.
       try {
+        // Caught: this import runs on unmount, so a failed load (a test worker closing mid-load) must not go unhandled.
         void import('@/engine/dj/DJEngine').then(({ getDJEngine: getEng }) => {
           try { getEng().getDeck(deckId).disableChannelFX(); } catch { /* ok */ }
-        });
+        }).catch(() => { /* engine never loaded: no channel FX to tear down */ });
       } catch { /* ok */ }
     };
   }, [deckId]);
@@ -232,7 +233,7 @@ export const DJDeck: React.FC<DJDeckProps> = ({ deckId }) => {
         try {
           void import('@/hooks/drumpad/useMIDIPadRouting').then(m => {
             m.getDrumPadEngine()?.getDubBus()?.unregisterDeckStemTap(deckId, name);
-          });
+          }).catch(() => { /* module never loaded: no tap to close */ });
         } catch { /* ok */ }
         try { src.dispose(); } catch { /* ok */ }
       }
