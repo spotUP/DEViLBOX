@@ -10,8 +10,8 @@ export interface Tip {
 
 export const DEVILBOX_TIPS: Tip[] = [
   {
-    title: "Instant Jamming",
-    content: "Open the Drumpad Editor and click 'Match Names' to instantly map your drum kit to your Akai MPK Mini pads.",
+    title: "Map Your Pads",
+    content: "In the Drum Pads view, click 'Learn Pads' in the top bar, then hit each pad on your Akai MPK Mini once, in order. Each hit is assigned to the next pad slot. Press Escape to cancel.",
     category: 'workflow'
   },
   {

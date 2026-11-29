@@ -9,15 +9,57 @@
  *     can read what each physical knob does without looking away)
  *
  * Slot switching from the MPK happens via MIDI Program Change (PROG SELECT
- * + pad on the controller). No MIDI learn here — the PC handler in
- * useMIDIPadRouting does all the work.
+ * + pad on the controller) — the PC handler in useMIDIPadRouting does that.
+ * Learn Pads drives the pad learn in useMIDIPadRouting: hit each pad once,
+ * in order, and each hit is assigned to the next pad slot.
  */
 
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
+import { Button } from '@/components/ui/Button';
+import {
+  cancelMIDIPadLearning,
+  getMIDIPadLearningStatus,
+  getMIDIPadLearningVersion,
+  startMIDIPadManualLearn,
+  subscribeMIDIPadLearning,
+} from '@/hooks/drumpad/useMIDIPadRouting';
 import { useDrumPadStore } from '@/stores/useDrumPadStore';
 import { useMIDIStore } from '@/stores/useMIDIStore';
 import { MPK_SLOT_COUNT, mpkSlotId } from '@/types/drumpad';
 import { KNOB_BANKS } from '@/midi/knobBanks';
+
+const LearnPadsControl: React.FC = () => {
+  useSyncExternalStore(subscribeMIDIPadLearning, getMIDIPadLearningVersion);
+  const status = getMIDIPadLearningStatus();
+  const learning = status.mode === 'manual';
+
+  useEffect(() => {
+    if (!learning) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') cancelMIDIPadLearning();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [learning]);
+
+  return (
+    <div className="flex items-center gap-2 px-3 border-l border-dark-border">
+      <Button
+        variant={learning ? 'primary' : 'default'}
+        size="sm"
+        onClick={learning ? cancelMIDIPadLearning : startMIDIPadManualLearn}
+        title={learning ? 'Cancel pad learning (Escape)' : 'Hit each controller pad once, in order, to map it to the next pad slot'}
+      >
+        {learning ? 'Cancel Learn' : 'Learn Pads'}
+      </Button>
+      {learning && (
+        <span className="text-[10px] font-mono text-accent-warning">
+          Hit pad {status.currentPad} of {status.padCount}
+        </span>
+      )}
+    </div>
+  );
+};
 
 export const MpkStatusBar: React.FC = () => {
   const programs = useDrumPadStore((s) => s.programs);
@@ -128,6 +170,8 @@ export const MpkStatusBar: React.FC = () => {
           </button>
         ))}
       </div>
+
+      <LearnPadsControl />
 
       {/* 8 knob labels — what each MPK knob does right now. */}
       <div className="flex items-center gap-1 px-3 border-l border-dark-border flex-1 min-w-0">

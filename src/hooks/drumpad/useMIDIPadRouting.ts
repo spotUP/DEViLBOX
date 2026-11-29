@@ -123,16 +123,41 @@ export function startMIDIPadAutoDetect() {
   console.log('[MIDI Pads] Auto-detect started - play all 16 pads');
 }
 
-// Start manual learn mode - learns pads in order (pad 1, pad 2, pad 3...)
+// Learn-state listeners so the Learn Pads button can show "Hit pad N of M".
+const _learnListeners = new Set<() => void>();
+let _learnVersion = 0;
+function notifyLearn() {
+  _learnVersion++;
+  _learnListeners.forEach((fn) => fn());
+}
+export function subscribeMIDIPadLearning(fn: () => void): () => void {
+  _learnListeners.add(fn);
+  return () => { _learnListeners.delete(fn); };
+}
+export function getMIDIPadLearningVersion(): number {
+  return _learnVersion;
+}
+
+// Manual learn collects into a pending list and commits only when every slot
+// is filled, so cancelling keeps the previous mapping intact.
+let _pendingManualNotes: number[] = [];
+
+// Start manual learn mode - learns pads in order (pad 1, pad 2, pad 3...).
+// No device needed yet: the first learned hit names the device.
 export function startMIDIPadManualLearn() {
-  if (!_currentDeviceId) {
-    console.warn('[MIDI Pads] No MIDI device connected');
-    return;
-  }
-  _deviceMappings.set(_currentDeviceId, []);
+  _pendingManualNotes = [];
   _manualLearnIndex = 0;
   _learningMode = 'manual';
   console.log('[MIDI Pads] Manual learn started - press pad 1');
+  notifyLearn();
+}
+
+// Cancel learning without touching the stored mapping.
+export function cancelMIDIPadLearning() {
+  _pendingManualNotes = [];
+  _learningMode = 'off';
+  _manualLearnIndex = 0;
+  notifyLearn();
 }
 
 // Stop learning mode
@@ -148,8 +173,10 @@ export function stopMIDIPadLearning() {
     console.log('[MIDI Pads] Learning complete:', learnedNotes);
   }
   
+  _pendingManualNotes = [];
   _learningMode = 'off';
   _manualLearnIndex = 0;
+  notifyLearn();
 }
 
 // Get learning status (for UI display)
@@ -159,6 +186,7 @@ export function getMIDIPadLearningStatus() {
     deviceId: _currentDeviceId,
     learnedCount: getCurrentMapping().length,
     currentPad: _learningMode === 'manual' ? _manualLearnIndex + 1 : null,
+    padCount: useDrumPadStore.getState().controllerPadCount,
     notes: getCurrentMapping(),
   };
 }
@@ -173,16 +201,74 @@ export function resetMIDIPadLearning() {
   _learningMode = 'off';
   _manualLearnIndex = 0;
   saveLearning();
+  notifyLearn();
   console.log('[MIDI Pads] Learned mapping reset for device:', _currentDeviceId);
+}
+
+/**
+ * Route one pad note from the controller. Returns the 0-based pad index to
+ * trigger/release, or null when the note was consumed by pad learning.
+ */
+export function routeMIDIPadNote(message: MIDIMessage): number | null {
+  if (message.note === undefined) return null;
+
+  // Track current MIDI device (use channel as proxy for device ID)
+  const deviceKey = `ch${message.channel}`;
+  if (_currentDeviceId !== deviceKey) {
+    _currentDeviceId = deviceKey;
+  }
+
+  const learnedNotes = getCurrentMapping();
+
+  // Learning mode: collect notes (velocity-0 note-ons are note-offs)
+  if (_learningMode !== 'off' && message.type === 'noteOn' && message.velocity) {
+    const maxPads = useDrumPadStore.getState().controllerPadCount;
+    if (_learningMode === 'auto') {
+      // Auto mode: collect unique notes, sort later
+      if (!learnedNotes.includes(message.note)) {
+        learnedNotes.push(message.note);
+        setCurrentMapping(learnedNotes);
+        console.log(`[MIDI Pads] Auto-learned note ${message.note} (${learnedNotes.length}/${maxPads})`);
+        if (learnedNotes.length === maxPads) {
+          stopMIDIPadLearning();
+        }
+      }
+    } else if (_learningMode === 'manual') {
+      // Manual mode: each hit fills the next slot (1, 2, 3...)
+      _pendingManualNotes[_manualLearnIndex] = message.note;
+      console.log(`[MIDI Pads] Learned pad ${_manualLearnIndex + 1} -> note ${message.note}`);
+      _manualLearnIndex++;
+      if (_manualLearnIndex >= maxPads) {
+        setCurrentMapping(_pendingManualNotes);
+        stopMIDIPadLearning();
+      } else {
+        notifyLearn();
+      }
+    }
+    // Don't trigger pads during learning
+    return null;
+  }
+  // Swallow the note-offs of learn hits too, so no pad gets a stray release.
+  if (_learningMode !== 'off') return null;
+
+  // Map note to pad index (0-based within the controller's pad range).
+  // MPK Mini sends 36-43 (bank A) and 44-51 (bank B) — 8 pads x 2 banks.
+  // Unlearned notes fold into 0-15 so the MPK's own A/B maps to the
+  // first/second row of whatever DEViLBOX bank is active.
+  const learnedIndex = learnedNotes.indexOf(message.note);
+  return learnedIndex !== -1 ? learnedIndex : ((message.note - 36) % 16 + 16) % 16;
 }
 
 // Expose to window for console debugging
 if (typeof window !== 'undefined') {
-  (window as any).startMIDIPadAutoDetect = startMIDIPadAutoDetect;
-  (window as any).startMIDIPadManualLearn = startMIDIPadManualLearn;
-  (window as any).stopMIDIPadLearning = stopMIDIPadLearning;
-  (window as any).getMIDIPadLearningStatus = getMIDIPadLearningStatus;
-  (window as any).resetMIDIPadLearning = resetMIDIPadLearning;
+  Object.assign(window, {
+    startMIDIPadAutoDetect,
+    startMIDIPadManualLearn,
+    stopMIDIPadLearning,
+    cancelMIDIPadLearning,
+    getMIDIPadLearningStatus,
+    resetMIDIPadLearning,
+  });
 }
 // Previously gated MIDI pad routing to just drumpad/dj/vj views, which meant
 // the controller went dead when the user was composing in tracker view,
@@ -755,58 +841,8 @@ export function useMIDIPadRouting() {
 
       if (message.note === undefined || message.note < MIDI_PAD_LO || message.note > MIDI_PAD_HI) return;
 
-      // Track current MIDI device (use channel as proxy for device ID)
-      const deviceKey = `ch${message.channel}`;
-      if (_currentDeviceId !== deviceKey) {
-        _currentDeviceId = deviceKey;
-      }
-
-      const learnedNotes = getCurrentMapping();
-      
-      // Learning mode: collect notes
-      if (_learningMode !== 'off' && message.type === 'noteOn') {
-        const maxPads = useDrumPadStore.getState().controllerPadCount;
-        if (_learningMode === 'auto') {
-          // Auto mode: collect unique notes, sort later
-          if (!learnedNotes.includes(message.note)) {
-            learnedNotes.push(message.note);
-            setCurrentMapping(learnedNotes);
-            console.log(`[MIDI Pads] Auto-learned note ${message.note} (${learnedNotes.length}/${maxPads})`);
-            
-            if (learnedNotes.length === maxPads) {
-              stopMIDIPadLearning();
-            }
-          }
-        } else if (_learningMode === 'manual') {
-          // Manual mode: learn pads in order (1, 2, 3...)
-          learnedNotes[_manualLearnIndex] = message.note;
-          setCurrentMapping(learnedNotes);
-          console.log(`[MIDI Pads] Learned pad ${_manualLearnIndex + 1} → note ${message.note}`);
-          _manualLearnIndex++;
-          
-          if (_manualLearnIndex === maxPads) {
-            stopMIDIPadLearning();
-          } else {
-            console.log(`[MIDI Pads] Press pad ${_manualLearnIndex + 1}`);
-          }
-        }
-        // Don't trigger pads during learning
-        return;
-      }
-      
-      // Map note to pad index (0-based within the controller's pad range).
-      // MPK Mini sends 36-43 (bank A) and 44-51 (bank B) — 8 pads × 2 banks.
-      // We fold into 0-15 so the MPK's own A/B maps to the first/second row
-      // of whatever DEViLBOX bank is active.
-      let padIndex: number;
-      if (learnedNotes.length > 0) {
-        padIndex = learnedNotes.indexOf(message.note);
-        if (padIndex === -1) {
-          padIndex = ((message.note - 36) % 16 + 16) % 16;
-        }
-      } else {
-        padIndex = ((message.note - 36) % 16 + 16) % 16;
-      }
+      const padIndex = routeMIDIPadNote(message);
+      if (padIndex === null) return;
 
       // Apply DEViLBOX bank offset so MIDI triggers the bank shown in the UI.
       // Bank A = pad IDs 1-16, Bank B = 17-32, etc.
