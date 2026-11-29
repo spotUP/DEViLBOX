@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DEViLBOX Demo Softsynth Instruments</title>
+<style>
+/* Matches the in-app instrument editor: DEViLBOX dark theme tokens (index.css), panel = bg-dark-bgSecondary p-4 rounded-lg border border-dark-border, header = font-mono text-xs font-bold uppercase tracking-wider, knobs amber accent. Parameter names and defaults are the real ones from src/engine/dj/scratch/demoDrums.ts (DEMO_VOICE_PARAMS, KICK909_PARAMS, HatParams) and beatJuggle.ts hiphopRecord. */
+:root{--bg:#1a1a1a;--bg2:#222;--bg3:#2c2c2c;--hover:#404040;--active:#4c4c4c;--border:#383838;--borderL:#505050;--acc:#f59e0b;--acc2:#b45309;--hl:#22d3ee;--t:#f0f0f0;--ts:#a0a0a0;--tm:#606060;--inv:#1a1a1a;--ok:#22c55e;--err:#ef4444;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--t);font:14px/1.4 Inter,-apple-system,"Segoe UI",Roboto,sans-serif;padding:16px}
+.mono{font-family:"JetBrains Mono","SF Mono","Fira Code",Consolas,monospace}
+.app{display:grid;grid-template-columns:230px minmax(0,1fr);gap:12px;max-width:1200px;margin:auto}
+.list{background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:8px;display:flex;flex-direction:column;gap:4px;align-self:start}
+.list h3,.hd h3{font:700 12px "JetBrains Mono",monospace;text-transform:uppercase;letter-spacing:.08em}
+.list h3{padding:4px 6px 6px;color:var(--ts)}
+.v{display:flex;gap:8px;align-items:center;text-align:left;width:100%;padding:8px;border:1px solid transparent;border-radius:4px;background:transparent;color:var(--t);font:12px "JetBrains Mono",monospace;cursor:pointer}
+.v small{display:block;color:var(--tm);font-size:10px}
+.v:hover{background:var(--hover)}
+.v[aria-selected=true]{background:var(--acc)/*fallback*/;background:color-mix(in srgb,var(--acc) 12%,transparent);border-color:color-mix(in srgb,var(--acc) 50%,transparent);color:var(--acc)}
+.v svg{width:18px;height:18px;flex:none;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.v:focus-visible,.btn:focus-visible,select:focus-visible,.knob:focus-visible{outline:none;box-shadow:0 0 0 1px var(--acc)}
+.panel{background:var(--bg2);border:1px solid var(--border);border-radius:8px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.hd{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.hd svg{width:16px;height:16px;stroke:var(--acc);fill:none;stroke-width:2}
+.hd .src{font:10px "JetBrains Mono",monospace;color:var(--tm);margin-left:auto}
+.sec{background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:10px}
+.sec>h4{font:700 10px "JetBrains Mono",monospace;text-transform:uppercase;letter-spacing:.08em;color:var(--ts);margin-bottom:8px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:10px 6px}
+.knob{display:flex;flex-direction:column;align-items:center;gap:2px;cursor:ns-resize;user-select:none;touch-action:none;border-radius:4px;padding:2px}
+.knob svg{width:44px;height:44px}
+.knob .l{font:10px "JetBrains Mono",monospace;color:var(--ts);text-align:center;line-height:1.15}
+.knob .n{font:9px "JetBrains Mono",monospace;color:var(--acc)}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.btn{font:10px "JetBrains Mono",monospace;background:var(--bg3);border:1px solid var(--borderL);border-radius:4px;color:var(--t);padding:5px 10px;cursor:pointer;display:inline-flex;gap:5px;align-items:center}
+.btn:hover{background:var(--hover)}
+.btn[aria-pressed=true]{background:color-mix(in srgb,var(--acc) 12%,transparent);border-color:color-mix(in srgb,var(--acc) 50%,transparent);color:var(--acc)}
+.btn svg{width:12px;height:12px;fill:currentColor}
+.cs{background:var(--bg3);border:1px solid var(--borderL);border-radius:4px;color:var(--t);font:10px "JetBrains Mono",monospace;padding:5px 8px}
+.lab{font:10px "JetBrains Mono",monospace;color:var(--tm)}
+canvas{width:100%;height:96px;display:block;background:var(--bg);border:1px solid var(--border);border-radius:4px}
+.note{font:10px "JetBrains Mono",monospace;color:var(--tm)}
+.chain{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.chain span{font:10px "JetBrains Mono",monospace;padding:4px 8px;border:1px solid var(--borderL);border-radius:4px;color:var(--ts)}
+.chain span.on{color:var(--acc);border-color:var(--acc2)}
+@media(max-width:760px){.app{grid-template-columns:1fr}.list{flex-direction:row;flex-wrap:wrap}.v{width:auto}}
+</style></head><body>
+<div class="app">
+ <nav class="list" aria-label="Voice picker"><h3>Demo Voices</h3><div id="vl" role="listbox"></div></nav>
+ <section class="panel" id="ed" aria-live="polite"></section>
+</div>
+<script>
+// k: key, l: full-English label, min, max, def (real default from demoDrums.ts), u: unit, int?: integer
+const K=(k,l,min,max,def,u,x={})=>({k,l,min,max,def,u,...x});
+const icon={kick:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',snare:'<ellipse cx="12" cy="9" rx="8" ry="3"/><path d="M4 9v6c0 1.7 3.6 3 8 3s8-1.3 8-3V9"/>',hat:'<path d="M3 14h18M6 14l-2-4h16l-2 4M12 14v6"/>',tape:'<circle cx="7" cy="12" r="3.5"/><circle cx="17" cy="12" r="3.5"/><path d="M7 15.5h10"/>',clip:'<path d="M3 17l5-9h8l5 9"/><path d="M3 12h18" />',rec:'<circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2"/><path d="M12 7a5 5 0 0 1 5 5"/>'};
+const V=[
+{id:"kick808",name:"Kick 808",sub:"drummachine kick808",ic:"kick",src:"demoDrums.ts kick808 / DEMO_VOICE_PARAMS.kick808",note:"Rendered at 22050 Hz. A sine sweep from tune + pitch start down to tune, an amplitude punch, a click burst and an optional soft clip.",
+ chain:["Pitch Sweep","Body Sine","Punch","Click","Drive"],sections:[
+ ["Pitch",[K("tune","Tune",0,48,8,"st",{int:1}),K("pitch_start","Pitch Start",0,48,24,"st",{int:1}),K("pitch_decay","Pitch Decay",1,400,55,"ms"),K("pitch_tail_ms","Pitch Tail",0,800,330,"ms"),K("pitch_tail_amt","Tail Amount",0,1,.08,"")]],
+ ["Amplitude",[K("amp_decay","Amp Decay",20,1200,300,"ms"),K("amp_punch","Punch",0,4,1.5,""),K("amp_punch_ms","Punch Time",1,60,10,"ms"),K("body_h3","Body Third Harmonic",0,1,.08,"")]],
+ ["Click",[K("click","Click Level",0,1,.2,""),K("click_ms","Click Delay",0,20,4,"ms"),K("click_len_ms","Click Length",1,30,8,"ms"),K("click_hp","Click High Pass",100,4000,600,"Hz")]],
+ ["Output",[K("drive","Drive",0,6,2,"")]]],
+ variants:["Kick 808","Kick 909"],wave:"kick"},
+{id:"snare808",name:"Snare 808 / 909",sub:"drummachine snare808, snare909",ic:"snare",src:"demoDrums.ts snare808 / DEMO_VOICE_PARAMS.snare808, snare909",note:"Tuned body plus filtered noise, each with its own decay, then drive. The Machine switch loads the 808 or the 909 defaults.",
+ chain:["Body Tone","Noise","Drive"],sections:[
+ ["Body",[K("tune","Tune",0,60,29,"st",{int:1}),K("body_decay","Body Decay",10,400,120,"ms")]],
+ ["Noise",[K("noise_amt","Noise Amount",0,1,.6,""),K("noise_decay","Noise Decay",10,500,95,"ms")]],
+ ["Output",[K("drive","Drive",0,4,.1,"")]]],
+ variants:["Snare 808","Snare 909"],wave:"snare",alt:{"Snare 909":{tune:31,noise_amt:.7,body_decay:80,noise_decay:140,drive:.25}}},
+{id:"hat",name:"Hat",sub:"drummachine hat (closed and open)",ic:"hat",src:"demoDrums.ts hat / HatParams",note:"Metallic oscillator cluster plus noise with a transient grit. Decay left on Auto uses the machine default (909 closed 70 ms, open 420 ms; 808 closed 55 ms, open 380 ms).",
+ chain:["Metallic Cluster","Noise","Grit","Decay","Filters","PCM Grain"],sections:[
+ ["Tone",[K("tune","Tune",.5,2,1,"x"),K("noise","Noise Level",0,2,1,"x"),K("seed","Noise Seed",0,99,4,"",{int:1})]],
+ ["Envelope",[K("decay","Decay (Auto)",10,900,70,"ms"),K("start_ms","Start Offset",0,40,0,"ms")]],
+ ["Character",[K("dirt","Dirt",0,1,0,""),K("lp","Low Pass",0,16000,0,"Hz"),K("hp","High Pass",0,8000,0,"Hz"),K("pcm_bits","PCM Bits",4,16,6,"bit",{int:1})]]],
+ variants:["Closed Hat","Open Hat"],wave:"hat",machine:true},
+{id:"tape",name:"Tape Saturation",sub:"synth_dsp tape_sat",ic:"tape",src:"demoDrums.ts tapeSat(x, drive = 1.5)",note:"Insert effect on the voice output. One drive control into the demo's tape curve.",
+ chain:["Input","Tape Curve","Output"],sections:[["Tape",[K("drive","Drive",0,6,1.5,"")]]],wave:"tape"},
+{id:"softclip",name:"Soft Clip",sub:"int8 tanh lookup table",ic:"clip",src:"demoDrums.ts softClip(x, drive), satLut(drive = 2.0, size = 512)",note:"Soft clip through the 512-entry int8 tanh table, the way the Amiga demo did it. Drive shapes the table.",
+ chain:["Input","Drive","Int8 Tanh Table","Output"],sections:[["Clip",[K("drive","Drive",0,6,2,"")]]],wave:"clip"},
+{id:"hiphop",name:"Hip-Hop Record",sub:"beatJuggle hiphopRecord",ic:"rec",src:"beatJuggle.ts hiphopRecord(audio, style, srcBpm, dstBpm, rate, useBar)",note:"A one-bar record for the juggle and scratch decks. The bar is fitted to the song tempo and gets grid cues: Kick 1, Snare 1, Kick 2, Snare 2, Half Bar, Ghost, Fill, Phrase End.",
+ chain:["Record Bar","Tempo Fit","Grid Cues"],sections:[["Record",[K("srcBpm","Source Tempo",60,180,90,"BPM",{int:1}),K("dstBpm","Song Tempo",60,180,124,"BPM",{int:1}),K("useBar","Use Bar",1,4,1,"",{int:1})]]],
+ style:true,wave:"rec"}
+];
+const st={sel:0,vals:{},variant:{},ms:{}};
+const $=s=>document.querySelector(s);
+const arc=(v)=>{const a=(-135+v*270)*Math.PI/180,r=17,c=22,x=c+r*Math.sin(a),y=c-r*Math.cos(a);const s=-135*Math.PI/180,sx=c+r*Math.sin(s),sy=c-r*Math.cos(s),ex=c+r*Math.sin(135*Math.PI/180),ey=sy;
+ return `<svg viewBox="0 0 44 44" aria-hidden="true"><path d="M${sx} ${sy}A${r} ${r} 0 1 1 ${ex} ${ey}" fill="none" stroke="#383838" stroke-width="3" stroke-linecap="round"/><path d="M${sx} ${sy}A${r} ${r} 0 ${v*270>180?1:0} 1 ${x} ${y}" fill="none" stroke="#f59e0b" stroke-width="3" stroke-linecap="round"/><circle cx="${c}" cy="${c}" r="11" fill="#2c2c2c" stroke="#505050"/><line x1="${c}" y1="${c}" x2="${c+9*Math.sin(a)}" y2="${c-9*Math.cos(a)}" stroke="#f0f0f0" stroke-width="2" stroke-linecap="round"/></svg>`};
+const fmt=(p,v)=>(p.int?Math.round(v):Math.abs(v)>=100?v.toFixed(0):v.toFixed(2).replace(/\.?0+$/,""))+(p.u?" "+p.u:"");
+function knob(v,p){const key=v.id+"."+p.k;if(st.vals[key]==null)st.vals[key]=p.def;const val=st.vals[key],n=(val-p.min)/(p.max-p.min);
+ return `<div class="knob" tabindex="0" role="slider" aria-label="${p.l}" aria-valuemin="${p.min}" aria-valuemax="${p.max}" aria-valuenow="${val}" data-key="${key}" data-i="${p.k}">${arc(n)}<span class="l">${p.l}</span><span class="n">${fmt(p,val)}</span></div>`}
+function wave(type,v){const c=$("#cv"),r=c.getBoundingClientRect(),w=c.width=Math.max(300,r.width*devicePixelRatio),h=c.height=96*devicePixelRatio,x=c.getContext("2d");x.fillStyle="#1a1a1a";x.fillRect(0,0,w,h);x.strokeStyle="#383838";x.beginPath();x.moveTo(0,h/2);x.lineTo(w,h/2);x.stroke();
+ const g=k=>st.vals[v.id+"."+k]??0;x.strokeStyle="#f59e0b";x.lineWidth=1.5*devicePixelRatio;x.beginPath();
+ for(let i=0;i<w;i++){const t=i/w;let y=0;
+  if(type=="kick"){const f=6+(g("pitch_start"))*.7*Math.exp(-t*30/(g("pitch_decay")/55))+g("tune")*.2;y=Math.sin(t*t*0+t*f*14+(1-Math.exp(-t*20))*f)*Math.exp(-t*8*(300/g("amp_decay")))*(1+g("amp_punch")*Math.exp(-t*60))*.4}
+  else if(type=="snare"){y=(Math.sin(t*g("tune")*5)*Math.exp(-t*9*(120/g("body_decay")))*(1-g("noise_amt"))+(Math.sin(i*12.9898)*43758.5453%1-.5)*2*g("noise_amt")*Math.exp(-t*9*(95/g("noise_decay"))))*.45}
+  else if(type=="hat"){const d=(g("decay")||70)/70;y=((Math.sin(i*12.9898)*43758.5453%1-.5)*2*(.5+.3*g("noise"))+Math.sin(t*900*g("tune")))*Math.exp(-t*14/d)*.3}
+  else if(type=="tape"||type=="clip"){const s=Math.sin(t*Math.PI*4)*1.4,d=g("drive")||.01;y=type=="clip"?Math.tanh(s*d)*.8:Math.tanh(s*(.5+d))*.8*(.9+.1*Math.sin(t*40))}
+  else{y=(Math.sin(t*60)*(i%90<40?1:.2)*Math.exp(-(t*8)%1*3)+(Math.sin(i*7.1)*1e4%1-.5)*.3)*.45}
+  const py=h/2-y*h*.9;i?x.lineTo(i,py):x.moveTo(i,py)}x.stroke()}
+function render(){const v=V[st.sel];st.vals;const vr=st.variant[v.id]||0;
+ $("#vl").innerHTML=V.map((q,i)=>`<button class="v" role="option" aria-selected="${i==st.sel}" data-i="${i}"><svg viewBox="0 0 24 24">${icon[q.ic]}</svg><span>${q.name}<small>${q.sub}</small></span></button>`).join("");
+ $("#ed").innerHTML=`<div class="hd"><svg viewBox="0 0 24 24">${icon[v.ic]}</svg><h3>${v.name}</h3><span class="src">${v.src}</span></div>
+ <div class="row">${v.variants?`<span class="lab">Machine</span>`+v.variants.map((n,i)=>`<button class="btn" data-var="${i}" aria-pressed="${i==vr}">${n}</button>`).join(""):""}
+  ${v.style?`<span class="lab">Style</span><select class="cs" aria-label="Record style"><option>Boom Bap</option><option>Dusty Loop</option><option>Trap Half Time</option></select><span class="lab">Key</span><select class="cs" aria-label="Record key"><option>A Minor</option><option>C Minor</option><option>F Minor</option></select>`:""}
+  <button class="btn" id="aud"><svg viewBox="0 0 16 16"><path d="M3 2l11 6-11 6z"/></svg>Audition (C-2)</button><button class="btn">Reset to Demo Defaults</button><button class="btn" aria-pressed="false">Insert After Voice</button></div>
+ <div class="chain" aria-label="Signal flow">${v.chain.map((c,i)=>`<span class="on">${c}</span>${i<v.chain.length-1?'<span style="border:0;padding:0">-&gt;</span>':""}`).join("")}</div>
+ <canvas id="cv" aria-label="Rendered voice preview"></canvas>
+ ${v.sections.map(([h,ps])=>`<div class="sec"><h4>${h}</h4><div class="grid">${ps.map(p=>knob(v,p)).join("")}</div></div>`).join("")}
+ <div class="note">${v.note}</div>`;
+ wave(v.wave,v)}
+document.addEventListener("click",e=>{const b=e.target.closest(".v");if(b){st.sel=+b.dataset.i;render();return}const m=e.target.closest("[data-var]");if(m){const v=V[st.sel];st.variant[v.id]=+m.dataset.var;const nm=v.variants[+m.dataset.var];const A=v.alt&&v.alt[nm];const base=v.id=="snare808"?{tune:29,noise_amt:.6,body_decay:120,noise_decay:95,drive:.1}:null;
+  if(v.id=="snare808")Object.entries(A||base).forEach(([k,x])=>st.vals["snare808."+k]=x);
+  if(v.id=="kick808"){const o=m.dataset.var==1?{tune:11,pitch_start:20,pitch_decay:30,amp_decay:250,click:.25,pitch_tail_ms:180,amp_punch_ms:8,click_hp:700}:{tune:8,pitch_start:24,pitch_decay:55,amp_decay:300,click:.2,pitch_tail_ms:330,amp_punch_ms:10,click_hp:600};Object.entries(o).forEach(([k,x])=>st.vals["kick808."+k]=x)}
+  if(v.id=="hat"){st.vals["hat.decay"]=m.dataset.var==1?420:70}
+  render()}});
+document.addEventListener("click",e=>{const a=e.target.closest("#aud");if(a){a.setAttribute("aria-pressed","true");setTimeout(()=>a.setAttribute("aria-pressed","false"),300)}});
+let drag=null;
+function setK(el,val){const v=V[st.sel],p=v.sections.flatMap(s=>s[1]).find(q=>q.k==el.dataset.i);val=Math.max(p.min,Math.min(p.max,val));if(p.int)val=Math.round(val);st.vals[el.dataset.key]=val;el.setAttribute("aria-valuenow",val);el.firstChild.outerHTML=arc((val-p.min)/(p.max-p.min));el.querySelector(".n").textContent=fmt(p,val);wave(v.wave,v)}
+document.addEventListener("pointerdown",e=>{const k=e.target.closest(".knob");if(!k)return;const p=V[st.sel].sections.flatMap(s=>s[1]).find(q=>q.k==k.dataset.i);drag={k,p,y:e.clientY,v:st.vals[k.dataset.key]};k.setPointerCapture(e.pointerId)});
+document.addEventListener("pointermove",e=>{if(!drag)return;setK(drag.k,drag.v+(drag.y-e.clientY)/150*(drag.p.max-drag.p.min))});
+document.addEventListener("pointerup",()=>drag=null);
+document.addEventListener("dblclick",e=>{const k=e.target.closest(".knob");if(!k)return;const p=V[st.sel].sections.flatMap(s=>s[1]).find(q=>q.k==k.dataset.i);setK(k,p.def)});
+document.addEventListener("keydown",e=>{const k=e.target.closest&&e.target.closest(".knob");if(!k)return;const p=V[st.sel].sections.flatMap(s=>s[1]).find(q=>q.k==k.dataset.i),d=(p.max-p.min)/50;if(e.key=="ArrowUp"||e.key=="ArrowRight"){e.preventDefault();setK(k,st.vals[k.dataset.key]+d)}if(e.key=="ArrowDown"||e.key=="ArrowLeft"){e.preventDefault();setK(k,st.vals[k.dataset.key]-d)}});
+addEventListener("resize",()=>wave(V[st.sel].wave,V[st.sel]));
+render();
+</script></body></html>

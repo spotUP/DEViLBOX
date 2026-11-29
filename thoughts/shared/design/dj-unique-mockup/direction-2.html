@@ -1,0 +1,121 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DEViLBOX DJ Flight Case</title>
+<style>
+/* Direction 2: 19-inch flight-case rack. Olive sheet-metal panels, silkscreen print, rack ears with screws, amber 7-segment readouts, analogue VU needles, square-edge cap knobs. No dark slate, no glow, no pills. */
+:root{--case:#1d1f1b;--panel:#6b6f5a;--panel2:#5d614d;--ink:#14150f;--print:#ece6cf;--amber:#ff9f1a;--red:#d8321f;--cap:#c9c4ae;--r:2px;color-scheme:dark}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--case);color:var(--print);font:600 12px/1.2 "Arial Narrow","Helvetica Neue",Arial,sans-serif;padding:14px;letter-spacing:.06em;text-transform:uppercase}
+.rack{display:grid;gap:10px;max-width:1500px;margin:auto}
+.unit{display:grid;grid-template-columns:26px 1fr 26px;background:var(--panel);border:1px solid #000;box-shadow:inset 0 0 0 2px var(--panel2);position:relative}
+.ear{background:#2b2d26;display:flex;flex-direction:column;justify-content:space-between;align-items:center;padding:8px 0;border-inline:1px solid #000}
+.ear i{width:12px;height:12px;border-radius:50%;background:#8a8c7d;border:2px solid #000;position:relative}
+.ear i::after{content:"";position:absolute;left:1px;right:1px;top:3px;height:2px;background:#000;transform:rotate(35deg)}
+.face{padding:10px 14px;display:flex;gap:16px;flex-wrap:wrap;align-items:stretch;min-width:0}
+.name{writing-mode:vertical-rl;transform:rotate(180deg);font-size:13px;font-weight:900;letter-spacing:.3em;border-right:2px solid var(--print);padding-left:6px;color:var(--print)}
+.grp{border:1px solid var(--print);padding:14px 10px 8px;position:relative;display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap}
+.grp>b{position:absolute;top:-7px;left:8px;background:var(--panel);padding:0 6px;font-size:10px}
+.seg{background:#0a0a07;border:2px solid #000;outline:2px solid var(--panel2);color:var(--amber);font:700 34px/1 "Courier New",monospace;padding:4px 10px;letter-spacing:.12em;text-transform:none;min-width:120px;text-align:center;font-variant-numeric:tabular-nums}
+.seg small{display:block;font:700 10px Arial;color:#a86a10;letter-spacing:.2em;text-transform:uppercase}
+.knob{display:flex;flex-direction:column;align-items:center;gap:4px;width:64px;cursor:ns-resize;user-select:none;touch-action:none}
+.knob svg{width:52px;height:52px}
+.knob:focus-visible,.key:focus-visible{outline:2px solid var(--amber);outline-offset:2px}
+.key{appearance:none;font:inherit;color:var(--ink);background:var(--cap);border:2px solid #000;border-bottom-width:5px;border-radius:var(--r);padding:8px 12px;min-height:38px;cursor:pointer;display:inline-flex;gap:6px;align-items:center;text-transform:uppercase;letter-spacing:.08em;font-weight:800}
+.key svg{width:14px;height:14px;fill:currentColor}
+.key[aria-pressed=true]{border-bottom-width:2px;margin-top:3px;background:#e6dfc3}
+.key[aria-pressed=true]::before{content:"";width:9px;height:9px;background:var(--red);border:1px solid #000}
+.key.go[aria-pressed=true]::before{background:#3cd13c}
+.vu{width:150px;height:82px;background:#e8dfb4;border:2px solid #000;position:relative;overflow:hidden}
+.vu svg{width:100%;height:100%}
+.vu .needle{transform-origin:75px 78px;transition:transform .25s steps(5)}
+.fader{display:flex;gap:4px;align-items:flex-end}
+input[type=range]{appearance:none;background:transparent;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:6px;background:#000;border-radius:0}
+input[type=range]::-webkit-slider-thumb{appearance:none;width:20px;height:34px;margin-top:-14px;background:var(--cap);border:2px solid #000;border-radius:2px;box-shadow:inset 0 0 0 5px var(--cap),inset 0 -2px 0 2px #000}
+input[type=range]::-moz-range-track{height:6px;background:#000}
+input[type=range]::-moz-range-thumb{width:16px;height:30px;background:var(--cap);border:2px solid #000;border-radius:2px}
+.v{writing-mode:vertical-lr;direction:rtl;width:40px;height:130px}
+.v::-webkit-slider-runnable-track{width:6px;height:auto}.v::-webkit-slider-thumb{margin-top:0;margin-left:-14px;width:34px;height:20px}
+.deckrow{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.deckrow .unit{grid-template-columns:20px 1fr 20px}
+.wheel{width:130px;height:130px;flex:none}
+.wheel .sp{transform-origin:65px 65px;animation:s 2.4s linear infinite}
+@keyframes s{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){.wheel .sp{animation:none}}
+.sc{background:#0a0a07;border:2px solid #000;width:100%;height:56px;display:block}
+.mix .face{justify-content:space-between}
+.pat{display:block}
+table{border-collapse:collapse;width:100%;background:#0a0a07;color:var(--amber);text-transform:none;font:600 13px "Courier New",monospace;letter-spacing:0}
+th{background:var(--ink);color:var(--print);font:700 10px Arial;text-transform:uppercase;letter-spacing:.14em;text-align:left;padding:5px 8px}
+td{padding:5px 8px;border-top:1px solid #2a2a1a}
+tr[aria-selected=true] td{background:var(--amber);color:#000}
+tbody tr{cursor:pointer}
+.lows{display:contents}
+details>summary{cursor:pointer;list-style:none}
+details>summary::-webkit-details-marker{display:none}
+/* D1: pattern view gives way on small screens. D2: lower panel on demand (details), no nav. D3: mixer narrows to content. D4: controls grow on 2560. */
+@media(max-width:1180px){.pat{display:none}.deckrow{grid-template-columns:1fr}}
+@media(max-height:760px){.unit.sc2 .sc{height:34px}}
+@media(min-width:2400px){body{font-size:16px}.knob{width:84px}.knob svg{width:70px;height:70px}.key{min-height:52px;padding:12px 18px}.seg{font-size:46px}}
+</style></head><body>
+<div class="rack">
+ <!-- Master / Auto DJ unit -->
+ <section class="unit"><div class="ear"><i></i><i></i></div>
+  <div class="face"><div class="name">Master</div>
+   <div class="seg"><small>Master BPM</small>124.0</div>
+   <div class="grp"><b>Auto DJ</b><button class="key go" aria-pressed="true">Auto DJ On</button><button class="key"><svg viewBox="0 0 16 16"><path d="M2 2l9 6-9 6zM12 2h2v12h-2z"/></svg>Skip</button><button class="key">Juggle Now</button></div>
+   <div class="grp"><b>Scratch</b><button class="key" aria-pressed="false">Auto Scratch</button><button class="key" aria-pressed="false">Deck C Scratch Only</button></div>
+   <div class="grp"><b>Master Out</b><div class="vu" id="vuM"></div><div class="knob" data-n="Master Volume" data-v="82"></div></div>
+  </div><div class="ear"><i></i><i></i></div></section>
+
+ <div class="deckrow" id="decks"></div>
+
+ <!-- Mixer -->
+ <section class="unit mix"><div class="ear"><i></i><i></i></div>
+  <div class="face"><div class="name">Mixer</div>
+   <div class="grp" id="strips"></div>
+   <div class="grp"><b>Filter</b><div id="filt" style="display:flex;gap:6px"></div></div>
+   <div class="grp" style="flex-direction:column;align-items:stretch;min-width:300px"><b>Crossfader</b>
+    <div style="display:flex;justify-content:space-between"><span>Deck A</span><span>Deck C</span><span>Deck B</span></div>
+    <input type="range" min="0" max="100" value="50" aria-label="Crossfader" style="width:100%;height:40px">
+    <div style="display:flex;gap:6px"><button class="key" aria-pressed="true">Smooth Curve</button><button class="key" aria-pressed="false">Sharp Cut</button><button class="key" aria-pressed="false">Duck Deck C</button></div></div>
+  </div><div class="ear"><i></i><i></i></div></section>
+
+ <!-- Crate: on demand -->
+ <details class="unit" open style="display:block"><summary class="unit" style="grid-template-columns:26px 1fr 26px;border:0;box-shadow:none"><div class="ear"><i></i></div><div class="face" style="padding:6px 14px"><div class="grp" style="padding:8px 10px"><b>Crate and Playlist</b><span>Press to open or close this panel</span></div></div><div class="ear"><i></i></div></summary>
+  <div class="unit" style="grid-template-columns:26px 1fr 26px"><div class="ear"><i></i><i></i></div>
+  <div class="face" style="display:block"><div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px" id="crates"></div>
+   <div style="overflow-x:auto"><table><thead><tr><th>Title</th><th>Artist</th><th>Format</th><th>Tempo</th><th>Key</th><th>Length</th></tr></thead><tbody id="tb"></tbody></table></div>
+   <div style="display:flex;gap:6px;margin-top:8px;flex-wrap:wrap"><button class="key">Load to Deck A</button><button class="key">Load to Deck B</button><button class="key">Load to Deck C</button><button class="key">Add to Playlist</button></div></div>
+  <div class="ear"><i></i><i></i></div></div></details>
+</div>
+<script>
+const NS="http://www.w3.org/2000/svg";
+function knobSvg(v){const a=-135+v*2.7,r=a*Math.PI/180;let t="";for(let i=0;i<=10;i++){const q=(-135+i*27)*Math.PI/180;t+=`<line x1="${26+21*Math.sin(q)}" y1="${26-21*Math.cos(q)}" x2="${26+24.5*Math.sin(q)}" y2="${26-24.5*Math.cos(q)}" stroke="#ece6cf" stroke-width="1.5"/>`}
+return `<svg viewBox="0 0 52 52">${t}<rect x="9" y="9" width="34" height="34" fill="#c9c4ae" stroke="#000" stroke-width="2" transform="rotate(${a/4} 26 26)"/><circle cx="26" cy="26" r="11" fill="#9d9984" stroke="#000" stroke-width="2"/><line x1="26" y1="26" x2="${26+14*Math.sin(r)}" y2="${26-14*Math.cos(r)}" stroke="#d8321f" stroke-width="3"/></svg>`}
+function mkKnob(el){let v=+el.dataset.v;el.tabIndex=0;el.setAttribute("role","slider");el.setAttribute("aria-label",el.dataset.n);const set=n=>{v=Math.max(0,Math.min(100,n));el.setAttribute("aria-valuenow",v);el.innerHTML=knobSvg(v)+`<span>${el.dataset.n}</span>`};set(v);
+ el.onpointerdown=e=>{el.setPointerCapture(e.pointerId);const y=e.clientY,s=v;el.onpointermove=m=>set(s+(y-m.clientY)/1.5)};el.onpointerup=()=>el.onpointermove=null;
+ el.onkeydown=e=>{if(e.key=="ArrowUp"||e.key=="ArrowRight")set(v+4);if(e.key=="ArrowDown"||e.key=="ArrowLeft")set(v-4)}}
+const D=[{n:"A",t:"Rolling Thunder",a:"Jeroen Tel",tm:"02:41",b:"126.2",p:"+1.8",play:1,sync:0},{n:"B",t:"Cracktro Nights",a:"Chris Huelsbeck",tm:"01:07",b:"123.5",p:"-0.4",play:1,sync:1},{n:"C",t:"Scratch Layer",a:"Up Rough Sampler",tm:"00:00",b:"124.0",p:"0.0",play:0,sync:0}];
+const ico={play:'<path d="M3 2l11 6-11 6z"/>',pause:'<path d="M3 2h3v12H3zM10 2h3v12h-3z"/>',cue:'<path d="M2 2h2v12H2zM14 2L5 8l9 6z"/>'};
+document.getElementById("decks").innerHTML=D.map(d=>`<section class="unit"><div class="ear"><i></i><i></i></div><div class="face"><div class="name">Deck ${d.n}</div>
+<svg class="wheel" viewBox="0 0 130 130" aria-label="Turntable platter deck ${d.n}"><circle cx="65" cy="65" r="62" fill="#14150f" stroke="#000" stroke-width="3"/><g class="sp" style="animation-play-state:${d.play?"running":"paused"}"><circle cx="65" cy="65" r="52" fill="none" stroke="#6b6f5a" stroke-width="1" stroke-dasharray="2 4"/><circle cx="65" cy="65" r="22" fill="#ff9f1a" stroke="#000" stroke-width="2"/><rect x="63" y="45" width="4" height="18" fill="#000"/></g><circle cx="65" cy="65" r="3" fill="#000"/></svg>
+<div style="flex:1;min-width:180px;display:grid;gap:8px"><div class="seg" style="font-size:26px;text-align:left"><small>${d.t} - ${d.a}</small>${d.tm}</div>
+<canvas class="sc" data-s="${d.n.charCodeAt(0)}"></canvas>
+<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="key go" aria-pressed="${!!d.play}"><svg viewBox="0 0 16 16">${ico.play}</svg>Play</button><button class="key"><svg viewBox="0 0 16 16">${ico.pause}</svg>Pause</button><button class="key"><svg viewBox="0 0 16 16">${ico.cue}</svg>Cue</button><button class="key" aria-pressed="false">Loop</button><button class="key" aria-pressed="${!!d.sync}">Sync</button></div>
+<div style="display:flex;gap:10px;align-items:center"><span>Pitch ${d.p} %</span><input type="range" min="0" max="100" value="${50+ +d.p*4}" aria-label="Pitch deck ${d.n}" style="flex:1"><span>${d.b} BPM</span></div>
+<div style="display:flex;gap:6px;flex-wrap:wrap"><button class="key" aria-pressed="false">Scratch</button><button class="key" aria-pressed="false">Juggle</button></div></div>
+<pre class="pat" style="background:#0a0a07;color:var(--amber);font:600 11px/1.35 'Courier New',monospace;padding:6px;text-transform:none;letter-spacing:0;border:2px solid #000">${["C-3 01 40","--- -- --","E-3 01 40","--- -- --","G-3 02 3C","--- -- --","C-4 02 40","--- -- --"].map((r,i)=>(i==2?">":" ")+r).join("\n")}</pre>
+</div><div class="ear"><i></i><i></i></div></section>`).join("");
+document.getElementById("strips").innerHTML=D.map((d,i)=>`<div style="display:flex;gap:6px;align-items:flex-end"><div style="display:grid;gap:4px"><span style="text-align:center">Deck ${d.n}</span><div class="knob" data-n="High" data-v="${55-i*5}"></div><div class="knob" data-n="Mid" data-v="${48+i*4}"></div><div class="knob" data-n="Low" data-v="${60-i*8}"></div></div><div class="fader"><input class="v" type="range" min="0" max="100" value="${[80,72,60][i]}" aria-label="Volume deck ${d.n}" orient="vertical"></div></div>`).join("");
+document.getElementById("filt").innerHTML=D.map(d=>`<div class="knob" data-n="Filter ${d.n}" data-v="50"></div>`).join("")+`<div class="knob" data-n="High Pass" data-v="12"></div><div class="knob" data-n="Low Pass" data-v="90"></div>`;
+document.querySelectorAll(".knob").forEach(mkKnob);
+function vu(el,l){const a=-50+l*100;el.innerHTML=`<svg viewBox="0 0 150 82"><path d="M20 60A60 60 0 0 1 130 60" fill="none" stroke="#14150f" stroke-width="2"/><path d="M104 22A60 60 0 0 1 130 60" fill="none" stroke="#d8321f" stroke-width="5"/><text x="12" y="76" font-size="10" fill="#14150f">-20</text><text x="108" y="76" font-size="10" fill="#d8321f">+3 dB</text><g class="needle" style="transform:rotate(${a}deg)"><line x1="75" y1="78" x2="75" y2="12" stroke="#000" stroke-width="2"/></g></svg>`}
+const vm=document.getElementById("vuM");let lv=.55;vu(vm,lv);setInterval(()=>{lv=.4+Math.random()*.35;vu(vm,lv)},400);
+document.querySelectorAll("canvas.sc").forEach(c=>{const r=c.getBoundingClientRect(),w=c.width=Math.max(r.width,300),h=c.height=56,x=c.getContext("2d"),s=+c.dataset.s;x.fillStyle="#0a0a07";x.fillRect(0,0,w,h);for(let i=0;i<w;i+=3){const e=.3+.6*Math.abs(Math.sin(i*.021*(s%5+1)))*Math.abs(Math.sin(i*.31+s));x.fillStyle=i<w*.35?"#ff9f1a":"#7a5a1a";x.fillRect(i,h/2-e*24,2,e*48)}x.fillStyle="#ece6cf";x.fillRect(w*.35,0,2,h)});
+const L=[["Rolling Thunder","Jeroen Tel","MOD","126.2","Am","04:12"],["Cracktro Nights","Chris Huelsbeck","MOD","123.5","Cm","03:38"],["Stardust Memories","Jochen Hippel","TFMX","128.0","Fm","05:01"],["Hybris Theme","Allister Brimble","MOD","132.0","Gm","03:20"],["Beat Juggle Break","Up Rough","Sample","90.0","-","00:32"]];
+const tb=document.getElementById("tb");tb.innerHTML=L.map((r,i)=>`<tr tabindex="0" aria-selected="${i==2}">${r.map(c=>`<td>${c}</td>`).join("")}</tr>`).join("");
+tb.onclick=e=>{const t=e.target.closest("tr");if(t)[...tb.rows].forEach(r=>r.setAttribute("aria-selected",r==t))};
+document.getElementById("crates").innerHTML=["All Tracks","Amiga Modules","Chip Tune Rips","Scratch Samples","Gothenburg Set"].map((c,i)=>`<button class="key" aria-pressed="${i==1}">${c}</button>`).join("");
+document.addEventListener("click",e=>{const k=e.target.closest(".key[aria-pressed]");if(k&&!k.closest("#crates"))k.setAttribute("aria-pressed",k.getAttribute("aria-pressed")!="true")});
+</script></body></html>
