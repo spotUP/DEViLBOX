@@ -56,6 +56,7 @@ import {
   RefreshCw,
   Save,
   Menu,
+  FastForward,
 } from 'lucide-react';
 import {
   useDJPlaylistStore,
@@ -65,7 +66,8 @@ import {
 import { useDJStore, type DeckId } from '@/stores/useDJStore';
 import { useShallow } from 'zustand/react/shallow';
 import { getDJEngine } from '@/engine/dj/DJEngine';
-import { seekDeckAudio, cueDeck } from '@/engine/dj/DJActions';
+import { seekDeckAudio, cueDeck, playAutoDJFromIndex } from '@/engine/dj/DJActions';
+import { skipTransition } from '@/engine/dj/DJQuantizedFX';
 import { subscribeRendering, isRenderingFileName, loadRenderToDeck } from '@/engine/dj/DJTrackLoader';
 import { markSeek } from './seekGuard';
 import { openDeckTrack } from '@/lib/song/openSong';
@@ -83,6 +85,8 @@ import { precachePlaylist, type PrecacheProgress } from '@/engine/dj/DJPlaylistP
 import { getCachedFilenames } from '@/engine/dj/DJAudioCache';
 import { ContextMenu, useContextMenu, DropdownButton, type MenuItemType } from '@components/common/ContextMenu';
 import { showConfirm } from '@/stores/useConfirmStore';
+import { notify } from '@/stores/useNotificationStore';
+import { autoDJPlayOrder } from '@/lib/dj/autoDJPlayOrder';
 import { Modal } from '@/components/ui/Modal';
 import { ModalHeader } from '@/components/ui/ModalHeader';
 import { Button } from '@/components/ui/Button';
@@ -560,6 +564,7 @@ interface ModalTrackRowProps {
   isPreviewing: boolean;
   onLoadToDeck: (track: PlaylistTrack, deckId: 'A' | 'B' | 'C', index: number) => void;
   onRemove: (index: number) => void;
+  onMixNow: (track: PlaylistTrack, index: number) => void;
   onClick: (index: number, e: React.MouseEvent) => void;
   onDoubleClick: (track: PlaylistTrack, index: number) => void;
   onPreview: (track: PlaylistTrack, index: number) => void;
@@ -582,6 +587,7 @@ const ModalTrackRow: React.FC<ModalTrackRowProps> = React.memo(({
   isPreviewing,
   onLoadToDeck,
   onRemove,
+  onMixNow,
   onClick,
   onDoubleClick,
   onPreview,
@@ -794,6 +800,13 @@ const ModalTrackRow: React.FC<ModalTrackRowProps> = React.memo(({
             </optgroup>
           ))}
         </select>
+        <Button
+          variant="ghost"
+          size="sm"
+          icon={<FastForward size={14} />}
+          onClick={(e) => { e.stopPropagation(); onMixNow(track, index); }}
+          title="Mix Now: mix this track in right away"
+        >Mix Now</Button>
         <button
           onClick={(e) => { e.stopPropagation(); onLoadToDeck(track, 'A', index); }}
           className="px-3 py-1 text-[20px] font-mono font-bold text-accent-primary hover:text-accent-primary/80 transition-colors rounded hover:bg-dark-bgHover"
@@ -1187,9 +1200,11 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void }> = ({ onClose }) 
   const { undo, redo } = useDJPlaylistStore(
     useShallow((s) => ({ undo: s.undo, redo: s.redo }))
   );
-  const { autoDJEnabled, autoDJCurrentIdx, autoDJNextIdx, thirdDeckActive } = useDJStore(
+  const { autoDJEnabled, autoDJCurrentIdx, autoDJNextIdx, autoDJShuffle, autoDJSessionOrder, thirdDeckActive } = useDJStore(
     useShallow((s) => ({
       autoDJEnabled: s.autoDJEnabled,
+      autoDJShuffle: s.autoDJShuffle,
+      autoDJSessionOrder: s.autoDJSessionOrder,
       autoDJCurrentIdx: s.autoDJCurrentTrackIndex,
       autoDJNextIdx: s.autoDJNextTrackIndex,
       thirdDeckActive: s.thirdDeckActive,
@@ -1277,7 +1292,18 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void }> = ({ onClose }) 
 
   // ── Search/filter ─────────────────────────────────────────────────────────
 
+  const isFiltered = searchQuery.trim().length > 0;
+
+  // Auto DJ on (and no search): show the tracks in the order the Auto DJ plays them.
+  const autoDJOrder = useMemo(() => {
+    if (!autoDJEnabled || isFiltered || !activePlaylist) return null;
+    return autoDJPlayOrder(activePlaylist.tracks.length, autoDJCurrentIdx, autoDJNextIdx, autoDJShuffle ? [] : autoDJSessionOrder);
+  }, [autoDJEnabled, isFiltered, activePlaylist, autoDJCurrentIdx, autoDJNextIdx, autoDJShuffle, autoDJSessionOrder]);
+  // Display order differs from playlist order: drag and keyboard moves are off.
+  const isReordered = isFiltered || autoDJOrder !== null;
+
   const filteredTracks = useMemo(() => {
+    if (activePlaylist && autoDJOrder) return autoDJOrder.map((i) => activePlaylist.tracks[i]);
     if (!activePlaylist || !searchQuery.trim()) return activePlaylist?.tracks ?? [];
     const q = searchQuery.toLowerCase();
     return activePlaylist.tracks.filter((t) =>
@@ -1286,11 +1312,10 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void }> = ({ onClose }) 
       t.format.toLowerCase().includes(q) ||
       (t.musicalKey && t.musicalKey.toLowerCase().includes(q))
     );
-  }, [activePlaylist, searchQuery]);
-
-  const isFiltered = searchQuery.trim().length > 0;
+  }, [activePlaylist, searchQuery, autoDJOrder]);
 
   const filteredIndexMap = useMemo(() => {
+    if (autoDJOrder) return new Map(autoDJOrder.map((real, display) => [display, real]));
     if (!isFiltered || !activePlaylist) return null;
     // Use a Set for O(1) lookups instead of O(n) includes() — avoids O(n²) on large playlists.
     const filteredSet = new Set(filteredTracks);
@@ -1303,7 +1328,7 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void }> = ({ onClose }) 
       }
     }
     return map;
-  }, [isFiltered, activePlaylist, filteredTracks]);
+  }, [isFiltered, activePlaylist, filteredTracks, autoDJOrder]);
 
   const getRealIndex = useCallback((displayIndex: number): number => {
     if (!filteredIndexMap) return displayIndex;
@@ -1423,7 +1448,7 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void }> = ({ onClose }) 
 
   const handleDragEnd = useCallback((event: DragEndEvent) => {
     setActiveDragId(null);
-    if (!activePlaylistId || isFiltered) return;
+    if (!activePlaylistId || isReordered) return;
     const { active, over } = event;
     if (!over || active.id === over.id) return;
 
@@ -1433,7 +1458,7 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void }> = ({ onClose }) 
       reorderTrack(activePlaylistId, oldIndex, newIndex);
       setColumnSort(null);
     }
-  }, [activePlaylistId, isFiltered, filteredTracks, reorderTrack]);
+  }, [activePlaylistId, isReordered, filteredTracks, reorderTrack]);
 
   const handleDragStart = useCallback((event: DragStartEvent) => {
     setActiveDragId(event.active.id as string);
@@ -1908,7 +1933,7 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void }> = ({ onClose }) 
   );
 
   const loadTrackToDeck = useCallback(
-    async (track: PlaylistTrack, deckId: 'A' | 'B' | 'C') => {
+    async (track: PlaylistTrack, deckId: 'A' | 'B' | 'C'): Promise<boolean | null> => {
       const engine = getDJEngine();
 
       if (track.fileName.startsWith('modland:')) {
@@ -1934,13 +1959,13 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void }> = ({ onClose }) 
             cacheSong(track.fileName, song);
             await loadSongToDeck(song, track.fileName, deckId, bytes);
           }
-          return;
+          return true;
         } catch (err) {
           console.error(`[DJPlaylistModal] Modland re-download failed:`, err);
           // Bail instead of falling through to the local-file-picker branch
           // below — the track has a modland: URL, not a local path, so asking
           // the user to pick a file off disk is confusing and unwanted.
-          return;
+          return false;
         }
       }
 
@@ -1966,10 +1991,10 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void }> = ({ onClose }) 
           if (useDJStore.getState().deckViewMode !== '3d') {
             useDJStore.getState().setDeckViewMode('visualizer');
           }
-          return;
+          return true;
         } catch (err) {
           console.error(`[DJPlaylistModal] HVSC load failed:`, err);
-          return;
+          return false;
         }
       }
 
@@ -1998,11 +2023,11 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void }> = ({ onClose }) 
               cacheSong(track.fileName, song);
               await loadSongToDeck(song, track.fileName, deckId, buffer);
             }
-            return;
+            return true;
           }
         } catch (err) {
           console.error('[DJPlaylistModal] Local load failed:', err);
-          return;
+          return false;
         }
       }
 
@@ -2037,7 +2062,7 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void }> = ({ onClose }) 
               cacheSong('local:' + plainFilename, song);
               await loadSongToDeck(song, 'local:' + plainFilename, deckId, buffer);
             }
-            return;
+            return true;
           }
         } catch { /* cache miss — fall through to file picker */ }
       }
@@ -2083,6 +2108,7 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void }> = ({ onClose }) 
         }
       };
       input.click();
+      return null; // the file picker finishes the load later
     },
     [loadSongToDeck, activePlaylistId, updateTrackMeta],
   );
@@ -2099,7 +2125,11 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void }> = ({ onClose }) 
           useDJStore.getState().setDeckPlaying(deckId, false);
         } catch { /* deck may not be initialized yet */ }
 
-        await loadTrackToDeck(track, deckId);
+        const loaded = await loadTrackToDeck(track, deckId);
+        // Every playlist load (buttons, context menu, keys, Mix Now) lands here: confirm it once.
+        const deckNumber = { A: 1, B: 2, C: 3 }[deckId]; // the row buttons say Deck 1/2/3
+        if (loaded === true) notify.success(`Loaded '${track.trackName}' to Deck ${deckNumber}`);
+        else if (loaded === false) notify.error(`Could not load '${track.trackName}' to Deck ${deckNumber}`);
         // Apply or clear the per-song master FX override. The helper clears
         // any prior per-song chain when this track has no preset, which
         // stops FX from leaking across tracks.
@@ -2133,12 +2163,40 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void }> = ({ onClose }) 
           useDJPlaylistStore.getState().setLastPlayedTrack(activePlaylistId, track.id);
           useDJPlaylistStore.getState().markTrackPlayed(activePlaylistId, index);
         }
+        return loaded;
       } finally {
         setLoadingTrackIndex(null);
         setLoadingDeckId(null);
       }
     },
     [loadTrackToDeck, activePlaylistId],
+  );
+
+  /** Mix Now: jump to this track instead of following the playlist. Auto DJ on:
+   *  its own jump (transition now, then carry on from this track). Off: load to
+   *  the off-air deck and run the same short skip blend the Auto DJ uses. */
+  const mixNow = useCallback(
+    async (track: PlaylistTrack, index: number) => {
+      if (useDJStore.getState().autoDJEnabled) {
+        try {
+          await playAutoDJFromIndex(index);
+          notify.success(`Mixing '${track.trackName}' now`);
+        } catch (err) {
+          notify.error(`Could not mix '${track.trackName}': ${err instanceof Error ? err.message : String(err)}`);
+        }
+        return;
+      }
+      const { decks, crossfaderPosition } = useDJStore.getState();
+      const onAir: 'A' | 'B' = decks.A.isPlaying && !decks.B.isPlaying ? 'A'
+        : decks.B.isPlaying && !decks.A.isPlaying ? 'B'
+        : crossfaderPosition <= 0.5 ? 'A' : 'B';
+      const target: 'A' | 'B' = onAir === 'A' ? 'B' : 'A';
+      const loaded = await loadTrackWithProgress(track, target, index);
+      if (loaded !== true) return; // the load path already toasted the failure (or the file picker is open)
+      skipTransition(onAir, target);
+      notify.success(`Mixing '${track.trackName}' in on Deck ${target === 'A' ? 1 : 2}`);
+    },
+    [loadTrackWithProgress],
   );
 
   // ── Preview ──────────────────────────────────────────────────────────────
@@ -2629,7 +2687,7 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void }> = ({ onClose }) 
     switch (e.key) {
       case 'ArrowDown': {
         e.preventDefault();
-        if (isMeta && !isFiltered && selectedTrackIndices.length > 0) {
+        if (isMeta && !isReordered && selectedTrackIndices.length > 0) {
           // Ctrl/Cmd+Down: move selected tracks down
           const sorted = [...selectedTrackIndices].sort((a, b) => b - a);
           if (sorted[0] < activePlaylist.tracks.length - 1) {
@@ -2656,7 +2714,7 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void }> = ({ onClose }) 
       }
       case 'ArrowUp': {
         e.preventDefault();
-        if (isMeta && !isFiltered && selectedTrackIndices.length > 0) {
+        if (isMeta && !isReordered && selectedTrackIndices.length > 0) {
           // Ctrl/Cmd+Up: move selected tracks up
           const sorted = [...selectedTrackIndices].sort((a, b) => a - b);
           if (sorted[0] > 0) {
@@ -2818,7 +2876,7 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void }> = ({ onClose }) 
         break;
       }
     }
-  }, [activePlaylist, activePlaylistId, filteredTracks, isFiltered, focusedTrackIndex, selectedTrackIndices, getRealIndex, selectTrack, selectTrackRange, toggleTrackSelection, setFocusedTrack, selectAllTracks, clearSelection, removeSelectedTracks, reorderTrack, sortTracksAction, loadTrackWithProgress, pickFreeDeck, canUndo, canRedo, undo, redo, virtualizer]);
+  }, [activePlaylist, activePlaylistId, filteredTracks, isReordered, focusedTrackIndex, selectedTrackIndices, getRealIndex, selectTrack, selectTrackRange, toggleTrackSelection, setFocusedTrack, selectAllTracks, clearSelection, removeSelectedTracks, reorderTrack, sortTracksAction, loadTrackWithProgress, pickFreeDeck, canUndo, canRedo, undo, redo, virtualizer]);
 
   // ── Computed stats ────────────────────────────────────────────────────────
 
@@ -3611,6 +3669,7 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void }> = ({ onClose }) 
                                   thirdDeckActive={thirdDeckActive}
                                   isPreviewing={previewingIndex === realIndex}
                                   onLoadToDeck={(t, d, _i) => loadTrackWithProgress(t, d, realIndex)}
+                                  onMixNow={(t) => { void mixNow(t, realIndex); }}
                                   onRemove={(i) => removeTrack(activePlaylist.id, getRealIndex(i))}
                                   onClick={handleTrackClick}
                                   onDoubleClick={handleTrackDoubleClick}
