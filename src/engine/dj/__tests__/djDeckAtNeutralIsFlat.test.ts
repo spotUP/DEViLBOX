@@ -29,11 +29,15 @@ async function throughDeck(input: Float32Array, viaMixer = false): Promise<Float
   const Tone = await import('tone');
   const ctx = new OfflineAudioContext(2, input.length, SR);
   Tone.setContext(ctx as never);
+  // Mixer before deck: the deck graph reaches parameterRouter, whose load-time
+  // import('DJEngine') starts DJEngine -> DJMixerEngine in the background; the
+  // vite module runner treats that as circular and hands a later import the
+  // half-evaluated DJMixerEngine (class still undefined). Browser ESM waits instead.
+  const { DJMixerEngine } = await import('../DJMixerEngine');
   const { DeckEngine } = await import('../DeckEngine');
   let out: InstanceType<typeof Tone.Gain>;
   if (viaMixer) {
     // Deck A -> crossfader on A -> master -> the mixer's safety limiter -> destination.
-    const { DJMixerEngine } = await import('../DJMixerEngine');
     const mixer = new DJMixerEngine();
     mixer.setCrossfader(0);
     out = mixer.inputA;
