@@ -72,9 +72,9 @@ interface RenderOutput {
 /** A scope re-render must be this close in length to the cached WAV for its track to line up with it. */
 const SCOPE_RERENDER_DURATION_TOLERANCE_SEC = 0.5;
 
-/** A background scope re-render was cut short so a user load could start; it is re-queued, not failed. */
-class ScopeRenderPreempted extends Error {
-  constructor() { super('Scope re-render preempted'); }
+/** A background render (scope re-render, playlist analysis, precache) was cut short so a load could start; it is re-queued, not failed. */
+class BackgroundRenderPreempted extends Error {
+  constructor() { super('Background render preempted'); }
 }
 
 export type TaskPriority = 'high' | 'normal' | 'low';
@@ -411,7 +411,8 @@ export class DJPipeline {
   private queue: QueueEntry[] = [];
   private processing = false;
   private currentTaskId: string | null = null;
-  private currentScopesOnly = false;
+  /** What the running task is, for preemption: a scope re-render, another LOW-priority task, or a load (null). */
+  private currentBackground: 'scopes' | 'low' | null = null;
   private currentDeckId: DeckId | null = null;
 
   // Pending render/analysis callbacks keyed by task id
@@ -619,9 +620,9 @@ export class DJPipeline {
         });
       }
 
-      // A user load never waits behind a background scope re-render: cut the
-      // running one short (it goes back to the end of the queue).
-      if (!task.scopesOnly) this.preemptScopesRender();
+      // A load never waits behind a background render (scope re-render, playlist
+      // analysis, precache): cut the running one short (it goes back to the end of the queue).
+      this.preemptBackgroundRender(task);
 
       // Kick the processor
       void this.processNext();
@@ -821,17 +822,22 @@ export class DJPipeline {
   }
 
   /**
-   * Abort the running scopesOnly render, if that is what runs: the render
+   * Abort the running background render when the arriving task outranks it: a
+   * scope re-render yields to any other task, a LOW-priority render (playlist
+   * analysis, precache) to a normal or high one (deck loads, Auto DJ). The render
    * worker is respawned (a render cannot be interrupted any other way) and the
-   * task's render promise rejects with ScopeRenderPreempted, which processNext
-   * turns into a re-queue.
+   * task's render promise rejects with BackgroundRenderPreempted, which processNext
+   * turns into a re-queue. The analysis step after a render is not interrupted.
    */
-  private preemptScopesRender(): void {
-    if (!this.processing || !this.currentScopesOnly || !this.currentTaskId) return;
+  private preemptBackgroundRender(arriving: PipelineTask): void {
+    if (!this.processing || !this.currentTaskId) return;
+    const outranks = this.currentBackground === 'scopes' ? !arriving.scopesOnly
+      : this.currentBackground === 'low' && arriving.priority !== 'low';
+    if (!outranks) return;
     const cb = this.renderCallbacks.get(this.currentTaskId);
     if (!cb) return;
     this.renderCallbacks.delete(this.currentTaskId);
-    cb.reject(new ScopeRenderPreempted());
+    cb.reject(new BackgroundRenderPreempted());
     this.spawnRenderWorker();
   }
 
@@ -968,7 +974,7 @@ export class DJPipeline {
     const entry = this.queue.shift()!;
     const { task, resolve, reject } = entry;
     this.currentTaskId = task.id;
-    this.currentScopesOnly = !!task.scopesOnly;
+    this.currentBackground = task.scopesOnly ? 'scopes' : task.priority === 'low' ? 'low' : null;
     this.currentDeckId = task.deckId ?? null;
 
     // Start progress interpolation ticker
@@ -1002,8 +1008,8 @@ export class DJPipeline {
         if (timeoutHandle !== null) clearTimeout(timeoutHandle);
       }
     } catch (err) {
-      if (err instanceof ScopeRenderPreempted) {
-        console.log(`[DJPipeline] Scope re-render of ${task.filename} preempted by a load; re-queued`);
+      if (err instanceof BackgroundRenderPreempted) {
+        console.log(`[DJPipeline] Background render of ${task.filename} preempted by a load; re-queued`);
         this.queue.push(entry);
         this.updateStoreQueue();
       } else {
@@ -1012,7 +1018,7 @@ export class DJPipeline {
         reject(err instanceof Error ? err : new Error(String(err)));
       }
     } finally {
-      this.currentScopesOnly = false;
+      this.currentBackground = null;
       this.stopProgressTicker();
       this.processing = false;
       this.currentTaskId = null;
@@ -1271,7 +1277,7 @@ export class DJPipeline {
       else console.log(`[DJPipeline] Scope re-render of ${task.filename} unused (${aligned ? 'no per-channel tap' : `length ${out.duration.toFixed(1)}s != cached ${expectedDuration.toFixed(1)}s`})`);
     } catch (err) {
       // A preempted render is retried later: the entry is not marked scope-rendered.
-      if (err instanceof ScopeRenderPreempted) throw err;
+      if (err instanceof BackgroundRenderPreempted) throw err;
       await setCacheChannelScopes(hash, undefined);
       throw err;
     }

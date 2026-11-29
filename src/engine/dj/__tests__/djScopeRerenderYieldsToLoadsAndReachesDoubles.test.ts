@@ -16,6 +16,7 @@ const holder = vi.hoisted(() => ({
   engine: null as unknown,
   renders: [] as string[],
   holdFirstScopes: false,
+  holdFirstId: null as string | null,
   workers: [] as Array<{ terminated: boolean }>,
 }));
 
@@ -69,6 +70,7 @@ class StandInWorker {
     }
     holder.renders.push(msg.id!);
     if (msg.id!.startsWith('scopes-') && holder.holdFirstScopes) { holder.holdFirstScopes = false; return; }
+    if (holder.holdFirstId && msg.id!.startsWith(holder.holdFirstId)) { holder.holdFirstId = null; return; }
     const b = new ChannelScopeTrackBuilder(4, 44100);
     b.push(44100 * 2, (ch, i) => (ch === 0 ? Math.sin(i / 20) : 0));
     setTimeout(() => {
@@ -154,6 +156,30 @@ describe('a background scope re-render yields to a user load', () => {
     const order = holder.renders.map((id) => (id.startsWith('scopes-') ? 'scopes' : 'load'));
     expect(order).toEqual(['scopes', 'load', 'scopes']);
     expect(decks.A.channelScopes).toBeDefined();
+  }, 60_000);
+});
+
+describe('background playlist analysis yields to a load (ANALYZER-BACKGROUND, owner 2026-11-28)', () => {
+  it('a high-priority load starts at once while a LOW-priority analysis render runs, and the analysis renders again after it', async () => {
+    await setup();
+    const { getDJPipeline } = await import('../DJPipeline');
+    const pipeline = getDJPipeline();
+
+    // The playlist analyser's render: LOW priority, a preview cap, held so it never completes by itself.
+    holder.holdFirstId = 'bg-analysis.mod';
+    const analysis = pipeline.renderAndAnalyze(new Uint8Array(256).fill(77).buffer, 'bg-analysis.mod', undefined, 'low', undefined, 30);
+    await vi.waitFor(() => expect(holder.renders.some((id) => id.startsWith('bg-analysis.mod'))).toBe(true), { timeout: 5000 });
+    const analysisWorker = holder.workers[holder.workers.length - 1];
+
+    const load = pipeline.renderAndAnalyze(new Uint8Array(256).fill(98).buffer, 'deck-load.mod', 'B', 'high');
+    await vi.waitFor(() => expect(holder.renders.some((id) => id.startsWith('deck-load.mod'))).toBe(true), { timeout: 5000 });
+    expect(analysisWorker.terminated, 'the running analysis render was cut short').toBe(true);
+    await load;
+    await analysis;
+
+    const order = holder.renders.filter((id) => !id.startsWith('scopes-') && !id.startsWith('user.mod'))
+      .map((id) => (id.startsWith('bg-analysis.mod') ? 'analysis' : 'load'));
+    expect(order).toEqual(['analysis', 'load', 'analysis']);
   }, 60_000);
 });
 
