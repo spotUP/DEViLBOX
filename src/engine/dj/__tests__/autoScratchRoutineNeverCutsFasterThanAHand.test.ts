@@ -90,7 +90,8 @@ describe('the Auto Scratch routine never cuts faster than a hand (SCRATCH-FADER-
       // the electro profile: its overlay plays the fastest fader gestures (transformer, crab, hydroplane)
       const { strokes, rates, bpm } = await routineCutRates(id, 'section', 'electro');
       expect(scratchTempoFold(bpm)).toBe(2);
-      expect(strokes.length).toBeGreaterThanOrEqual(10);
+      // the moment gate (owner 2026-11-28) rests the phrases over the corpus track's vocal: fewer strokes than before
+      expect(strokes.length).toBeGreaterThanOrEqual(5);
       expect(strokes.every((e) => e.render!.tempoFold === 2)).toBe(true);
       expect(strokes.every((e) => Math.abs(e.executeAtBeat * 2 - Math.round(e.executeAtBeat * 2)) < 1e-6)).toBe(true);
       expect(rates.length).toBeGreaterThan(5);

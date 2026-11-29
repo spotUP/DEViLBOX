@@ -329,7 +329,7 @@ export class DJScratchDJ {
       return { planned: false, scheduled: 0, reason: `user control: ${input.userControl}` };
     }
     if (input.mode === 'OFF' || input.scratchPermission <= 0 || !track) {
-      if (this.states.state !== 'IDLE') this.reset(!track ? 'no track' : input.mode === 'OFF' ? 'mode off' : 'no scratch permission');
+      if (this.states.state !== 'IDLE' || (this.sink?.exec.active ?? 0) > 0) this.reset(!track ? 'no track' : input.mode === 'OFF' ? 'mode off' : 'no scratch permission');
       return { planned: false, scheduled: 0, reason: !track ? 'no track' : input.mode === 'OFF' ? 'mode off' : 'no scratch permission' };
     }
     const ctx = buildScratchContext({
@@ -349,8 +349,12 @@ export class DJScratchDJ {
     this.lastBar = ctx.masterBar;
     if (!this.sink || this.sink.key !== key) this.sink = { key, exec: this.deps.executorFor(input.deck, track) };
 
-    // a transition owns the decks: nothing new is planned (what runs finishes on its own)
-    if (input.hold) return { planned: false, scheduled: 0, reason: 'a transition owns the decks' };
+    // a transition or a juggle owns the decks: nothing is planned and what was scheduled stops (owner 2026-11-28)
+    if (input.hold || input.juggleActive) {
+      const reason = input.hold ? 'a transition owns the decks' : 'a beat juggle owns the decks';
+      if (this.windows.some((w) => w.entries.length)) this.reset(reason);
+      return { planned: false, scheduled: 0, reason };
+    }
     // plan the window that starts on the next bar
     const fromBar = Math.max(ctx.masterBar + 1, this.plannedThroughBar);
     if (fromBar > ctx.masterBar + 1) return { planned: false, scheduled: 0 };
@@ -448,8 +452,8 @@ export class DJScratchDJ {
     // set's bars (scratch_dj.render's routine_step_samples); the overlay folds each section (render_scratch_section)
     const fold = scratchTempoFold(ctx.bpm);
     const stretch = render === 'dj_routine' ? fold : 1;
-    if (routineRender && !onPhrase) {
-      // Deck C waits for the phrase: the routine's needle drops on its first downbeat
+    if (!onPhrase) {
+      // every scratch window starts on a phrase (owner 2026-11-28): off the phrase the performer rests to it
       this.plannedThroughBar = toBar;
       const plan: ScratchPlan = { mode: input.mode, events: [], bars: [], rests: [], issues: [], reasons: [`${render}: the routine starts on the next phrase`] };
       this.lastPlan = plan;
@@ -603,6 +607,9 @@ export class DJScratchDJ {
       vocalAt: (b) => timelineAt(track.vocalActivity.values, track.vocalActivity.hopSec, at(b)),
       bassAt: (b) => timelineAt(track.bassActivity.values, track.bassActivity.hopSec, at(b)),
       bassSource, deckBusyUntil: this.deckBusyUntil, hasRecord: this.deps.hasRecord, bpm: ctx.bpm,
+      mixFromBeat: input.transitionInSec != null ? ctx.masterBeat + input.transitionInSec * ctx.bpm / 60 : undefined,
+      juggleActive: input.juggleActive,
+      leadAt: track.tracker ? (b) => timelineAt(track.tracker!.melodyActivity.values, track.tracker!.melodyActivity.hopSec, at(b)) : undefined,
     };
     plan.events.forEach((p, i) => {
       const e = events[i]!;

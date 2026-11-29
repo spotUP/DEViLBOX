@@ -97,7 +97,7 @@ export function resolveConflicts(requests: readonly PerformanceRequest[]): Confl
 
 export type SafetyRule =
   | 'bothDecksSilent' | 'invalidDeck' | 'invalidSource' | 'unsafeRange' | 'conflict'
-  | 'excessiveRate' | 'excessiveCuts' | 'vocalCollision' | 'bassCollision' | 'stuck';
+  | 'excessiveRate' | 'excessiveCuts' | 'vocalCollision' | 'bassCollision' | 'stuck' | 'mixActive' | 'juggleActive';
 
 /** What the governor knows of the moment (read by the caller from the decks and the analysis). */
 export interface SafetyState {
@@ -113,6 +113,12 @@ export interface SafetyState {
   hasRecord?(id: string): boolean;
   /** The master tempo: the gesture's real length, so its motion's real peak (120 when unknown). */
   bpm?: number;
+  /** Beat (master clock) the next transition starts mixing at: a scratch sounding past it is refused. */
+  mixFromBeat?: number;
+  /** A beat juggle runs: no scratch at all. */
+  juggleActive?: boolean;
+  /** Lead-melody activity at a beat (0..1): a tracker song's lead / arpeggio / chord channels, the Paula songs' "vocal". */
+  leadAt?(beat: number): number;
 }
 
 export type SafetyVerdictFull = { ok: true } | { ok: false; rule: SafetyRule; reason: string };
@@ -124,6 +130,22 @@ const refuse = (rule: SafetyRule, reason: string): SafetyVerdictFull => {
   scratchSafetyStats.refused[rule] = (scratchSafetyStats.refused[rule] ?? 0) + 1;
   return { ok: false, rule, reason };
 };
+
+/** Vocal / lead activity above which no automatic scratch sounds. */
+export const SCRATCH_VOCAL_LIMIT = 0.5;
+
+/**
+ * The one "may an automatic scratch sound at this moment" predicate (owner 2026-11-28: "scratching at the
+ * correct moments in the music, not during mixes, not during vocals, not during beat juggling"). Every
+ * automatic path asks it: the governor per event (the demo's strokes too) and the transition planner.
+ */
+export function scratchMomentVerdict(m: { mixActive?: boolean; juggleActive?: boolean; vocal?: number; lead?: number }): SafetyVerdictFull {
+  if (m.mixActive) return refuse('mixActive', 'a transition is mixing both decks');
+  if (m.juggleActive) return refuse('juggleActive', 'a beat juggle owns the decks');
+  const v = Math.max(m.vocal ?? 0, m.lead ?? 0);
+  if (v > SCRATCH_VOCAL_LIMIT) return refuse('vocalCollision', `vocal / lead ${v.toFixed(2)} over ${SCRATCH_VOCAL_LIMIT}`);
+  return { ok: true };
+}
 
 /**
  * Section 59: final authority over every planned scratch. The creative modules propose; this
@@ -151,6 +173,12 @@ export function checkScratch(e: ScratchEvent, state: SafetyState, opts: { demo?:
     const busy = state.deckBusyUntil?.[deck];
     if (busy !== undefined && e.executeAtBeat < busy - 1e-9) return refuse('conflict', `deck ${deck} is already scratched until beat ${busy.toFixed(2)}`);
   }
+  // the musical moment holds every stroke, the demo's included (owner 2026-11-28 supersedes P13 here)
+  const moment = scratchMomentVerdict({
+    mixActive: state.mixFromBeat !== undefined && e.executeAtBeat + e.durationBeats > state.mixFromBeat - 1e-9,
+    juggleActive: state.juggleActive, vocal: state.vocalAt(e.executeAtBeat), lead: state.leadAt?.(e.executeAtBeat),
+  });
+  if (!moment.ok) return moment;
   if (opts.demo) return { ok: true };
   const g = getGesture(e.gesture);
   // the fastest the record moves in this gesture: the turntable model's motion at the event's velocity
@@ -158,7 +186,6 @@ export function checkScratch(e: ScratchEvent, state: SafetyState, opts: { demo?:
   if (peak > MAX_RATE + 1e-9) return refuse('excessiveRate', `peak rate ${peak.toFixed(2)} > ${MAX_RATE}`);
   const cuts = checkCutRate({ gesture: e.gesture });
   if (!cuts.ok) return refuse('excessiveCuts', cuts.reason!);
-  if (state.vocalAt(e.executeAtBeat) > 0.7 && e.role !== 'ANSWER' && !throwG) return refuse('vocalCollision', 'over a strong vocal, only an answer');
   if (state.bassSource && state.bassAt(e.executeAtBeat) > 0.6) return refuse('bassCollision', 'a bass source over a bass-heavy bar');
   return { ok: true };
 }

@@ -71,7 +71,11 @@ describe('the governor (SCR-P8.1, section 59): one case per rule, each named', (
     for (const g of ['tweak', 'scribble', 'uzi', 'crab', 'transformer8'] as const) expect(rule(crate({ gesture: g, velocity: 1 }), state()), g).not.toBe('excessiveRate');
     // excessive cuts: checkCutRate refuses 20 per beat (scratchStateMachine.test.ts); none in the catalogue
     expect(rule(crate(), state({ vocalAt: () => 0.9 }))).toBe('vocalCollision');
-    expect(rule(crate({ role: 'ANSWER' }), state({ vocalAt: () => 0.9 }))).toBe('ok');
+    // owner 2026-11-28: no scratch over a vocal or lead at all, answers included; never into a mix or a juggle
+    expect(rule(crate({ role: 'ANSWER' }), state({ vocalAt: () => 0.9 }))).toBe('vocalCollision');
+    expect(rule(crate(), state({ leadAt: () => 0.9 }))).toBe('vocalCollision');
+    expect(rule(crate(), state({ juggleActive: true }))).toBe('juggleActive');
+    expect(rule(crate(), state({ mixFromBeat: 0 }))).toBe('mixActive');
     expect(rule(crate(), state({ bassSource: true, bassAt: () => 0.8 }))).toBe('bassCollision');
     const stuck = checkStuck(true, 30, 20);
     expect(stuck.ok ? 'ok' : stuck.rule).toBe('stuck');

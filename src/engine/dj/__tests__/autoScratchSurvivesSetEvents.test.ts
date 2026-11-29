@@ -98,6 +98,18 @@ describe('Auto Scratch survives set events (SCR-P8.5, P8.6)', () => {
   }
 });
 
+describe('Auto Scratch OFF is instant (gig 2026-11-28)', () => {
+  it('OFF cancels strokes still queued in the executor even when the performer already reads IDLE', () => {
+    const r = rig();
+    r.untilStroke();
+    // the performer finished its phrase bookkeeping but the executor still holds strokes
+    (r.ctrl.states as unknown as { current: string }).current = 'IDLE';
+    r.ctrl.tick(r.input({ mode: 'OFF' }));
+    expect(r.deck).toEqual(r.rest);
+    expect(r.intervals).toHaveLength(0);
+  });
+});
+
 describe('emergency fallback (SCR-P8.8)', () => {
   it('a stroke that throws: the run is released, the performer IDLE, nothing left ticking, the next tick goes on', () => {
     const r = rig({ throwOnFire: true });

@@ -62,9 +62,6 @@ import { setupJuggleTransition, teardownJuggleTransition } from './juggleTransit
 import { autoScratchRuntimeStats } from '../scratch/autoScratchRuntime';
 import { getDecisionLog } from '../autodj/decisionLog';
 import { getSessionController } from '../autodj/sessionController';
-import { fieldsTouchedBy } from '../scratch/scratchSnapshot';
-import { getGesture } from '../scratch/scratchGestureCatalog';
-import type { ScratchGestureId } from '../scratch/scratchTypes';
 
 async function runTransition(scratchMode: 'MUSICAL' | 'OFF') {
   holder.scratched.length = 0;
@@ -91,20 +88,15 @@ describe('R8: the Auto DJ performs the transition\'s scratch (SCR-P7.R8)', () =>
   beforeEach(() => { holder.incomingGridShiftSec = 0; });
   afterEach(() => { teardownJuggleTransition(); useDJStore.getState().setAutoDJConfig({ scratchMode: 'MUSICAL', scratchStyle: 'auto' }); });
 
-  it('MUSICAL: the planned scratch is performed once, logged, remembered, inside the plan, off the crossfader', async () => {
+  // owner 2026-11-28 ("not during mixes"): the transition asks the shared moment gate and carries no scratch
+  it('MUSICAL: the transition carries no scratch, says why, and nothing reaches the decks during the mix', async () => {
     const on = await runTransition('MUSICAL');
-    expect(on.anticipated?.scratch, `plan: ${on.anticipated?.reasons.join(' | ')}`).toBeDefined();
+    expect(on.anticipated?.scratch).toBeUndefined();
+    expect(on.anticipated?.reasons.some((r) => r.startsWith('scratch: refused, a transition is mixing both decks'))).toBe(true);
     expect(on.anticipated?.style).toBe('longBlend');
     expect(on.executed).toBe(true);
-    expect(on.scratches).toBe(1);
-    // the transition's own scratch is one decision; the performer's phrases before the transition log theirs
-    expect(on.decisions.filter((d) => /^transition scratch: /.test(d.reasons[0] ?? ''))).toHaveLength(1);
-    expect(on.memory.scratchPhrases).toBe(on.decisions.length);
-    expect(holder.scratched.length).toBe(on.anticipated!.scratch!.events.length);
-    for (const e of holder.scratched) {
-      expect(e.executeAtBeat + e.durationBeats, e.gesture).toBeLessThanOrEqual(on.anticipated!.endBeat + 1e-9);
-      expect(fieldsTouchedBy(e.source.type, getGesture(e.gesture as ScratchGestureId).faderWindows)).not.toContain('crossfader');
-    }
+    expect(on.scratches).toBe(0);
+    expect(holder.scratched).toEqual([]);
     // the transition's curve ran, from the outgoing to the incoming
     expect(on.crossfader[0]).toBe(0);
     expect(on.crossfader[on.crossfader.length - 1]).toBe(1);

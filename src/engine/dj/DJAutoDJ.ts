@@ -112,6 +112,10 @@ export function getAutoDJ(): DJAutoDJ {
   if (!instance) {
     instance = new DJAutoDJ();
     registerAutoDJ(instance);
+    // Auto Scratch OFF stops a running scratch at once, not at the next 500 ms poll (owner 2026-11-28, live gig).
+    useDJStore.subscribe((s, prev) => {
+      if (s.autoDJScratchMode !== prev.autoDJScratchMode && scratchModeOf(s.autoDJScratchMode) === 'OFF') instance?.stopScratchNow();
+    });
   }
   return instance;
 }
@@ -1814,6 +1818,11 @@ class DJAutoDJ {
   // ── Auto Scratch (scratch plan sections 4, 26-28, 62) ───────────────────────
 
   /** Test/MCP access: the scratch performer (created on first use). */
+  /** Cancel every scratch stroke now (queued or running) and restore the deck. */
+  stopScratchNow(): void {
+    this.scratch?.reset('mode off');
+  }
+
   getScratch(): DJScratchDJ {
     if (!this.scratch) {
       // a scratch pad, key or MIDI fire by the user (anything but the Auto DJ) takes the scratch back (section 63)

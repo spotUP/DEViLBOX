@@ -24,8 +24,7 @@ import { crossfadeFor, curve, filterFor, stepCurve } from './transitionCurves';
 import { POLICY_MIN, PHASE_BUDGET, confidencePolicy, lowConfidenceReason, meterMismatch, type ConfidencePolicy } from './juggle/jugglePlanner';
 import { LADDER_SHAPES, minLadderRung } from './juggle/jugglePatterns';
 import type { DJJuggleHistory, DJJugglePerformanceContext, JuggleMode } from './juggle/juggleTypes';
-import { planTransitionScratch } from '../scratch/transitionScratch';
-import { scratchPermission, transitionCost } from './performanceBudget';
+import { scratchMomentVerdict } from '../scratch/ScratchSafety';
 import type { ScratchMode } from '../scratch/scratchStyles';
 
 export interface TransitionPlanInput {
@@ -893,17 +892,11 @@ export function planTransition(input: TransitionPlanInput): DJTransitionPlan {
   const rewind = juggle ? undefined : planRewind({ outgoing, outSection: sectionAt(outgoing, mixOut.time), atSec: mixOut.time, setPhase: input.setPhase, creativeRisk: input.creativeRisk, memory }, rewindWhy);
   reasons.push(rewind ? `rewind: ${rewind.reason}; the transition is planned again after the replay` : `rewind: ${rewindWhy[0] ?? 'juggle transition'}`);
 
-  // Scratch in the transition (scratch plan D8, sections 44-48): additive, never changes the curves.
-  let scratch: DJTransitionPlan['scratch'];
+  // Scratch in the transition: never (owner 2026-11-28, "not during mixes"): a transition mixes both decks,
+  // so the shared moment predicate refuses it; the plan carries no scratch and says why.
   if (input.scratchMode && input.scratchMode !== 'OFF') {
-    const permission = input.scratchPermission ?? scratchPermission({ transitionCost: transitionCost(transitionStyle), fxCost: Math.min(2, effects.length) });
-    const s = planTransitionScratch({
-      plan: { style: transitionStyle, startBeat, endBeat, durationBeats, beatsPerBar, outgoingDeck: input.outgoingDeck, incomingDeck: input.incomingDeck, incomingPosition, effects },
-      outgoing, incoming, mode: input.scratchMode, permission, creativeRisk: input.creativeRisk, setPhase: input.setPhase, seed,
-      recentGestures: memory.recentScratchGestures,
-    });
-    scratch = s.scratch;
-    reasons.push(`scratch: ${s.scratch ? `${s.scratch.kind}, ${s.scratch.events.length} events (${s.reason})` : s.reason}`);
+    const moment = scratchMomentVerdict({ mixActive: true });
+    if (!moment.ok) reasons.push(`scratch: refused, ${moment.reason}`);
   }
 
   return {
@@ -930,7 +923,7 @@ export function planTransition(input: TransitionPlanInput): DJTransitionPlan {
     cueJump,
     cut,
     juggle,
-    scratch,
+    scratch: undefined,
     rewind,
     confidence,
     risk,
