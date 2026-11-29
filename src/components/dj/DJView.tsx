@@ -52,6 +52,10 @@ import { useDJHealth } from '@/hooks/dj/useDJHealth';
 import type { DeckId } from '@/engine/dj/DeckEngine';
 import { onNextBeat } from '@/engine/dj/DJAutoSync';
 import { CustomSelect } from '@components/common/CustomSelect';
+import './djDawLook.css';
+
+// Look prototype switch, read once per page load like ?quiet: ?djLook=daw (styles in djDawLook.css).
+const DJ_LOOK = typeof window === 'undefined' ? null : new URLSearchParams(window.location.search).get('djLook');
 
 /** Headless bridge — polls engine state and updates the store for one deck. */
 function DeckStateSyncBridge({ deckId }: { deckId: DeckId }) {
@@ -422,6 +426,7 @@ export const DJView: React.FC<DJViewProps> = ({ onShowDrumpads: _onShowDrumpads 
     <div
       ref={djViewRef}
       data-dj-view
+      data-dj-look={DJ_LOOK ?? undefined}
       className={`relative flex flex-col ${layout.floor.scroll ? 'overflow-y-auto' : 'overflow-hidden'} select-none bg-dark-bg font-mono ${layoutFrame ? 'shrink-0' : 'h-full w-full'}`}
       style={layoutFrame ? { width: layoutFrame.width, height: layoutFrame.height, zoom: layoutFrame.zoom } : undefined}
     >

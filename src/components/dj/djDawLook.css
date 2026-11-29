@@ -1,0 +1,73 @@
+/* DJ "DAW look" prototype (owner 2026-11-29: "modern and nice like modern DAWs").
+   Active only with ?djLook=daw (DJView sets data-dj-look on its root).
+   Token values first; the rules below the token block cover what a token
+   cannot reach (radius, shadows, knob body). Design note:
+   thoughts/shared/design/dj-daw-look/README.md */
+
+[data-dj-look="daw"] {
+  /* Surfaces: neutral greys, three clear layers (floor < panel < control). */
+  --color-bg: #1b1c1e;
+  --color-bg-secondary: #242528;
+  --color-bg-tertiary: #2e2f33;
+  --color-bg-hover: #383a3e;
+  --color-bg-active: #43454a;
+  /* Dividers: darker than the floor (Bitwig/Live style), light edge for controls. */
+  --color-border: #121314;
+  --color-border-light: #3a3c40;
+
+  /* One restrained accent; secondary is the same hue, highlight is neutral. */
+  --color-accent: #e8873a;
+  --color-accent-secondary: #a8612a;
+  --color-accent-highlight: #c9cacf;
+  --color-accent-glow: transparent;
+
+  --color-text: #e4e5e8;
+  --color-text-secondary: #a2a4a9;
+  --color-text-muted: #6b6d73;
+  --color-text-inverse: #141516;
+
+  /* State colours, desaturated so they read as status, not decoration. */
+  --color-error: #d9534f;
+  --color-success: #4fa36a;
+  --color-warning: #d1a13a;
+
+  /* Dense UI type: sans with tabular figures; font-mono classes follow the token. */
+  --theme-font-mono: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0;
+}
+
+/* Radius: small and uniform. Pill buttons become squared; round dots stay round. */
+[data-dj-look="daw"] .rounded-sm,
+[data-dj-look="daw"] .rounded { border-radius: 2px; }
+[data-dj-look="daw"] .rounded-md,
+[data-dj-look="daw"] .rounded-lg,
+[data-dj-look="daw"] .rounded-xl,
+[data-dj-look="daw"] .rounded-2xl,
+[data-dj-look="daw"] button.rounded-full { border-radius: 3px; }
+
+/* No glow: drop Tailwind shadows and inline glow styles (focus rings stay). */
+[data-dj-look="daw"] [class*="shadow-"],
+[data-dj-look="daw"] [style*="box-shadow"] { box-shadow: none !important; }
+[data-dj-look="daw"] [style*="text-shadow"],
+[data-dj-look="daw"] [class*="drop-shadow"] { text-shadow: none !important; filter: none !important; }
+
+/* Heavy display weights down to a UI weight. */
+[data-dj-look="daw"] .font-black,
+[data-dj-look="daw"] .font-extrabold { font-weight: 600; }
+
+/* Regions read as panels: a 1px divider that costs no layout space (D1-D4 sizes unchanged). */
+[data-dj-look="daw"] [data-dj-region] {
+  outline: 1px solid var(--color-border);
+  outline-offset: -1px;
+}
+
+/* Knob (@components/controls/Knob): flat body, no gradient, no active glow.
+   CSS beats the SVG presentation attributes; !important beats the inline filter. */
+[data-dj-look="daw"] .knob-body circle {
+  fill: var(--color-bg-tertiary);
+  stroke: var(--color-border-light);
+}
+[data-dj-look="daw"] .knob-body path:first-of-type { stroke: var(--color-bg-active); }
+[data-dj-look="daw"] .knob-body path,
+[data-dj-look="daw"] .knob-body line { filter: none !important; }
