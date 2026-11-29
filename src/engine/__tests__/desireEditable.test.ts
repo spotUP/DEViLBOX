@@ -1,6 +1,23 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { parseDesireFile } from '@/lib/import/formats/DesireParser';
+
+// editedModuleForPlay exports from the stores (exportNativeSong(null)) and reloads through parseModuleToSong, as the
+// app does: the audio side (ToneEngine, replayer, notifications, Modland lookup) is stubbed, as in the Oktalyzer sibling.
+const live: { song: unknown } = { song: null };
+vi.mock('../ToneEngine', () => {
+  const engine = new Proxy({}, { get: () => () => undefined });
+  return { getToneEngine: () => engine };
+});
+vi.mock('@stores/useInstrumentTypeStore', () => ({
+  useInstrumentTypeStore: { getState: () => ({ resetClassified: () => {}, classifyInstruments: () => {} }) },
+}));
+vi.mock('@/stores/useNotificationStore', () => ({ notify: { success: vi.fn(), error: vi.fn(), warning: vi.fn(), info: vi.fn() } }));
+vi.mock('@/lib/modland/ModlandDetector', () => ({ checkModlandFile: vi.fn(async () => ({ found: true })) }));
+vi.mock('@engine/TrackerReplayer', async (orig) => {
+  const replayer: object = new Proxy({}, { get: (_t, k) => (k === 'getSong' ? () => live.song : () => undefined) });
+  return { ...(await orig<object>()), getTrackerReplayer: () => replayer, peekTrackerReplayer: () => replayer };
+});
 
 const path = 'public/data/songs/desire/batmanreturns.dsr';
 const load = () => { const b = readFileSync(path); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer; };
@@ -74,6 +91,10 @@ describe('Desire editable grid', () => {
     g.setGridBaseline(g.baselineOf(song.patterns), g.extraBaselineOf(song.patterns));
     const { editedModuleForPlay } = await import('@engine/replayer/editedModuleForPlay');
     const { WASM_ENGINES } = await import('@engine/replayer/wasmEngineRegistry');
+    // The stores hold the song as the loader leaves them: the next-play export reads them, not the argument.
+    (await import('@/stores/useFormatStore')).useFormatStore.getState().applyEditorMode(song);
+    (await import('@/stores/useTrackerStore')).useTrackerStore.setState({ patterns: song.patterns, currentPatternIndex: 0 });
+    live.song = song;
     const desc = WASM_ENGINES.find((d) => d.key === 'UADEEditable')!;
     expect(await editedModuleForPlay(song, desc)).toBeNull();
     const row = song.patterns[0].channels[0].rows.findIndex((x) => x.note > 0);
