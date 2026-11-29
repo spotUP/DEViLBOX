@@ -12,6 +12,7 @@
 import { simulate, linspace, interp, NumpyRandomState, TT_DECKS, type TtHandPoint, type TtDeck, type TtSlipmat, type TtRecord, type TtCartridge, type TtPerformer } from '@/engine/turntable/turntableSim';
 import { lp, hp, tapeDelay, reverb } from './refDsp';
 import { REFERENCE_GESTURE_IDS } from './scratchGestureCatalog';
+import { glideHand } from './scratchPhysics';
 import type { ScratchGesture, ScratchGestureId } from './scratchTypes';
 
 /** The demo's render rate. */
@@ -34,7 +35,7 @@ export interface DemoGesture {
   deck?: 'brake' | 'start' | 'stop' | 'power_off';
   play?: boolean;
   /** DEViLBOX's own gestures only (tweak, vibrato): the glide's record speed over the gesture, integrated into
-   *  the hand path (the demo's glide is the 0 -> 0.32 -> 1.35 ramp). */
+   *  the hand path (the demo's glide is the 0 -> 0.425 -> 1.0 ramp, `glideHand`). */
   glideProfile?: ReadonlyArray<readonly [number, number]>;
 }
 
@@ -460,21 +461,8 @@ export function renderGesture(source: DemoSource, name: string | DemoGesture, du
     return { out, recordVel: vel, fade, viz: { recordVel: new Float64Array(out.length).fill(1), slipVel: new Float64Array(out.length), fade: new Float64Array(out.length).fill(1), position: faderPositionFromPattern([[0, 1]], out.length, rate) } };
   }
   let hand: TtHandPoint[];
-  if (g.glide && g.glideProfile) {
-    // a speed profile integrated (trapezoid) into hand positions at its knots
-    const dist = g.glide * durSec * rate;
-    const grip = g.grip ?? 0.7;
-    const p = g.glideProfile;
-    let pos = 0;
-    hand = [[p[0]![0], 0.0, grip]];
-    for (let k = 1; k < p.length; k++) {
-      pos += (p[k]![0] - p[k - 1]![0]) * (p[k]![1] + p[k - 1]![1]) / 2;
-      hand.push([p[k]![0], pos * dist, grip]);
-    }
-  } else if (g.glide) {
-    const dist = g.glide * durSec * rate;
-    const grip = g.grip ?? 0.7;
-    hand = [[0.0, 0.0, grip], [0.5, 0.32 * dist, grip], [1.0, 1.35 * dist, grip]];
+  if (g.glide) {
+    hand = glideHand(g.glide * durSec * rate, g.grip ?? 0.7, g.glideProfile);
   } else {
     hand = g.hand!.map(([t, ang, grip]) => [t, ang * amp, grip] as const);
   }

@@ -5,8 +5,9 @@
  * (`tools/scratch.py` :226-302):
  * - the hand path's angles x A (1500 samples at 22,050 Hz) x amp, amp = 0.55 + 0.70 x velocity
  *   (velocity drives the stroke length, O2), grip per point;
- * - a glide gesture (transformer, crab, hydroplane) is the reference accelerating glide (G5): the
- *   hand carries the record 0.32 of `glide x duration` by half way and 1.35 of it by the end;
+ * - a glide gesture (transformer, crab, hydroplane) is the reference accelerating glide (G5, scratch.py
+ *   :336 since demo f312d566b): the hand carries the record 0.425 of `glide x duration` by half way and
+ *   all of it by the end, so the mean rate is the declared glide (0.85x then 1.15x);
  * - the style's turntable (deck, slipmat, performer, record, cartridge) from the reference
  *   profiles (`PROFILES[...].deck`, scratch.py :353-391); warp 0.4, eccentricity 0.3;
  * - unphysical motion is repaired once (`simulateRepaired`, physics s.57/58, T16).
@@ -47,22 +48,25 @@ export function isPhysical(gesture: Pick<ScratchGesture, 'id' | 'handPath' | 'gl
   return !!gesture.glide || !!gesture.handPath?.length;
 }
 
+/** The glide hand over `dist` record samples, shared by the gesture model and the demo render (scratchRender.ts).
+ *  No profile: the demo's ramp (scratch.py :336, f312d566b), 0 -> 0.425 dist at half way -> dist, mean rate = the
+ *  declared glide. A speed profile (DEViLBOX's tweak, vibrato): its trapezoid integral at its knots. */
+export function glideHand(dist: number, grip: number, profile?: ReadonlyArray<readonly [number, number]>): TtHandPoint[] {
+  if (!profile) return [[0, 0, grip], [0.5, 0.425 * dist, grip], [1, dist, grip]];
+  const out: TtHandPoint[] = [[profile[0]![0], 0, grip]];
+  let pos = 0;
+  for (let k = 1; k < profile.length; k++) {
+    const [t0, v0] = profile[k - 1]!, [t1, v1] = profile[k]!;
+    pos += (t1 - t0) * (v0 + v1) / 2;
+    out.push([t1, pos * dist, grip]);
+  }
+  return out;
+}
+
 /** The hand the reference builds for a gesture of `durSec` at `velocity` (record samples at 22,050 Hz). */
 export function gestureHand(gesture: Pick<ScratchGesture, 'handPath' | 'glide'>, durSec: number, velocity?: number): TtHandPoint[] {
   if (gesture.glide) {
-    const dist = gesture.glide.ratio * durSec * TT_RATE;
-    const g = gesture.glide.grip;
-    const profile = gesture.glide.profile;
-    if (!profile) return [[0, 0, g], [0.5, 0.32 * dist, g], [1, 1.35 * dist, g]];
-    // a speed profile: the hand carries the record by its integral (trapezoids between the knots)
-    const out: TtHandPoint[] = [[profile[0]![0], 0, g]];
-    let pos = 0;
-    for (let k = 1; k < profile.length; k++) {
-      const [t0, v0] = profile[k - 1]!, [t1, v1] = profile[k]!;
-      pos += (t1 - t0) * (v0 + v1) / 2;
-      out.push([t1, pos * dist, g]);
-    }
-    return out;
+    return glideHand(gesture.glide.ratio * durSec * TT_RATE, gesture.glide.grip, gesture.glide.profile);
   }
   const amp = strokeAmp(velocity);
   return (gesture.handPath ?? []).map((p) => [p.t, p.position * TT_A * amp, p.grip] as const);

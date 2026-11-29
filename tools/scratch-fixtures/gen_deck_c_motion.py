@@ -14,6 +14,7 @@ import sys
 import numpy as np
 
 TOOLS, OUT = sys.argv[1], sys.argv[2]
+sys.path.insert(0, TOOLS)  # the demo modules import their siblings (portable_math)
 RATE = 22050
 
 

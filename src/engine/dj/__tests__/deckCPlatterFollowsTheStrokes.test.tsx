@@ -89,10 +89,10 @@ describe('Deck C\'s platter, fader and slip follow the strokes (D1)', () => {
     resetDeckCMotion();
     const pool = getScratchVoicePool();
     const before = deckCMotionStats.strokes;
-    expect(fireDjFx('fx_scratch_crab', { source: 'mcp', record: 'A_YEAH', bpm: 92, at: 0.1 })).toBe(true);
+    expect(fireDjFx('fx_scratch_chirp', { source: 'mcp', record: 'A_YEAH', bpm: 92, at: 0.1 })).toBe(true);
     await pool.settled();
     expect(deckCMotionStats.strokes - before).toBe(1);
-    // the stroke's own record velocity drives the platter: at its middle the platter is off its nominal spin
+    // a hand-path stroke under a cutting fader (a glide plays at its declared ratio, about nominal): its own record velocity drives the platter off its nominal spin
     const start = Math.trunc(0.1 * 22050);
     const mid = getDeckCMotion().sampleAt(start + 2000);
     expect(mid.active).toBe(true);
