@@ -10,7 +10,7 @@
 
 import { API_URL } from '@lib/apiBase';
 import { useDJPlaylistStore, type PlaylistTrack, type DJPlaylist } from '@/stores/useDJPlaylistStore';
-import { cacheSourceFile, getCachedAudioByFilename, PREVIEW_RENDER_CAP_SEC } from './DJAudioCache';
+import { cacheSourceFile, getCachedAudioByFilename } from './DJAudioCache';
 import { getDJPipeline } from './DJPipeline';
 import { summaryFromPipeline, moduleTempo, playlistMetaFromSummary, DJ_ANALYSIS_VERSION } from './autodj/trackAnalysis';
 import { songFromCachedSource } from './DJTrackLoader';
@@ -24,9 +24,6 @@ import { isAudioFile } from '@/lib/audioFileUtils';
 // both wrote to the store with stale indices and doubled the Modland traffic.
 // Module-level set so the guard survives React re-renders.
 const inflightAnalyses = new Set<string>();
-
-/** The playlist analyser renders a preview of this many seconds. */
-const ANALYSIS_RENDER_CAP_SEC = PREVIEW_RENDER_CAP_SEC;
 
 /**
  * The tracker song of a playlist track, for its tempo (one tempo per track:
@@ -368,17 +365,17 @@ export async function analyzePlaylist(
 
           if (sourceBuffer && sourceBuffer.byteLength > 0) {
             // Have raw source — render + analyze through the pipeline
-            const pipelineResult = await getDJPipeline().loadOrEnqueue(sourceBuffer, filename, undefined, 'low', undefined, ANALYSIS_RENDER_CAP_SEC);
+            const pipelineResult = await getDJPipeline().loadOrEnqueue(sourceBuffer, filename, undefined, 'low');
             if (!pipelineResult.analysis) {
               throw new Error('Local pipeline returned no analysis');
             }
             const song = await songForAnalysis(track, sourceBuffer, filename);
-            const summary = summaryFromPipeline(pipelineResult, track.id, song, ANALYSIS_RENDER_CAP_SEC);
+            const summary = summaryFromPipeline(pipelineResult, track.id, song);
 
             const curr = resolveCurrent(trackId);
             if (curr) {
               queueMetaUpdate(curr.index, {
-                // The row's length is the summary's (trackLengthSec: the song's, past the preview cap).
+                // The row's length is the summary's (trackLengthSec: the whole song the analyser rendered).
                 ...(summary ? playlistMetaFromSummary(summary) : { bpm: pipelineResult.analysis.bpm, duration: pipelineResult.duration }),
                 analysisSkipped: false,
                 djSummary: summary ?? undefined,
@@ -386,17 +383,17 @@ export async function analyzePlaylist(
             }
           } else if (audioBuffer && audioBuffer.byteLength > 0 && cached) {
             // Have rendered audio but no source — can still analyze the WAV
-            const pipelineResult = await getDJPipeline().loadOrEnqueue(audioBuffer, filename, undefined, 'low', undefined, ANALYSIS_RENDER_CAP_SEC);
+            const pipelineResult = await getDJPipeline().loadOrEnqueue(audioBuffer, filename, undefined, 'low');
             if (!pipelineResult.analysis) {
               throw new Error('Local pipeline returned no analysis');
             }
             const song = await songForAnalysis(track, null, filename);
-            const summary = summaryFromPipeline(pipelineResult, track.id, song, ANALYSIS_RENDER_CAP_SEC);
+            const summary = summaryFromPipeline(pipelineResult, track.id, song);
 
             const curr = resolveCurrent(trackId);
             if (curr) {
               queueMetaUpdate(curr.index, {
-                // The row's length is the summary's (trackLengthSec: the song's, past the preview cap).
+                // The row's length is the summary's (trackLengthSec: the whole song the analyser rendered).
                 ...(summary ? playlistMetaFromSummary(summary) : { bpm: pipelineResult.analysis.bpm, duration: pipelineResult.duration }),
                 analysisSkipped: false,
                 djSummary: summary ?? undefined,
@@ -561,12 +558,12 @@ export async function analyzePlaylist(
         }
 
         if (needsLocalPipeline) {
-          const pipelineResult = await getDJPipeline().loadOrEnqueue(buffer, filename, undefined, 'low', companions, ANALYSIS_RENDER_CAP_SEC);
+          const pipelineResult = await getDJPipeline().loadOrEnqueue(buffer, filename, undefined, 'low', companions);
           if (!pipelineResult.analysis) {
             throw new Error('Local pipeline returned no analysis');
           }
           const song = await songForAnalysis(track, buffer, filename);
-          const summary = summaryFromPipeline(pipelineResult, track.id, song, ANALYSIS_RENDER_CAP_SEC);
+          const summary = summaryFromPipeline(pipelineResult, track.id, song);
           const meta: { bpm: number; musicalKey?: string; energy?: number; duration?: number } = summary ? playlistMetaFromSummary(summary) : { bpm: pipelineResult.analysis.bpm };
           result = {
             bpm: meta.bpm,
@@ -666,7 +663,7 @@ export async function analyzePlaylist(
         try {
           await cacheSourceFile(buffer, filename);
           if (!needsLocalPipeline && !isAudioFile(filename) && !isHVSC) {
-            const piggybackResult = await getDJPipeline().loadOrEnqueue(buffer, filename, undefined, 'low', companions, ANALYSIS_RENDER_CAP_SEC);
+            const piggybackResult = await getDJPipeline().loadOrEnqueue(buffer, filename, undefined, 'low', companions);
             // Capture loudness from the local render for Modland tracks —
             // the server's /render/analyze response only returns bpm / key /
             // energy / duration, so without this the track has no rmsDb for
@@ -674,7 +671,7 @@ export async function analyzePlaylist(
             if (piggybackResult.analysis) {
               // The same analysis as the deck's: key, energy (and the module tempo) from its summary - one producer.
               const song = await songForAnalysis(track, buffer, filename);
-              const summary = summaryFromPipeline(piggybackResult, track.id, song, ANALYSIS_RENDER_CAP_SEC);
+              const summary = summaryFromPipeline(piggybackResult, track.id, song);
               const curr2 = resolveCurrent(trackId);
               if (curr2) {
                 queueMetaUpdate(curr2.index, {
@@ -682,7 +679,7 @@ export async function analyzePlaylist(
                   peakDb: piggybackResult.analysis.peakDb,
                   // One producer: tempo, key and energy all from this summary; an unknown key writes none (never `musicalKey: undefined`).
                   ...(summary ? { ...playlistMetaFromSummary(summary), djSummary: summary } : {}),
-                  // The server rendered the whole song: its length stands over the preview's.
+                  // The server rendered the whole song: its length stands over the local render (UADE stops at the songdb length).
                   ...(result.duration > 0 ? { duration: result.duration } : {}),
                 });
               }

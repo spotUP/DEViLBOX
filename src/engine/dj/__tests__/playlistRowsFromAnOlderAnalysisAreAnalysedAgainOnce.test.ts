@@ -12,7 +12,7 @@
  */
 import { describe, it, expect, vi } from 'vitest';
 
-const holder = vi.hoisted(() => ({ analysis: null as unknown, calls: [] as Array<{ name: string; priority: unknown }>, inflight: 0, maxInflight: 0 }));
+const holder = vi.hoisted(() => ({ analysis: null as unknown, calls: [] as Array<{ name: string; priority: unknown }>, inflight: 0, maxInflight: 0, duration: 90 }));
 
 vi.mock('../DJAudioCache', async (orig) => ({
   ...(await orig<typeof import('../DJAudioCache')>()),
@@ -28,7 +28,7 @@ vi.mock('../DJPipeline', async (orig) => ({
       holder.maxInflight = Math.max(holder.maxInflight, holder.inflight);
       await new Promise((r) => setTimeout(r, 5));
       holder.inflight--;
-      return { wavData: new ArrayBuffer(8), duration: 90, sampleRate: 44100, waveformPeaks: new Float32Array(4), analysis: holder.analysis };
+      return { wavData: new ArrayBuffer(8), duration: holder.duration, sampleRate: 44100, waveformPeaks: new Float32Array(4), analysis: holder.analysis };
     },
   }),
 }));
@@ -40,12 +40,16 @@ import { reanalyzeOutdatedTracks, trackNeedsAnalysis, trackAnalysisOutdated } fr
 import { DJ_ANALYSIS_VERSION } from '../autodj/trackAnalysis';
 import { cacheSong } from '../DJSongCache';
 import { corpusPipelineAnalysis, corpusTrack } from '../autodj/testing/corpus';
+import { timeOrderPositions } from '../autodj/trackerMixAnalysis';
 
 describe('playlist rows from an older analysis', () => {
   it("are analysed again once in the background: 'suggestive vibes' 184.57 -> 93.75, one at a time, at low priority", async () => {
     const { parseModuleToSong } = await import('@/lib/import/parseModuleToSong');
     const fixture = 'mortimer-twang-suggestive-vibes.mod';
     const song = await parseModuleToSong(new File([readFileSync(resolve(process.cwd(), 'src/__tests__/fixtures', fixture))], fixture));
+    // The analyser renders the whole song (AUTODJ-FIRST-RENDER): the fake render is the song walk's length.
+    const walk = timeOrderPositions(song);
+    holder.duration = walk.positions[walk.positions.length - 1].end;
     cacheSong('suggestive vibes.mod', song);
     cacheSong('suggestive vibes copy.mod', song);
     cacheSong('current.mod', song);

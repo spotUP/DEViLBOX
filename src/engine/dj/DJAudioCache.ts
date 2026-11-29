@@ -68,8 +68,8 @@ export interface CachedAudio {
   scopeRenderVersion?: number;
 
   /**
-   * The render stopped at this many seconds before the song ended (a preview,
-   * the playlist analyser's PREVIEW_RENDER_CAP_SEC); null = the whole song.
+   * The render stopped at this many seconds before the song ended (a preview:
+   * a capped loadOrEnqueue, or the playlist analyser before it rendered whole songs); null = the whole song.
    * Absent on entries written before the field existed (isPreviewRender).
    */
   renderCapSec?: number | null;
@@ -82,7 +82,7 @@ export interface CachedAudio {
   playerCallHz?: number | null;
 }
 
-/** The playlist analyser renders a preview of this many seconds (its BPM, key and energy need no more). */
+/** The preview length the playlist analyser used to render (now whole songs): old entries of this length are previews (isPreviewRender). */
 export const PREVIEW_RENDER_CAP_SEC = 90;
 
 /**
