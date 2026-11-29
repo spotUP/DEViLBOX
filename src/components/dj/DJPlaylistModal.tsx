@@ -656,7 +656,7 @@ const ModalTrackRow: React.FC<ModalTrackRowProps> = React.memo(({
       </div>
 
       {/* Track number */}
-      <span className="text-[20px] font-mono text-text-muted/40 w-10 text-right shrink-0">
+      <span className="text-[20px] font-mono text-text-muted w-10 text-right shrink-0">
         {index + 1}
       </span>
 
@@ -691,13 +691,13 @@ const ModalTrackRow: React.FC<ModalTrackRowProps> = React.memo(({
       }`}>
         <span className="text-[22px] font-mono truncate">{track.trackName}</span>
         {track.author && (
-          <span className="text-[13px] font-mono text-text-muted/60 truncate">{track.author}</span>
+          <span className="text-[13px] font-mono text-text-secondary truncate">{track.author}</span>
         )}
       </span>
 
       {/* Format badge — shortened for predictable column width */}
       <span
-        className="text-[18px] font-mono text-text-muted/30 shrink-0 w-20 text-center px-1 bg-dark-bgTertiary rounded"
+        className="text-[18px] font-mono text-text-muted shrink-0 w-20 text-center px-1 bg-dark-bgTertiary rounded"
         title={track.format}
       >
         {formatShort(track.format)}
@@ -707,7 +707,7 @@ const ModalTrackRow: React.FC<ModalTrackRowProps> = React.memo(({
            (e.g. 198.8) overflows a fixed column; DJs don't care about
            tenths in a list. Tooltip shows the precise value. */}
       <span
-        className="text-[22px] font-mono text-text-muted/50 shrink-0 w-14 text-right"
+        className="text-[22px] font-mono text-text-secondary shrink-0 w-14 text-right"
         title={track.bpm > 0 ? `${track.bpm} BPM` : undefined}
       >
         {track.bpm > 0 ? Math.round(track.bpm) : ''}
@@ -750,7 +750,7 @@ const ModalTrackRow: React.FC<ModalTrackRowProps> = React.memo(({
       </span>
 
       {/* Duration */}
-      <span className="text-[22px] font-mono text-text-muted/40 shrink-0 w-16 text-right">
+      <span className="text-[22px] font-mono text-text-muted shrink-0 w-16 text-right">
         {track.duration > 0 ? formatDuration(track.duration) : ''}
       </span>
 
