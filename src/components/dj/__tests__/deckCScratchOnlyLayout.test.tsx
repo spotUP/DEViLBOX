@@ -12,6 +12,22 @@ vi.mock('@/engine/dj/scratch/scratchVoicePool', async (orig) => ({
   getScratchVoicePool: () => ({ perform }),
   getScratchVoicePoolIfActive: () => ({ releaseAll: () => {} }),
 }));
+// Graph this layout + pad-routing test does not exercise (engines, loaders, importers): stubbed so the DJDeck import stays cheap.
+vi.mock('@/engine/dj/DJEngine', () => ({ getDJEngine: () => ({ getDeck: () => null }), getDJEngineIfActive: () => null }));
+vi.mock('@/stores/useTransportStore', async () => (await import('@/test/audio/scratchRegistryStubs')).scratchRegistryStubModules['@/stores/useTransportStore']());
+vi.mock('@/engine/dj/DJQuantizedFX', async () => (await import('@/test/audio/scratchRegistryStubs')).scratchRegistryStubModules['@/engine/dj/DJQuantizedFX']());
+vi.mock('@/engine/dj/DJBeatJump', async () => (await import('@/test/audio/scratchRegistryStubs')).scratchRegistryStubModules['@/engine/dj/DJBeatJump']());
+vi.mock('@/engine/dj/DJAutoSync', async () => (await import('@/test/audio/scratchRegistryStubs')).scratchRegistryStubModules['@/engine/dj/DJAutoSync']());
+vi.mock('@/hooks/drumpad/useMIDIPadRouting', async () => (await import('@/test/audio/scratchRegistryStubs')).scratchRegistryStubModules['@/hooks/drumpad/useMIDIPadRouting']());
+vi.mock('@engine/ToneEngine', async () => (await import('@/test/audio/scratchRegistryStubs')).scratchRegistryStubModules['@engine/ToneEngine']());
+vi.mock('@/engine/dj/DJActions', () => ({ setDeckRepitchLock: () => {} }));
+vi.mock('@/lib/song/openSong', () => ({}));
+vi.mock('@/engine/dj/DJBeatDetector', () => ({}));
+vi.mock('@/engine/dj/DJSongCache', () => ({}));
+vi.mock('@/lib/import/formats/UADEParser', () => ({}));
+vi.mock('@/engine/dj/DJUADEPrerender', () => ({}));
+vi.mock('@/engine/dj/DJPipeline', () => ({}));
+vi.mock('@/engine/dj/DJTrackLoader', () => ({}));
 for (const m of ['DeckScopes', 'DeckTrackInfo', 'DeckTrackOverview', 'DeckBeatGrid', 'DeckVisualizer', 'DeckPatternDisplay', 'DeckPitchSlider', 'DeckTransport', 'DeckNudge', 'DeckTurntable', 'DeckCssTurntable', 'DeckCScratchLanes', 'DeckFXPads', 'DeckCuePoints', 'DeckLoopControls', 'DeckQuantize', 'DeckQuickEQ', 'DeckStemControls']) {
   vi.doMock(`../${m}`, () => ({ [m]: () => <div data-testid={m} /> }));
 }
