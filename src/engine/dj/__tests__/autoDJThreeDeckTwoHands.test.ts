@@ -50,6 +50,7 @@ import { HANDS_BUDGET } from '../autodj/performanceBudget';
 import { corpusAnalysis } from '../autodj/testing/corpus';
 import { timeAtBeat, barStartBeat } from '../autodj/beatGrid';
 import { getAutoDJ } from '../DJAutoDJ';
+import { useDJStore } from '@/stores/useDJStore';
 import type { AutoDJInternals } from './juggleTransitionHarness';
 import { setupStandalone, teardownStandalone, runStandalone, type StandaloneRig } from './standaloneJuggleHarness';
 import type { DJPerformanceContext, DJTrackAnalysis } from '../autodj/types';
@@ -98,17 +99,26 @@ describe('C15: the A/B decks juggle only while Deck C is out (three-deck routine
     expect(fixture.juggles.every((j, b) => !(j && busy.has(b)))).toBe(true);
   });
 
-  it('through the Auto DJ: a juggle set up while Deck C plays its routine is released with the two-hands reason, never completed', async () => {
-    rig = await setupStandalone(holder, { track: 'drops', bpm: 130, startSec: 46, scratchRender: 'three_deck' });
+  it('through the Auto DJ: while Deck C plays its routine the A/B juggle is held by the hands, never started or completed', async () => {
+    // Since ec9fff69a0 (owner-approved) a running juggle resets scratch and every scratch window starts on a phrase, so
+    // the routine never starts under a running juggle: the two hands now show as the routine holding the juggle back
+    rig = await setupStandalone(holder, { track: 'drops', bpm: 130, startSec: 26, scratchRender: 'three_deck' });
+    // Auto Scratch defaults to OFF since 2026-11-28 (gig): Deck C's routine needs the mode on
+    useDJStore.getState().setAutoDJConfig({ scratchMode: 'MUSICAL' });
     const routinesBefore = scratchDJStats.routines;
     const dj = getAutoDJ() as unknown as AutoDJInternals;
     const j = dj.getJuggle();
+    const heldWhileRoutine = new Set<string>();
     dj.startPolling();
-    await runStandalone(rig, 40_000, () => j.counts.aborted >= 1 && !rig!.decks.B.isPlaying());
-    const aborted = j.events.filter((e) => e.kind === 'juggleAborted').map((e) => e.reason ?? '');
+    await runStandalone(rig, 20_000, () => {
+      const reason = j.getLastDecision()?.reason;
+      if (scratchDJStats.routines > routinesBefore && reason) heldWhileRoutine.add(reason);
+      return false;
+    });
+    const held = [...heldWhileRoutine];
     expect(scratchDJStats.routines - routinesBefore).toBeGreaterThanOrEqual(1);
-    expect(j.counts.started, aborted.join('; ')).toBeGreaterThanOrEqual(1);
-    expect(j.counts.completed, aborted.join('; ')).toBe(0);
-    expect(aborted.some((r) => /two hands: Deck C plays the three-deck routine/.test(r)), aborted.join('; ')).toBe(true);
+    expect(j.counts.started, held.join('; ')).toBe(0);
+    expect(j.counts.completed, held.join('; ')).toBe(0);
+    expect(held.some((r) => /hands budget: \d+ of \d+ hands busy|two hands: Deck C plays the three-deck routine/.test(r)), held.join('; ')).toBe(true);
   }, 60_000);
 });
