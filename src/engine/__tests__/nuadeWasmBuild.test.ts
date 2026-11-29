@@ -56,11 +56,11 @@ describe('NV-3 shim exports', () => {
 });
 
 describe('NV-4 committed binary', () => {
-  it('is at most 2.5 MB and plays all 121 upstream players', async () => {
+  it('is at most 2.5 MB and plays all 125 upstream players', async () => {
     expect(statSync(join(ROOT, 'public/nuade/Nuade.wasm')).size).toBeLessThanOrEqual(2.5 * 1024 * 1024);
     expect(existsSync(join(ROOT, 'public/nuade/Nuade.js'))).toBe(true);
     const nu = await NuadeHeadless.create();
-    expect(nu.playerIds().length).toBe(121);
+    expect(nu.playerIds().length).toBe(125);
   });
 
   it('renders antidust.bp3 byte-identical to the native build of the same pin (20 s, 1024-frame blocks, 48 kHz)', async () => {

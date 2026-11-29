@@ -8,7 +8,7 @@ import { join } from 'node:path';
 
 const ROOT = join(__dirname, '../../..');
 const NUADE = join(ROOT, 'third-party/nuade');
-const PIN = '111c9657965f00e9a94fec3545ce238d43af57f4';
+const PIN = 'b59fcd55567f891b25555c9cf67ce45efd4977c9';
 
 describe('NV-1 vendored nuade', () => {
   it('records the pinned upstream commit, repo and tarball hash in UPSTREAM.md', () => {
@@ -27,11 +27,11 @@ describe('NV-1 vendored nuade', () => {
     expect(existsSync(join(NUADE, 'docs/players.md'))).toBe(true);
   });
 
-  it('holds the 121 players and the host API of the pin', () => {
+  it('holds the 125 players and the host API of the pin', () => {
     const players = readdirSync(join(NUADE, 'players'), { withFileTypes: true }).filter(
       (e) => e.isDirectory() && existsSync(join(NUADE, 'players', e.name, 'nuade_player.cmake')),
     );
-    expect(players.length).toBe(121);
+    expect(players.length).toBe(125);
     expect(readFileSync(join(NUADE, 'include/nuade/player.h'), 'utf8')).toContain('#define NUADE_PLAYER_API_VERSION 2');
     expect(existsSync(join(NUADE, 'update.sh'))).toBe(true);
   });

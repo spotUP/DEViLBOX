@@ -4,7 +4,7 @@ The players UADE ships (its `players/` directory, not counting the `ENV/` config
 them. A UADE player counts as ported when a native nuade player plays its modules; each port is A/B tested
 against UADE. nuade player ids are the directories in `players/`.
 
-Summary: 132 ported (by 121 nuade players), 13 not ported, 31 skipped on purpose.
+Summary: 137 ported (by 125 nuade players), 8 not ported, 31 skipped on purpose.
 
 ## Ported
 
@@ -47,6 +47,7 @@ Summary: 132 ported (by 121 nuade players), 13 not ported, 31 skipped on purpose
 - [x] FutureComposer-BSI → `fcbsi`
 - [x] FutureComposer1.3 → `futurecomposer`
 - [x] FutureComposer1.4 → `futurecomposer`
+- [x] FuturePlayer → `futureplayer`
 - [x] GlueMon → `gluemon`
 - [x] GMC → `gmc`
 - [x] HowieDavies → `howiedavies`
@@ -99,6 +100,7 @@ Summary: 132 ported (by 121 nuade players), 13 not ported, 31 skipped on purpose
 - [x] PumaTracker → `pumatracker`
 - [x] QuadraComposer → `quadracomposer`
 - [x] Quartet → `quartet`
+- [x] RichardJoseph (`rj`) → `richardjosephrj` (the converted drivers of Cadaver, The Lure of the Temptress and Moonstone, four driver builds; the Gods build is refused (its UADE render depends on the load address) and the DeliTracker custom modules of Cadaver and James Pond 2 are not read)
 - [x] RichardJoseph_Player → `richardjoseph`
 - [x] RiffRaff → `riffraff`
 - [x] RobHubbard → `robhubbard`
@@ -107,6 +109,7 @@ Summary: 132 ported (by 121 nuade players), 13 not ported, 31 skipped on purpose
 - [x] SCUMM → `scumm`
 - [x] SeanConnolly → `seanconnolly`
 - [x] SeanConran → `seanconran`
+- [x] SIDMon1.0 → `sidmon1`
 - [x] SIDMon2.0 → `sidmon2`
 - [x] Silmarils → `silmarils`
 - [x] SonicArranger → `sonicarranger` (the packed `@OARV` modules are not supported)
@@ -125,6 +128,8 @@ Summary: 132 ported (by 121 nuade players), 13 not ported, 31 skipped on purpose
 - [x] SpeedyA1System → `speedya1system`
 - [x] SpeedySystem → `speedysystem`
 - [x] SteveBarrett → `stevebarrett`
+- [x] StarTrekker AM → `audiosculpture` (UADE plays these modules through AudioSculpture; 42 of the 47 corpus modules open with it)
+- [x] SteveTurner → `steveturner`
 - [x] SUN-Tronic → `suntronic`
 - [x] Synth → `synthesis` (Synthesis)
 - [x] SynthDream → `synthdream`
@@ -143,14 +148,9 @@ Summary: 132 ported (by 121 nuade players), 13 not ported, 31 skipped on purpose
 
 ## Not ported
 
-- [ ] SIDMon1.0
-- [ ] SteveTurner
-- [ ] FuturePlayer
-
 Blocked, no module to test with:
 
 - [ ] Paul_Tonge: the replayer is in each module, and none was found in any corpus.
-- [ ] RichardJoseph (`rj`): no module exists; `richardjoseph` plays the `rjp` format of RichardJoseph_Player.
 
 Non-Amiga formats, open:
 
@@ -165,11 +165,6 @@ Non-Amiga formats, open:
 - [ ] ADPCM_mono (`adpcm`)
 - [ ] CustomMade `cm` files (the `rk` and `rkb` files of the same player are ported in `ronklaren`)
 
-Other formats:
-
-- [ ] StarTrekker AM (UADE plays these modules through AudioSculpture)
-- [ ] Symphonie (no UADE player)
-
 ## Skipped on purpose
 
 Native players exist elsewhere:
@@ -183,6 +178,7 @@ libopenmpt plays the format:
 
 - PTK-Prowiz, NoiseTracker, Soundtracker-IV, UltimateSoundtracker (the MOD family)
 - MED, Octa-MED, Octa-MED-Ss
+- Symphonie (no UADE player; libopenmpt 0.6.9 reads `.symmod`, so it is not ported a second time)
 - DIGI-Booster
 - ImagesMusicSystem
 - ChipTracker
