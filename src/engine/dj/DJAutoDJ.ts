@@ -124,6 +124,8 @@ class DJAutoDJ {
   private pollTimer: unknown = null;
   private transitionCancel: (() => void) | null = null;
   private preloading = false;
+  /** Bumped whenever an in-flight preload must not land (deck swap, Mix Now direct load, play-at, enable/disable). */
+  private preloadGeneration = 0;
   private preloadedDeck: DeckId | null = null;
   private shuffleOrder: number[] = [];
   private shufflePosition = -1;  // -1 = nothing played yet; next ++ yields 0
@@ -357,7 +359,7 @@ class DJAutoDJ {
     const nextIndex = this.computeNextIndex(finalCurrentIdx, playlist.tracks.length);
     useDJStore.getState().setAutoDJTrackIndices(finalCurrentIdx, nextIndex);
 
-    this.preloading = false;
+    this.abandonPreload();
     this.preloadedDeck = null;
     this.preRenderedTrack = null;
     this.endStandalone('Auto DJ restarted');
@@ -374,7 +376,7 @@ class DJAutoDJ {
     this.endStandalone('Auto DJ off');
     this.juggle?.abort('Auto DJ off');
     this.scratch?.reset('Auto DJ off');
-    this.preloading = false;
+    this.abandonPreload();
     this.preloadedDeck = null;
     this.preRenderedTrack = null;
 
@@ -435,7 +437,7 @@ class DJAutoDJ {
 
     this.cancelTransition();
     this.endStandalone('user control: play at');
-    this.preloading = false;
+    this.abandonPreload();
     this.preloadedDeck = null;
     // CRITICAL: clear any stale pre-rendered track from a previous preload.
     // Without this, triggerTransition would see the cached preRenderedTrack
@@ -494,6 +496,8 @@ class DJAutoDJ {
       // Clear any stale preRenderedTrack so triggerTransition doesn't use it
       // in place of the track we're about to load directly to the deck.
       this.preRenderedTrack = null;
+      // An in-flight preload is for the index loaded here: it must not land after the swap.
+      this.abandonPreload();
       const playlist = this.getActivePlaylist();
       if (!playlist) return;
 
@@ -824,12 +828,26 @@ class DJAutoDJ {
 
   private preRenderedTrack: { track: PlaylistTrack; data: any } | null = null;
 
+  /**
+   * Drop any in-flight preload. Its pre-render still finishes, but it was
+   * started for the old "next" index - after a deck swap that index is the
+   * track on air, and landing it would queue the playing song again (gig
+   * 2026-11-28: Auto DJ ping-ponged between two songs, Mix Now re-mixed the
+   * song already playing).
+   */
+  private abandonPreload(): void {
+    this.preloadGeneration++;
+    this.preloading = false;
+  }
+
   private async preloadNextTrack(): Promise<void> {
     if (this.preloading) {
       console.log('[AutoDJ] preloadNextTrack() called but already preloading — skipping');
       return;
     }
     this.preloading = true;
+    const generation = ++this.preloadGeneration;
+    const stale = () => generation !== this.preloadGeneration;
     console.log('[AutoDJ] preloadNextTrack() START');
     try { getSessionController().preloadStarted(); } catch { /* */ }
 
@@ -856,6 +874,7 @@ class DJAutoDJ {
       console.log(`[AutoDJ] preloadNextTrack() starting loop: nextIdx=${nextIdx}, maxAttempts=${MAX_SKIP_ATTEMPTS}`);
 
       while (attempts < MAX_SKIP_ATTEMPTS) {
+        if (stale()) return;
         const track = playlist.tracks[nextIdx];
         if (!track) {
           console.warn(`[AutoDJ] preloadNextTrack() track at index ${nextIdx} is null — wrapping to 0`);
@@ -880,6 +899,10 @@ class DJAutoDJ {
           console.log(`[AutoDJ] ⏳ Starting background pre-render for: ${track.trackName}`);
           const { preRenderTrack } = await import('./DJTrackLoader');
           const preRendered = await preRenderTrack(track);
+          if (stale()) {
+            console.log(`[AutoDJ] preload of ${track.trackName} superseded (deck swap or Mix Now) — discarded`);
+            return;
+          }
 
           if (preRendered) {
             // Success - save pre-rendered data for instant loading during transition
@@ -940,7 +963,8 @@ class DJAutoDJ {
       this.lastPreloadFailTime = Date.now();
       useDJStore.getState().setAutoDJStatus('preload-failed');
     } finally {
-      this.preloading = false;
+      // A superseded preload leaves the flag to the preload that replaced it.
+      if (!stale()) this.preloading = false;
     }
   }
 
@@ -1355,7 +1379,7 @@ class DJAutoDJ {
 
     store.setAutoDJTrackIndices(newCurrentIdx, newNextIdx);
     store.setAutoDJStatus('playing');
-    this.preloading = false;
+    this.abandonPreload();
     this.preloadedDeck = null;
 
     // Mark the new track as played
