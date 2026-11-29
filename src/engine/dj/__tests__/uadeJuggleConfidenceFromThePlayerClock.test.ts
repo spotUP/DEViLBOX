@@ -26,6 +26,7 @@ import { pairConfidence } from '../autodj/transitionPlanner';
 import { confidencePolicy, lowConfidenceReason } from '../autodj/juggle/jugglePlanner';
 import { trackBeatConfidence } from '../autodj/beatGrid';
 import type { PipelineResult } from '../DJPipeline';
+import { lacksPlayerClock } from '../DJAudioCache';
 
 const SAMPLE_RATE = 44100;
 const CHUNK = 4096;
@@ -58,11 +59,18 @@ const VBLANK_HZ = 50;
 
 describe('UADE songs with no patterns juggle on the player clock', () => {
   it('the tick rate reads steady from chunk-end stamps', () => {
-    for (const [hz, sec] of [[CIA_HZ, 60], [VBLANK_HZ, 75], [CIA_HZ, 240]]) {
+    for (const [hz, sec] of [[CIA_HZ, 20], [CIA_HZ, 60], [VBLANK_HZ, 75], [CIA_HZ, 240]]) {
       const read = steadyPlayerCallHz(uadeClock(hz, sec), SAMPLE_RATE, 1);
       expect(read, `${hz} Hz, ${sec} s`).toBeDefined();
       expect(Math.abs(read! - hz) / hz).toBeLessThan(0.001);
     }
+  });
+
+  it('a cached UADE render with no measured clock renders again once', () => {
+    const sourceData = new ArrayBuffer(16);
+    expect(lacksPlayerClock({ sourceData, playerCallHz: undefined, filename: 'song.dw' })).toBe(true);
+    expect(lacksPlayerClock({ sourceData, playerCallHz: null, filename: 'song.dw' })).toBe(false);
+    expect(lacksPlayerClock({ sourceData, playerCallHz: undefined, filename: 'song.mp3' })).toBe(false);
   });
 
   it('beat and sync confidence clear the 0.6 juggle gate; without the clock they do not', () => {
