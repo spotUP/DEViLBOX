@@ -22,6 +22,7 @@
 
 import * as Tone from 'tone';
 import { getNativeAudioNode } from '@utils/audio-context';
+import { connectKeepalive } from '@engine/audio/workletKeepalive';
 
 // ── Parameter IDs — must match juce-wasm/aelapse/AelapseEffect.cpp ──────────
 
@@ -357,10 +358,7 @@ export class AelapseEffect extends Tone.ToneAudioNode {
       // Keepalive silent connection so the worklet stays scheduled even when
       // no downstream consumer is active yet.
       const rawCtx = Tone.getContext().rawContext as AudioContext;
-      const keepalive = rawCtx.createGain();
-      keepalive.gain.value = 0;
-      this.workletNode.connect(keepalive);
-      keepalive.connect(rawCtx.destination);
+      connectKeepalive(this.workletNode, rawCtx);
     } catch (err) {
       console.error('[Aelapse] WASM swap failed:', err);
     }

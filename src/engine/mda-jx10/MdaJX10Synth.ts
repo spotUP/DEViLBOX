@@ -14,6 +14,7 @@
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { WasmVoiceHub, registerVoiceHub } from '@/engine/voiceStatus/wasmVoiceStatus';
+import { connectKeepalive } from '@engine/audio/workletKeepalive';
 
 /** Parameter indices matching the C++ mdaJX10 NPARAMS=24 */
 export const JX10Param = {
@@ -283,10 +284,7 @@ export class MdaJX10Synth implements DevilboxSynth {
       this._worklet.connect(this.output);
 
       try {
-        const keepalive = rawContext.createGain();
-        keepalive.gain.value = 0;
-        this._worklet.connect(keepalive);
-        keepalive.connect(rawContext.destination);
+        connectKeepalive(this._worklet, rawContext);
       } catch { /* keepalive failed */ }
 
     } catch (error) {

@@ -1,5 +1,6 @@
 import * as Tone from 'tone';
 import { getNativeAudioNode } from '@utils/audio-context';
+import { connectKeepalive } from '@engine/audio/workletKeepalive';
 
 /**
  * Moog ladder filter model types
@@ -202,10 +203,7 @@ export class MoogFilterEffect extends Tone.ToneAudioNode {
             this.workletNode!.connect(rawWet);
             this.passthroughGain.gain.value = 0;
             const rawCtx2 = Tone.getContext().rawContext as AudioContext;
-            const keepalive = rawCtx2.createGain();
-            keepalive.gain.value = 0;
-            this.workletNode!.connect(keepalive);
-            keepalive.connect(rawCtx2.destination);
+            connectKeepalive(this.workletNode!, rawCtx2);
           } catch (swapErr) {
             console.error('[MoogFilter] WASM swap failed, staying on passthrough:', swapErr);
           }

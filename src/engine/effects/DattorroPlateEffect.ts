@@ -1,5 +1,6 @@
 import * as Tone from 'tone';
 import { getNativeAudioNode } from '@utils/audio-context';
+import { connectKeepalive } from '@engine/audio/workletKeepalive';
 
 /**
  * DattorroPlateEffect — WASM-powered Jon Dattorro 1997 plate reverb.
@@ -151,10 +152,7 @@ export class DattorroPlateEffect extends Tone.ToneAudioNode {
             this.passthroughGain.gain.value = 0;
             // Keepalive so the worklet's process() keeps being called even
             // when the dry/wet gains are 0 on either side.
-            const keepalive = rawCtx.createGain();
-            keepalive.gain.value = 0;
-            this.workletNode!.connect(keepalive);
-            keepalive.connect(rawCtx.destination);
+            connectKeepalive(this.workletNode!, rawCtx);
           } catch (swapErr) {
             console.error('[DattorroPlate] WASM swap failed, staying on passthrough:', swapErr);
           }

@@ -16,6 +16,7 @@
 
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
+import { connectKeepalive } from '@engine/audio/workletKeepalive';
 
 // ─── Param indices (must match VL1.worklet.js setParam) ──────────────────────
 
@@ -389,10 +390,7 @@ export class VL1SynthEngine implements DevilboxSynth {
 
       // Keepalive connection
       try {
-        const keepalive = rawContext.createGain();
-        keepalive.gain.value = 0;
-        this._worklet.connect(keepalive);
-        keepalive.connect(rawContext.destination);
+        connectKeepalive(this._worklet, rawContext);
       } catch { /* keepalive failed */ }
 
       await ready;

@@ -1,5 +1,6 @@
 import * as Tone from 'tone';
 import { getNativeAudioNode } from '@utils/audio-context';
+import { connectKeepalive } from '@engine/audio/workletKeepalive';
 
 function clamp01(v: number): number { return Math.max(0, Math.min(1, v)); }
 
@@ -137,10 +138,7 @@ export class SpringReverbEffect extends Tone.ToneAudioNode {
             this.workletNode!.connect(rawWet);
             this.passthroughGain.gain.value = 0;
             const rawCtx2 = Tone.getContext().rawContext as AudioContext;
-            const keepalive = rawCtx2.createGain();
-            keepalive.gain.value = 0;
-            this.workletNode!.connect(keepalive);
-            keepalive.connect(rawCtx2.destination);
+            connectKeepalive(this.workletNode!, rawCtx2);
           } catch (swapErr) {
             console.error('[SpringReverb] WASM swap failed, staying on passthrough:', swapErr);
           }

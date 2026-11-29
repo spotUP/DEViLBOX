@@ -502,6 +502,8 @@ export async function generatePreview(
     };
   } finally {
     Tone.setContext(originalContext);
+    // The offline wrapper's ticker (a Worker clock) holds the context alive until disposed.
+    offlineToneContext.dispose();
   }
 }
 

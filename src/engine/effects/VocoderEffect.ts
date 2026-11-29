@@ -23,6 +23,7 @@ import {
   VOCODER_CORE_PRESETS,
   type VocoderCarrierType,
 } from '@/engine/vocoder/VocoderCore';
+import { connectKeepalive } from '@engine/audio/workletKeepalive';
 
 export type { VocoderCarrierType };
 export type VocoderSource = 'self' | 'mic';
@@ -149,10 +150,7 @@ export class VocoderEffect extends Tone.ToneAudioNode {
 
     // Keepalive — ensure the worklet keeps processing even if its
     // output isn't currently routed (e.g., wet=0 or graph trimming).
-    const keepalive = rawContext.createGain();
-    keepalive.gain.value = 0;
-    this.core.node.connect(keepalive);
-    keepalive.connect(rawContext.destination);
+    connectKeepalive(this.core.node, rawContext);
   }
 
   // ── Source routing ─────────────────────────────────────────────────────

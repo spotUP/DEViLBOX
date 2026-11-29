@@ -3,6 +3,7 @@
  */
 import * as Tone from 'tone';
 import { getNativeAudioNode } from '@utils/audio-context';
+import { connectKeepalive } from '@engine/audio/workletKeepalive';
 
 export interface KuizaOptions {
   low?: number;
@@ -91,10 +92,7 @@ export class KuizaEffect extends Tone.ToneAudioNode {
             try { this._input.disconnect(this.wetGain); } catch { /* */ }
             // Keepalive: ensure Chrome schedules the worklet
             const rawCtx = Tone.getContext().rawContext as AudioContext;
-            const keepalive = rawCtx.createGain();
-            keepalive.gain.value = 0;
-            this.workletNode!.connect(keepalive);
-            keepalive.connect(rawCtx.destination);
+            connectKeepalive(this.workletNode!, rawCtx);
           } catch (swapErr) {
             console.warn('[Kuiza] WASM swap failed, staying on passthrough:', swapErr);
           }

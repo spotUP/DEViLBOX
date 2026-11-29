@@ -13,6 +13,7 @@
 
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
+import { connectKeepalive } from '@engine/audio/workletKeepalive';
 
 export interface MoniqueConfig {
   // Master (0-4)
@@ -679,10 +680,7 @@ export class MoniqueSynthEngine implements DevilboxSynth {
       this._worklet.connect(this.output);
 
       try {
-        const keepalive = rawContext.createGain();
-        keepalive.gain.value = 0;
-        this._worklet.connect(keepalive);
-        keepalive.connect(rawContext.destination);
+        connectKeepalive(this._worklet, rawContext);
       } catch { /* keepalive failed */ }
 
     } catch (error) {

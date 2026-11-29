@@ -3,6 +3,7 @@
  */
 import * as Tone from 'tone';
 import { getNativeAudioNode } from '@utils/audio-context';
+import { connectKeepalive } from '@engine/audio/workletKeepalive';
 
 export interface AGCOptions {
   target?: number;
@@ -88,10 +89,7 @@ export class AGCEffect extends Tone.ToneAudioNode {
             this.workletNode!.connect(rawWet);
             try { this._input.disconnect(this.wetGain); } catch { /* */ }
             const rawCtx2 = Tone.getContext().rawContext as AudioContext;
-            const keepalive = rawCtx2.createGain();
-            keepalive.gain.value = 0;
-            this.workletNode!.connect(keepalive);
-            keepalive.connect(rawCtx2.destination);
+            connectKeepalive(this.workletNode!, rawCtx2);
             console.log('[AGC] ⚡ WASM swap complete — effect should be active!');
           } catch (swapErr) {
             console.error('[AGC] WASM swap failed, staying on passthrough:', swapErr);

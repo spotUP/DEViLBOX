@@ -7,6 +7,7 @@ import {
   type BuzzmachineParameter,
 } from './BuzzmachineEngine';
 import { reportSynthError } from '../../stores/useSynthErrorStore';
+import { connectKeepalive } from '@engine/audio/workletKeepalive';
 
 /**
  * Muffler mode presets (Devil Fish style)
@@ -193,10 +194,7 @@ export class BuzzmachineGenerator implements DevilboxSynth {
 
       // CRITICAL: Connect through silent keepalive to destination to force process() calls
       try {
-        const keepalive = this.audioContext.createGain();
-        keepalive.gain.value = 0;
-        this.workletNode.connect(keepalive);
-        keepalive.connect(this.audioContext.destination);
+        connectKeepalive(this.workletNode, this.audioContext);
       } catch { /* keepalive failed */ }
 
       this.useWasmEngine = true;

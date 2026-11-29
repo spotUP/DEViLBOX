@@ -3,6 +3,7 @@ import { DEFAULT_V2 } from '@/types/instrument';
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { v2ConfigToBytes, v2ConfigToInstrument, DEFAULT_V2_INSTRUMENT } from '@/types/v2Instrument';
+import { connectKeepalive } from '@engine/audio/workletKeepalive';
 
 export class V2Synth implements DevilboxSynth {
   public readonly name: string = 'V2Synth';
@@ -96,10 +97,7 @@ export class V2Synth implements DevilboxSynth {
     // Without this connection, postMessage is queued but never delivered — deadlock.
     this._worklet.connect(this.output);
     try {
-      const keepalive = nativeCtx.createGain();
-      keepalive.gain.value = 0;
-      this._worklet.connect(keepalive);
-      keepalive.connect(nativeCtx.destination);
+      connectKeepalive(this._worklet, nativeCtx);
     } catch (e) {
       console.warn('[V2Synth] Keepalive connection failed:', e);
     }

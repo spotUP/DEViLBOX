@@ -1,3 +1,4 @@
+import { connectKeepalive } from '@engine/audio/workletKeepalive';
 /**
  * Shared WASM loading helpers for MAME chip synths.
  *
@@ -168,10 +169,7 @@ export function createMAMEWorkletNode(
 
   // CRITICAL: Connect through silent keepalive to destination to force process() calls
   try {
-    const keepalive = rawContext.createGain();
-    keepalive.gain.value = 0;
-    workletNode.connect(keepalive);
-    keepalive.connect(rawContext.destination);
+    connectKeepalive(workletNode, rawContext);
   } catch { /* keepalive failed */ }
 
   return { workletNode, readyPromise };

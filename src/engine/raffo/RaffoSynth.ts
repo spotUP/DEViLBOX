@@ -14,6 +14,7 @@ import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { WasmVoiceHub, registerVoiceHub } from '@/engine/voiceStatus/wasmVoiceStatus';
 import { loadNativePatch, captureNativeState, type NativePatch } from '@/engine/common/NativePatchLoader';
+import { connectKeepalive } from '@engine/audio/workletKeepalive';
 
 export const RaffoParam = {
   VOLUME: 0, WAVE0: 1, WAVE1: 2, WAVE2: 3, WAVE3: 4,
@@ -305,10 +306,7 @@ export class RaffoSynthEngine implements DevilboxSynth {
       this._worklet.connect(this.output);
 
       try {
-        const keepalive = rawContext.createGain();
-        keepalive.gain.value = 0;
-        this._worklet.connect(keepalive);
-        keepalive.connect(rawContext.destination);
+        connectKeepalive(this._worklet, rawContext);
       } catch { /* keepalive failed */ }
 
     } catch (error) {

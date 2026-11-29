@@ -20,6 +20,7 @@
 import * as Tone from 'tone';
 import { getNativeAudioNode } from '@utils/audio-context';
 import { rampDryWet } from './rampParam';
+import { connectKeepalive } from '@engine/audio/workletKeepalive';
 
 export interface RE201Options {
   bass?: number;          // 0-1
@@ -161,10 +162,7 @@ export class RE201Effect extends Tone.ToneAudioNode {
       rawInput.connect(this.workletNode);
       this.workletNode.connect(rawWet);
 
-      const keepalive = rawContext.createGain();
-      keepalive.gain.value = 0;
-      this.workletNode.connect(keepalive);
-      keepalive.connect(rawContext.destination);
+      connectKeepalive(this.workletNode, rawContext);
       console.log('[RE201] WASM swap complete — worklet connected');
     } catch (err) {
       console.warn('[RE201] WASM swap failed, staying on fallback:', err);

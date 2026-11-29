@@ -11,6 +11,7 @@
 
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
+import { connectKeepalive } from '@engine/audio/workletKeepalive';
 
 /** Parameter indices matching the C++ mdaEPiano NPARAMS=12 */
 export const EPianoParam = {
@@ -275,10 +276,7 @@ export class MdaEPianoSynth implements DevilboxSynth {
 
       // Keepalive connection to force processing
       try {
-        const keepalive = rawContext.createGain();
-        keepalive.gain.value = 0;
-        this._worklet.connect(keepalive);
-        keepalive.connect(rawContext.destination);
+        connectKeepalive(this._worklet, rawContext);
       } catch { /* keepalive failed */ }
 
     } catch (error) {

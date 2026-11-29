@@ -15,6 +15,7 @@ import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { loadNativePatch, captureNativeState } from '@/engine/common/NativePatchLoader';
 import { SETBFREE_NATIVE_FACTORY_PRESETS, SETBFREE_ALL_FACTORY_PRESETS } from './setbfreeNativePresets';
+import { connectKeepalive } from '@engine/audio/workletKeepalive';
 export { SETBFREE_NATIVE_FACTORY_PRESETS, SETBFREE_ALL_FACTORY_PRESETS };
 
 export const SetBfreeParam = {
@@ -397,10 +398,7 @@ export class SetBfreeSynthEngine implements DevilboxSynth {
       this._worklet.connect(this.output);
 
       try {
-        const keepalive = rawContext.createGain();
-        keepalive.gain.value = 0;
-        this._worklet.connect(keepalive);
-        keepalive.connect(rawContext.destination);
+        connectKeepalive(this._worklet, rawContext);
       } catch { /* keepalive failed */ }
 
     } catch (error) {

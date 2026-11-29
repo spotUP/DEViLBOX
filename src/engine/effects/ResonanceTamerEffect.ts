@@ -16,6 +16,7 @@
 
 import * as Tone from 'tone';
 import { getNativeAudioNode } from '@utils/audio-context';
+import { connectKeepalive } from '@engine/audio/workletKeepalive';
 
 // Param IDs must match ResonanceTamerEffect.cpp ResonanceTamerParam enum.
 const PARAM_AMOUNT    = 0;
@@ -171,10 +172,7 @@ export class ResonanceTamerEffect extends Tone.ToneAudioNode {
             this.passthroughGain.gain.value = 0;
             // Keepalive so Chrome keeps the worklet scheduled even if the
             // signal is quiet (same trick DattorroPlate uses).
-            const keepalive = rawCtx.createGain();
-            keepalive.gain.value = 0;
-            this.workletNode!.connect(keepalive);
-            keepalive.connect(rawCtx.destination);
+            connectKeepalive(this.workletNode!, rawCtx);
           } catch (swapErr) {
             console.error('[ResonanceTamer] WASM swap failed, staying on passthrough:', swapErr);
           }

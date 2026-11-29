@@ -1,6 +1,7 @@
 // src/engine/effects/Fil4EqEffect.ts
 import * as Tone from 'tone';
 import { getNativeAudioNode } from '@utils/audio-context';
+import { connectKeepalive } from '@engine/audio/workletKeepalive';
 
 export interface Fil4Params {
   hp:  { enabled: boolean; freq: number; q: number };
@@ -118,10 +119,7 @@ export class Fil4EqEffect extends Tone.ToneAudioNode {
             this.workletNode!.connect(rawOutput);
             this.passthroughGain.gain.value = 0;
             // Keepalive so Chrome keeps the worklet scheduled
-            const keepalive = rawCtx.createGain();
-            keepalive.gain.value = 0;
-            this.workletNode!.connect(keepalive);
-            keepalive.connect(rawCtx.destination);
+            connectKeepalive(this.workletNode!, rawCtx);
           } catch (swapErr) {
             console.warn('[Fil4EQ] WASM swap failed, staying on passthrough:', swapErr);
           }

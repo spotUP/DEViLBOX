@@ -11,6 +11,7 @@
  */
 import * as Tone from 'tone';
 import { getNativeAudioNode } from '@utils/audio-context';
+import { connectKeepalive } from '@engine/audio/workletKeepalive';
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
@@ -105,10 +106,7 @@ export class ExciterEffect extends Tone.ToneAudioNode {
             this.passthroughGain.gain.value = 0;
             // Keepalive: ensure Chrome schedules the worklet
             const rawCtx2 = Tone.getContext().rawContext as AudioContext;
-            const keepalive = rawCtx2.createGain();
-            keepalive.gain.value = 0;
-            this.workletNode!.connect(keepalive);
-            keepalive.connect(rawCtx2.destination);
+            connectKeepalive(this.workletNode!, rawCtx2);
           } catch (swapErr) {
             console.warn('[Exciter] WASM swap failed, staying on passthrough:', swapErr);
           }

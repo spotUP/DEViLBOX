@@ -1,5 +1,6 @@
 import * as Tone from 'tone';
 import { getNativeAudioNode } from '@utils/audio-context';
+import { connectKeepalive } from '@engine/audio/workletKeepalive';
 
 // WASM parameter IDs (must match ShimmerReverbEffect.cpp)
 const PARAM_DECAY     = 0;
@@ -156,10 +157,7 @@ export class ShimmerReverbEffect extends Tone.ToneAudioNode {
             this.passthroughGain.gain.value = 0;
 
             // Keepalive
-            const keepalive = rawContext.createGain();
-            keepalive.gain.value = 0;
-            this.workletNode!.connect(keepalive);
-            keepalive.connect(rawContext.destination);
+            connectKeepalive(this.workletNode!, rawContext);
           } catch (err) {
             console.warn('[ShimmerReverb] WASM swap failed, staying on passthrough:', err);
           }

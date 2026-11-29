@@ -7,6 +7,7 @@
 
 import { preprocessEmscriptenJS } from '../mame/mame-wasm-loader';
 import { useOscilloscopeStore } from '@stores/useOscilloscopeStore';
+import { connectKeepalive } from '@engine/audio/workletKeepalive';
 
 // Cache fetched WASM+JS across instances
 let modulePromise: Promise<{ wasmBinary: ArrayBuffer; jsCode: string }> | null = null;
@@ -124,10 +125,7 @@ export class GTUltraEngine {
     this.workletNode.port.postMessage({ type: 'enableOsc' });
 
     // Keepalive — ensures process() runs even when idle
-    const keepalive = this.context.createGain();
-    keepalive.gain.value = 0;
-    this.workletNode.connect(keepalive);
-    keepalive.connect(this.context.destination);
+    connectKeepalive(this.workletNode, this.context);
 
     // Copy the WASM binary so the cached modulePromise stays valid for re-init
     const wasmCopy = wasmBinary.slice(0);

@@ -22,6 +22,7 @@
  */
 
 import * as Tone from 'tone';
+import { connectKeepalive } from '@engine/audio/workletKeepalive';
 
 export type AutoTuneScale = 'major' | 'minor' | 'chromatic' | 'pentatonic' | 'blues';
 
@@ -191,10 +192,7 @@ export class AutoTuneEffect extends Tone.ToneAudioNode {
     }
 
     // Keepalive — ensure the detector worklet keeps processing
-    const keepalive = rawContext.createGain();
-    keepalive.gain.value = 0;
-    this.detectorNode.connect(keepalive);
-    keepalive.connect(rawContext.destination);
+    connectKeepalive(this.detectorNode, rawContext);
   }
 
   private static async ensureInitialized(context: AudioContext): Promise<void> {

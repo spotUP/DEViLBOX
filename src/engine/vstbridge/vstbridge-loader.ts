@@ -10,6 +10,7 @@
 
 import { preprocessEmscriptenJS } from '../mame/mame-wasm-loader';
 import type { VSTBridgeDescriptor } from './synth-registry';
+import { connectKeepalive } from '@engine/audio/workletKeepalive';
 
 // Cache fetched WASM+JS per synth ID so multiple instances share one fetch
 const moduleCache = new Map<string, Promise<{ wasmBinary: ArrayBuffer; jsCode: string }>>();
@@ -127,10 +128,7 @@ export function createVSTBridgeNode(
 
   // CRITICAL: Connect through silent keepalive to destination to force process() calls
   try {
-    const keepalive = rawContext.createGain();
-    keepalive.gain.value = 0;
-    workletNode.connect(keepalive);
-    keepalive.connect(rawContext.destination);
+    connectKeepalive(workletNode, rawContext);
   } catch {
     /* keepalive failed */
   }

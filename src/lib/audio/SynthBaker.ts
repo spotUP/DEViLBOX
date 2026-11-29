@@ -93,6 +93,8 @@ export class SynthBaker {
     } finally {
       // 5. Restore original context
       Tone.setContext(originalContext);
+      // The offline wrapper's ticker (a Worker clock) holds the context alive until disposed.
+      offlineToneContext.dispose();
     }
   }
 

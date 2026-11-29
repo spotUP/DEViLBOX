@@ -3,6 +3,7 @@
  */
 import * as Tone from 'tone';
 import { getNativeAudioNode } from '@utils/audio-context';
+import { connectKeepalive } from '@engine/audio/workletKeepalive';
 
 export interface MaximizerOptions {
   ceiling?: number;
@@ -82,10 +83,7 @@ export class MaximizerEffect extends Tone.ToneAudioNode {
             try { this._input.disconnect(this.wetGain); } catch { /* */ }
             // Keepalive: ensure Chrome schedules the worklet
             const rawCtx = Tone.getContext().rawContext as AudioContext;
-            const keepalive = rawCtx.createGain();
-            keepalive.gain.value = 0;
-            this.workletNode!.connect(keepalive);
-            keepalive.connect(rawCtx.destination);
+            connectKeepalive(this.workletNode!, rawCtx);
           } catch (swapErr) {
             console.warn('[Maximizer] WASM swap failed, staying on passthrough:', swapErr);
           }

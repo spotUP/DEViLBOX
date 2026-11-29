@@ -1,5 +1,6 @@
 import * as Tone from 'tone';
 import { getNativeAudioNode } from '@utils/audio-context';
+import { connectKeepalive } from '@engine/audio/workletKeepalive';
 
 // WASM parameter IDs (must match GranularFreezeEffect.cpp)
 const PARAM_FREEZE       = 0;
@@ -252,10 +253,7 @@ export class GranularFreezeEffect extends Tone.ToneAudioNode {
       // wetGain -> output already connected via Tone.js in constructor
 
       // Keepalive: ensure ScriptProcessorNode is processed
-      const keepalive = rawContext.createGain();
-      keepalive.gain.value = 0;
-      this.fallbackNode.connect(keepalive);
-      keepalive.connect(rawContext.destination);
+      connectKeepalive(this.fallbackNode, rawContext);
 
       this.usingFallback = true;
     } catch (err) {
@@ -285,10 +283,7 @@ export class GranularFreezeEffect extends Tone.ToneAudioNode {
         this.usingFallback = false;
       }
 
-      const keepalive = rawContext.createGain();
-      keepalive.gain.value = 0;
-      this.workletNode.connect(keepalive);
-      keepalive.connect(rawContext.destination);
+      connectKeepalive(this.workletNode, rawContext);
 
     } catch (err) {
       console.warn('[GranularFreeze] WASM swap failed, staying on fallback:', err);

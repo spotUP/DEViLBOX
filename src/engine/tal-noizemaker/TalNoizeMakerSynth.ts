@@ -18,6 +18,7 @@ import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { WasmVoiceHub, registerVoiceHub } from '@/engine/voiceStatus/wasmVoiceStatus';
 import { loadNativePatch, captureNativeState } from '@/engine/common/NativePatchLoader';
 import { TAL_NATIVE_FACTORY_PRESETS, TAL_ALL_FACTORY_PRESETS } from './talNativePresets';
+import { connectKeepalive } from '@engine/audio/workletKeepalive';
 export { TAL_NATIVE_FACTORY_PRESETS, TAL_ALL_FACTORY_PRESETS };
 
 /**
@@ -713,10 +714,7 @@ export class TalNoizeMakerEngine implements DevilboxSynth {
       this._worklet.connect(this.output);
 
       try {
-        const keepalive = rawContext.createGain();
-        keepalive.gain.value = 0;
-        this._worklet.connect(keepalive);
-        keepalive.connect(rawContext.destination);
+        connectKeepalive(this._worklet, rawContext);
       } catch { /* keepalive failed */ }
 
     } catch (error) {

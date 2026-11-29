@@ -1,5 +1,6 @@
 import * as Tone from 'tone';
 import { getNativeAudioNode } from '@utils/audio-context';
+import { connectKeepalive } from '@engine/audio/workletKeepalive';
 
 // WASM parameter IDs (must match LeslieEffect.cpp)
 const PARAM_SPEED = 0;
@@ -162,10 +163,7 @@ export class LeslieEffect extends Tone.ToneAudioNode {
             this.workletNode!.connect(rawWet);
             this.passthroughGain.gain.value = 0;
             const rawCtx2 = Tone.getContext().rawContext as AudioContext;
-            const keepalive = rawCtx2.createGain();
-            keepalive.gain.value = 0;
-            this.workletNode!.connect(keepalive);
-            keepalive.connect(rawCtx2.destination);
+            connectKeepalive(this.workletNode!, rawCtx2);
           } catch (swapErr) {
             console.error('[Leslie] WASM swap failed, staying on passthrough:', swapErr);
           }

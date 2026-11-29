@@ -7,6 +7,7 @@ import {
   type WASMAssetsCache,
 } from '@/engine/wasm/WASMSingletonBase';
 import { tb303OverdriveToParams } from './overdriveParams';
+import { connectKeepalive } from '@engine/audio/workletKeepalive';
 
 /**
  * DB303 Parameter Names
@@ -243,10 +244,7 @@ export class DB303Synth implements DevilboxSynth {
 
     // CRITICAL: Connect through silent keepalive to destination to force process() calls
     try {
-      const keepalive = ctx.createGain();
-      keepalive.gain.value = 0;
-      this.workletNode.connect(keepalive);
-      keepalive.connect(ctx.destination);
+      connectKeepalive(this.workletNode, ctx);
     } catch { /* keepalive failed */ }
   }
 

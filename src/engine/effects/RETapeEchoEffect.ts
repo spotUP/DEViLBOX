@@ -28,6 +28,7 @@
 import * as Tone from 'tone';
 import { getNativeAudioNode } from '@utils/audio-context';
 import { rampDryWet } from './rampParam';
+import { connectKeepalive } from '@engine/audio/workletKeepalive';
 
 export interface RETapeEchoOptions {
   mode?: number;           // 0-5
@@ -190,10 +191,7 @@ export class RETapeEchoEffect extends Tone.ToneAudioNode {
       this.workletNode.connect(rawWet);
 
       // Keepalive: ensure AudioWorklet is scheduled even if chain is complex
-      const keepalive = rawContext.createGain();
-      keepalive.gain.value = 0;
-      this.workletNode.connect(keepalive);
-      keepalive.connect(rawContext.destination);
+      connectKeepalive(this.workletNode, rawContext);
     } catch (err) {
       console.warn('[RETapeEcho] WASM swap failed, staying on fallback:', err);
     }

@@ -22,6 +22,7 @@ import { adoptCz101Tone, getCz101UserPatch } from '@stores/useCz101UserPatchStor
 import { CZ101_TONE_NAME_PARAM, CZ101_TONE_PARAM, czToneFromBase64, decodeCzTone } from './cz101Sysex';
 import { CZWaveform, CZWindow } from './cz101Types';
 import type { CZEnvelopeStage, CZLine, CZPatch } from './cz101Types';
+import { connectKeepalive } from '@engine/audio/workletKeepalive';
 
 export { CZWaveform, CZWindow };
 export type { CZEnvelopeStage, CZLine, CZPatch };
@@ -127,10 +128,7 @@ export class CZ101Synth implements DevilboxSynth {
 
     // CRITICAL: Connect through silent keepalive to destination to force process() calls
     try {
-      const keepalive = ctx.createGain();
-      keepalive.gain.value = 0;
-      this.workletNode.connect(keepalive);
-      keepalive.connect(ctx.destination);
+      connectKeepalive(this.workletNode, ctx);
     } catch { /* keepalive failed */ }
 
     // Fetch WASM and its Emscripten glue on the main thread (fetch is not available

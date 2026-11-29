@@ -26,6 +26,13 @@ function isDestination(n: unknown): n is AudioDestinationNode {
   return typeof AudioDestinationNode !== 'undefined' && n instanceof AudioDestinationNode;
 }
 
+/** Drop destinations of closed contexts (a rendered offline context closes) so this strong map does not hold their graphs. */
+function pruneClosed(): void {
+  for (const d of feeders.keys()) {
+    if ((d.context as BaseAudioContext).state === 'closed') feeders.delete(d);
+  }
+}
+
 /**
  * Wrap AudioNode connect/disconnect to record edges into a destination.
  * Idempotent. Takes the prototype so tests can install on a polyfilled one.
@@ -43,6 +50,7 @@ export function installDestinationFeeders(
     const r = connect.apply(this, args);
     const dst = args[0];
     if (isDestination(dst)) {
+      pruneClosed();
       let set = feeders.get(dst);
       if (!set) { set = new Map(); feeders.set(dst, set); }
       set.set(this, { output: typeof args[1] === 'number' ? args[1] : 0 });
@@ -66,7 +74,7 @@ export function destinationFeeders(): Array<{ destination: AudioDestinationNode;
   const out: Array<{ destination: AudioDestinationNode; nodes: Array<{ node: AudioNode; output: number }> }> = [];
   for (const [destination, set] of feeders) {
     if ((destination.context as BaseAudioContext).state === 'closed') { feeders.delete(destination); continue; }
-    if (set.size === 0) continue;
+    if (set.size === 0) { feeders.delete(destination); continue; }
     out.push({ destination, nodes: [...set].map(([node, e]) => ({ node, output: e.output })) });
   }
   return out;

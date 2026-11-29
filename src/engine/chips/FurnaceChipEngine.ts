@@ -3,6 +3,7 @@
  */
 
 import { getNativeContext, getDevilboxAudioContext } from '@utils/audio-context';
+import { connectKeepalive } from '@engine/audio/workletKeepalive';
 
 export const FurnaceChipType = {
   // === FM CHIPS ===
@@ -366,10 +367,7 @@ export class FurnaceChipEngine {
           this.outputGain = gain;
 
           // Keepalive: silent connection to destination to force worklet process() calls
-          const keepalive = ctxForWorklet.createGain();
-          keepalive.gain.value = 0;
-          this.workletNode!.connect(keepalive);
-          keepalive.connect(ctxForWorklet.destination);
+          connectKeepalive(this.workletNode!, ctxForWorklet);
         } catch (destErr) {
           console.warn('[FurnaceChipEngine] Native connection failed:', destErr);
           // Fallback: try nativeCtx
@@ -380,10 +378,7 @@ export class FurnaceChipEngine {
               this.workletNode!.connect(gain);
               this.outputGain = gain;
 
-              const keepalive = nativeCtx.createGain();
-              keepalive.gain.value = 0;
-              this.workletNode!.connect(keepalive);
-              keepalive.connect(nativeCtx.destination);
+              connectKeepalive(this.workletNode!, nativeCtx);
             }
           } catch (nativeErr) {
             console.warn('[FurnaceChipEngine] Native fallback also failed:', nativeErr);
