@@ -209,7 +209,13 @@ function differences(a: Result, b: Result): string[] {
 const baselines = new Map<string, Promise<Result>>();
 const baseline = (s: Partial<DubBusSettings>, siren: boolean, ping: boolean): Promise<Result> => {
   const id = JSON.stringify([s, siren, ping]);
-  if (!baselines.has(id)) baselines.set(id, run(s, siren, ping));
+  if (!baselines.has(id)) {
+    // A rejected baseline must not stay cached: every case sharing it would replay the same
+    // rig failure on all its retries (CI run 46274270190: one InvalidStateError, 3 knobs x 5 attempts).
+    const p = run(s, siren, ping);
+    p.catch(() => { if (baselines.get(id) === p) baselines.delete(id); });
+    baselines.set(id, p);
+  }
   return baselines.get(id)!;
 };
 
