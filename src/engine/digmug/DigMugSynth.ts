@@ -11,6 +11,7 @@ import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { useFormatStore } from '@/stores/useFormatStore';
 import { DigMugEngine } from './DigMugEngine';
 import { dmNoteForKey } from './dmKeyNote';
+import { applyPresetToPreview } from '@/engine/wholeSongKeyboard/presetBankParams';
 
 export class DigMugSynth implements DevilboxSynth {
   private engine: DigMugEngine;
@@ -54,9 +55,16 @@ export class DigMugSynth implements DevilboxSynth {
     this.loadedFor = data;
   }
 
+  private presetParams: Record<string, unknown> | null = null;
+  /** A preset-bank instrument: its bank keys go onto the keyboard copy before each key. */
+  setPresetParams(params: Record<string, unknown> | undefined): void { this.presetParams = params ?? null; }
+  /** The grid's instrument number (1-based), as the replayer's preview takes it. */
+  setInstrumentNumber(n: number): void { this.sampleIndex = n; }
+
   triggerAttack(note?: string | number, time?: number, _velocity?: number): void {
     if (this.sampleIndex <= 0 || note === undefined) return;
     this.loadModule();
+    applyPresetToPreview(this.engine, this.sampleIndex - 1, this.presetParams);
     this.engine.noteOn(this.sampleIndex, dmNoteForKey(typeof note === 'string' ? noteToMidi(note) : note, this.fineTune), time);
   }
   triggerRelease(_note?: string | number, time?: number): void { this.engine.noteOff(time); }

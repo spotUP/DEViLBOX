@@ -10,6 +10,7 @@ import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { useFormatStore } from '@/stores/useFormatStore';
 import { InStereo2Engine } from './InStereo2Engine';
 import { saNoteForKey } from '@/engine/sonic-arranger/saKeyNote';
+import { applyPresetToPreview } from '@/engine/wholeSongKeyboard/presetBankParams';
 
 export class InStereo2Synth implements DevilboxSynth {
   private engine: InStereo2Engine;
@@ -47,9 +48,14 @@ export class InStereo2Synth implements DevilboxSynth {
     this.loadedFor = data;
   }
 
+  private presetParams: Record<string, unknown> | null = null;
+  /** A preset-bank instrument: its bank keys go onto the keyboard copy before each key. */
+  setPresetParams(params: Record<string, unknown> | undefined): void { this.presetParams = params ?? null; }
+
   triggerAttack(note?: string | number, time?: number, _velocity?: number): void {
     if (this.instrumentNumber <= 0 || note === undefined) return;
     this.loadModule();
+    applyPresetToPreview(this.engine, this.instrumentNumber - 1, this.presetParams);
     this.engine.noteOn(this.instrumentNumber, saNoteForKey(typeof note === 'string' ? noteToMidi(note) : note), time);
   }
   triggerRelease(_note?: string | number, time?: number): void { this.engine.noteOff(time); }

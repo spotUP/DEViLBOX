@@ -2080,6 +2080,7 @@ export class ToneEngine {
       'SonicArrangerSynth', 'InStereo2Synth', 'InStereo1Synth', 'JamCrackerSynth', 'MaxTraxSynth', 'PreTrackerSynth', 'FuturePlayerSynth',
       'SoundMonSynth', 'SidMonSynth', 'SidMon1Synth',
       'DigMugSynth', 'JxsSynth', 'DeltaMusic1Synth', 'DeltaMusic2Synth',
+      'DeltaMusic1WasmSynth', 'DeltaMusic2WasmSynth', 'DigMugWasmSynth', 'InStereo2WasmSynth', 'SonicArrangerWasmSynth',
       'FCSynth', 'TFMXSynth', 'MusicLineSynth', 'SymphonieSynth', 'SunVoxSynth',
       'FredSynth', 'HippelCoSoSynth', 'RobHubbardSynth', 'SteveTurnerSynth', 'HippelStSynth', 'MedleySynth', 'StartrekkerAMSynth',
       'OctaMEDSynth', 'DavidWhittakerSynth', 'SunTronicSynth',
@@ -2716,6 +2717,12 @@ export class ToneEngine {
       case 'StartrekkerAMSynth':
       case 'DeltaMusic1Synth':
       case 'DeltaMusic2Synth':
+      // Preset-bank instruments: the per-format keyboard voice plus the bank params (InstrumentFactory)
+      case 'DeltaMusic1WasmSynth':
+      case 'DeltaMusic2WasmSynth':
+      case 'DigMugWasmSynth':
+      case 'InStereo2WasmSynth':
+      case 'SonicArrangerWasmSynth':
       // SunTronic V1.3 native wavetable voice (pure-JS render, no WASM pool)
       case 'SunTronicSynth':
       // SunVox WASM patch player / modular editor

@@ -157,6 +157,11 @@ export class SonicArrangerEngine extends WASMChannelOutputsEngine {
     this.workletNode?.port.postMessage({ type: 'setInstrumentParam', instrument, param, value });
   }
 
+  /** The same key on the keyboard copy only (a preset-bank instrument's params; the song is untouched). */
+  previewSetInstrumentParam(instrument: number, param: string, value: number): void {
+    this.workletNode?.port.postMessage({ type: 'setInstrumentParam', preview: true, instrument, param, value });
+  }
+
   /** The row and song-order index the replayer is on, as the grid shows them. */
   onPositionUpdate(cb: (update: EnginePositionUpdate) => void): () => void {
     return this._positions.add(cb);

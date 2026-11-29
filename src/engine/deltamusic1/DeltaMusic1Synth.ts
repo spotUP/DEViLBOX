@@ -10,6 +10,7 @@ import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { useFormatStore } from '@/stores/useFormatStore';
 import { DeltaMusic1Engine } from './DeltaMusic1Engine';
 import { dm1NoteForKey } from './dm1KeyNote';
+import { applyPresetToPreview } from '@/engine/wholeSongKeyboard/presetBankParams';
 
 export class DeltaMusic1Synth implements DevilboxSynth {
   private engine: DeltaMusic1Engine;
@@ -47,9 +48,14 @@ export class DeltaMusic1Synth implements DevilboxSynth {
     this.loadedFor = data;
   }
 
+  private presetParams: Record<string, unknown> | null = null;
+  /** A preset-bank instrument: its bank keys go onto the keyboard copy before each key. */
+  setPresetParams(params: Record<string, unknown> | undefined): void { this.presetParams = params ?? null; }
+
   triggerAttack(note?: string | number, time?: number, _velocity?: number): void {
     if (this.instrumentIndex < 0 || note === undefined) return;
     this.loadModule();
+    applyPresetToPreview(this.engine, this.instrumentIndex, this.presetParams);
     this.engine.noteOn(this.instrumentIndex, dm1NoteForKey(typeof note === 'string' ? noteToMidi(note) : note), time);
   }
   triggerRelease(_note?: string | number, time?: number): void { this.engine.noteOff(time); }

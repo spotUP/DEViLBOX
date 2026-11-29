@@ -962,6 +962,27 @@ export class InstrumentFactory {
         break;
       }
 
+      // Preset-bank instruments (nostalgicPlayerPresets): the format's keyboard voice, with the bank's
+      // set_instrument_param() keys applied to the engine's keyboard copy of the song.
+      case 'DeltaMusic1WasmSynth':
+      case 'DeltaMusic2WasmSynth':
+      case 'DigMugWasmSynth':
+      case 'InStereo2WasmSynth':
+      case 'SonicArrangerWasmSynth': {
+        const Voice = {
+          DeltaMusic1WasmSynth: DeltaMusic1Synth,
+          DeltaMusic2WasmSynth: DeltaMusic2Synth,
+          DigMugWasmSynth: DigMugSynth,
+          InStereo2WasmSynth: InStereo2Synth,
+          SonicArrangerWasmSynth: SonicArrangerSynth,
+        }[config.synthType];
+        const voice = new Voice();
+        voice.setInstrumentNumber(config.id ?? 0);
+        voice.setPresetParams(config.parameters);
+        instrument = voice;
+        break;
+      }
+
       case 'UADESynth':
       case 'UADEEditableSynth': {
         const uadeSynth = new UADESynth();

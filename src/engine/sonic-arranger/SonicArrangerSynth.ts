@@ -7,6 +7,7 @@ import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { useFormatStore } from '@/stores/useFormatStore';
 import { SonicArrangerEngine } from './SonicArrangerEngine';
 import { saNoteForKey } from './saKeyNote';
+import { applyPresetToPreview } from '@/engine/wholeSongKeyboard/presetBankParams';
 
 export class SonicArrangerSynth {
   private engine: SonicArrangerEngine;
@@ -91,9 +92,14 @@ export class SonicArrangerSynth {
    * effects (sonic_arranger.c: sa_preview_note), on a second copy of the module held by the
    * engine's worklet, so it sounds as the song plays it and never starts the song.
    */
+  private presetParams: Record<string, unknown> | null = null;
+  /** A preset-bank instrument: its bank keys go onto the keyboard copy before each key. */
+  setPresetParams(params: Record<string, unknown> | undefined): void { this.presetParams = params ?? null; }
+
   triggerAttack(note?: string | number, time?: number, _velocity?: number): void {
     if (this.instrumentNumber <= 0 || note === undefined) return;
     this.loadModule();
+    applyPresetToPreview(this.engine, this.instrumentNumber - 1, this.presetParams);
     this.engine.noteOn(this.instrumentNumber, saNoteForKey(typeof note === 'string' ? noteToMidi(note) : note), time);
   }
   triggerRelease(_note?: string | number, time?: number): void { this.engine.noteOff(time); }
