@@ -14,6 +14,8 @@ import { getNativeAudioNode } from '@/utils/audio-context';
 import { tapWhileSounding, isSounding, subscribeSounding } from '@/engine/audio/signalPresence';
 import { IDLE_RECHECK_MS, wakeOnActions } from '@/engine/audio/masterIdle';
 import { useSettingsStore } from '@/stores/useSettingsStore';
+import { StereoSeparationNode } from '@engine/StereoSeparationNode';
+import { resolvePremixedSeparation } from '@engine/stereoSeparationPolicy';
 import { useDJStore } from '@/stores/useDJStore';
 import { ScratchPlayback, getPatternByName, type PatternStart } from './DJScratchEngine';
 import { snapPositionToBeat, snapLoopLength, phaseAlign } from './DJAutoSync';
@@ -103,6 +105,9 @@ export class DeckEngine {
    *  deckGain on the WAV-playback path. Bypassed by default; engaged only
    *  when keyLockEnabled is true. Zero added latency when bypassed. */
   private keyLock: DeckKeyLock;
+  /** Stereo separation of the rendered audio (WAV + stems), between keyLock and deckGain: the user's
+   *  separation setting for a tracker song's render, identity for a plain audio file. */
+  private readonly renderSeparation: StereoSeparationNode;
   /** Per-channel mute of rendered audio (DeckChannelMute): between the audio player and keyLock. */
   readonly channelMute: DeckChannelMute;
   private unsubscribeChannelMask: (() => void) | null = null;
@@ -404,7 +409,10 @@ export class DeckEngine {
     this.keyLock = new DeckKeyLock();
     // The audio player reads ahead by the stretcher latency: a key-locked deck sounds on its reported position.
     this.keyLock.onLatencyChange = () => this.audioPlayer?.setReadAhead(this.keyLock.latencySec());
-    this.keyLock.output.connect(this.deckGain);
+    // Rendered module audio is the engine's raw (Amiga hard-panned) mix; separate it here, like the tracker view.
+    this.renderSeparation = new StereoSeparationNode();
+    this.renderSeparation.outputTone.connect(this.deckGain);
+    this.keyLock.output.connect(this.renderSeparation.inputTone);
     // The store owns the setting (default on); the engine follows it from the first frame.
     this.keyLockEnabled = useDJStore.getState().decks[this.id]?.keyLockEnabled ?? false;
     this.syncKeyLockInsert();
@@ -628,6 +636,7 @@ export class DeckEngine {
     this.replayer.setStereoSeparation(settings.stereoSeparation);
     this.replayer.setStereoSeparationMode(settings.stereoSeparationMode);
     this.replayer.setModplugSeparation(settings.modplugSeparation);
+    this.renderSeparation.setSeparation(resolvePremixedSeparation(settings));
 
     // Apply Furnace compat flags to the dispatch engine (if this is a .fur song)
     if (song.compatFlags && Object.keys(song.compatFlags).length > 0) {
@@ -2404,6 +2413,7 @@ export class DeckEngine {
   /** Forget the held song: the track now on the deck has none. */
   clearLoadedSong(): void {
     this._loadedSong = null;
+    this.renderSeparation.setSeparation(100); // plain audio file: play as mixed
   }
 
   /**
@@ -2563,6 +2573,7 @@ export class DeckEngine {
     this.unsubscribeChannelMask?.();
     this.unsubscribeChannelMask = null;
     this.channelMute.dispose();
+    this.renderSeparation.dispose();
     this.unregisterOutputOverrides();
     this.restoreNativeRouting();
     this.scratchPlayback.dispose();

@@ -25,3 +25,18 @@ export function resolvePt2NodeSeparation(
   // driving the node too would double-narrow.
   return 100;
 }
+
+/**
+ * The 0-200 separation for an already-mixed stereo signal (libopenmpt output, a
+ * DJ deck's rendered module WAV), from the user's settings: PT2 mode doubles the
+ * 0-100 slider, ModPlug mode is 0-200 already.
+ */
+export function resolvePremixedSeparation(settings: {
+  stereoSeparationMode: 'pt2' | 'modplug';
+  stereoSeparation: number;
+  modplugSeparation: number;
+}): number {
+  return settings.stereoSeparationMode === 'pt2'
+    ? settings.stereoSeparation * 2
+    : settings.modplugSeparation;
+}

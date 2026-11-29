@@ -13,6 +13,7 @@ import { getDevilboxAudioContext } from '@utils/audio-context';
 import type { PlaybackCoordinator } from '@engine/PlaybackCoordinator';
 import type { TrackerSong } from '@engine/TrackerReplayer';
 import { useSettingsStore } from '@stores/useSettingsStore';
+import { resolvePremixedSeparation } from '@engine/stereoSeparationPolicy';
 import { useOscilloscopeStore } from '@stores/useOscilloscopeStore';
 import { registerDubOutputBase } from '../tone/dubOutputBase';
 import { ChannelMeterFeed } from '../tone/channelMeterFeed';
@@ -668,11 +669,7 @@ export class LibopenmptEngine {
 
     // Apply current stereo separation setting from the settings store.
     {
-      const settings = useSettingsStore.getState();
-      const sep = settings.stereoSeparationMode === 'pt2'
-        ? settings.stereoSeparation * 2  // PT2 0-100 → libopenmpt 0-200
-        : settings.modplugSeparation;     // ModPlug already 0-200
-      this.setStereoSeparation(sep);
+      this.setStereoSeparation(resolvePremixedSeparation(useSettingsStore.getState()));
     }
 
     // Position subscription. The worklet posts position updates ~344 times/sec

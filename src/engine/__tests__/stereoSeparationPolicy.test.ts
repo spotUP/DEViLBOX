@@ -13,7 +13,7 @@
  * term and the native case returns identity (100) instead of the scaled value.
  */
 import { describe, it, expect } from 'vitest';
-import { resolvePt2NodeSeparation } from '../stereoSeparationPolicy';
+import { resolvePt2NodeSeparation, resolvePremixedSeparation } from '../stereoSeparationPolicy';
 
 describe('resolvePt2NodeSeparation (PT2 post-mix node value)', () => {
   it('drives the node for a direct-routed native engine (SunTronic) — was the bug', () => {
@@ -37,5 +37,17 @@ describe('resolvePt2NodeSeparation (PT2 post-mix node value)', () => {
     expect(resolvePt2NodeSeparation(25, false, 0)).toBe(100);
     expect(resolvePt2NodeSeparation(0, false, 0)).toBe(100);
     expect(resolvePt2NodeSeparation(100, false, 0)).toBe(100);
+  });
+});
+
+// DJ decks play the render's raw Amiga LRRL mix (owner: "the dj mixer outputs amiga
+// stereo that is not nice"); DeckEngine narrows it with this value, like the tracker view.
+describe('resolvePremixedSeparation — a rendered module on a DJ deck', () => {
+  it('uses the ModPlug value as-is (default 50 = rich mono, not hard LRRL)', () => {
+    expect(resolvePremixedSeparation({ stereoSeparationMode: 'modplug', stereoSeparation: 25, modplugSeparation: 50 })).toBe(50);
+  });
+  it('doubles the PT2 slider onto the 0-200 node scale', () => {
+    expect(resolvePremixedSeparation({ stereoSeparationMode: 'pt2', stereoSeparation: 25, modplugSeparation: 50 })).toBe(50);
+    expect(resolvePremixedSeparation({ stereoSeparationMode: 'pt2', stereoSeparation: 100, modplugSeparation: 50 })).toBe(200);
   });
 });
