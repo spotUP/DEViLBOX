@@ -1221,6 +1221,7 @@ class UADEProcessor extends AudioWorkletProcessor {
           bpm: scanResult.bpm,
           speed: scanResult.speed,
           firstTick: scanResult.firstTick ?? 0,
+          loopRows: scanResult.loopRows ?? 0,
           warnings: scanResult.warnings || [],
         };
       }
@@ -1748,7 +1749,8 @@ class UADEProcessor extends AudioWorkletProcessor {
     const LOOP_WINDOW = 16;
     const LOOP_MIN_ROWS = 128; // Don't check until at least 2 patterns of data
     const _fpHistory = []; // Per-row fingerprint strings
-    const _seenWindows = new Set(); // Registered window keys
+    const _seenWindows = new Map(); // Registered window key -> row count when it ended
+    let loopRows = 0; // Rows of the loop the scan stopped on: the grid's last loopRows rows repeat from its end
 
     for (let i = 0; i < tickSnapshots.length && rows.length < MAX_ROWS; i++) {
       const tick = tickSnapshots[i];
@@ -1794,11 +1796,12 @@ class UADEProcessor extends AudioWorkletProcessor {
           if (_fpHistory.length > LOOP_MIN_ROWS && _seenWindows.has(_windowKey)) {
             // Detected a loop: this exact sequence of rows was seen before — stop scanning
             stoppedBy = 'loop';
+            loopRows = _fpHistory.length - _seenWindows.get(_windowKey);
             break;
           }
           // Register the window ending one row earlier to avoid same-position false positives
           if (_fpHistory.length > LOOP_WINDOW) {
-            _seenWindows.add(_fpHistory.slice(-LOOP_WINDOW - 1, -1).join('\n'));
+            _seenWindows.set(_fpHistory.slice(-LOOP_WINDOW - 1, -1).join('\n'), _fpHistory.length - 1);
           }
         }
       }
@@ -1832,6 +1835,7 @@ class UADEProcessor extends AudioWorkletProcessor {
       bpm: detectedBPM,
       speed: detectedSpeed,
       firstTick: firstCiaATick,
+      loopRows,
       warnings,
       isEnhanced: true,
     };
@@ -2112,6 +2116,7 @@ class UADEProcessor extends AudioWorkletProcessor {
           bpm: scanResult.bpm,
           speed: scanResult.speed,
           firstTick: scanResult.firstTick ?? 0,
+          loopRows: scanResult.loopRows ?? 0,
           warnings: scanResult.warnings || [],
         },
       });

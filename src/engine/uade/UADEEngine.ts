@@ -71,6 +71,7 @@ export interface UADEEnhancedScanData {
   bpm: number;          // Detected BPM
   speed: number;        // Detected speed (CIA ticks per row)
   firstTick: number;    // CIA tick of the first row (offset for position calculation)
+  loopRows?: number;    // Rows of the loop the scan stopped on (0: it stopped for another reason)
   warnings?: string[];  // Degradation notices (e.g. VBlank fallback, no PCM extracted)
 }
 
@@ -929,7 +930,7 @@ export class UADEEngine extends WASMSingletonBase implements IsolationCapableEng
       const scannedFirstTick = song.uadeFirstTick;
       /** Anchor: the scan's, or the first real tick this playback reports. */
       let firstTick = scannedFirstTick ?? null;
-      const grid: TickGrid = { speed, songPositions: song.songPositions, patternLengths: song.patterns.map(p => p.length) };
+      const grid: TickGrid = { speed, songPositions: song.songPositions, patternLengths: song.patterns.map(p => p.length), loopRows: song.uadeLoopRows };
       let lastRow = -1;
       let lastPosition = -1;
       // A grid the parser decoded from the module counts the player's own

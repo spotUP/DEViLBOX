@@ -597,6 +597,8 @@ export interface TrackerSong {
    *  During playback, row = floor((tickCount - uadeFirstTick) / initialSpeed). */
   uadeFirstTick?: number;
 
+  /** Rows of the loop the UADE scan stopped on: playback past the grid's end repeats its last uadeLoopRows rows. */
+  uadeLoopRows?: number;
   /** The grid was decoded from the module by its parser: each row is `initialSpeed`
    *  player interrupts and row 0 plays on the first one. UADE's player-tick count
    *  (CIA-A Timer B) then drives the playhead (playerTickGridPosition). Set only by

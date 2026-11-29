@@ -21,6 +21,11 @@ export interface TickGrid {
    * there, as the player loops its song (song.restartPosition).
    */
   loopFrom?: number;
+  /**
+   * Rows of the loop a UADE scan stopped on (song.uadeLoopRows): the engine
+   * plays on past the scanned grid, repeating its last loopRows rows.
+   */
+  loopRows?: number;
   /** The tick count at which row 0 plays (default 0). */
   firstTick?: number;
   /**
@@ -40,6 +45,12 @@ export function tickGridPosition(ticks: number, grid: TickGrid): GridPosition {
   let t = Math.max(0, ticks - (grid.firstTick ?? 0));
   if (grid.passTicks && grid.passTicks > 0) t %= grid.passTicks;
   let remaining = Math.floor(t / Math.max(1, grid.speed || 1));
+  const loopRows = grid.loopRows ?? 0;
+  if (loopRows > 0) {
+    let total = 0;
+    for (let pos = 0; pos < order.length; pos++) total += lenAt(pos);
+    if (loopRows <= total && remaining >= total) remaining = total - loopRows + (remaining - total) % loopRows;
+  }
   for (let pos = 0; pos < order.length; pos++) {
     const len = lenAt(pos);
     if (remaining < len) return { songPos: pos, row: remaining };
@@ -50,9 +61,9 @@ export function tickGridPosition(ticks: number, grid: TickGrid): GridPosition {
   if (loopFrom === undefined || loopFrom < 0 || loopFrom > last) {
     return { songPos: last, row: lenAt(last) - 1 };
   }
-  let loopRows = 0;
-  for (let pos = loopFrom; pos <= last; pos++) loopRows += lenAt(pos);
-  remaining %= loopRows;
+  let passRows = 0;
+  for (let pos = loopFrom; pos <= last; pos++) passRows += lenAt(pos);
+  remaining %= passRows;
   for (let pos = loopFrom; pos <= last; pos++) {
     const len = lenAt(pos);
     if (remaining < len) return { songPos: pos, row: remaining };

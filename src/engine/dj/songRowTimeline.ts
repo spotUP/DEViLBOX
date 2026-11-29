@@ -23,6 +23,8 @@ export interface SongRowTimeline {
   pattPos: Int32Array;
   /** End of the last played row, ms. */
   endMs: number;
+  /** Start of the rows the audio repeats past endMs (TrackerSong.uadeLoopRows), ms; undefined: the last row holds. */
+  loopStartMs?: number;
 }
 
 export const EMPTY_ROW_TIMELINE: SongRowTimeline = {
@@ -44,13 +46,19 @@ export function songRowTimeline(song: TrackerSong): SongRowTimeline {
       k++;
     });
   });
-  return { timesMs, songPos, pattPos, endMs: (positions[positions.length - 1]?.end ?? 0) * 1000 };
+  const endMs = (positions[positions.length - 1]?.end ?? 0) * 1000;
+  const loopRows = song.uadeLoopRows ?? 0;
+  const loopStartMs = loopRows > 0 && loopRows <= n ? timesMs[n - loopRows] : undefined;
+  return { timesMs, songPos, pattPos, endMs, loopStartMs };
 }
 
-/** Index of the played row sounding at `ms` (the last row past the end), or -1 for an empty timeline. */
+/** Index of the played row sounding at `ms` (past the end: the looped row, or the last row of a song with no known loop), or -1 for an empty timeline. */
 function rowIndexAt(tl: SongRowTimeline, ms: number): number {
   const n = tl.timesMs.length;
   if (n === 0) return -1;
+  if (tl.loopStartMs !== undefined && ms >= tl.endMs && tl.endMs > tl.loopStartMs) {
+    ms = tl.loopStartMs + (ms - tl.endMs) % (tl.endMs - tl.loopStartMs);
+  }
   let lo = 0, hi = n - 1;
   while (lo < hi) {
     const mid = (lo + hi + 1) >> 1;

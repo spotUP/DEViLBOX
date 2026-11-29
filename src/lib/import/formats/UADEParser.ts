@@ -1913,6 +1913,7 @@ function buildEnhancedSong(
     initialSpeed: enhanced.speed || 6,
     initialBPM: enhanced.bpm || 125,
     uadeFirstTick: enhanced.firstTick ?? 0,
+    uadeLoopRows: enhanced.loopRows || undefined,
   };
 }
 
