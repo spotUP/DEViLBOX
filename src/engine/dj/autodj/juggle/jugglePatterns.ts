@@ -390,8 +390,13 @@ export function escalatingJuggle(p: PatternParams): DJJugglePattern {
  * shortest trade: 4 bars is SAFE's 8/4-bar phrase trading, 2 bars MUSICAL's
  * tight phrase trading, 1 bar PERFORMER's bar trading (section 41's own
  * example: 4 4, 2 2, 1 1 1 1).
+ *
+ * `short` walks (AUTODJ-JUGGLE-NEVER, owner 2026-11-29 "Shorter juggle walk")
+ * are 4 or 8 bars of trades, for chip tunes too short for any full ladder
+ * (a 16 s track holds 8 bars). Same rung rule, same phrase checks; the planner
+ * tries them only after every full ladder (ladderCandidates).
  */
-export const LADDER_SHAPES: ReadonlyArray<{ bars: readonly number[]; minRung: 1 | 2 | 4 }> = [
+export const LADDER_SHAPES: ReadonlyArray<{ bars: readonly number[]; minRung: 1 | 2 | 4; short?: true }> = [
   { bars: [4, 2, 1, 1], minRung: 1 },
   { bars: [8, 4, 2, 1, 1], minRung: 1 },
   { bars: [4, 2, 2], minRung: 2 },
@@ -399,6 +404,10 @@ export const LADDER_SHAPES: ReadonlyArray<{ bars: readonly number[]; minRung: 1 
   { bars: [4, 4], minRung: 4 },
   { bars: [8, 4, 4], minRung: 4 },
   { bars: [8, 8], minRung: 4 },
+  { bars: [2, 2], minRung: 2, short: true },
+  { bars: [1, 1], minRung: 1, short: true },
+  { bars: [2], minRung: 2, short: true },
+  { bars: [4], minRung: 4, short: true },
 ];
 
 /**

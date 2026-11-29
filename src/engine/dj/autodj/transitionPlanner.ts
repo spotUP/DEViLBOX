@@ -243,10 +243,11 @@ export function ladderCandidates(minRung: number, recent: readonly DJJuggleHisto
     .map((shape, idx) => {
       const key = shape.bars.join('-');
       const q = quality(key);
-      return { bars: [...shape.bars], minRung: shape.minRung, used: used.has(key), poor: q !== null && q < POOR_LADDER_QUALITY, q: q ?? 0.5, tie: hash(seed, 31 + idx) };
+      return { bars: [...shape.bars], minRung: shape.minRung, short: !!shape.short, len: shape.bars.reduce((x, y) => x + y, 0), used: used.has(key), poor: q !== null && q < POOR_LADDER_QUALITY, q: q ?? 0.5, tie: hash(seed, 31 + idx) };
     })
     .filter((x) => x.minRung >= minRung)
-    .sort((a, b) => Number(a.used) - Number(b.used) || Number(a.poor) - Number(b.poor) || a.minRung - b.minRung || b.q - a.q || a.tie - b.tie)
+    // Short walks only when no full ladder fits (chooseLadder takes the first that fits), the longest first.
+    .sort((a, b) => Number(a.short) - Number(b.short) || (a.short ? b.len - a.len : 0) || Number(a.used) - Number(b.used) || Number(a.poor) - Number(b.poor) || a.minRung - b.minRung || b.q - a.q || a.tie - b.tie)
     .map((x) => x.bars);
 }
 

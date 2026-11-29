@@ -247,7 +247,9 @@ describe('the ladder varies its shape (owner plan sections 21, 29)', () => {
     const all = ladderCandidates(1, [], 1);
     expect(Math.min(...all[0])).toBe(1);
     const used = ladderCandidates(1, [history([4, 2, 1, 1]), history([8, 4, 2, 1, 1])], 1);
-    expect(used.slice(-2).map((l) => l.join('-')).sort()).toEqual(['4-2-1-1', '8-4-2-1-1']);
+    // Full ladders (8+ bars a side): the short walks always come after them.
+    expect(used.filter((l) => l.reduce((x, y) => x + y, 0) >= 8).slice(-2).map((l) => l.join('-')).sort()).toEqual(['4-2-1-1', '8-4-2-1-1']);
+    expect(used.slice(-3).every((l) => l.reduce((x, y) => x + y, 0) < 8)).toBe(true);
     expect(ladderCandidates(4).every((l) => Math.min(...l) >= 4)).toBe(true);
   });
 
