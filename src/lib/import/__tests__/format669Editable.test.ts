@@ -83,3 +83,27 @@ describe('Composer 669 is editable', () => {
     expect(two.data[at] >> 2).toBe((raw[at] >> 2) + 2);
   });
 });
+
+// Synthetic (owner-approved 2026-11-27: no real .669 in the repo uses command 6): a command 6 on channel 1 is sticky onto the
+// empty row below it; a note typed on that row must leave its stored effect byte 0xFF, not write the shown 6x explicitly.
+describe('Composer 669 sticky command 6 (synthetic)', () => {
+  it('a note edit on a row showing a sticky command 6 keeps the stored effect byte 0xFF', async () => {
+    const base = await load();
+    const r = 10;
+    const c = 1;
+    const at6 = getCellFileOffset(base.uadePatternLayout!, 0, r, c);
+    const atSticky = getCellFileOffset(base.uadePatternLayout!, 0, r + 1, c);
+    const mod = raw.slice();
+    mod.set([0x60, 0x0F, 0x60], at6); // note, instrument 1, volume 15, command 6 param 0
+    mod.set([0xFF, 0x00, 0xFF], atSticky); // empty row: the command 6 above shows here
+    const song = await parse669File(mod.slice().buffer as ArrayBuffer, NAME);
+    const shown = song.patterns[0].channels[c].rows[r + 1];
+    expect([shown.effTyp, shown.eff], 'the sticky command 6 shows on the empty row').toEqual([0x0E, 0x04]);
+    setGridBaseline(baselineOf(song.patterns));
+    song.patterns[0].channels[c].rows[r + 1] = { ...shown, note: 49, instrument: 1 };
+    const res = await exportFormat669(song);
+    expect(res.warnings).toEqual([]);
+    expect(res.data[atSticky], 'the note was written').not.toBe(0xFF);
+    expect(res.data[atSticky + 2], 'the sticky effect stays implicit').toBe(0xFF);
+  });
+});

@@ -66,12 +66,15 @@ export function decode669Bytes(bytes: Uint8Array): TrackerCell {
 /**
  * Write an edited grid cell over its stored bytes: only the fields the edit changed are re-encoded (note, 6-bit instrument,
  * 4-bit volume, effect); everything else keeps its stored byte. The grid's injected speed/break effects on channel 0 are not
- * in the cell, so they never overwrite the stored effect byte.
+ * in the cell, so they never overwrite the stored effect byte. `shownEffect` is the effect byte the grid shows at a cell whose
+ * stored byte2 is 0xFF (a sticky command 6 from an earlier row): the edit's effect is compared with it, so an unchanged sticky
+ * effect stays implicit.
  */
-export function encode669Edit(cell: TrackerCell, stored?: Uint8Array, channel?: number): Uint8Array {
+export function encode669Edit(cell: TrackerCell, stored?: Uint8Array, channel?: number, shownEffect?: number): Uint8Array {
   if (!stored) return encode669Cell(cell);
   const out = stored.slice(0, 3);
   const was = decode669Bytes(stored);
+  if (shownEffect !== undefined && stored[2] === 0xFF) Object.assign(was, map669Effect(shownEffect >> 4, shownEffect & 0x0F));
   const note = cell.note ?? 0;
   const volume = cell.volume ?? 0;
   const nibble = (vol: number): number => Math.min(15, Math.round((vol * 15) / 64));
@@ -259,6 +262,10 @@ export async function parse669File(
   }
 
   const patternDataBase = HEADER_SIZE + numSamples * SAMPLE_HDR_SIZE;
+  // File offset -> the sticky effect byte the grid shows at a cell whose stored byte2 is 0xFF. Sticky state resets per file
+  // pattern, so the offset is a valid key. shortcut: built at load, not rebuilt after an edit moves a command 6; rebuild from the
+  // live module if editing command 6 rows becomes common.
+  const stickyShown = new Map<number, number>();
 
   function buildPattern(
     patIdx:   number,
@@ -304,6 +311,7 @@ export async function parse669File(
         let eff    = 0;
 
         if (channelEffect[ch] !== 0xFF) {
+          if (effParam === 0xFF) stickyShown.set(cellBase, channelEffect[ch]);
           const command = channelEffect[ch] >> 4;
           const param   = channelEffect[ch] & 0x0F;
           const mapped  = map669Effect(command, param);
@@ -431,6 +439,11 @@ export async function parse669File(
 
   const effectiveRestart = restartPos < rawOrders.length ? restartPos : 0;
 
+  const cellFileOffset = (pattern: number, row: number, channel: number): number => {
+    const filePattern = rawOrders[pattern];
+    return filePattern === undefined ? -1 : patternDataBase + filePattern * PATTERN_SIZE + (row * NUM_CHANNELS + channel) * BYTES_PER_CELL;
+  };
+
   const uadePatternLayout: UADEPatternLayout = {
     formatId: 'format669',
     patternDataFileOffset: patternDataBase,
@@ -439,16 +452,14 @@ export async function parse669File(
     numChannels: NUM_CHANNELS,
     numPatterns,
     moduleSize: buffer.byteLength,
-    encodeCell: encode669Edit,
+    encodeCell: (cell, stored, channel, pattern, row) => encode669Edit(cell, stored, channel,
+      pattern === undefined || row === undefined || channel === undefined ? undefined : stickyShown.get(cellFileOffset(pattern, row, channel))),
     decodeCell: decode669Bytes,
     encodeOverStored: true,
     // One file pattern plays at several song positions; speed and pattern break are injected per position on channel 0.
     propagateSharedCells: true,
     positionBoundFields: (_row, channel) => (channel === 0 ? ['effTyp', 'eff'] : []),
-    getCellFileOffset: (pattern, row, channel) => {
-      const filePattern = rawOrders[pattern];
-      return filePattern === undefined ? -1 : patternDataBase + filePattern * PATTERN_SIZE + (row * NUM_CHANNELS + channel) * BYTES_PER_CELL;
-    },
+    getCellFileOffset: cellFileOffset,
   };
 
   return {
