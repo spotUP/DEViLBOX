@@ -1,7 +1,7 @@
 diff --color -ruN a/include/nuade/players/medley.h b/include/nuade/players/medley.h
---- a/include/nuade/players/medley.h	2026-11-13 14:28:05
-+++ b/include/nuade/players/medley.h	2026-11-13 14:28:09
-@@ -213,6 +213,16 @@
+--- a/include/nuade/players/medley.h	2026-11-27 11:27:54
++++ b/include/nuade/players/medley.h	2026-11-27 11:27:54
+@@ -220,6 +220,16 @@
  // The player's state behind a song it opened; 0 when the song is another player's.
  MdlPlayer* mdl_from_nuade(NuadeSong* song);
  
@@ -19,11 +19,11 @@ diff --color -ruN a/include/nuade/players/medley.h b/include/nuade/players/medle
  }
  #endif
 diff --color -ruN a/players/medley/medley.c b/players/medley/medley.c
---- a/players/medley/medley.c	2026-11-13 14:28:04
-+++ b/players/medley/medley.c	2026-11-13 14:28:09
-@@ -758,3 +758,51 @@
-     return (MdlVoiceState) { .note = v->shown_note,
-                              .instrument = v->instrument_number != 0 ? v->instrument_number - 1 : -1 };
+--- a/players/medley/medley.c	2026-11-27 11:27:54
++++ b/players/medley/medley.c	2026-11-27 11:27:54
+@@ -788,3 +788,51 @@
+     module->unmapped = was_unmapped;
+     return found;
  }
 +
 +// ---- Keyboard voice (DEViLBOX, nuade-wasm/patches/0002) ----

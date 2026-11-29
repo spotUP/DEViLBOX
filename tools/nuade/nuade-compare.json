@@ -1,7 +1,7 @@
 {
  "version": 1,
  "instrument": {
-  "wasm": "a8d7a0d46ba1",
+  "wasm": "7722143267ac",
   "known_good": {
    "song": "public/data/songs/bp-soundmon-3/antidust.bp3",
    "correlation": 0.9739032057230175,
@@ -4078,41 +4078,6 @@
    "ms": 264
   },
   {
-   "correlation": 0.9970935632696294,
-   "lagMs": -20,
-   "windowSecs": 30,
-   "uadeEndAt": -1,
-   "nuadeEndAt": -1,
-   "peak": 0.64862060546875,
-   "rms": 0.10611213650778428,
-   "voices": 4,
-   "player": "mmdc",
-   "uadeRms": 0.10324845703039388,
-   "swapMs": 127.39158299999986,
-   "format": "mmdc",
-   "song": "public/data/songs/octamed-mmdc/captain planet and the planeteers - title.mmdc",
-   "songPass": true,
-   "sha": "261a34af8e0d0a5752ff9f1b",
-   "ms": 455
-  },
-  {
-   "correlation": 0.9826562541040275,
-   "lagMs": -20,
-   "windowSecs": 3.16,
-   "uadeEndAt": 3.6693333333333333,
-   "nuadeEndAt": 3.6650833333333335,
-   "peak": 0.30169677734375,
-   "rms": 0.07392366172036774,
-   "voices": 4,
-   "player": "mmdc",
-   "uadeRms": 0.07324444686360856,
-   "format": "mmdc",
-   "song": "public/data/songs/octamed-mmdc/knightmare - ingame 3.mmdc",
-   "songPass": true,
-   "sha": "9b09649cf1080a5752ff9f1b",
-   "ms": 57
-  },
-  {
    "own": 0.9128485402178074,
    "correlation": 0.9739032057230175,
    "lagMs": -20,
@@ -4166,6 +4131,41 @@
    "songPass": true,
    "sha": "ee5a17088d58a8d7a0d46ba102c8c4919e029fddf3607b6f",
    "ms": 561
+  },
+  {
+   "correlation": 0.9970935632696294,
+   "lagMs": -20,
+   "windowSecs": 30,
+   "uadeEndAt": -1,
+   "nuadeEndAt": -1,
+   "peak": 0.64862060546875,
+   "rms": 0.10611213650778428,
+   "voices": 4,
+   "player": "mmdc",
+   "uadeRms": 0.10324845703039388,
+   "swapMs": 138.20741699999962,
+   "format": "mmdc",
+   "song": "public/data/songs/octamed-mmdc/captain planet and the planeteers - title.mmdc",
+   "songPass": true,
+   "sha": "261a34af8e0d7722143267ac",
+   "ms": 446
+  },
+  {
+   "correlation": 0.9826562541040275,
+   "lagMs": -20,
+   "windowSecs": 3.16,
+   "uadeEndAt": 3.6693333333333333,
+   "nuadeEndAt": 3.6650833333333335,
+   "peak": 0.30169677734375,
+   "rms": 0.07392366172036774,
+   "voices": 4,
+   "player": "mmdc",
+   "uadeRms": 0.07324444686360856,
+   "format": "mmdc",
+   "song": "public/data/songs/octamed-mmdc/knightmare - ingame 3.mmdc",
+   "songPass": true,
+   "sha": "9b09649cf1087722143267ac",
+   "ms": 53
   }
  ]
 }
