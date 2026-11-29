@@ -18,6 +18,8 @@ import { supportsChannelIsolation } from '@engine/tone/ChannelRoutedEffects';
 import { useNotificationStore } from '@/stores/useNotificationStore';
 import { useMixerStore } from '@/stores/useMixerStore';
 import { PerformanceMonitor } from './PerformanceMonitor';
+import { DubSchoolPanel } from './DubSchoolPanel';
+import { Button } from '@/components/ui/Button';
 
 // ─── Driver Badge ────────────────────────────────────────────────────────────
 
@@ -58,6 +60,7 @@ export const AutoDubPanel: React.FC<AutoDubPanelProps> = ({ busEnabled, open: op
   // the panel manages its own open state and renders its own trigger button.
   const selfContained = openProp === undefined;
   const [selfOpen, setSelfOpen] = useState(false);
+  const [schoolOpen, setSchoolOpen] = useState(false);
   const selfBtnRef = useRef<HTMLButtonElement | null>(null);
   const open = selfContained ? selfOpen : openProp!;
   const effectiveOnClose = selfContained ? () => setSelfOpen(false) : onClose!;
@@ -297,9 +300,17 @@ export const AutoDubPanel: React.FC<AutoDubPanelProps> = ({ busEnabled, open: op
           only — a monitor with controls becomes a second surface that
           disagrees with the first. */}
       <PerformanceMonitor />
+
+      {/* T24: the lesson panel stays open after this popover closes. */}
+      <div className="border-t border-dark-border pt-2 mt-2 flex items-center justify-between">
+        <span className="text-text-muted text-xs">Learn a persona</span>
+        <Button size="sm" onClick={() => { setSchoolOpen(true); effectiveOnClose(); }}>Dub School</Button>
+      </div>
     </div>,
     document.body
   ) : null;
+
+  const school = schoolOpen ? <DubSchoolPanel onClose={() => setSchoolOpen(false)} /> : null;
 
   // Self-contained mode (DJView): render own trigger button + settings panel
   if (selfContained) {
@@ -319,10 +330,11 @@ export const AutoDubPanel: React.FC<AutoDubPanelProps> = ({ busEnabled, open: op
           {`Auto Dub${enabled ? ' ON' : ''}`}
         </button>
         {settingsPanel}
+        {school}
       </>
     );
   }
 
   // Controlled mode (DubDeckStrip): just the portal panel
-  return settingsPanel;
+  return <>{settingsPanel}{school}</>;
 };
