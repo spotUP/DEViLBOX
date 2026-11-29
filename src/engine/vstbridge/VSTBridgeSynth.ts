@@ -43,6 +43,7 @@ export class VSTBridgeSynth implements DevilboxSynth {
   private _pendingNotes: Array<{ note: number; velocity: number }> = [];
   private _initialConfig: InstrumentConfig | undefined;
   private _currentMidiNote: number = 69;
+  private _disposed = false;
 
   constructor(descriptor: VSTBridgeDescriptor, config?: InstrumentConfig) {
     this._descriptor = descriptor;
@@ -88,6 +89,8 @@ export class VSTBridgeSynth implements DevilboxSynth {
 
       // Load worklet + fetch WASM
       const { wasmBinary, jsCode } = await ensureVSTBridgeLoaded(rawContext, this._descriptor);
+      // Disposed while loading: building the node now would leave it (and its keepalive) wired forever.
+      if (this._disposed) return;
       console.log(`[VSTBridgeSynth] ${this._descriptor.id}: WASM loaded (${wasmBinary.byteLength} bytes, JS ${jsCode.length} chars)`);
 
       // Create worklet node
@@ -354,6 +357,7 @@ export class VSTBridgeSynth implements DevilboxSynth {
   }
 
   dispose(): void {
+    this._disposed = true;
     this._worklet?.port.postMessage({ type: 'allNotesOff' });
     this._worklet?.port.postMessage({ type: 'dispose' });
     this._worklet?.disconnect();

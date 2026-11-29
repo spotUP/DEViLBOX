@@ -137,6 +137,7 @@ export class FurnaceChipEngine {
           const currentNative = getNativeContext(currentCtx);
           if (globalInstance.nativeContext !== currentNative) {
             console.log('[FurnaceChipEngine] AudioContext changed, invalidating instance');
+            globalInstance.releaseNodes();
             FurnaceChipEngine.instance = null;
             delete (globalThis as unknown as Record<string, unknown>)[GLOBAL_KEY];
           } else {
@@ -155,6 +156,14 @@ export class FurnaceChipEngine {
       (globalThis as unknown as Record<string, unknown>)[GLOBAL_KEY] = FurnaceChipEngine.instance;
     }
     return FurnaceChipEngine.instance;
+  }
+
+  /** Unwire the worklet (and with it the keepalive) and output gain of an instance being replaced. */
+  private releaseNodes(): void {
+    try { this.workletNode?.disconnect(); } catch { /* context already closed */ }
+    try { this.outputGain?.disconnect(); } catch { /* context already closed */ }
+    this.workletNode = null;
+    this.outputGain = null;
   }
 
   /**
