@@ -325,6 +325,9 @@ typedef struct QcModule {
 
     // Position visit tracking
     uint8_t visited[256];
+
+    // Keyboard preview: qc_note_on holds the song clock so only the preview voice sounds
+    bool preview;
 } QcModule;
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -1236,7 +1239,7 @@ size_t qc_render(QcModule* module, float* interleaved_stereo, size_t frames) {
 
         if (module->tick_accumulator >= module->ticks_per_frame) {
             module->tick_accumulator -= module->ticks_per_frame;
-            qc_play_tick(module);
+            if (!module->preview) qc_play_tick(module);
         }
 
         float left = 0.0f, right = 0.0f;
@@ -1306,7 +1309,7 @@ size_t qc_render_multi(QcModule* module, float* ch0, float* ch1, float* ch2, flo
 
         if (module->tick_accumulator >= module->ticks_per_frame) {
             module->tick_accumulator -= module->ticks_per_frame;
-            qc_play_tick(module);
+            if (!module->preview) qc_play_tick(module);
         }
 
         for (int ch = 0; ch < 4; ch++) {
@@ -1461,6 +1464,31 @@ bool qc_has_ended(const QcModule* module) {
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // Edit API
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// Keyboard preview: one note of one instrument on voice 0, through the
+// replayer's own qc_play_note. The caller passes the Amiga period it wants
+// (TS: noteToPeriod); the note index is the nearest entry of the replayer's
+// own finetune-0 table, so the sample's finetune applies as in the song.
+void qc_note_on(QcModule* module, int instrument, int period, int velocity) {
+    if (!module || instrument < 0 || instrument >= module->number_of_samples || period <= 0) return;
+    int note = 0, best = 1 << 30;
+    for (int i = 0; i < 36; i++) {
+        int d = abs((int)qc_periods[0][i] - period);
+        if (d < best) { best = d; note = i; }
+    }
+    QcTrackLine tl = { (uint8_t)(instrument + 1), (int8_t)note, (QcEffect)0, 0 };
+    module->preview = true;
+    QcChannelInfo* ci = &module->channel_info[0];
+    QcMixChannel* ch = &module->channels[0];
+    qc_play_note(module, ci, ch, &tl);
+    if (velocity >= 0 && velocity < 64) qc_ch_set_amiga_volume(ch, (uint16_t)(ci->volume * velocity / 64));
+}
+
+void qc_note_off(QcModule* module) {
+    if (!module) return;
+    qc_ch_mute(&module->channels[0]);
+    module->preview = false;
+}
 
 int qc_get_instrument_count(const QcModule* module) {
     return module ? (int)module->number_of_samples : 0;

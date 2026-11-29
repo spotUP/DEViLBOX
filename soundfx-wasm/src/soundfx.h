@@ -32,6 +32,8 @@ int sfx_get_speed(const SfxModule* module);
 int sfx_get_tick(const SfxModule* module);
 void sfx_get_channel_levels(SfxModule* module, float* out4);
 void sfx_get_note_start_counts(const SfxModule* module, uint32_t* out, int n);
+void sfx_note_on(SfxModule* module, int instrument, int period, int velocity);
+void sfx_note_off(SfxModule* module);
 
 // Edit API
 int sfx_get_instrument_count(const SfxModule* module);

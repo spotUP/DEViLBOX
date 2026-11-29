@@ -42,6 +42,8 @@ float qc_get_instrument_param(const QcModule* module, int inst, const char* para
 void qc_set_instrument_param(QcModule* module, int inst, const char* param, float value);
 
 size_t qc_export(const QcModule* module, uint8_t* out, size_t max_size);
+void qc_note_on(QcModule* module, int instrument, int period, int velocity);
+void qc_note_off(QcModule* module);
 
 
 #ifdef __cplusplus

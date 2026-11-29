@@ -5,6 +5,7 @@
 
 import { applyMainOutputDevice } from './audio/mainOutputDevice';
 import { AnalyserHolds } from '@/lib/audio/analyserHolds';
+import { WholeSongKeyboardSynth, hasWholeSongKeyboard } from './wholeSongKeyboard/WholeSongKeyboardSynth';
 import { isWholeSongSynth } from './wholeSongSynths';
 import { installWorkletProfiler, installNodeCensus } from './audio/workletProfiler';
 import { installIdleGate } from './audio/idleGate';
@@ -2124,7 +2125,7 @@ export class ToneEngine {
           if (typeof fpPtr === 'number' && fpPtr > 0) {
             (cached as any).set('instrumentPtr', fpPtr);
           }
-        } else if (cached && config.synthType === 'JamCrackerSynth') {
+        } else if (cached && (config.synthType === 'JamCrackerSynth' || hasWholeSongKeyboard(config.synthType))) {
           const jcIdx = typeof config.id === 'number' ? config.id - 1 : 0;
           (cached as any).set('instrumentIndex', jcIdx);
         }
@@ -2158,7 +2159,7 @@ export class ToneEngine {
     // Singleton WASM engine synths: FuturePlayer and JamCracker engines are singletons.
     // Reuse any existing instance of the same synthType (just update the instrument pointer/index).
     // This avoids creating disconnected synth instances that can't route audio.
-    if (config.synthType === 'FuturePlayerSynth' || config.synthType === 'JamCrackerSynth' || config.synthType === 'MaxTraxSynth' || config.synthType === 'PreTrackerSynth') {
+    if (config.synthType === 'FuturePlayerSynth' || config.synthType === 'JamCrackerSynth' || config.synthType === 'MaxTraxSynth' || config.synthType === 'PreTrackerSynth' || hasWholeSongKeyboard(config.synthType)) {
       for (const [existingKey, existingSynth] of this.instruments) {
         const storedType = this.instrumentSynthTypes.get(existingKey);
         if (storedType === config.synthType && existingSynth) {
@@ -2168,7 +2169,7 @@ export class ToneEngine {
             if (typeof fpPtr === 'number' && fpPtr > 0) {
               (existingSynth as any).set('instrumentPtr', fpPtr);
             }
-          } else if (config.synthType === 'JamCrackerSynth') {
+          } else if (config.synthType === 'JamCrackerSynth' || hasWholeSongKeyboard(config.synthType)) {
             const jcIdx = typeof config.id === 'number' ? config.id - 1 : 0;
             (existingSynth as any).set('instrumentIndex', jcIdx);
           }
@@ -2801,6 +2802,13 @@ export class ToneEngine {
         // missed AsapSynth, AyletSynth and PiyoPiyoSynth, and each raised the
         // blocking "Unsupported synth type" dialog that silenced the tab
         // (2026-10-05 broken-formats sweep). wholeSongSynths.ts is the list.
+        // Whole-song engines with a C note routine play the key on the engine itself.
+        if (hasWholeSongKeyboard(config.synthType)) {
+          const ws = new WholeSongKeyboardSynth(config.synthType!);
+          ws.set('instrumentIndex', typeof config.id === 'number' ? config.id - 1 : 0);
+          instrument = ws;
+          break;
+        }
         if (isWholeSongSynth(config.synthType)) {
           instrument = null;
           break;

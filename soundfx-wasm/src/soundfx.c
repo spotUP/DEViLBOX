@@ -174,6 +174,9 @@ struct SfxModule {
     // Visited positions for end detection
     uint32_t visited[SFX_MAX_VISITED];
 
+    // Keyboard preview: sfx_note_on holds the song clock so only the preview voice sounds
+    bool preview;
+
     // Mixer state
     float tick_accumulator;
     float ticks_per_frame;
@@ -727,7 +730,7 @@ size_t sfx_render(SfxModule* module, float* interleaved_stereo, size_t frames) {
 
         if (module->tick_accumulator >= module->ticks_per_frame) {
             module->tick_accumulator -= module->ticks_per_frame;
-            play_tick(module);
+            if (!module->preview) play_tick(module);
         }
 
         float left = 0.0f;
@@ -802,7 +805,7 @@ size_t sfx_render_multi(SfxModule* module, float* ch0, float* ch1, float* ch2, f
 
         if (module->tick_accumulator >= module->ticks_per_frame) {
             module->tick_accumulator -= module->ticks_per_frame;
-            play_tick(module);
+            if (!module->preview) play_tick(module);
         }
 
         for (int ch = 0; ch < 4; ch++) {
@@ -933,6 +936,25 @@ bool sfx_has_ended(const SfxModule* module) {
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // Edit API
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// Keyboard preview: one note of one instrument on voice 0, through the
+// replayer's own sfx_play_note. SoundFX cells hold the Amiga period itself,
+// so the caller's period (TS: noteToPeriod) goes into the cell unchanged.
+void sfx_note_on(SfxModule* module, int instrument, int period, int velocity) {
+    if (!module || instrument < 0 || instrument >= 31 || period <= 0 || period > 0x0fff) return;
+    uint32_t sample_num = (uint32_t)instrument + 1;
+    uint32_t cell = ((uint32_t)period << 16) | ((sample_num & 0x0f) << 12) | (sample_num >= 16 ? 0x10000000u : 0);
+    module->preview = true;
+    SfxChannel* ch = &module->channels[0];
+    sfx_play_note(module, ch, cell);
+    if (velocity >= 0 && velocity < 64) ch_set_amiga_volume(ch, (uint16_t)(ch->volume * velocity / 64));
+}
+
+void sfx_note_off(SfxModule* module) {
+    if (!module) return;
+    ch_mute(&module->channels[0]);
+    module->preview = false;
+}
 
 int sfx_get_instrument_count(const SfxModule* module) {
     return module ? 31 : 0;

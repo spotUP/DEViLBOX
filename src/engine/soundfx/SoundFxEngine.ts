@@ -122,6 +122,15 @@ export class SoundFxEngine extends WASMChannelOutputsEngine {
   stop(): void { meterFeed.clearHeld(); this.workletNode?.port.postMessage({ type: 'stop' }); }
   pause(): void { this.workletNode?.port.postMessage({ type: 'pause' }); }
 
+  /** Keyboard preview on voice 0 (0-based instrument, Amiga period, velocity 0-64); holds the song tick until noteOff. */
+  noteOn(instrument: number, period: number, velocity: number, atTime?: number): void {
+    this.workletNode?.port.postMessage({ type: 'noteOn', atTime, instrument, period, velocity });
+  }
+
+  noteOff(atTime?: number): void {
+    this.workletNode?.port.postMessage({ type: 'noteOff', atTime });
+  }
+
   setMuteMask(mask: number): void {
     this.workletNode?.port.postMessage({ type: 'setChannelMask', mask });
   }

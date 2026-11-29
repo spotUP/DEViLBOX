@@ -1,0 +1,102 @@
+/**
+ * WholeSongKeyboardSynth - one keyboard synth for whole-song WASM replayers.
+ *
+ * A whole-song engine (QuadraComposer, SoundFX, ...) owns its instruments inside the WASM
+ * module, so a key press cannot build a Tone.js voice. This synth sends the note to the
+ * engine's own note routine instead (`<fmt>_note_on` in C, posted through the worklet as
+ * `{type:'noteOn', instrument, period, velocity}`), the JamCrackerSynth shape.
+ *
+ * Pitch: note -> MIDI -> stored XM note -> Amiga period through the shared ProTracker table
+ * (src/lib/amiga/periodNotes.ts, 856 = C-1). The C side maps the period onto the replayer's
+ * own note table, so no per-format base constant lives here.
+ *
+ * Another format joins by adding one row to WHOLE_SONG_KEYBOARD_ENGINES.
+ */
+
+import type { DevilboxSynth } from '@/types/synth';
+import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
+import { midiToXMNote, xmNoteToPeriod } from '@/lib/xmConversions';
+import { QuadraComposerEngine } from '@/engine/quadracomposer/QuadraComposerEngine';
+import { SoundFxEngine } from '@/engine/soundfx/SoundFxEngine';
+
+/** What a whole-song engine must offer for keyboard preview. */
+export interface WholeSongKeyboardEngine {
+  readonly output: GainNode;
+  /** 0-based instrument, Amiga period, velocity 0-64. */
+  noteOn(instrument: number, period: number, velocity: number, atTime?: number): void;
+  noteOff(atTime?: number): void;
+}
+
+/** synthType -> engine singleton. */
+export const WHOLE_SONG_KEYBOARD_ENGINES: Readonly<Record<string, () => WholeSongKeyboardEngine>> = {
+  QuadraComposerWasmSynth: () => QuadraComposerEngine.getInstance(),
+  SoundFxWasmSynth: () => SoundFxEngine.getInstance(),
+};
+
+export function hasWholeSongKeyboard(synthType: string | null | undefined): boolean {
+  return !!synthType && Object.prototype.hasOwnProperty.call(WHOLE_SONG_KEYBOARD_ENGINES, synthType);
+}
+
+/** Keyboard note (name or MIDI number) to the Amiga period the C note-on takes. */
+export function keyboardNoteToPeriod(note: string | number): number {
+  const midi = typeof note === 'string' ? noteToMidi(note) : note;
+  return xmNoteToPeriod(Math.max(1, midiToXMNote(midi)));
+}
+
+export class WholeSongKeyboardSynth implements DevilboxSynth {
+  readonly name: string;
+  readonly output: GainNode;
+
+  private engine: WholeSongKeyboardEngine;
+  private _disposed = false;
+  private _instrumentIndex = 0;
+  private _ownsEngineConnection = false;
+
+  /** One connection from each engine output into a synth output (engines are singletons). */
+  private static connectedEngines = new Set<WholeSongKeyboardEngine>();
+
+  constructor(synthType: string) {
+    const make = WHOLE_SONG_KEYBOARD_ENGINES[synthType];
+    if (!make) throw new Error(`WholeSongKeyboardSynth: no engine for ${synthType}`);
+    this.name = synthType;
+    this.output = getDevilboxAudioContext().createGain();
+    this.engine = make();
+    if (!WholeSongKeyboardSynth.connectedEngines.has(this.engine)) {
+      this.engine.output.connect(this.output);
+      WholeSongKeyboardSynth.connectedEngines.add(this.engine);
+      this._ownsEngineConnection = true;
+    }
+  }
+
+  triggerAttack(note?: string | number, time?: number, velocity?: number): void {
+    if (this._disposed || note === undefined) return;
+    const period = keyboardNoteToPeriod(note);
+    if (period <= 0) return;
+    this.engine.noteOn(this._instrumentIndex, period, Math.round((velocity ?? 0.8) * 64), time);
+  }
+
+  triggerRelease(_note?: string | number, time?: number): void {
+    if (this._disposed) return;
+    this.engine.noteOff(time);
+  }
+
+  releaseAll(): void { this.triggerRelease(); }
+
+  set(param: string, value: number): void {
+    if (param === 'volume') this.output.gain.value = Math.max(0, Math.min(1, value));
+    else if (param === 'instrumentIndex') this._instrumentIndex = Math.max(0, Math.round(value));
+  }
+
+  get(param: string): number | undefined {
+    return param === 'volume' ? this.output.gain.value : undefined;
+  }
+
+  dispose(): void {
+    this._disposed = true;
+    if (this._ownsEngineConnection) {
+      try { this.engine.output.disconnect(this.output); } catch { /* already disconnected */ }
+      WholeSongKeyboardSynth.connectedEngines.delete(this.engine);
+      this._ownsEngineConnection = false;
+    }
+  }
+}
