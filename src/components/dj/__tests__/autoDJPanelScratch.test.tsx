@@ -16,6 +16,14 @@ vi.mock('@components/common/CustomSelect', () => ({
 import { DJAutoDJPanel } from '../DJAutoDJPanel';
 import { useDJStore } from '@/stores/useDJStore';
 
+// The Juggle and Scratch settings group is collapsed by default.
+const renderOpen = () => {
+  const r = render(<DJAutoDJPanel />);
+  const header = [...r.container.querySelectorAll('button')].find((b) => b.textContent === 'Juggle and Scratch');
+  if (header) fireEvent.click(header);
+  return r;
+};
+
 const byTitle = (c: HTMLElement, start: string) =>
   [...c.querySelectorAll('select')].find((s) => s.title.startsWith(start)) as HTMLSelectElement;
 
@@ -26,7 +34,7 @@ describe('Auto DJ panel - Auto Scratch selects', () => {
   });
 
   it('Auto Scratch writes autoDJScratchMode with full-word labels', () => {
-    const { container } = render(<DJAutoDJPanel />);
+    const { container } = renderOpen();
     const sel = byTitle(container, 'Auto Scratch mode');
     expect([...sel.options].map((o) => o.text)).toEqual(['Off', 'Safe', 'Musical', 'Performer', 'Battle']);
     fireEvent.change(sel, { target: { value: 'BATTLE' } });
@@ -34,7 +42,7 @@ describe('Auto DJ panel - Auto Scratch selects', () => {
   });
 
   it('Scratch Style writes autoDJScratchStyle', () => {
-    const { container } = render(<DJAutoDJPanel />);
+    const { container } = renderOpen();
     const sel = byTitle(container, 'Auto Scratch style');
     expect([...sel.options].map((o) => o.text)).toContain('Old School');
     fireEvent.change(sel, { target: { value: 'boomBap' } });

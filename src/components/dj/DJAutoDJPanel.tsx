@@ -1,22 +1,24 @@
 /**
  * DJAutoDJPanel — Controls for automatic beatmixed playlist playback.
  *
- * Toggle Auto DJ, configure transition bars, shuffle, filter, and skip tracks.
+ * Primary controls (start/stop, pause, skip, now playing / up next) on top;
+ * settings below in collapsible groups.
  * Reads state from useDJStore, dispatches actions via DJActions.
  */
 
 import React, { useCallback, useRef, useState } from 'react';
-import { SkipForward, Shuffle, SlidersHorizontal, Scissors, Zap, Pause, Play, Layers, Wand2 } from 'lucide-react';
+import { SkipForward, Zap, Pause, Play, Square, X, Bug, ChevronDown, ChevronRight } from 'lucide-react';
 import { useDJStore, type AutoDJStatus } from '@/stores/useDJStore';
 import { useDJPlaylistStore } from '@/stores/useDJPlaylistStore';
 import { useUIStore } from '@/stores/useUIStore';
 import { notify } from '@/stores/useNotificationStore';
 import { enableAutoDJ, disableAutoDJ, skipAutoDJ, pauseAutoDJ, resumeAutoDJ, playAutoDJFromIndex } from '@/engine/dj/DJActions';
-import { analyzePlaylist, playlistNeedsAnalysis, trackHasRemoteSource, type AnalysisProgress, type ModlandFixCandidate } from '@/engine/dj/DJPlaylistAnalyzer';
+import { analyzePlaylist, trackAnalysisOutdated, trackNeedsAnalysis, type AnalysisProgress, type ModlandFixCandidate } from '@/engine/dj/DJPlaylistAnalyzer';
 import { Modal } from '@/components/ui/Modal';
 import { ModalHeader } from '@/components/ui/ModalHeader';
 import { Button } from '@/components/ui/Button';
 import { CustomSelect } from '@components/common/CustomSelect';
+import { Toggle } from '@components/controls/Toggle';
 import { DJ_STYLE_NAMES } from '@/engine/dj/autodj/types';
 import { DJAutoDJDebugPanel } from './DJAutoDJDebugPanel';
 import { AutoScratchParamsPanel } from './AutoScratchParamsPanel';
@@ -102,51 +104,36 @@ export const DJAutoDJPanel: React.FC<DJAutoDJPanelProps> = ({ onClose }) => {
     }
   }, [onClose]);
 
-  // Split the "needs analysis" count into two categories so the warning can
-  // explain exactly what's missing and why:
-  //   - missingBpm: never analyzed (no bpm/key either). Fallback +9 dB trim.
-  //   - missingLoudness: analyzed by the old server path (bpm present) but
-  //     has no rmsDb — this happens to any track scanned before the
-  //     local-pipeline switch. Still plays at the fallback trim.
-  const missingBpmCount = activePlaylist
-    ? activePlaylist.tracks.filter((t) => trackHasRemoteSource(t) && t.bpm === 0).length
-    : 0;
-  const missingLoudnessCount = activePlaylist
-    ? activePlaylist.tracks.filter((t) => trackHasRemoteSource(t) && t.bpm > 0 && (t.rmsDb === undefined || t.rmsDb === null)).length
-    : 0;
-  const unanalyzedCount = missingBpmCount + missingLoudnessCount;
+  // One source of truth for "needs analysis": the analyzer's trackNeedsAnalysis
+  // (never analysed, or a key read before confidence was recorded). The warning
+  // count, the Analyze button and Analyze and Play all use this one set.
+  const needsTracks = activePlaylist ? activePlaylist.tracks.filter(trackNeedsAnalysis) : [];
+  const unanalyzedCount = needsTracks.length;
+  const staleKeyCount = needsTracks.filter((t) => t.keyConfidenceStale).length;
+  const neverAnalyzedCount = unanalyzedCount - staleKeyCount;
+  const skippedCount = activePlaylist ? activePlaylist.tracks.filter((t) => t.analysisSkipped).length : 0;
+  const readyCount = trackCount - unanalyzedCount - skippedCount;
+  // Rows the background pass in DJView (reanalyzeOutdatedTracks) still has to analyse again.
+  const outdatedCount = activePlaylist ? activePlaylist.tracks.filter(trackAnalysisOutdated).length : 0;
 
   const handleToggle = useCallback(async () => {
     if (enabled) {
       disableAutoDJ();
       return;
     }
-    if (activePlaylist && (playlistNeedsAnalysis(activePlaylist) || unanalyzedCount > 0)) {
-      setShowAnalyzeWarning(true);
-      return;
-    }
+    // Never blocks the start: tracks that need analysis show as a badge; the warning opens only on its click.
     await actuallyEnable();
-  }, [enabled, activePlaylist, unanalyzedCount, actuallyEnable]);
+  }, [enabled, actuallyEnable]);
 
   const handleAnalyzeAndPlay = useCallback(async () => {
     if (!activePlaylistId) return;
     setAnalyzing(true);
     try {
-      // Targeted re-analyze: the set of tracks missing bpm OR missing loudness.
-      // Using trackIds (instead of force=true) scopes the run to only the rows
-      // that actually need work, so already-complete tracks aren't re-scanned.
       const pl = useDJPlaylistStore.getState().playlists.find(p => p.id === activePlaylistId);
-      const targetIds = pl
-        ? pl.tracks
-            .filter((t) => trackHasRemoteSource(t) && (t.bpm === 0 || t.rmsDb === undefined || t.rmsDb === null))
-            .map((t) => t.id)
-        : [];
-      await analyzePlaylist(
-        activePlaylistId,
-        (p) => setAnalyzeProgress(p),
-        undefined,
-        targetIds.length > 0 ? { trackIds: targetIds, force: true } : undefined,
-      );
+      const targetIds = pl ? pl.tracks.filter(trackNeedsAnalysis).map((t) => t.id) : [];
+      if (targetIds.length > 0) {
+        await analyzePlaylist(activePlaylistId, (p) => setAnalyzeProgress(p), undefined, { trackIds: targetIds, force: true });
+      }
     } catch (err) {
       useUIStore.getState().setStatusMessage(`Analyze failed: ${err}`, false, 4000);
     } finally {
@@ -154,7 +141,7 @@ export const DJAutoDJPanel: React.FC<DJAutoDJPanelProps> = ({ onClose }) => {
       setAnalyzeProgress(null);
       setShowAnalyzeWarning(false);
     }
-    await actuallyEnable();
+    if (!useDJStore.getState().autoDJEnabled) await actuallyEnable();
   }, [activePlaylistId, actuallyEnable]);
 
   const handlePlayAnyway = useCallback(async () => {
@@ -178,17 +165,6 @@ export const DJAutoDJPanel: React.FC<DJAutoDJPanelProps> = ({ onClose }) => {
   // Analysis
   const [analysisProgress, setAnalysisProgress] = useState<AnalysisProgress | null>(null);
   const analyzingRef = useRef(false);
-  const needsAnalysis = activePlaylist ? playlistNeedsAnalysis(activePlaylist) : false;
-  const analyzedCount = activePlaylist
-    ? activePlaylist.tracks.filter(t => t.bpm > 0 && t.musicalKey).length
-    : 0;
-  const skippedCount = activePlaylist
-    ? activePlaylist.tracks.filter(t => t.analysisSkipped).length
-    : 0;
-  const localCount = activePlaylist
-    ? activePlaylist.tracks.filter(t => !t.analysisSkipped && !trackHasRemoteSource(t) && (t.bpm === 0 || !t.musicalKey || t.energy == null)).length
-    : 0;
-  const pendingCount = trackCount - analyzedCount - skippedCount - localCount;
 
   // 404 fix dialog state
   const [fixDialog, setFixDialog] = useState<{
@@ -226,394 +202,311 @@ export const DJAutoDJPanel: React.FC<DJAutoDJPanelProps> = ({ onClose }) => {
     }
   }, [activePlaylistId, handleFixNeeded]);
 
+  const canStart = !!activePlaylist && trackCount >= 2;
+  const shownProgress = analysisProgress ?? analyzeProgress;
+
+  const toggleStemPreSeparation = (next: boolean) => {
+    setConfig({ stemPreSeparation: next });
+    import('@/engine/dj/DJStemPreloader').then(({ setStemPreSeparation }) => {
+      setStemPreSeparation(next);
+    });
+  };
+
+  const toggleStreamAutoDub = (next: boolean) => {
+    setConfig({ streamAutoDub: next });
+    import('@/engine/dub/StreamAutoDub').then(({ startStreamAutoDub, stopAllStreamAutoDub }) => {
+      if (next) {
+        // Start on all playing decks
+        const decks = useDJStore.getState().decks;
+        for (const id of ['A', 'B', 'C'] as const) {
+          if (decks[id].isPlaying) startStreamAutoDub(id);
+        }
+      } else {
+        stopAllStreamAutoDub();
+      }
+    });
+  };
+
   return (
-    <div className="bg-dark-bgSecondary border border-dark-borderLight rounded-lg p-3 text-xs font-mono">
+    <div className="bg-dark-bgSecondary border border-dark-borderLight rounded-lg p-3 text-[10px] font-mono space-y-3">
       {/* Header */}
-      <div className="flex items-center justify-between mb-3">
+      <div className="flex items-center justify-between">
         <div className="flex items-center gap-2">
           <div className={`w-2 h-2 rounded-full ${STATUS_COLORS[status]}`} />
-          <span className="text-text-primary font-bold uppercase tracking-wider">Auto DJ</span>
+          <span className="text-xs text-text-primary font-bold uppercase tracking-wider">Auto DJ</span>
           <span className="text-text-muted">{STATUS_LABELS[status]}</span>
         </div>
         {onClose && (
-          <button
-            onClick={onClose}
-            className="text-text-muted hover:text-text-primary transition-colors"
-          >
-            X
-          </button>
+          <Button variant="icon" size="icon" onClick={onClose} title="Close" aria-label="Close">
+            <X size={14} />
+          </Button>
         )}
       </div>
 
-      {/* Main toggle + pause + skip */}
-      <div className="flex items-center gap-2 mb-3">
-        <button
+      {/* Primary controls */}
+      <div className="flex items-stretch gap-2">
+        <Button
+          variant={enabled ? 'default' : 'primary'}
+          size="md"
+          fullWidth
           onClick={handleToggle}
-          disabled={!activePlaylist || trackCount < 2}
-          className={`px-3 py-2 rounded-md font-bold uppercase tracking-wider transition-all border ${
-            enabled
-              ? 'bg-accent-primary border-accent-primary text-text-inverse hover:bg-accent-primary/80'
-              : activePlaylist && trackCount >= 2
-                ? 'bg-dark-bgTertiary border-dark-borderLight text-text-secondary hover:bg-dark-bgHover hover:text-text-primary'
-                : 'bg-dark-bgTertiary border-dark-borderLight text-text-muted cursor-not-allowed opacity-50'
-          }`}
+          disabled={!enabled && !canStart}
+          icon={enabled ? <Square size={14} /> : <Play size={14} />}
         >
           {enabled ? 'Stop Auto DJ' : 'Start Auto DJ'}
-        </button>
+        </Button>
         {enabled && (
           <>
-            <button
+            <Button
+              variant={paused ? 'primary' : 'default'}
+              size="md"
               onClick={handlePauseResume}
-              className={`px-3 py-2 rounded-md border transition-all ${
-                paused
-                  ? 'border-accent-primary bg-accent-primary/20 text-accent-primary hover:bg-accent-primary/30'
-                  : 'border-dark-borderLight bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover hover:text-text-primary'
-              }`}
+              icon={paused ? <Play size={14} /> : <Pause size={14} />}
               title={paused ? 'Resume auto transitions' : 'Pause auto transitions'}
             >
-              {paused ? <Play size={14} /> : <Pause size={14} />}
-            </button>
-            <button
-              onClick={handleSkip}
-              className="px-3 py-2 rounded-md border border-dark-borderLight bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover hover:text-text-primary transition-all"
-              title="Skip to next track"
-            >
-              <SkipForward size={14} />
-            </button>
+              {paused ? 'Resume' : 'Pause'}
+            </Button>
+            <Button variant="default" size="md" onClick={handleSkip} icon={<SkipForward size={14} />} title="Mix into the next track now">
+              Skip
+            </Button>
           </>
         )}
       </div>
 
-      {/* No playlist warning */}
-      {(!activePlaylist || trackCount < 2) && !enabled && (
-        <div className="text-text-secondary/80 text-center py-1 mb-2">
-          Select a playlist with 2+ tracks
-        </div>
+      {!canStart && !enabled && (
+        <div className="text-text-secondary text-center">Select a playlist with two or more tracks</div>
       )}
 
-      {/* Analysis */}
-      {activePlaylist && trackCount >= 2 && !enabled && (
-        <div className="mb-3">
-          {analysisProgress ? (
-            <div className="space-y-1">
-              <div className="flex items-center justify-between text-[10px]">
-                <span className="text-text-secondary">{analysisProgress.current}/{analysisProgress.total}</span>
-                <span className="text-accent-success ml-1">{analysisProgress.analyzed} ok</span>
-                {analysisProgress.failed > 0 && <span className="text-accent-error ml-1">{analysisProgress.failed} fail</span>}
-                <span className="text-text-muted truncate ml-2 flex-1 text-right">{analysisProgress.trackName}</span>
-              </div>
-              <div className="h-1 bg-dark-bgTertiary rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-dark-bgActive transition-all duration-300"
-                  style={{ width: `${(analysisProgress.current / analysisProgress.total) * 100}%` }}
-                />
-              </div>
-            </div>
-          ) : (
-            <div className="space-y-1.5">
-              {/* Status bar */}
-              <div className="flex items-center gap-2 text-[10px]">
-                <span className="text-accent-success">{analyzedCount} analyzed</span>
-                {skippedCount > 0 && <span className="text-accent-error/60">{skippedCount} skipped</span>}
-                {pendingCount > 0 && <span className="text-text-secondary">{pendingCount} pending</span>}
-                {!needsAnalysis && pendingCount === 0 && (
-                  <span className="text-accent-success/80 ml-auto">Ready</span>
-                )}
-              </div>
-              {/* Progress bar showing ratio */}
-              <div className="h-1 bg-dark-bgTertiary rounded-full overflow-hidden flex">
-                {analyzedCount > 0 && (
-                  <div className="h-full bg-accent-success" style={{ width: `${(analyzedCount / trackCount) * 100}%` }} />
-                )}
-                {skippedCount > 0 && (
-                  <div className="h-full bg-accent-error/20" style={{ width: `${(skippedCount / trackCount) * 100}%` }} />
-                )}
-              </div>
-              {/* Analyze button if needed */}
-              {needsAnalysis && (
-                <button
-                  onClick={handleAnalyze}
-                  className="w-full flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-md border border-dark-borderLight bg-dark-bgTertiary/20 text-text-secondary hover:bg-dark-bgHover transition-all text-[10px]"
-                >
-                  <Zap size={10} />
-                  Analyze ({pendingCount} tracks)
-                </button>
-              )}
-            </div>
-          )}
-        </div>
-      )}
-
-      {/* Track info + upcoming queue */}
+      {/* Now playing + up next */}
       {enabled && activePlaylist && (
-        <div className="space-y-1 mb-3 text-[10px]">
-          {/* Current track */}
+        <div className="space-y-1 bg-dark-bgTertiary border border-dark-borderLight rounded p-2">
           <div className="flex items-center gap-2">
-            <span className="text-text-secondary w-8 flex-shrink-0">NOW</span>
-            <span className="text-text-primary truncate flex-1">
-              {currentTrack?.trackName ?? '—'}
-            </span>
-            <span className="text-text-muted flex-shrink-0">{currentIdx + 1}/{trackCount}</span>
+            <span className="text-accent-primary w-8 shrink-0 font-bold">Now</span>
+            <span className="text-xs text-text-primary truncate flex-1">{currentTrack?.trackName ?? '-'}</span>
+            <span className="text-text-muted shrink-0">{currentIdx + 1}/{trackCount}</span>
           </div>
-          {/* Upcoming tracks (next 4) */}
           {Array.from({ length: Math.min(4, trackCount - currentIdx - 1) }, (_, i) => {
             const idx = (currentIdx + 1 + i) % trackCount;
             const track = activePlaylist.tracks[idx];
             const isNext = idx === nextIdx;
             return (
               <div key={idx} className="flex items-center gap-2 group">
-                <span className={`w-8 flex-shrink-0 ${isNext ? 'text-accent-primary' : 'text-text-muted'}`}>
-                  {isNext ? 'NEXT' : `${idx + 1}`}
+                <span className={`w-8 shrink-0 ${isNext ? 'text-accent-primary' : 'text-text-muted'}`}>
+                  {isNext ? 'Next' : `${idx + 1}`}
                 </span>
                 <span className={`truncate flex-1 ${track?.isBad ? 'text-text-muted line-through' : isNext ? 'text-text-secondary' : 'text-text-muted'}`}>
-                  {track?.trackName ?? '—'}
+                  {track?.trackName ?? '-'}
                 </span>
                 {track?.isBad && (
-                  <span className="text-[9px] text-accent-error flex-shrink-0" title="This track could not be loaded; Auto DJ skips it">
+                  <span className="text-[9px] text-accent-error shrink-0" title="This track could not be loaded; Auto DJ skips it">
                     Cannot load
                   </span>
                 )}
-                <button
+                <Button
+                  variant="compact"
+                  size="sm"
                   onClick={() => handlePlayFromHere(idx)}
-                  className="opacity-0 group-hover:opacity-100 text-[9px] px-1.5 py-0.5 rounded border border-dark-borderLight
-                             text-accent-primary hover:bg-accent-primary/10 transition-all flex-shrink-0"
+                  className="opacity-0 group-hover:opacity-100 focus:opacity-100 shrink-0"
                   title={`Play from "${track?.trackName}"`}
                 >
                   Play
-                </button>
+                </Button>
               </div>
             );
           })}
           {paused && (
-            <div className="text-text-secondary/80 text-center py-0.5 text-[9px] uppercase tracking-wider">
-              Paused — transitions stopped
+            <div className="text-accent-warning text-center text-[9px] uppercase tracking-wider">Paused: transitions stopped</div>
+          )}
+        </div>
+      )}
+
+      {/* Analysis status */}
+      {canStart && (
+        <div className="space-y-1.5" data-testid="autodj-analysis-status">
+          {shownProgress ? (
+            <>
+              <div className="flex items-center gap-2">
+                <span className="text-text-secondary">{shownProgress.current}/{shownProgress.total}</span>
+                <span className="text-accent-success">{shownProgress.analyzed} done</span>
+                {shownProgress.failed > 0 && <span className="text-accent-error">{shownProgress.failed} failed</span>}
+                <span className="text-text-muted truncate flex-1 text-right">{shownProgress.trackName}</span>
+              </div>
+              <div className="h-1 bg-dark-bgTertiary rounded-full overflow-hidden">
+                <div className="h-full bg-accent-primary transition-all duration-300" style={{ width: `${(shownProgress.current / shownProgress.total) * 100}%` }} />
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="flex items-center gap-2">
+                <span className="text-accent-success">{readyCount} ready</span>
+                {unanalyzedCount > 0 && (
+                  <Button variant="compact" size="sm" onClick={() => setShowAnalyzeWarning(true)} title="Show which tracks need analysis and analyse them" data-testid="autodj-needs-analysis-badge">
+                    <span className="text-accent-warning">{unanalyzedCount} need analysis</span>
+                  </Button>
+                )}
+                {skippedCount > 0 && <span className="text-accent-error">{skippedCount} skipped</span>}
+                {unanalyzedCount === 0 && <span className="text-accent-success ml-auto">Ready</span>}
+              </div>
+              <div className="h-1 bg-dark-bgTertiary rounded-full overflow-hidden flex">
+                <div className="h-full bg-accent-success" style={{ width: `${(readyCount / trackCount) * 100}%` }} />
+                <div className="h-full bg-accent-error/40" style={{ width: `${(skippedCount / trackCount) * 100}%` }} />
+              </div>
+              {unanalyzedCount > 0 && !enabled && (
+                <Button variant="default" size="sm" fullWidth onClick={handleAnalyze} icon={<Zap size={12} />}>
+                  Analyze {unanalyzedCount} Track{unanalyzedCount === 1 ? '' : 's'}
+                </Button>
+              )}
+            </>
+          )}
+          {outdatedCount > 0 && (
+            <div className="text-text-muted" title="Tracks analysed by an older analysis version are analysed again in the background while the DJ view is open">
+              Background re-analysis: {outdatedCount} track{outdatedCount === 1 ? '' : 's'} left
             </div>
           )}
         </div>
       )}
 
-      {/* Config row */}
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        {/* Transition bars */}
-        <div className="flex items-center gap-1">
-          <span className="text-text-muted mr-1">Bars:</span>
-          {TRANSITION_BAR_OPTIONS.map((bars) => (
-            <button
-              key={bars}
-              onClick={() => setConfig({ transitionBars: bars })}
-              className={`px-2 py-1 rounded text-[10px] border transition-all ${
-                transitionBars === bars
-                  ? 'border-accent-primary bg-accent-primary/20 text-accent-primary'
-                  : 'border-dark-borderLight bg-dark-bgTertiary text-text-muted hover:text-text-secondary'
-              }`}
-            >
-              {bars}
-            </button>
-          ))}
-        </div>
+      {/* Settings */}
+      <div className="space-y-1">
+        <Section title="Transitions" defaultOpen>
+          <Row label="Transition Length">
+            <CustomSelect
+              value={String(transitionBars)}
+              onChange={(v) => setConfig({ transitionBars: Number(v) })}
+              options={TRANSITION_BAR_OPTIONS.map((bars) => ({ value: String(bars), label: `${bars} Bars` }))}
+              className="text-[10px] flex-1"
+              title="Crossfade length in bars"
+            />
+          </Row>
+          <Row label="DJ Style">
+            <CustomSelect
+              value={djStyle}
+              onChange={(v) => setConfig({ style: v })}
+              options={DJ_STYLE_NAMES.map((name) => ({ value: name, label: name }))}
+              className="text-[10px] flex-1"
+              title="DJ style profile: changes the planner's weights, transition lengths, FX use and risk tolerance"
+            />
+          </Row>
+          <Row label="Creative Risk">
+            <CustomSelect
+              value={creativeRisk < 0 ? 'style' : String(creativeRisk)}
+              onChange={(v) => setConfig({ creativeRisk: v === 'style' ? -1 : Number(v) })}
+              options={[
+                { value: 'style', label: 'Style Default' },
+                { value: '0.15', label: 'Low' },
+                { value: '0.45', label: 'Medium' },
+                { value: '0.75', label: 'High' },
+              ]}
+              className="text-[10px] flex-1"
+              title="Session creative risk budget: higher permits shorter transitions, larger tempo moves, more FX, deliberate cuts"
+            />
+          </Row>
+          <Row label="Shuffle">
+            <Toggle label="Shuffle" hideLabel size="sm" value={shuffle} onChange={(v) => setConfig({ shuffle: v })} title="Play the playlist in random order" />
+          </Row>
+          <Row label="High Pass Sweep">
+            <Toggle label="High Pass Sweep" hideLabel size="sm" value={withFilter} onChange={(v) => setConfig({ withFilter: v })} title="High pass filter sweep on the outgoing track" />
+          </Row>
+          {/* Smart Cuts: drum-break hard cut + chord-aware crossfade + harmonic bass swap;
+              tracker songs only, audio decks fall through to the default picker. Off by default (2026-04-18 gig-fix rule). */}
+          <Row label="Smart Cuts">
+            <Toggle label="Smart Cuts" hideLabel size="sm" value={smartCuts} onChange={(v) => setConfig({ smartCuts: v })} title="Pattern-data transitions (tracker songs only): drum-break cuts, chord-aware fades, harmonic bass swap" />
+          </Row>
+        </Section>
 
-        <div className="flex-1" />
+        <Section title="Juggle and Scratch">
+          <Row label="Auto Juggle">
+            <CustomSelect
+              value={juggleMode}
+              onChange={(v) => setConfig({ juggleMode: v })}
+              options={JUGGLE_MODES.map((m) => ({ value: m, label: JUGGLE_MODE_LABELS[m] }))}
+              className="text-[10px] flex-1"
+              title="Beat juggling between the two decks: Safe trades 8 and 4 bar phrases, Musical adds call and response, fills and doubles, Performer adds beat juggling, loops and transformer cuts, Aggressive shortens the cuts, Chaos is the densest but still obeys timing and safety"
+            />
+          </Row>
+          <Row label="Juggle Intensity">
+            <CustomSelect
+              value={juggleIntensity < 0 ? 'set' : String(juggleIntensity)}
+              onChange={(v) => setConfig({ juggleIntensity: v === 'set' ? -1 : Number(v) })}
+              options={[
+                { value: 'set', label: 'Set Decides' },
+                { value: '0.25', label: 'Phrases' },
+                { value: '0.5', label: 'Two Bars' },
+                { value: '0.7', label: 'One Bar' },
+                { value: '0.85', label: 'Beats' },
+                { value: '1', label: 'Peak' },
+              ]}
+              className="text-[10px] flex-1"
+              title="Juggle intensity ladder: phrase trading, two-bar trading, one-bar trading, beat juggling, peak"
+            />
+          </Row>
+          <Row label="Auto Scratch">
+            <CustomSelect
+              value={scratchModeOf(scratchMode)}
+              onChange={(v) => setConfig({ scratchMode: v })}
+              options={SCRATCH_MODES.map((m) => ({ value: m, label: SCRATCH_MODE_LABELS[m] }))}
+              className="text-[10px] flex-1"
+              title="Auto Scratch mode: Off never scratches, Safe keeps to the simplest gestures, Musical, Performer and Battle play the whole gesture ladder at rising density"
+            />
+          </Row>
+          <Row label="Scratch Style">
+            <CustomSelect
+              value={scratchStyle in SCRATCH_STYLES ? scratchStyle : 'auto'}
+              onChange={(v) => setConfig({ scratchStyle: v })}
+              options={[
+                { value: 'auto', label: 'Automatic' },
+                ...Object.values(SCRATCH_STYLES).map((p) => ({ value: p.id, label: p.name })),
+              ]}
+              className="text-[10px] flex-1"
+              title="Auto Scratch style palette: Automatic picks from the track's genre and the DJ style"
+            />
+          </Row>
+          <Row label="Scratch Render">
+            <CustomSelect
+              value={scratchRenderModeOf(scratchRender)}
+              onChange={(v) => setConfig({ scratchRender: v })}
+              options={SCRATCH_RENDER_MODES.map((m) => ({ value: m, label: SCRATCH_RENDER_LABELS[m] }))}
+              className="text-[10px] flex-1"
+              title="What Auto Scratch plays, as the demo's Render setting: Section Overlay scratches each section of the track, Three Deck Routine plays the 32-bar three-deck routine back to back, DJ Routine plays the 32-bar scratch DJ routine back to back"
+            />
+          </Row>
+          <Button variant="ghost" size="sm" fullWidth onClick={() => setShowScratchSettings(true)} title="Auto Scratch settings: records, grit, density, gesture variety, velocity response, placement velocity and channel effects">
+            More Scratch Settings
+          </Button>
+        </Section>
 
-        {/* Shuffle */}
-        <button
-          onClick={() => setConfig({ shuffle: !shuffle })}
-          className={`p-1.5 rounded border transition-all ${
-            shuffle
-              ? 'border-accent-primary bg-accent-primary/20 text-accent-primary'
-              : 'border-dark-borderLight bg-dark-bgTertiary text-text-muted hover:text-text-secondary'
-          }`}
-          title="Shuffle"
-        >
-          <Shuffle size={12} />
-        </button>
+        <Section title="Stems and Dub">
+          <Row label="Stem Pre-separation">
+            <Toggle label="Stem Pre-separation" hideLabel size="sm" value={stemPreSep} onChange={toggleStemPreSeparation} title="Separate stems for upcoming playlist tracks in the background" />
+          </Row>
+          <Row label="Stem Model">
+            <CustomSelect
+              value={stemModel}
+              onChange={(v) => setConfig({ stemModel: v === '6s' ? '6s' : '4s' })}
+              options={[
+                { value: '4s', label: '4 Stems' },
+                { value: '6s', label: '6 Stems' },
+              ]}
+              className="text-[10px] flex-1"
+              title="4 stems: drums, bass, vocals, other (about 80 MB model). 6 stems adds guitar and piano (about 120 MB model)"
+            />
+          </Row>
+          <Row label="Stream Auto Dub">
+            <Toggle label="Stream Auto Dub" hideLabel size="sm" value={streamAutoDub} onChange={toggleStreamAutoDub} title="Dub moves fire automatically, timed to the beat grid, on audio decks" />
+          </Row>
+        </Section>
 
-        {/* Filter toggle */}
-        <button
-          onClick={() => setConfig({ withFilter: !withFilter })}
-          className={`p-1.5 rounded border transition-all ${
-            withFilter
-              ? 'border-accent-primary bg-accent-primary/20 text-accent-primary'
-              : 'border-dark-borderLight bg-dark-bgTertiary text-text-muted hover:text-text-secondary'
-          }`}
-          title="HPF sweep on outgoing track"
-        >
-          <SlidersHorizontal size={12} />
-        </button>
-
-        {/* Smart Cuts — pattern-data-aware transitions (opt-in).
-            Enables drum-break hard-cut + chord-change-aware crossfade
-            fallback + deterministic harmonic bass-swap. Only effective
-            when both decks carry tracker-format songs (MOD/XM/IT/etc);
-            audio-file decks fall through to the default transition
-            picker. Off by default per the 2026-04-18 gig-fix rule. */}
-        <button
-          onClick={() => setConfig({ smartCuts: !smartCuts })}
-          className={`p-1.5 rounded border transition-all ${
-            smartCuts
-              ? 'border-accent-primary bg-accent-primary/20 text-accent-primary'
-              : 'border-dark-borderLight bg-dark-bgTertiary text-text-muted hover:text-text-secondary'
-          }`}
-          title={
-            smartCuts
-              ? 'Smart Cuts ON — drum-break cuts + chord-aware fades + harmonic bass-swap'
-              : 'Smart Cuts OFF — click to enable pattern-data-driven transitions (tracker songs only)'
-          }
-        >
-          <Scissors size={12} />
-        </button>
-        {/* Pre-separate stems for upcoming tracks */}
-        <button
-          onClick={() => {
-            const next = !stemPreSep;
-            setConfig({ stemPreSeparation: next });
-            import('@/engine/dj/DJStemPreloader').then(({ setStemPreSeparation }) => {
-              setStemPreSeparation(next);
-            });
-          }}
-          className={`p-1.5 rounded border transition-all ${
-            stemPreSep
-              ? 'border-accent-primary bg-accent-primary/20 text-accent-primary'
-              : 'border-dark-borderLight bg-dark-bgTertiary text-text-muted hover:text-text-secondary'
-          }`}
-          title={
-            stemPreSep
-              ? 'Stem Pre-separation ON — upcoming tracks will be separated in the background'
-              : 'Stem Pre-separation OFF — click to pre-separate stems for upcoming playlist tracks'
-          }
-        >
-          <Layers size={12} />
-        </button>
-        {/* Stem model selector — 4s (drums/bass/vocals/other) or 6s (+ guitar/piano) */}
-        <button
-          onClick={() => setConfig({ stemModel: stemModel === '4s' ? '6s' : '4s' })}
-          className={`px-1.5 py-1 rounded border transition-all text-[9px] font-bold tracking-wider ${
-            stemModel === '6s'
-              ? 'border-accent-primary bg-accent-primary/20 text-accent-primary'
-              : 'border-dark-borderLight bg-dark-bgTertiary text-text-muted hover:text-text-secondary'
-          }`}
-          title={
-            stemModel === '6s'
-              ? '6-Stem mode — drums, bass, vocals, guitar, piano, other (~120MB model)'
-              : '4-Stem mode — drums, bass, vocals, other (~80MB model). Click for 6-stem.'
-          }
-        >
-          {stemModel === '6s' ? '6S' : '4S'}
-        </button>
-        <button
-          onClick={() => {
-            const next = !streamAutoDub;
-            setConfig({ streamAutoDub: next });
-            import('@/engine/dub/StreamAutoDub').then(({ startStreamAutoDub, stopAllStreamAutoDub }) => {
-              if (next) {
-                // Start on all playing decks
-                const decks = useDJStore.getState().decks;
-                for (const id of ['A', 'B', 'C'] as const) {
-                  if (decks[id].isPlaying) startStreamAutoDub(id);
-                }
-              } else {
-                stopAllStreamAutoDub();
-              }
-            });
-          }}
-          className={`p-1.5 rounded border transition-all ${
-            streamAutoDub
-              ? 'border-accent-primary bg-accent-primary/20 text-accent-primary'
-              : 'border-dark-borderLight bg-dark-bgTertiary text-text-muted hover:text-text-secondary'
-          }`}
-          title={
-            streamAutoDub
-              ? 'Stream Auto Dub ON — dub moves fire automatically timed to the beat grid'
-              : 'Stream Auto Dub OFF — click to enable auto dub effects on audio decks'
-          }
-        >
-          <Wand2 size={12} />
-        </button>
+        <Section title="Three Deck Showcase">
+          <ThreeDeckShowcasePanel />
+        </Section>
       </div>
 
-      {/* DJ style and creative risk (plan sections 30, 54): the planner's
-          weights and the session's risk budget. Full words, design-system
-          selects, no hidden knobs. */}
-      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 mt-2">
-        <span className="text-text-muted whitespace-nowrap">Style:</span>
-        <CustomSelect
-          value={djStyle}
-          onChange={(v) => setConfig({ style: v })}
-          options={DJ_STYLE_NAMES.map((name) => ({ value: name, label: name }))}
-          className="text-[10px]"
-          title="DJ style profile: changes the planner's weights, transition lengths, FX use and risk tolerance"
-        />
-        <span className="text-text-muted whitespace-nowrap">Creative Risk:</span>
-        <CustomSelect
-          value={creativeRisk < 0 ? 'style' : String(creativeRisk)}
-          onChange={(v) => setConfig({ creativeRisk: v === 'style' ? -1 : Number(v) })}
-          options={[
-            { value: 'style', label: 'Style Default' },
-            { value: '0.15', label: 'Low' },
-            { value: '0.45', label: 'Medium' },
-            { value: '0.75', label: 'High' },
-          ]}
-          className="text-[10px]"
-          title="Session creative risk budget: higher permits shorter transitions, larger tempo moves, more FX, deliberate cuts"
-        />
-        <span className="text-text-muted whitespace-nowrap">Auto Juggle:</span>
-        <CustomSelect
-          value={juggleMode}
-          onChange={(v) => setConfig({ juggleMode: v })}
-          options={JUGGLE_MODES.map((m) => ({ value: m, label: JUGGLE_MODE_LABELS[m] }))}
-          className="text-[10px]"
-          title="Beat juggling between the two decks: Safe trades 8 and 4 bar phrases, Musical adds call and response, fills and doubles, Performer adds beat juggling, loops and transformer cuts, Aggressive shortens the cuts, Chaos is the densest but still obeys timing and safety"
-        />
-        <span className="text-text-muted whitespace-nowrap">Juggle Intensity:</span>
-        <CustomSelect
-          value={juggleIntensity < 0 ? 'set' : String(juggleIntensity)}
-          onChange={(v) => setConfig({ juggleIntensity: v === 'set' ? -1 : Number(v) })}
-          options={[
-            { value: 'set', label: 'Set Decides' },
-            { value: '0.25', label: 'Phrases' },
-            { value: '0.5', label: 'Two Bars' },
-            { value: '0.7', label: 'One Bar' },
-            { value: '0.85', label: 'Beats' },
-            { value: '1', label: 'Peak' },
-          ]}
-          className="text-[10px]"
-          title="Juggle intensity ladder: phrase trading, two-bar trading, one-bar trading, beat juggling, peak"
-        />
-        <span className="text-text-muted whitespace-nowrap">Auto Scratch:</span>
-        <CustomSelect
-          value={scratchModeOf(scratchMode)}
-          onChange={(v) => setConfig({ scratchMode: v })}
-          options={SCRATCH_MODES.map((m) => ({ value: m, label: SCRATCH_MODE_LABELS[m] }))}
-          className="text-[10px]"
-          title="Auto Scratch mode: Off never scratches, Safe keeps to the simplest gestures, Musical, Performer and Battle play the whole gesture ladder at rising density"
-        />
-        <span className="text-text-muted whitespace-nowrap">Scratch Style:</span>
-        <CustomSelect
-          value={scratchStyle in SCRATCH_STYLES ? scratchStyle : 'auto'}
-          onChange={(v) => setConfig({ scratchStyle: v })}
-          options={[
-            { value: 'auto', label: 'Automatic' },
-            ...Object.values(SCRATCH_STYLES).map((p) => ({ value: p.id, label: p.name })),
-          ]}
-          className="text-[10px]"
-          title="Auto Scratch style palette: Automatic picks from the track's genre and the DJ style"
-        />
-        <span className="text-text-muted whitespace-nowrap">Scratch Render:</span>
-        <CustomSelect
-          value={scratchRenderModeOf(scratchRender)}
-          onChange={(v) => setConfig({ scratchRender: v })}
-          options={SCRATCH_RENDER_MODES.map((m) => ({ value: m, label: SCRATCH_RENDER_LABELS[m] }))}
-          className="text-[10px]"
-          title="What Auto Scratch plays, as the demo's Render setting: Section Overlay scratches each section of the track, Three Deck Routine plays the 32-bar three-deck routine back to back, DJ Routine plays the 32-bar scratch DJ routine back to back"
-        />
-        <Button variant="ghost" onClick={() => setShowScratchSettings(true)} title="Auto Scratch settings: records, grit, density, gesture variety, velocity response, placement velocity and channel effects">
-          Scratch Settings
-        </Button>
-        <div className="flex-1" />
-        <Button variant="ghost" onClick={() => setShowDebug((v) => !v)} title="Show the Auto DJ plan, confidence, risk and the reasons for every decision">
-          {showDebug ? 'Hide Debug' : 'Debug'}
+      <div className="flex justify-end">
+        <Button variant="ghost" size="sm" onClick={() => setShowDebug(true)} icon={<Bug size={12} />} title="Show the Auto DJ plan, confidence, risk and the reasons for every decision">
+          Debug
         </Button>
       </div>
-      <ThreeDeckShowcasePanel />
+
       <Modal isOpen={showDebug} onClose={() => setShowDebug(false)} size="2xl">
         <ModalHeader title="Auto DJ Debug" onClose={() => setShowDebug(false)} />
         <div className="p-3 max-h-[calc(90vh-4rem)] overflow-y-auto" data-testid="autodj-debug-scroll">
@@ -628,71 +521,60 @@ export const DJAutoDJPanel: React.FC<DJAutoDJPanelProps> = ({ onClose }) => {
         </div>
       </Modal>
 
-      {/* 404 fix dialog — pick correct Modland match */}
+      {/* 404 fix dialog: pick the correct Modland match */}
       {fixDialog && (
-        <div className="mt-3 border border-dark-borderLight bg-dark-bgTertiary/10 rounded-md p-2">
-          <div className="text-[10px] text-text-secondary mb-1.5 font-bold">
-            404: "{fixDialog.trackName}" not found
-          </div>
-          <div className="text-[9px] text-text-muted mb-2 truncate">
-            {fixDialog.originalPath}
-          </div>
+        <div className="border border-dark-borderLight bg-dark-bgTertiary rounded p-2 space-y-1.5">
+          <div className="text-text-secondary font-bold">Not found: "{fixDialog.trackName}"</div>
+          <div className="text-[9px] text-text-muted truncate">{fixDialog.originalPath}</div>
           <div className="space-y-1 max-h-32 overflow-y-auto">
             {fixDialog.candidates.map((c, i) => (
-              <button
+              <Button
                 key={i}
+                variant="default"
+                size="sm"
+                fullWidth
+                className="!justify-start text-left flex-col !items-start !gap-0"
                 onClick={() => { fixDialog.resolve(c.full_path); setFixDialog(null); }}
-                className="w-full text-left px-2 py-1 rounded text-[10px] border border-dark-borderLight bg-dark-bgTertiary hover:bg-dark-bgHover hover:border-dark-borderLight transition-all"
               >
-                <div className="text-text-primary truncate">{c.filename}</div>
-                <div className="text-text-muted truncate">{c.author} / {c.format}</div>
-              </button>
+                <span className="text-text-primary truncate max-w-full">{c.filename}</span>
+                <span className="text-text-muted truncate max-w-full">{c.author} / {c.format}</span>
+              </Button>
             ))}
           </div>
-          <button
-            onClick={() => { fixDialog.resolve(null); setFixDialog(null); }}
-            className="mt-1.5 w-full px-2 py-1 rounded text-[10px] border border-dark-borderLight bg-dark-bgTertiary text-text-muted hover:text-text-primary transition-all"
-          >
-            Skip this track
-          </button>
+          <Button variant="ghost" size="sm" fullWidth onClick={() => { fixDialog.resolve(null); setFixDialog(null); }}>
+            Skip This Track
+          </Button>
         </div>
       )}
 
-      <Modal isOpen={showAnalyzeWarning} onClose={() => !analyzing && setShowAnalyzeWarning(false)} size="sm">
-        <ModalHeader title="Unanalyzed tracks" onClose={() => !analyzing && setShowAnalyzeWarning(false)} />
-        <div className="p-4 text-xs font-mono space-y-3">
+      <Modal isOpen={showAnalyzeWarning} onClose={() => setShowAnalyzeWarning(false)} size="sm">
+        <ModalHeader title="Tracks Need Analysis" onClose={() => setShowAnalyzeWarning(false)} />
+        <div className="p-4 text-xs font-mono space-y-3" data-testid="autodj-analyze-warning">
           <p className="text-text-primary">
-            <span className="text-accent-warning font-bold">{unanalyzedCount}</span> of{' '}
+            <span className="text-accent-warning font-bold" data-testid="autodj-analyze-warning-count">{unanalyzedCount}</span> of{' '}
             <span className="text-text-primary font-bold">{trackCount}</span> tracks in{' '}
             <span className="text-accent-primary">{activePlaylist?.name ?? 'this playlist'}</span>{' '}
-            need (re-)analysis.
+            need analysis.
           </p>
-          {missingBpmCount > 0 && (
+          {neverAnalyzedCount > 0 && (
             <p className="text-text-muted">
-              <span className="text-text-primary font-bold">{missingBpmCount}</span> track{missingBpmCount === 1 ? '' : 's'} never analyzed — missing BPM, key, and loudness data.
+              <span className="text-text-primary font-bold">{neverAnalyzedCount}</span> never analysed: no BPM, key or loudness data.
             </p>
           )}
-          {missingLoudnessCount > 0 && (
+          {staleKeyCount > 0 && (
             <p className="text-text-muted">
-              <span className="text-text-primary font-bold">{missingLoudnessCount}</span> track{missingLoudnessCount === 1 ? ' has' : 's have'} BPM/key but no loudness data
-              (scanned before the local-pipeline switch) — will play at a fixed +9 dB fallback trim
-              instead of per-track loudness matching.
+              <span className="text-text-primary font-bold">{staleKeyCount}</span> have a key read before key confidence was recorded and are analysed again once.
             </p>
           )}
-          <p className="text-text-muted">
-            Re-analyzing fills in the missing values so every track hits the same volume target.
-          </p>
+          <p className="text-text-muted">Analysing fills in the missing values so mixes match key, tempo and volume.</p>
           {analyzing && analyzeProgress && (
             <div className="pt-2 border-t border-dark-borderLight">
               <div className="flex justify-between text-text-muted mb-1">
-                <span>Analyzing track {analyzeProgress.current} of {analyzeProgress.total}</span>
+                <span>Analysing track {analyzeProgress.current} of {analyzeProgress.total}</span>
                 <span>{Math.round((analyzeProgress.current / analyzeProgress.total) * 100)}%</span>
               </div>
               <div className="h-1 bg-dark-bgTertiary rounded overflow-hidden">
-                <div
-                  className="h-full bg-accent-primary transition-all"
-                  style={{ width: `${(analyzeProgress.current / analyzeProgress.total) * 100}%` }}
-                />
+                <div className="h-full bg-accent-primary transition-all" style={{ width: `${(analyzeProgress.current / analyzeProgress.total) * 100}%` }} />
               </div>
               {analyzeProgress.trackName && (
                 <div className="text-[10px] text-text-muted mt-1 truncate">{analyzeProgress.trackName}</div>
@@ -700,18 +582,50 @@ export const DJAutoDJPanel: React.FC<DJAutoDJPanelProps> = ({ onClose }) => {
             </div>
           )}
           <div className="flex justify-end gap-2 pt-2">
-            <Button variant="ghost" size="sm" onClick={() => setShowAnalyzeWarning(false)} disabled={analyzing}>
-              Cancel
+            <Button variant="ghost" size="sm" onClick={() => setShowAnalyzeWarning(false)}>
+              {analyzing ? 'Close' : 'Cancel'}
             </Button>
-            <Button variant="default" size="sm" onClick={handlePlayAnyway} disabled={analyzing}>
-              Play anyway
-            </Button>
+            {!enabled && (
+              <Button variant="default" size="sm" onClick={handlePlayAnyway} disabled={analyzing}>
+                Play Anyway
+              </Button>
+            )}
             <Button variant="primary" size="sm" onClick={handleAnalyzeAndPlay} disabled={analyzing}>
-              {analyzing ? 'Analyzing…' : 'Analyze & play'}
+              {analyzing ? 'Analysing...' : enabled ? 'Analyze' : 'Analyze and Play'}
             </Button>
           </div>
         </div>
       </Modal>
+    </div>
+  );
+};
+
+/** A label column + control row, the convention ThreeDeckShowcasePanel uses. */
+const Row: React.FC<{ label: string; children: React.ReactNode }> = ({ label, children }) => (
+  <div className="flex items-center gap-2 min-h-[24px]">
+    <span className="text-[10px] font-mono text-text-muted w-28 shrink-0">{label}</span>
+    <div className="flex-1 min-w-0 flex items-center">{children}</div>
+  </div>
+);
+
+/** A collapsible settings group; closed groups unmount their controls. */
+const Section: React.FC<{ title: string; defaultOpen?: boolean; children: React.ReactNode }> = ({ title, defaultOpen = false, children }) => {
+  const [open, setOpen] = useState(defaultOpen);
+  return (
+    <div className="border border-dark-borderLight rounded">
+      <Button
+        variant="ghost"
+        size="sm"
+        fullWidth
+        className="!justify-between"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+        iconPosition="right"
+        icon={open ? <ChevronDown size={12} /> : <ChevronRight size={12} />}
+      >
+        <span className="text-[10px] font-mono uppercase tracking-wider text-text-secondary">{title}</span>
+      </Button>
+      {open && <div className="px-2 pb-2 pt-1 space-y-1">{children}</div>}
     </div>
   );
 };
