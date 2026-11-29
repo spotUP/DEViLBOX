@@ -9,7 +9,7 @@ line for line) over the same track span DEViLBOX rendered, from the plan it wrot
 
 The beat is the track (not the demo's juggled hip-hop records): the grid is the track's downbeats from plan.json.
 Run: /opt/homebrew/bin/python3.11 -I tools/scratch-fixtures/render_demo_three_deck.py \
-       /Users/spot/Code/Up_Rough_Demo_System/tools thoughts/spot/renders/scratch-parity
+       /Users/spot/Code/UpRough/Up_Rough_Demo_System/tools thoughts/spot/renders/scratch-parity
 """
 import importlib.util
 import json
@@ -50,7 +50,11 @@ beat = dsp.resample_rate(x, sr, RATE)
 bank = sb.load_bank(rate=RATE, with_audio=True)
 pools = td.scratch_pools_from_bank(bank)
 role_i = {r: 0 for r in pools}
-sev = td.build_scratch_events(plan["seed"])
+# three_deck.render: the routine plays half-time over a fast set (scratch.routine_tempo_fold of the set's bpm).
+# The fold is the demo's own; the plan carries DEViLBOX's, and the two must agree or the pair is not one routine.
+fold = sc.routine_tempo_fold(plan["bpm"])
+assert plan.get("fold", fold) == fold, "DEViLBOX folded the routine by %r, the demo by %r" % (plan.get("fold"), fold)
+sev = td.build_scratch_events(plan["seed"], fold=fold)
 step_sec = 60.0 / (plan["bpm"] * 4)
 down = plan["downbeatsSec"]
 first = plan["routineStartBar"]
@@ -70,7 +74,7 @@ for (bar, st, role, gesture, vel) in sev:
         pool = pools.get(role) or pools.get("HOME")
         csrc = pool[role_i.get(role, 0) % len(pool)]
         steps = sc._GESTURE_STEPS.get(gesture, 2)
-        g = sc.render_gesture(csrc, gesture, steps * step_sec, RATE, velocity=vel, profile=prof, seed=seed + bar * 16 + st)
+        g = sc.render_gesture(csrc, gesture, steps * fold * step_sec, RATE, velocity=vel, profile=prof, seed=seed + bar * 16 + st)
         o = max(0, o + int((-4 + 8 * rnd.rand()) * 1e-3 * RATE))
     e = min(len(cbus), o + len(g))
     cbus[o:e] += g[:e - o]
@@ -84,6 +88,12 @@ cbus = cbus[:len(beat)]
 # three_deck.render's level and duck are over its own 32 bars (the beat it renders): the routine's span
 # here, from its first downbeat; before it the layer is silent, after it the tail keeps the level, no duck
 s0, s1 = int(down[first] * RATE), int(down[first + 32] * RATE)
+# the window is the demo's own; DEViLBOX's (plan shape[0]: its bus samples and the track sample it reads) must
+# be the same samples - a window one sample apart floors the null at -71 dB (the duck starts from zero state)
+if plan.get("shape"):
+    sh = plan["shape"][0]
+    assert (sh["busStart"], sh["busLength"], sh["trackStart"]) == (s0, s1 - s0, s0), \
+        "window: demo %r, DEViLBOX %r" % ((s0, s1 - s0), sh)
 span_beat, span_c = beat[s0:s1], cbus[s0:s1]
 j_rms = float(np.sqrt(np.mean(span_beat ** 2))) + 1e-9
 c_rms = float(np.sqrt(np.mean(span_c ** 2))) + 1e-9
@@ -102,4 +112,24 @@ i16 = np.clip(np.round(mix * 32767), -32768, 32767).astype("<i2")
 with wave.open(out, "wb") as w:
     w.setnchannels(1); w.setsampwidth(2); w.setframerate(RATE)
     w.writeframes(i16.tobytes())
+
+
+def null_db(ref, dev, fit):
+    """Residual of `dev` against `ref` in dB re `ref`, after one least-squares gain when `fit`."""
+    g = float(np.dot(ref, dev) / np.dot(dev, dev)) if fit else 1.0
+    return 20 * np.log10(np.sqrt(np.mean((ref - g * dev) ** 2)) / np.sqrt(np.mean(ref ** 2))), g
+
+
+# The null test (optional): DEViLBOX's float renders at 22,050 Hz against the demo's, over the demo's render -
+# the routine's 32 bars (three_deck.render ends there; DEViLBOX's set goes on into its next routine, which
+# re-levels and re-ducks the tail and has no demo counterpart in one render).
+#   argv[3] = the isolated layer (SCRATCH_AB_LAYERS *.bus.f32): the level + duck stage, no gain fitted
+#   argv[4] = the mix (SCRATCH_AB_RENDER *.mix.f32): the final mix, one gain fitted (the 0.98 headroom)
+if len(sys.argv) > 3:
+    dev = np.fromfile(sys.argv[3], "<f4").astype(float)
+    ref = (cbus * duck[:len(cbus)])
+    print("[null] level+duck %.1f dB (level %.9f, no gain fitted, samples 0..%d)" % (null_db(ref[:s1], dev[:s1], False)[0], level, s1))
+if len(sys.argv) > 4:
+    dev = np.fromfile(sys.argv[4], "<f4").astype(float)
+    print("[null] final mix %.1f dB, gain %.6f" % null_db(mix[:s1], dev[:s1], True))
 print("[A/B] demo Deck C, %d events, seed %d -> %s (%.1f s)" % (len(sev), seed, out, len(mix) / RATE))

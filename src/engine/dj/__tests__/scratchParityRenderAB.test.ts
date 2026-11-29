@@ -68,6 +68,7 @@ async function renderRoutine(opts: { bars: number; withTrack: boolean; layers?: 
   const { fireDjFx, releaseDjFx } = await import('@/engine/drumpad/DjFxActions');
   const { getScratchVoicePool, resetScratchVoicePool } = await import('../scratch/scratchVoicePool');
   const { fractionalBeatAt, timeAtBeat, barStartBeat } = await import('../autodj/beatGrid');
+  const { scratchTempoFold } = await import('../scratch/scratchTempo');
   type Perf = import('../autodj/types').DJPerformanceContext;
 
   const track = corpusTrack('drops');
@@ -76,7 +77,9 @@ async function renderRoutine(opts: { bars: number; withTrack: boolean; layers?: 
   expect(drop, `sections: ${analysis.sections.map((s) => s.kind).join(', ')}`).toBeDefined();
   const fromBar = drop!.startBar;
   const barT = (b: number) => timeAtBeat(analysis.beatGrid, barStartBeat(analysis.downbeats, b));
-  const t0 = barT(fromBar - 1);
+  // on a track sample: the render plays the track from a whole sample, so the position it reports must start on
+  // one too (a fraction of a sample off put the bus window and the track read one sample apart, null -71 dB)
+  const t0 = Math.round(barT(fromBar - 1) * track.sampleRate) / track.sampleRate;
   const t1 = Math.min(track.pcm.length / track.sampleRate, barT(fromBar - 1 + opts.bars) + 2);
   const len = Math.round((t1 - t0) * SR);
 
@@ -108,6 +111,7 @@ async function renderRoutine(opts: { bars: number; withTrack: boolean; layers?: 
   let plannedSeed: number | null = null;
   const fired: Fired[] = [];
   const shaped: Array<Promise<unknown>> = [];
+  const shapes: Array<{ startSec: number; endSec: number; trackFromSec: number }> = [];
   const ctrl = new DJScratchDJ({
     seed,
     executorFor: (_d, t) => new ScratchExecutor({
@@ -126,7 +130,7 @@ async function renderRoutine(opts: { bars: number; withTrack: boolean; layers?: 
     // as the Auto DJ wires it: the routine's records are read before their first stroke
     prepareRecords: (ids) => getScratchVoicePool().prepareRecords(ids),
     // as the Auto DJ wires it: three_deck's level and duck against the deck's audio (here the track, deck A)
-    shapeRoutine: (shape) => { shaped.push(getScratchVoicePool().shapeRoutinePlan(shape, [{ audio: { sampleRate: track.sampleRate, numberOfChannels: 1, length: track.pcm.length, getChannelData: () => track.pcm as Float32Array<ArrayBuffer> }, trackFromSec: shape.trackFromSec, gain: 1 }])); },
+    shapeRoutine: (shape) => { shapes.push(shape); shaped.push(getScratchVoicePool().shapeRoutinePlan(shape, [{ audio: { sampleRate: track.sampleRate, numberOfChannels: 1, length: track.pcm.length, getChannelData: () => track.pcm as Float32Array<ArrayBuffer> }, trackFromSec: shape.trackFromSec, gain: 1 }])); },
   });
   const perf = (): Perf => ({ currentDeck: 'A', currentTrack: analysis, incomingTrack: null, currentPosition: pos(), setPhase: 'PEAK', setEnergy: 0.9, targetEnergy: 0.95, creativeRisk: 0.6 } as unknown as Perf);
   // the poll: every 10 ms of the render the controller ticks and the executor's interval runs
@@ -142,7 +146,13 @@ async function renderRoutine(opts: { bars: number; withTrack: boolean; layers?: 
   }
   const out = await ctx.startRendering();
   expect(plannedSeed).not.toBeNull();
-  return { out, fired, track, analysis, t0, t1, plannedSeed: plannedSeed!, barT, fromBar };
+  // the routine's level+duck window in DEViLBOX's own samples (shapeRoutinePlan's rounding): bus samples and the
+  // track sample it reads from, relative to the track span the demo side gets - the demo side uses these, not its own
+  const shape = shapes.map((sh) => {
+    const spanStart = Math.trunc(sh.startSec * 22050);
+    return { busStart: spanStart, busLength: Math.trunc(sh.endSec * 22050) - spanStart, trackStart: Math.max(0, Math.trunc(sh.trackFromSec * track.sampleRate)) - Math.round(t0 * track.sampleRate), startSec: sh.startSec, endSec: sh.endSec, trackFromSec: sh.trackFromSec };
+  });
+  return { out, fired, track, analysis, t0, t1, plannedSeed: plannedSeed!, barT, fromBar, shape, fold: scratchTempoFold(analysis.bpm) };
 }
 
 /** RMS of both channels over [from, to) seconds. */
@@ -184,6 +194,8 @@ describe.skipIf(process.env.SCRATCH_AB_RENDER !== '1')('the A/B render pair (SCR
     mkdirSync(OUT, { recursive: true });
     const name = process.env.SCRATCH_AB_NAME ?? 'devilbox_three_deck_drops';
     writeFileSync(join(OUT, `${name}.wav`), wav16([r.out.getChannelData(0), r.out.getChannelData(1)], r.out.sampleRate));
+    // the mix as float32, unscaled: the final-mix null's input (the 16-bit WAV floors it near -90 dB)
+    writeFileSync(join(OUT, `${name}.mix.f32`), Buffer.from(r.out.getChannelData(0).slice().buffer));
     // the same span of the track, and the plan the demo side renders from
     const { track, t0, t1 } = r;
     const span = track.pcm.subarray(Math.round(t0 * track.sampleRate), Math.round(t1 * track.sampleRate));
@@ -191,7 +203,7 @@ describe.skipIf(process.env.SCRATCH_AB_RENDER !== '1')('the A/B render pair (SCR
     // the demo side reads the track exactly (the WAV is peak-normalised to 16 bits, which moves its RMS)
     writeFileSync(join(OUT, 'track_drops.f32'), Buffer.from(Float32Array.from(span).buffer));
     const downbeats = Array.from({ length: 34 }, (_, k) => r.barT(r.fromBar - 1 + k) - t0);
-    writeFileSync(join(OUT, 'plan.json'), JSON.stringify({ seed: r.plannedSeed, bpm: r.analysis.bpm, routineStartBar: 1, downbeatsSec: downbeats, trackGain: TRACK_GAIN, trackRate: track.sampleRate }, null, 1));
+    writeFileSync(join(OUT, 'plan.json'), JSON.stringify({ seed: r.plannedSeed, bpm: r.analysis.bpm, routineStartBar: 1, downbeatsSec: downbeats, trackGain: TRACK_GAIN, trackRate: track.sampleRate, fold: r.fold, shape: r.shape }, null, 1));
   }, 600_000);
 });
 
@@ -203,7 +215,7 @@ describe.skipIf(process.env.SCRATCH_AB_LAYERS !== '1')('the isolated scratch lay
     mkdirSync(OUT, { recursive: true });
     const name = process.env.SCRATCH_AB_NAME ?? 'devilbox_layers';
     writeFileSync(join(OUT, `${name}.wav`), wav16([r.out.getChannelData(0), r.out.getChannelData(1)], r.out.sampleRate));
-    writeFileSync(join(OUT, `${name}.json`), JSON.stringify({ fired: r.fired, rate: r.out.sampleRate }, null, 1));
+    writeFileSync(join(OUT, `${name}.json`), JSON.stringify({ fired: r.fired, rate: r.out.sampleRate, shape: r.shape }, null, 1));
     // the bus output as float32, unscaled: the null test's input (a 16-bit WAV floors it at -90 dB)
     writeFileSync(join(OUT, `${name}.bus.f32`), Buffer.from(r.out.getChannelData(0).slice().buffer));
   }, 600_000);
