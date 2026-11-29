@@ -30,13 +30,13 @@ Without `djLook=daw` nothing changes: every rule is scoped to
 
 | Token | Value | Role |
 |---|---|---|
-| `--color-bg` | `#1b1c1e` | floor |
+| `--color-bg` | `#141518` | floor (near-black) |
 | `--color-bg-secondary` | `#242528` | panels (top bar, decks, mixer) |
 | `--color-bg-tertiary` | `#2e2f33` | controls, inputs, knob body |
 | `--color-bg-hover` / `-active` | `#383a3e` / `#43454a` | hover / pressed |
 | `--color-border` | `#121314` | dividers, darker than the floor (Bitwig / Live) |
 | `--color-border-light` | `#3a3c40` | control edges |
-| `--color-accent` | `#e8873a` | the one accent (muted orange) |
+| `--color-accent` | `#4f9dff` | the one accent (cool blue; the first orange pass read the same as the amber default theme) |
 | `--color-accent-secondary` | `#a8612a` | same hue, darker |
 | `--color-accent-highlight` | `#c9cacf` | neutral light grey, so cyan no longer acts as a second accent |
 | `--color-accent-glow` | `transparent` | no glow |

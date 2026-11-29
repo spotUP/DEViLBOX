@@ -1,38 +1,40 @@
 /* DJ "DAW look" prototype (owner 2026-11-29: "modern and nice like modern DAWs").
-   Active only with ?djLook=daw (DJView sets data-dj-look on its root).
+   Active only with ?djLook=daw. Cool blue accent and lighter panel cards on a
+   near-black floor, so it reads clearly apart from the amber default theme.
+   (DJView sets data-dj-look on its root).
    Token values first; the rules below the token block cover what a token
    cannot reach (radius, shadows, knob body). Design note:
    thoughts/shared/design/dj-daw-look/README.md */
 
 [data-dj-look="daw"] {
   /* Surfaces: neutral greys, three clear layers (floor < panel < control). */
-  --color-bg: #1b1c1e;
-  --color-bg-secondary: #242528;
-  --color-bg-tertiary: #2e2f33;
-  --color-bg-hover: #383a3e;
-  --color-bg-active: #43454a;
+  --color-bg: #141518 !important;
+  --color-bg-secondary: #23252a !important;
+  --color-bg-tertiary: #31343a !important;
+  --color-bg-hover: #3d4048 !important;
+  --color-bg-active: #4a4e57 !important;
   /* Dividers: darker than the floor (Bitwig/Live style), light edge for controls. */
-  --color-border: #121314;
-  --color-border-light: #3a3c40;
+  --color-border: #0b0c0e !important;
+  --color-border-light: #474b54 !important;
 
   /* One restrained accent; secondary is the same hue, highlight is neutral. */
-  --color-accent: #e8873a;
-  --color-accent-secondary: #a8612a;
-  --color-accent-highlight: #c9cacf;
-  --color-accent-glow: transparent;
+  --color-accent: #4f9dff !important;
+  --color-accent-secondary: #2f6fd0 !important;
+  --color-accent-highlight: #7fd4c1 !important;
+  --color-accent-glow: transparent !important;
 
-  --color-text: #e4e5e8;
-  --color-text-secondary: #a2a4a9;
-  --color-text-muted: #6b6d73;
-  --color-text-inverse: #141516;
+  --color-text: #e4e5e8 !important;
+  --color-text-secondary: #a2a4a9 !important;
+  --color-text-muted: #6b6d73 !important;
+  --color-text-inverse: #141516 !important;
 
   /* State colours, desaturated so they read as status, not decoration. */
-  --color-error: #d9534f;
-  --color-success: #4fa36a;
-  --color-warning: #d1a13a;
+  --color-error: #d9534f !important;
+  --color-success: #4fa36a !important;
+  --color-warning: #d1a13a !important;
 
   /* Dense UI type: sans with tabular figures; font-mono classes follow the token. */
-  --theme-font-mono: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --theme-font-mono: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Inter', sans-serif !important;
   font-variant-numeric: tabular-nums;
   letter-spacing: 0;
 }
@@ -60,6 +62,9 @@
 [data-dj-look="daw"] [data-dj-region] {
   outline: 1px solid var(--color-border);
   outline-offset: -1px;
+  border-radius: 6px;
+  background-color: var(--color-bg-secondary);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.04);
 }
 
 /* Knob (@components/controls/Knob): flat body, no gradient, no active glow.
