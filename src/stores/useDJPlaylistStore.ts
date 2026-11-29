@@ -22,6 +22,12 @@ import { fetchHippoPlaylist } from '@/lib/dj/hippoPlaylistApi';
 import { dropServerHippoPlaylists } from '@/lib/persistence/migrations/hippoPlaylistsServerOnly';
 import { applyLoadOutcome } from '@/lib/dj/playlistTrackSource';
 
+/** Confirm a playlist edit on screen: every playlist UI routes its edits through these actions. */
+function toast(kind: 'success' | 'error', message: string): void {
+  void import('@/stores/useNotificationStore').then(({ notify }) => { notify[kind](message); });
+}
+const plural = (n: number) => `${n} track${n === 1 ? '' : 's'}`;
+
 // ── Types ────────────────────────────────────────────────────────────────────
 
 export interface PlaylistTrack {
@@ -249,6 +255,7 @@ export const useDJPlaylistStore = create<DJPlaylistState>()(
       },
 
       deletePlaylist: (playlistId: string) => {
+        const name = _get().playlists.find((p) => p.id === playlistId)?.name;
         set((state) => {
           pushUndo(state);
           state.playlists = state.playlists.filter((p) => p.id !== playlistId);
@@ -259,6 +266,7 @@ export const useDJPlaylistStore = create<DJPlaylistState>()(
           state.focusedTrackIndex = -1;
         });
         syncPlaylists();
+        if (name !== undefined) toast('success', `Deleted playlist '${name}'`);
       },
 
       renamePlaylist: (playlistId: string, name: string) => {
@@ -340,6 +348,9 @@ export const useDJPlaylistStore = create<DJPlaylistState>()(
           state.activePlaylistId = newId;
         });
         syncPlaylists();
+        const copy = _get().playlists.find((p) => p.id === newId);
+        if (copy) toast('success', `Copied playlist to '${copy.name}'`);
+        else toast('error', 'Could not copy the playlist');
         return newId;
       },
 
@@ -377,6 +388,9 @@ export const useDJPlaylistStore = create<DJPlaylistState>()(
         } catch { /* audio store not available */ }
 
         const fullTrack = ensureTrackId(track);
+        const target = _get().playlists.find((pl) => pl.id === playlistId);
+        if (target) toast('success', `Added '${fullTrack.trackName}' to '${target.name}'`);
+        else toast('error', `Could not add '${fullTrack.trackName}': playlist not found`);
         set((state) => {
           pushUndo(state);
           const p = state.playlists.find((pl) => pl.id === playlistId);
@@ -450,6 +464,8 @@ export const useDJPlaylistStore = create<DJPlaylistState>()(
       },
 
       removeTrack: (playlistId: string, index: number) => {
+        const removed = _get().playlists.find((pl) => pl.id === playlistId)?.tracks[index];
+        if (removed) toast('success', `Removed '${removed.trackName}'`);
         set((state) => {
           pushUndo(state);
           const p = state.playlists.find((pl) => pl.id === playlistId);
@@ -471,6 +487,11 @@ export const useDJPlaylistStore = create<DJPlaylistState>()(
       },
 
       reorderTrack: (playlistId: string, fromIndex: number, toIndex: number) => {
+        const tracks = _get().playlists.find((pl) => pl.id === playlistId)?.tracks;
+        const moving = tracks?.[fromIndex];
+        if (tracks && moving && fromIndex !== toIndex) {
+          toast('success', `Moved '${moving.trackName}' to position ${Math.max(0, Math.min(toIndex, tracks.length - 1)) + 1}`);
+        }
         set((state) => {
           const p = state.playlists.find((pl) => pl.id === playlistId);
           if (p) {
@@ -638,7 +659,7 @@ export const useDJPlaylistStore = create<DJPlaylistState>()(
       openPublicPlaylist: async (playlistId: string) => {
         if (!_get().publicPlaylists.some((p) => p.id === playlistId)) {
           const full = await fetchHippoPlaylist(playlistId);
-          if (!full) return;
+          if (!full) { toast('error', 'Could not open the shared playlist'); return; }
           set((state) => { state.publicPlaylists.push(full); });
         }
         _get().setActivePlaylist(playlistId);
@@ -728,6 +749,8 @@ export const useDJPlaylistStore = create<DJPlaylistState>()(
       // ── Batch operations ──────────────────────────────────────────────
 
       removeSelectedTracks: (playlistId: string) => {
+        const n = _get().selectedTrackIndices.length;
+        if (n > 0) toast('success', `Removed ${plural(n)}`);
         set((state) => {
           pushUndo(state);
           const p = state.playlists.find((pl) => pl.id === playlistId);
@@ -742,6 +765,9 @@ export const useDJPlaylistStore = create<DJPlaylistState>()(
       },
 
       moveSelectedTracks: (fromPlaylistId: string, toPlaylistId: string) => {
+        const dest = _get().playlists.find((p) => p.id === toPlaylistId)?.name;
+        const n = _get().selectedTrackIndices.length;
+        if (dest !== undefined && n > 0) toast('success', `Moved ${plural(n)} to '${dest}'`);
         set((state) => {
           pushUndo(state);
           const from = state.playlists.find((p) => p.id === fromPlaylistId);
@@ -768,6 +794,9 @@ export const useDJPlaylistStore = create<DJPlaylistState>()(
       },
 
       copySelectedTracks: (fromPlaylistId: string, toPlaylistId: string) => {
+        const dest = _get().playlists.find((p) => p.id === toPlaylistId)?.name;
+        const n = _get().selectedTrackIndices.length;
+        if (dest !== undefined && n > 0) toast('success', `Copied ${plural(n)} to '${dest}'`);
         set((state) => {
           pushUndo(state);
           const from = state.playlists.find((p) => p.id === fromPlaylistId);
