@@ -13,7 +13,7 @@
 
     <!-- PWA / Mobile Web App Meta Tags -->
     <meta name="description" content="DEViLBOX - TB-303 Acid Tracker with Devil Fish Mod" />
-    <meta name="theme-color" content="#00d4aa" />
+    <meta name="theme-color" content="#0a0a0b" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
     <meta name="apple-mobile-web-app-title" content="DEViLBOX" />
@@ -71,7 +71,6 @@
       try {
         var c = localStorage.getItem('devilbox-accent') || '#00d4aa';
         document.documentElement.style.setProperty('--loader-accent', c);
-        document.querySelector('meta[name="theme-color"]').content = c;
       } catch(e) {}
     </script>
   </head>
