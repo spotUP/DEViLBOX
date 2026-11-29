@@ -17,6 +17,7 @@ import { useTransportStore } from '@/stores/useTransportStore';
 import { getToneEngine } from '@/engine/ToneEngine';
 import { releaseEngineSubscriptions } from '@/engine/replayer/NativeEngineRouting';
 import { useFormatStore } from '@/stores/useFormatStore';
+import { useTrackerAnalysisStore } from '@/stores/useTrackerAnalysisStore';
 import { stopAudition } from '@/lib/uprough/auditionPlayer';
 import { dubLanePlayer } from '@/engine/dub/DubLanePlayer';
 
@@ -35,6 +36,8 @@ export async function unloadSong(): Promise<void> {
   // The song's header info belongs to the song: only some openers set it, so
   // one left over showed a SID's title and subsongs for the next song (U4.6).
   useFormatStore.getState().clearSongInfo();
+  // Its genre (the tab's song info) leaves in the same tick: kept until the new bytes landed, the tab redrew three times (2026-11-29).
+  useTrackerAnalysisStore.getState().clearAnalysis();
 
   // The dub lane player is a singleton fed only by the Dub Deck view: without this the
   // outgoing song's lane kept firing ghostReverb (mute + full send) on the new song's channel.

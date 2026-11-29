@@ -14,6 +14,7 @@ import { useProjectStore } from '@/stores/useProjectStore';
 import { useFormatStore } from '@/stores/useFormatStore';
 import { heldModuleBytes } from '@/engine/formatFileDataFields';
 import { useTransportStore } from '@/stores/useTransportStore';
+import { useSongLoadStore } from '@/stores/useSongLoadStore';
 import {
   useTrackerAnalysisStore,
   type FullAnalysisResult,
@@ -81,6 +82,7 @@ export function useTrackerAnalysis(): void {
   // The loaded song's module bytes (every format's field, FILE_DATA_FIELDS) and the name it was opened under.
   const rawFileData = useFormatStore((s) => heldModuleBytes(s));
   const sourceFileName = useFormatStore((s) => s.sourceFileName);
+  const loading = useSongLoadStore((s) => s.depth > 0);
   
   // Get reactive state from store
   const analysisState = useTrackerAnalysisStore((s) => s.analysisState);
@@ -179,7 +181,16 @@ export function useTrackerAnalysis(): void {
   // Effect: Handle song changes
   useEffect(() => {
     const store = useTrackerAnalysisStore.getState();
-    
+
+    // unloadSong cleared the analysis; the hash still names the outgoing song until the new bytes land.
+    // Forget it so the next song (even the same one reopened) is treated as new.
+    if (loading) {
+      stopCapture();
+      analysisInProgress.current = false;
+      lastFileHash.current = null;
+      return;
+    }
+
     if (!fileHash) {
       // No song loaded
       stopCapture();
@@ -219,7 +230,7 @@ export function useTrackerAnalysis(): void {
       // Reset state for new capture
       store.clearAnalysis();
     }
-  }, [fileHash, songTitle, editorMode, getCached, rawFileData]);
+  }, [fileHash, songTitle, editorMode, getCached, rawFileData, loading]);
   
   // Effect: Start/stop capture based on playback
   useEffect(() => {
