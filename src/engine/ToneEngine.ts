@@ -3,6 +3,7 @@
  * Manages Tone.js lifecycle, instruments, master effects, and audio context
  */
 
+import { applyMainOutputDevice } from './audio/mainOutputDevice';
 import { AnalyserHolds } from '@/lib/audio/analyserHolds';
 import { isWholeSongSynth } from './wholeSongSynths';
 import { installWorkletProfiler, installNodeCensus } from './audio/workletProfiler';
@@ -499,6 +500,8 @@ export class ToneEngine {
     // Keep the ONE Tone wrapper: every Tone.setContext(raw) builds a new wrapper
     // with its own Destination gain on the raw destination (a leaked feeder).
     this._toneContext = Tone.getContext();
+    // Main Output picker: route the main mix to the chosen device (system default when none).
+    void applyMainOutputDevice(this._nativeContext);
     // Register globally so WAM/WASM synths can access it without importing ToneEngine
     setDevilboxAudioContext(this._nativeContext);
     // Effect worklets stop computing silence once idle; every later module
@@ -956,6 +959,8 @@ export class ToneEngine {
         });
       }
     }
+    // Re-apply after resume: a device plugged in after load takes effect here (no-op when already on it).
+    void applyMainOutputDevice(nativeCtx);
 
     // Configure Transport for rock-solid audio scheduling
     // Always use interactive (10ms) for maximum snappiness

@@ -11,6 +11,9 @@ import { createPortal } from 'react-dom';
 import { X, Headphones, Volume2, CheckCircle2, AlertCircle } from 'lucide-react';
 import { useDJStore } from '@/stores/useDJStore';
 import { DJCueEngine } from '@/engine/dj/DJCueEngine';
+import * as Tone from 'tone';
+import { CustomSelect } from '@components/common/CustomSelect';
+import { getMainOutputDeviceId, setMainOutputDevice, supportsMainOutputDevice } from '@/engine/audio/mainOutputDevice';
 
 interface HeadphoneSetupDialogProps {
   isOpen: boolean;
@@ -28,6 +31,12 @@ export const HeadphoneSetupDialog: React.FC<HeadphoneSetupDialogProps> = ({ isOp
   const [, setPermissionGranted] = useState(false);
 
   const supportsMultiOutput = DJCueEngine.supportsSetSinkId();
+  const [mainOutputId, setMainOutputId] = useState(getMainOutputDeviceId);
+
+  const handleMainOutputChange = useCallback((deviceId: string) => {
+    setMainOutputId(deviceId);
+    void setMainOutputDevice(Tone.getContext().rawContext as unknown as BaseAudioContext, deviceId);
+  }, []);
 
   // Reset state when dialog opens
   useEffect(() => {
@@ -197,6 +206,23 @@ export const HeadphoneSetupDialog: React.FC<HeadphoneSetupDialogProps> = ({ isOp
           {/* STEP 2: Device Selection */}
           {step === 'select-device' && (
             <div className="space-y-3">
+              {supportsMainOutputDevice() && (
+                <div className="space-y-1">
+                  <div className="text-[10px] font-mono text-text-muted">Main Output</div>
+                  <CustomSelect
+                    value={mainOutputId}
+                    onChange={handleMainOutputChange}
+                    options={[
+                      { value: '', label: 'System Default' },
+                      ...devices
+                        .filter(d => d.deviceId !== 'default' && d.deviceId !== '')
+                        .map(d => ({ value: d.deviceId, label: d.label || 'Unknown Device' })),
+                    ]}
+                    className="w-full"
+                    title="Device the main mix plays on (speakers / PA)"
+                  />
+                </div>
+              )}
               <p className="text-sm text-text-secondary">
                 Select your headphone output. Use "Test" to play a beep and confirm.
               </p>
