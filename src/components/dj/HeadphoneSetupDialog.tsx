@@ -308,7 +308,7 @@ export const HeadphoneSetupDialog: React.FC<HeadphoneSetupDialogProps> = ({ isOp
                 <div className="flex items-start gap-2 text-xs text-text-secondary">
                   <Headphones size={14} className="flex-shrink-0 mt-0.5 text-accent-primary" />
                   <div>
-                    Use the <span className="font-mono text-accent-primary">CUE ↔ MST</span> slider
+                    Use the <span className="font-mono text-accent-primary">Cue Mix</span> knob
                     to blend between your cued deck and the main mix in your headphones.
                   </div>
                 </div>

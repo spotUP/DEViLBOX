@@ -86,27 +86,19 @@ export const MixerCueSection: React.FC = () => {
         />
         </div>
 
-        {/* Cue/Master crossfader */}
-        <div className={`w-full px-1 ${compact ? 'order-last col-span-2' : ''}`}>
-          <div className="flex justify-between text-[7px] font-mono text-text-muted mb-0.5">
-            <span>CUE</span>
-            <span>MST</span>
-          </div>
-          <input
-            type="range"
+        {/* Cue/Master blend */}
+        <div className={`w-full flex justify-center ${compact ? 'order-last col-span-2' : ''}`}>
+          <Knob
+            value={cueMix}
             min={0}
             max={1}
-            step={0.01}
-            value={cueMix}
-            onChange={(e) => handleCueMixChange(parseFloat(e.target.value))}
-            onDoubleClick={() => handleCueMixChange(0.5)}
-            onContextMenu={(e) => { e.preventDefault(); handleCueMixChange(0.5); }}
-            className="w-full h-2 appearance-none bg-dark-bgTertiary rounded-full cursor-pointer
-              [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-3 [&::-webkit-slider-thumb]:h-4
-              [&::-webkit-slider-thumb]:rounded-sm [&::-webkit-slider-thumb]:bg-accent-primary [&::-webkit-slider-thumb]:border
-              [&::-webkit-slider-thumb]:border-accent-primary/50 [&::-webkit-slider-thumb]:shadow-sm
-              [&::-webkit-slider-thumb]:hover:bg-accent-primary/80"
-            title="Cue crossfader — left = PFL only, center = blend, right = master only. Double-click to center."
+            onChange={handleCueMixChange}
+            label="Cue Mix"
+            size={layout.mixer.knob}
+            tone="neutral"
+            defaultValue={0.5}
+            hideValue
+            title="Cue mix - left = PFL only, center = blend, right = master only. Double-click to center."
           />
         </div>
 
