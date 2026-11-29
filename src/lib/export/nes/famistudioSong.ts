@@ -1100,7 +1100,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
                 // offset F, so an absolute value is taken at fine + v minus F (rounding both apart was 1 off). Without fine pitch
                 // the note-period scaling stays as it was.
                 const F = rnd(X * 2 ** (-fp / 1536)) - 1 - P;
-                const off = (v: number): number => (fp ? rnd(X * 2 ** (-(v + fp) / 1536)) - 1 - P - F : Math.round(P * (2 ** (-v / 1536) - 1)));
+                const off = (v: number): number => rnd(X * 2 ** (-(v + fp) / 1536)) - 1 - P - F;
                 const rel = (pm.mode & 1) === 1;
                 // A relative macro: Furnace keeps the running sum in pitch2 and rounds fine + sum once, so each step is
                 // off(sum) - off(previous sum) (macroFrames maps the frames in order). With or without fine pitch: a constant
