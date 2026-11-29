@@ -487,6 +487,16 @@ export function setCrossfader(position: number): void {
 }
 
 /**
+ * Schedule a crossfader sweep to `position` on the audio clock, its midpoint `centreInSec` from now
+ * (a juggle cut planned on a beat). The store's fader is moved by the caller's on-screen sweep.
+ */
+export function scheduleCrossfader(position: number, centreInSec: number, durSec: number): void {
+  try {
+    getDJEngine().mixer.scheduleCrossfader(position, centreInSec, durSec);
+  } catch { /* engine not ready: the store write alone moves the mixer */ }
+}
+
+/**
  * Set crossfader curve type.
  */
 export function setCrossfaderCurve(curve: CrossfaderCurve): void {

@@ -7,7 +7,7 @@
  */
 import { getDJEngine } from '../../DJEngine';
 import {
-  clearDeckAudioLoop, seekDeckAudio, setCrossfader, setDeckAudioLoop, setDeckEQKillNow, setDeckFilter,
+  clearDeckAudioLoop, scheduleCrossfader, seekDeckAudio, setCrossfader, setDeckAudioLoop, setDeckEQKillNow, setDeckFilter,
 } from '../../DJActions';
 import { beatJump, triggerHotCue } from '../../DJBeatJump';
 import { bendToPhase, lockBarPhase, phaseErrorSec, syncBPMToOther } from '../../DJAutoSync';
@@ -53,8 +53,17 @@ export function createDeckJuggleSink(): JuggleActionSink & { lastCrossfader: () 
   let lastCrossfader: number | null = null;
   const loopStart: Record<AB, number | null> = { A: null, B: null };
   const sweeper = createCrossfaderSweeper(() => useDJStore.getState().crossfaderPosition, (v) => { lastCrossfader = v; setCrossfader(v); });
-  /** A fast fader sweep to v. */
-  const move = (v: number): void => { lastCrossfader = v; sweeper.sweepTo(v, JUGGLE_CUT_SWEEP_MS); };
+  /**
+   * A fast fader sweep to v, scheduled on the audio clock first: a planned move (info.targetBeat) with its
+   * midpoint on that beat, an unplanned one (a release, the no-silence guard) starting now. The on-screen
+   * sweep then follows it (AUTO-DJ-CROSSFADER-LATE).
+   */
+  const move = (v: number, info: { beatSec: number; beatNow: number; targetBeat?: number }): void => {
+    lastCrossfader = v;
+    const sweepSec = JUGGLE_CUT_SWEEP_MS / 1000;
+    scheduleCrossfader(v, info.targetBeat === undefined ? sweepSec / 2 : (info.targetBeat - info.beatNow) * info.beatSec, sweepSec);
+    sweeper.sweepTo(v, JUGGLE_CUT_SWEEP_MS);
+  };
   const loop = (deck: AB, beats: number, beatSec: number): void => {
     const start = loopStart[deck] ?? barStartBefore(deck, deckPosition(deck));
     loopStart[deck] = start;
@@ -103,10 +112,10 @@ export function createDeckJuggleSink(): JuggleActionSink & { lastCrossfader: () 
     apply(action: DJJuggleAction, info): void {
       const d = action.deck === 'BOTH' ? null : action.deck;
       switch (action.type) {
-        case 'CutIn': move(crossfaderFor(action.deck)); break;
-        case 'CutOut': move(crossfaderFor(d === 'A' ? 'B' : d === 'B' ? 'A' : 'BOTH')); break;
-        case 'HoldDeck': move(0.5); break;
-        case 'ReleaseDeck': move(crossfaderFor(action.deck)); break;
+        case 'CutIn': move(crossfaderFor(action.deck), info); break;
+        case 'CutOut': move(crossfaderFor(d === 'A' ? 'B' : d === 'B' ? 'A' : 'BOTH'), info); break;
+        case 'HoldDeck': move(0.5, info); break;
+        case 'ReleaseDeck': move(crossfaderFor(action.deck), info); break;
         case 'TriggerCue': if (d) triggerHotCue(d, Math.round(action.targetPosition ?? 0)); break;
         case 'JumpToBeat': if (d) beatJump(d, action.beats ?? 0); break;
         // A cue jump to the call / response / fill material: musically a jump (a needle drop on the bar

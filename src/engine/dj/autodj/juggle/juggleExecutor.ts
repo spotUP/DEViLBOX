@@ -24,7 +24,8 @@ export interface SinkState { playing: { A: boolean; B: boolean }; audible: { A: 
 
 /** Where actions land: the real one binds to DJActions / DjFxActions. */
 export interface JuggleActionSink {
-  apply(action: DJJuggleAction, info: { beatSec: number; beatNow: number; patternBeat: number }): void;
+  /** `targetBeat`: the beat a planned action is meant to land on (a crossfader move fires early and is scheduled there). */
+  apply(action: DJJuggleAction, info: { beatSec: number; beatNow: number; patternBeat: number; targetBeat?: number }): void;
   state(): SinkState;
   /** Undo what the pattern changed that outlives its actions (filter moves): called once on every exit path. */
   restore?(): void;
@@ -76,9 +77,10 @@ export interface JuggleExecutionOptions {
   /** How late (beats) an action may fire before it is skipped as stale. */
   staleBeats?: number;
   /**
-   * How early (ms) a crossfader action fires before its beat, so the move is heard on the beat: the
-   * sweep's midpoint lands JUGGLE_CUT_SWEEP_MS/2 after it starts and the tick samples the clock up to
-   * tickMs late (AUTO-DJ-CROSSFADER-LATE). Seeks and FX fire on the beat; queue order is kept.
+   * How early (ms) a crossfader action fires before its beat (AUTO-DJ-CROSSFADER-LATE): the sink schedules
+   * the sweep on the audio clock with its midpoint on info.targetBeat, so it must fire before the sweep
+   * starts (half a sweep ahead) even when the tick samples the clock up to tickMs late. Seeks and FX fire
+   * on the beat; queue order is kept.
    */
   cutLeadMs?: number;
 }
@@ -100,11 +102,12 @@ export interface JuggleExecution {
 }
 
 /**
- * The live cut lead: the sweep's half (its midpoint is the heard cut) plus half a 15 ms tick (the mean
- * time the tick samples the clock after the beat). The deck position and the mixer ramp share the
- * Tone.now() timeline, so the lookAhead cancels and adds nothing.
+ * The live cut lead: half a sweep (the scheduled sweep starts that far before its beat) plus a whole
+ * 15 ms tick (the most the tick samples the clock late) plus 10 ms for a busy main thread. The cut is
+ * then scheduled on the audio clock, so the lead sets only how much slack there is, not when it is heard.
+ * The deck position and the mixer schedule share the Tone.now() timeline, so the lookAhead cancels.
  */
-export const JUGGLE_CUT_LEAD_MS = JUGGLE_CUT_SWEEP_MS / 2 + 15 / 2;
+export const JUGGLE_CUT_LEAD_MS = JUGGLE_CUT_SWEEP_MS / 2 + 15 + 10;
 
 const CUT_TYPES = new Set<DJJuggleAction['type']>(['CutIn', 'CutOut', 'HoldDeck', 'ReleaseDeck']);
 
@@ -237,7 +240,7 @@ export function executeJuggle(pattern: DJJugglePattern, startBeat: number, opts:
     while (cursor < queue.length && fireAt(queue[cursor]) <= now) {
       const { action, at } = queue[cursor];
       cursor++;
-      const info = { beatSec: opts.clock.beatSec(), beatNow: now, patternBeat: now - startBeat };
+      const info = { beatSec: opts.clock.beatSec(), beatNow: now, patternBeat: now - startBeat, targetBeat: at };
       if (now - at > staleBeats) { trace.push({ action, scheduledBeat: at, firedBeat: null, status: 'skipped', reason: 'stale' }); emit('juggleActionBlocked', 'stale action skipped', action); continue; }
       const blocked = govern(action, Math.max(now, at));
       if (blocked) { trace.push({ action, scheduledBeat: at, firedBeat: null, status: 'blocked', reason: blocked }); emit('juggleActionBlocked', blocked, action); continue; }

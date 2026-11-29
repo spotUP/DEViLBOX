@@ -66,6 +66,36 @@ export function computeCrossfaderGains(
   }
 }
 
+/** The AudioParam calls a scheduled crossfader sweep needs (a Tone Param or a test fake). */
+export interface ScheduledGainParam {
+  cancelAndHoldAtTime(time: number): unknown;
+  setValueAtTime(value: number, time: number): unknown;
+  linearRampToValueAtTime(value: number, time: number): unknown;
+}
+
+/** Points a scheduled sweep passes through: enough that the active curve, not a straight line, shapes the gains. */
+const SCHEDULED_SWEEP_STEPS = 8;
+
+/**
+ * Schedules a crossfader sweep from `from` to `to` on the audio clock, from t0 to t1 (AUTO-DJ-CROSSFADER-LATE):
+ * the gains pass through the curve's values at each step, so the move is heard at the time it was planned
+ * for, not when a timer or a frame got round to it. Events after t0 are replaced; what plays before t0 holds.
+ */
+export function scheduleCrossfaderSweep(
+  gainA: ScheduledGainParam, gainB: ScheduledGainParam, from: number, to: number, curve: CrossfaderCurve, t0: number, t1: number,
+): void {
+  const [a0, b0] = computeCrossfaderGains(from, curve);
+  gainA.cancelAndHoldAtTime(t0); gainA.setValueAtTime(a0, t0);
+  gainB.cancelAndHoldAtTime(t0); gainB.setValueAtTime(b0, t0);
+  for (let i = 1; i <= SCHEDULED_SWEEP_STEPS; i++) {
+    const k = i / SCHEDULED_SWEEP_STEPS;
+    const [a, b] = computeCrossfaderGains(from + (to - from) * k, curve);
+    const t = t0 + (t1 - t0) * k;
+    gainA.linearRampToValueAtTime(a, t);
+    gainB.linearRampToValueAtTime(b, t);
+  }
+}
+
 export class DJMixerEngine {
   // Crossfader inputs — Deck engines connect to these
   readonly inputA: Tone.Gain;
@@ -101,6 +131,8 @@ export class DJMixerEngine {
   // State
   private position = 0.5;
   private curve: CrossfaderCurve = 'smooth';
+  /** A sweep scheduled on the audio clock: the positions it passes through, and when it lands. */
+  private scheduled: { lo: number; hi: number; endSec: number } | null = null;
 
   constructor() {
     this.inputA = new Tone.Gain(1);
@@ -161,8 +193,29 @@ export class DJMixerEngine {
   // ==========================================================================
 
   setCrossfader(position: number): void {
-    this.position = Math.max(0, Math.min(1, position));
+    const p = Math.max(0, Math.min(1, position));
+    // The on-screen fader following a scheduled sweep (a juggle cut) is shown, not applied again: the audio
+    // clock already holds that move, and a ramp now would cancel it. Any other position (a hand) wins.
+    const s = this.scheduled;
+    if (s && Tone.now() <= s.endSec + 0.1 && p >= s.lo - 1e-6 && p <= s.hi + 1e-6) return;
+    this.scheduled = null;
+    this.position = p;
     this.applyCrossfader();
+  }
+
+  /**
+   * Sweeps the crossfader to `position` on the audio clock, the sweep's midpoint `centreInSec` after Tone.now()
+   * (the timeline the deck positions are read on), over `durSec`. The store's fader follows it on screen.
+   */
+  scheduleCrossfader(position: number, centreInSec: number, durSec: number): void {
+    const to = Math.max(0, Math.min(1, position));
+    const now = Tone.now();
+    const t0 = Math.max(now, now + centreInSec - durSec / 2);
+    const t1 = t0 + Math.max(0.002, durSec);
+    scheduleCrossfaderSweep(this.inputA.gain, this.inputB.gain, this.position, to, this.curve, t0, t1);
+    this.scheduled = { lo: Math.min(this.position, to), hi: Math.max(this.position, to), endSec: t1 };
+    this.position = to;
+    noteMixMoveLands(t1);
   }
 
   getCrossfader(): number {
@@ -171,6 +224,7 @@ export class DJMixerEngine {
 
   setCurve(curve: CrossfaderCurve): void {
     this.curve = curve;
+    this.scheduled = null;
     this.applyCrossfader();
   }
 
