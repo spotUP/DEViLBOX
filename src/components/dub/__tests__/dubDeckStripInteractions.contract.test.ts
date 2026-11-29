@@ -13,6 +13,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { CHANNEL_OPS } from '../channelOps';
 
 const SOURCE = readFileSync(
   resolve(__dirname, '..', 'DubDeckStrip.tsx'),
@@ -100,10 +101,13 @@ describe('DubDeckStrip — move grouping contract (G15)', () => {
 
 describe('DubDeckStrip — channel/master button semantics contract (G15)', () => {
   it('keeps per-channel ops classified as hold vs trigger', () => {
-    expect(SOURCE).toMatch(/moveId:\s*'channelMute'[\s\S]*kind:\s*'hold'/);
-    expect(SOURCE).toMatch(/moveId:\s*'channelThrow'[\s\S]*kind:\s*'trigger'/);
-    expect(SOURCE).toMatch(/moveId:\s*'skankEchoThrow'[\s\S]*kind:\s*'hold'/);
-    expect(SOURCE).toMatch(/moveId:\s*'dubStab'[\s\S]*kind:\s*'trigger'/);
+    // The table lives in channelOps.ts (shared with the X-Touch Layer B router, T23).
+    const kindOf = (id: string) => CHANNEL_OPS.find(op => op.moveId === id)?.kind;
+    expect(kindOf('channelMute')).toBe('hold');
+    expect(kindOf('channelThrow')).toBe('trigger');
+    expect(kindOf('skankEchoThrow')).toBe('trigger');
+    expect(kindOf('dubStab')).toBe('trigger');
+    expect(kindOf('bassEmphasis')).toBe('hold');
   });
 
   it('uses the same op.kind split for the ALL channels master column', () => {

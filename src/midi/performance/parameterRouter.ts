@@ -40,6 +40,8 @@ import type { MappableParameter } from '../types';
 import { LATCHING_MOVES } from '../../engine/dub/latchingMoves';
 import { DUB_RETURN_GAIN_MAX } from '../../types/dub';
 import { encodeChannelShapeLane, type ChannelShapeKind } from '../../lib/dub/channelShape';
+import { CHANNEL_OP_MOVE_IDS } from '../../components/dub/channelOps';
+import { resolveLiveDubTargetChannels } from '../../components/dub/dubTarget';
 
 // ============================================================================
 // Route Table Types
@@ -235,6 +237,35 @@ function parseDubMoveParam(param: string): { moveId: string; channelId?: number 
 }
 
 /**
+ * Fire a dub move from the router, aiming a per-channel op that names no channel.
+ *
+ * A Layer B press (`dub.channelThrow`, no `.chN`) used to reach the move with
+ * channelId undefined, and every per-channel op returns null on that — the
+ * buttons did nothing (T23, 2026-11-27). A live press now aims where the deck's
+ * op panel aims: the touched channel, else every visible channel. Lane events
+ * carry their own `.chN` and are never re-aimed.
+ */
+async function fireDubMove(
+  moveId: string,
+  channelId: number | undefined,
+  source: 'live' | 'lane',
+): Promise<{ dispose(): void } | null> {
+  // Aim is decided synchronously and resolved beside the DubRouter import, so a
+  // global move (or a .chN press) takes exactly the one-import path it always did.
+  const aim = channelId === undefined && source === 'live' && CHANNEL_OP_MOVE_IDS.has(moveId);
+  const [{ fire }, channels] = await Promise.all([
+    import('../../engine/dub/DubRouter'),
+    aim ? resolveLiveDubTargetChannels() : null,
+  ]);
+  if (!channels) return fire(moveId, channelId, {}, source);
+  const handles = channels
+    .map(ch => fire(moveId, ch, {}, source))
+    .filter((h): h is NonNullable<typeof h> => h !== null);
+  if (handles.length === 0) return null;
+  return { dispose: () => { for (const h of handles) { try { h.dispose(); } catch { /* already gone */ } } } };
+}
+
+/**
  * `dub.channelSend.ch<N>` — a channel's dub send as an automatable parameter.
  *
  * X5: riding the send is a dub gesture, and until this existed it was the one
@@ -418,9 +449,7 @@ function routeDubParameter(param: string, value: number, source: 'live' | 'lane'
 
   if (kind === 'trigger') {
     if (!wasPressed && isPressed) {
-      void import('../../engine/dub/DubRouter').then(({ fire }) => {
-        fire(moveId, channelId, {}, source);
-      });
+      void fireDubMove(moveId, channelId, source);
     }
     return;
   }
@@ -437,8 +466,7 @@ function routeDubParameter(param: string, value: number, source: 'live' | 'lane'
       if (dubHoldDisposers.has(param)) {
         releaseDubHold(param);
       } else {
-        void import('../../engine/dub/DubRouter').then(({ fire }) => {
-          const disp = fire(moveId, channelId, {}, source);
+        void fireDubMove(moveId, channelId, source).then((disp) => {
           if (disp) dubHoldDisposers.set(param, disp);
         });
       }
@@ -448,8 +476,7 @@ function routeDubParameter(param: string, value: number, source: 'live' | 'lane'
 
   // hold semantics
   if (!wasPressed && isPressed) {
-    void import('../../engine/dub/DubRouter').then(({ fire }) => {
-      const disp = fire(moveId, channelId, {}, source);
+    void fireDubMove(moveId, channelId, source).then((disp) => {
       if (!disp) return;
       dubHoldDisposers.set(param, disp);
       const timer = setTimeout(() => {

@@ -85,3 +85,28 @@ export function describeDubTarget(
   const resolved = resolveDubTarget(target, visibleChannelCount, nowMs, ttlMs);
   return resolved.length === 1 ? `Channel ${resolved[0] + 1}` : 'All channels';
 }
+
+/**
+ * How many channels the ops can reach: the current pattern's, or four before a
+ * song is loaded. The deck and the MIDI router both count this way.
+ */
+export function dubVisibleChannelCount(pattern: { channels: readonly unknown[] } | undefined | null): number {
+  return pattern?.channels.length ?? 4;
+}
+
+/**
+ * The channels a per-channel op fires on right now, read from the stores —
+ * for callers outside React (the MIDI router) that have no deck render to ask.
+ */
+export async function resolveLiveDubTargetChannels(): Promise<number[]> {
+  const [{ useDubStore }, { useTrackerStore }] = await Promise.all([
+    import('../../stores/useDubStore'),
+    import('../../stores/useTrackerStore'),
+  ]);
+  const { patterns, currentPatternIndex } = useTrackerStore.getState();
+  return resolveDubTarget(
+    useDubStore.getState().opTarget,
+    dubVisibleChannelCount(patterns[currentPatternIndex]),
+    performance.now(),
+  );
+}

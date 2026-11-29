@@ -23,6 +23,7 @@ import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { routeParameterToEngine } from '../parameterRouter';
 import { setDubBusForRouter, subscribeDubRouter } from '../../../engine/dub/DubRouter';
 import type { DubBus } from '../../../engine/dub/DubBus';
+import { CHANNEL_OP_MOVE_IDS } from '../../../components/dub/channelOps';
 
 // Minimal DubBus mock — enough surface for each move's execute() to
 // not throw when DubRouter.fire dispatches. Individual move methods
@@ -131,9 +132,15 @@ describe('dub CC sweep — every move reaches DubRouter.fire', () => {
       await new Promise(r => setTimeout(r, 20));
       const before = captures.filter(c => c.moveId === moveId).length;
       routeParameterToEngine(`dub.${moveId}`, 1.0);
-      await new Promise(r => setTimeout(r, 20));
-      const after = captures.filter(c => c.moveId === moveId).length;
-      expect(after - before, `expected ${moveId} to fire on 0→1 CC edge`).toBe(1);
+      const fired = () => captures.filter(c => c.moveId === moveId).length - before;
+      if (CHANNEL_OP_MOVE_IDS.has(moveId)) {
+        // A per-channel op with no .chN fires once per target channel (T23); the
+        // target lookup adds a lazy import, so wait for the fires instead of a fixed sleep.
+        await vi.waitFor(() => expect(fired(), `expected ${moveId} to fire on 0→1 CC edge`).toBeGreaterThan(0), { timeout: 5000, interval: 10 });
+      } else {
+        await new Promise(r => setTimeout(r, 20));
+        expect(fired(), `expected ${moveId} to fire on 0→1 CC edge`).toBe(1);
+      }
       // Release so a held move doesn't leak into the next iteration.
       routeParameterToEngine(`dub.${moveId}`, 0.0);
       await new Promise(r => setTimeout(r, 20));
