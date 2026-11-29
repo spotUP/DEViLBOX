@@ -204,3 +204,10 @@ export function sortByEnergy(tracks: PlaylistTrack[]): PlaylistTrack[] {
 export function sortByName(tracks: PlaylistTrack[]): PlaylistTrack[] {
   return [...tracks].sort((a, b) => a.trackName.localeCompare(b.trackName));
 }
+
+/** PT-1210 type-ahead: index of the first name starting with the typed A-Z / 0-9 key, else -1. */
+export function typeAheadIndex(names: readonly string[], key: string): number {
+  if (!/^[a-z0-9]$/i.test(key)) return -1;
+  const k = key.toLowerCase();
+  return names.findIndex((n) => n.trimStart().toLowerCase().startsWith(k));
+}

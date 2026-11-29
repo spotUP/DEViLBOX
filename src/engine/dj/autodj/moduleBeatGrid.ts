@@ -270,6 +270,17 @@ function patternBeatLevel(walk: OrderWalk, speed: number, plausible: (rpb: numbe
 }
 
 /**
+ * PT-1210 frames-per-beat tag: sample 31's name starts with `!FRM` and two
+ * digits (filesystem.c:127). Null when absent, malformed or zero.
+ */
+export function frmFramesPerBeat(song: TrackerSong): number | null {
+  const name = Array.isArray(song.instruments) ? song.instruments.find((i) => i?.id === 31)?.name : undefined;
+  const m = /^!FRM(\d{2})/.exec(name ?? '');
+  const frames = m ? Number(m[1]) : 0;
+  return frames > 0 ? frames : null;
+}
+
+/**
  * Rows per beat of a song, from the song itself. The tracker convention (a
  * beat is 24 ticks: 4 rows at speed 6, 8 at speed 3; the same rule as the
  * Auto Dub MusicalClock), or the nearest level its pattern lengths hold
@@ -281,6 +292,9 @@ function patternBeatLevel(walk: OrderWalk, speed: number, plausible: (rpb: numbe
  */
 export function songRowsPerBeat(song: TrackerSong, walk: OrderWalk = timeOrderPositions(song), perc = percussionAtFor(song, walk)): { rowsPerBeat: number; source: 'drums' | 'speed' | 'patterns'; confidence: number } {
   const { speed, bpm } = dominantTempo(song, walk);
+  // The author's tag is the beat: frames per beat / frames per row (speed). source 'speed': it is tick-derived.
+  const frames = frmFramesPerBeat(song);
+  if (frames !== null && speed > 0) return { rowsPerBeat: frames / speed, source: 'speed', confidence: BEAT_CONFIRMED_CONFIDENCE };
   const plausible = (rpb: number) => {
     const b = musicalBpm(speed, bpm, rpb);
     return b >= PLAUSIBLE_BPM_MIN && b < PLAUSIBLE_BPM_MAX;

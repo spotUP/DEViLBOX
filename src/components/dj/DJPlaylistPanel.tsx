@@ -49,7 +49,7 @@ import { openDeckTrack } from '@/lib/song/openSong';
 import { acquireForDeck } from '@/lib/song/acquireSource';
 import { detectBPM, estimateSongDuration } from '@/engine/dj/DJBeatDetector';
 import { cacheSong } from '@/engine/dj/DJSongCache';
-import { smartSort, sortByBPM, sortByKey, sortByEnergy, sortByName } from '@/engine/dj/DJPlaylistSort';
+import { smartSort, sortByBPM, sortByKey, sortByEnergy, sortByName, typeAheadIndex } from '@/engine/dj/DJPlaylistSort';
 import { camelotDisplay, camelotColor } from '@/engine/dj/DJKeyUtils';
 import { getDJPipeline } from '@/engine/dj/DJPipeline';
 import { loadRenderToDeck } from '@/engine/dj/DJTrackLoader';
@@ -1343,6 +1343,17 @@ export const DJPlaylistPanel: React.FC<DJPlaylistPanelProps> = ({ onClose }) => 
       case 'Escape': {
         clearSelection();
         break;
+      }
+      default: {
+        if (isMeta || e.altKey) break;
+        const hit = typeAheadIndex(filteredTracks.map((t) => t.trackName), e.key);
+        if (hit < 0) break;
+        e.preventDefault();
+        const realHit = getRealIndex(hit);
+        selectTrack(realHit);
+        lastClickedRef.current = realHit;
+        setFocusedTrack(hit);
+        virtualizer.scrollToIndex(hit, { align: 'auto' });
       }
     }
   }, [activePlaylist, activePlaylistId, filteredTracks, focusedTrackIndex, selectedTrackIndices, getRealIndex, selectTrack, selectTrackRange, setFocusedTrack, selectAllTracks, clearSelection, removeSelectedTracks, loadTrackWithProgress, pickFreeDeck, canUndo, canRedo, undo, redo, virtualizer]);
