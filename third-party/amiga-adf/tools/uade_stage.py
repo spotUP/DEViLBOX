@@ -547,8 +547,11 @@ def ahx_waveform_files(songs):
             (AHX_BLOB_NAME, data))
 
 
+FILE_NAME_BYTES = 32   # fixed name slot of a reserved table: 31 chars + NUL
+
+
 def emit_file_table(companions, outdir, module_name='module', extra_files=(),
-                    song_files=None):
+                    song_files=None, reserve=0):
     """out/current.uadefiles.bin + .i -- the blob and the name/offset/length table.
 
     score asks by NAME (its dos_fixfilename strips the path), so the table keys
@@ -564,6 +567,10 @@ def emit_file_table(companions, outdir, module_name='module', extra_files=(),
     `smp.set`, and score asks by name alone. So every entry carries the song it
     belongs to and the glue prefers the current song's row; -1 means "any
     song", which is what a single-song build and the AHX waveform files use.
+    `reserve` > 0 (DEViLBOX ADF templates) pads the table to that many entries
+    and gives every name a fixed FILE_NAME_BYTES slot, so the web exporter can
+    rewrite the whole table (name, offset, length) on disk for another song's
+    companions. Unused rows have an empty name and length 0 and never match.
     """
     blob = bytearray()
     entries = []
@@ -583,16 +590,30 @@ def emit_file_table(companions, outdir, module_name='module', extra_files=(),
              # FOUR longwords per entry: name, offset, length, song index.
              # The glue strides by this, so a change here reaches it.
              "UADE_FILE_ENTRY_BYTES   equ     16"]
+    if reserve:
+        if len(entries) > reserve or reserve > 127:   # glue counts with moveq
+            sys.exit(f'uade_stage: {len(entries)} files, table reserves {reserve} (max 127)')
+        for nm, *_ in entries:
+            if len(nm.encode('latin-1')) >= FILE_NAME_BYTES or '"' in nm:
+                sys.exit(f'uade_stage: file name {nm!r} does not fit a {FILE_NAME_BYTES}-byte slot')
+        entries += [('', 0, 0, -1)] * (reserve - len(entries))
+        lines[1] = f"UADE_FILE_COUNT         equ     {reserve}"
     if entries:
         lines.append("uade_file_table:")
         for i, (nm, off, ln, song) in enumerate(entries):
             lines.append(f"        dc.l    uade_fname_{i},{off},{ln},{song}")
+        lines.append("uade_fname_area:")   # glue xdefs it; build_adf reads it
         for i, (nm, off, ln, song) in enumerate(entries):
             safe = nm.replace('"', '')
-            lines.append(f'uade_fname_{i}:  dc.b    "{safe}",0')
+            if reserve:
+                pad = FILE_NAME_BYTES - len(safe.encode('latin-1'))
+                lines.append(f'uade_fname_{i}:  ' + (f'dc.b    "{safe}"\n        ' if safe else '') + f'dcb.b   {pad},0')
+            else:
+                lines.append(f'uade_fname_{i}:  dc.b    "{safe}",0')
         lines.append("        even")
     else:
         lines.append("uade_file_table:")
+        lines.append("uade_fname_area:")
     # score's split_module_name reads the module NAME from $128 and builds the
     # dir/file arrays a DTP_ExtLoad player uses to name its companion. With no
     # name it produces an empty path and ExtLoad fails -- which is exactly how
@@ -980,6 +1001,8 @@ def main():
     ap.add_argument('--outdir', default='out')
     ap.add_argument('--companion-slot-bytes', type=int, default=0,
                     help='DEViLBOX ADF: charge the pool for a companion of this size, not the staged one')
+    ap.add_argument('--file-table-entries', type=int, default=0,
+                    help='DEViLBOX ADF: reserve this many patchable file-table rows (fixed name slots)')
     ap.add_argument('--pool-bytes', type=int, default=None,
                     help='override the measured pool size (bytes)')
     ap.add_argument('--target-cpu', default=None,
@@ -1101,7 +1124,7 @@ def main():
     waves = ahx_waveform_files([(entry['player'], args.module)])
     entries, blob_bytes = emit_file_table(
         companions, args.outdir, os.path.basename(args.module),
-        extra_files=waves)
+        extra_files=waves, reserve=args.file_table_entries)
     if waves:
         print(f"uade_stage: AHX waveform table baked in "
               f"({AHX_WAVES_BYTES} bytes) -- the player loads it instead of "

@@ -3869,41 +3869,48 @@
     },
     "SonixMusicDriver": {
       "adf": "SonixMusicDriver.adf",
-      "adfSha256": "328c18ab320b12db9ffa01f9ca36bbfa4a51e05373b58991468d28b03924ba80",
+      "adfSha256": "0a8b5ad737864155ffd7a9c6d35c1bab4afd8359363edb35afa3ebfc74b9c6c7",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 54628,
-        "maxBytes": 65536
+        "diskOffset": 54692,
+        "maxBytes": 159744
       },
       "moduleLengthWord": {
-        "diskOffset": 54624,
+        "diskOffset": 54688,
         "bytes": 4,
         "endian": "big"
       },
       "companionSlot": {
-        "diskOffset": 120164,
+        "diskOffset": 214436,
         "maxBytes": 131072
       },
       "companionLengthWord": {
-        "diskOffset": 251244,
+        "diskOffset": 345516,
         "bytes": 4,
         "endian": "big"
       },
+      "companionTable": {
+        "diskOffset": 345508,
+        "entries": 96,
+        "entryBytes": 16,
+        "nameDiskOffset": 347044,
+        "nameBytes": 32
+      },
       "titleSlot": {
-        "diskOffset": 251958,
+        "diskOffset": 350602,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 312900,
+      "chipArenaBytes": 407108,
       "memory": {
         "IMG_BASE": "0xC18000",
-        "IMG_LEN": "0x3DA00",
+        "IMG_LEN": "0x55C00",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC55A00",
+        "BSS_BASE": "0xC6DC00",
         "BSS_LEN": "0x8840",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x4C644",
+        "CHIP_LEN": "0x63644",
         "ENTRY": "0xC18000"
       },
       "provenWith": {
@@ -3911,7 +3918,7 @@
         "bytes": 6146
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "86d31127225e39454f62525c4ec803ad09d48f183ddd01437a9fae5c7caca5c7",
         "player": "074e8fbcc7e4d0bd64195580d3ed4fb6724ff39559f3238966e08541297bddf2"
       },
       "prefixes": [

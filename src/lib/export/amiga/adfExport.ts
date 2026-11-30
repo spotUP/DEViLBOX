@@ -28,6 +28,8 @@ export interface AdfTemplateEntry {
   /** Second slot for the format's companion file (TFMX smpl.*); absent on single-file players. */
   companionSlot?: { diskOffset: number; maxBytes: number };
   companionLengthWord?: { diskOffset: number; bytes: 4; endian: 'big' };
+  /** Patchable file table (build_adf.py --file-table-entries): rows of dc.l name,offset,length,song; fixed NUL-padded name slots. Lets one disk carry every companion (Sonix .instr/.ss). */
+  companionTable?: { diskOffset: number; entries: number; entryBytes: 16; nameDiskOffset: number; nameBytes: number };
   /** Fixed ASCII title field on the disk; the EMS / EMS-6 screens show it as the title. */
   titleSlot: { diskOffset: number; bytes: number };
   /** Chip RAM the player needs from CHIP_BASE up, with the slot at its maximum size. */
@@ -123,8 +125,37 @@ export function adfTemplateFor(m: Uint8Array, filename?: string, manifest?: AdfM
 
 export class AdfExportError extends Error {}
 
+/** One file the player asks for by name (score strips the path, the glue compares case-insensitively). */
+export interface AdfCompanion { name: string; data: Uint8Array }
+
+/** Packs every companion word-aligned into the companion slot and rewrites the whole file table: offset, length, song -1 and the name slot per row; unused rows get length 0 and an empty name. */
+function packCompanionTable(out: Uint8Array, entry: AdfTemplateEntry, files: AdfCompanion[]): void {
+  const cs = entry.companionSlot!, ct = entry.companionTable!;
+  if (files.length > ct.entries) throw new AdfExportError(`The song has ${files.length} companion files. The ${entry.adf} disk has room for ${ct.entries}.`);
+  const total = files.reduce((n, f) => n + f.data.length + (f.data.length & 1), 0);
+  if (total > cs.maxBytes) throw new AdfExportError(`The companion files are ${total} bytes. The ${entry.adf} disk has room for ${cs.maxBytes} bytes.`);
+  if (out.length < ct.nameDiskOffset + ct.entries * ct.nameBytes || out.length < ct.diskOffset + ct.entries * ct.entryBytes) {
+    throw new AdfExportError(`The template ${entry.adf} is too short for its own file table.`);
+  }
+  const dv = new DataView(out.buffer, out.byteOffset, out.byteLength);
+  out.fill(0, ct.nameDiskOffset, ct.nameDiskOffset + ct.entries * ct.nameBytes);
+  let at = 0;
+  for (let i = 0; i < ct.entries; i++) {
+    const row = ct.diskOffset + i * ct.entryBytes, f = files[i];
+    const name = f ? (f.name.split(/[/:]/).pop() ?? '') : '';
+    if (f && (name.length === 0 || name.length >= ct.nameBytes || /[^\x20-\x7e]/.test(name))) {
+      throw new AdfExportError(`The companion file name "${name}" does not fit the ${entry.adf} disk (${ct.nameBytes - 1} printable characters).`);
+    }
+    for (let c = 0; c < name.length; c++) out[ct.nameDiskOffset + i * ct.nameBytes + c] = name.charCodeAt(c);
+    dv.setUint32(row + 4, f ? at : 0, false);
+    dv.setUint32(row + 8, f ? f.data.length : 0, false);
+    dv.setInt32(row + 12, -1, false);
+    if (f) { out.set(f.data, cs.diskOffset + at); at += f.data.length + (f.data.length & 1); }
+  }
+}
+
 /** Writes `module` into the template's slot and patches the length word. Throws AdfExportError when it cannot fit. */
-export function patchAdfSlot(template: Uint8Array, entry: AdfTemplateEntry, module: Uint8Array, companion?: Uint8Array): Uint8Array {
+export function patchAdfSlot(template: Uint8Array, entry: AdfTemplateEntry, module: Uint8Array, companion?: Uint8Array | AdfCompanion[]): Uint8Array {
   const { diskOffset, maxBytes } = entry.moduleSlot;
   const lw = entry.moduleLengthWord;
   if (module.length === 0) throw new AdfExportError('The module is empty.');
@@ -144,7 +175,13 @@ export function patchAdfSlot(template: Uint8Array, entry: AdfTemplateEntry, modu
   out.set(module, diskOffset);
   new DataView(out.buffer).setUint32(lw.diskOffset, module.length, false);
   const cs = entry.companionSlot, cl = entry.companionLengthWord;
-  if (cs && cl) {
+  if (cs && cl && entry.companionTable && Array.isArray(companion)) {
+    if (companion.length === 0) throw new AdfExportError(`The ${entry.adf} disk needs the format's companion files, and the song has none.`);
+    if (out.length < cs.diskOffset + cs.maxBytes) throw new AdfExportError(`The template ${entry.adf} is too short for its own companion slot.`);
+    out.fill(0, cs.diskOffset, cs.diskOffset + cs.maxBytes);
+    packCompanionTable(out, entry, companion);
+  } else if (cs && cl) {
+    if (Array.isArray(companion)) companion = companion[0]?.data;
     if (!companion || companion.length === 0) throw new AdfExportError(`The ${entry.adf} disk needs the format's companion (sample) file, and the song has none.`);
     if (companion.length > cs.maxBytes) throw new AdfExportError(`The companion file is ${companion.length} bytes. The ${entry.adf} disk has room for ${cs.maxBytes} bytes.`);
     if (out.length < cs.diskOffset + cs.maxBytes || out.length < cl.diskOffset + cl.bytes) throw new AdfExportError(`The template ${entry.adf} is too short for its own companion slot.`);
@@ -172,7 +209,7 @@ export interface AdfResult { data: Uint8Array; filename: string; warnings: strin
 
 /** Pure part: manifest + template loader + module in, disk out. */
 export async function buildAdf(
-  module: Uint8Array, baseName: string, manifest: AdfManifest, loadTemplate: (file: string) => Promise<Uint8Array>, companion?: Uint8Array,
+  module: Uint8Array, baseName: string, manifest: AdfManifest, loadTemplate: (file: string) => Promise<Uint8Array>, companion?: Uint8Array | AdfCompanion[],
 ): Promise<AdfResult> {
   const name = adfTemplateFor(module, baseName, manifest);
   const entry = name ? manifest.templates[name] : undefined;
@@ -198,9 +235,12 @@ export async function exportLiveSongAdf(): Promise<AdfResult | null> {
   }
   const isSmp = (n: string) => /^(smpl|smp)\.|^wantedteam\.bin$/i.test(n.split('/').pop() ?? '');
   const others = all.filter((c) => (c.name.split('/').pop() ?? '') !== modBase);
-  const companion = (all.find((c) => isSmp(c.name)) ?? (others.length === 1 ? others[0] : undefined))?.data;
   const base = `${import.meta.env.BASE_URL}amiga-adf/`;
   const manifest = await (await fetch(`${base}manifest.json`)).json() as AdfManifest;
+  // A template with a file table (Sonix: every .instr / .ss the song names) takes all of them.
+  const tpl = manifest.templates[adfTemplateFor(native.data, native.filename, manifest) ?? ''];
+  const companion = tpl?.companionTable ? others
+    : (all.find((c) => isSmp(c.name)) ?? (others.length === 1 ? others[0] : undefined))?.data;
   return buildAdf(native.data, native.filename, manifest, async (f) => new Uint8Array(await (await fetch(`${base}${f}`)).arrayBuffer()), companion);
 }
 

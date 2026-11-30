@@ -2965,6 +2965,7 @@ _uade_player_src:
         xdef    _uade_module_src
         xdef    _uade_files_blob        ; DEViLBOX ADF: the companion slot's patch points
         xdef    uade_file_table
+        xdef    uade_fname_area         ; reserved-table builds only (--file-table-entries): the fixed name slots
 	xdef	_uade_reloc_base,_uade_sub_min,_uade_sub_cur,_uade_sub_max
         cnop    0,4
 _uade_module_len:

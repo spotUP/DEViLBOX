@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { adfTemplateFor, adfSongName, patchAdfSlot, buildAdf, AdfExportError, type AdfManifest } from '../adfExport';
+import { adfTemplateFor, adfSongName, patchAdfSlot, buildAdf, AdfExportError, type AdfManifest, type AdfTemplateEntry } from '../adfExport';
 
 const SONGS = 'public/data/songs/';
 const manifest = JSON.parse(readFileSync('public/amiga-adf/manifest.json', 'utf8')) as AdfManifest;
@@ -209,5 +209,39 @@ describe('modules with no magic test route by eagleplayer.conf names', () => {
 
   it('ivanhoe - bonus.pap -> PierreAdane (template boots with audio DMA since 75e5a534e)', () => {
     expect(adfTemplateFor(song('pierre-adane-packer/Ivanhoe_ivanhoe - bonus.pap'), 'Ivanhoe_ivanhoe - bonus.pap', manifest)).toBe('PierreAdane');
+  });
+});
+
+describe('companion file table (Sonix: every .instr / .ss on one disk)', () => {
+  // Synthetic template: module slot, a 64-byte companion slot, a 3-row table with 16-byte name slots.
+  const entry: AdfTemplateEntry = {
+    adf: 'Synthetic.adf', target: 'a500', cpu: '68000', chipArenaBytes: 0, memory: { CHIP_BASE: '0x0' },
+    moduleSlot: { diskOffset: 0, maxBytes: 16 }, moduleLengthWord: { diskOffset: 16, bytes: 4, endian: 'big' },
+    companionSlot: { diskOffset: 32, maxBytes: 64 }, companionLengthWord: { diskOffset: 104, bytes: 4, endian: 'big' },
+    companionTable: { diskOffset: 96, entries: 3, entryBytes: 16, nameDiskOffset: 160, nameBytes: 16 },
+    titleSlot: { diskOffset: 208, bytes: 8 },
+  };
+  const tplBytes = () => { const t = new Uint8Array(256).fill(0xee); const dv = new DataView(t.buffer); for (let i = 0; i < 3; i++) dv.setUint32(96 + i * 16, 0x1000 + i * 16); return t; };
+  const files = [
+    { name: 'Instruments/BassDrum.instr', data: new Uint8Array([1, 2, 3]) },
+    { name: 'BassDrum.ss', data: new Uint8Array([4, 5, 6, 7]) },
+  ];
+  it('packs every file word-aligned, writes offset/length/song and the name per row, clears unused rows', () => {
+    const out = patchAdfSlot(tplBytes(), entry, new Uint8Array([9]), files);
+    const dv = new DataView(out.buffer);
+    const row = (i: number) => [dv.getUint32(96 + i * 16), dv.getUint32(100 + i * 16), dv.getUint32(104 + i * 16), dv.getInt32(108 + i * 16)];
+    expect(row(0)).toEqual([0x1000, 0, 3, -1]);
+    expect(row(1)).toEqual([0x1010, 4, 4, -1]);
+    expect(row(2)).toEqual([0x1020, 0, 0, -1]);
+    expect([...out.slice(32, 40)]).toEqual([1, 2, 3, 0, 4, 5, 6, 7]);
+    const name = (i: number) => new TextDecoder().decode(out.slice(160 + i * 16, 176 + i * 16)).replace(/\0+$/, '');
+    expect([name(0), name(1), name(2)]).toEqual(['BassDrum.instr', 'BassDrum.ss', '']);
+  });
+  it('refuses too many files, too many bytes and a name that does not fit its slot', () => {
+    const f = (name: string, n = 1) => ({ name, data: new Uint8Array(n).fill(1) });
+    expect(() => patchAdfSlot(tplBytes(), entry, new Uint8Array([9]), [f('a'), f('b'), f('c'), f('d')])).toThrow(/room for 3/);
+    expect(() => patchAdfSlot(tplBytes(), entry, new Uint8Array([9]), [f('a', 65)])).toThrow(/64 bytes/);
+    expect(() => patchAdfSlot(tplBytes(), entry, new Uint8Array([9]), [f('a-name-of-16-chr')])).toThrow(/does not fit/);
+    expect(() => patchAdfSlot(tplBytes(), entry, new Uint8Array([9]), [])).toThrow(/companion/);
   });
 });

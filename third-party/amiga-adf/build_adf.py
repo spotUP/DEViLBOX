@@ -221,7 +221,7 @@ def publish(adf_path, layout, pub_dir, name=None):
         'cpu': '68020' if layout['target'] == 'a1200' else '68000',
         'moduleSlot': layout['moduleSlot'],
         'moduleLengthWord': layout['moduleLengthWord'],
-        **{k: layout[k] for k in ('companionSlot', 'companionLengthWord') if k in layout},
+        **{k: layout[k] for k in ('companionSlot', 'companionLengthWord', 'companionTable') if k in layout},
         'titleSlot': layout['titleSlot'],
         'chipArenaBytes': int(mem['CHIP_LEN'], 16),
         'memory': mem,
@@ -248,6 +248,8 @@ def main():
                     help=f'module slot size (default {SLOT_BYTES}, shrunk to what the memory map leaves when it does not fit)')
     ap.add_argument('--companion-slot-bytes', type=int, default=0,
                     help='second slot for the format\'s companion file (TFMX smpl.*, SynthDream smp.*); the staged companion is padded to it')
+    ap.add_argument('--file-table-entries', type=int, default=0,
+                    help='with --companion-slot-bytes: reserve N patchable file-table rows so the exporter can pack several companions (Sonix .instr/.ss sets)')
     ap.add_argument('--publish', metavar='DIR', help='also copy the ADF to DIR/<player>.adf and update DIR/manifest.json '
                     '(only for templates proven on the target)')
     ap.add_argument('--publish-name', help='manifest key and file stem when it is not the player name (MED-A1200)')
@@ -298,6 +300,7 @@ def main():
     print(run([sys.executable, os.path.join(HERE, 'tools', 'uade_stage.py'), '--module', a.module,
                '--uade-root', UADE_ROOT, '--outdir', stage]
               + (['--companion-slot-bytes', str(a.companion_slot_bytes)] if a.companion_slot_bytes else [])
+              + (['--file-table-entries', str(a.file_table_entries)] if a.file_table_entries else [])
               + (['--player', a.player] if a.player else []) + sizes_args).strip())
 
     if player == 'PTK-Prowiz':
@@ -412,7 +415,7 @@ SECTIONS {{
                 sym, err = link(slot_bytes)
     if err:
         sys.exit(err)
-    need = ('_start', '_uade_module_len', *(('_uade_files_blob', 'uade_file_table') if a.companion_slot_bytes else ()), '_uade_module_src', '_adf_title', '_img_end', '_bss_end', '_chip_end')
+    need = ('_start', '_uade_module_len', *(('_uade_files_blob', 'uade_file_table') if a.companion_slot_bytes else ()), *(('uade_fname_area',) if a.file_table_entries else ()), '_uade_module_src', '_adf_title', '_img_end', '_bss_end', '_chip_end')
     miss = [k for k in need if k not in sym]
     if miss:
         sys.exit(f'map lacks {miss}; see {mapf}')
@@ -461,6 +464,14 @@ SECTIONS {{
         cs_off = IMG_DISK + sym['_uade_files_blob'] - IMG_BASE
         comp_layout = {'companionSlot': {'diskOffset': cs_off, 'maxBytes': a.companion_slot_bytes},
                        'companionLengthWord': {'diskOffset': cl_off, 'bytes': 4, 'endian': 'big'}}
+        if a.file_table_entries:
+            # Rows are dc.l name,offset,length,song (big endian); offsets are into
+            # companionSlot. Names are fixed NUL-padded slots at nameDiskOffset.
+            ft_off = cl_off - 8
+            nm_off = IMG_DISK + sym['uade_fname_area'] - IMG_BASE
+            assert int.from_bytes(adf[ft_off:ft_off + 4], 'big') == sym['uade_fname_area'], 'file table name pointer not where expected'
+            comp_layout['companionTable'] = {'diskOffset': ft_off, 'entries': a.file_table_entries, 'entryBytes': 16,
+                                             'nameDiskOffset': nm_off, 'nameBytes': 32}
     title_off = IMG_DISK + sym['_adf_title'] - IMG_BASE
     layout = {
         'adfBytes': ADF_SIZE,
