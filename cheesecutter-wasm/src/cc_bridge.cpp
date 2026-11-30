@@ -113,9 +113,14 @@ static struct { uint8_t reg; uint8_t val; } sid_diff_buf[MAX_SID_DIFFS];
 static int sid_diff_count = 0;
 
 /* --- Apply SID register changes from RAM to reSID --- */
+/* Bit v set = voice v muted (editor mute/solo); applied on the way to reSID, RAM untouched. */
+static uint8_t mute_mask = 0;
+
 static void sync_sid_regs(void) {
     for (int r = 0; r < 25; r++) {
         uint8_t val = cpu.ram[0xD400 + r];
+        /* Muted voice: control reg = test bit, no waveform (GoatTracker mutechannel does the same). */
+        if (r < 21 && r % 7 == 4 && ((mute_mask >> (r / 7)) & 1)) val = 0x08;
         if (val != prev_sid_regs[r]) {
             sid->write(r, val);
             prev_sid_regs[r] = val;
@@ -215,6 +220,12 @@ uint8_t cc_read_byte(uint16_t addr) {
 extern "C" EMSCRIPTEN_KEEPALIVE
 void cc_write_byte(uint16_t addr, uint8_t value) {
     cpu.ram[addr] = value;
+}
+
+/* --- Per-voice mute mask (bit v = voice v muted) --- */
+extern "C" EMSCRIPTEN_KEEPALIVE
+void cc_set_mute_mask(uint8_t mask) {
+    mute_mask = mask & 7;
 }
 
 /* --- Get pointer to CPU RAM (for bulk read/write) --- */

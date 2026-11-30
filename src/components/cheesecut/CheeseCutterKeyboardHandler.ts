@@ -21,6 +21,13 @@
  *   Delete      = Delete row + shrink
  *   Insert      = Insert blank row
  *   Backspace   = Clear row + move up
+ *   Ctrl+Z      = Undo, Ctrl+Shift+Z / Ctrl+Y = Redo
+ *   Ctrl+C      = Copy the sequence under the cursor
+ *   Ctrl+V      = Paste at the cursor row (clipped at the sequence end)
+ *
+ * Voices:
+ *   Ctrl+1/2/3        = Mute / unmute voice
+ *   Ctrl+Shift+1/2/3  = Solo voice (again = unmute all)
  *
  * Note input:
  *   Z-M = C to B in current octave (lower row)
@@ -102,10 +109,42 @@ export function useCheeseCutterKeyboardHandler(active: boolean) {
       return;
     }
 
+    // -- Undo / redo --
+    if (mod && e.key.toLowerCase() === 'z') {
+      e.preventDefault();
+      if (e.shiftKey) state.redo(); else state.undo();
+      return;
+    }
+    if (mod && e.key.toLowerCase() === 'y') {
+      e.preventDefault();
+      state.redo();
+      return;
+    }
+
+    // -- Voice mute / solo: e.code, since Shift changes e.key on digits --
+    const voiceKey = ['Digit1', 'Digit2', 'Digit3'].indexOf(e.code);
+    if (mod && voiceKey >= 0) {
+      e.preventDefault();
+      if (e.shiftKey) state.soloChannel(voiceKey); else state.toggleChannelMute(voiceKey);
+      return;
+    }
+
     // -- Data editing needs sequence context --
     const seqIdx = getCurrentSeqIdx(state, cursor.channel);
     const seq = seqIdx !== null && seqIdx < state.sequences.length ? state.sequences[seqIdx] : null;
     const maxRow = seq ? seq.rows.length - 1 : 63;
+
+    // -- Clipboard --
+    if (mod && e.key.toLowerCase() === 'c' && seqIdx !== null && seq) {
+      e.preventDefault();
+      state.copyBlock(seqIdx, 0, seq.rows.length - 1);
+      return;
+    }
+    if (mod && e.key.toLowerCase() === 'v' && seqIdx !== null) {
+      e.preventDefault();
+      state.pasteBlock(seqIdx, cursor.row);
+      return;
+    }
 
     // -- Arrow key navigation --
     if (e.key === 'ArrowUp' && !mod && !e.shiftKey) {

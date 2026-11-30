@@ -22,6 +22,7 @@ export class CheeseCutterEngine {
   private outputNode: GainNode | null = null;
   private _ready = false;
   private _playing = false;
+  private _muteMask = 0;
   private readyResolve: (() => void) | null = null;
   private readyPromise: Promise<void>;
   private _sidRegsCallback: ((regs: Uint8Array) => void) | null = null;
@@ -95,6 +96,7 @@ export class CheeseCutterEngine {
     switch (msg.type) {
       case 'ready':
         this._ready = true;
+        if (this._muteMask) this.workletNode?.port.postMessage({ type: 'setMuteMask', mask: this._muteMask });
         this.readyResolve?.();
         break;
       case 'error':
@@ -179,6 +181,14 @@ export class CheeseCutterEngine {
     this._onSidDiffs = null;
     if (this.workletNode && this._ready) {
       this.workletNode.port.postMessage({ type: 'enableAsid', enabled: false });
+    }
+  }
+
+  /** Bit v set = SID voice v muted (applied in the WASM on the way to reSID; RAM untouched). */
+  setMuteMask(mask: number): void {
+    this._muteMask = mask & 7;
+    if (this.workletNode && this._ready) {
+      this.workletNode.port.postMessage({ type: 'setMuteMask', mask: this._muteMask });
     }
   }
 

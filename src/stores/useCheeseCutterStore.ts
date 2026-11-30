@@ -12,6 +12,7 @@
 
 import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
+import type { Draft } from 'immer';
 
 // ── Sequence row ────────────────────────────────────────────────────────
 
@@ -106,6 +107,14 @@ export interface CheeseCutterState {
   currentOctave: number;
   currentInstrument: number;
 
+  // Undo/redo: whole `sequences` snapshots (immer shares untouched sequences/rows, so
+  // restoring one is diffed row-by-row into engine RAM by useCheeseCutterLiveSync).
+  undoStack: CheeseCutterState['sequences'][];
+  redoStack: CheeseCutterState['sequences'][];
+  clipboard: CCSequenceRow[] | null;
+  /** Per voice: true = muted (sent to the engine as a mask by useCheeseCutterLiveSync). */
+  channelMutes: boolean[];
+
   // Actions
   loadData: (data: CheeseCutterLoadPayload) => void;
   setCursor: (partial: Partial<CCEditorCursor>) => void;
@@ -120,6 +129,13 @@ export interface CheeseCutterState {
   eraseEvent: (seqIdx: number, row: number) => void;
   deleteRow: (seqIdx: number, row: number) => void;
   insertRow: (seqIdx: number, row: number) => void;
+  copyBlock: (seqIdx: number, fromRow: number, toRow: number) => void;
+  pasteBlock: (seqIdx: number, atRow: number) => void;
+  undo: () => void;
+  redo: () => void;
+  toggleChannelMute: (ch: number) => void;
+  /** Mute every other voice; soloing the only unmuted voice again unmutes all. */
+  soloChannel: (ch: number) => void;
   reset: () => void;
 }
 
@@ -156,11 +172,21 @@ const INITIAL_CURSOR: CCEditorCursor = { channel: 0, row: 0, column: 0, digit: 0
 const INITIAL_PLAYBACK: CCPlaybackPosition = { row: 0, songPos: 0 };
 
 const EMPTY_ROW: CCSequenceRow = { instrument: -1, tied: false, note: 0, command: 0 };
+const MAX_UNDO = 100;
+const NO_MUTES = [false, false, false];
 
 // ── Store ───────────────────────────────────────────────────────────────
 
 export const useCheeseCutterStore = create<CheeseCutterState>()(
-  immer((set) => ({
+  immer((set, get) => {
+  /** Run a sequence edit, keeping the pre-edit sequences for undo. */
+  const edit = (fn: (state: Draft<CheeseCutterState>) => void) => {
+    const before = get().sequences;
+    set(fn);
+    if (get().sequences === before) return; // no-op edit, nothing to undo
+    set({ undoStack: [...get().undoStack.slice(-(MAX_UNDO - 1)), before], redoStack: [] });
+  };
+  return {
     loaded: false,
     version: 0,
     clock: 0,
@@ -194,6 +220,10 @@ export const useCheeseCutterStore = create<CheeseCutterState>()(
     editStep: 1,
     currentOctave: 3,
     currentInstrument: 1,
+    undoStack: [],
+    redoStack: [],
+    clipboard: null,
+    channelMutes: [...NO_MUTES],
 
     loadData: (data: CheeseCutterLoadPayload) =>
       set((state) => {
@@ -223,6 +253,9 @@ export const useCheeseCutterStore = create<CheeseCutterState>()(
         state.orderCursor = 0;
         state.playing = false;
         state.playbackPos = { ...INITIAL_PLAYBACK };
+        state.undoStack = [];
+        state.redoStack = [];
+        state.channelMutes = [...NO_MUTES];
       }),
 
     setCursor: (partial: Partial<CCEditorCursor>) =>
@@ -272,31 +305,72 @@ export const useCheeseCutterStore = create<CheeseCutterState>()(
       }),
 
     setSequenceCell: (seqIdx: number, row: number, field: keyof CCSequenceRow, value: number | boolean) =>
-      set((state) => {
+      edit((state) => {
         const seq = state.sequences[seqIdx];
         if (!seq || row < 0 || row >= seq.rows.length) return;
         (seq.rows[row] as Record<string, number | boolean>)[field] = value;
       }),
 
     eraseEvent: (seqIdx: number, row: number) =>
-      set((state) => {
+      edit((state) => {
         const seq = state.sequences[seqIdx];
         if (!seq || row < 0 || row >= seq.rows.length) return;
         seq.rows[row] = { ...EMPTY_ROW };
       }),
 
     deleteRow: (seqIdx: number, row: number) =>
-      set((state) => {
+      edit((state) => {
         const seq = state.sequences[seqIdx];
         if (!seq || row < 0 || row >= seq.rows.length || seq.rows.length <= 1) return;
         seq.rows.splice(row, 1);
       }),
 
     insertRow: (seqIdx: number, row: number) =>
-      set((state) => {
+      edit((state) => {
         const seq = state.sequences[seqIdx];
         if (!seq || row < 0) return;
         seq.rows.splice(row, 0, { ...EMPTY_ROW });
+      }),
+
+    copyBlock: (seqIdx: number, fromRow: number, toRow: number) => {
+      const seq = get().sequences[seqIdx];
+      if (!seq) return;
+      const from = Math.max(0, Math.min(fromRow, toRow));
+      const to = Math.min(seq.rows.length - 1, Math.max(fromRow, toRow));
+      set({ clipboard: seq.rows.slice(from, to + 1).map((r) => ({ ...r })) });
+    },
+
+    // Overwrite from atRow, clipped at the sequence end: growing it in place could run into
+    // the next sequence's bytes in engine RAM (ccSequenceWrites would then skip the write).
+    pasteBlock: (seqIdx: number, atRow: number) =>
+      edit((state) => {
+        const seq = state.sequences[seqIdx];
+        const clip = state.clipboard;
+        if (!seq || !clip || atRow < 0) return;
+        for (let i = 0; i < clip.length && atRow + i < seq.rows.length; i++) seq.rows[atRow + i] = { ...clip[i] };
+      }),
+
+    undo: () => {
+      const s = get();
+      if (s.undoStack.length === 0) return;
+      set({ sequences: s.undoStack[s.undoStack.length - 1], undoStack: s.undoStack.slice(0, -1), redoStack: [...s.redoStack, s.sequences] });
+    },
+
+    redo: () => {
+      const s = get();
+      if (s.redoStack.length === 0) return;
+      set({ sequences: s.redoStack[s.redoStack.length - 1], redoStack: s.redoStack.slice(0, -1), undoStack: [...s.undoStack, s.sequences] });
+    },
+
+    toggleChannelMute: (ch: number) =>
+      set((state) => {
+        if (ch >= 0 && ch < state.channelMutes.length) state.channelMutes[ch] = !state.channelMutes[ch];
+      }),
+
+    soloChannel: (ch: number) =>
+      set((state) => {
+        const soloed = state.channelMutes.every((m, i) => m === (i !== ch));
+        state.channelMutes = state.channelMutes.map((_, i) => !soloed && i !== ch);
       }),
 
     reset: () =>
@@ -329,8 +403,13 @@ export const useCheeseCutterStore = create<CheeseCutterState>()(
         state.editStep = 1;
         state.currentOctave = 3;
         state.currentInstrument = 1;
+        state.undoStack = [];
+        state.redoStack = [];
+        state.clipboard = null;
+        state.channelMutes = [...NO_MUTES];
       }),
-  })),
+  };
+  }),
 );
 
 /** The loaded song as the load payload again - edits included - for a save (the inverse of loadData). */

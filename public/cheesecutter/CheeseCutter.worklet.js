@@ -39,6 +39,7 @@ class CheeseCutterProcessor extends AudioWorkletProcessor {
           this._render = this.module.cwrap('cc_render', null, ['number', 'number', 'number']);
           this._getSidRegs = this.module.cwrap('cc_get_sid_regs', 'number', []);
           this._writeByte = this.module.cwrap('cc_write_byte', null, ['number', 'number']);
+          this._setMuteMask = this.module.cwrap('cc_set_mute_mask', null, ['number']);
           this._readByte = this.module.cwrap('cc_read_byte', 'number', ['number']);
           this._getRam = this.module.cwrap('cc_get_ram', 'number', []);
           this._getSidDiffs = this.module.cwrap('cc_get_sid_diffs', 'number', ['number']);
@@ -99,6 +100,12 @@ class CheeseCutterProcessor extends AudioWorkletProcessor {
       case 'writeByte': {
         if (!this.ready) break;
         this._writeByte(msg.addr, msg.value);
+        break;
+      }
+
+      case 'setMuteMask': {
+        if (!this.ready) break;
+        this._setMuteMask(msg.mask);
         break;
       }
 
