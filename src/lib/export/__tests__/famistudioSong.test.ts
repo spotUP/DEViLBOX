@@ -74,7 +74,7 @@ describe('famistudio ROM', () => {
   it('moves VRC6 music past 16 KiB to player-vrc6w: 24 KiB at $6000, mapper 24 with 64 KB PRG (Rise_against_the_ashes)', async () => {
     const buf = readFileSync(path.join(ROOT, 'public/data/songs/furnace/nes/Rise_against_the_ashes_to_the_new_dawn.fur'));
     const song = furnaceToFamistudio(await parseFurnaceSong(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer));
-    expect([song.vrc6, song.fme7, famistudioPlayerName(song)]).toEqual([true, true, 'player-vrc6w']);
+    expect([song.chip, song.fme7, famistudioPlayerName(song)]).toEqual(['vrc6', true, 'player-vrc6w']);
     expect(song.music.length).toBeGreaterThan(META.musicCap);
     const meta: FamistudioMeta = JSON.parse(readFileSync(path.join(DIR, 'player-vrc6w.json'), 'utf8'));
     const rom = buildFamistudioRom(readFileSync(path.join(DIR, 'player-vrc6w.nes')), meta, song);
@@ -825,12 +825,12 @@ describe('furnaceToFamistudio VRC6', () => {
     for (let ch = 0; ch < 8; ch++) patterns.set(`0_${ch}_0`, { rows: Array.from({ length: 16 }, (_, r) => ({ ...empty(), ...(r === 0 && ch >= 5 ? { note: 0, octave: 4, effects: ch === 5 ? [{ type: 0x12, value: 3 }] : [] } : {}) })) });
     const m = { ...base, systems: [6, 0x88], patterns, subsongs: [{ ...base.subsongs[0], orders: Array.from({ length: 8 }, () => [0]) }] } as unknown as FurnaceModule;
     const song = furnaceToFamistudio(m);
-    expect(song.vrc6).toBe(true);
+    expect(song.chip).toBe('vrc6');
     expect(song.channelsWithNotes.length).toBe(8);
     expect(song.channelsWithNotes.slice(5)).toEqual([true, true, true]);
     expect(song.music[1] | (song.music[2] << 8)).toBeGreaterThan(0);
     expect(has(song.music, [0x4f, 3])).toBe(true);
     expect(has(song.music, [0x55, 1])).toBe(true);
-    expect(furnaceToFamistudio(nesModule({})).vrc6).toBeFalsy();
+    expect(furnaceToFamistudio(nesModule({})).chip).toBeUndefined();
   });
 });

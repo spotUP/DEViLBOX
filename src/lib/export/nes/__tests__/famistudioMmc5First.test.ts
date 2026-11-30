@@ -20,7 +20,7 @@ describe('FamiStudio export: MMC5 song without a 2A03', () => {
     expect([...r.patterns.keys()].some((k) => /^0_[0-4]_/.test(k))).toBe(false);
     expect(r.subsongs[0].orders[5]).toEqual(m.subsongs[0].orders[8]); // MMC5 pulse 1 was Furnace channel 8
     const song = furnaceToFamistudio(m, 0, 0x2000);
-    expect(song.mmc5).toBe(true);
+    expect(song.chip).toBe('mmc5');
     expect(song.channelsWithNotes.slice(0, 5)).toEqual([false, false, false, false, false]);
     expect(song.channelsWithNotes[5] || song.channelsWithNotes[6]).toBe(true);
     expect(song.lossy.some((l) => l.startsWith('MMC5 PCM'))).toBe(true);
