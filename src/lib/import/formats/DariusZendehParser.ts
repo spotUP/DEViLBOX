@@ -105,7 +105,7 @@ export async function parseDariusZendehFile(buffer: ArrayBuffer, filename: strin
   for (const p of patterns) for (const c of p.channels) for (const r of c.rows) instrumentCount = Math.max(instrumentCount, r.instrument);
   const instruments: InstrumentConfig[] = Array.from({ length: instrumentCount }, (_, i) => ({
     id: i + 1,
-    name: `Instrument ${i + 1}`,
+    name: '',
     type: 'synth' as const,
     synthType: 'Synth' as const,
     effects: [],
