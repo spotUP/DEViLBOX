@@ -82,3 +82,33 @@ describe('Silmarils export (exporter direct)', () => {
     expect(out[off]).toBe(want);
   });
 });
+
+describe('Silmarils note on an empty row', () => {
+  const notes = (song: ReturnType<typeof parseSilmarilsFile>) => song.patterns.map((pat) => pat.channels.map((c) => c.rows.map((x) => x.note)));
+
+  it('lands in the cell on reparse and leaves every other cell as it was', async () => {
+    const { exportSilmarils } = await import('@/lib/export/SilmarilsExporter');
+    const g = await import('@/lib/song/gridBaseline');
+    const song = parseSilmarilsFile(load(), 'silmarils_smallest.mok');
+    g.setGridBaseline(g.baselineOf(song.patterns), g.extraBaselineOf(song.patterns));
+    const before = notes(song);
+    // One empty cell per pattern (first and last row where they are empty), each voice in turn.
+    const edits: Array<{ p: number; c: number; r: number; note: number }> = [];
+    song.patterns.forEach((pat, p) => {
+      const c = p % song.numChannels;
+      const rows = pat.channels[c].rows;
+      for (const r of [rows.findIndex((x) => !x.note), rows.length - 1]) {
+        if (r < 0 || rows[r].note || edits.some((e) => e.p === p && e.r === r)) continue;
+        const note = periodToGridNote(SIL_PERIODS[50]);
+        rows[r] = { ...rows[r], note };
+        edits.push({ p, c, r, note });
+      }
+    });
+    expect(edits.length).toBeGreaterThan(1);
+    const { data, warnings } = await exportSilmarils(song);
+    expect(warnings).toEqual([]);
+    const back = notes(parseSilmarilsFile(data.slice().buffer as ArrayBuffer, 'silmarils_smallest.mok'));
+    for (const e of edits) before[e.p][e.c][e.r] = e.note;
+    expect(back).toEqual(before);
+  });
+});

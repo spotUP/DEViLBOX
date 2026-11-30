@@ -352,7 +352,7 @@ export const ADD_ON_EMPTY_ROW: Record<string, AddOnEmptyRow> = {
   t0ast: 'pass',
   // goatTracker: a note on an empty row is heard live (goatTrackerLiveEditHeard.test.ts).
   goatTracker: 'pass',
-  silmarils: 'fail',
+  silmarils: 'pass',
   forgottenWorlds: 'fail',
   majortom: 'pass',
   artOfNoise: 'pass',

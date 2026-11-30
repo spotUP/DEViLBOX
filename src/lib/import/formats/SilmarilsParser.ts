@@ -14,7 +14,7 @@
  */
 
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
-import type { InstrumentConfig, Pattern } from '@/types';
+import type { InstrumentConfig, Pattern, TrackerCell } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { encodeSilmarilsCell, decodeSilmarilsCell } from '@/engine/uade/encoders/SilmarilsEncoder';
 
@@ -73,13 +73,13 @@ function readStream(buf: Uint8Array, start: number, end: number): Stream | null 
 }
 
 /** The music blocks of the container (sil_container_parse): the form at +4 (0 or 6 prefix), the header, the block table. */
-function musicStreams(buf: Uint8Array): Stream[] | null {
+function musicBlocks(buf: Uint8Array): Array<{ entry: number; block: number; rows: Stream }> | null {
   const base = u16(buf, 4) === 0x16 ? 0 : u16(buf, 4 + 6) === 0x16 ? 6 : -1;
   if (base < 0 || buf.length < base + 0x12) return null;
   const header = base + u32(buf, base + 0xE);
   if (header + 0x12 > buf.length || u32(buf, header) !== 0x58) return null;
   const table = header + 0x58;
-  const streams: Stream[] = [];
+  const blocks: Array<{ entry: number; block: number; rows: Stream }> = [];
   for (let i = 0; i < MAX_BLOCKS; i++) {
     const entry = table + 4 * i;
     if (entry + 4 > buf.length) return null;
@@ -88,10 +88,93 @@ function musicStreams(buf: Uint8Array): Stream[] | null {
     const block = entry + off;
     if (block + BLOCK_HEADER > buf.length) return null;
     if (u16(buf, block + 6) !== 0xFF02) continue;
-    const s = readStream(buf, block + 6, Math.min(buf.length, block + u32(buf, block + 2)));
-    if (s) streams.push(s);
+    const rows = readStream(buf, block + 6, Math.min(buf.length, block + u32(buf, block + 2)));
+    if (rows) blocks.push({ entry, block, rows });
   }
-  return streams.length > 0 ? streams : null;
+  return blocks.length > 0 ? blocks : null;
+}
+
+function musicStreams(buf: Uint8Array): Stream[] | null {
+  return musicBlocks(buf)?.map((b) => b.rows) ?? null;
+}
+
+/**
+ * A note on an empty row: a Note command for the voice goes in at the end of the row (before the wait, the same-voice
+ * note or the end command that closes it), with the volume of the voice's last note. The running command the stream
+ * had there is re-sent before the next repeat byte, so the bytes behind keep their meaning. The grown block is copied
+ * to the file end (even address) and its table entry repointed; no other block moves.
+ */
+function insertSilmarilsNote(buf: Uint8Array, pattern: number, row: number, channel: number, cell: TrackerCell): Uint8Array | null {
+  const blocks = musicBlocks(buf);
+  const b = blocks?.[pattern];
+  if (!b || channel >= NUM_CH) return null;
+  const noteByte = encodeSilmarilsCell({ ...cell, period: undefined })[0];
+  if (decodeSilmarilsCell(new Uint8Array([noteByte])).note !== cell.note) return null;
+  const size = u32(buf, b.block + 2);
+  const end = Math.min(buf.length, b.block + size);
+
+  // Re-walk the stream as readStream does, up to the byte that closes `row`.
+  let r = 0;
+  let cur = [-1, -1, -1];
+  let pos = b.block + 6;
+  let command = -1;
+  let ch = 0;
+  let volume = -1;
+  let anyVolume = -1;
+  let at = -1;
+  let runAt = { command: -1, ch: 0 };
+  while (pos < end && at < 0) {
+    const here = pos;
+    const byte = buf[pos++];
+    if (byte >= 0x80 && byte !== 0xFF) {
+      if (r === row) at = here; else { r++; cur = [-1, -1, -1]; }
+      continue;
+    }
+    const prev = { command, ch };
+    if (byte === 0xFF) { command = buf[pos] & 0x3F; ch = buf[pos] >> 6; pos++; } else pos--;
+    if (command === 0) { if (r === row) { at = here; runAt = prev; } break; }
+    if (command === 1) {
+      if (cur[ch] >= 0) {
+        if (r === row) { at = here; runAt = prev; break; }
+        r++; cur = [-1, -1, -1];
+      }
+      cur[ch] = pos;
+      anyVolume = buf[pos + 1];
+      if (ch === channel) volume = buf[pos + 1];
+      pos += 2;
+    } else if (command === 2) pos += 1;
+    else if (command !== 3) return null;
+    if (at < 0) runAt = { command, ch };
+  }
+  if (at < 0 || cur[channel] >= 0) return null;
+  // shortcut: 0x40 when the block has no note at all, read the instrument default if such a block turns up.
+  const vol = volume >= 0 ? volume : anyVolume >= 0 ? anyVolume : 0x40;
+
+  // The next non-wait byte behind the insert: a repeat byte there needs the old running command back.
+  let next = at;
+  while (next < end && buf[next] >= 0x80 && buf[next] !== 0xFF) next++;
+  const restore = next < end && buf[next] < 0x80 && (runAt.command === 1 || runAt.command === 2)
+    ? [0xFF, (runAt.ch << 6) | runAt.command] : [];
+
+  const note = [0xFF, (channel << 6) | 1, noteByte, vol];
+  const grown = new Uint8Array(size + note.length + restore.length);
+  const rel = (o: number) => o - b.block;
+  grown.set(buf.subarray(b.block, at), 0);
+  grown.set(note, rel(at));
+  grown.set(buf.subarray(at, next), rel(at) + note.length);
+  grown.set(restore, rel(next) + note.length);
+  grown.set(buf.subarray(next, b.block + size), rel(next) + note.length + restore.length);
+  const g = grown.length;
+  grown[2] = g >>> 24; grown[3] = (g >>> 16) & 0xFF; grown[4] = (g >>> 8) & 0xFF; grown[5] = g & 0xFF;
+
+  const addr = buf.length + (buf.length & 1);
+  const offset = addr - b.entry;
+  if (offset >>> 24) return null;
+  const out = new Uint8Array(addr + g);
+  out.set(buf, 0);
+  out.set(grown, addr);
+  out[b.entry] = offset >>> 24; out[b.entry + 1] = (offset >>> 16) & 0xFF; out[b.entry + 2] = (offset >>> 8) & 0xFF; out[b.entry + 3] = offset & 0xFF;
+  return out;
 }
 
 export function parseSilmarilsFile(buffer: ArrayBuffer, filename: string): TrackerSong {
@@ -145,6 +228,7 @@ export function parseSilmarilsFile(buffer: ArrayBuffer, filename: string): Track
       encodeOverStored: true,
       decodeCell: decodeSilmarilsCell,
       getCellFileOffset: (p, r, c) => streams[p]?.[r]?.[c] ?? -1,
+      insertNote: insertSilmarilsNote,
     } satisfies UADEPatternLayout,
   };
 }
