@@ -13,6 +13,8 @@ import { persist } from 'zustand/middleware';
 import { immer } from 'zustand/middleware/immer';
 import { current } from 'immer';
 import { pushToCloud, pullFromCloud } from '@/lib/cloudSync';
+import { savePlaylistToCloud, getCloudPlaylist } from '@/lib/playlistCloudApi';
+import { useAuthStore } from '@/stores/useAuthStore';
 import { SYNC_KEYS } from '@/hooks/useCloudSync';
 import type { EffectConfig } from '@/types/instrument/effects';
 import type { DJEnvironment } from '@/types/djEnvironment';
@@ -165,6 +167,8 @@ interface DJPlaylistState {
   importPlaylists: (playlists: DJPlaylist[]) => void;
   /** Fetch a public playlist from the server (once), keep it in `publicPlaylists` and make it the active one. */
   openPublicPlaylist: (playlistId: string) => Promise<void>;
+  /** Same as openPublicPlaylist for a user-published playlist (shared_playlists row); its id here is `cloud:<cloudId>`. */
+  openCloudPlaylist: (cloudId: string) => Promise<void>;
   setPlaylistMasterEffects: (playlistId: string, effects: EffectConfig[] | undefined) => void;
   /** Save current DJ environment snapshot to the active playlist */
   saveEnvironmentToPlaylist: (playlistId: string) => void;
@@ -665,6 +669,21 @@ export const useDJPlaylistStore = create<DJPlaylistState>()(
         _get().setActivePlaylist(playlistId);
       },
 
+      openCloudPlaylist: async (cloudId: string) => {
+        const id = `cloud:${cloudId}`;
+        if (!_get().publicPlaylists.some((p) => p.id === id)) {
+          let full;
+          try { full = await getCloudPlaylist(cloudId); } catch { toast('error', 'Could not open the shared playlist'); return; }
+          const playlist: DJPlaylist = {
+            id, name: full.name, description: full.description, createdAt: full.createdAt, updatedAt: full.updatedAt,
+            tracks: full.tracks as PlaylistTrack[], environment: (full.environment ?? undefined) as DJEnvironment | undefined,
+            cloudId, visibility: 'public',
+          };
+          set((state) => { state.publicPlaylists.push(playlist); });
+        }
+        _get().setActivePlaylist(id);
+      },
+
       setPlaylistMasterEffects: (playlistId: string, effects: EffectConfig[] | undefined) => {
         set((state) => {
           const p = state.playlists.find((pl) => pl.id === playlistId);
@@ -950,5 +969,44 @@ function syncPlaylists(): void {
   syncTimer = setTimeout(() => {
     const { playlists } = useDJPlaylistStore.getState();
     pushToCloud(SYNC_KEYS.DJ_PLAYLISTS, playlists).catch(() => {});
+    void publishSharedPlaylists();
   }, 2000);
+}
+
+/** updatedAt of the copy last sent to shared_playlists, per playlist id (this session). */
+const publishedAt = new Map<string, number>();
+
+/**
+ * The file sync above is a private per-user backup; GET /api/playlists lists only shared_playlists.
+ * Send every public playlist there, and every one already there (so a flip to private lands too).
+ */
+export async function publishSharedPlaylists(): Promise<void> {
+  const { token, user } = useAuthStore.getState();
+  if (!token || !user) return;
+  for (const p of useDJPlaylistStore.getState().playlists) {
+    if (p.visibility !== 'public' && !p.cloudId) continue;
+    if (publishedAt.get(p.id) === p.updatedAt) continue;
+    publishedAt.set(p.id, p.updatedAt);
+    try {
+      const result = await savePlaylistToCloud({
+        playlistId: p.id,
+        name: p.name,
+        description: p.description,
+        visibility: p.visibility || 'private',
+        tracks: p.tracks,
+        environment: p.environment,
+        totalDuration: p.tracks.reduce((s, t) => s + (t.duration || 0), 0),
+      });
+      if (!p.cloudId) {
+        // No updatedAt bump: that would count as an edit and publish again.
+        useDJPlaylistStore.setState((state) => {
+          const q = state.playlists.find((pl) => pl.id === p.id);
+          if (q) q.cloudId = result.id;
+        });
+      }
+    } catch (err) {
+      publishedAt.delete(p.id);
+      console.warn('[DJPlaylist] Publish to shared playlists failed:', err);
+    }
+  }
 }

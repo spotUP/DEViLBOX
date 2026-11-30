@@ -13,7 +13,7 @@ import { useAuthStore } from '@/stores/useAuthStore';
 import { pushToCloud, pullFromCloud } from '@/lib/cloudSync';
 import { usePresetStore } from '@/stores/usePresetStore';
 import type { UserPreset } from '@/stores/usePresetStore';
-import { useDJPlaylistStore } from '@/stores/useDJPlaylistStore';
+import { useDJPlaylistStore, publishSharedPlaylists } from '@/stores/useDJPlaylistStore';
 import type { DJPlaylist } from '@/stores/useDJPlaylistStore';
 
 // ── Sync keys ────────────────────────────────────────────────────────────────
@@ -185,6 +185,7 @@ export function useCloudSync(): void {
             await pushToCloud(SYNC_KEYS.DJ_PLAYLISTS, localPlaylists);
           }
         }
+        await publishSharedPlaylists();
 
         // ── 6. Drum pad programs ─────────────────────────────────────
         const localDrumPads = readLS('devilbox_drumpad');

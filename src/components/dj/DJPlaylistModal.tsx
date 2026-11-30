@@ -89,6 +89,7 @@ import { autoDJPlayOrder } from '@/lib/dj/autoDJPlayOrder';
 import { Modal } from '@/components/ui/Modal';
 import { ModalHeader } from '@/components/ui/ModalHeader';
 import { Button } from '@/components/ui/Button';
+import { useCloudPublicPlaylists } from '@/hooks/useCloudPublicPlaylists';
 import { fetchHippoPlaylistSummaries, type HippoPlaylistSummary } from '@/lib/dj/hippoPlaylistApi';
 import { PlaylistVisibilitySwitch } from './PlaylistVisibilitySwitch';
 import { useAuthStore } from '@/stores/useAuthStore';
@@ -1235,8 +1236,10 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void }> = ({ onClose }) 
   const [activeDragId, setActiveDragId] = useState<string | null>(null);
   const [savingPlaylistId, setSavingPlaylistId] = useState<string | null>(null);
   const [publicSummaries, setPublicSummaries] = useState<HippoPlaylistSummary[]>([]);
+  const cloudPublic = useCloudPublicPlaylists();
   const [showPublic, setShowPublic] = useState(true);
   const [openingPublicId, setOpeningPublicId] = useState<string | null>(null);
+  const communityPlaylists = cloudPublic.filter((cp) => !playlists.some((p) => p.cloudId === cp.id));
   const [sidebarSearch, setSidebarSearch] = useState('');
   const [rightPaneTab, setRightPaneTab] = useState<'tracks' | 'online'>('tracks');
   const clipboardRef = useRef<{ tracks: PlaylistTrack[]; isCut: boolean }>({ tracks: [], isCut: false });
@@ -1727,6 +1730,15 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void }> = ({ onClose }) 
       await useDJPlaylistStore.getState().openPublicPlaylist(id);
     } catch (err) {
       console.error('Failed to open public playlist:', err);
+    } finally {
+      setOpeningPublicId(null);
+    }
+  }, []);
+
+  const handleOpenCloudPlaylist = useCallback(async (cloudId: string) => {
+    setOpeningPublicId(cloudId);
+    try {
+      await useDJPlaylistStore.getState().openCloudPlaylist(cloudId);
     } finally {
       setOpeningPublicId(null);
     }
@@ -3141,7 +3153,7 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void }> = ({ onClose }) 
               >
                 <span className="flex items-center gap-1.5">
                   <Lock size={10} />
-                  Public ({publicSummaries.length}, read only)
+                  Public ({publicSummaries.length + communityPlaylists.length}, read only)
                 </span>
                 {showPublic ? <ChevronUp size={10} /> : <ChevronDown size={10} />}
               </button>
@@ -3159,6 +3171,20 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void }> = ({ onClose }) 
                         <div className="text-[9px] font-mono text-text-muted/40">{hp.trackCount} tracks</div>
                       </div>
                       {openingPublicId === hp.id && <RefreshCw size={10} className="animate-spin text-text-muted/40" />}
+                    </button>
+                  ))}
+                  {communityPlaylists.map((cp) => (
+                    <button
+                      key={cp.id}
+                      onClick={() => handleOpenCloudPlaylist(cp.id)}
+                      className={`w-full flex items-center gap-2 px-3 py-1.5 text-left hover:bg-dark-bgHover transition-colors ${`cloud:${cp.id}` === activePlaylistId ? 'bg-dark-bgActive' : ''}`}
+                    >
+                      <Globe size={10} className="text-text-muted/40 shrink-0" />
+                      <div className="flex-1 min-w-0">
+                        <div className="text-[10px] font-mono text-text-secondary truncate">{cp.name}</div>
+                        <div className="text-[9px] font-mono text-text-muted/40">{cp.trackCount} tracks, by {cp.authorName}</div>
+                      </div>
+                      {openingPublicId === cp.id && <RefreshCw size={10} className="animate-spin text-text-muted/40" />}
                     </button>
                   ))}
                 </div>
