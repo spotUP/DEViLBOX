@@ -2937,6 +2937,7 @@ export function createMcpServer({ callBrowser = relayCallBrowser }: { callBrowse
       scratchStyle: z.string().optional().describe("Auto Scratch style: 'auto' or a palette id (oldSchool, boomBap, electro, battle, loFi)"),
       scratchRecords: z.union([z.string(), z.array(z.string())]).optional().describe("Records: a record_set choice ('style', 'clean', 'bank', 'cat:fresh', 'off', ...) or record ids"),
       juggleMode: z.enum(['OFF', 'SAFE', 'MUSICAL', 'PERFORMER', 'AGGRESSIVE', 'CHAOS']).optional().describe('Auto Juggle mode'),
+      minPlaySeconds: z.number().min(0).optional().describe('Minimum Play Time (s, default 90, 0 = off) for tracker decks: a short looping song loops until then, the transition snaps to the next loop end'),
     },
     (p) => call('set_auto_dj_config', p),
   );

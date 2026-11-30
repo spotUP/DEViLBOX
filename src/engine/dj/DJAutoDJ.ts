@@ -40,6 +40,7 @@ import type { ScratchEvent } from './scratch/scratchTypes';
 import { StandaloneJuggle, mixInPhraseStartOf } from './autodj/juggle/standaloneJuggle';
 import { HARMONIC_CLASH_REJECT } from './autodj/compatibility';
 import { registerAutoDJ } from './autoDJInstance';
+import { minPlayTimeRemaining } from './autodj/minPlayGate';
 import { guardDeckLevels } from './autodj/clipGuard';
 import { DJScratchDJ } from './scratch/DJScratchDJ';
 import { scratchRecordsFor } from './scratch/scratchCatalogue';
@@ -132,6 +133,8 @@ class DJAutoDJ {
   /** Bumped whenever an in-flight preload must not land (deck swap, Mix Now direct load, play-at, enable/disable). */
   private preloadGeneration = 0;
   private preloadedDeck: DeckId | null = null;
+  /** Minimum Play Time gate: last song-end (loop) of the active tracker deck's file, in played seconds. */
+  private songEnd: { key: string; lastSec: number | null; handler: (() => void) | null } = { key: '', lastSec: null, handler: null };
   private shuffleOrder: number[] = [];
   private shufflePosition = -1;  // -1 = nothing played yet; next ++ yields 0
   // Stale position detection — if timeRemaining doesn't change for too long, force preload
@@ -1452,6 +1455,7 @@ class DJAutoDJ {
           console.log(`[AutoDJ getTimeRemaining] deck=${this.activeDeck} mode=tracker elapsedMs=${elapsedMs} durationMs=${state.durationMs} remaining=${((state.durationMs - elapsedMs) / 1000).toFixed(2)}s`);
         }
         if (state.durationMs > 0) return (state.durationMs - elapsedMs) / 1000;
+        return this.trackerMinPlayRemaining(replayer, `${this.activeDeck}:${state.fileName ?? ''}`, elapsedMs / 1000);
       }
     } catch (err) {
       // Engine not ready — fall back to store
@@ -1465,6 +1469,20 @@ class DJAutoDJ {
       if (state.durationMs > 0) return (state.durationMs - state.elapsedMs) / 1000;
     }
     return Infinity;
+  }
+
+  /** Tracker deck with no length: hold for Minimum Play Time, then go at the next loop end (minPlayGate.ts). */
+  private trackerMinPlayRemaining(replayer: { onSongEnd: (() => void) | null; getElapsedMs(): number }, key: string, playedSec: number): number {
+    const se = this.songEnd;
+    if (se.key !== key) { se.key = key; se.lastSec = null; }
+    if (se.lastSec !== null && playedSec < se.lastSec) se.lastSec = null; // same file played again
+    // Chain onto the replayer's own song-end callback (DJDeck sets one and may set it again on remount).
+    if (replayer.onSongEnd !== se.handler) {
+      const prev = replayer.onSongEnd;
+      se.handler = () => { prev?.(); if (se.key === key) se.lastSec = replayer.getElapsedMs() / 1000; };
+      replayer.onSongEnd = se.handler;
+    }
+    return minPlayTimeRemaining(playedSec, useDJStore.getState().autoDJMinPlaySeconds, se.lastSec);
   }
 
   private getTransitionDurationSec(): number {

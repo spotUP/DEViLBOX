@@ -366,6 +366,8 @@ interface DJState {
   autoDJCurrentTrackIndex: number;
   autoDJNextTrackIndex: number;
   autoDJTransitionBars: number;
+  /** Minimum Play Time for tracker decks (s): a short looping song loops until then; 0 = off. */
+  autoDJMinPlaySeconds: number;
   autoDJShuffle: boolean;
   autoDJWithFilter: boolean;
   /**
@@ -505,7 +507,7 @@ interface DJActions {
   setAutoDJEnabled: (enabled: boolean) => void;
   setAutoDJStatus: (status: AutoDJStatus) => void;
   setAutoDJTrackIndices: (current: number, next: number) => void;
-  setAutoDJConfig: (config: Partial<{ transitionBars: number; shuffle: boolean; withFilter: boolean; smartCuts: boolean; stemPreSeparation: boolean; streamAutoDub: boolean; stemModel: '4s' | '6s'; style: string; creativeRisk: number; juggleMode: string; juggleIntensity: number; scratchMode: string; scratchIntensity: number; scratchStyle: string; scratchRecords: string | string[]; scratchRender: string; scratchPhrase: ScratchPhrase | null; scratchParams: ScratchParams; scratchGrit: boolean }>) => void;
+  setAutoDJConfig: (config: Partial<{ transitionBars: number; minPlaySeconds: number; shuffle: boolean; withFilter: boolean; smartCuts: boolean; stemPreSeparation: boolean; streamAutoDub: boolean; stemModel: '4s' | '6s'; style: string; creativeRisk: number; juggleMode: string; juggleIntensity: number; scratchMode: string; scratchIntensity: number; scratchStyle: string; scratchRecords: string | string[]; scratchRender: string; scratchPhrase: ScratchPhrase | null; scratchParams: ScratchParams; scratchGrit: boolean }>) => void;
   setAutoDJSessionOrder: (order: number[]) => void;
   setDjFxActive: (id: string, deck: DeckId | null) => void;
   setAutoDJTelemetry: (telemetry: AutoDJTelemetry | null) => void;
@@ -575,6 +577,7 @@ export const useDJStore = create<DJStore>()(
     autoDJCurrentTrackIndex: 0,
     autoDJNextTrackIndex: 1,
     autoDJTransitionBars: 8,
+    autoDJMinPlaySeconds: 90,
     autoDJShuffle: false,
     autoDJWithFilter: true,
     autoDJSmartCuts: false,
@@ -974,6 +977,7 @@ export const useDJStore = create<DJStore>()(
     setAutoDJConfig: (config) =>
       set((state) => {
         if (config.transitionBars !== undefined) state.autoDJTransitionBars = config.transitionBars;
+        if (config.minPlaySeconds !== undefined) state.autoDJMinPlaySeconds = config.minPlaySeconds;
         if (config.shuffle !== undefined) state.autoDJShuffle = config.shuffle;
         if (config.withFilter !== undefined) state.autoDJWithFilter = config.withFilter;
         if (config.smartCuts !== undefined) state.autoDJSmartCuts = config.smartCuts;

@@ -337,11 +337,12 @@ export async function setAutoDJConfig(params: Record<string, unknown>): Promise<
   const config: Partial<Record<(typeof keys)[number], string | string[]>> = {};
   for (const k of keys) if (params[k] !== undefined) config[k] = params[k] as string | string[];
   const s = useDJStore.getState();
-  s.setAutoDJConfig(config as Parameters<typeof s.setAutoDJConfig>[0]);
+  const minPlaySeconds = typeof params.minPlaySeconds === 'number' ? Math.max(0, params.minPlaySeconds) : undefined;
+  s.setAutoDJConfig({ ...config, minPlaySeconds } as Parameters<typeof s.setAutoDJConfig>[0]);
   const n = useDJStore.getState();
   return {
     scratchRender: scratchRenderModeOf(n.autoDJScratchRender), scratchMode: n.autoDJScratchMode, scratchStyle: n.autoDJScratchStyle,
-    scratchRecords: n.autoDJScratchRecords, juggleMode: n.autoDJJuggleMode,
+    scratchRecords: n.autoDJScratchRecords, juggleMode: n.autoDJJuggleMode, minPlaySeconds: n.autoDJMinPlaySeconds,
   };
 }
 

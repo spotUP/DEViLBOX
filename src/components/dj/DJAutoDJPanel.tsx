@@ -49,6 +49,7 @@ const STATUS_COLORS: Record<AutoDJStatus, string> = {
 };
 
 const TRANSITION_BAR_OPTIONS = [2, 4, 8, 16, 32] as const;
+const MIN_PLAY_SECONDS_OPTIONS = [0, 30, 60, 90, 120, 180, 300] as const;
 
 interface DJAutoDJPanelProps {
   onClose?: () => void;
@@ -60,6 +61,7 @@ export const DJAutoDJPanel: React.FC<DJAutoDJPanelProps> = ({ onClose }) => {
   const currentIdx = useDJStore((s) => s.autoDJCurrentTrackIndex);
   const nextIdx = useDJStore((s) => s.autoDJNextTrackIndex);
   const transitionBars = useDJStore((s) => s.autoDJTransitionBars);
+  const minPlaySeconds = useDJStore((s) => s.autoDJMinPlaySeconds);
   const shuffle = useDJStore((s) => s.autoDJShuffle);
   const withFilter = useDJStore((s) => s.autoDJWithFilter);
   const smartCuts = useDJStore((s) => s.autoDJSmartCuts);
@@ -376,6 +378,15 @@ export const DJAutoDJPanel: React.FC<DJAutoDJPanelProps> = ({ onClose }) => {
               options={TRANSITION_BAR_OPTIONS.map((bars) => ({ value: String(bars), label: `${bars} Bars` }))}
               className="text-[10px] flex-1"
               title="Crossfade length in bars"
+            />
+          </Row>
+          <Row label="Minimum Play Time">
+            <CustomSelect
+              value={String(minPlaySeconds)}
+              onChange={(v) => setConfig({ minPlaySeconds: Number(v) })}
+              options={MIN_PLAY_SECONDS_OPTIONS.map((sec) => ({ value: String(sec), label: sec === 0 ? 'Off' : `${sec} Seconds` }))}
+              className="text-[10px] flex-1"
+              title="Tracker decks: a short looping song keeps looping until this time, then the mix starts at the next loop end"
             />
           </Row>
           <Row label="DJ Style">
