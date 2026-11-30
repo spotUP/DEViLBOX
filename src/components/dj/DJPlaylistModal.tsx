@@ -52,7 +52,6 @@ import {
   Cloud,
   Globe,
   Lock,
-  Users,
   RefreshCw,
   Save,
   Menu,
@@ -95,10 +94,7 @@ import { PlaylistVisibilitySwitch } from './PlaylistVisibilitySwitch';
 import { useAuthStore } from '@/stores/useAuthStore';
 import {
   savePlaylistToCloud,
-  listCloudPlaylists,
-  getCloudPlaylist,
   setPlaylistVisibility as apiSetVisibility,
-  type CloudPlaylistSummary,
 } from '@/lib/playlistCloudApi';
 import { FX_PRESETS } from '@/constants/fxPresets';
 import { applyPerSongMasterFx } from '@/engine/dj/DJPerSongFx';
@@ -1238,10 +1234,6 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void }> = ({ onClose }) 
   const analysisProgress = activePlaylistId ? analysisProgressMap.get(activePlaylistId) ?? null : null;
   const [activeDragId, setActiveDragId] = useState<string | null>(null);
   const [savingPlaylistId, setSavingPlaylistId] = useState<string | null>(null);
-  const [communityPlaylists, setCommunityPlaylists] = useState<CloudPlaylistSummary[]>([]);
-  const [showCommunity, setShowCommunity] = useState(false);
-  const [loadingCommunity, setLoadingCommunity] = useState(false);
-  const [importingCloudId, setImportingCloudId] = useState<string | null>(null);
   const [publicSummaries, setPublicSummaries] = useState<HippoPlaylistSummary[]>([]);
   const [showPublic, setShowPublic] = useState(true);
   const [openingPublicId, setOpeningPublicId] = useState<string | null>(null);
@@ -1721,18 +1713,6 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void }> = ({ onClose }) 
     setEditName(newName);
   }, [activePlaylist, clonePlaylist]);
 
-  const loadCommunityPlaylists = useCallback(async () => {
-    setLoadingCommunity(true);
-    try {
-      const result = await listCloudPlaylists({ limit: 50 });
-      setCommunityPlaylists(result.playlists);
-    } catch (err) {
-      console.error('Failed to load community playlists:', err);
-    } finally {
-      setLoadingCommunity(false);
-    }
-  }, []);
-
   useEffect(() => {
     let cancelled = false;
     fetchHippoPlaylistSummaries()
@@ -1758,39 +1738,6 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void }> = ({ onClose }) 
     addTracks(newId, activePlaylist.tracks.map((t) => ({ ...t, id: undefined })));
     setActivePlaylist(newId);
   }, [activePlaylist, createPlaylist, addTracks, setActivePlaylist]);
-
-  const handleImportCommunityPlaylist = useCallback(async (cloudId: string) => {
-    setImportingCloudId(cloudId);
-    try {
-      const full = await getCloudPlaylist(cloudId);
-      const newId = createPlaylist(full.name);
-      const tracks = (full.tracks as PlaylistTrack[]).map(t => ({
-        ...t,
-        id: undefined,
-      }));
-      addTracks(newId, tracks);
-
-      // Restore the DJ environment snapshot if present
-      if (full.environment) {
-        const store = useDJPlaylistStore.getState();
-        // Save environment to the new local playlist
-        const playlist = store.playlists.find(p => p.id === newId);
-        if (playlist) {
-          useDJPlaylistStore.setState((state) => {
-            const p = state.playlists.find(pl => pl.id === newId);
-            if (p) p.environment = full.environment as any;
-          });
-          // Restore live DJ state from the environment
-          const { restoreDJEnvironment } = await import('@/lib/dj/djEnvironment');
-          restoreDJEnvironment(full.environment as any);
-        }
-      }
-    } catch (err) {
-      console.error('Failed to import community playlist:', err);
-    } finally {
-      setImportingCloudId(null);
-    }
-  }, [createPlaylist, addTracks]);
 
   // ── Add files to playlist ────────────────────────────────────────────────
 
@@ -3182,72 +3129,6 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void }> = ({ onClose }) 
                       Create one
                     </Button>
                   )}
-                </div>
-              )}
-            </div>
-
-            {/* ── Community Playlists Section ──────────────────────── */}
-            <div className="border-t border-dark-border">
-              <button
-                onClick={() => {
-                  setShowCommunity(!showCommunity);
-                  if (!showCommunity && communityPlaylists.length === 0) loadCommunityPlaylists();
-                }}
-                className="w-full px-3 py-2 flex items-center justify-between text-[10px] font-mono text-text-muted uppercase tracking-wider hover:bg-dark-bgHover transition-colors"
-              >
-                <span className="flex items-center gap-1.5">
-                  <Users size={10} />
-                  Community
-                </span>
-                {showCommunity ? <ChevronUp size={10} /> : <ChevronDown size={10} />}
-              </button>
-
-              {showCommunity && (
-                <div className="max-h-48 overflow-y-auto">
-                  {loadingCommunity ? (
-                    <div className="px-3 py-3 text-center">
-                      <RefreshCw size={12} className="animate-spin text-text-muted/40 mx-auto" />
-                      <p className="text-[9px] font-mono text-text-muted/40 mt-1">Loading…</p>
-                    </div>
-                  ) : communityPlaylists.length === 0 ? (
-                    <div className="px-3 py-3 text-center">
-                      <p className="text-[9px] font-mono text-text-muted/40">No public playlists yet</p>
-                    </div>
-                  ) : (
-                    <>
-                    {communityPlaylists.map((cp) => (
-                      <div
-                        key={cp.id}
-                        className="flex items-center gap-2 px-3 py-1.5 hover:bg-dark-bgHover transition-colors group"
-                      >
-                        <Globe size={10} className="text-accent-primary/40 shrink-0" />
-                        <div className="flex-1 min-w-0">
-                          <div className="text-[10px] font-mono text-text-secondary truncate">{cp.name}</div>
-                          <div className="text-[9px] font-mono text-text-muted/40">
-                            {cp.trackCount} tracks · by {cp.authorName}
-                          </div>
-                        </div>
-                        <button
-                          onClick={() => handleImportCommunityPlaylist(cp.id)}
-                          disabled={importingCloudId === cp.id}
-                          className="p-0.5 text-text-muted/40 hover:text-accent-primary transition-colors opacity-0 group-hover:opacity-100"
-                          title="Import to my playlists"
-                        >
-                          {importingCloudId === cp.id ? <RefreshCw size={10} className="animate-spin" /> : <Download size={10} />}
-                        </button>
-                      </div>
-                    ))}
-                    </>
-                  )}
-                  <div className="px-3 py-1 border-t border-dark-border/30">
-                    <button
-                      onClick={loadCommunityPlaylists}
-                      className="text-[9px] font-mono text-accent-primary/60 hover:text-accent-primary transition-colors"
-                      disabled={loadingCommunity}
-                    >
-                      ↻ Refresh
-                    </button>
-                  </div>
                 </div>
               )}
             </div>

@@ -11,13 +11,13 @@ import { useDeckVisualizationData } from '@/hooks/dj/useDeckVisualizationData';
 import { useVisualizationAnimation } from '@hooks/useVisualizationAnimation';
 import { useDJStore } from '@/stores/useDJStore';
 import { deckNumber } from '@/lib/deckIdentity';
+import { VU_RANGE_DB, VU_RED_FROM_SEGMENT, VU_SEGMENTS } from '@engine/dj/autodj/clipGuard';
 
 interface MixerVUMeterProps {
   deckId: 'A' | 'B' | 'C';
   stretch?: boolean;
 }
 
-const VU_SEGMENTS = 14;
 const PEAK_HOLD_MS = 1500;
 const PEAK_DECAY_SEGMENTS_PER_SEC = 12;
 
@@ -25,7 +25,7 @@ const PEAK_DECAY_SEGMENTS_PER_SEC = 12;
 function levelToSegments(dBLevel: number): number {
   if (dBLevel <= -60) return 0;
   if (dBLevel >= 0) return VU_SEGMENTS;
-  return Math.round(((dBLevel + 60) / 60) * VU_SEGMENTS);
+  return Math.round(((dBLevel + VU_RANGE_DB) / VU_RANGE_DB) * VU_SEGMENTS);
 }
 
 const COLORS = {
@@ -36,7 +36,7 @@ const COLORS = {
 };
 
 function getSegmentColor(index: number): string {
-  if (index >= 12) return COLORS.red;
+  if (index >= VU_RED_FROM_SEGMENT) return COLORS.red;
   if (index >= 8) return COLORS.yellow;
   return COLORS.green;
 }

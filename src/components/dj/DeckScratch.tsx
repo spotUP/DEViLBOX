@@ -21,6 +21,7 @@ import { getGesture } from '@/engine/dj/scratch/scratchGestureCatalog';
 import { fireDjFx, releaseDjFx } from '@/engine/drumpad/DjFxActions';
 import { CRATE_LOAD_ORDER } from '@/engine/dj/scratch/scratchCatalogue';
 import { CustomSelect } from '@components/common/CustomSelect';
+import { Button } from '@components/ui/Button';
 import { fxIdForPattern } from '@/engine/dj/scratch/scratchActionMap';
 import {
   startDeckFaderLFO,
@@ -30,6 +31,9 @@ import {
 interface DeckScratchProps {
   deckId: 'A' | 'B' | 'C';
 }
+
+/** Pattern the push-to-scratch button plays while held. */
+const HOLD_PATTERN = 'Baby Scratch';
 
 type FaderLFODivision = '1/4' | '1/8' | '1/16' | '1/32';
 
@@ -100,10 +104,10 @@ export const DeckScratch: React.FC<DeckScratchProps> = ({ deckId }) => {
     }
   }, [deckId, activePatternName, isDeckC]);
 
-  const handlePatternPointerUp = useCallback((patternName: string) => {
-    // Tap or hold release: let the current cycle finish (no abrupt cut)
+  const handlePatternPointerUp = useCallback((patternName: string, instant = false) => {
+    // Pad release lets the current cycle finish; the hold button (instant) stops the scratch at once.
     const fxId = fxIdForPattern(patternName);
-    if (fxId) releaseDjFx(fxId, { deck: deckId, source: 'pad', finishCycle: true, record: isDeckC ? useDJStore.getState().deckCRecordId : undefined });
+    if (fxId) releaseDjFx(fxId, { deck: deckId, source: 'pad', finishCycle: !instant, record: isDeckC ? useDJStore.getState().deckCRecordId : undefined });
     // Always clear active state so button goes inactive immediately
     useDJStore.getState().setDeckPattern(deckId, null);
     setWaitingPattern(null);
@@ -139,6 +143,19 @@ export const DeckScratch: React.FC<DeckScratchProps> = ({ deckId }) => {
           />
         </div>
       )}
+      {/* Push to scratch (owner 2026-11-28): scratches while held, stops on release. */}
+      <Button
+        variant={activePatternName === HOLD_PATTERN ? 'primary' : 'default'}
+        onPointerDown={(e) => handlePatternPointerDown(HOLD_PATTERN, e)}
+        onPointerUp={() => handlePatternPointerUp(HOLD_PATTERN, true)}
+        onPointerCancel={() => handlePatternPointerUp(HOLD_PATTERN, true)}
+        onBlur={() => { if (activePatternName === HOLD_PATTERN) handlePatternPointerUp(HOLD_PATTERN, true); }}
+        onContextMenu={(e) => e.preventDefault()}
+        className="select-none touch-none"
+        title="Scratch while held (Baby Scratch), stop on release"
+      >
+        Hold to Scratch
+      </Button>
       {/* Pattern pad grid: wraps so every pattern is reachable at any deck width */}
       <div className="grid gap-1 min-w-0" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(84px, 1fr))' }}>
         {SCRATCH_PATTERNS.map((pattern) => {

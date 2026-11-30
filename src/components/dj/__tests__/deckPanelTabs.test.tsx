@@ -82,10 +82,11 @@ describe('the deck panel fits a 499 px deck', () => {
 
   it('every scratch pattern is a wrapping grid cell, none in a non-wrapping row', () => {
     const { container } = render(<DeckScratch deckId="A" />);
-    const grid = container.querySelector('button[title]')!.parentElement as HTMLElement;
+    // The pattern grid, not the single Hold to Scratch button above it.
+    const grid = container.querySelector('div[style*="grid-template-columns"]') as HTMLElement;
     expect(grid.style.gridTemplateColumns).toMatch(/^repeat\(auto-fill,/);
     expect(grid.children.length).toBe(SCRATCH_PATTERNS.length);
-    expect(container.innerHTML).not.toMatch(/whitespace-nowrap|flex-nowrap/);
+    expect(grid.innerHTML).not.toMatch(/whitespace-nowrap|flex-nowrap/);
   });
 
   it('the pattern view keeps the freed height: DJDeck no longer stacks the controls under it', () => {
