@@ -18,6 +18,7 @@ import { parseMODFile } from '../formats/MODParser';
 import { parseXMFile } from '../formats/XMParser';
 import { parseITFile } from '../formats/ITParser';
 import { parseMTMFile } from '../formats/MTMParser';
+import { songFile } from '@/test/songPath';
 
 const ROOT = resolve(__dirname, '../../../../public/data/songs');
 const PER_FORMAT = 2;
@@ -35,12 +36,17 @@ export function isGeneratedName(name: string): boolean {
   return /^(?:[A-Za-z0-9+.]+ ){0,2}[A-Za-z]+[ _#-]*$/.test(n) || /\d/.test(n);
 }
 
+/** Files read per directory: the corpus is one directory per format (46k files), so a few each
+ *  still reach every format while the scan stays inside the test timeout. */
+const PER_DIR = 3;
+
 function walk(dir: string, out: string[]): void {
+  let taken = 0;
   for (const e of readdirSync(dir).sort()) {
     const p = join(dir, e);
     const st = statSync(p);
     if (st.isDirectory()) walk(p, out);
-    else if (st.size > 64 && st.size <= MAX_BYTES) out.push(p);
+    else if (taken < PER_DIR && st.size > 64 && st.size <= MAX_BYTES) { out.push(p); taken++; }
   }
 }
 
@@ -126,9 +132,8 @@ describe('no parser invents an instrument name', () => {
 });
 
 describe('every instrument slot the file has is kept, empty ones included', () => {
-  const FORMATS = resolve(ROOT, 'formats');
   const ab = (name: string): ArrayBuffer => {
-    const b = readFileSync(join(FORMATS, name));
+    const b = readFileSync(songFile(name));
     return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
   };
   const sixtyNine = (song: { instruments: unknown[] }) => song.instruments.length;

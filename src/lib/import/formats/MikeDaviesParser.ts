@@ -280,7 +280,7 @@ export function parseMikeDaviesFile(buffer: ArrayBuffer, filename: string): Trac
   } : undefined;
 
   const instruments: InstrumentConfig[] = [...usedInstruments].sort((a, c) => a - c).map((id) => ({
-    id, name: `Instrument ${id - 1}`, type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 0, pan: 0,
+    id, name: '', /* format stores no names */ type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 0, pan: 0,
   } as InstrumentConfig));
 
   return {
