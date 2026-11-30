@@ -640,7 +640,8 @@ export class TrackerGLRenderer {
         const cursorNoteCols = chData?.noteCols ?? 1;
         const CURSOR_NOTE_COL_GROUP_W = noteWidth + 4 + CHAR_WIDTH * 2 + 4 + CHAR_WIDTH * 2 + 4;
         const cursorContentWidth = CURSOR_NOTE_COL_GROUP_W * cursorNoteCols + cursorEffectCols * effectCellWidth(CHAR_WIDTH, cursorNotation)
-          + (showAcid ? CHAR_WIDTH * 2 + 8 : 0) + (showProb ? CHAR_WIDTH * 2 + 4 : 0);
+          + (showAcid ? CHAR_WIDTH * 2 + 8 : 0) + (showProb ? CHAR_WIDTH * 2 + 4 : 0)
+          + (chData?.rows[0]?.ornament !== undefined ? CHAR_WIDTH + 4 : 0);
         cursorX = colX + Math.floor((chW - cursorContentWidth) / 2);
 
         const hasAcidC  = chData?.rows[0]?.flag1 !== undefined
@@ -655,6 +656,7 @@ export class TrackerGLRenderer {
           effectCols: cursorEffectCols,
           effectNotation: cursorNotation,
           hasAcid: hasAcidC,
+          hasProb: showProb,
         };
         const rect = computeCaretRect(caretInput);
         caretOffX = rect.offX;
@@ -846,7 +848,8 @@ export class TrackerGLRenderer {
           const totalNoteCols = chData.noteCols ?? 1;
           const NOTE_COL_GROUP_W = noteWidth + 4 + CHAR_WIDTH * 2 + 4 + CHAR_WIDTH * 2 + 4;
           const chContentWidth = NOTE_COL_GROUP_W * totalNoteCols + effectCols * effCellW
-            + (showAcid ? CHAR_WIDTH * 2 + 8 : 0) + (showProb ? CHAR_WIDTH * 2 + 4 : 0);
+            + (showAcid ? CHAR_WIDTH * 2 + 8 : 0) + (showProb ? CHAR_WIDTH * 2 + 4 : 0)
+            + (chData.rows[0]?.ornament !== undefined ? CHAR_WIDTH + 4 : 0);
           const x = colX + Math.floor((chW - chContentWidth) / 2);
 
           // Render each note column group (note + inst + vol)
@@ -1021,6 +1024,16 @@ export class TrackerGLRenderer {
             const probStr = ui.useHex ? HEX_TABLE[p] : DEC_TABLE[p];
             this.setTmpColor(lerpWhiteRGBA(pc, glow), cellAlpha);
             this.addGlyphString(probStr, px, gy, atlas, this.tmpColor, bold);
+          }
+
+          // Ornament (PT3): one hex digit after probability; -1 = none, drawn '.'
+          if (cell.ornament !== undefined) {
+            const ox = px + (showProb ? CHAR_WIDTH * 2 + 4 : 0);
+            const has = cell.ornament >= 0;
+            if (has || !ui.blankEmpty) {
+              this.setTmpColor(lerpWhiteRGBA(colors.textMuted, has ? glow : 0), cellAlpha);
+              this.addGlyphString(has ? HEX_TABLE[cell.ornament & 15][1] : '.', ox, gy, atlas, this.tmpColor, has && bold);
+            }
           }
         } // end fixed-column path
 

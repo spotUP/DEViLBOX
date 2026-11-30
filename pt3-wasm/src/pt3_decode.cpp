@@ -27,20 +27,20 @@ int decodeChannel(const R& r, size_t pos, int patRows, std::vector<Cell>& out, s
     bool done = false;
     while (!done && pos < r.n) {
       int b = r.u8(pos++);
-      if (b >= 0xF0) { c.envType = 0; c.ornament = b - 0xF0; c.sample = r.u8(pos++) >> 1; }
+      if (b >= 0xF0) { c.envType = 0; c.ornament = b - 0xF0; c.ornamentOffset = (int)pos - 1; c.sampleOffset = (int)pos; c.sample = r.u8(pos++) >> 1; }
       else if (b == 0xD0) done = true;
-      else if (b > 0xD0) c.sample = b - 0xD0;
+      else if (b > 0xD0) { c.sample = b - 0xD0; c.sampleOffset = (int)pos - 1; }
       else if (b == 0xC0) { c.note = kNoteRelease; done = true; }
       else if (b > 0xC0) c.volume = b - 0xC0;
       else if (b == 0xB0) c.envType = 0;
       else if (b == 0xB1) { skip = r.u8(pos++); c.skip = skip; }
       else if (b > 0xB1) { c.envType = b - 0xB1; c.envPeriod = (r.u8(pos) << 8) | r.u8(pos + 1); pos += 2; }  // SETENV: high byte first
       else if (b >= 0x50) { c.note = b - 0x50; c.noteOffset = (int)pos - 1; done = true; }
-      else if (b >= 0x40) c.ornament = b - 0x40;
+      else if (b >= 0x40) { c.ornament = b - 0x40; c.ornamentOffset = (int)pos - 1; }
       else if (b >= 0x20) c.noise = b - 0x20;
       else if (b >= 0x10) {
         if (b == 0x10) c.envType = 0; else { c.envType = b - 0x10; c.envPeriod = (r.u8(pos) << 8) | r.u8(pos + 1); pos += 2; }
-        c.sample = r.u8(pos++) >> 1;
+        c.sampleOffset = (int)pos; c.sample = r.u8(pos++) >> 1;
       } else if (b >= 1) stack.push_back(b);
       else warn.push_back("pattern " + std::to_string(patNo) + " ch " + std::to_string(ch) + ": 0x00 inside a line");
     }

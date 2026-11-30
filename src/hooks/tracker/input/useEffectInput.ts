@@ -282,6 +282,16 @@ export const useEffectInput = (refs: TrackerInputRefs) => {
         return true;
       }
 
+      // ---------- ORNAMENT COLUMN (PT3): one hex digit 0-F ----------
+      // shortcut: only lines that already store an ornament are editable (byte rewritten in place); inserting one needs an encoder that grows the line.
+      if (cursorRef.current.columnType === 'ornament' && /^[0-9a-f]$/i.test(key)) {
+        if ((currentCell.ornament ?? -1) < 0) return false;
+        e.preventDefault();
+        setCell(cursorRef.current.channelIndex, cursorRef.current.rowIndex, { ornament: parseInt(key, 16) });
+        applyEntryAdvance(cursorRef.current.columnType, cursorRef.current.digitIndex);
+        return true;
+      }
+
       return false;
     },
     [recordMode, pattern, setCell, applyEntryAdvance, cursorRef]

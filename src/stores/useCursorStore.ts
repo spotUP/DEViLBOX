@@ -34,7 +34,7 @@ import {
 
 // Define column order for range selection
 const COLUMN_ORDER: CursorPosition['columnType'][] = [
-  'note', 'instrument', 'volume', 'effTyp', 'effTyp2', 'flag1', 'flag2', 'probability'
+  'note', 'instrument', 'volume', 'effTyp', 'effTyp2', 'flag1', 'flag2', 'probability', 'ornament'
 ];
 
 // Map column types to their digit count (the effect TYPE's count depends on the channel: digitCount)
@@ -172,6 +172,7 @@ export const useCursorStore = create<CursorStore>()((set, get) => ({
         if (vis.flag1) cols.push({ type: 'flag1', nci: 0 });
         if (vis.flag2) cols.push({ type: 'flag2', nci: 0 });
         if (vis.probability) cols.push({ type: 'probability', nci: 0 });
+        if (pattern.channels[channelIndex]?.rows[0]?.ornament !== undefined) cols.push({ type: 'ornament', nci: 0 });
 
         let ci = cols.findIndex(c => c.type === columnType && c.nci === noteColumnIndex);
         if (ci === -1) ci = 0;
@@ -198,6 +199,7 @@ export const useCursorStore = create<CursorStore>()((set, get) => ({
           if (vis.flag1) prevCols.push({ type: 'flag1', nci: 0 });
           if (vis.flag2) prevCols.push({ type: 'flag2', nci: 0 });
           if (vis.probability) prevCols.push({ type: 'probability', nci: 0 });
+        if (pattern.channels[channelIndex]?.rows[0]?.ornament !== undefined) prevCols.push({ type: 'ornament', nci: 0 });
           const last = prevCols[prevCols.length - 1];
           columnType = last.type;
           noteColumnIndex = last.nci;
@@ -228,6 +230,7 @@ export const useCursorStore = create<CursorStore>()((set, get) => ({
         if (vis.flag1) cols.push({ type: 'flag1', nci: 0 });
         if (vis.flag2) cols.push({ type: 'flag2', nci: 0 });
         if (vis.probability) cols.push({ type: 'probability', nci: 0 });
+        if (pattern.channels[channelIndex]?.rows[0]?.ornament !== undefined) cols.push({ type: 'ornament', nci: 0 });
 
         const ci = cols.findIndex(c => c.type === columnType && c.nci === noteColumnIndex);
         if (ci === -1) {
@@ -421,6 +424,7 @@ export const useCursorStore = create<CursorStore>()((set, get) => ({
     if (vis.flag1) cols.push({ type: 'flag1', nci: 0 });
     if (vis.flag2) cols.push({ type: 'flag2', nci: 0 });
     if (vis.probability) cols.push({ type: 'probability', nci: 0 });
+        if (pattern.channels[channelIndex]?.rows[0]?.ornament !== undefined) cols.push({ type: 'ornament', nci: 0 });
     return cols;
   },
 

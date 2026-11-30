@@ -237,7 +237,8 @@ export function usePatternEditor() {
         const paramWidth = Math.round((CHAR_WIDTH * 4 + 8) * zoomFactor)
           + effectWidth
           + (showAcid ? Math.round((CHAR_WIDTH * 2 + 8) * zoomFactor) : 0)
-          + (showProb ? Math.round((CHAR_WIDTH * 2 + 4) * zoomFactor) : 0);
+          + (showProb ? Math.round((CHAR_WIDTH * 2 + 4) * zoomFactor) : 0)
+          + (channel?.rows[0]?.ornament !== undefined ? Math.round((CHAR_WIDTH + 4) * zoomFactor) : 0);
         const chWidth = noteWidth + extraNoteColWidth + paramWidth + Math.round(60 * zoomFactor) + autoLaneExtra;
         offsets.push(currentX);
         widths.push(chWidth);

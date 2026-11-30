@@ -30,7 +30,8 @@ export type CellColumnType =
   | 'effParam2'
   | 'flag1'
   | 'flag2'
-  | 'probability';
+  | 'probability'
+  | 'ornament';
 
 export interface CellHitInput {
   /** X offset (px) relative to the start of the channel's centered content box. */
@@ -42,6 +43,8 @@ export interface CellHitInput {
   effectNotation?: EffectNotation;
   hasAcid: boolean;
   hasProb: boolean;
+  /** PT3 ornament column present (one digit after probability). */
+  hasOrn?: boolean;
 }
 
 export interface CellHit {
@@ -107,6 +110,10 @@ export function resolveCellColumn(input: CellHitInput): CellHit {
   if (input.hasAcid && xInParams < effectsWidth + CW * 2 + 8) {
     const onFirst = xInParams < effectsWidth + CW + 4;
     return { columnType: onFirst ? 'flag1' : 'flag2', noteColumnIndex: 0, digitIndex: 0 };
+  }
+  const ornStart = effectsWidth + (input.hasAcid ? CW * 2 + 8 : 0) + (input.hasProb ? CW * 2 + 4 : 0);
+  if (input.hasOrn && xInParams >= ornStart) {
+    return { columnType: 'ornament', noteColumnIndex: 0, digitIndex: 0 };
   }
   if (input.hasProb) {
     return { columnType: 'probability', noteColumnIndex: 0, digitIndex: nibbleOf(xInParams - effectsWidth, 2) };

@@ -54,6 +54,7 @@ export interface CellSnapshot {
   flag1?: number;
   flag2?: number;
   probability?: number;
+  ornament?: number;
   params?: number[];
 }
 

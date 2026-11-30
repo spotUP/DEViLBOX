@@ -25,11 +25,17 @@ export interface Pt3EditModule {
   _pt3_ay_build(ptr: number, size: number): number;
   _pt3_ay_size(): number;
   _pt3_ay_module_addr(): number;
+  _pt3_sample_ticks(i: number): number;
+  _pt3_sample_loop(i: number): number;
+  _pt3_ornament_len(i: number): number;
+  _pt3_ornament_loop(i: number): number;
+  _pt3_encode_sample(stored: number, s: number): number;
+  _pt3_encode_ornament(stored: number, o: number): number;
   UTF8ToString(p: number): string;
 }
 export type CreatePt3Edit = (opts?: { locateFile?: (f: string) => string }) => Promise<Pt3EditModule>;
 
-const CELL_INTS = 8;
+const CELL_INTS = 11; // pt3_wasm.cpp kCellInts
 let mod: Promise<Pt3EditModule> | null = null;
 
 /** The module; `create` (tests, node) overrides the browser load from public/pt3. */
@@ -48,6 +54,12 @@ export interface Pt3Grid {
   patterns: Map<number, TrackerCell[][]>;
   /** Pattern number -> rows x 3 file offsets of the note byte (-1: no note on that line). */
   noteOffsets: Map<number, number[][]>;
+  /** Pattern number -> rows x 3 file offsets of the byte that selects the sample (-1: the line sets none). */
+  sampleOffsets: Map<number, number[][]>;
+  /** Pattern number -> rows x 3 file offsets of the byte that selects the ornament (-1: the line sets none). */
+  ornamentOffsets: Map<number, number[][]>;
+  /** Samples the module defines: number (1..31), tick count, loop tick. */
+  samples: { id: number; ticks: number; loop: number }[];
   /** ZXAYEMUL file the aylet engine plays. */
   ay: ArrayBuffer;
 }
@@ -62,6 +74,8 @@ export async function pt3Grid(bytes: Uint8Array, create?: CreatePt3Edit): Promis
     const positions = Array.from({ length: m._pt3_positions() }, (_, k) => m._pt3_position(k));
     const patterns = new Map<number, TrackerCell[][]>();
     const noteOffsets = new Map<number, number[][]>();
+    const sampleOffsets = new Map<number, number[][]>();
+    const ornamentOffsets = new Map<number, number[][]>();
     for (const p of positions) {
       if (patterns.has(p)) continue;
       const base = m._pt3_pattern(p) >> 2;
@@ -70,14 +84,18 @@ export async function pt3Grid(bytes: Uint8Array, create?: CreatePt3Edit): Promis
       const at = (r: number, c: number) => base + (r * 3 + c) * CELL_INTS;
       patterns.set(p, Array.from({ length: rows }, (_, r) => Array.from({ length: 3 }, (_, c) => {
         const o = at(r, c);
-        return { note: h[o], instrument: h[o + 1], volume: h[o + 2], effTyp: h[o + 3], eff: h[o + 4], effTyp2: h[o + 5], eff2: h[o + 6] };
+        return { note: h[o], instrument: h[o + 1], volume: h[o + 2], effTyp: h[o + 3], eff: h[o + 4], effTyp2: h[o + 5], eff2: h[o + 6], ornament: h[o + 8] };
       })));
       noteOffsets.set(p, Array.from({ length: rows }, (_, r) => [0, 1, 2].map((c) => h[at(r, c) + 7])));
+      sampleOffsets.set(p, Array.from({ length: rows }, (_, r) => [0, 1, 2].map((c) => h[at(r, c) + 9])));
+      ornamentOffsets.set(p, Array.from({ length: rows }, (_, r) => [0, 1, 2].map((c) => h[at(r, c) + 10])));
     }
+    const samples = Array.from({ length: 31 }, (_, k) => ({ id: k + 1, ticks: m._pt3_sample_ticks(k + 1), loop: m._pt3_sample_loop(k + 1) }))
+      .filter((x) => x.ticks > 0);
     const ayPtr = m._pt3_ay_build(ptr, bytes.length);
     if (!ayPtr) throw new Error('PT3 song too big for the .ay wrapper');
     const ay = m.HEAPU8.slice(ayPtr, ayPtr + m._pt3_ay_size()).buffer;
-    return { positions, loop: m._pt3_loop(), speed: m._pt3_speed(), patterns, noteOffsets, ay };
+    return { positions, loop: m._pt3_loop(), speed: m._pt3_speed(), patterns, noteOffsets, sampleOffsets, ornamentOffsets, samples, ay };
   } finally {
     m._free(ptr);
     m._pt3_grid_close();
@@ -88,7 +106,7 @@ export async function pt3Grid(bytes: Uint8Array, create?: CreatePt3Edit): Promis
  * The PT3 bytes for XM notes `xms` (C++ pt3_encode_note: the module's own note table; -1 = not encodable) and the
  * Z80 address the .ay build loads the module at (module offset k plays from address + k).
  */
-export async function pt3EncodeNotes(file: Uint8Array, xms: readonly number[], create?: CreatePt3Edit): Promise<{ bytes: number[]; moduleAddr: number; xmOf: (b: number) => number }> {
+export async function pt3EncodeNotes(file: Uint8Array, xms: readonly number[], create?: CreatePt3Edit): Promise<{ bytes: number[]; moduleAddr: number; xmOf: (b: number) => number; sampleByte: (stored: number, s: number) => number; ornamentByte: (stored: number, o: number) => number }> {
   const m = await pt3EditModule(create);
   const ptr = m._malloc(file.length);
   m.HEAPU8.set(file, ptr);
@@ -98,7 +116,10 @@ export async function pt3EncodeNotes(file: Uint8Array, xms: readonly number[], c
     const notes = Array.from({ length: 96 }, (_, n) => m._pt3_xm_note(n));
     // XM note a module byte plays (-1: not a note byte), so an unchanged note keeps its stored byte.
     const xmOf = (b: number) => (b >= 0x50 && b < 0x50 + 96 ? notes[b - 0x50] : b === 0xC0 ? 97 : b === 0xD0 ? 0 : -1);
-    return { bytes, moduleAddr: m._pt3_ay_module_addr(), xmOf };
+    // sampleByte works on the stored byte alone (no module state), so it stays valid after the grid closes.
+    const sampleByte = (stored: number, s: number) => m._pt3_encode_sample(stored, s);
+    const ornamentByte = (stored: number, o: number) => m._pt3_encode_ornament(stored, o);
+    return { bytes, moduleAddr: m._pt3_ay_module_addr(), xmOf, sampleByte, ornamentByte };
   } finally {
     m._free(ptr);
     m._pt3_grid_close();

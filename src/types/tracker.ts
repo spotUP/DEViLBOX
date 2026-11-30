@@ -108,6 +108,10 @@ export interface TrackerCell {
   // DEViLBOX: Probability/maybe (0-100, percentage chance note plays)
   probability?: number;         // undefined/0 = always play, 1-99 = percentage
 
+  /** Format ornament sub-column (PT3 ornament 0..15), one hex digit after probability. Absent = the format has no
+   *  ornament column; -1 = this line sets none. Shown when the channel's first row carries it. */
+  ornament?: number;
+
   // Sonic Arranger: per-row instrument arpeggio table selector
   // 0 = no instrument arp (use XM 0xy if present), 1-3 = SA arp table 0-2
   saArpTable?: number;
@@ -500,7 +504,7 @@ export interface CursorPosition {
   channelIndex: number;
   rowIndex: number;
   noteColumnIndex: number; // which note column the cursor is in (0 = primary)
-  columnType: 'note' | 'instrument' | 'volume' | 'effTyp' | 'effParam' | 'effTyp2' | 'effParam2' | 'flag1' | 'flag2' | 'cutoff' | 'resonance' | 'envMod' | 'pan' | 'probability' | 'automation';
+  columnType: 'note' | 'instrument' | 'volume' | 'effTyp' | 'effParam' | 'effTyp2' | 'effParam2' | 'flag1' | 'flag2' | 'cutoff' | 'resonance' | 'envMod' | 'pan' | 'probability' | 'ornament' | 'automation';
   digitIndex: number; // For hex input (0-2 depending on column)
   /** Format editor modes: index into the format's column list (the one cursor, P14f). Classic modes leave it unset. */
   formatColumnIndex?: number;
@@ -726,7 +730,7 @@ export interface KlysNativeData {
    * copy of the original file when it is reopened; they are sent to the engine instead.
    */
   instrumentsFrom: 'stub' | 'engine' | 'edited';
-  /** Song-level wavetable entries (read-only here: sample data is edited in klystrack's Wavetable tab). */
+  /** Song-level wavetable entries (the engine's copy; edited through klysWavetableEdit, which writes the engine). */
   wavetables?: KlysNativeWavetable[];
 }
 
@@ -736,6 +740,10 @@ export interface KlysNativeWavetable {
   loopBegin: number;
   loopEnd: number;
   baseNote: number;
+  /** CYD_WAVE_* bits: 1 loop, 2 ping-pong, 4 no interpolation. */
+  flags: number;
+  /** Signed 16-bit sample data. */
+  data: number[];
 }
 
 export interface KlysNativePattern {

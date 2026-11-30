@@ -26,6 +26,8 @@ export interface CaretGeometryInput {
   effectNotation?: EffectNotation;
   /** Whether acid-flag columns are present (shifts the probability column). */
   hasAcid: boolean;
+  /** Whether the probability column is shown (shifts the ornament column). */
+  hasProb?: boolean;
 }
 
 export interface CaretRect {
@@ -46,6 +48,7 @@ export function computeCaretRect(input: CaretGeometryInput): CaretRect {
   const typW = effectTypeDigits(input.effectNotation) * cw;
   const acidOff = effBase + input.effectCols * effW;
   const probOff = acidOff + (input.hasAcid ? cw * 2 + 8 : 0);
+  const ornOff = probOff + (input.hasProb ? cw * 2 + 4 : 0);
   const d = input.digitIndex;
 
   switch (input.columnType) {
@@ -62,6 +65,7 @@ export function computeCaretRect(input: CaretGeometryInput): CaretRect {
     case 'flag1':      return { offX: acidOff, width: cw };
     case 'flag2':      return { offX: acidOff + cw + 4, width: cw };
     case 'probability':return { offX: probOff + d * cw, width: cw };
+    case 'ornament':   return { offX: ornOff, width: cw };
     default:           return { offX: effBase, width: cw };
   }
 }

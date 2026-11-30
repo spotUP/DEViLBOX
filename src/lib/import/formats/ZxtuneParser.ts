@@ -148,10 +148,7 @@ export async function parseZxtuneFile(
  */
 async function parsePt3(fileName: string, data: ArrayBuffer, create?: CreatePt3Edit): Promise<TrackerSong> {
   const grid = await pt3Grid(new Uint8Array(data), create);
-  const { patterns, songPositions, pt3NoteOffsets } = pt3GridPatterns(grid, fileName);
-  const instruments: InstrumentConfig[] = ['A', 'B', 'C'].map((c, i) => ({
-    id: i + 1, name: `AY ${c}`, type: 'synth' as const, synthType: 'AyletSynth' as const, effects: [], volume: 0, pan: 0,
-  } as InstrumentConfig));
+  const { patterns, songPositions, pt3NoteOffsets, pt3SampleOffsets, pt3OrnamentOffsets, instruments } = pt3GridPatterns(grid, fileName);
   return {
     name: `${fileName.replace(/\.[^.]+$/, '')} [PT3]`,
     format: 'ZXTune' as TrackerFormat,
@@ -167,12 +164,19 @@ async function parsePt3(fileName: string, data: ArrayBuffer, create?: CreatePt3E
     zxtuneFileData: data.slice(0),
     ayFileData: grid.ay,
     pt3NoteOffsets,
+    pt3SampleOffsets,
+    pt3OrnamentOffsets,
   };
 }
 
-/** The song patterns, order and note-byte offsets of a decoded PT3 grid (.pt3 files and PT3 modules inside .ay). */
+/**
+ * The song patterns, order, note/sample byte offsets and instruments of a decoded PT3 grid (.pt3 files and PT3
+ * modules inside .ay). The instrument column is the PT3 sample number, so instrument id N is sample N; the aylet
+ * engine plays the whole song, so the instruments are labels the sample column points at.
+ */
 export function pt3GridPatterns(grid: Pt3Grid, fileName: string, sourceFormat: ImportMetadata['sourceFormat'] = 'ZXTune'): {
-  patterns: Pattern[]; songPositions: number[]; pt3NoteOffsets: number[][][];
+  patterns: Pattern[]; songPositions: number[]; pt3NoteOffsets: number[][][]; pt3SampleOffsets: number[][][]; pt3OrnamentOffsets: number[][][];
+  instruments: InstrumentConfig[];
 } {
   const numbers = [...grid.patterns.keys()];
   const patterns: Pattern[] = numbers.map((p) => {
@@ -196,5 +200,11 @@ export function pt3GridPatterns(grid: Pt3Grid, fileName: string, sourceFormat: I
     patterns,
     songPositions: grid.positions.map((p) => numbers.indexOf(p)),
     pt3NoteOffsets: numbers.map((p) => grid.noteOffsets.get(p) ?? []),
+    pt3SampleOffsets: numbers.map((p) => grid.sampleOffsets.get(p) ?? []),
+    pt3OrnamentOffsets: numbers.map((p) => grid.ornamentOffsets.get(p) ?? []),
+    instruments: grid.samples.map(({ id }) => ({
+      id, name: `Sample ${String(id).padStart(2, '0')}`, type: 'synth' as const,
+      synthType: 'AyletSynth' as const, effects: [], volume: 0, pan: 0,
+    } as InstrumentConfig)),
   };
 }

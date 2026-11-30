@@ -23,6 +23,8 @@ struct Cell {
   int skip = kNoValue;      // B1 rows-per-line (persistent per channel)
   std::vector<Effect> effects;
   int noteOffset = -1;      // file offset of the note byte (0x50+n), -1 when the line has no note
+  int sampleOffset = -1;    // file offset of the byte holding the sample (0xD0+s, or s<<1 after 0xF0/0x1x), -1: none
+  int ornamentOffset = -1;  // file offset of the ornament byte (0x40+o or 0xF0+o), -1: none
   bool lineStart = false;   // a line was decoded here (distinguishes D0 empty line from no line)
 };
 

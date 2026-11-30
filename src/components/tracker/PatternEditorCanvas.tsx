@@ -529,7 +529,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
           + effectWidth
           + extraNoteColWidth
           + (showAcid ? CW * 2 + 8 : 0)
-          + (showProb ? CW * 2 + 4 : 0);
+          + (showProb ? CW * 2 + 4 : 0)
+          + (channel?.rows[0]?.ornament !== undefined ? CW + 4 : 0);
         minWidths.push(noteWidth + paramWidth + (mobileCanvas ? 96 : 60) + autoLaneExtra(ch));
       }
     }
@@ -732,13 +733,15 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     const channel = pattern.channels[channelIndex];
     const hasAcid = cell?.flag1 !== undefined || cell?.flag2 !== undefined;
     const hasProb = cell?.probability !== undefined;
+    const hasOrn = cell?.ornament !== undefined;
     const effectCols = channel?.channelMeta?.effectCols ?? 2;
     const totalNoteCols = channel?.channelMeta?.noteCols ?? 1;
     // For multi-note cols: each group = note+inst+vol+gaps
     const NOTE_COL_GROUP_W = noteWidth + 4 + CHAR_WIDTH * 2 + 4 + CHAR_WIDTH * 2 + 4;
     const effectNotation = channel?.channelMeta?.effectNotation;
     const chContentWidth = NOTE_COL_GROUP_W * totalNoteCols + effectCols * effectCellWidth(CHAR_WIDTH, effectNotation)
-      + (hasAcid ? CHAR_WIDTH * 2 + 8 : 0) + (hasProb ? CHAR_WIDTH * 2 + 4 : 0);
+      + (hasAcid ? CHAR_WIDTH * 2 + 8 : 0) + (hasProb ? CHAR_WIDTH * 2 + 4 : 0)
+      + (hasOrn ? CHAR_WIDTH + 4 : 0);
     // The renderer draws at fitScale, so cell geometry is measured in scale-1 px.
     const chW = (channelWidths[channelIndex] ?? 0) / fitScale;
     const centeringOffset = Math.floor((chW - chContentWidth) / 2);
@@ -753,6 +756,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       effectNotation,
       hasAcid,
       hasProb,
+      hasOrn,
     });
 
     return {
@@ -1660,6 +1664,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
             flag1: cell.flag1,
             flag2: cell.flag2,
             probability: cell.probability,
+            ornament: cell.ornament,
           })),
         })),
       };
@@ -2430,7 +2435,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                   effTyp4: cell.effTyp4, eff4: cell.eff4,
                   effTyp5: cell.effTyp5, eff5: cell.eff5,
                   extraNotes: cell.extraNotes,
-                  flag1: cell.flag1, flag2: cell.flag2, probability: cell.probability,
+                  flag1: cell.flag1, flag2: cell.flag2, probability: cell.probability, ornament: cell.ornament,
                 })),
               })),
             };

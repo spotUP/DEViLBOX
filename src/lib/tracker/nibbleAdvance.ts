@@ -33,6 +33,7 @@ const NIBBLE_COUNTS: Record<string, number> = {
   effParam: 2,
   effParam2: 2,
   probability: 2,
+  ornament: 1,
   cutoff: 2,
   resonance: 2,
   envMod: 2,

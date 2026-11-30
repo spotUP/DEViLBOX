@@ -242,12 +242,12 @@ export async function parseAYFile(buffer: ArrayBuffer, filename: string, create?
       const { pt3Grid } = await import('@/engine/pt3/pt3EditWasm');
       const { pt3GridPatterns } = await import('./ZxtuneParser');
       const grid = await pt3Grid(buf.slice(pt3.offset, pt3.offset + pt3.length), create);
-      const { patterns, songPositions, pt3NoteOffsets } = pt3GridPatterns(grid, filename, 'AY');
+      const { patterns, songPositions, pt3NoteOffsets, pt3SampleOffsets, pt3OrnamentOffsets, instruments: samples } = pt3GridPatterns(grid, filename, 'AY');
       return {
-        name: title, format: 'AY' as TrackerFormat, patterns, instruments,
+        name: title, format: 'AY' as TrackerFormat, patterns, instruments: samples,
         songPositions, songLength: songPositions.length, restartPosition: grid.loop, numChannels: 3,
         initialSpeed: grid.speed, initialBPM: 125, linearPeriods: false,
-        ayFileData: buffer.slice(0), pt3NoteOffsets, pt3ModuleAt: pt3,
+        ayFileData: buffer.slice(0), pt3NoteOffsets, pt3SampleOffsets, pt3OrnamentOffsets, pt3ModuleAt: pt3,
       };
     } catch (err) {
       console.warn(`[AYParser] ${filename}: the PT3 module in the tune does not decode, showing the register view:`, err);

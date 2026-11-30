@@ -16,7 +16,7 @@ pt3::Module g_mod;
 std::string g_err;
 std::vector<int32_t> g_cells;
 std::vector<uint8_t> g_ay;
-constexpr int kCellInts = 8;  // note, instrument, volume, effTyp, eff, effTyp2, eff2, noteOffset
+constexpr int kCellInts = 11;  // note, instrument, volume, effTyp, eff, effTyp2, eff2, noteOffset, ornament (-1 none), sampleOffset, ornamentOffset
 constexpr double kZxClock = 1773400.0;
 
 // Octave-1 periods by header table (MM-PTxPlay.asm T_PACK/NT_DATA); each further octave halves the period.
@@ -72,6 +72,9 @@ EMSCRIPTEN_KEEPALIVE int32_t* pt3_pattern(int p) {
     for (const pt3::Effect& e : c.effects)
       if (e.cmd == 9 && e.nargs >= 1) { o[3] = 0x0F; o[4] = e.args[0]; }  // C_DELAY = speed
     o[7] = c.noteOffset;
+    o[8] = c.ornament;
+    o[9] = c.sampleOffset;
+    o[10] = c.ornamentOffset;
   }
   return g_cells.data();
 }
@@ -82,6 +85,25 @@ EMSCRIPTEN_KEEPALIVE int pt3_encode_note(int xm) {
   if (xm == 0) return 0xD0;
   for (int n = 0; n < 96; n++) if (xmNote(n) == xm) return 0x50 + n;
   return -1;
+}
+// Sample i (1..31): tick count, -1 when the module has none; loop tick. Ornament i (0..15): step count, -1 when absent; loop step.
+EMSCRIPTEN_KEEPALIVE int pt3_sample_ticks(int i) { return i >= 0 && i < 32 && g_mod.samples[i].present ? (int)g_mod.samples[i].ticks.size() : -1; }
+EMSCRIPTEN_KEEPALIVE int pt3_sample_loop(int i) { return i >= 0 && i < 32 ? g_mod.samples[i].loop : 0; }
+EMSCRIPTEN_KEEPALIVE int pt3_ornament_len(int i) { return i >= 0 && i < 16 && g_mod.ornaments[i].present ? (int)g_mod.ornaments[i].offsets.size() : -1; }
+EMSCRIPTEN_KEEPALIVE int pt3_ornament_loop(int i) { return i >= 0 && i < 16 ? g_mod.ornaments[i].loop : 0; }
+// The byte that replaces `stored` (the module byte at a cell's sampleOffset) to select sample s, -1 when that form cannot
+// hold it: 0xD1..0xEF stores 0xD0 + s (s = 0 would be 0xD0, the empty-line byte); after 0xF0+o / 0x1x it stores s << 1.
+// Same length, so the line layout stays.
+EMSCRIPTEN_KEEPALIVE int pt3_encode_sample(int stored, int s) {
+  if (s < 0 || s > 31) return -1;
+  if (stored > 0xD0 && stored < 0xF0) return s >= 1 ? 0xD0 + s : -1;
+  return s << 1;
+}
+// The byte that replaces `stored` (the byte at a cell's ornamentOffset) to select ornament o: 0xF0 + o keeps the
+// envelope-off + sample form, else 0x40 + o.
+EMSCRIPTEN_KEEPALIVE int pt3_encode_ornament(int stored, int o) {
+  if (o < 0 || o > 15) return -1;
+  return stored >= 0xF0 ? 0xF0 + o : 0x40 + o;
 }
 EMSCRIPTEN_KEEPALIVE void pt3_grid_close() { g_mod = pt3::Module(); g_cells.clear(); }
 
