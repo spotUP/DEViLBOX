@@ -22,6 +22,7 @@
 
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { ST_FX_BASE } from '../import/formats/commandStreamEffectGlyphs';
+import { sawteethGridLayout } from '../import/formats/SawteethParser';
 import type { SawteethStored, SawteethPart } from '../import/formats/SawteethParser';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -91,6 +92,7 @@ function planFromCarrier(song: SongWithCarrier): Layout | string {
   const PAT = 64;
   if (song.patterns.some((p, i) => p.length !== Math.min(PAT, total - PAT * i))) return 'pattern resized';
   if (song.initialSpeed !== st.rowTicks) return 'speed (row length) changed';
+  const layout = sawteethGridLayout(st.channels, st.parts);
 
   const parts: ExportPart[] = st.parts.map((p: SawteethPart) => ({
     sps: p.sps,
@@ -121,48 +123,41 @@ function planFromCarrier(song: SongWithCarrier): Layout | string {
     }
     channels.push({ left, right, lLoop: sc.lLoop, rLoop: sc.rLoop, steps: sc.steps.map((s) => ({ ...s })) });
 
-    // Walk the grid: the stored step behind each starting row, compared with what the parser would have shown.
+    // Walk the grid the parser laid (per-channel loops unrolled): the stored step behind each starting row,
+    // compared with what the parser would have shown. Every unrolled copy maps back to the same stored step.
     const chRows = source[ch];
-    // Which channel step (and so which transpose) each grid row belongs to is recomputed as the parser walks it.
-    let flat = 0;
-    for (let si = 0; si <= sc.rLoop; si++) {
-      const step = sc.steps[si];
-      const partIdx = Math.min(step.part, st.parts.length - 1);
-      const part = st.parts[partIdx];
-      const rowsPerStep = part.sps / st.rowTicks;
-      for (let row = 0; row < part.len; row++) {
-        const orig = part.steps[row];
-        const src = chRows[flat];
-        const cell = rowAt(ch, flat);
-        if (!src || src.partIdx !== partIdx || src.row !== row) return 'grid no longer matches the stored part steps';
-        if (cell) {
-          const wantNote = orig.note > 0 ? clampNote(orig.note + step.transp) : 0;
-          const wantIns = orig.ins > 0 && orig.ins < st.instrumentCount ? orig.ins : 0;
-          const wantEffTyp = orig.eff !== 0 ? ST_FX_BASE + (orig.eff >> 4) : 0;
-          const wantEff = orig.eff & 0x0f;
-          const target = parts[partIdx].steps[row];
-          if ((cell.note ?? 0) !== wantNote) {
-            const n = cell.note ?? 0;
-            target.note = n >= 1 && n <= 96 ? Math.max(0, Math.min(255, n - step.transp)) : 0;
-          }
-          if ((cell.instrument ?? 0) !== wantIns) target.ins = (cell.instrument ?? 0) & 0xff;
-          if ((cell.effTyp ?? 0) !== wantEffTyp || (cell.eff ?? 0) !== wantEff) {
-            const t = cell.effTyp ?? 0;
-            target.eff = t >= ST_FX_BASE && t <= ST_FX_BASE + 0x0f ? ((t - ST_FX_BASE) << 4) | ((cell.eff ?? 0) & 0x0f) : 0;
-          }
+    const played = layout.rows[ch];
+    if (played.length !== total) return 'grid length differs from the stored channel sequence';
+    for (let flat = 0; flat < total; flat++) {
+      const at = played[flat];
+      const src = chRows[flat];
+      const cell = rowAt(ch, flat);
+      if (!at) {
+        if (src !== null) return 'grid no longer matches the stored part steps';
+        if (cell && (cell.note || cell.instrument || cell.effTyp || cell.eff)) {
+          return 'a cell was filled on a row that is not the start of a stored part step';
         }
-        flat++;
-        for (let k = 1; k < rowsPerStep; k++) {
-          const filler = rowAt(ch, flat);
-          if (chRows[flat] !== null) return 'grid no longer matches the stored part steps';
-          if (filler && (filler.note || filler.instrument || filler.effTyp || filler.eff)) {
-            return 'a cell was filled on a row that is not the start of a stored part step';
-          }
-          flat++;
-        }
+        continue;
+      }
+      if (!src || src.partIdx !== at.partIdx || src.row !== at.row) return 'grid no longer matches the stored part steps';
+      if (!cell) continue;
+      const step = sc.steps[at.si];
+      const orig = st.parts[at.partIdx].steps[at.row];
+      const wantNote = orig.note > 0 ? clampNote(orig.note + step.transp) : 0;
+      const wantIns = orig.ins > 0 && orig.ins < st.instrumentCount ? orig.ins : 0;
+      const wantEffTyp = orig.eff !== 0 ? ST_FX_BASE + (orig.eff >> 4) : 0;
+      const wantEff = orig.eff & 0x0f;
+      const target = parts[at.partIdx].steps[at.row];
+      if ((cell.note ?? 0) !== wantNote) {
+        const n = cell.note ?? 0;
+        target.note = n >= 1 && n <= 96 ? Math.max(0, Math.min(255, n - step.transp)) : 0;
+      }
+      if ((cell.instrument ?? 0) !== wantIns) target.ins = (cell.instrument ?? 0) & 0xff;
+      if ((cell.effTyp ?? 0) !== wantEffTyp || (cell.eff ?? 0) !== wantEff) {
+        const t = cell.effTyp ?? 0;
+        target.eff = t >= ST_FX_BASE && t <= ST_FX_BASE + 0x0f ? ((t - ST_FX_BASE) << 4) | ((cell.eff ?? 0) & 0x0f) : 0;
       }
     }
-    if (flat !== total) return 'grid length differs from the stored channel sequence';
   }
 
   // Tempo: the parser derived BPM = 110250 / spsPal.

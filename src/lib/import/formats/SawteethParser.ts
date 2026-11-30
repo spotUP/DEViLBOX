@@ -517,51 +517,22 @@ export function parseSawteethFile(bytes: Uint8Array, filename: string): TrackerS
   // To keep it simple: for each channel, pre-expand to a flat row list and
   // then emit one pattern per 16 (or per part boundary) rows.
 
-  // Common tick base. Every part has its own sps (ticks per part step; one tick is
-  // spsPal samples), so one grid row per part step would make a fast part take as
-  // long as a slow one and the channels would drift apart. One grid row is
-  // gcd(sps of every part a channel sequence plays) ticks; a part step with sps S
-  // owns S / unit rows: the step's cell on the first row, empty cells after it.
-  const partIdxOf = (part: number): number => (part < partCount ? part : partCount - 1);
-  let rowTicks = 0;
-  for (let ch = 0; ch < channelCount; ch++) {
-    const chInfo = channels[ch];
-    for (let si = 0; si <= chInfo.rLoop; si++) {
-      rowTicks = gcd(rowTicks, parts[partIdxOf(chInfo.steps[si].part)].sps);
-    }
-  }
-  if (rowTicks < 1) rowTicks = 6;
+  const { rowTicks, rows: playRows, restartRow } = sawteethGridLayout(channels, parts);
 
-  const expandedChannels: Array<Array<(SawteethStep & { partIdx: number; row: number }) | null>> = [];
-
-  for (let ch = 0; ch < channelCount; ch++) {
-    const chInfo = channels[ch];
-    const flat: Array<(SawteethStep & { partIdx: number; row: number }) | null> = [];
-
-    for (let si = 0; si <= chInfo.rLoop; si++) {
-      const step = chInfo.steps[si];
-      const partIdx = partIdxOf(step.part);
-      const part = parts[partIdx];
-      const rowsPerStep = part.sps / rowTicks;
-
-      for (let row = 0; row < part.len; row++) {
-        const s = part.steps[row];
-        // Apply note transpose from channel step
-        let note = s.note;
-        if (note > 0) {
-          note = Math.max(1, Math.min(96, note + step.transp));
-        }
-        flat.push({ ins: s.ins, eff: s.eff, note, partIdx, row });
-        for (let k = 1; k < rowsPerStep; k++) flat.push(null);
-      }
-    }
-
-    expandedChannels.push(flat);
-  }
+  const expandedChannels: Array<Array<(SawteethStep & { partIdx: number; row: number }) | null>> = playRows.map((flat, ch) =>
+    flat.map((src) => {
+      if (!src) return null;
+      const s = parts[src.partIdx].steps[src.row];
+      // Apply note transpose from channel step
+      const transp = channels[ch].steps[src.si].transp;
+      const note = s.note > 0 ? Math.max(1, Math.min(96, s.note + transp)) : 0;
+      return { ins: s.ins, eff: s.eff, note, partIdx: src.partIdx, row: src.row };
+    }),
+  );
 
   // Determine total row count
   const maxRows = Math.max(...expandedChannels.map(c => c.length), 1);
-  const ROWS_PER_PATTERN = 64;
+  const ROWS_PER_PATTERN = GRID_PATTERN_ROWS;
   const numPatterns = Math.ceil(maxRows / ROWS_PER_PATTERN);
 
   const trackerPatterns: Pattern[] = [];
@@ -650,7 +621,8 @@ export function parseSawteethFile(bytes: Uint8Array, filename: string): TrackerS
     instruments: instrConfigs,
     songPositions: trackerPatterns.map((_, i) => i),
     songLength: trackerPatterns.length,
-    restartPosition: 0,
+    // The grid wraps where every channel is back at the phase it had there (see sawteethGridLayout).
+    restartPosition: Math.min(restartRow / ROWS_PER_PATTERN, trackerPatterns.length - 1),
     numChannels: channelCount,
     // The tracker clock runs 2.5 / BPM seconds per tick and a row is initialSpeed ticks; one Sawteeth tick
     // is spsPal samples at 44100 Hz, so BPM = tick rate * 2.5 makes grid time equal audio time.
@@ -664,6 +636,81 @@ export function parseSawteethFile(bytes: Uint8Array, filename: string): TrackerS
     sawteethGridSource: expandedChannels.map((flat) => flat.map((s) => (s ? { partIdx: s.partIdx, row: s.row } : null))),
   } as TrackerSong;
   return result;
+}
+
+// ── Grid layout ────────────────────────────────────────────────────────────
+
+/** One grid row of a channel: the channel step, part and part step that start on it (null = filler row). */
+export interface SawteethGridRow { si: number; partIdx: number; row: number }
+
+const GRID_PATTERN_ROWS = 64;
+/** shortcut: songs whose loops only realign past this many rows keep the old single pass (grid drifts after it); raise if one shows up. */
+const GRID_MAX_ROWS = 64 * 256;
+
+/**
+ * The grid the engine plays. Each channel runs steps 0..lLoop-1 once, then lLoop..rLoop forever on its own
+ * (sawteeth.c: seq_count > r_loop -> l_loop), so channels with different loop lengths or an intro drift apart.
+ * The grid is unrolled per channel until every channel is back at the phase it had at the restart row:
+ * restart = longest intro rounded up to a pattern boundary, length = restart + lcm(loop lengths).
+ * One grid row is gcd(sps of every part played) ticks; a part step with sps S owns S / rowTicks rows.
+ * Parser and exporter both walk this, so the export carrier maps every unrolled cell to its stored step.
+ */
+export function sawteethGridLayout(
+  channels: SawteethChannelInfo[],
+  parts: SawteethPart[],
+): { rowTicks: number; rows: Array<Array<SawteethGridRow | null>>; restartRow: number } {
+  const partIdxOf = (part: number): number => Math.min(part, parts.length - 1);
+  // Engine loop points: l_loop >= len reads as 0; l_loop > r_loop replays step l_loop alone.
+  const plays = channels.map((c) => {
+    const l = c.lLoop < c.len ? c.lLoop : 0;
+    const intro = Array.from({ length: l }, (_, i) => i);
+    const body = l > c.rLoop ? [l] : Array.from({ length: c.rLoop - l + 1 }, (_, i) => l + i);
+    return { intro, body };
+  });
+
+  let rowTicks = 0;
+  for (let ch = 0; ch < channels.length; ch++) {
+    for (const si of [...plays[ch].intro, ...plays[ch].body]) rowTicks = gcd(rowTicks, parts[partIdxOf(channels[ch].steps[si].part)].sps);
+  }
+  if (rowTicks < 1) rowTicks = 6;
+  const stepRows = (ch: number, si: number): number => {
+    const part = parts[partIdxOf(channels[ch].steps[si].part)];
+    return part.len * (part.sps / rowTicks);
+  };
+  const sumRows = (ch: number, list: number[]): number => list.reduce((n, si) => n + stepRows(ch, si), 0);
+
+  const introRows = plays.map((p, ch) => sumRows(ch, p.intro));
+  const loopRows = plays.map((p, ch) => sumRows(ch, p.body));
+  const maxIntro = Math.max(0, ...introRows);
+  let restartRow = Math.ceil(maxIntro / GRID_PATTERN_ROWS) * GRID_PATTERN_ROWS;
+  let cycle = loopRows.reduce((a, b) => (a > 0 && b > 0 ? (a / gcd(a, b)) * b : Math.max(a, b)), 1);
+  let total = restartRow + cycle;
+  if (total > GRID_MAX_ROWS) {
+    // One pass of every channel, wrapping to the top (the pre-unroll layout).
+    restartRow = 0;
+    cycle = 0;
+    total = Math.max(1, ...introRows.map((n, ch) => n + loopRows[ch]));
+  }
+
+  const rows = channels.map((_, ch) => {
+    const flat: Array<SawteethGridRow | null> = [];
+    const push = (si: number): void => {
+      const partIdx = partIdxOf(channels[ch].steps[si].part);
+      const part = parts[partIdx];
+      const perStep = part.sps / rowTicks;
+      for (let row = 0; row < part.len; row++) {
+        flat.push({ si, partIdx, row });
+        for (let k = 1; k < perStep; k++) flat.push(null);
+      }
+    };
+    for (const si of plays[ch].intro) push(si);
+    do { for (const si of plays[ch].body) push(si); } while (cycle > 0 && loopRows[ch] > 0 && flat.length < total);
+    // Pad the single-pass fallback, cut the unrolled one at the realign point (it may fall inside a step).
+    while (flat.length < total) flat.push(null);
+    flat.length = total;
+    return flat;
+  });
+  return { rowTicks, rows, restartRow };
 }
 
 // ── Helpers ────────────────────────────────────────────────────────────────
