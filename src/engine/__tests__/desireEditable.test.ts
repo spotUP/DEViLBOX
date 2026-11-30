@@ -1,4 +1,4 @@
-import { describe, it, expect, vi } from 'vitest';
+import { beforeAll, describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { parseDesireFile } from '@/lib/import/formats/DesireParser';
 
@@ -85,7 +85,17 @@ describe('Desire editable grid', () => {
     expect(checked).toBeGreaterThan(20);
   });
 
-  it('a grid note edit reaches the module UADE is loaded with (editedModuleForPlay); unedited returns null', { timeout: 180000 }, async () => {
+  // The edit-to-play path itself runs in about 3 s; the cold Vite transform of the store graph it reads (useTrackerStore,
+  // the '@stores' barrel, the export router, parseModuleToSong) took 140-275 s under nice 19, so it warms up here.
+  beforeAll(async () => {
+    await import('@/stores/useTrackerStore');
+    await import('@stores');
+    await import('@/lib/export/nativeExportRouter');
+    await import('@/lib/import/parseModuleToSong');
+    await import('@engine/replayer/editedModuleForPlay');
+  }, 600_000);
+
+  it('a grid note edit reaches the module UADE is loaded with (editedModuleForPlay); unedited returns null', { timeout: 60000 }, async () => {
     const song = parseDesireFile(load(), 'batmanreturns.dsr');
     const g = await import('@/lib/song/gridBaseline');
     g.setGridBaseline(g.baselineOf(song.patterns), g.extraBaselineOf(song.patterns));
