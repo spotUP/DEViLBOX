@@ -35,6 +35,9 @@ export function patchModuleByLayout(source: ArrayBuffer | Uint8Array, layout: UA
     const stored = layout.encodeOverStored ? buf.slice(offset, offset + layout.bytesPerCell) : undefined;
     const encoded = encodeStoredCell(layout, pattern, row, channel, cell, stored);
     if (!encoded) { unplaced.push({ pattern, row, channel }); continue; }
+    // A typed note the encoder had to drop (the byte kept, no note in it): an insert can still place it.
+    const dropped = layout.insertNote && stored && (cell.note ?? 0) > 0 && encoded.every((v, i) => v === stored[i]) && layout.decodeCell?.(encoded).note !== cell.note;
+    if (dropped) { unplaced.push({ pattern, row, channel }); continue; }
     for (let i = 0; i < encoded.length; i++) if (buf[offset + i] !== encoded[i]) { buf[offset + i] = encoded[i]; patched++; }
   }
   // Inserts go last: they copy the track, and the in-place edits above must already be in it.
