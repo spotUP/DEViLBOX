@@ -297,6 +297,8 @@ export interface TrackerSong {
   hivelyFileData?: ArrayBuffer;
   /** Raw MusicLine binary for loading into the MusicLineEngine WASM */
   musiclineFileData?: Uint8Array;
+  /** Byte ranges of the loaded .ml's TUNE data and SMPL chunks (start = chunk data), smplNumber per INST */
+  musiclineChunks?: { tuneStart: number; tuneEnd: number; smpl: { start: number; end: number }[]; instSmpl: number[] };
   /** MusicLine INFO chunk metadata (title, author, date, duration, info text 1-5) */
   musiclineMetadata?: {
     title: string;

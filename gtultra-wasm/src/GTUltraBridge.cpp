@@ -187,7 +187,6 @@ static int asid_enabled = 0;
  * ======================================================================== */
 
 static int gt_sample_rate = 44100;
-static void gt_apply_mute_mask(void);
 static int gt_sid_count = 1;  /* 1 = single SID (3ch), 2 = dual SID (6ch) */
 static int gt_initialized = 0;
 static int gt_playroutine_accumulator = 0; /* sample counter for playroutine tick */
@@ -421,7 +420,6 @@ int gt_load_sng(const unsigned char* data, int len) {
     strcpy(songfilename, "/tmp/temp.sng");
     gt_default_song_settings();
     int ok = loadsong(&gtObject, 0);
-    gt_apply_mute_mask();
 
     /* Sync gt_sid_count from loaded song metadata so gt_get_channel_count()
      * returns the correct value immediately (before gt_play is called). */
@@ -514,7 +512,6 @@ EMSCRIPTEN_KEEPALIVE
 void gt_new_song(void) {
     gt_default_song_settings();
     clearsong(1, 1, 1, 1, 1, &gtObject);
-    gt_apply_mute_mask();
 }
 
 /* --- Playback --- */
@@ -546,22 +543,6 @@ void gt_play(int songNum, int fromPos, int fromRow) {
     gtObject.psnum = songNum;
     gtObject.startpattpos = fromPos;
     gtObject.songinit = 1;
-}
-
-/* --- Per-channel mute mask (bit c = channel c muted, c = chip*3 + voice) ---
- * Drives GoatTracker's own chn[].mute (gplay.c writes wave 0x08 for a muted
- * channel). clearsong() zeroes chn[].mute on load/new, so the mask is kept here
- * and re-applied by gt_load_sng / gt_new_song. */
-static int gt_mute_mask = 0;
-
-static void gt_apply_mute_mask(void) {
-    for (int c = 0; c < MAX_PLAY_CH; c++) gtObject.chn[c].mute = (gt_mute_mask >> c) & 1;
-}
-
-EMSCRIPTEN_KEEPALIVE
-void gt_set_mute_mask(int mask) {
-    gt_mute_mask = mask & 0xfff;
-    gt_apply_mute_mask();
 }
 
 EMSCRIPTEN_KEEPALIVE

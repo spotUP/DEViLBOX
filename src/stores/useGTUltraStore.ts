@@ -180,8 +180,6 @@ export interface GTUltraState {
   setJamMode: (jam: boolean) => void;
   setClipboardInstrument: (inst: number) => void;
   toggleChannelMute: (ch: number) => void;
-  /** Mute every other channel; soloing the only unmuted channel again unmutes all. */
-  soloChannel: (ch: number) => void;
   setOrderClipboard: (data: Uint8Array | null) => void;
   cycleAutoAdvanceMode: () => void;
   setCurrentSong: (song: number) => void;
@@ -222,13 +220,6 @@ export interface GTUltraState {
 }
 
 // Column navigation order within a channel
-/** Engine mute mask: bit c = channel c muted (gt_set_mute_mask). */
-export const muteMaskOf = (muted: Set<number>): number => {
-  let mask = 0;
-  for (const c of muted) mask |= 1 << c;
-  return mask;
-};
-
 const COLUMNS_PER_CHANNEL = 4; // note, instrument, command, data
 const MAX_PATTERN_ROWS = 128;
 
@@ -322,10 +313,7 @@ export const useGTUltraStore = create<GTUltraState>()((set, get) => ({
 
   // --- Actions ---
 
-  setEngine: (engine) => {
-    set({ engine });
-    if (engine) engine.setMuteMask(muteMaskOf(get().mutedChannels));
-  },
+  setEngine: (engine) => set({ engine }),
   setPendingSongData: (data) => set({ pendingSongData: data }),
   setEditMode: (editMode) => set({ editMode }),
   setViewMode: (viewMode) => set({ viewMode }),
@@ -418,21 +406,11 @@ export const useGTUltraStore = create<GTUltraState>()((set, get) => ({
   setKeyHelpOpen: (keyHelpOpen) => set({ keyHelpOpen }),
   setJamMode: (jamMode) => set({ jamMode }),
   setClipboardInstrument: (clipboardInstrument) => set({ clipboardInstrument }),
-  toggleChannelMute: (ch) => {
-    const mutedChannels = new Set(get().mutedChannels);
+  toggleChannelMute: (ch) => set((s) => {
+    const mutedChannels = new Set(s.mutedChannels);
     if (mutedChannels.has(ch)) mutedChannels.delete(ch); else mutedChannels.add(ch);
-    set({ mutedChannels });
-    get().engine?.setMuteMask(muteMaskOf(mutedChannels));
-  },
-  soloChannel: (ch) => {
-    const { mutedChannels: cur, sidCount, engine } = get();
-    const total = sidCount * 3;
-    const soloed = !cur.has(ch) && cur.size === total - 1;
-    const mutedChannels = new Set<number>();
-    if (!soloed) for (let c = 0; c < total; c++) if (c !== ch) mutedChannels.add(c);
-    set({ mutedChannels });
-    engine?.setMuteMask(muteMaskOf(mutedChannels));
-  },
+    return { mutedChannels };
+  }),
   setOrderClipboard: (orderClipboard) => set({ orderClipboard }),
   cycleAutoAdvanceMode: () => set((s) => {
     const modes: Array<'note' | 'all' | 'off'> = ['note', 'all', 'off'];

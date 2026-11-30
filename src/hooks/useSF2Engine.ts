@@ -185,10 +185,9 @@ export function useSF2LiveSync(): void {
       (state, prevState) => {
         if (!engine.current) return;
         if (state.channelMutes === prevState.channelMutes) return;
-        // C64SIDEngine.setMuteMask takes bit N = 1 for an ACTIVE voice (same as the mixer).
         let mask = 0;
         for (let i = 0; i < state.channelMutes.length; i++) {
-          if (!state.channelMutes[i]) mask |= (1 << i);
+          if (state.channelMutes[i]) mask |= (1 << i);
         }
         engine.current.setMuteMask(mask);
       },

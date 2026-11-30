@@ -379,6 +379,119 @@ function decompressSourcePart(data: Uint8Array, start: number, end: number): Uin
   return out;
 }
 
+/** A source byte range [addr, addr+size) replaced by bytes; uncounted = leading bytes not in the chunk size (SMPL: 6). */
+interface SourceEdit { addr: number; size: number; bytes: Uint8Array; uncounted?: number }
+
+/** One chnl_Data entry for a track-table value (pattern index or ML_TRACK_CMD_*). */
+function encodeChnlEntry(v: number, patterns: Pattern[]): [number, number] {
+  if (v & 0x8000) {
+    const cmd = v & 0xFF00;
+    // END 0x60, JUMP 0xA0, WAIT 0xE0: command type bits 7:6 + CHNL_CMD_FLAG 0x20
+    return [v & 0xFF, cmd === 0x8000 ? 0x60 : cmd === 0x8100 ? 0xA0 : 0xE0];
+  }
+  const pn = v < patterns.length ? getPartNum(patterns[v]) : 0;
+  return [pn & 0xFF, (((pn >> 8) & 0x03) << 6) | 0x10];
+}
+
+/** TUNE edits: tempo, speed, and per-channel track tables (unchanged entries keep their bytes, transpose included). */
+function tuneEdits(song: TrackerSong, pristine: TrackerSong, src: Uint8Array): SourceEdit[] {
+  const ch = pristine.musiclineChunks;
+  if (!ch || !ch.tuneEnd) return [];
+  const start = ch.tuneStart;
+  const head = src.slice(start, start + 40);
+  const hv = new DataView(head.buffer);
+  let changed = false;
+  if (Math.round(song.initialBPM) !== pristine.initialBPM) { hv.setUint16(32, Math.max(32, Math.min(255, Math.round(song.initialBPM)))); changed = true; }
+  if (song.initialSpeed !== pristine.initialSpeed) { head[34] = Math.max(1, Math.min(255, song.initialSpeed)); changed = true; }
+  const n = head[39];
+  const sv = new DataView(src.buffer, src.byteOffset);
+  const chData: Uint8Array[] = [];
+  let p = start + 40 + n * 4;
+  for (let c = 0; c < n; c++) {
+    const len = sv.getUint32(start + 40 + c * 4);
+    const old = src.subarray(p, p + len);
+    p += len;
+    const was = pristine.channelTrackTables?.[c] ?? [];
+    let now = song.channelTrackTables?.[c] ?? was;
+    // channel 0 order may only have been edited through the global order list
+    if (c === 0 && sameSeq(now, was) && !sameSeq(song.songPositions, pristine.songPositions)) now = song.songPositions;
+    if (sameSeq(now, was) || len === 0) { chData.push(old); continue; }
+    const out: number[] = [];
+    now.forEach((v, j) => {
+      if (j < was.length && was[j] === v && 2 * j + 1 < old.length) out.push(old[2 * j], old[2 * j + 1]);
+      else out.push(...encodeChnlEntry(v, song.patterns));
+    });
+    if (!(now[now.length - 1] & 0x8000)) out.push(0x00, 0x60);
+    chData.push(new Uint8Array(out));
+    changed = true;
+  }
+  if (!changed) return [];
+  const size = ch.tuneEnd - start;
+  const bytes = new Uint8Array(40 + n * 4 + chData.reduce((a, d) => a + d.length, 0));
+  bytes.set(head);
+  const bv = new DataView(bytes.buffer);
+  let q = 40 + n * 4;
+  chData.forEach((d, c) => { bv.setUint32(40 + c * 4, d.length); bytes.set(d, q); q += d.length; });
+  return [{ addr: start, size, bytes }];
+}
+
+function sameSeq(a: readonly number[], b: readonly number[]): boolean {
+  return a.length === b.length && a.every((v, i) => v === b[i]);
+}
+
+/** INST edits (name, volume, loop) patched in place; an edited sample PCM rewrites its SMPL chunk raw (undelta-packed). */
+function instrumentEdits(song: TrackerSong, pristine: TrackerSong, src: Uint8Array): SourceEdit[] {
+  const ch = pristine.musiclineChunks;
+  if (!ch) return [];
+  const edits: SourceEdit[] = [];
+  song.instruments.forEach((inst, i) => {
+    const was = pristine.instruments[i];
+    const base = was?.uadeChipRam?.instrBase;
+    if (!was || !base) return;
+    const raw = src.slice(base, base + 206);
+    const dv = new DataView(raw.buffer);
+    let changed = false;
+    if (inst.name !== was.name) {
+      raw.fill(0, 0, 32);
+      for (let k = 0; k < Math.min(31, inst.name.length); k++) raw[k] = inst.name.charCodeAt(k) & 0xFF;
+      changed = true;
+    }
+    const vol = getInstVolumeML(inst);
+    if (vol !== getInstVolumeML(was)) { dv.setUint16(58, vol); changed = true; }
+    const isWave = !!was.metadata?.mlSynthConfig;
+    const loopWords = (c: InstrumentConfig) => {
+      const st = c.sample?.loopStart ?? 0, en = c.sample?.loopEnd ?? 0;
+      return [Math.floor(st / 2), c.sample?.loop && en > st ? Math.floor((en - st) / 2) : 0];
+    };
+    const [ls, ll] = loopWords(inst), [ols, oll] = loopWords(was);
+    if (!isWave && (ls !== ols || ll !== oll)) { dv.setUint16(54, ls); dv.setUint16(56, ll); changed = true; }
+    const smpl = ch.smpl[ch.instSmpl[i] - 1];
+    if (!isWave && smpl) {
+      const pcm = extractPcm(inst);
+      const oldPcm = extractPcm(was);
+      if (pcm.length !== oldPcm.length || pcm.some((b, k) => b !== oldPcm[k])) {
+        const words = pcm.length >> 1;
+        if (dv.getUint16(52) === dv.getUint16(38)) dv.setUint16(52, words); // smplEnd followed the full length
+        dv.setUint16(38, words);
+        // a loop past the new end would play memory after the sample: clamp it
+        const rs = dv.getUint16(54), rl = dv.getUint16(56);
+        if (rs >= words) { dv.setUint16(54, 0); dv.setUint16(56, 0); }
+        else if (rs + rl > words) dv.setUint16(56, words - rs);
+        changed = true;
+        const bytes = new Uint8Array(6 + 50 + pcm.length);
+        bytes.set(src.subarray(smpl.start, smpl.start + 56));
+        const sd = new DataView(bytes.buffer);
+        sd.setUint32(0, pcm.length); // rawDataSize == stored size: raw PCM, no delta packing
+        sd.setUint16(6 + 38, words);
+        bytes.set(pcm, 56);
+        edits.push({ addr: smpl.start, size: smpl.end - smpl.start, bytes, uncounted: 6 });
+      }
+    }
+    if (changed) edits.push({ addr: base, size: 206, bytes: raw });
+  });
+  return edits;
+}
+
 /**
  * A song loaded from a .ml keeps its source bytes. Every chunk is copied verbatim except
  * PARTs holding an edited cell: those are decompressed, the changed fields patched, and
@@ -392,7 +505,7 @@ function patchLoadedSource(song: TrackerSong): Uint8Array | null {
   if (!pristine) return null;
   // An instrument added or removed (merge/remove unused wavesamples) renumbers the INST/SMPL chunks: only the rebuild writes that.
   if (pristine.instruments.length !== song.instruments.length) return null;
-  const edits: { addr: number; size: number; bytes: Uint8Array }[] = [];
+  const edits: SourceEdit[] = [...tuneEdits(song, pristine, src), ...instrumentEdits(song, pristine, src)];
   for (let i = 0; i < Math.min(song.patterns.length, lay.filePatternAddrs.length); i++) {
     const addr = lay.filePatternAddrs[i];
     const rows = song.patterns[i].channels[0]?.rows ?? [];
@@ -431,7 +544,8 @@ function patchLoadedSource(song: TrackerSong): Uint8Array | null {
     const head = src.slice(pos, e.addr);
     const dv = new DataView(head.buffer);
     // chunk size field sits 4 bytes before the data; update only when it was correct
-    if (dv.getUint32(head.length - 4) === e.size) dv.setUint32(head.length - 4, e.bytes.length);
+    const extra = e.uncounted ?? 0;
+    if (dv.getUint32(head.length - 4) === e.size - extra) dv.setUint32(head.length - 4, e.bytes.length - extra);
     parts.push(head, e.bytes);
     pos = e.addr + e.size;
   }

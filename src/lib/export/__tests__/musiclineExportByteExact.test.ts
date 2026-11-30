@@ -40,4 +40,100 @@ describe.each(FILES)('MusicLine export %s', (path) => {
     expect(diffs.every((i) => i >= addr && i < addr + size)).toBe(true);
     expect(parseMusicLineFile(out)!.patterns[p].channels[0].rows[r].note).toBe(edited);
   });
+
+  it('tempo, speed and order edits change only the TUNE chunk and reload', () => {
+    const song = parseMusicLineFile(raw.slice(0))!;
+    const { tuneStart, tuneEnd } = song.musiclineChunks!;
+    const t0 = song.channelTrackTables![0];
+    const j = t0.findIndex((v) => !(v & 0x8000));
+    const other = t0.find((v) => !(v & 0x8000) && v !== t0[j]) ?? (t0[j] + 1) % song.patterns.length;
+    song.initialBPM += 3;
+    song.initialSpeed += 1;
+    song.channelTrackTables![0] = t0.map((v, k) => (k === j ? other : v));
+    const out = exportMusicLineFile(song);
+    expect(out.length).toBe(raw.length);
+    const diffs = diffOffsets(out, raw);
+    expect(diffs.length).toBeGreaterThan(0);
+    expect(diffs.every((i) => i >= tuneStart && i < tuneEnd)).toBe(true);
+    const back = parseMusicLineFile(out)!;
+    expect(back.initialBPM).toBe(song.initialBPM);
+    expect(back.initialSpeed).toBe(song.initialSpeed);
+    expect(back.channelTrackTables![0][j]).toBe(other);
+  });
+
+  it('instrument volume and loop edits change only that INST and reload', () => {
+    const song = parseMusicLineFile(raw.slice(0))!;
+    const i = song.instruments.findIndex((x) => !x.metadata?.mlSynthConfig && (x.sample?.loopEnd ?? 0) > 8);
+    if (i < 0) throw new Error('no raw sample instrument with a loop end');
+    const inst = song.instruments[i];
+    const base = inst.uadeChipRam!.instrBase!;
+    const vol = getVol(inst) === 64 ? 40 : 64;
+    inst.metadata!.modPlayback!.defaultVolume = vol;
+    inst.sample!.loop = true;
+    inst.sample!.loopStart = 4;
+    const out = exportMusicLineFile(song);
+    const diffs = diffOffsets(out, raw);
+    expect(out.length).toBe(raw.length);
+    expect(diffs.length).toBeGreaterThan(0);
+    expect(diffs.every((k) => k >= base && k < base + 206)).toBe(true);
+    const back = parseMusicLineFile(out)!.instruments[i];
+    expect(getVol(back)).toBe(vol);
+    expect(back.sample!.loopStart).toBe(4);
+  });
+
+  it('sample PCM edit rewrites only its SMPL chunk and the INST length, and reloads', () => {
+    const song = parseMusicLineFile(raw.slice(0))!;
+    const ch = song.musiclineChunks!;
+    const i = song.instruments.findIndex((x) => !x.metadata?.mlSynthConfig && pcmOf(x).length > 64);
+    if (i < 0) throw new Error('no raw sample instrument');
+    const inst = song.instruments[i];
+    const pcm = pcmOf(inst).slice(0, 64);
+    pcm[10] ^= 0x55;
+    inst.sample!.audioBuffer = wavOf(pcm);
+    inst.sample!.url = '';
+    const smpl = ch.smpl[ch.instSmpl[i] - 1];
+    const base = inst.uadeChipRam!.instrBase!;
+    const out = exportMusicLineFile(song);
+    // bytes before the SMPL chunk header only differ inside the INST chunk
+    const before = diffOffsets(out.subarray(0, smpl.start - 4), raw.subarray(0, smpl.start - 4));
+    expect(before.every((k) => k >= base && k < base + 206)).toBe(true);
+    const tail = raw.length - smpl.end;
+    expect(diffOffsets(out.subarray(out.length - tail), raw.subarray(raw.length - tail))).toEqual([]);
+    const back = parseMusicLineFile(out)!;
+    // the importer pads short samples to a minimum WAV length, so compare the stored prefix
+    expect(Array.from(pcmOf(back.instruments[i]).subarray(0, pcm.length))).toEqual(Array.from(pcm));
+    const bc = back.musiclineChunks!;
+    const ov = new DataView(out.buffer, out.byteOffset);
+    const bs = bc.smpl[bc.instSmpl[i] - 1];
+    expect(ov.getUint32(bs.start)).toBe(pcm.length); // rawDataSize
+    expect(ov.getUint16(bs.start + 6 + 38)).toBe(pcm.length >> 1); // smplLength words
+    const ib = back.instruments[i].uadeChipRam!.instrBase!;
+    expect(ov.getUint16(ib + 38)).toBe(pcm.length >> 1);
+    expect(ov.getUint16(ib + 54) + ov.getUint16(ib + 56)).toBeLessThanOrEqual(pcm.length >> 1); // loop inside the sample
+    expect(back.instruments.length).toBe(song.instruments.length);
+  });
 });
+
+function getVol(x: { metadata?: { modPlayback?: { defaultVolume?: number } } }): number | undefined {
+  return x.metadata?.modPlayback?.defaultVolume;
+}
+
+/** s8 PCM from the 16-bit WAV the parser stores (same rule as the exporter). */
+function pcmOf(x: { sample?: { audioBuffer?: ArrayBuffer; url?: string } }): Uint8Array {
+  let buf = x.sample?.audioBuffer;
+  if (!(buf instanceof ArrayBuffer) && x.sample?.url?.startsWith('data:')) {
+    buf = Uint8Array.from(atob(x.sample.url.split(',')[1]), (c) => c.charCodeAt(0)).buffer;
+  }
+  if (!(buf instanceof ArrayBuffer) || buf.byteLength <= 44) return new Uint8Array(0);
+  const v = new DataView(buf);
+  const out = new Uint8Array((buf.byteLength - 44) >> 1);
+  for (let k = 0; k < out.length; k++) out[k] = (v.getInt16(44 + k * 2, true) >> 8) & 0xFF;
+  return out;
+}
+
+function wavOf(pcm: Uint8Array): ArrayBuffer {
+  const buf = new ArrayBuffer(44 + pcm.length * 2);
+  const v = new DataView(buf);
+  pcm.forEach((b, k) => v.setInt16(44 + k * 2, ((b << 24) >> 24) * 256, true));
+  return buf;
+}

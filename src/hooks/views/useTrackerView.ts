@@ -64,6 +64,9 @@ export function useTrackerView() {
       channelTrackTables: f.channelTrackTables ?? undefined,
       channelSpeeds: f.channelSpeeds ?? undefined,
       channelGrooves: f.channelGrooves ?? undefined,
+      // source bytes: export patches the loaded file instead of rebuilding it
+      musiclineFileData: f.musiclineFileData ?? undefined,
+      uadeVariableLayout: f.uadeVariableLayout ?? undefined,
     };
     const data = exportMusicLineFile(song);
     const blob = new Blob([data.buffer as ArrayBuffer], { type: 'application/octet-stream' });

@@ -6,6 +6,8 @@
 import { describe, it, expect, vi } from 'vitest';
 import { useSettingsStore } from '@stores/useSettingsStore';
 import { getEffectiveSmoothScrolling } from '@stores/effectiveSmoothScrolling';
+// Static import: the controller's store graph loads at collection, outside the per-test timeout.
+import { TrackerScratchController } from '../TrackerScratchController';
 
 vi.mock('../TrackerReplayer', () => ({ getTrackerReplayer: () => null }));
 vi.mock('../ToneEngine', () => ({ getToneEngine: () => ({}) }));
@@ -22,8 +24,7 @@ function fakeReplayer() {
 }
 
 describe('scratch and Smooth Scrolling', () => {
-  it('scrolls smoothly during a scratch without changing the saved setting', async () => {
-    const { TrackerScratchController } = await import('../TrackerScratchController');
+  it('scrolls smoothly during a scratch without changing the saved setting', () => {
     const sc = new TrackerScratchController() as unknown as {
       enterScratchMode(r: unknown): void; exitScratchMode(r: unknown): void;
       scratchBufferReady: boolean; startPhysicsLoop(): void; engageScratchAudio(r: unknown): void;
@@ -40,7 +41,7 @@ describe('scratch and Smooth Scrolling', () => {
     sc.exitScratchMode(r);
     expect(getEffectiveSmoothScrolling()).toBe(false);
     expect(useSettingsStore.getState().smoothScrolling).toBe(false);
-  }, 60000);
+  });
 
   it('a saved Smooth Scrolling stays on after a scratch', () => {
     useSettingsStore.getState().setSmoothScrolling(true);

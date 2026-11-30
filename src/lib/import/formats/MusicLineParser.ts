@@ -277,6 +277,8 @@ export function parseMusicLineFile(data: Uint8Array): TrackerSong | null {
     semiTone: number;
   }
   const smplList: SmplData[] = [];
+  // Source byte ranges the exporter patches in place (TUNE data, SMPL data per smplList entry)
+  const chunks = { tuneStart: 0, tuneEnd: 0, smpl: [] as { start: number; end: number }[], instSmpl: [] as number[] };
 
   // INFO chunk metadata (9 null-terminated strings)
   let infoTitle = '';
@@ -360,6 +362,8 @@ export function parseMusicLineFile(data: Uint8Array): TrackerSong | null {
       }
 
       // After reading all channel data, set pos = t (sequential, not chunk-size-based)
+      chunks.tuneStart = dataStart;
+      chunks.tuneEnd = t;
       pos = t;
       continue; // don't execute pos = dataStart + chunkSize below
 
@@ -395,6 +399,7 @@ export function parseMusicLineFile(data: Uint8Array): TrackerSong | null {
       }
 
       instList.push({ ...parseInst(v, data, dataStart), instrBase: dataStart });
+      chunks.instSmpl.push(data[dataStart + 32]);
       pos = dataStart + chunkSize;
 
     } else if (chunkId === CHUNK_SMPL) {
@@ -411,7 +416,7 @@ export function parseMusicLineFile(data: Uint8Array): TrackerSong | null {
       }
 
       const smpl = parseSmpl(v, data, dataStart, chunkSize);
-      if (smpl) smplList.push(smpl);
+      if (smpl) { smplList.push(smpl); chunks.smpl.push({ start: dataStart, end: smplEndPos }); }
 
       pos = smplEndPos;
 
@@ -618,6 +623,7 @@ export function parseMusicLineFile(data: Uint8Array): TrackerSong | null {
 
 
   song.musiclineFileData = data.slice(0);
+  song.musiclineChunks = chunks;
   return song;
 }
 
