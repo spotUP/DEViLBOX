@@ -1,0 +1,19 @@
+{
+ "musicAddr": 32768,
+ "musicCap": 16384,
+ "dpcmAddr": 49152,
+ "dpcmCap": 8192,
+ "prgOffset": 16,
+ "tickAddr": 60927,
+ "titleAddr": 62324,
+ "authorAddr": 62356,
+ "textLen": 32,
+ "chipAddr": 62388,
+ "chipLen": 16,
+ "scrollAddr": 62404,
+ "scrollLen": 128,
+ "nsubAddr": 62532,
+ "nmiAddr": 60907,
+ "taccAddr": 62533,
+ "sourceHash": "333f2718f82c0b986c1c4e7e3382ad4aab44a406"
+}

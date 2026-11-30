@@ -25,6 +25,19 @@ FAMISTUDIO_EXP_VRC6              = 1     ; -D VRC6=1: mapper-24 board, 2A03 + 3 
 .ifdef MMC5
 FAMISTUDIO_EXP_MMC5              = 1     ; -D MMC5=1: mapper-5 board, 2A03 + 2 MMC5 pulses (player-mmc5.nes)
 .endif
+.ifdef S5B
+FAMISTUDIO_EXP_S5B               = 1     ; -D FME7=1 -D S5B=1: mapper-69 board (fs-fme7.cfg), 2A03 + 3 5B squares (player-s5b.nes)
+.endif
+.ifdef VRC7
+FAMISTUDIO_EXP_VRC7              = 1     ; -D VRC7=1: mapper-85 (VRC7a) board, 2A03 + 6 FM channels (player-vrc7.nes)
+.endif
+.ifdef N163
+FAMISTUDIO_EXP_N163              = 1     ; -D N163=n: mapper-19 board, 2A03 + n N163 channels (player-n163-n.nes)
+FAMISTUDIO_EXP_N163_CHN_CNT      = N163
+.endif
+.ifdef FDS
+FAMISTUDIO_EXP_FDS               = 1     ; -D FDS=1: disk program in RAM (fs-fds.cfg, player-fds.bin), 2A03 + FDS wave channel
+.endif
 
 .include "famistudio_ca65.s"
 
@@ -35,6 +48,12 @@ FAMISTUDIO_EXP_MMC5              = 1     ; -D MMC5=1: mapper-5 board, 2A03 + 2 M
     .byte "NES", $1a, 2, 1, $80, $10, 0, 0, 0, 0, 0, 0, 0, 0   ; mapper 24
 .elseif .defined(MMC5)
     .byte "NES", $1a, 2, 1, $50, $00, 0, 0, 0, 0, 0, 0, 0, 0   ; mapper 5
+.elseif .defined(VRC7)
+    .byte "NES", $1a, 2, 1, $50, $58, $20, 0, 0, 0, 0, 0, 0, 0 ; NES 2.0, mapper 85 submapper 2 (VRC7a: $8010, audio $9010/$9030)
+.elseif .defined(N163)
+    .byte "NES", $1a, 2, 1, $30, $10, 0, 0, 0, 0, 0, 0, 0, 0   ; mapper 19 (Namco 163)
+.elseif .defined(FDS)
+    ; no iNES header: fs-fds.cfg discards HEADER (the .fds disk packer is not written yet)
 .elseif .defined(FME7)
     .byte "NES", $1a, 4, 1, $50, $40, 0, 0, 0, 0, 0, 0, 0, 0   ; mapper 69, 64 KB PRG
 .else
@@ -166,6 +185,44 @@ fs_reset:
     lda #$50
     sta $5105                   ; horizontal mirroring like the NROM header
 .endif
+.ifdef VRC7
+    lda #0
+    sta $8000                   ; 8 KB banks 0-2 at $8000/$A000/$C000 = the NROM layout; $E000 is fixed to the last bank
+    lda #1
+    sta $8010
+    lda #2
+    sta $9000
+.repeat 8, i
+    lda #i
+    sta $a000+(i>>1)*$1000+(i&1)*$10 ; CHR 1 KB banks 0-7 at $A000/$A010 .. $D000/$D010
+.endrepeat
+    lda #1
+    sta $e000                   ; horizontal mirroring; bit 6 (sound off) and bit 7 (WRAM) clear
+.endif
+.ifdef N163
+    lda #0
+    sta $e000                   ; 8 KB bank 0 at $8000; bit 6 = sound disable, must stay 0
+    lda #1
+    sta $e800                   ; bank 1 at $A000
+    lda #2
+    sta $f000                   ; bank 2 at $C000 = DPCM; $E000 is fixed to the last bank
+.repeat 8, i
+    lda #i
+    sta $8000+i*$800            ; CHR 1 KB banks 0-7 at $8000 .. $B800
+.endrepeat
+    lda #$e0                    ; nametables 0/1 = CIRAM page 0, 2/3 = page 1: horizontal mirroring like the NROM header
+    sta $c000
+    sta $c800
+    lda #$e1
+    sta $d000
+    sta $d800
+.endif
+.ifdef FDS
+    lda #$83
+    sta $4023                   ; enable disk + sound I/O (the engine does not)
+    lda #$2e
+    sta $4025                   ; horizontal mirroring, motor off
+.endif
 .ifdef FME7
     ldx #13
 :   stx $8000                   ; FME-7 command, then its value at $A000 (fs_fme7tab)
@@ -195,6 +252,11 @@ fs_reset:
     sta $0700,x
     inx
     bne :-
+.ifdef FDS
+    lda #$c0
+    sta $0100                   ; FDS BIOS: NMI through the game vector at $DFFA (the clear above zeroed it)
+    sta $0101                   ; IRQ through the game vector at $DFFE
+.endif
 :   bit $2002
     bpl :-
     lda #$ff
@@ -937,4 +999,7 @@ fs_fme7tab: .byte 0, 1, 2, 3, 4, 5, 6, 7, 3, 4, 5, 6, 1, 0
     .incbin "screen.chr"
 
 .segment "VECTORS"
+.ifdef FDS
+    .word fs_nmi, fs_nmi        ; $DFF6/$DFF8 NMI 1-2; the line below is NMI 3 ($DFFA, picked by $0100 = $C0), reset, IRQ
+.endif
     .word fs_nmi, fs_reset, fs_irq

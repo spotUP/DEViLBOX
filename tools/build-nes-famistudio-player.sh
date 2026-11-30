@@ -16,14 +16,23 @@ ENG="$ROOT/third-party/famistudio"
 # player-vrc6w.nes (mapper 24, -D VRC6W=1, same fs-fme7.cfg layout: 24 KB music at $6000 for VRC6 songs past 16 KB; the
 # $6000-$7FFF part is copied from ROM bank 3 to PRG RAM at reset, see player.s).
 # player-mmc5.nes (mapper 5, -D MMC5=1, fs.cfg NROM layout banked by MMC5 mode 3: 2A03 + 2 MMC5 pulses; no MMC5 PCM).
-for V in "" vrc6 fme7 vrc6w mmc5; do
-CFG=fs.cfg; DEF=""; OUT="player"
+# player-s5b.nes (mapper 69, -D FME7=1 -D S5B=1, fs-fme7.cfg: the fme7 board + 3 Sunsoft 5B squares, 24 KB music at $6000).
+# player-vrc7.nes (mapper 85 submapper 2, -D VRC7=1, fs.cfg layout as 8 KB banks 0-2 + fixed last: 2A03 + 6 VRC7 FM channels).
+# player-n163-{1,2,4,8}.nes (mapper 19, -D N163=n = FAMISTUDIO_EXP_N163_CHN_CNT, fs.cfg layout: 2A03 + n N163 channels).
+# player-fds.bin (-D FDS=1, fs-fds.cfg: raw $6000-$DFFF disk program image, no iNES header, CHR not included; music $6000
+# 16 KB, DPCM $C000; prgOffset = file offset of $8000). Not bootable alone: the .fds disk packer is not written yet.
+for V in "" vrc6 fme7 vrc6w mmc5 s5b vrc7 n163-1 n163-2 n163-4 n163-8 fds; do
+CFG=fs.cfg; DEF=""; OUT="player"; EXT=nes
 if [ "$V" = vrc6 ]; then DEF="-D VRC6=1"; OUT="player-$V"; fi
 if [ "$V" = fme7 ]; then DEF="-D FME7=1"; OUT="player-$V"; CFG=fs-fme7.cfg; fi
 if [ "$V" = mmc5 ]; then DEF="-D MMC5=1"; OUT="player-$V"; fi
 if [ "$V" = vrc6w ]; then DEF="-D VRC6=1 -D VRC6W=1"; OUT="player-$V"; CFG=fs-fme7.cfg; fi
+if [ "$V" = s5b ]; then DEF="-D FME7=1 -D S5B=1"; OUT="player-$V"; CFG=fs-fme7.cfg; fi
+if [ "$V" = vrc7 ]; then DEF="-D VRC7=1"; OUT="player-$V"; fi
+case "$V" in n163-*) DEF="-D N163=${V#n163-}"; OUT="player-$V";; esac
+if [ "$V" = fds ]; then DEF="-D FDS=1"; OUT="player-$V"; CFG=fs-fds.cfg; EXT=bin; fi
 ca65 -g $DEF -I "$ENG" --bin-include-dir "$ENG" --bin-include-dir "$ROOT/public/nes" player.s -o "$W/p.o"
-ld65 -C $CFG -Ln "$W/p.lbl" -m "$W/p.map" "$W/p.o" -o $OUT.nes
+ld65 -C $CFG -Ln "$W/p.lbl" -m "$W/p.map" "$W/p.o" -o $OUT.$EXT
 grep -A3 "^CODE " "$W/p.map" | head -2 || true
 python3 - "$W/p.lbl" "$ENG/famistudio_ca65.s" "$OUT.json" "$V" "$CFG" <<'PY'
 import hashlib, json, re, sys
@@ -31,14 +40,15 @@ lab = {}
 for line in open(sys.argv[1]):
     m = re.match(r'^al\s+([0-9A-Fa-f]+)\s+\.(\w+)', line)
     if m: lab[m.group(2)] = int(m.group(1), 16)
-fme7 = sys.argv[4] in ('fme7', 'vrc6w')  # music at $6000, fs-fme7.cfg layout
-music = 0x6000 if fme7 else 0x8000
+fme7 = sys.argv[4] in ('fme7', 'vrc6w', 's5b')  # music at $6000, fs-fme7.cfg layout
+fds = sys.argv[4] == 'fds'  # fs-fds.cfg: raw $6000 image, no header
+music = 0x6000 if fme7 or fds else 0x8000
 assert lab['fs_music'] == music and lab['fs_dpcm'] == 0xC000, lab
 h = hashlib.sha1()
 for f in ['player.s', sys.argv[5], sys.argv[2], '../screen.chr']: h.update(open(f, 'rb').read())
-# prgOffset = file offset of CPU $8000 (fs-fme7.cfg: file offset = 16 + CPU address)
-meta = {'musicAddr': music, 'musicCap': 0x6000 if fme7 else 0x4000, 'dpcmAddr': 0xC000, 'dpcmCap': 0x2000,
-        'prgOffset': 16 + 0x8000 if fme7 else 16, 'tickAddr': lab['fs_tick'], 'titleAddr': lab['fs_title'], 'authorAddr': lab['fs_author'], 'textLen': 32,
+# prgOffset = file offset of CPU $8000 (fs-fme7.cfg: file offset = 16 + CPU address; fs-fds.cfg: CPU address - $6000)
+meta = {'musicAddr': music, 'musicCap': 0x6000 if fme7 else 0x4000, 'dpcmAddr': 0xC000, 'dpcmCap': 0x1FF6 if fds else 0x2000,
+        'prgOffset': 0x2000 if fds else 16 + 0x8000 if fme7 else 16, 'tickAddr': lab['fs_tick'], 'titleAddr': lab['fs_title'], 'authorAddr': lab['fs_author'], 'textLen': 32,
         'chipAddr': lab['fs_chip'], 'chipLen': 16, 'scrollAddr': lab['fs_scroll'], 'scrollLen': 128, 'nsubAddr': lab['fs_nsub'], 'nmiAddr': lab['fs_nmi'], 'taccAddr': lab['fs_tacc'], 'sourceHash': h.hexdigest()}
 meta['sourceHash'] = hashlib.sha1((meta['sourceHash'] + sys.argv[4]).encode()).hexdigest() if sys.argv[4] else meta['sourceHash']
 json.dump(meta, open(sys.argv[3], 'w'), indent=1)
