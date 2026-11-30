@@ -18,6 +18,19 @@ async function getModule(): Promise<WasmModule> {
   loadPromise = (async () => {
     const scriptUrl = '/furnace-fileops/FurnaceFileOps.js';
 
+    if (typeof document === 'undefined') {
+      // A Web Worker (the DJ render worker) has no <script> tag: evaluate the same glue, and point it at its .wasm.
+      const res = await fetch(scriptUrl);
+      if (!res.ok) throw new Error(`Failed to load FurnaceFileOps.js: HTTP ${res.status}`);
+      (0, eval)(await res.text());
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const workerFactory = (globalThis as any).createFurnaceFileOps;
+      if (!workerFactory) throw new Error('createFurnaceFileOps not found on globalThis');
+      const m = await workerFactory({ locateFile: (p: string) => `/furnace-fileops/${p}` });
+      wasmInstance = m;
+      return m;
+    }
+
     await new Promise<void>((resolve, reject) => {
       const script = document.createElement('script');
       script.src = scriptUrl;

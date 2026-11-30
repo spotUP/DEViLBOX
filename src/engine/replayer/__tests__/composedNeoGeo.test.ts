@@ -28,8 +28,11 @@ describe('composed Neo Geo play gate', () => {
     const song = trialSong();
     expect(composedNeoGeoSequencerRoute(song)).toBe(true);
     expect(composedNeoGeoSequencerRoute({ ...song, furnaceNative: {} as never })).toBe(false);
-    const mixed = [...song.instruments, { id: 99, name: 'x', synthType: 'Synth' } as unknown as InstrumentConfig];
-    expect(composedNeoGeoSequencerRoute({ ...song, instruments: mixed })).toBe(false);
+    // A ToneEngine synth beside the chip stays on the route (the hybrid block fires it); a sample player does not.
+    const withSynth = [...song.instruments, { id: 99, name: 'x', synthType: 'Synth' } as unknown as InstrumentConfig];
+    expect(composedNeoGeoSequencerRoute({ ...song, instruments: withSynth })).toBe(true);
+    const withSampler = [...song.instruments, { id: 99, name: 'x', synthType: 'Sampler' } as unknown as InstrumentConfig];
+    expect(composedNeoGeoSequencerRoute({ ...song, instruments: withSampler })).toBe(false);
     expect(composedNeoGeoSequencerRoute({ ...song, instruments: [] })).toBe(false);
   });
 

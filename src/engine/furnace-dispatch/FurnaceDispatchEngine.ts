@@ -26,6 +26,7 @@ import { batchesToRegisterWrites, type DispatchRegBatch, type DispatchSampleRom,
 import type { RegisterWrite } from '@lib/export/VGMExporter';
 import { STAND_INS } from './synthPlatforms';
 import { chipKeysFor, chipKeyPlatform } from './chipKey';
+import { connectKeepalive } from '@engine/audio/workletKeepalive';
 
 /** Sample depth formats (matching Furnace DivSampleDepth enum) */
 export const SampleDepth = {
@@ -932,10 +933,7 @@ export class FurnaceDispatchEngine implements IsolationCapableEngine {
     // connects it to synthBus so audio flows through the master effects chain.
     // A zero-gain keepalive ensures the worklet keeps processing.
     try {
-      const keepalive = engineCtx.createGain();
-      keepalive.gain.value = 0;
-      workletNode.connect(keepalive);
-      keepalive.connect(engineCtx.destination);
+      connectKeepalive(workletNode, engineCtx);
     } catch { /* keepalive failed */ }
     this._audioRouted = true;
     return this._sharedGain;
@@ -1046,10 +1044,7 @@ export class FurnaceDispatchEngine implements IsolationCapableEngine {
       // CRITICAL: Connect worklet through a silent keepalive to destination.
       // Without a path to destination, the browser never calls process().
       try {
-        const keepalive = nativeCtx.createGain();
-        keepalive.gain.value = 0;
-        this.workletNode!.connect(keepalive);
-        keepalive.connect(nativeCtx.destination);
+        connectKeepalive(this.workletNode!, nativeCtx);
       } catch (e) {
         console.warn('[FurnaceDispatch] Keepalive connection failed:', e);
       }
@@ -2152,6 +2147,16 @@ export class FurnaceDispatchEngine implements IsolationCapableEngine {
     this.workletNode?.port.postMessage({ type: 'seqSeek', order, row });
   }
 
+  /** External clock on: the sequencer plays only the rows seqExtRow names (another player owns the song clock). */
+  seqSetExtClock(on: boolean): void {
+    this.workletNode?.port.postMessage({ type: 'seqSetExtClock', on });
+  }
+
+  /** External clock: play this row for `ticks` ticks at `tickRate` Hz, from audio time `at` (now when omitted). */
+  seqExtRow(order: number, row: number, ticks: number, tickRate: number, at?: number): void {
+    this.workletNode?.port.postMessage({ type: 'seqExtRow', order, row, ticks, tickRate, at });
+  }
+
   /** Update a single pattern cell (incremental edit sync) */
   seqSetCell(ch: number, pat: number, row: number, col: number, val: number): void {
     this.workletNode?.port.postMessage({ type: 'seqSetCell', ch, pat, row, col, val });
@@ -2218,6 +2223,11 @@ export class FurnaceDispatchEngine implements IsolationCapableEngine {
        * song): its store instruments are not the module's, so the slots come from the derivation.
        */
       ins2Uploads?: ReadonlyArray<{ slot: number; data: Uint8Array }>;
+      /**
+       * Another player (libopenmpt) owns the song clock and the position display: the sequencer
+       * plays the rows seqExtRow names and reports neither position nor song end.
+       */
+      externalClock?: boolean;
     },
   ): Promise<{ started: false } | { started: true; cleanup: () => void }> {
     if (!opts.song.furnaceNative) {
@@ -2351,13 +2361,15 @@ export class FurnaceDispatchEngine implements IsolationCapableEngine {
       // ── 7. Position subscription ──────────────────────────────────────
       // Native worklet timestamps come through audioTime — the coordinator
       // adds output latency to keep visuals locked to audible playback.
-      const seqPositionUnsub = this.onSeqPosition((order, row, audioTime) => {
-        coordinator.dispatchEnginePosition(row, order, audioTime);
-      });
-      cleanups.push(seqPositionUnsub);
+      if (!opts.externalClock) {
+        const seqPositionUnsub = this.onSeqPosition((order, row, audioTime) => {
+          coordinator.dispatchEnginePosition(row, order, audioTime);
+        });
+        cleanups.push(seqPositionUnsub);
+      }
       // FF (stop song) stops the WASM sequencer; the transport follows, as in Furnace.
       const onEnded = opts.onEnded;
-      if (onEnded) {
+      if (onEnded && !opts.externalClock) {
         this._seqEndedCallbacks.add(onEnded);
         cleanups.push(() => { this._seqEndedCallbacks.delete(onEnded); });
       }
@@ -2379,6 +2391,8 @@ export class FurnaceDispatchEngine implements IsolationCapableEngine {
       cleanups.push(cmdLogUnsub);
 
       // ── 9. Start playback ─────────────────────────────────────────────
+      // After the upload: loading a song puts the sequencer back on its own clock.
+      this.seqSetExtClock(!!opts.externalClock);
       this.seqPlay(opts.initialSongPos, opts.initialPattPos);
       _log('[FurnaceDispatchEngine] WASM sequencer started');
 

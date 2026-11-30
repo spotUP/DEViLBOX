@@ -33,7 +33,7 @@ export function parseVgm(d: Uint8Array, seconds: number): Record<ChipKind, numbe
   const dv = new DataView(d.buffer, d.byteOffset, d.byteLength);
   const version = dv.getUint32(8, true);
   let p = version >= 0x150 ? 0x34 + dv.getUint32(0x34, true) : 0x40;
-  const frames: Record<ChipKind, number[][][]> = { opn: [[]], psg: [[]], gb: [[]], pce: [[]], nes: [[]] };
+  const frames: Record<ChipKind, number[][][]> = { opn: [[]], psg: [[]], gb: [[]], pce: [[]], nes: [[]], ay: [[]] };
   let t = 0;
   const limit = seconds * 44100;
   const put = (k: ChipKind, a: number, v: number) => {
@@ -54,6 +54,7 @@ export function parseVgm(d: Uint8Array, seconds: number): Record<ChipKind, numbe
     else if (c === 0xb3) { put('gb', d[p + 1] + 16, d[p + 2]); p += 3; }
     else if (c === 0xb9) { put('pce', d[p + 1], d[p + 2]); p += 3; }
     else if (c === 0xb4) { put('nes', d[p + 1], d[p + 2]); p += 3; }
+    else if (c === 0xa0) { put('ay', d[p + 1], d[p + 2]); p += 3; }
     else if (c === 0x61) { wait(dv.getUint16(p + 1, true)); p += 3; }
     else if (c === 0x62) { wait(735); p += 1; }
     else if (c === 0x63) { wait(882); p += 1; }
@@ -77,16 +78,17 @@ export function parseVgm(d: Uint8Array, seconds: number): Record<ChipKind, numbe
 /** RMS, peak and clipped-sample count of the first `seconds` of a float32 WAV. */
 function wavLevel(d: Uint8Array, seconds: number): RegisterFixture['reference'] {
   const dv = new DataView(d.buffer, d.byteOffset, d.byteLength);
-  let p = 12, rate = 44100, chans = 2;
+  let p = 12, rate = 44100, chans = 2, bits = 32;
   while (p + 8 <= d.length) {
     const id = String.fromCharCode(d[p], d[p + 1], d[p + 2], d[p + 3]);
     const size = dv.getUint32(p + 4, true);
-    if (id === 'fmt ') { chans = dv.getUint16(p + 10, true); rate = dv.getUint32(p + 12, true); }
+    if (id === 'fmt ') { chans = dv.getUint16(p + 10, true); rate = dv.getUint32(p + 12, true); bits = dv.getUint16(p + 22, true); }
     if (id === 'data') {
-      const n = Math.min(size / 4, rate * chans * seconds);
+      // The Furnace.app CLI ignores -outformat f32 and writes 16-bit PCM.
+      const n = Math.min(size / (bits / 8), rate * chans * seconds);
       let ss = 0, peak = 0, clipped = 0;
       for (let i = 0; i < n; i++) {
-        const v = dv.getFloat32(p + 8 + i * 4, true);
+        const v = bits === 16 ? dv.getInt16(p + 8 + i * 2, true) / 32768 : dv.getFloat32(p + 8 + i * 4, true);
         ss += v * v; const a = Math.abs(v); if (a > peak) peak = a; if (a >= 0.999) clipped++;
       }
       return { rmsDb: Math.round(10 * Math.log10(ss / n + 1e-12) * 10) / 10, peak: Math.round(peak * 1000) / 1000, clipped };

@@ -17,8 +17,8 @@ import { Button } from '@components/ui/Button';
 import { notify } from '@stores/useNotificationStore';
 import { saveFurnaceInstrumentFile } from '@components/instruments/controls/FurnaceSaveInstrumentButtons';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
-import { parseWavToAudioBuffer } from '@utils/audio/wavParser';
 import { FurnaceModuleSampleEditor, FurnaceUserSampleEditor } from './FurnaceUserSampleEditor';
+import { userSampleFromWavFile } from '@engine/furnace-dispatch/userSampleWav';
 import { OPNB_VOICE_KINDS, isOpnbChipType, opnbFirstChannel, opnbVoiceKind, withSsgDefaultMacros } from '@engine/furnace-dispatch/opnbVoices';
 import { TabStrip } from '@components/ui/TabStrip';
 import { resolveColor, toneColor, type ControlTone } from '@components/ui/controlColor';
@@ -370,10 +370,7 @@ export const FurnaceEditor: React.FC<FurnaceEditorProps> = ({ config, instrument
 
   const loadAdpcmSample = async (file: File) => {
     try {
-      const audio = parseWavToAudioBuffer(await file.arrayBuffer());
-      const floats = audio.getChannelData(0);
-      const data = Int16Array.from(floats, (x) => Math.max(-32768, Math.min(32767, Math.round(x * 32767))));
-      pushLiveUpdate({ userSample: { data, rate: audio.sampleRate, name: file.name } });
+      pushLiveUpdate({ userSample: userSampleFromWavFile(await file.arrayBuffer(), file.name, configRef.current.divInsType) });
     } catch (err) {
       notify.error(`Could not load sample: ${err instanceof Error ? err.message : String(err)}`);
     }

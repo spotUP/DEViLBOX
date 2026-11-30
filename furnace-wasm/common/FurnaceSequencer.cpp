@@ -148,6 +148,12 @@ static bool shallStopSched = false;
 // seeking flag — true during tick-level loop re-seek (prevents recursive loop handling)
 static bool seeking = false;
 
+// External clock: another player (libopenmpt) owns the song position and speed. The host names
+// each row with furnace_seq_ext_row; the sequencer never advances, loops or stops by itself.
+static bool g_extClock = false;
+static bool g_extRowPending = false;
+static int g_extTicks = 6;
+
 // ============================================================
 // Dispatch bridge
 // ============================================================
@@ -1511,7 +1517,37 @@ static bool seqNextTick() {
   }
 
   // Virtual tempo accumulator
-  if (g_seq.stepPlay != 1) {
+  if (g_extClock) {
+    if (g_extRowPending) {
+      g_extRowPending = false;
+      // The host's speed is the row length, so EDxx/ECxx compare against it. The song's own
+      // speed, tempo, jump and stop effects are undone below: the host's clock is the only one.
+      // shortcut: PRE_NOTE and one-tick-cut look at the row after this one in the same order,
+      // not at the row the host plays next; send the next row too when a jump must be exact.
+      const int order = g_seq.curOrder, row = g_seq.curRow;
+      const double divider = g_seq.divider;
+      g_seq.speeds.len = 1;
+      g_seq.speeds.val[0] = (uint16_t)g_extTicks;
+      g_seq.curSpeed = 0;
+      g_seq.nextSpeed = g_extTicks;
+      g_seq.virtualTempoN = g_seq.virtualTempoD;
+      seqNextRow();
+      g_seq.speeds.len = 1;
+      g_seq.speeds.val[0] = (uint16_t)g_extTicks;
+      g_seq.curSpeed = 0;
+      g_seq.nextSpeed = g_extTicks;
+      g_seq.ticks = g_extTicks;
+      g_seq.divider = divider;
+      g_seq.curOrder = order;
+      g_seq.curRow = row;
+      g_seq.changeOrd = -1;
+      g_seq.changePos = 0;
+      g_seq.playing = true;
+      endOfSong = false;
+      shallStopSched = false;
+      memset(g_seq.walked, 0, sizeof(g_seq.walked));
+    }
+  } else if (g_seq.stepPlay != 1) {
     g_seq.tempoAccum += g_seq.virtualTempoN;
     while (g_seq.tempoAccum >= g_seq.virtualTempoD) {
       g_seq.tempoAccum -= g_seq.virtualTempoD;
@@ -1976,6 +2012,8 @@ extern "C" {
 
 EMSCRIPTEN_KEEPALIVE
 void furnace_seq_load_song(int numChannels, int patLen, int ordersLen) {
+  g_extClock = false; // a new song free-runs until the host asks for the external clock
+  g_extRowPending = false;
   initTables();
 
   // Send NOTE_OFF to all active channels before resetting to prevent stale audio
@@ -2133,6 +2171,24 @@ void furnace_seq_seek(int order, int row) {
   g_seq.ticks = 1;  // Force nextRow on next tick
   g_seq.tempoAccum = 0;
   memset(g_seq.walked, 0, sizeof(g_seq.walked));
+}
+
+EMSCRIPTEN_KEEPALIVE
+void furnace_seq_set_ext_clock(int on) {
+  g_extClock = on != 0;
+  g_extRowPending = false;
+}
+
+// External clock: the next furnace_seq_tick plays this row; `ticks` is the host's speed for it.
+EMSCRIPTEN_KEEPALIVE
+void furnace_seq_ext_row(int order, int row, int ticks) {
+  if (g_seq.ordersLen < 1 || g_seq.patLen < 1) return;
+  g_seq.curOrder = CLAMP(order, 0, g_seq.ordersLen - 1);
+  g_seq.curRow = CLAMP(row, 0, g_seq.patLen - 1);
+  g_seq.changeOrd = -1;
+  g_seq.changePos = 0;
+  g_extTicks = ticks > 0 ? ticks : 1;
+  g_extRowPending = true;
 }
 
 EMSCRIPTEN_KEEPALIVE

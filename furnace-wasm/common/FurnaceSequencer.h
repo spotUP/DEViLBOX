@@ -504,6 +504,11 @@ void furnace_seq_stop(void);
 // Seek to a specific order and row without stopping.
 void furnace_seq_seek(int order, int row);
 
+// External clock (another player owns position and speed): on, the sequencer plays only the rows
+// furnace_seq_ext_row names and never advances, loops or stops by itself. Off restores free run.
+void furnace_seq_set_ext_clock(int on);
+void furnace_seq_ext_row(int order, int row, int ticks);
+
 // --- Configuration ---
 
 // Set speed values (up to 2 speeds for alternating tick mode).

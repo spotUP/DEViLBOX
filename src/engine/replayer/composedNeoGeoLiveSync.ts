@@ -51,12 +51,14 @@ export function derivedCellSeqWrites(
   row: number,
   /** trackerArpStopAt for this cell (the exporter's own row context). */
   arpStop = false,
+  /** Volume column maximum of this channel on the song's chip (default: the plain YM2610). */
+  volMax = neoGeoChannelVolMax(ch, false),
 ): DerivedCellSync {
   const insIndexById = new Map<number, number>();
   instrumentIds.forEach((id, i) => insIndexById.set(id, i));
   const problems: string[] = [];
   const f = cellToFile(cell, insIndexById, `pattern ${pat} channel ${ch + 1} row ${row}`, problems, effectNotationOf(channelMeta), [], arpStop,
-    neoGeoChannelVolMax(ch, false)); // a composed song is the plain YM2610 (no extendedFm)
+    volMax);
   const writes: SeqCellWrite[] = [];
   const put = (col: number, val: number) => writes.push({ ch, pat, row, col, val });
   put(0, seqNoteOfFile(f.note));
@@ -83,6 +85,8 @@ export function derivedCellSyncInSong(
   ch: number,
   pat: number,
   row: number,
+  /** The song's chip volume maximum per channel; omitted: the plain YM2610. */
+  volMaxOf?: (ch: number) => number,
 ): DerivedCellSync {
   const out: DerivedCellSync = { writes: [], effectCols: 1, problems: [] };
   for (const at of [{ pat, row }, ...trackerArpDependents(patterns, positions, pat, row)]) {
@@ -90,7 +94,7 @@ export function derivedCellSyncInSong(
     const cell = chan?.rows[at.row];
     if (!chan || !cell) continue;
     const s = derivedCellSeqWrites(cell, chan.channelMeta, instrumentIds, ch, at.pat, at.row,
-      trackerArpStopAt(patterns, positions, at.pat, ch, at.row));
+      trackerArpStopAt(patterns, positions, at.pat, ch, at.row), volMaxOf?.(ch));
     out.writes.push(...s.writes);
     out.problems.push(...s.problems);
     out.effectCols = Math.max(out.effectCols, s.effectCols);
@@ -157,7 +161,7 @@ export function isStructuralNoop(plan: StructuralPlan): boolean {
 }
 
 
-/** Store ids of the Neo Geo voices in song order: native instrument index to store id (as deriveFurnaceNative returns it). */
-export function neoGeoInstrumentIds(instruments: readonly { id: number; synthType?: string; furnace?: unknown }[]): number[] {
-  return instruments.filter((i) => i.synthType === NEO_GEO_SYNTH_TYPE && !!i.furnace).map((i) => i.id);
+/** Store ids of the song chip's voices in song order: native instrument index to store id (as deriveFurnaceNative returns it). */
+export function neoGeoInstrumentIds(instruments: readonly { id: number; synthType?: string; furnace?: unknown }[], synthType = NEO_GEO_SYNTH_TYPE): number[] {
+  return instruments.filter((i) => i.synthType === synthType && !!i.furnace).map((i) => i.id);
 }

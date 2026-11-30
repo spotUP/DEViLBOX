@@ -67,15 +67,18 @@ it.skipIf(!fs.existsSync(BIONIC))('Bionic Commando t7 first pulse 1 and triangle
 /**
  * Frame-by-frame check (nsf part 4, 2026-11-20): the .fur renders through Furnace dispatch; each NSF frame
  * (GME trace, record k = state after PLAY call k) is compared with the 2A03 registers Furnace holds at the
- * end of the matching tick. The tick clock is not the block clock (the NSF plays at 60.0988 Hz, the sample
+ * middle of the matching tick. The tick clock is not the block clock (the NSF plays at 60.0988 Hz, the sample
  * grid has 128-sample blocks), so the block rate and the start lag are fitted by exhaustive search; they are
  * a clock model, the registers are compared exactly. A voice counts when it is audible in the NSF (pulse
  * volume > 0 and period >= 8, triangle length, linear counter and period >= 2); silent frames are not compared.
  */
-const SQ1 = 2, SQ2 = 10, TRI = 18;
+const SQ1 = 2, SQ2 = 10, TRI = 18, VRC6 = 42; // nsf_trace.h T_* word offsets
+// the tracked 7-file set (nsf/dr mario.nsf ...) may be replaced locally by the full NSF collection; take the first that exists
+const song = (...names: string[]): string => names.map((f) => join(process.cwd(), 'public/data/songs/nsf', f)).find((f) => fs.existsSync(f)) ?? '';
 const CHECKS: [string, string, number][] = [
   ['Bionic Commando t7 (delayed vibrato from frame 1167 on pulse 1)', BIONIC, 7],
-  ['Dr. Mario t2', join(process.cwd(), 'public/data/songs/nsf/dr mario.nsf'), 2],
+  ['Dr. Mario t2', song('dr mario.nsf', 'Dr. Mario (NTSC - US) (SFX).nsf'), 2],
+  ['Akumajou Densetsu t0 (VRC6)', song('akumajou densetsu.nsf', 'Akumajou Densetsu (Rip #1).nsf'), 0],
 ];
 for (const [label, path, track] of CHECKS) {
   it.skipIf(!fs.existsSync(path))(`${label}: pulse period/volume/duty and triangle period match frame by frame`, async () => {
@@ -93,16 +96,20 @@ for (const [label, path, track] of CHECKS) {
     const proc = worklet.proc; const eng: any = FurnaceDispatchEngine.getInstance();
     const r = await eng.startWithCoordinator({ dispatchEnginePosition() {} }, { song, synthBus: null, isStillCurrent: () => true, initialSongPos: 0, initialPattPos: 0 });
     expect(r.started).toBe(true);
-    const handle = [...proc.chips.values()].map((c: any) => c.handle)[0];
+    // every chip of the song (2A03, then the expansion); their register addresses do not overlap
+    const handles: number[] = [...proc.chips.values()].map((c: any) => c.handle);
     const out = proc.module._malloc(8192 * 8);
-    proc.module._furnace_dispatch_reg_dump(handle, 1);
+    for (const h of handles) proc.module._furnace_dispatch_reg_dump(h, 1);
     const outs = stereoOutputs(37);
     const reg = new Map<number, number>(); const snaps: number[][] = [];
     for (let blk = 0; blk < Math.ceil((FRAMES + 40) * 6.25); blk++) {
       proc.process([], outs);
-      const k = proc.module._furnace_dispatch_reg_writes(handle, out, 8192);
-      if (k > 0) { const a = new Int32Array(proc.getHeapBuffer(), out, k * 2); for (let j = 0; j < k; j++) reg.set(a[2 * j], a[2 * j + 1]); }
-      snaps.push([0x4000, 0x4002, 0x4003, 0x4004, 0x4006, 0x4007, 0x4008, 0x400a, 0x400b].map((a) => reg.get(a) ?? -1));
+      for (const h of handles) {
+        const k = proc.module._furnace_dispatch_reg_writes(h, out, 8192);
+        if (k > 0) { const a = new Int32Array(proc.getHeapBuffer(), out, k * 2); for (let j = 0; j < k; j++) reg.set(a[2 * j], a[2 * j + 1]); }
+      }
+      snaps.push([0x4000, 0x4002, 0x4003, 0x4004, 0x4006, 0x4007, 0x4008, 0x400a, 0x400b,
+        0x9000, 0x9001, 0x9002, 0xa000, 0xa001, 0xa002, 0xb000, 0xb001, 0xb002].map((a) => reg.get(a) ?? -1));
     }
     eng.seqStop(); proc.module._free(out);
     const per = (lo: number, hi: number): number => ((hi & 7) << 8) | lo;
@@ -116,11 +123,26 @@ for (const [label, path, track] of CHECKS) {
       pulse2Duty: (nn, s) => sq(SQ2, nn) ? [nn[SQ2] >> 6, s[3] >> 6] : null,
       trianglePeriod: (nn, s) => (nn[TRI + 4] > 0 && nn[TRI + 5] > 0 && nn[TRI + 6] && nn[TRI + 7] >= 2) ? [nn[TRI + 7], per(s[7], s[8])] : null,
     };
-    const at = (f: number, rate: number, lag: number): number[] => snaps[Math.min(snaps.length - 1, Math.max(0, Math.floor((f + 1) * rate - 1) + lag))];
+    // VRC6 (chips bit 0): trace words per voice = $x000..$x002 as written, Furnace snapshot columns 9 + 3 * voice
+    if (nsf[0][0] & 1) {
+      const v6 = (v: number, nn: number[]): number[] => nn.slice(VRC6 + v * 4, VRC6 + v * 4 + 3);
+      const on = (v: number, nn: number[]): boolean => { const r = v6(v, nn); return (r[2] & 0x80) !== 0 && (r[0] & (v === 2 ? 63 : 15)) > 0; };
+      const fs3 = (v: number, s: number[]): number[] => s.slice(9 + v * 3, 12 + v * 3);
+      for (const [v, name] of [[0, 'vrc6Pulse1'], [1, 'vrc6Pulse2'], [2, 'vrc6Saw']] as const) {
+        const mask = v === 2 ? 63 : 15;
+        cmp[`${name}Period`] = (nn, s) => on(v, nn) ? [((v6(v, nn)[2] & 15) << 8) | v6(v, nn)[1], ((fs3(v, s)[2] & 15) << 8) | fs3(v, s)[1]] : null;
+        cmp[`${name}Volume`] = (nn, s) => [on(v, nn) ? v6(v, nn)[0] & mask : 0, fs3(v, s)[0] < 0 || !(fs3(v, s)[2] & 0x80) ? 0 : fs3(v, s)[0] & mask];
+        if (v < 2) cmp[`${name}Duty`] = (nn, s) => on(v, nn) ? [(v6(v, nn)[0] >> 4) & 7, (fs3(v, s)[0] >> 4) & 7] : null;
+      }
+    }
+    const fitKeys = ['pulse1Period', 'pulse2Period', 'trianglePeriod', 'pulse1Volume', ...(cmp.vrc6Pulse1Period ? ['vrc6Pulse1Period', 'vrc6SawPeriod'] : [])];
+    // sample the middle of the tick: a tick is 6.24 blocks, so its last block jitters into the next tick and
+    // drops one-frame values (VRC6 saw $B000 steps, Akumajou frames 50/54/67/71)
+    const at = (f: number, rate: number, lag: number): number[] => snaps[Math.min(snaps.length - 1, Math.max(0, Math.floor((f + 0.5) * rate) + lag))];
     let best = { t: -1, rate: 0, lag: 0 };
     for (let rate = 6.22; rate <= 6.2501; rate += 0.0005) for (let lag = 10; lag <= 80; lag++) {
       let t = 0;
-      for (const k of ['pulse1Period', 'pulse2Period', 'trianglePeriod', 'pulse1Volume']) for (let f = 2; f < n; f++) { const x = cmp[k](nsf[f], at(f, rate, lag)); if (x && x[0] === x[1]) t++; }
+      for (const k of fitKeys) for (let f = 2; f < n; f++) { const x = cmp[k](nsf[f], at(f, rate, lag)); if (x && x[0] === x[1]) t++; }
       if (t > best.t) best = { t, rate, lag };
     }
     const report: string[] = [];

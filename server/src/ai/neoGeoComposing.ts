@@ -64,7 +64,8 @@ The YM2610 has no filter, no echo and no reverb. Its voices: 4 FM channels (4 op
 - Filter sweep: 12xx to 15xx on a modulator operator, or 11xx feedback steps, while the note holds.
 - Movement in a pad: 10xy with the instrument fms or ams above 0.
 - Chord on one channel: 0xy on every row of the note.
-- Drums on SSG: an instrument with a short falling volume macro (code 0) plus a noise macro (code 2) and wave macro (code 3, value 2 noise or 3 tone + noise). Kick: tone with a falling arpeggio macro (code 1). SSG drums stay thin; samples on ADPCM-A are the strong drums and no composer tool loads a sample yet.
+- Drums on SSG: an instrument with a short falling volume macro (code 0) plus a noise macro (code 2) and wave macro (code 3, value 2 noise or 3 tone + noise). Kick: tone with a falling arpeggio macro (code 1). SSG drums stay thin; samples on ADPCM-A are the strong drums.
+- Drums on ADPCM-A: set_instrument_sample turns a Furnace instrument into an ADPCM-A voice playing a WAV from the app files (for example /data/samples/tr707/tr707-kick.wav); write its notes on ADPCM-A 1-6. Every ADPCM-A voice plays at the chip's fixed 18.5 kHz and the note does not change the pitch; the tool resamples the WAV to 18.5 kHz so it keeps its length and pitch.
 
 ## Effects that steer the song only
 

@@ -6,6 +6,12 @@
  */
 import type { FurnaceUserSample } from '@/types/instrument/furnace';
 import type { FurnaceModuleSample } from '@/types/tracker';
+import { parseWavToAudioBuffer } from '@/utils/audio/wavParser';
+import { resample } from '@/lib/export/neogeo/neoGeoCompose';
+import { DIV_INS_ADPCMA } from '@/lib/export/FurnaceInstrumentEncoder';
+
+/** YM2610 ADPCM-A plays every voice at a fixed 8 MHz / 432; the note does not change the rate. */
+export const YM2610_ADPCMA_RATE = 8_000_000 / 432;
 
 const WAV_HEADER = 44;
 
@@ -41,6 +47,22 @@ export function userSampleFromWavDataUrl(url: string, name: string): FurnaceUser
   const data = new Int16Array(frames);
   for (let i = 0; i < frames; i++) data[i] = v.getInt16(WAV_HEADER + i * 2 * channels, true);
   return { name, data, rate: v.getUint32(24, true) };
+}
+
+/**
+ * A WAV file (8/16/24/32-bit PCM, any channel count) as a mono 16-bit user sample: channel 0 at the
+ * WAV's own rate. The one loader for an ADPCM voice's sample (instrument editor Load Sample and the
+ * MCP set_instrument_sample tool). The chip codec (ADPCM-A / ADPCM-B) runs in the WASM at upload.
+ */
+export function userSampleFromWavFile(wav: ArrayBuffer, name: string, divInsType?: number): FurnaceUserSample {
+  const audio = parseWavToAudioBuffer(wav);
+  const floats = audio.getChannelData(0);
+  const data = Int16Array.from(floats, (x) => Math.max(-32768, Math.min(32767, Math.round(x * 32767))));
+  // ADPCM-A has no pitch: a WAV left at 44.1 kHz would play 2.4 times slower and lower, so store it at the chip rate.
+  if (divInsType === DIV_INS_ADPCMA && Math.round(audio.sampleRate) !== Math.round(YM2610_ADPCMA_RATE)) {
+    return { name, data: resample(data, audio.sampleRate, YM2610_ADPCMA_RATE), rate: Math.round(YM2610_ADPCMA_RATE) };
+  }
+  return { name, data, rate: audio.sampleRate };
 }
 
 /** True for a module sample the sample editor can edit: raw 8-bit or 16-bit PCM (compressed depths hold codec bytes). */

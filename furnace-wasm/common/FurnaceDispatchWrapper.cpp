@@ -3881,14 +3881,18 @@ void furnace_dispatch_render_samples(int handle) {
           }
           // ADPCM-A (YM2610)
           if (!smp->dataA) {
-            smp->lengthA = (n + 1) / 2;
+            // As DivSample::initInternal: length rounded up to the 256-byte ROM block, padding 0x80 (silent nibbles).
+            // renderSamples copies the padded length, so an unpadded buffer leaked heap bytes into the chip ROM.
+            smp->lengthA = (((n + 1) / 2) + 255) & ~0xff;
             smp->dataA = new unsigned char[smp->lengthA];
+            memset(smp->dataA, 0x80, smp->lengthA);
             yma_encode(smp->data16, smp->dataA, n);
           }
           // ADPCM-B (YM2608/YM2610)
           if (!smp->dataB) {
-            smp->lengthB = (n + 1) / 2;
+            smp->lengthB = (((n + 1) / 2) + 255) & ~0xff;
             smp->dataB = new unsigned char[smp->lengthB];
+            memset(smp->dataB, 0x80, smp->lengthB);
             ymb_encode(smp->data16, smp->dataB, n);
           }
           // YMZ280B ADPCM
