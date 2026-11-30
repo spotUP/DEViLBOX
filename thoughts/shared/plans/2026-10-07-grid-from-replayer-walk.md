@@ -401,7 +401,7 @@ Size rule used here: asm source of the player in third-party/uade-3.05/amigasrc 
 | G11-markCooksey | markCooksey | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/mark_cooksey_old | M |
 | G11-quartet | quartet | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/Quartet; Replayers/Quartet | M |
 | G11-synthPack | synthPack | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/Synth Pack | M |
-| G11-mmdc | mmdc | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/MMDC | M |
+| G11-mmdc | mmdc | UADE | DONE 2026-11-25: the grid was already a direct decode (mmdcCodec.ts unpack -> MEDParser cells); grid note + instrument strans equals the MMDC player's Paula notes in UADE per voice (mmdcGridMatchesPlayer.test.ts, 5 songs, score >= 0.9 and absolute pitch); moved to DIRECT_GRIDS | M |
 | G11-psa | psa | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/PSA | M |
 | G11-tme | tme | UADE | UADE Paula (gridVsPaula) + voice records; asm in amigasrc/wanted_team/TME; Replayers/TheMusicalEnlightment | M |
 | G11-laxity | laxity | UADE | UADE Paula + traceModuleReads (binary only) | L |

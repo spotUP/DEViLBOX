@@ -151,6 +151,9 @@ export interface FormatStore {
   activisionProCurrentSubsong: number;
   synthesisFileData: ArrayBuffer | null;
   dssFileData: ArrayBuffer | null;
+  xmfFileData: Uint8Array | null;
+  radFileData: Uint8Array | null;
+  zoundMonitorFileData: Uint8Array | null;
   soundFactoryFileData: ArrayBuffer | null;
   faceTheMusicFileData: ArrayBuffer | null;  sd2FileData: ArrayBuffer | null;
   ayFileData: ArrayBuffer | null;
@@ -241,11 +244,11 @@ export interface FormatStore {
   uadeEditableCurrentSubsong: number;
   /** The clock the parser/scan measured for the grid (TrackerSong.uadeFirstTick / uadePlayerTickGrid): the playhead follow and the row preview map UADE's tick counts through it. */
   uadeFirstTick: number | null;
+  /** TrackerSong.uadeLoopRows: the rows the scan grid repeats past its end. */
+  uadeLoopRows: number | null;
   uadePlayerTickGrid: boolean;
   /** David Whittaker: the row clock the parser walked (TrackerSong.davidWhittakerClock); the engine maps its played ticks onto the grid with it (position reports, Play Pattern seek and loop). */
   davidWhittakerClock: { speedChanges: { tick: number; speed: number }[]; passTicks: number } | null;
-  /** TrackerSong.uadeLoopRows: the rows the scan grid repeats past its end. */
-  uadeLoopRows: number | null;
   libopenmptFileData: ArrayBuffer | null;
   hivelyMeta: { stereoMode: number; mixGain: number; speedMultiplier: number; version: number } | null;
   furnaceSubsongs: FurnaceSubsongPlayback[] | null;
@@ -771,6 +774,9 @@ export const useFormatStore = create<FormatStore>()(
     activisionProCurrentSubsong: 0,
     synthesisFileData: null,
     dssFileData: null,
+    xmfFileData: null,
+    radFileData: null,
+    zoundMonitorFileData: null,
     soundFactoryFileData: null,
     faceTheMusicFileData: null,    symphonieFileData: null,
     sawteethFileData: null,
@@ -799,13 +805,13 @@ export const useFormatStore = create<FormatStore>()(
     uadeEditableSubsongs: null,
     uadeEditableCurrentSubsong: 0,
     uadeFirstTick: null,
+    uadeLoopRows: null,
     uadePlayerTickGrid: false,
     davidWhittakerClock: null,
     libopenmptFileData: null,
     hivelyMeta: null,
     furnaceSubsongs: null,
     furnaceActiveSubsong: 0,
-    uadeLoopRows: null,
     channelTrackTables: null,
     channelSpeeds: null,
     channelGrooves: null,
@@ -1513,6 +1519,9 @@ export const useFormatStore = create<FormatStore>()(
         state.activisionProFileData = (song as any).activisionProFileData ?? null;
         state.synthesisFileData = (song as any).synthesisFileData ?? null;
         state.dssFileData = (song as any).dssFileData ?? null;
+        state.xmfFileData = (song as any).xmfFileData ?? null;
+        state.radFileData = (song as any).radFileData ?? null;
+        state.zoundMonitorFileData = (song as any).zoundMonitorFileData ?? null;
         state.soundFactoryFileData = (song as any).soundFactoryFileData ?? null;
         state.faceTheMusicFileData = (song as any).faceTheMusicFileData ?? null;        state.symphonieFileData = (song as any).symphonieFileData ?? null;
         state.sawteethFileData = (song as any).sawteethFileData ?? null;
@@ -1907,6 +1916,9 @@ export const useFormatStore = create<FormatStore>()(
       state.activisionProCurrentSubsong = 0;
       state.synthesisFileData = null;
       state.dssFileData = null;
+      state.xmfFileData = null;
+      state.radFileData = null;
+      state.zoundMonitorFileData = null;
       state.soundFactoryFileData = null;
       state.faceTheMusicFileData = null;      state.symphonieFileData = null;
       state.sawteethFileData = null;

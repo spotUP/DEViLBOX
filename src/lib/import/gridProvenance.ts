@@ -124,7 +124,7 @@ export const EXPORT_ROUND_TRIP: Record<string, ExportRoundTrip> = {
   ptm: 'pass',
   xm: 'fail',
   mod: 'fail',
-  dtm: 'fail',
+  dtm: 'pass',
   fur: 'fail',
   it: 'fail',
   s3m: 'fail',
@@ -214,6 +214,7 @@ export const LIVE_EDIT: Record<string, LiveEditStatus> = {
   maxTrax: 'pass',
   mdl: 'pass',
   med: 'n/a',
+  easyTrax: 'n/a',
   mod: 'n/a',
   mtm: 'pass',
   musicAssembler: 'pass',
@@ -300,6 +301,8 @@ export const LIVE_WHILE_PLAYING: Record<string, LiveEditStatus> = {
   faceTheMusic: 'pass',
   // med (MMD3): libopenmpt hot reload of the patched module, measured by libopenmpt/__tests__/medModuleLiveEditHeard.test.ts against the same reload of the unchanged bytes.
   med: 'pass',
+  // easyTrax (.etx): the same route and measurement, libopenmpt/__tests__/easyTraxLiveEditHeard.test.ts (rave.etx, a +2 semitone cell heard from 3.1 s); grid = stored bytes per easyTraxRoundTrip.test.ts.
+  easyTrax: 'pass',
   // musicAssembler, pumaTracker, sidmon2: the same measurement (musicAssemblerLiveSwap, pumaTrackerLiveSwap, sidMon2LiveSwap .test.ts).
   musicAssembler: 'pass',
   pumaTracker: 'pass',
@@ -397,6 +400,7 @@ export const ADD_ON_EMPTY_ROW: Record<string, AddOnEmptyRow> = {
   maxTrax: 'n/a',
   mdl: 'pass',
   med: 'n/a',
+  easyTrax: 'n/a',
   mod: 'n/a',
   mtm: 'pass',
   musicAssembler: 'pass',
@@ -459,8 +463,8 @@ export const ADD_ON_EMPTY_ROW: Record<string, AddOnEmptyRow> = {
   // OPL imports, measured 2026-11-26 (liveEditHeard.test.ts): the TypeScript scheduler voices the grid.
   fmTracker: 'n/a',
   cdfm67: 'n/a',
-  // anders0land: measured fail at 70859363e8 (pre-commit snapshot); the event-split insert (insertAnders0landNote) is not committed yet.
-  anders0land: 'fail',
+  // anders0land: a note on a row an event holds splits the event; the grown pattern moves to the end of the mdt chunk (insertAnders0landNote, nuadeAnders0landAddedNote.test.ts).
+  anders0land: 'pass',
 };
 
 export const GRID_PLAN_FILE = 'thoughts/shared/plans/2026-10-07-grid-from-replayer-walk.md';

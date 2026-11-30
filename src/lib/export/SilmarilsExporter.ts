@@ -1,7 +1,7 @@
 /**
  * SilmarilsExporter.ts - save a Silmarils (.mok) song: the module it was loaded from, with each edited grid
- * cell's note byte written where the parser's layout puts it (SilmarilsParser.ts). Same length, and byte-exact
- * where nothing was edited. Notes typed on rows the module has no place for come back as warnings.
+ * cell's note byte written where the parser's layout puts it (SilmarilsParser.ts), byte-exact where nothing was
+ * edited. A note on an empty row grows its music block, which moves to the file end (insertSilmarilsNote).
  */
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { patchModuleByLayout } from './layoutPatch';

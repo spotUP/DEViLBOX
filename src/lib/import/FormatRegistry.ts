@@ -56,6 +56,10 @@ export function detectFormatFromContent(filename: string, bytes: Uint8Array): Fo
   const byKey = (key: string): FormatDefinition | null => FORMAT_REGISTRY.find((f) => f.key === key) ?? null;
 
   switch (ext) {
+    case 'nsf':
+      // a hot.* prefix (anders0land) beats the .nsf extension in the name pass: the NESM header settles it
+      if (ascii(0, 'NESM\x1a')) return byKey('nsf');
+      break;
     case 'sng':
       // THE .sng rule (U4.5), the only one: every opener (drop, file browser,
       // jukebox, MCP, restore), the song index and the sweep reach it here.

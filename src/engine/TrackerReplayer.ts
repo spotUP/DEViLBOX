@@ -15,9 +15,10 @@
 
 import { DavidWhittakerEngine } from './davidwhittaker/DavidWhittakerEngine';
 import { outputLatencySec } from './audioLatency';
-import { composedNeoGeoSequencerRoute, deriveComposedNeoGeo, isReplacedForDerivedSong, sameDerivedSamples } from './replayer/composedNeoGeo';
+import { composedNeoGeoSequencerRoute, externalClockChipRoute, deriveComposedNeoGeo, isReplacedForDerivedSong, sameDerivedSamples, chipPatterns, NEO_GEO_CHANNELS } from './replayer/composedNeoGeo';
 import { derivedCellSyncInSong, derivedPlayState, neoGeoInstrumentIds, planStructuralEdit, isStructuralNoop, type DerivedPlayState } from './replayer/composedNeoGeoLiveSync';
 import type { DerivedFurnaceNative } from '@/lib/export/deriveFurnaceNative';
+import { composedFurnaceChip, chipVoices } from '@/lib/export/furnaceChipSpec';
 import { notify } from '@stores/useNotificationStore';
 import { isReplacedInstrument, noteVolumeIsVelocity, synthNoteVelocity } from './replayer/hybridInstruments';
 import { isTonePortamentoEffect } from './replayer/SynthEffectProcessor';
@@ -596,9 +597,9 @@ export interface TrackerSong {
   /** CIA tick of the first reconstructed row — offset for real-time position calculation.
    *  During playback, row = floor((tickCount - uadeFirstTick) / initialSpeed). */
   uadeFirstTick?: number;
-
   /** Rows of the loop the UADE scan stopped on: playback past the grid's end repeats its last uadeLoopRows rows. */
   uadeLoopRows?: number;
+
   /** The grid was decoded from the module by its parser: each row is `initialSpeed`
    *  player interrupts and row 0 plays on the first one. UADE's player-tick count
    *  (CIA-A Timer B) then drives the playhead (playerTickGridPosition). Set only by
@@ -840,6 +841,12 @@ export class TrackerReplayer {
   private _seqPositionUnsub: (() => void) | null = null;
   /** Native data derived at Play for a composed Neo Geo song; set only while that play lasts. */
   private _derivedNeoGeo: DerivedFurnaceNative | null = null;
+  /** Chip voices on the C++ sequencer beside a libopenmpt module: libopenmpt's rows are its clock. */
+  private _extClockChip: {
+    ids: ReadonlySet<number>;
+    engine: import('@engine/furnace-dispatch/FurnaceDispatchEngine').FurnaceDispatchEngine;
+    cleanup: () => void;
+  } | null = null;
   /** What the running sequencer was loaded from (composedNeoGeoLiveSync.ts); null when no derived song plays. */
   private _derivedState: DerivedPlayState | null = null;
   private _derivedWatchUnsubs: Array<() => void> = [];
@@ -1402,6 +1409,12 @@ export class TrackerReplayer {
   private fireHybridNotesForRow(time: number): void {
     if (!this.song || this._replacedInstruments.size === 0) return;
 
+    // The chip sequencer has no clock of its own beside libopenmpt: name the row it plays at `time`.
+    // shortcut: tick rate BPM*2/5 is the classic tempo mode, read the module's tick length when a
+    // modern-tempo module carries chip voices.
+    const extChip = this._extClockChip;
+    extChip?.engine.seqExtRow(this.songPos, this.pattPos, this.speed, this.bpm * 2 / 5, time);
+
     // Read LIVE pattern data from the tracker store (user edits go here)
     const storePatterns = useTrackerStore.getState().patterns;
     const patternNum = this.song.songPositions[this.songPos];
@@ -1447,6 +1460,7 @@ export class TrackerReplayer {
       // Case 3: Replaced instrument note → fire via ToneEngine
       const instId = rowInst || chanInst;
       if (!instId || !this._replacedInstruments.has(instId)) continue;
+      if (extChip?.ids.has(instId)) continue; // the C++ sequencer plays this voice
 
       // Effects and volume reach the chip on rows without a note too.
       this.routeRowToChip(ch, channel, row, instId, time);
@@ -1883,11 +1897,16 @@ export class TrackerReplayer {
   /** (a) One store cell of a derived song to the sequencer: all columns, exporter conversion. */
   private syncDerivedCell(ch: number, patIdx: number, row: number): void {
     const derived = this._derivedNeoGeo;
-    if (!derived || !this.useWasmSequencer || ch >= 14) return;
-    const { patterns, patternOrder } = useTrackerStore.getState();
-    if (!patterns[patIdx]?.channels[ch]?.rows[row]) return;
+    if (!derived || !this.useWasmSequencer) return;
+    const chip = this.song ? composedFurnaceChip(this.song.instruments) : null; // null: the Neo Geo layout
+    if (ch >= (chip?.channels ?? NEO_GEO_CHANNELS)) return;
+    const tracker = useTrackerStore.getState();
+    const patternOrder = tracker.patternOrder;
+    if (!tracker.patterns[patIdx]?.channels[ch]?.rows[row]) return;
+    // shortcut: a mixed song clears its hybrid-synth cells over the whole song per edit, clear one channel when a long song makes typing slow.
+    const patterns = chipPatterns(tracker.patterns, patternOrder, this.song?.instruments ?? []);
     // The cell plus the rows whose arp stop (Furnace 0000) depends on it, as the exporter writes them.
-    const sync = derivedCellSyncInSong(patterns, patternOrder, derived.instrumentIds, ch, patIdx, row);
+    const sync = derivedCellSyncInSong(patterns, patternOrder, derived.instrumentIds, ch, patIdx, row, chip?.volMax);
     if (sync.problems.length > 0) console.warn('[TrackerReplayer] live edit:', sync.problems.join('; '));
     const chan = derived.native.subsongs[derived.native.activeSubsong ?? 0]?.channels[ch];
     const openCols = chan && sync.effectCols > chan.effectCols ? sync.effectCols : 0;
@@ -1902,11 +1921,11 @@ export class TrackerReplayer {
   /** The state a derived song's sequencer would be loaded from right now. */
   private async currentDerivedState(): Promise<DerivedPlayState> {
     const { useInstrumentStore } = await import('@stores/useInstrumentStore');
-    const instruments = useInstrumentStore.getState().instruments;
+    const instruments = chipVoices(useInstrumentStore.getState().instruments);
     const tracker = useTrackerStore.getState();
     return derivedPlayState(
       { patterns: tracker.patterns, songPositions: tracker.patternOrder, instruments },
-      neoGeoInstrumentIds(instruments),
+      neoGeoInstrumentIds(instruments, composedFurnaceChip(instruments)?.synthType),
     );
   }
 
@@ -2324,7 +2343,7 @@ export class TrackerReplayer {
       // SynthBaker/previewGenerator). Creating newSep on C2 then connecting to masterInput
       // on C1 would throw another InvalidAccessError.
       if (engine) {
-        Tone.setContext(engine.nativeContext);
+        Tone.setContext(engine.toneContext ?? engine.nativeContext);
       }
       try { this.masterGain.dispose(); } catch { /* ignored */ }
       this.separationNode.dispose();
@@ -2701,13 +2720,28 @@ export class TrackerReplayer {
         this.song.furnaceSamples = derived.samples.length > 0 ? derived.samples : undefined;
         this._derivedNeoGeo = derived;
         if (derived.warnings.length > 0) {
-          notify.warning(`Neo Geo playback: ${derived.warnings.join('; ')}`);
+          notify.warning(`Composed Furnace song playback: ${derived.warnings.join('; ')}`);
         }
       } catch (err) {
         console.error('[TrackerReplayer] Neo Geo native derivation failed:', err);
-        notify.error(`Neo Geo song cannot be played: ${err instanceof Error ? err.message : String(err)}`);
+        notify.error(`Composed Furnace song cannot be played: ${err instanceof Error ? err.message : String(err)}`);
         return;
       }
+    }
+
+    // Chip voices beside a module libopenmpt plays (Samplers next to the chip, a Furnace synth
+    // swapped into an XM/MOD): the C++ sequencer plays them on libopenmpt's rows. A failed
+    // derivation leaves them on the hybrid route.
+    // shortcut: the chip data is derived once per Play, add the derived watch when a chip cell
+    // edited during such a play must be heard before the next Play.
+    let extDerived: DerivedFurnaceNative | null = null;
+    if (!this._derivedNeoGeo && externalClockChipRoute(this.song)) {
+      try {
+        extDerived = await deriveComposedNeoGeo(this.song);
+      } catch (err) {
+        _warn('[TrackerReplayer] external-clock chip derivation failed, hybrid route plays the chip:', err);
+      }
+      if (gen !== this._playGeneration) return;
     }
 
     this.playing = true;
@@ -2813,6 +2847,32 @@ export class TrackerReplayer {
         _warn('[TrackerReplayer] WASM sequencer failed, falling back to TS replayer:', err);
         this.useWasmSequencer = false;
         this._seqPositionUnsub = null;
+      }
+    }
+
+    if (extDerived) {
+      try {
+        const { FurnaceDispatchEngine } = await import('@engine/furnace-dispatch/FurnaceDispatchEngine');
+        const { getNativeAudioNode } = await import('@/utils/audio-context');
+        if (gen !== this._playGeneration) return;
+        const dispatchEngine = FurnaceDispatchEngine.getInstance();
+        const result = await dispatchEngine.startWithCoordinator(this.coordinator, {
+          song: { ...this.song, furnaceNative: extDerived.native, furnaceSamples: extDerived.samples.length > 0 ? extDerived.samples : undefined },
+          synthBus: getNativeAudioNode(engine.synthBus as any),
+          isStillCurrent: () => gen === this._playGeneration,
+          initialSongPos: this.songPos,
+          initialPattPos: this.pattPos,
+          ins2Uploads: extDerived.ins2,
+          externalClock: true,
+        });
+        if (gen !== this._playGeneration) return;
+        if (result.started) {
+          this._extClockChip = { ids: new Set(extDerived.instrumentIds), engine: dispatchEngine, cleanup: result.cleanup };
+        } else {
+          _warn('[TrackerReplayer] external-clock sequencer did not start, hybrid route plays the chip');
+        }
+      } catch (err) {
+        _warn('[TrackerReplayer] external-clock sequencer failed, hybrid route plays the chip:', err);
       }
     }
 
@@ -3010,7 +3070,8 @@ export class TrackerReplayer {
           // WASM is still in memory — just re-mark it so cell edits sync.
           try {
             const bridge = await import('@engine/libopenmpt/OpenMPTEditBridge');
-            if (!bridge.isActive() && this.song.libopenmptFileData) {
+            // A song whose module bytes carry the grid (MED, EasyTrax: uadePatternLayout) is patched by its own writer, never re-saved by the bridge.
+            if (!bridge.isActive() && this.song.libopenmptFileData && !this.song.uadePatternLayout) {
               bridge.markLoaded('xm', this.song.libopenmptFileData);
             }
           } catch { /* bridge not available */ }
@@ -3181,6 +3242,14 @@ export class TrackerReplayer {
     if (this._derivedNeoGeo) {
       if (this.song) { delete this.song.furnaceNative; delete this.song.furnaceSamples; }
       this._derivedNeoGeo = null;
+    }
+
+    if (this._extClockChip) {
+      const ext = this._extClockChip;
+      this._extClockChip = null;
+      ext.cleanup();
+      ext.engine.seqStop();
+      ext.engine.reset(); // silence all chip voices immediately
     }
 
     // Stop WASM sequencer if active

@@ -109,7 +109,7 @@ Evidence column: the 10-06 audit text (AmigaFormatParsers.ts line numbers are di
 | zoundMonitor | DIRECT | ZoundMonitorParser |  | ZoundMonitorParser.ts ; AmigaFormatParsers.ts:1621 - ZoundMonitorParser: u32 cell bitfield; byte-exact [h: 12p/1536r/795n] |
 | synthPack | RECONSTRUCTED | SynthPackParser | G11-synthPack | SynthPackParser.ts ; AmigaFormatParsers.ts:2529 - detect+stub (93 lines; OBISYNTHPACK) [h: 1p/256r/0n] |
 | tcbTracker | DIRECT | TCBTrackerParser |  | TCBTrackerParser.ts ; AmigaFormatParsers.ts:1638 - TCBTrackerParser (libopenmpt Load_tcb.cpp); ledger S1 m-demo3 3.tcb 0.94/1.00/0.99/1.00 [h: 32p/8192r/1894n] |
-| mmdc | RECONSTRUCTED | MMDCParser | G11-mmdc | MMDCParser.ts ; AmigaFormatParsers.ts:1699 - detect+metadata |
+| mmdc | DIRECT (2026-11-25) | MMDCParser | G11-mmdc done | MMDCParser.ts ; mmdcCodec.ts unpack to MMD0 cells; held to UADE by mmdcGridMatchesPlayer.test.ts |
 | psa | RECONSTRUCTED | PSAParser | G11-psa | PSAParser.ts ; AmigaFormatParsers.ts:1687 - stub [h: 1p/256r/0n] |
 | steveTurner | DIRECT | SteveTurnerParser |  | SteveTurnerParser.ts ; AmigaFormatParsers.ts:1713 - SteveTurnerParser: sequence table + offset-table pattern blocks [h: 20p/5120r/1736n] |
 | tme | RECONSTRUCTED | TMEParser | G11-tme | TMEParser.ts ; AmigaFormatParsers.ts:1663 - stub [h: 1p/256r/0n] |

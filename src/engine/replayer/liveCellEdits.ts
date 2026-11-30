@@ -85,8 +85,8 @@ export function liveEditRoute(song: TrackerSong): { route: LiveEditRoute; engine
   if (desc?.liveSwap) return at('engine-swap');
   if (desc?.key === 'HippelSt') return at('hippelst-module');
   if (desc?.key === 'EaglePlayer' && song.eaglePlayerId && hasModuleEncoder(song)) return at('eagleplayer-module');
-  // OctaMED MMD3 plays on libopenmpt, which has no live cell write: the edited module is hot-reloaded.
-  if (song.libopenmptFileData && !song.uadeEditableFileData && song.uadePatternLayout?.formatId?.startsWith('med_')) return at('med-module');
+  // OctaMED MMD3 and EasyTrax play on libopenmpt, which has no live cell write: the edited module is hot-reloaded.
+  if (song.libopenmptFileData && !song.uadeEditableFileData && (song.uadePatternLayout?.formatId?.startsWith('med_') || song.uadePatternLayout?.formatId === 'etx')) return at('med-module');
   if (song.uadePatternLayout) return at('chip-ram');
   // A module UADE plays whose edit only the exporter can place (G24): the exported bytes are diffed into chip RAM.
   if (song.uadeEditableFileData) return at('uade-module');

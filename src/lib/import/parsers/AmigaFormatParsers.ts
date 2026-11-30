@@ -2246,7 +2246,8 @@ export async function tryRouteFormat(
     const { isAnders0landFormat, parseAnders0landFile } = await import('@lib/import/formats/Anders0landParser');
     const { withEaglePlayer } = await import('./withEaglePlayer');
     return withEaglePlayer('Anders0land', ctx,
-      (buf, name) => (isAnders0landFormat(buf, name) ? parseAnders0landFile(buf, name) : null),
+      // Structure only: matchesExt already routed hot.* and *.hot; the name check would send *.hot to UADE.
+      (buf, name) => (isAnders0landFormat(buf) ? parseAnders0landFile(buf, name) : null),
       toUADEPrefixName(originalFileName, ['hot']));
   }
 

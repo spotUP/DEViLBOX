@@ -167,6 +167,9 @@ export interface A0Event {
   /** File offset of the instrument byte, or -1 when the event sets none. */
   instrumentAt: number;
   transpose: number;
+  /** File offset of the event's flags byte, and the pattern number the track list played it from. */
+  at: number;
+  pattern: number;
 }
 
 export interface A0Grid {
@@ -225,7 +228,7 @@ export function readAnders0landGrid(buf: Uint8Array): A0Grid | null {
           if (len === 2) noteAt = at + 1;
         }
         const length = (flags & 0x1f) + 1;
-        events.push({ step, length, noteAt, instrumentAt: (flags & 0x80) ? at + 1 : -1, transpose });
+        events.push({ step, length, noteAt, instrumentAt: (flags & 0x80) ? at + 1 : -1, transpose, at, pattern: entry });
         step += length;
         at += len;
       }
@@ -234,6 +237,47 @@ export function readAnders0landGrid(buf: Uint8Array): A0Grid | null {
   }
   const instrumentCount = Math.max((envelopes - instruments) / INSTRUMENT_SIZE | 0, 1);
   return { voices, steps, speed, instrumentCount };
+}
+
+/**
+ * A note on a step that an event holds (not its first): the event is cut to end there and a plain note event
+ * ([duration][note], no instrument byte: it plays in the voice's instrument, as every such event does) takes the rest of
+ * its length. The pattern grows by two bytes, so the grown copy goes at the end of the mdt chunk (the msm chunk moves
+ * up, its sample offsets are relative to it) and the pattern table entry points there: every track list entry that plays
+ * that pattern plays the note. Null when the step is not inside an event, the note is not in the period table under the
+ * event's transpose, or the grown pattern would pass the replayer's one-byte pattern position (andersoland.c).
+ */
+export function insertAnders0landNote(bytes: Uint8Array, channel: number, step: number, note: number): Uint8Array | null {
+  const grid = readAnders0landGrid(bytes);
+  const ev = grid?.voices[channel]?.find((e) => e.step < step && step < e.step + e.length);
+  if (!grid || !ev || note <= 0) return null;
+  const idx = a0IndexOfNote(note, ev.transpose);
+  if (idx < 0) return null;
+  const mdtAt = u32BE(bytes, 4);
+  const mdtSize = u32BE(bytes, mdtAt + 4);
+  const patterns = mdtAt + 8 + i16BE(bytes, mdtAt + 8 + 2 * 5);
+  const entryAt = patterns + 4 * ev.pattern;
+  const start = patterns + u32BE(bytes, entryAt);
+  let end = start;
+  while (end < bytes.length && bytes[end] !== PATTERN_END) end++;
+  if (end >= bytes.length || end + 2 - start > 0xff) return null;
+  const k = step - ev.step;
+  const copy = new Uint8Array(end + 3 - start + ((end + 3 - start) & 1));
+  copy.set(bytes.subarray(start, end + 1));
+  const cut = ev.at - start;
+  copy[cut] = (copy[cut] & 0xe0) | (k - 1);
+  const evEnd = cut + (ev.noteAt >= 0 ? ev.noteAt - ev.at + 1 : (bytes[ev.at] & 0xc0) ? 2 : 1);
+  copy.set([ev.length - k - 1, idx], evEnd);
+  copy.set(bytes.subarray(start + evEnd, end + 1), evEnd + 2);
+  const at = mdtAt + mdtSize;
+  const out = new Uint8Array(bytes.length + copy.length);
+  out.set(bytes.subarray(0, at));
+  out.set(copy, at);
+  out.set(bytes.subarray(at), at + copy.length);
+  const dv = new DataView(out.buffer);
+  dv.setUint32(mdtAt + 4, mdtSize + copy.length);
+  dv.setUint32(entryAt, at - patterns);
+  return out;
 }
 
 // ── Parser ───────────────────────────────────────────────────────────────────
@@ -303,6 +347,8 @@ export async function parseAnders0landFile(
     getCellFileOffset: (pattern, row, channel) => eventAt(pattern, row, channel)?.noteAt ?? -1,
     // A pattern replayed by the track list is one stored cell: an edit carries to every copy, each under its own transpose.
     propagateSharedCells: true,
+    // A note on a row an event holds splits that event (layoutPatch hands such rows here).
+    insertNote: (bytes, pattern, row, channel, cell) => insertAnders0landNote(bytes, channel, pattern * SLICE + row, cell.note ?? 0),
     noteOffset: (pattern, row, channel) => eventAt(pattern, row, channel)?.transpose ?? 0,
     // The note byte (its legato bit kept) and the instrument byte (its top bit kept); every other byte stays as it is.
     effectPatches: (pattern, row, channel, cell) => {
