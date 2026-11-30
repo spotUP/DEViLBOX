@@ -78,7 +78,7 @@ const CARTS: Record<string, { board: NesBoard; player: string; ranges: Array<[nu
 const playerName = (target: string) => CARTS[target]?.player ?? 'player';
 const hashOf = (song: string, target: string) => createHash('sha1').update(JSON.stringify(SONGS[song]())).update(target).update(readFileSync(path.join(ROOT, `public/nes/${playerName(target)}.bin`))).digest('hex').slice(0, 12);
 
-const REFUSALS = /^(NSFe export does not support FDS|A VRC6 cartridge carries 2A03 and VRC6 only)/;
+const REFUSALS = /^(NSFe export does not support FDS|A VRC6 cartridge carries 2A03 and VRC6 only|The mapper-31 cartridge cannot carry MMC5)/;
 
 function check(name: string, target: string): Verdict {
   const capture = SONGS[name]();

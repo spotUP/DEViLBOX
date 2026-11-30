@@ -58,6 +58,9 @@ export interface NesRomResult extends NesCartridgeResult { warnings: string[] }
 
 /** Builds the custom-cart ROM from the captures and adds the size warnings. */
 export function buildNesRom(subsongs: readonly NesSubsongInput[], player: NesPlayer, info: NesRomInfo): NesRomResult {
+  // Mesen2 and the mapper-31 spec decode the bank registers on A0-A2 across $5000-$5FFF, so every MMC5 audio write also switches a PRG window.
+  if (subsongs.some((s) => [s.ntsc, s.pal, s.dendy].some((c) => c?.events.some((e) => e.chip === 'mmc5'))))
+    throw new Error('The mapper-31 cartridge cannot carry MMC5: its bank registers ($5000-$5FFF) overlap the MMC5 audio ports. Use the MMC5 board (2A03 + MMC5).');
   const cart = buildNesCartridge(subsongs, player, info.title, 'ntsc', 0, {
     author: info.author, comments: info.comments, chipName: [...new Set(info.chips.map((c) => chipName[c] ?? c))].join(' ') || 'NES',
   });
