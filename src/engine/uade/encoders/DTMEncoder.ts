@@ -28,14 +28,10 @@ function encodeDTM204Cell(cell: TrackerCell): Uint8Array {
   const out = new Uint8Array(4);
   const note = cell.note ?? 0;
 
-  // Byte 0: note as BCD
-  if (note > 0 && note >= 37) {
-    const raw = note - 36;
-    const octave = Math.floor(raw / 12);
-    const semi = raw % 12;
-    out[0] = ((octave & 0x0F) << 4) | (semi & 0x0F);
-  } else {
-    out[0] = 0;
+  // Byte 0: note as BCD, the inverse of DTMParser decode204Cell (octave*12 + semitone + 12)
+  const raw = note - 12;
+  if (note > 0 && note !== 97 && raw >= 0) {
+    out[0] = ((Math.floor(raw / 12) & 0x0F) << 4) | (raw % 12);
   }
 
   // Byte 1: (volume << 2) | instrHi

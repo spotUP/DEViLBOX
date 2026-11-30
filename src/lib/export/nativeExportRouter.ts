@@ -403,8 +403,19 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
       const raw = own || await rawOriginalBytes(baseName);
       return raw && { ...raw, warnings: ['Furnace export is only available for Neo Geo songs: this is the original file, your edits are not included.'] };
     } },
+  // Digital Tracker cells are fixed-size, so the loaded module patched in place is byte-exact; DTMExporter rebuilds the file (lossy) and only serves a song with no source bytes.
   { id: 'dtm', matches: (s) => songIds(s).layoutFormatId === 'dtm_204' || songIds(s).layoutFormatId === 'dtm_pt',
-    run: async (s) => { const { exportDTM } = await import('./DTMExporter'); return exportDTM(s); } },
+    run: async (s, baseName) => {
+      // The stores' song drops libopenmptFileData; the format store keeps the loaded bytes.
+      const source = s.libopenmptFileData ?? (await import('@stores/useFormatStore')).useFormatStore.getState().libopenmptFileData;
+      if (source) {
+        const { patchModuleByLayout } = await import('./layoutPatch');
+        const patched = patchModuleByLayout(source, s.uadePatternLayout!, s.patterns);
+        const warnings = patched.unplaced.length > 0 ? [`${patched.unplaced.length} note(s) on rows the module has no place for were not saved`] : [];
+        return { data: patched.bytes, filename: `${baseName}.dtm`, warnings };
+      }
+      const { exportDTM } = await import('./DTMExporter'); return exportDTM(s);
+    } },
   // The OpenMPT-parsed PC trackers carry no layout; the general OpenMPT writer is their export.
   { id: 'openMpt', matches: (s) => ['XM', 'IT', 'S3M'].includes(songIds(s).format) && !s.furnaceNative
       && (!songIds(s).layoutFormatId || songIds(s).layoutFormatId === songIds(s).format.toLowerCase()),

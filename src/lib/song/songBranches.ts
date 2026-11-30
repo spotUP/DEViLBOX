@@ -21,7 +21,7 @@ import { useTransportStore } from '@/stores/useTransportStore';
 import { useUIStore } from '@/stores/useUIStore';
 import { getToneEngine } from '@/engine/ToneEngine';
 import { notify } from '@/stores/useNotificationStore';
-import { detectFormat } from '@/lib/import/FormatRegistry';
+import { detectFormat, detectFormatFromContent } from '@/lib/import/FormatRegistry';
 import type { ModuleInfo } from '@/lib/import/ModuleLoader';
 import type { ImportOptions } from '@/components/dialogs/ImportModuleDialog';
 import type { SunVoxSongMeta, SunVoxPatternData } from '@/engine/sunvox/SunVoxEngine';
@@ -86,7 +86,8 @@ async function importTrackerModuleUnloaded(
   // Determine if libopenmpt should be used based on format, not dialog options.
   // nativeOnly formats (XRNS, Furnace, chip-dump, etc.) can't use libopenmpt.
   const filename = info.file?.name || info.metadata.title || '';
-  const fmt = detectFormat(filename);
+  // By content when the bytes are here: a Digital Tracker .dtm is not the AdPlug format of that extension.
+  const fmt = info.arrayBuffer ? detectFormatFromContent(filename, new Uint8Array(info.arrayBuffer)) : detectFormat(filename);
   const useLibopenmpt = options.useLibopenmpt && !fmt?.nativeOnly;
   console.log('[UnifiedFileLoader] importTrackerModule:', filename, 'nativeOnly:', fmt?.nativeOnly, 'useLibopenmpt:', useLibopenmpt);
 
