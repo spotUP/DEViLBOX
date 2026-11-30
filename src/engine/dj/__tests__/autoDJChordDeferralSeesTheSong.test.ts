@@ -66,6 +66,7 @@ function fakeDeck() {
       setStereoSeparationMode: () => {}, setModplugSeparation: () => {}, getSeparationInput: () => null,
     },
     deckGain: {},
+    renderSeparation: { setSeparation: () => {} }, // the rendered-module separation insert a real deck always owns
     currentSongInstrumentIds: [],
     routedNativeEngines: new Set(),
     unregisterOutputOverrides: () => {},

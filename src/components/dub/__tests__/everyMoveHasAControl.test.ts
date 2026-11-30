@@ -20,7 +20,10 @@ import { DUB_MOVE_TABLE } from '@/engine/dub/moveTable';
  * A move may legitimately have no button — but then it says so here, out loud,
  * with a reason.
  */
-const DECK = readFileSync(join(process.cwd(), 'src/components/dub/DubDeckStrip.tsx'), 'utf-8');
+// The deck renders its per-channel op buttons from CHANNEL_OPS in channelOps.ts.
+const DECK = ['DubDeckStrip.tsx', 'channelOps.ts']
+  .map((f) => readFileSync(join(process.cwd(), 'src/components/dub', f), 'utf-8'))
+  .join('\n');
 
 /** Moves deliberately left without a control, each with its reason. */
 const NO_CONTROL_BY_DESIGN: Readonly<Record<string, string>> = {
