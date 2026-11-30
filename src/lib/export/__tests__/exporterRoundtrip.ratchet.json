@@ -272,6 +272,14 @@
       "cells": 4094,
       "bytes": 4094
     },
+    "etx": {
+      "exporter": "EasyTraxExporter.exportEasyTrax",
+      "tier": "pattern-data",
+      "status": "missing-fixture",
+      "matchPct": 0,
+      "cells": 0,
+      "bytes": 0
+    },
     "faceTheMusic": {
       "exporter": "FaceTheMusicExporter.exportFaceTheMusic",
       "tier": "byte-exact",
@@ -1217,5 +1225,7 @@
       "bytes": 2442
     }
   },
-  "missingFixture": []
+  "missingFixture": [
+    "etx"
+  ]
 }

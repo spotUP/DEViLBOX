@@ -5,10 +5,11 @@
  */
 import type { TrackerSong } from '../TrackerReplayer';
 import { patchMedModule } from '@/lib/export/MEDExporter';
+import { patchEasyTraxModule } from '@/lib/import/formats/easyTraxLayout';
 import { LibopenmptEngine } from './LibopenmptEngine';
 
 export function applyMedModuleEdits(song: TrackerSong): ArrayBuffer | null {
-  const bytes = patchMedModule(song);
+  const bytes = song.uadePatternLayout?.formatId === 'etx' ? patchEasyTraxModule(song) : patchMedModule(song);
   if (!bytes) return null;
   song.libopenmptFileData = bytes;
   if (LibopenmptEngine.hasInstance()) LibopenmptEngine.getInstance().hotReload(bytes.slice(0));

@@ -6,6 +6,7 @@
  * parsers with the reference OpenMPT implementation.
  */
 
+import { easyTraxLayout } from '@/lib/import/formats/easyTraxLayout';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell } from '@/types/tracker';
 import type { InstrumentConfig, SampleConfig } from '@/types/instrument';
@@ -414,8 +415,15 @@ export async function parseWithOpenMPT(
     const saveFormatMap: Record<string, 'mod' | 'xm' | 'it' | 's3m'> = {
       MOD: 'mod', XM: 'xm', IT: 'it', S3M: 's3m', MPTM: 'it',
     };
-    const { markLoaded } = await import('@engine/libopenmpt/OpenMPTEditBridge');
-    markLoaded(saveFormatMap[format] || 'it', song.libopenmptFileData, song.patterns.map(p => p.id));
+    const bridge = await import('@engine/libopenmpt/OpenMPTEditBridge');
+    // EasyTrax: the .etx bytes are the carrier (edits patch them, easyTraxLayout); the IT edit bridge would save over them as IT.
+    const etx = easyTraxLayout(buffer);
+    if (etx) {
+      song.uadePatternLayout = etx;
+      bridge.reset();
+    } else {
+      bridge.markLoaded(saveFormatMap[format] || 'it', song.libopenmptFileData, song.patterns.map(p => p.id));
+    }
 
     return song;
   } finally {
