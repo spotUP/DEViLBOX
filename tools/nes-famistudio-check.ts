@@ -1,5 +1,6 @@
 // Headless check, NES FamiStudio route: .fur -> furnaceToFamistudio -> buildFamistudioRom -> Mesen2 APU bus-write log.
 // Usage: nice -n 19 npx tsx --tsconfig tsconfig.app.json tools/nes-famistudio-check.ts [--only <name>] [--failed] [--out <dir>] [--songs <dir of .fur>] [--s5b-fixture]
+// --n163-fixture: no 2A03-first N163 .fur exists, so each song gets the in-memory 2-channel N163 fixture (n163Fixture.ts) added; key "<name> +n163-fixture".
 // --s5b-fixture: no 2A03+5B .fur exists, so each song gets the in-memory AY chipType=2 fixture (s5bFixture.ts) added; results key "<name> +s5b-fixture".
 // Sunsoft 5B: ROM $C000 latch / $E000 data writes vs Furnace VGM 0xA0 (AY8910) writes, same per-frame lockstep (when the VGM has any).
 // Results: test-data/nes-famistudio-check.json (skips songs whose input hash matches a recorded verdict).
@@ -16,6 +17,7 @@ import path from 'node:path';
 import { parseFurnaceSong } from '../src/lib/import/formats/FurnaceSongParser';
 import { buildFamistudioRom, famistudioPlayerName, furnaceToFamistudio, MMC5_SYSTEM, NES_SYSTEM, type FamistudioChip, type FamistudioMeta, type PitchLossySpan } from '../src/lib/export/nes/famistudioSong';
 import { withAy } from '../src/lib/export/nes/__tests__/s5bFixture';
+import { withN163 } from '../src/lib/export/nes/__tests__/n163Fixture';
 import { APU_RANGES, mesen } from '../src/lib/export/__tests__/nesMesenHarness';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
@@ -37,6 +39,7 @@ const args = process.argv.slice(2);
 const only = args.includes('--only') ? args[args.indexOf('--only') + 1] : undefined;
 const failedOnly = args.includes('--failed');
 const S5B_FIXTURE = args.includes('--s5b-fixture');
+const N163_FIXTURE = args.includes('--n163-fixture');
 const OUT = args.includes('--out') ? args[args.indexOf('--out') + 1] : undefined;
 const MAX_FRAMES = 60 * 1200; // Furnace render cap (20 min); the song end decides the real length
 // --dump a-b: print both sides' per-tick states for ticks a..b (debug).
@@ -271,7 +274,7 @@ function ayLockstep(ref: Array<Array<AyState | null>>, got: Array<Array<AyState 
 
 /** Expansion ports logged besides the APU, per chip. */
 const EXP_RANGES: Partial<Record<FamistudioChip, Array<[number, number]>>> = {
-  vrc6: [[0x9000, 0x9002], [0xa000, 0xa002], [0xb000, 0xb002]], mmc5: [[0x5000, 0x5007], [0x5015, 0x5015]], s5b: [[0xc000, 0xc000], [0xe000, 0xe000]],
+  vrc6: [[0x9000, 0x9002], [0xa000, 0xa002], [0xb000, 0xb002]], mmc5: [[0x5000, 0x5007], [0x5015, 0x5015]], s5b: [[0xc000, 0xc000], [0xe000, 0xe000]], n163: [[0x4800, 0x4800], [0xf800, 0xf800]],
 };
 
 function writeResults(r: unknown): void { writeFileSync(`${RESULTS}.tmp`, `${JSON.stringify(r, null, 1)}\n`); renameSync(`${RESULTS}.tmp`, RESULTS); }
@@ -280,14 +283,14 @@ const results: Record<string, Verdict> = existsSync(RESULTS) ? JSON.parse(readFi
 const names = readdirSync(SONGS).filter((f) => f.endsWith('.fur')).map((f) => f.slice(0, -4)).filter((n) => !only || n === only).filter((n) => !failedOnly || results[n]?.pass === false);
 const toolHash = createHash('sha1').update(PLAYER).update(readFileSync(import.meta.filename)).update(readFileSync(path.join(ROOT, 'src/lib/export/nes/famistudioSong.ts'))).digest('hex');
 for (const file of names) {
-  const name = S5B_FIXTURE ? `${file} +s5b-fixture` : file;
+  const name = S5B_FIXTURE ? `${file} +s5b-fixture` : N163_FIXTURE ? `${file} +n163-fixture` : file;
   const fur = readFileSync(path.join(SONGS, `${file}.fur`));
   const inputHash = createHash('sha1').update(fur).update(toolHash).digest('hex');
   if (!only && !failedOnly && results[name]?.inputHash === inputHash) { console.log(`[SKIP] ${name}`); continue; }
   let v: Verdict;
   try {
     const parsed = await parseFurnaceSong(fur.buffer.slice(fur.byteOffset, fur.byteOffset + fur.length));
-    const m = S5B_FIXTURE ? withAy(parsed, 2) : parsed;
+    const m = S5B_FIXTURE ? withAy(parsed, 2) : N163_FIXTURE ? withN163(parsed) : parsed;
     if (m.systems[0] !== NES_SYSTEM && !m.systems.includes(MMC5_SYSTEM)) { console.log(`[SKIP] ${name}: first chip is system ${m.systems[0]}, not NES 2A03 (not an input for this check)`); delete results[name]; writeResults(results); continue; }
     const song = furnaceToFamistudio(m, 0, META.dpcmCap);
     const [player, meta] = playerImage(famistudioPlayerName(song));
@@ -348,6 +351,19 @@ for (const file of names) {
         }
       });
       console.log(names.map((n, c) => `  ${n}: first sounding frame ${on[c][0] ?? 'never'}, ${on[c].length} sounding frames, ${periods[c].size} distinct periods`).join('\n'));
+    }
+    if (song.chip === 'n163') {
+      // No Furnace reference for N163 (-vgmout has none): ROM-write report only. $F800 = RAM address (bit 7 auto-increment),
+      // $4800 = data. Channel k of an n-channel set uses RAM $78 - 8k..$7F - 8k: freq lo/mid/hi at +0/+2/+4 (bits 0-1), volume at +7 low nibble.
+      const n = song.n163Channels ?? 8, ram = new Uint8Array(128), on: number[][] = Array.from({ length: n }, () => []), freqs = Array.from({ length: n }, () => new Set<number>());
+      let addr = 0, inc = 0, waveWrites = 0;
+      run.writes.forEach((fw, t) => {
+        for (const [a, val] of fw) {
+          if (a === 0xf800) { addr = val & 0x7f; inc = val & 0x80; } else if (a === 0x4800) { ram[addr] = val; if (addr < 0x78 - 8 * (n - 1)) waveWrites++; if (inc) addr = (addr + 1) & 0x7f; }
+        }
+        for (let k = 0; k < n; k++) { const b = 0x78 - 8 * k; if (ram[b + 7] & 15) { on[k].push(t); freqs[k].add(ram[b] | (ram[b + 2] << 8) | ((ram[b + 4] & 3) << 16)); } }
+      });
+      console.log(`  N163 channel count register: ${((ram[0x7f] >> 4) & 7) + 1}, wave RAM writes: ${waveWrites}\n${on.map((o, k) => `  N163 ${k + 1}: first sounding frame ${o[0] ?? 'never'}, ${o.length} sounding frames, ${freqs[k].size} distinct frequencies`).join('\n')}`);
     }
     if (DUMP) for (let t = DUMP[0]; t <= DUMP[1] && t < ref.length; t++) console.log(t, ref[t].map((x) => (x ? `${x.period}/${x.vol}` : '-').padStart(8)).join(' '), ' | ', (got[t + lag] ?? []).map((x) => (x ? `${x.period}/${x.vol}` : '-').padStart(8)).join(' '));
     // Furnace's own first pulse 1 pitch: a note-number formula guessed the octave (2x off). The reference periods are on the
