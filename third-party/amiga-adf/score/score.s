@@ -3863,6 +3863,14 @@ enpp_amplifier_per	push	all
 	mulu	#$10,d2
 	lea	aud0per+custom,a0
 	move	d0,(a0,d2)
+*--- PORT: tell the player screen's VU bars (screen.s); this store is outside
+*    the relocated player, so its code scan never sees it.
+	move.l	_uade_paula_hook,d3
+	beq.b	*+12
+	lea	(a0,d2.w),a1
+	move	d0,d4
+	move.l	d3,a2
+	jsr	(a2)
 	pull	all
 	rts
 
@@ -3872,6 +3880,14 @@ enpp_amplifier_vol	push	all
 	lsl	#4,d2
 	lea	aud0vol+custom,a0
 	move	d0,(a0,d2)
+*--- PORT: tell the player screen's VU bars (screen.s); this store is outside
+*    the relocated player, so its code scan never sees it.
+	move.l	_uade_paula_hook,d3
+	beq.b	*+12
+	lea	(a0,d2.w),a1
+	move	d0,d4
+	move.l	d3,a2
+	jsr	(a2)
 	pull	all
 	rts
 

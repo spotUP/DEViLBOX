@@ -3869,36 +3869,36 @@
     },
     "SonixMusicDriver": {
       "adf": "SonixMusicDriver.adf",
-      "adfSha256": "0a8b5ad737864155ffd7a9c6d35c1bab4afd8359363edb35afa3ebfc74b9c6c7",
+      "adfSha256": "11dcc129c24966135c9cab95cba836076f00d15abf4fc61a33799ac9c48015f5",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 54692,
+        "diskOffset": 54776,
         "maxBytes": 159744
       },
       "moduleLengthWord": {
-        "diskOffset": 54688,
+        "diskOffset": 54772,
         "bytes": 4,
         "endian": "big"
       },
       "companionSlot": {
-        "diskOffset": 214436,
+        "diskOffset": 214520,
         "maxBytes": 131072
       },
       "companionLengthWord": {
-        "diskOffset": 345516,
+        "diskOffset": 345600,
         "bytes": 4,
         "endian": "big"
       },
       "companionTable": {
-        "diskOffset": 345508,
+        "diskOffset": 345592,
         "entries": 96,
         "entryBytes": 16,
-        "nameDiskOffset": 347044,
+        "nameDiskOffset": 347128,
         "nameBytes": 32
       },
       "titleSlot": {
-        "diskOffset": 350602,
+        "diskOffset": 350686,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
@@ -3918,7 +3918,7 @@
         "bytes": 6146
       },
       "sources": {
-        "tool": "86d31127225e39454f62525c4ec803ad09d48f183ddd01437a9fae5c7caca5c7",
+        "tool": "24bd826b098384aa0c4df1b979044bcbeb95472666447a6ed3aac88dca951ce5",
         "player": "074e8fbcc7e4d0bd64195580d3ed4fb6724ff39559f3238966e08541297bddf2"
       },
       "prefixes": [

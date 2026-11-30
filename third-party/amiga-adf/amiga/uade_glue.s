@@ -2839,6 +2839,11 @@ _uade_adv_ticks:        dc.l    0       ; VBLs since the last auto-advance
 _uade_sub_vbl0:         dc.l    0       ; _uade_vbl_seen when the current subsong was posted
         xdef    _uade_pump_seen
 _uade_pump_seen:        dc.l    0       ; main-loop liveness (see the pump)
+; Player-screen VU hook: score's ENPP_PokeVol/PokePer call it (a1 = Paula
+; address written, d4 = value) when nonzero. screen.s sets it; a build without
+; the screen leaves it 0.
+        xdef    _uade_paula_hook
+_uade_paula_hook:       dc.l    0
         xdef    _uade_pending_song
 _uade_pending_song:     dc.w    -1              ; -1 = nothing pending
         xdef    _uade_rmb_held

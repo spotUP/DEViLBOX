@@ -18,6 +18,8 @@
 ; and software mixers are not seen, except EMS-6 (EMS6_VOICES: track note-on
 ; stores in RAM, see .voice in hook_trap) and Hippel-7V (HIP7V_VOICES: draw_bars
 ; reads the player's voice records, no hook).
+; Players that write Paula through score's ENPP_PokeVol/PokePer (SonixMusicDriver)
+; are recorded by score calling _screen_paula_store through _uade_paula_hook.
 ; shortcut: channel volume, not a sample envelope; a held or one-shot sample
 ; keeps its bar up. Upgrade: read Paula AUDxDAT or the sample position.
 
@@ -35,6 +37,7 @@
         xref    _uade_module_src
         xref    _uprough_vbr
         xref    _uade_saved_execbase
+        xref    _uade_paula_hook
 
 CUSTOM  = $dff000
 ROWB    = 40
@@ -56,6 +59,7 @@ KEY_RIGHT = $4e
 ; ---------------------------------------------------------------------------
 _screen_init:
         movem.l d0-d7/a0-a6,-(sp)
+        move.l  #_screen_paula_store,_uade_paula_hook ; score's ENPP_Poke* report here
         ; No _input_own_keyboard here: this runs after _music_start, so taking
         ; $68 now replaces score's ciaa_interrupt and the CIA-A timer player
         ; never ticks (measured 2026-11-19: vec68=input_keyboard_isr,
@@ -591,6 +595,26 @@ hook_trap:
         andi.b  #$10,d0
         or.b    d0,d6
         move.b  d6,61(sp)
+        bsr.b   hook_record
+        movem.l (sp)+,d0-d7/a0-a6
+        rte
+
+; _screen_paula_store: a1 = address just written, d4 = value. Records AUDxVOL
+; (and the AUDxPER note-on fallback) into hookvol. hook_trap calls it for the
+; patched stores; score.s's ENPP_PokeVol/PokePer call it for players that write
+; Paula through the EaglePlayer amplifier entries (SonixMusicDriver), which no
+; code scan of the player can see. Keeps every register.
+_screen_paula_store:
+        movem.l d0-d1/a2,-(sp)
+        tst.l   chanvol                 ; amplifier-only player: no hook was patched
+        bne.b   .sps
+        move.l  #hookvol,chanvol
+.sps:   bsr.b   hook_record
+        movem.l (sp)+,d0-d1/a2
+        rts
+
+; hook_record: a1 = address, d4 = value; trashes d0-d1/a2.
+hook_record:
         move.l  a1,d0
         sub.l   #$dff0a6,d0
         cmp.l   #$33,d0
@@ -634,8 +658,7 @@ hook_trap:
         lsr.w   #4,d0
         lea     hookvol,a2
         move.b  #64,(a2,d0.w)           ; note-on level; draw_bars decays it
-.out:   movem.l (sp)+,d0-d7/a0-a6
-        rte
+.out:   rts
 
 ; ---------------------------------------------------------------------------
 _screen_frame:
