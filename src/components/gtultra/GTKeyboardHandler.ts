@@ -38,6 +38,8 @@ function hexVal(char: string): number | null {
 let lastIgnoredAt = 0;
 /** An edit key was pressed while Record is off: say why nothing changed (at most once per 2 s). */
 const hex2 = (n: number): string => n.toString(16).toUpperCase().padStart(2, '0');
+/** Digit1..Digit6 -> channel 0..5 for the mute / solo keys. */
+const DIGIT_CODES = ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5', 'Digit6'];
 export const AUTO_ADVANCE_LABEL = { note: 'cursor moves after a note', all: 'cursor moves after every entry', off: 'cursor stays' } as const;
 
 function notifyEditIgnored(): void {
@@ -184,6 +186,15 @@ export function useGTKeyboardHandler(active: boolean) {
 
     // --- Block operations (Ctrl/Cmd) ---
     if (e.ctrlKey || e.metaKey) {
+      // Ctrl+1-6 = mute channel, Ctrl+Shift+1-6 = solo (e.code: Shift changes e.key on digits)
+      const digitCh = DIGIT_CODES.indexOf(e.code);
+      if (digitCh >= 0) {
+        e.preventDefault();
+        if (digitCh < state.sidCount * 3) {
+          if (e.shiftKey) state.soloChannel(digitCh); else state.toggleChannelMute(digitCh);
+        }
+        return;
+      }
       switch (e.key.toLowerCase()) {
         case 'c':
           e.preventDefault();
@@ -461,9 +472,9 @@ export function useGTKeyboardHandler(active: boolean) {
     }
 
     // Channel mute: Shift+1-6
-    if (e.shiftKey && e.key >= '1' && e.key <= '6') {
+    if (e.shiftKey && DIGIT_CODES.includes(e.code)) {
       e.preventDefault();
-      const ch = parseInt(e.key) - 1;
+      const ch = DIGIT_CODES.indexOf(e.code);
       if (ch < state.sidCount * 3) {
         state.toggleChannelMute(ch);
       }

@@ -41,6 +41,7 @@ class GTUltraProcessor extends AudioWorkletProcessor {
           this._render = this.module.cwrap('gt_render_audio', null, ['number', 'number', 'number']);
           this._play = this.module.cwrap('gt_play', null, ['number', 'number', 'number']);
           this._stop = this.module.cwrap('gt_stop', null, []);
+          this._setMuteMask = this.module.cwrap('gt_set_mute_mask', null, ['number']);
           this._shutdown = this.module.cwrap('gt_shutdown', null, []);
           this._loadSng = this.module.cwrap('gt_load_sng', 'number', ['number', 'number']);
           this._isPlaying = this.module.cwrap('gt_is_playing', 'number', []);
@@ -189,6 +190,11 @@ class GTUltraProcessor extends AudioWorkletProcessor {
         this.oscEnabled = false;
         break;
 
+      case 'setMuteMask': {
+        if (!this.ready || !this._setMuteMask) return;
+        this._setMuteMask(msg.mask);
+        break;
+      }
       case 'stop': {
         if (!this.ready) return;
         this.noteEvents.cancelFrom(-Infinity);
