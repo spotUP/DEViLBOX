@@ -15,10 +15,12 @@ ENG="$ROOT/third-party/famistudio"
 # player-fme7.nes (mapper 69, -D FME7=1, fs-fme7.cfg: 24 KB music at $6000 for 2A03 songs past the 16 KB NROM area),
 # player-vrc6w.nes (mapper 24, -D VRC6W=1, same fs-fme7.cfg layout: 24 KB music at $6000 for VRC6 songs past 16 KB; the
 # $6000-$7FFF part is copied from ROM bank 3 to PRG RAM at reset, see player.s).
-for V in "" vrc6 fme7 vrc6w; do
+# player-mmc5.nes (mapper 5, -D MMC5=1, fs.cfg NROM layout banked by MMC5 mode 3: 2A03 + 2 MMC5 pulses; no MMC5 PCM).
+for V in "" vrc6 fme7 vrc6w mmc5; do
 CFG=fs.cfg; DEF=""; OUT="player"
 if [ "$V" = vrc6 ]; then DEF="-D VRC6=1"; OUT="player-$V"; fi
 if [ "$V" = fme7 ]; then DEF="-D FME7=1"; OUT="player-$V"; CFG=fs-fme7.cfg; fi
+if [ "$V" = mmc5 ]; then DEF="-D MMC5=1"; OUT="player-$V"; fi
 if [ "$V" = vrc6w ]; then DEF="-D VRC6=1 -D VRC6W=1"; OUT="player-$V"; CFG=fs-fme7.cfg; fi
 ca65 -g $DEF -I "$ENG" --bin-include-dir "$ENG" --bin-include-dir "$ROOT/public/nes" player.s -o "$W/p.o"
 ld65 -C $CFG -Ln "$W/p.lbl" -m "$W/p.map" "$W/p.o" -o $OUT.nes

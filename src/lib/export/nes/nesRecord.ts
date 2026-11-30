@@ -52,7 +52,7 @@ export async function recordRegion(region: NesRegion, sunsoft: boolean): Promise
 
 export type NesSubsongChoice = 'current' | 'all';
 
-/** NES cartridge: the live song as FamiStudio song data inside the FamiStudio sound engine ROM (2A03 on NROM, or on an FME-7 board when the music is past 16 KB; plus the three VRC6 channels on a mapper-24 board; other expansion chips are dropped and listed in the warnings). */
+/** NES cartridge: the live song as FamiStudio song data inside the FamiStudio sound engine ROM (2A03 on NROM, or on an FME-7 board when the music is past 16 KB; plus the three VRC6 channels on a mapper-24 board, or the two MMC5 pulses on a mapper-5 board; other expansion chips are dropped and listed in the warnings). */
 export async function exportNesFamistudioRom(title: string, author?: string): Promise<{ rom: Uint8Array; warnings: string[] }> {
   const native = useFormatStore.getState().furnaceNative;
   if (!nesChipsOf(native?.chipIds, native?.chipFlags).includes('nes')) throw new Error('This song has no NES 2A03 channels.');
@@ -66,7 +66,7 @@ export async function exportNesFamistudioRom(title: string, author?: string): Pr
   };
   const [plain, live] = await Promise.all([load('player'), liveFurnaceModule()]);
   const song = furnaceToFamistudio(live.module, live.subsong, plain.meta.dpcmCap);
-  // 2A03 + VRC6: the mapper-24 build of the same engine; music past 16 KB: the 24 KB builds at $6000 (FME-7 / VRC6 + PRG RAM)
+  // 2A03 + VRC6: the mapper-24 build of the same engine; 2A03 + MMC5: the mapper-5 build; music past 16 KB: the 24 KB builds at $6000 (FME-7 / VRC6 + PRG RAM)
   const name = famistudioPlayerName(song);
   const { player, meta } = name === 'player' ? plain : await load(name);
   const rom = buildFamistudioRom(new Uint8Array(player), meta, song, { title, author });

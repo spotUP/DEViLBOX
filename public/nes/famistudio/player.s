@@ -22,6 +22,9 @@ FAMISTUDIO_DPCM_OFF              = $c000
 .ifdef VRC6
 FAMISTUDIO_EXP_VRC6              = 1     ; -D VRC6=1: mapper-24 board, 2A03 + 3 VRC6 channels (player-vrc6.nes)
 .endif
+.ifdef MMC5
+FAMISTUDIO_EXP_MMC5              = 1     ; -D MMC5=1: mapper-5 board, 2A03 + 2 MMC5 pulses (player-mmc5.nes)
+.endif
 
 .include "famistudio_ca65.s"
 
@@ -30,6 +33,8 @@ FAMISTUDIO_EXP_VRC6              = 1     ; -D VRC6=1: mapper-24 board, 2A03 + 3 
     .byte "NES", $1a, 4, 1, $80, $10, 0, 0, 0, 0, 0, 0, 0, 0   ; mapper 24, 64 KB PRG, 8 KB PRG RAM at $6000
 .elseif .defined(VRC6)
     .byte "NES", $1a, 2, 1, $80, $10, 0, 0, 0, 0, 0, 0, 0, 0   ; mapper 24
+.elseif .defined(MMC5)
+    .byte "NES", $1a, 2, 1, $50, $00, 0, 0, 0, 0, 0, 0, 0, 0   ; mapper 5
 .elseif .defined(FME7)
     .byte "NES", $1a, 4, 1, $50, $40, 0, 0, 0, 0, 0, 0, 0, 0   ; mapper 69, 64 KB PRG
 .else
@@ -144,6 +149,22 @@ fs_reset:
     sta $e000,x
     dex
     bpl :-
+.endif
+.ifdef MMC5
+    lda #3
+    sta $5100                   ; PRG mode 3: four 8 KB windows, the NROM layout ($E000 = $5117, last bank at power-on)
+    lda #$80
+    sta $5114                   ; ROM bank 0 at $8000 = music
+    lda #$81
+    sta $5115
+    lda #$82
+    sta $5116                   ; ROM bank 2 at $C000 = DPCM
+    lda #0
+    sta $5101                   ; CHR mode 0: one 8 KB bank
+    sta $5127
+    sta $512b
+    lda #$50
+    sta $5105                   ; horizontal mirroring like the NROM header
 .endif
 .ifdef FME7
     ldx #13
