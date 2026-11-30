@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { createIdleUnplug, masterActionIsIntent, IDLE_RECHECK_MS } from '../masterIdle';
+import { createIdleUnplug, masterActionIsIntent, IDLE_RECHECK_MS, installMasterIdleUnplug, followMasterPlug, wakeMaster } from '../masterIdle';
+import { _setSignalWatchedForTest, _setSoundingForTest } from '../signalPresence';
 
 function rig(opts: { watched?: boolean; busy?: boolean } = {}) {
   const state = { sounding: false, watched: opts.watched ?? true, busy: opts.busy ?? false };
@@ -94,5 +95,22 @@ describe('master idle unplug', () => {
     for (const n of ['getInstrument', 'releaseAll', 'dispose', 'isPlaying', 'syncResumeLater']) {
       expect(masterActionIsIntent(n)).toBe(false);
     }
+  });
+
+  it('followers leave and come back with the master', () => {
+    _setSignalWatchedForTest(true);
+    _setSoundingForTest(false);
+    const calls: string[] = [];
+    const master = installMasterIdleUnplug(() => calls.push('master+'), () => calls.push('master-'), () => false);
+    const unfollow = followMasterPlug(() => calls.push('ka+'), () => calls.push('ka-'));
+    expect(calls).toEqual(['ka+']);
+    vi.advanceTimersByTime(IDLE_RECHECK_MS);
+    expect(calls).toEqual(['ka+', 'master-', 'ka-']);
+    wakeMaster();
+    expect(calls).toEqual(['ka+', 'master-', 'ka-', 'master+', 'ka+']);
+    unfollow();
+    expect(calls.at(-1)).toBe('ka-');
+    master.dispose();
+    _setSignalWatchedForTest(false);
   });
 });

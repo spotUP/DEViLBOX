@@ -153,11 +153,39 @@ export function masterActionIsIntent(name: string): boolean {
 let master: IdleUnplug | null = null;
 const holds = new Set<string>();
 
+interface Follower { plug: () => void; unplug: () => void }
+/** Other edges into the destination that leave and come back with the master. */
+const followers = new Set<Follower>();
+
 /** ToneEngine registers its master edge once. */
 export function installMasterIdleUnplug(plug: () => void, unplug: () => void, isBusy: () => boolean): IdleUnplug {
   master?.dispose();
-  master = createIdleUnplug({ plug, unplug, isBusy: () => holds.size > 0 || isBusy() });
+  master = createIdleUnplug({
+    plug: () => {
+      plug();
+      for (const f of followers) { try { f.plug(); } catch { /* node gone */ } }
+    },
+    unplug: () => {
+      unplug();
+      for (const f of followers) { try { f.unplug(); } catch { /* node gone */ } }
+    },
+    isBusy: () => holds.size > 0 || isBusy(),
+  });
   return master;
+}
+
+/**
+ * An edge into the destination that the master's idle cut also cuts and
+ * wakeMaster() also restores (worklet keepalives, ...). Joins now if the
+ * master is in. Returns the disposer, which leaves the edge cut.
+ */
+export function followMasterPlug(plug: () => void, unplug: () => void): () => void {
+  const f: Follower = { plug, unplug };
+  followers.add(f);
+  if (isMasterPluggedIn()) { try { plug(); } catch { /* node gone */ } }
+  return () => {
+    if (followers.delete(f) && isMasterPluggedIn()) { try { unplug(); } catch { /* already gone */ } }
+  };
 }
 
 /** Plug the master back in before making sound. Cheap; call it on every intent. */

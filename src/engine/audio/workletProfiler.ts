@@ -113,12 +113,21 @@ function upstream(from: AudioNode, into: Set<AudioNode>): void {
  * each such node, how many nodes it alone keeps running (not already pulled
  * by the destination), by creator, largest first.
  */
-export function readPullCensus(): { pulledByDestination: number; extraPullers: Array<{ node: string; keepsRunning: number }> } {
+export function readPullCensus(): {
+  pulledByDestination: number;
+  /** Each node feeding the destination directly, with the nodes it alone pulls. */
+  destinationFeeds: Array<{ node: string; pulls: number }>;
+  extraPullers: Array<{ node: string; keepsRunning: number }>;
+} {
   const live: AudioNode[] = [];
   for (const ref of nodeRefs) { const n = ref.deref(); if (n) live.push(n); else nodeRefs.delete(ref); }
   const destPulled = new Set<AudioNode>();
+  const destinationFeeds: Array<{ node: string; pulls: number }> = [];
   for (const n of live) {
-    for (const d of outEdges.get(n) ?? []) if (d instanceof AudioDestinationNode) { destPulled.add(n); upstream(n, destPulled); }
+    if (![...(outEdges.get(n) ?? [])].some((d) => d instanceof AudioDestinationNode)) continue;
+    const before = destPulled.size;
+    destPulled.add(n); upstream(n, destPulled);
+    destinationFeeds.push({ node: nodeKey.get(n) ?? n.constructor.name, pulls: destPulled.size - before });
   }
   const pullers: Array<{ node: string; keepsRunning: number }> = [];
   for (const n of live) {
@@ -132,7 +141,7 @@ export function readPullCensus(): { pulledByDestination: number; extraPullers: A
     pullers.push({ node: nodeKey.get(n) ?? n.constructor.name, keepsRunning: extra });
   }
   pullers.sort((a, b) => b.keepsRunning - a.keepsRunning);
-  return { pulledByDestination: destPulled.size, extraPullers: pullers.slice(0, 25) };
+  return { pulledByDestination: destPulled.size, destinationFeeds, extraPullers: pullers.slice(0, 25) };
 }
 
 export function installNodeCensus(): void {
