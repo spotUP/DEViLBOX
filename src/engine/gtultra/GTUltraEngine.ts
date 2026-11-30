@@ -245,6 +245,11 @@ export class GTUltraEngine {
     useOscilloscopeStore.getState().clear();
   }
 
+  /** Bit c = channel c (chip*3 + voice) muted; the WASM keeps it across song loads. */
+  setMuteMask(mask: number): void {
+    this.post({ type: 'setMuteMask', mask: mask & 0xfff });
+  }
+
   // --- Jam mode ---
 
   jamNoteOn(channel: number, note: number, instrument: number, time?: number): void {
