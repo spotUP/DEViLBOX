@@ -33,7 +33,11 @@ export async function djLoadFile(params: Record<string, unknown>): Promise<Recor
       import('../../engine/dj/DJAudioCache'),
       import('../../engine/dj/djRenderEngine'),
     ]);
-    const file = await loader.parseDeckFile(fileName, buffer);
+    const companionsRaw = params.companionFiles as Record<string, string> | undefined;
+    const companions = companionsRaw
+      ? new Map(Object.entries(companionsRaw).map(([n, b64]) => [n, Uint8Array.from(atob(b64), (c) => c.charCodeAt(0)).buffer as ArrayBuffer]))
+      : undefined;
+    const file = await loader.parseDeckFile(fileName, buffer, companions);
     await loader.loadFileToDeck(getDJEngine(), deck, file);
     const nuadePlayer = file.song ? renderPlayerOf(await hashFile(buffer)) : null;
     const d = useDJStore.getState().decks[deck];
@@ -49,6 +53,32 @@ export async function djLoadFile(params: Record<string, unknown>): Promise<Recor
   } catch (e) {
     return { error: `dj_load_file failed: ${e instanceof Error ? e.message : String(e)}` };
   }
+}
+
+/**
+ * dj_get_channel_scopes (read-only): what a deck's per-channel scopes draw. Per channel: the
+ * scope track's whole-render peak (scale, 0 = a channel that never sounds) and the peak of the
+ * window DeckEngine.getChannelWaveforms returns now (the window the CH canvas draws).
+ */
+export async function getDJChannelScopes(params: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const deck = (params.deck as string) ?? 'A';
+  if (deck !== 'A' && deck !== 'B' && deck !== 'C') return { error: "deck must be 'A', 'B' or 'C'" };
+  const { getDJEngine } = await import('../../engine/dj/DJEngine');
+  const d = getDJEngine().getDeck(deck);
+  const track = d.channelScopes;
+  const windows = d.getChannelWaveforms();
+  const peak = (w: Float32Array) => { let m = 0; for (const v of w) m = Math.max(m, Math.abs(v)); return m; };
+  return {
+    deck,
+    heardPositionSec: d.getHeardPosition(),
+    sampleRate: track?.sampleRate ?? null,
+    channels: windows.map((w, ch) => ({
+      channel: ch + 1,
+      scale: track?.scales[ch] ?? null,
+      storedSamples: track?.channels[ch]?.length ?? null,
+      windowPeak: peak(w),
+    })),
+  };
 }
 
 // Lazy-import DJ actions to avoid loading DJEngine at bridge init

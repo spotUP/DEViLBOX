@@ -106,15 +106,22 @@ export function hash(seed: number, salt: number): number {
 
 export interface MixOutChoice { time: number; bar: number; reasons: string[]; score: number; phrase: DJPhrase | null }
 
+/** Outgoing room (bars after the mix-out) that earns the long blend its bonus. */
+const LONG_BLEND_ROOM_BARS = 16;
+
 /**
  * Where the outgoing track hands over: the best phrase start at or after the
  * position (plus the lead) that leaves room for the transition, scored for
  * phrase boundary, vocals absent, drums present, before the outro end, and
  * tracker events (break/drop/pattern change) when the material is a module.
  */
-export function chooseMixOut(a: DJTrackAnalysis, position: number, lengthSec: number, leadSec: number, strictness: number): MixOutChoice {
+export function chooseMixOut(a: DJTrackAnalysis, position: number, lengthSec: number, leadSec: number, strictness: number, barSec: number): MixOutChoice {
   const earliest = position + leadSec;
-  const latest = (a.cuePoints.finalBeat ?? a.durationSec) - lengthSec;
+  const finalEnd = a.cuePoints.finalBeat ?? a.durationSec;
+  const latest = finalEnd - lengthSec;
+  const outro = a.sections.filter((s) => s.kind === 'outro').pop();
+  // Aim the hand-over where the long blend still has its room: short chip tunes play out, long tracks keep their mix point.
+  const playOutTarget = Math.min(latest, outro?.start ?? latest, finalEnd - LONG_BLEND_ROOM_BARS * barSec);
   const candidates: MixOutChoice[] = [];
   const consider = (time: number, bar: number, phrase: DJPhrase | null, base: number, why: string) => {
     if (time < earliest || time > latest + 1e-6) return;
@@ -129,8 +136,10 @@ export function chooseMixOut(a: DJTrackAnalysis, position: number, lengthSec: nu
     const sec = sectionAt(a, time);
     if (sec?.kind === 'outro') { score += 0.1; reasons.push('outro'); }
     if (sec?.kind === 'drop' || sec?.kind === 'chorus') { score -= 0.15; reasons.push(`mixing out of a ${sec.kind}`); }
-    // Earlier is better when scores tie: a DJ does not run the track to the last bar.
-    score -= (time - earliest) / Math.max(1, a.durationSec) * 0.1;
+    // Play the track out: each second before the target costs 1/60. Target = the outro start
+    // (a DJ mixes over the outro), else the last fitting mix-out. The old earliest-wins
+    // tie-break handed over right after the preload, a minute early in a short chip tune.
+    score -= Math.max(0, playOutTarget - time) / 60;
     candidates.push({ time, bar, reasons, score, phrase });
   };
   for (const p of a.phrases) consider(p.start, p.startBar, p, 0.4 * strictness + 0.2, 'phrase boundary');
@@ -448,7 +457,7 @@ export function scoreStyles(ctx: {
   const noBeatmatch = ctx.tempoMethod === 'avoid';
 
   // Always available: the blends.
-  add('longBlend', 0.5 + ctx.drumScore * 0.3 + (ctx.outroRoomBars >= 16 ? 0.2 : 0) - Math.abs(ctx.energyDelta) * 0.4 - ctx.vocalRisk * 0.3 - ctx.clashRisk * 0.3, 'drums and keys compatible, room on both tracks');
+  add('longBlend', 0.5 + ctx.drumScore * 0.3 + (ctx.outroRoomBars >= LONG_BLEND_ROOM_BARS ? 0.2 : 0) - Math.abs(ctx.energyDelta) * 0.4 - ctx.vocalRisk * 0.3 - ctx.clashRisk * 0.3, 'drums and keys compatible, room on both tracks');
   add('shortBlend', 0.45 + Math.max(0, Math.abs(ctx.energyDelta) - 0.15) * 0.6 + ctx.vocalRisk * 0.2 + ctx.clashRisk * 0.2 + (ctx.outroRoomBars < 4 ? 0.25 : 0), 'a quick move: a big energy change, vocals or little room');
   if (noBeatmatch) {
     out.push({ style: 'shortBlend', score: 0.9 - rep('shortBlend'), reason: 'no beatmatch across this tempo gap: a short move' });
@@ -717,7 +726,7 @@ export function planTransition(input: TransitionPlanInput): DJTransitionPlan {
   const tempoPlan = solveTempo(tempoInput);
 
   // Preliminary mix-out for the local key and the sections at the join.
-  const prelimOut = chooseMixOut(outgoing, input.outgoingPosition, provisionalBars * barSec, leadSec, style.phraseStrictness);
+  const prelimOut = chooseMixOut(outgoing, input.outgoingPosition, provisionalBars * barSec, leadSec, style.phraseStrictness, barSec);
   const outSection = sectionAt(outgoing, prelimOut.time);
   const localOut = keyAt(outgoing, prelimOut.time);
   const localIn = keyAt(incoming, incoming.cuePoints.bestMixIn ?? 0);
@@ -787,11 +796,11 @@ export function planTransition(input: TransitionPlanInput): DJTransitionPlan {
   if (tempoPlan.method === 'avoid') durationBars = Math.min(durationBars, 4);
   // Final mix points with the real length; when the outgoing has less room than
   // the length, halve the length (never below 2 bars) and look again.
-  let mixOut = juggle ? ladder!.mixOut : chooseMixOut(outgoing, input.outgoingPosition, durationBars * barSec, leadSec, style.phraseStrictness);
+  let mixOut = juggle ? ladder!.mixOut : chooseMixOut(outgoing, input.outgoingPosition, durationBars * barSec, leadSec, style.phraseStrictness, barSec);
   const finalBeatSec = outgoing.cuePoints.finalBeat ?? outgoing.durationSec;
   while (!juggle && durationBars > 2 && mixOut.time + durationBars * barSec > finalBeatSec + 0.5) {
     durationBars = Math.max(2, Math.floor(durationBars / 2));
-    mixOut = chooseMixOut(outgoing, input.outgoingPosition, durationBars * barSec, leadSec, style.phraseStrictness);
+    mixOut = chooseMixOut(outgoing, input.outgoingPosition, durationBars * barSec, leadSec, style.phraseStrictness, barSec);
   }
   const durationBeats = durationBars * beatsPerBar;
   const lengthSec = durationBars * barSec;

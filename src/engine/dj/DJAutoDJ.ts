@@ -40,6 +40,7 @@ import type { ScratchEvent } from './scratch/scratchTypes';
 import { StandaloneJuggle, mixInPhraseStartOf } from './autodj/juggle/standaloneJuggle';
 import { HARMONIC_CLASH_REJECT } from './autodj/compatibility';
 import { registerAutoDJ } from './autoDJInstance';
+import { guardDeckLevels } from './autodj/clipGuard';
 import { DJScratchDJ } from './scratch/DJScratchDJ';
 import { scratchRecordsFor } from './scratch/scratchCatalogue';
 import { scratchVelOf } from './scratch/scratchParams';
@@ -581,6 +582,8 @@ class DJAutoDJ {
 
     this.juggleTick(status, timeRemaining);
     this.scratchTick(status, timeRemaining);
+    // A deck in the red gets its trim pulled down (clipGuard.ts invariant).
+    guardDeckLevels();
 
     switch (status) {
       case 'playing': {
@@ -802,11 +805,11 @@ class DJAutoDJ {
         break;
 
       case 'preload-failed': {
-        // Give up after too many consecutive failures
+        // Never stop the night on bad tracks (owner 2026-11-28): after a run of failures,
+        // start the backoff again from 5 s and keep trying the next tracks.
         if (this.preloadFailCount >= MAX_PRELOAD_RETRIES) {
-          console.error(`[AutoDJ] Giving up after ${MAX_PRELOAD_RETRIES} preload failures — stopping`);
-          this.disable();
-          break;
+          console.error(`[AutoDJ] ${MAX_PRELOAD_RETRIES} preload failures in a row - resetting the count, still retrying`);
+          this.preloadFailCount = 1;
         }
         // Exponential backoff: 5s, 10s, 20s, 40s… capped at 60s
         const backoffMs = Math.min(60_000, 5_000 * Math.pow(2, this.preloadFailCount - 1));

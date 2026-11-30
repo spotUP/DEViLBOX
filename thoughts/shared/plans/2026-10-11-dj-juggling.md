@@ -644,10 +644,10 @@ Each test is written first and seen failing (Gate 2).
 Count: 39 of 46 done.
 
 P0 - probes
-- [ ] JUGX-P0.1 juggle-block reason histogram (10 min, MCP) - OPEN: needs a live 10-minute Auto DJ run in the owner's browser (see P0 results)
-- [ ] JUGX-P0.2 confirm audio-mode nudge no-op (C6) - OPEN at runtime; code + red-before test say yes (see P0 results)
+- [ ] JUGX-P0.1 juggle-block reason histogram (10 min, MCP) - RUN 2026-11-28 juggle4 but INVALID (adidle: Auto DJ refused to start, all tracks marked bad; MCP said ok - fixed, see P0 results): Auto DJ enabled 615 s, no deck ever played (42 samples, aPlay=bPlay=0); every sample 'hands budget: 6 of 6 hands busy' + 'NORMAL_MIX: the transition owns the decks'. Re-run with audio playing (see P0 results)
+- [x] JUGX-P0.2 confirm audio-mode nudge no-op (C6) - measured live 2026-11-28 juggle4: nudge now MOVES an audio deck (+66.1 ms over the 2 s nudge window vs -3.2 / -1.4 ms before/after); C6 fixed (deb43fcca), 'expected zero change' obsolete (see P0 results)
 - [x] JUGX-P0.3 tempo truth for ultraux vision / imaginia - measured offline 2026-10-11 (P0 results); render duration folded into P0.4
-- [ ] JUGX-P0.4 walk-vs-render agreement, 30 recent tracker tracks, resumable rows - OPEN: needs the browser's pre-render (see P0 results); MODULE_GRID_TOLERANCE stays 2 % unprobed
+- [ ] JUGX-P0.4 walk-vs-render agreement, 30 recent tracker tracks, resumable rows - OPEN: juggle2 vitest probe died rc=1 (vitest worker timeout, parallel runs; probe file deleted, never committed); not re-run 2026-11-28 (juggle4 budget); MODULE_GRID_TOLERANCE stays 2 % unprobed (see P0 results)
 - [x] JUGX-P0.5 key-lock latency read from the code + measured - measured offline in P2 (P2 as built), reported live by fd16700f9
 
 P1 - module grid, one tempo source
@@ -696,9 +696,9 @@ P4 - stand-alone juggles
 - [x] JUGX-P4.TC type-check clean - after 20c58189e
 
 P5 - ledger, docs
-- [ ] JUGX-P5.1 world-class progress ledger ticked + count recomputed
-- [ ] JUGX-P5.2 todos.md ticked
-- [ ] JUGX-P5.3 MCP debugging guide
+- [x] JUGX-P5.1 world-class progress ledger ticked + count recomputed (2026-11-28: JUG-S26.2, JUG-S27.1 ticked; count 725 of 737 from checkbox grep)
+- [ ] JUGX-P5.2 todos.md ticked (2026-11-28: DJ-F, key-lock latency already [x]; DJ-K tempo part waits on juggle2 chain2 commit; DJ-H row 316 waits on owner question)
+- [x] JUGX-P5.3 MCP debugging guide DONE 2026-11-28: docs/MCP_DEBUGGING_GUIDE.md "Auto DJ Beat Juggling" section (standalone, budget, waiting vs off, tempoSource). Open: tempoSource not in dj_get_state (djHandlers.ts holds another agent WIP).
 - [ ] JUGX-P5.4 handoff (only if anything is left open)
 
 ---
@@ -743,6 +743,34 @@ LIVE after push: `https://devilbox.uprough.net` (confirm `version.json` buildHas
 - Open JUG pattern items (JUG-S10.1, S17.x, S18.1, S20.1) - pattern-library depth, independent of engagement.
 
 ## P0 results
+
+**2026-11-28 juggle4 (live, localhost:5174/?quiet, MCP):**
+- P0.1 INVALID run: Auto DJ (scratchMode MUSICAL, render three_deck) enabled 615 s,
+  sampled every 15 s (42 rows). No deck played in any sample (isPlaying A/B false),
+  status idle, no juggle. Every sample: safety `stand-alone: hands budget: 6 of 6 hands
+  busy (scratch / transition / FX)`, reason `NORMAL_MIX: the transition owns the decks`.
+  So the histogram is one bucket, and it shows a second finding: a hands budget of
+  6 of 6 busy and a "transition owns the decks" while nothing plays (stale hands /
+  transition state; unverified cause, not chased). Re-run needs Auto DJ actually playing.
+  **adidle 2026-11-28 cause found:** Auto DJ never started. enable() refused 'Need at least 2
+  playable tracks (have 0)': the probe playlist's 3 plain-filename .mod entries were not in the
+  source cache, so the first enable marked all 3 bad in 2 ms; dj_auto_dj_enable still said ok:true
+  (djHandlers.ts:313) and explain served the previous set's frozen juggle telemetry. Fixed:
+  handler returns {ok:false,error}; disable() clears juggle/scratch telemetry (uncommitted, TEST QUEUE).
+- P0.2 measured: deck B audio mode 125 BPM, `nudge(5, 64)`, heard-position drift vs wall
+  clock: before -3.2 ms / 1 s, during the nudge +66.1 ms / 2 s, after -1.4 ms / 1 s. The
+  nudge moves an audio deck: C6 fixed at runtime (deb43fcca). Side note: deck A
+  ("a sleep so deep.mod") read isPlaying true with getHeardPosition 0 before the run
+  (left by juggle3; unverified), both decks stopped.
+- P0.4 not re-run (see checklist).
+
+**2026-11-28 jugp0 (live attempt, BLOCKED):** P0.1 and P0.4 not measured. The page's
+DJ audio cache IndexedDB had been deleted under the running tab before the probe
+(every DJAudioCache call: 'The database connection is closing'; DJAudioCache.ts has no
+onversionchange / onclose handler, so the dead handle stays until a reload), so the cache
+held no renders to compare against. After hard_reload the tab never reconnected to the MCP
+relay. MODULE_GRID_TOLERANCE stays 2 %, unprobed. Probe script and next steps:
+scratchpad jugp0/result.md (session 035f09cf).
 
 (filled in 2026-10-11 after P1-P4, audit m9; offline where the probe allows, open where it needs the browser)
 

@@ -587,8 +587,8 @@ export const useDJStore = create<DJStore>()(
     autoDJJuggleMode: 'MUSICAL',
     autoDJJuggleIntensity: -1,
     autoDJJuggleTelemetry: null as JuggleTelemetry | null,
-    // Owner decision 2026-10-11 (scratch ledger, decision 1): Auto Scratch on, MUSICAL; style Auto. Not persisted.
-    autoDJScratchMode: 'MUSICAL',
+    // Owner decision 2026-11-28 (gig): Auto Scratch OFF by default (was MUSICAL, 2026-10-11); style Auto. Not persisted.
+    autoDJScratchMode: 'OFF',
     autoDJScratchIntensity: -1,
     autoDJScratchStyle: 'auto',
     autoDJScratchRecords: 'style',

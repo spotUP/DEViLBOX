@@ -20,8 +20,8 @@ vi.mock('../../../engine/dj/DJPipeline', () => ({
 }));
 
 // The module parse needs a browser AudioContext; the bytes stay the real file's.
-const openDeckTrack = vi.fn(async (_src: { name: string; bytes: ArrayBuffer }) => ({ song: { name: 'Cream', format: 'MOD' } }));
-vi.mock('../../../lib/song/openSong', () => ({ openDeckTrack: (src: { name: string; bytes: ArrayBuffer }) => openDeckTrack(src) }));
+const openDeckTrack = vi.fn(async (_src: { name: string; bytes: ArrayBuffer; companions?: Map<string, ArrayBuffer> }) => ({ song: { name: 'Cream', format: 'MOD' } }));
+vi.mock('../../../lib/song/openSong', () => ({ openDeckTrack: (src: { name: string; bytes: ArrayBuffer; companions?: Map<string, ArrayBuffer> }) => openDeckTrack(src) }));
 vi.mock('../../../engine/dj/DJBeatDetector', () => ({ detectBPM: () => ({ bpm: 125 }), estimateSongDuration: () => 1 }));
 
 import { djLoadFile, getDJState } from '../djHandlers';
@@ -43,6 +43,13 @@ describe('dj_load_file reaches the DJ deck loader', () => {
     expect((loadAudioToDeck.mock.calls[0] as unknown[]).slice(0, 3).filter((a) => typeof a === 'string'))
       .toEqual(['B', 'JosSs-Cream.mod']);
     expect(res).toMatchObject({ ok: true, deck: 'B' });
+  });
+
+  it('passes the companion files (TFMX smpl.*) to the module parse', async () => {
+    const data = readFileSync(MOD).toString('base64');
+    openDeckTrack.mockClear();
+    await djLoadFile({ deck: 'B', filename: 'mdat.x', data, companionFiles: { 'smpl.x': Buffer.from([1, 2, 3]).toString('base64') } });
+    expect(new Uint8Array(openDeckTrack.mock.calls[0][0].companions!.get('smpl.x')!)).toEqual(new Uint8Array([1, 2, 3]));
   });
 
   it('rejects a bad deck and reports channelScopeCount per deck', async () => {

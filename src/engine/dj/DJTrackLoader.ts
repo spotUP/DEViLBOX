@@ -14,6 +14,7 @@ import type { AudioFileInfo } from './DeckAudioPlayer';
 import { getDJPipeline, analysisFromCachedAudio } from './DJPipeline';
 import type { PipelineResult } from './DJPipeline';
 import { openDeckTrack } from '@/lib/song/openSong';
+import { companionList } from '@/lib/song/acquireSource';
 import { detectBPM } from './DJBeatDetector';
 import { cacheSong, getCachedSong } from './DJSongCache';
 import { isAudioFile } from '@/lib/audioFileUtils';
@@ -749,6 +750,8 @@ export interface DeckFile {
   song?: TrackerSong;
   bpm: number;
   isUADE?: boolean;
+  /** Partner files (TFMX smpl.*), passed to the UADE render. */
+  companions?: Map<string, ArrayBuffer>;
 }
 
 /**
@@ -756,13 +759,13 @@ export interface DeckFile {
  * (bpm 0, analysed on load); a module is parsed (openDeckTrack), its tempo
  * read, and its song cached for the deck-loading that follows.
  */
-export async function parseDeckFile(name: string, rawBuffer: ArrayBuffer): Promise<DeckFile> {
+export async function parseDeckFile(name: string, rawBuffer: ArrayBuffer, companions?: Map<string, ArrayBuffer>): Promise<DeckFile> {
   if (isAudioFile(name)) return { name, rawBuffer, bpm: 0 };
   const { isUADEFormat } = await import('@/lib/import/formats/UADEParser');
-  const { song } = await openDeckTrack({ kind: 'bytes', name, bytes: rawBuffer });
+  const { song } = await openDeckTrack({ kind: 'bytes', name, bytes: rawBuffer, companions });
   const bpmResult = detectBPM(song);
   cacheSong(name, song);
-  return { name, rawBuffer, song, bpm: bpmResult.bpm, isUADE: isUADEFormat(name) };
+  return { name, rawBuffer, song, bpm: bpmResult.bpm, isUADE: isUADEFormat(name), companions };
 }
 
 /**
@@ -786,7 +789,7 @@ export async function loadFileToDeck(
   if (file.isUADE) {
     // loadUADEToDeck handles the full render + wait cycle. Dynamic: DJUADEPrerender imports this module.
     const { loadUADEToDeck } = await import('./DJUADEPrerender');
-    const result = await loadUADEToDeck(engine, deckId, file.rawBuffer, file.name, true, file.bpm, file.song.name);
+    const result = await loadUADEToDeck(engine, deckId, file.rawBuffer, file.name, true, file.bpm, file.song.name, undefined, companionList(file.companions));
     store.setDeckViewMode('visualizer');
     return { cached: result.cached };
   }
