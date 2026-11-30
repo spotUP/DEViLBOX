@@ -18,6 +18,7 @@ import { SOFTSYNTH_RATE, voiceDefaults } from '../softsynthVoice';
 import { getSoftsynthVoice } from '../voiceRegistry';
 import { resetSoftsynthRenderCount, softsynthRenderCount } from '../UpRoughSoftsynth';
 import { loadFixture } from './loadFixture';
+import { BUS_REFERENCE_PEAK } from '../mix/songMix';
 const e6 = loadFixture<{ song: { melody_voice: string } }>(import.meta.url, '../../../lib/uprough/__tests__/fixtures/e6.uprough-song.json');
 const drumFixture = loadFixture<{ keep: number; cases: { voice: string; params: Record<string, number>; seed: number; samples: number[] }[] }>(import.meta.url, './fixtures/drums.json');
 
@@ -142,7 +143,7 @@ describe('a song-file cell plays at the host pitch through the tracker', () => {
     expect(cell.instrument.upRoughSoftsynth?.voice).toBe('kick');
     const buf = await playCell(cfg(962, 'kick', c.params as unknown as Record<string, number>, c.seed), cell.note, 0.5);
     let worst = 0;
-    c.samples.forEach((ref: number, k: number) => { worst = Math.max(worst, Math.abs(buf[k * drumFixture.keep]! - ref)); });
+    c.samples.forEach((ref: number, k: number) => { worst = Math.max(worst, Math.abs(buf[k * drumFixture.keep]! - ref * BUS_REFERENCE_PEAK)); });
     expect(worst, 'float32 buffer vs float64 reference').toBeLessThan(1e-6);
   });
 });

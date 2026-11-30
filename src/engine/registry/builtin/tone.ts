@@ -89,7 +89,7 @@ const toneSynths: SynthDescriptor[] = [
         triggerRelease: (_note: string, time?: number) => synth.triggerRelease(time),
         releaseAll: () => { /* PluckSynth has no releaseAll — no-op */ },
         connect: (dest: Tone.InputNode) => synth.connect(dest),
-        disconnect: () => synth.disconnect(),
+        disconnect: (dest?: Tone.InputNode) => synth.disconnect(dest),
         dispose: () => synth.dispose(),
         volume: synth.volume,
       } as unknown as Tone.ToneAudioNode, synth);
@@ -110,7 +110,7 @@ const toneSynths: SynthDescriptor[] = [
           synth.triggerAttackRelease(duration, time ?? Tone.now(), velocity),
         releaseAll: () => { /* MetalSynth has no releaseAll — no-op */ },
         connect: (dest: Tone.InputNode) => synth.connect(dest),
-        disconnect: () => synth.disconnect(),
+        disconnect: (dest?: Tone.InputNode) => synth.disconnect(dest),
         dispose: () => synth.dispose(),
         volume: synth.volume,
       } as unknown as Tone.ToneAudioNode, synth);

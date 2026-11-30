@@ -12,6 +12,7 @@ import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { DEVILBOX_TO_HOST_MIDI, SOFTSYNTH_RATE, voiceDefaults, type SoftsynthVoice } from './softsynthVoice';
 import { getSoftsynthVoice, SOFTSYNTH_VOICES } from './voiceRegistry';
 import { recordNoteTrigger } from '@/engine/debug/noteTriggerLog';
+import { BUS_REFERENCE_PEAK } from './mix/songMix';
 
 const CACHE_MAX = 512;
 const NATURAL_DUR_SEC = 2;
@@ -87,7 +88,8 @@ export class UpRoughSoftsynth implements DevilboxSynth {
     renderCount++;
     const samples = voice.render(merged, { midi, durSec, velocity }, SOFTSYNTH_RATE, this.seed);
     const buf = this.ctx.createBuffer(1, Math.max(1, samples.length), SOFTSYNTH_RATE);
-    buf.copyToChannel(Float32Array.from(samples), 0);
+    // Voices peak-normalise each note to 1.0 (reference parity); the host's bus reference peak is the voice's playback level.
+    buf.copyToChannel(Float32Array.from(samples, (v) => v * BUS_REFERENCE_PEAK), 0);
     cache.set(key, buf);
     if (cache.size > CACHE_MAX) cache.delete(cache.keys().next().value as string);
     return buf;

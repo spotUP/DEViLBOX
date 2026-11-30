@@ -142,7 +142,7 @@ export function createIO808Instrument(config: InstrumentConfig): Tone.ToneAudioN
     triggerRelease: () => { /* drums are fire-and-forget */ },
     releaseAll: () => { /* nothing to release */ },
     connect: (dest: Tone.InputNode) => volumeNode.connect(dest),
-    disconnect: () => volumeNode.disconnect(),
+    disconnect: (dest?: Tone.InputNode) => volumeNode.disconnect(dest),
     dispose: () => {
       volumeNode.dispose();
       bridgeGain.dispose();
