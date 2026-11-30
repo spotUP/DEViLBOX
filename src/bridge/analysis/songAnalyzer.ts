@@ -733,11 +733,14 @@ export function analyzeSong(
   });
   const timeline = timelineOf(walk, channelCount, parts, hardware);
 
+  // A tie in positions never goes to lead: lead is the catch-all role a part
+  // gets when nothing more specific fits. lickaget.mod channel 3 trades a
+  // lead-ish part and a skank part 1-1; first-seen used to hand it the lead.
   const channelRoles = timeline.map((sections) => {
     const weight = new Map<InstrumentRole | 'silent', number>();
     for (const s of sections) if (s.role !== 'silent') weight.set(s.role, (weight.get(s.role) ?? 0) + (s.toOrder - s.fromOrder + 1));
     let best: InstrumentRole | 'silent' = 'silent', n = 0;
-    for (const [r, w] of weight) if (w > n) { n = w; best = r; }
+    for (const [r, w] of weight) if (w > n || (w === n && best === 'lead')) { n = w; best = r; }
     return best;
   });
   const legacyRoles = timeline.map((sections, ch) => {
