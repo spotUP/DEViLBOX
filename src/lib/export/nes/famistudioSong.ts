@@ -17,6 +17,18 @@ import type { FurnaceInstrument, FurnaceMacro } from '../../import/formats/furna
 import type { FurnacePatternCell } from '../../import/formats/furnace/FurnacePatternParser';
 import { nesScreenText, nesScrollText, type NesScreenInfo } from './nesCartridge';
 import { convertFurnaceNoteValue } from '../../import/formats/furnace/FurnacePatternParser';
+import L_p from '../../../../public/nes/famistudio/player.json';
+import L_p_fme7 from '../../../../public/nes/famistudio/player-fme7.json';
+import L_p_vrc6 from '../../../../public/nes/famistudio/player-vrc6.json';
+import L_p_vrc6w from '../../../../public/nes/famistudio/player-vrc6w.json';
+import L_p_mmc5 from '../../../../public/nes/famistudio/player-mmc5.json';
+import L_p_s5b from '../../../../public/nes/famistudio/player-s5b.json';
+import L_p_vrc7 from '../../../../public/nes/famistudio/player-vrc7.json';
+import L_p_fds from '../../../../public/nes/famistudio/player-fds.json';
+import L_p_n163_1 from '../../../../public/nes/famistudio/player-n163-1.json';
+import L_p_n163_2 from '../../../../public/nes/famistudio/player-n163-2.json';
+import L_p_n163_4 from '../../../../public/nes/famistudio/player-n163-4.json';
+import L_p_n163_8 from '../../../../public/nes/famistudio/player-n163-8.json';
 
 export interface FamistudioMeta { musicAddr: number; musicCap: number; dpcmAddr: number; dpcmCap: number; prgOffset: number; tickAddr: number; titleAddr: number; authorAddr: number; textLen: number; chipAddr: number; chipLen: number; scrollAddr: number; scrollLen: number; nsubAddr: number; nmiAddr: number; sourceHash: string; /** Initial FamiTracker tempo accumulator word (player.s fs_tacc). */ taccAddr?: number }
 /** Frames (song start = 0) where the converter knows the pitch cannot match Furnace (a lossy slide), per channel. */
@@ -26,7 +38,6 @@ export interface FamistudioSong { /** Initial tempo accumulator (8.8; 0x600 = en
   /** Expansion chip whose channels follow the five 2A03 ones (undefined = 2A03 only). vrc6: mapper-24 player; mmc5: mapper-5
    *  player, MMC5 PCM dropped; s5b / vrc7 / n163 / fds: player-<chip>, song header carries the expansion instrument table. */ chip?: FamistudioChip
   /** N163 channel count (1, 2, 4 or 8): picks player-n163-<n>. */ n163Channels?: number
-  /** Derived from chip, kept for tools/nes-famistudio-check.ts (owned elsewhere). shortcut: drop once that tool reads chip. */ vrc6?: boolean; mmc5?: boolean
   /** Music past 16 KB, assembled for $6000: 2A03 songs need the FME-7 player, VRC6 songs player-vrc6w (famistudioPlayerName). */ fme7?: boolean
   /** Furnace A-4 tuning (Hz); buildFamistudioRom retunes the player's note table to it. */ tuning?: number
   /** Furnace 2A03 clock (clockSel): the note table rounds on its grid. */ clock?: number }
@@ -47,6 +58,7 @@ export const AY_SYSTEM = 0x80; // Furnace file system id: AY-3-8910; flags chipT
 const MACRO_WAVE = 3; // Furnace AY wave macro: psgMode bits 0 tone, 1 noise, 2 envelope (ay.h)
 export const MMC5_SYSTEM = 0x8b; // Furnace file system id: MMC5 (channels 5-6 pulse, 7 PCM after the five 2A03 ones)
 const VRC6_SYSTEM = 0x88; // Furnace file system id: VRC6 (channels 5-7 after the five 2A03 ones: pulse, pulse, saw)
+const VRC7_SYSTEM = 0x9d; // Furnace file system id: Konami VRC7 (sysDef.cpp: 6 OPLL channels, VRC7 patch set; channels 5-10)
 const VRC6_SAW_INS = 26; // Furnace instrument type DIV_INS_VRC6_SAW
 export const NES_SYSTEM = 0x06; // Furnace file system id (FurnaceSongParser.ts:172)
 const CHANNELS = 5; // square 1, square 2, triangle, noise, DPCM (FamiStudio 2A03 order = Furnace order)
@@ -351,11 +363,27 @@ const scaleVol = (vol: number, env: number, flags: { newVolumeScaling?: unknown;
   return flags?.ceilVolumeScaling ? Math.floor((vol * e + 14) / 15) : Math.floor((vol * e) / 15);
 };
 
-/** Music bytes the NROM player holds at $8000 (musicCap in player.json). */
-const MUSIC_CAP = 16384;
-/** Songs past MUSIC_CAP go to 24 KB of music at $6000: the FME-7 player (2A03) or player-vrc6w (VRC6, $6000-$7FFF in PRG RAM). */
-const FME7_MUSIC_ADDR = 0x6000;
-const FME7_MUSIC_CAP = 0x6000;
+/** Music area (musicAddr / musicCap) of each player build, read from its public/nes/famistudio/<name>.json. */
+const PLAYER_MUSIC: Record<string, Pick<FamistudioMeta, 'musicAddr' | 'musicCap'>> = {
+  'player': L_p,
+  'player-fme7': L_p_fme7,
+  'player-vrc6': L_p_vrc6,
+  'player-vrc6w': L_p_vrc6w,
+  'player-mmc5': L_p_mmc5,
+  'player-s5b': L_p_s5b,
+  'player-vrc7': L_p_vrc7,
+  'player-fds': L_p_fds,
+  'player-n163-1': L_p_n163_1,
+  'player-n163-2': L_p_n163_2,
+  'player-n163-4': L_p_n163_4,
+  'player-n163-8': L_p_n163_8,
+};
+/** The music area the song's player loads: the song data is assembled for its musicAddr. */
+const musicArea = (song: Pick<FamistudioSong, 'chip' | 'fme7' | 'n163Channels'>): Pick<FamistudioMeta, 'musicAddr' | 'musicCap'> => {
+  const a = PLAYER_MUSIC[famistudioPlayerName(song)];
+  if (!a) throw new Error(`no FamiStudio player layout for ${famistudioPlayerName(song)}`);
+  return a;
+};
 
 /** A song with MMC5 but no 2A03 (MMC5 first, or after N163 etc.): the same module with five empty 2A03 channels in front and
  *  MMC5 moved to second place, so it runs the 2A03 + MMC5 path (player-mmc5); every other chip stays after it and is reported
@@ -402,8 +430,10 @@ export function furnaceToFamistudio(mIn: FurnaceModule, subsong = 0, dpcmCap = 0
     }
   };
   const fit = (): FamistudioSong => {
-    let base = 0x8000;
-    let cap = MUSIC_CAP;
+    // Songs past the first area move to the wide build at $6000 where one exists (2A03: player-fme7, VRC6: player-vrc6w).
+    const chip = chipOf(m), first = musicArea({ chip }), wide = musicArea({ chip, fme7: true });
+    let base = first.musicAddr;
+    let cap = first.musicCap;
     let song = conv(true, true, base, Infinity);
     // Over the cap: keep the loop pass on as many channels as fit, dropping it from the last channel down. A channel without
     // it replays first-pass bytes after the loop, so off 60 Hz (song length not whole frames) its arp / vibrato / macro
@@ -414,9 +444,9 @@ export function furnaceToFamistudio(mIn: FurnaceModule, subsong = 0, dpcmCap = 0
       song = conv(true, true, base, k);
       if (k > 0 && song.music.length <= cap) song.lossy.push(`song loop pass kept on channels 1-${k} of ${n} only (music area full): the others replay first-pass phases after the loop`);
     }
-    if (song.music.length > cap && (!song.chip || song.chip === 'vrc6')) { // shortcut: $6000 players exist for 2A03 and VRC6 only; other chips stay at 16 KB and drop to fit; add a player-<chip>w build when a song needs more
-      base = FME7_MUSIC_ADDR;
-      cap = FME7_MUSIC_CAP;
+    if (song.music.length > cap && wide !== first) { // shortcut: wide builds exist for 2A03 and VRC6 only; other chips drop to fit; add a player-<chip>w build when a song needs more
+      base = wide.musicAddr;
+      cap = wide.musicCap;
       song = conv(true, true, base, Infinity);
     }
     for (const [cuts, held] of [[true, true], [false, true], [true, false], [false, false]]) {
@@ -425,7 +455,7 @@ export function furnaceToFamistudio(mIn: FurnaceModule, subsong = 0, dpcmCap = 0
       if (!cuts) song.lossy.push(`note cut EC dropped to fit the ${cap / 1024} KiB music area`);
       if (!held) song.lossy.push(`01/02 slide held over later notes dropped to fit the ${cap / 1024} KiB music area`);
     }
-    if (base === FME7_MUSIC_ADDR) song.fme7 = true;
+    if (wide !== first && base === wide.musicAddr) song.fme7 = true;
     return song;
   };
   const fitDrops = (x: FamistudioSong): number => x.lossy.filter((l) => l.includes('to fit the')).length;
@@ -579,13 +609,16 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
   const vrc6 = chip === 'vrc6'; // mapper-24 board + FAMISTUDIO_EXP_VRC6 player (player-vrc6.nes)
   const mmc5 = chip === 'mmc5'; // mapper-5 board + FAMISTUDIO_EXP_MMC5 player (player-mmc5.nes); MMC5 PCM (Furnace ch 7) dropped
   const s5b = chip === 's5b'; // FAMISTUDIO_EXP_S5B player (player-s5b.nes); 5B tone/noise/volume, no hardware envelope
+  const vrc7 = chip === 'vrc7'; // FAMISTUDIO_EXP_VRC7 player (player-vrc7.nes); 6 FM channels, one custom patch slot
   const expTable = !!chip && EXP_TABLE_CHIPS.has(chip); // channels >= 5 take instruments from the expansion table
-  const NCH = vrc6 || s5b ? 8 : mmc5 ? 7 : CHANNELS;
+  const NCH = vrc7 ? 11 : vrc6 || s5b ? 8 : mmc5 ? 7 : CHANNELS;
   // Volume column range per channel: the VRC6 saw is 0-63, every other channel (2A03, VRC6 / MMC5 pulse, 5B) 0-15.
   const volMax = (ch: number): number => (vrc6 && ch === 7 ? 63 : 15);
   if (mmc5) lossy.add('MMC5 PCM channel (FamiStudio engine has no MMC5 PCM; dropped)');
   for (const sys of m.systems.slice(chip ? 2 : 1)) lossy.add(`expansion chip system ${sys} (channels dropped; 2A03 only so far)`);
   if (m.subsongs.length > 1) lossy.add('other subsongs (only one exported)');
+  // The ROM A-4 patch only retunes the 2A03 table; famistudio_vrc7_note_table stays at 440.
+  if (vrc7 && (m.tuning || 440) !== 440) lossy.add(`VRC7 tuning A-4 = ${m.tuning} (VRC7 note table stays at 440)`);
   // Furnace speeds: the pattern advances one entry per row (playback.cpp curSpeed); 09xx sets entry 0 (or picks groove xx when the song has grooves), 0Fxx entry 1 when there are two and no grooves.
   const speeds = s.speedPattern?.length ? [...s.speedPattern] : s.speed2 !== s.speed1 ? [s.speed1, s.speed2] : [s.speed1];
   // FamiTracker tempo: frames per row = speed x 150 / tempo. Below the engine's 32 (slow tick rates such as 10 Hz),
@@ -856,7 +889,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     let heldSlide: [number, number] | null = null;
     const efx: Array<[number, number]> = [];
     // VRC6 pulses and the 5B tones share the 2A03 pulse period (divider 16); the VRC6 saw (14) keeps no vibrato or slides
-    const tonal = ch < 3 || ch === 5 || ch === 6 || (s5b && ch === 7);
+    const tonal = ch < 3 || (!vrc7 && (ch === 5 || ch === 6)) || (s5b && ch === 7); // VRC7 F-numbers are not 2A03 periods: no slide / vibrato math
     // tk: the Furnace engine tick that runs the row. Under a virtual tempo N/D the row counter steps N/D times per tick
     // (playback.cpp tempoAccum), so the row runs on the first tick whose count passes its start: ceil(t / perTick + D / N) - 1,
     // not round(t) (Bop pulse1 order 1 rows 64 -> 72 are 34 ticks apart, round(t) says 35). Per-tick state (vibratoPos) counts tk.
@@ -1505,7 +1538,32 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
       for (const mac of ins?.macros ?? []) if (mac.length > 0 && ![MACRO_VOL, MACRO_ARP, MACRO_DUTY, MACRO_PITCH].includes(mac.code)) lossy.add(`macro code ${mac.code}`);
       return;
     }
-    // shortcut: only the 5B builds expansion records; vrc7 / n163 / fds records come with their chip passes.
+    if (vrc7) {
+      // famistudio_set_vrc7_instrument: vol, arp, pitch envelope pointers, sustain byte (ORed into $2x), patch byte
+      // (patch << 4, ORed into $3x with the volume), then 8 custom-patch registers $00-$07 when the patch is 0.
+      const fm = ins?.fm, preset = fm?.opllPreset ?? 0;
+      if (preset === 16) lossy.add('VRC7 drum instrument (OPLL rhythm mode; VRC7 has no drums)');
+      const patch = preset > 0 && preset < 16 ? preset : 0;
+      const [mod, car] = fm?.operators ?? [];
+      // opll.cpp commitState: the custom patch register packing, byte for byte.
+      const regs = patch || !mod || !car || !fm ? [0, 0, 0, 0, 0, 0, 0, 0] : [
+        (+!!mod.am << 7) | (+!!mod.vib << 6) | (((mod.ssg ?? 0) & 8) << 2) | (+!!mod.ksr << 4) | (mod.mult & 15),
+        (+!!car.am << 7) | (+!!car.vib << 6) | (((car.ssg ?? 0) & 8) << 2) | (+!!car.ksr << 4) | (car.mult & 15),
+        (((mod.ksl ?? 0) & 3) << 6) | (mod.tl & 63),
+        (((car.ksl ?? 0) & 3) << 6) | (((fm.fms ?? 0) & 1) << 4) | (((fm.ams ?? 0) & 1) << 3) | (fm.feedback & 7),
+        ((mod.ar & 15) << 4) | (mod.dr & 15),
+        ((car.ar & 15) << 4) | (car.dr & 15),
+        ((mod.sl & 15) << 4) | (mod.rr & 15),
+        ((car.sl & 15) << 4) | (car.rr & 15),
+      ];
+      if (!patch) vrc7Custom.add(regs.join(','));
+      // opll.cpp tick: $3x volume = 15 - VOL_SCALE_LOG_BROKEN(outVol, 15 - carrier TL, 15); the engine has no carrier level.
+      if ((car?.tl ?? 0) > 0) lossy.add('VRC7 carrier level (volume scale) not played');
+      expRecs.push({ envs: [vol, slot(MACRO_ARP, 'arp'), slot(MACRO_PITCH, 'pitch')], tail: [fm?.algorithm ? 0x20 : 0, patch << 4, ...regs] }); // opll.cpp: alg = channel sustain bit 0x20
+      for (const mac of ins?.macros ?? []) if (mac.length > 0 && ![MACRO_VOL, MACRO_ARP, MACRO_PITCH].includes(mac.code)) lossy.add(`VRC7 macro code ${mac.code} (FM / patch macros not played)`);
+      return;
+    }
+    // shortcut: only the 5B and VRC7 build expansion records; n163 / fds records come with their chip passes.
     // Mixer value per frame = register 7 bits of this channel: tone disable (1) | noise disable (8); Furnace wave macro = psgMode.
     const env = (code: number, map: (v: number) => number, dflt: number[]): number => {
       const mac = pick(code);
@@ -1521,7 +1579,10 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     for (const mac of ins?.macros ?? []) if (mac.length > 0 && ![MACRO_VOL, MACRO_ARP, MACRO_DUTY, MACRO_WAVE, MACRO_PITCH].includes(mac.code)) lossy.add(`5B macro code ${mac.code} (envelope / timer macros not played)`);
   };
   for (const [pkey] of [...insMap].sort((a, b) => a[1] - b[1])) insEntry(pkey, false);
+  const vrc7Custom = new Set<string>();
   for (const [pkey] of [...expMap].sort((a, b) => a[1] - b[1])) insEntry(pkey, true);
+  // VRC7 has one custom patch slot: the engine rewrites it on every instrument change, so channels with different custom patches fight.
+  if (vrc7Custom.size > 1) lossy.add(`VRC7 custom patches: ${vrc7Custom.size} different (one custom slot; channels overwrite each other)`);
   if (insEnvs.length === 0) insEnvs.push([envId(DEFAULT_ENV.vol), envId(DEFAULT_ENV.arp), envId(DEFAULT_ENV.duty), envId(DEFAULT_ENV.pitch)]);
 
   // DPCM sample data, 64-byte aligned, length 16n+1.
@@ -1588,7 +1649,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     : Math.abs(hz - 60) > 0.5 ? (s.virtualTempo === s.virtualTempoD ? 0x600 + ((stepNtsc - 1) >> 1) : 0x600)
     : 0x600 - 256 * spdMul + stepNtsc;
   insEnvs.forEach((ids, i) => ids.forEach((id, k) => w16(insOff + i * 8 + k * 2, envAddr[id])));
-  expRecs.forEach((r, i) => { r.envs.forEach((id, k) => w16(expOff + i * 16 + k * 2, envAddr[id])); music.set(r.tail, expOff + i * 16 + 10); });
+  expRecs.forEach((r, i) => { r.envs.forEach((id, k) => w16(expOff + i * 16 + k * 2, envAddr[id])); music.set(r.tail, expOff + i * 16 + r.envs.length * 2); });
   dpcmList.forEach((d, i) => {
     const at = sampleAt.get(d.sample)!;
     const smpLoop = at.loop ? 1 : 0;
@@ -1601,7 +1662,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     for (const [off, target] of fixups[c]) w16(at + off, streamAddr[c] + target);
     for (const [off, id] of envFixups[c]) w16(at + off, envAddr[id]);
   });
-  return { music, dpcm: Uint8Array.from(dpcm), sizes: { header: smpOff, samples: envOff - smpOff, envelopes: streamAddr[0] - base - envOff, streams: streams.map((st) => st.length) }, lossy: lossy.list(), pitchLossy, tempoAcc, channelsWithNotes, firstNotes, firstNoteFrames, tuning: m.tuning, clock, chip, vrc6, mmc5 };
+  return { music, dpcm: Uint8Array.from(dpcm), sizes: { header: smpOff, samples: envOff - smpOff, envelopes: streamAddr[0] - base - envOff, streams: streams.map((st) => st.length) }, lossy: lossy.list(), pitchLossy, tempoAcc, channelsWithNotes, firstNotes, firstNoteFrames, tuning: m.tuning, clock, chip };
 }
 
 /** Player image for the song (public/nes/famistudio/<name>.nes / .json): VRC6 on mapper 24, MMC5 on mapper 5, one build per
@@ -1622,6 +1683,7 @@ function chipOf(m: FurnaceModule): FamistudioChip | undefined {
   const sys = m.systems[1];
   if (sys === VRC6_SYSTEM) return 'vrc6';
   if (sys === MMC5_SYSTEM) return 'mmc5';
+  if (sys === VRC7_SYSTEM) return 'vrc7';
   if (sys === AY_SYSTEM && Number(/chipType=(\d+)/.exec(m.chipFlags?.[1] ?? '')?.[1] ?? 0) === 2) return 's5b';
   return undefined;
 }
@@ -1636,7 +1698,7 @@ export function famistudioText(s: string, len: number): Uint8Array {
 
 /** Patch the converted song (and optional on-screen title/author) into the player image (public/nes/famistudio/player*.nes). */
 export function buildFamistudioRom(player: Uint8Array, meta: FamistudioMeta, song: FamistudioSong, text: { title?: string } & NesScreenInfo = {}, subsongCount = 1): Uint8Array {
-  if ((song.fme7 ? FME7_MUSIC_ADDR : 0x8000) !== meta.musicAddr) throw new Error(`song assembled for another player than musicAddr ${meta.musicAddr}`);
+  if (musicArea(song).musicAddr !== meta.musicAddr) throw new Error(`song assembled for another player than musicAddr ${meta.musicAddr}`);
   if (song.music.length > meta.musicCap) throw new Error(`song data ${song.music.length} bytes > ${meta.musicCap}`);
   if (song.dpcm.length > meta.dpcmCap) throw new Error(`DPCM ${song.dpcm.length} bytes > ${meta.dpcmCap}`);
   const rom = new Uint8Array(player); // copy: Buffer.slice() is a view, retuneNoteTable would write into the caller's player
