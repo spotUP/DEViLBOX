@@ -12,14 +12,14 @@
  * and WASM, then reads the track command back with rk_get_cell.
  */
 import { describe, it, expect, vi } from 'vitest';
-import { startWorklet, songBuffer } from './workletHarness';
+import { startWorklet, songBuffer, stereoOutputs } from './workletHarness';
 import { RonKlarenEngine } from '@engine/ronklaren/RonKlarenEngine';
 import { writeCellToChipRam } from '@engine/uade/writeCellToChipRam';
 import { getCellFileOffset } from '@engine/uade/UADEPatternEncoder';
 import { ronKlarenNoteIndex } from '@engine/uade/encoders/RonKlarenEncoder';
 import { parseRonKlarenFile } from '@lib/import/formats/RonKlarenParser';
 
-type RkModule = { _rk_get_cell(h: number, offset: number): number };
+type RkModule = { _rk_get_cell(h: number, offset: number): number; _rk_get_instrument_count(h: number): number };
 
 const SONG = 'public/data/songs/ron-klaren/astra 2.rk';
 
@@ -63,5 +63,76 @@ describe('Ron Klaren live edit', () => {
     const after = mod._rk_get_cell(handle, offset);
     expect({ note: after >> 8, wait: after & 0xff }).toEqual({ note: raw + 2, wait });
     expect(shown - raw).not.toBe(0);
+  });
+
+  it('plays a changed instrument from the edited row while the song plays', async () => {
+    const song = parseRonKlarenFile(new Uint8Array(songBuffer(SONG)), 'astra 2.rk')!;
+    const layout = song.uadePatternLayout!;
+    // Three players of the same song: untouched, instrument edited, note edited (marks when the row plays).
+    const players = await Promise.all([0, 1, 2].map(async () => {
+      const w = await startWorklet('ronklaren', 'RonKlaren');
+      await w.send({ type: 'loadModule', moduleData: songBuffer(SONG) });
+      await w.send({ type: 'play' });
+      return w;
+    }));
+    const mod = players[0].proc.module as RkModule;
+    const handle = players[0].proc.handle as number;
+    const instruments = mod._rk_get_instrument_count(handle);
+
+    // A note cell, after the song's first row, that is the first one served by its SetInstrument byte (a byte
+    // serves every following note until the next SetInstrument), so the edit is heard first at this row.
+    const seen = new Set<number>();
+    let found: { p: number; r: number; ch: number; at: number; old: number } | null = null;
+    for (let p = 0; p < song.patterns.length && !found; p++) {
+      for (let ch = 0; ch < 4 && !found; ch++) {
+        song.patterns[p].channels[ch].rows.forEach((cell, r) => {
+          if (found || cell.note <= 1) return;
+          const probe = layout.effectPatches!(p, r, ch, { ...cell, instrument: cell.instrument + 1 }).patches;
+          const at = probe.length > 0 ? probe[probe.length - 1][0] : -1;
+          const got = at >= 0 ? mod._rk_get_cell(handle, at) : -1;
+          if (got >= 0 && (got >> 8) === cell.instrument && !seen.has(at) && (p > 0 || r > 0)
+            && cell.instrument + 1 < instruments && getCellFileOffset(layout, p, r, ch) >= 0) found = { p, r, ch, at, old: cell.instrument };
+          seen.add(at);
+        });
+      }
+    }
+    expect(found, 'a note cell with a SetInstrument byte').not.toBeNull();
+    const { p, r, ch, at, old } = found!;
+    const row = song.patterns[p].channels[ch].rows[r];
+
+    const frames = 128;
+    const out = stereoOutputs(1, frames);
+    const render = () => players.map((w) => { w.proc.process([], out); return (w.proc as unknown as { chBufs: Float32Array[] }).chBufs.map((b) => Array.from(b.subarray(0, frames))); });
+    render(); // playing before the edit
+
+    const edit = async (w: (typeof players)[number], cell: typeof row) => {
+      const engine = Object.create(RonKlarenEngine.prototype) as RonKlarenEngine;
+      (engine as unknown as { workletNode: { port: { postMessage(m: unknown): void } } }).workletNode = { port: { postMessage: (m) => { void w.send(m); } } };
+      vi.spyOn(RonKlarenEngine, 'hasInstance').mockReturnValue(true);
+      vi.spyOn(RonKlarenEngine, 'getInstance').mockReturnValue(engine);
+      await writeCellToChipRam(song, p, r, ch, cell);
+      await new Promise((res) => setTimeout(res, 0));
+      vi.restoreAllMocks();
+    };
+    await edit(players[1], { ...row, instrument: old + 1 });
+    await edit(players[2], { ...row, note: row.note + 2 });
+    expect((players[1].proc.module as RkModule)._rk_get_cell(players[1].proc.handle as number, at) >> 8).toBe(old + 1);
+
+    // First block where the edited channel departs from the untouched song; the other channels never do.
+    const first = [-1, -1];
+    let otherDiffers = false;
+    for (let b = 1; b < 48000 * 120 / frames && (first[0] < 0 || first[1] < 0); b++) {
+      const [base, instr, note] = render();
+      [instr, note].forEach((got, k) => {
+        if (first[k] < 0 && got[ch].some((v, i) => v !== base[ch][i])) first[k] = b;
+        if (first[k] < 0 && got.some((c, n) => n !== ch && c.some((v, i) => v !== base[n][i]))) otherDiffers = true;
+      });
+    }
+    console.log(`RK_LIVE_INSTRUMENT pattern ${p} row ${r} ch ${ch} instrument ${old}->${old + 1}: instrument edit heard at block ${first[0]}, note edit heard at block ${first[1]}`);
+    expect(first[0], 'the edited instrument is heard').toBeGreaterThan(0);
+    expect(first[1], 'the edited row plays').toBeGreaterThan(0);
+    expect(otherDiffers).toBe(false);
+    // Heard on the tick the edited row plays (one 50 Hz tick is 960 frames at 48 kHz).
+    expect(Math.abs(first[0] - first[1]) * frames).toBeLessThanOrEqual(960);
   });
 });
