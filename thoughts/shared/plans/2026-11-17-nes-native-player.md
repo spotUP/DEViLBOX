@@ -1,6 +1,6 @@
 ---
 date: 2026-11-17
-status: draft
+status: superseded by owner 2026-11-17 - register stream rejected (bloat); convert song data for the FamiStudio sound engine
 topic: NES native ROM player - raw per-frame register stream from the Furnace WASM capture, replayed by a ca65 6502 player; custom multi-chip cart, NSFe, per-chip original-cart ROMs
 related: thoughts/shared/research/2026-11-17-nes-native-player.md, thoughts/shared/research/2026-11-17-nes-external.md, thoughts/spot/2026-11-15-snes-tad-export.md ("NEXT native ROM player: NES"), thoughts/shared/plans/2026-11-15-hardware-rom-export.md (player screen, lines 117-204)
 ---
@@ -8,6 +8,10 @@ related: thoughts/shared/research/2026-11-17-nes-native-player.md, thoughts/shar
 # NES native ROM player
 
 All sizes, cycle counts and durations below are UNMEASURED estimates unless a row says "measured".
+
+## OWNER DECISION 2026-11-17 (overrides everything below)
+
+Playback-capture register streams are rejected: "it gives us bloated music, we do these replayers the proper way". NES export converts the Furnace song (patterns, instruments, macros, DPCM) into FamiStudio sound engine data (MIT 6502 engine; 2A03, DPCM, VRC6, VRC7, FDS, MMC5, N163, 5B). Every lossy mapping is listed. The capture/stream code below stays only until the FamiStudio route passes, then is removed. Same decision for Vectrex, ZX AY (Vortex PT3 player), ZX QuadTone (pattern data, not capture) and Game Boy (hUGEDriver only, register-stream half dropped).
 
 ## Rule
 
@@ -206,3 +210,48 @@ Defaults I chose (not owner decisions): raw per-frame register stream like Vectr
 - R12 Mesen2 GitHub repo is archived (about 2.1.1); successor MesenCE may be the maintained choice.
 
 **Phase 6 result.** Three region streams (NTSC, PAL, Dendy) are stored; `regbank[]` in the player bank (patched by `buildNesCartridge`) holds each stream's first bank. Reset counts 12-cycle loop iterations between two vblanks and picks the region (midpoints $0A42 / $0B2E). Table entry is now 7 bytes (offset x3, centiHz x2, IRQ period x2), max 36 subsongs. A song within 0.5 percent of the frame rate ticks on NMI; any other rate ticks on a custom-board cycle IRQ: $4100/$4101 reload (CPU cycles per tick), $4102 bit 0 enable, $4103 ack (outside $5000-$5FFF because Mesen2 aliases that range as bank registers). Verified in Mesen2 headless (`nesTickSourceMesen.test.ts`, `--nes.region`, spacing from `cpu.cycleCount` per tick): NTSC boot picks the NTSC stream, 29780.7 cycles per tick (60.0988 Hz expects 29780.5); PAL picks PAL, 33247.6 (expects 33247.5); Dendy picks Dendy, 35463.9 (expects 35464.0). Bug found by the measurement: the player read the period at STREAM+7/+8 instead of +6/+7 (period 0x005D instead of 0x5D38). UNVERIFIED: the IRQ board does not exist in any emulator, so the 75 Hz case was run with the board counter and IRQ entry modelled in the Lua script (cycle counter, push PC and P, jump to `irq`): 23864.0 cycles per tick = 74.999 Hz, which proves the period and the player's handler path, not real IRQ timing or line behaviour; PAL/Dendy IRQ-mode periods only by unit test (`nesIrqPeriod`); the boot-detect loop count and its margin to the midpoints were not measured directly, only that each region lands on its stream; real console region detection, Dendy on hardware.
+
+## FamiStudio route (owner decision 2026-11-17; replaces capture/register-stream)
+
+Status 2026-11-17: engine vendored, player built, converter + headless check in place. 11 of 21 real songs pass.
+The capture route (nesRecord.ts, nesStream.ts, nesCapture.ts) stays until this route passes all 21 songs.
+
+### Pieces (GB hUGEDriver pattern)
+- Engine: `third-party/famistudio/famistudio_ca65.s` + `NoteTables/`, MIT, upstream commit in `UPSTREAM_COMMIT` (ca4b039d977e6c90dd63ab4233ac9f0b25b7304c).
+- Player: `public/nes/famistudio/player.s` + `fs.cfg` -> `player.nes` (NROM, 40976 bytes), `player.json` (music $8000 cap $4000, DPCM $C000 cap $2000, tick $E7D5, sourceHash). Build: `tools/build-nes-famistudio-player.sh` (via buildq).
+- Converter: `src/lib/export/nes/famistudioSong.ts` `furnaceToFamistudio(parseFurnaceSong(...))` -> music bytes + DPCM bytes + lossy list; `buildFamistudioRom` patches them into player.nes.
+- Check: `nice -n 19 npx tsx --tsconfig tsconfig.app.json tools/nes-famistudio-check.ts [--only n] [--failed] [--ticks N]` -> `test-data/nes-famistudio-check.json`. Verdict: all ticks ran and every 2A03 channel with notes sounded in some frame. No register diff (lossy by design).
+- Unit test: `src/lib/export/__tests__/famistudioSong.test.ts` (envelope encoder, ROM patch, player staleness hash).
+
+### Format (FamiStudio FamitoneMusicFile.cs at the upstream commit; engine file lines)
+- Header: `db 1; dw instruments; dw samples-4; dw ch0..ch4; dw tempoPal, tempoNtsc` (FamiTracker tempo).
+- Instrument: 8 bytes, `dw vol, arp, duty, pitch` envelope pointers. Envelope = ProcessEnvelope (values 192+v, RLE counts, end `0, ptrLoop`, release at data[0]).
+- DPCM table: `offset>>6, (len-1)>>4, pitch|(loop<<6), delta`; samples 64-byte aligned, length 16n+1.
+- Channel stream decoder: famistudio_ca65.s ~5610-5660. Byte < $40 = note (0 stop, else byte+12); $40-$6F = opcode via table at ~6263 ($40 extended note + 1 byte, $41 reference, $42 loop, $45 release, $46 speed, $4F duty); $70-$7F volume; $80+ odd = empty rows `0x81|((n-1)<<1)`, even = instrument `0x80|(i<<1)`.
+- Note map: FamiStudio note = Furnace flat note - 11 (A-4 57 -> 46). Noise: 32 + (flat & 15). DPCM: note = 1 + mapping index; sample = note map or `amiga.initSample` (default 0, instrument.h:607), pitch = note map else `(note-60)&15` (nes.cpp:538).
+
+### Furnace -> FamiStudio mapping (lossy items marked)
+| Furnace | FamiStudio | Loss |
+|---|---|---|
+| 2A03 pulse/triangle/noise notes, note off, release | notes, stop, $45 release | notes outside range clamped (LOSSY) |
+| DPCM notes + samples | DPCM table + mapping | PCM converted to DPCM; note-map dpcmFreq/delta not kept by parser (LOSSY) |
+| Volume / arp / duty / pitch macros | 4 envelopes | arp fixed-note steps, macro codes 6 and 10 dropped (LOSSY) |
+| Volume column | $70 volume track | none |
+| Speed / tempo | FamiTracker speed $46 + header tempo | tick rate not 60 Hz (LOSSY) |
+| Effects 00 arp, 01/02/03 slides, 04 vibrato, 0A, 11, 18, E5, EC cut, ED delay | not emitted yet | LOSSY (FamiStudio has slide notes, vibrato, delayed cut: next work) |
+| VRC6 / MMC5 / N163 / FDS / VRC7 / S5B channels | not emitted yet | LOSSY (engine supports them: FAMISTUDIO_EXP_*; needs per-chip player builds) |
+| Pattern reuse | flat streams | no $41 reference dedupe yet: big songs overflow 16 KB |
+
+### Results (900 NTSC ticks)
+- Pass 11: Byte-Sized Bop, Fur_Nes, Sky Sanctuary, samurai, christmas-fever, going_up, infinity, oby1, smashtv, the_best-1990, turtle_byte.
+- Over 16 KB music: Future_Re-ference (25004), carve_your_own_path (16877). Fix: $41 SetReference pattern dedupe, then a bank mapper.
+- Unknown first chip 241: blanketcritter.
+- Channels with notes that stay silent: Famitune1 noise; Rise tri/noise/DPCM; Super_Space_Invaders tri/noise; Cheetahmen tri; The East DPCM; one_sided_love both pulses; sweatsmile tri/noise/DPCM. Extended note $40 encoding checked correct against the decoder; cause open (suspect envelopes/volume 0 or instrument index for these songs).
+- ROM size: every FamiStudio ROM is 40976 bytes. Capture ROM floor is 32784 (2A03) / 65552 (VRC6) from test-data/nes-rom-check.json; real-song capture sizes not measured headlessly.
+
+### Next
+1. Silent-channel cause (dump stream + instrument envelopes for sweatsmile triangle).
+2. Effects: slides/portamento, vibrato, delayed cut/note delay.
+3. $41 reference dedupe for size; bank mapper past 16 KB.
+4. Expansion chips: per-chip player build (VRC6 first), mapping chip ids 0x88/0x8b/0x8c.
+5. Wire into export dialog, then remove the capture route.

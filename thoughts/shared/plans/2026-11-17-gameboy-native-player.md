@@ -1,6 +1,6 @@
 ---
 date: 2026-11-17
-status: draft - D1 decided (both drivers, hUGEDriver first); D2-D4 open
+status: decided - D1 both drivers hUGEDriver first; D2 Game Boy; D3 one dual-mode ROM; D4 dev-time assembly (owner 2026-11-17)
 topic: Game Boy native ROM player - Furnace GB (SameBoy APU) register capture replayed by a Game Boy player ROM, DMG and GBC builds
 related: thoughts/shared/plans/2026-11-17-nes-native-player.md (structure and reuse source), thoughts/shared/plans/2026-11-15-hardware-rom-export.md (decision 11, platform order), thoughts/shared/plans/2026-11-15-hardware-replayer-survey.md (Game Boy section, lines 79-89), thoughts/spot/next-session-native-export.md
 ---
@@ -23,7 +23,7 @@ Candidates from the owner's order (hardware-rom-export plan: Neo Geo, SMS/GG, Ga
 - **B1 Driver (owner 2026-11-17): build BOTH. hUGEDriver first, then the raw register stream.** hUGEDriver gives a real homebrew driver (songs reusable in games; lossy for Furnace wave/duty/volume macros, list every lossy item per macro type). The register stream follows as the 1:1 route (NES/Vectrex/ZX pattern). Phase order below: Phase 2h-5h hUGEDriver route, then Phase 2-5 register-stream route. RGBDS (decision 11) is therefore needed: D4 now only asks WASM build vs dev-time pre-assembly for the hUGEDriver song assembly.
 - **B2 Emulators (owner hard rule 2026-11-17): never fullscreen.** Mesen2 harness runs headless; if the owner must look, a small window. MAME, if ever used: `-window -nomaximize -resolution 640x480`.
 
-## Owner decisions (D1 decided, see B1; D2-D4 open)
+## Owner decisions (all decided 2026-11-17: D2 Game Boy, D3 one dual-mode DMG+GBC ROM, D4 assemble at dev time with RGBDS, NES build-script + staleness-guard pattern, no in-app assembler)
 
 - **D1 Driver.** (a) Recommended: raw per-tick register stream + small SM83 player, same as NES/Vectrex/ZX. 1:1 with Furnace (every macro, wave swap, pan, sweep), the stream is the capture. Trade-off: bigger ROM than a note driver; songs are not editable on the Game Boy side. (b) hUGEDriver (owner decision 11, 2026-11-15): a real homebrew driver songs can be reused in games, but Furnace wave/duty/volume macros map lossily to hUGE instruments (survey lines 79-89), so the ROM does not match DEViLBOX. Decision 11 predates the NES register-stream precedent; DECIDED 2026-11-17: both, hUGEDriver first (B1).
 - **D2 Platform.** Game Boy (recommended, reasons above) vs SMS/GG (SN76489 stream via PSGlib-style VGM player; smaller chip, simpler player, also in Mesen2). Equal on harness; Game Boy wins on library size.
@@ -56,6 +56,21 @@ Candidates from the owner's order (hardware-rom-export plan: Neo Geo, SMS/GG, Ga
 - Test: `src/lib/export/__tests__/gbCapture.test.ts`.
 
 ### Phase 2h-5h - hUGEDriver route (FIRST, per B1)
+- **Status 2026-11-17 (GB agent): BUILT, headless-verified to run; register match vs Furnace NOT measured (no real-song capture yet).**
+- Phase 0 confirmed: RGBDS 1.0.4 (brew). Mesen2 `--testRunner --timeout=N --doNotSaveSettings --enableStdout log.lua p.gb` runs a .gb; `emu.addMemoryCallback(fn, emu.callbackType.write, 0xFF10, 0xFF3F)` and an exec callback on the tick label both fire. Mesen logs power-on wave RAM writes before the first tick: ignore writes before tick 1. NES harness (`nesMesenHarness.runNesRom`) is NES-bound (player.json, nesMemory); the GB tool has its own Lua.
+- Files: `third-party/hugedriver/` (upstream SuperDisk/hUGEDriver d6863d29, public domain), `public/gb/huge-player.asm` (VBlank halt loop, `player_tick::` label; the driver owns a WRAM `tick`), `tools/build-gb-player.sh` (32 KiB ROM-only, `rgblink -t`, song area $2000-$7FFF = 24 KiB, writes `huge-player.json` with sourceHash), `src/lib/export/gb/hugeSong.ts` (`furnaceToHuge`, `buildHugeRom`), test `src/lib/export/__tests__/gbHugeSong.test.ts` (staleness guard + converter shape), `tools/gb-rom-check.ts` -> `test-data/gb-rom-check.json`.
+- Measured (600 ticks each, 13 songs in public/data/songs/furnace/gameboy): 12 ROMs run and write the APU (557-5609 writes); lagtrain refused (152 hUGE orders > 127 limit: order_cnt is one byte = orders*2). cheap.fur song data 19.6 KB (did not fit the first 16 KiB bank layout; hence the flat 24 KiB area). No MBC banking yet.
+- Open: (1) record Furnace GB captures to `test-data/gb-captures/<song>.json` (GbCapture JSON) in the browser, then the tool reports `stateMatch` (% of tick x NR10-NR51 values equal) and diff counts; (2) owner listening test of a ROM in an emulator; (3) export dialog tile; (4) DMG/GBC dual flag (rgbfix -c set, untested on GBC mode); (5) song tick rate != 59.73 Hz is lossy (no timer tick).
+- Lossy list per Furnace item (counted per song in the `lossy` field of each verdict):
+  - Volume macro: becomes table C0v rows on change only; macro speed expanded; over 31 rows cut; loop kept via table jump; release point dropped ("macro release"). On the wave channel: dropped ("wave channel volume macro").
+  - Arpeggio macro: relative steps in table note column; fixed-note arp dropped ("fixed-note arpeggio macro").
+  - Duty macro: table effect 9 rows; dropped when a volume macro also exists (one table effect column).
+  - Wave macro: first value only (instrument wave); per-tick wave changes dropped.
+  - Pitch, pan left/right, phase reset macros: dropped. Macro delay: dropped.
+  - Hardware sequence: dropped. softEnv: kept (vol macro step 0 as envelope start, C retrigger matches).
+  - Pattern: one effect column (2nd+ dropped); volume column only when the effect slot is free; wave channel volume column dropped; note range clamped; instruments past 15 / waves past 16 dropped.
+  - Effects mapped: 00,01,02,03,04,0A,0B,0D,09/0F,EC,ED,12. Dropped: 08 pan, 10 wave, 11 noise length, 13/14 sweep, E1/E2 slides, E5 fine tune, FF stop, others.
+  - Song: speed2/groove, other subsongs, tick rate other than 59.7275 Hz, songs over 127 hUGE orders (64-row chunks).
 - Song model -> hUGEDriver song asm (patterns, orders, duty/wave/noise instruments, routines); assemble with RGBDS against upstream hUGEDriver (public domain) into a DMG/GBC ROM; lossy-item report per Furnace macro type shown in the export dialog; harness compares Mesen2 bus writes with the Phase 1 capture and reports the lossy diff, not 0 diffs.
 
 ### Phase 2 - Stream format and encoder (register-stream route, after hUGEDriver)
@@ -90,7 +105,6 @@ Candidates from the owner's order (hardware-rom-export plan: Neo Geo, SMS/GG, Ga
 - `tools/gb-rom-check.ts`: capture -> build ROM -> Mesen2 headless -> per-tick bus-write diff vs capture; record per song in `test-data/gb-rom-check.json`; resumable.
 
 ## Open risks (unverified)
-- Mesen2 GB Lua write-callback range and headless flags: assumed same as NES, not run.
 - Furnace GB `hardware sequence` feature: writes may be issued outside tick boundaries; check in Phase 8.
 - Wave RAM write timing on DMG while channel 3 plays (corruption quirk): player writes with DAC off; the capture order must keep that bracket.
 - Real-song stream size vs ROM size: unmeasured.

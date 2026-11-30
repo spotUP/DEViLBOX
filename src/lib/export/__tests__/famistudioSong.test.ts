@@ -9,7 +9,7 @@ import type { FurnaceModule } from '../../import/formats/FurnaceSongParser';
 import { MESEN } from './nesMesenHarness';
 import { parseFurnaceSong } from '../../import/formats/FurnaceSongParser';
 import { convertFurnaceNoteValue } from '../../import/formats/furnace/FurnacePatternParser';
-import { buildFamistudioRom, compressRefs, expandRefs, famistudioText, encodeEnvelope, expandProcMacro, furnaceToFamistudio, loopPeriodicTail, mergeVibratoPitch, noiseNote, type FamistudioMeta, bestSlideStep, tickAtFrame, roundOnClock } from '../nes/famistudioSong';
+import { buildFamistudioRom, compressRefs, expandRefs, famistudioText, famistudioPlayerName, encodeEnvelope, expandProcMacro, furnaceToFamistudio, loopPeriodicTail, mergeVibratoPitch, noiseNote, type FamistudioMeta, bestSlideStep, tickAtFrame, roundOnClock } from '../nes/famistudioSong';
 
 const ROOT = path.resolve(__dirname, '../../../..');
 const DIR = path.join(ROOT, 'public/nes/famistudio');
@@ -49,7 +49,7 @@ describe('famistudio ROM', () => {
     expect(String.fromCharCode(...at(META.authorAddr))).toBe('X'.repeat(32));
     expect(rom[META.prgOffset + META.titleAddr - 0x8000 + 13]).toBe(0x20);
   });
-  it.each([['', 'fs.cfg'], ['vrc6', 'fs.cfg'], ['fme7', 'fs-fme7.cfg']])('player%s.nes is built from the current sources (run tools/build-nes-famistudio-player.sh)', (v, cfg) => {
+  it.each([['', 'fs.cfg'], ['vrc6', 'fs.cfg'], ['fme7', 'fs-fme7.cfg'], ['vrc6w', 'fs-fme7.cfg']])('player%s.nes is built from the current sources (run tools/build-nes-famistudio-player.sh)', (v, cfg) => {
     const h = createHash('sha1');
     for (const f of [path.join(DIR, 'player.s'), path.join(DIR, cfg), path.join(ROOT, 'third-party/famistudio/famistudio_ca65.s'), path.join(ROOT, 'public/nes/screen.chr')]) h.update(readFileSync(f));
     const hex = h.digest('hex');
@@ -70,6 +70,17 @@ describe('famistudio ROM', () => {
     expect([rom[6] >> 4 | (rom[7] & 0xf0), rom[4]]).toEqual([69, 4]);
     expect([...rom.subarray(16 + 0x6000, 16 + 0x6000 + song.music.length)]).toEqual([...song.music]);
     expect(rom[meta.prgOffset + 0x7ffc] | (rom[meta.prgOffset + 0x7ffd] << 8)).toBeGreaterThanOrEqual(0xe000); // reset vector in the fixed bank
+  });
+  it('moves VRC6 music past 16 KiB to player-vrc6w: 24 KiB at $6000, mapper 24 with 64 KB PRG (Rise_against_the_ashes)', async () => {
+    const buf = readFileSync(path.join(ROOT, 'public/data/songs/furnace/nes/Rise_against_the_ashes_to_the_new_dawn.fur'));
+    const song = furnaceToFamistudio(await parseFurnaceSong(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer));
+    expect([song.vrc6, song.fme7, famistudioPlayerName(song)]).toEqual([true, true, 'player-vrc6w']);
+    expect(song.music.length).toBeGreaterThan(META.musicCap);
+    const meta: FamistudioMeta = JSON.parse(readFileSync(path.join(DIR, 'player-vrc6w.json'), 'utf8'));
+    const rom = buildFamistudioRom(readFileSync(path.join(DIR, 'player-vrc6w.nes')), meta, song);
+    expect([rom[6] >> 4 | (rom[7] & 0xf0), rom[4]]).toEqual([24, 4]);
+    // $6000-$7FFF sits in ROM bank 3 (copied to PRG RAM at reset), $8000-$BFFF in 16 KB bank 2: file offset 16 + address
+    expect([...rom.subarray(16 + 0x6000, 16 + 0x6000 + song.music.length)]).toEqual([...song.music]);
   });
 });
 
@@ -158,9 +169,10 @@ describe('furnaceToFamistudio', () => {
     pats.set('0_1_1', { rows: Array.from({ length: 16 }, (_, r) => ({ ...empty(), ...(r === 0 ? { note: 0, octave: 4 } : {}) })) });
     pats.set('0_5_0', { rows: Array.from({ length: 16 }, (_, r) => ({ ...empty(), effects: r === 0 ? [{ type: 0x0f, value: 3 }] : r === 2 ? [{ type: 0x0d, value: 0 }, { type: 0xfd, value: 100 }] : [] })) });
     const song = furnaceToFamistudio(m);
-    // Order 0 ends after row 2 at speed 3: order 1 row 0 starts at frame 9 (16 rows x speed 6 = 96 if channel 5 were ignored).
-    expect(song.firstNoteFrames[1]).toBe(9);
-    expect(song.lossy.some((l) => l.startsWith('virtual tempo change FDxx'))).toBe(true);
+    // Order 0 ends after row 2 at speed 3 (16 rows x speed 6 = 96 if channel 5 were ignored). Row 2's FD64 sets virtual
+    // tempo 100/150 (song.h default D): playback.cpp ticks when tempoAccum += 100 reaches 150, so row 2's ticks fall on
+    // frames 6, 8, 9 and order 1 row 0 on frame 11.
+    expect(song.firstNoteFrames[1]).toBe(11);
   });
 
   it('virtual tempo scales row timing but not effect ticks', () => {
@@ -351,7 +363,8 @@ describe('furnaceToFamistudio', () => {
     // Furnace sums the macro per tick and rounds the period of the sum (pitch-linear): a falling kick's period steps grow.
     // Looping the first delta played it period-linear (turtle_byte triangle 221 -> 635 as 220 -> 508 over 12 frames).
     const X = 1789772.727 / (16 * 440 * 2), P = Math.round(X) - 1;
-    const off = (s: number): number => Math.round(P * (2 ** (-s / 1536) - 1));
+    // engine.cpp calcFreq (linear): round(clock / base / divider) on the raw period, then the NES dispatch's -1.
+    const off = (s: number): number => Math.round(X * 2 ** (-s / 1536)) - 1 - P;
     const deltas: number[] = [];
     for (let f = 0; f < 240 && P + off(-60 * (f + 1)) <= 2047; f++) deltas.push(off(-60 * (f + 1)) - off(-60 * f));
     expect(new Set(deltas).size).toBeGreaterThan(1);
@@ -392,8 +405,9 @@ describe('furnaceToFamistudio', () => {
     expect(sums).toEqual([0, 25, 40, 35, 40, 45, 40]); // macro holds 40 after its end, vibrato keeps going
     expect(mg.loop).toBe(3);
     expect(mg.deltas.slice(3).reduce((a, b) => a + b, 0)).toBe(0); // the looped part does not drift
-    expect(mergeVibratoPitch(vib, { vals: [100], loop: -1, relative: false }, { add: (s) => notes.push(s) }).deltas[0]).toBe(63);
-    expect(notes.some((n) => n.includes('clamped'))).toBe(true);
+    // A step past +-63 plays whole as a wide relative step (encodeEnvelope 0x01 lo hi), as Furnace sums it.
+    expect(mergeVibratoPitch(vib, { vals: [100], loop: -1, relative: false }, { add: (s) => notes.push(s) }).deltas[0]).toBe(100);
+    expect(notes.some((n) => n.includes('clamped'))).toBe(false);
   });
   it('falls back to the one-cycle vibrato when the unrolled vibrato plus the pitch macro passes 240 frames', () => {
     // A 240-frame unroll after any pitch macro hit the cut-and-no-loop branch; the 34-frame cycle still fits and loops.
@@ -494,14 +508,15 @@ describe('furnaceToFamistudio', () => {
     const song = music({ 0: { 0: { ...A4, ...fx(0x0a, 0x10) } } });
     const at = [...song.music].indexOf(0x51);
     expect(at).toBeGreaterThan(-1);
-    expect(song.music[at + 1]).toBeGreaterThan(0);
-    expect(song.music[at + 2]).toBe(240);
+    // 0x51 step lo, step hi (1/4096 volume per frame), target (famistudio_ca65.s @opcode_volume_slide)
+    expect(song.music[at + 1] | (song.music[at + 2] << 8)).toBeGreaterThan(0);
+    expect(song.music[at + 3]).toBe(240);
   });
   it('re-sends a running 0Axy after a volume set only until Furnace stops it past the maximum (playback.cpp; going_up pulse 2)', () => {
     // 0A10 from v0 climbs 1/4 per tick (1 frame per tick here) and passes 15 after 64 ticks: row 10 of speed 6.
     const slides = (row: number): number => {
       const b = [...music({ 0: { 0: { ...A4, volume: 0, ...fx(0x0a, 0x10) }, [row]: { ...A4, volume: 4 } } }).music];
-      return b.filter((x, i) => x === 0x51 && b[i + 1] === 4 && b[i + 2] === 240).length;
+      return b.filter((x, i) => x === 0x51 && b[i + 1] === 0 && b[i + 2] === 4 && b[i + 3] === 240).length; // step 0x400 = 1/4 per frame
     };
     expect(slides(2)).toBe(2);
     expect(slides(12)).toBe(1);
@@ -512,7 +527,7 @@ describe('furnaceToFamistudio', () => {
     const vol = { code: 0, type: 0, mode: 0, speed: 1, delay: 0, length: 2, loop: 255, release: 255, data: [15, 6] };
     Object.assign(m, { instruments: [{ type: 34, macros: [vol], amiga: { initSample: 0 } }] });
     const song = furnaceToFamistudio(m);
-    expect(has(song.music, [0x78, 0x51, 8, 240])).toBe(true);
+    expect(has(song.music, [0x78, 0x51, 0, 8, 240])).toBe(true); // step 0x800 = 1/2 per frame
     // 0A20 passes 15 after row 4 (Furnace stops it), so both passes enter the loop target without a slide.
     expect(song.lossy.some((l) => l.startsWith('volume slide 0Axy'))).toBe(false);
   });

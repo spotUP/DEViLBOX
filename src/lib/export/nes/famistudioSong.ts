@@ -313,16 +313,18 @@ function pcmToDpcm(levels: number[]): number[] {
 /** NES DPCM rates (Hz, NTSC) for pitch index 0..15. */
 const DPCM_RATES = [4181.71, 4709.93, 5264.04, 5593.04, 6257.95, 7046.35, 7919.35, 8363.42, 9419.86, 11186.1, 12604, 13982, 16884.6, 21306.8, 24858, 33143.9];
 /** 2A03 pulse period of FamiStudio note n (index 46 = A-4 at `a4` Hz); the triangle period is half. */
-const periodRawAt = (n: number, a4: number): number => 1789773 / (16 * a4 * 2 ** ((n - 46) / 12));
+// Furnace's NTSC NES clock, COLOR_NTSC / 2 (dispatch.h, nes.cpp); 1789773 flipped near-half roundings (turtle_byte kick frame 77).
+const NES_NTSC = 315000000 / 88 / 2;
+const periodRawAt = (n: number, a4: number): number => NES_NTSC / (16 * a4 * 2 ** ((n - 46) / 12));
 
 /** Furnace 2A03 clock per chip flag clockSel (nes.cpp setFlags): NTSC, PAL, Dendy. */
-const NES_CLOCKS = [1789773, 4433618.75 * 3 / 8, 4433618.75 * 2 / 5];
-export const furnaceNesClock = (m: { chipFlags?: string[] }): number => NES_CLOCKS[Number(/clockSel=(\d)/.exec(m.chipFlags?.[0] ?? '')?.[1] ?? 0)] ?? 1789773;
+const NES_CLOCKS = [NES_NTSC, 4433618.75 * 3 / 8, 4433618.75 * 2 / 5];
+export const furnaceNesClock = (m: { chipFlags?: string[] }): number => NES_CLOCKS[Number(/clockSel=(\d)/.exec(m.chipFlags?.[0] ?? '')?.[1] ?? 0)] ?? NES_NTSC;
 
 /** NTSC period + 1 for an exact NTSC period + 1 (`raw`), rounded where Furnace rounds: on the song's clock grid. A PAL song
  *  plays an integer PAL period P; the NTSC ROM sounds the same pitch at round((P + 1) * 1789773 / clock) - 1. Rounding the
  *  exact NTSC value instead lands +-1 off (turtle_byte, A-4 = 436 PAL: 24 of 96 note-table entries). NTSC: Math.round. */
-export const roundOnClock = (raw: number, clock: number): number => (clock === 1789773 ? Math.round(raw) : Math.round(Math.round(raw * clock / 1789773) * 1789773 / clock));
+export const roundOnClock = (raw: number, clock: number): number => (clock === NES_NTSC ? Math.round(raw) : Math.round(Math.round(raw * clock / NES_NTSC) * NES_NTSC / clock));
 const SLIDE_FX = new Set([0x01, 0x02, 0x03, 0xe1, 0xe2]);
 const clamp8 = (v: number): number => Math.max(-127, Math.min(127, Math.round(v)));
 /** Furnace VOL_SCALE_LINEAR_BROKEN (dispatch.h): channel volume x macro volume. Default floors; FamiStudio's volume table
@@ -508,7 +510,7 @@ export function bestSlideStep(o: { rawFrom: number; fromPeriod: number; toPeriod
   const fur: number[] = [];
   for (let f = 0; f < o.frames; f++) {
     const u = Math.min(o.totalUnits, o.unitsPerTick * (Math.floor(f / o.perTick) + 1));
-    fur.push(roundOnClock(o.rawFrom * 2 ** (-((o.dirUp ? u : -u) + o.furPitch) / 1536), o.clock ?? 1789773) - 1);
+    fur.push(roundOnClock(o.rawFrom * 2 ** (-((o.dirUp ? u : -u) + o.furPitch) / 1536), o.clock ?? NES_NTSC) - 1);
   }
   let best = Math.max(1, Math.min(127, Math.round(o.guess))), bestCost = Infinity;
   for (let st = 1; st <= 127; st++) {
@@ -579,7 +581,8 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     let sp = [...speeds];
     // FDxx / FExx set the virtual tempo numerator / denominator from their row on (playback.cpp, zero ignored): the row
     // lasts speed x D / N ticks. rowSpeed holds that length in start-tempo speed units (speed x start tempo / row tempo).
-    let vtN = s.virtualTempo > 0 && s.virtualTempoD > 0 ? s.virtualTempo : 1, vtD = vtN === 1 ? 1 : s.virtualTempoD, loopVt = '';
+    // Unset start tempo: Furnace's 150/150 (song.h), so an FDxx/FExx scales against a real denominator, never 1.
+    let vtN = s.virtualTempo > 0 && s.virtualTempoD > 0 ? s.virtualTempo : 150, vtD = s.virtualTempo > 0 && s.virtualTempoD > 0 ? s.virtualTempoD : 150, loopVt = '';
     const vtFx = (o: number, r: number): void => { for (const e of rowFx(o, r)) { if (e.type === 0xfd && e.value > 0) vtN = e.value; if (e.type === 0xfe && e.value > 0) vtD = e.value; } };
     const grooves = m.grooves ?? [];
     vt0 = [vtN, vtD];
@@ -1041,7 +1044,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
           if (tonal && (fxChanged || n > 0)) {
             // Speed is exact (a snapped speed changes the vibrato rate audibly); identical rounded envelopes share one id.
             const x = vibXY >> 4, y = vibXY & 15;
-            let pid = -1, vib: number[] | null = null, vibLen1 = 0, pidEnv: { v: { vals: number[]; loop: number; rel: boolean } | null } = { v: null }; // holder: set inside pitchPid, so TS must not narrow it to null
+            let pid = -1, vib: number[] | null = null, vibU: number[] = [], vibLen1 = 0, pidEnv: { v: { vals: number[]; loop: number; rel: boolean } | null } = { v: null }; // holder: set inside pitchPid, so TS must not narrow it to null
             const pitchPid = (vals: number[], loop: number, rel = false): number => { pidEnv.v = { vals, loop, rel }; return envId(encodeEnvelope(vals, loop, -1, 'pitch', rel)); };
             if (x > 0 && y > 0) {
               // Furnace steps a 64-entry sine x per tick and has stepped once on the note tick: loop the whole cycle set
@@ -1087,6 +1090,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
                 if (!linear) return Math.round(-amp * Math.sin(2 * Math.PI * phase / 64));
                 // Furnace: vibTable = (short)(127 sin) truncates; pitch = ((depth * vibTable * vibratoFine(15)) >> 4) / 15, C division truncates.
                 const u = Math.trunc(((y * Math.trunc(127 * Math.sin(2 * Math.PI * (phase & 63) / 64)) * 15) >> 4) / 15);
+                vibU[i] = u;
                 return rnd(X * 2 ** (-(u + fp) / 1536)) - 1 - P - F;
               });
               vibLen1 = len1;
@@ -1123,7 +1127,30 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
                 // the first-pass deltas played turtle_byte's triangle kick 221 -> 635 as 220 -> 508 (frames 144-156).
                 const tk = rel && !vib ? macroFrames(pm, 'pitch', lossy, undefined, 1, m.version) : null;
                 const loopSum = tk && tk.loop >= 0 ? tk.vals.slice(tk.loop).reduce((x, y) => x + y, 0) : 0;
-                if (tk && loopSum !== 0) {
+                // Under an arpeggio (00xy, or the instrument's arp on its note) Furnace rounds note + arp + fine + macro once per
+                // tick (calcFreq, linear pitch), so the period offset follows each frame's arp note. One merged envelope, each frame
+                // against its own arp note, its periodic tail looped (smashtv pulse1 frame 1260: 00xy over a -16 semitone ADSR
+                // slide; the base note's offset on the arp frames played 301 for 276).
+                // Vibrato (linear) joins in the same units: Furnace rounds vibrato + macro once, separately rounded offsets were 1-3 off.
+                const arpF = arpXY !== 0 ? { vals: arp00(), loop: 0 } : n > 0 && insArp?.vals.some((v) => v !== 0) ? insArp : null;
+                if (arpF || vibU.length) {
+                  const tv = macroFrames(ex !== pm && !rel ? { ...ex, mode: 0 } : pm, 'pitch', new Lossy(), undefined, 1, m.version);
+                  const idx = (a: { vals: number[]; loop: number }, i: number): number => (i < a.vals.length ? i : a.loop >= 0 ? a.loop + ((i - a.loop) % (a.vals.length - a.loop)) : -1);
+                  const rowPh = seq[ri].t - seq[ri].frame, deltas: number[] = [];
+                  let v = 0, tick = -1, prev = 0;
+                  for (let f = 0; f < 240; f++) {
+                    for (const k = tickAtFrame(f, macroRate, rowPh); tick < k;) {
+                      const j = idx(tv, ++tick);
+                      v = rel ? v + (j >= 0 ? tv.vals[j] : 0) : tv.vals[j >= 0 ? j : tv.vals.length - 1] ?? 0;
+                    }
+                    const ja = arpF ? idx(arpF, f) : 0, kn = Math.max(1, Math.min(96, (src || 46) + (arpF?.vals[ja >= 0 ? ja : arpF.vals.length - 1] ?? 0)));
+                    const o = rnd(pulsePeriodRaw(kn) * 2 ** (-(v + (vibU[f % vibU.length] ?? 0) + fp) / 1536)) - 1 - pulsePeriod(kn) - F;
+                    if (pulsePeriod(kn) + o > 2047 || pulsePeriod(kn) + o < 0) break;
+                    deltas.push(o - prev); prev = o;
+                  }
+                  const lt = loopPeriodicTail(deltas.length ? deltas : [0]);
+                  pid = pitchPid(lt.deltas, lt.loop, true);
+                } else if (tk && loopSum !== 0) {
                   const at = (i: number): number => tk.vals[i < tk.vals.length ? i : tk.loop + ((i - tk.loop) % (tk.vals.length - tk.loop))];
                   const rowPh = seq[ri].t - seq[ri].frame, deltas: number[] = [];
                   let sum = 0, tick = -1, prev = 0;
@@ -1146,7 +1173,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             // linear), the engine adds one period offset F taken at the base note. Without vibrato or a pitch macro the
             // per-step difference goes into a pitch envelope stepping with the arp envelope (same frames and loop; both
             // restart on the note attack, and a 00xy change restarts both with 0x4b + 0x49).
-            // shortcut: under vibrato or a pitch macro the arp steps keep the base note's offset (needs one merged envelope).
+            // shortcut: under vibrato the arp steps keep the base note's offset (a pitch macro merges above), upgrade if a song shows it.
             const fp = fineRaw - 128;
             const arpSteps = pid < 0 && linear && fp ? (arpXY !== 0 ? { vals: arp00(), loop: 0 } : n > 0 ? insArp : null) : null;
             if (arpSteps && arpSteps.vals.some((v) => v !== 0)) {
@@ -1530,12 +1557,12 @@ export function buildFamistudioRom(player: Uint8Array, meta: FamistudioMeta, son
   if (meta.taccAddr !== undefined && song.tempoAcc !== undefined) { rom[at(meta.taccAddr)] = song.tempoAcc & 0xff; rom[at(meta.taccAddr) + 1] = song.tempoAcc >> 8; }
   // Always rewrite: also saturates notes below A-1 at 2047 like Furnace (nes.cpp: if (freq>2047) freq=2047), where the
   // stock table's 12-bit periods wrap in $4003/$400B and sound high.
-  retuneNoteTable(rom, song.tuning || 440, song.clock ?? 1789773);
+  retuneNoteTable(rom, song.tuning || 440, song.clock ?? NES_NTSC);
   return rom;
 }
 
 /** FamiStudio NTSC note table entry n (index 46 = A-4 at `a4` Hz), as NoteTables/famistudio_note_table_*.bin holds it. */
-const noteTablePeriod = (n: number, a4: number, clock = 1789773): number => (n === 0 ? 0 : roundOnClock(periodRawAt(n, a4), clock) - 1);
+const noteTablePeriod = (n: number, a4: number, clock = NES_NTSC): number => (n === 0 ? 0 : roundOnClock(periodRawAt(n, a4), clock) - 1);
 
 /** FamiStudio has no song tuning: the engine plays one A-440 table (97 LSBs, then 97 MSBs). Furnace's A-4 tuning
  *  (song.tuning, e.g. 433 or 392) moves every note, so rewrite that table in the ROM for the song's A-4. */
