@@ -44,6 +44,7 @@ ROWB    = 40
 PLANE   = ROWB*256
 BOT     = 216                   ; (5 + 22 bar rows) * 8
 TW      = 29                    ; title width
+FW      = 32                    ; format name width (row 3 right of PAULA)
 HOOKMAX = 96
 C_TEXT  = 1
 C_DIM   = 2
@@ -364,8 +365,13 @@ _screen_init:
         moveq   #3,d2
         moveq   #C_BAR,d3
         bsr     draw_str
-        lea     str_plat,a0
-        moveq   #40-1-5,d1
+        lea     adf_format,a0       ; right-aligned: col 39 - length
+        move.l  a0,a2
+.fl:    tst.b   (a2)+
+        bne.b   .fl
+        sub.l   a0,a2
+        moveq   #40,d1
+        sub.w   a2,d1
         moveq   #3,d2
         moveq   #C_DIM,d3
         bsr     draw_str
@@ -1171,7 +1177,10 @@ timestr:        dc.b '{ 00:00',0
 songstr:        ds.b 24
 str_logo:       dc.b 'DEVILBOX',0
 str_chip:       dc.b 'PAULA',0
-str_plat:       dc.b 'AMIGA',0
+        xdef    _adf_format
+_adf_format:                            ; format name, NUL padded to FW+1; build_adf.py patches it per template
+adf_format:     dc.b 'AMIGA'
+        dcb.b   FW+1-5,0
         even
 ; PAL lowres 320x256, 3 planes; FMODE/BPLCON3 are AGA/ECS defaults, OCS ignores
 ; them; SPRxCTL writes disarm any sprite the OS left.

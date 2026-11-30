@@ -32,6 +32,7 @@
         xdef    _uade_module_len
         xdef    _uade_module_src
         xdef    _pt4_vols
+        xdef    _uade_paula_hook
         xdef    _pt4_pool
         xdef    _pt4_pool_end
 
@@ -139,6 +140,7 @@ _uade_sub_max:          dc.l    0
 _uade_reloc_base:       dc.l    pt4_barpat
 _uade_mod_base:         dc.l    0
 _uade_saved_execbase:   dc.l    0
+_uade_paula_hook:       dc.l    0       ; screen.s stores its Paula-write sink here; PT4 never calls it
 pt4_save_sp:            dc.l    0
 pt4_irq_sp:             dc.l    0
 _pt4_vols:              ds.b    4*44

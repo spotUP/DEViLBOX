@@ -2,40 +2,44 @@
   "templates": {
     "AM-Composer": {
       "adf": "AM-Composer.adf",
-      "adfSha256": "5b27e4affc27b5d99d7940a62edc26d7f6603b68ec657138221d24b9febb9a6c",
+      "adfSha256": "211dc19bd69dbab5ed1fc359b938957dc22ead2d704de542e73d87a2f42c7576",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 41580,
+        "diskOffset": 41776,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 41576,
+        "diskOffset": 41772,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 271442,
+        "diskOffset": 271638,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 310532,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
-        "IMG_LEN": "0x42600",
+        "IMG_LEN": "0x42800",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC5A600",
-        "BSS_LEN": "0x8808",
+        "BSS_BASE": "0xC5A800",
+        "BSS_LEN": "0x237B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x4BD04",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 126896,
+        "chipPool": 115376
       },
       "provenWith": {
         "name": "krymini title.amc",
         "bytes": 145210
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "81fd19d25d2e5813f314fe54f2f88606926204825e364b3467e56f74c3c34f0b"
       },
       "prefixes": [
@@ -44,40 +48,44 @@
     },
     "AProSys": {
       "adf": "AProSys.adf",
-      "adfSha256": "f2702b8809a46f54f6dbec99c971c516b8f74d7afbed757f8df37d4ebe2db74f",
+      "adfSha256": "05a80b6464ee1fcfe8c5d595aad097b5d1b94bcadbb4ea533573870d587a7c61",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 48188,
+        "diskOffset": 48384,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 48184,
+        "diskOffset": 48380,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 278044,
+        "diskOffset": 278240,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 365828,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
-        "IMG_LEN": "0x44000",
+        "IMG_LEN": "0x44200",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC5C000",
-        "BSS_LEN": "0x14808",
+        "BSS_BASE": "0xC5C200",
+        "BSS_LEN": "0x21DB8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x59504",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 120240,
+        "chipPool": 109232
       },
       "provenWith": {
         "name": "action.aps",
         "bytes": 1890
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "9385d3bae2d6908ef2ee43dc284db6f81d28e1e9f0d8488cb520788890eb8e65"
       },
       "prefixes": [
@@ -86,40 +94,44 @@
     },
     "AbyssHighestExperience": {
       "adf": "AbyssHighestExperience.adf",
-      "adfSha256": "f6c2e5845e817ab5a58bc6378c2ee05f38f3d1b7485ed29b25d7c5400bbc4f70",
+      "adfSha256": "3a271cdc8e0d260cc76688fdd1f26943e73643602239325aed5d0ef4251b7bef",
       "target": "a1200",
       "cpu": "68020",
       "moduleSlot": {
-        "diskOffset": 50648,
+        "diskOffset": 50844,
         "maxBytes": 65536
       },
       "moduleLengthWord": {
-        "diskOffset": 50644,
+        "diskOffset": 50840,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 527482,
+        "diskOffset": 527678,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 157460,
+      "chipArenaBytes": 933812,
       "memory": {
         "IMG_BASE": "0x100000",
         "IMG_LEN": "0x81000",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0x181000",
-        "BSS_LEN": "0x75B40",
+        "BSS_LEN": "0x7CFC0",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x26714",
+        "CHIP_LEN": "0xE3FB4",
         "ENTRY": "0x100000"
+      },
+      "heapBytes": {
+        "any": 493495,
+        "chipPool": 795312
       },
       "provenWith": {
         "name": "aces_high.ahx",
         "bytes": 26327
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "ce55646788639b86811063178613a5b31f783a325dbc60919cfc9596143d3db0"
       },
       "prefixes": [
@@ -129,40 +141,44 @@
     },
     "ActionAmics": {
       "adf": "ActionAmics.adf",
-      "adfSha256": "157aa54b3747742fd94f2b9d310cd8c104e04c26e50b4a5b536d3680e17f0a4c",
+      "adfSha256": "01d19cc24e8d9d98b68775755b14f9d8d3881f220188bf8b63d8da834cc93f6e",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 43140,
+        "diskOffset": 43336,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 43136,
+        "diskOffset": 43332,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 273000,
+        "diskOffset": 273196,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 360708,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
-        "IMG_LEN": "0x42C00",
+        "IMG_LEN": "0x42E00",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC5AC00",
-        "BSS_LEN": "0x14808",
+        "BSS_BASE": "0xC5AE00",
+        "BSS_LEN": "0x231B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x58104",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 125360,
+        "chipPool": 114352
       },
       "provenWith": {
         "name": "dynablaster.ast",
         "bytes": 140880
       },
       "sources": {
-        "tool": "b7ca306616a43f066d5b5ec3e2aaad4a3a1720667abea6d1060f28791a840b27",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "cedf7487f4b42085fac61d143f63b424dd2f932d9746527fa466467750c380bd"
       },
       "prefixes": [
@@ -171,40 +187,44 @@
     },
     "Anders_0land": {
       "adf": "Anders_0land.adf",
-      "adfSha256": "ead71dddd127dac4707b359bf5fac44fa0f7a4b969539aba4d586cbf2528664d",
+      "adfSha256": "2e50ee42291dcec9ad31c791e88d6f08b98021f0f55e3ef5d9dc991ddd24a1b7",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 41732,
+        "diskOffset": 41928,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 41728,
+        "diskOffset": 41924,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 271594,
+        "diskOffset": 271790,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 359684,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
         "IMG_LEN": "0x42800",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0xC5A800",
-        "BSS_LEN": "0x14808",
+        "BSS_LEN": "0x237B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x57D04",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 126896,
+        "chipPool": 115376
       },
       "provenWith": {
         "name": "primemover_09.hot",
         "bytes": 3036
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "3e58a705b80e61ceb42c2e17e7c4a1f95ae829125267b041fcd434877b416b0a"
       },
       "prefixes": [
@@ -213,40 +233,44 @@
     },
     "ArtAndMagic": {
       "adf": "ArtAndMagic.adf",
-      "adfSha256": "d827286b9281276b9ffd7d12dabe07135d6b933129fa9db6e6e437e4fdf9ed4a",
+      "adfSha256": "f27c525e125670e9555771fafce03a837d5b387092f84c03c36e33b617e1e3ba",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 38948,
+        "diskOffset": 39144,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 38944,
+        "diskOffset": 39140,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 268810,
+        "diskOffset": 269006,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 356612,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
-        "IMG_LEN": "0x41C00",
+        "IMG_LEN": "0x41E00",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC59C00",
-        "BSS_LEN": "0x14808",
+        "BSS_BASE": "0xC59E00",
+        "BSS_LEN": "0x241B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x57104",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 129456,
+        "chipPool": 118448
       },
       "provenWith": {
         "name": "agony-level1.aam",
         "bytes": 57522
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "c89661bc4b22bb5c05ae8f69321da6bdb54d59d21ae87453689ca3f056ed36ae"
       },
       "prefixes": [
@@ -255,40 +279,44 @@
     },
     "ArtOfNoise-4V": {
       "adf": "ArtOfNoise-4V.adf",
-      "adfSha256": "ebb8779e75d08a60482fd6096746d276db0b14dca8a7cbfae0b3125154c7ccb7",
+      "adfSha256": "d9b76c50ef3bcf729a60d047760b725df55783795d868edc4942d8ccce95e3b9",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 46832,
+        "diskOffset": 47028,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 46828,
+        "diskOffset": 47024,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 276694,
+        "diskOffset": 276890,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 315652,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
         "IMG_LEN": "0x43C00",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0xC5BC00",
-        "BSS_LEN": "0x8808",
+        "BSS_LEN": "0x223B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x4D104",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 121776,
+        "chipPool": 110256
       },
       "provenWith": {
         "name": "inside.blipp.aon",
         "bytes": 63356
       },
       "sources": {
-        "tool": "b7ca306616a43f066d5b5ec3e2aaad4a3a1720667abea6d1060f28791a840b27",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "5da857dab93a7f3d5c7570468c7076b48b5ae19b242d12788c7f004d0250f873"
       },
       "prefixes": [
@@ -298,40 +326,44 @@
     },
     "Ashley_Hogg": {
       "adf": "Ashley_Hogg.adf",
-      "adfSha256": "d939e14e556db82bfb6858a6e95e17f230a92b32c2182322697d7d84842aee54",
+      "adfSha256": "aca07d02f549e43328f5ad03e4ad8237066734826a60af952c2e948f53590c14",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 41260,
+        "diskOffset": 41456,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 41256,
+        "diskOffset": 41452,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 271128,
+        "diskOffset": 271324,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 358660,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
         "IMG_LEN": "0x42600",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0xC5A600",
-        "BSS_LEN": "0x14808",
+        "BSS_LEN": "0x239B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x57904",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 127408,
+        "chipPool": 116400
       },
       "provenWith": {
         "name": "ash.nobby_the_aardvark",
         "bytes": 38444
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "80949d8cbfea483bf1b7e37d9fcc0d01189cd7e16e17cf09bf2173bd5c869443"
       },
       "prefixes": [
@@ -340,49 +372,53 @@
     },
     "AudioSculpture": {
       "adf": "AudioSculpture.adf",
-      "adfSha256": "7bde1371cd85c91076fc38c0ad964b28a5980b2aef4a7405929c1f00b11ac6d3",
+      "adfSha256": "4aa996cdb6cc70193feec7302d26c6d831533d8f30ddb97c9201bca2b4542a4d",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 44272,
-        "maxBytes": 65536
+        "diskOffset": 44468,
+        "maxBytes": 20480
       },
       "moduleLengthWord": {
-        "diskOffset": 44268,
+        "diskOffset": 44464,
         "bytes": 4,
         "endian": "big"
       },
       "companionSlot": {
-        "diskOffset": 109808,
+        "diskOffset": 64948,
         "maxBytes": 16384
       },
       "companionLengthWord": {
-        "diskOffset": 126200,
+        "diskOffset": 81340,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 126716,
+        "diskOffset": 81856,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 214276,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
-        "IMG_LEN": "0x1F200",
+        "IMG_LEN": "0x14200",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC37200",
-        "BSS_LEN": "0x14808",
+        "BSS_BASE": "0xC2C200",
+        "BSS_LEN": "0x51DB8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x34504",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 316848,
+        "chipPool": 322224
       },
       "provenWith": {
         "name": "turtle-ready.adsc",
         "bytes": 6204
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "2eb9551384c6eaaaacb87e1ac2ee726ccb096653f9c76bd55f9e6e0919b88d95"
       },
       "prefixes": [
@@ -392,40 +428,44 @@
     },
     "BeathovenSynthesizer": {
       "adf": "BeathovenSynthesizer.adf",
-      "adfSha256": "68bcd63160cd2e67dcda630c004b092420dc8c17389987ed2b050c334257085e",
+      "adfSha256": "2e802aa994667ebc420913ea90c53102d1d7706a9185e01cac21114a49a08a87",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 40852,
+        "diskOffset": 41048,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 40848,
+        "diskOffset": 41044,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 270720,
+        "diskOffset": 270916,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 380532,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
         "IMG_LEN": "0x42400",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0xC5A400",
-        "BSS_LEN": "0x14808",
+        "BSS_LEN": "0x23BB8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x5CE74",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 127920,
+        "chipPool": 116400
       },
       "provenWith": {
         "name": "beathoven_smallest.bss",
         "bytes": 22264
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "8f2ea3e1681e89dde07583ca2835670722c86e420fc61ee8544aee5f581e1461"
       },
       "prefixes": [
@@ -434,40 +474,44 @@
     },
     "BenDaglish": {
       "adf": "BenDaglish.adf",
-      "adfSha256": "9bcfb97e8be927612fc4631291df4770a70ba28c39224d3ae9489738fbe790fa",
+      "adfSha256": "53649f20ad50b5e28af25fbbeefc953cfd9420eb331122bd1324743b61928690",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 40996,
+        "diskOffset": 41192,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 40992,
+        "diskOffset": 41188,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 270868,
+        "diskOffset": 271064,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 309508,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
-        "IMG_LEN": "0x42400",
+        "IMG_LEN": "0x42600",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC5A400",
-        "BSS_LEN": "0x8808",
+        "BSS_BASE": "0xC5A600",
+        "BSS_LEN": "0x239B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x4B904",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 127408,
+        "chipPool": 116400
       },
       "provenWith": {
         "name": "motorhead-titleandingame.bd",
         "bytes": 63200
       },
       "sources": {
-        "tool": "b7ca306616a43f066d5b5ec3e2aaad4a3a1720667abea6d1060f28791a840b27",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "585f3910710270470e6fe9d370bc650f627aa25f15de5eb69dea6e4bbbe58935"
       },
       "prefixes": [
@@ -476,40 +520,44 @@
     },
     "BenDaglish-SID": {
       "adf": "BenDaglish-SID.adf",
-      "adfSha256": "ce732e844910db238cc7ad313fc6980131dfa8eb6910fcfa8410a91a593341e9",
+      "adfSha256": "22d29c6e72337b82550352c80f992ad6f6d03e2d5b897868cb52c1d683d533e5",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 39804,
+        "diskOffset": 40000,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 39800,
+        "diskOffset": 39996,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 269662,
+        "diskOffset": 269858,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 332532,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
         "IMG_LEN": "0x42000",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0xC5A000",
-        "BSS_LEN": "0x8808",
+        "BSS_LEN": "0x23FB8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x512F4",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 128944,
+        "chipPool": 117424
       },
       "provenWith": {
         "name": "terramex.bds",
         "bytes": 8352
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "c8f58610d481c28f85579f8b01af941ab5136af2160980fa63051e95a0c619a9"
       },
       "prefixes": [
@@ -518,40 +566,44 @@
     },
     "ChipTracker": {
       "adf": "ChipTracker.adf",
-      "adfSha256": "039bc7c45f200ed7ecd7065bbbad0a6fb191ec83acbb65375040ddcaad285387",
+      "adfSha256": "61da9b0d074b2516581745b4d46db6cd477de682a7c71053a40c3024d9e75d50",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 42976,
+        "diskOffset": 43172,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 42972,
+        "diskOffset": 43168,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 272836,
+        "diskOffset": 273032,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 360708,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
-        "IMG_LEN": "0x42C00",
+        "IMG_LEN": "0x42E00",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC5AC00",
-        "BSS_LEN": "0x14808",
+        "BSS_BASE": "0xC5AE00",
+        "BSS_LEN": "0x231B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x58104",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 125360,
+        "chipPool": 114352
       },
       "provenWith": {
         "name": "chiptracker.cba",
         "bytes": 9016
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "a2f2aa49e74ff36956548abeaf36753acced51be9d42df6efd6dca48c7eaf7cc"
       },
       "prefixes": [
@@ -560,40 +612,44 @@
     },
     "CoreDesign": {
       "adf": "CoreDesign.adf",
-      "adfSha256": "20370eb2544e6b1f1716d1b44aaf72f970bca3a1f4f7b423345eb1f8db2305b6",
+      "adfSha256": "e828b7dd65ca3b0ad694e946ba085d61e18e102449cc18abcf7599a917f19c7e",
       "target": "a1200",
       "cpu": "68020",
       "moduleSlot": {
-        "diskOffset": 40324,
+        "diskOffset": 40520,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 40320,
+        "diskOffset": 40516,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 270186,
+        "diskOffset": 270382,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 513808,
+      "chipArenaBytes": 933824,
       "memory": {
         "IMG_BASE": "0x100000",
         "IMG_LEN": "0x42200",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0x142200",
-        "BSS_LEN": "0x14808",
+        "BSS_LEN": "0xBBDB8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x7D710",
+        "CHIP_LEN": "0xE3FC0",
         "ENTRY": "0x100000"
+      },
+      "heapBytes": {
+        "any": 751024,
+        "chipPool": 641724
       },
       "provenWith": {
         "name": "dynamite_dux.core",
         "bytes": 156532
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "bcb2294a92023d97bb322e2bf8ec0700ae94a17cf059f34ec9af5e7958795fd6"
       },
       "prefixes": [
@@ -602,40 +658,44 @@
     },
     "CustomMade": {
       "adf": "CustomMade.adf",
-      "adfSha256": "9ce288dbf6c0775a862d530ac78f7b7cbd3542d23d75ad4ec953ee6257254001",
+      "adfSha256": "0b4e244184f36806dd4cd0bc399890321b8921fff2dc677152ef7aa7d17d6465",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 42188,
+        "diskOffset": 42320,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 42184,
+        "diskOffset": 42316,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 272044,
+        "diskOffset": 272176,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 321476,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
         "IMG_LEN": "0x42A00",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0xC5AA00",
-        "BSS_LEN": "0x8808",
+        "BSS_LEN": "0x235B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x4E7C4",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 126384,
+        "chipPool": 115376
       },
       "provenWith": {
         "name": "astra 2.rk",
         "bytes": 11368
       },
       "sources": {
-        "tool": "a251e2f3e5f4a3a4a16cad1d50c61444aa75358f652cdf4cd14422bd606ddbec",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "170b379f48461877ddcee732338668f3a6c900eadfe08bee119f8fd2af161e49"
       },
       "prefixes": [
@@ -646,40 +706,44 @@
     },
     "DIGI-Booster": {
       "adf": "DIGI-Booster.adf",
-      "adfSha256": "6979c94baab17a2f6dbb881ab62ee5dd80c749745b8534d6e8bcb74116f4cbff",
+      "adfSha256": "b0fd03de9b2ab2852977e6062bfae0d9afe5fe5bd77c5ba1a2c71ffd893748a0",
       "target": "a1200",
       "cpu": "68020",
       "moduleSlot": {
-        "diskOffset": 49984,
+        "diskOffset": 50180,
         "maxBytes": 524288
       },
       "moduleLengthWord": {
-        "diskOffset": 49980,
+        "diskOffset": 50176,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 574760,
+        "diskOffset": 574956,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 845060,
+      "chipArenaBytes": 933812,
       "memory": {
         "IMG_BASE": "0x100000",
         "IMG_LEN": "0x8C800",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0x18C800",
-        "BSS_LEN": "0x14808",
+        "BSS_LEN": "0x717B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0xCE504",
+        "CHIP_LEN": "0xE3FB4",
         "ENTRY": "0x100000"
+      },
+      "heapBytes": {
+        "any": 446384,
+        "chipPool": 154288
       },
       "provenWith": {
         "name": "the_day_after.digi",
         "bytes": 521656
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "485b77266dba0b59f5f71de1beabde89c6396dc0e203f50ee38e068b9683f133"
       },
       "prefixes": [
@@ -689,40 +753,44 @@
     },
     "DaveLowe": {
       "adf": "DaveLowe.adf",
-      "adfSha256": "7ff2531c5b60140f36fc8808f3b53d9105fe6316496eea1f072e7d9224cdaf1a",
+      "adfSha256": "90d7fa436f9297993e95f9763fe4e327b1b11aa5952fe38b8198931a325eb354",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 40996,
+        "diskOffset": 41192,
         "maxBytes": 208896
       },
       "moduleLengthWord": {
-        "diskOffset": 40992,
+        "diskOffset": 41188,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 250390,
+        "diskOffset": 250586,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 408396,
+      "chipArenaBytes": 409532,
       "memory": {
         "IMG_BASE": "0xC18000",
-        "IMG_LEN": "0x3D400",
+        "IMG_LEN": "0x3D600",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC55400",
-        "BSS_LEN": "0x8808",
+        "BSS_BASE": "0xC55600",
+        "BSS_LEN": "0x289B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x63B4C",
+        "CHIP_LEN": "0x63FBC",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 147888,
+        "chipPool": 136888
       },
       "provenWith": {
         "name": "incredibleshrinkingsphere.dl",
         "bytes": 122564
       },
       "sources": {
-        "tool": "b7ca306616a43f066d5b5ec3e2aaad4a3a1720667abea6d1060f28791a840b27",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "b77bea3bd4732607e7aaa4ca9cd48057654d5b2fff55b58ab0365b2f84d2409b"
       },
       "prefixes": [
@@ -731,40 +799,44 @@
     },
     "DavidHanney": {
       "adf": "DavidHanney.adf",
-      "adfSha256": "2fe6fb38c511f5cbf14365c6712704847d7b16723e31c991052fd4c2f4e03f48",
+      "adfSha256": "e9fc12a4965f9df7a598bc37788a6f978cd93a89a2878f041c6c93e4b9e0d83d",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 47444,
+        "diskOffset": 47640,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 47440,
+        "diskOffset": 47636,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 277308,
+        "diskOffset": 277504,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 364804,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
         "IMG_LEN": "0x43E00",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0xC5BE00",
-        "BSS_LEN": "0x14808",
+        "BSS_LEN": "0x221B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x59104",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 121264,
+        "chipPool": 110256
       },
       "provenWith": {
         "name": "tearaway_thomas.dh",
         "bytes": 3402
       },
       "sources": {
-        "tool": "b7ca306616a43f066d5b5ec3e2aaad4a3a1720667abea6d1060f28791a840b27",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "1691e2912938304d52713afd162f01836b3e6fed92a786c88af92485c3ac2e3f"
       },
       "prefixes": [
@@ -773,40 +845,44 @@
     },
     "DavidWhittaker": {
       "adf": "DavidWhittaker.adf",
-      "adfSha256": "557965879c812138f8479c959b35c24977d9f8c7cf2ee2029e03b15ae1dfbf88",
+      "adfSha256": "01f39af7b1c9b383c5602229263984f3c4c5e9553cb8ec69a7d5dc95a6d29508",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 42492,
+        "diskOffset": 42688,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 42488,
+        "diskOffset": 42684,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 272344,
+        "diskOffset": 272540,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 360708,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
-        "IMG_LEN": "0x42A00",
+        "IMG_LEN": "0x42C00",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC5AA00",
-        "BSS_LEN": "0x14808",
+        "BSS_BASE": "0xC5AC00",
+        "BSS_LEN": "0x233B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x58104",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 125872,
+        "chipPool": 114352
       },
       "provenWith": {
         "name": "apb.dw",
         "bytes": 45810
       },
       "sources": {
-        "tool": "b7ca306616a43f066d5b5ec3e2aaad4a3a1720667abea6d1060f28791a840b27",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "f2b0eeb0d4152b07d1e9db8eab078e656da297a5513dd8f5f7864a7f35f51845"
       },
       "prefixes": [
@@ -816,40 +892,44 @@
     },
     "DeltaMusic1.3": {
       "adf": "DeltaMusic1.3.adf",
-      "adfSha256": "2fd5b4a60beae07b3c6fe340e01444ef14ddd014920457f198768d9dbf190c66",
+      "adfSha256": "cbd0b27c6c8df27537a7beca871ab8a5b4835b4ec063b684740520e0e3c99aa7",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 41136,
+        "diskOffset": 41332,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 41132,
+        "diskOffset": 41328,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 270992,
+        "diskOffset": 271188,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 309508,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
         "IMG_LEN": "0x42600",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0xC5A600",
-        "BSS_LEN": "0x8808",
+        "BSS_LEN": "0x239B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x4B904",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 127408,
+        "chipPool": 116400
       },
       "provenWith": {
         "name": "triplex1.dm",
         "bytes": 10692
       },
       "sources": {
-        "tool": "b7ca306616a43f066d5b5ec3e2aaad4a3a1720667abea6d1060f28791a840b27",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "52cf7dbf8320f20931a88344aa687a4d6a60f529232d19453b5eb61111f0856e"
       },
       "prefixes": [
@@ -860,40 +940,44 @@
     },
     "DeltaMusic2.0": {
       "adf": "DeltaMusic2.0.adf",
-      "adfSha256": "df433888fb8b452504770a8897ca9d94bbe6040915cd47611ba49e6b5c4787fe",
+      "adfSha256": "79cbcc0133de15dd7791b4ce218572f1bad246c6ef326eb5ecb8ca751027b2b7",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 39260,
+        "diskOffset": 39456,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 39256,
+        "diskOffset": 39452,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 269122,
+        "diskOffset": 269318,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 307460,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
         "IMG_LEN": "0x41E00",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0xC59E00",
-        "BSS_LEN": "0x8808",
+        "BSS_LEN": "0x241B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x4B104",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 129456,
+        "chipPool": 118448
       },
       "provenWith": {
         "name": "anthrox_intro.dm2",
         "bytes": 20922
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "90b92efe40439d66458d438a233935aeec118dce54cd5b52325c4f55fa1124f5"
       },
       "prefixes": [
@@ -903,40 +987,44 @@
     },
     "Desire": {
       "adf": "Desire.adf",
-      "adfSha256": "51f88f0e4fa7063872341a701541e111393cce2803cbeeddc2e1cdcfcbf00a14",
+      "adfSha256": "55ccfc04b62d4f30fc8381fc3fcc275a88f0983a7738cc8b56328a695197ec09",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 40156,
+        "diskOffset": 40352,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 40152,
+        "diskOffset": 40348,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 270018,
+        "diskOffset": 270214,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 357636,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
         "IMG_LEN": "0x42200",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0xC5A200",
-        "BSS_LEN": "0x14808",
+        "BSS_LEN": "0x23DB8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x57504",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 128432,
+        "chipPool": 117424
       },
       "provenWith": {
         "name": "batmanreturns.dsr",
         "bytes": 87852
       },
       "sources": {
-        "tool": "44227841b0ac89bb759ec1deb8680d6231cabe76465cf5edb49886ea44745c2c",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "30afeb818559561504a9c5a765e45d6d477287ea4f2a0ff26e1b9f4c06729d93"
       },
       "prefixes": [
@@ -945,40 +1033,44 @@
     },
     "DigitalSoundStudio": {
       "adf": "DigitalSoundStudio.adf",
-      "adfSha256": "65957640764e7ce3db1d6fbe919b876a505a9002ce97fa851602493699c56446",
+      "adfSha256": "2077e02ed55858380dfbfeedb04d398ca6189e9dc7fe591cfe730753bbce67c5",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 44672,
+        "diskOffset": 44868,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 44668,
+        "diskOffset": 44864,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 274528,
+        "diskOffset": 274724,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 361732,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
-        "IMG_LEN": "0x43200",
+        "IMG_LEN": "0x43400",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC5B200",
-        "BSS_LEN": "0x14808",
+        "BSS_BASE": "0xC5B400",
+        "BSS_LEN": "0x22BB8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x58504",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 123824,
+        "chipPool": 113328
       },
       "provenWith": {
         "name": "doxtro3.dss",
         "bytes": 131252
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "57e1efe89779580e38384b1ec5f2d392bebd7657c90932961777d0319176b07c"
       },
       "prefixes": [
@@ -987,79 +1079,90 @@
     },
     "DynamicSynthesizer": {
       "adf": "DynamicSynthesizer.adf",
-      "adfSha256": "fb920eeeef3bcad17d07f24368a761a81b3ff1473d62343fc05244beb66878cf",
+      "adfSha256": "ba879b751d51b17d55ee24a6e97d387da4762e98e72bccefd06d1d13afeb8740",
       "target": "a1200",
       "cpu": "68020",
       "moduleSlot": {
-        "diskOffset": 41324,
+        "diskOffset": 41520,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 41320,
+        "diskOffset": 41516,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 271176,
+        "diskOffset": 271372,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 358660,
+      "chipArenaBytes": 933812,
       "memory": {
         "IMG_BASE": "0x100000",
         "IMG_LEN": "0x42600",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0x142600",
-        "BSS_LEN": "0x14808",
+        "BSS_LEN": "0xBB9B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x57904",
+        "CHIP_LEN": "0xE3FB4",
         "ENTRY": "0x100000"
+      },
+      "heapBytes": {
+        "any": 750000,
+        "chipPool": 640688
       },
       "provenWith": {
         "name": "dns.ptc",
         "bytes": 14096
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "d992f5d2d9a9b315bf718af6f45cb93de49208e89a34453caba841d44b223509"
-      }
+      },
+      "prefixes": [
+        "dns"
+      ]
     },
     "EMS": {
       "adf": "EMS.adf",
-      "adfSha256": "e2526ba2161a0b388196855b7bf4511f4a8e20dbe9a9923bb5e93ee2b6cb8f94",
+      "adfSha256": "5377cafb7b93934fd365d5054d2eed01c9b0d3a2bb7d5a5684283465c7af2021",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 41428,
+        "diskOffset": 41624,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 41424,
+        "diskOffset": 41620,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 271286,
+        "diskOffset": 271482,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 358660,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
-        "IMG_LEN": "0x42600",
+        "IMG_LEN": "0x42800",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC5A600",
-        "BSS_LEN": "0x14808",
+        "BSS_BASE": "0xC5A800",
+        "BSS_LEN": "0x237B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x57904",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 126896,
+        "chipPool": 116400
       },
       "provenWith": {
         "name": "je taime.ems",
         "bytes": 46060
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "7803230a31cb7eca7525f741aba05ebd413166ab9f4398106eceaefe7c017472"
       },
       "prefixes": [
@@ -1068,40 +1171,44 @@
     },
     "EMS-6": {
       "adf": "EMS-6.adf",
-      "adfSha256": "5da0e427a1e2992d97f19c831eb7d88dea2a4f60e1fced5ee06dc4c473c5967b",
+      "adfSha256": "f94d356fae58a12678a2426ac7894bfb577db33a20c525e2f0232ecc96273a47",
       "target": "a1200",
       "cpu": "68020",
       "moduleSlot": {
-        "diskOffset": 56900,
+        "diskOffset": 57092,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 56896,
+        "diskOffset": 57088,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 286760,
+        "diskOffset": 286952,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 375044,
+      "chipArenaBytes": 933812,
       "memory": {
         "IMG_BASE": "0x100000",
-        "IMG_LEN": "0x46200",
+        "IMG_LEN": "0x46400",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0x146200",
-        "BSS_LEN": "0x14808",
+        "BSS_BASE": "0x146400",
+        "BSS_LEN": "0xB7BB8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x5B904",
+        "CHIP_LEN": "0xE3FB4",
         "ENTRY": "0x100000"
+      },
+      "heapBytes": {
+        "any": 734128,
+        "chipPool": 624304
       },
       "provenWith": {
         "name": "perception.ems",
         "bytes": 4094
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "40b48f7d514976d9e84585fd9a47b5075384caa0e27fe56ef537c4ee55710658"
       },
       "prefixes": [
@@ -1110,40 +1217,44 @@
     },
     "EarAche": {
       "adf": "EarAche.adf",
-      "adfSha256": "0c1a81657dc70eb0321ae0f4e4b8e1730f80a386a5f2895a3605cd33e855ad62",
+      "adfSha256": "7d4b4f433355e43f46562f87b9f9c37aaaad39efc2bec0029cea7ab38ebbc62f",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 40908,
+        "diskOffset": 41104,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 40904,
+        "diskOffset": 41100,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 270768,
+        "diskOffset": 270964,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 309508,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
-        "IMG_LEN": "0x42400",
+        "IMG_LEN": "0x42600",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC5A400",
-        "BSS_LEN": "0x8808",
+        "BSS_BASE": "0xC5A600",
+        "BSS_LEN": "0x239B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x4B904",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 127408,
+        "chipPool": 116400
       },
       "provenWith": {
         "name": "bladerunner.ea",
         "bytes": 24388
       },
       "sources": {
-        "tool": "b7ca306616a43f066d5b5ec3e2aaad4a3a1720667abea6d1060f28791a840b27",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "84c59afbfaf1ac5eb94d1f2cec466104dd35d87f1cda5438d7f3f80a95afb41c"
       },
       "prefixes": [
@@ -1153,40 +1264,44 @@
     },
     "FashionTracker": {
       "adf": "FashionTracker.adf",
-      "adfSha256": "2921ad5e3fb9cb370706be7b696642dbed2a3bd59c11338ae217c15f3729d95d",
+      "adfSha256": "b640c68651e614ff44ad92baae09b1e7ac728241235c70b20d79a77643361a2e",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 41416,
+        "diskOffset": 41612,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 41412,
+        "diskOffset": 41608,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 271278,
+        "diskOffset": 271474,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 358660,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
-        "IMG_LEN": "0x42600",
+        "IMG_LEN": "0x42800",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC5A600",
-        "BSS_LEN": "0x14808",
+        "BSS_BASE": "0xC5A800",
+        "BSS_LEN": "0x237B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x57904",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 126896,
+        "chipPool": 116400
       },
       "provenWith": {
         "name": "ivory tover ii.ex",
         "bytes": 67502
       },
       "sources": {
-        "tool": "b7ca306616a43f066d5b5ec3e2aaad4a3a1720667abea6d1060f28791a840b27",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "2efe79f959409fdef19733587490257633669d4fa281c3f8f597e9c970ba2cec"
       },
       "prefixes": [
@@ -1195,40 +1310,44 @@
     },
     "ForgottenWorlds_Game": {
       "adf": "ForgottenWorlds_Game.adf",
-      "adfSha256": "1cb74a9be45b7cc508c2f636b34eb5068da1823219e1eb8329932f7eb6e5091e",
+      "adfSha256": "2b86d8c29f835471f6b1799b19c5cbb5d72210b7b735833ff2cecbb90df2937a",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 39648,
+        "diskOffset": 39844,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 39644,
+        "diskOffset": 39840,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 269518,
+        "diskOffset": 269714,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 357636,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
         "IMG_LEN": "0x42000",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0xC5A000",
-        "BSS_LEN": "0x14808",
+        "BSS_LEN": "0x23FB8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x57504",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 128944,
+        "chipPool": 117424
       },
       "provenWith": {
         "name": "forgotten worlds intro.fw",
         "bytes": 22400
       },
       "sources": {
-        "tool": "b7ca306616a43f066d5b5ec3e2aaad4a3a1720667abea6d1060f28791a840b27",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "57b1fcb6bdc97761cf50b5dde271dfdf5ce37716f45aff6dd8e908e0e28b9bef"
       },
       "prefixes": [
@@ -1237,40 +1356,44 @@
     },
     "Fred": {
       "adf": "Fred.adf",
-      "adfSha256": "72f2b928060640600289cbff2a25c3bf650bf98fe7404f2389de30abb705728d",
+      "adfSha256": "2bb1a150e4eeae4294312630c328d5c8a650f43ce2fd5859db4fdd0b2a2d37aa",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 39168,
+        "diskOffset": 39364,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 39164,
+        "diskOffset": 39360,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 269028,
+        "diskOffset": 269224,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 307460,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
         "IMG_LEN": "0x41E00",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0xC59E00",
-        "BSS_LEN": "0x8808",
+        "BSS_LEN": "0x241B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x4B104",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 129456,
+        "chipPool": 118448
       },
       "provenWith": {
         "name": "bomb jack.fred",
         "bytes": 9704
       },
       "sources": {
-        "tool": "b7ca306616a43f066d5b5ec3e2aaad4a3a1720667abea6d1060f28791a840b27",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "d4baa46ca6d2275aa3b707e3b4c5fc84e934c7afa4dc4d758e3f14230dfa0c4b"
       },
       "prefixes": [
@@ -1279,40 +1402,44 @@
     },
     "FutureComposer1.3": {
       "adf": "FutureComposer1.3.adf",
-      "adfSha256": "ecd2fb2277d46c1c76e37561389affb74c269755bba651aa8f1962204b99ca2f",
+      "adfSha256": "d3c4a95f4619775cd95f2940fa204a1cbc0a6d2a4ade86636497453e691f5772",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 43780,
+        "diskOffset": 43976,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 43776,
+        "diskOffset": 43972,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 273636,
+        "diskOffset": 273832,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 312580,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
         "IMG_LEN": "0x43000",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0xC5B000",
-        "BSS_LEN": "0x8808",
+        "BSS_LEN": "0x22FB8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x4C504",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 124848,
+        "chipPool": 113328
       },
       "provenWith": {
         "name": "adept.smod",
         "bytes": 3638
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "1899c2bb0bc1cc8c7cebd0c8b2213ac0c4bcec9ad78386524b05d44a006a52bb"
       },
       "prefixes": [
@@ -1323,40 +1450,44 @@
     },
     "FutureComposer1.4": {
       "adf": "FutureComposer1.4.adf",
-      "adfSha256": "1ae6c9eef9c98931306e7e85428959ec9fbcde52929dd3902ad87f4693f8486b",
+      "adfSha256": "ea0792069b6757fe94d38340d4a3b96850ac095548ec8c1e6cf2216cddbd19d5",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 43140,
+        "diskOffset": 43336,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 43136,
+        "diskOffset": 43332,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 272996,
+        "diskOffset": 273192,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 311556,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
-        "IMG_LEN": "0x42C00",
+        "IMG_LEN": "0x42E00",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC5AC00",
-        "BSS_LEN": "0x8808",
+        "BSS_BASE": "0xC5AE00",
+        "BSS_LEN": "0x231B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x4C104",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 125360,
+        "chipPool": 114352
       },
       "provenWith": {
         "name": "anthrox.fc",
         "bytes": 13724
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "507e430c3cf08c3e324820111ba49ef25125ce80fd5bd7d787ebb3d83a9552e3"
       },
       "prefixes": [
@@ -1367,40 +1498,44 @@
     },
     "FuturePlayer": {
       "adf": "FuturePlayer.adf",
-      "adfSha256": "6d26f5b0e3f7dcb26c3be80301684267bff2d1868e3964f5fc5cb9c6b4427ead",
+      "adfSha256": "0c97bdaeee2674543c3d23fe96238cfd81cbc57958cac9afd9a93bb655f3dfe1",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 42904,
+        "diskOffset": 43100,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 42900,
+        "diskOffset": 43096,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 272758,
+        "diskOffset": 272954,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 373624,
+      "chipArenaBytes": 409528,
       "memory": {
         "IMG_BASE": "0xC18000",
         "IMG_LEN": "0x42C00",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0xC5AC00",
-        "BSS_LEN": "0x8808",
+        "BSS_LEN": "0x233B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x5B378",
+        "CHIP_LEN": "0x63FB8",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 125872,
+        "chipPool": 114356
       },
       "provenWith": {
         "name": "hybris.fp",
         "bytes": 22716
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "4d00b5fbd586cd0638303939fa490a5ff29f1da9ccd54042f6910c42b2e75227"
       },
       "prefixes": [
@@ -1409,40 +1544,44 @@
     },
     "GMC": {
       "adf": "GMC.adf",
-      "adfSha256": "ba4418f8604d18e395e15910be33034876182cefa890560d40fe4a69ebb43849",
+      "adfSha256": "b167f7b1b50e5ad79c253e00bb328af70b0b3f60f6353c1a0090323deac93fbc",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 41088,
+        "diskOffset": 41284,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 41084,
+        "diskOffset": 41280,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 270952,
+        "diskOffset": 271148,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 358660,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
-        "IMG_LEN": "0x42400",
+        "IMG_LEN": "0x42600",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC5A400",
-        "BSS_LEN": "0x14808",
+        "BSS_BASE": "0xC5A600",
+        "BSS_LEN": "0x239B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x57904",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 127408,
+        "chipPool": 116400
       },
       "provenWith": {
         "name": "knights_of_sky.gmc",
         "bytes": 11726
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "4f3d0faa4bd9392de9d07ffa694866c12e978821292491d5c725e769fce9d858"
       },
       "prefixes": [
@@ -1451,40 +1590,44 @@
     },
     "GlueMon": {
       "adf": "GlueMon.adf",
-      "adfSha256": "cd0c69ed26236d735f715da012446571f1a46b8314df9e4ecaa3404ac84e8e36",
+      "adfSha256": "becde1cdb0db51d8227140547a42ecbebd65d695bb736d4a8f75687b857e9e16",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 40204,
+        "diskOffset": 40400,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 40200,
+        "diskOffset": 40396,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 270062,
+        "diskOffset": 270258,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 309508,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
         "IMG_LEN": "0x42200",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0xC5A200",
-        "BSS_LEN": "0x8808",
+        "BSS_LEN": "0x23DB8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x4B904",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 128432,
+        "chipPool": 116400
       },
       "provenWith": {
         "name": "memphis.glue",
         "bytes": 686
       },
       "sources": {
-        "tool": "b7ca306616a43f066d5b5ec3e2aaad4a3a1720667abea6d1060f28791a840b27",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "369688c5a8c00e26b0cae3436d7a76d30d43f04c58bae27d9fb8a1bdfbba9705"
       },
       "prefixes": [
@@ -1494,40 +1637,44 @@
     },
     "HowieDavies": {
       "adf": "HowieDavies.adf",
-      "adfSha256": "50cee953424168e84eb93baed91de634632fe063104dc2bc483fe46e67df2e34",
+      "adfSha256": "0027496fe38906132b95cc5dc31f4f585199c36fb56a44bb54d2389c5216f833",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 40372,
+        "diskOffset": 40568,
         "maxBytes": 98304
       },
       "moduleLengthWord": {
-        "diskOffset": 40368,
+        "diskOffset": 40564,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 139164,
+        "diskOffset": 139360,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 318164,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
-        "IMG_LEN": "0x22200",
+        "IMG_LEN": "0x22400",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC3A200",
-        "BSS_LEN": "0x14808",
+        "BSS_BASE": "0xC3A400",
+        "BSS_LEN": "0x43BB8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x4DAD4",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 258992,
+        "chipPool": 248496
       },
       "provenWith": {
         "name": "blazing_thunder.hd",
         "bytes": 92244
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "d4d5651d0ff363f5f5714e6eb0526e7e857843021d2e6aa57c5e057f8efbd18a"
       },
       "prefixes": [
@@ -1536,40 +1683,44 @@
     },
     "ImagesMusicSystem": {
       "adf": "ImagesMusicSystem.adf",
-      "adfSha256": "708fb4350b1312bba7098b3634bc00d010fe6fcecd8e896d16cb1bfa3a40a8d9",
+      "adfSha256": "a7f7b6238750a36c6c840818309cce1b6372be5d529ccb172138abc9ad6dfb81",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 42920,
+        "diskOffset": 43116,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 42916,
+        "diskOffset": 43112,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 272774,
+        "diskOffset": 272970,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 360708,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
         "IMG_LEN": "0x42C00",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0xC5AC00",
-        "BSS_LEN": "0x14808",
+        "BSS_LEN": "0x233B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x58104",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 125872,
+        "chipPool": 114352
       },
       "provenWith": {
         "name": "chip5.ims",
         "bytes": 50836
       },
       "sources": {
-        "tool": "b7ca306616a43f066d5b5ec3e2aaad4a3a1720667abea6d1060f28791a840b27",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "a5fde25ab13b6fa89a61d637691836a57ce719c7b672ea21be3701889043e48c"
       },
       "prefixes": [
@@ -1578,40 +1729,44 @@
     },
     "InStereo": {
       "adf": "InStereo.adf",
-      "adfSha256": "f6dfff4ec4812852106cb583fb4c7ee0fae1b78d19d4a9ec9f452b5fc48b1b36",
+      "adfSha256": "8127df11ed592c30fe805539c0e34e8e2e2397ed8472c7c30738d0575fde47bc",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 44456,
+        "diskOffset": 44652,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 44452,
+        "diskOffset": 44648,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 274312,
+        "diskOffset": 274508,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 312580,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
         "IMG_LEN": "0x43200",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0xC5B200",
-        "BSS_LEN": "0x8808",
+        "BSS_LEN": "0x22DB8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x4C504",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 124336,
+        "chipPool": 113328
       },
       "provenWith": {
         "name": "fantasi8.is",
         "bytes": 45656
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "13ba07791cfb2100088cecd16fe0c698894eecdebc02ef5538a4cf71509705dc"
       },
       "prefixes": [
@@ -1620,40 +1775,44 @@
     },
     "InStereo2.0": {
       "adf": "InStereo2.0.adf",
-      "adfSha256": "91df12bfd4bd0ffb5ae722cead0655135c1d73a44b914954423d5e8da6b3d944",
+      "adfSha256": "8c9ba8e8325f68bc5aebc01428d4b6feb84d4215354f4d18597b0a0e076339b5",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 43920,
+        "diskOffset": 44116,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 43916,
+        "diskOffset": 44112,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 273782,
+        "diskOffset": 273978,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 312580,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
         "IMG_LEN": "0x43000",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0xC5B000",
-        "BSS_LEN": "0x8808",
+        "BSS_LEN": "0x22FB8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x4C504",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 124848,
+        "chipPool": 113328
       },
       "provenWith": {
         "name": "spaceflight.is20",
         "bytes": 12090
       },
       "sources": {
-        "tool": "b7ca306616a43f066d5b5ec3e2aaad4a3a1720667abea6d1060f28791a840b27",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "b8012df6952b4215203fa91daae977331aced914449373c3576c26d75a6a3994"
       },
       "prefixes": [
@@ -1662,49 +1821,53 @@
     },
     "Infogrames": {
       "adf": "Infogrames.adf",
-      "adfSha256": "a2d590cef9ce6740771006146fc4a63446c324c9761eb68bac8d58b5e52a4314",
+      "adfSha256": "2bb93553dd047669a4b310a9aecddc4ddb75e1ab0f1120b2722c701bb96fb0aa",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 42672,
-        "maxBytes": 65536
+        "diskOffset": 42868,
+        "maxBytes": 20480
       },
       "moduleLengthWord": {
-        "diskOffset": 42668,
+        "diskOffset": 42864,
         "bytes": 4,
         "endian": "big"
       },
       "companionSlot": {
-        "diskOffset": 108208,
+        "diskOffset": 63348,
         "maxBytes": 98304
       },
       "companionLengthWord": {
-        "diskOffset": 206520,
+        "diskOffset": 161660,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 207052,
+        "diskOffset": 162192,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 295172,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
-        "IMG_LEN": "0x32C00",
+        "IMG_LEN": "0x27C00",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC4AC00",
-        "BSS_LEN": "0x14808",
+        "BSS_BASE": "0xC3FC00",
+        "BSS_LEN": "0x3E3B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x48104",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 236464,
+        "chipPool": 323248
       },
       "provenWith": {
         "name": "advantage tennis-intro.dum",
         "bytes": 2627
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "f0a852d1f48db10853081f639bb7fdfae7d9296cec2ec4e8451bee15082bf342"
       },
       "prefixes": [
@@ -1713,40 +1876,44 @@
     },
     "JamCracker": {
       "adf": "JamCracker.adf",
-      "adfSha256": "e9bd72801a549a0347e98585a58e1d98de014d9d01371f45a39a70c670b26d4f",
+      "adfSha256": "71c4c33790006283749cf331779111521ecf3da6adc2b5ac57951f7efb37897a",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 42388,
+        "diskOffset": 42584,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 42384,
+        "diskOffset": 42580,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 272252,
+        "diskOffset": 272448,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 310532,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
         "IMG_LEN": "0x42A00",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0xC5AA00",
-        "BSS_LEN": "0x8808",
+        "BSS_LEN": "0x235B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x4BD04",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 126384,
+        "chipPool": 115376
       },
       "provenWith": {
         "name": "analogue_vibes.jam",
         "bytes": 48577
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "1686b55a62f7469096b84dc7769c4d71b73530d8e15b5b032a1d1a08795d4f5d"
       },
       "prefixes": [
@@ -1756,40 +1923,44 @@
     },
     "JankoMrsicFlogel": {
       "adf": "JankoMrsicFlogel.adf",
-      "adfSha256": "6557f352300dddb945016bf4390a07e97f7ff6338b61049d42dca89ba7f1a57b",
+      "adfSha256": "b8d956dc61c9e62e7557e3f7314e87d06b03693195ee5c4e7cda8b02f059cbc1",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 40316,
+        "diskOffset": 40512,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 40312,
+        "diskOffset": 40508,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 270178,
+        "diskOffset": 270374,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 361132,
+      "chipArenaBytes": 409532,
       "memory": {
         "IMG_BASE": "0xC18000",
         "IMG_LEN": "0x42200",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0xC5A200",
-        "BSS_LEN": "0x14808",
+        "BSS_LEN": "0x23DB8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x582AC",
+        "CHIP_LEN": "0x63FBC",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 128432,
+        "chipPool": 117432
       },
       "provenWith": {
         "name": "spacestation.jmf",
         "bytes": 3816
       },
       "sources": {
-        "tool": "b7ca306616a43f066d5b5ec3e2aaad4a3a1720667abea6d1060f28791a840b27",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "fe76fef41e10b924c8da5075c65505844101eaaf1f48fda6913aed459854eb11"
       },
       "prefixes": [
@@ -1798,40 +1969,44 @@
     },
     "JasonBrooke": {
       "adf": "JasonBrooke.adf",
-      "adfSha256": "28a928be99765cc44f4799cde66251c3a46de8d73110a15f7686fc74dce248e3",
+      "adfSha256": "89ac8c31c6a6e127fb969a43cda8bb760e2ae26a37f70062fc7d42b8251cbae8",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 41640,
+        "diskOffset": 41836,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 41636,
+        "diskOffset": 41832,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 271502,
+        "diskOffset": 271698,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 359684,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
         "IMG_LEN": "0x42800",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0xC5A800",
-        "BSS_LEN": "0x14808",
+        "BSS_LEN": "0x237B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x57D04",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 126896,
+        "chipPool": 115376
       },
       "provenWith": {
         "name": "ikari warriors.jb",
         "bytes": 26130
       },
       "sources": {
-        "tool": "b7ca306616a43f066d5b5ec3e2aaad4a3a1720667abea6d1060f28791a840b27",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "30fd88b24dd7612c20a143cb5037b37d42d9e9f1e2659f9757ddfc7152be26be"
       },
       "prefixes": [
@@ -1842,49 +2017,53 @@
     },
     "JasonPage": {
       "adf": "JasonPage.adf",
-      "adfSha256": "6209a23d33d6740e3dec1fab013ca6aa31ea24af1f73065155abc16d1d3e9ee8",
+      "adfSha256": "64dccf635783be4e08832a1bc0ad86e71f13a2ead5d95b74c7aaf1b0f0706512",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 51588,
+        "diskOffset": 51784,
         "maxBytes": 65536
       },
       "moduleLengthWord": {
-        "diskOffset": 51584,
+        "diskOffset": 51780,
         "bytes": 4,
         "endian": "big"
       },
       "companionSlot": {
-        "diskOffset": 117124,
+        "diskOffset": 117320,
         "maxBytes": 32768
       },
       "companionLengthWord": {
-        "diskOffset": 149900,
+        "diskOffset": 150096,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 150408,
+        "diskOffset": 150604,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 237828,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
         "IMG_LEN": "0x24E00",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0xC3CE00",
-        "BSS_LEN": "0x14808",
+        "BSS_LEN": "0x411B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x3A104",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 248240,
+        "chipPool": 270000
       },
       "provenWith": {
         "name": "jpn.virocop-14",
         "bytes": 1284
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "f5ace202a2c88bd999463a7a64c055b7fe50806d09fc4424bd190f18472f0128"
       },
       "prefixes": [
@@ -1895,40 +2074,44 @@
     },
     "JeroenTel": {
       "adf": "JeroenTel.adf",
-      "adfSha256": "b45cc53fcd4ee32c0a69d64b9e6d87edf350eecaad8d39f4b9602e4a0fa1feb5",
+      "adfSha256": "35a19aa1e6d0ddc89811118af86208dc626a5ca95c2cada444fcdb9baca463a5",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 41656,
+        "diskOffset": 41852,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 41652,
+        "diskOffset": 41848,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 271520,
+        "diskOffset": 271716,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 359684,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
         "IMG_LEN": "0x42800",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0xC5A800",
-        "BSS_LEN": "0x14808",
+        "BSS_LEN": "0x237B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x57D04",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 126896,
+        "chipPool": 115376
       },
       "provenWith": {
         "name": "insects_in_space.jt",
         "bytes": 57876
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "0dee2968cc7fdaa4d7756b741e01dc52d67073e0324bd41a310baf1bafbc4605"
       },
       "prefixes": [
@@ -1938,40 +2121,44 @@
     },
     "JesperOlsen": {
       "adf": "JesperOlsen.adf",
-      "adfSha256": "670bf65a8b0369113711b9d548207585cb4ecf37f42d2689ea1f2a316a2ecf1e",
+      "adfSha256": "38ae9f6cead59af747047e22af14365b37847f76b4089e6aaf77f72ede7a19fa",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 42284,
+        "diskOffset": 42416,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 42280,
+        "diskOffset": 42412,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 278258,
+        "diskOffset": 272284,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 365764,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
-        "IMG_LEN": "0x44200",
+        "IMG_LEN": "0x42A00",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC5C200",
-        "BSS_LEN": "0x14808",
+        "BSS_BASE": "0xC5AA00",
+        "BSS_LEN": "0x235B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x594C4",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 126384,
+        "chipPool": 115376
       },
       "provenWith": {
         "name": "lollypop-subgame 01.jo",
         "bytes": 8484
       },
       "sources": {
-        "tool": "a251e2f3e5f4a3a4a16cad1d50c61444aa75358f652cdf4cd14422bd606ddbec",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "ba37c9fad4fdfc7922db6780e89b69352a761ade9baf8b9a3f41dad48e2e695d"
       },
       "prefixes": [
@@ -1980,40 +2167,44 @@
     },
     "JochenHippel-7V": {
       "adf": "JochenHippel-7V.adf",
-      "adfSha256": "0ab40ae7550d63cd9fbf2773c0d2f555a6c8b6a2b89dc0331a3896da0cffc3a6",
+      "adfSha256": "66d07dc092bb5fc408899d93801ccf2b6fa070f2a23ce03a00a9adec3ef6f130",
       "target": "a1200",
       "cpu": "68020",
       "moduleSlot": {
-        "diskOffset": 46668,
+        "diskOffset": 46860,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 46664,
+        "diskOffset": 46856,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 276538,
+        "diskOffset": 276730,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 383236,
+      "chipArenaBytes": 933812,
       "memory": {
         "IMG_BASE": "0x100000",
-        "IMG_LEN": "0x43A00",
+        "IMG_LEN": "0x43C00",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0x143A00",
-        "BSS_LEN": "0x14808",
+        "BSS_BASE": "0x143C00",
+        "BSS_LEN": "0xBA3B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x5D904",
+        "CHIP_LEN": "0xE3FB4",
         "ENTRY": "0x100000"
+      },
+      "heapBytes": {
+        "any": 744368,
+        "chipPool": 616112
       },
       "provenWith": {
         "name": "ghostbattle_gameover.hip7",
         "bytes": 45394
       },
       "sources": {
-        "tool": "2066d3eb6fc72b3b8d47a44bcb598d90d3145d2f9cb221975cb6864e886366e2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "91f90a57be47174a401fe51ff20fdbe55d5f10dc8bd2f12b4bbfb182f8789b41"
       },
       "prefixes": [
@@ -2023,40 +2214,44 @@
     },
     "JochenHippel-CoSo": {
       "adf": "JochenHippel-CoSo.adf",
-      "adfSha256": "dc9a6c4aec64069eab3742083e2e9e88a99b90da8bcdf514cead2daa25886ae2",
+      "adfSha256": "fa9c1bc65e208c91b143c64df0ed885e2bfb0e1497ef9bca99514e5cdfa743da",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 42668,
+        "diskOffset": 42864,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 42664,
+        "diskOffset": 42860,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 272534,
+        "diskOffset": 272730,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 311556,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
         "IMG_LEN": "0x42C00",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0xC5AC00",
-        "BSS_LEN": "0x8808",
+        "BSS_LEN": "0x233B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x4C104",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 125872,
+        "chipPool": 114352
       },
       "provenWith": {
         "name": "prehistoric_tale.hipc",
         "bytes": 24340
       },
       "sources": {
-        "tool": "2066d3eb6fc72b3b8d47a44bcb598d90d3145d2f9cb221975cb6864e886366e2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "d008b7a6bd2bbb7f1e281a64ff29a8e37db1d564ea130294317f4b5e86dc418f"
       },
       "prefixes": [
@@ -2066,40 +2261,44 @@
     },
     "Jochen_Hippel_ST": {
       "adf": "Jochen_Hippel_ST.adf",
-      "adfSha256": "90f7914915b6ffb64645d10ec5806701589b5ad16f7820084c3ef983974965eb",
+      "adfSha256": "85260372d35030113a9e56b49f47be06c3a548e7afe4d5ec161e96700728961f",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 45156,
+        "diskOffset": 45352,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 45152,
+        "diskOffset": 45348,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 275018,
+        "diskOffset": 275214,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 314628,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
-        "IMG_LEN": "0x43400",
+        "IMG_LEN": "0x43600",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC5B400",
-        "BSS_LEN": "0x8808",
+        "BSS_BASE": "0xC5B600",
+        "BSS_LEN": "0x229B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x4CD04",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 123312,
+        "chipPool": 111280
       },
       "provenWith": {
         "name": "crown arabia.hst",
         "bytes": 6058
       },
       "sources": {
-        "tool": "b7ca306616a43f066d5b5ec3e2aaad4a3a1720667abea6d1060f28791a840b27",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "77ac8e01e0d5258e01fd2f85ef0c2a70485ed96c1dffd9a2673d09639924effc"
       },
       "prefixes": [
@@ -2108,49 +2307,53 @@
     },
     "KrisHatlelid": {
       "adf": "KrisHatlelid.adf",
-      "adfSha256": "88b4bf70b375bc8ab0822e9cb8b1cb9b9c897d7a62c337137686b46ffb92d24b",
+      "adfSha256": "84499eed4d86e79e03021b092e7d4baccb70f04eab814f75a014f4f5e36edc64",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 41380,
+        "diskOffset": 41576,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 41376,
+        "diskOffset": 41572,
         "bytes": 4,
         "endian": "big"
       },
       "companionSlot": {
-        "diskOffset": 270756,
+        "diskOffset": 270952,
         "maxBytes": 16384
       },
       "companionLengthWord": {
-        "diskOffset": 287148,
+        "diskOffset": 287344,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 287662,
+        "diskOffset": 287858,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 408984,
+      "chipArenaBytes": 409528,
       "memory": {
         "IMG_BASE": "0xC18000",
-        "IMG_LEN": "0x46600",
+        "IMG_LEN": "0x46800",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC5E600",
-        "BSS_LEN": "0x14808",
+        "BSS_BASE": "0xC5E800",
+        "BSS_LEN": "0x1F7B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x63D98",
+        "CHIP_LEN": "0x63FB8",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 110512,
+        "chipPool": 116404
       },
       "provenWith": {
         "name": "fiendish freddys - songs.kh",
         "bytes": 37788
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "4cb3011691d4694a037f88ea6733431641b866e6e874b89a1da33a4ea6c9ebee"
       },
       "prefixes": [
@@ -2159,40 +2362,44 @@
     },
     "LegglessMusicEditor": {
       "adf": "LegglessMusicEditor.adf",
-      "adfSha256": "618ad756262d380d2b85d72dcb86ecfd27129632989d2f7d52d627f7db4000ba",
+      "adfSha256": "6db59b8b1a2bfc117dc854814ad066dcc78f5a88ff64db0dca82f063b7412047",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 42188,
+        "diskOffset": 42384,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 42184,
+        "diskOffset": 42380,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 272058,
+        "diskOffset": 272254,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 360708,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
         "IMG_LEN": "0x42A00",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0xC5AA00",
-        "BSS_LEN": "0x14808",
+        "BSS_LEN": "0x235B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x58104",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 126384,
+        "chipPool": 114352
       },
       "provenWith": {
         "name": "the punisher gameover.lme",
         "bytes": 7510
       },
       "sources": {
-        "tool": "b7ca306616a43f066d5b5ec3e2aaad4a3a1720667abea6d1060f28791a840b27",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "2bdc70650fc577838b1b9b96649f8cc5f424057d8baa51bbdf69c6bd36b0b61f"
       },
       "prefixes": [
@@ -2201,40 +2408,44 @@
     },
     "MCMD": {
       "adf": "MCMD.adf",
-      "adfSha256": "24c4de188bb176564573fbfee36072f919ac910698e0e676300fbf7f0b086ac9",
+      "adfSha256": "8eef5a8e98472db9c15bab33bd527a390b7c2159ea852bdd97b014fc2cb7a40c",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 41412,
+        "diskOffset": 41608,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 41408,
+        "diskOffset": 41604,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 271282,
+        "diskOffset": 271478,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 359684,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
-        "IMG_LEN": "0x42600",
+        "IMG_LEN": "0x42800",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC5A600",
-        "BSS_LEN": "0x14808",
+        "BSS_BASE": "0xC5A800",
+        "BSS_LEN": "0x237B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x57D04",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 126896,
+        "chipPool": 115376
       },
       "provenWith": {
         "name": "ep-trmonsterbusiness.mcmd",
         "bytes": 9102
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "beaeecfa1a6948fc343051f6deb65469b23b36645dd6a2ef01c05e0eef98a741"
       },
       "prefixes": [
@@ -2243,40 +2454,44 @@
     },
     "MED": {
       "adf": "MED.adf",
-      "adfSha256": "19978b859ce20d2475ce8f51e3b81f1639a873e3e54c1b68c8a02a245e2233f7",
+      "adfSha256": "033c8004ce78d099de314a211abe863f5d512d7bb3b074d6436dfcb151c8b4ac",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 53000,
+        "diskOffset": 53196,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 52996,
+        "diskOffset": 53192,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 282878,
+        "diskOffset": 283074,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 376068,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
         "IMG_LEN": "0x45400",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0xC5D400",
-        "BSS_LEN": "0x14808",
+        "BSS_LEN": "0x20BB8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x5BD04",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 115632,
+        "chipPool": 98992
       },
       "provenWith": {
         "name": "universal monsters - dracula.mmd0",
         "bytes": 30474
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "fcaa3c81076b4814e90548fa474d11c36031a270560818c9b7ddfa3985a65199"
       },
       "prefixes": [
@@ -2289,79 +2504,87 @@
     "MED-A1200": {
       "player": "MED",
       "adf": "MED-A1200.adf",
-      "adfSha256": "3d74d4bfc989dd52441146354b75bbd63e794d07011927a9bbb3e2477987515a",
+      "adfSha256": "4584bcb1d995b4c95425df94f7b4729fe6f817f36c1111e5dd55653ac8126a98",
       "target": "a1200",
       "cpu": "68020",
       "moduleSlot": {
-        "diskOffset": 53000,
+        "diskOffset": 53196,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 52996,
+        "diskOffset": 53192,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 282866,
+        "diskOffset": 283062,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 376068,
+      "chipArenaBytes": 933812,
       "memory": {
         "IMG_BASE": "0x100000",
         "IMG_LEN": "0x45400",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0x145400",
-        "BSS_LEN": "0x14808",
+        "BSS_LEN": "0xB8BB8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x5BD04",
+        "CHIP_LEN": "0xE3FB4",
         "ENTRY": "0x100000"
+      },
+      "heapBytes": {
+        "any": 738224,
+        "chipPool": 623280
       },
       "provenWith": {
         "name": "funky nightmare.mmd1",
         "bytes": 136168
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "fcaa3c81076b4814e90548fa474d11c36031a270560818c9b7ddfa3985a65199"
       }
     },
     "MMDC": {
       "adf": "MMDC.adf",
-      "adfSha256": "9adecd680c989b34a018fad12b5c7efbc901dc8b36246655e55216ce4e9c0164",
+      "adfSha256": "8c2e0f49fd5e8a0fd4888f2d9e32434ec566d41d612bb75ba58d0febee2cb29e",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 42400,
+        "diskOffset": 42596,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 42396,
+        "diskOffset": 42592,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 272292,
+        "diskOffset": 272488,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 310532,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
-        "IMG_LEN": "0x42A00",
+        "IMG_LEN": "0x42C00",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC5AA00",
-        "BSS_LEN": "0x8808",
+        "BSS_BASE": "0xC5AC00",
+        "BSS_LEN": "0x233B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x4BD04",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 125872,
+        "chipPool": 115376
       },
       "provenWith": {
         "name": "captain planet and the planeteers - title.mmdc",
         "bytes": 48088
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "a35544d53e1fcab7f97580e476ddd342ef95e8d5ccce4738bbf280381231b6e6"
       },
       "prefixes": [
@@ -2370,40 +2593,44 @@
     },
     "MajorTom": {
       "adf": "MajorTom.adf",
-      "adfSha256": "a7cad98a568b9c63f25b7348cd46534e6dacfd92ec3e7f3b2cf737ed809c93b7",
+      "adfSha256": "bb115e376cbf903d29bc8d949ccea30118057e72c9ec12648b2595b61577334c",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 44888,
+        "diskOffset": 45084,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 44884,
+        "diskOffset": 45080,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 274748,
+        "diskOffset": 274944,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 362756,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
         "IMG_LEN": "0x43400",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0xC5B400",
-        "BSS_LEN": "0x14808",
+        "BSS_LEN": "0x22BB8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x58904",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 123824,
+        "chipPool": 112304
       },
       "provenWith": {
         "name": "pseudofever.arp",
         "bytes": 39488
       },
       "sources": {
-        "tool": "b7ca306616a43f066d5b5ec3e2aaad4a3a1720667abea6d1060f28791a840b27",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "9bfeb7a2ba0520e6a4e7120100655cb2de954851ba14ad821d7720cca2e54ba7"
       },
       "prefixes": [
@@ -2415,40 +2642,44 @@
     },
     "ManiacsOfNoise": {
       "adf": "ManiacsOfNoise.adf",
-      "adfSha256": "286b491c97dedd8d75649025744243326ee09341437013f3ce8cccac7b80fd58",
+      "adfSha256": "60db67162b694518d79327892cb932416d5f7d52622da34fa31776833e2b75e3",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 39456,
+        "diskOffset": 39652,
         "maxBytes": 212992
       },
       "moduleLengthWord": {
-        "diskOffset": 39452,
+        "diskOffset": 39648,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 252930,
+        "diskOffset": 253126,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 406788,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
-        "IMG_LEN": "0x3DE00",
+        "IMG_LEN": "0x3E000",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC55E00",
-        "BSS_LEN": "0x14808",
+        "BSS_BASE": "0xC56000",
+        "BSS_LEN": "0x27FB8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x63504",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 145328,
+        "chipPool": 68272
       },
       "provenWith": {
         "name": "gyroscope.mon",
         "bytes": 7788
       },
       "sources": {
-        "tool": "b7ca306616a43f066d5b5ec3e2aaad4a3a1720667abea6d1060f28791a840b27",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "78f69e67b65005c8ed1b82414f276e8706ccd2af5231fb5dde2af7bb05d90451"
       },
       "prefixes": [
@@ -2457,40 +2688,44 @@
     },
     "MarkII": {
       "adf": "MarkII.adf",
-      "adfSha256": "1c8f5ee5b3c29e78d2b483a62d5e33b4139018d466f9820a205ba7953203e201",
+      "adfSha256": "682e4c88f7ef4166166158ac21e947754dca06e60f85a6ba6698cbb53ab644a8",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 39652,
+        "diskOffset": 39848,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 39648,
+        "diskOffset": 39844,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 269512,
+        "diskOffset": 269708,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 357636,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
         "IMG_LEN": "0x42000",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0xC5A000",
-        "BSS_LEN": "0x14808",
+        "BSS_LEN": "0x23FB8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x57504",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 128944,
+        "chipPool": 117424
       },
       "provenWith": {
         "name": "astarrsonix.mk2",
         "bytes": 181028
       },
       "sources": {
-        "tool": "b7ca306616a43f066d5b5ec3e2aaad4a3a1720667abea6d1060f28791a840b27",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "e4a0ec7dae2820d188f5626d6230d184be30084418dbbd0ef879640bc103281d"
       },
       "prefixes": [
@@ -2500,40 +2735,44 @@
     },
     "Mark_Cooksey": {
       "adf": "Mark_Cooksey.adf",
-      "adfSha256": "170d3f9d631370756a11dd2d4dfdf91e5edfbf8ba34982a8dabd842497dac47d",
+      "adfSha256": "13f85656f71a6bbf9c2537629c27669f08960af4d7d6342d81d18213a63b95af",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 42556,
+        "diskOffset": 42752,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 42552,
+        "diskOffset": 42748,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 272424,
+        "diskOffset": 272620,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 360708,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
-        "IMG_LEN": "0x42A00",
+        "IMG_LEN": "0x42C00",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC5AA00",
-        "BSS_LEN": "0x14808",
+        "BSS_BASE": "0xC5AC00",
+        "BSS_LEN": "0x233B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x58104",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 125872,
+        "chipPool": 114352
       },
       "provenWith": {
         "name": "grand_national-title.mc",
         "bytes": 44414
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "e925ee79c5db0c8306ee195a00c089b77eba7631af7990d7dce78181a30f5b8c"
       },
       "prefixes": [
@@ -2543,40 +2782,44 @@
     },
     "MartinWalker": {
       "adf": "MartinWalker.adf",
-      "adfSha256": "563ee39b91bbc013e6ffc5eb3b799d0029d7877a3c120668f81c89932209b7f9",
+      "adfSha256": "752cabd3ee65c9a6092643138d18fe3c528498a28b4d2bd9fe2c633c3fe86330",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 41032,
+        "diskOffset": 41228,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 41028,
+        "diskOffset": 41224,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 270892,
+        "diskOffset": 271088,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 358660,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
-        "IMG_LEN": "0x42400",
+        "IMG_LEN": "0x42600",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC5A400",
-        "BSS_LEN": "0x14808",
+        "BSS_BASE": "0xC5A600",
+        "BSS_LEN": "0x239B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x57904",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 127408,
+        "chipPool": 116400
       },
       "provenWith": {
         "name": "gettysburg.avp",
         "bytes": 50942
       },
       "sources": {
-        "tool": "b7ca306616a43f066d5b5ec3e2aaad4a3a1720667abea6d1060f28791a840b27",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "06242050ee6c21b9c4e4882244db0849d0765e29513cc1c4707150e4e027862a"
       },
       "prefixes": [
@@ -2586,49 +2829,53 @@
     },
     "Maximum_Effect": {
       "adf": "Maximum_Effect.adf",
-      "adfSha256": "5693f40ad5499854e5846cadec7cf42259a9c29ba015d6d29593c8ee7aefe8c3",
+      "adfSha256": "2002a872f71bce5ac55faf081f8e91339a1f866c045150a94dc96ebfbe11c3d3",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 41552,
+        "diskOffset": 41748,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 41548,
+        "diskOffset": 41744,
         "bytes": 4,
         "endian": "big"
       },
       "companionSlot": {
-        "diskOffset": 270928,
+        "diskOffset": 271124,
         "maxBytes": 8192
       },
       "companionLengthWord": {
-        "diskOffset": 279128,
+        "diskOffset": 279324,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 279642,
+        "diskOffset": 279838,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 367876,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
-        "IMG_LEN": "0x44600",
+        "IMG_LEN": "0x44800",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC5C600",
-        "BSS_LEN": "0x14808",
+        "BSS_BASE": "0xC5C800",
+        "BSS_LEN": "0x217B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x59D04",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 118704,
+        "chipPool": 115376
       },
       "provenWith": {
         "name": "MAX.DinosaurDetective jingle1",
         "bytes": 804
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "72ec3766fe73156e6ac352e8de4d1470a3a8b9bd092c633f5de897c6b457382c"
       },
       "prefixes": [
@@ -2637,40 +2884,44 @@
     },
     "Medley": {
       "adf": "Medley.adf",
-      "adfSha256": "6b1c17234fbeee0880b18aa66b085d09d3f5c1df802090545d728d72cbc83147",
+      "adfSha256": "379639236f5e22144c262f9e9f6bf5414d50d873a52668a4476d4f8ecd0a7bc9",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 45760,
+        "diskOffset": 45956,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 45756,
+        "diskOffset": 45952,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 275616,
+        "diskOffset": 275812,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 314628,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
         "IMG_LEN": "0x43800",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0xC5B800",
-        "BSS_LEN": "0x8808",
+        "BSS_LEN": "0x227B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x4CD04",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 122800,
+        "chipPool": 111280
       },
       "provenWith": {
         "name": "combat.mso",
         "bytes": 11076
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "848ece09e39e00cccc8c7495e8666b8080621dfe69cacb1e09971c91f9354beb"
       },
       "prefixes": [
@@ -2679,40 +2930,44 @@
     },
     "MikeDavies": {
       "adf": "MikeDavies.adf",
-      "adfSha256": "dd2e03af0788e2ba7c38309da6b6f4c60ee26447941078d46452323bfd0bdef9",
+      "adfSha256": "401459b6a05d8ea9f25eb4aa70558d21cffc731a3b70d98887a75e347e587515",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 40764,
+        "diskOffset": 40960,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 40760,
+        "diskOffset": 40956,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 270620,
+        "diskOffset": 270816,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 358660,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
         "IMG_LEN": "0x42400",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0xC5A400",
-        "BSS_LEN": "0x14808",
+        "BSS_LEN": "0x23BB8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x57904",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 127920,
+        "chipPool": 116400
       },
       "provenWith": {
         "name": "strider.md",
         "bytes": 88886
       },
       "sources": {
-        "tool": "b7ca306616a43f066d5b5ec3e2aaad4a3a1720667abea6d1060f28791a840b27",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "6c155a39e910ccd2e908b311559a158525a6b19973db34be0285f945f5d9e13a"
       },
       "prefixes": [
@@ -2721,40 +2976,44 @@
     },
     "Mugician": {
       "adf": "Mugician.adf",
-      "adfSha256": "bc1ecc8cf6105f733a72ca3890212158c3056bf7bdaf68425829e6149cd73bf0",
+      "adfSha256": "84a853b8d128a1df1a0990eaddb4f31d3130be7d25e06d704901aecb51ed23a3",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 46164,
+        "diskOffset": 46360,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 46160,
+        "diskOffset": 46356,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 276020,
+        "diskOffset": 276216,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 314628,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
-        "IMG_LEN": "0x43800",
+        "IMG_LEN": "0x43A00",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC5B800",
-        "BSS_LEN": "0x8808",
+        "BSS_BASE": "0xC5BA00",
+        "BSS_LEN": "0x225B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x4CD04",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 122288,
+        "chipPool": 111280
       },
       "provenWith": {
         "name": "flight.dmu",
         "bytes": 10332
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "0f0da6015c69602f0b2eef3dc9e155c7a021b26194455bc0195c6e6c80ee1a04"
       },
       "prefixes": [
@@ -2764,40 +3023,44 @@
     },
     "MultiMedia_Sound": {
       "adf": "MultiMedia_Sound.adf",
-      "adfSha256": "db192947bbdd1687b9a6938b1b7c7d5194f2096034f742829b2f1db9766c0cb1",
+      "adfSha256": "2bc01032e455312c087b168c7e1ca5981d55762872af705111d609e9571dbbd1",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 42536,
+        "diskOffset": 42732,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 42532,
+        "diskOffset": 42728,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 272398,
+        "diskOffset": 272594,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 359684,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
-        "IMG_LEN": "0x42A00",
+        "IMG_LEN": "0x42C00",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC5AA00",
-        "BSS_LEN": "0x14808",
+        "BSS_BASE": "0xC5AC00",
+        "BSS_LEN": "0x233B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x57D04",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 125872,
+        "chipPool": 115376
       },
       "provenWith": {
         "name": "bottle popper.mms",
         "bytes": 84914
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "cf73a1c31c1da1b8a85d714b98a87dd67fad0c69bd396027f6ec1e1f0ebeb513"
       },
       "prefixes": [
@@ -2807,40 +3070,44 @@
     },
     "MusicAssembler": {
       "adf": "MusicAssembler.adf",
-      "adfSha256": "20e5d9e7f7b8a82d44ad5feb072a83ebb3bf4247fb9a48caa1b58db415f8a9e4",
+      "adfSha256": "07bde3e663890ba4858b772973fd1f579b396f0c84af6c0411367b67a3909276",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 39092,
+        "diskOffset": 39288,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 39088,
+        "diskOffset": 39284,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 268950,
+        "diskOffset": 269146,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 307460,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
         "IMG_LEN": "0x41E00",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0xC59E00",
-        "BSS_LEN": "0x8808",
+        "BSS_LEN": "0x241B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x4B104",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 129456,
+        "chipPool": 118448
       },
       "provenWith": {
         "name": "baseheads.ma",
         "bytes": 113600
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "2f9c5e3c849f342a342f7300a05301750571ece7d3c1cc4642194bbb4e5ff56a"
       },
       "prefixes": [
@@ -2849,40 +3116,44 @@
     },
     "Oktalyzer": {
       "adf": "Oktalyzer.adf",
-      "adfSha256": "dcd6663f7e9464490f0b75fb8b4c29ccd3f71d1fd07ae2d1a6cc763af4ec8fb4",
+      "adfSha256": "3d912e9c730af6e9d0bf442ce2c187c0d29905953c9dd605d9780b733152b73d",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 45772,
+        "diskOffset": 45964,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 45768,
+        "diskOffset": 45960,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 275642,
+        "diskOffset": 275834,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 369924,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
         "IMG_LEN": "0x43800",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0xC5B800",
-        "BSS_LEN": "0x14808",
+        "BSS_LEN": "0x227B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x5A504",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 122800,
+        "chipPool": 105136
       },
       "provenWith": {
         "name": "les granges brulees.okta",
         "bytes": 218296
       },
       "sources": {
-        "tool": "2066d3eb6fc72b3b8d47a44bcb598d90d3145d2f9cb221975cb6864e886366e2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "c0abc75d756f56eec22b3e191c56f272ff74a28001a53f56153e3cfea4fdd636"
       },
       "prefixes": [
@@ -2892,40 +3163,44 @@
     },
     "PTK-Prowiz": {
       "adf": "PTK-Prowiz.adf",
-      "adfSha256": "2d4af405fe2dc37d3b395b435ba68e510de870787b9189004abc481f260c663f",
+      "adfSha256": "f25ad88bd06c83f66d4ca3830f475ec8c3190f31f0a48f7d3000ab7879434971",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 92684,
+        "diskOffset": 92880,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 92680,
+        "diskOffset": 92876,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 322552,
+        "diskOffset": 322748,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 405764,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
-        "IMG_LEN": "0x4EE00",
+        "IMG_LEN": "0x4F000",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC66E00",
-        "BSS_LEN": "0x14808",
+        "BSS_BASE": "0xC67000",
+        "BSS_LEN": "0x16FB8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x63104",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 75696,
+        "chipPool": 69296
       },
       "provenWith": {
         "name": "Virgill-mothership.mod",
         "bytes": 114154
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "cea8f553a382654d56d8d7e27ec26cf9374db54e3e9dcab5be9b4f092e57e9ca"
       },
       "prefixes": [
@@ -3053,49 +3328,53 @@
     },
     "PaulRobotham": {
       "adf": "PaulRobotham.adf",
-      "adfSha256": "a7f1fc8922cd31b02cbab7f4c3ee3e232c46c2242239723f86250834a3e40f8f",
+      "adfSha256": "25c68f2c751ba2b8c25a9392289e2bb74b220a0da318056c6c57cf4692d0f6e1",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 44376,
-        "maxBytes": 65536
+        "diskOffset": 44572,
+        "maxBytes": 20480
       },
       "moduleLengthWord": {
-        "diskOffset": 44372,
+        "diskOffset": 44568,
         "bytes": 4,
         "endian": "big"
       },
       "companionSlot": {
-        "diskOffset": 109912,
+        "diskOffset": 65052,
         "maxBytes": 163840
       },
       "companionLengthWord": {
-        "diskOffset": 273760,
+        "diskOffset": 228900,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 274268,
+        "diskOffset": 229408,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 361732,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
-        "IMG_LEN": "0x43200",
+        "IMG_LEN": "0x38200",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC5B200",
-        "BSS_LEN": "0x14808",
+        "BSS_BASE": "0xC50200",
+        "BSS_LEN": "0x2DDB8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x58504",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 169392,
+        "chipPool": 322224
       },
       "provenWith": {
         "name": "dawnpatrol-sad.dat",
         "bytes": 2044
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "26b8c25f908f2635ee5796543a963662107123b389ff5896093565853543bd1a"
       },
       "prefixes": [
@@ -3104,40 +3383,44 @@
     },
     "PaulShields": {
       "adf": "PaulShields.adf",
-      "adfSha256": "093fe534f89e329f73cdd699713a67dde0f3e42d9ff763eff37ed9e3f8df8c6c",
+      "adfSha256": "37684bcddbe8dd9aeaf7d3891b7ea24245952de20198cec5a30ee9838fbc7e92",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 45380,
+        "diskOffset": 45576,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 45376,
+        "diskOffset": 45572,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 275240,
+        "diskOffset": 275436,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 362756,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
         "IMG_LEN": "0x43600",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0xC5B600",
-        "BSS_LEN": "0x14808",
+        "BSS_LEN": "0x229B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x58904",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 123312,
+        "chipPool": 112304
       },
       "provenWith": {
         "name": "jug-hiscore.ps",
         "bytes": 58518
       },
       "sources": {
-        "tool": "b7ca306616a43f066d5b5ec3e2aaad4a3a1720667abea6d1060f28791a840b27",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "a9e784ac46a2854ad2ba6d9c0bd9ad049d0577fb71b7e059deec6d1aca2e82e5"
       },
       "prefixes": [
@@ -3146,40 +3429,44 @@
     },
     "PaulSummers": {
       "adf": "PaulSummers.adf",
-      "adfSha256": "cdf0dd6fe1acf041213f8a04c1f25699a6a5c323fb0024a952d1bed947b1ec99",
+      "adfSha256": "66cc9ac7ca60544c2a04fc6d501cab4295fe1dec253f2f2c06b6c7f2461dc296",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 41416,
+        "diskOffset": 41612,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 41412,
+        "diskOffset": 41608,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 271286,
+        "diskOffset": 271482,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 359684,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
-        "IMG_LEN": "0x42600",
+        "IMG_LEN": "0x42800",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC5A600",
-        "BSS_LEN": "0x14808",
+        "BSS_BASE": "0xC5A800",
+        "BSS_LEN": "0x237B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x57D04",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 126896,
+        "chipPool": 115376
       },
       "provenWith": {
         "name": "everton_fc_-_jingles.snk",
         "bytes": 87472
       },
       "sources": {
-        "tool": "b7ca306616a43f066d5b5ec3e2aaad4a3a1720667abea6d1060f28791a840b27",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "084d5fa3413cd0104540c1590bfd414954946b27d2de4f8d622953f7f1411b61"
       },
       "prefixes": [
@@ -3188,40 +3475,44 @@
     },
     "PeterVerswyvelen": {
       "adf": "PeterVerswyvelen.adf",
-      "adfSha256": "17e798cc886aa1de34976ded579f9298d4612bb0517b8bfafd54ae0c6b749dec",
+      "adfSha256": "79b11d9d0d936e49d272c523a1e0b960d0a724078ca350b84b7fbd2fe31a6c68",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 41360,
+        "diskOffset": 41556,
         "maxBytes": 131072
       },
       "moduleLengthWord": {
-        "diskOffset": 41356,
+        "diskOffset": 41552,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 172922,
+        "diskOffset": 173118,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 261380,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
         "IMG_LEN": "0x2A600",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0xC42600",
-        "BSS_LEN": "0x14808",
+        "BSS_LEN": "0x3B9B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x3FD04",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 225712,
+        "chipPool": 213680
       },
       "provenWith": {
         "name": "zarathrusta title.pvp",
         "bytes": 114686
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "908e7582da066a05f8ae9500c63629f1d022554503c145cd478edf5bc9147807"
       },
       "prefixes": [
@@ -3230,49 +3521,53 @@
     },
     "PierreAdane": {
       "adf": "PierreAdane.adf",
-      "adfSha256": "f7db21b922c1ddee497fda1181080223a7366d06269051f02fda3acba3a34aa9",
+      "adfSha256": "91ec90085286259f4865f4a9759d773130a53a1cc424b4b65f491d6e5c64c7f7",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 41604,
-        "maxBytes": 229376
+        "diskOffset": 41736,
+        "maxBytes": 20480
       },
       "moduleLengthWord": {
-        "diskOffset": 41600,
+        "diskOffset": 41732,
         "bytes": 4,
         "endian": "big"
       },
       "companionSlot": {
-        "diskOffset": 270980,
+        "diskOffset": 62216,
         "maxBytes": 32768
       },
       "companionLengthWord": {
-        "diskOffset": 303756,
+        "diskOffset": 94992,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 304262,
+        "diskOffset": 95498,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 392452,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
-        "IMG_LEN": "0x4A800",
+        "IMG_LEN": "0x17800",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC62800",
-        "BSS_LEN": "0x14808",
+        "BSS_BASE": "0xC2F800",
+        "BSS_LEN": "0x4E7B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x5FD04",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 303024,
+        "chipPool": 324272
       },
       "provenWith": {
         "name": "ivanhoe - hiscore.pap",
         "bytes": 2014
       },
       "sources": {
-        "tool": "a251e2f3e5f4a3a4a16cad1d50c61444aa75358f652cdf4cd14422bd606ddbec",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "803f830e56676b0abd8b25075860764db266e35dbea9258163e99814db2705bc"
       },
       "prefixes": [
@@ -3281,40 +3576,44 @@
     },
     "PreTracker": {
       "adf": "PreTracker.adf",
-      "adfSha256": "8d5b28afc5360e214ac7e3d5b706af4c660d71662ff6ae53983693511186f499",
+      "adfSha256": "281bfe4f3f80b7f44cefeef895a016abe76ad44a30403bccbfee3aef6560b077",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 58136,
+        "diskOffset": 58332,
         "maxBytes": 36864
       },
       "moduleLengthWord": {
-        "diskOffset": 58132,
+        "diskOffset": 58328,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 95490,
+        "diskOffset": 95686,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 406788,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
         "IMG_LEN": "0x17800",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0xC2F800",
-        "BSS_LEN": "0x8808",
+        "BSS_LEN": "0x4E7B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x63504",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 303024,
+        "chipPool": 19120
       },
       "provenWith": {
         "name": "the little things.prt",
         "bytes": 8860
       },
       "sources": {
-        "tool": "b7ca306616a43f066d5b5ec3e2aaad4a3a1720667abea6d1060f28791a840b27",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "b407ebe41c8cb44b1ae39b7a19d14c0f4c96a261aa3e941140003fbf1dc9bd47"
       },
       "prefixes": [
@@ -3323,40 +3622,44 @@
     },
     "ProfessionalSoundArtists": {
       "adf": "ProfessionalSoundArtists.adf",
-      "adfSha256": "4f277eb62f2e505ebb0767f3c79dc6a55fd329180a42b17b8e47df76ed8ab845",
+      "adfSha256": "707cd6b87cf015db9e40ed3925da87d4bfce95e4d5fe3c252a4ecf4bee6a68f7",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 43028,
+        "diskOffset": 43224,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 43024,
+        "diskOffset": 43220,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 272898,
+        "diskOffset": 273094,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 360708,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
-        "IMG_LEN": "0x42C00",
+        "IMG_LEN": "0x42E00",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC5AC00",
-        "BSS_LEN": "0x14808",
+        "BSS_BASE": "0xC5AE00",
+        "BSS_LEN": "0x231B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x58104",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 125360,
+        "chipPool": 114352
       },
       "provenWith": {
         "name": "the punisher - title.psa",
         "bytes": 21386
       },
       "sources": {
-        "tool": "b7ca306616a43f066d5b5ec3e2aaad4a3a1720667abea6d1060f28791a840b27",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "46f3c5a338474594f13d5f3112d3cdd4797ac023224e9ac81af5bec8dccbe0c3"
       },
       "prefixes": [
@@ -3365,29 +3668,29 @@
     },
     "Protracker4": {
       "adf": "Protracker4.adf",
-      "adfSha256": "a52fb99c1a9854127dd24ab1b1159a3224725aacfd3eea01b466b90af6153512",
+      "adfSha256": "610ac7ca29dffde34eefb7914406b106f386c4e04156f40a246bce9e83f4b7da",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 29740,
+        "diskOffset": 30008,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 29736,
+        "diskOffset": 30004,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 259584,
+        "diskOffset": 259852,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
       "chipArenaBytes": 325888,
       "memory": {
         "IMG_BASE": "0xC18000",
-        "IMG_LEN": "0x3F800",
+        "IMG_LEN": "0x3FA00",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC57800",
+        "BSS_BASE": "0xC57A00",
         "BSS_LEN": "0x700C",
         "CHIP_BASE": "0x1C000",
         "CHIP_LEN": "0x4F900",
@@ -3398,47 +3701,51 @@
         "bytes": 2962
       },
       "sources": {
-        "tool": "9933f3bee67ef7296db408805d6949cded234efcdb64c858697487c4a106fb1a",
-        "player": "09add0c45e40735b8a0e8483535b8b05ddd247aa04e6acc0aa09c903b6b7bc44"
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
+        "player": "3bd4f13a7731254f53e1699177480f2bba5d7ceef8f356cd9260c90781a9c4bd"
       },
       "native": "pt4"
     },
     "PumaTracker": {
       "adf": "PumaTracker.adf",
-      "adfSha256": "32e675a616319f8314323b8973c0b51055c1b245527ccfdbc410461517f98171",
+      "adfSha256": "5dbfb96ca4e3e590482a641971ff6bba396456d28124f0fa9f21e3c984b84f81",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 44712,
+        "diskOffset": 44908,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 44708,
+        "diskOffset": 44904,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 274580,
+        "diskOffset": 274776,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 329988,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
         "IMG_LEN": "0x43400",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0xC5B400",
-        "BSS_LEN": "0x8808",
+        "BSS_LEN": "0x22BB8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x50904",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 123824,
+        "chipPool": 95920
       },
       "provenWith": {
         "name": "liquid kids - lv1a.puma",
         "bytes": 15338
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "383851f0c1ee26252d08baa7798d99a6b73029a4cf386bc541e078b97708c9c3"
       },
       "prefixes": [
@@ -3447,40 +3754,44 @@
     },
     "QuadraComposer": {
       "adf": "QuadraComposer.adf",
-      "adfSha256": "e464ec21051bfe86c1bf9d71576b74a6320609a06db9e4e06a943fff38e2e9a8",
+      "adfSha256": "747df9c7d472b31a35cfddd584b9417f738cf7cdb728766f4abe75e8d122457d",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 48728,
+        "diskOffset": 48924,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 48724,
+        "diskOffset": 48920,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 278588,
+        "diskOffset": 278784,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 315652,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
-        "IMG_LEN": "0x44200",
+        "IMG_LEN": "0x44400",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC5C200",
-        "BSS_LEN": "0x8808",
+        "BSS_BASE": "0xC5C400",
+        "BSS_LEN": "0x21BB8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x4D104",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 119728,
+        "chipPool": 110256
       },
       "provenWith": {
         "name": "synth_corn.emod",
         "bytes": 39490
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "5753455cd768b3cd6880442673a659bc7ae95328da00be9cb5e200cc3315c92e"
       },
       "prefixes": [
@@ -3490,40 +3801,44 @@
     },
     "Quartet_PSG": {
       "adf": "Quartet_PSG.adf",
-      "adfSha256": "1e6a77740fc41a3b51553db5f69564ac3a40dce2c2d4e7cac9ed199b13bb5a1c",
+      "adfSha256": "446f571b621f0bd1465b77c093ca3c92993cccf7516faf18868a0f5cd4c4b038",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 40512,
+        "diskOffset": 40708,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 40508,
+        "diskOffset": 40704,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 270386,
+        "diskOffset": 270582,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 359684,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
-        "IMG_LEN": "0x42200",
+        "IMG_LEN": "0x42400",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC5A200",
-        "BSS_LEN": "0x14808",
+        "BSS_BASE": "0xC5A400",
+        "BSS_LEN": "0x23BB8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x57D04",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 127920,
+        "chipPool": 115376
       },
       "provenWith": {
         "name": "horror zombies from crypt.sqt",
         "bytes": 20888
       },
       "sources": {
-        "tool": "b7ca306616a43f066d5b5ec3e2aaad4a3a1720667abea6d1060f28791a840b27",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "47b474f74554764d83b081091025acec042407b7d717620445cabed0811c9ce7"
       },
       "prefixes": [
@@ -3532,40 +3847,44 @@
     },
     "RiffRaff": {
       "adf": "RiffRaff.adf",
-      "adfSha256": "6e48263ca6cdacfae67ed7b00049b88b2068c39e1acf87e86dd9b71fbe74ac7c",
+      "adfSha256": "681c56e7b2be37e7540e63aef7c0de91894b9857bc5c6e6697ff6d74340b5dd1",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 40432,
+        "diskOffset": 40628,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 40428,
+        "diskOffset": 40624,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 270300,
+        "diskOffset": 270496,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 379144,
+      "chipArenaBytes": 409528,
       "memory": {
         "IMG_BASE": "0xC18000",
-        "IMG_LEN": "0x42200",
+        "IMG_LEN": "0x42400",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC5A200",
-        "BSS_LEN": "0x14808",
+        "BSS_BASE": "0xC5A400",
+        "BSS_LEN": "0x23BB8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x5C908",
+        "CHIP_LEN": "0x63FB8",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 127920,
+        "chipPool": 116404
       },
       "provenWith": {
         "name": "riffraff_smallest.riff",
         "bytes": 20976
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "807af51dcaa2424f33deaa783d92f56789a3b044ccf7446b5bf50a8e66d1679d"
       },
       "prefixes": [
@@ -3574,40 +3893,44 @@
     },
     "RobHubbard_ST": {
       "adf": "RobHubbard_ST.adf",
-      "adfSha256": "2cfcd14229dd6f6c86f656d59b1379a3e8f96f3617fdeb7ad5d0dff900be3ae2",
+      "adfSha256": "29abb7cce66913f4b08fa4b9bf0488d2ef5d85c291fca819aba1a9030663dc63",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 40128,
+        "diskOffset": 40324,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 40124,
+        "diskOffset": 40320,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 269988,
+        "diskOffset": 270184,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 362756,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
         "IMG_LEN": "0x42200",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0xC5A200",
-        "BSS_LEN": "0x14808",
+        "BSS_LEN": "0x23DB8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x58904",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 128432,
+        "chipPool": 112304
       },
       "provenWith": {
         "name": "battleships.rho",
         "bytes": 2762
       },
       "sources": {
-        "tool": "b7ca306616a43f066d5b5ec3e2aaad4a3a1720667abea6d1060f28791a840b27",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "c0eb7d5db6322231137b22cd8c1e215e2a11abc9fb1ae1d7512ac3ea15d60db6"
       },
       "prefixes": [
@@ -3616,40 +3939,44 @@
     },
     "SCUMM": {
       "adf": "SCUMM.adf",
-      "adfSha256": "03f2b6bae58ae66a69ef6fcf47aff06c50f6e0a530e23d39dbdcbfbb52df27a8",
+      "adfSha256": "0babfc6384c4b17befb0bc27697ab9f9aefef00c91efa56a64ad7614904246a8",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 38612,
+        "diskOffset": 38808,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 38608,
+        "diskOffset": 38804,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 268472,
+        "diskOffset": 268668,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 356612,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
         "IMG_LEN": "0x41C00",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0xC59C00",
-        "BSS_LEN": "0x14808",
+        "BSS_LEN": "0x243B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x57104",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 129968,
+        "chipPool": 118448
       },
       "provenWith": {
         "name": "zaktitle.scumm",
         "bytes": 51024
       },
       "sources": {
-        "tool": "b7ca306616a43f066d5b5ec3e2aaad4a3a1720667abea6d1060f28791a840b27",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "283f05b2449590656104563becfa613d2f50f16ee5d05ded8d7d049075dfbeb2"
       },
       "prefixes": [
@@ -3658,40 +3985,44 @@
     },
     "SIDMon1.0": {
       "adf": "SIDMon1.0.adf",
-      "adfSha256": "4a1308ffad2ae67c8f2023b3ef477f370a8f42320bec56662067bd5465da2c46",
+      "adfSha256": "6efe386f7076955aab033bec8d88e318843cf6f9ef50afd65babffa218c04aa9",
       "target": "a1200",
       "cpu": "68020",
       "moduleSlot": {
-        "diskOffset": 39116,
+        "diskOffset": 39312,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 39112,
+        "diskOffset": 39308,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 268974,
+        "diskOffset": 269170,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 307460,
+      "chipArenaBytes": 933812,
       "memory": {
         "IMG_BASE": "0x100000",
         "IMG_LEN": "0x41E00",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0x141E00",
-        "BSS_LEN": "0x8808",
+        "BSS_LEN": "0xBC1B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x4B104",
+        "CHIP_LEN": "0xE3FB4",
         "ENTRY": "0x100000"
+      },
+      "heapBytes": {
+        "any": 752048,
+        "chipPool": 642736
       },
       "provenWith": {
         "name": "anarchy.sid1",
         "bytes": 30586
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "5f3595024cffd7753f5f1854d49aa2bcb09a094d86d4544fa3dbc6e734c8ba4c"
       },
       "prefixes": [
@@ -3702,40 +4033,44 @@
     },
     "SIDMon2.0": {
       "adf": "SIDMon2.0.adf",
-      "adfSha256": "09eaebd3beb28ee5e27de919262efd2cc78f66265aad61aba42572cf3697e6ca",
+      "adfSha256": "8d50c5c1438141d317df5c300c15822a88f4935601910530e0707b4ae76e988e",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 41980,
+        "diskOffset": 42176,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 41976,
+        "diskOffset": 42172,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 271840,
+        "diskOffset": 272036,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 310532,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
-        "IMG_LEN": "0x42800",
+        "IMG_LEN": "0x42A00",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC5A800",
-        "BSS_LEN": "0x8808",
+        "BSS_BASE": "0xC5AA00",
+        "BSS_LEN": "0x235B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x4BD04",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 126384,
+        "chipPool": 115376
       },
       "provenWith": {
         "name": "bruno_time.sid2",
         "bytes": 11408
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "0eacdeb971ff72da0fa6fc6c7a3db84bc0764721689c1fb4d1c7865fab95bb29"
       },
       "prefixes": [
@@ -3744,40 +4079,44 @@
     },
     "SUN-Tronic": {
       "adf": "SUN-Tronic.adf",
-      "adfSha256": "92a1c2b83fe553e4c809b39d47303a5d6ac6e0f97ba639bc56868b6278f3f14f",
+      "adfSha256": "9a427feed05308889005d9aba82b69aff645bae668cc84d7f53c813fc81b93e4",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 39788,
+        "diskOffset": 39984,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 39784,
+        "diskOffset": 39980,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 269652,
+        "diskOffset": 269848,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 309508,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
         "IMG_LEN": "0x42000",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0xC5A000",
-        "BSS_LEN": "0x8808",
+        "BSS_LEN": "0x23FB8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x4B904",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 128944,
+        "chipPool": 116400
       },
       "provenWith": {
         "name": "msx-cracktro 2.sun",
         "bytes": 4186
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "2ab53b0fc75461d73518752864a64efce8266ef19b6015497d7b2bc546e3f1bd"
       },
       "prefixes": [
@@ -3786,40 +4125,44 @@
     },
     "SeanConnolly": {
       "adf": "SeanConnolly.adf",
-      "adfSha256": "2b329b1af9ff6917e73c10befa7b02677ce7664ba4371d4207daf9edb4f36109",
+      "adfSha256": "9a9d6dd595846ebacbfd60ba2ef30e2b3356cda6c6c74e2e1d5cb322fa8c7a7a",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 42368,
+        "diskOffset": 42564,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 42364,
+        "diskOffset": 42560,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 272228,
+        "diskOffset": 272424,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 359684,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
         "IMG_LEN": "0x42A00",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0xC5AA00",
-        "BSS_LEN": "0x14808",
+        "BSS_LEN": "0x235B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x57D04",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 126384,
+        "chipPool": 115376
       },
       "provenWith": {
         "name": "surf ninjas.scn",
         "bytes": 72652
       },
       "sources": {
-        "tool": "b7ca306616a43f066d5b5ec3e2aaad4a3a1720667abea6d1060f28791a840b27",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "7ea24449a8ccfa0b5e32f0fca837fc09fc14fdc50e0a64dfc172fa05fea8d268"
       },
       "prefixes": [
@@ -3830,75 +4173,79 @@
     "SonicArranger": {
       "player": "SonicArranger-pc-all",
       "adf": "SonicArranger.adf",
-      "adfSha256": "6212f050c8f21ed112b585606bec8fd7d991f518a7ab110be5696356ef26d4a0",
+      "adfSha256": "d5f514876e39c4ef1efcc5bdf6280163a4b0452a3ef1951f2c28b3d698871c84",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 38984,
+        "diskOffset": 39180,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 38980,
+        "diskOffset": 39176,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 268840,
+        "diskOffset": 269036,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 356612,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
-        "IMG_LEN": "0x41C00",
+        "IMG_LEN": "0x41E00",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC59C00",
-        "BSS_LEN": "0x14808",
+        "BSS_BASE": "0xC59E00",
+        "BSS_LEN": "0x241B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x57104",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 129456,
+        "chipPool": 118448
       },
       "provenWith": {
         "name": "almighty.sa",
         "bytes": 93062
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "c8e08908de1f0b2dac9a11c03c3ddcabb48de0b740f3c5e4f7fe7e22c2f9eb31"
       }
     },
     "SonixMusicDriver": {
       "adf": "SonixMusicDriver.adf",
-      "adfSha256": "0415c7c4371bb87c7fbfe4778a69ff6e1b38c304931eefa6a5ee96e0b1a62785",
+      "adfSha256": "076a61395619b5ade8634dad1fa9b8fb33eec2975a5616bddf2e4fe6eb9330be",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 54812,
+        "diskOffset": 54824,
         "maxBytes": 20480
       },
       "moduleLengthWord": {
-        "diskOffset": 54808,
+        "diskOffset": 54820,
         "bytes": 4,
         "endian": "big"
       },
       "companionSlot": {
-        "diskOffset": 75292,
+        "diskOffset": 75304,
         "maxBytes": 131072
       },
       "companionLengthWord": {
-        "diskOffset": 206372,
+        "diskOffset": 206384,
         "bytes": 4,
         "endian": "big"
       },
       "companionTable": {
-        "diskOffset": 206364,
+        "diskOffset": 206376,
         "entries": 96,
         "entryBytes": 16,
-        "nameDiskOffset": 207900,
+        "nameDiskOffset": 207912,
         "nameBytes": 32
       },
       "titleSlot": {
-        "diskOffset": 211458,
+        "diskOffset": 211470,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
@@ -3922,7 +4269,7 @@
         "bytes": 6146
       },
       "sources": {
-        "tool": "e8223b8026ee5f734b4160790c3546015d0762916642257445f246054abbd2eb",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "074e8fbcc7e4d0bd64195580d3ed4fb6724ff39559f3238966e08541297bddf2"
       },
       "prefixes": [
@@ -3933,40 +4280,44 @@
     },
     "Sound-FX": {
       "adf": "Sound-FX.adf",
-      "adfSha256": "09f1e6ba74c43c9f9b402678767c4bd5baa73c4954128f71463777b92a9b6822",
+      "adfSha256": "26b8120ed0ebcbb53a601ccc4ce43cebad6805f009161d76bbc0084d4832acea",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 42340,
+        "diskOffset": 42536,
         "maxBytes": 180224
       },
       "moduleLengthWord": {
-        "diskOffset": 42336,
+        "diskOffset": 42532,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 223046,
+        "diskOffset": 223242,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 310532,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
         "IMG_LEN": "0x36A00",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0xC4EA00",
-        "BSS_LEN": "0x14808",
+        "BSS_LEN": "0x2F5B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x4BD04",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 175536,
+        "chipPool": 164528
       },
       "provenWith": {
         "name": "batdance.sfx",
         "bytes": 174460
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "5317864b73d15d4c50dcbd613c4319ec3b62ab48f58935b00e33aec676cf632e"
       },
       "prefixes": [
@@ -3976,40 +4327,44 @@
     },
     "SoundControl": {
       "adf": "SoundControl.adf",
-      "adfSha256": "42c2bd908cd9cfbd623b41dc2318235472c4d6306218e319c66e50a72ef4db6c",
+      "adfSha256": "7ffeead69dff59417f00b31bfbfbbdab1d2ec784e535847415a1b2a548f98283",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 50392,
+        "diskOffset": 50588,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 50388,
+        "diskOffset": 50584,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 280258,
+        "diskOffset": 280454,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 366852,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
         "IMG_LEN": "0x44A00",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0xC5CA00",
-        "BSS_LEN": "0x14808",
+        "BSS_LEN": "0x215B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x59904",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 118192,
+        "chipPool": 108208
       },
       "provenWith": {
         "name": "north_sea_inferno.sc",
         "bytes": 64994
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "d8a7cb2bac53068bd659026c207fd6656ef5515f9480248b6d241266da4eec7a"
       },
       "prefixes": [
@@ -4019,40 +4374,44 @@
     },
     "SoundFactory": {
       "adf": "SoundFactory.adf",
-      "adfSha256": "46712371c18a5389b2ca638b2637bfe774bf06804b72aaff5b9653f48edab767",
+      "adfSha256": "a53c921e0da06dbc2927d8ae4df3a36614e055597ab79e903325efdd9636290a",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 43856,
+        "diskOffset": 44052,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 43852,
+        "diskOffset": 44048,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 273714,
+        "diskOffset": 273910,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 362756,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
         "IMG_LEN": "0x43000",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0xC5B000",
-        "BSS_LEN": "0x14808",
+        "BSS_LEN": "0x22FB8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x58904",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 124848,
+        "chipPool": 112304
       },
       "provenWith": {
         "name": "im maien.psf",
         "bytes": 1754
       },
       "sources": {
-        "tool": "b7ca306616a43f066d5b5ec3e2aaad4a3a1720667abea6d1060f28791a840b27",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "37e8c3895642340bd0fee30d9961105e7c6937651a3940631bed500d77be6102"
       },
       "prefixes": [
@@ -4061,40 +4420,44 @@
     },
     "SoundImages": {
       "adf": "SoundImages.adf",
-      "adfSha256": "3cdca2f103172e079d8f43a8b4b8a176f2a4417c79141094ed1b9e975b4b7dcc",
+      "adfSha256": "91ca77256a0690b1d2631adafe09be0b4879d38dd9c87cdd969fd265d4a4ed3b",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 41608,
+        "diskOffset": 41804,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 41604,
+        "diskOffset": 41800,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 271478,
+        "diskOffset": 271674,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 359684,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
         "IMG_LEN": "0x42800",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0xC5A800",
-        "BSS_LEN": "0x14808",
+        "BSS_LEN": "0x237B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x57D04",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 126896,
+        "chipPool": 115376
       },
       "provenWith": {
         "name": "future basketball main.tw",
         "bytes": 102144
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "d4f4119e7da53c7cca58430af97854d394865426f4a54bbb80815645a5f1c29c"
       },
       "prefixes": [
@@ -4103,40 +4466,44 @@
     },
     "SoundMaster": {
       "adf": "SoundMaster.adf",
-      "adfSha256": "9d5fbc94c183ea13611048c865a19cc63257f38af721afbc604a2ab85ea9fd21",
+      "adfSha256": "3b2c468b895a1cf413cf617a316e2896c040258db07d72be640f5e1cdeed58cb",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 40540,
+        "diskOffset": 40736,
         "maxBytes": 49152
       },
       "moduleLengthWord": {
-        "diskOffset": 40536,
+        "diskOffset": 40732,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 90182,
+        "diskOffset": 90378,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 178436,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
-        "IMG_LEN": "0x16200",
+        "IMG_LEN": "0x16400",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC2E200",
-        "BSS_LEN": "0x14808",
+        "BSS_BASE": "0xC2E400",
+        "BSS_LEN": "0x4FBB8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x2B904",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 308144,
+        "chipPool": 296624
       },
       "provenWith": {
         "name": "rackney'sisland 4.sm",
         "bytes": 36702
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "5333b44d3e5f26198d81c5acc5a2ab66738f2f1579e8e479ab469a2642b23c0f"
       },
       "prefixes": [
@@ -4149,40 +4516,44 @@
     },
     "SoundMon2.0": {
       "adf": "SoundMon2.0.adf",
-      "adfSha256": "e871c0205a3cbc7f6fad86800b4d0cc316d028a8b42c9896757159da43f5caf0",
+      "adfSha256": "49bee3b3ca03a6fd698ec33d4dd0e40b4a70f59185483e078928d70213ac66e2",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 41024,
+        "diskOffset": 41220,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 41020,
+        "diskOffset": 41216,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 270880,
+        "diskOffset": 271076,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 310532,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
-        "IMG_LEN": "0x42400",
+        "IMG_LEN": "0x42600",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC5A400",
-        "BSS_LEN": "0x8808",
+        "BSS_BASE": "0xC5A600",
+        "BSS_LEN": "0x239B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x4BD04",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 127408,
+        "chipPool": 115376
       },
       "provenWith": {
         "name": "aquarivs.bp",
         "bytes": 92962
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "b4ea4f36b8769cb5d394357c16eabe0340487b0d68b5858a6b345bcfaa2c2faa"
       },
       "prefixes": [
@@ -4192,49 +4563,53 @@
     },
     "SoundPlayer": {
       "adf": "SoundPlayer.adf",
-      "adfSha256": "c646b2032f33a10856d89186697abb8bd8e68b07a41d6d3dd5a570d8a51fde47",
+      "adfSha256": "12176e196c94fffc8bdd0a36de6f80775252150a5c1009b2e410fec0bb95d759",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 43072,
-        "maxBytes": 208896
+        "diskOffset": 43204,
+        "maxBytes": 20480
       },
       "moduleLengthWord": {
-        "diskOffset": 43068,
+        "diskOffset": 43200,
         "bytes": 4,
         "endian": "big"
       },
       "companionSlot": {
-        "diskOffset": 251968,
+        "diskOffset": 63684,
         "maxBytes": 65536
       },
       "companionLengthWord": {
-        "diskOffset": 317512,
+        "diskOffset": 129228,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 318012,
+        "diskOffset": 129728,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 405764,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
-        "IMG_LEN": "0x4DC00",
+        "IMG_LEN": "0x1FE00",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC65C00",
-        "BSS_LEN": "0x14808",
+        "BSS_BASE": "0xC37E00",
+        "BSS_LEN": "0x461B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x63104",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 268720,
+        "chipPool": 323248
       },
       "provenWith": {
         "name": "sjs.awesome",
         "bytes": 5991
       },
       "sources": {
-        "tool": "a251e2f3e5f4a3a4a16cad1d50c61444aa75358f652cdf4cd14422bd606ddbec",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "33fa804c621384e1348d5b0cbc5ec64255e58f69d8ab81bba27ea6071550ba04"
       },
       "prefixes": [
@@ -4243,40 +4618,44 @@
     },
     "SoundProgrammingLanguage": {
       "adf": "SoundProgrammingLanguage.adf",
-      "adfSha256": "0ae4fae3c088a048e0f23a90716f81257b7c52ce03cec60a2c3a9d675a643a4a",
+      "adfSha256": "2fad975ea4205f23f85cb1d395ab563fa86908a8f77ddadc9735cf881e9b8034",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 40548,
+        "diskOffset": 40744,
         "maxBytes": 208896
       },
       "moduleLengthWord": {
-        "diskOffset": 40544,
+        "diskOffset": 40740,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 249928,
+        "diskOffset": 250124,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 408704,
+      "chipArenaBytes": 409536,
       "memory": {
         "IMG_BASE": "0xC18000",
-        "IMG_LEN": "0x3D200",
+        "IMG_LEN": "0x3D400",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC55200",
-        "BSS_LEN": "0x14808",
+        "BSS_BASE": "0xC55400",
+        "BSS_LEN": "0x28BB8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x63C80",
+        "CHIP_LEN": "0x63FC0",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 148400,
+        "chipPool": 136892
       },
       "provenWith": {
         "name": "boulderdash.spl",
         "bytes": 71584
       },
       "sources": {
-        "tool": "b7ca306616a43f066d5b5ec3e2aaad4a3a1720667abea6d1060f28791a840b27",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "a236e5cb6c75d877579d71a4a9e732d5243a537af4df0b9069b1f17f57166b81"
       },
       "prefixes": [
@@ -4285,40 +4664,44 @@
     },
     "Special-FX": {
       "adf": "Special-FX.adf",
-      "adfSha256": "a06553af1db79910761faeb48ab6499a70e78cbeb7a3af691a25915c37787a79",
+      "adfSha256": "d5e3c8491533a1e1a5d950dba2fac7fda9da91cadc8b54604460c834c35ec500",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 40920,
+        "diskOffset": 41116,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 40916,
+        "diskOffset": 41112,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 270786,
+        "diskOffset": 270982,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 358660,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
-        "IMG_LEN": "0x42400",
+        "IMG_LEN": "0x42600",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC5A400",
-        "BSS_LEN": "0x14808",
+        "BSS_BASE": "0xC5A600",
+        "BSS_LEN": "0x239B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x57904",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 127408,
+        "chipPool": 116400
       },
       "provenWith": {
         "name": "wildwheels_ingame.jd",
         "bytes": 9924
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "d331f792b4df75eef8c0a0d8b9541e96b3db642c7a0a965ecb4d388d3d1e121a"
       },
       "prefixes": [
@@ -4327,40 +4710,44 @@
     },
     "SpeedySystem": {
       "adf": "SpeedySystem.adf",
-      "adfSha256": "39643b1072be132f5841214d23753311c96be359553befdd58c06ec37eb94071",
+      "adfSha256": "3159a936f2168c4ef3882cfe4894bf465a12071b556321b98e1e09b7380f3f9e",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 43356,
+        "diskOffset": 43552,
         "maxBytes": 270336
       },
       "moduleLengthWord": {
-        "diskOffset": 43352,
+        "diskOffset": 43548,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 314176,
+        "diskOffset": 314372,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 401668,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
         "IMG_LEN": "0x4CE00",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0xC64E00",
-        "BSS_LEN": "0x14808",
+        "BSS_LEN": "0x191B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x62104",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 84400,
+        "chipPool": 73392
       },
       "provenWith": {
         "name": "pauker_rap_2.ss",
         "bytes": 264198
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "9a557c331989c1ff462f6f706d67aaa6089d7c6f7043164b7f1bf989440d26db"
       },
       "prefixes": [
@@ -4369,40 +4756,44 @@
     },
     "SteveBarrett": {
       "adf": "SteveBarrett.adf",
-      "adfSha256": "a31deeef28abb39a8f788be20284aac3ddce28bfa4666990836979ccdb4f2f20",
+      "adfSha256": "a11ed9b89e5984917300e6209c4b84948b8190fb309bffe3980fe9c171af7f31",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 40404,
+        "diskOffset": 40600,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 40400,
+        "diskOffset": 40596,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 270266,
+        "diskOffset": 270462,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 358660,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
-        "IMG_LEN": "0x42200",
+        "IMG_LEN": "0x42400",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC5A200",
-        "BSS_LEN": "0x14808",
+        "BSS_BASE": "0xC5A400",
+        "BSS_LEN": "0x23BB8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x57904",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 127920,
+        "chipPool": 116400
       },
       "provenWith": {
         "name": "street_fighter.sb",
         "bytes": 35482
       },
       "sources": {
-        "tool": "b7ca306616a43f066d5b5ec3e2aaad4a3a1720667abea6d1060f28791a840b27",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "cd61c36426c75c2db1e067da05aa991866513d0209e726da23bc0b8b1aa9f4e7"
       },
       "prefixes": [
@@ -4411,40 +4802,44 @@
     },
     "SynTracker": {
       "adf": "SynTracker.adf",
-      "adfSha256": "dff2b257522a1b4f0c72120bcbc2de4b8b197111b426422565aca41bad0b98ca",
+      "adfSha256": "0c1327ca2a534b2e46a95ca00b69d89f74f310c4bcebe38e5e78f396d49e0137",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 42612,
+        "diskOffset": 42808,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 42608,
+        "diskOffset": 42804,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 272480,
+        "diskOffset": 272676,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 311556,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
-        "IMG_LEN": "0x42A00",
+        "IMG_LEN": "0x42C00",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC5AA00",
-        "BSS_LEN": "0x8808",
+        "BSS_BASE": "0xC5AC00",
+        "BSS_LEN": "0x233B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x4C104",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 125872,
+        "chipPool": 114352
       },
       "provenWith": {
         "name": "autumn melodies.synmod",
         "bytes": 24804
       },
       "sources": {
-        "tool": "b7ca306616a43f066d5b5ec3e2aaad4a3a1720667abea6d1060f28791a840b27",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "e6bf03124918bd44b9778ccb908045a945fce931da088378f669ceefa354ed09"
       },
       "prefixes": [
@@ -4454,49 +4849,53 @@
     },
     "SynthPack": {
       "adf": "SynthPack.adf",
-      "adfSha256": "f1eb1da48098a33392e460b8fb387f036b481733c1a13f474542c7cba38fe4ec",
+      "adfSha256": "2641e3c1a619078f91268169edbf672858b284b71d5384d9592e34e52529bc05",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 48228,
-        "maxBytes": 204800
+        "diskOffset": 48360,
+        "maxBytes": 20480
       },
       "moduleLengthWord": {
-        "diskOffset": 48224,
+        "diskOffset": 48356,
         "bytes": 4,
         "endian": "big"
       },
       "companionSlot": {
-        "diskOffset": 253028,
+        "diskOffset": 68840,
         "maxBytes": 65536
       },
       "companionLengthWord": {
-        "diskOffset": 318572,
+        "diskOffset": 134384,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 319076,
+        "diskOffset": 134888,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 406788,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
-        "IMG_LEN": "0x4E000",
+        "IMG_LEN": "0x21200",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC66000",
-        "BSS_LEN": "0x14808",
+        "BSS_BASE": "0xC39200",
+        "BSS_LEN": "0x44DB8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x63504",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 263600,
+        "chipPool": 318128
       },
       "provenWith": {
         "name": "centerbase soft.osp",
         "bytes": 1950
       },
       "sources": {
-        "tool": "a251e2f3e5f4a3a4a16cad1d50c61444aa75358f652cdf4cd14422bd606ddbec",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "2c69bb3d3ae92c2ec823dc54de66d798cbc04eeffd7894f573882943f5c7d23d"
       },
       "prefixes": [
@@ -4505,40 +4904,44 @@
     },
     "TCB_Tracker": {
       "adf": "TCB_Tracker.adf",
-      "adfSha256": "231f0454d67f66a284ccbf0f2f067098a9c3a1242dcf772986defbc1a38e864a",
+      "adfSha256": "eade3ec5f3570cf6d0403d2729f5de0772026a4e03f4aac960a7846790190d2e",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 41412,
+        "diskOffset": 41608,
         "maxBytes": 262144
       },
       "moduleLengthWord": {
-        "diskOffset": 41408,
+        "diskOffset": 41604,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 304042,
+        "diskOffset": 304238,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 392452,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
-        "IMG_LEN": "0x4A600",
+        "IMG_LEN": "0x4A800",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC62600",
-        "BSS_LEN": "0x14808",
+        "BSS_BASE": "0xC62800",
+        "BSS_LEN": "0x1B7B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x5FD04",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 94128,
+        "chipPool": 82608
       },
       "provenWith": {
         "name": "cannonfodder.tcb",
         "bytes": 246519
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "62043dab5c4c1c88ee998a2e3d17a7d4b9b04f1e5181d7e04fe90f5b9a9ad4ec"
       },
       "prefixes": [
@@ -4548,88 +4951,96 @@
     "TFMX-Pro": {
       "player": "TFMX",
       "adf": "TFMX-Pro.adf",
-      "adfSha256": "e7474677e547ae099845b7c5cf34cdf7135feef368da98d2e3522e093e3ea6e9",
+      "adfSha256": "668a25b466058e3c685624e0ce0200e572d85f6b122c9ebd459879dc265f7823",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 46172,
-        "maxBytes": 65536
+        "diskOffset": 46368,
+        "maxBytes": 20480
       },
       "moduleLengthWord": {
-        "diskOffset": 46168,
+        "diskOffset": 46364,
         "bytes": 4,
         "endian": "big"
       },
       "companionSlot": {
-        "diskOffset": 111708,
+        "diskOffset": 66848,
         "maxBytes": 163840
       },
       "companionLengthWord": {
-        "diskOffset": 275556,
+        "diskOffset": 230696,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 276072,
+        "diskOffset": 231212,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 395444,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
-        "IMG_LEN": "0x43800",
+        "IMG_LEN": "0x38A00",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC5B800",
-        "BSS_LEN": "0x8910",
+        "BSS_BASE": "0xC50A00",
+        "BSS_LEN": "0x2D5C0",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x608B4",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 167352,
+        "chipPool": 319152
       },
       "provenWith": {
         "name": "mdat.turrican_bonus",
         "bytes": 8836
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "fdf114e1d76ec0fc1d6e7471ec63fe93f0a043d367a562b8b2a398b74538dc21"
       }
     },
     "TheMusicalEnlightenment": {
       "adf": "TheMusicalEnlightenment.adf",
-      "adfSha256": "50b40af1a0a4eb9ca0fe66e687d34f2b3d2df0bed9c22e444a208c997610a1aa",
+      "adfSha256": "5f186f5ca5eb65bae37b903eb1e91a36f532cc0cd5b1eac61119db2f8d26d02a",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 44184,
+        "diskOffset": 44380,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 44180,
+        "diskOffset": 44376,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 274046,
+        "diskOffset": 274242,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 361732,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
         "IMG_LEN": "0x43200",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0xC5B200",
-        "BSS_LEN": "0x14808",
+        "BSS_LEN": "0x22DB8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x58504",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 124336,
+        "chipPool": 113328
       },
       "provenWith": {
         "name": "64 conversion.tme",
         "bytes": 22112
       },
       "sources": {
-        "tool": "b7ca306616a43f066d5b5ec3e2aaad4a3a1720667abea6d1060f28791a840b27",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "f853263ee50ebb979548c2bc4af5ef46d02043157b4d6766e51fcfd1c78990ee"
       },
       "prefixes": [
@@ -4638,40 +5049,44 @@
     },
     "TimFollin": {
       "adf": "TimFollin.adf",
-      "adfSha256": "0239d6ed99b6de3a2aadf01151588bb702a7c410ed4485c033f702d678d5d0d4",
+      "adfSha256": "162a207947c7a7382311d94ee4abc605c36224987c91e156ad0aed581bc43029",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 41308,
+        "diskOffset": 41504,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 41304,
+        "diskOffset": 41500,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 271172,
+        "diskOffset": 271368,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 360708,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
         "IMG_LEN": "0x42600",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0xC5A600",
-        "BSS_LEN": "0x14808",
+        "BSS_LEN": "0x239B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x58104",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 127408,
+        "chipPool": 114352
       },
       "provenWith": {
         "name": "follin_smallest.tf",
         "bytes": 25010
       },
       "sources": {
-        "tool": "b7ca306616a43f066d5b5ec3e2aaad4a3a1720667abea6d1060f28791a840b27",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "7fa5340ad37bd2a7cc93f45cf3a76d5bb5befa685eca94935dc1877665cfe142"
       },
       "prefixes": [
@@ -4680,40 +5095,44 @@
     },
     "TomyTracker": {
       "adf": "TomyTracker.adf",
-      "adfSha256": "9109729c609714d015f443bffbebc8a03b2374c1f985909759989f17cd75af03",
+      "adfSha256": "d031e5701a4b932678c6629eaca23aa3b8ac215a37856c8faaae2233f6ee5cd8",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 42264,
+        "diskOffset": 42460,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 42260,
+        "diskOffset": 42456,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 272132,
+        "diskOffset": 272328,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 359684,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
         "IMG_LEN": "0x42A00",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0xC5AA00",
-        "BSS_LEN": "0x14808",
+        "BSS_LEN": "0x235B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x57D04",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 126384,
+        "chipPool": 115376
       },
       "provenWith": {
         "name": "irrepressible intro.sg",
         "bytes": 25894
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "a89e24b7c81dad6d4dda6a3f8fc6e4746e625ac0710149811753611a7a41c765"
       },
       "prefixes": [
@@ -4722,40 +5141,44 @@
     },
     "Tronic": {
       "adf": "Tronic.adf",
-      "adfSha256": "4501a288de1d386890903cf59acf45f149d72f1df8ebc25f1ae97f2c59ab9bb0",
+      "adfSha256": "dd53a6bf8ea4d167f898faf1159cc2f8757ca551968d073a30fb5d50efb8dff8",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 41004,
+        "diskOffset": 41200,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 41000,
+        "diskOffset": 41196,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 270860,
+        "diskOffset": 271056,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 358660,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
-        "IMG_LEN": "0x42400",
+        "IMG_LEN": "0x42600",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC5A400",
-        "BSS_LEN": "0x14808",
+        "BSS_BASE": "0xC5A600",
+        "BSS_LEN": "0x239B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x57904",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 127408,
+        "chipPool": 116400
       },
       "provenWith": {
         "name": "crystal.dp",
         "bytes": 12552
       },
       "sources": {
-        "tool": "8b140873e8dbe5a59a4fa7e3b707badc2723a0b30fa1bba95ff7714cd81312a2",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "e757301807ad2e5da81f5dcff3351959e0cfa571a2e793f799ae0c967c5d7135"
       },
       "prefixes": [
@@ -4767,40 +5190,44 @@
     },
     "VoodooSupremeSynthesizer": {
       "adf": "VoodooSupremeSynthesizer.adf",
-      "adfSha256": "8ade36813d0c3fae067a0230b21ee50292c847862c1c330ba18edac1bb84e53e",
+      "adfSha256": "cdc58c7fba8d87fd709e6bad9fc71b3cff0e9761875646b02fac2c3525d214e5",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 44180,
+        "diskOffset": 44376,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 44176,
+        "diskOffset": 44372,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 274034,
+        "diskOffset": 274230,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 361732,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
         "IMG_LEN": "0x43200",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0xC5B200",
-        "BSS_LEN": "0x14808",
+        "BSS_LEN": "0x22DB8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x58504",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 124336,
+        "chipPool": 113328
       },
       "provenWith": {
         "name": "voo8.vss",
         "bytes": 10560
       },
       "sources": {
-        "tool": "b7ca306616a43f066d5b5ec3e2aaad4a3a1720667abea6d1060f28791a840b27",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "abcec5eb773a98393a5c0e88b77eb72f4ce4da4e47eebc02c7deffebbf1e459f"
       },
       "prefixes": [
@@ -4809,40 +5236,44 @@
     },
     "WallyBeben": {
       "adf": "WallyBeben.adf",
-      "adfSha256": "ed31f4da418f91b9f7d9bff01e50510a6a9c907620dbc2a672a5464313a05443",
+      "adfSha256": "5e93145df6da72550abb7cce2af6569e76c882d966e4c8cc1759100f7f1e6e6a",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 41120,
+        "diskOffset": 41316,
         "maxBytes": 229376
       },
       "moduleLengthWord": {
-        "diskOffset": 41116,
+        "diskOffset": 41312,
         "bytes": 4,
         "endian": "big"
       },
       "titleSlot": {
-        "diskOffset": 270974,
+        "diskOffset": 271170,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 358660,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
         "IMG_LEN": "0x42600",
         "IMG_DISK": "0x400",
         "BSS_BASE": "0xC5A600",
-        "BSS_LEN": "0x14808",
+        "BSS_LEN": "0x239B8",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x57904",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 127408,
+        "chipPool": 116400
       },
       "provenWith": {
         "name": "wicked.wb",
         "bytes": 54076
       },
       "sources": {
-        "tool": "b7ca306616a43f066d5b5ec3e2aaad4a3a1720667abea6d1060f28791a840b27",
+        "tool": "6e6880dd26eeefa3b1b263cc8d5bb3381ac14b6e2addce096cd7619d6169dabe",
         "player": "1b7f099bfd6e0cba436984b53be86343fb1831a809d5a15fd9f46a764124ad16"
       },
       "prefixes": [

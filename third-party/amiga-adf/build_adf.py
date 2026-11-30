@@ -35,6 +35,14 @@ ANY_BYTES = 65536
 # for 8192 B of MEMF_ANY per synthesis instrument in one block (JaysSong2004XT: 22 = 180224 B).
 COMPANION_MODULE_SLOT = 20480
 TITLE_BYTES = 29              # screen.s TW
+FORMAT_BYTES = 32             # screen.s FW
+
+
+def format_label(name):
+    """Player or publish name as the header shows it: 'DeltaMusic1.3' -> 'DELTA MUSIC 1.3'."""
+    head, sep, tail = name.replace('_', ' ').partition('-')   # split CamelCase before the first '-' only (JochenHippel-CoSo)
+    s = re.sub(r'(?<=[a-z])(?=[A-Z0-9])', ' ', head) + sep + tail
+    return re.sub(r'[^ -~]', '?', s).upper()[:FORMAT_BYTES]
 ASM = ['vasmm68k_mot', '-Fvobj', '-nowarn=62', '-quiet', '-no-opt', '-m68000',
        '-DAMIGA=1', '-DUADE_NATIVE=1', '-DUADE_PROBE=1']
 # Native templates (--native): the format's own replayer compiled with vbcc in place of
@@ -441,7 +449,7 @@ SECTIONS {{
             if err:
                 sys.exit(err)
             print(f'arenas: chip pool +{max(0, chip_free)} B, MEMF_ANY +{max(0, img_free)} B (all free RAM)')
-    need = ('_start', '_uade_module_len', *(('_uade_files_blob', 'uade_file_table') if a.companion_slot_bytes else ()), *(('uade_fname_area',) if a.file_table_entries else ()), '_uade_module_src', '_adf_title', '_img_end', '_bss_end', '_chip_end')
+    need = ('_start', '_uade_module_len', *(('_uade_files_blob', 'uade_file_table') if a.companion_slot_bytes else ()), *(('uade_fname_area',) if a.file_table_entries else ()), '_uade_module_src', '_adf_title', '_adf_format', '_img_end', '_bss_end', '_chip_end')
     miss = [k for k in need if k not in sym]
     if miss:
         sys.exit(f'map lacks {miss}; see {mapf}')
@@ -476,6 +484,11 @@ SECTIONS {{
     adf = bytearray(ADF_SIZE)
     adf[0:1024] = bb
     adf[IMG_DISK:IMG_DISK + img_len] = image
+    # Header row shows which format this disk plays (screen.s _adf_format, FW=32, NUL padded).
+    fmt_off = IMG_DISK + sym['_adf_format'] - IMG_BASE
+    assert adf[fmt_off:fmt_off + 5] == b'AMIGA', '_adf_format not where expected'
+    fmt = format_label(a.publish_name or player)
+    adf[fmt_off:fmt_off + FORMAT_BYTES + 1] = fmt.encode('ascii').ljust(FORMAT_BYTES + 1, b'\0')
     open(os.path.join(out, 'devilbox.adf'), 'wb').write(adf)
 
     slot_off = IMG_DISK + sym['_uade_module_src'] - IMG_BASE
