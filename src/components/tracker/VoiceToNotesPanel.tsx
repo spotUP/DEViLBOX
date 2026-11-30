@@ -21,7 +21,8 @@ import { useTrackerStore } from '@/stores/useTrackerStore';
 import { useInstrumentStore } from '@/stores/useInstrumentStore';
 import { useTransportStore } from '@/stores/useTransportStore';
 import { useCursorStore } from '@/stores/useCursorStore';
-import { liveCellWrites, applyLiveWrites } from '@/lib/voice/liveWrite';
+import { liveCellWrites, applyLiveWrites, startLiveTake, growLiveTake, endLiveTake, type LiveTake } from '@/lib/voice/liveWrite';
+import { takeRowsNeeded } from '@/lib/voice/writeToPattern';
 import { notify } from '@/stores/useNotificationStore';
 import { useVoiceStore, type Finetune, type VoiceEffectToggles, type VoiceMode, type VoiceTake } from '@/stores/useVoiceStore';
 import { useVoiceRecorder, defaultVoiceRecorderDeps, type VoiceRecorderDeps } from '@/hooks/audio/useVoiceRecorder';
@@ -249,6 +250,13 @@ export const VoiceToNotesPanel: React.FC<VoiceToNotesPanelProps> = ({
   // Hum to Pattern: notes go into the cells while the take is sung, from the cursor row
   const [liveWrite, setLiveWrite] = useState(false);
   const writtenRef = useRef(new Map<number, number>());
+  // The live take's place in the song and the patterns it appended (removed again when the take ends)
+  const liveTakeRef = useRef<LiveTake | null>(null);
+  const endLive = useCallback(() => {
+    if (liveTakeRef.current) endLiveTake(liveTakeRef.current);
+    liveTakeRef.current = null;
+  }, []);
+  useEffect(() => endLive, [endLive]);
 
   const finalNotes = useMemo(
     () =>
@@ -259,8 +267,11 @@ export const VoiceToNotesPanel: React.FC<VoiceToNotesPanelProps> = ({
   const handleRecord = useCallback(async () => {
     clearTake();
     // A take writes from row 0 of the pattern (owner decision VNR-24); a live take from the cursor row
-    setStartRow(liveWrite && !drums ? useCursorStore.getState().cursor.rowIndex : 0);
+    const row = liveWrite && !drums ? useCursorStore.getState().cursor.rowIndex : 0;
+    setStartRow(row);
     writtenRef.current = new Map();
+    endLive();
+    liveTakeRef.current = liveWrite && !drums ? startLiveTake(row) : null;
     await recorder.start({
       deviceId: deviceId || undefined,
       countInBeats: COUNT_IN_BEATS,
@@ -268,7 +279,7 @@ export const VoiceToNotesPanel: React.FC<VoiceToNotesPanelProps> = ({
       // Drum hits are found when the take stops; the pitch tracker is not needed
       livePreview: !drums,
     });
-  }, [recorder, deviceId, drums, clearTake, setStartRow, liveWrite]);
+  }, [recorder, deviceId, drums, clearTake, setStartRow, liveWrite, endLive]);
 
   const handleRecordTraining = useCallback(async (drum: DrumClass) => {
     setRecordingClass(drum);
@@ -307,6 +318,8 @@ export const VoiceToNotesPanel: React.FC<VoiceToNotesPanelProps> = ({
 
   const handleStop = useCallback(async () => {
     const audio = await recorder.stop();
+    // The commit (or a discarded take) leaves no live-appended patterns behind
+    endLive();
     const labelled = recordingClass;
     const forWizard = wizardMelody;
     setRecordingClass(null);
@@ -346,7 +359,7 @@ export const VoiceToNotesPanel: React.FC<VoiceToNotesPanelProps> = ({
     } finally {
       setAnalysing(false);
     }
-  }, [recorder, tracker, drums, recordingClass, wizardMelody, levelCheck, samples, training, handleTrain, addTake, setSamples, setTrainingTake, addCalibrationTake, onsets, fine]);
+  }, [recorder, tracker, drums, recordingClass, wizardMelody, levelCheck, samples, training, handleTrain, addTake, setSamples, setTrainingTake, addCalibrationTake, onsets, fine, endLive]);
 
   // The wizard's range step hears the scale with the full pitch range so the range can be derived from it
   const melodyForWizard = useMemo(
@@ -433,11 +446,13 @@ export const VoiceToNotesPanel: React.FC<VoiceToNotesPanelProps> = ({
 
   // Each live preview step writes the cells that changed; the take's commit on stop rewrites them (cleanup)
   useEffect(() => {
-    if (!liveWrite || drums || !takeRecording || recorder.liveNotes.length === 0) return;
+    const live = liveTakeRef.current;
+    if (!live || !takeRecording || recorder.liveNotes.length === 0) return;
     const rows = melodyRows(recorder.liveNotes, quantise, null, null, fine.effects);
-    const target = { channelIndex, startRow, instrumentId: playableMelodyInstrument(instrumentId) };
-    applyLiveWrites(liveCellWrites(rows, target, rowCount, writtenRef.current), channelIndex, writtenRef.current);
-  }, [liveWrite, drums, takeRecording, recorder.liveNotes, quantise, fine.effects, channelIndex, startRow, instrumentId, rowCount]);
+    const target = { channelIndex, startRow: live.startRow, instrumentId: playableMelodyInstrument(instrumentId) };
+    const spanEnd = growLiveTake(live, takeRowsNeeded(rows));
+    applyLiveWrites(live, liveCellWrites(rows, target, spanEnd, writtenRef.current), channelIndex, writtenRef.current);
+  }, [takeRecording, recorder.liveNotes, quantise, fine.effects, channelIndex, instrumentId]);
 
   // The take's audio and pitch contour: read once per take from its pitch track,
   // shared by the preview, the commit and the timing table (lib/voice/noteEffects).
@@ -450,10 +465,12 @@ export const VoiceToNotesPanel: React.FC<VoiceToNotesPanelProps> = ({
   // is committed; built with the commit's own steps (lib/voice/takePreview).
   const preview = useMemo(() => {
     if (recording ? !takeRecording : !pending) return null;
+    // A live take is in the cells (and the editor follows it across patterns): no ghost over it
+    if (recording && liveWrite && !drums) return null;
     const target = { channelIndex, startRow, instrumentId };
     if (drums) return recording ? null : drumPreview(hits, drumMap, quantise, target, rowCount, fine.effects.flams);
     return melodyPreview(shownNotes, quantise, target, rowCount, recording ? null : takeAudio, recording ? null : contour, fine.effects);
-  }, [recording, takeRecording, pending, drums, hits, drumMap, shownNotes, quantise, channelIndex, startRow, instrumentId, rowCount, takeAudio, contour, fine.effects]);
+  }, [recording, takeRecording, pending, drums, hits, drumMap, shownNotes, quantise, channelIndex, startRow, instrumentId, rowCount, takeAudio, contour, fine.effects, liveWrite]);
   const setPreview = useVoicePreviewStore((s) => s.setPreview);
   useEffect(() => setPreview(isOpen ? preview : null), [preview, setPreview, isOpen]);
   useEffect(() => () => setPreview(null), [setPreview]);
