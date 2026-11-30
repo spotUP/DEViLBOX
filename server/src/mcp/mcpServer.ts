@@ -2750,10 +2750,23 @@ export function createMcpServer({ callBrowser = relayCallBrowser }: { callBrowse
     async (p) => {
       try {
         const fileData = await readFile(p.path);
+        const filename = basename(p.path);
+        const dir = dirname(p.path);
+        // Same companion resolver as load_file (TFMX smpl.*, etc.).
+        const companionFiles: Record<string, string> = {};
+        try {
+          const resolved = resolveCompanions(filename, await listDirectoryForCompanions(dir, filename));
+          for (const key of resolved.companions) {
+            try {
+              companionFiles[key] = (await readFile(join(dir, resolved.sources[key] ?? key))).toString('base64');
+            } catch { /* one missing companion does not stop the others */ }
+          }
+        } catch { /* companion discovery is best-effort */ }
         return textResult(await callBrowser('dj_load_file', {
           deck: p.deck,
-          filename: basename(p.path),
+          filename,
           data: fileData.toString('base64'),
+          ...(Object.keys(companionFiles).length > 0 ? { companionFiles } : {}),
         }));
       } catch (e) {
         return textResult({ error: `Failed to read file: ${(e as Error).message}` });
