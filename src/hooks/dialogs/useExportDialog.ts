@@ -679,6 +679,7 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
       if (!r) { notify.error('No native exporter available for this format'); return; }
       downloadFn(new Blob([r.data as unknown as Uint8Array<ArrayBuffer>], { type: 'application/octet-stream' }), r.filename);
       notify.success(`Amiga disk exported (${r.machine}, ${r.data.byteLength} bytes).`);
+      for (const w of r.warnings) notify.warning(w);
       onClose();
     } catch (e) {
       notify.error(e instanceof Error ? e.message : 'Amiga disk export failed.');

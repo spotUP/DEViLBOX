@@ -17,6 +17,7 @@ import { isSonicArrangerFormat } from '../../import/formats/SonicArrangerParser'
 import { isDeltaMusic2Format } from '../../import/formats/DeltaMusic2Parser';
 import { isSoundMasterFormat } from '../../import/formats/SoundMasterParser';
 import { isTFMXFile } from '../../import/formats/TFMXParser';
+import { isSonixSynthInstr } from '../../import/formats/IffSmusParser';
 import { isSidMon1Format } from '../../import/formats/SidMon1Parser';
 
 export interface AdfTemplateEntry {
@@ -34,6 +35,8 @@ export interface AdfTemplateEntry {
   titleSlot: { diskOffset: number; bytes: number };
   /** Chip RAM the player needs from CHIP_BASE up, with the slot at its maximum size. */
   chipArenaBytes: number;
+  /** Player heap after build_adf.py grew it into free RAM: MEMF_ANY arena and the chip pool it falls back to. */
+  heapBytes?: { any: number; chipPool: number };
   memory: { CHIP_BASE: string };
   /** eagleplayer.conf prefixes of the player (build_adf.py publish), lower case; absent on variant templates and on templates that fail the boot check. */
   prefixes?: string[];
@@ -205,6 +208,21 @@ export function adfTitleBytes(baseName: string, bytes: number): Uint8Array {
   return out;
 }
 
+/** The Sonix driver takes 8192 B of MEMF_ANY per Synthesis instrument, all in one block (score.s falls back to the chip pool). */
+const SONIX_SYNTH_BYTES = 8192;
+
+/** Warning when the song's synth voices ask for more heap than the template has; empty when it fits. */
+export function adfHeapWarnings(entry: AdfTemplateEntry, companion?: Uint8Array | AdfCompanion[]): string[] {
+  if (!entry.heapBytes || !Array.isArray(companion)) return [];
+  const synths = companion.filter((c) => /\.instr$/i.test(c.name) && isSonixSynthInstr(c.data)).length;
+  const need = synths * SONIX_SYNTH_BYTES;
+  // One block: it must fit one arena (MEMF_ANY first, then the chip pool), never the two summed.
+  const have = Math.max(entry.heapBytes.any, entry.heapBytes.chipPool);
+  return need > have
+    ? [`${synths} synthesis instruments need ${need} bytes of player memory; the ${MACHINE_NAME[entry.target]} disk has ${have}. The song may not play.`]
+    : [];
+}
+
 export interface AdfResult { data: Uint8Array; filename: string; warnings: string[]; template: string; machine: string }
 
 /** Pure part: manifest + template loader + module in, disk out. */
@@ -216,7 +234,7 @@ export async function buildAdf(
   if (!name || !entry) throw new AdfExportError('No Amiga disk player exists for this format yet.');
   const data = patchAdfSlot(await loadTemplate(entry.adf), entry, module, companion);
   data.set(adfTitleBytes(baseName, entry.titleSlot.bytes), entry.titleSlot.diskOffset);
-  return { data, filename: `${adfSongName(baseName) || 'song'}.adf`, warnings: [], template: name, machine: MACHINE_NAME[entry.target] };
+  return { data, filename: `${adfSongName(baseName) || 'song'}.adf`, warnings: adfHeapWarnings(entry, companion), template: name, machine: MACHINE_NAME[entry.target] };
 }
 
 /** The live song as a bootable disk, through the same native export the Export dialog and the MCP tool use. Null when there is no native export. */

@@ -3869,56 +3869,60 @@
     },
     "SonixMusicDriver": {
       "adf": "SonixMusicDriver.adf",
-      "adfSha256": "11dcc129c24966135c9cab95cba836076f00d15abf4fc61a33799ac9c48015f5",
+      "adfSha256": "0415c7c4371bb87c7fbfe4778a69ff6e1b38c304931eefa6a5ee96e0b1a62785",
       "target": "a500",
       "cpu": "68000",
       "moduleSlot": {
-        "diskOffset": 54776,
-        "maxBytes": 159744
+        "diskOffset": 54812,
+        "maxBytes": 20480
       },
       "moduleLengthWord": {
-        "diskOffset": 54772,
+        "diskOffset": 54808,
         "bytes": 4,
         "endian": "big"
       },
       "companionSlot": {
-        "diskOffset": 214520,
+        "diskOffset": 75292,
         "maxBytes": 131072
       },
       "companionLengthWord": {
-        "diskOffset": 345600,
+        "diskOffset": 206372,
         "bytes": 4,
         "endian": "big"
       },
       "companionTable": {
-        "diskOffset": 345592,
+        "diskOffset": 206364,
         "entries": 96,
         "entryBytes": 16,
-        "nameDiskOffset": 347128,
+        "nameDiskOffset": 207900,
         "nameBytes": 32
       },
       "titleSlot": {
-        "diskOffset": 350686,
+        "diskOffset": 211458,
         "bytes": 29,
         "note": "ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)"
       },
-      "chipArenaBytes": 407108,
+      "chipArenaBytes": 409524,
       "memory": {
         "IMG_BASE": "0xC18000",
-        "IMG_LEN": "0x55C00",
+        "IMG_LEN": "0x33C00",
         "IMG_DISK": "0x400",
-        "BSS_BASE": "0xC6DC00",
-        "BSS_LEN": "0x8840",
+        "BSS_BASE": "0xC4BC00",
+        "BSS_LEN": "0x323C0",
         "CHIP_BASE": "0x1C000",
-        "CHIP_LEN": "0x63644",
+        "CHIP_LEN": "0x63FB4",
         "ENTRY": "0xC18000"
+      },
+      "heapBytes": {
+        "any": 187320,
+        "chipPool": 308912
       },
       "provenWith": {
         "name": "Radiokomppi.smus",
         "bytes": 6146
       },
       "sources": {
-        "tool": "24bd826b098384aa0c4df1b979044bcbeb95472666447a6ed3aac88dca951ce5",
+        "tool": "e8223b8026ee5f734b4160790c3546015d0762916642257445f246054abbd2eb",
         "player": "074e8fbcc7e4d0bd64195580d3ed4fb6724ff39559f3238966e08541297bddf2"
       },
       "prefixes": [

@@ -2419,7 +2419,22 @@ exec_alloc_mem
 	lea	uade_anypool_end(pc),a1
 .uade_bound_ready
 	cmp.l	(a1),d3
-	bhi	uade_pool_overflow      * reports and dies; never returns
+	bls.b	.uade_fits
+	btst	#1,d1
+	bne	uade_pool_overflow      * MEMF_CHIP past the chip pool: reports and dies
+;*--- PORT: MEMF_ANY past the ANY arena. Real exec serves MEMF_ANY from chip
+;     when fast/slow RAM has no block that big (Sonix asks 8192 B per synthesis
+;     instrument in ONE block), so retry the request against the chip pool.
+	lea	chippoint(pc),a0
+	move.l	(a0),d0
+	move.l	d0,d3
+	add.l	d2,d3
+	andi.b	#$f0,d3
+	addi.l	#16,d3
+	lea	uade_pool_end(pc),a1
+	cmp.l	(a1),d3
+	bhi	uade_pool_overflow      * no room in either arena: reports and dies
+.uade_fits
 	endc
 	move.l	d3,(a0)
 ;*--- PORT (debug): keep the biggest allocation seen, with the flags it asked

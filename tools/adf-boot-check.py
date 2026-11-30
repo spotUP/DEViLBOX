@@ -163,14 +163,16 @@ def check(adf, purpose, target, ref, keep_wav, extra="", dump=None, dump_at=2.0,
     name = os.path.basename(adf)
     cfg, wav = os.path.join(work, "run.uae"), os.path.join(work, "rec.wav")
     open(cfg, "w").write("config_description=%s\nfloppy0=%s\n" % (purpose, os.path.abspath(adf)) + COMMON + CFG[target] + "".join(kv + "\n" for kv in extra.split(";") if kv))
-    p = subprocess.Popen([FORK, "-f", cfg, "-G"], stdout=open(wav + ".log", "w"), stderr=subprocess.STDOUT)
+    p = subprocess.Popen([FORK, "-f", cfg, "-G", "--log"], stdout=open(wav + ".log", "w"), stderr=subprocess.STDOUT)
     r = {"adf": name, "target": target, "pid": p.pid, "time": time.strftime("%Y-%m-%d %H:%M:%S")}
     try:
         sock = own_socket(p.pid)
         r["socket"] = sock
         if not sock:
             raise RuntimeError("no IPC socket for pid %d" % p.pid)
-        time.sleep(4)
+        # IPC replies are served from the frame loop, so the first reply proves emulation runs (>6 s under load).
+        ipc(sock, "READ_MEM\t1024\t4", timeout=60)
+        time.sleep(1)
         lsof = subprocess.run("lsof -p %d | grep -i '[.]adf$'" % p.pid, shell=True, capture_output=True, text=True).stdout.strip()
         r["lsof"] = lsof
         print("pid %d  lsof: %s" % (p.pid, lsof or "(NOT INSERTED)"), flush=True)
@@ -203,7 +205,10 @@ def check(adf, purpose, target, ref, keep_wav, extra="", dump=None, dump_at=2.0,
         if tplay:
             for _ in range(6):
                 r["dmaconr"].append("%04X" % rd(sock, 0xDFF002, 2)); time.sleep(0.7)
-        ipc(sock, "AUDIO_RECORD\toff"); time.sleep(0.5)
+        r["rec_reply"] = ipc(sock, "AUDIO_RECORD\toff"); time.sleep(0.5)
+        if r["rec_reply"].endswith("bytes=0"):  # Paula only generates samples when the host audio device opened
+            log = open(wav + ".log", errors="replace").read()
+            raise RuntimeError("recording empty (0 bytes)" + ("; emulator: " + log[log.find("Failed to open"):].split("\n")[0] if "Failed to open" in log else ""))
         mono, sr, per = wav_stats(wav)
         r["peak_rms_per_s"] = per
         if ref:

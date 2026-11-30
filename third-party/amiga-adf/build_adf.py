@@ -30,6 +30,10 @@ MIN_CPU_TSV = os.path.join(HERE, 'amiga', 'uade_player_min_cpu.tsv')
 SLOT_BYTES = 224 * 1024       # default max module size; the chip arena is sized for it
 POOL_BYTES = 65536            # for players uade_arena_sizes.tsv has not measured (PTK-Prowiz)
 ANY_BYTES = 65536
+# Module slot for templates with a companion slot (Sonix): the slot holds only the score
+# (largest local Sonix score 17606 B), so the rest of the map goes to the arenas. Sonix asks
+# for 8192 B of MEMF_ANY per synthesis instrument in one block (JaysSong2004XT: 22 = 180224 B).
+COMPANION_MODULE_SLOT = 20480
 TITLE_BYTES = 29              # screen.s TW
 ASM = ['vasmm68k_mot', '-Fvobj', '-nowarn=62', '-quiet', '-no-opt', '-m68000',
        '-DAMIGA=1', '-DUADE_NATIVE=1', '-DUADE_PROBE=1']
@@ -225,6 +229,7 @@ def publish(adf_path, layout, pub_dir, name=None):
         'titleSlot': layout['titleSlot'],
         'chipArenaBytes': int(mem['CHIP_LEN'], 16),
         'memory': mem,
+        **({'heapBytes': layout['heapBytes']} if 'heapBytes' in layout else {}),
         'provenWith': layout['stagedModule'],
         'sources': source_hashes(layout['player']),
         # The browser routes a module with no magic test of its own by these eagleplayer.conf names
@@ -399,9 +404,10 @@ SECTIONS {{
             sym.setdefault(m.group(2), int(m.group(1), 16))
         return sym, None
 
-    slot_bytes = a.slot_bytes or SLOT_BYTES
+    fixed_slot = a.slot_bytes or (COMPANION_MODULE_SLOT if a.companion_slot_bytes else 0)
+    slot_bytes = fixed_slot or SLOT_BYTES
     sym, err = link(slot_bytes)
-    if err and not a.slot_bytes and 'Error 158' in err:
+    if err and not fixed_slot and 'Error 158' in err:
         # Default slot does not fit: link once with the smallest slot that holds this
         # module to measure the fixed cost, then hand the slot what both regions have
         # left (each 4K of slot is 4K in chip and 4K in the image), capped at the default.
@@ -415,6 +421,26 @@ SECTIONS {{
                 sym, err = link(slot_bytes)
     if err:
         sys.exit(err)
+    if not native:
+        # The arenas take every byte the map leaves: the chip pool grows to CHIP_END and
+        # the MEMF_ANY arena to IMG_END. Measured sizes come from one probe module; a song
+        # of the same format can ask for much more (Sonix: 8192 B of fast RAM per
+        # synthesis instrument, one block), and a real Amiga would hand it all free RAM.
+        chip_free = (CHIP_END - sym['_chip_end'] - 64) // 16 * 16
+        SYS_STACK_RESERVE = 0x2000
+        # Exec's supervisor stack sits at the top of that region (KS1.3 A500: 0xC7E800-0xC80000,
+        # measured from the MemHeader at boot); the bootblock's AllocAbs fails if the image reaches it.
+        img_free = (IMG_END - SYS_STACK_RESERVE - sym['_bss_end'] - 64) // 16 * 16
+        if chip_free > 0 or img_free > 0:
+            grown = sizes_src
+            for key, extra in (('UADE_POOL_BYTES', chip_free), ('UADE_ANY_BYTES', img_free)):
+                cur = int(re.search(rf'^{key}\s+equ\s+(\d+)', grown, re.M).group(1))
+                grown = re.sub(rf'^{key}\s+equ\s+\d+', f'{key:<24}equ     {cur + max(0, extra)}', grown, flags=re.M)
+            sizes_src = grown
+            sym, err = link(slot_bytes)
+            if err:
+                sys.exit(err)
+            print(f'arenas: chip pool +{max(0, chip_free)} B, MEMF_ANY +{max(0, img_free)} B (all free RAM)')
     need = ('_start', '_uade_module_len', *(('_uade_files_blob', 'uade_file_table') if a.companion_slot_bytes else ()), *(('uade_fname_area',) if a.file_table_entries else ()), '_uade_module_src', '_adf_title', '_img_end', '_bss_end', '_chip_end')
     miss = [k for k in need if k not in sym]
     if miss:
@@ -486,6 +512,9 @@ SECTIONS {{
         'memory': {k: f'0x{v:X}' for k, v in defs.items()},
         'stagedModule': {'name': os.path.basename(a.module), 'bytes': len(mod)},
         **({'native': native['key']} if native else {}),
+        # Final arena sizes after growth: the exporter warns when a song's own requests (Sonix: 8192 B per synthesis instrument) exceed them.
+        **({'heapBytes': {'any': int(re.search(r'^UADE_ANY_BYTES\s+equ\s+(\d+)', sizes_src, re.M).group(1)),
+                          'chipPool': int(re.search(r'^UADE_POOL_BYTES\s+equ\s+(\d+)', sizes_src, re.M).group(1))}} if sizes_src else {}),
     }
     json.dump(layout, open(os.path.join(out, 'layout.json'), 'w'), indent=2)
     print(json.dumps(layout, indent=2))

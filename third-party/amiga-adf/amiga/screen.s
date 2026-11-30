@@ -606,10 +606,12 @@ hook_trap:
 ; code scan of the player can see. Keeps every register.
 _screen_paula_store:
         movem.l d0-d1/a2,-(sp)
-        tst.l   chanvol                 ; amplifier-only player: no hook was patched
-        bne.b   .sps
+; Amplifier-only player (Sonix): no hook was patched, so chanvol may be 0 or a
+; shadow-scan guess at stride 44; bars must read hookvol at stride 1 or only
+; channel 0 lines up (owner 2026-11-30: one VU moving).
         move.l  #hookvol,chanvol
-.sps:   bsr.b   hook_record
+        move.w  #1,chanstride
+        bsr.b   hook_record
         movem.l (sp)+,d0-d1/a2
         rts
 

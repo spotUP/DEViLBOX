@@ -245,3 +245,18 @@ describe('companion file table (Sonix: every .instr / .ss on one disk)', () => {
     expect(() => patchAdfSlot(tplBytes(), entry, new Uint8Array([9]), [])).toThrow(/companion/);
   });
 });
+
+describe('player heap guard (Sonix: 8192 B per synthesis instrument)', () => {
+  const entry = manifest.templates.SonixMusicDriver;
+  const synth = (n: number) => Array.from({ length: n }, (_, i) => ({ name: `s${i}.instr`, data: new TextEncoder().encode('Synthesis' + '\0'.repeat(40)) }));
+  it('stays silent when the synth voices fit the template heap', async () => {
+    const { adfHeapWarnings } = await import('../adfExport');
+    expect(entry.heapBytes).toBeDefined();
+    expect(adfHeapWarnings(entry, synth(22))).toEqual([]);
+  });
+  it('warns when the synth block exceeds the larger arena (one block, never the two summed)', async () => {
+    const { adfHeapWarnings } = await import('../adfExport');
+    const n = Math.floor(Math.max(entry.heapBytes!.any, entry.heapBytes!.chipPool) / 8192) + 1;
+    expect(adfHeapWarnings(entry, synth(n))[0]).toMatch(/synthesis instruments need .* Amiga 500/);
+  });
+});
