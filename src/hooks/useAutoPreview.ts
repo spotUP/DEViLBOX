@@ -63,13 +63,13 @@ export function useAutoPreview(instrumentId: number, instrument: InstrumentConfi
         // is still processing the same user interaction
         let attempts = 0;
         const maxAttempts = 10;
-        while (Tone.context.state !== 'running' && attempts < maxAttempts) {
+        while (Tone.getContext().state !== 'running' && attempts < maxAttempts) {
           await new Promise(resolve => setTimeout(resolve, 50));
           attempts++;
         }
 
         // If still not running after retries, silently bail out
-        if (Tone.context.state !== 'running') {
+        if (Tone.getContext().state !== 'running') {
           return;
         }
       } catch {

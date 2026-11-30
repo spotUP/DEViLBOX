@@ -18,7 +18,7 @@ const hook = vi.hoisted(() => ({ builds: 0, adplugLoads: [] as string[] }));
 vi.mock('tone', async (orig) => {
   const transport = { bpm: { value: 125 }, state: 'stopped', stop() {}, start() {}, cancel() {}, pause() {} };
   const node = () => ({ connect() {}, disconnect() {}, dispose() {}, gain: { value: 1, rampTo() {}, setValueAtTime() {}, cancelScheduledValues() {} } });
-  return { ...(await orig<object>()), Gain: function () { return node(); }, Player: function () { return { ...node(), stop() {}, volume: { value: 0 } }; }, Panner: function () { return { ...node(), pan: { value: 0 } }; }, getContext: () => ({}), start: async () => undefined, context: { rawContext: { state: 'running' }, resume: async () => undefined }, now: () => 10, Draw: { schedule: (fn: () => void) => fn(), cancel() {} }, getTransport: () => transport };
+  return { ...(await orig<object>()), Gain: function () { return node(); }, Player: function () { return { ...node(), stop() {}, volume: { value: 0 } }; }, Panner: function () { return { ...node(), pan: { value: 0 } }; }, getContext: () => ({ rawContext: { state: 'running' }, resume: async () => undefined }), start: async () => undefined, context: { rawContext: { state: 'running' }, resume: async () => undefined }, now: () => 10, Draw: { schedule: (fn: () => void) => fn(), cancel() {} }, getDraw: () => ({ schedule: (fn: () => void) => fn(), cancel() {} }), getTransport: () => transport };
 });
 vi.mock('../StereoSeparationNode', () => ({
   StereoSeparationNode: function () { return { inputTone: {}, outputTone: { connect() {}, disconnect() {} }, setMode() {}, dispose() {} }; },

@@ -14,7 +14,7 @@ vi.mock('../ToneEngine', async (orig) => ({ ...(await orig<Record<string, unknow
 
 vi.mock('tone', async (orig) => {
   const t = await orig<Record<string, unknown>>();
-  return { ...t, Draw: { schedule: () => undefined } };
+  return { ...t, Draw: { schedule: () => undefined }, getDraw: () => ({ schedule: () => undefined }) };
 });
 
 import { TrackerReplayer } from '../TrackerReplayer';

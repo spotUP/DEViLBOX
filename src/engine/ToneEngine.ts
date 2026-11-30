@@ -494,10 +494,16 @@ export class ToneEngine {
     // Dev: census every node and edge (MCP get_audio_worklet_profile) before
     // Tone wires its destination, so the census sees that edge too.
     if ((import.meta as { env?: { DEV?: boolean } }).env?.DEV) installNodeCensus();
-    // Never close Tone's import-time default context: Tone.context / Tone.Draw /
-    // Tone.Destination / Tone.Transport are constants bound to it at import, and
-    // closing it left play() failing with "AudioContext failed to start: closed".
+    // Tone's import-time default context would otherwise stay open (and get
+    // resumed) beside ours. Safe to close only because no code reads the
+    // import-time constants Tone.context / Tone.Draw / Tone.Destination /
+    // Tone.Transport: always use Tone.getContext() / getDraw() / getDestination().
+    const importCtx = Tone.getContext();
     Tone.setContext(this._nativeContext);
+    if (importCtx.rawContext !== this._nativeContext && importCtx instanceof Tone.Context) {
+      importCtx.dispose();
+      void importCtx.close().catch(() => undefined);
+    }
     // Keep the ONE Tone wrapper: every Tone.setContext(raw) builds a new wrapper
     // with its own Destination gain on the raw destination (a leaked feeder).
     this._toneContext = Tone.getContext();
@@ -2007,7 +2013,7 @@ export class ToneEngine {
     // 'running' state after the browser auto-suspends the context (silence timeout, tab focus),
     // causing getSafeTime to return valid times even when audio is actually suspended.
     if (!this.isContextActuallyRunning()) {
-      const toneState = Tone.context.state;
+      const toneState = Tone.getContext().state;
       const nativeState = this._nativeContext?.state ?? 'unknown';
       console.warn(`[ToneEngine] getSafeTime: context not ready (Tone: '${toneState}', native: '${nativeState}')`);
       return null;
@@ -4993,7 +4999,7 @@ export class ToneEngine {
       }
 
       // Create a buffer for just the slice
-      const sliceBuffer = Tone.context.createBuffer(
+      const sliceBuffer = Tone.getContext().createBuffer(
         audioBuffer.numberOfChannels,
         sliceLength,
         sampleRate

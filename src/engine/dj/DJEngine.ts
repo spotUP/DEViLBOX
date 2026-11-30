@@ -119,10 +119,10 @@ export class DJEngine {
       if (document.hidden) {
         console.log('[DJ] tab backgrounded');
       } else {
-        if (Tone.context.state === 'suspended') {
+        if (Tone.getContext().state === 'suspended') {
           Tone.start().catch(() => {});
         }
-        console.log('[DJ] tab restored, AudioContext:', Tone.context.state);
+        console.log('[DJ] tab restored, AudioContext:', Tone.getContext().state);
       }
     };
     document.addEventListener('visibilitychange', this._visibilityHandler);

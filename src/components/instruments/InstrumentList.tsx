@@ -216,11 +216,11 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
     try {
       await Tone.start();
       let attempts = 0;
-      while (Tone.context.state !== 'running' && attempts < 10) {
+      while (Tone.getContext().state !== 'running' && attempts < 10) {
         await new Promise(resolve => setTimeout(resolve, 50));
         attempts++;
       }
-      if (Tone.context.state !== 'running') return;
+      if (Tone.getContext().state !== 'running') return;
 
       if (previewTimeoutRef.current) window.clearTimeout(previewTimeoutRef.current);
 

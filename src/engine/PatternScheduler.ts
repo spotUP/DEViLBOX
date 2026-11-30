@@ -760,7 +760,7 @@ export class PatternScheduler {
             // VU flash aligns with the audible note (not schedule-ahead time).
             // Each row's array is its own closure — no cross-row contamination.
             if (pendingMeterTriggers.length > 0) {
-              Tone.Draw.schedule(() => {
+              Tone.getDraw().schedule(() => {
                 for (const [ch, vel] of pendingMeterTriggers) {
                   engine.triggerChannelMeter(ch, vel);
                 }
@@ -854,7 +854,7 @@ export class PatternScheduler {
       // Trigger audio at exact Transport time
       event.audioCallback(time);
       // Schedule UI update separately to not block audio
-      Tone.Draw.schedule(() => {
+      Tone.getDraw().schedule(() => {
         event.uiCallback();
       }, time);
     }) as any, events.map(e => [e.time, { audioCallback: e.audioCallback, uiCallback: e.uiCallback }]));

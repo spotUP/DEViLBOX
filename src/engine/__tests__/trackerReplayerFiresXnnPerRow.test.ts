@@ -7,7 +7,7 @@
  */
 import { describe, it, expect, vi } from 'vitest';
 // Draw runs its callback at once (same mock as trackerScratchXnnReachable); ESM Tone exports can't be spied.
-vi.mock('tone', async (importOriginal) => ({ ...(await importOriginal<typeof import('tone')>()), Draw: { schedule: (cb: () => void) => { cb(); } } }));
+vi.mock('tone', async (importOriginal) => ({ ...(await importOriginal<typeof import('tone')>()), Draw: { schedule: (cb: () => void) => { cb(); } }, getDraw: () => ({ schedule: (cb: () => void) => { cb(); } }) }));
 import { TrackerReplayer } from '../TrackerReplayer';
 
 type Fake = { onScratchEffect: (p: number) => void; song: unknown; songPos: number; pattPos: number; useXMPeriods: boolean };

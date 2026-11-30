@@ -395,6 +395,10 @@ export interface TrackerSong {
   ayFileData?: ArrayBuffer;
   /** PT3 on aylet: song pattern -> rows x 3 module offsets of the note byte (-1: no note byte on that line) */
   pt3NoteOffsets?: number[][][];
+  /** PT3 on aylet: same shape, module offsets of the byte selecting the sample (-1: the line sets no sample) */
+  pt3SampleOffsets?: number[][][];
+  /** PT3 only: [pattern][row][channel] file offset of the ornament byte (-1 = the line sets none). */
+  pt3OrnamentOffsets?: number[][][];
   /** PT3 module inside ayFileData (an .ay EMUL tune whose memory block holds the module): file offset and length */
   pt3ModuleAt?: { offset: number; length: number; z80Addr: number };
   /** Whole Studio Pixel PiyoPiyo .pmd for PiyoPiyoEngine worklet playback */
@@ -1368,7 +1372,7 @@ export class TrackerReplayer {
         if (eTyp !== 0x21 || eVal === undefined) continue;
         if (!isTrackerScratchCommand(eVal, this.useXMPeriods)) continue;
         // shortcut: fires on the draw frame nearest the row (~16 ms), schedule gestures at audio time if that is heard late.
-        Tone.Draw.schedule(() => fire(eVal), time);
+        Tone.getDraw().schedule(() => fire(eVal), time);
       }
     }
   }
@@ -1380,7 +1384,7 @@ export class TrackerReplayer {
    */
   private scheduleChannelMeter(ch: number, level: number, time: number): void {
     const engine = getToneEngine();
-    Tone.Draw.schedule(() => engine.triggerChannelMeter(ch, level), time);
+    Tone.getDraw().schedule(() => engine.triggerChannelMeter(ch, level), time);
   }
 
   /** Compute and apply a mute mask to the active WASM engine.
@@ -2603,10 +2607,10 @@ export class TrackerReplayer {
     // CRITICAL: Wait for AudioContext to actually be running
     // Tone.start() may return before context state changes
     // Use raw AudioContext for state check (Tone.context.state has narrower TS types)
-    const rawCtx = Tone.context.rawContext;
+    const rawCtx = Tone.getContext().rawContext;
     const getState = () => rawCtx.state as string;
     if (getState() !== 'running') {
-      await Tone.context.resume();
+      await Tone.getContext().resume();
       if (gen !== this._playGeneration) return;
       // Poll for running state with timeout
       const maxWait = 2000;
@@ -3369,7 +3373,7 @@ export class TrackerReplayer {
     // Cancel any scheduled VU meter triggers (look-ahead scheduling enqueues callbacks
     // into Tone.Draw that would otherwise fire after stop, causing lingering VU bouncing)
     try {
-      Tone.Draw.cancel(0);
+      Tone.getDraw().cancel(0);
     } catch { /* ignored */ }
 
     // Clear all pending channel trigger levels so VU meters read zero immediately
@@ -3703,7 +3707,7 @@ export class TrackerReplayer {
       if (this._suppressNotes) this.fireScratchEffectsForRow(time);
     };
     this.coordinator.context.applyAutomation = () => this.applyAutomationForRow();
-    this.coordinator.context.audioContext = Tone.context.rawContext as AudioContext;
+    this.coordinator.context.audioContext = Tone.getContext().rawContext as AudioContext;
     this.coordinator.context.enforceLoop = (position) => this.enforcePatternLoopOnEngine(position);
     // songPos / pattPos already live on coordinator (mirrored via accessor)
   }

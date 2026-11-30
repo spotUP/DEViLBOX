@@ -16,7 +16,7 @@ vi.mock('tone', async (importOriginal) => {
     Panner: Node,
     Player: Node,
     ToneAudioNode: Node,
-    Draw: { schedule: (cb: () => void) => { cb(); } },
+    Draw: { schedule: (cb: () => void) => { cb(); } }, getDraw: () => ({ schedule: (cb: () => void) => { cb(); } }),
     getTransport: () => ({ bpm: { value: 125 }, loop: false, cancel() {}, stop() {}, position: 0 }),
     getContext: () => ({ rawContext: {}, lookAhead: 0 }),
     setContext: () => {},
