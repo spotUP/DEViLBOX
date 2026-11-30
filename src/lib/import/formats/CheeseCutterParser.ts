@@ -119,6 +119,19 @@ export function ccNoteToTracker(rawNote: number): number {
   return note >= 1 && note <= 96 ? note : 0;
 }
 
+/** Raw editor-format bytes of one sequence row: the inverse of the row decode in parseCheeseCutterFile. */
+export function encodeCCSequenceRow(row: CCSequenceRow): [number, number, number, number] {
+  return [
+    row.instrument >= 0 ? SEQ_INST_BASE + row.instrument : SEQ_INST_NONE,
+    row.tied ? SEQ_TIE_YES : SEQ_INST_NONE, // $F0 = not tied
+    (SEQ_NOTE_BASE + row.note) & 0xFF,
+    row.command & 0xFF,
+  ];
+}
+
+export const CC_SEQ_END_MARKER = SEQ_END_MARKER;
+export const CC_MAX_SEQ_ROWS = MAX_SEQ_ROWS;
+
 // ── Detection ────────────────────────────────────────────────────────────
 
 /**
@@ -498,6 +511,7 @@ export async function parseCheeseCutterFile(
     filterTable,
     commandTable,
     pointerTable: ptrs,
+    sequenceAddrs: seqAddrs,
   };
 
   // ── Assemble TrackerSong ────────────────────────────────────────────

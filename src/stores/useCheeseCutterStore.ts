@@ -95,6 +95,7 @@ export interface CheeseCutterState {
   filterTable: Uint8Array | null;
   commandTable: Uint8Array | null;
   pointerTable: number[];
+  sequenceAddrs: number[];
 
   // Editor state
   cursor: CCEditorCursor;
@@ -145,6 +146,8 @@ export interface CheeseCutterLoadPayload {
   filterTable: Uint8Array | null;
   commandTable: Uint8Array | null;
   pointerTable: number[];
+  /** C64 address of each sequence's raw rows; absent in snapshots saved before live edit. */
+  sequenceAddrs?: number[];
 }
 
 // ── Initial state ───────────────────────────────────────────────────────
@@ -152,7 +155,7 @@ export interface CheeseCutterLoadPayload {
 const INITIAL_CURSOR: CCEditorCursor = { channel: 0, row: 0, column: 0, digit: 0 };
 const INITIAL_PLAYBACK: CCPlaybackPosition = { row: 0, songPos: 0 };
 
-const EMPTY_ROW: CCSequenceRow = { instrument: 0, tied: false, note: 0, command: 0 };
+const EMPTY_ROW: CCSequenceRow = { instrument: -1, tied: false, note: 0, command: 0 };
 
 // ── Store ───────────────────────────────────────────────────────────────
 
@@ -182,6 +185,7 @@ export const useCheeseCutterStore = create<CheeseCutterState>()(
     filterTable: null,
     commandTable: null,
     pointerTable: [],
+    sequenceAddrs: [],
 
     cursor: { ...INITIAL_CURSOR },
     orderCursor: 0,
@@ -214,6 +218,7 @@ export const useCheeseCutterStore = create<CheeseCutterState>()(
         state.filterTable = data.filterTable;
         state.commandTable = data.commandTable;
         state.pointerTable = data.pointerTable;
+        state.sequenceAddrs = data.sequenceAddrs ?? [];
         state.cursor = { ...INITIAL_CURSOR };
         state.orderCursor = 0;
         state.playing = false;
@@ -316,6 +321,7 @@ export const useCheeseCutterStore = create<CheeseCutterState>()(
         state.pulseTable = null;
         state.filterTable = null;
         state.commandTable = null;
+        state.sequenceAddrs = [];
         state.cursor = { ...INITIAL_CURSOR };
         state.orderCursor = 0;
         state.playing = false;
@@ -336,6 +342,6 @@ export function cheeseCutterPayloadOf(s: CheeseCutterState): CheeseCutterLoadPay
     highlight: s.highlight, highlightOffset: s.highlightOffset,
     sequences: s.sequences, trackLists: s.trackLists, instruments: s.instruments,
     waveTable: s.waveTable, pulseTable: s.pulseTable, filterTable: s.filterTable, commandTable: s.commandTable,
-    pointerTable: s.pointerTable,
+    pointerTable: s.pointerTable, sequenceAddrs: s.sequenceAddrs,
   };
 }

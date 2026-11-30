@@ -13,8 +13,9 @@
  *   const { engine } = useCheeseCutterEngine();
  */
 
-import { useEffect, useRef, useState } from 'react';
-import { useCheeseCutterStore } from '@/stores/useCheeseCutterStore';
+import { useEffect, useState } from 'react';
+import { useCheeseCutterStore, type CheeseCutterState } from '@/stores/useCheeseCutterStore';
+import { encodeCCSequenceRow, CC_SEQ_END_MARKER, CC_MAX_SEQ_ROWS } from '@/lib/import/formats/CheeseCutterParser';
 import type { C64SIDEngine } from '@/engine/C64SIDEngine';
 
 // Lazy import to avoid circular deps
@@ -75,29 +76,45 @@ export function useCheeseCutterEngine(): CheeseCutterEngineState {
   };
 }
 
+type CCSequences = CheeseCutterState['sequences'];
+
 /**
- * Hook that subscribes to CheeseCutter store changes and syncs with the engine.
+ * The C64 RAM writes that carry a sequence edit into the running player: each changed
+ * row's 4 raw bytes, plus the end marker when the row count changed. A sequence whose
+ * new length would run into the next sequence's bytes is skipped (no room in place).
+ */
+export function ccSequenceWrites(prev: CCSequences, next: CCSequences, seqAddrs: number[]): { addrs: number[]; values: number[] } {
+  const addrs: number[] = [];
+  const values: number[] = [];
+  if (prev === next) return { addrs, values };
+  const sorted = [...new Set(seqAddrs.filter((a) => a > 0))].sort((a, b) => a - b);
+  for (let s = 0; s < next.length; s++) {
+    const curr = next[s];
+    const old = prev[s];
+    const base = seqAddrs[s];
+    if (curr === old || !old || !base) continue;
+    const limit = sorted.find((a) => a > base) ?? 0x10000;
+    const lenChanged = curr.rows.length !== old.rows.length;
+    if (curr.rows.length > CC_MAX_SEQ_ROWS || base + curr.rows.length * 4 + 1 > limit) continue;
+    for (let r = 0; r < curr.rows.length; r++) {
+      if (!lenChanged && curr.rows[r] === old.rows[r]) continue;
+      encodeCCSequenceRow(curr.rows[r]).forEach((b, k) => { addrs.push(base + r * 4 + k); values.push(b); });
+    }
+    if (lenChanged) { addrs.push(base + curr.rows.length * 4); values.push(CC_SEQ_END_MARKER); }
+  }
+  return { addrs, values };
+}
+
+/**
+ * Hook that pushes CheeseCutter sequence edits into the playing CheeseCutterEngine's RAM.
  * Call this once in the CheeseCutter view component tree.
  */
 export function useCheeseCutterLiveSync(): void {
-  const engineRef = useRef<C64SIDEngine | null>(null);
-  const loaded = useCheeseCutterStore((s) => s.loaded);
-
-  useEffect(() => {
-    if (!loaded) {
-      engineRef.current = null;
-      return;
-    }
-    let cancelled = false;
-    const acquire = async () => {
-      try {
-        const replayer = await getTrackerReplayer();
-        const c64 = replayer?.getC64SIDEngine?.() ?? null;
-        if (!cancelled) engineRef.current = c64;
-      } catch { /* ignore */ }
-    };
-    acquire();
-    const interval = setInterval(acquire, 1000);
-    return () => { cancelled = true; clearInterval(interval); };
-  }, [loaded]);
+  useEffect(() => useCheeseCutterStore.subscribe((state, prevState) => {
+    const { addrs, values } = ccSequenceWrites(prevState.sequences, state.sequences, state.sequenceAddrs);
+    if (addrs.length === 0) return;
+    void import('@/engine/cheesecut/CheeseCutterEngine').then(({ CheeseCutterEngine }) => {
+      if (CheeseCutterEngine.hasInstance()) CheeseCutterEngine.getInstance().writeBytes(addrs, values);
+    });
+  }), []);
 }
