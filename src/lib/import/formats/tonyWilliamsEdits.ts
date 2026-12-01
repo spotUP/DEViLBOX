@@ -10,7 +10,7 @@
 import type { Pattern } from '@/types';
 import { buildTwGrid, TW_NOTE_BASE, TW_ROWS_PER_PATTERN, type TwSource } from './tonyWilliamsGrid';
 import { TW_FX } from './tonyWilliamsEffectGlyphs';
-import { twEndsBlock, walkTonyWilliams, type TwWalk } from './tonyWilliamsWalk';
+import { twEndsBlock, twInstrLo, walkTonyWilliams, type TwWalk } from './tonyWilliamsWalk';
 import { relocateTonyWilliams, type TwSplice } from './tonyWilliamsRelocate';
 
 type Cell = Record<string, number | undefined>;
@@ -47,6 +47,8 @@ function addNote(file: Uint8Array, a: Add, warnings: string[]): Uint8Array {
   const walk = walkTonyWilliams(file, 0);
   if (!walk) return refuse('the stream could not be walked');
   if (walk.info.dialect === 2) return refuse('the Generation 2 driver has no relocation');
+  // shortcut: the D0-DF instrument bytes below are dialect 1; dialect 3 selects with C0-DF, upgrade when it gets edit tests
+  if (walk.info.dialect === 3) return refuse('inserting notes is not supported for this player variant yet');
   const tick = a.pattern * TW_ROWS_PER_PATTERN + a.row;
   let dur = 1;
   let instrument = 0;
@@ -129,7 +131,7 @@ function applyTwStreamEdits(original: Uint8Array, walk: TwWalk, patterns: Patter
     } else if (s.kind === 'instrument') {
       const i = cell.instrument ?? 0;
       if (i === s.value) continue;
-      const lo = walk.info.dialect === 2 ? 0xc0 : 0xd0;
+      const lo = twInstrLo(walk.info.dialect);
       if (i < 1 || i > 0xe0 - lo) warnings.push(`${where}: instrument ${i} is outside 1..${0xe0 - lo}.`);
       else put(s.offset, lo + i - 1, where);
     } else {
@@ -170,7 +172,8 @@ function applyTwStreamEdits(original: Uint8Array, walk: TwWalk, patterns: Patter
       const at = first.get(`${c}/${p * TW_ROWS_PER_PATTERN + r}`);
       let bytes: number[] | null = null;
       if (typ === TW_FX.duration) bytes = v >= 1 && v <= 32 ? [0xdf + v] : null;
-      else if (typ === TW_FX.volume) bytes = [0xb0 | (v & 15)];
+      // dialect 3 volume carries 3 envelope operand bytes the cell does not hold
+      else if (typ === TW_FX.volume) bytes = walk.info.dialect === 3 ? null : [0xb0 | (v & 15)];
       else if (typ === TW_FX.arpeggio) bytes = [0xa0 | (v & 15)];
       else if (typ === TW_FX.transpose) bytes = [0x87, v];
       if (at === undefined || !bytes) { warnings.push(`${where}: this effect cannot be added here.`); return; }

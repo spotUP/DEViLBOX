@@ -6,7 +6,7 @@
  */
 import type { Pattern, TrackerCell, ChannelData } from '@/types';
 import { TW_FX } from './tonyWilliamsEffectGlyphs';
-import type { TwDialect, TwEvent, TwWalk } from './tonyWilliamsWalk';
+import { twInstrLo, type TwDialect, type TwEvent, type TwWalk } from './tonyWilliamsWalk';
 
 export const TW_ROWS_PER_PATTERN = 64;
 const EFFECT_SLOTS = 5;
@@ -91,7 +91,7 @@ export function buildTwGrid(walk: TwWalk): TwGrid {
   const voices = walk.channels;
   const dialect = walk.info.dialect;
   // instrument select: D0-DF in generation 1, C0-DF in generation 2
-  const instrLo = dialect === 2 ? 0xc0 : 0xd0;
+  const instrLo = twInstrLo(dialect);
   const grid: TrackerCell[][] = Array.from({ length: voices }, () => Array.from({ length: rows }, emptyCell));
   const used: number[][] = Array.from({ length: voices }, () => new Array<number>(rows).fill(0));
   const blockAt: number[][] = Array.from({ length: voices }, () => new Array<number>(rows).fill(-1));

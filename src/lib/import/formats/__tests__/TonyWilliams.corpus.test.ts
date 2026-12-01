@@ -114,4 +114,14 @@ describe('Tony Williams corpus', () => {
     const re = await parseTonyWilliamsFile(out.buffer.slice(0) as ArrayBuffer, 'x.tw');
     expect(re.patterns[hit!.p]!.channels[hit!.c]!.rows[hit!.r]!.note).toBe(before + 1);
   });
+  it('nevermind ingame notes land on the rows the replayer sounds them (was 1 row early: B0-BF operands read as a note)', () => {
+    // UADE Paula onsets (twoff harness) put voice 1's first notes on rows 0, 2, 4, 6, 8; the C0-DF-instrument player variant
+    const f = readFileSync('public/data/songs/sound-images/Tony Williams/nevermind ingame.tw');
+    const w = walkTonyWilliams(new Uint8Array(f), 0)!;
+    expect(w.info.dialect).toBe(3);
+    expect(w.events.filter((e) => e.channel === 0 && e.cmd.op < 0x80).slice(0, 5).map((e) => e.tick)).toEqual([0, 2, 4, 6, 8]);
+    expect(w.ticks).toBe(1888);
+    // voice 4: the extra Paula onsets one row after these notes (rows 89, 161, ...) are the AUDxINT loop-pointer handoff, not a note
+    expect(w.events.filter((e) => e.channel === 3 && e.cmd.op < 0x80 && e.tick >= 84 && e.tick < 93).map((e) => e.tick)).toEqual([84, 86, 88, 92]);
+  });
 });

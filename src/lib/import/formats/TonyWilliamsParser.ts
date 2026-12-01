@@ -7,7 +7,7 @@ import type { InstrumentConfig } from '@/types';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import type { TrackerCell } from '@/types';
 import { tonyWilliamsEncoder } from '@/engine/uade/encoders/TonyWilliamsEncoder';
-import { walkTonyWilliams, twSongInfo, readTwBlock } from './tonyWilliamsWalk';
+import { walkTonyWilliams, twSongInfo, readTwBlock, twInstrLo } from './tonyWilliamsWalk';
 import { buildTwGrid } from './tonyWilliamsGrid';
 import { createSamplerInstrument } from './AmigaUtils';
 
@@ -22,10 +22,10 @@ const TW_SAMPLE_RATE = 8287;
  * the file start (the player's a5). A loop pointing outside the sample (the shared silent-loop stub) means no loop.
  * The file carries no names, so none are invented.
  */
-function buildTwSampleInstruments(bytes: Uint8Array, table: number, blockRows: TrackerCell[][]): InstrumentConfig[] {
+function buildTwSampleInstruments(bytes: Uint8Array, table: number, blockRows: TrackerCell[][], lo: number): InstrumentConfig[] {
   if (table < 0) return [];
   const used = new Set<number>();
-  for (const rows of blockRows) for (const c of rows) { const op = c.period ?? 0; if (op >= 0xd0 && op <= 0xdf) used.add(op - 0xd0); }
+  for (const rows of blockRows) for (const c of rows) { const op = c.period ?? 0; if (op >= lo && op <= 0xdf) used.add(op - lo); }
   const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
   const out: InstrumentConfig[] = [];
   for (const idx of [...used].sort((a, b) => a - b)) {
@@ -84,7 +84,7 @@ export async function parseTonyWilliamsFile(buffer: ArrayBuffer, filename: strin
     blockRawBytes.push(bytes.slice(a, end));
     sizes.push(end - a);
   }
-  const instruments = buildTwSampleInstruments(bytes, walk.info.instrumentTable, blockRows);
+  const instruments = buildTwSampleInstruments(bytes, walk.info.instrumentTable, blockRows, twInstrLo(walk.info.dialect));
   const baseName = filename.replace(/^.*\//, '').replace(/\.[^.]+$/, '');
   const result: TrackerSong = {
     // Cells play by ProTracker periods (byte 0 = 856 = C-1, the player's table at 0x634): an Amiga-period format, as

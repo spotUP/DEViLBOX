@@ -11,11 +11,20 @@
  * Dialect 2 ("Sound Images Generation 2 sound drivers (c) 1993", warinthegulf): one song, a table of three voice-list
  * words relative to the table, lists of block words relative to the table, other opcodes. Disassembly in
  * thoughts/spot/2026-11-24-tw-gen2.md.
+ *
+ * Dialect 3 (nevermind, nevermind title/ingame, judge dredd): the dialect 1 song layout, but the player's command
+ * dispatch has no D0 step (cmpb #0xe0, then #0xc0): B0-BF are volume with 3 envelope operand bytes, C0-DF select an
+ * instrument (no operands), 0x8B takes 1 operand. Read from nevermind ingame.tw (handlers 0x572, 0x6f8, 0x1fc).
  */
 export const TW_VOICES = 4;
 export const TW_MAX_TICKS = 65536;
 
-export type TwDialect = 1 | 2;
+export type TwDialect = 1 | 2 | 3;
+
+/** First command byte that selects an instrument (index = byte - this, up to 0xDF). */
+export function twInstrLo(dialect: TwDialect): number {
+  return dialect === 1 ? 0xd0 : 0xc0;
+}
 
 /** Operand bytes after a command byte at file offset `at`, read from the player's handlers. */
 export function twOperandLen(b: number, dialect: TwDialect = 1, at = 0): number {
@@ -31,7 +40,11 @@ export function twOperandLen(b: number, dialect: TwDialect = 1, at = 0): number 
       default: return 0;
     }
   }
-  if (b >= 0xc0 && b <= 0xcf) return 3;
+  if (dialect === 3) {
+    if (b >= 0xb0 && b <= 0xbf) return 3;
+    if (b >= 0xc0) return 0;
+    if (b === 0x8b) return 1;
+  } else if (b >= 0xc0 && b <= 0xcf) return 3;
   switch (b) {
     case 0x82: case 0x84: return 2;
     case 0x87: return 1;
@@ -124,6 +137,16 @@ function twGen2Info(b: Uint8Array, song: number): TwSongInfo | null {
   return null;
 }
 
+/** The command dispatch after the stream read: cmpb #0xe0,d0 followed by cmpb #0xd0,d0 (dialect 1) or not (dialect 3). */
+function hasD0Step(b: Uint8Array): boolean {
+  for (let i = 0; i + 4 <= b.length; i += 2) {
+    if (u16(b, i) !== 0xb03c || u16(b, i + 2) !== 0x00e0) continue;
+    for (let j = i + 4; j + 4 <= b.length && j < i + 40; j += 2) if (u16(b, j) === 0xb03c) return u16(b, j + 2) === 0x00d0;
+    return true;
+  }
+  return true;
+}
+
 export function twSongInfo(b: Uint8Array, song: number): TwSongInfo | null {
   if (b.length < 0x400) return null;
   if (u16(b, 0) !== 0x6000) return twGen2Info(b, song);
@@ -142,7 +165,7 @@ export function twSongInfo(b: Uint8Array, song: number): TwSongInfo | null {
     lists.push(off);
   }
   const speed = b[base + song * 10 + 8] ?? 0;
-  return { base, songs, lists, instrumentTable: scanLea(b, 12), speed: speed > 0 ? speed : 1, dialect: 1, voices: TW_VOICES, bpm: 125 };
+  return { base, songs, lists, instrumentTable: scanLea(b, 12), speed: speed > 0 ? speed : 1, dialect: hasD0Step(b) ? 1 : 3, voices: TW_VOICES, bpm: 125 };
 }
 
 export function readTwBlock(b: Uint8Array, start: number, dialect: TwDialect = 1): TwCommand[] | null {
@@ -181,7 +204,7 @@ export function walkTonyWilliams(input: ArrayBuffer | Uint8Array, song = 0): TwW
       if (w === 0 && n > 0) break;
       entries.push(info.base + w);
       // sound-effect build: a block ending in song end / stop is the last one; the words after it are not a list
-      const last = readTwBlock(b, info.base + w);
+      const last = readTwBlock(b, info.base + w, info.dialect);
       const end = last?.[last.length - 1]?.op;
       if (end === 0x83 || end === 0x94) break;
     }
@@ -191,7 +214,7 @@ export function walkTonyWilliams(input: ArrayBuffer | Uint8Array, song = 0): TwW
     let transpose = 0;
     for (const start of entries) {
       if (!blocks.includes(start)) blocks.push(start);
-      const cmds = readTwBlock(b, start);
+      const cmds = readTwBlock(b, start, info.dialect);
       if (!cmds) return null;
       for (const cmd of cmds) {
         const op = cmd.op;
