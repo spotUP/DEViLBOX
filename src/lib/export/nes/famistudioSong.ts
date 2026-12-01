@@ -1756,7 +1756,10 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     };
     const vol = bake >= 0 ? bakedVol() : slot(MACRO_VOL, 'vol', volStep);
     if (!exp) {
-      insEnvs.push([vol, slot(MACRO_ARP, 'arp'), slot(MACRO_DUTY, 'duty'), slot(MACRO_PITCH, 'pitch')]);
+      // Non-linear pitch: Furnace plays period = base - pitch2 (engine.cpp calcFreq), FamiStudio adds the envelope to the
+      // period, so the macro goes out negated (Future_Re-ference triangle tom -21 played 85 for 127). Linear pitch is
+      // converted per note above.
+      insEnvs.push([vol, slot(MACRO_ARP, 'arp'), slot(MACRO_DUTY, 'duty'), slot(MACRO_PITCH, 'pitch', linear ? undefined : (v) => -v)]);
       for (const mac of ins?.macros ?? []) if (mac.length > 0 && ![MACRO_VOL, MACRO_ARP, MACRO_DUTY, MACRO_PITCH].includes(mac.code)) lossy.add(`macro code ${mac.code}`);
       return;
     }
