@@ -7,6 +7,7 @@ import 'dotenv/config';
 
 import express from 'express';
 import cors from 'cors';
+import rateLimit from 'express-rate-limit';
 import authRoutes from './routes/auth';
 import filesRoutes from './routes/files';
 import modlandRoutes from './routes/modland';
@@ -33,6 +34,7 @@ import modarchiveRoutes from './routes/modarchive';
 import hipRoutes from './routes/hip';
 import hipPlaylistsRoutes from './routes/hipPlaylists';
 import loudnessRoutes from './routes/loudness';
+import lyricsRoutes from './routes/lyrics';
 import { handleStreamConnection, checkFfmpeg } from './routes/stream';
 import { initDataDirectories } from './utils/fileSystem';
 import { initModlandIndex, scheduleModlandUpdates } from './services/modlandIndexer';
@@ -85,6 +87,14 @@ app.use(express.json({ limit: '10mb' }));
 
 // The auth, genre and loudness rate limits live in hippoplayer.se now (cygnus).
 
+// Lyrics are small text blobs fetched once per song.
+const lyricsLimiter = rateLimit({
+  windowMs: 10 * 60 * 1000,
+  max: 300,
+  message: 'Too many lyrics requests, please try again later'
+});
+app.use('/api/lyrics/', lyricsLimiter as unknown as express.RequestHandler);
+
 // Routes
 app.use('/api/auth', authRoutes);
 app.use('/api/files', filesRoutes);
@@ -111,6 +121,7 @@ app.use('/api/modarchive', modarchiveRoutes);
 // Vote limits (per token and per IP) live in the hip service; k is never logged.
 app.use('/api/hip', hipRoutes);
 app.use('/api/loudness', loudnessRoutes);
+app.use('/api/lyrics', lyricsRoutes);
 
 // Health check
 app.get('/api/health', (req, res) => {

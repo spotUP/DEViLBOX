@@ -14,6 +14,7 @@
  */
 
 import { DavidWhittakerEngine } from './davidwhittaker/DavidWhittakerEngine';
+import { songStateAtMs } from '@/lib/tracker/timeToPosition';
 import { outputLatencySec } from './audioLatency';
 import { composedNeoGeoSequencerRoute, externalClockChipRoute, deriveComposedNeoGeo, isReplacedForDerivedSong, sameDerivedSamples, chipPatterns, NEO_GEO_CHANNELS } from './replayer/composedNeoGeo';
 import { derivedCellSyncInSong, derivedPlayState, neoGeoInstrumentIds, planStructuralEdit, isStructuralNoop, type DerivedPlayState } from './replayer/composedNeoGeoLiveSync';
@@ -1098,6 +1099,24 @@ export class TrackerReplayer {
   get isSuppressNotes(): boolean { return this._suppressNotes; }
 
   /** Jump to a specific position while playing */
+  /**
+   * Seek to a time in the song, in milliseconds. The one time-seek of the tracker replayer: the time is
+   * converted to (songPos, row) from the song's own speed/tempo timing, then seekTo moves there (libopenmpt
+   * included, which has no seconds seek in its worklet bridge). Returns the position seeked to, null without a song.
+   */
+  seekToMs(ms: number): { songPos: number; pattPos: number } | null {
+    if (!this.song) return null;
+    const at = songStateAtMs(this.song, ms, this.useXMPeriods);
+    this.seekTo(at.songPos, at.pattPos);
+    // The walk passed every Fxx before the target row: take the speed and tempo in force there, not the ones the
+    // replayer held where it was (the start of the song for a link). The transport BPM is synced back each tick.
+    this.speed = at.speed;
+    this.bpm = at.bpm;
+    useTransportStore.getState().setSpeed(at.speed);
+    useTransportStore.getState().setBPM(at.bpm);
+    return { songPos: at.songPos, pattPos: at.pattPos };
+  }
+
   jumpToPosition(songPos: number, pattPos: number = 0): void {
     this.seekTo(songPos, pattPos);
   }
