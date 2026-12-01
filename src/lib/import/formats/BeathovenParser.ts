@@ -72,8 +72,8 @@ export function parseBeathovenFile(buffer: ArrayBuffer, filename: string): Track
     songLength: songPositions.length,
     restartPosition: 0,
     numChannels: 4,
-    // one grid row is the exact GCD step of the note onsets (beathovenGrid.ts), in 50 Hz replayer ticks of 20 ms at 125 BPM
-    initialSpeed: typeof grid === 'string' ? 1 : grid.step,
+    // one grid row is the GCD step of the note onsets in tempo steps; the player multiplies each by the tempo byte, so speed = step * tempo 50 Hz ticks
+    initialSpeed: typeof grid === 'string' ? 1 : grid.ticksPerRow,
     initialBPM: 125,
     linearPeriods: false,
     uadeEditableFileData: buffer.slice(0),

@@ -108,6 +108,8 @@ export interface BthGrid {
   streamAtStart: number[][];
   /** Ticks per row: the exact GCD of every onset gap (plan R4/R7). */
   step: number;
+  /** 50 Hz replayer ticks per row: step times the module tempo (the player multiplies every length by it; legacy tempo 1). */
+  ticksPerRow: number;
   clock: RowClock;
   /** Each voice's note onset ticks within the first pass (what the step is derived from). */
   onsets: number[][];
@@ -284,5 +286,5 @@ export function buildBthGrid(buf: Uint8Array): BthGrid | string {
     rowSources.push(sources.map((s) => s.slice(start, start + len)));
     streamAtStart.push(streamAtTick.map((s) => s[start]));
   }
-  return { patterns, songPositions, rows, streams, blockRows, rowSources, instrumentRecords: [...instruments.keys()], streamAtStart, step, clock, onsets };
+  return { patterns, songPositions, rows, streams, blockRows, rowSources, instrumentRecords: [...instruments.keys()], streamAtStart, step, ticksPerRow: step * prm.tempo, clock, onsets };
 }
