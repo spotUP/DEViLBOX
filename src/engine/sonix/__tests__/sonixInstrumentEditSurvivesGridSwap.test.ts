@@ -1,7 +1,7 @@
 /**
  * An instrument edit (volume only) on a playing Sonix / IFF SMUS song, then a grid cell edit: the grid edit's swap
- * (sendCellEditsToEngine -> applyEditedModuleToEngine) hands SonixEngine.swapModule the sidecars from
- * getLoadArgs(song), and that song is the replayer's copy (useTrackerStore sendCellEdits). The edited volume lives in
+ * (sendCellEditsToEngine -> applyEditedModuleToEngine) hands SonixEngine.swapModule the sidecars and
+ * instruments from getLoadArgs(song), which it applies (withStoreEdits), and that song is the replayer's copy (useTrackerStore sendCellEdits). The edited volume lives in
  * the instrument store; it reaches the replayer's copy through TrackerReplayer.updateInstruments, which the
  * usePatternPlayback effect (mounted in App.tsx) runs on every store instruments change. This drives the real store,
  * the real replayer and that same call, and checks the swap carries the new volume, not the loaded one.
@@ -87,7 +87,9 @@ describe('Sonix: an instrument edit survives a later grid edit swap', () => {
     await sendCellEditsToEngine(playing, [{ pattern: p, row: r, channel: c, cell }]);
 
     expect(swapModule).toHaveBeenCalledTimes(1);
-    const sent = swapModule.mock.calls[0][1] as Array<{ path: string; data: ArrayBuffer }>;
+    const { withStoreEdits } = await vi.importActual<typeof import('@/engine/sonix/SonixEngine')>('@/engine/sonix/SonixEngine');
+    const call = swapModule.mock.calls[0] as [ArrayBuffer, Array<{ path: string; data: ArrayBuffer }>, string, TrackerSong['instruments']];
+    const sent = withStoreEdits(call[1], call[3]); // what swapModule posts to the WASM
     const want = loaded(useInstrumentStore.getState().instruments);
     const old = loaded(original);
     const k = want.findIndex((s, i) => !same(s.data, old[i].data));

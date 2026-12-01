@@ -175,7 +175,7 @@ export function debouncedWasmEngineReexport(instrumentEdit = false): void {
           }
         })();
       } else if (song.sonixFileData) {
-        // Sonix / IFF SMUS: instrument edits live in the sidecars (getLoadArgs writes them), so the playing song
+        // Sonix / IFF SMUS: instrument edits live in the sidecars (SonixEngine writes them at load/swap), so the playing song
         // takes them through the engine-swap route and plays on from where it is. The store's instruments: the
         // replayer's copy follows them only through the usePatternPlayback effect (TrackerReplayer.updateInstruments),
         // which a later grid edit's swap reads (sonixInstrumentEditSurvivesGridSwap.test.ts). Grid edits take the descriptor's liveSwap route

@@ -1,7 +1,7 @@
 /**
  * A Sonix / IFF SMUS instrument edit made while the song plays reaches the playing engine through the
  * 'engine-swap' route (engineModuleSwap.ts): SonixEngine.swapModule gets the unedited SMUS bytes plus the
- * sidecars rebuilt from the store's instruments (WASM_ENGINES Sonix getLoadArgs), so no Stop/Play is needed.
+ * store's instruments (WASM_ENGINES Sonix getLoadArgs) and writes their edits into the sidecars, so no Stop/Play is needed.
  *
  * Fixture: public/data/songs/iff-smus/Ken Holland/Instruments/Saxophone.instr (SampledSound volume at 0x68).
  */
@@ -40,7 +40,9 @@ describe('Sonix: an instrument edit is swapped into the playing engine', () => {
     const desc = WASM_ENGINES.find((d) => d.key === 'Sonix')!;
     expect(await applyEditedModuleToEngine(song, desc, smus.buffer)).toBe(true);
     expect(swapModule).toHaveBeenCalledTimes(1);
-    const [module, sidecars, songPath] = swapModule.mock.calls[0] as [ArrayBuffer, Array<{ path: string; data: ArrayBuffer }>, string];
+    const [module, raw, songPath, insts] = swapModule.mock.calls[0] as [ArrayBuffer, Array<{ path: string; data: ArrayBuffer }>, string, TrackerSong['instruments']];
+    const { withStoreEdits } = await vi.importActual<typeof import('@/engine/sonix/SonixEngine')>('@/engine/sonix/SonixEngine');
+    const sidecars = withStoreEdits(raw, insts); // what swapModule posts to the WASM
     expect(Array.from(new Uint8Array(module))).toEqual(Array.from(smus));
     expect(songPath).toBe('sonix/song');
     const sent = new Uint8Array(sidecars[0].data);

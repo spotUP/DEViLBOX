@@ -1,6 +1,7 @@
 /**
  * A Sampler edit in a Sonix/SMUS song must reach the Sonix WASM: the engine plays the `.ss`
- * sidecar bytes it is handed at load (WASM_ENGINES Sonix getLoadArgs), not the store sample.
+ * sidecar bytes it is handed at load (SonixEngine.loadTune applies the store edits to WASM_ENGINES Sonix getLoadArgs'
+ * sidecars), not the store sample.
  * Before the fix getLoadArgs passed song.sonixSidecarFiles untouched, so the edit was lost.
  *
  * Fixture: public/data/songs/iff-smus/Ken Holland/Instruments/Saxophone.ss (octaves 3..7).
@@ -10,6 +11,7 @@ import { readFileSync } from 'fs';
 import { join } from 'path';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { WASM_ENGINES } from '@engine/replayer/wasmEngineRegistry';
+import { withStoreEdits } from '@engine/sonix/SonixEngine';
 import { parseSonixSampleFile, sonixSampledVolume64 } from '@lib/import/formats/IffSmusParser';
 import { createSamplerInstrument } from '@lib/import/formats/AmigaUtils';
 
@@ -17,8 +19,12 @@ const SS = 'public/data/songs/iff-smus/Ken Holland/Instruments/Saxophone.ss';
 const bytes = new Uint8Array(readFileSync(join(process.cwd(), SS)));
 const sidecars = [{ path: 'sonix/Instruments/Saxophone.ss', data: bytes.slice().buffer as ArrayBuffer }];
 const sonix = WASM_ENGINES.find((d) => d.key === 'Sonix')!;
-const loadedSs = (song: Partial<TrackerSong>) =>
-  new Uint8Array((sonix.getLoadArgs!(song as TrackerSong)[0] as typeof sidecars)[0].data);
+/** The sidecars SonixEngine.loadTune posts to the WASM for the descriptor's load args. */
+const engineSidecars = (song: Partial<TrackerSong>) => {
+  const [sc, , insts] = sonix.getLoadArgs!(song as TrackerSong);
+  return withStoreEdits(sc, insts);
+};
+const loadedSs = (song: Partial<TrackerSong>) => new Uint8Array(engineSidecars(song)[0].data);
 
 describe('Sonix sample edit reaches the WASM load', () => {
   const parsed = parseSonixSampleFile(bytes)!;
@@ -43,9 +49,9 @@ describe('Sonix sample edit reaches the WASM load', () => {
   it('a volume edit is written into the SampledSound .instr (0x68), an unedited one keeps its bytes', () => {
     const instr = new Uint8Array(readFileSync(join(process.cwd(), SS.replace(/\.ss$/, '.instr'))));
     const sc = [{ path: 'sonix/Instruments/Saxophone.instr', data: instr.slice().buffer as ArrayBuffer }];
-    const load = (vol64: number) => new Uint8Array((sonix.getLoadArgs!({ sonixSidecarFiles: sc, instruments: [
+    const load = (vol64: number) => new Uint8Array(engineSidecars({ sonixSidecarFiles: sc, instruments: [
       createSamplerInstrument(1, 'Saxophone', parsed.pcm, vol64, parsed.sampleRate, parsed.loopStart, parsed.loopEnd),
-    ] } as unknown as TrackerSong)[0] as typeof sc)[0].data);
+    ] })[0].data);
     expect(Array.from(load(sonixSampledVolume64(instr)))).toEqual(Array.from(instr));
     const half = load(32); // -6 dB
     expect([half[0x68], half[0x69], sonixSampledVolume64(half)]).toEqual([0, 128, (128 * 64) / 255]);

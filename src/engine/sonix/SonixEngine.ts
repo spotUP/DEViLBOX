@@ -16,10 +16,20 @@ import {
   type WASMLoaderConfig,
 } from '@engine/wasm/WASMSingletonBase';
 import { WasmSynthParamBridge } from '@engine/replayer/WasmSynthParamBridge';
+import { applyStoreEditsToSonixSidecars } from './sonixSampleFile';
+import type { InstrumentConfig } from '@typedefs/instrument';
 import { SONIX_BRIDGE_SPEC, type SonixSynthParams } from './sonixSynthSpec';
 import { sonixGlobalRowToPosition, SNX_TICKS_PER_ROW } from './sonixPosition';
 
 const meterFeed = new ChannelMeterFeed();
+
+/** The sidecars the WASM gets: the store's instrument edits written in (unedited ones stay byte-for-byte). */
+export function withStoreEdits(
+  sidecarFiles: Array<{ path: string; data: ArrayBuffer }> | undefined,
+  instruments: InstrumentConfig[] | undefined,
+): Array<{ path: string; data: ArrayBuffer }> {
+  return instruments ? applyStoreEditsToSonixSidecars(sidecarFiles ?? [], instruments) : sidecarFiles ?? [];
+}
 
 // Re-export the extracted schema so existing consumers keep importing from SonixEngine.
 export { SONIX_BRIDGE_SPEC } from './sonixSynthSpec';
@@ -185,6 +195,7 @@ export class SonixEngine extends WASMChannelOutputsEngine {
     buffer: ArrayBuffer,
     sidecarFiles?: Array<{ path: string; data: ArrayBuffer }>,
     songPath?: string,
+    instruments?: InstrumentConfig[],
   ): Promise<void> {
     await this._initPromise;
     if (!this.workletNode) throw new Error('SonixEngine not initialized');
@@ -194,22 +205,24 @@ export class SonixEngine extends WASMChannelOutputsEngine {
     meterFeed.clearHeld();
     const answered = this.beginModuleLoad();
     this.workletNode.port.postMessage(
-      { type: 'loadModule', moduleData: buffer, sidecarFiles: sidecarFiles || [], songPath: songPath || 'sonix/song' },
+      { type: 'loadModule', moduleData: buffer, sidecarFiles: withStoreEdits(sidecarFiles, instruments), songPath: songPath || 'sonix/song' },
     );
     await answered;
   }
 
   /**
    * Live edit ('engine-swap' route, engineModuleSwap.ts): the playing song takes the edited module and sidecars
-   * (WASM_ENGINES Sonix getLoadArgs writes the store's instrument edits into them) and plays on from where it is.
+   * (the store's instrument edits are written into them here, from the instruments WASM_ENGINES Sonix getLoadArgs passes)
+   * and plays on from where it is.
    */
   swapModule(
     buffer: ArrayBuffer,
     sidecarFiles?: Array<{ path: string; data: ArrayBuffer }>,
     songPath?: string,
+    instruments?: InstrumentConfig[],
   ): void {
     this.workletNode?.port.postMessage(
-      { type: 'swapModule', moduleData: buffer, sidecarFiles: sidecarFiles || [], songPath: songPath || 'sonix/song' },
+      { type: 'swapModule', moduleData: buffer, sidecarFiles: withStoreEdits(sidecarFiles, instruments), songPath: songPath || 'sonix/song' },
     );
   }
 
