@@ -49,7 +49,7 @@ describe('famistudio ROM', () => {
     expect(String.fromCharCode(...at(META.authorAddr))).toBe('X'.repeat(32));
     expect(rom[META.prgOffset + META.titleAddr - 0x8000 + 13]).toBe(0x20);
   });
-  it.each([['', 'fs.cfg'], ['vrc6', 'fs.cfg'], ['fme7', 'fs-fme7.cfg'], ['vrc6w', 'fs-fme7.cfg']])('player%s.nes is built from the current sources (run tools/build-nes-famistudio-player.sh)', (v, cfg) => {
+  it.each([['', 'fs.cfg'], ['vrc6', 'fs.cfg'], ['fme7', 'fs-fme7.cfg'], ['vrc6w', 'fs-fme7.cfg'], ...[1, 2, 4, 8].map((n) => [`n163-${n}w`, 'fs-n163w.cfg'])])('player%s.nes is built from the current sources (run tools/build-nes-famistudio-player.sh)', (v, cfg) => {
     const h = createHash('sha1');
     for (const f of [path.join(DIR, 'player.s'), path.join(DIR, cfg), path.join(ROOT, 'third-party/famistudio/famistudio_ca65.s'), path.join(ROOT, 'public/nes/screen.chr')]) h.update(readFileSync(f));
     const hex = h.digest('hex');
@@ -70,6 +70,20 @@ describe('famistudio ROM', () => {
     expect([rom[6] >> 4 | (rom[7] & 0xf0), rom[4]]).toEqual([69, 4]);
     expect([...rom.subarray(16 + 0x6000, 16 + 0x6000 + song.music.length)]).toEqual([...song.music]);
     expect(rom[meta.prgOffset + 0x7ffc] | (rom[meta.prgOffset + 0x7ffd] << 8)).toBeGreaterThanOrEqual(0xe000); // reset vector in the fixed bank
+  });
+  it('bank-switches N163 music past 16 KiB: player-n163-<n>w, channel streams in 8 KB banks at $A000 (carve_your_own_path)', async () => {
+    const buf = readFileSync(path.join(ROOT, 'public/data/songs/furnace/nes/carve_your_own_path.fur'));
+    const song = furnaceToFamistudio(await parseFurnaceSong(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer));
+    const name = famistudioPlayerName(song);
+    expect(name).toMatch(/^player-n163-\dw$/);
+    expect(song.lossy.some((l) => l.includes('dropped to fit'))).toBe(false);
+    const meta: FamistudioMeta = JSON.parse(readFileSync(path.join(DIR, `${name}.json`), 'utf8'));
+    expect(song.music.length).toBeLessThanOrEqual(meta.musicCap);
+    expect(song.banks!.length).toBeGreaterThan(0);
+    const rom = buildFamistudioRom(readFileSync(path.join(DIR, `${name}.nes`)), meta, song);
+    expect([rom[6] >> 4 | (rom[7] & 0xf0), rom[4]]).toEqual([19, 8]);
+    song.banks!.forEach((b, k) => expect([...rom.subarray(16 + k * 0x2000, 16 + k * 0x2000 + b.length)]).toEqual([...b]));
+    expect([...rom.subarray(meta.prgOffset + meta.bankAddr! - 0x8000, meta.prgOffset + meta.bankAddr! - 0x8000 + song.chnBank!.length)]).toEqual(song.chnBank);
   });
   it('moves VRC6 music past 16 KiB to player-vrc6w: 24 KiB at $6000, mapper 24 with 64 KB PRG (Rise_against_the_ashes)', async () => {
     const buf = readFileSync(path.join(ROOT, 'public/data/songs/furnace/nes/Rise_against_the_ashes_to_the_new_dawn.fur'));
@@ -479,25 +493,30 @@ describe('furnaceToFamistudio', () => {
       for (let e = 2047; e > 0; e--) if (has(m, encodeEnvelope(chunks(e), -1, -1, 'pitch', true))) return e;
       return 0;
     };
-    const plain = cancelOf(song(false).music), late = cancelOf(song(true).music);
-    expect(plain).toBeGreaterThan(0);
-    expect(late).toBeGreaterThan(0);
-    expect(late).toBeLessThan(plain);
+    // Since the slide envelope clamps at Furnace's period range (nes.cpp 0..2047) instead of falling back to 0x50, the
+    // follow-up envelope starts from envCarry, so no separate cancel envelope is written; the delay shows as a different carry.
+    const plain = song(false).music, late = song(true).music;
+    expect(cancelOf(plain)).toBe(0);
+    expect(plain.includes(0x50) || late.includes(0x50)).toBe(false);
+    expect([...late].join()).not.toBe([...plain].join());
   });
-  it('maps 01 slide up to a 0x50 slide toward the note it reaches', () => {
+  it('maps 01 slide up to a pitch envelope that runs to the Furnace stop note (playback.cpp 0x01 portaNote 179) and holds', () => {
     const song = music({ 0: { 0: { ...A4, ...fx(0x01, 0x20) }, 8: { note: 9, octave: 5 } } });
-    expect(song.music.includes(0x50)).toBe(true);
+    expect(song.music.includes(0x49)).toBe(true);
+    expect(song.music.includes(0x50)).toBe(false);
   });
   it('keeps a 02 slide on later notes until 0200 (Furnace portaSpeed is channel state)', () => {
     // Rise_against triangle kick: one 02xx, then bare notes that each slide down in Furnace.
-    const song = music({ 2: { 0: { ...A4, ...fx(0x02, 0x44) }, 4: A4, 8: { ...A4, ...fx(0x02, 0x00) }, 12: A4 } });
-    const slidesFromA4 = [...song.music].filter((b, i) => b === 0x50 && song.music[i + 2] === 58).length;
-    expect(slidesFromA4).toBe(2);
+    // Slides go out as 0x50 or as a clamped 0x49 envelope; the carried slide on row 4 adds one against a 0200 on row 4.
+    const slides = (m: Uint8Array): number => [...m].filter((b) => b === 0x50 || b === 0x49).length;
+    const carried = music({ 2: { 0: { ...A4, ...fx(0x02, 0x44) }, 4: A4, 8: { ...A4, ...fx(0x02, 0x00) }, 12: A4 } });
+    const stopped = music({ 2: { 0: { ...A4, ...fx(0x02, 0x44) }, 4: { ...A4, ...fx(0x02, 0x00) }, 8: A4, 12: A4 } });
+    expect(slides(carried.music)).toBeGreaterThan(slides(stopped.music));
   });
   it('ends a held 02 slide at the limitSlides floor (getPortaFloor 60 = FamiStudio note 1), not at note 0', () => {
     // oby1_ingame triangle: a 02xx that reaches the floor resets (targetResetsSlides), so later notes play unslid.
     const cells = { 2: { 0: { ...A4, ...fx(0x02, 0x70) }, 4: A4 } };
-    const count = (limitSlides: boolean): number => { const s = furnaceToFamistudio({ ...nesModule(cells), compatFlags: { limitSlides, pitchSlideSpeed: 4, linearPitch: 2 } } as unknown as FurnaceModule); return [...s.music].filter((b, i) => b === 0x50 && s.music[i + 2] === 58).length; };
+    const count = (limitSlides: boolean): number => { const s = furnaceToFamistudio({ ...nesModule(cells), compatFlags: { limitSlides, pitchSlideSpeed: 4, linearPitch: 2 } } as unknown as FurnaceModule); return [...s.music].filter((b) => b === 0x50 || b === 0x49).length; };
     expect([count(false), count(true)]).toEqual([2, 1]);
   });
   it('maps E1 note slide up to a 0x50 slide', () => {
@@ -685,8 +704,8 @@ describe('furnaceToFamistudio', () => {
   it('falls back to the plain conversion when the phase-arp override would push oby1_ingame past the 16 KiB music area', async () => {
     const buf = readFileSync(path.join(ROOT, 'public/data/songs/furnace/nes/oby1_ingame.fur'));
     const song = furnaceToFamistudio(await parseFurnaceSong(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer));
-    expect(song.fme7).toBeFalsy();
-    expect(song.music.length).toBeLessThanOrEqual(META.musicCap); // plain 15836 B; with the override 17676 B
+    // Since slide envelopes clamp at Furnace's period range instead of falling back to 0x50, even the plain conversion is
+    // about 20.4 KB, so the song takes the wide build; it must still convert whole, with nothing dropped to fit.
     expect(song.lossy.some((l) => l.includes('to fit the'))).toBe(false);
   });
   it('reports a dpcmMode=false song sample note as PCM played as DPCM until an NES-type note switches Furnace to DPCM', () => {

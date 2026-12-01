@@ -386,6 +386,9 @@ export const furnaceNesClock = (m: { chipFlags?: string[] }): number => NES_CLOC
  *  exact NTSC value instead lands +-1 off (turtle_byte, A-4 = 436 PAL: 24 of 96 note-table entries). NTSC: Math.round. */
 export const roundOnClock = (raw: number, clock: number): number => (clock === NES_NTSC ? Math.round(raw) : Math.round(Math.round(raw * clock / NES_NTSC) * NES_NTSC / clock));
 const SLIDE_FX = new Set([0x01, 0x02, 0x03, 0xe1, 0xe2]);
+/** Frames an open slide (no later note or slide in its pass) is followed to its stop note or the period clamp; the loop
+ *  breaks there. A slide still running after this has no envelope (0x50 slide). */
+const OPEN_SLIDE_FRAMES = 1024;
 const clamp8 = (v: number): number => Math.max(-127, Math.min(127, Math.round(v)));
 /** Furnace VOL_SCALE_LINEAR_BROKEN (dispatch.h): channel volume x macro volume. Default floors; FamiStudio's volume table
  *  rounds up, so a channel volume under 15 is baked into the volume envelope and the channel volume sent as 15. */
@@ -1173,6 +1176,10 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             else if (t === 0xec && ch !== DPCM_CH) cutTicks = v;
             else if (t === 0xed && ch !== DPCM_CH) delay = v;
             else if (t === 0x12 && vrc6 && (ch === 5 || ch === 6)) ops.push(0x4f, v & 7); // VRC6 duty 0-7
+            // 13xy/14xy pulse sweep -> $4001/$4005 and 19xx triangle linear counter -> $4008: opcode $60 (engine DEViLBOX patch),
+            // byte = Furnace's register value (nes.cpp DIV_CMD_NES_SWEEP: 13 = 0x88|xy, 14 = 0x80|xy, xy 0 = 0x08 off).
+            else if ((t === 0x13 || t === 0x14) && ch < 2) ops.push(0x60, v === 0 ? 0x08 : (t === 0x13 ? 0x88 : 0x80) | (v & 0x77));
+            else if (t === 0x19 && ch === 2) ops.push(0x60, v & 0xff);
             else lossy.add(`effect ${t.toString(16).toUpperCase().padStart(2, '0')}${ch === DPCM_CH ? ' on DPCM' : ch === NOISE_CH ? ' on noise' : ''}`);
           }
           const nv = convertFurnaceNoteValue(cell);
@@ -1542,7 +1549,11 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             };
             // Linear pitch: units per tick and whether Furnace stops at the target (03, E1/E2) or slides on (01/02).
             const units = slideFx === 0x03 || slideFx === 0x01 || slideFx === 0x02 ? slideVal * slideUnit : (slideVal >> 4) * 4 * slideUnit;
-            const totalUnits = slideFx === 0x01 || slideFx === 0x02 ? Infinity : Math.abs(to - from) * 128;
+            // 01/02 run on to Furnace's stop note (playback.cpp 0x01/0x02 portaNote: 179 / 0, or 156 / getPortaFloor 60 with
+            // limitSlides; FamiStudio 120 / -59 or 97 / 1) and hold there (nes.cpp NOTE_PORTA clamps baseFreq to it).
+            const limSl = m.compatFlags?.limitSlides === true;
+            const totalUnits = slideFx === 0x01 ? ((limSl ? 97 : 120) - from) * 128
+              : slideFx === 0x02 ? (from - (limSl ? 1 : -59)) * 128 : Math.abs(to - from) * 128;
             const [step, curveErr] = to !== from && mag > 0 && linear && mag <= 127.5
               ? bestSlideStep({ rawFrom: pulsePeriodRaw(from), fromPeriod: pFrom(from), toPeriod: pFrom(to), unitsPerTick: units, totalUnits, dirUp: to > from, furPitch: fineRaw - 128, fsOffset: fineSent || 0, frames: Math.max(1, span(ri)), perTick, guess: mag, clock })
               : [-Math.sign(pFrom(from) - pFrom(to)) * Math.max(1, Math.min(127, Math.round(mag))), 0];
@@ -1591,7 +1602,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
               // pointer is 8-bit) runs on in chained envelopes, cut below (Rise order 35 row 48: 02 04 for 496 frames).
               const full = slideFrames(ri), open = full === Infinity;
               let prev = envCarry, u = 0, clamped = false;
-              for (let f = 0; f < Math.max(1, open ? seq[lim(ri) - 1].frame - seq[ri].frame + 1 : full); f++) {
+              for (let f = 0; f < Math.max(1, open ? OPEN_SLIDE_FRAMES : full); f++) {
                 u = Math.min(totalUnits, units * (tickAtFrame(f, macroRate, rowPh) + 1));
                 const o = roundOnClock(raw * 2 ** (-((to > from ? u : -u) + fineRaw - 128) / 1536), clock) - 1 - base;
                 // Furnace clamps the period to 0..2047 (nes.cpp) and holds it there; the envelope ends on the clamped offset and
@@ -1602,7 +1613,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
                 if (oc !== o) { clamped = true; break; }
                 if (open && u >= totalUnits) break;
               }
-              if (open && u < totalUnits && !clamped) d.length = 0;
+              if (open && u < totalUnits && !clamped) d.length = 0; // never reached its stop note: too long for an envelope
               while (d.length > 1 && d[d.length - 1] === 0) d.pop(); // the relative envelope holds its last offset
               // Split at row boundaries into envelopes that fit the 8-bit pointer; a 0x49 on a no-note row keeps the running
               // offset (only an attack zeroes it), so the next envelope continues the slide.

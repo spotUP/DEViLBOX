@@ -961,6 +961,13 @@ famistudio_dpcm_list_hi:          .res 1 ; TODO: Not needed if DPCM support is d
 famistudio_dpcm_effect:           .res 1 ; TODO: Not needed if DPCM support is disabled.
 famistudio_pulse1_prev:           .res 1
 famistudio_pulse2_prev:           .res 1
+famistudio_dv_pad_prev:           .res 1 ; DEViLBOX: keeps famistudio_pulse1_prev,x valid for x = 3 (noise)
+famistudio_noise_prev:            .res 1 ; DEViLBOX: last noise period byte, $400F is written when it changes
+famistudio_chn_hw_env:            .res 4 ; DEViLBOX: Furnace 15xx envMode<<4 (bits 4-5 of $4000/$4004/$400C)
+famistudio_chn_hw_len:            .res 4 ; DEViLBOX: Furnace 16xx len<<3 (bits 3-7 of $4003/$4007/$400F)
+famistudio_chn_hold:              .res 3 ; DEViLBOX: non-zero = hardware sweep / triangle linear counter runs: period written only on change or attack
+famistudio_chn_lo_prev:           .res 3 ; DEViLBOX: last period LSB written while held
+famistudio_tri_lin:               .res 1 ; DEViLBOX: Furnace 19xx linearCount, written to $4008 while the triangle sounds ($ff default)
 famistudio_song_speed:            .res 1
 
 .if FAMISTUDIO_EXP_MMC5
@@ -1342,6 +1349,22 @@ famistudio_init:
     lda #$80 ; Previous pulse period MSB, to not write it when not changed
     sta famistudio_pulse1_prev
     sta famistudio_pulse2_prev
+    lda #$ff ; DEViLBOX: force the first noise $400F write
+    sta famistudio_noise_prev
+    lda #$30 ; DEViLBOX: Furnace defaults envMode=3 (constant volume, length halt), len=$1f
+    sta famistudio_chn_hw_env+0
+    sta famistudio_chn_hw_env+1
+    sta famistudio_chn_hw_env+3
+    lda #$ff ; DEViLBOX: Furnace linearCount=255 (nes.cpp reset)
+    sta famistudio_tri_lin
+    lda #0
+    sta famistudio_chn_hold+0
+    sta famistudio_chn_hold+1
+    sta famistudio_chn_hold+2
+    lda #$f8
+    sta famistudio_chn_hw_len+0
+    sta famistudio_chn_hw_len+1
+    sta famistudio_chn_hw_len+3
 
     lda #$0f ; Enable channels, stop DMC
     sta FAMISTUDIO_APU_SND_CHN
@@ -2052,6 +2075,10 @@ famistudio_get_note_pitch_vrc6_saw:
     .local @hi_delta_too_big
     .local @noise_slide_shift_loop
     .local @no_noise_slide
+    .local @dv_keep
+    .local @dv_free
+    .local @dv_tri_off
+    .local @set_tri
 
     @tmp   = famistudio_r0
     @pitch = famistudio_ptr1
@@ -2129,6 +2156,27 @@ famistudio_get_note_pitch_vrc6_saw:
         jsr famistudio_get_note_pitch
     .endif
 
+    .if idx < 3
+        ; DEViLBOX: while a Furnace 13xy/14xy sweep or 19xx linear counter runs, a $4002/$4003 ($400A/$400B) rewrite
+        ; cancels it; Furnace writes the period only when it changes (nes.cpp freqChanged) or on a sweep attack (prevFreq=-1).
+        lda famistudio_chn_hold+idx
+        beq @dv_free
+        lda @pitch+1
+        cmp famistudio_pulse1_prev+idx
+        bne @dv_free
+        lda @pitch+0
+        cmp famistudio_chn_lo_prev+idx
+        bne @dv_free
+        jmp @compute_volume
+    @dv_free:
+        lda @pitch+0
+        sta famistudio_chn_lo_prev+idx
+        .if idx = 2
+            lda @pitch+1
+            sta famistudio_dv_pad_prev ; triangle period MSB for the held compare (pulse1_prev+2)
+        .endif
+    .endif
+
     lda @pitch+0
     sta reg_lo
     lda @pitch+1
@@ -2154,7 +2202,18 @@ famistudio_get_note_pitch_vrc6_saw:
 .endif ; idx = 3
 
 .if .blank(pulse_prev) || .blank(reg_sweep) || FAMISTUDIO_CFG_SFX_SUPPORT || (!FAMISTUDIO_CFG_SMOOTH_VIBRATO)
+    .if idx = 0 || idx = 1
+        ora famistudio_chn_hw_len+idx ; DEViLBOX: Furnace 16xx length index (pulse_prev keeps the period MSB only)
+    .endif
     sta reg_hi
+    .if idx = 3
+        ; DEViLBOX: Furnace writes $400F (length reload, envelope restart) on every noise period change (nes.cpp:414)
+        cmp famistudio_noise_prev
+        beq @compute_volume
+        sta famistudio_noise_prev
+        lda famistudio_chn_hw_len+3
+        sta FAMISTUDIO_APU_NOISE_HI
+    .endif
 .endif
 
 @compute_volume:
@@ -2194,9 +2253,24 @@ famistudio_get_note_pitch_vrc6_saw:
 
 ; HACK : We are out of macro param for NESASM.
 .if idx = 2
-    ora #$80
+    ; DEViLBOX: Furnace writes linearCount while the triangle sounds, else 0 (here $80, also silent)
+    beq @dv_tri_off
+    lda famistudio_tri_lin
+    bne @set_tri ; linearCount 0 is silent
+@dv_tri_off:
+    lda #$80
+@set_tri:
 .elseif idx = 3
     ora #$f0
+.endif
+
+.if idx = 0 || idx = 1 || idx = 3
+    ; DEViLBOX: Furnace 15xx envMode in bits 4-5 in place of the fixed $30; a cut keeps $30 (Furnace keyOff)
+    ldx famistudio_chn_note+idx
+    beq @dv_keep
+    and #$cf
+    ora famistudio_chn_hw_env+idx
+@dv_keep:
 .endif
 
     sta reg_vol
@@ -4659,6 +4733,13 @@ famistudio_do_note_attack:
     @chan_idx = famistudio_r0
     @tmp_x    = famistudio_r2
 
+    lda @chan_idx ; DEViLBOX: Furnace writes $400F on every noise note-on (envelope + length restart)
+    cmp #3
+    bne @dv_not_noise
+    lda #$ff
+    sta famistudio_noise_prev
+@dv_not_noise:
+
 .if FAMISTUDIO_CFG_EQUALIZER 
     lda #9
     sta famistudio_chn_note_counter,x
@@ -5629,6 +5710,9 @@ famistudio_advance_channel:
     rts
 
 @no_repeat:
+.ifdef FAMISTUDIO_MUSIC_BANK_CALLBACK
+    jsr famistudio_music_bank_callback ; DEViLBOX patch: X = channel, maps the bank holding this channel's stream
+.endif
     lda famistudio_chn_ptr_lo,x
     sta @channel_data_ptr+0
     lda famistudio_chn_ptr_hi,x
@@ -5710,6 +5794,16 @@ famistudio_advance_channel:
 
 @play_note:    
     sta famistudio_chn_note,x ; Store note code
+    cpx #3 ; DEViLBOX: a note attack while held rewrites the full period (Furnace keyOn with sweep on: prevFreq=-1)
+    bcs @dv_no_hold
+    pha
+    lda famistudio_chn_hold,x
+    beq @dv_hold_done
+    lda #$ff
+    sta famistudio_pulse1_prev,x
+@dv_hold_done:
+    pla
+@dv_no_hold:
 
 .if FAMISTUDIO_USE_SLIDE_NOTES
 @clear_previous_slide:
@@ -6276,6 +6370,49 @@ famistudio_advance_channel:
     jmp @cancel_delayed_cut
 .endif
 
+@opcode_nes_hw: ; DEViLBOX: Furnace 15xx/16xx. byte 1 = envMode<<4 | force $4003/$400F write (bit 0), byte 2 = len<<3
+    lda (@channel_data_ptr),y
+    iny
+    pha
+    and #$30
+    sta famistudio_chn_hw_env,x
+    lda (@channel_data_ptr),y
+    iny
+    sta famistudio_chn_hw_len,x
+    pla
+    lsr
+    bcc @nes_hw_done
+    lda #$ff ; Furnace 16xx sets prevFreq=-1 (nes.cpp:720)
+    sta famistudio_pulse1_prev,x
+@nes_hw_done:
+    jmp @read_byte
+
+@opcode_nes_sweep: ; DEViLBOX: Furnace 13xy/14xy on pulse (byte = $4001/$4005 value), 19xx on triangle (byte = $4008 linearCount)
+    lda (@channel_data_ptr),y
+    iny
+    cpx #2
+    beq @nes_sweep_tri
+    bcs @nes_sweep_done ; not a 2A03 pulse or triangle
+    cpx #0
+    bne @nes_sweep_p2
+    sta FAMISTUDIO_APU_PL1_SWEEP
+    beq @nes_sweep_hold ; X = 0
+@nes_sweep_p2:
+    sta FAMISTUDIO_APU_PL2_SWEEP
+@nes_sweep_hold:
+    and #$80 ; sweep enabled holds the period
+    sta famistudio_chn_hold,x
+    jmp @read_byte
+@nes_sweep_tri:
+    sta famistudio_tri_lin
+    eor #$80 ; control bit clear = counter runs: hold the period
+    and #$80
+    sta famistudio_chn_hold,x
+    lda #$ff ; Furnace 19xx sets prevFreq=-1: $400B rewritten (counter reload)
+    sta famistudio_pulse1_prev,x
+@nes_sweep_done:
+    jmp @read_byte
+
 @opcode_invalid:
 
     ; If you hit this, this mean you either:
@@ -6419,6 +6556,13 @@ famistudio_advance_channel:
     .byte <@opcode_invalid                      ; $5e
 .endif
 .endif
+.if FAMISTUDIO_EXP_NONE
+    .repeat 10
+        .byte <@opcode_invalid                  ; $55-$5e
+    .endrepeat
+.endif
+    .byte <@opcode_nes_hw                       ; $5f DEViLBOX
+    .byte <@opcode_nes_sweep                    ; $60 DEViLBOX
 
 @famistudio_opcode_jmp_hi:
     .byte >@opcode_extended_note                ; $40
@@ -6546,6 +6690,13 @@ famistudio_advance_channel:
     .byte >@opcode_invalid                      ; $5e
 .endif
 .endif
+.if FAMISTUDIO_EXP_NONE
+    .repeat 10
+        .byte >@opcode_invalid                  ; $55-$5e
+    .endrepeat
+.endif
+    .byte >@opcode_nes_hw                       ; $5f DEViLBOX
+    .byte >@opcode_nes_sweep                    ; $60 DEViLBOX
 
 ;======================================================================================================================
 ; FAMISTUDIO_SAMPLE_STOP (internal)
