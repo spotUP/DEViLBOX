@@ -5,7 +5,7 @@ set -e
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PROJECT_ROOT="$(dirname "$SCRIPT_DIR")"
-MAME_WASM_DIR="$PROJECT_ROOT/mame-wasm"
+MAME_WASM_DIR="$PROJECT_ROOT/wasm/chip-players/mame-wasm"
 BUILD_DIR="$MAME_WASM_DIR/build"
 OUTPUT_DIR="$PROJECT_ROOT/public/mame"
 

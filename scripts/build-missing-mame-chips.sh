@@ -9,7 +9,7 @@ CHIPS=(
   "upd931" "upd933" "votrax" "ymopq" "vasynth"
 )
 
-MAME_WASM_DIR="/Users/spot/Code/DEViLBOX/mame-wasm"
+MAME_WASM_DIR="/Users/spot/Code/DEViLBOX/wasm/chip-players/mame-wasm"
 PUBLIC_MAME_DIR="/Users/spot/Code/DEViLBOX/public/mame"
 
 echo "=== Building Missing MAME WASM Chips ==="

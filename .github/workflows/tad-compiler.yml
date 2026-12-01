@@ -1,7 +1,7 @@
 name: TAD compiler
 
 # public/tad/tad-compiler.{js,wasm} are hand-built from the vendored Terrific Audio Driver
-# sources in tad-wasm/ (tad-wasm/build.sh, Rust target wasm32-unknown-emscripten) and
+# sources in wasm/chip-players/tad-wasm/ (wasm/chip-players/tad-wasm/build.sh, Rust target wasm32-unknown-emscripten) and
 # committed. This fails when those sources changed without the artifacts being rebuilt.
 # Byte correctness is covered by src/lib/export/tad/__tests__/tadCompilerWasm.test.ts
 # (WASM output == native tad-compiler output on the upstream example project).
@@ -10,12 +10,12 @@ on:
   push:
     branches: ['main']
     paths:
-      - 'tad-wasm/**'
+      - 'wasm/chip-players/tad-wasm/**'
       - 'public/tad/**'
       - '.github/workflows/tad-compiler.yml'
   pull_request:
     paths:
-      - 'tad-wasm/**'
+      - 'wasm/chip-players/tad-wasm/**'
       - 'public/tad/**'
       - '.github/workflows/tad-compiler.yml'
   workflow_dispatch:
@@ -39,9 +39,9 @@ jobs:
           fi
           CHANGED=$(git diff --name-only "$BASE" HEAD)
           # examples/ and docs/ are test input and reference, not compiled into the artifact.
-          if echo "$CHANGED" | grep '^tad-wasm/' | grep -qv -e '^tad-wasm/examples/' -e '^tad-wasm/docs/' \
+          if echo "$CHANGED" | grep '^wasm/chip-players/tad-wasm/' | grep -qv -e '^wasm/chip-players/tad-wasm/examples/' -e '^wasm/chip-players/tad-wasm/docs/' \
              && ! echo "$CHANGED" | grep -qx 'public/tad/tad_compiler.wasm'; then
             echo "tad-wasm sources changed but public/tad/tad_compiler.wasm was not rebuilt."
-            echo "Run: tad-wasm/build.sh (cargo + emcc on PATH) and commit public/tad/tad-compiler.js + tad_compiler.wasm"
+            echo "Run: wasm/chip-players/tad-wasm/build.sh (cargo + emcc on PATH) and commit public/tad/tad-compiler.js + tad_compiler.wasm"
             exit 1
           fi

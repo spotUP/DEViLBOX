@@ -1,6 +1,6 @@
 // Audio-RAM budget of the Terrific Audio Driver (SNES): one calculation for the export and the Memory Composition view.
 // The driver size is read from the vendored driver's own memory map, never copied.
-import memmap from '../../../../tad-wasm/audio-driver/src/common-memmap.inc?raw';
+import memmap from '../../../../wasm/chip-players/tad-wasm/audio-driver/src/common-memmap.inc?raw';
 
 export const TAD_AUDIO_RAM_BYTES = 65536;
 /** Smallest song and echo buffer the TAD compiler reserves next to the common data (tad-compiler "MAX_COMMON_DATA_SIZE"). */

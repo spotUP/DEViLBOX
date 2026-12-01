@@ -122,11 +122,11 @@ add_library(gme_nsf STATIC
   ${GME}/Nes_Oscs.cpp ${GME}/Nes_Vrc6_Apu.cpp ${GME}/Nes_Vrc7_Apu.cpp ${GME}/Nsf_Emu.cpp ${GME}/Nsfe_Emu.cpp
   ${GME}/ext/emu2413.c
 )
-target_include_directories(gme_nsf PRIVATE ${GME} ${CMAKE_SOURCE_DIR}/../game-music-emu-wasm/src)
+target_include_directories(gme_nsf PRIVATE ${GME} ${CMAKE_SOURCE_DIR}/../wasm/chip-players/game-music-emu-wasm/src)
 target_compile_definitions(gme_nsf PRIVATE GEN_TYPES_H BLARGG_LITTLE_ENDIAN=1 NDEBUG)
 set_target_properties(gme_nsf PROPERTIES CXX_STANDARD 11)
 set_source_files_properties(src/nsfToFur.cpp PROPERTIES
-  INCLUDE_DIRECTORIES "${GME};${CMAKE_SOURCE_DIR}/../game-music-emu-wasm/src"
+  INCLUDE_DIRECTORIES "${GME};${CMAKE_SOURCE_DIR}/../wasm/chip-players/game-music-emu-wasm/src"
   COMPILE_DEFINITIONS "GEN_TYPES_H;BLARGG_LITTLE_ENDIAN=1")
 
 # ============================================================

@@ -9,7 +9,7 @@
 # (last song id, last sound effect id, data item count) that src/lib/export/tad/tadPlayerRom.ts patches.
 set -eu
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
-T=$ROOT/tad-wasm/audio-driver/ca65-api/tests
+T=$ROOT/wasm/chip-players/tad-wasm/audio-driver/ca65-api/tests
 W=$(mktemp -d)
 trap 'rm -rf "$W" "$T/sound-test/gen/audio.inc"' EXIT
 # Tad_Loader_SIZE / Tad_AudioDriver_SIZE of the vendored compiler (tadPlayerRom.ts checks them against the export).

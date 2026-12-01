@@ -14,7 +14,7 @@ import { join } from 'path';
 import { CHIP_SYNTH_DEFS } from '../chipParameters';
 
 const CPP = (dir: string, file: string) =>
-  readFileSync(join(process.cwd(), 'mame-wasm', dir, file), 'utf8');
+  readFileSync(join(process.cwd(), 'wasm', 'chip-players', 'mame-wasm', dir, file), 'utf8');
 
 function keysOf(synthType: string): string[] {
   return CHIP_SYNTH_DEFS[synthType].parameters.map((p) => p.key);

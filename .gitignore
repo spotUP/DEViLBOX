@@ -41,8 +41,8 @@ docs/
 juce-wasm/build/
 juce-wasm/*/build/
 juce-wasm/**/build/
-mame-wasm/build/
-mame-wasm/*/build/
+wasm/chip-players/mame-wasm/build/
+wasm/chip-players/mame-wasm/*/build/
 furnace-wasm/build/
 wasm/pc-trackers/hively-wasm/build/
 hively-insed-wasm/build/
@@ -90,7 +90,7 @@ furnace-macro-wasm/build/
 furnace-pcm-wasm/build/
 furnace-psg-wasm/build/
 furnace-wave-wasm/build/
-mame-generic-wasm/build/
+wasm/chip-players/mame-generic-wasm/build/
 pt2-sampled-wasm/build/
 vstbridge-generic-wasm/build/
 uade-wasm/build/
@@ -151,11 +151,11 @@ hippel-wasm/build/
 ma-wasm/build/
 pretracker-wasm/build/
 sonix-wasm/build/
-organya-wasm/build/
-eupmini-wasm/build/
-pxtone-wasm/build/
-sc68-wasm/build/
-zxtune-wasm/build/
+wasm/chip-players/organya-wasm/build/
+wasm/chip-players/eupmini-wasm/build/
+wasm/chip-players/pxtone-wasm/build/
+wasm/chip-players/sc68-wasm/build/
+wasm/chip-players/zxtune-wasm/build/
 cpsycle-wasm/build/
 ixalance-wasm/build/
 jamcracker-wasm/build/
@@ -198,13 +198,13 @@ test-claude-cli.sh
 # ProjectM third-party (large, not needed for builds)
 third-party/projectm-master/
 v2-synth-wasm/build/
-v2m-wasm/build/
+wasm/chip-players/v2m-wasm/build/
 tunefish-wasm/build/
 wavesabre-wasm/build/
 
 # Private notes / sensitive files
 \!TODO.TXT
-mame-wasm/cmi/build/
+wasm/chip-players/mame-wasm/cmi/build/
 
 # Fairlight CMI sample library (65MB, deployed separately)
 public/data/samples/packs/fairlight-cmi/
@@ -238,10 +238,10 @@ wasm/*/*-wasm/build/
 # Third-party new (large, downloaded separately)
 third-party/tunefish/
 davelowe-wasm/src/DaveLowe/build/
-mame-wasm/fz/build/
-mame-wasm/ks0164/build/
-mame-wasm/swp00/build/
-mame-wasm/zsg2/build/
+wasm/chip-players/mame-wasm/fz/build/
+wasm/chip-players/mame-wasm/ks0164/build/
+wasm/chip-players/mame-wasm/swp00/build/
+wasm/chip-players/mame-wasm/zsg2/build/
 
 # Third-party synth source trees (large, downloaded separately)
 third-party/calf-studio-gear/
@@ -260,10 +260,10 @@ third-party/synthv1/
 amsynth-wasm/
 davelowe-wasm/
 fluidsynth-wasm/
-mame-wasm/fz/
-mame-wasm/ks0164/
-mame-wasm/swp00/
-mame-wasm/zsg2/
+wasm/chip-players/mame-wasm/fz/
+wasm/chip-players/mame-wasm/ks0164/
+wasm/chip-players/mame-wasm/swp00/
+wasm/chip-players/mame-wasm/zsg2/
 setbfree-wasm/
 sfizz-wasm/
 zynaddsubfx-wasm/
@@ -277,8 +277,8 @@ third-party/retromulator/
 
 # AdPlug WASM: the vendored AdPlug 2.4 + libbinio 1.5 sources are tracked (patches/ already applied),
 # so a fresh clone builds the replayer. Only upstream's 45 MB test corpus and the build tree stay out.
-adplug-wasm/adplug-adplug-2.4/test/
-adplug-wasm/build/
+wasm/chip-players/adplug-wasm/adplug-adplug-2.4/test/
+wasm/chip-players/adplug-wasm/build/
 sonic-arranger-wasm/test_sa
 sonic-arranger-wasm/test_sa.dSYM/
 sonic-arranger-wasm/test_sa.c

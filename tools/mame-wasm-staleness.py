@@ -19,7 +19,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-CHIP_ROOT = ROOT / 'mame-wasm'
+CHIP_ROOT = ROOT / 'wasm' / 'chip-players' / 'mame-wasm'
 ARTIFACT_ROOT = ROOT / 'public' / 'mame'
 OUTPUT_NAME = re.compile(r'OUTPUT_NAME\s+"([^"]+)"')
 
@@ -65,17 +65,17 @@ def main():
     wired = {d: a for d, a in chips.items() if (ARTIFACT_ROOT / f'{a}.worklet.js').exists()}
     missing = [(d, a) for d, a in wired.items() if not (ARTIFACT_ROOT / f'{a}.wasm').exists()]
     for directory, artifact in missing:
-        print(f'::error::mame-wasm/{directory} is wired into the app ({artifact}.worklet.js is '
+        print(f'::error::wasm/chip-players/mame-wasm/{directory} is wired into the app ({artifact}.worklet.js is '
               f'committed) but public/mame/{artifact}.wasm is not — the chip would 404 at runtime.')
 
     for directory, artifact in chips.items():
         if directory not in wired:
-            print(f'::notice::mame-wasm/{directory} builds {artifact}.wasm but has no committed '
+            print(f'::notice::wasm/chip-players/mame-wasm/{directory} builds {artifact}.wasm but has no committed '
                   f'{artifact}.worklet.js, so nothing in the app can load it.')
 
     stale = []
     for directory, artifact in chips.items():
-        prefix = f'mame-wasm/{directory}/'
+        prefix = f'wasm/chip-players/mame-wasm/{directory}/'
         # build/ holds local CMake output, not sources. CMakeLists.txt counts: its link
         # flags (-O3, INITIAL_MEMORY, exports) are baked into the artifact.
         sources = [f for f in changed if f.startswith(prefix) and '/build/' not in f]
@@ -88,8 +88,8 @@ def main():
         print(f'::error::{directory} sources changed but public/mame/{artifact}.wasm did not:')
         for source in sources:
             print(f'  {source}')
-        print(f'  Rebuild: emcmake cmake -S mame-wasm -B mame-wasm/build && '
-              f'cmake --build mame-wasm/build --target {directory.upper()}_WASM')
+        print(f'  Rebuild: emcmake cmake -S wasm/chip-players/mame-wasm -B wasm/chip-players/mame-wasm/build && '
+              f'cmake --build wasm/chip-players/mame-wasm/build --target {directory.upper()}_WASM')
     return 1 if (stale or missing) else 0
 
 

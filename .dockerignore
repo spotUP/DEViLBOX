@@ -47,7 +47,7 @@ coverage/
 *.db-wal
 
 # WASM builds
-mame-wasm/build*/
+wasm/chip-players/mame-wasm/build*/
 furnace-wasm/build*/
 juce-wasm/build*/
 db303-local/

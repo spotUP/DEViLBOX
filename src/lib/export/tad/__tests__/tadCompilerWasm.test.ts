@@ -4,7 +4,7 @@ import { resolve, relative, join } from 'node:path';
 import { createHash } from 'node:crypto';
 import { openTadSession } from '../tadCompilerWasm';
 
-const EX = 'tad-wasm/examples';
+const EX = 'wasm/chip-players/tad-wasm/examples';
 const walk = (d: string): string[] =>
   readdirSync(d).flatMap((n) => (statSync(join(d, n)).isDirectory() ? walk(join(d, n)) : [join(d, n)]));
 const sha = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');

@@ -1,6 +1,6 @@
 name: MAME chips
 
-# Nothing in `npm run build` compiles mame-wasm/, so the per-chip wasm in public/mame is
+# Nothing in `npm run build` compiles wasm/chip-players/mame-wasm/, so the per-chip wasm in public/mame is
 # hand-built and committed. Two artifacts shipped for months built from sources that had
 # since moved on: the TMS5220 one ran 2x hot and clipped every word, and Votrax was in the
 # same state. Both were found by accident.
@@ -15,12 +15,12 @@ on:
   push:
     branches: ['main']
     paths:
-      - 'mame-wasm/**'
+      - 'wasm/chip-players/mame-wasm/**'
       - 'tools/mame-wasm-staleness.py'
       - '.github/workflows/mame-chips.yml'
   pull_request:
     paths:
-      - 'mame-wasm/**'
+      - 'wasm/chip-players/mame-wasm/**'
       - 'tools/mame-wasm-staleness.py'
       - '.github/workflows/mame-chips.yml'
   workflow_dispatch:
@@ -56,7 +56,7 @@ jobs:
         run: |
           set -euo pipefail
           source ~/emsdk/emsdk_env.sh
-          emcmake cmake -S mame-wasm -B "$RUNNER_TEMP/mame-build"
+          emcmake cmake -S wasm/chip-players/mame-wasm -B "$RUNNER_TEMP/mame-build"
           cmake --build "$RUNNER_TEMP/mame-build" -j"$(nproc)"
 
       - name: Report which chips the build refreshed
