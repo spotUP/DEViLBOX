@@ -36,12 +36,70 @@ import { InstrumentTableEditor } from '@components/instruments/shared/Instrument
 import { SectionLabel } from '@components/instruments/shared/SectionLabel';
 import { Button } from '@components/ui/Button';
 import { TabStrip } from '@components/ui/TabStrip';
+import { CustomSelect } from '@components/common/CustomSelect';
+import { Knob } from '@components/controls/Knob';
+import { Toggle } from '@components/controls/Toggle';
+import { WavetableEditor, type WavetableData } from '@components/instruments/editors/WavetableEditor';
+import { editKlysWavetable, klysAllWavetables } from '@/components/klystrack/klysInstrumentEdit';
+import type { KlysNativeWavetable } from '@/types/tracker';
 
-type KlysTab = 'main' | 'program';
+type KlysTab = 'main' | 'program' | 'wavetable';
 const KLYS_TABS: ReadonlyArray<{ id: KlysTab; label: string }> = [
   { id: 'main', label: 'Main' },
   { id: 'program', label: 'Program and Commands' },
 ];
+const KLYS_SONG_TABS: ReadonlyArray<{ id: KlysTab; label: string }> = [...KLYS_TABS, { id: 'wavetable', label: 'Wavetable' }];
+
+const WAVE_LOOP = 1;
+const WAVE_PINGPONG = 2;
+/** An empty entry opens as a flat wave this long, so there is something to draw on. */
+const EMPTY_WAVE_LENGTH = 32;
+
+/**
+ * Song wavetable editor: the shared WavetableEditor (studio layout) on entry `entry` of the song's wavetable, plus
+ * its loop points and loop flags. Every edit goes through editKlysWavetable (store + running engine).
+ */
+const KlysWavetablePanel: React.FC<{ wavetables: KlysNativeWavetable[]; initialEntry: number }> = ({ wavetables, initialEntry }) => {
+  const [entry, setEntry] = useState(Math.max(0, Math.min(initialEntry, wavetables.length - 1)));
+  const wt = wavetables[entry];
+  const entryRef = useRef(entry);
+  useEffect(() => { entryRef.current = entry; }, [entry]);
+  // shortcut: the shared editor draws 8-bit values, so an edited wave keeps only each sample's high byte; upgrade when WavetableEditor takes a 16-bit target.
+  const view = useMemo<WavetableData>(() => {
+    const data = wt && wt.data.length ? wt.data.map((v) => (v >> 8) + 128) : new Array<number>(EMPTY_WAVE_LENGTH).fill(128);
+    return { id: entry, data, len: data.length, max: 255 };
+  }, [entry, wt]);
+  const onWave = useCallback((w: WavetableData) => {
+    editKlysWavetable(entryRef.current, { data: w.data.map((v) => (Math.round(v) - 128) << 8) });
+  }, []);
+  const onLoopBegin = useCallback((v: number) => editKlysWavetable(entryRef.current, { loopBegin: Math.round(v) }), []);
+  const onLoopEnd = useCallback((v: number) => editKlysWavetable(entryRef.current, { loopEnd: Math.round(v) }), []);
+  const flagsRef = useRef(wt?.flags ?? 0);
+  useEffect(() => { flagsRef.current = wt?.flags ?? 0; }, [wt?.flags]);
+  const setFlag = useCallback((bit: number, on: boolean) => {
+    editKlysWavetable(entryRef.current, { flags: on ? flagsRef.current | bit : flagsRef.current & ~bit });
+  }, []);
+  const options = useMemo(() => wavetables.map((w, i) => ({
+    value: String(i),
+    label: `${i.toString(16).toUpperCase().padStart(2, '0')} ${w.samples ? `${w.name || 'Unnamed'} (${w.samples} samples)` : 'Empty'}`,
+  })), [wavetables]);
+  if (!wt) return null;
+  return (
+    <div className="flex flex-col gap-3 flex-1 min-h-0">
+      <div className="flex flex-wrap items-center gap-4">
+        <div className="w-72">
+          <CustomSelect value={String(entry)} onChange={(v) => setEntry(Number(v))} options={options} />
+        </div>
+        <Knob label="Loop Begin" value={wt.loopBegin} min={0} max={Math.max(1, wt.samples)} onChange={onLoopBegin} />
+        <Knob label="Loop End" value={wt.loopEnd} min={0} max={Math.max(1, wt.samples)} onChange={onLoopEnd} />
+        <Toggle label="Loop" value={(wt.flags & WAVE_LOOP) !== 0} onChange={(on) => setFlag(WAVE_LOOP, on)} />
+        <Toggle label="Ping-pong" value={(wt.flags & WAVE_PINGPONG) !== 0} onChange={(on) => setFlag(WAVE_PINGPONG, on)} />
+        <span className="text-[10px] font-mono text-text-secondary">Base note {wt.baseNote >> 8}</span>
+      </div>
+      <WavetableEditor key={entry} wavetable={view} onChange={onWave} height={320} initialLayout="studio" />
+    </div>
+  );
+};
 
 const hex4 = (v: number): string => v.toString(16).toUpperCase().padStart(4, '0');
 
@@ -101,6 +159,8 @@ export const KlysControls: React.FC<{ instrument: InstrumentConfig }> = ({ instr
   const initInst = useMemo(klysInitInstrument, []);
   const inst = standalone ? (ownInst ?? initInst) : songInst;
   const wavetables = standalone ? undefined : songWavetables;
+  // The tab lists every entry the song can hold, empty ones as empty slots (native klystrack edits any of them).
+  const allWavetables = useMemo(() => klysAllWavetables(wavetables ?? []), [wavetables]);
   // The engine reports a standalone instrument's voice and program under its own preview index.
   const reportIndex = standalone ? KLYS_PREVIEW_INSTRUMENT_INDEX : index;
   const layout = useMemo(
@@ -135,7 +195,10 @@ export const KlysControls: React.FC<{ instrument: InstrumentConfig }> = ({ instr
   const word = inst.program[cursorRow] ?? KLYS_EMPTY_STEP;
   return (
     <div className="flex flex-col gap-3 p-3 flex-1 min-h-0 overflow-y-auto scrollbar-modern">
-      <TabStrip tabs={KLYS_TABS} active={tab} onChange={setTab} ariaLabel="Klystrack instrument sections" />
+      <TabStrip tabs={standalone ? KLYS_TABS : KLYS_SONG_TABS} active={tab} onChange={setTab} ariaLabel="Klystrack instrument sections" />
+      {tab === 'wavetable' && !standalone ? (
+        <KlysWavetablePanel wavetables={allWavetables} initialEntry={inst.wavetableEntry} />
+      ) : null}
       {tab === 'main' && <DOMSynthPanel layout={layout} config={config} onChange={onChange} />}
       {tab === 'program' && (
         <div className="flex flex-1 min-h-0 items-stretch justify-center gap-8">

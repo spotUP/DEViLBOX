@@ -68,7 +68,7 @@ export interface KlysChannelVoice {
   active: boolean;
 }
 
-export interface KlysWavetableInfo { name: string; samples: number; loopBegin: number; loopEnd: number; baseNote: number }
+export type KlysWavetableInfo = import('@/types/tracker').KlysNativeWavetable;
 
 export interface KlysSongData {
   patterns: Array<{ numSteps: number; steps: Array<{ note: number; instrument: number; ctrl: number; volume: number; command: number }> }>;
@@ -136,6 +136,9 @@ export class KlysEngine extends WASMSingletonBase {
   private readonly _programCallbacks = new Set<(channels: KlysChannelProgram[]) => void>();
   private _resolveSerialize: ((buf: ArrayBuffer) => void) | null = null;
   private _rejectSerialize: ((err: Error) => void) | null = null;
+  /** Requests answered by the worklet with the same requestId (instrument table and .ki file messages). */
+  private readonly _requests = new Map<number, (data: Record<string, unknown>) => void>();
+  private _nextRequestId = 1;
 
   private constructor() {
     super();
@@ -261,6 +264,11 @@ export class KlysEngine extends WASMSingletonBase {
           for (const cb of this._songDataCallbacks) {
             cb(this._lastSongData);
           }
+          break;
+
+        case 'instrumentTableResult':
+        case 'instrumentFileResult':
+          this.settleRequest(data);
           break;
 
         case 'serializeSongResult':
@@ -416,6 +424,11 @@ export class KlysEngine extends WASMSingletonBase {
     this.sendMessage({ type: 'setInstrumentData', idx, data: packKlysInstrument(inst).buffer });
   }
 
+  /** Replace song wavetable entry idx's samples, loop points and loop flags in the running engine. */
+  setWavetableData(idx: number, wt: Pick<KlysWavetableInfo, 'data' | 'loopBegin' | 'loopEnd' | 'flags'>): void {
+    this.sendMessage({ type: 'setWavetableData', idx, data: Int16Array.from(wt.data).buffer, loopBegin: wt.loopBegin, loopEnd: wt.loopEnd, flags: wt.flags });
+  }
+
   /**
    * Standalone instruments (owned by the project, not by a klystrack song): the engine holds ONE preview copy of the
    * instrument last sent, a whole value (the inverse of the songData read).
@@ -478,6 +491,45 @@ export class KlysEngine extends WASMSingletonBase {
       extra.forEach((inst, i) => packed.set(packKlysInstrument(inst), i * 147));
       this.sendMessage({ type: 'serializeSongExtended', extra: packed.buffer, count: extra.length, remap: remap.slice().buffer });
     });
+  }
+
+  /** Hand a worklet reply to the request that waits for it. */
+  settleRequest(data: Record<string, unknown>): void {
+    const id = data.requestId as number;
+    const resolve = this._requests.get(id);
+    if (!resolve) return;
+    this._requests.delete(id);
+    resolve(data);
+  }
+
+  private request(msg: Record<string, unknown>, transfers?: Transferable[]): Promise<Record<string, unknown>> {
+    const requestId = this._nextRequestId++;
+    return new Promise((resolve) => {
+      this._requests.set(requestId, resolve);
+      this.sendMessage({ ...msg, requestId }, transfers);
+    });
+  }
+
+  private static tableReply(r: Record<string, unknown>): KlysSongData | null {
+    if (!r.ok) return null;
+    return { patterns: r.patterns, sequences: r.sequences, instruments: r.instruments, wavetables: r.wavetables ?? [] } as KlysSongData;
+  }
+
+  /** Resize the song's instrument table (klys_set_num_instruments); resolves with the engine's instruments after it. */
+  async setNumInstruments(count: number): Promise<KlysSongData | null> {
+    return KlysEngine.tableReply(await this.request({ type: 'setNumInstruments', count }));
+  }
+
+  /** Load a klystrack .ki file into slot idx (klystrack's own loader); resolves with the engine's instruments after it. */
+  async loadInstrumentFile(idx: number, bytes: ArrayBuffer): Promise<KlysSongData | null> {
+    const data = bytes.slice(0);
+    return KlysEngine.tableReply(await this.request({ type: 'loadInstrumentFile', idx, data }, [data]));
+  }
+
+  /** Write slot idx as a klystrack .ki file, its wave(s) embedded. */
+  async saveInstrumentFile(idx: number): Promise<Uint8Array | null> {
+    const r = await this.request({ type: 'saveInstrumentFile', idx });
+    return r.data ? new Uint8Array(r.data as ArrayBuffer) : null;
   }
 
   override dispose(): void {

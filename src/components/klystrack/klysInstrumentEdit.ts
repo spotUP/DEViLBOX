@@ -18,8 +18,9 @@
 import { useFormatStore } from '@stores/useFormatStore';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { KlysEngine } from '@/engine/klystrack/KlysEngine';
-import type { KlysNativeInstrument } from '@/types/tracker';
-import { klysInstrumentToEngine } from '@/engine/klystrack/klysSongData';
+import type { KlysNativeInstrument, KlysNativeWavetable } from '@/types/tracker';
+import { klysInstrumentToEngine, klysNativeWithSongData } from '@/engine/klystrack/klysSongData';
+import type { KlysSongData } from '@/engine/klystrack/KlysEngine';
 import { markEdited } from './klysEdit';
 import { klysInitInstrument, type KlysPreset } from '@constants/klysPresets';
 import {
@@ -236,11 +237,124 @@ export function redoKlysInstrumentEdit(): void {
  * instrument value, so nothing of the previous sound survives.
  */
 export function applyKlysPreset(index: number, preset: KlysPreset): void {
+  replaceKlysInstrument(index, preset.instrument);
+}
+
+/** Replace slot `index` with a whole instrument value (preset, duplicate, kill): one store write, one engine message. */
+function replaceKlysInstrument(index: number, value: Readonly<Inst>): void {
   const inst = current(index);
   if (!inst) return;
-  const next: Inst = clone(preset.instrument);
+  const next: Inst = clone(value as Inst);
   queue(index, next);
   if (isStandaloneKlysInstrument(index)) sendStandalone(next);
   else songEngine()?.setInstrumentData(index, klysInstrumentToEngine(next));
   useInstrumentStore.getState().updateInstrument(klysInstrumentId(index), { name: next.name });
+}
+
+/** Wavetable entries a klystrack song can hold (CYD_WAVE_MAX_ENTRIES); native klystrack edits any of them. */
+export const KLYS_WAVETABLE_ENTRIES = 128;
+
+/** An entry the song does not use yet. baseNote is what the engine gives it on first edit (MIDDLE_C << 8). */
+const KLYS_EMPTY_WAVETABLE: KlysNativeWavetable = { name: '', samples: 0, loopBegin: 0, loopEnd: 0, baseNote: 48 << 8, flags: 0, data: [] };
+
+/** The song's wavetable entries padded with empty ones to all KLYS_WAVETABLE_ENTRIES. */
+export function klysAllWavetables(wavetables: readonly KlysNativeWavetable[]): KlysNativeWavetable[] {
+  return Array.from({ length: KLYS_WAVETABLE_ENTRIES }, (_, i) => wavetables[i] ?? KLYS_EMPTY_WAVETABLE);
+}
+
+/**
+ * Edit song wavetable entry `index` (any of the 128): samples, loop points and loop flags. Writes the store
+ * (klysNative.wavetables) and the engine in the same call; klys_save_song writes the engine's wavetable, so the edit
+ * reaches the export. Editing an entry past the song's count grows both to cover it, as the engine does.
+ */
+export function editKlysWavetable(
+  index: number,
+  patch: Partial<Pick<KlysNativeWavetable, 'data' | 'loopBegin' | 'loopEnd' | 'flags'>>,
+): void {
+  const native = useFormatStore.getState().klysNative;
+  if (!native || index < 0 || index >= KLYS_WAVETABLE_ENTRIES) return;
+  const current = native.wavetables?.[index] ?? KLYS_EMPTY_WAVETABLE;
+  const data = patch.data ?? current.data;
+  const loopEnd = Math.max(0, Math.min(patch.loopEnd ?? current.loopEnd, data.length));
+  const loopBegin = Math.max(0, Math.min(patch.loopBegin ?? current.loopBegin, loopEnd));
+  const next: KlysNativeWavetable = { ...current, ...patch, data, samples: data.length, loopBegin, loopEnd };
+  const wavetables = klysAllWavetables(native.wavetables ?? []).slice(0, Math.max(index + 1, native.wavetables?.length ?? 0));
+  wavetables[index] = next;
+  useFormatStore.setState({ klysNative: { ...native, wavetables } });
+  songEngine()?.setWavetableData(index, next);
+}
+
+/**
+ * Mirror an engine instrument-table reply into the store: klysNative (instruments + wavetables) and one KlysSynth
+ * instrument-list entry per slot (new slots copy slot 0's entry, the song's own shape). Marks the song edited so Play
+ * and the .kt export read the engine.
+ */
+function applyTableReply(data: KlysSongData | null): boolean {
+  const native = useFormatStore.getState().klysNative;
+  if (!data || !native) return false;
+  markEdited();
+  pending.clear();
+  // Store edits were flushed before the request, so the engine's table is the truth even for an 'edited' song
+  // (klysNativeWithSongData keeps an 'edited' song's store instruments, which would hide the resize).
+  const next = { ...klysNativeWithSongData({ ...native, instrumentsFrom: 'engine' }, data), instrumentsFrom: native.instrumentsFrom === 'edited' ? 'edited' as const : 'engine' as const };
+  useFormatStore.setState({ klysNative: next });
+  const store = useInstrumentStore.getState();
+  const template = configOf(0);
+  next.instruments.forEach((inst, index) => {
+    const id = klysInstrumentId(index);
+    if (store.instruments.some((c) => c.id === id)) store.updateInstrument(id, { name: inst.name });
+    else if (template) store.addInstrument({ ...template, id, name: inst.name });
+  });
+  for (let index = next.instruments.length; configOf(index)?.synthType === 'KlysSynth' && !configOf(index)?.klystrack; index++) {
+    store.deleteInstrument(klysInstrumentId(index));
+  }
+  return true;
+}
+
+/** Append one default instrument slot to the song (native klystrack: a new instrument). Returns its index or -1. */
+export async function addKlysInstrumentSlot(): Promise<number> {
+  flushKlysInstrumentEdits();
+  const count = useFormatStore.getState().klysNative?.instruments.length ?? 0;
+  const e = engine();
+  if (!e || !applyTableReply(await e.setNumInstruments(count + 1))) return -1;
+  return count;
+}
+
+/** Append a slot holding a copy of slot `index` (the full instrument value, sent with setInstrumentData). */
+export async function duplicateKlysInstrumentSlot(index: number): Promise<number> {
+  flushKlysInstrumentEdits();
+  const source = current(index);
+  if (!source) return -1;
+  const slot = await addKlysInstrumentSlot();
+  if (slot < 0) return -1;
+  replaceKlysInstrument(slot, source);
+  flushKlysInstrumentEdits();
+  return slot;
+}
+
+/** Delete slot `index`: the last slot shrinks the table, any other is reset to the default ("kill", as klystrack does). */
+export async function deleteKlysInstrumentSlot(index: number): Promise<boolean> {
+  flushKlysInstrumentEdits();
+  const count = useFormatStore.getState().klysNative?.instruments.length ?? 0;
+  if (index < 0 || index >= count) return false;
+  if (index === count - 1 && count > 1) {
+    const e = engine();
+    return !!e && applyTableReply(await e.setNumInstruments(count - 1));
+  }
+  replaceKlysInstrument(index, klysInitInstrument());
+  flushKlysInstrumentEdits();
+  return true;
+}
+
+/** Load a klystrack .ki file into slot `index` (parsed by klystrack's own mus_load_instrument_RW2 in WASM). */
+export async function loadKlysInstrumentFile(index: number, bytes: ArrayBuffer): Promise<boolean> {
+  flushKlysInstrumentEdits();
+  const e = engine();
+  return !!e && applyTableReply(await e.loadInstrumentFile(index, bytes));
+}
+
+/** Slot `index` as a klystrack .ki file (written by klystrack's own save_instrument in WASM), or null. */
+export async function saveKlysInstrumentFile(index: number): Promise<Uint8Array | null> {
+  flushKlysInstrumentEdits();
+  return engine()?.saveInstrumentFile(index) ?? null;
 }

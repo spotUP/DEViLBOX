@@ -13,6 +13,7 @@
 #include "cyd.h"
 #include "music.h"
 #include "pack.h"
+#include "freqs.h"
 #include "cydrvb.h"
 #include "cydfx.h"
 
@@ -1298,6 +1299,75 @@ int klys_get_wavetable_info(int i, void *out)
     return (int)w.pos;
 }
 
+/* Copy up to maxSamples of entry i's 16-bit sample data to out. Returns the number copied. */
+EMSCRIPTEN_KEEPALIVE
+int klys_get_wavetable_data(int i, Sint16 *out, int maxSamples)
+{
+    if (!g_song_loaded || i < 0 || i >= g_song.num_wavetables || !out || maxSamples < 0) return 0;
+    const CydWavetableEntry *e = &g_cyd.wavetable_entries[i];
+    int n = e->data ? (int)e->samples : 0;
+    if (n > maxSamples) n = maxSamples;
+    if (n > 0) memcpy(out, e->data, (size_t)n * sizeof(Sint16));
+    return n;
+}
+
+/* A voice reading `e` past its new end would index outside the data: start it over. */
+static void clamp_wave_state(CydWaveState *s, Uint32 samples)
+{
+    if (s->acc / WAVETABLE_RESOLUTION >= (CydWaveAcc)samples) {
+        s->acc = 0;
+        if (samples == 0) s->playing = false;
+    }
+}
+
+/*
+ * Replace entry i's samples, loop points and loop flags (CYD_WAVE_LOOP | CYD_WAVE_PINGPONG | CYD_WAVE_NO_INTERPOLATION)
+ * in the running engine. Voices playing the entry hear it on their next sample; klys_save_song writes it.
+ * Returns the sample count stored, or -1.
+ */
+/* Grow the song's wavetable count to `need` (at most CYD_WAVE_MAX_ENTRIES) so klys_save_song writes entries up to
+ * need-1. New entries keep no name. Returns 1 when the count covers need. */
+static int grow_wavetables(int need)
+{
+    if (need > CYD_WAVE_MAX_ENTRIES) return 0;
+    if (need <= g_song.num_wavetables) return 1;
+    char **names = (char **)realloc(g_song.wavetable_names, (size_t)need * sizeof(char *));
+    if (!names) return 0;
+    for (int k = g_song.num_wavetables; k < need; k++) names[k] = NULL;
+    g_song.wavetable_names = names;
+    g_song.num_wavetables = need;
+    return 1;
+}
+
+EMSCRIPTEN_KEEPALIVE
+int klys_set_wavetable_data(int i, const Sint16 *data, int n, int loopBegin, int loopEnd, int flags)
+{
+    /* Any of the CYD_WAVE_MAX_ENTRIES entries is editable, as in native klystrack; the song's count grows to cover it. */
+    if (!g_song_loaded || i < 0 || i >= CYD_WAVE_MAX_ENTRIES || n < 0 || (n > 0 && !data)) return -1;
+    if (!grow_wavetables(i + 1)) return -1;
+    CydWavetableEntry *e = &g_cyd.wavetable_entries[i];
+    /* A never-used entry has rate 0 (plays at frequency 0): give it native klystrack's defaults, 44100 Hz at C-4. */
+    if (e->sample_rate == 0) { e->sample_rate = 44100; e->base_note = MIDDLE_C << 8; }
+    cyd_wave_entry_init(e, data, (Uint32)n, CYD_WAVE_TYPE_SINT16, 1, 1, 1);
+    Uint32 end = loopEnd < 0 ? 0 : (Uint32)loopEnd;
+    if (end > e->samples) end = e->samples;
+    Uint32 begin = loopBegin < 0 ? 0 : (Uint32)loopBegin;
+    if (begin > end) begin = end;
+    e->loop_begin = begin;
+    e->loop_end = end;
+    const Uint32 editable = CYD_WAVE_LOOP | CYD_WAVE_PINGPONG | CYD_WAVE_NO_INTERPOLATION;
+    e->flags = (e->flags & ~editable) | ((Uint32)flags & editable);
+    for (int c = 0; c < g_cyd.n_channels; c++) {
+        CydChannel *chn = &g_cyd.channel[c];
+        if (chn->wave_entry == e)
+            for (int s = 0; s < CYD_SUB_OSCS; s++) clamp_wave_state(&chn->subosc[s].wave, e->samples);
+#ifndef CYD_DISABLE_FM
+        if (chn->fm.wave_entry == e) clamp_wave_state(&chn->fm.wave, e->samples);
+#endif
+    }
+    return (int)e->samples;
+}
+
 /*
  * Audition: play instrument `inst` on the spare channel (CYD_MAX_CHANNELS-1),
  * which a song with at most 31 channels never uses. Never starts or stops the
@@ -1410,4 +1480,91 @@ int klys_get_channel_voice(void *out, int maxCh)
         o += 16;
     }
     return n;
+}
+
+/* ---- Instrument slots and single-instrument files (.ki), as native klystrack allows ---- */
+
+/* Resize the song's instrument table to n slots (1..KLYS_MAX_SLOTS). New slots get klystrack's default
+ * instrument; channels playing a removed slot are cut. Channel instrument pointers are rebased because the
+ * table moves on realloc. Pattern steps that name a slot past the end are ignored by the engine. */
+#define KLYS_MAX_SLOTS 127
+EMSCRIPTEN_KEEPALIVE
+int klys_set_num_instruments(int n)
+{
+    if (!g_song_loaded || n < 1 || n > KLYS_MAX_SLOTS) return 0;
+    int old = g_song.num_instruments;
+    if (n == old) return n;
+    int chnIdx[CYD_MAX_CHANNELS];
+    for (int c = 0; c < CYD_MAX_CHANNELS; c++) {
+        const MusInstrument *ci = g_mus.channel[c].instrument;
+        chnIdx[c] = (ci && g_song.instrument && ci >= g_song.instrument && ci < g_song.instrument + old)
+                    ? (int)(ci - g_song.instrument) : -1;
+    }
+    MusInstrument *t = (MusInstrument *)realloc(g_song.instrument, (size_t)n * sizeof(MusInstrument));
+    if (!t) return 0;
+    g_song.instrument = t;
+    for (int i = old; i < n; i++) mus_get_default_instrument(&t[i]);
+    g_song.num_instruments = (Uint8)n;
+    for (int c = 0; c < CYD_MAX_CHANNELS; c++) {
+        if (chnIdx[c] < 0) continue;
+        if (chnIdx[c] < n) {
+            g_mus.channel[c].instrument = &t[chnIdx[c]];
+        } else {
+            g_mus.channel[c].instrument = NULL;
+            g_mus.channel[c].flags &= ~MUS_CHN_PLAYING;
+            g_cyd.channel[c].flags &= ~CYD_CHN_ENABLE_GATE;
+        }
+    }
+    return n;
+}
+
+/* Load a klystrack .ki file into slot idx through klystrack's own loader. An embedded wave goes into the first
+ * free wavetable entry (as native klystrack does); the song's wavetable count grows to cover it. Returns 1/0. */
+EMSCRIPTEN_KEEPALIVE
+int klys_load_instrument_file(int idx, const void *buf, int len)
+{
+    if (!g_song_loaded || idx < 0 || idx >= g_song.num_instruments || !buf || len < 9) return 0;
+    MusInstrument tmp;
+    mus_get_default_instrument(&tmp);
+    RWops *rw = RWFromMem(buf, (Uint32)len);
+    if (!rw) return 0;
+    int ok = mus_load_instrument_RW2(rw, &tmp, g_cyd.wavetable_entries);
+    rw->close(rw);
+    if (!ok) return 0;
+    g_song.instrument[idx] = tmp;
+    if (tmp.wavetable_entry < CYD_WAVE_MAX_ENTRIES && g_cyd.wavetable_entries[tmp.wavetable_entry].samples > 0)
+        grow_wavetables(tmp.wavetable_entry + 1);
+    if (tmp.fm_wave < CYD_WAVE_MAX_ENTRIES && g_cyd.wavetable_entries[tmp.fm_wave].samples > 0)
+        grow_wavetables(tmp.fm_wave + 1);
+    refresh_live_channels(&g_song.instrument[idx]);
+    return 1;
+}
+
+/* Write slot idx as a klystrack .ki file: "cyd!inst", version, the instrument record, then its wave(s)
+ * embedded (wavetable_entry 0xff, fm_wave 0xff or 0xfe for "same wave") so the file stands alone.
+ * Returns bytes written, or the size needed when out is NULL / too small. */
+EMSCRIPTEN_KEEPALIVE
+int klys_save_instrument_file(int idx, Uint8 *out, int maxBytes)
+{
+    if (!g_song_loaded || idx < 0 || idx >= g_song.num_instruments) return 0;
+    MusInstrument inst = g_song.instrument[idx];
+    const CydWavetableEntry *wave = NULL, *fmWave = NULL;
+    if (inst.wavetable_entry < CYD_WAVE_MAX_ENTRIES && g_cyd.wavetable_entries[inst.wavetable_entry].samples > 0) {
+        wave = &g_cyd.wavetable_entries[inst.wavetable_entry];
+    }
+    Uint8 origWave = inst.wavetable_entry;
+    if (wave) inst.wavetable_entry = 0xff;
+    if (wave && inst.fm_wave == origWave) {
+        inst.fm_wave = 0xfe;
+    } else if (inst.fm_wave < CYD_WAVE_MAX_ENTRIES && g_cyd.wavetable_entries[inst.fm_wave].samples > 0) {
+        fmWave = &g_cyd.wavetable_entries[inst.fm_wave];
+        inst.fm_wave = 0xff;
+    }
+    BufWriter w = { out, 0, out ? (Uint32)maxBytes : 0 };
+    bw_write(&w, MUS_INST_SIG, 8);
+    bw_u8(&w, MUS_VERSION);
+    save_instrument(&w, &inst);
+    if (wave) save_wavetable_entry(&w, wave);
+    if (fmWave) save_wavetable_entry(&w, fmWave);
+    return (int)w.pos;
 }

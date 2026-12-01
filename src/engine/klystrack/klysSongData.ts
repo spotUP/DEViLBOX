@@ -36,7 +36,7 @@ export function klysInstrumentFromEngine(i: EngineInstrument): KlysNativeInstrum
  * file's, and applying it would throw the edits away.
  */
 export function klysNativeWithSongData(current: KlysNativeData, data: KlysSongData): KlysNativeData {
-  const base = { ...current, patterns: data.patterns, sequences: data.sequences };
+  const base = { ...current, patterns: data.patterns, sequences: data.sequences, wavetables: data.wavetables };
   if (current.instrumentsFrom === 'edited') return base;
   return {
     ...base,

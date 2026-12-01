@@ -143,6 +143,54 @@ class KlystrackProcessor extends AudioWorkletProcessor {
         break;
       }
 
+      case 'setNumInstruments':
+      case 'loadInstrumentFile': {
+        // Slot add/remove and .ki load change the engine's instrument table; the reply carries the engine's
+        // instruments and wavetables afterwards (same shape as songData) so the store mirrors the engine.
+        const w = this.wasm;
+        let ok = 0;
+        if (w && data.type === 'setNumInstruments' && typeof w._klys_set_num_instruments === 'function') {
+          ok = w._klys_set_num_instruments(data.count) > 0 ? 1 : 0;
+        } else if (w && data.type === 'loadInstrumentFile' && typeof w._klys_load_instrument_file === 'function') {
+          const bytes = new Uint8Array(data.data);
+          const ptr = w._malloc(Math.max(1, bytes.length));
+          w.HEAPU8.set(bytes, ptr);
+          ok = w._klys_load_instrument_file(data.idx, ptr, bytes.length);
+          w._free(ptr);
+        }
+        if (!ok) { this.port.postMessage({ type: 'instrumentTableResult', requestId: data.requestId, ok: 0 }); break; }
+        this.extractAndSendData(w._klys_get_num_patterns(), this.numChannels, w._klys_get_num_instruments(),
+          'instrumentTableResult', { requestId: data.requestId, ok: 1 });
+        break;
+      }
+
+      case 'saveInstrumentFile': {
+        const w = this.wasm;
+        let bytes = null;
+        if (w && typeof w._klys_save_instrument_file === 'function') {
+          const needed = w._klys_save_instrument_file(data.idx, 0, 0);
+          if (needed > 0) {
+            const ptr = w._malloc(needed);
+            const n = w._klys_save_instrument_file(data.idx, ptr, needed);
+            bytes = new Uint8Array(w.HEAPU8.buffer, ptr, n).slice();
+            w._free(ptr);
+          }
+        }
+        if (bytes) this.port.postMessage({ type: 'instrumentFileResult', requestId: data.requestId, data: bytes.buffer }, [bytes.buffer]);
+        else this.port.postMessage({ type: 'instrumentFileResult', requestId: data.requestId, data: null });
+        break;
+      }
+
+      case 'setWavetableData': {
+        if (!this.wasm || typeof this.wasm._klys_set_wavetable_data !== 'function') break;
+        const samples = new Int16Array(data.data);
+        const ptr = this.wasm._malloc(Math.max(2, samples.byteLength));
+        this.wasm.HEAPU8.set(new Uint8Array(samples.buffer, samples.byteOffset, samples.byteLength), ptr);
+        this.wasm._klys_set_wavetable_data(data.idx, ptr, samples.length, data.loopBegin, data.loopEnd, data.flags);
+        this.wasm._free(ptr);
+        break;
+      }
+
       case 'previewNoteOn':
       case 'previewNoteOnData':
       case 'previewNoteOff':
@@ -419,7 +467,7 @@ class KlystrackProcessor extends AudioWorkletProcessor {
     }
   }
 
-  extractAndSendData(numPatterns, numChannels, numInstruments) {
+  extractAndSendData(numPatterns, numChannels, numInstruments, replyType = 'songData', reply = {}) {
     try {
     console.log('[Klystrack Worklet] extractAndSendData:', { numPatterns, numChannels, numInstruments });
     const w = this.wasm;
@@ -559,7 +607,15 @@ class KlystrackProcessor extends AudioWorkletProcessor {
       wavetables.push({
         name: w.UTF8ToString(w._klys_get_wavetable_name(i)),
         samples: rd32(0), loopBegin: rd32(4), loopEnd: rd32(8), baseNote: b[12] | (b[13] << 8),
+        flags: rd32(14), data: [],
       });
+      const n = rd32(0);
+      if (n > 0 && typeof w._klys_get_wavetable_data === 'function') {
+        const dPtr = w._malloc(n * 2);
+        const got = w._klys_get_wavetable_data(i, dPtr, n);
+        wavetables[i].data = Array.from(new Int16Array(w.HEAPU8.buffer, dPtr, got));
+        w._free(dPtr);
+      }
     }
     w._free(wtPtr);
 
@@ -569,7 +625,8 @@ class KlystrackProcessor extends AudioWorkletProcessor {
       instruments: instruments.length,
     });
     this.port.postMessage({
-      type: 'songData',
+      ...reply,
+      type: replyType,
       patterns,
       sequences,
       instruments,

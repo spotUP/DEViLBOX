@@ -98,11 +98,16 @@ if(EMSCRIPTEN)
         "_klys_get_num_wavetables"
         "_klys_get_wavetable_name"
         "_klys_get_wavetable_info"
+        "_klys_get_wavetable_data"
+        "_klys_set_wavetable_data"
         "_klys_preview_note_on"
         "_klys_set_song_running"
         "_klys_preview_note_off"
         "_klys_get_channel_program"
         "_klys_get_channel_voice"
+        "_klys_set_num_instruments"
+        "_klys_load_instrument_file"
+        "_klys_save_instrument_file"
     )
 
     string(JOIN "," EXPORTED_FUNCTIONS_STR ${EXPORTED_FUNCTIONS})

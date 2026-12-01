@@ -17,12 +17,50 @@ import { instrumentGridTemplate } from './instrumentListColumns';
 const ROW_SUBGRID: React.CSSProperties = { gridTemplateColumns: 'subgrid', gridColumn: '1 / -1' };
 
 const isSamplePlayer = (synthType: string): boolean => synthType === 'Sampler' || synthType === 'Player';
+/** A KlysSynth entry backed by a slot of the loaded klystrack song (the engine owns its instrument data). */
+const isKlysSongSlot = (inst: InstrumentConfig): boolean =>
+  inst.synthType === 'KlysSynth' && !isStandaloneKlysInstrument(klysInstrumentIndex(inst.id));
+
+/** Download bytes as `<instrument name>.<ext>`. */
+function downloadInstrumentFile(bytes: Uint8Array, name: string, ext: string): void {
+  const blob = new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'application/octet-stream' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${name.replace(/[^a-zA-Z0-9_\-]/g, '_') || 'instrument'}.${ext}`;
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  URL.revokeObjectURL(url);
+}
+
+/** Open a file picker for `accept` and hand the chosen file's bytes to `onBytes`. */
+function pickInstrumentFile(accept: string, onBytes: (buffer: ArrayBuffer) => Promise<void> | void): void {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = accept;
+  input.onchange = async (ev: Event) => {
+    const file = (ev.target as HTMLInputElement).files?.[0];
+    if (file) await onBytes(await file.arrayBuffer());
+  };
+  input.click();
+}
 import { analyzeSong, type InstrumentRole, type DrumPart, type InstrumentVerdict } from '@/bridge/analysis/songAnalyzer';
 import { useInstrumentLabelStore, songLabelKey, type InstrumentLabel } from '@stores/useInstrumentLabelStore';
 import { useTrackerStore } from '@stores/useTrackerStore';
 import { useProjectStore } from '@stores/useProjectStore';
 import { xmNoteToNoteName } from '@engine/replayer/PeriodTables';
-import { Plus, Trash2, Copy, Repeat, Repeat1, Pencil, ExternalLink, Download, Upload } from 'lucide-react';
+import { Plus, Trash2, Copy, Repeat, Repeat1, Pencil, ExternalLink, Download, Upload, Save, FolderOpen } from 'lucide-react';
+import { Button } from '@components/ui/Button';
+import { notify } from '@stores/useNotificationStore';
+import { klysInstrumentIndex } from '@/engine/klystrack/klysInstrumentFields';
+import {
+  isStandaloneKlysInstrument,
+  duplicateKlysInstrumentSlot,
+  deleteKlysInstrumentSlot,
+  loadKlysInstrumentFile,
+  saveKlysInstrumentFile,
+} from '@components/klystrack/klysInstrumentEdit';
 import * as LucideIcons from 'lucide-react';
 
 import { InstrumentContextMenu } from './InstrumentContextMenu';
@@ -384,15 +422,36 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
 
   const handleDelete = (e: React.MouseEvent, id: number) => {
     e.stopPropagation();
-    if (instruments.length > 1) {
-      deleteInstrument(id);
-    }
+    if (instruments.length <= 1) return;
+    // A klystrack song slot lives in the engine's song: the generic delete would leave the song table untouched.
+    const inst = instruments.find((i) => i.id === id);
+    if (inst && isKlysSongSlot(inst)) void deleteKlysInstrumentSlot(klysInstrumentIndex(id));
+    else deleteInstrument(id);
   };
 
   const handleClone = (e: React.MouseEvent, id: number) => {
     e.stopPropagation();
-    cloneInstrument(id);
+    // A klystrack song slot's data lives in the engine's song: the generic clone copies only the config shell.
+    const inst = instruments.find((i) => i.id === id);
+    if (inst && isKlysSongSlot(inst)) void duplicateKlysInstrumentSlot(klysInstrumentIndex(id));
+    else cloneInstrument(id);
   };
+
+  const handleSaveKi = useCallback(async (e: React.MouseEvent, inst: InstrumentConfig) => {
+    e.stopPropagation();
+    const bytes = await saveKlysInstrumentFile(klysInstrumentIndex(inst.id));
+    if (bytes) downloadInstrumentFile(bytes, inst.name, 'ki');
+    else notify.error('Could not save the klystrack instrument');
+  }, []);
+
+  const handleLoadKi = useCallback((e: React.MouseEvent, id: number) => {
+    e.stopPropagation();
+    pickInstrumentFile('.ki', async (buffer) => {
+      if (!(await loadKlysInstrumentFile(klysInstrumentIndex(id), buffer))) {
+        notify.error('Could not load the klystrack instrument file');
+      }
+    });
+  }, []);
 
   // Start editing instrument name
   const handleStartEdit = (e: React.MouseEvent, id: number, name: string) => {
@@ -441,16 +500,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
   const handleSaveAhi = useCallback((e: React.MouseEvent, inst: InstrumentConfig) => {
     e.stopPropagation();
     if (!inst.hively) return;
-    const bytes = exportAsAhi(inst.hively, inst.name);
-    const blob = new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'application/octet-stream' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${inst.name.replace(/[^a-zA-Z0-9_\-]/g, '_') || 'instrument'}.ahi`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    downloadInstrumentFile(exportAsAhi(inst.hively, inst.name), inst.name, 'ahi');
   }, []);
 
   const handleLoadAhi = useCallback((e: React.MouseEvent, id: number) => {
@@ -474,16 +524,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
 
   const handleSaveMli = useCallback((e: React.MouseEvent, inst: InstrumentConfig) => {
     e.stopPropagation();
-    const bytes = exportMusicLineInstrument(inst);
-    const blob = new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'application/octet-stream' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = `${inst.name.replace(/[^a-zA-Z0-9_\-]/g, '_') || 'instrument'}.mli`;
-    document.body.appendChild(a);
-    a.click();
-    document.body.removeChild(a);
-    URL.revokeObjectURL(url);
+    downloadInstrumentFile(exportMusicLineInstrument(inst), inst.name, 'mli');
   }, []);
 
   const handleLoadMli = useCallback((e: React.MouseEvent, id: number) => {
@@ -838,6 +879,28 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
                         >
                           <Upload size={10} />
                         </button>
+                      </>
+                    )}
+                    {isKlysSongSlot(instrument) && (
+                      <>
+                        <Button
+                          variant="icon"
+                          size="icon"
+                          onClick={(e) => void handleSaveKi(e, instrument)}
+                          className="text-accent-warning"
+                          title="Save klystrack instrument file (.ki)" aria-label="Save klystrack instrument file"
+                        >
+                          <Save size={10} />
+                        </Button>
+                        <Button
+                          variant="icon"
+                          size="icon"
+                          onClick={(e) => handleLoadKi(e, instrument.id)}
+                          className="text-accent-warning"
+                          title="Load klystrack instrument file (.ki)" aria-label="Load klystrack instrument file"
+                        >
+                          <FolderOpen size={10} />
+                        </Button>
                       </>
                     )}
                     {instrument.synthType === 'Sampler' && (
