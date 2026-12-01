@@ -11,7 +11,7 @@ const META = join(import.meta.dirname, '../../../../public/nes/player.json');
 export const APU_RANGES: ReadonlyArray<[number, number]> = [[0x4000, 0x4013], [0x4015, 0x4015], [0x4017, 0x4017]]; // $4014 (OAM DMA) and $4016 (joypad strobe) belong to the screen, not the music;
 
 /** Runs rom in Mesen2 headless for `ticks` NMIs. Returns the $4000-$4017 writes per tick and, per tick, the byte at $C000 (DPCM window). */
-export function mesen(rom: Uint8Array, ticks: number, timeout = 30, ranges: ReadonlyArray<[number, number]> = APU_RANGES, opts: { region?: 'Ntsc' | 'Pal' | 'Dendy'; tickAddress?: number; irqBoard?: boolean; stamps?: boolean; fileName?: string } = {}): { writes: Array<Array<[number, number]>>; window: number[]; cycles: number[]; writeCycles: number[][] } {
+export function mesen(rom: Uint8Array, ticks: number, timeout = 30, ranges: ReadonlyArray<[number, number]> = APU_RANGES, opts: { region?: 'Ntsc' | 'Pal' | 'Dendy'; tickAddress?: number; irqBoard?: boolean; stamps?: boolean; fileName?: string; ram?: number[] } = {}): { writes: Array<Array<[number, number]>>; window: number[]; cycles: number[]; writeCycles: number[][]; ram: number[][] } {
   const meta = JSON.parse(readFileSync(META, 'utf8'));
   const dir = mkdtempSync(join(tmpdir(), 'nesplayer-'));
   const tick = opts.tickAddress ?? meta.nmiAddress;
@@ -24,7 +24,7 @@ emu.addMemoryCallback(function() local s=emu.getState() if en and s["cpu.cycleCo
 `;
     const lua = `${board}local n=0
 ${ranges.map(([lo, hi]) => `emu.addMemoryCallback(function(a,v) print(string.format("W %04X %02X %d",a,v&0xFF,${opts.stamps ? 'emu.getState()["cpu.cycleCount"]' : '0'})) end, emu.callbackType.write, ${lo}, ${hi})`).join('\n')}
-${opts.irqBoard ? '' : `emu.addMemoryCallback(function() n=n+1 print(string.format("T %02X %d",emu.read(0xC000, emu.memType.nesMemory),emu.getState()["cpu.cycleCount"])) if n>=${ticks + 1} then print("DONE") emu.stop(0) end end, emu.callbackType.exec, ${tick}, ${tick})`}
+${opts.irqBoard ? '' : `emu.addMemoryCallback(function() n=n+1 print(string.format("T %02X %d",emu.read(0xC000, emu.memType.nesMemory),emu.getState()["cpu.cycleCount"]))${opts.ram?.length ? ` print("R"${opts.ram.map((a) => `.." "..emu.read(${a}, emu.memType.nesMemory)`).join('')})` : ''} if n>=${ticks + 1} then print("DONE") emu.stop(0) end end, emu.callbackType.exec, ${tick}, ${tick})`}
 `;
     writeFileSync(join(dir, 'log.lua'), lua);
     const set = join(homedir(), 'Library/Application Support/Mesen2');
@@ -36,11 +36,13 @@ ${opts.irqBoard ? '' : `emu.addMemoryCallback(function() n=n+1 print(string.form
     const window: number[] = [];
     const cycles: number[] = [];
     const writeCycles: number[][] = [];
+    const ram: number[][] = []; // opts.ram bytes read at each tick marker (NMI entry: the state the previous frame's update left)
     for (const line of out.split('\n')) {
       if (line.startsWith('T ')) { writes.push([]); writeCycles.push([]); const [, w, c] = line.trim().split(' '); window.push(parseInt(w, 16)); cycles.push(Number(c)); }
+      else if (line.startsWith('R ')) ram.push(line.trim().split(' ').slice(1).map(Number));
       else if (line.startsWith('W ') && writes.length) { const [, a, v, c] = line.trim().split(' '); writes[writes.length - 1].push([parseInt(a, 16), parseInt(v, 16)]); writeCycles[writeCycles.length - 1].push(Number(c)); }
     }
-    return { writes: writes.slice(0, ticks), window: window.slice(0, ticks), cycles: cycles.slice(0, ticks + 1), writeCycles: writeCycles.slice(0, ticks) };
+    return { writes: writes.slice(0, ticks), window: window.slice(0, ticks), cycles: cycles.slice(0, ticks + 1), writeCycles: writeCycles.slice(0, ticks), ram };
   } finally { rmSync(dir, { recursive: true, force: true }); }
 }
 

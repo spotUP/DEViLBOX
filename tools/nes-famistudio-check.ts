@@ -41,6 +41,13 @@ interface Verdict { inputHash: string; pass: boolean; ticks: number; got: number
 
 const args = process.argv.slice(2);
 const only = args.includes('--only') ? args[args.indexOf('--only') + 1] : undefined;
+// --ram <from>-<to> --ram-lbl <ld65 -Ln file of the player>: per Furnace frame, the pulse 2 engine state (famistudio_ca65.s RAM) after that frame's update.
+const RAM_RANGE = args.includes('--ram') ? args[args.indexOf('--ram') + 1].split('-').map(Number) : undefined;
+const RAM_VARS = ['chn_note', 'pitch_env_value_lo', 'pitch_env_value_hi', 'pitch_env_ptr', 'pitch_env_repeat', 'pitch_env_fine_value', 'slide_step', 'slide_pitch_lo', 'slide_pitch_hi'];
+const ramAddrs = (): number[] => {
+  const lbl = readFileSync(args[args.indexOf('--ram-lbl') + 1], 'utf8');
+  return RAM_VARS.map((v) => { const m = new RegExp(`al ([0-9A-F]+) \\.famistudio_${v}\\n`).exec(lbl); if (!m) throw new Error(`--ram-lbl: no famistudio_${v}`); return parseInt(m[1], 16) + 1; }); // +1: pulse 2
+};
 const failedOnly = args.includes('--failed');
 const S5B_FIXTURE = args.includes('--s5b-fixture');
 const N163_FIXTURE = args.includes('--n163-fixture');
@@ -379,7 +386,7 @@ for (const file of names) {
     const lagGuess = Math.max(0, ...song.firstNoteFrames) + FIRST_NOTE_MARGIN;
     const ticks = refEnd + lagGuess + 60;
     if (fds) { console.log(`  [INFO] Furnace FDS reference: ${refFds.flat().length} writes in ${refFds.filter((w) => w?.length).length} frames, sounding ${fdsStates(refFds, refEnd).filter((f) => f[0]).length} of ${refEnd}`); checkFdsBios(); }
-    const run = mesen(rom, ticks, Math.ceil(ticks / 20) + 60, song.chip && EXP_RANGES[song.chip] ? [...APU_RANGES, ...EXP_RANGES[song.chip]!] : undefined, { tickAddress: fds ? meta.nmiAddr : nmiOf(rom, meta), region: 'Ntsc', fileName: fds ? 'p.fds' : undefined }); // FDS: $DFFA is the boot stub (NMI 3), the music NMI is nmiAddr
+    const run = mesen(rom, ticks, Math.ceil(ticks / 20) + 60, song.chip && EXP_RANGES[song.chip] ? [...APU_RANGES, ...EXP_RANGES[song.chip]!] : undefined, { tickAddress: fds ? meta.nmiAddr : nmiOf(rom, meta), region: 'Ntsc', fileName: fds ? 'p.fds' : undefined, ram: RAM_RANGE ? ramAddrs() : undefined }); // FDS: $DFFA is the boot stub (NMI 3), the music NMI is nmiAddr
     const s = sounding(run.writes);
     // famistudio_init runs before the first NMI marker, so the harness drops its writes; replay the ones that set APU
     // state the frames depend on ($4015 = $0F, triangle $4008 = $80, noise length load $400F = 0; famistudio_ca65.s famistudio_init).
@@ -390,6 +397,10 @@ for (const file of names) {
     const lag = firstOn(got, gotD) - firstOn(ref, refD);
     const refClock = FURNACE_CLOCK[Number(/clockSel=(\d)/.exec(m.chipFlags?.[0] ?? '')?.[1] ?? 0)] ?? CPU_NTSC;
     const channels = lockstep(ref, got, refD, gotD, lag, refClock, rowOf);
+    if (RAM_RANGE) for (let t = RAM_RANGE[0]; t <= RAM_RANGE[1]; t++) { // RAM at tick marker t+lag+1 = after ROM frame t+lag's update
+      const r = run.ram[t + lag + 1] ?? [], s16 = (lo: number, hi: number): number => ((hi << 8 | lo) << 16) >> 16;
+      console.log(`  [RAM] frame ${t} pulse2 period ref ${ref[t]?.[1]?.period} rom ${got[t + lag]?.[1]?.period} note ${r[0]} pitchEnv ${s16(r[1], r[2])} ptr ${r[3]} rep ${r[4]} fine ${(r[5] << 24) >> 24} slideStep ${r[6]} slidePitch ${s16(r[7], r[8])} writes ${(run.writes[t + lag] ?? []).filter(([a]) => a >= 0x4004 && a <= 0x4007).map(([a, v]) => `${a.toString(16)}=${v.toString(16)}`).join(' ')}`);
+    }
     if (song.chip === 's5b') {
       // famistudio_init writes 5B register 7 = $38 (famistudio_ca65.s @init_s5b) before the first NMI marker: seed it, as $4015 above.
       const gotAy = ayStates(ayBus(run.writes), run.writes.length, [[7, 0x38]]);

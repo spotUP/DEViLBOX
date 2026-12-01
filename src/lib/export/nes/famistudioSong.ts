@@ -1464,7 +1464,18 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
           }
           // Furnace's 01/02 set inPorta, and nes.cpp skips the instrument arp macro while it is set; the engine's instrument
           // arp keeps running, so hold a flat arp override until the next note (Rise order 35 row 48 pulse1 sounded an octave up).
-          const porta = arpXY === 0 && !!insArp && cell.effects.some((e) => (e.type === 0x01 || e.type === 0x02) && e.value > 0);
+          // 03xx and E1xy/E2xy (y > 0) set inPorta too (playback.cpp 0xe1/0xe2 PRE_PORTA): infinity_lp0 pulse2 frame 1755,
+          // E2C3 under Lead 2 arp [-1 0] played note 40 on the attack (369, Furnace 348). NEW_ARP_STRAT (linear pitch without
+          // oldArpStrategy) runs handleArp regardless of inPorta (nes.cpp:315), so the override is off there.
+          // shortcut: the override holds to the next note; a looping instrument arp that Furnace resumes when the porta
+          // reaches its target stays flat. Upgrade if a song shows it.
+          const newArpStrat = !!m.compatFlags?.linearPitch && !m.compatFlags?.oldArpStrategy;
+          // An E1/E2 that reaches its target on the row tick (nes.cpp:665-681 NOTE_PORTA moves baseFreq x*4 periods, then
+          // clears inPorta on arrival; playback.cpp:2547 runs it on the first tick) hands the arp back at once: the dispatch
+          // tick plays arp step 0 on the target note (infinity_lp0 pulse2 frame 1580, E-3 E181 under arp [-1 0]: 354, 334).
+          const oneTickPorta = (v: number, up: boolean): boolean => !linear && !m.compatFlags?.noSlidesOnFirstTick && src > 0
+            && Math.abs(pulsePeriod(src) - pulsePeriod(Math.max(1, Math.min(96, src + (up ? 1 : -1) * (v & 15))))) <= (v >> 4) * 4;
+          const porta = arpXY === 0 && !!insArp && !newArpStrat && cell.effects.some((e) => ((e.type === 0x01 || e.type === 0x02 || e.type === 0x03) && e.value > 0) || ((e.type === 0xe1 || e.type === 0xe2) && (e.value & 15) > 0 && !oneTickPorta(e.value, e.type === 0xe1)));
           if (ch !== DPCM_CH && (fxChanged || n > 0 || porta)) {
             const env = arpXY !== 0 ? encodeEnvelope(arp00(), 0, -1, 'arp') : porta ? encodeEnvelope([0], 0, -1, 'arp') : noteArp;
             if (env) { const id = envId(env); if (arpOn !== id) ops.push(0x4b, { env: id }); arpOn = id; }
