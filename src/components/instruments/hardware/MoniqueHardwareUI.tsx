@@ -11,6 +11,7 @@
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { getToneEngine } from '../../../engine/ToneEngine';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
+import { DEFAULT_MONIQUE, PARAM_INDEX } from '@engine/monique/MoniqueSynth';
 
 interface MoniqueUIModule {
   _monique_ui_init: (sampleRate: number) => void;
@@ -23,6 +24,7 @@ interface MoniqueUIModule {
   _monique_ui_on_mouse_move: (x: number, y: number, mods: number) => void;
   _monique_ui_on_mouse_wheel: (x: number, y: number, deltaX: number, deltaY: number) => void;
   _monique_ui_shutdown: () => void;
+  _monique_ui_set_param: (index: number, value: number) => void;
   _malloc: (size: number) => number;
   _free: (ptr: number) => void;
   HEAPU8: Uint8Array;
@@ -71,6 +73,19 @@ export const MoniqueHardwareUI: React.FC<MoniqueHardwareUIProps> = (props) => {
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [dimensions, setDimensions] = useState({ width: 1465, height: 1210 });
+  const moniqueConfig = useInstrumentStore((s) => s.instruments.find((i) => i.id === instrumentId)?.monique);
+
+  // Mirror the stored config (preset import, song load, simple-editor edits) into the JUCE knobs.
+  // set_param also updates the UI's change snapshot, so this does not echo back as a user edit.
+  useEffect(() => {
+    const m = moduleRef.current;
+    if (!loaded || !m) return;
+    const values = { ...DEFAULT_MONIQUE, ...moniqueConfig } as Record<string, number | undefined>;
+    for (const [key, index] of Object.entries(PARAM_INDEX)) {
+      const value = values[key];
+      if (value !== undefined) m._monique_ui_set_param(index, value);
+    }
+  }, [loaded, moniqueConfig]);
 
   const canvasCoords = useCallback(
     (canvas: HTMLCanvasElement, e: MouseEvent | React.MouseEvent): [number, number] => {

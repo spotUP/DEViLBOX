@@ -526,7 +526,7 @@ export const MONIQUE_PRESETS: Record<string, MoniqueConfig> = {
 
 // Map from MoniqueConfig key → C++ MoniqueParams enum index.
 // Must match the enum MoniqueParams in MoniqueSynth.cpp exactly (0-119).
-const PARAM_INDEX: Record<string, number> = {
+export const PARAM_INDEX: Record<string, number> = {
   // Master (0-4)
   volume: 0, glide: 1, octaveOffset: 2, noteOffset: 3, sync: 4,
   // Osc1 (5-8)
