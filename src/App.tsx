@@ -61,6 +61,7 @@ import { useGlobalPTT } from '@hooks/useGlobalPTT';
 import { GlobalDragDropHandler } from '@components/ui/GlobalDragDropHandler';
 import { notify } from '@stores/useNotificationStore';
 import { loadFile } from '@lib/file/UnifiedFileLoader';
+import { isPresetFile } from '@/lib/presetImport';
 import { openSong, classifySong } from '@lib/song/openSong';
 import { handleSelectaLinkOnBoot } from '@/lib/share/selectaLink';
 import { openUserSong } from '@lib/song/openUserSong';
@@ -771,7 +772,11 @@ function App() {
     // Read any pending companion files (set by folder/multi-file drops)
     const pendingCompanions = useUIStore.getState().pendingCompanionFiles;
     let companionFiles: Map<string, ArrayBuffer> | undefined;
-    if (pendingCompanions.length > 0) {
+    // A preset file (an .sfz with its samples) takes the dropped files as they are: their paths resolve ../Samples/
+    const presetCompanions = isPresetFile(file.name) && pendingCompanions.length > 0 ? pendingCompanions : undefined;
+    if (presetCompanions) {
+      useUIStore.getState().setPendingCompanionFiles([]);
+    } else if (pendingCompanions.length > 0) {
       companionFiles = new Map();
       for (const cf of pendingCompanions) {
         // Key by the path relative to the module's dir (preserves subdirs like
@@ -791,7 +796,7 @@ function App() {
         });
         return;
       }
-      const result = await loadFile(file, { companionFiles });
+      const result = await loadFile(file, { companionFiles, presetCompanions });
       if (result.success === true) {
         notify.success(result.message);
       } else if (result.success === false) {
@@ -808,8 +813,8 @@ function App() {
   // dropped files (the same resolver the MCP server and the file browser
   // use), stores them, then delegates to handleFileDrop.
   const handleFolderDrop = useCallback(async (mainFile: File, companions: File[]) => {
-    const picked = pickCompanionsFromDrop(mainFile, companions);
-    useUIStore.getState().setPendingCompanionFiles(picked.files.map(p => p.file));
+    const picked = isPresetFile(mainFile.name) ? companions : pickCompanionsFromDrop(mainFile, companions).files.map(p => p.file);
+    useUIStore.getState().setPendingCompanionFiles(picked);
     await handleFileDrop(mainFile);
   }, [handleFileDrop]);
 

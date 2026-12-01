@@ -13,6 +13,7 @@ import { useInstrumentStore } from '@/stores/useInstrumentStore';
 import { useTransportStore } from '@/stores/useTransportStore';
 import { notify } from '@/stores/useNotificationStore';
 import { isSupportedFormat } from '@/lib/import/FormatRegistry';
+import { isPresetFile } from '@/lib/presetImport';
 import type { UADEMetadata } from '@engine/uade/UADEEngine';
 import { suppressFormatChecks, restoreFormatChecks } from '@/lib/formatCompatibility';
 import type { MIDIImportOptions } from '@lib/import/MIDIImporter';
@@ -29,6 +30,8 @@ export interface FileLoadOptions {
   midiOptions?: MIDIImportOptions;
   /** Companion files (e.g. Sonix .ss/.instr) for multi-file formats */
   companionFiles?: Map<string, ArrayBuffer>;
+  /** The rest of a drop or folder pick with a preset file, paths intact (an .sfz needs its samples) */
+  presetCompanions?: File[];
   /** TD-3: if true, clear existing patterns before importing */
   replacePatterns?: boolean;
   /** Who asked, for songs (default 'filebrowser'); decides whether the load may raise questions and whether it starts playing. */
@@ -97,12 +100,22 @@ export async function loadFile(
 
     // .xml - DB303 preset or pattern
     if (filename.endsWith('.xml')) {
-      return await loadXMLFile(file);
+      const xml = await loadXMLFile(file);
+      // Not DB303: a registered preset XML (Calf presets.xml) goes to the preset importer below
+      if (xml.success || !isPresetFile(filename)) return xml;
     }
 
     // Audio samples (.wav, .mp3, etc.)
     if (isAudioFile(filename)) {
       return await loadAudioSample(file);
+    }
+
+    // Synth preset files (DX7 / CZ SysEx, ...): saved to the user presets, loaded into the current instrument
+    if (isPresetFile(filename)) {
+      const { importPresetFiles } = await import('@/lib/presetImport');
+      const result = await importPresetFiles([file, ...(options.presetCompanions ?? [])], { instrumentId: useInstrumentStore.getState().currentInstrumentId ?? undefined });
+      if (result.presets.length === 0) return { success: false, error: result.errors.join('; ') };
+      return { success: true, message: [`Imported ${result.presets.length} preset${result.presets.length === 1 ? '' : 's'} from ${file.name}`, ...result.errors].join('; ') };
     }
 
     return { success: false, error: `Unsupported file format: ${file.name}` };

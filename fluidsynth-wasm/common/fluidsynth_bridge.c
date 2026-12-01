@@ -293,3 +293,35 @@ EXPORT const char *fluidsynth_get_preset_name(int bank, int program) {
     if (!preset) return "";
     return fluid_preset_get_name(preset);
 }
+
+/*
+ * Per-font bank offset: a user SoundFont's banks move up by offset, so its
+ * presets never shadow default.sf2 / GM presets for other instruments.
+ */
+EXPORT int fluidsynth_set_bank_offset(int sfont_id, int offset) {
+    if (!g_synth) return -1;
+    return fluid_synth_set_bank_offset(g_synth, sfont_id, offset);
+}
+
+/* Preset list of one font: start, then next until -1. next returns bank*128+program (raw, without offset). */
+static fluid_sfont_t *g_iter_sfont = NULL;
+static fluid_preset_t *g_iter_preset = NULL;
+
+EXPORT int fluidsynth_preset_iter_start(int sfont_id) {
+    g_iter_preset = NULL;
+    g_iter_sfont = g_synth ? fluid_synth_get_sfont_by_id(g_synth, (unsigned int)sfont_id) : NULL;
+    if (!g_iter_sfont) return -1;
+    fluid_sfont_iteration_start(g_iter_sfont);
+    return 0;
+}
+
+EXPORT int fluidsynth_preset_iter_next(void) {
+    if (!g_iter_sfont) return -1;
+    g_iter_preset = fluid_sfont_iteration_next(g_iter_sfont);
+    if (!g_iter_preset) { g_iter_sfont = NULL; return -1; }
+    return fluid_preset_get_banknum(g_iter_preset) * 128 + fluid_preset_get_num(g_iter_preset);
+}
+
+EXPORT const char *fluidsynth_preset_iter_name(void) {
+    return g_iter_preset ? fluid_preset_get_name(g_iter_preset) : "";
+}

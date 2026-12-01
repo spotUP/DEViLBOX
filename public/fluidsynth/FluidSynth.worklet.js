@@ -164,7 +164,7 @@ class FluidSynthProcessor extends AudioWorkletProcessor {
         // Queue SF2 load until initialized
         const checkInit = () => {
           if (this.initialized && this.module) {
-            this._loadSF2(data.data, data.filename);
+            this._loadSF2(data.data, data.filename, data.bankOffset, data.key);
           } else {
             setTimeout(checkInit, 50);
           }
@@ -178,7 +178,7 @@ class FluidSynthProcessor extends AudioWorkletProcessor {
 
     switch (data.type) {
       case 'loadSF2':
-        this._loadSF2(data.data, data.filename);
+        this._loadSF2(data.data, data.filename, data.bankOffset, data.key);
         break;
 
       case 'noteOn':
@@ -295,7 +295,7 @@ class FluidSynthProcessor extends AudioWorkletProcessor {
     }
   }
 
-  _loadSF2(sf2Data, filename) {
+  _loadSF2(sf2Data, filename, bankOffset, key) {
     const m = this.module;
     if (!m) return;
 
@@ -320,18 +320,26 @@ class FluidSynthProcessor extends AudioWorkletProcessor {
 
       if (sfId >= 0) {
         this._sf2Loaded = true;
+        // A user font's banks move up by bankOffset so it never shadows default/GM presets
+        if (bankOffset) m._fluidsynth_set_bank_offset(sfId, bankOffset);
+        const presets = [];
+        if (key && m._fluidsynth_preset_iter_start && m._fluidsynth_preset_iter_start(sfId) === 0) {
+          for (let bp = m._fluidsynth_preset_iter_next(); bp >= 0; bp = m._fluidsynth_preset_iter_next()) {
+            presets.push({ bank: bp >> 7, program: bp & 127, name: m.UTF8ToString(m._fluidsynth_preset_iter_name()) });
+          }
+        }
         console.log('[FluidSynth Worklet] SF2 loaded:', fname, 'id:', sfId, 'size:', u8.byteLength);
-        this.port.postMessage({ type: 'sf2Loaded', id: sfId, filename: fname });
+        this.port.postMessage({ type: 'sf2Loaded', id: sfId, filename: fname, key, presets });
       } else {
         console.error('[FluidSynth Worklet] SF2 load failed:', sfId);
-        this.port.postMessage({ type: 'error', message: 'SF2 load failed: ' + sfId });
+        this.port.postMessage({ type: 'error', message: 'SF2 load failed: ' + sfId, key });
       }
 
       // Clean up the MEMFS file to free memory
       try { m.FS.unlink(memPath); } catch (_) {}
     } catch (err) {
       console.error('[FluidSynth Worklet] SF2 load error:', err);
-      this.port.postMessage({ type: 'error', message: err.message || String(err) });
+      this.port.postMessage({ type: 'error', message: err.message || String(err), key });
     }
   }
 

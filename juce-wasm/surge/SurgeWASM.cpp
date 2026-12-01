@@ -174,6 +174,13 @@ public:
     bool handleCommand(const char* commandType, const uint8_t* data, int length) override {
         if (!synth_) return false;
         if (std::strcmp(commandType, "loadPatch") == 0 && data && length > 0) {
+            // A whole .fxp file: drop its 60-byte VST2 program header, the same check as
+            // SurgeSynthesizer::loadPatchByPath (CcnK / FPCh / cjs3); a bare "sub3" chunk passes as is
+            if (length > 60 && std::memcmp(data, "CcnK", 4) == 0 && std::memcmp(data + 8, "FPCh", 4) == 0 &&
+                std::memcmp(data + 16, "cjs3", 4) == 0) {
+                data += 60;
+                length -= 60;
+            }
             synth_->loadRaw(data, length, true);
             return true;
         }

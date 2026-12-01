@@ -1067,7 +1067,7 @@ export class InstrumentFactory {
 
       // Tunefish 4 demoscene synth
       case 'TunefishSynth': {
-        const tunefishSynth = new TunefishSynth();
+        const tunefishSynth = new TunefishSynth(config.tunefish);
         const tfVolDb = config.volume ?? -12;
         // Apply XRNS parameters if available
         if (config.xrns?.parameters) {

@@ -44,6 +44,8 @@ surge_add_lib_subdirectory(sst/sst-effects)
 
 # Other dependencies
 surge_add_lib_subdirectory(airwindows)
+# ADClip7.cpp uses calloc/std::atof without <cstdlib>; emscripten libc++ no longer pulls it in transitively
+target_compile_options(airwindows PRIVATE "SHELL:-include cstdlib")
 surge_add_lib_subdirectory(pffft)
 surge_add_lib_subdirectory(fmt)
 surge_add_lib_subdirectory(tuning-library)

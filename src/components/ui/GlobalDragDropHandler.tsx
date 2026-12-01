@@ -13,6 +13,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { Upload } from 'lucide-react';
 import { getFormatExtensions, isSupportedFormat, isSupportedByHeader } from '@lib/import/FormatRegistry';
 import { getDevilboxAudioContext } from '@/utils/audio-context';
+import { presetFileExtensions } from '@/lib/presetImport';
 
 interface GlobalDragDropHandlerProps {
   onFileLoaded: (file: File) => Promise<void>;
@@ -38,6 +39,8 @@ const SUPPORTED_EXTENSIONS = new Set([
   '.mid', '.midi',
   // Audio samples
   '.wav', '.mp3', '.ogg', '.flac', '.aiff', '.aif', '.m4a', '.iff', '.8svx',
+  // Synth preset files (DX7 / CZ SysEx, ...)
+  ...presetFileExtensions(),
   // All tracker/module formats (MOD, XM, IT, S3M, Furnace, HVL, UADE exotic, etc.)
   ...getFormatExtensions(),
 ]);
@@ -57,7 +60,8 @@ function isSupportedFile(filename: string): boolean {
  * magic is unambiguous). Reads only the header of each name-rejected candidate.
  */
 async function pickMainFile(files: File[]): Promise<File | undefined> {
-  const byName = files.find((f) => isSupportedFile(f.name) && !isCompanionOnly(f.name));
+  // An .sfz drop carries its .wav samples, which are supported files too: the .sfz is the main file
+  const byName = files.find((f) => /\.sfz$/i.test(f.name)) ?? files.find((f) => isSupportedFile(f.name) && !isCompanionOnly(f.name));
   if (byName) return byName;
   for (const f of files) {
     if (isCompanionOnly(f.name)) continue;
