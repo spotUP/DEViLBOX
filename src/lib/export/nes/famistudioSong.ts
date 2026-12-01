@@ -1141,7 +1141,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
         const ops: Array<number | { env: number }> = [];
         const insOps: number[] = [];
         const tail: Array<number | { env: number }> = [];
-        let delay = 0, noAttack = false, envTo = 0, slide: number[] | null = null, rowByte: number[] | null = null;
+        let delay = 0, noAttack = false, envTo = 0, landed = 0, slide: number[] | null = null, rowByte: number[] | null = null;
         if (vrc6 && ch === 7 && o === 0 && r === 0) ops.push(0x55, 1); // saw volume shift: full (x4), so 0-15 spans the saw's 0-60
         if (ch === 0) {
           const sp = (pass2 ? spdByte2 : spdByte)[o][r];
@@ -1169,7 +1169,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
           // The loop target is entered again with the end-of-song state: its effects are sent there even when they match the first pass.
           const atLoop = o === loopOrder && r === 0;
           if (atLoop) { fineSent = NaN; vibOn = -2; arpOn = -2; fsDuty = -1; } // -2 / -1: override state unknown, sent either way (the loop pass enters with the duty the song end left)
-          let lenHere = false, fxChanged = false, fineHere = false, slideFx = 0, slideVal = 0, volSlide: number | null = null, cutTicks = 0;
+          let lenHere = false, fxChanged = false, fineHere = false, slideFx = 0, slideVal = 0, volSlide: number | null = null, cutTicks = 0, retrig = 0;
           const envMode0 = envMode;
           let hwHere = false;
           for (const e of cell.effects) {
@@ -1189,6 +1189,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             else if ((t === 0xf3 || t === 0xf4) && ch !== DPCM_CH && ch !== 2) volSlide = t === 0xf3 ? v : -v;
             else if (t === 0xec && ch !== DPCM_CH) cutTicks = v;
             else if (t === 0xed && ch !== DPCM_CH) delay = v;
+            else if (t === 0x0c && ch !== DPCM_CH) retrig = v;
             else if (t === 0x12 && vrc6 && (ch === 5 || ch === 6)) ops.push(0x4f, v & 7); // VRC6 duty 0-7
             // 13xy/14xy pulse sweep -> $4001/$4005 and 19xx triangle linear counter -> $4008: opcode $60 (engine DEViLBOX patch),
             // byte = Furnace's register value (nes.cpp DIV_CMD_NES_SWEEP: 13 = 0x88|xy, 14 = 0x80|xy, xy 0 = 0x08 off).
@@ -1239,6 +1240,15 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
               rowByte = n >= 13 && n <= 75 ? [n - 12] : [0x40, n];
               if (ch === 2 && triLin >= 0 && !hasFx(cell, 0x19)) { ops.push(0x60, triLin); triLin = -1; }
             }
+          }
+          // 0Cxx retrigger (playback.cpp:1304-1311 arms it, :2299-2307 fires DIV_CMD_NOTE_ON with DIV_NOTE_NULL on the row's
+          // tick 0 and every xx ticks, :942-944 clears it at the next row): the held note's macros restart, its pitch stays.
+          // Exported as an attack of the held note on this row (infinity pulse2 order 20 row 15: 0C FF before a 03 porta).
+          // shortcut: an attack sounds the note's base pitch, so a retrigger during a running slide jumps; repeats inside the row are dropped.
+          else if (retrig > 0 && keyOnBefore && nv < 0 && ch !== DPCM_CH) {
+            n = curNote;
+            rowByte = n >= 13 && n <= 75 ? [n - 12] : [0x40, n];
+            if (seq[ri + 1] && retrig < seq[ri + 1].tk - seq[ri].tk) lossy.add('0Cxx retrigger faster than the row (repeats dropped)');
           }
           // 15xx/16xx: opcode $5f (engine DEViLBOX patch) sets the channel's envMode (bits 4-5 of $4000/$400C) and length index
           // (bits 3-7 of $4003/$400F). Force bit = nes.cpp: 16xx sets prevFreq=-1 (:720), noise 15xx sets freqChanged (:709).
@@ -1691,7 +1701,18 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
               }
             }
             if (!envTo && vibOn >= 0 && vibOn === slideEnv) { ops.push(0x4a); vibOn = -1; lastIns = -1; }
-            if (envTo) { /* sent as a pitch envelope above */ } else if (to !== from && mag > 0) {
+            // Non-linear 03 / E1xy / E2xy faster than the whole distance land on the row tick (nes.cpp:662-683 NOTE_PORTA moves
+            // baseFreq by the speed and stops on the target; playback.cpp:2534-2547 runs it on the first tick). A 0x50 step is
+            // capped at 127 half-periods, so play the target note (no attack for 03 / no-note E1/E2) instead of a slowed slide
+            // (infinity_lp0 pulse2 frame 2379: 03 8F F-3 -> B-3, Furnace 229 on the row, 0x50 step 127 played 264).
+            const rowTick = !linear && !m.compatFlags?.noSlidesOnFirstTick && to !== from && mag > 127.5
+              && (slideFx === 0x03 ? slideVal : slideFx === 0xe1 || slideFx === 0xe2 ? (slideVal >> 4) * 4 : 0) >= Math.abs(pFrom(from) - pFrom(to));
+            if (envTo) { /* sent as a pitch envelope above */ } else if (rowTick) {
+              if (noAttack) tail.push(0x43);
+              rowByte = to >= 13 && to <= 75 ? [to - 12] : [0x40, to];
+              landed = to;
+              if (n > 0) hasNotes = true;
+            } else if (to !== from && mag > 0) {
               if ((linear && Math.abs(to - from) > 2) || mag > 127.5) markPitchLossy();
               if (linear && Math.abs(to - from) > 2) lossy.add('pitch slide over 2 semitones: FamiStudio slides period-linear, Furnace linear pitch (curve differs mid-slide)');
               if (mag > 127.5) lossy.add('pitch slide faster than FamiStudio step 127 (slowed)');
@@ -1711,7 +1732,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
               if (n > 0) hasNotes = true;
             } else if (slideVal > 0) { lossy.add('slide shorter than a semitone'); markPitchLossy(); }
           }
-          if (slide || envTo) curNote = slide ? slide[2] : envTo;
+          if (slide || envTo || landed) curNote = slide ? slide[2] : envTo || landed;
           else if (n > 0) curNote = n;
           if (n > 0 && !noAttack && !envTo) { envCarry = 0; if (vibOn === -1) ovr = null; else if (ovr) ovr.at = seq[ri].frame + (delay > 0 ? Math.round(delay * perTick) : 0); } // an attack zeroes the offset and restarts the envelope
           if (delay > 0) {
