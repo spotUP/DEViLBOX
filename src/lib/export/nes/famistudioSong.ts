@@ -990,6 +990,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     // shortcut: assumes arpSpeed 1 (E0xx unsupported) and ignores the portaSpeed pause; upgrade when a song needs it.
     let arpPos = 0, arpFrame = 0;
     const slideCont = new Map<number, number>(); // row index -> next envelope of a slide longer than one envelope
+    let pendCut = -1; // frame of a pending ECxx cut on this channel, -1 none
     let curInsIdx = -1, curNote = 0, vibXY = 0, vibOn = -1, slideEnv = -1, envCarry = 0, ovr: { vals: number[]; loop: number; rel: boolean; at: number } | null = null, arpXY = 0, arpOn = -1, keyOff = false, noteArp: number[] | null = null, insArp: { vals: number[]; loop: number } | null = null, insArpAt = 0, fineRaw = 128, fineSent = 0;
     // Furnace 01xx/02xx is channel state (playback.cpp portaSpeed): it keeps sliding every new note until x00, another
     // slide effect, or the slide reaching its target (note 0 / 179, targetResetsSlides).
@@ -1447,8 +1448,13 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             if (env) { const id = envId(env); if (arpOn !== id) ops.push(0x4b, { env: id }); arpOn = id; }
             else if (arpOn !== -1) { ops.push(0x4c); arpOn = -1; lastIns = -1; }
           }
-          // A cut at or after the end of its row never fires; skip it (saves 2 bytes per row against the 16 KiB cap).
-          if (withCuts && cutTicks > 0 && ri + 1 < lim(ri) && cutTicks * perTick < seq[ri + 1].frame - seq[ri].frame) ops.push(0x48, Math.min(255, Math.round(cutTicks * perTick)));
+          // Furnace ECxx arms chan.cut (playback.cpp:1524-1536) and counts it down every tick across rows; a later note does
+          // not clear it (playback.cpp:2562-2563). Strict delayBehavior (0/1) drops a cut at or past the row's speed. The engine
+          // drops a pending 0x48 on the next attack, so the cut is sent on the row where it lands (see below).
+          if (withCuts && cutTicks > 0) {
+            const at = seq[ri].frame + Math.round(cutTicks * perTick);
+            if ((m.compatFlags?.delayBehavior ?? 2) === 2 || (ri + 1 < lim(ri) && at < seq[ri + 1].frame)) pendCut = at;
+          }
           if (cell.volume >= 0) {
             if (ch === DPCM_CH) lossy.add('volume column on DPCM');
             else { slVol = cell.volume; furRaw = cell.volume; furVol = Math.min(15, volMax(ch) > 15 ? Math.round(cell.volume / (volMax(ch) === 63 ? 4 : 2)) : cell.volume); /* VRC6 saw volume is 0-63, FDS 0-32 */ if (baked && n === 0 && bake) {
@@ -1672,6 +1678,9 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             if (d >= 0) ops.splice(delayAt, 0, 0x47, Math.min(255, d)); else lossy.add('note delay under 1 frame');
           }
         }
+        // Send the pending cut on the row it lands in (Future_Re-ference triangle EC03 on rows 3 apart at 1.5 frames per row).
+        if (pendCut >= 0 && (pendCut < seq[ri].frame || ri + 1 >= lim(ri))) pendCut = -1;
+        else if (pendCut >= 0 && pendCut < seq[ri + 1].frame) { ops.push(0x48, Math.min(255, pendCut - seq[ri].frame)); pendCut = -1; }
         if (slide) { tail.push(...(noAttack ? [0x43] : []), 0x50, ...slide); }
         const cont = slideCont.get(ri);
         if (cont !== undefined && vibOn === slideEnv && slideEnv >= 0) { tail.push(0x49, { env: cont }); vibOn = slideEnv = cont; }
