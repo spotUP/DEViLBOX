@@ -115,8 +115,8 @@ export const EXPORT_ROUND_TRIP: Record<string, ExportRoundTrip> = {
   med: 'pass',
   organya: 'pass',
   piyoPiyo: 'pass',
-  amf: 'fail',
-  psm: 'fail',
+  amf: 'pass',
+  psm: 'pass',
   digi: 'pass',
   composer667: 'pass',
   stp: 'pass',
@@ -441,7 +441,7 @@ export const ADD_ON_EMPTY_ROW: Record<string, AddOnEmptyRow> = {
   soundProgrammingLanguage: 'pass',
   // dynamicSynthesizer: patterns are fixed-size word arrays; a note on an empty step overwrites its zero word in place, nothing grows (dynamicSynthesizerEdits.ts).
   dynamicSynthesizer: 'pass',
-  // riffRaff: a note on a held row splits the covering note or rest at two rates the module already uses; the grown pattern moves to the end of the code hunk (riffRaffEdits.ts).
+  // riffRaff: a note on a held row splits the covering note or rest at rates the module already uses (a half no one rate makes is held on with Rest commands); the grown pattern moves to the end of the code hunk (riffRaffEdits.ts).
   riffRaff: 'pass',
   mcmd: 'pass',
   // wallyBeben: a note on a row past its phrase's end copies the phrase to the file end with rests and the note, repointing its table entry (wallyBebenEdits.ts).
@@ -502,7 +502,6 @@ export const WALK_GRIDS: Record<string, string> = {
 
 /** Scope view by design: no pattern grid exists or can exist. */
 export const SCOPE_GRIDS: Record<string, string> = {
-  buz: 'BuzParser: block shell, the WASM replayer plays the bytes (BuzParser.ts header); grid decode is the open buz ledger row',
   c64sid: 'SIDParser runs 6502 and intercepts SID writes (player program, register log) [h: 39p/7488r/5796n]',
   vgm: 'VGMParser rebuilds notes from chip register writes (register log) [h: 1p/768r/298n]',
   ym: 'ZxtuneParser shell; engine plays [h: 17th.ym THROW fileName.replace]',
@@ -693,6 +692,8 @@ export const DIRECT_GRIDS: readonly string[] = [
   'famitracker',
   // pxtone: the C++ grid over the replayer's own event list (pxtone_grid_*, pxtoneGrid.test.ts); edits swap into the engine (pxtoneLiveEdit.test.ts) and PxtoneExporter writes them. Velocity, volume and pan columns not shown.
   'pxtone',
+  // Buzzic 1/2: one 16-row pattern per block, cells from the pattern/sequence tables (buzGrid.ts, buz.test.ts); edits reload BuzEngine (buzModuleEdits.ts).
+  'buz',
   // Riff Raff: the pattern and track list streams decode to a read-only tick grid (riffRaffGrid.ts), no oracle yet.
   'riffRaff',
   // MCMD: the fixed 4-voice two-byte cell pool is the grid, read and written in place (MCMDParser.ts getCellFileOffset).

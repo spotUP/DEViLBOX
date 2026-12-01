@@ -96,34 +96,20 @@ describe('exportNativeSong reaches the existing exporter', () => {
     expect(out!.filename).toMatch(new RegExp(`\\.${ext}$`));
   });
 
-  it('psm (parsed as S3M) goes to the OpenMPT writer', async () => {
-    openMpt.mockResolvedValueOnce({ data: new Blob(['s3m']), filename: 'x.s3m', warnings: [] });
-    const song = await load('public/data/songs/psm/Epic Pinball - Song 0 - Title.psm');
-    expect(selectNativeExporter(song)?.id).toBe('openMpt');
-    await exportNativeSong(song);
-    expect(openMpt).toHaveBeenLastCalledWith(song.patterns, song.instruments, song.songPositions, expect.objectContaining({ format: 's3m' }));
+  it('psm (new MASI, parsed as S3M) goes to the PSM pattern writer', async () => {
+    const rel = 'public/data/songs/psm/Epic Pinball - Song 0 - Title.psm';
+    const bytes = readFixture(rel);
+    const song = await load(rel);
+    song.libopenmptFileData = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+    expect(selectNativeExporter(song)?.id).toBe('psmNative');
   });
 
-  it('amf (parsed as MOD, no layout) is converted by the ProTracker writer and says so', async () => {
-    const song = await load('public/data/songs/advanced-music-format/avoid.amf');
-    expect(selectNativeExporter(song)?.id).toBe('mod');
-    const out = await exportNativeSong(song);
-    expect(out!.warnings.join(' ')).toMatch(/converted to a ProTracker MOD/);
-  });
-
-  it('amf as the app loads it (no writer): an edited grid comes back as the original with a warning that the edit is missing', async () => {
-    const { useFormatStore } = await import('@stores/useFormatStore');
-    const { baselineOf, setGridBaseline } = await import('@/lib/song/gridBaseline');
+  it('amf (DSMI, parsed as MOD, no layout) goes to the DSMI AMF track writer', async () => {
     const rel = 'public/data/songs/advanced-music-format/avoid.amf';
     const bytes = readFixture(rel);
-    const base = await load(rel);
-    useFormatStore.setState({ libopenmptFileData: bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer, uadeEditableFileName: 'avoid.amf' });
-    const song = { ...base, format: 'AMF_DSMI', patterns: structuredClone(base.patterns) } as unknown as TrackerSong;
-    setGridBaseline(baselineOf(song.patterns));
-    const warn = (await exportNativeSong(song))!.warnings.join(' ');
-    expect(warn).not.toMatch(/edits are not included/);
-    song.patterns[0].channels[0].rows[0] = { ...song.patterns[0].channels[0].rows[0], note: 49 };
-    expect((await exportNativeSong(song))!.warnings.join(' ')).toMatch(/edits are not included/);
+    const song = await load(rel);
+    song.libopenmptFileData = bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
+    expect(selectNativeExporter(song)?.id).toBe('amfDsmi');
   });
 
   it('fur without Neo Geo voices warns instead of returning the original silently', async () => {

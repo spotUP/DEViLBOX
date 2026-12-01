@@ -417,6 +417,9 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
       const { exportDTM } = await import('./DTMExporter'); return exportDTM(s);
     } },
   // The OpenMPT-parsed PC trackers carry no layout; the general OpenMPT writer is their export.
+  // New PSM (MASI) reports format 'S3M'; without this entry the OpenMPT writer converts it. PSM16 stays on OpenMPT.
+  { id: 'psmNative', matches: (s) => ['PSM', 'PSM (Sinaria)'].includes(s.patterns?.[0]?.importMetadata?.sourceFormat ?? '') && !!s.libopenmptFileData,
+    run: async (s, baseName) => { const { exportPSM } = await import('./PSMExporter'); return exportPSM(s, baseName); } },
   { id: 'openMpt', matches: (s) => ['XM', 'IT', 'S3M'].includes(songIds(s).format) && !s.furnaceNative
       && (!songIds(s).layoutFormatId || songIds(s).layoutFormatId === songIds(s).format.toLowerCase()),
     run: async (s) => {
@@ -425,6 +428,9 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
       return exportWithOpenMPT(s.patterns, s.instruments, s.songPositions, { format, moduleName: s.name, initialBPM: s.initialBPM, initialSpeed: s.initialSpeed, songFormat: s.format });
     } },
   // MODParser tags its layout 'mod'; any other layout on a 'MOD' song names a different format.
+  // The DSMI AMF parser reports format 'MOD' with no layout; without this entry the ProTracker writer converts it.
+  { id: 'amfDsmi', matches: (s) => s.patterns?.[0]?.importMetadata?.sourceFormat === 'AMF_DSMI' && !!s.libopenmptFileData,
+    run: async (s, baseName) => { const { exportAMF } = await import('./AMFExporter'); return exportAMF(s, baseName); } },
   { id: 'mod', matches: (s) => songIds(s).format === 'MOD' && (!songIds(s).layoutFormatId || songIds(s).layoutFormatId === 'mod'),
     run: async (s) => {
       const { exportSongToMOD } = await import('./modExport');

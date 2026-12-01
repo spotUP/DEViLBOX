@@ -52,6 +52,22 @@ vi.mock('@engine/t0ast/t0astEditWasm', async (orig) => {
   return { ...real, t0astEditModule: () => create(), t0astGrid: (b: Uint8Array, c?: Parameters<typeof real.t0astGrid>[1]) => real.t0astGrid(b, c ?? create) };
 });
 
+// The browser loads AmfEdit.js from BASE_URL; here from public/amf (its .wasm through the fetch stub below).
+vi.mock('@/lib/export/AMFExporter', async (orig) => {
+  const { join: j } = await import('node:path');
+  const real = await orig<typeof import('@/lib/export/AMFExporter')>();
+  const create = () => import('../../../public/amf/AmfEdit.js').then((m) => m.default({ locateFile: (f: string) => j(process.cwd(), 'public/amf', f) }));
+  return { ...real, exportAMF: (s: Parameters<typeof real.exportAMF>[0], b: string) => real.exportAMF(s, b, create) };
+});
+
+// The browser loads PsmEdit.js from BASE_URL; here from public/psm (its .wasm through the fetch stub below).
+vi.mock('@/lib/export/PSMExporter', async (orig) => {
+  const { join: j } = await import('node:path');
+  const real = await orig<typeof import('@/lib/export/PSMExporter')>();
+  const create = () => import('../../../public/psm/PsmEdit.js').then((m) => m.default({ locateFile: (f: string) => j(process.cwd(), 'public/psm', f) }));
+  return { ...real, exportPSM: (s: Parameters<typeof real.exportPSM>[0], b: string) => real.exportPSM(s, b, create) };
+});
+
 const ROOT = process.cwd();
 const SONGS = join(ROOT, 'public/data/songs');
 
@@ -85,7 +101,7 @@ function corpus(exts: string[], inDir?: string): string[] {
 }
 
 /** The emscripten bundles the grid walks of these parsers fetch (public/<dir>/<name>.js + .wasm). */
-const WASM_BUNDLES: Array<[string, string]> = [['davidwhittaker', 'DavidWhittaker'], ['bd', 'Bd'], ['tfmx', 'TFMX'], ['t0ast', 'T0astEdit'], ['eupmini', 'EupminiEdit']];
+const WASM_BUNDLES: Array<[string, string]> = [['davidwhittaker', 'DavidWhittaker'], ['bd', 'Bd'], ['tfmx', 'TFMX'], ['t0ast', 'T0astEdit'], ['eupmini', 'EupminiEdit'], ['amf', 'AmfEdit'], ['psm', 'PsmEdit']];
 
 beforeAll(() => {
   const g = globalThis as Record<string, unknown>;
@@ -522,8 +538,6 @@ const withoutPitch = (t: Trace): Trace => Object.assign(t.map((v) => v.filter((e
  */
 const KNOWN: Record<string, Partial<Record<'unedited' | 'edited', string>>> = {
   'suntronic|smooth': { unedited: 'G16-sunSmooth: the score has no notes, the song parses to a stub and the router exports a MOD of it', edited: 'G16-sunSmooth: no note to edit' },
-  amf: { edited: 'the edit is not written: the exported file equals the original' },
-  psm: { edited: 'the edit is not written: the exported file equals the original' },
   xm: { unedited: 'the router found no exporter for it (no entry of NATIVE_EXPORTERS or the registry\'s layout exporters matches); an exporter file exists but is not routed', edited: 'the router found no exporter for it (no entry of NATIVE_EXPORTERS or the registry\'s layout exporters matches); an exporter file exists but is not routed' },
   mod: { unedited: 'the router found no exporter for it (no entry of NATIVE_EXPORTERS or the registry\'s layout exporters matches); an exporter file exists but is not routed' },
   fur: { unedited: 'the router found no exporter for it (no entry of NATIVE_EXPORTERS or the registry\'s layout exporters matches); an exporter file exists but is not routed', edited: 'the router found no exporter for it (no entry of NATIVE_EXPORTERS or the registry\'s layout exporters matches); an exporter file exists but is not routed' },
