@@ -2,7 +2,7 @@
 import { describe, it, expect, beforeAll } from 'vitest';
 import fs from 'fs';
 import path from 'path';
-import { loadFurFileWasm, saveDmfFileWasm } from '@/lib/import/wasm/FurnaceFileOps';
+import { loadFurFileWasm, saveDmfFileWasm, saveFurFileWasm } from '@/lib/import/wasm/FurnaceFileOps';
 import { installFurnaceFileOpsWasm, repoRoot } from '@/lib/import/__tests__/furnaceFileOpsWasmHarness';
 
 beforeAll(() => installFurnaceFileOpsWasm());
@@ -26,6 +26,15 @@ describe('saveDmfFileWasm', () => {
       const pb = b.channels[ch].patterns.get(b.orders[ch][0]);
       expect(pb?.rows.slice(0, 16).map((r) => [r.note, r.ins])).toEqual(pa?.rows.slice(0, 16).map((r) => [r.note, r.ins]));
     }
+  });
+
+  it('a .dmf export leaves a later .fur save byte-identical (saveFur resets version/isDMF)', async () => {
+    await loadFurFileWasm(read('public/data/songs/furnace/genesis/Shovel_Knight_Title.fur'));
+    const before = new Uint8Array(await saveFurFileWasm());
+    await saveDmfFileWasm();
+    const after = new Uint8Array(await saveFurFileWasm());
+    expect(after.length).toBe(before.length);
+    expect(Buffer.compare(Buffer.from(after), Buffer.from(before))).toBe(0);
   });
 
   it('a song with two unrelated systems is refused with saveDMF\'s message', async () => {
