@@ -148,7 +148,7 @@ import {
   setTrackerZoom,
   selectInstrument,
   createInstrument,
-  updateInstrument,
+  updateInstrument, setInstrumentSample,
   deleteInstrument,
   cloneInstrument,
   setProjectMetadata,
@@ -209,7 +209,7 @@ import { getVoiceTake, voiceToNotes } from './handlers/voiceHandlers';
 import { generatePattern, transformPattern } from './handlers/generatorHandlers';
 import { getFormatEngines, setFormatEngine, getPlayheadOffset } from './handlers/engineHandlers';
 import {
-  getDJState, getDJPlaylistState, djLoadFile,
+  getDJState, getDJPlaylistState, djLoadFile, getDJChannelScopes,
   djTogglePlay, djStop, djCue, djSync,
   djCrossfader, djCrossfaderCurve,
   djEQ, djEQKill, djFilter,
@@ -388,6 +388,7 @@ const handlers: Record<string, Handler> = {
   select_instrument: selectInstrument,
   create_instrument: createInstrument,
   update_instrument: updateInstrument,
+  set_instrument_sample: setInstrumentSample,
   delete_instrument: deleteInstrument,
   clone_instrument: cloneInstrument,
 
@@ -533,6 +534,7 @@ const handlers: Record<string, Handler> = {
 
   // ─── DJ Remote Control ─────────────────────────────────────────────────
   dj_get_state: getDJState,
+  dj_get_channel_scopes: getDJChannelScopes,
   dj_get_playlist_state: getDJPlaylistState,
   dj_load_file: djLoadFile,
   dj_toggle_play: djTogglePlay,

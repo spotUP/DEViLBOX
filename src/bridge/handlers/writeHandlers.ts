@@ -16,6 +16,9 @@ import { useMixerStore } from '../../stores/useMixerStore';
 import type { SynthType } from '@typedefs/instrument';
 import { useInstrumentStore, synthRefusal, buildInstrumentConfig } from '../../stores/useInstrumentStore';
 import { noteVoiceKindError } from '../../engine/furnace-dispatch/noteVoiceKindGuard';
+import { userSampleFromWavFile } from '../../engine/furnace-dispatch/userSampleWav';
+import { opnbFirstChannel, isOpnbChipType } from '../../engine/furnace-dispatch/opnbVoices';
+import { DIV_INS_ADPCMA, DIV_INS_ADPCMB } from '../../lib/export/FurnaceInstrumentEncoder';
 import { useProjectStore } from '../../stores/useProjectStore';
 import { useSynthErrorStore } from '../../stores/useSynthErrorStore';
 import { closeStartDialog } from '../../lib/startup/startupSequence';
@@ -1421,6 +1424,32 @@ export function createInstrument(params: Record<string, unknown>): Record<string
   if (refusal) return { ok: false, error: refusal };
   const id = useInstrumentStore.getState().createInstrument(config);
   return { ok: true, instrumentId: id };
+}
+
+/**
+ * Give a Neo Geo Furnace instrument a real sample as an ADPCM-A (default) or ADPCM-B voice: fetch a WAV
+ * from the app's own files (e.g. /data/samples/tr707/tr707-kick.wav), take channel 0 as 16-bit PCM and
+ * store it as the voice's userSample. The chip codec runs in the WASM when the voice is uploaded.
+ */
+export async function setInstrumentSample(params: Record<string, unknown>): Promise<Record<string, unknown>> {
+  const id = params.id as number;
+  const url = params.url as string;
+  const kind = (params.kind as string | undefined) ?? 'adpcmA';
+  const current = useInstrumentStore.getState().instruments.find((inst) => inst.id === id);
+  if (!current) return { error: unknownInstrumentError(id) };
+  if (typeof url !== 'string' || !url.startsWith('/')) return { error: `url must be an app path such as /data/samples/tr707/tr707-kick.wav, got ${String(url)}. Nothing was changed.` };
+  if (kind !== 'adpcmA' && kind !== 'adpcmB') return { error: `kind must be adpcmA or adpcmB, got ${kind}. Nothing was changed.` };
+  const furnace = current.furnace;
+  if (!furnace || !isOpnbChipType(furnace.chipType)) return { error: `Instrument ${id} is not a Neo Geo (YM2610) Furnace instrument. Nothing was changed.` };
+  const res = await fetch(url);
+  if (!res.ok) return { error: `Could not fetch ${url}: HTTP ${res.status}. Nothing was changed.` };
+  const name = url.slice(url.lastIndexOf('/') + 1);
+  const divInsType = kind === 'adpcmA' ? DIV_INS_ADPCMA : DIV_INS_ADPCMB;
+  const userSample = userSampleFromWavFile(await res.arrayBuffer(), name, divInsType);
+  useInstrumentStore.getState().updateInstrument(id, {
+    furnace: { ...furnace, divInsType, previewChannel: opnbFirstChannel(furnace.chipType, divInsType), userSample },
+  });
+  return { ok: true, instrumentId: id, kind, sample: { name, frames: userSample.data.length, rate: userSample.rate } };
 }
 
 function unknownInstrumentError(id: unknown): string {
