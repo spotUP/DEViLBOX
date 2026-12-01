@@ -1154,7 +1154,8 @@ export class DJPipeline {
 
       // Persist analysis results in cache
       if (analysis) {
-        await updateCacheAnalysis(task.fileBuffer, analysisCacheFields(analysis), task.sid);
+        const cacheFields = analysisCacheFields(analysis);
+        await updateCacheAnalysis(task.fileBuffer, cacheFields, task.sid);
 
         // Store to server cache (fire-and-forget) for other users - the header's playback only.
         if (shared && uploadNeeded) storeServerAnalysis({
@@ -1177,7 +1178,8 @@ export class DJPipeline {
           downbeats: analysis.downbeats,
           waveformPeaks: waveformPeaks ? Array.from(waveformPeaks) : [],
           frequencyPeaks: analysis.frequencyPeaks,
-          analysisVersion: 1,
+          // The server gate is extended.version (isServerAnalysisFull); this column just records the truth.
+          analysisVersion: cacheFields.analysisVersion ?? 1,
           extended: analysis.extended ?? null,
         });
       }

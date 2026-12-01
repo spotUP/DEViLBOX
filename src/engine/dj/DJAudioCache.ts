@@ -9,6 +9,7 @@
  * chip model or clock sounds different, so it is a different render.
  */
 
+import { sha256Hex } from '@/utils/sha256Hex';
 import { isSidFileBytes, sidForcedPlayback, type SidForcedPlayback } from '@/lib/sid/SIDHeaderParser';
 import { useSettingsStore } from '@/stores/useSettingsStore';
 import { isUADEFormat } from '@/lib/import/uadeExtensions';
@@ -203,11 +204,7 @@ async function initDB(): Promise<IDBDatabase> {
 }
 
 /** Compute SHA-256 hash of file content */
-export async function hashFile(buffer: ArrayBuffer): Promise<string> {
-  const hashBuffer = await crypto.subtle.digest('SHA-256', buffer);
-  const hashArray = Array.from(new Uint8Array(hashBuffer));
-  return hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
-}
+export const hashFile = (buffer: ArrayBuffer): Promise<string> => sha256Hex(buffer);
 
 /**
  * What SID Settings forces on a render of `source` (a forced chip model or
