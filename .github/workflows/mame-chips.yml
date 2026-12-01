@@ -17,11 +17,13 @@ on:
     paths:
       - 'wasm/chip-players/mame-wasm/**'
       - 'tools/mame-wasm-staleness.py'
+      - 'tools/wasm_source_changes.py'
       - '.github/workflows/mame-chips.yml'
   pull_request:
     paths:
       - 'wasm/chip-players/mame-wasm/**'
       - 'tools/mame-wasm-staleness.py'
+      - 'tools/wasm_source_changes.py'
       - '.github/workflows/mame-chips.yml'
   workflow_dispatch:
 

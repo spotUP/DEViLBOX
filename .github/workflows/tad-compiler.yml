@@ -12,11 +12,13 @@ on:
     paths:
       - 'wasm/chip-players/tad-wasm/**'
       - 'public/tad/**'
+      - 'tools/wasm_source_changes.py'
       - '.github/workflows/tad-compiler.yml'
   pull_request:
     paths:
       - 'wasm/chip-players/tad-wasm/**'
       - 'public/tad/**'
+      - 'tools/wasm_source_changes.py'
       - '.github/workflows/tad-compiler.yml'
   workflow_dispatch:
 
@@ -37,7 +39,8 @@ jobs:
             echo "No usable base commit - skipping the staleness check."
             exit 0
           fi
-          CHANGED=$(git diff --name-only "$BASE" HEAD)
+          # Moves that cannot change the wasm (pure renames, output-path edits) are left out.
+          CHANGED=$(python3 tools/wasm_source_changes.py "$BASE" HEAD public/tad)
           # examples/ and docs/ are test input and reference, not compiled into the artifact.
           if echo "$CHANGED" | grep '^wasm/chip-players/tad-wasm/' | grep -qv -e '^wasm/chip-players/tad-wasm/examples/' -e '^wasm/chip-players/tad-wasm/docs/' \
              && ! echo "$CHANGED" | grep -qx 'public/tad/tad_compiler.wasm'; then

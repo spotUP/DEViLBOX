@@ -14,9 +14,10 @@ Usage: mame-wasm-staleness.py <base-ref> <head-ref>
        mame-wasm-staleness.py --list                        (print the chip -> artifact mapping)
 """
 import re
-import subprocess
 import sys
 from pathlib import Path
+
+from wasm_source_changes import changed_files  # moves that cannot change the wasm are left out
 
 ROOT = Path(__file__).resolve().parent.parent
 CHIP_ROOT = ROOT / 'wasm' / 'chip-players' / 'mame-wasm'
@@ -34,12 +35,6 @@ def chip_map():
     return chips
 
 
-def changed_files(base, head):
-    out = subprocess.run(['git', 'diff', '--name-only', base, head],
-                         cwd=ROOT, capture_output=True, text=True, check=True)
-    return set(out.stdout.split())
-
-
 def main():
     chips = chip_map()
     if not chips:
@@ -55,7 +50,7 @@ def main():
         # No paths means no change set: only the artifact inventory is checked.
         changed = set(sys.argv[2:])
     elif len(sys.argv) == 3:
-        changed = changed_files(sys.argv[1], sys.argv[2])
+        changed = changed_files(sys.argv[1], sys.argv[2], 'public/mame')
     else:
         print(__doc__, file=sys.stderr)
         return 2
