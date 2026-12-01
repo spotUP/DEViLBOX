@@ -191,11 +191,23 @@ export function expandProcMacro(mac: FurnaceMacro, version = 245): FurnaceMacro 
     }
     return { ...mac, type: mac.type & ~6, data: out, length: out.length, loop: 0, release: 255 };
   }
-  if (version < 245) { // instrument.cpp convertOldADSRLFO: files before 245 store rates as 0..255 fractions of the range
-    if (v[0] >= v[1]) v[0] = v[1] + ((255 + (v[0] - v[1]) * 255) >> 8);
-    const bottom = v[0], top = v[1], range = Math.abs(top - bottom) << 8;
-    for (const i of [2, 4, 7, 8]) v[i] = Math.trunc((v[i] * range) / 255);
-    v[5] = bottom + Math.trunc(((top - bottom) * v[5]) / 255);
+  if (version < 245) {
+    // pre-245 ADSR as Furnace 0.6.8.3 (the checker's reference) runs it, macroInt.cpp v0.6.8.3 lines 108-150: an 8-bit
+    // position 0..255 mapped onto low..high each tick. The newer convertOldADSRLFO rate rescale is not equivalent
+    // (infinity.fur "Lead 1" duty ADSR 1..3 attack 6: 0.6.8.3 reaches duty 2 on tick 15, the rescale on tick 22).
+    const [low, high, ar, ht, dr, sl, st, sr] = v;
+    const map = (p: number): number => (high > low ? low + ((p + (high - low) * p) >> 8) : high + ((255 - p + (low - high) * (255 - p)) >> 8));
+    const out: number[] = [];
+    let pos = 0, state = 0, delay = 0, val = low;
+    for (let n = 0; n < 240; n++) {
+      if (delay > 0) { delay--; out.push(val); continue; }
+      if (state === 0) { pos += ar; if (pos > 255) { pos = 255; state = 1; delay = ht; } }
+      else if (state === 1) { pos -= dr; if (pos <= sl) { pos = sl; state = 2; delay = st; } }
+      else if (state === 2) { pos -= sr; if (pos < 0) { pos = 0; state = 4; } }
+      else { out.push(map(0)); break; }
+      out.push(val = map(pos));
+    }
+    return { ...mac, type: mac.type & ~6, data: out, length: out.length, loop: 255, release: 255 };
   }
   const [low, high, ar, ht, dr, sl, st, sr] = v, lfoSpeed = v[11], wave = v[12] & 3, phase = v[13];
   const inv = low > high, bottom = (low << 8) | (inv ? 0xff : 0), top = high << 8; // measured against Furnace 0.6 (The East tambourine 0,15 ADSR): the peak is high<<8, reached on the first tick STRICTLY past it
