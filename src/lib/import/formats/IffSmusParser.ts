@@ -47,6 +47,7 @@ import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/type
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { iffSmusEncoder } from '@/engine/uade/encoders/IffSmusEncoder';
 import { createSamplerInstrument } from './AmigaUtils';
+import { isIFF8SVX, parseIFF8SVX } from '@lib/audio/IFF8SVXParser';
 import { getDefaultSonixParams, parseSonixSynthInstr } from '@engine/sonix/sonixInstrument';
 
 // -- Utility functions -------------------------------------------------------
@@ -66,6 +67,21 @@ export function isSonixSynthInstr(instr: Uint8Array): boolean {
     if (allZero) return true;
   }
   return false;
+}
+
+/** u16BE instrument volume (0-255, 255 = full) in a SampledSound `.instr`; sonix_io.c reads it at 0x68 when the file is >= 0x7A bytes. */
+export const SONIX_SAMPLED_VOLUME_OFFSET = 0x68;
+
+/** True for a SampledSound `.instr` long enough to carry the volume field. */
+export function isSonixSampledInstr(instr: Uint8Array): boolean {
+  return instr.length >= 0x7A && String.fromCharCode(...instr.slice(0, 12)) === 'SampledSound';
+}
+
+/** The `.instr` volume (0-255) on the 0-64 scale createSamplerInstrument takes, or 64 when absent. */
+export function sonixSampledVolume64(instr: Uint8Array | undefined): number {
+  if (!instr || !isSonixSampledInstr(instr)) return 64;
+  const v = Math.min(255, u16BE(instr, SONIX_SAMPLED_VOLUME_OFFSET));
+  return (v * 64) / 255;
 }
 
 function readFourCC(buf: Uint8Array, off: number): string {
@@ -466,7 +482,8 @@ export async function parseIffSmusFile(
   const companionByBase = new Map<string, { instr?: Uint8Array; ss?: Uint8Array }>();
   if (companionFiles) {
     for (const [name, buf] of companionFiles) {
-      const lower = name.toLowerCase();
+      // Loaders key companions as "Instruments/<file>" (modland + local resolver); match by basename.
+      const lower = (name.split('/').pop() ?? name).toLowerCase();
       const dotIdx = lower.lastIndexOf('.');
       const base = dotIdx > 0 ? lower.slice(0, dotIdx) : lower;
       const ext = dotIdx > 0 ? lower.slice(dotIdx) : '';
@@ -511,7 +528,24 @@ export async function parseIffSmusFile(
       if (parsed && parsed.pcm.length > 2) {
         instrConfigs.push(createSamplerInstrument(
           id, instr.name || '',
-          parsed.pcm, 64, parsed.sampleRate, parsed.loopStart, parsed.loopEnd,
+          parsed.pcm, sonixSampledVolume64(companion.instr), parsed.sampleRate, parsed.loopStart, parsed.loopEnd,
+        ));
+        continue;
+      }
+    }
+
+    // A .instr that is itself an IFF 8SVX sample (e.g. "IFF Vibes.instr") carries its own PCM.
+    const instrBuf = companion?.instr?.slice().buffer as ArrayBuffer | undefined;
+    let svx: ReturnType<typeof parseIFF8SVX> | null = null;
+    if (instrBuf && isIFF8SVX(instrBuf)) {
+      try { svx = parseIFF8SVX(instrBuf); } catch { svx = null; } // malformed 8SVX -> placeholder
+    }
+    if (svx) {
+      if (svx.pcm.length > 2) {
+        instrConfigs.push(createSamplerInstrument(
+          id, instr.name || '',
+          new Uint8Array(svx.pcm.buffer, svx.pcm.byteOffset, svx.pcm.length), 64, svx.sampleRate,
+          svx.hasLoop ? svx.loopStart : 0, svx.hasLoop ? svx.loopEnd : 0,
         ));
         continue;
       }

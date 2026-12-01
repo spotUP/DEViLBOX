@@ -17,6 +17,9 @@ class SonixProcessor extends AudioWorkletProcessor {
     this.lastHeapBuffer = null;
     this.initializing = false;
     this.muteMask = 0xFFFFFFFF;
+    // Frames the playing song has rendered since it was opened: a swap catches the edited song up to it.
+    this.playing = false;
+    this.framesPlayed = 0;
     // Per-channel scope capture for the oscilloscope / VU meters.
     this.numChannels = 0;
     this.scopePtr = 0;        // WASM scratch buffer (2048 int16) for scope reads
@@ -56,83 +59,11 @@ class SonixProcessor extends AudioWorkletProcessor {
         break;
 
       case 'loadModule':
-        if (this.module && typeof this.module._sonix_init === 'function') {
-          try {
-            // Load sidecar instrument files into memfs first
-            if (data.sidecarFiles && Array.isArray(data.sidecarFiles)) {
-              if (typeof this.module._sonix_memfs_clear === 'function') {
-                this.module._sonix_memfs_clear();
-              }
-              for (const file of data.sidecarFiles) {
-                this.addMemfsFile(file.path, file.data);
-              }
-            }
+        this.openSong(data, true);
+        break;
 
-            const uint8Data = new Uint8Array(data.moduleData);
-            const malloc = this.module._malloc || this.module.malloc;
-            if (!malloc) {
-              this.port.postMessage({ type: 'error', message: 'malloc not available' });
-              return;
-            }
-
-            const wasmPtr = malloc(uint8Data.length);
-            if (!wasmPtr) {
-              this.port.postMessage({ type: 'error', message: 'malloc failed for module data' });
-              return;
-            }
-
-            const heapU8 = this.getHeapU8();
-            if (!heapU8) {
-              const free = this.module._free || this.module.free;
-              if (free) free(wasmPtr);
-              this.port.postMessage({ type: 'error', message: 'HEAPU8 not available' });
-              return;
-            }
-
-            heapU8.set(uint8Data, wasmPtr);
-            const result = this.module._sonix_init(wasmPtr, uint8Data.length);
-            const free = this.module._free || this.module.free;
-            if (free) free(wasmPtr);
-
-            if (result < 0) {
-              const errStr = this.readCString(this.module._sonix_get_error());
-              this.port.postMessage({ type: 'error', message: `sonix_init failed (${result}): ${errStr}` });
-              return;
-            }
-
-            // Load sidecar instruments if a song path was provided
-            if (data.songPath && typeof this.module._sonix_load_instruments === 'function') {
-              const pathPtr = this.allocCString(data.songPath);
-              if (pathPtr) {
-                this.module._sonix_load_instruments(pathPtr);
-                if (free) free(pathPtr);
-              }
-            }
-
-            // Start playback
-            if (typeof this.module._sonix_start === 'function') {
-              this.module._sonix_start();
-            }
-
-            // Gather metadata
-            const meta = {
-              format: this.readCString(this.module._sonix_get_format_name()),
-              numChannels: this.module._sonix_get_num_channels(),
-              numInstruments: this.module._sonix_get_num_instruments(),
-              numSamples: this.module._sonix_get_num_samples(),
-            };
-
-            this.numChannels = meta.numChannels | 0;
-            this.port.postMessage({ type: 'moduleLoaded', meta });
-            // Read back the WASM-parsed synth params so the editor/store can mirror them.
-            this.postSynthParams();
-          } catch (error) {
-            this.port.postMessage({ type: 'error', message: error.message });
-          }
-        } else {
-          // Answer every load: the engine waits for moduleLoaded or error before it reports loaded.
-          this.port.postMessage({ type: 'error', message: 'Sonix player not initialised' });
-        }
+      case 'swapModule':
+        this.swapModule(data);
         break;
 
       case 'setSynthParams':
@@ -142,17 +73,21 @@ class SonixProcessor extends AudioWorkletProcessor {
       case 'stop':
         if (this.module && typeof this.module._sonix_stop === 'function') {
           this.module._sonix_stop();
+          this.playing = false;
+          this.framesPlayed = 0;
           this.port.postMessage({ type: 'stopped' });
         }
         break;
 
       case 'setSoloChannel':
+        this.soloChannel = data.channel;
         if (this.module && typeof this.module._sonix_set_solo_channel === 'function') {
           this.module._sonix_set_solo_channel(data.channel);
         }
         break;
 
       case 'setStereoMix':
+        this.stereoMix = data.mix;
         if (this.module && typeof this.module._sonix_set_stereo_mix === 'function') {
           this.module._sonix_set_stereo_mix(data.mix);
         }
@@ -169,6 +104,121 @@ class SonixProcessor extends AudioWorkletProcessor {
         this.cleanup();
         break;
     }
+  }
+
+  /**
+   * Opens a song (module bytes + memfs sidecars + song path) and starts it. `announce` posts moduleLoaded and the synth
+   * params (a load); a swap opens silently. False (error posted) when it does not open.
+   */
+  openSong(data, announce) {
+    if (this.module && typeof this.module._sonix_init === 'function') {
+      try {
+        // Load sidecar instrument files into memfs first
+        if (data.sidecarFiles && Array.isArray(data.sidecarFiles)) {
+          if (typeof this.module._sonix_memfs_clear === 'function') {
+            this.module._sonix_memfs_clear();
+          }
+          for (const file of data.sidecarFiles) {
+            this.addMemfsFile(file.path, file.data);
+          }
+        }
+
+        const uint8Data = new Uint8Array(data.moduleData);
+        const malloc = this.module._malloc || this.module.malloc;
+        if (!malloc) {
+          this.port.postMessage({ type: 'error', message: 'malloc not available' });
+          return false;
+        }
+
+        const wasmPtr = malloc(uint8Data.length);
+        if (!wasmPtr) {
+          this.port.postMessage({ type: 'error', message: 'malloc failed for module data' });
+          return false;
+        }
+
+        const heapU8 = this.getHeapU8();
+        if (!heapU8) {
+          const free = this.module._free || this.module.free;
+          if (free) free(wasmPtr);
+          this.port.postMessage({ type: 'error', message: 'HEAPU8 not available' });
+          return false;
+        }
+
+        heapU8.set(uint8Data, wasmPtr);
+        const result = this.module._sonix_init(wasmPtr, uint8Data.length);
+        const free = this.module._free || this.module.free;
+        if (free) free(wasmPtr);
+
+        if (result < 0) {
+          const errStr = this.readCString(this.module._sonix_get_error());
+          this.port.postMessage({ type: 'error', message: `sonix_init failed (${result}): ${errStr}` });
+          return false;
+        }
+
+        // Load sidecar instruments if a song path was provided
+        if (data.songPath && typeof this.module._sonix_load_instruments === 'function') {
+          const pathPtr = this.allocCString(data.songPath);
+          if (pathPtr) {
+            this.module._sonix_load_instruments(pathPtr);
+            if (free) free(pathPtr);
+          }
+        }
+
+        // Start playback
+        if (typeof this.module._sonix_start === 'function') {
+          this.module._sonix_start();
+        }
+
+        // Gather metadata
+        const meta = {
+          format: this.readCString(this.module._sonix_get_format_name()),
+          numChannels: this.module._sonix_get_num_channels(),
+          numInstruments: this.module._sonix_get_num_instruments(),
+          numSamples: this.module._sonix_get_num_samples(),
+        };
+
+        this.numChannels = meta.numChannels | 0;
+        this.playing = true;
+        this.framesPlayed = 0;
+        if (!announce) return true;
+        this.port.postMessage({ type: 'moduleLoaded', meta });
+        // Read back the WASM-parsed synth params so the editor/store can mirror them.
+        this.postSynthParams();
+        return true;
+      } catch (error) {
+        this.port.postMessage({ type: 'error', message: error.message });
+      }
+    } else {
+      // Answer every load: the engine waits for moduleLoaded or error before it reports loaded.
+      this.port.postMessage({ type: 'error', message: 'Sonix player not initialised' });
+    }
+    return false;
+  }
+
+  /**
+   * An edited song takes the place of the playing one without a restart (the 'engine-swap' route): the edited module and
+   * sidecars are opened and run silently for the frames already played, in the blocks they were played in (the driver is
+   * deterministic); from there it plays on at the position the listener is at. sonix_init resets the mix settings, so the
+   * listener's are put back.
+   * shortcut: the catch-up runs in one call (about 1 ms per second played), so an edit late in a long song can drop a few
+   * audio quanta; upgrade to a sliced catch-up like Nuade.worklet.js if that is heard.
+   */
+  swapModule(data) {
+    if (!this.playing || !this.module) return;
+    const played = this.framesPlayed;
+    if (!this.openSong(data, false)) return;
+    if (typeof this.module._sonix_set_mute_mask === 'function') this.module._sonix_set_mute_mask(this.muteMask >>> 0);
+    if (this.soloChannel !== undefined && typeof this.module._sonix_set_solo_channel === 'function') this.module._sonix_set_solo_channel(this.soloChannel);
+    if (this.stereoMix !== undefined && typeof this.module._sonix_set_stereo_mix === 'function') this.module._sonix_set_stereo_mix(this.stereoMix);
+    this.updateBufferViews();
+    let left = played;
+    while (left > 0) {
+      const got = this.module._sonix_render(this.interleavedPtr, Math.min(this.bufferSize, left));
+      if (got <= 0) break;
+      left -= got;
+    }
+    this.framesPlayed = played - left;
+    this.port.postMessage({ type: 'moduleSwapped', frames: this.framesPlayed });
   }
 
   addMemfsFile(path, dataArray) {
@@ -438,6 +488,7 @@ class SonixProcessor extends AudioWorkletProcessor {
       if (this.interleavedBuf) {
         const rendered = this.module._sonix_render(this.interleavedPtr, numSamples);
         if (rendered > 0) {
+          this.framesPlayed += rendered;
           for (let i = 0; i < rendered; i++) {
             outputL[i] = this.interleavedBuf[i * 2];
             outputR[i] = this.interleavedBuf[i * 2 + 1];

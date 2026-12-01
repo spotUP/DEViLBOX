@@ -29,9 +29,8 @@
 
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig } from '@typedefs/instrument';
-import { isSonixSynthInstr } from '@lib/import/formats/IffSmusParser';
 import { applyIffSmusGridEdits } from '@lib/import/formats/iffSmusEdits';
-import { readSonixSynthParams, serializeSonixSynthInstr } from '@engine/sonix/sonixInstrument';
+import { applyStoreEditsToSonixSidecars } from '@engine/sonix/sonixSampleFile';
 
 /** One extra file emitted alongside the `.smus` (e.g. an updated `Instruments/*.instr`). */
 export interface IffSmusCompanion {
@@ -45,13 +44,6 @@ function sidecarRelName(path: string): string {
   return path.replace(/^sonix\//, '');
 }
 
-/** Basename without extension, lowercased — used to pair a sidecar with an instrument name. */
-function baseKey(pathOrName: string): string {
-  const file = pathOrName.split('/').pop() ?? pathOrName;
-  const dot = file.lastIndexOf('.');
-  return (dot > 0 ? file.slice(0, dot) : file).toLowerCase();
-}
-
 /**
  * Build the `.instr` / `.ss` companions the exported `.smus` needs to re-import faithfully.
  *
@@ -61,8 +53,8 @@ function baseKey(pathOrName: string): string {
  * edited SonixSynth instrument's params must be written back into its `.instr`.
  *
  * For each original sidecar (kept in `sonixSidecarFiles`): a synth `.instr` whose params were
- * edited in the store is re-serialized (edits applied, all other bytes preserved verbatim);
- * every other sidecar (sample `.ss`, un-edited `.instr`) is copied byte-for-byte, so the
+ * edited in the store is re-serialized (edits applied, all other bytes preserved verbatim), an
+ * edited Sampler rebuilds its `.ss` (sonixSampleFile.ts); every other sidecar is copied byte-for-byte, so the
  * exported folder is a complete, re-loadable song. Pure + injectable for unit tests.
  */
 export function buildSonixInstrCompanions(
@@ -71,27 +63,9 @@ export function buildSonixInstrCompanions(
 ): IffSmusCompanion[] {
   if (!sidecarFiles || sidecarFiles.length === 0) return [];
 
-  // Index the edited synth params by instrument name (that is how the parser paired a
-  // `.instr` file with its INS1 name → the SonixSynth instrument in the store).
-  const paramsByName = new Map<string, ReturnType<typeof readSonixSynthParams>>();
-  for (const inst of instruments) {
-    if (inst.synthType !== 'SonixSynth') continue;
-    const params = readSonixSynthParams(inst);
-    if (params) paramsByName.set((inst.name || '').toLowerCase(), params);
-  }
-
-  const companions: IffSmusCompanion[] = [];
-  for (const { path, data } of sidecarFiles) {
-    const bytes = new Uint8Array(data);
-    const name = sidecarRelName(path);
-    const isInstr = /\.instr$/i.test(path);
-    const edited = isInstr && isSonixSynthInstr(bytes) ? paramsByName.get(baseKey(path)) : undefined;
-    companions.push({
-      name,
-      data: edited ? serializeSonixSynthInstr(bytes, edited) : bytes.slice(),
-    });
-  }
-  return companions;
+  // Edited synth .instr and sample .ss are rebuilt from the store (same bytes the WASM loads).
+  return applyStoreEditsToSonixSidecars(sidecarFiles, instruments)
+    .map(({ path, data }) => ({ name: sidecarRelName(path), data: new Uint8Array(data) }));
 }
 
 // -- Duration table (from IffSmusParser) ----------------------------------------

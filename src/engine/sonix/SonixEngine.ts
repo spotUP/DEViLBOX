@@ -199,6 +199,20 @@ export class SonixEngine extends WASMChannelOutputsEngine {
     await answered;
   }
 
+  /**
+   * Live edit ('engine-swap' route, engineModuleSwap.ts): the playing song takes the edited module and sidecars
+   * (WASM_ENGINES Sonix getLoadArgs writes the store's instrument edits into them) and plays on from where it is.
+   */
+  swapModule(
+    buffer: ArrayBuffer,
+    sidecarFiles?: Array<{ path: string; data: ArrayBuffer }>,
+    songPath?: string,
+  ): void {
+    this.workletNode?.port.postMessage(
+      { type: 'swapModule', moduleData: buffer, sidecarFiles: sidecarFiles || [], songPath: songPath || 'sonix/song' },
+    );
+  }
+
   get meta(): SonixMeta | null {
     return this._meta;
   }

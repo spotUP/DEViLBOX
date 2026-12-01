@@ -19,6 +19,7 @@ import { makeRowClock } from '../../lib/import/formats/stepRowClock';
 import { dwRowStartTick } from '../davidwhittaker/dwGridTicks';
 import { CINTER4_ROWS_PER_PATTERN } from '../../lib/import/formats/cinter4Music';
 import { uadeEditableLoadArgs } from '../uade/uadeLoadArgs';
+import { applyStoreEditsToSonixSidecars } from '../sonix/sonixSampleFile';
 
 // ---------------------------------------------------------------------------
 // Engine registry types
@@ -300,7 +301,9 @@ export const WASM_ENGINES: NativeEngineDescriptor[] = [
     // engine can load sample-based instruments (.instr/.ss) via memfs. 'sonix/song'
     // must match SonixMusicDriverParser.SONIX_MEMFS_SONG_PATH (its parent 'sonix' is
     // where sidecarFiles' Instruments/ dir lives).
-    getLoadArgs: (song) => [song.sonixSidecarFiles ?? [], 'sonix/song'],
+    // Store edits (synth .instr params, Sampler .ss sample/loop) are written into the sidecars
+    // here, so the WASM plays the edited instruments, not the bytes the song was loaded with.
+    getLoadArgs: (song) => [applyStoreEditsToSonixSidecars(song.sonixSidecarFiles ?? [], song.instruments), 'sonix/song'],
     supportsPause: false,
     supportsResume: false,
     needsDirectRouting: true,
