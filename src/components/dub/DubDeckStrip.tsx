@@ -47,6 +47,7 @@ import { ChannelShapeSelect, ChannelShapeKnob } from './ChannelShapeSlot';
 import { CONTROLLER_LAYOUTS } from '@/midi/controllerLayouts';
 import { getDJControllerMapper } from '@/midi/DJControllerMapper';
 import { AutoDubPanel } from './AutoDubPanel';
+import { DubSchoolPanel } from './DubSchoolPanel';
 import { ControllerShapedDeck, useDeckBindings } from './ControllerShapedDeck';
 import type { DubDeckControlApi } from './ControllerShapedDeck';
 import { buildDeckMoveIndex, listDeckShapeOptions, resolveDeckShape, busParamsOnDeck } from './deckShape';
@@ -297,7 +298,7 @@ export const DubDeckStrip: React.FC = () => {
   // Auto Dub settings panel (intensity + blacklist) — opened by ⚙ icon
   const [autoDubSettingsOpen, setAutoDubSettingsOpen] = useState(false);
   // Active tab — PERFORM is default; EQ / BUS / RECORD for deeper panels
-  const [activeTab, setActiveTab] = useState<'perform' | 'eq' | 'bus'>('perform');
+  const [activeTab, setActiveTab] = useState<'perform' | 'eq' | 'bus' | 'school'>('perform');
 
   /**
    * Which SHAPE the PERFORM tab draws in — the deck's own rows and cards, or
@@ -2198,7 +2199,7 @@ export const DubDeckStrip: React.FC = () => {
       {/* Tab bar — only when strip is expanded */}
       {!stripCollapsed && (
         <div className="flex gap-0.5 border-b border-dark-border text-[10px] font-mono">
-          {(['perform', 'eq', 'bus'] as const).map(tab => (
+          {(['perform', 'eq', 'bus', 'school'] as const).map(tab => (
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
@@ -2388,6 +2389,9 @@ export const DubDeckStrip: React.FC = () => {
 
 
       </>)}
+
+      {/* ── School tab: the Dub School panel (floating, portaled); Close returns to PERFORM ── */}
+      {activeTab === 'school' && <DubSchoolPanel onClose={() => setActiveTab('perform')} />}
 
       {/* ── EQ tab ──────────────────────────────────────────────────────────── */}
       {activeTab === 'eq' && (
