@@ -10,7 +10,8 @@ const macro = (code: number, data: number[]): FurnaceMacro => ({ code, length: d
  *  Shared by famistudioS5B.test.ts and tools/nes-famistudio-check.ts --s5b-fixture (no 2A03+5B .fur exists in the corpus). */
 export const withAy = (m: FurnaceModule, chipType: number): FurnaceModule => {
   const ins = m.instruments.length;
-  const patterns: FurnaceModule['patterns'] = new Map(m.patterns);
+  // Famitune1 is NES + VRC6 (8 channels): drop channels 5-7 so the empty AY channel 6 does not pick up a VRC6 pattern.
+  const patterns: FurnaceModule['patterns'] = new Map([...m.patterns].filter(([key]) => Number(key.split('_')[1]) < 5));
   m.subsongs.forEach((_, si) => {
     for (const [key, p] of m.patterns) {
       if (!key.startsWith(`${si}_0_`)) continue;

@@ -35,6 +35,9 @@ FAMISTUDIO_EXP_VRC7              = 1     ; -D VRC7=1: mapper-85 (VRC7a) board, 2
 FAMISTUDIO_EXP_N163              = 1     ; -D N163=n: mapper-19 board, 2A03 + n N163 channels (player-n163-n.nes)
 FAMISTUDIO_EXP_N163_CHN_CNT      = N163
 .endif
+.ifdef N163W
+FAMISTUDIO_MUSIC_BANK_CALLBACK   = 1     ; -D N163W=1 (player-n163-<n>w.nes, fs-n163w.cfg): channel streams in 8 KB banks at $A000
+.endif
 .ifdef FDS
 FAMISTUDIO_EXP_FDS               = 1     ; -D FDS=1: disk program in RAM (fs-fds.cfg, player-fds.bin), 2A03 + FDS wave channel
 .endif
@@ -50,6 +53,8 @@ FAMISTUDIO_EXP_FDS               = 1     ; -D FDS=1: disk program in RAM (fs-fds
     .byte "NES", $1a, 2, 1, $50, $00, 0, 0, 0, 0, 0, 0, 0, 0   ; mapper 5
 .elseif .defined(VRC7)
     .byte "NES", $1a, 2, 1, $50, $58, $20, 0, 0, 0, 0, 0, 0, 0 ; NES 2.0, mapper 85 submapper 2 (VRC7a: $8010, audio $9010/$9030)
+.elseif .defined(N163W)
+    .byte "NES", $1a, 8, 1, $30, $10, 0, 0, 0, 0, 0, 0, 0, 0   ; mapper 19 (Namco 163), 128 KB PRG: 12 music stream banks
 .elseif .defined(N163)
     .byte "NES", $1a, 2, 1, $30, $10, 0, 0, 0, 0, 0, 0, 0, 0   ; mapper 19 (Namco 163)
 .elseif .defined(FDS)
@@ -199,13 +204,24 @@ fs_reset:
     lda #1
     sta $e000                   ; horizontal mirroring; bit 6 (sound off) and bit 7 (WRAM) clear
 .endif
-.ifdef N163
+.ifdef N163W
+; fs-n163w.cfg: banks 0-11 = channel streams (mapped at $A000 per channel by famistudio_music_bank_callback),
+; 12 = song header + envelopes at $8000, 13 = filler, 14 = DPCM, 15 = fixed code. Same CPU map as the plain N163 build.
+    lda #12
+    sta $e000                   ; bank 12 at $8000; bit 6 = sound disable, must stay 0
+    lda #13
+    sta $e800                   ; bank 13 at $A000
+    lda #14
+    sta $f000                   ; bank 14 at $C000 = DPCM; $E000 is fixed to the last bank
+.elseif .defined(N163)
     lda #0
     sta $e000                   ; 8 KB bank 0 at $8000; bit 6 = sound disable, must stay 0
     lda #1
     sta $e800                   ; bank 1 at $A000
     lda #2
     sta $f000                   ; bank 2 at $C000 = DPCM; $E000 is fixed to the last bank
+.endif
+.ifdef N163
 .repeat 8, i
     lda #i
     sta $8000+i*$800            ; CHR 1 KB banks 0-7 at $8000 .. $B800
@@ -986,6 +1002,14 @@ fs_tacc_set:                    ; after famistudio_music_play: replace the engin
     lda fs_tacc+1
     sta famistudio_tempo_acc_hi
     rts
+.ifdef N163W
+fs_chn_bank: .res 32, $ff       ; exporter-patched: PRG bank of each channel's stream; $ff = stream in the fixed $8000 window
+famistudio_music_bank_callback: ; engine hook (famistudio_advance_channel, X = channel): map the stream's bank at $A000
+    lda fs_chn_bank,x
+    bmi :+
+    sta $e800                   ; bank < 64: bits 6-7 (CHR RAM nametables) stay 0 as at reset
+:   rts
+.endif
 
 .ifdef FME7
 ; FME-7 commands 0-13: CHR 1 KB banks 0-7; PRG bank 3 (ROM, bit 6 clear) at $6000, 4 at $8000, 5 at $A000 = 24 KB of music
@@ -998,8 +1022,25 @@ fs_fme7tab: .byte 0, 1, 2, 3, 4, 5, 6, 7, 3, 4, 5, 6, 1, 0
 .segment "CHARS"
     .incbin "screen.chr"
 
+.ifdef FDS
+; License-screen bypass: the last boot file writes $90 to $2000 while the BIOS still loads (fdsDisk.ts), so the next
+; vblank NMI comes here through NMI 3 ($DFFA, $0100 = $C0) instead of the BIOS showing its license screen. Point NMI 3
+; at the real handler and start the program; fs_reset sets up the stack, so the BIOS NMI frame is dropped.
+.segment "CODE"
+fs_fdsboot:
+    lda #0
+    sta $2000
+    lda #<fs_nmi
+    sta $dffa
+    lda #>fs_nmi
+    sta $dffb
+    jmp fs_reset
+.endif
+
 .segment "VECTORS"
 .ifdef FDS
     .word fs_nmi, fs_nmi        ; $DFF6/$DFF8 NMI 1-2; the line below is NMI 3 ($DFFA, picked by $0100 = $C0), reset, IRQ
-.endif
+    .word fs_fdsboot, fs_reset, fs_irq
+.else
     .word fs_nmi, fs_reset, fs_irq
+.endif

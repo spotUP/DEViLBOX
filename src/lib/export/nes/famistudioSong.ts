@@ -29,8 +29,13 @@ import L_p_n163_1 from '../../../../public/nes/famistudio/player-n163-1.json';
 import L_p_n163_2 from '../../../../public/nes/famistudio/player-n163-2.json';
 import L_p_n163_4 from '../../../../public/nes/famistudio/player-n163-4.json';
 import L_p_n163_8 from '../../../../public/nes/famistudio/player-n163-8.json';
+import L_p_n163_1w from '../../../../public/nes/famistudio/player-n163-1w.json';
+import L_p_n163_2w from '../../../../public/nes/famistudio/player-n163-2w.json';
+import L_p_n163_4w from '../../../../public/nes/famistudio/player-n163-4w.json';
+import L_p_n163_8w from '../../../../public/nes/famistudio/player-n163-8w.json';
 
-export interface FamistudioMeta { musicAddr: number; musicCap: number; dpcmAddr: number; dpcmCap: number; prgOffset: number; tickAddr: number; titleAddr: number; authorAddr: number; textLen: number; chipAddr: number; chipLen: number; scrollAddr: number; scrollLen: number; nsubAddr: number; nmiAddr: number; sourceHash: string; /** Initial FamiTracker tempo accumulator word (player.s fs_tacc). */ taccAddr?: number }
+export interface FamistudioMeta { musicAddr: number; musicCap: number; dpcmAddr: number; dpcmCap: number; prgOffset: number; tickAddr: number; titleAddr: number; authorAddr: number; textLen: number; chipAddr: number; chipLen: number; scrollAddr: number; scrollLen: number; nsubAddr: number; nmiAddr: number; sourceHash: string; /** Initial FamiTracker tempo accumulator word (player.s fs_tacc). */ taccAddr?: number
+  /** player-n163-<n>w: fs_chn_bank, 32 bytes = PRG bank of each channel stream ($ff = stream in the fixed $8000 window). */ bankAddr?: number }
 /** Frames (song start = 0) where the converter knows the pitch cannot match Furnace (a lossy slide), per channel. */
 export interface PitchLossySpan { ch: number; from: number; to: number }
 export interface FamistudioSong { /** Initial tempo accumulator (8.8; 0x600 = engine default). */ tempoAcc?: number; music: Uint8Array; dpcm: Uint8Array; lossy: string[]; pitchLossy: PitchLossySpan[]; channelsWithNotes: boolean[]; firstNotes: number[]; firstNoteFrames: number[];
@@ -38,7 +43,10 @@ export interface FamistudioSong { /** Initial tempo accumulator (8.8; 0x600 = en
   /** Expansion chip whose channels follow the five 2A03 ones (undefined = 2A03 only). vrc6: mapper-24 player; mmc5: mapper-5
    *  player, MMC5 PCM dropped; s5b / vrc7 / n163 / fds: player-<chip>, song header carries the expansion instrument table. */ chip?: FamistudioChip
   /** N163 channel count (1, 2, 4 or 8): picks player-n163-<n>. */ n163Channels?: number
-  /** Music past 16 KB, assembled for $6000: 2A03 songs need the FME-7 player, VRC6 songs player-vrc6w (famistudioPlayerName). */ fme7?: boolean
+  /** Music past 16 KB, assembled for $6000: 2A03 songs need the FME-7 player, VRC6 songs player-vrc6w; N163 songs the banked
+   *  player-n163-<n>w (famistudioPlayerName). */ fme7?: boolean
+  /** Banked N163 build: 8 KB stream banks (PRG banks 0..N163_STREAM_BANKS-1, mapped at $A000) and each channel's bank ($ff = in music). */
+  banks?: Uint8Array[]; chnBank?: number[]
   /** Furnace A-4 tuning (Hz); buildFamistudioRom retunes the player's note table to it. */ tuning?: number
   /** Furnace 2A03 clock (clockSel): the note table rounds on its grid. */ clock?: number }
 
@@ -59,6 +67,7 @@ const MACRO_WAVE = 3; // Furnace AY wave macro: psgMode bits 0 tone, 1 noise, 2 
 export const MMC5_SYSTEM = 0x8b; // Furnace file system id: MMC5 (channels 5-6 pulse, 7 PCM after the five 2A03 ones)
 const VRC6_SYSTEM = 0x88; // Furnace file system id: VRC6 (channels 5-7 after the five 2A03 ones: pulse, pulse, saw)
 export const N163_SYSTEM = 0x8c; // Furnace file system id: Namco 163 (FurnaceSongParser.ts 0x8c; 8 wave channels 5-12, flag channels=N plays N+1)
+export const FDS_SYSTEM = 0x8a; // Furnace file system id: Famicom Disk System (one wave channel, channel 5)
 const VRC7_SYSTEM = 0x9d; // Furnace file system id: Konami VRC7 (sysDef.cpp: 6 OPLL channels, VRC7 patch set; channels 5-10)
 const VRC6_SAW_INS = 26; // Furnace instrument type DIV_INS_VRC6_SAW
 export const NES_SYSTEM = 0x06; // Furnace file system id (FurnaceSongParser.ts:172)
@@ -71,6 +80,24 @@ const MAX_EMPTY = 64; // 0x81|(n<<1) waits n+1 rows, n <= 63
  *  flat value 45 (convertFurnaceNoteValue) sounds 440 Hz on a 2A03 pulse. Pulse and triangle share one period table
  *  in both engines (triangle an octave below a pulse at the same period), so one offset serves both. */
 const NOTE_OFFSET = -1;
+/** famistudio_fds_note_table index N sounds two octaves below the 2A03 table at N (index 70 = 1031 = A-4 440 Hz, index 46
+ *  = 258 = A-2; f = 1789773 * period / 65536 / 64). The driver indexes both tables with the same note byte, so an FDS note
+ *  is the pulse note + 24. Measured on infinity.fur: Furnace FDS period 1034 against ROM 265 before the shift. */
+const FDS_NOTE_SHIFT = 24;
+/** Last FDS table index whose period fits the 12-bit $4082/$4083 register (index 93 = 3893, 94 = 4125 wraps). */
+const FDS_TOP_NOTE = 93;
+/** Furnace vibrato offset in 1/128 semitone at sine position `phase` for depth y: vibTable = (short)(127 sin) truncates;
+ *  pitch = ((depth * vibTable * vibratoFine(15)) >> 4) / 15, C division truncates. */
+const vibUnits = (y: number, phase: number): number => Math.trunc(((y * Math.trunc(127 * Math.sin(2 * Math.PI * (phase & 63) / 64)) * 15) >> 4) / 15);
+/** FDS frequency offset (driver pitch-envelope units, positive = higher) for `u` 1/128 semitone on FDS table index `idx`.
+ *  Furnace rounds f * 2^(u / 1536) on the unrounded note frequency (The East order 2 row 15, C-5 = 1226.24 under 0408:
+ *  1251 1262 1251 1226 1202 1192 1202, measured with --dump); FamiStudio adds the envelope to the table entry. */
+export const fdsPitchOffset = (idx: number, u: number, tuning = 440): number => {
+  // idx = the note index the driver plays (note + arp step); table entry 70 = A-4. The East frame 813: note 85 + Triangle Echo
+  // arp -12 = 73 -> 1226 = C-5; frame 4320: note 92 + Cool Bass arp -24 = 68 -> 919 = G-4.
+  const f = (tuning * 2 ** ((idx - 70) / 12) * 65536 * 64) / 1789773;
+  return Math.round(f * 2 ** (u / 1536)) - Math.round(f);
+};
 /** Furnace nes.cpp noiseTable: period index for note position ntPos when the song lacks properNoiseLayout (old files). */
 const NOISE_TABLE = [6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 5, 4, ...[0, 1, 2, 3, 4, 5, 6].flatMap((r) => (r === 0 || r % 2 === 1 ? [15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4] : [3, 2, 1, 0, 11, 10, 9, 8, 7, 6, 5, 4]))];
 /** Arp macro step that pins a fixed note (flat note = value). Furnace engine.cpp calcArp: fixed when bit 30 differs from
@@ -89,9 +116,10 @@ const FT_TEMPO = 150;
 const MACRO_VOL = 0, MACRO_ARP = 1, MACRO_DUTY = 2, MACRO_PITCH = 4;
 
 /** ProcessEnvelope (FamitoneMusicFile.cs:325-432) for one envelope; values already in env units. */
-export function encodeEnvelope(values: number[], loop: number, release: number, kind: 'vol' | 'arp' | 'duty' | 'pitch', relative = false): number[] {
-  const lead = kind === 'vol' || kind === 'pitch';
-  const allowReleases = kind === 'vol';
+// 'wave' = FDS / N163 wave index envelope: famistudio_do_fds_note_attack / _n163_ start its pointer at 1 (index 0 is the release point), as volume.
+export function encodeEnvelope(values: number[], loop: number, release: number, kind: 'vol' | 'arp' | 'duty' | 'pitch' | 'wave', relative = false): number[] {
+  const lead = kind === 'vol' || kind === 'pitch' || kind === 'wave';
+  const allowReleases = kind === 'vol' || kind === 'wave';
   if (values.length === 1 && !relative && release < 0) {
     const v = 192 + clampEnv(values[0]);
     return lead ? [0x00, v, 0x7f, 0x00, 0x02] : [v, 0x7f, 0x00, 0x00];
@@ -152,16 +180,22 @@ export function expandProcMacro(mac: FurnaceMacro, version = 245): FurnaceMacro 
   const kind = ((mac.type & 15) >> 1) & 3;
   if (kind !== 1 && kind !== 2) return mac;
   const v = mac.data.slice();
+  if (kind === 2 && version < 245) { // pre-245 LFO: 10-bit position from the raw phase, raw speed added before each output; fits Furnace 0.6.8.3 on infinity.fur (duty 2,1,1,1,2,2,2)
+    const [low, high] = v, speed = v[11], wave = v[12] & 3, out: number[] = [];
+    let pos = v[13] & 1023, g = 1024;
+    for (let a = speed & 1023; a; ) [g, a] = [a, g % a];
+    for (let n = 0; n < 1024 / g; n++) { // one exact cycle (the position returns after 1024/gcd ticks), looped
+      pos = (pos + speed) & 1023;
+      const o = wave === 0 ? ((pos & 512 ? 1023 - pos : pos) >> 1) : wave === 1 ? pos >> 2 : pos & 512 ? 255 : 0;
+      out.push(high > low ? low + ((o + (high - low) * o) >> 8) : high + ((255 - o + (low - high) * (255 - o)) >> 8));
+    }
+    return { ...mac, type: mac.type & ~6, data: out, length: out.length, loop: 0, release: 255 };
+  }
   if (version < 245) { // instrument.cpp convertOldADSRLFO: files before 245 store rates as 0..255 fractions of the range
     if (v[0] >= v[1]) v[0] = v[1] + ((255 + (v[0] - v[1]) * 255) >> 8);
     const bottom = v[0], top = v[1], range = Math.abs(top - bottom) << 8;
-    if (kind === 1) {
-      for (const i of [2, 4, 7, 8]) v[i] = Math.trunc((v[i] * range) / 255);
-      v[5] = bottom + Math.trunc(((top - bottom) * v[5]) / 255);
-    } else {
-      const w = v[12] & 3, r = Math.abs(top - bottom);
-      v[11] = w === 0 ? (r * v[11]) >> 1 : w === 1 ? (r * v[11]) >> 2 : w === 2 ? v[11] << 6 : v[11];
-    }
+    for (const i of [2, 4, 7, 8]) v[i] = Math.trunc((v[i] * range) / 255);
+    v[5] = bottom + Math.trunc(((top - bottom) * v[5]) / 255);
   }
   const [low, high, ar, ht, dr, sl, st, sr] = v, lfoSpeed = v[11], wave = v[12] & 3, phase = v[13];
   const inv = low > high, bottom = (low << 8) | (inv ? 0xff : 0), top = high << 8; // measured against Furnace 0.6 (The East tambourine 0,15 ADSR): the peak is high<<8, reached on the first tick STRICTLY past it
@@ -204,6 +238,11 @@ function macroEnvelope(macIn: FurnaceMacro, kind: 'vol' | 'arp' | 'duty' | 'pitc
  *  in frame round(j / rate), as rowFrame and the Furnace reference bin it (ties go to the earlier frame: the VGM sample
  *  is floored). Famitune1, 56 Hz: frame 1 shows tick 1 and frame 8 repeats tick 7. `ph` = the note's start time minus
  *  its frame (-0.5..0.5): at 50 Hz a note starting 0.4 frame late shows its tick 0 on two frames. */
+/** The 60 Hz frame a row starting at Furnace time t (frames) plays on. halfDown: off 60 Hz the player starts its tempo
+ *  accumulator at 6 x 256 + step / 2 and fires each row on the nearest frame, ties to the earlier one, as tickAtFrame and the
+ *  reference (floored VGM sample) bin it (Super cool and awesome samurai, 128 Hz speed 6: row 8 at 22.5 -> frame 22).
+ *  Otherwise round (60 Hz virtual tempo: the player fires a tie on the later frame, infinity 200/150 row 1 at 1.5 -> 2). */
+export const rowFrameAt = (t: number, halfDown: boolean): number => (halfDown ? Math.ceil(t - 0.5 - 1e-9) : Math.round(t));
 export const tickAtFrame = (f: number, rate: number, ph = 0): number => Math.ceil((f + 0.5 - ph) * rate + 1e-9) - 1;
 
 /** Per-frame envelope values of a Furnace macro (what macroEnvelope encodes). */
@@ -256,7 +295,7 @@ function macroFrames(macIn: FurnaceMacro, kind: 'vol' | 'arp' | 'duty' | 'pitch'
   if (vals.length > 240) { lossy.add(`${kind} macro longer than 240 frames (cut)`); vals.length = 240; if (loop >= 240) loop = -1; if (release >= 240) release = -1; }
   if (vals.length > 0 && loop < 0 && kind !== 'vol' && kind !== 'pitch') loop = -1;
   // `step` maps a macro value to envelope units (arp: per-note target; pitch: linear 1/128 semitone -> period units).
-  return { vals: vals.map((v) => (step && (kind === 'arp' || kind === 'pitch') ? step(v) : kind !== 'arp' ? v : (v << 2) >> 2)), loop, release: kind === 'vol' ? release : -1, relative: kind === 'pitch' && (mac.mode & 1) === 1 };
+  return { vals: vals.map((v) => (step ? step(v) : kind !== 'arp' ? v : (v << 2) >> 2)), loop, release: kind === 'vol' ? release : -1, relative: kind === 'pitch' && (mac.mode & 1) === 1 };
 }
 
 /**
@@ -353,16 +392,72 @@ const clamp8 = (v: number): number => Math.max(-127, Math.min(127, Math.round(v)
 /** Volume cache value that forces the next 0x70 (-1 instead skips it on a note: the slide or default volume is in place). */
 const LAST_VOL_UNKNOWN = -2;
 /** + KEY_PHASE * (501 + start phase in 1/1000 frame): one instrument copy per distinct resampled macro set. */
-const KEY_PHASE = 2 ** 33;
+const KEY_PHASE = 2 ** 34; // above KEY_BAKE * 33 (FDS bakes raw channel volume 0-31)
 type PhaseStat = { over: boolean; uses: Map<number, number>; copies: Map<number, Set<number>> };
-const KEY_BAKE = 2 ** 28; // instrument key = macro index + 65536 * (1 + hardware envelope) + KEY_BAKE * (1 + baked channel volume)
-const scaleVol = (vol: number, env: number, flags: { newVolumeScaling?: unknown; ceilVolumeScaling?: unknown } | undefined): number => {
-  const e = Math.min(15, env);
-  if (flags?.newVolumeScaling === false) return Math.max(0, Math.min(15, vol + e - 15));
-  return flags?.ceilVolumeScaling ? Math.floor((vol * e + 14) / 15) : Math.floor((vol * e) / 15);
+const KEY_BAKE = 2 ** 28; // instrument key = macro index + KEY_BAKE * (1 + baked channel volume; FDS: raw 0-31)
+const scaleVol = (vol: number, env: number, flags: { newVolumeScaling?: unknown; ceilVolumeScaling?: unknown } | undefined, range = 15): number => {
+  const e = Math.min(range, env);
+  if (flags?.newVolumeScaling === false) return Math.max(0, Math.min(range, vol + e - range));
+  return flags?.ceilVolumeScaling ? Math.floor((vol * e + range - 1) / range) : Math.floor((vol * e) / range);
+};
+/** FDS envelope value: fds.cpp outVol = VOL_SCALE_LINEAR_BROKEN(C, M, 32) on raw 0-32 channel / macro volumes; the player
+ *  doubles 0-15 (famistudio_ca65.s asl), so halve once at the end (odd Furnace volumes cannot be played). */
+const FDS_VOL_LOSSY = 'FDS volume odd or above 30 (player doubles a 0-15 envelope, max 30)';
+const fdsVol = (c: number, mv: number, flags: Parameters<typeof scaleVol>[2], lossy?: Lossy): number => {
+  const v = scaleVol(c, mv, flags, 32);
+  if (lossy && (v > 30 || v & 1)) lossy.add(FDS_VOL_LOSSY);
+  return Math.min(15, v >> 1);
 };
 
+export interface FurnaceWaveSynth { wave1: number; wave2: number; rateDivider: number; effect: number; global: boolean; speed: number; param1: number; param2: number }
+/** Per-frame FDS wave output of one note under Furnace's wave synth (waveSynth.cpp tick / changeWave1, width 64, height 63),
+ *  with the wave macro applied first each frame as fds.cpp tick does. `wave(n)` = wave n scaled to 0-63 (changeWave1).
+ *  Returns the frames up to the first repeated state and the frame the rest loops to (undefined: no repeat within `cap`). */
+export function fdsWaveSynthFrames(ws: FurnaceWaveSynth, wave: (n: number) => number[], macro: { vals: number[]; loop: number } | undefined, cap = 1024): { frames: number[][]; loop: number | undefined } {
+  const W = 64, H = 63, eff = ws.effect, p1 = ws.param1;
+  let wave1 = wave(ws.wave1), out = [...wave1], pos = 0, stage = 0, dir = false, div = 0, first = true, cur = -1;
+  const wave2 = wave(ws.wave2), frames: number[][] = [], seen = new Map<string, number>();
+  const run = (f: () => void): void => { for (let i = 0; i <= ws.speed; i++) { f(); if (++pos >= W) { pos = 0; wrap(); } } };
+  let wrap = (): void => {};
+  for (let t = 0; t < cap; t++) {
+    const mt = !macro || !macro.vals.length ? -1 : t < macro.vals.length ? t : macro.loop >= 0 ? macro.loop + ((t - macro.loop) % (macro.vals.length - macro.loop)) : -1;
+    const key = [mt < 0 ? -1 : mt, cur, pos, stage, dir, div, out.join(), wave1.join()].join('|');
+    const at = seen.get(key);
+    if (at !== undefined) return { frames, loop: at };
+    seen.set(key, t);
+    if (mt >= 0 && (cur !== macro!.vals[mt] || first)) { // fds.cpp: wave != std.wave.val || ws.activeChanged() -> changeWave1 (not forced)
+      cur = macro!.vals[mt]; wave1 = wave(cur); first = true;
+      if (eff <= 4) out = [...wave1]; // effectOnlyAltersOutput
+    }
+    first = false;
+    if (--div <= 0) {
+      wrap = (): void => {};
+      if (eff === 1) run(() => { out[pos] = H - out[pos]; });
+      else if (eff === 2) run(() => { out[pos] += Math.min(H, p1); if (out[pos] >= H) out[pos] -= H; });
+      else if (eff === 3) run(() => { out[pos] -= Math.min(H, p1); if (out[pos] < 0) out[pos] += H; });
+      else if (eff === 4) run(() => { const q = pos + 1 >= W ? 0 : pos + 1; out[pos] = Math.max(0, Math.min(H, (128 + out[pos] * (256 - p1) + out[q] * p1) >> 8)); });
+      else if (eff === 5) { wrap = () => { if (++stage >= W) stage = 0; }; run(() => { out[pos] = wave1[(pos + stage) % W]; }); }
+      else if (eff === 6) { wrap = () => { stage += p1; while (stage >= W) stage -= W; }; run(() => { out[pos] = (wave1[pos] + wave1[(pos + stage) % W]) >> 1; }); }
+      else if (eff === 129) { wrap = () => { stage = stage ? 0 : 1; }; run(() => { out[pos] = Math.max(0, Math.min(H, stage & 1 ? wave1[pos] : wave2[pos])); }); }
+      else if (eff === 130) { wrap = () => { stage = Math.min(512, stage + 1 + p1); }; run(() => { out[pos] = wave1[pos] + (((wave2[pos] - wave1[pos]) * stage) >> 9); }); }
+      else if (eff === 131) {
+        wrap = () => { if (dir) { stage -= 1 + p1; if (stage <= 0) { dir = false; stage = 0; } } else { stage += 1 + p1; if (stage >= 256) { dir = true; stage = 256; } } };
+        run(() => { out[pos] = wave1[pos] + (((wave2[pos] - wave1[pos]) * stage) >> 8); });
+      } else if (eff === 132) run(() => { out[pos] += wave2[pos]; if (out[pos] >= H) out[pos] -= H; });
+      else if (eff === 133) run(() => { out[pos] -= wave2[pos]; if (out[pos] < 0) out[pos] += H; });
+      else if (eff === 134) { wrap = () => { if (++stage >= W * 2) stage = 0; }; run(() => { const n = (pos + stage) % (W * 2); out[pos] = n >= W ? wave2[n - W] : wave1[n]; }); }
+      else if (eff === 135) { wrap = () => { stage += p1; while (stage >= W) stage -= W; }; run(() => { out[pos] = (wave1[pos] + wave2[(pos + stage) % W]) >> 1; }); }
+      else if (eff === 136) { wrap = () => { stage = Math.min(ws.param2, stage + p1); }; run(() => { out[pos] = wave1[(pos + Math.trunc((wave2[pos] * (ws.param2 - stage) * W) / (64 * (H + 1)))) % W]; }); }
+      div = ws.rateDivider;
+    }
+    frames.push([...out]);
+  }
+  return { frames, loop: undefined };
+}
+
 /** Music area (musicAddr / musicCap) of each player build, read from its public/nes/famistudio/<name>.json. */
+/** fs-n163w.cfg: PRG banks 0-11 hold channel streams, mapped at $A000 one channel at a time (player.s N163W). */
+const N163_STREAM_BANKS = 12;
 const PLAYER_MUSIC: Record<string, Pick<FamistudioMeta, 'musicAddr' | 'musicCap'>> = {
   'player': L_p,
   'player-fme7': L_p_fme7,
@@ -376,6 +471,10 @@ const PLAYER_MUSIC: Record<string, Pick<FamistudioMeta, 'musicAddr' | 'musicCap'
   'player-n163-2': L_p_n163_2,
   'player-n163-4': L_p_n163_4,
   'player-n163-8': L_p_n163_8,
+  'player-n163-1w': L_p_n163_1w,
+  'player-n163-2w': L_p_n163_2w,
+  'player-n163-4w': L_p_n163_4w,
+  'player-n163-8w': L_p_n163_8w,
 };
 /** The music area the song's player loads: the song data is assembled for its musicAddr. */
 const musicArea = (song: Pick<FamistudioSong, 'chip' | 'fme7' | 'n163Channels'>): Pick<FamistudioMeta, 'musicAddr' | 'musicCap'> => {
@@ -415,10 +514,11 @@ export function furnaceToFamistudio(mIn: FurnaceModule, subsong = 0, dpcmCap = 0
   const noPhase = new Set<number>();
   // Per-note arp override at the note's own phase for instruments that lost their phase copies: kept only when the song still fits the first music area.
   let phaseArp = false;
+  let banked = false; // N163 wide build: channel streams go to 8 KB banks
   const conv = (cuts: boolean, held: boolean, b: number, loop: number): FamistudioSong => {
     for (;;) {
       const stat: PhaseStat = { over: false, uses: new Map(), copies: new Map() };
-      const song = convert(m, subsong, dpcmCap, cuts, held, b, loop, noPhase, stat, phaseArp);
+      const song = convert(m, subsong, dpcmCap, cuts, held, b, loop, noPhase, stat, phaseArp, banked);
       const multi = [...stat.copies].filter(([, c]) => c.size > 1).sort((x, y) => (stat.uses.get(x[0]) ?? 0) - (stat.uses.get(y[0]) ?? 0));
       if (!stat.over || !multi.length) {
         if (noPhase.size) song.lossy.push(`macro start phase copies dropped for ${noPhase.size} instruments (64-instrument cap)`);
@@ -434,19 +534,26 @@ export function furnaceToFamistudio(mIn: FurnaceModule, subsong = 0, dpcmCap = 0
     const first = musicArea({ chip, n163Channels }), wide = musicArea({ chip, fme7: true, n163Channels });
     let base = first.musicAddr;
     let cap = first.musicCap;
+    banked = false;
     let song = conv(true, true, base, Infinity);
+    // No loop pass on any channel is the smallest the loop pass can make it: when that is still over the cap, no k fits,
+    // so skip the per-channel walk (a 13-channel N163 song paid 13 conversions per fit here; carve_your_own_path timed out).
+    let walk = true;
+    if (song.music.length > cap) { const none = conv(true, true, base, 0); if (none.music.length > cap) { song = none; walk = false; } }
     // Over the cap: keep the loop pass on as many channels as fit, dropping it from the last channel down. A channel without
     // it replays first-pass bytes after the loop, so off 60 Hz (song length not whole frames) its arp / vibrato / macro
     // envelopes play the first pass's sub-frame phase (Famitune1, 56 Hz: every 7th 00xy note a step off for 12 frames).
     // shortcut: the third pass on replays the loop pass's phases (the phase moves on each pass), needs an engine tick at the song rate.
-    for (let k = song.sizes.streams.length - 1; k >= 0 && song.music.length > cap; k--) {
+    for (let k = song.sizes.streams.length - 1; walk && k >= 0 && song.music.length > cap; k--) {
       const n = song.sizes.streams.length;
       song = conv(true, true, base, k);
       if (k > 0 && song.music.length <= cap) song.lossy.push(`song loop pass kept on channels 1-${k} of ${n} only (music area full): the others replay first-pass phases after the loop`);
     }
-    if (song.music.length > cap && wide !== first) { // shortcut: wide builds exist for 2A03 and VRC6 only; other chips drop to fit; add a player-<chip>w build when a song needs more
+    const toWide = song.music.length > cap && wide !== first;
+    if (toWide) { // shortcut: wide builds exist for 2A03, VRC6 and N163 (banked) only; other chips drop to fit; add a player-<chip>w build when a song needs more
       base = wide.musicAddr;
       cap = wide.musicCap;
+      banked = chip === 'n163';
       song = conv(true, true, base, Infinity);
     }
     for (const [cuts, held] of [[true, true], [false, true], [true, false], [false, false]]) {
@@ -455,7 +562,7 @@ export function furnaceToFamistudio(mIn: FurnaceModule, subsong = 0, dpcmCap = 0
       if (!cuts) song.lossy.push(`note cut EC dropped to fit the ${cap / 1024} KiB music area`);
       if (!held) song.lossy.push(`01/02 slide held over later notes dropped to fit the ${cap / 1024} KiB music area`);
     }
-    if (wide !== first && base === wide.musicAddr) song.fme7 = true;
+    if (toWide) song.fme7 = true;
     return song;
   };
   const fitDrops = (x: FamistudioSong): number => x.lossy.filter((l) => l.includes('to fit the')).length;
@@ -464,29 +571,6 @@ export function furnaceToFamistudio(mIn: FurnaceModule, subsong = 0, dpcmCap = 0
   phaseArp = true;
   const rich = fit();
   return !!rich.fme7 === !!plain.fme7 && fitDrops(rich) <= fitDrops(plain) ? rich : plain;
-}
-
-const APU_LENGTH = [10, 254, 20, 2, 40, 4, 80, 6, 160, 8, 60, 10, 14, 12, 26, 14, 12, 16, 24, 18, 48, 20, 96, 22, 192, 24, 72, 26, 16, 28, 32, 30];
-
-/** 2A03 pulse/noise volume per 60 Hz frame after a note trigger, for envMode | period << 2 | lengthIndex << 6
- *  (15xx/volume column/16xx): envelope decay on quarter-frame clocks, length counter on half-frame clocks. */
-export function hwVolumeEnvelope(hw: number): number[] {
-  const mode = hw & 3, per = (hw >> 2) & 15, envOn = (mode & 1) === 0, halt = (mode & 2) !== 0;
-  let len = APU_LENGTH[(hw >> 6) & 31], decay = 15, div = per, start = true;
-  const out: number[] = [];
-  // A looping envelope repeats every 16 x (period + 1) quarter clocks = 4 x (period + 1) frames, phase-locked to the trigger.
-  const frames = halt ? (envOn ? 4 * (per + 1) : 1) : 240;
-  for (let f = 0; f < frames; f++) {
-    for (let q = 0; q < 4; q++) {
-      if (start) { start = false; decay = 15; div = per; }
-      else if (div === 0) { div = per; if (decay > 0) decay--; else if (halt) decay = 15; }
-      else div--;
-      if ((q & 1) === 1 && !halt && len > 0) len--;
-    }
-    out.push(!halt && len === 0 ? 0 : envOn ? decay : 15);
-    if (!halt && (len === 0 || (envOn && decay === 0))) break;
-  }
-  return encodeEnvelope(out, halt ? 0 : out.length - 1, -1, 'vol');
 }
 
 export interface StreamRef { at: number; events: number; target: number }
@@ -587,7 +671,7 @@ export function bestSlideStep(o: { rawFrom: number; fromPeriod: number; toPeriod
   return [sign * best, bestCost];
 }
 
-function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: boolean, withHeld: boolean, base: number, loopChannels: number, noPhase: Set<number> = new Set(), stat?: PhaseStat, withPhaseArp = true): FamistudioSong {
+function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: boolean, withHeld: boolean, base: number, loopChannels: number, noPhase: Set<number> = new Set(), stat?: PhaseStat, withPhaseArp = true, banked = false): FamistudioSong {
   const lossy = new Lossy();
   const pitchLossy: PitchLossySpan[] = [];
   const s = m.subsongs[subsong];
@@ -612,11 +696,15 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
   const vrc7 = chip === 'vrc7'; // FAMISTUDIO_EXP_VRC7 player (player-vrc7.nes); 6 FM channels, one custom patch slot
   const n163 = chip === 'n163'; // FAMISTUDIO_EXP_N163 player (player-n163-<n>.nes); wave channels, instrument waves uploaded to N163 RAM
   const n163Ch = n163 ? n163ChannelsOf(m) : undefined;
+  const fds = chip === 'fds'; // FAMISTUDIO_EXP_FDS player (player-fds.bin on a .fds disk); one wave channel, own note table
+  if (fds) lossy.add('FDS tuning (the player FDS note table is not retuned)');
   if (n163Ch && n163Ch.build !== n163Ch.furnace) lossy.add(`N163 ${n163Ch.furnace} channels played on the ${n163Ch.build}-channel player (other channel mix rate)`);
   const expTable = !!chip && EXP_TABLE_CHIPS.has(chip); // channels >= 5 take instruments from the expansion table
-  const NCH = vrc7 ? 11 : n163Ch ? CHANNELS + n163Ch.build : vrc6 || s5b ? 8 : mmc5 ? 7 : CHANNELS;
+  const NCH = vrc7 ? 11 : n163Ch ? CHANNELS + n163Ch.build : vrc6 || s5b ? 8 : mmc5 ? 7 : fds ? 6 : CHANNELS;
   // Volume column range per channel: the VRC6 saw is 0-63, every other channel (2A03, VRC6 / MMC5 pulse, 5B) 0-15.
-  const volMax = (ch: number): number => (vrc6 && ch === 7 ? 63 : 15);
+  const volMax = (ch: number): number => (vrc6 && ch === 7 ? 63 : fds && ch === 5 ? 32 : 15); // VRC6 saw 0-63, FDS 0-32
+  // Furnace volume (0-max) -> FamiStudio envelope units 0-15: the player ORs the envelope into the volume-track nibble, so a value past 15 indexes the next row.
+  const volUnits = (max: number): ((v: number) => number) | undefined => (max === 63 ? (v) => Math.round(v / 4) : max === 32 ? (v) => { if (v > 30 || v & 1) lossy.add(FDS_VOL_LOSSY); return Math.min(15, v >> 1); } : undefined); // FDS: the player doubles 0-15
   if (mmc5) lossy.add('MMC5 PCM channel (FamiStudio engine has no MMC5 PCM; dropped)');
   for (const sys of m.systems.slice(chip ? 2 : 1)) lossy.add(`expansion chip system ${sys} (channels dropped; 2A03 only so far)`);
   if (m.subsongs.length > 1) lossy.add('other subsongs (only one exported)');
@@ -725,6 +813,8 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
       }
     if (ok) { spdOut = out; spdMul = k; }
   }
+  // The player's tempoAcc start (below) for a tick rate off 60 Hz without a virtual tempo: rows fire ties-down (rowFrameAt).
+  const halfDown = Math.abs((s.hz > 0 ? s.hz : 60) - 60) > 0.5 && s.virtualTempo === s.virtualTempoD && stepFits(spdMul) && tempoBase * spdMul >= 32;
   // Speed byte per row. A row under a mid-song FDxx/FExx tempo is rarely a whole count of tempo steps (Byte-Sized Bop:
   // 155/112 then FD68, 6 x 7 x 155 / 104 = 62.6), so each byte is the rounded running total less what was sent: every row
   // starts within a tempo step of its Furnace time and nothing drifts. Whole lengths give the same bytes as before.
@@ -810,7 +900,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
   let lastDpcmPitch = 0;
   // nes.cpp:516-527: with dpcmMode=false Furnace streams non-NES-type samples as 7-bit PCM through $4011 until an NES-type note switches it to DPCM.
   let pcmMode = /dpcmMode=false/.test(m.chipFlags?.[0] ?? '');
-  const dpcmNote = (ins: FurnaceInstrument | undefined, flat: number): number => {
+  const dpcmNote = (ins: FurnaceInstrument | undefined, flat: number, fxFreq = -1): number => {
     // Furnace DivInstrumentAmiga defaults to initSample 0 (instrument.h:607); nes.cpp:538-540 pitch = note & 15.
     let sample = ins?.amiga?.initSample ?? 0;
     let pitch = flat & 15;
@@ -827,15 +917,25 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
       pitch = lastDpcmPitch;
       if (nm.delta >= 0 && nm.delta <= 63) delta = nm.delta;
     }
+    // Furnace 0.6.8.3 (the reference) plays a non-NES, non-Amiga (e.g. STD) instrument through the legacy sample-bank path:
+    // sample = 12*sampleBank + note%12, $4010 = calcDPCMRate(sample rate), no note pitch. Measured: C-0 and C-4 on a 16000 Hz
+    // sample both write rate 12 (nes_feature_test VGM); B-7 picks sample 11 (absent) and only stops the channel.
+    // shortcut: sampleBank is taken as 0 (bank-select effect not tracked); track it if a song switches banks.
+    const legacyBank = !!ins && ins.type !== 34 && ins.type !== 4;
+    if (legacyBank) sample = ((flat % 12) + 12) % 12;
     if (sample < 0 || !m.samples[sample]) { lossy.add('DPCM note without a sample'); return -1; }
     if (!ins || ins.type === 34) pcmMode = false;
     else if (pcmMode) lossy.add('DPCM channel in Furnace PCM mode ($4011 stream) played as 1-bit DPCM');
-    // nes.cpp:425-456: a non-NES-type (Amiga/sample) instrument writes calcDPCMRate(min(sample rate at the note, 48000)) to $4010.
+    // nes.cpp:425-456: an Amiga-type instrument writes calcDPCMRate(min(sample rate at the note, 48000)) to $4010.
     if (ins && ins.type !== 34) {
-      const hz = Math.min(48000, (m.samples[sample].c4Rate || 0) * 2 ** ((flat - 48) / 12));
+      const c4 = m.samples[sample].c4Rate || 0;
+      const hz = legacyBank ? c4 : Math.min(48000, c4 * 2 ** ((flat - 48) / 12));
       const T = [4450, 5000, 5400, 5900, 6650, 7450, 8100, 8800, 10200, 11700, 13300, 15900, 18900, 23500, 29000];
       const b = T.findIndex((t) => hz < t);
       pitch = b < 0 ? 15 : b;
+      // nes.cpp DIV_CMD_SAMPLE_FREQ: 20xx on the note's row (effects run before the note) sets nextDPCMFreq, which the
+      // key-on writes to $4010 instead of calcDPCMRate; one row only (cleared at tick end). An NES-type note overrides it.
+      if (fxFreq >= 0) pitch = fxFreq;
     }
     const key = `${sample}_${pitch}_${delta}`;
     if (!dpcmMap.has(key)) {
@@ -872,7 +972,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     const out: number[] = [];
     const fx: Array<[number, number]> = [];
     // 2A03 hardware volume state (nes.cpp): 15xx envMode, 16xx length index, volume column = envelope period in envelope modes.
-    let envMode = 3, lenIdx = 0x1f, furVol = 15, hwVol = false, baked = false, lastSpd = -1;
+    let envMode = 3, lenIdx = 0x1f, furVol = 15, furRaw = volMax(ch), baked = false, lastSpd = -1;
     let bake: { vol: number; vals: number[]; held: boolean; loop: number; release: number; frame: number } | null = null; // the baked note's channel volume and volume macro frames
     let slideOps: number[] = [];
     let slVol = volMax(ch), slStep = 0, slFrame = 0; // Furnace channel volume under a running 0Axy (volume units), its step per tick
@@ -886,31 +986,59 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     // resetArpPhaseOnNewNote / rowResetsArpPos (playback.cpp), so a new note under a running arp keeps the phase.
     // shortcut: assumes arpSpeed 1 (E0xx unsupported) and ignores the portaSpeed pause; upgrade when a song needs it.
     let arpPos = 0, arpFrame = 0;
-    let curInsIdx = -1, curNote = 0, vibXY = 0, vibOn = -1, slideEnv = -1, envCarry = 0, ovr: { vals: number[]; loop: number; rel: boolean; at: number } | null = null, arpXY = 0, arpOn = -1, keyOff = false, noteArp: number[] | null = null, insArp: { vals: number[]; loop: number } | null = null, fineRaw = 128, fineSent = 0;
+    const slideCont = new Map<number, number>(); // row index -> next envelope of a slide longer than one envelope
+    let curInsIdx = -1, curNote = 0, vibXY = 0, vibOn = -1, slideEnv = -1, envCarry = 0, ovr: { vals: number[]; loop: number; rel: boolean; at: number } | null = null, arpXY = 0, arpOn = -1, keyOff = false, noteArp: number[] | null = null, insArp: { vals: number[]; loop: number } | null = null, insArpAt = 0, fineRaw = 128, fineSent = 0;
     // Furnace 01xx/02xx is channel state (playback.cpp portaSpeed): it keeps sliding every new note until x00, another
     // slide effect, or the slide reaching its target (note 0 / 179, targetResetsSlides).
     let heldSlide: [number, number] | null = null;
+    let fdsGain = 0; // FDS mod sweep gain left by the last instrument with mod depth > 0 (see the note row)
     const efx: Array<[number, number]> = [];
     // VRC6 pulses and the 5B tones share the 2A03 pulse period (divider 16); the VRC6 saw (14) keeps no vibrato or slides
-    const tonal = ch < 3 || (!vrc7 && !n163 && (ch === 5 || ch === 6)) || (s5b && ch === 7); // VRC7 F-numbers / N163 frequencies are not 2A03 periods: no slide / vibrato math
+    const tonal = ch < 3 || (!vrc7 && !n163 && !fds && (ch === 5 || ch === 6)) || (s5b && ch === 7); // VRC7 F-numbers / N163 frequencies are not 2A03 periods: no slide / vibrato math
+    // The FDS wave channel takes 04xy vibrato as a pitch envelope in frequency units (fdsPitchOffset); its slides and fine pitch are not converted yet.
+    const vibCh = tonal || (fds && ch === 5);
     // tk: the Furnace engine tick that runs the row. Under a virtual tempo N/D the row counter steps N/D times per tick
     // (playback.cpp tempoAccum), so the row runs on the first tick whose count passes its start: ceil(t / perTick + D / N) - 1,
     // not round(t) (Bop pulse1 order 1 rows 64 -> 72 are 34 ticks apart, round(t) says 35). Per-tick state (vibratoPos) counts tk.
     const rowTick = (t: number, o: number, r: number): number => Math.ceil(t / perTick + rowVt[o][r][1] / rowVt[o][r][0] - 1e-9) - 1;
     const seq: Array<{ cell?: FurnacePatternCell; frame: number; t: number; tk: number }> = [];
-    for (let o = 0; o < endOrder; o++) for (let r = 0; r < orderLen[o]; r++) seq.push({ cell: cellAt(ch, o, r), frame: rowFrame[o][r], t: rowFrameT[o][r], tk: rowTick(rowFrameT[o][r], o, r) });
+    for (let o = 0; o < endOrder; o++) for (let r = 0; r < orderLen[o]; r++) seq.push({ cell: cellAt(ch, o, r), frame: rowFrameAt(rowFrameT[o][r], halfDown), t: rowFrameT[o][r], tk: rowTick(rowFrameT[o][r], o, r) });
     // The loop pass (orders loopOrder..end again, after the song end): rows played with the end-of-song state.
     const n1 = seq.length, loopRi = orderLen.slice(0, loopOrder).reduce((a, b) => a + b, 0);
-    for (let o = loopOrder; o < endOrder; o++) for (let r = 0; r < orderLen[o]; r++) { const t = rowFrameT[o][r] + songEndT - rowFrameT[loopOrder][0]; seq.push({ cell: cellAt(ch, o, r), frame: Math.round(t), t, tk: rowTick(t, o, r) }); }
+    for (let o = loopOrder; o < endOrder; o++) for (let r = 0; r < orderLen[o]; r++) { const t = rowFrameT[o][r] + songEndT - rowFrameT[loopOrder][0]; seq.push({ cell: cellAt(ch, o, r), frame: rowFrameAt(t, halfDown), t, tk: rowTick(t, o, r) }); }
     /** End of the pass row i belongs to: look-aheads stop there, as the first pass always did. */
     const lim = (i: number): number => (i < n1 ? n1 : seq.length);
     /** Frames until the next note or slide effect on this channel (how long a slide runs). */
-    const span = (i: number): number => {
+    const span = (i: number): number => Math.min(240, slideFrames(i));
+    /** Frames until the next note or slide effect on this channel, uncapped; Infinity when none follows in this pass. */
+    const slideFrames = (i: number): number => {
       for (let j = i + 1; j < lim(i); j++) {
         const c = seq[j].cell;
-        if (c && (convertFurnaceNoteValue(c) >= 0 || c.effects.some((e) => SLIDE_FX.has(e.type)))) return Math.min(240, seq[j].frame - seq[i].frame);
+        if (c && (convertFurnaceNoteValue(c) >= 0 || c.effects.some((e) => SLIDE_FX.has(e.type)))) return seq[j].frame - seq[i].frame;
       }
-      return 240;
+      return Infinity;
+    };
+    /** Bytes of a relative pitch envelope (lead byte, one byte per step or 3 for a wide one, held 192, end 0 + loop pointer). */
+    const relEnvBytes = (d: number[]): number => 4 + d.reduce((a, v) => a + (clampEnv(v) === v ? 1 : 3), 0);
+    /**
+     * Cut a slide's relative pitch steps (frame 0 = row i) at later row frames into envelopes of at most 250 bytes (the
+     * engine indexes an envelope with an 8-bit pointer). Null when a piece does not fit or an ED delay shifts the frames.
+     */
+    const splitSlideEnv = (d: number[], i: number, delay: number): Array<{ ri: number; d: number[] }> | null => {
+      if (relEnvBytes(d) <= 250) return [{ ri: i, d }];
+      if (delay > 0) return null;
+      const out: Array<{ ri: number; d: number[] }> = [];
+      let at = 0, atRi = i, cut = -1, cutRi = -1;
+      for (let j = i + 1; j <= lim(i); j++) {
+        const fo = j < lim(i) ? Math.min(d.length, seq[j].frame - seq[i].frame) : d.length;
+        if (fo <= at) continue;
+        if (relEnvBytes(d.slice(at, fo)) <= 250) { cut = fo; cutRi = j; if (fo >= d.length) break; continue; }
+        if (cut <= at) return null;
+        out.push({ ri: atRi, d: d.slice(at, cut) }); at = cut; atRi = cutRi; j = cutRi;
+        if (cut >= d.length) break;
+      }
+      if (at < d.length) { if (cut < d.length || relEnvBytes(d.slice(at)) > 250) return null; out.push({ ri: atRi, d: d.slice(at) }); }
+      return out;
     };
     /** Frames until the next row that rebuilds the vibrato envelope (a note or a 04xy other than `xy`), capped at 240. */
     const vibSpan = (i: number, xy: number): number => {
@@ -936,11 +1064,11 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     const snap = (): string => {
       const notePorta = (c: FurnacePatternCell): boolean => isNote(c) && hasFx(c, 0x03);
       // curNote: the slide/fine/vibrato source on rows without a note, and the 03xx porta start; a plain note replaces it.
-      const noteLive = tonal && liveAfter(ri, (c) => notePorta(c) || (!isNote(c) && hasFx(c, 0x00, 0x04, 0xe5, ...SLIDE_FX)), (c) => isNote(c) && !notePorta(c));
+      const noteLive = vibCh && liveAfter(ri, (c) => notePorta(c) || (!isNote(c) && hasFx(c, 0x00, 0x04, 0xe5, ...SLIDE_FX)), (c) => isNote(c) && !notePorta(c));
       // curIns: read by notes and by 00xy/04xy rebuilds (pitch macro); an instrument column replaces it first.
       const insLive = liveAfter(ri, (c) => isNote(c) || hasFx(c, 0x00, 0x04), (c) => c.instrument >= 0);
       // vibratoPos: read by every vibrato rebuild; a note zeroes it (not under continuousVibrato or a keyed-on 03xx).
-      const vibLive = tonal && liveAfter(ri, (c) => notePorta(c) || hasFx(c, 0x00, 0x04) || (isNote(c) && !!m.compatFlags?.continuousVibrato), (c) => isNote(c) && !notePorta(c) && !m.compatFlags?.continuousVibrato);
+      const vibLive = vibCh && liveAfter(ri, (c) => notePorta(c) || hasFx(c, 0x00, 0x04) || (isNote(c) && !!m.compatFlags?.continuousVibrato), (c) => isNote(c) && !notePorta(c) && !m.compatFlags?.continuousVibrato);
       // keyOff: a later note clears a running 00xy after a note off; a note off sets it again, a note with no arp running clears it.
       const offLive = noteLive || liveAfter(ri, (c) => (hasFx(c, 0x00) && !isNote(c)) || (isNote(c) && arpXY !== 0), (c) => { const v = convertFurnaceNoteValue(c); return v === 253 || v === 254 || (isNote(c) && arpXY === 0); });
       // slVol: the 0Axy slide's start volume; a volume column replaces it first.
@@ -949,8 +1077,8 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
       const furLive = liveAfter(ri, isNote, (c) => c.volume >= 0);
       // bake/baked: read by a volume column on a row with no note; a note re-bakes first.
       const bakeLive = liveAfter(ri, (c) => c.volume >= 0, (c) => isNote(c));
-      return JSON.stringify([envMode, lenIdx, furLive ? furVol : null, hwVol, ch === 0 && !spdOut ? lastSpd : null,
-        !bakeLive ? null : !hwVol && baked && bake ? [bake.vol, bake.vals, bake.held, Math.min(seq[ri].frame - bake.frame, bake.vals.length - 1)] : !hwVol && baked,
+      return JSON.stringify([envMode, lenIdx, furLive ? furRaw : null, ch === 0 && !spdOut ? lastSpd : null,
+        !bakeLive ? null : baked && bake ? [bake.vol, bake.vals, bake.held, Math.min(seq[ri].frame - bake.frame, bake.vals.length - 1)] : baked,
         slideOps, slLive ? slVol : null, slideOps.length ? slStep : null, lastIns, lastVol, empty,
         vibLive ? [vibPos, (vibXY & 15) > 0 ? seq[ri].tk - vibFrame : 0] : null, insLive ? curInsIdx : null, noteLive ? curNote : null,
         // slideEnv / envCarry stay out of this state: with them in, turtle_byte pulse2 instrument-9 arpeggios played a frame off (637, 9231).
@@ -1024,16 +1152,19 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
           // The loop target is entered again with the end-of-song state: its effects are sent there even when they match the first pass.
           const atLoop = o === loopOrder && r === 0;
           if (atLoop) { fineSent = NaN; vibOn = -2; arpOn = -2; fsDuty = -1; } // -2 / -1: override state unknown, sent either way (the loop pass enters with the duty the song end left)
-          let fxChanged = false, fineHere = false, slideFx = 0, slideVal = 0, volSlide: number | null = null, cutTicks = 0;
+          let lenHere = false, fxChanged = false, fineHere = false, slideFx = 0, slideVal = 0, volSlide: number | null = null, cutTicks = 0;
+          const envMode0 = envMode;
+          let hwHere = false;
           for (const e of cell.effects) {
             if (e.type < 0) continue;
             const t = e.type, v = Math.max(0, e.value); // an effect with no value byte plays as xx = 00 (Furnace playback.cpp)
             if (speedFx.has(t)) continue; // speed rows are written per row on channel 0 from rowSpeed
-            else if ((t === 0x15 || t === 0x16) && ch < DPCM_CH && ch !== 2) { if (t === 0x15) envMode = v & 3; else lenIdx = v & 0x1f; }
+            else if ((t === 0x15 || t === 0x16) && ch < DPCM_CH && ch !== 2) { hwHere = true; if (t === 0x15) envMode = v & 3; else { lenIdx = v & 0x1f; lenHere = true; } }
             else if (t === 0x12 && ((ch < DPCM_CH && ch !== 2) || (mmc5 && ch >= 5))) { ops.push(0x4f, v & 3); furDuty = fsDuty = v & 3; dutyMac = null; }
             else if (t === 0x0b || t === 0x0d || t === 0xfd || t === 0xfe) continue; // global, handled (or reported) in the row scans
+            else if (t === 0x20 && ch === DPCM_CH && convertFurnaceNoteValue(cell) >= 0 && convertFurnaceNoteValue(cell) < 253) continue; // 20xx with a note: rate of that note (dpcmNote)
             else if (t === 0x00 && ch !== DPCM_CH) { if (v !== arpXY || atLoop) fxChanged = true; arpXY = v; }
-            else if (t === 0x04 && tonal) { if (v !== vibXY || atLoop) fxChanged = true; vibXY = v; }
+            else if (t === 0x04 && vibCh) { if (v !== vibXY || atLoop) fxChanged = true; vibXY = v; }
             else if (SLIDE_FX.has(t) && tonal) { slideFx = t; slideVal = v; }
             else if (t === 0xe5 && tonal) { fineRaw = v; fineHere = true; }
             // volSlide = Furnace chan.volSpeed (1/256 volume per tick, playback.cpp): 0Axy y wins over x; F3xx / F4xx are 64 times finer.
@@ -1060,14 +1191,28 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             hasNotes = true;
             if (first < 0) { first = nv; firstFrame = seq[ri].frame; }
             if (ch === DPCM_CH) {
-              const b = dpcmNote(curIns, nv);
+              const fx20 = cell.effects.find((e) => e.type === 0x20);
+              const b = dpcmNote(curIns, nv, fx20 ? Math.max(0, fx20.value) & 15 : -1);
               rowByte = b > 0 ? [b] : null;
             } else {
-              n = ch === NOISE_CH ? noiseNote(nv, properNoise) : nv - NOTE_OFFSET;
+              n = ch === NOISE_CH ? noiseNote(nv, properNoise) : nv - NOTE_OFFSET + (fds && ch === 5 ? FDS_NOTE_SHIFT : 0);
+              if (fds && ch === 5 && n > FDS_TOP_NOTE && n <= 96) lossy.add('FDS note above the 12-bit period range (table index 93)');
               if (n < 1 || n > 96) { lossy.add('note outside FamiStudio range C-1..B-8 (clamped)'); n = Math.max(1, Math.min(96, n)); }
+              // fds.cpp:252-255 writes $4084 = (depth ? 0x80 : 0) | 0x40 | depth: depth 0 keeps the sweep gain the last deeper
+              // instrument set (puNES core, default fdsCore 0, never clocks envelopes: no $408A write) and the mod unit runs on
+              // speed; the player halts the mod at depth 0, so hand it the held gain with the 0x58 depth override (kept on attack).
+              // shortcut: NSFPlay core (fdsCore 1) ramps the gain to 32 instead; exported as the puNES result.
+              if (fds && ch === 5 && curIns?.fds) {
+                const fm = curIns.fds;
+                if (fm.modDepth & 63) fdsGain = fm.modDepth & 63;
+                else if (fdsGain && fm.modSpeed & 0xfff) ops.push(0x58, fdsGain);
+              }
               rowByte = n >= 13 && n <= 75 ? [n - 12] : [0x40, n];
             }
           }
+          // 15xx/16xx: opcode $5f (engine DEViLBOX patch) sets the channel's envMode (bits 4-5 of $4000/$400C) and length index
+          // (bits 3-7 of $4003/$400F). Force bit = nes.cpp: 16xx sets prevFreq=-1 (:720), noise 15xx sets freqChanged (:709).
+          if (hwHere) ops.push(0x5f, (envMode << 4) | (lenHere || (ch === NOISE_CH && envMode !== envMode0) ? 1 : 0), lenIdx << 3);
           if (slideFx) heldSlide = (slideFx === 0x01 || slideFx === 0x02) && slideVal > 0 ? [slideFx, slideVal] : null;
           else if (n > 0 && heldSlide && withHeld) [slideFx, slideVal] = heldSlide;
           const src = n > 0 ? n : curNote;
@@ -1103,7 +1248,9 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             noteArp = !arpMac || (!fixed && !outside && ch !== NOISE_CH && !phaseDiffers) ? null
               : macroEnvelope(arpMac, 'arp', lossy, ch === NOISE_CH ? (v) => noiseNote(target(v), properNoise) - n : inTable, macroRate, m.version, arpPh);
             // The steps the driver plays: the override above (phase 0), else the instrument copy at this note's start phase.
-            insArp = arpMac && tonal ? macroFrames(arpMac, 'arp', new Lossy(), inTable, macroRate, m.version, noteArp ? 0 : arpPh) : null;
+            // FDS too: the driver applies the arp to the note index before the FDS table, so vibrato offsets follow it.
+            insArp = arpMac && vibCh ? macroFrames(arpMac, 'arp', new Lossy(), inTable, macroRate, m.version, noteArp ? 0 : arpPh) : null;
+            insArpAt = seq[ri].frame + (delay > 0 ? Math.round(delay * perTick) : 0);
           }
           // 00xy arp frames. Frame-exact: frame f plays step floor(f * ticksPerFrame) % 3, looped over the shortest frame count
           // that holds a whole number of 3-tick cycles (45 frames at 56 Hz); a rounded per-tick frame count drifts a step per cycle.
@@ -1124,7 +1271,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
           // The driver agrees: a 0x43 no-attack note leaves the pitch envelope running (only an attack or 0x49 restarts it).
           if (n > 0 && m.compatFlags?.resetArpPhaseOnNewNote) arpPos = 0;
           if (n > 0 && !m.compatFlags?.continuousVibrato && !(keyOnBefore && slideFx === 0x03 && slideVal > 0)) vibPos = 0;
-          if (tonal && (fxChanged || n > 0)) {
+          if (vibCh && (fxChanged || n > 0)) {
             // Speed is exact (a snapped speed changes the vibrato rate audibly); identical rounded envelopes share one id.
             const x = vibXY >> 4, y = vibXY & 15;
             let pid = -1, vib: number[] | null = null, vibU: number[] = [], vibLen1 = 0, pidEnv: { v: { vals: number[]; loop: number; rel: boolean } | null } = { v: null }; // holder: set inside pitchPid, so TS must not narrow it to null
@@ -1160,26 +1307,34 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
               // Under an arpeggio (00xy, or the instrument's arp macro) the pitch offset is added to the arp note the driver plays
               // that frame, and a period offset scales with the note: take each frame's offset against its own arp note.
               const arpV = arpXY !== 0 ? [0, arpXY >> 4, arpXY & 15] : null;
-              const arpAt = (i: number): number => {
-                if (arpV) return arpV[tickAtFrame(i, macroRate, rowPh) % 3];
+              // Without a note (a 04xy change) the arp envelope runs on from the note attack; the vibrato restarts here.
+              const arpOff = n > 0 ? 0 : seq[ri].frame + (delay > 0 ? Math.round(delay * perTick) : 0) - insArpAt;
+              const arpAt = (i0: number): number => {
+                if (arpV) return arpV[tickAtFrame(i0, macroRate, rowPh) % 3];
+                const i = i0 + arpOff;
                 if (!insArp || !insArp.vals.length) return 0;
                 const a = insArp, L = a.vals.length;
                 return a.vals[i < L ? i : a.loop >= 0 ? a.loop + ((i - a.loop) % (L - a.loop)) : L - 1];
               };
               vib = Array.from({ length: len }, (_, i) => {
-                const kn = n > 0 || arpV ? Math.max(1, Math.min(96, (src || 46) + arpAt(i))) : (src || 46);
+                const kn = n > 0 || arpV || insArp ? Math.max(1, Math.min(96, (src || 46) + arpAt(i))) : (src || 46);
                 const P = pulsePeriod(kn), X = pulsePeriodRaw(kn);
                 const phase = vibPos + x * (tickAtFrame(i, macroRate, rowPh) + 1);
+                // shortcut: FDS takes the linear-pitch formula even when the song has linear pitch off; upgrade if such a song shows up.
+                if (!tonal) { vibU[i] = vibUnits(y, phase); return fdsPitchOffset(kn, vibU[i], m.tuning || 440); }
                 if (!linear) return Math.round(-amp * Math.sin(2 * Math.PI * phase / 64));
-                // Furnace: vibTable = (short)(127 sin) truncates; pitch = ((depth * vibTable * vibratoFine(15)) >> 4) / 15, C division truncates.
-                const u = Math.trunc(((y * Math.trunc(127 * Math.sin(2 * Math.PI * (phase & 63) / 64)) * 15) >> 4) / 15);
+                const u = vibUnits(y, phase);
                 vibU[i] = u;
                 return rnd(X * 2 ** (-(u + fp) / 1536)) - 1 - P - F;
               });
               vibLen1 = len1;
-              pid = pitchPid(vib, 0);
+              // Deep FDS vibrato on high notes passes the absolute envelope's +-63: send per-frame deltas (relative steps go wide).
+              const deep = !tonal && vib.some((v) => Math.abs(v) > 63);
+              const mg = deep ? mergeVibratoPitch(vib, { vals: [0], loop: -1, relative: false }, lossy, vib.slice(0, len1)) : null;
+              pid = mg ? pitchPid(mg.deltas, mg.loop, true) : pitchPid(vib, 0);
             }
-            if (linear) {
+            if (!tonal && vib && curIns?.macros.some((mc) => mc.code === MACRO_PITCH && mc.length > 0)) lossy.add('FDS vibrato replaces the instrument pitch macro');
+            if (linear && tonal) {
               const pm = curIns?.macros.find((mc) => mc.code === MACRO_PITCH && mc.length > 0);
               if (pm) {
                 const P = pulsePeriod(src || 46), X = pulsePeriodRaw(src || 46), fp = fineRaw - 128;
@@ -1258,7 +1413,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             // restart on the note attack, and a 00xy change restarts both with 0x4b + 0x49).
             // shortcut: under vibrato the arp steps keep the base note's offset (a pitch macro merges above), upgrade if a song shows it.
             const fp = fineRaw - 128;
-            const arpSteps = pid < 0 && linear && fp ? (arpXY !== 0 ? { vals: arp00(), loop: 0 } : n > 0 ? insArp : null) : null;
+            const arpSteps = pid < 0 && linear && tonal && fp ? (arpXY !== 0 ? { vals: arp00(), loop: 0 } : n > 0 ? insArp : null) : null;
             if (arpSteps && arpSteps.vals.some((v) => v !== 0)) {
               const sn = src || 46, fineAt = (k: number): number => rnd(pulsePeriodRaw(k) * 2 ** (-fp / 1536)) - 1 - pulsePeriod(k);
               const F = fineAt(sn), d = arpSteps.vals.map((v) => fineAt(Math.max(1, Math.min(96, sn + v))) - F);
@@ -1277,8 +1432,11 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
               ops.push(0x4a); vibOn = -1; lastIns = -1;
             }
           }
-          if (ch !== DPCM_CH && (fxChanged || n > 0)) {
-            const env = arpXY !== 0 ? encodeEnvelope(arp00(), 0, -1, 'arp') : noteArp;
+          // Furnace's 01/02 set inPorta, and nes.cpp skips the instrument arp macro while it is set; the engine's instrument
+          // arp keeps running, so hold a flat arp override until the next note (Rise order 35 row 48 pulse1 sounded an octave up).
+          const porta = arpXY === 0 && !!insArp && cell.effects.some((e) => (e.type === 0x01 || e.type === 0x02) && e.value > 0);
+          if (ch !== DPCM_CH && (fxChanged || n > 0 || porta)) {
+            const env = arpXY !== 0 ? encodeEnvelope(arp00(), 0, -1, 'arp') : porta ? encodeEnvelope([0], 0, -1, 'arp') : noteArp;
             if (env) { const id = envId(env); if (arpOn !== id) ops.push(0x4b, { env: id }); arpOn = id; }
             else if (arpOn !== -1) { ops.push(0x4c); arpOn = -1; lastIns = -1; }
           }
@@ -1286,7 +1444,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
           if (withCuts && cutTicks > 0 && ri + 1 < lim(ri) && cutTicks * perTick < seq[ri + 1].frame - seq[ri].frame) ops.push(0x48, Math.min(255, Math.round(cutTicks * perTick)));
           if (cell.volume >= 0) {
             if (ch === DPCM_CH) lossy.add('volume column on DPCM');
-            else { slVol = cell.volume; furVol = Math.min(15, volMax(ch) > 15 ? Math.round(cell.volume / 4) : cell.volume); /* VRC6 saw volume is 0-63 */ if (!hwVol && baked && n === 0 && bake) {
+            else { slVol = cell.volume; furRaw = cell.volume; furVol = Math.min(15, volMax(ch) > 15 ? Math.round(cell.volume / (volMax(ch) === 63 ? 4 : 2)) : cell.volume); /* VRC6 saw volume is 0-63, FDS 0-32 */ if (baked && n === 0 && bake) {
               // The envelope holds bake x macro; Furnace now plays v x macro. Send the FamiStudio channel volume c (table =
               // floor(c * e / 15)) with the least error over the macro frames still to play (after a finished macro: v x L only,
               // L = its last value). Matching L alone while the macro runs silenced a decay to 0 (Future_Re-ference pulse 2).
@@ -1295,12 +1453,13 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
               // shortcut: assumes no note-off since the bake, upgrade if a released note takes a volume row.
               const at = seq[ri].frame - bake.frame, vals = bake.vals.length ? bake.vals : [15];
               const rest = bake.loop >= 0 && at >= bake.loop ? vals.slice(bake.loop, bake.release >= 0 ? bake.release : undefined) : vals.slice(Math.min(at, vals.length - 1));
-              const err = (c: number): number => rest.reduce((a, L) => a + Math.abs(Math.floor((c * scaleVol(bake!.vol, L, m.compatFlags)) / 15) - scaleVol(furVol, L, m.compatFlags)), 0);
+              const envAt = (v: number, L: number): number => (fds && ch === 5 ? fdsVol(v, L, m.compatFlags, lossy) : scaleVol(v, L, m.compatFlags)); // FDS: raw 0-32 volumes
+              const err = (c: number): number => rest.reduce((a, L) => a + Math.abs(Math.floor((c * envAt(bake!.vol, L)) / 15) - envAt(fds && ch === 5 ? furRaw : furVol, L)), 0);
               let c = 0;
               for (let k = 1; k <= 15; k++) if (err(k) < err(c)) c = k;
               if (bake.held || rest.length > 1 || err(c) > 0) lossy.add('volume column under a running baked volume macro');
               if (c !== lastVol) { ops.push(0x70 | c); lastVol = c; } // lastVol stays under 15, so the next baked note sends 15 again
-            } else if (!hwVol && !(baked && n === 0) && cell.volume !== lastVol) { ops.push(0x70 | furVol); lastVol = cell.volume; } }
+            } else if (!(baked && n === 0) && cell.volume !== lastVol) { ops.push(0x70 | furVol); lastVol = cell.volume; } }
           }
           if (volSlide !== null) {
             // Furnace keeps the slide running across rows until 0A00; FamiStudio's slide stops on a volume set, so it is re-sent after each one.
@@ -1312,17 +1471,15 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             lastVol = -1;
           }
           if (n > 0) {
-            // Envelope / length-counter modes have no FamiStudio equivalent: play them through a derived instrument whose
-            // volume envelope is the APU output frame by frame (hwVolumeEnvelope), with the channel volume at 15.
-            hwVol = ch !== 2 && ch < DPCM_CH && envMode !== 3;
             const idx = curInsIdx >= 0 ? curInsIdx : 0;
             const volMac = curIns?.macros.some((x) => x.code === MACRO_VOL && x.length > 0);
             // A running 0Axy changes the channel volume every tick, so it cannot be baked into the envelope: FamiStudio slides it instead.
-            baked = !hwVol && ch !== DPCM_CH && ch !== 2 && !!volMac && furVol < 15 && !slideOps.length;
-            const key0 = (hwVol ? idx + 65536 * (1 + (envMode | (furVol << 2) | (lenIdx << 6))) : idx) + (baked ? KEY_BAKE * (1 + furVol) : 0);
+            baked = ch !== DPCM_CH && ch !== 2 && !!volMac && (fds && ch === 5 ? furRaw < 32 : furVol < 15) && !slideOps.length;
+            if (fds && ch === 5 && !volMac && (furRaw > 30 || furRaw & 1)) lossy.add(FDS_VOL_LOSSY); // fds.cpp default channel volume 32: the player tops out at 15 * 2
+            const key0 = idx + (baked ? KEY_BAKE * (1 + (fds && ch === 5 ? furRaw : furVol)) : 0); // FDS: raw 0-32, scaled once in the 32 domain
             // The loop pass gets phase copies like the first pass; it rejoins first-pass bytes only when the loop shifts the song tick phase by a whole frame (else the replay plays first-pass phases).
             const key = pass2 ? phaseKey(key0, idx, (seq[ri].t + delay * perTick) - Math.round(seq[ri].t + delay * perTick)) : phaseKey(key0, idx, seq[ri].t + delay * perTick - seq[ri].frame - Math.round(delay * perTick));
-            if (baked) { const f = macroFrames(curIns!.macros.find((x) => x.code === MACRO_VOL && x.length > 0)!, 'vol', lossy, undefined, macroRate, m.version, keyPhase(key)); bake = { vol: furVol, vals: f.vals, held: f.loop >= 0 || f.release >= 0, loop: f.loop, release: f.release, frame: seq[ri].frame }; }
+            if (baked) { const f = macroFrames(curIns!.macros.find((x) => x.code === MACRO_VOL && x.length > 0)!, 'vol', lossy, fds && ch === 5 ? undefined : volUnits(volMax(ch)), macroRate, m.version, keyPhase(key)); bake = { vol: fds && ch === 5 ? furRaw : furVol, vals: f.vals, held: f.loop >= 0 || f.release >= 0, loop: f.loop, release: f.release, frame: seq[ri].frame }; }
             if (key !== lastIns) { insOps.push(0x80 | ((expTable && ch >= CHANNELS ? expInsNo(key) : insNo(key)) << 1)); lastIns = key; }
             if ((ch < DPCM_CH && ch !== 2) || (mmc5 && ch >= 5)) {
               const dm = curIns?.macros.find((x) => x.code === MACRO_DUTY && x.length > 0);
@@ -1335,8 +1492,8 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
               if (dm) { const f = macroFrames(dm, 'duty', lossy); dutyMac = { vals: f.vals, loop: f.loop, t: seq[ri].t }; }
               else { dutyMac = null; if (furDuty !== fsDuty) { ops.push(0x4f, furDuty); fsDuty = furDuty; } }
             }
-            const fsVol = hwVol || baked ? 15 : furVol;
-            if (hwVol || baked ? lastVol !== 15 : lastVol !== -1 && lastVol !== furVol) { ops.push(0x70 | fsVol); lastVol = fsVol; }
+            const fsVol = baked ? 15 : furVol;
+            if (baked ? lastVol !== 15 : lastVol !== -1 && lastVol !== furVol) { ops.push(0x70 | fsVol); lastVol = fsVol; }
           }
           if (volSlide === null && slideOps.length && (cell.volume >= 0 || n > 0)) { ops.push(...slideOps); lastVol = -1; }
           // Slides: 0x50 step,from,to replaces the note byte (it attacks the note); 0x43 first keeps a held note from retriggering.
@@ -1406,12 +1563,20 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             else if (vibOn === -1 && ovr) envCarry = overrideValue(ovr, seq[ri].frame + (delay > 0 ? Math.round(delay * perTick) : 0) - ovr.at - 1);
             // The envelope path plays the start note; a 00xy / 04xy / E5xx before the next note replaces the envelope with an
             // override that rides on that start note (Famitune1 triangle frame 1260: vibrato around 39, Furnace around 35).
+            // An override after the slide has stopped (a later 01/02/03 row ends it, the envelope holds its last offset) still
+            // rides on the start note, but the slide itself plays exact: take the envelope and mark only the override's span
+            // lossy (Rise pulse2 order 36 row 5: 0204 then 0200, 0444 27 frames before the next note).
+            let lateOvr = -1;
             const playsOut = (): boolean => {
+              lateOvr = -1;
               for (let j = ri + 1; j < lim(ri); j++) {
                 const c = seq[j].cell;
                 if (!c) continue;
                 if (convertFurnaceNoteValue(c) > 0) return true;
-                if (c.effects.some((e) => e.type === 0x00 || e.type === 0x04 || e.type === 0xe5)) return false;
+                if (c.effects.some((e) => e.type === 0x00 || e.type === 0x04 || e.type === 0xe5)) {
+                  if (seq[j].frame - seq[ri].frame < slideFrames(ri)) return false;
+                  lateOvr = j; return true;
+                }
               }
               return true;
             };
@@ -1421,29 +1586,46 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             if (curveMiss && (n > 0 || noAttack) && (vibOn === -1 || vibOn === slideEnv) && playsOut()) {
               const rowPh = seq[ri].t - seq[ri].frame, raw = pulsePeriodRaw(from), base = pFrom(from) + (fineSent || 0), d: number[] = [];
               const start = envCarry;
-              // span 240 = no next note or slide in sight: the envelope must reach the target (it then holds), else it
-              // would freeze mid-slide; stop it there, the held last offset covers the rest.
-              const open = span(ri) >= 240;
-              let prev = envCarry, u = 0;
-              for (let f = 0; f < Math.max(1, span(ri)); f++) {
+              // No next note or slide in this pass: the envelope must reach the target (it then holds), else it would freeze
+              // mid-slide; stop it there, the held last offset covers the rest. A slide longer than one envelope (the engine's
+              // pointer is 8-bit) runs on in chained envelopes, cut below (Rise order 35 row 48: 02 04 for 496 frames).
+              const full = slideFrames(ri), open = full === Infinity;
+              let prev = envCarry, u = 0, clamped = false;
+              for (let f = 0; f < Math.max(1, open ? seq[lim(ri) - 1].frame - seq[ri].frame + 1 : full); f++) {
                 u = Math.min(totalUnits, units * (tickAtFrame(f, macroRate, rowPh) + 1));
                 const o = roundOnClock(raw * 2 ** (-((to > from ? u : -u) + fineRaw - 128) / 1536), clock) - 1 - base;
-                if (base + o < 1 || base + o > 2047) { d.length = 0; break; } // steps past +-63 go out wide (encodeEnvelope)
-                d.push(o - prev); prev = o;
+                // Furnace clamps the period to 0..2047 (nes.cpp) and holds it there; the envelope ends on the clamped offset and
+                // its held last value plays the rest (Rise triangle frame 1152: 02xx 241 -> 2047; dropping the envelope here
+                // played a 0x50 slide, +64 per frame). Steps past +-63 go out wide (encodeEnvelope).
+                const oc = Math.max(-base, Math.min(2047 - base, o));
+                d.push(oc - prev); prev = oc;
+                if (oc !== o) { clamped = true; break; }
                 if (open && u >= totalUnits) break;
               }
-              if (open && u < totalUnits) d.length = 0;
-              if (d.length) {
-                slideEnv = envId(encodeEnvelope(d, -1, -1, 'pitch', true));
+              if (open && u < totalUnits && !clamped) d.length = 0;
+              while (d.length > 1 && d[d.length - 1] === 0) d.pop(); // the relative envelope holds its last offset
+              // Split at row boundaries into envelopes that fit the 8-bit pointer; a 0x49 on a no-note row keeps the running
+              // offset (only an attack zeroes it), so the next envelope continues the slide.
+              const chunks = splitSlideEnv(d, ri, delay);
+              if (!chunks) d.length = 0;
+              if (d.length && chunks) {
+                slideEnv = envId(encodeEnvelope(chunks[0].d, -1, -1, 'pitch', true));
+                for (const c of chunks.slice(1)) slideCont.set(c.ri, envId(encodeEnvelope(c.d, -1, -1, 'pitch', true)));
                 // An EDxx note delay attacks (and restarts the envelope) that many frames late, so only the first span - delay
                 // steps play before the next row (turtle_byte pulse2 frame 403: ED01 left the engine at 216, not the end 242).
-                const played = open ? d.length : Math.max(0, d.length - Math.round(delay * perTick)); // open: trimmed to the target, all steps play
+                const played = open ? d.length : Math.max(0, Math.min(d.length, Math.max(1, full) - Math.round(delay * perTick))); // open: trimmed to the target, all steps play
                 envCarry = start + d.slice(0, played).reduce((a, b) => a + b, 0); // shortcut: assumes the envelope plays out before the next 0x49 / attack
                 ops.push(0x49, { env: slideEnv }); vibOn = slideEnv; ovr = null;
                 if (noAttack) tail.push(0x43);
                 rowByte = from >= 13 && from <= 75 ? [from - 12] : [0x40, from];
                 envTo = to;
                 if (n > 0) hasNotes = true;
+                if (lateOvr >= 0) {
+                  let j = lateOvr + 1;
+                  while (j < lim(ri) && !(seq[j].cell && convertFurnaceNoteValue(seq[j].cell!) >= 0)) j++;
+                  pitchLossy.push({ ch, from: seq[lateOvr].frame, to: j < lim(ri) ? seq[j].frame : seq[lateOvr].frame + 600 });
+                  lossy.add('vibrato / arpeggio after a slide stop rides on the slide start note');
+                }
               }
             }
             if (!envTo && vibOn >= 0 && vibOn === slideEnv) { ops.push(0x4a); vibOn = -1; lastIns = -1; }
@@ -1477,6 +1659,8 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
           }
         }
         if (slide) { tail.push(...(noAttack ? [0x43] : []), 0x50, ...slide); }
+        const cont = slideCont.get(ri);
+        if (cont !== undefined && vibOn === slideEnv && slideEnv >= 0) { tail.push(0x49, { env: cont }); vibOn = slideEnv = cont; }
         const row: Array<number | { env: number }> = [...ops, ...insOps, ...tail];
         if (row.length || rowByte) {
           flush();
@@ -1520,23 +1704,24 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
   // 5B expansion records (famistudio_ca65.s famistudio_set_s5b_instrument): vol, arp, pitch, mixer, noise envelope pointers,
   // envelope shape, auto-period octave, period lo / hi, 2 pad bytes. Shape 0 = no hardware envelope (Furnace's is lossy).
   // N163 records also carry `waves`: envelope-pool ids of the packed wave data, laid out as the record's wave pointer table.
-  const expRecs: Array<{ envs: number[]; tail: number[]; waves?: number[] }> = [];
+  const expRecs: Array<{ envs: number[]; tail: number[]; waves?: number[]; waveAt?: number; mod?: number }> = [];
   const insEntry = (pkey: number, exp: boolean): void => {
     const key = pkey % KEY_PHASE, ph = keyPhase(pkey);
     const bake = Math.floor(key / KEY_BAKE) - 1, rest = key % KEY_BAKE;
-    const fi = rest % 65536, hw = Math.floor(rest / 65536) - 1;
+    const fi = rest % 65536;
     const ins = m.instruments[fi];
     const pick = (code: number): FurnaceMacro | undefined => ins?.macros.find((x) => x.code === code && x.length > 0);
     const slot = (code: number, kind: 'vol' | 'arp' | 'duty' | 'pitch', step?: (v: number) => number): number => {
       const mac = pick(code);
       return envId(mac ? macroEnvelope(mac, kind, lossy, step, macroRate, m.version, ph) : DEFAULT_ENV[kind]);
     };
-    if (hw >= 0 && pick(MACRO_VOL)) lossy.add('volume macro under 15xx hardware envelope (APU envelope played, macro ignored)');
+    const volStep = volUnits(ins?.type === VRC6_SAW_INS ? 63 : fds && exp ? 32 : 15);
     const bakedVol = (): number => {
-      const f = macroFrames(pick(MACRO_VOL)!, 'vol', lossy, undefined, macroRate, m.version, ph);
-      return envId(encodeEnvelope(f.vals.map((v) => scaleVol(bake, v, m.compatFlags)), f.loop, f.release, 'vol'));
+      const fdsBake = fds && exp;
+      const f = macroFrames(pick(MACRO_VOL)!, 'vol', lossy, fdsBake ? undefined : volStep, macroRate, m.version, ph);
+      return envId(encodeEnvelope(f.vals.map((v) => (fdsBake ? fdsVol(bake, v, m.compatFlags, lossy) : scaleVol(bake, v, m.compatFlags))), f.loop, f.release, 'vol'));
     };
-    const vol = hw >= 0 ? envId(hwVolumeEnvelope(hw)) : bake >= 0 ? bakedVol() : slot(MACRO_VOL, 'vol', ins?.type === VRC6_SAW_INS ? (v) => Math.round(v / 4) : undefined);
+    const vol = bake >= 0 ? bakedVol() : slot(MACRO_VOL, 'vol', volStep);
     if (!exp) {
       insEnvs.push([vol, slot(MACRO_ARP, 'arp'), slot(MACRO_DUTY, 'duty'), slot(MACRO_PITCH, 'pitch')]);
       for (const mac of ins?.macros ?? []) if (mac.length > 0 && ![MACRO_VOL, MACRO_ARP, MACRO_DUTY, MACRO_PITCH].includes(mac.code)) lossy.add(`macro code ${mac.code}`);
@@ -1569,12 +1754,46 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     }
     // shortcut: fds records come with their chip pass.
     // Mixer value per frame = register 7 bits of this channel: tone disable (1) | noise disable (8); Furnace wave macro = psgMode.
-    const env = (code: number, map: (v: number) => number, dflt: number[]): number => {
+    const env = (code: number, map: (v: number) => number, dflt: number[], kind: 'duty' | 'wave' = 'duty'): number => {
       const mac = pick(code);
       if (!mac) return envId(dflt);
       const f = macroFrames(mac, 'duty', lossy, undefined, macroRate, m.version, ph);
-      return envId(encodeEnvelope(f.vals.map(map), f.loop, f.release, 'duty'));
+      return envId(encodeEnvelope(f.vals.map(map), f.loop, f.release, kind));
     };
+    if (fds) {
+      // famistudio_set_fds_instrument: vol, arp, pitch, wave-index envelope pointers; (mod depth << 2) | master volume;
+      // pointer to a table of 64-byte wave pointers (indexed by the wave envelope); pointer to the 32-entry mod table
+      // ($4088); mod speed lo, hi; mod delay. Furnace fds.cpp plays every wave macro step (ws.changeWave1, 64 x 0-63).
+      const f = ins?.fds, wmac = pick(MACRO_WAVE);
+      if (f?.initModTableWithFirstWave) lossy.add('FDS mod table from the first wave (instrument mod table used)');
+      // waveSynth.cpp (fds.cpp ws.tick): a wave synth morphs the wave every frame; the player only steps the wave macro.
+      const ws = (ins?.fm as { ws?: FurnaceWaveSynth & { enabled?: boolean } } | undefined)?.ws;
+      const used = wmac ? [...new Set(wmac.data.slice(0, wmac.length))] : [0];
+      const waveBytes = (wi: number): number[] => {
+        const wt = m.wavetables[wi];
+        if (!wt) lossy.add(`FDS wave ${wi} missing (silent)`);
+        return Array.from({ length: 64 }, (_, i) => (!wt || wt.height < 1 || wt.width < 1 ? 0 : Math.max(0, Math.min(63, Math.floor(wt.data[Math.floor(i * wt.width / 64)] * 63 / wt.height)))));
+      };
+      let waveEnv = wmac ? env(MACRO_WAVE, (v) => used.indexOf(v), encodeEnvelope([0], -1, -1, 'wave'), 'wave') : envId(encodeEnvelope([0], -1, -1, 'wave'));
+      let waves = used.map((wi) => envId(waveBytes(wi)));
+      // waveSynth.cpp (fds.cpp ws.tick): the wave synth rewrites the wave every frame; bake each note's frames into the wave envelope (<= 64 waves, clampEnv).
+      if (ws?.enabled) {
+        const wm = wmac ? macroFrames(wmac, 'duty', lossy, undefined, macroRate, m.version, ph) : undefined;
+        const sim = ws.global ? undefined : fdsWaveSynthFrames(ws, waveBytes, wm);
+        const uniq = sim ? [...new Set(sim.frames.map((w) => w.join()))] : [];
+        // shortcut: one synth tick per frame (macroRate 1, tickMult 1); other tick rates stay lossy until a song needs them.
+        if (!sim || sim.loop === undefined || uniq.length > 64 || macroRate !== 1 || (wm?.release ?? -1) >= 0) lossy.add('FDS wave synth (global, endless or over 64 waves: macro waves only)');
+        else {
+          waveEnv = envId(encodeEnvelope(sim.frames.map((w) => uniq.indexOf(w.join())), sim.loop, -1, 'wave'));
+          waves = uniq.map((k) => envId(k.split(',').map(Number)));
+        }
+      }
+      const depth = (f?.modDepth ?? 0) & 63, speed = (f?.modSpeed ?? 0) & 0xfff;
+      const mod = envId(Array.from({ length: 32 }, (_, i) => (f?.modTable[i] ?? 0) & 7)); // fds.cpp: modTable[i] & 7 to $4088
+      expRecs.push({ envs: [vol, slot(MACRO_ARP, 'arp'), slot(MACRO_PITCH, 'pitch'), waveEnv], tail: [depth << 2, 0, 0, 0, 0, speed & 0xff, speed >> 8, 0], waves, waveAt: 9, mod });
+      for (const mac of ins?.macros ?? []) if (mac.length > 0 && ![MACRO_VOL, MACRO_ARP, MACRO_WAVE, MACRO_PITCH].includes(mac.code)) lossy.add(`FDS macro code ${mac.code} (mod depth / speed macros not played)`);
+      return;
+    }
     if (n163) {
       // famistudio_set_n163_instrument / famistudio_update_n163_wave: vol, arp, pitch, wave-index envelope pointers, wave
       // position (samples), wave length (samples), pointer to a table of wave pointers (indexed by the wave envelope), 4 pad.
@@ -1591,7 +1810,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
         if (!wt) lossy.add(`N163 wave ${wi} missing (silent)`);
         return Array.from({ length: len >> 1 }, (_, k) => smp(2 * k) | (smp(2 * k + 1) << 4));
       };
-      const waveEnv = wmac && n?.waveMode ? env(MACRO_WAVE, (v) => used.indexOf(v), encodeEnvelope([0], -1, -1, 'duty')) : envId(encodeEnvelope([0], -1, -1, 'duty'));
+      const waveEnv = wmac && n?.waveMode ? env(MACRO_WAVE, (v) => used.indexOf(v), encodeEnvelope([0], -1, -1, 'wave'), 'wave') : envId(encodeEnvelope([0], -1, -1, 'wave'));
       expRecs.push({ envs: [vol, slot(MACRO_ARP, 'arp'), slot(MACRO_PITCH, 'pitch'), waveEnv], tail: [n?.wavePos ?? 0, len, 0, 0, 0, 0, 0, 0], waves: used.map((wi) => envId(waveBytes(wi))) });
       for (const mac of ins?.macros ?? []) if (mac.length > 0 && ![MACRO_VOL, MACRO_ARP, MACRO_WAVE, MACRO_PITCH].includes(mac.code)) lossy.add(`N163 macro code ${mac.code} (wave position / length macros not played)`);
       return;
@@ -1646,9 +1865,22 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
   let p = envOff;
   for (const e of envs) { envAddr.push(base + p); p += e.length; }
   const waveTbl = expRecs.map((r) => { const at = p; p += (r.waves?.length ?? 0) * 2; return at; }); // N163 wave pointer tables
+  const envEnd = p;
   const streamAddr: number[] = [];
-  for (const st of streams) { streamAddr.push(base + p); p += st.length; }
+  // Banked (player-n163-<n>w): largest streams first, each into the rest of the 8 KB $8000 window, else the first $A000 bank
+  // with room. A stream past 8 KB (or with no bank left) stays in the window, so the music-area size check refuses the song.
+  const chnBank: number[] = streams.map(() => 0xff), bankUse: number[] = [];
+  if (banked) for (const c of streams.map((_, c) => c).sort((x, y) => streams[y].length - streams[x].length)) {
+    const n = streams[c].length;
+    if (p + n <= 0x2000) { streamAddr[c] = base + p; p += n; continue; }
+    let k = bankUse.findIndex((u) => u + n <= 0x2000);
+    if (k < 0 && bankUse.length < N163_STREAM_BANKS && n <= 0x2000) k = bankUse.push(0) - 1;
+    if (k < 0) { streamAddr[c] = base + p; p += n; continue; }
+    chnBank[c] = k; streamAddr[c] = 0xa000 + bankUse[k]; bankUse[k] += n;
+  }
+  else for (const st of streams) { streamAddr.push(base + p); p += st.length; }
   const music = new Uint8Array(p);
+  const banks = bankUse.map((u) => new Uint8Array(u));
   const w16 = (at: number, v: number): void => { music[at] = v & 0xff; music[at + 1] = (v >> 8) & 0xff; };
   music[0] = 1;
   w16(1, base + insOff);
@@ -1669,16 +1901,19 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
   // holds part of the next tick: the player starts the accumulator at 6 x 256 - 256 q + step (6 x 256 when N = D), which
   // puts every row on Furnace's frame. At another tick rate a row's Furnace time falls between 60 Hz frames: a start of
   // 6 x 256 + step / 2 (just under) fires each row on the nearest frame, where 6 x 256 fired it on the next one
-  // (Famitune1, 56 Hz: speeds x 15 make the step whole, so every row sat up to a frame late).
+  // (Famitune1, 56 Hz: speeds x 15 make the step whole, so every row sat up to a frame late). A start of 6 x 256 + step / 2
+  // fires a row that lands exactly half way on the earlier frame: Furnace's sample-quantised tick time sits a hair under the
+  // half (Super cool and awesome samurai, 128 Hz speed 6: row 8 at 22.5 frames, Furnace frame 22, every channel one late).
   // shortcut: N != D off 60 Hz keeps 6 x 256; combine both phases if such a song shows up.
-  const tempoAcc = tempo !== tempoRaw ? 0x600
-    : Math.abs(hz - 60) > 0.5 ? (s.virtualTempo === s.virtualTempoD ? 0x600 + ((stepNtsc - 1) >> 1) : 0x600)
+  const tempoAcc = halfDown ? 0x600 + (stepNtsc >> 1)
+    : tempo !== tempoRaw || Math.abs(hz - 60) > 0.5 ? 0x600
     : 0x600 - 256 * spdMul + stepNtsc;
   insEnvs.forEach((ids, i) => ids.forEach((id, k) => w16(insOff + i * 8 + k * 2, envAddr[id])));
   expRecs.forEach((r, i) => {
     r.envs.forEach((id, k) => w16(expOff + i * 16 + k * 2, envAddr[id]));
     music.set(r.tail, expOff + i * 16 + r.envs.length * 2);
-    if (r.waves) { w16(expOff + i * 16 + 10, base + waveTbl[i]); r.waves.forEach((id, k) => w16(waveTbl[i] + k * 2, envAddr[id])); }
+    if (r.mod !== undefined) w16(expOff + i * 16 + 11, envAddr[r.mod]);
+    if (r.waves) { w16(expOff + i * 16 + (r.waveAt ?? 10), base + waveTbl[i]); r.waves.forEach((id, k) => w16(waveTbl[i] + k * 2, envAddr[id])); }
   });
   dpcmList.forEach((d, i) => {
     const at = sampleAt.get(d.sample)!;
@@ -1687,12 +1922,15 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
   });
   envs.forEach((e, i) => music.set(e, envAddr[i] - base));
   streams.forEach((st, c) => {
-    const at = streamAddr[c] - base;
-    music.set(st, at);
-    for (const [off, target] of fixups[c]) w16(at + off, streamAddr[c] + target);
-    for (const [off, id] of envFixups[c]) w16(at + off, envAddr[id]);
+    const bank = chnBank[c] === 0xff ? undefined : banks[chnBank[c]];
+    const at = bank ? streamAddr[c] - 0xa000 : streamAddr[c] - base;
+    const out = bank ?? music;
+    const put = (o: number, v: number): void => { out[o] = v & 0xff; out[o + 1] = (v >> 8) & 0xff; };
+    out.set(st, at);
+    for (const [off, target] of fixups[c]) put(at + off, streamAddr[c] + target);
+    for (const [off, id] of envFixups[c]) put(at + off, envAddr[id]);
   });
-  return { music, dpcm: Uint8Array.from(dpcm), sizes: { header: smpOff, samples: envOff - smpOff, envelopes: streamAddr[0] - base - envOff, streams: streams.map((st) => st.length) }, lossy: lossy.list(), pitchLossy, tempoAcc, channelsWithNotes, firstNotes, firstNoteFrames, tuning: m.tuning, clock, chip, n163Channels: n163Ch?.build };
+  return { music, ...(banked ? { banks, chnBank } : {}), dpcm: Uint8Array.from(dpcm), sizes: { header: smpOff, samples: envOff - smpOff, envelopes: envEnd - envOff, streams: streams.map((st) => st.length) }, lossy: lossy.list(), pitchLossy, tempoAcc, channelsWithNotes, firstNotes, firstNoteFrames, tuning: m.tuning, clock, chip, n163Channels: n163Ch?.build };
 }
 
 /** Player image for the song (public/nes/famistudio/<name>.nes / .json): VRC6 on mapper 24, MMC5 on mapper 5, one build per
@@ -1702,7 +1940,7 @@ export const famistudioPlayerName = (song: Pick<FamistudioSong, 'chip' | 'fme7' 
     case 'mmc5': return 'player-mmc5';
     case 'vrc6': return song.fme7 ? 'player-vrc6w' : 'player-vrc6';
     case 's5b': case 'vrc7': case 'fds': return `player-${song.chip}`;
-    case 'n163': return `player-n163-${song.n163Channels ?? 8}`;
+    case 'n163': return `player-n163-${song.n163Channels ?? 8}${song.fme7 ? 'w' : ''}`;
     default: return song.fme7 ? 'player-fme7' : 'player';
   }
 };
@@ -1715,6 +1953,7 @@ function chipOf(m: FurnaceModule): FamistudioChip | undefined {
   if (sys === MMC5_SYSTEM) return 'mmc5';
   if (sys === VRC7_SYSTEM) return 'vrc7';
   if (sys === N163_SYSTEM) return 'n163';
+  if (sys === FDS_SYSTEM) return 'fds';
   if (sys === AY_SYSTEM && Number(/chipType=(\d+)/.exec(m.chipFlags?.[1] ?? '')?.[1] ?? 0) === 2) return 's5b';
   return undefined;
 }
@@ -1741,6 +1980,11 @@ export function buildFamistudioRom(player: Uint8Array, meta: FamistudioMeta, son
   if (song.dpcm.length > meta.dpcmCap) throw new Error(`DPCM ${song.dpcm.length} bytes > ${meta.dpcmCap}`);
   const rom = new Uint8Array(player); // copy: Buffer.slice() is a view, retuneNoteTable would write into the caller's player
   rom.set(song.music, meta.prgOffset + meta.musicAddr - 0x8000);
+  if (song.banks?.length || song.chnBank) {
+    if (meta.bankAddr === undefined || 16 + song.banks!.length * 0x2000 > meta.prgOffset) throw new Error(`${song.banks!.length} music banks do not fit the player (bankAddr ${meta.bankAddr})`);
+    song.banks!.forEach((b, k) => rom.set(b, 16 + k * 0x2000)); // PRG bank k = file offset 16 + k x 8 KB (fs-n163w.cfg)
+    rom.set(song.chnBank!, meta.prgOffset + meta.bankAddr - 0x8000);
+  }
   rom.set(song.dpcm, meta.prgOffset + meta.dpcmAddr - 0x8000);
   if (text.title) rom.set(famistudioText(text.title, meta.textLen), meta.prgOffset + meta.titleAddr - 0x8000);
   if (text.author) rom.set(famistudioText(text.author, meta.textLen), meta.prgOffset + meta.authorAddr - 0x8000);

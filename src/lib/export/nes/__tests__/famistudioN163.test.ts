@@ -39,8 +39,9 @@ describe('FamiStudio export: Namco 163 (synthetic fixture)', () => {
     const tbl = r16(rec, 10) - base;
     const wave = (k: number): number[] => [...mu.slice(r16(mu, tbl + k * 2) - base, r16(mu, tbl + k * 2) - base + 16)];
     expect([wave(0), wave(1)]).toEqual([SAW, SQUARE]);
-    const envAt = r16(rec, 6) - base; // wave-index envelope: 0, then 1 held (duty encoding, 0xc0 + value)
-    expect([...mu.slice(envAt, envAt + 2)]).toEqual([0xc0, 0xc1]);
+    // wave-index envelope: release lead byte (famistudio_do_n163_note_attack starts at index 1), then 0, then 1 held (0xc0 + value)
+    const envAt = r16(rec, 6) - base;
+    expect([...mu.slice(envAt, envAt + 3)]).toEqual([0x00, 0xc0, 0xc1]);
     expect(song.channelsWithNotes[5]).toBe(true);
     expect(song.lossy.filter((l) => l.startsWith('N163')), [...song.lossy].join(' | ')).toEqual([]);
   });
@@ -50,7 +51,7 @@ describe('FamiStudio export: Namco 163 (synthetic fixture)', () => {
     const mu = song.music, base = r16(mu, 1) - (1 + 2 + 2 + 2 + 7 * 2 + 4), expAt = r16(mu, 3) - base;
     const rec = mu.slice(expAt, expAt + 16), tbl = r16(rec, 10) - base;
     expect([...mu.slice(r16(mu, tbl) - base, r16(mu, tbl) - base + 16)]).toEqual(SAW);
-    expect([...mu.slice(r16(rec, 6) - base, r16(rec, 6) - base + 4)]).toEqual([0xc0, 0x7f, 0, 0]);
+    expect([...mu.slice(r16(rec, 6) - base, r16(rec, 6) - base + 4)]).toEqual([0x00, 0xc0, 0x7f, 0]); // release lead byte, as the volume envelope
     expect(song.lossy.some((l) => l.startsWith('N163 wave macro without wave mode')), [...song.lossy].join(' | ')).toBe(true);
   });
 });
