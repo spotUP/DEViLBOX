@@ -1,0 +1,75 @@
+# Grid cells hold the typed note, never the heard note
+
+Owner rule (2026-12-01): every format's pattern grid shows exactly what its native tracker or editor shows. For a
+note cell that is the note the composer typed. Any pitch change the player adds at play time stays out of the cell.
+
+This document exists because one mistake repeated across many parsers. Read it before writing or changing any
+importer, exporter or pattern layout.
+
+## The mistake
+
+Many formats store a track (or block, or pattern line) once and play it at several song positions, each with a
+transpose. Others add a song-wide or per-instrument transpose. Importers used to bake those terms into the cell:
+
+```ts
+// WRONG: the grid shows the heard pitch, not the typed note
+cell.note = storedNote + position.transpose + instrument.transpose;
+```
+
+Formats found with this bug on 2026-12-01 (all fixed to the typed note):
+
+| Format | Baked term | Native editor shows |
+|--------|-----------|--------------------|
+| OctaMED / MMDC (`MEDParser.ts`) | song playtransp, instrument strans, octave fold | typed note |
+| Future Composer (`FCParser.ts`) | sequence transpose | typed note |
+| SidMon 1 / 2 | track transpose | typed note |
+| SoundMon (`SoundMonParser.ts`) | step-table transpose | typed note (+ sound transpose in instrument column) |
+| Sonic Arranger (`SonicArrangerParser.ts`) | position note transpose | typed note |
+| InStereo 1.0 / 2.0 | position noteTranspose (IS2: unless the line sets disableNoteTranspose) | typed note |
+| Synthesis, Digital Mugician | position transpose | typed note |
+
+Still to audit: PreTracker, PumaTracker, Sawteeth, Delta Music 1 / 2 (list in the 2026-12-01 native-display audit).
+
+Symptoms of the mistake:
+- The grid shows a different note from the native editor for the same file.
+- One stored track needs several grid patterns (one per transpose), so an edit in one position does not reach the
+  others. Patterns must stay shared, as they are in the native editor.
+- Save writes the heard note back, so every transposed position drifts by its transpose on each round trip.
+
+## The rule
+
+1. **Cell note = typed note.** Only a constant note-base mapping is allowed, the one that makes the cell read like
+   the native tracker (octave base per format: skill `format-pitch-octave`, `periodNotes.ts` 428 = C-2). That
+   mapping is per format, never per position or instrument.
+2. **Play-time transpose goes in the layout.** Report it through `playTranspose(pattern, row, channel)` on the
+   format's pattern layout (`src/engine/uade/UADEPatternEncoder.ts`). It returns the transpose in the format's own
+   note steps, 0 where the player adds none (for example an IS2 line with disableNoteTranspose). The grid never
+   applies it. Use the older `noteOffset` hook only for a format whose native editor really shows the transposed
+   note; say which editor and why in a comment.
+3. **Cell `period` keeps the sounded pitch.** Code that needs the heard frequency (keyboard preview, pitch tests,
+   visualisers) reads `period`, or adds `playTranspose` to the typed note. MED does this in one helper:
+   `medSoundedNote.ts`. Reuse that pattern; do not recompute transpose in a component.
+4. **Save writes the typed note unchanged.** The exporter writes the cell note (minus the constant base) and leaves
+   every transpose table as loaded. A load-save round trip must be byte-exact for unedited cells.
+5. **Instrument-level transpose is shown where the native editor shows it.** SoundMon shows sample + sound
+   transpose in the instrument column; it does not change the note.
+
+## Checklist for a new or changed format
+
+- [ ] Name the native editor (tracker or editor the composer typed into). No editor (compiled composer driver):
+      the rule does not apply; say so in the parser header.
+- [ ] Grep the parser: `transpose|transp|strans|noteOffset|semitone|fold|\+ *trans`. No term may be added to
+      `cell.note`.
+- [ ] Every play-time transpose is in `playTranspose`.
+- [ ] Tracks shared by several positions map to one grid pattern.
+- [ ] Exporter writes the typed note; transpose tables pass through.
+- [ ] Tests (copy an existing one):
+  - grid shows the typed note: `src/lib/import/__tests__/inStereoGridShowsTypedNote.test.ts`
+  - round trip keeps the typed note: `src/lib/import/__tests__/medTypedNoteRoundTrip.test.ts`
+  - preview pitch = song pitch adds `playTranspose`: the per-format blocks in
+    `src/engine/__tests__/keyboardPreviewReplayers.test.ts`
+
+## Not this rule
+
+A format whose native editor itself displays the transposed note keeps that display. Confirm it from the editor
+(source, manual or screenshot), write the source in a comment, and use `noteOffset` for the edit path.

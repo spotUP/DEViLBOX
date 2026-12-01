@@ -128,6 +128,7 @@ Big impl guide live in `docs/`:
 - [`docs/SYNTH_FURNACE.md`](docs/SYNTH_FURNACE.md) — Furnace synth integration pattern.
 - [`docs/HARDWARE_UI_PATTERN.md`](docs/HARDWARE_UI_PATTERN.md) — hardware UI WASM module extract pattern (PT2, FT2, etc.).
 - [`docs/FORMAT_COMMAND_STREAM_GRID.md`](docs/FORMAT_COMMAND_STREAM_GRID.md) — "Rob Hubbard recipe": turn compiled per-channel command-stream format into editable tick-grid with byte-exact `blockRows` carrier (davidWhittaker/hippel/benDaglish class).
+- [`docs/FORMAT_TYPED_NOTE_GRID.md`](docs/FORMAT_TYPED_NOTE_GRID.md) — grid cell = note composer typed; play-time transpose (track/position/song/instrument) goes in layout `playTranspose`, never baked in cell. Read before any importer/exporter/pattern-layout change.
 - [`docs/MCP_DEBUGGING_GUIDE.md`](docs/MCP_DEBUGGING_GUIDE.md) — full MCP tool ref, debug workflow, architecture.
 - [`docs/AGENT_TRACKER_GUIDE.md`](docs/AGENT_TRACKER_GUIDE.md) — how agent drive tracker right: page check before write, write-tool argument shapes, effect-command help topic per format family, verify-after-write, known traps. Read before first MCP write.
 - [`docs/FORMAT_STATUS_TRACKER.md`](docs/FORMAT_STATUS_TRACKER.md) — `localhost:4444` format-audit dashboard, API, key convention.
