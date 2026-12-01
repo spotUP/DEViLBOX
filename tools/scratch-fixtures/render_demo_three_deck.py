@@ -63,7 +63,7 @@ cbus = np.zeros(len(beat) + int(0.6 * RATE))
 rnd = np.random.RandomState(plan["seed"] & 0xFFFFFFFF)
 seed = plan["seed"]
 for (bar, st, role, gesture, vel) in sev:
-    o = int((down[first + bar] + st * step_sec) * RATE)
+    o = int((down[first + bar] + st * step_sec) * RATE + 1e-6)  # a time a float error below a sample boundary is that sample (DEViLBOX demoSampleAt)
     if gesture == "needle_drop":
         g = load("turntable").needle_drop(RATE, seed=seed)
     elif gesture == "needle_lift":
@@ -87,7 +87,7 @@ cbus[:m] = cbus[:m] + 0.22 * tail[:m]
 cbus = cbus[:len(beat)]
 # three_deck.render's level and duck are over its own 32 bars (the beat it renders): the routine's span
 # here, from its first downbeat; before it the layer is silent, after it the tail keeps the level, no duck
-s0, s1 = int(down[first] * RATE), int(down[first + 32] * RATE)
+s0, s1 = int(down[first] * RATE + 1e-6), int(down[first + 32] * RATE + 1e-6)
 # the window is the demo's own; DEViLBOX's (plan shape[0]: its bus samples and the track sample it reads) must
 # be the same samples - a window one sample apart floors the null at -71 dB (the duck starts from zero state)
 if plan.get("shape"):

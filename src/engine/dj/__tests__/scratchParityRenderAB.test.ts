@@ -17,6 +17,7 @@ import '@/engine/dj/DJEngine'; // the mock first, alone: it must be registered b
 import { describe, it, expect, vi, beforeAll } from 'vitest';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { demoSampleAt } from '@/engine/dj/scratch/scratchDeckC';
 import { installRealWebAudio, resolveWorkletsFromPublic, servePublicToFetch } from '@/test/audio/realWebAudio';
 
 const SR_DEFAULT = 48000;
@@ -149,8 +150,8 @@ async function renderRoutine(opts: { bars: number; withTrack: boolean; layers?: 
   // the routine's level+duck window in DEViLBOX's own samples (shapeRoutinePlan's rounding): bus samples and the
   // track sample it reads from, relative to the track span the demo side gets - the demo side uses these, not its own
   const shape = shapes.map((sh) => {
-    const spanStart = Math.trunc(sh.startSec * 22050);
-    return { busStart: spanStart, busLength: Math.trunc(sh.endSec * 22050) - spanStart, trackStart: Math.max(0, Math.trunc(sh.trackFromSec * track.sampleRate)) - Math.round(t0 * track.sampleRate), startSec: sh.startSec, endSec: sh.endSec, trackFromSec: sh.trackFromSec };
+    const spanStart = demoSampleAt(sh.startSec);
+    return { busStart: spanStart, busLength: demoSampleAt(sh.endSec) - spanStart, trackStart: Math.max(0, Math.trunc(sh.trackFromSec * track.sampleRate)) - Math.round(t0 * track.sampleRate), startSec: sh.startSec, endSec: sh.endSec, trackFromSec: sh.trackFromSec };
   });
   return { out, fired, track, analysis, t0, t1, plannedSeed: plannedSeed!, barT, fromBar, shape, fold: scratchTempoFold(analysis.bpm) };
 }

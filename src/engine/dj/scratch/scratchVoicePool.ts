@@ -19,13 +19,13 @@ import { foldedStepSamples } from './scratchTempo';
 import * as Tone from 'tone';
 import { getDJEngine } from '../DJEngine';
 import { demoRecordPcm } from './scratchGrit';
-import { createDeckCBus, deckCDuck, deckCLevel, programmeSpan, DECK_C_TAPS, PRESET_CHAIN, type DeckCBus, type DeckCChainName } from './scratchDeckC';
+import { createDeckCBus, deckCDuck, deckCLevel, demoSampleAt, programmeSpan, DECK_C_TAPS, PRESET_CHAIN, type DeckCBus, type DeckCChainName } from './scratchDeckC';
 import { getGesture } from './scratchGestureCatalog';
 import {
   DEMO_VEL, type ScratchVel, renderGesture, renderFromMotion, renderMacro, parseMacro, catalogueDemoGesture, demoGestureName, demoGestureSteps, demoStepSamples, routineEndingDelay,
   DEMO_DECK_PROFILES, DEMO_RATE, type DemoSource, type GestureViz,
 } from './scratchRender';
-import { getDeckCMotion, DECK_C_MOTION_RATE } from './deckCMotion';
+import { getDeckCMotion } from './deckCMotion';
 import { needleDrop as ttNeedleDrop, needleLift as ttNeedleLift, linspace } from '@/engine/turntable/turntableSim';
 import type { ScratchCue, ScratchEventFx, ScratchGesture, ScratchRenderSpec, ScratchRole } from './scratchTypes';
 import { getScratchRecord, isSynthRecord, findRecords, lastWordSlice, registerExtraRecord, forgetExtraRecords, type ScratchRecord } from './scratchCatalogue';
@@ -266,15 +266,15 @@ export class ScratchVoicePool {
    * summed): the span's bus samples, each stroke at its bus sample (+ its human timing).
    */
   shapeRoutinePlan(shape: import('./DJScratchDJ').ScratchRoutineShape, decks: ReadonlyArray<{ audio: Pick<AudioBuffer, 'sampleRate' | 'numberOfChannels' | 'length' | 'getChannelData'>; trackFromSec: number; gain: number }>): Promise<{ level: number } | null> {
-    const spanStart = Math.trunc(shape.startSec * DEMO_RATE);
-    const n = Math.trunc(shape.endSec * DEMO_RATE) - spanStart;
+    const spanStart = demoSampleAt(shape.startSec);
+    const n = demoSampleAt(shape.endSec) - spanStart;
     const beat = new Float64Array(Math.max(0, n));
     for (const d of decks) {
       const x = programmeSpan(d.audio, d.trackFromSec, beat.length);
       for (let i = 0; i < beat.length; i++) beat[i] = beat[i]! + d.gain * x[i]!;
     }
     const strokes = shape.strokes.filter((s) => s.event.render).map((s) => ({
-      start: Math.max(0, Math.trunc(s.at * DEMO_RATE) + s.event.render!.humanizeSamples),
+      start: Math.max(0, demoSampleAt(s.at) + s.event.render!.humanizeSamples),
       gesture: getGesture(s.event.gesture),
       record: s.event.source.type === 'CRATE' ? getScratchRecord(s.event.source.recordId) ?? null : null,
       spec: s.event.render!, bpm: shape.bpm, velocity: s.event.velocity,
@@ -296,8 +296,8 @@ export class ScratchVoicePool {
       const rendered = await this.renderStrokeViz(gesture, record ?? null, spec, opts.bpm, opts.velocity, cue);
       if (!rendered) return { ok: false, reason: `no ${gesture.id} without a record` };
       const samples = rendered.out;
-      // the Deck C bus clock (scratchDeckC busSampleAt) without a bus
-      const at = Math.trunc((opts.at ?? this.ctx.currentTime) * DECK_C_MOTION_RATE);
+      // the Deck C bus clock (scratchDeckC busSampleAt = demoSampleAt; DECK_C_MOTION_RATE is DEMO_RATE) without a bus
+      const at = demoSampleAt(opts.at ?? this.ctx.currentTime);
       let placed: number;
       if (!bus) {
         placed = Math.max(0, at + spec.humanizeSamples);

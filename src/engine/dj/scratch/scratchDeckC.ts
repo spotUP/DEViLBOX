@@ -10,6 +10,12 @@
 import { butter, normFc, lp, resamplePoly } from './refDsp';
 import { DEMO_RATE, type DemoFx } from './scratchRender';
 
+/** The bus sample a context time falls on (trunc, as the demo's int()). A time a float error below a sample
+ *  boundary is that sample: a grid time exactly on a sample must not land one early or late by rounding noise
+ *  (SCRATCH-NULL-2 cause B: 5 of 82 routine strokes sit exactly on a sample). The render_demo_three_deck.py
+ *  harness converts with the same rule. */
+export const demoSampleAt = (sec: number): number => Math.trunc(sec * DEMO_RATE + 1e-6);
+
 /** deck_c_eq and scratch_channel's fixed corners. */
 export const DECK_C = {
   eqHpHz: 200, eqPresence: 0.2, eqBand: [1000, 3000] as const, eqLpHz: 6000,
@@ -76,7 +82,7 @@ export interface DeckCBus {
   /** Sum a rendered stroke into the bus from bus sample `start` (an overlay stroke: into its section). `measured`
    *  false: the stroke plays at the layer's level without counting in it (a needle's drop / lift: deck noise). */
   stroke(start: number, samples: Float64Array | Float32Array, section?: DeckCSection, measured?: boolean): void;
-  /** The bus sample a context time falls on (trunc, as the demo's int()). */
+  /** The bus sample a context time falls on (`demoSampleAt`). */
   busSampleAt(contextSec: number): number;
   setLevel(value: number): void;
   /** three_deck's duck for a span of bus samples from `start` (`deckCDuck`), then its level (`deckCLevel`). */
@@ -119,7 +125,7 @@ export async function createDeckCBus(ctx: BaseAudioContext, destination: AudioNo
       const copy = Float64Array.from(samples);
       node.port.postMessage({ type: 'stroke', start, samples: copy, ...(section ? { section: sectionMessage(section, DEMO_RATE) } : {}), ...(measured ? {} : { unmeasured: true }) }, [copy.buffer]);
     },
-    busSampleAt: (sec) => Math.trunc(sec * DEMO_RATE),
+    busSampleAt: demoSampleAt,
     setLevel(value) { node.port.postMessage({ type: 'level', value }); },
     shape(start, duck) { node.port.postMessage({ type: 'shape', start, duck }); },
     shapeLevel(start, level) { node.port.postMessage({ type: 'shapeLevel', start, level }); },
