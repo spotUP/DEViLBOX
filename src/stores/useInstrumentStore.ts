@@ -136,7 +136,7 @@ function disposeEngineInstruments(ids: number[]): void {
 }
 
 function triggerWasmReexport(): void {
-  void import('./useTrackerStore').then((m) => m.debouncedWasmEngineReexport()).catch(() => { /* store not ready */ });
+  void import('./useTrackerStore').then((m) => m.debouncedWasmEngineReexport(true)).catch(() => { /* store not ready */ });
 }
 
 /**

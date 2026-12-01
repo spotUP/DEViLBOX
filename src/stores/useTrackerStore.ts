@@ -76,11 +76,16 @@ import * as OpenMPTEditBridge from '@engine/libopenmpt/OpenMPTEditBridge';
 // For non-UADE WASM engines (MusicLine, PumaTracker), edits require
 // re-exporting the TrackerSong to native format and reloading the engine.
 let _wasmReexportTimer: ReturnType<typeof setTimeout> | null = null;
+let _wasmReexportInstruments = false;
 
-export function debouncedWasmEngineReexport(): void {
+/** `instrumentEdit`: called for an instrument edit (useInstrumentStore), not a grid edit. */
+export function debouncedWasmEngineReexport(instrumentEdit = false): void {
+  if (instrumentEdit) _wasmReexportInstruments = true;
   if (_wasmReexportTimer) clearTimeout(_wasmReexportTimer);
   _wasmReexportTimer = setTimeout(() => {
     _wasmReexportTimer = null;
+    const instrumentEdited = _wasmReexportInstruments;
+    _wasmReexportInstruments = false;
     try {
       // peek, never construct: no replayer means no song loaded into an engine
       const song = peekTrackerReplayer()?.getSong();
@@ -172,8 +177,9 @@ export function debouncedWasmEngineReexport(): void {
       } else if (song.sonixFileData) {
         // Sonix / IFF SMUS: instrument edits live in the sidecars (getLoadArgs writes them), so the playing song
         // takes them through the engine-swap route and plays on from where it is. The store's instruments, since
-        // a volume-only edit does not reach the replayer's copy.
-        if (!useTransportStore.getState().isPlaying) return;
+        // a volume-only edit does not reach the replayer's copy. Grid edits take the descriptor's liveSwap route
+        // (sendCellEditsToEngine) at once; swapping here too would render the catch-up twice.
+        if (!instrumentEdited || !useTransportStore.getState().isPlaying) return;
         const sonixData = song.sonixFileData;
         void (async () => {
           try {

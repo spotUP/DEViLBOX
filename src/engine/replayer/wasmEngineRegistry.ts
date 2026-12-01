@@ -304,6 +304,8 @@ export const WASM_ENGINES: NativeEngineDescriptor[] = [
     // Store edits (synth .instr params, Sampler .ss sample/loop) are written into the sidecars
     // here, so the WASM plays the edited instruments, not the bytes the song was loaded with.
     getLoadArgs: (song) => [applyStoreEditsToSonixSidecars(song.sonixSidecarFiles ?? [], song.instruments), 'sonix/song'],
+    // Grid edits: the edited SMUS (IffSmusExporter via editedModuleForPlay) is swapped into the playing engine (SonixEngine.swapModule).
+    liveSwap: true,
     supportsPause: false,
     supportsResume: false,
     needsDirectRouting: true,
