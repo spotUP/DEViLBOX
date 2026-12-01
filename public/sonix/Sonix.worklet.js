@@ -29,6 +29,9 @@ class SonixProcessor extends AudioWorkletProcessor {
     // the editor cursor follows the native audio instead of a free-running TS clock.
     // Same cadence as the scopes; only post when the row actually changed.
     this.posPostDivider = 4;
+    // Per-channel peak levels for the tracker VU meters (same 'chLevels' feed as JamCracker).
+    this.levelPeaks = [];
+    this.levelsCounter = 0;
     this.posPostCounter = 0;
     this.lastPostedRow = -1;
 
@@ -465,6 +468,21 @@ class SonixProcessor extends AudioWorkletProcessor {
     const heapU8 = this.getHeapU8();
     if (!heapU8) return;
     const buffer = heapU8.buffer;
+
+    // Peak of each channel's scope since the last post; the scope is DAC sample x 32767.
+    for (let ch = 0; ch < this.numChannels; ch++) {
+      m._sonix_get_channel_scope(ch, this.scopePtr, n);
+      const v = new Int16Array(buffer, this.scopePtr, n);
+      let pk = this.levelPeaks[ch] || 0;
+      for (let i = 0; i < n; i++) { const a = v[i] < 0 ? -v[i] : v[i]; if (a > pk) pk = a; }
+      this.levelPeaks[ch] = pk;
+    }
+    if (++this.levelsCounter >= 8) {
+      this.levelsCounter = 0;
+      const levels = new Array(this.numChannels);
+      for (let ch = 0; ch < this.numChannels; ch++) { levels[ch] = Math.min(1, (this.levelPeaks[ch] || 0) / 32767); this.levelPeaks[ch] = 0; }
+      this.port.postMessage({ type: 'chLevels', levels, audioTime: currentTime });
+    }
 
     if (!globalThis.DevilboxChannelStream && !this._outs) return;
     const views = new Array(this.numChannels);

@@ -7,6 +7,7 @@
 
 import { getDevilboxAudioContext } from '@/utils/audio-context';
 import { useOscilloscopeStore } from '@stores/useOscilloscopeStore';
+import { ChannelMeterFeed } from '../tone/channelMeterFeed';
 import {
   WASMChannelOutputsEngine,
   channelOutputNodeOptions,
@@ -17,6 +18,8 @@ import {
 import { WasmSynthParamBridge } from '@engine/replayer/WasmSynthParamBridge';
 import { SONIX_BRIDGE_SPEC, type SonixSynthParams } from './sonixSynthSpec';
 import { sonixGlobalRowToPosition, SNX_TICKS_PER_ROW } from './sonixPosition';
+
+const meterFeed = new ChannelMeterFeed();
 
 // Re-export the extracted schema so existing consumers keep importing from SonixEngine.
 export { SONIX_BRIDGE_SPEC } from './sonixSynthSpec';
@@ -134,6 +137,10 @@ export class SonixEngine extends WASMChannelOutputsEngine {
           break;
         }
 
+        case 'chLevels':
+          meterFeed.reportFromWorklet(data, this.audioContext);
+          break;
+
         case 'oscData':
           useOscilloscopeStore.getState().updateChannelData(data.channels, data.frame, data.sampleRate);
           break;
@@ -184,6 +191,7 @@ export class SonixEngine extends WASMChannelOutputsEngine {
 
     // songPath drives the worklet's sonix_song_load_instruments() sidecar-dir walk;
     // its parent dir must match the sidecarFiles' memfs paths (see SONIX_MEMFS_SONG_PATH).
+    meterFeed.clearHeld();
     const answered = this.beginModuleLoad();
     this.workletNode.port.postMessage(
       { type: 'loadModule', moduleData: buffer, sidecarFiles: sidecarFiles || [], songPath: songPath || 'sonix/song' },
@@ -200,6 +208,7 @@ export class SonixEngine extends WASMChannelOutputsEngine {
   }
 
   stop(): void {
+    meterFeed.clearHeld();
     this.workletNode?.port.postMessage({ type: 'stop' });
     useOscilloscopeStore.getState().clear();
   }
