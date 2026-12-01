@@ -505,6 +505,41 @@ describe('furnaceToFamistudio', () => {
     expect(song.music.includes(0x49)).toBe(true);
     expect(song.music.includes(0x50)).toBe(false);
   });
+  describe('open 01/02 slides end at Furnace stop note (famistudioSong.ts OPEN_SLIDE_FRAMES)', () => {
+    // A-4 is FamiStudio note 58, 60 Hz, speed 6, 4 units per slide step. Stop notes: 01 -> 120 (limitSlides 97), 02 -> -59 (limitSlides 1).
+    const periodAt = (n: number): number => Math.round(1789772.727 / (16 * 440 * 2 ** ((n - 46) / 12))) - 1; // same note-table formula as periodRawAt
+    const slide = (type: number, xx: number, limitSlides: boolean): Uint8Array =>
+      furnaceToFamistudio({ ...nesModule({ 0: { 0: { ...A4, ...fx(type, xx) } } }), compatFlags: { limitSlides, pitchSlideSpeed: 4, linearPitch: 2 } } as unknown as FurnaceModule).music;
+    /** Per-frame relative pitch steps of a slide of xx x 4 units per frame (macro rate 1) toward `stop`, clamped to period 0..2047. */
+    const steps = (up: boolean, xx: number, stop: number): number[] => {
+      const base = periodAt(58), total = Math.abs(stop - 58) * 128, d: number[] = [];
+      let prev = 0;
+      for (let f = 0; ; f++) {
+        const u = Math.min(total, xx * 4 * (f + 1)), o = Math.round(1789772.727 / (16 * 440) * 2 ** (-(58 - 46) / 12) * 2 ** (-(up ? u : -u) / 1536)) - 1 - base;
+        const oc = Math.max(-base, Math.min(2047 - base, o));
+        d.push(oc - prev); prev = oc;
+        if (oc !== o || u >= total) break;
+      }
+      while (d.length > 1 && d[d.length - 1] === 0) d.pop();
+      return d;
+    };
+    it.each([[false, 120], [true, 97]])('01 slide up with no later note runs to the stop note (limitSlides %s: %i) as one envelope, not 0x50', (limit, stop) => {
+      const m = slide(0x01, 0xff, limit as boolean), d = steps(true, 0xff, stop);
+      expect(d.reduce((a, b) => a + b, 0)).toBe(periodAt(stop) - periodAt(58)); // last offset = period delta to the stop note
+      expect(has(m, encodeEnvelope(d, -1, -1, 'pitch', true))).toBe(true); // a 0x50 byte can also occur inside envelope data, so the envelope itself is the proof
+    });
+    it.each([false, true])('02 slide down with no later note holds at the Furnace period clamp 2047 (limitSlides %s), as one envelope', (limit) => {
+      const m = slide(0x02, 0xff, limit), d = steps(false, 0xff, limit ? 1 : -59);
+      expect(d.reduce((a, b) => a + b, 0)).toBe(2047 - periodAt(58)); // stop note is below the 2047 period, so the clamp ends it
+      expect(has(m, encodeEnvelope(d, -1, -1, 'pitch', true))).toBe(true); // a 0x50 byte can also occur inside envelope data, so the envelope itself is the proof
+    });
+    it('a slide too slow to finish within OPEN_SLIDE_FRAMES (1024) falls back to a 0x50 slide', () => {
+      // 01 01: 4 units per frame needs (120 - 58) x 128 / 4 = 1984 frames.
+      const m = slide(0x01, 0x01, false);
+      expect(m.includes(0x50)).toBe(true);
+      expect(m.includes(0x49)).toBe(false);
+    });
+  });
   it('keeps a 02 slide on later notes until 0200 (Furnace portaSpeed is channel state)', () => {
     // Rise_against triangle kick: one 02xx, then bare notes that each slide down in Furnace.
     // Slides go out as 0x50 or as a clamped 0x49 envelope; the carried slide on row 4 adds one against a 0200 on row 4.
