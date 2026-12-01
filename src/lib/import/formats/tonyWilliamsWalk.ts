@@ -171,6 +171,8 @@ export function walkTonyWilliams(input: ArrayBuffer | Uint8Array, song = 0): TwW
   const blocks: number[] = [];
   const voiceBlocks: number[][] = [];
   let ticks = 0;
+  // 0x83/0x94 clear the player's global state: the first voice to reach one ends the song for all voices
+  let songEnd = Infinity;
   for (let ch = 0; ch < TW_VOICES; ch++) {
     const entries: number[] = [];
     const listAt = info.lists[ch] ?? -1;
@@ -196,6 +198,7 @@ export function walkTonyWilliams(input: ArrayBuffer | Uint8Array, song = 0): TwW
         let pitch = -1;
         if (op < 0x80) pitch = (op + transpose) & 0x3f;
         events.push({ tick, channel: ch, block: start, cmd, pitch, transpose });
+        if (op === 0x83 || op === 0x94) songEnd = Math.min(songEnd, tick);
         if (op >= 0xe0) dur = op - 0xdf;
         else if (op === 0x87) transpose = (cmd.args[0] ?? 0) << 24 >> 24;
         else if (op < 0x80 || op === 0x85 || op === 0x86) tick += dur;
@@ -204,6 +207,7 @@ export function walkTonyWilliams(input: ArrayBuffer | Uint8Array, song = 0): TwW
     }
     ticks = Math.max(ticks, tick);
   }
+  if (songEnd < ticks) ticks = songEnd;
   return { channels: TW_VOICES, ticks: Math.max(1, ticks), events, info, blocks, voiceBlocks };
 }
 

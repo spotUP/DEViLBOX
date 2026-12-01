@@ -48,6 +48,15 @@ describe('Tony Williams corpus', () => {
     expect(re.patterns[hit!.p]!.channels[hit!.c]!.rows[hit!.r]!.note).toBe(before + 1);
   });
 
+  it('future basketball grid ends on the tick the first voice reaches song end, so the playhead stays on the music after the loop (was 1613 rows, 1 row drift per loop)', async () => {
+    // UADE measured: the player stops at row 1612 (voices 0 and 2 hit 0x83 there; 0x83 clears the global state for all voices).
+    const walk = walkTonyWilliams(new Uint8Array(load()), 0)!;
+    expect(walk.ticks).toBe(1612);
+    const song = await parseTonyWilliamsFile(load(), 'future basketball main.tw');
+    const rows = song.songPositions.reduce((n, p) => n + song.patterns[p]!.length, 0);
+    expect(rows).toBe(1612);
+  });
+
   it('future basketball has one sample instrument per used table entry with the file PCM and loop (was 16 empty placeholders)', async () => {
     const buf = load();
     const raw = new Uint8Array(buf);
