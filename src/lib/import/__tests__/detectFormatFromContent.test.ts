@@ -71,6 +71,12 @@ describe('detectFormatFromContent', () => {
   // Live: the only real ChipTracker song in the corpus is named .mod; the
   // MOD parser refused it (KRIS sits at 952, not M.K. at 1080) and OpenMPT
   // failed, so it never opened.
+  it('a .mmdc song is MMDC (its native parser), not OctaMED', () => {
+    // .mmdc was in the OctaMED extension list, so registry callers (gridVsPaula, engine picker) saw no MMDC parser
+    expect(keyOf('octamed-mmdc/captain planet and the planeteers - title.mmdc')).toBe('mmdc');
+    expect(detectFormat('mmdc.captain planet')?.key).toBe('mmdc');
+  });
+
   it('a ChipTracker song named .mod (KRIS at 952) is KRIS, a ProTracker .mod stays MOD', () => {
     const whole = (rel: string): Uint8Array => new Uint8Array(readFileSync(songAt(rel)));
     expect(detectFormatFromContent('chuckrock.mod', whole('chiptracker/chuck rock - chuckrock.mod'))?.key).toBe('kris');
