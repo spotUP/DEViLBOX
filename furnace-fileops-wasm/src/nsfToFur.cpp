@@ -683,9 +683,9 @@ bool nsfBuildSong(DivSong& song, const uint8_t* data, size_t len, int track, int
   sub->ordersLen = (R + patLen - 1) / patLen;
 
   // effect columns: EDxx delay, pitch (E5xx), duty (12xx), pitch slide (01xx/02xx), vibrato (04xy),
-  // vibrato shape (E3xx), vibrato fine (E4xx). The song end and loop-stall speed sit on the noise channel
-  // (no pitch effects there) in the E3/E4 columns, so no channel needs more than Furnace's 8 columns.
-  enum { cED, cE5, cDuty, cSl, cVib, cShape, cVibF, kFxCols };
+  // vibrato shape (E3xx), vibrato fine (E4xx), volume slide (0Axy). The song end and loop-stall speed sit on
+  // the noise channel (no pitch effects there) in the E3/E4 columns, so no channel needs more than Furnace's 8.
+  enum { cED, cE5, cDuty, cSl, cVib, cShape, cVibF, cVs, kFxCols };
   enum { cEnd = cShape, cStall = cVibF };
   struct Cell {
     short note = -1, ins = -1, vol = -1, fx[kFxCols], fxv[kFxCols];
@@ -695,7 +695,7 @@ bool nsfBuildSong(DivSong& song, const uint8_t* data, size_t len, int track, int
   auto place = [&](Cell& cl, int vf) { const int o = vf - rowStart(rowOf(vf)); if (o) { cl.fx[cED] = 0xED; cl.fxv[cED] = (short)o; } };
 
   // Segments: one note per row start; frames until the next start fold into macros.
-  struct Seg { int ci, tmpl, len, lv = 15, n0 = 0; std::vector<int> vol, arp, pit, duty; Cell* cell; bool pfx = false, atLoop = false, dutyFx = false; int sl = 0, vib = 0, s0 = 0, vdel = 0, vpre = 0; };
+  struct Seg { int ci, tmpl, len, lv = 15, n0 = 0; std::vector<int> vol, arp, pit, duty; Cell* cell; bool pfx = false, atLoop = false, dutyFx = false; int sl = 0, vib = 0, s0 = 0, vdel = 0, vpre = 0, pT0 = 0, pDn = 0, pV = 0; };
   std::vector<Seg> segs;
   int dpcmHits = 0, dpcmTrigs = 0;
   // E5xx state per channel follows row order; the loop target row's first note sets it again so the
@@ -720,7 +720,7 @@ bool nsfBuildSong(DivSong& song, const uint8_t* data, size_t len, int track, int
     if (chans[ci].idx < 0) continue;
     const Kind k = chans[ci].kind;
     const std::vector<Fr>& a = fr[ci];
-    int curE5 = 0, curVol = -1, curDuty = -1;
+    int curE5 = 0, curDuty = -1;
     bool loopSet = loopRow < 0;
     // 01/02/04 only where the Furnace pitch is register-exact (2A03/MMC5 period table); expansion chips keep macros
     const bool pitchFx = k == K_SQ || k == K_MMC5_SQ || k == K_TRI;
@@ -745,9 +745,16 @@ bool nsfBuildSong(DivSong& song, const uint8_t* data, size_t len, int track, int
       }
       continue;
     }
-    std::vector<int> starts;
+    std::vector<int> starts, nextOn(nUse + 1, nUse);
+    for (int f = nUse - 1; f >= 0; f--) nextOn[f] = onset[ci][f] ? f : nextOn[f + 1];
     for (int f = 0; f < nUse; f++)
-      if (onset[ci][f] && (starts.empty() || rowOf(f + pad) != rowOf(starts.back() + pad))) starts.push_back(f);
+      if (starts.empty() ? onset[ci][f] : rowOf(f + pad) != rowOf(starts.back() + pad) &&
+          (onset[ci][f] || (a[f].on && f - starts.back() >= 192 && nextOn[f] - starts.back() > 255 &&
+                            rowOf(f - 1 + pad) != rowOf(f + pad))))
+        starts.push_back(f);
+    // ^ a held phrase (Follin: one trigger, minutes of arpeggio/vibrato) restarts on a row near 192 frames
+    //   so every macro fits encode()'s 255 entries instead of being cut off and holding its last value;
+    //   only when the next onset is past 255 frames, so a shorter held note keeps one segment and one instrument
     for (size_t si = 0; si < starts.size(); si++) {
       const int s = starts[si], e = si + 1 < starts.size() ? starts[si + 1] : n;
       int lastOn = s;
@@ -790,14 +797,12 @@ bool nsfBuildSong(DivSong& song, const uint8_t* data, size_t len, int track, int
       }
       g.pfx = pitchFx; g.atLoop = atLoop; g.n0 = a[s].note;
       // 2A03/MMC5 pulse and noise: the note's peak level goes to the volume column (Furnace scales the volume
-      // macro by it, vol * macro / 15) and a duty that holds for the whole note to 12xx, so one instrument is one
-      // envelope shape at any level and duty. Both persist per channel: write on change and at the loop target.
+      // macro by it, vol * macro / 15; written in the volume pass below) and a duty that holds for the whole note
+      // to 12xx, so one instrument is one envelope shape at any level and duty. 12xx persists per channel: write
+      // on change and at the loop target.
       if (k == K_SQ || k == K_MMC5_SQ || k == K_NOISE) {
         const int lv = *std::max_element(g.vol.begin(), g.vol.end());
-        if (lv > 0) {
-          g.lv = lv;
-          if (lv != curVol || atLoop) { cl.vol = (short)lv; curVol = lv; }
-        }
+        if (lv > 0) g.lv = lv;
         g.dutyFx = std::all_of(g.duty.begin(), g.duty.end(), [&](int d) { return d == g.duty[0]; });
         if (!g.dutyFx) curDuty = g.duty.back(); // the duty macro leaves its last value in the channel
         else if (g.duty[0] != curDuty || atLoop) { cl.fx[cDuty] = 0x12; cl.fxv[cDuty] = (short)g.duty[0]; curDuty = g.duty[0]; }
@@ -826,6 +831,14 @@ bool nsfBuildSong(DivSong& song, const uint8_t* data, size_t len, int track, int
       for (int x = 0; x < kFxCols; x++) if (c.fx[x] >= 0) return false;
       return true;
     };
+    // Glide (03xx, period mode): from tick T the base register steps v per tick toward note n0 + dn and clamps
+    // there (nes.cpp NOTE_PORTA); pitch relative to the note start, higher pitch positive like tot()
+    auto portaAt = [&](int n0, int dn, int v, int T, int t) {
+      const int full = noteReg(n0) - noteReg(n0 + dn);
+      return t < T ? 0 : (full > 0 ? 1 : -1) * std::min(v * (t - T + 1), std::abs(full));
+    };
+    // the porta row also needs the slide column free (03 shares it with 01/02)
+    auto portaOk = [&](const Seg& g, int T) { return delayOk(g, T) && cells[g.ci][rowOf(g.s0 + pad + T)].fx[cSl] < 0; };
     auto delModel = [&](int vib, int vpre, int T, int t) {
       return t < T ? 0 : vibOff(vib & 15, ((vpre >> 4) * T + (vib >> 4) * (t - T + 1)) & 63, 3, vibFine);
     };
@@ -840,7 +853,8 @@ bool nsfBuildSong(DivSong& song, const uint8_t* data, size_t len, int track, int
         if (h.tmpl != g.tmpl) continue;
         reused = std::equal(g.arp.begin(), g.arp.end(), h.arp.begin()) && std::equal(g.pit.begin(), g.pit.end(), h.pit.begin());
         if (reused && h.vdel && !delayOk(g, h.vdel)) reused = false;
-        if (reused) { g.sl = h.sl; g.vib = h.vib; g.vdel = h.vdel; g.vpre = h.vpre; }
+        if (reused && h.pT0 && !portaOk(g, h.pT0)) reused = false;
+        if (reused) { g.sl = h.sl; g.vib = h.vib; g.vdel = h.vdel; g.vpre = h.vpre; g.pT0 = h.pT0; g.pDn = h.pDn; g.pV = h.pV; }
       }
       if (reused) continue;
       std::vector<int> D(g.len);
@@ -884,6 +898,27 @@ bool nsfBuildSong(DivSong& song, const uint8_t* data, size_t len, int track, int
           }
         }
       }
+      // Glide: the note holds, then steps toward another semitone and holds there. Written as that note plus
+      // 03xx on a free row T0 ticks in: Furnace does not retrigger (macros run on), ignores the arp macro while
+      // in porta and ends it at the target (note = n0 + dn). It must arrive before the note ends, or the next
+      // note row would only move the porta target.
+      if (perMode && best > 0 && g.len >= 4) {
+        int T0 = 0, last = g.len - 1;
+        while (T0 < g.len && D[T0] == 0) T0++;
+        while (last > 0 && g.vol[last] == 0) last--;
+        if (T0 >= 1 && T0 < last && D[last] != 0 && portaOk(g, T0)) {
+          const int dir = D[last] > 0 ? 1 : -1;
+          int dn = 0;
+          for (int m = 1; m <= 24; m++) // the semitone whose register is nearest the held end pitch
+            if (!dn || std::abs(noteReg(g.n0) - noteReg(g.n0 + dir * m) - D[last]) < std::abs(noteReg(g.n0) - noteReg(g.n0 + dn) - D[last])) dn = dir * m;
+          const int full = std::abs(noteReg(g.n0) - noteReg(g.n0 + dn)), v0 = std::abs(D[T0]);
+          for (int v = std::max(1, v0 - 1); v <= std::min(255, v0 + 1); v++) {
+            if (v >= full || T0 + (full + v - 1) / v - 1 >= last) continue; // a step, or still sliding at the note end
+            const long e = err([&](int t) { return portaAt(g.n0, dn, v, T0, t); });
+            if (2 * e <= e0 && e < best) { best = e; g.sl = g.vib = g.vdel = g.vpre = 0; g.pT0 = T0; g.pDn = dn; g.pV = v; }
+          }
+        }
+      }
     }
     // cells in row order per channel: 01/02 and 04 persist, so write only on change; the loop target's first
     // note forces a set, dropped again when the song end carries the same value into the second pass
@@ -918,14 +953,126 @@ bool nsfBuildSong(DivSong& song, const uint8_t* data, size_t len, int track, int
         place(sc, vs);
         curVib = g.vib; curFine = vibFine;
       }
-      if (sl || vib) {
+      if (g.pT0) {
+        const int vs = g.s0 + pad + g.pT0;
+        Cell& pc = cells[ci][rowOf(vs)];
+        pc.note = (short)(g.n0 + g.pDn); pc.fx[cSl] = 0x03; pc.fxv[cSl] = (short)g.pV;
+        place(pc, vs);
+      }
+      if (sl || vib || g.pT0) {
         for (int t = 0; t < g.len; t++) {
-          g.pit[t] = tot(g, t) - (sl ? (t + 1) * slMul * sl : g.vdel ? delModel(g.vib, g.vpre, g.vdel, t) : vibOff(vib & 15, (vib >> 4) * (t + 1) & 63));
+          g.pit[t] = tot(g, t) - (g.pT0 ? portaAt(g.n0, g.pDn, g.pV, g.pT0, t) : sl ? (t + 1) * slMul * sl : g.vdel ? delModel(g.vib, g.vpre, g.vdel, t) : vibOff(vib & 15, (vib >> 4) * (t + 1) & 63));
           g.arp[t] = 0;
         }
       }
     }
     closeLoop();
+  }
+
+  // Volume (2A03/MMC5 pulse, noise): a steady per-tick ramp becomes a 0Axy slide (playback.cpp: 8.8 volume, +x*64
+  // or -y*64 every tick from the row that sets it, the note's own tick included; stops at 0 or 15 and stays) with
+  // the start level in the volume column and a flat instrument; anything else keeps the peak level in the volume
+  // column and the shape in the macro. The volume column and 0Axy persist per channel, so every slide note writes
+  // its level, the next plain note writes its level again and 0A00, and the loop target restates both.
+  // After the pitch pass: that pass reads the traced levels (g.vol) and fills the delay rows first.
+  {
+    // the channel volume a slide plays at tick t: level V until tick T, then v per tick in 8.8
+    // returns the first tick whose level differs (g.len: the whole segment fits)
+    auto slideFit = [](const Seg& g, int n, int V, int v, int T) {
+      int cv = V << 8;
+      for (int t = 0; t < n; t++) {
+        if (t >= T && v) { cv += v; if (cv > 15 << 8) { cv = 15 << 8; v = 0; } else if (cv < 0) { cv = 0; v = 0; } }
+        if (cv >> 8 != g.vol[t]) return t;
+      }
+      return n;
+    };
+    // the 0Axy start row T frames in: no note, no ED; off-row, an empty cell (ED goes on it)
+    auto vsRowOk = [&](const Seg& g, int T) {
+      const int vf = g.s0 + pad + T, sr = rowOf(vf);
+      if (sr == rowOf(g.s0 + pad) || sr >= R) return false;
+      const Cell& c = cells[g.ci][sr];
+      if (c.note >= 0 || c.fx[cED] >= 0 || c.vol >= 0) return false;
+      if (vf == rowStart(sr)) return c.fx[cVs] < 0;
+      for (int x = 0; x < kFxCols; x++) if (c.fx[x] >= 0) return false;
+      return true;
+    };
+    std::vector<char> chanVs(nCh, 0);
+    std::vector<int> sV(segs.size(), 0), sS(segs.size(), 0), sT(segs.size(), 0), sP(segs.size(), -1);
+    for (size_t i = 0; i < segs.size(); i++) {
+      const Seg& g = segs[i];
+      const Kind k = chans[g.ci].kind;
+      if (!(k == K_SQ || k == K_MMC5_SQ || k == K_NOISE)) continue;
+      int changes = 0, t1 = -1;
+      for (int t = 1; t < g.len; t++) if (g.vol[t] != g.vol[t - 1]) { changes++; if (t1 < 0) t1 = t; }
+      if (changes < 3) continue; // a ramp of at least three steps; shorter shapes stay in the shared macros
+      // shortcut: a hold that ends in a cut to 0 before the next note never fits; cut-in-macro tried 2026-12-01
+      // gave no new slides on the test songs and Castlevania instruments 24 -> 27
+      const int n = g.len;
+      int tl = 0; // last level change: the level holds from here to the segment end
+      for (int t = 1; t < n; t++) if (g.vol[t] != g.vol[t - 1]) tl = t;
+      bool hit = false;
+      // a ramp that ends on a held level (not 0 or 15, where the slide stops itself) needs a 0A00 stop cell:
+      // the slide fits up to mismatch tick m > tl, so a stop at any free tick S in (tl, m] holds the level
+      // (0A00 on tick S is read before that tick's step)
+      auto fits = [&](int V, int v, int T) {
+        const int m = slideFit(g, n, V, v, T);
+        if (m == n) { sP[i] = -1; return true; }
+        const int r0 = rowOf(g.s0 + pad + T);
+        for (int S = std::max(tl + 1, T + 1); S <= m; S++)
+          if (rowOf(g.s0 + pad + S) != r0 && vsRowOk(g, S)) { sP[i] = S; return true; }
+        return false;
+      };
+      // T = 0: the note row sets level V and the slide, which already steps on that tick
+      // steps in 8.8 per tick: 0Axy (x*64) first, then F3xx/F4xx fine (xx; a level every 256/xx ticks, e.g.
+      // one per 15 frames is F4 11), which 0Axy cannot hold
+      std::vector<int> steps;
+      for (int x = 1; x <= 15; x++) { steps.push_back(x * 64); steps.push_back(-x * 64); }
+      for (int v = 1; v < 256; v++) if (v % 64) { steps.push_back(v); steps.push_back(-v); }
+      for (int V = std::max(1, g.vol[0] - 3); V <= std::min(15, g.vol[0] + 4) && !hit; V++)
+        for (int v : steps)
+          if (fits(V, v, 0)) { hit = true; sV[i] = V; sS[i] = v; sT[i] = 0; break; }
+      // later start: the level holds g.vol[0] until a free row T frames in
+      for (int T = std::max(1, t1 - 4); T <= t1 && !hit && g.vol[0] > 0; T++) {
+        if (!vsRowOk(g, T)) continue;
+        for (int v : steps)
+          if (fits(g.vol[0], v, T)) { hit = true; sV[i] = g.vol[0]; sS[i] = v; sT[i] = T; break; }
+      }
+      if (hit) chanVs[g.ci] = 1;
+    }
+    int ci = -1, curVol = -1, curVs = 0;
+    for (size_t i = 0; i < segs.size(); i++) {
+      Seg& g = segs[i];
+      const Kind k = chans[g.ci].kind;
+      if (!(k == K_SQ || k == K_MMC5_SQ || k == K_NOISE)) continue;
+      if (g.ci != ci) { ci = g.ci; curVol = -1; curVs = 0; }
+      Cell& cl = *g.cell;
+      // at the loop target the channel arrives from the song end with any level and slide
+      const bool force = g.atLoop && chanVs[ci];
+      if (sS[i]) {
+        const int v = sS[i], av = std::abs(v);
+        const short fx = av % 64 ? (v > 0 ? 0xF3 : 0xF4) : 0x0A, xy = av % 64 ? av : v > 0 ? (v / 64) << 4 : av / 64;
+        cl.vol = (short)sV[i]; curVol = -1; // the slide moves the level: the next note writes its own
+        if (sT[i] == 0) { cl.fx[cVs] = fx; cl.fxv[cVs] = xy; }
+        else {
+          if (curVs || force) { cl.fx[cVs] = 0x0A; cl.fxv[cVs] = 0; }
+          const int vf = g.s0 + pad + sT[i];
+          Cell& vc = cells[ci][rowOf(vf)];
+          vc.fx[cVs] = fx; vc.fxv[cVs] = xy; place(vc, vf);
+        }
+        curVs = 1;
+        if (sP[i] >= 0) { // stop cell: the level holds, the next note needs no 0A00
+          const int vf = g.s0 + pad + sP[i];
+          Cell& sc = cells[ci][rowOf(vf)];
+          sc.fx[cVs] = 0x0A; sc.fxv[cVs] = 0; place(sc, vf);
+          curVs = 0;
+        }
+        g.lv = sV[i];
+        std::fill(g.vol.begin(), g.vol.end(), sV[i]); // flat instrument: lv * 15 / 15
+        continue;
+      }
+      if (g.lv > 0 && (g.lv != curVol || g.atLoop)) { cl.vol = (short)g.lv; curVol = g.lv; }
+      if (curVs || force) { cl.fx[cVs] = 0x0A; cl.fxv[cVs] = 0; curVs = 0; }
+    }
   }
 
   // Instruments: copy the template, fold the segment into vol/arp/pitch/duty macros, share by content.
@@ -1039,7 +1186,10 @@ bool nsfBuildSong(DivSong& song, const uint8_t* data, size_t len, int track, int
     if (chans[ci].idx < 0 || k == K_DPCM) continue;
     const bool pmc = perMode && (k == K_SQ || k == K_MMC5_SQ || k == K_TRI);
     bool playing = false;
+    bool pOn = false; // 03 porta running: base register pReg steps pV toward note pNote, arp macro ignored
+    int pReg = 0, pV = 0, pNote = 0;
     int ins = -1, base = 0, t0 = 0, e5 = 0, sl = 0, slAcc = 0, vr = 0, vd = 0, vPos = 0, vShape = 0, vFine = vibFine, chVol = 15, chDuty = -1;
+    int cv = 15 << 8, vs = 0; // 0Axy: 8.8 channel volume and its per-tick step
     for (int vf = 0, row = 0; vf < rowStart(R); vf++) {
       if (vf >= rowStart(row + 1)) row++;
       {
@@ -1047,21 +1197,35 @@ bool nsfBuildSong(DivSong& song, const uint8_t* data, size_t len, int track, int
         const short* cl = p->newData[row % patLen];
         const int d = cl[DIV_PAT_FX(cED)] == 0xED ? cl[DIV_PAT_FXVAL(cED)] : 0;
         if (vf - rowStart(row) == d) {
-          if (cl[DIV_PAT_VOL] >= 0) chVol = cl[DIV_PAT_VOL];
+          if (cl[DIV_PAT_VOL] >= 0) { chVol = cl[DIV_PAT_VOL]; cv = chVol << 8; }
+          if (cl[DIV_PAT_FX(cVs)] == 0x0A) { const int v = cl[DIV_PAT_FXVAL(cVs)]; vs = (v & 15) ? -(v & 15) * 64 : (v >> 4) * 64; }
+          else if (cl[DIV_PAT_FX(cVs)] == 0xF3 || cl[DIV_PAT_FX(cVs)] == 0xF4) vs = (cl[DIV_PAT_FX(cVs)] == 0xF3 ? 1 : -1) * cl[DIV_PAT_FXVAL(cVs)];
           if (cl[DIV_PAT_FX(cE5)] == 0xE5) e5 = cl[DIV_PAT_FXVAL(cE5)] - 0x80;
           if (cl[DIV_PAT_FX(cDuty)] == 0x12) chDuty = cl[DIV_PAT_FXVAL(cDuty)];
           if (cl[DIV_PAT_FX(cSl)] == 0x01 || cl[DIV_PAT_FX(cSl)] == 0x02) sl = (cl[DIV_PAT_FX(cSl)] == 0x01 ? slMul : -slMul) * cl[DIV_PAT_FXVAL(cSl)];
           if (cl[DIV_PAT_FX(cShape)] == 0xE3) vShape = cl[DIV_PAT_FXVAL(cShape)];
           if (cl[DIV_PAT_FX(cVibF)] == 0xE4) vFine = cl[DIV_PAT_FXVAL(cVibF)];
           if (cl[DIV_PAT_FX(cVib)] == 0x04) { vr = cl[DIV_PAT_FXVAL(cVib)] >> 4; vd = cl[DIV_PAT_FXVAL(cVib)] & 15; }
-          if (cl[DIV_PAT_NOTE] == DIV_NOTE_OFF) playing = false;
-          else if (cl[DIV_PAT_NOTE] >= 0) {
+          const bool porta = pmc && cl[DIV_PAT_FX(cSl)] == 0x03 && cl[DIV_PAT_FXVAL(cSl)] > 0;
+          if (porta) sl = 0; // 03 takes over the slide speed and ends at 0 (targetResetsSlides)
+          if (cl[DIV_PAT_NOTE] == DIV_NOTE_OFF) playing = pOn = false;
+          else if (cl[DIV_PAT_NOTE] >= 0 && porta && playing) {
+            pReg = noteReg(base + (ins >= 0 ? macroAt(song.ins[ins]->std.arpMacro, vf - t0) : 0));
+            pOn = true; pV = cl[DIV_PAT_FXVAL(cSl)]; pNote = cl[DIV_PAT_NOTE];
+          } else if (cl[DIV_PAT_NOTE] >= 0) {
+            pOn = false;
             playing = true; base = cl[DIV_PAT_NOTE]; t0 = vf; slAcc = 0; vPos = 0;
             if (cl[DIV_PAT_INS] >= 0) ins = cl[DIV_PAT_INS];
           }
         }
       }
       slAcc += sl; // slides and vibrato step every tick, the note's own included
+      if (vs) { cv += vs; if (cv > 15 << 8) { cv = 15 << 8; vs = 0; } else if (cv < 0) { cv = 0; vs = 0; } chVol = cv >> 8; }
+      if (pOn) {
+        const int dst = noteReg(pNote);
+        pReg += std::clamp(dst - pReg, -pV, pV);
+        if (pReg == dst) { pOn = false; base = pNote; }
+      }
       if (vd) vPos = (vPos + vr) & 63;
       const int f = vf - pad;
       if (f < 0 || f >= n) continue;
@@ -1074,7 +1238,7 @@ bool nsfBuildSong(DivSong& song, const uint8_t* data, size_t len, int track, int
         mVol = chVol * macroAt(m.volMacro, t) / 15;
         const int off = e5 + slAcc + (vd ? vibOff(vd, vPos, vShape, vFine) : 0) + macroAt(m.pitchMacro, t);
         // period mode compares the register: root of (note + arp) minus the offsets (clamped as nes.cpp does)
-        mP = pmc ? std::clamp(noteReg(base + macroAt(m.arpMacro, t)) - off, 0, 0x7ff) : (base + macroAt(m.arpMacro, t)) * 128 + off;
+        mP = pmc ? std::clamp((pOn ? pReg : noteReg(base + macroAt(m.arpMacro, t))) - off, 0, 0x7ff) : (base + macroAt(m.arpMacro, t)) * 128 + off;
         if (m.dutyMacro.len) chDuty = macroAt(m.dutyMacro, t);
         mDuty = chDuty;
         mOn = k == K_VRC7 || mVol > 0;
