@@ -1567,11 +1567,14 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
               pitchLossy.push({ ch, from: seq[ri].frame, to: j < lim(ri) ? seq[j].frame : seq[ri].frame + 600 });
             };
             // Linear pitch: units per tick and whether Furnace stops at the target (03, E1/E2) or slides on (01/02).
-            const units = slideFx === 0x03 || slideFx === 0x01 || slideFx === 0x02 ? slideVal * slideUnit : (slideVal >> 4) * 4 * slideUnit;
+            // Non-linear pitch: 01/02 move the period by the raw value per tick (playback.cpp scales by pitchSlideSpeed only
+            // under linearPitch) and run on past every note until the 0..2047 clamp (nes.cpp NOTE_PORTA, target note 0 / 179).
+            const nonLinSlide = !linear && (slideFx === 0x01 || slideFx === 0x02) && slideVal > 0;
+            const units = nonLinSlide ? slideVal : slideFx === 0x03 || slideFx === 0x01 || slideFx === 0x02 ? slideVal * slideUnit : (slideVal >> 4) * 4 * slideUnit;
             // 01/02 run on to Furnace's stop note (playback.cpp 0x01/0x02 portaNote: 179 / 0, or 156 / getPortaFloor 60 with
             // limitSlides; FamiStudio 120 / -59 or 97 / 1) and hold there (nes.cpp NOTE_PORTA clamps baseFreq to it).
             const limSl = m.compatFlags?.limitSlides === true;
-            const totalUnits = slideFx === 0x01 ? ((limSl ? 97 : 120) - from) * 128
+            const totalUnits = nonLinSlide ? Infinity : slideFx === 0x01 ? ((limSl ? 97 : 120) - from) * 128
               : slideFx === 0x02 ? (from - (limSl ? 1 : -59)) * 128 : Math.abs(to - from) * 128;
             const [step, curveErr] = to !== from && mag > 0 && linear && mag <= 127.5
               ? bestSlideStep({ rawFrom: pulsePeriodRaw(from), fromPeriod: pFrom(from), toPeriod: pFrom(to), unitsPerTick: units, totalUnits, dirUp: to > from, furPitch: fineRaw - 128, fsOffset: fineSent || 0, frames: Math.max(1, span(ri)), perTick, guess: mag, clock })
@@ -1582,7 +1585,9 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             // unrolled pitch macro) as a relative 0x49 envelope; it holds the last offset once the slide reaches its target.
             // shortcut: a 04xy / 00xy change mid-slide without a note sends 0x4a and drops the offset; merge it into the
             // vibrato envelope if a song needs that.
-            const curveMiss = linear && to !== from && mag > 0 && (Math.abs(to - from) > 2 || mag > 127.5 || curveErr > 0);
+            // A FamiStudio 0x50 slide stops on its target note period; Furnace's non-linear 01/02 does not (Future_Re-ference
+            // triangle frame 3026: 02 30 159 -> 303, the 0x50 slide to the nearest note stopped at 301), so it takes the envelope.
+            const curveMiss = nonLinSlide || linear && to !== from && mag > 0 && (Math.abs(to - from) > 2 || mag > 127.5 || curveErr > 0);
             // The engine zeroes a relative pitch envelope's running offset only on a note attack (famistudio_do_note_attack
             // @reset_pitch_env); 0x49, 0x4a and a 0x43 note keep it. envCarry models that running offset: a slide envelope on
             // a no-attack 03 starts with a step that cancels it (turtle_byte pulse1 frame 403: 462 played 739), and a no-attack
@@ -1623,7 +1628,11 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
               let prev = envCarry, u = 0, clamped = false;
               for (let f = 0; f < Math.max(1, open ? OPEN_SLIDE_FRAMES : full); f++) {
                 u = Math.min(totalUnits, units * (tickAtFrame(f, macroRate, rowPh) + 1));
-                const o = roundOnClock(raw * 2 ** (-((to > from ? u : -u) + fineRaw - 128) / 1536), clock) - 1 - base;
+                // shortcut: non-linear takes the fine pitch on the start period only (exact for E580); the 01 stop note (179) is
+                // taken as the period 0 clamp.
+                const o = nonLinSlide
+                  ? roundOnClock(raw * 2 ** (-(fineRaw - 128) / 1536), clock) - 1 + (slideFx === 0x02 ? u : -u) - base
+                  : roundOnClock(raw * 2 ** (-((to > from ? u : -u) + fineRaw - 128) / 1536), clock) - 1 - base;
                 // Furnace clamps the period to 0..2047 (nes.cpp) and holds it there; the envelope ends on the clamped offset and
                 // its held last value plays the rest (Rise triangle frame 1152: 02xx 241 -> 2047; dropping the envelope here
                 // played a 0x50 slide, +64 per frame). Steps past +-63 go out wide (encodeEnvelope).
