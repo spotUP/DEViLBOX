@@ -17,11 +17,14 @@ export interface LayoutPatchResult {
   patched: number;
   /** Edited cells with a note that the layout has no place for. */
   unplaced: Array<{ pattern: number; row: number; channel: number }>;
+  /** Edited cells growCell could not put in, with its reason. */
+  growRefused: Array<{ pattern: number; row: number; channel: number; reason: string }>;
 }
 
 export function patchModuleByLayout(source: ArrayBuffer | Uint8Array, layout: UADEPatternLayout, patterns: readonly Pattern[]): LayoutPatchResult {
   let buf: Uint8Array = new Uint8Array(source instanceof Uint8Array ? source : new Uint8Array(source)).slice();
-  const unplaced: LayoutPatchResult['unplaced'] = [];
+  let unplaced: LayoutPatchResult['unplaced'] = [];
+  const growRefused: LayoutPatchResult['growRefused'] = [];
   let patched = 0;
   for (const { pattern, row, channel, cell } of editedCells(patterns)) {
     const fx = layout.effectPatches?.(pattern, row, channel, cell);
@@ -49,7 +52,19 @@ export function patchModuleByLayout(source: ArrayBuffer | Uint8Array, layout: UA
       if (grown) { buf = grown; patched++; unplaced.splice(i, 1); }
     }
   }
-  return { bytes: buf, patched, unplaced };
+  // A field the row has no bytes for (growCell): each insert moves what follows it, so the module is laid out again after every one.
+  if (layout.growCell && layout.relayout) {
+    let fresh = layout;
+    for (const { pattern, row, channel, cell } of editedCells(patterns)) {
+      const next = fresh.growCell!(buf, pattern, row, channel, cell);
+      if (typeof next === 'string') { growRefused.push({ pattern, row, channel, reason: next }); continue; }
+      if (next === buf) continue;
+      buf = next; patched++;
+      unplaced = unplaced.filter((u) => u.pattern !== pattern || u.row !== row || u.channel !== channel);
+      fresh = fresh.relayout?.(buf) ?? fresh;
+    }
+  }
+  return { bytes: buf, patched, unplaced, growRefused };
 }
 
 /**

@@ -135,6 +135,11 @@ export interface UADEPatternLayout {
    * reason it cannot. The module grows, so later offsets of this layout are stale: the caller parses the result again.
    */
   growCell?: (module: Uint8Array, pattern: number, row: number, channel: number, cell: TrackerCell) => Uint8Array | string;
+  /**
+   * The layout of a module growCell returned (the format's parser run again). Set: patchModuleByLayout grows the module
+   * itself (every writer, next play and Export alike); unset: the format's own exporter calls growCell.
+   */
+  relayout?: (module: Uint8Array) => UADEPatternLayout | undefined;
 }
 
 /**

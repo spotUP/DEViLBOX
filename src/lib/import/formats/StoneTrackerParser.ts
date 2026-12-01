@@ -278,40 +278,64 @@ export function parseStoneTrackerFile(buffer: ArrayBuffer | Uint8Array, filename
         // A changed note goes through encodeCell at the note word (getCellFileOffset); no note word: unplaced.
         return { patches, noteUnchanged: cell.note === wasNote };
       },
-      // An effect the row has no effect word for (a row without effects, or the second grid effect on a row with one): new
-      // words are put in after the row's last word (its end-of-row bit moves to the new last word), or an empty row is split
-      // out of its $7F run. Every following byte moves by the words added and the header's song/pattern offsets move with it.
+      // A field the row has no word for, put in by growing the module. An effect (a row without effects, or the second grid
+      // effect on a row with one): new words after the row's last word (its end-of-row bit moves to the new last word). A note
+      // 1-36 on a row without a note word: written into the row's sample-only word, else a new note word first in the row. An
+      // empty row is split out of its $7F run. Every following byte moves by the words added and the header's song/pattern
+      // offsets move with it.
       growCell: (module, pattern, row, channel, cell) => {
         const was = parsedRows[pattern]?.[channel]?.[row];
         if (!was) return 'this row is past its track pattern';
         const shownCount = was.effects.filter((e) => gridEffect(e.cmd, e.param) !== null).length;
         const edits = [{ typ: cell.effTyp, val: cell.eff }, { typ: cell.effTyp2 ?? 0, val: cell.eff2 ?? 0 }].slice(shownCount).filter((e) => e.typ || e.val);
-        if (edits.length === 0) return module;
+        const noteCode = cell.note ? cell.note - NOTE_OFFSET : 0;
+        const newNote = was.noteAt < 0 && noteCode >= 1 && noteCode <= MAX_NOTE;
+        if (edits.length === 0 && !newNote) return module;
         const words = edits.map((e) => effectWord(e.typ, e.val));
         if (words.some((w) => w === null)) return 'an effect StoneTracker has no command for is not written';
         if (was.effects.length + words.length > (channel === voices ? 8 : 7)) return 'the row already holds the most effects StoneTracker allows';
-        const effectBytes = words.flatMap((w, i) => [(w!.cmd + FIRST_EFFECT) | (i === words.length - 1 ? 0x80 : 0), w!.param]);
-        let out = module.slice();
-        let at: number, remove: number, insert: number[];
+        const effectBytes = words.flatMap((w) => [w!.cmd + FIRST_EFFECT, w!.param]);
+        // Put `insert` at `at` (replacing `remove` bytes); header offsets at or past `from` move.
+        const splice = (m: Uint8Array, at: number, remove: number, insert: number[], from: number): Uint8Array => {
+          const delta = insert.length - remove;
+          const grown = new Uint8Array(m.length + delta);
+          grown.set(m.subarray(0, at)); grown.set(insert, at); grown.set(m.subarray(at + remove), at + insert.length);
+          for (let i = 0; i < nbSong + nbPattern + nbCtrl; i++) {
+            const o = 48 + 4 * i, v = u32(grown, o);
+            if (v >= from) { const nv = v + delta; grown[o] = nv >>> 24; grown[o + 1] = (nv >>> 16) & 0xff; grown[o + 2] = (nv >>> 8) & 0xff; grown[o + 3] = nv & 0xff; }
+          }
+          return grown;
+        };
+        let out: Uint8Array = module.slice();
+        const sample = cell.instrument >= 1 && cell.instrument <= 255 ? cell.instrument : 0;
         if (was.endAt >= 0 && was.runAt < 0) {
-          at = was.endAt; remove = 0; insert = effectBytes;
-          out[at - 2] &= 0x7f;
-        } else if (was.runAt >= 0 && was.noteAt < 0 && was.sampleAt < 0 && was.effects.length === 0) {
-          // $7F nn = this row and nn more are empty: rows before this one keep a run, this row gets the effects, the rest a run.
-          const rest = out[was.runAt + 1] - was.runRow;
-          insert = [...(was.runRow > 0 ? [0xff, was.runRow - 1] : []), ...effectBytes, ...(rest > 0 ? [0xff, rest - 1] : [])];
-          at = was.runAt; remove = 2;
-        } else return 'this row has no words of its own to add an effect to';
-        const delta = insert.length - remove;
-        const grown = new Uint8Array(out.length + delta);
-        grown.set(out.subarray(0, at)); grown.set(insert, at); grown.set(out.subarray(at + remove), at + insert.length);
-        for (let i = 0; i < nbSong + nbPattern + nbCtrl; i++) {
-          const o = 48 + 4 * i, v = u32(grown, o);
-          if (v >= at + remove) { const nv = v + delta; grown[o] = nv >>> 24; grown[o + 1] = (nv >>> 16) & 0xff; grown[o + 2] = (nv >>> 8) & 0xff; grown[o + 3] = nv & 0xff; }
+          // Effects first (at the row's end), then the note word at its start, so the second offset is still the parsed one.
+          if (effectBytes.length > 0) {
+            effectBytes[effectBytes.length - 2] |= 0x80;
+            out[was.endAt - 2] &= 0x7f;
+            out = splice(out, was.endAt, 0, effectBytes, was.endAt);
+          }
+          if (newNote && was.sampleAt >= 0) out[was.sampleAt] = (out[was.sampleAt] & 0x80) | noteCode;
+          else if (newNote) {
+            const words = [was.sampleAt, ...was.effectAts].filter((a) => a >= 0);
+            if (words.length === 0) return 'this row has no words of its own to add to';
+            const rowStart = Math.min(...words);
+            // A track pattern starting at this row keeps its offset: the note word becomes its first word.
+            out = splice(out, rowStart, 0, [noteCode, sample], rowStart + 1);
+          }
+          return out;
         }
-        out = grown;
-        return out;
+        if (was.runAt >= 0 && was.noteAt < 0 && was.sampleAt < 0 && was.effects.length === 0) {
+          // $7F nn = this row and nn more are empty: rows before this one keep a run, this row gets its words, the rest a run.
+          const own = [...(newNote ? [noteCode, sample] : []), ...effectBytes];
+          own[own.length - 2] |= 0x80;
+          const rest = out[was.runAt + 1] - was.runRow;
+          const insert = [...(was.runRow > 0 ? [0xff, was.runRow - 1] : []), ...own, ...(rest > 0 ? [0xff, rest - 1] : [])];
+          return splice(out, was.runAt, 2, insert, was.runAt + 2);
+        }
+        return 'this row has no words of its own to add to';
       },
+      relayout: (module) => parseStoneTrackerFile(module, filename, sampleBank).uadePatternLayout,
       getCellFileOffset: (pattern: number, row: number, channel: number): number => cellOffsetMap[pattern]?.[channel]?.[row] ?? -1,
     } as UADEPatternLayout,
     stoneTrackerSampleData: copy(bank),

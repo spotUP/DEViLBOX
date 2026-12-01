@@ -3,7 +3,7 @@
  * first byte, end-of-row bit included); an effect on a row with no effect word for it gets a new word put in, the rest of the module
  * moved by those bytes and nothing else changed.
  */
-import { describe, it, expect, afterEach } from 'vitest';
+import { describe, it, expect, afterEach, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
@@ -11,6 +11,11 @@ import { parseStoneTrackerFile } from '@/lib/import/formats/StoneTrackerParser';
 import { exportStoneTracker } from '@/lib/export/StoneTrackerExporter';
 import { getCellFileOffset } from '@/engine/uade/UADEPatternEncoder';
 import { baselineOf, setGridBaseline } from '@/lib/song/gridBaseline';
+import { editedModuleForPlay } from '@/engine/replayer/editedModuleForPlay';
+import type { NativeEngineDescriptor } from '@/engine/replayer/wasmEngineRegistry';
+
+// The next play without the export read-back (no stores in a test): the layout writer is the route left.
+vi.mock('@/lib/export/nativeExportRouter', () => ({ exportNativeSong: async () => null }));
 
 const dir = join(process.cwd(), 'public/data/songs/stonetracker');
 const src = new Uint8Array(readFileSync(join(dir, 'hypnosphere.spm')));
@@ -96,5 +101,35 @@ describe('StoneTracker export: notes out of range and effects with no word', () 
     expect(back.patterns[pos.p].channels[pos.c].rows[pos.r].effTyp).toBe(0x0f);
     expect(back.patterns[pos.p].channels[pos.c].rows[pos.r].eff).toBe(0x04);
     for (const d of changedCells(parse(src), back)) expect(d.r).toBe(pos.r);
+  });
+
+  it('the next play loads the module with the inserted effect word and note word, as Export writes it', async () => {
+    const song = parse(src);
+    const fx = find(song, ({ p, c, r }) => {
+      const x = song.patterns[p].channels[c].rows[r];
+      return x.note > 0 && x.effTyp === 0 && x.eff === 0 && getCellFileOffset(song.uadePatternLayout!, p, r, c) >= 0;
+    });
+    const empty = find(song, ({ p, c, r }) => {
+      const x = song.patterns[p].channels[c].rows[r];
+      return p !== fx.p && r > 0 && x.note === 0 && x.instrument === 0 && x.effTyp === 0 && x.effTyp2 === 0 && song.patterns[p].channels[c].rows[r - 1].note === 0;
+    });
+    setGridBaseline(baselineOf(song.patterns));
+    const fxRows = song.patterns[fx.p].channels[fx.c].rows;
+    fxRows[fx.r] = { ...fxRows[fx.r], effTyp: 0x0c, eff: 0x20 };
+    const emptyRows = song.patterns[empty.p].channels[empty.c].rows;
+    emptyRows[empty.r] = { ...emptyRows[empty.r], note: 13 + 12, instrument: 1 };
+    const desc = { key: 'StoneTracker', fileDataKey: 'stoneTrackerFileData' } as unknown as NativeEngineDescriptor;
+    const played = await editedModuleForPlay(song, desc);
+    expect(played).not.toBeNull();
+    const bytes = new Uint8Array(played as Uint8Array);
+    const exported = await exportStoneTracker(song);
+    expect(exported.warnings).toEqual([]);
+    expect(Buffer.compare(Buffer.from(bytes), Buffer.from(exported.data))).toBe(0);
+    expect(bytes.length).toBeGreaterThan(src.length);
+    const back = parse(bytes);
+    const fxCell = back.patterns[fx.p].channels[fx.c].rows[fx.r];
+    expect([fxCell.effTyp, fxCell.eff]).toEqual([0x0c, 0x20]);
+    const noteCell = back.patterns[empty.p].channels[empty.c].rows[empty.r];
+    expect([noteCell.note, noteCell.instrument]).toEqual([25, 1]);
   });
 });
