@@ -975,7 +975,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     const out: number[] = [];
     const fx: Array<[number, number]> = [];
     // 2A03 hardware volume state (nes.cpp): 15xx envMode, 16xx length index, volume column = envelope period in envelope modes.
-    let envMode = 3, lenIdx = 0x1f, furVol = 15, furRaw = volMax(ch), baked = false, lastSpd = -1;
+    let envMode = 3, lenIdx = 0x1f, triLin = -1, furVol = 15, furRaw = volMax(ch), baked = false, lastSpd = -1;
     let bake: { vol: number; vals: number[]; held: boolean; loop: number; release: number; frame: number } | null = null; // the baked note's channel volume and volume macro frames
     let slideOps: number[] = [];
     let slVol = volMax(ch), slStep = 0, slFrame = 0; // Furnace channel volume under a running 0Axy (volume units), its step per tick
@@ -1078,7 +1078,8 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
       // slVol: the 0Axy slide's start volume; a volume column replaces it first.
       const slLive = slideOps.length > 0 || liveAfter(ri, (c) => hasFx(c, 0x0a), (c) => c.volume >= 0);
       // furVol: read by notes (instrument key, bake, volume byte); a volume column replaces it first.
-      const furLive = liveAfter(ri, isNote, (c) => c.volume >= 0);
+      const furLive = liveAfter(ri, (c) => isNote(c) || (ch === 2 && hasFx(c, 0x19)), (c) => c.volume >= 0);
+      const triLive = ch === 2 && triLin >= 0 && liveAfter(ri, isNote, (c) => hasFx(c, 0x19));
       // bake/baked: read by a volume column on a row with no note; a note re-bakes first.
       const bakeLive = liveAfter(ri, (c) => c.volume >= 0, (c) => isNote(c));
       return JSON.stringify([envMode, lenIdx, furLive ? furRaw : null, ch === 0 && !spdOut ? lastSpd : null,
@@ -1086,7 +1087,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
         slideOps, slLive ? slVol : null, slideOps.length ? slStep : null, lastIns, lastVol, empty,
         vibLive ? [vibPos, (vibXY & 15) > 0 ? seq[ri].tk - vibFrame : 0] : null, insLive ? curInsIdx : null, noteLive ? curNote : null,
         // slideEnv / envCarry stay out of this state: with them in, turtle_byte pulse2 instrument-9 arpeggios played a frame off (637, 9231).
-        vibXY, vibOn, arpXY, arpXY !== 0 ? (arpPos + seq[ri].tk - arpFrame) % 3 : null, arpOn, offLive ? keyOff : null, noteArp, fineRaw, fineSent, heldSlide]);
+        vibXY, vibOn, arpXY, arpXY !== 0 ? (arpPos + seq[ri].tk - arpFrame) % 3 : null, arpOn, offLive ? keyOff : null, noteArp, fineRaw, fineSent, heldSlide, triLive ? triLin : null]);
     };
     // Song loop: Furnace keeps the end-of-song state (fine pitch, arp, vibrato, slides, volume) at the loop target, while
     // the stream's 0x42 jump replays first-pass bytes. Each channel converts the loop pass with the end-of-song state;
@@ -1180,7 +1181,15 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             // 13xy/14xy pulse sweep -> $4001/$4005 and 19xx triangle linear counter -> $4008: opcode $60 (engine DEViLBOX patch),
             // byte = Furnace's register value (nes.cpp DIV_CMD_NES_SWEEP: 13 = 0x88|xy, 14 = 0x80|xy, xy 0 = 0x08 off).
             else if ((t === 0x13 || t === 0x14) && ch < 2) ops.push(0x60, v === 0 ? 0x08 : (t === 0x13 ? 0x88 : 0x80) | (v & 0x77));
-            else if (t === 0x19 && ch === 2) ops.push(0x60, v & 0xff);
+            // nes.cpp:727-735: 19xx writes $4008 = (outVol ? linearCount : 0) and rewrites $400B (reload), so at volume 0 the
+            // triangle stops until a note-on writes linearCount again (:607; a note on the 19xx row runs after it and sounds).
+            // The engine keeps the triangle at volume 0 (see the volume column), so send $80 (silent: halt, reload 0) and hand
+            // the engine the real value on the next note (triLin).
+            else if (t === 0x19 && ch === 2) {
+              const silent = !isNote(cell) && (cell.volume >= 0 ? cell.volume : furVol) === 0;
+              ops.push(0x60, silent ? 0x80 : v & 0xff);
+              triLin = silent ? v & 0xff : -1;
+            }
             else lossy.add(`effect ${t.toString(16).toUpperCase().padStart(2, '0')}${ch === DPCM_CH ? ' on DPCM' : ch === NOISE_CH ? ' on noise' : ''}`);
           }
           const nv = convertFurnaceNoteValue(cell);
@@ -1216,6 +1225,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
                 else if (fdsGain && fm.modSpeed & 0xfff) ops.push(0x58, fdsGain);
               }
               rowByte = n >= 13 && n <= 75 ? [n - 12] : [0x40, n];
+              if (ch === 2 && triLin >= 0 && !hasFx(cell, 0x19)) { ops.push(0x60, triLin); triLin = -1; }
             }
           }
           // 15xx/16xx: opcode $5f (engine DEViLBOX patch) sets the channel's envMode (bits 4-5 of $4000/$400C) and length index
