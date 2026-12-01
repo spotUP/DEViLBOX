@@ -247,6 +247,7 @@ export interface FormatStore {
   /** TrackerSong.uadeLoopRows: the rows the scan grid repeats past its end. */
   uadeLoopRows: number | null;
   uadePlayerTickGrid: boolean;
+  uadePassTicks: number | null;
   /** David Whittaker: the row clock the parser walked (TrackerSong.davidWhittakerClock); the engine maps its played ticks onto the grid with it (position reports, Play Pattern seek and loop). */
   davidWhittakerClock: { speedChanges: { tick: number; speed: number }[]; passTicks: number } | null;
   libopenmptFileData: ArrayBuffer | null;
@@ -810,6 +811,7 @@ export const useFormatStore = create<FormatStore>()(
     uadeFirstTick: null,
     uadeLoopRows: null,
     uadePlayerTickGrid: false,
+    uadePassTicks: null,
     davidWhittakerClock: null,
     libopenmptFileData: null,
     hivelyMeta: null,
@@ -1568,6 +1570,7 @@ export const useFormatStore = create<FormatStore>()(
         state.uadeFirstTick = (song as any).uadeFirstTick ?? null;
         state.uadeLoopRows = (song as any).uadeLoopRows ?? null;
         state.uadePlayerTickGrid = (song as any).uadePlayerTickGrid === true;
+        state.uadePassTicks = (song as any).uadePassTicks ?? null;
         state.davidWhittakerClock = (song as any).davidWhittakerClock ?? null;
         state.libopenmptFileData = (song as any).libopenmptFileData ?? null;
         if (song.furnaceNative) {
@@ -1966,6 +1969,7 @@ export const useFormatStore = create<FormatStore>()(
       state.uadeFirstTick = null;
       state.uadeLoopRows = null;
       state.uadePlayerTickGrid = false;
+      state.uadePassTicks = null;
       state.davidWhittakerClock = null;
       state.libopenmptFileData = null;
       state.originalModuleData = null;

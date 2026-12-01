@@ -612,6 +612,9 @@ export interface TrackerSong {
    *  (CIA-A Timer B) then drives the playhead (playerTickGridPosition). Set only by
    *  a parser whose grid is proven tick-exact against UADE's Paula output. */
   uadePlayerTickGrid?: boolean;
+  /** Player ticks of one song pass on a uadePlayerTickGrid song: the player's restart costs one init frame, so a
+   *  pass is rows*speed+1 and the playhead's tick count wraps on it (TickGrid.passTicks). */
+  uadePassTicks?: number;
 
   /** Subsongs of a UADE-played song whose parser decoded every subsong's order:
    *  `orders[n]` is subsong n's song order over the shared patterns, `start` the

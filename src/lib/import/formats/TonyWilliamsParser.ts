@@ -95,6 +95,9 @@ export async function parseTonyWilliamsFile(buffer: ArrayBuffer, filename: strin
     // The player steps on its 50 Hz vertical-blank interrupt, not CIA-A Timer A (which stays 0 for TW), so the
     // playhead must follow UADE's player-interrupt count; without this the cursor never got an engine row.
     uadePlayerTickGrid: true,
+    // The player's song restart spends one init frame before row 0 plays again: one pass is rows*speed+1 ticks,
+    // so without the wrap every onset after a loop lands a tick late (a row late where it sits on the row's last frame).
+    uadePassTicks: walk.ticks * walk.info.speed + 1,
     uadeEditableFileData: buffer.slice(0), uadeEditableFileName: filename,
   };
   const layout: UADEVariablePatternLayout = {
