@@ -41,6 +41,19 @@ describe('DivCompatFlags coverage', () => {
     for (const f of fields) expect(parser, f).toMatch(new RegExp(`\\b${f}\\b`));
   });
 
+  it('fileops WASM packer sets the same sequencer bits as the TS packer', () => {
+    // .fur loads take the pre-packed fileops path; a bit missing there never reaches the sequencer.
+    const bits = (src: string, start: string, end: string) => {
+      const from = src.indexOf(start);
+      const body = src.slice(from, src.indexOf(end, from));
+      return [...body.matchAll(/if \(cf\.([A-Za-z0-9_]+)\)\s+flags \|= \(1u? << (\d+)\)/g)].map((m) => `${m[1]}:${m[2]}`);
+    };
+    const ts = bits(read('src/lib/export/FurnaceSequencerSerializer.ts'), 'function packCompatFlags', 'let flagsExt');
+    const cpp = bits(read('furnace-fileops-wasm/src/FurnaceFileOps.cpp'), 'int fur_get_packed_compat_flags', 'which == 1');
+    expect(ts.length).toBe(31);
+    expect(cpp).toEqual(ts);
+  });
+
   it('dispatch engine sends every field in struct order', () => {
     const eng = read('src/engine/furnace-dispatch/FurnaceDispatchEngine.ts');
     const body = eng.slice(eng.indexOf('new Uint8Array(58)'));
