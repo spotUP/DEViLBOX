@@ -15,50 +15,9 @@
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { getToneEngine } from '../../../engine/ToneEngine';
 import { OBXD_NATIVE_PRESETS } from '../../../constants/oberheimPresets';
+import { useInstrumentStore } from '@stores/useInstrumentStore';
+import { OBXF_PARAM_ID } from '@engine/vstbridge/obxfParams';
 
-// OBXf UI param string ID → OBXd audio worklet param index mapping
-// OBXf (OB-Xf fork) has ~80+ params with string IDs; OBXd audio WASM has 45 integer-indexed params
-const OBXF_ID_TO_OBXD: Record<string, number> = {
-  // Master
-  Volume: 34,        // MASTER_VOLUME
-  // Global
-  Polyphony: 35,     // VOICES
-  Portamento: 38,    // PORTAMENTO
-  Unison: 36,        // UNISON
-  UnisonDetune: 37,  // UNISON_DETUNE
-  // Oscillators
-  Osc1Pitch: 1,      // OSC1_OCTAVE (semitone → octave, both 0-1 normalized)
-  Osc2Detune: 7,     // OSC2_DETUNE
-  Osc2Pitch: 6,      // OSC2_OCTAVE
-  OscPW: 3,          // OSC1_PW
-  Osc2PWOffset: 8,   // OSC2_PW
-  OscSync: 11,       // OSC_SYNC
-  // Mixer
-  Osc1Mix: 4,        // OSC1_LEVEL
-  Osc2Mix: 9,        // OSC2_LEVEL
-  NoiseMix: 41,      // NOISE_LEVEL
-  // Filter
-  FilterCutoff: 13,  // FILTER_CUTOFF
-  FilterResonance: 14, // FILTER_RESONANCE
-  FilterEnvAmount: 16, // FILTER_ENV_AMOUNT
-  FilterKeyFollow: 17, // FILTER_KEY_TRACK
-  Filter4PoleMode: 15, // FILTER_TYPE
-  // Filter Envelope
-  FilterEnvAttack: 19,  // FILTER_ATTACK
-  FilterEnvDecay: 20,   // FILTER_DECAY
-  FilterEnvSustain: 21, // FILTER_SUSTAIN
-  FilterEnvRelease: 22, // FILTER_RELEASE
-  VelToFilterEnv: 18,   // FILTER_VELOCITY
-  // Amp Envelope
-  AmpEnvAttack: 23,  // AMP_ATTACK
-  AmpEnvDecay: 24,   // AMP_DECAY
-  AmpEnvSustain: 25, // AMP_SUSTAIN
-  AmpEnvRelease: 26, // AMP_RELEASE
-  // LFO (map LFO1 → OBXd's single LFO)
-  LFO1Rate: 27,        // LFO_RATE
-  LFO1ModAmount1: 30,  // LFO_OSC_AMOUNT
-  LFO1ModAmount2: 31,  // LFO_FILTER_AMOUNT
-};
 
 interface OBXfUIModule {
   _obxf_ui_init: () => void;
@@ -124,6 +83,19 @@ export const OBXfHardwareUI: React.FC<OBXfHardwareUIProps> = ({
   const moduleRef = useRef<OBXfUIModule | null>(null);
   const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  // The instrument's OB-Xf values (imported preset, saved song): mirrored into the JUCE knobs, the Monique pattern.
+  // setValue in obxf_ui_set_param does not notify listeners, so the mirror does not echo back to the engine.
+  const obxfParams = useInstrumentStore((s) => s.instruments.find((i) => i.id === instrumentId)?.parameters);
+  useEffect(() => {
+    const m = moduleRef.current;
+    const ids = (window as unknown as { _obxfParamIds?: string[] })._obxfParamIds;
+    if (!loaded || !m || !ids || !obxfParams) return;
+    ids.forEach((id, index) => {
+      const value = obxfParams[id];
+      if (typeof value === 'number') m._obxf_ui_set_param(index, value);
+    });
+  }, [loaded, obxfParams]);
 
   const fbWidthRef = useRef(1440);
   const fbHeightRef = useRef(450);
@@ -283,7 +255,7 @@ export const OBXfHardwareUI: React.FC<OBXfHardwareUIProps> = ({
           () => canvas.removeEventListener('wheel', onWheel)
         );
 
-        // Parameter callback: WASM UI knob → name lookup → OBXd audio worklet
+        // Parameter callback: WASM UI knob → name lookup → OB-Xf engine param id (OBXF_PARAMETER_ORDER)
         // OBXf init emits window._obxfParamIds (string ID per JUCE param index)
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         (window as any)._obxfUIParamCallback = (paramIndex: number, normalizedValue: number) => {
@@ -293,22 +265,17 @@ export const OBXfHardwareUI: React.FC<OBXfHardwareUIProps> = ({
           const paramIds = (window as any)._obxfParamIds as string[] | undefined;
           if (!paramIds || paramIndex < 0 || paramIndex >= paramIds.length) return;
           const obxfId = paramIds[paramIndex];
-          const obxdParamId = OBXF_ID_TO_OBXD[obxfId];
-          if (obxdParamId === undefined) return; // no mapping for this OBXf param
+          const paramId = OBXF_PARAM_ID[obxfId];
+          if (paramId === undefined) return; // not in the OB-Xf engine (PanVoice etc.)
           try {
-            const engine = getToneEngine();
-            // eslint-disable-next-line @typescript-eslint/no-explicit-any
-            const instruments = (engine as any).instruments as Map<number, any>;
-            const key = (instrumentId << 16) | 0xFFFF;
-            const synth = instruments?.get(key);
-            if (synth?._worklet) {
-              synth._worklet.port.postMessage({
-                type: 'parameter',
-                paramId: obxdParamId,
-                value: normalizedValue,
-              });
+            for (const synth of getToneEngine().instancesOf(instrumentId)) {
+              if (synth && 'setParameter' in synth) (synth as unknown as { setParameter: (id: number, v: number) => void }).setParameter(paramId, normalizedValue);
             }
           } catch { /* engine not ready */ }
+          // The instrument keeps the value (descriptor configKey 'parameters'), so a save or reload plays the edit
+          const store = useInstrumentStore.getState();
+          const current = store.instruments.find((i) => i.id === instrumentId)?.parameters ?? {};
+          if (current[obxfId] !== normalizedValue) store.updateInstrument(instrumentId, { parameters: { ...current, [obxfId]: normalizedValue } });
         };
 
         // MIDI callback: JUCE on-screen keyboard → JS → audio worklet

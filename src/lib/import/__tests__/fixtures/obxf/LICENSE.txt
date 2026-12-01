@@ -1,0 +1,2 @@
+Flute.fxp: OB-Xf factory patch (Winds/Flute), author John Valentine, licence CC0 / Public Domain per the patch metadata.
+Copied from third-party/OB-Xf-main/assets/installer/Surge Synth Team/OB-Xf/Patches/Winds/ (OB-Xf, Surge Synth Team, GPL-3.0).
