@@ -27,6 +27,7 @@ import type { OctaMEDConfig, UADEChipRamInfo } from '@/types/instrument';
 import { mapXMEffectToMED } from '@/lib/export/MEDExporter';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { encodeMED4Cell, encodeMED3Cell } from '@/engine/uade/encoders/MEDEncoder';
+import { medSoundedNote } from './medSoundedNote';
 import { createSamplerInstrument } from './AmigaUtils';
 
 const TEXT_DECODER = new TextDecoder('iso-8859-1');
@@ -201,9 +202,8 @@ export function parseMEDFile(buffer: ArrayBuffer, filename: string): TrackerSong
   /** Grid note for a stored note number (1..127) on instrument inst. */
   const heardNote = (rawNote: number, inst: number): number => {
     const info = inst > 0 ? noteInfo[inst - 1] : undefined;
-    let n = rawNote + noteBaseTranspose + playTranspose + (info?.strans ?? 0);
-    if (info?.folds && n >= foldAt) n -= Math.floor((n - foldAt + 12) / 12) * 12;
-    return Math.max(1, n);
+    return medSoundedNote(rawNote + noteBaseTranspose,
+      { playTranspose, strans: info?.strans ?? 0, folds: info?.folds ?? false, foldAt });
   };
   /** Stored note number that sounds grid note n on inst (unfolded: a note at or above the fold point stays as typed). */
   const storedNote = (n: number, inst: number): number =>

@@ -23,12 +23,12 @@ import { unpackMmdc } from '../formats/mmdcCodec';
 
 const FILES = [
   'public/data/songs/octamed-mmdc/captain planet and the planeteers - title.mmdc',
-  'public/data/songs/OctaMED MMDC/Ratt/captain planet and the planeteers - 1.mmdc',
-  'public/data/songs/OctaMED MMDC/Ratt/captain planet and the planeteers - 3.mmdc',
-  'public/data/songs/OctaMED MMDC/Ratt/captain planet and the planeteers - 5.mmdc',
-  'public/data/songs/OctaMED MMDC/Richard Joseph/knightmare - title.mmdc',
-  'public/data/songs/OctaMED MMDC/Richard Joseph/knightmare - death.mmdc',
-  'public/data/songs/OctaMED MMDC/Richard Joseph/knightmare - ingame 2.mmdc',
+  'public/data/songs/octamed-mmdc/Ratt/captain planet and the planeteers - 1.mmdc',
+  'public/data/songs/octamed-mmdc/Ratt/captain planet and the planeteers - 3.mmdc',
+  'public/data/songs/octamed-mmdc/Ratt/captain planet and the planeteers - 5.mmdc',
+  'public/data/songs/octamed-mmdc/Richard Joseph/knightmare - title.mmdc',
+  'public/data/songs/octamed-mmdc/Richard Joseph/knightmare - death.mmdc',
+  'public/data/songs/octamed-mmdc/Richard Joseph/knightmare - ingame 2.mmdc',
 ].filter((p) => existsSync(join(process.cwd(), p))); // only the formats/ song is in git; the rest are local corpus
 
 let mod: LogModule;
@@ -71,7 +71,7 @@ describe('MMDC grid plays what the MMDC player plays', () => {
   }, 300_000);
 });
 
-const CP1 = 'public/data/songs/OctaMED MMDC/Ratt/captain planet and the planeteers - 1.mmdc';
+const CP1 = 'public/data/songs/octamed-mmdc/Ratt/captain planet and the planeteers - 1.mmdc';
 
 describe.skipIf(!existsSync(join(process.cwd(), CP1)))('MMDC grid folds notes above the third octave, and the edit path keeps the stored byte', () => {
   it('captain planet 1: stored notes past the fold show 12 lower; re-encoding keeps the bytes', () => {
