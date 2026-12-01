@@ -27,7 +27,7 @@ export function twInstrLo(dialect: TwDialect): number {
 }
 
 /** Operand bytes after a command byte at file offset `at`, read from the player's handlers. */
-export function twOperandLen(b: number, dialect: TwDialect = 1, at = 0): number {
+export function twOperandLen(b: number, dialect: TwDialect = 1, at = 0, op87: Tw87 = 'transpose'): number {
   if (b < 0x80) return 0;
   if (dialect === 2) {
     if (b >= 0xb0 && b <= 0xbf) return 3;
@@ -47,11 +47,16 @@ export function twOperandLen(b: number, dialect: TwDialect = 1, at = 0): number 
   } else if (b >= 0xc0 && b <= 0xcf) return 3;
   switch (b) {
     case 0x82: case 0x84: return 2;
-    case 0x87: return 1;
+    case 0x87: return op87 === 'rest' ? 0 : 1;
     case 0x88: case 0x8b: case 0x8c: return 3;
     case 0x89: return 5;
     default: return 0;
   }
+}
+
+/** A dialect 1/3 stream byte that takes one duration of the voice's time: a note, rest 0x85/0x86, or 0x87 where it is a rest. */
+export function twAdvancesTime(op: number, op87: Tw87 = 'transpose'): boolean {
+  return op < 0x80 || op === 0x85 || op === 0x86 || (op === 0x87 && op87 === 'rest');
 }
 
 /** A command that ends a block (end of pattern, loop jump, song end, stop). */
@@ -85,6 +90,8 @@ export interface TwSongInfo {
   /** voices the driver steps */
   voices: number;
   bpm: number;
+  /** what command 0x87 does in this player (dialects 1 and 3; see twCmd87) */
+  op87?: Tw87;
 }
 
 export interface TwWalk {
@@ -147,6 +154,34 @@ function hasD0Step(b: Uint8Array): boolean {
   return true;
 }
 
+/**
+ * What command 0x87 does, read from the player's handler. The dispatch `andiw #127,d0; addw d0,d0; movew pc@(table,d0.w)`
+ * names the handler table; entry 7 starts:
+ * - `moveb a1@+,a5@(d)`: one transpose for every voice (player globals; nevermind 0x202, added for every voice at 0x6d0);
+ * - `moveb a1@+,a0@(d)`: per-voice transpose (voice record; building site 0x1aa, added at 0x6a4);
+ * - `clrb a0@(9); bras <tail>` (shinobi 0x224, future basketball-3 0x22e: a0@(9) is the envelope volume, loaded from
+ *   a0@(36) at note on) or `moveb a0@(55),a0@(23)` (chuckie egg 2 0x290: duration reload, the note handler's tail
+ *   `movel a1,a0@(18); rts`): a rest of one duration with no operand byte.
+ */
+export type Tw87 = 'transpose' | 'globalTranspose' | 'rest';
+const cmd87Cache = new WeakMap<Uint8Array, Tw87>();
+export function twCmd87(b: Uint8Array): Tw87 {
+  const hit = cmd87Cache.get(b);
+  if (hit) return hit;
+  let kind: Tw87 = 'transpose';
+  for (let i = 0; i + 10 <= Math.min(b.length, 0x4000); i += 2) {
+    if (u16(b, i) !== 0x0240 || u16(b, i + 2) !== 0x007f || u16(b, i + 4) !== 0xd040 || u16(b, i + 6) !== 0x303b) continue;
+    const ext = u16(b, i + 8);
+    const table = i + 8 + ((ext & 0xff) >= 0x80 ? (ext & 0xff) - 256 : ext & 0xff);
+    const h = table + ((u16(b, table + 14) << 16) >> 16);
+    if (u16(b, h) === 0x1b59) kind = 'globalTranspose';
+    else if ((u16(b, h) === 0x4228 && u16(b, h + 2) === 0x0009) || (u16(b, h) === 0x1168 && u16(b, h + 4) === 0x0017)) kind = 'rest';
+    break;
+  }
+  cmd87Cache.set(b, kind);
+  return kind;
+}
+
 export function twSongInfo(b: Uint8Array, song: number): TwSongInfo | null {
   if (b.length < 0x400) return null;
   if (u16(b, 0) !== 0x6000) return twGen2Info(b, song);
@@ -165,15 +200,16 @@ export function twSongInfo(b: Uint8Array, song: number): TwSongInfo | null {
     lists.push(off);
   }
   const speed = b[base + song * 10 + 8] ?? 0;
-  return { base, songs, lists, instrumentTable: scanLea(b, 12), speed: speed > 0 ? speed : 1, dialect: hasD0Step(b) ? 1 : 3, voices: TW_VOICES, bpm: 125 };
+  return { base, songs, lists, instrumentTable: scanLea(b, 12), speed: speed > 0 ? speed : 1, dialect: hasD0Step(b) ? 1 : 3, voices: TW_VOICES, bpm: 125, op87: twCmd87(b) };
 }
 
 export function readTwBlock(b: Uint8Array, start: number, dialect: TwDialect = 1): TwCommand[] | null {
   const cmds: TwCommand[] = [];
   let p = start;
+  const op87 = dialect === 2 ? 'transpose' : twCmd87(b);
   for (let guard = 0; guard < 8192 && p < b.length; guard++) {
     const op = b[p] ?? 0;
-    const n = twOperandLen(op, dialect, p);
+    const n = twOperandLen(op, dialect, p, op87);
     if (p + 1 + n > b.length) return null;
     const args: number[] = [];
     for (let k = 0; k < n; k++) args.push(b[p + 1 + k] ?? 0);
@@ -196,6 +232,8 @@ export function walkTonyWilliams(input: ArrayBuffer | Uint8Array, song = 0): TwW
   let ticks = 0;
   // 0x83/0x94 clear the player's global state: the first voice to reach one ends the song for all voices
   let songEnd = Infinity;
+  const op87 = info.op87 ?? 'transpose';
+  const globalTranspose = op87 === 'globalTranspose';
   for (let ch = 0; ch < TW_VOICES; ch++) {
     const entries: number[] = [];
     const listAt = info.lists[ch] ?? -1;
@@ -223,12 +261,23 @@ export function walkTonyWilliams(input: ArrayBuffer | Uint8Array, song = 0): TwW
         events.push({ tick, channel: ch, block: start, cmd, pitch, transpose });
         if (op === 0x83 || op === 0x94) songEnd = Math.min(songEnd, tick);
         if (op >= 0xe0) dur = op - 0xdf;
-        else if (op === 0x87) transpose = (cmd.args[0] ?? 0) << 24 >> 24;
-        else if (op < 0x80 || op === 0x85 || op === 0x86) tick += dur;
+        else if (op === 0x87 && op87 === 'transpose') transpose = (cmd.args[0] ?? 0) << 24 >> 24;
+        else if (twAdvancesTime(op, op87)) tick += dur;
         if (tick > TW_MAX_TICKS) return null;
       }
     }
     ticks = Math.max(ticks, tick);
+  }
+  if (globalTranspose) {
+    // replay in tick, voice, stream order (shortcut: assumes the IRQ steps voices 0..3 in order; read the IRQ loop if a same-tick tie matters)
+    let transpose = 0;
+    const order = events.map((_, i) => i).sort((x, y) => events[x]!.tick - events[y]!.tick || events[x]!.channel - events[y]!.channel || x - y);
+    for (const i of order) {
+      const e = events[i]!;
+      e.transpose = transpose;
+      if (e.cmd.op < 0x80) e.pitch = (e.cmd.op + transpose) & 0x3f;
+      else if (e.cmd.op === 0x87) transpose = (e.cmd.args[0] ?? 0) << 24 >> 24;
+    }
   }
   if (songEnd < ticks) ticks = songEnd;
   return { channels: TW_VOICES, ticks: Math.max(1, ticks), events, info, blocks, voiceBlocks };

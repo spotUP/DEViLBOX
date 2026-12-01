@@ -6,7 +6,7 @@
  */
 import type { Pattern, TrackerCell, ChannelData } from '@/types';
 import { TW_FX } from './tonyWilliamsEffectGlyphs';
-import { twInstrLo, type TwDialect, type TwEvent, type TwWalk } from './tonyWilliamsWalk';
+import { twInstrLo, type Tw87, type TwDialect, type TwEvent, type TwWalk } from './tonyWilliamsWalk';
 
 export const TW_ROWS_PER_PATTERN = 64;
 const EFFECT_SLOTS = 5;
@@ -16,7 +16,7 @@ export const TW_NOTE_BASE = 13;
 type Fx = [effTyp: number, eff: number];
 
 /** The effect-column entry a command shows, or null (notes, instrument and end-of-block are not effects). */
-export function twCommandEffect(e: TwEvent, dialect: TwDialect = 1): Fx | null {
+export function twCommandEffect(e: TwEvent, dialect: TwDialect = 1, op87: Tw87 = 'transpose'): Fx | null {
   const { op, args } = e.cmd;
   const a0 = args[0] ?? 0;
   if (op >= 0xe0) return [TW_FX.duration, op - 0xdf];
@@ -40,7 +40,7 @@ export function twCommandEffect(e: TwEvent, dialect: TwDialect = 1): Fx | null {
     case 0x81: return [TW_FX.tie, 0];
     case 0x84: return [TW_FX.envelopeParams, a0];
     case 0x85: case 0x86: return [TW_FX.rest, op & 15];
-    case 0x87: return [TW_FX.transpose, a0];
+    case 0x87: return op87 === 'rest' ? [TW_FX.rest, 7] : [TW_FX.transpose, a0];
     case 0x88: return [TW_FX.slide, a0];
     case 0x89: return [TW_FX.vibrato, a0];
     case 0x8a: return [TW_FX.vibratoOff, 0];
@@ -122,7 +122,7 @@ export function buildTwGrid(walk: TwWalk): TwGrid {
       } else if (op >= instrLo && op <= 0xdf) {
         pendingInstr[ch] = { offset: e.cmd.offset, value: op - instrLo + 1 };
       } else {
-        const fx = twCommandEffect(e, dialect);
+        const fx = twCommandEffect(e, dialect, walk.info.op87);
         const slot = used[ch]?.[e.tick] ?? 0;
         if (fx && slot < EFFECT_SLOTS) {
           const c = cell as unknown as Record<string, number>;

@@ -17,7 +17,9 @@ vi.mock('@lib/import/formats/TonyWilliamsParser', async (importOriginal) => {
 
 import { parseModuleToSong } from '@/lib/import/parseModuleToSong';
 import { parseTonyWilliamsFile, isTonyWilliamsFormat } from '@lib/import/formats/TonyWilliamsParser';
-import { walkTonyWilliams } from '@lib/import/formats/tonyWilliamsWalk';
+import { walkTonyWilliams, twCmd87 } from '@lib/import/formats/tonyWilliamsWalk';
+import { twCommandEffect } from '@lib/import/formats/tonyWilliamsGrid';
+import { TW_FX } from '@lib/import/formats/tonyWilliamsEffectGlyphs';
 import { exportNativeSong } from '@lib/export/nativeExportRouter';
 
 const SONGS = ['public/data/songs/sound-images/Tony Williams/chuckie egg 2.tw'];
@@ -59,5 +61,36 @@ describe('Tony Williams player variants', () => {
     const diff = [...edited].flatMap((v, i) => (v === raw[i] ? [] : [i]));
     expect(diff.length).toBe(1);
     expect(edited[diff[0]!]).toBe(raw[diff[0]!]! + 1);
+  });
+  it('nevermind (dialect 3): 0x87 is one transpose for every voice, building site keeps it per voice', () => {
+    const D = 'public/data/songs/sound-images/Tony Williams/';
+    const nev = new Uint8Array(readFileSync(D + 'nevermind title.tw'));
+    // voice 0 at tick 4: 8b 0a -> 87 0c (both one operand in dialect 3); player 0x202 writes a5@(23), 0x6d0 adds it to every voice
+    expect([nev[0xad7], nev[0xad8]]).toEqual([0x8b, 10]);
+    nev[0xad7] = 0x87; nev[0xad8] = 12;
+    const w = walkTonyWilliams(nev)!;
+    const v1 = w.events.find((e) => e.channel === 1 && e.pitch >= 0)!;
+    expect(v1.tick).toBeGreaterThan(4);
+    expect(v1.transpose).toBe(12);
+    expect(v1.pitch).toBe((v1.cmd.op + 12) & 0x3f);
+    // building site's 0x87 handler (0x1aa) writes the voice record a0@(70): voice 0 sets -36 at tick 128, voice 1 never does
+    const viz = walkTonyWilliams(readFileSync(D + 'viz-the game - building site.tw'))!;
+    expect(viz.events.filter((e) => e.channel === 1 && e.pitch >= 0).every((e) => e.transpose === 0)).toBe(true);
+  });
+  it('chuckie egg 2: 0x87 is a one-duration rest with no operand, not a transpose', () => {
+    // handler table entry 7 = 0x290 `moveb a0@(55),a0@(23); movel a1,a0@(18); rts`: reload the duration and yield
+    const b = new Uint8Array(readFileSync('public/data/songs/sound-images/Tony Williams/chuckie egg 2.tw'));
+    expect(twCmd87(b)).toBe('rest');
+    const w = walkTonyWilliams(b)!;
+    // block 0xae5: e1 21 1c 87 15 21 1c 87 15 ...
+    const evs = w.events.filter((e) => e.block === 0xae5);
+    const i = evs.findIndex((e) => e.cmd.op === 0x87);
+    const [rest, next] = [evs[i]!, evs[i + 1]!];
+    expect(rest.cmd.length).toBe(1);
+    expect(next.cmd.op).toBe(0x15);
+    expect(next.tick).toBe(rest.tick + 2); // e1 = duration 2
+    expect(next.pitch).toBe(0x15);
+    expect(w.events.every((e) => e.transpose === 0)).toBe(true);
+    expect(twCommandEffect(rest, w.info.dialect, w.info.op87)).toEqual([TW_FX.rest, 7]);
   });
 });
