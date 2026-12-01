@@ -23,7 +23,7 @@ describe('setBfree .pgm parser', () => {
     expect(presets.map((p) => p.name)).toEqual(['Jazz 1 all', "U:Trumpet 8'", 'Program 3']);
     const a = presets[0].config.setbfree as Record<string, number>;
     expect([a.upper16, a.upper513, a.upper8, a.upper4]).toEqual([8, 8, 8, 0]);
-    expect(a).toMatchObject({ percEnable: 1, percVolume: 1, percDecay: 1, percHarmonic: 1, vibratoType: 6, vibratoUpper: 1, overdriveEnable: 1, leslieSpeed: 1, reverbMix: 1 });
+    expect(a).toMatchObject({ percEnable: 1, percVolume: 0, percDecay: 1, percHarmonic: 1, vibratoType: 6, vibratoUpper: 1, overdriveEnable: 1, leslieSpeed: 0, reverbMix: 1 });
     expect(presets[0].warnings.join('\n')).toMatch(/reverbmix: 3 clamped to 1/);
     const b = presets[1].config.setbfree as Record<string, number>;
     expect([b.lower16, b.lower513, b.lower8, b.lower4, b.lower223, b.lower2, b.lower135, b.lower113, b.lower1]).toEqual([0, 0, 6, 8, 8, 8, 6, 5, 4]);

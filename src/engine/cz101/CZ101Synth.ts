@@ -18,7 +18,7 @@ import { getDevilboxAudioContext, noteToMidi } from '@utils/audio-context';
 import { cz101Transform } from './cz101Transform';
 import { CZ101_PRESET_BANK, CZ101_PRESET_NAMES, applyCzKnobs, cz101PresetByName } from './cz101Presets';
 import type { CZKnobs } from './cz101Presets';
-import { adoptCz101Tone, getCz101UserPatch } from '@stores/useCz101UserPatchStore';
+import { adoptCz101Tone } from '@stores/cz101UserPatches';
 import { CZ101_TONE_NAME_PARAM, CZ101_TONE_PARAM, czToneFromBase64, decodeCzTone } from './cz101Sysex';
 import { CZWaveform, CZWindow } from './cz101Types';
 import type { CZEnvelopeStage, CZLine, CZPatch } from './cz101Types';
@@ -70,8 +70,6 @@ export class CZ101Synth implements DevilboxSynth {
   /** Base patch being played (the one source of the sound) and the knob changes on top of it. */
   private basePatch: CZPatch = CZ101_PRESET_BANK[0].patch;
   private programIndex = 0;
-  /** The base patch came from the instrument's own tone (not the bank). */
-  private carriesTone = false;
   private toneName = '';
   private knobs: CZKnobs = {};
   /** Waveform register shadow (bits 15-6) and the modulation bits aimed at each voice */
@@ -260,14 +258,12 @@ export class CZ101Synth implements DevilboxSynth {
     }
     if (param !== CZ101_TONE_PARAM) return;
     if (value === '') {
-      this.carriesTone = false;
       this.basePatch = CZ101_PRESET_BANK[this.programIndex]?.patch ?? CZ101_PRESET_BANK[0].patch;
       return;
     }
     try {
       const name = this.toneName || 'CZ patch';
       this.basePatch = decodeCzTone(czToneFromBase64(value), name).patch;
-      this.carriesTone = true;
       adoptCz101Tone(name, value);
     } catch (error) {
       console.warn('[CZ101Synth] Stored tone not usable:', error);
@@ -287,7 +283,6 @@ export class CZ101Synth implements DevilboxSynth {
     const entry = CZ101_PRESET_BANK[index];
     if (!entry) return;
     this.programIndex = index;
-    this.carriesTone = false;
     this.loadPatch(entry.patch);
   }
 
@@ -385,13 +380,7 @@ export class CZ101Synth implements DevilboxSynth {
       this.loadPreset(Math.round(value));
       return;
     }
-    if (param === '_userPatch') {
-      // Legacy convenience (songs saved before instruments carried their tone): a library id. The id means
-      // nothing in another browser, so a tone the instrument carries always wins.
-      const entry = value > 0 && !this.carriesTone ? getCz101UserPatch(Math.round(value)) : undefined;
-      if (entry) this.basePatch = entry.patch;
-      return;
-    }
+    if (param === '_userPatch') return; // retired: a library id means nothing without the tone the instrument carries
     if (!KNOB_KEYS.has(param)) return; // stereo_width and unknown keys: no chip register
     (this.knobs as Record<string, number>)[param] = value;
     if (param === 'waveform1' || param === 'waveform2' || param === 'window') this.refreshOscillators();

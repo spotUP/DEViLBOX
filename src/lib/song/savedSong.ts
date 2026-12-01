@@ -18,6 +18,7 @@ import { needsMigration, migrateProject } from '@/lib/migration';
 import { migrateGridOctaveBias, migrateNoteColumns, migrateSunVoxModularInstruments } from '@/lib/persistence/migrations';
 import { decodeNativeEngineFields, type SerializedCompanionFiles } from '@/lib/export/exporters';
 import { toTypedJson, fromTypedJson } from '@/lib/persistence/typedJson';
+import { restoreEmbeddedUserSoundFonts } from '@engine/fluidsynth/userSoundFonts';
 import type { SongToApply, ProjectExtras } from './applySong';
 import type { GridBaseline } from './gridBaseline';
 
@@ -81,6 +82,8 @@ export function savedSongToJson(song: object, prettify = false): string {
 
 /** The song a saved project or .dbx describes. Migrates old pattern/instrument formats in place. */
 export function savedSongToApply(data: SavedSongFields): SongToApply {
+  // Before the instruments are built, so their FluidSynth finds its imported fonts
+  restoreEmbeddedUserSoundFonts((data as { userSoundFonts?: Record<string, string> }).userSoundFonts);
   let { patterns } = data;
   // Tagged buffers back to ArrayBuffers; untagged (old .dbx) and structured-clone data pass through.
   let instruments = fromTypedJson<SavedSongFields['instruments']>(data.instruments);

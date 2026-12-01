@@ -7,13 +7,13 @@
  * on the previous voice. Only the keys a load sets are sent; the rest of the DX7 config stays as the store holds it.
  */
 
-import React, { useRef, useEffect, useCallback, useState, useMemo } from 'react';
+import React, { useEffect, useCallback, useState, useMemo } from 'react';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { PatchLoadButton } from '@components/instruments/controls/PatchLoadButton';
 import { SectionLabel } from '@components/instruments/shared/SectionLabel';
 import { DX7Synth, type DX7PatchManifest } from '../../../engine/dx7/DX7Synth';
 import { getToneEngine } from '../../../engine/ToneEngine';
-import { inspectDX7Sysex } from '../../../engine/dx7/dx7sysex';
+import { importPresetFiles } from '@/lib/presetImport';
 import { fetchDX7LibraryManifest, type DX7LibraryManifest } from '../../../engine/dx7/dx7Library';
 import { Dx7LibraryBrowser } from './Dx7LibraryBrowser';
 import { Dx7VoiceNameField } from './Dx7VoiceNameField';
@@ -46,7 +46,6 @@ export const DX7Controls: React.FC<DX7ControlsProps> = ({ instrument, onChange, 
   const [library, setLibrary] = useState<DX7LibraryManifest | null>(null);
   const [importStatus, setImportStatus] = useState('');
   const [loading, setLoading] = useState(false);
-  const synthRef = useRef<DX7Synth | null>(null);
 
   useEffect(() => {
     const cached = DX7Synth.getPatchManifest();
@@ -60,36 +59,10 @@ export const DX7Controls: React.FC<DX7ControlsProps> = ({ instrument, onChange, 
     return () => { cancelled = true; };
   }, []);
 
-  // Create the synth when the editor opens (the first note would otherwise create it) and cache the reference.
+  // Create the synth when the editor opens (the first note would otherwise create it), so a file load finds it.
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const engine = getToneEngine();
-        await engine.ensureInstrumentReady(instrument as never);
-        if (cancelled) return;
-        const synth = engine.instruments.get(engine.getInstrumentKey(instrument.id, -1));
-        if (synth && 'loadSysex' in synth) synthRef.current = synth as unknown as DX7Synth;
-      } catch (err) {
-        console.warn('[DX7Controls] Failed to ensure synth ready:', err);
-      }
-    })();
-    return () => { cancelled = true; };
+    getToneEngine().ensureInstrumentReady(instrument as never).catch((err) => console.warn('[DX7Controls] Failed to ensure synth ready:', err));
   }, [instrument.id]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const getSynth = useCallback((): DX7Synth | null => {
-    if (synthRef.current) return synthRef.current;
-    try {
-      const engine = getToneEngine();
-      for (const [k, v] of engine.instruments) {
-        if ((k >>> 16) === instrument.id && v && 'loadSysex' in v) {
-          synthRef.current = v as unknown as DX7Synth;
-          return synthRef.current;
-        }
-      }
-    } catch { /* engine not ready */ }
-    return null;
-  }, [instrument.id]);
 
   const bankOptions = useMemo(() => (manifest?.banks ?? []).map((b, i) => ({
     value: String(i),
@@ -115,27 +88,12 @@ export const DX7Controls: React.FC<DX7ControlsProps> = ({ instrument, onChange, 
     onChange({ dx7: { libraryBank: file, program: index, bank: undefined, vcedPreset: undefined, vced: undefined } });
   }, [onChange]);
 
-  // File loading: one parser (inspectDX7Sysex) for bulk banks and single voices.
+  // File loading goes through the preset importer (inspectDX7Sysex behind it) for bulk banks and single voices.
   const handleFile = useCallback(async (file: File) => {
-    const data = new Uint8Array(await file.arrayBuffer());
-    const found = inspectDX7Sysex(data);
-    if (found.kind === 'unknown') {
-      setImportStatus(`${file.name}: not a DX7 voice or 32-voice bank (${data.length} bytes)`);
-      return;
-    }
-    // Every instance of this instrument (shared plus one per tracker channel) gets the file.
-    const synths = getSynth() ? (getToneEngine().instancesOf(instrument.id).filter((v) => v && 'loadSysex' in v) as unknown as DX7Synth[]) : [];
-    if (synths.length === 0) { setImportStatus('Synth not ready yet, try again in a moment'); return; }
-    if (found.kind === 'bulk32' && found.bulkSysex) {
-      for (const synth of synths) synth.loadSysex(found.bulkSysex.slice().buffer);
-      const notes = [!found.checksumOk && 'checksum was wrong', found.repairs > 0 && `${found.repairs} out-of-range values clamped`].filter(Boolean);
-      setImportStatus(notes.length ? `Loaded ${file.name} (${notes.join(', ')})` : `Loaded ${file.name} (32 voices)`);
-    } else if (found.vced) {
-      for (const synth of synths) synth._loadVcedData(new Uint8Array(found.vced));
-      setImportStatus(`Loaded ${file.name} (single voice)`);
-    }
-    onChange({ dx7: { libraryBank: undefined, bank: undefined, vcedPreset: undefined, vced: undefined } });
-  }, [getSynth, onChange, instrument.id]);
+    const result = await importPresetFiles([file], { synthType: 'DX7', instrumentId: instrument.id, update: onChange, save: false });
+    const loaded = result.applied;
+    setImportStatus(loaded ? `Loaded ${file.name} (${loaded.notes.join(', ')})` : result.errors.join('; '));
+  }, [onChange, instrument.id]);
 
   const [presetNames, setPresetNames] = useState<string[]>([]);
   useEffect(() => {

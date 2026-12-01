@@ -994,6 +994,7 @@ export interface DX7Config {
   vcedPreset?: string;        // VCED preset name from dx7presets.ts
   libraryBank?: string;       // curated library bank file (public/data/sysex/dx7); program selects the voice
   vced?: Record<string, number>; // knob edits of the sounding voice by VCED byte offset (0..154); cleared when a voice is loaded
+  sysex?: string;             // base64 of an imported SysEx voice: 4104-byte 32-voice bulk dump or 155-byte single voice (VCED)
 }
 
 /**

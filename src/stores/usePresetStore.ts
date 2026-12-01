@@ -20,11 +20,22 @@ import { writeNKSF } from '@/midi/performance/NKSFileFormat';
 import { pushToCloud } from '@/lib/cloudSync';
 import { SYNC_KEYS } from '@/hooks/useCloudSync';
 import { harvestNewPresets, presetFingerprint } from '@/lib/presets/harvestSongPresets';
+import { migrateUserPresetsV3 } from '@/lib/persistence/migrations/userPresetsV3';
 
 /** Cap on auto-harvested song presets kept in localStorage (oldest evicted). */
 const RIPPED_PRESET_CAP = 500;
 
 export type PresetCategory = 'Bass' | 'Lead' | 'Pad' | 'Drum' | 'FX' | 'User';
+
+/** Who made a preset and where it came from; imported banks keep their credits. */
+export interface PresetAttribution {
+  author?: string;
+  source?: string;
+  licence?: string;
+  originalFile?: string;
+  /** The preset-import format id (src/lib/presetImport). */
+  format?: string;
+}
 
 export interface UserPreset {
   id: string;
@@ -35,6 +46,9 @@ export interface UserPreset {
   createdAt: number;
   updatedAt: number;
   config: Omit<InstrumentConfig, 'id'>;
+  /** Optional: cloud-synced and pre-v3 data may lack it. */
+  origin?: 'user' | 'import' | 'ripped';
+  attribution?: PresetAttribution;
 }
 
 interface PresetStore {
@@ -65,6 +79,8 @@ interface PresetStore {
   addToRecent: (presetId: string) => void;
   clearRecent: () => void;
   importPresets: (presets: UserPreset[]) => void;
+  /** Presets parsed from preset files (src/lib/presetImport). Returns the new ids. */
+  addImportedPresets: (presets: { name: string; synthType: SynthType; config: Partial<Omit<InstrumentConfig, 'id'>>; attribution: PresetAttribution }[]) => string[];
   exportPresets: () => UserPreset[];
 
   // NKS Integration
@@ -94,6 +110,8 @@ export const usePresetStore = create<PresetStore>()(
             tags,
             createdAt: Date.now(),
             updatedAt: Date.now(),
+            origin: 'user',
+            attribution: {},
             config: {
               name: instrument.name,
               type: instrument.type,
@@ -214,6 +232,24 @@ export const usePresetStore = create<PresetStore>()(
           });
         }),
 
+      addImportedPresets: (presets) => {
+        const now = Date.now();
+        const added: UserPreset[] = presets.map((p) => ({
+          id: `preset-${now}-${Math.random().toString(36).slice(2, 11)}`,
+          name: p.name,
+          category: 'User',
+          synthType: p.synthType,
+          tags: ['imported'],
+          createdAt: now,
+          updatedAt: now,
+          config: { name: p.name, type: 'synth', ...p.config, synthType: p.synthType } as Omit<InstrumentConfig, 'id'>,
+          origin: 'import',
+          attribution: p.attribution,
+        }));
+        set((state) => { state.userPresets.push(...added); });
+        return added.map((p) => p.id);
+      },
+
       // Export all user presets
       exportPresets: () => {
         return get().userPresets;
@@ -311,7 +347,7 @@ export const usePresetStore = create<PresetStore>()(
     })),
     {
       name: 'devilbox-user-presets',
-      version: 2,
+      version: 3,
       // v1 -> v2: drop auto-harvested rips of the retired hand-typed TMS5220
       // factory presets. Songs saved while those presets existed re-harvested
       // them ("TMS Whisper" was flat silent, "TMS Deep Drone" carried stale
@@ -328,7 +364,7 @@ export const usePresetStore = create<PresetStore>()(
               && retired.has(p.name.replace(/ \([^)]*\)$/, ''))),
           );
         }
-        return state;
+        return version < 3 ? migrateUserPresetsV3(state) : state;
       },
     }
   )

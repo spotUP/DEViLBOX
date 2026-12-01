@@ -5,6 +5,7 @@
 import { SynthRegistry } from '../SynthRegistry';
 import type { SynthDescriptor } from '../SynthDescriptor';
 import { DX7Synth } from '../../dx7/DX7Synth';
+import { dx7SysexFromBase64 } from '../../dx7/dx7sysex';
 
 const dx7Desc: SynthDescriptor = {
   id: 'DX7',
@@ -18,6 +19,7 @@ const dx7Desc: SynthDescriptor = {
   create: (config) => new DX7Synth(
     config.dx7?.vcedPreset,
     config.dx7?.libraryBank ? { file: config.dx7.libraryBank, program: config.dx7.program ?? 0 } : undefined,
+    config.dx7?.sysex ? dx7SysexFromBase64(config.dx7.sysex) : undefined,
   ),
 
   onTriggerAttack: (synth, note, time, velocity) => {

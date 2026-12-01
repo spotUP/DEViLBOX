@@ -9,8 +9,8 @@
  * Deliberate difference from upstream: an unknown property or bad value is a warning, not an abort of the whole file.
  *
  * Config shape: { setbfree: SetBfreeConfig } (src/engine/setbfree/SetBfreeSynth.ts; value meanings per that interface and
- * the setbfree layout toggles: percVolume 0 normal / 1 soft, percDecay 0 slow / 1 fast, percHarmonic 0 second / 1 third,
- * leslieSpeed 0 stop / 1 slow / 2 fast, vibratoType 0..6 = off, V1, C1, V2, C2, V3, C3). No `native.values` is built: the
+ * the setbfree layout toggles: percVolume 0 soft / 1 normal, percDecay 0 slow / 1 fast, percHarmonic 0 second / 1 third,
+ * leslieSpeed 0 slow / 1 stop / 2 fast (bridge PARAM_PERC_VOLUME / PARAM_LESLIE_SPEED, setbfree_bridge.c), vibratoType 0..6 = off, V1, C1, V2, C2, V3, C3). No `native.values` is built: the
  * config indices (SetBfreeParam, 53) and the WASM bridge enum (setbfree-wasm/common/setbfree_bridge.c, 44) differ.
  * `.cfg` engine configuration files are not patches (oscillator tables, MIDI maps) and are not handled.
  */
@@ -109,8 +109,8 @@ function bind(p: Pending, sym: string, val: string): void {
     }
     case 'perc': { const b = on(val); if (b === null) bad(); else p.cfg.percEnable = b ? 1 : 0; break; }
     case 'percvol':
-      if (['normal', 'high', 'hi'].includes(v)) p.cfg.percVolume = 0;
-      else if (['soft', 'low', 'lo'].includes(v)) p.cfg.percVolume = 1;
+      if (['normal', 'high', 'hi'].includes(v)) p.cfg.percVolume = 1;
+      else if (['soft', 'low', 'lo'].includes(v)) p.cfg.percVolume = 0;
       else bad();
       break;
     case 'percspeed':
@@ -126,8 +126,8 @@ function bind(p: Pending, sym: string, val: string): void {
     case 'overdrive': { const b = on(val); if (b === null) bad(); else p.cfg.overdriveEnable = b ? 1 : 0; break; }
     case 'rotaryspeed':
       if (['tremolo', 'fast', 'high', 'hi'].includes(v)) p.cfg.leslieSpeed = 2;
-      else if (['chorale', 'slow', 'low', 'lo'].includes(v)) p.cfg.leslieSpeed = 1;
-      else if (['stop', 'zero', 'break', 'stopped'].includes(v)) p.cfg.leslieSpeed = 0;
+      else if (['chorale', 'slow', 'low', 'lo'].includes(v)) p.cfg.leslieSpeed = 0;
+      else if (['stop', 'zero', 'break', 'stopped'].includes(v)) p.cfg.leslieSpeed = 1;
       else bad();
       break;
     case 'reverbmix': {
@@ -221,11 +221,11 @@ export function serializeBank(presets: ReadonlyArray<{ name: string; config: Rec
     if (typeof c.vibratoUpper === 'number') props.push(`vibratoupper=${c.vibratoUpper ? 'on' : 'off'}`);
     if (typeof c.vibratoLower === 'number') props.push(`vibratolower=${c.vibratoLower ? 'on' : 'off'}`);
     if (typeof c.percEnable === 'number') props.push(`perc=${c.percEnable ? 'on' : 'off'}`);
-    if (typeof c.percVolume === 'number') props.push(`percvol=${c.percVolume ? 'soft' : 'normal'}`);
+    if (typeof c.percVolume === 'number') props.push(`percvol=${c.percVolume ? 'normal' : 'soft'}`);
     if (typeof c.percDecay === 'number') props.push(`percspeed=${c.percDecay ? 'fast' : 'slow'}`);
     if (typeof c.percHarmonic === 'number') props.push(`percharm=${c.percHarmonic ? '3rd' : '2nd'}`);
     if (typeof c.overdriveEnable === 'number') props.push(`overdrive=${c.overdriveEnable ? 'on' : 'off'}`);
-    if (typeof c.leslieSpeed === 'number') props.push(`rotaryspeed=${['stopped', 'chorale', 'tremolo'][Math.max(0, Math.min(2, c.leslieSpeed))]}`);
+    if (typeof c.leslieSpeed === 'number') props.push(`rotaryspeed=${['chorale', 'stopped', 'tremolo'][Math.max(0, Math.min(2, c.leslieSpeed))]}`);
     if (typeof c.reverbMix === 'number') props.push(`reverbmix=${c.reverbMix}`);
     lines.push(`${idx + 1} { ${props.join(', ')} }`);
   });

@@ -21,7 +21,7 @@ import { CustomSelect, type SelectOptionGroup } from '@components/common/CustomS
 import { notify } from '@stores/useNotificationStore';
 import { VITAL_PRESETS } from '@constants/vitalPresetIndex';
 import {
-  VITAL_PRESET_PARAM_KEY, fetchBundledVitalPreset, findVitalPreset,
+  VITAL_PATCH_PARAM_KEY, VITAL_PRESET_PARAM_KEY, fetchBundledVitalPreset, findVitalPreset,
   loadVitalPresetBytes, vitalPresetControlValues,
 } from '@engine/vstbridge/vitalPreset';
 
@@ -217,7 +217,8 @@ export const VitalControls: React.FC<VitalControlsProps> = ({
     setPresetId(id);
     try {
       const ok = await applyPresetBytes(await fetchBundledVitalPreset(entry), entry.name);
-      if (ok) onChange({ parameters: { ...(instrument.parameters ?? {}), [VITAL_PRESET_PARAM_KEY]: id } });
+      // A bundled pick replaces an imported file
+      if (ok) onChange({ parameters: { ...(instrument.parameters ?? {}), [VITAL_PRESET_PARAM_KEY]: id, [VITAL_PATCH_PARAM_KEY]: undefined } });
     } catch (err) {
       notify.error(`Vital preset "${entry.name}": ${err instanceof Error ? err.message : String(err)}`);
     }

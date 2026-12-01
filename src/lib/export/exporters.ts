@@ -2,6 +2,7 @@
  * Export Functions - Song/SFX/Instrument Export Utilities
  */
 
+import { embeddedUserSoundFonts } from '@engine/fluidsynth/userSoundFonts';
 import { saveAs } from 'file-saver';
 import type { Pattern } from '@typedefs';
 import type { InstrumentConfig, EffectConfig } from '@typedefs/instrument';
@@ -297,6 +298,7 @@ export interface SongExport {
   nativeEngineMeta?: Record<string, unknown>; // JSON-serializable native engine metadata
   nativeCompanionFiles?: SerializedCompanionFiles; // Two-file companions (Sonix .instr/.ss, TFMX smpl, …)
   replacedInstruments?: number[]; // Instrument IDs replaced with synths for hybrid playback
+  userSoundFonts?: Record<string, string>; // Base64 bytes of imported SoundFonts by SHA-256 (instruments keep only the hash)
 
   /** Mixer state — channel volumes, pans, mutes, solos, dub sends, send buses.
    *  Partial so older .dbx files without mixer state still load cleanly. */
@@ -359,6 +361,7 @@ export function songDbxBytes(options: ExportOptions = {}): { bytes: Uint8Array; 
     ...song,
     // Pattern ids in order, for readers from before patternOrder existed.
     sequence: (song.patternOrder ?? []).map((i) => song.patterns[i]?.id).filter((id): id is string => !!id),
+    userSoundFonts: embeddedUserSoundFonts(song.instruments.flatMap((i) => [i.fluidsynth?.userSoundFont?.hash, i.sfizz?.userSfz?.hash].filter((h): h is string => !!h))),
   } as SongExport;
 
   const json = savedSongToJson(songData, options.prettify);
@@ -429,7 +432,6 @@ export async function importSong(file: File): Promise<SongExport | null> {
     if (data.format !== 'devilbox-song') {
       throw new Error('Invalid song format');
     }
-
     return data;
   } catch (error) {
     console.error('Failed to import song:', error);

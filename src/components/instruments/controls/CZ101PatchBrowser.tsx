@@ -4,8 +4,9 @@
  */
 import React, { useEffect, useState } from 'react';
 import { CZ101_PRESET_BANK, cz101PresetParameters, cz101PatchParameters } from '@engine/cz101/cz101Presets';
-import { CZ101_TONE_NAME_PARAM, CZ101_TONE_PARAM, czToneFromBase64, czToneToBase64, decodeCzSysexFile, decodeCzTone } from '@engine/cz101/cz101Sysex';
-import { adoptCz101Tone, useCz101UserPatchStore } from '@stores/useCz101UserPatchStore';
+import { CZ101_TONE_NAME_PARAM, CZ101_TONE_PARAM, czToneFromBase64, decodeCzTone } from '@engine/cz101/cz101Sysex';
+import { importPresetFiles } from '@/lib/presetImport';
+import { addCz101Tones, adoptCz101Tone, removeCz101Patch, useCz101UserPatches } from '@stores/cz101UserPatches';
 import { notify } from '@stores/useNotificationStore';
 import { Button } from '@components/ui/Button';
 import { PatchLoadButton } from '@components/instruments/controls/PatchLoadButton';
@@ -23,9 +24,7 @@ export function useCz101Patches(
   const program = typeof parameters._program === 'number' ? parameters._program : 0;
   const ownTone = typeof stored[CZ101_TONE_PARAM] === 'string' ? (stored[CZ101_TONE_PARAM] as string) : '';
   const ownName = typeof stored[CZ101_TONE_NAME_PARAM] === 'string' ? (stored[CZ101_TONE_NAME_PARAM] as string) : '';
-  const userPatches = useCz101UserPatchStore((state) => state.patches);
-  const addTones = useCz101UserPatchStore((state) => state.addTones);
-  const removePatch = useCz101UserPatchStore((state) => state.removePatch);
+  const userPatches = useCz101UserPatches();
   const activeUser = ownTone ? userPatches.find((entry) => entry.tone === ownTone) : undefined;
   const ownPatch = (() => {
     if (!ownTone) return undefined;
@@ -59,22 +58,19 @@ export function useCz101Patches(
     } catch { /* an unusable tone: the synth ignores it too */ }
   };
 
-  const chooseUser = (id: number) => {
+  const chooseUser = (id: string) => {
     const entry = userPatches.find((candidate) => candidate.id === id);
     if (entry) selectTone(entry.name, entry.tone);
   };
 
   const importFiles = async (files: File[]) => {
-    const decoded: { name: string; tone: string }[] = [];
-    const errors: string[] = [];
-    for (const file of files) {
-      const result = decodeCzSysexFile(new Uint8Array(await file.arrayBuffer()), file.name);
-      result.patches.forEach((entry) => decoded.push({ name: entry.patch.name ?? file.name, tone: czToneToBase64(entry.tone) }));
-      errors.push(...result.errors);
-    }
+    // Saved by content below (addCz101Tones), so a tone imported twice is listed once
+    const result = await importPresetFiles(files, { synthType: 'CZ101', save: false });
+    const decoded = result.presets.map((p) => ({ name: p.name, tone: String(p.config?.parameters?.[CZ101_TONE_PARAM] ?? '') }));
+    const errors = result.errors;
     if (errors.length > 0) notify.error(`Not loaded: ${errors.join('; ')}`);
     if (decoded.length === 0) return;
-    addTones(decoded);
+    addCz101Tones(decoded, { format: 'cz-sysex' });
     notify.success(`Loaded ${decoded.length} CZ patch${decoded.length === 1 ? '' : 'es'} into User`);
     // The last imported patch becomes the sound, so the import is audible straight away
     const last = decoded[decoded.length - 1];
@@ -91,7 +87,7 @@ export function useCz101Patches(
   };
 
 
-  return { program, ownPatch, userPatches, activeUser, current, dragOver, setDragOver, chooseFactory, chooseUser, onPatchLoaded, onDrop, removePatch };
+  return { program, ownPatch, userPatches, activeUser, current, dragOver, setDragOver, chooseFactory, chooseUser, onPatchLoaded, onDrop, removePatch: removeCz101Patch };
 }
 
 /** The Factory and User patch picker with the SysEx load button, in the design-system look (the Simple UI). */

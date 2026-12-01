@@ -12,6 +12,9 @@ export const DEFAULT_VITAL_PRESET_ID = 'abstractionmage/Curious Bass';
 /** Key in InstrumentConfig.parameters that holds the bundled preset id. */
 export const VITAL_PRESET_PARAM_KEY = 'vitalPreset';
 
+/** Key in InstrumentConfig.parameters that holds an imported .vital file (JSON text); it wins over the bundled id. */
+export const VITAL_PATCH_PARAM_KEY = 'vitalPatch';
+
 export function findVitalPreset(id: string): VitalPresetEntry | undefined {
   return VITAL_PRESETS.find((p) => p.id === id);
 }
@@ -37,6 +40,11 @@ export async function fetchBundledVitalPreset(entry: VitalPresetEntry): Promise<
 /** Send preset JSON bytes to the synth. Resolves true when the WASM accepted the preset. */
 export function loadVitalPresetBytes(synth: VitalCommandTarget, bytes: Uint8Array): Promise<boolean> {
   return synth.sendCommand('loadPreset', bytes);
+}
+
+/** Imported preset kept on the instrument as .vital JSON text. */
+export function loadVitalPatchText(synth: VitalCommandTarget, text: string): Promise<boolean> {
+  return loadVitalPresetBytes(synth, new TextEncoder().encode(text));
 }
 
 /** Bundled preset by id: fetch, then the shared load path. */

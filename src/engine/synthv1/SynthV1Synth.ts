@@ -581,7 +581,7 @@ export class SynthV1Engine implements DevilboxSynth {
             void loadNativePatch(this._worklet!, this.pendingPatch).catch(() => {});
             this.pendingPatch = null;
           } else {
-            this.applyConfig(this.config);
+            this.sendAllParams();
           }
           for (const { note, velocity } of this.pendingNotes) {
             this._worklet!.port.postMessage({ type: 'noteOn', note, velocity });
@@ -606,6 +606,16 @@ export class SynthV1Engine implements DevilboxSynth {
       console.error('Failed to initialize SynthV1:', error);
       throw error;
     }
+  }
+
+  /** Every value to the worklet; applyConfig only sends what differs from this.config, so it cannot push this.config itself. */
+  private sendAllParams(): void {
+    if (!this._worklet || !this.isInitialized) return;
+    CONFIG_KEYS.forEach((key, i) => {
+      const value = this.config[key];
+      const wasmIdx = WASM_PARAM_INDEX[i];
+      if (value !== undefined && wasmIdx !== undefined) this._worklet!.port.postMessage({ type: 'setParam', index: wasmIdx, value });
+    });
   }
 
   applyConfig(config: Partial<SynthV1Config>): void {

@@ -84,9 +84,12 @@ export class DX7Synth implements DevilboxSynth {
 
   private _libraryStart: { file: string; program: number } | undefined;
 
-  constructor(vcedPreset?: string, library?: { file: string; program: number }) {
+  private _sysexStart: Uint8Array | undefined;
+
+  constructor(vcedPreset?: string, library?: { file: string; program: number }, sysex?: Uint8Array) {
     this.audioContext = getDevilboxAudioContext();
     this._libraryStart = library;
+    this._sysexStart = sysex;
     this.output = this.audioContext.createGain();
     this.output.gain.value = 1.0;
     this.trim = this.audioContext.createGain();
@@ -165,6 +168,9 @@ export class DX7Synth implements DevilboxSynth {
       await this.loadLibraryBank(this._libraryStart.file, this._libraryStart.program);
     }
 
+    // An imported SysEx voice saved with the instrument (config.dx7.sysex)
+    if (this._sysexStart) this.loadVoiceSysex(this._sysexStart);
+
     // If a VCED preset was requested, load it now
     if (this._vcedPresetName) {
       this._loadVcedPreset(this._vcedPresetName);
@@ -188,6 +194,12 @@ export class DX7Synth implements DevilboxSynth {
     }).catch(err => {
       console.error(`[DX7] Failed to load VCED preset:`, err);
     });
+  }
+
+  /** An imported SysEx voice: a 4104-byte 32-voice bulk dump, or a 155-byte single voice (VCED). */
+  loadVoiceSysex(bytes: Uint8Array) {
+    if (bytes.length > 200) this.loadSysex(bytes.slice().buffer);
+    else this._loadVcedData(bytes);
   }
 
   /** Load raw VCED data (155 bytes unpacked) via 32-voice bulk dump sysex.

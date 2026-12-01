@@ -5,6 +5,9 @@
  * No worklet to write, no TypeScript class, no factory changes.
  */
 
+import { HELM_PARAMETER_ORDER } from '@lib/helmPresetLoader';
+import { OBXF_PARAM_ID } from './obxfParams';
+
 export interface VSTBridgeParam {
   id: number;
   name: string;
@@ -210,6 +213,9 @@ registerVSTBridge({
   synthClassName: 'HelmSynth',
   moduleFactoryName: 'createHelmModule',
   volumeOffsetDb: 12,
+  // config.parameters {helm name: value} (parsers/helm.ts) is re-applied on load; ids follow HELM_PARAMETER_ORDER
+  configKey: 'parameters',
+  paramMapping: Object.fromEntries(HELM_PARAMETER_ORDER.map((name, id) => [name, id])),
 });
 
 // ---------------------------------------------------------------------------
@@ -245,6 +251,9 @@ registerVSTBridge({
   synthClassName: 'OBXfSynth',
   moduleFactoryName: 'createOBXfModule',
   volumeOffsetDb: 20,
+  // config.parameters {OB-Xf preset name: value} is re-applied on load; ids follow OBXF_PARAMETER_ORDER
+  configKey: 'parameters',
+  paramMapping: OBXF_PARAM_ID,
 });
 
 

@@ -9,7 +9,7 @@ import { calfMonoConfigFromNativeValues } from '@engine/calf-mono/CalfMonoSynth'
 import { CALFMONO_NATIVE_FACTORY_PRESETS } from '@engine/calf-mono/calfMonoNativePresets';
 import { talConfigFromNativeValues } from '@engine/tal-noizemaker/TalNoizeMakerSynth';
 import { TAL_NATIVE_FACTORY_PRESETS } from '@engine/tal-noizemaker/talNativePresets';
-import { adoptCz101TonesFrom } from './useCz101UserPatchStore';
+import { adoptCz101TonesFrom } from './cz101UserPatches';
 import { classifySampleEdit, propagateSampleEditToSong } from '@/lib/song/sampleEdit';
 import { keepAcrossHmr } from '@/lib/dev/keepAcrossHmr';
 import { create } from 'zustand';
@@ -44,6 +44,7 @@ import type { Pattern } from '@/types/tracker';
 import { getDefaultFurnaceConfig } from '@engine/factories/furnaceDefaultConfig';
 import { getToneEngine } from '@engine/ToneEngine';
 import { touchesToneVoice } from '@engine/tone/toneSynthKnobs';
+import { dx7SysexFromBase64 } from '@engine/dx7/dx7sysex';
 import { peekTrackerReplayer } from '@engine/TrackerReplayer';
 import * as OpenMPTEditBridge from '@engine/libopenmpt/OpenMPTEditBridge';
 import { recognizeCinter4Instruments } from '@engine/cinter4/cinter4Recognize';
@@ -62,6 +63,7 @@ import { WaveformProcessor } from '@/lib/audio/WaveformProcessor';
 interface DX7LiveSynth {
   loadSysex?: unknown;
   loadVcedPreset?: (name: string) => void;
+  loadVoiceSysex?: (bytes: Uint8Array) => void;
   setVcedParam?: (param: number, value: number) => void;
   loadLibraryBank?: (bank: string, program: number) => void;
   loadPatchBank?: (file: string, program: number) => void;
@@ -782,6 +784,9 @@ export const useInstrumentStore = create<InstrumentStore>()(
               for (const synth of dx7Synths) {
                 if (dx7Updates.vcedPreset && synth?.loadVcedPreset) {
                   synth.loadVcedPreset(dx7Updates.vcedPreset as string);
+                }
+                if (typeof dx7Updates.sysex === 'string' && synth?.loadVoiceSysex) {
+                  synth.loadVoiceSysex(dx7SysexFromBase64(dx7Updates.sysex));
                 }
                 if (dx7Updates.vced && typeof dx7Updates.vced === 'object' && synth?.setVcedParam) {
                   // Only the keys that differ from the edits already sent: the editor hands back every edit made on this

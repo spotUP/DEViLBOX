@@ -69,7 +69,7 @@ const descs: SynthDescriptor[] = [
     loadMode: 'lazy',
     useSynthBus: true,
     create: (config) => {
-      const synth = new TunefishSynth();
+      const synth = new TunefishSynth(config.tunefish);
       if (config.xrns?.parameters) {
         synth.setParameters(config.xrns.parameters);
       }

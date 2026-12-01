@@ -8,8 +8,9 @@
  * Synth-specific details come from the VSTBridgeDescriptor — no subclassing needed.
  */
 
-import { loadBundledVitalPreset, VITAL_PRESET_PARAM_KEY } from './vitalPreset';
+import { loadBundledVitalPreset, loadVitalPatchText, VITAL_PATCH_PARAM_KEY, VITAL_PRESET_PARAM_KEY } from './vitalPreset';
 import { findOdin2Preset, loadBundledOdin2Preset, ODIN2_PRESET_PARAM_KEY } from './odin2Preset';
+import { loadSurgePatch, SURGE_PATCH_PARAM_KEY } from './surgePreset';
 import type { DevilboxSynth } from '@/types/synth';
 import type { InstrumentConfig } from '@/types/instrument';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
@@ -141,11 +142,17 @@ export class VSTBridgeSynth implements DevilboxSynth {
         }
       }
 
-      // Vital: start on the instrument's bundled preset (same load path as the preset picker)
-      const vitalPresetId = this._descriptor.id === 'Vital'
-        ? (this._initialConfig?.parameters as Record<string, unknown> | undefined)?.[VITAL_PRESET_PARAM_KEY]
+      // Vital: start on the instrument's imported .vital file, else its bundled preset (same load path as the picker)
+      const vitalParams = this._descriptor.id === 'Vital'
+        ? this._initialConfig?.parameters as Record<string, unknown> | undefined
         : undefined;
-      if (typeof vitalPresetId === 'string') {
+      const vitalPatch = vitalParams?.[VITAL_PATCH_PARAM_KEY];
+      const vitalPresetId = vitalParams?.[VITAL_PRESET_PARAM_KEY];
+      if (typeof vitalPatch === 'string') {
+        await loadVitalPatchText(this, vitalPatch).catch((err: unknown) => {
+          console.error('[VSTBridgeSynth] Vital patch load failed:', err);
+        });
+      } else if (typeof vitalPresetId === 'string') {
         await loadBundledVitalPreset(this, vitalPresetId).catch((err: unknown) => {
           console.error('[VSTBridgeSynth] Vital preset load failed:', err);
         });
@@ -159,6 +166,16 @@ export class VSTBridgeSynth implements DevilboxSynth {
         await loadBundledOdin2Preset(this, odin2PresetId)
           .then((ok) => { if (ok) this.setPresetGainTrimDb(findOdin2Preset(odin2PresetId)?.gainTrimDb ?? 0); })
           .catch((err: unknown) => { console.error('[VSTBridgeSynth] Odin2 preset load failed:', err); });
+      }
+
+      // Surge: start on the instrument's imported .fxp (same load path as the file import)
+      const surgePatch = this._descriptor.id === 'Surge'
+        ? (this._initialConfig?.parameters as Record<string, unknown> | undefined)?.[SURGE_PATCH_PARAM_KEY]
+        : undefined;
+      if (typeof surgePatch === 'string') {
+        await loadSurgePatch(this, surgePatch).catch((err: unknown) => {
+          console.error('[VSTBridgeSynth] Surge patch load failed:', err);
+        });
       }
 
       // Process any pending notes

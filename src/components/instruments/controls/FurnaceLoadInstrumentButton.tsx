@@ -8,7 +8,7 @@
 import React from 'react';
 import type { SynthType } from '@typedefs/instrument';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
-import { instrumentsFromFileWasm } from '@lib/import/wasm/FurnaceFileOps';
+import { furnaceInstrumentFuis } from '@lib/presetImport/furnace';
 import { notify } from '@stores/useNotificationStore';
 import { PatchLoadButton } from './PatchLoadButton';
 
@@ -23,11 +23,10 @@ export const FurnaceLoadInstrumentButton: React.FC<FurnaceLoadInstrumentButtonPr
     label="Load Instrument"
     onLoad={async (buffer, fileName) => {
       const store = useInstrumentStore.getState();
-      if (fileName.toLowerCase().endsWith('.fui')) { store.loadFurnaceInstrument(buffer, instrumentId); return; }
       try {
-        const [first, ...rest] = await instrumentsFromFileWasm(buffer, fileName);
-        store.loadFurnaceInstrument(first.fui.slice().buffer, instrumentId);
-        rest.forEach((ins) => useInstrumentStore.getState().loadFurnaceInstrument(ins.fui.slice().buffer));
+        const [first, ...rest] = await furnaceInstrumentFuis(buffer, fileName);
+        store.loadFurnaceInstrument(first, instrumentId);
+        rest.forEach((fui) => useInstrumentStore.getState().loadFurnaceInstrument(fui));
       } catch (e) {
         notify.error(`Could not load ${fileName}: ${e instanceof Error ? e.message : String(e)}`);
       }

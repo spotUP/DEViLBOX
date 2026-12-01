@@ -69,7 +69,7 @@ const DIV_ENGINE_VERSION = 245;
  * Furnace instrument type (DIV_INS_*) to DEViLBOX SynthType mapping
  * Based on furnace-master/src/engine/instrument.h
  */
-const FURNACE_TYPE_MAP: Record<number, SynthType> = {
+export const FURNACE_TYPE_MAP: Record<number, SynthType> = {
   0: 'ChipSynth',           // DIV_INS_STD - Standard
   1: 'FurnaceOPN',          // DIV_INS_FM - FM synthesis (Genesis/Megadrive)
   2: 'FurnaceGB',           // DIV_INS_GB - Game Boy

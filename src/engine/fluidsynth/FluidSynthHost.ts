@@ -18,6 +18,13 @@
 
 import { getDevilboxAudioContext } from '@/utils/audio-context';
 import { loadGMSoundFont, GM_SOUNDFONT_FILE } from './gmSoundFont';
+import { getUserSoundFont } from './userSoundFonts';
+
+/** One SoundFont preset as the worklet lists it: bank and program inside the font. */
+export interface UserSoundFontPreset { bank: number; program: number; name: string }
+
+/** Bank distance between user fonts; above the drum bank 128 so the fallbacks stay in the built-in fonts. */
+export const USER_FONT_BANK_STEP = 256;
 
 /** Dry output groups (= MIDI channels) of the shared synth. */
 export const FLUID_GROUPS = 64;
@@ -100,6 +107,8 @@ export class FluidSynthHost {
   private readonly listeners = new Set<Listener>();
   private fxDestination: AudioNode | null = null;
   private gmRequested = false;
+  /** User SoundFonts by content hash: their bank offset and the load that lists their presets. */
+  private readonly userFonts = new Map<string, { offset: number; loaded: Promise<UserSoundFontPreset[]> }>();
 
   private constructor(ctx: BaseAudioContext) {
     this.ctx = ctx;
@@ -229,8 +238,37 @@ export class FluidSynthHost {
     })();
   }
 
+  /**
+   * Load a user SoundFont once per host, under its own bank offset (decision D3):
+   * font n answers banks 256*(n+1) and up, so it never shadows default.sf2, the GM
+   * font or another user font. Returns the offset at once; loaded resolves with the
+   * font's presets (raw bank, without the offset) or [] when the bytes are missing.
+   */
+  userSoundFont(hash: string): { offset: number; loaded: Promise<UserSoundFontPreset[]> } {
+    let font = this.userFonts.get(hash);
+    if (!font) {
+      const offset = USER_FONT_BANK_STEP * (this.userFonts.size + 1);
+      const loaded = (async (): Promise<UserSoundFontPreset[]> => {
+        await this.sfReady;
+        const bytes = await getUserSoundFont(hash);
+        if (!bytes || this.disposed) return [];
+        return new Promise((resolve) => {
+          const off = this.onMessage((data) => {
+            if (data.key !== hash || (data.type !== 'sf2Loaded' && data.type !== 'error')) return;
+            off();
+            resolve(Array.isArray(data.presets) ? (data.presets as UserSoundFontPreset[]) : []);
+          });
+          this.loadSoundFont(bytes, `${hash}.sf2`, { bankOffset: offset, key: hash });
+        });
+      })();
+      font = { offset, loaded };
+      this.userFonts.set(hash, font);
+    }
+    return font;
+  }
+
   /** Load a SoundFont into the shared synth (newest font wins; channel presets re-resolve). */
-  loadSoundFont(data: ArrayBuffer | Uint8Array, filename = 'soundfont.sf2'): void {
+  loadSoundFont(data: ArrayBuffer | Uint8Array, filename = 'soundfont.sf2', opts: { bankOffset?: number; key?: string } = {}): void {
     if (!this.node || this.disposed) {
       console.warn('FluidSynth: host not ready, cannot load SoundFont');
       return;
@@ -238,7 +276,7 @@ export class FluidSynthHost {
     const u8 = data instanceof Uint8Array ? data : new Uint8Array(data);
     const buf = u8.buffer.byteLength === u8.length ? u8.buffer : u8.slice().buffer;
     // loadSF2 bypasses the queue: the worklet itself defers it until init.
-    this.node.port.postMessage({ type: 'loadSF2', data: new Uint8Array(buf), filename }, [buf]);
+    this.node.port.postMessage({ type: 'loadSF2', data: new Uint8Array(buf), filename, ...opts }, [buf]);
   }
 
   /** Post a message to the worklet; held until the first SoundFont is in. */

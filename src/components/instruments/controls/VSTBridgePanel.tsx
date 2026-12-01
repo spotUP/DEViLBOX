@@ -12,7 +12,7 @@ import { Sliders, Loader } from 'lucide-react';
 import { useInstrumentColors } from '@/hooks/useInstrumentColors';
 import { getToneEngine } from '@engine/ToneEngine';
 import type { InstrumentConfig } from '@typedefs/instrument';
-import type { VSTBridgeParam } from '@engine/vstbridge/synth-registry';
+import { SYNTH_REGISTRY, type VSTBridgeParam } from '@engine/vstbridge/synth-registry';
 import type { VSTBridgeSynth } from '@engine/vstbridge/VSTBridgeSynth';
 
 interface VSTBridgePanelProps {
@@ -52,6 +52,7 @@ function getParamDisplayName(param: VSTBridgeParam): string {
 
 export const VSTBridgePanel: React.FC<VSTBridgePanelProps> = ({
   instrument,
+  onChange,
 }) => {
   const [params, setParams] = useState<VSTBridgeParam[]>([]);
   const [paramValues, setParamValues] = useState<Map<number, number>>(new Map());
@@ -91,10 +92,10 @@ export const VSTBridgePanel: React.FC<VSTBridgePanelProps> = ({
 
         if (!cancelled) {
           setParams(wasmParams);
-          // Initialize values from defaults
+          // The engine's current values: the instrument config (imported preset, saved song) is applied on load
           const values = new Map<number, number>();
           for (const p of wasmParams) {
-            values.set(p.id, p.defaultValue);
+            values.set(p.id, synth.getParameter(p.id) ?? p.defaultValue);
           }
           setParamValues(values);
           setIsLoading(false);
@@ -106,7 +107,17 @@ export const VSTBridgePanel: React.FC<VSTBridgePanelProps> = ({
 
     loadParams();
     return () => { cancelled = true; };
-  }, [instrument.id]);
+    // instrument.parameters: a preset applied while the panel is open re-reads the knobs
+  }, [instrument.id, instrument.parameters]);
+
+  // Descriptors with configKey 'parameters' keep edits in the instrument, so a save or reload plays them
+  const instrumentRef = useRef(instrument);
+  instrumentRef.current = instrument;
+  const descriptor = SYNTH_REGISTRY.get(instrument.synthType);
+  const nameById = useRef<Map<number, string> | null>(null);
+  if (descriptor?.configKey === 'parameters' && descriptor.paramMapping && !nameById.current) {
+    nameById.current = new Map(Object.entries(descriptor.paramMapping).map(([name, id]) => [id, name]));
+  }
 
   const handleParamChange = useCallback((paramId: number, value: number) => {
     setParamValues((prev) => {
@@ -119,7 +130,9 @@ export const VSTBridgePanel: React.FC<VSTBridgePanelProps> = ({
     if (synthRef.current) {
       synthRef.current.setParameter(paramId, value);
     }
-  }, []);
+    const name = nameById.current?.get(paramId);
+    if (name) onChange({ parameters: { ...instrumentRef.current.parameters, [name]: value } });
+  }, [onChange]);
 
   if (isLoading) {
     return (

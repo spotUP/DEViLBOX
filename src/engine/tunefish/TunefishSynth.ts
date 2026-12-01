@@ -31,9 +31,12 @@ export class TunefishSynth implements DevilboxSynth {
   private _resolveInit: (() => void) | null = null;
   private _pendingParams: Array<{ index: number; value: number }> = [];
   private numParams: number = TunefishParam.PARAM_COUNT;
+  /** The instrument brought its own config (saved or preset-imported), so it is sent on ready even after the full array. */
+  private readonly _hasConfig: boolean;
 
   constructor(initialConfig?: Partial<TunefishInstrumentConfig>) {
     this.config = { ...DEFAULT_TUNEFISH, ...initialConfig };
+    this._hasConfig = initialConfig !== undefined;
     this.audioContext = getDevilboxAudioContext();
     this.output = this.audioContext.createGain();
     this.unregisterVoiceHub = registerVoiceHub('TunefishSynth', this.voiceHub);
@@ -88,9 +91,8 @@ export class TunefishSynth implements DevilboxSynth {
           }
           this._pendingParams = [];
 
-          // Only apply initial config if no XRNS params were queued
-          // (XRNS params override the default config)
-          if (!hadPendingParams) {
+          // The full array (XRNS / preset xrns.parameters) beats the default config, never an instrument's own config
+          if (!hadPendingParams || this._hasConfig) {
             this.applyConfig(this.config);
           }
 

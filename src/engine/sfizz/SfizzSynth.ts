@@ -13,6 +13,8 @@
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
+import { getUserSoundFont, type UserSoundFontRef } from '@engine/fluidsynth/userSoundFonts';
+import { decodeSfzBundle } from './sfzBundle';
 
 export const SfizzParam = {
   VOLUME: 0, PAN: 1, POLYPHONY: 2,
@@ -46,6 +48,8 @@ export interface SfizzConfig {
   chorusSend?: number;     // 0-1
   transpose?: number;      // -24 to 24
   sfzPreset?: string;      // Name of the SFZ preset to load
+  /** An imported .sfz with its samples, packed by sfzBundle (the bytes live in userSoundFonts). */
+  userSfz?: UserSoundFontRef;
 }
 
 export const DEFAULT_SFIZZ: SfizzConfig = {
@@ -197,6 +201,8 @@ export class SfizzSynthEngine implements DevilboxSynth {
 
   private _worklet: AudioWorkletNode | null = null;
   private config: SfizzConfig;
+
+  protected getConfig(): SfizzConfig { return this.config; }
   private isInitialized = false;
   private pendingNotes: Array<{ note: number; velocity: number }> = [];
 
@@ -259,8 +265,9 @@ export class SfizzSynthEngine implements DevilboxSynth {
         if (event.data.type === 'ready') {
           this.isInitialized = true;
           this.sendConfig(this.config);
-          // Auto-load default SFZ so the synth produces sound immediately
-          this.loadDefaultSFZ(baseUrl);
+          // An imported .sfz, else the default SFZ so the synth produces sound immediately
+          if (this.config.userSfz) void this.loadUserSfz(this.config.userSfz);
+          else this.loadDefaultSFZ(baseUrl);
           for (const { note, velocity } of this.pendingNotes) {
             this._worklet!.port.postMessage({ type: 'noteOn', note, velocity });
           }
@@ -314,46 +321,24 @@ export class SfizzSynthEngine implements DevilboxSynth {
     }
   }
 
-  /** Load an SFZ instrument from a FileList (e.g. from <input type="file" webkitdirectory>).
-   *  Writes ALL files (SFZ, includes, samples) to MEMFS, then loads via loadSfzFile. */
-  async loadSFZFromFiles(files: FileList | File[]): Promise<{ success: boolean; name?: string }> {
-    if (!this._worklet) return { success: false };
-    const fileArr = Array.from(files);
+  private _loadedUserSfz: string | undefined;
 
-    // Find the .sfz file
-    const sfzFile = fileArr.find(f => f.name.toLowerCase().endsWith('.sfz'));
-    if (!sfzFile) return { success: false };
-
-    // Find the base directory (relative to the .sfz file)
-    const sfzDir = sfzFile.webkitRelativePath
-      ? sfzFile.webkitRelativePath.substring(0, sfzFile.webkitRelativePath.lastIndexOf('/'))
-      : '';
-
-    // Write ALL files to MEMFS (SFZ, text includes, samples — everything)
-    const memfsFiles: { path: string; data: ArrayBuffer }[] = [];
-    for (const file of fileArr) {
-      const data = await file.arrayBuffer();
-      let relPath = file.webkitRelativePath || file.name;
-      if (sfzDir && relPath.startsWith(sfzDir + '/')) {
-        relPath = relPath.substring(sfzDir.length + 1);
-      }
-      memfsFiles.push({ path: `/sfz/${relPath}`, data });
-    }
-
-    // Write files to MEMFS
-    this._worklet.port.postMessage({ type: 'writeFiles', files: memfsFiles });
-
-    // Load via file path (sfizz resolves #include and default_path relative to the .sfz)
-    const sfzName = sfzFile.webkitRelativePath
-      ? sfzFile.webkitRelativePath.substring(sfzDir.length + 1)
-      : sfzFile.name;
-    this._worklet.port.postMessage({ type: 'loadSfzFile', path: `/sfz/${sfzName}` });
-
-    // Mark as custom file load so sendConfig won't overwrite with a built-in preset
+  /** Load an imported .sfz bundle by content hash: every file goes to MEMFS under /sfz/<hash>/, then Sfizz loads the .sfz. */
+  async loadUserSfz(ref: UserSoundFontRef): Promise<void> {
+    this.config.userSfz = ref;
     this.config.sfzPreset = '__file__';
     this._lastSfzPreset = '__file__';
-
-    return { success: true, name: sfzFile.name };
+    if (!this._worklet || !this.isInitialized || this._loadedUserSfz === ref.hash) return;
+    this._loadedUserSfz = ref.hash;
+    const bytes = await getUserSoundFont(ref.hash);
+    if (!bytes) {
+      console.error(`Sfizz: imported SFZ "${ref.name}" is not in this browser; import it again`);
+      return;
+    }
+    const bundle = decodeSfzBundle(bytes);
+    const root = `/sfz/${ref.hash}/`;
+    this._worklet.port.postMessage({ type: 'writeFiles', files: bundle.files.map((f) => ({ path: root + f.path, data: f.data.slice().buffer })) });
+    this._worklet.port.postMessage({ type: 'loadSfzFile', path: root + bundle.sfz });
   }
 
   loadSFZ(sfzContent: string, samples: Map<string, ArrayBuffer>): void {
@@ -468,10 +453,12 @@ export class SfizzSynthImpl extends SfizzSynthEngine {
 
   applyConfig(config: Partial<SfizzConfig>): void {
     // Handle sfzPreset change (loads different SFZ instrument)
-    if (config.sfzPreset) {
+    if (config.userSfz) {
+      void this.loadUserSfz(config.userSfz);
+    } else if (config.sfzPreset) {
       this.setPreset(config.sfzPreset);
     }
-    const prev = (this as any).config as Record<string, number | undefined>;
+    const prev = this.getConfig() as Record<string, number | undefined>;
     for (const [key, value] of Object.entries(config)) {
       if (typeof value === 'number' && value !== prev[key]) {
         this.set(key, value);

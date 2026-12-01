@@ -14,7 +14,8 @@
 
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { getToneEngine } from '../../../engine/ToneEngine';
-import { unpackDX7Voice, toBulkSysex } from '../../../engine/dx7/dx7sysex';
+import { inspectDX7Sysex, dx7SysexFromBase64 } from '../../../engine/dx7/dx7sysex';
+import { importPresetFiles } from '@/lib/presetImport';
 import { consumePendingPresetData } from '../../../lib/pendingPresetData';
 import { Button } from '@components/ui/Button';
 import { usePatchPicker } from '@components/instruments/controls/usePatchPicker';
@@ -87,68 +88,29 @@ export const DexedHardwareUI: React.FC<DexedHardwareUIProps> = ({
   const [patchInfo, setPatchInfo] = useState<string | null>(null);
   const openPickerRef = useRef<() => void>(() => {});
 
-  /** Load sysex data into both the UI WASM and audio engine */
-  const loadSysexData = useCallback((buffer: ArrayBuffer, sourceLabel: string) => {
-    const data = new Uint8Array(buffer);
+  /** Load a .syx file: the shared importer sets the instrument (saved in config.dx7.sysex), then the UI WASM shows the first voice. */
+  const loadSysexFile = useCallback(async (file: File) => {
+    const result = await importPresetFiles([file], { synthType: 'DX7', instrumentId, save: false });
+    const loaded = result.applied;
+    if (!loaded) {
+      setPatchInfo(result.errors.join('; ') || `Could not load ${file.name}`);
+      return;
+    }
+    const sysex = loaded.config?.dx7?.sysex;
+    const first = sysex ? inspectDX7Sysex(dx7SysexFromBase64(sysex)).patches[0]?.data : undefined;
     const m = moduleRef.current;
-
-    if (data.length === 4104 || data.length === 4096) {
-      const voiceData = data.length === 4104 ? data.subarray(6, 4102) : data;
-      const firstVoice = unpackDX7Voice(voiceData.subarray(0, 128));
-      if (m) {
-        const ptr = m._malloc(155);
-        m.HEAPU8.set(firstVoice.subarray(0, 155), ptr);
-        m._dexed_ui_load_sysex(ptr, 155);
-        m._free(ptr);
-      }
-
-      if (instrumentId) {
-        try {
-          const engine = getToneEngine();
-          const key = (instrumentId << 16) | 0xFFFF;
-          const synth = engine.instruments.get(key) as any;
-          if (synth?.loadSysex) {
-            if (data.length === 4096) {
-              synth.loadSysex(toBulkSysex(data).buffer);
-            } else {
-              synth.loadSysex(buffer);
-            }
-          }
-        } catch { /* engine not ready */ }
-      }
-      setPatchInfo(`Loaded ${sourceLabel} (32 voices)`);
-      return;
+    if (m && first) {
+      const ptr = m._malloc(155);
+      m.HEAPU8.set(first.subarray(0, 155), ptr);
+      m._dexed_ui_load_sysex(ptr, 155);
+      m._free(ptr);
     }
-
-    if (data.length >= 155 && data.length <= 163) {
-      const vcedStart = data[0] === 0xF0 ? 6 : 0;
-      const vcedData = data.subarray(vcedStart, vcedStart + 155);
-      if (m) {
-        const ptr = m._malloc(155);
-        m.HEAPU8.set(vcedData, ptr);
-        m._dexed_ui_load_sysex(ptr, 155);
-        m._free(ptr);
-      }
-      if (instrumentId) {
-        try {
-          const engine = getToneEngine();
-          const key = (instrumentId << 16) | 0xFFFF;
-          const synth = engine.instruments.get(key) as any;
-          if (synth?._loadVcedData) {
-            synth._loadVcedData(new Uint8Array(vcedData));
-          }
-        } catch { /* engine not ready */ }
-      }
-      setPatchInfo(`Loaded ${sourceLabel} (single voice)`);
-      return;
-    }
-
-    setPatchInfo(`Unknown format (${data.length} bytes)`);
+    setPatchInfo(`Loaded ${file.name} (${loaded.notes.join(', ')})`);
   }, [instrumentId]);
 
-  const loadSysexFile = useCallback(async (file: File) => {
-    loadSysexData(await file.arrayBuffer(), file.name);
-  }, [loadSysexData]);
+  const loadSysexData = useCallback((buffer: ArrayBuffer, sourceLabel: string) => {
+    void loadSysexFile(new File([buffer], `${sourceLabel}.syx`));
+  }, [loadSysexFile]);
 
   const handleFileDrop = useCallback((e: React.DragEvent) => {
     e.preventDefault();

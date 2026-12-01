@@ -13,11 +13,13 @@ import { useAllowedSynthTypes } from '@hooks/useAllowedSynthTypes';
 import { getSynthInfo } from '@constants/synthCategories';
 import { getToneEngine } from '@engine/ToneEngine';
 import * as LucideIcons from 'lucide-react';
-import { X, Search, Check, Zap, Trash2, Download, Upload, Tag, Library } from 'lucide-react';
+import { X, Search, Check, Zap, Trash2, Download, Upload, Tag, Library, FolderOpen } from 'lucide-react';
 import * as Tone from 'tone';
 import type { InstrumentConfig, InstrumentPreset } from '@typedefs/instrument';
 import { NKSLibraryBrowser, type PresetLoadEvent } from '@components/midi/NKSLibraryBrowser';
 import { setPendingPresetData } from '@lib/pendingPresetData';
+import { Button } from '@components/ui/Button';
+import { importPresetFiles, presetFileExtensions } from '@/lib/presetImport';
 
 type BrowseMode = 'factory' | 'user' | 'library';
 
@@ -51,6 +53,8 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
   const [selectedUserPresetId, setSelectedUserPresetId] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const nksfInputRef = useRef<HTMLInputElement>(null);
+  const presetFileInputRef = useRef<HTMLInputElement>(null);
+  const presetFolderInputRef = useRef<HTMLInputElement>(null);
 
   const { allowed } = useAllowedSynthTypes();
   const factoryCategories = visibleFactoryCategories(allowed);
@@ -340,6 +344,17 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
     if (nksfInputRef.current) nksfInputRef.current.value = '';
   };
 
+  // Synth preset files (DX7 / CZ SysEx, ...): saved to the user presets and loaded into the current instrument
+  const handleImportPresetFiles = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    // File pick and folder pick share this path; an .sfz arrives with its samples as companions, as on drop
+    const files = Array.from(e.target.files ?? []);
+    e.target.value = '';
+    if (files.length === 0) return;
+    const result = await importPresetFiles(files, { instrumentId: currentInstrumentId ?? undefined });
+    if (result.errors.length > 0) notify.error(result.errors.join('; '));
+    if (result.presets.length > 0) notify.success(`Imported ${result.presets.length} preset${result.presets.length === 1 ? '' : 's'}${result.applied ? `, ${result.applied.name} loaded` : ''}`, 2000);
+  };
+
   // Get category color
   const getCategoryColor = (category: string) => {
     const colors: Record<string, string> = {
@@ -494,6 +509,12 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
                 >
                   <Upload size={10} /> NKSF
                 </button>
+                <Button size="sm" variant="ghost" icon={<Upload size={10} />} onClick={() => presetFileInputRef.current?.click()} title={`Import synth preset files (${presetFileExtensions().join(', ')})`}>
+                  SysEx
+                </Button>
+                <Button size="sm" variant="ghost" icon={<FolderOpen size={10} />} onClick={() => presetFolderInputRef.current?.click()} title="Import a folder: an .sfz with its samples, or a bank of preset files">
+                  Folder
+                </Button>
                 <button
                   onClick={handleExportJSON}
                   className="px-2 py-1.5 text-[10px] font-bold rounded bg-ft2-bg border border-ft2-border hover:border-ft2-highlight text-ft2-textDim hover:text-ft2-text transition-all flex items-center gap-1"
@@ -736,6 +757,21 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
           multiple
           className="hidden"
           onChange={handleImportNKSF}
+        />
+        <input
+          ref={presetFileInputRef}
+          type="file"
+          accept={[...presetFileExtensions(), '.sfzh', '.wav', '.flac', '.ogg', '.mp3', '.aiff', '.aif'].join(',')}
+          multiple
+          className="hidden"
+          onChange={handleImportPresetFiles}
+        />
+        <input
+          ref={presetFolderInputRef}
+          type="file"
+          {...({ webkitdirectory: '', directory: '' } as React.InputHTMLAttributes<HTMLInputElement>)}
+          className="hidden"
+          onChange={handleImportPresetFiles}
         />
       </div>
   );

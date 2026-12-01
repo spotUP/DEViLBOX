@@ -394,3 +394,14 @@ export function inspectDX7Sysex(data: Uint8Array): DX7SysexInspection {
   }
   return { kind: 'unknown', checksumOk: false, repairs: 0, patches: [] };
 }
+
+/** `instrument.dx7.sysex` text: base64 of an imported voice (4104-byte bulk dump or 155-byte VCED). */
+export function dx7SysexToBase64(bytes: Uint8Array): string {
+  let binary = '';
+  bytes.forEach((byte) => { binary += String.fromCharCode(byte); });
+  return btoa(binary);
+}
+
+export function dx7SysexFromBase64(text: string): Uint8Array {
+  return Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+}

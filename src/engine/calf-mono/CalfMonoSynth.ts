@@ -371,7 +371,9 @@ export class CalfMonoSynthImpl implements DevilboxSynth {
       void loadNativePatch(node, this.pendingPatch).catch(() => {}).then(() => this.sendPendingOverrides());
       this.pendingPatch = null;
     } else {
-      this.applyConfig(this.config);
+      // applyConfig(this.config) was a no-op here (nothing changed), so the saved config set before ready never reached WASM
+      this.pendingOverrides = { ...this.config };
+      this.sendPendingOverrides();
     }
   }
 

@@ -22,7 +22,7 @@ function status(msg: string, timeout: number): void {
   useUIStore.getState().setStatusMessage(msg, false, timeout);
 }
 
-async function openCache(): Promise<Cache | null> {
+export async function openCache(): Promise<Cache | null> {
   try {
     return typeof caches === 'undefined' ? null : await caches.open(GM_SOUNDFONT_CACHE);
   } catch {

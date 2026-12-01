@@ -10,6 +10,7 @@
 import type { DevilboxSynth } from '@/types/synth';
 import { noteToMidi } from '@/utils/audio-context';
 import { FluidSynthHost } from './FluidSynthHost';
+import type { UserSoundFontRef } from './userSoundFonts';
 
 export const FluidSynthParam = {
   REVERB_ROOM_SIZE: 0, REVERB_DAMPING: 1, REVERB_WIDTH: 2, REVERB_LEVEL: 3,
@@ -47,6 +48,8 @@ export interface FluidSynthConfig {
   transpose?: number;       // -24 to 24
   /** 'gm' stacks the General MIDI SoundFont (GeneralUser GS) on the shared synth. */
   soundFont?: 'default' | 'gm';
+  /** An imported SoundFont: bank and program address this font only (the bytes live in userSoundFonts). */
+  userSoundFont?: UserSoundFontRef;
 }
 
 export const DEFAULT_FLUIDSYNTH: FluidSynthConfig = {
@@ -128,7 +131,7 @@ export const FLUIDSYNTH_PRESETS: Record<string, FluidSynthConfig> = {
   },
 };
 
-type NumericKey = Exclude<keyof FluidSynthConfig, 'soundFont'>;
+type NumericKey = Exclude<keyof FluidSynthConfig, 'soundFont' | 'userSoundFont'>;
 
 /** Bridge setParam ids 0-10, applied to every channel of the synth. */
 const SYNTH_WIDE_KEYS: NumericKey[] = [
@@ -166,6 +169,7 @@ export class FluidSynthSynthEngine implements DevilboxSynth {
     this.slotOut.connect(this.output);
     if (this.config.soundFont === 'gm') host.requestGMSoundFont();
     this.sendConfig();
+    this.useUserSoundFont(this.config.userSoundFont);
   }
 
   public async ensureInitialized(): Promise<void> {
@@ -196,7 +200,9 @@ export class FluidSynthSynthEngine implements DevilboxSynth {
       this.drum = drum;
       host.post({ type: 'setChannelType', channel: this.slot, channelType: drum ? 1 : 0 });
     }
-    host.post({ type: 'bankSelect', channel: this.slot, bank });
+    // A missing preset falls back to the raw bank (drums to 128) in the built-in fonts.
+    const offset = this.config.userSoundFont ? host.userSoundFont(this.config.userSoundFont.hash).offset : 0;
+    host.post({ type: 'bankSelect', channel: this.slot, bank: bank + offset });
     host.post({ type: 'programChange', channel: this.slot, program: this.config.program ?? 0 });
   }
 
@@ -204,6 +210,15 @@ export class FluidSynthSynthEngine implements DevilboxSynth {
   protected useGMSoundFont(): void {
     this.config.soundFont = 'gm';
     this.host?.requestGMSoundFont();
+  }
+
+  /** Point this slot at an imported font; the program is sent again once the font is in (its banks exist only then). */
+  protected useUserSoundFont(ref: UserSoundFontRef | undefined): void {
+    this.config.userSoundFont = ref;
+    const host = this.host;
+    if (!host) return;
+    this.sendProgram();
+    if (ref) void host.userSoundFont(ref.hash).loaded.then(() => { if (this.config.userSoundFont?.hash === ref.hash) this.sendProgram(); });
   }
 
   loadSF2(data: ArrayBuffer | Uint8Array, filename?: string): void {
@@ -276,6 +291,7 @@ export class FluidSynthSynthImpl extends FluidSynthSynthEngine {
 
   applyConfig(config: Partial<FluidSynthConfig>): void {
     if (config.soundFont === 'gm') this.useGMSoundFont();
+    if ('userSoundFont' in config && config.userSoundFont?.hash !== this.config.userSoundFont?.hash) this.useUserSoundFont(config.userSoundFont);
     for (const [key, value] of Object.entries(config)) {
       if (typeof value === 'number' && value !== this.get(key)) {
         this.set(key, value);
