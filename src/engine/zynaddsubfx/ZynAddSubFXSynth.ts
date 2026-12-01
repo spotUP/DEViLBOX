@@ -467,7 +467,7 @@ export class ZynAddSubFXSynthEngine implements DevilboxSynth {
     if (index >= 0) {
       (this.config as Record<string, number>)[param] = value;
       if (this._worklet && this.isInitialized) {
-        this._worklet.port.postMessage({ type: 'setParam', index, value });
+        this._worklet.port.postMessage({ type: 'setParam', index, value, fromKnob: true });
       }
     }
   }

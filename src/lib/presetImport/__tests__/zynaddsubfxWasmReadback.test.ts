@@ -61,6 +61,28 @@ describe('ZynAddSubFX WASM parameter readback', () => {
     expect(wrong).toEqual([]);
   });
 
+  // ZYN-CHORUS-SLOT2: CHORUS_RATE writes slot 2's preset, but nothing set slot 2's type, so the knob did nothing.
+  it('the first chorus knob write puts Chorus in effect slot 2', async () => {
+    const mod = await loadModule();
+    const s = mod._zasfx_create(48000);
+    const src = readFileSync(resolve(dir, 'ZynAddSubFX.worklet.js'), 'utf8').replace(/^import .*$/m, '');
+    type Proc = { ready: boolean; module: ZynModule; instance: number; handleMessage(d: object): void };
+    let Processor: (new () => Proc) | null = null;
+    new Function('AudioWorkletProcessor', 'registerProcessor', 'TimedEventQueue', src)(
+      class { port = {}; },
+      (_name: string, cls: new () => Proc) => { Processor = cls; },
+      class {},
+    );
+    const proc = new Processor!();
+    Object.assign(proc, { ready: true, module: mod, instance: s });
+    // The init config sync leaves the slot empty
+    proc.handleMessage({ type: 'setParam', index: 63, value: 0.3 });
+    expect(mod._zasfx_get_param(s, 122)).toBe(0);
+    proc.handleMessage({ type: 'setParam', index: 63, value: 0.3, fromKnob: true });
+    expect(mod._zasfx_get_param(s, 122)).toBe(3);
+    expect(mod._zasfx_get_param(s, 123)).toBe(2);
+  });
+
   it('loads a bank instrument and reports success', async () => {
     const mod = await loadModule();
     const s = mod._zasfx_create(48000);

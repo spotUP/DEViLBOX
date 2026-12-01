@@ -100,6 +100,12 @@ const PARAM_MAP = [
   null,            // 69: EQ_HIGH (no separate WASM param)
 ];
 
+// Knobs that drive an effect slot whose type nothing else sets: TS index -> [slot type bridge index, effect type].
+// The first knob write puts the effect in the slot (EffectMgr types: 3 = Chorus), so the knob is heard.
+const KNOB_EFFECT_TYPE = {
+  63: [122, 3], // CHORUS_RATE writes P_EFX2_PRESET: slot 2 must hold Chorus
+};
+
 function transformValue(value, type) {
   switch (type) {
     case 'bool01': return value > 0.5 ? 127 : 0;
@@ -270,6 +276,11 @@ class ZynAddSubFXProcessor extends AudioWorkletProcessor {
         if (mapping) {
           const wasmIdx = mapping[0];
           const wasmVal = transformValue(data.value, mapping[1]);
+          // Only a knob edit (not the init config sync) may place the effect, or every patch would gain one.
+          const effect = data.fromKnob ? KNOB_EFFECT_TYPE[data.index] : undefined;
+          if (effect && this.module._zasfx_get_param(this.instance, effect[0]) !== effect[1]) {
+            this.module._zasfx_set_param(this.instance, effect[0], effect[1]);
+          }
           this.module._zasfx_set_param(this.instance, wasmIdx, wasmVal);
         }
         break;
