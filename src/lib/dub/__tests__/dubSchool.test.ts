@@ -2,6 +2,10 @@ import { describe, expect, it } from 'vitest';
 import {
   DUB_SCHOOL_LESSONS,
   barBeatLabel,
+  nextBarStartSec,
+  nextPhraseStartSec,
+  schoolCueMoveId,
+  dubSchoolBpm,
   nextDubSchoolStep,
   phraseSeconds,
   scoreDubSchoolTake,
@@ -98,5 +102,55 @@ describe('dub school is reachable', () => {
     expect(src).toMatch(/schoolOpen \? <DubSchoolPanel/);
     // Both render paths (DJ view self-contained, deck strip controlled) include it.
     expect(src.match(/\{school\}/g)?.length).toBe(2);
+  });
+});
+
+describe('dub school tempo', () => {
+  type DJ = Parameters<typeof dubSchoolBpm>[2];
+  const deck = (isPlaying: boolean, effectiveBPM: number) => ({ isPlaying, effectiveBPM });
+  const dj = { crossfaderPosition: 0.8, decks: { A: deck(true, 100), B: deck(true, 140), C: deck(false, 125) } } as unknown as DJ;
+
+  it('DJ view scores at the master deck tempo, the tracker at the transport', () => {
+    expect(dubSchoolBpm('dj', 125, dj)).toBe(140);
+    expect(dubSchoolBpm('tracker', 125, dj)).toBe(125);
+    const idle = { ...dj, decks: { ...dj.decks, A: deck(false, 100), B: deck(false, 140) } } as unknown as DJ;
+    expect(dubSchoolBpm('dj', 125, idle)).toBe(125);
+  });
+});
+
+describe('bar snap and deck cue', () => {
+  it('snaps to the next bar line, staying put on one', () => {
+    expect(nextBarStartSec(0, 120)).toBe(0);
+    expect(nextBarStartSec(0.1, 120)).toBeCloseTo(2, 6);
+    expect(nextBarStartSec(2, 120)).toBeCloseTo(2, 6);
+  });
+
+  it('cues the move due within a beat, drops it half a beat after', () => {
+    const e = (moveId: string, timeSec: number) => entry(moveId, moveId, timeSec, 'ai');
+    const take = { startSec: 10, entries: [e('springSlam', 11), e('filterDrop', 12)] };
+    // 120 bpm: a beat is 0.5 s
+    expect(schoolCueMoveId(take, 10, 120)).toBeNull();
+    expect(schoolCueMoveId(take, 10.6, 120)).toBe('springSlam');
+    expect(schoolCueMoveId(take, 11.2, 120)).toBe('springSlam');
+    expect(schoolCueMoveId(take, 11.6, 120)).toBe('filterDrop');
+  });
+});
+
+describe('phrase loop', () => {
+  // 120 BPM: 2 s bars, 8 s per 4-bar phrase; loop's first pass began at 10 s.
+  it('starts the next take on the next pass of the looped phrase, not the next bar', () => {
+    expect(nextPhraseStartSec(9, 10, 4, 120)).toBe(10);
+    expect(nextPhraseStartSec(10, 10, 4, 120)).toBeCloseTo(10, 6);
+    expect(nextPhraseStartSec(12.5, 10, 4, 120)).toBeCloseTo(18, 6);
+    expect(nextPhraseStartSec(18, 10, 4, 120)).toBeCloseTo(18, 6);
+    expect(nextPhraseStartSec(18.01, 10, 4, 120)).toBeCloseTo(26, 6);
+  });
+
+  it('the panel loops the phrase through the existing deck and replayer loop paths and clears it', async () => {
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync('src/components/dub/DubSchoolPanel.tsx', 'utf8');
+    expect(src).toMatch(/setDeckAudioLoop\(/);
+    expect(src).toMatch(/replayer\.setLineLoop\(/);
+    expect(src).toMatch(/clearPhraseLoop\(\);\s*\n\s*restoreAutoDub/);
   });
 });

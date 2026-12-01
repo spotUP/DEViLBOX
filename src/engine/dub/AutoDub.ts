@@ -70,6 +70,8 @@ import {
   strandedDubMutes,
 } from '@/lib/dub/dubChannelTransient';
 import { automationFor } from '@/lib/dub/moveAutomation';
+import { seededRng } from '@/lib/dub/simulator';
+import { JOURNAL_VERSION, type JournalEntry, type PerformanceJournal } from '@/lib/dub/performanceJournal';
 import type { AutomatedShape, ShapeCurve } from '@/lib/dub/gestureShape';
 import { channelShapeEffectIndex, channelShapeNormFromValue, type ChannelShapeKind } from '@/lib/dub/channelShape';
 import type { AutoDubPersonaId } from '@/stores/useDubStore';
@@ -946,7 +948,12 @@ export interface AutoDubChoice {
   wet: boolean;
   /** The rule's own gesture automation, when it has one. */
   automate?: Rule['automate'];
+  /** Every eligible move with its roulette weight, highest first. Weights sum
+   *  to the roll's total weight, so weight / total is the move's chance. */
+  candidates?: readonly AutoDubCandidate[];
 }
+
+export interface AutoDubCandidate { moveId: string; weight: number }
 
 /**
  * Pure rule-engine step. Given context + an RNG, decides whether to fire a
@@ -1200,7 +1207,78 @@ export function chooseMove(ctx: AutoDubTickCtx, rng: () => number): AutoDubChoic
     holdBars: picked.rule.holdBars ?? 1,
     wet: picked.rule.wet === true,
     ...(picked.rule.automate ? { automate: picked.rule.automate } : {}),
+    candidates: eligible
+      .map(e => ({ moveId: e.rule.moveId, weight: e.weight }))
+      .sort((a, b) => b.weight - a.weight),
   };
+}
+
+/**
+ * Every rule move outside `moves`: the blacklist that restricts the rule
+ * engine to one lesson's gate (dub school), live or in `runPersonaTake`.
+ */
+export function gateBlacklist(moves: readonly string[]): Set<string> {
+  const keep = new Set(moves);
+  return new Set(RULES.map(r => r.moveId).filter(id => !keep.has(id)));
+}
+
+/**
+ * A persona's take over `bars` bars, reproducible from `seed`: the same
+ * `chooseMove` roll the live tick runs, on a neutral 8-channel song with no
+ * pattern, roles or EQ data. Returns an `origin: 'ai'` journal.
+ * shortcut: no song context (roles, density, intention), so it shows the
+ * persona's rule table alone; feed a tick context from the song when lessons need it.
+ */
+export function runPersonaTake(
+  personaId: AutoDubPersonaId, seed: number, bars: number,
+  options: { bpm?: number; intensity?: number; ticksPerBar?: number; moves?: readonly string[] } = {},
+): PerformanceJournal {
+  const bpm = options.bpm ?? 120;
+  const ticksPerBar = options.ticksPerBar ?? 8;
+  const rng = seededRng(seed);
+  const persona = getPersona(personaId);
+  const blacklist = options.moves ? gateBlacklist(options.moves) : new Set<string>();
+  const moveLastFiredBar = new Map<string, number>();
+  const entries: JournalEntry[] = [];
+  let lastGlobalFireBar = -99;
+  for (let bar = 0; bar < bars; bar++) {
+    let movesFiredThisBar = 0;
+    let wetFiredThisBar = 0;
+    for (let t = 0; t < ticksPerBar; t++) {
+      const barPos = t / ticksPerBar;
+      const choice = chooseMove({
+        bar, barPos, isNewBar: t === 0,
+        intensity: options.intensity ?? 0.8,
+        persona,
+        blacklist,
+        movesFiredThisBar, wetFiredThisBar,
+        // Wet spacing is wall-clock in the live tick; the per-bar wet cap still applies here.
+        nextWetAllowedMs: -Infinity,
+        moveLastFiredBar,
+        channelCount: 8, roles: [], transientChannels: [],
+        currentPattern: null, currentRow: 0, channelNames: [],
+        densityByRole: new Map(), phraseIntensityMult: 1, lastGlobalFireBar,
+        eqSnapshot: null, inRiddimSection: false,
+      }, rng);
+      if (!choice) continue;
+      movesFiredThisBar++;
+      if (choice.wet) wetFiredThisBar++;
+      moveLastFiredBar.set(choice.moveId, bar);
+      lastGlobalFireBar = bar;
+      const total = (choice.candidates ?? []).reduce((s, c) => s + c.weight, 0);
+      const mine = choice.candidates?.find(c => c.moveId === choice.moveId)?.weight ?? 0;
+      entries.push({
+        invocationId: `take-${seed}-${entries.length}`,
+        moveId: choice.moveId,
+        ...(choice.channelId !== undefined ? { channelId: choice.channelId } : {}),
+        row: bar * 16 + barPos * 16,
+        timeSec: (bar + barPos) * 4 * 60 / bpm,
+        origin: 'ai',
+        reason: `${Math.round(total > 0 ? (mine / total) * 100 : 0)}% chance among ${choice.candidates?.length ?? 0} moves`,
+      });
+    }
+  }
+  return { version: JOURNAL_VERSION, entries };
 }
 
 /**
@@ -1250,6 +1328,13 @@ const _consequences = new Map<string, Consequence>();
 
 /** The last consequence measured, for MCP diagnostics and the fire log. */
 let _lastConsequence: { moveId: string; consequence: Consequence } | null = null;
+
+/** The live tick's last choice, kept after stop so Dub School can explain it. */
+let _lastChoice: AutoDubChoice | null = null;
+
+export function getAutoDubLastChoice(): AutoDubChoice | null {
+  return _lastChoice;
+}
 
 export function getAutoDubConsequences(): ReadonlyMap<string, Consequence> {
   return _consequences;
@@ -1845,6 +1930,7 @@ function tickImpl(): void {
   const eqMode = dub.autoDubEqMode ?? 'both';
   const isEqMove = choice.moveId === 'eqSweep' || choice.moveId === 'hpfRise';
   if (isEqMove && (eqMode === 'off' || eqMode === 'improv')) return;
+  _lastChoice = choice;
 
   let adaptedParams = isEqMove
     ? adaptEQParams(choice.moveId, choice.params, _eqSnapshot, persona, bpm)
@@ -2637,5 +2723,6 @@ export function _resetAutoDubStateForTest(): void {
   _lastGlobalFireBar = -99;
   _rollingPeaks.length = 0;
   _rng = Math.random;
+  _lastChoice = null;
   clearAutoDubFireLog();
 }

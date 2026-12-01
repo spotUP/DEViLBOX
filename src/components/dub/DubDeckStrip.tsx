@@ -1295,9 +1295,11 @@ export const DubDeckStrip: React.FC = () => {
    * The hue is an inline style because it resolves from the theme at runtime;
    * everything else is identical on every button. See `moveButtonStyle`.
    */
-  const moveButtonProps = (color: MoveColor, active: boolean, extra = '', size: 'md' | 'sm' = 'md') => {
+  const schoolCue = useDubStore((st) => st.schoolCueMoveId);
+  const moveButtonProps = (color: MoveColor, active: boolean, extra = '', size: 'md' | 'sm' = 'md', moveId?: string) => {
     const s = moveButtonStyle(color, active, size);
-    return { className: `${s.className} ${extra}`, style: s.style };
+    const cued = moveId !== undefined && moveId === schoolCue ? ' ring-2 ring-accent-highlight' : '';
+    return { className: `${s.className} ${extra}${cued}`, style: s.style };
   };
 
   const renderChannelCard = (i: number, widthClass = 'w-36 shrink-0') => {
@@ -1677,7 +1679,7 @@ export const DubDeckStrip: React.FC = () => {
             return (
               <button
                 key={op.moveId}
-                {...moveButtonProps(op.color, active, 'w-full text-center')}
+                {...moveButtonProps(op.color, active, 'w-full text-center', 'md', op.moveId)}
                 onClick={isHold ? undefined : () => {
                   if (latches) {
                     for (const ch of targetChannels) latchToggle(op.moveId, ch);
@@ -2260,7 +2262,7 @@ export const DubDeckStrip: React.FC = () => {
               return (
                 <button
                   key={m.moveId}
-                  {...moveButtonProps(m.color, active, 'w-full text-center' + (noSend && busEnabled ? ' opacity-40' : ''))}
+                  {...moveButtonProps(m.color, active, 'w-full text-center' + (noSend && busEnabled ? ' opacity-40' : ''), 'md', m.moveId)}
                   onClick={() => {
                     if (noSend) {
                       notify.warning('Raise a CH send first — drag a channel fader up on the right');
@@ -2319,7 +2321,7 @@ export const DubDeckStrip: React.FC = () => {
               return (
                 <button
                   key={m.moveId}
-                  {...moveButtonProps(m.color, active, 'w-full text-center' + (noSend && busEnabled ? ' opacity-40' : ''))}
+                  {...moveButtonProps(m.color, active, 'w-full text-center' + (noSend && busEnabled ? ' opacity-40' : ''), 'md', m.moveId)}
                   {...(() => {
                     const props = holdButtonProps(m.moveId);
                     return {

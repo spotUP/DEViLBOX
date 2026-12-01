@@ -52,6 +52,13 @@ async function setup() {
   const { getPersona } = await import('../AutoDubPersonas');
   const { beginGesture } = await import('../GestureEngine');
   const { useMixerStore } = await import('@stores/useMixerStore');
+  // Registering the router's bus builds the app's ToneEngine on a dynamic
+  // import, and that engine claims Tone's context with a live one of its own.
+  // Under load the import lands after the rig took Tone's context, and the
+  // move's worklet effects were built off the channel chains' context (the
+  // perry ring stayed 'off'). Build the engine now, so the rig claims last.
+  const { getToneEngine } = await import('@engine/ToneEngine');
+  getToneEngine();
   const rig = await makeDubBusRig(1);
   const mgr = cre.getChannelRoutedEffectsManager({} as never);
   mgr.setupDubBusWiring(rig.bus.inputNode, rig.bus);
@@ -61,12 +68,6 @@ async function setup() {
   const offFire = router.subscribeDubRouter((e) => { fires.push(e); });
   const offRelease = router.subscribeDubRelease((e) => { releases.push(e.invocationId); });
   await realDelay(50);
-  // Registering the router's bus builds the app's ToneEngine for its audit
-  // meters, and that engine claims Tone's context with a live one of its own.
-  // The move's worklet effects are built in Tone's context, so give it back
-  // to the rig the channel chains live in (in the app they are one context).
-  const Tone = await import('tone');
-  Tone.setContext(rig.ctx);
   const done = () => { offFire(); offRelease(); router.setDubBusForRouter(null); void mgr.dispose(); };
   return { mgr, autoDub, getPersona, beginGesture, useMixerStore, fires, releases, done };
 }

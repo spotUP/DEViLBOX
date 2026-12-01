@@ -97,6 +97,9 @@ interface DubStore {
   /** Persona id — picks weight bias + intensity default + character preset.
    *  'custom' = no bias (flat weights). */
   autoDubPersona: AutoDubPersonaId;
+  /** Dub School cue: move id whose deck button is lit as the expected move. Not persisted. */
+  schoolCueMoveId: string | null;
+  setSchoolCueMoveId: (v: string | null) => void;
   setAutoDubPersona: (v: AutoDubPersonaId) => void;
   /** Move ids the user never wants fired. UI is a chip row. */
   autoDubMoveBlacklist: string[];
@@ -193,6 +196,8 @@ export const useDubStore = create<DubStore>((set) => ({
    * actually playing the desk.
    */
   autoDubPersona: 'scientist',
+  schoolCueMoveId: null,
+  setSchoolCueMoveId: (v) => set({ schoolCueMoveId: v }),
   setAutoDubPersona: (v) => set({ autoDubPersona: v }),
   autoDubMoveBlacklist: [],
   setAutoDubMoveBlacklist: (v) => set({ autoDubMoveBlacklist: v }),

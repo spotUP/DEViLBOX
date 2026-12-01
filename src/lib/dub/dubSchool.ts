@@ -14,6 +14,8 @@ import type { JournalEntry, PerformanceJournal } from './performanceJournal';
 import { JOURNAL_VERSION } from './performanceJournal';
 import { compareJournalToReplay, type JournalReplayReport, type ReplayFire } from './journalReplay';
 import type { MoveOrigin } from './performanceContext';
+import { setMasterDeck } from '@/stores/useDJStore';
+import type { MainView } from '@/stores/uiViews';
 
 export interface DubSchoolLesson {
   id: string;
@@ -23,15 +25,21 @@ export interface DubSchoolLesson {
   bars: number;
   /** What to listen for while watching, in one line. */
   listenFor: string;
+  /** The AutoDub gate this lesson teaches. */
+  gate: DubSchoolGate;
+  /** The moves that gate is taught with; the reference take uses only these. */
+  moves: readonly string[];
 }
+
+export type DubSchoolGate = 'energy' | 'repetition' | 'consequence' | 'phraseArc' | 'surprise';
 
 /** One lesson per persona (plan P4). Persona descriptions carry the style; this says what to watch. */
 export const DUB_SCHOOL_LESSONS: readonly DubSchoolLesson[] = [
-  { id: 'tubby-1', personaId: 'tubby', title: 'King Tubby: Lesson 1', bars: 4, listenFor: 'Which channel each move lands on, and on which beat.' },
-  { id: 'scientist-1', personaId: 'scientist', title: 'Scientist: Lesson 1', bars: 4, listenFor: 'How often a move fires, and where the phrase is left dry.' },
-  { id: 'perry-1', personaId: 'perry', title: 'Lee "Scratch" Perry: Lesson 1', bars: 4, listenFor: 'Which moves surprise you, and what came just before them.' },
-  { id: 'madProfessor-1', personaId: 'madProfessor', title: 'Mad Professor: Lesson 1', bars: 4, listenFor: 'How the moves build across the phrase toward its last bar.' },
-  { id: 'jammy-1', personaId: 'jammy', title: 'Prince Jammy: Lesson 1', bars: 4, listenFor: 'Which moves repeat, and on which beat of the bar.' },
+  { id: 'tubby-1', personaId: 'tubby', title: 'King Tubby: Lesson 1', bars: 4, listenFor: 'Which channel each move lands on, and on which beat.', gate: 'consequence', moves: ['delayPreset380', 'delayTimeThrow', 'springSlam', 'sonarPing'] },
+  { id: 'scientist-1', personaId: 'scientist', title: 'Scientist: Lesson 1', bars: 4, listenFor: 'How often a move fires, and where the phrase is left dry.', gate: 'energy', moves: ['springSlam', 'snareCrack', 'subHarmonic', 'combSweep'] },
+  { id: 'perry-1', personaId: 'perry', title: 'Lee "Scratch" Perry: Lesson 1', bars: 4, listenFor: 'Which moves surprise you, and what came just before them.', gate: 'surprise', moves: ['channelMute', 'tapeStop', 'reverseEcho', 'filterDrop', 'dubSiren', 'backwardReverb'] },
+  { id: 'madProfessor-1', personaId: 'madProfessor', title: 'Mad Professor: Lesson 1', bars: 4, listenFor: 'How the moves build across the phrase toward its last bar.', gate: 'phraseArc', moves: ['combSweep', 'channelShape', 'snareCrack', 'delayPreset380', 'echoBuildUp'] },
+  { id: 'jammy-1', personaId: 'jammy', title: 'Prince Jammy: Lesson 1', bars: 4, listenFor: 'Which moves repeat, and on which beat of the bar.', gate: 'repetition', moves: ['subHarmonic', 'springSlam', 'dubSiren', 'sonarPing'] },
 ];
 
 export type DubSchoolStep = 'idle' | 'watch' | 'try' | 'compare';
@@ -50,6 +58,20 @@ export function nextDubSchoolStep(step: DubSchoolStep, action: DubSchoolAction):
       if (action === 'start') return 'watch';
       return step;
   }
+}
+
+/**
+ * The tempo a take is timed and scored at: in the DJ view the set's master deck sets the tempo, elsewhere the
+ * tracker transport. DJ view with no deck playing falls back to the transport.
+ */
+export function dubSchoolBpm(
+  view: MainView,
+  transportBpm: number,
+  dj: Parameters<typeof setMasterDeck>[0],
+): number {
+  const m = view === 'dj' ? setMasterDeck(dj) : null;
+  const deckBpm = m ? dj.decks[m].effectiveBPM : 0;
+  return deckBpm > 0 ? deckBpm : transportBpm;
 }
 
 /** Phrase length in seconds at a tempo (4 beats per bar). */
@@ -112,4 +134,60 @@ export function barBeatLabel(beat: number): string {
 /** Beat offset of an entry inside its take. */
 export function entryBeat(entry: JournalEntry, take: DubSchoolTake, bpm: number): number {
   return beatOf(entry.timeSec, take.startSec, bpm);
+}
+
+/**
+ * Song time of the next bar line at or after `nowSec`.
+ * shortcut: assumes song time 0 sits on a bar line (play starts at row 0), so a song that
+ * starts mid-bar or changes tempo mid-phrase snaps off by a fraction of a bar.
+ */
+export function nextBarStartSec(nowSec: number, bpm: number): number {
+  const bar = phraseSeconds(1, bpm);
+  return Math.max(0, Math.ceil(nowSec / bar - 1e-9) * bar); // max: ceil(-1e-9) is -0
+}
+
+/**
+ * Song time where the next pass of the looped phrase begins (the phrase loop started at
+ * `loopStartSec`). Song time keeps running across loop wraps, so pass k starts at
+ * loopStart + k * phrase; a Watch or Try started mid-loop waits for the next pass so it
+ * answers the same passage.
+ */
+export function nextPhraseStartSec(nowSec: number, loopStartSec: number, bars: number, bpm: number): number {
+  const phrase = phraseSeconds(bars, bpm);
+  if (nowSec <= loopStartSec) return loopStartSec;
+  return loopStartSec + Math.ceil((nowSec - loopStartSec) / phrase - 1e-9) * phrase;
+}
+
+/**
+ * Tracker rows in one phrase bar, for the replayer line loop.
+ * shortcut: assumes 4 rows per beat (the tracker BPM convention dubSchoolBpm uses); a song
+ * with another rows-per-beat loops a phrase of the wrong length.
+ */
+export const DUB_SCHOOL_ROWS_PER_BAR = 16;
+
+/** How far ahead (beats) the deck cue lights a move, and how long after it stays lit. */
+export const DUB_SCHOOL_CUE_LEAD_BEATS = 1;
+export const DUB_SCHOOL_CUE_HOLD_BEATS = 0.5;
+
+/**
+ * The move the deck should light now: the earliest entry whose beat lies in
+ * [now - hold, now + lead]. Watch passes the entries fired so far (lights the one just
+ * played); Try passes the reference take (lights the one about to be due).
+ */
+export function schoolCueMoveId(
+  take: DubSchoolTake,
+  nowSec: number,
+  bpm: number,
+): string | null {
+  const now = beatOf(nowSec, take.startSec, bpm);
+  let best: JournalEntry | null = null;
+  let bestBeat = Infinity;
+  for (const e of take.entries) {
+    const b = beatOf(e.timeSec, take.startSec, bpm);
+    if (b >= now - DUB_SCHOOL_CUE_HOLD_BEATS && b <= now + DUB_SCHOOL_CUE_LEAD_BEATS && b < bestBeat) {
+      best = e;
+      bestBeat = b;
+    }
+  }
+  return best ? best.moveId : null;
 }
