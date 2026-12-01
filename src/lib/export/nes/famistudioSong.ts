@@ -246,6 +246,26 @@ function macroEnvelope(macIn: FurnaceMacro, kind: 'vol' | 'arp' | 'duty' | 'pitc
   return encodeEnvelope(f.vals, f.loop, f.release, kind, f.relative);
 }
 
+/** Per-tick [arp, pitch] pairs of a noise note: Furnace nes.cpp:348-355 sets pitch2 from the pitch macro (absolute mode)
+ *  and nes.cpp:379 adds it to the noise position (ntPos += pitch2) before the period lookup, while the FamiStudio driver
+ *  never applies the pitch envelope on noise (famistudio_ca65.s noise period = (note + arp) & 15). Both macros run on
+ *  their own speed, delay and loop; the pairs repeat from `loop` (-1: the last pair holds). */
+export function noiseArpPitchTicks(arpMac: FurnaceMacro | undefined, pitchMac: FurnaceMacro, version = 245): { vals: Array<[number, number]>; loop: number } {
+  const ticks = (macIn: FurnaceMacro): { vals: number[]; loop: number } => {
+    const mac = expandProcMacro(macIn, version), speed = Math.max(1, mac.speed || 1), delay = Math.max(0, mac.delay || 0);
+    const vals = [...Array<number>(delay).fill(mac.data[0]), ...mac.data.slice(0, mac.length).flatMap((v) => Array<number>(speed).fill(v))];
+    return { vals, loop: mac.loop >= 0 && mac.loop < mac.length ? delay + mac.loop * speed : -1 };
+  };
+  const at = (m: { vals: number[]; loop: number }, t: number): number =>
+    t < m.vals.length ? m.vals[t] : m.loop < 0 ? m.vals[m.vals.length - 1] : m.vals[m.loop + ((t - m.loop) % (m.vals.length - m.loop))];
+  const a = arpMac ? ticks(arpMac) : { vals: [0], loop: -1 }, p = ticks(pitchMac);
+  const cyc = (m: { vals: number[]; loop: number }): number => (m.loop < 0 ? 1 : m.vals.length - m.loop);
+  const gcd = (x: number, y: number): number => (y ? gcd(y, x % y) : x);
+  const head = Math.max(a.vals.length, p.vals.length), looped = a.loop >= 0 || p.loop >= 0;
+  const len = Math.min(240, head + (looped ? (cyc(a) * cyc(p)) / gcd(cyc(a), cyc(p)) : 0));
+  return { vals: Array.from({ length: len }, (_, t): [number, number] => [at(a, t), at(p, t)]), loop: looped && head < len ? head : -1 };
+}
+
 /** The last engine tick (counted from song tick 0) a 60 Hz frame shows, at rate = Furnace ticks per frame. Tick j lands
  *  in frame round(j / rate), as rowFrame and the Furnace reference bin it (ties go to the earlier frame: the VGM sample
  *  is floored). Famitune1, 56 Hz: frame 1 shows tick 1 and frame 8 repeats tick 7. `ph` = the note's start time minus
@@ -1285,7 +1305,16 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             const phaseDiffers = !!arpMac && ch === 2 && macroRate !== 1 && arpPh !== 0 && withPhaseArp && noPhase.has(curInsIdx >= 0 ? curInsIdx : 0)
               && JSON.stringify(macroFrames(arpMac, 'arp', new Lossy(), inTable, macroRate, m.version, 0))
                 !== JSON.stringify(macroFrames(arpMac, 'arp', new Lossy(), inTable, macroRate, m.version, arpPh));
-            noteArp = !arpMac || (!fixed && !outside && ch !== NOISE_CH && !phaseDiffers) ? null
+            // Noise with a pitch macro: Furnace adds pitch2 to the noise position (noiseArpPitchTicks), so the override carries
+            // both macros tick by tick (infinity_lp0 Hat, pitch -15/31: period 5/7, not the arp's 6/6). Relative pitch
+            // accumulates per tick and is not folded. shortcut: relative-mode noise pitch macros stay dropped; fold them when a song needs it.
+            const pitchMac = ch === NOISE_CH ? curIns?.macros.find((x) => x.code === MACRO_PITCH && x.length > 0) : undefined;
+            if (pitchMac && (pitchMac.mode & 1) === 1) lossy.add('relative pitch macro on noise (FamiStudio has no noise pitch envelope)');
+            const noisePitch = pitchMac && (pitchMac.mode & 1) === 0 ? noiseArpPitchTicks(arpMac, pitchMac, m.version) : null;
+            noteArp = noisePitch
+              ? macroEnvelope({ code: MACRO_ARP, type: 0, mode: 0, delay: 0, speed: 1, release: -1, loop: noisePitch.loop, length: noisePitch.vals.length, data: noisePitch.vals.map((_, i) => i) },
+                'arp', lossy, (i) => noiseNote(target(noisePitch.vals[i][0]) + noisePitch.vals[i][1], properNoise) - n, macroRate, m.version, arpPh)
+              : !arpMac || (!fixed && !outside && ch !== NOISE_CH && !phaseDiffers) ? null
               : macroEnvelope(arpMac, 'arp', lossy, ch === NOISE_CH ? (v) => noiseNote(target(v), properNoise) - n : inTable, macroRate, m.version, arpPh);
             // The steps the driver plays: the override above (phase 0), else the instrument copy at this note's start phase.
             // FDS too: the driver applies the arp to the note index before the FDS table, so vibrato offsets follow it.
