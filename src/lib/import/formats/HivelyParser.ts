@@ -559,24 +559,17 @@ function mapHvlEffect(hvlFx: number, hvlParam: number): { effTyp: number; eff: n
 }
 
 /**
- * One Hively track step as the grid cell the replayer plays at a position whose channel carries `transpose`
- * (HVL note 1 = C-0 = XM note 1; effects map many-to-one onto XM columns). The ONE projection of a native
+ * One Hively track step as the grid cell: the TYPED step note, as HivelyTracker's track editor shows it
+ * (HVL note 1 = C-0 = XM note 1; effects map many-to-one onto XM columns). The per-position transpose stays in
+ * the position list and is applied only at play time (HivelyEngine, PatternAccessor.getHivelyRow). The ONE projection of a native
  * step into the tracker grid: the importer builds every cell with it, and an edit of a native step is
  * projected into the grid with it (hivelyEdit.ts), so the two never disagree.
  */
 export function hivelyStepToCell(
   step: { note: number; instrument: number; fx: number; fxParam: number; fxb: number; fxbParam: number },
-  transpose: number,
 ): TrackerCell {
-  // Apply transpose to note (skip empty notes where note=0)
-  let xmNote = 0;
-  if (step.note > 0 && step.note <= 60) {
-    // HVL note 1-60 → XM note (semitone-based)
-    // HVL note 1 = C-0, XM note 1 = C-0
-    xmNote = step.note + transpose;
-    if (xmNote < 1) xmNote = 1;
-    if (xmNote > 96) xmNote = 96;
-  }
+  // HVL note 1-60 = XM note 1-60 (1 = C-0); 0 = empty
+  const xmNote = step.note > 0 && step.note <= 60 ? step.note : 0;
 
   // Map primary effect
   const fx1 = mapHvlEffect(step.fx, step.fxParam);
@@ -612,7 +605,7 @@ export function convertHivelyToTrackerSong(mod: HivelyModule, fileName: string):
 
   // ── Flatten per-channel pattern matrix into combined patterns ──
   // Each position gets one combined pattern. Each channel's track is looked up
-  // by index, transposed, and written into the combined pattern.
+  // by index and written into the combined pattern with its typed notes (transpose stays in the position list).
 
   const patterns: Pattern[] = [];
 
@@ -621,14 +614,13 @@ export function convertHivelyToTrackerSong(mod: HivelyModule, fileName: string):
 
     const channels = Array.from({ length: numChannels }, (_, ch) => {
       const trackIdx = pos.track[ch];
-      const transpose = pos.transpose[ch];
       const track = mod.tracks[trackIdx];
 
       const rows: TrackerCell[] = [];
       for (let row = 0; row < trackLength; row++) {
         const step = track?.[row] ?? { note: 0, instrument: 0, fx: 0, fxParam: 0, fxb: 0, fxbParam: 0 };
 
-        const cell = hivelyStepToCell(step, transpose);
+        const cell = hivelyStepToCell(step);
 
         rows.push(cell);
       }
@@ -773,10 +765,9 @@ function buildHivelyPatternLayout(mod: HivelyModule): {
       encodeCell: encodeAHXCell,
 
       // Round-trip-only inverse of encodeAHXCell (never called by the runtime editor, which
-      // builds cells via the transpose-applying grid loop above). Reads the raw 3 AHX bytes and
-      // stashes them in the invisible period/pan carriers so encodeAHXCell can reproduce them
-      // byte-exact — the grid path folds per-position transpose into the note and maps the HVL
-      // effect to XM many-to-one, both uninvertible from the XM view alone.
+      // builds cells via hivelyStepToCell). Reads the raw 3 AHX bytes and stashes them in the
+      // invisible period/pan carriers so encodeAHXCell can reproduce them byte-exact — the grid
+      // path maps the HVL effect to XM many-to-one, uninvertible from the XM view alone.
       decodeCell(bytes: Uint8Array): TrackerCell {
         const b0 = bytes[0] ?? 0;
         const b1 = bytes[1] ?? 0;

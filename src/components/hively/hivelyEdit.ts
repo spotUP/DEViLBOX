@@ -3,7 +3,8 @@
  *
  * The cells the Hively view draws are `hivelyNative.tracks` (a pool of tracks shared by positions; the
  * lossless model the exporter writes). The tracker store's patterns are the replayer-side projection of the
- * same data (one pattern per position, per-position transpose folded in, effects mapped onto XM columns).
+ * same data (one pattern per position, typed track notes as HivelyTracker shows them, effects mapped onto XM columns;
+ * the per-position transpose stays in the position list and is applied at play time).
  * An edit writes the native step and then projects it into EVERY position whose channel plays that track
  * (hivelyStepToCell, the importer's own projection), so the view, the export and the engine's grid agree.
  * Before this the Hively view had no write path at all: record-mode keys wrote the tracker pattern
@@ -41,7 +42,7 @@ export function projectHivelyTrack(trackIdx: number, rows?: readonly number[]): 
       if (pos.track[ch] !== trackIdx) continue;
       for (const r of rowList) {
         const step = track.steps[r];
-        if (step) tracker.setCell(ch, r, hivelyStepToCell(step, pos.transpose[ch] ?? 0), p);
+        if (step) tracker.setCell(ch, r, hivelyStepToCell(step), p);
       }
     }
   });
@@ -79,7 +80,7 @@ export function editHivelyCell(position: number, channelIdx: number, rowIdx: num
 
 /**
  * Edit one channel of one song position (the position matrix): the track it plays or its transpose.
- * The tracker grid holds one pattern per position with the transpose folded in, so the position's channel is
+ * The tracker grid holds one pattern per position (typed track notes), so the position's channel is
  * projected again from its (new) track; without that the song looked unedited and the next play loaded the
  * module as opened (owner 2026-11-03: "my matrix edits look like they change the pattern but pressing play
  * plays the unchanged song"). The running tune gets the same position (hively_set_position).
@@ -94,7 +95,7 @@ export function editHivelyPosition(position: number, channelIdx: number, columnK
   if (!pos || !track) return;
   const transpose = pos.transpose[channelIdx] ?? 0;
   const tracker = useTrackerStore.getState();
-  track.steps.forEach((step, r) => tracker.setCell(channelIdx, r, hivelyStepToCell(step, transpose), position));
+  track.steps.forEach((step, r) => tracker.setCell(channelIdx, r, hivelyStepToCell(step), position));
   void import('@/engine/hively/HivelyEngine').then(({ HivelyEngine }) => {
     if (HivelyEngine.hasInstance()) HivelyEngine.getInstance().setPosition(position, channelIdx, pos.track[channelIdx], transpose);
   });

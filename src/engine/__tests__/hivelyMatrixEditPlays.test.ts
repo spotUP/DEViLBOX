@@ -87,7 +87,7 @@ describe('Hively: a position matrix edit is what the next play plays', { timeout
       // the grid the pattern editor and the play check read holds the new track at position 0, channel 0
       const after = useFormatStore.getState().hivelyNative!;
       const grid = useTrackerStore.getState().patterns[0].channels[0].rows;
-      after.tracks[to].steps.forEach((s, r) => expect(grid[r].note, `row ${r}`).toBe(hivelyStepToCell(s, after.positions[0].transpose[0]).note));
+      after.tracks[to].steps.forEach((s, r) => expect(grid[r].note, `row ${r}`).toBe(hivelyStepToCell(s).note));
 
       // the next play's module carries both edits
       const played = await nextPlay();

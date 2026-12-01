@@ -49,13 +49,13 @@ describe('Hively: one edit, every copy of the cell', () => {
     expect(drawn).toBe(value);
     expect(col.formatter(drawn)).toBe('C-2');
 
-    // what the engine's grid holds: the tracker pattern of every position that plays that track, transpose folded in
+    // what the engine's grid holds: the tracker pattern of every position that plays that track, typed notes (transpose is play-time only)
     const trackIdx = native.positions[0].track[0];
     const patterns = useTrackerStore.getState().patterns;
     native.positions.forEach((pos, p) => {
       pos.track.forEach((t, ch) => {
         if (t !== trackIdx) return;
-        expect(patterns[p].channels[ch].rows[row].note, `position ${p} channel ${ch}`).toBe(value + (pos.transpose[ch] ?? 0));
+        expect(patterns[p].channels[ch].rows[row].note, `position ${p} channel ${ch}`).toBe(value);
       });
     });
   });

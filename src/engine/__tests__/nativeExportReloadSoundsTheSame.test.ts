@@ -193,12 +193,10 @@ const FORMATS: FormatRow[] = [
   { key: 'faceTheMusic', rig: 'paula', files: ['face-the-music/rock.ftm'] },
   { key: 'hippelCoso', rig: 'paula', files: ['hippel-coso/wings of death (level 3).hipc'] },
   // Hively's edit authority is its native track pool (the exporter writes it, the grid is its projection): an edit
-  // goes through the view's write path, never setCell (liveEditHeard G5). The grid note is native note + transpose.
+  // goes through the view's write path, never setCell (liveEditHeard G5). The grid note is the typed native note.
   { key: 'hvl', rig: 'paula', files: ['hivelytracker/waiting for a message.hvl'], edit: async (at) => {
-    const { useFormatStore } = await import('@stores/useFormatStore');
     const { editHivelyCell } = await import('@/components/hively/hivelyEdit');
-    const transpose = useFormatStore.getState().hivelyNative?.positions[at.p]?.transpose[at.ch] ?? 0;
-    editHivelyCell(at.p, at.ch, at.r, 'note', at.note - transpose);
+    editHivelyCell(at.p, at.ch, at.r, 'note', at.note);
   } },
   { key: 'inStereo2', rig: 'paula', files: ['instereo!-2.0/spaceflight.is20'] },
   { key: 'artOfNoise', rig: 'paula', files: ['art-of-noise/inside.blipp.aon'] },
