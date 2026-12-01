@@ -1864,7 +1864,8 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     if (wave && wave.data.slice(0, wave.length).some((v) => v & 4)) lossy.add('5B hardware envelope (wave macro envelope bit; envelope not played)');
     const mixer = env(MACRO_WAVE, (v) => ((v & 2) ? 0 : 8) | ((v & 1) ? 0 : 1), encodeEnvelope([8], -1, -1, 'duty'));
     const noise = env(MACRO_DUTY, (v) => Math.max(0, Math.min(31, 31 - v)), DEFAULT_ENV.duty); // ay.cpp: rWrite(0x06, 31 - duty)
-    expRecs.push({ envs: [vol, slot(MACRO_ARP, 'arp'), slot(MACRO_PITCH, 'pitch'), mixer, noise], tail: [0, 0, 0, 0, 0, 0] });
+    // AY is a period chip in Furnace (ay.cpp:1113, pitchTable.cpp:75 base-pitch), the driver adds raw: negate like 2A03
+    expRecs.push({ envs: [vol, slot(MACRO_ARP, 'arp'), slot(MACRO_PITCH, 'pitch', linear ? undefined : (v) => -v), mixer, noise], tail: [0, 0, 0, 0, 0, 0] });
     for (const mac of ins?.macros ?? []) if (mac.length > 0 && ![MACRO_VOL, MACRO_ARP, MACRO_DUTY, MACRO_WAVE, MACRO_PITCH].includes(mac.code)) lossy.add(`5B macro code ${mac.code} (envelope / timer macros not played)`);
   };
   for (const [pkey] of [...insMap].sort((a, b) => a[1] - b[1])) insEntry(pkey, false);
