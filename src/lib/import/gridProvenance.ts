@@ -214,6 +214,8 @@ export const LIVE_EDIT: Record<string, LiveEditStatus> = {
   maxTrax: 'pass',
   mdl: 'pass',
   med: 'n/a',
+  // .mmdc resolves to MMDC since d15a626ab1 (was 'med'): measured on captain planet - 1.mmdc, 2026-12-02
+  mmdc: 'pass',
   easyTrax: 'n/a',
   mod: 'n/a',
   mtm: 'pass',
@@ -400,6 +402,8 @@ export const ADD_ON_EMPTY_ROW: Record<string, AddOnEmptyRow> = {
   maxTrax: 'n/a',
   mdl: 'pass',
   med: 'n/a',
+  // .mmdc resolves to MMDC since d15a626ab1 (was 'med'): measured on captain planet - 1.mmdc, 2026-12-02
+  mmdc: 'pass',
   easyTrax: 'n/a',
   mod: 'n/a',
   mtm: 'pass',
