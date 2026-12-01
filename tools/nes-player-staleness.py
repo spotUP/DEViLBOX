@@ -5,9 +5,10 @@ Nothing in `npm run build` assembles public/nes/player.s, so player.bin is hand-
 Usage: nes-player-staleness.py <base-ref> <head-ref>
        nes-player-staleness.py --files <path> [<path> ...]
 """
-import subprocess
 import sys
 from pathlib import Path
+
+from wasm_source_changes import changed_files  # moves that cannot change the binary are left out
 
 ROOT = Path(__file__).resolve().parent.parent
 SOURCES = {'public/nes/player.s', 'public/nes/nes.cfg', 'public/nes/screen.chr', 'tools/build-nes-player.sh'}
@@ -19,8 +20,7 @@ def main():
     if len(a) >= 2 and a[0] == '--files':
         changed = set(a[1:])
     elif len(a) == 2:
-        out = subprocess.run(['git', 'diff', '--name-only', a[0], a[1]], cwd=ROOT, capture_output=True, text=True, check=True)
-        changed = set(out.stdout.split())
+        changed = changed_files(a[0], a[1], 'public/nes')
     else:
         print(__doc__, file=sys.stderr)
         return 2
