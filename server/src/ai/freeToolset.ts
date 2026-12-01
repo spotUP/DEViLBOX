@@ -18,6 +18,7 @@ import { NEO_GEO_COMPOSING_DOC, NEO_GEO_COMPOSING_TOPIC } from './neoGeoComposin
 import { GENESIS_COMPOSING_DOC, GENESIS_COMPOSING_TOPIC } from './genesisComposing';
 import { GAME_BOY_COMPOSING_DOC, GAME_BOY_COMPOSING_TOPIC } from './gameBoyComposing';
 import { PC_TRACKER_COMPOSING_DOC, PC_TRACKER_COMPOSING_TOPIC } from './pcTrackerComposing';
+import { NES_COMPOSING_DOC, NES_COMPOSING_TOPIC } from './nesComposing';
 import type { ToolOutcome, ToolSpec } from './toolLoop';
 
 export const MAX_FREE_TOOLS = 24;
@@ -106,6 +107,7 @@ export async function createFreeToolset(callBrowser: BrowserCaller, options: Too
         if (args?.topic === GENESIS_COMPOSING_TOPIC) return { ok: true, content: GENESIS_COMPOSING_DOC };
         if (args?.topic === GAME_BOY_COMPOSING_TOPIC) return { ok: true, content: GAME_BOY_COMPOSING_DOC };
         if (args?.topic === PC_TRACKER_COMPOSING_TOPIC) return { ok: true, content: PC_TRACKER_COMPOSING_DOC };
+        if (args?.topic === NES_COMPOSING_TOPIC) return { ok: true, content: NES_COMPOSING_DOC };
         if (args?.topic === PRIVATE_EFFECTS_TOPIC) return { ok: true, content: PRIVATE_EFFECTS_DOC };
         if (args?.topic === COMMAND_STREAM_TOPIC) return { ok: true, content: COMMAND_STREAM_DOC };
         if (args?.topic === AMIGA_STANDARD_TOPIC) return { ok: true, content: AMIGA_STANDARD_DOC };
