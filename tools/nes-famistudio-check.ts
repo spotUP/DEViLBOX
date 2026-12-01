@@ -1,6 +1,9 @@
 // Headless check, NES FamiStudio route: .fur -> furnaceToFamistudio -> buildFamistudioRom -> Mesen2 APU bus-write log.
 // Usage: nice -n 19 npx tsx --tsconfig tsconfig.app.json tools/nes-famistudio-check.ts [--only <name>] [--failed] [--out <dir>] [--songs <dir of .fur>] [--s5b-fixture]
 // --n163-fixture: no 2A03-first N163 .fur exists, so each song gets the in-memory 2-channel N163 fixture (n163Fixture.ts) added; key "<name> +n163-fixture".
+// FDS (NES + FDS .fur): the ROM is packed as a .fds disk (fdsDisk.ts) and $4023/$4040-$408A are compared per frame against Furnace's
+// VGM FDS writes. --fds-bios <path>: the user's disksys.rom; Mesen2 reads the BIOS only from its own Firmware folder, so the tool checks
+// that Firmware/disksys.rom holds the same bytes and never copies it (no BIOS bytes in the repo or the tool).
 // --s5b-fixture: no 2A03+5B .fur exists, so each song gets the in-memory AY chipType=2 fixture (s5bFixture.ts) added; results key "<name> +s5b-fixture".
 // Sunsoft 5B: ROM $C000 latch / $E000 data writes vs Furnace VGM 0xA0 (AY8910) writes, same per-frame lockstep (when the VGM has any).
 // Results: test-data/nes-famistudio-check.json (skips songs whose input hash matches a recorded verdict).
@@ -11,11 +14,12 @@
 // the field) or "converter bug". Lossy entries do not excuse a FAIL.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
+import { homedir, tmpdir } from 'node:os';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
-import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { parseFurnaceSong } from '../src/lib/import/formats/FurnaceSongParser';
 import { buildFamistudioRom, famistudioPlayerName, furnaceToFamistudio, MMC5_SYSTEM, NES_SYSTEM, type FamistudioChip, type FamistudioMeta, type PitchLossySpan } from '../src/lib/export/nes/famistudioSong';
+import { buildFamistudioFds } from '../src/lib/export/nes/fdsDisk';
 import { withAy } from '../src/lib/export/nes/__tests__/s5bFixture';
 import { withN163 } from '../src/lib/export/nes/__tests__/n163Fixture';
 import { APU_RANGES, mesen } from '../src/lib/export/__tests__/nesMesenHarness';
@@ -23,7 +27,7 @@ import { APU_RANGES, mesen } from '../src/lib/export/__tests__/nesMesenHarness';
 const ROOT = path.resolve(import.meta.dirname, '..');
 const SONGS = process.argv.includes('--songs') ? path.resolve(process.argv[process.argv.indexOf('--songs') + 1]) : path.join(ROOT, 'public/data/songs/furnace/nes');
 const RESULTS = path.join(ROOT, 'test-data/nes-famistudio-check.json');
-const playerImage = (name: string): [Buffer, FamistudioMeta] => [readFileSync(path.join(ROOT, `public/nes/famistudio/${name}.nes`)),
+const playerImage = (name: string): [Buffer, FamistudioMeta] => [readFileSync(path.join(ROOT, `public/nes/famistudio/${name}.${name === 'player-fds' ? 'bin' : 'nes'}`)),
   JSON.parse(readFileSync(path.join(ROOT, `public/nes/famistudio/${name}.json`), 'utf8')) as FamistudioMeta];
 const [PLAYER, META] = playerImage('player');
 const CPU_NTSC = 1789773;
@@ -40,6 +44,7 @@ const only = args.includes('--only') ? args[args.indexOf('--only') + 1] : undefi
 const failedOnly = args.includes('--failed');
 const S5B_FIXTURE = args.includes('--s5b-fixture');
 const N163_FIXTURE = args.includes('--n163-fixture');
+const FDS_BIOS = args.includes('--fds-bios') ? path.resolve(args[args.indexOf('--fds-bios') + 1]) : undefined;
 const OUT = args.includes('--out') ? args[args.indexOf('--out') + 1] : undefined;
 const MAX_FRAMES = 60 * 1200; // Furnace render cap (20 min); the song end decides the real length
 // --dump a-b: print both sides' per-tick states for ticks a..b (debug).
@@ -63,7 +68,7 @@ function sounding(writes: Array<Array<[number, number]>>): { frames: number[]; f
 const FURNACE = '/Applications/Furnace.app/Contents/MacOS/furnace';
 
 /** Furnace's own render of the song as per-tick 2A03 writes: furnace -vgmout, VGM B4 (NES APU) commands binned by tick. */
-function furnaceTicks(furPath: string, _hz: number, ticks: number, ay?: Array<Array<[number, number]>>): Array<Array<[number, number]>> {
+function furnaceTicks(furPath: string, _hz: number, ticks: number, ay?: Array<Array<[number, number]>>, fds?: Array<Array<[number, number]>>): Array<Array<[number, number]>> {
   const dir = mkdtempSync(path.join(tmpdir(), 'nesfs-'));
   try {
     execFileSync('nice', ['-n', '19', FURNACE, '-console', '-nostatus', '-nocontrols', '-noreport', '-loglevel', 'error', '-loops', '0', '-vgmout', path.join(dir, 'r.vgm'), furPath], { timeout: 120000, stdio: 'ignore' });
@@ -74,13 +79,17 @@ function furnaceTicks(furPath: string, _hz: number, ticks: number, ay?: Array<Ar
     while (i < b.length) {
       const c = b[i];
       if (c === 0x66) break;
-      if (c === 0xb4) { const t = Math.floor(sample / perTick + 0.5); if (t >= ticks) break; const a = b[i + 1]; if (a < 0x20) out[t].push([0x4000 + a, b[i + 2]]); i += 3; }
+      if (c === 0xb4) { const t = Math.floor(sample / perTick + 0.5); if (t >= ticks) break; const a = b[i + 1]; if (a < 0x20) out[t].push([0x4000 + a, b[i + 2]]); else if (fds && a < 0x80) (fds[t] ??= []).push([fdsVgmAddr(a), b[i + 2]]); i += 3; }
       else if (c === 0xa0) { const t = Math.floor(sample / perTick + 0.5); if (ay && t < ticks && !(b[i + 1] & 0x80)) (ay[t] ??= []).push([b[i + 1] & 0x0f, b[i + 2]]); i += 3; } // AY8910 rr dd (bit 7 = second chip)
       else if (c === 0x61) { sample += b.readUInt16LE(i + 1); i += 3; }
       else if (c === 0x62) { sample += 735; i++; }
       else if (c === 0x63) { sample += 882; i++; }
       else if (c >= 0x70 && c <= 0x7f) { sample += (c & 15) + 1; i++; }
-      else if (c === 0x67) i += 7 + b.readUInt32LE(i + 3);
+      else if (c === 0x67) {
+        // 0xC2 = NES APU RAM write (vgmOps.cpp: whole DPCM bank at $C000, on reset and each bank switch): pseudo write $401A = block index.
+        if (b[i + 2] === 0xc2) { const t = Math.floor(sample / perTick + 0.5); refDpcmBlocks.push({ addr: b.readUInt16LE(i + 7), data: b.subarray(i + 9, i + 7 + (b.readUInt32LE(i + 3) & 0x7fffffff)) }); if (t < ticks) out[t].push([0x401a, refDpcmBlocks.length - 1]); }
+        i += 7 + b.readUInt32LE(i + 3);
+      }
       else if (c === 0x68) i += 12;
       else if (c >= 0x90 && c <= 0x95) {
         // DAC stream = Furnace PCM mode ($4011 sample stream, dpcmMode=false): start (93/95) and stop (94) binned as pseudo writes $4018/$4019.
@@ -140,7 +149,7 @@ function apuStates(writes: Array<Array<[number, number]>>): ChState[][] {
 const FURNACE_CLOCK = [CPU_NTSC, 4433618.75 * 3 / 8, 4433618.75 * 2 / 5];
 
 interface FirstBad { frame: number; field: string; expected: string; got: string; row?: string }
-interface ChannelVerdict { ch: string; bad: number; first?: FirstBad; big?: number; bigFirst?: FirstBad; label?: 'driver limit' | 'converter bug'; why?: string }
+interface ChannelVerdict { ch: string; bad: number; first?: FirstBad; big?: number; bigFirst?: FirstBad; byField?: Record<string, number>; label?: 'driver limit' | 'converter bug'; why?: string }
 const CH_NAMES = ['pulse1', 'pulse2', 'triangle', 'noise', 'dpcm'];
 // triangle `lin` is the counter's on/off (always 1 while the channel sounds): a held counter's value (control bit set) is inaudible; a finite one shows as sounding -> silent transitions.
 const FIELDS: Array<keyof NonNullable<ChState>> = ['period', 'vol', 'duty', 'sweep', 'lin', 'mode'];
@@ -148,14 +157,25 @@ const fmt = (x: ChState | undefined): string => (x ? FIELDS.map((f) => `${f}=${x
 
 /** DPCM per frame: start (a $4015 write with bit 4), the rate/length latched at it, and the last $4015 bit 4 ("play"). */
 /** `pcm`: the start is a Furnace PCM-mode stream ($4018 pseudo write), so only its timing compares (no DPCM rate/length/play). */
-type DpcmFrame = { start: boolean; rate: number; len: number; play: boolean; pcm?: boolean };
-function dpcmFrames(writes: Array<Array<[number, number]>>): DpcmFrame[] {
-  let rate = 0, len = 0, play = false, loaded = false, pcm = false;
+/** `sig` = hash of the sample bytes played ($4012/$4013 at the start, read from DPCM memory: the sample identity, addresses differ
+ *  between Furnace and the ROM); `loop` = $4010 bit 6; `loopSig` = bytes of the region the DMC repeats (Furnace rewrites $4012/$4013
+ *  after the start for a sample loop point, nes.cpp:487-493; FamiStudio repeats the whole sample). */
+type DpcmFrame = { start: boolean; rate: number; len: number; play: boolean; pcm?: boolean; loop?: boolean; sig?: string; loopSig?: string };
+type DpcmMem = { addr: number; data: Uint8Array };
+const refDpcmBlocks: DpcmMem[] = [];
+const dpcmSig = (mem: DpcmMem | undefined, addr: number, len: number): string => {
+  if (!mem) return 'no-mem';
+  const o = 0xc000 + addr * 64 - mem.addr;
+  return createHash('sha1').update(mem.data.subarray(Math.max(0, o), Math.max(0, o + len * 16 + 1))).digest('hex').slice(0, 8);
+};
+/** `mem`: the ROM's fixed DPCM area; without it, $401A pseudo writes select a Furnace VGM 0xC2 block. */
+function dpcmFrames(writes: Array<Array<[number, number]>>, mem?: DpcmMem): DpcmFrame[] {
+  let rate = 0, len = 0, play = false, loaded = false, pcm = false, addr = 0, loop = false, cur = mem;
   return writes.map((tick) => {
-    let start = false;
+    let start = false, sig: string | undefined;
     // $4015 bit 4 with no sample length ever written is the init enable, not a sample start.
-    for (const [a, v] of tick) { if (a === 0x4010) rate = v & 15; else if (a === 0x4013) { len = v; loaded = true; pcm = false; } else if (a === 0x4015) { play = (v & 16) !== 0 && loaded; if (play) start = true; } else if (a === 0x4018) { start = true; pcm = true; } }
-    return { start, rate, len, play, pcm };
+    for (const [a, v] of tick) { if (a === 0x4010) { rate = v & 15; loop = (v & 0x40) !== 0; } else if (a === 0x4012) addr = v; else if (a === 0x4013) { len = v; loaded = true; pcm = false; } else if (a === 0x4015) { play = (v & 16) !== 0 && loaded; if (play) { start = true; sig = dpcmSig(cur, addr, len); } } else if (a === 0x4018) { start = true; pcm = true; } else if (a === 0x401a && !mem) cur = refDpcmBlocks[v]; }
+    return { start, rate, len, play, pcm, loop, sig, loopSig: start && loop ? dpcmSig(cur, addr, len) : undefined };
   });
 }
 
@@ -179,7 +199,7 @@ function lockstep(ref: ChState[][], got: ChState[][], rd: DpcmFrame[], gd: DpcmF
   const n = ref.length;
   for (let ch = 0; ch < 5; ch++) {
     const v: ChannelVerdict = { ch: CH_NAMES[ch], bad: 0 };
-    const note = (t: number, field: string, expected: string, g: string): void => { v.bad++; v.first ??= { frame: t, field, expected, got: g, row: rowOf(t) }; };
+    const note = (t: number, field: string, expected: string, g: string): void => { v.bad++; (v.byField ??= {})[field] = (v.byField[field] ?? 0) + 1; v.first ??= { frame: t, field, expected, got: g, row: rowOf(t) }; };
     for (let t = 0; t < n; t++) {
       if (t + lag < 0) continue;
       if (ch === 4) {
@@ -188,6 +208,8 @@ function lockstep(ref: ChState[][], got: ChState[][], rd: DpcmFrame[], gd: DpcmF
         else if (a.pcm) continue;
         else if (a.start && a.rate !== b.rate) note(t, 'rate', String(a.rate), String(b.rate));
         else if (a.start && a.len !== b.len) note(t, 'length', String(a.len), String(b.len));
+        else if (a.start && a.sig !== b.sig) note(t, 'sample', a.sig ?? '-', b.sig ?? '-');
+        else if (a.start && (a.loop !== b.loop || a.loopSig !== b.loopSig)) note(t, 'loop', `${a.loop} ${a.loopSig ?? ''}`, `${b.loop} ${b.loopSig ?? ''}`);
         else if (a.play !== b.play) note(t, 'play', String(a.play), String(b.play));
         continue;
       }
@@ -220,7 +242,7 @@ function labelChannels(chs: ChannelVerdict[], song: { lossy: string[]; pitchLoss
     // Each field is excused only by entries that change that field (Furnace NES 12xx duty, 13xy/14xy sweep, 19xx triangle linear counter, 11xx/18xx DPCM).
     period: /slide|vibrato|pitch|arp|tempo|tick rate|note outside/i, sounding: /note cut|dropped to fit|tempo|tick rate|DPCM|delay|effect 19/i,
     vol: /volume|vol macro|envelope|tempo|tick rate/i, noise: /noise/i, env: /envelope/i, duty: /duty|start phase|effect 12/i, sweep: /sweep|effect 1[34]/i, lin: /volume|vol macro|note cut|tempo|tick rate|effect 19/i, mode: /noise/i,
-    start: /DPCM|tempo|tick rate/i, rate: /DPCM/i, length: /DPCM/i, play: /DPCM|tempo|tick rate/i,
+    start: /DPCM|tempo|tick rate/i, rate: /DPCM/i, length: /DPCM/i, sample: /DPCM/i, loop: /DPCM/i, play: /DPCM|tempo|tick rate/i,
   };
   chs.forEach((c, i) => {
     if (!c.first) return;
@@ -257,25 +279,66 @@ function ayBus(writes: Array<Array<[number, number]>>): Array<Array<[number, num
   const st = ayStates(ayBus([[[0xc000, 0], [0xe000, 0x34], [0xc000, 8]], [[0xe000, 0x0f], [0xc000, 9], [0xe000, 5]]]), 2, [[7, 0x38]]);
   if (st[0][0] !== null || st[1][0]?.period !== 0x34 || st[1][0]?.vol !== 15 || st[1][1]?.period !== 0) throw new Error('ayStates self-check failed');
 }
-function ayLockstep(ref: Array<Array<AyState | null>>, got: Array<Array<AyState | null>>, lag: number, rowOf: (t: number) => string): ChannelVerdict[] {
-  return [0, 1, 2].map((c) => {
-    const v: ChannelVerdict = { ch: `5B ${'ABC'[c]}`, bad: 0 };
-    const f = (x: AyState | null): string => (x ? `p${x.period} v${x.vol} n${x.noise} e${x.env}` : 'silent');
+/** Per-frame field compare of expansion channel states (5B, FDS), frame t of ref against t + lag of got. */
+function chipLockstep<T extends object>(names: string[], fields: ReadonlyArray<keyof T & string>, ref: Array<Array<T | null>>, got: Array<Array<T | null>>, lag: number, rowOf: (t: number) => string): ChannelVerdict[] {
+  return names.map((ch, c) => {
+    const v: ChannelVerdict = { ch, bad: 0 };
+    const f = (x: T | null): string => (x ? fields.map((k) => `${k}=${String(x[k])}`).join(' ') : 'silent');
     for (let t = 0; t < ref.length; t++) {
       if (t + lag < 0) continue;
       const a = ref[t][c], b = got[t + lag]?.[c] ?? null;
       if (!a && !b) continue;
-      const field = !a || !b ? 'sounding' : AY_FIELDS.find((k) => a[k] !== b[k]);
+      const field = !a || !b ? 'sounding' : fields.find((k) => a[k] !== b[k]);
       if (field) { v.bad++; v.first ??= { frame: t, field, expected: f(a), got: f(b), row: rowOf(t) }; }
     }
     return v;
   });
 }
 
+/** VGM NES APU command (0xB4 aa dd) register byte -> CPU address: 0x20-0x3E = $4080-$409E, 0x3F = $4023, 0x40-0x7F = $4040-$407F (VGM spec). */
+function fdsVgmAddr(a: number): number { return a === 0x3f ? 0x4023 : a >= 0x40 ? 0x4000 + a : 0x4060 + a; }
+/** FDS channel per frame from $4023/$4040-$408A writes (CPU addresses). Wave RAM takes writes only while $4089 bit 7 is set,
+ *  the mod table ($4088) only while $4087 bit 7 halts the mod unit (hardware rules, applied to both sides). */
+interface FdsState { period: number; vol: number; wave: string; modDepth: number; modFreq: number; modTable: string }
+const FDS_FIELDS = ['period', 'vol', 'wave', 'modDepth', 'modFreq', 'modTable'] as const;
+function fdsStates(writes: Array<Array<[number, number]>>, frames: number): Array<Array<FdsState | null>> {
+  const r = new Uint8Array(0x90), wave = new Uint8Array(64), mod: number[] = [];
+  let en = 0x83; // $4023 = $83 is written in the player reset (and the BIOS) before the first frame: sound I/O on
+  return Array.from({ length: frames }, (_, t) => {
+    for (const [a, v] of writes[t] ?? []) {
+      if (a === 0x4023) en = v;
+      else if (a >= 0x4040 && a < 0x4080) { if (r[0x89] & 0x80) wave[a - 0x4040] = v & 63; }
+      else if (a === 0x4088) { if (r[0x87] & 0x80) { mod.push(v & 7); if (mod.length > 32) mod.shift(); } }
+      else if (a >= 0x4080 && a <= 0x408a) r[a - 0x4000] = v;
+    }
+    const period = r[0x82] | ((r[0x83] & 15) << 8), vol = r[0x80] & 0x80 ? r[0x80] & 63 : -1 - (r[0x80] & 0x7f); // -1-x: envelope mode, x = direction/speed
+    if (!(en & 2) || r[0x83] & 0x80 || period === 0 || vol === 0) return [null];
+    // nes_fds.cpp: a halted mod unit and one at frequency 0 both never step the table: same state, -1 for both.
+    const modFreq = r[0x86] | ((r[0x87] & 15) << 8);
+    return [{ period, vol, wave: Buffer.from(wave).toString('hex'), modDepth: r[0x84] & 63, modFreq: r[0x87] & 0x80 || modFreq === 0 ? -1 : modFreq, modTable: mod.join('') }];
+  });
+}
+{ // self-check: wave writes need $4089 bit 7, halt bit silences, VGM register mapping
+  const st = fdsStates([[[0x4089, 0x80], [0x4040, 5], [0x4089, 0], [0x4041, 9], [0x4080, 0xa0], [0x4082, 0x34], [0x4083, 1]], [[0x4083, 0x81]]], 2);
+  if (st[0][0]?.period !== 0x134 || st[0][0]?.vol !== 32 || !st[0][0]?.wave.startsWith('0500') || st[1][0] !== null || fdsVgmAddr(0x22) !== 0x4082 || fdsVgmAddr(0x3f) !== 0x4023 || fdsVgmAddr(0x40) !== 0x4040) throw new Error('fdsStates self-check failed');
+  // Furnace writes $4087 = 0, FamiStudio leaves $4087 = $80 at mod depth 0: both must compare equal
+  const run = (hi: number): number | undefined => fdsStates([[[0x4080, 0xa0], [0x4082, 0x34], [0x4083, 1], [0x4086, 0], [0x4087, hi]]], 1)[0][0]?.modFreq;
+  if (run(0) !== run(0x80) || run(0x01) !== 0x100) throw new Error('fdsStates self-check failed: mod freq 0 must equal halted');
+}
+
 /** Expansion ports logged besides the APU, per chip. */
 const EXP_RANGES: Partial<Record<FamistudioChip, Array<[number, number]>>> = {
   vrc6: [[0x9000, 0x9002], [0xa000, 0xa002], [0xb000, 0xb002]], mmc5: [[0x5000, 0x5007], [0x5015, 0x5015]], s5b: [[0xc000, 0xc000], [0xe000, 0xe000]], n163: [[0x4800, 0x4800], [0xf800, 0xf800]],
+  fds: [[0x4023, 0x4023], [0x4040, 0x408a]],
 };
+const MESEN_FDS_BIOS = path.join(homedir(), 'Library/Application Support/Mesen2/Firmware/disksys.rom');
+/** Mesen2 loads the FDS BIOS only from its Firmware folder: require --fds-bios and that folder to hold the same bytes (read-only check, nothing copied). */
+function checkFdsBios(): void {
+  if (!FDS_BIOS || !existsSync(FDS_BIOS)) throw new Error('FDS song: pass --fds-bios <path to your disksys.rom>');
+  const want = createHash('sha1').update(readFileSync(FDS_BIOS)).digest('hex');
+  if (!existsSync(MESEN_FDS_BIOS)) throw new Error(`Mesen2 reads the FDS BIOS only from ${MESEN_FDS_BIOS} (no command-line path); it is not there. The tool never copies it: put it there yourself.`);
+  if (createHash('sha1').update(readFileSync(MESEN_FDS_BIOS)).digest('hex') !== want) throw new Error(`${MESEN_FDS_BIOS} differs from --fds-bios ${FDS_BIOS}`);
+}
 
 function writeResults(r: unknown): void { writeFileSync(`${RESULTS}.tmp`, `${JSON.stringify(r, null, 1)}\n`); renameSync(`${RESULTS}.tmp`, RESULTS); }
 
@@ -295,10 +358,12 @@ for (const file of names) {
     const song = furnaceToFamistudio(m, 0, META.dpcmCap);
     const [player, meta] = playerImage(famistudioPlayerName(song));
     if (song.music.length > meta.musicCap) console.log(`  [SIZE] ${song.music.length} B > cap ${meta.musicCap}: header+instruments=${song.sizes.header} sampleTable=${song.sizes.samples} envelopes=${song.sizes.envelopes} streams(pulse1/pulse2/tri/noise/dpcm...)=${song.sizes.streams.join('/')}`);
-    const rom = buildFamistudioRom(player, meta, song, { title: m.name || name, author: m.author });
-    if (OUT) writeFileSync(path.join(OUT, `${name}.nes`), rom);
-    const refAy: Array<Array<[number, number]>> = [];
-    const refWrites = furnaceTicks(path.join(SONGS, `${file}.fur`), 60, MAX_FRAMES, refAy);
+    const fds = song.chip === 'fds';
+    const prg = buildFamistudioRom(player, meta, song, { title: m.name || name, author: m.author });
+    const rom = fds ? buildFamistudioFds(prg, readFileSync(path.join(ROOT, 'public/nes/screen.chr'))) : prg;
+    if (OUT) writeFileSync(path.join(OUT, `${name}.${fds ? 'fds' : 'nes'}`), rom);
+    const refAy: Array<Array<[number, number]>> = [], refFds: Array<Array<[number, number]>> = [];
+    const refWrites = furnaceTicks(path.join(SONGS, `${file}.fur`), 60, MAX_FRAMES, refAy, refFds);
     // Reference first: Furnace stops writing at song end (-loops 0); compare the whole song up to and including its last register write.
     // Frames after it are not held state: Furnace has stopped ticking (its volume macros write no more), while the ROM plays on.
     const sub = m.subsongs[0];
@@ -306,19 +371,21 @@ for (const file of names) {
     const spd = (sub.speedPattern?.length ? sub.speedPattern : [sub.speed1, sub.speed2 || sub.speed1]).reduce((x: number, y: number) => x + y, 0) / (sub.speedPattern?.length || 2);
     const vt = sub.virtualTempo > 0 && sub.virtualTempoD > 0 ? sub.virtualTempoD / sub.virtualTempo : 1;
     // An MMC5-first song has no 2A03 writes in the Furnace VGM: run the ROM for the song's estimated length instead (ROM-write report only).
-    const refEnd = refWrites.map((w, t) => w.length > 0 || !!refAy[t]?.length).lastIndexOf(true) + 1 || (m.systems[0] !== NES_SYSTEM ? Math.min(MAX_FRAMES, Math.ceil(sub.ordersLen * sub.patLen * spd * vt * 60 / hz)) : 0);
+    const refEnd = refWrites.map((w, t) => w.length > 0 || !!refAy[t]?.length || !!refFds[t]?.length).lastIndexOf(true) + 1 || (m.systems[0] !== NES_SYSTEM ? Math.min(MAX_FRAMES, Math.ceil(sub.ordersLen * sub.patLen * spd * vt * 60 / hz)) : 0);
     const rowOf = (t: number): string => { const r = Math.floor((t * hz / 60) / (spd * vt)); return `~order ${Math.floor(r / sub.patLen)} row ${r % sub.patLen}`; };
     const ref = apuStates(refWrites).slice(0, refEnd);
     const refD = dpcmFrames(refWrites).slice(0, refEnd);
+    refDpcmBlocks.length = 0; // one song's blocks; refD already holds the sample hashes
     const lagGuess = Math.max(0, ...song.firstNoteFrames) + FIRST_NOTE_MARGIN;
     const ticks = refEnd + lagGuess + 60;
-    const run = mesen(rom, ticks, Math.ceil(ticks / 20) + 60, song.chip && EXP_RANGES[song.chip] ? [...APU_RANGES, ...EXP_RANGES[song.chip]!] : undefined, { tickAddress: nmiOf(rom, meta), region: 'Ntsc' });
+    if (fds) { console.log(`  [INFO] Furnace FDS reference: ${refFds.flat().length} writes in ${refFds.filter((w) => w?.length).length} frames, sounding ${fdsStates(refFds, refEnd).filter((f) => f[0]).length} of ${refEnd}`); checkFdsBios(); }
+    const run = mesen(rom, ticks, Math.ceil(ticks / 20) + 60, song.chip && EXP_RANGES[song.chip] ? [...APU_RANGES, ...EXP_RANGES[song.chip]!] : undefined, { tickAddress: fds ? meta.nmiAddr : nmiOf(rom, meta), region: 'Ntsc', fileName: fds ? 'p.fds' : undefined }); // FDS: $DFFA is the boot stub (NMI 3), the music NMI is nmiAddr
     const s = sounding(run.writes);
     // famistudio_init runs before the first NMI marker, so the harness drops its writes; replay the ones that set APU
     // state the frames depend on ($4015 = $0F, triangle $4008 = $80, noise length load $400F = 0; famistudio_ca65.s famistudio_init).
     const gotWrites = [[[0x4015, 0x0f], [0x4001, 0x08], [0x4005, 0x08], [0x4008, 0x80], [0x400f, 0x00], ...(run.writes[0] ?? [])] as Array<[number, number]>, ...run.writes.slice(1)];
     const got = apuStates(gotWrites);
-    const gotD = dpcmFrames(run.writes);
+    const gotD = dpcmFrames(run.writes, { addr: meta.dpcmAddr, data: song.dpcm });
     // Frame 0 = first frame any channel starts sounding (tone or DPCM start) on each side; the constant difference is the printed offset.
     const lag = firstOn(got, gotD) - firstOn(ref, refD);
     const refClock = FURNACE_CLOCK[Number(/clockSel=(\d)/.exec(m.chipFlags?.[0] ?? '')?.[1] ?? 0)] ?? CPU_NTSC;
@@ -326,8 +393,14 @@ for (const file of names) {
     if (song.chip === 's5b') {
       // famistudio_init writes 5B register 7 = $38 (famistudio_ca65.s @init_s5b) before the first NMI marker: seed it, as $4015 above.
       const gotAy = ayStates(ayBus(run.writes), run.writes.length, [[7, 0x38]]);
-      if (refAy.some((w) => w?.length)) channels.push(...ayLockstep(ayStates(refAy, refEnd), gotAy, lag, rowOf));
+      if (refAy.some((w) => w?.length)) channels.push(...chipLockstep(['5B A', '5B B', '5B C'], AY_FIELDS, ayStates(refAy, refEnd), gotAy, lag, rowOf));
       else console.log(`  [INFO] Furnace VGM has no AY (0xA0) writes: 5B is a ROM-write report only\n${[0, 1, 2].map((c) => `  5B ${'ABC'[c]}: first sounding frame ${gotAy.findIndex((f) => f[c]) < 0 ? 'never' : gotAy.findIndex((f) => f[c])}, ${gotAy.filter((f) => f[c]).length} sounding frames, ${new Set(gotAy.map((f) => f[c]?.period).filter((p) => p !== undefined)).size} distinct periods`).join('\n')}`);
+    }
+    if (fds) {
+      const rf = fdsStates(refFds, refEnd), gf = fdsStates(run.writes, run.writes.length);
+      if (DUMP) for (let t = DUMP[0]; t <= DUMP[1] && t < rf.length; t++) console.log('FDS', t, rf[t][0] ? `${rf[t][0]!.period}/${rf[t][0]!.vol}` : '-', '|', gf[t + lag]?.[0] ? `${gf[t + lag][0]!.period}/${gf[t + lag][0]!.vol}` : '-', `diff=${rf[t][0] && gf[t + lag]?.[0] ? FDS_FIELDS.filter((k) => rf[t][0]![k] !== gf[t + lag][0]![k]).join(',') : ''}`,  `w=${rf[t][0]?.wave.slice(0, 8)}/${gf[t + lag]?.[0]?.wave.slice(0, 8)}`, [refFds[t], run.writes[t + lag]].map((w) => (w ?? []).filter(([a]) => a >= 0x4080 && a <= 0x408a && a !== 0x4088).map(([a, v]) => `${(a & 0xff).toString(16)}=${v.toString(16)}`).join(' ')).join(' | '));
+      if (refFds.some((w) => w?.length)) channels.push(...chipLockstep(['FDS'], FDS_FIELDS, rf, gf, lag, rowOf));
+      else console.log('  [INFO] Furnace VGM has no FDS writes: FDS not compared');
     }
     labelChannels(channels, song);
     const vrc6 = song.chip === 'vrc6';
@@ -365,7 +438,7 @@ for (const file of names) {
       });
       console.log(`  N163 channel count register: ${((ram[0x7f] >> 4) & 7) + 1}, wave RAM writes: ${waveWrites}\n${on.map((o, k) => `  N163 ${k + 1}: first sounding frame ${o[0] ?? 'never'}, ${o.length} sounding frames, ${freqs[k].size} distinct frequencies`).join('\n')}`);
     }
-    if (DUMP) for (let t = DUMP[0]; t <= DUMP[1] && t < ref.length; t++) console.log(t, ref[t].map((x) => (x ? `${x.period}/${x.vol}` : '-').padStart(8)).join(' '), ' | ', (got[t + lag] ?? []).map((x) => (x ? `${x.period}/${x.vol}` : '-').padStart(8)).join(' '));
+    if (DUMP) for (let t = DUMP[0]; t <= DUMP[1] && t < ref.length; t++) console.log(t, ref[t].map((x) => (x ? `${x.period}/${x.vol}d${x.duty}` : '-').padStart(8)).join(' '), ' | ', (got[t + lag] ?? []).map((x) => (x ? `${x.period}/${x.vol}d${x.duty}` : '-').padStart(8)).join(' '));
     // Furnace's own first pulse 1 pitch: a note-number formula guessed the octave (2x off). The reference periods are on the
     // song's clock (PAL oby1 / the_best-1990 / turtle_byte), the ROM's on NTSC: rescale to Hz on the reference clock.
     const refHz = sounding(refWrites).firstHz;
@@ -378,7 +451,7 @@ for (const file of names) {
   results[name] = v;
   writeResults(results);
   for (const label of ['driver limit', 'converter bug'] as const) {
-    for (const c of (v.channels ?? []).filter((x) => x.label === label)) console.log(`  [${label.toUpperCase()}] ${c.ch} bad=${c.bad} big=${c.big ?? 0}${c.bigFirst ? ` bigFirst: frame ${c.bigFirst.frame} ${c.bigFirst.row ?? ''} {${c.bigFirst.expected}} got{${c.bigFirst.got}}` : ''} first: frame ${c.first!.frame} ${c.first!.row ?? ''} field=${c.first!.field} expected{${c.first!.expected}} got{${c.first!.got}}${c.why ? ` (lossy: ${c.why})` : ''}`);
+    for (const c of (v.channels ?? []).filter((x) => x.label === label)) console.log(`  [${label.toUpperCase()}] ${c.ch} bad=${c.bad} big=${c.big ?? 0}${c.byField ? ` fields=${JSON.stringify(c.byField)}` : ''}${c.bigFirst ? ` bigFirst: frame ${c.bigFirst.frame} ${c.bigFirst.row ?? ''} {${c.bigFirst.expected}} got{${c.bigFirst.got}}` : ''} first: frame ${c.first!.frame} ${c.first!.row ?? ''} field=${c.first!.field} expected{${c.first!.expected}} got{${c.first!.got}}${c.why ? ` (lossy: ${c.why})` : ''}`);
   }
   console.log(`${v.pass ? '[OK]' : '[FAIL]'} ${name} frames=${v.ticks} sound=${v.sounding.join('/')} notes=${v.hasNotes.map((n) => (n ? 1 : 0)).join('')} song=${v.songBytes ?? '-'}B dpcm=${v.dpcmBytes ?? '-'}B lossy=${v.lossy?.length ?? '-'} lag=${v.lag ?? '-'} driverLimit=${(v.channels ?? []).filter((c) => c.label === 'driver limit').length} converterBug=${(v.channels ?? []).filter((c) => c.label === 'converter bug').length}${v.error ? ` error=${v.error}` : ''}`);
 }

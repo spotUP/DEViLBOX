@@ -321,20 +321,18 @@ export function loopPeriodicTail(d: number[]): { deltas: number[]; loop: number 
 }
 
 /** 8-bit level stream -> 1-bit delta DPCM bytes (FamiStudio DPCM encoder logic, no resampling). */
+/** 7-bit levels (0..127) to DPCM bits, one bit per PCM sample: Furnace sample.cpp render() exactly (accum from 63, step 1, clamp 0..127),
+ *  so the ROM plays the bytes Furnace writes to DPCM memory. */
 function pcmToDpcm(levels: number[]): number[] {
-  const out: number[] = [];
-  let level = 64, byte = 0;
-  levels.forEach((target, i) => {
-    const up = target > level;
-    if (up) { byte |= 1 << (i & 7); if (level <= 125) level += 2; } else if (level >= 2) level -= 2;
-    if ((i & 7) === 7) { out.push(byte); byte = 0; }
+  const out = new Array<number>((levels.length + 7) >> 3).fill(0);
+  let accum = 63;
+  levels.forEach((next, i) => {
+    if (next > accum) { out[i >> 3] |= 1 << (i & 7); accum++; } else accum--;
+    accum = Math.max(0, Math.min(127, accum));
   });
-  if (levels.length & 7) out.push(byte);
   return out;
 }
 
-/** NES DPCM rates (Hz, NTSC) for pitch index 0..15. */
-const DPCM_RATES = [4181.71, 4709.93, 5264.04, 5593.04, 6257.95, 7046.35, 7919.35, 8363.42, 9419.86, 11186.1, 12604, 13982, 16884.6, 21306.8, 24858, 33143.9];
 /** 2A03 pulse period of FamiStudio note n (index 46 = A-4 at `a4` Hz); the triangle period is half. */
 // Furnace's NTSC NES clock, COLOR_NTSC / 2 (dispatch.h, nes.cpp); 1789773 flipped near-half roundings (turtle_byte kick frame 77).
 const NES_NTSC = 315000000 / 88 / 2;
@@ -1621,18 +1619,18 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     let bytes: number[];
     if (smp.depth === 1) bytes = [...smp.data].slice(0, Math.ceil(smp.length / 8)).map((b) => b & 0xff);
     else {
-      // Resample from the sample's own rate to the NES DPCM rate of its first mapping, keeping the duration.
-      const rate = DPCM_RATES[dpcmList.find((d) => d.sample === sample)?.pitch ?? 15];
-      const src = [...smp.data].slice(0, smp.length), ratio = smp.c4Rate > 0 ? smp.c4Rate / rate : 1;
-      const res = Array.from({ length: Math.max(1, Math.floor(src.length / ratio)) }, (_, i) => src[Math.min(src.length - 1, Math.floor(i * ratio))]);
-      const lv = res.map((v) => (smp.depth === 16 ? (v + 32768) >> 9 : smp.data instanceof Uint8Array ? v >> 1 : (v + 128) >> 1));
+      // No resampling: Furnace converts at one DPCM bit per sample point and plays it at the note's DPCM rate. Level = (u16 sample) >> 9.
+      const src = [...smp.data].slice(0, smp.length);
+      const lv = src.map((v) => (smp.depth === 16 ? (v + 32768) >> 9 : smp.data instanceof Uint8Array ? v >> 1 : (v + 128) >> 1));
       bytes = pcmToDpcm(lv);
     }
     if (bytes.length > 4081) { lossy.add('DPCM sample longer than 4081 bytes (cut)'); bytes = bytes.slice(0, 4081); }
-    while (bytes.length % 16 !== 1) bytes.push(0x55);
+    // Pad to 16n+1 with 0xAA, as Furnace sample.cpp initInternal (lengthDPCM = 1 + roundup16(bytes), memset 0xaa): $4013 = len >> 4 plays the pad.
+    while (bytes.length % 16 !== 1) bytes.push(0xaa);
     while (dpcm.length % 64) dpcm.push(0x55);
     if (dpcm.length + bytes.length > dpcmCap) { lossy.add('DPCM samples past the 8 KB area (dropped)'); sampleAt.set(sample, { off: -1, len: 0, loop: false }); continue; }
-    sampleAt.set(sample, { off: dpcm.length, len: bytes.length, loop: smp.loop });
+    // Loop bit only for a loopable sample, as Furnace isLoopable(): loop on and 0 <= loopStart < loopEnd <= length.
+    sampleAt.set(sample, { off: dpcm.length, len: bytes.length, loop: smp.loop && smp.loopStart >= 0 && smp.loopStart < smp.loopEnd && smp.loopEnd <= smp.length });
     dpcm.push(...bytes);
   }
 
