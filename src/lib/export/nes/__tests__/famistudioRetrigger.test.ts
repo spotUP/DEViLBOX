@@ -18,7 +18,7 @@ function nesRetrig(retrig: boolean): Parameters<typeof furnaceToFamistudio>[0] {
   }
   return {
     systems: [6], subsongs: [{ speed1: 6, speed2: 6, hz: 60, patLen: 16, ordersLen: 1, orders: [[0], [0], [0], [0], [0]] }],
-    patterns, instruments: [{ name: 'Lead', type: 34, macros: [{ code: 0, type: 0, len: 4, loop: -1, rel: -1, delay: 0, speed: 1, data: [15, 12, 9, 6] }], samples: [], wavetables: [] }],
+    patterns, instruments: [{ name: 'Lead', type: 34, macros: [{ code: 0, type: 0, length: 4, loop: -1, release: -1, delay: 0, speed: 1, data: [15, 12, 9, 6] }], samples: [], wavetables: [] }],
     samples: [], compatFlags: { linearPitch: 0, pitchSlideSpeed: 4 },
   } as unknown as Parameters<typeof furnaceToFamistudio>[0];
 }
