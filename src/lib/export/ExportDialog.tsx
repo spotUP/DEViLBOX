@@ -92,6 +92,9 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
         case 'furText':
           return await ex.handleExportFurText((b, n) => saveAs(b, n), onClose);
 
+        case 'dmf':
+          return await ex.handleExportDmf((b, n) => saveAs(b, n), onClose);
+
         case 'zxTap':
           return await ex.handleExportZxTap((b, n) => saveAs(b, n), onClose);
         case 'vectrexCart':
@@ -404,6 +407,21 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                     >
                       <FileMusic size={24} className="mx-auto mb-2" />
                       <div className="font-mono text-sm font-semibold break-words leading-tight">Export Furnace Text</div>
+                    </button>
+                  )}
+                  {ex.validModes.has('dmf') && (
+                    <button
+                      onClick={() => ex.setExportMode('dmf')}
+                      className={`
+                        p-4 min-w-0 whitespace-normal rounded-lg border-2 transition-all text-center
+                        ${ex.exportMode === 'dmf'
+                          ? 'bg-accent-primary text-text-inverse border-accent-primary glow-sm'
+                          : 'bg-dark-bgSecondary text-text-primary border-dark-border hover:border-dark-borderLight'
+                        }
+                      `}
+                    >
+                      <FileMusic size={24} className="mx-auto mb-2" />
+                      <div className="font-mono text-sm font-semibold break-words leading-tight">Export DefleMask Module</div>
                     </button>
                   )}
                   {(Object.keys(AY_SCRAMBLE_TARGETS) as AyScrambleTarget[]).filter((k) => ex.furnaceAyAvailable[k]).map((k) => (
@@ -836,6 +854,18 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                 </div>
               )}
 
+              {ex.exportMode === 'dmf' && (
+                <div className="bg-dark-bgSecondary border border-dark-border rounded-lg p-4 mb-4">
+                  <h3 className="text-sm font-mono font-bold text-accent-primary mb-3">
+                    DefleMask Export (.dmf)
+                  </h3>
+                  <div className="text-sm font-mono text-text-secondary space-y-1">
+                    <div>Format: <span className="text-accent-primary">DefleMask 1.1.3 module, one system</span></div>
+                    <div>Engine: <span className="text-accent-primary">FurnaceFileOps WASM</span></div>
+                  </div>
+                </div>
+              )}
+
               {ex.exportMode === 'furAy' && (
                 <div className="bg-dark-bgSecondary border border-dark-border rounded-lg p-4 mb-4">
                   <h3 className="text-sm font-mono font-bold text-accent-primary mb-3">
@@ -1150,6 +1180,7 @@ export const ExportDialog: React.FC<ExportDialogProps> = ({ isOpen, onClose }) =
                   : ex.exportMode === 'nano' ? '.dbn'
                   : ex.exportMode === 'fur' || ex.exportMode === 'furAy' ? '.fur'
                   : ex.exportMode === 'furText' ? '.txt'
+                  : ex.exportMode === 'dmf' ? '.dmf'
                   : ex.exportMode === 'zxTap' || ex.exportMode === 'zxBeeperTap' || ex.exportMode === 'zxQuadToneTap' ? '.tap'
                   : ex.exportMode === 'vectrexCart' ? '.bin'
                   : ex.exportMode === 'nesRom' ? '.nes'

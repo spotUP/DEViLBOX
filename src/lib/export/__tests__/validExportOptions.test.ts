@@ -23,7 +23,7 @@ describe('validExportOptions', () => {
   });
   it('Furnace .fur NES: no module formats, fur + NES ROM, chip log', () => {
     const s = set({ synthTypes: ['FurnaceNES'], isFurnaceEditor: true, nesRom: true, maxChannels: 5 });
-    expect(s).toEqual([...ALWAYS, 'chip', 'fur', 'furText', 'instrument', 'nano', 'nesRom', 'nsfe', 'sfx'].sort());
+    expect(s).toEqual([...ALWAYS, 'chip', 'dmf', 'fur', 'furText', 'instrument', 'nano', 'nesRom', 'nsfe', 'sfx'].sort());
   });
   it('SID: chip log + C64 prg, no module formats', () => {
     const s = set({ synthTypes: ['SidSynth'], c64Prg: true, maxChannels: 3 });

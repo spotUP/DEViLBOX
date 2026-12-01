@@ -42,11 +42,11 @@ import {
   type ExportOptions,
 } from '@lib/export/exporters';
 import { NanoExporter } from '@lib/export/NanoExporter';
-import { saveFurFileWasm, saveFurTextWasm, loadFurFileWasm } from '@lib/import/wasm/FurnaceFileOps';
+import { saveFurFileWasm, saveFurTextWasm, saveDmfFileWasm, loadFurFileWasm } from '@lib/import/wasm/FurnaceFileOps';
 
 // ── Types ───────────────────────────────────────────────────────────────────────
 
-export type ExportMode = 'song' | 'sfx' | 'instrument' | 'audio' | 'midi' | 'xm' | 'mod' | 'it' | 's3m' | 'chip' | 'nano' | 'native' | 'fur' | 'furText' | 'furAy' | 'zxTap' | 'zxBeeperTap' | 'zxQuadToneTap' | 'vectrexCart' | 'nesRom' | 'gbRom' | 'mdRom' | 'smsRom' | 'ggRom' | 'pceRom' | 'c64Prg' | 'snesRom' | 'nsfe' | 'tad' | 'adf';
+export type ExportMode = 'song' | 'sfx' | 'instrument' | 'audio' | 'midi' | 'xm' | 'mod' | 'it' | 's3m' | 'chip' | 'nano' | 'native' | 'fur' | 'furText' | 'dmf' | 'furAy' | 'zxTap' | 'zxBeeperTap' | 'zxQuadToneTap' | 'vectrexCart' | 'nesRom' | 'gbRom' | 'mdRom' | 'smsRom' | 'ggRom' | 'pceRom' | 'c64Prg' | 'snesRom' | 'nsfe' | 'tad' | 'adf';
 export type DialogMode = 'export' | 'import';
 
 export type { ExportOptions };
@@ -88,6 +88,7 @@ export const FORMAT_EXTENSIONS: Record<ExportMode, string> = {
   native: '',
   fur: '.fur',
   furText: '.txt',
+  dmf: '.dmf',
   furAy: '.fur',
   zxTap: '.tap',
   zxBeeperTap: '.tap',
@@ -317,6 +318,25 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
     const filename = `${metadata.name || 'song'}.txt`;
     downloadFn(new Blob([text], { type: 'text/plain' }), filename);
     notify.success(`Furnace text "${filename}" exported successfully! (${text.length} characters)`);
+    onClose();
+  }, [metadata, furnaceModuleAvailable]);
+
+  const handleExportDmf = useCallback(async (
+    downloadFn: (blob: Blob, filename: string) => void,
+    onClose: () => void,
+  ) => {
+    // Same route as the text export: a composed song goes through its .fur first.
+    if (furnaceModuleAvailable) {
+      const { exportFurnaceModuleFile } = await import('@lib/export/moduleExportService');
+      const result = exportFurnaceModuleFile();
+      result.warnings.forEach((w) => notify.warning(w));
+      await loadFurFileWasm(new Uint8Array(result.bytes).buffer);
+    }
+    const { bytes, warnings } = await saveDmfFileWasm();
+    warnings.forEach((w) => notify.warning(w));
+    const filename = `${metadata.name || 'song'}.dmf`;
+    downloadFn(new Blob([bytes], { type: 'application/octet-stream' }), filename);
+    notify.success(`DefleMask file "${filename}" exported successfully! (${bytes.byteLength} bytes)`);
     onClose();
   }, [metadata, furnaceModuleAvailable]);
 
@@ -797,6 +817,7 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
     handleExportInstrument,
     handleExportFur,
     handleExportFurText,
+    handleExportDmf,
     furnaceModuleAvailable,
     handleExportFurAy,
     handleExportZxTap,

@@ -24,6 +24,7 @@ public:
   void doRegisterSystems() { registerSystems(); }
   void setActive(bool a) { active = a; }
   String getError() { return lastError; }
+  void clearWarnings() { warnings=""; }
 };
 
 // ============================================================
@@ -100,6 +101,33 @@ uint8_t* fur_save(size_t* outLen) {
   memcpy(result, w->getFinalBuf(), sz);
   *outLen = sz;
   delete w;
+  return result;
+}
+
+/**
+ * Save the current song as DefleMask .dmf (DivEngine::saveDMF, version 26 = DefleMask 1.1.3+).
+ * DMF holds one system from a fixed list; saveDMF refuses the rest and its message is
+ * returned by fur_get_error(). On success fur_get_error() holds saveDMF's warnings (may be empty).
+ */
+uint8_t* fur_save_dmf(size_t* outLen) {
+  ensureInit();
+  *outLen = 0;
+  g_engine.clearWarnings();
+  SafeWriter* w = g_engine.saveDMF(26);
+  if (!w) {
+    snprintf(g_errorBuf, sizeof(g_errorBuf), "%s", g_engine.getError().c_str());
+    return NULL;
+  }
+  size_t sz = w->size();
+  uint8_t* result = (uint8_t*)malloc(sz ? sz : 1);
+  if (!result) {
+    delete w;
+    return NULL;
+  }
+  memcpy(result, w->getFinalBuf(), sz);
+  *outLen = sz;
+  delete w;
+  snprintf(g_errorBuf, sizeof(g_errorBuf), "%s", g_engine.getWarnings().c_str());
   return result;
 }
 
@@ -489,6 +517,7 @@ int fur_get_packed_compat_flags(int which) {
     if (cf.resetArpPhaseOnNewNote) flags |= (1u << 27);
     if (cf.oldAlwaysSetVolume)     flags |= (1u << 28);
     if (cf.preNoteNoEffect)        flags |= (1u << 29);
+    if (cf.arpSpeedGlobal)         flags |= (1u << 30);
     return (int)flags;
   }
   else if (which == 1) {

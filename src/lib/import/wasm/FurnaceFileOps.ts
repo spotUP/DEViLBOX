@@ -56,6 +56,7 @@ async function getModule(): Promise<WasmModule> {
 interface FurnaceFileOpsAPI {
   fur_load(dataPtr: number, len: number): number;
   fur_save(outLenPtr: number): number;
+  fur_save_dmf(outLenPtr: number): number;
   nsf_to_fur(dataPtr: number, len: number, track: number, frames: number, patLen: number, outLenPtr: number): number;
   nsf_get_stat(i: number): number;
   ned_to_fur(dataPtr: number, len: number, outLenPtr: number): number;
@@ -127,6 +128,7 @@ function getAPI(m: WasmModule): FurnaceFileOpsAPI {
   return {
     fur_load: m.cwrap('fur_load', 'number', ['number', 'number']),
     fur_save: m.cwrap('fur_save', 'number', ['number']),
+    fur_save_dmf: m.cwrap('fur_save_dmf', 'number', ['number']),
     nsf_to_fur: m.cwrap('nsf_to_fur', 'number', ['number', 'number', 'number', 'number', 'number', 'number']),
     nsf_get_stat: m.cwrap('nsf_get_stat', 'number', ['number']),
     ned_to_fur: m.cwrap('ned_to_fur', 'number', ['number', 'number', 'number']),
@@ -698,6 +700,28 @@ export async function saveFurFileWasm(): Promise<ArrayBuffer> {
   const result = new Uint8Array(m.HEAPU8.buffer, bufPtr, len).slice(); // Copy out
   api.fur_free_buffer(bufPtr);
   return result.buffer;
+}
+
+/**
+ * Save the song the WASM engine holds as DefleMask .dmf (DivEngine::saveDMF).
+ * Throws with saveDMF's own message when the song cannot be a .dmf (more than one
+ * system, or a system DefleMask lacks). `warnings` are saveDMF's notes on what it dropped.
+ */
+export async function saveDmfFileWasm(): Promise<{ bytes: ArrayBuffer; warnings: string[] }> {
+  const m = await getModule();
+  if (!cachedAPI) cachedAPI = getAPI(m);
+  const api = cachedAPI;
+  const outLenPtr = m._malloc(4);
+  const bufPtr = api.fur_save_dmf(outLenPtr);
+  const len = m.getValue(outLenPtr, 'i32');
+  m._free(outLenPtr);
+  if (!bufPtr) {
+    throw new Error(`DefleMask export failed: ${api.fur_get_error()}`);
+  }
+  const result = new Uint8Array(m.HEAPU8.buffer, bufPtr, len).slice();
+  api.fur_free_buffer(bufPtr);
+  const warnings = api.fur_get_error().split('\n').filter((w) => w.length > 0);
+  return { bytes: result.buffer, warnings };
 }
 
 /** Furnace's own text export (DivEngine::saveText) of the song the WASM engine holds. */

@@ -15,8 +15,17 @@ void DivEngine::initDispatch(bool isRender) {}
 void DivEngine::renderSamples(int whichSample) {}
 void DivEngine::renderSamplesP(int whichSample) {}
 void DivEngine::reset() {}
+// Same body as engine.cpp changeSong: saveDMF reads curSubSong/curPat/curOrders, so they must follow the load.
 void DivEngine::changeSong(size_t songIndex) {
-  curSubSongIndex = songIndex;
+  if (songIndex>=song.subsong.size()) return;
+  curSubSong=song.subsong[songIndex];
+  curPat=song.subsong[songIndex]->pat;
+  curOrders=&song.subsong[songIndex]->orders;
+  curSubSongIndex=songIndex;
+  curOrder=0;
+  curRow=0;
+  prevOrder=0;
+  prevRow=0;
 }
 void DivEngine::changeSongP(size_t index) {
   changeSong(index);

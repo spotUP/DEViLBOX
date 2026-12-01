@@ -39,7 +39,7 @@ export function validExportOptions(i: ValidExportInput): Set<ExportMode> {
   }
   if (i.synthTypes.some((t) => !isSampleVoice(t))) v.add('chip');
   const add = (ok: boolean, ...modes: ExportMode[]) => { if (ok) modes.forEach((m) => v.add(m)); };
-  add(i.isFurnaceEditor || i.furnaceModuleAvailable, 'fur', 'furText');
+  add(i.isFurnaceEditor || i.furnaceModuleAvailable, 'fur', 'furText', 'dmf');
   add(i.furnaceAyAvailable.arcade || i.furnaceAyAvailable.vectrex || i.furnaceAyAvailable.zx128 || i.furnaceAyAvailable.zxbeeper, 'furAy');
   add(i.furnaceAyAvailable.zx128, 'zxTap');
   add(i.furnaceAyAvailable.vectrex, 'vectrexCart');
