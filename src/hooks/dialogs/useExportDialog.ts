@@ -434,7 +434,7 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
         ? await (await import('@lib/export/nes/nesRecord')).recordNsfe(nesRegion, metadata.name || 'song', author, metadata.description || undefined, nesSubsongs)
         : await (await import('@lib/export/nes/nesRecord')).exportNesFamistudioRom(metadata.name || 'song', author);
       const label = format === 'nsfe' ? 'NSFe' : 'NES ROM';
-      downloadFn(new Blob([r.rom as BlobPart], { type: 'application/octet-stream' }), `${metadata.name || 'song'}.${format === 'nsfe' ? 'nsfe' : 'nes'}`);
+      downloadFn(new Blob([r.rom as BlobPart], { type: 'application/octet-stream' }), `${metadata.name || 'song'}.${'ext' in r ? r.ext : 'nsfe'}`);
       notify.success(`${label} exported (${r.rom.byteLength} bytes).`);
       r.warnings.forEach((w) => notify.warning(w));
       onClose();
