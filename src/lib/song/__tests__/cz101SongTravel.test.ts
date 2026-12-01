@@ -22,7 +22,9 @@ vi.mock('@stores/useInstrumentTypeStore', () => ({
 import { setDevilboxAudioContext } from '@/utils/audio-context';
 import { encodeCzSysex, czToneBytes, czToneToBase64, CZ101_TONE_NAME_PARAM, CZ101_TONE_PARAM, decodeCzTone, czToneFromBase64 } from '@engine/cz101/cz101Sysex';
 import { CZ101_PRESET_BANK } from '@engine/cz101/cz101Presets';
-import { useCz101UserPatchStore, CZ101_USER_PATCH_STORE_VERSION } from '@stores/useCz101UserPatchStore';
+import { usePresetStore } from '@stores/usePresetStore';
+import { addCz101Tones, listCz101Patches, migrateLegacyCz101Patches } from '@stores/cz101UserPatches';
+import { CZ101_LEGACY_STORE_KEY } from '@/lib/persistence/migrations/cz101UserPatchesToPresets';
 import { czToneFromPatch } from '@engine/cz101/cz101Sysex';
 import type { CZPatch } from '@engine/cz101/cz101Types';
 
@@ -36,7 +38,7 @@ const PATCH: CZPatch = {
 };
 const TONE = czToneToBase64(czToneBytes(encodeCzSysex(PATCH)));
 
-const emptyLibrary = () => useCz101UserPatchStore.setState({ patches: [], nextId: 1 });
+const emptyLibrary = () => usePresetStore.setState({ userPresets: [] });
 
 async function saveWithCzInstrument(): Promise<unknown> {
   const { useInstrumentStore } = await import('@/stores/useInstrumentStore');
@@ -63,7 +65,7 @@ describe('a CZ-101 instrument travels inside a saved song', { timeout: 120000 },
     const { useInstrumentStore } = await import('@/stores/useInstrumentStore');
     useInstrumentStore.getState().loadInstruments([], { skipPreload: true });
     await Promise.resolve();
-    expect(useCz101UserPatchStore.getState().patches).toEqual([]);
+    expect(listCz101Patches()).toEqual([]);
 
     const { loadProjectFromObject } = await import('@hooks/useProjectPersistence');
     expect(await loadProjectFromObject(structuredClone(saved))).toBe(true);
@@ -73,24 +75,29 @@ describe('a CZ-101 instrument travels inside a saved song', { timeout: 120000 },
     const parameters = loaded.parameters as Record<string, unknown>;
     expect(parameters[CZ101_TONE_PARAM]).toBe(TONE);
     expect(decodeCzTone(czToneFromBase64(parameters[CZ101_TONE_PARAM] as string)).patch.line2?.detune).toBeCloseTo(700, -1);
-    expect(useCz101UserPatchStore.getState().patches.map((p) => [p.name, p.tone])).toEqual([['Travel', TONE]]);
+    expect(listCz101Patches().map((p) => [p.name, p.tone])).toEqual([['Travel', TONE]]);
 
     // loading it a second time does not list it twice
     expect(await loadProjectFromObject(structuredClone(saved))).toBe(true);
     await Promise.resolve();
-    expect(useCz101UserPatchStore.getState().patches.length).toBe(1);
+    expect(listCz101Patches().length).toBe(1);
   });
 
   it('a library entry of another name for the same sound is not duplicated, and keeps its own name', () => {
-    useCz101UserPatchStore.getState().addTones([{ name: 'My Name', tone: TONE }]);
-    useCz101UserPatchStore.getState().addTones([{ name: 'Travel', tone: TONE }]);
-    expect(useCz101UserPatchStore.getState().patches.map((p) => p.name)).toEqual(['My Name']);
+    addCz101Tones([{ name: 'My Name', tone: TONE }]);
+    addCz101Tones([{ name: 'Travel', tone: TONE }]);
+    expect(listCz101Patches().map((p) => p.name)).toEqual(['My Name']);
   });
 
-  it('the stored library of the first release (decoded patches, version 1) migrates to tone bytes', () => {
-    const persist = (useCz101UserPatchStore as unknown as { persist: { getOptions: () => { migrate: (s: unknown, v: number) => { patches: { id: number; name: string; tone: string }[] } } } }).persist;
-    const migrated = persist.getOptions().migrate({ patches: [{ id: 3, name: 'Old', patch: PATCH }], nextId: 4 }, 1);
-    expect(CZ101_USER_PATCH_STORE_VERSION).toBe(2);
-    expect(migrated.patches).toEqual([{ id: 3, name: 'Old', tone: czToneToBase64(czToneFromPatch(PATCH)) }]);
+  it('the retired library in localStorage (v1 decoded patches, v2 tone bytes) moves into the presets once', () => {
+    // 'New' must be a different sound: presets are keyed by content, so the same tone under a second name is not listed
+    const OTHER = czToneToBase64(czToneFromPatch({ ...PATCH, line2: { ...CZ101_PRESET_BANK[0].patch.line1, detune: 300 } }));
+    const data: Record<string, string> = { [CZ101_LEGACY_STORE_KEY]: JSON.stringify({ version: 1, state: { patches: [{ id: 3, name: 'Old', patch: PATCH }, { id: 4, name: 'New', tone: OTHER }] } }) };
+    const storage = { getItem: (k: string) => data[k] ?? null, removeItem: (k: string) => { delete data[k]; } } as unknown as Storage;
+    migrateLegacyCz101Patches(storage);
+    expect(listCz101Patches().map((p) => [p.name, p.tone])).toEqual([['Old', TONE], ['New', OTHER]]);
+    expect(data[CZ101_LEGACY_STORE_KEY]).toBeUndefined();
+    migrateLegacyCz101Patches(storage); // second run: nothing left to move
+    expect(listCz101Patches().length).toBe(2);
   });
 });
