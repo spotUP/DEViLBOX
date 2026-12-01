@@ -577,6 +577,9 @@ async function reprojectTFMXFromBytes(get: () => FormatStore): Promise<void> {
  * applied but play played the unchanged song).
  */
 async function rebuildSunTronicFromPositions(get: () => FormatStore): Promise<void> {
+  // No module bytes, nothing to rebuild: skip the imports (left pending, they outlived the store tests and
+  // the torn-down test worker rejected them unhandled).
+  if (!get().uadeEditableFileData || !get().sunTronicNative) return;
   try {
     const [{ exportAsSunTronic }, { parseSunTronicFile }, { liveTrackerSong }, gridBaseline] = await Promise.all([
       import('@/lib/export/SunTronicExporter'),
@@ -990,28 +993,41 @@ export const useFormatStore = create<FormatStore>()(
         }
       }).catch(() => {});
     },
-    insertFurnaceOrderRow: (position) => set((state) => {
-      if (!state.furnaceNative) return;
-      const sub = state.furnaceNative.subsongs[state.furnaceNative.activeSubsong];
-      if (!sub) return;
-      if (sub.ordersLen >= 256) return; // Furnace max 256 orders
-      // Insert a copy of the current row after the given position
-      for (let ch = 0; ch < sub.orders.length; ch++) {
-        const srcVal = sub.orders[ch][position] ?? 0;
-        sub.orders[ch].splice(position + 1, 0, srcVal);
-      }
-      sub.ordersLen++;
-    }),
-    deleteFurnaceOrderRow: (position) => set((state) => {
-      if (!state.furnaceNative) return;
-      const sub = state.furnaceNative.subsongs[state.furnaceNative.activeSubsong];
-      if (!sub) return;
-      if (sub.ordersLen <= 1) return; // Keep at least 1
-      for (let ch = 0; ch < sub.orders.length; ch++) {
-        sub.orders[ch].splice(position, 1);
-      }
-      sub.ordersLen--;
-    }),
+    insertFurnaceOrderRow: (position) => {
+      let applied = false;
+      set((state) => {
+        if (!state.furnaceNative) return;
+        const sub = state.furnaceNative.subsongs[state.furnaceNative.activeSubsong];
+        if (!sub) return;
+        if (position < 0 || position >= sub.ordersLen) return;
+        if (sub.ordersLen >= 256) return; // Furnace max 256 orders
+        // Insert a copy of the current row after the given position
+        for (let ch = 0; ch < sub.orders.length; ch++) {
+          const srcVal = sub.orders[ch][position] ?? 0;
+          sub.orders[ch].splice(position + 1, 0, srcVal);
+        }
+        sub.ordersLen++;
+        applied = true;
+      });
+      // The editor's song positions mirror the orders (applyEditorCellEdit maps by index): same composite pattern at the copy.
+      if (applied) (getTrackerStoreRef().getState() as ReturnType<typeof _TrackerStoreType.getState>).duplicatePosition(position);
+    },
+    deleteFurnaceOrderRow: (position) => {
+      let applied = false;
+      set((state) => {
+        if (!state.furnaceNative) return;
+        const sub = state.furnaceNative.subsongs[state.furnaceNative.activeSubsong];
+        if (!sub) return;
+        if (position < 0 || position >= sub.ordersLen) return;
+        if (sub.ordersLen <= 1) return; // Keep at least 1
+        for (let ch = 0; ch < sub.orders.length; ch++) {
+          sub.orders[ch].splice(position, 1);
+        }
+        sub.ordersLen--;
+        applied = true;
+      });
+      if (applied) (getTrackerStoreRef().getState() as ReturnType<typeof _TrackerStoreType.getState>).removeFromOrder(position);
+    },
     setHivelyNative: (data) => set((state) => { state.hivelyNative = data; state.hivelyUndoStack = []; state.hivelyRedoStack = []; }),
     setHivelyPositionCell: (pos, ch, field, value) => set((state) => {
       if (!state.hivelyNative) return;

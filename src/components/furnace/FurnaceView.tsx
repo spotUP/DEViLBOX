@@ -29,6 +29,8 @@ export const FurnaceView: React.FC<{ width?: number; height?: number }> = () => 
   const currentPositionIndex = useTrackerStore(s => s.currentPositionIndex);
   const setCurrentPosition = useTrackerStore(s => s.setCurrentPosition);
   const setFurnaceOrderEntry = useFormatStore(s => s.setFurnaceOrderEntry);
+  const insertFurnaceOrderRow = useFormatStore(s => s.insertFurnaceOrderRow);
+  const deleteFurnaceOrderRow = useFormatStore(s => s.deleteFurnaceOrderRow);
   const isPlaying = useTransportStore(s => s.isPlaying);
   const currentRow = useTransportStore(s => s.currentRow);
   const editorFullscreen = useUIStore(s => s.editorFullscreen);
@@ -108,6 +110,8 @@ export const FurnaceView: React.FC<{ width?: number; height?: number }> = () => 
         <span style={{ fontWeight: 'bold', color: '#fde047', fontSize: '12px' }}>FURNACE</span>
         <span style={{ color: 'var(--color-text-muted)' }}>|</span>
         <span style={{ fontSize: '11px', color: 'var(--color-text-muted)', flex: 1 }}>{toolbarInfo}</span>
+        <Button variant="ghost" size="sm" disabled={(sub?.ordersLen ?? 0) >= 256} onClick={() => insertFurnaceOrderRow(activePosition)} title="Insert a copy of the selected order row below it">Insert Order</Button>
+        <Button variant="ghost" size="sm" disabled={(sub?.ordersLen ?? 0) <= 1} onClick={() => { deleteFurnaceOrderRow(activePosition); setEditPosition(p => Math.max(0, Math.min(p, (sub?.ordersLen ?? 1) - 2))); }} title="Delete the selected order row">Delete Order</Button>
         {isSnes && <Button variant="ghost" size="sm" onClick={() => setMemOpen((o) => !o)}>Memory Composition</Button>}
       </div>
       )}
