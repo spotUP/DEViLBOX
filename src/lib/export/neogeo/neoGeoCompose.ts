@@ -9,7 +9,7 @@
 import { EMPTY_CELL } from '@/types/tracker';
 import type { Pattern, TrackerCell, ChannelData } from '@/types/tracker';
 import type { InstrumentConfig, FurnaceConfig } from '@/types/instrument';
-import { ym2610TimerBHz, volumeColumnEffect, type FurnaceModuleSong } from '../FurnaceModuleExporter';
+import { ym2610TimerBHz, volumeColumnEffect, isNeoGeoInstrument, type FurnaceModuleSong } from '../FurnaceModuleExporter';
 import { xmVolToFurnace } from '@/lib/import/furnaceEditorCells';
 
 /** Channel index of each voice in the extended-FM chip (0xa6). */
@@ -160,9 +160,11 @@ export class NeoGeoSongBuilder {
   }
 }
 
-/** nsstool_fx.py: timer B tb = round(256 - 4e6 / (1152 * hz * N / D)) must fit 0..255 (D is the exporter's 150). */
+/** nsstool_fx.py: timer B tb = round(256 - 4e6 / (1152 * hz * N / D)) must fit 0..255; hz and D as the exporter writes them. */
 function tempoProblem(song: FurnaceModuleSong, n: number): string | null {
-  const rate = ((song.hz ?? 60) * n) / 150, tb = Math.round(256 - 4e6 / (1152 * rate));
+  const requestedHz = song.hz ?? Math.max(1, Math.round(song.initialBPM)) * 2 / 5;
+  const d = song.virtualTempoD ?? Math.max(1, Math.min(65535, Math.round(requestedHz * 5 / 2)));
+  const rate = (ym2610TimerBHz(requestedHz) * n) / d, tb = Math.round(256 - 4e6 / (1152 * rate));
   return tb < 0 || tb > 255 ? `tick rate ${rate.toFixed(1)} Hz needs YM2610 timer B ${tb}, outside 0..255` : null;
 }
 
@@ -216,6 +218,12 @@ function lintInstrument(inst: InstrumentConfig, out: string[]): void {
  * Everything in `song` that furtool would crash on or drop, as readable lines. Empty = clean.
  * Expects the extended-FM channel layout (NEO).
  */
+/** Lint warnings for an in-app Neo Geo .fur export: only the extended-FM layout the lint maps, only the Neo Geo voices the exporter writes. */
+export function neoGeoExportLint(song: FurnaceModuleSong): string[] {
+  if (!song.extendedFm || song.chip) return [];
+  return lintNeoGeoSong({ ...song, instruments: song.instruments.filter(isNeoGeoInstrument) }).map((w) => `ngdevkit: ${w}`);
+}
+
 export function lintNeoGeoSong(song: FurnaceModuleSong): string[] {
   const out: string[] = [];
   const byId = new Map(song.instruments.map((i) => [i.id, i]));

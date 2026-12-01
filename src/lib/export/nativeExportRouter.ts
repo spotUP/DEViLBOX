@@ -393,8 +393,10 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
       const { useProjectStore } = await import('@/stores/useProjectStore');
       const { FurnaceDispatchPlatform } = await import('@/engine/furnace-dispatch/platforms');
       const extendedFm = s.furnaceNative?.chipIds.includes(FurnaceDispatchPlatform.YM2610_EXT) ?? false;
-      const r = exportFurnaceModule({ ...s, extendedFm, ...furnaceSettingsForExport(useProjectStore.getState().metadata) });
-      return { data: r.bytes, filename: `${(s.name || 'untitled').replace(/[^a-zA-Z0-9_-]/g, '_')}.fur`, warnings: r.warnings };
+      const { neoGeoExportLint } = await import('./neogeo/neoGeoCompose');
+      const modSong = { ...s, extendedFm, ...furnaceSettingsForExport(useProjectStore.getState().metadata) };
+      const r = exportFurnaceModule(modSong);
+      return { data: r.bytes, filename: `${(s.name || 'untitled').replace(/[^a-zA-Z0-9_-]/g, '_')}.fur`, warnings: [...r.warnings, ...neoGeoExportLint(modSong)] };
     } },
   // A Furnace song without Neo Geo voices has no module writer: say so rather than hand back the unedited original.
   { id: 'furNoWriter', matches: (s) => !!s.furnaceNative,

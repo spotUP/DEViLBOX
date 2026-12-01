@@ -8,7 +8,7 @@ import { DEFAULT_FURNACE } from '@/types/instrument/defaults';
 import type { FurnaceConfig, FurnaceMacro } from '@/types/instrument';
 import { xmVolToFurnace } from '@/lib/import/furnaceEditorCells';
 import {
-  NEO, INS_SSG, INS_ADPCM_A, INS_ADPCM_B, noteNumber, xmVolumeFor, NeoGeoSongBuilder, lintNeoGeoSong, adpcmBSampleBytes,
+  NEO, INS_SSG, INS_ADPCM_A, INS_ADPCM_B, noteNumber, xmVolumeFor, NeoGeoSongBuilder, lintNeoGeoSong, neoGeoExportLint, adpcmBSampleBytes,
 } from '../neoGeoCompose';
 
 const seq = (code: number, data: number[], loop = -1): FurnaceMacro => ({ code, type: 0, data, loop, release: -1, mode: 0 });
@@ -58,6 +58,15 @@ describe('neoGeoCompose', () => {
     const out = lintNeoGeoSong(s.build()).join('\n');
     expect(out).toMatch(/ADPCM-A is reserved/);
     expect(out).toMatch(/not for music/);
+  });
+
+  it('export lint flags an FM-only effect on SSG, skips non-Neo Geo voices, and stays off the 14-channel layout', () => {
+    const { s, p } = song();
+    p.put(NEO.SSG1, 1, { fx: [[0x12, 0x10]] });
+    const built = s.build();
+    const withSampler = { ...built, instruments: [...built.instruments, { id: 99, name: 'drum', type: 'sample', synthType: 'Sampler' } as unknown as typeof built.instruments[number]] };
+    expect(neoGeoExportLint(withSampler).join('\n')).toMatch(/^ngdevkit: .*SSG 1 row 1/m);
+    expect(neoGeoExportLint({ ...withSampler, extendedFm: false })).toEqual([]);
   });
 
   it('rejects a song whose last pattern has no 0B loop jump', () => {
