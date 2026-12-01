@@ -332,7 +332,7 @@ void setbfree_set_param(void* ptr, int index, float value)
         setPercussionFast(s->inst.synth, (int)value);
         break;
     case PARAM_PERC_HARMONIC:
-        setPercussionFirst(s->inst.synth, (int)value);
+        setPercussionFirst(s->inst.synth, (int)value == 0 ? 1 : 0); /* 0=second(isFirst=1, bus A), 1=third(isFirst=0) */
         break;
     case PARAM_VIBRATO_TYPE: {
         /* Map 0-6 to setBfree vibrato constants */

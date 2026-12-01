@@ -79,4 +79,6 @@ target_link_options(SetBfree PRIVATE
     "SHELL:-s FILESYSTEM=0"
     "SHELL:-s ENVIRONMENT='web'"
     "SHELL:-s SINGLE_FILE=0"
+    # The worklet hands over wasmBinary (no fetch in AudioWorkletGlobalScope); newer emsdk drops it unless listed.
+    "SHELL:-s INCOMING_MODULE_JS_API=['wasmBinary','locateFile','print','printErr']"
 )
