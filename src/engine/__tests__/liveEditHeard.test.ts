@@ -96,6 +96,13 @@ const files: string[] = [];
 })(SONGS);
 files.sort();
 
+/**
+ * Formats with no song under public/data/songs, run on a git-ignored test-data song when it is on disk. Without it the
+ * row is skipped and the completeness check below accepts its gridProvenance rows (easyTrax: test-data/easytrax, Modland).
+ */
+const OFF_CORPUS: Record<string, string> = { easyTrax: '../../../test-data/easytrax/rave.etx' };
+const OFF_CORPUS_ABSENT = Object.keys(OFF_CORPUS).filter((key) => !existsSync(join(SONGS, OFF_CORPUS[key])));
+
 /** The song of each format the table runs (an explicit file wins over the registry's extension match). */
 const FILE: Record<string, string> = {
   suntronic: 'suntronic/mule.src',
@@ -103,7 +110,8 @@ const FILE: Record<string, string> = {
   // the walker reads the song player; the sfx-only blinkys file is a variant it does not parse
   tonyWilliams: 'sound-images/future basketball main.tw',
   robHubbard: files.find((f) => f.endsWith('.rh')) ?? '',
-  // the songs the rows were measured on before the per-format sort made apb.dw / bombfusion.riff the first name match
+  // apb.dw (the first name match) has no room for a grown track: its module is 45810 bytes and a 16-bit track pointer with
+  // bit 15 set ends the position list (davidwhittaker.c load_position_list), so a track appended past 0x7fff cannot be named
   davidWhittaker: 'david-whittaker/garfield2+.dw',
   benDaglish: files.find((f) => f.endsWith('.bd')) ?? '',
   jochenHippelST: files.find((f) => f.endsWith('.hst')) ?? '',
@@ -142,7 +150,7 @@ const FILE: Record<string, string> = {
   med: 'octamed-mmd3/bounty hunter - outro (remixed).mmd3',
   sidmon2: 'sidmon-2/bruno_time.sid2',
   jamcracker: 'jamcracker/analogue_vibes.jam',
-  riffRaff: 'riff-raff/riffraff_smallest.riff',
+  ...Object.fromEntries(Object.entries(OFF_CORPUS).filter(([, rel]) => existsSync(join(SONGS, rel)))),
 };
 /** Formats UADE plays from the module bytes: the Paula stream is the sound. */
 const PAULA = new Set(['suntronic', 'robHubbard', 'davidWhittaker', 'benDaglish', 'jochenHippelST', 'activisionPro', 'fred', 'actionamics', 'soundMaster', 'digitalSonixChrome', 'sidmon1']);
@@ -434,8 +442,8 @@ describe('an edit in the grid is heard on the next play', { timeout: 180000 }, (
 
 describe('the live-edit table is complete', () => {
   it('has a row for every format with a corpus song, and none for a format without one', () => {
-    expect(Object.keys(LIVE_EDIT).sort()).toEqual([...rows.map((r) => r.key), ...Object.keys(OWN_TEST)].sort());
-    expect(Object.keys(ADD_ON_EMPTY_ROW).sort()).toEqual([...rows.map((r) => r.key), ...Object.keys(OWN_ADD_TEST)].sort());
+    expect(Object.keys(LIVE_EDIT).sort()).toEqual([...rows.map((r) => r.key), ...Object.keys(OWN_TEST), ...OFF_CORPUS_ABSENT].sort());
+    expect(Object.keys(ADD_ON_EMPTY_ROW).sort()).toEqual([...rows.map((r) => r.key), ...Object.keys(OWN_ADD_TEST), ...OFF_CORPUS_ABSENT].sort());
   });
 });
 

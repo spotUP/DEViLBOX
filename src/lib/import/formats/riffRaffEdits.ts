@@ -6,7 +6,7 @@
  * lands on the new note. An edited instrument cell patches the argument byte of the Set Sample command that chose it,
  * and only when the stream holds one (an instrument that is the voice's start state has no byte to patch). A pattern is
  * shared by every place that plays it, so an edit shows wherever the pattern byte plays. Edits the stream cannot hold
- * at its length - a note on a row inside a held event that the rate table cannot split in two or in the start pattern, a duration or rate change,
+ * at its length - a note on a row inside a held event that no sum of the module's rates can split in two or in the start pattern, a duration or rate change,
  * the volume column (not stored per row), a stream command added, removed or retyped - are refused with a warning and nothing is written for them.
  * After patching, the grid is decoded again: every edited cell must read back as edited, and every cell that does not
  * share an edited byte must be unchanged, otherwise the edit is taken out again.
@@ -234,10 +234,32 @@ const be32 = (d: Uint8Array, o: number): number => ((d[o] << 24) | (d[o + 1] << 
 const put32 = (d: Uint8Array, o: number, v: number): void => { d[o] = v >>> 24; d[o + 1] = (v >>> 16) & 0xff; d[o + 2] = (v >>> 8) & 0xff; d[o + 3] = v & 0xff; };
 
 /**
+ * The bytes that hold an event for `ticks`: its rate byte, then [hold command, rate] pairs while one rate is not enough.
+ * Fewest parts among the rates the module uses; null when no sum of them makes `ticks` (or there is no hold command).
+ */
+function holdRates(g: RiffRaffGrid, ticks: number, hold: number): number[] | null {
+  const exact = g.rateIndexFor(ticks);
+  if (exact >= 0) return [exact];
+  if (hold < 0 || ticks <= 0) return null;
+  const best: Array<number[] | null> = [[]];
+  for (let t = 1; t <= ticks; t++) {
+    let pick: number[] | null = null;
+    for (let d = 1; d <= t; d++) {
+      const i = g.rateIndexFor(d);
+      const rest = best[t - d];
+      if (i >= 0 && rest && (!pick || rest.length + 1 < pick.length)) pick = [...rest, i];
+    }
+    best[t] = pick;
+  }
+  return best[ticks]?.flatMap((i, k) => (k === 0 ? [i] : [hold, i])) ?? null;
+}
+
+/**
  * A note, or a note off (the Rest Silence command), on a row no note starts on. A rest (or rest silence) starting on the row becomes the note in place (same two
  * bytes). Any other row lies inside a held note or rest: that event is cut in two at the row, the first part keeps its
- * kind, the second is the new note, and the two rates are found in the rate table among those the module already uses
- * (the song keeps its length). The pattern stream grows by two bytes, so the whole stream moves to the end of the code
+ * kind, the second is the new note, and each half's rate is found in the rate table among those the module already uses, or
+ * as a sum of them joined by Rest (Rest Silence after a silence) commands that hold the event on without a new note
+ * (the song keeps its length). The pattern stream grows, so the whole stream moves to the end of the code
  * hunk (hunk size words and the file grow with it) and every address-table long that named it is repointed. The grid is
  * decoded again; unless the cell reads back as the note and the song length is unchanged, nothing is written.
  * A note with another instrument than the one in force also gets a Set Sample command in front of it, and one giving the
@@ -275,10 +297,11 @@ function addNote(file: Uint8Array, a: Add, warnings: string[]): Uint8Array {
   const pick = setSample ? [COMMAND_BASE, a.instrument - 1] : []; // Set Sample is command 0 in both drivers' tables
   if (offset === 0) splices.push([cut, 1, [...pick, byte]]); // the rest's command byte becomes the note, its rate stays
   else {
-    const ra = g.rateIndexFor(offset);
-    const rb = g.rateIndexFor(cov.wait - offset);
-    if (ra < 0 || rb < 0) return refuse('the rate table has no entry for the two halves of the held event');
-    splices.push([cut + 1, 1, [ra, ...pick, byte, rb]]);
+    // a half the rate table has no entry for is held on with Rest commands (Rest Silence after a silence), so it is a sum of rates
+    const ra = holdRates(g, offset, g.restByte(cov.kind === 'silence'));
+    const rb = holdRates(g, cov.wait - offset, g.restByte(off));
+    if (!ra || !rb) return refuse('the rate table has no entry or sum of entries for the two halves of the held event');
+    splices.push([cut + 1, 1, [...ra, ...pick, byte, ...rb]]);
   }
   if (setSample) {
     const col = g.covers[a.channel] ?? [];
