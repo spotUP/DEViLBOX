@@ -18,7 +18,8 @@ import { cz101Transform } from '../cz101/cz101Transform';
 import { CZ101_PRESET_BANK, cz101PatchParameters } from '../cz101/cz101Presets';
 import { CZ101_TONE_NAME_PARAM, CZ101_TONE_PARAM, czToneFromPatch, czToneToBase64, encodeCzSysex, decodeCzSysexFile } from '../cz101/cz101Sysex';
 import type { CZPatch } from '../cz101/cz101Types';
-import { useCz101UserPatchStore } from '@stores/useCz101UserPatchStore';
+import { usePresetStore } from '@stores/usePresetStore';
+import { listCz101Patches } from '@stores/cz101UserPatches';
 import { getChipSynthDef } from '@constants/chipParameters';
 import { MAME_PRESETS } from '@constants/factoryPresets/mame';
 import { applyChipParameters } from '../registry/sdk/mame';
@@ -615,10 +616,10 @@ describe('CZ-101 SysEx import reaches the sound', () => {
       await settle();
       return rig.render(0.8);
     };
-    useCz101UserPatchStore.setState({ patches: [], nextId: 1 });
+    usePresetStore.setState({ userPresets: [] });
     const first = await play();
-    expect(useCz101UserPatchStore.getState().patches.map((p) => p.name)).toEqual(['Carried']); // listed again from the instrument
-    useCz101UserPatchStore.setState({ patches: [], nextId: 1 });
+    expect(listCz101Patches().map((p) => p.name)).toEqual(['Carried']); // listed again from the instrument
+    usePresetStore.setState({ userPresets: [] });
     const second = await play(); // "other browser": empty library again
     expect(Math.abs(1200 * Math.log2(peakFrequency(second) / peakFrequency(first)))).toBeLessThan(10);
     expect(Math.abs(20 * Math.log10(rms(second, 4800) / rms(first, 4800)))).toBeLessThan(1);
