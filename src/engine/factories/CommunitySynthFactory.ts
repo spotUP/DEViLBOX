@@ -1049,7 +1049,10 @@ export function createZynAddSubFX(config: InstrumentConfig): Tone.ToneAudioNode 
   void synth.init();
   // Check for native XML preset (loaded by ZynAddSubFX's own XML parser)
   const xmlPresetName = (config as unknown as Record<string, unknown>).zynaddsubfxXmlPreset;
-  if (typeof xmlPresetName === 'string') {
+  if (config.zynaddsubfxXml) {
+    // The stored knobs go on top of the document: edits made after an import survive the reload.
+    void synth.loadXmlText(config.zynaddsubfxXml, zasfxConfig);
+  } else if (typeof xmlPresetName === 'string') {
     synth.setPreset(xmlPresetName);
   } else {
     synth.applyConfig(zasfxConfig);

@@ -10,14 +10,20 @@ if(NOT EMSCRIPTEN)
 endif()
 
 # ZynAddSubFX source tree
-set(ZYN_ROOT "${CMAKE_SOURCE_DIR}/../Reference Code/zynaddsubfx-master")
+# Upstream tree lives outside the repo (read-only reference checkout); override with -DZYN_ROOT=...
+if(NOT ZYN_ROOT)
+    set(ZYN_ROOT "${CMAKE_SOURCE_DIR}/../../Reference/Reference Code/zynaddsubfx-master")
+endif()
 set(ZYN_SRC "${ZYN_ROOT}/src")
 
 # Pre-built dependency locations
 set(FFTW3_ROOT "${CMAKE_SOURCE_DIR}/../third-party/fftw-3.3.10/build-wasm/install")
 set(MXML_ROOT "${CMAKE_SOURCE_DIR}/../third-party/mxml")
 set(MXML_BUILD "${MXML_ROOT}/build-wasm")
-set(RTOSC_ROOT "${ZYN_ROOT}/rtosc")
+# rtosc is vendored in the repo (third-party/rtosc, pinned 41b8b0ac); override with -DRTOSC_ROOT=...
+if(NOT RTOSC_ROOT)
+    set(RTOSC_ROOT "${CMAKE_SOURCE_DIR}/../third-party/rtosc")
+endif()
 set(RTOSC_BUILD "${CMAKE_SOURCE_DIR}/../third-party/rtosc-build-wasm")
 
 # Include paths
@@ -176,6 +182,9 @@ add_executable(ZynAddSubFX
     ${BRIDGE_SOURCES}
 )
 
+# Upstream MsgParsing.cpp calls strtol without <cstdlib>; newer emscripten libc++ no longer pulls it in transitively.
+set_source_files_properties(${ZYN_SRC}/Misc/MsgParsing.cpp PROPERTIES COMPILE_OPTIONS "-include;cstdlib")
+
 # Suppress warnings in third-party code
 target_compile_options(ZynAddSubFX PRIVATE
     -Wno-unused-parameter
@@ -223,6 +232,8 @@ set_target_properties(ZynAddSubFX PROPERTIES
 
 target_link_options(ZynAddSubFX PRIVATE
     "SHELL:-s MODULARIZE=1"
+    # The worklet hands the fetched bytes in as Module.wasmBinary; emsdk 4+ glue ignores it unless listed here.
+    "SHELL:-s INCOMING_MODULE_JS_API=['wasmBinary','locateFile','print','printErr']"
     "SHELL:-s EXPORT_NAME=createZynAddSubFX"
     "SHELL:-s EXPORTED_FUNCTIONS=[${EXPORTED_FUNCTIONS_STR}]"
     "SHELL:-s EXPORTED_RUNTIME_METHODS=[ccall,cwrap,getValue,setValue,wasmMemory,HEAPF32]"
@@ -233,7 +244,9 @@ target_link_options(ZynAddSubFX PRIVATE
     "SHELL:-s ENVIRONMENT=web,worker"
     "SHELL:-s WASM=1"
     "SHELL:-s SINGLE_FILE=0"
-    "SHELL:-s FILESYSTEM=0"
+    # Master() -> Bank() -> BankDb saves $HOME/.zynaddsubfx-bank-cache.xml; with FILESYSTEM=0 that open lands on fd 0
+    # and the glue throws (printCharBuffers[0] is null). MEMFS gives zyn the file it expects.
+    "SHELL:-s FILESYSTEM=1"
     "SHELL:-s USE_ZLIB=1"
     "SHELL:-s USE_PTHREADS=0"
     "SHELL:-s ERROR_ON_UNDEFINED_SYMBOLS=0"

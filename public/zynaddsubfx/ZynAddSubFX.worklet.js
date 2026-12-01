@@ -120,6 +120,36 @@ function transformValue(value, type) {
   }
 }
 
+// Exact inverse of transformValue: a bridge read-back (zasfx_get_param) to the config value the knob shows.
+function inverseTransform(raw, type) {
+  switch (type) {
+    case 'bool01': return raw > 0 ? 1 : 0;
+    case 'uni': return Math.min(1, Math.max(0, raw / 127));
+    case 'bi': return Math.min(1, Math.max(-1, raw / 63.5 - 1));
+    case 'oct': {
+      const oct = Math.floor(raw / 1024) & 15;
+      return oct >= 8 ? oct - 16 : oct;
+    }
+    case 'detune': return Math.min(1, Math.max(-1, (raw - 8192) / 8191));
+    case 'wave':
+    case 'index': return Math.round(raw);
+    case 'raw4': return raw / 3;
+    case 'raw8': return raw / 7;
+    default: return raw / 127;
+  }
+}
+
+// Every mapped config index read back from the engine, keyed by config index.
+function readAllParams(module, instance) {
+  const params = {};
+  for (let i = 0; i < PARAM_MAP.length; i++) {
+    const mapping = PARAM_MAP[i];
+    if (!mapping) continue;
+    params[i] = inverseTransform(module._zasfx_get_param(instance, mapping[0]), mapping[1]);
+  }
+  return params;
+}
+
 import { TimedEventQueue } from '../shared/timedEventQueue.js';
 
 class ZynAddSubFXProcessor extends AudioWorkletProcessor {
@@ -263,7 +293,8 @@ class ZynAddSubFXProcessor extends AudioWorkletProcessor {
           heap[xmlPtr + xmlLen] = 0; // null-terminate
           const result = this.module._zasfx_load_preset_xml(this.instance, xmlPtr, xmlLen);
           this.module._free(xmlPtr);
-          this.port.postMessage({ type: 'presetLoaded', result, name: data.name || '' });
+          const params = result === 0 ? readAllParams(this.module, this.instance) : null;
+          this.port.postMessage({ type: 'presetLoaded', result, name: data.name || '', params });
         } catch (err) {
           this.port.postMessage({ type: 'presetError', error: String(err.message || err) });
         }
@@ -274,7 +305,7 @@ class ZynAddSubFXProcessor extends AudioWorkletProcessor {
         const mapping = PARAM_MAP[data.index];
         if (mapping) {
           const val = this.module._zasfx_get_param(this.instance, mapping[0]);
-          this.port.postMessage({ type: 'paramValue', index: data.index, value: val });
+          this.port.postMessage({ type: 'paramValue', index: data.index, value: inverseTransform(val, mapping[1]) });
         }
         break;
       }

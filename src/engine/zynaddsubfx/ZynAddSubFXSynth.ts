@@ -253,6 +253,19 @@ const CONFIG_KEYS: (keyof ZynAddSubFXConfig)[] = [
   'eqLow', 'eqHigh',
 ];
 
+/** The worklet's read-back (config index -> value, see readAllParams) as config keys: the knobs of a loaded instrument document. */
+export function configFromParams(params: Record<number, number>): Partial<ZynAddSubFXConfig> {
+  const out: Record<string, number> = {};
+  for (const [index, value] of Object.entries(params)) {
+    const key = CONFIG_KEYS[Number(index)];
+    if (key && typeof value === 'number' && Number.isFinite(value)) out[key] = value;
+  }
+  return out as Partial<ZynAddSubFXConfig>;
+}
+
+/** A knob step is 1/127; a smaller difference is float noise from the read-back, and resending it could reshape the preset. */
+const CONFIG_EPSILON = 1e-4;
+
 export class ZynAddSubFXSynthEngine implements DevilboxSynth {
   readonly name = 'ZynAddSubFXSynthEngine';
   readonly output: GainNode;
@@ -334,7 +347,13 @@ export class ZynAddSubFXSynthEngine implements DevilboxSynth {
         if (event.data.type === 'ready') {
           this.isInitialized = true;
           this.voiceHub.resume();
-          if (this.pendingXmlPreset) {
+          if (this.pendingXmlText) {
+            const xml = this.pendingXmlText;
+            this.pendingXmlText = null;
+            const load = this.pendingXmlLoad;
+            this.pendingXmlLoad = null;
+            this.postXml(xml, '', load);
+          } else if (this.pendingXmlPreset) {
             const presetName = this.pendingXmlPreset;
             this.pendingXmlPreset = null;
             this.loadPresetXML(presetName);
@@ -345,8 +364,21 @@ export class ZynAddSubFXSynthEngine implements DevilboxSynth {
             this._worklet!.port.postMessage({ type: 'noteOn', note, velocity });
           }
           this.pendingNotes = [];
+        } else if (event.data.type === 'presetLoaded') {
+          const load = this.xmlLoads.shift();
+          const params = event.data.params as Record<number, number> | null | undefined;
+          if (event.data.result !== 0 || !params) {
+            console.error('[ZynAddSubFX] Preset load failed, code', event.data.result);
+            load?.resolve(null);
+            return;
+          }
+          // The engine now holds the document: the config mirrors it, then the caller's knob edits go on top.
+          this.config = { ...this.config, ...configFromParams(params) };
+          if (load?.overrides) this.applyConfig(load.overrides);
+          load?.resolve({ ...this.config });
         } else if (event.data.type === 'presetError') {
           console.error('[ZynAddSubFX] Preset load error:', event.data.error);
+          this.xmlLoads.shift()?.resolve(null);
         } else if (event.data.type === 'error') {
           console.error('[ZynAddSubFX] error:', event.data.error);
         }
@@ -465,13 +497,53 @@ export class ZynAddSubFXSynthEngine implements DevilboxSynth {
     }
 
     if (this._worklet && this.isInitialized) {
-      // Encode XML to UTF-8 in main thread (TextEncoder not available in AudioWorklet)
-      const xmlBytes = new TextEncoder().encode(xml);
-      this._worklet.port.postMessage({ type: 'loadPresetXML', xmlBytes, name }, [xmlBytes.buffer]);
+      this.postXml(xml, name);
       this.pendingXmlPreset = null;
     } else {
       // pendingXmlPreset already set in setPreset()
     }
+  }
+
+  private pendingXmlText: string | null = null;
+  /** One entry per XML document posted to the worklet, in post order; the worklet answers each with presetLoaded or presetError. */
+  private xmlLoads: Array<{ overrides: Partial<ZynAddSubFXConfig> | null; resolve: (config: ZynAddSubFXConfig | null) => void }> = [];
+
+  /**
+   * A whole Zyn instrument document (an imported .xiz, config.zynaddsubfxXml), parsed by Zyn's own XML loader in WASM.
+   * Resolves with the config read back from the engine after the load (null on failure). `overrides` (the stored knob
+   * values) are applied on top of the document, only where they differ from it, so knob edits made after an import survive
+   * a reload.
+   */
+  loadXmlText(xml: string, overrides?: Partial<ZynAddSubFXConfig>): Promise<ZynAddSubFXConfig | null> {
+    return new Promise((resolve) => {
+      if (this._worklet && this.isInitialized) {
+        this.postXml(xml, '', { overrides: overrides ?? null, resolve });
+      } else {
+        // A later document replaces an earlier pending one: answer the earlier caller now.
+        this.pendingXmlLoad?.resolve(null);
+        this.pendingXmlText = xml;
+        this.pendingXmlLoad = { overrides: overrides ?? null, resolve };
+      }
+    });
+  }
+  private pendingXmlLoad: { overrides: Partial<ZynAddSubFXConfig> | null; resolve: (config: ZynAddSubFXConfig | null) => void } | null = null;
+
+  /** Send only the values that differ from the engine's current config (no flood, no stale defaults over WASM state). */
+  applyConfig(config: Partial<ZynAddSubFXConfig>): void {
+    for (const [key, raw] of Object.entries(config as Record<string, unknown>)) {
+      // A layout select hands over its option value as a string ('3'); the engine wants the number
+      const value = typeof raw === 'string' && raw.trim() !== '' ? Number(raw) : raw;
+      if (typeof value !== 'number' || !Number.isFinite(value)) continue;
+      const current = this.get(key);
+      if (current === undefined || Math.abs(value - current) > CONFIG_EPSILON) this.set(key, value);
+    }
+  }
+
+  private postXml(xml: string, name: string, load: { overrides: Partial<ZynAddSubFXConfig> | null; resolve: (config: ZynAddSubFXConfig | null) => void } | null = null): void {
+    this.xmlLoads.push(load ?? { overrides: null, resolve: () => {} });
+    // Encode XML to UTF-8 in main thread (TextEncoder not available in AudioWorklet)
+    const xmlBytes = new TextEncoder().encode(xml);
+    this._worklet!.port.postMessage({ type: 'loadPresetXML', xmlBytes, name }, [xmlBytes.buffer]);
   }
 
   setPreset(name: string): void {
@@ -503,17 +575,5 @@ export class ZynAddSubFXSynthEngine implements DevilboxSynth {
 export class ZynAddSubFXSynthImpl extends ZynAddSubFXSynthEngine {
   async init(): Promise<void> {
     return this.ensureInitialized();
-  }
-
-  applyConfig(config: Partial<ZynAddSubFXConfig>): void {
-    // Only send params that actually changed — avoids flooding the worklet
-    // and overwriting WASM state with stale defaults (same pattern as MoniqueSynth)
-    for (const [key, raw] of Object.entries(config as Record<string, unknown>)) {
-      // A layout select hands over its option value as a string ('3'); the engine wants the number
-      const value = typeof raw === 'string' && raw.trim() !== '' ? Number(raw) : raw;
-      if (typeof value === 'number' && Number.isFinite(value) && value !== this.get(key)) {
-        this.set(key, value);
-      }
-    }
   }
 }

@@ -92,7 +92,9 @@ export const FLUIDSYNTH_FACTORY_PRESETS = makePresets(FLUIDSYNTH_PRESETS, 'Fluid
 export const SFIZZ_FACTORY_PRESETS = makePresets(SFIZZ_PRESETS, 'Sfizz', 'sfizz', DEFAULT_SFIZZ);
 export const ZYNADDSUBFX_FACTORY_PRESETS = [
   // Legacy flat config preset
-  ...makePresets(ZYNADDSUBFX_PRESETS, 'ZynAddSubFX', 'zynaddsubfx', DEFAULT_ZYNADDSUBFX),
+  // a flat pick drops any imported .xiz or bundled XML preset, else the stored XML overrides the pick on reload
+  ...makePresets(ZYNADDSUBFX_PRESETS, 'ZynAddSubFX', 'zynaddsubfx', DEFAULT_ZYNADDSUBFX)
+    .map((p) => ({ ...p, zynaddsubfxXml: undefined, zynaddsubfxXmlPreset: undefined } as InstrumentPreset['config'])),
   // XML presets loaded natively by ZynAddSubFX's own XML parser
   ...Object.keys(ZYNADDSUBFX_XML_PRESETS).map(name => ({
     type: 'synth' as const,
@@ -103,6 +105,7 @@ export const ZYNADDSUBFX_FACTORY_PRESETS = [
     pan: 0,
     zynaddsubfx: { ...DEFAULT_ZYNADDSUBFX },
     zynaddsubfxXmlPreset: name,
+    zynaddsubfxXml: undefined, // a bundled pick replaces an imported .xiz
   } as InstrumentPreset['config'])),
 ];
 

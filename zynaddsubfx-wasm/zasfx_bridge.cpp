@@ -547,12 +547,12 @@ void zasfx_set_param(void* ptr, int index, float value) {
     case P_LFO_FILT_DEPTH: if (ad && ad->GlobalPar.FilterLfo) ad->GlobalPar.FilterLfo->Pintensity = v; break;
 
     // === Effects (120-127) ===
-    case P_EFX1_TYPE: if (part->partefx[0]) part->partefx[0]->changeeffect((int)value); break;
-    case P_EFX1_PRESET: if (part->partefx[0]) part->partefx[0]->changepreset((int)value); break;
-    case P_EFX2_TYPE: if (part->partefx[1]) part->partefx[1]->changeeffect((int)value); break;
-    case P_EFX2_PRESET: if (part->partefx[1]) part->partefx[1]->changepreset((int)value); break;
-    case P_EFX3_TYPE: if (part->partefx[2]) part->partefx[2]->changeeffect((int)value); break;
-    case P_EFX3_PRESET: if (part->partefx[2]) part->partefx[2]->changepreset((int)value); break;
+    case P_EFX1_TYPE: if (part->partefx[0]) part->partefx[0]->changeeffectrt((int)value); break;
+    case P_EFX1_PRESET: if (part->partefx[0]) part->partefx[0]->changepresetrt((unsigned char)value); break;
+    case P_EFX2_TYPE: if (part->partefx[1]) part->partefx[1]->changeeffectrt((int)value); break;
+    case P_EFX2_PRESET: if (part->partefx[1]) part->partefx[1]->changepresetrt((unsigned char)value); break;
+    case P_EFX3_TYPE: if (part->partefx[2]) part->partefx[2]->changeeffectrt((int)value); break;
+    case P_EFX3_PRESET: if (part->partefx[2]) part->partefx[2]->changepresetrt((unsigned char)value); break;
     case P_REVERB_MIX: inst->master->setPsysefxvol(0, 0, (char)v); break;
     case P_ECHO_MIX: inst->master->setPsysefxvol(0, 1, (char)v); break;
 
@@ -596,6 +596,15 @@ void zasfx_set_param(void* ptr, int index, float value) {
     }
 }
 
+// Inverse of envSeconds: seconds back to the editor's 0..127 time scale.
+static inline float envKnob(float s) {
+    if (s <= 0.0f) return 0.0f;
+    const float v = 127.0f / 12.0f * log2f(1.0f + 100.0f * s);
+    return v > 127.0f ? 127.0f : v;
+}
+static inline float bool127(bool b) { return b ? 127.0f : 0.0f; }
+
+// Every case is the exact inverse of zasfx_set_param, so a knob read back after a preset import shows what the preset holds.
 float zasfx_get_param(void* ptr, int index) {
     if (!ptr) return 0.0f;
     auto* inst = (ZasfxInstance*)ptr;
@@ -603,36 +612,175 @@ float zasfx_get_param(void* ptr, int index) {
     ADnoteParameters* ad = getAD(inst);
     SUBnoteParameters* sub = getSUB(inst);
     PADnoteParameters* pad = getPAD(inst);
+    FilterParams* flt = ad ? ad->GlobalPar.GlobalFilter : nullptr;
+    EnvelopeParams* aenv = ad ? ad->GlobalPar.AmpEnvelope : nullptr;
+    EnvelopeParams* fenv = ad ? ad->GlobalPar.FilterEnvelope : nullptr;
+    EnvelopeParams* qenv = ad ? ad->GlobalPar.FreqEnvelope : nullptr;
+    LFOParams* alfo = ad ? ad->GlobalPar.AmpLfo : nullptr;
+    LFOParams* qlfo = ad ? ad->GlobalPar.FreqLfo : nullptr;
+    LFOParams* flfo = ad ? ad->GlobalPar.FilterLfo : nullptr;
+    auto voice = [&](int n) -> ADnoteVoiceParam* { return ad ? &ad->VoicePar[n] : nullptr; };
+    auto oscil = [&](int n) -> OscilGen* { return ad ? ad->VoicePar[n].OscilGn : nullptr; };
 
     switch (index) {
     case P_MASTER_VOLUME: return inst->master->Volume * 127.0f;
     case P_MASTER_KEYSHIFT: return inst->master->Pkeyshift;
     case P_PART_VOLUME: return part->Volume * 127.0f;
     case P_PART_PANNING: return part->Ppanning;
+    case P_PART_VELSCALE: return part->Pvelsns;
+    case P_PART_VELSENSE: return part->Pveloffs;
+    case P_POLYPHONY: return part->Ppolymode ? 1.0f : 0.0f;
+    case P_PORTAMENTO_ENABLE: return bool127(part->ctl.portamento.portamento);
+    case P_PORTAMENTO_TIME: return part->ctl.portamento.time;
+    case P_PORTAMENTO_THRESH: return part->ctl.portamento.pitchthresh;
 
-    case P_ADD_ENABLE: return part->kit[0].Padenabled;
-    case P_ADD_VOLUME: return ad ? ad->GlobalPar.Volume * 127.0f : 0;
-    case P_ADD_PANNING: return ad ? ad->GlobalPar.PPanning : 64;
-    case P_ADD_BANDWIDTH: return ad ? ad->GlobalPar.PBandwidth : 0;
-    case P_ADD_STEREO: return ad ? ad->GlobalPar.PStereo : 1;
+    case P_ADD_ENABLE: return part->kit[0].Padenabled ? 1.0f : 0.0f;
+    case P_ADD_VOLUME: return ad ? ad->GlobalPar.Volume * 127.0f : 0.0f;
+    case P_ADD_PANNING: return ad ? ad->GlobalPar.PPanning : 64.0f;
+    case P_ADD_DETUNE: return ad ? ad->GlobalPar.PDetune : 8192.0f;
+    case P_ADD_COARSE_DETUNE: return ad ? ad->GlobalPar.PCoarseDetune : 0.0f;
+    case P_ADD_BANDWIDTH: return ad ? ad->GlobalPar.PBandwidth : 64.0f;
+    case P_ADD_STEREO: return ad ? bool127(ad->GlobalPar.PStereo) : 127.0f;
+    case P_ADD_PUNCH_STRENGTH: return ad ? ad->GlobalPar.PPunchStrength : 0.0f;
+    case P_ADD_PUNCH_TIME: return ad ? ad->GlobalPar.PPunchTime : 0.0f;
+    case P_ADD_PUNCH_STRETCH: return ad ? ad->GlobalPar.PPunchStretch : 0.0f;
 
-    case P_ADDV0_ENABLE: return ad ? ad->VoicePar[0].Enabled : 0;
-    case P_ADDV0_VOLUME: return ad ? ad->VoicePar[0].volume * 127.0f : 0;
-    case P_ADDV0_OSCIL_SHAPE: return (ad && ad->VoicePar[0].OscilGn) ? ad->VoicePar[0].OscilGn->Pcurrentbasefunc : 0;
+    case P_ADDV0_ENABLE: return voice(0) ? (voice(0)->Enabled ? 1.0f : 0.0f) : 0.0f;
+    case P_ADDV0_VOLUME: return voice(0) ? voice(0)->volume * 127.0f : 0.0f;
+    case P_ADDV0_PANNING: return voice(0) ? voice(0)->PPanning : 64.0f;
+    case P_ADDV0_DETUNE: return voice(0) ? voice(0)->PDetune : 8192.0f;
+    case P_ADDV0_COARSE_DETUNE: return voice(0) ? voice(0)->PCoarseDetune : 0.0f;
+    case P_ADDV0_OSCIL_SHAPE: return oscil(0) ? oscil(0)->Pcurrentbasefunc : 0.0f;
+    case P_ADDV0_OSCIL_MAG0: return oscil(0) ? oscil(0)->Phmag[0] : 0.0f;
+    case P_ADDV0_OSCIL_MAG1: return oscil(0) ? oscil(0)->Phmag[1] : 0.0f;
+    case P_ADDV0_OSCIL_MAG2: return oscil(0) ? oscil(0)->Phmag[2] : 0.0f;
+    case P_ADDV0_OSCIL_MAG3: return oscil(0) ? oscil(0)->Phmag[3] : 0.0f;
+    case P_ADDV0_UNISON_SIZE: return voice(0) ? voice(0)->Unison_size : 1.0f;
+    case P_ADDV0_UNISON_SPREAD: return voice(0) ? voice(0)->Unison_frequency_spread : 0.0f;
+    case P_ADDV0_UNISON_VIBRATO: return voice(0) ? voice(0)->Unison_vibratto : 0.0f;
+    case P_ADDV0_UNISON_VIBSPEED: return voice(0) ? voice(0)->Unison_vibratto_speed : 0.0f;
+    case P_ADDV0_FM_TYPE: return voice(0) ? (float)(int)voice(0)->PFMEnabled : 0.0f;
+    case P_ADDV0_FM_VOLUME: return voice(0) ? voice(0)->FMvolume * 127.0f : 0.0f;
+    case P_ADDV0_FM_DAMP: return voice(0) ? voice(0)->PFMVolumeDamp : 0.0f;
+    case P_ADDV0_NOISE_TYPE: return voice(0) ? voice(0)->Type : 0.0f;
+    case P_ADDV0_FILTER_BYPASS: return voice(0) ? bool127(voice(0)->Pfilterbypass) : 0.0f;
+    case P_ADDV0_DELAY: return voice(0) ? voice(0)->PDelay : 0.0f;
 
-    case P_SUB_ENABLE: return part->kit[0].Psubenabled;
-    case P_SUB_VOLUME: return sub ? sub->Volume * 127.0f : 0;
-    case P_SUB_BANDWIDTH: return sub ? sub->Pbandwidth : 0;
+    case P_SUB_ENABLE: return part->kit[0].Psubenabled ? 1.0f : 0.0f;
+    case P_SUB_VOLUME: return sub ? sub->Volume * 127.0f : 0.0f;
+    case P_SUB_PANNING: return sub ? sub->PPanning : 64.0f;
+    case P_SUB_BANDWIDTH: return sub ? sub->Pbandwidth : 0.0f;
+    case P_SUB_BWSCALE: return sub ? sub->Pbwscale : 64.0f;
+    case P_SUB_DETUNE: return sub ? sub->PDetune : 8192.0f;
+    case P_SUB_COARSE_DETUNE: return sub ? sub->PCoarseDetune : 0.0f;
+    case P_SUB_NUM_STAGES: return sub ? sub->Pnumstages : 1.0f;
+    case P_SUB_MAG_TYPE: return sub ? sub->Phmagtype : 0.0f;
+    case P_SUB_START: return sub ? sub->Pstart : 0.0f;
 
-    case P_PAD_ENABLE: return part->kit[0].Ppadenabled;
-    case P_PAD_VOLUME: return pad ? pad->PVolume : 0;
+    case P_PAD_ENABLE: return part->kit[0].Ppadenabled ? 1.0f : 0.0f;
+    case P_PAD_VOLUME: return pad ? pad->PVolume : 0.0f;
+    case P_PAD_PANNING: return pad ? pad->PPanning : 64.0f;
+    case P_PAD_DETUNE: return pad ? pad->PDetune : 8192.0f;
+    case P_PAD_COARSE_DETUNE: return pad ? pad->PCoarseDetune : 0.0f;
+    case P_PAD_BANDWIDTH: return pad ? pad->Pbandwidth : 0.0f;
+    case P_PAD_BW_SCALE: return pad ? pad->Pbwscale : 0.0f;
+    case P_PAD_QUALITY: return pad ? pad->Pquality.samplesize : 0.0f;
+    case P_PAD_STEREO: return pad ? bool127(pad->PStereo) : 127.0f;
+    case P_PAD_MODE:
+        if (!pad) return 0.0f;
+        if (pad->Pmode == PADnoteParameters::pad_mode::bandwidth) return 0.0f;
+        if (pad->Pmode == PADnoteParameters::pad_mode::discrete) return 1.0f;
+        return 2.0f;
 
-    case P_FILTER_CUTOFF:
-        if (ad && ad->GlobalPar.GlobalFilter)
-            return 127.0f * logf(ad->GlobalPar.GlobalFilter->basefreq / 20.0f) / logf(1000.0f);
-        return 64;
-    case P_FILTER_RESONANCE:
-        return (ad && ad->GlobalPar.GlobalFilter) ? ad->GlobalPar.GlobalFilter->baseq / 10.0f * 127.0f : 0;
+    case P_FILTER_TYPE: return flt ? flt->Ptype : 0.0f;
+    case P_FILTER_SUBTYPE: return flt ? flt->Pcategory : 0.0f;
+    case P_FILTER_CUTOFF: return flt ? 127.0f * logf(flt->basefreq / 20.0f) / logf(1000.0f) : 64.0f;
+    // Inverse of FilterParams::baseqFromOldPq (upstream FilterParams.cpp, the Pq read-back law).
+    case P_FILTER_RESONANCE: return flt ? roundf(127.0f * sqrtf(logf(0.9f + flt->baseq) / logf(1000.0f))) : 64.0f;
+    case P_FILTER_STAGES: return flt ? flt->Pstages : 0.0f;
+    case P_FILTER_GAIN: return flt ? flt->gain / 30.0f * 64.0f + 64.0f : 64.0f;
+    case P_FILTER_TRACKING: return flt ? flt->freqtracking / 100.0f * 64.0f + 64.0f : 64.0f;
+    case P_FILTER_CATEGORY: return flt ? flt->Pcategory : 0.0f;
+    case P_FILTER_VELSCALE: return ad ? ad->GlobalPar.PFilterVelocityScale : 0.0f;
+    case P_FILTER_VELFUNC: return ad ? ad->GlobalPar.PFilterVelocityScaleFunction : 64.0f;
+
+    case P_AMPENV_ATTACK: return aenv ? envKnob(aenv->A_dt) : 0.0f;
+    case P_AMPENV_DECAY: return aenv ? envKnob(aenv->D_dt) : 0.0f;
+    case P_AMPENV_SUSTAIN: return aenv ? aenv->PS_val : 127.0f;
+    case P_AMPENV_RELEASE: return aenv ? envKnob(aenv->R_dt) : 0.0f;
+    case P_AMPENV_STRETCH: return aenv ? aenv->Penvstretch : 64.0f;
+    case P_AMPENV_LINEARIZE: return aenv ? bool127(aenv->Plinearenvelope) : 0.0f;
+    case P_AMPENV_FORCED_RELEASE: return aenv ? bool127(aenv->Pforcedrelease) : 127.0f;
+    case P_AMPENV_REPEATING: return aenv ? bool127(aenv->Prepeating) : 0.0f;
+    case P_AMPENV_A_VALUE: return aenv ? aenv->PA_val : 0.0f;
+    case P_AMPENV_D_VALUE: return aenv ? aenv->PD_val : 0.0f;
+
+    case P_FILTENV_ATTACK: return fenv ? envKnob(fenv->A_dt) : 0.0f;
+    case P_FILTENV_DECAY: return fenv ? envKnob(fenv->D_dt) : 0.0f;
+    case P_FILTENV_SUSTAIN: return inst->filtEnvSustain;
+    case P_FILTENV_RELEASE: return fenv ? envKnob(fenv->R_dt) : 0.0f;
+    case P_FILTENV_DEPTH: {
+        if (!fenv) return 0.0f;
+        const float d = ((float)fenv->PD_val - 64.0f) / 63.0f * 127.0f;
+        return d < 0.0f ? 0.0f : d;
+    }
+    case P_FILTENV_A_VALUE: return fenv ? fenv->PA_val : 64.0f;
+    case P_FILTENV_D_VALUE: return fenv ? fenv->PD_val : 64.0f;
+    case P_FILTENV_R_VALUE: return fenv ? fenv->PR_val : 64.0f;
+    case P_FILTENV_STRETCH: return fenv ? fenv->Penvstretch : 0.0f;
+    case P_FILTENV_FORCED_RELEASE: return fenv ? bool127(fenv->Pforcedrelease) : 127.0f;
+
+    case P_FREQENV_ATTACK: return qenv ? envKnob(qenv->A_dt) : 0.0f;
+    case P_FREQENV_RELEASE: return qenv ? envKnob(qenv->R_dt) : 0.0f;
+    case P_FREQENV_DEPTH: return qenv ? qenv->PA_val : 64.0f;
+    case P_FREQENV_A_VALUE: return qenv ? qenv->PA_val : 64.0f;
+    case P_FREQENV_R_VALUE: return qenv ? qenv->PR_val : 64.0f;
+    case P_FREQENV_STRETCH: return qenv ? qenv->Penvstretch : 0.0f;
+    case P_FREQENV_FORCED_RELEASE: return qenv ? bool127(qenv->Pforcedrelease) : 127.0f;
+
+    case P_LFO_AMP_FREQ: return alfo ? alfo->freq : 0.0f;
+    case P_LFO_AMP_DEPTH: return alfo ? alfo->Pintensity : 0.0f;
+    case P_LFO_AMP_DELAY: return alfo ? alfo->delay : 0.0f;
+    case P_LFO_AMP_TYPE: return alfo ? alfo->PLFOtype : 0.0f;
+    case P_LFO_FREQ_FREQ: return qlfo ? qlfo->freq : 0.0f;
+    case P_LFO_FREQ_DEPTH: return qlfo ? qlfo->Pintensity : 0.0f;
+    case P_LFO_FREQ_DELAY: return qlfo ? qlfo->delay : 0.0f;
+    case P_LFO_FREQ_TYPE: return qlfo ? qlfo->PLFOtype : 0.0f;
+    case P_LFO_FILT_FREQ: return flfo ? flfo->freq : 0.0f;
+    case P_LFO_FILT_DEPTH: return flfo ? flfo->Pintensity : 0.0f;
+
+    case P_EFX1_TYPE: return part->partefx[0] ? part->partefx[0]->geteffect() : 0.0f;
+    case P_EFX1_PRESET: return part->partefx[0] ? part->partefx[0]->getpreset() : 0.0f;
+    case P_EFX2_TYPE: return part->partefx[1] ? part->partefx[1]->geteffect() : 0.0f;
+    case P_EFX2_PRESET: return part->partefx[1] ? part->partefx[1]->getpreset() : 0.0f;
+    case P_EFX3_TYPE: return part->partefx[2] ? part->partefx[2]->geteffect() : 0.0f;
+    case P_EFX3_PRESET: return part->partefx[2] ? part->partefx[2]->getpreset() : 0.0f;
+    // setPsysefxvol(Ppart, Pefx, v) stores Psysefxvol[Pefx][Ppart].
+    case P_REVERB_MIX: return inst->master->Psysefxvol[0][0];
+    case P_ECHO_MIX: return inst->master->Psysefxvol[1][0];
+
+    case P_ADDV1_ENABLE: return voice(1) ? (voice(1)->Enabled ? 1.0f : 0.0f) : 0.0f;
+    case P_ADDV1_VOLUME: return voice(1) ? voice(1)->volume * 127.0f : 0.0f;
+    case P_ADDV1_DETUNE: return voice(1) ? voice(1)->PDetune : 8192.0f;
+    case P_ADDV1_COARSE_DETUNE: return voice(1) ? voice(1)->PCoarseDetune : 0.0f;
+    case P_ADDV1_OSCIL_SHAPE: return oscil(1) ? oscil(1)->Pcurrentbasefunc : 0.0f;
+    case P_ADDV2_ENABLE: return voice(2) ? (voice(2)->Enabled ? 1.0f : 0.0f) : 0.0f;
+    case P_ADDV2_VOLUME: return voice(2) ? voice(2)->volume * 127.0f : 0.0f;
+    case P_ADDV2_DETUNE: return voice(2) ? voice(2)->PDetune : 8192.0f;
+    case P_ADDV2_COARSE_DETUNE: return voice(2) ? voice(2)->PCoarseDetune : 0.0f;
+    case P_ADDV2_OSCIL_SHAPE: return oscil(2) ? oscil(2)->Pcurrentbasefunc : 0.0f;
+    case P_ADDV3_ENABLE: return voice(3) ? (voice(3)->Enabled ? 1.0f : 0.0f) : 0.0f;
+    case P_ADDV3_VOLUME: return voice(3) ? voice(3)->volume * 127.0f : 0.0f;
+    case P_ADDV3_DETUNE: return voice(3) ? voice(3)->PDetune : 8192.0f;
+    case P_ADDV3_COARSE_DETUNE: return voice(3) ? voice(3)->PCoarseDetune : 0.0f;
+    case P_ADDV3_OSCIL_SHAPE: return oscil(3) ? oscil(3)->Pcurrentbasefunc : 0.0f;
+
+    case P_SUB_HMAG0: return sub ? sub->Phmag[0] : 0.0f;
+    case P_SUB_HMAG1: return sub ? sub->Phmag[1] : 0.0f;
+    case P_SUB_HMAG2: return sub ? sub->Phmag[2] : 0.0f;
+    case P_SUB_HMAG3: return sub ? sub->Phmag[3] : 0.0f;
+    case P_SUB_HMAG4: return sub ? sub->Phmag[4] : 0.0f;
+    case P_SUB_HMAG5: return sub ? sub->Phmag[5] : 0.0f;
     default: return 0.0f;
     }
 }
@@ -663,6 +811,19 @@ int zasfx_load_preset_xml(void* ptr, const char* xml_data, int len) {
 
     part->getfromXMLinstrument(xml);
     xml.exitbranch();
+
+    // The SUS knob has no field of its own: read it back from a free-mode filter envelope (the shape syncFilterEnvelope writes),
+    // so a later knob edit that re-syncs the envelope keeps the preset's sustain instead of dropping it to the centre.
+    inst->filtEnvSustain = 0.0f;
+    ADnoteParameters* ad = getAD(inst);
+    EnvelopeParams* fenv = ad ? ad->GlobalPar.FilterEnvelope : nullptr;
+    if (fenv && fenv->Pfreemode && fenv->Penvpoints == 4 && fenv->Penvsustain == 2) {
+        const float peak = (float)fenv->Penvval[1] - 64.0f;
+        if (peak > 0.5f) {
+            const float sus = ((float)fenv->Penvval[2] - 64.0f) / peak * 127.0f;
+            inst->filtEnvSustain = sus < 0.0f ? 0.0f : sus > 127.0f ? 127.0f : sus;
+        }
+    }
 
     // Apply non-realtime parameters (PADsynth wavetable generation etc.)
     part->applyparameters();
