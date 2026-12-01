@@ -694,6 +694,31 @@ bool nsfBuildSong(DivSong& song, const uint8_t* data, size_t len, int track, int
   std::vector<std::vector<Cell>> cells(nCh, std::vector<Cell>(R));
   auto place = [&](Cell& cl, int vf) { const int o = vf - rowStart(rowOf(vf)); if (o) { cl.fx[cED] = 0xED; cl.fxv[cED] = (short)o; } };
 
+  // NES pulse sweep unit ($4001/$4005), clocked twice per frame (the half-frame clocks of the 4-step frame
+  // sequence) as game-music-emu clocks it: Nes_Oscs.cpp:48-79 (Nes_Square::clock_sweep; Nes_Apu.cpp:197-198
+  // pass -1 as pulse 1's negate adjust, 0 for pulse 2). A register write reloads the divider on the next clock.
+  // Furnace writes $4001 at once from 13xy/14xy (platform/nes.cpp:695-707: 13xy = 0x88|xy, negate, pitch up;
+  // 14xy = 0x80|xy, pitch down; xy 00 = 0x08, off; effect table nes.cpp:993-994). A note-on with the sweep on
+  // rewrites $4003 (nes.cpp:399-401) and $4002 is written only when the frequency changes (nes.cpp:412-420),
+  // so the hardware sweep runs untouched through a note with flat pitch macros and no slide or vibrato.
+  struct Sweep {
+    int reg = 0x08, d = 0, per = 0;
+    bool wr = false, over = false;
+    void set(int r) { reg = r; wr = true; }
+    bool on() const { return (reg & 0x80) && (reg & 7); }
+    void clk(bool p1) {
+      if (--d < 0) {
+        wr = true;
+        const int sh = reg & 7;
+        if (sh && (reg & 0x80) && per >= 8) {
+          int off = per >> sh;
+          if (reg & 8) off = (p1 ? -1 : 0) - off;
+          if (per + off < 0x800) per += off; else over = true; // real hardware mutes here, GME does not: never adopted
+        }
+      }
+      if (wr) { wr = false; d = (reg >> 4) & 7; }
+    }
+  };
   // Segments: one note per row start; frames until the next start fold into macros.
   struct Seg { int ci, tmpl, len, lv = 15, n0 = 0; std::vector<int> vol, arp, pit, duty; Cell* cell; bool pfx = false, atLoop = false, dutyFx = false; int sl = 0, vib = 0, s0 = 0, vdel = 0, vpre = 0, pT0 = 0, pDn = 0, pV = 0; };
   std::vector<Seg> segs;
@@ -928,6 +953,17 @@ bool nsfBuildSong(DivSong& song, const uint8_t* data, size_t len, int track, int
     int ci = -1, curSl = 0, curVib = 0, loopSl = 0, loopVib = 0, curShape = 0, curFine = vibFine;
     Cell* loopCell = nullptr;
     bool loopSlChg = false, loopVibChg = false;
+    // 2A03 pulse sweep, carried per channel in frame order: a note whose traced periods the sweep of its onset
+    // $4001/$4005 byte reproduces gets 13xy/14xy (cShape: E3xx is written only on delayed-vibrato channels,
+    // which keep their sweep off) and flat pitch; the next other note turns it off with 1300. A loop target
+    // that is not a sweep note restates 1300 when the song end leaves the sweep on.
+    Sweep sw;
+    int swF = 0;
+    Cell* swLoop = nullptr;
+    auto closeSw = [&]() {
+      if (swLoop && sw.reg != 0x08 && swLoop->fx[cShape] < 0) { swLoop->fx[cShape] = 0x13; swLoop->fxv[cShape] = 0; }
+      swLoop = nullptr;
+    };
     auto closeLoop = [&]() {
       if (!loopCell) return;
       if (!loopSlChg && curSl == loopSl) loopCell->fx[cSl] = loopCell->fxv[cSl] = -1;
@@ -936,7 +972,39 @@ bool nsfBuildSong(DivSong& song, const uint8_t* data, size_t len, int track, int
     };
     for (Seg& g: segs) {
       if (!g.pfx) continue;
-      if (g.ci != ci) { closeLoop(); ci = g.ci; curSl = curVib = curShape = 0; curFine = vibFine; }
+      if (g.ci != ci) { closeLoop(); closeSw(); ci = g.ci; curSl = curVib = curShape = 0; curFine = vibFine; sw = Sweep(); swF = 0; }
+      if (perMode && chans[ci].kind == K_SQ && !chanDel[ci]) {
+        const bool p1 = chans[ci].idx == 0;
+        for (; swF < g.s0; swF++) { sw.clk(p1); sw.clk(p1); }
+        const std::vector<Fr>& a = fr[ci];
+        const int r = c.w[(size_t)g.s0 * kTraceWords + (p1 ? T_SQ1 : T_SQ2) + 1];
+        bool adopt = false;
+        if ((r & 0x80) && (r & 7) && a[g.s0].on && tot(g, 0) == 0) {
+          Sweep t = sw;
+          t.set(r); t.per = a[g.s0].per;
+          bool moved = false;
+          adopt = true;
+          for (int f = g.s0; f < g.s0 + g.len && adopt; f++) {
+            if (a[f].on) { adopt = a[f].per == t.per; moved |= a[f].per != a[g.s0].per; }
+            t.clk(p1); t.clk(p1);
+            adopt = adopt && !t.over;
+          }
+          adopt = adopt && moved;
+        }
+        Cell& sc = *g.cell;
+        if (adopt) {
+          sw.set(r);
+          g.sl = g.vib = g.vpre = g.pT0 = 0;
+          std::fill(g.arp.begin(), g.arp.end(), 0);
+          std::fill(g.pit.begin(), g.pit.end(), 0);
+          sc.fx[cShape] = (short)((r & 8) ? 0x13 : 0x14); sc.fxv[cShape] = (short)(r & 0x77);
+        } else if (sw.reg != 0x08) {
+          sw.set(0x08);
+          sc.fx[cShape] = 0x13; sc.fxv[cShape] = 0;
+        }
+        if (g.atLoop && !adopt) swLoop = &sc;
+        for (; swF < g.s0 + g.len; swF++) { sw.clk(p1); sw.clk(p1); }
+      }
       Cell& cl = *g.cell;
       const int sl = g.sl, vib = g.vdel ? g.vpre : g.vib;
       // shape and fine matter only under a vibrato; the loop target restates them on a delayed-vibrato channel
@@ -968,6 +1036,7 @@ bool nsfBuildSong(DivSong& song, const uint8_t* data, size_t len, int track, int
       }
     }
     closeLoop();
+    closeSw();
   }
 
   // Volume (2A03/MMC5 pulse, noise): a steady per-tick ramp becomes a 0Axy slide (playback.cpp: 8.8 volume, +x*64
@@ -1191,8 +1260,13 @@ bool nsfBuildSong(DivSong& song, const uint8_t* data, size_t len, int track, int
     int pReg = 0, pV = 0, pNote = 0;
     int ins = -1, base = 0, t0 = 0, e5 = 0, sl = 0, slAcc = 0, vr = 0, vd = 0, vPos = 0, vShape = 0, vFine = vibFine, chVol = 15, chDuty = -1;
     int cv = 15 << 8, vs = 0; // 0Axy: 8.8 channel volume and its per-tick step
+    const bool swCh = pmc && k == K_SQ, p1 = chans[ci].idx == 0;
+    Sweep sw; // 13xy/14xy: the register period hw sweeps between $4002 writes (see Sweep)
+    int hw = -1;
     for (int vf = 0, row = 0; vf < rowStart(R); vf++) {
       if (vf >= rowStart(row + 1)) row++;
+      if (swCh && vf) { sw.per = hw; sw.clk(p1); sw.clk(p1); hw = sw.per; }
+      bool nOn = false;
       {
         DivPattern* p = sub->pat[ci].getPattern(sub->orders.ord[ci][row / patLen], false);
         const short* cl = p->newData[row % patLen];
@@ -1205,6 +1279,10 @@ bool nsfBuildSong(DivSong& song, const uint8_t* data, size_t len, int track, int
           if (cl[DIV_PAT_FX(cDuty)] == 0x12) chDuty = cl[DIV_PAT_FXVAL(cDuty)];
           if (cl[DIV_PAT_FX(cSl)] == 0x01 || cl[DIV_PAT_FX(cSl)] == 0x02) sl = (cl[DIV_PAT_FX(cSl)] == 0x01 ? slMul : -slMul) * cl[DIV_PAT_FXVAL(cSl)];
           if (cl[DIV_PAT_FX(cShape)] == 0xE3) vShape = cl[DIV_PAT_FXVAL(cShape)];
+          if (swCh && (cl[DIV_PAT_FX(cShape)] == 0x13 || cl[DIV_PAT_FX(cShape)] == 0x14)) {
+            const int v = cl[DIV_PAT_FXVAL(cShape)];
+            sw.set(v ? (cl[DIV_PAT_FX(cShape)] == 0x13 ? 0x88 : 0x80) | (v & 0x77) : 0x08);
+          }
           if (cl[DIV_PAT_FX(cVibF)] == 0xE4) vFine = cl[DIV_PAT_FXVAL(cVibF)];
           if (cl[DIV_PAT_FX(cVib)] == 0x04) { vr = cl[DIV_PAT_FXVAL(cVib)] >> 4; vd = cl[DIV_PAT_FXVAL(cVib)] & 15; }
           const bool porta = pmc && cl[DIV_PAT_FX(cSl)] == 0x03 && cl[DIV_PAT_FXVAL(cSl)] > 0;
@@ -1215,7 +1293,7 @@ bool nsfBuildSong(DivSong& song, const uint8_t* data, size_t len, int track, int
             pOn = true; pV = cl[DIV_PAT_FXVAL(cSl)]; pNote = cl[DIV_PAT_NOTE];
           } else if (cl[DIV_PAT_NOTE] >= 0) {
             pOn = false;
-            playing = true; base = cl[DIV_PAT_NOTE]; t0 = vf; slAcc = 0; vPos = 0;
+            playing = true; base = cl[DIV_PAT_NOTE]; t0 = vf; slAcc = 0; vPos = 0; nOn = true;
             if (cl[DIV_PAT_INS] >= 0) ins = cl[DIV_PAT_INS];
           }
         }
@@ -1240,6 +1318,7 @@ bool nsfBuildSong(DivSong& song, const uint8_t* data, size_t len, int track, int
         const int off = e5 + slAcc + (vd ? vibOff(vd, vPos, vShape, vFine) : 0) + macroAt(m.pitchMacro, t);
         // period mode compares the register: root of (note + arp) minus the offsets (clamped as nes.cpp does)
         mP = pmc ? std::clamp((pOn ? pReg : noteReg(base + macroAt(m.arpMacro, t))) - off, 0, 0x7ff) : (base + macroAt(m.arpMacro, t)) * 128 + off;
+        if (swCh) { if (sw.on() && !nOn && hw >= 0) mP = hw; else hw = mP; } // sweep on: no $4002 write after the note-on
         if (m.dutyMacro.len) chDuty = macroAt(m.dutyMacro, t);
         mDuty = chDuty;
         mOn = k == K_VRC7 || mVol > 0;

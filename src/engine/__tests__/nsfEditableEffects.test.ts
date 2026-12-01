@@ -23,10 +23,11 @@ const SILVER = 'public/data/songs/nsfe/silver surfer.nsfe'; // tracked; t6 phras
 const SOLSTICE = 'public/data/songs/nsfe/solstice.nsfe'; // tracked; t0 same class
 const METROID = '/Users/spot/Downloads/Metroid (EMU).zophar/Metroid (1986-08)(Nintendo R&D1)(Nintendo).nsf';
 
-type Case = { name: string; path: string; track: number; gridFit: number; maxIns: number; pitchFx: boolean; minPorta?: number; minVolSlide?: number };
+type Case = { name: string; path: string; track: number; gridFit: number; maxIns: number; pitchFx: boolean; minPorta?: number; minVolSlide?: number; minSweep?: number };
 const CASES: Case[] = [
   { name: 'Bionic Commando t7', path: BIONIC, track: 7, gridFit: 955, maxIns: 17, pitchFx: true, minVolSlide: 56 }, // slow ramps (1 level per 15 frames) only fit fine slide F4xx
   { name: 'Blaster Master t1', path: BLASTER, track: 1, gridFit: 1000, maxIns: 65, pitchFx: true, minPorta: 199 },
+  { name: 'Blaster Master t9', path: BLASTER, track: 9, gridFit: 750, maxIns: 8, pitchFx: false, minSweep: 14 }, // sound effect: both pulses sweep with $4001/$4005 = $8F (measured 2026-12-01: 14 sweep cells at parity 1000); the music tracks never enable sweep
   { name: 'Castlevania t1', path: CASTLEVANIA, track: 1, gridFit: 900, maxIns: 25, pitchFx: false, minVolSlide: 111 },
   { name: 'Silver Surfer t6', path: SILVER, track: 6, gridFit: 995, maxIns: 101, pitchFx: false },
   { name: 'Solstice t0', path: SOLSTICE, track: 0, gridFit: 607, maxIns: 70, pitchFx: false }, // ceiling at S=2: noise hits sit one frame before the pulse/triangle beat (16k+1 vs 8k+2), so no S>=2 grid puts every onset on a row start
@@ -43,7 +44,7 @@ describe.skipIf(CASES.length === 0)('NSF import writes pitch as effects', { time
       const fur = await nsfToFurWasm(new Uint8Array(fs.readFileSync(c.path)), c.track, NSF_DEFAULT_FRAMES);
       const st = await nsfLastStatsWasm();
       const sub = (await loadFurFileWasm(fur)).nativeData.subsongs[0];
-      let e5 = 0, slide = 0, porta = 0, vib = 0, duty = 0, vol = 0, volSlide = 0;
+      let e5 = 0, slide = 0, porta = 0, vib = 0, duty = 0, vol = 0, volSlide = 0, sweep = 0;
       for (let pos = 0; pos < sub.ordersLen; pos++)
         sub.channels.forEach((ch, ci) => ch.patterns.get(sub.orders[ci][pos])?.rows.forEach((r) => {
           if (r.vol >= 0) vol++;
@@ -53,10 +54,11 @@ describe.skipIf(CASES.length === 0)('NSF import writes pitch as effects', { time
             else if (e.cmd === 0x03 && e.val) porta++;
             else if (e.cmd === 0x04 && e.val) vib++;
             else if (e.cmd === 0x12) duty++;
+            else if ((e.cmd === 0x13 || e.cmd === 0x14) && e.val) sweep++; // 2A03 hardware sweep 13xy/14xy
             else if ((e.cmd === 0x0a || e.cmd === 0xf3 || e.cmd === 0xf4) && e.val) volSlide++; // 0Axy or fine F3xx/F4xx
           });
         }));
-      console.log(`${c.name}: gridFit ${st.gridFit}, parity ${st.parity}, instruments ${st.instruments}, E5xx cells ${e5}, 01/02 cells ${slide}, 03 cells ${porta}, 04 cells ${vib}, 12xx cells ${duty}, volume cells ${vol}, 0A/F3/F4 cells ${volSlide}`);
+      console.log(`${c.name}: gridFit ${st.gridFit}, parity ${st.parity}, instruments ${st.instruments}, E5xx cells ${e5}, 01/02 cells ${slide}, 03 cells ${porta}, 04 cells ${vib}, 12xx cells ${duty}, volume cells ${vol}, 0A/F3/F4 cells ${volSlide}, 13/14 cells ${sweep}`);
       // slides and vibrato leave the pitch macros as 01xx/02xx and 04xy
       if (c.pitchFx) expect(slide + vib).toBeGreaterThan(0);
       expect(st.gridFit).toBeGreaterThanOrEqual(c.gridFit);
@@ -65,6 +67,7 @@ describe.skipIf(CASES.length === 0)('NSF import writes pitch as effects', { time
       // glides to the next note are written as 03xx (measured 2026-11-30: 199 cells at parity 1000)
       if (c.minPorta) expect(porta).toBeGreaterThanOrEqual(c.minPorta);
       if (c.minVolSlide) expect(volSlide).toBeGreaterThanOrEqual(c.minVolSlide);
+      if (c.minSweep) expect(sweep).toBeGreaterThanOrEqual(c.minSweep);
     });
   }
 });
