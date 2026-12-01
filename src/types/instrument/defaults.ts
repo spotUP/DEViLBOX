@@ -326,6 +326,8 @@ export interface InstrumentConfig {
   fluidsynth?: import('../../engine/fluidsynth/FluidSynthSynth').FluidSynthConfig;
   sfizz?: import('../../engine/sfizz/SfizzSynth').SfizzConfig;
   zynaddsubfx?: import('../../engine/zynaddsubfx/ZynAddSubFXSynth').ZynAddSubFXConfig;
+  /** ZynAddSubFX: a whole imported instrument document (.xiz XML), loaded by Zyn's own XML parser; wins over zynaddsubfx. */
+  zynaddsubfxXml?: string;
   // Drumkit/Keymap (multi-sample)
   drumKit?: DrumKitConfig;
   // Module playback (libopenmpt)
