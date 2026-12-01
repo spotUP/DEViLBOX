@@ -150,7 +150,7 @@ declare -a MODULES=()  # array of "name:type:path"
 
 discover_modules() {
   # Standard CMake modules (CMakeLists.txt at top level)
-  for dir in "$PROJECT_DIR"/*-wasm/; do
+  for dir in "$PROJECT_DIR"/*-wasm/ "$PROJECT_DIR"/wasm/*/*-wasm/; do
     [[ -d "$dir" ]] || continue
     local name
     name=$(basename "$dir")

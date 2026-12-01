@@ -89,7 +89,7 @@ These engines have NKS parameter arrays registered in `synthParameterMaps.ts` bu
 ### TIER 1 — Quick Wins (1-2 functions each, <30 min)
 
 #### 1.1 Hively: Filter + Vibrato + PWM Automation
-- **Files**: `hively-wasm/common/HivelyWrapper.c`, `hvl_replay.c`
+- **Files**: `wasm/pc-trackers/hively-wasm/common/HivelyWrapper.c`, `hvl_replay.c`
 - **Add**: `hively_set_voice_vibrato(handle, ch, speed, depth)` — writes `vc_VibratoSpeed/Depth`
 - **Add**: `hively_set_voice_filter(handle, ch, speed, lower, upper)` — writes `vc_FilterSpeed/Pos/Limits`
 - **Add**: `hively_set_voice_pwm(handle, ch, speed, lower, upper)` — writes `vc_SquareSpeed/Pos/Limits`
@@ -114,7 +114,7 @@ These engines have NKS parameter arrays registered in `synthParameterMaps.ts` bu
 - **NKS map**: ~4 params
 
 #### 1.4 SoundMon: Complete ADSR + Waveform
-- **Files**: `soundmon-wasm/src/soundmon_synth.c`
+- **Files**: `wasm/amiga-replayers/soundmon-wasm/src/soundmon_synth.c`
 - **Extend**: `sm_set_param()` with cases for ADSR levels/rates + waveform type
 - **NKS map**: ~8 new params
 
@@ -198,11 +198,11 @@ For each WASM replayer that gets new C setters:
 ## Key Source Files
 
 ### C/C++ bridges (add EMSCRIPTEN_KEEPALIVE setters here)
-- `hively-wasm/common/HivelyWrapper.c` — hvl_voice struct fields
+- `wasm/pc-trackers/hively-wasm/common/HivelyWrapper.c` — hvl_voice struct fields
 - `klystrack-wasm/common/KlysWrapper.c` — already has 39-param `klys_set_instrument_param()`
 - `cheesecutter-wasm/src/cc_bridge.cpp` — has `cc_write_byte()` for SID RAM
 - `octamed-wasm/src/octamed_synth.c` — player vibrato/waveform state
-- `soundmon-wasm/src/soundmon_synth.c` — `sm_set_param()` (extend)
+- `wasm/amiga-replayers/soundmon-wasm/src/soundmon_synth.c` — `sm_set_param()` (extend)
 - `sidmon-wasm/src/sidmon_synth.c` — `smn_set_param()` (extend)
 - `sonic-arranger-wasm/src/sonic_arranger_synth.c` — `sa_set_param()` (extend)
 - `openmpt-soundlib-wasm/src/openmpt_soundlib_bridge.cpp` — CSoundFile access

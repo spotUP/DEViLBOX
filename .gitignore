@@ -44,12 +44,12 @@ juce-wasm/**/build/
 mame-wasm/build/
 mame-wasm/*/build/
 furnace-wasm/build/
-hively-wasm/build/
+wasm/pc-trackers/hively-wasm/build/
 hively-insed-wasm/build/
 spacey-delayer-wasm/build/
 re-tape-echo-wasm/build/
 ami-sampler-wasm/build/
-soundmon-wasm/build/
+wasm/amiga-replayers/soundmon-wasm/build/
 sidmon-wasm/build/
 digmug-wasm/build/
 fc-wasm/build/
@@ -95,7 +95,7 @@ pt2-sampled-wasm/build/
 vstbridge-generic-wasm/build/
 uade-wasm/build/
 furnace-insed-wasm/build/
-soundmon-wasm/build/
+wasm/amiga-replayers/soundmon-wasm/build/
 sidmon-wasm/build/
 digmug-wasm/build/
 fc-wasm/build/
@@ -227,6 +227,7 @@ sfizz-wasm/build/
 synthv1-wasm/build/
 zynaddsubfx-wasm/build/
 *-wasm/build/
+wasm/*/*-wasm/build/
 
 # Screenshot files (design reference, not source)
 *.png

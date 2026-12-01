@@ -245,6 +245,7 @@ export default defineConfig({
         '**/logs/**',
         '**/public/**',
         '**/*-wasm/**',
+        '**/wasm/**',
         '**/juce-wasm/**',
         '**/mame-wasm/**',
         '**/db303-local/**',

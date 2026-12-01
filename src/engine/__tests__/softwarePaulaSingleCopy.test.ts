@@ -16,10 +16,10 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { ROOT } from './workletHarness';
 
-const tracked = execFileSync('git', ['ls-files', '--', ':(glob)*-wasm/**'], {
+const tracked = execFileSync('git', ['ls-files', '--', ':(glob)*-wasm/**', ':(glob)wasm/*/*-wasm/**'], {
   cwd: ROOT, encoding: 'utf8', maxBuffer: 256 << 20,
 }).split('\n');
-const engineDirs = (f: string) => /^[^/]+-wasm\//.test(f);
+const engineDirs = (f: string) => /^(wasm\/[^/]+\/)?[^/]+-wasm\//.test(f);
 
 describe('software Paula has one source', () => {
   it('no engine directory carries its own paula_soft.c or paula_soft.h', () => {

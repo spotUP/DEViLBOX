@@ -12,7 +12,7 @@ set(SOURCES
 set(OUTPUT_NAME "SoundMon")
 
 # Output to public/soundmon/
-set(OUTPUT_DIR "${CMAKE_SOURCE_DIR}/../public/soundmon")
+set(OUTPUT_DIR "${CMAKE_SOURCE_DIR}/../../../public/soundmon")
 file(MAKE_DIRECTORY ${OUTPUT_DIR})
 
 add_executable(${OUTPUT_NAME} ${SOURCES})

@@ -13,7 +13,7 @@ set(SOURCES
 set(OUTPUT_NAME "Hively")
 
 # Output to public/hively/
-set(OUTPUT_DIR "${CMAKE_SOURCE_DIR}/../public/hively")
+set(OUTPUT_DIR "${CMAKE_SOURCE_DIR}/../../../public/hively")
 file(MAKE_DIRECTORY ${OUTPUT_DIR})
 
 add_executable(${OUTPUT_NAME} ${SOURCES})

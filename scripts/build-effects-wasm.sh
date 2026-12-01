@@ -43,6 +43,7 @@ if [[ "$1" == "--list" ]]; then
   echo "Effect WASM modules (${#EFFECTS[@]} total):"
   for e in "${EFFECTS[@]}"; do
     dir="${SCRIPT_DIR}/../${e}-wasm"
+    [[ -d "$dir" ]] || dir=$(ls -d "${SCRIPT_DIR}"/../wasm/*/"${e}-wasm" 2>/dev/null | head -1)
     if [[ -f "$dir/CMakeLists.txt" ]]; then
       printf "  %-35s ✓\n" "${e}-wasm"
     else

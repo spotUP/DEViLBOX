@@ -46,7 +46,7 @@ Untracked files:
 ### WASM Modules (src/ directories with -wasm suffix)
 Each format has its own WASM module compiled from reference C code via Emscripten:
 - Hardware replayers: `klystrack-wasm/`, `gearmulator-wasm/`, `uade-wasm/`
-- Tracker parsers: `hively-wasm/`, `fc-wasm/`, `jamcracker-wasm/`, `octamed-wasm/`, `musicline-wasm/`, etc.
+- Tracker parsers: `wasm/pc-trackers/hively-wasm/`, `fc-wasm/`, `jamcracker-wasm/`, `octamed-wasm/`, `musicline-wasm/`, etc.
 - Hardware UIs: `pt2-sampled-wasm/` (ProTracker 2 UI), `ft2-sampled-wasm/` (FastTracker 2 UI)
 - Effects: `buzzmachines/` WASM (Buzz effect units)
 - DSP: `assembly/` (AssemblyScript WASM for DEViLBOX DSP engine)

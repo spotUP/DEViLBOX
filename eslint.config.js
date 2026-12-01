@@ -6,7 +6,7 @@ import tseslint from 'typescript-eslint'
 import { defineConfig, globalIgnores } from 'eslint/config'
 
 export default defineConfig([
-  globalIgnores(['dist', 'Reference Code', '.serena', 'docs', 'juce-wasm', 'mame-wasm', 'furnace-wasm', 'spacey-delayer-wasm', 're-tape-echo-wasm']),
+  globalIgnores(['dist', 'Reference Code', '.serena', 'docs', 'wasm', 'juce-wasm', 'mame-wasm', 'furnace-wasm', 'spacey-delayer-wasm', 're-tape-echo-wasm']),
   {
     files: ['**/*.{ts,tsx}'],
     extends: [

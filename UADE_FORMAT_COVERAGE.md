@@ -34,7 +34,7 @@ These formats have complete WASM engines, parsers, exporters, and instrument edi
 
 | # | Format | WASM | Parser | Exporter | Inst Editor | Pattern View | Live Edit |
 |---|--------|------|--------|----------|-------------|--------------|-----------|
-| 1 | **HivelyTracker/AHX** | hively-wasm | ✅ HivelyParser | ✅ HivelyExporter | ✅ HivelyControls | ✅ Yes      | ✅ |
+| 1 | **HivelyTracker/AHX** | wasm/pc-trackers/hively-wasm | ✅ HivelyParser | ✅ HivelyExporter | ✅ HivelyControls | ✅ Yes      | ✅ |
 | 2 | **Future Composer 1.3** | fc-wasm | ✅ FCParser | ✅ FCExporter | ✅ FCControls | classic | ✅ |
 | 3 | **Future Composer 1.4** | fc-wasm | ✅ FCParser | ✅ FCExporter | ✅ FCControls | classic | ✅ |
 | 4 | **JamCracker Pro** | jamcracker-wasm | ✅ JamCrackerParser | ✅ JamCrackerExporter | ✅ JamCrackerControls | ✅ Yes      | ✅ |
@@ -64,8 +64,8 @@ These have native WASM playback but need exporters, instrument editors, or patte
 | 12 | **SIDMon 2.0** | sidmon-wasm | ✅ | ❌ | ✅ SidMonControls | exporter |
 | 13 | **Sonic Arranger** | sonic-arranger-wasm | ✅ | ❌ | ✅ SonicArrangerControls | exporter |
 | 14 | **Sonic Arranger PC** | sonic-arranger-wasm | ✅ | ❌ | ❌ | exporter, inst-editor |
-| 15 | **SoundMon 2.0** | soundmon-wasm | ✅ | ❌ | ✅ SoundMonControls | exporter |
-| 16 | **SoundMon 2.2** | soundmon-wasm | ✅ | ❌ | ✅ SoundMonControls | exporter |
+| 15 | **SoundMon 2.0** | wasm/amiga-replayers/soundmon-wasm | ✅ | ❌ | ✅ SoundMonControls | exporter |
+| 16 | **SoundMon 2.2** | wasm/amiga-replayers/soundmon-wasm | ✅ | ❌ | ✅ SoundMonControls | exporter |
 | 17 | **Soundtracker-IV** | pt2-replayer-wasm | ✅ | ❌ | ❌ | exporter, inst-editor |
 | 18 | **TFMX** | tfmx-wasm | ✅ | ❌ | ✅ TFMXControls | exporter |
 | 19 | **TFMX-7V** | tfmx-wasm | ❌ | ❌ | ❌ | parser, exporter, inst-editor |

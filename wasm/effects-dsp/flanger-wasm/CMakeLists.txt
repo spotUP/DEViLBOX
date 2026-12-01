@@ -6,7 +6,7 @@ add_executable(Flanger FlangerWASM.cpp)
 set_target_properties(Flanger PROPERTIES
   OUTPUT_NAME "Flanger"
   SUFFIX ".js"
-  RUNTIME_OUTPUT_DIRECTORY "${CMAKE_SOURCE_DIR}/../public/flanger"
+  RUNTIME_OUTPUT_DIRECTORY "${CMAKE_SOURCE_DIR}/../../../public/flanger"
 )
 
 target_link_options(Flanger PRIVATE
