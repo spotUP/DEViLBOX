@@ -127,6 +127,28 @@ export function exportFurnaceAyScrambleFile(target: AyScrambleTarget = 'arcade')
 
 export interface ZxBeeperTapResult { tap: Uint8Array; seconds: number; rows: number; warnings: string[] }
 
+/** ZX Spectrum QuadTone tape from the song's pattern data (songToQuadToneFrames), the same route as exportZxBeeperTapFile. */
+export async function exportZxQuadToneTapFile(title = 'devilbox', author = ''): Promise<{ tap: Uint8Array; seconds: number; records: number; warnings: string[] }> {
+  const song = liveTrackerSong();
+  const [{ songToQuadToneFrames, encodeQuadTone, quadToneSampleBits, QUADTONE_PLATFORM }, { fetchZxBeeperPlayer, buildZxBeeperTap }, { useFormatStore }] = await Promise.all([
+    import('./zx/zxQuadToneData'),
+    import('./zx/zxTap'),
+    import('@stores'),
+  ]);
+  const fmt = useFormatStore.getState();
+  const chipIndex = fmt.furnaceNative?.chipIds.indexOf(QUADTONE_PLATFORM) ?? -1;
+  if (chipIndex < 0) throw new Error('This song has no ZX Spectrum QuadTone beeper chip.');
+  const samples = song.furnaceSamples ?? fmt.furnaceSamples ?? [];
+  const warnings: string[] = [];
+  const chipFlags = fmt.furnaceNative?.chipFlags?.[chipIndex];
+  const frames = songToQuadToneFrames({ ...song, furnaceSamples: samples }, chipFlags, warnings);
+  if (!frames.length) throw new Error('The song has no notes.');
+  const player = await fetchZxBeeperPlayer('quadtone');
+  const data = encodeQuadTone({ chipFlags, frames, samples: samples.map(quadToneSampleBits) }, player.loadAddress + player.dataOffset);
+  const tap = buildZxBeeperTap(player, data.drums, data.banks, title, author);
+  return { tap, seconds: data.seconds, records: data.records, warnings: [...new Set([...warnings, ...data.warnings])] };
+}
+
 /** ZX Spectrum 128K beeper .tap from the live song's pattern data: 6 voices, 17xx sample drums, stream in the 128K banks. */
 export async function exportZxBeeperTapFile(title = 'devilbox', author = ''): Promise<ZxBeeperTapResult> {
   const song = liveTrackerSong();

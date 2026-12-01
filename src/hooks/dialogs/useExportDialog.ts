@@ -567,8 +567,8 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
   ) => {
     setZxQuadToneBusy(true);
     try {
-      const { recordZxQuadToneTap } = await import('@lib/export/zx/zxQuadToneCapture');
-      const r = await recordZxQuadToneTap(metadata.name || 'song', metadata.author && metadata.author !== 'Unknown' ? metadata.author : '');
+      const { exportZxQuadToneTapFile } = await import('@lib/export/moduleExportService');
+      const r = await exportZxQuadToneTapFile(metadata.name || 'song', metadata.author && metadata.author !== 'Unknown' ? metadata.author : '');
       setZxQuadToneReport({ warnings: r.warnings, seconds: r.seconds });
       downloadFn(new Blob([r.tap as BlobPart], { type: 'application/octet-stream' }), `${metadata.name || 'song'}.tap`);
       notify.success(`ZX Spectrum QuadTone tape exported (${r.records} records, ${Math.round(r.seconds)} s, ${r.tap.byteLength} bytes).`);

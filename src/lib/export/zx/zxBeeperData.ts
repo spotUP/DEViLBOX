@@ -87,7 +87,8 @@ function drumBits(s: FurnaceModuleSample): Uint8Array {
 }
 
 interface MacroSeq { seq: number[]; had: boolean[]; mode: number }
-interface Chan {
+/** Channel state of the shared Furnace tick walker (walkFurnaceTicks). */
+export interface WalkChan {
   note: number; // file note of the sounding note, -1 = off
   ins: number; tk: number;
   cur: number; // linear pitch (note << 7 plus portamento), without arp / E5 / pitch macro
@@ -95,23 +96,39 @@ interface Chan {
   target: number; // 03 target, -1 = none
   fine: number; // E5xx
   pitch2: number; // pitch macro
-  duty: number; on: boolean;
+  duty: number;
+  on: boolean; // note-on sets it, the volume macro clears it at 0 (zxbeeper outVol = vol & 1 * MIN(1, macro))
+  volMacro: number; // volume macro value in effect since the note-on, -1 = none
+  vol: number; // volume column
   arpFx: [number, number] | null;
+  lin: number; // this tick's linear pitch with arp / E5 / pitch macro, file note << 7 scale; valid while note >= 0
+  hit: boolean; // this tick is the note-on tick
 }
 
 export type BeeperSong = FurnaceModuleSong & { furnaceSamples?: FurnaceModuleSample[] };
 
-export function songToBeeperRows(song: BeeperSong): BeeperData {
-  const warnings: string[] = [];
+export interface WalkOptions {
+  channels: number; duty: number; vol: number;
+  /** Player name for the warnings ("beeper player"). */
+  player: string;
+  /** Chip-specific effect; return true when handled. */
+  fx?: (ch: number, type: number, val: number) => boolean;
+}
+
+/**
+ * Walks the order list once like Furnace's playback (rows, speed / tempo, break / jump) and simulates each tick's
+ * channel state: volume / arp / duty / pitch macros, 12xx duty, 00xy arpeggio, 01/02/03 portamento, E5xx, note-offs.
+ * Shared by the ZX beeper and QuadTone exports; onTick gets the channels after the tick's macro step.
+ */
+export function walkFurnaceTicks(song: BeeperSong, opt: WalkOptions, onTick: (chans: readonly WalkChan[], hz: number) => void, warnings: string[]): void {
   const insIndex = new Map(song.instruments.map((i, n) => [i.id, n] as const));
   const dropped = new Set<string>();
-  const startHz = song.hz ?? song.initialBPM * 2 / 5;
   const slideSpeed = 4; // compat flag pitchSlideSpeed, written as 4 by FurnaceModuleExporter
-  let hz = startHz;
+  let hz = song.hz ?? song.initialBPM * 2 / 5;
   let speeds = [song.initialSpeed, song.speed2 ?? song.initialSpeed];
   let speedPhase = 0;
-  const chans: Chan[] = Array.from({ length: FURNACE_CHANNELS }, () => ({
-    note: -1, ins: -1, tk: 0, cur: 0, slide: 0, target: -1, fine: 0, pitch2: 0, duty: FURNACE_DEFAULT_DUTY, on: false, arpFx: null,
+  const chans: WalkChan[] = Array.from({ length: opt.channels }, () => ({
+    note: -1, ins: -1, tk: 0, cur: 0, slide: 0, target: -1, fine: 0, pitch2: 0, duty: opt.duty, on: false, volMacro: -1, vol: opt.vol, arpFx: null, lin: 0, hit: false,
   }));
   const macroCache = new Map<string, MacroSeq | null>();
   /** Macro `code` of instrument `ins` unrolled over 512 ticks (vol 0, arp 1, duty 2, pitch 4). */
@@ -127,6 +144,92 @@ export function songToBeeperRows(song: BeeperSong): BeeperData {
     return macroCache.get(key) ?? null;
   };
 
+  /** One Furnace tick: macros (zxbeeper.cpp:80-121, zxbeeperquadtone.cpp:101-142), portamento. */
+  const tick = () => {
+    for (const c of chans) {
+      c.hit = false;
+      if (c.note < 0) continue;
+      const t = c.tk++;
+      c.hit = t === 0;
+      const vol = macroOf(c.ins, 0);
+      if (vol && vol.had[t]) { c.volMacro = vol.seq[t]; c.on = vol.seq[t] > 0; }
+      const dm = macroOf(c.ins, 2);
+      if (dm && dm.had[t]) c.duty = dm.seq[t] & 255;
+      const pm = macroOf(c.ins, 4);
+      if (pm && pm.had[t]) c.pitch2 = pm.mode ? Math.max(-65535, Math.min(65535, c.pitch2 + pm.seq[t])) : pm.seq[t];
+      if (t > 0 && c.slide !== 0) {
+        if (c.target >= 0) {
+          c.cur += Math.sign(c.target - c.cur) * Math.min(Math.abs(c.target - c.cur), c.slide);
+          if (c.cur === c.target) { c.target = -1; c.slide = 0; }
+        } else c.cur += c.slide;
+      }
+      const am = macroOf(c.ins, 1);
+      let semis = 0;
+      if (am) semis += arpNote(c.note, am.seq[t]) - c.note;
+      if (c.arpFx) semis += [0, c.arpFx[0], c.arpFx[1]][t % 3];
+      c.lin = c.cur + semis * LINEAR_SEMITONE + c.fine + c.pitch2;
+    }
+    onTick(chans, hz);
+  };
+
+  let order = 0;
+  let guard = 0;
+  while (order < song.songPositions.length && guard++ < 4096) {
+    const pat = song.patterns[song.songPositions[order]];
+    if (!pat) break;
+    let jump = -1;
+    let breakRow = -1;
+    for (let r = 0; r < pat.length; r++) {
+      pat.channels.forEach((chan, ch) => {
+        const cell = chan.rows[r];
+        if (!cell) return;
+        const fc = cellToFile(cell, insIndex, `Pattern ${song.songPositions[order]} channel ${ch + 1} row ${r}`, [], effectNotationOf(chan.channelMeta), []);
+        if (ch >= opt.channels) {
+          if (fc.note >= 0) dropped.add(`channel ${ch + 1} notes`);
+          return;
+        }
+        const c = chans[ch];
+        const tonePorta = fc.fx.some((f) => f.type === 3 && f.val > 0) && c.note >= 0 && fc.note >= 0 && fc.note < FILE_NOTE_OFF;
+        if (fc.ins >= 0) c.ins = fc.ins;
+        if (fc.vol >= 0) c.vol = fc.vol;
+        if (fc.note >= FILE_NOTE_OFF) c.note = -1;
+        else if (fc.note >= 0 && tonePorta) c.target = fc.note * LINEAR_SEMITONE;
+        else if (fc.note >= 0) {
+          // Note on: macros restart; the channel sounds unless a volume macro says otherwise.
+          Object.assign(c, { note: fc.note, tk: 0, cur: fc.note * LINEAR_SEMITONE, pitch2: 0, on: true, volMacro: -1, target: -1, slide: 0 });
+        }
+        let rowArp = false;
+        for (const { type, val } of fc.fx) {
+          if (type < 0) continue;
+          if (type === 0) { c.arpFx = val ? [val >> 4, val & 15] : null; rowArp = true; continue; }
+          if (type === 0x12) c.duty = val;
+          else if (type === 0x01) { c.slide = val * slideSpeed; c.target = -1; }
+          else if (type === 0x02) { c.slide = -val * slideSpeed; c.target = -1; }
+          else if (type === 0x03) { if (val === 0) { c.slide = 0; c.target = -1; } else c.slide = val * slideSpeed; }
+          else if (type === 0xe5) c.fine = val - 0x80;
+          else if (type === 0x0f && val > 0) speeds = [val, val];
+          else if (type === 0xf0 && val > 0) hz = val * 2 / 5;
+          else if (type === 0x0b) jump = val;
+          else if (type === 0x0d) breakRow = r;
+          else if (!opt.fx?.(ch, type, val)) dropped.add(`effect ${type.toString(16).toUpperCase().padStart(2, '0')}xx`);
+        }
+        if (c.target >= 0 && c.slide === 0) c.target = -1;
+        if (!rowArp && effectNotationOf(chan.channelMeta) === 'tracker') c.arpFx = null; // tracker 00xy lasts one row
+      });
+      const ticks = speeds[speedPhase++ & 1];
+      for (let t = 0; t < ticks; t++) tick();
+      if (jump >= 0 || breakRow >= 0) break;
+    }
+    if (jump >= 0) {
+      if (jump <= order) { if (jump !== 0) warnings.push(`The song loops back to order ${jump}; the ${opt.player} loops to the start`); break; }
+      order = jump;
+    } else order++;
+  }
+  if (dropped.size) warnings.push(`Dropped, the ${opt.player} cannot play: ${[...dropped].join(', ')}`);
+}
+
+export function songToBeeperRows(song: BeeperSong): BeeperData {
+  const warnings: string[] = [];
   // Drum samples: packed 1-bit data, one blob, offsets per Furnace sample index.
   const samples = song.furnaceSamples ?? [];
   const drumAt = new Map<number, { offset: number; bytes: number }>();
@@ -148,34 +251,10 @@ export function songToBeeperRows(song: BeeperSong): BeeperData {
   let targetT = 0; // exact song time in T-states; each record is sized to the difference, so the tempo never drifts
   let doneT = 0;
 
-  /** One Furnace tick: macros (zxbeeper.cpp:80-121), portamento, channel k -> voice k. */
-  const tick = () => {
+  /** Channel k -> voice k. */
+  const tick = (chans: readonly WalkChan[], hz: number) => {
     chans.forEach((c, v) => {
-      let hzOut = 0;
-      if (c.note >= 0) {
-        const t = c.tk++;
-        const vol = macroOf(c.ins, 0);
-        // outVol = (vol & 1) * MIN(1, macro value) (zxbeeper.cpp:94): any value above 0 sounds, not only odd ones.
-        if (vol && vol.had[t]) c.on = vol.seq[t] > 0;
-        const dm = macroOf(c.ins, 2);
-        if (dm && dm.had[t]) c.duty = dm.seq[t] & 255;
-        const pm = macroOf(c.ins, 4);
-        if (pm && pm.had[t]) c.pitch2 = pm.mode ? Math.max(-65535, Math.min(65535, c.pitch2 + pm.seq[t])) : pm.seq[t];
-        if (t > 0 && c.slide !== 0) {
-          if (c.target >= 0) {
-            c.cur += Math.sign(c.target - c.cur) * Math.min(Math.abs(c.target - c.cur), c.slide);
-            if (c.cur === c.target) { c.target = -1; c.slide = 0; }
-          } else c.cur += c.slide;
-        }
-        if (c.on) {
-          const am = macroOf(c.ins, 1);
-          let semis = c.cur / LINEAR_SEMITONE;
-          if (am) semis += arpNote(c.note, am.seq[t]) - c.note;
-          if (c.arpFx) semis += [0, c.arpFx[0], c.arpFx[1]][t % 3];
-          semis += (c.fine + c.pitch2) / LINEAR_SEMITONE;
-          hzOut = 440 * Math.pow(2, (semis - 60 - 57) / 12);
-        }
-      }
+      const hzOut = c.note >= 0 && c.on ? 440 * Math.pow(2, (c.lin / LINEAR_SEMITONE - 60 - 57) / 12) : 0;
       // A silent voice keeps its frequency (no phase jump) and gets duty 0, so its wraps add nothing.
       if (hzOut > 0) { freq[v] = hzToWord(hzOut, warnings); duty[v] = beeperDutyUnits(c.duty); } else duty[v] = 0;
     });
@@ -204,62 +283,12 @@ export function songToBeeperRows(song: BeeperSong): BeeperData {
     rows.push({ freq: [...freq], duty: [...duty], iters, drum: piece, end: targetT / BEEPER_CLOCK });
   };
 
-  let order = 0;
-  let guard = 0;
-  while (order < song.songPositions.length && guard++ < 4096) {
-    const pat = song.patterns[song.songPositions[order]];
-    if (!pat) break;
-    let jump = -1;
-    let breakRow = -1;
-    for (let r = 0; r < pat.length; r++) {
-      pat.channels.forEach((chan, ch) => {
-        const cell = chan.rows[r];
-        if (!cell) return;
-        const fc = cellToFile(cell, insIndex, `Pattern ${song.songPositions[order]} channel ${ch + 1} row ${r}`, [], effectNotationOf(chan.channelMeta), []);
-        if (ch >= FURNACE_CHANNELS) {
-          if (fc.note >= 0) dropped.add(`channel ${ch + 1} notes`);
-          return;
-        }
-        const c = chans[ch];
-        const tonePorta = fc.fx.some((f) => f.type === 3 && f.val > 0) && c.note >= 0 && fc.note >= 0 && fc.note < FILE_NOTE_OFF;
-        if (fc.ins >= 0) c.ins = fc.ins;
-        if (fc.note >= FILE_NOTE_OFF) c.note = -1;
-        else if (fc.note >= 0 && tonePorta) c.target = fc.note * LINEAR_SEMITONE;
-        else if (fc.note >= 0) {
-          // Note on: macros restart; the channel sounds unless a volume macro says otherwise (outVol = vol & 1, vol = 1).
-          Object.assign(c, { note: fc.note, tk: 0, cur: fc.note * LINEAR_SEMITONE, pitch2: 0, on: true, target: -1, slide: 0 });
-        }
-        let rowArp = false;
-        for (const { type, val } of fc.fx) {
-          if (type < 0) continue;
-          if (type === 0) { c.arpFx = val ? [val >> 4, val & 15] : null; rowArp = true; continue; }
-          if (type === 0x12) c.duty = val;
-          else if (type === 0x01) { c.slide = val * slideSpeed; c.target = -1; }
-          else if (type === 0x02) { c.slide = -val * slideSpeed; c.target = -1; }
-          else if (type === 0x03) { if (val === 0) { c.slide = 0; c.target = -1; } else c.slide = val * slideSpeed; }
-          else if (type === 0xe5) c.fine = val - 0x80;
-          else if (type === 0x0f && val > 0) speeds = [val, val];
-          else if (type === 0xf0 && val > 0) hz = val * 2 / 5;
-          else if (type === 0x0b) jump = val;
-          else if (type === 0x0d) breakRow = r;
-          else if (type === 0x17) {
-            // zxbeeper.cpp:212-218: 17xx starts sample xx from its start; a value past the last sample stops the drum.
-            if (val < samples.length && samples[val].data.length > 0) { drum = { ...drumOf(val), pos: 0 }; drumHits++; } else drum = null;
-          } else dropped.add(`effect ${type.toString(16).toUpperCase().padStart(2, '0')}xx`);
-        }
-        if (c.target >= 0 && c.slide === 0) c.target = -1;
-        if (!rowArp && effectNotationOf(chan.channelMeta) === 'tracker') c.arpFx = null; // tracker 00xy lasts one row
-      });
-      const ticks = speeds[speedPhase++ & 1];
-      for (let t = 0; t < ticks; t++) tick();
-      if (jump >= 0 || breakRow >= 0) break;
-    }
-    if (jump >= 0) {
-      if (jump <= order) { if (jump !== 0) warnings.push(`The song loops back to order ${jump}; the beeper player loops to the start`); break; }
-      order = jump;
-    } else order++;
-  }
-  if (dropped.size) warnings.push(`Dropped, the beeper player cannot play: ${[...dropped].join(', ')}`);
+  walkFurnaceTicks(song, { channels: FURNACE_CHANNELS, duty: FURNACE_DEFAULT_DUTY, vol: 1, player: 'beeper player', fx: (_ch, type, val) => {
+    if (type !== 0x17) return false;
+    // zxbeeper.cpp:212-218: 17xx starts sample xx from its start; a value past the last sample stops the drum.
+    if (val < samples.length && samples[val].data.length > 0) { drum = { ...drumOf(val), pos: 0 }; drumHits++; } else drum = null;
+    return true;
+  } }, tick, warnings);
   if (rows.length === 0) throw new Error('The song has no notes.');
   // The phases advance only inside the tone loop; the record gaps (screen slice included) would flatten every note.
   // Scale all frequency words by tone time / loop time so the average pitch is exact. Drum time is excluded: no tone sounds then.

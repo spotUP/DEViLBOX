@@ -1,16 +1,17 @@
 /**
- * ZX Spectrum 128K song data for public/zx/quadtone.bin (QuadTone player, see quadtone.asm): a per-tick capture
+ * ZX Spectrum 128K song data for public/zx/quadtone.bin (QuadTone player, see quadtone.asm): per-tick register frames
  * of Furnace's ZX Spectrum Beeper (QuadTone engine) register pool -> a record stream spread over the 128K banks,
  * plus the drum hits pre-rendered as 1-bit data stored after the player code.
  *
- * Source of the capture: tools/furnace-audit/render-devilbox.ts --regpool (the Furnace WASM engine itself, so no
- * Furnace logic is re-implemented here). Each frame holds the 17 register bytes, the drum sample and its bit
- * position in effect for one tick, and the tick rate.
+ * Source of the frames: songToQuadToneFrames, built from the song's pattern data (notes, instruments, macros, effects)
+ * through walkFurnaceTicks, the walker the ZX beeper export shares. Each frame holds the 17 register bytes, the drum
+ * sample and its bit position in effect for one tick, and the tick rate.
  * Timing: every record is placed on the Z80 T-state timeline so each tick ends where Furnace's tick ends (no drift).
  * The tone loop stops while a record is read, so frequencies are raised by the measured share of that time.
  */
 
 import { parseChipFlags } from '@/lib/furnace/snesDsp';
+import { walkFurnaceTicks, type BeeperSong } from './zxBeeperData';
 
 /** Must match quadtone.asm and the 128K CPU clock; the test checks public/zx/quadtone.json. */
 export const QUADTONE_CLOCK = 3546900;
@@ -240,4 +241,91 @@ export function encodeQuadTone(cap: QuadToneCapture, drumAddress: number): QuadT
     banks, drums, records: recs.length, seconds: target / QUADTONE_CLOCK, drumHits: hits, pauseFactor,
     maxTickErrorT: Math.round(maxErr), warnings: [...new Set(warnings)],
   };
+}
+
+/**
+ * Furnace DivPitchTable (pitchtable.cpp) as QuadTone uses it: freq mode for the tone voices
+ * (divider 2048 * 320, max 0x8000), period mode for the drum bit rate (divider 16 * 13 * rate / 8372, max 258).
+ * Returns get(offset): offset is a linear pitch in 1/128 semitone, dispatch note << 7.
+ */
+function pitchTable(tuning: number, clock: number, divider: number, max: number, period: boolean): (off: number) => number {
+  const at = (n: number) => period
+    ? Math.round(clock / (tuning * 0.0625 * Math.pow(2, (n + 3) / 12)) / divider)
+    : Math.round(tuning * Math.pow(2, (n + 3) / 12) * divider / clock);
+  let shift = period ? 0 : 14;
+  const nbase = () => (shift - (period ? 4 : 5)) * 12;
+  if (period) while (at(nbase()) > max && shift < 31) shift++;
+  else while (at(nbase()) > max && shift > 0) shift--;
+  const pitch = Array.from({ length: 13 }, (_, i) => at(i + nbase()));
+  return (off) => {
+    const coarse = Math.max(0, off >> 7);
+    const fine = off & 127;
+    const idx = coarse % 12;
+    const oct = period ? Math.floor(coarse / 12) - shift : shift - Math.floor(coarse / 12);
+    if (oct < 0) return max;
+    let root = pitch[idx];
+    let diff = pitch[idx + 1] - pitch[idx];
+    if (oct > 0) {
+      root = (root >> oct) + ((root >> (oct - 1)) & 1);
+      diff = (diff >> oct) + ((diff >> (oct - 1)) & 1);
+    }
+    return root + ((diff * fine) >> 7);
+  };
+}
+
+/**
+ * The song's pattern data as QuadTone register frames, one per Furnace tick (zxbeeperquadtone.cpp tick()):
+ * voices 0-3 = channels 1-4 (freq word, duty ^ 0xff, volume 31 / 7 / 0), register 16 = channel 5's drum rate.
+ * Built by walkFurnaceTicks from notes, instruments, macros and effects; no audio engine runs.
+ */
+export function songToQuadToneFrames(song: BeeperSong, chipFlags?: string, warnings: string[] = []): QuadToneFrame[] {
+  const clock = QUADTONE_FURNACE_CLOCK[Number(parseChipFlags(chipFlags ?? '').get('clockSel') ?? 0) === 1 ? 1 : 0];
+  const tuning = song.tuning ?? 440;
+  const tone = pitchTable(tuning, clock, 2048 * 320, 0x8000, false);
+  const samples = song.furnaceSamples ?? [];
+  const drumTables = new Map<number, (off: number) => number>();
+  const drumTable = (i: number) => {
+    if (!drumTables.has(i)) drumTables.set(i, pitchTable(tuning, clock, 16 * 13 * ((samples[i]?.rate || 8372) / 8372), 258, true));
+    return drumTables.get(i)!;
+  };
+  const freq = [0, 0, 0, 0];
+  const frames: QuadToneFrame[] = [];
+  let sample = -1;
+  let pos = 0;
+  let drumFreq = 3;
+  let bits = 0;
+  walkFurnaceTicks(song, { channels: 5, duty: 128, vol: 2, player: 'QuadTone player' }, (chans, hz) => {
+    const regs = new Array<number>(17).fill(0);
+    for (let v = 0; v < 4; v++) {
+      const c = chans[v];
+      if (c.note >= 0) freq[v] = Math.max(0, Math.min(32768, tone(c.lin - 60 * 128)));
+      const outVol = c.volMacro >= 0 ? Math.floor(Math.min(c.vol, 2) * Math.min(c.volMacro, 2) / 2) : c.vol;
+      regs[4 * v] = freq[v] & 255;
+      regs[4 * v + 1] = (freq[v] >> 8) & 255;
+      regs[4 * v + 2] = (c.duty ^ 0xff) & 255;
+      regs[4 * v + 3] = c.note < 0 ? 0 : outVol >= 2 ? 31 : outVol >= 1 ? 7 : 0;
+    }
+    const d = chans[4];
+    if (d.note < 0) sample = -1;
+    else if (d.hit) {
+      const am = song.instruments[d.ins]?.furnace?.amiga;
+      const n = d.note - 60;
+      const e = am?.useNoteMap ? am.noteMap?.[n] : undefined;
+      const mapped = e && ('map' in e ? { map: e.map, freq: e.freq } : { map: e.sample, freq: e.frequency });
+      sample = mapped ? mapped.map : am?.initSample ?? -1;
+      if (sample >= 0 && sample < samples.length) {
+        drumFreq = drumTable(sample)(mapped ? mapped.freq << 7 : n << 7);
+        bits = quadToneSampleBits(samples[sample]).length;
+        pos = 0;
+      } else sample = -1;
+    }
+    drumFreq = Math.max(3, Math.min(258, drumFreq));
+    regs[16] = (drumFreq - 2) & 255;
+    frames.push({ regs, sample, pos: Math.floor(pos), hz });
+    if (sample >= 0) {
+      pos += clock / (drumFreq * 13) / hz;
+      if (pos >= bits) sample = -1;
+    }
+  }, warnings);
+  return frames;
 }

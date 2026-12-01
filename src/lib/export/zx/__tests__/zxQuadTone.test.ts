@@ -4,7 +4,13 @@
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
+import { DEFAULT_FURNACE } from '@/types/instrument/defaults';
+import { parseFurnaceFile } from '@/lib/import/parsers/FurnaceToSong';
+import { EMPTY_CELL } from '@/types/tracker';
+import type { Pattern, ChannelData } from '@/types/tracker';
+import type { InstrumentConfig, FurnaceConfig } from '@/types/instrument';
 import {
+  songToQuadToneFrames,
   encodeQuadTone, quadToneVoiceMode, renderQuadToneDrum,
   quadToneFramesFromBatches, quadToneSampleBits, QUADTONE_PLATFORM,
   QUADTONE_CLOCK, QUADTONE_ITER_T, QUADTONE_DRUM_BYTE_T, type QuadToneFrame,
@@ -95,4 +101,55 @@ describe('QuadTone capture decoding', () => {
     expect(quadToneSampleBits({ data: [0x4000, -0x4000], depth: 16 })).toEqual([1, 0]);
     expect(quadToneSampleBits({ data: [0b101], depth: 0, samples: 3 })).toEqual([1, 0, 1]);
   });
+});
+
+describe('QuadTone from pattern data', () => {
+  const ROWS = 16;
+  const channel = (i: number): ChannelData => ({
+    id: `c${i}`, name: `Ch ${i + 1}`, rows: Array.from({ length: ROWS }, () => ({ ...EMPTY_CELL })),
+    muted: false, solo: false, collapsed: false, volume: 100, pan: 0, instrumentId: null, color: null,
+  });
+  function song() {
+    const p: Pattern = { id: 'p0', name: 'p0', length: ROWS, channels: [0, 1, 2, 3, 4].map(channel) };
+    p.channels[0].rows[0] = { ...EMPTY_CELL, note: 58, instrument: 1 }; // A-4
+    p.channels[0].rows[4] = { ...EMPTY_CELL, effTyp: 0x12, eff: 0x40 };
+    p.channels[0].rows[8] = { ...EMPTY_CELL, note: 97 }; // note off
+    const furnace = { ...DEFAULT_FURNACE, chipType: 0xca } as FurnaceConfig;
+    const inst = { id: 1, name: 'Beep', type: 'synth', synthType: 'FurnaceZXBEEPER', furnace } as unknown as InstrumentConfig;
+    return { name: 'qt', patterns: [p], instruments: [inst], songPositions: [0], initialSpeed: 6, initialBPM: 125, hz: 50 };
+  }
+
+  it('turns notes, 12xx duty and note-off into register frames and QuadTone records', () => {
+    const frames = songToQuadToneFrames(song() as unknown as Parameters<typeof songToQuadToneFrames>[0]);
+    expect(frames).toHaveLength(ROWS * 6);
+    const f0 = frames[0].regs;
+    // A-4 = 440 Hz: freq word = 440 * 2048 * 320 / 3579545 (Furnace DivPitchTable freq mode).
+    expect(Math.abs((f0[0] | (f0[1] << 8)) - 440 * 2048 * 320 / 3579545)).toBeLessThan(1);
+    expect(f0.slice(2, 4)).toEqual([127, 31]); // duty 128 ^ 0xff, volume 2 -> 31
+    expect(f0[7]).toBe(0); // voice 1 silent
+    expect(frames[4 * 6].regs[2]).toBe(0x40 ^ 0xff); // 12 40 on row 4
+    expect(frames[8 * 6].regs[3]).toBe(0); // note off
+    const data = encodeQuadTone({ frames, samples: [] }, 0x8000);
+    expect(data.records).toBeGreaterThan(0);
+    expect(data.banks[0].length).toBeGreaterThan(0);
+    expect(data.seconds).toBeCloseTo(ROWS * 6 / 50, 1);
+  });
+
+  it('QuadTone Coverage Test.fur: whole song as register frames and 128K records', async () => {
+    const buf = readFileSync('public/data/songs/furnace/misc/QuadTone Coverage Test.fur');
+    const s = await parseFurnaceFile(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.length), 'x.fur');
+    const warnings: string[] = [];
+    const frames = songToQuadToneFrames(s as never, undefined, warnings);
+    const sounding = [0, 1, 2, 3].map((v) => frames.filter((f) => f.regs[4 * v + 3] > 0).length);
+    const drumFrames = frames.filter((f) => f.sample >= 0).length;
+    console.log('QTSTATS', JSON.stringify({ frames: frames.length, sounding, drumFrames, warnings }));
+    expect(frames.length).toBeGreaterThan(500);
+    // Every tone voice carries notes in the coverage song.
+    sounding.forEach((n) => expect(n).toBeGreaterThan(0));
+    const samples = (s as { furnaceSamples?: Parameters<typeof quadToneSampleBits>[0][] }).furnaceSamples ?? [];
+    const data = encodeQuadTone({ frames, samples: samples.map(quadToneSampleBits) }, 0x8000);
+    console.log('QTDATA', JSON.stringify({ records: data.records, seconds: data.seconds, banks: data.banks.length, drums: data.drums.length, maxErr: data.maxTickErrorT }));
+    expect(data.records).toBeGreaterThan(100);
+    expect(data.seconds).toBeCloseTo(frames.reduce((t, f) => t + 1 / f.hz, 0), 1);
+  }, 30000);
 });
