@@ -1144,6 +1144,119 @@ export interface FurnaceModule {
 }
 
 /**
+ * Compat flags a Furnace song of `version` starts with before its own flag
+ * blocks are read: DivCompatFlags::setDefaults() (song.cpp:1126), then the
+ * version-related defaults loadFur applies to every file (fur.cpp:664-803).
+ * A flag stored in the file overrides these only from the version that
+ * introduced it, so an older file keeps the value set here.
+ */
+export function furnaceCompatFlagDefaults(version: number): Record<string, unknown> {
+  const f: Record<string, unknown> = {
+    limitSlides: false,
+    linearPitch: 1,
+    pitchSlideSpeed: 4,
+    loopModality: 2,
+    delayBehavior: 2,
+    jumpTreatment: 0,
+    properNoiseLayout: true,
+    waveDutyIsVol: false,
+    resetMacroOnPorta: false,
+    legacyVolumeSlides: false,
+    compatibleArpeggio: false,
+    noteOffResetsSlides: true,
+    targetResetsSlides: true,
+    arpNonPorta: false,
+    algMacroBehavior: false,
+    brokenShortcutSlides: false,
+    ignoreDuplicateSlides: false,
+    stopPortaOnNoteOff: false,
+    continuousVibrato: false,
+    brokenDACMode: false,
+    oneTickCut: false,
+    newInsTriggersInPorta: true,
+    arp0Reset: true,
+    brokenSpeedSel: false,
+    noSlidesOnFirstTick: false,
+    rowResetsArpPos: false,
+    ignoreJumpAtEnd: false,
+    buggyPortaAfterSlide: false,
+    gbInsAffectsEnvelope: true,
+    sharedExtStat: true,
+    ignoreDACModeOutsideIntendedChannel: false,
+    e1e2AlsoTakePriority: false,
+    newSegaPCM: true,
+    fbPortaPause: false,
+    snDutyReset: false,
+    pitchMacroIsLinear: true,
+    oldOctaveBoundary: false,
+    noOPN2Vol: false,
+    newVolumeScaling: true,
+    volMacroLinger: true,
+    brokenOutVol: false,
+    brokenOutVol2: false,
+    e1e2StopOnSameNote: false,
+    brokenPortaArp: false,
+    snNoLowPeriods: false,
+    disableSampleMacro: false,
+    oldArpStrategy: false,
+    brokenPortaLegato: false,
+    brokenFMOff: false,
+    preNoteNoEffect: false,
+    oldDPCM: false,
+    resetArpPhaseOnNewNote: false,
+    ceilVolumeScaling: false,
+    oldAlwaysSetVolume: false,
+    oldSampleOffset: false,
+    oldCenterRate: false,
+    noVolSlideReset: false,
+    arpSpeedGlobal: false,
+  };
+  if (version < 37) { f.limitSlides = true; f.linearPitch = 1; f.loopModality = 0; }
+  if (version < 43) { f.properNoiseLayout = false; f.waveDutyIsVol = false; }
+  if (version < 45) {
+    f.resetMacroOnPorta = true; f.legacyVolumeSlides = true; f.compatibleArpeggio = true;
+    f.noteOffResetsSlides = true; f.targetResetsSlides = true;
+  }
+  if (version < 46) { f.arpNonPorta = true; f.algMacroBehavior = true; }
+  if (version < 49) f.brokenShortcutSlides = true;
+  if (version < 50) f.ignoreDuplicateSlides = false;
+  if (version < 62) f.stopPortaOnNoteOff = true;
+  if (version < 64) f.brokenDACMode = false;
+  if (version < 65) f.oneTickCut = false;
+  if (version < 66) f.newInsTriggersInPorta = false;
+  if (version < 69) f.arp0Reset = false;
+  if (version < 71) { f.noSlidesOnFirstTick = false; f.rowResetsArpPos = false; f.ignoreJumpAtEnd = true; }
+  if (version < 72) { f.buggyPortaAfterSlide = true; f.gbInsAffectsEnvelope = false; }
+  if (version < 78) f.sharedExtStat = false;
+  if (version < 83) { f.ignoreDACModeOutsideIntendedChannel = true; f.e1e2AlsoTakePriority = false; }
+  if (version < 84) f.newSegaPCM = false;
+  if (version < 85) f.fbPortaPause = true;
+  if (version < 86) f.snDutyReset = true;
+  if (version < 90) f.pitchMacroIsLinear = false;
+  if (version < 97) { f.oldOctaveBoundary = true; f.noOPN2Vol = true; }
+  if (version < 99) { f.newVolumeScaling = false; f.volMacroLinger = false; f.brokenOutVol = true; }
+  if (version < 100) f.e1e2StopOnSameNote = false;
+  if (version < 101) f.brokenPortaArp = true;
+  if (version < 108) f.snNoLowPeriods = true;
+  if (version < 110) f.delayBehavior = 1;
+  if (version < 113) f.jumpTreatment = 1;
+  if (version < 117) f.disableSampleMacro = true;
+  if (version < 121) f.brokenOutVol2 = false;
+  if (version < 130) f.oldArpStrategy = true;
+  if (version < 138) f.brokenPortaLegato = true;
+  if (version < 155) f.brokenFMOff = true;
+  if (version < 168) f.preNoteNoEffect = true;
+  if (version < 183) f.oldDPCM = true;
+  if (version < 184) f.resetArpPhaseOnNewNote = false;
+  if (version < 188) f.ceilVolumeScaling = false;
+  if (version < 191) f.oldAlwaysSetVolume = true;
+  if (version < 200) f.oldSampleOffset = true;
+  if (version < 255) f.arpSpeedGlobal = true;
+  if (version < 256) f.oldCenterRate = true;
+  return f;
+}
+
+/**
  * Parse the main Furnace song file
  */
 export async function parseFurnaceSong(buffer: ArrayBuffer): Promise<FurnaceModule> {
@@ -1199,69 +1312,12 @@ export async function parseFurnaceSong(buffer: ArrayBuffer): Promise<FurnaceModu
     grooves: [],
   };
 
+  // Compat flags: DivCompatFlags defaults, then Furnace's version defaults.
+  // INF2's CFLG block and the INFO compat blocks override these where present.
+  module.compatFlags = furnaceCompatFlagDefaults(version);
+
   if (version >= 240) {
-    // New format (INF2) — set DivCompatFlags defaults (song.cpp:1111-1161)
-    // CFLG block overrides these if present; if absent, defaults are correct
-    module.compatFlags = {
-      limitSlides: false,
-      linearPitch: 1,
-      pitchSlideSpeed: 4,
-      loopModality: 2,
-      delayBehavior: 2,
-      jumpTreatment: 0,
-      properNoiseLayout: true,
-      waveDutyIsVol: false,
-      resetMacroOnPorta: false,
-      legacyVolumeSlides: false,
-      compatibleArpeggio: false,
-      noteOffResetsSlides: true,
-      targetResetsSlides: true,
-      arpNonPorta: false,
-      algMacroBehavior: false,
-      brokenShortcutSlides: false,
-      ignoreDuplicateSlides: false,
-      stopPortaOnNoteOff: false,
-      continuousVibrato: false,
-      brokenDACMode: false,
-      oneTickCut: false,
-      newInsTriggersInPorta: true,
-      arp0Reset: true,
-      brokenSpeedSel: false,
-      noSlidesOnFirstTick: false,
-      rowResetsArpPos: false,
-      ignoreJumpAtEnd: false,
-      buggyPortaAfterSlide: false,
-      gbInsAffectsEnvelope: true,
-      sharedExtStat: true,
-      ignoreDACModeOutsideIntendedChannel: false,
-      e1e2AlsoTakePriority: false,
-      newSegaPCM: true,
-      fbPortaPause: false,
-      snDutyReset: false,
-      pitchMacroIsLinear: true,
-      oldOctaveBoundary: false,
-      noOPN2Vol: false,
-      newVolumeScaling: true,
-      volMacroLinger: true,
-      brokenOutVol: false,
-      brokenOutVol2: false,
-      e1e2StopOnSameNote: false,
-      brokenPortaArp: false,
-      snNoLowPeriods: false,
-      disableSampleMacro: false,
-      oldArpStrategy: false,
-      brokenPortaLegato: false,
-      brokenFMOff: false,
-      preNoteNoEffect: false,
-      oldDPCM: false,
-      resetArpPhaseOnNewNote: false,
-      ceilVolumeScaling: false,
-      oldAlwaysSetVolume: false,
-      oldSampleOffset: false,
-      oldCenterRate: false,
-      noVolSlideReset: false,
-      arpSpeedGlobal: false,
-    };
+    // New format (INF2)
     // New format (INF2)
     await parseNewFormat(reader, module, version);
   } else {
@@ -1764,28 +1820,28 @@ async function parseOldFormat(
   // Compatibility flags block 0 (20 bytes)
   // Reference: fur.cpp:1258-1348
   // Always reads exactly 20 bytes for any version.
-  const compatFlags: Record<string, unknown> = {};
+  const compatFlags = module.compatFlags;
   if (version >= 37) {
     compatFlags.limitSlides = !!reader.readUint8();           // 0
     compatFlags.linearPitch = reader.readUint8();              // 1
     compatFlags.loopModality = reader.readUint8();             // 2
-    compatFlags.properNoiseLayout = version >= 43 ? !!reader.readUint8() : (reader.readUint8(), false);  // 3
-    compatFlags.waveDutyIsVol = version >= 43 ? !!reader.readUint8() : (reader.readUint8(), false);      // 4
-    compatFlags.resetMacroOnPorta = version >= 45 ? !!reader.readUint8() : (reader.readUint8(), false);  // 5
-    compatFlags.legacyVolumeSlides = version >= 45 ? !!reader.readUint8() : (reader.readUint8(), false); // 6
-    compatFlags.compatibleArpeggio = version >= 45 ? !!reader.readUint8() : (reader.readUint8(), false); // 7
-    compatFlags.noteOffResetsSlides = version >= 45 ? !!reader.readUint8() : (reader.readUint8(), false);// 8
-    compatFlags.targetResetsSlides = version >= 45 ? !!reader.readUint8() : (reader.readUint8(), false); // 9
-    compatFlags.arpNonPorta = version >= 47 ? !!reader.readUint8() : (reader.readUint8(), false);       // 10
-    compatFlags.algMacroBehavior = version >= 47 ? !!reader.readUint8() : (reader.readUint8(), false);  // 11
-    compatFlags.brokenShortcutSlides = version >= 49 ? !!reader.readUint8() : (reader.readUint8(), false);// 12
-    compatFlags.ignoreDuplicateSlides = version >= 50 ? !!reader.readUint8() : (reader.readUint8(), false);// 13
-    compatFlags.stopPortaOnNoteOff = version >= 62 ? !!reader.readUint8() : (reader.readUint8(), false); // 14
-    compatFlags.continuousVibrato = version >= 62 ? !!reader.readUint8() : (reader.readUint8(), false);  // 15
-    compatFlags.brokenDACMode = version >= 64 ? !!reader.readUint8() : (reader.readUint8(), false);     // 16
-    compatFlags.oneTickCut = version >= 65 ? !!reader.readUint8() : (reader.readUint8(), false);         // 17
-    compatFlags.newInsTriggersInPorta = version >= 66 ? !!reader.readUint8() : (reader.readUint8(), false);// 18
-    compatFlags.arp0Reset = version >= 69 ? !!reader.readUint8() : (reader.readUint8(), false);          // 19
+    compatFlags.properNoiseLayout = version >= 43 ? !!reader.readUint8() : (reader.readUint8(), compatFlags.properNoiseLayout);  // 3
+    compatFlags.waveDutyIsVol = version >= 43 ? !!reader.readUint8() : (reader.readUint8(), compatFlags.waveDutyIsVol);      // 4
+    compatFlags.resetMacroOnPorta = version >= 45 ? !!reader.readUint8() : (reader.readUint8(), compatFlags.resetMacroOnPorta);  // 5
+    compatFlags.legacyVolumeSlides = version >= 45 ? !!reader.readUint8() : (reader.readUint8(), compatFlags.legacyVolumeSlides); // 6
+    compatFlags.compatibleArpeggio = version >= 45 ? !!reader.readUint8() : (reader.readUint8(), compatFlags.compatibleArpeggio); // 7
+    compatFlags.noteOffResetsSlides = version >= 45 ? !!reader.readUint8() : (reader.readUint8(), compatFlags.noteOffResetsSlides);// 8
+    compatFlags.targetResetsSlides = version >= 45 ? !!reader.readUint8() : (reader.readUint8(), compatFlags.targetResetsSlides); // 9
+    compatFlags.arpNonPorta = version >= 47 ? !!reader.readUint8() : (reader.readUint8(), compatFlags.arpNonPorta);       // 10
+    compatFlags.algMacroBehavior = version >= 47 ? !!reader.readUint8() : (reader.readUint8(), compatFlags.algMacroBehavior);  // 11
+    compatFlags.brokenShortcutSlides = version >= 49 ? !!reader.readUint8() : (reader.readUint8(), compatFlags.brokenShortcutSlides);// 12
+    compatFlags.ignoreDuplicateSlides = version >= 50 ? !!reader.readUint8() : (reader.readUint8(), compatFlags.ignoreDuplicateSlides);// 13
+    compatFlags.stopPortaOnNoteOff = version >= 62 ? !!reader.readUint8() : (reader.readUint8(), compatFlags.stopPortaOnNoteOff); // 14
+    compatFlags.continuousVibrato = version >= 62 ? !!reader.readUint8() : (reader.readUint8(), compatFlags.continuousVibrato);  // 15
+    compatFlags.brokenDACMode = version >= 64 ? !!reader.readUint8() : (reader.readUint8(), compatFlags.brokenDACMode);     // 16
+    compatFlags.oneTickCut = version >= 65 ? !!reader.readUint8() : (reader.readUint8(), compatFlags.oneTickCut);         // 17
+    compatFlags.newInsTriggersInPorta = version >= 66 ? !!reader.readUint8() : (reader.readUint8(), compatFlags.newInsTriggersInPorta);// 18
+    compatFlags.arp0Reset = version >= 69 ? !!reader.readUint8() : (reader.readUint8(), compatFlags.arp0Reset);          // 19
   } else {
     reader.skip(20);
   }
@@ -1870,33 +1926,33 @@ async function parseOldFormat(
   // Reference: fur.cpp:1422-1542
   if (version >= 70) {
     compatFlags.brokenSpeedSel = !!reader.readUint8();                                                  // 0
-    compatFlags.noSlidesOnFirstTick = version >= 71 ? !!reader.readUint8() : (reader.readUint8(), false);// 1
-    compatFlags.rowResetsArpPos = version >= 71 ? !!reader.readUint8() : (reader.readUint8(), false);   // 2
-    compatFlags.ignoreJumpAtEnd = version >= 71 ? !!reader.readUint8() : (reader.readUint8(), false);   // 3
-    compatFlags.buggyPortaAfterSlide = version >= 72 ? !!reader.readUint8() : (reader.readUint8(), false);// 4
-    compatFlags.gbInsAffectsEnvelope = version >= 72 ? !!reader.readUint8() : (reader.readUint8(), false);// 5
-    compatFlags.sharedExtStat = version >= 78 ? !!reader.readUint8() : (reader.readUint8(), false);     // 6
-    compatFlags.ignoreDACModeOutsideIntendedChannel = version >= 83 ? !!reader.readUint8() : (reader.readUint8(), false);// 7
-    compatFlags.e1e2AlsoTakePriority = version >= 83 ? !!reader.readUint8() : (reader.readUint8(), false);// 8
-    compatFlags.newSegaPCM = version >= 84 ? !!reader.readUint8() : (reader.readUint8(), false);        // 9
-    compatFlags.fbPortaPause = version >= 85 ? !!reader.readUint8() : (reader.readUint8(), false);      // 10
-    compatFlags.snDutyReset = version >= 86 ? !!reader.readUint8() : (reader.readUint8(), false);       // 11
-    compatFlags.pitchMacroIsLinear = version >= 90 ? !!reader.readUint8() : (reader.readUint8(), false);// 12
-    compatFlags.pitchSlideSpeed = version >= 94 ? reader.readUint8() : (reader.readUint8(), 0);         // 13
-    compatFlags.oldOctaveBoundary = version >= 97 ? !!reader.readUint8() : (reader.readUint8(), false); // 14
-    compatFlags.noOPN2Vol = version >= 98 ? !!reader.readUint8() : (reader.readUint8(), false);         // 15
-    compatFlags.newVolumeScaling = version >= 99 ? !!reader.readUint8() : (reader.readUint8(), false);  // 16
-    compatFlags.volMacroLinger = version >= 99 ? !!reader.readUint8() : (reader.readUint8(), false);    // 17
-    compatFlags.brokenOutVol = version >= 99 ? !!reader.readUint8() : (reader.readUint8(), false);      // 18
-    compatFlags.e1e2StopOnSameNote = version >= 100 ? !!reader.readUint8() : (reader.readUint8(), false);// 19
-    compatFlags.brokenPortaArp = version >= 101 ? !!reader.readUint8() : (reader.readUint8(), false);   // 20
-    compatFlags.snNoLowPeriods = version >= 108 ? !!reader.readUint8() : (reader.readUint8(), false);   // 21
-    compatFlags.delayBehavior = version >= 110 ? reader.readUint8() : (reader.readUint8(), 0);          // 22
-    compatFlags.jumpTreatment = version >= 113 ? reader.readUint8() : (reader.readUint8(), 0);          // 23
+    compatFlags.noSlidesOnFirstTick = version >= 71 ? !!reader.readUint8() : (reader.readUint8(), compatFlags.noSlidesOnFirstTick);// 1
+    compatFlags.rowResetsArpPos = version >= 71 ? !!reader.readUint8() : (reader.readUint8(), compatFlags.rowResetsArpPos);   // 2
+    compatFlags.ignoreJumpAtEnd = version >= 71 ? !!reader.readUint8() : (reader.readUint8(), compatFlags.ignoreJumpAtEnd);   // 3
+    compatFlags.buggyPortaAfterSlide = version >= 72 ? !!reader.readUint8() : (reader.readUint8(), compatFlags.buggyPortaAfterSlide);// 4
+    compatFlags.gbInsAffectsEnvelope = version >= 72 ? !!reader.readUint8() : (reader.readUint8(), compatFlags.gbInsAffectsEnvelope);// 5
+    compatFlags.sharedExtStat = version >= 78 ? !!reader.readUint8() : (reader.readUint8(), compatFlags.sharedExtStat);     // 6
+    compatFlags.ignoreDACModeOutsideIntendedChannel = version >= 83 ? !!reader.readUint8() : (reader.readUint8(), compatFlags.ignoreDACModeOutsideIntendedChannel);// 7
+    compatFlags.e1e2AlsoTakePriority = version >= 83 ? !!reader.readUint8() : (reader.readUint8(), compatFlags.e1e2AlsoTakePriority);// 8
+    compatFlags.newSegaPCM = version >= 84 ? !!reader.readUint8() : (reader.readUint8(), compatFlags.newSegaPCM);        // 9
+    compatFlags.fbPortaPause = version >= 85 ? !!reader.readUint8() : (reader.readUint8(), compatFlags.fbPortaPause);      // 10
+    compatFlags.snDutyReset = version >= 86 ? !!reader.readUint8() : (reader.readUint8(), compatFlags.snDutyReset);       // 11
+    compatFlags.pitchMacroIsLinear = version >= 90 ? !!reader.readUint8() : (reader.readUint8(), compatFlags.pitchMacroIsLinear);// 12
+    compatFlags.pitchSlideSpeed = version >= 94 ? reader.readUint8() : (reader.readUint8(), compatFlags.pitchSlideSpeed);         // 13
+    compatFlags.oldOctaveBoundary = version >= 97 ? !!reader.readUint8() : (reader.readUint8(), compatFlags.oldOctaveBoundary); // 14
+    compatFlags.noOPN2Vol = version >= 98 ? !!reader.readUint8() : (reader.readUint8(), compatFlags.noOPN2Vol);         // 15
+    compatFlags.newVolumeScaling = version >= 99 ? !!reader.readUint8() : (reader.readUint8(), compatFlags.newVolumeScaling);  // 16
+    compatFlags.volMacroLinger = version >= 99 ? !!reader.readUint8() : (reader.readUint8(), compatFlags.volMacroLinger);    // 17
+    compatFlags.brokenOutVol = version >= 99 ? !!reader.readUint8() : (reader.readUint8(), compatFlags.brokenOutVol);      // 18
+    compatFlags.e1e2StopOnSameNote = version >= 100 ? !!reader.readUint8() : (reader.readUint8(), compatFlags.e1e2StopOnSameNote);// 19
+    compatFlags.brokenPortaArp = version >= 101 ? !!reader.readUint8() : (reader.readUint8(), compatFlags.brokenPortaArp);   // 20
+    compatFlags.snNoLowPeriods = version >= 108 ? !!reader.readUint8() : (reader.readUint8(), compatFlags.snNoLowPeriods);   // 21
+    compatFlags.delayBehavior = version >= 110 ? reader.readUint8() : (reader.readUint8(), compatFlags.delayBehavior);          // 22
+    compatFlags.jumpTreatment = version >= 113 ? reader.readUint8() : (reader.readUint8(), compatFlags.jumpTreatment);          // 23
     reader.readUint8(); // 24: autoSystem (NOT a compat flag, song-level field)
-    compatFlags.disableSampleMacro = version >= 117 ? !!reader.readUint8() : (reader.readUint8(), false);// 25
-    compatFlags.brokenOutVol2 = version >= 121 ? !!reader.readUint8() : (reader.readUint8(), false);    // 26
-    compatFlags.oldArpStrategy = version >= 130 ? !!reader.readUint8() : (reader.readUint8(), false);   // 27
+    compatFlags.disableSampleMacro = version >= 117 ? !!reader.readUint8() : (reader.readUint8(), compatFlags.disableSampleMacro);// 25
+    compatFlags.brokenOutVol2 = version >= 121 ? !!reader.readUint8() : (reader.readUint8(), compatFlags.brokenOutVol2);    // 26
+    compatFlags.oldArpStrategy = version >= 130 ? !!reader.readUint8() : (reader.readUint8(), compatFlags.oldArpStrategy);   // 27
   }
 
   // Virtual tempo
@@ -1954,17 +2010,15 @@ async function parseOldFormat(
   // Reference: fur.cpp:1600-1637
   if (version >= 138) {
     compatFlags.brokenPortaLegato = !!reader.readUint8();                                                // 0
-    compatFlags.brokenFMOff = version >= 155 ? !!reader.readUint8() : (reader.readUint8(), false);       // 1
-    compatFlags.preNoteNoEffect = version >= 168 ? !!reader.readUint8() : (reader.readUint8(), false);   // 2
-    compatFlags.oldDPCM = version >= 183 ? !!reader.readUint8() : (reader.readUint8(), false);           // 3
-    compatFlags.resetArpPhaseOnNewNote = version >= 184 ? !!reader.readUint8() : (reader.readUint8(), false);// 4
-    compatFlags.ceilVolumeScaling = version >= 188 ? !!reader.readUint8() : (reader.readUint8(), false); // 5
-    compatFlags.oldAlwaysSetVolume = version >= 191 ? !!reader.readUint8() : (reader.readUint8(), false);// 6
-    compatFlags.oldSampleOffset = version >= 200 ? !!reader.readUint8() : (reader.readUint8(), false);  // 7
+    compatFlags.brokenFMOff = version >= 155 ? !!reader.readUint8() : (reader.readUint8(), compatFlags.brokenFMOff);       // 1
+    compatFlags.preNoteNoEffect = version >= 168 ? !!reader.readUint8() : (reader.readUint8(), compatFlags.preNoteNoEffect);   // 2
+    compatFlags.oldDPCM = version >= 183 ? !!reader.readUint8() : (reader.readUint8(), compatFlags.oldDPCM);           // 3
+    compatFlags.resetArpPhaseOnNewNote = version >= 184 ? !!reader.readUint8() : (reader.readUint8(), compatFlags.resetArpPhaseOnNewNote);// 4
+    compatFlags.ceilVolumeScaling = version >= 188 ? !!reader.readUint8() : (reader.readUint8(), compatFlags.ceilVolumeScaling); // 5
+    compatFlags.oldAlwaysSetVolume = version >= 191 ? !!reader.readUint8() : (reader.readUint8(), compatFlags.oldAlwaysSetVolume);// 6
+    compatFlags.oldSampleOffset = version >= 200 ? !!reader.readUint8() : (reader.readUint8(), compatFlags.oldSampleOffset);  // 7
   }
 
-  // Store parsed compat flags on module
-  module.compatFlags = compatFlags;
 
   // Speeds and grooves
   // Reference: fur.cpp:1639-1659
