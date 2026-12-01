@@ -1466,6 +1466,9 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
               for (let k = 1; k <= 15; k++) if (err(k) < err(c)) c = k;
               if (bake.held || rest.length > 1 || err(c) > 0) lossy.add('volume column under a running baked volume macro');
               if (c !== lastVol) { ops.push(0x70 | c); lastVol = c; } // lastVol stays under 15, so the next baked note sends 15 again
+            } else if (ch === 2 && !curIns?.macros.some((x) => x.code === MACRO_VOL && x.length > 0)) {
+              // nes.cpp DIV_CMD_VOLUME writes the triangle $4008 as linearCount whatever the volume; only a running vol macro
+              // (tick: outVol 0 -> $4008 = 0) mutes it. FamiStudio mutes the triangle at volume 0 (nes_feature_test order 2 row 1).
             } else if (!(baked && n === 0) && cell.volume !== lastVol) { ops.push(0x70 | furVol); lastVol = cell.volume; } }
           }
           if (volSlide !== null) {
