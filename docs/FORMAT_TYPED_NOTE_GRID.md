@@ -21,6 +21,7 @@ Formats found with this bug on 2026-12-01 (all fixed to the typed note):
 | Format | Baked term | Native editor shows |
 |--------|-----------|--------------------|
 | OctaMED / MMDC (`MEDParser.ts`) | song playtransp, instrument strans, octave fold | typed note |
+| HivelyTracker / AHX (`HivelyParser.ts`) | position-list track transpose | typed note |
 | Future Composer (`FCParser.ts`) | sequence transpose | typed note |
 | SidMon 1 / 2 | track transpose | typed note |
 | SoundMon (`SoundMonParser.ts`) | step-table transpose | typed note (+ sound transpose in instrument column) |
@@ -64,7 +65,7 @@ Symptoms of the mistake:
 - [ ] Tracks shared by several positions map to one grid pattern.
 - [ ] Exporter writes the typed note; transpose tables pass through.
 - [ ] Tests (copy an existing one):
-  - grid shows the typed note: `src/lib/import/__tests__/inStereoGridShowsTypedNote.test.ts`
+  - grid shows the typed note: `src/lib/import/formats/__tests__/hivelyGridShowsTypedNote.test.ts`
   - round trip keeps the typed note: `src/lib/import/__tests__/medTypedNoteRoundTrip.test.ts`
   - preview pitch = song pitch adds `playTranspose`: the per-format blocks in
     `src/engine/__tests__/keyboardPreviewReplayers.test.ts`
