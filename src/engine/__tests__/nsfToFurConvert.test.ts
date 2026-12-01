@@ -21,7 +21,7 @@ const FRAMES = 1200; // 20 s at 60 Hz
 const METROID = '/Users/spot/Downloads/Metroid (EMU).zophar/Metroid (1986-08)(Nintendo R&D1)(Nintendo).nsf';
 
 // Owner report 2026-11-19 ("too high speed with spread out notes"): noise-channel triplets and flams dragged the row to 1 or 3 frames
-const BIONIC = '/Users/spot/Downloads/NSFE/bioniccommando.nsfe';
+const BIONIC = ['/Users/spot/Downloads/NSFE/bioniccommando.nsfe', 'public/data/songs/nsfe/bioniccommando.nsfe'].find((f) => fs.existsSync(f)) ?? ''; // Downloads copy gone; tracked copy since 00989aa57f
 
 type Case = { file: string; track: number; chip: string; chans: number[]; frames?: number; path?: string; speed?: number };
 

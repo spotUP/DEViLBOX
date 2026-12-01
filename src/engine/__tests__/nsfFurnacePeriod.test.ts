@@ -18,7 +18,7 @@ import { installFurnaceFileOpsWasm } from '../../lib/import/__tests__/furnaceFil
 import { FurnaceDispatchEngine } from '../furnace-dispatch/FurnaceDispatchEngine';
 
 // outside the repo, run only when present
-const BIONIC = '/Users/spot/Downloads/NSFE/bioniccommando.nsfe';
+const BIONIC = ['/Users/spot/Downloads/NSFE/bioniccommando.nsfe', 'public/data/songs/nsfe/bioniccommando.nsfe'].find((f) => fs.existsSync(f)) ?? ''; // Downloads copy gone; tracked copy since 00989aa57f
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 let worklet: any;
