@@ -17,7 +17,7 @@ vi.mock('@lib/import/formats/TonyWilliamsParser', async (importOriginal) => {
 
 import { parseModuleToSong } from '@/lib/import/parseModuleToSong';
 import { parseTonyWilliamsFile, isTonyWilliamsFormat } from '@lib/import/formats/TonyWilliamsParser';
-import { walkTonyWilliams, twCmd87 } from '@lib/import/formats/tonyWilliamsWalk';
+import { walkTonyWilliams, twCmd87, twCmdProfile } from '@lib/import/formats/tonyWilliamsWalk';
 import { twCommandEffect } from '@lib/import/formats/tonyWilliamsGrid';
 import { TW_FX } from '@lib/import/formats/tonyWilliamsEffectGlyphs';
 import { exportNativeSong } from '@lib/export/nativeExportRouter';
@@ -92,5 +92,41 @@ describe('Tony Williams player variants', () => {
     expect(next.pitch).toBe(0x15);
     expect(w.events.every((e) => e.transpose === 0)).toBe(true);
     expect(twCommandEffect(rest, w.info.dialect, w.info.op87)).toEqual([TW_FX.rest, 7]);
+  });
+});
+
+describe('Tony Williams per-player command table', () => {
+  const dir = 'public/data/songs/sound-images/Tony Williams/';
+  const load = (f: string): Uint8Array => new Uint8Array(readFileSync(dir + f));
+
+  it('reads chuckie egg 2 commands from its handler table at 0x2d6, not the dialect 1 numbering', () => {
+    const b = load('chuckie egg 2.tw');
+    const p = twCmdProfile(b)!;
+    expect(p.get(0x84)).toEqual({ len: 0, end: 'stop', tr: null });
+    expect(p.get(0x88)).toEqual({ len: 0, end: 'time', tr: null });
+    expect(p.get(0x89)).toEqual({ len: 1, end: 'next', tr: 'globalTranspose' });
+    expect(p.get(0x86)?.len).toBe(7);
+    const w = walkTonyWilliams(b, 0)!;
+    // before the table dispatch voice 3 ran to tick 6584 while the others stopped earlier; all four now end at 2368
+    expect(w.ticks).toBe(2368);
+    expect(w.info.songs).toBe(6);
+  });
+
+  it('keeps the dialect 1 numbering for a player whose table matches it (smash tv)', () => {
+    const p = twCmdProfile(load('smash tv.tw'))!;
+    expect(p.get(0x87)).toEqual({ len: 1, end: 'next', tr: 'transpose' });
+    expect(p.get(0x89)?.len).toBe(5);
+    expect(p.get(0x94)?.end).toBe('stop');
+  });
+
+  it('walks future basketball-3 (song count from the first list, not the first word) and shinobi (8-byte records, 3 voices)', () => {
+    const fb = walkTonyWilliams(load('future basketball-3.tw'), 0)!;
+    expect(fb.info.songs).toBe(2);
+    expect(fb.ticks).toBe(2048);
+    const sh = walkTonyWilliams(load('shinobi.tw'), 0)!;
+    expect(sh.info.songs).toBe(10);
+    expect(sh.channels).toBe(3);
+    expect(sh.ticks).toBe(576);
+    expect(sh.events.some((e) => e.cmd.op < 0x80)).toBe(true);
   });
 });

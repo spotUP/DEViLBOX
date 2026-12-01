@@ -58,7 +58,7 @@ function addNote(file: Uint8Array, a: Add, warnings: string[]): Uint8Array {
     const op = e.cmd.op;
     if (op >= 0xe0) dur = op - 0xdf;
     else if (op >= 0xd0 && op <= 0xdf) { if (!cover) instrument = (op & 15) + 1; }
-    else if (twAdvancesTime(op, walk.info.op87) && e.tick < tick && tick < e.tick + dur) cover = { e, dur };
+    else if (twAdvancesTime(op, walk.info.op87, walk.info.cmds) && e.tick < tick && tick < e.tick + dur) cover = { e, dur };
   }
   if (!cover) return refuse('no note or rest is held across this row');
   const swap = a.instrument !== 0 && a.instrument !== instrument;
@@ -74,7 +74,7 @@ function addNote(file: Uint8Array, a: Add, warnings: string[]): Uint8Array {
       if (!seen) continue;
       const op = e.cmd.op;
       if (op >= 0xd0 && op <= 0xdf) { restore = false; break; }
-      if (twAdvancesTime(op, walk.info.op87)) break;
+      if (twAdvancesTime(op, walk.info.op87, walk.info.cmds)) break;
     }
   }
   const byte = a.note - TW_NOTE_BASE - cover.e.transpose;
@@ -139,7 +139,7 @@ function applyTwStreamEdits(original: Uint8Array, walk: TwWalk, patterns: Patter
       if (!key) continue;
       if ((cell[key[0]] ?? 0) === 0 && (cell[key[1]] ?? 0) === 0) {
         const cmd = walk.events.find((e) => e.cmd.offset === s.offset)?.cmd;
-        if (!cmd || twAdvancesTime(cmd.op, walk.info.op87) || twEndsBlock(cmd.op, walk.info.dialect)) warnings.push(`${where}: this command cannot be removed.`);
+        if (!cmd || twAdvancesTime(cmd.op, walk.info.op87, walk.info.cmds) || twEndsBlock(cmd.op, walk.info.dialect, walk.info.cmds)) warnings.push(`${where}: this command cannot be removed.`);
         else splices.push({ at: cmd.offset, remove: cmd.length, insert: new Uint8Array(0) });
         continue;
       }
@@ -175,7 +175,12 @@ function applyTwStreamEdits(original: Uint8Array, walk: TwWalk, patterns: Patter
       // dialect 3 volume carries 3 envelope operand bytes the cell does not hold
       else if (typ === TW_FX.volume) bytes = walk.info.dialect === 3 ? null : [0xb0 | (v & 15)];
       else if (typ === TW_FX.arpeggio) bytes = [0xa0 | (v & 15)];
-      else if (typ === TW_FX.transpose) bytes = walk.info.op87 === 'rest' ? null : [0x87, v];
+      else if (typ === TW_FX.transpose) {
+        // the player's transpose command from its handler table (chuckie egg 2: 0x89, future basketball-3: 0x88), else dialect 1 0x87
+        const tr = walk.info.cmds ? [...walk.info.cmds].find(([, c]) => c.tr && c.len === 1)?.[0] : undefined;
+        const op = tr ?? (walk.info.op87 === 'rest' ? undefined : 0x87);
+        bytes = op === undefined ? null : [op, v];
+      }
       if (at === undefined || !bytes) { warnings.push(`${where}: this effect cannot be added here.`); return; }
       ins.set(at, [...(ins.get(at) ?? []), ...bytes]);
     });

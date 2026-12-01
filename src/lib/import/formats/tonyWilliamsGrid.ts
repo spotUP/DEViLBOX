@@ -6,7 +6,7 @@
  */
 import type { Pattern, TrackerCell, ChannelData } from '@/types';
 import { TW_FX } from './tonyWilliamsEffectGlyphs';
-import { twInstrLo, type Tw87, type TwDialect, type TwEvent, type TwWalk } from './tonyWilliamsWalk';
+import { twInstrLo, type Tw87, type TwCmdProfile, type TwDialect, type TwEvent, type TwWalk } from './tonyWilliamsWalk';
 
 export const TW_ROWS_PER_PATTERN = 64;
 const EFFECT_SLOTS = 5;
@@ -16,10 +16,15 @@ export const TW_NOTE_BASE = 13;
 type Fx = [effTyp: number, eff: number];
 
 /** The effect-column entry a command shows, or null (notes, instrument and end-of-block are not effects). */
-export function twCommandEffect(e: TwEvent, dialect: TwDialect = 1, op87: Tw87 = 'transpose'): Fx | null {
+export function twCommandEffect(e: TwEvent, dialect: TwDialect = 1, op87: Tw87 = 'transpose', prof?: TwCmdProfile | null): Fx | null {
   const { op, args } = e.cmd;
   const a0 = args[0] ?? 0;
   if (op >= 0xe0) return [TW_FX.duration, op - 0xdf];
+  // the player's own handler table (twCmdProfile) names transposes, rests and stops where its numbering differs from dialect 1
+  const p = dialect === 2 ? undefined : prof?.get(op);
+  if (p?.tr) return [TW_FX.transpose, a0];
+  if (p?.end === 'time') return [TW_FX.rest, op & 15];
+  if (p?.end === 'stop' || p?.end === 'block') return op === 0x80 ? null : [TW_FX.stop, op];
   if (dialect === 2) {
     if (op >= 0xa0 && op <= 0xbf) return [TW_FX.volume, op & 15];
     switch (op) {
@@ -122,7 +127,7 @@ export function buildTwGrid(walk: TwWalk): TwGrid {
       } else if (op >= instrLo && op <= 0xdf) {
         pendingInstr[ch] = { offset: e.cmd.offset, value: op - instrLo + 1 };
       } else {
-        const fx = twCommandEffect(e, dialect, walk.info.op87);
+        const fx = twCommandEffect(e, dialect, walk.info.op87, walk.info.cmds);
         const slot = used[ch]?.[e.tick] ?? 0;
         if (fx && slot < EFFECT_SLOTS) {
           const c = cell as unknown as Record<string, number>;

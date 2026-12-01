@@ -27,8 +27,10 @@ export function twInstrLo(dialect: TwDialect): number {
 }
 
 /** Operand bytes after a command byte at file offset `at`, read from the player's handlers. */
-export function twOperandLen(b: number, dialect: TwDialect = 1, at = 0, op87: Tw87 = 'transpose'): number {
+export function twOperandLen(b: number, dialect: TwDialect = 1, at = 0, op87: Tw87 = 'transpose', prof?: TwCmdProfile | null): number {
   if (b < 0x80) return 0;
+  const p = dialect === 2 ? undefined : prof?.get(b);
+  if (p) return p.len;
   if (dialect === 2) {
     if (b >= 0xb0 && b <= 0xbf) return 3;
     switch (b) {
@@ -55,13 +57,17 @@ export function twOperandLen(b: number, dialect: TwDialect = 1, at = 0, op87: Tw
 }
 
 /** A dialect 1/3 stream byte that takes one duration of the voice's time: a note, rest 0x85/0x86, or 0x87 where it is a rest. */
-export function twAdvancesTime(op: number, op87: Tw87 = 'transpose'): boolean {
+export function twAdvancesTime(op: number, op87: Tw87 = 'transpose', prof?: TwCmdProfile | null): boolean {
+  const p = prof?.get(op);
+  if (p) return p.end === 'time';
   return op < 0x80 || op === 0x85 || op === 0x86 || (op === 0x87 && op87 === 'rest');
 }
 
 /** A command that ends a block (end of pattern, loop jump, song end, stop). */
-export function twEndsBlock(b: number, dialect: TwDialect = 1): boolean {
+export function twEndsBlock(b: number, dialect: TwDialect = 1, prof?: TwCmdProfile | null): boolean {
   if (dialect === 2) return b === 0x80 || b === 0x81 || b === 0x82 || b === 0x8b;
+  const p = prof?.get(b);
+  if (p) return p.end === 'block' || p.end === 'stop';
   return b === 0x80 || b === 0x82 || b === 0x83 || b === 0x94;
 }
 
@@ -92,6 +98,8 @@ export interface TwSongInfo {
   bpm: number;
   /** what command 0x87 does in this player (dialects 1 and 3; see twCmd87) */
   op87?: Tw87;
+  /** per-command behaviour read from the player's handler table (dialects 1 and 3; see twCmdProfile) */
+  cmds?: TwCmdProfile | null;
 }
 
 export interface TwWalk {
@@ -182,40 +190,181 @@ export function twCmd87(b: Uint8Array): Tw87 {
   return kind;
 }
 
+/** shinobi init 0x7ce: `aslw #3,d0; lea pc@(base,d0.w),a1`: 8-byte records of three list words and a speed word. */
+function scanShiftLea(b: Uint8Array): number {
+  for (let i = 0; i + 6 < Math.min(b.length, 0x4000); i += 2) {
+    if (u16(b, i) !== 0xe740 || (u16(b, i + 2) & 0xf1ff) !== 0x41fb) continue;
+    const ext = u16(b, i + 4);
+    const target = i + 4 + ((ext & 0xff) >= 0x80 ? (ext & 0xff) - 256 : ext & 0xff);
+    if (target > 0 && target < b.length) return target;
+  }
+  return -1;
+}
+
+/** What one handler-table command does: operand bytes, how its handler leaves, and the transpose it sets. */
+export interface TwCmdBehaviour {
+  len: number;
+  /** next: back to the command loop; time: saves the stream pointer and returns (takes one duration);
+   *  block: rewrites the stream pointer (end of block, list jump); stop: returns without saving it (song end) */
+  end: 'next' | 'time' | 'block' | 'stop';
+  tr: Tw87 | null;
+}
+export type TwCmdProfile = Map<number, TwCmdBehaviour>;
+
+const s16 = (b: Uint8Array, o: number): number => (u16(b, o) << 16) >> 16;
+
+/** Extension bytes of effective address `ea` for an operand of `size` bytes. */
+function eaExt(ea: number, size: number): number {
+  const mode = (ea >> 3) & 7, reg = ea & 7;
+  if (mode === 5 || mode === 6) return 2;
+  if (mode !== 7) return 0;
+  return reg === 1 ? 4 : reg === 4 ? (size === 4 ? 4 : 2) : reg <= 3 ? 2 : 0;
+}
+
+/** Byte length of the 68000 instruction at `pc` (the subset Sound Images handlers use), 0 if unknown. */
+function insnLen(b: Uint8Array, pc: number): number {
+  const w = u16(b, pc);
+  const hi = w >> 12, ea = w & 0x3f;
+  if (w === 0x4e75 || w === 0x4e71) return 2;
+  if (hi >= 1 && hi <= 3) {
+    const size = hi === 1 ? 1 : hi === 3 ? 2 : 4;
+    return 2 + eaExt(ea, size) + eaExt((((w >> 6) & 7) << 3) | ((w >> 9) & 7), size);
+  }
+  if (hi === 6) { const d = w & 0xff; return d === 0 ? 4 : d === 0xff ? 6 : 2; }
+  if (hi === 7) return 2;
+  if (hi === 0) {
+    if (w & 0x100) return 2 + eaExt(ea, 1);
+    if ((w & 0xff00) === 0x0800) return 4 + eaExt(ea, 1);
+    const size = [1, 2, 4][(w >> 6) & 3];
+    return size ? 2 + (size === 4 ? 4 : 2) + eaExt(ea, size) : 0;
+  }
+  if (hi === 4) {
+    if ((w & 0xf1c0) === 0x41c0 || (w & 0xffc0) === 0x4e80 || (w & 0xffc0) === 0x4ec0 || (w & 0xffc0) === 0x4840) return 2 + eaExt(ea, 4);
+    if ((w & 0xfb80) === 0x4880) return (w & 0x38) === 0 ? 2 : 4 + eaExt(ea, 4);
+    if ([0x42, 0x44, 0x46, 0x4a].includes(w >> 8) && ((w >> 6) & 3) !== 3) return 2 + eaExt(ea, [1, 2, 4][(w >> 6) & 3] ?? 2);
+    return 0;
+  }
+  if (hi === 5) return (w & 0xc0) === 0xc0 ? ((w & 0x38) === 8 ? 4 : 2 + eaExt(ea, 1)) : 2 + eaExt(ea, 4);
+  if (hi === 8 || hi === 9 || hi === 0xb || hi === 0xc || hi === 0xd) {
+    const om = (w >> 6) & 7;
+    return 2 + eaExt(ea, om === 0 || om === 4 ? 1 : om === 2 || om === 6 || om === 7 ? 4 : 2);
+  }
+  if (hi === 0xe) return (w & 0xc0) === 0xc0 ? 2 + eaExt(ea, 2) : 2;
+  return 0;
+}
+
+/** Follow one handler from `h` along its straight path (bra followed, bcc/bsr skipped). */
+function scanHandler(b: Uint8Array, h: number, loop: number): TwCmdBehaviour | undefined {
+  let pc = h, len = 0, peek = 0, tr: Tw87 | null = null;
+  for (let guard = 0; guard < 64 && pc + 2 <= b.length; guard++) {
+    if (pc === loop) return { len, end: 'next', tr };
+    const w = u16(b, pc);
+    if (w === 0x4e75) return { len, end: 'stop', tr };
+    if ((w & 0xff00) === 0x6000) { const d = w & 0xff; pc = d === 0 ? pc + 2 + s16(b, pc + 2) : pc + 2 + ((d << 24) >> 24); continue; }
+    if ((w & 0xfff8) === 0x2148) { if ((w & 7) === 1) return { len, end: 'time', tr }; }
+    const hi = w >> 12;
+    if ((hi >= 1 && hi <= 3 && (w & 0x0fc0) === 0x0240) || (w & 0xffc0) === 0x43c0 || (w & 0xfec0) === 0xd2c0) return { len: len + peek, end: 'block', tr };
+    if ((w & 0xf038) === 0x5008 && (w & 7) === 1) { if (!(w & 0x100)) len += ((w >> 9) & 7) || 8; else return undefined; }
+    // a jump operand read in place (`movew a1@,d0`) before the pointer is rewritten
+    if ((w & 0x3f) === 0x11 && hi >= 1 && hi <= 3) peek = Math.max(peek, hi === 1 ? 1 : hi === 3 ? 2 : 4);
+    if ((w & 0x3f) === 0x19 && hi >= 1 && hi <= 3) {
+      len += hi === 1 ? 1 : hi === 3 ? 2 : 4;
+      // the read lands where the note routine adds it to the pitch: `addb a0@(d),d0` per voice, `addb a5@(d),d0` for all
+      const d = u16(b, pc + 2);
+      if (w === 0x1159 && hasWord(b, 0xd028, d)) tr = 'transpose';
+      else if (w === 0x1b59 && hasWord(b, 0xd02d, d)) tr = 'globalTranspose';
+    }
+    const n = insnLen(b, pc);
+    if (!n) return undefined;
+    pc += n;
+  }
+  return undefined;
+}
+
+function hasWord(b: Uint8Array, op: number, d: number): boolean {
+  for (let i = 0; i + 4 <= Math.min(b.length, 0x4000); i += 2) if (u16(b, i) === op && u16(b, i + 2) === d) return true;
+  return false;
+}
+
+/**
+ * Per-player command behaviour from the dispatch `andiw #127,d0; addw d0,d0; movew pc@(table,d0.w)` (as twCmd87): each
+ * handler is followed until it returns to the command loop (`moveb a1@+,d0` before the dispatch), saves the stream
+ * pointer and returns (a time step), rewrites the pointer (block end) or returns without saving it (stop). Commands the
+ * dispatch range-checks before the table (building site: e0, c0, b0, a0, 9c) or whose handler does not scan keep the
+ * fixed dialect rules. Chuckie egg 2 (table 0x2d6) differs from dialect 1 here: 0x84 stop, 0x88 rest, 0x89 global transpose.
+ */
+const profileCache = new WeakMap<Uint8Array, TwCmdProfile | null>();
+export function twCmdProfile(b: Uint8Array): TwCmdProfile | null {
+  if (profileCache.has(b)) return profileCache.get(b) ?? null;
+  let prof: TwCmdProfile | null = null;
+  for (let i = 0; i + 10 <= Math.min(b.length, 0x4000); i += 2) {
+    if (u16(b, i) !== 0x0240 || u16(b, i + 2) !== 0x007f || u16(b, i + 4) !== 0xd040 || u16(b, i + 6) !== 0x303b) continue;
+    let loop = -1;
+    for (let j = i - 2; j >= Math.max(0, i - 0x100); j -= 2) if (u16(b, j) === 0x1019) { loop = j; break; }
+    if (loop < 0) break;
+    let cap = 0xe0;
+    for (let j = loop; j < i; j += 2) if (u16(b, j) === 0xb03c && b[j + 3]! >= 0x80 && b[j + 3]! < cap) cap = b[j + 3]!;
+    const table = i + 8 + ((b[i + 9]! >= 0x80) ? b[i + 9]! - 256 : b[i + 9]!);
+    prof = new Map();
+    let codeAt = b.length;
+    for (let n = 0; 0x80 + n < cap && table + 2 * n + 2 <= codeAt; n++) {
+      const h = table + s16(b, table + 2 * n);
+      if (h < 0 || h >= b.length || h & 1) break;
+      if (h > table) codeAt = Math.min(codeAt, h);
+      const beh = scanHandler(b, h, loop);
+      if (beh) prof.set(0x80 + n, beh);
+    }
+    break;
+  }
+  profileCache.set(b, prof);
+  return prof;
+}
+
 export function twSongInfo(b: Uint8Array, song: number): TwSongInfo | null {
   if (b.length < 0x400) return null;
   if (u16(b, 0) !== 0x6000) return twGen2Info(b, song);
-  const base = scanLea(b, 10);
+  let base = scanLea(b, 10);
+  let rec = 10;
+  let voices = TW_VOICES;
+  if (base < 0) { base = scanShiftLea(b); rec = 8; voices = 3; }
   if (base < 0) return null;
-  const first = u16(b, base);
-  const songs = Math.floor(first / 10);
+  // the table holds no count: records run up to the first list (future basketball-3: 0x1ea/10 overshoots, record 2 lists from 0x28)
+  let songs = Math.floor(u16(b, base) / rec);
+  for (let guard = 0; guard < 64 && songs > 0; guard++) {
+    let min = Infinity;
+    for (let i = 0; i < songs; i++) for (let v = 0; v < voices; v++) { const w = u16(b, base + i * rec + v * 2); if (w > 0) min = Math.min(min, w); }
+    const n = Math.floor(min / rec);
+    if (n >= songs) break;
+    songs = n;
+  }
   if (songs < 1 || songs > 32 || song >= songs) return null;
   const lists: number[] = [];
-  for (let v = 0; v < TW_VOICES; v++) {
-    const rel = u16(b, base + song * 10 + v * 2);
+  for (let v = 0; v < voices; v++) {
+    const rel = u16(b, base + song * rec + v * 2);
     // sound-effect build (blinkys): an unused voice has a 0 list offset; -1 marks it empty
     if (rel === 0 && v > 0) { lists.push(-1); continue; }
     const off = base + rel;
     if (off + 4 > b.length) return null;
     lists.push(off);
   }
-  const speed = b[base + song * 10 + 8] ?? 0;
-  return { base, songs, lists, instrumentTable: scanLea(b, 12), speed: speed > 0 ? speed : 1, dialect: hasD0Step(b) ? 1 : 3, voices: TW_VOICES, bpm: 125, op87: twCmd87(b) };
+  const speed = b[base + song * rec + voices * 2] ?? 0;
+  return { base, songs, lists, instrumentTable: scanLea(b, 12), speed: speed > 0 ? speed : 1, dialect: hasD0Step(b) ? 1 : 3, voices, bpm: 125, op87: twCmd87(b), cmds: twCmdProfile(b) };
 }
 
 export function readTwBlock(b: Uint8Array, start: number, dialect: TwDialect = 1): TwCommand[] | null {
   const cmds: TwCommand[] = [];
   let p = start;
   const op87 = dialect === 2 ? 'transpose' : twCmd87(b);
+  const prof = dialect === 2 ? null : twCmdProfile(b);
   for (let guard = 0; guard < 8192 && p < b.length; guard++) {
     const op = b[p] ?? 0;
-    const n = twOperandLen(op, dialect, p, op87);
+    const n = twOperandLen(op, dialect, p, op87, prof);
     if (p + 1 + n > b.length) return null;
     const args: number[] = [];
     for (let k = 0; k < n; k++) args.push(b[p + 1 + k] ?? 0);
     cmds.push({ offset: p, length: 1 + n, op, args });
     p += 1 + n;
-    if (twEndsBlock(op, dialect)) return cmds;
+    if (twEndsBlock(op, dialect, prof)) return cmds;
   }
   return null;
 }
@@ -233,8 +382,15 @@ export function walkTonyWilliams(input: ArrayBuffer | Uint8Array, song = 0): TwW
   // 0x83/0x94 clear the player's global state: the first voice to reach one ends the song for all voices
   let songEnd = Infinity;
   const op87 = info.op87 ?? 'transpose';
-  const globalTranspose = op87 === 'globalTranspose';
-  for (let ch = 0; ch < TW_VOICES; ch++) {
+  const prof = info.cmds ?? null;
+  const trOf = (op: number): Tw87 | null => {
+    const p = prof?.get(op);
+    if (p) return p.tr;
+    return op === 0x87 && op87 !== 'rest' ? op87 : null;
+  };
+  const stops = (op: number): boolean => { const p = prof?.get(op); return p ? p.end === 'stop' : op === 0x83 || op === 0x94; };
+  let globalTranspose = false;
+  for (let ch = 0; ch < info.voices; ch++) {
     const entries: number[] = [];
     const listAt = info.lists[ch] ?? -1;
     for (let p = listAt, n = 0; listAt >= 0 && p + 2 <= b.length && n < 4096; p += 2, n++) {
@@ -244,7 +400,7 @@ export function walkTonyWilliams(input: ArrayBuffer | Uint8Array, song = 0): TwW
       // sound-effect build: a block ending in song end / stop is the last one; the words after it are not a list
       const last = readTwBlock(b, info.base + w, info.dialect);
       const end = last?.[last.length - 1]?.op;
-      if (end === 0x83 || end === 0x94) break;
+      if (end !== undefined && stops(end)) break;
     }
     voiceBlocks.push(entries);
     let tick = 0;
@@ -259,10 +415,12 @@ export function walkTonyWilliams(input: ArrayBuffer | Uint8Array, song = 0): TwW
         let pitch = -1;
         if (op < 0x80) pitch = (op + transpose) & 0x3f;
         events.push({ tick, channel: ch, block: start, cmd, pitch, transpose });
-        if (op === 0x83 || op === 0x94) songEnd = Math.min(songEnd, tick);
+        if (stops(op)) songEnd = Math.min(songEnd, tick);
+        const tr = op >= 0x80 && op < 0xe0 ? trOf(op) : null;
         if (op >= 0xe0) dur = op - 0xdf;
-        else if (op === 0x87 && op87 === 'transpose') transpose = (cmd.args[0] ?? 0) << 24 >> 24;
-        else if (twAdvancesTime(op, op87)) tick += dur;
+        else if (tr === 'transpose') transpose = (cmd.args[0] ?? 0) << 24 >> 24;
+        else if (tr === 'globalTranspose') globalTranspose = true;
+        else if (twAdvancesTime(op, op87, prof)) tick += dur;
         if (tick > TW_MAX_TICKS) return null;
       }
     }
@@ -276,11 +434,11 @@ export function walkTonyWilliams(input: ArrayBuffer | Uint8Array, song = 0): TwW
       const e = events[i]!;
       e.transpose = transpose;
       if (e.cmd.op < 0x80) e.pitch = (e.cmd.op + transpose) & 0x3f;
-      else if (e.cmd.op === 0x87) transpose = (e.cmd.args[0] ?? 0) << 24 >> 24;
+      else if (e.cmd.op < 0xe0 && trOf(e.cmd.op) === 'globalTranspose') transpose = (e.cmd.args[0] ?? 0) << 24 >> 24;
     }
   }
   if (songEnd < ticks) ticks = songEnd;
-  return { channels: TW_VOICES, ticks: Math.max(1, ticks), events, info, blocks, voiceBlocks };
+  return { channels: info.voices, ticks: Math.max(1, ticks), events, info, blocks, voiceBlocks };
 }
 
 /**
