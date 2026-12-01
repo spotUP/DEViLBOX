@@ -13,6 +13,7 @@ import type {
   Pattern,
   TrackerCell,
   ClipboardData,
+  BlockSelection,
 } from '@typedefs';
 import type { CursorPosition } from '@typedefs';
 import { EMPTY_CELL, CHANNEL_COLORS } from '@typedefs';
@@ -166,6 +167,26 @@ export function debouncedWasmEngineReexport(): void {
             TFMXEngine.getInstance().reloadModule(rebuilt.bytes.buffer as ArrayBuffer);
           } catch (err) {
             console.warn('[TrackerStore] Hippel live re-export failed:', err);
+          }
+        })();
+      } else if (song.sonixFileData) {
+        // Sonix / IFF SMUS: instrument edits live in the sidecars (getLoadArgs writes them), so the playing song
+        // takes them through the engine-swap route and plays on from where it is. The store's instruments, since
+        // a volume-only edit does not reach the replayer's copy.
+        if (!useTransportStore.getState().isPlaying) return;
+        const sonixData = song.sonixFileData;
+        void (async () => {
+          try {
+            const [{ WASM_ENGINES }, { applyEditedModuleToEngine }, { useInstrumentStore }] = await Promise.all([
+              import('@/engine/replayer/wasmEngineRegistry'),
+              import('@/engine/replayer/engineModuleSwap'),
+              import('./useInstrumentStore'),
+            ]);
+            const desc = WASM_ENGINES.find((d) => d.key === 'Sonix');
+            if (!desc) return;
+            await applyEditedModuleToEngine({ ...song, instruments: useInstrumentStore.getState().instruments }, desc, sonixData);
+          } catch (err) {
+            console.warn('[TrackerStore] Sonix live swap failed:', err);
           }
         })();
       } else if (sourceFormat === 'Cinter4') {
@@ -643,7 +664,7 @@ interface TrackerStore {
   /** Minimize (true) or maximize (false) every channel of every pattern at once. */
   setAllChannelsCollapsed: (collapsed: boolean) => void;
   /** Value operations on the selection's column; 'invert' = max minus value. */
-  editSelectionValues: (op: { kind: 'invert' } | { kind: 'scale'; percent: number } | { kind: 'transpose'; amount: number } | { kind: 'randomize'; min: number; max: number; setEffect?: number | null }, column: ValueColumn, nibble?: NibbleMode) => void;
+  editSelectionValues: (op: { kind: 'invert' } | { kind: 'scale'; percent: number } | { kind: 'transpose'; amount: number } | { kind: 'randomize'; min: number; max: number; setEffect?: number | null }, column: ValueColumn, nibble?: NibbleMode, range?: BlockSelection) => void;
   setChannelVolume: (channelIndex: number, volume: number) => void;
   setChannelPan: (channelIndex: number, pan: number) => void;
   setChannelColor: (channelIndex: number, color: string | null) => void;
@@ -1984,8 +2005,8 @@ export const useTrackerStore = create<TrackerStore>()(
         state.patterns.forEach((pattern) => pattern.channels.forEach((ch) => { ch.collapsed = collapsed; }));
       }),
 
-    editSelectionValues: (op, column, nibble = 'both') => {
-      const selection = useCursorStore.getState().selection;
+    editSelectionValues: (op, column, nibble = 'both', range) => {
+      const selection = range ?? useCursorStore.getState().selection;
       const { currentPatternIndex } = get();
       if (!selection) return;
       const beforePattern = get().patterns[currentPatternIndex];

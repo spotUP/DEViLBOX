@@ -520,12 +520,23 @@ export const MacroEditor: React.FC<MacroEditorProps> = ({
         <div className="flex items-center gap-1">
           {/* Speed */}
           {allowSpeed && <label className="flex items-center gap-1 text-[10px] text-text-muted mr-1">
-            <span>Spd:</span>
+            <span>Speed:</span>
             <input
               type="number" min={1} max={16}
               value={macro.speed ?? 1}
               onChange={(e) => onChange({ ...macro, speed: parseInt(e.target.value) || 1 })}
               className="w-8 bg-dark-bg border border-dark-border rounded px-1 py-0.5 text-text-primary text-[10px] font-mono"
+            />
+          </label>}
+
+          {/* Delay: ticks before the macro starts (Furnace DivInstrumentMacro.delay, uint8). Drivers that drop speed drop it too. */}
+          {allowSpeed && <label className="flex items-center gap-1 text-[10px] text-text-muted mr-1" title="Ticks to wait before the macro starts">
+            <span>Delay:</span>
+            <input
+              type="number" min={0} max={255}
+              value={macro.delay ?? 0}
+              onChange={(e) => onChange({ ...macro, delay: Math.min(255, Math.max(0, parseInt(e.target.value) || 0)) })}
+              className="w-10 bg-dark-bg border border-dark-border rounded px-1 py-0.5 text-text-primary text-[10px] font-mono"
             />
           </label>}
 

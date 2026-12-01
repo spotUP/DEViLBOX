@@ -11,14 +11,21 @@ import { valueColumnOf, nearestInstrumentAbove } from '@stores/tracker/patternEd
 
 type ValueOp = Parameters<ReturnType<typeof useTrackerStore.getState>['editSelectionValues']>[0];
 
-/** Applies a value operation to the cursor's column inside the selection; the single path the commands below share. */
-function editValues(op: ValueOp, label: string): boolean {
+/**
+ * Applies a value operation to the cursor's column inside the selection; the single path the commands below share.
+ * cursorCellWithoutSelection: like Furnace's value up/down, with no selection the cell under the cursor is the range.
+ */
+function editValues(op: ValueOp, label: string, cursorCellWithoutSelection = false): boolean {
   const { selection, cursor } = useCursorStore.getState();
   const column = valueColumnOf(cursor.columnType);
   const ui = useUIStore.getState();
-  if (!selection) { ui.setStatusMessage('Select a range first', false, 1500); return true; }
+  const range = selection ?? (cursorCellWithoutSelection ? {
+    startChannel: cursor.channelIndex, endChannel: cursor.channelIndex, startRow: cursor.rowIndex, endRow: cursor.rowIndex,
+    startColumn: cursor.columnType, endColumn: cursor.columnType, columnTypes: [cursor.columnType],
+  } : null);
+  if (!range) { ui.setStatusMessage('Select a range first', false, 1500); return true; }
   if (!column) { ui.setStatusMessage('Put the cursor in an instrument, volume or effect value column', false, 2000); return true; }
-  useTrackerStore.getState().editSelectionValues(op, column);
+  useTrackerStore.getState().editSelectionValues(op, column, 'both', range);
   ui.setStatusMessage(label, false, 1000);
   return true;
 }
@@ -26,6 +33,11 @@ function editValues(op: ValueOp, label: string): boolean {
 export const invertValues = (): boolean => editValues({ kind: 'invert' }, 'Values inverted');
 export const transposeValuesUp = (): boolean => editValues({ kind: 'transpose', amount: 1 }, 'Values +1');
 export const transposeValuesDown = (): boolean => editValues({ kind: 'transpose', amount: -1 }, 'Values -1');
+/** Furnace PAT_VALUE_UP / DOWN (+-1) and *_COARSE (+-16): selection, or the cell under the cursor. */
+export const valueUp = (): boolean => editValues({ kind: 'transpose', amount: 1 }, 'Value +1', true);
+export const valueDown = (): boolean => editValues({ kind: 'transpose', amount: -1 }, 'Value -1', true);
+export const valueUpCoarse = (): boolean => editValues({ kind: 'transpose', amount: 16 }, 'Value +16', true);
+export const valueDownCoarse = (): boolean => editValues({ kind: 'transpose', amount: -16 }, 'Value -16', true);
 export const scaleValuesUp = (): boolean => editValues({ kind: 'scale', percent: 110 }, 'Values scaled to 110 percent');
 export const scaleValuesDown = (): boolean => editValues({ kind: 'scale', percent: 90 }, 'Values scaled to 90 percent');
 

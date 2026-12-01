@@ -11,6 +11,7 @@ import {
   invertValuesHelper, scaleValuesHelper, transposeValuesHelper, randomizeValuesHelper,
 } from '../tracker/patternEditActions';
 import type { BlockSelection, Pattern } from '@typedefs';
+import { valueUpCoarse, valueDown } from '@engine/keyboard/commands/advanced';
 
 const sel = (): BlockSelection => ({
   startChannel: 0, endChannel: 0, startRow: 0, endRow: 3,
@@ -89,5 +90,16 @@ describe('pattern value operations', () => {
     expect(useTrackerStore.getState().patterns.every((q) => q.channels.every((c) => c.collapsed))).toBe(true);
     useTrackerStore.getState().setAllChannelsCollapsed(false);
     expect(useTrackerStore.getState().patterns.some((q) => q.channels.some((c) => c.collapsed))).toBe(false);
+  });
+  it('value up coarse / value down with no selection edit only the cell under the cursor (Furnace PAT_VALUE_UP)', () => {
+    pat();
+    const cur = useCursorStore.getState().cursor;
+    useCursorStore.setState({ selection: null, cursor: { ...cur, channelIndex: 0, rowIndex: 1, columnType: 'volume' } });
+    valueUpCoarse();
+    let st = useTrackerStore.getState();
+    expect(vols(st.patterns[st.currentPatternIndex])).toEqual([0x10, 0x30, 0, 0x40]);
+    valueDown();
+    st = useTrackerStore.getState();
+    expect(vols(st.patterns[st.currentPatternIndex])).toEqual([0x10, 0x2F, 0, 0x40]);
   });
 });

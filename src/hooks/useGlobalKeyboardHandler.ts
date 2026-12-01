@@ -79,7 +79,7 @@ import {
   doubleBlockLength, halveBlockLength, doubleBlock, halveBlock,
   scaleVolumeTrack, scaleVolumePattern, scaleVolumeBlock, swapChannels, splitPattern,
   joinBlocks, setPatternLength, patternLengthDialog, setBpm, setSpeed, setTempo, appendBlock, insertBlock,
-  invertValues, transposeValuesUp, transposeValuesDown, scaleValuesUp, scaleValuesDown, minimizeChannels, maximizeChannels, pasteOpenMptClipboard,
+  invertValues, transposeValuesUp, transposeValuesDown, valueUp, valueDown, valueUpCoarse, valueDownCoarse, scaleValuesUp, scaleValuesDown, minimizeChannels, maximizeChannels, pasteOpenMptClipboard,
   splitBlock, gotoBlock, findSample, findReplace, findNext, gotoDialog, quantizeSettings
 } from '@engine/keyboard/commands/advanced';
 import {
@@ -481,6 +481,10 @@ function initializeRegistry() {
     { name: 'invert_values', contexts: ['pattern'], handler: invertValues, description: 'Invert values (max minus value) in selection column' },
     { name: 'transpose_values_up', contexts: ['pattern'], handler: transposeValuesUp, description: 'Transpose values up 1 in selection column' },
     { name: 'transpose_values_down', contexts: ['pattern'], handler: transposeValuesDown, description: 'Transpose values down 1 in selection column' },
+    { name: 'value_up', contexts: ['pattern'], handler: valueUp, description: 'Value up 1 (selection or cursor cell)' },
+    { name: 'value_down', contexts: ['pattern'], handler: valueDown, description: 'Value down 1 (selection or cursor cell)' },
+    { name: 'value_up_coarse', contexts: ['pattern'], handler: valueUpCoarse, description: 'Value up 16 (selection or cursor cell)' },
+    { name: 'value_down_coarse', contexts: ['pattern'], handler: valueDownCoarse, description: 'Value down 16 (selection or cursor cell)' },
     { name: 'scale_values_up', contexts: ['pattern'], handler: scaleValuesUp, description: 'Scale values to 110 percent in selection column' },
     { name: 'scale_values_down', contexts: ['pattern'], handler: scaleValuesDown, description: 'Scale values to 90 percent in selection column' },
     { name: 'paste_openmpt', contexts: ['pattern'], handler: pasteOpenMptClipboard, description: 'Paste OpenMPT clipboard text at the cursor' },
