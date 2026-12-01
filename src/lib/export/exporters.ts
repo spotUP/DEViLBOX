@@ -257,6 +257,11 @@ export function decodeNativeEngineFields(
       songObj.uadeCompanionFiles = map;
     }
   }
+  // SunTronic native: its PCM list is the companion map the song was opened with (AmigaFormatParsers builds it from the
+  // same files, songBranches saves them as uadeCompanionFiles); not saved on its own, so derived back here.
+  if (songObj.sunTronicSongFileData && songObj.uadeCompanionFiles instanceof Map && !songObj.sunTronicCompanionPcm) {
+    songObj.sunTronicCompanionPcm = Array.from(songObj.uadeCompanionFiles.entries()).map(([name, data]) => ({ name, data }));
+  }
 
   // Copy JSON-serializable metadata
   if (nativeEngineMeta) {

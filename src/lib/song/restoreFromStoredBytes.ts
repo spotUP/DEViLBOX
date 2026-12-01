@@ -58,6 +58,7 @@ function lineUp(stored: readonly Pattern[], other: readonly Pattern[]): boolean 
   });
 }
 
+const COMPANION_KEYS = ['uadeCompanionFiles', 'sonixSidecarFiles', 'sunTronicCompanionPcm'] as const;
 const MODULE_PAIR_KEYS: ReadonlySet<string> = new Set(['uadeEditableFileData', 'nuadeFileData', 'eaglePlayerFileData']);
 
 /**
@@ -158,7 +159,9 @@ export async function restoreFromStoredBytes(
   // Companion binaries (TFMX smpl.*, bank files) are inputs the re-decode was not given; keep the saved ones.
   // The three module pairs stay out: a decoder that does not produce them must not get stale ones back.
   const freshRec = fresh as unknown as Record<string, unknown>;
-  for (const key of FILE_DATA_FIELDS) {
+  // The companion collections (kept out of FILE_DATA_FIELDS, exporters.ts serializes them) are inputs too: without them
+  // the next save drops the Sonix .instr/.ss files and the restore after it plays silence.
+  for (const key of [...FILE_DATA_FIELDS, ...COMPANION_KEYS]) {
     if (MODULE_PAIR_KEYS.has(key)) continue;
     if (freshRec[key] == null && eng[key] != null) freshRec[key] = eng[key];
   }

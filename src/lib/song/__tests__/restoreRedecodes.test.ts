@@ -113,6 +113,46 @@ describe('restoring an autosave', () => {
     expect(parseCalls.n).toBe(0);
   });
 
+  it('carries the saved Sonix sidecars and UADE companions onto the re-decoded song (the next save keeps them)', async () => {
+    const { restoreFromStoredBytes } = await import('@/lib/song/restoreFromStoredBytes');
+    const { hashCell } = await import('@/lib/song/gridBaseline');
+    const row = { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
+    const patterns = [{ id: 'p0', name: '', length: 1, channels: [{ id: 'c0', name: '', rows: [row] }] }];
+    const sidecars = [{ path: 'sonix/Instruments/1A.instr', data: new ArrayBuffer(4) }];
+    const companions = new Map([['Instruments/1A.instr', new ArrayBuffer(4)]]);
+    const saved = {
+      patterns, instruments: [],
+      engine: { sonixFileData: new ArrayBuffer(8), sourceFileName: 'Amazing3.smus', sonixSidecarFiles: sidecars, uadeCompanionFiles: companions },
+    } as never;
+    // A re-decode that does not rebuild the companions (it was only handed the UADE map).
+    const parse = async () => ({ patterns: structuredClone(patterns), instruments: [] }) as never;
+    const out = await restoreFromStoredBytes(saved, [[hashCell(row as never)]], parse);
+    expect(out.redecoded).toBe(true);
+    const eng = out.song.engine as unknown as Record<string, unknown>;
+    expect(eng.sonixSidecarFiles).toBe(sidecars);
+    expect(eng.uadeCompanionFiles).toBe(companions);
+  });
+
+  it('gives a restored SunTronic native song its PCM companions back (saved only as the UADE companion map)', async () => {
+    const { decodeNativeEngineFields } = await import('@/lib/export/exporters');
+    const pcm = new Uint8Array([1, 2, 3, 4]);
+    const eng = decodeNativeEngineFields({ sunTronicSongFileData: b64(new Uint8Array(8)) }, undefined, false,
+      { uadeCompanionFiles: [{ name: 'tank1.pcm', data: b64(pcm) }] });
+    const list = eng.sunTronicCompanionPcm as Array<{ name: string; data: ArrayBuffer }>;
+    expect(list.map((f) => f.name)).toEqual(['tank1.pcm']);
+    expect(new Uint8Array(list[0].data)).toEqual(pcm);
+    // A re-decode that drops the list (the user switched SunTronic to UADE) still gets the saved one.
+    const { restoreFromStoredBytes } = await import('@/lib/song/restoreFromStoredBytes');
+    const { hashCell } = await import('@/lib/song/gridBaseline');
+    const row = { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
+    const patterns = [{ id: 'p0', name: '', length: 1, channels: [{ id: 'c0', name: '', rows: [row] }] }];
+    const saved = { patterns, instruments: [], engine: { ...eng, sourceFileName: 'tank1.pc' } } as never;
+    const parse = async () => ({ patterns: structuredClone(patterns), instruments: [] }) as never;
+    const out = await restoreFromStoredBytes(saved, [[hashCell(row as never)]], parse);
+    expect(out.redecoded).toBe(true);
+    expect((out.song.engine as unknown as Record<string, unknown>).sunTronicCompanionPcm).toBe(list);
+  });
+
   it('keeps a song saved without a baseline: its edits cannot be told from the old decoder', async () => {
     const { project } = await staleProject();
     delete project.gridBaseline;
