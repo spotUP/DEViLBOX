@@ -901,7 +901,8 @@ bool nsfBuildSong(DivSong& song, const uint8_t* data, size_t len, int track, int
       // Glide: the note holds, then steps toward another semitone and holds there. Written as that note plus
       // 03xx on a free row T0 ticks in: Furnace does not retrigger (macros run on), ignores the arp macro while
       // in porta and ends it at the target (note = n0 + dn). It must arrive before the note ends, or the next
-      // note row would only move the porta target.
+      // note row would only move the porta target. Furnace: third-party/furnace-master/src/engine/playback.cpp:1120-1145
+      // (03xx sets portaNote/portaSpeed, inPorta), platform/nes.cpp:324 (arp macro skipped while inPorta).
       if (perMode && best > 0 && g.len >= 4) {
         int T0 = 0, last = g.len - 1;
         while (T0 < g.len && D[T0] == 0) T0++;
