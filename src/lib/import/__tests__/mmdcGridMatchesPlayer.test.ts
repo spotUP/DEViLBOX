@@ -5,9 +5,10 @@
  * the original MMDC player (Wanted Team MMDC_v3) running in UADE: its AUDxPER writes per voice (gridVsPaulaCore
  * note-on rules), compared channel N to voice N.
  *
- * The grid shows the note the player sounds: typed note + playtransp + the instrument's transpose (strans, the last
- * byte of the song's 8-byte sample record), and a plain sample at grid 49 or above folds down to the 37..48 octave
- * (MEDParser heardNote, OpenMPT Load_med.cpp NoteMap fold). The comparison is the grid note itself.
+ * The grid shows the note the composer typed, as OctaMED does. The note the player sounds is typed note + playtransp +
+ * the instrument's transpose (strans, the last byte of the song's 8-byte sample record), and a plain sample at grid 49
+ * or above folds down to the 37..48 octave (medNotePitch + medSoundedNote, OpenMPT Load_med.cpp NoteMap fold). The
+ * comparison is that sounded note.
  *
  * Measured 2026-11-25 over the 14 corpus files (tools/uade-audit/gridVsPaula.ts): with typed note + strans and no
  * fold, captain planet 1 ch1 scored 0.63 and captain planet 3 ch1 0.88 (note 56 on instrument 5 plays 12 lower).
@@ -19,6 +20,8 @@ import { join, dirname, basename } from 'node:path';
 import { openUade } from '@/engine/__tests__/gridOracle';
 import { paulaNotes, score, lcs, type LogModule } from '../../../../tools/uade-audit/gridVsPaulaCore';
 import { parseMMDCFile } from '../formats/MMDCParser';
+import { medNotePitch } from '../formats/MEDParser';
+import { medSoundedNote } from '../formats/medSoundedNote';
 import { unpackMmdc } from '../formats/mmdcCodec';
 
 const FILES = [
@@ -35,13 +38,16 @@ let mod: LogModule;
 beforeAll(async () => { mod = (await openUade()) as unknown as LogModule; });
 afterAll(() => { try { mod._uade_wasm_cleanup(); } catch { /* a refused load leaves the core in a state cleanup traps on */ } });
 
-/** The pitch each channel plays in song order: the grid note. */
+/** The pitch each channel plays in song order: the typed grid note through the module's pitch rule. */
 function gridPitches(bytes: Uint8Array, name: string): number[][] {
   const song = parseMMDCFile(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer, name);
+  const pitch = medNotePitch(unpackMmdc(bytes));
   const out: number[][] = song.patterns[0].channels.map(() => []);
+  const lastInst: number[] = [];
   for (const p of song.songPositions) {
     song.patterns[p].channels.forEach((c, ch) => c.rows.forEach((r) => {
-      if (r.note > 0 && r.note < 97) out[ch].push(r.note);
+      if (r.instrument) lastInst[ch] = r.instrument;
+      if (r.note > 0 && r.note < 97) out[ch].push(medSoundedNote(r.note, pitch(r.instrument || (lastInst[ch] ?? 0))));
     }));
   }
   return out;
@@ -73,8 +79,8 @@ describe('MMDC grid plays what the MMDC player plays', () => {
 
 const CP1 = 'public/data/songs/octamed-mmdc/Ratt/captain planet and the planeteers - 1.mmdc';
 
-describe.skipIf(!existsSync(join(process.cwd(), CP1)))('MMDC grid folds notes above the third octave, and the edit path keeps the stored byte', () => {
-  it('captain planet 1: stored notes past the fold show 12 lower; re-encoding keeps the bytes', () => {
+describe.skipIf(!existsSync(join(process.cwd(), CP1)))('MMDC grid shows the typed note, the pitch rule folds it, and the edit path keeps the stored byte', () => {
+  it('captain planet 1: grid = stored note + 12; notes past the fold sound 12 lower; re-encoding keeps the bytes', () => {
     const path = CP1;
     const bytes = new Uint8Array(readFileSync(join(process.cwd(), path)));
     const song = parseMMDCFile(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer, basename(path));
@@ -82,18 +88,22 @@ describe.skipIf(!existsSync(join(process.cwd(), CP1)))('MMDC grid folds notes ab
     const layout = song.uadePatternLayout!;
     const songOff = ((image[8] << 24) | (image[9] << 16) | (image[10] << 8) | image[11]) >>> 0;
     const playTransp = (image[songOff + 504 + 262] << 24) >> 24;
+    const pitch = medNotePitch(image);
     let folded = 0;
     song.patterns.forEach((pat, p) => pat.channels.forEach((chan, ch) => chan.rows.forEach((cell, row) => {
       const off = layout.getCellFileOffset!(p, row, ch);
       const stored = image.subarray(off, off + 3);
       expect(Array.from(layout.encodeCell(cell, stored))).toEqual(Array.from(stored));
       const rawNote = stored[0] & 0x3F;
-      if (!rawNote || !cell.instrument) return;
-      const typed = rawNote + 12 + playTransp + ((image[songOff + (cell.instrument - 1) * 8 + 7] << 24) >> 24);
-      if (typed >= 49) {
-        expect(cell.note).toBe(typed - 12 * Math.floor((typed - 37) / 12));
-        expect(cell.note).toBeGreaterThanOrEqual(37);
-        expect(cell.note).toBeLessThan(49);
+      if (!rawNote) return;
+      expect(cell.note).toBe(rawNote + 12);
+      if (!cell.instrument) return;
+      const unfolded = cell.note + playTransp + ((image[songOff + (cell.instrument - 1) * 8 + 7] << 24) >> 24);
+      if (unfolded >= 49) {
+        const sounded = medSoundedNote(cell.note, pitch(cell.instrument));
+        expect(sounded).toBe(unfolded - 12 * Math.floor((unfolded - 37) / 12));
+        expect(sounded).toBeGreaterThanOrEqual(37);
+        expect(sounded).toBeLessThan(49);
         folded++;
       }
     })));

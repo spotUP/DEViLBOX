@@ -8,25 +8,34 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { parseMEDFile } from '@/lib/import/formats/MEDParser';
+import { parseMEDFile, medNotePitch } from '@/lib/import/formats/MEDParser';
+import { medSoundedNote } from '@/lib/import/formats/medSoundedNote';
 
 const file = join(process.cwd(), 'public/data/songs/octamed-mmd3/bounty hunter - outro (remixed).mmd3');
-const load = (magic: string) => {
+const bytes = (magic: string) => {
   const b = new Uint8Array(readFileSync(file));
   for (let i = 0; i < 4; i++) b[i] = magic.charCodeAt(i);
-  return parseMEDFile(b.buffer as ArrayBuffer, 'x.' + magic.toLowerCase());
+  return b;
 };
+const load = (magic: string) => parseMEDFile(bytes(magic).buffer as ArrayBuffer, 'x.' + magic.toLowerCase());
 const notes = (s: ReturnType<typeof load>) => s.patterns.flatMap((p) => p.channels.flatMap((c) => c.rows.map((r) => r.note)));
 
 describe('OctaMED MMD3 octave (OpenMPT oracle)', () => {
-  it('bounty hunter: every MMD3 note is the MMD2 reading minus 24, in C-1..C-3', () => {
-    const m3 = notes(load('MMD3')), m2 = notes(load('MMD2'));
+  it('bounty hunter: every MMD3 note is the MMD2 reading minus 24; MMD3 sounds in C-1..C-3', () => {
+    const s3 = load('MMD3'), m3 = notes(s3), m2 = notes(load('MMD2'));
     expect(m3.length).toBe(m2.length);
-    const fold = (g: number) => (g >= 61 ? g - Math.floor((g - 49) / 12) * 12 : g); // this song has the MIX flag
     let n = 0;
-    m3.forEach((v, i) => { if (v > 0 && v < 97) { expect(m2[i]).toBe(fold(v + 24)); n++; } });
+    m3.forEach((v, i) => { if (v > 0 && v < 97) { expect(m2[i]).toBe(v + 24); n++; } });
     expect(n).toBeGreaterThan(2000);
-    const played = m3.filter((v) => v > 0 && v < 97);
-    expect([Math.min(...played), Math.max(...played)]).toEqual([13, 48]);
+    const pitch = medNotePitch(bytes('MMD3'));
+    const sounded: number[] = [];
+    for (const p of s3.patterns) for (const c of p.channels) {
+      let inst = 0;
+      for (const r of c.rows) {
+        if (r.instrument) inst = r.instrument;
+        if (r.note > 0 && r.note < 97) sounded.push(medSoundedNote(r.note, pitch(inst)));
+      }
+    }
+    expect([Math.min(...sounded), Math.max(...sounded)]).toEqual([13, 48]);
   });
 });

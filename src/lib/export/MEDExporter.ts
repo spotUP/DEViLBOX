@@ -191,9 +191,9 @@ export function exportMED(song: TrackerSong): ArrayBuffer {
   }
 
   // ── Write block data ─────────────────────────────────────────────────────
-  // MMD0 note transpose: MEDParser reads note = rawNote + 12 (MED_NOTE_BASE_TRANSPOSE) +
-  // playTranspose. We write playTranspose = 0, so the inverse is rawNote = note - 12
-  // (a 1-based 6-bit note index; 0 = no note).
+  // MMD0 note: the grid holds the typed note, MEDParser reads note = rawNote + 12 (MED_NOTE_BASE_TRANSPOSE), so
+  // rawNote = note - 12 (a 1-based 6-bit note index; 0 = no note). A song loaded from MED never gets here: it saves
+  // through patchMedModule / patchMmdcModule, which keep its playtransp and strans bytes.
   const NOTE_BASE_TRANSPOSE = MED_NOTE_BASE_TRANSPOSE;
   let bpos = blockDataOff;
   for (const pattern of song.patterns) {
