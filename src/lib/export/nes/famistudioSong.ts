@@ -1556,7 +1556,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
               const x = slideVal >> 4, y = slideVal & 15;
               if (y > 0) {
                 to = Math.max(1, Math.min(96, src + (slideFx === 0xe1 ? y : -y)));
-                mag = linear ? linStep(src, to, x * 4 * slideUnit / 128) : 2 * (2 * x + 1) * perFrame;
+                mag = linear ? linStep(src, to, x * 4 * slideUnit / 128) : 8 * x * perFrame; // playback.cpp E1/E2: x*4 period units per tick (non-linear multiplier 1), in half-periods
                 noAttack = n === 0;
               }
             }
