@@ -129,6 +129,8 @@ export const SSG_NEOGEO_MACRO_PROFILE: ChipMacroProfile = {
   labels: {
     [FurnaceMacroType.VOL]: 'Volume',
     [FurnaceMacroType.ARP]: 'Arpeggio',
+    // Vendored furtool reads it as noiseFreq (DEViLBOX patch, nss-ssg.s).
+    [FurnaceMacroType.DUTY]: 'Noise Frequency',
     [FurnaceMacroType.WAVE]: 'Tone, Noise and Envelope',
     [FurnaceMacroType.EX2]: 'Envelope Shape',
     [FurnaceMacroType.EX3]: 'Auto Envelope Numerator',

@@ -20,6 +20,12 @@ import {
 import { isKeyHandled } from '@lib/tracker/keyHandledSentinel';
 import { effectNotationOf, furnaceEffectTypeAfterDigit } from '@lib/tracker/effectNotation';
 import { applyVolumeHighNibble, applyVolumeLowNibble } from '@lib/tracker/volumeColumnEdit';
+import { useFormatStore } from '@stores/useFormatStore';
+import { notify } from '@/stores/useNotificationStore';
+import { neoGeoDroppedEffectWarning } from '@/lib/export/neogeo/neoGeoChannelEffects';
+
+// One warning per dropped message (channel kind + effect) per session; entry is never blocked.
+const warnedDroppedEffects = new Set<string>();
 
 export const useEffectInput = (refs: TrackerInputRefs) => {
   const { cursorRef } = refs;
@@ -138,6 +144,10 @@ export const useEffectInput = (refs: TrackerInputRefs) => {
         const current = (typeCol === 'effTyp' ? currentCell.effTyp : currentCell.effTyp2) || 0;
         const next = furnaceEffectTypeAfterDigit(current, cursorRef.current.digitIndex, parseInt(key, 16));
         setCell(cursorRef.current.channelIndex, cursorRef.current.rowIndex, typeCol === 'effTyp' ? { effTyp: next } : { effTyp2: next });
+        // Second digit completes the code: warn if the Neo Geo compiler drops it on this channel kind.
+        const dropped = cursorRef.current.digitIndex === 1
+          ? neoGeoDroppedEffectWarning(useFormatStore.getState().furnaceNative?.chipIds, cursorRef.current.channelIndex, next) : null;
+        if (dropped && !warnedDroppedEffects.has(dropped)) { warnedDroppedEffects.add(dropped); notify.warning(dropped); }
         applyEntryAdvance(typeCol, cursorRef.current.digitIndex);
         return true;
       }

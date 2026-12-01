@@ -7,6 +7,7 @@ import { PatternEditorCanvas } from './PatternEditorCanvas';
 import { useSettingsStore } from '@stores/useSettingsStore';
 import { GridSequencer } from '@components/grid/GridSequencer';
 import { PianoRollView } from './PianoRollView';
+import { neoGeoChannelEffects } from '@/lib/export/neogeo/neoGeoChannelEffects';
 import { useTrackerStore, useCursorStore, useInstrumentStore, useUIStore , useFormatStore } from '@stores';
 import { useShallow } from 'zustand/react/shallow';
 import { useTrackerView } from '@hooks/views/useTrackerView';
@@ -788,6 +789,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
           const inst = useInstrumentStore.getState().getInstrument(cell.instrument);
           return inst?.synthType;
         })()}
+        allowedEffects={neoGeoChannelEffects(useFormatStore.getState().furnaceNative?.chipIds, useCursorStore.getState().cursor.channelIndex)}
       />
       <UndoHistoryPanel isOpen={showUndoHistory} onClose={() => setShowUndoHistory(false)} />
       <ImportDialogHost open={showImportModule} onClose={() => setShowImportModule(false)} />

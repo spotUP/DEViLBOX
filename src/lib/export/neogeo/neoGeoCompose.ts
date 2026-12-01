@@ -11,6 +11,7 @@ import type { Pattern, TrackerCell, ChannelData } from '@/types/tracker';
 import type { InstrumentConfig, FurnaceConfig } from '@/types/instrument';
 import { ym2610TimerBHz, volumeColumnEffect, isNeoGeoInstrument, type FurnaceModuleSong } from '../FurnaceModuleExporter';
 import { xmVolToFurnace } from '@/lib/import/furnaceEditorCells';
+import { neoChannelKind, neoGeoAllowedEffects, FX_ANY, FX_FM_ONLY, type NeoChannelKind } from './neoGeoChannelEffects';
 
 /** Channel index of each voice in the extended-FM chip (0xa6). */
 export const NEO = {
@@ -21,14 +22,7 @@ export const NEO_CHANNELS = 17;
 const CHANNEL_NAMES = ['FM 1', 'FM 2 OP1', 'FM 2 OP2', 'FM 2 OP3', 'FM 2 OP4', 'FM 3', 'FM 4',
   'SSG 1', 'SSG 2', 'SSG 3', 'ADPCM-A 1', 'ADPCM-A 2', 'ADPCM-A 3', 'ADPCM-A 4', 'ADPCM-A 5', 'ADPCM-A 6', 'ADPCM-B'];
 
-export type NeoChannelKind = 'fm' | 'op' | 'ssg' | 'adpcmA' | 'adpcmB';
-export function neoChannelKind(ch: number): NeoChannelKind {
-  if (ch >= 1 && ch <= 4) return 'op';
-  if (ch >= 7 && ch <= 9) return 'ssg';
-  if (ch >= 10 && ch <= 15) return 'adpcmA';
-  if (ch === 16) return 'adpcmB';
-  return 'fm';
-}
+export { neoChannelKind, type NeoChannelKind } from './neoGeoChannelEffects';
 
 /** Instrument types in the Furnace file. */
 export const INS_FM = 1, INS_SSG = 6, INS_ADPCM_A = 37, INS_ADPCM_B = 38;
@@ -36,13 +30,6 @@ export const INS_FM = 1, INS_SSG = 6, INS_ADPCM_A = 37, INS_ADPCM_B = 38;
 /** Volume range of each channel kind, as furtool clamps it. */
 const VOL_MAX: Record<NeoChannelKind, number> = { fm: 0x7f, op: 0x7f, ssg: 0x0f, adpcmA: 0x1f, adpcmB: 0xff };
 
-// Effects furtool converts (furtool.py fx table). Everything else is fatal or dropped.
-const FX_ANY = new Set([0x00, 0x01, 0x02, 0x03, 0x04, 0x08, 0x09, 0x0a, 0x0b, 0x0d, 0x0f, 0x80, 0xff,
-  0xe0, 0xe1, 0xe2, 0xe5, 0xe6, 0xe8, 0xe9, 0xea, 0xec, 0xed,
-  0xf8, 0xf9]); // F8/F9 volume step: ArcadeGame tools/nsstool_fx.py + nullsound vol_step_u/d
-const FX_FM_ONLY = new Set([0x12, 0x13, 0x14, 0x15]);
-// FM 2 operator channels: furtool's op-channel table has only these (others raise KeyError).
-const FX_OP = new Set([0x03, 0x04, 0x0a, 0xea, 0xed]);
 // SSG macros furtool reads: vol 0, arp 1, noise freq 2 (vendored third-party/ngdevkit furtool + nss-ssg.s only), wave 3,
 // envelope shape 6, envelope num 7 / den 8.
 const SSG_MACROS = new Set([0, 1, 2, 3, 6, 7, 8]);
@@ -258,16 +245,16 @@ export function lintNeoGeoSong(song: FurnaceModuleSong): string[] {
           // Neo Geo channels use Furnace notation: FDxx is the BPM change (virtual tempo N), 0Fxx stays a speed.
           if (t === 0xfd) { const e = v ? tempoProblem(song, v) : null; if (e) out.push(`${where}: BPM change FD${hex(v)}: ${e}`); continue; }
           if (t === 0x0f && v >= 0x20) { out.push(`${where}: 0F${hex(v)} sets speed ${v} (Furnace notation); a BPM change is FD${hex(v)}`); continue; }
-          if (kind === 'op') {
-            if (!FX_OP.has(t)) out.push(`${where}: effect ${fx} crashes furtool on an FM 2 operator channel (only 03, 04, 0A, EA, ED)`);
+          if (!neoGeoAllowedEffects(kind).has(t)) {
+            out.push(`${where}: ${kind === 'op' ? `effect ${fx} crashes furtool on an FM 2 operator channel (only 03, 04, 0A, EA, ED)`
+              : FX_FM_ONLY.has(t) ? `effect ${fx} works on FM channels only`
+              : !FX_ANY.has(t) ? `effect ${fx} is not supported by furtool`
+              : kind === 'ssg' ? `SSG has no panning (${fx})`
+              : `ADPCM-B has no fine pitch (${fx})`}`);
             continue;
           }
-          if (FX_FM_ONLY.has(t)) { if (kind !== 'fm') out.push(`${where}: effect ${fx} works on FM channels only`); continue; }
-          if (!FX_ANY.has(t)) { out.push(`${where}: effect ${fx} is not supported by furtool`); continue; }
-          if ((t === 0x08 || t === 0x80) && kind === 'ssg') out.push(`${where}: SSG has no panning (${fx})`);
           // Furnace 00xy runs until 0000, and an editor cell stores 0000 as an empty effect, so nothing can stop it.
           if (t === 0x00) out.push(`${where}: arpeggio ${fx} never stops (0000 cannot be written); use an arp macro or notes`);
-          if (t === 0xe5 && kind === 'adpcmB') out.push(`${where}: ADPCM-B has no fine pitch (${fx})`);
         }
       });
     });

@@ -15,10 +15,10 @@
  */
 import { liveTrackerSong } from '@/lib/song/liveSong';
 import { useProjectStore } from '@/stores/useProjectStore';
-import { FurnaceDispatchPlatform } from '@/engine/furnace-dispatch/platforms';
 import { furnaceSettingsForExport } from './furnaceSongSettings';
 import { exportFurnaceModule, type FurnaceModuleResult } from './FurnaceModuleExporter';
 import { neoGeoExportLint } from './neogeo/neoGeoCompose';
+import { isNeoGeoExtendedFm } from './neogeo/neoGeoChannelEffects';
 import { exportFurnaceAyScramble, ayScrambleTempoWarning, type AyScrambleTarget, type FurnaceAyScrambleResult } from './FurnaceExporter';
 import { exportWithOpenMPT, type OpenMPTExportOptions, type OpenMPTExportResult } from './OpenMPTExporter';
 import { exportSongToMOD, type ModExportResult } from './modExport';
@@ -114,7 +114,7 @@ export async function exportMidiFile(options: MidiFileOptions): Promise<MidiFile
 export function exportFurnaceModuleFile(): FurnaceModuleResult {
   const song = liveTrackerSong();
   // An imported extended-FM module (0xa6) keeps its 17-channel layout on export.
-  const extendedFm = song.furnaceNative?.chipIds.includes(FurnaceDispatchPlatform.YM2610_EXT) ?? false;
+  const extendedFm = isNeoGeoExtendedFm(song.furnaceNative?.chipIds);
   const modSong = { ...song, extendedFm, ...furnaceSettingsForExport(useProjectStore.getState().metadata) };
   const r = exportFurnaceModule(modSong);
   return { ...r, warnings: [...r.warnings, ...neoGeoExportLint(modSong)] };

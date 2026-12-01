@@ -22,7 +22,12 @@ interface EffectPickerProps {
   onClose: () => void;
   /** Optional synth type to show platform-specific effects */
   synthType?: string;
+  /** Effect codes the export target keeps on this channel; others are greyed out (still selectable). */
+  allowedEffects?: ReadonlySet<number>;
 }
+
+/** Tooltip on effects outside `allowedEffects`. */
+export const DROPPED_EFFECT_TOOLTIP = 'dropped by the Neo Geo compiler';
 
 type ExtendedCategory = EffectCategory | 'chip';
 
@@ -46,7 +51,7 @@ const EXTENDED_CATEGORY_COLORS: Record<ExtendedCategory, string> = {
   chip: 'text-pink-400',
 };
 
-export const EffectPicker: React.FC<EffectPickerProps> = ({ isOpen, position, onSelect, onClose, synthType }) => {
+export const EffectPicker: React.FC<EffectPickerProps> = ({ isOpen, position, onSelect, onClose, synthType, allowedEffects }) => {
   const [filter, setFilter] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<ExtendedCategory | 'all'>('all');
   const ref = useRef<HTMLDivElement>(null);
@@ -129,21 +134,13 @@ export const EffectPicker: React.FC<EffectPickerProps> = ({ isOpen, position, on
 
   if (!isOpen) return null;
 
+  // The [effTyp, eff] an entry writes. E-command: effTyp 14 (E), eff = subcommand << 4;
+  // Furnace platform effect and regular FT2 effect: the key is the hex code.
+  const pickedEffect = (eff: typeof allEffects[0]): [number, number] =>
+    eff.isExtended ? [14, parseInt(eff.key.substring(1), 16) << 4] : [parseInt(eff.key, 16), 0];
+
   const handleSelect = (eff: typeof allEffects[0]) => {
-    // Parse the effect key to get effTyp and eff values
-    if (eff.isExtended) {
-      // E-command: effTyp = 14 (E), eff = subcommand << 4
-      const subCmd = parseInt(eff.key.substring(1), 16);
-      onSelect(14, subCmd << 4);
-    } else if (eff.isFurnace) {
-      // Furnace platform effect: key is hex code like "10", "11", etc.
-      const effTyp = parseInt(eff.key, 16);
-      onSelect(effTyp, 0);
-    } else {
-      // Regular FT2 effect: parse key as hex
-      const effTyp = parseInt(eff.key, 16);
-      onSelect(effTyp, 0);
-    }
+    onSelect(...pickedEffect(eff));
     onClose();
   };
 
@@ -255,11 +252,14 @@ export const EffectPicker: React.FC<EffectPickerProps> = ({ isOpen, position, on
               const colorClass = eff.isFurnace
                 ? EXTENDED_CATEGORY_COLORS.chip
                 : EXTENDED_CATEGORY_COLORS[eff.category];
+              const dropped = allowedEffects !== undefined && !allowedEffects.has(pickedEffect(eff)[0]);
               return (
                 <button
                   key={eff.isFurnace ? `f-${eff.key}-${eff.command}` : eff.isExtended ? `e-${eff.key}` : `n-${eff.key}`}
                   onClick={() => handleSelect(eff)}
-                  className="w-full flex items-center gap-2 px-2 py-1.5 rounded hover:bg-dark-bgSecondary transition-colors text-left group"
+                  title={dropped ? DROPPED_EFFECT_TOOLTIP : undefined}
+                  data-dropped={dropped || undefined}
+                  className={`w-full flex items-center gap-2 px-2 py-1.5 rounded hover:bg-dark-bgSecondary transition-colors text-left group${dropped ? ' opacity-40' : ''}`}
                 >
                   <span className={`font-mono text-xs font-bold w-8 ${colorClass}`}>
                     {eff.command.substring(0, 3)}
