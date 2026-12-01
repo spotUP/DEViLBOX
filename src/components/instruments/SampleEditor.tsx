@@ -52,7 +52,8 @@ import { bufferToDataUrl } from '../../utils/audio/SampleProcessing';
 import { drawSampleWaveform } from '../../utils/audio/drawSampleWaveform';
 import type { WaveformDrawOptions } from '../../utils/audio/drawSampleWaveform';
 import { useSampleEditorState } from '../../hooks/useSampleEditorState';
-import type { DragTarget } from '../../hooks/useSampleEditorState';
+import type { DragTarget, SampleExportFormat } from '../../hooks/useSampleEditorState';
+import { SAMPLE_EXPORT_FORMATS } from '../../hooks/useSampleEditorState';
 import { addManualSlice } from '../../lib/audio/BeatSliceAnalyzer';
 import { UADEEngine } from '../../engine/uade/UADEEngine';
 import { UADELiveParamsBar } from './controls/UADELiveParamsBar';
@@ -178,6 +179,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
 
   // ─── Waveform Studio modal state ────────────────────────────────
   const [showWaveformStudio, setShowWaveformStudio] = React.useState(false);
+  const [exportFormat, setExportFormat] = React.useState<SampleExportFormat>('wav');
   const [valueDialog, setValueDialog] = React.useState<SampleValueKind | null>(null);
   const [showStretch, setShowStretch] = React.useState(false);
 
@@ -332,7 +334,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
     doStretch,
     doUndo,
     doRedo,
-    doExportWav,
+    doExportSample,
     doFindLoop,
     doSnapLoopToZero,
     params: editorParams,
@@ -1800,14 +1802,21 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
             <div className="w-px h-6 bg-dark-border mx-1" />
 
             {/* Export */}
+            <CustomSelect
+              value={exportFormat}
+              onChange={(v) => setExportFormat(v as SampleExportFormat)}
+              options={SAMPLE_EXPORT_FORMATS.map((f) => ({ value: f.value, label: f.label }))}
+              className="input"
+              title="File format for Export"
+            />
             <Button
               variant="primary"
               size="sm"
-              onClick={doExportWav}
-              title="Export the sample as a WAV file to your disk"
+              onClick={() => void doExportSample(exportFormat)}
+              title="Export the sample in the chosen format to your disk"
               icon={<Download size={13} />}
             >
-              Export WAV
+              Export
             </Button>
           </div>
 

@@ -123,6 +123,7 @@ target_link_options(OpenMPTSoundlib PRIVATE
 '_osl_save_xm',\
 '_osl_save_it',\
 '_osl_save_s3m',\
+'_osl_save_sample8',\
 '_osl_get_save_buffer',\
 '_osl_get_save_buffer_size',\
 '_osl_free_save_buffer',\
@@ -145,6 +146,8 @@ target_link_options(OpenMPTSoundlib PRIVATE
   "SHELL:-s STACK_SIZE=1048576"
   "SHELL:-s NO_FILESYSTEM=0"
   "SHELL:-s ENVIRONMENT='web,worker'"
+  # Emscripten 7 dropped wasmBinary from the default list; the vitest shim hands the bytes over through it.
+  "SHELL:-s INCOMING_MODULE_JS_API=[wasmBinary,locateFile,print,printErr]"
   -O2
   --no-entry
 )

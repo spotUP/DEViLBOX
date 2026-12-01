@@ -12,6 +12,15 @@ import { notify } from '../stores/useNotificationStore';
 import { useSampleEditorUndo } from './useSampleEditorUndo';
 import { sampleLoopToView, viewLoopToSample, LOOP_VIEW_KEYS, type LoopType, type SampleLoopView } from '@/utils/audio/sampleLoopView';
 import type { SampleConfig } from '@typedefs/instrument';
+import { samplePcm8 } from '@lib/export/chipRamSamplePatch';
+
+/** File formats the sample editor exports. 8SVX and raw are written by OpenMPT's sample writers (WASM). */
+export const SAMPLE_EXPORT_FORMATS = [
+  { value: 'wav', label: 'WAV', ext: 'wav', mime: 'audio/wav' },
+  { value: 'iff8svx', label: 'Amiga IFF 8SVX', ext: '8svx', mime: 'audio/x-8svx' },
+  { value: 'raw8', label: 'Raw 8-bit Signed', ext: 'raw', mime: 'application/octet-stream' },
+] as const;
+export type SampleExportFormat = (typeof SAMPLE_EXPORT_FORMATS)[number]['value'];
 
 // ─── Types ─────────────────────────────────────────────────────────────
 
@@ -125,7 +134,7 @@ export interface SampleEditorState {
   doStretch: (speedPercent: number, keepPitch: boolean) => Promise<void>;
   doUndo: () => void;
   doRedo: () => void;
-  doExportWav: () => Promise<void>;
+  doExportSample: (format: SampleExportFormat) => Promise<void>;
   doFindLoop: () => void;
   doSnapLoopToZero: () => void;
 
@@ -461,26 +470,39 @@ export function useSampleEditorState(opts: UseSampleEditorStateOptions): SampleE
     }
   }, [audioBuffer, loopView, pushUndo, setAudioBuffer, onPersistBuffer, clearSelection, showAll]);
 
-  const doExportWav = useCallback(async () => {
+  const doExportSample = useCallback(async (format: SampleExportFormat) => {
     if (!audioBuffer) return;
+    const fmt = SAMPLE_EXPORT_FORMATS.find((f) => f.value === format) ?? SAMPLE_EXPORT_FORMATS[0];
     try {
       const wavData = await WaveformProcessor.bufferToWav(audioBuffer);
-      const blob = new Blob([wavData], { type: 'audio/wav' });
+      let data: ArrayBuffer = wavData;
+      if (fmt.value !== 'wav') {
+        const pcm = samplePcm8({ audioBuffer: wavData } as SampleConfig);
+        if (!pcm) throw new Error('could not read the sample PCM');
+        const loop = loopView.loopEnabled && loopView.loopType !== 'off'
+          ? [Math.round(loopView.loopStart * pcm.length), Math.round(loopView.loopEnd * pcm.length)]
+          : [0, 0];
+        const { saveSample8 } = await import('@lib/import/wasm/OpenMPTSoundlib');
+        const out = await saveSample8(pcm, audioBuffer.sampleRate, fmt.value, loop[0], loop[1]);
+        if (!out) throw new Error('the sample writer returned no data');
+        data = out;
+      }
+      const blob = new Blob([data], { type: fmt.mime });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = 'sample.wav';
+      a.download = `sample.${fmt.ext}`;
       document.body.appendChild(a);
       a.click();
       a.remove();
       // Revoking at once can cancel the download before the browser reads the blob.
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
-      notify.success('Sample exported as WAV');
+      notify.success(`Sample exported as ${fmt.label}`);
     } catch (err) {
-      console.error('[SampleEditor] WAV export failed', err);
-      notify.error(`Failed to export WAV: ${err instanceof Error ? err.message : String(err)}`);
+      console.error(`[SampleEditor] ${fmt.label} export failed`, err);
+      notify.error(`Failed to export ${fmt.label}: ${err instanceof Error ? err.message : String(err)}`);
     }
-  }, [audioBuffer]);
+  }, [audioBuffer, loopView]);
 
   const doFindLoop = useCallback(() => {
     if (!audioBuffer) return;
@@ -541,7 +563,7 @@ export function useSampleEditorState(opts: UseSampleEditorStateOptions): SampleE
     doFadeIn, doFadeOut, doVolumeUp, doVolumeDown,
     doReverse, doNormalize, doDcRemoval,
     doPasteReplace, doPasteMix, doAmplify, doResize, doInsertSilence, doResample, doStretch,
-    doUndo, doRedo, doExportWav, doFindLoop, doSnapLoopToZero,
+    doUndo, doRedo, doExportSample, doFindLoop, doSnapLoopToZero,
     params, updateParam, updateParams: onUpdateParams,
   };
 }

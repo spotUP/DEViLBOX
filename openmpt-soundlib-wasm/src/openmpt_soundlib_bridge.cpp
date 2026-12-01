@@ -725,6 +725,48 @@ EMSCRIPTEN_KEEPALIVE int osl_save_xm(void)  { return do_save(1); }
 EMSCRIPTEN_KEEPALIVE int osl_save_it(void)  { return do_save(2); }
 EMSCRIPTEN_KEEPALIVE int osl_save_s3m(void) { return do_save(3); }
 
+/**
+ * Write one 8-bit signed mono sample as a standalone sample file through
+ * OpenMPT's own writers: format 0 = Amiga IFF 8SVX (SaveIFFSample, loop in the
+ * VHDR), 1 = raw 8-bit signed PCM (SaveRAWSample). A loop is stored when
+ * loopEnd > loopStart. Uses a temporary CSoundFile so the loaded module (g_sf)
+ * stays untouched. Result in the save buffer (osl_get_save_buffer).
+ */
+EMSCRIPTEN_KEEPALIVE
+int osl_save_sample8(const int8_t *data, int32_t numFrames, uint32_t sampleRate,
+                     uint32_t loopStart, uint32_t loopEnd, int format) {
+    g_save_buf.clear();
+    if (!data || numFrames <= 0 || (format != 0 && format != 1)) return 0;
+
+    CSoundFile *sf = new CSoundFile();
+    sf->Create(MOD_TYPE_IT, 4);
+    sf->m_nSamples = 1;
+    sf->m_szNames[1] = "";
+    ModSample &smp = sf->GetSample(1);
+    smp.Initialize(MOD_TYPE_IT);
+    smp.nLength = static_cast<SmpLength>(numFrames);
+    smp.nC5Speed = sampleRate;
+    bool ok = false;
+    if (smp.AllocateSample()) {
+        memcpy(smp.sampleb(), data, static_cast<size_t>(numFrames));
+        if (loopEnd > loopStart && loopEnd <= static_cast<uint32_t>(numFrames)) {
+            smp.nLoopStart = loopStart;
+            smp.nLoopEnd = loopEnd;
+            smp.uFlags.set(CHN_LOOP);
+        }
+        GrowingStringBuf sbuf;
+        std::ostream oss(&sbuf);
+        ok = format == 0 ? sf->SaveIFFSample(1, oss) : sf->SaveRAWSample(1, oss);
+        if (ok) {
+            std::string out = sbuf.str();
+            g_save_buf.assign(out.begin(), out.end());
+        }
+    }
+    sf->Destroy();
+    delete sf;
+    return ok ? 1 : 0;
+}
+
 EMSCRIPTEN_KEEPALIVE
 const void *osl_get_save_buffer(void) {
     return g_save_buf.empty() ? nullptr : g_save_buf.data();

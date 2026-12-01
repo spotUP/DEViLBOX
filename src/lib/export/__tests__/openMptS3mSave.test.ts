@@ -1,22 +1,7 @@
 // Regression: SaveS3M seeks forward past the written header; libc++ stringbuf refused, so everything after the header was dropped (256 B files).
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import { expect, it } from 'vitest';
+import { shimOpenMptScriptTag } from './openMptShim';
 
-function shimOpenMptScriptTag(): void {
-  const dir = path.resolve(__dirname, '../../../../public/openmpt');
-  const realCreate = document.createElement.bind(document);
-  document.createElement = ((tag: string) => (tag === 'script' ? ({} as HTMLScriptElement) : realCreate(tag))) as typeof document.createElement;
-  document.head.appendChild = ((s: HTMLScriptElement) => {
-    // eslint-disable-next-line no-new-func
-    new Function(`${readFileSync(path.join(dir, 'OpenMPTSoundlib.js'), 'utf8')}\n;globalThis.createOpenMPTSoundlib = createOpenMPTSoundlib;`)();
-    const g = globalThis as unknown as { createOpenMPTSoundlib: (o: object) => unknown };
-    const factory = g.createOpenMPTSoundlib;
-    g.createOpenMPTSoundlib = (o) => factory({ ...o, wasmBinary: readFileSync(path.join(dir, 'OpenMPTSoundlib.wasm')) });
-    queueMicrotask(() => s.onload?.(new Event('load')));
-    return s;
-  }) as typeof document.head.appendChild;
-}
 
 it('S3M save writes the patterns, not just the header', async () => {
   shimOpenMptScriptTag();

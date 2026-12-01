@@ -444,19 +444,40 @@ export async function saveModule(format: SaveFormat): Promise<ArrayBuffer | null
     default: return null;
   }
 
-  if (!ok) return null;
+  return ok ? takeSaveBuffer(m) : null;
+}
 
+/** Copy the save buffer out of the WASM heap and free it. */
+function takeSaveBuffer(m: WasmModule): ArrayBuffer | null {
   const bufPtr = m._osl_get_save_buffer();
   const bufSize = m._osl_get_save_buffer_size();
-
   if (!bufPtr || bufSize === 0) return null;
-
-  // Copy out of WASM heap
   const result = new ArrayBuffer(bufSize);
   new Uint8Array(result).set(new Uint8Array(m.HEAPU8.buffer, bufPtr, bufSize));
-
   m._osl_free_save_buffer();
   return result;
+}
+
+export type SampleFileFormat = 'iff8svx' | 'raw8';
+
+/**
+ * Write one 8-bit signed mono sample as a standalone file with OpenMPT's own
+ * sample writers (SaveIFFSample / SaveRAWSample). A loop is stored in the 8SVX
+ * VHDR when loopEnd > loopStart (frames). The loaded module is not touched.
+ */
+export async function saveSample8(
+  pcm: Int8Array,
+  sampleRate: number,
+  format: SampleFileFormat,
+  loopStart = 0,
+  loopEnd = 0,
+): Promise<ArrayBuffer | null> {
+  const m = await getModule();
+  const ptr = m._malloc(Math.max(1, pcm.length));
+  new Int8Array(m.HEAPU8.buffer, ptr, pcm.length).set(pcm);
+  const ok = m._osl_save_sample8(ptr, pcm.length, Math.round(sampleRate), Math.round(loopStart), Math.round(loopEnd), format === 'iff8svx' ? 0 : 1);
+  m._free(ptr);
+  return ok ? takeSaveBuffer(m) : null;
 }
 
 // ─── Order list helpers ────────────────────────────────────────────────────
