@@ -19,7 +19,7 @@
  */
 
 import type { TrackerSong } from '@/engine/TrackerReplayer';
-import { patchModuleByLayout } from './layoutPatch';
+import { patchModuleByLayout, positionNoteTranspose } from './layoutPatch';
 
 // ── Standard DM2 period table (85 entries, index 0 = no note) ────────────
 const DM2_PERIODS: number[] = [
@@ -256,7 +256,8 @@ export async function exportDeltaMusic2(
         blockNum = 255;
       }
 
-      trackEntries[ch].push({ blockNumber: blockNum, transpose: 0 });
+      // The block holds the typed note; the track entry transpose lives in the layout (playTranspose).
+      trackEntries[ch].push({ blockNumber: blockNum, transpose: positionNoteTranspose(song.uadePatternLayout, 'deltaMusic2', patIdx, ch, 16) });
     }
   }
 

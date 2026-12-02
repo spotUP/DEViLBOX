@@ -16,7 +16,7 @@
  * XM note-off (97) maps to SA 0x7F (force quiet).
  */
 
-import { patchModuleByLayout } from './layoutPatch';
+import { patchModuleByLayout, positionNoteTranspose } from './layoutPatch';
 import { editedCells } from '@/lib/song/gridBaseline';
 import { parseSonicArrangerFile } from '@/lib/import/formats/SonicArrangerParser';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
@@ -304,7 +304,8 @@ export async function exportSonicArranger(
       channels.push({
         startTrackRow: startRow,
         soundTranspose: 0,
-        noteTranspose: 0,
+        // The rows hold the typed note; the position note transpose lives in the layout (playTranspose).
+        noteTranspose: positionNoteTranspose(song.uadePatternLayout, 'sonicArranger', patIdx, ch, patLen),
       });
     }
 

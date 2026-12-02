@@ -13,9 +13,22 @@ import { exportInStereo2 } from '@/lib/export/InStereo2Exporter';
 import { exportPumaTrackerFile } from '@/lib/export/PumaTrackerExporter';
 import { parseSynthesisFile } from '@/lib/import/formats/SynthesisParser';
 import { exportSynthesis } from '@/lib/export/SynthesisExporter';
+import { parseSoundMonFile } from '@/lib/import/formats/SoundMonParser';
+import { exportSongToSoundMon } from '@/lib/export/soundMonExport';
+import { parseDeltaMusic1File } from '@/lib/import/formats/DeltaMusic1Parser';
+import { exportDeltaMusic1 } from '@/lib/export/DeltaMusic1Exporter';
+import { parseDeltaMusic2File } from '@/lib/import/formats/DeltaMusic2Parser';
+import { exportDeltaMusic2 } from '@/lib/export/DeltaMusic2Exporter';
+import { parseFCFile } from '@/lib/import/formats/FCParser';
+import { exportFC } from '@/lib/export/FCExporter';
+import { parseSonicArrangerFile } from '@/lib/import/formats/SonicArrangerParser';
+import { exportSonicArranger } from '@/lib/export/SonicArrangerExporter';
+import { parseSidMon2File } from '@/lib/import/formats/SidMon2Parser';
+import { buildSidMon2File } from '@/lib/export/SidMon2Writer';
 
 const bytesOf = (p: string) => new Uint8Array(readFileSync(p));
 const abOf = (p: string) => { const b = bytesOf(p); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer; };
+const abOf2 = (b: Uint8Array) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
 const fromBlob = async (b: Blob) => new Uint8Array(await b.arrayBuffer());
 
 /** Transposes in song order: one per (position, channel) as the player applies them. */
@@ -85,7 +98,46 @@ describe('from-scratch export keeps the note transposes', () => {
     expect(transposes(again)).toEqual(before);
   });
 
+  // Formats whose from-scratch writer used to store every position transpose as 0 (shared fix: positionNoteTranspose).
+  // Digital Mugician has the same fix but no case: its from-scratch file does not reopen in the replayer (believe.dmu, flight.dmu).
+  const parse: Record<string, (b: Uint8Array, name: string) => Promise<TrackerSong>> = {
+    soundMon: (b, n) => parseSoundMonFile(abOf2(b), n),
+    deltaMusic1: (b, n) => parseDeltaMusic1File(abOf2(b), n),
+    deltaMusic2: async (b, n) => parseDeltaMusic2File(b, n)!,
+    futureComposer: async (b, n) => parseFCFile(abOf2(b), n),
+    sonicArranger: (b, n) => parseSonicArrangerFile(abOf2(b), n),
+    sidMon2: (b, n) => parseSidMon2File(abOf2(b), n),
+  };
+  const fromScratch: Record<string, (s: TrackerSong) => Promise<Uint8Array>> = {
+    soundMon: (s) => fromBlob(exportSongToSoundMon(s).data),
+    deltaMusic1: async (s) => { delete s.deltaMusic1FileData; return fromBlob((await exportDeltaMusic1(s)).data); },
+    deltaMusic2: async (s) => { delete s.deltaMusic2FileData; return fromBlob((await exportDeltaMusic2(s)).data); },
+    futureComposer: async (s) => { delete s.futureComposerFileData; return new Uint8Array(exportFC(s)); },
+    sonicArranger: async (s) => { delete s.sonicArrangerFileData; return fromBlob((await exportSonicArranger(s)).data); },
+    sidMon2: async (s) => new Uint8Array(buildSidMon2File(s).data),
+  };
+  const corpus: Array<[string, string]> = [
+    ['soundMon', 'bp-soundmon-2/aquarivs.bp'], ['soundMon', 'bp-soundmon-3/antidust.bp3'],
+    ['deltaMusic1', 'delta-music/crusaders1.dm'], ['deltaMusic1', 'delta-music/triplex1.dm'],
+    ['deltaMusic2', 'delta-music-2/anthrox_intro.dm2'], ['deltaMusic2', 'delta-music-2/asperity megademo 3.dm2'],
+    ['futureComposer', 'future-composer-1.4/anthrox.fc'], ['futureComposer', 'future-composer-1.4/starglide1.fc'],
+    ['sonicArranger', 'sonic-arranger/almighty.sa'], ['sonicArranger', 'sonic-arranger/mega end.sa'],
+    ['sidMon2', 'sidmon-2/bruno_time.sid2'], ['sidMon2', 'sidmon-2/ice7-intro.sid2'],
+  ];
+  const carried: Record<string, boolean> = {};
+  for (const [fmt, path] of corpus) {
+    it(`${fmt} ${path}`, async () => {
+      const name = path.split('/').pop()!;
+      const song = await parse[fmt](bytesOf(`public/data/songs/${path}`), name);
+      const before = transposes(song);
+      carried[fmt] ||= before.some((t) => t !== 0);
+      const again = await parse[fmt](await fromScratch[fmt](song), name);
+      expect(transposes(again)).toEqual(before);
+    });
+  }
+
   it('the corpus songs really carry non-zero transposes (the checks above are not vacuous)', () => {
     expect(nonZero).toEqual({ is2: true, puma: true });
+    expect(Object.keys(carried).filter((k) => !carried[k])).toEqual([]);
   });
 });

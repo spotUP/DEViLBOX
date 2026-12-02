@@ -14,6 +14,7 @@
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig, TrackerCell } from '@/types';
 import type { SidMonConfig } from '@/types/instrument';
+import { positionNoteTranspose } from './layoutPatch';
 
 const MAGIC = 'SIDMON II - THE MIDI VERSION';
 const HEADER_SIZE = 90;
@@ -204,7 +205,10 @@ export function buildSidMon2File(song: TrackerSong): { data: ArrayBuffer; warnin
 
   let pos = HEADER_SIZE;
   for (let ch = 0; ch < 4; ch++) for (let p = 0; p < songLength; p++) out[pos++] = stepPattern[ch][p] & 0xFF;
-  pos += trackLen * 2; // transposes and sound transposes: zero
+  // The grid holds the typed note; the step transpose lives in the layout (playTranspose). Sound transposes stay zero: the
+  // grid instrument is the sound heard.
+  for (let ch = 0; ch < 4; ch++) for (let p = 0; p < songLength; p++) out[pos++] = positionNoteTranspose(song.uadeVariableLayout, 'sidMon2', order[p], ch) & 0xFF;
+  pos += trackLen;
   for (const t of [instrBytes, waveTable, arpTable, vibTable]) { out.set(t, pos); pos += t.length; }
   for (const s of samples) {
     v.setUint16(pos + 4, s.pcm.length >> 1);

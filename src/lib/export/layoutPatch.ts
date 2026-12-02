@@ -103,3 +103,17 @@ export function patchModuleByVariableLayout(source: ArrayBuffer | Uint8Array, la
   }
   return { bytes: buf, patched, refused };
 }
+
+/**
+ * The position note transpose a from-scratch writer stores for one (pattern, channel): typed grids keep it in the layout's
+ * playTranspose, never in the cells (docs/FORMAT_TYPED_NOTE_GRID.md). Rows a cell effect switches it off for report 0, so the
+ * first non-zero row stands for the whole position. A layout of another format (a converted song) gives 0.
+ */
+export function positionNoteTranspose(layout: UADEPatternLayout | UADEVariablePatternLayout | undefined, formatId: string, pattern: number, channel: number, rows = 64): number {
+  if (layout?.formatId !== formatId || !layout.playTranspose) return 0;
+  for (let row = 0; row < rows; row++) {
+    const t = layout.playTranspose(pattern, row, channel);
+    if (t !== 0) return t;
+  }
+  return 0;
+}

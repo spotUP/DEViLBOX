@@ -26,6 +26,7 @@ import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { parseDigitalMugicianFile } from '@/lib/import/formats/DigitalMugicianParser';
 import { encodeDigitalMugicianCell } from '@/engine/uade/encoders/DigitalMugicianEncoder';
 import { dmIndexToNote, noteToDMIndex } from '@/lib/import/formats/DigitalMugicianNotes';
+import { positionNoteTranspose } from './layoutPatch';
 
 const MAGIC_V1 = ' MUGICIAN/SOFTEYES 1990 ';
 
@@ -315,7 +316,8 @@ export async function exportDigitalMugician(
       }
     } else {
       for (let ch = 0; ch < 4; ch++) {
-        trackSteps.push({ pattern: chMap[ch] ?? 0, transpose: 0 });
+        // The pattern holds the typed note; the voice transpose lives in the layout (playTranspose).
+        trackSteps.push({ pattern: chMap[ch] ?? 0, transpose: positionNoteTranspose(song.uadePatternLayout, 'digitalMugician', patIdx, ch, 1) });
       }
     }
   }

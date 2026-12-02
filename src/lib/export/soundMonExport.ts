@@ -24,6 +24,7 @@ import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { TrackerCell, Pattern } from '@/types';
 import type { SoundMonConfig } from '@/types/instrument/exotic';
 import { noteToBpNote, soundMonStepIndex } from '@/lib/import/formats/SoundMonNotes';
+import { positionNoteTranspose } from './layoutPatch';
 
 export interface SoundMonExportResult {
   data: Blob;
@@ -312,6 +313,8 @@ export function exportSongToSoundMon(song: TrackerSong): SoundMonExportResult {
   const songLength = song.patterns.length || 1;
   const blockPool: TrackerCell[][] = [];  // unique blocks
   const trackTable: Array<{ pattern: number; soundTranspose: number; transpose: number }> = new Array(songLength * 4);
+  // The cells hold the typed note; the step transpose lives in the layout (playTranspose).
+  const noteTranspose = (seqIdx: number, ch: number) => positionNoteTranspose(song.uadePatternLayout, 'soundMon', seqIdx, ch, ROWS_PER_BLOCK);
 
   for (let seqIdx = 0; seqIdx < songLength; seqIdx++) {
     const pat = song.patterns[seqIdx];
@@ -333,10 +336,10 @@ export function exportSongToSoundMon(song: TrackerSong): SoundMonExportResult {
           if (blocksEqual(blockPool[i], rows)) { found = i; break; }
         }
         if (found >= 0) {
-          trackTable[soundMonStepIndex(seqIdx, ch)] = { pattern: found + 1, soundTranspose: 0, transpose: 0 };
+          trackTable[soundMonStepIndex(seqIdx, ch)] = { pattern: found + 1, soundTranspose: 0, transpose: noteTranspose(seqIdx, ch) };
         } else {
           blockPool.push(rows);
-          trackTable[soundMonStepIndex(seqIdx, ch)] = { pattern: blockPool.length, soundTranspose: 0, transpose: 0 };
+          trackTable[soundMonStepIndex(seqIdx, ch)] = { pattern: blockPool.length, soundTranspose: 0, transpose: noteTranspose(seqIdx, ch) };
         }
       }
     }

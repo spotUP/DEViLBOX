@@ -21,7 +21,7 @@
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { DeltaMusic1Config } from '@/types';
 import { noteToDM1Index, gridEffectToDm1 } from '@/lib/import/formats/DeltaMusic1Notes';
-import { patchModuleByLayout } from './layoutPatch';
+import { patchModuleByLayout, positionNoteTranspose } from './layoutPatch';
 
 // -- Constants ---------------------------------------------------------------
 
@@ -244,7 +244,7 @@ export async function exportDeltaMusic1(
   const blockMap = new Map<string, number>(); // key -> block index
 
   // Track entries per channel: [blockIndex, transpose][]
-  // For simplicity, transpose is always 0 (we encode absolute notes in the blocks)
+  // The blocks hold the typed note; the track entry transpose lives in the layout (playTranspose).
   const trackEntries: Array<Array<{ blockNum: number; transpose: number }>> = [[], [], [], []];
 
   const songLen = song.songPositions.length;
@@ -304,7 +304,7 @@ export async function exportDeltaMusic1(
         blockMap.set(key, allBlocks.length);
         allBlocks.push(block);
       }
-      trackEntries[ch].push({ blockNum: blockMap.get(key)!, transpose: 0 });
+      trackEntries[ch].push({ blockNum: blockMap.get(key)!, transpose: positionNoteTranspose(song.uadePatternLayout, 'deltaMusic1', patIdx, ch, ROWS_PER_BLOCK) });
     }
   }
 

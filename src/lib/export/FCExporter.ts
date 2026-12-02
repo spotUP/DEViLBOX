@@ -26,7 +26,7 @@
  */
 
 import type { TrackerSong } from '@/engine/TrackerReplayer';
-import { patchModuleByLayout } from './layoutPatch';
+import { patchModuleByLayout, positionNoteTranspose } from './layoutPatch';
 
 function writeU16BE(view: DataView, off: number, val: number): void {
   view.setUint16(off, val, false);
@@ -175,7 +175,8 @@ export function exportFC(song: TrackerSong): ArrayBuffer {
         patMap.get(`${songPatIdx}:2`) ?? 0,
         patMap.get(`${songPatIdx}:3`) ?? 0,
       ] as [number, number, number, number],
-      transpose: [0, 0, 0, 0] as [number, number, number, number],
+      // The cells hold the typed note; the sequence transpose lives in the layout (playTranspose).
+      transpose: [0, 1, 2, 3].map((ch) => positionNoteTranspose(song.uadePatternLayout, 'futureComposer', songPatIdx, ch, 32)) as [number, number, number, number],
       offsetIns: [0, 0, 0, 0] as [number, number, number, number],
       speed: i === 0 ? (song.initialSpeed ?? 3) : 0,
     });
