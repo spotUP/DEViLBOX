@@ -28,14 +28,9 @@ export const BP_PERIODS: readonly number[] = [
 
 const BP_INDEX_OFFSET = 35;
 
-/** The player's byte add of note and transpose, sign-extended. */
-export function bpPlayedNote(note: number, transpose: number): number {
-  return ((note + transpose) << 24) >> 24;
-}
-
 /**
- * The note a SoundMon note value plays (after transpose, see bpPlayedNote),
- * in periodNotes naming; 0 for no note or a value outside the table.
+ * The note a SoundMon note value plays (the player adds the step transpose
+ * first, a sign-extended byte add), in periodNotes naming; 0 for no note or a value outside the table.
  */
 export function bpNoteToNote(played: number): number {
   const idx = played + BP_INDEX_OFFSET;

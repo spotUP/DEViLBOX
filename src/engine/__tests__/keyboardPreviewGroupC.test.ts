@@ -149,7 +149,10 @@ describe('SoundMon: a synth instrument typed on the keyboard is the replayer voi
   it('antidust.bp3: instruments 5 and 6 (synth, no PCM) have the song pitch, level and envelope', async () => {
     const name = 'antidust.bp3';
     const raw = corpus(name);
-    const song = await parseModuleToSong(new File([raw], name)) as unknown as GridSong & { soundMonFileData?: ArrayBuffer };
+    const song = await parseModuleToSong(new File([raw], name)) as unknown as GridSong & {
+      soundMonFileData?: ArrayBuffer;
+      uadePatternLayout?: { playTranspose?: (pattern: number, row: number, channel: number) => number };
+    };
     const ab = song.soundMonFileData ?? raw;
     for (const ins of [5, 6]) {
       const n = firstNote(song, [ins]);
@@ -164,7 +167,9 @@ describe('SoundMon: a synth instrument typed on the keyboard is the replayer voi
       const s = renderTicks(a.proc, startTick + ticks + 10, side).subarray((startTick + 1) * FPT);
       const b = await startWorklet('soundmon', 'SoundMon', emscriptenTransform);
       await b.send({ type: 'loadModule', moduleData: ab });
-      await b.send({ type: 'previewNoteOn', instrument: n.ins, note: noteToBpNote(n.note) });
+      // The grid shows the typed note; the player adds the step transpose: the key plays the sounded note.
+      const transpose = song.uadePatternLayout!.playTranspose!(song.songPositions[n.posIdx], n.row, n.ch);
+      await b.send({ type: 'previewNoteOn', instrument: n.ins, note: noteToBpNote(n.note) + transpose });
       const p = renderTicks(b.proc, ticks + 10, 0);
       expectSameVoice(`${name} instrument ${ins}`, s, p, ticks);
     }

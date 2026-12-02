@@ -37,14 +37,20 @@ async function parse(data: Uint8Array, name: string): Promise<TrackerSong> {
   return parseSoundMonFile(ab, name);
 }
 
-/** A channel's notes in song order, consecutive repeats collapsed. */
+/**
+ * A channel's sounded notes in song order, consecutive repeats collapsed. The grid shows the typed
+ * note (owner 2026-12-01); the sounded note adds the step transpose the player applies at play time.
+ */
 function channelPitches(song: TrackerSong, ch: number, count: number): number[] {
   const out: number[] = [];
+  const layout = song.uadePatternLayout!;
   for (const p of song.songPositions) {
-    for (const cell of song.patterns[p].channels[ch].rows) {
-      if (cell.note > 0 && cell.note < 97 && cell.note !== out[out.length - 1]) out.push(cell.note);
-      if (out.length === count) return out;
-    }
+    song.patterns[p].channels[ch].rows.forEach((cell, row) => {
+      if (out.length === count || cell.note <= 0 || cell.note >= 97) return;
+      const sounded = bpNoteToNote(noteToBpNote(cell.note) + layout.playTranspose!(p, row, ch));
+      if (sounded !== out[out.length - 1]) out.push(sounded);
+    });
+    if (out.length === count) return out;
   }
   return out;
 }
@@ -73,7 +79,7 @@ describe('BP SoundMon grid plays what the replayer plays', () => {
     expect(channelPitches(song, 1, 8)).toEqual([15, 27, 15, 27, 15, 27, 15, 27]);                                   // voice 1
   });
 
-  it('option 10 with a high nibble plays the row without the step transpose', async () => {
+  it('option 10 with a high nibble plays the row without the step transpose; the grid shows both typed', async () => {
     // nicktune1 step 0, column 0 (Paula voice 3): pattern 1, transpose 0, rows 0/2 = notes 27/30.
     const data = bytes('public/data/songs/bp-soundmon-2/nicktune1.bp').slice();
     const songLength = (data[30] << 8) | data[31];
@@ -83,8 +89,11 @@ describe('BP SoundMon grid plays what the replayer plays', () => {
     data[row0 + 2] = 0x10;                           // ... high nibble: transpose off
     const song = await parse(data, 'nicktune1.bp');
     const rows = song.patterns[0].channels[3].rows;
-    expect(rows[0].note).toBe(bpNoteToNote(27));     // untransposed
-    expect(rows[2].note).toBe(bpNoteToNote(30 + 5)); // transposed
+    expect(rows[0].note).toBe(bpNoteToNote(27));     // typed
+    expect(rows[2].note).toBe(bpNoteToNote(30));     // typed; the +5 applies at play time
+    const layout = song.uadePatternLayout!;
+    expect(layout.playTranspose!(0, 0, 3)).toBe(0);  // option 10: transpose off
+    expect(layout.playTranspose!(0, 2, 3)).toBe(5);  // transposed
   });
 
   it('grid channel 0 reads step column 3, the one Paula voice 0 plays (bpnext moveq #3,d0)', async () => {

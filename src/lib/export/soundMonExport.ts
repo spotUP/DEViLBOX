@@ -183,24 +183,19 @@ const s8 = (v: number): number => (v << 24) >> 24;
 interface BPStepEntry { pattern: number; soundTranspose: number; transpose: number }
 
 /**
- * One edited row of a block, field by field: what the grid changed is encoded (the note less the step's transpose, the
- * instrument less its sound transpose, as the player adds them back - Soundmon2.2.s bpnext), what it did not change
- * keeps the module's bytes (effects the grid does not show, the option-10 transpose switches, the raw note value).
+ * One edited row of a block, field by field: what the grid changed is encoded (the grid note is the typed note, the
+ * step transpose stays in the step table; the grid instrument is the sound heard, so it is written less the step's
+ * sound transpose, as the player adds it back - Soundmon2.2.s bpnext), what it did not change keeps the module's bytes
+ * (effects the grid does not show, the option-10 transpose switches, the raw note value).
  */
 function writeEditedRow(block: Uint8Array, at: number, now: TrackerCell, was: TrackerCell, step: BPStepEntry, warn: (m: string) => void): void {
   let note = s8(block[at]);
   let sample = block[at + 1] >> 4;
   let option = block[at + 1] & 0x0f;
   let param = s8(block[at + 2]);
-  const transposeOff = option === 10 && (param & 0xf0) !== 0;
   const soundTransposeOff = option === 10 && (param & 0x0f) !== 0;
   if ((now.note ?? 0) !== (was.note ?? 0)) {
-    if ((now.note ?? 0) === 0 || now.note === 97) note = 0;
-    else {
-      const value = noteToBpNote(now.note) - (transposeOff ? 0 : step.transpose);
-      if (value === 0 || value < -128 || value > 127) warn(`note ${now.note} has no value under this step's transpose ${step.transpose}`);
-      else note = value;
-    }
+    note = (now.note ?? 0) === 97 ? 0 : noteToBpNote(now.note ?? 0);
   }
   if ((now.instrument ?? 0) !== (was.instrument ?? 0)) {
     const value = (now.instrument ?? 0) > 0 ? now.instrument - (soundTransposeOff ? 0 : step.soundTranspose) : 0;

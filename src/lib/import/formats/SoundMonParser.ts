@@ -28,7 +28,7 @@ import type { SoundMonConfig, UADEChipRamInfo } from '@/types/instrument';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { encodeSoundMonCell } from '@/engine/uade/encoders/SoundMonEncoder';
 import { createSamplerInstrument } from './AmigaUtils';
-import { bpNoteToNote, bpPlayedNote, soundMonStepIndex } from './SoundMonNotes';
+import { bpNoteToNote, soundMonStepIndex } from './SoundMonNotes';
 
 // ── Utility functions ─────────────────────────────────────────────────────
 
@@ -506,20 +506,17 @@ export async function parseSoundMonFile(
         let xmInstrument = 0;
 
         if (note !== 0) {
-          // Option 10 with a non-zero high nibble turns the step's transpose
-          // off for this row, a non-zero low nibble its sound transpose
-          // (Soundmon2.2.s bpnext).
-          const transposeOff = option === 10 && (data & 0xf0) !== 0;
-          const soundTransposeOff = option === 10 && (data & 0x0f) !== 0;
-          xmNote = bpNoteToNote(bpPlayedNote(note, transposeOff ? 0 : step.transpose));
+          // Note = the TYPED note byte, as SoundMon's editor shows it. The step transpose stays in the
+          // step table and the player adds it at play time (Soundmon2.2.s bpnext); see playTranspose below.
+          xmNote = bpNoteToNote(note);
 
-          // Instrument: apply sound transpose
+          // Instrument = the sound heard: the sound number plus the step's sound transpose, unless
+          // option 10 with a non-zero low nibble switches it off for this row (owner 2026-12-01).
+          const soundTransposeOff = option === 10 && (data & 0x0f) !== 0;
           let instr = bpRow.sample;
           if (instr > 0) {
             if (!soundTransposeOff) instr += step.soundTranspose;
-            if (instr >= 1 && instr <= 15) {
-              xmInstrument = instr;
-            }
+            if (instr >= 1 && instr <= 15) xmInstrument = instr;
           }
         }
 
@@ -700,6 +697,14 @@ export async function parseSoundMonFile(
         note, instrument: sample, volume: 0, effTyp: effect, eff: param, effTyp2: 0, eff2: 0,
         period: raw[0],
       };
+    },
+    // The step transpose the player adds to this cell's typed note; option 10 with a non-zero high nibble
+    // switches it off for the row (Soundmon2.2.s bpnext).
+    playTranspose: (pattern: number, row: number, channel: number): number => {
+      const step = tracks[soundMonStepIndex(pattern, channel)];
+      const bpRow = step && step.pattern > 0 ? patternRows[(step.pattern - 1) * 16 + row] : undefined;
+      if (!bpRow) return 0;
+      return bpRow.effect === 10 && (bpRow.param & 0xf0) !== 0 ? 0 : step.transpose;
     },
     getCellFileOffset: (pattern: number, row: number, channel: number): number => {
       const step = tracks[soundMonStepIndex(pattern, channel)];
