@@ -1430,6 +1430,35 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
               pid = mg ? pitchPid(mg.deltas, mg.loop, true) : pitchPid(vib, 0);
             }
             if (!tonal && vib && curIns?.macros.some((mc) => mc.code === MACRO_PITCH && mc.length > 0)) lossy.add('FDS vibrato replaces the instrument pitch macro');
+            // Instrument pitch macro (+ arp, + linear vibrato) as one relative envelope: frame f sends offAt(note the driver plays
+            // that frame, macro + vibrato in 1/128 semitone) minus the frame before; null = out of the chip's range, stop there.
+            const mergedPitchPid = (pm: FurnaceMacro, arpF: { vals: number[]; loop: number } | null, offAt: (kn: number, u: number) => number | null): number => {
+              const rel = (pm.mode & 1) === 1, ex = expandProcMacro(pm, m.version);
+              const tv = macroFrames(ex !== pm && !rel ? { ...ex, mode: 0 } : pm, 'pitch', new Lossy(), undefined, 1, m.version);
+              const idx = (a: { vals: number[]; loop: number }, i: number): number => (i < a.vals.length ? i : a.loop >= 0 ? a.loop + ((i - a.loop) % (a.vals.length - a.loop)) : -1);
+              const rowPh = seq[ri].t - seq[ri].frame, deltas: number[] = [];
+              let v = 0, tick = -1, prev = 0;
+              for (let f = 0; f < 240; f++) {
+                for (const k = tickAtFrame(f, macroRate, rowPh); tick < k;) {
+                  const j = idx(tv, ++tick);
+                  v = rel ? v + (j >= 0 ? tv.vals[j] : 0) : tv.vals[j >= 0 ? j : tv.vals.length - 1] ?? 0;
+                }
+                const ja = arpF ? idx(arpF, f) : 0, kn = Math.max(1, Math.min(96, (src || 46) + (arpF?.vals[ja >= 0 ? ja : arpF.vals.length - 1] ?? 0)));
+                const o = offAt(kn, v + (vibU[f % vibU.length] ?? 0));
+                if (o === null) break;
+                deltas.push(o - prev); prev = o;
+              }
+              const lt = loopPeriodicTail(deltas.length ? deltas : [0]);
+              return pitchPid(lt.deltas, lt.loop, true);
+            };
+            // FDS, linear pitch: the macro is 1/128 semitone on the note (fds.cpp pitch2 -> calcFreq) and the driver adds the
+            // envelope to the frequency register, so convert per note as vibrato does (fdsPitchOffset). The raw instrument
+            // envelope played infinity's Lead E-5 at 1557 for 1553 (table 1545, macro +12 units = +8 register steps).
+            // shortcut: under 04xy the vibrato still replaces the macro (lossy note above) and E5xx is not added; merge when a song shows it.
+            if (linear && fds && ch === 5 && !vib) {
+              const pm = curIns?.macros.find((mc) => mc.code === MACRO_PITCH && mc.length > 0);
+              if (pm) pid = mergedPitchPid(pm, n > 0 && insArp?.vals.some((v) => v !== 0) ? insArp : null, (kn, u) => fdsPitchOffset(kn, u, m.tuning || 440));
+            }
             if (linear && tonal) {
               const pm = curIns?.macros.find((mc) => mc.code === MACRO_PITCH && mc.length > 0);
               if (pm) {
@@ -1468,22 +1497,10 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
                 // Vibrato (linear) joins in the same units: Furnace rounds vibrato + macro once, separately rounded offsets were 1-3 off.
                 const arpF = arpXY !== 0 ? { vals: arp00(), loop: 0 } : n > 0 && insArp?.vals.some((v) => v !== 0) ? insArp : null;
                 if (arpF || vibU.length) {
-                  const tv = macroFrames(ex !== pm && !rel ? { ...ex, mode: 0 } : pm, 'pitch', new Lossy(), undefined, 1, m.version);
-                  const idx = (a: { vals: number[]; loop: number }, i: number): number => (i < a.vals.length ? i : a.loop >= 0 ? a.loop + ((i - a.loop) % (a.vals.length - a.loop)) : -1);
-                  const rowPh = seq[ri].t - seq[ri].frame, deltas: number[] = [];
-                  let v = 0, tick = -1, prev = 0;
-                  for (let f = 0; f < 240; f++) {
-                    for (const k = tickAtFrame(f, macroRate, rowPh); tick < k;) {
-                      const j = idx(tv, ++tick);
-                      v = rel ? v + (j >= 0 ? tv.vals[j] : 0) : tv.vals[j >= 0 ? j : tv.vals.length - 1] ?? 0;
-                    }
-                    const ja = arpF ? idx(arpF, f) : 0, kn = Math.max(1, Math.min(96, (src || 46) + (arpF?.vals[ja >= 0 ? ja : arpF.vals.length - 1] ?? 0)));
-                    const o = rnd(pulsePeriodRaw(kn) * 2 ** (-(v + (vibU[f % vibU.length] ?? 0) + fp) / 1536)) - 1 - pulsePeriod(kn) - F;
-                    if (pulsePeriod(kn) + o > 2047 || pulsePeriod(kn) + o < 0) break;
-                    deltas.push(o - prev); prev = o;
-                  }
-                  const lt = loopPeriodicTail(deltas.length ? deltas : [0]);
-                  pid = pitchPid(lt.deltas, lt.loop, true);
+                  pid = mergedPitchPid(pm, arpF, (kn, u) => {
+                    const o = rnd(pulsePeriodRaw(kn) * 2 ** (-(u + fp) / 1536)) - 1 - pulsePeriod(kn) - F;
+                    return pulsePeriod(kn) + o > 2047 || pulsePeriod(kn) + o < 0 ? null : o;
+                  });
                 } else if (tk && loopSum !== 0) {
                   const at = (i: number): number => tk.vals[i < tk.vals.length ? i : tk.loop + ((i - tk.loop) % (tk.vals.length - tk.loop))];
                   const rowPh = seq[ri].t - seq[ri].frame, deltas: number[] = [];

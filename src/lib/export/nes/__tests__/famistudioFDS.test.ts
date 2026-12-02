@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseFurnaceSong, type FurnaceModule } from '../../../import/formats/FurnaceSongParser';
-import { buildFamistudioRom, encodeEnvelope, expandProcMacro, famistudioPlayerName, fdsPitchOffset, fdsWaveSynthFrames, furnaceToFamistudio, mergeVibratoPitch, FDS_SYSTEM, type FamistudioMeta, type FurnaceWaveSynth } from '../famistudioSong';
+import { buildFamistudioRom, encodeEnvelope, expandProcMacro, famistudioPlayerName, fdsPitchOffset, fdsWaveSynthFrames, furnaceToFamistudio, loopPeriodicTail, mergeVibratoPitch, FDS_SYSTEM, type FamistudioMeta, type FurnaceWaveSynth } from '../famistudioSong';
 import { buildFamistudioFds, FDS_SIDE_BYTES } from '../fdsDisk';
 
 const ROOT = path.resolve(import.meta.dirname, '../../../../..');
@@ -215,5 +215,28 @@ describe('FDS vibrato depth and arpeggio (The East.fur, FDS channel only)', () =
   it('takes the vibrato offset on the arpeggiated note, also on a 04xy row without a note', async () => {
     const top = vibIdx(await build(false), true)[0];
     expect(vibIdx(await build(true), false)).toEqual([top - 24]); // depth at index top-24 stays inside +-63: absolute envelope
+  }, 120000);
+});
+
+describe('FDS instrument pitch macro under linear pitch (infinity.fur, FDS channel only)', () => {
+  /** SYNTHETIC FIXTURE (in memory): infinity with every channel emptied except FDS order 0 row 0, which plays the song's first
+   *  FDS note on a copy of its instrument whose only pitch macro is a held +12 (1/128 semitone, absolute). */
+  it('converts the macro to frequency register steps on the note: E-5 1545 + 12 units plays 1553, not 1557', async () => {
+    const m = await load('public/data/songs/furnace/nes/infinity.fur');
+    const s = m.subsongs[0], key = `0_5_${s.orders[5][0]}`;
+    const top = m.patterns.get(key)!.rows.find((c) => c.note >= 1 && c.note <= 12 && c.instrument >= 0)!;
+    const empty = { ...top, note: 0, octave: 0, instrument: -1, volume: -1, effects: [] };
+    const base = m.instruments[top.instrument];
+    const macros = [...base.macros.filter((x) => x.code !== 1 && x.code !== 4), { code: 4, length: 1, loop: 255, release: 255, mode: 0, type: 0, delay: 0, speed: 1, data: [12] }];
+    const patterns: FurnaceModule['patterns'] = new Map([...m.patterns].map(([k, p]) => [k, { ...p, rows: p.rows.map((_, r) =>
+      (k === key && r === 0 ? { ...top, instrument: m.instruments.length, volume: -1, effects: [] } : empty)) }]));
+    const song = furnaceToFamistudio({ ...m, patterns, instruments: [...m.instruments, { ...base, macros }] }, 0, 0x2000);
+    const env = Buffer.from(song.music.slice(song.sizes.header + song.sizes.samples, song.sizes.header + song.sizes.samples + song.sizes.envelopes));
+    // The per-note override: one relative envelope stepping to fdsPitchOffset(index, 12) and holding it.
+    const sent = (o: number): boolean => { const lt = loopPeriodicTail([o, ...new Array<number>(239).fill(0)]); return env.indexOf(Buffer.from(encodeEnvelope(lt.deltas, lt.loop, -1, 'pitch', true))) >= 0; };
+    const offs = [...new Set(Array.from({ length: 96 }, (_, i) => fdsPitchOffset(i + 1, 12)))].filter(sent);
+    expect(offs).toHaveLength(1);
+    expect(offs[0]).toBeLessThan(12); // 12 = the raw macro value added to the register (the bug)
+    expect(1545 + fdsPitchOffset(77, 12)).toBe(1553); // Furnace 0.6.8.3 capture, infinity frame 14 (Mesen2 played 1557)
   }, 120000);
 });
