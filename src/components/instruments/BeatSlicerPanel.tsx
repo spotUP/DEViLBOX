@@ -482,6 +482,18 @@ export const BeatSlicerPanel: React.FC<BeatSlicerPanelProps> = ({
                 ]}
               />
             </div>
+            <div className="flex items-center gap-2">
+              <div className="text-[10px] font-mono text-text-muted">Slice method</div>
+              <CustomSelect
+                value={chopOptions.sliceMethod ?? 'instruments'}
+                onChange={(v) => setChopOptions((o) => ({ ...o, sliceMethod: v as 'instruments' | 'offset' }))}
+                className="flex-1"
+                options={[
+                  { value: 'instruments', label: 'Separate instruments' },
+                  { value: 'offset', label: 'Sample offset (9xx)' },
+                ]}
+              />
+            </div>
             <div className="flex items-center gap-3">
               <Knob
                 label="Density" size="sm" min={0} max={1} defaultValue={DEFAULT_CHOP_OPTIONS.density}

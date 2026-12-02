@@ -12,7 +12,8 @@ import { createEmptyPattern } from '../../stores/useTrackerStore';
 import { getActiveFormatLimits, checkFormatViolation } from '../formatCompatibility';
 import { stringNoteToXM } from '../xmConversions';
 import { analyzeBreak } from './BeatSliceAnalyzer';
-import { generateChopPattern, chopEventsToCells, type ChopOptions } from './BreakPatternGenerator';
+import { generateChopPattern, chopEventsToCells, sliceOffsets, SAMPLE_OFFSET_UNIT, type ChopOptions } from './BreakPatternGenerator';
+import { notify } from '@/stores/useNotificationStore';
 
 /** Four bars of 16 rows: the tracker's standard pattern, inside every format's row limit. */
 const ROWS_PER_PATTERN = 64;
@@ -37,9 +38,8 @@ async function sliceInstrumentIds(
   }
   if (missing.length > 0) {
     const store = useInstrumentStore.getState();
-    const made = await store.createSlicedInstruments(source.id, missing.map((i) => slices[i]), reverse ? 'Reverse' : 'Slice');
+    const made = await store.createSlicedInstruments(source.id, missing.map((i) => slices[i]), reverse ? 'Reverse' : 'Slice', reverse);
     made.forEach((id, n) => {
-      if (reverse) store.updateInstrument(id, { sample: { reverse: true } });
       ids.set(missing[n], id);
       created.push(id);
     });
@@ -49,30 +49,70 @@ async function sliceInstrumentIds(
 }
 
 /**
+ * Frames of the source sample per frame of the analysed buffer. The play-time module keeps the
+ * sample's own WAV rate, while the decoded buffer runs at the context rate; 9xx counts sample frames.
+ */
+function sampleFrameRatio(source: InstrumentConfig, audioBuffer: AudioBuffer): number {
+  const bytes = source.sample?.audioBuffer;
+  if (!bytes || bytes.byteLength < 28) return 1;
+  const view = new DataView(bytes);
+  if (view.getUint32(0, false) !== 0x52494646) return 1; // 'RIFF'
+  const rate = view.getUint32(24, true);
+  return rate > 0 ? rate / audioBuffer.sampleRate : 1;
+}
+
+/** Slice starts moved to the nearest frame 9xx can reach (a multiple of 256 sample frames). */
+function snapSlicesToOffsetGrid(slices: BeatSlice[], ratio: number): BeatSlice[] {
+  return slices.map((slice) => {
+    const startFrame = Math.round(Math.round(slice.startFrame * ratio / SAMPLE_OFFSET_UNIT) * SAMPLE_OFFSET_UNIT / ratio);
+    return { ...slice, startFrame: Math.min(startFrame, slice.endFrame - 1) };
+  });
+}
+
+/**
  * Generate a chop arrangement from the sliced break and append it to the song as new
  * patterns on the cursor channel. Throws with a message for the user when it cannot.
  */
 export async function writeChopPattern(
   source: InstrumentConfig, audioBuffer: AudioBuffer, slices: BeatSlice[], options: ChopOptions,
 ): Promise<ChopWriteResult> {
-  const analysis = analyzeBreak(audioBuffer, slices);
+  const useOffset = options.sliceMethod === 'offset';
+  const ratio = sampleFrameRatio(source, audioBuffer);
+  const hitSlices = useOffset ? snapSlicesToOffsetGrid(slices, ratio) : slices;
+  const analysis = analyzeBreak(audioBuffer, hitSlices);
   const events = generateChopPattern(analysis.slices, analysis.bars, options);
   if (events.length === 0) throw new Error('No slices to generate from');
+  const speed = useTransportStore.getState().speed || 6;
+
+  // 9xx reaches 0xFF * 256 frames; XM (the play-time module) has no extended offset, so later
+  // slices keep their own slice instruments.
+  const offsets = useOffset ? sliceOffsets(hitSlices, ratio) : new Map<number, number>();
+  const needInstrument = slices.map((_, i) => i).filter((i) => !offsets.has(i));
+  if (useOffset && needInstrument.length > 0) {
+    notify.warning(`${needInstrument.length} slice(s) start past the 9xx range (0xFF x 256 frames); they use separate slice instruments`);
+  }
 
   // Instruments made here go into the Generate undo step, so one undo removes them with the patterns.
   const created: number[] = [];
   const dropCreated = () => { for (const id of created) useInstrumentStore.getState().deleteInstrument(id); };
-  const forward = await sliceInstrumentIds(source, slices, slices.map((_, i) => i), false, created);
-  if (forward.size < slices.length) { dropCreated(); throw new Error('Could not create the slice instruments'); }
+  const forward = await sliceInstrumentIds(source, slices, needInstrument, false, created);
+  if (forward.size < needInstrument.length) { dropCreated(); throw new Error('Could not create the slice instruments'); }
+  // 9xx cannot play backwards: reverse hits always use a reversed slice instrument.
   const reversedSlices = [...new Set(events.filter((e) => e.reverse).map((e) => e.slice))];
   const reverse = await sliceInstrumentIds(source, slices, reversedSlices, true, created);
 
+  const rowSeconds = speed * 2.5 / Math.round(analysis.bpm);
   const cells = chopEventsToCells(events, {
     bars: options.bars,
-    instrumentIds: slices.map((_, i) => forward.get(i)!),
+    instrumentIds: slices.map((_, i) => forward.get(i) ?? source.id),
     reverseInstrumentIds: reverse,
     baseNote: stringNoteToXM(source.sample?.baseNote || 'C-4') || 49,
-    speed: useTransportStore.getState().speed || 6,
+    speed,
+    sampleOffset: useOffset ? {
+      instrument: source.id,
+      offsets,
+      sliceRows: hitSlices.map((s) => (s.endFrame - s.startFrame) / audioBuffer.sampleRate / rowSeconds),
+    } : undefined,
   });
 
   // Ask the format-limit questions first, so patterns, order and cells are one undo step.
@@ -103,7 +143,7 @@ export async function writeChopPattern(
       song.patternOrder.push(first + n);
     }
     cells.forEach((cell, row) => {
-      if (cell.note === 0) return;
+      if (cell.note === 0 && cell.effTyp === 0) return;
       const pattern = song.patterns[first + Math.floor(row / ROWS_PER_PATTERN)];
       Object.assign(pattern.channels[channel].rows[row % ROWS_PER_PATTERN], cell);
     });

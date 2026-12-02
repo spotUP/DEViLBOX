@@ -323,7 +323,7 @@ export async function bufferToDataUrl(buffer: AudioBuffer): Promise<string> {
 /**
  * Simple WAV encoder for AudioBuffer
  */
-function bufferToWav(buffer: AudioBuffer): ArrayBuffer {
+export function bufferToWav(buffer: Pick<AudioBuffer, 'numberOfChannels' | 'sampleRate' | 'length' | 'getChannelData'>): ArrayBuffer {
   const numChannels = buffer.numberOfChannels;
   const sampleRate = buffer.sampleRate;
   const format = 1; // PCM

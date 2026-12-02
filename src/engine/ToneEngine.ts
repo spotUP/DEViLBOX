@@ -3400,7 +3400,8 @@ export class ToneEngine {
             const buffer = samplerInternal._buffers?.get?.(baseNote) ||
                            samplerInternal._buffers?._buffers?.[baseNote];
 
-            if (buffer && buffer.duration) {
+            // A slice that holds its own audio (sliceWav) is the whole buffer: no range to play.
+            if (buffer && buffer.duration && buffer.length > config.sample!.sliceEnd! - config.sample!.sliceStart!) {
               const sampleRate = buffer.sampleRate || Tone.getContext().sampleRate;
               const sliceStart = config.sample!.sliceStart!;
               // Note: sliceEnd is available but not used here - slice plays until release
@@ -4470,7 +4471,8 @@ export class ToneEngine {
             const buffer = samplerInternal._buffers?.get?.(baseNote) ||
                            samplerInternal._buffers?._buffers?.[baseNote];
 
-            if (buffer && buffer.duration) {
+            // A slice that holds its own audio (sliceWav) is the whole buffer: no range to play.
+            if (buffer && buffer.duration && buffer.length > config.sample!.sliceEnd! - config.sample!.sliceStart!) {
               const sampleRate = buffer.sampleRate || Tone.getContext().sampleRate;
               const sliceStart = config.sample!.sliceStart!;
               const sliceEnd = config.sample!.sliceEnd!;
@@ -4511,7 +4513,6 @@ export class ToneEngine {
                 sampler.triggerAttackRelease(detunedNote(note, config.sample?.detune), duration, safeTime, velocity);
               }
             } else {
-              console.warn('[ToneEngine] Cannot play slice - no buffer found');
               sampler.triggerAttackRelease(detunedNote(note, config.sample?.detune), duration, safeTime, velocity);
             }
           } else if (sampleOffset && sampleOffset > 0) {

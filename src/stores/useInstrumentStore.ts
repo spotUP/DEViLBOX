@@ -239,7 +239,8 @@ interface InstrumentStore {
 
   // Beat Slicer
   removeSlice: (instrumentId: number, sliceId: string) => void;
-  createSlicedInstruments: (sourceId: number, slices: BeatSlice[], namePrefix?: string) => Promise<number[]>;
+  /** Slice instruments holding each slice's own audio; `reverse` stores the slice reversed. */
+  createSlicedInstruments: (sourceId: number, slices: BeatSlice[], namePrefix?: string, reverse?: boolean) => Promise<number[]>;
   createDrumKitFromSlices: (sourceId: number, slices: BeatSlice[], namePrefix?: string) => Promise<number | null>;
 
   // Reset to initial state
@@ -2309,7 +2310,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
       });
     },
 
-    createSlicedInstruments: async (sourceId, slices, namePrefix = 'Slice') => {
+    createSlicedInstruments: async (sourceId, slices, namePrefix = 'Slice', reverse = false) => {
       const sourceInstrument = get().instruments.find((inst) => inst.id === sourceId);
       if (!sourceInstrument?.sample?.url) {
         console.error('[InstrumentStore] Source instrument has no sample');
@@ -2323,7 +2324,6 @@ export const useInstrumentStore = create<InstrumentStore>()(
         const response = await fetch(sourceInstrument.sample.url);
         const arrayBuffer = await response.arrayBuffer();
         const audioBuffer = await engine.decodeAudioData(arrayBuffer);
-        const sampleRate = audioBuffer.sampleRate;
 
         // Allocate IDs for each slice
         const newInstrumentIds: number[] = [];
@@ -2332,7 +2332,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
         }
 
         const newInstruments = buildSlicedInstruments(
-          sourceInstrument, slices, newInstrumentIds, sampleRate, namePrefix,
+          sourceInstrument, slices, newInstrumentIds, audioBuffer, namePrefix, reverse,
         );
 
         set((state) => {
@@ -2372,8 +2372,8 @@ export const useInstrumentStore = create<InstrumentStore>()(
         }
         const drumKitId = findNextId([...existingIds, ...sliceIds]);
 
-        const { kit, sliceInstruments } = await buildDrumKitFromSlices(
-          sourceInstrument, slices, audioBuffer, sliceIds, drumKitId, engine, namePrefix,
+        const { kit, sliceInstruments } = buildDrumKitFromSlices(
+          sourceInstrument, slices, audioBuffer, sliceIds, drumKitId, namePrefix,
         );
 
         set((state) => {

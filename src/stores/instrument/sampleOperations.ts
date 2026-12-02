@@ -8,6 +8,8 @@ import { WaveformProcessor } from '@/lib/audio/WaveformProcessor';
 import type { InstrumentConfig } from '@typedefs/instrument';
 import type { BeatSlice } from '@typedefs/beatSlicer';
 import { DEFAULT_ENVELOPE, DEFAULT_DRUMKIT } from '@typedefs/instrument';
+import { bufferToWav } from '@/utils/audio/SampleProcessing';
+import { arrayBufferToBase64 } from '@/lib/import/InstrumentConverter';
 import type { DrumKitKeyMapping } from '@typedefs/instrument/drums';
 
 // Minimal engine interface so callers can pass getToneEngine() without importing it here
@@ -77,13 +79,39 @@ export function computeSliceRemoval(
   return result;
 }
 
-/** Build individual sliced-instrument configs from source + slices. */
+/** What slice cutting reads from a decoded break: an AudioBuffer, or its shape in a test. */
+export type SliceAudio = Pick<AudioBuffer, 'numberOfChannels' | 'sampleRate' | 'getChannelData'>;
+
+/**
+ * Frames [start, end) of `audio` as a 16-bit WAV, reversed when asked. A slice instrument owns
+ * this audio: libopenmpt (tracker playback) and every exporter read a Sampler's own WAV bytes and
+ * know nothing of a slice range, so a slice that pointed into the break played the whole break.
+ */
+export function sliceWav(audio: SliceAudio, start: number, end: number, reverse = false): ArrayBuffer {
+  const channels = Array.from({ length: audio.numberOfChannels }, (_, c) => {
+    const data = audio.getChannelData(c).slice(start, end);
+    return reverse ? data.reverse() : data;
+  });
+  return bufferToWav({
+    numberOfChannels: channels.length, sampleRate: audio.sampleRate,
+    length: channels[0]?.length ?? 0, getChannelData: (c: number) => channels[c],
+  });
+}
+
+const wavDataUrl = (wav: ArrayBuffer) => `data:audio/wav;base64,${arrayBufferToBase64(wav)}`;
+
+/**
+ * Build individual sliced-instrument configs from source + slices, each holding its slice's own
+ * audio (sliceWav). sourceInstrumentId / sliceStart / sliceEnd stay as the slice's provenance, so a
+ * generator can find the instrument again; the audio is already the slice.
+ */
 export function buildSlicedInstruments(
   sourceInstrument: InstrumentConfig,
   slices: BeatSlice[],
   newIds: number[],
-  sampleRate: number,
+  audio: SliceAudio,
   namePrefix = 'Slice',
+  reverse = false,
 ): InstrumentConfig[] {
   return slices.map((slice, i) => {
     const sliceLength = slice.endFrame - slice.startFrame;
@@ -91,6 +119,7 @@ export function buildSlicedInstruments(
     const instrumentName = sourceInstrument.name
       ? `${sourceInstrument.name} - ${sliceName}`
       : sliceName;
+    const wav = sliceWav(audio, slice.startFrame, slice.endFrame, reverse);
 
     return {
       id: newIds[i],
@@ -98,7 +127,8 @@ export function buildSlicedInstruments(
       type: 'sample' as const,
       synthType: 'Sampler' as const,
       sample: {
-        url: sourceInstrument.sample!.url,
+        url: wavDataUrl(wav),
+        audioBuffer: wav,
         sourceInstrumentId: sourceInstrument.id,
         sliceStart: slice.startFrame,
         sliceEnd: slice.endFrame,
@@ -107,8 +137,9 @@ export function buildSlicedInstruments(
         loop: false,
         loopStart: 0,
         loopEnd: sliceLength,
-        sampleRate,
-        reverse: false,
+        sampleRate: audio.sampleRate,
+        // Provenance only: the audio is already reversed.
+        reverse,
         playbackRate: 1,
       },
       envelope: sourceInstrument.envelope || { ...DEFAULT_ENVELOPE },
@@ -120,42 +151,24 @@ export function buildSlicedInstruments(
 }
 
 /** Build a DrumKit instrument + its individual slice instruments. */
-export async function buildDrumKitFromSlices(
+export function buildDrumKitFromSlices(
   sourceInstrument: InstrumentConfig,
   slices: BeatSlice[],
-  audioBuffer: AudioBuffer,
+  audioBuffer: SliceAudio,
   sliceIds: number[],
   drumKitId: number,
-  engine: AudioEngine,
   namePrefix = 'Kit',
-): Promise<{ kit: InstrumentConfig; sliceInstruments: InstrumentConfig[] }> {
+): { kit: InstrumentConfig; sliceInstruments: InstrumentConfig[] } {
   const sliceInstruments: InstrumentConfig[] = [];
   const keymap: DrumKitKeyMapping[] = [];
 
   for (let i = 0; i < slices.length; i++) {
     const slice = slices[i];
     const sliceLength = slice.endFrame - slice.startFrame;
-    const numChannels = audioBuffer.numberOfChannels;
     const sampleRate = audioBuffer.sampleRate;
-
-    const offlineCtx = new OfflineAudioContext(numChannels, sliceLength, sampleRate);
-    const sliceBuffer = offlineCtx.createBuffer(numChannels, sliceLength, sampleRate);
-
-    for (let ch = 0; ch < numChannels; ch++) {
-      const sourceData = audioBuffer.getChannelData(ch);
-      const destData = sliceBuffer.getChannelData(ch);
-      for (let j = 0; j < sliceLength; j++) {
-        destData[j] = sourceData[slice.startFrame + j];
-      }
-    }
-
-    const sliceArrayBuffer = await engine.encodeAudioData(sliceBuffer);
-    const blob = new Blob([sliceArrayBuffer], { type: 'audio/wav' });
-    const dataUrl = await new Promise<string>((resolve) => {
-      const reader = new FileReader();
-      reader.onload = () => resolve(reader.result as string);
-      reader.readAsDataURL(blob);
-    });
+    // A real WAV: engine.encodeAudioData returns raw float PCM, which no WAV reader decodes.
+    const sliceArrayBuffer = sliceWav(audioBuffer, slice.startFrame, slice.endFrame);
+    const dataUrl = wavDataUrl(sliceArrayBuffer);
 
     const sliceName = slice.label || `Slice ${i + 1}`;
 

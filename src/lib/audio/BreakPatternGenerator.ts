@@ -29,6 +29,8 @@ export interface ChopOptions {
   density: number;
   /** 0-1; 0 loops the break with only the bar-4 and bar-8 fills. */
   variation: number;
+  /** 'instruments' (default): one instrument per slice. 'offset': every hit plays the break with 9xx. */
+  sliceMethod?: 'instruments' | 'offset';
 }
 
 export const DEFAULT_CHOP_OPTIONS: ChopOptions = { style: 'jungle', bars: 8, seed: 1, density: 0.5, variation: 0.6 };
@@ -185,7 +187,7 @@ export function generateChopPattern(
 }
 
 /** The cell fields the generator writes; the shape `setCell` takes. */
-export interface ChopCell { note: number; instrument: number; volume: number; effTyp: number; eff: number }
+export interface ChopCell { note: number; instrument: number; volume: number; effTyp: number; eff: number; effTyp2?: number; eff2?: number }
 
 export interface ChopCellOptions {
   bars: number;
@@ -197,9 +199,33 @@ export interface ChopCellOptions {
   baseNote: number;
   /** Song speed in ticks per row. */
   speed: number;
+  /**
+   * Sample offset mode: a slice with an entry in `offsets` plays `instrument` (the whole break) with
+   * 9xx = its offset, and is cut (ECx) where its slice ends when no hit follows before then.
+   * `sliceRows` is each slice's length in rows. Reverse hits and slices without an offset keep their
+   * slice instruments.
+   */
+  sampleOffset?: { instrument: number; offsets: ReadonlyMap<number, number>; sliceRows: readonly number[] };
 }
 
 const EFFECT_EXTENDED = 0x0E;
+const EFFECT_SAMPLE_OFFSET = 0x09;
+/** 9xx moves the start in 256-frame steps, up to xx = 0xFF. */
+export const SAMPLE_OFFSET_UNIT = 256;
+
+/**
+ * The 9xx parameter per slice index: the slice start in the sample's own frames (`frameRatio` =
+ * sample rate / analysed buffer rate), rounded to the 256-frame grid 9xx can reach. A slice
+ * starting past 0xFF * 256 frames has no entry (no 9xx reaches it).
+ */
+export function sliceOffsets(slices: readonly { startFrame: number }[], frameRatio = 1): Map<number, number> {
+  const offsets = new Map<number, number>();
+  slices.forEach((slice, i) => {
+    const offset = Math.round(slice.startFrame * frameRatio / SAMPLE_OFFSET_UNIT);
+    if (offset <= 0xFF) offsets.set(i, offset);
+  });
+  return offsets;
+}
 
 /**
  * One cell per row for `bars * 16` rows (16 rows per bar); rows without an event are
@@ -216,16 +242,44 @@ export function chopEventsToCells(events: readonly ChopEvent[], options: ChopCel
     const forward = options.instrumentIds[event.slice];
     if (forward === undefined) continue;
     cell.note = Math.max(1, Math.min(96, options.baseNote + event.pitch));
-    cell.instrument = (event.reverse ? options.reverseInstrumentIds.get(event.slice) : undefined) ?? forward;
+    const reversed = event.reverse ? options.reverseInstrumentIds.get(event.slice) : undefined;
+    const offset = reversed === undefined ? options.sampleOffset?.offsets.get(event.slice) : undefined;
+    cell.instrument = reversed ?? (offset !== undefined ? options.sampleOffset!.instrument : forward);
     cell.volume = 0x10 + Math.round(Math.max(0, Math.min(1, event.velocity)) * 64);
     const delayTicks = Math.min(options.speed - 1, Math.round(event.delay * options.speed));
-    if (event.retrig) {
+    let extended = 0;
+    if (event.retrig) extended = 0x90 | Math.max(1, Math.min(15, Math.floor(options.speed / 2)));
+    else if (delayTicks > 0) extended = 0xD0 | Math.min(15, delayTicks);
+    if (offset !== undefined) {
+      // 9xx takes the first column; retrig / delay move to the second, which an XM cell cannot hold.
+      cell.effTyp = EFFECT_SAMPLE_OFFSET;
+      cell.eff = offset;
+      if (extended) { cell.effTyp2 = EFFECT_EXTENDED; cell.eff2 = extended; }
+    } else if (extended) {
       cell.effTyp = EFFECT_EXTENDED;
-      cell.eff = 0x90 | Math.max(1, Math.min(15, Math.floor(options.speed / 2)));
-    } else if (delayTicks > 0) {
-      cell.effTyp = EFFECT_EXTENDED;
-      cell.eff = 0xD0 | Math.min(15, delayTicks);
+      cell.eff = extended;
     }
   }
+  if (options.sampleOffset) addSliceCuts(cells, events, options, options.sampleOffset.sliceRows);
   return cells;
+}
+
+/**
+ * A 9xx hit plays the break on past its slice: cut it (ECx) at the row and tick its slice ends,
+ * when that lands on an empty row before the next hit (a later hit cuts it anyway).
+ */
+function addSliceCuts(cells: ChopCell[], events: readonly ChopEvent[], options: ChopCellOptions, sliceRows: readonly number[]): void {
+  for (const event of events) {
+    const row = event.bar * 16 + event.step;
+    if (cells[row]?.effTyp !== EFFECT_SAMPLE_OFFSET) continue;
+    const delayTicks = Math.min(options.speed - 1, Math.round(event.delay * options.speed));
+    const endTicks = delayTicks + (sliceRows[event.slice] ?? 0) * options.speed;
+    const cutRow = row + Math.floor(endTicks / options.speed);
+    if (cutRow === row || cutRow >= cells.length) continue;
+    let free = true;
+    for (let r = row + 1; r <= cutRow; r++) if (cells[r].note !== 0) free = false;
+    if (!free || cells[cutRow].effTyp !== 0) continue;
+    cells[cutRow].effTyp = EFFECT_EXTENDED;
+    cells[cutRow].eff = 0xC0 | Math.min(15, options.speed - 1, Math.floor(endTicks % options.speed));
+  }
 }
