@@ -819,10 +819,12 @@ export async function parseSonicArrangerFile(
           continue;
         }
 
-        // Note: apply NoteTranspose unless disabled
-        let xmNote = saNote2XM(tl.note);
+        // Note = the TYPED note, as the Sonic Arranger editor shows it; the position's note transpose is
+        // added by the player at play time (see playTranspose in the layout below), never in the grid.
+        const xmNote = saNote2XM(tl.note);
+        let soundedNote = xmNote;
         if (xmNote > 0 && xmNote < 97 && !tl.disableNoteTranspose && noteTranspose !== 0) {
-          xmNote = Math.max(1, Math.min(96, xmNote + noteTranspose));
+          soundedNote = Math.max(1, Math.min(96, xmNote + noteTranspose));
         }
 
         // SA 0x7F = force quiet: note-off + volume 0
@@ -850,7 +852,7 @@ export async function parseSonicArrangerFile(
 
         // Store real SA Amiga period so the replayer uses it directly
         // instead of the broken noteToPeriod MOD mapping (fixes sample pitch).
-        const saPeriod = saNotePeriod(xmNote);
+        const saPeriod = saNotePeriod(soundedNote);
 
         rows.push({
           note:       xmNote,
@@ -950,14 +952,12 @@ export async function parseSonicArrangerFile(
     propagateSharedCells: true,
     // Instrument (sound transpose) and effects belong to the position's view, not the stored line; the encoder keeps those bytes.
     positionBoundFields: () => ['instrument', 'volume', 'effTyp', 'eff', 'effTyp2', 'eff2'],
-    // Grid note = line note + the position's note transpose (clamped to 1..96), unless the line disables it. Null where either side leaves the range.
-    noteOffset: (pattern: number, row: number, channel: number): number | null => {
+    // Grid note = the typed line note (no noteOffset: stored note = grid note). The player adds the position's
+    // note transpose at play time unless the line disables it; semitones, unclamped.
+    playTranspose: (pattern: number, row: number, channel: number): number => {
       const pos = positions[pattern]?.[channel];
       const tl = pos ? trackLines[pos.startTrackRow + row] : undefined;
-      if (!pos || !tl || tl.note === 0 || tl.note === 0x7F || tl.note === 0x80) return null;
-      const t = tl.disableNoteTranspose ? 0 : pos.noteTranspose;
-      const n = tl.note - 36;
-      return n < 1 || n > 96 || n + t < 1 || n + t > 96 ? null : t;
+      return !pos || !tl || tl.disableNoteTranspose ? 0 : pos.noteTranspose;
     },
     // Instrument and effect edits go into the stored track line, like a note edit: every grid cell showing that line echoes it.
     effectPatches: (pattern: number, row: number, channel: number, cell: TrackerCell) => {
