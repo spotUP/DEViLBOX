@@ -320,6 +320,14 @@ describe('furnaceToMds', () => {
     expect(two.slice(0, 8)).toBe('fe300000');
     expect(two.slice(-4)).toBe('7f0b');
   });
+  it('portaEnvelope: non-linear FM slide steps the fnum, so the Hz step halves once the pitch drops below the block (note 60)', () => {
+    // Fancy_Promenard FM2 E2 95 on E-5 (linearPitch 0), measured in Furnace's VGM: -29.26 Hz per tick, -14.63 below ~512 Hz.
+    const env = portaEnvelope(64, 59, 36, true), b = 27.5 * 2 ** ((59 - 9) / 12), hz: number[] = [];
+    for (let i = 0; i + 3 < env.length && env[i] !== 0x7f; i += 4) hz.push(b * 2 ** (((env[i] << 24) >> 16 | env[i + 1]) / 3072));
+    const steps = hz.slice(1).map((h, i) => Math.round(hz[i] - h)); // nodes are 1/256 semitone: whole Hz
+    expect(steps.slice(0, 4)).toEqual([29, 29, 29, 29]);
+    expect(steps[4]).toBe(15); // first tick under 523.25 Hz (fnum below boundaryBottom: block - 1)
+  });
   it('Fancy_Promenard: PSG 03xx tone portamento is emitted as slur + per-slide pitch envelope (E0 E8 xx), not the E7 glide', async () => {
     const hex = Buffer.from((await convert('Fancy_Promenard.fur')).seq).toString('hex');
     expect(hex).toMatch(/e0e8[0-9a-f]{2}/);

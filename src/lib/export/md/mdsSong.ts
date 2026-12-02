@@ -177,7 +177,8 @@ const sndPeriod = (nv: number): number => 3579545 / (27.5 * 2 ** ((nv + 3) / 12)
  * shortcut: ideal equal-temperament target Hz (Furnace's fnum quantisation differs by under 0.03 percent), NTSC clock only.
  */
 const FM_FNUM_HZ = 7670454 / 144 / 2 ** 21; // Hz per fnum unit at block 0
-const fmHzPerXx = (targetHz: number): number => FM_FNUM_HZ * 2 ** Math.max(0, Math.ceil(Math.log2(targetHz / FM_FNUM_HZ / 1216)));
+// Hz per fnum unit at this pitch: the block spans one octave from note 60's fnum (fmshared_OPN.h boundaryBottom = calcBaseFreq(60)).
+const fmHzPerXx = (hz: number): number => FM_FNUM_HZ * 2 ** Math.max(0, 5 + Math.floor(Math.log2(hz / fmHz(60))));
 const fmHz = (nv: number): number => 27.5 * 2 ** ((nv - 9) / 12);
 /**
  * Linear-pitch songs (compatFlags.linearPitch, measured RubyIllusions FM3 03 0F: 7 steps of 0.47 semitone): Furnace keeps the base frequency
@@ -189,7 +190,7 @@ const fmHz = (nv: number): number => 27.5 * 2 ** ((nv - 9) / 12);
 export function portaEnvelope(fromNv: number, toNv: number, xx: number, fm = false, linStep = 0, tpf = 1, psgBase?: number): number[] {
   const lin = linStep > 0;
   const a = lin ? fromNv * 128 : fm ? fmHz(fromNv) : sndPeriod(fromNv), b = lin ? toNv * 128 : fm ? fmHz(toNv) : sndPeriod(toNv), out: number[] = [];
-  if (lin) xx = linStep; else if (fm) xx *= fmHzPerXx(b);
+  if (lin) xx = linStep;
   // psgBase: the target's driver pitch (key * 256 + detune). The driver interpolates its period table linearly and truncates where Furnace
   // rounds the exact period, so each PSG node takes the value nearest the ideal one that writes Furnace's period (newer_song_lol PSG1 03 12:
   // the ideal node wrote 141 where Furnace wrote 142 on 27 slide frames).
@@ -204,7 +205,9 @@ export function portaEnvelope(fromNv: number, toNv: number, xx: number, fm = fal
     out.push(w >> 8, w & 0xff, 0, len);
   };
   const up = a < b, ticks: number[] = [a];
-  for (let p = a; p !== b && ticks.length < 512; ) { p = up ? Math.min(b, p + xx) : Math.max(b, p - xx); ticks.push(p); }
+  // Non-linear FM steps the fnum, so the Hz step follows the block the pitch is in now: it halves after the pitch drops below a block
+  // (fmshared_OPN.h PLEASE_HELP_ME renormalises fnum/block each tick; measured Fancy_Promenard FM2 E2: 29.26 Hz/tick, then 14.63 below ~512 Hz).
+  for (let p = a; p !== b && ticks.length < 512; ) { const d = !lin && fm ? xx * fmHzPerXx(p) : xx; p = up ? Math.min(b, p + d) : Math.max(b, p - d); ticks.push(p); }
   let n = 0;
   for (; n < 120 && Math.round((n + 1) * tpf) < ticks.length; n++) node(ticks[Math.round((n + 1) * tpf)], 0);
   node(b, 255); // length counts delay 0..len; 0 = one tick
@@ -1097,7 +1100,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
             vChanged = true; continue;
           }
           // E1xy/E2xy: shortcut for 03 (x*4) toward note +-y (playback.cpp 0xe1); y 0 or x 0 never moves the pitch.
-          if ((e.type === 0xe1 || e.type === 0xe2) && (kind === 'psg' || kind === 'fm') && m.compatFlags.linearPitch) {
+          if ((e.type === 0xe1 || e.type === 0xe2) && (kind === 'psg' || kind === 'fm')) {
             // E1/E2 set portaNote/portaSpeed, the fields 01xx/02xx slide on, so they end a running 01xx/02xx (Solar_Man FM4 o3 r25).
             if (e.value & 15 && e.value >> 4) { shY = (e.type === 0xe1 ? 1 : -1) * (e.value & 15); shX = (e.value >> 4) * 4; if (prate) { prate = 0; pChanged = true; } }
             continue;
@@ -1239,7 +1242,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
             } else if (slide) {
               const lin = !!m.compatFlags.linearPitch;
               if (lin) { fA = from - nv * 128; fF0 = fNow; }
-              const env = portaEnvelope(lin ? from / 128 : prevKey, nv, portaXx, kind === 'fm', m.compatFlags.linearPitch ? portaXx * (Number(m.compatFlags.pitchSlideSpeed) || 1) : 0, fpf, kind === 'psg' ? curKey * 256 + dtnOut : undefined);
+              const env = portaEnvelope(lin || !Number.isNaN(shFrom) ? from / 128 : prevKey, nv, portaXx, kind === 'fm', m.compatFlags.linearPitch ? portaXx * (Number(m.compatFlags.pitchSlideSpeed) || 1) : 0, fpf, kind === 'psg' ? curKey * 256 + dtnOut : undefined);
               cmds.push(0xe8, slideItem(env) + 1); slideEnd = tick + Math.round((env[env.length - 1] + 1) * (tempo + 1) / 128);
             }
             else if (prate) { if (!rOn && (pChanged || pInit || !pegDirty)) cmds.push(...pslideCmd()); }
