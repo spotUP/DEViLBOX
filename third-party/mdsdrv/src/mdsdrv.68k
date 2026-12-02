@@ -495,6 +495,11 @@ mds_update_protect
 ; TRASHES
 ;   a1-a6, d0-d7
 mds_timer_update
+	tst.b	w_poll_skip(work)				; DEViLBOX: no bus grab while the overflow cannot have come yet
+	beq.s	@poll
+	subq.b	#1,w_poll_skip(work)
+	rts
+@poll
 	lea		z80_bus_request,zreq
 	lea		z80_ram,zram
 	mds_z80_wait_req
@@ -504,6 +509,22 @@ mds_timer_update
 	rts
 @tick
 	mds_z80_start
+	; Each poll stops the Z80 and so the PCM driver (1680 polls/s made PCM 31 cents flat).
+	; Skip 3/8 of the period in polls, at most 26: with the PAL VBlank gap (6.1 ms late poll)
+	; the next poll still comes before the overflow for periods of 54 units and up.
+	move.w	w_tick_per(work),d0
+	cmpi.w	#54,d0
+	blo.s	@noskip
+	move.w	d0,d1
+	add.w	d0,d0
+	add.w	d1,d0
+	lsr.w	#3,d0
+	cmpi.w	#26,d0
+	bls.s	@skipset
+	moveq	#26,d0
+@skipset
+	move.b	d0,w_poll_skip(work)
+@noskip
 	move.w	w_tick_per+2(work),d0			; next period: integer part + carry of the fraction
 	add.w	d0,w_tick_acc(work)
 	move.w	w_tick_per(work),d0
