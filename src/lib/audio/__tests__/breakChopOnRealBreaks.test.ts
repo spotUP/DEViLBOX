@@ -96,6 +96,20 @@ describe('break slicer and chop generator on the repo Amen', () => {
     }
   });
 
+  // Default sensitivity: every 8th-note ride plus the ghost snares on steps 7 and 9 of the
+  // plain bars (envelope at hit steps 0.15 and up, at empty steps 0.09 and under).
+  it('slices every hit, the ghost snares too, and nothing between the steps', () => {
+    expect(amen.slices).toHaveLength(41);
+    for (const bar of [1, 2]) {
+      const steps = amen.slices.filter((s) => s.bar === bar).map((s) => s.step);
+      expect(steps, `bar ${bar}`).toEqual(expect.arrayContaining([0, 2, 4, 6, 7, 8, 9, 10, 12, 14, 15]));
+    }
+    const stepFrames = buffer.length / (amen.bars * 16);
+    for (const s of amen.slices) {
+      expect(Math.abs(s.startFrame / stepFrames - Math.round(s.startFrame / stepFrames)), `slice at ${s.startTime.toFixed(3)} s`).toBeLessThan(0.25);
+    }
+  });
+
   it('is the same for the same seed and differs for another', () => {
     expect(generateChopPattern(amen.slices, amen.bars, DEFAULT_CHOP_OPTIONS)).toEqual(jungle);
     expect(generateChopPattern(amen.slices, amen.bars, { ...DEFAULT_CHOP_OPTIONS, seed: 2 })).not.toEqual(jungle);

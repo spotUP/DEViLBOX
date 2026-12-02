@@ -16,9 +16,14 @@ import type {
 } from '../../types/beatSlicer';
 import { classifyHit } from '../../engine/uprough/chopRules';
 
-// FFT parameters for spectral analysis
-const FFT_SIZE = 2048;
-const HOP_SIZE = 512;
+/**
+ * Analysis frame and hop in samples for this rate: 46 ms frames, 11.6 ms hops (2048 / 512
+ * at 44.1 kHz). Fixed sample counts made an 11 kHz sampler break hop 46 ms and miss hits.
+ */
+function frameSizes(sampleRate: number): { fftSize: number; hop: number } {
+  const hop = 2 ** Math.max(5, Math.round(Math.log2(sampleRate * (512 / 44100))));
+  return { fftSize: hop * 4, hop };
+}
 
 /**
  * Generate unique ID for slices
@@ -107,16 +112,20 @@ export function fft(real: Float32Array, imag: Float32Array): void {
 /** Band edges of the onset detector and of the hit classifier (Hz). */
 const LOW_BAND_HZ = 200;
 const HIGH_BAND_HZ = 4000;
+/** Magnitude gain before log1p: full-scale hits sit well inside the log part. */
+const LOG_GAIN = 10;
 
 /**
- * Three-band spectral flux (below 200 Hz, 200 Hz to 4 kHz, above 4 kHz), half-wave
- * rectified. Each band is normalised by its own peak before the bands are summed, so
- * a kick under a loud ride and a ghost snare under a hat both make a peak.
+ * Three-band spectral flux (below 200 Hz, 200 Hz to 4 kHz, above 4 kHz) of the
+ * log-compressed magnitude, half-wave rectified. Log compression lets a ghost snare
+ * 20 dB under the backbeat make a peak; each band is normalised by its own peak before
+ * the bands are summed, so a kick under a loud ride makes one too. The result peaks at 1.
  *
  * Method after librosa `onset.onset_strength_multi` (ISC licence), re-implemented
  * from the published description, not a line port.
  */
 function computeOnsetEnvelope(monoData: Float32Array, sampleRate: number, numFrames: number): Float32Array {
+  const { fftSize: FFT_SIZE, hop: HOP_SIZE } = frameSizes(sampleRate);
   const bins = FFT_SIZE / 2;
   const binHz = sampleRate / FFT_SIZE;
   const lowEnd = Math.max(1, Math.ceil(LOW_BAND_HZ / binHz));
@@ -134,6 +143,7 @@ function computeOnsetEnvelope(monoData: Float32Array, sampleRate: number, numFra
     const imag = new Float32Array(FFT_SIZE);
     fft(real, imag);
     const spectrum = computeMagnitudeSpectrum(real.subarray(0, bins), imag.subarray(0, bins));
+    for (let i = 0; i < bins; i++) spectrum[i] = Math.log1p(LOG_GAIN * spectrum[i]);
 
     for (let i = 0; i < bins; i++) {
       const diff = spectrum[i] - previousSpectrum[i];
@@ -149,6 +159,9 @@ function computeOnsetEnvelope(monoData: Float32Array, sampleRate: number, numFra
     if (peak <= 0) continue;
     for (let i = 0; i < numFrames; i++) envelope[i] += band[i] / peak;
   }
+  let peak = 0;
+  for (let i = 0; i < numFrames; i++) if (envelope[i] > peak) peak = envelope[i];
+  if (peak > 0) for (let i = 0; i < numFrames; i++) envelope[i] /= peak;
   return envelope;
 }
 
@@ -202,6 +215,30 @@ function getMonoData(audioBuffer: AudioBuffer): Float32Array {
 }
 
 /**
+ * Where inside the analysis frame at `start` the hit begins: the 2.5 ms block with the
+ * largest energy rise, less one block of pre-roll. The flux peak only says which frame
+ * holds the hit, and a log-compressed flux peaks as the hit enters the frame, up to a
+ * whole frame early.
+ */
+function refineOnset(monoData: Float32Array, start: number, length: number, sampleRate: number): number {
+  const block = Math.max(8, Math.round(sampleRate * 0.0025));
+  const energy = (at: number): number => {
+    let sum = 0;
+    for (let i = Math.max(0, at); i < Math.min(monoData.length, at + block); i++) sum += monoData[i] * monoData[i];
+    return sum;
+  };
+  let best = start;
+  let bestRise = -Infinity;
+  let previous = energy(start - block);
+  for (let at = start; at < start + length; at += block) {
+    const current = energy(at);
+    if (current - previous > bestRise) { bestRise = current - previous; best = at; }
+    previous = current;
+  }
+  return Math.max(0, best - block);
+}
+
+/**
  * Detect transients using spectral flux analysis
  */
 export function detectTransients(
@@ -211,6 +248,7 @@ export function detectTransients(
   const sampleRate = audioBuffer.sampleRate;
   const monoData = getMonoData(audioBuffer);
   const totalFrames = audioBuffer.length;
+  const { fftSize: FFT_SIZE, hop: HOP_SIZE } = frameSizes(sampleRate);
 
   // Calculate number of analysis frames
   const numFrames = Math.floor((totalFrames - FFT_SIZE) / HOP_SIZE) + 1;
@@ -225,36 +263,19 @@ export function detectTransients(
 
   const spectralFlux = computeOnsetEnvelope(monoData, sampleRate, numFrames);
 
-  // Compute adaptive threshold
-  // threshold = mean + k * std, where k is derived from sensitivity
-  // sensitivity 0 -> k = 2.0 (less sensitive)
-  // sensitivity 1 -> k = 0.5 (more sensitive)
-  const k = 2.0 - config.sensitivity * 1.5;
-
-  // Use a sliding window for local statistics
-  const windowSize = Math.floor(sampleRate / HOP_SIZE); // ~1 second window
+  // Adaptive threshold: local median of the envelope plus a margin. The median follows
+  // a snare tail or a ride wash without being lifted by the hits around it, as mean + k * std was.
+  // Margin in units of the loudest onset: sensitivity 0 -> 0.18, default 0.65 -> 0.07, 1 -> 0.01.
+  // On the repo Amen hit steps peak at 0.15 and up, empty steps at 0.09 and under, over a median near 0.06.
+  const margin = 0.18 - config.sensitivity * 0.17;
+  const half = Math.max(1, Math.round((MEDIAN_WINDOW_S / 2) * sampleRate / HOP_SIZE));
   const threshold = new Float32Array(numFrames);
-
+  const window: number[] = [];
   for (let i = 0; i < numFrames; i++) {
-    const start = Math.max(0, i - windowSize / 2);
-    const end = Math.min(numFrames, i + windowSize / 2);
-    const windowLength = end - start;
-
-    // Calculate local mean and std
-    let sum = 0;
-    for (let j = start; j < end; j++) {
-      sum += spectralFlux[j];
-    }
-    const mean = sum / windowLength;
-
-    let sumSq = 0;
-    for (let j = start; j < end; j++) {
-      const diff = spectralFlux[j] - mean;
-      sumSq += diff * diff;
-    }
-    const std = Math.sqrt(sumSq / windowLength);
-
-    threshold[i] = mean + k * std;
+    window.length = 0;
+    for (let j = Math.max(0, i - half); j <= Math.min(numFrames - 1, i + half); j++) window.push(spectralFlux[j]);
+    window.sort((x, y) => x - y);
+    threshold[i] = window[window.length >> 1] + margin;
   }
 
   // Peak picking with minimum distance constraint
@@ -281,7 +302,7 @@ export function detectTransients(
   const slices: BeatSlice[] = [];
 
   // Always start with a slice at the beginning
-  const peakFrames = [0, ...peaks.map(p => p * HOP_SIZE)];
+  const peakFrames = [0, ...peaks.map((p) => refineOnset(monoData, p * HOP_SIZE, FFT_SIZE, sampleRate))];
 
   for (let i = 0; i < peakFrames.length; i++) {
     let startFrame = peakFrames[i];
@@ -522,6 +543,8 @@ export function estimateBPM(
 
 /** Frames of a slice's attack the hit classifier reads (power of two for the FFT). */
 const ATTACK_FRAMES = 4096;
+/** Span of the local median the onset threshold rides on (s). */
+const MEDIAN_WINDOW_S = 0.25;
 /** Centre and width (octaves) of the tempo prior: breaks sit between about 90 and 175 BPM. */
 const TEMPO_PRIOR_BPM = 135;
 const TEMPO_PRIOR_OCTAVES = 0.9;
@@ -538,6 +561,7 @@ const STEP_EARLY_TOLERANCE = 0.35;
  */
 function estimateLoopBars(monoData: Float32Array, sampleRate: number): number {
   const duration = monoData.length / sampleRate;
+  const { fftSize: FFT_SIZE, hop: HOP_SIZE } = frameSizes(sampleRate);
   const numFrames = Math.floor((monoData.length - FFT_SIZE) / HOP_SIZE) + 1;
   const envelope = numFrames >= 2 ? computeOnsetEnvelope(monoData, sampleRate, numFrames) : new Float32Array(0);
   const autocorrelation = (lag: number): number => {

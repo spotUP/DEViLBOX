@@ -732,7 +732,7 @@ interface TrackerStore {
   reset: () => void;
 }
 
-const createEmptyPattern = (length: number = DEFAULT_PATTERN_LENGTH, numChannels: number = DEFAULT_NUM_CHANNELS): Pattern => ({
+export const createEmptyPattern = (length: number = DEFAULT_PATTERN_LENGTH, numChannels: number = DEFAULT_NUM_CHANNELS): Pattern => ({
   id: idGenerator.generate('pattern'),
   name: 'Untitled Pattern',
   length,

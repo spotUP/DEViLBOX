@@ -190,7 +190,7 @@ export const BeatSlicerPanel: React.FC<BeatSlicerPanelProps> = ({
       const result = await writeChopPattern(instrument, effectiveBuffer, slices, chopOptions);
       notify.success(
         `Added ${result.patterns} patterns (${chopOptions.bars} bars, ${result.hits} hits) at the end of the song. `
-        + `Break: ${result.breakBars} bars at ${result.bpm.toFixed(1)} BPM`,
+        + `Break: ${result.breakBars} bars; song tempo set to ${Math.round(result.bpm)} BPM`,
       );
     } catch (error) {
       console.error('[BeatSlicerPanel] Generate pattern failed:', error);

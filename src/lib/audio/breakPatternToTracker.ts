@@ -7,6 +7,8 @@
 import type { InstrumentConfig } from '../../types/instrument';
 import type { BeatSlice } from '../../types/beatSlicer';
 import { useInstrumentStore, useTrackerStore, useCursorStore, useTransportStore } from '../../stores';
+import { createEmptyPattern } from '../../stores/useTrackerStore';
+import { getActiveFormatLimits, checkFormatViolation } from '../formatCompatibility';
 import { stringNoteToXM } from '../xmConversions';
 import { analyzeBreak } from './BeatSliceAnalyzer';
 import { generateChopPattern, chopEventsToCells, type ChopOptions } from './BreakPatternGenerator';
@@ -68,28 +70,35 @@ export async function writeChopPattern(
     speed: useTransportStore.getState().speed || 6,
   });
 
-  // addPattern / addToOrder hold the format-limit confirmation; a deferred one adds nothing yet.
+  // Ask the format-limit questions first, so patterns, order and cells are one undo step.
   const tracker = useTrackerStore.getState();
   const first = tracker.patterns.length;
   const count = Math.ceil(cells.length / ROWS_PER_PATTERN);
-  const orderBefore = tracker.patternOrder.length;
-  for (let n = 0; n < count; n++) {
-    tracker.addPattern(ROWS_PER_PATTERN);
-    if (useTrackerStore.getState().patterns.length === first + n + 1) tracker.addToOrder(first + n);
+  const limits = getActiveFormatLimits();
+  if (limits && first + count > limits.maxPatterns && !await checkFormatViolation('patternCount',
+    `Adding ${count} patterns exceeds ${limits.name} limit of ${limits.maxPatterns} patterns.`)) {
+    throw new Error('Generation cancelled at the song format limit');
   }
-  const added = useTrackerStore.getState().patterns.length - first;
-  if (added < count || useTrackerStore.getState().patternOrder.length < orderBefore + count) {
-    throw new Error('The song format limit stopped the new patterns. Confirm the limit dialog, then generate again.');
+  if (limits && tracker.patternOrder.length + count > limits.maxPositions && !await checkFormatViolation('positionCount',
+    `Adding ${count} positions exceeds ${limits.name} limit of ${limits.maxPositions} positions.`)) {
+    throw new Error('Generation cancelled at the song format limit');
   }
 
-  const channel = Math.min(useCursorStore.getState().cursor.channelIndex, tracker.patterns[0].channels.length - 1);
+  const channels = tracker.patterns[0].channels.length;
+  const channel = Math.min(useCursorStore.getState().cursor.channelIndex, channels - 1);
   tracker.multiPatternEdit('Generate chopped break', (song) => {
+    for (let n = 0; n < count; n++) {
+      song.patterns.push(createEmptyPattern(ROWS_PER_PATTERN, channels));
+      song.patternOrder.push(first + n);
+    }
     cells.forEach((cell, row) => {
       if (cell.note === 0) return;
       const pattern = song.patterns[first + Math.floor(row / ROWS_PER_PATTERN)];
       Object.assign(pattern.channels[channel].rows[row % ROWS_PER_PATTERN], cell);
     });
   });
+  // The rows are 16ths at the song speed, so the break plays at its own tempo.
+  useTransportStore.getState().setBPM(Math.round(analysis.bpm));
 
   return { patterns: count, hits: events.length, bpm: analysis.bpm, breakBars: analysis.bars };
 }

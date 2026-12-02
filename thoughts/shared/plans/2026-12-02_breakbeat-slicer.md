@@ -184,16 +184,41 @@ Owner folder `/Users/spot/Downloads` (file names only; read in place, nothing co
 | `chopped-amen-break_165bpm_D_minor.wav` | 2.91 s, 2 bars, 165.0 BPM, 23 slices (kick 6, snare 12, hat 5) |
 | `if-you-really-like-to-rock-the-funky-beat.wav` | 2.44 s, 1 bar, 98.2 BPM, 9 slices (kick 0, snare 8, hat 1); likely a vocal phrase, not a break |
 
+### Step 3: slicer ghost hits, tempo, undo (2026-12-02)
+
+- [x] Slicer: rate-scaled frames (46 ms frame, 11.6 ms hop at any rate; the fixed
+  2048/512 broke 11025 Hz files), log1p magnitude per band, local-median threshold
+  (0.25 s) plus margin `0.18 - 0.17 * sensitivity`, onset refined to the 2.5 ms block
+  with the largest energy rise. Test pins the repo Amen at 41 slices, bars 1-2 on steps
+  0 2 4 6 7 8 9 10 12 14 15, every slice within 0.25 step of the grid.
+- [x] Generate sets the song tempo through `useTransportStore.setBPM` (its own format
+  limit dialog); the toast says so.
+- [x] New patterns, order entries and cells are one `multiPatternEdit` undo step;
+  pattern and position limits are checked first.
+
+| Break (default sensitivity 0.65) | Slices before | Slices after |
+|---|---|---|
+| Repo `amen_break_175.wav` | 19, no ghosts | 41, 0 off grid |
+| `amen_rom_UNI_4k_ks13.wav` (11025 Hz) | 3 | 47, 3 at 0.25 step (late kicks) |
+| `chopped-amen-break_165bpm_D_minor.wav` | 23 | 23 |
+| `amen-break-chop_C_major.wav` | 4 | 7 |
+
+Finding: the repo Amen has no ghost on step 11 (onset 0.078, the same as empty steps);
+ghosts are on 7 and 9 only.
+
 ### What remains
 
-- "Any break" is NOT proven: every break available is an Amen variant. Think, Funky
-  Drummer, Apache, Hot Pants, Skull Snaps are needed in the folder.
-- Slicer misses hits at default sensitivity 0.65: the repo Amen gives 19 slices with none
-  on the 16th ghost steps (7, 9, 11); the 4 kHz ROM Amen gives 3. Next: tune the adaptive
-  threshold per band, then pin the Amen slice count.
-- Class thresholds are measured on one break only.
-- No ear check and no live UI check (DEViLBOX MCP was down): reverse slice playback, the
-  rolls and the panel layout are unheard / unseen.
-- Song tempo is not set to the break tempo; the toast shows the break BPM.
-- Test reader takes PCM WAV only; aif / flac / mp3 in the folder are skipped.
-- `addPattern` / `addToOrder` are not part of the one undo step that holds the cells.
+- NEXT: NAS sweep (owner, 2026-12-02). Read in place only, never copy, commit or write
+  into /Volumes/home: `/Volumes/home/Samples/15 KAN Apache Break Tribute` (56 files),
+  `18 KAN Funky Drummer Break Tribute` (21), fixed-seed sample of 30 from each Zero-G
+  Jungle Warfare VOL 2 and VOL 3 `Drum Loops`, plus `amen-break.wav` and
+  `amen-break_175bpm_D#_minor.wav`. Feed paths through BREAKS_DIR / BREAKS_LIST (test
+  skips when the volume is missing); one resumable row per file in scratchpad
+  `breaks-sweep.json`: estimated BPM vs file-name BPM, slice count, hit-class counts.
+  Tune the analyzer on the result.
+- Classification: the ride on step 8 of the repo Amen is labelled snare; class
+  thresholds come from one break.
+- `ATTACK_FRAMES` (4096 samples) is not rate-scaled.
+- Slice instruments are created outside the generate undo step.
+- No ear check and no live UI check (devilbox-tracker MCP down).
+- Test reader takes PCM WAV only; aif / flac / mp3 are skipped.
