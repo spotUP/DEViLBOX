@@ -9,7 +9,18 @@ const tone = (name) => `color-mix(in srgb, var(${name}) calc(<alpha-value> * 100
 export default {
   content: [
     "./index.html",
-    "./src/**/*.{js,ts,jsx,tsx}",
+    // Every file a positive glob matches becomes a Vite watch dependency of
+    // index.css (negated globs below only skip scanning, not watching), so an
+    // edit to any of them re-runs Tailwind and sends an index.css hmr update.
+    // The format importers/exporters (.ts under src/lib/import and
+    // src/lib/export, ~1500 files, edited all day by agents) hold no UI
+    // classes, so they are left out of the positive globs. The .tsx panels
+    // there stay covered by the first glob.
+    "./src/**/*.{js,jsx,tsx}",
+    "./src/*.ts",
+    "./src/!(lib)/**/*.ts",
+    "./src/lib/*.ts",
+    "./src/lib/!(import|export)/**/*.ts",
     // Tests hold no UI classes. Scanning them only costs time, and a test
     // deleted while the dev server runs left a stale path that failed the
     // whole CSS build with ENOENT.
