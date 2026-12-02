@@ -11,5 +11,5 @@ if (!name || !out) throw new Error('usage: md-rom-save.ts <song> <out.bin>');
 const fur = readFileSync(path.join(ROOT, 'public/data/songs/furnace/genesis', `${name}.fur`));
 const m = await parseFurnaceSong(fur.buffer.slice(fur.byteOffset, fur.byteOffset + fur.length));
 const song = furnaceToMds(m);
-writeFileSync(out, buildMdRom(readFileSync(path.join(ROOT, 'public/md/player.bin')), song.seq, song.pcm));
+writeFileSync(out, buildMdRom(readFileSync(path.join(ROOT, 'public/md/player.bin')), song.seq, song.pcm, song.tickHz));
 console.log(`wrote ${out}`);

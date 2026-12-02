@@ -27,5 +27,5 @@ export async function exportMdRom(): Promise<{ rom: Uint8Array; warnings: string
     liveFurnaceModule(),
   ]);
   const song = furnaceToMds(live.module, live.subsong);
-  return { rom: buildMdRom(new Uint8Array(player), song.seq, song.pcm), warnings: song.lossy.map((l) => `Not carried to MDSDRV: ${l}`) };
+  return { rom: buildMdRom(new Uint8Array(player), song.seq, song.pcm, song.tickHz), warnings: song.lossy.map((l) => `Not carried to MDSDRV: ${l}`) };
 }

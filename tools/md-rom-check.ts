@@ -55,7 +55,7 @@ for (const name of names) {
   try {
     const m = await parseFurnaceSong(fur.buffer.slice(fur.byteOffset, fur.byteOffset + fur.length));
     const song = furnaceToMds(m);
-    const rom = buildMdRom(PLAYER, song.seq, song.pcm);
+    const rom = buildMdRom(PLAYER, song.seq, song.pcm, song.tickHz);
     // events.py shifts MAME time to the first FM key-on (~1.06 s of boot), so MAME runs 2 s past the window: a start near the
     // window end was cut on the ROM side only (MegadriveOverdrive 8.933 s miss moved to 10.933 s with --seconds 12).
     const raw = runMame(rom, dir, SECONDS + 2), all = starts(raw);

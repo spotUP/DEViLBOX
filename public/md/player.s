@@ -3,9 +3,9 @@
 ; PCMPTR slot at $200 = absolute address of the 32 KiB aligned PCM blob; the sequence sits at SEQ = $4000.
 WORK	equ	$FF0000
 	dc.l	$00FFF800,start
-	dcb.l	28,idle
-	dc.l	vint			; vector 30 = level 6 VINT
-	dcb.l	33,idle
+	dcb.l	26,idle
+	dc.l	hint			; vector 28 = level 4 HINT
+	dcb.l	35,idle
 	dc.b	"SEGA MEGA DRIVE "
 	dc.b	"(C)DEVL 2026.NOV"
 	dc.b	"DEViLBOX MDSDRV EXPORT                          "
@@ -16,6 +16,7 @@ WORK	equ	$FF0000
 	dc.l	0,$003FFFFF,$00FF0000,$00FFFFFF
 	dcb.b	$200-*,' '
 pcmptr:	dc.l	0
+tickper:	dc.l	0		; $204: YM2612 timer B units per tick, 16.16 (buildMdRom)
 start:
 	move.w	#$2700,sr
 	move.b	$A10001,d0
@@ -36,12 +37,18 @@ start:
 	moveq	#1,d0
 	moveq	#3,d1
 	jsr	drv+8
-	move.w	#$8174,$C00004
+	lea	WORK,a0
+	moveq	#$13,d0
+	move.l	tickper,d1
+	jsr	drv+12			; tick rate = YM2612 timer B at the song's rate, not VBlank
+	move.w	#$8014,$C00004		; HINT on
+	move.w	#$8A07,$C00004		; every 8 lines: the timer flag is polled within 0.5 ms (2.9 ms across VBlank)
+	move.w	#$8154,$C00004		; display on, VINT off
 	move.w	#$2300,sr
 .loop:	bra.s	.loop
-vint:	movem.l	d0-a6,-(sp)
+hint:	movem.l	d0-a6,-(sp)
 	lea	WORK,a0
-	jsr	drv+4
+	jsr	drv+16
 	movem.l	(sp)+,d0-a6
 idle:	rte
 	cnop	0,2

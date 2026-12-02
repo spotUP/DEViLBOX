@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseFurnaceSong } from '../../import/formats/FurnaceSongParser';
-import { arpTable, frameTempos, furnaceTickOf, furnaceToMds, Lossy, macroStep, mdsPsgPitch, furnaceDacGain, furnaceDacTable, pcmDacAtt, pcmDacScale, pcmGain, portaEnvelope, psgEnvelope, pitchEnvelope, portaPath, psgFix, psgOffsets, vibNodeOff, vibOffsets, vibratoEnvelope } from '../md/mdsSong';
+import { arpTable, frameTempos, furnaceTickOf, furnaceToMds, Lossy, macroStep, mdsPsgPitch, furnaceDacGain, furnaceDacTable, pcmDacAtt, pcmDacScale, pcmGain, portaEnvelope, psgEnvelope, pitchEnvelope, portaPath, psgFix, psgOffsets, vibNodeOff, vibOffsets, vibratoEnvelope, fmVibMap } from '../md/mdsSong';
 
 const ROOT = join(__dirname, '../../../..');
 // Bytes per command e0..ff, opcode included (mdsdrv.68k @cmd_length_table, as mdsSong.ts farLayout has it).
@@ -234,9 +234,9 @@ describe('virtual tempo', () => {
     fr.forEach((g, t) => expect(Math.abs(g - (t * 59.922743) / 60)).toBeLessThan(0.75));
   });
   // Furnace runs macros and per-tick effects at s.hz; virtual tempo only moves the row counter (playback.cpp tempoAccum).
-  it('Solar_Man at 180/150: PSG envelopes stay resampled from s.hz (56 Hz), the same bytes as without virtual tempo', async () => {
+  it('Solar_Man at 180/150: PSG envelopes stay one step per engine tick (driver updates at s.hz, 56 Hz), the same bytes as without virtual tempo', async () => {
     const m = await parse('Solar_Man.fur');
-    const envs = m.instruments.map((ins) => Buffer.from(psgEnvelope(ins, m.version, new Lossy(), m.subsongs[0].hz)).toString('hex'));
+    const envs = m.instruments.map((ins) => Buffer.from(psgEnvelope(ins, m.version, new Lossy())).toString('hex'));
     const base = Buffer.from(furnaceToMds(m).seq).toString('hex');
     const used = envs.filter((e) => e.length > 6 && base.includes(e));
     expect(used.length).toBeGreaterThan(0);
@@ -353,11 +353,12 @@ describe('furnaceToMds', () => {
     const hex = Buffer.from((await convert('golden_shit.fur')).seq).toString('hex');
     expect(hex).toContain('0000fa000d01a800');
   });
-  it('Solar_Man FM4: a 02xx slide at 56 Hz on 60 Hz frames is a staircase of Furnace ticks, not a smooth per-frame ramp (68.77 s, Phase 2u)', async () => {
+  it('Solar_Man FM4: a 02xx slide at 56 Hz steps once per driver update (timer B at 56 Hz), no held frames from the 60 Hz VINT staircase (68.77 s)', async () => {
     // Furnace steps once per engine tick; frame k plays tick round((k+1)*fpf). Runs of 8 and 15 sliding frames with a one-frame hold between
     // them (delta 0, len 0). The smooth ramp drifted up to 50 cents from the VGM; measured in MAME: 10 frames off before, 0 after.
     const hex = Buffer.from((await convert('Solar_Man.fur')).seq).toString('hex');
-    expect(hex).toContain('000000180701' + '00c000000002' + '00c000180e03');
+    // Before the timer tick the driver ran on VINT: runs of 8 and 15 sliding frames with a one-frame hold (delta 0, len 0) between them.
+    expect(hex).not.toContain('000000180701' + '00c000000002' + '00c000180e03');
   });
   it('Solar_Man FM4: a chunk head after a finished one-shot arp holds the last step (EB 00 E4 00) instead of restarting the table (34.3 s, Phase 2u)', async () => {
     // Instrument 21 arp 12,0 one-shot. The head restated EB 18, the driver stepped the table on the key-off rest and played +12 for a frame.
@@ -559,8 +560,8 @@ describe('furnaceToMds', () => {
     const b = hz(Buffer.from(portaEnvelope(86, 88, 0x20, true)).toString('hex')).map((st) => 2636.69 * 2 ** (st / 12));
     [2451, 2555, 2637, 2637].forEach((f, i) => expect(Math.abs(b[i] - f)).toBeLessThan(3));
   });
-  it('highscorefollin: a dummy-channel 0f conductor dithers F9 7f/80 so 60 Hz ticks stay within a frame of Furnace time, per pass', async () => {
-    // Measured in MAME: one F9 7f (59.92 Hz) left every FM channel 40 ms late at 31.6 s (701 cents at note edges from 19.5 s).
+  it('highscorefollin: the dummy-channel 0f conductor keeps one tick per driver update (timer B at 60 Hz), no F9 7f/80 dither, per pass', async () => {
+    // On VINT, measured in MAME: one F9 7f (59.92 Hz) left every FM channel 40 ms late at 31.6 s (701 cents at note edges from 19.5 s).
     const sd = (await convert('highscorefollin.fur')).seq.subarray(8);
     const w = (o: number) => (sd[o] << 8) | sd[o + 1];
     const bgm = (w(4) << 16) | w(6), n = sd[bgm + 3], last = bgm + 4 + (n - 1) * 4;
@@ -569,14 +570,14 @@ describe('furnaceToMds', () => {
     const spans: number[] = [];
     for (let c = sd[p++]; c !== 0xff; c = sd[p++]) {
       if (c === 0xf9) tempo = sd[p++];
-      else if (c < 0x80) for (let k = 0; k <= c; k++) { ticks++; frames += 128 / (tempo + 1); worst = Math.max(worst, Math.abs(frames - ticks * 59.922743 / 60)); }
-      else if (c === 0xfa || c === 0xfb) { spans.push(frames - ticks * 59.922743 / 60); ticks = frames = 0; if (c === 0xfb) p++; }
+      else if (c < 0x80) for (let k = 0; k <= c; k++) { ticks++; frames += 128 / (tempo + 1); worst = Math.max(worst, Math.abs(frames - ticks)); }
+      else if (c === 0xfa || c === 0xfb) { spans.push(frames - ticks); ticks = frames = 0; if (c === 0xfb) p++; }
       else throw new Error(`conductor command ${c.toString(16)}`);
     }
     expect(worst).toBeLessThan(0.5);
     spans.forEach((e) => expect(Math.abs(e)).toBeLessThan(0.01)); // intro and loop body each balanced: no drift across loop passes
   });
-  it('newer_song_lol 180/150: the conductor runs Furnace ticks 1,1,1,1,2 per frame, every tick on its Furnace frame in NTSC time (one F9 drifted 1.203125 ticks/frame)', async () => {
+  it('newer_song_lol 180/150: the conductor runs Furnace ticks 1,1,1,1,2 per frame, every tick on its Furnace frame (driver updates at the 60 Hz engine rate; one F9 drifted 1.203125 ticks/frame)', async () => {
     const tempos = conductorTempos((await convert('newer_song_lol.fur')).seq, 1);
     // mdsdrv.68k: counter += tempo + 1 per frame, a tick per 128; the last tick of a frame sets the next frame's tempo.
     const n = Math.min(tempos.length, 40 * 72);
@@ -588,24 +589,24 @@ describe('furnaceToMds', () => {
       for (; k > 0 && t < n; k--, t++) {
         const f = furnaceTickOf(t, 5 / 6);
         if ((at.get(f) ?? g) !== g) split++;
-        at.set(f, g); worst = Math.max(worst, Math.abs(g / 59.922743 - f / 60) * 60);
+        at.set(f, g); worst = Math.max(worst, Math.abs(g - f));
       }
       g++;
     }
     expect(split).toBe(0);
     expect(worst).toBeLessThan(1.5);
   });
-  it('newer_song_lol: loop passes 2 and 3 keep Furnace frame time (one 6399-tick body = 5332.5 Furnace frames drifted 0.41 NTSC frames per pass)', async () => {
+  it('newer_song_lol: loop passes 2 and 3 keep Furnace frame time (one 6399-tick body = 5332.5 Furnace frames)', async () => {
     const tempos = conductorTempos((await convert('newer_song_lol.fur')).seq, 3);
     const n = 3 + 3 * 6399;
     expect(tempos.length).toBeGreaterThanOrEqual(n);
     let c = 0, g = 0, t = 0, worst = 0;
     while (t < n) {
       c += (t ? tempos[t - 1] : 0x7f) + 1; let k = c >> 7; c &= 127;
-      for (; k > 0 && t < n; k--, t++) worst = Math.max(worst, Math.abs(g / 59.922743 - furnaceTickOf(t, 5 / 6) / 60) * 60);
+      for (; k > 0 && t < n; k--, t++) worst = Math.max(worst, Math.abs(g - furnaceTickOf(t, 5 / 6)));
       g++;
     }
-    expect(worst).toBeLessThan(1); // Phase 3a: a merge may move off its nominal point to a quiet frame, inside one NTSC frame of Furnace time
+    expect(worst).toBeLessThan(1); // Phase 3a: a merge may move off its nominal point to a quiet frame, inside one driver update of Furnace time
   });
   it('Solar_Man: unhandled vibrato direction (E3 01/02) and 05xy flag lossy through the generic effect flag; E3 00, E1xy and E2xy do not', async () => {
     for (const [type, value, flag] of [[0xe3, 1, 'effect E3'], [0xe3, 2, 'effect E3'], [0x05, 0x01, 'effect 05']] as const) {
@@ -692,10 +693,11 @@ describe('furnaceToMds', () => {
       const flat = furnaceToMds(m).pcm.length;
       expect(scaled).toBeGreaterThan(flat); // Bass Drum 120/124/127 and Tom 124/127 each have their own copy
     });
-    it('djtBMX (156 Hz, speed 6): runs at 78 Hz with 3-tick rows instead of clamping to 120 Hz', async () => {
+    it('djtBMX (156 Hz, speed 6): the driver updates at 156 Hz (timer B), no halving to 78 Hz and no clamp', async () => {
       const r = await convert('djtBMX_zweitrigger_bluesky_badfmmix.fur');
       expect(r.lossy.some((l) => l.includes('outside the driver'))).toBe(false);
-      expect(r.lossy.some((l) => l.startsWith('tick rate 78.00 Hz'))).toBe(true);
+      expect(r.lossy.some((l) => l.startsWith('tick rate'))).toBe(false);
+      expect(r.tickHz).toBe(156);
     });
   });
   // Kobito: 12xx 1021, 13xx 109, 15xx 7, 16xy 247 uses (thoughts/spot/2026-11-23-kobito-md-audit.md). The driver gets EE (base TL of a
@@ -810,5 +812,15 @@ describe('01xx/02xx slides that outlive their note (measured against Furnace in 
     const [a, b, c, d] = n.slice(i, i + 4).map((k) => k.peg);
     expect(new Set([a, b, c, d]).size).toBe(4);
     expect(d).toBe(n[0].peg);
+  });
+
+  it('Fancy_Promenard: non-linear FM 04xy adds the offset to the fnum, so the cents follow the key; 19xx sets the attack rate in the voice', async () => {
+    // Key 69 (880 Hz) is fnum 1083: +8 fnum = round(1536 * log2(1091 / 1083)) = 16/128 semitone. Key 72 is fnum 644 one block up: 27.
+    expect(fmVibMap(69)(8)).toBe(16);
+    expect(fmVibMap(72)(8)).toBe(27);
+    expect(fmVibMap(69)(0)).toBe(0);
+    expect(vibratoEnvelope(0, 6, 3, 15, 1, [], fmVibMap(72))).not.toEqual(vibratoEnvelope(0, 6, 3));
+    const s = await convert('Fancy_Promenard.fur');
+    expect(s.lossy.some((l) => l.startsWith('effect 04') || l.startsWith('effect 19'))).toBe(false);
   });
 });

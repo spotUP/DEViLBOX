@@ -29,6 +29,7 @@ mds_top
 	bra.w	mds_update
 	bra.w	mds_request
 	bra.w	mds_command
+	bra.w	mds_timer_update				; DEViLBOX: +16, tick from YM2612 timer B
 
 ;======================================================================
 ; ABI version string
@@ -186,6 +187,7 @@ mds_command
 	bra.w	@get_comm						; 0x10
 	bra.w	@set_pcmmode					; 0x11
 	bra.w	@get_pcmmode					; 0x12
+	bra.w	@set_tick						; 0x13
 @cmd_max	equ (*-@cmd_table)/4
 
 ;----------------------------------------------------------------------
@@ -271,6 +273,25 @@ mds_command
 	lsr.w	#8,d0
 	mds_z80_wait_fm
 	rts
+
+;----------------------------------------------------------------------
+; command 0x13 - DEViLBOX: set the tick period and start YM2612 timer B
+; d1.l = period in timer B units (2304 YM clocks, 300.4 us NTSC), 16.16
+; fixed point, 1.0 to 255.99. mds_timer_update then runs one mds_update
+; per overflow; the fraction is dithered so the mean rate is exact.
+;----------------------------------------------------------------------
+@set_tick
+	move.l	d1,w_tick_per(a0)
+	move.w	#128,w_gtempo(a0)				; the timer runs at the song's rate on NTSC and PAL
+	clr.w	w_tick_acc(a0)
+	swap	d1
+	neg.b	d1								; reg $26 = 256 - units
+	andi.w	#$00ff,d1
+	ori.w	#$2600,d1
+	bsr.s	@write_fm_port0
+	move.w	#$272f,d1						; load + enable + reset flags
+	or.b	w_reg27(a0),d1
+	bra.s	@write_fm_port0
 
 ;----------------------------------------------------------------------
 ; command 0x09 - write data to FM port 1
@@ -463,6 +484,48 @@ mds_update_protect
 	rts
 
 ;======================================================================
+; DEViLBOX: update sound driver from YM2612 timer B (ABI +16)
+;----------------------------------------------------------------------
+; Call often with interrupts that touch the driver masked (the player
+; shell calls it every 8 scanlines from HINT). Runs mds_update once per
+; timer B overflow, so ticks follow the period of command 0x13 instead
+; of VBlank. The YM2612 has no interrupt line to the 68000: polled.
+; INPUT
+;	a0 - pointer to work area
+; TRASHES
+;   a1-a6, d0-d7
+mds_timer_update
+	lea		z80_bus_request,zreq
+	lea		z80_ram,zram
+	mds_z80_wait_req
+	btst.b	#1,$4000(zram)					; timer B overflow flag
+	bne.s	@tick
+	mds_z80_start
+	rts
+@tick
+	mds_z80_start
+	move.w	w_tick_per+2(work),d0			; next period: integer part + carry of the fraction
+	add.w	d0,w_tick_acc(work)
+	move.w	w_tick_per(work),d0
+	moveq	#0,d1
+	addx.b	d1,d0
+	neg.b	d0
+	move.b	w_reg27(work),d1
+	ori.b	#$2f,d1
+	mds_z80_wait_fm
+	move.b	#$26,$4000(zram)
+	nop
+	nop
+	move.b	d0,$4001(zram)
+	movem.l	d0-d4,-(sp)						; YM2612 busy time between two writes
+	movem.l	(sp)+,d0-d4
+	move.b	#$27,$4000(zram)
+	nop
+	nop
+	move.b	d1,$4001(zram)
+	mds_z80_start							; falls through to mds_update
+
+;======================================================================
 ; update sound driver
 ;----------------------------------------------------------------------
 ; INPUT
@@ -476,7 +539,7 @@ mds_update
 @gtempo		equr	d2
 	move.l	(work),a_sdtop
 	bset	#7,(work)						; set protection flag
-	bne.s	mds_update_protect
+	bne.w	mds_update_protect				; DEViLBOX: was bne.s; mds_timer_update sits between
 
 	lea		w_track(work),twork
 	lea		z80_bus_request,zreq
@@ -2437,7 +2500,8 @@ mds_fm3_update_flag
 	and.b	d1,w_fm3_mask(work)
 	move.b	#$27,$4000(zram)
 	andi.b	#$40,d1
-	ori.b	#$15,d1
+	move.b	d1,w_reg27(work)				; DEViLBOX: mode bit kept for the timer B flag reset
+	ori.b	#$1f,d1							; DEViLBOX: was $15; keep timer B loaded and enabled, flag untouched
 	move.b	d1,$4001(zram)
 	rts
 

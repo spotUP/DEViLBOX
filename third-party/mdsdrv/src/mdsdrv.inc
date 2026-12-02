@@ -252,6 +252,11 @@ w_fm3_tl		rs.b	4
 
 w_gtempo		rs.w	1			;global tempo
 
+w_tick_per		rs.l	1			; DEViLBOX: timer B units per tick, 16.16 (command 0x13)
+w_tick_acc		rs.w	1			; DEViLBOX: fraction accumulator
+w_reg27			rs.b	1			; DEViLBOX: FM3 mode bit of the last reg $27 write
+				rs.b	1
+
 w_track			rs.b	TSIZE*TCOUNT
 
 WSIZE			rs.b	0

@@ -12,8 +12,9 @@
  *   tracks  one command stream per used channel
  *
  * One Furnace order occurrence becomes one chunk per channel. Chunks whose bytes repeat become `FE`
- * subroutines. The song loop is `FA` at the loop chunk and `FB 00` at the end. The driver ticks once per
- * NTSC frame at `F9 7F` (Phase 0), and every length byte is ticks-1 (max 128 ticks per byte).
+ * subroutines. The song loop is `FA` at the loop chunk and `FB 00` at the end. The driver updates once per
+ * Furnace engine tick (YM2612 timer B at s.hz, MdsSong.tickHz, mds_timer_update), not per VINT: comments below that say
+ * "frame" or "NTSC frame" mean one driver update. `F9 7F` is one sequence tick per update; every length byte is ticks-1.
  */
 import type { FurnaceModule } from '../../import/formats/FurnaceSongParser';
 import type { FurnaceInstrument, FurnaceMacro } from '../../import/formats/furnace/FurnaceInstrumentParser';
@@ -28,6 +29,8 @@ export interface MdsSong {
   lossy: string[];
   /** Furnace note-ons in play order (Furnace note value, C-4 = 48), for the MAME key-on check. */
   keyOns: MdsKeyOn[];
+  /** Driver updates per second (the Furnace engine rate): buildMdRom sets YM2612 timer B from it. */
+  tickHz: number;
   /** Signed 8-bit PCM blob for FM6 sample instruments, to `incbin` at the pcm address passed to mds_init (32 KiB aligned). */
   pcm: Uint8Array;
 }
@@ -180,6 +183,12 @@ const FM_FNUM_HZ = 7670454 / 144 / 2 ** 21; // Hz per fnum unit at block 0
 // Hz per fnum unit at this pitch: the block spans one octave from note 60's fnum (fmshared_OPN.h boundaryBottom = calcBaseFreq(60)).
 const fmHzPerXx = (hz: number): number => FM_FNUM_HZ * 2 ** Math.max(0, 5 + Math.floor(Math.log2(hz / fmHz(60))));
 const fmHz = (nv: number): number => 27.5 * 2 ** ((nv - 9) / 12);
+/**
+ * FM 04xy without linear pitch: Furnace adds the vibrato offset to the fnum of the note's block (engine.cpp calcFreq non-linear:
+ * base + ((pitch * octave) >> 1), genesis.cpp passes octave 2), so the depth in cents shrinks as the fnum rises through the octave.
+ * Returns that offset in 1/128 semitone at FM key nv. Same ideal-Hz shortcut as fmHzPerXx.
+ */
+export const fmVibMap = (nv: number) => (o: number): number => Math.round(1536 * Math.log2(Math.max(0.5, 1 + (o * fmHzPerXx(fmHz(nv))) / fmHz(nv))));
 /**
  * Linear-pitch songs (compatFlags.linearPitch, measured RubyIllusions FM3 03 0F: 7 steps of 0.47 semitone): Furnace keeps the base frequency
  * as note<<7 and steps it by xx * pitchSlideSpeed per tick on every chip (genesis.cpp / sms.cpp DIV_CMD_NOTE_PORTA, playback.cpp
@@ -411,8 +420,9 @@ export const vibOffAt = (rate: number, depth: number, fine: number, t: number, p
 const vibFrames = (rate: number, tpf: number): number => { let g = 64; for (let r = rate; r; ) [g, r] = [r, g % r]; return rate ? Math.max(1, Math.round(64 / g / tpf)) : 1; };
 // Offset (1/128 semitone) of cycle node n of vibratoEnvelope (no lead): the node MDSDRV plays n frames after the E8 or note byte.
 export const vibNodeOff = (pos0: number, rate: number, depth: number, fine: number, tpf: number, n: number): number => vibOffAt(rate, depth, fine, Math.round((n % vibFrames(rate, tpf)) * tpf), pos0);
-export function vibratoEnvelope(pos0: number, rate: number, depth: number, fine = 15, tpf = 1, lead: number[] = []): number[] {
-  const off = (t: number) => vibOffAt(rate, depth, fine, t, pos0);
+export function vibratoEnvelope(pos0: number, rate: number, depth: number, fine = 15, tpf = 1, lead: number[] = [], map: (o: number) => number = (o) => o): number[] {
+  // map: Furnace's offset to 1/128 semitone when it is not one already (non-linear pitch, fmVibMap).
+  const off = (t: number) => map(vibOffAt(rate, depth, fine, t, pos0));
   const frames = vibFrames(rate, tpf), L = lead.length;
   // lead: node values for the first frames of the note, played once, then the cycle goes on at its frame L (psgLead).
   const vals = [...lead, ...Array.from({ length: frames }, (_, n) => 2 * off(Math.round(n * tpf)))];
@@ -447,14 +457,14 @@ export const furnaceTickOf = (t: number, fpt: number): number => Math.ceil((t + 
  * the next frame's tempo. Frame 0 plays tick 0 at the header tempo 7f (counter back to 0). The counter is held at 64 so a frame can run
  * 0, 1 or 2 ticks. At 180/150 this gives Furnace's 1,1,1,1,2 ticks per frame instead of one fixed F9 (1.203125 ticks/frame, drifting).
  */
-export function frameTempos(n: number, fpt: number, hz: number, busy?: ArrayLike<number>): number[] {
+export function frameTempos(n: number, fpt: number, hz: number, busy?: ArrayLike<number>, fps = NTSC_HZ): number[] {
   // Furnace frame f -> NTSC frame D[f]. NTSC frames are longer, so now and then two Furnace frames share one; only merge two whose ticks
   // fit one driver frame (at most 2), else defer the merge a frame (a 2-tick frame next to any other would need 3).
   // A merge drops what Furnace frame f-1 played (the driver runs both ticks, then writes f), so with `busy` (per Furnace frame, how many
   // channels change pitch or volume) each merge goes on the frame with the fewest changing channels (then nearest the nominal point)
   // while the unmerged drift eu stays in (0, 0.75]: every frame keeps within 0.75 NTSC frame of Furnace time (loop-pass test bound). It stays on the nominal point
   // (first eu > 0.5) unless that frame has more changing channels.
-  const nF = furnaceTickOf(n - 1, fpt) + 1, cnt = new Array<number>(nF).fill(0), D = [0], R = NTSC_HZ / hz;
+  const nF = furnaceTickOf(n - 1, fpt) + 1, cnt = new Array<number>(nF).fill(0), D = [0], R = fps / hz;
   for (let t = 0; t < n; t++) cnt[furnaceTickOf(t, fpt)]++;
   for (let f = 1, shared = cnt[0], at = -1, open = false; f < nF; f++) {
     const eu = (j: number) => D[f - 1] + 1 + (j - f) - j * R; // drift at j if nothing merges from f to j
@@ -536,7 +546,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
   const dual = sys[0] === 0xbd || sys[0] === 0xbe;
   const s = m.subsongs[subsong];
   const nCh = sys.length === 1 && YM2612_IDS.includes(sys[0]) ? fmCh : kinds.length;
-  // Driver: each NTSC VINT adds tempo+1 to a counter and steps one tick per 128 (Phase 0), so ticks/s = (dd+1)*NTSC/128.
+  // Driver: each update (YM2612 timer B at the engine rate hz, mdsdrv command 0x13; buildMdRom sets it from tickHz) adds tempo+1 to a counter and steps one tick per 128 (Phase 0), so ticks/s = (dd+1)*hz/128.
   // F0xx on the first row sets the tick rate before the first tick (playback.cpp: divider = xx*2/5, at least 1).
   const f0 = Array.from({ length: kinds.length }, (_, ch) => m.patterns.get(`${subsong}_${ch}_${s.orders[ch]?.[0]}`)?.rows[0]?.effects ?? [])
     .flat().filter((e) => e.type === 0xf0).pop();
@@ -544,15 +554,15 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
   // The driver tops out at 2 ticks per frame (119.85 Hz). A faster song runs at hz / k with k Furnace ticks per sequence tick and
   // each row shortened to speed / k ticks, so row timing stays exact (needs speeds divisible by k; else rounded and flagged lossy).
   const vtRatio = (s.virtualTempo || 1) / (s.virtualTempoD || 1);
-  const maxHz = 2 * NTSC_HZ - 0.15;
+  const maxHz = 2 * hz;
   const rowDiv = Math.max(1, Math.ceil((hz * vtRatio) / maxHz - 1e-9));
   const rate = (hz * vtRatio) / rowDiv;
-  const tempo = Math.max(0, Math.min(255, Math.round(rate * 128 / NTSC_HZ) - 1));
+  const tempo = Math.max(0, Math.min(255, Math.round(rate * 128 / hz) - 1));
   // Furnace runs per-tick effects and macros at hz; virtual tempo only moves the row counter (playback.cpp tempoAccum), so a sequence
   // tick holds fpt Furnace ticks (1 without virtual tempo; 5/6 at 180/150).
   const fpt = hz / rate;
-  if (Math.abs(rate - NTSC_HZ) > 0.5) lossy.add(`tick rate ${rate.toFixed(2)} Hz: ticks land on NTSC frames (up to 1 frame early or late)`);
-  if (rate * 128 / NTSC_HZ < 1 || rate * 128 / NTSC_HZ > 256) lossy.add(`tick rate ${rate.toFixed(2)} Hz outside the driver's ${(NTSC_HZ / 128).toFixed(2)}-${(2 * NTSC_HZ).toFixed(2)} Hz range (clamped)`);
+  if (hz < 13.01) lossy.add(`engine rate ${hz.toFixed(2)} Hz below the 13 Hz of YM2612 timer B (clamped)`);
+  if (rate * 128 / hz < 1) lossy.add(`tick rate ${rate.toFixed(2)} Hz under 1/128 of the engine rate (clamped)`);
   if (Math.abs((m.tuning || 440) - 440) > 0.5) lossy.add(`tuning ${m.tuning} Hz: played at 440 Hz`);
   // An effect with no value plays as value 0 (playback.cpp: effectVal==-1 -> 0); the parser keeps -1 (0D with no value meant row -1).
   const cellAt = (ch: number, o: number, r: number) => {
@@ -635,7 +645,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
   // Conductor track on dummy channel 0f. F9 is one byte in 1/128 NTSC frames, so 60 Hz falls between 7f (59.92 Hz) and 80 (60.39 Hz);
   // one fixed value drifts 0.13 percent (measured: highscorefollin 40 ms late at 31.6 s). Dither both per 128-tick block so tick k
   // stays at Furnace's k / rate seconds; each span (intro, loop body) is balanced on its own so loop passes do not accumulate.
-  const fIdeal = NTSC_HZ / rate, lo = Math.max(0, Math.min(254, Math.floor(rate * 128 / NTSC_HZ) - 1)), fLo = 128 / (lo + 1), fHi = 128 / (lo + 2);
+  const fIdeal = hz / rate, lo = Math.max(0, Math.min(254, Math.floor(rate * 128 / hz + 1e-9) - 1)), fLo = 128 / (lo + 1), fHi = 128 / (lo + 2);
   const conduct = (n: number): number[] => {
     const nHi = Math.max(0, Math.min(n, Math.round((n * (fLo - fIdeal)) / (fLo - fHi)))), out: number[] = [];
     for (let a = 0; a < n; a += 128) {
@@ -652,10 +662,10 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
   // tick count. One conductor loop holds K bodies: K * nBody ticks is a whole number of Furnace frames (tempoAccum phase repeats) and
   // the fewest whole NTSC frames off per pass, so loop passes keep Furnace's frame phase (measured newer_song_lol: one body, 6399 ticks
   // = 5332.5 Furnace frames, drifted 0.41 NTSC frames per pass). Channel tracks loop on their own, so a longer conductor loop is fine.
-  const useFt = fpt < 1 - 1e-9 && rate >= NTSC_HZ;
+  const useFt = fpt < 1 - 1e-9 && rate >= hz;
   let K = 1;
   for (let k = 1, best = Infinity; useFt && nBody && k <= 8; k++) {
-    const fF = k * nBody * fpt, x = (fF * NTSC_HZ) / hz, e = Math.abs(x - Math.round(x)) / k;
+    const fF = k * nBody * fpt, x = fF, e = Math.abs(x - Math.round(x)) / k;
     if (Math.abs(fF - Math.round(fF)) < 1e-6 && e < best - 1e-9) [best, K] = [e, k];
   }
   // One extra body after the loop so the block's last frame tempo leads into the next pass, not into silence.
@@ -692,7 +702,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
       });
     }
   }
-  const ft = useFt ? frameTempos(nFt, fpt, hz, Array.from(busy, bits)) : null;
+  const ft = useFt ? frameTempos(nFt, fpt, hz, Array.from(busy, bits), hz) : null;
   const span = (a: number, n: number) => (ft ? encodeTempos(ft.slice(a, a + n)) : conduct(n));
   // Driver frame of each first-pass sequence tick (mdsdrv.68k request loop, as frameTempos models it): frame 0 plays tick 0, then each
   // frame adds the last run tick's F9 + 1 to the counter and runs one tick per 128. PSG envelopes are cut per hit against it.
@@ -718,14 +728,14 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
     if (!v) {
       const ins = m.instruments[idx];
       const pm = macro(ins, MACRO_PITCH, m.version), am = macro(ins, MACRO_ARP, m.version);
-      // Furnace runs macros once per engine tick at hz; virtual tempo only moves the row counter (playback.cpp tempoAccum), so envelopes use hz, not `rate`.
-      const peg = pm && pitchEnvelope(pm, lossy, hz), mt = am && arpTable(am, lossy, undefined, 1 / fpt);
-      v = { ins: item(kind === 'fm' ? fmVoice(ins, lossy) : psgEnvelope(ins, m.version, lossy, hz)), peg: peg ? item(peg) : -1, mtab: mt ? tbItem(mt) : -1 };
+      // Furnace runs macros once per engine tick at hz; virtual tempo only moves the row counter (playback.cpp tempoAccum), and the driver updates at hz, so envelopes go one step per tick.
+      const peg = pm && pitchEnvelope(pm, lossy), mt = am && arpTable(am, lossy, undefined, 1 / fpt);
+      v = { ins: item(kind === 'fm' ? fmVoice(ins, lossy) : psgEnvelope(ins, m.version, lossy)), peg: peg ? item(peg) : -1, mtab: mt ? tbItem(mt) : -1 };
       insCache.set(key, v);
     }
     if (kind === 'fm' || !phase || items.length >= 224) return v; // shortcut: per-hit tables only without virtual tempo and while the 256-item table has room; upgrade by sharing tables across close phases
     // Each hit gets the envelope cut for its own tick phase; hits with the same table share one item (keyed on content).
-    const env = psgEnvelope(m.instruments[idx], m.version, new Lossy(), hz, phase), ek = env.join();
+    const env = psgEnvelope(m.instruments[idx], m.version, new Lossy(), undefined, phase), ek = env.join();
     let e = envItems.get(ek);
     if (e === undefined) envItems.set(ek, (e = ek === items[v.ins].join() ? v.ins : item(env)));
     return { ...v, ins: e };
@@ -765,6 +775,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
     // 12xx-15xx / 16xy operator TL and MUL overrides, register order (-1: the instrument's). Furnace keeps them in chan.state until a
     // note-on after an instrument change (genesis.cpp commitState), so E1 restates them: EE for TL, a patched voice for MUL.
     const tlOv = [-1, -1, -1, -1], mulOv = [-1, -1, -1, -1];
+    let arOv = -1; // 19xx: attack rate of all four operators, until the instrument changes
     // all: restate every overridden TL (E1 reloads t_fm_tl from the voice); only: the one operator a 12xx-15xx just set.
     const kvsCmd = (v: number, all = false, only = -1): number[] => {
       const ops = kind === 'fm' ? m.instruments[kvsIns]?.fm?.operators : undefined;
@@ -876,7 +887,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
       return out;
     };
     // 04xy state: pos was `vPos` at tick `vAt` and advances by vRate per tick while vDepth > 0 (playback.cpp).
-    let vDepth = 0, vRate = 0, vPos = 0, vAt = 0, vFine = 15;
+    let vDepth = 0, vRate = 0, vPos = 0, vAt = 0, vFine = m.compatFlags.linearPitch ? 15 : 4; // engine.cpp: vibratoFine 4 without linear pitch
     const vSync = (t: number) => { if (vDepth) vPos = (vPos + (fTick(t) - fTick(vAt)) * vRate) % 64; vAt = t; };
     // Driver mtab steps once per sequence tick after the row's commands (mds_update_mtab), from table position 0 at note-on or EB.
     // shortcut: a looping arp macro is not baked (lossy); upgrade by appending its loop body with a jump if a song needs it.
@@ -922,7 +933,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
       vSync(t); eT = t; eP = vPos;
       // The PSG detune depends on the vibrato (psgFix offsets), so a 04xy change restates E6; a slide in flight owns E6 (slideCmd).
       const d = kind === 'psg' && !sA && effDtn() !== dtnOut ? [0xe6, (dtnOut = effDtn()) & 0xff] : [];
-      return [...d, 0xe8, extItem(vibratoEnvelope(vPos, vRate, vDepth, vFine, fpf, noteOn && !vPos ? psgLead() : [])) + 1];
+      return [...d, 0xe8, extItem(vibratoEnvelope(vPos, vRate, vDepth, vFine, fpf, noteOn && !vPos ? psgLead() : [], m.compatFlags.linearPitch ? undefined : fmVibMap(curKey))) + 1];
     };
     // 0Axy: Furnace keeps volume in 1/256 steps and adds x*64 (or -y*64) every tick, the row's first tick included, until it clamps at
     // 0 or the channel maximum (playback.cpp per-tick volume slides); the driver gets an E2 on every tick where volume>>8 changes.
@@ -1005,8 +1016,8 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
         kvsIns = ins;
         // E1 loads DT/MUL later in the frame (nf_ins), over any ED, so 16xy overrides travel in the voice itself.
         let vIns = r.ins;
-        if (kind === 'fm' && mulOv.some((x) => x >= 0)) {
-          const v = items[r.ins].map((b, j) => (j < 4 && mulOv[j] >= 0 ? (b & 0xf0) | mulOv[j] : b)), k = v.join();
+        if (kind === 'fm' && (arOv >= 0 || mulOv.some((x) => x >= 0))) {
+          const v = items[r.ins].map((b, j) => (j < 4 && mulOv[j] >= 0 ? (b & 0xf0) | mulOv[j] : j >= 4 && j < 8 && arOv >= 0 ? (b & 0xc0) | arOv : b)), k = v.join();
           vIns = mulItems.get(k) ?? (k === items[r.ins].join() ? r.ins : item(v));
           mulItems.set(k, vIns);
         }
@@ -1069,7 +1080,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
         const cmds: number[] = [];
         let pChanged = false, nChanged = false, vChanged = false, dacOff = false, rowOff = -1;
         // Furnace commits the instrument's operators at a note-on after an instrument change, before the row's post effects (12xx-16xy).
-        if (kind === 'fm' && nv > NO_NOTE && nv < 253 && ins !== curIns) { tlOv.fill(-1); mulOv.fill(-1); }
+        if (kind === 'fm' && nv > NO_NOTE && nv < 253 && ins !== curIns) { tlOv.fill(-1); mulOv.fill(-1); arOv = -1; }
         // EDxx runs the whole row xx ticks late; ECxx keys off xx ticks after the row runs (playback.cpp rowDelay / cut, delayBehavior 2).
         // Both count Furnace engine ticks (hz), so under virtual tempo they land on the nearest sequence tick.
         const fxv = (t: number) => cell?.effects?.find((e) => e.type === t && e.value > 0)?.value ?? 0;
@@ -1086,6 +1097,12 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
           if (e.type < 0 || FX_FLOW.has(e.type)) continue;
           // 10xy: LFO enable x, speed y (genesis.cpp DIV_CMD_FM_LFO). 80xx: linear pan, on Genesis only full left (00) and right (FF) mute a side.
           if (e.type === 0x10 && kind === 'fm') { cmds.push(0xf6, 0x22, ((e.value & 7) | ((e.value >> 4) << 3)) & 0xff); continue; }
+          // 19xx: attack rate xx of all operators (genesis.cpp DIV_CMD_FM_AR, value -1), RS kept. Travels in the voice like 16xy.
+          if (e.type === 0x19 && kind === 'fm' && !op) {
+            arOv = e.value & 31;
+            if (kvsIns >= 0 && !isDac(ins)) for (let r = 0; r < 4; r++) cmds.push(0xed, 0x50 + 4 * r, (items[insRef(kind, kvsIns).ins][4 + r] & 0xc0) | arOv);
+            continue;
+          }
           // 12xx-15xx: operator TL xx (DIV_CMD_FM_TL); 16xy: operator x (1..4, else ignored) multiplier y (DIV_CMD_FM_MULT), DT kept.
           if (e.type >= 0x12 && e.type <= 0x16 && kind === 'fm') {
             const o = e.type === 0x16 ? (e.value >> 4) - 1 : e.type - 0x12;
@@ -1118,7 +1135,8 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
           // 17xx sets dacMode; the next note-on sets it again from the instrument, so only 1700 over a playing sample is heard (it stops).
           if (e.type === 0x17 && kind === 'fm') { if (fm6) dacMode = !!e.value; if (!e.value && pcmOn && sounding) dacOff = true; continue; }
           if (e.type === 0xe3 && !e.value) continue; // E3 00: Furnace's default vibrato direction (up and down), what vibratoEnvelope plays
-          if ((e.type === 0x04 || e.type === 0xe4) && (kind === 'psg' || kind === 'fm') && m.compatFlags.linearPitch) {
+          // Non-linear pitch: FM plays it per note in fnum units (fmVibMap). shortcut: PSG (period units) stays reported as dropped; convert when a song needs it.
+          if ((e.type === 0x04 || e.type === 0xe4) && (kind === 'fm' || (kind === 'psg' && m.compatFlags.linearPitch))) {
             vSync(tick + delay);
             if (e.type === 0xe4) vFine = e.value; else { vDepth = e.value & 15; vRate = e.value >> 4; }
             vChanged = true; continue;
@@ -1451,5 +1469,5 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
     return sd;
   };
   const sd = sharedLayout() ?? farLayout();
-  return { seq: Uint8Array.from([0x10, 0x01, 0x1f, 0x00, 0x00, 0x03, 0x00, 0x02, ...sd]), lossy: lossy.list(), keyOns, pcm: Uint8Array.from(pcm) };
+  return { seq: Uint8Array.from([0x10, 0x01, 0x1f, 0x00, 0x00, 0x03, 0x00, 0x02, ...sd]), lossy: lossy.list(), keyOns, pcm: Uint8Array.from(pcm), tickHz: hz };
 }
