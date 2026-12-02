@@ -16,6 +16,19 @@ import { parseCDFM67File } from '@/lib/import/formats/CDFM67Parser';
 import { exportCDFM67 } from '@/lib/export/CDFM67Exporter';
 import { parseMODFile } from '@/lib/import/formats/MODParser';
 import { exportSongToMOD } from '@/lib/export/modExport';
+import { parseSTXFile } from '@/lib/import/formats/STXParser';
+import { exportSTX } from '@/lib/export/STXExporter';
+import { parseULTFile } from '@/lib/import/formats/ULTParser';
+import { exportULT } from '@/lib/export/ULTExporter';
+import { parseTCBTrackerFile } from '@/lib/import/formats/TCBTrackerParser';
+import { exportTCBTracker } from '@/lib/export/TCBTrackerExporter';
+import { parseDSMFile } from '@/lib/import/formats/DSMParser';
+import { exportDSMDyn } from '@/lib/export/DSMDynExporter';
+import { parsePTMFile } from '@/lib/import/formats/PTMParser';
+import { exportPTM } from '@/lib/export/PTMExporter';
+import { parseXMFFile } from '@/lib/import/formats/XMFParser';
+import { exportXMF } from '@/lib/export/XMFExporter';
+import { baselineOf, setGridBaseline } from '@/lib/song/gridBaseline';
 
 const bytesOf = (p: string) => new Uint8Array(readFileSync(p));
 const abOf = (b: Uint8Array) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
@@ -72,4 +85,28 @@ describe('shortened pattern survives export + reload', () => {
     const again = await parseMODFile(await out.blob.arrayBuffer(), 'x.mod');
     expect(again.patterns.map((pat) => pat.length)).toEqual(want);
   });
+
+  // 64-row formats ending a short pattern on a pattern break; the grid baseline is set as applySong does at load.
+  const breakCases: [string, string, (b: ArrayBuffer, n: string) => Promise<TrackerSong> | TrackerSong, (s: TrackerSong) => Promise<ArrayBuffer>][] = [
+    ['Scream Tracker Music Interface Kit futurebrain.stx', 'public/data/songs/screamtracker-stmik/futurebrain.stx', parseSTXFile, async (s) => abOf((await exportSTX(s)).data)],
+    ['UltraTracker seasons.ult', 'public/data/songs/ultra-tracker/seasons.ult', parseULTFile, async (s) => abOf((await exportULT(s)).data)],
+    ['TCB Tracker cannonfodder.tcb', 'public/data/songs/tcb-tracker/cannonfodder.tcb', parseTCBTrackerFile, async (s) => (await exportTCBTracker(s)).data.arrayBuffer()],
+    ['Dynamic Studio DSm templates/dsm_dyn.dsm (no real song in public/data/songs)', 'public/templates/dsm_dyn.dsm', parseDSMFile, async (s) => (await exportDSMDyn(s)).data.arrayBuffer()],
+    ['PolyTracker rew_vibr.ptm', 'public/data/songs/protracker-iff/rew_vibr.ptm', parsePTMFile, async (s) => abOf((await exportPTM(s)).data)],
+    ['XMF templates/xmf.xmf (no real song in public/data/songs)', 'public/templates/xmf.xmf', (b, n) => { const s = parseXMFFile(new Uint8Array(b), n); if (!s) throw new Error('XMF parse failed'); return s; }, async (s) => (await exportXMF(s)).data.arrayBuffer()],
+  ];
+  for (const [label, path, parse, write] of breakCases) {
+    it(`${label} (pattern break on the last row)`, async () => {
+      const name = path.split('/').pop()!;
+      const song = await parse(abOf(bytesOf(path)), name);
+      setGridBaseline(baselineOf(song.patterns));
+      const p = song.songPositions[0];
+      const want = song.patterns.map((pat) => pat.length);
+      // 12 rows: rew_vibr.ptm already breaks on row 15 of its first pattern.
+      shorten(song, p, 12);
+      want[p] = 12;
+      const again = await parse(await write(song), name);
+      expect(again.patterns.map((pat) => pat.length)).toEqual(want);
+    });
+  }
 });
