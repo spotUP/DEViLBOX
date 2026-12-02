@@ -11,6 +11,8 @@ import { parsePumaTrackerFile } from '@/lib/import/formats/PumaTrackerParser';
 import { exportInStereo1 } from '@/lib/export/InStereo1Exporter';
 import { exportInStereo2 } from '@/lib/export/InStereo2Exporter';
 import { exportPumaTrackerFile } from '@/lib/export/PumaTrackerExporter';
+import { parseSynthesisFile } from '@/lib/import/formats/SynthesisParser';
+import { exportSynthesis } from '@/lib/export/SynthesisExporter';
 
 const bytesOf = (p: string) => new Uint8Array(readFileSync(p));
 const abOf = (p: string) => { const b = bytesOf(p); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer; };
@@ -60,6 +62,28 @@ describe('from-scratch export keeps the note transposes', () => {
       expect(transposes(again)).toEqual(before);
     });
   }
+
+  // space_sound.syn (the only Synthesis corpus song) plays at note transpose 0, so set varied transposes in the
+  // position table first, as the Synthesis editor would (locator as in synthMugicianGridShowsTypedNote.test.ts).
+  it('Synthesis space_sound.syn', async () => {
+    const bytes = bytesOf('public/data/songs/synthesis/space_sound.syn');
+    const plain = parseSynthesisFile(bytes, 'space_sound.syn')!;
+    const layout = plain.uadePatternLayout!;
+    const nop = plain.patterns.length;
+    const startAt = (t: number, p: number, v: number) => { const o = t - nop * 16 + p * 16 + v * 4; return (bytes[o] << 8) | bytes[o + 1]; };
+    const lines = Array.from({ length: bytes.length }, (_, t) => t).filter((t) => t >= nop * 16 && plain.patterns.every((_, p) =>
+      [0, 1, 2, 3].every((v) => t + startAt(t, p, v) * 4 === layout.getCellFileOffset!(p, 0, v))));
+    expect(lines, 'position table located').toHaveLength(1);
+    const edited = bytes.slice();
+    for (let p = 0; p < nop; p++) for (let v = 0; v < 4; v++) edited[lines[0] - nop * 16 + p * 16 + v * 4 + 3] = (((p + v) % 5) - 2) & 0xFF;
+    const song = parseSynthesisFile(edited, 'space_sound.syn')!;
+    const before = transposes(song);
+    expect(before.some((t) => t < 0) && before.some((t) => t > 0)).toBe(true);
+    delete song.synthesisFileData;
+    const out = await exportSynthesis(song);
+    const again = parseSynthesisFile(await fromBlob(out.data), 'x.syn')!;
+    expect(transposes(again)).toEqual(before);
+  });
 
   it('the corpus songs really carry non-zero transposes (the checks above are not vacuous)', () => {
     expect(nonZero).toEqual({ is2: true, puma: true });

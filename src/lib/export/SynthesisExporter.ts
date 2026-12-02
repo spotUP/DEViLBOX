@@ -268,6 +268,8 @@ export async function exportSynthesis(
   }
   const positionsData: SynPosition[][] = [];
 
+  // The cells hold the typed note; a Synthesis layout reports the position note transpose (semitones) via playTranspose.
+  const synLayout = layout?.formatId === 'synthesis' ? layout : undefined;
   for (let i = 0; i < songLen; i++) {
     const patIdx = song.songPositions[i] ?? 0;
     const chMap = trackRowStartMap[patIdx];
@@ -277,7 +279,7 @@ export async function exportSynthesis(
       voices.push({
         startTrackRow: chMap ? chMap[ch] : 0,
         soundTranspose: 0,
-        noteTranspose: 0,
+        noteTranspose: synLayout?.playTranspose?.(patIdx, 0, ch) ?? 0,
       });
     }
 
