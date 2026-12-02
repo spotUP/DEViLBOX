@@ -1,6 +1,8 @@
 # YM2612 + SN76489 register writes -> one event per line: "<sec> <chan> <event> <value>".
 # Input: a MAME tap.lua log (tools/md-phase0/tap.lua) or a .vgm file (Furnace -vgmout), so both sides decode alike.
-# Times start at the first FM key-on of the file. Events: FMn KEYON/KEYOFF, FMn FREQ <hz> (on every F-number write),
+# Times start at the tick holding the first FM key-on: for a MAME tap the MDSDRV timer B reload (reg $26, written first
+# in every tick, mdsdrv.68k mds_timer_update) before it, so voice-load time inside the tick counts as lateness; for a VGM
+# (Furnace writes a tick at one instant) the key-on itself. Events: FMn KEYON/KEYOFF, FMn FREQ <hz> (on every F-number write),
 # PSGn FREQ <hz>, PSGn ATT <0..15>, NOISE MODE <latch byte low 3 bits>. DAC KEYON <block or PCM n> with --pcm (sample starts). Usage: events.py <tap.txt|song.vgm> [--pcm]
 import struct, sys
 
@@ -52,7 +54,7 @@ def writes_vgm(path):
         else: raise SystemExit(f'vgm command {c:02x} at {p - 1:x}')
 
 def events(path, pcm=False):
-    ym = {}; hi = {}; lat = None; per = {}; out = []; key = {}
+    ym = {}; hi = {}; lat = None; per = {}; out = []; key = {}; tick = None; t0 = None
     src = writes_vgm(path) if path.endswith('.vgm') else writes_tap(path)
     for t, chip, a, v in src:
         if chip == 'pcm':
@@ -74,6 +76,7 @@ def events(path, pcm=False):
         port = a >> 1
         if not a & 1: ym[port] = v; continue
         r = ym.get(port)
+        if port == 0 and r == 0x26 and not path.endswith('.vgm'): tick = t
         if port == 0 and r == 0x28:
             c = CH.get(v & 7)
             if c:
@@ -84,12 +87,13 @@ def events(path, pcm=False):
                 if not v & 0xF0: out.append((t, f'FM{c}', 'KEYOFF', 0))
                 elif c == 3: out.extend((t, 'FM3', 'KEYON', 1 << i) for i in range(4) if rose >> i & 1)
                 elif rose: out.append((t, f'FM{c}', 'KEYON', v >> 4))
+                if v & 0xF0 and t0 is None: t0 = t if tick is None else tick
         elif 0x40 <= r <= 0x4F and r & 3 != 3: out.append((t, f'FM{port * 3 + (r & 3) + 1}', f'TL{(r >> 2) & 3}', v & 0x7F))
         elif 0xA4 <= r <= 0xA6: hi[port * 3 + r - 0xA4] = v
         elif 0xA0 <= r <= 0xA2:
             k = port * 3 + r - 0xA0; h = hi.get(k, 0); blk = (h >> 3) & 7; fn = ((h & 7) << 8) | v
             out.append((t, f'FM{k + 1}', 'FREQ', round(fn * YM_CLK / 144 / 2 ** (21 - blk), 2)))
-    t0 = next((e[0] for e in out if e[2] == 'KEYON' and e[1] != 'DAC'), 0)
+    t0 = t0 or 0
     return [(round(e[0] - t0, 5), *e[1:]) for e in out]
 
 if __name__ == '__main__':

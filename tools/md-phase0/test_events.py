@@ -29,3 +29,13 @@ finally: os.unlink(f.name)
 want = [(0.0, 0x95), (1.5, 0x93), (2.0, 0x93)]
 assert got == want, f'{got} != {want}'
 print('[OK] events.writes_vgm skips only loop-continuation 0x93')
+
+# A MAME tap starts at the tick (timer B reload, reg $26) that holds the first FM key-on, not at the key-on.
+from events import events
+tap = ''.join(f'{t} M {a:06X} {v:02X}\n' for t, a, v in [(1.0, 0xA04000, 0x26), (1.0, 0xA04001, 0xC9),
+      (1.0015, 0xA04000, 0x28), (1.0015, 0xA04001, 0xF0), (1.0020, 0xA04000, 0x28), (1.0020, 0xA04001, 0xF1)])
+with tempfile.NamedTemporaryFile('w', suffix='.txt', delete=False) as f: f.write(tap)
+try: got = [(t, c) for t, c, e, _ in events(f.name) if e == 'KEYON']
+finally: os.unlink(f.name)
+assert got == [(0.0015, 'FM1'), (0.002, 'FM2')], got
+print('[OK] events aligns a tap on the tick start')
