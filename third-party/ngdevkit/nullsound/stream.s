@@ -117,9 +117,17 @@ state_nss_process_func::
         .blkb   2         ; func offset in ROM
 
 
+;;; DEViLBOX patch: row-start YM2610 writes deferred to the next tick (see ym2610.s
+;;; ym2610_flush_deferred). Carved out of the 70-byte padding below, so the DATA that
+;;; follows (timer, then FM state at 0xf940) keeps its address.
+        .equ    YM_DEFER_MAX, 33
+state_ym_defer_on::             .blkb   1
+state_ym_defer_n::              .blkb   1
+state_ym_defer_buf::            .blkb   2*YM_DEFER_MAX
+
         ;; FIXME: temporary padding to ensures the next data sticks into
         ;; a single 256 byte boundary to make 16bit arithmetic faster
-        .blkb   70
+        .blkb   70-2-2*YM_DEFER_MAX
 
 
         .area  CODE
@@ -249,6 +257,18 @@ update_stream_state_tracker::
         ld      a, (state_timer_tick_reached)
         bit     TIMER_CONSUMER_STREAM_BIT, a
         jp      z, _end_update_stream
+        ;; DEViLBOX patch: the timer just fired. Send the key-on class writes the previous
+        ;; tick computed, in one short burst, then defer the ones this tick computes.
+        ;; Every tick's writes land one tick late, by the same amount, so the onsets keep
+        ;; the timer's spacing instead of the per-channel pipeline order.
+        ;; DEViLBOX patch: consume the tick now, not after the processing: a pass longer
+        ;; than one tick (row 0 at play time) must not swallow the tick that fires during it
+        ;; (one instruction, so the timer IRQ cannot set a bit between a read and a write)
+        ld      hl, #state_timer_tick_reached
+        res     TIMER_CONSUMER_STREAM_BIT, (hl)
+        call    ym2610_flush_deferred
+        ld      a, #1
+        ld      (state_ym_defer_on), a
         ;; check whether any stream is ready for processing more NSS opcodes
         ld      a, (state_timer_ticks_per_row)
         ld      b, a
@@ -269,9 +289,8 @@ _post_process_nss_opcodes:
         call    run_ssg_pipeline
         call    run_adpcm_a_pipeline
         call    run_adpcm_b_pipeline
-        ld      a, (state_timer_tick_reached)
-        res     TIMER_CONSUMER_STREAM_BIT, a
-        ld      (state_timer_tick_reached), a
+        xor     a
+        ld      (state_ym_defer_on), a
 _end_update_stream:
         pop     bc
         pop     hl
@@ -282,6 +301,10 @@ _end_update_stream:
 ;;; ------
 snd_stream_reset_state::
 stream_reset_state::
+        ;; DEViLBOX patch: drop deferred writes of a previous song
+        xor     a
+        ld      (state_ym_defer_on), a
+        ld      (state_ym_defer_n), a
         ;; reset state trackers
         call    init_nss_fm_state_tracker
         call    init_nss_ssg_state_tracker
@@ -469,6 +492,11 @@ _stream_play_init_loop:
 ;;; [a modified - other registers saved]
 snd_stream_stop::
 stream_stop::
+        ;; DEViLBOX patch: drop deferred writes (no key-on after a stop), and write the
+        ;; reset directly even when the stop comes from inside the stream update
+        xor     a
+        ld      (state_ym_defer_on), a
+        ld      (state_ym_defer_n), a
         ;; force-stop any active channels, disable timers
         ld      a, (state_volume_muted)
         call    ym2610_reset

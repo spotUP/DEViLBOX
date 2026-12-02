@@ -22,6 +22,12 @@
   `state_ssg_macro_data`.
 - `nullsound/stream.s`: opcode slots 0x32 / 0x4d = `vol_step_u` / `vol_step_d`.
 - `nullsound/nss-vol-step.s` (new): the two volume-step opcodes.
+- `nullsound/ym2610.s` + `nullsound/stream.s`: note-start writes (FM key on/off and frequency, SSG,
+  ADPCM-A start/levels, ADPCM-B start/delta-N/volume) made during a tick's stream update are queued and
+  sent in one burst when the next timer tick fires (`ym2610_flush_deferred`), so every channel starts on
+  the tick instead of after the opcode and pipeline work of the channels before it. The queue lives in
+  stream.s's DATA padding (layout unchanged). Linking needs the patched ym2610 module replaced in place in
+  nullsound.lib (ArcadeGame `tools/patch_nullsound_lib.py` 4th argument).
 
 The patched furtool.py and the patched nss-ssg.s must ship together: patched furtool against a stock
 driver writes key 6 over the SSG macro pointer.

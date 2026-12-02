@@ -22,7 +22,8 @@ const AG = process.env.ARCADEGAME ?? path.join(homedir(), 'Code/ArcadeGame');
 // and patched nullsound modules in the harness; the game's patch_nullsound_lib.py still links them against the Homebrew lib.
 const NGDK = path.join(ROOT, 'third-party/ngdevkit');
 const NGDK_TOOLS = ['tools/furtool.py', 'tools/nsstool.py'].map((f) => path.join(NGDK, f));
-const NGDK_SOUND = ['nss-ssg.s', 'stream.s', 'nss-vol-step.s', 'struct-fx.inc', 'pipeline.inc', 'timer.inc', 'align.inc'];
+const AG_BUILD = ['Makefile', 'tools/patch_nullsound_lib.py'];
+const NGDK_SOUND = ['nss-ssg.s', 'stream.s', 'nss-vol-step.s', 'ym2610.s', 'struct-fx.inc', 'pipeline.inc', 'timer.inc', 'align.inc'];
 const FURNACE = process.env.FURNACE_CLI ?? '/Applications/Furnace.app/Contents/MacOS/furnace';
 const HARNESS = path.join(tmpdir(), 'neogeo-rom-check-harness');
 const MVS_CLK = 8_000_000;
@@ -167,6 +168,8 @@ function buildRom(fur: string): string {
   prepareHarness();
   copyFileSync(fur, path.join(HARNESS, 'assets/sound/music/inner.fur'));
   for (const f of NGDK_SOUND) copyFileSync(path.join(NGDK, 'nullsound', f), path.join(HARNESS, 'tools/nullsound', f));
+  // the harness copy is made once; the lib patch rules (patched ym2610 module) follow the game's current files
+  for (const f of AG_BUILD) copyFileSync(path.join(AG, f), path.join(HARNESS, f));
   rmSync(path.join(HARNESS, 'build/nss'), { recursive: true, force: true });
   rmSync(path.join(HARNESS, 'build/sound/driver.ihx'), { force: true });
   // build/samples.inc names the ADPCM samples vromtool pulls out of inner.fur (INNER_00_<SAMPLE>_START_LSB ...), but the
@@ -194,7 +197,7 @@ const results: Record<string, Verdict> = existsSync(RESULTS) ? JSON.parse(readFi
 // A row for a song no longer in SONGS is a stale verdict (the YM2610B module dropped in a3fc7eeab kept failing in the file).
 const stale = Object.keys(results).filter((k) => !SONGS.some((s) => s.name === k));
 if (stale.length) { for (const k of stale) delete results[k]; writeFileSync(RESULTS, `${JSON.stringify(results, null, 1)}\n`); console.log(`[PRUNE] ${stale.join(', ')}`); }
-const toolHash = [TAP, import.meta.filename, ...NGDK_TOOLS, ...NGDK_SOUND.map((x) => path.join(NGDK, 'nullsound', x))]
+const toolHash = [TAP, import.meta.filename, ...NGDK_TOOLS, ...NGDK_SOUND.map((x) => path.join(NGDK, 'nullsound', x)), ...AG_BUILD.map((x) => path.join(AG, x))]
   .reduce((h, f) => h.update(readFileSync(f)), createHash('sha1')).digest('hex');
 for (const song of SONGS) {
   if (only && song.name !== only) continue;
@@ -217,6 +220,7 @@ for (const song of SONGS) {
       '-nvram_directory', path.join(dir, 'nv'), '-cfg_directory', path.join(dir, 'cfg'), '-autoboot_script', TAP, 'neogeo', '-cart1', 'gumbirds'],
       { env: { ...process.env, SDL_VIDEODRIVER: 'dummy', TAP_OUT: path.join(dir, 'tap') }, timeout: (SECONDS + 120) * 1000 });
     const tap = readTap(path.join(dir, 'tap'));
+    if (process.env.NGROM_KEEP_TAP) copyFileSync(path.join(dir, 'tap'), process.env.NGROM_KEEP_TAP); // debug: keep the raw MAME write tap
     const got = starts(tap.w, MVS_CLK).filter((g) => g.t < SECONDS - 1);
     const gotT0 = lastT0;
     v = { ...v, commands: tap.cmds.slice(0, 8), mameStarts: got.length, pass: got.length > 0 };
@@ -230,7 +234,14 @@ for (const song of SONGS) {
     const want = all.filter((e) => e.t < end);
     // count MAME in the same window: MAME runs to SECONDS - 1 and keeps looping past the end of the Furnace render
     const gotIn = got.filter((g) => g.t < end); v.mameStarts = gotIn.length;
-    const pairs = want.map((w) => [w, got.find((g) => g.ch === w.ch && Math.abs(g.t - w.t) < 0.03)] as const);
+    // one-to-one, nearest first: each MAME key-on pairs with at most one Furnace key-on of its channel within 30 ms. The first
+    // match in range let one MAME key-on serve several Furnace ones, and with extended FM (all four operators key-on as F2)
+    // paired an operator with a neighbouring operator's onset (-25 ms worst on F2).
+    const cand = want.flatMap((w) => got.filter((g) => g.ch === w.ch && Math.abs(g.t - w.t) < 0.03).map((g) => [w, g] as const))
+      .sort(([w1, g1], [w2, g2]) => Math.abs(g1.t - w1.t) - Math.abs(g2.t - w2.t));
+    const match = new Map<Start, Start>(), used = new Set<Start>();
+    for (const [w, g] of cand) if (!match.has(w) && !used.has(g)) { match.set(w, g); used.add(g); }
+    const pairs = want.map((w) => [w, match.get(w)] as const);
     const hit = pairs.filter(([, g]) => g);
     // miss analysis: signed delta (MAME - Furnace) to the nearest same-channel MAME key-on; late = driver timing, none = lost row
     const nearest = (w: Start) => got.filter((g) => g.ch === w.ch).reduce<number | undefined>((b, g) => (b === undefined || Math.abs(g.t - w.t) < Math.abs(b) ? g.t - w.t : b), undefined);

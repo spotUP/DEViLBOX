@@ -21,6 +21,8 @@
         .include "ports.inc"
         .include "ym2610.inc"
 
+        .equ    YM_DEFER_MAX, 33        ; DEViLBOX patch: same as stream.s
+
 
         .lclequ  CTX_NO_WRITE,       0
         .lclequ  CTX_WRITE_PORT_A,   1
@@ -58,6 +60,11 @@ state_ym2610_context_address::
 ;;; (all registers are preserved)
 ym2610_write_port_a::
         push    af
+        ;; DEViLBOX patch: inside the stream update, key-on class writes wait for the next tick
+        ld      a, (state_ym_defer_on)
+        or      a
+        jr      nz, _ym_a_check_defer
+_ym_a_write:
         ;; reentrant: save register context
         ld      a, b
         ld      (state_ym2610_context_address), a
@@ -104,6 +111,11 @@ ym2610_write_port_a_no_ctx::
 ;;; (all registers are preserved)
 ym2610_write_port_b::
         push    af
+        ;; DEViLBOX patch: inside the stream update, key-on class writes wait for the next tick
+        ld      a, (state_ym_defer_on)
+        or      a
+        jr      nz, _ym_b_check_defer
+_ym_b_write:
         ;; reentrant: save register context
         ld      a, b
         ld      (state_ym2610_context_address), a
@@ -120,6 +132,168 @@ ym2610_write_port_b::
         ;; reentrant: clear register context
         xor     a
         ld      (state_ym2610_context_write), a
+        pop     af
+        ret
+
+;;; DEViLBOX patch: deferred key-on class writes
+;;; ----------------------------------------------
+;;; While the stream update runs (state_ym_defer_on set), writes that start, stop,
+;;; pitch or level a note are queued in state_ym_defer_buf (stream.s) instead of
+;;; being sent. ym2610_flush_deferred sends them in one burst when the next timer
+;;; tick is reached, so every channel's note starts at the tick instead of after the
+;;; opcode and pipeline work of the channels processed before it.
+;;; Deferred:  port A: SSG 0x00-0x0d, ADPCM-B start/stop 0x10, delta-N and volume
+;;;            0x19-0x1b, FM key on/off 0x28, FM frequency 0xa0-0xaf
+;;;            port B: ADPCM-A start/stop and levels 0x00-0x0d, FM frequency 0xa0-0xaf
+;;; Not deferred: timer registers 0x24-0x27 (the flush depends on the timer), FM
+;;; operator parameters, sample addresses; these land one tick before the note
+;;; and only take effect at its key-on. A full queue is flushed before queueing
+;;; more, so the write order is always kept.
+_ym_a_check_defer:
+        ld      a, b
+        cp      #0x0e
+        jr      c, _ym_a_defer
+        cp      #0x10
+        jr      z, _ym_a_defer
+        cp      #0x28
+        jr      z, _ym_a_defer
+        cp      #0x19
+        jr      c, _ym_a_nodefer
+        cp      #0x1c
+        jr      c, _ym_a_defer
+        and     #0xf0
+        cp      #0xa0
+        jr      z, _ym_a_defer
+_ym_a_nodefer:
+        jp      _ym_a_write
+_ym_a_defer:
+        xor     a
+        call    _ym2610_defer_write
+        pop     af
+        ret
+
+_ym_b_check_defer:
+        ld      a, b
+        cp      #0x0e
+        jr      c, _ym_b_defer
+        and     #0xf0
+        cp      #0xa0
+        jr      z, _ym_b_defer
+        jp      _ym_b_write
+_ym_b_defer:
+        ld      a, #1
+        call    _ym2610_defer_write
+        pop     af
+        ret
+
+;;; queue one write: a = port (0: A, 1: B), b = register, c = value
+;;; (bc, de, hl preserved)
+;;; Entries are 2 bytes: key, value. The key is the register, with bit 6 set for
+;;; port B (no deferred port A register has bit 6 set).
+;;; A register already queued gets its value replaced in place, so a dense row
+;;; (pitch set, then slide, then volume...) takes one entry per register. Key on/off
+;;; 0x28, ADPCM-B start/stop 0x10, ADPCM-A start/stop and SSG envelope shape 0x0d
+;;; are always appended, each of those writes counts.
+_ym2610_defer_write:
+        push    hl
+        push    de
+        or      a
+        ld      a, b
+        jr      z, _ym_defer_key
+        or      #0x40
+_ym_defer_key:
+        ld      e, a
+        cp      #0x28
+        jr      z, _ym_defer_append
+        cp      #0x10
+        jr      z, _ym_defer_append
+        cp      #0x40
+        jr      z, _ym_defer_append
+        cp      #0x0d
+        jr      z, _ym_defer_append
+        ld      a, (state_ym_defer_n)
+        or      a
+        jr      z, _ym_defer_append
+        ld      d, a
+        ld      hl, #state_ym_defer_buf
+_ym_defer_scan:
+        ld      a, (hl)
+        cp      e
+        jr      z, _ym_defer_value
+        inc     hl
+        inc     hl
+        dec     d
+        jr      nz, _ym_defer_scan
+_ym_defer_append:
+        ld      a, (state_ym_defer_n)
+        cp      #YM_DEFER_MAX
+        jr      c, _ym_defer_store
+        call    ym2610_flush_deferred
+        xor     a
+_ym_defer_store:
+        ld      d, a
+        inc     a
+        ld      (state_ym_defer_n), a
+        ld      a, d
+        add     a
+        ld      hl, #state_ym_defer_buf
+        add     l
+        ld      l, a
+        adc     h
+        sub     l
+        ld      h, a
+        ld      (hl), e
+_ym_defer_value:
+        inc     hl
+        ld      (hl), c
+        pop     de
+        pop     hl
+        ret
+
+;;; ym2610_flush_deferred
+;;; ---------------------
+;;; Send the queued writes in order and empty the queue.
+;;; (all registers are preserved)
+ym2610_flush_deferred::
+        push    af
+        ld      a, (state_ym_defer_n)
+        or      a
+        jr      z, _ym_flush_end
+        push    bc
+        push    de
+        push    hl
+        ld      d, a
+        xor     a
+        ld      (state_ym_defer_n), a
+        ;; send directly, even when called from inside the stream update
+        ld      a, (state_ym_defer_on)
+        ld      e, a
+        xor     a
+        ld      (state_ym_defer_on), a
+        ld      hl, #state_ym_defer_buf
+_ym_flush_loop:
+        ld      a, (hl)
+        inc     hl
+        ld      c, (hl)
+        inc     hl
+        bit     6, a
+        jr      nz, _ym_flush_b
+        ld      b, a
+        call    ym2610_write_port_a
+        jr      _ym_flush_next
+_ym_flush_b:
+        and     #0xbf
+        ld      b, a
+        call    ym2610_write_port_b
+_ym_flush_next:
+        dec     d
+        jr      nz, _ym_flush_loop
+        ld      a, e
+        ld      (state_ym_defer_on), a
+        pop     hl
+        pop     de
+        pop     bc
+_ym_flush_end:
         pop     af
         ret
 
@@ -189,6 +363,10 @@ ym2610_reset::
         push    de
 
         push    af              ; +keep A-master volume
+        ;; DEViLBOX patch: no deferred writes (RAM is not cleared at boot), reset goes out now
+        xor     a
+        ld      (state_ym_defer_on), a
+        ld      (state_ym_defer_n), a
 
         ;; reset all timers
         ld      b, #REG_TIMER_FLAGS
