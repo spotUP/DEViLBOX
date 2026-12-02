@@ -100,6 +100,14 @@ Damaged Tape -19.8/-25.4/-30.4/-35.1; Dub Echo -12.0/-17.0/-21.7/-26.4. One trim
 Damaged Tape sits about 18 dB under Clean Digital on the first repeat (wear profile level, not
 trimmed per wear; check by ear).
 
+Per-wear trim (slice 4, done 2026-12-02): `TAPE_DELAY_WEAR_TRIM_DB` on top of the engine trim,
+Dub Echo = 0 (so the unity measure above holds), set in the constructor and on `setMode`. Matched on
+first-repeat RMS (30 ms burst, 300 ms, intensity 0.6), untrimmed -> trimmed: Clean Digital -15.5
+(trim -5.1), Warm Tape -18.8 (-1.8), Old Tape -20.5 (+0.1), Damaged Tape -26.8 (+6.2), Dub Echo
+-20.6 (0), Lo-Fi Cassette -21.6 (+1.0); all now within 1 dB of -20.6 (asserted). Peak spread stays
+wider (the dark wears lose the transient): matched on RMS as the loudness proxy. Saturating wears
+are level-dependent, so the match holds for this input level only; check by ear.
+
 Remaining slices:
 1. Section-aware runaway: at a section end, raise `echoIntensity` towards the loop limit for one
    bar and pull it back (needs a bus method with its own transient, like throwEchoTime).
@@ -107,5 +115,5 @@ Remaining slices:
    doubler, not slapback).
 3. Scientist `paramOverrides.echoBuildUp.feedback` is read by nothing (echoBuildUp reads
    buildSec/muteSec only): wire it or drop it.
-4. Per-wear trim (see the spread above) and live check of the new engine level against `measure_dub_bus_stages` (trim here is offline).
+4. Live check of the new engine level against `measure_dub_bus_stages` (trims here are offline).
 5. Perry spring-without-delay (Space Echo reverb on percussion) as a move.

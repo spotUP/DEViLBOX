@@ -363,9 +363,23 @@ export class TapeEcho2Adapter implements DubEchoEngine {
 // ─── Tape Echo adapter (loop-wear worklet, public/tapedelay) ──────────────
 //
 // The wear profile is the bus echoMode, 1-6, in the order of TAPE_ECHO_PRESETS:
-// 1 Clean Digital, 2 Warm Tape, 3 Old Tape, 4 Dub Echo, 5 Damaged Tape,
-// 6 Lo-Fi Cassette. echoMode defaults to 4, so a fresh bus gets Dub Echo.
+// 1 Clean Digital, 2 Warm Tape, 3 Old Tape, 4 Damaged Tape, 5 Dub Echo,
+// 6 Lo-Fi Cassette. echoMode defaults to 4, so a fresh bus on this engine gets Damaged Tape.
 // Plan: thoughts/shared/plans/2026-12-02_dub-persona-delays.md
+
+/**
+ * Per-wear trim on top of ECHO_ENGINE_TRIM_DB.tapeDelay, index = echoMode - 1, so the first
+ * repeat comes back at the Dub Echo level (reference, 0) on every wear. Measured offline on the
+ * real worklet (30 ms pink burst at 0.25 RMS, 300 ms, intensity 0.6, first-repeat RMS):
+ * Clean -15.5, Warm -18.8, Old -20.5, Damaged -26.8, Dub -20.6, Lo-Fi -21.6 dB; dubTapeDelayEngine.test.ts.
+ */
+export const TAPE_DELAY_WEAR_TRIM_DB = [-5.1, -1.8, 0.1, 6.2, 0, 1.0] as const;
+
+/** Wet-path gain of the tapeDelay engine for a bus echoMode: engine trim plus that wear's trim. */
+export function tapeDelayWetGain(mode: number): number {
+  const i = Math.max(1, Math.min(TAPE_DELAY_WEAR_TRIM_DB.length, Math.round(mode))) - 1;
+  return trimGain('tapeDelay') * 10 ** (TAPE_DELAY_WEAR_TRIM_DB[i] / 20);
+}
 
 /** Wear profile for a bus echoMode. */
 export function tapeDelayWear(mode: number): TapeEchoPreset {
@@ -406,7 +420,7 @@ export class TapeDelayAdapter implements DubEchoEngine {
       dry: 0,
       wet: settings.echoWet,
     });
-    this.fx.setWetPathGain(trimGain('tapeDelay'));
+    this.fx.setWetPathGain(tapeDelayWetGain(this.mode));
   }
 
   /** The worklet glides to a new time, so a rate throw bends the pitch like a tape-speed change. */
@@ -420,6 +434,7 @@ export class TapeDelayAdapter implements DubEchoEngine {
     for (const [k, v] of Object.entries(tapeDelayWear(mode).params)) {
       if (k !== 'delayTime' && k !== 'feedback' && k !== 'mix') this.fx.setParam(k, v);
     }
+    this.fx.setWetPathGain(tapeDelayWetGain(mode));
   }
 
   get wet() { return this.fx.wet; }

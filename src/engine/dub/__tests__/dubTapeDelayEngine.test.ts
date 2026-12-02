@@ -12,7 +12,7 @@
 import { describe, it, expect, beforeAll, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { ECHO_ENGINE_TRIM_DB, tapeDelayParams, tapeDelayWear, tapeDelayFeedback } from '../DubEchoEngine';
+import { ECHO_ENGINE_TRIM_DB, TAPE_DELAY_WEAR_TRIM_DB, tapeDelayWetGain, tapeDelayParams, tapeDelayWear, tapeDelayFeedback } from '../DubEchoEngine';
 import { DUB_CHARACTER_PRESETS } from '../../../types/dub';
 import { AUTO_DUB_PERSONAS } from '../AutoDubPersonas';
 import { delayTimeThrow } from '../moves/delayTimeThrow';
@@ -110,6 +110,28 @@ describe('tapeDelay dub echo engine', () => {
       console.log(`[tapeDelay decay] ${tapeDelayWear(mode).name}: ${rows.map((v) => v.toFixed(1)).join(' / ')} dB`);
       expect(rows[0], `mode ${mode} first repeat`).toBeGreaterThan(db(0.25) - 12);
       for (let n = 1; n < rows.length; n++) expect(rows[n], `mode ${mode} repeat ${n + 1}`).toBeLessThan(rows[n - 1]);
+    }
+  });
+
+  it('each wear has its own trim, so the first repeat comes back at the same level on every wear', () => {
+    const delaySec = 0.3, burstSec = 0.03;
+    const input = noise(Math.round(burstSec * SR), 0.25);
+    const at = Math.round(delaySec * SR);
+    const first = (mode: number): { peak: number; rms: number } => {
+      const out = render(tapeDelayParams(delaySec * 1000, 0.6, mode), input, 0.5);
+      const from = at - 400, to = at + Math.round(burstSec * SR) + 1200;
+      return { peak: db(peak(out, from, to)), rms: db(rms(out, from, to)) };
+    };
+    const ref = first(5);
+    expect(TAPE_DELAY_WEAR_TRIM_DB).toHaveLength(6);
+    expect(TAPE_DELAY_WEAR_TRIM_DB[4], 'Dub Echo is the reference wear').toBe(0);
+    expect(db(tapeDelayWetGain(5))).toBeCloseTo(ECHO_ENGINE_TRIM_DB.tapeDelay, 5);
+    expect(db(tapeDelayWetGain(4))).toBeCloseTo(ECHO_ENGINE_TRIM_DB.tapeDelay + TAPE_DELAY_WEAR_TRIM_DB[3], 5);
+    for (let mode = 1; mode <= 6; mode++) {
+      const m = first(mode);
+      const trim = TAPE_DELAY_WEAR_TRIM_DB[mode - 1];
+      console.log(`[tapeDelay wear trim] ${tapeDelayWear(mode).name}: first repeat rms ${m.rms.toFixed(1)} peak ${m.peak.toFixed(1)} dB untrimmed, trim ${trim} dB -> rms ${(m.rms + trim).toFixed(1)} peak ${(m.peak + trim).toFixed(1)} dB`);
+      expect(Math.abs(m.rms + trim - ref.rms), `${tapeDelayWear(mode).name} first repeat vs Dub Echo`).toBeLessThan(1);
     }
   });
 
