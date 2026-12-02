@@ -284,6 +284,11 @@ function convertFurnaceInstrument(
       vib: op.vib ?? false,
       ws: op.ws ?? 0,
       ssg: op.ssg ?? 0,
+      // OPZ / KVS fields: dropping kvs made the .fur export write KVS 0 (no volume scaling) for every operator
+      dam: op.dam ?? 0,
+      dvb: op.dvb ?? 0,
+      egt: op.egt ?? false,
+      kvs: op.kvs ?? 2,
     })) ?? [],
 
     // Convert macros from FurnaceMacroData to FurnaceMacro

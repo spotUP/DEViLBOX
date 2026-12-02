@@ -5,7 +5,7 @@
  */
 import { beforeAll, describe, expect, it } from 'vitest';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { decompressProject } from '@/lib/projectCompression';
@@ -96,9 +96,17 @@ describe.skipIf(!existsSync(FURTOOL))('Neo Geo .fur export passes ngdevkit furto
     try {
       const fur = join(dir, 'real.fur');
       writeFileSync(fur, res.bytes);
+      // The original module goes through furtool under the same file name, so the symbols match.
+      const origDir = join(dir, 'orig');
+      mkdirSync(origDir);
+      const orig = join(origDir, 'real.fur');
+      writeFileSync(orig, new Uint8Array(readSong(name)));
       for (const action of ['-i', '-s']) {
         const out = run(FURTOOL, [action, '-o', join(dir, `out${action}.s`), fur]);
         expect(out).not.toMatch(/error/i);
+        run(FURTOOL, [action, '-o', join(origDir, `out${action}.s`), orig]);
+        // Regression NG-5c: the export lost FM operator KVS (SR byte 0x41 became 0x01) and sample names.
+        expect(readFileSync(join(dir, `out${action}.s`), 'utf8')).toBe(readFileSync(join(origDir, `out${action}.s`), 'utf8'));
       }
       const warn = run(NSSTOOL, ['-o', join(dir, 'nss.s'), fur]);
       console.log(`[furtool-real] ${name}: export warnings ${JSON.stringify(res.warnings)}; nsstool: ${warn.trim() || '(none)'}`);

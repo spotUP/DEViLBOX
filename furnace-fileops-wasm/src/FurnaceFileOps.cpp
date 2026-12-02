@@ -595,6 +595,13 @@ int fur_get_sample_info(int idx, int field) {
   }
 }
 
+/** Sample name (SMP2 name), so a re-export keeps it. */
+const char* fur_get_sample_name(int idx) {
+  if (idx < 0 || idx >= (int)g_engine.song.sample.size()) return "";
+  DivSample* s = g_engine.song.sample[idx];
+  return s ? s->name.c_str() : "";
+}
+
 /**
  * Get sample data pointer and length.
  * Returns pointer to the sample's current depth buffer.

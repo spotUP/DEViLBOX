@@ -94,6 +94,7 @@ interface FurnaceFileOpsAPI {
   fur_set_cell(subsong: number, chan: number, pat: number, row: number, col: number, val: number): void;
   fur_get_ins_data(idx: number, buf: number, bufLen: number): number;
   fur_get_sample_info(idx: number, field: number): number;
+  fur_get_sample_name(idx: number): string;
   fur_get_sample_data(idx: number, outLenPtr: number): number;
   fur_set_sample(idx: number, dataPtr: number, frames: number, centerRate: number, loopStart: number, loopEnd: number): number;
   fur_get_wave_info(idx: number, field: number): number;
@@ -166,6 +167,7 @@ function getAPI(m: WasmModule): FurnaceFileOpsAPI {
     fur_set_cell: m.cwrap('fur_set_cell', null, ['number', 'number', 'number', 'number', 'number', 'number']),
     fur_get_ins_data: m.cwrap('fur_get_ins_data', 'number', ['number', 'number', 'number']),
     fur_get_sample_info: m.cwrap('fur_get_sample_info', 'number', ['number', 'number']),
+    fur_get_sample_name: m.cwrap('fur_get_sample_name', 'string', ['number']),
     fur_get_sample_data: m.cwrap('fur_get_sample_data', 'number', ['number', 'number']),
     fur_set_sample: m.cwrap('fur_set_sample', 'number', ['number', 'number', 'number', 'number', 'number', 'number']),
     fur_set_wave: m.cwrap('fur_set_wave', 'number', ['number', 'number', 'number', 'number']),
@@ -493,7 +495,7 @@ export async function loadFurFileWasm(buffer: ArrayBuffer): Promise<{
       loopStart,
       loopEnd,
       loopMode: hasLoop ? 1 : 0,
-      name: '',
+      name: api.fur_get_sample_name(i),
     });
   }
 
