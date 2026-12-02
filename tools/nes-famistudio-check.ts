@@ -43,10 +43,12 @@ const args = process.argv.slice(2);
 const only = args.includes('--only') ? args[args.indexOf('--only') + 1] : undefined;
 // --ram <from>-<to> --ram-lbl <ld65 -Ln file of the player>: per Furnace frame, the pulse 2 engine state (famistudio_ca65.s RAM) after that frame's update.
 const RAM_RANGE = args.includes('--ram') ? args[args.indexOf('--ram') + 1].split('-').map(Number) : undefined;
+// --ram-ch <channel>,<pitch env index>: another channel than pulse 2 (FDS: 5,3; famistudio_channel_to_pitch_env).
+const RAM_CH = args.includes('--ram-ch') ? args[args.indexOf('--ram-ch') + 1].split(',').map(Number) : [1, 1];
 const RAM_VARS = ['chn_note', 'pitch_env_value_lo', 'pitch_env_value_hi', 'pitch_env_ptr', 'pitch_env_repeat', 'pitch_env_fine_value', 'slide_step', 'slide_pitch_lo', 'slide_pitch_hi'];
 const ramAddrs = (): number[] => {
   const lbl = readFileSync(args[args.indexOf('--ram-lbl') + 1], 'utf8');
-  return RAM_VARS.map((v) => { const m = new RegExp(`al ([0-9A-F]+) \\.famistudio_${v}\\n`).exec(lbl); if (!m) throw new Error(`--ram-lbl: no famistudio_${v}`); return parseInt(m[1], 16) + 1; }); // +1: pulse 2
+  return RAM_VARS.map((v) => { const m = new RegExp(`al ([0-9A-F]+) \\.famistudio_${v}\\n`).exec(lbl); if (!m) throw new Error(`--ram-lbl: no famistudio_${v}`); return parseInt(m[1], 16) + (v === 'chn_note' ? RAM_CH[0] : RAM_CH[1]); });
 };
 const failedOnly = args.includes('--failed');
 const S5B_FIXTURE = args.includes('--s5b-fixture');
@@ -399,7 +401,7 @@ for (const file of names) {
     const channels = lockstep(ref, got, refD, gotD, lag, refClock, rowOf);
     if (RAM_RANGE) for (let t = RAM_RANGE[0]; t <= RAM_RANGE[1]; t++) { // RAM at tick marker t+lag+1 = after ROM frame t+lag's update
       const r = run.ram[t + lag + 1] ?? [], s16 = (lo: number, hi: number): number => ((hi << 8 | lo) << 16) >> 16;
-      console.log(`  [RAM] frame ${t} pulse2 period ref ${ref[t]?.[1]?.period} rom ${got[t + lag]?.[1]?.period} note ${r[0]} pitchEnv ${s16(r[1], r[2])} ptr ${r[3]} rep ${r[4]} fine ${(r[5] << 24) >> 24} slideStep ${r[6]} slidePitch ${s16(r[7], r[8])} writes ${(run.writes[t + lag] ?? []).filter(([a]) => a >= 0x4004 && a <= 0x4007).map(([a, v]) => `${a.toString(16)}=${v.toString(16)}`).join(' ')}`);
+      console.log(`  [RAM] frame ${t} ch ${RAM_CH[0]} period ref ${ref[t]?.[1]?.period} rom ${got[t + lag]?.[1]?.period} (FDS: see --dump) note ${r[0]} pitchEnv ${s16(r[1], r[2])} ptr ${r[3]} rep ${r[4]} fine ${(r[5] << 24) >> 24} slideStep ${r[6]} slidePitch ${s16(r[7], r[8])} writes ${(run.writes[t + lag] ?? []).filter(([a]) => a >= 0x4004 && a <= 0x4007).map(([a, v]) => `${a.toString(16)}=${v.toString(16)}`).join(' ')}`);
     }
     if (song.chip === 's5b') {
       // famistudio_init writes 5B register 7 = $38 (famistudio_ca65.s @init_s5b) before the first NMI marker: seed it, as $4015 above.

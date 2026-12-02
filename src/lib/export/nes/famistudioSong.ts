@@ -338,12 +338,13 @@ function macroFrames(macIn: FurnaceMacro, kind: 'vol' | 'arp' | 'duty' | 'pitch'
  * `vib` is one looping vibrato cycle (absolute offsets); `mac` is the macro as macroFrames gives it (period units).
  */
 /** The engine's pitch envelope value after it read step k (0 = first frame) of a pitch override (encodeEnvelope semantics:
- * a loop repeats from `loop`, no loop holds the last value / stops adding). k < 0: nothing read yet (0). */
-export function overrideValue(env: { vals: number[]; loop: number; rel: boolean }, k: number): number {
+ * a loop repeats from `loop`, no loop holds the last value / stops adding). k < 0: nothing read yet (0).
+ * `base`: a relative override sent without a note attack starts from the running offset it inherited (0x49 keeps it). */
+export function overrideValue(env: { vals: number[]; loop: number; rel: boolean; base?: number }, k: number): number {
   const L = env.vals.length, idx = (i: number): number => (i < L ? i : env.loop >= 0 ? env.loop + ((i - env.loop) % (L - env.loop)) : -1);
-  if (k < 0 || !L) return 0;
+  if (k < 0 || !L) return env.rel ? env.base ?? 0 : 0;
   if (!env.rel) { const i = idx(k); return clampEnv(env.vals[i < 0 ? L - 1 : i]); }
-  let sum = 0;
+  let sum = env.base ?? 0;
   for (let i = 0; i <= k; i++) { const j = idx(i); if (j < 0) break; sum += env.vals[j]; } // relative steps past +-63 play wide (encodeEnvelope)
   return sum;
 }
@@ -1031,7 +1032,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     let arpPos = 0, arpFrame = 0;
     const slideCont = new Map<number, number>(); // row index -> next envelope of a slide longer than one envelope
     let pendCut = -1; // frame of a pending ECxx cut on this channel, -1 none
-    let curInsIdx = -1, curNote = 0, vibXY = 0, vibOn = -1, slideEnv = -1, envCarry = 0, ovr: { vals: number[]; loop: number; rel: boolean; at: number } | null = null, arpXY = 0, arpOn = -1, keyOff = false, noteArp: number[] | null = null, insArp: { vals: number[]; loop: number } | null = null, insArpAt = 0, fineRaw = 128, fineSent = 0, pmAt: { frame: number; ph: number } | null = null;
+    let curInsIdx = -1, curNote = 0, vibXY = 0, vibOn = -1, slideEnv = -1, envCarry = 0, ovr: { vals: number[]; loop: number; rel: boolean; at: number; base: number } | null = null, arpXY = 0, arpOn = -1, keyOff = false, noteArp: number[] | null = null, insArp: { vals: number[]; loop: number } | null = null, insArpAt = 0, fineRaw = 128, fineSent = 0, pmAt: { frame: number; ph: number } | null = null;
     // Furnace 01xx/02xx is channel state (playback.cpp portaSpeed): it keeps sliding every new note until x00, another
     // slide effect, or the slide reaching its target (note 0 / 179, targetResetsSlides).
     let heldSlide: [number, number] | null = null;
@@ -1372,7 +1373,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
           if (vibCh && (fxChanged || n > 0)) {
             // Speed is exact (a snapped speed changes the vibrato rate audibly); identical rounded envelopes share one id.
             const x = vibXY >> 4, y = vibXY & 15;
-            let pid = -1, vib: number[] | null = null, vibU: number[] = [], vibLen1 = 0, pidEnv: { v: { vals: number[]; loop: number; rel: boolean } | null } = { v: null }; // holder: set inside pitchPid, so TS must not narrow it to null
+            let pidBase = 0, pid = -1, vib: number[] | null = null, vibU: number[] = [], vibLen1 = 0, pidEnv: { v: { vals: number[]; loop: number; rel: boolean } | null } = { v: null }; // holder: set inside pitchPid, so TS must not narrow it to null
             const pitchPid = (vals: number[], loop: number, rel = false): number => { pidEnv.v = { vals, loop, rel }; return envId(encodeEnvelope(vals, loop, -1, 'pitch', rel)); };
             if (x > 0 && y > 0) {
               // Furnace steps a 64-entry sine x per tick and has stepped once on the note tick: loop the whole cycle set
@@ -1487,7 +1488,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
               const base = !slideU && (slideFx === 0xe1 || slideFx === 0xe2) && sy > 0 && src > 0 ? slTo : src;
               const porta = slideFx === 0x03 && n > 0 && curNote > 0 && n !== curNote && slideVal > 0 && pmAt;
               const cont = porta && pmAt ? { f0: seq[ri].frame - pmAt.frame, ph: pmAt.ph, prev: ovr ? overrideValue(ovr, seq[ri].frame + (delay > 0 ? Math.round(delay * perTick) : 0) - ovr.at - 1) : 0 } : undefined;
-              if (pm) { pid = mergedPitchPid(pm, n > 0 && !porta && insArp?.vals.some((v) => v !== 0) ? insArp : null, (kn, u) => fdsPitchOffset(kn, u, m.tuning || 440), base, slideU, cont); if (slideU) pidSlideTo = slTo; }
+              if (pm) { pid = mergedPitchPid(pm, n > 0 && !porta && insArp?.vals.some((v) => v !== 0) ? insArp : null, (kn, u) => fdsPitchOffset(kn, u, m.tuning || 440), base, slideU, cont); pidBase = cont?.prev ?? 0; if (slideU) pidSlideTo = slTo; }
             }
             if (linear && tonal) {
               const pm = curIns?.macros.find((mc) => mc.code === MACRO_PITCH && mc.length > 0);
@@ -1566,7 +1567,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             // An override persists across notes and instrument changes in the engine: send it only when it changes.
             // The engine reads the row before its envelope update, so the frame an op lands on is the row frame plus the ED delay.
             const opFrame = seq[ri].frame + (delay > 0 ? Math.round(delay * perTick) : 0);
-            if (pid >= 0) { if (vibOn !== pid) { ops.push(0x49, { env: pid }); ovr = pidEnv.v && { ...pidEnv.v, at: opFrame }; } vibOn = pid; }
+            if (pid >= 0) { if (vibOn !== pid) { ops.push(0x49, { env: pid }); ovr = pidEnv.v && { ...pidEnv.v, at: opFrame, base: pidBase }; } vibOn = pid; }
             else if (vibOn !== -1) {
               // 0x4a only clears the override flag: the engine keeps reading the vibrato envelope (address and pointer stay)
               // until the next attack, so `ovr` keeps running and a later no-attack 03xx takes its value at the slide frame
@@ -1857,7 +1858,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
           if (slide || envTo || landed) curNote = slide ? slide[2] : envTo || landed;
           else if (n > 0) curNote = n;
           if (n > 0 && !noAttack) pmAt = { frame: seq[ri].frame, ph: seq[ri].tk * perTick - seq[ri].frame };
-          if (n > 0 && !noAttack && !envTo) { envCarry = 0; if (vibOn === -1) ovr = null; else if (ovr) ovr.at = seq[ri].frame + (delay > 0 ? Math.round(delay * perTick) : 0); } // an attack zeroes the offset and restarts the envelope
+          if (n > 0 && !noAttack && !envTo) { envCarry = 0; if (vibOn === -1) ovr = null; else if (ovr) { ovr.at = seq[ri].frame + (delay > 0 ? Math.round(delay * perTick) : 0); ovr.base = 0; } } // an attack zeroes the offset and restarts the envelope
           if (delay > 0) {
             const d = Math.round(delay * perTick) - 1;
             // 0x47 n plays the note n + 1 frames after the row (engine counts n down and plays on the wrap to $FF), so n = 0 is a 1-frame delay.
