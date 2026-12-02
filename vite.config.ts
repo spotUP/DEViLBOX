@@ -245,7 +245,7 @@ export default defineConfig({
         '**/logs/**',
         '**/public/**',
         '**/*-wasm/**',
-        '**/wasm/**',
+        path.resolve(__dirname, 'wasm') + '/**', // root only: src/**/wasm must stay watched
         '**/juce-wasm/**',
         '**/mame-wasm/**',
         '**/db303-local/**',
@@ -259,8 +259,8 @@ export default defineConfig({
         '**/thoughts/**',
         '**/claudedocs/**',
         '**/assembly/**',
-        '**/data/**',
-        '**/icons/**',
+        path.resolve(__dirname, 'data') + '/**', // root only: src/**/data must stay watched
+        path.resolve(__dirname, 'icons') + '/**', // root only: src/**/icons must stay watched
         '**/Turntable/**',
         '**/Vestax Mixer/**',
         '**/*.png',
