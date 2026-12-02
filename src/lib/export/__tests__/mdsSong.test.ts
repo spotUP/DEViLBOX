@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseFurnaceSong } from '../../import/formats/FurnaceSongParser';
-import { arpTable, frameTempos, furnaceTickOf, furnaceToMds, Lossy, macroStep, mdsPsgPitch, furnaceDacGain, furnaceDacTable, pcmDacAtt, pcmDacScale, pcmGain, portaEnvelope, psgEnvelope, pitchEnvelope, psgFix, psgOffsets, vibNodeOff, vibOffsets, vibratoEnvelope } from '../md/mdsSong';
+import { arpTable, frameTempos, furnaceTickOf, furnaceToMds, Lossy, macroStep, mdsPsgPitch, furnaceDacGain, furnaceDacTable, pcmDacAtt, pcmDacScale, pcmGain, portaEnvelope, psgEnvelope, pitchEnvelope, portaPath, psgFix, psgOffsets, vibNodeOff, vibOffsets, vibratoEnvelope } from '../md/mdsSong';
 
 const ROOT = join(__dirname, '../../../..');
 // Bytes per command e0..ff, opcode included (mdsdrv.68k @cmd_length_table, as mdsSong.ts farLayout has it).
@@ -319,6 +319,13 @@ describe('furnaceToMds', () => {
     const two = Buffer.from(portaEnvelope(48, 50, 3, true, 12, 2)).toString('hex'); // F9 ff: two sequence ticks per frame
     expect(two.slice(0, 8)).toBe('fe300000');
     expect(two.slice(-4)).toBe('7f0b');
+  });
+  it('portaPath: Fancy_Promenard FM2 o0 r4 A-4 retargets the running E2 97 slide, Furnace VGM 468.98 454.35 440.13 Hz after it', () => {
+    // The A-4 has no 03xx, so playback.cpp only moves portaNote; the ROM continues this path from the row-4 tick (was a jump to 440.13).
+    const hz = portaPath(64, 57, 36, true).map((k) => 27.5 * 2 ** ((k - 9) / 12));
+    // Ideal equal-temperament Hz, Furnace's fnum quantisation is within 0.6 cent.
+    const cents = hz.slice(-3).map((h, i) => Math.abs(1200 * Math.log2(h / [468.98, 454.35, 440.13][i])));
+    expect(Math.max(...cents)).toBeLessThan(0.6);
   });
   it('portaEnvelope: non-linear FM slide steps the fnum, so the Hz step halves once the pitch drops below the block (note 60)', () => {
     // Fancy_Promenard FM2 E2 95 on E-5 (linearPitch 0), measured in Furnace's VGM: -29.26 Hz per tick, -14.63 below ~512 Hz.

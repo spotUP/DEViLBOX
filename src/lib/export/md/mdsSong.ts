@@ -187,6 +187,18 @@ const fmHz = (nv: number): number => 27.5 * 2 ** ((nv - 9) / 12);
  * MDSDRV steps a pitch envelope once per frame, not once per sequence tick (measured djtBMX FM1 at F9 ff: 36 nodes of 0.31 semitone over
  * a 72-tick slide), so `tpf` (Furnace ticks per frame: (tempo + 1) / 128 sequence ticks times s.hz / rate) picks the Furnace tick each frame node lands on.
  */
+// Per-Furnace-tick pitch of a slide, tick 0 = a. Non-linear FM steps the fnum, so the Hz step follows the block the pitch is in now: it
+// halves after the pitch drops below a block (fmshared_OPN.h PLEASE_HELP_ME renormalises fnum/block each tick; measured Fancy_Promenard FM2 E2:
+// 29.26 Hz/tick, then 14.63 below ~512 Hz).
+const portaTicks = (a: number, b: number, xx: number, fmNl: boolean): number[] => {
+  const up = a < b, ticks = [a];
+  for (let p = a; p !== b && ticks.length < 512; ) { const d = fmNl ? xx * fmHzPerXx(p) : xx; p = up ? Math.min(b, p + d) : Math.max(b, p - d); ticks.push(p); }
+  return ticks;
+};
+/** Non-linear-pitch slide as converter keys (fractional) per Furnace tick, tick 0 = fromNv: FM in Hz, PSG in period (sndPeriod inverted). */
+export const portaPath = (fromNv: number, toNv: number, xx: number, fm: boolean): number[] =>
+  portaTicks(fm ? fmHz(fromNv) : sndPeriod(fromNv), fm ? fmHz(toNv) : sndPeriod(toNv), xx, fm)
+    .map((p) => (fm ? 9 + 12 * Math.log2(p / 27.5) : 12 * Math.log2(3579545 / (1760 * p)) - 3));
 export function portaEnvelope(fromNv: number, toNv: number, xx: number, fm = false, linStep = 0, tpf = 1, psgBase?: number): number[] {
   const lin = linStep > 0;
   const a = lin ? fromNv * 128 : fm ? fmHz(fromNv) : sndPeriod(fromNv), b = lin ? toNv * 128 : fm ? fmHz(toNv) : sndPeriod(toNv), out: number[] = [];
@@ -204,10 +216,7 @@ export function portaEnvelope(fromNv: number, toNv: number, xx: number, fm = fal
     const w = Math.max(-0x8000, Math.min(0x7eff, fit(Math.round(lin ? 2 * (p - b) : 256 * 12 * Math.log2(fm ? p / b : b / p)), p))) & 0xffff;
     out.push(w >> 8, w & 0xff, 0, len);
   };
-  const up = a < b, ticks: number[] = [a];
-  // Non-linear FM steps the fnum, so the Hz step follows the block the pitch is in now: it halves after the pitch drops below a block
-  // (fmshared_OPN.h PLEASE_HELP_ME renormalises fnum/block each tick; measured Fancy_Promenard FM2 E2: 29.26 Hz/tick, then 14.63 below ~512 Hz).
-  for (let p = a; p !== b && ticks.length < 512; ) { const d = !lin && fm ? xx * fmHzPerXx(p) : xx; p = up ? Math.min(b, p + d) : Math.max(b, p - d); ticks.push(p); }
+  const ticks = portaTicks(a, b, xx, !lin && fm);
   let n = 0;
   for (; n < 120 && Math.round((n + 1) * tpf) < ticks.length; n++) node(ticks[Math.round((n + 1) * tpf)], 0);
   node(b, 255); // length counts delay 0..len; 0 = one tick
@@ -834,8 +843,9 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
     // Furnace keeps inPorta after a 03xx note until the slide reaches its target (targetResetsSlides), 03 00, 01xx/02xx or a note off:
     // a note in between without 03 only retargets the slide (playback.cpp commit note on: inPorta && keyOn -> portaNote = note, no
     // NOTE_ON), so it slides on from the pitch reached, macros not restarted. fA/fF0: the linear E8 slide in flight, as sA above;
-    // pXx: the 03xx speed it runs at (0 = no porta in flight). shortcut: non-linear-pitch slides are not retargeted (fresh note-on).
-    let fA = 0, fF0 = 0, pXx = 0;
+    // pXx: the 03xx speed it runs at (0 = no porta in flight). Non-linear pitch: nlPath is the slide in flight per Furnace tick from
+    // nlF0 (portaPath), the same retarget holds (Fancy_Promenard FM2 o0 r4: an A-4 after E2 97 slides on 468.98, 454.35, 440.13 Hz).
+    let fA = 0, fF0 = 0, pXx = 0, nlPath: number[] = [], nlF0 = 0;
     const flyOff = (f: number) => (fA ? Math.sign(fA) * Math.max(0, Math.abs(fA) - pXx * pss * (f - fF0 + 1)) : 0);
     // 01xx/02xx and an absolute pitch macro under a running 04xy: the one E8 envelope is the vibrato, and a summed envelope cannot hold
     // them (a ramp plus a sine never repeats, and t_peg_pos is a byte: 256 nodes, ~4 s), so their offset goes out per sequence tick in
@@ -1036,6 +1046,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
         if (wrapPass && faAt >= 0) return;
         const cell = cellAt(ch, c.o, r);
         let nv = noteOf(cell), shY = 0, shX = 0, shFrom = NaN;
+        const insNew = !!cell && cell.instrument >= 0 && cell.instrument !== ins;
         if (cell && cell.instrument >= 0) ins = cell.instrument;
         // PCM2 only plays sample instruments (sysDef.cpp: DIV_INS_AMIGA); MDSDRV id 0a has no FM voice.
         if (pcm2 && nv > NO_NOTE && nv < 253 && !isDac(ins)) { lossy.add('DualPCM PCM2: non-sample instrument note dropped'); nv = NO_NOTE; }
@@ -1106,6 +1117,8 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
             continue;
           }
           if (e.type === 0x03 && (kind === 'psg' || kind === 'fm')) { portaXx = e.value; if (!e.value) pXx = 0; if (prate) { prate = 0; pChanged = true; } continue; } // 03 00 only stops the porta
+          // 01/02 (also 0100/0200 and an empty value) clear inPorta in every pitch mode (playback.cpp case 0x02): the next note keys on, no retarget.
+          if (e.type === 0x01 || e.type === 0x02) pXx = 0;
           if ((e.type === 0x01 || e.type === 0x02) && (kind === 'psg' || kind === 'fm') && m.compatFlags.linearPitch) {
             prate = (e.type === 0x01 ? 1 : -1) * e.value * pss; pChanged = true; portaXx = 0; sA = 0; pXx = 0; // 01xx/02xx end a 03xx (playback.cpp: inPorta false)
             if (m.compatFlags.limitSlides) lossy.add('01xx/02xx with limitSlides (slide range not limited)');
@@ -1189,12 +1202,16 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
             // 03xx: slur into the note (no key-off, envelope keeps running) and slide from the previous key; E7 00 turns it off again.
             // 03xx on a keyed-off channel is a plain note-on in Furnace (playback.cpp keeps doNote, NOTE_ON sets baseFreq to the target): no slide, PSG too.
             // Pitch reached at the end of the previous Furnace tick: this tick's porta step runs after the row (playback.cpp nextTick).
-            const fNow = fTick(tick + delay), from = Number.isNaN(shFrom) ? prevKey * 128 + slideOff(fNow - 1) + flyOff(fNow - 1) + rowPoff : shFrom;
+            const fNow = fTick(tick + delay);
+            // Non-linear: still in flight after the previous tick (target not reached), and Furnace steps it again on this tick before writing.
+            const nlOn = !m.compatFlags.linearPitch && pXx > 0 && sounding && Number.isNaN(shFrom) && fNow - 1 - nlF0 < nlPath.length - 1;
+            const from = !Number.isNaN(shFrom) ? shFrom : nlOn ? Math.round(nlPath[Math.max(0, fNow - nlF0)] * 128) : prevKey * 128 + slideOff(fNow - 1) + flyOff(fNow - 1) + rowPoff;
             // A retarget (no 03 on the row) still commits the note (doNote stays true), so it resets the vibrato phase (playback.cpp commit note on).
-            const retarget = !portaXx && pXx > 0 && sounding && from !== prevKey * 128;
+            const retarget = !portaXx && pXx > 0 && sounding && from !== prevKey * 128 && (m.compatFlags.linearPitch || nlOn); // the slide still in flight = Furnace inPorta still set
             if (retarget) portaXx = pXx;
             // 03xx on a keyed-on channel is no note-on (playback.cpp: doNote=false), so the vibrato phase is not reset.
-            const portaSlur = portaXx > 0 && sounding && Number.isNaN(shFrom);
+            // A new instrument during a slide sends NOTE_ON(null) (playback.cpp newInsTriggersInPorta): key-on, the slide runs on.
+            const portaSlur = portaXx > 0 && sounding && Number.isNaN(shFrom) && !(insNew && m.compatFlags.newInsTriggersInPorta);
             const slur = portaSlur || (legato > 0 && sounding && Number.isNaN(shFrom) && kind !== 'noise');
             if (legato > 0 && sounding && kind === 'noise') lossy.add('EAxx legato on the noise channel (keyed on)');
             if (!slur) {
@@ -1234,7 +1251,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
             if (vDepth) { vSync(tick + delay); eT = tick + delay; eP = vPos; } // the note byte restarts E8 (slide steps below score on it)
             if (!slur) pmF0 = fTick(tick + delay); // a slurred note keeps its macros running (no NOTE_ON)
             setRamp(tick + delay, 0); setPm();
-            sA = 0; fA = 0; pXx = slide && m.compatFlags.linearPitch ? portaXx : 0;
+            sA = 0; fA = 0; pXx = slide ? portaXx : 0; nlPath = [];
             if (slide && vDepth && m.compatFlags.linearPitch) {
               sA = from - nv * 128; sStep = portaXx * pss; sF0 = fTick(tick + delay);
               const bt = arpBake(tick + delay);
@@ -1242,7 +1259,8 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
             } else if (slide) {
               const lin = !!m.compatFlags.linearPitch;
               if (lin) { fA = from - nv * 128; fF0 = fNow; }
-              const env = portaEnvelope(lin || !Number.isNaN(shFrom) ? from / 128 : prevKey, nv, portaXx, kind === 'fm', m.compatFlags.linearPitch ? portaXx * (Number(m.compatFlags.pitchSlideSpeed) || 1) : 0, fpf, kind === 'psg' ? curKey * 256 + dtnOut : undefined);
+              if (!lin) { nlPath = portaPath(nlOn || !Number.isNaN(shFrom) ? from / 128 : prevKey, nv, portaXx, kind === 'fm'); nlF0 = fNow; }
+              const env = portaEnvelope(lin || nlOn || !Number.isNaN(shFrom) ? from / 128 : prevKey, nv, portaXx, kind === 'fm', m.compatFlags.linearPitch ? portaXx * (Number(m.compatFlags.pitchSlideSpeed) || 1) : 0, fpf, kind === 'psg' ? curKey * 256 + dtnOut : undefined);
               cmds.push(0xe8, slideItem(env) + 1); slideEnd = tick + Math.round((env[env.length - 1] + 1) * (tempo + 1) / 128);
             }
             else if (prate) { if (!rOn && (pChanged || pInit || !pegDirty)) cmds.push(...pslideCmd()); }
