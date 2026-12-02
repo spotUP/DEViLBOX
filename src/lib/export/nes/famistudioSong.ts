@@ -1465,7 +1465,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             // 03 keeps the 0x50 slide; Furnace does not restart the macro on a porta note, so the FDS envelope below goes on
             // from the attack's phase (infinity FDS frame 3163, order 20 row 18 D-3 032F under Lead 3's LFO: phase 0 played +6 high).
             const sx = slideVal >> 4, sy = slideVal & 15, slTo = Math.max(1, Math.min(96, src + (slideFx === 0xe1 ? sy : -sy)));
-            const slideU = linear && n > 0 && (slideFx === 0xe1 || slideFx === 0xe2) && sx > 0 && slTo !== src && (() => {
+            const pitchFxFree = (): boolean => {
               for (let j = ri + 1; j < lim(ri); j++) {
                 const c = seq[j].cell;
                 if (!c) continue;
@@ -1473,7 +1473,8 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
                 if (c.effects.some((e) => [0x00, 0x01, 0x02, 0x03, 0x04, 0xe1, 0xe2, 0xe5].includes(e.type))) return false;
               }
               return true;
-            })()
+            };
+            const slideU = linear && n > 0 && (slideFx === 0xe1 || slideFx === 0xe2) && sx > 0 && slTo !== src && pitchFxFree()
               ? (f: number): number => Math.sign(slTo - src) * Math.min(Math.abs(slTo - src) * 128, sx * 4 * slideUnit * (tickAtFrame(f, macroRate, seq[ri].tk * perTick - seq[ri].frame) + 1))
               : undefined;
             // FDS, linear pitch: the macro is 1/128 semitone on the note (fds.cpp pitch2 -> calcFreq) and the driver adds the
@@ -1488,7 +1489,17 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
               const base = !slideU && (slideFx === 0xe1 || slideFx === 0xe2) && sy > 0 && src > 0 ? slTo : src;
               const porta = slideFx === 0x03 && n > 0 && curNote > 0 && n !== curNote && slideVal > 0 && pmAt;
               const cont = porta && pmAt ? { f0: seq[ri].frame - pmAt.frame, ph: pmAt.ph, prev: ovr ? overrideValue(ovr, seq[ri].frame + (delay > 0 ? Math.round(delay * perTick) : 0) - ovr.at - 1) : 0 } : undefined;
-              if (pm) { pid = mergedPitchPid(pm, n > 0 && !porta && insArp?.vals.some((v) => v !== 0) ? insArp : null, (kn, u) => fdsPitchOffset(kn, u, m.tuning || 440), base, slideU, cont); pidBase = cont?.prev ?? 0; if (slideU) pidSlideTo = slTo; }
+              // A 03 porta under the macro rides in the same envelope: the driver plays the target note without attack and the
+              // envelope adds the 1/128-semitone distance still to go (Furnace calcFreq rounds slide + macro once). A 0x50 step
+              // caps at 127 half-units per frame (infinity FDS frame 3319: 03 8F 770 -> 1088 in 2 frames, 0x50 played 832, 895, ...).
+              const portaU = cont && !delay && pitchFxFree()
+                ? (f: number): number => Math.sign(curNote - n) * Math.max(0, Math.abs(n - curNote) * 128 - slideVal * slideUnit * (tickAtFrame(f, macroRate, seq[ri].tk * perTick - seq[ri].frame) + 1))
+                : undefined;
+              if (pm) {
+                pid = mergedPitchPid(pm, n > 0 && !porta && insArp?.vals.some((v) => v !== 0) ? insArp : null, (kn, u) => fdsPitchOffset(kn, u, m.tuning || 440), base, slideU ?? portaU, cont); pidBase = cont?.prev ?? 0;
+                if (slideU) pidSlideTo = slTo;
+                else if (portaU) { pidSlideTo = n; noAttack = true; tail.push(0x43); }
+              }
             }
             if (linear && tonal) {
               const pm = curIns?.macros.find((mc) => mc.code === MACRO_PITCH && mc.length > 0);

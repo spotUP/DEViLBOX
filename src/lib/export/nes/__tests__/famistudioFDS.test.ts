@@ -297,6 +297,31 @@ describe('FDS instrument pitch macro under linear pitch (infinity.fur, FDS chann
     const ok = (k: number): boolean => fdsPitchOffset(k, 24) !== 0 && has(fdsPitchOffset(k + dn, 24) - fdsPitchOffset(k, 24)) && has(fdsPitchOffset(k, 24) - fdsPitchOffset(k + dn, 24));
     expect(Array.from({ length: 90 }, (_, i) => i + 3).some(ok)).toBe(true);
   }, 120000);
+
+  /** SYNTHETIC FIXTURE (in memory): as above, but the row 2 porta is 03 40 over six semitones (768 units at 256 per tick). */
+  it('folds a multi-tick 03 porta into the pitch-macro envelope instead of a 0x50 slide capped at 127 (infinity FDS frames 3315, 3319-3323)', async () => {
+    const m = await load('public/data/songs/furnace/nes/infinity.fur');
+    const s = m.subsongs[0], key = `0_5_${s.orders[5][0]}`;
+    const top = m.patterns.get(key)!.rows.find((c) => c.note >= 1 && c.note <= 12 && c.instrument >= 0)!;
+    const empty = { ...top, note: 0, octave: 0, instrument: -1, volume: -1, effects: [] };
+    const base = m.instruments[top.instrument];
+    const macros = [...base.macros.filter((x) => x.code !== 1 && x.code !== 4), { code: 4, length: 2, loop: 255, release: 255, mode: 0, type: 0, delay: 0, speed: 1, data: [0, 24] }];
+    const dn = top.note <= 6 ? 6 : -6, sg = -Math.sign(dn);
+    const patterns: FurnaceModule['patterns'] = new Map([...m.patterns].map(([k, p]) => [k, { ...p, rows: p.rows.map((_, r) =>
+      (k === key && r === 0 ? { ...top, instrument: m.instruments.length, volume: -1, effects: [] }
+        : k === key && r === 2 ? { ...top, note: top.note + dn, instrument: -1, volume: -1, effects: [{ type: 0x03, value: 0x40 }] } : empty)) }]));
+    const song = furnaceToFamistudio({ ...m, patterns, instruments: [...m.instruments, { ...base, macros }] }, 0, 0x2000);
+    const env = Buffer.from(song.music.slice(song.sizes.header + song.sizes.samples, song.sizes.header + song.sizes.samples + song.sizes.envelopes));
+    // The row plays the target note; the envelope carries the distance still to go (512, 256, 0 units, one tick per frame)
+    // plus the macro, starting from the driver's carried offset. The 0x50 slide moved at most 63 register units per frame.
+    const sent = (k: number): boolean => {
+      const offs = Array.from({ length: 4 }, (_, t) => fdsPitchOffset(k + dn, 24 + sg * Math.max(0, 768 - 256 * (t + 1))));
+      const deltas = offs.map((o, i) => o - (i ? offs[i - 1] : fdsPitchOffset(k, 24)));
+      const lt = loopPeriodicTail([...deltas, ...new Array<number>(240 - deltas.length).fill(0)]);
+      return env.indexOf(Buffer.from(encodeEnvelope(lt.deltas, lt.loop, -1, 'pitch', true))) >= 0;
+    };
+    expect(Array.from({ length: 90 }, (_, i) => i + 3).some(sent)).toBe(true);
+  }, 120000);
 });
 
 describe('FDS linear-pitch slide (infinity.fur order 6 row 9, E1 81 on E-3)', () => {
