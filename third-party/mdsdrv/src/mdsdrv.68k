@@ -593,6 +593,14 @@ mds_handle_request_return		equ *
 	bra.s	@sequence_tick
 
 @tick_done
+	tst.b	w_preroll(work)					; DEViLBOX: the update that takes a song request
+	bpl.s	@no_skip						; runs no sequence step, so tick 0 lands on the
+	move.b	w_preroll(work),@gtempo			; next timer update and mds_preroll does the
+	andi.w	#$0f,@gtempo					; parse + voice load in between (counter kept:
+	cmp.w	rnum,@gtempo					; same tempo phase, one tick later)
+	bne.s	@no_skip
+	clr.w	@seq_step
+@no_skip
 	move.w	@seq_step,w_seq_step(work,rnum)
 	move.w	@counter,w_counter(work,rnum)
 
@@ -627,6 +635,8 @@ mds_update_priority_return		equ	*
 mds_update_seq_return			equ	*
 ;----------------------------------------------------------------------
 
+	btst	#6,w_preroll(work)				; DEViLBOX: sequence read done for mds_preroll
+	bne.w	mds_preroll_return
 	dbra	d5,mds_update_seq
 
 	btst	#cf+cf_background,flag			; skip voice update if bg
@@ -674,6 +684,10 @@ mds_update_return				equ *
 	lea		TSIZE(twork),twork				; next track
 	dbra	tnum,@next_voice
 
+	tst.b	w_preroll(work)					; DEViLBOX: a song started in this update:
+	beq.s	@no_preroll						; parse + voice-load its tracks now, a tick
+	bsr.w	mds_preroll						; ahead of tick 0
+@no_preroll
 	bclr	#7,(work)						; clear protection
 	rts
 
@@ -704,6 +718,83 @@ mds_update_return				equ *
 	@ch_mapping		#13,mds_dummy_update	; d
 	@ch_mapping		#14,mds_dummy_update	; e
 	@ch_mapping		#15,mds_dummy_update	; f
+
+;======================================================================
+; DEViLBOX: song-start preroll
+;----------------------------------------------------------------------
+; Upstream does all of a new song's start work on tick 0: every track
+; parses its sequence up to the first note (instrument, volume, pan,
+; tempo commands) and every FM voice uploads its instrument, track after
+; track. That is ~1 ms per FM track, so the last channel keys on up to
+; ~6 ms after the first (measured against MAME, MD-ONSET-4). The request
+; is handled one timer tick before tick 0, in an update with no sequence
+; step, so do that work there:
+;  - parse each new track up to its first note/rest exactly as tick 0
+;    would, then add 1 to t_counter so tick 0's decrement leaves the
+;    same count (tick 0 runs no sequence read, only the voice update);
+;  - upload the parsed FM instrument now (no key-on) and leave nf_vol
+;    so tick 0 writes TL. Key-off, pitch, pan and key-on stay on tick 0.
+; Macro tables are not stepped here; tick 0 steps them as before.
+; INPUT: work, a_sdtop, zreq, zram   TRASHES: d0-d7, tmpa0, tmpa1, twork
+mds_preroll
+	bset	#6,w_preroll(work)
+	lea		w_track(work),twork
+	moveq	#TCOUNT-1,tnum
+	moveq	#0,flag
+@pr_next
+	move.w	t_note_flag(twork),flag
+	bpl.w	@pr_skip
+	move.b	w_preroll(work),d0
+	andi.b	#$0f,d0
+	cmp.b	t_request_id(twork),d0
+	bne.w	@pr_skip
+	swap	flag
+	move.b	t_request_id(twork),rnum
+	bra.w	mds_update_seq					; returns to mds_preroll_return
+
+mds_preroll_return				equ	*
+	addq.b	#1,t_counter(twork)
+	btst	#cf+cf_stop,flag
+	bne.w	@pr_save
+	btst	#nf+nf_ins,flag
+	beq.w	@pr_save
+	tst.b	t_op_mask(twork)				; fm3 operator track: tick 0 loads it
+	bmi.w	@pr_save
+	moveq	#0,chnid
+	move.b	t_channel_id(twork),chnid
+	cmp.b	#5,chnid
+	bhi.s	@pr_save						; psg / pcm channels
+	bcs.s	@pr_not_fm6
+	btst	#cf+cf_pcm_control,flag			; fm6: only while it is an FM voice
+	bne.w	@pr_save
+	tst.b	w_pcm_mode(work)
+	bmi.w	@pr_save
+@pr_not_fm6
+	cmp.b	#3,chnid
+	bcs.s	@pr_port0
+	addq.b	#1,chnid						; logical 3-5 = physical 4-6, port 1
+	bset	#17,chnid
+@pr_port0
+	bset	#30,chnid
+	moveq	#0,d0
+	move.b	t_ins(twork),d0
+	add.w	d0,d0
+	move.l	t_base_addr(twork),tmpa1
+	movea.w	0(tmpa1,d0),tmpa1
+	adda.l	a_sdtop,tmpa1					; ptr. to ins data
+	mds_z80_wait_fm
+	bsr.w	mds_fm_update_ins
+	mds_z80_start
+	bclr	#nf+nf_ins,flag
+	bset	#nf+nf_vol,flag					; tick 0 writes TL
+@pr_save
+	swap	flag
+	move.w	flag,t_note_flag(twork)
+@pr_skip
+	lea		TSIZE(twork),twork
+	dbra	tnum,@pr_next
+	clr.b	w_preroll(work)
+	rts
 
 ;======================================================================
 ; starts or stops song playback
@@ -867,6 +958,8 @@ mds_handle_request
 	move.b	(tmpa0)+,@reqdata				; get channel id
 	move.b	@reqdata,t_channel_id(twork)
 	move.b	rnum,t_request_id(twork)
+	move.b	rnum,w_preroll(work)			; DEViLBOX: preroll this request's tracks
+	bset	#7,w_preroll(work)				; at the end of this update (mds_preroll)
 
 	move.b	#nm_init,t_note_flag(twork)
 	move.b	(tmpa0)+,t_channel_flag(twork)
@@ -1722,6 +1815,8 @@ mds_update_seq
 ;   d0 - macro table position
 mds_update_mtab
 @tbase		equr	tmpa1
+	btst	#6,w_preroll(work)				; DEViLBOX: no macro step in the preroll
+	bne.w	mds_update_seq_return			; (tick 0 still runs it, as before)
 	subq.b	#1,t_mtab_delay(twork)
 	bcc.w	mds_update_seq_return
 

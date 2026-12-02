@@ -256,6 +256,8 @@ w_tick_per		rs.l	1			; DEViLBOX: timer B units per tick, 16.16 (command 0x13)
 w_tick_acc		rs.w	1			; DEViLBOX: fraction accumulator
 w_reg27			rs.b	1			; DEViLBOX: FM3 mode bit of the last reg $27 write
 w_poll_skip		rs.b	1			; DEViLBOX: HINT polls left to skip before the next timer B flag read
+w_preroll		rs.b	1			; DEViLBOX: song-start preroll: bit 7 pending, bit 6 running, bits 0-3 request slot
+w_pad0			rs.b	1			; DEViLBOX: keeps w_track word aligned
 
 w_track			rs.b	TSIZE*TCOUNT
 
