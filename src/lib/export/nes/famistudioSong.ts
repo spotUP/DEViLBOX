@@ -178,6 +178,7 @@ const DEFAULT_ENV: Record<'vol' | 'arp' | 'duty' | 'pitch', number[]> = {
  * Furnace macros are sequences, ADSR (open bits 1-2 = 1) or LFO (= 2). The latter two store parameters in data[]
  * (macroInt.cpp 19-47, 141-300), not values: run the same per-tick state machine here and return a plain sequence.
  * shortcut: note release is ignored (no release phase / LFO keeps running), LFO cut at 240 ticks, delay ticks ignore macro speed.
+ * The result has release -1: the 255 "none" byte is a real step index once a pre-245 LFO cycle runs past 255 steps (up to 1024).
  */
 export function expandProcMacro(mac: FurnaceMacro, version = 245): FurnaceMacro {
   const kind = ((mac.type & 15) >> 1) & 3;
@@ -192,7 +193,7 @@ export function expandProcMacro(mac: FurnaceMacro, version = 245): FurnaceMacro 
       const o = wave === 0 ? ((pos & 512 ? 1023 - pos : pos) >> 1) : wave === 1 ? pos >> 2 : pos & 512 ? 255 : 0;
       out.push(high > low ? low + ((o + (high - low) * o) >> 8) : high + ((255 - o + (low - high) * (255 - o)) >> 8));
     }
-    return { ...mac, type: mac.type & ~6, data: out, length: out.length, loop: 0, release: 255 };
+    return { ...mac, type: mac.type & ~6, data: out, length: out.length, loop: 0, release: -1 };
   }
   if (version < 245) {
     // pre-245 ADSR as Furnace 0.6.8.3 (the checker's reference) runs it, macroInt.cpp v0.6.8.3 lines 108-150: an 8-bit
@@ -210,7 +211,7 @@ export function expandProcMacro(mac: FurnaceMacro, version = 245): FurnaceMacro 
       else { out.push(map(0)); break; }
       out.push(val = map(pos));
     }
-    return { ...mac, type: mac.type & ~6, data: out, length: out.length, loop: 255, release: 255 };
+    return { ...mac, type: mac.type & ~6, data: out, length: out.length, loop: 255, release: -1 };
   }
   const [low, high, ar, ht, dr, sl, st, sr] = v, lfoSpeed = v[11], wave = v[12] & 3, phase = v[13];
   const inv = low > high, bottom = (low << 8) | (inv ? 0xff : 0), top = high << 8; // measured against Furnace 0.6 (The East tambourine 0,15 ADSR): the peak is high<<8, reached on the first tick STRICTLY past it
@@ -241,7 +242,7 @@ export function expandProcMacro(mac: FurnaceMacro, version = 245): FurnaceMacro 
     }
     out.push(val);
   }
-  return { ...mac, type: mac.type & ~6, data: out, length: out.length, loop: 255, release: 255 };
+  return { ...mac, type: mac.type & ~6, data: out, length: out.length, loop: 255, release: -1 };
 }
 
 function macroEnvelope(macIn: FurnaceMacro, kind: 'vol' | 'arp' | 'duty' | 'pitch', lossy: Lossy, step?: (v: number) => number, rate = 1, version = 245, ph = 0): number[] {

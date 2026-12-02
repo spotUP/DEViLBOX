@@ -52,7 +52,7 @@ function macroTrack(mac: FurnaceMacro | undefined, version: number, init: number
   if (!mac) return undefined;
   const m = expandProcMacro(mac, version);
   if (m.length <= 0) return undefined;
-  if (m.release !== 0xff && m.release < m.length) lossy.add(`${what} macro release point (played through)`);
+  if (m.release >= 0 && m.release !== 0xff && m.release < m.length) lossy.add(`${what} macro release point (played through)`);
   // macroInt.cpp: `delay` ticks of nothing, then each value lasts `speed` ticks.
   const sp = Math.max(1, m.speed);
   const vals = new Array<number>(Math.max(0, m.delay)).fill(init);

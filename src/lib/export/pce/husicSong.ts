@@ -35,7 +35,7 @@ interface Ev { frame: number; kind: 'note' | 'off' | 'cont' | 'mark'; cmds: numb
 function macroFrames(raw: FurnaceMacro, version: number, hz: number, lossy: Lossy, what: string): Frames | undefined {
   const m = expandProcMacro(raw, version);
   if (m.length <= 0) return undefined;
-  if (m.release !== NONE && m.release < m.length) lossy.add(`${what} macro release point (played through)`);
+  if (m.release >= 0 && m.release !== NONE && m.release < m.length) lossy.add(`${what} macro release point (played through)`);
   const sp = Math.max(1, m.speed);
   const ticks: number[] = new Array<number>(m.delay).fill(m.data[0]);
   for (let i = 0; i < m.length; i++) for (let k = 0; k < sp; k++) ticks.push(m.data[i]);
