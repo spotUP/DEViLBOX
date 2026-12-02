@@ -336,9 +336,12 @@ describe('furnaceToMds', () => {
     expect(steps[4]).toBe(15); // first tick under 523.25 Hz (fnum below boundaryBottom: block - 1)
   });
   it('Fancy_Promenard: PSG 03xx tone portamento is emitted as slur + per-slide pitch envelope (E0 E8 xx), not the E7 glide', async () => {
-    const hex = Buffer.from((await convert('Fancy_Promenard.fur')).seq).toString('hex');
-    expect(hex).toMatch(/e0e8[0-9a-f]{2}/);
-    expect(hex).not.toMatch(/e0e7/);
+    const { seq } = await convert('Fancy_Promenard.fur');
+    expect(Buffer.from(seq).toString('hex')).toMatch(/e0e8[0-9a-f]{2}/);
+    // Decoded commands, not a hex search: the offset tables can hold the bytes e0 e7.
+    let glides = 0;
+    decode(seq, false, false, -1, (_ch, c) => { if (c === 0xe7) glides++; });
+    expect(glides).toBe(0);
   });
   it('Puyopuyo: a pitch macro of n one-tick steps writes node length 0 (the driver holds length+1 ticks, mdsdrv.68k @do_peg)', async () => {
     // ins 2 pitch macro -117,-84,-50,0 (1/128 semitone) = -234,-168,-100,0 in 1/256 semitone; measured in MAME: nodes 2 ticks apart before the fix, 1 tick (Furnace) after.
@@ -785,5 +788,27 @@ describe('events.py FM key-on starts', () => {
     const keyOns = (ev: string[]) => ev.filter((l) => l.includes('KEYON')).sort();
     expect(keyOns(furnace)).toEqual(['0.0 FM3 KEYON 1', '0.0 FM3 KEYON 2', '0.1 FM3 KEYON 1', '0.1 FM3 KEYON 2', '0.1 FM3 KEYON 4', '0.1 FM3 KEYON 8']);
     expect(keyOns(mdsdrv)).toEqual(keyOns(furnace));
+  });
+});
+
+describe('01xx/02xx slides that outlive their note (measured against Furnace in MAME, 2026-12-02)', () => {
+  it('Puyopuyo FM6: a linear 02xx held at driver key 0 keeps running, and each end key gets its own envelope', async () => {
+    // 02 20 on the 21 Hz kick reaches driver key 0, not Furnace's note 0, so Furnace keeps sliding the later notes: dropping the slide there
+    // played 98 of 168 notes a semitone sharp. The envelope holds at the note's end key, so the kick cannot reuse the envelope of the 73 Hz
+    // note before it: that ran past key 0 and the driver wrapped to 25.7, 32.2 Hz on 106 kicks.
+    const n = decode((await convert('Puyopuyo~n_DopplegangerArle-TsuuStyle.fur')).seq, false, true, 5).filter((k) => k.peg !== 0);
+    const pegs = (key: number) => [...new Set(n.filter((k) => k.n === key).map((k) => k.peg))];
+    expect(n.filter((k) => k.n === 5).length).toBe(101);
+    expect([pegs(5).length, pegs(27).length, pegs(48).length]).toEqual([1, 1, 1]);
+    expect(new Set([...pegs(5), ...pegs(27), ...pegs(48)]).size).toBe(3);
+  });
+  it('Fancy_Promenard FM1: a non-linear 02xx slides every note until 0200 (18.7 s: 02 2F keys on at 659.99, then 621.78 Hz)', async () => {
+    // Furnace keeps portaSpeed across notes, and the key-on tick already holds one step. Each note slides from its own pitch, so each has
+    // its own envelope; the note after 0200 is back on the instrument envelope.
+    const n = decode((await convert('Fancy_Promenard.fur')).seq, false, true, 0), i = n.findIndex((k) => k.tick === 1085);
+    expect(n.slice(i, i + 4).map((k) => k.n)).toEqual([65, 62, 60, 8]);
+    const [a, b, c, d] = n.slice(i, i + 4).map((k) => k.peg);
+    expect(new Set([a, b, c, d]).size).toBe(4);
+    expect(d).toBe(n[0].peg);
   });
 });
