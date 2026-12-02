@@ -39,6 +39,9 @@ PumaTracker shares one grid pattern between order entries with equal bytes (same
 digmug.c dm_grid rule); entries that play the same tracks under different transposes still get their own pattern,
 because `playTranspose(pattern, row, channel)` cannot tell positions apart. The PumaTracker order instrument transpose
 is play-time too: the cell holds the typed instrument and the layout reports the transpose via `playInstrumentTranspose`.
+InStereo! 1.0 does the same with the position sound transpose (`UADEPatternLayout.playInstrumentTranspose`).
+InStereo! 2.0 still shows instrument + sound transpose (remapped to the flat instrument list); instrument is a
+`positionBoundFields` field there, so an instrument edit keeps the stored byte.
 
 Symptoms of the mistake:
 - The grid shows a different note from the native editor for the same file.

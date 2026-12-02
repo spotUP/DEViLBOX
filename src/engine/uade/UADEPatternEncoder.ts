@@ -108,6 +108,9 @@ export interface UADEPatternLayout {
    */
   playTranspose?: (pattern: number, row: number, channel: number) => number;
 
+  /** Instrument numbers the player adds to the typed grid instrument at (pattern,row,channel) (InStereo! 1.0 position sound transpose). */
+  playInstrumentTranspose?: (pattern: number, row: number, channel: number) => number;
+
   /**
    * The general form of noteOffset, for a format whose stored note is not the grid note minus a semitone offset
    * (Delta Music 1: the track transpose moves a period-table index, and stored indices below C-0 have no note name).

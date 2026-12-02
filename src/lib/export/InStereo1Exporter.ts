@@ -125,10 +125,10 @@ interface IS10PositionEntry { startTrackRow: number; soundTranspose: number; not
 
 /**
  * One edited track line, field by field: what the grid changed is encoded (the typed note as is,
- * the instrument less its sound transpose, as the player adds them back), what it did not change keeps the module's
+ * the typed instrument as is, as the player adds the transposes back), what it did not change keeps the module's
  * bytes (the arpeggio number and the effects the grid does not show).
  */
-function writeEditedLine(lines: Uint8Array, at: number, now: TrackerCell, was: TrackerCell, pos: IS10PositionEntry, warn: (m: string) => void): void {
+function writeEditedLine(lines: Uint8Array, at: number, now: TrackerCell, was: TrackerCell, warn: (m: string) => void): void {
   if ((now.note ?? 0) !== (was.note ?? 0)) {
     if ((now.note ?? 0) === 0) lines[at] = 0;
     else if (now.note === 97) lines[at] = 0x7f;
@@ -140,8 +140,9 @@ function writeEditedLine(lines: Uint8Array, at: number, now: TrackerCell, was: T
     }
   }
   if ((now.instrument ?? 0) !== (was.instrument ?? 0) || ((was.note ?? 0) === 0 && (now.note ?? 0) !== 0)) {
-    const value = (now.instrument ?? 0) > 0 ? now.instrument - pos.soundTranspose : 0;
-    if (value < 0 || value > 255) warn(`instrument ${now.instrument} has no value under this position's sound transpose ${pos.soundTranspose}`);
+    // The grid shows the typed instrument; the player adds the position's sound transpose at play time.
+    const value = now.instrument ?? 0;
+    if (value < 0 || value > 255) warn(`instrument ${value} has no InStereo! 1.0 instrument value`);
     else lines[at + 1] = value;
   }
   if ((now.effTyp ?? 0) !== (was.effTyp ?? 0) || (now.eff ?? 0) !== (was.eff ?? 0)) {
@@ -241,7 +242,7 @@ export function writeEditsIntoInStereo1Module(
         read(entry, 1);
       }
       for (const r of rows) {
-        writeEditedLine(lines, (entry.startTrackRow + r) * 4, now[r], was[r], entry, (m) => warnings.push(`position ${firstPos + p} voice ${ch + 1} row ${r}: ${m}`));
+        writeEditedLine(lines, (entry.startTrackRow + r) * 4, now[r], was[r], (m) => warnings.push(`position ${firstPos + p} voice ${ch + 1} row ${r}: ${m}`));
       }
     }
   }
@@ -499,7 +500,9 @@ export async function exportInStereo1(song: TrackerSong): Promise<InStereo1Expor
         trackRowPool.push({ note, instrument, arpeggio: 0, effect, effectArg });
       }
 
-      posRow.push({ startTrackRow, soundTranspose: 0, noteTranspose: song.uadePatternLayout?.playTranspose?.(patIdx, 0, ch) ?? 0 });
+      const layout = song.uadePatternLayout;
+      // The cells hold the typed note and instrument; the loaded position transposes stay in the position list.
+      posRow.push({ startTrackRow, soundTranspose: layout?.playInstrumentTranspose?.(patIdx, 0, ch) ?? 0, noteTranspose: layout?.playTranspose?.(patIdx, 0, ch) ?? 0 });
     }
     positionEntries.push(posRow);
   }

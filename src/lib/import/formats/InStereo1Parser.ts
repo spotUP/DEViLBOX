@@ -517,21 +517,16 @@ export function parseInStereo1File(bytes: Uint8Array, filename: string): Tracker
           continue;
         }
 
-        // Note = the TYPED note, as the InStereo! editor shows it; the position's note transpose is added by the
-        // player at play time (playTranspose in the layout below), never in the grid.
+        // Note and instrument = the TYPED ones, as the InStereo! editor shows them; the position's note and sound
+        // transposes are added by the player at play time (playTranspose / playInstrumentTranspose below), never in the grid.
         const noteIdx = Math.max(1, Math.min(108, line.note));
-        const instrNum = line.instrument > 0
-          ? Math.max(1, Math.min(255, line.instrument + pos.soundTranspose))
-          : 0;
-
         const xmNote = is10NoteToXm(noteIdx);
-        const instrId = instrNum > 0 && instrNum <= instruments.length ? instrNum : 0;
 
         const { effTyp, eff } = is10EffectToXm(line.effect, line.effectArg);
 
         channelRows[ch].push({
           note: xmNote,
-          instrument: instrId,
+          instrument: line.instrument,
           volume: 0,
           effTyp,
           eff,
@@ -611,6 +606,9 @@ export function parseInStereo1File(bytes: Uint8Array, filename: string): Tracker
     // transpose (period-table index = semitones) at play time.
     playTranspose: (pattern: number, _row: number, channel: number): number =>
       positions[firstPos + pattern]?.[channel]?.noteTranspose ?? 0,
+    // The position's sound transpose (player: typed + soundTranspose on a non-zero instrument); never in the grid.
+    playInstrumentTranspose: (pattern: number, _row: number, channel: number): number =>
+      positions[firstPos + pattern]?.[channel]?.soundTranspose ?? 0,
     getCellFileOffset: (pattern: number, row: number, channel: number): number => {
       // Each pattern maps to a position; each channel has a startTrackRow offset
       const posIdx = firstPos + pattern;

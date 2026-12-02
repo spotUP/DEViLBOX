@@ -466,9 +466,10 @@ describe.each(['instereo!/fantasi8.is'])('InStereo! 1.0 %s: a typed note is the 
         song.patterns[pi].channels[ch].rows.forEach((c, row) => {
           if (done || c.note <= 0 || c.note >= 97) return;
           done = true;
-          // The grid holds the typed note; the song sounds it plus the position's play-time note transpose.
-          const t = (song as unknown as { uadePatternLayout?: { playTranspose?: (p: number, r: number, c: number) => number } }).uadePatternLayout?.playTranspose?.(pi, row, ch) ?? 0;
-          if (c.instrument > 0 && !c.effTyp && !c.eff) n = { note: c.note + t, ins: c.instrument, tick: (rowsBefore + row) * song.initialSpeed };
+          // The grid holds the typed note and instrument; the song sounds them plus the position's play-time transposes.
+          const layout = (song as unknown as { uadePatternLayout?: { playTranspose?: (p: number, r: number, c: number) => number; playInstrumentTranspose?: (p: number, r: number, c: number) => number } }).uadePatternLayout;
+          const t = layout?.playTranspose?.(pi, row, ch) ?? 0;
+          if (c.instrument > 0 && !c.effTyp && !c.eff) n = { note: c.note + t, ins: c.instrument + (layout?.playInstrumentTranspose?.(pi, row, ch) ?? 0), tick: (rowsBefore + row) * song.initialSpeed };
         });
         if (done) break;
         rowsBefore += song.patterns[pi].length;
