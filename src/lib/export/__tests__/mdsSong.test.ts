@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseFurnaceSong } from '../../import/formats/FurnaceSongParser';
-import { arpTable, frameTempos, furnaceTickOf, furnaceToMds, Lossy, macroStep, mdsPsgPitch, furnaceDacGain, furnaceDacTable, pcmDacAtt, pcmDacScale, pcmGain, portaEnvelope, psgEnvelope, pitchEnvelope, portaPath, psgFix, psgOffsets, vibNodeOff, vibOffsets, vibratoEnvelope, fmVibMap } from '../md/mdsSong';
+import { arpTable, frameTempos, furnaceTickOf, furnaceToMds, Lossy, macroStep, mdsPsgPitch, furnaceDacGain, furnaceDacTable, pcmDacAtt, pcmDacScale, pcmGain, portaEnvelope, psgEnvelope, pitchEnvelope, portaPath, psgFix, psgVibMap, psgOffsets, vibNodeOff, vibOffsets, vibratoEnvelope, fmVibMap } from '../md/mdsSong';
 
 const ROOT = join(__dirname, '../../../..');
 // Bytes per command e0..ff, opcode included (mdsdrv.68k @cmd_length_table, as mdsSong.ts farLayout has it).
@@ -833,5 +833,20 @@ describe('a note held across an order boundary', () => {
     expect(e1).not.toContain(224); // order 2 row 0 is empty under a sounding note (112 ticks per order)
     expect(e1).toContain(0);
     expect(e1).toContain(112); // order 1 row 0 is a note
+  });
+});
+
+describe('PSG 04xy without linear pitch', () => {
+  it('the vibrato offset is period units (Furnace calcFreq: base - pitch): the driver writes period - o on every key, and the_serenity_of_lonliness PSG2 04 41 is no longer dropped', async () => {
+    const per = (k: number) => Math.round(3579545 / (27.5 * 2 ** ((k + 3) / 12)) / 64);
+    let miss = 0, n = 0;
+    for (let k = 21; k <= 56; k++) for (const depth of [1, 4]) { // period above 64, so period - o stays a real period (o up to 31)
+      const raw = vibOffsets(4, depth), offs = raw.map(psgVibMap(k)), fix = psgFix(k, offs);
+      raw.forEach((o, i) => { n++; if (mdsPsgPitch(k * 256 + fix + 2 * offs[i]) !== per(k) - o) miss++; });
+    }
+    expect([miss, n]).toEqual([0, 0 + n]);
+    expect(psgVibMap(45)(0)).toBe(0);
+    const s = await convert('the_serenity_of_lonliness.fur');
+    expect(s.lossy.some((l) => l.startsWith('effect 04'))).toBe(false);
   });
 });

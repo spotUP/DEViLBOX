@@ -190,6 +190,11 @@ const fmHz = (nv: number): number => 27.5 * 2 ** ((nv - 9) / 12);
  */
 export const fmVibMap = (nv: number) => (o: number): number => Math.round(1536 * Math.log2(Math.max(0.5, 1 + (o * fmHzPerXx(fmHz(nv))) / fmHz(nv))));
 /**
+ * PSG 04xy without linear pitch: Furnace subtracts the vibrato offset from the tone period (engine.cpp calcFreq non-linear, period:
+ * base - pitch), so the depth in cents grows as the period shrinks. Returns that offset in 1/128 semitone at PSG key nv.
+ */
+export const psgVibMap = (nv: number) => (o: number): number => (o ? Math.round(1536 * Math.log2(sndPeriod(nv) / Math.max(1, Math.round(sndPeriod(nv)) - o))) : 0);
+/**
  * Linear-pitch songs (compatFlags.linearPitch, measured RubyIllusions FM3 03 0F: 7 steps of 0.47 semitone): Furnace keeps the base frequency
  * as note<<7 and steps it by xx * pitchSlideSpeed per tick on every chip (genesis.cpp / sms.cpp DIV_CMD_NOTE_PORTA, playback.cpp
  * portaSpeedMultiplier), so the slide is linear in pitch; pass that step as `linStep` (1/128 semitone) and the nodes are exact.
@@ -826,7 +831,10 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
     };
     let prate = 0, poff = 0, pInit = false, pLimWas = NaN, curNv = -1, curKey = 0, dtnOut = 0;
     // PSG: E6 carries E5xx plus psgFix(key); each PSG chunk restates it, since a subroutine chunk can follow any detune.
-    const psgOffs = () => psgOffsets(m.instruments[ins], m.version, vDepth ? vibOffsets(vRate, vDepth, vFine) : undefined, vDepth && !m.compatFlags.continuousVibrato ? (t) => vibOffAt(vRate, vDepth, vFine, t) : undefined);
+    // Furnace's 04xy offset as 1/128 semitone at the playing key: fnum units (FM) or period units (PSG) without linear pitch.
+    const vMap = (): ((o: number) => number) | undefined => m.compatFlags.linearPitch ? undefined : kind === 'psg' ? psgVibMap(curKey) : fmVibMap(curKey);
+    const vO = (o: number): number => vMap()?.(o) ?? o;
+    const psgOffs = () => psgOffsets(m.instruments[ins], m.version, vDepth ? vibOffsets(vRate, vDepth, vFine).map(vO) : undefined, vDepth && !m.compatFlags.continuousVibrato ? (t) => vO(vibOffAt(vRate, vDepth, vFine, t)) : undefined);
     const effDtn = () => kind === 'psg' ? Math.max(-128, Math.min(127, dtn + psgFix(curKey, psgOffs()))) : dtn;
     // Pitch offset under the slide plus detune: a PSG slide step gets its own fix, since the driver truncates the interpolated period.
     // Under 04xy the step is scored on the E8 node the driver plays at tick t: MDSDRV restarts the envelope at node 0 on every note
@@ -921,19 +929,19 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
       for (let n = 0; ; n++) {
         const T = Math.round(n * fpf), i = Math.floor(T / sp);
         if (i >= am.length - 1) break;
-        const a = (am.data[i] << 2) >> 2, o = vibOffAt(vRate, vDepth, vFine, T), base = curKey * 256 + dtnOut + 256 * a;
+        const a = (am.data[i] << 2) >> 2, o = vO(vibOffAt(vRate, vDepth, vFine, T)), base = curKey * 256 + dtnOut + 256 * a;
         const want = Math.min(1023, Math.round(sndPeriod(curKey + a + o / 128)));
         let w = 2 * o;
         for (let j = 1; j <= 64 && mdsPsgPitch(base + w) !== want; j++) w = [2 * o - j, 2 * o + j].find((c) => mdsPsgPitch(base + c) === want) ?? 2 * o;
         out.push(w);
       }
-      return out.some((w, n) => w !== 2 * vibOffAt(vRate, vDepth, vFine, Math.round(n * fpf))) ? out : [];
+      return out.some((w, n) => w !== 2 * vO(vibOffAt(vRate, vDepth, vFine, Math.round(n * fpf)))) ? out : [];
     };
     const vibCmd = (t: number, noteOn = false): number[] => {
       vSync(t); eT = t; eP = vPos;
       // The PSG detune depends on the vibrato (psgFix offsets), so a 04xy change restates E6; a slide in flight owns E6 (slideCmd).
       const d = kind === 'psg' && !sA && effDtn() !== dtnOut ? [0xe6, (dtnOut = effDtn()) & 0xff] : [];
-      return [...d, 0xe8, extItem(vibratoEnvelope(vPos, vRate, vDepth, vFine, fpf, noteOn && !vPos ? psgLead() : [], m.compatFlags.linearPitch ? undefined : fmVibMap(curKey))) + 1];
+      return [...d, 0xe8, extItem(vibratoEnvelope(vPos, vRate, vDepth, vFine, fpf, noteOn && !vPos ? psgLead() : [], vMap())) + 1];
     };
     // 0Axy: Furnace keeps volume in 1/256 steps and adds x*64 (or -y*64) every tick, the row's first tick included, until it clamps at
     // 0 or the channel maximum (playback.cpp per-tick volume slides); the driver gets an E2 on every tick where volume>>8 changes.
@@ -1141,8 +1149,8 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
           // 17xx sets dacMode; the next note-on sets it again from the instrument, so only 1700 over a playing sample is heard (it stops).
           if (e.type === 0x17 && kind === 'fm') { if (fm6) dacMode = !!e.value; if (!e.value && pcmOn && sounding) dacOff = true; continue; }
           if (e.type === 0xe3 && !e.value) continue; // E3 00: Furnace's default vibrato direction (up and down), what vibratoEnvelope plays
-          // Non-linear pitch: FM plays it per note in fnum units (fmVibMap). shortcut: PSG (period units) stays reported as dropped; convert when a song needs it.
-          if ((e.type === 0x04 || e.type === 0xe4) && (kind === 'fm' || (kind === 'psg' && m.compatFlags.linearPitch))) {
+          // Non-linear pitch: FM plays it per note in fnum units (fmVibMap), PSG in period units (psgVibMap).
+          if ((e.type === 0x04 || e.type === 0xe4) && (kind === 'fm' || kind === 'psg')) {
             vSync(tick + delay);
             if (e.type === 0xe4) vFine = e.value; else { vDepth = e.value & 15; vRate = e.value >> 4; }
             vChanged = true; continue;
@@ -1315,8 +1323,11 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
             pegDirty = slide || prate !== 0 || nrate !== 0; portaXx = 0;
             if (!slur) { arpT0 = tick + delay; if (baked && insRef(kind, ins).mtab >= 0) cmds.push(0xeb, insRef(kind, ins).mtab + 1); baked = false; }
             if (vDepth) {
-              if (slide && !m.compatFlags.linearPitch) lossy.add('04xy with a pitch slide or pitch macro (vibrato replaces it)'); // a linear 03xx rides in sA
-              cmds.push(...vibCmd(tick + delay, fresh)); pegDirty = true;
+              // A PSG 03xx without linear pitch keeps its slide (a jump to the target is the larger error); FM keeps the vibrato as before.
+              const keepSlide = slide && !m.compatFlags.linearPitch && kind === 'psg';
+              if (keepSlide) lossy.add('04xy on a PSG 03xx slide without linear pitch (no vibrato on that note)');
+              else if (slide && !m.compatFlags.linearPitch) lossy.add('04xy with a pitch slide or pitch macro (vibrato replaces it)'); // a linear 03xx rides in sA
+              if (!keepSlide) { cmds.push(...vibCmd(tick + delay, fresh)); pegDirty = true; }
             }
             prevKey = kind === 'psg' || kind === 'fm' ? nv : -1;
             tok.push({ cmd: 'note', n, t: 0, pre: cmds }); sounding = true; any = true;
