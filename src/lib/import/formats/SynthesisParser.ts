@@ -473,12 +473,9 @@ function parseSynthesis(bytes: Uint8Array, filename: string): TrackerSong | null
         let effTyp = 0;
         let eff = 0;
 
-        // Note: apply noteTranspose to note index
-        if (tl.note !== 0) {
-          const rawNote = tl.note + s8(posVoice.noteTranspose);
-          const clamped = Math.max(1, Math.min(108, rawNote));
-          xmNote = synNoteToXM(clamped);
-        }
+        // Note: the typed line note, as the native editor shows it. The position's note transpose
+        // applies at play time only (layout.playTranspose); the track lines stay shared.
+        if (tl.note !== 0) xmNote = Math.max(1, Math.min(96, synNoteToXM(tl.note)));
 
         // Instrument: apply soundTranspose to select the instrument
         if (tl.instrument !== 0) {
@@ -570,14 +567,10 @@ function parseSynthesis(bytes: Uint8Array, filename: string): TrackerSong | null
     propagateSharedCells: true,
     // Instrument (shown + sound transpose) and effects (shown XM-mapped) belong to the position, not the stored line.
     positionBoundFields: () => ['instrument', 'volume', 'effTyp', 'eff', 'effTyp2', 'eff2'],
-    // The player plays line note + the position's note transpose (semitones). Null where either side leaves the grid range.
-    noteOffset: (pattern: number, row: number, channel: number): number | null => {
+    // The grid shows the typed line note; the player adds the position's note transpose (semitones).
+    playTranspose: (pattern: number, _row: number, channel: number): number => {
       const pos = positions[pattern]?.[channel];
-      const line = pos ? trackLines[pos.startTrackRow + row] : undefined;
-      if (!pos || !line) return null;
-      const t = s8(pos.noteTranspose);
-      const n = line.note ? synNoteToXM(line.note) : XM_REFERENCE_NOTE;
-      return n < 1 || n > 96 || n + t < 1 || n + t > 96 ? null : t;
+      return pos ? s8(pos.noteTranspose) : 0;
     },
     decodeCell: (raw: Uint8Array): TrackerCell => {
       const noteIdx = raw[0];

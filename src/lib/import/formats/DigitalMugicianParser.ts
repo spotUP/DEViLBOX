@@ -529,20 +529,20 @@ export async function parseDigitalMugicianFile(
 
   // -- Convert to TrackerSong patterns --------------------------------------
   // The replayer (digmug.c, dm_grid_*) walks sub-song 0 and names every row it plays: one grid
-  // pattern per song position, cut where the Pattern Length effect ends it, each note named by the
-  // period it plays at (transpose + instrument fine tune applied).
+  // pattern per song position, cut where the Pattern Length effect ends it, each note the typed note
+  // byte (owner rule 2026-12-01). The voice transpose applies at play time only (layout.playTranspose).
   const grid = await digMugGrid(buf);
   const trackerPatterns: Pattern[] = [];
   const songPositions: number[] = grid.order.slice();
   // DM base row (pool offset) per [pattern][channel], for getCellFileOffset: (pattern, row, channel) -> file offset.
   const patternChannelBaseRows: number[][] = [];
-  // transpose + finetune per [pattern][channel][row], for writing an edited grid note back.
-  const patternNoteShifts: number[][][] = [];
+  // voice transpose per [pattern][channel][row]: the semitones the player adds to the typed note.
+  const patternTransposes: number[][][] = [];
 
   grid.patterns.forEach((gp, patIdx) => {
     const rowCount = gp.cells.length;
     patternChannelBaseRows.push(voices.map((_, ch) => (gp.tracks[0]?.[ch] ?? 0) * 64));
-    patternNoteShifts.push(voices.map((_, ch) => gp.shifts.map((r) => r[ch])));
+    patternTransposes.push(voices.map((_, ch) => gp.transposes.map((r) => r[ch])));
     trackerPatterns.push({
       id: `pattern-${patIdx}`,
       name: `Pattern ${patIdx}`,
@@ -631,8 +631,8 @@ export async function parseDigitalMugicianFile(
         period: (raw[0] << 8) | raw[1], pan: raw[2], cutoff: raw[3],
       };
     },
-    getCellNoteShift: (pattern: number, row: number, channel: number): number =>
-      patternNoteShifts[pattern]?.[channel]?.[row] ?? 0,
+    playTranspose: (pattern: number, row: number, channel: number): number =>
+      patternTransposes[pattern]?.[channel]?.[row] ?? 0,
     getCellFileOffset: (pattern: number, row: number, channel: number): number => {
       const baseRow = patternChannelBaseRows[pattern]?.[channel];
       if (baseRow === undefined) return patternDataStart;

@@ -1956,11 +1956,12 @@ static int dm_period_to_note(int period) {
     return best;
 }
 
-// The grid cell of one track row played with `transpose` and fine tune `ft`
-static void dm_grid_cell(const DmModule* m, const DmTrackRow* row, int transpose, int ft, int32_t* out) {
+// The grid cell of one track row, as the composer typed it: the note is named from the row's note
+// byte alone. The voice transpose (out[5]) and the instrument fine tune apply at play time only.
+static void dm_grid_cell(const DmModule* m, const DmTrackRow* row, int32_t* out) {
     memset(out, 0, sizeof(int32_t) * 4);
     if (row->note == 0) return;
-    int index = PERIOD_START_OFFSET + row->note + transpose + ft * 64;
+    int index = PERIOD_START_OFFSET + row->note;
     out[0] = dm_period_to_note(index >= PERIOD_START_OFFSET && index < DM_PERIODS_COUNT ? dm_periods[index] : 0);
     int ins = row->instrument & 0x3f;
     out[1] = (ins >= 1 && (uint32_t)ins <= m->number_of_instruments) ? ins : 0;
@@ -2044,10 +2045,10 @@ int dm_grid_open(const uint8_t* data, size_t size) {
         for (int ch = 0; ch < nch; ch++) {
             const DmVoiceInfo* vi = &m->voice_info[ch];
             int32_t* out = cur + (size_t)cur_rows * row_ints + (size_t)ch * DM_GRID_INTS;
-            if (vi->track < m->number_of_tracks) dm_grid_cell(m, &m->tracks[vi->track].rows[row], vi->transpose, vi->fine_tune, out);
+            if (vi->track < m->number_of_tracks) dm_grid_cell(m, &m->tracks[vi->track].rows[row], out);
             else memset(out, 0, sizeof(int32_t) * 4);
             out[4] = vi->track;
-            out[5] = vi->transpose + vi->fine_tune * 64;
+            out[5] = vi->transpose; // semitones the voice adds at play time
         }
         cur_rows++;
     }

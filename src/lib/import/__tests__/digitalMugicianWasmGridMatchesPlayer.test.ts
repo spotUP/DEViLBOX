@@ -1,7 +1,7 @@
 /**
  * The Digital Mugician grid (digmug.c dm_grid_*, the replayer's own walk) names the notes the
  * replayer plays: playing each song with the same C replayer, every row it reaches shows, per voice,
- * the period-table note and instrument the voice took at that row.
+ * the typed note (the note byte the voice took, before its transpose and finetune) and its instrument.
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
@@ -41,7 +41,8 @@ describe('Digital Mugician wasm grid = what the replayer plays', () => {
         cells.forEach((c, ch) => {
           if (!c.note || c.effTyp === 0x03) return; // note wander slides; the voice keeps its note
           checked++;
-          const note = dmIndexToNote(m._dm_voice_note_index(dm, ch));
+          // The grid shows the typed note byte; the voice plays it + the transpose + finetune group * 64 (bytes < 64).
+          const note = dmIndexToNote((m._dm_voice_note_index(dm, ch) - pat.transposes[row][ch]) & 63);
           const ins = m._dm_voice_instrument(dm, ch);
           if (note !== c.note || (c.instrument && ins !== c.instrument)) mismatches.push(`pos ${pos} row ${row} ch ${ch}: grid ${c.note}/${c.instrument} played ${note}/${ins}`);
         });

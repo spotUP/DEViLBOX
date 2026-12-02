@@ -107,16 +107,16 @@ function writeS8(buf: Uint8Array, off: number, val: number): void {
 /**
  * A song loaded from a file keeps its source bytes (V1 or V2, whichever it was). Write
  * those back and patch only the fields of pattern cells that differ from a fresh parse
- * of the source. The grid note is the stored byte plus transpose and finetune, so an
- * edited note is stored minus that shift. A shared pool block edited through one
+ * of the source. The grid note is the typed note byte (the voice transpose applies at
+ * play time), so an edited note is stored as it reads. A shared pool block edited through one
  * position is patched once: unedited positions pointing at it match the fresh parse
  * and write nothing.
  */
-/** The note byte that plays `note` once the replayer adds `shift` (transpose + finetune group); the closest to `prev` wins. */
-function rawNoteFor(note: number, shift: number, prev: number): number {
+/** The note byte the grid names `note`; the closest to `prev` wins. */
+function rawNoteFor(note: number, prev: number): number {
   let best = -1;
   for (let raw = 1; raw < 256; raw++) {
-    if (dmIndexToNote(raw + shift) === note && (best < 0 || Math.abs(raw - prev) < Math.abs(best - prev))) best = raw;
+    if (dmIndexToNote(raw) === note && (best < 0 || Math.abs(raw - prev) < Math.abs(best - prev))) best = raw;
   }
   return best < 0 ? prev : best;
 }
@@ -140,10 +140,7 @@ async function patchLoadedSource(song: TrackerSong): Promise<Uint8Array<ArrayBuf
         if (!was) continue;
         const off = layout.getCellFileOffset(p, r, ch);
         if (off < 0 || off + 4 > out.length) continue;
-        if (cell.note !== was.note) {
-          const shift = layout.getCellNoteShift?.(p, r, ch) ?? 0;
-          out[off] = cell.note > 0 ? rawNoteFor(cell.note, shift, out[off]) : 0;
-        }
+        if (cell.note !== was.note) out[off] = cell.note > 0 ? rawNoteFor(cell.note, out[off]) : 0;
         if (cell.instrument !== was.instrument) out[off + 1] = (out[off + 1] & 0xC0) | (sampleOf(cell.instrument) & 0x3F);
         if (cell.effTyp !== was.effTyp || cell.eff !== was.eff) {
           const enc = encodeDigitalMugicianCell(cell);

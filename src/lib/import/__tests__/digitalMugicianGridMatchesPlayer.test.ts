@@ -37,9 +37,13 @@ async function load(rel: string): Promise<TrackerSong> {
 /** Re-triggered notes of one grid channel in song order (Note Wander, 3xx, slides without a retrigger). */
 function channelNotes(song: TrackerSong, ch: number, count: number): number[] {
   const out: number[] = [];
+  let fineTune = 0;
   for (const p of song.songPositions) {
-    for (const cell of song.patterns[p].channels[ch].rows) {
-      if (cell.note > 0 && cell.note < 97 && cell.effTyp !== 0x03) out.push(cell.note);
+    for (const [row, cell] of song.patterns[p].channels[ch].rows.entries()) {
+      if (cell.instrument > 0) fineTune = song.instruments.find((i) => i.id === cell.instrument)?.digMug?.fineTune ?? fineTune;
+      // the grid shows the typed note; the voice plays it + the voice transpose, from the instrument's fine tune group
+      const transpose = song.uadePatternLayout?.playTranspose?.(p, row, ch) ?? 0;
+      if (cell.note > 0 && cell.note < 97 && cell.effTyp !== 0x03) out.push(dmIndexToNote(noteToDMIndex(cell.note) + transpose + fineTune * 64));
       if (out.length === count) return out;
     }
   }

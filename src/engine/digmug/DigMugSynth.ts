@@ -18,7 +18,6 @@ export class DigMugSynth implements DevilboxSynth {
   readonly output: GainNode;
   readonly name = 'DigMugSynth';
   private sampleIndex = 0;
-  private fineTune = 0;
   private loadedFor: ArrayBuffer | null = null;
 
   // One engine for every instrument's synth: only the first takes its output (as HippelCoSoSynth).
@@ -42,7 +41,6 @@ export class DigMugSynth implements DevilboxSynth {
 
   async setInstrument(config: DigMugConfig): Promise<void> {
     this.sampleIndex = config.sampleIndex ?? 0;
-    this.fineTune = config.fineTune ?? 0;
     await this.engine.ready();
     this.loadModule();
   }
@@ -65,7 +63,7 @@ export class DigMugSynth implements DevilboxSynth {
     if (this.sampleIndex <= 0 || note === undefined) return;
     this.loadModule();
     applyPresetToPreview(this.engine, this.sampleIndex - 1, this.presetParams);
-    this.engine.noteOn(this.sampleIndex, dmNoteForKey(typeof note === 'string' ? noteToMidi(note) : note, this.fineTune), time);
+    this.engine.noteOn(this.sampleIndex, dmNoteForKey(typeof note === 'string' ? noteToMidi(note) : note), time);
   }
   triggerRelease(_note?: string | number, time?: number): void { this.engine.noteOff(time); }
   releaseAll(): void { this.engine.noteOff(); }

@@ -31,7 +31,7 @@ export interface DigMugEditModule {
 }
 export type CreateDigMugEdit = (opts?: { locateFile?: (f: string) => string }) => Promise<DigMugEditModule>;
 
-/** Ints per grid cell in digmug.c: note, instrument, effTyp, eff, track, note shift. */
+/** Ints per grid cell in digmug.c: note, instrument, effTyp, eff, track, play transpose. */
 const CELL_INTS = 6;
 
 let mod: Promise<DigMugEditModule> | null = null;
@@ -54,8 +54,8 @@ export interface DigMugGridPattern {
   cells: TrackerCell[][];
   /** track (64-row block in the pattern pool) each channel plays, per row x channel */
   tracks: number[][];
-  /** transpose + fine tune * 64 each cell's note plays with, per row x channel */
-  shifts: number[][];
+  /** semitones the voice adds to each cell's typed note at play time (the voice transpose), per row x channel */
+  transposes: number[][];
 }
 
 export interface DigMugGrid {
@@ -86,7 +86,7 @@ export async function digMugGrid(bytes: Uint8Array, create?: CreateDigMugEdit): 
       return {
         cells: grid((o): TrackerCell => ({ note: h[o], instrument: h[o + 1], volume: 0, effTyp: h[o + 2], eff: h[o + 3], effTyp2: 0, eff2: 0 })),
         tracks: grid((o) => h[o + 4]),
-        shifts: grid((o) => h[o + 5]),
+        transposes: grid((o) => h[o + 5]),
       };
     });
     return { channels, restart: m._dm_grid_restart(), order, patterns };

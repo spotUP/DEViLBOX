@@ -25,6 +25,7 @@ import { parseSonicArrangerFile } from '@/lib/import/formats/SonicArrangerParser
 import { saNoteForKey } from '@/engine/sonic-arranger/saKeyNote';
 import { parseDeltaMusic1File } from '@/lib/import/formats/DeltaMusic1Parser';
 import { dm1NoteForKey } from '@/engine/deltamusic1/dm1KeyNote';
+import { dm1IndexToNote, noteToDM1Index } from '@/lib/import/formats/DeltaMusic1Notes';
 import { parseDeltaMusic2File } from '@/lib/import/formats/DeltaMusic2Parser';
 import { dm2NoteForKey } from '@/engine/deltamusic2/dm2KeyNote';
 import { parseInStereo1File } from '@/lib/import/formats/InStereo1Parser';
@@ -209,7 +210,7 @@ describe.each(['digital-mugician/believe.dmu', 'digital-mugician/flight.dmu', 'd
   it('the first note of each voice has the song\'s pitch, level and envelope', async () => {
     const ab = corpus(name);
     const raw = new Uint8Array(ab);
-    const song = (await parseDigitalMugicianFile(ab, name)) as unknown as GridSong & { uadePatternLayout: { getCellFileOffset(p: number, r: number, c: number): number } };
+    const song = (await parseDigitalMugicianFile(ab, name)) as unknown as GridSong & { uadePatternLayout: { getCellFileOffset(p: number, r: number, c: number): number; playTranspose(p: number, r: number, c: number): number } };
     const sampleOf = new Map(song.instruments.map((i) => [i.id, i.digMug?.sampleIndex ?? 0]));
     let measured = 0;
     for (let ch = 0; ch < 4; ch++) {
@@ -222,7 +223,8 @@ describe.each(['digital-mugician/believe.dmu', 'digital-mugician/flight.dmu', 'd
           if (done || c.note <= 0) return;
           done = true;
           const off = song.uadePatternLayout.getCellFileOffset(pi, row, ch);
-          if (c.instrument > 0 && raw[off + 2] === 0 && raw[off + 3] === 0) n = { note: c.note, ins: c.instrument };
+          // the grid shows the typed note; the song plays it + the voice transpose
+          if (c.instrument > 0 && raw[off + 2] === 0 && raw[off + 3] === 0) n = { note: c.note + song.uadePatternLayout.playTranspose(pi, row, ch), ins: c.instrument };
         });
         if (done) break;
       }
@@ -239,7 +241,7 @@ describe.each(['digital-mugician/believe.dmu', 'digital-mugician/flight.dmu', 'd
       const b = await startWorklet('digmug', 'DigMug', emscriptenTransform);
       await b.send({ type: 'loadModule', moduleData: ab.slice(0) });
       await b.send({ type: 'previewLoad', buffer: ab.slice(0) });
-      await b.send({ type: 'noteOn', instrument: sampleOf.get(n.ins), note: dmNoteForKey(n.note + 11, song.instruments.find((i) => i.id === n!.ins)?.digMug?.fineTune ?? 0) });
+      await b.send({ type: 'noteOn', instrument: sampleOf.get(n.ins), note: dmNoteForKey(n.note + 11) });
       const pr = renderTicks(b.proc, ticks + 12, 0);
       const pOn = rmsPerTick(pr, ticks + 12).findIndex((v) => v >= 0.02);
       expect(pOn, `${name} voice ${ch}: the key sounds`).toBeGreaterThanOrEqual(0);
@@ -275,10 +277,14 @@ describe.each(['sonic-arranger/mega end.sa'])('Sonic Arranger %s: a typed note i
       let n = null as { note: number; ins: number } | null;
       let done = false;
       for (const pi of song.songPositions) {
-        for (const c of song.patterns[pi].channels[ch].rows) {
+        const rows = song.patterns[pi].channels[ch].rows;
+        for (let row = 0; row < rows.length; row++) {
+          const c = rows[row];
           if (done || c.note <= 0 || c.note >= 97) continue;
           done = true;
-          if (c.instrument > 0 && !c.saEffect && !c.saEffectArg && !c.saArpTable) n = { note: c.note, ins: c.instrument };
+          // The grid holds the typed note; the song sounds it plus the position's play-time note transpose.
+          const t = (song as unknown as { uadePatternLayout?: { playTranspose?: (p: number, r: number, c: number) => number } }).uadePatternLayout?.playTranspose?.(pi, row, ch) ?? 0;
+          if (c.instrument > 0 && !c.saEffect && !c.saEffectArg && !c.saArpTable) n = { note: c.note + t, ins: c.instrument };
         }
         if (done) break;
       }
@@ -332,13 +338,16 @@ describe.each(['delta-music/crusaders1.dm'])('Delta Music 1 %s: a typed note is 
       // vibrato, ADSR settings) changes what the replayer makes of the note, which a key cannot say.
       let n = null as { note: number; ins: number } | null;
       let done = false;
+      const dm1Transpose = (song as unknown as { uadePatternLayout?: { playTranspose?: (p: number, r: number, c: number) => number } }).uadePatternLayout?.playTranspose;
       for (const pi of song.songPositions) {
-        for (const c of song.patterns[pi].channels[ch].rows) {
-          if (done || c.note <= 0) continue;
+        song.patterns[pi].channels[ch].rows.forEach((c, row) => {
+          if (done || c.note <= 0) return;
           done = true;
-          // grid note 1 is the clamp for every period index below C-0 (the byte is in a carrier), not a pitch
-          if (c.instrument > 0 && !c.effTyp && !c.eff && c.note > 1) n = { note: c.note, ins: c.instrument };
-        }
+          // The grid shows the typed note; the heard pitch adds the track transpose in period-index steps.
+          // Grid note 1 is the clamp for every period index below C-0 (the byte is in a carrier), not a pitch.
+          const heard = dm1IndexToNote((noteToDM1Index(c.note) + (dm1Transpose?.(pi, row, ch) ?? 0)) & 0xff);
+          if (c.instrument > 0 && !c.effTyp && !c.eff && c.note > 1 && heard > 1) n = { note: heard, ins: c.instrument };
+        });
         if (done) break;
       }
       if (!n) continue;
@@ -395,7 +404,9 @@ describe.each(['delta-music-2/anthrox_intro.dm2', 'delta-music-2/asperity megade
         song.patterns[pi].channels[ch].rows.forEach((c, row) => {
           if (done || c.note <= 0) return;
           done = true;
-          if (c.instrument > 0 && !c.effTyp && !c.eff) n = { note: c.note, ins: c.instrument, tick: (rowsBefore + row) * song.initialSpeed };
+          // The grid shows the typed note; the heard pitch adds the track entry's transpose (semitones).
+          const heard = c.note + ((song as unknown as { uadePatternLayout?: { playTranspose?: (p: number, r: number, c: number) => number } }).uadePatternLayout?.playTranspose?.(pi, row, ch) ?? 0);
+          if (c.instrument > 0 && !c.effTyp && !c.eff) n = { note: heard, ins: c.instrument, tick: (rowsBefore + row) * song.initialSpeed };
         });
         if (done) break;
         rowsBefore += song.patterns[pi].length;
@@ -455,7 +466,9 @@ describe.each(['instereo!/fantasi8.is'])('InStereo! 1.0 %s: a typed note is the 
         song.patterns[pi].channels[ch].rows.forEach((c, row) => {
           if (done || c.note <= 0 || c.note >= 97) return;
           done = true;
-          if (c.instrument > 0 && !c.effTyp && !c.eff) n = { note: c.note, ins: c.instrument, tick: (rowsBefore + row) * song.initialSpeed };
+          // The grid holds the typed note; the song sounds it plus the position's play-time note transpose.
+          const t = (song as unknown as { uadePatternLayout?: { playTranspose?: (p: number, r: number, c: number) => number } }).uadePatternLayout?.playTranspose?.(pi, row, ch) ?? 0;
+          if (c.instrument > 0 && !c.effTyp && !c.eff) n = { note: c.note + t, ins: c.instrument, tick: (rowsBefore + row) * song.initialSpeed };
         });
         if (done) break;
         rowsBefore += song.patterns[pi].length;
@@ -513,7 +526,9 @@ describe.each(['instereo!-2.0/spaceflight.is20', 'instereo!-2.0/stereo_feeling.i
         song.patterns[pi].channels[ch].rows.forEach((c, row) => {
           if (done || c.note <= 0 || c.note >= 97) return;
           done = true;
-          if (numberOf.get(c.instrument) && !c.effTyp && !c.eff) n = { note: c.note, ins: c.instrument, tick: (rowsBefore + row) * song.initialSpeed };
+          // The grid holds the typed note; the song sounds it plus the position's play-time note transpose.
+          const t = (song as unknown as { uadePatternLayout?: { playTranspose?: (p: number, r: number, c: number) => number } }).uadePatternLayout?.playTranspose?.(pi, row, ch) ?? 0;
+          if (numberOf.get(c.instrument) && !c.effTyp && !c.eff) n = { note: c.note + t, ins: c.instrument, tick: (rowsBefore + row) * song.initialSpeed };
         });
         if (done) break;
         rowsBefore += song.patterns[pi].length;
