@@ -499,7 +499,7 @@ export async function exportInStereo1(song: TrackerSong): Promise<InStereo1Expor
         trackRowPool.push({ note, instrument, arpeggio: 0, effect, effectArg });
       }
 
-      posRow.push({ startTrackRow, soundTranspose: 0, noteTranspose: 0 });
+      posRow.push({ startTrackRow, soundTranspose: 0, noteTranspose: song.uadePatternLayout?.playTranspose?.(patIdx, 0, ch) ?? 0 });
     }
     positionEntries.push(posRow);
   }

@@ -231,7 +231,7 @@ export async function exportInStereo2(song: TrackerSong): Promise<InStereo2Expor
         }
       }
 
-      posChannels.push({ startTrackRow: startRow, soundTranspose: 0, noteTranspose: 0 });
+      posChannels.push({ startTrackRow: startRow, soundTranspose: 0, noteTranspose: song.uadePatternLayout?.playTranspose?.(patIdx, 0, ch) ?? 0 });
     }
 
     positionEntries.push(posChannels);
