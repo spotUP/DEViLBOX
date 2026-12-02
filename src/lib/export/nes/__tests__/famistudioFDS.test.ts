@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { parseFurnaceSong, type FurnaceModule } from '../../../import/formats/FurnaceSongParser';
-import { buildFamistudioRom, encodeEnvelope, expandProcMacro, famistudioPlayerName, fdsPitchOffset, fdsWaveSynthFrames, furnaceToFamistudio, loopPeriodicTail, mergeVibratoPitch, FDS_SYSTEM, type FamistudioMeta, type FurnaceWaveSynth } from '../famistudioSong';
+import { bestSlideStep, buildFamistudioRom, encodeEnvelope, expandProcMacro, famistudioPlayerName, fdsPitchOffset, fdsWaveSynthFrames, furnaceToFamistudio, loopPeriodicTail, mergeVibratoPitch, FDS_SYSTEM, type FamistudioMeta, type FurnaceWaveSynth } from '../famistudioSong';
 import { buildFamistudioFds, FDS_SIDE_BYTES } from '../fdsDisk';
 
 const ROOT = path.resolve(import.meta.dirname, '../../../../..');
@@ -239,4 +239,26 @@ describe('FDS instrument pitch macro under linear pitch (infinity.fur, FDS chann
     expect(offs[0]).toBeLessThan(12); // 12 = the raw macro value added to the register (the bug)
     expect(1545 + fdsPitchOffset(77, 12)).toBe(1553); // Furnace 0.6.8.3 capture, infinity frame 14 (Mesen2 played 1557)
   }, 120000);
+
+  it('starts the ADSR pitch macro on the tick the row runs on under a virtual tempo (infinity 200/150, row at 13.5 runs on tick 14)', async () => {
+    const song = furnaceToFamistudio(await load('public/data/songs/furnace/nes/infinity.fur'), 0, 0x2000);
+    const env = Buffer.from(song.music.slice(song.sizes.header + song.sizes.samples, song.sizes.header + song.sizes.samples + song.sizes.envelopes));
+    // Furnace 0.6.8.3 capture, FDS frames 14-19 (Intro, arp 7,0): 1553 1034 1032 1030 1028 1027 over table 1545 / 1031 / 1031...
+    // = offsets +8 +3 +1 -1 -3 -4, then held. Reading the macro a tick ahead played 1550 1032 1030 1028 1027 (+5 +1 -1 -3 -4).
+    const offs = [8, 3, 1, -1, -3, -4], deltas = offs.map((o, i) => o - (offs[i - 1] ?? 0));
+    const lt = loopPeriodicTail([...deltas, ...new Array<number>(240 - deltas.length).fill(0)]);
+    expect(env.indexOf(Buffer.from(encodeEnvelope(lt.deltas, lt.loop, -1, 'pitch', true)))).toBeGreaterThanOrEqual(0);
+  }, 120000);
+});
+
+describe('FDS linear-pitch slide (infinity.fur order 6 row 9, E1 81 on E-3)', () => {
+  it('slides on the FDS frequency curve and lands on the target on the row tick: E-3 773 -> F-3 819', () => {
+    // Furnace 0.6.8.3 capture, FDS frames 958-959: 762 then 807 = table E-3 773 / F-3 819 under the LFO pitch macro's -11/-12
+    // (1 semitone per tick). Before the fix the slide was dropped under linear pitch and the channel held E-3.
+    const furAt = (u: number): number => 773 + fdsPitchOffset(65, u);
+    expect([furAt(0), furAt(128)]).toEqual([773, 819]);
+    const [step, curveErr] = bestSlideStep({ rawFrom: 0, furAt, fromPeriod: 773, toPeriod: 819, unitsPerTick: 128, totalUnits: 128, dirUp: true, furPitch: 0, fsOffset: 0, frames: 6, perTick: 1, guess: 92 });
+    expect(step).toBeGreaterThanOrEqual(92); // 2 * (819 - 773) half-units: reached on the first frame
+    expect(curveErr).toBe(0);
+  });
 });
