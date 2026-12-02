@@ -20,6 +20,7 @@
 
         .include "ports.inc"
         .include "ym2610.inc"
+        .include "timer.inc"
 
         .equ    YM_DEFER_MAX, 33        ; DEViLBOX patch: same as stream.s
 
@@ -150,7 +151,14 @@ _ym_b_write:
 ;;; and only take effect at its key-on. A full queue is flushed before queueing
 ;;; more, so the write order is always kept.
 _ym_a_check_defer:
+        ld      a, (state_timer_tick_reached)
+        bit     TIMER_CONSUMER_STREAM_BIT, a
+        jr      nz, _ym_a_late
         ld      a, b
+        ;; FM operator registers 0x30-0x9f and 0xb0-0xb6 are most of an instrument
+        ;; load: test the high range first, they go out after two compares
+        cp      #0x30
+        jr      nc, _ym_a_check_fm
         cp      #0x0e
         jr      c, _ym_a_defer
         cp      #0x10
@@ -161,10 +169,15 @@ _ym_a_check_defer:
         jr      c, _ym_a_nodefer
         cp      #0x1c
         jr      c, _ym_a_defer
+_ym_a_nodefer:
+        jp      _ym_a_write
+_ym_a_check_fm:
         and     #0xf0
         cp      #0xa0
         jr      z, _ym_a_defer
-_ym_a_nodefer:
+        jp      _ym_a_write
+_ym_a_late:
+        call    _ym_defer_late
         jp      _ym_a_write
 _ym_a_defer:
         xor     a
@@ -173,6 +186,9 @@ _ym_a_defer:
         ret
 
 _ym_b_check_defer:
+        ld      a, (state_timer_tick_reached)
+        bit     TIMER_CONSUMER_STREAM_BIT, a
+        jr      nz, _ym_b_late
         ld      a, b
         cp      #0x0e
         jr      c, _ym_b_defer
@@ -184,6 +200,21 @@ _ym_b_defer:
         ld      a, #1
         call    _ym2610_defer_write
         pop     af
+        ret
+_ym_b_late:
+        call    _ym_defer_late
+        jp      _ym_b_write
+
+;;; The next tick fired while this update pass was still running (an instrument-load
+;;; row can take longer than one tick): the queued writes are due now, so send them
+;;; at once instead of at the end of the pass, and send the rest of this pass's
+;;; writes as they come (they are late already; queueing them would make them later).
+;;; The tick bit stays set, so the next pass starts right after this one.
+;;; (a modified)
+_ym_defer_late:
+        call    ym2610_flush_deferred
+        xor     a
+        ld      (state_ym_defer_on), a
         ret
 
 ;;; queue one write: a = port (0: A, 1: B), b = register, c = value
