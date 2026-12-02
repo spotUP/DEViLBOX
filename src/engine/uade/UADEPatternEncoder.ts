@@ -355,6 +355,8 @@ export interface UADEVariablePatternLayout {
   holds?: Array<{ pattern: number; channel: number; row: number; span: number; at: number; standalone: boolean; transpose: number; soundTranspose: number }>;
   /** Semitones the player adds to the typed grid note at (pattern,row,channel) (docs/FORMAT_TYPED_NOTE_GRID.md). */
   playTranspose?: (pattern: number, row: number, channel: number) => number;
+  /** Instrument numbers the player adds to the typed grid instrument at (pattern,row,channel) (PumaTracker order instrTranspose). */
+  playInstrumentTranspose?: (pattern: number, row: number, channel: number) => number;
   stream?: { dataStart: number; pointersAt: number; count: number };
   /** Ben Daglish: the u16 track offset table (`base` + entry = a track's file offset), so a grown track can be moved to the file end and repointed. */
   trackTable?: { pointersAt: number; base: number };

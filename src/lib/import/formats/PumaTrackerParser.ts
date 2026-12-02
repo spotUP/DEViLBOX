@@ -521,11 +521,9 @@ export async function parsePumaTrackerFile(
         }
 
         // ── Instrument ──────────────────────────────────────────────────
-        // bits 4-0 of instrEffect, adjusted by instrTranspose, wrapped to 0-31
-        const rawInstr = p.instrEffect & 0x1F;
-        if (rawInstr !== 0) {
-          cell.instrument = ((rawInstr + chnInfo.instrTranspose) & 0x1F);
-        }
+        // The typed instrument (bits 4-0 of instrEffect); the order's instrTranspose is added by the player and reported by
+        // the layout's playInstrumentTranspose, never baked in the cell.
+        cell.instrument = p.instrEffect & 0x1F;
 
         // ── Effects ─────────────────────────────────────────────────────
         // bits 7-5 of instrEffect: 0=none, 1=volume, 2=portaDown, 3=portaUp
@@ -688,6 +686,9 @@ export async function parsePumaTrackerFile(
     // The order's note transpose in semitones (noteTranspose is stored doubled); never applied to the grid.
     playTranspose: (pattern: number, _row: number, channel: number): number =>
       Math.trunc((orders[patternOrder[pattern]]?.channels[channel]?.noteTranspose ?? 0) / 2),
+    // The order's instrument transpose (player: (typed + instrTranspose) & 0x1F on a non-zero instrument); never in the grid.
+    playInstrumentTranspose: (pattern: number, _row: number, channel: number): number =>
+      orders[patternOrder[pattern]]?.channels[channel]?.instrTranspose ?? 0,
   };
 
   return {

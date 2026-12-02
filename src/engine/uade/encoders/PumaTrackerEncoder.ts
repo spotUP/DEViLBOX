@@ -5,7 +5,7 @@
  *   [noteX2, instrEffect, param, runLen]
  *
  * - noteX2: note value × 2 (bit 0 must be 0). 0 = no note.
- * - instrEffect: high 5 bits = instrument (0-31), low 3 bits = effect type
+ * - instrEffect: bits 4-0 = instrument (0-31), bits 7-5 = effect type (parser: instrEffect & 0x1F, instrEffect >> 5)
  * - param: effect parameter
  * - runLen: number of consecutive rows with identical data (1-64)
  *
@@ -55,7 +55,7 @@ function cellToEntry(cell: TrackerCell): PumaEntry {
   const noteX2 = xmNoteToPuma(cell.note);
   const [eff, param] = xmEffectToPuma(cell.effTyp, cell.eff);
   const instr = (cell.instrument & 0x1F);
-  const instrEffect = (instr << 3) | (eff & 0x07);
+  const instrEffect = ((eff & 0x07) << 5) | instr;
   return { noteX2, instrEffect, param };
 }
 

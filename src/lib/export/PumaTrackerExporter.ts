@@ -55,7 +55,7 @@ function encodeCell(cell: TrackerCell): RawRow {
     if (row.noteX2 > 254) row.noteX2 = 254; // max even byte
   }
 
-  // Instrument: bits 4-0 (1-31), with 0 transpose
+  // Instrument: bits 4-0 (1-31), the typed instrument (the order instrTranspose is written separately)
   const instr = (cell.instrument ?? 0) & 0x1F;
 
   // Effect: decode from XM effTyp/eff back to PumaTracker format
@@ -206,25 +206,22 @@ function extractOriginalData(originalData: ArrayBuffer): {
  */
 /**
  * The module with each edited grid cell stored in its track's RLE entries, field by field against the stored bytes: the grid
- * note is the typed stored note (the order's note transpose stays in the order list), the grid instrument the stored one plus the order's instrument
- * transpose (PumaTrackerParser), the effect a Cxx / 2xx / 1xx from the stored type + param. A field whose grid value already
+ * note is the typed stored note (the order's note transpose stays in the order list), the grid instrument the typed stored one (the
+ * order's instrument transpose stays in the order list), the effect a Cxx / 2xx / 1xx from the stored type + param. A field whose grid value already
  * equals what the stored bytes decode to is left as stored (so the parser's auto-portamento and the order-borne speed survive).
  * Shortcut: clearing an explicit portamento does not stop the parser's auto-portamento on the rows after it; upgrade by also
  * editing the following rows. Never null today; kept for the caller's fallback.
  */
-interface PumaEdit { cell: TrackerCell; it: number }
+interface PumaEdit { cell: TrackerCell }
 
-function editRow(stored: readonly [number, number, number], { cell, it }: PumaEdit): [number, number, number] {
+function editRow(stored: readonly [number, number, number], { cell }: PumaEdit): [number, number, number] {
   let [nx, ie, param] = stored;
   const note = cell.note ?? 0;
   const nn = note < 1 || note > 96 ? 0 : 2 * (note - 12);
   if (nn >= 0 && nn <= 0xFE && !(nn & 1)) nx = nn;
   const g = cell.instrument ?? 0;
   const si = ie & 0x1F;
-  if (g <= 31 && g !== (si ? (si + it) & 0x1F : 0)) {
-    const s = g === 0 ? 0 : (g - it) & 0x1F;
-    if (g === 0 || s !== 0) ie = (ie & 0xE0) | s;
-  }
+  if (g <= 31 && g !== si) ie = (ie & 0xE0) | g;
   const type = (ie >> 5) & 7;
   const cur: [number, number] = type === 1 ? [0x0C, Math.min(param, 64)] : type === 2 && param ? [0x02, param] : type === 3 && param ? [0x01, param] : [0, 0];
   const et = cell.effTyp ?? 0, ev = cell.eff ?? 0;
@@ -241,12 +238,10 @@ function patchPumaNotes(source: ArrayBuffer, layout: UADEVariablePatternLayout, 
   for (const { pattern, row, channel, cell } of editedCells(patterns)) {
     const fp = layout.trackMap[pattern]?.[channel];
     // The parser shares one grid pattern between order entries with equal bytes; its first position is one of them.
-    const ord = songPositions.indexOf(pattern);
-    if (fp == null || fp < 0 || ord < 0) continue;
-    const o = HEADER_SIZE + ord * ORDER_ENTRY_SIZE + channel * 3;
+    if (fp == null || fp < 0 || !songPositions.includes(pattern)) continue;
     let rows = edits.get(fp);
     if (!rows) edits.set(fp, (rows = new Map()));
-    rows.set(row, { cell, it: (buf[o + 1] << 24) >> 24 });
+    rows.set(row, { cell });
   }
   // A group's run length is its duration (the player applies an effect once per group), so an edited row inside a group splits
   // it into before / edited row / after groups whose run lengths sum to the original; a group with no edit is copied verbatim.
@@ -324,6 +319,7 @@ export function exportPumaTrackerFile(song: TrackerSong): Uint8Array {
   // Order list entries
   const orderEntries: Array<{
     patternIndices: number[];
+    instrTransposes: number[];
     noteTransposes: number[];
     speed: number;
   }> = [];
@@ -374,7 +370,9 @@ export function exportPumaTrackerFile(song: TrackerSong): Uint8Array {
 
     // Keep the loaded order note transposes (stored doubled); 0 for a song with no loaded layout.
     const noteTransposes = [0, 1, 2, 3].map((ch) => ((song.uadeVariableLayout?.playTranspose?.(patIdx, 0, ch) ?? 0) * 2) & 0xFF);
-    orderEntries.push({ patternIndices, noteTransposes, speed });
+    // Keep the loaded order instrument transposes; the cells hold the typed instrument.
+    const instrTransposes = [0, 1, 2, 3].map((ch) => (song.uadeVariableLayout?.playInstrumentTranspose?.(patIdx, 0, ch) ?? 0) & 0xFF);
+    orderEntries.push({ patternIndices, instrTransposes, noteTransposes, speed });
   }
 
   const numPatterns = rawPatterns.length;
@@ -447,7 +445,7 @@ export function exportPumaTrackerFile(song: TrackerSong): Uint8Array {
     const entry = orderEntries[ord];
     for (let ch = 0; ch < 4; ch++) {
       buf[pos++] = entry.patternIndices[ch]; // pattern index
-      buf[pos++] = 0; // instrTranspose = 0 (already applied in cell data)
+      buf[pos++] = entry.instrTransposes[ch]; // the cells hold the typed instrument; the loaded transpose stays in the order
       buf[pos++] = entry.noteTransposes[ch]; // the cells hold the typed note; the loaded transpose stays in the order
     }
     buf[pos++] = entry.speed;

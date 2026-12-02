@@ -6,6 +6,8 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
 import { parsePumaTrackerFile } from '../PumaTrackerParser';
 import { exportPumaTrackerFile } from '@/lib/export/PumaTrackerExporter';
+import { setGridBaseline, baselineOf } from '@/lib/song/gridBaseline';
+import { pumaTrackerEncoder } from '@/engine/uade/encoders/PumaTrackerEncoder';
 
 function ab(f: string): ArrayBuffer { const b = readFileSync(f); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer; }
 
@@ -45,6 +47,55 @@ describe('PumaTracker grid shows the typed note, not the transposed pitch', () =
       else expect(entry(ord), `order ${ord} shares pattern ${p}`).toBe(at);
     });
     expect(new Set(byPattern.values()).size, 'equal entries map to one pattern').toBe(byPattern.size);
+  });
+
+  // Neither corpus song sets an order instrTranspose, so order 0 of st-castle gets one (+3 on every channel).
+  it(`${F}: the grid shows the typed instrument; the order instrument transpose stays in the order list`, async () => {
+    const raw = new Uint8Array(ab(F));
+    const plain = await parsePumaTrackerFile(ab(F), F);
+    for (let ch = 0; ch < 4; ch++) raw[80 + ch * 3 + 1] = 3;
+    const buf = raw.buffer.slice(0) as ArrayBuffer;
+    const song = await parsePumaTrackerFile(buf, F);
+    const p = song.songPositions[0];
+    const layout = song.uadeVariableLayout!;
+    let typed = 0;
+    for (let ch = 0; ch < 4; ch++) {
+      expect(layout.playInstrumentTranspose!(p, 0, ch)).toBe(3);
+      song.patterns[p].channels[ch].rows.forEach((c, row) => {
+        expect(c.instrument, `ch ${ch} row ${row}`).toBe(plain.patterns[plain.songPositions[0]].channels[ch].rows[row].instrument);
+        if (c.instrument) typed++;
+      });
+    }
+    expect(typed, 'order 0 must carry instruments').toBeGreaterThan(0);
+    // Unedited: byte-exact, transpose bytes included.
+    expect(Buffer.from(exportPumaTrackerFile(song)).equals(Buffer.from(raw))).toBe(true);
+    // Rebuild path (a layout id the byte patcher does not accept) keeps the instrument transposes and typed instruments.
+    const rebuilt = exportPumaTrackerFile({ ...song, uadeVariableLayout: { ...layout, formatId: 'rebuild' } } as never);
+    const again = await parsePumaTrackerFile(rebuilt.buffer.slice(rebuilt.byteOffset, rebuilt.byteOffset + rebuilt.byteLength) as ArrayBuffer, F);
+    const q = again.songPositions[0];
+    for (let ch = 0; ch < 4; ch++) {
+      expect(again.uadeVariableLayout!.playInstrumentTranspose!(q, 0, ch)).toBe(3);
+      expect(again.patterns[q].channels[ch].rows.map((c) => c.instrument)).toEqual(song.patterns[p].channels[ch].rows.map((c) => c.instrument));
+    }
+    // An instrument edit stores the typed number, not typed minus the transpose. The byte patcher sees only cells that differ
+    // from the load baseline, which applySong takes in the app.
+    setGridBaseline(baselineOf(song.patterns));
+    const ch = [0, 1, 2, 3].find((c) => song.patterns[p].channels[c].rows[0].instrument)!;
+    expect(ch, 'order 0 row 0 must carry an instrument').toBeDefined();
+    const want = song.patterns[p].channels[ch].rows[0].instrument === 1 ? 2 : 1;
+    song.patterns[p].channels[ch].rows[0] = { ...song.patterns[p].channels[ch].rows[0], instrument: want };
+    const edited = exportPumaTrackerFile(song);
+    const back = await parsePumaTrackerFile(edited.buffer.slice(edited.byteOffset, edited.byteOffset + edited.byteLength) as ArrayBuffer, F);
+    expect(back.patterns[back.songPositions[0]].channels[ch].rows[0].instrument).toBe(want);
+    expect(back.uadeVariableLayout!.playInstrumentTranspose!(back.songPositions[0], 0, ch)).toBe(3);
+    setGridBaseline(null);
+  });
+
+  it('the chip-RAM encoder packs an edited row as the parser reads it: instrument bits 4-0, effect bits 7-5', () => {
+    const bytes = pumaTrackerEncoder.encodePattern([{ note: 0, instrument: 5, volume: 0, effTyp: 0x0C, eff: 40, effTyp2: 0, eff2: 0 }] as never, 0);
+    expect(bytes[1] & 0x1F).toBe(5);
+    expect(bytes[1] >> 5).toBe(1);
+    expect(bytes[2]).toBe(40);
   });
 
   const DIR = 'public/data/songs/pumatracker';

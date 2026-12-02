@@ -37,8 +37,8 @@ Known gaps (2026-12-02): PreTracker shares one grid pattern between positions wi
 played under different transposes still shows in several patterns (save writes the track bytes, last edit wins).
 PumaTracker shares one grid pattern between order entries with equal bytes (same tracks, transposes and speed, the
 digmug.c dm_grid rule); entries that play the same tracks under different transposes still get their own pattern,
-because `playTranspose(pattern, row, channel)` cannot tell positions apart. The PumaTracker instrument transpose stays
-in the instrument column.
+because `playTranspose(pattern, row, channel)` cannot tell positions apart. The PumaTracker order instrument transpose
+is play-time too: the cell holds the typed instrument and the layout reports the transpose via `playInstrumentTranspose`.
 
 Symptoms of the mistake:
 - The grid shows a different note from the native editor for the same file.
