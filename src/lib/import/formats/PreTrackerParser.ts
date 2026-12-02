@@ -39,7 +39,8 @@ function readNullString(v: DataView, off: number, maxLen: number): string {
 
 /**
  * PreTracker note values: 0 = none, 1 = C-1, 2 = C#1, ..., 12 = B-1,
- * 13 = C-2, ..., 60 = B-5; 61 (0x3D, NOTE_OFF_PITCH in pretracker.c) = note off.
+ * 13 = C-2, ..., 60 = B-5; 61 (0x3D, NOTE_OFF_PITCH in pretracker.c) = note off;
+ * 62/63 are played as pitches by pretracker.c (6-bit field), so they map like any other note.
  * XM notes: 1 = C-0, 13 = C-1, 25 = C-2, etc.
  * PreTracker note N maps to XM note N + 12; note off maps to XM note off (97).
  */

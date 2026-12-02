@@ -25,7 +25,10 @@ export function encodePreTrackerCell(
   cell: { note: number; instrument: number; effTyp: number; eff: number },
 ): [pitchCtrl: number, instEffect: number, effectData: number] {
   // The cell holds the typed note; the order transpose (prtTransposeMap) stays in the order list.
-  const prtNote = cell.note === 97 ? PRT_NOTE_OFF : cell.note > 0 ? Math.min(60, Math.max(0, cell.note - 12)) : 0;
+  // Stored pitch is 6 bits; pretracker.c plays every value except 0 and 0x3D (note off) as a pitch,
+  // so 62/63 are legal. XM 73 would encode as 0x3D and turn into a note off: keep it at 60.
+  const pitch = cell.note > 0 ? Math.min(63, Math.max(0, cell.note - 12)) : 0;
+  const prtNote = cell.note === 97 ? PRT_NOTE_OFF : pitch === PRT_NOTE_OFF ? 60 : pitch;
   const inst = cell.instrument & 0x1F;
   const arpFlag = cell.effTyp === 0 && cell.eff !== 0 ? 0x40 : 0;
   return [

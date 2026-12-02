@@ -33,3 +33,14 @@ describe('PreTracker grid shows the typed note, not the transposed pitch', () =>
     expect(transposed, 'fixture must carry a non-zero position transpose on a note').toBeGreaterThan(0);
   });
 });
+
+describe('PreTracker stored pitches 62/63', () => {
+  it('62 and 63 are pitches in pretracker.c (only 0 and 0x3D are special) and encode back; XM 73 never becomes note off', () => {
+    const cell = (note: number) => ({ note, instrument: 1, effTyp: 0, eff: 0 });
+    expect(encodePreTrackerCell(cell(74))[0] & 0x3F).toBe(62);
+    expect(encodePreTrackerCell(cell(75))[0] & 0x3F).toBe(63);
+    expect(encodePreTrackerCell(cell(96))[0] & 0x3F).toBe(63);
+    expect(encodePreTrackerCell(cell(73))[0] & 0x3F).toBe(60);
+    expect(encodePreTrackerCell(cell(97))[0] & 0x3F).toBe(PRT_NOTE_OFF);
+  });
+});

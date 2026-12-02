@@ -225,7 +225,9 @@ export function parseDeltaMusic2File(bytes: Uint8Array, filename: string): Track
       });
       off += 2;
     }
-    tracks.push({ loopPosition: trackLoops[i], entries });
+    // The file stores the loop as a byte offset into the track (2 bytes per entry;
+    // the replayer adds 2 per entry and resets track_pos to it), not an entry index.
+    tracks.push({ loopPosition: trackLoops[i] >> 1, entries });
   }
 
   // ── Block data ────────────────────────────────────────────────────────

@@ -493,9 +493,12 @@ export async function exportDeltaMusic2(
   }
 
   // Track header at 0xFCA: 4 × [loopPos u16, trackByteLen u16]
+  // Rebuilt tracks are the song positions unrolled, so every channel loops to the restart
+  // position; the file stores it in bytes (2 per entry, deltamusic2.c next_block).
+  const loopEntry = Math.min(Math.max(0, song.restartPosition ?? 0), Math.max(0, songLen - 1));
   for (let ch = 0; ch < 4; ch++) {
     const entryCount = trackEntries[ch].length;
-    writeU16BE(view, TRACK_HEADER_OFFSET + ch * 4, 0); // loopPosition = 0
+    writeU16BE(view, TRACK_HEADER_OFFSET + ch * 4, loopEntry * 2);
     writeU16BE(view, TRACK_HEADER_OFFSET + ch * 4 + 2, entryCount * 2); // byte length
   }
 
