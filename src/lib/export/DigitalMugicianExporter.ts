@@ -259,13 +259,18 @@ export async function exportDigitalMugician(
   // Map: (trackerPatternIdx, channel) -> DM pattern pool index
   const channelPatternMap: number[][] = [];
 
+  // digmug.c keeps the Pattern Length effect (byte 67 = DM_EFFECT_PATTERN_LENGTH + 62) as player state across
+  // positions and starts at 64, so once any pattern is short every pattern states its own length.
+  const writePatternLength = song.patterns.some((pat) => pat.length < 64);
+
   for (let p = 0; p < song.patterns.length; p++) {
     const pat = song.patterns[p];
-    const channelIndices: number[] = [];
+    const blocks: Uint8Array[] = [];
 
     for (let ch = 0; ch < numChannels; ch++) {
       const rows = pat.channels[ch]?.rows ?? [];
       const block = new Uint8Array(64 * 4);
+      blocks.push(block);
 
       for (let row = 0; row < 64; row++) {
         const cell = rows[row];
@@ -279,7 +284,26 @@ export async function exportDigitalMugician(
         const encoded = encodeDMCell(xmNote, sampleIdx, effTyp, eff);
         block.set(encoded, row * 4);
       }
+    }
 
+    if (writePatternLength) {
+      const len = Math.max(1, Math.min(64, pat.length));
+      // digmug.c only latches a row's effect when the row has a note, so it goes in the first note cell
+      // without an effect before the cut.
+      let placed = false;
+      for (let row = 0; row < len && !placed; row++) {
+        for (let ch = 0; ch < numChannels && !placed; ch++) {
+          if (blocks[ch][row * 4] === 0 || blocks[ch][row * 4 + 2] !== 64) continue;
+          blocks[ch][row * 4 + 2] = 67;
+          blocks[ch][row * 4 + 3] = len;
+          placed = true;
+        }
+      }
+      if (!placed) warnings.push(`Pattern ${p}: no note without an effect to carry its ${len}-row length; it keeps the previous length.`);
+    }
+
+    const channelIndices: number[] = [];
+    for (const block of blocks) {
       // Deduplicate
       const hashKey = Array.from(block).join(',');
       let poolIdx = patternHash.get(hashKey);

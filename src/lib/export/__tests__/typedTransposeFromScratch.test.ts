@@ -118,6 +118,23 @@ describe('from-scratch export keeps the note transposes', () => {
     expect(transposes(again)).toEqual(before);
   });
 
+  // digmug.c ends a pattern at the Pattern Length effect (byte 67); without it every pattern reloads as 64 rows.
+  it('Digital Mugician believe.dmu with short patterns keeps each row count', async () => {
+    const song = await parseDigitalMugicianFile(abOf('public/data/songs/digital-mugician/believe.dmu'), 'believe.dmu');
+    song.patterns.forEach((pat, i) => {
+      pat.length = [16, 32, 48, 64][i % 4];
+      for (const ch of pat.channels) ch.rows = ch.rows.slice(0, pat.length);
+    });
+    const lengths = (s: TrackerSong) => s.songPositions.map((p) => s.patterns[p].length);
+    const before = lengths(song);
+    expect(before.some((n) => n < 64)).toBe(true);
+    delete song.digMugFileData;
+    const out = new Uint8Array(await (await exportDigitalMugician(song)).data.arrayBuffer());
+    const again = await parseDigitalMugicianFile(abOf2(out), 'x.dmu');
+    expect(again.songPositions.length).toBe(song.songPositions.length);
+    expect(lengths(again)).toEqual(before);
+  });
+
   // Formats whose from-scratch writer used to store every position transpose as 0 (shared fix: positionNoteTranspose).
   const parse: Record<string, (b: Uint8Array, name: string) => Promise<TrackerSong>> = {
     soundMon: (b, n) => parseSoundMonFile(abOf2(b), n),
