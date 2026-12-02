@@ -51,6 +51,13 @@ describe('Rob Hubbard: a note on a blank row', { timeout: 60000 }, () => {
     expect(back.patterns[at.p].channels[at.ch].rows[at.row].note).toBe(at.note);
   });
 
+  it('warns when a pattern length changed, naming the pattern', () => {
+    const edited = structuredClone(grid.patterns);
+    edited[0].length = grid.patterns[0].length - 1;
+    const r = applyRhGridEdits(bytes, edited);
+    expect(r.warnings.some((w) => w.startsWith('pattern 0: length changed'))).toBe(true);
+  });
+
   it('plays: the rebuilt module runs in the original player and a note starts where the edit put it', async () => {
     const at = blankInsideNote()!;
     const edited = structuredClone(grid.patterns);

@@ -144,6 +144,7 @@ export function applyRhGridEdits(source: Uint8Array, edited: Pattern[], subsong 
   for (let p = 0; p < edited.length; p++) {
     const bp = grid.patterns[p];
     if (!bp) { warnings.push(`pattern ${p} is past the end of the module's song; not written`); continue; }
+    if (edited[p].length !== bp.length) warnings.push(`pattern ${p}: length changed from ${bp.length} to ${edited[p].length} rows; Rob Hubbard command streams have no pattern length, so the change is not written`);
     for (let ch = 0; ch < bp.channels.length; ch++) {
       const eRows = edited[p].channels[ch]?.rows;
       if (!eRows) continue;
