@@ -2310,23 +2310,11 @@ mds_fm_update_ins
 	swap	chnid
 
 ;----------------------------------------------------------------------
-; channel mute
+; channel mute - DEViLBOX: removed (was 4 TL=$7f writes, ~45 us per voice
+; load). mds_fm_update_vol rewrites TL right after the load, and Furnace
+; loads a voice without muting. The first load write below burns 56 cycles
+; first, so the YM busy spacing after the key-off write still holds.
 ;----------------------------------------------------------------------
-; optimization: rather than checking the busy flag we could just wait
-; the mandated number of cycles between writes = 83 according to YM2608
-; manual
-	move.b	#$40,d0							;tl=max
-	add.b	d1,d0
-	moveq	#3,d2							;op count
-	bra.s	@notbusy
-@nextop										; burn 83-14 = 69
-	bsr.s	@burn56							;     56 : 56
-@notbusy:
-	move.b	d0,0(zram,chnid)				;     14 : 70
-	move.b	#$7f,1(zram,chnid)				;        : 18
-	addq.b	#4,d0							;  10/14 : 18 (14)
-	dbra	d2,@nextop						;  10/14 : 32
-
 ;----------------------------------------------------------------------
 ; load inst data
 ;----------------------------------------------------------------------

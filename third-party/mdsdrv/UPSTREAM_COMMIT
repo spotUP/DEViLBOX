@@ -7,3 +7,7 @@ DEViLBOX patches (lines marked "; DEViLBOX:" in src/):
 - 2026-11-26 mdsdrv.68k mds_pcm_key_on: bclr nf_slur before the nf_key_off test. Upstream returned on a slurred note (nf_key_off
   clear) before the andi that clears nf_slur, so one E0 on a PCM track turned every later note into a tie (no mailbox start;
   Plok_Beach PCM1/PCM2 o1 r0, 6.72 s). FM tracks clear nf_slur on their own key-on path (@note_key_on).
+- 2026-12-02 mdsdrv.68k mds_fm_update_ins: channel mute removed (4 TL=$7f writes before every voice load, ~45 us CPU each load,
+  holding the Z80 bus and delaying later tracks' key-ons in the same tick). mds_fm_update_vol rewrites TL right after the load,
+  key-off already ran in mds_fm0_update, and Furnace (genesis.cpp) loads a voice without muting. The load loop burns 56 cycles
+  before its first write, so YM busy spacing after the key-off write holds (MD-PROF).

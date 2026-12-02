@@ -1098,6 +1098,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
         if (op === 1 && nv > NO_NOTE) op1Ins.add(ins);
         else if (op > 1 && nv > NO_NOTE && !op1Ins.has(ins)) lossy.add('extended channel 3: OP2-OP4 instrument other than OP1\'s (FM3 plays OP1\'s voice)');
         const cmds: number[] = [];
+        const opEd: number[] = []; // cmds index of each 19xx/16xy ED register write: dropped when this row loads the voice
         let pChanged = false, nChanged = false, vChanged = false, dacOff = false, rowOff = -1;
         // Furnace commits the instrument's operators at a note-on after an instrument change, before the row's post effects (12xx-16xy).
         if (kind === 'fm' && nv > NO_NOTE && nv < 253 && ins !== curIns) { tlOv.fill(-1); mulOv.fill(-1); arOv = -1; }
@@ -1120,7 +1121,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
           // 19xx: attack rate xx of all operators (genesis.cpp DIV_CMD_FM_AR, value -1), RS kept. Travels in the voice like 16xy.
           if (e.type === 0x19 && kind === 'fm' && !op) {
             arOv = e.value & 31;
-            if (kvsIns >= 0 && !isDac(ins)) for (let r = 0; r < 4; r++) cmds.push(0xed, 0x50 + 4 * r, (items[insRef(kind, kvsIns).ins][4 + r] & 0xc0) | arOv);
+            if (kvsIns >= 0 && !isDac(ins)) for (let r = 0; r < 4; r++) opEd.push(cmds.length), cmds.push(0xed, 0x50 + 4 * r, (items[insRef(kind, kvsIns).ins][4 + r] & 0xc0) | arOv);
             continue;
           }
           // 12xx-15xx: operator TL xx (DIV_CMD_FM_TL); 16xy: operator x (1..4, else ignored) multiplier y (DIV_CMD_FM_MULT), DT kept.
@@ -1129,7 +1130,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
             if (o < 0 || o > 3) continue;
             if (op) { lossy.add('12xx-16xy on an extended channel 3 operator'); continue; }
             const r = FM_ORDER[o], live = kvsIns >= 0 && !isDac(ins);
-            if (e.type === 0x16) { mulOv[r] = e.value & 15; if (live) cmds.push(0xed, 0x30 + 4 * r, (items[insRef(kind, kvsIns).ins][r] & 0xf0) | mulOv[r]); }
+            if (e.type === 0x16) { mulOv[r] = e.value & 15; if (live) opEd.push(cmds.length), cmds.push(0xed, 0x30 + 4 * r, (items[insRef(kind, kvsIns).ins][r] & 0xf0) | mulOv[r]); }
             else { tlOv[r] = e.value & 127; if (live) cmds.push(...kvsCmd(outV, false, r)); }
             continue;
           }
@@ -1251,7 +1252,12 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
         // every channel, and a loop back into this chunk replays it on a release tail (FM4 newer_song_lol o2 r2, 10.83 s and 96.0 s).
         if (!isNote && vChanged) { cmds.push(...(vDepth ? vibCmd(tick + delay) : sounding && (prate || poff) ? pslideCmd() : [0xe8, insRef(kind, ins).peg + 1])); pegDirty = true; }
         const hitPh = isNote && kind !== 'fm' && fpt === 1 ? phaseOf(tick + delay) : undefined;
-        if (isNote && !dac && (ins !== curIns || (hitPh && insRef(kind, ins, hitPh).ins !== insRef(kind, ins, envPh).ins))) { curIns = ins; envPh = hitPh; cmds.unshift(...insCmd()); }
+        if (isNote && !dac && (ins !== curIns || (hitPh && insRef(kind, ins, hitPh).ins !== insRef(kind, ins, envPh).ins))) {
+          // The E1 voice carries the 19xx/16xy overrides and loads $30-$9C later in the frame (nf_ins), over these ED writes:
+          // each one is a ~40 us driver write that only delays the key-ons after it (MD-PROF).
+          for (const k of opEd.reverse()) cmds.splice(k, 3);
+          curIns = ins; envPh = hitPh; cmds.unshift(...insCmd());
+        }
         if (isNote || isOff || cmds.length || i === 0) {
           if (tok.length) emit(tok.pop()!);
           if (isNote) {
