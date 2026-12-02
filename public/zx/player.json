@@ -1,8 +1,8 @@
 {
  "loadAddress": 32768,
  "entry": 32768,
- "size": 2167,
- "bankTableOffset": 2159,
+ "size": 2183,
+ "bankTableOffset": 2175,
  "maxBanks": 8,
  "dataAddress": 49152,
  "bankSize": 16384,
@@ -21,8 +21,8 @@
  "barStatic": 33981,
  "updateBars": 33220,
  "vars": 48896,
- "songTableOffset": 2111,
- "songCountOffset": 2110,
+ "songTableOffset": 2127,
+ "songCountOffset": 2126,
  "maxSongs": 16,
  "statusTextOffset": 588
 }

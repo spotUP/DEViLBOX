@@ -1,9 +1,9 @@
 {
  "loadAddress": 32768,
  "entry": 32768,
- "size": 2538,
- "dataOffset": 2538,
- "maxDrumBytes": 13846,
+ "size": 2554,
+ "dataOffset": 2554,
+ "maxDrumBytes": 13830,
  "dataAddress": 49152,
  "bankSize": 16384,
  "usableBanks": [
