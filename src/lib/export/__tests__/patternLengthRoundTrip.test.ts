@@ -30,6 +30,8 @@ import { parseXMFFile } from '@/lib/import/formats/XMFParser';
 import { exportXMF } from '@/lib/export/XMFExporter';
 import { parseIMSFile } from '@/lib/import/formats/IMSParser';
 import { exportIMS } from '@/lib/export/IMSExporter';
+import { parseSidMon2File } from '@/lib/import/formats/SidMon2Parser';
+import { exportSidMon2File } from '@/lib/export/SidMon2Exporter';
 import { baselineOf, setGridBaseline } from '@/lib/song/gridBaseline';
 
 const bytesOf = (p: string) => new Uint8Array(readFileSync(p));
@@ -85,6 +87,17 @@ describe('shortened pattern survives export + reload', () => {
     want[p] = 24;
     const out = await exportSongToMOD(song);
     const again = await parseMODFile(await out.blob.arrayBuffer(), 'x.mod');
+    expect(again.patterns.map((pat) => pat.length)).toEqual(want);
+  });
+
+  it('SidMon II bruno_time.sid2 (a resized pattern is built from the song, its length on row 0)', async () => {
+    const song = await parseSidMon2File(abOf(bytesOf('public/data/songs/sidmon-2/bruno_time.sid2')), 'bruno_time.sid2');
+    setGridBaseline(baselineOf(song.patterns));
+    const p = song.songPositions[0];
+    const want = song.patterns.map((pat) => pat.length);
+    shorten(song, p, 32);
+    want[p] = 32;
+    const again = await parseSidMon2File(await exportSidMon2File(song), 'x.sid2');
     expect(again.patterns.map((pat) => pat.length)).toEqual(want);
   });
 

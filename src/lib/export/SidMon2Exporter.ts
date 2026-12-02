@@ -11,7 +11,7 @@
 
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { Sd2Engine } from '@/engine/sidmon2/Sd2Engine';
-import { editedCells } from '@/lib/song/gridBaseline';
+import { editedCells, getGridBaseline } from '@/lib/song/gridBaseline';
 import { buildSidMon2File } from './SidMon2Writer';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
 
@@ -109,7 +109,10 @@ export async function exportSidMon2File(song: TrackerSong): Promise<ArrayBuffer>
     if (data && data.byteLength > 0) module = data;
   }
   module ??= song.sd2FileData ?? null;
-  // No module to patch (a New Song): the file is built from the song.
-  if (!module) return buildSidMon2File(song).data;
+  // No module to patch (a New Song), or a pattern whose row count changed (the note patch keeps the module's lengths):
+  // the file is built from the song, which writes each pattern's length on its row 0 (SidMon2Writer).
+  const base = getGridBaseline();
+  const resized = !!base && song.patterns.some((p, i) => base[i] !== undefined && base[i].length !== p.channels.length * p.length);
+  if (!module || resized) return buildSidMon2File(song).data;
   return writeSidMon2NoteEdits(song, module).data;
 }
