@@ -14,6 +14,7 @@ import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { TrackerCell } from '@/types';
 import { pcm8ToWAV } from '@/lib/import/formats/AmigaUtils';
 import { wavFrames } from './STXExporter';
+import { withPatternBreaks } from '@/lib/formats/patternBreakLength';
 
 export interface ULTExportResult {
   data: Uint8Array;
@@ -105,6 +106,8 @@ function packBlock(rows: number[][]): number[] {
   return out;
 }
 
+const EMPTY: TrackerCell = { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
+
 const same = (a: TrackerCell | undefined, b: TrackerCell | undefined): boolean =>
   !!a && !!b && (a.note ?? 0) === (b.note ?? 0) && (a.instrument ?? 0) === (b.instrument ?? 0)
   && (a.effTyp ?? 0) === (b.effTyp ?? 0) && (a.eff ?? 0) === (b.eff ?? 0)
@@ -120,7 +123,10 @@ const putText = (b: Uint8Array, at: number, n: number, s: string, pad: number): 
   for (let i = 0; i < Math.min(n, s.length); i++) b[at + i] = s.charCodeAt(i) & 0x7F;
 };
 
-export async function exportULT(song: TrackerSong): Promise<ULTExportResult> {
+export async function exportULT(input: TrackerSong): Promise<ULTExportResult> {
+  const breakWarnings: string[] = [];
+  // A pattern shorter than 64 rows ends on a pattern break on its last row; ULTParser reads it back.
+  const song = withPatternBreaks(input, breakWarnings);
   const srcBuf = song.uadeEditableFileData;
   if (!srcBuf) throw new Error('UltraTracker export needs the module the song was loaded from');
   const src = new Uint8Array(srcBuf);
@@ -129,6 +135,7 @@ export async function exportULT(song: TrackerSong): Promise<ULTExportResult> {
   const warned = new Map<string, number>();
   const warn = (m: string): void => { warned.set(m, (warned.get(m) ?? 0) + 1); };
   let changed = false;
+  breakWarnings.forEach(warn);
 
   const version = src[14];
   let pos = 48 + src[47] * 32;
@@ -238,7 +245,8 @@ export async function exportULT(song: TrackerSong): Promise<ULTExportResult> {
   for (let ch = 0; ch < numChannels; ch++) {
     for (let pat = 0; pat < numPatterns; pat++) {
       const fp = ch * origPatterns + pat;
-      const rows = song.patterns[pat]?.channels[ch]?.rows ?? [];
+      // Rows past a shortened pattern's end are empty.
+      const rows = Array.from({ length: ROWS }, (_, r) => song.patterns[pat]?.channels[ch]?.rows[r] ?? EMPTY);
       const baseRows = pat < origPatterns ? layout?.blockRows?.[fp] : undefined;
       const raw = pat < origPatterns ? layout?.blockRawBytes?.[fp] : undefined;
       if (baseRows && raw && Array.from({ length: ROWS }, (_, r) => r).every((r) => same(rows[r], baseRows[r]))) { chunks.push(raw); continue; }

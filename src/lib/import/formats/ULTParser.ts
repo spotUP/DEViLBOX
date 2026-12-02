@@ -31,6 +31,7 @@ import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/type
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { ultEncoder } from '@/engine/uade/encoders/ULTEncoder';
 import { createSamplerInstrument } from './AmigaUtils';
+import { trimAtPatternBreaks } from '@/lib/formats/patternBreakLength';
 
 // ── Binary helpers (little-endian throughout) ────────────────────────────────
 
@@ -827,6 +828,9 @@ export async function parseULTFile(
     blockRows,
     blockRawBytes,
   };
+
+  // A pattern break (D00) followed by empty rows ends a shortened pattern; read it back as the pattern length.
+  trimAtPatternBreaks(patterns);
 
   // ── Assemble TrackerSong ───────────────────────────────────────────────────
 
