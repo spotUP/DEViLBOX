@@ -80,7 +80,7 @@ function decodeABKChannelPattern(
   view: DataView,
   absOffset: number,
   bufLen: number,
-): TrackerCell[] {
+): { rows: TrackerCell[]; rowCount: number } {
   const rows: TrackerCell[] = Array.from({ length: 64 }, (): TrackerCell => ({
     note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0,
   }));
@@ -220,7 +220,13 @@ function decodeABKChannelPattern(
     }
   }
 
-  return rows;
+  // The stream's own length: the rows its delays cover, plus a last row that holds content with no delay after it.
+  let rowCount = Math.min(rowPos, 64);
+  for (let r = 63; r >= rowCount; r--) {
+    const c = rows[r];
+    if (c.note || c.instrument || c.volume || c.effTyp || c.eff) { rowCount = r + 1; break; }
+  }
+  return { rows, rowCount };
 }
 
 // -- Format detection ---------------------------------------------------------
@@ -370,15 +376,19 @@ export async function parseAMOSMusicBankFile(
     const chanOffsetBase = pattBase + 2 + pIdx * 8;
     if (chanOffsetBase + 8 > buffer.byteLength) break;
 
+    // Each voice's stream ends on its own end marker; the grid pattern is as long as its longest voice.
+    let patternRows = 0;
     const channels: ChannelData[] = Array.from({ length: 4 }, (_, ch) => {
       const chanOff = u16(view, chanOffsetBase + ch * 2);
       const absOff  = pattBase + chanOff;
 
-      const rows = (absOff + 2 <= buffer.byteLength)
+      const decoded = (absOff + 2 <= buffer.byteLength)
         ? decodeABKChannelPattern(view, absOff, buffer.byteLength)
-        : Array.from({ length: 64 }, (): TrackerCell => ({
+        : { rows: Array.from({ length: 64 }, (): TrackerCell => ({
             note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0,
-          }));
+          })), rowCount: 64 };
+      patternRows = Math.max(patternRows, decoded.rowCount);
+      const rows = decoded.rows;
 
       return {
         id: `channel-${ch}`,
@@ -397,8 +407,8 @@ export async function parseAMOSMusicBankFile(
     patterns.push({
       id: `pattern-${pIdx}`,
       name: `Pattern ${pIdx}`,
-      length: 64,
-      channels,
+      length: patternRows || 64,
+      channels: channels.map((c) => ({ ...c, rows: c.rows.slice(0, patternRows || 64) })),
       importMetadata: {
         sourceFormat: 'AMOSMusicBank',
         sourceFile: filename,

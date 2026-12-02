@@ -120,10 +120,11 @@ function mapXMEffectToAMOS(effTyp: number, eff: number): { cmd: number; param: n
 }
 
 /**
- * Encode a 64-row TrackerCell array into an ABK command stream (array of uint16BE words).
+ * Encode a pattern's rows (its own length, at most 64) into an ABK command stream (array of uint16BE words).
+ * The stream ends with its delays, so a shortened pattern stays short.
  * This is the exact reverse of decodeABKChannelPattern().
  */
-function encodeABKChannelPattern(rows: TrackerCell[]): number[] {
+function encodeABKChannelPattern(rows: TrackerCell[], numRows: number): number[] {
   const words: number[] = [];
   let currentInst = 0;      // tracks the current instrument (1-based)
   let activePersistent: { cmd: number; param: number } | null = null;
@@ -137,7 +138,7 @@ function encodeABKChannelPattern(rows: TrackerCell[]): number[] {
     }
   }
 
-  for (let row = 0; row < 64; row++) {
+  for (let row = 0; row < numRows; row++) {
     const cell = rows[row] ?? { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
     const hasNote = cell.note > 0;
     const hasInst = cell.instrument > 0;
@@ -260,7 +261,7 @@ export function exportAMOSMusicBank(song: TrackerSong): ArrayBuffer {
     const channels: number[][] = [];
     for (let ch = 0; ch < 4; ch++) {
       const rows = pattern.channels[ch]?.rows ?? [];
-      channels.push(encodeABKChannelPattern(rows));
+      channels.push(encodeABKChannelPattern(rows, Math.max(1, Math.min(64, pattern.length))));
     }
     encodedPatterns.push(channels);
   }

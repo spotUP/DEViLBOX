@@ -1,0 +1,47 @@
+/**
+ * A pattern the user shortens in the editor comes back shortened after export + reload, in formats whose replayer
+ * supports shorter patterns: AMOS Music Bank (each voice stream ends on its end marker after its delays) and
+ * InStereo! 1.0 (effect A sets the track length; the player keeps it for later positions).
+ */
+import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import type { TrackerSong } from '@/engine/TrackerReplayer';
+import { parseInStereo1File } from '@/lib/import/formats/InStereo1Parser';
+import { exportInStereo1 } from '@/lib/export/InStereo1Exporter';
+import { parseAMOSMusicBankFile } from '@/lib/import/formats/AMOSMusicBankParser';
+import { exportAMOSMusicBank } from '@/lib/export/AMOSMusicBankExporter';
+
+const bytesOf = (p: string) => new Uint8Array(readFileSync(p));
+const abOf = (b: Uint8Array) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
+const lengths = (s: TrackerSong) => s.songPositions.map((p) => s.patterns[p].length);
+
+function shorten(song: TrackerSong, patIdx: number, rows: number): void {
+  const pat = song.patterns[patIdx];
+  pat.length = rows;
+  for (const c of pat.channels) c.rows = c.rows.slice(0, rows);
+}
+
+describe('shortened pattern survives export + reload', () => {
+  it('InStereo! 1.0 fantasi8.is (loaded bytes kept, then from scratch)', async () => {
+    for (const fromScratch of [false, true]) {
+      const song = parseInStereo1File(bytesOf('public/data/songs/instereo!/fantasi8.is'), 'fantasi8.is')!;
+      expect(song.songPositions.length).toBeGreaterThan(2);
+      const want = lengths(song);
+      shorten(song, song.songPositions[1], 10);
+      want[1] = 10;
+      if (fromScratch) { delete song.inStereo1FileData; delete song.uadeEditableFileData; delete song.nuadeFileData; }
+      const out = await exportInStereo1(song);
+      const again = parseInStereo1File(new Uint8Array(await out.data.arrayBuffer()), 'x.is')!;
+      expect(lengths(again)).toEqual(want);
+    }
+  });
+
+  it('AMOS Music Bank templates/amosMusicBank.abk', async () => {
+    const song = await parseAMOSMusicBankFile(abOf(bytesOf('public/templates/amosMusicBank.abk')), 'amosMusicBank.abk');
+    const want = song.patterns.map((p) => p.length);
+    shorten(song, 0, 24);
+    want[0] = 24;
+    const again = await parseAMOSMusicBankFile(exportAMOSMusicBank(song), 'x.abk');
+    expect(again.patterns.map((p) => p.length)).toEqual(want);
+  });
+});
