@@ -495,13 +495,25 @@ export function parseInStereo1File(bytes: Uint8Array, filename: string): Tracker
   const lastPos  = song.lastPosition;
 
   const trackerPatterns: Pattern[] = [];
+  // Effect A (set track length, arg <= 64) changes the player's rows_per_track from that row on, for this position and
+  // every later one (instereo1.c do_effects / get_next_row), so each position is as long as the player plays it.
+  let trackLen = rowsPerTrack;
 
   for (let posIdx = firstPos; posIdx <= lastPos; posIdx++) {
     if (posIdx >= positions.length) break;
     const posRow = positions[posIdx];
     const channelRows: TrackerCell[][] = [[], [], [], []];
+    let posRows = 0;
+    while (posRows < 256) {
+      for (let ch = 0; ch < 4; ch++) {
+        const line = trackLines[posRow[ch].startTrackRow + posRows];
+        if (line && line.effect === 0xA && line.effectArg <= 64) trackLen = line.effectArg;
+      }
+      posRows++;
+      if (posRows >= trackLen) break;
+    }
 
-    for (let row = 0; row < rowsPerTrack; row++) {
+    for (let row = 0; row < posRows; row++) {
       for (let ch = 0; ch < 4; ch++) {
         const pos = posRow[ch];
         const lineIdx = pos.startTrackRow + row;
@@ -540,7 +552,7 @@ export function parseInStereo1File(bytes: Uint8Array, filename: string): Tracker
     trackerPatterns.push({
       id: `pattern-${patIdx}`,
       name: `Position ${patIdx}`,
-      length: rowsPerTrack,
+      length: posRows,
       channels: channelRows.map((rows, ch) => ({
         id: `channel-${ch}`,
         name: `Channel ${ch + 1}`,

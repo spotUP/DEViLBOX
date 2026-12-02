@@ -226,9 +226,10 @@ export function writeEditsIntoInStereo1Module(
       });
       if (!own) {
         const at = lines.length / 4;
-        if (at + rows0 + 64 > 0xffff + 64) return null;
-        const run = new Uint8Array(rows0 * 4);
-        for (let r = 0; r < rows0; r++) {
+        if (at + Math.max(rows0, now.length) + 64 > 0xffff + 64) return null;
+        const runRows = Math.max(rows0, now.length);
+        const run = new Uint8Array(runRows * 4);
+        for (let r = 0; r < runRows; r++) {
           const line = entry.startTrackRow + r;
           if ((line + 1) * 4 <= lines.length) run.set(lines.subarray(line * 4, line * 4 + 4), r * 4);
         }
@@ -473,20 +474,24 @@ export async function exportInStereo1(song: TrackerSong): Promise<InStereo1Expor
   const positionEntries: IS10PosEntry[][] = [];
 
   const songLen = song.songPositions.length;
-  const rowsPerTrack = songLen > 0 && song.patterns.length > 0
-    ? (song.patterns[0]?.length ?? 64)
-    : 64;
+  // Each position plays its pattern's own length: the sub-song header holds the first one, and effect A (set track
+  // length, arg <= 64; instereo1.c keeps it for later positions too) switches it wherever a position's length differs.
+  const lengthOf = (posIdx: number) => Math.max(1, Math.min(255, song.patterns[song.songPositions[posIdx] ?? 0]?.length ?? 64));
+  const rowsPerTrack = songLen > 0 ? lengthOf(0) : 64;
+  let playLength = rowsPerTrack;
 
   for (let posIdx = 0; posIdx < songLen; posIdx++) {
     const patIdx = song.songPositions[posIdx] ?? 0;
     const pat = song.patterns[patIdx];
     const posRow: IS10PosEntry[] = [];
+    const posLength = lengthOf(posIdx);
+    const posStart = trackRowPool.length;
 
     for (let ch = 0; ch < NUM_CHANNELS; ch++) {
       const startTrackRow = trackRowPool.length;
       const channel = pat?.channels[ch];
 
-      for (let row = 0; row < rowsPerTrack; row++) {
+      for (let row = 0; row < posLength; row++) {
         const cell = channel?.rows[row];
         if (!cell || (cell.note === 0 && cell.instrument === 0 && cell.effTyp === 0)) {
           trackRowPool.push({ note: 0, instrument: 0, arpeggio: 0, effect: 0, effectArg: 0 });
@@ -503,6 +508,14 @@ export async function exportInStereo1(song: TrackerSong): Promise<InStereo1Expor
       const layout = song.uadePatternLayout;
       // The cells hold the typed note and instrument; the loaded position transposes stay in the position list.
       posRow.push({ startTrackRow, soundTranspose: layout?.playInstrumentTranspose?.(patIdx, 0, ch) ?? 0, noteTranspose: layout?.playTranspose?.(patIdx, 0, ch) ?? 0 });
+    }
+    if (posLength !== playLength) {
+      // Any row before the end works; the first line with no effect of its own takes the A command.
+      const free = posLength > 64 ? undefined
+        : Array.from({ length: posLength * NUM_CHANNELS }, (_, i) => posStart + (i % NUM_CHANNELS) * posLength + Math.floor(i / NUM_CHANNELS))
+          .find((i) => trackRowPool[i].effect === 0);
+      if (free === undefined) warnings.push(`Position ${posIdx}: no free effect slot for set track length ${posLength} (or longer than 64); it plays ${playLength} rows`);
+      else { trackRowPool[free].effect = 0xA; trackRowPool[free].effectArg = posLength; playLength = posLength; }
     }
     positionEntries.push(posRow);
   }
