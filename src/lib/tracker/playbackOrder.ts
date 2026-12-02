@@ -32,7 +32,9 @@ export function computeEffectiveSongOrder(
   // An empty order would make every position unresolvable — fall back to a
   // single entry so position 0 always maps to a real pattern.
   const songPositions = patternOrder.length > 0 ? patternOrder : [0];
-  const songLength = songLengthFromModule ?? songPositions.length;
+  // The import-time length can outlive an order edit (a removed position):
+  // past the order end every position is unresolvable and the replayer stalls.
+  const songLength = Math.min(songLengthFromModule ?? songPositions.length, songPositions.length);
 
   if (!isLooping) {
     return { songPositions, songLength, loopRange: null };

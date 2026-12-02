@@ -2484,10 +2484,12 @@ export const useTrackerStore = create<TrackerStore>()(
           // Don't allow removing the last position
           if (state.patternOrder.length > 1) {
             state.patternOrder.splice(positionIndex, 1);
-            // Adjust current position if needed
+            // Keep the cursor on the same entry, and the shown pattern on what that position holds.
+            if (positionIndex < state.currentPositionIndex) state.currentPositionIndex--;
             if (state.currentPositionIndex >= state.patternOrder.length) {
               state.currentPositionIndex = state.patternOrder.length - 1;
             }
+            state.currentPatternIndex = state.patternOrder[state.currentPositionIndex];
           }
         }
       }),

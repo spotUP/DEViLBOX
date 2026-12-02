@@ -71,3 +71,9 @@ describe('shouldSeekBackToLoop — keeping a self-sequencing engine inside Play 
     expect(shouldSeekBackToLoop(11, true, -1, -1)).toBe(false);
   });
 });
+
+describe('computeEffectiveSongOrder after an order edit', () => {
+  it('never reports a song length past the order end (position removed after import)', () => {
+    expect(computeEffectiveSongOrder(false, [0, 1, 2], 0, 4).songLength).toBe(3);
+  });
+});
