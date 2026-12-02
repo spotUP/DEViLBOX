@@ -208,9 +208,22 @@ export async function parsePreTrackerFile(
   }
 
   // ── Build composite patterns from order list ─────────────────────────
-  // Each song position combines 4 single-channel patterns into one
-  // multi-channel pattern (applying transpose to notes).
-  const patterns = orderEntries.map((posEntry, posIdx) => {
+  // One grid pattern per distinct position: positions with the same 4 tracks AND transposes share one pattern (the
+  // PumaTracker / digmug dm_grid rule), so an edit shows in every position that plays it and prtTransposeMap stays exact
+  // per pattern. Positions playing the same tracks under other transposes keep their own pattern (edits still reach the
+  // shared track bytes on save). songPositions[pos] = the grid pattern of that position.
+  const songPositions: number[] = [];
+  const firstPos: number[] = [];
+  const patternByKey = new Map<string, number>();
+  orderEntries.forEach((posEntry, posIdx) => {
+    const key = posEntry.map((e) => `${e.pattern},${e.transpose}`).join(';');
+    let p = patternByKey.get(key);
+    if (p === undefined) { p = firstPos.push(posIdx) - 1; patternByKey.set(key, p); }
+    songPositions.push(p);
+  });
+
+  const patterns = firstPos.map((posIdx, patIdx) => {
+    const posEntry = orderEntries[posIdx];
     const channels = posEntry.map((entry, ch) => {
       const scPat = readSingleChannelPattern(entry.pattern);
       const rows = scPat.map((cell) => {
@@ -265,8 +278,8 @@ export async function parsePreTrackerFile(
     });
 
     return {
-      id: `pattern-${posIdx}`,
-      name: `Position ${posIdx}`,
+      id: `pattern-${patIdx}`,
+      name: `Pattern ${patIdx}`,
       length: meta.rowsPerPattern,
       channels,
       importMetadata: {
@@ -328,9 +341,6 @@ export async function parsePreTrackerFile(
       pretracker: prtConfig,
     } as unknown as InstrumentConfig);
   }
-
-  // Song positions: one per order entry (each is already a composite pattern)
-  const songPositions = patterns.map((_, i) => i);
 
   return {
     name: `${baseName} [PreTracker]`,

@@ -40,7 +40,9 @@ export function encodePreTrackerCell(
 
 /**
  * Write grid cell edits into the file's single-channel tracks. Only cells that differ from the grid parsed out of the
- * same bytes are written, so an unedited song is byte-exact. A track shared by several positions takes the last edit.
+ * same bytes are written, so an unedited song is byte-exact. Positions with equal tracks and transposes share one grid
+ * pattern, so its edit lands in every one of them; a track also played under another transpose (own pattern) takes the
+ * last edit.
  */
 export async function patchPreTrackerCells(buf: Uint8Array, patterns: Pattern[], warnings: string[]): Promise<void> {
   const { parsePreTrackerFile } = await import('@lib/import/formats/PreTrackerParser');
@@ -53,9 +55,9 @@ export async function patchPreTrackerCells(buf: Uint8Array, patterns: Pattern[],
     pat.channels.forEach((ch, c) => ch.rows.forEach((cell, row) => {
       const was = original[p].channels[c]?.rows[row];
       if (!was || (was.note === cell.note && was.instrument === cell.instrument && was.effTyp === cell.effTyp && was.eff === cell.eff)) return;
-      if (!tracks[c]) { warnings.push(`Position ${p} channel ${c}: track 0 is empty, edit at row ${row} not saved`); return; }
+      if (!tracks[c]) { warnings.push(`Pattern ${p} channel ${c}: track 0 is empty, edit at row ${row} not saved`); return; }
       const at = dataOffset + ((tracks[c] - 1) * pat.length + row) * 3;
-      if (at + 3 > buf.length) { warnings.push(`Position ${p} channel ${c} row ${row}: out of bounds`); return; }
+      if (at + 3 > buf.length) { warnings.push(`Pattern ${p} channel ${c} row ${row}: out of bounds`); return; }
       buf.set(encodePreTrackerCell(cell), at);
     }));
   });

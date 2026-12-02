@@ -43,3 +43,33 @@ describe('PreTracker cell round trip', () => {
     expect(again.patterns[at!.p].channels[at!.c].rows[at!.r].note).toBe(cell.note + 2);
   });
 });
+
+describe('PreTracker shared grid patterns', () => {
+  it('positions with equal tracks and transposes share one grid pattern; its edit reaches every one of them on save', async () => {
+    const song = await parsePreTrackerFile(bytes, name);
+    // Every position's pattern carries that position's tracks and transposes, and no two patterns are equal.
+    const keys = song.patterns.map((p) => `${p.importMetadata?.prtTrackMap};${p.importMetadata?.prtTransposeMap}`);
+    expect(new Set(keys).size).toBe(keys.length);
+    const uses = new Map<number, number[]>();
+    song.songPositions.forEach((p, pos) => uses.set(p, [...(uses.get(p) ?? []), pos]));
+    const shared = [...uses.entries()].find(([p, ps]) => ps.length > 1 && song.patterns[p].channels.some((ch, c) =>
+      song.patterns[p].importMetadata?.prtTrackMap?.[c] && ch.rows.some((cell) => cell.note > 0 && cell.note < 90)));
+    expect(shared, `${name} must have a pattern played at two positions`).toBeDefined();
+    expect(song.patterns.length).toBeLessThan(song.songPositions.length);
+
+    const [p, positions] = shared!;
+    const pat = song.patterns[p];
+    const c = pat.channels.findIndex((ch, ci) => pat.importMetadata?.prtTrackMap?.[ci] && ch.rows.some((x) => x.note > 0 && x.note < 90));
+    const r = pat.channels[c].rows.findIndex((x) => x.note > 0 && x.note < 90);
+    const cell = pat.channels[c].rows[r];
+    pat.channels[c].rows[r] = { ...cell, note: cell.note + 2 };
+    const edited = new Uint8Array(bytes).slice();
+    await patchPreTrackerCells(edited, song.patterns, []);
+    const again = await parsePreTrackerFile(edited.buffer as ArrayBuffer, name);
+    expect(again.patterns.length).toBe(song.patterns.length);
+    for (const pos of positions) {
+      expect(again.songPositions[pos]).toBe(p);
+      expect(again.patterns[again.songPositions[pos]].channels[c].rows[r].note, `position ${pos}`).toBe(cell.note + 2);
+    }
+  });
+});
