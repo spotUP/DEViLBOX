@@ -88,7 +88,7 @@ describe('long-set and autonomous performance (Gates S, V, L, N)', () => {
     const meanP = (xs: typeof q1) => xs.reduce((a, t) => a + t.planningMs, 0) / xs.length;
     expect(meanQ(q4)).toBeGreaterThan(meanQ(q1) - 0.15);
     expect(meanP(q4)).toBeLessThan(Math.max(50, meanP(q1) * 3));
-    expect(new Set(q4.map((t) => t.style)).size).toBeGreaterThanOrEqual(2);
+    expect(new Set(q4.map((t) => t.style)).size, JSON.stringify({ q1: q1.map((t) => t.style), q4: q4.map((t) => t.style) })).toBeGreaterThanOrEqual(2);
     expect(r.metrics.silentMoments).toBe(0);
     expect(r.metrics.pendingTimersAtEnd).toBe(0);
     expect(r.metrics.invariantFailures).toBe(0);

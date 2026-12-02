@@ -84,7 +84,7 @@ export function handsIntensityCap(ctx: Pick<DJJugglePerformanceContext, 'otherHa
   return juggleIntensityCap(HANDS_BUDGET - (ctx.otherHands ?? 0));
 }
 
-export function budgetFor(ctx: DJJugglePerformanceContext, mode: JuggleMode, timing: JuggleTiming = {}): PhaseBudget & { fraction: number; reasons: string[] } {
+export function budgetFor(ctx: Pick<DJJugglePerformanceContext, 'setPhase' | 'elapsedSec' | 'juggledSec' | 'secondsSinceLastJuggle' | 'otherHands'>, mode: JuggleMode, timing: JuggleTiming = {}): PhaseBudget & { fraction: number; reasons: string[] } {
   const base = PHASE_BUDGET[ctx.setPhase];
   const shape = MODE_SHAPE[mode];
   const cooldownSec = Math.min(3600, base.cooldownSec * shape.cooldownScale);

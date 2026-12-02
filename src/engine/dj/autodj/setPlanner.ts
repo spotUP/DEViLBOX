@@ -73,7 +73,7 @@ export function energyArc(memory: SessionMemorySnapshot, elapsedSec: number, pla
     ? memory.recentEnergy[memory.recentEnergy.length - 1] - memory.recentEnergy[memory.recentEnergy.length - 2]
     : 0;
   const energyNow = currentEnergy ?? (memory.recentEnergy.length ? memory.recentEnergy[memory.recentEnergy.length - 1] : 0.5);
-  const sinceLastPeak = memory.recentPeaks.length ? (Date.now() - memory.recentPeaks[memory.recentPeaks.length - 1]) / 1000 : Infinity;
+  const sinceLastPeak = memory.secondsSinceLastPeak;
   const reasons: string[] = [];
   let phase: SetEnergyPhase;
   if (memory.transitionCount < 1 || progress < 0.08) phase = 'OPENING';

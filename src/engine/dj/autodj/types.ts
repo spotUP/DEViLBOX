@@ -901,6 +901,8 @@ export interface SessionMemorySnapshot {
   recentVocals: number;
   recentTransitionLengths: number[];
   recentPeaks: number[];
+  /** Seconds since the last peak on the memory's own clock (Infinity when none). */
+  secondsSinceLastPeak: number;
   repeatedTracks: string[];
   repeatedTransitionPatterns: string[];
   transitionCount: number;

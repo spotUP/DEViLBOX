@@ -16,6 +16,7 @@ import { getStyle } from './styleProfiles';
 import { energyArc, planSet, type EnergyArcState, type PlannerTrack } from './setPlanner';
 import { fallbackPlan, planTransition, type TransitionPlanInput } from './transitionPlanner';
 import { juggleModeOf } from './juggle/juggleTypes';
+import { budgetFor } from './juggle/jugglePlanner';
 import { evaluateTransition, checkInvariants } from './transitionQuality';
 import { buildPerformanceContext } from './performanceContext';
 import { buildTelemetry, type AutoDJTelemetry } from './telemetry';
@@ -237,6 +238,14 @@ export class DJSessionController {
       return null;
     }
     const s = useDJStore.getState();
+    // A juggle transition is always budgeted (cooldown, juggled fraction): the style score has no frequency
+    // gate of its own. A caller without the juggle controller's budget gets the same rule over this session's
+    // own juggle transitions, never an unlimited one.
+    const juggleMode = juggleModeOf(s.autoDJJuggleMode);
+    if (!juggleState && juggleMode !== 'OFF') {
+      const b = budgetFor({ setPhase: this.setPhase, otherHands: 0, ...this.memory.juggleUse() }, juggleMode);
+      juggleState = { allowed: b.allowed, reasons: b.reasons, recent: [] };
+    }
     let plan = planTransition({
       outgoing, incoming, outgoingDeck: decks.outgoing, incomingDeck: decks.incoming, outgoingPosition,
       style: this.style, creativeRisk: this.creativeRisk, memory: this.memory.snapshot(), userBars: s.autoDJTransitionBars,
@@ -303,6 +312,7 @@ export class DJSessionController {
     if (plan && inputs) {
       quality = evaluateTransition(plan, inputs.outgoing, inputs.incoming, result.trace);
       this.lastQuality = quality;
+      if (plan.juggle) this.memory.recordJuggle(plan.juggle.tradeBeats * 60 / Math.max(60, inputs.outgoing.bpm), this.now());
       this.memory.recordTransition({
         time: this.now(), fromTrackId: inputs.outgoing.id, toTrackId: inputs.incoming.id, style: plan.style, lengthBars: plan.durationBars,
         effects: plan.effects.map((e) => e.kind), energyBefore: inputs.outgoing.energy.perceivedIntensity, energyAfter: inputs.incoming.energy.perceivedIntensity,

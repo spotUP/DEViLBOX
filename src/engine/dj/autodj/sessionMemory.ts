@@ -14,6 +14,9 @@ export class DJSessionMemory {
   private scratches: Array<{ time: number; gestures: string[]; source: string | null }> = [];
   /** Rewinds performed: the track and the time it played again. */
   private rewinds: Array<{ time: number; trackId: string; replaySec: number }> = [];
+  /** Juggle transitions performed: seconds traded and when the last one ran (the session's own juggle budget). */
+  private juggledSec = 0;
+  private lastJuggleAt = -Infinity;
   readonly startedAt: number;
   private now: () => number;
 
@@ -32,6 +35,17 @@ export class DJSessionMemory {
     if (this.records.length > KEEP) this.records.splice(0, this.records.length - KEEP);
     if (rec.energyAfter >= 0.8) this.peaks.push(rec.time);
     if (this.peaks.length > KEEP) this.peaks.splice(0, this.peaks.length - KEEP);
+  }
+
+  /** One juggle transition: `sec` of trading. */
+  recordJuggle(sec: number, time: number = this.now()): void {
+    this.juggledSec += Math.max(0, sec);
+    this.lastJuggleAt = time;
+  }
+
+  /** What the juggle budget rule (jugglePlanner budgetFor) reads, from this session's own juggle transitions. */
+  juggleUse(): { elapsedSec: number; juggledSec: number; secondsSinceLastJuggle: number } {
+    return { elapsedSec: this.elapsedSec(), juggledSec: this.juggledSec, secondsSinceLastJuggle: (this.now() - this.lastJuggleAt) / 1000 };
   }
 
   /** One performed scratch phrase (the Auto DJ's SCRATCH decision). */
@@ -131,6 +145,7 @@ export class DJSessionMemory {
       recentVocals: recent.filter((r) => r.hadVocalOverlap).length,
       recentTransitionLengths: recent.map((r) => r.lengthBars),
       recentPeaks: this.peaks.slice(-4),
+      secondsSinceLastPeak: this.timeSinceLastPeakSec(),
       repeatedTracks: [...counts.entries()].filter(([, c]) => c > 1).map(([id]) => id),
       repeatedTransitionPatterns: this.repeatedPatterns(),
       transitionCount: this.records.length,
@@ -148,5 +163,7 @@ export class DJSessionMemory {
     this.peaks = [];
     this.scratches = [];
     this.rewinds = [];
+    this.juggledSec = 0;
+    this.lastJuggleAt = -Infinity;
   }
 }
