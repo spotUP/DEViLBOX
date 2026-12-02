@@ -1049,8 +1049,10 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     // tk: the Furnace engine tick that runs the row. Under a virtual tempo N/D the row counter steps N/D times per tick
     // (playback.cpp tempoAccum), so the row runs on the first tick whose count passes its start: ceil(t / perTick + D / N) - 1,
     // not round(t) (Bop pulse1 order 1 rows 64 -> 72 are 34 ticks apart, round(t) says 35). Per-tick state (vibratoPos) counts tk.
-    // Per-note macro / vibrato phase counts from tk * perTick, the tick the row really runs on, never t: under a virtual tempo t
-    // sits between ticks (infinity 200/150 row at 13.5 runs on tick 14) and t - frame = -0.5 read the pitch macro a tick ahead.
+    // Per-note macro / vibrato / slide phase: the row's exact time t past the frame it lands on. A row exactly half a frame
+    // early (infinity 200/150 row 13.5 on frame 14) still holds its first tick on that frame: -0.5 made tickAtFrame read the
+    // next tick. tk * perTick - frame instead put Byte-Sized Bop (155/112, rows at 4.335...) a whole frame late: pulse1 166 -> 688.
+    const rowPhase = (i: number): number => Math.max(seq[i].t - seq[i].frame, -0.5 + 1e-6);
     const rowTick = (t: number, o: number, r: number): number => Math.ceil(t / perTick + rowVt[o][r][1] / rowVt[o][r][0] - 1e-9) - 1;
     const seq: Array<{ cell?: FurnacePatternCell; frame: number; t: number; tk: number }> = [];
     for (let o = 0; o < endOrder; o++) for (let r = 0; r < orderLen[o]; r++) seq.push({ cell: cellAt(ch, o, r), frame: rowFrameAt(rowFrameT[o][r], halfDown), t: rowFrameT[o][r], tk: rowTick(rowFrameT[o][r], o, r) });
@@ -1327,7 +1329,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             const outside = !!arpMac && ch !== NOISE_CH && arpMac.data.slice(0, arpMac.length).some((v) => inTable(v) !== target(v) - nv);
             if (outside && arpMac.data.slice(0, arpMac.length).some((v) => n + target(v) - nv > 96)) lossy.add('arp step above B-8 (clamped)');
             // The override restarts at the note's attack, so it is resampled at the note's own sub-frame phase (like insArp below).
-            const arpPh = seq[ri].tk * perTick + delay * perTick - seq[ri].frame - Math.round(delay * perTick);
+            const arpPh = rowPhase(ri) + delay * perTick - Math.round(delay * perTick);
             // The instrument's own arp envelope is resampled at phase 0: a note starting off the frame grid (50 Hz song, ph != 0)
             // shows other ticks per frame, so it gets the override too (turtle_byte triangle kick, ph 0.2: hold at frames 1-2, not 2-3).
             // An instrument that kept its start-phase copies (phaseKey) already plays this note's phase; only one dropped to its
@@ -1358,7 +1360,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             let len = 3 * Math.max(1, Math.round(perTick));
             for (let L = 1; L <= 240; L++) if (Math.abs(((L * macroRate) / 3) - Math.round((L * macroRate) / 3)) < 1e-6) { len = L; break; }
             // Counted from the row's exact time like the vibrato below: a row off the frame grid (56 Hz) holds its tick on another frame.
-            const ph = seq[ri].tk * perTick - seq[ri].frame;
+            const ph = rowPhase(ri);
             return Array.from({ length: len }, (_, f) => steps[(tickAtFrame(f, macroRate, ph) + arpPos) % 3]);
           };
           // Vibrato (04xy): looping absolute pitch envelope, a sine over 64/x ticks. Depth y is y/16 semitone in linear
@@ -1402,7 +1404,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
               const fp = fineRaw - 128, F = rnd(X0 * 2 ** (-fp / 1536)) - 1 - P0;
               // Step i shows the Furnace tick its 60 Hz frame holds, counted from the row's exact time (as the macros do):
               // floor(i / perTick) ignored a 56 Hz row firing up to half a frame off its tick and ran a frame late (Famitune1).
-              const rowPh = seq[ri].tk * perTick - seq[ri].frame;
+              const rowPh = rowPhase(ri);
               // Under an arpeggio (00xy, or the instrument's arp macro) the pitch offset is added to the arp note the driver plays
               // that frame, and a period offset scales with the note: take each frame's offset against its own arp note.
               const arpV = arpXY !== 0 ? [0, arpXY >> 4, arpXY & 15] : null;
@@ -1441,7 +1443,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
               const rel = (pm.mode & 1) === 1, ex = expandProcMacro(pm, m.version);
               const tv = macroFrames(ex !== pm && !rel ? { ...ex, mode: 0 } : pm, 'pitch', new Lossy(), undefined, 1, m.version);
               const idx = (a: { vals: number[]; loop: number }, i: number): number => (i < a.vals.length ? i : a.loop >= 0 ? a.loop + ((i - a.loop) % (a.vals.length - a.loop)) : -1);
-              const rowPh = cont ? cont.ph : seq[ri].tk * perTick - seq[ri].frame, f0 = cont?.f0 ?? 0, deltas: number[] = [];
+              const rowPh = cont ? cont.ph : rowPhase(ri), f0 = cont?.f0 ?? 0, deltas: number[] = [];
               let v = 0, tick = -1, prev = cont?.prev ?? 0;
               for (let f = 0; f < 240; f++) {
                 for (const k = tickAtFrame(f + f0, macroRate, rowPh); tick < k;) {
@@ -1475,7 +1477,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
               return true;
             };
             const slideU = linear && n > 0 && (slideFx === 0xe1 || slideFx === 0xe2) && sx > 0 && slTo !== src && pitchFxFree()
-              ? (f: number): number => Math.sign(slTo - src) * Math.min(Math.abs(slTo - src) * 128, sx * 4 * slideUnit * (tickAtFrame(f, macroRate, seq[ri].tk * perTick - seq[ri].frame) + 1))
+              ? (f: number): number => Math.sign(slTo - src) * Math.min(Math.abs(slTo - src) * 128, sx * 4 * slideUnit * (tickAtFrame(f, macroRate, rowPhase(ri)) + 1))
               : undefined;
             // FDS, linear pitch: the macro is 1/128 semitone on the note (fds.cpp pitch2 -> calcFreq) and the driver adds the
             // envelope to the frequency register, so convert per note as vibrato does (fdsPitchOffset). The raw instrument
@@ -1488,7 +1490,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             // caps at 127 half-units per frame (infinity FDS frame 3319: 03 8F 770 -> 1088 in 2 frames, 0x50 played 832, 895, ...;
             // pulse2 frame 2379: 03 8F under Lead's macro, Furnace 337 -> 260, 0x50 played 273).
             const portaU = cont && !delay && pitchFxFree()
-              ? (f: number): number => Math.sign(curNote - n) * Math.max(0, Math.abs(n - curNote) * 128 - slideVal * slideUnit * (tickAtFrame(f, macroRate, seq[ri].tk * perTick - seq[ri].frame) + 1))
+              ? (f: number): number => Math.sign(curNote - n) * Math.max(0, Math.abs(n - curNote) * 128 - slideVal * slideUnit * (tickAtFrame(f, macroRate, rowPhase(ri)) + 1))
               : undefined;
             if (linear && fds && ch === 5 && !vib) {
               const pm = curIns?.macros.find((mc) => mc.code === MACRO_PITCH && mc.length > 0);
@@ -1549,7 +1551,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
                   else if (portaT) { pidBase = cont?.prev ?? 0; pidSlideTo = n; noAttack = true; tail.push(0x43); }
                 } else if (tk && loopSum !== 0) {
                   const at = (i: number): number => tk.vals[i < tk.vals.length ? i : tk.loop + ((i - tk.loop) % (tk.vals.length - tk.loop))];
-                  const rowPh = seq[ri].tk * perTick - seq[ri].frame, deltas: number[] = [];
+                  const rowPh = rowPhase(ri), deltas: number[] = [];
                   let sum = 0, tick = -1, prev = 0;
                   for (let f = 0; f < 240; f++) {
                     for (const k = tickAtFrame(f, macroRate, rowPh); tick < k;) sum += at(++tick);
@@ -1788,7 +1790,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             // shortcut: under a vibrato / pitch-macro override the slide stays a 0x50 (summing the override in per frame
             // measured worse on Bop pulse1/2: 166/343 -> 205/407).
             if (curveMiss && (n > 0 || noAttack) && (vibOn === -1 || vibOn === slideEnv) && playsOut()) {
-              const rowPh = seq[ri].tk * perTick - seq[ri].frame, raw = pulsePeriodRaw(from), base = pFrom(from) + (fineSent || 0), d: number[] = [];
+              const rowPh = rowPhase(ri), raw = pulsePeriodRaw(from), base = pFrom(from) + (fineSent || 0), d: number[] = [];
               const start = envCarry;
               // No next note or slide in this pass: the envelope must reach the target (it then holds), else it would freeze
               // mid-slide; stop it there, the held last offset covers the rest. A slide longer than one envelope (the engine's
@@ -1871,7 +1873,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
           if (pidSlideTo) landed = pidSlideTo; // the slide rides in the pitch-macro envelope (above): Furnace's note is the target
           if (slide || envTo || landed) curNote = slide ? slide[2] : envTo || landed;
           else if (n > 0) curNote = n;
-          if (n > 0 && !noAttack) pmAt = { frame: seq[ri].frame, ph: seq[ri].tk * perTick - seq[ri].frame };
+          if (n > 0 && !noAttack) pmAt = { frame: seq[ri].frame, ph: rowPhase(ri) };
           if (n > 0 && !noAttack && !envTo) { envCarry = 0; if (vibOn === -1) ovr = null; else if (ovr) { ovr.at = seq[ri].frame + (delay > 0 ? Math.round(delay * perTick) : 0); ovr.base = 0; } } // an attack zeroes the offset and restarts the envelope
           if (delay > 0) {
             const d = Math.round(delay * perTick) - 1;
