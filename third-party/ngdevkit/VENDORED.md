@@ -26,7 +26,9 @@
   ADPCM-A start/levels, ADPCM-B start/delta-N/volume) made during a tick's stream update are queued and
   sent in one burst when the next timer tick fires (`ym2610_flush_deferred`), so every channel starts on
   the tick instead of after the opcode and pipeline work of the channels before it. The queue lives in
-  stream.s's DATA padding (layout unchanged). Linking needs the patched ym2610 module replaced in place in
+  stream.s's DATA padding (layout unchanged): keys and values in two 33-byte arrays, a register queued
+  twice keeps one entry (cpir lookup over the keys), and the flush writes the ports directly with the
+  timer IRQ held off, so a dense tick's update still ends inside the tick. Linking needs the patched ym2610 module replaced in place in
   nullsound.lib (ArcadeGame `tools/patch_nullsound_lib.py` 4th argument).
 
 The patched furtool.py and the patched nss-ssg.s must ship together: patched furtool against a stock

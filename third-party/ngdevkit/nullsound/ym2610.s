@@ -138,7 +138,7 @@ _ym_b_write:
 ;;; DEViLBOX patch: deferred key-on class writes
 ;;; ----------------------------------------------
 ;;; While the stream update runs (state_ym_defer_on set), writes that start, stop,
-;;; pitch or level a note are queued in state_ym_defer_buf (stream.s) instead of
+;;; pitch or level a note are queued in state_ym_defer_keys / _vals (stream.s) instead of
 ;;; being sent. ym2610_flush_deferred sends them in one burst when the next timer
 ;;; tick is reached, so every channel's note starts at the tick instead of after the
 ;;; opcode and pipeline work of the channels processed before it.
@@ -188,15 +188,19 @@ _ym_b_defer:
 
 ;;; queue one write: a = port (0: A, 1: B), b = register, c = value
 ;;; (bc, de, hl preserved)
-;;; Entries are 2 bytes: key, value. The key is the register, with bit 6 set for
-;;; port B (no deferred port A register has bit 6 set).
+;;; Keys and values sit in two arrays (state_ym_defer_keys / _vals): the key is the
+;;; register, with bit 6 set for port B (no deferred port A register has bit 6 set).
 ;;; A register already queued gets its value replaced in place, so a dense row
-;;; (pitch set, then slide, then volume...) takes one entry per register. Key on/off
-;;; 0x28, ADPCM-B start/stop 0x10, ADPCM-A start/stop and SSG envelope shape 0x0d
-;;; are always appended, each of those writes counts.
+;;; (pitch set, then slide, then volume...) takes one entry per register; the lookup
+;;; is one cpir over the keys (21 T-states per entry), cheap enough that a dense
+;;; tick's update still ends inside the tick. Key on/off 0x28, ADPCM-B start/stop
+;;; 0x10, ADPCM-A start/stop and SSG envelope shape 0x0d are always appended, each
+;;; of those writes counts.
 _ym2610_defer_write:
         push    hl
         push    de
+        push    bc
+        ld      d, c
         or      a
         ld      a, b
         jr      z, _ym_defer_key
@@ -214,16 +218,14 @@ _ym_defer_key:
         ld      a, (state_ym_defer_n)
         or      a
         jr      z, _ym_defer_append
-        ld      d, a
-        ld      hl, #state_ym_defer_buf
-_ym_defer_scan:
-        ld      a, (hl)
-        cp      e
-        jr      z, _ym_defer_value
-        inc     hl
-        inc     hl
-        dec     d
-        jr      nz, _ym_defer_scan
+        ld      c, a
+        ld      b, #0
+        ld      a, e
+        ld      hl, #state_ym_defer_keys
+        cpir
+        jr      nz, _ym_defer_append
+        dec     hl
+        jr      _ym_defer_value
 _ym_defer_append:
         ld      a, (state_ym_defer_n)
         cp      #YM_DEFER_MAX
@@ -231,21 +233,18 @@ _ym_defer_append:
         call    ym2610_flush_deferred
         xor     a
 _ym_defer_store:
-        ld      d, a
+        ld      c, a
         inc     a
         ld      (state_ym_defer_n), a
-        ld      a, d
-        add     a
-        ld      hl, #state_ym_defer_buf
-        add     l
-        ld      l, a
-        adc     h
-        sub     l
-        ld      h, a
+        ld      b, #0
+        ld      hl, #state_ym_defer_keys
+        add     hl, bc
         ld      (hl), e
 _ym_defer_value:
-        inc     hl
-        ld      (hl), c
+        ld      bc, #YM_DEFER_MAX
+        add     hl, bc
+        ld      (hl), d
+        pop     bc
         pop     de
         pop     hl
         ret
@@ -253,6 +252,11 @@ _ym_defer_value:
 ;;; ym2610_flush_deferred
 ;;; ---------------------
 ;;; Send the queued writes in order and empty the queue.
+;;; The burst writes the ports directly with the timer IRQ held off (the IRQ writes
+;;; 0x27 and would otherwise land between an address and its data), about half the
+;;; cost of a ym2610_write_port call per write, so the notes of one tick start
+;;; closer together and the update that follows starts sooner.
+;;; Only called from the main loop (interrupts enabled).
 ;;; (all registers are preserved)
 ym2610_flush_deferred::
         push    af
@@ -262,34 +266,33 @@ ym2610_flush_deferred::
         push    bc
         push    de
         push    hl
-        ld      d, a
+        ld      b, a
         xor     a
         ld      (state_ym_defer_n), a
-        ;; send directly, even when called from inside the stream update
-        ld      a, (state_ym_defer_on)
-        ld      e, a
-        xor     a
-        ld      (state_ym_defer_on), a
-        ld      hl, #state_ym_defer_buf
+        ld      hl, #state_ym_defer_keys
+        ld      de, #state_ym_defer_vals
+        di
 _ym_flush_loop:
         ld      a, (hl)
         inc     hl
-        ld      c, (hl)
-        inc     hl
         bit     6, a
         jr      nz, _ym_flush_b
-        ld      b, a
-        call    ym2610_write_port_a
+        out     (PORT_YM2610_A_ADDR), a
+        call    _ym2610_wait_address_write
+        ld      a, (de)
+        out     (PORT_YM2610_A_VALUE), a
         jr      _ym_flush_next
 _ym_flush_b:
         and     #0xbf
-        ld      b, a
-        call    ym2610_write_port_b
+        out     (PORT_YM2610_B_ADDR), a
+        call    _ym2610_wait_address_write
+        ld      a, (de)
+        out     (PORT_YM2610_B_VALUE), a
 _ym_flush_next:
-        dec     d
-        jr      nz, _ym_flush_loop
-        ld      a, e
-        ld      (state_ym_defer_on), a
+        inc     de
+        call    _ym2610_wait_data_write
+        djnz    _ym_flush_loop
+        ei
         pop     hl
         pop     de
         pop     bc

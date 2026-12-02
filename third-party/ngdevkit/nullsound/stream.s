@@ -123,7 +123,8 @@ state_nss_process_func::
         .equ    YM_DEFER_MAX, 33
 state_ym_defer_on::             .blkb   1
 state_ym_defer_n::              .blkb   1
-state_ym_defer_buf::            .blkb   2*YM_DEFER_MAX
+state_ym_defer_keys::           .blkb   YM_DEFER_MAX
+state_ym_defer_vals::           .blkb   YM_DEFER_MAX
 
         ;; FIXME: temporary padding to ensures the next data sticks into
         ;; a single 256 byte boundary to make 16bit arithmetic faster
