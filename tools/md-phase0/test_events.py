@@ -39,3 +39,9 @@ try: got = [(t, c) for t, c, e, _ in events(f.name) if e == 'KEYON']
 finally: os.unlink(f.name)
 assert got == [(0.0015, 'FM1'), (0.002, 'FM2')], got
 print('[OK] events aligns a tap on the tick start')
+
+# onset.report: a constant offset is the median, not lateness; worst = largest deviation from it.
+from onset import report
+got = report({'FM': [5.0, 5.0, 5.0, 7.5, 4.0]})[0]
+assert 'median +5.00' in got and 'worst +2.50' in got and 'raw worst +7.50' in got, got
+print('[OK] onset lateness is relative to the median offset')
