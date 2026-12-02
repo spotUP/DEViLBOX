@@ -206,19 +206,36 @@ Owner folder `/Users/spot/Downloads` (file names only; read in place, nothing co
 Finding: the repo Amen has no ghost on step 11 (onset 0.078, the same as empty steps);
 ghosts are on 7 and 9 only.
 
+### NAS sweep: any break, not just Amen (2026-12-02)
+
+`tools/breaks-sweep.ts` (read in place, BREAKS_DIR / BREAKS_LIST, `--only`, `--failed`)
+runs the product `analyzeBreak` over 139 files, all 44.1 kHz. Fail rules: BPM off the
+file-name BPM by more than 2 % (double / half flagged, not failed), fewer than 5 or more
+than 20 slices per bar, more snares on steps 2/6/8/10/14 than on 4/12.
+
+| Folder | Files | BPM ok | Clean before | Clean after fixes |
+|---|---|---|---|---|
+| 15 KAN Apache | 56 | 56 | 46 | 56 |
+| 18 KAN Funky Drummer | 21 | 21 | 13 | 17 |
+| Zero-G VOL 2 (seed 1, 30) | 30 | 27 (+2 double) | 23 | 24 |
+| Zero-G VOL 3 (seed 1, 30) | 30 | 20 (+5 double, 2 half) | 18 | 18 |
+| amen-break pair | 2 | 1 (other has no file BPM) | 0 | 1 |
+
+Fixes: snares under 0.6 of the loudest snare's peak are ghosts (ride on step 8 and
+ghosts on 7 / 9 peak at 0.42..0.59); the classifier's attack window is 0.093 s at any
+sample rate (power of two: 4096 at 44.1 kHz, 1024 at 11.025 kHz); slice instruments
+Generate makes are in its undo step and are removed again when Generate is cancelled.
+chopRules.ts unchanged.
+
 ### What remains
 
-- NEXT: NAS sweep (owner, 2026-12-02). Read in place only, never copy, commit or write
-  into /Volumes/home: `/Volumes/home/Samples/15 KAN Apache Break Tribute` (56 files),
-  `18 KAN Funky Drummer Break Tribute` (21), fixed-seed sample of 30 from each Zero-G
-  Jungle Warfare VOL 2 and VOL 3 `Drum Loops`, plus `amen-break.wav` and
-  `amen-break_175bpm_D#_minor.wav`. Feed paths through BREAKS_DIR / BREAKS_LIST (test
-  skips when the volume is missing); one resumable row per file in scratchpad
-  `breaks-sweep.json`: estimated BPM vs file-name BPM, slice count, hit-class counts.
-  Tune the analyzer on the result.
-- Classification: the ride on step 8 of the repo Amen is labelled snare; class
-  thresholds come from one break.
-- `ATTACK_FRAMES` (4096 samples) is not rate-scaled.
-- Slice instruments are created outside the generate undo step.
+- BPM fails are "Cut" clips of 1/4 or 3/4 bar and one 4.5-bar loop: `estimateLoopBars`
+  only allows 1/2/4/8/16 whole bars. Fractional bars would change the generator.
+- Ride heuristic still flags 19 files (Funky 4, ZG2 5, ZG3 9, amen 1); on Apache the
+  off-beat "snares" are bongos, so the heuristic itself is crude.
+- KAN TopsEnhanced files have the kick filtered out (sub share 0.02): no kicks found.
+- Bare `amen-break.wav` reads 92.2 BPM over 2 bars (5.2 s); may be a 3-bar edit.
 - No ear check and no live UI check (devilbox-tracker MCP down).
 - Test reader takes PCM WAV only; aif / flac / mp3 are skipped.
+- No unit test drives `writeChopPattern` undo (needs stores + fetch); undo of
+  `InstrumentChange before: null` is the shared multiPatternEdit path.

@@ -5,6 +5,7 @@
  */
 
 import type { InstrumentConfig } from '../../types/instrument';
+import type { InstrumentChange } from '../../stores/useHistoryStore';
 import type { BeatSlice } from '../../types/beatSlicer';
 import { useInstrumentStore, useTrackerStore, useCursorStore, useTransportStore } from '../../stores';
 import { createEmptyPattern } from '../../stores/useTrackerStore';
@@ -26,7 +27,7 @@ function findSliceInstrument(source: InstrumentConfig, slice: BeatSlice, reverse
 }
 
 async function sliceInstrumentIds(
-  source: InstrumentConfig, slices: BeatSlice[], indices: readonly number[], reverse: boolean,
+  source: InstrumentConfig, slices: BeatSlice[], indices: readonly number[], reverse: boolean, created: number[],
 ): Promise<Map<number, number>> {
   const ids = new Map<number, number>();
   const missing: number[] = [];
@@ -40,6 +41,7 @@ async function sliceInstrumentIds(
     made.forEach((id, n) => {
       if (reverse) store.updateInstrument(id, { sample: { reverse: true } });
       ids.set(missing[n], id);
+      created.push(id);
     });
     store.setCurrentInstrument(source.id);
   }
@@ -57,10 +59,13 @@ export async function writeChopPattern(
   const events = generateChopPattern(analysis.slices, analysis.bars, options);
   if (events.length === 0) throw new Error('No slices to generate from');
 
-  const forward = await sliceInstrumentIds(source, slices, slices.map((_, i) => i), false);
-  if (forward.size < slices.length) throw new Error('Could not create the slice instruments');
+  // Instruments made here go into the Generate undo step, so one undo removes them with the patterns.
+  const created: number[] = [];
+  const dropCreated = () => { for (const id of created) useInstrumentStore.getState().deleteInstrument(id); };
+  const forward = await sliceInstrumentIds(source, slices, slices.map((_, i) => i), false, created);
+  if (forward.size < slices.length) { dropCreated(); throw new Error('Could not create the slice instruments'); }
   const reversedSlices = [...new Set(events.filter((e) => e.reverse).map((e) => e.slice))];
-  const reverse = await sliceInstrumentIds(source, slices, reversedSlices, true);
+  const reverse = await sliceInstrumentIds(source, slices, reversedSlices, true, created);
 
   const cells = chopEventsToCells(events, {
     bars: options.bars,
@@ -77,15 +82,21 @@ export async function writeChopPattern(
   const limits = getActiveFormatLimits();
   if (limits && first + count > limits.maxPatterns && !await checkFormatViolation('patternCount',
     `Adding ${count} patterns exceeds ${limits.name} limit of ${limits.maxPatterns} patterns.`)) {
+    dropCreated();
     throw new Error('Generation cancelled at the song format limit');
   }
   if (limits && tracker.patternOrder.length + count > limits.maxPositions && !await checkFormatViolation('positionCount',
     `Adding ${count} positions exceeds ${limits.name} limit of ${limits.maxPositions} positions.`)) {
+    dropCreated();
     throw new Error('Generation cancelled at the song format limit');
   }
 
   const channels = tracker.patterns[0].channels.length;
   const channel = Math.min(useCursorStore.getState().cursor.channelIndex, channels - 1);
+  const instruments: InstrumentChange[] = created.flatMap((id) => {
+    const config = useInstrumentStore.getState().instruments.find((inst) => inst.id === id);
+    return config ? [{ id, before: null, after: structuredClone(config) }] : [];
+  });
   tracker.multiPatternEdit('Generate chopped break', (song) => {
     for (let n = 0; n < count; n++) {
       song.patterns.push(createEmptyPattern(ROWS_PER_PATTERN, channels));
@@ -96,7 +107,7 @@ export async function writeChopPattern(
       const pattern = song.patterns[first + Math.floor(row / ROWS_PER_PATTERN)];
       Object.assign(pattern.channels[channel].rows[row % ROWS_PER_PATTERN], cell);
     });
-  });
+  }, instruments);
   // The rows are 16ths at the song speed, so the break plays at its own tempo.
   useTransportStore.getState().setBPM(Math.round(analysis.bpm));
 

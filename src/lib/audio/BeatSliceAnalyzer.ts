@@ -541,8 +541,14 @@ export function estimateBPM(
   return Math.round(bpm);
 }
 
-/** Frames of a slice's attack the hit classifier reads (power of two for the FFT). */
-const ATTACK_FRAMES = 4096;
+/** Span of a slice's attack the hit classifier reads (s); 4096 frames at 44.1 kHz. */
+const ATTACK_S = 0.093;
+/**
+ * A snare below this share of the loudest snare's peak is a ghost note or a ride
+ * the classifier took for a snare (repo Amen: ride on step 8 and ghosts on 7 / 9
+ * peak at 0.42..0.59 of the backbeat snares; NAS KAN Apache / Funky Drummer alike).
+ */
+const GHOST_SNARE_SHARE = 0.6;
 /** Span of the local median the onset threshold rides on (s). */
 const MEDIAN_WINDOW_S = 0.25;
 /** Centre and width (octaves) of the tempo prior: breaks sit between about 90 and 175 BPM. */
@@ -595,6 +601,8 @@ export function analyzeBreak(audioBuffer: AudioBuffer, slices: BeatSlice[]): Bre
   const monoData = getMonoData(audioBuffer);
   const bars = estimateLoopBars(monoData, sampleRate);
   const stepFrames = monoData.length / (bars * 16);
+  // Power of two for the FFT, so the attack spans the same time at any sample rate.
+  const ATTACK_FRAMES = 2 ** Math.round(Math.log2(ATTACK_S * sampleRate));
   const binHz = sampleRate / ATTACK_FRAMES;
 
   const features = slices.map((slice) => {
@@ -622,6 +630,11 @@ export function analyzeBreak(audioBuffer: AudioBuffer, slices: BeatSlice[]): Bre
     };
   });
   const loudest = features.reduce((max, f) => Math.max(max, f.amp), 0);
+  const classes = features.map((f) => classifyHit({ ...f, loudest }));
+  const loudestSnare = features.reduce((max, f, i) => (classes[i] === 'snare' ? Math.max(max, f.amp) : max), 0);
+  for (let i = 0; i < classes.length; i++) {
+    if (classes[i] === 'snare' && features[i].amp < GHOST_SNARE_SHARE * loudestSnare) classes[i] = 'ghost';
+  }
 
   return {
     bars,
@@ -630,7 +643,7 @@ export function analyzeBreak(audioBuffer: AudioBuffer, slices: BeatSlice[]): Bre
       const gridStep = Math.min(bars * 16 - 1, Math.floor(slice.startFrame / stepFrames + STEP_EARLY_TOLERANCE));
       return {
         ...slice,
-        hitClass: classifyHit({ ...features[i], loudest }),
+        hitClass: classes[i],
         bar: Math.floor(gridStep / 16),
         step: gridStep % 16,
         amp: features[i].amp,
