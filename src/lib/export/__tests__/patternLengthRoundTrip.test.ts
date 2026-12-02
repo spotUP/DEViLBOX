@@ -28,6 +28,8 @@ import { parsePTMFile } from '@/lib/import/formats/PTMParser';
 import { exportPTM } from '@/lib/export/PTMExporter';
 import { parseXMFFile } from '@/lib/import/formats/XMFParser';
 import { exportXMF } from '@/lib/export/XMFExporter';
+import { parseIMSFile } from '@/lib/import/formats/IMSParser';
+import { exportIMS } from '@/lib/export/IMSExporter';
 import { baselineOf, setGridBaseline } from '@/lib/song/gridBaseline';
 
 const bytesOf = (p: string) => new Uint8Array(readFileSync(p));
@@ -94,6 +96,7 @@ describe('shortened pattern survives export + reload', () => {
     ['Dynamic Studio DSm templates/dsm_dyn.dsm (no real song in public/data/songs)', 'public/templates/dsm_dyn.dsm', parseDSMFile, async (s) => (await exportDSMDyn(s)).data.arrayBuffer()],
     ['PolyTracker rew_vibr.ptm', 'public/data/songs/protracker-iff/rew_vibr.ptm', parsePTMFile, async (s) => abOf((await exportPTM(s)).data)],
     ['XMF templates/xmf.xmf (no real song in public/data/songs)', 'public/templates/xmf.xmf', (b, n) => { const s = parseXMFFile(new Uint8Array(b), n); if (!s) throw new Error('XMF parse failed'); return s; }, async (s) => (await exportXMF(s)).data.arrayBuffer()],
+    ['Images Music System chip5.ims', 'public/data/songs/images-music-system/chip5.ims', parseIMSFile, async (s) => (await exportIMS(s)).data.arrayBuffer()],
   ];
   for (const [label, path, parse, write] of breakCases) {
     it(`${label} (pattern break on the last row)`, async () => {

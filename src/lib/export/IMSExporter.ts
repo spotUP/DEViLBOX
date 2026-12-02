@@ -19,6 +19,7 @@
  * Reference: IMSParser.ts (import) and IMSEncoder.ts (cell encoding)
  */
 
+import { withPatternBreaks } from '@/lib/formats/patternBreakLength';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { encodeIMSCell } from '@/engine/uade/encoders/IMSEncoder';
 
@@ -54,9 +55,11 @@ function emptyCell(): { note: number; instrument: number; volume: number; effTyp
 // ── Main export function ──────────────────────────────────────────────────────
 
 export async function exportIMS(
-  song: TrackerSong
+  input: TrackerSong
 ): Promise<{ data: Blob; filename: string; warnings: string[] }> {
   const warnings: string[] = [];
+  // A pattern shorter than 64 rows ends on a pattern break (D00, OpenMPT Load_ims.cpp:130 ConvertModCommand); IMSParser reads it back.
+  const song = withPatternBreaks(input, warnings);
 
   // ── Validate channel count ────────────────────────────────────────────
   if (song.numChannels > NUM_CHANNELS) {

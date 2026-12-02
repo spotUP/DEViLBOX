@@ -26,6 +26,7 @@
  * Reference: OpenMPT Load_ims.cpp
  */
 
+import { trimAtPatternBreaks } from '@/lib/formats/patternBreakLength';
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
@@ -366,6 +367,9 @@ export async function parseIMSFile(
       return { note, instrument, volume: 0, effTyp, eff, effTyp2: 0, eff2: 0 };
     },
   };
+
+  // A pattern break (D00) followed by empty rows ends a shortened pattern; read it back as the pattern length.
+  trimAtPatternBreaks(patterns);
 
   return {
     name:            songName,
