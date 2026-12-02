@@ -100,6 +100,13 @@ export function fundamentalHz(x: Float32Array, minHz = 30, maxHz = 4000): number
     r[l] = s / e0;
     if (r[l] > best) best = r[l];
   }
+  // The bar is 90 % of the best PEAK when a peak holds at least half the energy: the value at the short-lag bound
+  // is the falling slope of the zero-lag peak, no periodicity, and for a low note that fades it tops the note's own
+  // period (cockwise.mug instrument 3 at 57.9 Hz: r(12) = 0.944, r(829) = 0.847, read as no pitch). Weaker peaks
+  // keep the slope's bar: it is what reads a noise sample as no pitch (mighty bombjack.mc voice 3, best peak 0.464).
+  let peak = -1;
+  for (let l = lo + 1; l < hi; l++) if (r[l] > peak && r[l] >= r[l - 1] && r[l] >= r[l + 1]) peak = r[l];
+  if (peak >= 0.5) best = peak;
   let pick = 0;
   for (let l = lo + 1; l < hi; l++) if (r[l] >= 0.9 * best && r[l] >= r[l - 1] && r[l] >= r[l + 1]) { pick = l; break; }
   if (!pick) return 0;
