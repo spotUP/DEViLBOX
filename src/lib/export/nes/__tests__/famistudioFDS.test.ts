@@ -252,6 +252,27 @@ describe('FDS instrument pitch macro under linear pitch (infinity.fur, FDS chann
 });
 
 describe('FDS linear-pitch slide (infinity.fur order 6 row 9, E1 81 on E-3)', () => {
+  /** SYNTHETIC FIXTURE (in memory): infinity with every channel emptied except FDS order 0 row 0, the song's first FDS note
+   *  with E1 A2 on a copy of its instrument whose only pitch macro is a held +12 (1/128 semitone). */
+  it('merges a fast E1 slide into the pitch-macro envelope: offsets of note + slide + macro, not a 0x50 step capped at 127', async () => {
+    // infinity FDS frames 979 / 998: E1 A2 needs ~67 register units per frame, the 0x50 step tops out at 63.5.
+    const m = await load('public/data/songs/furnace/nes/infinity.fur');
+    const s = m.subsongs[0], key = `0_5_${s.orders[5][0]}`;
+    const top = m.patterns.get(key)!.rows.find((c) => c.note >= 1 && c.note <= 12 && c.instrument >= 0)!;
+    const empty = { ...top, note: 0, octave: 0, instrument: -1, volume: -1, effects: [] };
+    const base = m.instruments[top.instrument];
+    const macros = [...base.macros.filter((x) => x.code !== 1 && x.code !== 4), { code: 4, length: 1, loop: 255, release: 255, mode: 0, type: 0, delay: 0, speed: 1, data: [12] }];
+    const patterns: FurnaceModule['patterns'] = new Map([...m.patterns].map(([k, p]) => [k, { ...p, rows: p.rows.map((_, r) =>
+      (k === key && r === 0 ? { ...top, instrument: m.instruments.length, volume: -1, effects: [{ type: 0xe1, value: 0xa2 }] } : empty)) }]));
+    const song = furnaceToFamistudio({ ...m, patterns, instruments: [...m.instruments, { ...base, macros }] }, 0, 0x2000);
+    const env = Buffer.from(song.music.slice(song.sizes.header + song.sizes.samples, song.sizes.header + song.sizes.samples + song.sizes.envelopes));
+    // Frame f: slide min(256, 160 (f + 1)) units (x = 10: 10 * 4 * pitchSlideSpeed 4 per tick, on the row tick too) + macro 12,
+    // rounded once on the note (A-3, 70; E-3 = 65).
+    const offs = Array.from({ length: 240 }, (_, f) => fdsPitchOffset(70, 12 + Math.min(256, 160 * (f + 1))));
+    expect(offs[0] - fdsPitchOffset(70, 12)).toBeGreaterThan(63); // frame 0 slide step beyond one 0x50 step (frame 1 hits the 256 cap)
+    const lt = loopPeriodicTail(offs.map((o, i) => o - (offs[i - 1] ?? 0)));
+    expect(env.indexOf(Buffer.from(encodeEnvelope(lt.deltas, lt.loop, -1, 'pitch', true)))).toBeGreaterThanOrEqual(0);
+  }, 120000);
   it('slides on the FDS frequency curve and lands on the target on the row tick: E-3 773 -> F-3 819', () => {
     // Furnace 0.6.8.3 capture, FDS frames 958-959: 762 then 807 = table E-3 773 / F-3 819 under the LFO pitch macro's -11/-12
     // (1 semitone per tick). Before the fix the slide was dropped under linear pitch and the channel held E-3.
