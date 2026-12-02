@@ -47,19 +47,37 @@ const FORMATS: Fmt[] = [
   { name: 'InStereo 2', paths: ['instereo!-2.0/spaceflight.is20', 'instereo!-2.0/stereo_feeling.is20'], parse: async () => (await import('@/lib/import/formats/InStereo2Parser')).parseInStereo2File },
 ];
 
-/** The grid's sounded note-on pitches per channel in song order (typed note + the layout's playTranspose). */
-function gridPitches(song: TrackerSong): number[][] {
+/**
+ * The grid's sounded note-on pitches per channel in song order (typed note + the layout's playTranspose). A layout
+ * whose grid name is not its stored note (storeNote) also hands the cell's stored fields, decoded from the module.
+ */
+function gridPitches(song: TrackerSong, bytes: Uint8Array): number[][] {
   const out: number[][] = song.patterns[0].channels.map(() => []);
   const order = song.songPositions?.length ? song.songPositions : song.patterns.map((_, i) => i);
-  const layout = song.uadePatternLayout ?? song.uadeVariableLayout;
-  for (const p of order) song.patterns[p]?.channels.forEach((c, ch) => c.rows.forEach((r, row) => { if (r.note > 0 && r.note < 97) out[ch].push(soundedGridNote(layout, r.note, p, row, ch)); }));
+  const fixed = song.uadePatternLayout;
+  const layout = fixed ?? song.uadeVariableLayout;
+  const stored = (p: number, row: number, ch: number) => {
+    const off = fixed?.storeNote && fixed.decodeCell ? fixed.getCellFileOffset?.(p, row, ch) ?? -1 : -1;
+    return off >= 0 ? fixed!.decodeCell!(bytes.subarray(off, off + fixed!.bytesPerCell), off) : undefined;
+  };
+  for (const p of order) song.patterns[p]?.channels.forEach((c, ch) => c.rows.forEach((r, row) => { if (r.note > 0 && r.note < 97) out[ch].push(soundedGridNote(layout, r.note, p, row, ch, stored(p, row, ch))); }));
   return out;
 }
+
+/** Consecutive repeats folded to one: a voice whose instrument rewrites its period (retrigger, arpeggio of one pitch) reads as one note. */
+const fold = (a: number[]): number[] => a.filter((x, i) => i === 0 || x !== a[i - 1]);
 
 const compared = { songs: 0, channels: 0 };
 /** Formats whose opening this oracle reads cleanly: the share of exact leading intervals must stay at or above the floor. */
 // Sonic Arranger: sounded grid (typed note + playTranspose) opens like Paula: min exact-prefix 0.43 (mega end), 1.00 (almighty); typed notes alone gave 0.17.
 const FLOORS: Record<string, number> = { 'Digital Sound Studio': 0.95, 'Sonic Arranger': 0.4 };
+/**
+ * Formats whose voices retrigger, arpeggio or slide a held note (Paula logs 2-3x the grid's note-ons, so the raw span
+ * score reads only part of the grid): the mean over playing channels of the folded score (repeats folded on both sides).
+ * Measured 2026-12-02: DM1 triplex 0.97 (0.66 when bytes 1..24 were read as C-0), crusaders 0.74 (ch2/ch3 arpeggio
+ * noise); InStereo 1 fantasi8 0.78; InStereo 2 spaceflight 0.72, stereo_feeling 0.68.
+ */
+const FOLDED_FLOORS: Record<string, number> = { 'Delta Music 1': 0.7, 'InStereo 1': 0.6, 'InStereo 2': 0.6 };
 const mins: Record<string, number> = {};
 
 /**
@@ -96,21 +114,27 @@ describe.each(FORMATS)('$name: every corpus song against UADE', (fmt) => {
     const parse = await fmt.parse();
     const song = await parse(bytes, name);
     expect(song, 'parsed').toBeTruthy();
-    const grid = gridPitches(song!);
+    const grid = gridPitches(song!, bytes);
     let paula;
     try { paula = await paulaNotes(mod, bytes, name, join(process.cwd(), SONGS, rel, '..'), PAULA_SECONDS); } catch (e) { console.log(`ROW ${fmt.name} | ${name} | UADE: ${(e as Error).message}`); return; }
     const scores: number[] = [];
     const prefix: number[] = [];
+    const folded: number[] = [];
     for (let ch = 0; ch < grid.length; ch++) {
       let best = 0;
       for (let v = 0; v < 4; v++) for (const [read, seq] of [['loose', paula.loose[v]], ['strict', paula.strict[v]]] as const) {
         if (read === 'strict' && seq.length * 2 < grid[ch].length) continue;
         best = Math.max(best, score(grid[ch], seq));
       }
-      if (grid[ch].length >= 5) { scores.push(best); prefix.push(Math.max(...[0, 1, 2, 3].map((v) => exactPrefix(grid[ch], paula.loose[v])))); }
+      if (grid[ch].length >= 5) {
+        scores.push(best); prefix.push(Math.max(...[0, 1, 2, 3].map((v) => exactPrefix(grid[ch], paula.loose[v]))));
+        folded.push(Math.max(...[0, 1, 2, 3].flatMap((v) => [score(fold(grid[ch]), fold(paula.loose[v])), score(fold(grid[ch]), fold(paula.strict[v]))])));
+      }
     }
-    console.log(`ROW ${fmt.name} | ${name} | channels ${grid.length} playing ${scores.length} | scores ${scores.map((x) => x.toFixed(2)).join(' ')} | exact-prefix share ${prefix.map((x) => x.toFixed(2)).join(' ')} | min ${scores.length ? Math.min(...scores).toFixed(2) : 'n/a'}`);
+    const foldedMean = folded.length ? folded.reduce((a, b) => a + b, 0) / folded.length : 0;
+    console.log(`ROW ${fmt.name} | ${name} | channels ${grid.length} playing ${scores.length} | scores ${scores.map((x) => x.toFixed(2)).join(' ')} | exact-prefix share ${prefix.map((x) => x.toFixed(2)).join(' ')} | folded ${folded.map((x) => x.toFixed(2)).join(' ')} mean ${foldedMean.toFixed(2)} | min ${scores.length ? Math.min(...scores).toFixed(2) : 'n/a'}`);
     compared.songs++; compared.channels += scores.length;
+    if (fmt.name in FOLDED_FLOORS) expect(foldedMean, `${name}: folded mean score`).toBeGreaterThanOrEqual(FOLDED_FLOORS[fmt.name]);
     if (fmt.name in FLOORS) {
       expect(Math.min(...prefix), `${name}: exact leading note share`).toBeGreaterThanOrEqual(FLOORS[fmt.name]);
       // Teeth (zrimay: its voices are melodic; doxtro3's are near-constant pitch, a shuffle leaves them equal): the same notes in a seeded shuffle do not open like Paula's.
