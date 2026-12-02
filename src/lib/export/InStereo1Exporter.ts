@@ -124,7 +124,7 @@ const sameGridCell = (a: TrackerCell | undefined, b: TrackerCell | undefined): b
 interface IS10PositionEntry { startTrackRow: number; soundTranspose: number; noteTranspose: number }
 
 /**
- * One edited track line, field by field: what the grid changed is encoded (the note less the position's note transpose,
+ * One edited track line, field by field: what the grid changed is encoded (the typed note as is,
  * the instrument less its sound transpose, as the player adds them back), what it did not change keeps the module's
  * bytes (the arpeggio number and the effects the grid does not show).
  */
@@ -133,8 +133,9 @@ function writeEditedLine(lines: Uint8Array, at: number, now: TrackerCell, was: T
     if ((now.note ?? 0) === 0) lines[at] = 0;
     else if (now.note === 97) lines[at] = 0x7f;
     else {
-      const value = xmNoteToIS10(now.note) - pos.noteTranspose;
-      if (value < 1 || value > 0x7e) warn(`note ${now.note} has no value under this position's transpose ${pos.noteTranspose}`);
+      // The grid shows the typed note; the player adds the position's note transpose at play time.
+      const value = xmNoteToIS10(now.note);
+      if (value < 1 || value > 0x7e) warn(`note ${now.note} has no InStereo! 1.0 note value`);
       else lines[at] = value;
     }
   }

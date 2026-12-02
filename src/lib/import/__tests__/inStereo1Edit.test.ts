@@ -5,8 +5,9 @@
  *
  * Layout (thoughts/spot/2026-11-04_instereo1-layout.md): header u16 @8 positions, u16 @10 track rows; positions are
  * 4 voices x {u16 startTrackRow, s8 soundTranspose, s8 noteTranspose}; the track is one array of 4-byte lines
- * {note, instrument, effect (low nibble), arg} that every position and voice reads a run of. Grid note = line byte 0
- * + noteTranspose + 36 (XM), so an edit stores note - 36 - noteTranspose in byte 0 of the line the cell was read from.
+ * {note, instrument, effect (low nibble), arg} that every position and voice reads a run of. Grid note = the typed line
+ * byte 0 - 36 (XM; the position's noteTranspose is added at play time), so an edit stores note + 36 in byte 0 of the
+ * line the cell was read from.
  */
 import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';

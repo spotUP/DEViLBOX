@@ -597,10 +597,9 @@ export function parseInStereo2File(bytes: Uint8Array, filename: string): Tracker
           continue;
         }
 
-        let noteIdx = line.note;
-        if (!line.disableNoteTranspose) {
-          noteIdx = Math.max(1, Math.min(108, noteIdx + pos.noteTranspose));
-        }
+        // Note = the TYPED note, as the InStereo! 2.0 editor shows it; the position's note transpose is added by the
+        // player at play time (playTranspose in the layout below), never in the grid.
+        const noteIdx = line.note;
 
         let instrNum = line.instrument;
         if (instrNum > 0 && instrNum !== 0x80 && !line.disableSoundTranspose) {
@@ -694,15 +693,12 @@ export function parseInStereo2File(bytes: Uint8Array, filename: string): Tracker
     propagateSharedCells: true,
     // Instrument (sound transpose) and effects belong to the position's view, not the stored line; the encoder keeps those bytes.
     positionBoundFields: () => ['instrument', 'volume', 'effTyp', 'eff', 'effTyp2', 'eff2'],
-    // The player plays line note + the position's note transpose (period-table index = semitones), unless the line
-    // disables it. Null where either side leaves the grid range (the grid clamps there).
-    noteOffset: (pattern: number, row: number, channel: number): number | null => {
+    // Grid note = the typed line note (no noteOffset: stored note = grid note). The player adds the position's note
+    // transpose (period-table index = semitones) at play time unless the line disables it.
+    playTranspose: (pattern: number, row: number, channel: number): number => {
       const pos = positions[firstPos + pattern]?.[channel];
       const line = pos ? trackLines[pos.startTrackRow + row] : undefined;
-      if (!pos || !line || line.note === 0x7f || line.note === 0x80) return null;
-      const t = line.disableNoteTranspose ? 0 : pos.noteTranspose;
-      const n = line.note ? line.note - 36 : 48;
-      return n < 1 || n > 96 || n + t < 1 || n + t > 96 ? null : t;
+      return !pos || !line || line.disableNoteTranspose ? 0 : pos.noteTranspose;
     },
     decodeCell: (raw: Uint8Array): TrackerCell => {
       const byt1 = raw[0];
