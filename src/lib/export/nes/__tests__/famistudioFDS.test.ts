@@ -251,6 +251,31 @@ describe('FDS instrument pitch macro under linear pitch (infinity.fur, FDS chann
     const lt = loopPeriodicTail([...deltas, ...new Array<number>(240 - deltas.length).fill(0)]);
     expect(env.indexOf(Buffer.from(encodeEnvelope(lt.deltas, lt.loop, -1, 'pitch', true)))).toBeGreaterThanOrEqual(0);
   }, 120000);
+
+  /** SYNTHETIC FIXTURE (in memory): infinity with every channel emptied except FDS order 0: row 0 plays the song's first FDS
+   *  note on a copy of its instrument whose pitch macro steps 0 -> +24 on tick 1 and holds; row 2 is a 03 porta note
+   *  two semitones away (no attack). */
+  it('keeps the pitch macro running across a 03 porta note: offset carried, not restarted at phase 0 (infinity FDS frame 3163)', async () => {
+    const m = await load('public/data/songs/furnace/nes/infinity.fur');
+    const s = m.subsongs[0], key = `0_5_${s.orders[5][0]}`;
+    const top = m.patterns.get(key)!.rows.find((c) => c.note >= 1 && c.note <= 12 && c.instrument >= 0)!;
+    const empty = { ...top, note: 0, octave: 0, instrument: -1, volume: -1, effects: [] };
+    const base = m.instruments[top.instrument];
+    const macros = [...base.macros.filter((x) => x.code !== 1 && x.code !== 4), { code: 4, length: 2, loop: 255, release: 255, mode: 0, type: 0, delay: 0, speed: 1, data: [0, 24] }];
+    const dn = top.note <= 10 ? 2 : -2;
+    const patterns: FurnaceModule['patterns'] = new Map([...m.patterns].map(([k, p]) => [k, { ...p, rows: p.rows.map((_, r) =>
+      (k === key && r === 0 ? { ...top, instrument: m.instruments.length, volume: -1, effects: [] }
+        : k === key && r === 2 ? { ...top, note: top.note + dn, instrument: -1, volume: -1, effects: [{ type: 0x03, value: 0x40 }] } : empty)) }]));
+    const song = furnaceToFamistudio({ ...m, patterns, instruments: [...m.instruments, { ...base, macros }] }, 0, 0x2000);
+    const env = Buffer.from(song.music.slice(song.sizes.header + song.sizes.samples, song.sizes.header + song.sizes.samples + song.sizes.envelopes));
+    // The driver keeps the running offset (+24 on the old note) across 0x49: the porta envelope only moves it to +24 on the
+    // new note and holds. Restarting at phase 0 sent 0 then +24 on top of the carried offset (twice the macro).
+    const sent = (k: number): boolean => {
+      const lt = loopPeriodicTail([fdsPitchOffset(k + dn, 24) - fdsPitchOffset(k, 24), ...new Array<number>(239).fill(0)]);
+      return env.indexOf(Buffer.from(encodeEnvelope(lt.deltas, lt.loop, -1, 'pitch', true))) >= 0;
+    };
+    expect(Array.from({ length: 90 }, (_, i) => i + 3).some(sent)).toBe(true);
+  }, 120000);
 });
 
 describe('FDS linear-pitch slide (infinity.fur order 6 row 9, E1 81 on E-3)', () => {
