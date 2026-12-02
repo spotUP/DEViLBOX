@@ -327,7 +327,7 @@ export const DubDeckStrip: React.FC = () => {
   // is on screen, the live row does not draw them a second time.
   const deckBindings = useDeckBindings(deckShape.kind === 'controller' ? deckShape.layout : null, deckLayer, DECK_MOVE_INDEX);
   const onDeck = useMemo(() => busParamsOnDeck(deckBindings), [deckBindings]);
-  const deckOnScreen = !stripCollapsed && activeTab === 'perform' && deckShape.kind === 'controller';
+  const deckOnScreen = !stripCollapsed && (activeTab === 'perform' || activeTab === 'school') && deckShape.kind === 'controller';
   const showLiveRowSlider = (param: string) => !(deckOnScreen && onDeck.has(param));
 
   /**
@@ -2218,7 +2218,8 @@ export const DubDeckStrip: React.FC = () => {
       {!stripCollapsed && (
       <>
       {/* ── PERFORM tab ─────────────────────────────────────────────────────── */}
-      {activeTab === 'perform' && (<>
+      {/* School floats over the deck, so its cued moves stay on screen. */}
+      {(activeTab === 'perform' || activeTab === 'school') && (<>
       {moveTooltip}
 
       {/* One deck, two orders for its move rows. The controller order puts
