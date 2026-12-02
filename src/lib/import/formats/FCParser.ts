@@ -1054,7 +1054,7 @@ export function parseFCFile(buffer: ArrayBuffer, filename: string, moduleBase = 
   let currentSpeed = 3;
   const trackerPatterns: Pattern[] = [];
 
-  const cellNoteOffsets = new Map<string, number | null>();
+  const untypedCells = new Set<string>(); // cells whose grid note is a sounded pitch with no typed byte
   for (let seqIdx = 0; seqIdx < sequences.length; seqIdx++) {
     const seq = sequences[seqIdx];
     const channelRows: TrackerCell[][] = [[], [], [], []];
@@ -1185,14 +1185,16 @@ export function parseFCFile(buffer: ArrayBuffer, filename: string, moduleBase = 
           } else {
             periodIdx = transpose & 0x7F; // absolute index, no note/transpose added
           }
-          xmNote = fcPeriodIdxToXM(periodIdx);
-          // Grid note = stored byte (decode space: byte + 37) moved by this position's transposes. An absolute-pitch
-          // trigger has no stored note behind its grid note (null).
-          // shortcut: one linear offset per cell assumes FC_PERIODS is a semitone ladder around the note, upgrade to a
-          // per-note lookup if a period table with gaps turns up.
+          // Grid note = the TYPED pattern note, as FC's pattern editor shows it (byte N = period index N untransposed,
+          // fcPeriodIdxToXM(N) = N + 13). The sequence transpose and the freq-macro transpose stay in their own data and
+          // are applied at play time (FutureComposer WASM). A byte outside 1-72 has no typed note: keep the sounded pitch.
           const storedNote = fcNote & 0x7F;
-          cellNoteOffsets.set(`${seqIdx}:${row}:${ch}`,
-            transpose >= 0 && storedNote >= 1 && storedNote <= 72 ? xmNote - (storedNote + 37) : null);
+          if (storedNote >= 1 && storedNote <= 72) {
+            xmNote = storedNote + 13;
+          } else {
+            xmNote = fcPeriodIdxToXM(periodIdx);
+            untypedCells.add(`${seqIdx}:${row}:${ch}`);
+          }
         } else if (fcNote === 0x49 || (fcPat && fcPat.val[row] === 0xF0)) {
           xmNote = 97; // note off
         }
@@ -1348,16 +1350,16 @@ export function parseFCFile(buffer: ArrayBuffer, filename: string, moduleBase = 
     moduleSize: buffer.byteLength,
     encodeCell: createFCEncoder(instrReverseMap),
     encodeOverStored: true,
-    // A grid pattern is a sequence position; its four channels play shared FC patterns, transposed per position.
+    // A grid pattern is a sequence position; its four channels play shared FC patterns (typed notes, transposed only at play time).
     propagateSharedCells: true,
     positionBoundFields: () => ['instrument', 'volume', 'effTyp', 'eff', 'effTyp2', 'eff2'],
-    // A row the replayer did not trigger keeps the note the position's sequence transpose gives (no simulated pitch).
+    // Grid note = typed byte + 13 = decode space (byte + 37) - 24; null where the grid holds a sounded pitch with no typed note.
     noteOffset: (pattern, row, channel) => {
-      const seq = sequences[pattern];
-      if (!seq) return null;
-      const known = cellNoteOffsets.get(`${pattern}:${row}:${channel}`);
-      return known !== undefined ? known : seq.transpose[channel] - 24;
+      if (!sequences[pattern]) return null;
+      const key = `${pattern}:${row}:${channel}`;
+      return untypedCells.has(key) ? null : -24;
     },
+    playTranspose: (pattern, _row, channel) => sequences[pattern]?.transpose[channel] ?? 0,
     decodeCell: (bytes: Uint8Array): TrackerCell => {
       // Inverse of FCEncoder's 2-byte cell: [note, val]
       const noteByte = bytes[0];
