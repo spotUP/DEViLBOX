@@ -954,12 +954,10 @@ export const useTrackerStore = create<TrackerStore>()(
               // Resolve the actual track number from the position→track map
               const meta = pattern.importMetadata as Record<string, unknown> | undefined;
               const trackMap = meta?.prtTrackMap as number[] | undefined;
-              const transposeMap = meta?.prtTransposeMap as number[] | undefined;
               const trackNum = trackMap?.[channelIndex] ?? (patternIndex + 1);
               if (trackNum === 0) return; // track 0 = empty/muted
-              const transpose = transposeMap?.[channelIndex] ?? 0;
               const { encodePreTrackerCell } = await import('@lib/export/PreTrackerExporter');
-              const [pitchCtrl, instEffect, effectData] = encodePreTrackerCell(fullCell, transpose);
+              const [pitchCtrl, instEffect, effectData] = encodePreTrackerCell(fullCell);
               PreTrackerEngine.getInstance().setTrackCell(trackNum, rowIndex, pitchCtrl, instEffect, effectData);
             });
           }

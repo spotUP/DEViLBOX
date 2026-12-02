@@ -518,7 +518,6 @@ export function parseDeltaMusic2File(bytes: Uint8Array, filename: string): Track
 
       const entry = trackEntries[trackPos];
       const blockIdx = entry.blockNumber;
-      const transpose = entry.transpose;
       const block = blockIdx < blocks.length ? blocks[blockIdx] : null;
 
       for (let row = 0; row < 16; row++) {
@@ -529,13 +528,11 @@ export function parseDeltaMusic2File(bytes: Uint8Array, filename: string): Track
 
         const line = block[row];
 
-        // DM2 note byte + transpose → XM note number (1-based; 0 = no note)
-        // The DM2 period table index is the XM note number directly.
-        // Valid range: 1-84 (clamped). 0 means no note.
+        // The grid shows the typed DM2 note byte (the period table index is the XM note number directly);
+        // the track entry's transpose is a play-time offset reported by the layout's playTranspose.
         let xmNote = 0;
         if (line.note > 0) {
-          const noteIdx = line.note + transpose;
-          xmNote = Math.max(1, Math.min(96, noteIdx));
+          xmNote = Math.min(96, line.note);
         }
 
         // DEViLBOX instruments are 1-based
@@ -668,12 +665,13 @@ export function parseDeltaMusic2File(bytes: Uint8Array, filename: string): Track
       return { patches, noteUnchanged: false };
     },
     encodeOverStored: true,
-    // A grid pattern is a song position; each channel plays a shared block, transposed by its track entry.
+    // A grid pattern is a song position; each channel plays a shared block. The cell shows the typed note, so every
+    // position that plays the block shows the same cell.
     propagateSharedCells: true,
     // Effects show XM-mapped and are not written back over a module cell (encoder), so they stay with the position.
     positionBoundFields: () => ['volume', 'effTyp', 'eff', 'effTyp2', 'eff2'],
-    // shortcut: a cell whose note + transpose was clamped to 1..96 gets the plain transpose, upgrade to a per-cell map if one is edited.
-    noteOffset: (pattern: number, _row: number, channel: number): number | null => trackEntryAt(pattern, channel)?.transpose ?? null,
+    // The track entry's transpose the player adds to the typed note (semitones); never applied to the grid.
+    playTranspose: (pattern: number, _row: number, channel: number): number => trackEntryAt(pattern, channel)?.transpose ?? 0,
     getCellFileOffset: (pattern: number, row: number, channel: number): number => {
       const entry = trackEntryAt(pattern, channel);
       if (!entry || entry.blockNumber >= numBlocks) return -1;

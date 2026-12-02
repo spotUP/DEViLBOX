@@ -39,12 +39,14 @@ function readNullString(v: DataView, off: number, maxLen: number): string {
 
 /**
  * PreTracker note values: 0 = none, 1 = C-1, 2 = C#1, ..., 12 = B-1,
- * 13 = C-2, ..., 61 = C-6.
+ * 13 = C-2, ..., 60 = B-5; 61 (0x3D, NOTE_OFF_PITCH in pretracker.c) = note off.
  * XM notes: 1 = C-0, 13 = C-1, 25 = C-2, etc.
- * PreTracker note N maps to XM note N + 12.
+ * PreTracker note N maps to XM note N + 12; note off maps to XM note off (97).
  */
+export const PRT_NOTE_OFF = 0x3D;
 function prtNoteToXM(note: number): number {
   if (note === 0) return 0;
+  if (note === PRT_NOTE_OFF) return 97;
   return note + 12;
 }
 
@@ -211,11 +213,9 @@ export async function parsePreTrackerFile(
     const channels = posEntry.map((entry, ch) => {
       const scPat = readSingleChannelPattern(entry.pattern);
       const rows = scPat.map((cell) => {
-        let xmNote = prtNoteToXM(cell.note);
-        // Apply transpose (semitones) from order list
-        if (xmNote > 0 && entry.transpose !== 0) {
-          xmNote = Math.max(1, Math.min(119, xmNote + entry.transpose));
-        }
+        // The grid shows the typed note; the order entry's transpose (semitones, kept in prtTransposeMap) is
+        // added by the player at play time.
+        const xmNote = prtNoteToXM(cell.note);
 
         // Map PreTracker effects to XM effect columns
         let effTyp = 0;

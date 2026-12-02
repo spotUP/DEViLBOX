@@ -141,16 +141,15 @@ function planFromCarrier(song: SongWithCarrier): Layout | string {
       }
       if (!src || src.partIdx !== at.partIdx || src.row !== at.row) return 'grid no longer matches the stored part steps';
       if (!cell) continue;
-      const step = sc.steps[at.si];
       const orig = st.parts[at.partIdx].steps[at.row];
-      const wantNote = orig.note > 0 ? clampNote(orig.note + step.transp) : 0;
+      const wantNote = orig.note > 0 ? clampNote(orig.note) : 0;
       const wantIns = orig.ins > 0 && orig.ins < st.instrumentCount ? orig.ins : 0;
       const wantEffTyp = orig.eff !== 0 ? ST_FX_BASE + (orig.eff >> 4) : 0;
       const wantEff = orig.eff & 0x0f;
       const target = parts[at.partIdx].steps[at.row];
       if ((cell.note ?? 0) !== wantNote) {
         const n = cell.note ?? 0;
-        target.note = n >= 1 && n <= 96 ? Math.max(0, Math.min(255, n - step.transp)) : 0;
+        target.note = n >= 1 && n <= 96 ? n : 0; // typed note; the step transp stays as stored
       }
       if ((cell.instrument ?? 0) !== wantIns) target.ins = (cell.instrument ?? 0) & 0xff;
       if ((cell.effTyp ?? 0) !== wantEffTyp || (cell.eff ?? 0) !== wantEff) {

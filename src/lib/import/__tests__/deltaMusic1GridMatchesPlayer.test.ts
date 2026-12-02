@@ -29,17 +29,29 @@ import type { TrackerSong } from '@/engine/TrackerReplayer';
 async function load(rel: string): Promise<TrackerSong> {
   const raw = readFileSync(join(process.cwd(), rel));
   const ab = raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.byteLength) as ArrayBuffer;
-  return parseDeltaMusic1File(ab, rel.split('/').pop() ?? rel);
+  const song = await parseDeltaMusic1File(ab, rel.split('/').pop() ?? rel);
+  moduleBytes.set(song, new Uint8Array(ab));
+  return song;
 }
+const moduleBytes = new WeakMap<TrackerSong, Uint8Array>();
 
 /** A channel's notes in song order, consecutive repeats collapsed. */
+// The pitch Paula plays: the grid shows the typed note byte, the player adds the track transpose (playTranspose)
+// in period-index steps. The byte is read from the module (a typed byte below C-0 reads as C-0 on the grid).
 function channelPitches(song: TrackerSong, ch: number, count: number): number[] {
+  const layout = song.uadePatternLayout, bytes = moduleBytes.get(song);
+  if (!layout?.getCellFileOffset || !layout.playTranspose || !bytes) throw new Error('layout incomplete');
+  const cellOffset = layout.getCellFileOffset.bind(layout);
   const out: number[] = [];
   for (const p of song.songPositions) {
-    for (const cell of song.patterns[p].channels[ch].rows) {
-      if (cell.note > 0 && cell.note < 97 && cell.note !== out[out.length - 1]) out.push(cell.note);
-      if (out.length === count) return out;
-    }
+    song.patterns[p].channels[ch].rows.forEach((cell, row) => {
+      if (out.length === count || cell.note <= 0 || cell.note >= 97) return;
+      const typed = bytes[cellOffset(p, row, ch) + 1];
+      expect(dm1IndexToNote(typed)).toBe(cell.note);
+      const heard = dm1IndexToNote((typed + (layout.playTranspose?.(p, row, ch) ?? 0)) & 0xff);
+      if (heard !== out[out.length - 1]) out.push(heard);
+    });
+    if (out.length === count) return out;
   }
   return out;
 }

@@ -533,7 +533,6 @@ export async function parseDeltaMusic1File(buffer: ArrayBuffer, filename: string
 
       const entry = chEntries[trackPos];
       const blockIdx = entry.blockNumber;
-      const chTranspose = entry.transpose;
       const block = blockIdx < blocks.length ? blocks[blockIdx] : null;
       for (let row = 0; row < 16; row++) {
         if (!block) {
@@ -543,11 +542,11 @@ export async function parseDeltaMusic1File(buffer: ArrayBuffer, filename: string
 
         const line = block[row];
 
-        // Convert DM1 note index (with channel transpose) to XM note number
+        // The grid shows the typed DM1 note index; the player adds the channel transpose as a byte at play time
+        // (the layout's playTranspose reports it).
         let xmNote = 0;
         if (line.note !== 0) {
-          // The player adds note and transpose as bytes (frequency_data is a byte).
-          xmNote = dm1IndexToNote(line.note + chTranspose);
+          xmNote = dm1IndexToNote(line.note);
         }
 
         // Instrument is 0-based in DM1, 1-based in DEViLBOX; only set on a note trigger
@@ -694,22 +693,19 @@ export async function parseDeltaMusic1File(buffer: ArrayBuffer, filename: string
     propagateSharedCells: true,
     // Effects show XM-mapped and are not written back over a module cell (encoder), so they stay with the position.
     positionBoundFields: () => ['volume', 'effTyp', 'eff', 'effTyp2', 'eff2'],
-    // The player plays Periods[(note byte + transpose) & 0xff]; the grid names that pitch. The transpose moves a
-    // period-table index, not semitones (the table skips 1016, and stored bytes below C-0 such as triplex1's 10 and
-    // 22 have no note name), so the stored byte is taken back in index space and rides in the `period` carrier.
-    // Null for a note the table lacks (A-0) or that would store as byte 0 (no note).
-    storeNote: (pattern: number, _row: number, channel: number, gridNote: number): Partial<TrackerCell> | null => {
-      const entry = trackEntryAt(pattern, channel);
+    // The grid names the typed note byte; the player plays Periods[(note byte + transpose) & 0xff]. The table is
+    // not one semitone per index (it skips 1016, and bytes below C-0 such as triplex1's 10 and 22 read as C-0), so
+    // the stored byte rides exact in the `period` carrier. Null for a note the table lacks (A-0).
+    storeNote: (_pattern: number, _row: number, _channel: number, gridNote: number): Partial<TrackerCell> | null => {
       const idx = noteToDM1Index(gridNote);
-      if (!entry || idx === 0 || dm1IndexToNote(idx) !== gridNote) return null;
-      const byte = (idx - entry.transpose) & 0xff;
-      return byte === 0 ? null : { period: byte };
+      if (idx === 0 || dm1IndexToNote(idx) !== gridNote) return null;
+      return { period: idx };
     },
-    playedNote: (pattern: number, _row: number, channel: number, stored: Partial<TrackerCell>): number | null => {
-      const entry = trackEntryAt(pattern, channel);
-      if (!entry || !stored.period) return null;
-      return dm1IndexToNote(stored.period + entry.transpose) || null;
-    },
+    playedNote: (_pattern: number, _row: number, _channel: number, stored: Partial<TrackerCell>): number | null =>
+      stored.period ? dm1IndexToNote(stored.period) || null : null,
+    // The track entry's transpose the player adds to the note byte, in period-table index steps (not semitones);
+    // never applied to the grid.
+    playTranspose: (pattern: number, _row: number, channel: number): number => trackEntryAt(pattern, channel)?.transpose ?? 0,
     getCellFileOffset: (pattern: number, row: number, channel: number): number => {
       const entry = trackEntryAt(pattern, channel);
       if (!entry || entry.blockNumber >= numBlocks) return -1;

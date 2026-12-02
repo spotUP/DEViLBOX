@@ -12,6 +12,7 @@
 
 import type { Pattern } from '@/types';
 import { PreTrackerEngine } from '@/engine/pretracker/PreTrackerEngine';
+import { PRT_NOTE_OFF } from '@lib/import/formats/PreTrackerParser';
 
 export interface PreTrackerExportResult {
   data: Blob;
@@ -22,9 +23,9 @@ export interface PreTrackerExportResult {
 /** Encode one grid cell as the 3 bytes of a .prt single-channel pattern row (also the live-edit message). */
 export function encodePreTrackerCell(
   cell: { note: number; instrument: number; effTyp: number; eff: number },
-  transpose: number,
 ): [pitchCtrl: number, instEffect: number, effectData: number] {
-  const prtNote = cell.note > 0 ? Math.min(60, Math.max(0, cell.note - 12 - transpose)) : 0;
+  // The cell holds the typed note; the order transpose (prtTransposeMap) stays in the order list.
+  const prtNote = cell.note === 97 ? PRT_NOTE_OFF : cell.note > 0 ? Math.min(60, Math.max(0, cell.note - 12)) : 0;
   const inst = cell.instrument & 0x1F;
   const arpFlag = cell.effTyp === 0 && cell.eff !== 0 ? 0x40 : 0;
   return [
@@ -46,14 +47,13 @@ export async function patchPreTrackerCells(buf: Uint8Array, patterns: Pattern[],
     const meta = original[p]?.importMetadata;
     if (!meta) return;
     const tracks = meta.prtTrackMap ?? [];
-    const transposes = meta.prtTransposeMap ?? [];
     pat.channels.forEach((ch, c) => ch.rows.forEach((cell, row) => {
       const was = original[p].channels[c]?.rows[row];
       if (!was || (was.note === cell.note && was.instrument === cell.instrument && was.effTyp === cell.effTyp && was.eff === cell.eff)) return;
       if (!tracks[c]) { warnings.push(`Position ${p} channel ${c}: track 0 is empty, edit at row ${row} not saved`); return; }
       const at = dataOffset + ((tracks[c] - 1) * pat.length + row) * 3;
       if (at + 3 > buf.length) { warnings.push(`Position ${p} channel ${c} row ${row}: out of bounds`); return; }
-      buf.set(encodePreTrackerCell(cell, transposes[c] ?? 0), at);
+      buf.set(encodePreTrackerCell(cell), at);
     }));
   });
 }

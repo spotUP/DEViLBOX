@@ -519,13 +519,13 @@ export function parseSawteethFile(bytes: Uint8Array, filename: string): TrackerS
 
   const { rowTicks, rows: playRows, restartRow } = sawteethGridLayout(channels, parts);
 
-  const expandedChannels: Array<Array<(SawteethStep & { partIdx: number; row: number }) | null>> = playRows.map((flat, ch) =>
+  const expandedChannels: Array<Array<(SawteethStep & { partIdx: number; row: number }) | null>> = playRows.map((flat) =>
     flat.map((src) => {
       if (!src) return null;
       const s = parts[src.partIdx].steps[src.row];
-      // Apply note transpose from channel step
-      const transp = channels[ch].steps[src.si].transp;
-      const note = s.note > 0 ? Math.max(1, Math.min(96, s.note + transp)) : 0;
+      // The grid shows the typed part note. The channel step's transp (channels[ch].steps[src.si].transp, kept in
+      // sawteethStored) is the play-time transpose; there is no UADE layout here to report it as playTranspose.
+      const note = s.note > 0 ? Math.max(1, Math.min(96, s.note)) : 0;
       return { ins: s.ins, eff: s.eff, note, partIdx: src.partIdx, row: src.row };
     }),
   );

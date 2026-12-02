@@ -207,18 +207,18 @@ function extractOriginalData(originalData: ArrayBuffer): {
  */
 /**
  * The module with each edited grid cell stored in its track's RLE entries, field by field against the stored bytes: the grid
- * note is the stored note plus the order's note transpose, the grid instrument the stored one plus the order's instrument
+ * note is the typed stored note (the order's note transpose stays in the order list), the grid instrument the stored one plus the order's instrument
  * transpose (PumaTrackerParser), the effect a Cxx / 2xx / 1xx from the stored type + param. A field whose grid value already
  * equals what the stored bytes decode to is left as stored (so the parser's auto-portamento and the order-borne speed survive).
  * Shortcut: clearing an explicit portamento does not stop the parser's auto-portamento on the rows after it; upgrade by also
  * editing the following rows. Never null today; kept for the caller's fallback.
  */
-interface PumaEdit { cell: TrackerCell; t: number; it: number }
+interface PumaEdit { cell: TrackerCell; it: number }
 
-function editRow(stored: readonly [number, number, number], { cell, t, it }: PumaEdit): [number, number, number] {
+function editRow(stored: readonly [number, number, number], { cell, it }: PumaEdit): [number, number, number] {
   let [nx, ie, param] = stored;
   const note = cell.note ?? 0;
-  const nn = note < 1 || note > 96 ? 0 : 2 * (note - 12) - t + (t & 1);
+  const nn = note < 1 || note > 96 ? 0 : 2 * (note - 12);
   if (nn >= 0 && nn <= 0xFE && !(nn & 1)) nx = nn;
   const g = cell.instrument ?? 0;
   const si = ie & 0x1F;
@@ -245,7 +245,7 @@ function patchPumaNotes(source: ArrayBuffer, layout: UADEVariablePatternLayout, 
     const o = HEADER_SIZE + pattern * ORDER_ENTRY_SIZE + channel * 3;
     let rows = edits.get(fp);
     if (!rows) edits.set(fp, (rows = new Map()));
-    rows.set(row, { cell, it: (buf[o + 1] << 24) >> 24, t: (buf[o + 2] << 24) >> 24 });
+    rows.set(row, { cell, it: (buf[o + 1] << 24) >> 24 });
   }
   // A group's run length is its duration (the player applies an effect once per group), so an edited row inside a group splits
   // it into before / edited row / after groups whose run lengths sum to the original; a group with no edit is copied verbatim.

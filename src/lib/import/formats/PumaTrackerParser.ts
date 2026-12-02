@@ -502,12 +502,10 @@ export async function parsePumaTrackerFile(
         const p = rawPatt[row];
 
         // ── Note conversion ──────────────────────────────────────────────
-        // rawNote = p.noteX2 (even, non-zero when note present)
-        // devilboxNote = 12 + (rawNote + noteTranspose) / 2
-        // Mirrors: NOTE_MIDDLEC - 49 + (p[0] + noteTranspose) / 2  (OpenMPT, NOTE_MIDDLEC=61)
+        // The grid shows the typed note: devilboxNote = 12 + noteX2 / 2 (noteX2 even, non-zero when a note is present).
+        // The order's noteTranspose (half-steps x2) is added by the player; the layout's playTranspose reports it.
         if (p.noteX2) {
-          const raw = p.noteX2 + chnInfo.noteTranspose;
-          cell.note = Math.max(1, 12 + Math.trunc(raw / 2));
+          cell.note = Math.max(1, 12 + Math.trunc(p.noteX2 / 2));
         }
 
         // ── Instrument ──────────────────────────────────────────────────
@@ -675,6 +673,9 @@ export async function parsePumaTrackerFile(
     filePatternSizes,
     trackMap,
     blockRows,
+    // The order's note transpose in semitones (noteTranspose is stored doubled); never applied to the grid.
+    playTranspose: (pattern: number, _row: number, channel: number): number =>
+      Math.trunc((orders[pattern]?.channels[channel]?.noteTranspose ?? 0) / 2),
   };
 
   return {
