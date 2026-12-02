@@ -64,6 +64,7 @@ import type { InstrumentConfig, TrackerCell, Pattern, UADEChipRamInfo } from '@/
 import { createSamplerInstrument } from './AmigaUtils';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { encodeTCBTrackerCell, tcbEffectFromNibble } from '@/engine/uade/encoders/TCBTrackerEncoder';
+import { trimAtPatternBreaks } from '@/lib/formats/patternBreakLength';
 
 // ── Constants ───────────────────────────────────────────────────────────────
 
@@ -462,6 +463,9 @@ export async function parseTCBTrackerFile(
       };
     },
   };
+
+  // A pattern break followed by empty rows ends a shortened pattern; read it back as the pattern length.
+  trimAtPatternBreaks(patterns);
 
   return {
     name:            `${moduleName} [TCB Tracker]`,

@@ -105,9 +105,12 @@ export function editedCells(patterns: readonly Pattern[]): { pattern: number; ro
   const extra = currentExtra;
   const edits: { pattern: number; row: number; channel: number; cell: TrackerCell }[] = [];
   patterns.forEach((p, pi) => {
+    // Index by the baseline's own row count, so a pattern shortened or padded since the load still lines up.
+    const baseRows = (baseline[pi]?.length ?? 0) / (p.channels.length || 1);
     let flat = 0;
     p.channels.forEach((ch, c) => ch.rows.forEach((cell, r) => {
-      const i = flat++;
+      const at = flat++;
+      const i = !Number.isInteger(baseRows) ? at : r < baseRows ? c * baseRows + r : -1;
       if (cellIsEdited(cell, baseline[pi]?.[i], extra?.[pi]?.[i], !!extra)) edits.push({ pattern: pi, row: r, channel: c, cell });
     }));
   });

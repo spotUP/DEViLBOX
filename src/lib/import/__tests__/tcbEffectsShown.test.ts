@@ -69,7 +69,8 @@ describe('TCB Tracker pitch bend effect columns', () => {
     for (let p = 0; p < song.patterns.length; p++) {
       for (let i = 0; i < 256; i++) {
         const off = PATT_BASE + p * 512 + i * 2;
-        const cell = song.patterns[p].channels[i & 3].rows[i >> 2];
+        // Rows cut by a pattern break at load are empty in the module.
+        const cell = song.patterns[p].channels[i & 3].rows[i >> 2] ?? { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
         expect(Array.from(encodeTCBTrackerCell(cell, 3, special, raw.slice(off, off + 2)))).toEqual(Array.from(raw.slice(off, off + 2)));
         checked++;
       }

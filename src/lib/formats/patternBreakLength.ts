@@ -48,3 +48,15 @@ export function trimAtPatternBreaks(patterns: Pattern[]): void {
     for (const ch of pat.channels) ch.rows = ch.rows.slice(0, end);
   }
 }
+
+/** Every pattern shorter than 64 rows padded with empty rows, for exporters that patch the loaded module's 64-row cells. */
+export function padTo64Rows(patterns: readonly Pattern[]): Pattern[] {
+  return patterns.map((pat) => pat.length >= ROWS ? pat : {
+    ...pat,
+    length: ROWS,
+    channels: pat.channels.map((ch) => ({
+      ...ch,
+      rows: Array.from({ length: ROWS }, (_, r) => ch.rows[r] ?? { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 }),
+    })),
+  });
+}

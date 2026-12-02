@@ -26,6 +26,7 @@
 
 import { patchModuleByLayout } from './layoutPatch';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
+import { withPatternBreaks, padTo64Rows } from '@/lib/formats/patternBreakLength';
 
 const NUM_SAMPLES = 16;
 const HEADER_SIZE = 144;
@@ -164,16 +165,19 @@ function encodeNote(xmNote: number): number {
 // ── Main exporter ───────────────────────────────────────────────────────────
 
 export async function exportTCBTracker(
-  song: TrackerSong,
+  input: TrackerSong,
 ): Promise<{ data: Blob; filename: string; warnings: string[] }> {
   const warnings: string[] = [];
+  // A pattern shorter than 64 rows ends on a pattern break on its last row; TCBTrackerParser reads it back.
+  const song = withPatternBreaks(input, warnings);
 
   // A loaded module: its own bytes with each edited cell written where the parser's layout puts it (encodeOverStored keeps
   // the stored effect nibble). The rebuild below writes format 1 from the grid: m-demo3 3.tcb is format 2 ("AN COOL."),
   // so byte 7 and the special values were lost, and every cell's instrument nibble was re-derived from the grid.
   const layout = song.uadePatternLayout;
   if (song.uadeEditableFileData && layout?.formatId === 'tcbTracker' && song.patterns.length === layout.numPatterns) {
-    const r = patchModuleByLayout(song.uadeEditableFileData, layout, song.patterns);
+    // A shortened pattern's cut rows are written empty: the module keeps 64 rows per pattern.
+    const r = patchModuleByLayout(song.uadeEditableFileData, layout, padTo64Rows(song.patterns));
     // Both formats keep the order table at byte 14 (128 bytes) and its length at byte 142; a longer list takes the rebuild.
     const n = song.songPositions.length;
     if (n >= 1 && n <= 128) {
