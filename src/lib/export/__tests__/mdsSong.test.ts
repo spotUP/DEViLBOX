@@ -824,3 +824,14 @@ describe('01xx/02xx slides that outlive their note (measured against Furnace in 
     expect(s.lossy.some((l) => l.startsWith('effect 04') || l.startsWith('effect 19'))).toBe(false);
   });
 });
+
+describe('a note held across an order boundary', () => {
+  it('Fancy_Promenard FM2: the note held into order 2 (3.86 s) is not cut by a chunk-head E1; an order that starts with a note still restates the voice', async () => {
+    // E1 keys the FM channel off and mutes it (PSG: restarts the envelope), Furnace writes nothing there: the ROM note ended 4 notes early.
+    const e1: number[] = [];
+    decode((await convert('Fancy_Promenard.fur')).seq, false, false, 1, (_ch, c, _a, _b, tick) => { if (c === 0xe1) e1.push(tick); });
+    expect(e1).not.toContain(224); // order 2 row 0 is empty under a sounding note (112 ticks per order)
+    expect(e1).toContain(0);
+    expect(e1).toContain(112); // order 1 row 0 is a note
+  });
+});

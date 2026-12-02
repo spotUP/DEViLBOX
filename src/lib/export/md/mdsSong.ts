@@ -999,10 +999,16 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
     const firstNote = lc ? lc.rows.findIndex((r) => { const cell = cellAt(ch, lc.o, r); const v = noteOf(cell); return v > NO_NOTE && v < 253; }) : -1;
     // Furnace 0.6.8.3 genesis.cpp: 17xx sets dacMode; a non-sample note keeps it (compat DAC) unless the last DAC note was a sample instrument.
     // Channel state, not chunk state: a 17 01 in one order still holds in the next.
+    let lastIns = -1; // voice the driver holds at a chunk end (curIns of the chunk before)
     let dacMode = false, furnaceDac = false, sOff = 0; // sOff: 90xx-92xx offset bytes (playback.cpp chan.sampleOff, kept across rows)
     for (const [ci, c] of (lc ? [...chunks, lc] : chunks).entries()) {
       const wrapPass = ci === chunks.length;
       let faAt = -1;
+      // A note held across the chunk start keeps its voice: E1 keys the channel off (FM) or restarts the envelope from silence (PSG), and
+      // Furnace writes nothing there (Fancy_Promenard FM2 3.86 s, Puyopuyo FM2/4/5 3.73 s). Such a chunk starts with a tie, so it is never
+      // a shared subroutine and its state is the linear one. A note or key-off on row 0 ends the note itself, so the head stays.
+      const c0 = cellAt(ch, c.o, c.rows[0]), n0 = noteOf(c0);
+      const held = sounding && (n0 === NO_NOTE || !!c0?.effects?.some((e) => e.type === 0xed && e.value > 0));
       // A finished one-shot arp table replays from step 0 when the head restates EB, and the driver steps it on rests too (Solar_Man FM4
       // 34.3 s: a key-off row at a chunk head played the +12 step on the release tail). EB 00 + E4 <last step> holds the pitch Furnace keeps;
       // `baked` makes the next note restate the table.
@@ -1033,13 +1039,13 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
       // FM6 with a sample instrument plays PCM (genesis.cpp: dacMode from the instrument type at each note-on); E1 would leave PCM mode.
       const isDac = (n: number) => kind === 'fm' && fm6 && m.instruments[n]?.type === 4;
       let curPcm = -1, pcmOn = false;
-      baked = arpHold !== undefined; arpT0 = tick; // insCmd(true) restates EB, which restarts the instrument's arp table
+      if (!held) { baked = arpHold !== undefined; arpT0 = tick; } // insCmd(true) restates EB, which restarts the instrument's arp table
       // Chunk head: the channel state a chunk starts from. The loop chunk's head plays once; the wrap restates it from the song-end state.
-      const head = (): number[] => [...(isDac(ins) || pcm2 || dacMode ? [] : insCmd(true)), ...(vDepth && any ? vibCmd(tick) : []), ...volCmd(outV), ...(kind === 'fm' ? [0xe9, pan] : []), ...(kind === 'noise' ? [0xea, NOISE_EA[noise]] : []), ...((sA || rOn || pm) && sounding ? (trsOut = dtnOut = NaN, slideCmd(tick)) : kind === 'psg' ? [0xe6, (dtnOut = effDtn()) & 0xff] : dtn ? [0xe6, (dtnOut = dtn) & 0xff] : (dtnOut = 0, []))];
+      const head = (): number[] => [...(isDac(ins) || pcm2 || dacMode || held ? [] : insCmd(true)), ...(vDepth && any ? vibCmd(tick) : []), ...volCmd(outV), ...(kind === 'fm' ? [0xe9, pan] : []), ...(kind === 'noise' ? [0xea, NOISE_EA[noise]] : []), ...((sA || rOn || pm) && sounding ? (trsOut = dtnOut = NaN, slideCmd(tick)) : kind === 'psg' ? [0xe6, (dtnOut = effDtn()) & 0xff] : dtn ? [0xe6, (dtnOut = dtn) & 0xff] : (dtnOut = 0, []))];
       const bytes = head(), headLen = bytes.length;
       // One sequence tick's mid-row commands: 0Axy volume step and the per-tick slide.
       const tickPre = (t: number): number[] | null => { const v = [...(volStep() ?? []), ...(macStep(t) ?? []), ...(prStep(t) ?? [])], sl = (sA && (sounding || fTick(t) <= sTail)) || ((rOn || pm) && sounding) ? slideCmd(t) : []; return v.length || sl.length ? [...v, ...sl] : null; };
-      let curIns = dacMode && !isDac(ins) ? -1 : ins; // a compat-DAC head sends no E1, so the next FM note must
+      let curIns = held ? lastIns : dacMode && !isDac(ins) ? -1 : ins; // a compat-DAC head sends no E1, so the next FM note must
       type Tok = { cmd: 'note' | 'tie' | 'rest'; n: number; t: number; pre: number[] };
       const tok: Tok[] = [];
       const emit = (t: Tok) => {
@@ -1334,6 +1340,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
         tick += c.ticks[i];
       });
       if (tok.length) emit(tok.pop()!);
+      lastIns = curIns;
       if (wrapPass) wrap = bytes;
       else out.push({ bytes, tieStart, head: ci === loopChunk ? (faAt >= 0 ? faAt : bytes.length) : headLen });
     }
