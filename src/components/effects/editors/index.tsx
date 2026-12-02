@@ -30,6 +30,7 @@ import { BiPhaseEditor, TapeSaturationEditor, VinylNoiseEditor, MVerbEditor, Mad
 import { AelapseEditor } from './AelapseEditor';
 import { Fil4EqEditor } from './Fil4EqEditor';
 import { SpaceyDelayerEditor, RETapeEchoEditor, SpaceEchoEditor, ToneArmEditor, TumultEditor } from './DelayVariantEditors';
+import { TapeEcho2Editor } from './TapeEcho2Editor';
 import { AutoPannerEditor, AutoWahEditor, BitCrusherEditor, ChebyshevEditor, FrequencyShifterEditor, PitchShiftEditor, JCReverbEditor, StereoWidenerEditor } from './SpecializedEffectEditors';
 import { VocoderEditor, AutoTuneEditor } from './VoiceEffectEditors';
 import { TapeDegradationEditor, AmbientDelayEditor, ShimmerReverbEditor, GranularFreezeEditor } from './AdditionalEffectEditors';
@@ -71,6 +72,7 @@ export { DistortionEditor, ReverbEditor, DelayEditor, ChorusEditor, PhaserEditor
 export { AutoFilterEditor, CompressorEditor, EQ3Editor, FilterEditor, DubFilterEditor, SidechainCompressorEditor, MoogFilterEditor } from './FilterEffectEditors';
 export { BiPhaseEditor, TapeSaturationEditor, VinylNoiseEditor, MVerbEditor, MadProfessorPlateEditor, DattorroPlateEditor, LeslieEditor, SpringReverbEditor, KissOfShameEditor } from './VintageEffectEditors';
 export { SpaceyDelayerEditor, RETapeEchoEditor, SpaceEchoEditor, ToneArmEditor, TumultEditor } from './DelayVariantEditors';
+export { TapeEcho2Editor } from './TapeEcho2Editor';
 export { AutoPannerEditor, AutoWahEditor, BitCrusherEditor, ChebyshevEditor, FrequencyShifterEditor, PitchShiftEditor, JCReverbEditor, StereoWidenerEditor } from './SpecializedEffectEditors';
 export { VocoderEditor, AutoTuneEditor } from './VoiceEffectEditors';
 export { TapeDegradationEditor, AmbientDelayEditor, ShimmerReverbEditor, GranularFreezeEditor } from './AdditionalEffectEditors';
@@ -113,6 +115,7 @@ const EFFECT_EDITORS: Record<string, React.FC<VisualEffectEditorProps>> = {
   SidechainCompressor: SidechainCompressorEditor,
   SpaceyDelayer: SpaceyDelayerEditor,
   RETapeEcho: RETapeEchoEditor,
+  TapeEcho2: TapeEcho2Editor,
   MoogFilter: MoogFilterEditor,
   Vocoder: VocoderEditor,
   AutoTune: AutoTuneEditor,
@@ -277,6 +280,7 @@ export const ENCLOSURE_COLORS: Record<string, { bg: string; bgEnd: string; accen
   ToneArm:             { bg: '#0a1a04', bgEnd: '#061204', accent: '#a3e635', border: '#102a08' },
   SidechainCompressor: { bg: '#081a10', bgEnd: '#04120a', accent: '#10b981', border: '#0a2a18' },
   RETapeEcho:          { bg: '#2a0808', bgEnd: '#1a0404', accent: '#dc2626', border: '#3a1010' },
+  TapeEcho2:           { bg: '#2a1a08', bgEnd: '#1a1004', accent: '#d97706', border: '#3a2410' },
   TapeSimulator:       { bg: '#1a1208', bgEnd: '#120e04', accent: '#b45309', border: '#2a1e08' },
   TapeDelay:           { bg: '#1a1208', bgEnd: '#120e04', accent: '#d97706', border: '#2a1e08' },
   MoogFilter:          { bg: '#1a1508', bgEnd: '#120e04', accent: '#f59e0b', border: '#2a2008' },
@@ -437,6 +441,7 @@ export const VisualEffectEditorWrapper: React.FC<VisualEffectEditorWrapperProps>
     ToneArm: <Disc size={18} className="text-text-primary" />,
     SidechainCompressor: <Gauge size={18} className="text-text-primary" />,
     RETapeEcho: <Disc size={18} className="text-text-primary" />,
+    TapeEcho2: <Disc size={18} className="text-text-primary" />,
     TapeSimulator: <Disc size={18} className="text-text-primary" />,
     TapeDelay: <Clock size={18} className="text-text-primary" />,
     MoogFilter: <Sliders size={18} className="text-text-primary" />,

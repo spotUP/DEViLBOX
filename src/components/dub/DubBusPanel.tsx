@@ -246,6 +246,7 @@ export const DubBusPanel: React.FC<{ inline?: boolean }> = ({ inline = false }) 
               { value: 're201',        label: 'RE-201 (tape + spring)' },
               { value: 'anotherDelay', label: 'AnotherDelay (wow/flutter)' },
               { value: 'reTapeEcho',   label: 'BBD Tape Echo' },
+              { value: 'tapeEcho2',    label: 'Tape Echo 2' },
             ] as const}
             onChange={(v) => patch({ echoEngine: v })}
           />

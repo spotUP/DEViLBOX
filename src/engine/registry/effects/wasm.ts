@@ -7,6 +7,7 @@
 
 import type { EffectConfig } from '@typedefs/instrument';
 import { paramNumber } from './paramNumber';
+import { TAPE_ECHO_2_PRESETS, getTapeEcho2Defaults } from '@constants/tapeEcho2Presets';
 import type { EffectDescriptor } from '../EffectDescriptor';
 import { EffectRegistry } from '../EffectRegistry';
 import type { MoogFilterModel as MoogModel, MoogFilterMode as MoogMode } from '@engine/effects/MoogFilterEffect';
@@ -100,6 +101,20 @@ const wasmEffects: EffectDescriptor[] = [
       { name: 'Dub Splash', params: { decay: 0.75, damping: 0.35, tension: 0.55, drip: 0.95, mix: 0.5, diffusion: 0.75 } },
       { name: 'Sound System Spring', params: { decay: 0.85, damping: 0.25, tension: 0.6, drip: 0.85, mix: 0.55, diffusion: 0.8 } },
     ],
+  },
+  {
+    id: 'TapeEcho2', name: 'Tape Echo 2', category: 'wasm', group: 'Reverb & Delay',
+    loadMode: 'eager',
+    description: 'Dusk Audio Tape Echo 2: 12-mode 3-head tape echo with spring reverb. Port of athousanddetails/schwung-tape-echo2 (GPL-3.0).',
+    create: async (c: EffectConfig) => {
+      const { TapeEcho2Effect, TAPE_ECHO_2_PARAMS } = await import('@engine/effects/TapeEcho2Effect');
+      const p = c.parameters;
+      const opts: Record<string, number> = {};
+      for (const d of TAPE_ECHO_2_PARAMS) opts[d.key] = paramNumber(p[d.key], d.def);
+      return new TapeEcho2Effect({ ...opts, wet: c.wet / 100 });
+    },
+    getDefaultParameters: () => ({ ...getTapeEcho2Defaults() }),
+    presets: TAPE_ECHO_2_PRESETS.map((pr) => ({ name: pr.name, params: { ...pr.params } })),
   },
   {
     id: 'RE201', name: 'RE-201 Space Echo', category: 'wasm', group: 'Reverb & Delay',

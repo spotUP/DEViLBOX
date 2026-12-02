@@ -6,6 +6,7 @@
 import * as Tone from 'tone';
 import { SpaceyDelayerEffect } from '../effects/SpaceyDelayerEffect';
 import { RETapeEchoEffect } from '../effects/RETapeEchoEffect';
+import { TapeEcho2Effect } from '../effects/TapeEcho2Effect';
 import { SpaceEchoEffect } from '../effects/SpaceEchoEffect';
 import { BiPhaseEffect } from '../effects/BiPhaseEffect';
 import { DubFilterEffect } from '../effects/DubFilterEffect';
@@ -470,6 +471,14 @@ export function applyEffectParametersDiff(
         if ('shame'     in changed) node.setShame    (Number(changed.shame)     / 100);
         if ('hiss'      in changed) node.setHiss     (Number(changed.hiss)      / 100);
         if ('speed'     in changed) node.setSpeed    (Number(changed.speed)); // 0|1 integer, not /100
+      }
+      break;
+
+    case 'TapeEcho2':
+      if (node instanceof TapeEcho2Effect) {
+        for (const [key, value] of Object.entries(changed)) {
+          node.setParam(key, Number(value));
+        }
       }
       break;
 

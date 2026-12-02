@@ -32,6 +32,7 @@ export type AudioEffectType =
   | 'Neural' // Neural effects category
   | 'SpaceyDelayer'    // WASM SpaceyDelayer multitap tape delay
   | 'RETapeEcho'       // WASM RE-150/201 tape echo
+  | 'TapeEcho2'        // WASM Dusk Audio Tape Echo 2 (schwung-tape-echo2 port)
   // WASM effects (native C++ DSP via AudioWorklet)
   | 'MoogFilter'       // 6 analog-modeled Moog ladder filters (WASM)
   | 'MVerb'            // MVerb plate reverb (WASM, GPL v3)

@@ -103,6 +103,7 @@ function masterHpfHzFor(hz: number, originHz: number): number {
 }
 import { RE201Effect } from '../effects/RE201Effect';
 import { AnotherDelayEffect } from '../effects/AnotherDelayEffect';
+import { TapeEcho2Effect } from '../effects/TapeEcho2Effect';
 import { RETapeEchoEffect } from '../effects/RETapeEchoEffect';
 import { computeAutoEQ, detectLoFiSources } from './AutoEQ';
 import { DubBusEnhancer } from './DubBusEnhancer';
@@ -2974,6 +2975,7 @@ export class DubBus {
         RE201Effect.ensureModuleLoaded(this.context),
         AnotherDelayEffect.ensureModuleLoaded(this.context),
         RETapeEchoEffect.ensureModuleLoaded(this.context),
+        TapeEcho2Effect.ensureModuleLoaded(this.context),
         AelapseEffect.ensureInitialized(this.context),
       ]);
       console.log('[DubBus] WASM modules pre-heated');

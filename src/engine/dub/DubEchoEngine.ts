@@ -16,6 +16,7 @@ import { SpaceEchoEffect } from '../effects/SpaceEchoEffect';
 import { RE201Effect } from '../effects/RE201Effect';
 import { AnotherDelayEffect } from '../effects/AnotherDelayEffect';
 import { RETapeEchoEffect } from '../effects/RETapeEchoEffect';
+import { TapeEcho2Effect } from '../effects/TapeEcho2Effect';
 import type { DubBusSettings } from '../../types/dub';
 import { DEFAULT_DUB_BUS, RE201_DELAY_MODES } from '../../types/dub';
 
@@ -55,6 +56,7 @@ export const ECHO_ENGINE_TRIM_DB = {
   re201: -0.8,
   anotherDelay: -5.2,
   reTapeEcho: 2.9,
+  tapeEcho2: 0, // shortcut: unmeasured, unity assumed; measure with measure_dub_bus_stages like the others
 } as const;
 const trimGain = (engine: keyof typeof ECHO_ENGINE_TRIM_DB) => 10 ** (ECHO_ENGINE_TRIM_DB[engine] / 20);
 
@@ -308,6 +310,51 @@ export class RETapeEchoAdapter implements DubEchoEngine {
   dispose(): this { this.fx.dispose(); return this; }
 }
 
+// ─── Tape Echo 2 adapter (Dusk Audio DSP, WASM) ─────────────────────────
+
+/**
+ * Upstream Tape Echo 2 self-oscillates above intensity ~0.75. The bus asks
+ * for a loop gain, not a runaway, so its 0..1 intensity is scaled below that.
+ */
+const TAPE_ECHO_2_MAX_INTENSITY = 0.7;
+const tapeEcho2Intensity = (bus: number) => Math.max(0, Math.min(1, bus)) * TAPE_ECHO_2_MAX_INTENSITY;
+
+export class TapeEcho2Adapter implements DubEchoEngine {
+  private fx: TapeEcho2Effect;
+  private rateMs: number;
+  get input() { return this.fx.input; }
+  get output() { return this.fx.output; }
+
+  constructor(settings: DubBusSettings) {
+    this.rateMs = settings.echoRateMs;
+    this.fx = new TapeEcho2Effect({
+      mode: Math.max(1, Math.min(12, Math.round(settings.echoMode ?? 4))),
+      intensity: tapeEcho2Intensity(settings.echoIntensity),
+      mix: 1,       // wet only inside the DSP; the bus owns the dry path
+      dryLevel: 0,
+      wet: settings.echoWet,
+    });
+    this.fx.setDelayMs(this.rateMs);
+    this.fx.setWetPathGain(trimGain('tapeEcho2'));
+  }
+
+  /** Sets the leading head of the current mode to `ms` (upstream motor law in the WASM). */
+  setRate(ms: number): void { this.rateMs = ms; this.fx.setDelayMs(ms); }
+  setIntensity(amount: number): void { this.fx.setParam('intensity', tapeEcho2Intensity(amount)); }
+  setIntensityInstant(amount: number): void { this.setIntensity(amount); }
+  setFeedbackHpf(_hz: number): void { /* Tape Echo 2 has a fixed head-gap loss, no HPF control */ }
+  setFeedbackLpf(_hz: number): void { /* the Treble knob is a shelf, not an in-loop LPF; left to the editor */ }
+  setMode(mode: number): void {
+    this.fx.setParam('mode', Math.max(1, Math.min(12, Math.round(mode))));
+    this.fx.setDelayMs(this.rateMs); // keep the leading head at the bus rate under the new head layout
+  }
+
+  get wet() { return this.fx.wet; }
+  set wet(v: number) { this.fx.wet = v; }
+  connect(dest: Tone.InputNode): this { this.fx.connect(dest); return this; }
+  dispose(): this { this.fx.dispose(); return this; }
+}
+
 // ─── Factory ────────────────────────────────────────────────────────────
 
 export type EchoEngineType = DubBusSettings['echoEngine'];
@@ -318,5 +365,6 @@ export function createDubEchoEngine(type: EchoEngineType, settings: DubBusSettin
     case 're201':        return new RE201Adapter(settings);
     case 'anotherDelay': return new AnotherDelayAdapter(settings);
     case 'reTapeEcho':   return new RETapeEchoAdapter(settings);
+    case 'tapeEcho2':    return new TapeEcho2Adapter(settings);
   }
 }

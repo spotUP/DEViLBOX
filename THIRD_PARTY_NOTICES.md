@@ -576,6 +576,12 @@ MAME is licensed under **GPL-2.0+** (with BSD-3-Clause for certain components).
 
 ## Audio Effects (WASM)
 
+### Tape Echo 2
+- **Author:** Dusk Audio (Tape Echo 2 DSP); Ableton Move port by athousanddetails
+- **Source:** https://github.com/athousanddetails/schwung-tape-echo2 (vendored as `juce-wasm/tape-echo2/ported`)
+- **License:** GPL-3.0
+- **Used for:** "Tape Echo 2" insert effect and dub bus echo engine (12-mode 3-head tape echo with spring reverb, compiled to WASM)
+
 ### Buzz machines
 - **Source:** https://github.com/Buzztrax/buzzmachines (vendored as `third-party/buzzmachines-master`)
 - **License:** per machine - "There is no single license that applies to all machines. Please check individual author directories or machine sources." Each machine DEViLBOX ships is credited in its own directory's README.

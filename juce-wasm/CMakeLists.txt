@@ -108,11 +108,16 @@ add_subdirectory(shimmer-reverb)
 add_subdirectory(granular-freeze)
 
 # ============================================================================
+# Tape Echo 2 (vendored Dusk Audio / schwung-tape-echo2 DSP, GPL-3.0)
+# ============================================================================
+add_subdirectory(tape-echo2)
+
+# ============================================================================
 # Combined build target
 # ============================================================================
 add_custom_target(all_synths
     DEPENDS DexedWASM OBXdWASM RdPianoWASM MoogFiltersWASM
             MVerbWASM LeslieWASM SpringReverbWASM TonewheelWASM MelodicaWASM
-            MoniqueWASMBuild ShimmerReverbWASM GranularFreezeWASM
+            MoniqueWASMBuild ShimmerReverbWASM GranularFreezeWASM TapeEcho2WASM
     COMMENT "Building all JUCE WASM synths and effects"
 )

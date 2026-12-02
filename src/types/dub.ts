@@ -98,7 +98,7 @@ export interface DubBusSettings {
   // tonal character: RE-201 adds tape magnetisation + spring reverb,
   // AnotherDelay adds wow/flutter + Freeverb, RETapeEcho adds BBD echo.
   // Character presets auto-set this per engineer (Tubby=RE-201, etc.).
-  echoEngine: 'spaceEcho' | 're201' | 'anotherDelay' | 'reTapeEcho';
+  echoEngine: 'spaceEcho' | 're201' | 'anotherDelay' | 'reTapeEcho' | 'tapeEcho2';
 
   // Echo rate BPM-sync — when non-'off', the SpaceEcho `rate` is derived
   // live from transport BPM using the selected note division instead of
