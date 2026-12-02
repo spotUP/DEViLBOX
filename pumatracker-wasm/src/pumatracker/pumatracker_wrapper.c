@@ -17,6 +17,21 @@ static int   s_finished       = 0;
 static float s_tick_accum     = 0.0f;
 static float s_ticks_per_sec  = 50.0f;  // CIA 50 Hz PAL
 static float s_samples_per_tick = 0.0f;
+
+// The row the replayer is playing, for the tracker cursor. Mt_Music keeps the row counter at MusicData+305 (_ds 333) and
+// the order index at MusicData+306 (_ds 334). The tick that starts row r leaves the counter at r + 1; the tick after a
+// position's last row sets it to 0 with the next order index while row 31 still sounds, so only a counter >= 1 names
+// the sounding row (order index at that moment).
+extern uint8_t _ds[];
+#define DS_ROW_COUNTER 333
+#define DS_ORDER_INDEX 334
+static int s_pos = 0, s_row = 0;
+static void track_position(void) {
+    uint8_t counter = _ds[DS_ROW_COUNTER];
+    if (counter >= 1 && counter <= 32) { s_row = counter - 1; s_pos = _ds[DS_ORDER_INDEX]; }
+}
+/** Song position (order index) << 8 | row of the row playing now. */
+int player_get_position(void) { return (s_pos << 8) | s_row; }
 static uint8_t* s_module_buf  = NULL;
 
 // Pattern editing support (forward declarations)
@@ -60,6 +75,7 @@ int player_load(const uint8_t* data, int len) {
     s_loaded   = 1;
     s_finished = 0;
     s_tick_accum = 0.0f;
+    s_pos = 0; s_row = 0;
     return 1;
 }
 
@@ -76,6 +92,7 @@ int player_render(float* buffer, int frames) {
         while (s_tick_accum >= s_samples_per_tick) {
             s_tick_accum -= s_samples_per_tick;
             Mt_Music();
+            track_position();
         }
     }
     return frames;

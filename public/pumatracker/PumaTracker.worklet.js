@@ -16,6 +16,7 @@ class PumaTrackerProcessor extends AudioWorkletProcessor {
     this.lastHeapBuffer = null;
     this.initializing = false;
     this.framesPlayed = 0;      // frames rendered since the song started: a swapped-in module catches up to here
+    this.lastPosition = -1;     // last posted (order index << 8 | row)
     this.subsong = 0;
     this.levelsPtr = 0;
     this.levelsBuf = null;
@@ -63,7 +64,7 @@ class PumaTrackerProcessor extends AudioWorkletProcessor {
 
             heapU8.set(uint8Data, wasmPtr);
             this.module._player_load(wasmPtr, uint8Data.length);
-            this.framesPlayed = 0;
+            this.framesPlayed = 0; this.lastPosition = -1;
             this.subsong = data.subsong > 0 ? data.subsong : 0;
             const free = this.module._free || this.module.free;
             if (free) free(wasmPtr);
@@ -82,6 +83,11 @@ class PumaTrackerProcessor extends AudioWorkletProcessor {
 
       case 'swapModule':
         this.swapModule(data.moduleData, data.subsong);
+        break;
+
+      case 'seekFrames':
+        // Start at a song position (registry startAt, the grid row's frame): run the loaded song silently up to there.
+        this.discardFrames(Math.max(0, Math.floor(+data.frame) || 0) - this.framesPlayed);
         break;
 
       case 'stop':
@@ -297,13 +303,22 @@ class PumaTrackerProcessor extends AudioWorkletProcessor {
     free(ptr);
     this.applyMuteMask();
     this.updateBufferViews();
-    let left = this.framesPlayed;
-    while (left > 0) {
+    const played = this.framesPlayed;
+    this.framesPlayed = 0;
+    this.discardFrames(played);
+    this.port.postMessage({ type: 'moduleSwapped', frames: this.framesPlayed });
+  }
+
+  /** Render `frames` frames and throw them away (the replayer is deterministic, so this is a seek), in playback-sized blocks. */
+  discardFrames(frames) {
+    if (!this.module || typeof this.module._player_render !== 'function' || !this.interleavedPtr) return;
+    this.updateBufferViews();
+    for (let left = frames; left > 0;) {
       const n = Math.min(this.bufferSize, left);
-      this.module._player_render(this.interleavedPtr, n);
+      if (!(this.module._player_render(this.interleavedPtr, n) > 0)) break;
+      this.framesPlayed += n;
       left -= n;
     }
-    this.port.postMessage({ type: 'moduleSwapped', frames: this.framesPlayed });
   }
 
   updateBufferViews() {
@@ -355,6 +370,14 @@ class PumaTrackerProcessor extends AudioWorkletProcessor {
       if (this.interleavedBuf) {
         const rendered = this.module._player_render(this.interleavedPtr, numSamples);
         if (rendered > 0) this.framesPlayed += rendered;
+        // The row the replayer plays, so the tracker cursor follows the engine, not a clock of its own.
+        if (rendered > 0 && typeof this.module._player_get_position === 'function') {
+          const at = this.module._player_get_position();
+          if (at !== this.lastPosition) {
+            this.lastPosition = at;
+            this.port.postMessage({ type: 'position', position: at >> 8, row: at & 0xFF });
+          }
+        }
         if (rendered > 0) {
           for (let i = 0; i < rendered; i++) {
             outputL[i] = this.interleavedBuf[i * 2];

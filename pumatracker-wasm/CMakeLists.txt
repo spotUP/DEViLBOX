@@ -26,7 +26,7 @@ if(EMSCRIPTEN)
         "_player_get_title" "_player_detect_duration"
         "_player_get_channel_levels" "_player_get_note_start_counts" "_player_set_channel_gain"
         "_player_get_num_patterns" "_player_get_cell" "_player_set_cell"
-        "_player_note_on" "_player_note_off"
+        "_player_note_on" "_player_note_off" "_player_get_position"
     )
     string(JOIN "," EXPORT_STR ${EXPORTED_FUNCTIONS})
     target_link_options(${OUTPUT_NAME} PRIVATE
@@ -35,6 +35,7 @@ if(EMSCRIPTEN)
         -sALLOW_MEMORY_GROWTH=1
         -sINITIAL_MEMORY=33554432
         -sMODULARIZE=1
+        -sINCOMING_MODULE_JS_API=[wasmBinary,locateFile,print,printErr]
         -sEXPORT_NAME="createPumatracker"
         -O2
     )

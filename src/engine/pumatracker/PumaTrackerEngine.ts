@@ -29,6 +29,8 @@ export class PumaTrackerEngine extends WASMSingletonBase {
 
   private _pendingRequests: Map<number, { resolve: (data: unknown) => void }> = new Map();
   private _nextRequestId = 1;
+  /** Listeners for the replayer's own song position (order index) and row: the tracker cursor follows them. */
+  private _positionCallbacks = new Set<(update: { songPos: number; row: number }) => void>();
 
   private constructor() {
     super();
@@ -96,6 +98,10 @@ export class PumaTrackerEngine extends WASMSingletonBase {
           meterFeed.reportFromWorklet(data, this.audioContext);
           break;
 
+        case 'position':
+          for (const cb of this._positionCallbacks) cb({ songPos: data.position, row: data.row });
+          break;
+
         case 'numPatterns':
         case 'cellData':
         case 'patternData': {
@@ -152,6 +158,11 @@ export class PumaTrackerEngine extends WASMSingletonBase {
 
   pause(): void {
     this.workletNode?.port.postMessage({ type: 'stop' });
+  }
+
+  onPositionUpdate(cb: (update: { songPos: number; row: number }) => void): () => void {
+    this._positionCallbacks.add(cb);
+    return () => this._positionCallbacks.delete(cb);
   }
 
   setChannelGain(channel: number, gain: number): void {
@@ -227,6 +238,7 @@ export class PumaTrackerEngine extends WASMSingletonBase {
   }
 
   override dispose(): void {
+    this._positionCallbacks.clear();
     super.dispose();
     if (PumaTrackerEngine.instance === this) {
       PumaTrackerEngine.instance = null;

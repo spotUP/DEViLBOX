@@ -609,6 +609,7 @@ export const WASM_ENGINES: NativeEngineDescriptor[] = [
   },
   {
     key: 'PumaTracker',
+    ...GRID_FRAME_SEEK,
     liveSwap: true,
     synthType: 'PumaTrackerSynth',
     suppressNotes: true,
