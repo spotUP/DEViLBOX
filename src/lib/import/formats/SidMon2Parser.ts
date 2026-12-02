@@ -614,7 +614,7 @@ export async function parseSidMon2File(
   const trackerPatterns: Pattern[] = [];
   // Every grid note cell and the file byte of the note command that played it (G24: a note edit is a byte patch).
   const holds: NonNullable<UADEVariablePatternLayout['holds']> = [];
-  const noteCells: Array<{ pattern: number; channel: number; row: number; offset: number; note: number; base: number }> = [];
+  const noteCells: Array<{ pattern: number; channel: number; row: number; offset: number; note: number }> = [];
 
   // Voice state for simulation
   interface VoiceState {
@@ -699,9 +699,10 @@ export async function parseSidMon2File(
                 }
               }
 
-              // Map note to XM using period table for accuracy
-              xmNote = sidmonNoteToXM(voice.note, 0);
-              if (xmNote > 0) noteCells.push({ pattern: trackPos, channel: ch, row: patRow, offset: rowData.offset, note: xmNote, base: transpose });
+              // Grid note = the TYPED pattern note, as SidMon 2's editor shows it. The step transpose stays in the
+              // track data and the player (Sd2 WASM) adds it at play time.
+              xmNote = sidmonNoteToXM(rowData.note, 0);
+              if (xmNote > 0) noteCells.push({ pattern: trackPos, channel: ch, row: patRow, offset: rowData.offset, note: xmNote });
 
               // Reset ADSR
               voice.adsrPos = 4;
@@ -947,6 +948,8 @@ export async function parseSidMon2File(
     blockRows,
     noteBytes: noteCells,
     holds,
+    // The step transpose of the voice's track step; the Sd2 player adds it to the typed grid note.
+    playTranspose: (pattern, _row, channel) => tracks[pattern + channel * songLength]?.transpose ?? 0,
     stream: { dataStart: patternDataStart, pointersAt: patternDataStart - 2 * numPointers, count: numPointers },
     propagateSharedCells: true,
   };

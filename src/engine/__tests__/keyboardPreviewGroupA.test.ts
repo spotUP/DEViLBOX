@@ -91,7 +91,8 @@ describe('Future Composer keyboard preview is the instrument as the song plays i
     await send({ type: 'play' });
     const out = renderTicks(proc, 6 + f.row * speed + ticks + 2, f.channel === 0 || f.channel === 3 ? 0 : 1);
     const s = fromOnset(out, f.row * speed, ticks);
-    const p = await previewRender('fc', 'FC', serializeFCConfig(inst.fc), f.note + 11, ticks);
+    // The grid shows the typed note; the player adds the sequence transpose: the key plays the sounded note.
+    const p = await previewRender('fc', 'FC', serializeFCConfig(inst.fc), f.note + 11 + song.uadePatternLayout!.playTranspose!(song.songPositions[0], f.row, f.channel), ticks);
     return { s, p, ticks, f, inst };
   }
   const at = (channel: number, row: number) => (song: TrackerSong) => {
@@ -116,7 +117,7 @@ describe('Future Composer keyboard preview is the instrument as the song plays i
     const song = await parseFCFile(ab(file), 'anthrox.fc');
     const f = at(1, 0)(song);
     const inst = song.instruments.find((i) => i.id === f.instrument) as unknown as { fc: Parameters<typeof serializeFCConfig>[0] };
-    const { proc, send, handle } = await previewVoiceNote('fc', 'FC', serializeFCConfig(inst.fc), f.note + 11);
+    const { proc, send, handle } = await previewVoiceNote('fc', 'FC', serializeFCConfig(inst.fc), f.note + 11 + song.uadePatternLayout!.playTranspose!(song.songPositions[0], f.row, f.channel));
     renderTicks(proc, 6);
     await send({ type: 'noteOff', handle });
     expect(Math.max(...renderTicks(proc, 1).map(Math.abs))).toBe(0);
@@ -264,7 +265,9 @@ describe('SidMon 2 replayer preview voice (sd2_note_on) is the song voice', () =
     for (let c = 1; c < 4; c++) await sw.send({ type: 'setChannelGain', channel: c, gain: 0 });
     const s = fromOnset(renderTicks(sw.proc, ticks + 20, 0), 0, ticks);
     const pw = await previewWorklet();
-    await pw.send({ type: 'noteOn', instrument: cell.instrument - 1, note: cell.note - 12, velocity: 100 });
+    // The grid shows the typed note; the player adds the step transpose: the key plays the sounded note.
+    const transpose = song.uadeVariableLayout!.playTranspose!(song.songPositions[0], 0, 0);
+    await pw.send({ type: 'noteOn', instrument: cell.instrument - 1, note: cell.note - 12 + transpose, velocity: 100 });
     compare('SM2 voice 0', s, renderTicks(pw.proc, ticks, 0), ticks, { pitchCents: 40, level: 0.8, tick: 1 });
   });
 

@@ -79,7 +79,7 @@ export function writeSidMon2NoteEdits(song: TrackerSong, module: ArrayBuffer, lo
       // The note byte is a neighbour note of the same voice moved by the semitone difference.
       const ref = notes.filter((x) => x.pattern === pattern && x.channel === channel && x.row < row).sort((a, b) => b.row - a.row)[0];
       if (!hold || !ref) { warnings.push(`${where}: this row lies in no hold of the module and has no note to start from; not written`); continue; }
-      const note = (from[ref.offset] ?? 0) + (cell.note - ref.note) + ((ref.base ?? 0) - hold.transpose);
+      const note = (from[ref.offset] ?? 0) + (cell.note - ref.note); // grid notes are typed notes: no transpose between them
       const sample = cell.instrument > 0 ? cell.instrument - hold.soundTranspose : 0;
       if (note < 1 || note > 72 || sample < 0 || sample > 111) { warnings.push(`${where}: note ${cell.note} or instrument ${cell.instrument} is outside the player's range; not written`); continue; }
       adds.push({ at: hold.at, hRow: hold.row, row, standalone: hold.standalone, note, sample });

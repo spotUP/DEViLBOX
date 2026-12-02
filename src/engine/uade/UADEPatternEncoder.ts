@@ -102,6 +102,13 @@ export interface UADEPatternLayout {
   noteOffset?: (pattern: number, row: number, channel: number) => number | null;
 
   /**
+   * A format whose grid shows the TYPED note while the player adds a per-position transpose at play time (SidMon 1
+   * track transpose, Future Composer sequence transpose): that transpose for this cell, in the format's own note-index
+   * steps. The grid never applies it; read it to know the pitch a cell sounds at.
+   */
+  playTranspose?: (pattern: number, row: number, channel: number) => number;
+
+  /**
    * The general form of noteOffset, for a format whose stored note is not the grid note minus a semitone offset
    * (Delta Music 1: the track transpose moves a period-table index, and stored indices below C-0 have no note name).
    * storeNote: the cell fields that make encodeCell store the grid note at this cell, null when the note cannot be
@@ -346,6 +353,8 @@ export interface UADEVariablePatternLayout {
    * grows; `stream` says where the pointer table and the stream live so they can be moved).
    */
   holds?: Array<{ pattern: number; channel: number; row: number; span: number; at: number; standalone: boolean; transpose: number; soundTranspose: number }>;
+  /** Semitones the player adds to the typed grid note at (pattern,row,channel) (docs/FORMAT_TYPED_NOTE_GRID.md). */
+  playTranspose?: (pattern: number, row: number, channel: number) => number;
   stream?: { dataStart: number; pointersAt: number; count: number };
   /** Ben Daglish: the u16 track offset table (`base` + entry = a track's file offset), so a grown track can be moved to the file end and repointed. */
   trackTable?: { pointersAt: number; base: number };

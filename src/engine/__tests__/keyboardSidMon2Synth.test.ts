@@ -58,11 +58,13 @@ describe('SidMon II keys play the replayer voice of the song instrument', () => 
     forward = (m) => { void pw.send({ type: 'noteOn', ...m }); };
     const synth = new SidMonSynth();
     synth.setSongSlot(inst.sidMon!.songSlot!);
-    synth.triggerAttack(cell.note + 11, undefined, 1);
+    // The grid shows the typed note; the player adds the step transpose: the key plays the sounded note.
+    const transpose = song.uadeVariableLayout!.playTranspose!(song.songPositions[0], 0, 0);
+    synth.triggerAttack(cell.note + 11 + transpose, undefined, 1);
     await new Promise((r) => setTimeout(r, 20));
     forward = null;
 
-    expect(calls.at(-1)).toMatchObject({ instrument: cell.instrument - 1, note: cell.note - 12 });
+    expect(calls.at(-1)).toMatchObject({ instrument: cell.instrument - 1, note: cell.note - 12 + transpose });
     const p = renderTicks(pw.proc, ticks, 0);
     const fs = fundamentalHz(s.subarray(0, 8 * FPT)), fp = fundamentalHz(p.subarray(0, 8 * FPT));
     expect(fs).toBeGreaterThan(0);
