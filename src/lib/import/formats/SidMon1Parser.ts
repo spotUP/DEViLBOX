@@ -446,7 +446,7 @@ export function parseSidMon1File(buffer: ArrayBuffer, filename: string, moduleBa
     for (let ch = 0; ch < CHANNELS; ch++) {
       for (let g = 0; g < step.length; g++) {
         const c = step.cells[ch][g];
-        channelRows[ch].push(c.row < 0 ? emptyCell() : gridCell(rawRows[c.row], patRows[c.row], tracks[c.track].transpose));
+        channelRows[ch].push(c.row < 0 ? emptyCell() : gridCell(rawRows[c.row], patRows[c.row]));
       }
     }
     trackerPatterns.push({
@@ -505,21 +505,25 @@ export function parseSidMon1File(buffer: ArrayBuffer, filename: string, moduleBa
     numPatterns: songSteps,
     moduleSize: buffer.byteLength,
     encodeCell: encodeSidMon1Cell,
-    decodeCell: (raw: Uint8Array): TrackerCell => gridCell(raw, playerRow(raw, versionTag, totInstruments), 0),
+    decodeCell: (raw: Uint8Array): TrackerCell => gridCell(raw, playerRow(raw, versionTag, totInstruments)),
     getCellFileOffset: (pattern: number, row: number, channel: number): number =>
       rowOffset(cellRow(pattern, row, channel)),
-    // A note edit is the track's transpose away from the byte the row holds.
+    playTranspose: (pattern, row, channel) => {
+      const c = cellRow(pattern, row, channel);
+      return c && c.row >= 0 ? tracks[c.track].transpose : 0;
+    },
+    // A note edit writes the typed note byte; the track transpose stays in the track list.
     writeCell: (pattern, row, channel, cell) => {
       const c = cellRow(pattern, row, channel);
       const off = rowOffset(c);
       if (!c || off < 0) return [];
       const bytes = working.slice(off, off + 5);
-      const shown = gridCell(bytes, playerRow(bytes, versionTag, totInstruments), tracks[c.track].transpose);
+      const shown = gridCell(bytes, playerRow(bytes, versionTag, totInstruments));
       if ((cell.note ?? 0) !== shown.note) {
         const note = cell.note ?? 0;
         if (note === 0) bytes[0] = 0;
         else {
-          const raw = xmToSm1Index(note) - tracks[c.track].transpose;
+          const raw = xmToSm1Index(note);
           if (raw < 1 || raw > 254) return [];
           bytes[0] = raw;
         }
@@ -528,7 +532,7 @@ export function parseSidMon1File(buffer: ArrayBuffer, filename: string, moduleBa
       // The effect column (replayer sidmon1.c:973): 2 sets the speed (Fxx), any other effect except 0 and 3 is a
       // bend (3xx) whose target note is the effect byte itself, which the grid has no field for. The parameter
       // byte is the same for every cell showing this stored row (no transpose in it), so an edit stays consistent.
-      const now = gridCell(bytes, playerRow(bytes, versionTag, totInstruments), tracks[c.track].transpose);
+      const now = gridCell(bytes, playerRow(bytes, versionTag, totInstruments));
       const wantTyp = cell.effTyp ?? 0;
       const wantEff = cell.eff ?? 0;
       const playsNote = bytes[0] > 0 && bytes[0] < 255;
@@ -560,8 +564,8 @@ export function parseSidMon1File(buffer: ArrayBuffer, filename: string, moduleBa
       const k = row - start;
       const speed = patRows[covering].speed;
       if (k > speed) return 'the row covering this cell ends before it; not written';
-      const raw = xmToSm1Index(note) - tracks[here.track].transpose;
-      if (raw < 1 || raw > 254) return `no note of the module's table plays as note ${note} on this track`;
+      const raw = xmToSm1Index(note);
+      if (raw < 1 || raw > 254) return `note ${note} has no byte in this module's note table`;
       const rawNote = versionTag === 0x1444 ? (raw - 469) & 0xff : raw;
       const instrument = cell.instrument ?? 0;
       if (versionTag === 0x1444 && instrument > 59) return 'instrument numbers above 59 are stored remapped in this version; not written';
@@ -608,22 +612,22 @@ function playerRow(raw: Uint8Array, versionTag: number, totInstruments: number):
 }
 
 /**
- * The grid cell of a module row. The note is the one the player plays: the
- * row's note plus the track's transpose, which is the period index (the
- * replayer writes PERIODS[finetune + arpeggio + note] on every tick). The five raw
+ * The grid cell of a module row. The note is the one the composer typed: the
+ * row's note byte as SidMon's editor shows it. The track transpose stays in the
+ * track list and the player (sidmon1 WASM) adds it at play time. The five raw
  * bytes ride in the period/pan/cutoff/resonance carriers (fields the grid
  * never sets), so an unedited cell encodes back byte-exact.
  */
-function gridCell(raw: Uint8Array, row: Sm1RawRow, transpose: number): TrackerCell {
+function gridCell(raw: Uint8Array, row: Sm1RawRow): TrackerCell {
   const playsNote = row.note > 0 && row.note < 255;
   // Effects only act on a note row. 2 sets the speed; any other non-zero
   // effect other than 3 (pattern length) is a bend: the pitch slides from the
-  // row's note to note `effect + transpose` at `param` (portamento).
+  // row's note to note `effect` (plus the track transpose at play time) at `param` (portamento).
   let effTyp = 0;
   if (playsNote && row.effect === 2) effTyp = 0x0F;
   else if (playsNote && row.effect !== 0 && row.effect !== 3) effTyp = 0x03;
   return {
-    note: playsNote ? sm1IndexToXM(row.note + transpose) : 0,
+    note: playsNote ? sm1IndexToXM(row.note) : 0,
     instrument: row.sample, volume: 0,
     effTyp, eff: effTyp ? row.param : 0, effTyp2: 0, eff2: 0,
     period: (raw[0] << 8) | raw[1], pan: raw[2], cutoff: raw[3], resonance: raw[4],

@@ -10,13 +10,14 @@
  * The real WASM replayer is stepped one tick at a time. Every pattern row a
  * voice consumes is compared, in order, with the grid cell the parser put at
  * that step / row / voice: same module row, and the note the voice sounded
- * (note + track transpose) is the note the cell shows. A row the player
+ * (note + track transpose) is the typed note the cell shows plus the track
+ * transpose (layout.playTranspose). A row the player
  * consumes that has no cell, or a cell for a row it never plays, fails.
  */
 import { describe, it, expect } from 'vitest';
 import { loadSharedWorkletScripts, startWorklet, songBuffer } from '@/engine/__tests__/workletHarness';
 import { parseSidMon1File } from '../SidMon1Parser';
-import { sm1IndexToXM } from '@/engine/uade/encoders/SidMon1Encoder';
+import { sm1IndexToXM, xmToSm1Index } from '@/engine/uade/encoders/SidMon1Encoder';
 
 const SONG = 'public/data/songs/sidmon-1/anarchy.sid1';
 interface Mod {
@@ -42,7 +43,8 @@ describe('SidMon 1 grid against the replayer', () => {
         pat.channels[v].rows.forEach((cell, g) => {
           const off = layout.getCellFileOffset!(step, g, v);
           if (off < 0) return;
-          expected[v].push({ row: (off - layout.patternDataFileOffset) / 5, note: cell.note, step, g });
+          // The grid shows the typed note; the player adds the track transpose: compare the sounded pitch.
+          expected[v].push({ row: (off - layout.patternDataFileOffset) / 5, note: cell.note > 0 ? sm1IndexToXM(xmToSm1Index(cell.note) + layout.playTranspose!(step, g, v)) : cell.note, step, g });
         });
       }
     });

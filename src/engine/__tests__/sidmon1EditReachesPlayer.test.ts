@@ -16,7 +16,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadSharedWorkletScripts, startWorklet } from './workletHarness';
-import { sm1IndexToXM } from '@/engine/uade/encoders/SidMon1Encoder';
+import { sm1IndexToXM, xmToSm1Index } from '@/engine/uade/encoders/SidMon1Encoder';
 
 const uadeWrites = vi.hoisted(() => [] as number[]);
 vi.mock('@/engine/uade/UADEEngine', () => ({
@@ -87,6 +87,8 @@ describe('an edited SidMon 1 song still plays, and plays the edit', () => {
     const moduleRow = moduleRowOf(step, g);
     const was = song.patterns[step].channels[0].rows[g].note;
     const edited = was + 5;
+    // The grid shows the typed note; the player adds the track transpose.
+    const sounded = (n: number) => sm1IndexToXM(xmToSm1Index(n) + layout.playTranspose!(step, g, 0));
 
     // The engine the registry resolves: the real class, its worklet the real one.
     const { SidMon1ReplayerEngine } = await import('@/engine/sidmon1/SidMon1ReplayerEngine');
@@ -104,7 +106,7 @@ describe('an edited SidMon 1 song still plays, and plays the edit', () => {
 
     useTrackerStore.setState({ currentPatternIndex: step });
     const before = await play(ab, [], moduleRow);
-    expect(before.soundedNote, 'unedited: the grid shows what sounds').toBe(was);
+    expect(before.soundedNote, 'unedited: the typed note plus the track transpose sounds').toBe(sounded(was));
 
     useTrackerStore.getState().setCell(0, g, { note: edited });
     await vi.waitFor(() => expect(setCell).toHaveBeenCalled()); // the sentinel: the engine's setCell ran
@@ -112,14 +114,14 @@ describe('an edited SidMon 1 song still plays, and plays the edit', () => {
     expect(posted.length).toBeGreaterThan(0);
 
     const after = await play(ab, posted, moduleRow);
-    expect(after.soundedNote, 'the edited note is what sounds on that row and voice').toBe(edited);
+    expect(after.soundedNote, 'the edited note (plus the track transpose) sounds on that row and voice').toBe(sounded(edited));
     expect(after.audio.some((v) => Math.abs(v) > 0.001), 'and it still plays').toBe(true);
     expect(after.audio).not.toEqual(before.audio);
 
     // A reload (stop, play) loads the module the song carries: the edit is in it.
     const carried = new Uint8Array(useFormatStore.getState().sidmon1WasmFileData!);
     const reloaded = await play(carried.buffer.slice(0) as ArrayBuffer, [], moduleRow);
-    expect(reloaded.soundedNote).toBe(edited);
+    expect(reloaded.soundedNote).toBe(sounded(edited));
   });
 
   // The effect column. The replayer (sidmon1.c, the row switch) reads effect 2 as the speed, any effect but 0, 2, 3
