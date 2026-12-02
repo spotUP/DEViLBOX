@@ -25,6 +25,7 @@
  */
 
 import type { TrackerSong } from '@/engine/TrackerReplayer';
+import { withPatternBreaks } from '@/lib/formats/patternBreakLength';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -94,9 +95,11 @@ function extractPCM8(inst: TrackerSong['instruments'][0]): Uint8Array {
 // ── Main export ──────────────────────────────────────────────────────────────
 
 export async function exportDSMDyn(
-  song: TrackerSong,
+  input: TrackerSong,
 ): Promise<{ data: Blob; filename: string; warnings: string[] }> {
   const warnings: string[] = [];
+  // A pattern shorter than 64 rows ends on a pattern break on its last row; DSMParser reads it back.
+  const song = withPatternBreaks(input, warnings);
 
   const numChannels = Math.min(16, song.numChannels);
   const numSamples = Math.min(255, song.instruments.length);

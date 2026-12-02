@@ -23,6 +23,7 @@ import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/type
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { encodeDSMDynCell } from '@/engine/uade/encoders/DSMDynEncoder';
 import { createSamplerInstrument } from './AmigaUtils';
+import { trimAtPatternBreaks } from '@/lib/formats/patternBreakLength';
 
 // ── Binary helpers ────────────────────────────────────────────────────────────
 
@@ -894,6 +895,9 @@ function parseDynamicStudioDSm(v: DataView, bytes: Uint8Array, filename: string)
 
   // Global volume: 0–100 → scale to 0–256
   const globalVolScaled = Math.round(globalVol * 256 / 100);
+
+  // A pattern break followed by empty rows ends a shortened pattern; read it back as the pattern length.
+  trimAtPatternBreaks(patterns);
 
   // Build uadePatternLayout for DSm variant (fixed 4-byte cells, row-major order)
   const uadePatternLayout: UADEPatternLayout = {
