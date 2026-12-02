@@ -98,7 +98,7 @@ export interface DubBusSettings {
   // tonal character: RE-201 adds tape magnetisation + spring reverb,
   // AnotherDelay adds wow/flutter + Freeverb, RETapeEcho adds BBD echo.
   // Character presets auto-set this per engineer (Tubby=RE-201, etc.).
-  echoEngine: 'spaceEcho' | 're201' | 'anotherDelay' | 'reTapeEcho' | 'tapeEcho2';
+  echoEngine: 'spaceEcho' | 're201' | 'anotherDelay' | 'reTapeEcho' | 'tapeEcho2' | 'tapeDelay';
 
   // Echo rate BPM-sync — when non-'off', the SpaceEcho `rate` is derived
   // live from transport BPM using the selected note division instead of
@@ -860,7 +860,8 @@ export const DUB_CHARACTER_PRESETS: Record<Exclude<DubBusSettings['characterPres
       tapeSatMode:   'single',
       echoFeedbackHpfHz: 300,   // research spec: tighter HPF — Scientist's precise, dry repeats
       echoFeedbackLpfHz: 5000,  // research spec: brighter tail — plate, not spring
-      echoEngine:    'spaceEcho',  // Scientist used clean digital delays
+      echoEngine:    'tapeDelay',  // "echo explosions and blasts of feedback": long dark tape repeats (thoughts/shared/plans/2026-12-02_dub-persona-delays.md)
+      echoMode:      5,            // tapeDelay wear: Dub Echo
     },
     springsLength: 0.55, springsDamp: 0.25, springsChaos: 0.40, springsScatter: 0.55, springsTone: 0.70,
     // springsScatter 0.40 → 0.55 — wider plate-style diffusion adds dimension
@@ -928,7 +929,8 @@ export const DUB_CHARACTER_PRESETS: Record<Exclude<DubBusSettings['characterPres
                                 // compounded over each feedback pass (3 dB × N passes)
                                 // eventually saturated the low-mids into wool.
       extFeedbackEqQ:    1.2,
-      echoEngine:    'anotherDelay', // Perry's runaway wow-flutter madness
+      echoEngine:    'tapeDelay',  // Space Echo driven into distortion at the Black Ark (plan 2026-12-02_dub-persona-delays.md)
+      echoMode:      4,            // tapeDelay wear: Damaged Tape
       chainOrder:    'springEcho',   // spring FIRST: reverb cloud feeds the echo,
                                       // so repeats decay cleanly instead of adding
                                       // new reverb tail to each repeat
@@ -983,7 +985,8 @@ export const DUB_CHARACTER_PRESETS: Record<Exclude<DubBusSettings['characterPres
       // tape15ips for warmer BBD-style saturation — adds the phat 80s low-end
       // body without compromising the gated/sweep character.
       tapeSatMode:   'tape15ips',
-      echoEngine:    'reTapeEcho',  // BBD character for 80s dub
+      echoEngine:    'tapeDelay',  // Tubby-lineage tape echo; reTapeEcho clamped rates to 94 ms (plan 2026-12-02_dub-persona-delays.md)
+      echoMode:      2,            // tapeDelay wear: Warm Tape
     },
     springsLength: 0.25, springsDamp: 0.65, springsChaos: 0.15, springsScatter: 0.50, springsTone: 0.68,
     // springsScatter 0.30 → 0.50 — wider gated tail for deeper space.
@@ -1033,7 +1036,8 @@ export const DUB_CHARACTER_PRESETS: Record<Exclude<DubBusSettings['characterPres
       pingPongFeedback:     0.50,
       pingPongWet:          0.70,
       pingPongSyncToBpm:    true,   // auto-follows song BPM — always metrically correct
-      echoEngine:    're201',       // Ariwa studio's RE-201 for lush tape + spring
+      echoEngine:    'tapeDelay',  // Roland SDE-3000 digital delay (Tape Op interview; plan 2026-12-02_dub-persona-delays.md)
+      echoMode:      1,            // tapeDelay wear: Clean Digital
     },
     springsLength: 0.55, springsDamp: 0.28, springsChaos: 0.20, springsScatter: 0.65, springsTone: 0.72,
     // springsChaos 0.10 → 0.20 — subtle dimensional movement (still hi-fi clean).

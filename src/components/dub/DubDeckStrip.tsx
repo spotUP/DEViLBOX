@@ -1865,6 +1865,7 @@ export const DubDeckStrip: React.FC = () => {
           <option value="anotherDelay">AnotherDelay</option>
           <option value="reTapeEcho">BBD Echo</option>
           <option value="tapeEcho2">Tape Echo 2</option>
+          <option value="tapeDelay">Tape Echo (Loop Wear)</option>
         </select>
         {/* A/B compare — swaps live settings with the snapshot captured
             the last time a character preset was loaded. Disabled until

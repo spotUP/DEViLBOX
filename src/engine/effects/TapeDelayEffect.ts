@@ -26,7 +26,8 @@ export const TAPE_ECHO_PARAMS = {
   curve:       [0, 4, 2],       // 0 Clean, 1 Soft, 2 Warm, 3 Hard, 4 Overloaded
 } as const;
 export type TapeEchoParam = keyof typeof TAPE_ECHO_PARAMS;
-export type TapeDelayOptions = Partial<Record<TapeEchoParam, number>> & { wet?: number };
+/** `dry` 0 leaves the wet path only (a send bus owns its dry path); default 1. */
+export type TapeDelayOptions = Partial<Record<TapeEchoParam, number>> & { wet?: number; dry?: number };
 
 export const TAPE_ECHO_DEFAULTS = Object.fromEntries(
   Object.entries(TAPE_ECHO_PARAMS).map(([k, r]) => [k, r[2]]),
@@ -89,7 +90,7 @@ export class TapeDelayEffect extends Tone.ToneAudioNode {
 
     this.input  = new Tone.Gain(1);
     this.output = new Tone.Gain(1);
-    this.dryGain = new Tone.Gain(1);
+    this.dryGain = new Tone.Gain(options.dry ?? 1);
     this.wetGain = new Tone.Gain(this._wet);
 
     this.input.connect(this.dryGain);

@@ -18,6 +18,7 @@ import type { DubBusSettings } from '@/types/dub';
 import { DEFAULT_DUB_BUS, DUB_RETURN_GAIN_MAX, RE201_DELAY_MODES } from '@/types/dub';
 import { Speaker } from 'lucide-react';
 import { useLiveDubParam } from '@/hooks/useLiveDubParam';
+import { TAPE_ECHO_PRESETS } from '@constants/tapeEchoPresets';
 
 const Slider: React.FC<{
   label: string;
@@ -247,6 +248,7 @@ export const DubBusPanel: React.FC<{ inline?: boolean }> = ({ inline = false }) 
               { value: 'anotherDelay', label: 'AnotherDelay (wow/flutter)' },
               { value: 'reTapeEcho',   label: 'BBD Tape Echo' },
               { value: 'tapeEcho2',    label: 'Tape Echo 2' },
+              { value: 'tapeDelay',    label: 'Tape Echo (Loop Wear)' },
             ] as const}
             onChange={(v) => patch({ echoEngine: v })}
           />
@@ -256,6 +258,14 @@ export const DubBusPanel: React.FC<{ inline?: boolean }> = ({ inline = false }) 
             value={String(dubBus.re201DelayMode ?? DEFAULT_DUB_BUS.re201DelayMode)}
             options={RE201_DELAY_MODES.map((m) => ({ value: String(m.value), label: `${m.value} — ${m.label}` }))}
             onChange={(v) => patch({ re201DelayMode: Number(v) })}
+          />
+          )}
+          {dubBus.echoEngine === 'tapeDelay' && (
+          <Choice
+            label="Tape Wear"
+            value={String(Math.max(1, Math.min(TAPE_ECHO_PRESETS.length, dubBus.echoMode ?? 4)))}
+            options={TAPE_ECHO_PRESETS.map((p, i) => ({ value: String(i + 1), label: p.name }))}
+            onChange={(v) => patch({ echoMode: Number(v) })}
           />
           )}
           {dubBus.echoEngine === 'spaceEcho' && (

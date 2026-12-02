@@ -165,6 +165,7 @@ export const AUTO_DUB_PERSONAS: Record<AutoDubPersonaId, AutoDubPersona> = {
     paramOverrides: {
       echoThrow:   { throwBeats: 4, feedbackBoost: 0.25 },   // long Scientist tails
       echoBuildUp: { feedback: 0.85 },
+      delayTimeThrow: { targetMs: 700, downMs: 250, holdMs: 400, upMs: 500 },   // throw UP to a long delay: pitch drops, then rises
       combSweep:   { amount: 0.80, rateHz: 0.6, depthMs: 9 },
       eqSweep:     { startHz: 300, endHz: 5000, gain: 14, q: 4.5, sweepSec: 2.5 },
       ghostReverb: {},
@@ -216,6 +217,7 @@ export const AUTO_DUB_PERSONAS: Record<AutoDubPersonaId, AutoDubPersona> = {
       ringMod:       { freq: 120, waveform: 1, amount: 0.85 },      // metallic alien square wave
       voltageStarve: { targetBits: 4 },                             // extreme degradation
       tapeWobble:    { depthMs: 55, rateHz: 3.5 },                  // extreme wow/flutter
+      delayTimeThrow: { targetMs: 30, downMs: 400, holdMs: 300, upMs: 900 },  // deep slow tape-speed dive, slow return
     },
     variance: 0.35,
     signatureMove: 'springKick',
@@ -256,6 +258,7 @@ export const AUTO_DUB_PERSONAS: Record<AutoDubPersonaId, AutoDubPersona> = {
     },
     paramOverrides: {
       echoThrow:   { throwBeats: 6, feedbackBoost: 0.10 },          // long Ariwa echo tail
+      delayTimeThrow: { targetMs: 120, downMs: 40, holdMs: 150, upMs: 60 },   // short SDE-3000 style time jump
       ghostReverb: {},
       versionDrop: { holdBars: 4 },                                  // long lush drop
       eqSweep:     { startHz: 500, endHz: 4000, gain: 10, q: 3.0, sweepSec: 4.0 },

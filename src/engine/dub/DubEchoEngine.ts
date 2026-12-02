@@ -17,6 +17,8 @@ import { RE201Effect } from '../effects/RE201Effect';
 import { AnotherDelayEffect } from '../effects/AnotherDelayEffect';
 import { RETapeEchoEffect } from '../effects/RETapeEchoEffect';
 import { TapeEcho2Effect } from '../effects/TapeEcho2Effect';
+import { TapeDelayEffect, TAPE_ECHO_PARAMS, type TapeEchoParam } from '../effects/TapeDelayEffect';
+import { TAPE_ECHO_PRESETS, type TapeEchoPreset } from '../../constants/tapeEchoPresets';
 import type { DubBusSettings } from '../../types/dub';
 import { DEFAULT_DUB_BUS, RE201_DELAY_MODES } from '../../types/dub';
 
@@ -57,6 +59,7 @@ export const ECHO_ENGINE_TRIM_DB = {
   anotherDelay: -5.2,
   reTapeEcho: 2.9,
   tapeEcho2: 0, // shortcut: unmeasured, unity assumed; measure with measure_dub_bus_stages like the others
+  tapeDelay: 1.9, // measured offline on the real worklet (pink noise, Dub Echo wear, intensity 0.3): -1.9 dB; dubTapeDelayEngine.test.ts
 } as const;
 const trimGain = (engine: keyof typeof ECHO_ENGINE_TRIM_DB) => 10 ** (ECHO_ENGINE_TRIM_DB[engine] / 20);
 
@@ -357,6 +360,77 @@ export class TapeEcho2Adapter implements DubEchoEngine {
 
 // ─── Factory ────────────────────────────────────────────────────────────
 
+// ─── Tape Echo adapter (loop-wear worklet, public/tapedelay) ──────────────
+//
+// The wear profile is the bus echoMode, 1-6, in the order of TAPE_ECHO_PRESETS:
+// 1 Clean Digital, 2 Warm Tape, 3 Old Tape, 4 Dub Echo, 5 Damaged Tape,
+// 6 Lo-Fi Cassette. echoMode defaults to 4, so a fresh bus gets Dub Echo.
+// Plan: thoughts/shared/plans/2026-12-02_dub-persona-delays.md
+
+/** Wear profile for a bus echoMode. */
+export function tapeDelayWear(mode: number): TapeEchoPreset {
+  const i = Math.max(1, Math.min(TAPE_ECHO_PRESETS.length, Math.round(mode))) - 1;
+  return TAPE_ECHO_PRESETS[i];
+}
+
+/** Bus echo intensity -> worklet feedback (level each repeat keeps), under the worklet's own ceiling. */
+export function tapeDelayFeedback(busIntensity: number): number {
+  return Math.max(0, Math.min(TAPE_ECHO_PARAMS.feedback[1], busIntensity));
+}
+
+/**
+ * Every worklet control for a bus setting: the wear profile's sound, with time,
+ * feedback and mix owned by the bus (mix 1: the bus owns the dry path).
+ */
+export function tapeDelayParams(rateMs: number, intensity: number, mode: number): Record<TapeEchoParam, number> {
+  return {
+    ...tapeDelayWear(mode).params,
+    delayTime: rateMs / 1000,
+    feedback: tapeDelayFeedback(intensity),
+    mix: 1,
+  };
+}
+
+export class TapeDelayAdapter implements DubEchoEngine {
+  private fx: TapeDelayEffect;
+  private rateMs: number;
+  private mode: number;
+  get input() { return this.fx.input; }
+  get output() { return this.fx.output; }
+
+  constructor(settings: DubBusSettings) {
+    this.rateMs = settings.echoRateMs;
+    this.mode = settings.echoMode ?? DEFAULT_DUB_BUS.echoMode;
+    this.fx = new TapeDelayEffect({
+      ...tapeDelayParams(this.rateMs, settings.echoIntensity, this.mode),
+      dry: 0,
+      wet: settings.echoWet,
+    });
+    this.fx.setWetPathGain(trimGain('tapeDelay'));
+  }
+
+  /** The worklet glides to a new time, so a rate throw bends the pitch like a tape-speed change. */
+  setRate(ms: number): void { this.rateMs = ms; this.fx.setParam('delayTime', ms / 1000); }
+  setIntensity(amount: number): void { this.fx.setParam('feedback', tapeDelayFeedback(amount)); }
+  setIntensityInstant(amount: number): void { this.setIntensity(amount); }
+  setFeedbackHpf(_hz: number): void { /* the bus's own feedback HPF does this; the worklet has no HPF */ }
+  setFeedbackLpf(_hz: number): void { /* the wear profile's darkness is the in-loop low-pass */ }
+  setMode(mode: number): void {
+    this.mode = mode;
+    for (const [k, v] of Object.entries(tapeDelayWear(mode).params)) {
+      if (k !== 'delayTime' && k !== 'feedback' && k !== 'mix') this.fx.setParam(k, v);
+    }
+  }
+
+  get wet() { return this.fx.wet; }
+  set wet(v: number) { this.fx.wet = v; }
+  connect(dest: Tone.InputNode): this { this.fx.connect(dest); return this; }
+  dispose(): this { this.fx.dispose(); return this; }
+  describe(): Record<string, unknown> {
+    return { engine: 'tapeDelay', wear: tapeDelayWear(this.mode).name, rateMs: this.rateMs };
+  }
+}
+
 export type EchoEngineType = DubBusSettings['echoEngine'];
 
 export function createDubEchoEngine(type: EchoEngineType, settings: DubBusSettings): DubEchoEngine {
@@ -366,5 +440,6 @@ export function createDubEchoEngine(type: EchoEngineType, settings: DubBusSettin
     case 'anotherDelay': return new AnotherDelayAdapter(settings);
     case 'reTapeEcho':   return new RETapeEchoAdapter(settings);
     case 'tapeEcho2':    return new TapeEcho2Adapter(settings);
+    case 'tapeDelay':    return new TapeDelayAdapter(settings);
   }
 }
