@@ -10,6 +10,7 @@
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { Pattern, TrackerCell } from '@/types';
 import { gridIsEdited } from '@/lib/song/gridBaseline';
+import { withPatternBreaks } from '@/lib/formats/patternBreakLength';
 
 export interface PTMExportResult {
   data: Uint8Array;
@@ -53,13 +54,15 @@ export function packPTMPattern(pattern: Pattern, numChannels: number): Uint8Arra
   return new Uint8Array(out);
 }
 
-export async function exportPTM(song: TrackerSong): Promise<PTMExportResult> {
+export async function exportPTM(input: TrackerSong): Promise<PTMExportResult> {
+  const warnings: string[] = [];
+  // A pattern shorter than 64 rows ends on a pattern break on its last row; PTMParser reads it back.
+  const song = withPatternBreaks(input, warnings);
   const srcBuf = song.uadeEditableFileData;
   if (!srcBuf) throw new Error('PolyTracker export needs the module the song was loaded from');
   const src = new Uint8Array(srcBuf);
   const v = new DataView(src.buffer, src.byteOffset, src.byteLength);
   const name = (song.uadeEditableFileName ?? 'module.ptm').split('/').pop() ?? 'module.ptm';
-  const warnings: string[] = [];
 
   const numSamples = v.getUint16(34, true);
   const numChannels = v.getUint16(38, true);
