@@ -25,6 +25,8 @@ import { parseSonicArrangerFile } from '@/lib/import/formats/SonicArrangerParser
 import { exportSonicArranger } from '@/lib/export/SonicArrangerExporter';
 import { parseSidMon2File } from '@/lib/import/formats/SidMon2Parser';
 import { buildSidMon2File } from '@/lib/export/SidMon2Writer';
+import { parseDigitalMugicianFile } from '@/lib/import/formats/DigitalMugicianParser';
+import { exportDigitalMugician } from '@/lib/export/DigitalMugicianExporter';
 
 const bytesOf = (p: string) => new Uint8Array(readFileSync(p));
 const abOf = (p: string) => { const b = bytesOf(p); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer; };
@@ -98,8 +100,25 @@ describe('from-scratch export keeps the note transposes', () => {
     expect(transposes(again)).toEqual(before);
   });
 
+  // The two Digital Mugician corpus songs play at transpose 0: set varied transposes in sub-song 0's sequence table
+  // (24-byte id + 52-byte header + 8 x 16-byte sub-song records = 204; per position 4 x {track, transpose}). The reparse
+  // goes through the DigMug WASM loader, so this also proves the from-scratch file opens in the replayer.
+  it('Digital Mugician believe.dmu with edited transposes', async () => {
+    const bytes = bytesOf('public/data/songs/digital-mugician/believe.dmu');
+    const seqLen = new DataView(bytes.buffer, bytes.byteOffset).getUint32(28);
+    const edited = bytes.slice();
+    for (let j = 0; j < seqLen; j++) for (let k = 0; k < 4; k++) edited[204 + (j * 4 + k) * 2 + 1] = (((j + k) % 5) - 2) & 0xFF;
+    const song = await parseDigitalMugicianFile(abOf2(edited), 'believe.dmu');
+    const before = transposes(song);
+    expect(before.some((t) => t < 0) && before.some((t) => t > 0)).toBe(true);
+    delete song.digMugFileData;
+    const out = new Uint8Array(await (await exportDigitalMugician(song)).data.arrayBuffer());
+    const again = await parseDigitalMugicianFile(abOf2(out), 'x.dmu');
+    expect(again.songPositions.length).toBe(song.songPositions.length);
+    expect(transposes(again)).toEqual(before);
+  });
+
   // Formats whose from-scratch writer used to store every position transpose as 0 (shared fix: positionNoteTranspose).
-  // Digital Mugician has the same fix but no case: its from-scratch file does not reopen in the replayer (believe.dmu, flight.dmu).
   const parse: Record<string, (b: Uint8Array, name: string) => Promise<TrackerSong>> = {
     soundMon: (b, n) => parseSoundMonFile(abOf2(b), n),
     deltaMusic1: (b, n) => parseDeltaMusic1File(abOf2(b), n),

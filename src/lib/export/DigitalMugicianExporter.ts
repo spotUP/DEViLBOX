@@ -11,7 +11,7 @@
  *   [68..71]    u32  instrHeaderCount (number of 32-byte PCM sample headers)
  *   [72..75]    u32  instrDataSize (total PCM audio bytes)
  *
- *   [76..203]   8 songs x 16 bytes each (loop, loopStep, speed, length, title[12])
+ *   [76..203]   8 songs x 16 bytes each (loop, loop position, speed, length = songTrackCounts[i], title[12])
  *
  *   [204..]     Track data: per song, songTrackCounts[i]*4 steps x 2 bytes (pattern, transpose)
  *   [...]       Instrument definitions: sampleCount x 16 bytes each
@@ -300,7 +300,9 @@ export async function exportDigitalMugician(
   // -- Build song track sequence ---------------------------------------------
   // Each song position becomes 4 track steps (one per channel).
   // Each step: pattern index (u8) + transpose (s8).
-  const songLen = song.songPositions.length;
+  // The song header's length byte must equal the sub-song's track count (digmug.c init_player plays a sub-song only when
+  // sub_song_sequence_length == number_of_sequences), so both are the position count, capped to the u8.
+  const songLen = Math.min(255, song.songPositions.length);
   const numSteps = songLen * 4;
 
   interface TrackStep { pattern: number; transpose: number }
@@ -429,15 +431,13 @@ export async function exportDigitalMugician(
   // -- Song headers (8 songs x 16 bytes) -------------------------------------
   // Song 0: active song
   const songSpeed = song.initialSpeed ?? 6;
-  const songLength = songLen * 4; // length in steps (already <<2 in the format)
-  const restartPos = song.restartPosition ?? 0;
-  const hasLoop = restartPos > 0 ? 1 : 0;
-  const loopStep = restartPos * 4; // already <<2
-
-  output[pos] = hasLoop;             // loop flag
-  output[pos + 1] = loopStep & 0xFF; // loopStep (already <<2)
+  // Loop position and length count song positions (digmug.c: current_position = loop_position at
+  // song_length = number_of_sequences), as in believe.dmu (length 11 = track count 11, loop position 3).
+  const restartPos = Math.max(0, Math.min(songLen - 1, song.restartPosition ?? 0));
+  output[pos] = 1;                   // loop flag: the song repeats, as every corpus song
+  output[pos + 1] = restartPos;      // loop position
   output[pos + 2] = songSpeed & 0x0F;
-  output[pos + 3] = songLength & 0xFF; // length (already <<2)
+  output[pos + 3] = songLen;         // length = songTrackCounts[0]
   writeString(output, pos + 4, song.name ?? 'Untitled', 12);
   pos += 16;
 
@@ -536,7 +536,7 @@ export async function exportDigitalMugician(
   if (sampleCount > 63) {
     warnings.push(`Digital Mugician supports up to 63 instruments; ${sampleCount - 63} were dropped.`);
   }
-  if (songLen > 255) {
+  if (song.songPositions.length > 255) {
     warnings.push('Song length exceeds 255 positions; truncated.');
   }
   if (patternPool.length > 255) {
