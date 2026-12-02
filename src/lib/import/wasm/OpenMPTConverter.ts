@@ -217,6 +217,87 @@ function buildChannelData(
  * Parse a tracker module using the OpenMPT WASM soundlib and return a TrackerSong.
  * Replaces the TypeScript S3M/IT/XM/MOD parsers with the reference C++ implementation.
  */
+/**
+ * The PCM, loop and tuning of OpenMPT sample `sampleIdx` (1-based) of the
+ * module the soundlib holds, as the Sampler plays it (note preview, jam,
+ * note entry). Undefined for an empty slot or a failed read.
+ */
+export async function readOpenMPTSampleConfig(sampleIdx: number): Promise<SampleConfig | undefined> {
+  try {
+    const smpInfo = await osl.getSampleInfo(sampleIdx);
+    if (smpInfo && smpInfo.length > 0) {
+      const { data } = await osl.getSampleData(sampleIdx);
+
+      // Convert PCM to WAV-wrapped ArrayBuffer for decodeAudioData()
+      let audioBuffer: ArrayBuffer;
+      const c5Speed = smpInfo.c5Speed || 8363;
+      const loopWav = smpInfo.hasLoop ? { start: smpInfo.loopStart, end: smpInfo.loopEnd } : undefined;
+      if (data instanceof Int16Array && data.length > 0) {
+        audioBuffer = createWavFile(data, c5Speed, loopWav);
+      } else if (data instanceof Int8Array && data.length > 0) {
+        // Upscale 8-bit → 16-bit
+        const pcm16 = new Int16Array(data.length);
+        for (let s = 0; s < data.length; s++) pcm16[s] = data[s] << 8;
+        audioBuffer = createWavFile(pcm16, c5Speed, loopWav);
+      } else {
+        audioBuffer = new ArrayBuffer(0);
+      }
+
+      // Generate data URL from WAV for URL-based loading path
+      const sampleUrl = audioBuffer.byteLength > 0
+        ? `data:audio/wav;base64,${arrayBufferToBase64(audioBuffer)}`
+        : '';
+
+      // Compute Tone.js base note from relativeTone.
+      // OpenMPT root is C5 (MIDI 72). relativeTone shifts semitones from there.
+      // Tone.js uses format 'C4', 'C#4', etc — NOT tracker 'C-4' notation.
+      const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+      const rootMidi = 72 + (smpInfo.relativeTone || 0); // C5 = MIDI 72
+      const toneBaseNote = `${NOTE_NAMES[((rootMidi % 12) + 12) % 12]}${Math.floor(rootMidi / 12) - 1}`;
+
+      return {
+        audioBuffer,
+        url: sampleUrl,
+        baseNote: toneBaseNote,
+        detune: smpInfo.fineTune || 0,
+        loop: smpInfo.hasLoop,
+        loopType: smpInfo.pingPongLoop ? 'pingpong' : (smpInfo.hasLoop ? 'forward' : 'off'),
+        loopStart: smpInfo.loopStart,
+        loopEnd: smpInfo.loopEnd,
+        sustainLoop: smpInfo.hasSustainLoop,
+        sustainLoopStart: smpInfo.sustainStart,
+        sustainLoopEnd: smpInfo.sustainEnd,
+        sampleRate: smpInfo.c5Speed || 8363,
+        reverse: false,
+        playbackRate: 1,
+      };
+    }
+  } catch {
+    // Sample extraction failed for this index
+  }
+  return undefined;
+}
+
+/**
+ * A native parser that leaves the samples to libopenmpt (the song plays from
+ * libopenmptFileData) emits Sampler instruments with no PCM, so nothing sounds
+ * when they are played from the keyboard. Fill each from the OpenMPT sample of
+ * the same number. Only when no instrument carries PCM: there the parser read
+ * none, and instrument number = sample number (sample-based formats).
+ */
+export async function attachOpenMPTSamples(song: TrackerSong): Promise<void> {
+  const hasPcm = (i: InstrumentConfig) => (i.sample?.audioBuffer?.byteLength ?? 0) > 0 || !!i.sample?.url;
+  const samplers = song.instruments.filter(i => i.synthType === 'Sampler');
+  if (!song.libopenmptFileData || samplers.length === 0 || samplers.some(hasPcm)) return;
+  if (!(await osl.loadModule(song.libopenmptFileData.slice(0)))) return;
+  // The soundlib now holds this module: the edit bridge must not keep a previous song's state.
+  (await import('@engine/libopenmpt/OpenMPTEditBridge')).reset();
+  for (const inst of samplers) {
+    const sample = await readOpenMPTSampleConfig(inst.id);
+    if (sample) inst.sample = sample;
+  }
+}
+
 export async function parseWithOpenMPT(
   buffer: ArrayBuffer,
   filename: string,
@@ -304,61 +385,7 @@ export async function parseWithOpenMPT(
         : (sampleNames[i] || '');
 
       // Extract sample PCM data (1-indexed in OpenMPT)
-      const sampleIdx = i + 1;
-      let sampleConfig: SampleConfig | undefined;
-
-      try {
-        const smpInfo = await osl.getSampleInfo(sampleIdx);
-        if (smpInfo && smpInfo.length > 0) {
-          const { data } = await osl.getSampleData(sampleIdx);
-
-          // Convert PCM to WAV-wrapped ArrayBuffer for decodeAudioData()
-          let audioBuffer: ArrayBuffer;
-          const c5Speed = smpInfo.c5Speed || 8363;
-          const loopWav = smpInfo.hasLoop ? { start: smpInfo.loopStart, end: smpInfo.loopEnd } : undefined;
-          if (data instanceof Int16Array && data.length > 0) {
-            audioBuffer = createWavFile(data, c5Speed, loopWav);
-          } else if (data instanceof Int8Array && data.length > 0) {
-            // Upscale 8-bit → 16-bit
-            const pcm16 = new Int16Array(data.length);
-            for (let s = 0; s < data.length; s++) pcm16[s] = data[s] << 8;
-            audioBuffer = createWavFile(pcm16, c5Speed, loopWav);
-          } else {
-            audioBuffer = new ArrayBuffer(0);
-          }
-
-          // Generate data URL from WAV for URL-based loading path
-          const sampleUrl = audioBuffer.byteLength > 0
-            ? `data:audio/wav;base64,${arrayBufferToBase64(audioBuffer)}`
-            : '';
-
-          // Compute Tone.js base note from relativeTone.
-          // OpenMPT root is C5 (MIDI 72). relativeTone shifts semitones from there.
-          // Tone.js uses format 'C4', 'C#4', etc — NOT tracker 'C-4' notation.
-          const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
-          const rootMidi = 72 + (smpInfo.relativeTone || 0); // C5 = MIDI 72
-          const toneBaseNote = `${NOTE_NAMES[((rootMidi % 12) + 12) % 12]}${Math.floor(rootMidi / 12) - 1}`;
-
-          sampleConfig = {
-            audioBuffer,
-            url: sampleUrl,
-            baseNote: toneBaseNote,
-            detune: smpInfo.fineTune || 0,
-            loop: smpInfo.hasLoop,
-            loopType: smpInfo.pingPongLoop ? 'pingpong' : (smpInfo.hasLoop ? 'forward' : 'off'),
-            loopStart: smpInfo.loopStart,
-            loopEnd: smpInfo.loopEnd,
-            sustainLoop: smpInfo.hasSustainLoop,
-            sustainLoopStart: smpInfo.sustainStart,
-            sustainLoopEnd: smpInfo.sustainEnd,
-            sampleRate: smpInfo.c5Speed || 8363,
-            reverse: false,
-            playbackRate: 1,
-          };
-        }
-      } catch {
-        // Sample extraction failed for this index — create without PCM
-      }
+      const sampleConfig = await readOpenMPTSampleConfig(i + 1);
 
       instruments.push({
         id: i + 1,

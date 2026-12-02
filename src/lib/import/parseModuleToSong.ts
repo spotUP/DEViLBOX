@@ -108,6 +108,11 @@ export async function parseModuleToSong(file: File, requestedSubsong?: number, p
 
   const { tryRouteFormat } = await import('./parsers/AmigaFormatParsers');
   const routed = await tryRouteFormat(buffer, filename, file.name, prefs, subsong, preScannedMeta, companionFiles, uadeEngine, requestedSubsong);
+  if (routed) {
+    // Keyboard preview plays the Sampler's PCM; fill it where the parser left the samples to libopenmpt.
+    const { attachOpenMPTSamples } = await import('./wasm/OpenMPTConverter');
+    await attachOpenMPTSamples(routed);
+  }
   if (routed) return await applyNuadeChoice(routed, { registryKey: fmt?.key, buffer, fileName: file.name, companions: companionFiles, prefs: explicitPrefs });
 
   // ── Final fallback: libopenmpt + UADE ──────────────────────────────────────
