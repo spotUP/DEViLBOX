@@ -17,6 +17,7 @@ import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { openUade, PaulaSession, PaulaNoteOns, PAULA_CHUNK, type PaulaLogModule } from './gridOracle';
 import { periodToPitch } from '@/lib/amiga/periodNotes';
+import { soundedGridNote } from '@/engine/uade/soundedGridNote';
 import { paulaNotes, score, type LogModule } from '../../../tools/uade-audit/gridVsPaulaCore';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { installDwNodeFetch } from '@/lib/import/__tests__/helpers/dwNodeFetch';
@@ -46,17 +47,19 @@ const FORMATS: Fmt[] = [
   { name: 'InStereo 2', paths: ['instereo!-2.0/spaceflight.is20', 'instereo!-2.0/stereo_feeling.is20'], parse: async () => (await import('@/lib/import/formats/InStereo2Parser')).parseInStereo2File },
 ];
 
-/** The grid's note-on pitches per channel in song order. */
+/** The grid's sounded note-on pitches per channel in song order (typed note + the layout's playTranspose). */
 function gridPitches(song: TrackerSong): number[][] {
   const out: number[][] = song.patterns[0].channels.map(() => []);
   const order = song.songPositions?.length ? song.songPositions : song.patterns.map((_, i) => i);
-  for (const p of order) song.patterns[p]?.channels.forEach((c, ch) => c.rows.forEach((r) => { if (r.note > 0 && r.note < 97) out[ch].push(r.note); }));
+  const layout = song.uadePatternLayout ?? song.uadeVariableLayout;
+  for (const p of order) song.patterns[p]?.channels.forEach((c, ch) => c.rows.forEach((r, row) => { if (r.note > 0 && r.note < 97) out[ch].push(soundedGridNote(layout, r.note, p, row, ch)); }));
   return out;
 }
 
 const compared = { songs: 0, channels: 0 };
 /** Formats whose opening this oracle reads cleanly: the share of exact leading intervals must stay at or above the floor. */
-const FLOORS: Record<string, number> = { 'Digital Sound Studio': 0.95 };
+// Sonic Arranger: sounded grid (typed note + playTranspose) opens like Paula: min exact-prefix 0.43 (mega end), 1.00 (almighty); typed notes alone gave 0.17.
+const FLOORS: Record<string, number> = { 'Digital Sound Studio': 0.95, 'Sonic Arranger': 0.4 };
 const mins: Record<string, number> = {};
 
 /**
