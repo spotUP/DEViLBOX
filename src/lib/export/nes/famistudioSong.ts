@@ -1481,20 +1481,21 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             // envelope to the frequency register, so convert per note as vibrato does (fdsPitchOffset). The raw instrument
             // envelope played infinity's Lead E-5 at 1557 for 1553 (table 1545, macro +12 units = +8 register steps).
             // shortcut: under 04xy the vibrato still replaces the macro (lossy note above) and E5xx is not added; merge when a song shows it.
+            const porta = slideFx === 0x03 && n > 0 && curNote > 0 && n !== curNote && slideVal > 0 && pmAt;
+            const cont = porta && pmAt ? { f0: seq[ri].frame - pmAt.frame, ph: pmAt.ph, prev: ovr ? overrideValue(ovr, seq[ri].frame + (delay > 0 ? Math.round(delay * perTick) : 0) - ovr.at - 1) : 0 } : undefined;
+            // A 03 porta under the macro rides in the same envelope: the driver plays the target note without attack and the
+            // envelope adds the 1/128-semitone distance still to go (Furnace calcFreq rounds slide + macro once). A 0x50 step
+            // caps at 127 half-units per frame (infinity FDS frame 3319: 03 8F 770 -> 1088 in 2 frames, 0x50 played 832, 895, ...;
+            // pulse2 frame 2379: 03 8F under Lead's macro, Furnace 337 -> 260, 0x50 played 273).
+            const portaU = cont && !delay && pitchFxFree()
+              ? (f: number): number => Math.sign(curNote - n) * Math.max(0, Math.abs(n - curNote) * 128 - slideVal * slideUnit * (tickAtFrame(f, macroRate, seq[ri].tk * perTick - seq[ri].frame) + 1))
+              : undefined;
             if (linear && fds && ch === 5 && !vib) {
               const pm = curIns?.macros.find((mc) => mc.code === MACRO_PITCH && mc.length > 0);
               // An E1/E2 row sends a 0x50 slide that plays its target note, and the driver adds the envelope to that note's
               // frequency: take the offset there (infinity FDS frame 959, E1 81 on E-3: Furnace F-3 819 - 12, E-3's offset gave - 11).
               // shortcut: mid-slide frames keep the target's offset (Furnace scales by the sliding pitch), within 1 on short slides.
               const base = !slideU && (slideFx === 0xe1 || slideFx === 0xe2) && sy > 0 && src > 0 ? slTo : src;
-              const porta = slideFx === 0x03 && n > 0 && curNote > 0 && n !== curNote && slideVal > 0 && pmAt;
-              const cont = porta && pmAt ? { f0: seq[ri].frame - pmAt.frame, ph: pmAt.ph, prev: ovr ? overrideValue(ovr, seq[ri].frame + (delay > 0 ? Math.round(delay * perTick) : 0) - ovr.at - 1) : 0 } : undefined;
-              // A 03 porta under the macro rides in the same envelope: the driver plays the target note without attack and the
-              // envelope adds the 1/128-semitone distance still to go (Furnace calcFreq rounds slide + macro once). A 0x50 step
-              // caps at 127 half-units per frame (infinity FDS frame 3319: 03 8F 770 -> 1088 in 2 frames, 0x50 played 832, 895, ...).
-              const portaU = cont && !delay && pitchFxFree()
-                ? (f: number): number => Math.sign(curNote - n) * Math.max(0, Math.abs(n - curNote) * 128 - slideVal * slideUnit * (tickAtFrame(f, macroRate, seq[ri].tk * perTick - seq[ri].frame) + 1))
-                : undefined;
               if (pm) {
                 pid = mergedPitchPid(pm, n > 0 && !porta && insArp?.vals.some((v) => v !== 0) ? insArp : null, (kn, u) => fdsPitchOffset(kn, u, m.tuning || 440), base, slideU ?? portaU, cont); pidBase = cont?.prev ?? 0;
                 if (slideU) pidSlideTo = slTo;
@@ -1538,12 +1539,14 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
                 // slide; the base note's offset on the arp frames played 301 for 276).
                 // Vibrato (linear) joins in the same units: Furnace rounds vibrato + macro once, separately rounded offsets were 1-3 off.
                 const arpF = arpXY !== 0 ? { vals: arp00(), loop: 0 } : n > 0 && insArp?.vals.some((v) => v !== 0) ? insArp : null;
-                if (arpF || vibU.length || slideU) {
+                const portaT = !arpF && !slideU ? portaU : undefined;
+                if (arpF || vibU.length || slideU || portaT) {
                   pid = mergedPitchPid(pm, arpF, (kn, u) => {
                     const o = rnd(pulsePeriodRaw(kn) * 2 ** (-(u + fp) / 1536)) - 1 - pulsePeriod(kn) - F;
                     return pulsePeriod(kn) + o > 2047 || pulsePeriod(kn) + o < 0 ? null : o;
-                  }, src, slideU);
+                  }, src, slideU ?? portaT, portaT && cont);
                   if (slideU) pidSlideTo = slTo;
+                  else if (portaT) { pidBase = cont?.prev ?? 0; pidSlideTo = n; noAttack = true; tail.push(0x43); }
                 } else if (tk && loopSum !== 0) {
                   const at = (i: number): number => tk.vals[i < tk.vals.length ? i : tk.loop + ((i - tk.loop) % (tk.vals.length - tk.loop))];
                   const rowPh = seq[ri].tk * perTick - seq[ri].frame, deltas: number[] = [];

@@ -322,6 +322,32 @@ describe('FDS instrument pitch macro under linear pitch (infinity.fur, FDS chann
     };
     expect(Array.from({ length: 90 }, (_, i) => i + 3).some(sent)).toBe(true);
   }, 120000);
+
+  /** SYNTHETIC FIXTURE (in memory): the same 03 40 porta under a pitch macro on pulse 2 (2A03, linear pitch). */
+  it('folds a multi-tick 03 porta into the pitch-macro envelope on pulse too (infinity pulse2 frame 2379: 03 8F, 0x50 capped 337 -> 273, Furnace 260)', async () => {
+    const m = await load('public/data/songs/furnace/nes/infinity.fur');
+    const s = m.subsongs[0], key = `0_1_${s.orders[1][0]}`;
+    const top = { ...m.patterns.get(key)!.rows[0], note: 5, octave: 3, instrument: 0 };
+    const empty = { ...top, note: 0, octave: 0, instrument: -1, volume: -1, effects: [] };
+    const base = m.instruments[0];
+    const macros = [...base.macros.filter((x) => x.code !== 1 && x.code !== 4), { code: 4, length: 2, loop: 255, release: 255, mode: 0, type: 0, delay: 0, speed: 1, data: [0, 24] }];
+    const patterns: FurnaceModule['patterns'] = new Map([...m.patterns].map(([k, p]) => [k, { ...p, rows: p.rows.map((_, r) =>
+      (k === key && r === 0 ? { ...top, instrument: m.instruments.length, volume: -1, effects: [] }
+        : k === key && r === 2 ? { ...top, octave: 3, note: 11, instrument: -1, volume: -1, effects: [{ type: 0x03, value: 0x40 }] } : empty)) }]));
+    const song = furnaceToFamistudio({ ...m, patterns, instruments: [...m.instruments, { ...base, macros }] }, 0, 0x2000);
+    const env = Buffer.from(song.music.slice(song.sizes.header + song.sizes.samples, song.sizes.header + song.sizes.samples + song.sizes.envelopes));
+    // Period offset of 1/128-semitone units u on note k (NTSC, the song's A-4), as Furnace rounds note + slide + macro once.
+    const raw = (k: number): number => 1789773 / (16 * (m.tuning || 440) * 2 ** ((k - 46) / 12));
+    const off = (k: number, u: number): number => Math.round(raw(k) * 2 ** (-u / 1536)) - 1 - Math.max(1, Math.round(raw(k)) - 1);
+    // Any note pair six semitones apart: the envelope runs from the carried offset on the start note to the target.
+    const sent = (k: number): boolean => {
+      const offs = Array.from({ length: 4 }, (_, t) => off(k + 6, 24 - Math.max(0, 768 - 256 * (t + 1))));
+      const deltas = offs.map((o, i) => o - (i ? offs[i - 1] : off(k, 24)));
+      const lt = loopPeriodicTail([...deltas, ...new Array<number>(240 - deltas.length).fill(0)]);
+      return env.indexOf(Buffer.from(encodeEnvelope(lt.deltas, lt.loop, -1, 'pitch', true))) >= 0;
+    };
+    expect(Array.from({ length: 80 }, (_, i) => i + 3).some(sent)).toBe(true);
+  }, 120000);
 });
 
 describe('FDS linear-pitch slide (infinity.fur order 6 row 9, E1 81 on E-3)', () => {
