@@ -13,6 +13,7 @@
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { Pattern } from '@/types';
 import { gridIsEdited } from '@/lib/song/gridBaseline';
+import { withPatternBreaks } from '@/lib/formats/patternBreakLength';
 
 export interface STXExportResult {
   data: Uint8Array;
@@ -93,13 +94,15 @@ const readName = (b: Uint8Array, at: number, n: number): string => {
   return s;
 };
 
-export async function exportSTX(song: TrackerSong): Promise<STXExportResult> {
+export async function exportSTX(input: TrackerSong): Promise<STXExportResult> {
+  const warnings: string[] = [];
+  // A pattern shorter than 64 rows ends on a pattern break on its last row; STXParser reads it back.
+  const song = withPatternBreaks(input, warnings);
   const srcBuf = song.uadeEditableFileData;
   if (!srcBuf) throw new Error('STX export needs the module the song was loaded from');
   const src = new Uint8Array(srcBuf);
   const v = new DataView(src.buffer, src.byteOffset, src.byteLength);
   const name = (song.uadeEditableFileName ?? 'module.stx').split('/').pop() ?? 'module.stx';
-  const warnings: string[] = [];
 
   const origPatterns = v.getUint16(48, true);
   const origSamples = v.getUint16(50, true);

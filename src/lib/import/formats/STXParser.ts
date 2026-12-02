@@ -64,6 +64,7 @@ import type { InstrumentConfig } from '@/types/instrument';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { stxEncoder } from '@/engine/uade/encoders/STXEncoder';
 import { convertToInstrument } from '../InstrumentConverter';
+import { trimAtPatternBreaks } from '@/lib/formats/patternBreakLength';
 
 // ── Binary helpers ────────────────────────────────────────────────────────────
 
@@ -692,6 +693,9 @@ export function parseSTXFile(buffer: ArrayBuffer, filename: string): TrackerSong
     if (arrIdx !== undefined) songPositions.push(arrIdx);
   }
   if (songPositions.length === 0) songPositions.push(0);
+
+  // A pattern break (C00) followed by empty rows ends a shortened pattern; read it back as the pattern length.
+  trimAtPatternBreaks(patterns);
 
   // Build uadeVariableLayout for chip RAM editing
   const stxTrackMap: number[][] = [];
