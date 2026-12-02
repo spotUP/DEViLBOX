@@ -681,8 +681,9 @@ function _parseNewPSM(bytes: Uint8Array, filename: string): TrackerSong | null {
     });
   }
 
-  // Build final pattern list, filling gaps with empty patterns
-  const maxPatIdx = Math.max(...songPositions, 0);
+  // Build final pattern list, filling gaps with empty patterns. Every PBOD the file holds stays, also one no order
+  // entry names (an edited order list may drop a pattern's last position; the pattern is still in the file).
+  const maxPatIdx = Math.max(...songPositions, ...patternMap.keys(), 0);
   const patterns: Pattern[] = [];
   for (let i = 0; i <= maxPatIdx; i++) {
     const existing = patternMap.get(i);

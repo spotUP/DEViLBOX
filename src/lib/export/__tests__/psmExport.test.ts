@@ -47,4 +47,22 @@ describe('PSMExporter (new PSM)', () => {
     expect(new DataView(out.buffer).getUint32(4, true)).toBe(out.length - 12);
     expect(cells(parsePSMFile(out, NAME)!)).toEqual(want);
   });
+
+  it('an edited order list (changed, removed and added positions) reparses to the edit', async () => {
+    const { song } = load();
+    const want = cells(song);
+    for (const positions of [
+      [3, ...song.songPositions.slice(1, -2)],
+      [...song.songPositions, 0, 5],
+    ]) {
+      song.songPositions = positions;
+      const res = await exportPSM(song, 'title', create);
+      const out = new Uint8Array(await res.data.arrayBuffer());
+      expect(res.warnings).toEqual([]);
+      expect(new DataView(out.buffer).getUint32(4, true)).toBe(out.length - 12);
+      const back = parsePSMFile(out, NAME)!;
+      expect(back.songPositions).toEqual(positions);
+      expect(cells(back)).toEqual(want);
+    }
+  });
 });

@@ -6,7 +6,8 @@
 // PBOD every row whose cells are unchanged keeps its original bytes, and in a changed row every unchanged channel keeps
 // its original event bytes. Only edited cells are encoded anew, with the (command, parameter) pair the parser decodes back
 // to exactly the edited effect. Every other chunk (SONG, DSMP, TITL, ...) is copied verbatim, so an unedited song comes
-// back byte-identical. The order list (SONG/OPLH) is not rewritten. TypeScript (src/lib/export/PSMExporter.ts) only
+// back byte-identical. An edited order list is written into the OPLH (one SONG only): order entries are replaced in
+// place, surplus ones dropped from the end, new ones added after the last; other opcodes stay as they are. TypeScript (src/lib/export/PSMExporter.ts) only
 // copies numbers in and out.
 #include <algorithm>
 #include <cstdint>
@@ -213,6 +214,8 @@ int psm_export(const uint8_t* src, int size, const int32_t* cells, int numPatter
   int numChannels = 0;
   bool sinaria = false;
   std::vector<int> orders;
+  std::vector<std::pair<int, int>> orderOps;  // start (the 0x01 byte), end of each order entry in orders
+  int oplhCount = 0, songOff = 0, songEnd = 0, oplhOff = 0, oplhEnd = 0;
   for (int pos = 12; pos + 8 <= size;) {
     const uint32_t csize = u32(src + pos + 4);
     if (std::memcmp(src + pos, "PBOD", 4) == 0) pbods.push_back({pos, int(csize)});
@@ -225,11 +228,15 @@ int psm_export(const uint8_t* src, int size, const int32_t* cells, int numPatter
         if (std::memcmp(src + sub, "OPLH", 4) == 0 && ssize >= 9) {
           int sp = sub + 8 + 2;
           const int end = std::min(size, sub + 8 + ssize);
+          oplhCount++; songOff = pos; songEnd = std::min(size, pos + 8 + int(csize)); oplhOff = sub; oplhEnd = end;
           while (sp < end) {
             const int op = src[sp++];
             if (op == 0) break;
             int consumed = 0;
-            if (op == 0x01) { const int p = patternIndex(src, size, sp, sinaria, consumed); sp += consumed; if (p < 0xFE) orders.push_back(p); }
+            if (op == 0x01) {
+              const int p = patternIndex(src, size, sp, sinaria, consumed); sp += consumed;
+              if (p < 0xFE) { orders.push_back(p); orderOps.push_back({sp - consumed - 1, sp}); }
+            }
             else if (op == 0x02) sp += 4;
             else if (op == 0x03) sp += 3;
             else if (op == 0x04 || op == 0x05 || op == 0x0E) sp += 2;
@@ -246,8 +253,8 @@ int psm_export(const uint8_t* src, int size, const int32_t* cells, int numPatter
   }
   if (numChannels < 1 || numChannels > 64) { g_error = "no SONG chunk with a channel count"; return 0; }
   if (numChannelsIn != numChannels) { g_error = "the channel count differs from the module's"; return 0; }
-  if (numPositions != int(orders.size())) g_ordersIgnored = 1;
-  for (int k = 0; k < numPositions && !g_ordersIgnored; k++) if (positions[k] != orders[k]) g_ordersIgnored = 1;
+  bool ordersChanged = numPositions != int(orders.size());
+  for (int k = 0; k < numPositions && !ordersChanged; k++) if (positions[k] != orders[k]) ordersChanged = true;
 
   // The grid shows the last PBOD of each pattern number.
   std::vector<Pbod> decoded;
@@ -257,6 +264,40 @@ int psm_export(const uint8_t* src, int size, const int32_t* cells, int numPatter
     if (!decodePbod(src, size, pb.first, pb.second, numChannels, sinaria, d)) continue;
     if (d.patIndex < numPatterns) owner[d.patIndex] = int(decoded.size());
     decoded.push_back(std::move(d));
+  }
+
+  // The new SONG chunk when the order list changed (empty = unchanged). An order entry names a pattern by the ID its
+  // PBOD carries, so every position must point at a pattern the file holds.
+  std::vector<uint8_t> song;
+  if (ordersChanged) {
+    bool ok = oplhCount == 1 && numPositions > 0 && !orderOps.empty();
+    for (int k = 0; k < numPositions && ok; k++) ok = positions[k] >= 0 && positions[k] < numPatterns && owner[positions[k]] >= 0;
+    if (!ok) g_ordersIgnored = 1;
+    else {
+      auto entry = [&](std::vector<uint8_t>& o, int pat) {
+        const Pbod& d = decoded[owner[pat]];
+        o.push_back(0x01);
+        o.insert(o.end(), src + d.bodyOff + 4, src + d.rowsOff);
+      };
+      std::vector<uint8_t> body(src + oplhOff + 8, src + oplhOff + 8);
+      int at = oplhOff + 8;
+      for (size_t k = 0; k < orderOps.size(); k++) {
+        body.insert(body.end(), src + at, src + orderOps[k].first);
+        if (int(k) < numPositions) entry(body, positions[k]);
+        at = orderOps[k].second;
+      }
+      for (int k = int(orderOps.size()); k < numPositions; k++) entry(body, positions[k]);
+      body.insert(body.end(), src + at, src + oplhEnd);
+      // First two bytes: the number of OPLH entries.
+      const int count = u16(body.data()) + numPositions - int(orderOps.size());
+      body[0] = count & 0xFF; body[1] = (count >> 8) & 0xFF;
+      song.assign(src + songOff, src + oplhOff + 4);
+      uint8_t len[4]; set32(len, uint32_t(body.size()));
+      song.insert(song.end(), len, len + 4);
+      song.insert(song.end(), body.begin(), body.end());
+      song.insert(song.end(), src + oplhEnd, src + songEnd);
+      set32(song.data() + 4, uint32_t(song.size() - 8));
+    }
   }
 
   // Each grid pattern's cells, cellsOf[p][row][channel].
@@ -305,16 +346,25 @@ int psm_export(const uint8_t* src, int size, const int32_t* cells, int numPatter
     set32(b.data(), uint32_t(b.size()));
   }
 
-  g_out.clear();
-  int copied = 0;
+  // Replaced byte ranges in file order: changed PBODs and the SONG chunk.
+  struct Splice { int from, to; std::vector<uint8_t> bytes; };
+  std::vector<Splice> splices;
   for (size_t i = 0; i < decoded.size(); i++) {
     if (bodies[i].empty()) continue;
     const Pbod& d = decoded[i];
-    g_out.insert(g_out.end(), src + copied, src + d.chunkOff + 4);
-    uint8_t len[4]; set32(len, uint32_t(bodies[i].size()));
-    g_out.insert(g_out.end(), len, len + 4);
-    g_out.insert(g_out.end(), bodies[i].begin(), bodies[i].end());
-    copied = d.chunkEnd;
+    Splice sp{d.chunkOff + 4, d.chunkEnd, {}};
+    sp.bytes.resize(4); set32(sp.bytes.data(), uint32_t(bodies[i].size()));
+    sp.bytes.insert(sp.bytes.end(), bodies[i].begin(), bodies[i].end());
+    splices.push_back(std::move(sp));
+  }
+  if (!song.empty()) splices.push_back({songOff, songEnd, std::move(song)});
+  std::sort(splices.begin(), splices.end(), [](const Splice& a, const Splice& b) { return a.from < b.from; });
+  g_out.clear();
+  int copied = 0;
+  for (const Splice& sp : splices) {
+    g_out.insert(g_out.end(), src + copied, src + sp.from);
+    g_out.insert(g_out.end(), sp.bytes.begin(), sp.bytes.end());
+    copied = sp.to;
   }
   g_out.insert(g_out.end(), src + copied, src + size);
   // The file header's size field counts everything after its 12 bytes.
