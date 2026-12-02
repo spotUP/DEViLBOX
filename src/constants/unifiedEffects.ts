@@ -421,7 +421,7 @@ export const AVAILABLE_EFFECTS: AvailableEffect[] = [
   { category: 'wasm', type: 'SlapbackDelay', label: 'Slapback Delay', group: 'Reverb & Delay', description: 'Short single-repeat rockabilly delay' },
   { category: 'wasm', type: 'VintageDelay', label: 'Vintage Delay', group: 'Reverb & Delay', description: 'Warm analog-modeled vintage delay' },
   { category: 'wasm', type: 'ZamDelay', label: 'ZAM Delay', group: 'Reverb & Delay', description: 'Clean digital delay with feedback control' },
-  { category: 'wasm', type: 'TapeDelay', label: 'Tape Delay', group: 'Reverb & Delay', description: 'RE-201/Echoplex tape delay — wow, flutter, tape saturation, tone filter' },
+  { category: 'wasm', type: 'TapeDelay', label: 'Tape Echo', group: 'Reverb & Delay', description: 'Tape echo that wears each repeat inside the loop: darker, softer, more saturated, hissier, less stable. Age macro and six tape profiles' },
   { category: 'wasm', type: 'TapeEcho2', label: 'Tape Echo 2', group: 'Reverb & Delay', description: 'Dusk Audio Tape Echo 2: 12-mode 3-head tape echo with spring reverb, wow and flutter, tape age (WASM)' },
 
   // ── Distortion ──

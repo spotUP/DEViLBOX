@@ -30,6 +30,7 @@ import { BiPhaseEditor, TapeSaturationEditor, VinylNoiseEditor, MVerbEditor, Mad
 import { AelapseEditor } from './AelapseEditor';
 import { Fil4EqEditor } from './Fil4EqEditor';
 import { SpaceyDelayerEditor, RETapeEchoEditor, SpaceEchoEditor, ToneArmEditor, TumultEditor } from './DelayVariantEditors';
+import { TapeEchoEditor } from './TapeEchoEditor';
 import { TapeEcho2Editor } from './TapeEcho2Editor';
 import { AutoPannerEditor, AutoWahEditor, BitCrusherEditor, ChebyshevEditor, FrequencyShifterEditor, PitchShiftEditor, JCReverbEditor, StereoWidenerEditor } from './SpecializedEffectEditors';
 import { VocoderEditor, AutoTuneEditor } from './VoiceEffectEditors';
@@ -115,6 +116,7 @@ const EFFECT_EDITORS: Record<string, React.FC<VisualEffectEditorProps>> = {
   SidechainCompressor: SidechainCompressorEditor,
   SpaceyDelayer: SpaceyDelayerEditor,
   RETapeEcho: RETapeEchoEditor,
+  TapeDelay: TapeEchoEditor,
   TapeEcho2: TapeEcho2Editor,
   MoogFilter: MoogFilterEditor,
   Vocoder: VocoderEditor,

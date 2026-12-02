@@ -1,24 +1,69 @@
 /**
- * TapeDelayEffect — pure JS AudioWorklet tape delay.
- * DSP ported from cyrusasfa/TapeDelay (MIT, Cyrus Vahidi).
- * Original: JUCE RE-201 Space Echo / Echoplex inspired tape delay.
- * Completed with wow/flutter LFO, tape saturation, and tone filter.
+ * TapeDelayEffect: the tape echo. The DSP is the AudioWorklet in
+ * public/tapedelay/TapeDelay.worklet.js: a feedback delay whose wear (high
+ * loss, saturation, softening, hiss, wow and flutter) sits inside the loop, so
+ * every repeat is a copy of a copy.
+ * Plan: thoughts/shared/plans/2026-12-02_tape-echo-degradation.md
  */
 
 import * as Tone from 'tone';
 import { getNativeAudioNode } from '@utils/audio-context';
 
-export interface TapeDelayOptions {
-  delayTime?:     number;  // 0–2 seconds
-  feedback?:      number;  // 0–0.995
-  mix?:           number;  // 0–1 dry/wet
-  toneFreq?:      number;  // Hz, lowpass on feedback path
-  drive?:         number;  // 0–1 tape saturation
-  wowRate?:       number;  // Hz, slow wobble rate
-  wowDepth?:      number;  // 0–1 wow amount
-  flutterRate?:   number;  // Hz, fast wobble rate
-  flutterDepth?:  number;  // 0–1 flutter amount
-  wet?:           number;  // 0–1 effect level
+/** Every control of the tape echo: [minimum, maximum, default]. */
+export const TAPE_ECHO_PARAMS = {
+  delayTime:   [0.01, 2, 0.3],  // seconds
+  feedback:    [0, 0.95, 0.45], // level each repeat keeps
+  mix:         [0, 1, 0.5],     // dry/wet
+  darkness:    [0, 1, 0.3],     // high-frequency loss per repeat
+  saturation:  [0, 1, 0.25],    // tape drive per repeat
+  softness:    [0, 1, 0.2],     // transient smearing per repeat
+  hiss:        [0, 1, 0.1],     // noise recorded with each repeat
+  age:         [0, 1, 0.5],     // macro: scales all wear; 0.5 = as set
+  wow:         [0, 1, 0.15],    // slow pitch drift depth
+  flutter:     [0, 1, 0.1],     // fast pitch wobble depth
+  wowRate:     [0.1, 1.5, 0.5], // Hz
+  flutterRate: [3, 12, 6],      // Hz
+  curve:       [0, 4, 2],       // 0 Clean, 1 Soft, 2 Warm, 3 Hard, 4 Overloaded
+} as const;
+export type TapeEchoParam = keyof typeof TAPE_ECHO_PARAMS;
+export type TapeDelayOptions = Partial<Record<TapeEchoParam, number>> & { wet?: number };
+
+export const TAPE_ECHO_DEFAULTS = Object.fromEntries(
+  Object.entries(TAPE_ECHO_PARAMS).map(([k, r]) => [k, r[2]]),
+) as Record<TapeEchoParam, number>;
+
+/**
+ * One stored parameter -> the control it sets today. Songs and presets saved
+ * before the wear chain use toneFreq / drive / wowDepth / flutterDepth.
+ */
+export function tapeEchoParam(key: string, value: number): [TapeEchoParam, number] | null {
+  switch (key) {
+    case 'toneFreq':     return ['darkness', Math.log2(16000 / Math.max(200, value)) / 4.5];
+    case 'drive':        return ['saturation', value];
+    case 'wowDepth':     return ['wow', value];
+    case 'flutterDepth': return ['flutter', value];
+  }
+  return key in TAPE_ECHO_PARAMS ? [key as TapeEchoParam, value] : null;
+}
+
+/**
+ * A stored parameter record -> options. A record from before the wear chain
+ * (old keys) gets no hiss and no softening unless it stores them: it had neither.
+ */
+export function tapeEchoOptions(stored: Record<string, unknown>): TapeDelayOptions {
+  const legacy = 'toneFreq' in stored || 'drive' in stored;
+  const out: TapeDelayOptions = legacy ? { hiss: 0, softness: 0 } : {};
+  const entries = Object.entries(stored);
+  // Old keys first, so a new key in the same record wins.
+  for (const pass of [false, true]) {
+    for (const [key, raw] of entries) {
+      const value = Number(raw);
+      if ((key in TAPE_ECHO_PARAMS) !== pass || !Number.isFinite(value)) continue;
+      const mapped = tapeEchoParam(key, value);
+      if (mapped) out[mapped[0]] = mapped[1];
+    }
+  }
+  return out;
 }
 
 export class TapeDelayEffect extends Tone.ToneAudioNode {
@@ -30,18 +75,9 @@ export class TapeDelayEffect extends Tone.ToneAudioNode {
   private wetGain: Tone.Gain;
   private _wetPathGain = 1;
   private workletNode: AudioWorkletNode | null = null;
-  private _pendingParams = new Map<string, number>();
 
-  private _delayTime:    number;
-  private _feedback:     number;
-  private _mix:          number;
-  private _toneFreq:     number;
-  private _drive:        number;
-  private _wowRate:      number;
-  private _wowDepth:     number;
-  private _flutterRate:  number;
-  private _flutterDepth: number;
-  private _wet:          number;
+  private _values: Record<TapeEchoParam, number> = { ...TAPE_ECHO_DEFAULTS };
+  private _wet: number;
 
   private static loadedContexts = new Set<BaseAudioContext>();
   private static initPromises = new Map<BaseAudioContext, Promise<void>>();
@@ -49,16 +85,7 @@ export class TapeDelayEffect extends Tone.ToneAudioNode {
   constructor(options: TapeDelayOptions = {}) {
     super();
 
-    this._delayTime    = options.delayTime    ?? 0.3;
-    this._feedback     = options.feedback     ?? 0.4;
-    this._mix          = options.mix          ?? 0.5;
-    this._toneFreq     = options.toneFreq     ?? 4000;
-    this._drive        = options.drive        ?? 0;
-    this._wowRate      = options.wowRate      ?? 0.5;
-    this._wowDepth     = options.wowDepth     ?? 0;
-    this._flutterRate  = options.flutterRate  ?? 6;
-    this._flutterDepth = options.flutterDepth ?? 0;
-    this._wet          = options.wet          ?? 1;
+    this._wet = options.wet ?? 1;
 
     this.input  = new Tone.Gain(1);
     this.output = new Tone.Gain(1);
@@ -69,6 +96,9 @@ export class TapeDelayEffect extends Tone.ToneAudioNode {
     this.dryGain.connect(this.output);
     this.wetGain.connect(this.output);
 
+    for (const [key, value] of Object.entries(options)) {
+      if (typeof value === 'number') this.setParam(key, value);
+    }
     this._initWorklet();
   }
 
@@ -88,22 +118,9 @@ export class TapeDelayEffect extends Tone.ToneAudioNode {
       rawInput.connect(this.workletNode);
       this.workletNode.connect(rawWet);
 
-      // Flush pending params
-      for (const [param, value] of this._pendingParams) {
+      for (const [param, value] of Object.entries(this._values)) {
         this.workletNode.port.postMessage({ param, value });
       }
-      this._pendingParams.clear();
-
-      // Push all current params
-      this._send('delayTime',    this._delayTime);
-      this._send('feedback',     this._feedback);
-      this._send('mix',          this._mix);
-      this._send('toneFreq',     this._toneFreq);
-      this._send('drive',        this._drive);
-      this._send('wowRate',      this._wowRate);
-      this._send('wowDepth',     this._wowDepth);
-      this._send('flutterRate',  this._flutterRate);
-      this._send('flutterDepth', this._flutterDepth);
 
     } catch (err) {
       console.error('[TapeDelay] Worklet init FAILED:', err);
@@ -126,25 +143,6 @@ export class TapeDelayEffect extends Tone.ToneAudioNode {
     return p;
   }
 
-  private _send(param: string, value: number) {
-    if (!this.workletNode) {
-      this._pendingParams.set(param, value);
-      return;
-    }
-    this.workletNode.port.postMessage({ param, value });
-  }
-
-  // Parameter setters
-  setDelayTime(v: number)    { this._delayTime    = Math.max(0, Math.min(2, v));     this._send('delayTime',    this._delayTime);    }
-  setFeedback(v: number)     { this._feedback     = Math.max(0, Math.min(0.995, v)); this._send('feedback',     this._feedback);     }
-  setMix(v: number)          { this._mix          = Math.max(0, Math.min(1, v));     this._send('mix',          this._mix);          }
-  setToneFreq(v: number)     { this._toneFreq     = Math.max(200, Math.min(20000, v)); this._send('toneFreq',  this._toneFreq);     }
-  setDrive(v: number)        { this._drive        = Math.max(0, Math.min(1, v));     this._send('drive',        this._drive);        }
-  setWowRate(v: number)      { this._wowRate      = Math.max(0.1, Math.min(5, v));   this._send('wowRate',      this._wowRate);      }
-  setWowDepth(v: number)     { this._wowDepth     = Math.max(0, Math.min(1, v));     this._send('wowDepth',     this._wowDepth);     }
-  setFlutterRate(v: number)  { this._flutterRate  = Math.max(1, Math.min(20, v));    this._send('flutterRate',  this._flutterRate);  }
-  setFlutterDepth(v: number) { this._flutterDepth = Math.max(0, Math.min(1, v));     this._send('flutterDepth', this._flutterDepth); }
-
   /** Level calibration of the wet signal, set by the effect factory (WET_PATH_GAIN_DB in effectGainCompensation.ts). */
   setWetPathGain(gain: number): void {
     this._wetPathGain = gain;
@@ -157,20 +155,19 @@ export class TapeDelayEffect extends Tone.ToneAudioNode {
     this.wetGain.gain.value = this._wet * this._wetPathGain;
   }
 
+  /** Set one control by name; old stored names are accepted (see tapeEchoParam). */
   setParam(param: string, value: number): void {
-    switch (param) {
-      case 'delayTime':    this.setDelayTime(value); break;
-      case 'feedback':     this.setFeedback(value); break;
-      case 'mix':          this.setMix(value); break;
-      case 'toneFreq':     this.setToneFreq(value); break;
-      case 'drive':        this.setDrive(value); break;
-      case 'wowRate':      this.setWowRate(value); break;
-      case 'wowDepth':     this.setWowDepth(value); break;
-      case 'flutterRate':  this.setFlutterRate(value); break;
-      case 'flutterDepth': this.setFlutterDepth(value); break;
-      case 'wet': this.wet = value; break;
-    }
+    if (param === 'wet') { this.wet = value; return; }
+    const mapped = Number.isFinite(value) ? tapeEchoParam(param, value) : null;
+    if (!mapped) return;
+    const [key, raw] = mapped;
+    const [min, max] = TAPE_ECHO_PARAMS[key];
+    const clamped = Math.max(min, Math.min(max, raw));
+    this._values[key] = clamped;
+    this.workletNode?.port.postMessage({ param: key, value: clamped });
   }
+
+  getParam(param: TapeEchoParam): number { return this._values[param]; }
 
   dispose(): this {
     try { this.workletNode?.port.postMessage({ type: 'dispose' }); } catch { /* */ }

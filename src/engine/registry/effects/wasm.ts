@@ -8,6 +8,7 @@
 import type { EffectConfig } from '@typedefs/instrument';
 import { paramNumber } from './paramNumber';
 import { TAPE_ECHO_2_PRESETS, getTapeEcho2Defaults } from '@constants/tapeEcho2Presets';
+import { TAPE_ECHO_PRESETS } from '@constants/tapeEchoPresets';
 import type { EffectDescriptor } from '../EffectDescriptor';
 import { EffectRegistry } from '../EffectRegistry';
 import type { MoogFilterModel as MoogModel, MoogFilterMode as MoogMode } from '@engine/effects/MoogFilterEffect';
@@ -1940,32 +1941,15 @@ const wasmEffects: EffectDescriptor[] = [
     ],
   },
   {
-    id: 'TapeDelay', name: 'Tape Delay', category: 'wasm', group: 'Reverb & Delay',
+    id: 'TapeDelay', name: 'Tape Echo', category: 'wasm', group: 'Reverb & Delay',
     loadMode: 'eager',
     create: async (c: EffectConfig) => {
-      const { TapeDelayEffect } = await import('@engine/effects/TapeDelayEffect');
-      const p = c.parameters;
-      return new TapeDelayEffect({
-        delayTime: paramNumber(p.delayTime, 0.3),
-        feedback: paramNumber(p.feedback, 0.4),
-        mix: paramNumber(p.mix, 0.5),
-        toneFreq: paramNumber(p.toneFreq, 4000),
-        drive: paramNumber(p.drive, 0),
-        wowRate: paramNumber(p.wowRate, 0.5),
-        wowDepth: paramNumber(p.wowDepth, 0),
-        flutterRate: paramNumber(p.flutterRate, 6),
-        flutterDepth: paramNumber(p.flutterDepth, 0),
-        wet: c.wet / 100,
-      });
+      const { TapeDelayEffect, tapeEchoOptions } = await import('@engine/effects/TapeDelayEffect');
+      return new TapeDelayEffect({ ...tapeEchoOptions(c.parameters), wet: c.wet / 100 });
     },
-    getDefaultParameters: () => ({ delayTime: 0.3, feedback: 0.4, mix: 0.5, toneFreq: 4000, drive: 0, wowRate: 0.5, wowDepth: 0, flutterRate: 6, flutterDepth: 0 }),
-    presets: [
-      { name: 'Clean Echo', params: { delayTime: 0.35, feedback: 0.4, mix: 0.4, toneFreq: 8000, drive: 0 } },
-      { name: 'Vintage Tape', params: { delayTime: 0.3, feedback: 0.5, mix: 0.45, toneFreq: 3000, drive: 0.3, wowDepth: 0.3, flutterDepth: 0.2 } },
-      { name: 'Space Echo', params: { delayTime: 0.45, feedback: 0.7, mix: 0.5, toneFreq: 2500, drive: 0.4, wowDepth: 0.4, flutterDepth: 0.3 } },
-      { name: 'Worn Tape', params: { delayTime: 0.25, feedback: 0.6, mix: 0.5, toneFreq: 2000, drive: 0.6, wowDepth: 0.6, flutterDepth: 0.5 } },
-      { name: 'Dub Delay', params: { delayTime: 0.5, feedback: 0.8, mix: 0.55, toneFreq: 1500, drive: 0.5, wowDepth: 0.2, flutterDepth: 0.1 } },
-    ],
+    // Warm Tape is the default sound.
+    getDefaultParameters: () => ({ ...TAPE_ECHO_PRESETS[1].params }),
+    presets: TAPE_ECHO_PRESETS.map(({ name, params }) => ({ name, params })),
   },
   // ── Swedish Chainsaw — Boss HM-2 + JCM800 tonestack ──
   {
