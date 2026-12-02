@@ -31,7 +31,7 @@ describe('FamiStudio export: FDS (infinity.fur, NES + FDS)', () => {
     const song = furnaceToFamistudio(m, 0, 0x2000);
     const mu = song.music;
     expect([song.chip, famistudioPlayerName(song)]).toEqual(['fds', 'player-fds']);
-    expect(song.lossy).toContain('FDS tuning (the player FDS note table is not retuned): 1');
+    expect(song.lossy.some((l) => l.startsWith('FDS tuning'))).toBe(false); // buildFamistudioRom retunes the FDS table
     const headerLen = 1 + 2 + 2 + 2 + 6 * 2 + 4; // 6 channels: 2A03 + FDS
     const base = r16(mu, 1) - headerLen;
     const expAt = r16(mu, 3) - base;
@@ -43,9 +43,9 @@ describe('FamiStudio export: FDS (infinity.fur, NES + FDS)', () => {
       const rec = mu.slice(expAt + k * 16, expAt + k * 16 + 16);
       expect(depths, `record ${k} byte 8 = ${rec[8]}`).toContain(rec[8]); // (mod depth << 2) | master volume 0
       expect(rec[15]).toBe(0); // mod delay
-      // Volume envelope in 0-15 units (the player doubles it; a value past 15 corrupts the volume-track nibble). Read up to the envelope's end marker (volEnv).
+      // Volume envelope in raw 0-32 gain units (patched player: $4080 = envelope at channel volume 15). Read up to the envelope's end marker (volEnv).
       const vals = volEnv(mu, r16(rec, 0) - base);
-      expect(vals.every((v) => v >= 0 && v <= 15), `record ${k} vol envelope ${vals}`).toBe(true);
+      expect(vals.every((v) => v >= 0 && v <= 32), `record ${k} vol envelope ${vals}`).toBe(true);
       const mod = r16(rec, 11) - base;
       expect([...mu.slice(mod, mod + 32)].every((v) => v < 8)).toBe(true); // fds.cpp: modTable & 7
       const tbl = r16(rec, 9) - base, wave = r16(mu, tbl) - base;
@@ -55,7 +55,7 @@ describe('FamiStudio export: FDS (infinity.fur, NES + FDS)', () => {
     }
   });
 
-  it('bakes the FDS channel volume in the 0-32 domain once (fds.cpp VOL_SCALE_LINEAR_BROKEN(C, M, 32)), then halves for the player', async () => {
+  it('sends the FDS channel volume as opcode $61 over a raw 0-32 macro envelope (fds.cpp VOL_SCALE_LINEAR(C, M, 32))', async () => {
     const m = await load(fur);
     const song = furnaceToFamistudio(m, 0, 0x2000);
     const mu = song.music;
@@ -65,9 +65,11 @@ describe('FamiStudio export: FDS (infinity.fur, NES + FDS)', () => {
     for (let k = 0; k < (song.sizes.header - expAt) / 16; k++) {
       envs.push(volEnv(mu, r16(mu, expAt + k * 16) - base, true));
     }
-    // Order 0 row 6: "Intro" macro [16,20,23,26,14,9,1,2,3,...] at C = 31 -> min(15, floor(31 * M / 32) >> 1), runs collapsed
-    // (first 8 values). Halving C first (round(31 / 2) = 15 = full) left the macro unbaked as M >> 1: 8,10,11,13,7,4,0,1.
-    expect(envs.map((v) => String(v.slice(0, 8)))).toContain(String([7, 9, 11, 12, 6, 4, 0, 1]));
+    // Order 0 row 6: "Intro" macro [16,20,23,26,14,9,1,2,3,...] stays raw 0-32 (no bake); the channel volume C = 31 goes
+    // to opcode $61 and the player plays floor(C * M / 32) (fds.cpp VOL_SCALE_LINEAR), so a later 30 under the same macro
+    // gives Furnace's 24 at M = 26 (a baked 31-envelope played 25).
+    expect(envs.map((v) => String(v.slice(0, 8)))).toContain(String([16, 20, 23, 26, 14, 9, 1, 2]));
+    expect([...mu].some((b, i) => b === 0x61 && mu[i + 1] === 31)).toBe(true);
   });
 
   it('expands pre-245 LFO macros on the 10-bit Furnace position (infinity.fur Arp duty and volume)', () => {
@@ -85,13 +87,29 @@ describe('FamiStudio export: FDS (infinity.fur, NES + FDS)', () => {
     expect(lfo(6, 11, 128, 1, 600).slice(0, 4)).toEqual([10, 11, 11, 6]);
   });
 
+  it('writes the FDS note table Furnace 0.6.8.3 plays: rounded with linear pitch, truncated without (infinity_lp0 E-5)', async () => {
+    const song = furnaceToFamistudio(await load(fur), 0, 0x2000);
+    const meta = JSON.parse(readFileSync(path.join(ROOT, 'public/nes/famistudio/player-fds.json'), 'utf8')) as FamistudioMeta;
+    const player = new Uint8Array(readFileSync(path.join(ROOT, 'public/nes/famistudio/player-fds.bin')));
+    const tableAt = Buffer.from(player).indexOf(readFileSync(path.join(ROOT, 'third-party/famistudio/NoteTables/famistudio_fds_note_table_lsb.bin')));
+    const entry = (rom: Uint8Array, i: number): number => rom[tableAt + i] | (rom[tableAt + 97 + i] << 8);
+    expect([tableAt > 0, entry(player, 70), entry(player, 77)]).toEqual([true, 1031, 1545]); // stock table rounds
+    const linear = buildFamistudioRom(player, meta, { ...song, tuning: 440, fdsTruncate: undefined });
+    expect([entry(linear, 70), entry(linear, 77), entry(linear, 96)]).toEqual([1031, 1545, 4095]); // 4630 clamps like fds.cpp
+    const lp0 = buildFamistudioRom(player, meta, { ...song, tuning: 440, fdsTruncate: true });
+    expect([entry(lp0, 70), entry(lp0, 77)]).toEqual([1031, 1544]); // 1544.95: int baseFreq = double calcBaseFreq
+  });
+
   it('packs the player image into a .fds side: header, disk info, four files, bypass boot file then a skipped pad file', async () => {
     const m = await load(fur);
     const song = furnaceToFamistudio(m, 0, 0x2000);
     const meta = JSON.parse(readFileSync(path.join(ROOT, 'public/nes/famistudio/player-fds.json'), 'utf8')) as FamistudioMeta;
     const prg = buildFamistudioRom(new Uint8Array(readFileSync(path.join(ROOT, 'public/nes/famistudio/player-fds.bin'))), meta, song, { title: 'infinity' });
     expect(prg.length).toBe(0x8000);
-    expect([...prg.slice(0, 16)]).toEqual([...song.music.slice(0, 16)]); // music at $6000 = file offset 0
+    expect(meta.musicAddr + meta.musicCap).toBe(0xdff6); // music follows the code and runs to the vectors (no DPCM in this song)
+    expect(song.lossy.filter((l) => l.includes('to fit the'))).toEqual([]);
+    const at = meta.musicAddr - 0x6000; // file offset = CPU address - $6000
+    expect([...prg.slice(at, at + 16)]).toEqual([...song.music.slice(0, 16)]);
     const chr = new Uint8Array(readFileSync(path.join(ROOT, 'public/nes/screen.chr')));
     const fds = buildFamistudioFds(prg, chr);
     expect(fds.length).toBe(16 + FDS_SIDE_BYTES);

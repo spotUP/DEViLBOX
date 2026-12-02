@@ -48,7 +48,8 @@ export interface FamistudioSong { /** Initial tempo accumulator (8.8; 0x600 = en
   /** Banked N163 build: 8 KB stream banks (PRG banks 0..N163_STREAM_BANKS-1, mapped at $A000) and each channel's bank ($ff = in music). */
   banks?: Uint8Array[]; chnBank?: number[]
   /** Furnace A-4 tuning (Hz); buildFamistudioRom retunes the player's note table to it. */ tuning?: number
-  /** Furnace 2A03 clock (clockSel): the note table rounds on its grid. */ clock?: number }
+  /** Furnace 2A03 clock (clockSel): the note table rounds on its grid. */ clock?: number
+  /** FDS song with linear pitch off: Furnace 0.6.8.3 truncates the FDS base frequency (int baseFreq = double calcBaseFreq). */ fdsTruncate?: boolean }
 
 class Lossy {
   private counts = new Map<string, number>();
@@ -84,6 +85,8 @@ const NOTE_OFFSET = -1;
  *  = 258 = A-2; f = 1789773 * period / 65536 / 64). The driver indexes both tables with the same note byte, so an FDS note
  *  is the pulse note + 24. Measured on infinity.fur: Furnace FDS period 1034 against ROM 265 before the shift. */
 const FDS_NOTE_SHIFT = 24;
+/** Waves baked per FDS wave-synth instrument whose morph runs past 64 waves (64 bytes each count against the music cap). */
+const FDS_SYNTH_WAVES = 32;
 /** Last FDS table index whose period fits the 12-bit $4082/$4083 register (index 93 = 3893, 94 = 4125 wraps). */
 const FDS_TOP_NOTE = 93;
 /** Furnace vibrato offset in 1/128 semitone at sine position `phase` for depth y: vibTable = (short)(127 sin) truncates;
@@ -435,14 +438,13 @@ const scaleVol = (vol: number, env: number, flags: { newVolumeScaling?: unknown;
   if (flags?.newVolumeScaling === false) return Math.max(0, Math.min(range, vol + e - range));
   return flags?.ceilVolumeScaling ? Math.floor((vol * e + range - 1) / range) : Math.floor((vol * e) / range);
 };
-/** FDS envelope value: fds.cpp outVol = VOL_SCALE_LINEAR_BROKEN(C, M, 32) on raw 0-32 channel / macro volumes; the player
- *  doubles 0-15 (famistudio_ca65.s asl), so halve once at the end (odd Furnace volumes cannot be played). */
-const FDS_VOL_LOSSY = 'FDS volume odd or above 30 (player doubles a 0-15 envelope, max 30)';
-const fdsVol = (c: number, mv: number, flags: Parameters<typeof scaleVol>[2], lossy?: Lossy): number => {
-  const v = scaleVol(c, mv, flags, 32);
-  if (lossy && (v > 30 || v & 1)) lossy.add(FDS_VOL_LOSSY);
-  return Math.min(15, v >> 1);
-};
+/** FDS envelope value: fds.cpp outVol = VOL_SCALE_LINEAR_BROKEN(C, M, 32) on raw 0-32 channel / macro volumes. The patched
+ *  player (famistudio_ca65.s @compute_volume) writes the raw 0-32 envelope to $4080 at channel volume 15; below 15 it plays
+ *  2 * table[c][env / 2] (fdsTrackVol). */
+const FDS_VOL_LOSSY = 'FDS volume column odd or above 28 without a volume macro (player scales a 0-32 envelope by a 0-15 channel volume)';
+const fdsVol = (c: number, mv: number, flags: Parameters<typeof scaleVol>[2]): number => Math.min(32, scaleVol(c, mv, flags, 32));
+/** $4080 gain the patched player writes for channel volume c (0-15) over a raw 0-32 FDS envelope value e. */
+const fdsTrackVol = (c: number, e: number): number => (c === 15 ? e : 2 * Math.floor((c * Math.min(15, e >> 1)) / 15));
 
 export interface FurnaceWaveSynth { wave1: number; wave2: number; rateDivider: number; effect: number; global: boolean; speed: number; param1: number; param2: number }
 /** Per-frame FDS wave output of one note under Furnace's wave synth (waveSynth.cpp tick / changeWave1, width 64, height 63),
@@ -493,7 +495,11 @@ export function fdsWaveSynthFrames(ws: FurnaceWaveSynth, wave: (n: number) => nu
 /** Music area (musicAddr / musicCap) of each player build, read from its public/nes/famistudio/<name>.json. */
 /** fs-n163w.cfg: PRG banks 0-11 hold channel streams, mapped at $A000 one channel at a time (player.s N163W). */
 const N163_STREAM_BANKS = 12;
-const PLAYER_MUSIC: Record<string, Pick<FamistudioMeta, 'musicAddr' | 'musicCap'>> = {
+type MusicArea = Pick<FamistudioMeta, 'musicAddr' | 'musicCap' | 'dpcmAddr'>;
+/** Bytes the song data may use: player-fds lets music run on through the DPCM area ($C000 up) when the song has no DPCM;
+ *  every other build ends its music area at or before dpcmAddr, so this is musicCap there. */
+const musicRoom = (a: MusicArea, dpcmBytes: number): number => (dpcmBytes ? Math.min(a.musicCap, a.dpcmAddr - a.musicAddr) : a.musicCap);
+const PLAYER_MUSIC: Record<string, MusicArea> = {
   'player': L_p,
   'player-fme7': L_p_fme7,
   'player-vrc6': L_p_vrc6,
@@ -512,7 +518,7 @@ const PLAYER_MUSIC: Record<string, Pick<FamistudioMeta, 'musicAddr' | 'musicCap'
   'player-n163-8w': L_p_n163_8w,
 };
 /** The music area the song's player loads: the song data is assembled for its musicAddr. */
-const musicArea = (song: Pick<FamistudioSong, 'chip' | 'fme7' | 'n163Channels'>): Pick<FamistudioMeta, 'musicAddr' | 'musicCap'> => {
+const musicArea = (song: Pick<FamistudioSong, 'chip' | 'fme7' | 'n163Channels'>): MusicArea => {
   const a = PLAYER_MUSIC[famistudioPlayerName(song)];
   if (!a) throw new Error(`no FamiStudio player layout for ${famistudioPlayerName(song)}`);
   return a;
@@ -568,9 +574,9 @@ export function furnaceToFamistudio(mIn: FurnaceModule, subsong = 0, dpcmCap = 0
     const chip = chipOf(m), n163Channels = chip === 'n163' ? n163ChannelsOf(m).build : undefined;
     const first = musicArea({ chip, n163Channels }), wide = musicArea({ chip, fme7: true, n163Channels });
     let base = first.musicAddr;
-    let cap = first.musicCap;
     banked = false;
     let song = conv(true, true, base, Infinity);
+    let cap = musicRoom(first, song.dpcm.length); // shortcut: a song with DPCM never gives the DPCM area to music, drop samples first when a song needs it
     // No loop pass on any channel is the smallest the loop pass can make it: when that is still over the cap, no k fits,
     // so skip the per-channel walk (a 13-channel N163 song paid 13 conversions per fit here; carve_your_own_path timed out).
     let walk = true;
@@ -587,15 +593,15 @@ export function furnaceToFamistudio(mIn: FurnaceModule, subsong = 0, dpcmCap = 0
     const toWide = song.music.length > cap && wide !== first;
     if (toWide) { // shortcut: wide builds exist for 2A03, VRC6 and N163 (banked) only; other chips drop to fit; add a player-<chip>w build when a song needs more
       base = wide.musicAddr;
-      cap = wide.musicCap;
+      cap = musicRoom(wide, song.dpcm.length);
       banked = chip === 'n163';
       song = conv(true, true, base, Infinity);
     }
     for (const [cuts, held] of [[true, true], [false, true], [true, false], [false, false]]) {
       if (song.music.length <= cap) break;
       song = conv(cuts, held, base, 0);
-      if (!cuts) song.lossy.push(`note cut EC dropped to fit the ${cap / 1024} KiB music area`);
-      if (!held) song.lossy.push(`01/02 slide held over later notes dropped to fit the ${cap / 1024} KiB music area`);
+      if (!cuts) song.lossy.push(`note cut EC dropped to fit the ${+(cap / 1024).toFixed(1)} KiB music area`);
+      if (!held) song.lossy.push(`01/02 slide held over later notes dropped to fit the ${+(cap / 1024).toFixed(1)} KiB music area`);
     }
     if (toWide) song.fme7 = true;
     return song;
@@ -732,14 +738,16 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
   const n163 = chip === 'n163'; // FAMISTUDIO_EXP_N163 player (player-n163-<n>.nes); wave channels, instrument waves uploaded to N163 RAM
   const n163Ch = n163 ? n163ChannelsOf(m) : undefined;
   const fds = chip === 'fds'; // FAMISTUDIO_EXP_FDS player (player-fds.bin on a .fds disk); one wave channel, own note table
-  if (fds) lossy.add('FDS tuning (the player FDS note table is not retuned)');
   if (n163Ch && n163Ch.build !== n163Ch.furnace) lossy.add(`N163 ${n163Ch.furnace} channels played on the ${n163Ch.build}-channel player (other channel mix rate)`);
   const expTable = !!chip && EXP_TABLE_CHIPS.has(chip); // channels >= 5 take instruments from the expansion table
   const NCH = vrc7 ? 11 : n163Ch ? CHANNELS + n163Ch.build : vrc6 || s5b ? 8 : mmc5 ? 7 : fds ? 6 : CHANNELS;
   // Volume column range per channel: the VRC6 saw is 0-63, every other channel (2A03, VRC6 / MMC5 pulse, 5B) 0-15.
+  // FDS channel volume rides opcode $61 (famistudio_ca65.s @chan_scale: floor(C * env / 32), Furnace linear scaling);
+  // the log / ceil compat scalings keep the baked-envelope path.
+  const fdsChanOp = fds && m.compatFlags?.newVolumeScaling !== false && !m.compatFlags?.ceilVolumeScaling;
   const volMax = (ch: number): number => (vrc6 && ch === 7 ? 63 : fds && ch === 5 ? 32 : 15); // VRC6 saw 0-63, FDS 0-32
   // Furnace volume (0-max) -> FamiStudio envelope units 0-15: the player ORs the envelope into the volume-track nibble, so a value past 15 indexes the next row.
-  const volUnits = (max: number): ((v: number) => number) | undefined => (max === 63 ? (v) => Math.round(v / 4) : max === 32 ? (v) => { if (v > 30 || v & 1) lossy.add(FDS_VOL_LOSSY); return Math.min(15, v >> 1); } : undefined); // FDS: the player doubles 0-15
+  const volUnits = (max: number): ((v: number) => number) | undefined => (max === 63 ? (v) => Math.round(v / 4) : max === 32 ? (v) => Math.min(32, v) : undefined); // FDS: raw 0-32 envelope
   if (mmc5) lossy.add('MMC5 PCM channel (FamiStudio engine has no MMC5 PCM; dropped)');
   for (const sys of m.systems.slice(chip ? 2 : 1)) lossy.add(`expansion chip system ${sys} (channels dropped; 2A03 only so far)`);
   if (m.subsongs.length > 1) lossy.add('other subsongs (only one exported)');
@@ -1012,8 +1020,9 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     let slideOps: number[] = [];
     let slVol = volMax(ch), slStep = 0, slFrame = 0; // Furnace channel volume under a running 0Axy (volume units), its step per tick
     let loopSlide = ''; // running 0Axy as the first pass enters the loop target
-    let lastIns = -1, lastVol = -1, empty = 0, hasNotes = false, first = -1, firstFrame = -1;
+    let lastIns = -1, lastVol = -1, lastFdsC = 32, empty = 0, hasNotes = false, first = -1, firstFrame = -1;
     let curIns: FurnaceInstrument | undefined;
+    let fdsMac: { vals: number[]; loop: number; frame: number } = { vals: [32], loop: -1, frame: 0 }; // FDS note's raw 0-32 volume macro frames ($61 choice)
     // Furnace duty is channel state a duty macro writes (nes.cpp chan.duty); FamiStudio's 0x4f value (famistudio_duty_cycle) is what a note of a duty-macro-less instrument plays.
     let furDuty = 0, fsDuty = 0, dutyMac: { vals: number[]; loop: number; t: number } | null = null;
     let vibPos = 0, vibFrame = 0; // Furnace's vibratoPos (64-step sine) at the row start
@@ -1031,6 +1040,9 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     const efx: Array<[number, number]> = [];
     // VRC6 pulses and the 5B tones share the 2A03 pulse period (divider 16); the VRC6 saw (14) keeps no vibrato or slides
     const tonal = ch < 3 || (!vrc7 && !n163 && !fds && (ch === 5 || ch === 6)) || (s5b && ch === 7); // VRC7 F-numbers / N163 frequencies are not 2A03 periods: no slide / vibrato math
+    // FDS wave channel, non-linear pitch: 03 / E1xy / E2xy move the FDS frequency by the raw value (x*4 for E1/E2) per tick
+    // and stop on the target (playback.cpp), the same half-unit 0x50 slide as a 2A03 period (FDS pitch shift 0) on the FDS table.
+    const fdsSlideCh = fds && ch === 5 && !linear;
     // The FDS wave channel takes 04xy vibrato as a pitch envelope in frequency units (fdsPitchOffset); its slides and fine pitch are not converted yet.
     const vibCh = tonal || (fds && ch === 5);
     // tk: the Furnace engine tick that runs the row. Under a virtual tempo N/D the row counter steps N/D times per tick
@@ -1086,11 +1098,25 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     };
     const ev: number[] = []; // stream length after each event (note byte, wait byte, slide): the reference boundaries
     const flush = (): void => { if (empty > 0) { out.push(0x81 | ((empty - 1) << 1)); empty = 0; ev.push(out.length); } };
+    // Next matching row per predicate (key), built once per channel: scanning ahead from every row made snap() O(rows^2)
+    // (carve_your_own_path, 13 channels: about 6 s per conversion). nx[j] = first row >= j matching in j's pass, else the pass end.
+    const nextRow = new Map<string, Int32Array>();
+    const nextOf = (key: string, p: (c: FurnacePatternCell) => boolean): Int32Array => {
+      let nx = nextRow.get(key);
+      if (!nx) {
+        nx = new Int32Array(seq.length);
+        for (let j = seq.length - 1; j >= 0; j--) { const c = seq[j].cell, e = lim(j); nx[j] = c && p(c) ? j : j + 1 < e ? nx[j + 1] : e; }
+        nextRow.set(key, nx);
+      }
+      return nx;
+    };
     /** Whether state left after row i is read again in its pass: the first later row that `kills` it (overwrites it before
      *  any read) or `uses` it decides; the pass end counts as a read (the loop replays it). */
-    const liveAfter = (i: number, use: (c: FurnacePatternCell) => boolean, kill: (c: FurnacePatternCell) => boolean): boolean => {
-      for (let j = i + 1; j < lim(i); j++) { const c = seq[j].cell; if (c && kill(c)) return false; if (c && use(c)) return true; }
-      return true;
+    const liveAfter = (i: number, key: string, use: (c: FurnacePatternCell) => boolean, kill: (c: FurnacePatternCell) => boolean): boolean => {
+      const e = lim(i);
+      if (i + 1 >= e) return true;
+      const k = nextOf(`k:${key}`, kill)[i + 1];
+      return k >= e || nextOf(`u:${key}`, use)[i + 1] < k;
     };
     const hasFx = (c: FurnacePatternCell, ...t: number[]): boolean => c.effects.some((e) => t.includes(e.type));
     const isNote = (c: FurnacePatternCell): boolean => { const v = convertFurnaceNoteValue(c); return v >= 0 && v < 253; };
@@ -1100,20 +1126,20 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     const snap = (): string => {
       const notePorta = (c: FurnacePatternCell): boolean => isNote(c) && hasFx(c, 0x03);
       // curNote: the slide/fine/vibrato source on rows without a note, and the 03xx porta start; a plain note replaces it.
-      const noteLive = vibCh && liveAfter(ri, (c) => notePorta(c) || (!isNote(c) && hasFx(c, 0x00, 0x04, 0xe5, ...SLIDE_FX)), (c) => isNote(c) && !notePorta(c));
+      const noteLive = vibCh && liveAfter(ri, 'note', (c) => notePorta(c) || (!isNote(c) && hasFx(c, 0x00, 0x04, 0xe5, ...SLIDE_FX)), (c) => isNote(c) && !notePorta(c));
       // curIns: read by notes and by 00xy/04xy rebuilds (pitch macro); an instrument column replaces it first.
-      const insLive = liveAfter(ri, (c) => isNote(c) || hasFx(c, 0x00, 0x04), (c) => c.instrument >= 0);
+      const insLive = liveAfter(ri, 'ins', (c) => isNote(c) || hasFx(c, 0x00, 0x04), (c) => c.instrument >= 0);
       // vibratoPos: read by every vibrato rebuild; a note zeroes it (not under continuousVibrato or a keyed-on 03xx).
-      const vibLive = vibCh && liveAfter(ri, (c) => notePorta(c) || hasFx(c, 0x00, 0x04) || (isNote(c) && !!m.compatFlags?.continuousVibrato), (c) => isNote(c) && !notePorta(c) && !m.compatFlags?.continuousVibrato);
+      const vibLive = vibCh && liveAfter(ri, 'vib', (c) => notePorta(c) || hasFx(c, 0x00, 0x04) || (isNote(c) && !!m.compatFlags?.continuousVibrato), (c) => isNote(c) && !notePorta(c) && !m.compatFlags?.continuousVibrato);
       // keyOff: a later note clears a running 00xy after a note off; a note off sets it again, a note with no arp running clears it.
-      const offLive = noteLive || liveAfter(ri, (c) => (hasFx(c, 0x00) && !isNote(c)) || (isNote(c) && arpXY !== 0), (c) => { const v = convertFurnaceNoteValue(c); return v === 253 || v === 254 || (isNote(c) && arpXY === 0); });
+      const offLive = noteLive || liveAfter(ri, `off${arpXY !== 0}`, (c) => (hasFx(c, 0x00) && !isNote(c)) || (isNote(c) && arpXY !== 0), (c) => { const v = convertFurnaceNoteValue(c); return v === 253 || v === 254 || (isNote(c) && arpXY === 0); });
       // slVol: the 0Axy slide's start volume; a volume column replaces it first.
-      const slLive = slideOps.length > 0 || liveAfter(ri, (c) => hasFx(c, 0x0a), (c) => c.volume >= 0);
+      const slLive = slideOps.length > 0 || liveAfter(ri, 'sl', (c) => hasFx(c, 0x0a), (c) => c.volume >= 0);
       // furVol: read by notes (instrument key, bake, volume byte); a volume column replaces it first.
-      const furLive = liveAfter(ri, (c) => isNote(c) || (ch === 2 && hasFx(c, 0x19)), (c) => c.volume >= 0);
-      const triLive = ch === 2 && triLin >= 0 && liveAfter(ri, isNote, (c) => hasFx(c, 0x19));
+      const furLive = liveAfter(ri, 'fur', (c) => isNote(c) || (ch === 2 && hasFx(c, 0x19)), (c) => c.volume >= 0);
+      const triLive = ch === 2 && triLin >= 0 && liveAfter(ri, 'tri', isNote, (c) => hasFx(c, 0x19));
       // bake/baked: read by a volume column on a row with no note; a note re-bakes first.
-      const bakeLive = liveAfter(ri, (c) => c.volume >= 0, (c) => isNote(c));
+      const bakeLive = liveAfter(ri, 'bake', (c) => c.volume >= 0, (c) => isNote(c));
       return JSON.stringify([envMode, lenIdx, furLive ? furRaw : null, ch === 0 && !spdOut ? lastSpd : null,
         !bakeLive ? null : baked && bake ? [bake.vol, bake.vals, bake.held, Math.min(seq[ri].frame - bake.frame, bake.vals.length - 1)] : baked,
         slideOps, slLive ? slVol : null, slideOps.length ? slStep : null, lastIns, lastVol, empty,
@@ -1148,7 +1174,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
         // there, both passes restart from LAST_VOL_UNKNOWN (the next note or volume column sends 0x70), so they converge.
         if (!pass2) p1Vol = lastVol;
         else if (!forceVol && lastVol !== p1Vol) { retry = true; break passes; }
-        if (forceVol) lastVol = LAST_VOL_UNKNOWN;
+        if (forceVol) { lastVol = LAST_VOL_UNKNOWN; lastFdsC = -1; }
       }
       for (let r = 0; r < orderLen[o]; r++, ri++) {
         const q = pass2 ? pass1[ri - n1 + loopRi] : null;
@@ -1202,7 +1228,8 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             else if (t === 0x20 && ch === DPCM_CH && convertFurnaceNoteValue(cell) >= 0 && convertFurnaceNoteValue(cell) < 253) continue; // 20xx with a note: rate of that note (dpcmNote)
             else if (t === 0x00 && ch !== DPCM_CH) { if (v !== arpXY || atLoop) fxChanged = true; arpXY = v; }
             else if (t === 0x04 && vibCh) { if (v !== vibXY || atLoop) fxChanged = true; vibXY = v; }
-            else if (SLIDE_FX.has(t) && tonal) { slideFx = t; slideVal = v; }
+            else if (SLIDE_FX.has(t) && (tonal || (fdsSlideCh && t !== 0x01 && t !== 0x02))) { slideFx = t; slideVal = v; }
+            else if (SLIDE_FX.has(t) && fds && ch === 5 && v > 0) lossy.add('FDS 01/02 slide or linear-pitch slide not converted');
             else if (t === 0xe5 && tonal) { fineRaw = v; fineHere = true; }
             // volSlide = Furnace chan.volSpeed (1/256 volume per tick, playback.cpp): 0Axy y wins over x; F3xx / F4xx are 64 times finer.
             else if (t === 0x0a && ch !== DPCM_CH && ch !== 2) volSlide = v & 15 ? -(v & 15) * 64 : (v >> 4) * 64;
@@ -1529,7 +1556,8 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
           }
           if (cell.volume >= 0) {
             if (ch === DPCM_CH) lossy.add('volume column on DPCM');
-            else { slVol = cell.volume; furRaw = cell.volume; furVol = Math.min(15, volMax(ch) > 15 ? Math.round(cell.volume / (volMax(ch) === 63 ? 4 : 2)) : cell.volume); /* VRC6 saw volume is 0-63, FDS 0-32 */ if (baked && n === 0 && bake) {
+            else if (fdsChanOp && ch === 5) { slVol = cell.volume; furRaw = Math.min(32, cell.volume); furVol = 15; if (lastVol !== 15) { ops.push(0x7f); lastVol = 15; } } // $61 below
+            else { slVol = cell.volume; furRaw = cell.volume; furVol = fds && ch === 5 ? (cell.volume >= 32 ? 15 : Math.min(14, Math.round(cell.volume / 2))) /* FDS 0-32: 15 plays the raw envelope */ : Math.min(15, volMax(ch) > 15 ? Math.round(cell.volume / (volMax(ch) === 63 ? 4 : 2)) : cell.volume); /* VRC6 saw volume is 0-63 */ if (baked && n === 0 && bake) {
               // The envelope holds bake x macro; Furnace now plays v x macro. Send the FamiStudio channel volume c (table =
               // floor(c * e / 15)) with the least error over the macro frames still to play (after a finished macro: v x L only,
               // L = its last value). Matching L alone while the macro runs silenced a decay to 0 (Future_Re-ference pulse 2).
@@ -1538,8 +1566,8 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
               // shortcut: assumes no note-off since the bake, upgrade if a released note takes a volume row.
               const at = seq[ri].frame - bake.frame, vals = bake.vals.length ? bake.vals : [15];
               const rest = bake.loop >= 0 && at >= bake.loop ? vals.slice(bake.loop, bake.release >= 0 ? bake.release : undefined) : vals.slice(Math.min(at, vals.length - 1));
-              const envAt = (v: number, L: number): number => (fds && ch === 5 ? fdsVol(v, L, m.compatFlags, lossy) : scaleVol(v, L, m.compatFlags)); // FDS: raw 0-32 volumes
-              const err = (c: number): number => rest.reduce((a, L) => a + Math.abs(Math.floor((c * envAt(bake!.vol, L)) / 15) - envAt(fds && ch === 5 ? furRaw : furVol, L)), 0);
+              const envAt = (v: number, L: number): number => (fds && ch === 5 ? fdsVol(v, L, m.compatFlags) : scaleVol(v, L, m.compatFlags)); // FDS: raw 0-32 volumes
+              const err = (c: number): number => rest.reduce((a, L) => a + Math.abs((fds && ch === 5 ? fdsTrackVol(c, envAt(bake!.vol, L)) : Math.floor((c * envAt(bake!.vol, L)) / 15)) - envAt(fds && ch === 5 ? furRaw : furVol, L)), 0);
               let c = 0;
               for (let k = 1; k <= 15; k++) if (err(k) < err(c)) c = k;
               if (bake.held || rest.length > 1 || err(c) > 0) lossy.add('volume column under a running baked volume macro');
@@ -1562,8 +1590,8 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             const idx = curInsIdx >= 0 ? curInsIdx : 0;
             const volMac = curIns?.macros.some((x) => x.code === MACRO_VOL && x.length > 0);
             // A running 0Axy changes the channel volume every tick, so it cannot be baked into the envelope: FamiStudio slides it instead.
-            baked = ch !== DPCM_CH && ch !== 2 && !!volMac && (fds && ch === 5 ? furRaw < 32 : furVol < 15) && !slideOps.length;
-            if (fds && ch === 5 && !volMac && (furRaw > 30 || furRaw & 1)) lossy.add(FDS_VOL_LOSSY); // fds.cpp default channel volume 32: the player tops out at 15 * 2
+            baked = ch !== DPCM_CH && ch !== 2 && !!volMac && (fds && ch === 5 ? !fdsChanOp && furRaw < 32 : furVol < 15) && !slideOps.length;
+            if (fds && ch === 5 && !fdsChanOp && !volMac && furRaw < 32 && (furRaw > 28 || furRaw & 1)) lossy.add(FDS_VOL_LOSSY); // channel volume 14 * 2 = 28 is the top below raw 32
             const key0 = idx + (baked ? KEY_BAKE * (1 + (fds && ch === 5 ? furRaw : furVol)) : 0); // FDS: raw 0-32, scaled once in the 32 domain
             // The loop pass gets phase copies like the first pass; it rejoins first-pass bytes only when the loop shifts the song tick phase by a whole frame (else the replay plays first-pass phases).
             const key = pass2 ? phaseKey(key0, idx, (seq[ri].t + delay * perTick) - Math.round(seq[ri].t + delay * perTick)) : phaseKey(key0, idx, seq[ri].t + delay * perTick - seq[ri].frame - Math.round(delay * perTick));
@@ -1583,10 +1611,23 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             const fsVol = baked ? 15 : furVol;
             if (baked ? lastVol !== 15 : lastVol !== -1 && lastVol !== furVol) { ops.push(0x70 | fsVol); lastVol = fsVol; }
           }
+          if (fdsChanOp && ch === 5 && (n > 0 || cell.volume >= 0)) {
+            // $61 sets the player's FDS channel volume C (famistudio_ca65.s @chan_scale: floor(C * G / 32)). Send it only when
+            // the new C plays a different gain than the player's C for some macro value G still ahead (2 bytes each: infinity.fur
+            // overran the 16 KiB music area when every volume row sent one). Loop pass entry resets lastFdsC to unknown (-1).
+            if (n > 0) {
+              const mac = curIns?.macros.find((x) => x.code === MACRO_VOL && x.length > 0);
+              const f = mac ? macroFrames(mac, 'vol', new Lossy(), undefined, macroRate, m.version, keyPhase(lastIns)) : { vals: [32], loop: -1 };
+              fdsMac = { vals: f.vals.length ? f.vals : [32], loop: f.loop, frame: seq[ri].frame };
+            }
+            const at = Math.max(0, seq[ri].frame - fdsMac.frame - 1), len = fdsMac.vals.length; // one frame early: row/macro phase slack
+            const ahead = fdsMac.vals.slice(at < len ? at : fdsMac.loop >= 0 ? fdsMac.loop : len - 1);
+            if (lastFdsC !== furRaw && (lastFdsC < 0 || ahead.some((g) => Math.floor((lastFdsC * g) / 32) !== Math.floor((furRaw * g) / 32)))) { ops.push(0x61, furRaw); lastFdsC = furRaw; }
+          }
           if (volSlide === null && slideOps.length && (cell.volume >= 0 || n > 0)) { ops.push(...slideOps); lastVol = -1; }
           // Slides: 0x50 step,from,to replaces the note byte (it attacks the note); 0x43 first keeps a held note from retriggering.
-          if (tonal && src > 0 && slideFx) {
-            const pFrom = pulsePeriod;
+          if ((tonal || fdsSlideCh) && src > 0 && slideFx) {
+            const pFrom = fdsSlideCh ? (k: number): number => Math.min(4095, fdsNoteTableFreq(k, m.tuning || 440, clock, true)) : pulsePeriod;
             let from = src, to = src, mag = 0;
             // FamiStudio step = half-periods per frame. Linear pitch: Furnace moves `semi` semitones per tick, so the
             // FamiStudio step covers the same span in the same time (period-linear, so the curve differs on long slides).
@@ -1834,9 +1875,9 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     const bakedVol = (): number => {
       const fdsBake = fds && exp;
       const f = macroFrames(pick(MACRO_VOL)!, 'vol', lossy, fdsBake ? undefined : volStep, macroRate, m.version, ph);
-      return envId(encodeEnvelope(f.vals.map((v) => (fdsBake ? fdsVol(bake, v, m.compatFlags, lossy) : scaleVol(bake, v, m.compatFlags))), f.loop, f.release, 'vol'));
+      return envId(encodeEnvelope(f.vals.map((v) => (fdsBake ? fdsVol(bake, v, m.compatFlags) : scaleVol(bake, v, m.compatFlags))), f.loop, f.release, 'vol'));
     };
-    const vol = bake >= 0 ? bakedVol() : slot(MACRO_VOL, 'vol', volStep);
+    const vol = bake >= 0 ? bakedVol() : fds && exp && !pick(MACRO_VOL) ? envId(encodeEnvelope([32], -1, -1, 'vol')) : slot(MACRO_VOL, 'vol', volStep); // FDS: no macro = fds.cpp gain 32
     if (!exp) {
       // Non-linear pitch: Furnace plays period = base - pitch2 (engine.cpp calcFreq), FamiStudio adds the envelope to the
       // period, so the macro goes out negated (Future_Re-ference triangle tom -21 played 85 for 127). Linear pitch is
@@ -1898,9 +1939,19 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
       if (ws?.enabled) {
         const wm = wmac ? macroFrames(wmac, 'duty', lossy, undefined, macroRate, m.version, ph) : undefined;
         const sim = ws.global ? undefined : fdsWaveSynthFrames(ws, waveBytes, wm);
-        const uniq = sim ? [...new Set(sim.frames.map((w) => w.join()))] : [];
+        let uniq = sim ? [...new Set(sim.frames.map((w) => w.join()))] : [];
+        // A non-global synth restarts on every note (ws.init): an endless or over-64-wave morph bakes its first
+        // FDS_SYNTH_WAVES waves and holds the last (infinity_lp0 Lead / Lead 3: effect 2 add, 585 waves before repeating).
+        // shortcut: notes longer than the baked prefix hold one wave; upgrade to per-note-length baking if a song needs it.
+        if (sim && (sim.loop === undefined || uniq.length > 64)) {
+          let k = 0;
+          const keep = new Set<string>();
+          while (k < sim.frames.length && (keep.size < FDS_SYNTH_WAVES || keep.has(sim.frames[k].join()))) keep.add(sim.frames[k++].join());
+          sim.frames = sim.frames.slice(0, k); sim.loop = k - 1; uniq = [...keep];
+          lossy.add(`FDS wave synth over 64 waves or endless (first ${FDS_SYNTH_WAVES} waves baked, then held)`);
+        }
         // shortcut: one synth tick per frame (macroRate 1, tickMult 1); other tick rates stay lossy until a song needs them.
-        if (!sim || sim.loop === undefined || uniq.length > 64 || macroRate !== 1 || (wm?.release ?? -1) >= 0) lossy.add('FDS wave synth (global, endless or over 64 waves: macro waves only)');
+        if (!sim || sim.loop === undefined || macroRate !== 1 || (wm?.release ?? -1) >= 0) lossy.add('FDS wave synth (global or tick rate other than 1: macro waves only)');
         else {
           waveEnv = envId(encodeEnvelope(sim.frames.map((w) => uniq.indexOf(w.join())), sim.loop, -1, 'wave'));
           waves = uniq.map((k) => envId(k.split(',').map(Number)));
@@ -2049,7 +2100,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     for (const [off, target] of fixups[c]) put(at + off, streamAddr[c] + target);
     for (const [off, id] of envFixups[c]) put(at + off, envAddr[id]);
   });
-  return { music, ...(banked ? { banks, chnBank } : {}), dpcm: Uint8Array.from(dpcm), sizes: { header: smpOff, samples: envOff - smpOff, envelopes: envEnd - envOff, streams: streams.map((st) => st.length) }, lossy: lossy.list(), pitchLossy, tempoAcc, channelsWithNotes, firstNotes, firstNoteFrames, tuning: m.tuning, clock, chip, n163Channels: n163Ch?.build };
+  return { music, ...(banked ? { banks, chnBank } : {}), dpcm: Uint8Array.from(dpcm), sizes: { header: smpOff, samples: envOff - smpOff, envelopes: envEnd - envOff, streams: streams.map((st) => st.length) }, lossy: lossy.list(), pitchLossy, tempoAcc, channelsWithNotes, firstNotes, firstNoteFrames, tuning: m.tuning, clock, chip, n163Channels: n163Ch?.build, ...(fds && !linear ? { fdsTruncate: true } : {}) };
 }
 
 /** Player image for the song (public/nes/famistudio/<name>.nes / .json): VRC6 on mapper 24, MMC5 on mapper 5, one build per
@@ -2095,7 +2146,8 @@ export function famistudioText(s: string, len: number): Uint8Array {
 /** Patch the converted song (and optional on-screen title/author) into the player image (public/nes/famistudio/player*.nes). */
 export function buildFamistudioRom(player: Uint8Array, meta: FamistudioMeta, song: FamistudioSong, text: { title?: string } & NesScreenInfo = {}, subsongCount = 1): Uint8Array {
   if (musicArea(song).musicAddr !== meta.musicAddr) throw new Error(`song assembled for another player than musicAddr ${meta.musicAddr}`);
-  if (song.music.length > meta.musicCap) throw new Error(`song data ${song.music.length} bytes > ${meta.musicCap}`);
+  const room = musicRoom(meta, song.dpcm.length);
+  if (song.music.length > room) throw new Error(`song data ${song.music.length} bytes > ${room}`);
   if (song.dpcm.length > meta.dpcmCap) throw new Error(`DPCM ${song.dpcm.length} bytes > ${meta.dpcmCap}`);
   const rom = new Uint8Array(player); // copy: Buffer.slice() is a view, retuneNoteTable would write into the caller's player
   rom.set(song.music, meta.prgOffset + meta.musicAddr - 0x8000);
@@ -2115,7 +2167,27 @@ export function buildFamistudioRom(player: Uint8Array, meta: FamistudioMeta, son
   // Always rewrite: also saturates notes below A-1 at 2047 like Furnace (nes.cpp: if (freq>2047) freq=2047), where the
   // stock table's 12-bit periods wrap in $4003/$400B and sound high.
   retuneNoteTable(rom, song.tuning || 440, song.clock ?? NES_NTSC);
+  if (song.chip === 'fds') retuneFdsNoteTable(rom, song.tuning || 440, song.clock ?? NES_NTSC, !!song.fdsTruncate);
   return rom;
+}
+
+/** famistudio_fds_note_table entry n (index 70 = A-4 at `a4` Hz): FDS frequency register = f * 2^22 / clock. The stock
+ *  table rounds (A-440, NTSC). Furnace 0.6.8.3 rounds with linear pitch (calcFreq) but truncates without it (fds.cpp
+ *  baseFreq is an int set from the double calcBaseFreq): infinity_lp0 E-5 = 1544.95 plays 1544, the stock table 1545. */
+const fdsNoteTableFreq = (n: number, a4: number, clock: number, truncate: boolean): number => {
+  const f = (a4 * 2 ** ((n - 70) / 12) * 4194304) / clock;
+  return n === 0 ? 0 : truncate ? Math.trunc(f) : Math.round(f);
+};
+
+/** Rewrite famistudio_fds_note_table (97 LSBs, then 97 MSBs) for the song's A-4 and Furnace's rounding (fdsNoteTableFreq). */
+function retuneFdsNoteTable(rom: Uint8Array, a4: number, clock: number, truncate: boolean): void {
+  const N = 97;
+  const ref = Uint8Array.from({ length: 2 * N }, (_, i) => (i < N ? fdsNoteTableFreq(i, 440, NES_NTSC, false) & 0xff : fdsNoteTableFreq(i - N, 440, NES_NTSC, false) >> 8));
+  let at = -1;
+  for (let i = 0; i + ref.length <= rom.length && at < 0; i++) if (ref.every((b, k) => rom[i + k] === b)) at = i;
+  if (at < 0) throw new Error('FamiStudio FDS note table not found in the player: cannot apply the song tuning');
+  // The stock table's top 3 entries pass 4095 (12-bit $4082/$4083); Furnace clamps freq to 4095 (fds.cpp).
+  for (let i = 0; i < N; i++) { const v = Math.min(4095, fdsNoteTableFreq(i, a4, clock, truncate)); rom[at + i] = v & 0xff; rom[at + N + i] = v >> 8; }
 }
 
 /** FamiStudio NTSC note table entry n (index 46 = A-4 at `a4` Hz), as NoteTables/famistudio_note_table_*.bin holds it. */

@@ -21,8 +21,8 @@ ENG="$ROOT/third-party/famistudio"
 # player-n163-{1,2,4,8}.nes (mapper 19, -D N163=n = FAMISTUDIO_EXP_N163_CHN_CNT, fs.cfg layout: 2A03 + n N163 channels).
 # player-n163-{1,2,4,8}w.nes (-D N163=n -D N163W=1, fs-n163w.cfg, 128 KB PRG: N163 songs past 16 KB; 8 KB common data at
 # $8000 + channel streams in banks 0-11 mapped at $A000 per channel; bankAddr = fs_chn_bank, prgOffset = 16 + $18000).
-# player-fds.bin (-D FDS=1, fs-fds.cfg: raw $6000-$DFFF disk program image, no iNES header, CHR not included; music $6000
-# 16 KB, DPCM $C000; prgOffset = file offset of $8000). src/lib/export/nes/fdsDisk.ts packs it with screen.chr into a .fds side.
+# player-fds.bin (-D FDS=1, fs-fds.cfg: raw $6000-$DFFF disk program image, no iNES header, CHR not included; code $6000,
+# music after it (musicAddr = fs_music, musicCap = up to the vectors at $DFF6), DPCM $C000; prgOffset = file offset of $8000). src/lib/export/nes/fdsDisk.ts packs it with screen.chr into a .fds side.
 for V in "" vrc6 fme7 vrc6w mmc5 s5b vrc7 n163-1 n163-2 n163-4 n163-8 n163-1w n163-2w n163-4w n163-8w fds; do
 CFG=fs.cfg; DEF=""; OUT="player"; EXT=nes
 if [ "$V" = vrc6 ]; then DEF="-D VRC6=1"; OUT="player-$V"; fi
@@ -44,13 +44,13 @@ for line in open(sys.argv[1]):
     if m: lab[m.group(2)] = int(m.group(1), 16)
 fme7 = sys.argv[4] in ('fme7', 'vrc6w', 's5b')  # music at $6000, fs-fme7.cfg layout
 fds = sys.argv[4] == 'fds'  # fs-fds.cfg: raw $6000 image, no header
-music = 0x6000 if fme7 or fds else 0x8000
+music = lab['fs_music'] if fds else 0x6000 if fme7 else 0x8000  # fds: music follows the code
 assert lab['fs_music'] == music and lab['fs_dpcm'] == 0xC000, lab
 h = hashlib.sha1()
 for f in ['player.s', sys.argv[5], sys.argv[2], '../screen.chr']: h.update(open(f, 'rb').read())
 # prgOffset = file offset of CPU $8000 (fs-fme7.cfg: file offset = 16 + CPU address; fs-fds.cfg: CPU address - $6000)
 n163w = sys.argv[5] == 'fs-n163w.cfg'  # banked N163: 8 KB fixed music window, stream banks before the fs.cfg area
-meta = {'musicAddr': music, 'musicCap': 0x6000 if fme7 else 0x2000 if n163w else 0x4000, 'dpcmAddr': 0xC000, 'dpcmCap': 0x1FF6 if fds else 0x2000,
+meta = {'musicAddr': music, 'musicCap': 0xDFF6 - music if fds else 0x6000 if fme7 else 0x2000 if n163w else 0x4000, 'dpcmAddr': 0xC000, 'dpcmCap': 0x1FF6 if fds else 0x2000,
         'prgOffset': 0x2000 if fds else 16 + 0x8000 if fme7 else 16 + 0x18000 if n163w else 16, 'tickAddr': lab['fs_tick'], 'titleAddr': lab['fs_title'], 'authorAddr': lab['fs_author'], 'textLen': 32,
         'chipAddr': lab['fs_chip'], 'chipLen': 16, 'scrollAddr': lab['fs_scroll'], 'scrollLen': 128, 'nsubAddr': lab['fs_nsub'], 'nmiAddr': lab['fs_nmi'], 'taccAddr': lab['fs_tacc'], 'sourceHash': h.hexdigest()}
 meta['sourceHash'] = hashlib.sha1((meta['sourceHash'] + sys.argv[4]).encode()).hexdigest() if sys.argv[4] else meta['sourceHash']

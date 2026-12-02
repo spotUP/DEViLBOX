@@ -983,6 +983,7 @@ famistudio_fds_mod_delay:         .res 1
 famistudio_fds_mod_delay_counter: .res 1
 famistudio_fds_override_flags:    .res 1 ; Bit 7 = mod speed overriden, bit 6 mod depth overriden
 famistudio_fds_wave_index:        .res 1
+famistudio_fds_chan_vol:          .res 1 ; DEViLBOX: Furnace FDS channel volume 0-32 (opcode $61)
 .if FAMISTUDIO_USE_FDS_AUTOMOD
 famistudio_fds_automod_numer:     .res 1 ; 0 = auto-mod off.
 famistudio_fds_automod_denom:     .res 1
@@ -1756,6 +1757,9 @@ famistudio_music_play:
     sta famistudio_fds_mod_delay_counter
     sta famistudio_fds_override_flags
     sta famistudio_fds_wave_index
+    lda #32
+    sta famistudio_fds_chan_vol
+    lda #0
     .if FAMISTUDIO_USE_FDS_AUTOMOD    
         sta famistudio_fds_automod_numer
         sta famistudio_fds_automod_denom
@@ -2457,19 +2461,64 @@ famistudio_update_fds_channel_sound:
         sta FAMISTUDIO_FDS_SWEEP_ENV
 
 @compute_volume:
+    ; DEViLBOX: the FDS volume envelope holds the raw 0-32 gain (Furnace fds.cpp outVol, odd values included). At full
+    ; channel volume it goes to $4080 as is; below that the stock 4-bit table scales env/2 and the result is doubled.
     .if FAMISTUDIO_USE_VOLUME_TRACK
-        lda famistudio_chn_volume_track+FAMISTUDIO_FDS_CH0_IDX 
+        lda famistudio_chn_volume_track+FAMISTUDIO_FDS_CH0_IDX
         .if FAMISTUDIO_USE_VOLUME_SLIDES
             ; During a slide, the lower 4 bits are fraction.
             and #$f0
-        .endif        
-        ora famistudio_env_value+FAMISTUDIO_FDS_CH0_ENVS+FAMISTUDIO_ENV_VOLUME_OFF
+        .endif
+        cmp #$f0
+        bne @scaled_volume
+        lda famistudio_env_value+FAMISTUDIO_FDS_CH0_ENVS+FAMISTUDIO_ENV_VOLUME_OFF
+        jmp @chan_scale
+    @scaled_volume:
+        sta famistudio_r1
+        lda famistudio_env_value+FAMISTUDIO_FDS_CH0_ENVS+FAMISTUDIO_ENV_VOLUME_OFF
+        lsr
+        cmp #16
+        bcc @env_half_ok
+        lda #15 ; env 32 -> 15
+    @env_half_ok:
+        ora famistudio_r1
         tax
-        lda famistudio_volume_table, x 
+        lda famistudio_volume_table, x
+        asl
     .else
         lda famistudio_env_value+FAMISTUDIO_FDS_CH0_ENVS+FAMISTUDIO_ENV_VOLUME_OFF
     .endif
-    asl ; FDS volume is 6-bits, but clamped to 32. Just double it.
+
+@chan_scale:
+    ; DEViLBOX: Furnace fds.cpp outVol = VOL_SCALE_LINEAR(chan vol 0-32, macro 0-32, 32) = floor(C * G / 32); C from opcode $61.
+    ldx famistudio_fds_chan_vol
+    cpx #32
+    bcs @set_volume
+    sta famistudio_r0
+    stx famistudio_r1
+    lda #0
+    ldx #8
+    lsr famistudio_r1
+@chan_mul:
+    bcc @chan_mul_skip
+    clc
+    adc famistudio_r0
+@chan_mul_skip:
+    ror a
+    ror famistudio_r1
+    dex
+    bne @chan_mul
+    asl ; product (A:r1) >> 5, result <= 31
+    asl
+    asl
+    sta famistudio_r0
+    lda famistudio_r1
+    lsr
+    lsr
+    lsr
+    lsr
+    lsr
+    ora famistudio_r0
 
 @set_volume:
     ora #$80
@@ -6387,6 +6436,14 @@ famistudio_advance_channel:
 @nes_hw_done:
     jmp @read_byte
 
+.if FAMISTUDIO_EXP_FDS
+@opcode_fds_chan_vol: ; DEViLBOX: Furnace FDS channel volume (raw 0-32), scaled into the envelope in @compute_volume
+    lda (@channel_data_ptr),y
+    iny
+    sta famistudio_fds_chan_vol
+    jmp @read_byte
+.endif
+
 @opcode_nes_sweep: ; DEViLBOX: Furnace 13xy/14xy on pulse (byte = $4001/$4005 value), 19xx on triangle (byte = $4008 linearCount)
     lda (@channel_data_ptr),y
     iny
@@ -6563,6 +6620,11 @@ famistudio_advance_channel:
 .endif
     .byte <@opcode_nes_hw                       ; $5f DEViLBOX
     .byte <@opcode_nes_sweep                    ; $60 DEViLBOX
+.if FAMISTUDIO_EXP_FDS
+    .byte <@opcode_fds_chan_vol                 ; $61 DEViLBOX
+.else
+    .byte <@opcode_invalid                      ; $61
+.endif
 
 @famistudio_opcode_jmp_hi:
     .byte >@opcode_extended_note                ; $40
@@ -6697,6 +6759,11 @@ famistudio_advance_channel:
 .endif
     .byte >@opcode_nes_hw                       ; $5f DEViLBOX
     .byte >@opcode_nes_sweep                    ; $60 DEViLBOX
+.if FAMISTUDIO_EXP_FDS
+    .byte >@opcode_fds_chan_vol                 ; $61 DEViLBOX
+.else
+    .byte >@opcode_invalid                      ; $61
+.endif
 
 ;======================================================================================================================
 ; FAMISTUDIO_SAMPLE_STOP (internal)

@@ -442,10 +442,12 @@ describe('furnaceToFamistudio', () => {
     expect(loopPeriodicTail([1, 2, 3, 4, 5, 6]).loop).toBe(-1); // no repeat: unchanged
     expect(loopPeriodicTail([1, 0, 1, 0, 1, 0]).loop).toBe(-1); // drifting cycle (sum != 0): unchanged
   });
-  it('fits infinity.fur in the 16 KiB music area without dropping cuts or held slides', async () => {
+  it('fits infinity.fur (NES + FDS) in the player-fds music area without dropping cuts or held slides', async () => {
     const buf = readFileSync(path.join(ROOT, 'public/data/songs/furnace/nes/infinity.fur'));
     const song = furnaceToFamistudio(await parseFurnaceSong(buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength) as ArrayBuffer));
-    expect(song.music.length).toBeLessThanOrEqual(META.musicCap);
+    const fds = JSON.parse(readFileSync(path.join(ROOT, 'public/nes/famistudio/player-fds.json'), 'utf8')) as FamistudioMeta;
+    expect(song.dpcm.length).toBe(0); // no DPCM: the music may use the DPCM area too
+    expect(song.music.length).toBeLessThanOrEqual(fds.musicCap);
     expect(song.lossy.some((l) => l.includes('dropped to fit'))).toBe(false);
   });
   it('maps 00 arpeggio to an arp envelope override and stops it with 0x4c', () => {

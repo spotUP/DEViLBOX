@@ -296,7 +296,7 @@ function chipLockstep<T extends object>(names: string[], fields: ReadonlyArray<k
       const a = ref[t][c], b = got[t + lag]?.[c] ?? null;
       if (!a && !b) continue;
       const field = !a || !b ? 'sounding' : fields.find((k) => a[k] !== b[k]);
-      if (field) { v.bad++; v.first ??= { frame: t, field, expected: f(a), got: f(b), row: rowOf(t) }; }
+      if (field) { v.bad++; (v.byField ??= {})[field] = (v.byField[field] ?? 0) + 1; v.first ??= { frame: t, field, expected: f(a), got: f(b), row: rowOf(t) }; }
     }
     return v;
   });
