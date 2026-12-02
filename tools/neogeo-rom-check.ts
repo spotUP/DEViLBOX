@@ -247,6 +247,13 @@ for (const song of SONGS) {
       const bins = [0.03, 0.06, 0.1, 0.15, 0.3, 1, 1e9], h: Record<string, number> = {};
       for (const { w, d } of missD) { const k = d === undefined ? 'none' : `${d < 0 ? '-' : '+'}${bins.find((x) => Math.abs(d) < x)}`; h[`${w.ch} ${k}`] = (h[`${w.ch} ${k}`] ?? 0) + 1; console.log(`  MISS ${w.t.toFixed(3)} ${w.ch} nearest ${d === undefined ? 'none' : `${(d * 1000).toFixed(0)} ms`}`); }
       console.log('  miss histogram (channel, sign, |delta| < s):', JSON.stringify(h));
+      // onset timing of matched key-ons, MAME - Furnace in ms: mean, worst |d|, spread (sd), and drift (last-second mean - first-second mean)
+      const ms = (l: (readonly [Start, Start | undefined])[]) => { const d = l.map(([w, g]) => (g!.t - w.t) * 1000); if (!d.length) return 'none';
+        const m = d.reduce((a, b) => a + b, 0) / d.length, sd = Math.sqrt(d.reduce((a, b) => a + (b - m) ** 2, 0) / d.length);
+        const tm = (lo: number, hi: number) => { const x = l.filter(([w]) => w.t >= lo && w.t < hi).map(([w, g]) => (g!.t - w.t) * 1000); return x.length ? x.reduce((a, b) => a + b, 0) / x.length : NaN; };
+        return `n ${d.length} mean ${m.toFixed(2)} worst ${Math.max(...d.map(Math.abs)).toFixed(2)} sd ${sd.toFixed(2)} drift ${(tm(end - 3, end) - tm(0, 3)).toFixed(2)}`; };
+      console.log(`  TIMING all ${ms(hit)}`);
+      for (const c of [...new Set(hit.map(([w]) => w.ch))].sort()) console.log(`  TIMING ${c} ${ms(hit.filter(([w]) => w.ch === c))}`);
     }
     const vs = volScore(levels(vgm.w, wantT0), levels(tap.w, gotT0), Math.min(SECONDS - 2, vgm.end - wantT0));
     if (detail) for (const m of vs.miss) console.log(`  VOLMISS ${m}`);
