@@ -1008,6 +1008,10 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
     // Furnace 0.6.8.3 genesis.cpp: 17xx sets dacMode; a non-sample note keeps it (compat DAC) unless the last DAC note was a sample instrument.
     // Channel state, not chunk state: a 17 01 in one order still holds in the next.
     let lastIns = -1; // voice the driver holds at a chunk end (curIns of the chunk before)
+    // FM voice item the last E1 loaded. A chunk head skips E1 when it would load the same one: E1 rewrites ~30 YM registers (~0.9 ms of
+    // the tick per channel), so an order boundary that restated every voice put the last channels' key-ons 4-6 ms after the tick
+    // (Fancy_Promenard 3.86 s PSG2 +4.1 ms); Furnace writes nothing there.
+    let drvVoice = -1;
     let dacMode = false, furnaceDac = false, sOff = 0; // sOff: 90xx-92xx offset bytes (playback.cpp chan.sampleOff, kept across rows)
     for (const [ci, c] of (lc ? [...chunks, lc] : chunks).entries()) {
       const wrapPass = ci === chunks.length;
@@ -1041,8 +1045,10 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
         mtabOn = r.mtab >= 0;
         // EA on a dummy id sets the noise mode: an OP2-OP4 track leaves the LFO to OP1's channel 2 track.
         const lfo = songLfo && kind === 'fm' && op <= 1 ? [0xea, lfoOf(ins)] : [];
-        if (chunkStart && arpHold !== undefined) return [0xe1, vIns, ...lfo, ...peg, 0xeb, 0, 0xe4, arpHold & 0xff, ...kvsCmd(outV, true)];
-        return [0xe1, vIns, ...lfo, ...peg, 0xeb, r.mtab + 1, ...tr, ...kvsCmd(outV, true)];
+        const e1 = chunkStart && kind === 'fm' && vIns === drvVoice ? [] : [0xe1, vIns];
+        if (kind === 'fm') drvVoice = vIns;
+        if (chunkStart && arpHold !== undefined) return [...e1, ...lfo, ...peg, 0xeb, 0, 0xe4, arpHold & 0xff, ...kvsCmd(outV, true)];
+        return [...e1, ...lfo, ...peg, 0xeb, r.mtab + 1, ...tr, ...kvsCmd(outV, true)];
       };
       // FM6 with a sample instrument plays PCM (genesis.cpp: dacMode from the instrument type at each note-on); E1 would leave PCM mode.
       const isDac = (n: number) => kind === 'fm' && fm6 && m.instruments[n]?.type === 4;
@@ -1226,7 +1232,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
         // shortcut: a 90xx without a sample note (Furnace jumps the playing sample and the next note keeps setPos) is dropped; upgrade with a header at the jump.
         if (rowOff >= 0 && !dac) lossy.add('90xx-92xx sample offset without a sample note (ignored)');
         if (pcmOn && !isNote && cell && cell.volume >= 0 && isDac(ins) && !m.compatFlags.noOPN2Vol) lossy.add('FM6 DAC volume change mid-note (driver 2 dB step only)');
-        if (dac && isNote) { curIns = compatDac ? -1 : ins; pcmOn = true; if (dacHdr !== curPcm) { curPcm = dacHdr; cmds.unshift(0xf0, dacHdr); } }
+        if (dac && isNote) { curIns = compatDac ? -1 : ins; drvVoice = -1; pcmOn = true; if (dacHdr !== curPcm) { curPcm = dacHdr; cmds.unshift(0xf0, dacHdr); } }
         else if (isNote) { pcmOn = false; curPcm = -1; }
         if (!isNote && sounding) {
           if (pChanged || (vChanged && rOn !== (vDepth > 0 && (prate !== 0 || poff !== 0)))) setRamp(tick + delay, poff);

@@ -363,7 +363,7 @@ describe('furnaceToMds', () => {
   it('Solar_Man FM4: a chunk head after a finished one-shot arp holds the last step (EB 00 E4 00) instead of restarting the table (34.3 s, Phase 2u)', async () => {
     // Instrument 21 arp 12,0 one-shot. The head restated EB 18, the driver stepped the table on the key-off rest and played +12 for a frame.
     const hex = Buffer.from((await convert('Solar_Man.fur')).seq).toString('hex');
-    expect(hex.split('e116e800eb00e400e207').length - 1).toBe(2); // 0 before the fix; heads where the arp still runs keep EB 18
+    expect(hex.split('e800eb00e400e207').length - 1).toBe(2); // 0 before the fix (E1 16 is skipped: the voice is already loaded); heads where the arp still runs keep EB 18
   });
   it('golden_shit: FM voice operators keep Furnace register order (+0,+4,+8,+C), as Furnace genesis.cpp and MDSDRV write them', async () => {
     // FM2 voice, from Furnace's own VGM: DT/MUL 02 04 05 02, KS/AR 1b 1a 8d 18 (the [0,2,1,3] remap wrote 02 05 04 02 / 1b 8d 1a 18).
