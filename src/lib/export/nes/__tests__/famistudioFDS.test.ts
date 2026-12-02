@@ -32,6 +32,8 @@ describe('FamiStudio export: FDS (infinity.fur, NES + FDS)', () => {
     const mu = song.music;
     expect([song.chip, famistudioPlayerName(song)]).toEqual(['fds', 'player-fds']);
     expect(song.lossy.some((l) => l.startsWith('FDS tuning'))).toBe(false); // buildFamistudioRom retunes the FDS table
+    // Endless wave synths (Lead / Lead 3) bake the instrument's longest note, not a 32-wave cap held from frame 1518 on.
+    expect(song.lossy.some((l) => l.includes('32 waves'))).toBe(false);
     const headerLen = 1 + 2 + 2 + 2 + 6 * 2 + 4; // 6 channels: 2A03 + FDS
     const base = r16(mu, 1) - headerLen;
     const expAt = r16(mu, 3) - base;

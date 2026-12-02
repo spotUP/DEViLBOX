@@ -85,8 +85,6 @@ const NOTE_OFFSET = -1;
  *  = 258 = A-2; f = 1789773 * period / 65536 / 64). The driver indexes both tables with the same note byte, so an FDS note
  *  is the pulse note + 24. Measured on infinity.fur: Furnace FDS period 1034 against ROM 265 before the shift. */
 const FDS_NOTE_SHIFT = 24;
-/** Waves baked per FDS wave-synth instrument whose morph runs past 64 waves (64 bytes each count against the music cap). */
-const FDS_SYNTH_WAVES = 32;
 /** Last FDS table index whose period fits the 12-bit $4082/$4083 register (index 93 = 3893, 94 = 4125 wraps). */
 const FDS_TOP_NOTE = 93;
 /** Furnace vibrato offset in 1/128 semitone at sine position `phase` for depth y: vibTable = (short)(127 sin) truncates;
@@ -1904,6 +1902,22 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     streams.push(out); fixups.push(fx); envFixups.push(efx); channelsWithNotes.push(hasNotes); firstNotes.push(first); firstNoteFrames.push(firstFrame);
   }
 
+  // Longest FDS note per instrument in frames (note to the next non-03 note or note off, the last to the song end): the
+  // frames a non-global wave synth must be baked for (it restarts on every note).
+  const fdsNoteLen = new Map<number, number>();
+  if (fds) {
+    let ins = -1, at = -1, atIns = -1;
+    const close = (f: number): void => { if (at >= 0) fdsNoteLen.set(atIns, Math.max(fdsNoteLen.get(atIns) ?? 0, f - at)); at = -1; };
+    for (let o = 0; o < endOrder; o++) for (let r = 0; r < orderLen[o]; r++) {
+      const c = cellAt(5, o, r);
+      if (!c) continue;
+      if (c.instrument >= 0) ins = c.instrument;
+      const v = convertFurnaceNoteValue(c);
+      if (v === 253 || (v >= 0 && v < 253 && !c.effects.some((e) => e.type === 0x03))) { close(rowFrame[o][r]); if (v !== 253) { at = rowFrame[o][r]; atIns = ins; } }
+    }
+    close(Math.ceil(songEndT));
+  }
+
   // Instrument envelopes.
   const insEnvs: number[][] = [];
   // 5B expansion records (famistudio_ca65.s famistudio_set_s5b_instrument): vol, arp, pitch, mixer, noise envelope pointers,
@@ -1987,17 +2001,18 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
       // waveSynth.cpp (fds.cpp ws.tick): the wave synth rewrites the wave every frame; bake each note's frames into the wave envelope (<= 64 waves, clampEnv).
       if (ws?.enabled) {
         const wm = wmac ? macroFrames(wmac, 'duty', lossy, undefined, macroRate, m.version, ph) : undefined;
-        const sim = ws.global ? undefined : fdsWaveSynthFrames(ws, waveBytes, wm);
+        const need = Math.max(1, fdsNoteLen.get(fi) ?? 0);
+        const sim = ws.global ? undefined : fdsWaveSynthFrames(ws, waveBytes, wm, Math.max(1024, need));
         let uniq = sim ? [...new Set(sim.frames.map((w) => w.join()))] : [];
-        // A non-global synth restarts on every note (ws.init): an endless or over-64-wave morph bakes its first
-        // FDS_SYNTH_WAVES waves and holds the last (infinity_lp0 Lead / Lead 3: effect 2 add, 585 waves before repeating).
-        // shortcut: notes longer than the baked prefix hold one wave; upgrade to per-note-length baking if a song needs it.
+        // A non-global synth restarts on every note (ws.init): an endless or over-64-wave morph bakes the frames of the
+        // instrument's longest FDS note (fdsNoteLen) and holds the last (infinity Lead / Lead 3: effect 2 add, 585 waves
+        // before repeating); the wave envelope indexes at most 64 waves, so past that the wave holds (lossy).
         if (sim && (sim.loop === undefined || uniq.length > 64)) {
           let k = 0;
           const keep = new Set<string>();
-          while (k < sim.frames.length && (keep.size < FDS_SYNTH_WAVES || keep.has(sim.frames[k].join()))) keep.add(sim.frames[k++].join());
+          while (k < Math.min(need, sim.frames.length) && (keep.size < 64 || keep.has(sim.frames[k].join()))) keep.add(sim.frames[k++].join());
+          if (k < need) lossy.add(`FDS wave synth over 64 waves within a note (64 waves baked, then held)`);
           sim.frames = sim.frames.slice(0, k); sim.loop = k - 1; uniq = [...keep];
-          lossy.add(`FDS wave synth over 64 waves or endless (first ${FDS_SYNTH_WAVES} waves baked, then held)`);
         }
         // shortcut: one synth tick per frame (macroRate 1, tickMult 1); other tick rates stay lossy until a song needs them.
         if (!sim || sim.loop === undefined || macroRate !== 1 || (wm?.release ?? -1) >= 0) lossy.add('FDS wave synth (global or tick rate other than 1: macro waves only)');
