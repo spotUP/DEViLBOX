@@ -472,12 +472,24 @@ export async function parsePumaTrackerFile(
   }
 
   // ── Build TrackerSong patterns ────────────────────────────────────────────
-  // Each order entry becomes one DEViLBOX pattern with 32 rows × 4 channels.
-  // Per-channel pattern index + transpose comes from the order entry.
+  // One DEViLBOX pattern (32 rows × 4 channels) per distinct order entry: entries that play the same tracks with the same
+  // transposes and speed share one grid pattern, like digmug.c's dm_grid (equal content -> one pattern), so an edit reaches
+  // every position that plays it and playTranspose(pattern) stays exact. patternOrder[p] = the first order entry of pattern p.
 
   const PANNING = [-50, 50, 50, -50] as const;  // LRRL (Amiga 4-channel default)
 
-  const patterns: Pattern[] = orders.map((order, ordIdx) => {
+  const patternOrder: number[] = [];
+  const songPositions: number[] = [];
+  const patternByKey = new Map<string, number>();
+  orders.forEach((order, ordIdx) => {
+    const key = order.channels.map((c) => `${c.pattern},${c.instrTranspose},${c.noteTranspose}`).join(';') + `;${order.speed}`;
+    let p = patternByKey.get(key);
+    if (p === undefined) { p = patternOrder.push(ordIdx) - 1; patternByKey.set(key, p); }
+    songPositions.push(p);
+  });
+
+  const patterns: Pattern[] = patternOrder.map((ordIdx, patIdx) => {
+    const order = orders[ordIdx];
     const channels: ChannelData[] = Array.from({ length: 4 }, (_, ch) => {
       const chnInfo = order.channels[ch];
       const rawPatt = chnInfo.pattern < patternData.length ? patternData[chnInfo.pattern] : null;
@@ -585,8 +597,8 @@ export async function parsePumaTrackerFile(
     });
 
     return {
-      id:       `pattern-${ordIdx}`,
-      name:     `Pattern ${ordIdx}`,
+      id:       `pattern-${patIdx}`,
+      name:     `Pattern ${patIdx}`,
       length:   NUM_ROWS,
       channels,
       importMetadata: {
@@ -633,14 +645,14 @@ export async function parsePumaTrackerFile(
   }
 
   // ── Song structure ────────────────────────────────────────────────────────
-  // One DEViLBOX pattern per order entry → order is simply [0, 1, ..., numOrders-1].
+  // songPositions (built above) maps each order entry to its shared grid pattern.
 
-  const songPositions = patterns.map((_, i) => i);
+  if (songPositions.length === 0) songPositions.push(0);
   const name          = songName.trim() || filename.replace(/\.[^/.]+$/, '');
 
   // Build trackMap: trackerPatternIdx → [ch0 filePatIdx, ch1 filePatIdx, ...]
-  const trackMap: number[][] = orders.map(order =>
-    order.channels.map(ch => ch.pattern < numPatterns ? ch.pattern : -1),
+  const trackMap: number[][] = patternOrder.map(ordIdx =>
+    orders[ordIdx].channels.map(ch => ch.pattern < numPatterns ? ch.pattern : -1),
   );
 
   // Per-byte carrier rows: a PumaTracker pattern is an RLE command stream of
@@ -675,7 +687,7 @@ export async function parsePumaTrackerFile(
     blockRows,
     // The order's note transpose in semitones (noteTranspose is stored doubled); never applied to the grid.
     playTranspose: (pattern: number, _row: number, channel: number): number =>
-      Math.trunc((orders[pattern]?.channels[channel]?.noteTranspose ?? 0) / 2),
+      Math.trunc((orders[patternOrder[pattern]]?.channels[channel]?.noteTranspose ?? 0) / 2),
   };
 
   return {

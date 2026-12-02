@@ -3,8 +3,9 @@
  * adds a note transpose to its pattern; the layout's playTranspose reports it and the cell keeps 12 + noteX2 / 2.
  */
 import { describe, it, expect } from 'vitest';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import { parsePumaTrackerFile } from '../PumaTrackerParser';
+import { exportPumaTrackerFile } from '@/lib/export/PumaTrackerExporter';
 
 function ab(f: string): ArrayBuffer { const b = readFileSync(f); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer; }
 
@@ -31,4 +32,27 @@ describe('PumaTracker grid shows the typed note, not the transposed pitch', () =
     }));
     expect(transposed, 'fixture must carry a non-zero note transpose on a note').toBeGreaterThan(0);
   });
+
+  it(`${F}: order entries that play the same tracks with the same transposes share one grid pattern`, async () => {
+    const song = await parsePumaTrackerFile(ab(F), F);
+    const raw = new Uint8Array(ab(F));
+    const entry = (ord: number) => raw.slice(80 + ord * 14, 80 + ord * 14 + 13).join(',');
+    expect(song.patterns.length, 'fixture must repeat an order entry').toBeLessThan(song.songPositions.length);
+    const byPattern = new Map<number, string>();
+    song.songPositions.forEach((p, ord) => {
+      const at = byPattern.get(p);
+      if (at === undefined) byPattern.set(p, entry(ord));
+      else expect(entry(ord), `order ${ord} shares pattern ${p}`).toBe(at);
+    });
+    expect(new Set(byPattern.values()).size, 'equal entries map to one pattern').toBe(byPattern.size);
+  });
+
+  const DIR = 'public/data/songs/pumatracker';
+  for (const name of readdirSync(DIR).filter((n) => n.endsWith('.puma'))) {
+    it(`${name}: unedited load-export is byte-exact`, async () => {
+      const buf = ab(`${DIR}/${name}`);
+      const song = await parsePumaTrackerFile(buf, name);
+      expect(Buffer.from(exportPumaTrackerFile(song)).equals(Buffer.from(new Uint8Array(buf)))).toBe(true);
+    });
+  }
 });

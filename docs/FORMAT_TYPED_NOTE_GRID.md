@@ -33,9 +33,11 @@ Formats found with this bug on 2026-12-01 (all fixed to the typed note):
 | PreTracker | position transpose | typed note |
 | PumaTracker | position noteTranspose | typed note |
 
-Known gaps (2026-12-02): PreTracker and PumaTracker still build one grid pattern per position (shared tracks not
-merged); the PumaTracker rebuild fallback writes noteTranspose 0; the PumaTracker instrument transpose stays in the
-instrument column.
+Known gaps (2026-12-02): PreTracker still builds one grid pattern per position (shared tracks not merged).
+PumaTracker shares one grid pattern between order entries with equal bytes (same tracks, transposes and speed, the
+digmug.c dm_grid rule); entries that play the same tracks under different transposes still get their own pattern,
+because `playTranspose(pattern, row, channel)` cannot tell positions apart. The PumaTracker instrument transpose stays
+in the instrument column.
 
 Symptoms of the mistake:
 - The grid shows a different note from the native editor for the same file.

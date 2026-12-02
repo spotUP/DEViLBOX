@@ -20,8 +20,8 @@
  *   param(u8): effect parameter
  *
  * Note reverse mapping:
- *   Parser: cell.note = 12 + (noteX2 + noteTranspose) / 2
- *   Encoder: noteX2 = (cell.note - 12) * 2  (we export with noteTranspose=0)
+ *   Parser: cell.note = 12 + noteX2 / 2 (the typed note; the order's noteTranspose is play-time, layout.playTranspose)
+ *   Encoder: noteX2 = (cell.note - 12) * 2, noteTranspose written back from layout.playTranspose
  */
 
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
@@ -46,8 +46,7 @@ function encodeCell(cell: TrackerCell): RawRow {
   const row: RawRow = { noteX2: 0, instrEffect: 0, param: 0 };
 
   // Note: reverse of parser's mapping
-  // Parser: cell.note = 12 + (noteX2 + noteTranspose) / 2
-  // Since we export with noteTranspose=0: noteX2 = (cell.note - 12) * 2
+  // Parser: cell.note = 12 + noteX2 / 2 (typed note) -> noteX2 = (cell.note - 12) * 2
   const note = cell.note ?? 0;
   if (note > 0) {
     row.noteX2 = Math.max(0, (note - 12) * 2);
@@ -236,13 +235,15 @@ function editRow(stored: readonly [number, number, number], { cell, it }: PumaEd
   return [nx, ie, param];
 }
 
-function patchPumaNotes(source: ArrayBuffer, layout: UADEVariablePatternLayout, patterns: readonly Pattern[]): Uint8Array | null {
+function patchPumaNotes(source: ArrayBuffer, layout: UADEVariablePatternLayout, patterns: readonly Pattern[], songPositions: readonly number[]): Uint8Array | null {
   const buf = new Uint8Array(source).slice();
   const edits = new Map<number, Map<number, PumaEdit>>(); // file pattern -> row -> edited cell
   for (const { pattern, row, channel, cell } of editedCells(patterns)) {
     const fp = layout.trackMap[pattern]?.[channel];
-    if (fp == null || fp < 0) continue;
-    const o = HEADER_SIZE + pattern * ORDER_ENTRY_SIZE + channel * 3;
+    // The parser shares one grid pattern between order entries with equal bytes; its first position is one of them.
+    const ord = songPositions.indexOf(pattern);
+    if (fp == null || fp < 0 || ord < 0) continue;
+    const o = HEADER_SIZE + ord * ORDER_ENTRY_SIZE + channel * 3;
     let rows = edits.get(fp);
     if (!rows) edits.set(fp, (rows = new Map()));
     rows.set(row, { cell, it: (buf[o + 1] << 24) >> 24 });
@@ -296,7 +297,7 @@ export function exportPumaTrackerFile(song: TrackerSong): Uint8Array {
   // its slot needs the pointers moved, which the rebuild below does.
   const layout = song.uadeVariableLayout;
   if (originalData && layout?.formatId === 'pumaTracker') {
-    const patched = patchPumaNotes(originalData, layout, song.patterns);
+    const patched = patchPumaNotes(originalData, layout, song.patterns, song.songPositions);
     if (patched) return patched;
   }
   const { instrData, sampleEntries, numInstruments } = originalData
@@ -323,6 +324,7 @@ export function exportPumaTrackerFile(song: TrackerSong): Uint8Array {
   // Order list entries
   const orderEntries: Array<{
     patternIndices: number[];
+    noteTransposes: number[];
     speed: number;
   }> = [];
 
@@ -370,7 +372,9 @@ export function exportPumaTrackerFile(song: TrackerSong): Uint8Array {
       patternIndices.push(rawIdx);
     }
 
-    orderEntries.push({ patternIndices, speed });
+    // Keep the loaded order note transposes (stored doubled); 0 for a song with no loaded layout.
+    const noteTransposes = [0, 1, 2, 3].map((ch) => ((song.uadeVariableLayout?.playTranspose?.(patIdx, 0, ch) ?? 0) * 2) & 0xFF);
+    orderEntries.push({ patternIndices, noteTransposes, speed });
   }
 
   const numPatterns = rawPatterns.length;
@@ -444,7 +448,7 @@ export function exportPumaTrackerFile(song: TrackerSong): Uint8Array {
     for (let ch = 0; ch < 4; ch++) {
       buf[pos++] = entry.patternIndices[ch]; // pattern index
       buf[pos++] = 0; // instrTranspose = 0 (already applied in cell data)
-      buf[pos++] = 0; // noteTranspose = 0 (already applied in note encoding)
+      buf[pos++] = entry.noteTransposes[ch]; // the cells hold the typed note; the loaded transpose stays in the order
     }
     buf[pos++] = entry.speed;
     buf[pos++] = 0; // zero padding
