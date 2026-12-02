@@ -27,6 +27,7 @@ import type { UADEChipRamInfo } from '@/types/instrument';
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { createSamplerInstrument } from './AmigaUtils';
 import { pumaTrackerEncoder } from '@/engine/uade/encoders/PumaTrackerEncoder';
+import { pumaNoteToGrid } from './pumaTrackerTrack';
 
 // ── Binary helpers ────────────────────────────────────────────────────────────
 
@@ -342,9 +343,9 @@ export async function parsePumaTrackerFile(
       if (noteX2 & 1) throw new Error(`PumaTracker: odd note byte at pattern ${p}`);
       if (!runLen || runLen > NUM_ROWS - row) throw new Error(`PumaTracker: bad runLen ${runLen} at pattern ${p} row ${row}`);
 
-      for (let r = 0; r < runLen; r++) {
-        rows[row + r] = { noteX2, instrEffect, param };
-      }
+      // The player reads an entry at its first row and holds it for runLen rows (pumatracker.c read_track_entry): the
+      // rows after the first hold nothing of their own, so they stay empty (pumaTrackerTrack.ts).
+      rows[row] = { noteX2, instrEffect, param };
       row += runLen;
     }
 
@@ -494,9 +495,6 @@ export async function parsePumaTrackerFile(
       const chnInfo = order.channels[ch];
       const rawPatt = chnInfo.pattern < patternData.length ? patternData[chnInfo.pattern] : null;
 
-      // Auto-portamento state: persists across rows without an explicit porta command
-      let autoPorta: 0 | 1 | 2 = 0;  // 0=none, 1=portaDown, 2=portaUp
-
       const rows: TrackerCell[] = Array.from({ length: NUM_ROWS }, (_, row): TrackerCell => {
         const cell: TrackerCell = {
           note: 0, instrument: 0, volume: 0,
@@ -514,67 +512,26 @@ export async function parsePumaTrackerFile(
         const p = rawPatt[row];
 
         // ── Note conversion ──────────────────────────────────────────────
-        // The grid shows the typed note: devilboxNote = 12 + noteX2 / 2 (noteX2 even, non-zero when a note is present).
-        // The order's noteTranspose (half-steps x2) is added by the player; the layout's playTranspose reports it.
-        if (p.noteX2) {
-          cell.note = Math.max(1, 12 + Math.trunc(p.noteX2 / 2));
-        }
+        // The typed note: the period the player's table holds at byte offset noteX2 (pumaTrackerTrack.ts), named like every
+        // Amiga period cell. The order's noteTranspose is added by the player; the layout's playTranspose reports it.
+        cell.note = pumaNoteToGrid(p.noteX2);
 
         // ── Instrument ──────────────────────────────────────────────────
         // The typed instrument (bits 4-0 of instrEffect); the order's instrTranspose is added by the player and reported by
         // the layout's playInstrumentTranspose, never baked in the cell.
         cell.instrument = p.instrEffect & 0x1F;
 
-        // ── Effects ─────────────────────────────────────────────────────
-        // bits 7-5 of instrEffect: 0=none, 1=volume, 2=portaDown, 3=portaUp
+        // ── Effect ──────────────────────────────────────────────────────
+        // bits 7-5 of instrEffect (pumatracker.c read_track_entry): 2 = porta down, 3 = porta up (param 0 = none), any
+        // other non-zero type sets the note volume. The player holds it for the entry's rows; the grid shows it on the
+        // entry's row only, like the note (no invented follow-on porta on the rows after it).
         const effType = (p.instrEffect >> 5) & 0x07;
         const param   = p.param;
-
-        let hasExplicitPorta = false;
-
-        switch (effType) {
-          case 1:  // Set volume → MOD/XM effect 0x0C (Cxx)
-            cell.effTyp = 0x0C;
-            cell.eff    = Math.min(param, 64);
-            autoPorta = 0;
-            break;
-          case 2:  // Portamento down → MOD/XM effect 0x02 (2xx)
-            if (param > 0) {
-              cell.effTyp = 0x02;
-              cell.eff    = param;
-              autoPorta   = 1;
-              hasExplicitPorta = true;
-            } else {
-              autoPorta = 0;
-            }
-            break;
-          case 3:  // Portamento up → MOD/XM effect 0x01 (1xx)
-            if (param > 0) {
-              cell.effTyp = 0x01;
-              cell.eff    = param;
-              autoPorta   = 2;
-              hasExplicitPorta = true;
-            } else {
-              autoPorta = 0;
-            }
-            break;
-          default:
-            break;
-        }
-
-        // Auto-portamento: if porta was active and this row has no explicit porta
-        // and no note (note arrival clears auto-porta), continue it in effect col 2.
-        if (!hasExplicitPorta) {
-          if (p.noteX2) {
-            // New note clears auto-portamento
-            autoPorta = 0;
-          } else if (autoPorta === 1) {
-            cell.effTyp2 = 0x02;
-            cell.eff2    = 0;   // Continue with zero param (sustain)
-          } else if (autoPorta === 2) {
-            cell.effTyp2 = 0x01;
-            cell.eff2    = 0;
-          }
+        if (effType === 2 || effType === 3) {
+          if (param > 0) { cell.effTyp = effType === 2 ? 0x02 : 0x01; cell.eff = param; }
+        } else if (effType !== 0) {
+          cell.effTyp = 0x0C;
+          cell.eff    = Math.min(param, 64);
         }
 
         return cell;

@@ -20,12 +20,14 @@
  *   param(u8): effect parameter
  *
  * Note reverse mapping:
- *   Parser: cell.note = 12 + noteX2 / 2 (the typed note; the order's noteTranspose is play-time, layout.playTranspose)
- *   Encoder: noteX2 = (cell.note - 12) * 2, noteTranspose written back from layout.playTranspose
+ *   Parser: cell.note = pumaNoteToGrid(noteX2), the period of the player's table (the order's noteTranspose is play-time,
+ *   layout.playTranspose). Encoder: noteX2 = pumaGridToNote(cell.note), noteTranspose written back from layout.playTranspose.
+ *   An entry shows on its first row only; pumaEncodeTrack turns the rows back into entries (pumaTrackerTrack.ts).
  */
 
 import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { editedCells } from '@/lib/song/gridBaseline';
+import { pumaEncodeTrack, pumaGridToNote } from '@/lib/import/formats/pumaTrackerTrack';
 import type { Pattern } from '@/types';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { TrackerCell } from '@/types';
@@ -45,15 +47,8 @@ interface RawRow {
 function encodeCell(cell: TrackerCell): RawRow {
   const row: RawRow = { noteX2: 0, instrEffect: 0, param: 0 };
 
-  // Note: reverse of parser's mapping
-  // Parser: cell.note = 12 + noteX2 / 2 (typed note) -> noteX2 = (cell.note - 12) * 2
-  const note = cell.note ?? 0;
-  if (note > 0) {
-    row.noteX2 = Math.max(0, (note - 12) * 2);
-    // Must be even (and > 0 to signify a note)
-    if (row.noteX2 <= 0) row.noteX2 = 2; // clamp to minimum valid note
-    if (row.noteX2 > 254) row.noteX2 = 254; // max even byte
-  }
+  // A note the player's period table cannot play is written as no note.
+  row.noteX2 = pumaGridToNote(cell.note ?? 0) ?? 0;
 
   // Instrument: bits 4-0 (1-31), the typed instrument (the order instrTranspose is written separately)
   const instr = (cell.instrument ?? 0) & 0x1F;
@@ -88,33 +83,6 @@ function encodeCell(cell: TrackerCell): RawRow {
   row.param = param;
 
   return row;
-}
-
-function rowsEqual(a: RawRow, b: RawRow): boolean {
-  return a.noteX2 === b.noteX2 && a.instrEffect === b.instrEffect && a.param === b.param;
-}
-
-/**
- * RLE-encode a single-channel pattern (32 rows) to a byte sequence.
- * Each RLE group: [noteX2, instrEffect, param, runLen]
- */
-function rleEncodePattern(rows: RawRow[]): Uint8Array {
-  const out: number[] = [];
-  let i = 0;
-
-  while (i < rows.length) {
-    const current = rows[i];
-    let runLen = 1;
-
-    while (i + runLen < rows.length && runLen < NUM_ROWS - i && rowsEqual(current, rows[i + runLen])) {
-      runLen++;
-    }
-
-    out.push(current.noteX2, current.instrEffect, current.param, runLen);
-    i += runLen;
-  }
-
-  return new Uint8Array(out);
 }
 
 // ── Extract original instrument + sample data from pumaTrackerFileData ──────
@@ -208,22 +176,22 @@ function extractOriginalData(originalData: ArrayBuffer): {
  * The module with each edited grid cell stored in its track's RLE entries, field by field against the stored bytes: the grid
  * note is the typed stored note (the order's note transpose stays in the order list), the grid instrument the typed stored one (the
  * order's instrument transpose stays in the order list), the effect a Cxx / 2xx / 1xx from the stored type + param. A field whose grid value already
- * equals what the stored bytes decode to is left as stored (so the parser's auto-portamento and the order-borne speed survive).
- * Shortcut: clearing an explicit portamento does not stop the parser's auto-portamento on the rows after it; upgrade by also
- * editing the following rows. Never null today; kept for the caller's fallback.
+ * equals what the stored bytes decode to is left as stored (so the order-borne speed survives). Never null today; kept for the
+ * caller's fallback.
  */
 interface PumaEdit { cell: TrackerCell }
 
 function editRow(stored: readonly [number, number, number], { cell }: PumaEdit): [number, number, number] {
   let [nx, ie, param] = stored;
   const note = cell.note ?? 0;
-  const nn = note < 1 || note > 96 ? 0 : 2 * (note - 12);
-  if (nn >= 0 && nn <= 0xFE && !(nn & 1)) nx = nn;
+  const nn = pumaGridToNote(note);
+  if (nn !== null) nx = nn;
   const g = cell.instrument ?? 0;
   const si = ie & 0x1F;
   if (g <= 31 && g !== si) ie = (ie & 0xE0) | g;
   const type = (ie >> 5) & 7;
-  const cur: [number, number] = type === 1 ? [0x0C, Math.min(param, 64)] : type === 2 && param ? [0x02, param] : type === 3 && param ? [0x01, param] : [0, 0];
+  // The parser's reading: 2 / 3 = porta down / up (param 0 = none), any other non-zero type = volume (Cxx).
+  const cur: [number, number] = type === 1 || type >= 4 ? [0x0C, Math.min(param, 64)] : type === 2 && param ? [0x02, param] : type === 3 && param ? [0x01, param] : [0, 0];
   const et = cell.effTyp ?? 0, ev = cell.eff ?? 0;
   if (et !== 0x0F && (et !== cur[0] || ev !== cur[1])) {
     const nt = et === 0x0C ? 1 : et === 0x02 ? 2 : et === 0x01 ? 3 : et === 0 ? 0 : -1;
@@ -243,8 +211,9 @@ function patchPumaNotes(source: ArrayBuffer, layout: UADEVariablePatternLayout, 
     if (!rows) edits.set(fp, (rows = new Map()));
     rows.set(row, { cell });
   }
-  // A group's run length is its duration (the player applies an effect once per group), so an edited row inside a group splits
-  // it into before / edited row / after groups whose run lengths sum to the original; a group with no edit is copied verbatim.
+  // A group's run length is its duration and the grid shows the group on its first row only. An edit of that row rewrites the
+  // group's bytes; an edit of a later row of the group starts a new group there (from empty bytes), cutting the group short, so
+  // the run lengths still sum to the original. A group with no edit is copied verbatim.
   // The patterns are stored back to back, so a split that grows the data moves everything after it and the header's absolute
   // sample offsets move with it.
   const chunks: Uint8Array[] = [];
@@ -257,16 +226,13 @@ function patchPumaNotes(source: ArrayBuffer, layout: UADEVariablePatternLayout, 
     const out: number[] = [];
     for (let i = addr, row = 0; i < addr + size; row += buf[i + 3], i += 4) {
       const len = buf[i + 3];
-      let start = 0;
-      for (let k = 0; k < len; k++) {
+      const starts = [0];
+      for (let k = 1; k < len; k++) if (rows.has(row + k)) starts.push(k);
+      starts.forEach((k, n) => {
         const ed = rows.get(row + k);
-        if (ed === undefined) continue;
-        if (k > start) out.push(buf[i], buf[i + 1], buf[i + 2], k - start);
-        out.push(...editRow([buf[i], buf[i + 1], buf[i + 2]], ed), 1);
-        start = k + 1;
-      }
-      if (start === 0) out.push(buf[i], buf[i + 1], buf[i + 2], len);
-      else if (start < len) out.push(buf[i], buf[i + 1], buf[i + 2], len - start);
+        const stored: [number, number, number] = k === 0 ? [buf[i], buf[i + 1], buf[i + 2]] : [0, 0, 0];
+        out.push(...(ed ? editRow(stored, ed) : stored), (starts[n + 1] ?? len) - k);
+      });
     }
     chunks.push(Uint8Array.from(out));
     cursor = addr + size;
@@ -378,7 +344,7 @@ export function exportPumaTrackerFile(song: TrackerSong): Uint8Array {
   const numPatterns = rawPatterns.length;
 
   // ── RLE encode all raw patterns ───────────────────────────────────────
-  const encodedPatterns = rawPatterns.map(rleEncodePattern);
+  const encodedPatterns = rawPatterns.map(pumaEncodeTrack);
 
   // ── Calculate sample offsets ──────────────────────────────────────────
   // Pattern data size

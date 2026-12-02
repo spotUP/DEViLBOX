@@ -1,6 +1,6 @@
 /**
  * Owner rule 2026-12-01 (docs/FORMAT_TYPED_NOTE_GRID.md): the grid shows the typed note. A PumaTracker order entry
- * adds a note transpose to its pattern; the layout's playTranspose reports it and the cell keeps 12 + noteX2 / 2.
+ * adds a note transpose to its pattern; the layout's playTranspose reports it and the cell keeps the typed note (pumaNoteToGrid).
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
