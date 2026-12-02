@@ -15,14 +15,17 @@
  */
 
 import type { TrackerSong } from '@/engine/TrackerReplayer';
+import type { TrackerCell } from '@/types/tracker';
 import { encodeXMFCell } from '@/engine/uade/encoders/XMFEncoder';
 import { parseXMFFile } from '@/lib/import/formats/XMFParser';
+import { withPatternBreaks } from '@/lib/formats/patternBreakLength';
 
 // ── Constants ──────────────────────────────────────────────────────────────
 
 const SAMPLE_HDR_SIZE  = 16;
 const NUM_SAMPLE_SLOTS = 256;
 const ROWS_PER_PATTERN = 64;
+const EMPTY: TrackerCell = { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
 const CELL_SIZE        = 6;
 
 // Sample flag bits
@@ -131,7 +134,7 @@ function extractSampleData(inst: TrackerSong['instruments'][0]): XMFSampleData |
 // ── Source-preserving export ───────────────────────────────────────────────
 
 /** Copy the source file and re-encode only the cells that differ from a fresh parse of it. */
-function exportFromSource(song: TrackerSong, src: Uint8Array): { data: Blob; filename: string; warnings: string[] } {
+function exportFromSource(song: TrackerSong, src: Uint8Array, warnings: string[]): { data: Blob; filename: string; warnings: string[] } {
   const out = src.slice();
   const orig = parseXMFFile(src, 'x.xmf');
   const numChannels = src[CHANNEL_OFFSET] + 1;
@@ -141,7 +144,8 @@ function exportFromSource(song: TrackerSong, src: Uint8Array): { data: Blob; fil
     for (let ch = 0; ch < numChannels; ch++) {
       for (let row = 0; row < ROWS_PER_PATTERN; row++) {
         const a = orig.patterns[op].channels[ch].rows[row];
-        const b = song.patterns[op]?.channels[ch]?.rows[row];
+        // Rows past a shortened pattern's end are written empty.
+        const b = song.patterns[op]?.channels[ch] && (song.patterns[op].channels[ch].rows[row] ?? EMPTY);
         if (!b || (a.note === b.note && a.instrument === b.instrument && a.effTyp === b.effTyp && a.eff === b.eff
           && a.effTyp2 === b.effTyp2 && a.eff2 === b.eff2)) continue;
         out.set(encodeXMFCell(b), patternStart + (patIdx * ROWS_PER_PATTERN * numChannels + row * numChannels + ch) * CELL_SIZE);
@@ -149,16 +153,18 @@ function exportFromSource(song: TrackerSong, src: Uint8Array): { data: Blob; fil
     }
   }
   const songName = song.name ?? 'untitled';
-  return { data: new Blob([out], { type: 'application/octet-stream' }), filename: `${songName.replace(/[^a-zA-Z0-9_\-. ]/g, '_')}.xmf`, warnings: [] };
+  return { data: new Blob([out], { type: 'application/octet-stream' }), filename: `${songName.replace(/[^a-zA-Z0-9_\-. ]/g, '_')}.xmf`, warnings };
 }
 
 // ── Main exporter ──────────────────────────────────────────────────────────
 
 export async function exportXMF(
-  song: TrackerSong
+  input: TrackerSong
 ): Promise<{ data: Blob; filename: string; warnings: string[] }> {
-  if (song.xmfFileData) return exportFromSource(song, song.xmfFileData);
   const warnings: string[] = [];
+  // A pattern shorter than 64 rows ends on a pattern break on its last row; XMFParser reads it back.
+  const song = withPatternBreaks(input, warnings);
+  if (song.xmfFileData) return exportFromSource(song, song.xmfFileData, warnings);
 
   // ── Determine channel count ────────────────────────────────────────────
   const numChannels = Math.min(32, song.numChannels ?? song.patterns[0]?.channels.length ?? 4);

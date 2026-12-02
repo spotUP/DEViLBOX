@@ -52,6 +52,7 @@ import type { Pattern, ChannelData, TrackerCell, InstrumentConfig } from '@/type
 import { createSamplerInstrument } from './AmigaUtils';
 import { encodeXMFCell } from '@/engine/uade/encoders/XMFEncoder';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
+import { trimAtPatternBreaks } from '@/lib/formats/patternBreakLength';
 
 // ── Binary helpers ─────────────────────────────────────────────────────────
 
@@ -568,6 +569,9 @@ function _parse(bytes: Uint8Array, filename: string): TrackerSong | null {
       + pattern * (ROWS_PER_PATTERN * numChannels * CELL_SIZE)
       + (row * numChannels + channel) * CELL_SIZE,
   };
+
+  // A pattern break (D00) followed by empty rows ends a shortened pattern; read it back as the pattern length.
+  trimAtPatternBreaks(patterns);
 
   return {
     name:            songName,
