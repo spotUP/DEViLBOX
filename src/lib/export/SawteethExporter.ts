@@ -64,7 +64,7 @@ interface Layout {
   insNamesStored: number | null;
 }
 
-interface GridSource { partIdx: number; row: number }
+interface GridSource { si: number; partIdx: number; row: number }
 type SongWithCarrier = TrackerSong & {
   sawteethStored?: SawteethStored;
   sawteethGridSource?: Array<Array<GridSource | null>>;
@@ -169,8 +169,26 @@ function planFromCarrier(song: SongWithCarrier): Layout | string {
 
 // ── Main export function ─────────────────────────────────────────────────────
 
-/** Fallback: flatten everything (one part per pattern-channel slice, transpose 0, loops 0..len-1, no break points). */
-function planFlatten(song: TrackerSong, warnings: string[]): Layout {
+/**
+ * Fallback: flatten everything (one part per pattern-channel slice, split where the stored channel-step transpose changes,
+ * loops 0..len-1, no break points). The grid holds typed notes (docs/FORMAT_TYPED_NOTE_GRID.md), so each part keeps the
+ * transpose its rows played with; rows the parsed grid did not have (added patterns, a song from scratch) get 0.
+ */
+function planFlatten(song: SongWithCarrier, warnings: string[]): Layout {
+  const st = song.sawteethStored;
+  const source = song.sawteethGridSource;
+  const patStart: number[] = [];
+  song.patterns.reduce((n, p, i) => { patStart[i] = n; return n + p.length; }, 0);
+  /** The transpose of the stored step playing at grid row `flat` (a row inside a multi-row step: the step it belongs to). */
+  const transpAt = (ch: number, flat: number): number => {
+    const rows = source?.[ch];
+    if (!st || !rows || flat >= rows.length) return 0;
+    for (let f = flat; f >= 0; f--) {
+      const src = rows[f];
+      if (src) return st.channels[ch]?.steps[src.si]?.transp ?? 0;
+    }
+    return 0;
+  };
 
   const numChannels = Math.min(12, song.numChannels);
   if (numChannels < 1) {
@@ -189,22 +207,31 @@ function planFlatten(song: TrackerSong, warnings: string[]): Layout {
   // One Part per (songPosition, channel) pair.
   // Each Part contains the rows for that pattern-channel slice.
   const exportParts: ExportPart[] = [];
-  // partIndex[songPosIdx][ch] = index into exportParts
-  const partIndex: number[][] = [];
+  // partIndex[songPosIdx][ch] = the channel steps (part index into exportParts + transpose) for that slice
+  const partIndex: Array<Array<Array<{ part: number; transp: number }>>> = [];
 
   const songLen = Math.min(song.songPositions.length, 256);
 
   for (let posIdx = 0; posIdx < songLen; posIdx++) {
     const patIdx = song.songPositions[posIdx] ?? 0;
     const pat = song.patterns[patIdx];
-    const chIndices: number[] = [];
+    const chIndices: Array<Array<{ part: number; transp: number }>> = [];
 
     for (let ch = 0; ch < channelCount; ch++) {
       const rows = pat?.channels[ch]?.rows ?? [];
       const partLen = Math.max(1, Math.min(255, rows.length));
 
-      const steps: Array<{ ins: number; eff: number; note: number }> = [];
+      const runs: Array<{ part: number; transp: number }> = [];
+      let steps: Array<{ ins: number; eff: number; note: number }> = [];
+      let transp = transpAt(ch, (patStart[patIdx] ?? 0));
+      const flush = (): void => {
+        runs.push({ part: exportParts.length, transp });
+        exportParts.push({ sps: ROW_TICKS, steps, name: `P${posIdx}C${ch}${runs.length > 1 ? `_${runs.length - 1}` : ''}` });
+        steps = [];
+      };
       for (let r = 0; r < partLen; r++) {
+        const t = transpAt(ch, (patStart[patIdx] ?? 0) + r);
+        if (t !== transp) { flush(); transp = t; }
         const cell = rows[r];
         if (!cell) {
           steps.push({ ins: 0, eff: 0, note: 0 });
@@ -225,14 +252,8 @@ function planFlatten(song: TrackerSong, warnings: string[]): Layout {
         });
       }
 
-      const idx = exportParts.length;
-      chIndices.push(idx);
-
-      exportParts.push({
-        sps: ROW_TICKS,
-        steps,
-        name: `P${posIdx}C${ch}`,
-      });
+      flush();
+      chIndices.push(runs);
     }
     partIndex.push(chIndices);
   }
@@ -240,7 +261,7 @@ function planFlatten(song: TrackerSong, warnings: string[]): Layout {
   if (exportParts.length === 0) {
     // Need at least one part
     exportParts.push({ sps: ROW_TICKS, steps: [{ ins: 0, eff: 0, note: 0 }], name: '' });
-    partIndex.push(Array.from({ length: channelCount }, () => 0));
+    partIndex.push(Array.from({ length: channelCount }, () => [{ part: 0, transp: 0 }]));
   }
 
   if (exportParts.length > 255) {
@@ -250,19 +271,16 @@ function planFlatten(song: TrackerSong, warnings: string[]): Layout {
   const partCount = exportParts.length;
 
   // ── Build channel sequences ──────────────────────────────────────────────
-  // Each channel step: { part, transp(0), dAmp(0) }
+  // Each channel step: { part, transp, dAmp(0) }
   interface ChSeqStep { part: number; transp: number; dAmp: number }
   const channelSeqs: ChSeqStep[][] = [];
 
   for (let ch = 0; ch < channelCount; ch++) {
     const seq: ChSeqStep[] = [];
     for (let posIdx = 0; posIdx < songLen; posIdx++) {
-      const pIdx = partIndex[posIdx]?.[ch] ?? 0;
-      seq.push({
-        part: Math.min(pIdx, partCount - 1),
-        transp: 0,
-        dAmp: 0,
-      });
+      for (const { part, transp } of partIndex[posIdx]?.[ch] ?? []) {
+        seq.push({ part: Math.min(part, partCount - 1), transp, dAmp: 0 });
+      }
     }
     if (seq.length === 0) {
       seq.push({ part: 0, transp: 0, dAmp: 0 });
@@ -302,8 +320,8 @@ export async function exportSawteeth(
   const carried = planFromCarrier(song as SongWithCarrier);
   let layout: Layout;
   if (typeof carried === 'string') {
-    warnings.push(`Sawteeth export rewrote the song structure (parts not shared, transposes baked in, loop points and break points reset): ${carried}.`);
-    layout = planFlatten(song, warnings);
+    warnings.push(`Sawteeth export rewrote the song structure (parts not shared, loop points and break points reset): ${carried}.`);
+    layout = planFlatten(song as SongWithCarrier, warnings);
   } else {
     layout = carried;
   }

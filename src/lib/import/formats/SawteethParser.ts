@@ -524,7 +524,7 @@ export function parseSawteethFile(bytes: Uint8Array, filename: string): TrackerS
       if (!src) return null;
       const s = parts[src.partIdx].steps[src.row];
       // The grid shows the typed part note. The channel step's transp (channels[ch].steps[src.si].transp, kept in
-      // sawteethStored) is the play-time transpose; there is no UADE layout here to report it as playTranspose.
+      // sawteethStored) is the play-time transpose; sawteethGridSource keeps si so the export can write it back.
       const note = s.note > 0 ? Math.max(1, Math.min(96, s.note)) : 0;
       return { ins: s.ins, eff: s.eff, note, partIdx: src.partIdx, row: src.row };
     }),
@@ -633,7 +633,8 @@ export function parseSawteethFile(bytes: Uint8Array, filename: string): TrackerS
     // Which stored part step each grid row plays (per channel, indexed by the flat row over all patterns): an edit of
     // one stored step must reach every grid row that plays it.
     sawteethStored: { version: stVersion, spsPal, instrumentCount, rowTicks, channels, parts, breakPoints, partNamesStored, insNamesStored } as SawteethStored,
-    sawteethGridSource: expandedChannels.map((flat) => flat.map((s) => (s ? { partIdx: s.partIdx, row: s.row } : null))),
+    // si: the channel step, so a flattening export can write that step's transpose back.
+    sawteethGridSource: playRows,
   } as TrackerSong;
   return result;
 }

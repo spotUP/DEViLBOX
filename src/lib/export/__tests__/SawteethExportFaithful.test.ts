@@ -96,6 +96,20 @@ describe.each(FILES)('Sawteeth faithful export: %s', (file) => {
       expect(r.warnings.length).toBeGreaterThan(0);
     }
 
+    // the flatten keeps the stored step transposes: every typed note sounds at the same pitch after the reload
+    const sounding = (s: TrackerSong) => {
+      const st = (s as unknown as { sawteethStored: { channels: Array<{ steps: Array<{ transp: number }> }> } }).sawteethStored;
+      const src = (s as unknown as { sawteethGridSource: Array<Array<{ si: number } | null>> }).sawteethGridSource;
+      const flat = s.songPositions.flatMap((p) => Array.from({ length: s.patterns[p].length }, (_, r) => s.patterns[p].channels.map((c) => c.rows[r])));
+      return src.map((rows, ch) => rows.flatMap((g, r) => (g && flat[r]?.[ch]?.note ? [flat[r][ch].note + st.channels[ch].steps[g.si].transp] : [])));
+    };
+    const back = parseSawteethFile(a.bytes, file)!;
+    const before = sounding(parseSawteethFile(original, file)!);
+    const after = sounding(back).map((notes, ch) => notes.slice(0, before[ch].length));
+    expect(after).toEqual(before);
+    const transposes = (back as unknown as { sawteethStored: { channels: Array<{ steps: Array<{ transp: number }> }> } }).sawteethStored.channels.flatMap((c) => c.steps.map((x) => x.transp));
+    if (file === 'okolaNUKE.st') expect(transposes.some((t) => t !== 0)).toBe(true);
+
     const scratch = parseSawteethFile(original, file)!;
     delete (scratch as unknown as { sawteethStored?: unknown }).sawteethStored;
     expect((await exportBytes(scratch)).warnings.length).toBeGreaterThan(0);
