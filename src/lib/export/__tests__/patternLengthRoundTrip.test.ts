@@ -1,7 +1,9 @@
 /**
  * A pattern the user shortens in the editor comes back shortened after export + reload, in formats whose replayer
  * supports shorter patterns: AMOS Music Bank (each voice stream ends on its end marker after its delays) and
- * InStereo! 1.0 (effect A sets the track length; the player keeps it for later positions).
+ * InStereo! 1.0 (effect A sets the track length; the player keeps it for later positions), CDFM Composer 670 (each
+ * pattern stream ends on its end command after its delays), and the 64-row formats that end a short pattern on a
+ * pattern break (src/lib/formats/patternBreakLength.ts).
  */
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -10,6 +12,10 @@ import { parseInStereo1File } from '@/lib/import/formats/InStereo1Parser';
 import { exportInStereo1 } from '@/lib/export/InStereo1Exporter';
 import { parseAMOSMusicBankFile } from '@/lib/import/formats/AMOSMusicBankParser';
 import { exportAMOSMusicBank } from '@/lib/export/AMOSMusicBankExporter';
+import { parseCDFM67File } from '@/lib/import/formats/CDFM67Parser';
+import { exportCDFM67 } from '@/lib/export/CDFM67Exporter';
+import { parseMODFile } from '@/lib/import/formats/MODParser';
+import { exportSongToMOD } from '@/lib/export/modExport';
 
 const bytesOf = (p: string) => new Uint8Array(readFileSync(p));
 const abOf = (b: Uint8Array) => b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer;
@@ -43,5 +49,27 @@ describe('shortened pattern survives export + reload', () => {
     want[0] = 24;
     const again = await parseAMOSMusicBankFile(exportAMOSMusicBank(song), 'x.abk');
     expect(again.patterns.map((p) => p.length)).toEqual(want);
+  });
+
+  it('CDFM Composer 670 amnesia_credits.c67', async () => {
+    const song = parseCDFM67File(bytesOf('public/data/songs/composer-670-cdfm/amnesia_credits.c67'), 'amnesia_credits.c67')!;
+    const p = song.songPositions[0];
+    const want = song.patterns.map((pat) => pat.length);
+    shorten(song, p, 20);
+    want[p] = 20;
+    const out = await exportCDFM67(song);
+    const again = parseCDFM67File(new Uint8Array(await out.data.arrayBuffer()), 'x.c67')!;
+    expect(again.patterns.map((pat) => pat.length)).toEqual(want);
+  });
+
+  it('ProTracker MOD break the box.mod (pattern break on the last row)', async () => {
+    const song = await parseMODFile(abOf(bytesOf('public/data/songs/mod/break the box.mod')), 'break the box.mod');
+    const p = song.songPositions[0];
+    const want = song.patterns.map((pat) => pat.length);
+    shorten(song, p, 24);
+    want[p] = 24;
+    const out = await exportSongToMOD(song);
+    const again = await parseMODFile(await out.blob.arrayBuffer(), 'x.mod');
+    expect(again.patterns.map((pat) => pat.length)).toEqual(want);
   });
 });

@@ -17,6 +17,7 @@ import { convertMODModule } from '../ModuleConverter';
 import { periodToNote as amigaPeriodToNote, AMIGA_PERIODS } from '@/lib/amiga/periodNotes';
 import { xmNoteToString } from '@/lib/xmConversions';
 import { encodeMODCell } from '@/engine/uade/encoders/MODEncoder';
+import { trimAtPatternBreaks } from '@/lib/formats/patternBreakLength';
 
 /**
  * MOD File Header
@@ -512,6 +513,7 @@ export async function parseMODFile(buffer: ArrayBuffer, filename: string): Promi
   const converted = convertMODModule(
     modPatterns, header.channelCount, metadata, parsedInstruments.map((i) => i.name), buffer,
   );
+  trimAtPatternBreaks(converted.patterns);
   const instruments = convertParsedInstruments(parsedInstruments, 'MOD');
   const initialSpeed  = metadata.modData?.initialSpeed ?? 6;
   const initialBPM    = metadata.modData?.initialBPM ?? 125;

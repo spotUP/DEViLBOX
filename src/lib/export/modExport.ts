@@ -19,6 +19,7 @@
 import type { TrackerSong } from '@engine/TrackerReplayer';
 import type { InstrumentConfig, TrackerCell } from '@/types';
 import { cellPeriod } from '@/lib/amiga/periodNotes';
+import { withPatternBreaks } from '@/lib/formats/patternBreakLength';
 
 export interface ModExportOptions {
   bakeSynths?: boolean;
@@ -67,14 +68,15 @@ export async function exportSongToMOD(
   const importMetadata = song.patterns[0]?.importMetadata;
 
   // Automation curves become effect commands (MOD has no automation).
-  let patterns = song.patterns;
+  // A pattern shorter than 64 rows ends on a pattern break (D00) on its last row; MODParser reads it back.
+  let patterns = withPatternBreaks(song, warnings).patterns;
   try {
     const { useAutomationStore } = await import('@stores/useAutomationStore');
     const curves = useAutomationStore.getState().curves;
     if (curves.length > 0) {
       const { bakeAutomationForExport } = await import('./AutomationBaker');
       const { FORMAT_LIMITS } = await import('@/lib/formatCompatibility');
-      const baked = bakeAutomationForExport(song.patterns, curves, FORMAT_LIMITS.MOD);
+      const baked = bakeAutomationForExport(patterns, curves, FORMAT_LIMITS.MOD);
       patterns = baked.patterns;
       if (baked.bakedCount > 0) warnings.push(`${baked.bakedCount} automation curve(s) baked into effect commands.`);
       if (baked.overflowRows > 0) warnings.push(`${baked.overflowRows} row(s) had no free effect slot - automation data lost on those rows.`);
