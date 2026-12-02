@@ -219,6 +219,7 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
     let row = 0;
     let pos = patStart;
     const patEnd = patStart + patLen;
+    let patternRows = ROWS_PER_PATTERN;
 
     while (row < ROWS_PER_PATTERN && pos < patEnd) {
       const cmd = u8(bytes, pos++);
@@ -270,13 +271,10 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
         row += u8(bytes, pos++);
 
       } else if (cmd === 0x60) {
-        // End of pattern — write pattern break on last non-empty row
-        if (row > 0) {
-          const cell = channelRows[0]?.[row - 1];
-          if (cell) {
-            cell.effTyp = 0x0D; // pattern break
-            cell.eff    = 0;
-          }
+        // End of pattern: the pattern is as long as the rows its delays covered (the exporter writes pattern.length).
+        if (row > 0 && row < ROWS_PER_PATTERN) {
+          patternRows = row;
+          for (const rows of channelRows) rows.length = row;
         }
         break;
 
@@ -302,7 +300,7 @@ function parseInternal(bytes: Uint8Array, filename: string): TrackerSong | null 
     patterns.push({
       id:      `pattern-${pat}`,
       name:    `Pattern ${pat}`,
-      length:  ROWS_PER_PATTERN,
+      length:  patternRows,
       channels,
       importMetadata: {
         sourceFormat:            'C67',
