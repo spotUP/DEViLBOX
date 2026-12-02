@@ -3,10 +3,11 @@
  * rate), which FurnaceEditor pushes through the same live update as a WAV load: the running chip gets
  * the new PCM and the .fur export writes it as the module's SMP2.
  */
-import React, { useCallback, useMemo } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { SampleEditor } from '../SampleEditor';
 import { isEditableModuleSample, moduleSampleToUserSample, moduleSampleWithEdit, userSampleFromWavDataUrl, userSampleToWavDataUrl } from '@engine/furnace-dispatch/userSampleWav';
-import type { InstrumentConfig } from '@typedefs/instrument';
+import type { InstrumentConfig, SampleConfig } from '@typedefs/instrument';
+import { newSampleConfig } from '@/utils/audio/sampleLoopView';
 import type { FurnaceUserSample } from '@/types/instrument/furnace';
 import type { FurnaceModuleSample } from '@/types/tracker';
 import { useFormatStore } from '@stores/useFormatStore';
@@ -18,14 +19,23 @@ export interface FurnaceUserSampleEditorProps {
 }
 
 export const FurnaceUserSampleEditor: React.FC<FurnaceUserSampleEditorProps> = ({ instrumentId, sample, onChange }) => {
-  const view = useMemo(() => ({
-    id: instrumentId,
-    name: sample.name,
-    synthType: 'Sampler',
-    parameters: { sampleUrl: userSampleToWavDataUrl(sample) },
-  }) as unknown as InstrumentConfig, [instrumentId, sample]);
+  // The beat slicer's slices and mode: a FurnaceUserSample has no field for them, so they live here
+  // for as long as this editor is open. shortcut: not saved with the song, add fields to FurnaceUserSample to keep them.
+  const [slicing, setSlicing] = useState<Pick<SampleConfig, 'slices' | 'sliceConfig'>>({});
+  const view = useMemo(() => {
+    const sampleUrl = userSampleToWavDataUrl(sample);
+    return {
+      id: instrumentId,
+      name: sample.name,
+      synthType: 'Sampler',
+      parameters: { sampleUrl },
+      ...(slicing.slices || slicing.sliceConfig ? { sample: { ...newSampleConfig(sampleUrl), ...slicing } } : {}),
+    } as unknown as InstrumentConfig;
+  }, [instrumentId, sample, slicing]);
 
   const onViewChange = useCallback((updates: Partial<InstrumentConfig>) => {
+    const s = updates.sample;
+    if (s && ('slices' in s || 'sliceConfig' in s)) setSlicing({ slices: s.slices, sliceConfig: s.sliceConfig });
     const url = (updates.parameters as Record<string, unknown> | undefined)?.sampleUrl;
     if (typeof url === 'string') onChange(userSampleFromWavDataUrl(url, sample.name));
   }, [onChange, sample.name]);

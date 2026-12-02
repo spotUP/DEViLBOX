@@ -860,14 +860,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
 
         const newSlices = addManualSlice(currentSlices, framePos, audioBuffer, sliceConfig);
 
-        if (newSlices.length !== currentSlices.length) {
-          updateInstrument(instrument.id, {
-            sample: {
-              ...instrument.sample,
-              slices: newSlices,
-            },
-          });
-        }
+        if (newSlices.length !== currentSlices.length) onUpdateSample({ slices: newSlices });
         return;
       }
 
@@ -884,6 +877,16 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
         dragTargetRef.current = handle;
         return;
       }
+      // Slicer open: a click inside a slice selects it and plays it
+      const clickedSlice = showBeatSlicer
+        ? instrument.sample?.slices?.find((sl) => { const f = canvasXToSample(x); return f >= sl.startFrame && f < sl.endFrame; })
+        : undefined;
+      if (clickedSlice) {
+        setSelectedSliceId(clickedSlice.id);
+        void import('@engine/ToneEngine').then(({ getToneEngine }) =>
+          getToneEngine().previewSlice(instrument.id, clickedSlice.startFrame, clickedSlice.endFrame, audioBuffer));
+        return;
+      }
       // Start range selection
       const sample = canvasXToSample(x);
       selectionDragStart.current = sample;
@@ -894,7 +897,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
     [
       audioBuffer, isGranular, getCanvasNorm, hitTestHandle, setDragTarget,
       dragTargetRef, canvasXToSample, canvasXToNorm, setSelection, updateGranular,
-      showBeatSlicer, instrument, updateInstrument,
+      showBeatSlicer, instrument, onUpdateSample, setSelectedSliceId,
     ],
   );
 
@@ -1558,6 +1561,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
           audioBuffer={audioBuffer}
           selectedSliceId={selectedSliceId}
           onSliceSelect={setSelectedSliceId}
+          onSampleChange={onUpdateSample}
           onClose={() => setShowBeatSlicer(false)}
         />
       )}

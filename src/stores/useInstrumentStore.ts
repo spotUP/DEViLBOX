@@ -21,7 +21,7 @@ import type {
   FurnaceConfig,
   DeepPartial,
 } from '@typedefs/instrument';
-import type { BeatSlice, BeatSliceConfig } from '@typedefs/beatSlicer';
+import type { BeatSlice } from '@typedefs/beatSlicer';
 import { isDevilboxSynth } from '@typedefs/synth';
 import { createBatchedSet } from '@/utils/batchedSet';
 import {
@@ -238,8 +238,6 @@ interface InstrumentStore {
   updateSampleBuffer: (instrumentId: number, audioBuffer: AudioBuffer) => Promise<void>;
 
   // Beat Slicer
-  updateSlices: (instrumentId: number, slices: BeatSlice[]) => void;
-  updateSliceConfig: (instrumentId: number, config: BeatSliceConfig) => void;
   removeSlice: (instrumentId: number, sliceId: string) => void;
   createSlicedInstruments: (sourceId: number, slices: BeatSlice[], namePrefix?: string) => Promise<number[]>;
   createDrumKitFromSlices: (sourceId: number, slices: BeatSlice[], namePrefix?: string) => Promise<number | null>;
@@ -2301,24 +2299,6 @@ export const useInstrumentStore = create<InstrumentStore>()(
     },
 
     // Beat Slicer Actions
-    updateSlices: (instrumentId, slices) => {
-      set((state) => {
-        const instrument = state.instruments.find((inst) => inst.id === instrumentId);
-        if (instrument?.sample) {
-          instrument.sample.slices = slices;
-        }
-      });
-    },
-
-    updateSliceConfig: (instrumentId, config) => {
-      set((state) => {
-        const instrument = state.instruments.find((inst) => inst.id === instrumentId);
-        if (instrument?.sample) {
-          instrument.sample.sliceConfig = config;
-        }
-      });
-    },
-
     removeSlice: (instrumentId, sliceId) => {
       set((state) => {
         const instrument = state.instruments.find((inst) => inst.id === instrumentId);

@@ -4985,10 +4985,13 @@ export class ToneEngine {
   public async previewSlice(
     instrumentId: number,
     startFrame: number,
-    endFrame: number
+    endFrame: number,
+    /** The decoded sample when the caller has it (the editor does); skips the store lookup and decode. */
+    buffer?: AudioBuffer,
   ): Promise<void> {
     // Ensure audio context is started
     await Tone.start();
+    if (buffer) return this.playSliceBuffer(buffer, startFrame, endFrame);
 
     // Get the instrument config
     const instrumentStore = await import('../stores/useInstrumentStore').then(m => m.useInstrumentStore.getState());
@@ -5016,6 +5019,16 @@ export class ToneEngine {
         audioBuffer = await this.decodeAudioData(arrayBuffer);
       }
 
+      await this.playSliceBuffer(audioBuffer, startFrame, endFrame);
+    } catch (error) {
+      console.error('[ToneEngine] Failed to preview slice:', error);
+    }
+  }
+
+  /** One-shot of frames [startFrame, endFrame) of a buffer; a new slice cuts the one still playing. */
+  private slicePreviewPlayer: Tone.Player | null = null;
+  private async playSliceBuffer(audioBuffer: AudioBuffer, startFrame: number, endFrame: number): Promise<void> {
+    try {
       const sampleRate = audioBuffer.sampleRate;
       const sliceLength = endFrame - startFrame;
 
@@ -5041,7 +5054,9 @@ export class ToneEngine {
       }
 
       // Create a one-shot player
+      try { this.slicePreviewPlayer?.stop(); } catch { /* already stopped */ }
       const player = new Tone.Player(sliceBuffer).toDestination();
+      this.slicePreviewPlayer = player;
       player.start();
 
       // Auto-dispose after playback
