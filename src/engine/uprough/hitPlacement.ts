@@ -136,6 +136,11 @@ export function drumBarContext(style: HipHopStyle, events: readonly DrumEvent[],
   return { swingAmt, kickSteps, rnd: new Lfsr(seed * 977 + 3) };
 }
 
+/** The bar's step accent: beats one and three lean in, off-steps sit back. Shared with the break chop generator. */
+export function stepAccent(step: number): number {
+  return (step === 0 || step === 8) ? 1.06 : (step % 2 === 1 ? 0.97 : 1.0);
+}
+
 export interface HitPlacement { offset: number; gain: number; h: HitHumanize | null }
 
 /** hiphop.drum_hit_placement: the hit's start in samples from the bar start, its linear level and its humanize draw. */
@@ -154,7 +159,7 @@ export function drumHitPlacement(
   if (anchor) off = Math.trunc(off * 0.4);
   let o = step * stepSamp;
   if (g.swing && step % 2 === 1) o += Math.trunc(swingAmt * stepSamp);
-  let accent = (step === 0 || step === 8) ? 1.06 : (step % 2 === 1 ? 0.97 : 1.0);
+  let accent = stepAccent(step);
   const nearKick = kickSteps.has(step) || kickSteps.has(step - 1);
   if (voice === 'ch' || voice === 'oh') {
     if (isNote && microMs) o += Math.trunc(microMs * 1e-3 * rate);

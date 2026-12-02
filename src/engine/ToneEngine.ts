@@ -238,6 +238,30 @@ interface VoiceState {
   }
 }
 
+/** Reversed copies of slices, per source buffer, keyed `start:end`. The shared source buffer is never reversed itself. */
+const _reversedSlices = new WeakMap<object, Map<string, AudioBuffer>>();
+
+/** The frames `start..end` of a sample buffer, backwards, as a buffer of their own; null when the source has no audio. */
+function reversedSlice(source: { get?: () => AudioBuffer | undefined }, start: number, end: number): AudioBuffer | null {
+  const audio = source.get?.();
+  if (!audio) return null;
+  const from = Math.max(0, Math.min(start, audio.length));
+  const length = Math.max(1, Math.min(end, audio.length) - from);
+  let cache = _reversedSlices.get(source);
+  if (!cache) { cache = new Map(); _reversedSlices.set(source, cache); }
+  const key = `${from}:${length}`;
+  let reversed = cache.get(key);
+  if (!reversed) {
+    reversed = Tone.getContext().rawContext.createBuffer(audio.numberOfChannels, length, audio.sampleRate);
+    for (let channel = 0; channel < audio.numberOfChannels; channel++) {
+      reversed.getChannelData(channel).set(audio.getChannelData(channel).subarray(from, from + length));
+      reversed.getChannelData(channel).reverse();
+    }
+    cache.set(key, reversed);
+  }
+  return reversed;
+}
+
 const TONE_ENGINE_SINGLETON = 'toneEngine';
 
 export class ToneEngine {
@@ -3380,14 +3404,15 @@ export class ToneEngine {
               const sampleRate = buffer.sampleRate || Tone.getContext().sampleRate;
               const sliceStart = config.sample!.sliceStart!;
               // Note: sliceEnd is available but not used here - slice plays until release
+              const reversed = config.sample!.reverse ? reversedSlice(buffer, sliceStart, config.sample!.sliceEnd!) : null;
 
-              // Convert frame indices to time offsets
-              const startTime = sliceStart / sampleRate;
+              // Convert frame indices to time offsets (a reversed slice is its own buffer, from its start)
+              const startTime = reversed ? 0 : sliceStart / sampleRate;
 
               try {
                 // Create a one-shot Player for this slice (no duration, plays until release)
                 const slicePlayer = new Tone.Player({
-                  url: buffer,
+                  url: reversed ?? buffer,
                   volume: Tone.gainToDb(velocity) + getNormalizedVolume('Sampler', config.volume),
                 });
                 slicePlayer.connect(this.getInstrumentOutputDestination(instrumentId, false));
@@ -4450,15 +4475,16 @@ export class ToneEngine {
               const sliceStart = config.sample!.sliceStart!;
               const sliceEnd = config.sample!.sliceEnd!;
 
-              // Convert frame indices to time offsets
-              const startTime = sliceStart / sampleRate;
-              const endTime = sliceEnd / sampleRate;
-              const sliceDuration = endTime - startTime;
+              const reversed = config.sample!.reverse ? reversedSlice(buffer, sliceStart, sliceEnd) : null;
+
+              // Convert frame indices to time offsets (a reversed slice is its own buffer, from its start)
+              const startTime = reversed ? 0 : sliceStart / sampleRate;
+              const sliceDuration = (sliceEnd - sliceStart) / sampleRate;
 
               try {
                 // Create a one-shot Player for this slice
                 const slicePlayer = new Tone.Player({
-                  url: buffer,
+                  url: reversed ?? buffer,
                   volume: Tone.gainToDb(velocity) + getNormalizedVolume('Sampler', config.volume),
                 });
                 slicePlayer.connect(this.getInstrumentOutputDestination(instrumentId, false));

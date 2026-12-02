@@ -19,6 +19,26 @@ export interface BeatSlice {
 }
 
 /**
+ * A slice with what the break analysis found: its drum class and its place on
+ * the loop's 16-step grid. Computed at generate time, never stored.
+ */
+export interface AnnotatedBeatSlice extends BeatSlice {
+  hitClass: 'kick' | 'snare' | 'hat' | 'ghost';
+  bar: number;             // Bar of the loop the slice starts in (0-based)
+  step: number;            // 16th step inside that bar (0-15)
+  amp: number;             // Peak level of the slice (0-1)
+}
+
+/**
+ * Loop-level result of the break analysis
+ */
+export interface BreakAnalysis {
+  slices: AnnotatedBeatSlice[];
+  bpm: number;             // Loop tempo: bars * 240 / duration
+  bars: number;            // Whole bars in the loop (1, 2, 4, 8 or 16)
+}
+
+/**
  * Slice detection/creation mode
  */
 export type SliceMode = 'transient' | 'grid' | 'manual';

@@ -12,7 +12,9 @@ import type {
   BeatSlice,
   BeatSliceConfig,
   TransientAnalysisResult,
+  BreakAnalysis,
 } from '../../types/beatSlicer';
+import { classifyHit } from '../../engine/uprough/chopRules';
 
 // FFT parameters for spectral analysis
 const FFT_SIZE = 2048;
@@ -102,22 +104,52 @@ export function fft(real: Float32Array, imag: Float32Array): void {
   }
 }
 
+/** Band edges of the onset detector and of the hit classifier (Hz). */
+const LOW_BAND_HZ = 200;
+const HIGH_BAND_HZ = 4000;
+
 /**
- * Compute spectral flux between consecutive frames
- * Uses half-wave rectification (only positive changes count)
+ * Three-band spectral flux (below 200 Hz, 200 Hz to 4 kHz, above 4 kHz), half-wave
+ * rectified. Each band is normalised by its own peak before the bands are summed, so
+ * a kick under a loud ride and a ghost snare under a hat both make a peak.
+ *
+ * Method after librosa `onset.onset_strength_multi` (ISC licence), re-implemented
+ * from the published description, not a line port.
  */
-function computeSpectralFlux(
-  currentSpectrum: Float32Array,
-  previousSpectrum: Float32Array
-): number {
-  let flux = 0;
-  for (let i = 0; i < currentSpectrum.length; i++) {
-    const diff = currentSpectrum[i] - previousSpectrum[i];
-    if (diff > 0) {
-      flux += diff;
+function computeOnsetEnvelope(monoData: Float32Array, sampleRate: number, numFrames: number): Float32Array {
+  const bins = FFT_SIZE / 2;
+  const binHz = sampleRate / FFT_SIZE;
+  const lowEnd = Math.max(1, Math.ceil(LOW_BAND_HZ / binHz));
+  const highStart = Math.min(bins, Math.floor(HIGH_BAND_HZ / binHz));
+  const bands = [new Float32Array(numFrames), new Float32Array(numFrames), new Float32Array(numFrames)];
+  let previousSpectrum = new Float32Array(bins);
+
+  for (let frameIdx = 0; frameIdx < numFrames; frameIdx++) {
+    const startSample = frameIdx * HOP_SIZE;
+    const frame = new Float32Array(FFT_SIZE);
+    for (let i = 0; i < FFT_SIZE && startSample + i < monoData.length; i++) {
+      frame[i] = monoData[startSample + i];
     }
+    const real = applyHannWindow(frame);
+    const imag = new Float32Array(FFT_SIZE);
+    fft(real, imag);
+    const spectrum = computeMagnitudeSpectrum(real.subarray(0, bins), imag.subarray(0, bins));
+
+    for (let i = 0; i < bins; i++) {
+      const diff = spectrum[i] - previousSpectrum[i];
+      if (diff > 0) bands[i < lowEnd ? 0 : i < highStart ? 1 : 2][frameIdx] += diff;
+    }
+    previousSpectrum = new Float32Array(spectrum);
   }
-  return flux;
+
+  const envelope = new Float32Array(numFrames);
+  for (const band of bands) {
+    let peak = 0;
+    for (let i = 0; i < numFrames; i++) if (band[i] > peak) peak = band[i];
+    if (peak <= 0) continue;
+    for (let i = 0; i < numFrames; i++) envelope[i] += band[i] / peak;
+  }
+  return envelope;
 }
 
 /**
@@ -191,35 +223,7 @@ export function detectTransients(
     };
   }
 
-  // Compute spectral flux for each frame
-  const spectralFlux = new Float32Array(numFrames);
-  let previousSpectrum = new Float32Array(FFT_SIZE / 2);
-
-  for (let frameIdx = 0; frameIdx < numFrames; frameIdx++) {
-    const startSample = frameIdx * HOP_SIZE;
-
-    // Extract and window the frame
-    const frame = new Float32Array(FFT_SIZE);
-    for (let i = 0; i < FFT_SIZE && startSample + i < totalFrames; i++) {
-      frame[i] = monoData[startSample + i];
-    }
-    const windowed = applyHannWindow(frame);
-
-    // Compute FFT
-    const real = windowed;
-    const imag = new Float32Array(FFT_SIZE);
-    fft(real, imag);
-
-    // Get magnitude spectrum (only need positive frequencies)
-    const spectrum = computeMagnitudeSpectrum(
-      real.subarray(0, FFT_SIZE / 2),
-      imag.subarray(0, FFT_SIZE / 2)
-    );
-
-    // Compute spectral flux
-    spectralFlux[frameIdx] = computeSpectralFlux(spectrum, previousSpectrum);
-    previousSpectrum = new Float32Array(spectrum);
-  }
+  const spectralFlux = computeOnsetEnvelope(monoData, sampleRate, numFrames);
 
   // Compute adaptive threshold
   // threshold = mean + k * std, where k is derived from sensitivity
@@ -514,6 +518,101 @@ export function estimateBPM(
   while (bpm > 200) bpm /= 2;
 
   return Math.round(bpm);
+}
+
+/** Frames of a slice's attack the hit classifier reads (power of two for the FFT). */
+const ATTACK_FRAMES = 4096;
+/** Centre and width (octaves) of the tempo prior: breaks sit between about 90 and 175 BPM. */
+const TEMPO_PRIOR_BPM = 135;
+const TEMPO_PRIOR_OCTAVES = 0.9;
+/** A hit up to this share of a step early belongs to the next step; later hits (swing) stay on their step. */
+const STEP_EARLY_TOLERANCE = 0.35;
+
+/**
+ * Whole bars in a break loop. A break loop is 1, 2, 4, 8 or 16 bars, so each count
+ * gives one exact tempo (`bars * 240 / duration`); the count wins whose beat period
+ * the onset envelope repeats at, weighted by a log-normal tempo prior.
+ *
+ * Tempo prior and onset autocorrelation after Ellis, "Beat Tracking by Dynamic
+ * Programming" (2007), as in librosa `beat.tempo` (ISC licence); re-implemented.
+ */
+function estimateLoopBars(monoData: Float32Array, sampleRate: number): number {
+  const duration = monoData.length / sampleRate;
+  const numFrames = Math.floor((monoData.length - FFT_SIZE) / HOP_SIZE) + 1;
+  const envelope = numFrames >= 2 ? computeOnsetEnvelope(monoData, sampleRate, numFrames) : new Float32Array(0);
+  const autocorrelation = (lag: number): number => {
+    if (lag >= envelope.length) return 0;
+    let sum = 0;
+    for (let i = 0; i + lag < envelope.length; i++) sum += envelope[i] * envelope[i + lag];
+    return sum / (envelope.length - lag);
+  };
+  const energy = autocorrelation(0);
+
+  let best = 1;
+  let bestScore = -1;
+  for (const bars of [1, 2, 4, 8, 16]) {
+    const bpm = (bars * 240) / duration;
+    const beatLag = Math.round(((60 / bpm) * sampleRate) / HOP_SIZE);
+    const repeat = energy > 0 ? autocorrelation(beatLag) / energy : 0;
+    const octaves = Math.log2(bpm / TEMPO_PRIOR_BPM) / TEMPO_PRIOR_OCTAVES;
+    const score = (0.5 + repeat) * Math.exp(-0.5 * octaves * octaves);
+    if (score > bestScore) { bestScore = score; best = bars; }
+  }
+  return best;
+}
+
+/**
+ * What a sliced break is made of: bars and tempo of the loop, and per slice its
+ * drum class and its place on the 16-step grid. Reads the slices as they are now,
+ * so manual add / remove / nudge always count.
+ */
+export function analyzeBreak(audioBuffer: AudioBuffer, slices: BeatSlice[]): BreakAnalysis {
+  const sampleRate = audioBuffer.sampleRate;
+  const monoData = getMonoData(audioBuffer);
+  const bars = estimateLoopBars(monoData, sampleRate);
+  const stepFrames = monoData.length / (bars * 16);
+  const binHz = sampleRate / ATTACK_FRAMES;
+
+  const features = slices.map((slice) => {
+    const end = Math.min(slice.endFrame, monoData.length);
+    let amp = 0;
+    for (let i = slice.startFrame; i < end; i++) amp = Math.max(amp, Math.abs(monoData[i]));
+
+    const real = new Float32Array(ATTACK_FRAMES);
+    real.set(monoData.subarray(slice.startFrame, Math.min(end, slice.startFrame + ATTACK_FRAMES)));
+    const imag = new Float32Array(ATTACK_FRAMES);
+    fft(real, imag);
+    let total = 0, sub = 0, hi = 0, weighted = 0;
+    for (let bin = 1; bin < ATTACK_FRAMES / 2; bin++) {
+      // Power, not magnitude: under a ride the kick's sub share is 0.2 by magnitude and 0.7 by power (repo Amen).
+      const magnitude = real[bin] * real[bin] + imag[bin] * imag[bin];
+      const hz = bin * binHz;
+      total += magnitude;
+      weighted += magnitude * hz;
+      if (hz < LOW_BAND_HZ) sub += magnitude;
+      else if (hz > HIGH_BAND_HZ) hi += magnitude;
+    }
+    return {
+      durationS: (end - slice.startFrame) / sampleRate, amp,
+      sub: total > 0 ? sub / total : 0, hi: total > 0 ? hi / total : 0, centroid: total > 0 ? weighted / total : 0,
+    };
+  });
+  const loudest = features.reduce((max, f) => Math.max(max, f.amp), 0);
+
+  return {
+    bars,
+    bpm: (bars * 240 * sampleRate) / Math.max(1, monoData.length),
+    slices: slices.map((slice, i) => {
+      const gridStep = Math.min(bars * 16 - 1, Math.floor(slice.startFrame / stepFrames + STEP_EARLY_TOLERANCE));
+      return {
+        ...slice,
+        hitClass: classifyHit({ ...features[i], loudest }),
+        bar: Math.floor(gridStep / 16),
+        step: gridStep % 16,
+        amp: features[i].amp,
+      };
+    }),
+  };
 }
 
 /**

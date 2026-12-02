@@ -25,6 +25,10 @@ import { getToneEngine } from '../../engine/ToneEngine';
 import { useDrumPadStore } from '../../stores/useDrumPadStore';
 import type { SampleData } from '../../types/drumpad';
 import { useStemSeparation } from '@/hooks/useStemSeparation';
+import { Button } from '@components/ui/Button';
+import { Knob } from '@components/controls/Knob';
+import { DEFAULT_CHOP_OPTIONS, type ChopOptions, type ChopStyle } from '../../lib/audio/BreakPatternGenerator';
+import { writeChopPattern } from '../../lib/audio/breakPatternToTracker';
 
 interface BeatSlicerPanelProps {
   instrument: InstrumentConfig;
@@ -55,6 +59,8 @@ export const BeatSlicerPanel: React.FC<BeatSlicerPanelProps> = ({
   const [isExporting, setIsExporting] = useState(false);
   const [isExportingKit, setIsExportingKit] = useState(false);
   const [isExportingPads, setIsExportingPads] = useState(false);
+  const [chopOptions, setChopOptions] = useState<ChopOptions>(DEFAULT_CHOP_OPTIONS);
+  const [isGenerating, setIsGenerating] = useState(false);
   const [isolateDrums, setIsolateDrums] = useState(false);
 
   // Stem separation for drum isolation
@@ -172,6 +178,27 @@ export const BeatSlicerPanel: React.FC<BeatSlicerPanelProps> = ({
       setIsExporting(false);
     }
   }, [slices, instrument.id, createSlicedInstruments]);
+
+  // Generate a chopped arrangement into new patterns at the end of the song
+  const handleGeneratePattern = useCallback(async () => {
+    if (!effectiveBuffer || slices.length === 0) {
+      notify.error('Slice the break first');
+      return;
+    }
+    setIsGenerating(true);
+    try {
+      const result = await writeChopPattern(instrument, effectiveBuffer, slices, chopOptions);
+      notify.success(
+        `Added ${result.patterns} patterns (${chopOptions.bars} bars, ${result.hits} hits) at the end of the song. `
+        + `Break: ${result.breakBars} bars at ${result.bpm.toFixed(1)} BPM`,
+      );
+    } catch (error) {
+      console.error('[BeatSlicerPanel] Generate pattern failed:', error);
+      notify.error(error instanceof Error ? error.message : 'Generate pattern failed');
+    } finally {
+      setIsGenerating(false);
+    }
+  }, [effectiveBuffer, slices, instrument, chopOptions]);
 
   // Export slices to a single DrumKit
   const handleExportToDrumKit = useCallback(async () => {
@@ -546,6 +573,61 @@ export const BeatSlicerPanel: React.FC<BeatSlicerPanelProps> = ({
                     : `Slice to Drum Pads (${Math.min(slices.length, 64)} pads)`}
                 </span>
               </button>
+            </div>
+          )}
+
+          {/* Chopped pattern generator */}
+          {slices.length > 0 && (
+            <div className="space-y-2 p-2 bg-dark-bgSecondary border border-dark-border rounded">
+              <div className="text-[10px] font-mono text-text-secondary">Generate Chopped Pattern</div>
+              <div className="flex items-center gap-2">
+                <CustomSelect
+                  value={chopOptions.style}
+                  onChange={(v) => setChopOptions((o) => ({ ...o, style: v as ChopStyle }))}
+                  className="flex-1"
+                  options={[
+                    { value: 'jungle', label: 'Jungle' },
+                    { value: 'drum_and_bass', label: 'Drum and Bass' },
+                    { value: 'half_time', label: 'Half Time' },
+                    { value: 'boom_bap', label: 'Boom Bap' },
+                  ]}
+                />
+                <CustomSelect
+                  value={String(chopOptions.bars)}
+                  onChange={(v) => setChopOptions((o) => ({ ...o, bars: Number(v) }))}
+                  options={[
+                    { value: '8', label: '8 Bars' },
+                    { value: '16', label: '16 Bars' },
+                  ]}
+                />
+              </div>
+              <div className="flex items-center gap-3">
+                <Knob
+                  label="Density" size="sm" min={0} max={1} defaultValue={DEFAULT_CHOP_OPTIONS.density}
+                  value={chopOptions.density}
+                  onChange={(v) => setChopOptions((o) => ({ ...o, density: v }))}
+                />
+                <Knob
+                  label="Variation" size="sm" min={0} max={1} defaultValue={DEFAULT_CHOP_OPTIONS.variation}
+                  value={chopOptions.variation}
+                  onChange={(v) => setChopOptions((o) => ({ ...o, variation: v }))}
+                />
+                <div className="flex-1 space-y-1">
+                  <div className="text-[10px] font-mono text-text-muted">Seed {chopOptions.seed}</div>
+                  <Button
+                    variant="default" size="sm"
+                    onClick={() => setChopOptions((o) => ({ ...o, seed: 1 + Math.floor(Math.random() * 99999) }))}
+                  >
+                    New Seed
+                  </Button>
+                </div>
+              </div>
+              <Button variant="primary" size="sm" onClick={handleGeneratePattern} disabled={isGenerating || !effectiveBuffer}>
+                {isGenerating ? 'Generating...' : 'Generate Pattern'}
+              </Button>
+              <div className="text-[9px] font-mono text-text-muted">
+                Adds new patterns at the end of the song, on the cursor channel. Existing patterns stay untouched.
+              </div>
             </div>
           )}
 
