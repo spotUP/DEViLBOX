@@ -487,7 +487,7 @@ mds_update_protect
 ; DEViLBOX: update sound driver from YM2612 timer B (ABI +16)
 ;----------------------------------------------------------------------
 ; Call often with interrupts that touch the driver masked (the player
-; shell calls it every 8 scanlines from HINT). Runs mds_update once per
+; shell calls it every 8 scanlines, by the V counter). Runs mds_update once per
 ; timer B overflow, so ticks follow the period of command 0x13 instead
 ; of VBlank. The YM2612 has no interrupt line to the 68000: polled.
 ; INPUT
@@ -509,19 +509,23 @@ mds_timer_update
 	rts
 @tick
 	mds_z80_start
+	move.b	$C00008,d0						; V counter at the overflow poll
+	andi.b	#$F8,d0
+	move.b	d0,w_tick_v(work)
 	; Each poll stops the Z80 and so the PCM driver (1680 polls/s made PCM 31 cents flat).
-	; Skip 3/8 of the period in polls, at most 26: with the PAL VBlank gap (6.1 ms late poll)
-	; the next poll still comes before the overflow for periods of 54 units and up.
+	; Polls come every 8 lines (0.51 ms), VBlank included: a period of P timer B units (0.30 ms)
+	; spans 0.587P (PAL) to 0.591P (NTSC) polls. Skip 37/64 P - 3 of them, less the polls this
+	; tick's own run time spans (counted after mds_update: the song-start update with its
+	; preroll runs ~4 ms); the last 3 (1.5 ms: detection lateness, V counter jump) still poll,
+	; so no overflow is seen late.
 	move.w	w_tick_per(work),d0
-	cmpi.w	#54,d0
-	blo.s	@noskip
-	move.w	d0,d1
-	add.w	d0,d0
-	add.w	d1,d0
-	lsr.w	#3,d0
-	cmpi.w	#26,d0
+	mulu.w	#37,d0
+	lsr.l	#6,d0
+	subq.l	#3,d0
+	bls.s	@noskip
+	cmpi.l	#255,d0
 	bls.s	@skipset
-	moveq	#26,d0
+	moveq	#-1,d0
 @skipset
 	move.b	d0,w_poll_skip(work)
 @noskip
@@ -544,7 +548,18 @@ mds_timer_update
 	nop
 	nop
 	move.b	d1,$4001(zram)
-	mds_z80_start							; falls through to mds_update
+	mds_z80_start
+	bsr.s	mds_update
+	; Polls stop while the tick runs: the skip counts from the overflow, not from the return.
+	move.b	$C00008,d0
+	andi.b	#$F8,d0
+	sub.b	w_tick_v(work),d0				; 8-line steps the main loop missed (mod 32)
+	lsr.b	#3,d0
+	sub.b	d0,w_poll_skip(work)
+	bcc.s	@skipleft
+	clr.b	w_poll_skip(work)
+@skipleft
+	rts
 
 ;======================================================================
 ; update sound driver

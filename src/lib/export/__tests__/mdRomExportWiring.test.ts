@@ -28,9 +28,9 @@ describe('MD ROM export wiring', () => {
   });
 
   it('ships a player that skips timer polls after a tick (each poll stops the Z80 PCM driver)', () => {
-    // cmpi.w #54,d0: the period gate of the poll skip in mds_timer_update. Absent = player.bin not rebuilt from the driver source.
+    // mulu.w #37,d0: the skip length (37/64 of the period) in mds_timer_update. Absent = player.bin not rebuilt from the driver source.
     const bin = readFileSync(join(root, 'public/md/player.bin'));
-    expect(bin.includes(Buffer.from([0x0c, 0x40, 0x00, 0x36]))).toBe(true);
+    expect(bin.includes(Buffer.from([0xc0, 0xfc, 0x00, 0x25]))).toBe(true);
     expect(readFileSync(join(root, 'third-party/mdsdrv/src/mdsdrv.68k'), 'utf8')).toContain('subq.b\t#1,w_poll_skip(work)');
   });
 });
