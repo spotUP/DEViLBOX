@@ -12,6 +12,7 @@ import { DEFAULT_ENVELOPE, DEFAULT_DRUMKIT } from '@typedefs/instrument';
 import { bufferToWav } from '@/utils/audio/SampleProcessing';
 import { arrayBufferToBase64 } from '@/lib/import/InstrumentConverter';
 import type { DrumKitKeyMapping } from '@typedefs/instrument/drums';
+import type { FurnaceUserSample } from '@/types/instrument/furnace';
 
 // Minimal engine interface so callers can pass getToneEngine() without importing it here
 export interface AudioEngine {
@@ -169,6 +170,51 @@ export function buildSlicedInstruments(
       volume: sourceInstrument.volume || -6,
       pan: sourceInstrument.pan || 0,
     } as InstrumentConfig;
+  });
+}
+
+/**
+ * Slice instruments of a Furnace PCM voice: each a copy of the source Furnace instrument (same chip,
+ * same divInsType) whose `furnace.userSample` is the slice's 16-bit PCM at the source rate, so the
+ * chip plays it and the .fur export writes it as SMP2. Cut like sliceWav (zero-crossing snap, end
+ * fade, optional reverse). `sample` carries only the provenance findSliceInstrument matches on (no url:
+ * the audio lives in userSample).
+ */
+export function buildFurnaceSlicedInstruments(
+  sourceInstrument: InstrumentConfig,
+  slices: BeatSlice[],
+  newIds: number[],
+  pcm: FurnaceUserSample,
+  namePrefix = 'Slice',
+  reverse = false,
+): InstrumentConfig[] {
+  const furnace = sourceInstrument.furnace;
+  if (!furnace) throw new Error('buildFurnaceSlicedInstruments: the source is not a Furnace instrument');
+  // snapCut and the fade read float sample data; the sign test only needs the shape.
+  const floats = Float32Array.from(pcm.data, (v) => v / 32768);
+  const audio: SliceAudio = { numberOfChannels: 1, sampleRate: pcm.rate, getChannelData: () => floats };
+  return slices.map((slice, i) => {
+    const sliceName = slice.label || `${namePrefix} ${i + 1}`;
+    const instrumentName = sourceInstrument.name ? `${sourceInstrument.name} - ${sliceName}` : sliceName;
+    const cut = snapCut(audio, slice.startFrame, slice.endFrame);
+    const data = pcm.data.slice(cut.start, cut.end);
+    const fade = Math.min(Math.round(pcm.rate * CUT_FADE_S), Math.floor(data.length / 2));
+    for (let n = 1; n <= fade; n++) data[data.length - n] = Math.round(data[data.length - n] * (n - 1) / fade);
+    if (reverse) data.reverse();
+    return {
+      ...sourceInstrument,
+      id: newIds[i],
+      name: instrumentName.slice(0, 22),
+      furnace: { ...furnace, userSample: { name: sliceName, data, rate: pcm.rate } },
+      sample: {
+        url: '', baseNote: 'C-4', detune: 0, loop: false, loopStart: 0, loopEnd: data.length,
+        sampleRate: pcm.rate, playbackRate: 1,
+        sourceInstrumentId: sourceInstrument.id, sliceStart: slice.startFrame, sliceEnd: slice.endFrame,
+        // Provenance only: the PCM is already reversed.
+        reverse,
+      },
+      effects: [],
+    };
   });
 }
 
