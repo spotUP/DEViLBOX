@@ -12,7 +12,7 @@
 import React, { useState, useCallback, useMemo, useEffect, useRef } from 'react';
 import {
   Zap, Grid3X3, MousePointer2, Play, Trash2,
-  Download, ChevronDown, ChevronUp, X, Wand2,
+  Download, ChevronDown, ChevronUp, X, Wand2, Square,
 } from 'lucide-react';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { useInstrumentStore, notify } from '../../stores';
@@ -29,8 +29,10 @@ import { useStemSeparation } from '@/hooks/useStemSeparation';
 import { Button } from '@components/ui/Button';
 import { Knob } from '@components/controls/Knob';
 import {
-  DEFAULT_CHOP_OPTIONS, chopCharacterOf, withChopCharacter, type ChopCharacter, type ChopOptions, type ChopStyle,
+  DEFAULT_CHOP_OPTIONS, chopCharacterOf, withChopCharacter, generateChopPattern,
+  type ChopCharacter, type ChopEvent, type ChopOptions, type ChopStyle,
 } from '../../lib/audio/BreakPatternGenerator';
+import { HIT_CLASS_COLORS } from '../../utils/audio/drawSampleWaveform';
 import { writeChopPattern } from '../../lib/audio/breakPatternToTracker';
 
 /** A typed value, written on Enter or blur; Escape or a bad entry restores the shown value. */
@@ -94,6 +96,8 @@ export const BeatSlicerPanel: React.FC<BeatSlicerPanelProps> = ({
   const [isExportingPads, setIsExportingPads] = useState(false);
   const [chopOptions, setChopOptions] = useState<ChopOptions>(DEFAULT_CHOP_OPTIONS);
   const [isGenerating, setIsGenerating] = useState(false);
+  const [isPreviewing, setIsPreviewing] = useState(false);
+  const previewTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
   const [isolateDrums, setIsolateDrums] = useState(false);
 
   // Stem separation for drum isolation
@@ -144,6 +148,51 @@ export const BeatSlicerPanel: React.FC<BeatSlicerPanelProps> = ({
   const hitClasses = useMemo(() => breakAnalysis?.slices.map((s) => s.hitClass) ?? [], [breakAnalysis]);
   useEffect(() => { onHitClassesChange?.(hitClasses); }, [hitClasses, onHitClassesChange]);
   const breakSeconds = effectiveBuffer?.duration ?? 0;
+
+  // The events Generate would write now: drives the lock grid and the preview.
+  const previewEvents = useMemo<ChopEvent[]>(() => {
+    if (!breakAnalysis) return [];
+    try { return generateChopPattern(breakAnalysis.slices, breakAnalysis.bars, chopOptions); } catch { return []; }
+  }, [breakAnalysis, chopOptions]);
+  const lockedKeys = useMemo(
+    () => new Set((chopOptions.locked ?? []).map((e) => `${e.bar}:${e.step}`)),
+    [chopOptions.locked],
+  );
+  // Locks point at slice indices and bars; new slices or a new length make them meaningless.
+  useEffect(() => {
+    setChopOptions((o) => (o.locked?.length ? { ...o, locked: [] } : o));
+  }, [slices, chopOptions.bars]);
+  const toggleLock = useCallback((event: ChopEvent) => {
+    setChopOptions((o) => {
+      const locked = o.locked ?? [];
+      const has = locked.some((e) => e.bar === event.bar && e.step === event.step);
+      return {
+        ...o,
+        locked: has ? locked.filter((e) => e.bar !== event.bar || e.step !== event.step) : [...locked, event],
+      };
+    });
+  }, []);
+
+  const stopPreview = useCallback(() => {
+    previewTimersRef.current.forEach(clearTimeout);
+    previewTimersRef.current = [];
+    setIsPreviewing(false);
+  }, []);
+  useEffect(() => stopPreview, [stopPreview]);
+  // Play the generated events through the slice preview at the break tempo; the song is not touched.
+  // shortcut: setTimeout scheduling jitters by a few ms; move to AudioContext-timed starts if it audibly drags.
+  const startPreview = useCallback(() => {
+    if (!effectiveBuffer || !breakAnalysis || previewEvents.length === 0 || breakSeconds <= 0) return;
+    stopPreview();
+    const stepMs = (breakSeconds / (breakAnalysis.bars * 16)) * 1000;
+    const engine = getToneEngine();
+    previewTimersRef.current = previewEvents.map((e) => setTimeout(() => {
+      const slice = slices[e.slice];
+      if (slice) void engine.previewSlice(instrument.id, slice.startFrame, slice.endFrame, effectiveBuffer);
+    }, (e.bar * 16 + e.step + e.delay) * stepMs));
+    previewTimersRef.current.push(setTimeout(() => setIsPreviewing(false), chopOptions.bars * 16 * stepMs));
+    setIsPreviewing(true);
+  }, [effectiveBuffer, breakAnalysis, previewEvents, breakSeconds, slices, instrument.id, chopOptions.bars, stopPreview]);
 
   const setHitClass = useCallback((index: number, hitClass: SliceHitClass | undefined) => {
     setSlices(setSliceHitClass(slices, index, hitClass));
@@ -259,10 +308,11 @@ export const BeatSlicerPanel: React.FC<BeatSlicerPanelProps> = ({
     setIsGenerating(true);
     try {
       const result = await writeChopPattern(instrument, effectiveBuffer, slices, chopOptions);
-      notify.success(
-        `Added ${result.patterns} patterns (${chopOptions.bars} bars, ${result.hits} hits) at the end of the song. `
-        + `Break: ${result.breakBars} bars; song tempo set to ${Math.round(result.bpm)} BPM`,
-      );
+      const summary = `${result.patterns} patterns (${chopOptions.bars} bars, ${result.hits} hits). `
+        + `Break: ${result.breakBars} bars; song tempo set to ${Math.round(result.bpm)} BPM`;
+      if (result.replaced) notify.success(`Replaced the last generated ${summary}`);
+      else if (result.appendedReason) notify.warning(`Added new patterns at the end of the song because ${result.appendedReason}: ${summary}`);
+      else notify.success(`Added at the end of the song: ${summary}`);
     } catch (error) {
       console.error('[BeatSlicerPanel] Generate pattern failed:', error);
       notify.error(error instanceof Error ? error.message : 'Generate pattern failed');
@@ -595,7 +645,14 @@ export const BeatSlicerPanel: React.FC<BeatSlicerPanelProps> = ({
                 onChange={(v) => setChopOptions((o) => ({ ...o, fillFrequency: v / 100 }))}
               />
               <div className="flex-1 space-y-1">
-                <div className="text-[10px] font-mono text-text-muted">Seed {chopOptions.seed}</div>
+                <TypedField label="Seed" title="Seed number: the same seed and settings give the same pattern"
+                  value={String(chopOptions.seed)}
+                  onCommit={(text) => {
+                    const seed = Number(text.trim());
+                    if (!Number.isInteger(seed) || seed < 1) return false;
+                    setChopOptions((o) => ({ ...o, seed }));
+                    return true;
+                  }} />
                 <Button
                   variant="default" size="sm"
                   onClick={() => setChopOptions((o) => ({ ...o, seed: 1 + Math.floor(Math.random() * 99999) }))}
@@ -649,6 +706,37 @@ export const BeatSlicerPanel: React.FC<BeatSlicerPanelProps> = ({
                 onChange={(v) => setChopOptions((o) => ({ ...o, splitChannels: v }))}
               />
             </div>
+            {previewEvents.length > 0 && (
+              <div className="space-y-0.5" title="Click a hit to lock it; locked hits stay when you reroll">
+                {Array.from({ length: chopOptions.bars }, (_, bar) => (
+                  <div key={bar} className="flex gap-px">
+                    {Array.from({ length: 16 }, (_, step) => {
+                      const event = previewEvents.find((e) => e.bar === bar && e.step === step);
+                      const hitClass = event ? breakAnalysis?.slices[event.slice]?.hitClass : undefined;
+                      const locked = lockedKeys.has(`${bar}:${step}`);
+                      return (
+                        <button
+                          key={step} type="button" disabled={!event}
+                          aria-label={`Bar ${bar + 1} step ${step + 1}${hitClass ? ` ${hitClass}` : ''}${locked ? ' locked' : ''}`}
+                          onClick={() => event && toggleLock(event)}
+                          className={`h-3 flex-1 rounded-sm border ${locked ? 'border-accent-primary' : 'border-dark-border'} ${hitClass ? '' : 'bg-dark-bgTertiary'} ${step % 4 === 0 ? 'ml-0.5' : ''}`}
+                          style={hitClass ? { backgroundColor: HIT_CLASS_COLORS[hitClass] } : undefined}
+                        />
+                      );
+                    })}
+                  </div>
+                ))}
+              </div>
+            )}
+            <div className="flex gap-2">
+              <Button variant="default" size="sm" icon={<Play size={12} />} onClick={startPreview}
+                disabled={isPreviewing || previewEvents.length === 0}>
+                Preview
+              </Button>
+              <Button variant="default" size="sm" icon={<Square size={12} />} onClick={stopPreview} disabled={!isPreviewing}>
+                Stop
+              </Button>
+            </div>
             <Button variant="primary" size="sm" fullWidth icon={<Wand2 size={12} />} loading={isGenerating}
               onClick={handleGeneratePattern} disabled={isGenerating || !effectiveBuffer || noSlices}>
               {isGenerating ? 'Generating...' : 'Generate Pattern'}
@@ -657,8 +745,8 @@ export const BeatSlicerPanel: React.FC<BeatSlicerPanelProps> = ({
               {noSlices
                 ? 'Slice the sample first (step 1).'
                 : chopOptions.splitChannels
-                  ? 'Adds new patterns at the end of the song: kick, snare and hats on three channels from the cursor channel. Existing patterns stay untouched.'
-                  : 'Adds new patterns at the end of the song, on the cursor channel. Existing patterns stay untouched.'}
+                  ? 'Kick, snare and hats on three channels from the cursor channel. Generate again replaces the last generated patterns; if you edited them, it adds new ones at the end instead.'
+                  : 'Writes on the cursor channel. Generate again replaces the last generated patterns; if you edited them, it adds new ones at the end instead.'}
             </div>
           </div>
 

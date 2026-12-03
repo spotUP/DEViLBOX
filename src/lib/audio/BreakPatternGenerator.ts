@@ -12,6 +12,7 @@
  */
 
 import type { AnnotatedBeatSlice } from '../../types/beatSlicer';
+import type { Pattern } from '../../types/tracker';
 import { stepAccent, type Lfsr } from '../../engine/uprough/hitPlacement';
 import {
   BACKBONE_STEPS, CHOP_FILL_LANE, CHOP_STYLE_RULES, CHOP_STYLE_STEPS, REVERSE_SNARE_STEPS, chopBarStream, chopSubStream,
@@ -59,6 +60,12 @@ export interface ChopOptions {
   drift?: number;
   /** 0-1, how often a bar ends in a fill: 0 never, 1 every phrase end and mid-phrase and often between. Unset = the style's roll bars. */
   fillFrequency?: number;
+  /**
+   * Events kept through a reroll (the Generate lock grid). A lock replaces the generated hit at its
+   * step, except on a backbone step whose hit class it does not match (kick on the backbone kicks,
+   * snare on two and four, or three in half-time): the backbone rule wins there.
+   */
+  locked?: ChopEvent[];
 }
 
 /** Character presets of the Generate section: drift, fill frequency and the fill knobs together. */
@@ -326,11 +333,22 @@ export function generateChopPattern(
       if (last >= 0) grid[last] = { ...grid[last]!, retrig: false, slide: PITCH_DROP_SLIDE };
     }
 
+    const backboneSnares = halfTime ? [8] : [4, 12];
+    const locks = (options.locked ?? []).filter((e) => e.bar === bar && slices[e.slice]
+      && (!rules.backboneKicks.includes(e.step) || slices[e.slice].hitClass === 'kick')
+      && (!backboneSnares.includes(e.step) || slices[e.slice].hitClass === 'snare'));
+    const lockedSteps = new Set(locks.map((e) => e.step));
     grid.forEach((cell, step) => {
+      if (lockedSteps.has(step)) return;
       // Slide and stretch hits own the one effect column XM plays, so they take no swing delay.
       const swung = step % 2 === 1 && !cell?.retrig && cell?.slide === undefined && cell?.stretch === undefined;
       if (cell) events.push({ bar, step, ...cell, delay: swung ? swing : 0 });
     });
+    if (locks.length > 0) {
+      const start = events.findIndex((e) => e.bar === bar);
+      const barEvents = [...events.splice(start < 0 ? events.length : start), ...locks.map((e) => ({ ...e }))];
+      events.push(...barEvents.sort((a, b) => a.step - b.step));
+    }
   }
   return events;
 }
@@ -484,4 +502,33 @@ export function chopEventLanes(
   });
   const folded = laneCount === 3 ? [] : laneCount === 2 ? ['hats'] : ['hats', 'snares'];
   return { lanes, laneCount, folded };
+}
+
+/** Rows of 16ths per generated pattern (four bars). */
+export const CHOP_ROWS_PER_PATTERN = 64;
+
+/** Cell fingerprint of a pattern: every channel's rows, the fields a hand edit changes. */
+export function chopPatternFingerprint(pattern: Pick<Pattern, 'channels'>): string {
+  return pattern.channels.map((ch) => ch.rows.map((r) =>
+    `${r.note},${r.instrument},${r.volume},${r.effTyp},${r.eff},${r.effTyp2},${r.eff2}`).join(';')).join('|');
+}
+
+/**
+ * The patterns of the last Generate from `sourceInstrumentId`, in generation order, and whether a
+ * later Generate may replace them: not when one was edited by hand or deleted. Null = none in the song.
+ */
+export function findChopRegeneration(
+  patterns: readonly Pick<Pattern, 'channels' | 'chopRegion'>[], sourceInstrumentId: number,
+): { generation: number; indices: number[]; replaceable: boolean } | null {
+  let generation = -1;
+  for (const p of patterns) {
+    if (p.chopRegion?.sourceInstrumentId === sourceInstrumentId) generation = Math.max(generation, p.chopRegion.generation);
+  }
+  if (generation < 0) return null;
+  const indices = patterns.map((p, i) => (p.chopRegion?.generation === generation ? i : -1)).filter((i) => i >= 0)
+    .sort((a, b) => patterns[a].chopRegion!.index - patterns[b].chopRegion!.index);
+  const expected = Math.ceil(patterns[indices[0]].chopRegion!.options.bars * 16 / CHOP_ROWS_PER_PATTERN);
+  const replaceable = indices.length === expected
+    && indices.every((i) => chopPatternFingerprint(patterns[i]) === patterns[i].chopRegion!.fingerprint);
+  return { generation, indices, replaceable };
 }

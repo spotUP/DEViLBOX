@@ -86,7 +86,7 @@ const COLORS = {
 };
 
 // Slice marker colour per hit type, from the channel palette (red is the waveform, so no red).
-const HIT_CLASS_COLORS: Record<SliceHitClass, string> = {
+export const HIT_CLASS_COLORS: Record<SliceHitClass, string> = {
   kick: CHANNEL_COLORS[2],  // Orange
   snare: CHANNEL_COLORS[6], // Cyan
   hat: CHANNEL_COLORS[3],   // Yellow

@@ -126,6 +126,9 @@ const safeCancelIdleCallback = cancelIdleCallbackPolyfill;
  *       `nativeCompanionFiles`. Purely additive AND forward-compatible: schema-21
  *       projects load under 22 (they just have no companions), so this bump does
  *       NOT hard-discard older data — see `src/lib/persistence/migrations/`.
+ * - 28: Pattern.chopRegion — beat slicer generator memory per generated pattern
+ *       (options, slice snapshot, instrument map, locks, cell fingerprint).
+ *       Purely additive; patterns without it load identically to v27.
  */
 const SCHEMA_VERSION = CURRENT_SCHEMA;
 

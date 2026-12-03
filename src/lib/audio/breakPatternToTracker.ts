@@ -1,11 +1,13 @@
 /**
  * Glue: a generated chop pattern into the song. Slice instruments are reused or made
- * through the instrument store; the cells go into NEW patterns appended to the order
- * list. An existing pattern is never written.
+ * through the instrument store. The cells replace the patterns of the last Generate from
+ * the same break when those are untouched (Pattern.chopRegion fingerprint); otherwise they
+ * go into NEW patterns appended to the order list.
  */
 
 import type { InstrumentConfig } from '../../types/instrument';
 import type { InstrumentChange } from '../../stores/useHistoryStore';
+import type { ChopRegion } from '../../types/tracker';
 import type { BeatSlice } from '../../types/beatSlicer';
 import { useInstrumentStore, useTrackerStore, useCursorStore, useTransportStore } from '../../stores';
 import { createEmptyPattern } from '../../stores/useTrackerStore';
@@ -13,14 +15,16 @@ import { getActiveFormatLimits, checkFormatViolation } from '../formatCompatibil
 import { stringNoteToXM } from '../xmConversions';
 import { analyzeBreak } from './BeatSliceAnalyzer';
 import {
-  generateChopPattern, chopEventsToCells, chopEventLanes, sliceOffsets, SAMPLE_OFFSET_UNIT, type ChopCell, type ChopOptions,
+  generateChopPattern, chopEventsToCells, chopEventLanes, sliceOffsets, SAMPLE_OFFSET_UNIT, CHOP_ROWS_PER_PATTERN,
+  chopPatternFingerprint, findChopRegeneration, type ChopCell, type ChopOptions,
 } from './BreakPatternGenerator';
 import { notify } from '@/stores/useNotificationStore';
 
 /** Four bars of 16 rows: the tracker's standard pattern, inside every format's row limit. */
-const ROWS_PER_PATTERN = 64;
+const ROWS_PER_PATTERN = CHOP_ROWS_PER_PATTERN;
 
-export interface ChopWriteResult { patterns: number; hits: number; bpm: number; breakBars: number }
+/** `replaced`: the last Generate's patterns were rewritten in place; `appendedReason`: why they were not. */
+export interface ChopWriteResult { patterns: number; hits: number; bpm: number; breakBars: number; replaced: boolean; appendedReason?: string }
 
 /** The slice instrument of `source` for these frames and direction, when the song already has it. */
 function findSliceInstrument(source: InstrumentConfig, slice: BeatSlice, reverse: boolean): number | undefined {
@@ -152,12 +156,16 @@ export async function writeChopPattern(
   // Ask the format-limit questions first, so patterns, order and cells are one undo step.
   const first = tracker.patterns.length;
   const count = Math.ceil(options.bars * 16 / ROWS_PER_PATTERN);
-  if (limits && first + count > limits.maxPatterns && !await checkFormatViolation('patternCount',
+  const last = findChopRegeneration(tracker.patterns, source.id);
+  const replace = last?.replaceable && last.indices.length === count ? last.indices : null;
+  const appendedReason = !last || replace ? undefined
+    : last.replaceable ? 'the bar count changed' : 'the last generated patterns were edited by hand';
+  if (!replace && limits && first + count > limits.maxPatterns && !await checkFormatViolation('patternCount',
     `Adding ${count} patterns exceeds ${limits.name} limit of ${limits.maxPatterns} patterns.`)) {
     dropCreated();
     throw new Error('Generation cancelled at the song format limit');
   }
-  if (limits && tracker.patternOrder.length + count > limits.maxPositions && !await checkFormatViolation('positionCount',
+  if (!replace && limits && tracker.patternOrder.length + count > limits.maxPositions && !await checkFormatViolation('positionCount',
     `Adding ${count} positions exceeds ${limits.name} limit of ${limits.maxPositions} positions.`)) {
     dropCreated();
     throw new Error('Generation cancelled at the song format limit');
@@ -167,21 +175,47 @@ export async function writeChopPattern(
     const config = useInstrumentStore.getState().instruments.find((inst) => inst.id === id);
     return config ? [{ id, before: null, after: structuredClone(config) }] : [];
   });
-  tracker.multiPatternEdit('Generate chopped break', (song) => {
-    for (let n = 0; n < count; n++) {
-      song.patterns.push(createEmptyPattern(ROWS_PER_PATTERN, channels));
-      song.patternOrder.push(first + n);
-    }
+  const targets = replace ?? Array.from({ length: count }, (_, n) => first + n);
+  const generation = Math.max(Date.now(), (last?.generation ?? 0) + 1);
+  const region: Omit<ChopRegion, 'index' | 'firstBar' | 'fingerprint'> = {
+    generation,
+    channels: lanes.map((lane) => lane.channel),
+    options: structuredClone(options),
+    sliceSnapshot: {
+      sourceBars: analysis.bars,
+      slices: analysis.slices.map(({ bar, step, hitClass, amp }) => ({ bar, step, hitClass, amp })),
+    },
+    sourceInstrumentId: source.id,
+    instrumentIds: cellOptions.instrumentIds,
+    reverseInstrumentIds: [...reverse],
+    sampleOffset: cellOptions.sampleOffset && {
+      offsets: [...cellOptions.sampleOffset.offsets], sliceRows: [...cellOptions.sampleOffset.sliceRows],
+    },
+    baseNote: cellOptions.baseNote,
+    speed,
+    lockedRows: [...(options.locked ?? [])],
+  };
+  tracker.multiPatternEdit(replace ? 'Regenerate chopped break' : 'Generate chopped break', (song) => {
+    targets.forEach((index) => {
+      const old = song.patterns[index];
+      const fresh = createEmptyPattern(ROWS_PER_PATTERN, channels);
+      if (old) song.patterns[index] = { ...fresh, id: old.id, name: old.name };
+      else { song.patterns.push(fresh); song.patternOrder.push(index); }
+    });
     for (const lane of lanes) {
       lane.cells.forEach((cell, row) => {
         if (cell.note === 0 && cell.effTyp === 0) return;
-        const pattern = song.patterns[first + Math.floor(row / ROWS_PER_PATTERN)];
+        const pattern = song.patterns[targets[Math.floor(row / ROWS_PER_PATTERN)]];
         Object.assign(pattern.channels[lane.channel].rows[row % ROWS_PER_PATTERN], cell);
       });
     }
+    targets.forEach((index, n) => {
+      const pattern = song.patterns[index];
+      pattern.chopRegion = { ...structuredClone(region), index: n, firstBar: n * 4, fingerprint: chopPatternFingerprint(pattern) };
+    });
   }, instruments);
   // The rows are 16ths at the song speed, so the break plays at its own tempo.
   useTransportStore.getState().setBPM(Math.round(analysis.bpm));
 
-  return { patterns: count, hits: events.length, bpm: analysis.bpm, breakBars: analysis.bars };
+  return { patterns: count, hits: events.length, bpm: analysis.bpm, breakBars: analysis.bars, replaced: replace !== null, appendedReason };
 }

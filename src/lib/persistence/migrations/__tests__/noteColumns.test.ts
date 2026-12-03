@@ -23,7 +23,7 @@ describe('note column migration (schema 27)', () => {
     const project = { schemaVersion: 26, patterns: pat() };
     migrateSavedProject(project, 26);
     expect(project.schemaVersion).toBe(CURRENT_SCHEMA);
-    expect(CURRENT_SCHEMA).toBe(27);
+    expect(CURRENT_SCHEMA).toBeGreaterThanOrEqual(27);
     expect((project.patterns[0].channels[0].rows[0] as Record<string, unknown>).extraNotes).toHaveLength(3);
   });
 });

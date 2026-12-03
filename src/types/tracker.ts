@@ -4,6 +4,8 @@
  */
 
 import type { DubLane } from './dub';
+import type { ChopEvent, ChopOptions } from '@/lib/audio/BreakPatternGenerator';
+import type { SliceHitClass } from './beatSlicer';
 import type { EffectNotation } from '@/lib/tracker/effectNotation';
 import type { NoteColumnCell } from '@/lib/tracker/noteColumns';
 
@@ -229,6 +231,37 @@ export interface Pattern {
    * playback (see DubLanePlayer).
    */
   dubLane?: DubLane;
+  /**
+   * Beat slicer generator memory (schema 28): written by Generate on each pattern it made.
+   * Undefined = not generated; loads and plays exactly as before.
+   */
+  chopRegion?: ChopRegion;
+}
+
+/** What one Generate wrote into one pattern, so a later Generate or live-chop edit can rebuild it. */
+export interface ChopRegion {
+  /** Shared by every pattern of one Generate; Date.now() at generate time, so the highest is the last. */
+  generation: number;
+  /** Index of this pattern inside its generation; it holds bars from `index * 4`. */
+  index: number;
+  firstBar: number;
+  /** Channel per lane: one lane, or kick / snare / hats with Split onto Channels. */
+  channels: number[];
+  options: ChopOptions;
+  /** Per-bar overrides of the options (live-chop); empty until that lands. */
+  barOverrides?: Record<number, Partial<Pick<ChopOptions, 'drift' | 'fillFrequency' | 'seed'>>>;
+  sliceSnapshot: { sourceBars: number; slices: { bar: number; step: number; hitClass: SliceHitClass; amp: number }[] };
+  sourceInstrumentId: number;
+  instrumentIds: number[];
+  /** [slice index, reversed instrument id] pairs. */
+  reverseInstrumentIds: [number, number][];
+  sampleOffset?: { offsets: [number, number][]; sliceRows: number[] };
+  baseNote: number;
+  speed: number;
+  /** Locked events of the Generate lock grid. */
+  lockedRows: ChopEvent[];
+  /** Cell fingerprint of the whole pattern as Generate left it; a mismatch means it was edited by hand. */
+  fingerprint: string;
 }
 
 /**
