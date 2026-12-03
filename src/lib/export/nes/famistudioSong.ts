@@ -1849,7 +1849,9 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             // shortcut: under a vibrato / pitch-macro override the slide stays a 0x50 (summing the override in per frame
             // measured worse on Bop pulse1/2: 166/343 -> 205/407).
             if (curveMiss && (n > 0 || noAttack) && (vibOn === -1 || vibOn === slideEnv) && playsOut()) {
-              const rowPh = rowPhase(ri), raw = pulsePeriodRaw(from), base = pFrom(from) + (fineSent || 0), d: number[] = [];
+              // The envelope starts at the attack, so it runs at the note's own phase: an EDxx delay moves the attack by a
+              // fractional frame (turtle_byte pulse2 frame 351, 50 Hz ED01: row phase -0.4 + delay 1.2 = attack phase -0.2).
+              const rowPh = notePhase(rowPhase(ri) + delay * perTick - Math.round(delay * perTick)), raw = pulsePeriodRaw(from), base = pFrom(from) + (fineSent || 0), d: number[] = [];
               const start = envCarry;
               // No next note or slide in this pass: the envelope must reach the target (it then holds), else it would freeze
               // mid-slide; stop it there, the held last offset covers the rest. A slide longer than one envelope (the engine's
