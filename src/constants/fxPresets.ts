@@ -713,7 +713,7 @@ export const FX_PRESETS: FxPreset[] = [
     ] },
   { name: 'Tape Delay Machine', description: 'Full tape delay with saturation, wow, flutter', tags: ['Creative', 'Delay', 'Lo-Fi'], gainCompensationDb: -2.6,
     effects: [
-      { category: 'wasm', type: 'TapeDelay', enabled: true, wet: 50, parameters: { delayTime: 0.375, feedback: 0.5, mix: 0.5, toneFreq: 3000, drive: 0.3, wowRate: 0.5, wowDepth: 0.15, flutterRate: 5, flutterDepth: 0.1 } },
+      { category: 'wasm', type: 'TapeDelay', enabled: true, wet: 50, parameters: { delayTime: 0.375, feedback: 0.5, mix: 0.75, toneFreq: 3000, drive: 0.3, wowRate: 0.5, wowDepth: 0.15, flutterRate: 5, flutterDepth: 0.1 } },
     ] },
 
   // ═══ COMPRESSION ═══

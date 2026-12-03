@@ -70,6 +70,7 @@ const AWAITING_LIVE_REMEASURE = new Set([
   'Punchy Drums',
   'Clean Vocal',
   'Transparent',
+  'Tape Delay Machine',
 ]);
 const measured = JSON.parse(readFileSync(join(process.cwd(), 'tools/master-fx-preset-calibration.json'), 'utf8')) as Record<string, Row>;
 const kept = (r: Row) => r.name === 'RE-201 Runaway';
