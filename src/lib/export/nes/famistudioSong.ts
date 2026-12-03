@@ -1279,7 +1279,13 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             } else {
               n = ch === NOISE_CH ? noiseNote(nv, properNoise) : nv - NOTE_OFFSET + (fds && ch === 5 ? FDS_NOTE_SHIFT : 0);
               if (fds && ch === 5 && n > FDS_TOP_NOTE && n <= 96) lossy.add('FDS note above the 12-bit period range (table index 93)');
-              if (n < 1 || n > 96) { lossy.add('note outside FamiStudio range C-1..B-8 (clamped)'); n = Math.max(1, Math.min(96, n)); }
+              // The driver plays note + arp step (famistudio_ca65.s, unchecked 8-bit add before the note table): a note past B-8
+              // whose instrument arp (relative, no delay) brings every step back into the table is kept, not clamped first
+              // (The East FDS order 11 row 76: C-6 + 24 = 97, Cool Bass arp -24 -> 73 = 1226; clamped to 96 it played 1157).
+              const arpIn = curIns?.macros.find((x) => x.code === MACRO_ARP && x.length > 0);
+              const arpLands = ch !== NOISE_CH && n > 96 && n <= 255 && !!arpIn && arpIn.delay === 0
+                && arpIn.data.slice(0, arpIn.length).every((v) => !arpIsFixed(v) && n + v >= 1 && n + v <= 96);
+              if ((n < 1 || n > 96) && !arpLands) { lossy.add('note outside FamiStudio range C-1..B-8 (clamped)'); n = Math.max(1, Math.min(96, n)); }
               // fds.cpp:252-255 writes $4084 = (depth ? 0x80 : 0) | 0x40 | depth: depth 0 keeps the sweep gain the last deeper
               // instrument set (puNES core, default fdsCore 0, never clocks envelopes: no $408A write) and the mod unit runs on
               // speed; the player halts the mod at depth 0, so hand it the held gain with the 0x58 depth override (kept on attack).

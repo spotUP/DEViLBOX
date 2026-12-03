@@ -215,8 +215,9 @@ describe('FDS vibrato depth and arpeggio (The East.fur, FDS channel only)', () =
   }, 120000);
 
   it('takes the vibrato offset on the arpeggiated note, also on a 04xy row without a note', async () => {
-    const top = vibIdx(await build(false), true)[0];
-    expect(vibIdx(await build(true), false)).toEqual([top - 24]); // depth at index top-24 stays inside +-63: absolute envelope
+    // The top note is index 102 (past B-8): without arp it clamps to 96; with arp -24 the driver plays 102 - 24 = 78.
+    expect(vibIdx(await build(false), true)).toEqual([96]);
+    expect(vibIdx(await build(true), false)).toEqual([78]); // depth at index 78 stays inside +-63: absolute envelope
   }, 120000);
 });
 
@@ -380,5 +381,13 @@ describe('FDS linear-pitch slide (infinity.fur order 6 row 9, E1 81 on E-3)', ()
     const [step, curveErr] = bestSlideStep({ rawFrom: 0, furAt, fromPeriod: 773, toPeriod: 819, unitsPerTick: 128, totalUnits: 128, dirUp: true, furPitch: 0, fsOffset: 0, frames: 6, perTick: 1, guess: 92 });
     expect(step).toBeGreaterThanOrEqual(92); // 2 * (819 - 773) half-units: reached on the first frame
     expect(curveErr).toBe(0);
+  });
+});
+
+describe('FDS note past B-8 brought back by the instrument arp (The East.fur, Cool Bass arp -24)', () => {
+  it('keeps C-6 + 24 = 97 for the driver to add arp -24 (table 73 = 1226), not clamped to 96 (1157, frames 4452-4775)', async () => {
+    const m = await load('public/data/songs/furnace/nes/The East.fur');
+    const song = furnaceToFamistudio(m, 0, 0x2000);
+    expect(song.lossy.some((l) => l.includes('(clamped)'))).toBe(false);
   });
 });
