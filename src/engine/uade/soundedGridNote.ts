@@ -14,6 +14,7 @@ import { sm1IndexToXM, xmToSm1Index } from './encoders/SidMon1Encoder';
 import { DM1_PERIODS, dm1IndexToNote, noteToDM1Index } from '@/lib/import/formats/DeltaMusic1Notes';
 import { periodToPitch } from '@/lib/amiga/periodNotes';
 import { fcPeriodIdxToXM } from '@/lib/import/formats/FCNotes';
+import { isPitchedNote, noteValueToPitch, pitchToNoteValue } from '@/lib/tracker/noteValue';
 
 export function soundedGridNote(
   layout: UADEPatternLayout | UADEVariablePatternLayout | undefined,
@@ -21,7 +22,10 @@ export function soundedGridNote(
   stored?: Partial<TrackerCell>,
 ): number {
   const t = layout?.playTranspose?.(pattern, row, channel) ?? 0;
-  if (note <= 0 || note >= 97) return note;
+  if (!isPitchedNote(note)) return note;
+  // shortcut: the octave below C-0 (stored -12..-1) keeps its value in the three table formats; their helpers index
+  // from C-0 up. Upgrade when one of them stores a low-octave note.
+  if (note < 0 && (layout?.formatId === 'deltaMusic1' || layout?.formatId === 'futureComposer' || layout?.formatId === 'sidmon1')) return note;
   if (layout?.formatId === 'deltaMusic1') {
     // The stored byte counts only while it still names the grid note (an edited cell drops it).
     const byte = stored?.period && dm1IndexToNote(stored.period) === note ? stored.period : noteToDM1Index(note);
@@ -35,5 +39,6 @@ export function soundedGridNote(
   }
   if (t === 0) return note;
   if (layout?.formatId === 'sidmon1') return sm1IndexToXM(xmToSm1Index(note) + t);
-  return note + t;
+  // Through the pitch: stored values skip 0 (empty), so a transpose across C-0 must not count it as a step.
+  return pitchToNoteValue(noteValueToPitch(note)! + t);
 }

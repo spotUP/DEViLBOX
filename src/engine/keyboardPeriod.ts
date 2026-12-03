@@ -27,14 +27,16 @@ export function gridNoteOfName(name: string): number {
  * XM-style one (note numbers, not periods).
  */
 export function keyboardPeriod(
-  modPlayback: { usePeriodPlayback?: boolean } | undefined,
+  modPlayback: { usePeriodPlayback?: boolean; relativeNote?: number } | undefined,
   note: string,
   amigaMode: boolean,
   given?: number,
 ): number | undefined {
   if (given) return given;
   if (!modPlayback?.usePeriodPlayback || !amigaMode) return undefined;
-  return noteToPeriod(gridNoteOfName(note)) || undefined;
+  const period = noteToPeriod(gridNoteOfName(note));
+  // relativeNote: the instrument's own note-on offset (e.g. the PumaTracker pitch script D0), so the key sounds the song pitch.
+  return period ? period * 2 ** (-(modPlayback.relativeNote ?? 0) / 12) : undefined;
 }
 
 /**

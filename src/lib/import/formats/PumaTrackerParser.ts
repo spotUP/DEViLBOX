@@ -369,6 +369,7 @@ export async function parsePumaTrackerFile(
   // Byte offsets for each instrument's data block (for uadeChipRam).
   // Each entry: { start: file offset of "inst" marker, end: file offset after pitch script }
   const instrOffsets: Array<{ start: number; end: number }> = [];
+  const noteShifts: number[] = []; // per instrument, semitones, from the pitch script D0
 
   for (let ins = 0; ins < numInstruments; ins++) {
     if (!readMagic(view, pos, 'inst')) {
@@ -386,6 +387,8 @@ export async function parsePumaTrackerFile(
     }
     pos += 4;
 
+    // The pitch script opens with D0 = note offset at note-on, signed, 2 per semitone (st-castle 1: -24 = -12 semitones).
+    noteShifts.push(u8(view, pos) === 0xD0 ? view.getInt8(pos + 1) / 2 : 0);
     pos = skipPitchScript(view, pos);
     instrOffsets.push({ start: instrStart, end: pos });
   }
@@ -468,6 +471,8 @@ export async function parsePumaTrackerFile(
         loopEnd,
       );
       pumaSamplerInst.uadeChipRam = pumaChipRam;
+      // Key preview plays the note the song sounds: keyboardPeriod applies relativeNote.
+      if (noteShifts[ins] && pumaSamplerInst.metadata?.modPlayback) pumaSamplerInst.metadata.modPlayback.relativeNote = noteShifts[ins];
       instruments.push(pumaSamplerInst);
     }
   }
