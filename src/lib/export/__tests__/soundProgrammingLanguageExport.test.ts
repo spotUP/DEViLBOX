@@ -88,13 +88,15 @@ describe('Sound Programming Language native export: boulderdash.spl', () => {
     const empty = rows.findIndex((c) => c.note === 0);
     expect(empty).toBeGreaterThanOrEqual(0);
     rows[empty].note = 40;
+    rows[empty].instrument = 9; // not the instrument in force there: a typed note cannot bring its own record
     const played = rows.findIndex((c) => c.note > 0 && c.note < 97);
     expect(played).toBeGreaterThanOrEqual(0);
     rows[played].note = 0;
-    rows[played === 0 ? 1 : 0].instrument = 9;
+    // an instrument change on a row of its own
+    rows[[0, 1, 2].find((i) => i !== empty && i !== played)!].instrument = 9;
     song.patterns[0].channels[1].rows[0].volume = 30;
     const res = await exportOf(song);
-    expect(res.warnings.length).toBeGreaterThanOrEqual(4);
+    expect(res.warnings.length, res.warnings.join('\n')).toBeGreaterThanOrEqual(4);
     expect(res.warnings.join('\n')).toMatch(/not written/);
     expect(Array.from(res.data)).toEqual(Array.from(raw));
   }, 240000);

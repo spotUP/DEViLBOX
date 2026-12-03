@@ -247,8 +247,10 @@ export function applySdrGridEdits(original: Uint8Array, patterns: readonly Patte
     // a cut command changes the duration, note and instrument that commands without their own words inherit: no other cell may move
     if (live.some((e) => e.grow)) {
       const edited = new Set(live.map((e) => `${e.pattern}/${e.channel}/${e.row}`));
+      // a stream plays wherever the song places it: rows that play an edited command are that edit read back, not a moved row
+      const editedCommands = new Set(live.map((e) => base.rowSources[e.pattern]?.[e.channel]?.[e.row]?.offset).filter((o) => o !== undefined));
       const moved = !again || again.patterns.length !== base.patterns.length || base.patterns.some((bp, pi) => bp.channels.some((bc, ci) => bc.rows.some((br, ri) =>
-        !edited.has(`${pi}/${ci}/${ri}`) && br.note > 0 && (again.patterns[pi].channels[ci].rows[ri]?.note !== br.note || again.patterns[pi].channels[ci].rows[ri]?.instrument !== br.instrument))));
+        !edited.has(`${pi}/${ci}/${ri}`) && !editedCommands.has(base.rowSources[pi]?.[ci]?.[ri]?.offset ?? -1) && br.note > 0 && (again.patterns[pi].channels[ci].rows[ri]?.note !== br.note || again.patterns[pi].channels[ci].rows[ri]?.instrument !== br.instrument))));
       if (moved) {
         for (const e of live.filter((x) => x.grow)) warnings.push(`SynthDream ${where(e)}: the cut would change other rows (they inherit this command's duration or note); it was not written.`);
         live = live.filter((e) => !e.grow);

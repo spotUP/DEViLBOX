@@ -79,7 +79,8 @@ export function encode669Edit(cell: TrackerCell, stored?: Uint8Array, channel?: 
   const volume = cell.volume ?? 0;
   const nibble = (vol: number): number => Math.min(15, Math.round((vol * 15) / 64));
   if (note !== was.note || (cell.instrument ?? 0) !== was.instrument || volume !== was.volume) {
-    const vol = volume !== was.volume ? nibble(volume) : stored[1] & 0x0F;
+    // a note typed into an empty cell (0xFF) with no volume plays at full volume; that cell's low nibble is leftover data
+    const vol = volume !== was.volume ? nibble(volume) : stored[0] === 0xFF && note > 0 ? 15 : stored[1] & 0x0F;
     if (note > 0) {
       const inst6 = Math.max(0, ((cell.instrument ?? 0) || was.instrument || 1) - 1) & 0x3F;
       out[0] = (Math.max(0, Math.min(63, note - 37)) << 2) | (inst6 >> 4);

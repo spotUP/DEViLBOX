@@ -11,6 +11,7 @@ import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
+import { buildSdrGrid } from '@lib/import/formats/synthDreamGrid';
 
 const sentinel = vi.hoisted(() => ({ calls: 0 }));
 vi.mock('@lib/import/formats/synthDreamEdits', async (importOriginal) => {
@@ -83,12 +84,15 @@ describe.each(FILES)('SynthDream native export: %s', (name) => {
         if (res.warnings.length === 0) { hit = { p, c, r, res }; break outer; }
       }
     }
-    if (!hit) { expect(name).toBe('sdr.monsterbusiness_5'); return; } // its first notes sit in shared streams: refused whole, as any removal that would move other rows
+    if (!hit) { expect(name).toBe('sdr.monsterbusiness_5'); return; } // no note whose removal the module can hold
     expect(hit.res.data.length).toBeGreaterThan(raw.length);
     const again = await load(name, hit.res.data);
     expect(again.song.patterns[hit.p].channels[hit.c].rows[hit.r].note).toBe(97);
+    // a stream plays wherever the song places it: rows playing the removed command read the note off too
+    const sources = buildSdrGrid(raw, 0)!.rowSources;
+    const removed = sources[hit.p][hit.c][hit.r]!.offset;
     again.song.patterns.forEach((pat, pi) => pat.channels.forEach((ch, ci) => ch.rows.forEach((cell, ri) => {
-      if (pi === hit!.p && ci === hit!.c && ri === hit!.r) return;
+      if (sources[pi][ci][ri]?.offset === removed) { expect(cell.note).toBe(97); return; }
       expect(cell.note).toBe(song.patterns[pi].channels[ci].rows[ri].note);
     })));
   });

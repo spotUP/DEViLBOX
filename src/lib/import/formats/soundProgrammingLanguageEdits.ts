@@ -112,7 +112,8 @@ export function applySplGridEdits(original: Uint8Array, patterns: readonly Patte
     if (instEdit && instSrc) {
       if (cell.instrument < 1 || cell.instrument > base.instrumentRecords.length) warnings.push(`${PREFIX} ${where(at)}: instrument ${cell.instrument} is not one the module plays; the instrument was not written.`);
       else instEdits.push({ ...at, record: instSrc.record, inst: cell.instrument });
-    } else if (instChanged) warnings.push(`${PREFIX} ${where(at)}: the instrument is a record copied inline into the stream, not a byte per note; it can only change on a note, with the note left alone.`);
+    // a note typed into an empty row carries the instrument with it: addNote takes it when it is the one in force
+    } else if (instChanged && !(noteChanged && was.note === 0 && !instSrc)) warnings.push(`${PREFIX} ${where(at)}: the instrument is a record copied inline into the stream, not a byte per note; it can only change on a note, with the note left alone.`);
     let fxPatches: Array<[number, number]> = [];
     if (fxChanged) {
       const fxr = effectEditPatches(cell, was, base.effectSources[c]?.[pi * ROWS_PER_PATTERN + r] ?? []);
