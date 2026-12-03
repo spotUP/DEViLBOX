@@ -46,16 +46,20 @@ import { SampleStretchDialog } from './SampleStretchDialog';
 import { SampleValueDialog, type SampleValueKind } from './SampleValueDialog';
 import { BeatSyncDialog } from './BeatSyncDialog';
 import { BeatSlicerPanel } from './BeatSlicerPanel';
+import { useBeatSlicer, sliceContextMenuItems, sliceHitClassMenuItems, hitClassLabel } from '../../hooks/useBeatSlicer';
+import { deleteKeyAction } from './sliceViewKeys';
+import { ContextMenu } from '@components/common/ContextMenu';
+import { useGestures } from '../../hooks/useGestures';
 import { SampleSpectrumFilter } from './SampleSpectrumFilter';
 import type { ProcessedResult } from '../../utils/audio/SampleProcessing';
 import { bufferToDataUrl } from '../../utils/audio/SampleProcessing';
-import { drawSampleWaveform } from '../../utils/audio/drawSampleWaveform';
+import { drawSampleWaveform, HIT_CLASS_COLORS } from '../../utils/audio/drawSampleWaveform';
 import type { WaveformDrawOptions } from '../../utils/audio/drawSampleWaveform';
 import { useSampleEditorState } from '../../hooks/useSampleEditorState';
 import type { DragTarget, SampleExportFormat } from '../../hooks/useSampleEditorState';
 import { SAMPLE_EXPORT_FORMATS } from '../../hooks/useSampleEditorState';
 import { addManualSlice, moveSliceMarker } from '../../lib/audio/BeatSliceAnalyzer';
-import { DEFAULT_BEAT_SLICE_CONFIG, type SliceHitClass } from '../../types/beatSlicer';
+import { DEFAULT_BEAT_SLICE_CONFIG } from '../../types/beatSlicer';
 import { UADEEngine } from '../../engine/uade/UADEEngine';
 import { UADELiveParamsBar } from './controls/UADELiveParamsBar';
 import { UADEDebuggerPanel } from './controls/UADEDebuggerPanel';
@@ -177,8 +181,8 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
 
   // ─── Beat slicer state ──────────────────────────────────────────
   const [selectedSliceId, setSelectedSliceId] = React.useState<string | null>(null);
-  // Drum class per slice from the Beat Slicer panel's analysis: colours the markers.
-  const [sliceHitClasses, setSliceHitClasses] = React.useState<(SliceHitClass | undefined)[]>([]);
+  // Waveform menu while the slice view is open: every slice action, or the hit class choice of one slice.
+  const [sliceMenu, setSliceMenu] = React.useState<{ pos: { x: number; y: number }; kind: 'full' | 'hitClass'; index: number; frame: number } | null>(null);
 
   // ─── Waveform Studio modal state ────────────────────────────────
   const [showWaveformStudio, setShowWaveformStudio] = React.useState(false);
@@ -344,6 +348,14 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
     updateParam,
     updateParams,
   } = s;
+
+  // ─── Beat slicer (one instance: panel buttons, hotkeys and the waveform menu share it) ───
+  const slicer = useBeatSlicer({
+    instrument, audioBuffer, enabled: showBeatSlicer, selectedSliceId,
+    onSliceSelect: setSelectedSliceId, onSampleChange: onUpdateSample, onViewWindow: s.setView,
+  });
+  // Drum class per slice from the slicer's analysis: colours the markers.
+  const sliceHitClasses = slicer.hitClasses;
 
   const {
     loopEnabled,
@@ -867,6 +879,28 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
     [showBeatSlicer, audioBuffer, viewStart, viewEnd],
   );
 
+  /** Add a slice marker at `frame` (manual mode click, and the waveform menu's Add Slice Marker Here). */
+  const addSliceMarkerAt = useCallback((frame: number) => {
+    if (!audioBuffer) return;
+    const currentSlices = instrument.sample?.slices || [];
+    const newSlices = addManualSlice(currentSlices, frame, audioBuffer,
+      instrument.sample?.sliceConfig ?? DEFAULT_BEAT_SLICE_CONFIG);
+    if (newSlices.length !== currentSlices.length) onUpdateSample({ slices: newSlices });
+  }, [audioBuffer, instrument.sample?.slices, instrument.sample?.sliceConfig, onUpdateSample]);
+
+  /** Slice view: select the slice under the pointer, then open the menu of every slice action there. */
+  const openSliceMenuAt = useCallback((clientX: number, clientY: number) => {
+    const canvas = canvasRef.current;
+    if (!showBeatSlicer || !audioBuffer || !canvas) return;
+    const rect = canvas.getBoundingClientRect();
+    const frame = canvasXToSample(Math.max(0, Math.min(1, (clientX - rect.left) / (rect.width || 1))));
+    const slices = instrument.sample?.slices ?? [];
+    const index = slices.findIndex((sl) => frame >= sl.startFrame && frame < sl.endFrame);
+    if (index >= 0) setSelectedSliceId(slices[index].id);
+    setSliceMenu({ pos: { x: clientX, y: clientY }, kind: 'full', index, frame });
+  }, [showBeatSlicer, audioBuffer, canvasXToSample, instrument.sample?.slices]);
+  const sliceLongPress = useGestures({ onLongPress: openSliceMenuAt, enabled: showBeatSlicer && !!audioBuffer });
+
   // ─── Canvas mouse down ──────────────────────────────────────────
   const handleCanvasPointerDown = useCallback(
     (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -886,15 +920,8 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
       }
 
       // Manual slice mode: add slice at click position
-      const sliceConfig = instrument.sample?.sliceConfig;
-      if (showBeatSlicer && sliceConfig?.mode === 'manual') {
-        const { x } = getCanvasNorm(e);
-        const framePos = canvasXToSample(x);
-        const currentSlices = instrument.sample?.slices || [];
-
-        const newSlices = addManualSlice(currentSlices, framePos, audioBuffer, sliceConfig);
-
-        if (newSlices.length !== currentSlices.length) onUpdateSample({ slices: newSlices });
+      if (showBeatSlicer && instrument.sample?.sliceConfig?.mode === 'manual') {
+        addSliceMarkerAt(canvasXToSample(getCanvasNorm(e).x));
         return;
       }
 
@@ -931,7 +958,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
     [
       audioBuffer, isGranular, getCanvasNorm, hitTestHandle, setDragTarget,
       dragTargetRef, canvasXToSample, canvasXToNorm, setSelection, updateGranular,
-      showBeatSlicer, instrument, onUpdateSample, setSelectedSliceId, hitTestSliceMarker,
+      showBeatSlicer, instrument, setSelectedSliceId, hitTestSliceMarker, addSliceMarkerAt,
     ],
   );
 
@@ -1317,7 +1344,10 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
         return;
       }
       if (e.key === 'Delete' || e.key === 'Backspace') {
-        if (hasSelection) { e.preventDefault(); doDelete(); }
+        // Slice view: never edits audio (the slicer's own key handler removes the selected slice).
+        const action = deleteKeyAction({ sliceViewOpen: showBeatSlicer, selectedSliceExists: false, hasAudioSelection: hasSelection });
+        if (action === 'deleteAudio') { e.preventDefault(); doDelete(); }
+        else if (showBeatSlicer) e.preventDefault();
         return;
       }
 
@@ -1335,7 +1365,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
     return () => container.removeEventListener('keydown', handleKeyDown);
   }, [
     doUndo, doRedo, doCut, doCopy, doPaste, selectAll, clearSelection,
-    doDelete, hasSelection, zoomAtPosition, showAll, scrollView, handlePlay, isPlaying,
+    doDelete, hasSelection, zoomAtPosition, showAll, scrollView, handlePlay, isPlaying, showBeatSlicer,
   ]);
 
   // ─── Clear sample ────────────────────────────────────────────────
@@ -1598,19 +1628,6 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
         />
       )}
 
-      {/* ─── Beat Slicer Panel ───────────────────────────────────── */}
-      {showBeatSlicer && audioBuffer && (
-        <BeatSlicerPanel
-          instrument={instrument}
-          audioBuffer={audioBuffer}
-          selectedSliceId={selectedSliceId}
-          onSliceSelect={setSelectedSliceId}
-          onHitClassesChange={setSliceHitClasses}
-          onSampleChange={onUpdateSample}
-          onClose={() => setShowBeatSlicer(false)}
-        />
-      )}
-
       {/* ─── Stem Separator Panel ────────────────────────────────── */}
       {showStemSeparator && audioBuffer && (
         <StemSeparatorPanel
@@ -1660,13 +1677,39 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
           style={{ touchAction: 'none' }}
           onPointerDown={handleCanvasPointerDown}
           onPointerMove={handleCanvasPointerMove}
-          onDoubleClick={(e) => { e.preventDefault(); selectAll(); }}
+          // Slice view: no select-all, a whole-sample selection is what Delete would wipe.
+          onDoubleClick={(e) => { e.preventDefault(); if (!showBeatSlicer) selectAll(); }}
+          onContextMenu={showBeatSlicer ? (e) => { e.preventDefault(); openSliceMenuAt(e.clientX, e.clientY); } : undefined}
+          {...(showBeatSlicer ? sliceLongPress : {})}
         />
         <canvas
           ref={playheadCanvasRef}
           className="absolute inset-0 w-full h-[150px] pointer-events-none"
           
         />
+        {/* Slice view: hit class label at each slice start; dimmed = detected, solid = set by hand. Click to change. */}
+        {showBeatSlicer && audioBuffer && slicer.slices.map((sl, i) => {
+          const hitClass = sl.hitClass ?? slicer.hitClasses[i];
+          const span = viewEnd - viewStart || 1;
+          const left = (sl.startFrame / audioBuffer.length - viewStart) / span;
+          const right = (sl.endFrame / audioBuffer.length - viewStart) / span;
+          if (!hitClass || right <= 0 || left >= 1) return null;
+          return (
+            <button
+              key={sl.id} type="button"
+              className={`absolute bottom-1 px-1 rounded-sm text-[9px] font-mono text-text-inverse truncate ${sl.hitClass ? '' : 'opacity-50'}`}
+              style={{ left: `calc(${Math.max(0, left) * 100}% + 6px)`, maxWidth: `${(Math.min(1, right) - Math.max(0, left)) * 100}%`, backgroundColor: HIT_CLASS_COLORS[hitClass] }}
+              title={`Slice ${i + 1}: ${hitClassLabel(hitClass)} (${sl.hitClass ? 'set by hand' : 'detected'}). Click to change.`}
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={(e) => {
+                setSelectedSliceId(sl.id);
+                setSliceMenu({ pos: { x: e.clientX, y: e.clientY }, kind: 'hitClass', index: i, frame: sl.startFrame });
+              }}
+            >
+              {hitClassLabel(hitClass)}
+            </button>
+          );
+        })}
         {isLoading && (
           <div className="absolute inset-0 bg-dark-bg/80 flex items-center justify-center">
             <div className="animate-spin w-8 h-8 border-2 border-accent-primary border-t-transparent rounded-full" />
@@ -1681,6 +1724,20 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
           className="w-full h-[20px] rounded border border-dark-border cursor-pointer"
           
           onClick={handleMinimapClick}
+        />
+      )}
+
+      {/* ─── Beat Slicer: actions and controls under the waveform ─── */}
+      {showBeatSlicer && audioBuffer && (
+        <BeatSlicerPanel slicer={slicer} audioBuffer={audioBuffer} onClose={() => setShowBeatSlicer(false)} />
+      )}
+      {sliceMenu && (
+        <ContextMenu
+          position={sliceMenu.pos}
+          onClose={() => setSliceMenu(null)}
+          items={sliceMenu.kind === 'hitClass'
+            ? sliceHitClassMenuItems(slicer, sliceMenu.index)
+            : sliceContextMenuItems(slicer, { onAddMarkerHere: () => addSliceMarkerAt(sliceMenu.frame) })}
         />
       )}
 
