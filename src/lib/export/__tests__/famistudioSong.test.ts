@@ -537,7 +537,8 @@ describe('furnaceToFamistudio', () => {
     });
     it('a slide too slow to finish within OPEN_SLIDE_FRAMES (1024) falls back to a 0x50 slide', () => {
       // 01 01: 4 units per frame needs (120 - 58) x 128 / 4 = 1984 frames.
-      const m = slide(0x01, 0x01, false);
+      const s = furnaceToFamistudio({ ...nesModule({ 0: { 0: { ...A4, ...fx(0x01, 0x01) } } }), compatFlags: { limitSlides: false, pitchSlideSpeed: 4, linearPitch: 2 } } as unknown as FurnaceModule);
+      const s0 = s.sizes.header + s.sizes.samples + s.sizes.envelopes, m = s.music.subarray(s0, s0 + s.sizes.streams[0]); // pulse 1 stream only: pointers elsewhere can hold 0x49
       expect(m.includes(0x50)).toBe(true);
       expect(m.includes(0x49)).toBe(false);
     });
@@ -588,13 +589,16 @@ describe('furnaceToFamistudio', () => {
     expect(song.lossy.some((l) => l.startsWith('volume slide 0Axy'))).toBe(false);
   });
   it('sends a volume op for a volume-only row after a baked note (one_sided_love pulse 2 tick 1210)', () => {
-    // Baked: v4 x macro [13] -> envelope 3. Row 8 v3: Furnace plays floor(3 * 13 / 15) = 2, so c = 10 (floor(10 * 3 / 15) = 2).
+    // Since 869970365d the floored driver table plays floor(c * 13 / 15) like Furnace, so the macro is not baked:
+    // the note sends v4 and row 8 sends v3 (Furnace floor(3 * 13 / 15) = 2, driver floor(3 * 13 / 15) = 2).
     const m = nesModule({ 0: { 0: { ...A4, instrument: 0, volume: 4 }, 8: { volume: 3 }, 12: { ...A4 } } });
     const vol = { code: 0, type: 0, mode: 0, speed: 1, delay: 0, length: 1, loop: 255, release: 255, data: [13] };
     Object.assign(m, { instruments: [{ type: 34, macros: [vol], amiga: { initSample: 0 } }] });
-    const song = furnaceToFamistudio(m), b = [...song.music], at = b.indexOf(0x7a);
+    const song = furnaceToFamistudio(m), z = song.sizes, s0 = z.header + z.samples + z.envelopes;
+    const b = [...song.music.subarray(s0, s0 + z.streams[0])], at = b.indexOf(0x74); // pulse 1 stream
     expect(at).toBeGreaterThan(-1);
-    expect(b.indexOf(0x7f, at)).toBeGreaterThan(at); // the row-12 note is baked again and sends 15
+    expect(b.indexOf(0x73, at)).toBeGreaterThan(at);
+    expect(b.indexOf(0x7f)).toBe(-1); // nothing baked, so no channel volume 15
     expect(song.lossy.some((l) => l.includes('baked volume macro'))).toBe(false);
   });
   it('picks the volume-only row level over the frames a running baked macro still plays (Future_Re-ference pulse 2)', () => {

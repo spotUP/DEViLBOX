@@ -1357,7 +1357,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
           const src = n > 0 ? n : curNote;
           // Fine pitch (E5xx, 80 = centre): Furnace chan.pitch = xx - 0x80, in 1/128 semitone with linear pitch (calcFreq:
           // round(period at base + pitch) - 1), else raw period units subtracted; sent as the period offset from the note's table entry.
-          if (tonal && (fineHere || (n > 0 && fineRaw !== 128))) {
+          if (tonal && (fineHere || (n > 0 && fineRaw !== 128) || fineSent !== 0)) { // fineSent NaN: loop target, offset unknown
             const fp = fineRaw - 128, sn = src || 46;
             const fine = clamp8(linear ? rnd(pulsePeriodRaw(sn) * 2 ** (-fp / 1536)) - 1 - pulsePeriod(sn) : -fp);
             if (fine !== fineSent) { ops.push(0x4e, fine & 0xff); fineSent = fine; }
