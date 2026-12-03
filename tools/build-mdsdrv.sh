@@ -22,6 +22,7 @@ sed -i '' -E '/^[[:space:]]*inform[[:space:]]/s/^/;/; s/^([[:space:]]*)if def\(M
 sed -i '' 's/\\ch\([),*]\)/\\1\1/g; s/\\vol\([),]\)/\\2\1/g' src/mdssub.inc
 grep -q '^PACK_Z80		equ		0' src/mdsdrv.inc
 sjasmplus src/mdssub.z80 --raw=out/mdssub.bin
+sjasmplus -DPAL src/mdssub.z80 --raw=out/mdssub_pal.bin
 vasmm68k_mot -quiet -Fbin -m68000 -no-opt -spaces -L mdsdrv.lst -o mdsdrv.bin src/blob.68k
 cp out/mdssub.bin mdssub.bin
 ls -l mdsdrv.bin mdssub.bin

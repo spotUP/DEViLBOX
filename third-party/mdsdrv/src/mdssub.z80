@@ -485,7 +485,17 @@ m2_pcm1_bank		equ		$
 m2_pcm1_addr		equ		$+1
 	ld		hl,$8000						; 10
 	ld		a,4								; 7
+	IFDEF PAL
+	; PAL: Z80 clock is 0.9909x NTSC. Every mode 2 block runs 2 cycles
+	; less per DAC write than on NTSC, so the DAC rate stays 17.6 kHz.
+	; The pcm1 fill loop is unrolled twice: 2 fewer "dec ixl/jp nz"
+	; (-36), +4 per pass and +4 here = -24 for the 12 writes of
+	; pcm1 enabled + m2_loop head + m2_pcm2_bank.
+	ld		ixl,2							; 11
+	nop										; 4
+	ELSE
 	ld		ixl,4							; 11
+	ENDIF
 
 ;-------------------------------------------; = 101 + 31 = 132
 
@@ -519,6 +529,29 @@ m2_pcm1_pit6		equ		$+2
 
 m2_pcm1_pit7		equ		$+2
 	inc_read_one							; 31
+
+	IFDEF PAL
+	nop										; 4
+m2_pcm1_pit0b		equ		$+2
+	inc_read_one							; 31
+	out_dac
+m2_pcm1_pit1b		equ		$+2
+	inc_read_one							; 31
+m2_pcm1_pit2b		equ		$+2
+	inc_read_one							; 31
+m2_pcm1_pit3b		equ		$+2
+	inc_read_one							; 31
+m2_pcm1_pit4b		equ		$+2
+	inc_read_one							; 31
+	inc		e								; 4
+	out_dac
+m2_pcm1_pit5b		equ		$+1
+	read_one								; 27
+m2_pcm1_pit6b		equ		$+2
+	inc_read_one							; 31
+m2_pcm1_pit7b		equ		$+2
+	inc_read_one							; 31
+	ENDIF
 
 	dec		ixl								; 8
 	jp		nz, m2_pcm1_loop				; 10 (-> 107+31 = 138)
@@ -598,7 +631,11 @@ m2_pcm2_pit1		equ		$+2
 m2_pcm2_pit2		equ		$+2
 	inc_read_mix_one						; 52(63)
 
+	IFDEF PAL
+	call	burn_27							; 27 (PAL: -4)
+	ELSE
 	call	burn_31							; 31
+	ENDIF
 	out_dac
 
 ;-------------------------------------------; = 131
@@ -622,7 +659,11 @@ m2_pcm2_pit5		equ		$+2
 m2_pcm2_pit6		equ		$+2
 	inc_read_mix_one						; 52(63)
 
+	IFDEF PAL
+	call	burn_27							; 27 (PAL: -4, -8 per 4 writes)
+	ELSE
 	call	burn_31							; 31
+	ENDIF
 	out_dac
 
 ;-------------------------------------------; = 82
@@ -675,9 +716,13 @@ m2_pcm2_nosw
 	ld		(m2_pcm2_addr),de				; 20
 	push	de								; 11
 	pop		de								; 10
+	IFDEF PAL
+	jp		$+3								; 10 (PAL: -2 for the count write)
+	ELSE
 	nop										; 4
 	nop										; 4
 	nop										; 4
+	ENDIF
 	jr		m2_pcm_done						; 12
 
 ;-------------------------------------------; = 27 + 57 = 84
@@ -745,7 +790,11 @@ m2_pcm_bufok
 	pop		hl								; 10
 	push	hl								; 11
 	pop		hl								; 10
+	IFDEF PAL
+	nop										; 4 (PAL: -2 per write)
+	ELSE
 	inc		hl								; 6
+	ENDIF
 	nop										; 4
 
 ;-------------------------------------------; = 103 + 31 = 134
@@ -786,7 +835,13 @@ m2_pcm1_disabled
 	ld		a,(z_pcm1_vol)
 
 .no_keyoff
+	IFDEF PAL
+	; PAL: -12 over the 4 writes here + m2_loop head + m2_pcm2_bank.
+	; c is dead (pcm2 reloads it), so "ld b,2" replaces ld bc/dec bc.
+	ld		b,2								; 7 (PAL: -3)
+	ELSE
 	ld		bc,$0201						; 10
+	ENDIF
 	out_dac
 
 ;-------------------------------------------; 40
@@ -803,11 +858,17 @@ m2_pcm1_disabled
 	edup
 
 ;-------------------------------------------; 128 + 6 = 134
-	dec		bc								; 6
+	IFNDEF PAL
+	dec		bc								; 6 (PAL: -6)
+	ENDIF
 	out_dac
 
 ;-------------------------------------------; 18
+	IFDEF PAL
+	xor		a								; 4 (PAL: -3)
+	ELSE
 	ld		a,0								; 7
+	ENDIF
 	inc		e								; 4
 	ld		(de),a							; 7				;9th
 
@@ -866,13 +927,37 @@ m2_pcm1_pitch		equ		$+1
 	ld		l,a								; 4
 
 	ldib	m2_pcm1_pit0					; 24
+	IFDEF PAL
+	ld		(m2_pcm1_pit0b),a				; 13
+	ENDIF
 	ldib	m2_pcm1_pit1					; 24
+	IFDEF PAL
+	ld		(m2_pcm1_pit1b),a				; 13
+	ENDIF
 	ldib	m2_pcm1_pit2					; 24
+	IFDEF PAL
+	ld		(m2_pcm1_pit2b),a				; 13
+	ENDIF
 	ldib	m2_pcm1_pit3					; 24
+	IFDEF PAL
+	ld		(m2_pcm1_pit3b),a				; 13
+	ENDIF
 	ldib	m2_pcm1_pit4					; 24
+	IFDEF PAL
+	ld		(m2_pcm1_pit4b),a				; 13
+	ENDIF
 	ldib	m2_pcm1_pit5					; 24
+	IFDEF PAL
+	ld		(m2_pcm1_pit5b),a				; 13
+	ENDIF
 	ldib	m2_pcm1_pit6					; 24
+	IFDEF PAL
+	ld		(m2_pcm1_pit6b),a				; 13
+	ENDIF
 	ldib	m2_pcm1_pit7					; 24
+	IFDEF PAL
+	ld		(m2_pcm1_pit7b),a				; 13
+	ENDIF
 
 .no_pitch_change
 	out_dac_slow
@@ -1688,5 +1773,6 @@ pitch_update_mix
 	db		$13,$13,$13,$13,$13,$13,$13,$13		;68
 
 	db		VERSION
+	ASSERT $ <= z_busy				; code must not reach the variables
 
 ; vim: set ft=z8a sw=4 ts=4 noet:

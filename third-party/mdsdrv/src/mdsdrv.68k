@@ -3504,7 +3504,11 @@ mds_z80_init
 	if PACK_Z80
 		mds_z80_unpack
 	else
-		move.w	#@volume_table-@z80_driver-1,d0
+		move.w	#@z80_driver_pal-@z80_driver-1,d0
+		btst	#6,io_version				; PAL: Z80 build with 2 cycles less per DAC write
+		beq.s	@z80_loop
+		lea		@z80_driver_pal(pc),a0
+		move.w	#@volume_table-@z80_driver_pal-1,d0
 @z80_loop
 		move.b	(a0)+,(a1)+
 		dbra	d0,@z80_loop
@@ -3536,6 +3540,12 @@ mds_z80_init
 	endif
 
 	even
+@z80_driver_pal
+	if PACK_Z80
+	else
+		incbin	"out/mdssub_pal.bin"
+		even
+	endif
 @volume_table
 	dc.w	256,203,161,128,102,81,64,51,40,32,26,20,16,13,10,0
 
