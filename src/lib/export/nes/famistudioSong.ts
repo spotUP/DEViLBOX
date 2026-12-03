@@ -292,10 +292,13 @@ function macroFrames(macIn: FurnaceMacro, kind: 'vol' | 'arp' | 'duty' | 'pitch'
   let release = at(mac.release);
   if (kind === 'vol') {
     // Furnace holds at the release step until note release; FamiStudio loops [loop, release) then jumps on.
+    // Furnace (macroInt.cpp doMacro) plays the release step once more on the tick of the release, then advances; the
+    // driver's release opcode jumps and reads the release index in that same frame. Repeat the release step once so the
+    // jump lands on it (Future_Re-ference Hi-Tat noise volume left its hold a frame early).
     if (release >= 0) {
       if (loop < 0 || loop > release) loop = release;
-      release = release + 1 < vals.length ? release + 1 : -1;
-      if (release < 0) loop = vals.length - 1;
+      if (release + 1 < vals.length) { vals.splice(release + 1, 0, vals[release]); release++; }
+      else { release = -1; loop = vals.length - 1; }
     }
   } else if (release >= 0) {
     lossy.add(`${kind} macro release point (FamiStudio has releases on volume only)`);
