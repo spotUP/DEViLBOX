@@ -416,6 +416,7 @@ export async function parseJamCrackerFile(
     numPatterns: nop,
     moduleSize: buffer.byteLength,
     encodeCell: encodeJCCell,
+    encodeOverStored: true, // speed/arpeggio/vibrato/porta bytes the one effect column does not show
     decodeCell: (raw: Uint8Array): TrackerCell => jcFieldsToCell({
       period:   raw[0],
       instr:    raw[1] < 128 ? raw[1] : raw[1] - 256, // signed int8 (1-based)

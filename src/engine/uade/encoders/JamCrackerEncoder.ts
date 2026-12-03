@@ -11,7 +11,8 @@
  *   volume:   raw nt_volume byte (absolute or signed slide per nt_speed bit7)
  *   porta:    portamento speed (0 = no portamento)
  *
- * This is the exact reverse of JamCrackerParser.jcFieldsToCell.
+ * This is the exact reverse of JamCrackerParser.jcFieldsToCell. With `stored` (encodeOverStored) the effect bytes the grid does
+ * not show are kept from the cell's current bytes.
  */
 
 import type { TrackerCell } from '@/types';
@@ -29,11 +30,21 @@ function xmNoteToJC(xmNote: number): number {
   return jcNote;
 }
 
+/** Effect bytes in the parser's display order: speed > arpeggio > vibrato > porta. */
+const EFFECT_BYTES = [2, 3, 4, 7] as const;
+
 /**
  * Encode a TrackerCell to JamCracker binary format (8 bytes).
  */
-function encodeJCCell(cell: TrackerCell): Uint8Array {
+function encodeJCCell(cell: TrackerCell, stored?: Uint8Array): Uint8Array {
   const out = new Uint8Array(8);
+  if (stored) {
+    // A cell holds several effect bytes at once and the grid shows only the first set one: keep the others, clear the shown
+    // one (the grid's effect column below is its new value).
+    out.set(stored.subarray(0, 8));
+    const shown = EFFECT_BYTES.find((i) => out[i] !== 0);
+    if (shown !== undefined) out[shown] = 0;
+  }
 
   // Byte 0: period (note index 1-36, 0=empty)
   out[0] = xmNoteToJC(cell.note ?? 0);
