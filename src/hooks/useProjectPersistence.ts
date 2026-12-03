@@ -129,6 +129,9 @@ const safeCancelIdleCallback = cancelIdleCallbackPolyfill;
  * - 28: Pattern.chopRegion — beat slicer generator memory per generated pattern
  *       (options, slice snapshot, instrument map, locks, cell fingerprint).
  *       Purely additive; patterns without it load identically to v27.
+ * - 29: ChopRegion.sampleOffset.segments — 9xx segment instruments for a break
+ *       longer than 0xFF * 256 frames. Purely additive; records without it load
+ *       identically to v28.
  */
 const SCHEMA_VERSION = CURRENT_SCHEMA;
 

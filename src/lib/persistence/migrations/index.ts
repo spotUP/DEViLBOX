@@ -31,7 +31,7 @@ export const MIN_LOADABLE_SCHEMA = 21;
  * every save and gates loads against it. Kept here so the migration chain and
  * the writer share one source of truth.
  */
-export const CURRENT_SCHEMA = 28;
+export const CURRENT_SCHEMA = 29;
 
 /**
  * Forward-migrate a saved project in place from `fromVersion` up to the current
@@ -88,6 +88,11 @@ export function migrateSavedProject(
   // 27 → 28: Pattern.chopRegion, the beat slicer's generator memory on each pattern Generate wrote
   //          (src/types/tracker.ts ChopRegion). Purely additive: a pattern without it loads and plays as
   //          before, so there is nothing to transform.
+
+  // 28 → 29: ChopRegion.sampleOffset.segments, [first slice, instrument id] pairs that split a break
+  //          longer than one 9xx range (0xFF * 256 frames) into segment instruments. Purely additive: a
+  //          record without it plays every 9xx slice from the source as before (slices past the range
+  //          keep their own slice instruments), so there is nothing to transform.
 
   // CZ-101 instruments carry their own patch as the string parameters `_cz101Tone` (128 tone bytes, base64) and
   // `_cz101Name` inside `instrument.parameters`. Additive, so there is no schema bump and nothing to transform: a
