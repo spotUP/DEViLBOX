@@ -735,7 +735,8 @@ interface TrackerStore {
    * new ones at the end, never remove one. Changed patterns resync the engines.
    */
   /** `instruments` are written through useInstrumentStore and join the same undo step. */
-  multiPatternEdit: (label: string, edit: (song: { patterns: Pattern[]; patternOrder: number[] }) => void, instruments?: InstrumentChange[]) => void;
+  /** coalesceKey: edits with the key of the top undo step amend that step (one undo per knob gesture). */
+  multiPatternEdit: (label: string, edit: (song: { patterns: Pattern[]; patternOrder: number[] }) => void, instruments?: InstrumentChange[], coalesceKey?: string) => void;
 
   // UADE live pattern display — updates cells in-place without undo history
   setLiveChannelData: (row: number, channelData: Array<{ note: number; instrument: number; volume: number }>) => void;
@@ -2443,7 +2444,7 @@ export const useTrackerStore = create<TrackerStore>()(
       return action;
     },
 
-    multiPatternEdit: (label, edit, instruments) => {
+    multiPatternEdit: (label, edit, instruments, coalesceKey) => {
       const before = get().patterns;
       const orderBefore = get().patternOrder;
       set((state) => {
@@ -2464,7 +2465,7 @@ export const useTrackerStore = create<TrackerStore>()(
       const orderChanged = orderAfter.length !== orderBefore.length || orderAfter.some((p, i) => p !== orderBefore[i]);
       if (changes.length === 0 && !orderChanged && !instruments?.length) return;
       useHistoryStore.getState().pushMultiAction('BULK_BLOCK_EDIT', label, changes,
-        orderChanged ? { before: orderBefore, after: orderAfter } : undefined, instruments);
+        orderChanged ? { before: orderBefore, after: orderAfter } : undefined, instruments, coalesceKey);
       if (instruments?.length) applyInstrumentChanges(instruments, 'redo');
       for (const c of changes) if (c.before) syncBulkEdit(c.patternIndex, c.after, c.before);
     },

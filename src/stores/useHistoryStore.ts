@@ -91,6 +91,8 @@ export interface HistoryAction {
   instruments?: InstrumentChange[];
   /** Edit cursor when the step was recorded; undo and redo put it back (Furnace restores the cursor with the undo step). */
   cursor?: CursorPosition;
+  /** Set by a gesture (a knob turn): later pushes with the same key amend this step instead of adding one. */
+  coalesceKey?: string;
 }
 
 interface HistoryStore {
@@ -108,13 +110,18 @@ interface HistoryStore {
     beforeState: Pattern,
     afterState: Pattern
   ) => void;
-  /** One undo step spanning several patterns and, optionally, the song order. */
+  /**
+   * One undo step spanning several patterns and, optionally, the song order.
+   * With a coalesceKey equal to the top step's key the top step is amended: its
+   * "before" states stay, its "after" states take the new values (one step per gesture).
+   */
   pushMultiAction: (
     type: ActionType,
     description: string,
     changes: PatternChange[],
     order?: { before: number[]; after: number[] },
-    instruments?: InstrumentChange[]
+    instruments?: InstrumentChange[],
+    coalesceKey?: string
   ) => void;
   /** Pops the step and returns it; apply it with useTrackerStore.undoEdit, which calls this. */
   undo: () => HistoryAction | null;
@@ -131,6 +138,31 @@ interface HistoryStore {
   getActionHistory: () => HistoryAction[];
 }
 
+/** Keeps each "before" the step already holds and takes every "after" from the new edit. */
+function amendTop(
+  top: HistoryAction,
+  changes: PatternChange[],
+  order?: { before: number[]; after: number[] },
+  instruments?: InstrumentChange[],
+): void {
+  for (const c of changes) {
+    const held = top.changes.find((h) => h.patternIndex === c.patternIndex);
+    if (held) held.after = structuredClone(c.after);
+    else top.changes.push({ patternIndex: c.patternIndex, before: c.before ? structuredClone(c.before) : null, after: structuredClone(c.after) });
+  }
+  if (order) {
+    if (top.order) top.order.after = [...order.after];
+    else top.order = { before: [...order.before], after: [...order.after] };
+  }
+  for (const inst of instruments ?? []) {
+    top.instruments ??= [];
+    const held = top.instruments.find((h) => h.id === inst.id);
+    if (held) held.after = structuredClone(inst.after);
+    else top.instruments.push(structuredClone(inst));
+  }
+  top.timestamp = Date.now();
+}
+
 export const useHistoryStore = create<HistoryStore>()(
   immer((set, get) => ({
     // Initial state
@@ -143,8 +175,14 @@ export const useHistoryStore = create<HistoryStore>()(
     pushAction: (type, description, patternIndex, beforeState, afterState) =>
       get().pushMultiAction(type, description, [{ patternIndex, before: beforeState, after: afterState }]),
 
-    pushMultiAction: (type, description, changes, order, instruments) =>
+    pushMultiAction: (type, description, changes, order, instruments, coalesceKey) =>
       set((state) => {
+        const top = state.undoStack[state.undoStack.length - 1];
+        if (coalesceKey !== undefined && top?.coalesceKey === coalesceKey) {
+          amendTop(top, changes, order, instruments);
+          state.redoStack = [];
+          return;
+        }
         const action: HistoryAction = {
           id: `action-${Date.now()}-${Math.random().toString(36).substr(2, 9)}`,
           type,
@@ -159,6 +197,7 @@ export const useHistoryStore = create<HistoryStore>()(
           cursor: currentCursor(),
           ...(order ? { order: { before: [...order.before], after: [...order.after] } } : {}),
           ...(instruments?.length ? { instruments: structuredClone(instruments) } : {}),
+          ...(coalesceKey !== undefined ? { coalesceKey } : {}),
         };
 
         // Add to undo stack
