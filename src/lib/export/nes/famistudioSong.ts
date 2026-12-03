@@ -666,7 +666,11 @@ export function compressRefs(out: number[], ev: number[], efx: Array<[number, nu
     for (let o = starts[i]; o < ev[i]; o++) { if (envAt.has(o)) newEfx.push([res.length, envAt.get(o)!]); res.push(out[o]); }
     chunkEnds.push(res.length); i++;
   }
-  return { out: res, efx: newEfx, loopAt: loop < 0 ? res.length : loop, refs, chunkEnds };
+  // Ops after the last event (loop-entry register restores before the 0x42 jump) stay literal.
+  if (loop < 0) loop = res.length;
+  for (let o = ev[n - 1] ?? 0; o < out.length; o++) { if (envAt.has(o)) newEfx.push([res.length, envAt.get(o)!]); res.push(out[o]); }
+  if (res.length > (chunkEnds.at(-1) ?? 0)) chunkEnds.push(res.length);
+  return { out: res, efx: newEfx, loopAt: loop, refs, chunkEnds };
 }
 
 /** Inverse of compressRefs (references replaced by the chunks they replay), for tests. Envelope placeholders stay zero. */
@@ -1037,6 +1041,8 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     // slide effect, or the slide reaching its target (note 0 / 179, targetResetsSlides).
     let heldSlide: [number, number] | null = null;
     let fdsGain = 0; // FDS mod sweep gain left by the last instrument with mod depth > 0 (see the note row)
+    // Last $60 byte the driver holds: pulse sweep ($4001/$4005, $08 = off) or triangle linearCount (famistudio_tri_lin, $ff).
+    let hwSweep = 0x08, hwLin = 0xff;
     const efx: Array<[number, number]> = [];
     // VRC6 pulses and the 5B tones share the 2A03 pulse period (divider 16); the VRC6 saw (14) keeps no vibrato or slides
     const tonal = ch < 3 || (!vrc7 && !n163 && !fds && (ch === 5 || ch === 6)) || (s5b && ch === 7); // VRC7 F-numbers / N163 frequencies are not 2A03 periods: no slide / vibrato math
@@ -1157,6 +1163,23 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     // from the first row X of a run of rows whose bytes equal the first pass's, up to a row whose state after it equals
     // the first pass's too (or the song end), the copy is dropped and the loop jumps to the first pass's row X.
     const pass1: Array<{ at: number; sig: string; post: string }> = [];
+    const resetLoop = (m.compatFlags?.loopModality ?? 2) !== 2;
+    const saveSt = () => ({ envMode, lenIdx, triLin, furVol, furRaw, baked, bake, slideOps, slVol, slStep, slFrame, curIns, fdsMac, furDuty, dutyMac,
+      vibPos, vibFrame, arpPos, arpFrame, pendCut, curInsIdx, curNote, vibXY, slideEnv, envCarry, ovr: ovr && { ...ovr }, arpXY, keyOff, noteArp, insArp, insArpAt,
+      fineRaw, pmAt, heldSlide, fdsGain, hwSweep, hwLin });
+    let p1St: ReturnType<typeof saveSt> | null = null;
+    /** Restore a saveSt() state dF frames / dTk ticks / dT row times later. */
+    const loadSt = (b: ReturnType<typeof saveSt>, dF: number, dTk: number, dT: number): void => {
+      ({ envMode, lenIdx, triLin, furVol, furRaw, baked, slideOps, slVol, slStep, curIns, furDuty, vibPos, arpPos, curInsIdx, curNote, vibXY,
+        slideEnv, envCarry, arpXY, keyOff, noteArp, insArp, fineRaw, heldSlide, fdsGain, hwSweep, hwLin } = b);
+      slFrame = b.slFrame + dF; vibFrame = b.vibFrame + dTk; arpFrame = b.arpFrame + dTk; insArpAt = b.insArpAt + dF;
+      pendCut = b.pendCut < 0 ? -1 : b.pendCut + dF;
+      bake = b.bake && { ...b.bake, frame: b.bake.frame + dF };
+      fdsMac = { ...b.fdsMac, frame: b.fdsMac.frame + dF };
+      dutyMac = b.dutyMac && { ...b.dutyMac, t: b.dutyMac.t + dT };
+      ovr = b.ovr && { ...b.ovr, at: b.ovr.at + dF };
+      pmAt = b.pmAt && { ...b.pmAt, frame: b.pmAt.frame + dF };
+    };
     type Mark = { at: number; ev: number; efx: number; pl: number; envs: number; ins: number; exp: number; lossy: Map<string, number> };
     let ri = 0, loopTarget = -1, loopPassAt = 0, p1Vol = -1, p1FdsC = 32, retry = false, run: (Mark & { to: number }) | null = null;
     const converge = (mk: Mark & { to: number }): void => {
@@ -1181,6 +1204,20 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
         if (!pass2) { p1Vol = lastVol; p1FdsC = lastFdsC; }
         else if (!forceVol && (lastVol !== p1Vol || lastFdsC !== p1FdsC)) { retry = true; break passes; }
         if (forceVol) { lastVol = LAST_VOL_UNKNOWN; lastFdsC = -1; }
+        // loopModality 0/1: Furnace resets the chip at the song end and replays the song up to the loop target with the
+        // register writes skipped (playback.cpp nextTick -> playSub(true), engine.cpp reset()), so the loop pass starts
+        // with the first pass's channel state there. The driver keeps its end-of-song 15xx/16xx/13xy/19xx registers: set
+        // them back, then convert the loop pass from the first pass's state (times moved by the pass offset).
+        if (resetLoop && !pass2) p1St = saveSt();
+        else if (resetLoop && p1St) {
+          const b = p1St;
+          if (ch < DPCM_CH && ch !== 2 && (b.envMode !== envMode || b.lenIdx !== lenIdx)) {
+            out.push(0x5f, (b.envMode << 4) | (b.lenIdx !== lenIdx || (ch === NOISE_CH && b.envMode !== envMode) ? 1 : 0), b.lenIdx << 3);
+          }
+          if (ch < 2 && b.hwSweep !== hwSweep) out.push(0x60, b.hwSweep);
+          if (ch === 2 && b.hwLin !== hwLin) out.push(0x60, b.hwLin);
+          loadSt(b, seq[ri].frame - seq[loopRi].frame, seq[ri].tk - seq[loopRi].tk, seq[ri].t - seq[loopRi].t);
+        }
       }
       for (let r = 0; r < orderLen[o]; r++, ri++) {
         const q = pass2 ? pass1[ri - n1 + loopRi] : null;
@@ -1246,14 +1283,14 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             else if (t === 0x12 && vrc6 && (ch === 5 || ch === 6)) ops.push(0x4f, v & 7); // VRC6 duty 0-7
             // 13xy/14xy pulse sweep -> $4001/$4005 and 19xx triangle linear counter -> $4008: opcode $60 (engine DEViLBOX patch),
             // byte = Furnace's register value (nes.cpp DIV_CMD_NES_SWEEP: 13 = 0x88|xy, 14 = 0x80|xy, xy 0 = 0x08 off).
-            else if ((t === 0x13 || t === 0x14) && ch < 2) ops.push(0x60, v === 0 ? 0x08 : (t === 0x13 ? 0x88 : 0x80) | (v & 0x77));
+            else if ((t === 0x13 || t === 0x14) && ch < 2) ops.push(0x60, hwSweep = v === 0 ? 0x08 : (t === 0x13 ? 0x88 : 0x80) | (v & 0x77));
             // nes.cpp:727-735: 19xx writes $4008 = (outVol ? linearCount : 0) and rewrites $400B (reload), so at volume 0 the
             // triangle stops until a note-on writes linearCount again (:607; a note on the 19xx row runs after it and sounds).
             // The engine keeps the triangle at volume 0 (see the volume column), so send $80 (silent: halt, reload 0) and hand
             // the engine the real value on the next note (triLin).
             else if (t === 0x19 && ch === 2) {
               const silent = !isNote(cell) && (cell.volume >= 0 ? cell.volume : furVol) === 0;
-              ops.push(0x60, silent ? 0x80 : v & 0xff);
+              ops.push(0x60, hwLin = silent ? 0x80 : v & 0xff);
               triLin = silent ? v & 0xff : -1;
             }
             else lossy.add(`effect ${t.toString(16).toUpperCase().padStart(2, '0')}${ch === DPCM_CH ? ' on DPCM' : ch === NOISE_CH ? ' on noise' : ''}`);
@@ -1297,7 +1334,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
                 else if (fdsGain && fm.modSpeed & 0xfff) ops.push(0x58, fdsGain);
               }
               rowByte = n >= 13 && n <= 75 ? [n - 12] : [0x40, n];
-              if (ch === 2 && triLin >= 0 && !hasFx(cell, 0x19)) { ops.push(0x60, triLin); triLin = -1; }
+              if (ch === 2 && triLin >= 0 && !hasFx(cell, 0x19)) { ops.push(0x60, hwLin = triLin); triLin = -1; }
             }
           }
           // 0Cxx retrigger (playback.cpp:1304-1311 arms it, :2299-2307 fires DIV_CMD_NOTE_ON with DIV_NOTE_NULL on the row's
