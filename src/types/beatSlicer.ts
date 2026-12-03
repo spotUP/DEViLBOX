@@ -133,3 +133,9 @@ export const DEFAULT_SLICE_EXPORT_OPTIONS: SliceExportOptions = {
   fadeInMs: 2,
   fadeOutMs: 5,
 };
+
+/** A sample's beat slicer state, saved with the sample: a Sampler's SampleConfig and a Furnace sample carry the same pair. */
+export interface SampleSlicing {
+  slices?: BeatSlice[];
+  sliceConfig?: BeatSliceConfig;
+}

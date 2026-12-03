@@ -31,7 +31,7 @@ export const MIN_LOADABLE_SCHEMA = 21;
  * every save and gates loads against it. Kept here so the migration chain and
  * the writer share one source of truth.
  */
-export const CURRENT_SCHEMA = 29;
+export const CURRENT_SCHEMA = 30;
 
 /**
  * Forward-migrate a saved project in place from `fromVersion` up to the current
@@ -93,6 +93,10 @@ export function migrateSavedProject(
   //          longer than one 9xx range (0xFF * 256 frames) into segment instruments. Purely additive: a
   //          record without it plays every 9xx slice from the source as before (slices past the range
   //          keep their own slice instruments), so there is nothing to transform.
+
+  // 29 -> 30: `slices` / `sliceConfig` on a Furnace sample (instrument `furnace.userSample` and the song's
+  //          `furnaceSamples` entries; src/types/beatSlicer.ts SampleSlicing), the beat slicer state a Sampler
+  //          keeps on `sample`. Purely additive: a sample without them simply has no slices yet.
 
   // CZ-101 instruments carry their own patch as the string parameters `_cz101Tone` (128 tone bytes, base64) and
   // `_cz101Name` inside `instrument.parameters`. Additive, so there is no schema bump and nothing to transform: a

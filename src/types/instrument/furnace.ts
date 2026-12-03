@@ -3,6 +3,8 @@
  * Based on Furnace's instrument.h - comprehensive FM/chip instrument support
  */
 
+import type { SampleSlicing } from '../beatSlicer';
+
 // Macro types from Furnace (DIV_MACRO_*)
 export const FurnaceMacroType = {
   VOL: 0,
@@ -460,7 +462,7 @@ export interface FurnaceConfig {
 }
 
 /** A user-supplied 16-bit PCM sample (see FurnaceConfig.userSample). */
-export interface FurnaceUserSample {
+export interface FurnaceUserSample extends SampleSlicing {
   data: Int16Array;
   rate: number;
   name: string;

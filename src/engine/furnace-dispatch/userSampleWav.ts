@@ -6,6 +6,7 @@
  */
 import type { FurnaceUserSample } from '@/types/instrument/furnace';
 import type { FurnaceModuleSample } from '@/types/tracker';
+import type { SampleSlicing } from '@/types/beatSlicer';
 import { parseWavToAudioBuffer } from '@/utils/audio/wavParser';
 import { resample } from '@/lib/export/neogeo/neoGeoCompose';
 import { DIV_INS_ADPCMA } from '@/lib/export/FurnaceInstrumentEncoder';
@@ -50,6 +51,22 @@ export function userSampleFromWavDataUrl(url: string, name: string): FurnaceUser
 }
 
 /**
+ * The user sample after a sample editor change (the editor's InstrumentConfig update on its Sampler view):
+ * a new WAV (`parameters.sampleUrl`) replaces data and rate, new beat slicer slices / sliceConfig on
+ * `sample` replace the saved ones, and the rest stays. Undefined when neither changed (nothing to save).
+ */
+export function userSampleWithEdit(
+  prev: FurnaceUserSample, update: { parameters?: unknown; sample?: SampleSlicing },
+): FurnaceUserSample | undefined {
+  const url = (update.parameters as { sampleUrl?: unknown } | undefined)?.sampleUrl;
+  const audio = typeof url === 'string' ? userSampleFromWavDataUrl(url, prev.name) : undefined;
+  const s = update.sample;
+  const slicing = !!s && (s.slices !== prev.slices || s.sliceConfig !== prev.sliceConfig);
+  if (!audio && !slicing) return undefined;
+  return { ...prev, ...audio, ...(slicing ? { slices: s.slices, sliceConfig: s.sliceConfig } : {}) };
+}
+
+/**
  * A WAV file (8/16/24/32-bit PCM, any channel count) as a mono 16-bit user sample: channel 0 at the
  * WAV's own rate. The one loader for an ADPCM voice's sample (instrument editor Load Sample and the
  * MCP set_instrument_sample tool). The chip codec (ADPCM-A / ADPCM-B) runs in the WASM at upload.
@@ -73,7 +90,7 @@ export function isEditableModuleSample(s: FurnaceModuleSample): boolean {
 /** A module sample as the editor's mono 16-bit user sample (8-bit PCM scaled by 256). */
 export function moduleSampleToUserSample(s: FurnaceModuleSample): FurnaceUserSample {
   const data = s.data instanceof Int16Array ? s.data : Int16Array.from(s.data as Int8Array, (v) => v * 256);
-  return { name: s.name, data, rate: s.rate };
+  return { name: s.name, data, rate: s.rate, slices: s.slices, sliceConfig: s.sliceConfig };
 }
 
 /**
@@ -87,6 +104,8 @@ export function moduleSampleWithEdit(prev: FurnaceModuleSample, edited: FurnaceU
     ...prev,
     data: edited.data,
     rate: edited.rate,
+    slices: edited.slices,
+    sliceConfig: edited.sliceConfig,
     depth: 16,
     samples: frames,
     loopStart: keepLoop ? prev.loopStart : -1,

@@ -5,7 +5,7 @@
 
 import type { DubLane } from './dub';
 import type { ChopEvent, ChopOptions } from '@/lib/audio/BreakPatternGenerator';
-import type { SliceHitClass } from './beatSlicer';
+import type { SampleSlicing, SliceHitClass } from './beatSlicer';
 import type { EffectNotation } from '@/lib/tracker/effectNotation';
 import type { NoteColumnCell } from '@/lib/tracker/noteColumns';
 
@@ -666,7 +666,7 @@ export interface FurnaceNativeData {
  * the song - carried by the format store and every save - so a restored song
  * plays with the samples it was saved with.
  */
-export interface FurnaceModuleSample {
+export interface FurnaceModuleSample extends SampleSlicing {
   data: Int16Array | Int8Array | Uint8Array;
   rate: number;
   depth: number;
