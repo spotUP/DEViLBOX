@@ -276,22 +276,41 @@ mds_command
 
 ;----------------------------------------------------------------------
 ; command 0x13 - DEViLBOX: set the tick period and start YM2612 timer B
-; d1.l = period in timer B units (2304 YM clocks, 300.4 us NTSC), 16.16
+; d1.l = period in NTSC timer B units (2304 YM clocks, 300.4 us NTSC), 16.16
 ; fixed point, 1.0 to 255.99. mds_timer_update then runs one mds_update
 ; per overflow; the fraction is dithered so the mean rate is exact.
+; Timer B counts YM clocks (master/7), so on PAL (53.203424 vs 53.693175
+; MHz master) one unit is 303.1 us: the period is scaled by PAL/NTSC
+; = 0.990879 here so the song keeps its NTSC tempo (error -0.0003 %).
 ;----------------------------------------------------------------------
 @set_tick
+	btst	#6,io_version
+	beq.s	@tick_ntsc
+	move.l	d1,d0							; PAL: d1 -= d1 * 598/65536
+	swap	d0
+	mulu	#598,d0							; integer part * k
+	moveq	#0,d2
+	move.w	d1,d2
+	mulu	#598,d2							; fraction * k
+	swap	d2
+	ext.l	d2								; fraction * k >> 16 (< 598)
+	add.l	d2,d0
+	sub.l	d0,d1
+	cmpi.l	#$10000,d1						; keep >= 1.0 unit (0 would program 256)
+	bcc.s	@tick_ntsc
+	move.l	#$10000,d1
+@tick_ntsc
 	move.l	d1,w_tick_per(a0)
-	move.w	#128,w_gtempo(a0)				; the timer runs at the song's rate on NTSC and PAL
+	move.w	#128,w_gtempo(a0)				; the tempo is all in the timer B period above
 	clr.w	w_tick_acc(a0)
 	swap	d1
 	neg.b	d1								; reg $26 = 256 - units
 	andi.w	#$00ff,d1
 	ori.w	#$2600,d1
-	bsr.s	@write_fm_port0
+	bsr.w	@write_fm_port0
 	move.w	#$272f,d1						; load + enable + reset flags
 	or.b	w_reg27(a0),d1
-	bra.s	@write_fm_port0
+	bra.w	@write_fm_port0					; .w: the PAL scale above put it out of .s range
 
 ;----------------------------------------------------------------------
 ; command 0x09 - write data to FM port 1
@@ -299,7 +318,7 @@ mds_command
 @write_fm_port1
 	movem.l	zram/zreq,-(sp)
 	move	sr,-(sp)
-	bsr.s	@fm_prepare
+	bsr.w	@fm_prepare
 	move.b	d0,$4002(zram)
 	nop
 	nop
@@ -510,7 +529,30 @@ mds_timer_update
 @tick
 	mds_z80_start
 	move.b	$C00008,d0						; V counter at the overflow poll
+	move.w	$C00004,d1						; VDP status, bit 3 VBlank
 	andi.b	#$F8,d0
+	; V28 jumps back once per frame (NTSC $EA->$E5, PAL $02->$CA): flag whether this poll may
+	; still be before the jump (bit 0) or sits in the 3 lines right before the PAL jump (bit 1).
+	btst	#6,io_version
+	bne.s	@vpal0
+	cmpi.b	#$F0,d0							; NTSC $F0-$F8: only after the jump
+	bhs.s	@vpost0
+	bra.s	@vpre0
+@vpal0
+	btst	#3,d1
+	beq.s	@vpre0
+	tst.b	d0
+	bne.s	@vpal0b
+	addq.b	#2,d0							; PAL $00 in VBlank: lines 256-258
+	bra.s	@vpre0
+@vpal0b
+	cmpi.b	#$C8,d0							; PAL $C8/$D0 in VBlank: lines 259-271, after the jump
+	blo.s	@vpre0
+	cmpi.b	#$D8,d0
+	blo.s	@vpost0
+@vpre0
+	addq.b	#1,d0
+@vpost0
 	move.b	d0,w_tick_v(work)
 	; Each poll stops the Z80 and so the PCM driver (1680 polls/s made PCM 31 cents flat).
 	; Polls come every 8 lines (0.51 ms), VBlank included: a period of P timer B units (0.30 ms)
@@ -552,9 +594,42 @@ mds_timer_update
 	bsr.s	mds_update
 	; Polls stop while the tick runs: the skip counts from the overflow, not from the return.
 	move.b	$C00008,d0
+	move.w	$C00004,d2						; VDP status, bit 3 VBlank
 	andi.b	#$F8,d0
-	sub.b	w_tick_v(work),d0				; 8-line steps the main loop missed (mod 32)
+	move.b	d0,d3							; end group
+	move.b	w_tick_v(work),d1
+	andi.b	#$F8,d1							; start group
+	sub.b	d1,d0							; 8-line steps the main loop missed (mod 32)
 	lsr.b	#3,d0
+	; Across the V jump the raw step count is short by J polls (NTSC 2, PAL 8). One V read cannot
+	; always tell the two copies of the jumped lines apart, so add J whenever the span may cross
+	; the jump: counting too many polls only skips fewer, never sees an overflow late.
+	btst.b	#0,w_tick_v(work)
+	beq.s	@vcount							; start already after the jump
+	btst.b	#1,w_tick_v(work)
+	bne.s	@vjump							; start right before the PAL jump
+	cmp.b	d1,d3
+	blo.s	@vjump							; frame wrapped, so the jump passed
+	btst	#3,d2
+	beq.s	@vcount							; end outside VBlank: before the jump
+	btst	#6,io_version
+	bne.s	@vpal1
+	cmpi.b	#$E0,d3
+	bhs.s	@vjump
+	bra.s	@vcount
+@vpal1
+	cmpi.b	#$C8,d3
+	blo.s	@vcount
+@vjump
+	btst	#6,io_version
+	bne.s	@vpal2
+	addq.b	#2,d0
+	bra.s	@vwrap
+@vpal2
+	addq.b	#8,d0
+@vwrap
+	andi.b	#31,d0
+@vcount
 	sub.b	d0,w_poll_skip(work)
 	bcc.s	@skipleft
 	clr.b	w_poll_skip(work)
@@ -2080,8 +2155,43 @@ mds_check_priority
 	rts
 
 ;======================================================================
+; DEViLBOX: PAL pitch. FM (master/7) and PSG (master/15) run 0.912 %
+; slower on PAL (53.203424 vs 53.693175 MHz master), so with io_version
+; bit 6 set the final F-number / divider is scaled by NTSC/PAL so every
+; note keeps its NTSC pitch. NTSC values pass unchanged.
+;----------------------------------------------------------------------
+; d0.w = F-number (11 bit) -> F * 1.0092053, rounded. TRASHES d1
+; Top F-number reached with voice transpose $30 is 1288 -> 1300, so no
+; block overflow (the table's own top entry 2044 would give 2063).
+mds_pal_fnum
+	btst	#6,io_version
+	beq.s	@ntsc
+	move.w	d0,d1
+	mulu	#603,d1							; (1/0.9908787 - 1) * 65536 = 603.28
+	addi.l	#$8000,d1
+	swap	d1
+	add.w	d1,d0
+@ntsc
+	rts
 
-	if 1
+; d0.w = PSG divider (10 bit) -> D * 0.9908787, rounded. TRASHES d1
+; Dividers under ~433 quantise past 2 cents (0.5/D); same as on NTSC.
+mds_pal_psg
+	btst	#6,io_version
+	beq.s	@ntsc
+	move.w	d0,d1
+	mulu	#598,d1							; (1 - 0.9908787) * 65536 = 597.77
+	addi.l	#$8000,d1
+	swap	d1
+	sub.w	d1,d0
+@ntsc
+	rts
+
+;======================================================================
+
+	if 0	; DEViLBOX: off. Same F-number as the interpolating path with
+			; fraction 0, and its 8-bit lea mds_note_table-100(pc,d0) has no
+			; room for the mds_pal_fnum call below.
 ;======================================================================
 ; get FM pitch (No key fraction)
 ;----------------------------------------------------------------------
@@ -2135,6 +2245,7 @@ mds_get_fm_pitch
 	mulu	d1,d0							;interpolate
 	swap	d0
 	add.w	d3,d0
+	bsr.w	mds_pal_fnum
 	rol.w	#8,d0
 	add.b	mds_octave_table-mds_note_table(tmpa1),d0	;octave added
 	rts
@@ -3135,6 +3246,7 @@ mds_psg_update_pitch
 mds_psg_set_pitch
 	move.w	d0,t_last_pitch(twork)
 	bsr.w	mds_get_psg_pitch
+	bsr.w	mds_pal_psg
 	moveq	#$0f,d1
 	and.b	d0,d1
 	or.b	chnid,d1
