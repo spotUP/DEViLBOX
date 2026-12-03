@@ -387,9 +387,19 @@ export async function parsePumaTrackerFile(
     }
     pos += 4;
 
-    // The pitch script opens with D0 = note offset at note-on, signed, 2 per semitone (st-castle 1: -24 = -12 semitones).
-    noteShifts.push(u8(view, pos) === 0xD0 ? view.getInt8(pos + 1) / 2 : 0);
-    pos = skipPitchScript(view, pos);
+    // The note's held offset is set by the last pitch command before the script ends: D0 = table note offset, signed,
+    // 2 per semitone (st-castle 1: -24 = -12 semitones; st-castle 2 opens D0 0 for 2 ticks, then holds D0 -24);
+    // A0 slides around the note's own period (offset 0).
+    // shortcut: a B0 loop through several D0s (an arpeggio) holds no single pitch; the last one stands in.
+    const scriptEnd = skipPitchScript(view, pos);
+    let shift = 0;
+    for (let q = pos; q < scriptEnd; q += 4) {
+      const cmd = u8(view, q);
+      if (cmd === 0xD0) shift = view.getInt8(q + 1) / 2;
+      else if (cmd === 0xA0) shift = 0;
+    }
+    noteShifts.push(shift);
+    pos = scriptEnd;
     instrOffsets.push({ start: instrStart, end: pos });
   }
 

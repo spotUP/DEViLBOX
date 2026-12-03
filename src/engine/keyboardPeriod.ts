@@ -34,9 +34,14 @@ export function keyboardPeriod(
 ): number | undefined {
   if (given) return given;
   if (!modPlayback?.usePeriodPlayback || !amigaMode) return undefined;
-  const period = noteToPeriod(gridNoteOfName(note));
-  // relativeNote: the instrument's own note-on offset (e.g. the PumaTracker pitch script D0), so the key sounds the song pitch.
-  return period ? period * 2 ** (-(modPlayback.relativeNote ?? 0) / 12) : undefined;
+  const n = gridNoteOfName(note);
+  const period = noteToPeriod(n);
+  if (!period) return undefined;
+  // relativeNote: the instrument's own note offset (e.g. the PumaTracker pitch script D0). The replayer reads the period
+  // table at note + offset, so the key does too: a scaled period missed the table's rounding by up to 8 cents.
+  const shift = modPlayback.relativeNote ?? 0;
+  // shortcut: below the table's first note the scaled period stands in; fine while no offset instrument is keyed that low.
+  return noteToPeriod(n + shift) || period * 2 ** (-shift / 12);
 }
 
 /**
