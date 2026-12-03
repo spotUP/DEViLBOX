@@ -33,7 +33,8 @@ function findSliceInstrument(source: InstrumentConfig, slice: BeatSlice, reverse
     && inst.sample.sliceEnd === slice.endFrame && Boolean(inst.sample.reverse) === reverse)?.id;
 }
 
-async function sliceInstrumentIds(
+/** Slice instrument ids of `indices` (map slice -> id): reused when the song has them, else made; made ids go to `created`. */
+export async function sliceInstrumentIds(
   source: InstrumentConfig, slices: BeatSlice[], indices: readonly number[], reverse: boolean, created: number[],
 ): Promise<Map<number, number>> {
   const ids = new Map<number, number>();

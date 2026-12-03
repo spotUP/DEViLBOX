@@ -38,6 +38,7 @@ describe('TrackerView renders one tree', () => {
       ['minimap', '<MinimapWrapper'],
       ['pitch', '<DJPitchSlider'],
       ['dub-deck', '<DubDeckStrip'],
+      ['chop', '<ChopStrip'],
     ];
     for (const [id, child] of panels) {
       const open = SRC.indexOf(`<ResponsivePanel id="${id}"`);

@@ -70,6 +70,7 @@ import { SunTronicView } from '@components/suntronic/SunTronicView';
 import { TrackScopesStrip } from './TrackScopesStrip';
 import { PatternBottomBar } from './PatternBottomBar';
 import { DubDeckStrip } from '@components/dub/DubDeckStrip';
+import { ChopStrip } from './ChopStrip';
 import { PatternOrderSidebar } from '@components/arrangement/PatternOrderSidebar';
 import { PatternMatrix } from '@components/arrangement/PatternMatrix';
 import { startRowPreviewPrefetch } from '@engine/rowPreview/rowPreviewPrefetch';
@@ -671,6 +672,13 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
           {!editorFullscreen && viewMode === 'tracker' && (
             <ResponsivePanel id="pattern-options" title="Options" phone="sheet" order={40}>
               <PatternBottomBar />
+            </ResponsivePanel>
+          )}
+
+          {/* Chop strip: live generator controls for a generated chop pattern; renders nothing elsewhere. */}
+          {viewMode === 'tracker' && (
+            <ResponsivePanel id="chop" title="Chop" phone="hide">
+              <ChopStrip />
             </ResponsivePanel>
           )}
 

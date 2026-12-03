@@ -252,7 +252,9 @@ export interface ChopRegion {
    * Live-chop overrides of the options, keyed by beat (bar * 4 + beat of the bar; a beat is 4 rows).
    * A beat with an entry plays the whole generation under the merged options and keeps that beat's rows.
    */
-  barOverrides?: Record<number, Partial<Pick<ChopOptions, 'drift' | 'fillFrequency' | 'seed'>>>;
+  barOverrides?: Record<number, Partial<Pick<ChopOptions,
+    'drift' | 'variation' | 'fillFrequency' | 'seed' | 'density' | 'rolls' | 'reverses' | 'stutter'
+    | 'halfTimeSwitch' | 'pitchDown' | 'pitchDrop' | 'stretch'>>>;
   sliceSnapshot: { sourceBars: number; slices: { bar: number; step: number; hitClass: SliceHitClass; amp: number }[] };
   sourceInstrumentId: number;
   instrumentIds: number[];
