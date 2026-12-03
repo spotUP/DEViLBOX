@@ -445,6 +445,14 @@ EMSCRIPTEN_KEEPALIVE const uint8_t* brt_export_build(void) {
   if (orderChanged && !wroteOrder) {
     writeOrder(g_expOut);
   }
+  // Header bytes 4..7 hold the file length (the corpus song's is exactly its size); a rewritten
+  // chunk changes the length, so the copied header must be brought up to date.
+  uint32_t srcLen;
+  std::memcpy(&srcLen, &d[4], 4);
+  if (srcLen == d.size()) {
+    const uint32_t outLen = uint32_t(g_expOut.size());
+    std::memcpy(&g_expOut[4], &outLen, 4);
+  }
   return g_expOut.data();
 }
 EMSCRIPTEN_KEEPALIVE int brt_export_size(void) { return int(g_expOut.size()); }
