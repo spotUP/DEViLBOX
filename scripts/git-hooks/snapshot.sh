@@ -152,7 +152,9 @@ run_vitest_suites() {
 #   public/tumult/samples 254 MB  impulse-response samples fetched by the browser
 #   public/projectm/presets 115 MB / 9 795 files  Milkdrop presets fetched by the browser
 #   public/models       140 MB  glTF / glb, except guitarml (read by guitarMLWorkletDispose)
-#   public/{odin2/Odin2UI.*,surge,monique/MoniqueUI.*,kissofshame} 96 MB  hardware-UI wasm bundles
+#   public/{odin2/Odin2UI.*,surge,monique/MoniqueUI.*,kissofshame/ui} 96 MB  hardware-UI wasm bundles and skins
+#   (public/kissofshame/KissOfShame.{js,wasm,worklet.js} stays: masterPresetClaims measures the
+#   tape-sim claims through the real wasm; without it every tape claim measures dry)
 #   (public/odin2/Odin2.{js,wasm}, the synth itself, stays: vstbridgeSynthsSoundOnNoteOn reads it;
 #   public/monique/Monique.{js,wasm,worklet.js} stays: directSynthNoteScheduledAheadKeepsItsTime reads it)
 SNAPSHOT_SKIPPED_PATHS=(
@@ -174,7 +176,7 @@ SNAPSHOT_SKIPPED_PATHS=(
   /public/odin2/Odin2UI.*
   /public/surge/
   /public/monique/MoniqueUI.*
-  /public/kissofshame/
+  /public/kissofshame/ui/
 )
 # Single files inside a skipped directory that tests read by name; checked out
 # again after the skips (last matching line wins). The census test allows a
