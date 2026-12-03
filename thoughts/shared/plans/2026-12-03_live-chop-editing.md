@@ -1,7 +1,7 @@
 ---
 date: 2026-12-03
 topic: Live chop editing in the pattern editor (range Variation / Fill Frequency, per-hit chop actions)
-status: plan only, waiting for owner decisions (section 5)
+status: L1-L5 built; Adopt as Chop built (agent b3d107e0, uncommitted, tests pending)
 ledger: thoughts/spot/todos.md row SLICER-LIVE-CHOP-PLAN
 depends: 2026-12-02_breakbeat-slicer.md Round 2 Phase B and Phase C; ledger row SLICER-VARIATION-CONTROLS
 ---
@@ -307,6 +307,7 @@ place, typed seed, preview, lock grid); this plan = pattern editor.
 | L3 hook + strip | `useChopRange` hook (range from selection, bar settings, rAF gate, coalesce key lifetime, Reroll / Original / Lock Range); `ChopStrip` component; mount as `ResponsivePanel` | new `src/hooks/tracker/useChopRange.ts`, new `src/components/tracker/ChopStrip.tsx`, `src/components/tracker/TrackerView.tsx`, `__tests__/onePanelTree.test.tsx` | component test: strip hidden without a region, shown with one; a knob change writes only range rows; one undo restores | L1, L2 |
 | L4 per-hit commands | Next / Previous Slice (decode cell -> slice, both slice modes), audition through `playRow`; context menu "Chop" group; key bindings | new `src/engine/keyboard/commands/chop.ts`, the key-binding registry, `src/components/tracker/CellContextMenu.tsx`, pure decode helper in `chopRegion.ts` (added in L1 so L4 does not touch it) | vitest: stepping a hit changes instrument (instruments mode) or 9xx (offset mode) to the neighbour slice and wraps; a non-slice cell is left alone | L1; parallel with L3 (no shared files) |
 | L5 second round | slice lane in the strip, hold to compare, reverse and retrigger toggles, rotate / shuffle | `ChopStrip.tsx`, `chop.ts`, Phase B's lane component | per item | Phase B item 4, owner decision 8 |
+| Adopt as Chop (built 2026-12-03, agent b3d107e0) | context menu entry builds a `chopRegion` from typed cells; `adopted` flag keeps typed rows as kept, knob changes fill only free rows; one undo step | `src/types/tracker.ts`, `chopRegion.ts` (`adoptChopRegion`), `chopRegionLive.ts` (`adoptChopSource`), `breakPatternToTracker.ts` (`adoptChopPattern`), `useChopRange.ts` (`adoptChop`, `adoptChopCheck`), `CellContextMenu.tsx` | `chopAdopt.test.ts`, `adoptChopPattern.test.ts`: cells byte-equal, knob change keeps typed hits, undo restores no region | L1-L5 |
 
 Parallel: L1 and L2 (disjoint files). Then L3 and L4 (disjoint files). L1 must not run
 beside slicer Phase B or the Variation controls agent: all three edit

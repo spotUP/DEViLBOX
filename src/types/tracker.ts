@@ -260,7 +260,10 @@ export interface ChopRegion {
   instrumentIds: number[];
   /** [slice index, reversed instrument id] pairs. */
   reverseInstrumentIds: [number, number][];
-  sampleOffset?: { offsets: [number, number][]; sliceRows: number[] };
+  /** 9xx playback. offsets = [slice, xx] relative to the slice's segment instrument.
+   *  segments = [first slice, instrument id] pairs, set only when the break is longer than
+   *  one 9xx range (0xFF * 256 frames); absent means every slice plays from the source. */
+  sampleOffset?: { offsets: [number, number][]; sliceRows: number[]; segments?: [number, number][] };
   /** Each slice's start and length in source sample frames, for time-stretch hits (9xx on the source). */
   stretchSource?: { starts: number[]; lengths: number[] };
   baseNote: number;
@@ -273,6 +276,11 @@ export interface ChopRegion {
   movedRows?: number[];
   /** Cell fingerprint of the whole pattern as Generate left it; a mismatch means it was edited by hand. */
   fingerprint: string;
+  /**
+   * Adopted from hand-typed cells (Adopt as Chop), not generated: beats without an override expect
+   * empty lanes, so the typed hits read as kept rows, and a later Generate never replaces the pattern.
+   */
+  adopted?: true;
 }
 
 /**

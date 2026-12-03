@@ -86,3 +86,37 @@ export function withChopInstruments<P extends ChopPattern>(
     },
   } : p));
 }
+
+/** What Adopt as Chop reads from an instrument: a slice instrument names its break, a break holds slices. */
+export interface AdoptInstrument { id: number; sample?: { sourceInstrumentId?: number; slices?: readonly unknown[] } }
+
+/**
+ * The sliced break the hand-typed notes of `channels` play (rows `fromRow` .. `toRow`, exclusive): its
+ * slice instruments, or the break itself with 9xx. The break most notes play wins; `channels` keeps the
+ * lanes that hold its notes (at most three, kick / snare / hats). `reason` says why Adopt cannot run.
+ */
+export function adoptChopSource(
+  pattern: Pick<Pattern, 'channels'>, channels: readonly number[], fromRow: number, toRow: number,
+  instruments: readonly AdoptInstrument[],
+): { sourceId: number; channels: number[] } | { reason: string } {
+  if (toRow - fromRow < CHOP_ROWS_PER_BEAT) return { reason: 'Select at least one beat (4 rows)' };
+  const byId = new Map(instruments.map((inst) => [inst.id, inst]));
+  const notes = new Map<number, number>();
+  const lanes = new Map<number, Set<number>>();
+  for (const channel of channels) {
+    for (const cell of pattern.channels[channel]?.rows.slice(fromRow, toRow) ?? []) {
+      if (cell.note < 1 || cell.note > 96) continue;
+      const inst = byId.get(cell.instrument);
+      const source = inst?.sample?.sourceInstrumentId
+        ?? (inst?.sample?.slices?.length && cell.effTyp === 0x09 ? inst.id : undefined);
+      if (source === undefined || !byId.get(source)?.sample?.slices?.length) continue;
+      notes.set(source, (notes.get(source) ?? 0) + 1);
+      lanes.set(source, (lanes.get(source) ?? new Set()).add(channel));
+    }
+  }
+  const best = [...notes].sort((a, b) => b[1] - a[1])[0];
+  if (!best) return { reason: 'No slice instrument notes in the selection' };
+  const used = [...lanes.get(best[0])!].sort((a, b) => a - b);
+  if (used.length > 3) return { reason: 'Slice notes on more than three channels' };
+  return { sourceId: best[0], channels: used };
+}

@@ -373,9 +373,11 @@ export interface ChopCellOptions {
    * Sample offset mode: a slice with an entry in `offsets` plays `instrument` (the whole break) with
    * 9xx = its offset, and is cut (ECx) where its slice ends when no hit follows before then.
    * `sliceRows` is each slice's length in rows. Reverse hits and slices without an offset keep their
-   * slice instruments.
+   * slice instruments. `segments` ([first slice, instrument] pairs) splits a break longer than one
+   * 9xx range: a slice plays the last segment instrument whose first slice is at or before it, with
+   * its offset relative to that segment. Without `segments`, every slice plays `instrument`.
    */
-  sampleOffset?: { instrument: number; offsets: ReadonlyMap<number, number>; sliceRows: readonly number[] };
+  sampleOffset?: { instrument: number; offsets: ReadonlyMap<number, number>; sliceRows: readonly number[]; segments?: readonly (readonly [number, number])[] };
   /**
    * Time-stretch hits play `instrument` (the whole break) with 9xx at their point inside the slice;
    * `starts` and `lengths` are each slice's start and length in sample frames. Without it, or past
@@ -402,6 +404,41 @@ export function sliceOffsets(slices: readonly { startFrame: number }[], frameRat
     if (offset <= 0xFF) offsets.set(i, offset);
   });
   return offsets;
+}
+
+/**
+ * Splits a break into the fewest 9xx segments so every slice gets an offset. Segment 0 is the
+ * source itself (frame 0, offsets scaled by `frameRatio`). When a slice lies past 0xFF * 256
+ * frames from its segment's start, a new segment starts at that slice's start; its instrument is
+ * cut from the analysed buffer, so offsets inside it are in buffer frames (ratio 1). A break that
+ * fits in one 9xx range returns one segment and the same offsets as `sliceOffsets`.
+ */
+export function sliceOffsetSegments(
+  slices: readonly { startFrame: number }[], frameRatio = 1,
+): { offsets: Map<number, number>; segments: { firstSlice: number; startFrame: number }[] } {
+  const offsets = new Map<number, number>();
+  const segments = [{ firstSlice: 0, startFrame: 0 }];
+  slices.forEach((slice, i) => {
+    let seg = segments[segments.length - 1]!;
+    const ratio = segments.length === 1 ? frameRatio : 1;
+    let offset = Math.round((slice.startFrame - seg.startFrame) * ratio / SAMPLE_OFFSET_UNIT);
+    if (offset > 0xFF) {
+      seg = { firstSlice: i, startFrame: slice.startFrame };
+      segments.push(seg);
+      offset = 0;
+    }
+    offsets.set(i, offset);
+  });
+  return { offsets, segments };
+}
+
+/** The instrument a 9xx slice plays: the last segment starting at or before it, else `source`. */
+export function chopSegmentInstrument(
+  segments: readonly (readonly [number, number])[] | undefined, slice: number, source: number,
+): number {
+  let instrument = source;
+  for (const [first, id] of segments ?? []) if (first <= slice) instrument = id;
+  return instrument;
 }
 
 /** The E9x retrigger parameter a roll hit plays (twice per row at the song speed); its effect type is Exx. */
@@ -454,7 +491,9 @@ export function chopEventsToCells(events: readonly ChopEvent[], options: ChopCel
     }
     const reversed = event.reverse ? options.reverseInstrumentIds.get(event.slice) : undefined;
     const offset = reversed === undefined ? options.sampleOffset?.offsets.get(event.slice) : undefined;
-    cell.instrument = reversed ?? (offset !== undefined ? options.sampleOffset!.instrument : forward);
+    cell.instrument = reversed ?? (offset !== undefined
+      ? chopSegmentInstrument(options.sampleOffset!.segments, event.slice, options.sampleOffset!.instrument)
+      : forward);
     const delayTicks = Math.min(options.speed - 1, Math.round(event.delay * options.speed));
     let extended = 0;
     if (event.retrig) extended = chopRetrigParam(options.speed);
@@ -523,7 +562,8 @@ export function chopPatternFingerprint(pattern: Pick<Pattern, 'channels'>): stri
 
 /**
  * The patterns of the last Generate from `sourceInstrumentId`, in generation order, and whether a
- * later Generate may replace them: not when one was edited by hand or deleted. Null = none in the song.
+ * later Generate may replace them: not when one was edited by hand or deleted, nor when the owner typed
+ * them (an adopted region). Null = none in the song.
  */
 export function findChopRegeneration(
   patterns: readonly Pick<Pattern, 'channels' | 'chopRegion'>[], sourceInstrumentId: number,
@@ -536,7 +576,31 @@ export function findChopRegeneration(
   const indices = patterns.map((p, i) => (p.chopRegion?.generation === generation ? i : -1)).filter((i) => i >= 0)
     .sort((a, b) => patterns[a].chopRegion!.index - patterns[b].chopRegion!.index);
   const expected = Math.ceil(patterns[indices[0]].chopRegion!.options.bars * 16 / CHOP_ROWS_PER_PATTERN);
-  const replaceable = indices.length === expected
+  const replaceable = !patterns[indices[0]].chopRegion!.adopted && indices.length === expected
     && indices.every((i) => chopPatternFingerprint(patterns[i]) === patterns[i].chopRegion!.fingerprint);
   return { generation, indices, replaceable };
+}
+
+/** No cell in any channel holds a note, instrument, volume or effect. */
+export function patternIsEmpty(pattern: Pick<Pattern, 'channels'>): boolean {
+  return pattern.channels.every((ch) => ch.rows.every((c) =>
+    !c.note && !c.instrument && !c.volume && !c.effTyp && !c.eff && !c.effTyp2 && !c.eff2));
+}
+
+/**
+ * The pattern indices a Generate of `count` patterns writes, in chop order. `replace` (the last generation,
+ * when it may be replaced) wins; else new patterns go after the last. A song that is only the untouched default
+ * pattern (one empty pattern, order [0]) has nothing to keep, so the chop starts in that pattern: appending
+ * left an empty position 0 in front of the break, and removing it by hand was the owner's only way out.
+ * Indices past the end are new patterns the caller appends to the song and the order.
+ */
+export function chopTargetIndices(
+  patterns: readonly Pick<Pattern, 'channels' | 'chopRegion'>[], patternOrder: readonly number[], count: number,
+  replace: readonly number[] | null = null,
+): number[] {
+  if (replace) return [...replace];
+  const onlyDefault = patterns.length === 1 && !patterns[0].chopRegion && patternIsEmpty(patterns[0])
+    && patternOrder.length <= 1 && (patternOrder[0] ?? 0) === 0;
+  const first = onlyDefault ? 0 : patterns.length;
+  return Array.from({ length: count }, (_, n) => first + n);
 }

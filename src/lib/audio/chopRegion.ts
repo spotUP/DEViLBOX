@@ -8,7 +8,7 @@
 import type { ChopRegion, Pattern, TrackerCell } from '../../types/tracker';
 import { Lfsr } from '../../engine/uprough/hitPlacement';
 import {
-  generateChopPattern, chopEventsToCells, chopEventLanes, chopPatternFingerprint, chopRetrigParam, CHOP_ROWS_PER_PATTERN,
+  generateChopPattern, chopEventsToCells, chopEventLanes, chopPatternFingerprint, chopRetrigParam, chopSegmentInstrument, CHOP_ROWS_PER_PATTERN,
   type ChopCell, type ChopCellOptions, type ChopEvent,
 } from './BreakPatternGenerator';
 
@@ -31,6 +31,7 @@ export function chopCellOptions(region: ChopRegionCore): ChopCellOptions {
     speed: region.speed,
     sampleOffset: region.sampleOffset && {
       instrument, offsets: new Map(region.sampleOffset.offsets), sliceRows: region.sampleOffset.sliceRows,
+      segments: region.sampleOffset.segments,
     },
     stretchSource: region.stretchSource && { instrument, ...region.stretchSource },
   };
@@ -53,7 +54,8 @@ export function expectedChopCells(region: ChopRegionCore): ChopCell[][] {
   const { slices, sourceBars } = region.sliceSnapshot;
   const generate = (override: ChopOverride) => chopLaneCells(region,
     generateChopPattern(slices, sourceBars, { ...region.options, ...override, locked: region.lockedRows }));
-  const cells = generate({});
+  // An adopted region was typed: outside overridden beats the generator wrote nothing.
+  const cells = region.adopted ? chopLaneCells(region, []) : generate({});
   const byOptions = new Map<string, ChopCell[][]>();
   for (const [beat, override] of Object.entries(region.barOverrides ?? {})) {
     const key = JSON.stringify(override);
@@ -173,9 +175,13 @@ const EFFECT_SAMPLE_OFFSET = 0x09;
  */
 export function chopCellSlice(region: ChopRegionCore, cell: TrackerCell): { slice: number; mode: ChopHitMode } | null {
   if (cell.note < 1 || cell.note > 96) return null;
-  // First: in 9xx mode the record names the source as the slice instrument of every slice 9xx reaches.
-  if (cell.instrument === region.sourceInstrumentId && region.sampleOffset) {
-    const hit = cell.effTyp === EFFECT_SAMPLE_OFFSET ? region.sampleOffset.offsets.find(([, offset]) => offset === cell.eff) : undefined;
+  // First: in 9xx mode the record names the source as the slice instrument of every slice 9xx reaches;
+  // a long break plays them from segment instruments, each 9xx relative to its own segment.
+  const so = region.sampleOffset;
+  if (so && (cell.instrument === region.sourceInstrumentId || so.segments?.some(([, id]) => id === cell.instrument))) {
+    const hit = cell.effTyp === EFFECT_SAMPLE_OFFSET
+      ? so.offsets.find(([slice, offset]) => offset === cell.eff && chopOffsetInstrument(region, slice) === cell.instrument)
+      : undefined;
     return hit ? { slice: hit[0], mode: 'offset' } : null;
   }
   const forward = region.instrumentIds.indexOf(cell.instrument);
@@ -199,12 +205,17 @@ export function stepChopSlice(region: ChopRegionCore, cell: TrackerCell, delta: 
   const reversed = new Map(region.reverseInstrumentIds).get(slice);
   const offset = new Map(region.sampleOffset?.offsets).get(slice);
   if (hit.mode === 'reverse' && reversed !== undefined) cell.instrument = reversed;
-  else if (hit.mode === 'offset' && offset !== undefined) cell.eff = offset;
+  else if (hit.mode === 'offset' && offset !== undefined) { cell.instrument = chopOffsetInstrument(region, slice); cell.eff = offset; }
   else {
     cell.instrument = region.instrumentIds[slice];
     if (hit.mode === 'offset') column2ToColumn1(cell);
   }
   return true;
+}
+
+/** The instrument a slice's 9xx plays: its segment instrument, or the source when the break has no segments. */
+function chopOffsetInstrument(region: ChopRegionCore, slice: number): number {
+  return chopSegmentInstrument(region.sampleOffset?.segments, slice, region.sourceInstrumentId);
 }
 
 /** 9xx leaves column 1: the retrigger or delay that sat beside it in column 2 moves there. */
@@ -242,7 +253,7 @@ export function toggleChopReverse(region: ChopRegionCore, cell: TrackerCell): bo
   }
   if (cell.effTyp !== 0 && (cell.effTyp2 ?? 0) !== 0) return false;
   if (cell.effTyp !== 0) { cell.effTyp2 = cell.effTyp; cell.eff2 = cell.eff; }
-  Object.assign(cell, { instrument: region.sourceInstrumentId, effTyp: EFFECT_SAMPLE_OFFSET, eff: offset });
+  Object.assign(cell, { instrument: chopOffsetInstrument(region, hit.slice), effTyp: EFFECT_SAMPLE_OFFSET, eff: offset });
   return true;
 }
 
@@ -336,4 +347,47 @@ export function shuffleChopRange(patterns: readonly ChopPattern[], fromRow: numb
     }
     return order;
   });
+}
+
+const isDelay = (effTyp: number | undefined, eff: number | undefined) => effTyp === EFFECT_EXTENDED && ((eff ?? 0) & 0xF0) === 0xD0;
+const isEmptyCell = (c: TrackerCell) => c.note === 0 && c.instrument === 0 && c.volume === 0
+  && c.effTyp === 0 && c.eff === 0 && (c.effTyp2 ?? 0) === 0 && (c.eff2 ?? 0) === 0;
+
+/**
+ * Adopt as Chop: the record of a hand-typed break in `pattern`, so live chop works on it. `core` names
+ * the lanes, slices and instruments (options.bars sets the rows, 16 per bar, from row 0). Every slice hit
+ * the cells play becomes a locked event (slice, reverse, pitch, velocity, retrigger, delay), and every
+ * non-empty lane row is a locked hit, so cells a chop hit cannot express (another instrument, a cut, a
+ * note-off) are kept as typed. Cells are not touched. Null when the lanes hold no slice hit.
+ */
+export function adoptChopRegion(pattern: Pick<Pattern, 'channels'>, core: ChopRegionCore): ChopRegion | null {
+  const region: ChopRegionCore = { ...core, adopted: true };
+  const rowCount = region.options.bars * 16;
+  const events: ChopEvent[] = [];
+  const lockedHits = new Set<number>();
+  for (const channel of region.channels) {
+    const rows = pattern.channels[channel]?.rows ?? [];
+    for (let row = 0; row < rowCount && row < rows.length; row++) {
+      const cell = rows[row];
+      if (isEmptyCell(cell)) continue;
+      lockedHits.add(row);
+      const hit = chopCellSlice(region, cell);
+      if (!hit) continue;
+      const delay = isDelay(cell.effTyp, cell.eff) ? cell.eff & 0x0F : isDelay(cell.effTyp2, cell.eff2) ? (cell.eff2 ?? 0) & 0x0F : 0;
+      events.push({
+        bar: Math.floor(row / 16), step: row % 16, slice: hit.slice, reverse: hit.mode === 'reverse',
+        pitch: cell.note - region.baseNote,
+        velocity: cell.volume >= 0x10 && cell.volume <= 0x50 ? (cell.volume - 0x10) / 64 : 1,
+        retrig: isRetrig(cell.effTyp, cell.eff) || isRetrig(cell.effTyp2, cell.eff2),
+        delay: delay / region.speed,
+      });
+    }
+  }
+  if (events.length === 0) return null;
+  return {
+    ...region, index: 0, firstBar: 0,
+    lockedRows: events,
+    lockedHits: [...lockedHits].sort((a, b) => a - b),
+    fingerprint: chopPatternFingerprint(pattern),
+  };
 }

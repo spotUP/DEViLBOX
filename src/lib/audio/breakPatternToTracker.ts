@@ -14,10 +14,11 @@ import { getActiveFormatLimits, checkFormatViolation } from '../formatCompatibil
 import { stringNoteToXM } from '../xmConversions';
 import { analyzeBreak } from './BeatSliceAnalyzer';
 import {
-  generateChopPattern, chopEventLanes, sliceOffsets, SAMPLE_OFFSET_UNIT, CHOP_ROWS_PER_PATTERN,
-  chopPatternFingerprint, findChopRegeneration, type ChopOptions,
+  generateChopPattern, chopEventLanes, sliceOffsetSegments, SAMPLE_OFFSET_UNIT, CHOP_ROWS_PER_PATTERN,
+  chopPatternFingerprint, findChopRegeneration, chopTargetIndices, DEFAULT_CHOP_OPTIONS, type ChopOptions,
 } from './BreakPatternGenerator';
-import { chopLaneCells, type ChopRegionCore } from './chopRegion';
+import { adoptChopRegion, chopLaneCells, type ChopRegionCore } from './chopRegion';
+import { getToneEngine } from '../../engine/ToneEngine';
 import { notify } from '@/stores/useNotificationStore';
 
 /** Four bars of 16 rows: the tracker's standard pattern, inside every format's row limit. */
@@ -55,6 +56,32 @@ export async function sliceInstrumentIds(
   return ids;
 }
 
+type OffsetSegments = ReturnType<typeof sliceOffsetSegments>['segments'];
+
+/** Segment k > 0 as a cut of the break: from its first slice's start to the end of the break. */
+function segmentCuts(segments: OffsetSegments, audioBuffer: AudioBuffer): BeatSlice[] {
+  return segments.slice(1).map((seg, k) => ({
+    id: `segment-${k + 2}`, label: `Segment ${k + 2}`, confidence: 1,
+    startFrame: seg.startFrame, endFrame: audioBuffer.length,
+    startTime: seg.startFrame / audioBuffer.sampleRate, endTime: audioBuffer.duration,
+  }));
+}
+
+/**
+ * The record's [first slice, instrument] pairs for a break longer than one 9xx range (segment 1 is
+ * the source), or undefined when one segment covers it. Segment instruments are reused when the song
+ * has them, else made; made ids go to `created`. Throws when they cannot be made.
+ */
+async function segmentInstrumentIds(
+  source: InstrumentConfig, audioBuffer: AudioBuffer, segments: OffsetSegments, created: number[],
+): Promise<[number, number][] | undefined> {
+  if (segments.length < 2) return undefined;
+  const cuts = segmentCuts(segments, audioBuffer);
+  const ids = await sliceInstrumentIds(source, cuts, cuts.map((_, k) => k), false, created);
+  if (ids.size < cuts.length) throw new Error('Could not create the break segment instruments');
+  return [[0, source.id], ...cuts.map((_, k): [number, number] => [segments[k + 1]!.firstSlice, ids.get(k)!])];
+}
+
 /**
  * Frames of the source sample per frame of the analysed buffer. The play-time module keeps the
  * sample's own WAV rate, while the decoded buffer runs at the context rate; 9xx counts sample frames.
@@ -66,6 +93,26 @@ function sampleFrameRatio(source: InstrumentConfig, audioBuffer: AudioBuffer): n
   if (view.getUint32(0, false) !== 0x52494646) return 1; // 'RIFF'
   const rate = view.getUint32(24, true);
   return rate > 0 ? rate / audioBuffer.sampleRate : 1;
+}
+
+/** The record fields taken from the break sample: 9xx offsets and segments (null = slice instruments), time-stretch frames, base note. */
+function chopSampleFields(
+  source: InstrumentConfig, audioBuffer: AudioBuffer, hitSlices: readonly BeatSlice[], offsets: Map<number, number> | null,
+  segments: [number, number][] | undefined, ratio: number, bpm: number, speed: number,
+): Pick<ChopRegionCore, 'sampleOffset' | 'stretchSource' | 'baseNote'> {
+  const rowSeconds = speed * 2.5 / Math.round(bpm);
+  return {
+    sampleOffset: offsets ? {
+      offsets: [...offsets],
+      sliceRows: hitSlices.map((s) => (s.endFrame - s.startFrame) / audioBuffer.sampleRate / rowSeconds),
+      ...(segments && { segments }),
+    } : undefined,
+    stretchSource: {
+      starts: hitSlices.map((s) => s.startFrame * ratio),
+      lengths: hitSlices.map((s) => (s.endFrame - s.startFrame) * ratio),
+    },
+    baseNote: stringNoteToXM(source.sample?.baseNote || 'C-4') || 49,
+  };
 }
 
 /** Slice starts moved to the nearest frame 9xx can reach (a multiple of 256 sample frames). */
@@ -98,16 +145,12 @@ export async function writeChopPattern(
   if (events.length === 0) throw new Error('No slices to generate from');
   const speed = useTransportStore.getState().speed || 6;
 
-  // 9xx reaches 0xFF * 256 frames; XM (the play-time module) has no extended offset, so later
-  // slices keep their own slice instruments.
-  const offsets = useOffset ? sliceOffsets(hitSlices, ratio) : new Map<number, number>();
-  const pastRange = slices.map((_, i) => i).filter((i) => !offsets.has(i));
+  // 9xx reaches 0xFF * 256 frames and XM (the play-time module) has no extended offset, so a longer
+  // break is split into segment instruments; every slice plays with 9xx on its segment.
+  const offsetSplit = useOffset ? sliceOffsetSegments(hitSlices, ratio) : null;
   // A pitch-drop hit plays 2xx in the one effect column, so it needs its slice instrument even in 9xx mode.
   const slideSlices = events.filter((e) => e.slide !== undefined).map((e) => e.slice);
-  const needInstrument = [...new Set([...pastRange, ...slideSlices])];
-  if (useOffset && pastRange.length > 0) {
-    notify.warning(`${pastRange.length} slice(s) start past the 9xx range (0xFF x 256 frames); they use separate slice instruments`);
-  }
+  const needInstrument = useOffset ? [...new Set(slideSlices)] : slices.map((_, i) => i);
 
   // Instruments made here go into the Generate undo step, so one undo removes them with the patterns.
   const created: number[] = [];
@@ -117,8 +160,11 @@ export async function writeChopPattern(
   // 9xx cannot play backwards: reverse hits always use a reversed slice instrument.
   const reversedSlices = [...new Set(events.filter((e) => e.reverse).map((e) => e.slice))];
   const reverse = await sliceInstrumentIds(source, slices, reversedSlices, true, created);
+  let segments: [number, number][] | undefined;
+  try {
+    segments = offsetSplit ? await segmentInstrumentIds(source, audioBuffer, offsetSplit.segments, created) : undefined;
+  } catch (error) { dropCreated(); throw error; }
 
-  const rowSeconds = speed * 2.5 / Math.round(analysis.bpm);
   const tracker = useTrackerStore.getState();
   const channels = tracker.patterns[0].channels.length;
   const channel = Math.min(useCursorStore.getState().cursor.channelIndex, channels - 1);
@@ -140,32 +186,26 @@ export async function writeChopPattern(
     sourceInstrumentId: source.id,
     instrumentIds: slices.map((_, i) => forward.get(i) ?? source.id),
     reverseInstrumentIds: [...reverse],
-    sampleOffset: useOffset ? {
-      offsets: [...offsets],
-      sliceRows: hitSlices.map((s) => (s.endFrame - s.startFrame) / audioBuffer.sampleRate / rowSeconds),
-    } : undefined,
-    stretchSource: {
-      starts: hitSlices.map((s) => s.startFrame * ratio),
-      lengths: hitSlices.map((s) => (s.endFrame - s.startFrame) * ratio),
-    },
-    baseNote: stringNoteToXM(source.sample?.baseNote || 'C-4') || 49,
+    ...chopSampleFields(source, audioBuffer, hitSlices, offsetSplit?.offsets ?? null, segments, ratio, analysis.bpm, speed),
     speed,
     lockedRows: [...(options.locked ?? [])],
   };
   const lanes = chopLaneCells(region, events).map((cells, lane) => ({ channel: region.channels[lane], cells }));
 
   // Ask the format-limit questions first, so patterns, order and cells are one undo step.
-  const first = tracker.patterns.length;
   const count = Math.ceil(options.bars * 16 / ROWS_PER_PATTERN);
   const replace = last?.replaceable && last.indices.length === count ? last.indices : null;
   const appendedReason = !last || replace ? undefined
     : last.replaceable ? 'the bar count changed' : 'the last generated patterns were edited by hand';
-  if (!replace && limits && first + count > limits.maxPatterns && !await checkFormatViolation('patternCount',
+  // A song that is only the untouched default pattern takes the chop from position 0 on.
+  const targets = chopTargetIndices(tracker.patterns, tracker.patternOrder, count, replace);
+  const added = targets.filter((index) => index >= tracker.patterns.length).length;
+  if (!replace && limits && tracker.patterns.length + added > limits.maxPatterns && !await checkFormatViolation('patternCount',
     `Adding ${count} patterns exceeds ${limits.name} limit of ${limits.maxPatterns} patterns.`)) {
     dropCreated();
     throw new Error('Generation cancelled at the song format limit');
   }
-  if (!replace && limits && tracker.patternOrder.length + count > limits.maxPositions && !await checkFormatViolation('positionCount',
+  if (!replace && limits && tracker.patternOrder.length + added > limits.maxPositions && !await checkFormatViolation('positionCount',
     `Adding ${count} positions exceeds ${limits.name} limit of ${limits.maxPositions} positions.`)) {
     dropCreated();
     throw new Error('Generation cancelled at the song format limit');
@@ -175,7 +215,6 @@ export async function writeChopPattern(
     const config = useInstrumentStore.getState().instruments.find((inst) => inst.id === id);
     return config ? [{ id, before: null, after: structuredClone(config) }] : [];
   });
-  const targets = replace ?? Array.from({ length: count }, (_, n) => first + n);
   tracker.multiPatternEdit(replace ? 'Regenerate chopped break' : 'Generate chopped break', (song) => {
     targets.forEach((index) => {
       const old = song.patterns[index];
@@ -199,4 +238,68 @@ export async function writeChopPattern(
   useTransportStore.getState().setBPM(Math.round(analysis.bpm));
 
   return { patterns: count, hits: events.length, bpm: analysis.bpm, breakBars: analysis.bars, replaced: replace !== null, appendedReason };
+}
+
+/**
+ * Adopt as Chop: the hand-typed break on `channels` of pattern `patternIndex` becomes its chop region
+ * (adoptChopRegion), so the Chop strip, slice lane, locks and hit commands work on it. Cells stay as
+ * typed; slice instruments the record needs and the song lacks are made, in the same undo step.
+ * Returns the hit count; throws with a message for the user when it cannot.
+ */
+export async function adoptChopPattern(source: InstrumentConfig, patternIndex: number, channels: number[]): Promise<number> {
+  const slices = source.sample?.slices ?? [];
+  const bytes = source.sample?.audioBuffer;
+  if (!bytes || slices.length === 0) throw new Error('The break instrument has no sliced sample');
+  const audioBuffer = await getToneEngine().decodeAudioData(bytes);
+  const analysis = analyzeBreak(audioBuffer, slices, source.sample?.sliceConfig?.loopBars);
+  const ratio = sampleFrameRatio(source, audioBuffer);
+  const before = useTrackerStore.getState().patterns[patternIndex];
+  // Hits on the break itself, or on one of its 9xx segment instruments, play their slice with 9xx.
+  const offsetSplit = sliceOffsetSegments(slices, ratio);
+  const offsetInstruments = new Set([source.id, ...segmentCuts(offsetSplit.segments, audioBuffer)
+    .flatMap((cut) => findSliceInstrument(source, cut, false) ?? [])]);
+  const useOffset = channels.some((ch) => before?.channels[ch]?.rows.some((r) => offsetInstruments.has(r.instrument) && r.effTyp === 0x09));
+  const created: number[] = [];
+  const forward = await sliceInstrumentIds(source, slices, useOffset ? [] : slices.map((_, i) => i), false, created);
+  let segments: [number, number][] | undefined;
+  try {
+    segments = useOffset ? await segmentInstrumentIds(source, audioBuffer, offsetSplit.segments, created) : undefined;
+  } catch (error) {
+    for (const id of created) useInstrumentStore.getState().deleteInstrument(id);
+    throw error;
+  }
+  const reverseInstrumentIds = slices.flatMap((slice, i): [number, number][] => {
+    const id = findSliceInstrument(source, slice, true);
+    return id === undefined ? [] : [[i, id]];
+  });
+
+  const speed = useTransportStore.getState().speed || 6;
+  const tracker = useTrackerStore.getState();
+  const pattern = tracker.patterns[patternIndex];
+  const bars = Math.max(1, Math.floor(Math.min(CHOP_ROWS_PER_PATTERN, pattern?.length ?? 0) / 16));
+  const region = pattern && !pattern.chopRegion && adoptChopRegion(pattern, {
+    generation: Date.now(),
+    channels,
+    options: { ...DEFAULT_CHOP_OPTIONS, bars, sliceMethod: useOffset ? 'offset' : 'instruments', splitChannels: channels.length > 1 },
+    sliceSnapshot: {
+      sourceBars: analysis.bars,
+      slices: analysis.slices.map(({ bar, step, hitClass, amp }) => ({ bar, step, hitClass, amp })),
+    },
+    sourceInstrumentId: source.id,
+    instrumentIds: slices.map((_, i) => forward.get(i) ?? source.id),
+    reverseInstrumentIds,
+    ...chopSampleFields(source, audioBuffer, slices, useOffset ? offsetSplit.offsets : null, segments, ratio, analysis.bpm, speed),
+    speed,
+    lockedRows: [],
+  });
+  if (!region) {
+    for (const id of created) useInstrumentStore.getState().deleteInstrument(id);
+    throw new Error('No slice hits to adopt');
+  }
+  const instruments: InstrumentChange[] = created.flatMap((id) => {
+    const config = useInstrumentStore.getState().instruments.find((inst) => inst.id === id);
+    return config ? [{ id, before: null, after: structuredClone(config) }] : [];
+  });
+  tracker.multiPatternEdit('Adopt as Chop', (song) => { song.patterns[patternIndex].chopRegion = region; }, instruments);
+  return region.lockedRows.length;
 }

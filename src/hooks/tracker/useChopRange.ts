@@ -16,9 +16,42 @@ import {
   type ChopLaneStep, type ChopOverride,
 } from '@/lib/audio/chopRegion';
 import {
-  chopGenerationIndices, chopRangeRows, chopRangeLabel, chopRangeSettings, missingChopInstruments, withChopInstruments,
+  adoptChopSource, chopGenerationIndices, chopRangeRows, chopRangeLabel, chopRangeSettings, missingChopInstruments, withChopInstruments,
+  type AdoptInstrument,
 } from '@/lib/audio/chopRegionLive';
-import { sliceInstrumentIds } from '@/lib/audio/breakPatternToTracker';
+import { adoptChopPattern, sliceInstrumentIds } from '@/lib/audio/breakPatternToTracker';
+
+/**
+ * What Adopt as Chop would adopt in `pattern`: the selection's channels and rows, else the cursor
+ * channel's whole pattern. `reason` = why the menu entry is disabled.
+ */
+export function adoptChopCheck(
+  pattern: Pattern | undefined, selection: BlockSelection | null, channel: number, instruments: readonly AdoptInstrument[],
+): ReturnType<typeof adoptChopSource> {
+  if (!pattern) return { reason: 'No pattern' };
+  if (pattern.chopRegion) return { reason: 'Already a chop pattern' };
+  if (!selection) return adoptChopSource(pattern, [channel], 0, pattern.length, instruments);
+  const first = Math.min(selection.startChannel, selection.endChannel);
+  const channels = Array.from({ length: Math.abs(selection.endChannel - selection.startChannel) + 1 }, (_, i) => first + i);
+  return adoptChopSource(pattern, channels, Math.min(selection.startRow, selection.endRow),
+    Math.max(selection.startRow, selection.endRow) + 1, instruments);
+}
+
+/** Adopt as Chop on the current pattern (adoptChopCheck picks the break and lanes), one undo step. */
+export async function adoptChop(): Promise<void> {
+  const { patterns, currentPatternIndex } = useTrackerStore.getState();
+  const { selection, cursor } = useCursorStore.getState();
+  const { instruments } = useInstrumentStore.getState();
+  const check = adoptChopCheck(patterns[currentPatternIndex], selection, cursor.channelIndex, instruments);
+  if ('reason' in check) { notify.warning(check.reason); return; }
+  const source = instruments.find((inst) => inst.id === check.sourceId)!;
+  try {
+    const hits = await adoptChopPattern(source, currentPatternIndex, check.channels);
+    notify.success(`Adopted ${hits} hits as a chop: the Chop strip and slice lane now work on this pattern`);
+  } catch (error) {
+    notify.error(error instanceof Error ? error.message : String(error));
+  }
+}
 
 /** A gesture ends after this long without a change. */
 export const CHOP_GESTURE_IDLE_MS = 600;

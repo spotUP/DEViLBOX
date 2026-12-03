@@ -39,6 +39,7 @@ import {
 import { Layers, SlidersHorizontal } from 'lucide-react';
 import { invertValues, absorbInstrument, pasteOpenMptClipboard, minimizeChannels, maximizeChannels } from '@/engine/keyboard/commands/advanced';
 import { chopNextSlice, chopPreviousSlice, chopToggleRetrigger, chopToggleReverse, hasChopHit } from '@/engine/keyboard/commands/chop';
+import { adoptChop, adoptChopCheck } from '@/hooks/tracker/useChopRange';
 import { useChannelMenuItems, type ChannelMenuHandlers } from './useChannelMenuItems';
 
 interface CellContextMenuProps {
@@ -611,7 +612,17 @@ export const CellContextMenu: React.FC<CellContextMenuProps> = ({
           { id: 'chop-retrigger', label: 'Retrigger', shortcut: "Ctrl+'", disabled, onClick: () => { chopToggleRetrigger(target); onClose(); } },
         ],
       }, { type: 'divider' }] as MenuItemType[];
-    })() : []),
+    })() : (() => {
+      // Adopt as Chop: a hand-typed break becomes a chop region (useChopRange.adoptChop).
+      const check = adoptChopCheck(pattern, selection, channelIndex, useInstrumentStore.getState().instruments);
+      return [{
+        id: 'chop-adopt',
+        label: 'reason' in check ? `Adopt as Chop (${check.reason})` : 'Adopt as Chop',
+        icon: <Scissors size={14} />,
+        disabled: 'reason' in check,
+        onClick: () => { void adoptChop(); onClose(); },
+      }, { type: 'divider' }] as MenuItemType[];
+    })()),
     // ── Insert Chord / Arpeggio helpers ──
     ...(() => {
       const cell = pattern?.channels[channelIndex]?.rows[rowIndex];
