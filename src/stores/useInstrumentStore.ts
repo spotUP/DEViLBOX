@@ -83,6 +83,7 @@ import {
   buildFurnaceSlicedInstruments,
   buildDrumKitFromSlices,
 } from './instrument/sampleOperations';
+import { buildFurnaceDrumKit } from './instrument/furnaceDrumKit';
 import {
   createEffectFromConfig,
   removeEffectFromList,
@@ -2380,6 +2381,20 @@ export const useInstrumentStore = create<InstrumentStore>()(
 
     createDrumKitFromSlices: async (sourceId, slices, namePrefix = 'Kit') => {
       const sourceInstrument = get().instruments.find((inst) => inst.id === sourceId);
+      // A Furnace PCM voice: one Furnace instrument, each slice a sample on its own key (Furnace note map).
+      const voicePcm = sourceInstrument?.synthType.startsWith('Furnace')
+        ? furnaceVoicePcm(sourceInstrument.furnace,
+          (getFormatStoreRefOrNull()?.getState() as { furnaceSamples?: FurnaceModuleSample[] | null } | undefined)?.furnaceSamples) : undefined;
+      if (sourceInstrument && voicePcm) {
+        const kitId = findNextId(get().instruments.map((i) => i.id));
+        // Slice frames are the slicer's decode of the voice: the context rate, not the chip rate.
+        const kit = buildFurnaceDrumKit(sourceInstrument, slices, kitId, voicePcm, namePrefix, getDevilboxAudioContext().sampleRate);
+        set((state) => {
+          state.instruments.push(kit);
+          state.currentInstrumentId = kitId;
+        });
+        return kitId;
+      }
       if (!sourceInstrument?.sample?.url && !sourceInstrument?.sample?.audioBuffer?.byteLength) {
         console.error('[InstrumentStore] Source instrument has no sample');
         return null;
