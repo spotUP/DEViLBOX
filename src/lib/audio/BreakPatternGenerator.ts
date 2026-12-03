@@ -12,9 +12,10 @@
  */
 
 import type { AnnotatedBeatSlice } from '../../types/beatSlicer';
-import { GROOVE_TEMPLATES, stepAccent, type Lfsr } from '../../engine/uprough/hitPlacement';
+import { stepAccent, type Lfsr } from '../../engine/uprough/hitPlacement';
 import {
-  BACKBONE_STEPS, CHOP_STYLE_STEPS, REVERSE_SNARE_STEPS, chopBarStream, densityBias, pickNoRepeat,
+  BACKBONE_STEPS, CHOP_FILL_LANE, CHOP_STYLE_RULES, CHOP_STYLE_STEPS, REVERSE_SNARE_STEPS, chopBarStream, chopSubStream,
+  densityBias, pickNoRepeat,
   type ChopStyle, type HitClass,
 } from '../../engine/uprough/chopRules';
 
@@ -31,6 +32,58 @@ export interface ChopOptions {
   variation: number;
   /** 'instruments' (default): one instrument per slice. 'offset': every hit plays the break with 9xx. */
   sliceMethod?: 'instruments' | 'offset';
+  // Fill controls. Unset = the Round 1 rule (rolls 1, stutter and reverses follow variation,
+  // half-time switch on above variation 0.3), so old seeds keep their pattern.
+  /** 0-1: share of each fill roll that plays (its last steps). */
+  rolls?: number;
+  /** 0-1: chance of the one reversed snare on the second bar of each four. */
+  reverses?: number;
+  /** 0-1: chance of a stuttered slice per bar. */
+  stutter?: number;
+  /** Two half-time bars in the second half of each phrase (styles that have the switch). */
+  halfTimeSwitch?: boolean;
+  // Pitch tricks, 0-1 each, default 0 (off).
+  /** Chance per snare hit of playing a fifth lower (typed note). */
+  pitchDown?: number;
+  /** Chance per phrase that its last hit slides down (2xx). */
+  pitchDrop?: number;
+  /** Chance per bar of a time-stretch stutter: short hits stepping through one slice (9xx on the source). */
+  stretch?: number;
+  /** Kick, snare and hats on three channels from the cursor channel. */
+  splitChannels?: boolean;
+  /**
+   * 0-1, how far every bar drifts from the break (UI "Variation"): 0 plays the break's own bars in
+   * order, 1 re-orders and mutates every step off the quarter notes. Each beat draws from its own
+   * stream. Unset = the Round 1 rule (`variation` mutates the odd bars).
+   */
+  drift?: number;
+  /** 0-1, how often a bar ends in a fill: 0 never, 1 every phrase end and mid-phrase and often between. Unset = the style's roll bars. */
+  fillFrequency?: number;
+}
+
+/** Character presets of the Generate section: drift, fill frequency and the fill knobs together. */
+export type ChopCharacter = 'faithful' | 'loose' | 'wild' | 'mangled';
+type CharacterValues = Required<Pick<ChopOptions,
+  'drift' | 'fillFrequency' | 'rolls' | 'reverses' | 'stutter' | 'halfTimeSwitch' | 'pitchDown' | 'pitchDrop' | 'stretch'>>;
+
+export const CHOP_CHARACTERS: Record<ChopCharacter, CharacterValues> = {
+  faithful: { drift: 0.1, fillFrequency: 0.15, rolls: 0.5, reverses: 0, stutter: 0, halfTimeSwitch: false, pitchDown: 0, pitchDrop: 0, stretch: 0 },
+  loose: { drift: 0.35, fillFrequency: 0.4, rolls: 0.75, reverses: 0.3, stutter: 0.3, halfTimeSwitch: false, pitchDown: 0.1, pitchDrop: 0.2, stretch: 0.1 },
+  wild: { drift: 0.65, fillFrequency: 0.7, rolls: 1, reverses: 0.6, stutter: 0.6, halfTimeSwitch: true, pitchDown: 0.25, pitchDrop: 0.5, stretch: 0.3 },
+  mangled: { drift: 1, fillFrequency: 1, rolls: 1, reverses: 1, stutter: 1, halfTimeSwitch: true, pitchDown: 0.5, pitchDrop: 1, stretch: 0.7 },
+};
+
+/** Options with a character applied; `variation` follows drift so the unset fill rules agree with it. */
+export function withChopCharacter(options: ChopOptions, character: ChopCharacter): ChopOptions {
+  const values = CHOP_CHARACTERS[character];
+  return { ...options, ...values, variation: values.drift };
+}
+
+/** The character whose values the options hold, or 'custom' once a knob has moved off them. */
+export function chopCharacterOf(options: ChopOptions): ChopCharacter | 'custom' {
+  const match = (Object.keys(CHOP_CHARACTERS) as ChopCharacter[]).find((c) =>
+    (Object.entries(CHOP_CHARACTERS[c]) as [keyof CharacterValues, number | boolean][]).every(([k, v]) => options[k] === v));
+  return match ?? 'custom';
 }
 
 export const DEFAULT_CHOP_OPTIONS: ChopOptions = { style: 'jungle', bars: 8, seed: 1, density: 0.5, variation: 0.6 };
@@ -49,7 +102,16 @@ export interface ChopEvent {
   retrig: boolean;
   /** Share of a step the hit is late (swing). */
   delay: number;
+  /** Portamento down (2xx parameter) from this hit to the end of its bar. */
+  slide?: number;
+  /** Time-stretch hit: starts this share (0-1) into its slice, on the source sample with 9xx. */
+  stretch?: number;
 }
+
+/** Semitones a pitched-down snare drops (a fifth). */
+export const PITCH_DOWN_SEMITONES = -5;
+/** 2xx parameter of the phrase-end pitch drop (one semitone per tick in XM linear frequency mode). */
+export const PITCH_DROP_SLIDE = 0x10;
 
 type Hit = Omit<ChopEvent, 'bar' | 'step'>;
 type Bar = (Hit | null)[];
@@ -76,6 +138,8 @@ export function generateChopPattern(
   const ghosts = pool('ghost', hats);
   const pools: Record<HitClass, number[]> = { kick: kicks, snare: snares, hat: hats, ghost: ghosts };
   const isClass = (cell: Hit | null, hitClass: HitClass) => cell !== null && slices[cell.slice].hitClass === hitClass;
+  // A fractional or short loop (0.75, 4.5, 7/8 bars) still has its slices on bars 0 .. ceil - 1.
+  const srcBars = Math.max(1, Math.ceil(sourceBars) || 1);
 
   /** One bar of the break at its own steps; the louder slice wins a shared step. */
   const sourceBar = (bar: number): Bar => {
@@ -99,25 +163,76 @@ export function generateChopPattern(
     return grid;
   };
 
-  const swing = style === 'boom_bap' ? (GROOVE_TEMPLATES.MPC60_Loose?.swing ?? 0) : 0;
+  const rules = CHOP_STYLE_RULES[style];
+  const { swing } = rules;
+
+  /**
+   * Drift: each step off the quarter notes changes when its threshold draw is under `drift`, so a
+   * higher drift only adds changed steps. A step's draws and its change come from its beat's own
+   * stream and read only that beat and the break, never the knob, so a beat is stable alone.
+   */
+  const breakBars = Array.from({ length: srcBars }, (_, b) => sourceBar(b));
+  const driftBar = (grid: Bar, bar: number, gridStyle: ChopStyle) => {
+    const drift = options.drift ?? 0;
+    const steps = CHOP_STYLE_STEPS[gridStyle];
+    for (let beat = 0; beat < 4; beat++) {
+      const r = chopSubStream(seed, bar, beat);
+      for (let i = 0; i < 4; i++) {
+        const step = beat * 4 + i;
+        const [u, op, a, b] = [r.next(), r.next(), r.next(), r.next()];
+        if (BACKBONE_STEPS.has(step) || u >= drift) continue;
+        const cell = grid[step];
+        const fixed = { next: () => a };
+        if (op < 0.4) {
+          // Re-order: this step's place in another beat of another bar of the break.
+          const from = breakBars[Math.min(srcBars - 1, Math.floor(a * srcBars))][Math.min(3, Math.floor(b * 4)) * 4 + i];
+          grid[step] = from ? hit(from.slice, step) : null;
+        } else if (op < 0.65) {
+          // Toward the style: its class grid's hit (or rest) at this step.
+          const at: HitClass | null = steps.kick.includes(step) ? 'kick' : steps.snare.includes(step) ? 'snare' : steps.hat.includes(step) ? 'hat' : null;
+          grid[step] = at ? hit(pickNoRepeat(pools[at], cell?.slice ?? -1, fixed), step) : null;
+        } else if (op < 0.85) {
+          // Another slice of the same class, or a ghost on a rest.
+          grid[step] = cell
+            ? hit(pickNoRepeat(pools[slices[cell.slice].hitClass], cell.slice, fixed), step)
+            : hit(pickNoRepeat(ghosts, -1, fixed), step, 0.6);
+        } else {
+          grid[step] = cell ? null : hit(pickNoRepeat(ghosts, -1, fixed), step, 0.6);
+        }
+      }
+    }
+  };
+
+  /** Fill frequency: phrase ends reach first, then mid-phrase, then the odd and even bars; one draw per bar from its fill stream. */
+  const fillsAt = (bar: number, phrase: number, frequency: number): boolean => {
+    const reach = phrase === 7 ? 2 : phrase === 3 || rules.rollBars.includes(phrase) ? 1.5 : phrase % 2 === 1 ? 0.6 : 0.3;
+    return frequency > 0 && chopSubStream(seed, bar, CHOP_FILL_LANE).next() < frequency * reach;
+  };
+  const switchOn = options.halfTimeSwitch ?? variation > 0.3;
+  const stutter = options.stutter ?? variation;
+  const reverses = options.reverses ?? variation;
+  const rolls = options.rolls ?? 1;
+  const { pitchDown = 0, pitchDrop = 0, stretch = 0 } = options;
   const events: ChopEvent[] = [];
 
   for (let bar = 0; bar < options.bars; bar++) {
     const rnd = chopBarStream(seed, bar);
     const phrase = bar % 8;
-    const halfTime = style === 'half_time' || (style === 'jungle' && variation > 0.3 && (phrase === 4 || phrase === 5));
-    const own = sourceBar(bar % sourceBars);
+    const halfTime = style === 'half_time' || (rules.halfTimeSwitch && switchOn && (phrase === 4 || phrase === 5));
+    const own = sourceBar(bar % srcBars);
     let grid: Bar;
     if (halfTime) grid = classGrid('half_time', rnd);
     // A break whose slices do not sit on its bars (grid slices, one-shots) falls back to the class grid.
-    else if (style === 'jungle' && own.filter(Boolean).length >= 4) grid = own;
+    // With drift set, every style starts from the break's own bar (drift 0 = the break in order) and drifts toward its grid.
+    else if ((rules.breakIdentity || options.drift !== undefined) && own.filter(Boolean).length >= 4) grid = own;
     else grid = classGrid(style, rnd);
 
-    if (variation > 0 && bar % 2 === 1 && !halfTime) {
+    if (options.drift !== undefined) driftBar(grid, bar, halfTime ? 'half_time' : style);
+    else if (variation > 0 && bar % 2 === 1 && !halfTime) {
       // Offset re-order: one beat of the bar is replaced by another beat of the break.
       if (rnd.next() < variation) {
         const target = 1 + Math.min(2, Math.floor(rnd.next() * 3));
-        const from = sourceBar(Math.min(sourceBars - 1, Math.floor(rnd.next() * sourceBars)));
+        const from = sourceBar(Math.min(srcBars - 1, Math.floor(rnd.next() * srcBars)));
         const beat = Math.min(3, Math.floor(rnd.next() * 4));
         for (let i = 0; i < 4; i++) {
           const cell = from[beat * 4 + i];
@@ -142,7 +257,7 @@ export function generateChopPattern(
     }
 
     // Stutter: a slice repeats on the next free step.
-    if (rnd.next() < variation * 0.4) {
+    if (rnd.next() < stutter * 0.4 * rules.stutter) {
       const free = Array.from({ length: 15 }, (_, step) => step)
         .filter((step) => grid[step] && !grid[step + 1] && !BACKBONE_STEPS.has(step + 1));
       if (free.length > 0) {
@@ -158,20 +273,22 @@ export function generateChopPattern(
     }
 
     // One reversed snare swelling into a quarter note, on the second bar of each four.
-    if (variation > 0 && bar % 4 === 1 && rnd.next() < 0.4 + variation) {
+    if (reverses > 0 && bar % 4 === 1 && rnd.next() < 0.4 + reverses) {
       const step = REVERSE_SNARE_STEPS[Math.min(3, Math.floor(rnd.next() * 4))];
       grid[step] = { ...hit(snares[0], step, 0.8), reverse: true };
     }
 
     // Backbone: kick on one, snare on two and four (half-time: snare on three).
-    if (!isClass(grid[0], 'kick')) grid[0] = hit(kicks[0], 0);
+    for (const step of rules.backboneKicks) if (!isClass(grid[step], 'kick')) grid[step] = hit(kicks[0], step);
     for (const step of halfTime ? [8] : [4, 12]) {
       if (!isClass(grid[step], 'snare')) grid[step] = hit(snares[0], step);
     }
 
     // Fills: a 1/16 roll into bar 4, an accelerating roll (1/8, 1/16, 1/32) into bar 8; pitch rises per hit.
-    const roll = phrase === 3 ? [12, 13, 14, 15] : phrase === 7 ? [8, 10, 12, 13, 14, 15] : [];
-    if (phrase === 7) grid[9] = grid[11] = null;
+    const fills = options.fillFrequency === undefined ? phrase === 7 || rules.rollBars.includes(phrase) : fillsAt(bar, phrase, options.fillFrequency);
+    const fullRoll = !fills ? [] : phrase === 7 ? [8, 10, 12, 13, 14, 15] : [12, 13, 14, 15];
+    const roll = fullRoll.slice(fullRoll.length - Math.round(rolls * fullRoll.length));
+    if (phrase === 7 && fills && roll.length === fullRoll.length) grid[9] = grid[11] = null;
     roll.forEach((step, i) => {
       grid[step] = {
         slice: snares[0], reverse: false, pitch: i, retrig: step >= 14, delay: 0,
@@ -179,8 +296,40 @@ export function generateChopPattern(
       };
     });
 
+    // Pitch tricks draw after every fill rule, so the fills of a seed stay as they were.
+    const inRoll = (step: number) => roll.includes(step);
+    if (pitchDown > 0) {
+      grid.forEach((cell, step) => {
+        if (cell && !cell.reverse && !inRoll(step) && (isClass(cell, 'snare') || isClass(cell, 'ghost'))
+          && rnd.next() < pitchDown) cell.pitch = PITCH_DOWN_SEMITONES;
+      });
+    }
+    if (stretch > 0 && rnd.next() < stretch) {
+      // A run of up to four hits stepping a quarter further into one slice each step.
+      const starts = Array.from({ length: 15 }, (_, step) => step).filter((step) => {
+        const cell = grid[step];
+        return cell && !cell.reverse && !inRoll(step) && !inRoll(step + 1) && !grid[step + 1] && !BACKBONE_STEPS.has(step + 1);
+      });
+      if (starts.length > 0) {
+        const step = starts[Math.min(starts.length - 1, Math.floor(rnd.next() * starts.length))];
+        const base = grid[step]!;
+        for (let k = 1; k < 4; k++) {
+          const at = step + k;
+          if (at > 15 || grid[at] || BACKBONE_STEPS.has(at) || inRoll(at)) break;
+          grid[at] = { ...hit(base.slice, at), pitch: base.pitch, velocity: base.velocity * (1 - 0.1 * k), stretch: k / 4 };
+        }
+      }
+    }
+    if (pitchDrop > 0 && phrase === 7 && rnd.next() < pitchDrop) {
+      let last = 15;
+      while (last >= 0 && !grid[last]) last--;
+      if (last >= 0) grid[last] = { ...grid[last]!, retrig: false, slide: PITCH_DROP_SLIDE };
+    }
+
     grid.forEach((cell, step) => {
-      if (cell) events.push({ bar, step, ...cell, delay: step % 2 === 1 && !cell.retrig ? swing : 0 });
+      // Slide and stretch hits own the one effect column XM plays, so they take no swing delay.
+      const swung = step % 2 === 1 && !cell?.retrig && cell?.slide === undefined && cell?.stretch === undefined;
+      if (cell) events.push({ bar, step, ...cell, delay: swung ? swing : 0 });
     });
   }
   return events;
@@ -206,8 +355,15 @@ export interface ChopCellOptions {
    * slice instruments.
    */
   sampleOffset?: { instrument: number; offsets: ReadonlyMap<number, number>; sliceRows: readonly number[] };
+  /**
+   * Time-stretch hits play `instrument` (the whole break) with 9xx at their point inside the slice;
+   * `starts` and `lengths` are each slice's start and length in sample frames. Without it, or past
+   * the 9xx range, a stretch hit plays its slice like any hit.
+   */
+  stretchSource?: { instrument: number; starts: readonly number[]; lengths: readonly number[] };
 }
 
+const EFFECT_PORTA_DOWN = 0x02;
 const EFFECT_EXTENDED = 0x0E;
 const EFFECT_SAMPLE_OFFSET = 0x09;
 /** 9xx moves the start in 256-frame steps, up to xx = 0xFF. */
@@ -236,16 +392,43 @@ export function chopEventsToCells(events: readonly ChopEvent[], options: ChopCel
   const cells: ChopCell[] = Array.from({ length: options.bars * 16 }, () => (
     { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0 }
   ));
+  const hitRows = new Set(events.map((e) => e.bar * 16 + e.step));
   for (const event of events) {
     const cell = cells[event.bar * 16 + event.step];
     if (!cell) continue;
     const forward = options.instrumentIds[event.slice];
     if (forward === undefined) continue;
     cell.note = Math.max(1, Math.min(96, options.baseNote + event.pitch));
+    cell.volume = 0x10 + Math.round(Math.max(0, Math.min(1, event.velocity)) * 64);
+    const row = event.bar * 16 + event.step;
+    if (event.slide !== undefined) {
+      // 2xx needs the one effect column, so the hit plays its slice instrument, never 9xx.
+      cell.instrument = forward;
+      for (let r = row; r < (event.bar + 1) * 16 && (r === row || !hitRows.has(r)); r++) {
+        cells[r].effTyp = EFFECT_PORTA_DOWN;
+        cells[r].eff = event.slide;
+      }
+      continue;
+    }
+    if (event.stretch !== undefined) {
+      const src = options.stretchSource;
+      const at = src ? Math.round((src.starts[event.slice]! + event.stretch * src.lengths[event.slice]!) / SAMPLE_OFFSET_UNIT) : NaN;
+      if (src && at <= 0xFF) {
+        cell.instrument = src.instrument;
+        cell.effTyp = EFFECT_SAMPLE_OFFSET;
+        cell.eff = at;
+        // A stretch grain lasts one row: cut it there unless a hit follows.
+        const next = cells[row + 1];
+        if (next && next.note === 0 && next.effTyp === 0 && !hitRows.has(row + 1)) {
+          next.effTyp = EFFECT_EXTENDED;
+          next.eff = 0xC0;
+        }
+        continue;
+      }
+    }
     const reversed = event.reverse ? options.reverseInstrumentIds.get(event.slice) : undefined;
     const offset = reversed === undefined ? options.sampleOffset?.offsets.get(event.slice) : undefined;
     cell.instrument = reversed ?? (offset !== undefined ? options.sampleOffset!.instrument : forward);
-    cell.volume = 0x10 + Math.round(Math.max(0, Math.min(1, event.velocity)) * 64);
     const delayTicks = Math.min(options.speed - 1, Math.round(event.delay * options.speed));
     let extended = 0;
     if (event.retrig) extended = 0x90 | Math.max(1, Math.min(15, Math.floor(options.speed / 2)));
@@ -282,4 +465,23 @@ function addSliceCuts(cells: ChopCell[], events: readonly ChopEvent[], options: 
     cells[cutRow].effTyp = EFFECT_EXTENDED;
     cells[cutRow].eff = 0xC0 | Math.min(15, options.speed - 1, Math.floor(endTicks % options.speed));
   }
+}
+
+/** Kick, snare (ghosts and rolls with it) and hats as lanes 0, 1, 2. */
+const LANE_OF: Record<HitClass, number> = { kick: 0, snare: 1, ghost: 1, hat: 2 };
+
+/**
+ * The channel lane of each event when the pattern is split by drum class. With fewer than three
+ * free channels the hats fold onto lane 0 first, then the snares. `folded` names what moved.
+ */
+export function chopEventLanes(
+  events: readonly ChopEvent[], slices: readonly AnnotatedBeatSlice[], freeChannels: number,
+): { lanes: number[]; laneCount: number; folded: string[] } {
+  const laneCount = Math.max(1, Math.min(3, freeChannels));
+  const lanes = events.map((e) => {
+    const lane = LANE_OF[slices[e.slice]?.hitClass ?? 'kick'];
+    return lane < laneCount ? lane : 0;
+  });
+  const folded = laneCount === 3 ? [] : laneCount === 2 ? ['hats'] : ['hats', 'snares'];
+  return { lanes, laneCount, folded };
 }

@@ -54,7 +54,8 @@ import type { WaveformDrawOptions } from '../../utils/audio/drawSampleWaveform';
 import { useSampleEditorState } from '../../hooks/useSampleEditorState';
 import type { DragTarget, SampleExportFormat } from '../../hooks/useSampleEditorState';
 import { SAMPLE_EXPORT_FORMATS } from '../../hooks/useSampleEditorState';
-import { addManualSlice } from '../../lib/audio/BeatSliceAnalyzer';
+import { addManualSlice, moveSliceMarker } from '../../lib/audio/BeatSliceAnalyzer';
+import { DEFAULT_BEAT_SLICE_CONFIG, type SliceHitClass } from '../../types/beatSlicer';
 import { UADEEngine } from '../../engine/uade/UADEEngine';
 import { UADELiveParamsBar } from './controls/UADELiveParamsBar';
 import { UADEDebuggerPanel } from './controls/UADEDebuggerPanel';
@@ -176,6 +177,8 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
 
   // ─── Beat slicer state ──────────────────────────────────────────
   const [selectedSliceId, setSelectedSliceId] = React.useState<string | null>(null);
+  // Drum class per slice from the Beat Slicer panel's analysis: colours the markers.
+  const [sliceHitClasses, setSliceHitClasses] = React.useState<(SliceHitClass | undefined)[]>([]);
 
   // ─── Waveform Studio modal state ────────────────────────────────
   const [showWaveformStudio, setShowWaveformStudio] = React.useState(false);
@@ -654,6 +657,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
       activeDrag: dragTarget,
       showSpectrum,
       slices: instrument.sample?.slices,
+      sliceHitClasses,
       selectedSliceId: showBeatSlicer ? selectedSliceId : null,
       offsetMarkers,
     };
@@ -664,7 +668,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
     audioBuffer, viewStart, viewEnd,
     selectionStart, selectionEnd, loopEnabled, loopStart, loopEnd, loopType,
     isGranular, granular, dragTarget, showSpectrum,
-    showBeatSlicer, instrument.sample?.slices, selectedSliceId, offsetMarkers,
+    showBeatSlicer, instrument.sample?.slices, sliceHitClasses, selectedSliceId, offsetMarkers,
     drawPlayhead, canvasW,
   ]);
 
@@ -841,6 +845,28 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
     [viewStart, viewEnd, loopStart, loopEnd, loopEnabled, canvasXToNorm],
   );
 
+  // Slice marker under the pointer (slicer open): index of the slice it starts, or -1.
+  // Slice 0's start is the sample start and does not move.
+  const sliceDragIndex = useRef(-1);
+  const slicesRef = useRef(instrument.sample?.slices);
+  slicesRef.current = instrument.sample?.slices;
+  const sliceConfigRef = useRef(instrument.sample?.sliceConfig);
+  sliceConfigRef.current = instrument.sample?.sliceConfig;
+  const hitTestSliceMarker = useCallback(
+    (normX: number): number => {
+      const slices = slicesRef.current;
+      const width = canvasRef.current?.getBoundingClientRect().width;
+      if (!showBeatSlicer || !slices || !audioBuffer || !width) return -1;
+      const radius = 5 / width; // 5 px either side
+      for (let i = 1; i < slices.length; i++) {
+        const x = (slices[i].startFrame / audioBuffer.length - viewStart) / (viewEnd - viewStart || 1);
+        if (Math.abs(x - normX) < radius) return i;
+      }
+      return -1;
+    },
+    [showBeatSlicer, audioBuffer, viewStart, viewEnd],
+  );
+
   // ─── Canvas mouse down ──────────────────────────────────────────
   const handleCanvasPointerDown = useCallback(
     (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -848,6 +874,14 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
       e.preventDefault();
       if (!audioBuffer) {
         fileInputRef.current?.click();
+        return;
+      }
+
+      // Slicer open: a press on a slice marker drags it (before manual mode adds a slice there)
+      const markerIndex = hitTestSliceMarker(getCanvasNorm(e).x);
+      if (markerIndex >= 1) {
+        sliceDragIndex.current = markerIndex;
+        setSelectedSliceId(instrument.sample?.slices?.[markerIndex]?.id ?? null);
         return;
       }
 
@@ -897,13 +931,22 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
     [
       audioBuffer, isGranular, getCanvasNorm, hitTestHandle, setDragTarget,
       dragTargetRef, canvasXToSample, canvasXToNorm, setSelection, updateGranular,
-      showBeatSlicer, instrument, onUpdateSample, setSelectedSliceId,
+      showBeatSlicer, instrument, onUpdateSample, setSelectedSliceId, hitTestSliceMarker,
     ],
   );
 
   // ─── Window-level mouse move/up for dragging ────────────────────
   useEffect(() => {
     const handlePointerMove = (e: PointerEvent) => {
+      const markerIndex = sliceDragIndex.current;
+      const slices = slicesRef.current;
+      if (markerIndex >= 1 && slices && audioBuffer) {
+        const minMs = sliceConfigRef.current?.minSliceMs ?? DEFAULT_BEAT_SLICE_CONFIG.minSliceMs;
+        const moved = moveSliceMarker(slices, markerIndex, canvasXToSample(getCanvasNorm(e).x),
+          audioBuffer.sampleRate, Math.round(audioBuffer.sampleRate * minMs / 1000));
+        if (moved !== slices) { slicesRef.current = moved; onUpdateSample({ slices: moved }); }
+        return;
+      }
       const target = dragTargetRef.current;
       if (!target) return;
       const { x } = getCanvasNorm(e);
@@ -928,6 +971,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
     };
 
     const handlePointerUp = () => {
+      sliceDragIndex.current = -1;
       const target = dragTargetRef.current;
       if (target === 'selection' && selectionStart >= 0 && selectionEnd <= selectionStart + 1) {
         clearSelection();
@@ -948,19 +992,19 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
   }, [
     getCanvasNorm, canvasXToNorm, canvasXToSample,
     loopStart, loopEnd, audioBuffer, selectionStart, selectionEnd,
-    updateParam, setSelection, clearSelection, setDragTarget, dragTargetRef,
+    updateParam, setSelection, clearSelection, setDragTarget, dragTargetRef, onUpdateSample,
   ]);
 
   // ─── Canvas hover cursor ─────────────────────────────────────────
   const handleCanvasPointerMove = useCallback(
     (e: React.MouseEvent<HTMLCanvasElement>) => {
-      if (!audioBuffer || dragTargetRef.current) return;
+      if (!audioBuffer || dragTargetRef.current || sliceDragIndex.current >= 1) return;
       const { x, y } = getCanvasNorm(e);
-      const handle = hitTestHandle(x, y);
+      const handle = hitTestHandle(x, y) ?? (hitTestSliceMarker(x) >= 1 ? 'slice' : null);
       const canvas = canvasRef.current;
       if (canvas) canvas.style.cursor = handle ? 'ew-resize' : 'crosshair';
     },
-    [audioBuffer, getCanvasNorm, hitTestHandle, dragTargetRef],
+    [audioBuffer, getCanvasNorm, hitTestHandle, hitTestSliceMarker, dragTargetRef],
   );
 
   // ─── Mouse wheel: zoom / scroll ──────────────────────────────────
@@ -1561,6 +1605,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
           audioBuffer={audioBuffer}
           selectedSliceId={selectedSliceId}
           onSliceSelect={setSelectedSliceId}
+          onHitClassesChange={setSliceHitClasses}
           onSampleChange={onUpdateSample}
           onClose={() => setShowBeatSlicer(false)}
         />

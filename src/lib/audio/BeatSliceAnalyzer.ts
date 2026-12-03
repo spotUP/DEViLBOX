@@ -13,6 +13,7 @@ import type {
   BeatSliceConfig,
   TransientAnalysisResult,
   BreakAnalysis,
+  SliceHitClass,
 } from '../../types/beatSlicer';
 import { classifyHit } from '../../engine/uprough/chopRules';
 
@@ -215,17 +216,18 @@ function getMonoData(audioBuffer: AudioBuffer): Float32Array {
 }
 
 /**
- * Where inside the analysis frame at `start` the hit begins: the 2.5 ms block with the
- * largest energy rise, less one block of pre-roll. The flux peak only says which frame
- * holds the hit, and a log-compressed flux peaks as the hit enters the frame, up to a
- * whole frame early.
+ * Where the hit in the analysis frame at `start` begins. First the 2.5 ms block with the
+ * largest energy rise (the flux peak only says which frame holds the hit). Then walk back
+ * from one block before it until the 3 ms before the boundary hold no energy rise: the
+ * boundary sits before the attack, never inside it. The walk stops at `notBefore` (the
+ * previous boundary) and at most 10 ms back.
  */
-function refineOnset(monoData: Float32Array, start: number, length: number, sampleRate: number): number {
+function refineOnset(monoData: Float32Array, start: number, length: number, sampleRate: number, notBefore = 0): number {
   const block = Math.max(8, Math.round(sampleRate * 0.0025));
-  const energy = (at: number): number => {
+  const energy = (at: number, size = block): number => {
     let sum = 0;
-    for (let i = Math.max(0, at); i < Math.min(monoData.length, at + block); i++) sum += monoData[i] * monoData[i];
-    return sum;
+    for (let i = Math.max(0, at); i < Math.min(monoData.length, at + size); i++) sum += monoData[i] * monoData[i];
+    return sum / size;
   };
   let best = start;
   let bestRise = -Infinity;
@@ -235,7 +237,28 @@ function refineOnset(monoData: Float32Array, start: number, length: number, samp
     if (current - previous > bestRise) { bestRise = current - previous; best = at; }
     previous = current;
   }
-  return Math.max(0, best - block);
+  // Start one block before the rise (where the hit was placed before), then walk back while
+  // any 1 ms of the last 3 ms before the boundary sits over 2x the mean of the 10 ms before
+  // them: that rise is the attack, so the slice before must not keep it.
+  const ms = Math.max(4, Math.round(sampleRate * 0.001));
+  const step = Math.max(2, Math.round(sampleRate * 0.00025));
+  const limit = Math.max(notBefore, 0, best - block - 10 * ms);
+  const rising = (at: number): boolean => {
+    const floor = energy(at - 13 * ms, 10 * ms);
+    for (let b = 1; b <= 3; b++) if (energy(at - b * ms, ms) > floor * 2 + 1e-9) return true;
+    return false;
+  };
+  let at = Math.max(limit, best - block);
+  while (at - step >= limit && rising(at)) at -= step;
+  return at;
+}
+
+/** The zero crossing at or before `frame` (within `radius`), so a cut never moves into the attack after it. */
+export function zeroCrossingAtOrBefore(audioData: Float32Array, frame: number, radius = 256): number {
+  for (let i = Math.min(frame, audioData.length - 1); i > Math.max(0, frame - radius); i--) {
+    if ((audioData[i - 1] < 0) !== (audioData[i] < 0)) return i;
+  }
+  return frame;
 }
 
 /**
@@ -302,24 +325,26 @@ export function detectTransients(
   const slices: BeatSlice[] = [];
 
   // Always start with a slice at the beginning
-  const peakFrames = [0, ...peaks.map((p) => refineOnset(monoData, p * HOP_SIZE, FFT_SIZE, sampleRate))];
+  // One boundary per hit, shared by the previous slice's end and this slice's start.
+  // Zero-crossing snap only moves back, so a boundary never lands inside the attack.
+  const peakFrames = [0];
+  const keptPeaks: number[] = [];
+  for (const p of peaks) {
+    let frame = refineOnset(monoData, p * HOP_SIZE, FFT_SIZE, sampleRate, peakFrames[peakFrames.length - 1] + 1);
+    // Snap at most 1 ms back: a bass-heavy dip can hold no crossing for 2 ms, and a longer
+    // reach lands in the previous hit's tail (Amen slice 18 flam: 112 frames back).
+    if (config.snapToZeroCrossing) frame = zeroCrossingAtOrBefore(monoData, frame, Math.round(sampleRate * 0.001));
+    if (frame > peakFrames[peakFrames.length - 1]) { peakFrames.push(frame); keptPeaks.push(p); }
+  }
 
   for (let i = 0; i < peakFrames.length; i++) {
-    let startFrame = peakFrames[i];
-    let endFrame = i < peakFrames.length - 1 ? peakFrames[i + 1] : totalFrames;
-
-    // Snap to zero crossings if enabled
-    if (config.snapToZeroCrossing) {
-      startFrame = findNearestZeroCrossing(monoData, startFrame);
-      if (i < peakFrames.length - 1) {
-        endFrame = findNearestZeroCrossing(monoData, endFrame);
-      }
-    }
+    const startFrame = peakFrames[i];
+    const endFrame = i < peakFrames.length - 1 ? peakFrames[i + 1] : totalFrames;
 
     // Calculate confidence based on spectral flux magnitude
     let confidence = 1.0;
-    if (i > 0 && i <= peaks.length) {
-      const peakIdx = peaks[i - 1];
+    if (i > 0) {
+      const peakIdx = keptPeaks[i - 1];
       const fluxValue = spectralFlux[peakIdx];
       const threshValue = threshold[peakIdx];
       // Normalize confidence: how much above threshold
@@ -591,15 +616,76 @@ function estimateLoopBars(monoData: Float32Array, sampleRate: number): number {
   return best;
 }
 
+/** Typed loop length in 4/4 bars, on eighth-bar steps (two 16th steps: 0.875 = one 7/8 bar). */
+export function snapLoopBars(bars: number): number {
+  return Math.max(0.125, Math.round(bars * 8) / 8);
+}
+
+/** A typed bar count: "4.5", "0.75" or a fraction like "7/8"; null when not a positive number. */
+export function parseLoopBars(text: string): number | null {
+  const [num, den] = text.trim().split('/');
+  const value = den === undefined ? Number(num) : Number(num) / Number(den);
+  return Number.isFinite(value) && value > 0 ? snapLoopBars(value) : null;
+}
+
+/** Loop length in bars for a typed tempo: the inverse of `bpm = bars * 240 / duration`. */
+export function loopBarsForTempo(bpm: number, durationS: number): number {
+  return snapLoopBars((bpm * durationS) / 240);
+}
+
+/**
+ * Move the marker at the start of slice `index` (index >= 1) to `frame`: the previous slice
+ * ends there and this one starts there. Clamped so neither slice gets shorter than `minFrames`.
+ */
+export function moveSliceMarker(
+  slices: BeatSlice[], index: number, frame: number, sampleRate: number, minFrames: number,
+): BeatSlice[] {
+  if (index < 1 || index >= slices.length) return slices;
+  const prev = slices[index - 1];
+  const cur = slices[index];
+  const lo = prev.startFrame + minFrames;
+  const hi = cur.endFrame - minFrames;
+  if (lo > hi) return slices;
+  const f = Math.round(Math.max(lo, Math.min(hi, frame)));
+  if (f === cur.startFrame) return slices;
+  const next = [...slices];
+  next[index - 1] = { ...prev, endFrame: f, endTime: f / sampleRate };
+  next[index] = { ...cur, startFrame: f, startTime: f / sampleRate };
+  return next;
+}
+
+/**
+ * A hand-set hit type survives a new detection only when its marker survives: a new slice
+ * that starts within `toleranceFrames` of an old one takes that slice's hit type.
+ */
+export function carryHitClasses(oldSlices: BeatSlice[], newSlices: BeatSlice[], toleranceFrames: number): BeatSlice[] {
+  const typed = oldSlices.filter((s) => s.hitClass);
+  if (typed.length === 0) return newSlices;
+  return newSlices.map((slice) => {
+    const match = typed.find((o) => Math.abs(o.startFrame - slice.startFrame) <= toleranceFrames);
+    return match ? { ...slice, hitClass: match.hitClass } : slice;
+  });
+}
+
+/** Hand-set hit type of slice `index`; undefined goes back to the analysis guess. */
+export function setSliceHitClass(slices: BeatSlice[], index: number, hitClass: SliceHitClass | undefined): BeatSlice[] {
+  return slices.map((slice, i) => {
+    if (i !== index) return slice;
+    const next = { ...slice };
+    if (hitClass) next.hitClass = hitClass; else delete next.hitClass;
+    return next;
+  });
+}
+
 /**
  * What a sliced break is made of: bars and tempo of the loop, and per slice its
  * drum class and its place on the 16-step grid. Reads the slices as they are now,
  * so manual add / remove / nudge always count.
  */
-export function analyzeBreak(audioBuffer: AudioBuffer, slices: BeatSlice[]): BreakAnalysis {
+export function analyzeBreak(audioBuffer: AudioBuffer, slices: BeatSlice[], typedBars?: number): BreakAnalysis {
   const sampleRate = audioBuffer.sampleRate;
   const monoData = getMonoData(audioBuffer);
-  const bars = estimateLoopBars(monoData, sampleRate);
+  const bars = typedBars && typedBars > 0 ? snapLoopBars(typedBars) : estimateLoopBars(monoData, sampleRate);
   const stepFrames = monoData.length / (bars * 16);
   // Power of two for the FFT, so the attack spans the same time at any sample rate.
   const ATTACK_FRAMES = 2 ** Math.round(Math.log2(ATTACK_S * sampleRate));
@@ -635,12 +721,14 @@ export function analyzeBreak(audioBuffer: AudioBuffer, slices: BeatSlice[]): Bre
   for (let i = 0; i < classes.length; i++) {
     if (classes[i] === 'snare' && features[i].amp < GHOST_SNARE_SHARE * loudestSnare) classes[i] = 'ghost';
   }
+  // A hit type set by hand wins over the guess.
+  slices.forEach((slice, i) => { if (slice.hitClass) classes[i] = slice.hitClass; });
 
   return {
     bars,
     bpm: (bars * 240 * sampleRate) / Math.max(1, monoData.length),
     slices: slices.map((slice, i) => {
-      const gridStep = Math.min(bars * 16 - 1, Math.floor(slice.startFrame / stepFrames + STEP_EARLY_TOLERANCE));
+      const gridStep = Math.min(Math.round(bars * 16) - 1, Math.floor(slice.startFrame / stepFrames + STEP_EARLY_TOLERANCE));
       return {
         ...slice,
         hitClass: classes[i],

@@ -19,17 +19,41 @@ import { useInstrumentStore, notify } from '../../stores';
 import { Toggle } from '@components/controls/Toggle';
 import { useTransportStore } from '../../stores/useTransportStore';
 import type { InstrumentConfig, SampleConfig } from '../../types/instrument';
-import type { BeatSlice, BeatSliceConfig, SliceMode } from '../../types/beatSlicer';
+import type { BeatSlice, BeatSliceConfig, SliceHitClass, SliceMode } from '../../types/beatSlicer';
 import { DEFAULT_BEAT_SLICE_CONFIG } from '../../types/beatSlicer';
-import { BeatSliceAnalyzer, removeSlice, extractSliceAudio, analyzeBreak } from '../../lib/audio/BeatSliceAnalyzer';
+import { BeatSliceAnalyzer, removeSlice, extractSliceAudio, analyzeBreak, carryHitClasses, setSliceHitClass, parseLoopBars, loopBarsForTempo } from '../../lib/audio/BeatSliceAnalyzer';
 import { getToneEngine } from '../../engine/ToneEngine';
 import { useDrumPadStore } from '../../stores/useDrumPadStore';
 import type { SampleData } from '../../types/drumpad';
 import { useStemSeparation } from '@/hooks/useStemSeparation';
 import { Button } from '@components/ui/Button';
 import { Knob } from '@components/controls/Knob';
-import { DEFAULT_CHOP_OPTIONS, type ChopOptions, type ChopStyle } from '../../lib/audio/BreakPatternGenerator';
+import {
+  DEFAULT_CHOP_OPTIONS, chopCharacterOf, withChopCharacter, type ChopCharacter, type ChopOptions, type ChopStyle,
+} from '../../lib/audio/BreakPatternGenerator';
 import { writeChopPattern } from '../../lib/audio/breakPatternToTracker';
+
+/** A typed value, written on Enter or blur; Escape or a bad entry restores the shown value. */
+const TypedField: React.FC<{ label: string; value: string; title: string; onCommit: (text: string) => boolean }> = ({ label, value, title, onCommit }) => {
+  const [draft, setDraft] = useState<string | null>(null);
+  const commit = () => { if (draft !== null && !onCommit(draft)) notify.warning(`${label}: not a number`); setDraft(null); };
+  return (
+    <label className="flex items-center gap-1 text-[10px] font-mono text-text-muted" title={title}>
+      {label}
+      <input
+        type="text" inputMode="decimal" value={draft ?? value}
+        onChange={(e) => setDraft(e.target.value)}
+        onBlur={commit}
+        onKeyDown={(e) => {
+          if (e.key === 'Enter') (e.target as HTMLInputElement).blur();
+          if (e.key === 'Escape') { setDraft(null); (e.target as HTMLInputElement).blur(); }
+          e.stopPropagation();
+        }}
+        className="w-14 px-1 bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary font-mono text-xs focus:outline-none focus:ring-1 focus:ring-accent-primary"
+      />
+    </label>
+  );
+};
 
 /** Audition keys, slice 1 first. */
 const SLICE_KEYS = '1234567890qwertyuiopasdfghjkl';
@@ -39,6 +63,8 @@ interface BeatSlicerPanelProps {
   audioBuffer: AudioBuffer | null;
   onSlicesChange?: (slices: BeatSlice[]) => void;
   onSliceSelect?: (sliceId: string | null) => void;
+  /** Hit type per slice (hand-set or guessed), for the waveform marker colours. */
+  onHitClassesChange?: (hitClasses: (SliceHitClass | undefined)[]) => void;
   selectedSliceId?: string | null;
   /** The sample editor's sample write (SampleEditor onUpdateSample): the one path that reaches the
    *  `instrument` prop, for store instruments and for the Furnace user-sample view alike. */
@@ -51,6 +77,7 @@ export const BeatSlicerPanel: React.FC<BeatSlicerPanelProps> = ({
   audioBuffer,
   onSlicesChange,
   onSliceSelect,
+  onHitClassesChange,
   selectedSliceId,
   onSampleChange,
   onClose,
@@ -108,11 +135,19 @@ export const BeatSlicerPanel: React.FC<BeatSlicerPanelProps> = ({
     onSlicesChange?.(newSlices);
   }, [onSampleChange, onSlicesChange]);
 
-  // Drum class per slice (kick / snare / hat / ghost), the same analysis the generator uses.
-  const hitClasses = useMemo(() => {
-    if (!effectiveBuffer || slices.length === 0) return [];
-    try { return analyzeBreak(effectiveBuffer, slices).slices.map((s) => s.hitClass); } catch { return []; }
-  }, [effectiveBuffer, slices]);
+  // Drum class per slice (kick / snare / hat / ghost), the same analysis the generator uses;
+  // a hand-set type wins. Bars: the typed value, else the detected one.
+  const breakAnalysis = useMemo(() => {
+    if (!effectiveBuffer || slices.length === 0) return null;
+    try { return analyzeBreak(effectiveBuffer, slices, config.loopBars); } catch { return null; }
+  }, [effectiveBuffer, slices, config.loopBars]);
+  const hitClasses = useMemo(() => breakAnalysis?.slices.map((s) => s.hitClass) ?? [], [breakAnalysis]);
+  useEffect(() => { onHitClassesChange?.(hitClasses); }, [hitClasses, onHitClassesChange]);
+  const breakSeconds = effectiveBuffer?.duration ?? 0;
+
+  const setHitClass = useCallback((index: number, hitClass: SliceHitClass | undefined) => {
+    setSlices(setSliceHitClass(slices, index, hitClass));
+  }, [slices, setSlices]);
 
   // Detect slices based on current mode and config
   const handleDetectSlices = useCallback(async () => {
@@ -127,7 +162,8 @@ export const BeatSlicerPanel: React.FC<BeatSlicerPanelProps> = ({
       // Small delay for UI feedback
       await new Promise(resolve => setTimeout(resolve, 50));
 
-      const detectedSlices = analyzer.analyze(config, bpm);
+      // Hand-set hit types stay on the markers Detect finds again (within about 0.7 ms).
+      const detectedSlices = carryHitClasses(slices, analyzer.analyze(config, bpm), 32);
       setSlices(detectedSlices);
 
       notify.success(`Detected ${detectedSlices.length} slices`);
@@ -137,7 +173,7 @@ export const BeatSlicerPanel: React.FC<BeatSlicerPanelProps> = ({
     } finally {
       setIsAnalyzing(false);
     }
-  }, [analyzer, effectiveBuffer, config, bpm, setSlices]);
+  }, [analyzer, effectiveBuffer, config, bpm, slices, setSlices]);
 
   // Clear all slices
   const handleClearSlices = useCallback(() => {
@@ -173,6 +209,12 @@ export const BeatSlicerPanel: React.FC<BeatSlicerPanelProps> = ({
       if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
       const t = e.target as HTMLElement | null;
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return;
+      if ((e.key === 'Delete' || e.key === 'Backspace') && selectedSliceId && slices.some((s) => s.id === selectedSliceId)) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        handleRemoveSlice(selectedSliceId);
+        return;
+      }
       const slice = slices[SLICE_KEYS.indexOf(e.key.toLowerCase())];
       if (!slice) return;
       e.preventDefault();
@@ -181,7 +223,7 @@ export const BeatSlicerPanel: React.FC<BeatSlicerPanelProps> = ({
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [slices, handlePreviewSlice]);
+  }, [slices, handlePreviewSlice, selectedSliceId, handleRemoveSlice]);
 
   // Export slices as new instruments
   const handleExportSlices = useCallback(async () => {
@@ -401,6 +443,17 @@ export const BeatSlicerPanel: React.FC<BeatSlicerPanelProps> = ({
               <Toggle label="Snap to Zero Crossing" value={config.snapToZeroCrossing}
                 onChange={(v) => setConfig({ snapToZeroCrossing: v })} />
             </div>
+            <div className="flex items-end gap-2">
+              <TypedField label="Bars" title="Loop length in bars: 0.75, 3, 4.5 or 7/8"
+                value={String(config.loopBars ?? breakAnalysis?.bars ?? '')}
+                onCommit={(text) => { const bars = parseLoopBars(text); if (bars === null) return false; setConfig({ loopBars: bars }); return true; }} />
+              <TypedField label="Tempo" title="Tempo in BPM; sets the bars from the loop length"
+                value={breakAnalysis ? String(Math.round(breakAnalysis.bpm * 10) / 10) : ''}
+                onCommit={(text) => { const bpm = Number(text); if (!(bpm > 0) || breakSeconds <= 0) return false; setConfig({ loopBars: loopBarsForTempo(bpm, breakSeconds) }); return true; }} />
+              <Button variant="ghost" size="sm" onClick={() => setConfig({ loopBars: undefined })} disabled={config.loopBars === undefined}>
+                Use Detected
+              </Button>
+            </div>
             <div className="flex gap-2">
               <Button variant="primary" size="sm" icon={<Zap size={12} />} loading={isAnalyzing}
                 onClick={handleDetectSlices} disabled={isAnalyzing || config.mode === 'manual'}>
@@ -413,7 +466,8 @@ export const BeatSlicerPanel: React.FC<BeatSlicerPanelProps> = ({
             <div className={hint}>
               {config.mode === 'transient' && 'Finds drum hits and note onsets.'}
               {config.mode === 'grid' && 'Cuts even slices at the song tempo and the division above.'}
-              {config.mode === 'manual' && 'Click the waveform to add a slice marker; remove one with its X in the list.'}
+              {' Cuts snap back to zero crossings with a short fade-out; Sample offset (9xx) snaps starts to 256 frames instead.'}
+              {config.mode === 'manual' && 'Click the waveform to add a slice marker. Drag a marker to move it; Delete removes the selected slice.'}
             </div>
           </div>
 
@@ -441,7 +495,19 @@ export const BeatSlicerPanel: React.FC<BeatSlicerPanelProps> = ({
                         <span className="w-4 text-text-muted uppercase">{SLICE_KEYS[index] ?? ''}</span>
                         <span className="w-16">{slice.startTime.toFixed(3)} s</span>
                         <span className="w-14 text-text-secondary">{Math.round((slice.endTime - slice.startTime) * 1000)} ms</span>
-                        <span className="flex-1 text-text-secondary capitalize">{hitClass ?? ''}</span>
+                        <div className="flex-1" onClick={(e) => e.stopPropagation()}>
+                          <CustomSelect
+                            value={slice.hitClass ?? 'auto'}
+                            onChange={(v) => setHitClass(index, v === 'auto' ? undefined : v as SliceHitClass)}
+                            options={[
+                              { value: 'auto', label: `Auto (${hitClass ?? 'none'})` },
+                              { value: 'kick', label: 'Kick' },
+                              { value: 'snare', label: 'Snare' },
+                              { value: 'hat', label: 'Hat' },
+                              { value: 'ghost', label: 'Ghost' },
+                            ]}
+                          />
+                        </div>
                         <Button variant="ghost" size="sm" title="Play slice"
                           onClick={(e) => { e.stopPropagation(); void handlePreviewSlice(slice); }}>
                           <Play size={10} />
@@ -465,12 +531,15 @@ export const BeatSlicerPanel: React.FC<BeatSlicerPanelProps> = ({
               <CustomSelect
                 value={chopOptions.style}
                 onChange={(v) => setChopOptions((o) => ({ ...o, style: v as ChopStyle }))}
-                className="flex-1"
                 options={[
                   { value: 'jungle', label: 'Jungle' },
                   { value: 'drum_and_bass', label: 'Drum and Bass' },
                   { value: 'half_time', label: 'Half Time' },
                   { value: 'boom_bap', label: 'Boom Bap' },
+                  { value: 'breakcore', label: 'Breakcore' },
+                  { value: 'footwork', label: 'Footwork' },
+                  { value: 'garage_two_step', label: 'Garage Two-Step' },
+                  { value: 'hardcore', label: 'Hardcore' },
                 ]}
               />
               <CustomSelect
@@ -487,10 +556,23 @@ export const BeatSlicerPanel: React.FC<BeatSlicerPanelProps> = ({
               <CustomSelect
                 value={chopOptions.sliceMethod ?? 'instruments'}
                 onChange={(v) => setChopOptions((o) => ({ ...o, sliceMethod: v as 'instruments' | 'offset' }))}
-                className="flex-1"
                 options={[
                   { value: 'instruments', label: 'Separate instruments' },
                   { value: 'offset', label: 'Sample offset (9xx)' },
+                ]}
+              />
+            </div>
+            <div className="flex items-center gap-2">
+              <div className="text-[10px] font-mono text-text-muted">Character</div>
+              <CustomSelect
+                value={chopCharacterOf(chopOptions)}
+                onChange={(v) => { if (v !== 'custom') setChopOptions((o) => withChopCharacter(o, v as ChopCharacter)); }}
+                options={[
+                  { value: 'faithful', label: 'Faithful' },
+                  { value: 'loose', label: 'Loose' },
+                  { value: 'wild', label: 'Wild' },
+                  { value: 'mangled', label: 'Mangled' },
+                  { value: 'custom', label: 'Custom', disabled: true },
                 ]}
               />
             </div>
@@ -501,9 +583,16 @@ export const BeatSlicerPanel: React.FC<BeatSlicerPanelProps> = ({
                 onChange={(v) => setChopOptions((o) => ({ ...o, density: v }))}
               />
               <Knob
-                label="Variation" size="sm" min={0} max={1} defaultValue={DEFAULT_CHOP_OPTIONS.variation}
-                value={chopOptions.variation}
-                onChange={(v) => setChopOptions((o) => ({ ...o, variation: v }))}
+                label="Variation" size="sm" min={0} max={100} step={1} defaultValue={DEFAULT_CHOP_OPTIONS.variation * 100}
+                title="0 plays the break's own bars in order; 100 re-orders and mutates every bar"
+                value={Math.round((chopOptions.drift ?? chopOptions.variation) * 100)}
+                onChange={(v) => setChopOptions((o) => ({ ...o, drift: v / 100, variation: v / 100 }))}
+              />
+              <Knob
+                label="Fill Frequency" size="sm" min={0} max={100} step={1} defaultValue={50}
+                title="0 writes no fills; 100 fills every phrase end and mid-phrase, and often between"
+                value={Math.round((chopOptions.fillFrequency ?? 0.5) * 100)}
+                onChange={(v) => setChopOptions((o) => ({ ...o, fillFrequency: v / 100 }))}
               />
               <div className="flex-1 space-y-1">
                 <div className="text-[10px] font-mono text-text-muted">Seed {chopOptions.seed}</div>
@@ -515,6 +604,51 @@ export const BeatSlicerPanel: React.FC<BeatSlicerPanelProps> = ({
                 </Button>
               </div>
             </div>
+            {/* Fill controls follow Variation until turned (the Round 1 rule). */}
+            <div className="flex items-center gap-3">
+              <Knob
+                label="Rolls" size="sm" min={0} max={1} defaultValue={1}
+                value={chopOptions.rolls ?? 1}
+                onChange={(v) => setChopOptions((o) => ({ ...o, rolls: v }))}
+              />
+              <Knob
+                label="Reverses" size="sm" min={0} max={1} defaultValue={DEFAULT_CHOP_OPTIONS.variation}
+                value={chopOptions.reverses ?? chopOptions.variation}
+                onChange={(v) => setChopOptions((o) => ({ ...o, reverses: v }))}
+              />
+              <Knob
+                label="Stutter" size="sm" min={0} max={1} defaultValue={DEFAULT_CHOP_OPTIONS.variation}
+                value={chopOptions.stutter ?? chopOptions.variation}
+                onChange={(v) => setChopOptions((o) => ({ ...o, stutter: v }))}
+              />
+              <Toggle
+                label="Half-Time Switch"
+                value={chopOptions.halfTimeSwitch ?? chopOptions.variation > 0.3}
+                onChange={(v) => setChopOptions((o) => ({ ...o, halfTimeSwitch: v }))}
+              />
+            </div>
+            <div className="flex items-center gap-3">
+              <Knob
+                label="Pitch Down" size="sm" min={0} max={1} defaultValue={0}
+                value={chopOptions.pitchDown ?? 0}
+                onChange={(v) => setChopOptions((o) => ({ ...o, pitchDown: v }))}
+              />
+              <Knob
+                label="Pitch Drop" size="sm" min={0} max={1} defaultValue={0}
+                value={chopOptions.pitchDrop ?? 0}
+                onChange={(v) => setChopOptions((o) => ({ ...o, pitchDrop: v }))}
+              />
+              <Knob
+                label="Stretch" size="sm" min={0} max={1} defaultValue={0}
+                value={chopOptions.stretch ?? 0}
+                onChange={(v) => setChopOptions((o) => ({ ...o, stretch: v }))}
+              />
+              <Toggle
+                label="Split onto Channels"
+                value={chopOptions.splitChannels ?? false}
+                onChange={(v) => setChopOptions((o) => ({ ...o, splitChannels: v }))}
+              />
+            </div>
             <Button variant="primary" size="sm" fullWidth icon={<Wand2 size={12} />} loading={isGenerating}
               onClick={handleGeneratePattern} disabled={isGenerating || !effectiveBuffer || noSlices}>
               {isGenerating ? 'Generating...' : 'Generate Pattern'}
@@ -522,7 +656,9 @@ export const BeatSlicerPanel: React.FC<BeatSlicerPanelProps> = ({
             <div className={hint}>
               {noSlices
                 ? 'Slice the sample first (step 1).'
-                : 'Adds new patterns at the end of the song, on the cursor channel. Existing patterns stay untouched.'}
+                : chopOptions.splitChannels
+                  ? 'Adds new patterns at the end of the song: kick, snare and hats on three channels from the cursor channel. Existing patterns stay untouched.'
+                  : 'Adds new patterns at the end of the song, on the cursor channel. Existing patterns stay untouched.'}
             </div>
           </div>
 

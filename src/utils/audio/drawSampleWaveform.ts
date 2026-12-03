@@ -5,6 +5,9 @@
  * All rendering is driven by the options object — no React state.
  */
 
+import { CHANNEL_COLORS } from '@/types/tracker';
+import type { SliceHitClass } from '@/types/beatSlicer';
+
 // ─── Types ─────────────────────────────────────────────────────────────
 
 export interface WaveformDrawOptions {
@@ -38,6 +41,8 @@ export interface WaveformDrawOptions {
   // Beat slicer markers (frame positions)
   slices?: Array<{ id: string; startFrame: number; endFrame: number; confidence?: number }>;
   selectedSliceId?: string | null;
+  /** Drum class per slice (same index as `slices`): colours its marker. */
+  sliceHitClasses?: (SliceHitClass | undefined)[];
 
   /** 9xx sample offset markers — hex values (0x01-0xFF) to draw as vertical ticks */
   offsetMarkers?: number[];
@@ -78,6 +83,14 @@ const COLORS = {
   spectrumLow: '#1e40af',
   spectrumMid: '#ef4444',
   spectrumHigh: '#fbbf24',
+};
+
+// Slice marker colour per hit type, from the channel palette (red is the waveform, so no red).
+const HIT_CLASS_COLORS: Record<SliceHitClass, string> = {
+  kick: CHANNEL_COLORS[2],  // Orange
+  snare: CHANNEL_COLORS[6], // Cyan
+  hat: CHANNEL_COLORS[3],   // Yellow
+  ghost: CHANNEL_COLORS[10], // Gray
 };
 
 const HANDLE_H = 18;
@@ -336,9 +349,12 @@ function drawOverlays(
         const lineWidth = 1 + confidence;  // 1-2px based on confidence
         const alpha = 0.5 + confidence * 0.5;  // 0.5-1.0 opacity
 
-        // Dashed line with confidence-based styling
+        // Dashed line with confidence-based styling, coloured by hit type (purple: none)
+        const hitClass = opts.sliceHitClasses?.[i];
+        const markerColor = hitClass ? HIT_CLASS_COLORS[hitClass] : COLORS.sliceMarker;
         ctx.setLineDash([4, 3]);
-        ctx.strokeStyle = `rgba(168, 85, 247, ${alpha})`;  // Purple with variable opacity
+        ctx.strokeStyle = markerColor;
+        ctx.globalAlpha = alpha;
         ctx.lineWidth = lineWidth;
         ctx.beginPath();
         ctx.moveTo(startX, 0);
@@ -348,9 +364,11 @@ function drawOverlays(
         ctx.lineWidth = 1;  // Reset
 
         // Slice number label
-        ctx.fillStyle = `rgba(168, 85, 247, ${0.7 + confidence * 0.3})`;  // Label opacity 0.7-1.0
+        ctx.fillStyle = markerColor;
+        ctx.globalAlpha = 0.7 + confidence * 0.3;  // Label opacity 0.7-1.0
         ctx.font = 'bold 9px "JetBrains Mono", monospace';
         ctx.fillText(String(i + 1), startX + 3, 11);
+        ctx.globalAlpha = 1;
       }
 
       // Draw end boundary of last slice

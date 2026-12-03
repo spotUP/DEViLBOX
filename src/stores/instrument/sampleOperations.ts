@@ -5,6 +5,7 @@
  */
 
 import { WaveformProcessor } from '@/lib/audio/WaveformProcessor';
+import { zeroCrossingAtOrBefore } from '@/lib/audio/BeatSliceAnalyzer';
 import type { InstrumentConfig } from '@typedefs/instrument';
 import type { BeatSlice } from '@typedefs/beatSlicer';
 import { DEFAULT_ENVELOPE, DEFAULT_DRUMKIT } from '@typedefs/instrument';
@@ -82,14 +83,35 @@ export function computeSliceRemoval(
 /** What slice cutting reads from a decoded break: an AudioBuffer, or its shape in a test. */
 export type SliceAudio = Pick<AudioBuffer, 'numberOfChannels' | 'sampleRate' | 'getChannelData'>;
 
+/** Zero-crossing search radius for a cut, and the fade-out at a slice's end (click-free cuts). */
+const CUT_SNAP_S = 0.001; // as the analyser: a longer reach lands in the previous hit's tail (Amen slice 18)
+const CUT_FADE_S = 0.0015;
+
+/**
+ * A cut [start, end) moved back to the zero crossings at or before each edge, within CUT_SNAP_S
+ * (channel 0). Never forward: the end must not reach into the next hit's attack.
+ */
+export function snapCut(audio: SliceAudio, start: number, end: number): { start: number; end: number } {
+  const radius = Math.round(audio.sampleRate * CUT_SNAP_S);
+  const data = audio.getChannelData(0);
+  const s = zeroCrossingAtOrBefore(data, start, radius);
+  const e = zeroCrossingAtOrBefore(data, end, radius);
+  return e > s ? { start: s, end: e } : { start, end };
+}
+
 /**
  * Frames [start, end) of `audio` as a 16-bit WAV, reversed when asked. A slice instrument owns
  * this audio: libopenmpt (tracker playback) and every exporter read a Sampler's own WAV bytes and
  * know nothing of a slice range, so a slice that pointed into the break played the whole break.
+ * The cut snaps to zero crossings and fades out over CUT_FADE_S, so it does not click. (9xx slices
+ * play from the source sample and never come here: their 256-frame snap wins.)
  */
 export function sliceWav(audio: SliceAudio, start: number, end: number, reverse = false): ArrayBuffer {
+  const cut = snapCut(audio, start, end);
+  const fade = Math.min(Math.round(audio.sampleRate * CUT_FADE_S), Math.floor((cut.end - cut.start) / 2));
   const channels = Array.from({ length: audio.numberOfChannels }, (_, c) => {
-    const data = audio.getChannelData(c).slice(start, end);
+    const data = audio.getChannelData(c).slice(cut.start, cut.end);
+    for (let i = 1; i <= fade; i++) data[data.length - i] *= (i - 1) / fade;
     return reverse ? data.reverse() : data;
   });
   return bufferToWav({

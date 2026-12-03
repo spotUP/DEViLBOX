@@ -16,14 +16,19 @@ export interface BeatSlice {
   endTime: number;         // End position in seconds
   confidence: number;      // 0-1 detection confidence (for transient mode)
   label?: string;          // Optional label (e.g., "Kick", "Snare", "Hat")
+  /** Hit type set by hand; break analysis uses it before its own guess. */
+  hitClass?: SliceHitClass;
 }
+
+/** Drum class of a slice, as the break analysis names it. */
+export type SliceHitClass = 'kick' | 'snare' | 'hat' | 'ghost';
 
 /**
  * A slice with what the break analysis found: its drum class and its place on
  * the loop's 16-step grid. Computed at generate time, never stored.
  */
 export interface AnnotatedBeatSlice extends BeatSlice {
-  hitClass: 'kick' | 'snare' | 'hat' | 'ghost';
+  hitClass: SliceHitClass;
   bar: number;             // Bar of the loop the slice starts in (0-based)
   step: number;            // 16th step inside that bar (0-15)
   amp: number;             // Peak level of the slice (0-1)
@@ -35,7 +40,7 @@ export interface AnnotatedBeatSlice extends BeatSlice {
 export interface BreakAnalysis {
   slices: AnnotatedBeatSlice[];
   bpm: number;             // Loop tempo: bars * 240 / duration
-  bars: number;            // Whole bars in the loop (1, 2, 4, 8 or 16)
+  bars: number;            // Bars in the loop: typed (eighth-bar steps) or detected (1, 2, 4, 8 or 16)
 }
 
 /**
@@ -52,6 +57,8 @@ export interface BeatSliceConfig {
   minSliceMs: number;            // Minimum slice duration in milliseconds (default: 50ms)
   gridDivision: number;          // For grid mode: 4, 8, 16, 32
   snapToZeroCrossing: boolean;   // Snap slice points to nearest zero crossing
+  /** Loop length in 4/4 bars typed by hand (eighth-bar steps: 0.875 = one 7/8 bar); unset = detected. */
+  loopBars?: number;
 }
 
 /**

@@ -239,3 +239,81 @@ chopRules.ts unchanged.
 - Test reader takes PCM WAV only; aif / flac / mp3 are skipped.
 - No unit test drives `writeChopPattern` undo (needs stores + fetch); undo of
   `InstrumentChange before: null` is the shared multiPatternEdit path.
+
+## Round 2: slicer and generator improvements (owner decisions 2026-12-02)
+
+Owner picked every offered item. Tempo decision: Generate keeps setting the song tempo to
+the break tempo (no re-pitch mode, no dialog).
+
+Precondition (in flight, agent a84d8732): slice instruments must play their own slice, and
+the "Sample offset (9xx)" slice method exists. Nothing below starts before that lands,
+because every phase touches `BeatSlicerPanel.tsx` / `breakPatternToTracker.ts`.
+
+Build order. Each phase is one agent, one commit set, one owner test. Phases touch the same
+panel, so they run one after another, never side by side.
+
+### Phase A: slices you can trust (slicer)
+1. Edit markers by hand: drag a marker, click the waveform to add one, delete the selected
+   one. Writes through the same `onSampleChange` path as Detect (single source of truth).
+   Closes ledger row SLICER-GAP "manual drag missing".
+2. Hit type shown and editable: Kick / Snare / Hat / Ghost / Other per slice, in the list
+   and as marker colour (decorative palette exception, like channel colours). The label is
+   stored on the slice (`BeatSlice`), `analyzeBreak` uses a stored label before its own
+   guess. A hand-set label survives Detect only when the marker itself survives.
+3. Click-free cuts: snap a cut to the nearest zero crossing inside a small window; a 1-2 ms
+   fade-out at slice end in playback and in exported/cut audio. In 9xx mode the 256-frame
+   snap wins over zero crossing (state this in the panel help line).
+4. Odd-length loops: Bars and Tempo are typed fields beside the detected values; allowed
+   bars include quarter steps (0.75, 3, 4.5). `estimateLoopBars` gives the default only.
+   Generator consequence: a source "bar" may be shorter than 16 steps; `analyzeBreak` maps
+   slices to steps from typed bars, and bars with fewer than 16 steps are not used as jungle
+   source bars (class grid fallback).
+
+### Phase B: generator workflow
+1. Regenerate in place: the panel remembers the patterns/order entries/instruments of its
+   last Generate (ids held in component state plus a marker on the undo step). Generate
+   again replaces them in one undo step. If the owner edited those patterns since, append
+   instead and say so in a toast (never destroy hand edits).
+2. Typed seed: number field beside New Seed. Closes SLICER-GAP "seed not typeable".
+3. Listen before writing: Preview plays the generated events from the panel through the
+   same slice playback path (`previewSlice` scheduling at the break tempo); the song is not
+   touched. Stop button; preview stops on panel close.
+4. Lock hits, reroll rest: a 16-step by N-bar grid in the Generate section showing the
+   events (colour = hit type). Click a step to lock it; `generateChopPattern` gets
+   `locked: ChopEvent[]` and keeps them, backbone rule still applies. Locks clear when
+   slices or bars change.
+
+### Phase C: musical range
+1. Separate fill controls: Rolls, Reverses, Stutter, Half-Time Switch as own knobs (0 to 1).
+   Variation stays as the mutation amount only. Defaults reproduce today's output for
+   Variation 0.6 so old seeds keep their pattern (test pins this).
+2. More styles: Breakcore, Footwork, Garage Two-Step, Hardcore, as new rows in
+   `chopRules.ts` (`CHOP_STYLE_STEPS` plus per-style fill rules). Reference grids come from
+   named prior-art sources, listed in "Prior art used"; no invented grids.
+3. Pitch tricks: pitched-down snare (typed lower note), pitch drop on a phrase's last hit
+   (portamento-down effect of the active format), time-stretch stutter (run of short hits
+   with rising 9xx offsets inside one slice; in separate-instrument mode the run uses the
+   source instrument with 9xx). Each trick has its own amount in the fill controls and is
+   skipped, with a one-line note, when the active format lacks the effect.
+4. Split onto channels: Kicks / Snares / Hats on three channels starting at the cursor
+   channel (fewer free channels: fold hats then snares back onto the cursor channel and
+   say so). Off by default so 4-channel formats keep working.
+
+### Tests per phase
+- A: marker add/move/delete writes the sample once; stored hit type reaches `analyzeBreak`;
+  cut frames sit on a zero crossing; typed 0.75 / 4.5 bars give the expected tempo.
+- B: second Generate leaves pattern count unchanged; hand-edited patterns are appended to,
+  not replaced; same typed seed gives identical cells; locked events survive a reroll.
+- C: default fill controls give byte-identical cells to the pre-change generator for the
+  pinned seeds; each new style keeps the backbone rule; split mode never writes two notes
+  in one cell.
+
+### Owner test (each phase)
+LOCAL http://localhost:5174/?quiet, sample instrument with a break, Sample Editor > Slicer.
+Steps and PASS text are written into the ledger row when the phase lands.
+
+### Status
+- [ ] Precondition: slice playback fix + 9xx mode (agent a84d8732)
+- [x] Phase A (2026-12-03, partial: marker drag + marker colours not done)
+- [ ] Phase B
+- [x] Phase C (2026-12-03, agent a64d65f9: type-check rc 0, chop tests 25/25)
