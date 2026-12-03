@@ -3,7 +3,7 @@
  * exporter read are the slice frames, not the whole break (the bug: each slice played the break).
  */
 import { describe, it, expect, vi } from 'vitest';
-import { useInstrumentStore } from '@/stores';
+import { useInstrumentStore, useFormatStore } from '@/stores';
 import { bufferToWav } from '@/utils/audio/SampleProcessing';
 import { setDevilboxAudioContext } from '@/utils/audio-context';
 import { buildSlicedInstruments, buildDrumKitFromSlices, snapCut, type SliceAudio } from '../sampleOperations';
@@ -123,5 +123,34 @@ describe('createSlicedInstruments reads the break from its stored bytes', () => 
       expect(Math.max(...Array.from(cut.data, Math.abs))).toBeGreaterThan(15000);
       expect(inst.sample).toMatchObject({ sourceInstrumentId: sourceId, sliceStart: ctxSlices[n].startFrame });
     });
+  });
+
+  it('a Furnace voice playing a loaded module sample (amiga.initSample, no userSample) makes Furnace slices of that PCM', async () => {
+    setDevilboxAudioContext({ sampleRate: CTX_RATE } as AudioContext);
+    useInstrumentStore.setState({ instruments: [] });
+    const CHIP_RATE = 12000;
+    // Two halves of different shape, so the two slices are different PCM.
+    const data = Int16Array.from({ length: CHIP_RATE }, (_, i) => Math.round(Math.sin(i * (i < 6000 ? 0.05 : 0.31)) * 20000));
+    const floats = Float32Array.from(data, (v) => v / 32768);
+    const chipAudio: SliceAudio = { numberOfChannels: 1, sampleRate: CHIP_RATE, getChannelData: () => floats };
+    const other = { name: 'Other', data: new Int16Array(100), rate: 8000, depth: 16, loopStart: -1, loopEnd: -1, loopMode: 0 };
+    useFormatStore.setState({ furnaceSamples: [other, { name: 'Break', data, rate: CHIP_RATE, depth: 16, loopStart: -1, loopEnd: -1, loopMode: 0 }] });
+    const sourceId = useInstrumentStore.getState().createInstrument({ name: 'Break', synthType: 'FurnaceOPNB',
+      furnace: { chipType: 9, divInsType: 37, amiga: { initSample: 1, useNoteMap: false, useSample: true, useWave: false, waveLen: 32, noteMap: [] } } } as unknown as Partial<InstrumentConfig>);
+    const ids = await useInstrumentStore.getState().createSlicedInstruments(sourceId, ctxSlices);
+    expect(ids).toHaveLength(2);
+    const cuts = ids.map((id) => useInstrumentStore.getState().instruments.find((i) => i.id === id)!.furnace!.userSample!);
+    cuts.forEach((cut, n) => {
+      expect(cut.rate).toBe(CHIP_RATE);
+      expect(Math.abs(cut.data.length - 3000)).toBeLessThan(30);
+      expect(Math.max(...Array.from(cut.data, Math.abs))).toBeGreaterThan(15000);
+      // The slice is the module sample's frames from the snapped slice start (12000 / 48000 scale).
+      const { start } = snapCut(chipAudio, Math.round(ctxSlices[n].startFrame / 4), Math.round(ctxSlices[n].endFrame / 4));
+      expect(Array.from(cut.data.subarray(0, 50))).toEqual(Array.from(data.subarray(start, start + 50)));
+    });
+    expect(Array.from(cuts[0].data.subarray(0, 200))).not.toEqual(Array.from(cuts[1].data.subarray(0, 200)));
+    // The module sample itself is untouched.
+    expect(useFormatStore.getState().furnaceSamples![1].data).toBe(data);
+    useFormatStore.setState({ furnaceSamples: null });
   });
 });

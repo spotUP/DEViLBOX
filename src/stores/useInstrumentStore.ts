@@ -39,7 +39,8 @@ import {
   DEFAULT_BUZZMACHINE,
 } from '@typedefs/instrument';
 import type { SynthType } from '@typedefs/instrument';
-import type { Pattern } from '@/types/tracker';
+import type { FurnaceModuleSample, Pattern } from '@/types/tracker';
+import { furnaceVoicePcm } from '@engine/furnace-dispatch/userSampleWav';
 
 import { getDefaultFurnaceConfig } from '@engine/factories/furnaceDefaultConfig';
 import { getToneEngine } from '@engine/ToneEngine';
@@ -2326,8 +2327,11 @@ export const useInstrumentStore = create<InstrumentStore>()(
         newInstrumentIds.push(findNextId([...existingIds, ...newInstrumentIds]));
       }
 
-      // A Furnace PCM voice: each slice is a copy of the voice with the slice PCM as its userSample (the chip plays it).
-      const userSample = sourceInstrument?.synthType.startsWith('Furnace') ? sourceInstrument.furnace?.userSample : undefined;
+      // A Furnace PCM voice (its own userSample or the loaded module's sample): each slice is a copy of the
+      // voice with the slice PCM as its userSample (the chip plays it).
+      const userSample = sourceInstrument?.synthType.startsWith('Furnace')
+        ? furnaceVoicePcm(sourceInstrument.furnace,
+          (getFormatStoreRefOrNull()?.getState() as { furnaceSamples?: FurnaceModuleSample[] | null } | undefined)?.furnaceSamples) : undefined;
       if (sourceInstrument && userSample) {
         // Slice frames are the slicer's decode of the voice: the context rate, not the chip rate.
         const made = buildFurnaceSlicedInstruments(

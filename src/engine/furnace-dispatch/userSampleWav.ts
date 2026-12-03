@@ -4,12 +4,12 @@
  * 16-bit PCM WAV at the buffer's own rate, so a Resample edit changes `rate` here and the module's
  * SMP2 rate (C-4 rate) and the chip upload follow it.
  */
-import type { FurnaceUserSample } from '@/types/instrument/furnace';
+import type { FurnaceConfig, FurnaceUserSample } from '@/types/instrument/furnace';
 import type { FurnaceModuleSample } from '@/types/tracker';
 import type { SampleSlicing } from '@/types/beatSlicer';
 import { parseWavToAudioBuffer } from '@/utils/audio/wavParser';
 import { resample } from '@/lib/export/neogeo/neoGeoCompose';
-import { DIV_INS_ADPCMA } from '@/lib/export/FurnaceInstrumentEncoder';
+import { DIV_INS_ADPCMA, DIV_INS_ADPCMB, resolveInsType } from '@/lib/export/FurnaceInstrumentEncoder';
 
 /** YM2610 ADPCM-A plays every voice at a fixed 8 MHz / 432; the note does not change the rate. */
 export const YM2610_ADPCMA_RATE = 8_000_000 / 432;
@@ -111,4 +111,21 @@ export function moduleSampleWithEdit(prev: FurnaceModuleSample, edited: FurnaceU
     loopStart: keepLoop ? prev.loopStart : -1,
     loopEnd: keepLoop ? prev.loopEnd : -1,
   };
+}
+
+/**
+ * The PCM a Furnace voice plays, as a user sample: its own `userSample`, else for an ADPCM-A / ADPCM-B
+ * voice of a loaded module the module sample its `amiga.initSample` names (`useFormatStore.furnaceSamples`).
+ * Same precedence as the live synth and the .fur export (`fileSampleIndex`). Undefined when there is none,
+ * or the module sample holds codec bytes (no PCM to cut). The beat slicer's Furnace slice path reads this.
+ */
+export function furnaceVoicePcm(
+  furnace: FurnaceConfig | undefined, moduleSamples: readonly FurnaceModuleSample[] | null | undefined,
+): FurnaceUserSample | undefined {
+  if (!furnace) return undefined;
+  if (furnace.userSample) return furnace.userSample;
+  const type = resolveInsType(furnace);
+  if (type !== DIV_INS_ADPCMA && type !== DIV_INS_ADPCMB) return undefined;
+  const sample = moduleSamples?.[furnace.amiga?.initSample ?? -1];
+  return sample && isEditableModuleSample(sample) && sample.data.length > 0 ? moduleSampleToUserSample(sample) : undefined;
 }

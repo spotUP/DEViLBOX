@@ -20,6 +20,7 @@ import {
 import { adoptChopRegion, chopLaneCells, type ChopRegionCore } from './chopRegion';
 import { getToneEngine } from '../../engine/ToneEngine';
 import { notify } from '@/stores/useNotificationStore';
+import { DIV_INS_ADPCMA } from '../export/FurnaceInstrumentEncoder';
 
 /** Four bars of 16 rows: the tracker's standard pattern, inside every format's row limit. */
 const ROWS_PER_PATTERN = CHOP_ROWS_PER_PATTERN;
@@ -124,6 +125,18 @@ function snapSlicesToOffsetGrid(slices: BeatSlice[], ratio: number): BeatSlice[]
 }
 
 /**
+ * Neo Geo ADPCM-A plays every voice at one fixed rate: tell the user once per Generate that pitched
+ * slices of such a source play at the original pitch. The cells stay as generated. `sourceId` is read
+ * from the store, because the slicer's `source` may be the sample editor's Sampler view of the voice.
+ */
+export function warnIfPitchIgnored(sourceId: number): void {
+  const voice = useInstrumentStore.getState().instruments.find((inst) => inst.id === sourceId);
+  if (voice?.furnace?.divInsType === DIV_INS_ADPCMA) {
+    notify.warning('ADPCM-A ignores pitch: pitched slices play at the original pitch');
+  }
+}
+
+/**
  * Generate a chop arrangement from the sliced break and append it to the song as new
  * patterns on the cursor channel. Throws with a message for the user when it cannot.
  */
@@ -141,6 +154,7 @@ export async function writeChopPattern(
     if (genOptions.pitchDrop) { genOptions.pitchDrop = 0; notify.warning(`Pitch Drop skipped: ${limits.name} may not play 2xx portamento`); }
     if (genOptions.stretch) { genOptions.stretch = 0; notify.warning(`Stretch skipped: ${limits.name} may not play 9xx sample offset`); }
   }
+  warnIfPitchIgnored(source.id);
   const events = generateChopPattern(analysis.slices, analysis.bars, genOptions);
   if (events.length === 0) throw new Error('No slices to generate from');
   const speed = useTransportStore.getState().speed || 6;
