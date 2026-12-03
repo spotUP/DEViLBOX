@@ -23,6 +23,7 @@ import { DB303Synth, DB303Synth as JC303Synth } from './db303';
 import { MAMEBaseSynth } from './mame/MAMEBaseSynth';
 import { InstrumentFactory } from './InstrumentFactory';
 import { keyboardPeriod, keyboardVelocity } from './keyboardPeriod';
+import { sliceSeconds, reversedSliceFrames, type SliceSeconds } from './sliceRange';
 import { periodToNoteIndex, getPeriodExtended, _registerToneEngineRef } from './effects/PeriodTables';
 import { AmigaFilter } from './effects/AmigaFilter';
 import { shimAudioListenerParams } from './tone/firefoxAudioListenerShim';
@@ -238,25 +239,21 @@ interface VoiceState {
   }
 }
 
-/** Reversed copies of slices, per source buffer, keyed `start:end`. The shared source buffer is never reversed itself. */
+/** Reversed copies of slices, per source buffer, keyed by range. The shared source buffer is never reversed itself. */
 const _reversedSlices = new WeakMap<object, Map<string, AudioBuffer>>();
 
-/** The frames `start..end` of a sample buffer, backwards, as a buffer of their own; null when the source has no audio. */
-function reversedSlice(source: { get?: () => AudioBuffer | undefined }, start: number, end: number): AudioBuffer | null {
+/** The seconds `range` of a whole-break buffer, backwards, as a buffer of their own; null when the source has no audio. */
+function reversedSlice(source: { get?: () => AudioBuffer | undefined }, range: SliceSeconds): AudioBuffer | null {
   const audio = source.get?.();
   if (!audio) return null;
-  const from = Math.max(0, Math.min(start, audio.length));
-  const length = Math.max(1, Math.min(end, audio.length) - from);
   let cache = _reversedSlices.get(source);
   if (!cache) { cache = new Map(); _reversedSlices.set(source, cache); }
-  const key = `${from}:${length}`;
+  const key = `${range.start}:${range.end}`;
   let reversed = cache.get(key);
   if (!reversed) {
-    reversed = Tone.getContext().rawContext.createBuffer(audio.numberOfChannels, length, audio.sampleRate);
-    for (let channel = 0; channel < audio.numberOfChannels; channel++) {
-      reversed.getChannelData(channel).set(audio.getChannelData(channel).subarray(from, from + length));
-      reversed.getChannelData(channel).reverse();
-    }
+    const channels = Array.from({ length: audio.numberOfChannels }, (_, c) => reversedSliceFrames(audio.getChannelData(c), audio.sampleRate, range));
+    reversed = Tone.getContext().rawContext.createBuffer(audio.numberOfChannels, channels[0].length, audio.sampleRate);
+    channels.forEach((data, c) => reversed!.getChannelData(c).set(data));
     cache.set(key, reversed);
   }
   return reversed;
@@ -3401,14 +3398,12 @@ export class ToneEngine {
                            samplerInternal._buffers?._buffers?.[baseNote];
 
             // A slice that holds its own audio (sliceWav) is the whole buffer: no range to play.
-            if (buffer && buffer.duration && buffer.length > config.sample!.sliceEnd! - config.sample!.sliceStart!) {
-              const sampleRate = buffer.sampleRate || Tone.getContext().sampleRate;
-              const sliceStart = config.sample!.sliceStart!;
-              // Note: sliceEnd is available but not used here - slice plays until release
-              const reversed = config.sample!.reverse ? reversedSlice(buffer, sliceStart, config.sample!.sliceEnd!) : null;
-
-              // Convert frame indices to time offsets (a reversed slice is its own buffer, from its start)
-              const startTime = reversed ? 0 : sliceStart / sampleRate;
+            // A slice in seconds of the whole break; seconds survive the decoder's resample to the context rate.
+            const range = buffer ? sliceSeconds(config.sample, buffer.duration, buffer.sampleRate) : null;
+            if (buffer && range) {
+              // The slice plays until release. A reversed slice is its own buffer, from its start.
+              const reversed = config.sample!.reverse ? reversedSlice(buffer, range) : null;
+              const startTime = reversed ? 0 : range.start;
 
               try {
                 // Create a one-shot Player for this slice (no duration, plays until release)
@@ -4472,16 +4467,13 @@ export class ToneEngine {
                            samplerInternal._buffers?._buffers?.[baseNote];
 
             // A slice that holds its own audio (sliceWav) is the whole buffer: no range to play.
-            if (buffer && buffer.duration && buffer.length > config.sample!.sliceEnd! - config.sample!.sliceStart!) {
-              const sampleRate = buffer.sampleRate || Tone.getContext().sampleRate;
-              const sliceStart = config.sample!.sliceStart!;
-              const sliceEnd = config.sample!.sliceEnd!;
-
-              const reversed = config.sample!.reverse ? reversedSlice(buffer, sliceStart, sliceEnd) : null;
-
-              // Convert frame indices to time offsets (a reversed slice is its own buffer, from its start)
-              const startTime = reversed ? 0 : sliceStart / sampleRate;
-              const sliceDuration = (sliceEnd - sliceStart) / sampleRate;
+            // A slice in seconds of the whole break; seconds survive the decoder's resample to the context rate.
+            const range = buffer ? sliceSeconds(config.sample, buffer.duration, buffer.sampleRate) : null;
+            if (buffer && range) {
+              // A reversed slice is its own buffer, from its start.
+              const reversed = config.sample!.reverse ? reversedSlice(buffer, range) : null;
+              const startTime = reversed ? 0 : range.start;
+              const sliceDuration = range.end - range.start;
 
               try {
                 // Create a one-shot Player for this slice
