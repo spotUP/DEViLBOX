@@ -1,15 +1,17 @@
 /**
  * A key on a PumaTracker instrument sounds the pitch the song plays for that grid note and instrument. Puma's instrument
- * pitch script ("insf") opens with D0 = a note offset applied at note-on: st-castle instruments 1 and 3 play 12 semitones
- * under the grid note, lv1a 9, 10, 11 play 7 under and 12 plays 9 under. The parser now reads that offset into the
+ * pitch script ("insf") sets a D0 note offset that the note holds: st-castle instruments 1 and 3 play 12 semitones under
+ * the grid note from note-on, st-castle 2 opens D0 0 for 2 ticks and then holds D0 -24 (12 under), lv1a 9, 10, 11 play 7
+ * under and 12 plays 9 under. The parser now reads that offset into the
  * Sampler's modPlayback.relativeNote and keyboardPeriod adds it, so the key matches the song.
  * The lv1a offset instruments sit only in tracks the order list never plays (played: 4, 6, 7, 13, 14, 15; counted from
  * the grid and from the file's order + track bytes), so they get the parse check only; the song comparison runs on
- * st-castle 1 and 3 with st-castle 2 and lv1a 4 as script-free controls.
+ * st-castle 1, 2 and 3 with lv1a 4 as the script-free control.
  *
  * Measured, both sides real: the song through the PumaTracker worklet + WASM with one channel audible, from the DMA start
- * of the instrument's first note on that channel; the key through ToneEngine (renderKeys) at the cell's sounded grid
- * note. Pitch = fundamentalHz over three ticks after the onset; script-free instruments are the control.
+ * of the instrument's first note on that channel, past the script's lead-in ticks (`held`: the ticks before the held
+ * pitch command); the key through ToneEngine (renderKeys) at the cell's sounded grid note. Pitch = fundamentalHz over
+ * three ticks; script-free instruments are the control.
  */
 import { describe, it, expect } from 'vitest';
 import { startWorklet, songBuffer, stereoOutputs } from './workletHarness';
@@ -23,11 +25,12 @@ const NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 const toneName = (note: number) => { const m = noteValueToMidi(note)!; return `${NAMES[m % 12]}${Math.floor(m / 12) - 1}`; };
 const WINDOW = 3 * FPT;
 
-const CASES: Array<{ file: string; ins: number; shift: number }> = [
-  { file: 'st-castle.puma', ins: 1, shift: -12 },
-  { file: 'st-castle.puma', ins: 3, shift: -12 },
-  { file: 'st-castle.puma', ins: 2, shift: 0 },
-  { file: 'liquid kids - lv1a.puma', ins: 4, shift: 0 },
+// held: ticks the pitch script plays before its held command (st-castle 2: D0 0 for 2 ticks, then D0 -24 held).
+const CASES: Array<{ file: string; ins: number; shift: number; held: number }> = [
+  { file: 'st-castle.puma', ins: 1, shift: -12, held: 0 },
+  { file: 'st-castle.puma', ins: 3, shift: -12, held: 0 },
+  { file: 'st-castle.puma', ins: 2, shift: -12, held: 2 },
+  { file: 'liquid kids - lv1a.puma', ins: 4, shift: 0, held: 0 },
 ];
 
 // Offset instruments no order plays: the parsed note-on offset only (no song note to compare against).
@@ -77,9 +80,9 @@ describe('PumaTracker key preview sounds the song pitch (pitch script note offse
       const { proc, send, posted } = await startWorklet('pumatracker', 'PumaTracker', undefined, 'Pumatracker');
       await send({ type: 'loadModule', moduleData: songBuffer(path) });
       for (let o = 0; o < 4; o++) if (o !== ch) await send({ type: 'setChannelGain', channel: o, gain: 0 });
-      const songOut = new Float32Array(WINDOW + 128);
+      const songOut = new Float32Array(c.held * FPT + WINDOW + 128);
       let at = -1;
-      for (let q = 0; q < 50 * 60 * 400 && at < WINDOW; q++) {
+      for (let q = 0; q < 50 * 60 * 400 && at < songOut.length; q++) {
         const o = stereoOutputs(1);
         proc.process([], o);
         while (posted.length) {
@@ -88,9 +91,10 @@ describe('PumaTracker key preview sounds the song pitch (pitch script note offse
         }
         if (at >= 0) for (let i = 0; i < 128 && at < songOut.length; i++) songOut[at++] = o[0][0][i] + o[0][1][i]; // LRRL: either side
       }
-      expect(at, 'song reached the note').toBeGreaterThanOrEqual(WINDOW);
+      expect(at, 'song reached the note').toBeGreaterThanOrEqual(songOut.length);
       const songOn = songOut.findIndex((v) => Math.abs(v) > 1e-4);
-      const songHz = fundamentalHz(songOut.subarray(songOn, songOn + WINDOW - 128), 40, 3000);
+      const heldOn = songOn + c.held * FPT;
+      const songHz = fundamentalHz(songOut.subarray(heldOn, heldOn + WINDOW - 128), 40, 3000);
 
       const keyOut = await renderKeys(inst, [{ note: toneName(note), at: 0 }], 0.3);
       const keyOn = keyOut.findIndex((v) => Math.abs(v) > 1e-4);
