@@ -59,6 +59,18 @@ describe('buildFurnaceSlicedInstruments', () => {
     expect(data[1499]).not.toBe(0);
   });
 
+  it('slice frames at the slicer rate cut the same PCM as chip-rate frames', () => {
+    // The slicer cuts its own decode (context rate, 48000); the chip PCM is at 18519.
+    const CTX = 48000;
+    const ctxSlices = slices.map((s) => ({ ...s, startFrame: Math.round(s.startFrame * CTX / RATE), endFrame: Math.round(s.endFrame * CTX / RATE) }));
+    const made = buildFurnaceSlicedInstruments(source, ctxSlices, [10, 11], pcm, 'Slice', false, CTX);
+    const want = buildFurnaceSlicedInstruments(source, slices, [10, 11], pcm);
+    made.forEach((inst, i) => {
+      expect(Array.from(inst.furnace!.userSample!.data)).toEqual(Array.from(want[i].furnace!.userSample!.data));
+      expect(inst.sample).toMatchObject({ sliceStart: ctxSlices[i].startFrame, sliceEnd: ctxSlices[i].endFrame });
+    });
+  });
+
   it('reverses the slice PCM and records reverse as provenance', () => {
     const made = buildFurnaceSlicedInstruments(source, slices, [20, 21], pcm, 'Reverse', true);
     made.forEach((inst, i) => {

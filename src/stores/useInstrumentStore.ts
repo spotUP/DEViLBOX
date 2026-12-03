@@ -43,6 +43,7 @@ import type { Pattern } from '@/types/tracker';
 
 import { getDefaultFurnaceConfig } from '@engine/factories/furnaceDefaultConfig';
 import { getToneEngine } from '@engine/ToneEngine';
+import { getDevilboxAudioContext } from '@utils/audio-context';
 import { touchesToneVoice } from '@engine/tone/toneSynthKnobs';
 import { dx7SysexFromBase64 } from '@engine/dx7/dx7sysex';
 import { peekTrackerReplayer } from '@engine/TrackerReplayer';
@@ -78,6 +79,7 @@ import {
   processSampleInvertLoop,
   computeSliceRemoval,
   buildSlicedInstruments,
+  buildFurnaceSlicedInstruments,
   buildDrumKitFromSlices,
 } from './instrument/sampleOperations';
 import {
@@ -2318,22 +2320,39 @@ export const useInstrumentStore = create<InstrumentStore>()(
 
     createSlicedInstruments: async (sourceId, slices, namePrefix = 'Slice', reverse = false) => {
       const sourceInstrument = get().instruments.find((inst) => inst.id === sourceId);
+      const existingIds = get().instruments.map((i) => i.id);
+      const newInstrumentIds: number[] = [];
+      for (let i = 0; i < slices.length; i++) {
+        newInstrumentIds.push(findNextId([...existingIds, ...newInstrumentIds]));
+      }
+
+      // A Furnace PCM voice: each slice is a copy of the voice with the slice PCM as its userSample (the chip plays it).
+      const userSample = sourceInstrument?.synthType.startsWith('Furnace') ? sourceInstrument.furnace?.userSample : undefined;
+      if (sourceInstrument && userSample) {
+        // Slice frames are the slicer's decode of the voice: the context rate, not the chip rate.
+        const made = buildFurnaceSlicedInstruments(
+          sourceInstrument, slices, newInstrumentIds, userSample, namePrefix, reverse, getDevilboxAudioContext().sampleRate,
+        );
+        set((state) => {
+          state.instruments.push(...made);
+          if (newInstrumentIds.length > 0) state.currentInstrumentId = newInstrumentIds[0];
+        });
+        if (sourceInstrument.synthType === 'FurnaceOPNB' || sourceInstrument.synthType === 'FurnaceOPNBB') {
+          // Neo Geo V ROM: 4-bit ADPCM in 256-byte blocks, per slice.
+          const bytes = made.map((m) => Math.ceil(Math.ceil((m.furnace?.userSample?.data.length ?? 0) / 2) / 256) * 256);
+          notify.info(`Slice sample ROM: ${bytes.reduce((a, b) => a + b, 0)} bytes (${bytes.join(', ')} per slice)`);
+        }
+        return newInstrumentIds;
+      }
+
       if (!sourceInstrument?.sample?.url && !sourceInstrument?.sample?.audioBuffer?.byteLength) {
         console.error('[InstrumentStore] Source instrument has no sample');
         return [];
       }
 
-      const existingIds = get().instruments.map((i) => i.id);
-
       try {
         const engine = getToneEngine();
         const audioBuffer = await engine.decodeAudioData(await sliceSourceBytes(sourceInstrument.sample!));
-
-        // Allocate IDs for each slice
-        const newInstrumentIds: number[] = [];
-        for (let i = 0; i < slices.length; i++) {
-          newInstrumentIds.push(findNextId([...existingIds, ...newInstrumentIds]));
-        }
 
         const newInstruments = buildSlicedInstruments(
           sourceInstrument, slices, newInstrumentIds, audioBuffer, namePrefix, reverse,

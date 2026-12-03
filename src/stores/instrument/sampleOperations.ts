@@ -187,6 +187,8 @@ export function buildFurnaceSlicedInstruments(
   pcm: FurnaceUserSample,
   namePrefix = 'Slice',
   reverse = false,
+  /** Rate the slice frames count in (the slicer cuts its own decode, at the context rate); the PCM is at pcm.rate. */
+  frameRate = pcm.rate,
 ): InstrumentConfig[] {
   const furnace = sourceInstrument.furnace;
   if (!furnace) throw new Error('buildFurnaceSlicedInstruments: the source is not a Furnace instrument');
@@ -196,7 +198,8 @@ export function buildFurnaceSlicedInstruments(
   return slices.map((slice, i) => {
     const sliceName = slice.label || `${namePrefix} ${i + 1}`;
     const instrumentName = sourceInstrument.name ? `${sourceInstrument.name} - ${sliceName}` : sliceName;
-    const cut = snapCut(audio, slice.startFrame, slice.endFrame);
+    const toPcm = pcm.rate / frameRate;
+    const cut = snapCut(audio, Math.round(slice.startFrame * toPcm), Math.round(slice.endFrame * toPcm));
     const data = pcm.data.slice(cut.start, cut.end);
     const fade = Math.min(Math.round(pcm.rate * CUT_FADE_S), Math.floor(data.length / 2));
     for (let n = 1; n <= fade; n++) data[data.length - n] = Math.round(data[data.length - n] * (n - 1) / fade);

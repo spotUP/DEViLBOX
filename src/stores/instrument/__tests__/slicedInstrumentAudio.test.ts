@@ -5,6 +5,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { useInstrumentStore } from '@/stores';
 import { bufferToWav } from '@/utils/audio/SampleProcessing';
+import { setDevilboxAudioContext } from '@/utils/audio-context';
 import { buildSlicedInstruments, buildDrumKitFromSlices, snapCut, type SliceAudio } from '../sampleOperations';
 import { decodeWavBytes } from '@/bridge/analysis/SampleSpectrum';
 import type { InstrumentConfig } from '@typedefs/instrument';
@@ -101,5 +102,26 @@ describe('createSlicedInstruments reads the break from its stored bytes', () => 
       expect(pcm.length).toBeGreaterThan(11000);
       expect(Math.max(...pcm.map(Math.abs))).toBeGreaterThan(0.5);
     }
+  });
+
+  it('a Furnace PCM voice makes Furnace slices: same chip, the slice PCM as userSample, cut at the chip rate', async () => {
+    setDevilboxAudioContext({ sampleRate: CTX_RATE } as AudioContext);
+    useInstrumentStore.setState({ instruments: [] });
+    const CHIP_RATE = 12000;
+    const data = Int16Array.from({ length: CHIP_RATE }, (_, i) => Math.round(Math.sin(i * 0.05) * 20000));
+    const sourceId = useInstrumentStore.getState().createInstrument({ name: 'Break', synthType: 'FurnaceOPNB',
+      furnace: { chipType: 9, divInsType: 37, userSample: { name: 'Break', data, rate: CHIP_RATE } } } as unknown as Partial<InstrumentConfig>);
+    // ctxSlices: 0.25 s each at 48000 = 3000 frames at 12000.
+    const ids = await useInstrumentStore.getState().createSlicedInstruments(sourceId, ctxSlices);
+    expect(ids).toHaveLength(2);
+    ids.forEach((id, n) => {
+      const inst = useInstrumentStore.getState().instruments.find((i) => i.id === id)!;
+      expect(inst.synthType).toBe('FurnaceOPNB');
+      const cut = inst.furnace!.userSample!;
+      expect(cut.rate).toBe(CHIP_RATE);
+      expect(Math.abs(cut.data.length - 3000)).toBeLessThan(30);
+      expect(Math.max(...Array.from(cut.data, Math.abs))).toBeGreaterThan(15000);
+      expect(inst.sample).toMatchObject({ sourceInstrumentId: sourceId, sliceStart: ctxSlices[n].startFrame });
+    });
   });
 });
