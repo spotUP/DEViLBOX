@@ -44,7 +44,7 @@ const CASES: Case[] = [
   { rel: 'sidmon-1/anarchy.sid1', parse: sidMon1, ticks: (s) => s, shift: SM1_DISPLAY_SHIFT },
 ];
 
-interface GridNote { tick: number; note: number; instrument: number; fx: string }
+interface GridNote { tick: number; note: number; instrument: number; fx: string; arp?: number[] }
 
 let mod: PaulaLogModule;
 beforeAll(async () => { mod = await openUade(); });
@@ -59,6 +59,7 @@ describe('SoundMon / SidMon 1: every grid note starts at the pitch Paula plays',
     const sidmon = rel.startsWith('sidmon');
 
     const grid: GridNote[][] = [[], [], [], []];
+    const current = [0, 0, 0, 0];
     let tick = 0;
     let rowTicks = ticks(song.initialSpeed);
     for (const p of song.songPositions) {
@@ -73,7 +74,9 @@ describe('SoundMon / SidMon 1: every grid note starts at the pitch Paula plays',
           // SidMon 1 bend rows (sidmon1.c case default): the player sets the row-note period, then the bend
           // (bendSpeed 0x17+) moves it fast; the sampled write reads 10-14 semitones low. Row note is played, so skip.
           const bend = sidmon && r.effTyp === 0x03;
-          if (ch < 4 && r.note > 0 && r.note < 97 && !bend) grid[ch].push({ tick, note: soundedGridNote(layout, r.note, p, row, ch), instrument: r.instrument, fx: `${r.effTyp}:${r.eff}/${rowTicks}` });
+          if (ch < 4 && r.instrument > 0) current[ch] = r.instrument;
+          const arp = sidmon ? song.instruments.find((i) => i.id === current[ch])?.sidmon1?.arpeggio : undefined;
+          if (ch < 4 && r.note > 0 && r.note < 97 && !bend) grid[ch].push({ tick, note: soundedGridNote(layout, r.note, p, row, ch), instrument: r.instrument, fx: `${r.effTyp}:${r.eff}/${rowTicks}`, arp });
         });
         tick += rowTicks;
       }
@@ -93,9 +96,25 @@ describe('SoundMon / SidMon 1: every grid note starts at the pitch Paula plays',
       const hit = periods[v].filter(([ms]) => ms >= t && ms < t + TICK_MS).at(-1);
       return hit ? periodToPitch(hit[1]) + shift : null;
     };
+    // SidMon 1 (sidmon1.c run_voice: play_row, then run_arpeggio in the same tick, one period write): the write is
+    // period(note + arpeggio[i]) with i stepped every tick and never reset on a note (sidmon1.c:329), so a note's first
+    // write can be an arpeggio step. The played note is the one base b with heard[k] = b + arpeggio[(phase + k) & 15]
+    // on every tick until the voice's next note (at most 16); no single such b keeps the first write.
+    const notePitch = (v: number, n: GridNote, next: number | undefined, offset: number): number | null => {
+      const first = startPitch(v, n.tick * TICK_MS + offset);
+      const arp = n.arp;
+      if (first === null || !arp?.some((s) => s !== 0)) return first;
+      const heard = Array.from({ length: Math.min(16, (next ?? n.tick + 16) - n.tick) }, (_, k) => startPitch(v, (n.tick + k) * TICK_MS + offset));
+      const bases = new Set<number>();
+      for (let phase = 0; phase < 16; phase++) {
+        const b = new Set(heard.flatMap((h, k) => (h === null ? [] : [h - arp[(phase + k) & 15]])));
+        if (b.size === 1) bases.add([...b][0]);
+      }
+      return bases.size === 1 ? [...bases][0] : first;
+    };
     const read = (offset: number) => grid.map((notes, v) => notes
-      .filter((n) => n.tick * TICK_MS + offset + TICK_MS < endMs)
-      .map((n) => ({ ...n, heard: startPitch(v, n.tick * TICK_MS + offset) })));
+      .map((n, i) => ({ ...n, heard: notePitch(v, n, notes[i + 1]?.tick, offset) }))
+      .filter((n) => n.tick * TICK_MS + offset + TICK_MS < endMs));
     const exact = (r: ReturnType<typeof read>) => r.flat().filter((n) => n.heard === n.note).length;
 
     let offset = 0;
