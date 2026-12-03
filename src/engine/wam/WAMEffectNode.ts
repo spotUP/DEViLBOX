@@ -59,6 +59,7 @@ export class WAMEffectNode extends Tone.ToneAudioNode {
   private wetGain: Tone.Gain;
   private _wet = 1;
   private _wetPathGain = 1;
+  private _loadFailed = false;
 
   // WAM state
   private _wamInstance: WAMInstance | null = null;
@@ -186,8 +187,10 @@ export class WAMEffectNode extends Tone.ToneAudioNode {
       const descriptor = this._wamInstance?.descriptor;
       console.log(`[WAMEffectNode] Loaded: ${descriptor?.name || this._moduleUrl}`);
     } catch (error) {
-      console.warn(`[WAMEffectNode] ${this._moduleUrl.split('/').slice(-2, -1)[0] || 'WAM'} failed to load — bypassed (dry passthrough)`);
-      // Dry path still works — audio passes through unprocessed
+      console.warn(`[WAMEffectNode] ${this._moduleUrl} failed to load — bypassed (dry passthrough)`, error);
+      // No plugin means no wet signal: at wet 100% the dry gain is 0 and the chain goes silent.
+      this._loadFailed = true;
+      this.setWet(this._wet);
     }
   }
 
@@ -263,8 +266,8 @@ export class WAMEffectNode extends Tone.ToneAudioNode {
   setWet(wet: number): void {
     const w = Math.max(0, Math.min(1, wet));
     this._wet = w;
-    this.wetGain.gain.value = w * this._wetPathGain;
-    this.dryGain.gain.value = 1 - w;
+    this.wetGain.gain.value = this._loadFailed ? 0 : w * this._wetPathGain;
+    this.dryGain.gain.value = this._loadFailed ? 1 : 1 - w;
   }
 
   /** Level calibration of the wet signal, set by the effect factory (WET_PATH_GAIN_DB in effectGainCompensation.ts). */
