@@ -14,8 +14,8 @@ function expectPlayable(): void {
   expect(s.currentPositionIndex).toBeGreaterThanOrEqual(0);
   expect(s.currentPositionIndex).toBeLessThan(s.patternOrder.length);
   expect(s.currentPatternIndex).toBe(s.patternOrder[s.currentPositionIndex]);
-  // Playback with the module's import-time length (4) must stay inside the edited order.
-  const eff = computeEffectiveSongOrder(false, s.patternOrder, s.currentPositionIndex, 4);
+  // Playback must stay inside the edited order.
+  const eff = computeEffectiveSongOrder(false, s.patternOrder, s.currentPositionIndex);
   expect(eff.songLength).toBe(s.patternOrder.length);
   for (let p = 0; p < eff.songLength; p++) expect(s.patterns[eff.songPositions[p]]).toBeDefined();
 }

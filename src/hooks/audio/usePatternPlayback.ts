@@ -440,7 +440,6 @@ export const usePatternPlayback = () => {
           isLooping,
           patternOrderRef.current,
           currentPositionIndexRef.current,
-          modData?.songLength,
         );
         const effectiveSongPositions = effectiveOrder.songPositions;
         const effectiveSongLength = effectiveOrder.songLength;

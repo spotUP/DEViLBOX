@@ -27,14 +27,14 @@ export function computeEffectiveSongOrder(
   isLooping: boolean,
   patternOrder: number[],
   positionIndex: number,
-  songLengthFromModule?: number,
 ): EffectiveSongOrder {
   // An empty order would make every position unresolvable — fall back to a
   // single entry so position 0 always maps to a real pattern.
   const songPositions = patternOrder.length > 0 ? patternOrder : [0];
-  // The import-time length can outlive an order edit (a removed position):
-  // past the order end every position is unresolvable and the replayer stalls.
-  const songLength = Math.min(songLengthFromModule ?? songPositions.length, songPositions.length);
+  // The order is the song: the import-time length (modData.songLength) goes
+  // stale on any order edit - too long after a removal (the replayer stalls on
+  // an unresolvable position), too short after an append (it never plays).
+  const songLength = songPositions.length;
 
   if (!isLooping) {
     return { songPositions, songLength, loopRange: null };
@@ -42,6 +42,32 @@ export function computeEffectiveSongOrder(
 
   const pos = Math.max(0, Math.min(positionIndex, songPositions.length - 1));
   return { songPositions, songLength, loopRange: { start: pos, end: pos } };
+}
+
+/**
+ * Where the cursor goes after `count` positions are inserted (count > 0) or
+ * removed (count < 0) at `at`: it stays on the entry it was on. A cursor at
+ * `at` stays put, so it lands on an inserted entry or on what moved into a
+ * removed one (remove + insert at the cursor replaces that slot in place).
+ * The caller clamps to the new order length.
+ */
+export function shiftPositionIndex(pos: number, at: number, count: number): number {
+  return pos > at ? Math.max(at, pos + count) : pos;
+}
+
+/**
+ * Slot-mute keys (`position:channel`) after the same edit: keys follow their
+ * position, keys of removed positions are dropped.
+ */
+export function shiftSlotMuteKeys(keys: Set<string>, at: number, count: number): Set<string> {
+  const next = new Set<string>();
+  for (const key of keys) {
+    const [pos, ch] = key.split(':');
+    const p = Number(pos);
+    if (p < at) next.add(key);
+    else if (count > 0 || p >= at - count) next.add(`${p + count}:${ch}`);
+  }
+  return next;
 }
 
 /**

@@ -30,10 +30,6 @@ describe('computeEffectiveSongOrder — the order the editor resolves patterns t
     expect(computeEffectiveSongOrder(true, ORDER, 4).songLength).toBe(ORDER.length);
   });
 
-  it('prefers the module song length when the parser supplied one', () => {
-    expect(computeEffectiveSongOrder(false, ORDER, 0, 12).songLength).toBe(12);
-  });
-
   it('clamps a loop position past the end of the order', () => {
     expect(computeEffectiveSongOrder(true, ORDER, 99).loopRange).toEqual({ start: 14, end: 14 });
   });
@@ -73,7 +69,7 @@ describe('shouldSeekBackToLoop — keeping a self-sequencing engine inside Play 
 });
 
 describe('computeEffectiveSongOrder after an order edit', () => {
-  it('never reports a song length past the order end (position removed after import)', () => {
-    expect(computeEffectiveSongOrder(false, [0, 1, 2], 0, 4).songLength).toBe(3);
+  it('the song length is the order length, whatever was edited after import', () => {
+    expect(computeEffectiveSongOrder(false, [0, 1, 2], 0).songLength).toBe(3);
   });
 });

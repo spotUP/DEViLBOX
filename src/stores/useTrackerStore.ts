@@ -8,6 +8,7 @@ import { keepAcrossHmr } from '@/lib/dev/keepAcrossHmr';
 import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
 import { current } from 'immer';
+import { shiftPositionIndex, shiftSlotMuteKeys } from '@/lib/tracker/playbackOrder';
 import type {
   ChannelData,
   Pattern,
@@ -236,6 +237,17 @@ export function debouncedWasmEngineReexport(instrumentEdit = false): void {
 
 /** Edits that move rows or resize, where a grid position no longer lines up with its module bytes. */
 const UNLINKED_EDITS = new Set(['INSERT_ROW', 'DELETE_ROW', 'RESIZE_PATTERN', 'PASTE_PUSH_FORWARD']);
+
+/**
+ * After `count` order positions were inserted (count > 0) or removed (count < 0) at `at`: keep the cursor on its
+ * entry and inside the order, the shown pattern on what the cursor's position holds, and slot mutes on their position.
+ */
+function shiftOrderRefs(state: Pick<TrackerStore, 'patternOrder' | 'currentPositionIndex' | 'currentPatternIndex' | 'slotMutes'>, at: number, count: number): void {
+  const pos = shiftPositionIndex(state.currentPositionIndex, at, count);
+  state.currentPositionIndex = Math.max(0, Math.min(pos, state.patternOrder.length - 1));
+  state.currentPatternIndex = state.patternOrder[state.currentPositionIndex];
+  if (state.slotMutes.size > 0) state.slotMutes = shiftSlotMuteKeys(state.slotMutes, at, count);
+}
 
 /**
  * A CoSo song plays 36 notes, C-1 to B-3. A typed note outside them has no CoSo note, so the edit is refused (never stored
@@ -2471,6 +2483,7 @@ export const useTrackerStore = create<TrackerStore>()(
         if (patternIndex >= 0 && patternIndex < state.patterns.length) {
           if (position !== undefined && position >= 0 && position <= state.patternOrder.length) {
             state.patternOrder.splice(position, 0, patternIndex);
+            shiftOrderRefs(state, position, 1);
           } else {
             state.patternOrder.push(patternIndex);
           }
@@ -2484,12 +2497,7 @@ export const useTrackerStore = create<TrackerStore>()(
           // Don't allow removing the last position
           if (state.patternOrder.length > 1) {
             state.patternOrder.splice(positionIndex, 1);
-            // Keep the cursor on the same entry, and the shown pattern on what that position holds.
-            if (positionIndex < state.currentPositionIndex) state.currentPositionIndex--;
-            if (state.currentPositionIndex >= state.patternOrder.length) {
-              state.currentPositionIndex = state.patternOrder.length - 1;
-            }
-            state.currentPatternIndex = state.patternOrder[state.currentPositionIndex];
+            shiftOrderRefs(state, positionIndex, -1);
           }
         }
       }),
@@ -2499,6 +2507,7 @@ export const useTrackerStore = create<TrackerStore>()(
         if (patternIndex >= 0 && patternIndex < state.patterns.length) {
           if (positionIndex >= 0 && positionIndex <= state.patternOrder.length) {
             state.patternOrder.splice(positionIndex, 0, patternIndex);
+            shiftOrderRefs(state, positionIndex, 1);
           }
         }
       }),
@@ -2508,6 +2517,7 @@ export const useTrackerStore = create<TrackerStore>()(
         if (positionIndex >= 0 && positionIndex < state.patternOrder.length) {
           const patternIndex = state.patternOrder[positionIndex];
           state.patternOrder.splice(positionIndex + 1, 0, patternIndex);
+          shiftOrderRefs(state, positionIndex + 1, 1);
         }
       }),
 
@@ -2521,6 +2531,7 @@ export const useTrackerStore = create<TrackerStore>()(
         cloned.name = `${src.name} (Copy)`;
         state.patterns.push(cloned);
         state.patternOrder.splice(positionIndex + 1, 0, state.patterns.length - 1);
+        shiftOrderRefs(state, positionIndex + 1, 1);
       }),
 
     placeCopyAtEnd: (positionIndex) =>
