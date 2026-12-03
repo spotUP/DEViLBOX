@@ -289,7 +289,13 @@ export async function attachOpenMPTSamples(song: TrackerSong): Promise<void> {
   const hasPcm = (i: InstrumentConfig) => (i.sample?.audioBuffer?.byteLength ?? 0) > 0 || !!i.sample?.url;
   const samplers = song.instruments.filter(i => i.synthType === 'Sampler');
   if (!song.libopenmptFileData || samplers.length === 0 || samplers.some(hasPcm)) return;
-  if (!(await osl.loadModule(song.libopenmptFileData.slice(0)))) return;
+  // The song already plays from libopenmptFileData; a soundlib that will not load costs the preview PCM, never the import.
+  try {
+    if (!(await osl.loadModule(song.libopenmptFileData.slice(0)))) return;
+  } catch (err) {
+    console.warn('[OpenMPT WASM] Soundlib unavailable, instruments keep no preview PCM:', err);
+    return;
+  }
   // The soundlib now holds this module: the edit bridge must not keep a previous song's state.
   (await import('@engine/libopenmpt/OpenMPTEditBridge')).reset();
   for (const inst of samplers) {
