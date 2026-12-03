@@ -8,6 +8,8 @@
  * Reachability is proved once per format here: the preview is driven through the same
  * worklet messages the synth sends (previewLoad / noteOn), never through the song's play.
  */
+import { soundedGridNote } from '@/engine/uade/soundedGridNote';
+import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { describe, it, expect, beforeAll, afterAll } from 'vitest';
 import { DW_FX } from '@/lib/import/formats/davidWhittakerEffectGlyphs';
 import { installDwNodeFetch } from '@/lib/import/__tests__/helpers/dwNodeFetch';
@@ -224,7 +226,7 @@ describe.each(['digital-mugician/believe.dmu', 'digital-mugician/flight.dmu', 'd
           done = true;
           const off = song.uadePatternLayout.getCellFileOffset(pi, row, ch);
           // the grid shows the typed note; the song plays it + the voice transpose
-          if (c.instrument > 0 && raw[off + 2] === 0 && raw[off + 3] === 0) n = { note: c.note + song.uadePatternLayout.playTranspose(pi, row, ch), ins: c.instrument };
+          if (c.instrument > 0 && raw[off + 2] === 0 && raw[off + 3] === 0) n = { note: soundedGridNote(song.uadePatternLayout as unknown as UADEPatternLayout, c.note, pi, row, ch), ins: c.instrument };
         });
         if (done) break;
       }
@@ -405,7 +407,7 @@ describe.each(['delta-music-2/anthrox_intro.dm2', 'delta-music-2/asperity megade
           if (done || c.note <= 0) return;
           done = true;
           // The grid shows the typed note; the heard pitch adds the track entry's transpose (semitones).
-          const heard = c.note + ((song as unknown as { uadePatternLayout?: { playTranspose?: (p: number, r: number, c: number) => number } }).uadePatternLayout?.playTranspose?.(pi, row, ch) ?? 0);
+          const heard = soundedGridNote((song as unknown as { uadePatternLayout?: UADEPatternLayout }).uadePatternLayout, c.note, pi, row, ch);
           if (c.instrument > 0 && !c.effTyp && !c.eff) n = { note: heard, ins: c.instrument, tick: (rowsBefore + row) * song.initialSpeed };
         });
         if (done) break;

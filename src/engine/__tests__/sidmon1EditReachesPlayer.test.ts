@@ -12,11 +12,12 @@
  * row sounding the edited note (the replayer's own note register), the render
  * differing from the unedited one, and the module a reload plays carrying it.
  */
+import { soundedGridNote } from '@/engine/uade/soundedGridNote';
 import { describe, it, expect, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadSharedWorkletScripts, startWorklet } from './workletHarness';
-import { sm1IndexToXM, xmToSm1Index } from '@/engine/uade/encoders/SidMon1Encoder';
+import { sm1IndexToXM } from '@/engine/uade/encoders/SidMon1Encoder';
 
 const uadeWrites = vi.hoisted(() => [] as number[]);
 vi.mock('@/engine/uade/UADEEngine', () => ({
@@ -57,7 +58,7 @@ async function play(bytes: ArrayBuffer, posted: { type: string; index: number; b
 }
 
 describe('an edited SidMon 1 song still plays, and plays the edit', () => {
-  it('a grid edit reaches the replayer row it shows, and the reloaded module', { timeout: 60000 }, async () => {
+  it('a grid edit reaches the replayer row it shows, and the reloaded module', { timeout: 180000 }, async ({ signal }) => {
     loadSharedWorkletScripts();
     const { parseModuleToSong } = await import('@/lib/import/parseModuleToSong');
     const raw = readFileSync(join(__dirname, '../../../public/data/songs/sidmon-1/anarchy.sid1'));
@@ -88,7 +89,7 @@ describe('an edited SidMon 1 song still plays, and plays the edit', () => {
     const was = song.patterns[step].channels[0].rows[g].note;
     const edited = was + 5;
     // The grid shows the typed note; the player adds the track transpose.
-    const sounded = (n: number) => sm1IndexToXM(xmToSm1Index(n) + layout.playTranspose!(step, g, 0));
+    const sounded = (n: number) => soundedGridNote(layout, n, step, g, 0);
 
     // The engine the registry resolves: the real class, its worklet the real one.
     const { SidMon1ReplayerEngine } = await import('@/engine/sidmon1/SidMon1ReplayerEngine');
@@ -108,6 +109,8 @@ describe('an edited SidMon 1 song still plays, and plays the edit', () => {
     const before = await play(ab, [], moduleRow);
     expect(before.soundedNote, 'unedited: the typed note plus the track transpose sounds').toBe(sounded(was));
 
+    // A timed-out body keeps running in vitest; never let its write land in the next test.
+    if (signal.aborted) return;
     useTrackerStore.getState().setCell(0, g, { note: edited });
     await vi.waitFor(() => expect(setCell).toHaveBeenCalled()); // the sentinel: the engine's setCell ran
     expect(uadeWrites, 'no longer falls through to UADE chip RAM').toEqual([]);

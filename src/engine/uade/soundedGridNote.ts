@@ -4,6 +4,8 @@
  * Delta Music 1 (their period tables are not one semitone per index), so those go through the index and back.
  * Delta Music 1 names note bytes 1..24 C-0 (they play below it), so its index comes from the stored cell's exact
  * byte (`period` carrier, from layout.decodeCell) when given, and its result is a pitch (1 = C-0, linear below it).
+ * Future Composer's period table is not linear past index 47 (113 padding, then a low octave), so its typed byte
+ * (grid note - 13) + transpose goes through the table too.
  * MED keeps its own helper (medSoundedNote.ts): its sounded note also folds octaves per instrument.
  */
 import type { TrackerCell } from '@/types';
@@ -11,6 +13,7 @@ import type { UADEPatternLayout, UADEVariablePatternLayout } from './UADEPattern
 import { sm1IndexToXM, xmToSm1Index } from './encoders/SidMon1Encoder';
 import { DM1_PERIODS, dm1IndexToNote, noteToDM1Index } from '@/lib/import/formats/DeltaMusic1Notes';
 import { periodToPitch } from '@/lib/amiga/periodNotes';
+import { fcPeriodIdxToXM } from '@/lib/import/formats/FCNotes';
 
 export function soundedGridNote(
   layout: UADEPatternLayout | UADEVariablePatternLayout | undefined,
@@ -24,6 +27,11 @@ export function soundedGridNote(
     const byte = stored?.period && dm1IndexToNote(stored.period) === note ? stored.period : noteToDM1Index(note);
     const idx = (byte + t) & 0xff;
     return idx === 0 ? 0 : periodToPitch(DM1_PERIODS[Math.min(idx, DM1_PERIODS.length - 1)]);
+  }
+  if (layout?.formatId === 'futureComposer') {
+    // A grid note with no typed byte already holds the sounded pitch (noteOffset null there).
+    if ('noteOffset' in layout && layout.noteOffset?.(pattern, row, channel) === null) return note;
+    return fcPeriodIdxToXM(note - 13 + t);
   }
   if (t === 0) return note;
   if (layout?.formatId === 'sidmon1') return sm1IndexToXM(xmToSm1Index(note) + t);

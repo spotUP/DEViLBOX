@@ -21,6 +21,7 @@
  * soundMonStepIndex). Synth voices restart
  * their waveform on every tick, so both sides collapse consecutive repeats.
  */
+import { soundedGridNote } from '@/engine/uade/soundedGridNote';
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 import { join } from 'path';
@@ -47,7 +48,7 @@ function channelPitches(song: TrackerSong, ch: number, count: number): number[] 
   for (const p of song.songPositions) {
     song.patterns[p].channels[ch].rows.forEach((cell, row) => {
       if (out.length === count || cell.note <= 0 || cell.note >= 97) return;
-      const sounded = bpNoteToNote(noteToBpNote(cell.note) + layout.playTranspose!(p, row, ch));
+      const sounded = soundedGridNote(layout, cell.note, p, row, ch);
       if (sounded !== out[out.length - 1]) out.push(sounded);
     });
     if (out.length === count) return out;

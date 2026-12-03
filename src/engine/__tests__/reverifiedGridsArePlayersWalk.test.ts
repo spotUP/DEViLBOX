@@ -44,6 +44,9 @@ const FORMATS: Fmt[] = [
   { name: 'Delta Music 1', paths: ['delta-music/triplex1.dm', 'delta-music/crusaders1.dm'], parse: async () => { const m = await import('@/lib/import/formats/DeltaMusic1Parser'); return (b, n) => m.parseDeltaMusic1File(ab(b), n); } },
   { name: 'Digital Sound Studio', paths: ['digital-sound-studio/zrimay.dss', 'digital-sound-studio/doxtro3.dss'], parse: async () => (await import('@/lib/import/formats/DigitalSoundStudioParser')).parseDigitalSoundStudioFile },
   { name: 'InStereo 1', paths: ['instereo!/fantasi8.is'], parse: async () => (await import('@/lib/import/formats/InStereo1Parser')).parseInStereo1File },
+  { name: 'Future Composer', paths: ['future-composer-1.3/adept.smod', 'future-composer-1.3/commando.smod', 'future-composer-1.4/anthrox.fc', 'future-composer-1.4/starglide1.fc'], parse: async () => { const m = await import('@/lib/import/formats/FCParser'); return (b, n) => m.parseFCFile(ab(b), n); } },
+  { name: 'SoundMon', paths: ['bp-soundmon-2/aquarivs.bp', 'bp-soundmon-2/nicktune1.bp', 'bp-soundmon-3/antidust.bp3', 'bp-soundmon-3/testmod.bp3'], parse: async () => { const m = await import('@/lib/import/formats/SoundMonParser'); return (b, n) => m.parseSoundMonFile(ab(b), n); } },
+  { name: 'SidMon 1', paths: ['sidmon-1/anarchy.sid1', 'sidmon-1/myfunnymazea.sid'], parse: async () => { const m = await import('@/lib/import/formats/SidMon1Parser'); return (b, n) => m.parseSidMon1File(ab(b), n); } },
   { name: 'InStereo 2', paths: ['instereo!-2.0/spaceflight.is20', 'instereo!-2.0/stereo_feeling.is20'], parse: async () => (await import('@/lib/import/formats/InStereo2Parser')).parseInStereo2File },
 ];
 
@@ -76,8 +79,13 @@ const FLOORS: Record<string, number> = { 'Digital Sound Studio': 0.95, 'Sonic Ar
  * score reads only part of the grid): the mean over playing channels of the folded score (repeats folded on both sides).
  * Measured 2026-12-02: DM1 triplex 0.97 (0.66 when bytes 1..24 were read as C-0), crusaders 0.74 (ch2/ch3 arpeggio
  * noise); InStereo 1 fantasi8 0.78; InStereo 2 spaceflight 0.72, stereo_feeling 0.68.
+ * SoundMon aquarivs 1.00, nicktune1 0.86, antidust 0.92, testmod 0.75 (its ch2 plays one pitch: folds to one note, scores 0).
+ * SidMon 1 anarchy 0.81, myfunnymazea 0.97. Future Composer adept 1.00, anthrox 0.58 (0.27 before soundedGridNote read
+ * FC's non-linear period table), commando 0.53, starglide1 0.38: the low voices are ones where Paula's log holds one
+ * pitch (or a drum macro's fixed pitches) while the grid and the parser's own macro simulation both play the melody,
+ * so the reader misses those voices' note changes; not a grid gap.
  */
-const FOLDED_FLOORS: Record<string, number> = { 'Delta Music 1': 0.7, 'InStereo 1': 0.6, 'InStereo 2': 0.6 };
+const FOLDED_FLOORS: Record<string, number> = { 'Delta Music 1': 0.7, 'InStereo 1': 0.6, 'InStereo 2': 0.6, 'SoundMon': 0.7, 'SidMon 1': 0.75, 'Future Composer': 0.35 };
 const mins: Record<string, number> = {};
 
 /**

@@ -7,6 +7,7 @@
  * The grid shows the same run on ch1 (25,13,25,37,25,13,25,37,28,13) and ch3. The edit path (decodeCell /
  * encodeCell) had the sign reversed (+36 / -36) and erased or misnamed every note; it must round-trip the byte.
  */
+import { soundedGridNote } from '@/engine/uade/soundedGridNote';
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { parseInStereo1File } from '@/lib/import/formats/InStereo1Parser';
@@ -28,7 +29,7 @@ describe('InStereo 1 octave', () => {
     for (let ch = 0; ch < 4; ch++) {
       const seq: number[] = [];
       // Sounded pitch = the typed grid note + the position's play-time note transpose.
-      for (const pi of order) song.patterns[pi].channels[ch].rows.forEach((r, row) => { if (r.note > 0 && r.note < 97) seq.push(r.note + (song.uadePatternLayout!.playTranspose?.(pi, row, ch) ?? 0)); });
+      for (const pi of order) song.patterns[pi].channels[ch].rows.forEach((r, row) => { if (r.note > 0 && r.note < 97) seq.push(soundedGridNote(song.uadePatternLayout, r.note, pi, row, ch)); });
       expect(seq.slice(0, 10)).toEqual(GRID_FIRST10[ch]);
     }
     expect(periodToNote(856)).toBe(13);

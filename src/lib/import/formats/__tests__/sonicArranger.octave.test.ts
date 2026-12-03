@@ -4,6 +4,7 @@
  * parsed grid plus each position's play-time note transpose. The first ten Paula pitches per voice below were logged, not derived: saNote 49 = period 856 =
  * C-1 = grid 13, saNote 61 = 428 = C-2 = grid 25. The grid constant (saNote - 36) is therefore correct.
  */
+import { soundedGridNote } from '@/engine/uade/soundedGridNote';
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { parseSonicArrangerFile } from '@/lib/import/formats/SonicArrangerParser';
@@ -25,7 +26,7 @@ describe('Sonic Arranger octave', () => {
     for (let ch = 0; ch < 4; ch++) {
       const seq: number[] = [];
       // Sounded pitch = the typed grid note + the position's play-time note transpose.
-      for (const pi of order) song.patterns[pi].channels[ch].rows.forEach((r, row) => { if (r.note > 0 && r.note < 97) seq.push(r.note + (song.uadePatternLayout!.playTranspose?.(pi, row, ch) ?? 0)); });
+      for (const pi of order) song.patterns[pi].channels[ch].rows.forEach((r, row) => { if (r.note > 0 && r.note < 97) seq.push(soundedGridNote(song.uadePatternLayout, r.note, pi, row, ch)); });
       expect(seq.slice(0, 10)).toEqual(PAULA_FIRST10[ch]);
     }
     expect(periodToNote(856)).toBe(13);

@@ -16,12 +16,13 @@
  *   3. every cell with an instrument starts a new waveform in UADE (an
  *      AUDxLC write) and every note cell is a row UADE sounds.
  */
+import { soundedGridNote } from '@/engine/uade/soundedGridNote';
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadSharedWorkletScripts, startWorklet, songBuffer } from './workletHarness';
 import { parseSidMon1File } from '@/lib/import/formats/SidMon1Parser';
-import { SM1_DISPLAY_SHIFT, sm1IndexToXM, xmToSm1Index } from '@/engine/uade/encoders/SidMon1Encoder';
+import { SM1_DISPLAY_SHIFT } from '@/engine/uade/encoders/SidMon1Encoder';
 import { openUade, PaulaSession } from './gridOracle';
 
 const SECS = 30;
@@ -69,7 +70,7 @@ describe('SidMon 1 grid against UADE (independent oracle)', () => {
     song.patterns.forEach((pat, step) => {
       for (let v = 0; v < 4; v++) pat.channels[v].rows.forEach((cell, row) => {
         // The grid shows the typed note; the player adds the track transpose: compare the sounded pitch.
-        if (layout.getCellFileOffset!(step, row, v) >= 0) cells[v].push({ step, row, cell: cell.note > 0 ? { ...cell, note: sm1IndexToXM(xmToSm1Index(cell.note) + layout.playTranspose!(step, row, v)) } : cell });
+        if (layout.getCellFileOffset!(step, row, v) >= 0) cells[v].push({ step, row, cell: cell.note > 0 ? { ...cell, note: soundedGridNote(layout, cell.note, step, row, v) } : cell });
       });
     });
 

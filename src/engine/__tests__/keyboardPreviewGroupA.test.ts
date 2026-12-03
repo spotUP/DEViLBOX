@@ -10,6 +10,7 @@
  * Compared on what is heard: rising edges (pitch), RMS per 20 ms tick (level
  * and envelope).
  */
+import { soundedGridNote } from '@/engine/uade/soundedGridNote';
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -92,7 +93,7 @@ describe('Future Composer keyboard preview is the instrument as the song plays i
     const out = renderTicks(proc, 6 + f.row * speed + ticks + 2, f.channel === 0 || f.channel === 3 ? 0 : 1);
     const s = fromOnset(out, f.row * speed, ticks);
     // The grid shows the typed note; the player adds the sequence transpose: the key plays the sounded note.
-    const p = await previewRender('fc', 'FC', serializeFCConfig(inst.fc), f.note + 11 + song.uadePatternLayout!.playTranspose!(song.songPositions[0], f.row, f.channel), ticks);
+    const p = await previewRender('fc', 'FC', serializeFCConfig(inst.fc), soundedGridNote(song.uadePatternLayout, f.note, song.songPositions[0], f.row, f.channel) + 11, ticks);
     return { s, p, ticks, f, inst };
   }
   const at = (channel: number, row: number) => (song: TrackerSong) => {
@@ -117,7 +118,7 @@ describe('Future Composer keyboard preview is the instrument as the song plays i
     const song = await parseFCFile(ab(file), 'anthrox.fc');
     const f = at(1, 0)(song);
     const inst = song.instruments.find((i) => i.id === f.instrument) as unknown as { fc: Parameters<typeof serializeFCConfig>[0] };
-    const { proc, send, handle } = await previewVoiceNote('fc', 'FC', serializeFCConfig(inst.fc), f.note + 11 + song.uadePatternLayout!.playTranspose!(song.songPositions[0], f.row, f.channel));
+    const { proc, send, handle } = await previewVoiceNote('fc', 'FC', serializeFCConfig(inst.fc), soundedGridNote(song.uadePatternLayout, f.note, song.songPositions[0], f.row, f.channel) + 11);
     renderTicks(proc, 6);
     await send({ type: 'noteOff', handle });
     expect(Math.max(...renderTicks(proc, 1).map(Math.abs))).toBe(0);

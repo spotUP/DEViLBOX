@@ -14,10 +14,11 @@
  * a row with a note, the playhead is on that row's step and row, and the
  * period the replayer sounds there is that cell's note.
  */
+import { soundedGridNote } from '@/engine/uade/soundedGridNote';
 import { describe, it, expect } from 'vitest';
 import { loadSharedWorkletScripts, startWorklet, songBuffer, stereoOutputs } from './workletHarness';
 import { parseSidMon1File } from '@/lib/import/formats/SidMon1Parser';
-import { SM1_DISPLAY_SHIFT, sm1IndexToXM, xmToSm1Index } from '@/engine/uade/encoders/SidMon1Encoder';
+import { SM1_DISPLAY_SHIFT } from '@/engine/uade/encoders/SidMon1Encoder';
 
 interface Mod {
   _player_get_voice_rows_consumed(v: number): number;
@@ -33,7 +34,7 @@ describe('SidMon1Replayer playhead', () => {
     const cells: { step: number; row: number; note: number; bend: boolean }[][] = [[], [], [], []];
     song.patterns.forEach((pat, step) => {
       for (let v = 0; v < 4; v++) pat.channels[v].rows.forEach((c, row) => {
-        if (layout.getCellFileOffset!(step, row, v) >= 0) cells[v].push({ step, row, note: c.note > 0 ? sm1IndexToXM(xmToSm1Index(c.note) + layout.playTranspose!(step, row, v)) : c.note, bend: c.effTyp === 0x03 }); // typed note + track transpose = sounded
+        if (layout.getCellFileOffset!(step, row, v) >= 0) cells[v].push({ step, row, note: c.note > 0 ? soundedGridNote(layout, c.note, step, row, v) : c.note, bend: c.effTyp === 0x03 }); // typed note + track transpose = sounded
       });
     });
 
