@@ -37,7 +37,7 @@ import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig } from '@/types';
 import type { UADEPatternLayout, UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { markCookseyEncoder } from '@/engine/uade/encoders/MarkCookseyEncoder';
-import { buildMarkCookseyGrid, findMarkCookseyTables, MARK_COOKSEY_ROWS_PER_PATTERN } from './markCookseyGrid';
+import { buildMarkCookseyGrid, findMarkCookseyOldTables, findMarkCookseyTables, MARK_COOKSEY_ROWS_PER_PATTERN } from './markCookseyGrid';
 import { encodeMODCell, decodeMODCell } from '@/engine/uade/encoders/MODEncoder';
 import { createSamplerInstrument } from './AmigaUtils';
 
@@ -418,11 +418,24 @@ export async function parseMarkCookseyFile(
     const R = MARK_COOKSEY_ROWS_PER_PATTERN;
     // The grid names an instrument by its record index + 1 (the replayer's own table), so the samples come from those
     // records: sample long, loop long, then attack and loop lengths in words at +16 / +18 (checked against the Paula writes).
-    const tables = findMarkCookseyTables(buf);
+    const tables = findMarkCookseyTables(buf), oldTables = tables ? null : findMarkCookseyOldTables(buf);
+    const w16 = (o: number) => (buf[o] << 8) | buf[o + 1];
+    const w32 = (o: number) => ((w16(o) << 16) | w16(o + 2)) >>> 0;
+    const top = grid.placements.reduce((m, pl) => Math.max(m, pl.instrument), 0);
+    if (oldTables) {
+      // Old player: the sample table holds longs, each a sample's distance from the table; a sample is a word count, then
+      // the 8-bit data, played once (markcooksey_old.c sample_data). The voice scale is the Paula volume itself.
+      for (let id = 1; id <= top; id++) {
+        const entry = oldTables.samples + 4 * (id - 1);
+        if (entry + 4 > buf.length) continue;
+        const at = oldTables.samples + w32(entry), words = at + 2 <= buf.length ? w16(at) : 0;
+        if (w32(entry) === 0 || words === 0) continue;
+        const pcm = buf.slice(at + 2, Math.min(buf.length, at + 2 + words * 2));
+        const scale = grid.placements.find(pl => pl.instrument === id)?.scale ?? 64;
+        instruments[id - 1] = createSamplerInstrument(id, '', pcm, Math.min(64, scale), 8287, 0, 0);
+      }
+    }
     if (tables) {
-      const w16 = (o: number) => (buf[o] << 8) | buf[o + 1];
-      const w32 = (o: number) => ((w16(o) << 16) | w16(o + 2)) >>> 0;
-      const top = grid.placements.reduce((m, pl) => Math.max(m, pl.instrument), 0);
       for (let id = 1; id <= top; id++) {
         const rec = tables.instrument + 2 * (id - 1) + ((w16(tables.instrument + 2 * (id - 1)) << 16) >> 16);
         if (rec < 0 || rec + 24 > buf.length) continue;
@@ -445,8 +458,8 @@ export async function parseMarkCookseyFile(
         const paula = Math.min(64, (level < 0 ? (gain * scale) >> 8 : ((((level + 1) * scale) & 0xffff) * gain) >> 16) >> 1);
         instruments[id - 1] = createSamplerInstrument(id, '', pcm, scale > 0 ? paula : 64, 8287, loopStart, loopEnd);
       }
-      for (let id = 1; id <= top; id++) instruments[id - 1] ??= { id, name: '', type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 0, pan: 0 } as InstrumentConfig;
     }
+    for (let id = 1; id <= top; id++) instruments[id - 1] ??= { id, name: '', type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 0, pan: 0 } as InstrumentConfig;
     return {
       name: `${moduleName} [Mark Cooksey ${variantLabel}]${subsongCount > 1 ? ` (${subsongCount} subsongs)` : ''}`,
       format: 'MOD' as TrackerFormat,
