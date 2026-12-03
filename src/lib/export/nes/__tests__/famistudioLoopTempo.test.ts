@@ -19,7 +19,7 @@ describe('FamiStudio export: loop pass and mid-song tempo', () => {
     expect(song.fme7).toBeFalsy();
     const kept = song.lossy.map((l) => /loop pass kept on channels 1-(\d+)/.exec(l)?.[1]).find(Boolean);
     expect(kept === undefined || Number(kept) >= 3).toBe(true);
-    expect(song.sizes.streams[0]).toBeGreaterThan(1900); // pulse 1 with its loop pass (1988 bytes; far less without)
+    expect(song.sizes.streams[0]).toBeGreaterThan(1400); // pulse 1 with its loop pass (1663 bytes; 1019 without)
   }, 300_000);
 
   // Byte-Sized Bop: FD68 on order 8 slows the rows by 155/104; ignoring it put every later row on the wrong frame.

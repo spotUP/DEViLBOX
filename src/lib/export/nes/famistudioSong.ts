@@ -1662,7 +1662,11 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             const idx = curInsIdx >= 0 ? curInsIdx : 0;
             const volMac = curIns?.macros.some((x) => x.code === MACRO_VOL && x.length > 0);
             // A running 0Axy changes the channel volume every tick, so it cannot be baked into the envelope: FamiStudio slides it instead.
-            baked = ch !== DPCM_CH && ch !== 2 && !!volMac && (fds && ch === 5 ? !fdsChanOp && furRaw < 32 : furVol < 15) && !slideOps.length;
+            // The floored volume table (famistudio_ca65.s, floor(c * e / 15)) already plays Furnace's linear floor scaling from
+            // channel volume + raw macro, so only the other scalings bake. A baked v caps later louder volume rows at v
+            // (infinity order 6 row 60 pulse 2: G-3 v14 then v15 under macro 13 played 12, Furnace 13).
+            const tableExact = volMax(ch) === 15 && !(fds && ch === 5) && m.compatFlags?.newVolumeScaling !== false && !m.compatFlags?.ceilVolumeScaling;
+            baked = ch !== DPCM_CH && ch !== 2 && !!volMac && !tableExact && (fds && ch === 5 ? !fdsChanOp && furRaw < 32 : furVol < 15) && !slideOps.length;
             if (fds && ch === 5 && !fdsChanOp && !volMac && furRaw < 32 && (furRaw > 28 || furRaw & 1)) lossy.add(FDS_VOL_LOSSY); // channel volume 14 * 2 = 28 is the top below raw 32
             const key0 = idx + (baked ? KEY_BAKE * (1 + (fds && ch === 5 ? furRaw : furVol)) : 0); // FDS: raw 0-32, scaled once in the 32 domain
             // The loop pass gets phase copies like the first pass; it rejoins first-pass bytes only when the loop shifts the song tick phase by a whole frame (else the replay plays first-pass phases).
