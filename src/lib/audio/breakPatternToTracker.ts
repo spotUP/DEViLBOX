@@ -7,7 +7,6 @@
 
 import type { InstrumentConfig } from '../../types/instrument';
 import type { InstrumentChange } from '../../stores/useHistoryStore';
-import type { ChopRegion } from '../../types/tracker';
 import type { BeatSlice } from '../../types/beatSlicer';
 import { useInstrumentStore, useTrackerStore, useCursorStore, useTransportStore } from '../../stores';
 import { createEmptyPattern } from '../../stores/useTrackerStore';
@@ -15,9 +14,10 @@ import { getActiveFormatLimits, checkFormatViolation } from '../formatCompatibil
 import { stringNoteToXM } from '../xmConversions';
 import { analyzeBreak } from './BeatSliceAnalyzer';
 import {
-  generateChopPattern, chopEventsToCells, chopEventLanes, sliceOffsets, SAMPLE_OFFSET_UNIT, CHOP_ROWS_PER_PATTERN,
-  chopPatternFingerprint, findChopRegeneration, type ChopCell, type ChopOptions,
+  generateChopPattern, chopEventLanes, sliceOffsets, SAMPLE_OFFSET_UNIT, CHOP_ROWS_PER_PATTERN,
+  chopPatternFingerprint, findChopRegeneration, type ChopOptions,
 } from './BreakPatternGenerator';
+import { chopLaneCells, type ChopRegionCore } from './chopRegion';
 import { notify } from '@/stores/useNotificationStore';
 
 /** Four bars of 16 rows: the tracker's standard pattern, inside every format's row limit. */
@@ -118,45 +118,44 @@ export async function writeChopPattern(
   const reverse = await sliceInstrumentIds(source, slices, reversedSlices, true, created);
 
   const rowSeconds = speed * 2.5 / Math.round(analysis.bpm);
-  const cellOptions = {
-    bars: options.bars,
-    instrumentIds: slices.map((_, i) => forward.get(i) ?? source.id),
-    reverseInstrumentIds: reverse,
-    baseNote: stringNoteToXM(source.sample?.baseNote || 'C-4') || 49,
-    speed,
-    sampleOffset: useOffset ? {
-      instrument: source.id,
-      offsets,
-      sliceRows: hitSlices.map((s) => (s.endFrame - s.startFrame) / audioBuffer.sampleRate / rowSeconds),
-    } : undefined,
-    stretchSource: {
-      instrument: source.id,
-      starts: hitSlices.map((s) => s.startFrame * ratio),
-      lengths: hitSlices.map((s) => (s.endFrame - s.startFrame) * ratio),
-    },
-  };
-
   const tracker = useTrackerStore.getState();
   const channels = tracker.patterns[0].channels.length;
   const channel = Math.min(useCursorStore.getState().cursor.channelIndex, channels - 1);
-  // One cell list per channel: the cursor channel, or kick / snare / hats lanes from it.
-  const lanes: { channel: number; cells: ChopCell[] }[] = [];
-  if (options.splitChannels) {
-    const split = chopEventLanes(events, analysis.slices, channels - channel);
-    if (split.folded.length > 0) {
-      notify.warning(`Only ${channels - channel} channel(s) from the cursor: ${split.folded.join(' and ')} stay on channel ${channel + 1}`);
-    }
-    for (let lane = 0; lane < split.laneCount; lane++) {
-      lanes.push({ channel: channel + lane, cells: chopEventsToCells(events.filter((_, i) => split.lanes[i] === lane), cellOptions) });
-    }
-  } else {
-    lanes.push({ channel, cells: chopEventsToCells(events, cellOptions) });
+  // Kick / snare / hats lanes from the cursor channel, or the cursor channel alone.
+  const split = options.splitChannels ? chopEventLanes(events, analysis.slices, channels - channel) : null;
+  if (split && split.folded.length > 0) {
+    notify.warning(`Only ${channels - channel} channel(s) from the cursor: ${split.folded.join(' and ')} stay on channel ${channel + 1}`);
   }
+  const last = findChopRegeneration(tracker.patterns, source.id);
+  // The record holds everything the cells are built from; live chop rebuilds the same cells from it.
+  const region: ChopRegionCore = {
+    generation: Math.max(Date.now(), (last?.generation ?? 0) + 1),
+    channels: Array.from({ length: split?.laneCount ?? 1 }, (_, lane) => channel + lane),
+    options: structuredClone(genOptions),
+    sliceSnapshot: {
+      sourceBars: analysis.bars,
+      slices: analysis.slices.map(({ bar, step, hitClass, amp }) => ({ bar, step, hitClass, amp })),
+    },
+    sourceInstrumentId: source.id,
+    instrumentIds: slices.map((_, i) => forward.get(i) ?? source.id),
+    reverseInstrumentIds: [...reverse],
+    sampleOffset: useOffset ? {
+      offsets: [...offsets],
+      sliceRows: hitSlices.map((s) => (s.endFrame - s.startFrame) / audioBuffer.sampleRate / rowSeconds),
+    } : undefined,
+    stretchSource: {
+      starts: hitSlices.map((s) => s.startFrame * ratio),
+      lengths: hitSlices.map((s) => (s.endFrame - s.startFrame) * ratio),
+    },
+    baseNote: stringNoteToXM(source.sample?.baseNote || 'C-4') || 49,
+    speed,
+    lockedRows: [...(options.locked ?? [])],
+  };
+  const lanes = chopLaneCells(region, events).map((cells, lane) => ({ channel: region.channels[lane], cells }));
 
   // Ask the format-limit questions first, so patterns, order and cells are one undo step.
   const first = tracker.patterns.length;
   const count = Math.ceil(options.bars * 16 / ROWS_PER_PATTERN);
-  const last = findChopRegeneration(tracker.patterns, source.id);
   const replace = last?.replaceable && last.indices.length === count ? last.indices : null;
   const appendedReason = !last || replace ? undefined
     : last.replaceable ? 'the bar count changed' : 'the last generated patterns were edited by hand';
@@ -176,25 +175,6 @@ export async function writeChopPattern(
     return config ? [{ id, before: null, after: structuredClone(config) }] : [];
   });
   const targets = replace ?? Array.from({ length: count }, (_, n) => first + n);
-  const generation = Math.max(Date.now(), (last?.generation ?? 0) + 1);
-  const region: Omit<ChopRegion, 'index' | 'firstBar' | 'fingerprint'> = {
-    generation,
-    channels: lanes.map((lane) => lane.channel),
-    options: structuredClone(options),
-    sliceSnapshot: {
-      sourceBars: analysis.bars,
-      slices: analysis.slices.map(({ bar, step, hitClass, amp }) => ({ bar, step, hitClass, amp })),
-    },
-    sourceInstrumentId: source.id,
-    instrumentIds: cellOptions.instrumentIds,
-    reverseInstrumentIds: [...reverse],
-    sampleOffset: cellOptions.sampleOffset && {
-      offsets: [...cellOptions.sampleOffset.offsets], sliceRows: [...cellOptions.sampleOffset.sliceRows],
-    },
-    baseNote: cellOptions.baseNote,
-    speed,
-    lockedRows: [...(options.locked ?? [])],
-  };
   tracker.multiPatternEdit(replace ? 'Regenerate chopped break' : 'Generate chopped break', (song) => {
     targets.forEach((index) => {
       const old = song.patterns[index];

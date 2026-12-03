@@ -127,8 +127,11 @@ function hit(slice: number, step: number, level = 0.94): Hit {
   return { slice, reverse: false, pitch: 0, velocity: Math.min(1, level * stepAccent(step)), retrig: false, delay: 0 };
 }
 
+/** The slice fields the generator reads; a stored chop region keeps exactly these. */
+export type ChopSlice = Pick<AnnotatedBeatSlice, 'bar' | 'step' | 'hitClass' | 'amp'>;
+
 export function generateChopPattern(
-  slices: readonly AnnotatedBeatSlice[], sourceBars: number, options: ChopOptions,
+  slices: readonly ChopSlice[], sourceBars: number, options: ChopOptions,
 ): ChopEvent[] {
   if (slices.length === 0) return [];
   const { style, seed, density, variation } = options;
@@ -493,7 +496,7 @@ const LANE_OF: Record<HitClass, number> = { kick: 0, snare: 1, ghost: 1, hat: 2 
  * free channels the hats fold onto lane 0 first, then the snares. `folded` names what moved.
  */
 export function chopEventLanes(
-  events: readonly ChopEvent[], slices: readonly AnnotatedBeatSlice[], freeChannels: number,
+  events: readonly ChopEvent[], slices: readonly ChopSlice[], freeChannels: number,
 ): { lanes: number[]; laneCount: number; folded: string[] } {
   const laneCount = Math.max(1, Math.min(3, freeChannels));
   const lanes = events.map((e) => {

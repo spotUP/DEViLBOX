@@ -248,7 +248,10 @@ export interface ChopRegion {
   /** Channel per lane: one lane, or kick / snare / hats with Split onto Channels. */
   channels: number[];
   options: ChopOptions;
-  /** Per-bar overrides of the options (live-chop); empty until that lands. */
+  /**
+   * Live-chop overrides of the options, keyed by beat (bar * 4 + beat of the bar; a beat is 4 rows).
+   * A beat with an entry plays the whole generation under the merged options and keeps that beat's rows.
+   */
   barOverrides?: Record<number, Partial<Pick<ChopOptions, 'drift' | 'fillFrequency' | 'seed'>>>;
   sliceSnapshot: { sourceBars: number; slices: { bar: number; step: number; hitClass: SliceHitClass; amp: number }[] };
   sourceInstrumentId: number;
@@ -256,6 +259,8 @@ export interface ChopRegion {
   /** [slice index, reversed instrument id] pairs. */
   reverseInstrumentIds: [number, number][];
   sampleOffset?: { offsets: [number, number][]; sliceRows: number[] };
+  /** Each slice's start and length in source sample frames, for time-stretch hits (9xx on the source). */
+  stretchSource?: { starts: number[]; lengths: number[] };
   baseNote: number;
   speed: number;
   /** Locked events of the Generate lock grid. */
