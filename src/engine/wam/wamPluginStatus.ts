@@ -23,6 +23,14 @@ export function engageWamPluginStatus(node: unknown): boolean {
   // The setter returns early when the value is unchanged: flip the flag
   // (a public field) so the enable path really runs and sets dry to 0.
   n.isEnabled = false;
-  n.status = true;
+  try {
+    n.status = true;
+  } catch {
+    // The WAM Ping Pong Delay wires its enabled graph at setup and its setter
+    // begins by disconnecting a bypass link that only exists after a bypass:
+    // it throws before changing anything. The plugin is already fully on.
+    n.isEnabled = true;
+    return false;
+  }
   return true;
 }
