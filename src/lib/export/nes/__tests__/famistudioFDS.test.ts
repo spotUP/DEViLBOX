@@ -391,3 +391,23 @@ describe('FDS note past B-8 brought back by the instrument arp (The East.fur, Co
     expect(song.lossy.some((l) => l.includes('(clamped)'))).toBe(false);
   });
 });
+
+describe('FDS channel volume at the song loop (The East.fur, loop B04 into order 4)', () => {
+  it('enters the loop target with the $61 channel volume of both passes (start: 16, song end: 32), so it sends $61 16 again', async () => {
+    // Order 4 row 3 sets volume 16. From the song start C is already 16 (order 3), from the song end it is 32 (orders 11-14):
+    // the loop-target bytes must send $61 16 before the first note, not reuse the first pass's bytes without it (ROM frames 5769+).
+    const m = await load('public/data/songs/furnace/nes/The East.fur');
+    const song = furnaceToFamistudio(m, 0, 0x2000);
+    const mu = song.music, base = r16(mu, 1) - (1 + 2 + 2 + 2 + 6 * 2 + 4);
+    const at = song.sizes.header + song.sizes.samples + song.sizes.envelopes + song.sizes.streams.slice(0, 5).reduce((a, b) => a + b, 0);
+    const end = at + song.sizes.streams[5];
+    expect(mu[end - 3]).toBe(0x42); // FDS stream ends on the loop jump
+    let p = r16(mu, end - 2) - base;
+    const seen: number[] = [];
+    while (seen.length < 16 && mu[p] !== 0x40) { // up to the first note (0x40 nn)
+      if (mu[p] === 0x41) { p = r16(mu, p + 2) - base; continue; } // follow a reference (0x41 len lo hi)
+      seen.push(mu[p++]);
+    }
+    expect(seen.some((b, i) => b === 0x61 && seen[i + 1] === 16)).toBe(true);
+  });
+});

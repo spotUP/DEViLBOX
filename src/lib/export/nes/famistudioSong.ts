@@ -1158,7 +1158,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     // the first pass's too (or the song end), the copy is dropped and the loop jumps to the first pass's row X.
     const pass1: Array<{ at: number; sig: string; post: string }> = [];
     type Mark = { at: number; ev: number; efx: number; pl: number; envs: number; ins: number; exp: number; lossy: Map<string, number> };
-    let ri = 0, loopTarget = -1, loopPassAt = 0, p1Vol = -1, retry = false, run: (Mark & { to: number }) | null = null;
+    let ri = 0, loopTarget = -1, loopPassAt = 0, p1Vol = -1, p1FdsC = 32, retry = false, run: (Mark & { to: number }) | null = null;
     const converge = (mk: Mark & { to: number }): void => {
       out.length = mk.at; ev.length = mk.ev; efx.length = mk.efx; pitchLossy.length = mk.pl; empty = 0;
       for (const [k, id] of envKey) if (id >= mk.envs) envKey.delete(k);
@@ -1177,8 +1177,9 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
         flush(); if (pass2 || !withLoop) loopPassAt = out.length; if (!pass2) loopSlide = slideOps.join(); lastIns = -1;
         // The driver enters the loop target from the song start and from the song end. When the volume caches differ
         // there, both passes restart from LAST_VOL_UNKNOWN (the next note or volume column sends 0x70), so they converge.
-        if (!pass2) p1Vol = lastVol;
-        else if (!forceVol && lastVol !== p1Vol) { retry = true; break passes; }
+        // The FDS channel volume ($61, lastFdsC) is a second cache: The East enters order 4 at C 16 from the start, 32 from the end.
+        if (!pass2) { p1Vol = lastVol; p1FdsC = lastFdsC; }
+        else if (!forceVol && (lastVol !== p1Vol || lastFdsC !== p1FdsC)) { retry = true; break passes; }
         if (forceVol) { lastVol = LAST_VOL_UNKNOWN; lastFdsC = -1; }
       }
       for (let r = 0; r < orderLen[o]; r++, ri++) {
