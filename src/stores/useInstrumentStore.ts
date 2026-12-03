@@ -269,6 +269,12 @@ function getUniqueNotesForInstrument(patterns: Array<{ channels: Array<{ rows: A
   return Array.from(notes).sort();
 }
 
+/** A slice source's audio: its stored bytes (a file dropped on the app keeps only these, url ''), else its url. */
+async function sliceSourceBytes(sample: NonNullable<InstrumentConfig['sample']>): Promise<ArrayBuffer> {
+  if (sample.audioBuffer && sample.audioBuffer.byteLength > 0) return sample.audioBuffer;
+  return (await fetch(sample.url)).arrayBuffer();
+}
+
 /**
  * Next instrument ID (1-128): one past the highest used slot, so a new
  * instrument is appended last. Only when 128 is taken does it fall back to
@@ -2312,7 +2318,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
 
     createSlicedInstruments: async (sourceId, slices, namePrefix = 'Slice', reverse = false) => {
       const sourceInstrument = get().instruments.find((inst) => inst.id === sourceId);
-      if (!sourceInstrument?.sample?.url) {
+      if (!sourceInstrument?.sample?.url && !sourceInstrument?.sample?.audioBuffer?.byteLength) {
         console.error('[InstrumentStore] Source instrument has no sample');
         return [];
       }
@@ -2321,9 +2327,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
 
       try {
         const engine = getToneEngine();
-        const response = await fetch(sourceInstrument.sample.url);
-        const arrayBuffer = await response.arrayBuffer();
-        const audioBuffer = await engine.decodeAudioData(arrayBuffer);
+        const audioBuffer = await engine.decodeAudioData(await sliceSourceBytes(sourceInstrument.sample!));
 
         // Allocate IDs for each slice
         const newInstrumentIds: number[] = [];
@@ -2353,7 +2357,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
 
     createDrumKitFromSlices: async (sourceId, slices, namePrefix = 'Kit') => {
       const sourceInstrument = get().instruments.find((inst) => inst.id === sourceId);
-      if (!sourceInstrument?.sample?.url) {
+      if (!sourceInstrument?.sample?.url && !sourceInstrument?.sample?.audioBuffer?.byteLength) {
         console.error('[InstrumentStore] Source instrument has no sample');
         return null;
       }
@@ -2361,9 +2365,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
       const engine = getToneEngine();
 
       try {
-        const response = await fetch(sourceInstrument.sample.url);
-        const arrayBuffer = await response.arrayBuffer();
-        const audioBuffer = await engine.decodeAudioData(arrayBuffer);
+        const audioBuffer = await engine.decodeAudioData(await sliceSourceBytes(sourceInstrument.sample!));
 
         const existingIds = get().instruments.map((i) => i.id);
         const sliceIds: number[] = [];
