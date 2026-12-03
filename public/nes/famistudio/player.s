@@ -18,6 +18,7 @@ FAMISTUDIO_USE_PITCH_TRACK = 1
 FAMISTUDIO_USE_SLIDE_NOTES = 1
 FAMISTUDIO_USE_VOLUME_SLIDES = 1
 FAMISTUDIO_USE_FAMITRACKER_DELAYED_NOTES_OR_CUTS = 1
+FAMISTUDIO_USE_INSTRUMENT_EXTENDED_RANGE = 1 ; opcode $54 nn: instruments 64-255 (and expansion past 32), same 8/16-byte table layout
 FAMISTUDIO_DPCM_OFF              = $c000
 .ifdef VRC6
 FAMISTUDIO_EXP_VRC6              = 1     ; -D VRC6=1: mapper-24 board, 2A03 + 3 VRC6 channels (player-vrc6.nes)

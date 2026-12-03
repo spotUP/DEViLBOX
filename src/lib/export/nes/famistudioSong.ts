@@ -62,7 +62,7 @@ class Lossy {
 export type FamistudioChip = 'vrc6' | 'mmc5' | 's5b' | 'vrc7' | 'n163' | 'fds';
 /** Chips whose FamiStudio song header has the expansion instrument pointer (famistudio_ca65.s FAMISTUDIO_EXP_*: 16-byte records). */
 const EXP_TABLE_CHIPS: ReadonlySet<FamistudioChip> = new Set(['s5b', 'vrc7', 'n163', 'fds']);
-const MAX_EXP_INSTRUMENTS = 32; // famistudio_get_exp_inst_ptr: index x 16, carry gives 32 records
+const MAX_EXP_INSTRUMENTS = 256; // player.s FAMISTUDIO_USE_INSTRUMENT_EXTENDED_RANGE: 16-bit index x 16, one byte of index
 export const AY_SYSTEM = 0x80; // Furnace file system id: AY-3-8910; flags chipType=2 makes it a Sunsoft 5B (ay.cpp setFlags)
 const MACRO_WAVE = 3; // Furnace AY wave macro: psgMode bits 0 tone, 1 noise, 2 envelope (ay.h)
 export const MMC5_SYSTEM = 0x8b; // Furnace file system id: MMC5 (channels 5-6 pulse, 7 PCM after the five 2A03 ones)
@@ -75,7 +75,9 @@ export const NES_SYSTEM = 0x06; // Furnace file system id (FurnaceSongParser.ts:
 const CHANNELS = 5; // square 1, square 2, triangle, noise, DPCM (FamiStudio 2A03 order = Furnace order)
 const DPCM_CH = 4;
 const NOISE_CH = 3;
-const MAX_INSTRUMENTS = 64;
+const MAX_INSTRUMENTS = 256; // player.s FAMISTUDIO_USE_INSTRUMENT_EXTENDED_RANGE: index 64-255 via opcode $54 nn (insOp)
+/** Instrument change bytes: 0x80|(n<<1) holds 0-63; past that the extended-instrument opcode $54 + index byte (famistudio_ca65.s @opcode_extended_instrument). */
+export const insOp = (n: number): number[] => (n < 64 ? [0x80 | (n << 1)] : [0x54, n]);
 const MAX_EMPTY = 64; // 0x81|(n<<1) waits n+1 rows, n <= 63
 /** FamiStudio note N plays NoteTables index N; index 46 = A-4 440 Hz (pulse). Measured with `furnace -vgmout`: the
  *  flat value 45 (convertFurnaceNoteValue) sounds 440 Hz on a 2A03 pulse. Pulse and triangle share one period table
@@ -278,6 +280,11 @@ export function noiseArpPitchTicks(arpMac: FurnaceMacro | undefined, pitchMac: F
  *  Otherwise round (60 Hz virtual tempo: the player fires a tie on the later frame, infinity 200/150 row 1 at 1.5 -> 2). */
 export const rowFrameAt = (t: number, halfDown: boolean): number => (halfDown ? Math.ceil(t - 0.5 - 1e-9) : Math.round(t));
 export const tickAtFrame = (f: number, rate: number, ph = 0): number => Math.ceil((f + 0.5 - ph) * rate + 1e-9) - 1;
+/** A delayed note's start phase at the frame the stream plays it on (row frame + rounded delay): row and delay round apart, so
+ *  the sum can pass 0.5 (turtle_byte 50 Hz, ED01: 554.4 + 1.2 at frame 555 = 0.6). Past 0.5 tickAtFrame gives tick -1 on
+ *  frame 0 and the envelope gets a NaN byte. The stream already starts that note a frame early, so its envelope plays the
+ *  same ticks a frame early: phase - 1. */
+export const notePhase = (ph: number): number => (ph > 0.5 + 1e-10 ? ph - 1 : ph);
 
 /** Per-frame envelope values of a Furnace macro (what macroEnvelope encodes). */
 function macroFrames(macIn: FurnaceMacro, kind: 'vol' | 'arp' | 'duty' | 'pitch', lossy: Lossy, step?: (v: number) => number, rate = 1, version = 245, ph = 0): { vals: number[]; loop: number; release: number; relative: boolean } {
@@ -554,7 +561,7 @@ export function furnaceToFamistudio(mIn: FurnaceModule, subsong = 0, dpcmCap = 0
   // as fit with nothing else dropped: it never moves a song to another area. Then note cuts cost 2 bytes per row, a held 01/02 slide
   // 3 extra bytes per note; when the song is over the cap, drop cuts first, then held slides (the notes then play
   // unslid), then both.
-  // Macro phase copies past the 64-instrument cap: the least-used instruments fall back to one copy.
+  // Macro phase copies past the 256-instrument cap: the least-used instruments fall back to one copy.
   const noPhase = new Set<number>();
   // Per-note arp override at the note's own phase for instruments that lost their phase copies: kept only when the song still fits the first music area.
   let phaseArp = false;
@@ -565,7 +572,7 @@ export function furnaceToFamistudio(mIn: FurnaceModule, subsong = 0, dpcmCap = 0
       const song = convert(m, subsong, dpcmCap, cuts, held, b, loop, noPhase, stat, phaseArp, banked);
       const multi = [...stat.copies].filter(([, c]) => c.size > 1).sort((x, y) => (stat.uses.get(x[0]) ?? 0) - (stat.uses.get(y[0]) ?? 0));
       if (!stat.over || !multi.length) {
-        if (noPhase.size) song.lossy.push(`macro start phase copies dropped for ${noPhase.size} instruments (64-instrument cap)`);
+        if (noPhase.size) song.lossy.push(`macro start phase copies dropped for ${noPhase.size} instruments (256-instrument cap)`);
         return song;
       }
       let excess = [...stat.copies.values()].reduce((n, c) => n + c.size, 0) + [...noPhase].filter((k) => stat.uses.has(k)).length - MAX_INSTRUMENTS;
@@ -904,13 +911,13 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
   // Instruments by first use; envelopes deduplicated by content.
   const insMap = new Map<number, number>();
   const insNo = (i: number): number => {
-    if (!insMap.has(i)) { if (insMap.size >= MAX_INSTRUMENTS) { lossy.add('instruments past 64'); if (stat) stat.over = true; return 0; } insMap.set(i, insMap.size); }
+    if (!insMap.has(i)) { if (insMap.size >= MAX_INSTRUMENTS) { lossy.add('instruments past 256'); if (stat) stat.over = true; return 0; } insMap.set(i, insMap.size); }
     return insMap.get(i)!;
   };
-  // Expansion-table instruments (channels >= 5 on s5b / vrc7 / n163 / fds): own numbering, 16-byte records, 32 at most.
+  // Expansion-table instruments (channels >= 5 on s5b / vrc7 / n163 / fds): own numbering, 16-byte records, 256 at most.
   const expMap = new Map<number, number>();
   const expInsNo = (i: number): number => {
-    if (!expMap.has(i)) { if (expMap.size >= MAX_EXP_INSTRUMENTS) { lossy.add('expansion instruments past 32 dropped'); if (stat) stat.over = true; return 0; } expMap.set(i, expMap.size); }
+    if (!expMap.has(i)) { if (expMap.size >= MAX_EXP_INSTRUMENTS) { lossy.add('expansion instruments past 256 dropped'); if (stat) stat.over = true; return 0; } expMap.set(i, expMap.size); }
     return expMap.get(i)!;
   };
   // Off 60 Hz a note's first tick spans one or two frames by where the note starts between frames (oby1 at 50 Hz:
@@ -922,6 +929,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
   const MACROS = [[MACRO_VOL, 'vol'], [MACRO_ARP, 'arp'], [MACRO_DUTY, 'duty'], [MACRO_PITCH, 'pitch']] as const;
   const phaseKey = (key: number, fi: number, ph: number): number => {
     if (macroRate === 1) return key;
+    ph = notePhase(ph);
     if (stat) stat.uses.set(key, (stat.uses.get(key) ?? 0) + 1);
     if (noPhase.has(key)) return key;
     const phi = Math.round(ph * 1000);
@@ -1376,11 +1384,11 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             const outside = !!arpMac && ch !== NOISE_CH && arpMac.data.slice(0, arpMac.length).some((v) => inTable(v) !== target(v) - nv);
             if (outside && arpMac.data.slice(0, arpMac.length).some((v) => n + target(v) - nv > 96)) lossy.add('arp step above B-8 (clamped)');
             // The override restarts at the note's attack, so it is resampled at the note's own sub-frame phase (like insArp below).
-            const arpPh = rowPhase(ri) + delay * perTick - Math.round(delay * perTick);
+            const arpPh = notePhase(rowPhase(ri) + delay * perTick - Math.round(delay * perTick));
             // The instrument's own arp envelope is resampled at phase 0: a note starting off the frame grid (50 Hz song, ph != 0)
             // shows other ticks per frame, so it gets the override too (turtle_byte triangle kick, ph 0.2: hold at frames 1-2, not 2-3).
             // An instrument that kept its start-phase copies (phaseKey) already plays this note's phase; only one dropped to its
-            // phase-0 copy (64-instrument cap) needs the per-note override, which costs stream bytes and splits shared rows.
+            // phase-0 copy (256-instrument cap) needs the per-note override, which costs stream bytes and splits shared rows.
             const phaseDiffers = !!arpMac && ch === 2 && macroRate !== 1 && arpPh !== 0 && withPhaseArp && noPhase.has(curInsIdx >= 0 ? curInsIdx : 0)
               && JSON.stringify(macroFrames(arpMac, 'arp', new Lossy(), inTable, macroRate, m.version, 0))
                 !== JSON.stringify(macroFrames(arpMac, 'arp', new Lossy(), inTable, macroRate, m.version, arpPh));
@@ -1712,7 +1720,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             // The loop pass gets phase copies like the first pass; it rejoins first-pass bytes only when the loop shifts the song tick phase by a whole frame (else the replay plays first-pass phases).
             const key = pass2 ? phaseKey(key0, idx, (seq[ri].t + delay * perTick) - Math.round(seq[ri].t + delay * perTick)) : phaseKey(key0, idx, seq[ri].t + delay * perTick - seq[ri].frame - Math.round(delay * perTick));
             if (baked) { const f = macroFrames(curIns!.macros.find((x) => x.code === MACRO_VOL && x.length > 0)!, 'vol', lossy, fds && ch === 5 ? undefined : volUnits(volMax(ch)), macroRate, m.version, keyPhase(key)); bake = { vol: fds && ch === 5 ? furRaw : furVol, vals: f.vals, held: f.loop >= 0 || f.release >= 0, loop: f.loop, release: f.release, frame: seq[ri].frame }; }
-            if (key !== lastIns) { insOps.push(0x80 | ((expTable && ch >= CHANNELS ? expInsNo(key) : insNo(key)) << 1)); lastIns = key; }
+            if (key !== lastIns) { insOps.push(...insOp(expTable && ch >= CHANNELS ? expInsNo(key) : insNo(key))); lastIns = key; }
             if ((ch < DPCM_CH && ch !== 2) || (mmc5 && ch >= 5)) {
               const dm = curIns?.macros.find((x) => x.code === MACRO_DUTY && x.length > 0);
               if (dutyMac) { // the duty the previous note's macro left in Furnace's channel state

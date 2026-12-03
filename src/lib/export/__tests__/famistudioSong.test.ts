@@ -723,10 +723,10 @@ describe('furnaceToFamistudio', () => {
     const out = furnaceToFamistudio(m).music;
     expect(has(out, env(0.2))).toBe(true);
   });
-  it('keeps the note-phase arp override on triangle instruments past the 64-instrument cap (noPhase copies)', () => {
-    // 50 Hz, speed 6: row r starts at frame 7.2 r, so rows 5k sit on phase 0 and rows 5k+1 on phase 0.2. 70 instruments x 2 phase copies pass the cap.
-    const rate = 50 / 60, N = 70, nv = convertFurnaceNoteValue({ ...empty(), ...A4 });
-    const arps = Array.from({ length: N }, (_, i) => [(i % 10) - 5, Math.floor(i / 10) - 4, 0, -2, -4]);
+  it('keeps the note-phase arp override on triangle instruments past the 256-instrument cap (noPhase copies)', () => {
+    // 50 Hz, speed 6: row r starts at frame 7.2 r, so rows 5k sit on phase 0 and rows 5k+1 on phase 0.2. 140 instruments x 2 phase copies pass the cap.
+    const rate = 50 / 60, N = 140, nv = convertFurnaceNoteValue({ ...empty(), ...A4 });
+    const arps = Array.from({ length: N }, (_, i) => [(i % 10) - 5, (Math.floor(i / 10) % 10) - 4, Math.floor(i / 100), -2, -4]);
     const cells: Record<number, Partial<Cell>> = {};
     for (let i = 0; i < N; i++) { cells[5 * i] = { ...A4, instrument: i }; cells[5 * i + 1] = { ...A4, instrument: i }; }
     const m = nesModule({ 2: cells }, { hz: 50, patLen: 5 * N });
