@@ -167,35 +167,6 @@ function computeOnsetEnvelope(monoData: Float32Array, sampleRate: number, numFra
 }
 
 /**
- * Find nearest zero crossing in audio data
- */
-function findNearestZeroCrossing(
-  audioData: Float32Array,
-  targetFrame: number,
-  searchRadius: number = 256
-): number {
-  const start = Math.max(0, targetFrame - searchRadius);
-  const end = Math.min(audioData.length - 1, targetFrame + searchRadius);
-
-  let bestFrame = targetFrame;
-  let minDistance = searchRadius + 1;
-
-  for (let i = start; i < end; i++) {
-    // Check for zero crossing between samples
-    if ((audioData[i] >= 0 && audioData[i + 1] < 0) ||
-        (audioData[i] < 0 && audioData[i + 1] >= 0)) {
-      const distance = Math.abs(i - targetFrame);
-      if (distance < minDistance) {
-        minDistance = distance;
-        bestFrame = i;
-      }
-    }
-  }
-
-  return bestFrame;
-}
-
-/**
  * Convert mono audio buffer to Float32Array
  */
 function getMonoData(audioBuffer: AudioBuffer): Float32Array {
@@ -216,40 +187,76 @@ function getMonoData(audioBuffer: AudioBuffer): Float32Array {
 }
 
 /**
- * Where the hit in the analysis frame at `start` begins. First the 2.5 ms block with the
- * largest energy rise (the flux peak only says which frame holds the hit). Then walk back
- * from one block before it until the 3 ms before the boundary hold no energy rise: the
- * boundary sits before the attack, never inside it. The walk stops at `notBefore` (the
- * previous boundary) and at most 10 ms back.
+ * The first sample of the hit in the analysis frame at `start` (the flux peak only says which
+ * frame holds the hit). The attack is where the energy rises most in RELATIVE terms: the 2 ms
+ * after a sample over the 10 ms before it. 10 ms spans a full cycle of a 100 Hz drum body, so a
+ * later cycle of the same hit scores near 1 and a soft hit scores as high as a loud one (the
+ * largest absolute rise sat 7 to 20 ms inside bass-heavy hits). Two bands: the signal without
+ * its local mean, and its first difference (a hat over a kick body only rises there). Then back
+ * to where that rise begins, so the boundary sits before the attack, never inside it.
+ * A hit starts at least 10 ms after `notBefore` (the sample after the previous boundary);
+ * with no room for that, or with no new hit in the frame (see below), the result is
+ * `notBefore - 1`, which the caller drops.
  */
 function refineOnset(monoData: Float32Array, start: number, length: number, sampleRate: number, notBefore = 0): number {
-  const block = Math.max(8, Math.round(sampleRate * 0.0025));
-  const energy = (at: number, size = block): number => {
-    let sum = 0;
-    for (let i = Math.max(0, at); i < Math.min(monoData.length, at + size); i++) sum += monoData[i] * monoData[i];
-    return sum / size;
+  const ms = sampleRate / 1000;
+  const post = Math.max(4, Math.round(2 * ms));
+  const pre = Math.max(8, Math.round(10 * ms));
+  const lo = Math.max(0, start, notBefore + pre);
+  const hi = Math.min(monoData.length - 1, start + length);
+  if (hi <= lo) return notBefore - 1;
+
+  const from = Math.max(0, lo - 3 * pre);
+  const count = Math.min(monoData.length, hi + post) - from;
+  // The sums reach 10 ms past the frame: the new-hit check below reads 5 ms after the attack.
+  const reach = Math.min(monoData.length, hi + pre) - from;
+  let mean = 0;
+  for (let i = 0; i < count; i++) mean += monoData[from + i];
+  mean /= count;
+  const band = (k: number, i: number): number => (k === 0 ? monoData[i] - mean : i > 0 ? monoData[i] - monoData[i - 1] : 0);
+  // Running energy sums per band, so every window mean below costs two reads.
+  const sums = [new Float64Array(reach + 1), new Float64Array(reach + 1)];
+  for (let k = 0; k < 2; k++) for (let i = 0; i < reach; i++) sums[k][i + 1] = sums[k][i] + band(k, from + i) ** 2;
+  const energy = (k: number, a: number, b: number): number => {
+    const x = Math.max(0, a - from), y = Math.min(reach, b - from);
+    return y > x ? (sums[k][y] - sums[k][x]) / (y - x) : 0;
   };
-  let best = start;
-  let bestRise = -Infinity;
-  let previous = energy(start - block);
-  for (let at = start; at < start + length; at += block) {
-    const current = energy(at);
-    if (current - previous > bestRise) { bestRise = current - previous; best = at; }
-    previous = current;
+  // 30 dB under the frame's own level counts as silence: noise after a gap is no attack.
+  const floor = [sums[0][count] / count * 1e-3 + 1e-12, sums[1][count] / count * 1e-3 + 1e-12];
+
+  let best = lo, bestBand = 0, bestRise = -Infinity;
+  for (let at = lo; at <= hi; at++) {
+    for (let k = 0; k < 2; k++) {
+      const rise = (energy(k, at, at + post) + floor[k]) / (energy(k, at - pre, at) + floor[k]);
+      if (rise > bestRise) { bestRise = rise; best = at; bestBand = k; }
+    }
   }
-  // Start one block before the rise (where the hit was placed before), then walk back while
-  // any 1 ms of the last 3 ms before the boundary sits over 2x the mean of the 10 ms before
-  // them: that rise is the attack, so the slice before must not keep it.
-  const ms = Math.max(4, Math.round(sampleRate * 0.001));
-  const step = Math.max(2, Math.round(sampleRate * 0.00025));
-  const limit = Math.max(notBefore, 0, best - block - 10 * ms);
+
+  // A soft or slow attack peaks a few ms after it starts. Walk back while any 1 ms of the last
+  // 3 ms before the boundary sits over 2x the mean of the 10 ms before them: that rise is the
+  // start of this hit, so the slice before must not keep it. At most 10 ms back.
+  const block = Math.max(2, Math.round(ms));
+  const step = Math.max(1, Math.round(ms / 4));
   const rising = (at: number): boolean => {
-    const floor = energy(at - 13 * ms, 10 * ms);
-    for (let b = 1; b <= 3; b++) if (energy(at - b * ms, ms) > floor * 2 + 1e-9) return true;
+    const quiet = energy(bestBand, at - 13 * block, at - 3 * block) * 2 + floor[bestBand];
+    for (let b = 1; b <= 3; b++) if (energy(bestBand, at - b * block, at - (b - 1) * block) > quiet) return true;
     return false;
   };
-  let at = Math.max(limit, best - block);
+  const limit = Math.max(notBefore, from + 13 * block, best - pre);
+  let at = best;
   while (at - step >= limit && rising(at)) at -= step;
+
+  // One hit, one slice: a new hit raises the level for more than a moment. In neither band does
+  // the median 1 ms of the 5 ms from `best` reach 2x the 20 ms before `at`: no new hit, only a
+  // click or a step inside the sounding body (a sampler ROM splice cut an Amen kick in two at
+  // 70 ms). A median ignores up to two loud blocks, so a one-sample click cannot pass, while a
+  // ghost note's body holds for longer than 3 ms and does.
+  const quietBefore = (k: number): number => energy(k, at - 2 * pre, at) * 2 + floor[k];
+  const bodyAfter = (k: number): number => {
+    const blocks = [0, 1, 2, 3, 4].map((b) => energy(k, best + b * block, best + (b + 1) * block));
+    return blocks.sort((p, q) => p - q)[2];
+  };
+  if (bodyAfter(0) <= quietBefore(0) && bodyAfter(1) <= quietBefore(1)) return notBefore - 1;
   return at;
 }
 
@@ -399,13 +406,13 @@ export function generateGridSlices(
     let startFrame = currentFrame;
     let endFrame = Math.min(currentFrame + effectiveFramesPerSlice, totalFrames);
 
-    // Snap to zero crossings if enabled
+    // Snap to a zero crossing at most 1 ms back, never forward: a forward snap can land in a hit
     if (config.snapToZeroCrossing) {
       if (currentFrame > 0) {
-        startFrame = findNearestZeroCrossing(monoData, startFrame);
+        startFrame = zeroCrossingAtOrBefore(monoData, startFrame, Math.round(sampleRate * 0.001));
       }
       if (endFrame < totalFrames) {
-        endFrame = findNearestZeroCrossing(monoData, endFrame);
+        endFrame = zeroCrossingAtOrBefore(monoData, endFrame, Math.round(sampleRate * 0.001));
       }
     }
 
@@ -441,7 +448,7 @@ export function addManualSlice(
   // Snap to zero crossing if enabled
   let sliceFrame = framePosition;
   if (config.snapToZeroCrossing) {
-    sliceFrame = findNearestZeroCrossing(monoData, framePosition);
+    sliceFrame = zeroCrossingAtOrBefore(monoData, framePosition, Math.round(sampleRate * 0.001));
   }
 
   // Find which existing slice this position falls within
