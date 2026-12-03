@@ -501,13 +501,17 @@ export async function parsePumaTrackerFile(
           effTyp: 0, eff: 0, effTyp2: 0, eff2: 0,
         };
 
-        // Speed effect on row 0 of channel 0 only
-        if (ch === 0 && row === 0 && order.speed > 0) {
-          cell.effTyp = 0x0F;
-          cell.eff    = order.speed;
-        }
+        // The order's speed (record byte 12, pumatracker.c) shows as Fxx on channel 0 row 0, in the first effect column
+        // unless the entry's own effect holds it, then in the second (FCParser's rule), so neither value is lost.
+        const withSpeed = (): TrackerCell => {
+          if (ch === 0 && row === 0 && order.speed > 0) {
+            if (cell.effTyp === 0) { cell.effTyp = 0x0F; cell.eff = order.speed; }
+            else { cell.effTyp2 = 0x0F; cell.eff2 = order.speed; }
+          }
+          return cell;
+        };
 
-        if (!rawPatt) return cell;
+        if (!rawPatt) return withSpeed();
 
         const p = rawPatt[row];
 
@@ -534,7 +538,7 @@ export async function parsePumaTrackerFile(
           cell.eff    = Math.min(param, 64);
         }
 
-        return cell;
+        return withSpeed();
       });
 
       return {

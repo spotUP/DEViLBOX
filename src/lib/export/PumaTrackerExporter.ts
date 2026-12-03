@@ -192,7 +192,9 @@ function editRow(stored: readonly [number, number, number], { cell }: PumaEdit):
   const type = (ie >> 5) & 7;
   // The parser's reading: 2 / 3 = porta down / up (param 0 = none), any other non-zero type = volume (Cxx).
   const cur: [number, number] = type === 1 || type >= 4 ? [0x0C, Math.min(param, 64)] : type === 2 && param ? [0x02, param] : type === 3 && param ? [0x01, param] : [0, 0];
-  const et = cell.effTyp ?? 0, ev = cell.eff ?? 0;
+  // Fxx is the order's speed (kept in the order list); the entry's effect is the cell's other column.
+  const second = (cell.effTyp ?? 0) === 0x0F;
+  const et = (second ? cell.effTyp2 : cell.effTyp) ?? 0, ev = (second ? cell.eff2 : cell.eff) ?? 0;
   if (et !== 0x0F && (et !== cur[0] || ev !== cur[1])) {
     const nt = et === 0x0C ? 1 : et === 0x02 ? 2 : et === 0x01 ? 3 : et === 0 ? 0 : -1;
     if (nt >= 0) { ie = (ie & 0x1F) | (nt << 5); param = nt ? ev : 0; }
@@ -300,13 +302,11 @@ export function exportPumaTrackerFile(song: TrackerSong): Uint8Array {
     // "no change, keep the previous order's speed"; PumaTrackerParser.ts:495). So a
     // pattern whose ch0/row0 carries no 0x0F effect must write speed 0, not a default
     // of 6 — defaulting to 6 injected a spurious F06 into every such pattern on reload.
+    // The parser puts the speed in the second effect column when the entry's own effect holds the first.
     let speed = 0;
-    if (pat) {
-      const ch0Row0 = pat.channels[0]?.rows[0];
-      if (ch0Row0 && (ch0Row0.effTyp ?? 0) === 0x0F) {
-        speed = ch0Row0.eff ?? 0;
-      }
-    }
+    const ch0Row0 = pat?.channels[0]?.rows[0];
+    if (ch0Row0?.effTyp === 0x0F) speed = ch0Row0.eff ?? 0;
+    else if (ch0Row0?.effTyp2 === 0x0F) speed = ch0Row0.eff2 ?? 0;
 
     for (let ch = 0; ch < 4; ch++) {
       const channelData = pat?.channels[ch];
@@ -315,9 +315,9 @@ export function exportPumaTrackerFile(song: TrackerSong): Uint8Array {
       for (let row = 0; row < NUM_ROWS; row++) {
         const cell = channelData?.rows[row] ?? { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0 };
 
-        // Skip speed effect when encoding (it goes in order entry)
+        // The speed goes in the order entry; the entry's effect is the other column of the cell.
         const cellForEncode = (ch === 0 && row === 0 && (cell.effTyp ?? 0) === 0x0F)
-          ? { ...cell, effTyp: 0, eff: 0 }
+          ? { ...cell, effTyp: cell.effTyp2 ?? 0, eff: cell.eff2 ?? 0 }
           : cell;
 
         rows.push(encodeCell(cellForEncode));

@@ -23,7 +23,8 @@ function xmEffectToPuma(effTyp: number, eff: number): [number, number] {
 
 function cellToEntry(cell: TrackerCell): PumaRow {
   const noteX2 = pumaGridToNote(cell.note) ?? 0;
-  const [eff, param] = xmEffectToPuma(cell.effTyp, cell.eff);
+  // Fxx is the order's speed; the entry's effect is then in the second column (PumaTrackerParser).
+  const [eff, param] = cell.effTyp === 0x0F ? xmEffectToPuma(cell.effTyp2 ?? 0, cell.eff2 ?? 0) : xmEffectToPuma(cell.effTyp, cell.eff);
   const instrEffect = ((eff & 0x07) << 5) | (cell.instrument & 0x1F);
   return { noteX2, instrEffect, param };
 }

@@ -74,6 +74,35 @@ for (const F of ['st-castle.puma', 'liquid kids - lv1a.puma']) {
       expect(Math.max(...octaves.keys()), 'no note above octave 3').toBeLessThanOrEqual(3);
     });
 
+    it('an effect at channel 0 row 0 and the order speed both survive the grid and both exports', async () => {
+      // Neither real file stores an effect on the entry at channel 0 row 0 of an order that sets a speed, so the effect is
+      // typed into the real song's grid next to the speed (second column) and written by the exporter.
+      const buf = ab(F);
+      const b = new Uint8Array(buf);
+      const { orders } = readTracks(b);
+      const speedOf = (bytes: Uint8Array, o: number) => bytes[80 + o * 14 + 12];
+      const o = Array.from({ length: orders }, (_, i) => i).find((i) => speedOf(b, i) > 0)!;
+      expect(o, 'an order sets a speed').toBeDefined();
+      const song = await parsePumaTrackerFile(buf, F);
+      const p = song.songPositions[o];
+      const cell = song.patterns[p].channels[0].rows[0];
+      expect([cell.effTyp, cell.eff]).toEqual([0x0F, speedOf(b, o)]);
+      setGridBaseline(baselineOf(song.patterns));
+      song.patterns[p].channels[0].rows[0] = { ...cell, effTyp2: 0x0C, eff2: 0x20 };
+      const patched = exportPumaTrackerFile(song);
+      setGridBaseline(null);
+      const back = await parsePumaTrackerFile(patched.buffer.slice(patched.byteOffset, patched.byteOffset + patched.byteLength) as ArrayBuffer, F);
+      const c1 = back.patterns[back.songPositions[o]].channels[0].rows[0];
+      expect([c1.effTyp, c1.eff, c1.effTyp2, c1.eff2], 'grid shows effect and speed').toEqual([0x0C, 0x20, 0x0F, speedOf(b, o)]);
+      // Rebuild export (no loaded layout): every order keeps its speed, the edited order keeps its effect.
+      back.uadeVariableLayout = undefined;
+      const rebuilt = exportPumaTrackerFile(back);
+      for (let i = 0; i < orders; i++) expect(speedOf(rebuilt, i), `order ${i} speed`).toBe(speedOf(b, i));
+      const again = await parsePumaTrackerFile(rebuilt.buffer.slice(rebuilt.byteOffset, rebuilt.byteOffset + rebuilt.byteLength) as ArrayBuffer, F);
+      const c2 = again.patterns[again.songPositions[o]].channels[0].rows[0];
+      expect([c2.effTyp, c2.eff, c2.effTyp2, c2.eff2], 'rebuilt grid shows effect and speed').toEqual([0x0C, 0x20, 0x0F, speedOf(b, o)]);
+    });
+
     it('unedited export is byte-identical; an edit inside an entry cuts the entry there', async () => {
       const buf = ab(F);
       const song = await parsePumaTrackerFile(buf, F);
