@@ -5,7 +5,7 @@
  * the native Furnace dispatch WASM engine. Supports 57+ platforms.
  */
 
-import { withSsgDefaultMacros, placeUserSample, isOpnbChipType, opnbVoiceKindOfChannel } from './opnbVoices';
+import { withSsgDefaultMacros, placeUserSample, placeUserSampleKit, isOpnbChipType, opnbVoiceKindOfChannel } from './opnbVoices';
 import { livePreviewChannel } from './chipChannel';
 import { chipKeyPlatform } from './chipKey';
 import { maxVolumeOfChannel } from './channelVolume';
@@ -298,6 +298,12 @@ export class FurnaceDispatchSynth implements DevilboxSynth {
       for (const key of this.chipKeys()) this.engine.uploadModuleSamplesToPlatform(key, true);
       const amiga = configFurnace.amiga ?? { initSample: -1, useNoteMap: false, useSample: true, useWave: false, waveLen: 32, noteMap: [] };
       source = { ...configFurnace, amiga: { ...amiga, initSample: placed.index, useSample: true } };
+    } else if (configFurnace.userSamples?.length && configFurnace.amiga) {
+      // Note-map drum kit: place every kit sample, point initSample and the note map at module indices.
+      const kit = placeUserSampleKit(this.engine.getModuleSamples(), configFurnace.userSamples, configFurnace.amiga);
+      this.engine.setModuleSamples(kit.list);
+      for (const key of this.chipKeys()) this.engine.uploadModuleSamplesToPlatform(key, true);
+      source = { ...configFurnace, amiga: kit.amiga };
     }
     const enriched = fitFmToChip(this.injectChipRequiredMacros(source), correctChipType);
 

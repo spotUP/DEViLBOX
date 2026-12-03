@@ -5,6 +5,8 @@
  * channel text all say the same thing.
  */
 import type { DivChanDef } from '@constants/systemPresets';
+import type { FurnaceAmigaConfig } from '@typedefs/instrument';
+import { readNoteMapEntry } from '@/lib/furnace/noteMap';
 import {
   chipSpecOf, kindOfInsType, kindOfChipChannel, chipChannelsOfKind,
   type ChipVoiceKind, type ChipVoiceSpec,
@@ -119,4 +121,28 @@ export function placeUserSample(
   if (found >= 0) return { list: base, index: found };
   base.push({ data: user.data, rate: user.rate, depth: 16, loopStart: -1, loopEnd: -1, loopMode: 0, name: user.name });
   return { list: base, index: base.length - 1 };
+}
+
+/**
+ * A note-map drum kit's samples (FurnaceConfig.userSamples) placed into the module list, each
+ * through placeUserSample, and the kit's amiga block with initSample and every note-map `map`
+ * rewritten from kit-local index to module index (-1 stays -1).
+ */
+export function placeUserSampleKit(
+  list: readonly PlacedSample[] | null,
+  samples: readonly { data: Int16Array; rate: number; name: string }[],
+  amiga: FurnaceAmigaConfig,
+): { list: PlacedSample[]; amiga: FurnaceAmigaConfig } {
+  let placed: PlacedSample[] = list ? [...list] : [];
+  const index = samples.map(user => { const r = placeUserSample(placed, user); placed = r.list; return r.index; });
+  const toModule = (i: number) => (i >= 0 && i < index.length ? index[i] : -1);
+  return {
+    list: placed,
+    amiga: {
+      ...amiga,
+      initSample: toModule(amiga.initSample),
+      useSample: true,
+      noteMap: (amiga.noteMap ?? []).map((e, n) => { const r = readNoteMapEntry(e, n); return { freq: r.freq, map: toModule(r.map) }; }),
+    },
+  };
 }

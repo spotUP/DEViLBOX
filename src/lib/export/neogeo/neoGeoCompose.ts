@@ -195,7 +195,7 @@ function lintInstrument(inst: InstrumentConfig, out: string[]): void {
   if (type === INS_ADPCM_B) {
     const ok = macros.length === 0 || (macros.length === 1 && macros[0].code === 1 && macros[0].data.length === 1);
     if (!ok) out.push(`${label}: ADPCM-B takes no macros except a one-step arpeggio`);
-    if (!f.userSample) out.push(`${label}: ADPCM-B instrument has no sample`);
+    if (!f.userSample && !f.userSamples?.length) out.push(`${label}: ADPCM-B instrument has no sample`);
     return;
   }
   out.push(`${label}: instrument type ${type} is not for music (ADPCM-A is reserved for sound effects)`);
@@ -275,10 +275,14 @@ export function adpcmBSampleBytes(song: FurnaceModuleSong): Array<{ name: string
   const out: Array<{ name: string; samples: number; bytes: number }> = [];
   for (const i of song.instruments) {
     const f = i.furnace as FurnaceConfig;
-    if (f.divInsType !== INS_ADPCM_B || !f.userSample || seen.has(f.userSample.data)) continue;
-    seen.add(f.userSample.data);
-    const n = f.userSample.data.length;
-    out.push({ name: f.userSample.name, samples: n, bytes: Math.ceil(Math.ceil(n / 2) / 256) * 256 });
+    if (f.divInsType !== INS_ADPCM_B) continue;
+    // One user sample, or every sample of a note-map drum kit.
+    for (const sample of f.userSample ? [f.userSample] : f.userSamples ?? []) {
+      if (seen.has(sample.data)) continue;
+      seen.add(sample.data);
+      const n = sample.data.length;
+      out.push({ name: sample.name, samples: n, bytes: Math.ceil(Math.ceil(n / 2) / 256) * 256 });
+    }
   }
   return out;
 }

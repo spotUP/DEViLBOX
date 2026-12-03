@@ -1634,11 +1634,13 @@ export function encodeInstrumentAsINS2(inst: FurnaceInstrument, formatVersion: n
     writeUint8((a.useWave ? 4 : 0) | (a.useSample ? 2 : 0) | (a.useNoteMap ? 1 : 0));
     // waveLen
     writeUint8(a.waveLen & 0xFF);
-    // Note map: 120 entries × (freq:int16 + map:int16)
+    // Note map, the inverse of readFeatureSM above: 180 notes from v246, else notes 60-179 with
+    // freq stored 60 lower (noteMap index = row note, C-4 = 108).
     if (a.useNoteMap && a.noteMap) {
-      for (let note = 0; note < 120; note++) {
+      const shift = formatVersion >= 246 ? 0 : 60;
+      for (let note = shift; note < 180; note++) {
         const entry = a.noteMap[note];
-        writeInt16(entry?.freq ?? note);
+        writeInt16((entry?.freq ?? note) - shift);
         writeInt16(entry?.map ?? -1);
       }
     }

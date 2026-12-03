@@ -19,6 +19,7 @@ import type { InstrumentConfig, FurnaceConfig, FurnaceMacro } from '@/types/inst
 import type { FurnaceUserSample, FurnaceOpMacros } from '@/types/instrument/furnace';
 import type { FurnaceModuleSample, Pattern, TrackerCell } from '@/types/tracker';
 import { effectNotationOf, type EffectNotation } from '@/lib/tracker/effectNotation';
+import { FURNACE_NOTE_COUNT, readNoteMapEntry, type NoteMapEntry } from '@/lib/furnace/noteMap';
 import {
   encodeInstrumentAsINS2,
   type FurnaceInstrument,
@@ -471,11 +472,26 @@ interface ModuleSample {
   insType: number;
 }
 
+/** The samples of a note-map drum kit (furnaceDrumKit.ts); its note map indexes this list. Empty for any other voice. */
+function kitSamples(cfg: FurnaceConfig): FurnaceUserSample[] {
+  return !cfg.userSample && cfg.userSamples?.length ? cfg.userSamples : [];
+}
+
+/** Every sample a voice carries itself: its one user sample, or its kit's samples. */
+function ownSamples(cfg: FurnaceConfig): FurnaceUserSample[] {
+  return hasUserSample(cfg) ? [cfg.userSample] : kitSamples(cfg);
+}
+
+/** Index in the user sample list of one of a voice's own samples, -1 when not placed. */
+function userSampleIndex(cfg: FurnaceConfig, sample: FurnaceUserSample, samples: ModuleSample[]): number {
+  const insType = resolveInsType(cfg);
+  return samples.findIndex((s) => s.sample.data === sample.data && s.insType === insType);
+}
+
 /** Index of the module sample an ADPCM voice plays, -1 for a voice without a sample of its own. */
 function moduleSampleIndex(cfg: FurnaceConfig, samples: ModuleSample[]): number {
   if (!hasUserSample(cfg)) return -1;
-  const insType = resolveInsType(cfg);
-  return samples.findIndex((s) => s.sample.data === cfg.userSample.data && s.insType === insType);
+  return userSampleIndex(cfg, cfg.userSample, samples);
 }
 
 /**
@@ -489,7 +505,9 @@ function moduleSampleIndex(cfg: FurnaceConfig, samples: ModuleSample[]): number 
 function collectUserSamples(configs: FurnaceConfig[]): ModuleSample[] {
   const list: ModuleSample[] = [];
   for (const cfg of configs) {
-    if (hasUserSample(cfg) && moduleSampleIndex(cfg, list) < 0) list.push({ sample: cfg.userSample, insType: resolveInsType(cfg) });
+    for (const sample of ownSamples(cfg)) {
+      if (userSampleIndex(cfg, sample, list) < 0) list.push({ sample, insType: resolveInsType(cfg) });
+    }
   }
   return list;
 }
@@ -575,14 +593,32 @@ function operatorMacrosOf(cfg: FurnaceConfig): FurnaceMacro[][] | undefined {
 function fileSampleIndex(cfg: FurnaceConfig, samples: ModuleSample[], moduleSampleCount: number): number {
   const own = moduleSampleIndex(cfg, samples);
   if (own >= 0) return moduleSampleCount + own;
+  const kit = kitSamples(cfg);
+  if (kit.length > 0) return kitFileIndex(cfg, kit, cfg.amiga?.initSample ?? -1, samples, moduleSampleCount);
   const type = resolveInsType(cfg);
   const init = cfg.amiga?.initSample ?? -1;
   return (type === DIV_INS_ADPCMA || type === DIV_INS_ADPCMB) && init >= 0 && init < moduleSampleCount ? init : -1;
 }
 
+/** File sample index of a kit-local sample index (amiga.initSample / noteMap map); -1 stays -1. */
+function kitFileIndex(cfg: FurnaceConfig, kit: FurnaceUserSample[], local: number, samples: ModuleSample[], moduleSampleCount: number): number {
+  if (local < 0 || local >= kit.length) return -1;
+  const i = userSampleIndex(cfg, kit[local], samples);
+  return i >= 0 ? moduleSampleCount + i : -1;
+}
+
+/** A kit's note map with every `map` pointing at the file's samples. */
+function kitFileNoteMap(cfg: FurnaceConfig, kit: FurnaceUserSample[], samples: ModuleSample[], moduleSampleCount: number): NoteMapEntry[] {
+  return Array.from({ length: FURNACE_NOTE_COUNT }, (_, n) => {
+    const e = readNoteMapEntry(cfg.amiga?.noteMap?.[n], n);
+    return { freq: e.freq, map: kitFileIndex(cfg, kit, e.map, samples, moduleSampleCount) };
+  });
+}
+
 function toFileInstrument(name: string, cfg: FurnaceConfig, samples: ModuleSample[], moduleSampleCount: number): FurnaceInstrument {
   const type = resolveInsType(cfg);
   const sampleIndex = fileSampleIndex(cfg, samples, moduleSampleCount);
+  const kit = kitSamples(cfg);
   return {
     name,
     type,
@@ -599,7 +635,10 @@ function toFileInstrument(name: string, cfg: FurnaceConfig, samples: ModuleSampl
     opMacroArrays: operatorMacrosOf(cfg)?.map((a) => a.map(toFileMacro)),
     // The instrument points at its sample by module index, as the live synth does.
     // One sample for every note: a note map would name samples the module does not hold.
-    ...(sampleIndex >= 0
+    // A drum kit keeps its note map, each key's sample moved to its file index.
+    ...(kit.length > 0
+      ? { amiga: { initSample: sampleIndex, useNoteMap: true, useSample: true, useWave: false, waveLen: cfg.amiga?.waveLen ?? 32, noteMap: kitFileNoteMap(cfg, kit, samples, moduleSampleCount) } }
+      : sampleIndex >= 0
       ? { amiga: { initSample: sampleIndex, useNoteMap: false, useSample: true, useWave: false, waveLen: cfg.amiga?.waveLen ?? 32 } }
       : {}),
   };
@@ -607,10 +646,12 @@ function toFileInstrument(name: string, cfg: FurnaceConfig, samples: ModuleSampl
 
 function checkInstrument(inst: InstrumentConfig, cfg: FurnaceConfig, problems: string[], warnings: string[]): void {
   const label = `Instrument ${inst.id} "${inst.name}"`;
-  if (hasUserSample(cfg)) {
-    if (!(cfg.userSample.data instanceof Int16Array) || cfg.userSample.data.length === 0) problems.push(`${label}: the sample has no 16-bit data`);
-    if (!(cfg.userSample.rate > 0)) problems.push(`${label}: the sample has no rate`);
-  }
+  const own = ownSamples(cfg);
+  own.forEach((sample, i) => {
+    const which = own.length > 1 ? `kit sample ${i} "${sample.name}"` : 'the sample';
+    if (!(sample.data instanceof Int16Array) || sample.data.length === 0) problems.push(`${label}: ${which} has no 16-bit data`);
+    if (!(sample.rate > 0)) problems.push(`${label}: ${which} has no rate`);
+  });
   const rawOpMacros = (cfg.opMacroArrays ?? []).some((a) => a.some((m) => m.data.length > 0));
   if (!rawOpMacros && (cfg.opMacros ?? []).some((o) => o?.kvs && o.kvs.data.length > 0)) {
     warnings.push(`${label}: KVS operator macro left out, Furnace has no KVS macro`);

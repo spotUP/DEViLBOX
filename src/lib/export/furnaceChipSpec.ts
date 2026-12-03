@@ -88,7 +88,7 @@ function writableVoice(i: InstrumentConfig): boolean {
   const f = i.furnace;
   if (!f) return false;
   if (f.wavetables && f.wavetables.length > 0) return false;
-  return !f.userSample || i.synthType === 'FurnaceNES';
+  return !(f.userSample || f.userSamples?.length) || i.synthType === 'FurnaceNES';
 }
 
 /** The one writable chip every chip voice of a composed song sits on (hybrid synths beside it allowed), or null. */
