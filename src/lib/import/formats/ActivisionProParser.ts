@@ -21,6 +21,10 @@
  *
  * Reference: NostalgicPlayer ActivisionProWorker.cs (authoritative loader/replayer)
  *
+ * Grid notes (docs/FORMAT_TYPED_NOTE_GRID.md): no native editor is known (in-house composer driver), so the
+ * typed-note rule does not apply; a cell shows periods[note + instrument + global transpose] and an edit
+ * subtracts the same transpose (activisionProGrid.ts cellToAvpEvent).
+ *
  * IMPORTANT: Identification is entirely heuristic (M68k opcode scan). False positives
  * are possible; false negatives on heavily customised players are possible. Return null
  * on any structural inconsistency.

@@ -25,7 +25,8 @@ function corpus(): string[] {
 
 describe('Activision Pro module codec', () => {
   const files = corpus();
-  it('finds the corpus', () => { expect(files.length).toBeGreaterThanOrEqual(2); });
+  // One real song: the old count of 2 was the same file in two folders (formats/ copy removed in 00989aa57f).
+  it('finds the corpus', () => { expect(files.length).toBeGreaterThanOrEqual(1); });
 
   for (const f of files) {
     it(`decode then encode is byte-exact: ${f.slice(ROOT.length + 1)}`, () => {
