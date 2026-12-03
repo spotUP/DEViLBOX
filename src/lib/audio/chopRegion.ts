@@ -147,3 +147,53 @@ export function regenerateChopBars<P extends ChopPattern>(
   });
   return { patterns: out, kept: [...edited].filter(inRange) };
 }
+
+/** How a hit plays its slice: the slice instrument, the slice's reverse instrument, or the source with 9xx = the slice offset. */
+export type ChopHitMode = 'instrument' | 'reverse' | 'offset';
+
+const EFFECT_SAMPLE_OFFSET = 0x09;
+
+/**
+ * The slice a cell plays under this record, or null when the cell is no slice hit (empty, note-off, another
+ * instrument, a 9xx that is no slice start such as a time-stretch grain). Two slices with the same 9xx value
+ * decode to the lower slice.
+ */
+export function chopCellSlice(region: ChopRegionCore, cell: TrackerCell): { slice: number; mode: ChopHitMode } | null {
+  if (cell.note < 1 || cell.note > 96) return null;
+  const forward = region.instrumentIds.indexOf(cell.instrument);
+  if (forward >= 0) return { slice: forward, mode: 'instrument' };
+  const reverse = region.reverseInstrumentIds.find(([, id]) => id === cell.instrument);
+  if (reverse) return { slice: reverse[0], mode: 'reverse' };
+  if (cell.instrument === region.sourceInstrumentId && cell.effTyp === EFFECT_SAMPLE_OFFSET) {
+    const hit = region.sampleOffset?.offsets.find(([, offset]) => offset === cell.eff);
+    if (hit) return { slice: hit[0], mode: 'offset' };
+  }
+  return null;
+}
+
+/**
+ * Step a hit `delta` slices along (wrapping at both ends), in place, keeping how it plays when the new slice
+ * can: a reverse hit takes the new slice's reverse instrument, a 9xx hit the new slice's offset. Otherwise it
+ * plays the new slice instrument, and a 9xx hit's retrigger or delay moves back to the first effect column.
+ * Note, volume and other effects stay. Returns false (cell untouched) when the cell is no slice hit.
+ */
+export function stepChopSlice(region: ChopRegionCore, cell: TrackerCell, delta: number): boolean {
+  const hit = chopCellSlice(region, cell);
+  const count = region.instrumentIds.length;
+  if (!hit || count < 2) return false;
+  const slice = (((hit.slice + delta) % count) + count) % count;
+  const reversed = new Map(region.reverseInstrumentIds).get(slice);
+  const offset = new Map(region.sampleOffset?.offsets).get(slice);
+  if (hit.mode === 'reverse' && reversed !== undefined) cell.instrument = reversed;
+  else if (hit.mode === 'offset' && offset !== undefined) cell.eff = offset;
+  else {
+    cell.instrument = region.instrumentIds[slice];
+    if (hit.mode === 'offset') {
+      cell.effTyp = cell.effTyp2 ?? 0;
+      cell.eff = cell.eff2 ?? 0;
+      cell.effTyp2 = 0;
+      cell.eff2 = 0;
+    }
+  }
+  return true;
+}

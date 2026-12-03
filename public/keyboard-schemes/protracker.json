@@ -130,7 +130,9 @@
       "Alt+8": "recall_effect_macro_8",
       "Shift+8": "store_effect_macro_8",
       "Alt+9": "recall_effect_macro_9",
-      "Shift+9": "store_effect_macro_9"
+      "Shift+9": "store_effect_macro_9",
+      "Ctrl+]": "chop_next_slice",
+      "Ctrl+[": "chop_previous_slice"
     },
     "mac": {
       "Escape": "show_main_screen",
@@ -262,7 +264,9 @@
       "Alt+8": "recall_effect_macro_8",
       "Shift+8": "store_effect_macro_8",
       "Alt+9": "recall_effect_macro_9",
-      "Shift+9": "store_effect_macro_9"
+      "Shift+9": "store_effect_macro_9",
+      "Ctrl+]": "chop_next_slice",
+      "Ctrl+[": "chop_previous_slice"
     }
   },
   "Ctrl+Enter": "preview_note_at_cursor",

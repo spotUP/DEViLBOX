@@ -38,6 +38,7 @@ import {
 } from '@/lib/chordDefinitions';
 import { Layers, SlidersHorizontal } from 'lucide-react';
 import { invertValues, absorbInstrument, pasteOpenMptClipboard, minimizeChannels, maximizeChannels } from '@/engine/keyboard/commands/advanced';
+import { chopNextSlice, chopPreviousSlice, hasChopHit } from '@/engine/keyboard/commands/chop';
 import { useChannelMenuItems, type ChannelMenuHandlers } from './useChannelMenuItems';
 
 interface CellContextMenuProps {
@@ -595,6 +596,20 @@ export const CellContextMenu: React.FC<CellContextMenuProps> = ({
       onClick: onLegato,
     },
     { type: 'divider' },
+    // Chop: per-hit commands, only in a generated chop pattern
+    ...(pattern?.chopRegion ? (() => {
+      const target = { channel: channelIndex, row: rowIndex };
+      const disabled = !hasChopHit(target);
+      return [{
+        id: 'chop',
+        label: 'Chop',
+        icon: <Scissors size={14} />,
+        submenu: [
+          { id: 'chop-next-slice', label: 'Next Slice', shortcut: 'Ctrl+]', disabled, onClick: () => { chopNextSlice(target); onClose(); } },
+          { id: 'chop-previous-slice', label: 'Previous Slice', shortcut: 'Ctrl+[', disabled, onClick: () => { chopPreviousSlice(target); onClose(); } },
+        ],
+      }, { type: 'divider' }] as MenuItemType[];
+    })() : []),
     // ── Insert Chord / Arpeggio helpers ──
     ...(() => {
       const cell = pattern?.channels[channelIndex]?.rows[rowIndex];

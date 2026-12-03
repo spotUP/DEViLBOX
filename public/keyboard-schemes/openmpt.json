@@ -167,7 +167,9 @@
       "Ctrl+=": "zoom_in",
       "Ctrl+-": "zoom_out",
       "Ctrl+0": "fit_to_window",
-      ",": "toggle_mask_at_cursor"
+      ",": "toggle_mask_at_cursor",
+      "Ctrl+]": "chop_next_slice",
+      "Ctrl+[": "chop_previous_slice"
     },
     "mac": {
       "Cmd+N": "new_file",
@@ -331,7 +333,9 @@
       "Cmd+-": "zoom_out",
       "Cmd+0": "fit_to_window",
       "Ctrl+1": "reset_zoom",
-      ",": "toggle_mask_at_cursor"
+      ",": "toggle_mask_at_cursor",
+      "Ctrl+]": "chop_next_slice",
+      "Ctrl+[": "chop_previous_slice"
     }
   },
   "Ctrl+Enter": "preview_note_at_cursor",
