@@ -378,6 +378,12 @@ export interface FurnaceConfig {
    * at it; the dispatch core converts the 16-bit PCM to the chip's ADPCM.
    */
   userSample?: FurnaceUserSample;
+  /**
+   * The samples of a note-map drum kit (one per key, see furnaceDrumKit.ts). `amiga.noteMap[n].map`
+   * and `amiga.initSample` index THIS list; the synth and the exporter must place each sample in the
+   * module sample list and rewrite those indices to module indices before upload / write.
+   */
+  userSamples?: FurnaceUserSample[];
 
   // FM parameters
   algorithm: number;     // 0-7 (operator connection algorithm)

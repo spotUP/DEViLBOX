@@ -174,6 +174,27 @@ export function buildSlicedInstruments(
 }
 
 /**
+ * Cuts slices out of a Furnace voice's 16-bit PCM, like sliceWav: slice frames count at `frameRate`
+ * (the slicer's decode) and scale to pcm.rate; zero-crossing snap, end fade, optional reverse.
+ */
+export function furnaceSliceCutter(
+  pcm: FurnaceUserSample, frameRate = pcm.rate, reverse = false,
+): (slice: BeatSlice) => Int16Array {
+  // snapCut and the fade read float sample data; the sign test only needs the shape.
+  const floats = Float32Array.from(pcm.data, (v) => v / 32768);
+  const audio: SliceAudio = { numberOfChannels: 1, sampleRate: pcm.rate, getChannelData: () => floats };
+  const toPcm = pcm.rate / frameRate;
+  return (slice) => {
+    const cut = snapCut(audio, Math.round(slice.startFrame * toPcm), Math.round(slice.endFrame * toPcm));
+    const data = pcm.data.slice(cut.start, cut.end);
+    const fade = Math.min(Math.round(pcm.rate * CUT_FADE_S), Math.floor(data.length / 2));
+    for (let n = 1; n <= fade; n++) data[data.length - n] = Math.round(data[data.length - n] * (n - 1) / fade);
+    if (reverse) data.reverse();
+    return data;
+  };
+}
+
+/**
  * Slice instruments of a Furnace PCM voice: each a copy of the source Furnace instrument (same chip,
  * same divInsType) whose `furnace.userSample` is the slice's 16-bit PCM at the source rate, so the
  * chip plays it and the .fur export writes it as SMP2. Cut like sliceWav (zero-crossing snap, end
@@ -192,18 +213,11 @@ export function buildFurnaceSlicedInstruments(
 ): InstrumentConfig[] {
   const furnace = sourceInstrument.furnace;
   if (!furnace) throw new Error('buildFurnaceSlicedInstruments: the source is not a Furnace instrument');
-  // snapCut and the fade read float sample data; the sign test only needs the shape.
-  const floats = Float32Array.from(pcm.data, (v) => v / 32768);
-  const audio: SliceAudio = { numberOfChannels: 1, sampleRate: pcm.rate, getChannelData: () => floats };
+  const cutSlice = furnaceSliceCutter(pcm, frameRate, reverse);
   return slices.map((slice, i) => {
     const sliceName = slice.label || `${namePrefix} ${i + 1}`;
     const instrumentName = sourceInstrument.name ? `${sourceInstrument.name} - ${sliceName}` : sliceName;
-    const toPcm = pcm.rate / frameRate;
-    const cut = snapCut(audio, Math.round(slice.startFrame * toPcm), Math.round(slice.endFrame * toPcm));
-    const data = pcm.data.slice(cut.start, cut.end);
-    const fade = Math.min(Math.round(pcm.rate * CUT_FADE_S), Math.floor(data.length / 2));
-    for (let n = 1; n <= fade; n++) data[data.length - n] = Math.round(data[data.length - n] * (n - 1) / fade);
-    if (reverse) data.reverse();
+    const data = cutSlice(slice);
     return {
       ...sourceInstrument,
       id: newIds[i],
@@ -220,6 +234,9 @@ export function buildFurnaceSlicedInstruments(
     };
   });
 }
+
+/** MIDI key of a slice kit's first slice; slice i sits on this key + i, up to MIDI 127. */
+export const DRUM_KIT_FIRST_MIDI = 36;
 
 /** Build a DrumKit instrument + its individual slice instruments. */
 export function buildDrumKitFromSlices(
@@ -266,7 +283,7 @@ export function buildDrumKitFromSlices(
       pan: 0,
     } as InstrumentConfig);
 
-    const midiNote = 36 + i;
+    const midiNote = DRUM_KIT_FIRST_MIDI + i;
     if (midiNote <= 127) {
       keymap.push({
         id: `mapping-${sliceIds[i]}`,
