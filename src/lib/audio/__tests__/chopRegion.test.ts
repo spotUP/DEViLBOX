@@ -4,7 +4,10 @@
 import { describe, it, expect } from 'vitest';
 import { SLICES } from './chopFixture';
 import { chopPatternFingerprint, generateChopPattern, type ChopOptions } from '../BreakPatternGenerator';
-import { chopLaneCells, expectedChopCells, handEditedRows, regenerateChopBars, type ChopRegionCore } from '../chopRegion';
+import {
+  chopCellSlice, chopLaneCells, chopLaneSteps, expectedChopCells, handEditedRows, keptChopRows, regenerateChopBars, rotateChopRange,
+  shuffleChopRange, toggleLockedHit, type ChopRegionCore,
+} from '../chopRegion';
 import type { Pattern, TrackerCell } from '../../../types/tracker';
 
 type ChopPattern = Pick<Pattern, 'channels' | 'chopRegion'>;
@@ -116,5 +119,77 @@ describe('regenerateChopBars', () => {
     expect(handEditedRows(out)).toEqual([40]);
     // The fingerprint stays "as generated", so the panel still sees the hand edit.
     expect(out[0].chopRegion!.fingerprint).not.toBe(chopPatternFingerprint(out[0]));
+  });
+});
+
+describe('live chop L5: locks, slice lane, rotate, shuffle', () => {
+  const lock = (patterns: ChopPattern[], rows: number[]) => patterns.forEach((p) => { p.chopRegion!.lockedHits = rows; });
+  const hitRows = (patterns: ChopPattern[], from: number, to: number) =>
+    chopLaneSteps(patterns, from, to, 0).filter((s) => s.slice !== null).map((s) => s.row);
+
+  it('toggleLockedHit adds and removes, sorted', () => {
+    expect(toggleLockedHit(undefined, 5)).toEqual([5]);
+    expect(toggleLockedHit([9, 5], 2)).toEqual([2, 5, 9]);
+    expect(toggleLockedHit([2, 5], 5)).toEqual([2]);
+  });
+
+  it('a locked row is kept by a regenerate exactly like a hand edit: one kept-rows list', () => {
+    const patterns = written(BASE);
+    patterns[0].channels[0].rows[40] = { ...patterns[0].channels[0].rows[40], note: 61, instrument: 103, volume: 0x40 };
+    const locked = hitRows(patterns, 32, 64).find((r) => r !== 40)!;
+    lock(patterns, [locked]);
+    expect(keptChopRows(patterns)).toEqual([40, locked].sort((a, b) => a - b));
+    const { patterns: out, kept } = regenerateChopBars(patterns, 32, 64, { seed: 4242, drift: 0.9 });
+    expect(kept).toEqual([40, locked].sort((a, b) => a - b));
+    expect(out[0].channels[0].rows[locked]).toEqual(patterns[0].channels[0].rows[locked]);
+    expect(out[1].chopRegion!.lockedHits).toEqual([locked]);
+  });
+
+  it('the slice lane lists one step per row with the hit slice and lock, across patterns', () => {
+    const patterns = written(BASE);
+    lock(patterns, [64]);
+    const steps = chopLaneSteps(patterns, 60, 68, 0);
+    expect(steps.map((s) => s.row)).toEqual([60, 61, 62, 63, 64, 65, 66, 67]);
+    const cell = patterns[1].channels[0].rows[0];
+    expect(steps[4]).toEqual({ row: 64, slice: chopCellSlice(patterns[1].chopRegion!, cell)?.slice ?? null, locked: true });
+    expect(steps.filter((s) => s.locked).length).toBe(1);
+  });
+
+  it('rotate moves free rows one step and wraps; kept rows stay; back again restores', () => {
+    const patterns = written(BASE);
+    const before = structuredClone(patterns);
+    lock(patterns, [18]);
+    rotateChopRange(patterns, 16, 32, 1);
+    const rows = patterns[0].channels[0].rows;
+    const old = before[0].channels[0].rows;
+    expect(rows[18]).toEqual(old[18]);
+    expect(rows[17]).toEqual(old[16]);
+    expect(rows[19]).toEqual(old[17]); // skips the locked row
+    expect(rows[16]).toEqual(old[31]);
+    expect(rows[15]).toEqual(old[15]);
+    expect(patterns[0].channels[3].rows[5]).toEqual(before[0].channels[3].rows[5]);
+    expect(keptChopRows(patterns)).toEqual([18]);
+    rotateChopRange(patterns, 16, 32, 1);
+    expect(patterns[0].channels[0].rows[17]).toEqual(old[31]);
+    rotateChopRange(patterns, 16, 32, -1);
+    rotateChopRange(patterns, 16, 32, -1);
+    expect(strip(patterns)).toEqual(strip(before));
+  });
+
+  it('shuffle is seeded, keeps the rhythm and the locked hit, and only moves hits', () => {
+    const patterns = written(BASE);
+    const rhythm = hitRows(patterns, 0, 64);
+    const locked = rhythm[3];
+    lock(patterns, [locked]);
+    const a = structuredClone(patterns);
+    const b = structuredClone(patterns);
+    shuffleChopRange(a, 0, 64, 42);
+    shuffleChopRange(b, 0, 64, 42);
+    expect(strip(a)).toEqual(strip(b));
+    expect(strip(a)).not.toEqual(strip(patterns));
+    expect(hitRows(a, 0, 64)).toEqual(rhythm);
+    expect(a[0].channels[0].rows[locked]).toEqual(patterns[0].channels[0].rows[locked]);
+    const sorted = (ps: ChopPattern[]) => ps[0].channels[0].rows.map((c) => JSON.stringify(c)).sort();
+    expect(sorted(a)).toEqual(sorted(patterns));
   });
 });

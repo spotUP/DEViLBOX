@@ -8,7 +8,7 @@ vi.mock('@engine/ToneEngine', () => ({
   getToneEngine: () => ({ disposeInstrument: vi.fn(), invalidateInstrument: vi.fn(), ensureInstrumentReady: vi.fn() }),
 }));
 
-import { chopNextSlice, chopPreviousSlice, hasChopHit } from '../chop';
+import { chopNextSlice, chopPreviousSlice, chopToggleRetrigger, chopToggleReverse, hasChopHit } from '../chop';
 import { playRow } from '../playRow';
 import { useTrackerStore } from '@stores/useTrackerStore';
 import { useHistoryStore } from '@stores/useHistoryStore';
@@ -103,5 +103,45 @@ describe('chop per-hit commands', () => {
     expect(at(1, 0).instrument).toBe(11);
     expect(useHistoryStore.getState().undoStack.length).toBe(0);
     expect(playRow).not.toHaveBeenCalled();
+  });
+});
+
+describe('chop Reverse and Retrigger', () => {
+  beforeEach(() => {
+    resetStore(useTrackerStore);
+    useCursorStore.setState({ selection: null });
+  });
+
+  it('Retrigger writes the generator roll E9x and undoes in one step', () => {
+    load();
+    cursorAt(0, 0);
+    expect(chopToggleRetrigger()).toBe(true);
+    expect(at(0, 0)).toMatchObject({ instrument: 12, effTyp: 0x0E, eff: 0x93 });
+    expect(useHistoryStore.getState().undoStack.length).toBe(1);
+    expect(chopToggleRetrigger()).toBe(true);
+    expect(at(0, 0)).toMatchObject({ effTyp: 0, eff: 0 });
+    cursorAt(0, 5);
+    expect(chopToggleRetrigger()).toBe(false);
+  });
+
+  it('Reverse swaps a hit to a known reverse instrument and back, one undo step each', async () => {
+    load();
+    useTrackerStore.getState().multiPatternEdit('fixture', (song) => { song.patterns[0].chopRegion!.reverseInstrumentIds = [[2, 22]]; });
+    useHistoryStore.getState().clearHistory();
+    cursorAt(0, 0);
+    expect(await chopToggleReverse()).toBe(true);
+    expect(at(0, 0).instrument).toBe(22);
+    expect(useHistoryStore.getState().undoStack.length).toBe(1);
+    expect(await chopToggleReverse()).toBe(true);
+    expect(at(0, 0).instrument).toBe(12);
+    useTrackerStore.getState().undoEdit();
+    expect(at(0, 0).instrument).toBe(22);
+  });
+
+  it('Reverse without a source sample to slice leaves the hit forward', async () => {
+    load();
+    cursorAt(0, 2);
+    expect(await chopToggleReverse()).toBe(true);
+    expect(at(0, 2).instrument).toBe(11);
   });
 });

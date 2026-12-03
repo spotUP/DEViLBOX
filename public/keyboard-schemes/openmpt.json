@@ -169,7 +169,9 @@
       "Ctrl+0": "fit_to_window",
       ",": "toggle_mask_at_cursor",
       "Ctrl+]": "chop_next_slice",
-      "Ctrl+[": "chop_previous_slice"
+      "Ctrl+[": "chop_previous_slice",
+      "Ctrl+\\": "chop_toggle_reverse",
+      "Ctrl+'": "chop_toggle_retrigger"
     },
     "mac": {
       "Cmd+N": "new_file",
@@ -335,7 +337,9 @@
       "Ctrl+1": "reset_zoom",
       ",": "toggle_mask_at_cursor",
       "Ctrl+]": "chop_next_slice",
-      "Ctrl+[": "chop_previous_slice"
+      "Ctrl+[": "chop_previous_slice",
+      "Ctrl+\\": "chop_toggle_reverse",
+      "Ctrl+'": "chop_toggle_retrigger"
     }
   },
   "Ctrl+Enter": "preview_note_at_cursor",

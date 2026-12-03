@@ -6,8 +6,9 @@
  */
 
 import type { ChopRegion, Pattern, TrackerCell } from '../../types/tracker';
+import { Lfsr } from '../../engine/uprough/hitPlacement';
 import {
-  generateChopPattern, chopEventsToCells, chopEventLanes, chopPatternFingerprint, CHOP_ROWS_PER_PATTERN,
+  generateChopPattern, chopEventsToCells, chopEventLanes, chopPatternFingerprint, chopRetrigParam, CHOP_ROWS_PER_PATTERN,
   type ChopCell, type ChopCellOptions, type ChopEvent,
 } from './BreakPatternGenerator';
 
@@ -107,9 +108,20 @@ export function handEditedRows(patterns: readonly ChopPattern[], expected?: Chop
 }
 
 /**
+ * Rows every live edit keeps: hand-edited rows plus the rows locked in the slice lane. Rows Rotate or
+ * Shuffle wrote differ from the generator too, but are not hand edits. Sorted, each once.
+ */
+export function keptChopRows(patterns: readonly ChopPattern[], expected?: ChopCell[][]): number[] {
+  const region = patterns.find((p) => p.chopRegion)?.chopRegion;
+  const moved = new Set(region?.movedRows ?? []);
+  const edited = handEditedRows(patterns, expected).filter((row) => !moved.has(row));
+  return [...new Set([...edited, ...(region?.lockedHits ?? [])])].sort((a, b) => a - b);
+}
+
+/**
  * Regenerate rows `fromRow` .. `toRow` (exclusive, generation rows) of one generation with `change`
  * merged into the options, on every lane of the region. The range widens to whole beats. Rows
- * outside it, other channels and hand-edited rows stay byte-equal; `kept` lists the hand-edited
+ * outside it, other channels and kept rows (keptChopRows) stay byte-equal; `kept` lists the kept
  * rows inside the range. The override is stored per beat on every pattern's record, and the
  * fingerprint becomes the pattern as the generator would leave it (so hand edits still show).
  * `patterns` = every pattern of the generation; the result is new copies in the same order.
@@ -120,7 +132,7 @@ export function regenerateChopBars<P extends ChopPattern>(
   const region = patterns.find((p) => p.chopRegion)?.chopRegion;
   if (!region) throw new Error('Not a generated chop pattern');
   const old = expectedChopCells(region);
-  const edited = new Set(handEditedRows(patterns, old));
+  const edited = new Set(keptChopRows(patterns, old));
   const beats = region.options.bars * 16 / CHOP_ROWS_PER_BEAT;
   const firstBeat = Math.max(0, Math.floor(fromRow / CHOP_ROWS_PER_BEAT));
   const endBeat = Math.min(beats, Math.ceil(toRow / CHOP_ROWS_PER_BEAT));
@@ -142,7 +154,8 @@ export function regenerateChopBars<P extends ChopPattern>(
       const cell = fresh[lane][row];
       if (cell && rows[at]) writeCell(rows[at], cell);
     });
-    next.chopRegion = { ...record, barOverrides: structuredClone(barOverrides), fingerprint: chopPatternFingerprint(generated) };
+    const movedRows = record.movedRows?.filter((row) => !inRange(row) || edited.has(row));
+    next.chopRegion = { ...record, barOverrides: structuredClone(barOverrides), movedRows, fingerprint: chopPatternFingerprint(generated) };
     return next;
   });
   return { patterns: out, kept: [...edited].filter(inRange) };
@@ -160,14 +173,15 @@ const EFFECT_SAMPLE_OFFSET = 0x09;
  */
 export function chopCellSlice(region: ChopRegionCore, cell: TrackerCell): { slice: number; mode: ChopHitMode } | null {
   if (cell.note < 1 || cell.note > 96) return null;
+  // First: in 9xx mode the record names the source as the slice instrument of every slice 9xx reaches.
+  if (cell.instrument === region.sourceInstrumentId && region.sampleOffset) {
+    const hit = cell.effTyp === EFFECT_SAMPLE_OFFSET ? region.sampleOffset.offsets.find(([, offset]) => offset === cell.eff) : undefined;
+    return hit ? { slice: hit[0], mode: 'offset' } : null;
+  }
   const forward = region.instrumentIds.indexOf(cell.instrument);
   if (forward >= 0) return { slice: forward, mode: 'instrument' };
   const reverse = region.reverseInstrumentIds.find(([, id]) => id === cell.instrument);
   if (reverse) return { slice: reverse[0], mode: 'reverse' };
-  if (cell.instrument === region.sourceInstrumentId && cell.effTyp === EFFECT_SAMPLE_OFFSET) {
-    const hit = region.sampleOffset?.offsets.find(([, offset]) => offset === cell.eff);
-    if (hit) return { slice: hit[0], mode: 'offset' };
-  }
   return null;
 }
 
@@ -188,12 +202,138 @@ export function stepChopSlice(region: ChopRegionCore, cell: TrackerCell, delta: 
   else if (hit.mode === 'offset' && offset !== undefined) cell.eff = offset;
   else {
     cell.instrument = region.instrumentIds[slice];
-    if (hit.mode === 'offset') {
-      cell.effTyp = cell.effTyp2 ?? 0;
-      cell.eff = cell.eff2 ?? 0;
-      cell.effTyp2 = 0;
-      cell.eff2 = 0;
-    }
+    if (hit.mode === 'offset') column2ToColumn1(cell);
   }
   return true;
+}
+
+/** 9xx leaves column 1: the retrigger or delay that sat beside it in column 2 moves there. */
+function column2ToColumn1(cell: TrackerCell): void {
+  cell.effTyp = cell.effTyp2 ?? 0;
+  cell.eff = cell.eff2 ?? 0;
+  cell.effTyp2 = 0;
+  cell.eff2 = 0;
+}
+
+/**
+ * Turn a hit's reverse on or off, in place. On: the slice's reverse instrument (the record must
+ * know it; create it first), a 9xx hit's column-2 effect moving to column 1. Off: the slice's 9xx
+ * offset on the source when the record has one (column 1's effect moves to column 2), else its slice
+ * instrument. Returns false (cell untouched) for no slice hit, a missing reverse instrument, or a
+ * 9xx return with both effect columns in use.
+ */
+export function toggleChopReverse(region: ChopRegionCore, cell: TrackerCell): boolean {
+  const hit = chopCellSlice(region, cell);
+  if (!hit) return false;
+  if (hit.mode !== 'reverse') {
+    const reversed = new Map(region.reverseInstrumentIds).get(hit.slice);
+    if (reversed === undefined) return false;
+    cell.instrument = reversed;
+    if (hit.mode === 'offset') column2ToColumn1(cell);
+    return true;
+  }
+  // A 9xx record names the source as the instrument of every slice 9xx reaches; any other slice has its own.
+  const own = region.instrumentIds[hit.slice];
+  const offset = new Map(region.sampleOffset?.offsets).get(hit.slice);
+  if (offset === undefined || (own !== undefined && own !== region.sourceInstrumentId)) {
+    if (own === undefined) return false;
+    cell.instrument = own;
+    return true;
+  }
+  if (cell.effTyp !== 0 && (cell.effTyp2 ?? 0) !== 0) return false;
+  if (cell.effTyp !== 0) { cell.effTyp2 = cell.effTyp; cell.eff2 = cell.eff; }
+  Object.assign(cell, { instrument: region.sourceInstrumentId, effTyp: EFFECT_SAMPLE_OFFSET, eff: offset });
+  return true;
+}
+
+const EFFECT_EXTENDED = 0x0E;
+const isRetrig = (effTyp: number | undefined, eff: number | undefined) => effTyp === EFFECT_EXTENDED && ((eff ?? 0) & 0xF0) === 0x90;
+
+/**
+ * Turn a hit's retrigger on or off, in place: the E9x a generated roll plays (chopRetrigParam at the
+ * record's speed), in column 1, or column 2 when column 1 holds 9xx or another non-Exx effect (as the
+ * generator writes it). A delay (EDx) in that column gives way, as in a generated roll. Returns
+ * false (cell untouched) when the cell is no slice hit.
+ */
+export function toggleChopRetrig(region: ChopRegionCore, cell: TrackerCell): boolean {
+  if (!chopCellSlice(region, cell)) return false;
+  if (isRetrig(cell.effTyp, cell.eff)) Object.assign(cell, { effTyp: 0, eff: 0 });
+  else if (isRetrig(cell.effTyp2, cell.eff2)) Object.assign(cell, { effTyp2: 0, eff2: 0 });
+  else if (cell.effTyp === 0 || cell.effTyp === EFFECT_EXTENDED) Object.assign(cell, { effTyp: EFFECT_EXTENDED, eff: chopRetrigParam(region.speed) });
+  else Object.assign(cell, { effTyp2: EFFECT_EXTENDED, eff2: chopRetrigParam(region.speed) });
+  return true;
+}
+
+/** One step of a lane in the slice lane: the hit's slice (null on a row without a hit) and its lock. */
+export interface ChopLaneStep { row: number; slice: number | null; locked: boolean }
+
+/** The steps of lane `lane` for generation rows `fromRow` .. `toRow` (exclusive). */
+export function chopLaneSteps(patterns: readonly ChopPattern[], fromRow: number, toRow: number, lane: number): ChopLaneStep[] {
+  const steps: ChopLaneStep[] = [];
+  for (const pattern of patterns) {
+    const region = pattern.chopRegion;
+    if (!region) continue;
+    const locked = new Set(region.lockedHits ?? []);
+    forEachLaneRow(pattern, region, lane + 1, (row, at, rows, index) => {
+      if (at !== lane || row < fromRow || row >= toRow) return;
+      const cell = rows[index];
+      steps.push({ row, slice: cell ? chopCellSlice(region, cell)?.slice ?? null : null, locked: locked.has(row) });
+    });
+  }
+  return steps.sort((a, b) => a.row - b.row);
+}
+
+/** `locked` with `row` added, or removed when it was there; sorted. */
+export function toggleLockedHit(locked: readonly number[] | undefined, row: number): number[] {
+  const set = new Set(locked ?? []);
+  if (set.has(row)) set.delete(row); else set.add(row);
+  return [...set].sort((a, b) => a - b);
+}
+
+/**
+ * Reorder the free cells of every lane in rows `fromRow` .. `toRow` of one generation, in place
+ * (`patterns` may be immer drafts). Kept rows (keptChopRows) stay. `order(cells)` returns the new
+ * order of the free cells as indices into the list it gets.
+ */
+function reorderChopRange(
+  patterns: readonly ChopPattern[], fromRow: number, toRow: number,
+  pick: (cell: TrackerCell, region: ChopRegion) => boolean, order: (count: number) => number[],
+): void {
+  const region = patterns.find((p) => p.chopRegion)?.chopRegion;
+  if (!region) return;
+  const kept = new Set(keptChopRows(patterns));
+  const moved = new Set(region.movedRows ?? []);
+  region.channels.forEach((_, lane) => {
+    const slots: { row: number; cell: TrackerCell }[] = [];
+    for (const pattern of patterns) {
+      if (!pattern.chopRegion) continue;
+      forEachLaneRow(pattern, pattern.chopRegion, lane + 1, (row, at, rows, index) => {
+        const cell = rows[index];
+        if (at === lane && cell && row >= fromRow && row < toRow && !kept.has(row) && pick(cell, region)) slots.push({ row, cell });
+      });
+    }
+    const before = slots.map(({ cell }) => ({ ...cell }));
+    order(slots.length).forEach((from, to) => { Object.assign(slots[to].cell, before[from]); if (from !== to) moved.add(slots[to].row); });
+  });
+  const movedRows = [...moved].sort((a, b) => a - b);
+  for (const pattern of patterns) if (pattern.chopRegion) pattern.chopRegion.movedRows = movedRows;
+}
+
+/** Move every free row of the range one step later (`delta` 1) or earlier (-1), wrapping inside the range. */
+export function rotateChopRange(patterns: readonly ChopPattern[], fromRow: number, toRow: number, delta: 1 | -1): void {
+  reorderChopRange(patterns, fromRow, toRow, () => true,
+    (n) => Array.from({ length: n }, (_, to) => (to - delta + n) % n));
+}
+
+/** Shuffle the free hits of the range among the free hit rows (the rhythm stays), seeded: the same seed gives the same order. */
+export function shuffleChopRange(patterns: readonly ChopPattern[], fromRow: number, toRow: number, seed: number): void {
+  const rnd = new Lfsr(seed);
+  reorderChopRange(patterns, fromRow, toRow, (cell, region) => chopCellSlice(region, cell) !== null, (n) => {
+    const order = Array.from({ length: n }, (_, i) => i);
+    for (let i = n - 1; i > 0; i--) {
+      const j = Math.min(i, Math.floor(rnd.next() * (i + 1)));
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+    return order;
+  });
 }

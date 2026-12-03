@@ -29,6 +29,9 @@ vi.mock('@stores', () => ({
         state.patterns = song.patterns;
         state.edits.push({ label, instruments, key });
       },
+      replacePattern: (index: number, pattern: Pattern) => {
+        state.patterns = state.patterns.map((p, i) => (i === index ? structuredClone(pattern) : p));
+      },
     }),
   },
   useCursorStore: { getState: () => ({ selection: state.selection }) },
@@ -53,7 +56,10 @@ vi.mock('@/lib/audio/breakPatternToTracker', () => ({
   },
 }));
 
-import { chopKeptRows, chopTarget, createGestureKey, writeChopChange, CHOP_GESTURE_IDLE_MS } from '../useChopRange';
+import {
+  chopCompare, chopKeptRows, chopRotate, chopShuffle, chopTarget, chopToggleLock, createGestureKey, writeChopChange, CHOP_GESTURE_IDLE_MS, CHOP_ORIGINAL,
+} from '../useChopRange';
+import { regenerateChopBars } from '@/lib/audio/chopRegion';
 
 const BASE: ChopOptions = { style: 'jungle', bars: 8, seed: 7, density: 0.5, variation: 0.6, drift: 0.3, fillFrequency: 0.5, stretch: 0.5 };
 const empty = (): TrackerCell => ({ note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 });
@@ -162,5 +168,34 @@ describe('writeChopChange', () => {
     const used = new Set(state.patterns.flatMap((p) => p.channels[0].rows.map((r) => r.instrument)));
     expect(ids.some((id) => used.has(id))).toBe(true);
     expect(missingChopInstruments(region, 0, 128, change).reverse).toEqual([]);
+  });
+});
+
+describe('live chop L5: lock, rotate, shuffle, hold to compare', () => {
+  const lane = () => state.patterns.map((p) => p.channels[0].rows);
+
+  it('lock, rotate and shuffle are one undo step each, and a locked row survives them', () => {
+    const target = chopTarget(state.patterns, 1, null)!;
+    const locked = state.patterns[0].channels[0].rows.findIndex((c) => c.note !== 0);
+    const cell = structuredClone(state.patterns[0].channels[0].rows[locked]);
+    chopToggleLock(target, locked);
+    expect(state.patterns.map((p) => p.chopRegion!.lockedHits)).toEqual([[locked], [locked]]);
+    chopRotate(target, 1);
+    chopShuffle(target, 7);
+    expect(state.edits.map((e) => e.label)).toEqual(['Lock Hit', 'Rotate Right', 'Shuffle']);
+    expect(state.patterns[0].channels[0].rows[locked]).toEqual(cell);
+    expect(chopKeptRows(state.patterns, target)).toContain(locked);
+  });
+
+  it('hold to compare shows the Original chop without an undo step; release restores exactly', () => {
+    const target = chopTarget(state.patterns, 1, null)!;
+    const before = structuredClone(state.patterns);
+    const original = regenerateChopBars(before, target.fromRow, target.toRow, CHOP_ORIGINAL).patterns;
+    const restore = chopCompare(target);
+    expect(lane()).toEqual(original.map((p) => p.channels[0].rows));
+    expect(lane()).not.toEqual(before.map((p) => p.channels[0].rows));
+    restore();
+    expect(state.patterns).toEqual(before);
+    expect(state.edits).toEqual([]);
   });
 });

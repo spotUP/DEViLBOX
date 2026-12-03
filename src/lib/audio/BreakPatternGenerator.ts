@@ -404,6 +404,11 @@ export function sliceOffsets(slices: readonly { startFrame: number }[], frameRat
   return offsets;
 }
 
+/** The E9x retrigger parameter a roll hit plays (twice per row at the song speed); its effect type is Exx. */
+export function chopRetrigParam(speed: number): number {
+  return 0x90 | Math.max(1, Math.min(15, Math.floor(speed / 2)));
+}
+
 /**
  * One cell per row for `bars * 16` rows (16 rows per bar); rows without an event are
  * empty cells, so writing the result replaces the whole range. The note is the typed
@@ -452,7 +457,7 @@ export function chopEventsToCells(events: readonly ChopEvent[], options: ChopCel
     cell.instrument = reversed ?? (offset !== undefined ? options.sampleOffset!.instrument : forward);
     const delayTicks = Math.min(options.speed - 1, Math.round(event.delay * options.speed));
     let extended = 0;
-    if (event.retrig) extended = 0x90 | Math.max(1, Math.min(15, Math.floor(options.speed / 2)));
+    if (event.retrig) extended = chopRetrigParam(options.speed);
     else if (delayTicks > 0) extended = 0xD0 | Math.min(15, delayTicks);
     if (offset !== undefined) {
       // 9xx takes the first column; retrig / delay move to the second, which an XM cell cannot hold.

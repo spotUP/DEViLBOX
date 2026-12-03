@@ -9,7 +9,9 @@ import { Knob } from '@components/controls/Knob';
 import { Toggle } from '@components/controls/Toggle';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { Button } from '@components/ui/Button';
-import { useChopRange } from '@hooks/tracker/useChopRange';
+import { Lock, Unlock } from 'lucide-react';
+import { chopRotate, chopShuffle, chopToggleLock, useChopRange } from '@hooks/tracker/useChopRange';
+import { chopStepLaneHit } from '@engine/keyboard/commands/chop';
 import { CHOP_CHARACTERS, chopCharacterOf, type ChopCharacter } from '@/lib/audio/BreakPatternGenerator';
 
 const CHARACTER_OPTIONS = [
@@ -22,7 +24,7 @@ const CHARACTER_OPTIONS = [
 
 export const ChopStrip: React.FC = () => {
   // Every control sends only the values it changes, so no callback reads a stale settings object.
-  const { target, label, settings, keptCount, apply } = useChopRange();
+  const { target, label, settings, keptCount, lane, steps, apply, startCompare, endCompare } = useChopRange();
   if (!target || !settings) return null;
   const variation = settings.drift ?? settings.variation;
 
@@ -32,8 +34,8 @@ export const ChopStrip: React.FC = () => {
         <span className="text-text-primary">Chop</span>
         <span className="text-text-muted">{label}</span>
         {keptCount > 0 && (
-          <span className="text-accent-warning" title="Rows you changed by hand stay as they are">
-            {keptCount} hand-edited {keptCount === 1 ? 'row' : 'rows'} kept
+          <span className="text-accent-warning" title="Rows you changed by hand or locked stay as they are">
+            {keptCount} {keptCount === 1 ? 'row' : 'rows'} kept
           </span>
         )}
       </div>
@@ -82,6 +84,41 @@ export const ChopStrip: React.FC = () => {
           onClick={() => apply('original', { drift: 0, variation: 0, fillFrequency: 0 })}>
           Original
         </Button>
+      </div>
+      <div className="flex flex-col gap-1">
+        <Button variant="default" size="sm" title="While held, the range plays its Original chop; release puts your chop back"
+          onPointerDown={startCompare} onPointerUp={endCompare} onPointerLeave={endCompare} onPointerCancel={endCompare}>
+          Hold to Compare
+        </Button>
+        <div className="flex gap-1">
+          <Button variant="ghost" size="sm" title="Move the range one step earlier; locked and hand-edited rows stay"
+            onClick={() => chopRotate(target, -1)}>Rotate Left</Button>
+          <Button variant="ghost" size="sm" title="Move the range one step later; locked and hand-edited rows stay"
+            onClick={() => chopRotate(target, 1)}>Rotate Right</Button>
+        </div>
+        <Button variant="ghost" size="sm" title="Shuffle the slices among the hits of the range; locked and hand-edited rows stay"
+          onClick={() => chopShuffle(target, 1 + Math.floor(Math.random() * 99999))}>
+          Shuffle
+        </Button>
+      </div>
+      <div className="flex flex-col gap-1 min-w-0">
+        <span className="text-text-muted">Slices, lane {lane + 1}</span>
+        <div className="flex gap-px overflow-x-auto">
+          {steps.map((step) => (
+            <div key={step.row} className="flex flex-col gap-px">
+              <Button variant="compact" size="sm" disabled={step.slice === null}
+                className={step.locked ? 'border border-accent-warning' : ''}
+                title={step.slice === null ? `Row ${step.row}: no hit` : `Row ${step.row}: slice ${step.slice + 1}, click for the next slice`}
+                onClick={() => chopStepLaneHit(target, lane, step.row)}>
+                {step.slice === null ? '-' : step.slice + 1}
+              </Button>
+              <Button variant="icon" size="icon" aria-label={step.locked ? 'Unlock hit' : 'Lock hit'}
+                title={step.locked ? 'Locked: Reroll, knobs, Rotate and Shuffle keep this row' : 'Lock this row'}
+                icon={step.locked ? <Lock size={10} /> : <Unlock size={10} />}
+                onClick={() => chopToggleLock(target, step.row)} />
+            </div>
+          ))}
+        </div>
       </div>
     </div>
   );

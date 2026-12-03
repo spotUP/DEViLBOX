@@ -22,7 +22,7 @@ import { markKeyHandled } from '@lib/tracker/keyHandledSentinel';
 
 // Import command implementations
 import { playRow } from '@engine/keyboard/commands/playRow';
-import { chopNextSlice, chopPreviousSlice } from '@engine/keyboard/commands/chop';
+import { chopNextSlice, chopPreviousSlice, chopToggleRetrigger, chopToggleReverse } from '@engine/keyboard/commands/chop';
 import { playFromCursor } from '@engine/keyboard/commands/playFromCursor';
 import { clonePattern } from '@engine/keyboard/commands/clonePattern';
 import { playStopToggle, playPattern, playSong, stopPlayback } from '@engine/keyboard/commands/transport';
@@ -207,6 +207,8 @@ function initializeRegistry() {
     { name: 'play_row', contexts: ['pattern'], handler: () => { playRow(); return true; }, description: 'Play the current row (audition)' },
     { name: 'chop_next_slice', contexts: ['pattern'], handler: () => chopNextSlice(), description: 'Chop: step the hit to the next slice' },
     { name: 'chop_previous_slice', contexts: ['pattern'], handler: () => chopPreviousSlice(), description: 'Chop: step the hit to the previous slice' },
+    { name: 'chop_toggle_reverse', contexts: ['pattern'], handler: () => { void chopToggleReverse(); return true; }, description: 'Chop: toggle reverse on the hit' },
+    { name: 'chop_toggle_retrigger', contexts: ['pattern'], handler: () => chopToggleRetrigger(), description: 'Chop: toggle the retrigger roll on the hit' },
     { name: 'play_from_cursor', contexts: ['pattern', 'global'], handler: playFromCursor, description: 'Start playback from cursor position' },
     { name: 'play_stop_toggle', contexts: ['pattern', 'global'], handler: playStopToggle, description: 'Toggle play/stop' },
     { name: 'play_pattern', contexts: ['pattern', 'global'], handler: playPattern, description: 'Play current pattern from start' },

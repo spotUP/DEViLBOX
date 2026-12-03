@@ -11,7 +11,10 @@ import { useTrackerStore, useCursorStore, useInstrumentStore, notify } from '@st
 import type { InstrumentChange } from '@stores/useHistoryStore';
 import type { BlockSelection, ChopRegion, Pattern } from '@typedefs/tracker';
 import type { ChopOptions } from '@/lib/audio/BreakPatternGenerator';
-import { handEditedRows, regenerateChopBars, type ChopOverride } from '@/lib/audio/chopRegion';
+import {
+  chopLaneSteps, keptChopRows, regenerateChopBars, rotateChopRange, shuffleChopRange, toggleLockedHit,
+  type ChopLaneStep, type ChopOverride,
+} from '@/lib/audio/chopRegion';
 import {
   chopGenerationIndices, chopRangeRows, chopRangeLabel, chopRangeSettings, missingChopInstruments, withChopInstruments,
 } from '@/lib/audio/chopRegionLive';
@@ -41,8 +44,46 @@ export function chopTarget(
 
 /** Hand-edited generation rows inside the range (they are kept by every change). */
 export function chopKeptRows(patterns: readonly Pattern[], target: ChopTarget): number[] {
-  return handEditedRows(target.indices.map((i) => patterns[i]))
+  return keptChopRows(target.indices.map((i) => patterns[i]))
     .filter((row) => row >= target.fromRow && row < target.toRow);
+}
+
+/** The settings Original writes and Hold to Compare plays: the break's own bars in order, no fills. */
+export const CHOP_ORIGINAL: ChopOverride = { drift: 0, variation: 0, fillFrequency: 0 };
+
+/** Lock or unlock generation row `row` on every pattern of the generation, one undo step. */
+export function chopToggleLock(target: ChopTarget, row: number): void {
+  useTrackerStore.getState().multiPatternEdit('Lock Hit', (song) => {
+    for (const i of target.indices) {
+      const region = song.patterns[i]?.chopRegion;
+      if (region) region.lockedHits = toggleLockedHit(region.lockedHits, row);
+    }
+  });
+}
+
+/** Rotate the free rows of the range one step later (1) or earlier (-1), one undo step. */
+export function chopRotate(target: ChopTarget, delta: 1 | -1): void {
+  useTrackerStore.getState().multiPatternEdit(delta > 0 ? 'Rotate Right' : 'Rotate Left', (song) =>
+    rotateChopRange(target.indices.map((i) => song.patterns[i]), target.fromRow, target.toRow, delta));
+}
+
+/** Shuffle the free hits of the range with `seed`, one undo step. */
+export function chopShuffle(target: ChopTarget, seed: number): void {
+  useTrackerStore.getState().multiPatternEdit('Shuffle', (song) =>
+    shuffleChopRange(target.indices.map((i) => song.patterns[i]), target.fromRow, target.toRow, seed));
+}
+
+/**
+ * Hold to Compare: put the range's Original chop into the patterns without an undo step and
+ * return the function that puts the exact patterns back. Instruments are not made: a slice
+ * that has none keeps the generator's fallback.
+ */
+export function chopCompare(target: ChopTarget): () => void {
+  const store = useTrackerStore.getState();
+  const saved = target.indices.map((i) => store.patterns[i]);
+  const { patterns } = regenerateChopBars(saved, target.fromRow, target.toRow, CHOP_ORIGINAL);
+  target.indices.forEach((i, n) => store.replacePattern(i, patterns[n]));
+  return () => target.indices.forEach((i, n) => useTrackerStore.getState().replacePattern(i, saved[n]));
 }
 
 let gestureCount = 0;
@@ -68,6 +109,31 @@ export function createGestureKey(idleMs = CHOP_GESTURE_IDLE_MS): { take: (base: 
 }
 
 /**
+ * Find or make the slice instruments (slice -> id) a change needs, through the store path Generate
+ * uses, and the history entries that put the new ones into the caller's undo step.
+ */
+export async function makeChopInstruments(
+  region: ChopRegion, missing: { reverse: readonly number[]; forward: readonly number[] },
+): Promise<{ reverse: Map<number, number>; forward: Map<number, number>; instruments: InstrumentChange[] }> {
+  const created: number[] = [];
+  let reverse = new Map<number, number>();
+  let forward = new Map<number, number>();
+  const source = useInstrumentStore.getState().instruments.find((inst) => inst.id === region.sourceInstrumentId);
+  const slices = source?.sample?.slices ?? [];
+  // Slices re-detected since Generate no longer match the snapshot: those hits keep their fallback.
+  const known = (list: readonly number[]) => list.filter((i) => i < slices.length);
+  if (source && (missing.reverse.length > 0 || missing.forward.length > 0)) {
+    forward = await sliceInstrumentIds(source, slices, known(missing.forward), false, created);
+    reverse = await sliceInstrumentIds(source, slices, known(missing.reverse), true, created);
+  }
+  const instruments: InstrumentChange[] = created.flatMap((id) => {
+    const config = useInstrumentStore.getState().instruments.find((inst) => inst.id === id);
+    return config ? [{ id, before: null, after: structuredClone(config) }] : [];
+  });
+  return { reverse, forward, instruments };
+}
+
+/**
  * Apply `change` to the range under the cursor: make the slice instruments its hits need (the same
  * store path Generate uses; they join the undo step), then rewrite the range on every lane.
  * `keyFor` turns the range + control base into the coalesce key. Returns the kept rows, or null
@@ -81,28 +147,13 @@ export async function writeChopChange(
   if (!target) return null;
   const { indices, region, fromRow, toRow } = target;
 
-  const missing = missingChopInstruments(region, fromRow, toRow, change);
-  const created: number[] = [];
-  let reverse = new Map<number, number>();
-  let forward = new Map<number, number>();
-  const source = useInstrumentStore.getState().instruments.find((inst) => inst.id === region.sourceInstrumentId);
-  const slices = source?.sample?.slices ?? [];
-  // Slices re-detected since Generate no longer match the snapshot: those hits keep their fallback.
-  const known = (list: number[]) => list.filter((i) => i < slices.length);
-  if (source && (missing.reverse.length > 0 || missing.forward.length > 0)) {
-    forward = await sliceInstrumentIds(source, slices, known(missing.forward), false, created);
-    reverse = await sliceInstrumentIds(source, slices, known(missing.reverse), true, created);
-  }
+  const { reverse, forward, instruments } = await makeChopInstruments(region, missingChopInstruments(region, fromRow, toRow, change));
 
   // Instruments are made asynchronously: write against the patterns as they are now.
   const tracker = useTrackerStore.getState();
   const current = indices.map((i) => tracker.patterns[i]);
   if (current.some((p) => p?.chopRegion?.generation !== region.generation)) return null;
   const { patterns: out, kept } = regenerateChopBars(withChopInstruments(current, reverse, forward), fromRow, toRow, change);
-  const instruments: InstrumentChange[] = created.flatMap((id) => {
-    const config = useInstrumentStore.getState().instruments.find((inst) => inst.id === id);
-    return config ? [{ id, before: null, after: structuredClone(config) }] : [];
-  });
   const base = `chop:${region.generation}:${fromRow}-${toRow}:${control}`;
   tracker.multiPatternEdit('Live chop', (song) => {
     indices.forEach((index, n) => { song.patterns[index] = out[n]; });
@@ -116,10 +167,17 @@ export interface ChopRange {
   label: string;
   /** The options the range's first beat plays under. */
   settings: ChopOptions | null;
-  /** Hand-edited rows in the range, kept by every change. */
+  /** Hand-edited and locked rows in the range, kept by every change. */
   keptCount: number;
+  /** The lane the slice lane shows: the one under the cursor, else the first. */
+  lane: number;
+  /** One step per row of the range on that lane. */
+  steps: ChopLaneStep[];
   /** Merge `change` into the range; bursts collapse to one write per animation frame. */
   apply: (control: string, change: ChopOverride) => void;
+  /** Hold to Compare: play the range's Original chop until endCompare puts the patterns back. */
+  startCompare: () => void;
+  endCompare: () => void;
 }
 
 export function useChopRange(): ChopRange {
@@ -153,6 +211,14 @@ export function useChopRange(): ChopRange {
     }
   };
 
+  // The lane under the cursor, else the first lane.
+  const cursorChannel = useCursorStore((s) => s.cursor.channelIndex);
+  const lane = Math.max(0, target?.region.channels.indexOf(cursorChannel) ?? 0);
+  const restore = useRef<(() => void) | null>(null);
+  const startCompare = () => { if (target && !restore.current) restore.current = chopCompare(target); };
+  const endCompare = () => { restore.current?.(); restore.current = null; };
+  useEffect(() => () => { restore.current?.(); restore.current = null; }, []);
+
   const apply = (control: string, change: ChopOverride) => {
     pending.current = { control, change: { ...pending.current?.change, ...change } };
     if (scheduled.current) return;
@@ -165,6 +231,10 @@ export function useChopRange(): ChopRange {
     label: target ? chopRangeLabel(target.region, target.fromRow, target.toRow) : '',
     settings: target ? chopRangeSettings(target.region, target.fromRow) : null,
     keptCount: target ? chopKeptRows(patterns, target).length : 0,
+    lane,
+    steps: target ? chopLaneSteps(target.indices.map((i) => patterns[i]), target.fromRow, target.toRow, lane) : [],
     apply,
+    startCompare,
+    endCompare,
   };
 }

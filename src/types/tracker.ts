@@ -267,6 +267,10 @@ export interface ChopRegion {
   speed: number;
   /** Locked events of the Generate lock grid. */
   lockedRows: ChopEvent[];
+  /** Generation rows the owner locked in the slice lane: Reroll, knobs, Rotate and Shuffle keep them like hand edits. */
+  lockedHits?: number[];
+  /** Generation rows Rotate or Shuffle wrote: not hand edits, so the next Rotate, Shuffle or regenerate moves them again. */
+  movedRows?: number[];
   /** Cell fingerprint of the whole pattern as Generate left it; a mismatch means it was edited by hand. */
   fingerprint: string;
 }

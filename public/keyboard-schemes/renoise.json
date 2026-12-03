@@ -131,7 +131,9 @@
       "Ctrl+K": "toggle_bookmark",
       ",": "toggle_mask_at_cursor",
       "Ctrl+]": "chop_next_slice",
-      "Ctrl+[": "chop_previous_slice"
+      "Ctrl+[": "chop_previous_slice",
+      "Ctrl+\\": "chop_toggle_reverse",
+      "Ctrl+'": "chop_toggle_retrigger"
     },
     "mac": {
       "F1": "layout_preset_1",
@@ -265,7 +267,9 @@
       "Cmd+K": "toggle_bookmark",
       ",": "toggle_mask_at_cursor",
       "Ctrl+]": "chop_next_slice",
-      "Ctrl+[": "chop_previous_slice"
+      "Ctrl+[": "chop_previous_slice",
+      "Ctrl+\\": "chop_toggle_reverse",
+      "Ctrl+'": "chop_toggle_retrigger"
     }
   },
   "Ctrl+Enter": "preview_note_at_cursor",

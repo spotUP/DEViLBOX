@@ -38,7 +38,7 @@ import {
 } from '@/lib/chordDefinitions';
 import { Layers, SlidersHorizontal } from 'lucide-react';
 import { invertValues, absorbInstrument, pasteOpenMptClipboard, minimizeChannels, maximizeChannels } from '@/engine/keyboard/commands/advanced';
-import { chopNextSlice, chopPreviousSlice, hasChopHit } from '@/engine/keyboard/commands/chop';
+import { chopNextSlice, chopPreviousSlice, chopToggleRetrigger, chopToggleReverse, hasChopHit } from '@/engine/keyboard/commands/chop';
 import { useChannelMenuItems, type ChannelMenuHandlers } from './useChannelMenuItems';
 
 interface CellContextMenuProps {
@@ -607,6 +607,8 @@ export const CellContextMenu: React.FC<CellContextMenuProps> = ({
         submenu: [
           { id: 'chop-next-slice', label: 'Next Slice', shortcut: 'Ctrl+]', disabled, onClick: () => { chopNextSlice(target); onClose(); } },
           { id: 'chop-previous-slice', label: 'Previous Slice', shortcut: 'Ctrl+[', disabled, onClick: () => { chopPreviousSlice(target); onClose(); } },
+          { id: 'chop-reverse', label: 'Reverse', shortcut: 'Ctrl+\\', disabled, onClick: () => { void chopToggleReverse(target); onClose(); } },
+          { id: 'chop-retrigger', label: 'Retrigger', shortcut: "Ctrl+'", disabled, onClick: () => { chopToggleRetrigger(target); onClose(); } },
         ],
       }, { type: 'divider' }] as MenuItemType[];
     })() : []),

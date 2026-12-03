@@ -1,0 +1,93 @@
+/**
+ * Live chop L5: per-hit reverse and retrigger toggles, in both slice modes.
+ */
+import { describe, it, expect } from 'vitest';
+import { chopCellSlice, toggleChopRetrig, toggleChopReverse, type ChopRegionCore } from '../chopRegion';
+import { DEFAULT_CHOP_OPTIONS, chopRetrigParam } from '../BreakPatternGenerator';
+import type { TrackerCell } from '../../../types/tracker';
+
+/** Slice instruments 10-12, slice 1 reversed on 21, speed 6 (retrigger E93). */
+function region(offsets?: [number, number][]): ChopRegionCore {
+  return {
+    generation: 1, channels: [0], options: DEFAULT_CHOP_OPTIONS,
+    sliceSnapshot: { sourceBars: 1, slices: [] },
+    sourceInstrumentId: 5,
+    // A 9xx record names the source as the slice instrument of every slice 9xx reaches (writeChopPattern).
+    instrumentIds: offsets ? [5, 5, 12] : [10, 11, 12],
+    reverseInstrumentIds: [[1, 21]],
+    sampleOffset: offsets && { offsets, sliceRows: [1, 1, 1] },
+    baseNote: 49, speed: 6, lockedRows: [],
+  };
+}
+const OFFSETS: [number, number][] = [[0, 0], [1, 4]];
+
+const cell = (instrument: number, effTyp = 0, eff = 0, extra: Partial<TrackerCell> = {}): TrackerCell =>
+  ({ note: 49, instrument, volume: 0x50, effTyp, eff, effTyp2: 0, eff2: 0, ...extra });
+
+describe('chopCellSlice on a real 9xx record', () => {
+  it('decodes a 9xx hit by its offset, not as the first slice playing the source', () => {
+    expect(chopCellSlice(region(OFFSETS), cell(5, 9, 4))).toEqual({ slice: 1, mode: 'offset' });
+    expect(chopCellSlice(region(OFFSETS), cell(5))).toBeNull();
+    expect(chopCellSlice(region(OFFSETS), cell(12))).toEqual({ slice: 2, mode: 'instrument' });
+  });
+});
+
+describe('toggleChopReverse', () => {
+  it('slice instrument mode: forward to reverse and back', () => {
+    const c = cell(11, 0x0E, 0xD2);
+    expect(toggleChopReverse(region(), c)).toBe(true);
+    expect(c).toEqual(cell(21, 0x0E, 0xD2));
+    expect(toggleChopReverse(region(), c)).toBe(true);
+    expect(c).toEqual(cell(11, 0x0E, 0xD2));
+  });
+
+  it('9xx mode: the delay moves between the columns and the 9xx comes back', () => {
+    const c = cell(5, 9, 4, { effTyp2: 0x0E, eff2: 0xD2 });
+    expect(toggleChopReverse(region(OFFSETS), c)).toBe(true);
+    expect(c).toEqual(cell(21, 0x0E, 0xD2));
+    expect(toggleChopReverse(region(OFFSETS), c)).toBe(true);
+    expect(c).toEqual(cell(5, 9, 4, { effTyp2: 0x0E, eff2: 0xD2 }));
+  });
+
+  it('refuses without a reverse instrument, and on a non-hit', () => {
+    const c = cell(10);
+    expect(toggleChopReverse(region(), c)).toBe(false);
+    expect(c).toEqual(cell(10));
+    expect(toggleChopReverse(region(), cell(3))).toBe(false);
+  });
+
+  it('refuses a 9xx return when both effect columns are full', () => {
+    const c = cell(21, 0x0E, 0xD2, { effTyp2: 0x0C, eff2: 0x20 });
+    expect(toggleChopReverse(region(OFFSETS), c)).toBe(false);
+    expect(c.instrument).toBe(21);
+  });
+});
+
+describe('toggleChopRetrig', () => {
+  const retrig = chopRetrigParam(6);
+  it('writes the generator roll retrigger in column 1 and removes it again', () => {
+    expect(retrig).toBe(0x93);
+    const c = cell(10);
+    expect(toggleChopRetrig(region(), c)).toBe(true);
+    expect(c).toEqual(cell(10, 0x0E, retrig));
+    expect(toggleChopRetrig(region(), c)).toBe(true);
+    expect(c).toEqual(cell(10));
+  });
+
+  it('a delay gives way; a 9xx hit takes it in column 2', () => {
+    const delayed = cell(10, 0x0E, 0xD2);
+    toggleChopRetrig(region(), delayed);
+    expect(delayed).toEqual(cell(10, 0x0E, retrig));
+    const offset = cell(5, 9, 4);
+    toggleChopRetrig(region(OFFSETS), offset);
+    expect(offset).toEqual(cell(5, 9, 4, { effTyp2: 0x0E, eff2: retrig }));
+    toggleChopRetrig(region(OFFSETS), offset);
+    expect(offset).toEqual(cell(5, 9, 4));
+  });
+
+  it('leaves a non-hit alone', () => {
+    const c = cell(3);
+    expect(toggleChopRetrig(region(), c)).toBe(false);
+    expect(c).toEqual(cell(3));
+  });
+});
