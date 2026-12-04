@@ -41,7 +41,7 @@ import { MusicLineEngine } from '@/engine/musicline/MusicLineEngine';
 import { Knob } from '@components/controls/Knob';
 import { useInstrumentColors } from '@/hooks/useInstrumentColors';
 import { MusicLineArpeggioEditor } from '@/components/musicline/MusicLineArpeggioEditor';
-import { MusicLineWaveformVisualizer } from '@/components/musicline/MusicLineWaveformVisualizer';
+import { SectionLabel } from '@components/instruments/shared';
 import { CustomSelect } from '@components/common/CustomSelect';
 
 // ── Constants ──────────────────────────────────────────────────────────────────
@@ -234,10 +234,6 @@ const FX_MODULES: FxModuleDef[] = [
   { name: 'Hold Sustain',  fxIndex: 10, register: 2, bit: 4, color: '#a0a0c0' },
 ];
 
-// ── Types ──────────────────────────────────────────────────────────────────────
-
-type MLTab = 'info' | 'waveform' | 'effects' | 'arpeggio';
-
 // ── Dropdown option maps for cycle gadgets ────────────────────────────────────
 
 const WAVE_TYPE_OPTIONS = [
@@ -319,7 +315,6 @@ function CycleSelect({ value, options, label, color, onChange }: {
 // ── Component ──────────────────────────────────────────────────────────────────
 
 export const MusicLineControls: React.FC<MusicLineControlsProps> = ({ instrument }) => {
-  const [tab, setTab] = useState<MLTab>('effects');
   const [fields, setFields] = useState<InstFields | null>(null);
   const [loading, setLoading] = useState(true);
   const [expandedModules, setExpandedModules] = useState<Set<number>>(new Set([0])); // ADSR expanded by default
@@ -465,45 +460,11 @@ export const MusicLineControls: React.FC<MusicLineControlsProps> = ({ instrument
     }
   }, [fields, writeField]);
 
-  const tabs: MLTab[] = ['info', 'waveform', 'effects', 'arpeggio'];
-
+  // One view, no tabs: the live waveform is the standard EditorHeader oscilloscope above this panel.
   return (
-    <div
-      style={{
-        background: 'linear-gradient(180deg, #0a0a12 0%, #060608 100%)',
-        padding: '16px 20px',
-        display: 'flex',
-        flexDirection: 'column',
-        gap: 10,
-        fontFamily: 'monospace',
-        height: '100%',
-        overflow: 'hidden',
-      }}
-    >
-      {/* Tab bar + Copy/Swap/Cut */}
-      <div style={{ display: 'flex', gap: 4, flexShrink: 0, alignItems: 'center' }}>
-        {tabs.map((t) => (
-          <button
-            key={t}
-            onClick={() => setTab(t)}
-            style={{
-              padding: '5px 14px',
-              background: tab === t ? '#1a1a30' : 'transparent',
-              border: tab === t ? '1px solid #6060ff' : '1px solid #2a2a4a',
-              borderRadius: 4,
-              color: tab === t ? '#a0a0ff' : '#4a4a6a',
-              fontSize: 11,
-              fontFamily: 'monospace',
-              letterSpacing: 1,
-              textTransform: 'uppercase',
-              cursor: 'pointer',
-            }}
-          >
-            {t}
-          </button>
-        ))}
-        <div style={{ flex: 1 }} />
-        {/* Copy / Swap / Cut buttons */}
+    <div className="flex flex-col gap-3 p-3 h-full overflow-y-auto bg-dark-bg font-mono">
+      {/* Copy / Swap / Cut */}
+      <div className="flex gap-1 shrink-0 items-center justify-end">
         {[
           { label: 'Copy', handler: handleCopy, tip: 'Copy instrument to buffer' },
           { label: 'Swap', handler: handleSwap, tip: 'Swap instrument with buffer' },
@@ -532,45 +493,41 @@ export const MusicLineControls: React.FC<MusicLineControlsProps> = ({ instrument
         ))}
       </div>
 
-      {tab === 'info' && (
-        <InfoTab waveformType={waveformType} volume={volume} loopDef={loopDef} freq={freq} />
-      )}
+      <div className="grid grid-cols-1 xl:grid-cols-2 gap-3 items-start">
+        <div className="flex flex-col gap-3 min-w-0">
+          <section className="rounded-lg border border-dark-border bg-dark-bgSecondary p-3">
+            <SectionLabel label="Instrument Info" color={colors.accent} />
+            <InfoSection waveformType={waveformType} volume={volume} loopDef={loopDef} freq={freq} />
+          </section>
 
-      {tab === 'waveform' && (
-        <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
-          <div style={{ fontSize: 10, letterSpacing: 2, color: '#4a4a6a', textTransform: 'uppercase' }}>
-            Real-Time Waveform
-          </div>
-          <MusicLineWaveformVisualizer />
-          <div style={{ fontSize: 9, color: '#3a3a5a', lineHeight: 1.6, letterSpacing: 0.5 }}>
-            Live audio waveform from the MusicLine engine output.
-          </div>
+          {/* The arpeggio table keeps its own scroll area inside the single view */}
+          <section className="rounded-lg border border-dark-border bg-dark-bgSecondary p-3 flex flex-col h-[520px]">
+            <SectionLabel label="Arpeggio Table" color={colors.accent} />
+            <ArpPanel instIdx={mlInstIdx} />
+          </section>
         </div>
-      )}
 
-      {tab === 'effects' && (
-        <EffectsTab
-          fields={fields}
-          loading={loading}
-          writeField={writeField}
-          toggleEffect={toggleEffect}
-          isEffectEnabled={isEffectEnabled}
-          expandedModules={expandedModules}
-          toggleExpanded={toggleExpanded}
-          colors={colors}
-        />
-      )}
-
-      {tab === 'arpeggio' && (
-        <ArpPanel instIdx={mlInstIdx} />
-      )}
+        <section className="rounded-lg border border-dark-border bg-dark-bgSecondary p-3 min-w-0">
+          <SectionLabel label="Effects" color={colors.accent} />
+          <EffectsSection
+            fields={fields}
+            loading={loading}
+            writeField={writeField}
+            toggleEffect={toggleEffect}
+            isEffectEnabled={isEffectEnabled}
+            expandedModules={expandedModules}
+            toggleExpanded={toggleExpanded}
+            colors={colors}
+          />
+        </section>
+      </div>
     </div>
   );
 };
 
-// ── Info Tab ──────────────────────────────────────────────────────────────────
+// ── Info Section ──────────────────────────────────────────────────────────────────
 
-function InfoTab({ waveformType, volume, loopDef, freq }: {
+function InfoSection({ waveformType, volume, loopDef, freq }: {
   waveformType: number; volume: number;
   loopDef: { samples: number; approxNote: string }; freq: number;
 }) {
@@ -628,9 +585,9 @@ function InfoItem({ label, value }: { label: string; value: string }) {
   );
 }
 
-// ── Effects Tab ──────────────────────────────────────────────────────────────
+// ── Effects Section ──────────────────────────────────────────────────────────────
 
-interface EffectsTabProps {
+interface EffectsSectionProps {
   fields: InstFields | null;
   loading: boolean;
   writeField: (name: string, value: number) => void;
@@ -641,10 +598,10 @@ interface EffectsTabProps {
   colors: ReturnType<typeof useInstrumentColors>;
 }
 
-function EffectsTab({
+function EffectsSection({
   fields, loading, writeField, toggleEffect, isEffectEnabled,
   expandedModules, toggleExpanded, colors,
-}: EffectsTabProps) {
+}: EffectsSectionProps) {
   if (loading || !fields) {
     return <div style={{ color: '#4a4a6a', fontSize: 11, padding: 12 }}>Loading instrument data...</div>;
   }

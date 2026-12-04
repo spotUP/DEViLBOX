@@ -33,7 +33,6 @@ const MIGRATED_FILES = [
   'src/components/dj/MixerVUMeter.tsx',
   'src/components/dj/DeckScopes.tsx',
   'src/components/automation/AutomationLaneStrip.tsx',
-  'src/components/musicline/MusicLineWaveformVisualizer.tsx',
   'src/components/dialogs/sid/SIDScopeTab.tsx',
   'src/components/dj/DeckVisualizer.tsx',
 ];
