@@ -67,6 +67,12 @@ interface ChannelVUMetersProps {
   /** Meter this source instead of the tracker's engine (a DJ deck). */
   feed?: ChannelMeterFeed;
   /**
+   * Engine channel of this overlay's first column. A view that draws one
+   * canvas per channel (MusicLine) passes the column's channel, so each
+   * meter reads its own engine channel instead of channel 0.
+   */
+  channelIndexOffset?: number;
+  /**
    * Scale the pattern text is drawn at (fit all channels). The offsets and
    * widths are already in px at that scale; the row-number gutter they start
    * after and the meter's own size shrink with it.
@@ -74,7 +80,7 @@ interface ChannelVUMetersProps {
   scale?: number;
 }
 
-export const ChannelVUMeters: React.FC<ChannelVUMetersProps> = memo(({ channelOffsets = [], channelWidths = [], scrollLeft: scrollLeftProp = 0, editRowBand: editRowBandProp, channelCount, feed, scale: scaleProp = 1 }) => {
+export const ChannelVUMeters: React.FC<ChannelVUMetersProps> = memo(({ channelOffsets = [], channelWidths = [], scrollLeft: scrollLeftProp = 0, editRowBand: editRowBandProp, channelCount, feed, scale: scaleProp = 1, channelIndexOffset = 0 }) => {
   const { patterns, currentPatternIndex } = useTrackerStore(useShallow(s => ({
     patterns: s.patterns,
     currentPatternIndex: s.currentPatternIndex
@@ -98,6 +104,8 @@ export const ChannelVUMeters: React.FC<ChannelVUMetersProps> = memo(({ channelOf
   const scaleRef = useRef(scaleProp);
   useEffect(() => { scaleRef.current = scaleProp; }, [scaleProp]);
   const feedRef = useRef(feed);
+  const channelIndexOffsetRef = useRef(channelIndexOffset);
+  useEffect(() => { channelIndexOffsetRef.current = channelIndexOffset; }, [channelIndexOffset]);
   useEffect(() => { feedRef.current = feed; }, [feed]);
   useEffect(() => { numChannelsRef.current = numChannels; }, [numChannels]);
   useEffect(() => { scrollLeftRef.current = scrollLeftProp; }, [scrollLeftProp]);
@@ -168,6 +176,8 @@ export const ChannelVUMeters: React.FC<ChannelVUMetersProps> = memo(({ channelOf
       ctx.clearRect(0, 0, cw, ch);
 
       const nc = numChannelsRef.current;
+      const base = channelIndexOffsetRef.current;
+      const engineCount = nc + base;
       const isRealtime = useSettingsStore.getState().vuMeterMode === 'realtime';
       // A fed meter (a DJ deck) reads its own source; the tracker reads its engine.
       const fed = feedRef.current ? feedRef.current() : null;
@@ -179,11 +189,11 @@ export const ChannelVUMeters: React.FC<ChannelVUMetersProps> = memo(({ channelOf
         try {
           const engine = getToneEngine();
           if (isRealtime) {
-            realtimeLevels = engine.getChannelLevels(nc);
+            realtimeLevels = engine.getChannelLevels(engineCount);
           }
-          engineLevels = engine.getEngineChannelLevels(nc);
-          triggerLevels = engine.getChannelTriggerLevels(nc);
-          triggerGens = engine.getChannelTriggerGenerations(nc);
+          engineLevels = engine.getEngineChannelLevels(engineCount);
+          triggerLevels = engine.getChannelTriggerLevels(engineCount);
+          triggerGens = engine.getChannelTriggerGenerations(engineCount);
         } catch {
           return false;
         }
@@ -240,17 +250,19 @@ export const ChannelVUMeters: React.FC<ChannelVUMetersProps> = memo(({ channelOf
           meter.level *= decayFactor;
           if (meter.level < 0.01) meter.level = 0;
 
+          // Local column i meters engine channel e (a fed meter has no offset).
+          const e = fed ? i : i + base;
           let trigger: number | null = null;
-          if (triggerGens && triggerGens[i] !== lastGensRef.current[i]) {
-            lastGensRef.current[i] = triggerGens[i];
-            trigger = triggerLevels[i] || 0;
+          if (triggerGens && triggerGens[e] !== lastGensRef.current[i]) {
+            lastGensRef.current[i] = triggerGens[e];
+            trigger = triggerLevels[e] || 0;
           }
           const { target, source } = channelMeterTarget({
             mode: isRealtime ? 'realtime' : 'trigger',
             trigger,
-            realtimeLevel: isRealtime && realtimeLevels ? (realtimeLevels[i] || 0) : 0,
-            engineLevel: engineLevels ? (engineLevels[i] || 0) : null,
-            waveform: oscChannelData ? oscChannelData[i] : null,
+            realtimeLevel: isRealtime && realtimeLevels ? (realtimeLevels[e] || 0) : 0,
+            engineLevel: engineLevels ? (engineLevels[e] || 0) : null,
+            waveform: oscChannelData ? oscChannelData[e] : null,
             fullScale: oscFullScale,
             prevSource: prevSourceRef.current[i] || 0,
           });

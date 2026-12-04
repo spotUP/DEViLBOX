@@ -265,6 +265,21 @@ class MLModule {
     int m_maxOutputTick = 0; // max output frames per tick at output rate
     smp16* m_ringBuf = nullptr;
 
+    // Per-channel scope capture, 4-channel mode only (the 8-channel mixer sums
+    // channel pairs before any per-channel buffer exists). Each channel's mono
+    // mix buffer goes into a ring parallel to m_ringBuf, so Output() hands out
+    // the per-channel samples of exactly the frames it hands out in the mix.
+    float* m_chanRing[MAXCHANS] = {};
+    float* m_chanOut[MAXCHANS] = {};
+    u32 m_chanOutCap = 0;
+    int m_chanCaptureNum = 0; // channels captured last tick; 0 in 8-channel mode
+    void AllocChannelCapture();
+    void FreeChannelCapture();
+    // Channel ch's samples of the last Output() call (size/4 frames), or nullptr.
+    const float* GetChannelOutput(int ch) const {
+        return (ch >= 0 && ch < m_chanCaptureNum) ? m_chanOut[ch] : nullptr;
+    }
+
   private:
     short* m_Temp = nullptr; // stereo output buffer (one tick at output rate)
 

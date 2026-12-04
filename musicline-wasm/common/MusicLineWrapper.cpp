@@ -379,6 +379,26 @@ int ml_get_num_parts() {
 }
 
 /**
+ * ml_get_channel_capture_count() -> channels with per-channel samples from the
+ * last ml_render() call (0 in 8-channel mode: that mixer sums channel pairs).
+ */
+int ml_get_channel_capture_count() {
+    if (!s_song) return 0;
+    MLModule* mod = s_song->get_module();
+    return mod ? mod->m_chanCaptureNum : 0;
+}
+
+/**
+ * ml_get_channel_buffer(ch) -> channel ch's mono samples (-1..1 at volume 64)
+ * of the last ml_render() call, one per rendered frame, or 0.
+ */
+const float* ml_get_channel_buffer(int ch) {
+    if (!s_song) return nullptr;
+    MLModule* mod = s_song->get_module();
+    return mod ? mod->GetChannelOutput(ch) : nullptr;
+}
+
+/**
  * ml_get_num_channels() -> number of channels in the loaded song.
  */
 int ml_get_num_channels() {

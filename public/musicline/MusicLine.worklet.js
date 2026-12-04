@@ -416,6 +416,7 @@ class MusicLineProcessor extends AudioWorkletProcessor {
 
       this.port.postMessage({
         type: 'loaded',
+        numChannels: this.numChannels,
         title,
         author,
         subsongs,
@@ -474,6 +475,25 @@ class MusicLineProcessor extends AudioWorkletProcessor {
     posRef.pos = pos - Math.floor(pos);
   }
 
+  // Every native-rate sample of each channel this block played, for the
+  // oscilloscopes and channel meters (worklets/channel-stream.js). Only the
+  // frames the resampler consumed are sent, so the stream keeps audio time.
+  // The WASM captures channels in 4-channel mode only (count 0 in 8-channel mode).
+  _writeChannelStream(framesWritten, startPos, numOut) {
+    const n = this.wasm._ml_get_channel_capture_count ? this.wasm._ml_get_channel_capture_count() : 0;
+    if (n <= 0 || !globalThis.DevilboxChannelStream) return;
+    const used = Math.min(framesWritten, Math.floor(startPos + numOut * this._srcRate / this._dstRate));
+    if (used <= 0) return;
+    const heapF32 = this.wasm.HEAPF32;
+    const views = [];
+    for (let ch = 0; ch < n; ch++) {
+      const ptr = this.wasm._ml_get_channel_buffer(ch);
+      views.push(ptr ? heapF32.subarray(ptr >> 2, (ptr >> 2) + used) : new Float32Array(used));
+    }
+    this._stream ||= new globalThis.DevilboxChannelStream(this.port, this._srcRate);
+    this._stream.writeFloat32(views, used);
+  }
+
   // --------------------------------------------------------------------------
   // process() — called every 128 samples by the Web Audio engine
   // --------------------------------------------------------------------------
@@ -519,8 +539,10 @@ class MusicLineProcessor extends AudioWorkletProcessor {
         const srcBuf = heapF32.subarray(off, off + framesWritten * 2);
 
         const posRef = { pos: this._resampPos };
+        const startPos = this._resampPos;
         this._resample(srcBuf, framesWritten, outL, outR, numOut, posRef);
         this._resampPos = posRef.pos;
+        this._writeChannelStream(framesWritten, startPos, numOut);
       }
     }
 

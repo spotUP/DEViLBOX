@@ -7,6 +7,7 @@
  */
 
 import { getDevilboxAudioContext } from '@/utils/audio-context';
+import { useOscilloscopeStore } from '@stores/useOscilloscopeStore';
 import {
   WASMSingletonBase,
   createWASMAssetsCache,
@@ -116,6 +117,11 @@ export class MusicLineEngine extends WASMSingletonBase {
           break;
 
         case 'loaded':
+          // One scope per song channel; the worklet streams them (worklets/channel-stream.js).
+          if (data.numChannels > 0) {
+            useOscilloscopeStore.getState().setChipInfo(
+              data.numChannels, 0, Array.from({ length: data.numChannels }, (_, i) => `Channel ${i + 1}`));
+          }
           if (this._resolveLoad) {
             this._resolveLoad({
               title: data.title ?? '',
@@ -125,6 +131,10 @@ export class MusicLineEngine extends WASMSingletonBase {
             this._resolveLoad = null;
             this._rejectLoad = null;
           }
+          break;
+
+        case 'oscData':
+          useOscilloscopeStore.getState().updateChannelData(data.channels, data.frame, data.sampleRate);
           break;
 
         case 'ended':

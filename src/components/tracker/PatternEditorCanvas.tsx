@@ -3696,6 +3696,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
             editRowBand={editRowBand(dimensions.height, rowHeight, referenceHeight, fitScale)}
             channelCount={isFormatMode ? numChannels : undefined}
             scale={fitScale}
+            channelIndexOffset={formatChannelOffset}
           />
         </div>
         )}

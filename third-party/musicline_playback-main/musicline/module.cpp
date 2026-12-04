@@ -91,6 +91,24 @@ MLModule::MLModule() {
     m_rbSize = MAX_INTERNAL_TICK * 3;
     m_ringBuf = new smp16[m_rbSize]();
     m_Temp = new short[MAX_INTERNAL_TICK * 2]();
+    AllocChannelCapture();
+}
+
+void MLModule::AllocChannelCapture() {
+    for (int ch = 0; ch < MAXCHANS; ch++) {
+        delete[] m_chanRing[ch];
+        m_chanRing[ch] = new float[m_rbSize]();
+    }
+}
+
+void MLModule::FreeChannelCapture() {
+    for (int ch = 0; ch < MAXCHANS; ch++) {
+        delete[] m_chanRing[ch];
+        m_chanRing[ch] = nullptr;
+        delete[] m_chanOut[ch];
+        m_chanOut[ch] = nullptr;
+    }
+    m_chanOutCap = 0;
 }
 
 MLModule::~MLModule() {
@@ -112,6 +130,7 @@ MLModule::~MLModule() {
 
     delete[] m_ringBuf;
     delete[] m_Temp;
+    FreeChannelCapture();
 
     // Free persistent channel state (only here, NOT in FreeMod — see FreeMod comment).
     for (int i = 0; i < MAXCHANS; ++i) {
@@ -182,6 +201,7 @@ void MLModule::SetOutputRate(int rate) {
     delete[] m_Temp;
     m_ringBuf = new smp16[m_rbSize]();
     m_Temp = new short[m_maxOutputTick * 2]();
+    AllocChannelCapture();
 
     // Set mixer pitch and sample rate on all channels
     for (int i = 0; i < MAXCHANS; i++) {
@@ -1750,6 +1770,25 @@ void MLModule::Output(vp sampbuf, u32 len) {
             m_nTickCount++;
             Update();
 
+            {
+                // Each channel's mono tick buffer, at the ring slots this tick's mix takes.
+                u32 tickLen = (u32)GetSongSpeed();
+                m_chanCaptureNum = (m_PlayMode == 0) ? (int)m_ChanNum : 0;
+                if (m_chanCaptureNum > MAXCHANS)
+                    m_chanCaptureNum = MAXCHANS;
+                for (int ch = 0; ch < m_chanCaptureNum; ch++) {
+                    CMLineSfx* c = m_pMixChord[ch];
+                    const float* src = (c && c->m_bMix && c->m_pMixBuf) ? c->m_pMixBuf : nullptr;
+                    u32 n = src ? (c->m_songSpeed < tickLen ? c->m_songSpeed : tickLen) : 0;
+                    float* ring = m_chanRing[ch];
+                    u32 pos = m_Write;
+                    for (u32 k = 0; k < tickLen; k++) {
+                        if (pos >= (u32)m_rbSize)
+                            pos = 0;
+                        ring[pos++] = k < n ? src[k] : 0.0f;
+                    }
+                }
+            }
             smp16* p = (smp16*)m_Temp;
             u32 size = (u32)GetSongSpeed();
             if ((m_Write + size) >= (u32)m_rbSize) {
@@ -1768,15 +1807,25 @@ void MLModule::Output(vp sampbuf, u32 len) {
         }
     } else {
         memset(pSmp, 0, len);
+        m_chanCaptureNum = 0;
         m_f1.frame++;
         return;
     }
     u32 size = len / 4;
+    if (m_chanOutCap < size) {
+        for (int ch = 0; ch < MAXCHANS; ch++) {
+            delete[] m_chanOut[ch];
+            m_chanOut[ch] = new float[size]();
+        }
+        m_chanOutCap = size;
+    }
     smp16* p = (smp16*)(vp)pSmp;
     for (u32 i = 0; i < size; i++) {
         if (m_Read == (u32)m_rbSize) {
             m_Read = 0;
         }
+        for (int ch = 0; ch < m_chanCaptureNum; ch++)
+            m_chanOut[ch][i] = m_chanRing[ch][m_Read];
         smp16* s = m_ringBuf + m_Read;
         s32 samp = s->left;
         p[i].left = samp;
