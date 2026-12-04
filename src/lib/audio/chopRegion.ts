@@ -10,6 +10,7 @@ import { Lfsr } from '../../engine/uprough/hitPlacement';
 import {
   generateChopPattern, chopEventsToCells, chopEventLanes, chopPatternFingerprint, chopEffects, chopSegmentInstrument, CHOP_ROWS_PER_PATTERN, TRACKER_SAMPLE_OFFSET,
   type ChopCell, type ChopCellOptions, type ChopEvent,
+  FURNACE_SAMPLE_POS_HIGH, furnaceOffsetHigh, setOffsetEffect,
 } from './BreakPatternGenerator';
 
 /** The record before it is stamped onto one pattern. */
@@ -73,11 +74,14 @@ export function expectedChopCells(region: ChopRegionCore): ChopCell[][] {
 
 function sameCell(a: TrackerCell | undefined, b: ChopCell): boolean {
   return a !== undefined && a.note === b.note && a.instrument === b.instrument && a.volume === b.volume
-    && a.effTyp === b.effTyp && a.eff === b.eff && (a.effTyp2 ?? 0) === (b.effTyp2 ?? 0) && (a.eff2 ?? 0) === (b.eff2 ?? 0);
+    && a.effTyp === b.effTyp && a.eff === b.eff && (a.effTyp2 ?? 0) === (b.effTyp2 ?? 0) && (a.eff2 ?? 0) === (b.eff2 ?? 0)
+    && (a.effTyp3 ?? 0) === (b.effTyp3 ?? 0) && (a.eff3 ?? 0) === (b.eff3 ?? 0);
 }
 
 function writeCell(row: TrackerCell, cell: ChopCell): void {
   Object.assign(row, { ...cell, effTyp2: cell.effTyp2 ?? 0, eff2: cell.eff2 ?? 0 });
+  // Column 3 is written only where a 92xx is or was: other rows keep their shape.
+  if (cell.effTyp3 !== undefined || row.effTyp3 !== undefined) { row.effTyp3 = cell.effTyp3 ?? 0; row.eff3 = cell.eff3 ?? 0; }
 }
 
 /** Calls `visit` for every lane row of a pattern of the generation: its row in the generation and the cell there. */
@@ -180,8 +184,10 @@ export function chopCellSlice(region: ChopRegionCore, cell: TrackerCell): { slic
   // a long break plays them from segment instruments, each 9xx relative to its own segment.
   const so = region.sampleOffset;
   if (so && (cell.instrument === region.sourceInstrumentId || so.segments?.some(([, id]) => id === cell.instrument))) {
+    const high = offsetHigh(region);
     const hit = cell.effTyp === (so.effTyp ?? TRACKER_SAMPLE_OFFSET)
-      ? so.offsets.find(([slice, offset]) => offset === cell.eff && chopOffsetInstrument(region, slice) === cell.instrument)
+      ? so.offsets.find(([slice, offset]) => (offset & 0xFF) === cell.eff && (!high || (cell.effTyp3 === FURNACE_SAMPLE_POS_HIGH && cell.eff3 === offset >> 8))
+        && chopOffsetInstrument(region, slice) === cell.instrument)
       : undefined;
     return hit ? { slice: hit[0], mode: 'offset' } : null;
   }
@@ -206,7 +212,7 @@ export function stepChopSlice(region: ChopRegionCore, cell: TrackerCell, delta: 
   const reversed = new Map(region.reverseInstrumentIds).get(slice);
   const offset = new Map(region.sampleOffset?.offsets).get(slice);
   if (hit.mode === 'reverse' && reversed !== undefined) cell.instrument = reversed;
-  else if (hit.mode === 'offset' && offset !== undefined) { cell.instrument = chopOffsetInstrument(region, slice); cell.eff = offset; }
+  else if (hit.mode === 'offset' && offset !== undefined) { cell.instrument = chopOffsetInstrument(region, slice); setOffsetEffect(cell, cell.effTyp, offset, offsetHigh(region)); }
   else {
     cell.instrument = region.instrumentIds[slice];
     if (hit.mode === 'offset') column2ToColumn1(cell);
@@ -219,12 +225,19 @@ function chopOffsetInstrument(region: ChopRegionCore, slice: number): number {
   return chopSegmentInstrument(region.sampleOffset?.segments, slice, region.sourceInstrumentId);
 }
 
-/** 9xx leaves column 1: the retrigger or delay that sat beside it in column 2 moves there. */
+/** True when the record's 91xx hits carry 92xx in column 3 (furnaceOffsetHigh). */
+function offsetHigh(region: ChopRegionCore): boolean {
+  const so = region.sampleOffset;
+  return !!so && furnaceOffsetHigh(so.effTyp ?? TRACKER_SAMPLE_OFFSET, so.offsets.map(([, offset]) => offset));
+}
+
+/** 9xx leaves column 1: the retrigger or delay that sat beside it in column 2 moves there, and its 92xx leaves column 3. */
 function column2ToColumn1(cell: TrackerCell): void {
   cell.effTyp = cell.effTyp2 ?? 0;
   cell.eff = cell.eff2 ?? 0;
   cell.effTyp2 = 0;
   cell.eff2 = 0;
+  if (cell.effTyp3 === FURNACE_SAMPLE_POS_HIGH) { cell.effTyp3 = 0; cell.eff3 = 0; }
 }
 
 /**
@@ -252,9 +265,10 @@ export function toggleChopReverse(region: ChopRegionCore, cell: TrackerCell): bo
     cell.instrument = own;
     return true;
   }
-  if (cell.effTyp !== 0 && (cell.effTyp2 ?? 0) !== 0) return false;
+  if ((cell.effTyp !== 0 && (cell.effTyp2 ?? 0) !== 0) || (offsetHigh(region) && (cell.effTyp3 ?? 0) !== 0)) return false;
   if (cell.effTyp !== 0) { cell.effTyp2 = cell.effTyp; cell.eff2 = cell.eff; }
-  Object.assign(cell, { instrument: chopOffsetInstrument(region, hit.slice), effTyp: region.sampleOffset?.effTyp ?? TRACKER_SAMPLE_OFFSET, eff: offset });
+  cell.instrument = chopOffsetInstrument(region, hit.slice);
+  setOffsetEffect(cell, region.sampleOffset?.effTyp ?? TRACKER_SAMPLE_OFFSET, offset, offsetHigh(region));
   return true;
 }
 

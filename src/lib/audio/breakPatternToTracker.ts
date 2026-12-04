@@ -14,14 +14,14 @@ import { getActiveFormatLimits, checkFormatViolation } from '../formatCompatibil
 import { stringNoteToXM } from '../xmConversions';
 import { analyzeBreak } from './BeatSliceAnalyzer';
 import {
-  generateChopPattern, chopEventLanes, sliceOffsetSegments, SAMPLE_OFFSET_UNIT, CHOP_ROWS_PER_PATTERN,
+  generateChopPattern, chopEventLanes, sliceOffsetSegments, maxSampleOffset, SAMPLE_OFFSET_UNIT, CHOP_ROWS_PER_PATTERN,
   TRACKER_SAMPLE_OFFSET, FURNACE_SAMPLE_POS, FURNACE_SAMPLE_POS_OLD,
   chopPatternFingerprint, findChopRegeneration, chopTargetIndices, DEFAULT_CHOP_OPTIONS, type ChopOptions,
 } from './BreakPatternGenerator';
 import { adoptChopRegion, chopLaneCells, type ChopRegionCore } from './chopRegion';
 import { getToneEngine } from '../../engine/ToneEngine';
 import { furnaceVoicePcm } from '../../engine/furnace-dispatch/userSampleWav';
-import { platformHonoursSamplePosition, platformName } from '../../engine/furnace-dispatch/samplePosition';
+import { platformHonoursSamplePosition, platformName, samplePositionRule } from '../../engine/furnace-dispatch/samplePosition';
 import { furnaceChannelChip } from '../import/furnaceEditorCells';
 import { furnacePcmFrameRatio } from '../../stores/instrument/sampleOperations';
 import { notify } from '@/stores/useNotificationStore';
@@ -180,9 +180,10 @@ function chopSampleFields(
 }
 
 /** Slice starts moved to the nearest frame 9xx can reach (a multiple of 256 sample frames). */
-function snapSlicesToOffsetGrid(slices: BeatSlice[], ratio: number): BeatSlice[] {
+function snapSlicesToOffsetGrid(slices: BeatSlice[], ratio: number, gridSteps = 1): BeatSlice[] {
+  const unit = SAMPLE_OFFSET_UNIT * gridSteps;
   return slices.map((slice) => {
-    const startFrame = Math.round(Math.round(slice.startFrame * ratio / SAMPLE_OFFSET_UNIT) * SAMPLE_OFFSET_UNIT / ratio);
+    const startFrame = Math.round(Math.round(slice.startFrame * ratio / unit) * unit / ratio);
     return { ...slice, startFrame: Math.min(startFrame, slice.endFrame - 1) };
   });
 }
@@ -237,13 +238,31 @@ export function sampleOffsetChopRefusal(sourceId: number, lanes = 1): string | n
     return 'Sample offset in a Furnace song needs a Furnace sample voice as the break. Use Separate instruments.';
   }
   const first = useCursorStore.getState().cursor.channelIndex;
+  let firstRule: { unitsPerFrame: number; gridSteps: number } | undefined;
   for (let ch = first; ch < first + lanes; ch++) {
     const chip = furnaceChannelChip(native, ch);
-    if (chip && !platformHonoursSamplePosition(chip.platform)) {
-      return `Sample offset does not work on channel ${ch + 1}: its chip (${platformName(chip.platform)}) has no sample position effect. Use Separate instruments.`;
+    if (!chip) continue;
+    const name = platformName(chip.platform);
+    if (!platformHonoursSamplePosition(chip.platform)) {
+      return `Sample offset does not work on channel ${ch + 1}: its chip (${name}) has no sample position effect. Use Separate instruments.`;
+    }
+    const rule = samplePositionRule(chip.platform, chip.chan);
+    if (!rule) {
+      return `Sample offset does not work on channel ${ch + 1}: its chip (${name}) plays a sample position only on its sample channels, not this one. Use Separate instruments.`;
+    }
+    firstRule ??= rule;
+    if (rule.unitsPerFrame !== firstRule.unitsPerFrame || rule.gridSteps !== firstRule.gridSteps) {
+      return `Sample offset does not work across channels ${first + 1}-${ch + 1}: their chips count the sample position in different units. Use Separate instruments.`;
     }
   }
   return null;
+}
+
+/** How `channel`'s chip reads the sample position (samplePositionRule); 1 unit per frame on a 256-frame grid outside a Furnace song. */
+function positionRule(channel = useCursorStore.getState().cursor.channelIndex): { unitsPerFrame: number; gridSteps: number } {
+  const native = useFormatStore.getState().furnaceNative;
+  const chip = native && furnaceChannelChip(native, channel);
+  return (chip && samplePositionRule(chip.platform, chip.chan)) || { unitsPerFrame: 1, gridSteps: 1 };
 }
 
 /**
@@ -257,8 +276,10 @@ export async function writeChopPattern(
   const useOffset = options.sliceMethod === 'offset';
   const offsetRefusal = useOffset ? sampleOffsetChopRefusal(source.id, options.splitChannels ? 3 : 1) : null;
   if (offsetRefusal) { notify.error(offsetRefusal); return null; }
-  const ratio = sampleFrameRatio(source, audioBuffer);
-  const hitSlices = useOffset ? snapSlicesToOffsetGrid(slices, ratio) : slices;
+  // The chip's position unit scales the stored-frame ratio (C140 counts half frames, Supervision bytes of two).
+  const rule = positionRule();
+  const ratio = sampleFrameRatio(source, audioBuffer) * (isFurnaceSong() ? rule.unitsPerFrame : 1);
+  const hitSlices = useOffset ? snapSlicesToOffsetGrid(slices, ratio, rule.gridSteps) : slices;
   const analysis = analyzeBreak(audioBuffer, hitSlices, source.sample?.sliceConfig?.loopBars);
   // No per-format effect table exists: a native chip format may lack 2xx / 9xx, so those tricks are skipped there.
   const limits = getActiveFormatLimits();
@@ -274,8 +295,9 @@ export async function writeChopPattern(
   const speed = useTransportStore.getState().speed || 6;
 
   // 9xx reaches 0xFF * 256 frames and XM (the play-time module) has no extended offset, so a longer
-  // break is split into segment instruments; every slice plays with 9xx on its segment.
-  const offsetSplit = useOffset ? sliceOffsetSegments(hitSlices, ratio, segmentRatio(source, ratio)) : null;
+  // break is split into segment instruments; every slice plays with 9xx on its segment. Furnace 91xx
+  // adds 92xx and reaches 0xFFFF steps (maxSampleOffset), so its break stays one instrument.
+  const offsetSplit = useOffset ? sliceOffsetSegments(hitSlices, ratio, segmentRatio(source, ratio), maxSampleOffset(sampleOffsetCode())) : null;
   // A pitch-drop hit plays 2xx in the one effect column, so it needs its slice instrument even in 9xx mode.
   const slideSlices = events.filter((e) => e.slide !== undefined).map((e) => e.slice);
   const needInstrument = useOffset ? [...new Set(slideSlices)] : slices.map((_, i) => i);
@@ -380,10 +402,10 @@ export async function adoptChopPattern(source: InstrumentConfig, patternIndex: n
   if (!bytes || slices.length === 0) throw new Error('The break instrument has no sliced sample');
   const audioBuffer = await getToneEngine().decodeAudioData(bytes);
   const analysis = analyzeBreak(audioBuffer, slices, source.sample?.sliceConfig?.loopBars);
-  const ratio = sampleFrameRatio(source, audioBuffer);
+  const ratio = sampleFrameRatio(source, audioBuffer) * (isFurnaceSong() ? positionRule(channels[0]).unitsPerFrame : 1);
   const before = useTrackerStore.getState().patterns[patternIndex];
   // Hits on the break itself, or on one of its 9xx segment instruments, play their slice with 9xx.
-  const offsetSplit = sliceOffsetSegments(slices, ratio, segmentRatio(source, ratio));
+  const offsetSplit = sliceOffsetSegments(slices, ratio, segmentRatio(source, ratio), maxSampleOffset(sampleOffsetCode()));
   const offsetInstruments = new Set([source.id, ...segmentCuts(offsetSplit.segments, audioBuffer)
     .flatMap((cut) => findSliceInstrument(source, cut, false) ?? [])]);
   const offsetCode = sampleOffsetCode();

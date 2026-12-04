@@ -357,7 +357,7 @@ export function generateChopPattern(
 }
 
 /** The cell fields the generator writes; the shape `setCell` takes. */
-export interface ChopCell { note: number; instrument: number; volume: number; effTyp: number; eff: number; effTyp2?: number; eff2?: number }
+export interface ChopCell { note: number; instrument: number; volume: number; effTyp: number; eff: number; effTyp2?: number; eff2?: number; effTyp3?: number; eff3?: number }
 
 export interface ChopCellOptions {
   bars: number;
@@ -398,11 +398,37 @@ export const TRACKER_SAMPLE_OFFSET = 0x09;
  * (furnace-wasm/common/FurnaceSequencer.cpp, case 0x90..0x9f). A song with the old sample offset
  * compat flag reads 9xxx as position xxx * 256, so 90xx is xx * 256. Without the flag 90xx / 91xx /
  * 92xx set byte 0 / 1 / 2 of the channel's position and the row plays from it, so 91xx is xx * 256.
- * shortcut: 91xx alone assumes bytes 0 and 2 of the channel's position are 0 (true unless a 90xx or
- * 92xx was typed on that channel earlier); write 9000 and 9200 in further columns when that bites.
+ * A break longer than 0xFF * 256 frames plays 91xx with 92xx (byte 2) in the third column on every
+ * offset hit, so no hit keeps a stale byte 2 from the one before (furnaceOffsetHigh).
+ * shortcut: 91xx assumes byte 0 of the channel's position is 0, and a short break's 91xx assumes byte 2
+ * is 0 (true unless a 90xx or 92xx was typed on that channel earlier); write 9000 / 9200 too when that bites.
  */
 export const FURNACE_SAMPLE_POS_OLD = 0x90;
 export const FURNACE_SAMPLE_POS = 0x91;
+export const FURNACE_SAMPLE_POS_HIGH = 0x92;
+
+/**
+ * The most 256-frame steps one hit reaches with `effTyp`: 91xx + 92xx reach 0xFFFF steps. Tracker 9xx and
+ * the old-mode 90xx stay at 0xFF. shortcut: old mode 9Nxx reaches 0xFFF via the code's low nibble; longer
+ * old-mode breaks still split into segment instruments, use the nibble when that bites.
+ */
+export function maxSampleOffset(effTyp: number): number {
+  return effTyp === FURNACE_SAMPLE_POS ? 0xFFFF : 0xFF;
+}
+
+/** True when the hits with these offsets write 92xx beside 91xx: some offset passes byte 1. */
+export function furnaceOffsetHigh(effTyp: number, offsets: Iterable<number>): boolean {
+  if (effTyp !== FURNACE_SAMPLE_POS) return false;
+  for (const offset of offsets) if (offset > 0xFF) return true;
+  return false;
+}
+
+/** Sets a hit's offset fields: column 1 holds the code and byte 1, column 3 the 92xx byte 2 when `high`. */
+export function setOffsetEffect(cell: { effTyp: number; eff: number; effTyp3?: number; eff3?: number }, effTyp: number, offset: number, high: boolean): void {
+  cell.effTyp = effTyp;
+  cell.eff = offset & 0xFF;
+  if (high) { cell.effTyp3 = FURNACE_SAMPLE_POS_HIGH; cell.eff3 = offset >> 8; }
+}
 /** 9xx moves the start in 256-frame steps, up to xx = 0xFF. */
 export const SAMPLE_OFFSET_UNIT = 256;
 
@@ -429,7 +455,7 @@ export function sliceOffsets(slices: readonly { startFrame: number }[], frameRat
  * fits in one 9xx range returns one segment and the same offsets as `sliceOffsets`.
  */
 export function sliceOffsetSegments(
-  slices: readonly { startFrame: number }[], frameRatio = 1, segmentRatio = 1,
+  slices: readonly { startFrame: number }[], frameRatio = 1, segmentRatio = 1, max = 0xFF,
 ): { offsets: Map<number, number>; segments: { firstSlice: number; startFrame: number }[] } {
   const offsets = new Map<number, number>();
   const segments = [{ firstSlice: 0, startFrame: 0 }];
@@ -437,7 +463,7 @@ export function sliceOffsetSegments(
     let seg = segments[segments.length - 1]!;
     const ratio = segments.length === 1 ? frameRatio : segmentRatio;
     let offset = Math.round((slice.startFrame - seg.startFrame) * ratio / SAMPLE_OFFSET_UNIT);
-    if (offset > 0xFF) {
+    if (offset > max) {
       seg = { firstSlice: i, startFrame: slice.startFrame };
       segments.push(seg);
       offset = 0;
@@ -557,8 +583,8 @@ export function chopEventsToCells(events: readonly ChopEvent[], options: ChopCel
     const extended = event.retrig ? fx.retrig(options.speed) : delayTicks > 0 ? fx.delay(delayTicks) : null;
     if (offset !== undefined) {
       // 9xx takes the first column; retrig / delay move to the second, which an XM cell cannot hold.
-      cell.effTyp = options.sampleOffset!.effTyp ?? TRACKER_SAMPLE_OFFSET;
-      cell.eff = offset;
+      const effTyp = options.sampleOffset!.effTyp ?? TRACKER_SAMPLE_OFFSET;
+      setOffsetEffect(cell, effTyp, offset, furnaceOffsetHigh(effTyp, options.sampleOffset!.offsets.values()));
       if (extended) [cell.effTyp2, cell.eff2] = extended;
     } else if (extended) {
       [cell.effTyp, cell.eff] = extended;
@@ -612,7 +638,8 @@ export const CHOP_ROWS_PER_PATTERN = 64;
 /** Cell fingerprint of a pattern: every channel's rows, the fields a hand edit changes. */
 export function chopPatternFingerprint(pattern: Pick<Pattern, 'channels'>): string {
   return pattern.channels.map((ch) => ch.rows.map((r) =>
-    `${r.note},${r.instrument},${r.volume},${r.effTyp},${r.eff},${r.effTyp2},${r.eff2}`).join(';')).join('|');
+    // Column 3 joins only when set, so a fingerprint stored before 92xx existed still matches.
+    `${r.note},${r.instrument},${r.volume},${r.effTyp},${r.eff},${r.effTyp2},${r.eff2}${r.effTyp3 || r.eff3 ? `,${r.effTyp3},${r.eff3}` : ''}`).join(';')).join('|');
 }
 
 /**
@@ -639,7 +666,7 @@ export function findChopRegeneration(
 /** No cell in any channel holds a note, instrument, volume or effect. */
 export function patternIsEmpty(pattern: Pick<Pattern, 'channels'>): boolean {
   return pattern.channels.every((ch) => ch.rows.every((c) =>
-    !c.note && !c.instrument && !c.volume && !c.effTyp && !c.eff && !c.effTyp2 && !c.eff2));
+    !c.note && !c.instrument && !c.volume && !c.effTyp && !c.eff && !c.effTyp2 && !c.eff2 && !c.effTyp3 && !c.eff3));
 }
 
 /**

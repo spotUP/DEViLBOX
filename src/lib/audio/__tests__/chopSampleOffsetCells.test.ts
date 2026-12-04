@@ -1,6 +1,6 @@
 /** Sample offset (9xx) mode of the chop generator: source instrument, 9xx, ECx cut, fallbacks. */
 import { describe, it, expect } from 'vitest';
-import { chopEventsToCells, sliceOffsets, FURNACE_SAMPLE_POS, FURNACE_SAMPLE_POS_OLD, type ChopEvent } from '../BreakPatternGenerator';
+import { chopEventsToCells, sliceOffsets, sliceOffsetSegments, maxSampleOffset, FURNACE_SAMPLE_POS, FURNACE_SAMPLE_POS_OLD, type ChopEvent } from '../BreakPatternGenerator';
 
 const ev = (step: number, slice: number, extra: Partial<ChopEvent> = {}): ChopEvent =>
   ({ bar: 0, step, slice, reverse: false, pitch: 0, velocity: 1, retrig: false, delay: 0, ...extra });
@@ -62,5 +62,23 @@ describe('chop cells in sample offset mode', () => {
       sampleOffset: { instrument: 1, offsets: new Map([[0, 0]]), sliceRows: [2], effTyp: FURNACE_SAMPLE_POS },
     });
     expect(cells[2]).toMatchObject({ note: 97, effTyp: 0 });
+  });
+
+  it('Furnace 91xx past byte 1: every hit also writes 92xx (byte 2) in column 3, even when byte 2 is 0', () => {
+    const cells = chopEventsToCells([ev(0, 0), ev(4, 1, { retrig: true })], {
+      bars: 1, instrumentIds: [10, 11], reverseInstrumentIds: new Map(), baseNote: 49, speed: 6, furnaceEffects: true,
+      sampleOffset: { instrument: 1, offsets: new Map([[0, 0x10], [1, 0x123]]), sliceRows: [4, 12], effTyp: FURNACE_SAMPLE_POS },
+    });
+    expect(cells[0]).toMatchObject({ instrument: 1, effTyp: 0x91, eff: 0x10, effTyp3: 0x92, eff3: 0 });
+    expect(cells[4]).toMatchObject({ instrument: 1, effTyp: 0x91, eff: 0x23, effTyp2: 0x0C, eff2: 3, effTyp3: 0x92, eff3: 1 });
+  });
+
+  it('a long break stays one instrument with 91xx + 92xx, but splits into segments for 9xx and old-mode 90xx', () => {
+    const slices = [{ startFrame: 0 }, { startFrame: 0x180 * 256 }];
+    const wide = sliceOffsetSegments(slices, 1, 1, maxSampleOffset(FURNACE_SAMPLE_POS));
+    expect(wide.segments).toHaveLength(1);
+    expect([...wide.offsets]).toEqual([[0, 0], [1, 0x180]]);
+    expect(sliceOffsetSegments(slices, 1, 1, maxSampleOffset(FURNACE_SAMPLE_POS_OLD)).segments).toHaveLength(2);
+    expect(maxSampleOffset(0x09)).toBe(0xFF);
   });
 });

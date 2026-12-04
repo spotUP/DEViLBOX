@@ -17,7 +17,7 @@ vi.mock('@engine/ToneEngine', () => ({
 
 import { useInstrumentStore, useTrackerStore, useFormatStore, useCursorStore } from '@/stores';
 import { FurnaceDispatchPlatform } from '@/engine/furnace-dispatch/platforms';
-import { platformHonoursSamplePosition } from '@/engine/furnace-dispatch/samplePosition';
+import { platformHonoursSamplePosition, samplePositionRule } from '@/engine/furnace-dispatch/samplePosition';
 import { useHistoryStore } from '@/stores/useHistoryStore';
 import { notify } from '@/stores/useNotificationStore';
 import { writeChopPattern, exportSliceInstruments, sampleOffsetChopRefusal, sampleOffsetCode } from '@/lib/audio/breakPatternToTracker';
@@ -185,6 +185,37 @@ describe('Furnace slice instruments', () => {
       loadSong([[FurnaceDispatchPlatform.AMIGA, 4]]);
       useInstrumentStore.setState({ instruments: [{ ...amigaVoice(), synthType: 'Sampler', furnace: undefined } as InstrumentConfig] });
       expect(sampleOffsetChopRefusal(1)).toMatch(/needs a Furnace sample voice/);
+    });
+
+    it('refuses a channel of a supported chip that plays no sample position, by channel and chip name', () => {
+      loadSong([[FurnaceDispatchPlatform.NES, 5]]);
+      expect(sampleOffsetChopRefusal(1)).toBe('Sample offset does not work on channel 1: its chip (NES) plays a sample position only on its sample channels, not this one. Use Separate instruments.');
+      useCursorStore.setState((s) => ({ cursor: { ...s.cursor, channelIndex: 4 } }));
+      expect(sampleOffsetChopRefusal(1)).toBeNull();
+      // Genesis: FM channels 0-4 refuse, the DAC channel 5 plays; a second chip's channels count from its own 0.
+      loadSong([[FurnaceDispatchPlatform.AMIGA, 4], [FurnaceDispatchPlatform.GENESIS, 10]]);
+      useCursorStore.setState((s) => ({ cursor: { ...s.cursor, channelIndex: 8 } }));
+      expect(sampleOffsetChopRefusal(1)).toMatch(/channel 9: its chip \(GENESIS\) plays a sample position only/);
+      useCursorStore.setState((s) => ({ cursor: { ...s.cursor, channelIndex: 9 } }));
+      expect(sampleOffsetChopRefusal(1)).toBeNull();
+    });
+
+    it('refuses a split chop whose lanes count the position in different units', () => {
+      loadSong([[FurnaceDispatchPlatform.AMIGA, 1], [FurnaceDispatchPlatform.C140, 24]]);
+      expect(sampleOffsetChopRefusal(1, 2)).toMatch(/different units/);
+    });
+
+    it('reads each chip\'s position unit: C140 half frames, Supervision 4-bit bytes, NES DPCM 64-byte steps', () => {
+      const P = FurnaceDispatchPlatform;
+      expect(samplePositionRule(P.AMIGA, 3)).toEqual({ unitsPerFrame: 1, gridSteps: 1 });
+      expect(samplePositionRule(P.C140, 0)).toEqual({ unitsPerFrame: 2, gridSteps: 1 });
+      expect(samplePositionRule(P.C219, 0)).toEqual({ unitsPerFrame: 1, gridSteps: 1 });
+      expect(samplePositionRule(P.SUPERVISION, 2)).toEqual({ unitsPerFrame: 0.5, gridSteps: 1 });
+      expect(samplePositionRule(P.SUPERVISION, 0)).toBeNull();
+      expect(samplePositionRule(P.NES, 4)).toEqual({ unitsPerFrame: 1, gridSteps: 2 });
+      expect(samplePositionRule(P.QSOUND, 15)).not.toBeNull();
+      expect(samplePositionRule(P.QSOUND, 16)).toBeNull();
+      expect(samplePositionRule(P.YM2610, 0)).toBeNull();
     });
 
     it('lists exactly the 38 platform ids of the 29 chip sources that handle DIV_CMD_SAMPLE_POS', () => {
