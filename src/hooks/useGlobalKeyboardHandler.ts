@@ -1912,7 +1912,8 @@ export function useGlobalKeyboardHandler(options: UseGlobalKeyboardHandlerOption
       // keyboard events, Escape included. Running the scheme here bound Escape to
       // stop / toggle_edit_mode and stopped the event in window capture, so the
       // modal's own Escape-to-close never ran.
-      if (useUIStore.getState().modalOpen) {
+      const ui = useUIStore.getState();
+      if (ui.modalOpen || ui.openModalCount > 0) {
         return;
       }
 

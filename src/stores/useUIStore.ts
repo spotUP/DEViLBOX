@@ -84,6 +84,8 @@ interface UIStore {
   modalData: Record<string, unknown> | null;
   /** The modal a stacked modal was opened over (e.g. the instrument editor under the FX editor); closeModal returns to it. */
   modalReturn: { id: ModalId; data: Record<string, unknown> | null } | null;
+  /** How many components/ui/Modal instances are open now (nested modals count each). The global keyboard handler stays off while above 0. Transient, never persisted. */
+  openModalCount: number;
   showPatterns: boolean;
   editorFullscreen: boolean;
   showAutomationLanes: boolean;
@@ -183,6 +185,9 @@ interface UIStore {
   decreaseTrackZoom: () => void;
   openModal: (modalId: ModalId, data?: Record<string, unknown>) => void;
   closeModal: () => void;
+  /** Called by components/ui/Modal on open / close; pairs must match. */
+  modalMounted: () => void;
+  modalUnmounted: () => void;
   togglePatterns: () => void;
   toggleEditorFullscreen: () => void;
   setEditorFullscreen: (v: boolean) => void;
@@ -300,6 +305,7 @@ export const useUIStore = create<UIStore>()(
       modalOpen: null,
       modalData: null,
       modalReturn: null,
+      openModalCount: 0,
       showPatterns: false,
       editorFullscreen: false,
       showAutomationLanes: false,
@@ -454,6 +460,12 @@ export const useUIStore = create<UIStore>()(
           state.modalData = back?.data ?? null;
           state.modalReturn = null;
         }),
+
+      modalMounted: () =>
+        set((state) => { state.openModalCount += 1; }),
+
+      modalUnmounted: () =>
+        set((state) => { state.openModalCount = Math.max(0, state.openModalCount - 1); }),
 
       togglePatterns: () =>
         set((state) => {
