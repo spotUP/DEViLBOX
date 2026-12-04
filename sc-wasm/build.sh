@@ -1,9 +1,9 @@
 #!/bin/bash
 # Build scsynth WASM (public/sc/SC.*) with the core ChaosUGens compiled in.
-# Usage: sc-wasm/build.sh [fetch|configure|build|all]   (default: all)
+# Usage: sc-wasm/build.sh [fetch|configure|build|install|all]   (default: all)
 # Every step skips when already done, so a re-run resumes. Sources and the build
-# tree live in the gitignored sc-wasm/src/. Output is NOT copied to public/sc:
-# diff exports and glue (Module.audioDriver / oscDriver) against public/sc/SC.js first.
+# tree live in the gitignored sc-wasm/src/. `all` does not copy to public/sc; `install` does,
+# after diffing exports and glue (Module.audioDriver / oscDriver) against public/sc/SC.js.
 #
 # Recipe: thoughts/spot/2026-11-26_chaos-ugens-result.md, plan
 # thoughts/shared/plans/2026-11-26_sc-chaos-ugens.md.
@@ -84,8 +84,29 @@ fetch() {
   if ! grep -qw 'Chaos_Load' "$ci"; then
     perl -0pi -e 's/(extern void FFT_UGens_Load\(InterfaceTable\* table\);\n)/$1extern void Chaos_Load(InterfaceTable* table);\n/; s/(\n    FFT_UGens_Load\(&gInterfaceTable\);\n)/$1    Chaos_Load(&gInterfaceTable);\n/' "$ci"
   fi
+  # Static link: these plugin TUs define a global `InterfaceTable *ft` that clashes with
+  # FFTInterfaceTable.cpp's shared ft (duplicate symbol at wasm-ld). Make them TU-local,
+  # the `static InterfaceTable *ft;` convention the other static-listed sc3-plugins use.
+  # (FFT2InterfaceTable/UnpackFFTUGens also define ft but are never pulled from the archive.)
+  # DWGPlucked.cpp #includes dwglib/DWG.cpp, whose DWG.hpp declares `extern ft`; so the
+  # static definition moves into DWG.hpp and DWGPlucked.cpp's own definition goes.
+  local s3="$SC/server/plugins/sc3-plugins/source"
+  perl -pi -e 's/^InterfaceTable\s*\*\s*ft;/static InterfaceTable *ft;/' "$s3/AntiAliasingOscillators/AntiAliasingOscillators.cpp"
+  perl -pi -e 's/^extern\s+InterfaceTable\s*\*\s*ft;/static InterfaceTable *ft;/' "$s3/DWGUGens/dwglib/DWG.hpp"
+  perl -pi -e 's/^(static\s+)?InterfaceTable\s*\*\s*ft;/\/\/ ft: static in dwglib\/DWG.hpp (wasm static link)/' "$s3/DWGUGens/DWGPlucked.cpp"
+  grep -q '^static InterfaceTable \*ft;' "$s3/AntiAliasingOscillators/AntiAliasingOscillators.cpp" \
+    && grep -q '^static InterfaceTable \*ft;' "$s3/DWGUGens/dwglib/DWG.hpp" \
+    && ! grep -qE '^(static )?InterfaceTable \*ft;' "$s3/DWGUGens/DWGPlucked.cpp" \
+    || { echo "[ERROR] static ft patch did not apply" >&2; exit 1; }
   # Emscripten 3.x dropped EXTRA_EXPORTED_RUNTIME_METHODS.
   perl -pi -e 's/EXTRA_EXPORTED_RUNTIME_METHODS/EXPORTED_RUNTIME_METHODS/g' "$cm"
+  # Emscripten 3.1.40 assigns only EXPORTED_FUNCTIONS onto Module (the old shipped build put
+  # every export there). scsynth's own EM_ASM (audio driver + OSC endpoint) calls
+  # Module._malloc / Module._free, so name them, plus _main for callMain.
+  grep -q 'EXPORTED_FUNCTIONS' "$cm" \
+    || perl -pi -e 's/(-s INITIAL_MEMORY=268435456)/$1 -s EXPORTED_FUNCTIONS=[\\"_main\\",\\"_malloc\\",\\"_free\\"]/' "$cm"
+  grep -q 'EXPORTED_FUNCTIONS=\[\\"_main\\",\\"_malloc\\",\\"_free\\"\]' "$cm" \
+    || { echo "[ERROR] EXPORTED_FUNCTIONS patch did not apply" >&2; exit 1; }
 
   grep -qE '^[[:space:]]+ChaosUGens\.cpp$' "$cm" && [ "$(grep -cw 'Chaos_Load' "$ci")" = 2 ] \
     || { echo "[ERROR] ChaosUGens edits did not apply" >&2; exit 1; }
@@ -111,10 +132,25 @@ build() {
   ls -l "$BUILD/server/scsynth/scsynth."{js,wasm,worker.js}
 }
 
+# Copy the build to public/sc under the app's names. No text edit: the glue keeps naming
+# scsynth.wasm / scsynth.worker.js; the app maps them through Module.locateFile.
+install_sc() {
+  local o="$BUILD/server/scsynth" d="$HERE/../public/sc"
+  grep -q 'Module\["_malloc"\]=' "$o/scsynth.js" \
+    || { echo "[ERROR] scsynth.js does not export Module._malloc (scsynth EM_ASM needs it)" >&2; exit 1; }
+  [ "$(strings "$o/scsynth.wasm" | grep -cxE 'LorenzL|HenonN|CuspN')" = 3 ] \
+    || { echo "[ERROR] scsynth.wasm lacks the ChaosUGens" >&2; exit 1; }
+  cp "$o/scsynth.js" "$d/SC.js"
+  cp "$o/scsynth.wasm" "$d/SC.wasm"
+  cp "$o/scsynth.worker.js" "$d/SC.worker.js"
+  ls -l "$d/SC."{js,wasm,worker.js}
+}
+
 case "$STEP" in
   fetch) fetch ;;
   configure) fetch; configure ;;
   build) build ;;
+  install) install_sc ;;
   all) fetch; configure; build ;;
-  *) echo "usage: $0 [fetch|configure|build|all]" >&2; exit 2 ;;
+  *) echo "usage: $0 [fetch|configure|build|install|all]" >&2; exit 2 ;;
 esac
