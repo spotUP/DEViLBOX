@@ -398,34 +398,37 @@ export const TRACKER_SAMPLE_OFFSET = 0x09;
  * (furnace-wasm/common/FurnaceSequencer.cpp, case 0x90..0x9f). A song with the old sample offset
  * compat flag reads 9xxx as position xxx * 256, so 90xx is xx * 256. Without the flag 90xx / 91xx /
  * 92xx set byte 0 / 1 / 2 of the channel's position and the row plays from it, so 91xx is xx * 256.
- * A break longer than 0xFF * 256 frames plays 91xx with 92xx (byte 2) in the third column on every
- * offset hit, so no hit keeps a stale byte 2 from the one before (furnaceOffsetHigh).
- * shortcut: 91xx assumes byte 0 of the channel's position is 0, and a short break's 91xx assumes byte 2
- * is 0 (true unless a 90xx or 92xx was typed on that channel earlier); write 9000 / 9200 too when that bites.
+ * Every 91xx hit writes 92xx (byte 2) in the third column: sampleOff is set only in the channel
+ * constructor (furnace engine.h:372) and never on note-on, and 91xx / 92xx replace one byte each
+ * (playback.cpp:1327-1328, sent at row end :1641), so a 92xx from an earlier hit or typed by hand stays.
+ * shortcut: 91xx keeps byte 0 as it is; the chop never writes 90xx in this mode, so only a hand-typed
+ * 90xx on the channel moves the start (by under 256 frames); write 9000 too if that bites.
  */
 export const FURNACE_SAMPLE_POS_OLD = 0x90;
 export const FURNACE_SAMPLE_POS = 0x91;
 export const FURNACE_SAMPLE_POS_HIGH = 0x92;
 
 /**
- * The most 256-frame steps one hit reaches with `effTyp`: 91xx + 92xx reach 0xFFFF steps. Tracker 9xx and
- * the old-mode 90xx stay at 0xFF. shortcut: old mode 9Nxx reaches 0xFFF via the code's low nibble; longer
- * old-mode breaks still split into segment instruments, use the nibble when that bites.
+ * The most 256-frame steps one hit reaches with `effTyp`: 91xx + 92xx reach 0xFFFF steps; old-mode 9Nxx
+ * reaches 0xFFF, its code's low nibble being bits 8-11 (furnace playback.cpp:1323). Tracker 9xx stays at 0xFF.
  */
 export function maxSampleOffset(effTyp: number): number {
-  return effTyp === FURNACE_SAMPLE_POS ? 0xFFFF : 0xFF;
+  return effTyp === FURNACE_SAMPLE_POS ? 0xFFFF : effTyp === FURNACE_SAMPLE_POS_OLD ? 0xFFF : 0xFF;
 }
 
-/** True when the hits with these offsets write 92xx beside 91xx: some offset passes byte 1. */
-export function furnaceOffsetHigh(effTyp: number, offsets: Iterable<number>): boolean {
-  if (effTyp !== FURNACE_SAMPLE_POS) return false;
-  for (const offset of offsets) if (offset > 0xFF) return true;
-  return false;
+/** The code one hit writes: old mode puts bits 8-11 of the offset in the code's low nibble (9Nxx). */
+export function offsetEffectCode(effTyp: number, offset: number): number {
+  return effTyp === FURNACE_SAMPLE_POS_OLD ? FURNACE_SAMPLE_POS_OLD | (offset >> 8) : effTyp;
+}
+
+/** True when the hits write 92xx beside 91xx: always for 91xx, since byte 2 persists (see FURNACE_SAMPLE_POS). */
+export function furnaceOffsetHigh(effTyp: number): boolean {
+  return effTyp === FURNACE_SAMPLE_POS;
 }
 
 /** Sets a hit's offset fields: column 1 holds the code and byte 1, column 3 the 92xx byte 2 when `high`. */
 export function setOffsetEffect(cell: { effTyp: number; eff: number; effTyp3?: number; eff3?: number }, effTyp: number, offset: number, high: boolean): void {
-  cell.effTyp = effTyp;
+  cell.effTyp = offsetEffectCode(effTyp, offset);
   cell.eff = offset & 0xFF;
   if (high) { cell.effTyp3 = FURNACE_SAMPLE_POS_HIGH; cell.eff3 = offset >> 8; }
 }
@@ -584,7 +587,7 @@ export function chopEventsToCells(events: readonly ChopEvent[], options: ChopCel
     if (offset !== undefined) {
       // 9xx takes the first column; retrig / delay move to the second, which an XM cell cannot hold.
       const effTyp = options.sampleOffset!.effTyp ?? TRACKER_SAMPLE_OFFSET;
-      setOffsetEffect(cell, effTyp, offset, furnaceOffsetHigh(effTyp, options.sampleOffset!.offsets.values()));
+      setOffsetEffect(cell, effTyp, offset, furnaceOffsetHigh(effTyp));
       if (extended) [cell.effTyp2, cell.eff2] = extended;
     } else if (extended) {
       [cell.effTyp, cell.eff] = extended;

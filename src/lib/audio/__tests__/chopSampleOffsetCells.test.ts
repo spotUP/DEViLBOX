@@ -73,12 +73,32 @@ describe('chop cells in sample offset mode', () => {
     expect(cells[4]).toMatchObject({ instrument: 1, effTyp: 0x91, eff: 0x23, effTyp2: 0x0C, eff2: 3, effTyp3: 0x92, eff3: 1 });
   });
 
-  it('a long break stays one instrument with 91xx + 92xx, but splits into segments for 9xx and old-mode 90xx', () => {
+  it('Furnace 91xx in a short break still writes 9200: byte 2 persists from earlier hits (playback.cpp:1327)', () => {
+    const cells = chopEventsToCells([ev(0, 0)], {
+      bars: 1, instrumentIds: [10], reverseInstrumentIds: new Map(), baseNote: 49, speed: 6, furnaceEffects: true,
+      sampleOffset: { instrument: 1, offsets: new Map([[0, 0x10]]), sliceRows: [4], effTyp: FURNACE_SAMPLE_POS },
+    });
+    expect(cells[0]).toMatchObject({ effTyp: 0x91, eff: 0x10, effTyp3: 0x92, eff3: 0 });
+  });
+
+  it('old-mode 9Nxx carries bits 8-11 in the code nibble (playback.cpp:1323)', () => {
+    const cells = chopEventsToCells([ev(0, 0), ev(4, 1)], {
+      bars: 1, instrumentIds: [10, 11], reverseInstrumentIds: new Map(), baseNote: 49, speed: 6, furnaceEffects: true,
+      sampleOffset: { instrument: 1, offsets: new Map([[0, 0x10], [1, 0x123]]), sliceRows: [4, 12], effTyp: FURNACE_SAMPLE_POS_OLD },
+    });
+    expect(cells[0]).toMatchObject({ effTyp: 0x90, eff: 0x10 });
+    expect(cells[4]).toMatchObject({ effTyp: 0x91, eff: 0x23 });
+    expect(cells[4].effTyp3 ?? 0).toBe(0);
+  });
+
+  it('a long break stays one instrument with 91xx + 92xx, old-mode 9Nxx reaches 0xFFF, 9xx splits', () => {
     const slices = [{ startFrame: 0 }, { startFrame: 0x180 * 256 }];
     const wide = sliceOffsetSegments(slices, 1, 1, maxSampleOffset(FURNACE_SAMPLE_POS));
     expect(wide.segments).toHaveLength(1);
     expect([...wide.offsets]).toEqual([[0, 0], [1, 0x180]]);
-    expect(sliceOffsetSegments(slices, 1, 1, maxSampleOffset(FURNACE_SAMPLE_POS_OLD)).segments).toHaveLength(2);
+    expect(sliceOffsetSegments(slices, 1, 1, maxSampleOffset(FURNACE_SAMPLE_POS_OLD)).segments).toHaveLength(1);
+    expect(maxSampleOffset(FURNACE_SAMPLE_POS_OLD)).toBe(0xFFF);
+    expect(sliceOffsetSegments([{ startFrame: 0 }, { startFrame: 0x1100 * 256 }], 1, 1, maxSampleOffset(FURNACE_SAMPLE_POS_OLD)).segments).toHaveLength(2);
     expect(maxSampleOffset(0x09)).toBe(0xFF);
   });
 });

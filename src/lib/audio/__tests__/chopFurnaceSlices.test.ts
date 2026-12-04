@@ -205,6 +205,30 @@ describe('Furnace slice instruments', () => {
       expect(sampleOffsetChopRefusal(1, 2)).toMatch(/different units/);
     });
 
+    it('refuses a voice the instrument keeps out of the chip\'s sample mode, by channel, chip and reason', () => {
+      const P = FurnaceDispatchPlatform;
+      /** The break as a placed user sample (a Furnace sample voice) with the instrument's mode fields. */
+      const voice = (divInsType: number, useSample: boolean, useWave = false) => useInstrumentStore.setState({ instruments: [{ ...amigaVoice(),
+        furnace: { ...amigaVoice().furnace!, divInsType, userSample: {} as never, amiga: { ...amigaVoice().furnace!.amiga!, useSample, useWave } } }] });
+      loadSong([[P.AY8910, 3]]);
+      voice(6, false); // DIV_INS_AY, Use Sample off: ay.cpp:687 plays a tone
+      expect(sampleOffsetChopRefusal(1)).toBe('Sample offset does not work on channel 1: its chip (AY) plays the voice as a tone, not a sample: its Use Sample is off. Use Separate instruments.');
+      voice(6, true);
+      expect(sampleOffsetChopRefusal(1)).toBeNull();
+      voice(4, false); // DIV_INS_AMIGA is a sample instrument without the flag
+      expect(sampleOffsetChopRefusal(1)).toBeNull();
+      // NDS: channels 0-7 always play PCM (nds.cpp:312), 8-15 only a sample instrument.
+      loadSong([[P.NDS, 16]]);
+      voice(59, false); // DIV_INS_NDS
+      expect(sampleOffsetChopRefusal(1)).toBeNull();
+      useCursorStore.setState((s) => ({ cursor: { ...s.cursor, channelIndex: 8 } }));
+      expect(sampleOffsetChopRefusal(1)).toMatch(/channel 9: its chip \(NDS\) plays the voice as a tone/);
+      // Amiga: Use Wavetable wins over the sample (amiga.cpp:622).
+      loadSong([[P.AMIGA, 4]]);
+      voice(4, true, true);
+      expect(sampleOffsetChopRefusal(1)).toBe('Sample offset does not work on channel 1: its chip (AMIGA) plays the voice as a wavetable, not a sample: its Use Wavetable is on. Use Separate instruments.');
+    });
+
     it('reads each chip\'s position unit: C140 half frames, Supervision 4-bit bytes, NES DPCM 64-byte steps', () => {
       const P = FurnaceDispatchPlatform;
       expect(samplePositionRule(P.AMIGA, 3)).toEqual({ unitsPerFrame: 1, gridSteps: 1 });

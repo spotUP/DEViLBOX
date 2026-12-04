@@ -10,7 +10,7 @@ import { Lfsr } from '../../engine/uprough/hitPlacement';
 import {
   generateChopPattern, chopEventsToCells, chopEventLanes, chopPatternFingerprint, chopEffects, chopSegmentInstrument, CHOP_ROWS_PER_PATTERN, TRACKER_SAMPLE_OFFSET,
   type ChopCell, type ChopCellOptions, type ChopEvent,
-  FURNACE_SAMPLE_POS_HIGH, furnaceOffsetHigh, setOffsetEffect,
+  FURNACE_SAMPLE_POS_HIGH, furnaceOffsetHigh, setOffsetEffect, offsetEffectCode,
 } from './BreakPatternGenerator';
 
 /** The record before it is stamped onto one pattern. */
@@ -185,10 +185,11 @@ export function chopCellSlice(region: ChopRegionCore, cell: TrackerCell): { slic
   const so = region.sampleOffset;
   if (so && (cell.instrument === region.sourceInstrumentId || so.segments?.some(([, id]) => id === cell.instrument))) {
     const high = offsetHigh(region);
-    const hit = cell.effTyp === (so.effTyp ?? TRACKER_SAMPLE_OFFSET)
-      ? so.offsets.find(([slice, offset]) => (offset & 0xFF) === cell.eff && (!high || (cell.effTyp3 === FURNACE_SAMPLE_POS_HIGH && cell.eff3 === offset >> 8))
-        && chopOffsetInstrument(region, slice) === cell.instrument)
-      : undefined;
+    const effTyp = so.effTyp ?? TRACKER_SAMPLE_OFFSET;
+    // A 91xx hit chopped before every hit wrote 92xx has no column 3: byte 2 reads as 0.
+    const byte2 = cell.effTyp3 === FURNACE_SAMPLE_POS_HIGH ? cell.eff3 ?? 0 : 0;
+    const hit = so.offsets.find(([slice, offset]) => cell.effTyp === offsetEffectCode(effTyp, offset) && (offset & 0xFF) === cell.eff
+      && (!high || byte2 === offset >> 8) && chopOffsetInstrument(region, slice) === cell.instrument);
     return hit ? { slice: hit[0], mode: 'offset' } : null;
   }
   const forward = region.instrumentIds.indexOf(cell.instrument);
@@ -228,7 +229,7 @@ function chopOffsetInstrument(region: ChopRegionCore, slice: number): number {
 /** True when the record's 91xx hits carry 92xx in column 3 (furnaceOffsetHigh). */
 function offsetHigh(region: ChopRegionCore): boolean {
   const so = region.sampleOffset;
-  return !!so && furnaceOffsetHigh(so.effTyp ?? TRACKER_SAMPLE_OFFSET, so.offsets.map(([, offset]) => offset));
+  return !!so && furnaceOffsetHigh(so.effTyp ?? TRACKER_SAMPLE_OFFSET);
 }
 
 /** 9xx leaves column 1: the retrigger or delay that sat beside it in column 2 moves there, and its 92xx leaves column 3. */

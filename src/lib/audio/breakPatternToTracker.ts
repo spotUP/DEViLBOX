@@ -21,11 +21,11 @@ import {
 import { adoptChopRegion, chopLaneCells, type ChopRegionCore } from './chopRegion';
 import { getToneEngine } from '../../engine/ToneEngine';
 import { furnaceVoicePcm } from '../../engine/furnace-dispatch/userSampleWav';
-import { platformHonoursSamplePosition, platformName, samplePositionRule } from '../../engine/furnace-dispatch/samplePosition';
+import { platformHonoursSamplePosition, platformName, sampleModeRefusal, samplePositionRule } from '../../engine/furnace-dispatch/samplePosition';
 import { furnaceChannelChip } from '../import/furnaceEditorCells';
 import { furnacePcmFrameRatio } from '../../stores/instrument/sampleOperations';
 import { notify } from '@/stores/useNotificationStore';
-import { DIV_INS_ADPCMA } from '../export/FurnaceInstrumentEncoder';
+import { DIV_INS_ADPCMA, resolveInsType } from '../export/FurnaceInstrumentEncoder';
 
 /** Four bars of 16 rows: the tracker's standard pattern, inside every format's row limit. */
 const ROWS_PER_PATTERN = CHOP_ROWS_PER_PATTERN;
@@ -234,9 +234,12 @@ export function sampleOffsetChopRefusal(sourceId: number, lanes = 1): string | n
       ? 'Sample offset does not work on a Furnace voice outside a Furnace song: the chip does not read tracker 9xx. Use Separate instruments.'
       : null;
   }
-  if (!furnaceVoicePcm(voice?.furnace, furnaceSamples)) {
+  const furnace = voice?.furnace;
+  if (!furnace || !furnaceVoicePcm(furnace, furnaceSamples)) {
     return 'Sample offset in a Furnace song needs a Furnace sample voice as the break. Use Separate instruments.';
   }
+  // The chip's sample / tone / wavetable mode as the voice uploads it (FurnaceDispatchSynth encodes these fields).
+  const mode = { type: resolveInsType(furnace), useSample: !!furnace.amiga?.useSample, useWave: !!furnace.amiga?.useWave };
   const first = useCursorStore.getState().cursor.channelIndex;
   let firstRule: { unitsPerFrame: number; gridSteps: number } | undefined;
   for (let ch = first; ch < first + lanes; ch++) {
@@ -250,6 +253,8 @@ export function sampleOffsetChopRefusal(sourceId: number, lanes = 1): string | n
     if (!rule) {
       return `Sample offset does not work on channel ${ch + 1}: its chip (${name}) plays a sample position only on its sample channels, not this one. Use Separate instruments.`;
     }
+    const modeReason = sampleModeRefusal(chip.platform, chip.chan, mode);
+    if (modeReason) return `Sample offset does not work on channel ${ch + 1}: its chip (${name}) ${modeReason}. Use Separate instruments.`;
     firstRule ??= rule;
     if (rule.unitsPerFrame !== firstRule.unitsPerFrame || rule.gridSteps !== firstRule.gridSteps) {
       return `Sample offset does not work across channels ${first + 1}-${ch + 1}: their chips count the sample position in different units. Use Separate instruments.`;
