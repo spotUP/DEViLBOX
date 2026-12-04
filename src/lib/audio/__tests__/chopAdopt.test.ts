@@ -4,7 +4,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import { SLICES } from './chopFixture';
-import { chopPatternFingerprint, findChopRegeneration, generateChopPattern, type ChopOptions } from '../BreakPatternGenerator';
+import { chopPatternFingerprint, findChopRegeneration, generateChopPattern, type ChopEvent, type ChopOptions } from '../BreakPatternGenerator';
 import { adoptChopRegion, chopLaneCells, keptChopRows, regenerateChopBars, type ChopRegionCore } from '../chopRegion';
 import { adoptChopSource } from '../chopRegionLive';
 import type { Pattern, TrackerCell } from '../../../types/tracker';
@@ -137,6 +137,28 @@ describe('adoptChopRegion keeps typed effect commands through a regenerate', () 
         const { patterns: [after] } = regenerateChopBars([adopted], 0, 64, { density: 0.9, seed: 5, gate: 0, fade: 0, sweep: 0, pan: 0 });
         for (const row of rows) expect(after.channels[0].rows[row]).toEqual(pattern.channels[0].rows[row]);
       }
+    });
+  }
+});
+
+describe('adoptChopRegion reads gate, fade, sweep and pan back (inverse of the writer)', () => {
+  const hit = (bar: number, step: number, slice: number, fx: Partial<ChopEvent>): ChopEvent =>
+    ({ bar, step, slice, reverse: false, pitch: 0, velocity: 1, retrig: false, delay: 0, ...fx });
+  // One effect column (tracker): one effect per hit, each hit its own.
+  const EVENTS: ChopEvent[] = [
+    hit(0, 0, 0, { sweep: 3 }), hit(0, 4, 1, { fade: 'out' }), hit(0, 8, 2, { gate: 0.5 }), hit(0, 12, 3, { pan: 0x30 }),
+    hit(1, 0, 1, { reverse: true, velocity: 0.5, fade: 'in' }), hit(1, 4, 0, { sweep: -2 }),
+  ];
+  for (const effectFormat of ['xm', 'mod'] as const) {
+    it(`${effectFormat}: adopt then re-render gives the same events and cells`, () => {
+      const region: ChopRegionCore = { ...core(OPTIONS), effectFormat };
+      const [cells] = chopLaneCells(region, EVENTS);
+      const pattern = { length: 64, channels: [{ rows: cells.map((c) => ({ ...empty(), ...c })) }] } as unknown as ChopPattern;
+      const adopted = adoptChopRegion(pattern, region)!;
+      // MOD has no pan code: the pan hit plays plain, so nothing reads back.
+      const expected = effectFormat === 'mod' ? EVENTS.map(({ pan: _pan, ...e }) => e) : EVENTS;
+      expect(adopted.lockedRows).toEqual(expected);
+      expect(chopLaneCells(adopted, adopted.lockedRows)[0]).toEqual(cells);
     });
   }
 });

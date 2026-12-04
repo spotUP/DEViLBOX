@@ -689,6 +689,43 @@ function writeEffectCommands(cells: ChopCell[], events: readonly ChopEvent[], op
   }
 }
 
+/**
+ * The inverse of writeEffectCommands on one hit cell: the gate, fade, sweep and pan its effect columns
+ * play, read with the same code tables and scale, so writing the result back gives the same codes.
+ * `delay` is the hit's event.delay (the gate's cut tick counts from it). A volume slide of 00 (the
+ * Furnace stop after a fade) is no fade; MOD has no pan code, so it never reads one.
+ */
+export function readEffectCommands(cell: ChopCell, delay: number, options: ChopCellOptions): Pick<ChopEvent, 'gate' | 'fade' | 'sweep' | 'pan'> {
+  const format: ChopEffectFormat = options.furnaceEffects ? 'furnace' : options.effectFormat ?? 'xm';
+  const { speed } = options;
+  const scale = format === 'furnace' ? options.furnaceScale : undefined;
+  const out: Pick<ChopEvent, 'gate' | 'fade' | 'sweep' | 'pan'> = {};
+  for (const [typ, val] of COLUMN_FIELDS) {
+    const code = cell[typ] ?? 0;
+    const param = cell[val] ?? 0;
+    if (code === 0 && param === 0) continue;
+    if (code === PORTA_UP_CODE[format] || code === PORTA_DOWN_CODE[format]) {
+      out.sweep ??= sweepAmount(param, speed, scale) * (code === PORTA_UP_CODE[format] ? 1 : -1);
+    } else if (code === VOLUME_SLIDE_CODE[format] && param !== 0) {
+      out.fade ??= (param & 0x0F) !== 0 ? 'out' : 'in';
+    } else if (code === NOTE_CUT_CODE[format] && (code !== EFFECT_EXTENDED || (param & 0xF0) === 0xC0)) {
+      const ticks = code === EFFECT_EXTENDED ? param & 0x0F : param;
+      const delayTicks = Math.min(speed - 1, Math.round(delay * speed));
+      if (ticks > delayTicks) out.gate ??= (ticks - delayTicks) / speed;
+    } else if (code === PANNING_CODE[format]) {
+      out.pan ??= param;
+    }
+  }
+  return out;
+}
+
+/** The XM-unit sweep that sweepParam turns into `param`. */
+function sweepAmount(param: number, speed: number, scale: FurnaceChopScale | undefined): number {
+  if (!scale || !scale.linearPitch) return param;
+  const ticks = scale.slidesOnFirstTick ? speed : speed - 1;
+  return param * scale.pitchSlideSpeed * Math.max(1, ticks) / (8 * Math.max(1, speed - 1));
+}
+
 /** The retrigger / delay effects of the song format: Furnace codes in a Furnace song, else tracker E9x / EDx. */
 export function chopEffects(furnace: boolean | undefined): ChopEffects {
   return furnace ? FURNACE_CHOP_EFFECTS : TRACKER_CHOP_EFFECTS;

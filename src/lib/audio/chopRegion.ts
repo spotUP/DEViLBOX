@@ -10,7 +10,7 @@ import { Lfsr } from '../../engine/uprough/hitPlacement';
 import {
   generateChopPattern, chopEventsToCells, chopEventLanes, chopPatternFingerprint, chopEffects, chopSegmentInstrument, CHOP_ROWS_PER_PATTERN, TRACKER_SAMPLE_OFFSET,
   type ChopCell, type ChopCellOptions, type ChopEvent,
-  FURNACE_SAMPLE_POS_HIGH, furnaceOffsetHigh, setOffsetEffect, offsetEffectCode,
+  FURNACE_SAMPLE_POS_HIGH, furnaceOffsetHigh, setOffsetEffect, offsetEffectCode, readEffectCommands,
 } from './BreakPatternGenerator';
 
 /** The record before it is stamped onto one pattern. */
@@ -385,7 +385,8 @@ export function adoptChopRegion(pattern: Pick<Pattern, 'channels'>, core: ChopRe
   const rowCount = region.options.bars * 16;
   const events: ChopEvent[] = [];
   const lockedHits = new Set<number>();
-  for (const channel of region.channels) {
+  region.channels.forEach((channel, lane) => {
+    const cellOptions = chopCellOptions(region, lane);
     const rows = pattern.channels[channel]?.rows ?? [];
     for (let row = 0; row < rowCount && row < rows.length; row++) {
       const cell = rows[row];
@@ -393,16 +394,18 @@ export function adoptChopRegion(pattern: Pick<Pattern, 'channels'>, core: ChopRe
       lockedHits.add(row);
       const hit = chopCellSlice(region, cell);
       if (!hit) continue;
-      const delay = fx.delayTicks(cell.effTyp, cell.eff) || fx.delayTicks(cell.effTyp2, cell.eff2);
+      const delay = (fx.delayTicks(cell.effTyp, cell.eff) || fx.delayTicks(cell.effTyp2, cell.eff2)) / region.speed;
       events.push({
         bar: Math.floor(row / 16), step: row % 16, slice: hit.slice, reverse: hit.mode === 'reverse',
         pitch: cell.note - region.baseNote,
         velocity: cell.volume >= 0x10 && cell.volume <= 0x50 ? (cell.volume - 0x10) / 64 : 1,
         retrig: fx.isRetrig(cell.effTyp, cell.eff) || fx.isRetrig(cell.effTyp2, cell.eff2),
-        delay: delay / region.speed,
+        delay,
+        // Gate, fade, sweep and pan the cell plays, so a regenerate writes them back.
+        ...readEffectCommands(cell, delay, cellOptions),
       });
     }
-  }
+  });
   if (events.length === 0) return null;
   return {
     ...region, index: 0, firstBar: 0,
