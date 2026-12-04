@@ -1607,21 +1607,21 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   if (editorMode === 'musicline') {
     const mlDisplayType = instrument.metadata?.displayType ?? 'MusicLine Synth';
     return (
-      <div className="synth-editor-container bg-[#060608]">
+      <div className="synth-editor-container bg-dark-bg">
         <EditorHeader
           instrument={instrument}
           onChange={handleChange}
           vizMode={vizMode}
           onVizModeChange={setVizMode}
           customHeader={
-            <div className="synth-editor-header px-4 py-3 bg-[#0a0a12] border-b border-[#1e1e2e]">
+            <div className="synth-editor-header px-4 py-3 bg-dark-bgSecondary border-b border-dark-border">
               <div className="flex items-center gap-3">
-                <div className="p-2 rounded-lg bg-[#1a1a30]">
-                  <Music size={20} className="text-[#8080ff]" />
+                <div className="p-2 rounded-lg bg-dark-bgTertiary">
+                  <Music size={20} className="text-accent-primary" />
                 </div>
                 <div>
-                  <h2 className="text-base font-bold tracking-wide text-[#a0a0ff]">MusicLine Editor</h2>
-                  <p className="text-[10px] uppercase tracking-widest text-[#4a4a6a]">{mlDisplayType} · Single-cycle waveform</p>
+                  <h2 className="text-base font-bold tracking-wide text-accent-primary">MusicLine Editor</h2>
+                  <p className="text-[10px] uppercase tracking-widest text-text-muted">{mlDisplayType} · Single-cycle waveform</p>
                 </div>
               </div>
             </div>
