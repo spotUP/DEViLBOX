@@ -520,7 +520,9 @@ class SonixProcessor extends AudioWorkletProcessor {
     if (!heapU8) return;
     const buffer = heapU8.buffer;
 
-    // Peak of each channel's scope since the last post; the scope is DAC sample x 32767.
+    // Peak of each channel's scope since the last post. The scope is on Paula's per-channel DAC scale (sonix.c
+    // "s *= vol * 0.25f"): a full-scale wave at volume 64 peaks at 127 * 64 = 8128, so that is meter level 1,
+    // the level the sibling Paula engines report as volume / 64.
     for (let ch = 0; ch < this.numChannels; ch++) {
       m._sonix_get_channel_scope(ch, this.scopePtr, n);
       const v = new Int16Array(buffer, this.scopePtr, n);
@@ -531,7 +533,7 @@ class SonixProcessor extends AudioWorkletProcessor {
     if (++this.levelsCounter >= 8) {
       this.levelsCounter = 0;
       const levels = new Array(this.numChannels);
-      for (let ch = 0; ch < this.numChannels; ch++) { levels[ch] = Math.min(1, (this.levelPeaks[ch] || 0) / 32767); this.levelPeaks[ch] = 0; }
+      for (let ch = 0; ch < this.numChannels; ch++) { levels[ch] = Math.min(1, (this.levelPeaks[ch] || 0) / 8128); this.levelPeaks[ch] = 0; }
       this.port.postMessage({ type: 'chLevels', levels, audioTime: currentTime });
     }
 
