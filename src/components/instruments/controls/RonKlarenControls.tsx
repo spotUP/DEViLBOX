@@ -15,7 +15,7 @@ import React, { useRef, useEffect, useCallback, useState } from 'react';
 import type { RonKlarenConfig } from '@/types/instrument/exotic';
 import { Knob } from '@components/controls/Knob';
 import { useInstrumentColors } from '@/hooks/useInstrumentColors';
-import { SectionLabel } from '@components/instruments/shared';
+import { SectionLabel, WaveformLineCanvas } from '@components/instruments/shared';
 import { RonKlarenEngine } from '@/engine/ronklaren/RonKlarenEngine';
 
 interface RonKlarenControlsProps {
@@ -146,60 +146,13 @@ export const RonKlarenControls: React.FC<RonKlarenControlsProps> = ({
   );
 
   // -- WAVEFORM TAB ---
-  const waveCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const waveData = config.waveformData;
-
-  useEffect(() => {
-    if (activeTab !== 'waveform') return;
-    const canvas = waveCanvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    const W = canvas.width;
-    const H = canvas.height;
-    ctx.fillStyle = '#000a1a';
-    ctx.fillRect(0, 0, W, H);
-
-    // Center line
-    ctx.strokeStyle = dim;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(0, H / 2);
-    ctx.lineTo(W, H / 2);
-    ctx.stroke();
-
-    if (!waveData || waveData.length === 0) {
-      ctx.fillStyle = '#555';
-      ctx.font = '11px monospace';
-      ctx.fillText('(no waveform data)', 8, H / 2 - 6);
-      return;
-    }
-
-    ctx.strokeStyle = accent;
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    const step = Math.max(1, Math.floor(waveData.length / W));
-    for (let x = 0; x < W; x++) {
-      const i = Math.min(waveData.length - 1, x * step);
-      const s = waveData[i];
-      const y = H / 2 - (s / 128) * (H / 2 - 2);
-      if (x === 0) ctx.moveTo(x, y);
-      else ctx.lineTo(x, y);
-    }
-    ctx.stroke();
-  }, [activeTab, waveData, accent, dim]);
 
   const renderWaveform = () => (
     <div className="flex flex-col gap-3 p-3 overflow-y-auto" style={{ maxHeight: 'calc(var(--app-vh) - 280px)' }}>
       <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
         <SectionLabel color={accent} label="Waveform Data (read-only)" />
-        <canvas
-          ref={waveCanvasRef}
-          width={480}
-          height={96}
-          className="w-full rounded"
-          style={{ background: '#000a1a', border: `1px solid ${dim}`, imageRendering: 'pixelated' }}
-        />
+        <WaveformLineCanvas data={waveData ?? []} width={480} height={96} color={accent} maxSamples={waveData?.length ?? 480} />
         <div className="mt-2 text-[10px] font-mono" style={{ color: '#888' }}>
           {waveData && waveData.length > 0
             ? `${waveData.length} bytes (${config.phaseLengthInWords} words)`
