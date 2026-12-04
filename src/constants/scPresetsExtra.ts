@@ -1301,6 +1301,24 @@ SynthDef(\\dxkPulseASR, {|out = 0, freq = 440, amp = 1, pan = 0, width = 0.5,att
 	}).add;`,
   },
   {
+    name: 'dxkPulseLinen',
+    category: 'Leads',
+    subcategory: 'Basic',
+    credit: 'Derek Kwan',
+    tags: ['pitched'],
+    source: `// Source: https://github.com/derekxkwan/dxkSynthDefs/blob/master/dxkSimpleOsc.scd
+// Author: Derek Kwan
+// Licence: GPL-3.0
+// Changed for DEViLBOX: curve default was the Symbol \\lin, which a SynthDef control cannot hold; 0 is linear (Env.asr ignores this argument, so the sound is unchanged)
+SynthDef(\\dxkPulseLinen, {|out = 0, freq = 440, amp = 1, pan = 0, width = 0.5,att = 0.01, sus = 1, rel = 0.001, curve = 0, gate = 1|
+	var sig,env;
+	env = EnvGen.ar(Env.linen(att,sus,rel, 1, curve),gate, doneAction: 2);
+	sig = Pulse.ar(freq, width, amp);
+	sig = Pan2.ar(sig, pan);
+	Out.ar(out,sig*env);
+	}).add;`,
+  },
+  {
     name: 'dxkPulsePerc',
     category: 'Leads',
     subcategory: 'Basic',
@@ -1380,6 +1398,24 @@ SynthDef(\\dxkSawADSR, {|out = 0, freq = 440, amp = 1, pan = 0, att = 0.01, deca
 SynthDef(\\dxkSawASR, {|out = 0, freq = 440, amp = 1, pan = 0, att = 0.01,rel = 1, gate = 1|
 	var sig,env;
 	env = EnvGen.ar(Env.asr(att,1,rel),gate, doneAction: 2);
+	sig = Saw.ar(freq, amp);
+	sig = Pan2.ar(sig, pan);
+	Out.ar(out,sig*env);
+	}).add;`,
+  },
+  {
+    name: 'dxkSawLinen',
+    category: 'Leads',
+    subcategory: 'Basic',
+    credit: 'Derek Kwan',
+    tags: ['pitched'],
+    source: `// Source: https://github.com/derekxkwan/dxkSynthDefs/blob/master/dxkSimpleOsc.scd
+// Author: Derek Kwan
+// Licence: GPL-3.0
+// Changed for DEViLBOX: curve default was the Symbol \\lin, which a SynthDef control cannot hold; 0 is linear (Env.asr ignores this argument, so the sound is unchanged)
+SynthDef(\\dxkSawLinen, {|out = 0, freq = 440, amp = 1, pan = 0, att = 0.01, sus = 1, rel = 1, curve = 0, gate = 1|
+	var sig,env;
+	env = EnvGen.ar(Env.asr(att,sus,rel,1, curve),gate, doneAction: 2);
 	sig = Saw.ar(freq, amp);
 	sig = Pan2.ar(sig, pan);
 	Out.ar(out,sig*env);
@@ -1466,6 +1502,25 @@ SynthDef(\\dxkSin2ADSR, {|out = 0, freq = 440, detune = 0.01, amp = 1, pan = 0, 
 SynthDef(\\dxkSin2ASR, {|out = 0, freq = 440, detune = 0.01, amp = 1, pan = 0, att = 0.01,rel = 1, gate = 1|
 	var sig,env;
 	env = EnvGen.ar(Env.asr(att,1,rel),gate, doneAction: 2);
+	sig = SinOsc.ar([freq,freq*(1+detune)], 0, amp);
+	sig = Mix.new(sig);
+	sig = Pan2.ar(sig, pan);
+	Out.ar(out,sig*env);
+	}).add;`,
+  },
+  {
+    name: 'dxkSin2Linen',
+    category: 'Leads',
+    subcategory: 'Basic',
+    credit: 'Derek Kwan',
+    tags: ['pitched'],
+    source: `// Source: https://github.com/derekxkwan/dxkSynthDefs/blob/master/dxkSimpleOsc.scd
+// Author: Derek Kwan
+// Licence: GPL-3.0
+// Changed for DEViLBOX: curve default was the Symbol \\lin, which a SynthDef control cannot hold; 0 is linear (Env.asr ignores this argument, so the sound is unchanged)
+SynthDef(\\dxkSin2Linen, {|out = 0, freq = 440, detune = 0.01, amp = 1, pan = 0, att = 0.01, rel = 1, sus = 1, curve = 0, gate = 1|
+	var sig,env;
+	env = EnvGen.ar(Env.linen(att,sus,rel,1,curve),gate, doneAction: 2);
 	sig = SinOsc.ar([freq,freq*(1+detune)], 0, amp);
 	sig = Mix.new(sig);
 	sig = Pan2.ar(sig, pan);
@@ -1561,6 +1616,24 @@ SynthDef(\\dxkSinASR, {|out = 0, freq = 440, amp = 1, pan = 0, att = 0.01,rel = 
 	}).add;`,
   },
   {
+    name: 'dxkSinLinen',
+    category: 'Leads',
+    subcategory: 'Basic',
+    credit: 'Derek Kwan',
+    tags: ['pitched'],
+    source: `// Source: https://github.com/derekxkwan/dxkSynthDefs/blob/master/dxkSimpleOsc.scd
+// Author: Derek Kwan
+// Licence: GPL-3.0
+// Changed for DEViLBOX: curve default was the Symbol \\lin, which a SynthDef control cannot hold; 0 is linear (Env.asr ignores this argument, so the sound is unchanged)
+SynthDef(\\dxkSinLinen, {|out = 0, freq = 440, amp = 1, pan = 0, att = 0.01, sus = 1, rel = 1, curve = 0, gate = 1|
+	var sig,env;
+	env = EnvGen.ar(Env.linen(att,sus,rel, 1, curve),gate, doneAction: 2);
+	sig = SinOsc.ar(freq, 0, amp);
+	sig = Pan2.ar(sig, pan);
+	Out.ar(out,sig*env);
+	}).add;`,
+  },
+  {
     name: 'dxkSinPerc',
     category: 'Leads',
     subcategory: 'Basic',
@@ -1640,6 +1713,24 @@ SynthDef(\\dxkVarSawADSR, {|out = 0, freq = 440, amp = 1, pan = 0, width = 0.5, 
 SynthDef(\\dxkVarSawASR, {|out = 0, freq = 440, amp = 1, pan = 0, width = 0.5,att = 0.01,rel = 0.001, gate = 1|
 	var sig,env;
 	env = EnvGen.ar(Env.asr(att,1,rel),gate, doneAction: 2);
+	sig = VarSaw.ar(freq, 0, width, amp);
+	sig = Pan2.ar(sig, pan);
+	Out.ar(out,sig*env);
+	}).add;`,
+  },
+  {
+    name: 'dxkVarSawLinen',
+    category: 'Leads',
+    subcategory: 'Basic',
+    credit: 'Derek Kwan',
+    tags: ['pitched'],
+    source: `// Source: https://github.com/derekxkwan/dxkSynthDefs/blob/master/dxkSimpleOsc.scd
+// Author: Derek Kwan
+// Licence: GPL-3.0
+// Changed for DEViLBOX: curve default was the Symbol \\lin, which a SynthDef control cannot hold; 0 is linear (Env.asr ignores this argument, so the sound is unchanged)
+SynthDef(\\dxkVarSawLinen, {|out = 0, freq = 440, amp = 1, pan = 0, width = 0.5,att = 0.01, sus = 1, rel = 0.001, curve = 0, gate = 1|
+	var sig,env;
+	env = EnvGen.ar(Env.linen(att,sus,rel, 1, curve),gate, doneAction: 2);
 	sig = VarSaw.ar(freq, 0, width, amp);
 	sig = Pan2.ar(sig, pan);
 	Out.ar(out,sig*env);
@@ -2086,6 +2177,28 @@ Out.ar(0,tone);
 }).add;`,
   },
   {
+    name: 'impulsetrain1',
+    category: 'Misc',
+    subcategory: 'Experimental',
+    credit: 'Nick Collins',
+    tags: ['pitched'],
+    source: `// Source: https://github.com/supercollider/supercollider/blob/develop/examples/pieces/autohausen.scd
+// Author: Nick Collins
+// Licence: GPL-3.0
+// Changed for DEViLBOX: numChannels was a file-level variable (var numChannels=2) in autohausen.scd; declared locally
+SynthDef(\\impulsetrain1, {arg freq=440, amp=0.1,attack=0.01, sustain=0.1, decay=0.01,pan=0.0, bandwidth=100;
+var source, filter, env, numChannels = 2;
+
+env= EnvGen.ar(Env([0,1,1,0],[attack, sustain, decay]), doneAction:2);
+
+source= Impulse.ar(freq);
+
+filter= BPF.ar(source*env*amp*10,freq,bandwidth/freq);
+
+Out.ar(0,PanAz.ar(numChannels,filter,pan))
+}).add;`,
+  },
+  {
     name: 'oscirator1',
     category: 'Misc',
     subcategory: 'Experimental',
@@ -2156,6 +2269,28 @@ SynthDef(\\scansynth1, { arg out=0, amp=0.1, gate=1, pan=0, freq=200;
     ou = ou * EnvGen.ar(\\adsr.kr(Env.adsr(0.3,0.1,0.8,0.1)),gate,doneAction:2);
     ou = Pan2.ar(ou, pan, amp);
 	Out.ar(out, RLPF.ar(ou, XLine.ar(200,2000,3)));
+}).add;`,
+  },
+  {
+    name: 'sinarpegg1',
+    category: 'Misc',
+    subcategory: 'Experimental',
+    credit: 'Nick Collins',
+    tags: ['pitched', 'resonator'],
+    source: `// Source: https://github.com/supercollider/supercollider/blob/develop/examples/pieces/autohausen.scd
+// Author: Nick Collins
+// Licence: GPL-3.0
+// Changed for DEViLBOX: numChannels was a file-level variable (var numChannels=2) in autohausen.scd; declared locally
+SynthDef(\\sinarpegg1, {arg freq=440, amp=0.1,attack=0.01, sustain=0.1, decay=0.01,pan=0.0;
+var source, filter, env, numChannels = 2;
+
+source= SinOsc.ar(EnvGen.kr(Env([1,2,3,4,5,6]*freq,(0.2*attack).dup(5))));
+
+filter= CombN.ar(source*EnvGen.kr(Env([1,1,0],[attack,0.01])),0.025,0.025,5);
+
+env= EnvGen.kr(Env([0,0,1,1,0],[attack, 0.01,sustain, decay]), doneAction:2);
+
+Out.ar(0,PanAz.ar(numChannels,filter*env*0.5*amp,pan))
 }).add;`,
   },
   {
@@ -2347,6 +2482,28 @@ SynthDef(\\dxkWNoizBPFPerc, {|gate = 1, freq = 440, rq = 0.1, att = 0.01, rel = 
 	output = output * env;
 	output = Pan2.ar(output, pan);
 	Out.ar(out, output); 
+}).add;`,
+  },
+  {
+    name: 'pitchednoise',
+    category: 'Misc',
+    subcategory: 'Noise',
+    credit: 'Nick Collins',
+    tags: ['pitched', 'noise'],
+    source: `// Source: https://github.com/supercollider/supercollider/blob/develop/examples/pieces/autohausen.scd
+// Author: Nick Collins
+// Licence: GPL-3.0
+// Changed for DEViLBOX: numChannels was a file-level variable (var numChannels=2) in autohausen.scd; declared locally
+SynthDef(\\pitchednoise, {arg freq=440, amp=0.1,attack=0.01, sustain=0.1, decay=0.01,pan=0.0, bandwidth=100;
+var source, filter, env, numChannels = 2;
+
+env= EnvGen.ar(Env([0,1,1,0],[attack, sustain, decay]), doneAction:2);
+
+source= WhiteNoise.ar;
+
+filter= BPF.ar(source*env*2*amp,freq,bandwidth/freq);
+
+Out.ar(0,PanAz.ar(numChannels,filter,pan))
 }).add;`,
   },
   {
