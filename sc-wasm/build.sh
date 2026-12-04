@@ -61,6 +61,12 @@ fetch() {
   echo "$PLUGINS" | while read -r name repo sha; do
     if [ -n "$name" ]; then clone_at "$SC/server/plugins/$name" "$repo" "$sha"; fi
   done
+  # sc3-rdu #includes "r-common/c/*.c" from its cpp/r-common submodule (gitlab.com/rd--/r-common,
+  # pinned by the sc3-rdu gitlink at 4c1a419, 2022-06-13).
+  local rdu="$SC/server/plugins/sc3-rdu"
+  if [ ! -f "$rdu/cpp/r-common/c/byte-order.c" ]; then
+    git -C "$rdu" submodule update -q --init cpp/r-common
+  fi
 
   # rd-- ext.diff: extra plugin sources, 256 MB memory, 16 MB packet size.
   if [ ! -f "$SRC/.ext-applied" ]; then
