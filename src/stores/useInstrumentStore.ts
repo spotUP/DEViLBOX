@@ -295,6 +295,9 @@ function findNextId(existingIds: number[]): number | undefined {
   return undefined;
 }
 
+/** Way out shown when slice instruments do not fit the 128 instrument ids (every slice path). */
+const SLICE_ID_WAY_OUT = 'Use fewer slices or delete unused instruments.';
+
 /**
  * `count` new instrument ids, all or none: shows one error and returns undefined when they do not
  * fit the 128 ids. `wayOut`: the sentence telling the user what to do instead, appended when given.
@@ -320,7 +323,7 @@ function takeNewIds(existingIds: readonly number[], count: number, wayOut?: stri
  */
 async function takeSliceIds(instruments: readonly InstrumentConfig[], count: number): Promise<number[] | undefined> {
   const slotLimit = await sampleSlotLimit();
-  if (slotLimit === null) return takeNewIds(instruments.map((i) => i.id), count, 'Use fewer slices or delete unused instruments.');
+  if (slotLimit === null) return takeNewIds(instruments.map((i) => i.id), count, SLICE_ID_WAY_OUT);
   const free = freeSampleSlots(instruments, slotLimit);
   if (free.length >= count) return free.slice(0, count);
   notify.error(sampleSlotRefusal(slotLimit, free.length, count, 'Use fewer slices or a song format with more slots.'));
@@ -2422,7 +2425,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
         ? furnaceVoicePcm(sourceInstrument.furnace,
           (getFormatStoreRefOrNull()?.getState() as { furnaceSamples?: FurnaceModuleSample[] | null } | undefined)?.furnaceSamples) : undefined;
       if (sourceInstrument && userSample) {
-        const newInstrumentIds = takeNewIds(existingIds, slices.length);
+        const newInstrumentIds = takeNewIds(existingIds, slices.length, SLICE_ID_WAY_OUT);
         if (!newInstrumentIds) return [];
         // Slice frames are the slicer's decode of the voice: the context rate, not the chip rate.
         const made = buildFurnaceSlicedInstruments(
@@ -2481,7 +2484,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
         ? furnaceVoicePcm(sourceInstrument.furnace,
           (getFormatStoreRefOrNull()?.getState() as { furnaceSamples?: FurnaceModuleSample[] | null } | undefined)?.furnaceSamples) : undefined;
       if (sourceInstrument && voicePcm) {
-        const kitId = takeNewIds(get().instruments.map((i) => i.id), 1)?.[0];
+        const kitId = takeNewIds(get().instruments.map((i) => i.id), 1, SLICE_ID_WAY_OUT)?.[0];
         if (kitId === undefined) return null;
         // Slice frames are the slicer's decode of the voice: the context rate, not the chip rate.
         const kit = buildFurnaceDrumKit(sourceInstrument, slices, kitId, voicePcm, namePrefix, getDevilboxAudioContext().sampleRate);
@@ -2500,7 +2503,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
       // The slices are sample instruments: the song's empty sample slots, as createSlicedInstruments.
       const sliceIds = await takeSliceIds(get().instruments, slices.length);
       if (!sliceIds) return null;
-      const drumKitId = takeNewIds([...get().instruments.map((i) => i.id), ...sliceIds], 1, 'Use fewer slices or delete unused instruments.')?.[0];
+      const drumKitId = takeNewIds([...get().instruments.map((i) => i.id), ...sliceIds], 1, SLICE_ID_WAY_OUT)?.[0];
       if (drumKitId === undefined) return null;
 
       const engine = getToneEngine();

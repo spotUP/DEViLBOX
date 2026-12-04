@@ -12,7 +12,8 @@ import { DEFAULT_ENVELOPE, DEFAULT_DRUMKIT } from '@typedefs/instrument';
 import { bufferToWav } from '@/utils/audio/SampleProcessing';
 import { arrayBufferToBase64 } from '@/lib/import/InstrumentConverter';
 import type { DrumKitKeyMapping } from '@typedefs/instrument/drums';
-import type { FurnaceUserSample } from '@/types/instrument/furnace';
+import type { FurnaceConfig, FurnaceUserSample } from '@/types/instrument/furnace';
+import { DIV_INS_ADPCMA, DIV_INS_ADPCMB, resolveInsType } from '@/lib/export/FurnaceInstrumentEncoder';
 
 // Minimal engine interface so callers can pass getToneEngine() without importing it here
 export interface AudioEngine {
@@ -213,6 +214,24 @@ export function userInstrumentFromModuleVoice(source: InstrumentConfig): Instrum
   return { ...rest, furnace };
 }
 
+/**
+ * A Furnace voice that plays `sample`. ADPCM-A / ADPCM-B carry it as `userSample` (the live synth
+ * places only those types' single userSample). Every other sample-chip type takes the one-sample kit
+ * form of buildFurnaceDrumKit (`userSamples` + `amiga.initSample` 0, no note map), which the live synth
+ * (placeUserSampleKit) and the .fur export (kitSamples / fileSampleIndex) place for any type.
+ * No note map: the cell's note plays the sample, C-4 = its own rate (Furnace sample pitch, freq 108).
+ */
+function singleSampleVoice(furnace: FurnaceConfig, sample: FurnaceUserSample): FurnaceConfig {
+  const type = resolveInsType(furnace);
+  if (type === DIV_INS_ADPCMA || type === DIV_INS_ADPCMB) return { ...furnace, userSample: sample, userSamples: undefined };
+  return {
+    ...furnace,
+    userSample: undefined,
+    userSamples: [sample],
+    amiga: { waveLen: furnace.amiga?.waveLen ?? 32, initSample: 0, useNoteMap: false, useSample: true, useWave: false, noteMap: [] },
+  };
+}
+
 export function buildFurnaceSlicedInstruments(
   sourceInstrument: InstrumentConfig,
   slices: BeatSlice[],
@@ -231,11 +250,12 @@ export function buildFurnaceSlicedInstruments(
     const sliceName = slice.label || `${namePrefix} ${i + 1}`;
     const instrumentName = sourceInstrument.name ? `${sourceInstrument.name} - ${sliceName}` : sliceName;
     const data = cutSlice(slice);
+    const cut: FurnaceUserSample = { name: sliceName, data, rate: pcm.rate };
     return {
       ...userSource,
       id: newIds[i],
       name: instrumentName.slice(0, 22),
-      furnace: { ...furnace, userSample: { name: sliceName, data, rate: pcm.rate } },
+      furnace: singleSampleVoice(furnace, cut),
       sample: {
         url: '', baseNote: 'C-4', detune: 0, loop: false, loopStart: 0, loopEnd: data.length,
         sampleRate: pcm.rate, playbackRate: 1,

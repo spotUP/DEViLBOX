@@ -125,18 +125,23 @@ export function moduleSampleWithEdit(prev: FurnaceModuleSample, edited: FurnaceU
 }
 
 /**
- * The PCM a Furnace voice plays, as a user sample: its own `userSample`, else for an ADPCM-A / ADPCM-B
- * voice of a loaded module the module sample its `amiga.initSample` names (`useFormatStore.furnaceSamples`).
+ * The PCM a Furnace voice plays, as a user sample: its own `userSample`; else the one sample of a
+ * single-sample kit (a slice of a sample-chip voice, buildFurnaceSlicedInstruments); else for a module
+ * voice that plays a sample (ADPCM-A / ADPCM-B, or any type with `amiga.useSample`, as FurnaceEditor
+ * shows the module sample editor) the module sample its `amiga.initSample` names (`useFormatStore.furnaceSamples`).
  * Same precedence as the live synth and the .fur export (`fileSampleIndex`). Undefined when there is none,
- * or its codec has no decoder (ADPCM-A / ADPCM-B are decoded read-only). The beat slicer's Furnace slice path reads this.
+ * for a note-map drum kit (many samples), or when its codec has no decoder. The beat slicer's Furnace slice path reads this.
  */
 export function furnaceVoicePcm(
   furnace: FurnaceConfig | undefined, moduleSamples: readonly FurnaceModuleSample[] | null | undefined,
 ): FurnaceUserSample | undefined {
   if (!furnace) return undefined;
   if (furnace.userSample) return furnace.userSample;
+  if (furnace.userSamples?.length) return furnace.userSamples.length === 1 && !furnace.amiga?.useNoteMap ? furnace.userSamples[0] : undefined;
   const type = resolveInsType(furnace);
-  if (type !== DIV_INS_ADPCMA && type !== DIV_INS_ADPCMB) return undefined;
+  // VERA (chipType 24) is excluded as in FurnaceEditor: its amiga block is not a sample voice.
+  const playsSample = type === DIV_INS_ADPCMA || type === DIV_INS_ADPCMB || (furnace.chipType !== 24 && !!furnace.amiga?.useSample);
+  if (!playsSample) return undefined;
   const sample = moduleSamples?.[furnace.amiga?.initSample ?? -1];
   return sample && sample.data.length > 0 ? moduleSampleToUserSample(sample) : undefined;
 }
