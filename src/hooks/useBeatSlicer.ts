@@ -315,6 +315,7 @@ export function useBeatSlicer({
     setIsGenerating(true);
     try {
       const result = await writeChopPattern(instrument, effectiveBuffer, slices, chopOptions);
+      if (!result) return; // refused: the store already told the user why
       const summary = `${result.patterns} patterns (${chopOptions.bars} bars, ${result.hits} hits). `
         + `Break: ${result.breakBars} bars; song tempo set to ${Math.round(result.bpm)} BPM`;
       if (result.replaced) notify.success(`Replaced the last generated ${summary}`);
@@ -338,8 +339,8 @@ export function useBeatSlicer({
     setIsExportingKit(true);
     try {
       const drumKitId = await createDrumKitFromSlices(instrument.id, slices);
+      // On null the store already told the user why.
       if (drumKitId) notify.success(`Created DrumKit with ${slices.length} slices`);
-      else notify.error('Failed to create DrumKit');
     } catch (error) {
       console.error('[BeatSlicer] DrumKit export failed:', error);
       notify.error('DrumKit export failed');

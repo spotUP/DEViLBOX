@@ -79,7 +79,8 @@ async function createRecordedSliceInstruments(
 export async function exportSliceInstruments(sourceId: number, slices: BeatSlice[]): Promise<number[]> {
   const created: InstrumentChange[] = [];
   const made = await createRecordedSliceInstruments(sourceId, slices, 'Slice', false, created);
-  useTrackerStore.getState().multiPatternEdit('Export slices', () => {}, created);
+  // A refusal makes nothing, so it records no undo step.
+  if (created.length > 0) useTrackerStore.getState().multiPatternEdit('Export slices', () => {}, created);
   return made;
 }
 
@@ -114,15 +115,15 @@ function segmentCuts(segments: OffsetSegments, audioBuffer: AudioBuffer): BeatSl
 /**
  * The record's [first slice, instrument] pairs for a break longer than one 9xx range (segment 1 is
  * the source), or undefined when one segment covers it. Segment instruments are reused when the song
- * has them, else made; made ids go to `created`. Throws when they cannot be made.
+ * has them, else made; made ids go to `created`. Null when the store refused them (it told the user).
  */
 async function segmentInstrumentIds(
   source: InstrumentConfig, audioBuffer: AudioBuffer, segments: OffsetSegments, created: InstrumentChange[],
-): Promise<[number, number][] | undefined> {
+): Promise<[number, number][] | undefined | null> {
   if (segments.length < 2) return undefined;
   const cuts = segmentCuts(segments, audioBuffer);
   const ids = await sliceInstrumentIds(source, cuts, cuts.map((_, k) => k), false, created);
-  if (ids.size < cuts.length) throw new Error('Could not create the break segment instruments');
+  if (ids.size < cuts.length) return null;
   return [[0, source.id], ...cuts.map((_, k): [number, number] => [segments[k + 1]!.firstSlice, ids.get(k)!])];
 }
 
@@ -181,11 +182,12 @@ export function warnIfPitchIgnored(sourceId: number): void {
 
 /**
  * Generate a chop arrangement from the sliced break and append it to the song as new
- * patterns on the cursor channel. Throws with a message for the user when it cannot.
+ * patterns on the cursor channel. Null when the store refused the slice instruments (it already
+ * showed why; nothing is written). Throws with a message for the user on other failures.
  */
 export async function writeChopPattern(
   source: InstrumentConfig, audioBuffer: AudioBuffer, slices: BeatSlice[], options: ChopOptions,
-): Promise<ChopWriteResult> {
+): Promise<ChopWriteResult | null> {
   const useOffset = options.sliceMethod === 'offset';
   const ratio = sampleFrameRatio(source, audioBuffer);
   const hitSlices = useOffset ? snapSlicesToOffsetGrid(slices, ratio) : slices;
@@ -213,14 +215,16 @@ export async function writeChopPattern(
   const created: InstrumentChange[] = [];
   const dropCreated = () => applyInstrumentChanges(created, 'undo');
   const forward = await sliceInstrumentIds(source, slices, needInstrument, false, created);
-  if (forward.size < needInstrument.length) { dropCreated(); throw new Error('Could not create the slice instruments'); }
+  if (forward.size < needInstrument.length) { dropCreated(); return null; }
   // 9xx cannot play backwards: reverse hits always use a reversed slice instrument.
   const reversedSlices = [...new Set(events.filter((e) => e.reverse).map((e) => e.slice))];
   const reverse = await sliceInstrumentIds(source, slices, reversedSlices, true, created);
-  let segments: [number, number][] | undefined;
+  if (reverse.size < reversedSlices.length) { dropCreated(); return null; }
+  let segments: [number, number][] | undefined | null;
   try {
     segments = offsetSplit ? await segmentInstrumentIds(source, audioBuffer, offsetSplit.segments, created) : undefined;
   } catch (error) { dropCreated(); throw error; }
+  if (segments === null) { dropCreated(); return null; }
 
   const tracker = useTrackerStore.getState();
   const channels = tracker.patterns[0].channels.length;
@@ -297,9 +301,10 @@ export async function writeChopPattern(
  * Adopt as Chop: the hand-typed break on `channels` of pattern `patternIndex` becomes its chop region
  * (adoptChopRegion), so the Chop strip, slice lane, locks and hit commands work on it. Cells stay as
  * typed; slice instruments the record needs and the song lacks are made, in the same undo step.
- * Returns the hit count; throws with a message for the user when it cannot.
+ * Returns the hit count, or null when the store refused the slice instruments (it already showed
+ * why; nothing is changed). Throws with a message for the user on other failures.
  */
-export async function adoptChopPattern(source: InstrumentConfig, patternIndex: number, channels: number[]): Promise<number> {
+export async function adoptChopPattern(source: InstrumentConfig, patternIndex: number, channels: number[]): Promise<number | null> {
   const slices = source.sample?.slices ?? [];
   const bytes = source.sample?.audioBuffer;
   if (!bytes || slices.length === 0) throw new Error('The break instrument has no sliced sample');
@@ -314,13 +319,15 @@ export async function adoptChopPattern(source: InstrumentConfig, patternIndex: n
   const useOffset = channels.some((ch) => before?.channels[ch]?.rows.some((r) => offsetInstruments.has(r.instrument) && r.effTyp === 0x09));
   const created: InstrumentChange[] = [];
   const forward = await sliceInstrumentIds(source, slices, useOffset ? [] : slices.map((_, i) => i), false, created);
-  let segments: [number, number][] | undefined;
+  if (!useOffset && forward.size < slices.length) { applyInstrumentChanges(created, 'undo'); return null; }
+  let segments: [number, number][] | undefined | null;
   try {
     segments = useOffset ? await segmentInstrumentIds(source, audioBuffer, offsetSplit.segments, created) : undefined;
   } catch (error) {
     applyInstrumentChanges(created, 'undo');
     throw error;
   }
+  if (segments === null) { applyInstrumentChanges(created, 'undo'); return null; }
   const reverseInstrumentIds = slices.flatMap((slice, i): [number, number][] => {
     const id = findSliceInstrument(source, slice, true);
     return id === undefined ? [] : [[i, id]];

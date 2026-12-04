@@ -47,6 +47,7 @@ export async function adoptChop(): Promise<void> {
   const source = instruments.find((inst) => inst.id === check.sourceId)!;
   try {
     const hits = await adoptChopPattern(source, currentPatternIndex, check.channels);
+    if (hits === null) return; // refused: the store already told the user why
     notify.success(`Adopted ${hits} hits as a chop: the Chop strip and slice lane now work on this pattern`);
   } catch (error) {
     notify.error(error instanceof Error ? error.message : String(error));

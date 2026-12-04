@@ -87,10 +87,13 @@ export function freeSampleSlots(instruments: readonly InstrumentConfig[], limit:
   return free;
 }
 
-/** The refusal notice when `needed` new samples do not fit the song's `limit` with `free` empty slots. */
-export function sampleSlotRefusal(limit: number, free: number, needed: number): string {
-  if (limit === 0) {
-    return 'This song keeps its samples inside its instruments, so new sample instruments cannot be added to it. Nothing was created.';
-  }
-  return `Not enough empty sample slots: ${free} free of ${limit}, ${needed} needed. Nothing was created.`;
+/**
+ * The refusal notice when `needed` new samples do not fit the song's `limit` with `free` empty slots.
+ * `wayOut`: a sentence telling the user what to do instead, appended when given.
+ */
+export function sampleSlotRefusal(limit: number, free: number, needed: number, wayOut?: string): string {
+  const text = limit === 0
+    ? 'This song keeps its samples inside its instruments, so new sample instruments cannot be added to it. Nothing was created.'
+    : `Not enough empty sample slots: ${free} free of ${limit}, ${needed} needed. Nothing was created.`;
+  return wayOut ? `${text} ${wayOut}` : text;
 }

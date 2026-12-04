@@ -189,7 +189,7 @@ describe('createSlicedInstruments respects the song sample slot limit', () => {
 
   it('a MOD with too few empty slots creates nothing and warns with the counts', async () => {
     const { notify } = await import('@/stores/useNotificationStore');
-    const warn = vi.spyOn(notify, 'warning');
+    const warn = vi.spyOn(notify, 'error');
     loadMod(29);
     const before = useInstrumentStore.getState().instruments;
     const ids = await useInstrumentStore.getState().createSlicedInstruments(1, threeSlices);

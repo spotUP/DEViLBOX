@@ -84,7 +84,7 @@ import {
   buildDrumKitFromSlices,
 } from './instrument/sampleOperations';
 import { buildFurnaceDrumKit } from './instrument/furnaceDrumKit';
-import { freeSampleSlots, sampleSlotLimit, sampleSlotRefusal, takeSampleSlot } from '@engine/libopenmpt/sampleSlots';
+import { freeSampleSlots, sampleSlotLimit, sampleSlotLimitNow, sampleSlotRefusal, takeSampleSlot } from '@engine/libopenmpt/sampleSlots';
 import {
   createEffectFromConfig,
   removeEffectFromList,
@@ -295,15 +295,52 @@ function findNextId(existingIds: number[]): number | undefined {
   return undefined;
 }
 
-/** `count` new instrument ids, all or none: warns and returns undefined when they do not fit the 128 ids. */
-function takeNewIds(existingIds: readonly number[], count: number): number[] | undefined {
+/**
+ * `count` new instrument ids, all or none: shows one error and returns undefined when they do not
+ * fit the 128 ids. `wayOut`: the sentence telling the user what to do instead, appended when given.
+ */
+function takeNewIds(existingIds: readonly number[], count: number, wayOut?: string): number[] | undefined {
   const ids: number[] = [];
   for (let i = 0; i < count; i++) {
     const id = findNextId([...existingIds, ...ids]);
-    if (id === undefined) { notify.warning(instrumentIdRefusal(existingIds, count)); return undefined; }
+    if (id === undefined) {
+      const text = instrumentIdRefusal(existingIds, count);
+      notify.error(wayOut ? `${text} ${wayOut}` : text);
+      return undefined;
+    }
     ids.push(id);
   }
   return ids;
+}
+
+/**
+ * `count` ids for new slice sample instruments, all or none. A song with a sample slot limit (a
+ * loaded MOD/S3M...) gives only its empty slots: a slot past the limit is silent in the song and
+ * lost on save. Otherwise new ids. On refusal shows one error with the numbers and the way out.
+ */
+async function takeSliceIds(instruments: readonly InstrumentConfig[], count: number): Promise<number[] | undefined> {
+  const slotLimit = await sampleSlotLimit();
+  if (slotLimit === null) return takeNewIds(instruments.map((i) => i.id), count, 'Use fewer slices or delete unused instruments.');
+  const free = freeSampleSlots(instruments, slotLimit);
+  if (free.length >= count) return free.slice(0, count);
+  notify.error(sampleSlotRefusal(slotLimit, free.length, count, 'Use fewer slices or a song format with more slots.'));
+  return undefined;
+}
+
+/**
+ * Puts each made instrument at its id: a reused empty slot is replaced (keeping its name text: MOD
+ * sample names are often messages), any other id is appended. Returns the reused ids.
+ */
+function placeInSlots(instruments: InstrumentConfig[], made: readonly InstrumentConfig[]): number[] {
+  const reused: number[] = [];
+  for (const inst of made) {
+    const at = instruments.findIndex((i) => i.id === inst.id);
+    if (at < 0) { instruments.push(inst); continue; }
+    const name = instruments[at].name;
+    instruments[at] = name?.trim() ? { ...inst, name } : inst;
+    reused.push(inst.id);
+  }
+  return reused;
 }
 
 /** The refusal notice when `needed` new instruments do not fit the 128 instrument ids. */
@@ -1208,7 +1245,13 @@ export const useInstrumentStore = create<InstrumentStore>()(
     },
 
     createInstrument: (config) => {
-      if (refuseSynth(buildInstrumentConfig(0, config).synthType)) return -1;
+      const built = buildInstrumentConfig(0, config);
+      if (refuseSynth(built.synthType)) return -1;
+      // A sample instrument in a song with a slot limit (a loaded MOD/S3M) takes the lowest empty
+      // slot or is refused, the addInstrument allocator: a new id past the limit is silent and lost on save.
+      if ((built.synthType === 'Sampler' || built.synthType === 'Player') && sampleSlotLimitNow() !== null) {
+        return get().addInstrument(built) ?? -1;
+      }
       const currentCount = get().instruments.length;
       const limits = getActiveFormatLimits();
       if (limits && currentCount >= limits.maxInstruments && !isViolationConfirmed('instrumentCount')) {
@@ -2403,22 +2446,8 @@ export const useInstrumentStore = create<InstrumentStore>()(
         return [];
       }
 
-      // A song with a sample slot limit (a loaded MOD/S3M...) takes slices only in its empty slots,
-      // all or none: a slot past the limit is silent in the song and lost on save.
-      const slotLimit = await sampleSlotLimit();
-      let newInstrumentIds: number[];
-      if (slotLimit !== null) {
-        const free = freeSampleSlots(get().instruments, slotLimit);
-        if (free.length < slices.length) {
-          notify.warning(sampleSlotRefusal(slotLimit, free.length, slices.length));
-          return [];
-        }
-        newInstrumentIds = free.slice(0, slices.length);
-      } else {
-        const ids = takeNewIds(get().instruments.map((i) => i.id), slices.length);
-        if (!ids) return [];
-        newInstrumentIds = ids;
-      }
+      const newInstrumentIds = await takeSliceIds(get().instruments, slices.length);
+      if (!newInstrumentIds) return [];
 
       try {
         const engine = getToneEngine();
@@ -2428,19 +2457,9 @@ export const useInstrumentStore = create<InstrumentStore>()(
           sourceInstrument, slices, newInstrumentIds, audioBuffer, namePrefix, reverse,
         );
 
-        const reused: number[] = [];
+        let reused: number[] = [];
         set((state) => {
-          for (const inst of newInstruments) {
-            const at = state.instruments.findIndex((i) => i.id === inst.id);
-            if (at < 0) {
-              state.instruments.push(inst);
-              continue;
-            }
-            // A reused empty slot keeps its name text (MOD sample names are often messages).
-            const name = state.instruments[at].name;
-            state.instruments[at] = name?.trim() ? { ...inst, name } : inst;
-            reused.push(inst.id);
-          }
+          reused = placeInSlots(state.instruments, newInstruments);
           if (newInstrumentIds.length > 0) {
             state.currentInstrumentId = newInstrumentIds[0];
           }
@@ -2474,35 +2493,37 @@ export const useInstrumentStore = create<InstrumentStore>()(
       }
       if (!sourceInstrument?.sample?.url && !sourceInstrument?.sample?.audioBuffer?.byteLength) {
         console.error('[InstrumentStore] Source instrument has no sample');
+        notify.error('The source instrument has no sample to slice');
         return null;
       }
+
+      // The slices are sample instruments: the song's empty sample slots, as createSlicedInstruments.
+      const sliceIds = await takeSliceIds(get().instruments, slices.length);
+      if (!sliceIds) return null;
+      const drumKitId = takeNewIds([...get().instruments.map((i) => i.id), ...sliceIds], 1, 'Use fewer slices or delete unused instruments.')?.[0];
+      if (drumKitId === undefined) return null;
 
       const engine = getToneEngine();
 
       try {
         const audioBuffer = await engine.decodeAudioData(await sliceSourceBytes(sourceInstrument.sample!));
 
-        const existingIds = get().instruments.map((i) => i.id);
-        const ids = takeNewIds(existingIds, slices.length + 1);
-        if (!ids) return null;
-        const sliceIds = ids.slice(0, slices.length);
-        const drumKitId = ids[slices.length];
-
         const { kit, sliceInstruments } = buildDrumKitFromSlices(
           sourceInstrument, slices, audioBuffer, sliceIds, drumKitId, namePrefix,
         );
 
+        let reused: number[] = [];
         set((state) => {
-          for (const inst of sliceInstruments) {
-            state.instruments.push(inst);
-          }
+          reused = placeInSlots(state.instruments, sliceInstruments);
           state.instruments.push(kit);
           state.currentInstrumentId = drumKitId;
         });
+        for (const id of reused) engine.invalidateInstrument(id);
 
         return drumKitId;
       } catch (error) {
         console.error('[InstrumentStore] Failed to create drum kit from slices:', error);
+        notify.error('Could not create the drum kit');
         return null;
       }
     },
