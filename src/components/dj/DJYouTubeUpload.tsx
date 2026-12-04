@@ -10,7 +10,8 @@ import { authenticate, disconnect, uploadVideo } from '@/lib/youtubeApi';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import { OfflineNotice } from '@components/common/OfflineNotice';
-import { useRegisterOpenModal } from '@components/ui/useRegisterOpenModal';
+import { Modal } from '@components/ui/Modal';
+import { ModalHeader } from '@components/ui/ModalHeader';
 
 interface DJYouTubeUploadProps {
   videoBlob: Blob | null;
@@ -25,7 +26,6 @@ export const DJYouTubeUpload: React.FC<DJYouTubeUploadProps> = ({
   defaultDescription = '',
   onClose,
 }) => {
-  useRegisterOpenModal(true);
   const online = useOnlineStatus();
   const isAuthenticated = useYouTubeStore(s => s.isAuthenticated);
   const channelName = useYouTubeStore(s => s.channelName);
@@ -61,13 +61,16 @@ export const DJYouTubeUpload: React.FC<DJYouTubeUploadProps> = ({
   }, [videoBlob, title, description, privacy]);
 
   return (
-    <div className="fixed inset-0 z-[99990] flex items-center justify-center bg-black/60 backdrop-blur-sm">
-      <div className="bg-dark-bgSecondary border border-dark-border rounded-lg shadow-2xl w-[420px] max-h-[90vh] overflow-y-auto">
-        {/* Header */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-dark-border">
-          <h3 className="text-sm font-bold text-text-primary">Upload to YouTube</h3>
-          <button onClick={onClose} className="text-text-muted hover:text-text-primary text-lg">x</button>
-        </div>
+    <Modal
+      isOpen
+      onClose={onClose}
+      closeOnEnter={false}
+      closeOnBackdropClick={false}
+      size="sm"
+      backdropOpacity="medium"
+      className="!max-w-[420px] !bg-dark-bgSecondary shadow-2xl !overflow-y-auto"
+    >
+        <ModalHeader title="Upload to YouTube" onClose={onClose} />
 
         <div className="p-4 space-y-4">
           {/* Offline gate — OAuth + upload both need the network */}
@@ -178,7 +181,6 @@ export const DJYouTubeUpload: React.FC<DJYouTubeUploadProps> = ({
             </>
           )}
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 };

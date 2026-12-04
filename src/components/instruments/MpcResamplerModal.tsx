@@ -10,13 +10,14 @@
 
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import * as Tone from 'tone';
-import { X, Play, Square, Zap } from 'lucide-react';
+import { Play, Square, Zap } from 'lucide-react';
 import { mpcResample, DEFAULT_MPC_OPTIONS, MODEL_CONFIGS } from '../../engine/mpc-resampler/MpcResamplerDSP';
 import type { MpcResampleOptions, ProcessedResult } from '../../engine/mpc-resampler/MpcResamplerDSP';
 import { notify } from '../../stores/useNotificationStore';
 import { Button } from '../ui/Button';
 import { Toggle } from '../controls/Toggle';
-import { useRegisterOpenModal } from '@components/ui/useRegisterOpenModal';
+import { Modal } from '@components/ui/Modal';
+import { ModalHeader } from '@components/ui/ModalHeader';
 
 // ============================================================================
 // Types
@@ -291,7 +292,6 @@ export const MpcResamplerModal: React.FC<MpcResamplerModalProps> = ({
   audioBuffer,
   onBufferProcessed,
 }) => {
-  useRegisterOpenModal(isOpen);
   const [options, setOptions] = useState<MpcResampleOptions>({ ...DEFAULT_MPC_OPTIONS });
   const [isProcessing, setIsProcessing] = useState(false);
   const [previewBuffer, setPreviewBuffer] = useState<AudioBuffer | null>(null);
@@ -549,23 +549,18 @@ export const MpcResamplerModal: React.FC<MpcResamplerModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-[99990] flex items-center justify-center p-4 bg-black/60"
-      onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      closeOnEnter={false}
+      size="lg"
+      className="!bg-dark-bgSecondary rounded-xl shadow-2xl"
     >
-      <div className="bg-dark-bgSecondary border border-dark-border rounded-xl shadow-2xl w-full max-w-2xl overflow-hidden">
-        {/* Header */}
-        <div className="bg-dark-bgTertiary px-5 py-3 flex items-center justify-between border-b border-dark-border">
-          <div className="flex items-center gap-2">
-            <Zap size={16} className="text-amber-400" />
-            <h2 className="text-sm font-bold text-text-primary tracking-wide font-mono">
-              MPC RESAMPLER
-            </h2>
-          </div>
-          <Button variant="icon" size="icon" onClick={onClose}>
-            <X size={18} />
-          </Button>
-        </div>
+        <ModalHeader
+          title="MPC RESAMPLER"
+          icon={<Zap size={16} />}
+          onClose={onClose}
+        />
 
         {/* Waveform Display — overlaid before/after */}
         <div className="p-3">
@@ -896,7 +891,6 @@ export const MpcResamplerModal: React.FC<MpcResamplerModalProps> = ({
             </Button>
           </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 };

@@ -14,7 +14,7 @@ import { getToneEngine } from '@engine/ToneEngine';
 import { getAudioContext } from '../../audio/AudioContextSingleton';
 import type { InstrumentConfig } from '@typedefs/instrument';
 import type { SampleData } from '@typedefs/drumpad';
-import { useRegisterOpenModal } from '@components/ui/useRegisterOpenModal';
+import { Modal } from '@components/ui/Modal';
 
 /** Returns true if the sample URL is cached in sample-packs-v1, or if the
  *  Cache API is unavailable (assume cached to avoid false positives). */
@@ -53,7 +53,6 @@ interface SamplePackBrowserProps {
 }
 
 export const SamplePackBrowser: React.FC<SamplePackBrowserProps> = ({ onClose, mode = 'instrument', onSelectSample, embedded = false }) => {
-  useRegisterOpenModal(!embedded);
   const currentInstrumentId = useInstrumentStore((s) => s.currentInstrumentId);
   const updateInstrument = useInstrumentStore((s) => s.updateInstrument);
   const setPreviewInstrument = useInstrumentStore((s) => s.setPreviewInstrument);
@@ -650,8 +649,7 @@ export const SamplePackBrowser: React.FC<SamplePackBrowserProps> = ({ onClose, m
     return colors[category] || 'text-ft2-highlight';
   };
 
-  return (
-    <div className={embedded ? "h-full flex flex-col" : "fixed inset-0 z-[100] flex items-center justify-center bg-black/90 pt-16"}>
+  const browser = (
       <div className={`${embedded ? 'h-full' : 'w-full h-full'} bg-ft2-bg flex flex-col overflow-hidden ${embedded ? '' : 'border-t-2 border-ft2-border'} relative`}>
         {/* Loading Overlay */}
         {(isUploading || isDecoding) && (
@@ -1045,7 +1043,22 @@ export const SamplePackBrowser: React.FC<SamplePackBrowserProps> = ({ onClose, m
           </div>
         </div>
       </div>
-    </div>
+  );
+
+  if (embedded) return <div className="h-full flex flex-col">{browser}</div>;
+  return (
+    <Modal
+      isOpen
+      onClose={onClose}
+      closeOnEnter={false}
+      closeOnBackdropClick={false}
+      theme="retro"
+      size="fullscreen"
+      rounded={false}
+      backdropOpacity="dark"
+      className="!border-0"
+    >
+      {browser}
+    </Modal>
   );
 };
-

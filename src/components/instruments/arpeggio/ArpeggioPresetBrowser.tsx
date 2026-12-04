@@ -3,7 +3,7 @@
  */
 
 import React, { useState, useMemo } from 'react';
-import { X, Search, Music, Gamepad2, Cpu, CheckCircle } from 'lucide-react';
+import { Search, Music, Gamepad2, Cpu, CheckCircle } from 'lucide-react';
 import {
   ALL_PRESETS,
   PRESETS_BY_ERA,
@@ -12,7 +12,8 @@ import {
   type ArpeggioPreset,
 } from '@constants/arpeggioPresets';
 import type { ArpeggioConfig } from '@typedefs/instrument';
-import { useRegisterOpenModal } from '@components/ui/useRegisterOpenModal';
+import { Modal } from '@components/ui/Modal';
+import { ModalHeader } from '@components/ui/ModalHeader';
 
 interface ArpeggioPresetBrowserProps {
   isOpen: boolean;
@@ -61,7 +62,6 @@ export const ArpeggioPresetBrowser: React.FC<ArpeggioPresetBrowserProps> = ({
   onSelect,
   currentPresetId,
 }) => {
-  useRegisterOpenModal(isOpen);
   const [selectedEra, setSelectedEra] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [hoveredPreset, setHoveredPreset] = useState<ArpeggioPreset | null>(null);
@@ -91,23 +91,15 @@ export const ArpeggioPresetBrowser: React.FC<ArpeggioPresetBrowserProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-[99990] flex items-center justify-center bg-black/70 backdrop-blur-sm"
-      onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
-      }}
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      closeOnEnter={false}
+      size="lg"
+      backdropOpacity="dark"
+      className="max-h-[80vh]"
     >
-      <div className="w-full max-w-2xl max-h-[80vh] bg-dark-bgSecondary border border-dark-borderLight rounded-xl shadow-2xl overflow-hidden">
-        {/* Header */}
-        <div className="flex items-center justify-between px-4 py-3 border-b border-dark-border">
-          <h2 className="text-lg font-semibold text-text-primary">Arpeggio Presets</h2>
-          <button
-            onClick={onClose}
-            className="p-1 text-text-muted hover:text-text-primary transition-colors"
-          >
-            <X size={20} />
-          </button>
-        </div>
+        <ModalHeader title="Arpeggio Presets" onClose={onClose} />
 
         {/* Search */}
         <div className="px-4 py-3 border-b border-dark-border">
@@ -325,7 +317,6 @@ export const ArpeggioPresetBrowser: React.FC<ArpeggioPresetBrowserProps> = ({
             )}
           </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 };

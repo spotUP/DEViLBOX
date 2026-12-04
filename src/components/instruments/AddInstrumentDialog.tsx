@@ -22,7 +22,7 @@ import { useKontaktStore } from '@stores/useKontaktStore';
 import { notify } from '@stores/useNotificationStore';
 import { setPendingPresetData } from '@lib/pendingPresetData';
 import type { InstrumentConfig, SynthType } from '@typedefs/instrument';
-import { useRegisterOpenModal } from '@components/ui/useRegisterOpenModal';
+import { Modal } from '@components/ui/Modal';
 
 type AddTab = 'synth' | 'preset' | 'sample' | 'library' | 'au';
 
@@ -43,7 +43,6 @@ export const AddInstrumentDialog: React.FC<AddInstrumentDialogProps> = ({
   onClose,
   onCreateWithSynthType,
 }) => {
-  useRegisterOpenModal(true);
   const [activeTab, setActiveTab] = useState<AddTab>('synth');
 
   const currentInstrumentId = useInstrumentStore((s) => s.currentInstrumentId);
@@ -145,14 +144,14 @@ export const AddInstrumentDialog: React.FC<AddInstrumentDialogProps> = ({
   };
 
   return createPortal(
-    <div
-      className="fixed inset-0 z-[99990] bg-black/80 flex items-center justify-center"
-      onClick={onClose}
+    <Modal
+      isOpen
+      onClose={onClose}
+      closeOnEnter={false}
+      size="xl"
+      backdropOpacity="dark"
+      className="!max-w-5xl h-[85vh] max-h-[85vh]"
     >
-      <div
-        className="bg-dark-bg border border-dark-border rounded-lg shadow-2xl w-[95%] max-w-5xl h-[85vh] max-h-[85vh] flex flex-col overflow-hidden"
-        onClick={(e) => e.stopPropagation()}
-      >
         {/* Header with tabs */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-dark-border flex-shrink-0">
           <div className="flex items-center gap-4">
@@ -212,8 +211,7 @@ export const AddInstrumentDialog: React.FC<AddInstrumentDialogProps> = ({
             </div>
           )}
         </div>
-      </div>
-    </div>,
+    </Modal>,
     document.body
   );
 };

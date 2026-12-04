@@ -18,7 +18,7 @@ import {
   DEFAULT_SCRATCH_PADS,
 } from '@/constants/djPadModeDefaults';
 import { ONE_SHOT_PRESETS_BY_CATEGORY } from '@/constants/djOneShotPresetsByCategory';
-import { useRegisterOpenModal } from '@components/ui/useRegisterOpenModal';
+import { Modal } from '@components/ui/Modal';
 
 // ── Source type icons (text-based, no emoji per project rules) ──────────────
 
@@ -38,12 +38,17 @@ interface PadSetupWizardProps {
 }
 
 export const PadSetupWizard: React.FC<PadSetupWizardProps> = ({ wizard }) => {
-  useRegisterOpenModal(wizard.isOpen);
-  if (!wizard.isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-[99990] p-4 backdrop-blur-sm">
-      <div className="bg-dark-bgSecondary border border-dark-border rounded-lg shadow-2xl w-full max-w-lg flex flex-col max-h-[80vh]">
+    <Modal
+      isOpen={wizard.isOpen}
+      onClose={wizard.close}
+      closeOnEnter={false}
+      closeOnBackdropClick={false}
+      size="md"
+      backdropOpacity="dark"
+      className="!max-w-lg !bg-dark-bgSecondary shadow-2xl max-h-[80vh]"
+    >
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-dark-border shrink-0">
           <div className="flex items-center gap-3">
@@ -90,8 +95,7 @@ export const PadSetupWizard: React.FC<PadSetupWizardProps> = ({ wizard }) => {
             </button>
           </div>
         )}
-      </div>
-    </div>
+    </Modal>
   );
 };
 
