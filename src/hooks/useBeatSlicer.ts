@@ -98,15 +98,25 @@ export function useBeatSlicer({
   }, [effectiveBuffer]);
 
   // Knobs write fast: read the latest config from a ref, never a stale closure (docs/CONTROL_PATTERNS.md).
+  // The writers stay stable: Toggle and Knob keep the first handler they get, and onSampleChange is
+  // new per instrument / sample edit, so a captured one wrote to the instrument shown at mount.
   const configRef = useRef(config);
   configRef.current = config;
+  const onSampleChangeRef = useRef(onSampleChange);
+  onSampleChangeRef.current = onSampleChange;
+  const sliceRoomRef = useRef(sliceRoom);
+  sliceRoomRef.current = sliceRoom;
   const setConfig = useCallback((updates: Partial<BeatSliceConfig>) => {
-    onSampleChange({ sliceConfig: { ...configRef.current, ...updates } });
-  }, [onSampleChange]);
+    onSampleChangeRef.current({ sliceConfig: { ...configRef.current, ...updates } });
+  }, []);
+  /** Automatic Max Slices on: no typed cap; off: start the typed cap at the song's free slots. */
+  const setAutomaticMaxSlices = useCallback((on: boolean) => {
+    setConfig({ maxSlices: on ? undefined : sliceRoomRef.current?.free ?? 16 });
+  }, [setConfig]);
 
   const setSlices = useCallback((newSlices: BeatSlice[]) => {
-    onSampleChange({ slices: newSlices });
-  }, [onSampleChange]);
+    onSampleChangeRef.current({ slices: newSlices });
+  }, []);
 
   // Drum class per slice (kick / snare / hat / ghost), the same analysis the generator uses;
   // a hand-set type wins. Bars: the typed value, else the detected one.
@@ -412,7 +422,7 @@ export function useBeatSlicer({
   }, [isolateDrums, audioBuffer, stemHook]);
 
   return {
-    bpm, slices, config, setConfig, breakAnalysis, hitClasses, breakSeconds,
+    bpm, slices, config, setConfig, setAutomaticMaxSlices, breakAnalysis, hitClasses, breakSeconds,
     chopOptions, setChopOptions, previewEvents, lockedKeys, toggleLock,
     isPreviewing, canPreview, startPreview, stopPreview,
     isAnalyzing, canDetect, handleDetectSlices, handleClearSlices, sliceRoom,

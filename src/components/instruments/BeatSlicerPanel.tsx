@@ -66,7 +66,7 @@ export const BeatSlicerPanel: React.FC<BeatSlicerPanelProps> = ({ slicer, audioB
   // shortcut: read at render, not subscribed; a format switch shows on the panel's next render.
   const panDisabled = chopEffectFormat() === 'mod';
   const {
-    bpm, slices, config, setConfig, breakAnalysis, breakSeconds,
+    bpm, slices, config, setConfig, setAutomaticMaxSlices, breakAnalysis, breakSeconds,
     chopOptions, setChopOptions, previewEvents, lockedKeys, toggleLock, offsetRefusal,
     isPreviewing, canPreview, startPreview, stopPreview,
     isAnalyzing, handleDetectSlices, handleClearSlices, sliceRoom,
@@ -239,7 +239,7 @@ export const BeatSlicerPanel: React.FC<BeatSlicerPanelProps> = ({ slicer, audioB
               {config.mode !== 'manual' && (
                 <div className="flex flex-wrap items-end gap-2">
                   <Toggle label="Automatic Max Slices" value={config.maxSlices === undefined}
-                    onChange={(on) => setConfig({ maxSlices: on ? undefined : sliceRoom?.free ?? 16 })} />
+                    onChange={setAutomaticMaxSlices} />
                   {config.maxSlices !== undefined && (
                     <TypedField label="Max Slices" title="Most slices Detect makes; the strongest hits are kept"
                       value={String(config.maxSlices)}
