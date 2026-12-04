@@ -190,10 +190,6 @@ export async function applySong(song: SongToApply, source: SongSource): Promise<
   // after it, so nothing that reacts to new patterns (the playback effect)
   // sees the previous song's - or no - instruments.
   await new Promise<void>((resolve) => queueMicrotask(resolve));
-  tracker.loadPatterns(song.patterns);
-  if (song.gridBaseline === undefined) setGridBaseline(baselineOf(song.patterns), extraBaselineOf(song.patterns));
-  else setGridBaseline(song.gridBaseline, song.gridBaselineExtra ?? null);
-  tracker.setCurrentPattern(0);
   // An order entry must name a pattern of this song. A saved session can hold one that does not
   // (a subsong switch once wrote the tune index as a pattern index); playing it freezes the
   // transport, so such entries are dropped here, where every load path enters.
@@ -201,7 +197,12 @@ export async function applySong(song: SongToApply, source: SongSource): Promise<
   if (order.length < song.order.length) {
     console.warn(`[applySong] dropped ${song.order.length - order.length} order entries that name no pattern (${song.patterns.length} patterns)`);
   }
-  if (order.length > 0) tracker.setPatternOrder(order);
+  // Patterns and order in one store update: a split update let the OpenMPT structure sync write
+  // the previous song's order into the freshly adopted module and mark an unedited song edited.
+  tracker.loadPatterns(song.patterns, order);
+  if (song.gridBaseline === undefined) setGridBaseline(baselineOf(song.patterns), extraBaselineOf(song.patterns));
+  else setGridBaseline(song.gridBaseline, song.gridBaselineExtra ?? null);
+  tracker.setCurrentPattern(0);
 
   const format = useFormatStore.getState();
   format.setOriginalModuleData(song.originalModuleData);

@@ -3092,18 +3092,6 @@ export class TrackerReplayer {
             _warn('[TrackerReplayer] SynthEffectProcessor init failed:', err);
           }
 
-          // Re-activate the edit bridge if it was reset by loadSong. This
-          // handles fresh songs where initFreshSoundlib created the soundlib
-          // module but loadSong's bridge.reset() deactivated it. The soundlib
-          // WASM is still in memory — just re-mark it so cell edits sync.
-          try {
-            const bridge = await import('@engine/libopenmpt/OpenMPTEditBridge');
-            // A song whose module bytes carry the grid (MED, EasyTrax: uadePatternLayout) is patched by its own writer, never re-saved by the bridge.
-            if (!bridge.isActive() && this.song.libopenmptFileData && !this.song.uadePatternLayout) {
-              bridge.markLoaded('xm', this.song.libopenmptFileData);
-            }
-          } catch { /* bridge not available */ }
-
           _log('[TrackerReplayer] Using libopenmpt for playback, suppressNotes =', this._suppressNotes,
             'replacedInstruments =', this._replacedInstruments.size);
           return;

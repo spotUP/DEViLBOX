@@ -712,7 +712,8 @@ interface TrackerStore {
   setClipboard: (data: ClipboardData) => void;
 
   // Import/Export
-  loadPatterns: (patterns: Pattern[]) => void;
+  /** Replace the song's patterns; a non-empty `order` replaces the order list in the same store update. */
+  loadPatterns: (patterns: Pattern[], order?: number[]) => void;
   importPattern: (pattern: Pattern) => number;
   setPatternOrder: (order: number[]) => void;
   /** What an imported Up Rough song file carries that the grid cannot show (null: no song file loaded). */
@@ -2328,7 +2329,7 @@ export const useTrackerStore = create<TrackerStore>()(
     },
 
     // Import/Export
-    loadPatterns: (patterns) => {
+    loadPatterns: (patterns, order) => {
       if (patterns.length > 0) {
         // Ensure all channels have required properties (color) and length is valid
         const normalizedPatterns = patterns.map((pattern) => ({
@@ -2348,8 +2349,12 @@ export const useTrackerStore = create<TrackerStore>()(
         // the song's start, so the cursor row and the song-order position
         // reset with it (a stale currentPositionIndex made Play Song start
         // mid-song).
+        // Patterns and order go in as one update: subscribers (the OpenMPT
+        // structure sync) must never see the new patterns with the previous
+        // song's order, or they write that stale order into the new module.
         set({
           patterns: normalizedPatterns,
+          ...(order && order.length > 0 ? { patternOrder: order } : {}),
           currentPatternIndex: 0,
           currentPositionIndex: 0,
           clipboard: null,

@@ -279,6 +279,25 @@ export async function readOpenMPTSampleConfig(sampleIdx: number): Promise<Sample
 }
 
 /**
+ * The native MOD and XM parsers (PCTrackerParsers) leave playback to libopenmpt
+ * through libopenmptFileData but never load that module into the soundlib, so
+ * the edit bridge stayed off and no cell edit reached playback. Load it and
+ * activate the bridge, as parseWithOpenMPT does for the formats it converts.
+ */
+export async function adoptOpenMPTModule(song: TrackerSong): Promise<void> {
+  const format = song.format === 'MOD' ? 'mod' : song.format === 'XM' ? 'xm' : null;
+  const bridge = await import('@engine/libopenmpt/OpenMPTEditBridge');
+  if (!format || !song.libopenmptFileData || bridge.ownsSongData(song.libopenmptFileData)) return;
+  try {
+    if (!(await osl.loadModule(song.libopenmptFileData.slice(0)))) return;
+  } catch (err) {
+    console.warn('[OpenMPT WASM] Soundlib unavailable, pattern edits stay out of playback:', err);
+    return;
+  }
+  bridge.markLoaded(format, song.libopenmptFileData, song.patterns.map(p => p.id));
+}
+
+/**
  * A native parser that leaves the samples to libopenmpt (the song plays from
  * libopenmptFileData) emits Sampler instruments with no PCM, so nothing sounds
  * when they are played from the keyboard. Fill each from the OpenMPT sample of
