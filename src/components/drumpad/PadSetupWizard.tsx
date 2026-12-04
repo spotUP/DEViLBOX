@@ -18,6 +18,7 @@ import {
   DEFAULT_SCRATCH_PADS,
 } from '@/constants/djPadModeDefaults';
 import { ONE_SHOT_PRESETS_BY_CATEGORY } from '@/constants/djOneShotPresetsByCategory';
+import { useRegisterOpenModal } from '@components/ui/useRegisterOpenModal';
 
 // ── Source type icons (text-based, no emoji per project rules) ──────────────
 
@@ -37,6 +38,7 @@ interface PadSetupWizardProps {
 }
 
 export const PadSetupWizard: React.FC<PadSetupWizardProps> = ({ wizard }) => {
+  useRegisterOpenModal(wizard.isOpen);
   if (!wizard.isOpen) return null;
 
   return (

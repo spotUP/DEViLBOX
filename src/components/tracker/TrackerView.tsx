@@ -74,6 +74,7 @@ import { ChopStrip } from './ChopStrip';
 import { PatternOrderSidebar } from '@components/arrangement/PatternOrderSidebar';
 import { PatternMatrix } from '@components/arrangement/PatternMatrix';
 import { startRowPreviewPrefetch } from '@engine/rowPreview/rowPreviewPrefetch';
+import { useRegisterOpenModal } from '@components/ui/useRegisterOpenModal';
 
 interface TrackerViewProps {
   onShowExport?: () => void;
@@ -286,6 +287,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
   const [showAdvancedEdit, setShowAdvancedEdit] = useState(false);
   const [showCleanup, setShowCleanup] = useState(false);
   const [showAutomation, setShowAutomation] = useState(false);
+  useRegisterOpenModal(showAutomation);
 
   // Merge keyboard-triggered dialog commands into local dialog state
   useEffect(() => {

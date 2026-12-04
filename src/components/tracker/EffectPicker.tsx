@@ -14,6 +14,7 @@ import {
 } from '@utils/ft2EffectDescriptions';
 import { hasFurnaceEffects, getAllFurnaceEffects } from '@utils/furnaceEffectDescriptions';
 import { HelpCircle } from 'lucide-react';
+import { useRegisterOpenModal } from '@components/ui/useRegisterOpenModal';
 
 interface EffectPickerProps {
   isOpen: boolean;
@@ -52,6 +53,7 @@ const EXTENDED_CATEGORY_COLORS: Record<ExtendedCategory, string> = {
 };
 
 export const EffectPicker: React.FC<EffectPickerProps> = ({ isOpen, position, onSelect, onClose, synthType, allowedEffects }) => {
+  useRegisterOpenModal(isOpen);
   const [filter, setFilter] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<ExtendedCategory | 'all'>('all');
   const ref = useRef<HTMLDivElement>(null);

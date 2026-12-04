@@ -5,6 +5,7 @@
  */
 
 import React, { useState } from 'react';
+import { useRegisterOpenModal } from '@components/ui/useRegisterOpenModal';
 
 interface RemapInstrumentDialogProps {
   scope: 'block' | 'track' | 'pattern' | 'song';
@@ -17,6 +18,7 @@ export const RemapInstrumentDialog: React.FC<RemapInstrumentDialogProps> = ({
   onConfirm,
   onCancel,
 }) => {
+  useRegisterOpenModal(true);
   const [source, setSource] = useState(0);
   const [dest, setDest] = useState(0);
 

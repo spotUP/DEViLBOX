@@ -9,7 +9,7 @@
  */
 
 import React, { useEffect, useCallback, useRef } from 'react';
-import { useUIStore } from '@stores/useUIStore';
+import { useRegisterOpenModal } from './useRegisterOpenModal';
 
 /** Focusable element selector for focus trap */
 const FOCUSABLE_SELECTOR = [
@@ -170,13 +170,8 @@ export const Modal: React.FC<ModalProps> = ({
     };
   }, [isOpen]);
 
-  // Register with the UI store while open so the global tracker keyboard handler
-  // stays off: the modal owns the keyboard, store-routed (modalOpen) or not.
-  useEffect(() => {
-    if (!isOpen) return;
-    useUIStore.getState().modalMounted();
-    return () => useUIStore.getState().modalUnmounted();
-  }, [isOpen]);
+  // The modal owns the keyboard while open, store-routed (modalOpen) or not.
+  useRegisterOpenModal(isOpen);
 
   // Keyboard listener — re-registers when handleKeyDown identity changes,
   // but doesn't touch focus state.

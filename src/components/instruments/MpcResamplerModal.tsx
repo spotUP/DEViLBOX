@@ -16,6 +16,7 @@ import type { MpcResampleOptions, ProcessedResult } from '../../engine/mpc-resam
 import { notify } from '../../stores/useNotificationStore';
 import { Button } from '../ui/Button';
 import { Toggle } from '../controls/Toggle';
+import { useRegisterOpenModal } from '@components/ui/useRegisterOpenModal';
 
 // ============================================================================
 // Types
@@ -290,6 +291,7 @@ export const MpcResamplerModal: React.FC<MpcResamplerModalProps> = ({
   audioBuffer,
   onBufferProcessed,
 }) => {
+  useRegisterOpenModal(isOpen);
   const [options, setOptions] = useState<MpcResampleOptions>({ ...DEFAULT_MPC_OPTIONS });
   const [isProcessing, setIsProcessing] = useState(false);
   const [previewBuffer, setPreviewBuffer] = useState<AudioBuffer | null>(null);

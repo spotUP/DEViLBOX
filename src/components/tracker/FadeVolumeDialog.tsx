@@ -5,6 +5,7 @@
  */
 
 import React, { useState } from 'react';
+import { useRegisterOpenModal } from '@components/ui/useRegisterOpenModal';
 
 interface FadeVolumeDialogProps {
   scope: 'block' | 'track' | 'pattern';
@@ -17,6 +18,7 @@ export const FadeVolumeDialog: React.FC<FadeVolumeDialogProps> = ({
   onConfirm,
   onCancel,
 }) => {
+  useRegisterOpenModal(true);
   const [startVol, setStartVol] = useState(64);
   const [endVol, setEndVol] = useState(0);
 

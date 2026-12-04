@@ -13,6 +13,7 @@ import type { NeuralModelInfo } from '@typedefs/pedalboard';
 import type { NeuralPedalboard, PedalboardEffect } from '@typedefs/pedalboard';
 import { useThemeStore } from '@stores';
 import { ScrollLockContainer } from '@components/ui/ScrollLockContainer';
+import { useRegisterOpenModal } from '@components/ui/useRegisterOpenModal';
 
 interface PedalboardManagerProps {
   pedalboard: NeuralPedalboard;
@@ -35,6 +36,7 @@ export const PedalboardManager: React.FC<PedalboardManagerProps> = ({
   const [modelBrowserOpen, setModelBrowserOpen] = useState(false);
   const [editingEffectIndex, setEditingEffectIndex] = useState<number | null>(null);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
+  useRegisterOpenModal(showClearConfirm);
   const currentThemeId = useThemeStore((state) => state.currentThemeId);
   const isCyanTheme = currentThemeId === 'cyan-lineart';
 

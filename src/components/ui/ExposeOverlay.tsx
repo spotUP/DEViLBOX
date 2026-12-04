@@ -7,6 +7,7 @@
 
 import React, { useEffect, useCallback } from 'react';
 import { useUIStore } from '@stores/useUIStore';
+import { useRegisterOpenModal } from '@components/ui/useRegisterOpenModal';
 
 const EXPOSE_VIEWS = [
   { id: 'tracker',     label: 'Tracker',  icon: '♫', color: '#60a5fa' },
@@ -17,6 +18,7 @@ const EXPOSE_VIEWS = [
 
 export const ExposeOverlay: React.FC = () => {
   const viewExposeActive = useUIStore((s) => s.viewExposeActive);
+  useRegisterOpenModal(viewExposeActive);
   const selectedIdx = useUIStore((s) => s.viewExposeSelectedIdx);
   const activeView = useUIStore((s) => s.activeView);
   const setActiveView = useUIStore((s) => s.setActiveView);

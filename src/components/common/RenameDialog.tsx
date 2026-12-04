@@ -6,6 +6,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
+import { useRegisterOpenModal } from '@components/ui/useRegisterOpenModal';
 
 interface RenameDialogProps {
   isOpen: boolean;
@@ -22,6 +23,7 @@ export const RenameDialog: React.FC<RenameDialogProps> = ({
   isOpen, currentName, onConfirm, onClose,
   title = 'Rename', placeholder = 'Enter name',
 }) => {
+  useRegisterOpenModal(isOpen);
   const [name, setName] = useState(currentName);
   const inputRef = useRef<HTMLInputElement>(null);
 

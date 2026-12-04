@@ -14,6 +14,7 @@ import { getToneEngine } from '@engine/ToneEngine';
 import { getAudioContext } from '../../audio/AudioContextSingleton';
 import type { InstrumentConfig } from '@typedefs/instrument';
 import type { SampleData } from '@typedefs/drumpad';
+import { useRegisterOpenModal } from '@components/ui/useRegisterOpenModal';
 
 /** Returns true if the sample URL is cached in sample-packs-v1, or if the
  *  Cache API is unavailable (assume cached to avoid false positives). */
@@ -52,6 +53,7 @@ interface SamplePackBrowserProps {
 }
 
 export const SamplePackBrowser: React.FC<SamplePackBrowserProps> = ({ onClose, mode = 'instrument', onSelectSample, embedded = false }) => {
+  useRegisterOpenModal(!embedded);
   const currentInstrumentId = useInstrumentStore((s) => s.currentInstrumentId);
   const updateInstrument = useInstrumentStore((s) => s.updateInstrument);
   const setPreviewInstrument = useInstrumentStore((s) => s.setPreviewInstrument);

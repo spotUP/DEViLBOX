@@ -59,6 +59,7 @@ import { useFT2ToolbarActions } from '@stores/useFT2ToolbarActions';
 import { useDubStore } from '@stores/useDubStore';
 import { TapTempoButton } from '@components/ui/TapTempoButton';
 import { openUpRoughSong } from '@/lib/uprough/openUpRoughSong';
+import { useRegisterOpenModal } from '@components/ui/useRegisterOpenModal';
 
 
 interface FT2ToolbarProps {
@@ -216,6 +217,7 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
 
   const [showFileBrowser, setShowFileBrowser] = useState(false);
   const [showClearModal, setShowClearModal] = useState(false);
+  useRegisterOpenModal(showClearModal || showNibbles || showAbout);
   const [showUpRoughGenerate, setShowUpRoughGenerate] = useState(false);
   const aiOpen = useAIStore((s) => s.isOpen);
   const toggleAI = useAIStore((s) => s.toggle);

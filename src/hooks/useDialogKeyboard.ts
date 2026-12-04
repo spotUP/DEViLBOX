@@ -9,6 +9,7 @@
  */
 
 import { useEffect, useCallback, useRef } from 'react';
+import { useRegisterOpenModal } from '@components/ui/useRegisterOpenModal';
 
 interface UseDialogKeyboardOptions {
   isOpen: boolean;
@@ -35,6 +36,7 @@ export function useDialogKeyboard({
   ctrlEnterDisabled = false,
   preventEnterInTextarea = true,
 }: UseDialogKeyboardOptions) {
+  useRegisterOpenModal(isOpen);
   const lastFocusedElementRef = useRef<HTMLElement | null>(null);
 
   // Save and restore focus
@@ -160,6 +162,7 @@ export function useModalClose({
   enableEscape = true,
   containerRef,
 }: UseModalCloseOptions) {
+  useRegisterOpenModal(isOpen);
   const previouslyFocusedRef = useRef<HTMLElement | null>(null);
 
   // Auto-focus first focusable element on open, restore on close

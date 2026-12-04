@@ -10,6 +10,7 @@ import { authenticate, disconnect, uploadVideo } from '@/lib/youtubeApi';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { useOnlineStatus } from '@/hooks/useOnlineStatus';
 import { OfflineNotice } from '@components/common/OfflineNotice';
+import { useRegisterOpenModal } from '@components/ui/useRegisterOpenModal';
 
 interface DJYouTubeUploadProps {
   videoBlob: Blob | null;
@@ -24,6 +25,7 @@ export const DJYouTubeUpload: React.FC<DJYouTubeUploadProps> = ({
   defaultDescription = '',
   onClose,
 }) => {
+  useRegisterOpenModal(true);
   const online = useOnlineStatus();
   const isAuthenticated = useYouTubeStore(s => s.isAuthenticated);
   const channelName = useYouTubeStore(s => s.channelName);

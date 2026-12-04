@@ -12,6 +12,7 @@ import {
   type ArpeggioPreset,
 } from '@constants/arpeggioPresets';
 import type { ArpeggioConfig } from '@typedefs/instrument';
+import { useRegisterOpenModal } from '@components/ui/useRegisterOpenModal';
 
 interface ArpeggioPresetBrowserProps {
   isOpen: boolean;
@@ -60,6 +61,7 @@ export const ArpeggioPresetBrowser: React.FC<ArpeggioPresetBrowserProps> = ({
   onSelect,
   currentPresetId,
 }) => {
+  useRegisterOpenModal(isOpen);
   const [selectedEra, setSelectedEra] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState('');
   const [hoveredPreset, setHoveredPreset] = useState<ArpeggioPreset | null>(null);

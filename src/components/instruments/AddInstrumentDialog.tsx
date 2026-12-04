@@ -22,6 +22,7 @@ import { useKontaktStore } from '@stores/useKontaktStore';
 import { notify } from '@stores/useNotificationStore';
 import { setPendingPresetData } from '@lib/pendingPresetData';
 import type { InstrumentConfig, SynthType } from '@typedefs/instrument';
+import { useRegisterOpenModal } from '@components/ui/useRegisterOpenModal';
 
 type AddTab = 'synth' | 'preset' | 'sample' | 'library' | 'au';
 
@@ -42,6 +43,7 @@ export const AddInstrumentDialog: React.FC<AddInstrumentDialogProps> = ({
   onClose,
   onCreateWithSynthType,
 }) => {
+  useRegisterOpenModal(true);
   const [activeTab, setActiveTab] = useState<AddTab>('synth');
 
   const currentInstrumentId = useInstrumentStore((s) => s.currentInstrumentId);

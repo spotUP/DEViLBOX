@@ -20,6 +20,7 @@ import { NKSLibraryBrowser, type PresetLoadEvent } from '@components/midi/NKSLib
 import { setPendingPresetData } from '@lib/pendingPresetData';
 import { Button } from '@components/ui/Button';
 import { importPresetFiles, presetFileExtensions } from '@/lib/presetImport';
+import { useRegisterOpenModal } from '@components/ui/useRegisterOpenModal';
 
 type BrowseMode = 'factory' | 'user' | 'library';
 
@@ -30,6 +31,7 @@ interface LoadPresetModalProps {
 }
 
 export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embedded = false }) => {
+  useRegisterOpenModal(!embedded);
   const currentInstrumentId = useInstrumentStore((s) => s.currentInstrumentId);
   const instruments = useInstrumentStore((s) => s.instruments);
   const updateInstrument = useInstrumentStore((s) => s.updateInstrument);

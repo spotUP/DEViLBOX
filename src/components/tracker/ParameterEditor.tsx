@@ -13,6 +13,7 @@ import { useTrackerStore, useUIStore } from '@stores';
 import { Button } from '@components/ui/Button';
 import { X, RotateCcw, Wand2, ArrowUpDown } from 'lucide-react';
 import type { TrackerCell } from '@typedefs';
+import { useRegisterOpenModal } from '@components/ui/useRegisterOpenModal';
 
 type ParameterField = 'volume' | 'effect' | 'effectParam' | 'note' | 'instrument';
 type EditMode = 'overwrite' | 'fill_blanks' | 'add' | 'scale';
@@ -81,6 +82,7 @@ export const ParameterEditor: React.FC<ParameterEditorProps> = ({
   endRow,
   field,
 }) => {
+  useRegisterOpenModal(true);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const patterns = useTrackerStore((state) => state.patterns);

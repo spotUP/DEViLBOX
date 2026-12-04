@@ -78,6 +78,7 @@ import { DJErrorBoundary } from './components/dj/DJErrorBoundary';
 import { TourOverlay } from './components/tour/TourOverlay';
 import { useTourStore } from '@stores/useTourStore';
 import { ViewActiveContext } from '@hooks/useFrameGate';
+import { useRegisterOpenModal } from '@components/ui/useRegisterOpenModal';
 
 // Lazy-loaded components for better startup performance
 const HelpModal = lazy(() => import('./components/help/HelpModal').then(m => ({ default: m.HelpModal })));
@@ -221,6 +222,7 @@ function App() {
   const [jukeboxOpen, setJukeboxOpen] = useState(false);
   const [showWelcome, setShowWelcome] = useState(false);
   const [editingEffect, setEditingEffect] = useState<{ effect: EffectConfig; channelIndex: number | null } | null>(null);
+  useRegisterOpenModal(editingEffect !== null);
   const [pendingSongFile, setPendingSongFile]             = useState<File | null>(null);
   const [pendingInstrumentFile, setPendingInstrumentFile] = useState<File | null>(null);
   const djModeActive = useDJStore(s => s.djModeActive);

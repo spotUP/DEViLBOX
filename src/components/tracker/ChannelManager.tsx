@@ -22,6 +22,7 @@ import {
   CheckCircle2,
   Palette,
 } from 'lucide-react';
+import { useRegisterOpenModal } from '@components/ui/useRegisterOpenModal';
 
 interface ChannelManagerProps {
   isOpen: boolean;
@@ -36,6 +37,7 @@ const RECORD_GROUP_COLORS = {
 };
 
 export const ChannelManager: React.FC<ChannelManagerProps> = ({ isOpen, onClose }) => {
+  useRegisterOpenModal(isOpen);
   const patterns = useTrackerStore((state) => state.patterns);
   const currentPatternIndex = useTrackerStore((state) => state.currentPatternIndex);
   const toggleChannelMute = useTrackerStore((state) => state.toggleChannelMute);

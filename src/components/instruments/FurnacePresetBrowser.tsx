@@ -14,6 +14,7 @@ import { createPortal } from 'react-dom';
 import { X, Cpu } from 'lucide-react';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { notify } from '@stores/useNotificationStore';
+import { useRegisterOpenModal } from '@components/ui/useRegisterOpenModal';
 
 // ---------------------------------------------------------------------------
 // Data: chip definitions grouped by family
@@ -131,6 +132,7 @@ interface FurnacePresetBrowserProps {
 }
 
 export const FurnacePresetBrowser: React.FC<FurnacePresetBrowserProps> = ({ onClose }) => {
+  useRegisterOpenModal(true);
   const [activeFamily, setActiveFamily] = useState<FamilyKey>('FM');
   const createInstrument = useInstrumentStore((s) => s.createInstrument);
   const portalRef = useRef<HTMLDivElement | null>(null);

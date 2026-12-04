@@ -5,6 +5,7 @@
  */
 
 import React, { useState } from 'react';
+import { useRegisterOpenModal } from '@components/ui/useRegisterOpenModal';
 
 interface ScaleVolumeDialogProps {
   scope: 'block' | 'track' | 'pattern';
@@ -17,6 +18,7 @@ export const ScaleVolumeDialog: React.FC<ScaleVolumeDialogProps> = ({
   onConfirm,
   onCancel,
 }) => {
+  useRegisterOpenModal(true);
   const [factor, setFactor] = useState(1.0);
 
   const handleConfirm = () => {

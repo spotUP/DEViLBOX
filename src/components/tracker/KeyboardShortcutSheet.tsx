@@ -11,6 +11,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { X } from 'lucide-react';
 import { useKeyboardStore } from '../../stores/useKeyboardStore';
 import { normalizeUrl } from '@/utils/urlUtils';
+import { useRegisterOpenModal } from '@components/ui/useRegisterOpenModal';
 
 interface ShortcutEntry {
   keys: string;
@@ -75,6 +76,7 @@ interface KeyboardShortcutSheetProps {
 }
 
 export const KeyboardShortcutSheet: React.FC<KeyboardShortcutSheetProps> = ({ isOpen, onClose }) => {
+  useRegisterOpenModal(isOpen);
   const overlayRef = useRef<HTMLDivElement>(null);
   const [filter, setFilter] = useState('');
   const activeScheme = useKeyboardStore((s) => s.activeScheme);

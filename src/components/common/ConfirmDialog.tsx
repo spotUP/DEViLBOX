@@ -6,6 +6,7 @@
 import React, { useCallback, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
+import { useRegisterOpenModal } from '@components/ui/useRegisterOpenModal';
 
 interface ConfirmDialogProps {
   isOpen: boolean;
@@ -21,6 +22,7 @@ interface ConfirmDialogProps {
 export const ConfirmDialog: React.FC<ConfirmDialogProps> = ({
   isOpen, title, message, confirmLabel = 'Confirm', danger = false, alertOnly = false, onConfirm, onClose,
 }) => {
+  useRegisterOpenModal(isOpen);
   // Guard against double-fire (Enter key + button click on same frame)
   const handledRef = useRef(false);
 

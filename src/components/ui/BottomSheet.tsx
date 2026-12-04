@@ -14,6 +14,7 @@ import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { haptics } from '@/utils/haptics';
 import { Button } from './Button';
+import { useRegisterOpenModal } from '@components/ui/useRegisterOpenModal';
 
 export interface BottomSheetProps {
   isOpen: boolean;
@@ -36,6 +37,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
   showCloseButton = true,
   dismissible = true,
 }) => {
+  useRegisterOpenModal(isOpen);
   const [currentSnapIndex, setCurrentSnapIndex] = useState(defaultSnap);
   const [isDragging, setIsDragging] = useState(false);
   const [dragOffset, setDragOffset] = useState(0);

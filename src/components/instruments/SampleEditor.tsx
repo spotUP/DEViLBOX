@@ -66,6 +66,7 @@ import { UADEDebuggerPanel } from './controls/UADEDebuggerPanel';
 import { SampleLoopEditor } from './SampleLoopEditor';
 import { useInstrumentPlaybackState } from '../../hooks/useInstrumentPlaybackState';
 import { getInstrumentLastAttack, getInstrumentLastAttackRate, isInstrumentReleased } from '@/engine/instrumentPlaybackTracker';
+import { useRegisterOpenModal } from '@components/ui/useRegisterOpenModal';
 
 // ─── Props & types ─────────────────────────────────────────────────────
 
@@ -2451,6 +2452,7 @@ const SampleWaveformStudioModal: React.FC<{
   onClose: () => void;
   onCommit: (buf: AudioBuffer, label: string, keepOpen?: boolean, pitch?: { baseNote: string; detune: number }) => Promise<void>;
 }> = ({ audioBuffer, onClose, onCommit }) => {
+  useRegisterOpenModal(true);
   // Build initial WavetableData from the existing sample (resampled to one cycle)
   // or default if there's no sample.
   const buildInitial = useCallback((): { id: number; data: number[]; len: number; max: number } => {

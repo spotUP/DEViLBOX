@@ -14,6 +14,7 @@ import { DJCueEngine } from '@/engine/dj/DJCueEngine';
 import * as Tone from 'tone';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { getMainOutputDeviceId, setMainOutputDevice, supportsMainOutputDevice } from '@/engine/audio/mainOutputDevice';
+import { useRegisterOpenModal } from '@components/ui/useRegisterOpenModal';
 
 interface HeadphoneSetupDialogProps {
   isOpen: boolean;
@@ -23,6 +24,7 @@ interface HeadphoneSetupDialogProps {
 type Step = 'permission' | 'select-device' | 'done';
 
 export const HeadphoneSetupDialog: React.FC<HeadphoneSetupDialogProps> = ({ isOpen, onClose }) => {
+  useRegisterOpenModal(isOpen);
   const [step, setStep] = useState<Step>('permission');
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
   const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(null);
