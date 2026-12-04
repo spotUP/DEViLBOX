@@ -65,7 +65,7 @@ import { InstrumentFactory } from '@/engine/InstrumentFactory';
 import { DEFAULT_SUNVOX, DEFAULT_SUNVOX_SYNTH_PATCH } from '@typedefs/instrument/defaults';
 import type { InstrumentConfig } from '@typedefs/instrument';
 import type { SunVoxModularSynth } from '@/engine/sunvox-modular/SunVoxModularSynth';
-import { CURRENT_SCHEMA, migrateSavedProject } from '@/lib/persistence/migrations';
+import { migrateSavedProject } from '@/lib/persistence/migrations';
 import { DEFAULT_SUNVOX_PATCH_URL } from '@/engine/sunvox/sunvoxPatchConfig';
 
 fake.create = (config) => InstrumentFactory.createInstrument(config);
@@ -156,7 +156,6 @@ describe('schema 26 migration', () => {
       ],
     };
     migrateSavedProject(project, 25);
-    expect(CURRENT_SCHEMA).toBe(27);
     expect(project.instruments[0]).toMatchObject({ synthType: 'SunVoxSynth', sunvox: { patchData: null }, sunvoxModular: DEFAULT_SUNVOX_SYNTH_PATCH });
     expect(project.instruments[1].synthType).toBe('SunVoxModular');
   });

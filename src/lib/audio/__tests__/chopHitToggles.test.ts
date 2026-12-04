@@ -2,7 +2,7 @@
  * Live chop L5: per-hit reverse and retrigger toggles, in both slice modes.
  */
 import { describe, it, expect } from 'vitest';
-import { adoptChopRegion, chopCellSlice, chopLaneCells, toggleChopRetrig, toggleChopReverse, type ChopRegionCore } from '../chopRegion';
+import { adoptChopRegion, chopCellOptions, chopCellSlice, chopLaneCells, toggleChopRetrig, toggleChopReverse, type ChopRegionCore } from '../chopRegion';
 import { DEFAULT_CHOP_OPTIONS, chopRetrigParam, type ChopEvent } from '../BreakPatternGenerator';
 import type { TrackerCell } from '../../../types/tracker';
 
@@ -121,5 +121,22 @@ describe('Furnace song: retrigger and delay in Furnace codes', () => {
     expect(c).toEqual(cell(10, 0x0C, 3));
     toggleChopRetrig(furnace(), c);
     expect(c).toEqual(cell(10));
+  });
+});
+
+describe('Furnace song: stretch hits stay plain slice hits', () => {
+  // 9xx is groove speed on Furnace (chopRegion.ts chopCellOptions), so stretchSource is dropped there.
+  const stretch = { starts: [0, 1000, 2000], lengths: [1000, 1000, 1000] };
+  const withStretch = (furnaceEffects?: true): ChopRegionCore =>
+    ({ ...region(), furnaceEffects, stretchSource: stretch, options: { ...DEFAULT_CHOP_OPTIONS, bars: 1 } });
+  const events: ChopEvent[] = [{ bar: 0, step: 0, slice: 1, reverse: false, pitch: 0, velocity: 1, retrig: false, delay: 0, stretch: 0.5 }];
+
+  it('drops stretchSource and writes no 9xx; a tracker record keeps the 9xx stretch cell', () => {
+    expect(chopCellOptions(withStretch(true)).stretchSource).toBeUndefined();
+    const [furnace] = chopLaneCells(withStretch(true), events);
+    expect([furnace[0].instrument, furnace[0].effTyp]).toEqual([11, 0]);
+    expect(chopCellOptions(withStretch()).stretchSource).toBeDefined();
+    const [tracker] = chopLaneCells(withStretch(), events);
+    expect([tracker[0].instrument, tracker[0].effTyp]).toEqual([5, 9]);
   });
 });
