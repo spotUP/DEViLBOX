@@ -4,6 +4,12 @@ FROM node:24-alpine
 # Install build dependencies for native modules (bcrypt, better-sqlite3)
 RUN apk add --no-cache python3 make g++
 
+# SuperCollider language (sclang) for POST /api/sc/compile (server/src/routes/sc.ts).
+# The route sets QT_QPA_PLATFORM=offscreen on Linux; sclang keeps its config in
+# $HOME (/home/node, owned by node in the base image).
+RUN apk add --no-cache supercollider
+ENV SCLANG_PATH=/usr/bin/sclang
+
 # The repository layout is kept: the server lives in /app/server and its build
 # inlines a few shared leaf modules it imports from the frontend tree
 # (../../../src/lib/..., see server/build.mjs), so those sources sit in /app/src.
