@@ -215,7 +215,9 @@ async function loadDB303Preset(xmlDoc: Document): Promise<FileLoadResult> {
   let tb303 = useInstrumentStore.getState().instruments.find(i => i.synthType === 'TB303');
   if (!tb303) {
     tb303 = createDefaultTB303Instrument();
-    useInstrumentStore.getState().addInstrument(tb303);
+    if (useInstrumentStore.getState().addInstrument(tb303) === undefined) {
+      return { success: false, error: 'No free instrument slot for the TB-303' };
+    }
   }
 
   // Apply preset
@@ -243,7 +245,9 @@ async function loadDB303Pattern(xmlDoc: Document, filename: string): Promise<Fil
   let tb303 = useInstrumentStore.getState().instruments.find(i => i.synthType === 'TB303');
   if (!tb303) {
     tb303 = createDefaultTB303Instrument();
-    useInstrumentStore.getState().addInstrument(tb303);
+    if (useInstrumentStore.getState().addInstrument(tb303) === undefined) {
+      return { success: false, error: 'No free instrument slot for the TB-303' };
+    }
   }
 
   // Update pattern with correct instrument ID

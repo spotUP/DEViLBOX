@@ -326,7 +326,8 @@ export const TD3PatternDialog: React.FC<TD3PatternDialogProps> = ({ isOpen, onCl
     if (!tb303Instrument) {
       // Auto-create TB-303 instrument
       const newInst = createDefaultTB303Instrument();
-      addInstrument(newInst);
+      // Refused (no free instrument id): addInstrument already warned.
+      if (addInstrument(newInst) === undefined) return;
       tb303Instrument = newInst;
     }
     

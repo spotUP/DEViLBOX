@@ -52,6 +52,11 @@ let _samplerSlots = new Map<number, ArrayBuffer | string>();
 let _samplerSeen = new Map<number, { source: ArrayBuffer | string; volume: number | undefined }>();
 /** Every module write runs on this chain, so a structural change and the cell edits after it land in order. */
 let _queue: Promise<unknown> = Promise.resolve();
+/** Module facts the sample slot allocator reads at once (sampleSlots): store and module can differ. */
+let _moduleHasInstruments = false;
+/** Samples that held audio when the module was adopted: a store delete does not clear them. */
+let _heldAtLoad = new Set<number>();
+let _moduleScan: Promise<void> = Promise.resolve();
 
 function enqueue<T>(op: () => Promise<T>): Promise<T> {
   const run = _queue.then(op, op);
@@ -283,6 +288,39 @@ export function markLoaded(format: SaveFormat, source?: ArrayBuffer, patternIds?
   _slotIds = patternIds ? [...patternIds] : null;
   _samplerSlots = new Map();
   _samplerSeen = new Map();
+  scanModule();
+}
+
+/** Read the module facts behind moduleHasInstruments / moduleKeepsSample, queued after the current op. */
+function scanModule(): void {
+  _moduleHasInstruments = false;
+  _heldAtLoad = new Set();
+  _moduleScan = enqueue(async () => {
+    const osl = await import('@lib/import/wasm/OpenMPTSoundlib');
+    const info = await osl.getModuleInfo();
+    const held = new Set<number>();
+    // With instruments no slot takes a new sample, so the per-sample read is not needed.
+    if (info.numInstruments === 0) {
+      for (let i = 1; i <= info.numSamples; i++) if (((await osl.getSampleInfo(i))?.length ?? 0) > 0) held.add(i);
+    }
+    _moduleHasInstruments = info.numInstruments > 0;
+    _heldAtLoad = held;
+  }).catch(() => undefined);
+}
+
+/** Resolves once the module facts of the last markLoaded are read. */
+export function moduleScanned(): Promise<void> {
+  return _moduleScan;
+}
+
+/** Whether the loaded module keeps its samples inside XM/IT instruments (no slot takes a new sample). */
+export function moduleHasInstruments(): boolean {
+  return _loaded && _moduleHasInstruments;
+}
+
+/** Whether module sample `id` still holds audio the bridge did not write, so a new sample would be skipped there. */
+export function moduleKeepsSample(id: number): boolean {
+  return _loaded && _heldAtLoad.has(id) && !_samplerSlots.has(id);
 }
 
 /** Whether `data` is a buffer this module stands for (see markLoaded). */
@@ -854,4 +892,6 @@ export function reset(): void {
   _slotIds = null;
   _samplerSlots = new Map();
   _samplerSeen = new Map();
+  _moduleHasInstruments = false;
+  _heldAtLoad = new Set();
 }

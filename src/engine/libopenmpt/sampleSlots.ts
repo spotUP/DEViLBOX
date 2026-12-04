@@ -23,25 +23,19 @@ import * as OpenMPTEditBridge from './OpenMPTEditBridge';
  * (formatCompatibility FORMAT_LIMITS: MOD 31, S3M 99, ...).
  */
 export async function sampleSlotLimit(): Promise<number | null> {
-  if (OpenMPTEditBridge.isActive()) {
-    try {
-      const { getModuleInfo } = await import('@lib/import/wasm/OpenMPTSoundlib');
-      if ((await getModuleInfo()).numInstruments > 0) return 0;
-    } catch {
-      // No module info: the format limit below still holds.
-    }
-  }
+  await OpenMPTEditBridge.moduleScanned();
   return sampleSlotLimitNow();
 }
 
 /**
- * sampleSlotLimit without the module check, for the allocators that must answer at once.
- * shortcut: a module with XM/IT instruments (limit 0) is not seen here, the bridge then refuses
- * its slot as before; make the caller async to use sampleSlotLimit when that case matters.
+ * sampleSlotLimit for the allocators that must answer at once. It reads the module facts the edit
+ * bridge scanned at load, so between markLoaded and the end of that queued scan an XM/IT module with
+ * instruments still reads as its format limit (the bridge then refuses the slot as before).
  */
 export function sampleSlotLimitNow(): number | null {
   const fmt = getFormatStoreRefOrNull()?.getState() as { libopenmptFileData?: ArrayBuffer | null } | undefined;
   if (!fmt?.libopenmptFileData) return null;
+  if (OpenMPTEditBridge.isActive() && OpenMPTEditBridge.moduleHasInstruments()) return 0;
   // Not getActiveFormatLimits: a file load suppresses format checks, but the slot count still holds.
   return loadedFormatLimits()?.maxInstruments ?? null;
 }
@@ -82,11 +76,14 @@ export function isEmptySampleSlot(inst: InstrumentConfig | undefined): boolean {
   return !((inst.sample?.audioBuffer?.byteLength ?? 0) > 0 || inst.sample?.url);
 }
 
-/** The empty slot ids 1..limit, lowest first. */
+/** The empty slot ids 1..limit, lowest first: empty in the store and in the loaded module. */
 export function freeSampleSlots(instruments: readonly InstrumentConfig[], limit: number): number[] {
   const byId = new Map(instruments.map((inst) => [inst.id, inst]));
   const free: number[] = [];
-  for (let id = 1; id <= Math.min(limit, 128); id++) if (isEmptySampleSlot(byId.get(id))) free.push(id);
+  for (let id = 1; id <= Math.min(limit, 128); id++) {
+    // A store delete leaves the module sample, and the bridge skips writing over it.
+    if (isEmptySampleSlot(byId.get(id)) && !OpenMPTEditBridge.moduleKeepsSample(id)) free.push(id);
+  }
   return free;
 }
 

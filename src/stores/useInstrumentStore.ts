@@ -286,14 +286,30 @@ async function sliceSourceBytes(sample: NonNullable<InstrumentConfig['sample']>)
  * instrument is appended last. Only when 128 is taken does it fall back to
  * the lowest free gap.
  */
-function findNextId(existingIds: number[]): number {
+function findNextId(existingIds: number[]): number | undefined {
   const next = existingIds.reduce((m, id) => Math.max(m, id), 0) + 1;
   if (next <= 128) return next;
   for (let id = 1; id <= 128; id++) {
     if (!existingIds.includes(id)) return id;
   }
-  console.warn('Maximum number of instruments reached (128)');
-  return 1; // Return 1 as fallback (not 0, which means "no instrument")
+  return undefined;
+}
+
+/** `count` new instrument ids, all or none: warns and returns undefined when they do not fit the 128 ids. */
+function takeNewIds(existingIds: readonly number[], count: number): number[] | undefined {
+  const ids: number[] = [];
+  for (let i = 0; i < count; i++) {
+    const id = findNextId([...existingIds, ...ids]);
+    if (id === undefined) { notify.warning(instrumentIdRefusal(existingIds, count)); return undefined; }
+    ids.push(id);
+  }
+  return ids;
+}
+
+/** The refusal notice when `needed` new instruments do not fit the 128 instrument ids. */
+function instrumentIdRefusal(existingIds: readonly number[], needed: number): string {
+  const free = 128 - new Set(existingIds.filter((id) => id >= 1 && id <= 128)).size;
+  return `Not enough empty instrument slots: ${free} free of 128, ${needed} needed. Nothing was created.`;
 }
 
 /** Every instrument that is monophonic by nature (auto-sets `monophonic`). */
@@ -1204,6 +1220,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
 
       const existingIds = get().instruments.map((i) => i.id);
       const newId = findNextId(existingIds);
+      if (newId === undefined) { notify.warning(instrumentIdRefusal(existingIds, 1)); return -1; }
 
       set((state) => {
         const newInstrument = buildInstrumentConfig(newId, config);
@@ -1224,6 +1241,9 @@ export const useInstrumentStore = create<InstrumentStore>()(
       const slot = needsId && (config.synthType === 'Sampler' || config.synthType === 'Player')
         ? takeSampleSlot(get().instruments) : undefined;
       if (typeof slot === 'object') { notify.warning(slot.refusal); return undefined; }
+      const existingIds = get().instruments.map((i) => i.id);
+      const newId = needsId && slot === undefined ? findNextId(existingIds) : undefined;
+      if (needsId && slot === undefined && newId === undefined) { notify.warning(instrumentIdRefusal(existingIds, 1)); return undefined; }
       let reusedSlot = false;
       // Format compat: synth instrument — deferred to export-time validation
       // (synth instruments still work in DEViLBOX; only matters when exporting to native format)
@@ -1240,9 +1260,8 @@ export const useInstrumentStore = create<InstrumentStore>()(
             if (!config.name?.trim()) finalConfig.name = state.instruments[at].name;
             reusedSlot = true;
           }
-        } else if (needsId) {
-          const existingIds = state.instruments.map(i => i.id);
-          finalConfig.id = findNextId(existingIds);
+        } else if (newId !== undefined) {
+          finalConfig.id = newId;
         }
         if (finalConfig.monophonic === undefined) {
 
@@ -1356,7 +1375,9 @@ export const useInstrumentStore = create<InstrumentStore>()(
       const slot = original.synthType === 'Sampler' || original.synthType === 'Player'
         ? takeSampleSlot(get().instruments) : undefined;
       if (typeof slot === 'object') { notify.warning(slot.refusal); return -1; }
-      const newId = slot ?? findNextId(get().instruments.map((i) => i.id));
+      const existingIds = get().instruments.map((i) => i.id);
+      const newId = slot ?? findNextId(existingIds);
+      if (newId === undefined) { notify.warning(instrumentIdRefusal(existingIds, 1)); return -1; }
       const reused = get().instruments.some((i) => i.id === newId);
 
       set((state) => {
@@ -1957,8 +1978,8 @@ export const useInstrumentStore = create<InstrumentStore>()(
           });
           return;
         }
-        const existingIds = get().instruments.map((i) => i.id);
-        const newId = findNextId(existingIds);
+        const newId = takeNewIds(get().instruments.map((i) => i.id), 1)?.[0];
+        if (newId === undefined) return;
 
         set((state) => {
           const newInstrument: InstrumentConfig = {
@@ -1995,8 +2016,8 @@ export const useInstrumentStore = create<InstrumentStore>()(
           });
           return;
         }
-        const existingIds = get().instruments.map((i) => i.id);
-        const newId = findNextId(existingIds);
+        const newId = takeNewIds(get().instruments.map((i) => i.id), 1)?.[0];
+        if (newId === undefined) return;
 
         set((state) => {
           const newInstrument: InstrumentConfig = {
@@ -2351,10 +2372,6 @@ export const useInstrumentStore = create<InstrumentStore>()(
     createSlicedInstruments: async (sourceId, slices, namePrefix = 'Slice', reverse = false) => {
       const sourceInstrument = get().instruments.find((inst) => inst.id === sourceId);
       const existingIds = get().instruments.map((i) => i.id);
-      let newInstrumentIds: number[] = [];
-      for (let i = 0; i < slices.length; i++) {
-        newInstrumentIds.push(findNextId([...existingIds, ...newInstrumentIds]));
-      }
 
       // A Furnace PCM voice (its own userSample or the loaded module's sample): each slice is a copy of the
       // voice with the slice PCM as its userSample (the chip plays it).
@@ -2362,6 +2379,8 @@ export const useInstrumentStore = create<InstrumentStore>()(
         ? furnaceVoicePcm(sourceInstrument.furnace,
           (getFormatStoreRefOrNull()?.getState() as { furnaceSamples?: FurnaceModuleSample[] | null } | undefined)?.furnaceSamples) : undefined;
       if (sourceInstrument && userSample) {
+        const newInstrumentIds = takeNewIds(existingIds, slices.length);
+        if (!newInstrumentIds) return [];
         // Slice frames are the slicer's decode of the voice: the context rate, not the chip rate.
         const made = buildFurnaceSlicedInstruments(
           sourceInstrument, slices, newInstrumentIds, userSample, namePrefix, reverse, getDevilboxAudioContext().sampleRate,
@@ -2387,6 +2406,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
       // A song with a sample slot limit (a loaded MOD/S3M...) takes slices only in its empty slots,
       // all or none: a slot past the limit is silent in the song and lost on save.
       const slotLimit = await sampleSlotLimit();
+      let newInstrumentIds: number[];
       if (slotLimit !== null) {
         const free = freeSampleSlots(get().instruments, slotLimit);
         if (free.length < slices.length) {
@@ -2394,6 +2414,10 @@ export const useInstrumentStore = create<InstrumentStore>()(
           return [];
         }
         newInstrumentIds = free.slice(0, slices.length);
+      } else {
+        const ids = takeNewIds(get().instruments.map((i) => i.id), slices.length);
+        if (!ids) return [];
+        newInstrumentIds = ids;
       }
 
       try {
@@ -2438,7 +2462,8 @@ export const useInstrumentStore = create<InstrumentStore>()(
         ? furnaceVoicePcm(sourceInstrument.furnace,
           (getFormatStoreRefOrNull()?.getState() as { furnaceSamples?: FurnaceModuleSample[] | null } | undefined)?.furnaceSamples) : undefined;
       if (sourceInstrument && voicePcm) {
-        const kitId = findNextId(get().instruments.map((i) => i.id));
+        const kitId = takeNewIds(get().instruments.map((i) => i.id), 1)?.[0];
+        if (kitId === undefined) return null;
         // Slice frames are the slicer's decode of the voice: the context rate, not the chip rate.
         const kit = buildFurnaceDrumKit(sourceInstrument, slices, kitId, voicePcm, namePrefix, getDevilboxAudioContext().sampleRate);
         set((state) => {
@@ -2458,11 +2483,10 @@ export const useInstrumentStore = create<InstrumentStore>()(
         const audioBuffer = await engine.decodeAudioData(await sliceSourceBytes(sourceInstrument.sample!));
 
         const existingIds = get().instruments.map((i) => i.id);
-        const sliceIds: number[] = [];
-        for (let i = 0; i < slices.length; i++) {
-          sliceIds.push(findNextId([...existingIds, ...sliceIds]));
-        }
-        const drumKitId = findNextId([...existingIds, ...sliceIds]);
+        const ids = takeNewIds(existingIds, slices.length + 1);
+        if (!ids) return null;
+        const sliceIds = ids.slice(0, slices.length);
+        const drumKitId = ids[slices.length];
 
         const { kit, sliceInstruments } = buildDrumKitFromSlices(
           sourceInstrument, slices, audioBuffer, sliceIds, drumKitId, namePrefix,

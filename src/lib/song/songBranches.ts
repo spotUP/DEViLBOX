@@ -493,11 +493,11 @@ export async function loadSongFile(file: File, options: FileLoadOptions, preRead
         tb303Instrument = existing;
       } else {
         tb303Instrument = createDefaultTB303Instrument();
-        addInstrument(tb303Instrument);
+        if (addInstrument(tb303Instrument) === undefined) return { success: false, error: 'No free instrument slot for the TB-303' };
       }
     } else {
       tb303Instrument = createDefaultTB303Instrument();
-      if (!replaceSong) addInstrument(tb303Instrument);
+      if (!replaceSong && addInstrument(tb303Instrument) === undefined) return { success: false, error: 'No free instrument slot for the TB-303' };
     }
 
     // Convert to tracker patterns. A replaced song holds only the TB-303.

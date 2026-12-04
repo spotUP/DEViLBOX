@@ -7,12 +7,12 @@ import { DEFAULT_TB303 } from '@/types/instrument';
 import { DEFAULT_MODULAR_PATCH } from '@/types/modular';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 
-/** Find next available instrument ID in 1-128 range */
+/** Find next available instrument ID in 1-128 range, 0 when all are used (addInstrument then refuses). */
 function findNextAvailableId(existingIds: number[]): number {
   for (let id = 1; id <= 128; id++) {
     if (!existingIds.includes(id)) return id;
   }
-  return 1;
+  return 0;
 }
 
 /**
