@@ -14,6 +14,7 @@ import {
   type WASMAssetsCache,
   type WASMLoaderConfig,
 } from '@engine/wasm/WASMSingletonBase';
+import { getNativeFormatMetadata } from '@/lib/import/NativeFormatMetadata';
 
 export interface MusicLineSongInfo {
   title: string;
@@ -47,6 +48,8 @@ export class MusicLineEngine extends WASMSingletonBase {
   private _rejectInit: ((err: Error) => void) | null = null;
   private _loadPromise: Promise<MusicLineSongInfo> | null = null;
   private _resolveLoad: ((info: MusicLineSongInfo) => void) | null = null;
+  /** Channels the loaded song's play mode plays (musicLinePlayedChannels); 0 = unknown. */
+  private _playedChannels = 0;
   private _rejectLoad: ((err: Error) => void) | null = null;
   private _positionCallbacks: Set<PositionCallback> = new Set();
   private _endedCallbacks: Set<() => void> = new Set();
@@ -117,10 +120,11 @@ export class MusicLineEngine extends WASMSingletonBase {
           break;
 
         case 'loaded':
-          // One scope per song channel; the worklet streams them (worklets/channel-stream.js).
+          // One scope per played channel; the worklet streams them (worklets/channel-stream.js).
+          // The engine reports the header count, which play mode 0 cuts to 4 like the pattern grid.
           if (data.numChannels > 0) {
-            useOscilloscopeStore.getState().setChipInfo(
-              data.numChannels, 0, Array.from({ length: data.numChannels }, (_, i) => `Channel ${i + 1}`));
+            const n = this._playedChannels > 0 ? Math.min(data.numChannels, this._playedChannels) : data.numChannels;
+            useOscilloscopeStore.getState().setChipInfo(n, 0, Array.from({ length: n }, (_, i) => `Channel ${i + 1}`));
           }
           if (this._resolveLoad) {
             this._resolveLoad({
@@ -198,6 +202,7 @@ export class MusicLineEngine extends WASMSingletonBase {
     });
 
     const buffer = data instanceof Uint8Array ? data.slice().buffer : data.slice(0);
+    this._playedChannels = Math.max(0, getNativeFormatMetadata('musicLine', buffer).channels);
     this.workletNode.port.postMessage(
       { type: 'load', buffer },
       [buffer]

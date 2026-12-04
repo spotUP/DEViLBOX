@@ -12,6 +12,7 @@ import {
   parseMusicLineFile,
 } from "../formats/MusicLineParser";
 import { analyzeFormat, formatReportToString } from "./formatAnalysis";
+import { getNativeFormatMetadata } from "../NativeFormatMetadata";
 
 const REF = resolve(import.meta.dirname, "../../../../public/data/songs");
 const FILE1 = resolve(REF, "musicline-editor/drax.ml");
@@ -103,5 +104,16 @@ describe("channelTrackTables structure", () => {
     }
     console.log("harmonic disorder.ml channelTrackTables lengths:", song.channelTrackTables!.map(t => t.length));
     console.log("harmonic disorder.ml channelSpeeds:", song.channelSpeeds);
+  });
+});
+
+describe("played channel count: grid and scopes", () => {
+  it.each([FILE1, FILE2])("%s: import metadata (scope count) equals parsed grid columns", (file) => {
+    const bytes = loadBytes(file);
+    const meta = getNativeFormatMetadata("musicLine", bytes.slice().buffer);
+    expect(meta.channels).toBe(parseMusicLineFile(bytes)!.numChannels);
+  });
+  it("harmonic disorder.ml: 8-channel header in play mode 0 gives 4", () => {
+    expect(getNativeFormatMetadata("musicLine", loadBytes(FILE2).slice().buffer).channels).toBe(4);
   });
 });
