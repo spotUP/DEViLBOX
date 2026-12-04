@@ -9,6 +9,7 @@ import { superColliderLanguage } from '@engine/sc/scLanguage';
 import { parseSCGui, type SCGuiParseResult, type SCRoutinePattern } from '@engine/sc/scGuiParser';
 import { SCGuiRenderer } from './SCGuiRenderer';
 import { SC_PRESETS, SC_PRESET_CATEGORIES, type SCPreset } from '@constants/scPresets';
+import { groupPresets, type PresetGroup } from '@lib/presets/presetGroups';
 import { getToneEngine } from '@engine/ToneEngine';
 
 import { API_URL } from '@lib/apiBase';
@@ -602,11 +603,62 @@ export const SuperColliderEditor: React.FC<Props> = ({ config, onChange }) => {
         p.name.toLowerCase().includes(q) ||
         p.credit.toLowerCase().includes(q) ||
         p.category.toLowerCase().includes(q) ||
+        (p.subcategory?.toLowerCase().includes(q) ?? false) ||
         p.tags.some(t => t.toLowerCase().includes(q))
       );
     }
     return list;
   }, [presetCategory, presetSearch]);
+
+  // Category > subcategory sections; one chosen category folds away so its subcategories head the list.
+  const presetTree = useMemo(
+    () => groupPresets(filteredPresets, p => ({ category: p.category, subcategory: p.subcategory })),
+    [filteredPresets],
+  );
+
+  const renderPresetGroup = (group: PresetGroup<SCPreset>, path: string, depth: number): React.ReactNode => (
+    <>
+      {group.items.length > 0 && (
+        <div className="grid gap-1.5 mb-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))' }}>
+          {group.items.map((preset, i) => (
+      <button
+        key={`${preset.category}-${preset.name}-${i}`}
+        onClick={() => handleLoadPreset(preset)}
+        className="text-left px-3 py-2 rounded border border-dark-border hover:border-accent-primary/40 hover:bg-dark-bgTertiary transition-colors group"
+      >
+        <div className="text-xs font-medium text-text-primary group-hover:text-accent-primary truncate">
+          {preset.name}
+        </div>
+        <div className="flex items-center gap-2 mt-0.5">
+          <span className="text-[10px] text-text-muted">{preset.category}</span>
+          {preset.credit && (
+            <span className="text-[10px] text-text-muted truncate">· {preset.credit}</span>
+          )}
+        </div>
+        {preset.tags.length > 0 && (
+          <div className="flex flex-wrap gap-1 mt-1">
+            {preset.tags.slice(0, 3).map(tag => (
+              <span key={tag} className="text-[9px] px-1 rounded bg-dark-bgSecondary text-text-muted">{tag}</span>
+            ))}
+          </div>
+        )}
+      </button>
+          ))}
+        </div>
+      )}
+      {group.groups.map(sub => {
+        const key = path ? `${path}/${sub.label}` : sub.label;
+        return (
+          <div key={key} className={depth === 0 ? 'mb-3' : 'mb-2 ml-3'}>
+            <div className={`text-[10px] font-mono mb-1 ${depth === 0 ? 'text-text-secondary' : 'text-text-muted'}`}>
+              {sub.label}
+            </div>
+            {renderPresetGroup(sub, key, depth + 1)}
+          </div>
+        );
+      })}
+    </>
+  );
 
   // -------------------------------------------------------------------------
   // Status bar
@@ -804,32 +856,7 @@ export const SuperColliderEditor: React.FC<Props> = ({ config, onChange }) => {
             </div>
             {/* Preset grid */}
             <div className="flex-1 overflow-y-auto p-3">
-              <div className="grid gap-1.5" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))' }}>
-                {filteredPresets.map((preset, i) => (
-                  <button
-                    key={`${preset.category}-${preset.name}-${i}`}
-                    onClick={() => handleLoadPreset(preset)}
-                    className="text-left px-3 py-2 rounded border border-dark-border hover:border-accent-primary/40 hover:bg-dark-bgTertiary transition-colors group"
-                  >
-                    <div className="text-xs font-medium text-text-primary group-hover:text-accent-primary truncate">
-                      {preset.name}
-                    </div>
-                    <div className="flex items-center gap-2 mt-0.5">
-                      <span className="text-[10px] text-text-muted">{preset.category}</span>
-                      {preset.credit && (
-                        <span className="text-[10px] text-text-muted truncate">· {preset.credit}</span>
-                      )}
-                    </div>
-                    {preset.tags.length > 0 && (
-                      <div className="flex flex-wrap gap-1 mt-1">
-                        {preset.tags.slice(0, 3).map(tag => (
-                          <span key={tag} className="text-[9px] px-1 rounded bg-dark-bgSecondary text-text-muted">{tag}</span>
-                        ))}
-                      </div>
-                    )}
-                  </button>
-                ))}
-              </div>
+              {renderPresetGroup(presetTree, '', 0)}
             </div>
             {/* Attribution footer */}
             <div className="shrink-0 px-3 py-1.5 border-t border-dark-border text-[10px] text-text-muted flex justify-between">

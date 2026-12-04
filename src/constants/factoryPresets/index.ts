@@ -6,7 +6,8 @@
 
 import type { InstrumentPreset } from '../../types/instrument';
 import { TB303_PRESETS } from '../tb303Presets';
-import { ODIN2_PRESETS } from '../odin2PresetIndex';
+import { ODIN2_PRESETS, type Odin2PresetEntry } from '../odin2PresetIndex';
+import type { PresetGroupKey } from '@lib/presets/presetGroups';
 import { ODIN2_PRESET_PARAM_KEY } from '@engine/vstbridge/odin2Preset';
 import { FURNACE_PRESETS } from '../furnacePresets';
 import { DUB_SIREN_PRESETS } from '../dubSirenPresets';
@@ -14,7 +15,10 @@ import { SPACE_LASER_PRESETS } from '../spaceLaserPresets';
 import { V2_PRESETS } from '../v2Presets';
 import { SYNARE_PRESETS } from '../synarePresets';
 import { DRUMNIBUS_PRESETS as DRUMNIBUS_KIT_PRESETS } from '../drumnibusPresets';
-import { V2_FACTORY_PRESETS } from '../v2FactoryPresets';
+import {
+  V2_FACTORY_PRESETS, V2_SPEECH_PRESETS, V2_KEYS_PRESETS, V2_BASS_PRESETS, V2_BRASS_PRESETS, V2_DRUMS_PRESETS,
+  V2_EFFECTS_PRESETS, V2_LEADS_PRESETS, V2_PADS_PRESETS, V2_STRINGS_PRESETS, V2_SYNTHS_PRESETS, V2_INITPATCHES_PRESETS,
+} from '../v2FactoryPresets';
 import { SAM_PRESETS } from '../samPresets';
 import { PINK_TROMBONE_FACTORY_PRESETS } from '../pinkTrombonePresets';
 import { DECTALK_PRESETS } from '../dectalkPresets';
@@ -84,17 +88,48 @@ const UPROUGH_SOFTSYNTH_FACTORY_PRESETS: InstrumentPreset['config'][] = GOLDEN_E
   upRoughSoftsynth: p.config,
 }));
 
+// ============================================================================
+// PRESET GROUPS (category > subcategory in the preset dropdowns)
+// ============================================================================
+
+// Kept beside the configs, not in them: a picked preset's config is spread into the instrument.
+const PRESET_GROUP_KEYS = new WeakMap<object, PresetGroupKey>();
+function tagPresetGroup(presets: readonly object[], key: PresetGroupKey): void {
+  for (const p of presets) PRESET_GROUP_KEYS.set(p, key);
+}
+
+/** Category > subcategory of a factory preset, when its source carries one; undefined otherwise. */
+export function getFactoryPresetGroupKey(preset: object): PresetGroupKey | undefined {
+  return PRESET_GROUP_KEYS.get(preset);
+}
+
+/** Odin2 folder layout: Factory > <category>; the community packs are one folder each. */
+export function odin2PresetGroupKey(p: Odin2PresetEntry): PresetGroupKey {
+  return p.pack === 'factory' ? { category: 'Factory', subcategory: p.category } : { category: p.category };
+}
+
+// V2 factory banks, one source file each.
+for (const [category, bank] of [
+  ['Speech', V2_SPEECH_PRESETS], ['Keys', V2_KEYS_PRESETS], ['Bass', V2_BASS_PRESETS], ['Brass', V2_BRASS_PRESETS],
+  ['Drums', V2_DRUMS_PRESETS], ['Effects', V2_EFFECTS_PRESETS], ['Leads', V2_LEADS_PRESETS], ['Pads', V2_PADS_PRESETS],
+  ['Strings', V2_STRINGS_PRESETS], ['Synths', V2_SYNTHS_PRESETS], ['Init Patches', V2_INITPATCHES_PRESETS],
+] as const) tagPresetGroup(bank, { category });
+
 // Odin2 bundled banks (factory GPL bank + community packs): each entry names a .odin file that the
 // synth restores whole through its 'loadPreset' command (see engine/vstbridge/odin2Preset.ts).
-const ODIN2_FACTORY_PRESETS: InstrumentPreset['config'][] = ODIN2_PRESETS.map((p) => ({
-  type: 'synth' as const,
-  name: p.name,
-  synthType: 'Odin2' as const,
-  volume: -12,
-  pan: 0,
-  effects: [],
-  parameters: { [ODIN2_PRESET_PARAM_KEY]: p.id },
-}));
+const ODIN2_FACTORY_PRESETS: InstrumentPreset['config'][] = ODIN2_PRESETS.map((p) => {
+  const preset: InstrumentPreset['config'] = {
+    type: 'synth' as const,
+    name: p.name,
+    synthType: 'Odin2' as const,
+    volume: -12,
+    pan: 0,
+    effects: [],
+    parameters: { [ODIN2_PRESET_PARAM_KEY]: p.id },
+  };
+  PRESET_GROUP_KEYS.set(preset, odin2PresetGroupKey(p));
+  return preset;
+});
 
 export const FACTORY_PRESETS: InstrumentPreset['config'][] = [
   ...BASS_PRESETS,

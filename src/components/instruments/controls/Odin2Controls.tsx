@@ -19,7 +19,9 @@ import type { VSTBridgeSynth } from '@engine/vstbridge/VSTBridgeSynth';
 import type { VSTBridgeParam } from '@engine/vstbridge/synth-registry';
 import { VSTBridgePanel } from './VSTBridgePanel';
 import { PatchLoadButton } from './PatchLoadButton';
-import { CustomSelect, type SelectOptionGroup } from '@components/common/CustomSelect';
+import { CustomSelect } from '@components/common/CustomSelect';
+import { groupPresets, presetGroupToSelectOptions } from '@lib/presets/presetGroups';
+import { odin2PresetGroupKey } from '@constants/factoryPresets';
 import { notify } from '@stores/useNotificationStore';
 import { ODIN2_PRESETS } from '@constants/odin2PresetIndex';
 import {
@@ -28,15 +30,11 @@ import {
 } from '@engine/vstbridge/odin2Preset';
 import { odinPresetValues } from '@engine/vstbridge/odinState';
 
-/** Pack, then category: "Factory / Bass", "Lukas Lundh", "PSY-LION". */
-const PRESET_GROUPS: SelectOptionGroup[] = Array.from(
-  ODIN2_PRESETS.reduce((map, p) => {
-    const group = p.pack === 'factory' ? `Factory / ${p.category}` : p.category;
-    const list = map.get(group) ?? [];
-    list.push({ value: p.id, label: p.name });
-    return map.set(group, list);
-  }, new Map<string, { value: string; label: string }[]>()),
-).map(([label, options]) => ({ label, options }));
+/** Pack, then category: Factory > Bass, Lukas Lundh, PSY-LION. */
+const PRESET_GROUPS = presetGroupToSelectOptions(
+  groupPresets(ODIN2_PRESETS, odin2PresetGroupKey),
+  p => ({ value: p.id, label: p.name }),
+);
 
 /** Selector values are the engine's enum numbers (GlobalIncludes.h), not list positions. */
 const OSC_TYPES = [

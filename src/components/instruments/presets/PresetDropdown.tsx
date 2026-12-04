@@ -4,8 +4,9 @@
  */
 
 import React, { useState, useRef, useEffect, useMemo } from 'react';
-import { ChevronDown, Music, Tag } from 'lucide-react';
-import { FACTORY_PRESETS } from '@constants/factoryPresets';
+import { ChevronDown, ChevronRight, Music, Tag } from 'lucide-react';
+import { FACTORY_PRESETS, getFactoryPresetGroupKey } from '@constants/factoryPresets';
+import { groupPresets, countPresets, presetGroupPath, type PresetGroup } from '@lib/presets/presetGroups';
 import type { SynthType, InstrumentConfig, InstrumentPreset } from '@typedefs/instrument';
 import { getSynthInfo } from '@constants/synthCategories';
 import { useClickOutside } from '@hooks/useClickOutside';
@@ -31,6 +32,8 @@ export const PresetDropdown: React.FC<PresetDropdownProps> = ({
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [selectedName, setSelectedName] = useState<string | undefined>(currentPresetName);
+  // Expanded group paths ("Factory", "Factory/Bass"); the selected preset's groups open with the list.
+  const [openGroups, setOpenGroups] = useState<ReadonlySet<string>>(() => new Set());
   const dropdownRef = useRef<HTMLDivElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
 
@@ -66,8 +69,24 @@ export const PresetDropdown: React.FC<PresetDropdownProps> = ({
     return [...factory, ...ripped];
   }, [synthType, machineType, rippedPresets]);
 
+  const tree = useMemo(() => groupPresets(presets, getFactoryPresetGroupKey), [presets]);
+
   // Close dropdown when clicking outside
   useClickOutside(dropdownRef, () => setIsOpen(false));
+
+  const toggleOpen = () => {
+    if (!isOpen) {
+      const path = presetGroupPath(tree, p => p.name === selectedName) ?? [];
+      setOpenGroups(new Set(path.map((_, i) => path.slice(0, i + 1).join('/'))));
+    }
+    setIsOpen(!isOpen);
+  };
+
+  const toggleGroup = (key: string) => setOpenGroups(prev => {
+    const next = new Set(prev);
+    if (!next.delete(key)) next.add(key);
+    return next;
+  });
 
   // Scroll to selected preset when dropdown opens
   useEffect(() => {
@@ -86,6 +105,66 @@ export const PresetDropdown: React.FC<PresetDropdownProps> = ({
     setIsOpen(false);
   };
 
+  const renderPreset = (preset: InstrumentPreset['config'], idx: number, depth: number) => {
+    const isSelected = preset.name === selectedName;
+    return (
+      <button
+        key={`${preset.name}-${idx}`}
+        style={{ paddingLeft: 12 + depth * 12 }}
+        data-selected={isSelected}
+        onClick={() => applyPreset(preset)}
+        className={`w-full px-3 py-2 text-left transition-colors flex flex-col gap-0.5 ${
+          isSelected
+            ? 'bg-accent-primary/15 border-l-2 border-accent-primary'
+            : 'hover:bg-dark-bgTertiary border-l-2 border-transparent'
+        }`}
+      >
+        <div className="flex items-center gap-2">
+          <span className={`text-sm font-bold truncate ${isSelected ? 'text-accent-primary' : 'text-text-primary'}`}>
+            {preset.name}
+          </span>
+          {preset.effects && preset.effects.length > 0 && (
+            <Tag size={10} className="text-green-400" />
+          )}
+        </div>
+        <div className="flex items-center justify-between text-[10px]">
+          <span className="text-text-muted uppercase font-mono">
+            {preset.synthType}
+          </span>
+          {preset.effects && preset.effects.length > 0 && (
+            <span className="text-green-500/70">+{preset.effects.length} FX</span>
+          )}
+        </div>
+      </button>
+    );
+  };
+
+  // One collapsible header per group, its presets and subgroups indented below it.
+  const renderGroup = (group: PresetGroup<InstrumentPreset['config']>, path: string, depth: number): React.ReactNode => (
+    <>
+      {group.items.map((preset, idx) => renderPreset(preset, idx, depth))}
+      {group.groups.map(sub => {
+        const key = path ? `${path}/${sub.label}` : sub.label;
+        const open = openGroups.has(key);
+        return (
+          <React.Fragment key={key}>
+            <button
+              onClick={() => toggleGroup(key)}
+              aria-expanded={open}
+              style={{ paddingLeft: 8 + depth * 12 }}
+              className="w-full pr-3 py-1.5 text-left flex items-center gap-1 border-b border-dark-border bg-dark-bgTertiary hover:bg-dark-bgHover text-[10px] font-mono text-text-secondary"
+            >
+              {open ? <ChevronDown size={12} className="text-text-muted flex-shrink-0" /> : <ChevronRight size={12} className="text-text-muted flex-shrink-0" />}
+              <span className="truncate">{sub.label}</span>
+              <span className="ml-auto text-text-muted">{countPresets(sub)}</span>
+            </button>
+            {open && renderGroup(sub, key, depth + 1)}
+          </React.Fragment>
+        );
+      })}
+    </>
+  );
+
   if (presets.length === 0) {
     return (
       <div className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-dark-bgSecondary border border-dark-border opacity-50 cursor-not-allowed text-sm" title="No presets available for this synth type">
@@ -100,7 +179,7 @@ export const PresetDropdown: React.FC<PresetDropdownProps> = ({
   return (
     <div className="relative" ref={dropdownRef}>
       <button
-        onClick={() => setIsOpen(!isOpen)}
+        onClick={toggleOpen}
         className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-dark-bgSecondary border border-dark-border hover:border-text-muted transition-colors text-sm max-w-[200px]"
       >
         <Music size={14} className="text-text-muted flex-shrink-0" />
@@ -122,38 +201,7 @@ export const PresetDropdown: React.FC<PresetDropdownProps> = ({
           </div>
 
           <div className="max-h-80 overflow-y-auto scrollbar-ft2" ref={listRef}>
-            {presets.map((preset, idx) => {
-              const isSelected = preset.name === selectedName;
-              return (
-                <button
-                  key={`${preset.name}-${idx}`}
-                  data-selected={isSelected}
-                  onClick={() => applyPreset(preset)}
-                  className={`w-full px-3 py-2 text-left transition-colors flex flex-col gap-0.5 ${
-                    isSelected
-                      ? 'bg-accent-primary/15 border-l-2 border-accent-primary'
-                      : 'hover:bg-dark-bgTertiary border-l-2 border-transparent'
-                  }`}
-                >
-                  <div className="flex items-center gap-2">
-                    <span className={`text-sm font-bold truncate ${isSelected ? 'text-accent-primary' : 'text-text-primary'}`}>
-                      {preset.name}
-                    </span>
-                    {preset.effects && preset.effects.length > 0 && (
-                      <Tag size={10} className="text-green-400" />
-                    )}
-                  </div>
-                  <div className="flex items-center justify-between text-[10px]">
-                    <span className="text-text-muted uppercase font-mono">
-                      {preset.synthType}
-                    </span>
-                    {preset.effects && preset.effects.length > 0 && (
-                      <span className="text-green-500/70">+{preset.effects.length} FX</span>
-                    )}
-                  </div>
-                </button>
-              );
-            })}
+            {renderGroup(tree, '', 0)}
           </div>
         </div>
       )}

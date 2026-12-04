@@ -4,7 +4,8 @@
  */
 import React, { useMemo } from 'react';
 import type { InstrumentConfig } from '@/types/instrument';
-import { CustomSelect, type SelectOptionGroup } from '@components/common/CustomSelect';
+import { CustomSelect, type SelectOptions } from '@components/common/CustomSelect';
+import { groupPresets, presetGroupToSelectOptions } from '@lib/presets/presetGroups';
 import { listBundledSunVoxPresets, sunvoxPatchConfigFromUrl } from '@/engine/sunvox/sunvoxPatchConfig';
 import { notify } from '@stores/useNotificationStore';
 
@@ -15,18 +16,14 @@ export interface SunVoxPresetSelectProps {
 
 export const SunVoxPresetSelect: React.FC<SunVoxPresetSelectProps> = ({ instrument, onChange }) => {
   const presets = useMemo(() => listBundledSunVoxPresets(), []);
-  const groups = useMemo<SelectOptionGroup[]>(() => {
-    const byCategory = new Map<string, SelectOptionGroup>();
-    for (const p of presets) {
-      let group = byCategory.get(p.category);
-      if (!group) {
-        group = { label: (p.category.charAt(0).toUpperCase() + p.category.slice(1)).replace(/\//g, ' / '), options: [] };
-        byCategory.set(p.category, group);
-      }
-      group.options.push({ value: p.url, label: p.name });
-    }
-    return [...byCategory.values()];
-  }, [presets]);
+  // Folder path "bass/Elfferich Big basses pack": first segment is the category, the rest the subcategory.
+  const groups = useMemo<SelectOptions>(() => presetGroupToSelectOptions(
+    groupPresets(presets, p => {
+      const [head, ...rest] = p.category.split('/');
+      return { category: head.charAt(0).toUpperCase() + head.slice(1), subcategory: rest.join(' / ') || undefined };
+    }),
+    p => ({ value: p.url, label: p.name }),
+  ), [presets]);
   const current = presets.find(p => p.name === instrument.sunvox?.patchName);
 
   const handlePick = async (url: string) => {

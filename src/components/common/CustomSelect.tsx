@@ -1,7 +1,7 @@
 /**
  * CustomSelect — Drop-in replacement for native <select> using DropdownButton + ContextMenu.
  *
- * Supports flat options, grouped options (optgroups rendered as submenus),
+ * Supports flat options, grouped options (optgroups rendered as submenus, nestable),
  * and auto-sizes the trigger button to the selected label.
  */
 
@@ -18,7 +18,8 @@ export interface SelectOption {
 
 export interface SelectOptionGroup {
   label: string;
-  options: SelectOption[];
+  /** Options or nested groups (nested groups render as nested submenus). */
+  options: (SelectOption | SelectOptionGroup)[];
 }
 
 export type SelectOptions = (SelectOption | SelectOptionGroup)[];
@@ -53,8 +54,8 @@ function isGroup(opt: SelectOption | SelectOptionGroup): opt is SelectOptionGrou
 function findLabel(options: SelectOptions, value: string): string | undefined {
   for (const opt of options) {
     if (isGroup(opt)) {
-      const found = opt.options.find(o => o.value === value);
-      if (found) return found.label;
+      const found = findLabel(opt.options, value);
+      if (found !== undefined) return found;
     } else if (opt.value === value) {
       return opt.label;
     }
@@ -76,20 +77,10 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
   zIndex,
 }) => {
   const menuItems = useMemo<MenuItemType[]>(() => {
-    return options.map((opt, i) => {
+    const toItems = (opts: SelectOptions, path: string): MenuItemType[] => opts.map((opt, i) => {
       if (isGroup(opt)) {
-        return {
-          id: `group:${opt.label}:${i}`,
-          label: opt.label,
-          submenu: opt.options.map(o => ({
-            id: o.value,
-            label: o.label,
-            radio: true,
-            checked: o.value === value,
-            disabled: o.disabled,
-            onClick: () => onChange(o.value),
-          })),
-        };
+        const id = `${path}group:${opt.label}:${i}`;
+        return { id, label: opt.label, submenu: toItems(opt.options, `${id}/`) };
       }
       return {
         id: opt.value,
@@ -100,6 +91,7 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
         onClick: () => onChange(opt.value),
       };
     });
+    return toItems(options, '');
   }, [options, value, onChange]);
 
   const selectedLabel = useMemo(
