@@ -13,6 +13,7 @@ import { Lock, Unlock } from 'lucide-react';
 import { chopRotate, chopShuffle, chopToggleLock, useChopRange } from '@hooks/tracker/useChopRange';
 import { chopStepLaneHit } from '@engine/keyboard/commands/chop';
 import { CHOP_CHARACTERS, chopCharacterOf, type ChopCharacter } from '@/lib/audio/BreakPatternGenerator';
+import { chopEffectFormat } from '@/lib/audio/breakPatternToTracker';
 
 const CHARACTER_OPTIONS = [
   { value: 'faithful', label: 'Faithful' },
@@ -73,6 +74,17 @@ export const ChopStrip: React.FC = () => {
         value={settings.pitchDrop ?? 0} onChange={(v) => apply('pitchDrop', { pitchDrop: v })} />
       <Knob label="Stretch" size="sm" min={0} max={1} defaultValue={0}
         value={settings.stretch ?? 0} onChange={(v) => apply('stretch', { stretch: v })} />
+      <Knob label="Note Cut Gate" size="sm" min={0} max={1} defaultValue={0}
+        value={settings.gate ?? 0} onChange={(v) => apply('gate', { gate: v })} />
+      <Knob label="Volume Slides" size="sm" min={0} max={1} defaultValue={0}
+        value={settings.fade ?? 0} onChange={(v) => apply('fade', { fade: v })} />
+      <Knob label="Roll Pitch Sweep" size="sm" min={0} max={1} defaultValue={0}
+        value={settings.sweep ?? 0} onChange={(v) => apply('sweep', { sweep: v })} />
+      {/* Amiga MOD has no panning command (PANNING_CODE.mod); same rule as the Beat Slicer panel. */}
+      {chopEffectFormat() !== 'mod' && (
+        <Knob label="Panning" size="sm" min={0} max={1} defaultValue={0}
+          value={settings.pan ?? 0} onChange={(v) => apply('pan', { pan: v })} />
+      )}
       <Toggle label="Half-Time Switch" value={settings.halfTimeSwitch ?? settings.variation > 0.3}
         onChange={(v) => apply('halfTimeSwitch', { halfTimeSwitch: v })} />
       <div className="flex flex-col gap-1">

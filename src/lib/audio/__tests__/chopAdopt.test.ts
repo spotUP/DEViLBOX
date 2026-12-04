@@ -115,3 +115,28 @@ describe('adoptChopSource', () => {
     expect(adoptChopSource(pattern, [0], 0, 3, instruments)).toEqual({ reason: 'Select at least one beat (4 rows)' });
   });
 });
+
+describe('adoptChopRegion keeps typed effect commands through a regenerate', () => {
+  // XM codes (core has no effectFormat): ECx cut, Axy slide, 1xx/2xx sweep, 8xx pan.
+  const has: Record<'gate' | 'fade' | 'sweep' | 'pan', (c: TrackerCell) => boolean> = {
+    gate: (c) => c.effTyp === 0x0E && (c.eff & 0xF0) === 0xC0,
+    fade: (c) => c.effTyp === 0x0A,
+    sweep: (c) => c.effTyp === 0x01 || c.effTyp === 0x02,
+    pan: (c) => c.effTyp === 0x08,
+  };
+  for (const key of ['gate', 'fade', 'sweep', 'pan'] as const) {
+    it(`${key}: typed rows stay byte-equal, locked or unlocked`, () => {
+      const options = { ...OPTIONS, [key]: 1 };
+      const pattern = typed(options, 11);
+      const rows = pattern.channels[0].rows.flatMap((c, row) => (has[key](c) ? [row] : []));
+      expect(rows.length).toBeGreaterThan(0);
+      const region = adoptChopRegion(pattern, core(OPTIONS))!;
+      // Unlocked too: the typed cell differs from what the locked event regenerates, so it reads as a hand edit.
+      for (const lockedHits of [region.lockedHits, []]) {
+        const adopted = { ...structuredClone(pattern), chopRegion: { ...region, lockedHits } };
+        const { patterns: [after] } = regenerateChopBars([adopted], 0, 64, { density: 0.9, seed: 5, gate: 0, fade: 0, sweep: 0, pan: 0 });
+        for (const row of rows) expect(after.channels[0].rows[row]).toEqual(pattern.channels[0].rows[row]);
+      }
+    });
+  }
+});

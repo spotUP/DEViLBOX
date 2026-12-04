@@ -254,7 +254,7 @@ export interface ChopRegion {
    */
   barOverrides?: Record<number, Partial<Pick<ChopOptions,
     'drift' | 'variation' | 'fillFrequency' | 'seed' | 'density' | 'rolls' | 'reverses' | 'stutter'
-    | 'halfTimeSwitch' | 'pitchDown' | 'pitchDrop' | 'stretch'>>>;
+    | 'halfTimeSwitch' | 'pitchDown' | 'pitchDrop' | 'stretch' | 'gate' | 'fade' | 'sweep' | 'pan'>>>;
   sliceSnapshot: { sourceBars: number; slices: { bar: number; step: number; hitClass: SliceHitClass; amp: number }[] };
   sourceInstrumentId: number;
   instrumentIds: number[];

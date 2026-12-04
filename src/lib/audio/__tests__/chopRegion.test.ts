@@ -193,3 +193,24 @@ describe('live chop L5: locks, slice lane, rotate, shuffle', () => {
     expect(sorted(a)).toEqual(sorted(patterns));
   });
 });
+
+describe('Chop strip effect knobs (gate, fade, sweep, pan)', () => {
+  // XM codes (core has no effectFormat): ECx cut, Axy slide, 1xx/2xx sweep, 8xx pan.
+  const has: Record<'gate' | 'fade' | 'sweep' | 'pan', (c: TrackerCell) => boolean> = {
+    gate: (c) => c.effTyp === 0x0E && (c.eff & 0xF0) === 0xC0,
+    fade: (c) => c.effTyp === 0x0A,
+    sweep: (c) => c.effTyp === 0x01 || c.effTyp === 0x02,
+    pan: (c) => c.effTyp === 0x08,
+  };
+  for (const key of ['gate', 'fade', 'sweep', 'pan'] as const) {
+    it(`${key} at 1 on bars 0-3 writes its command there and stores the override; bars 4-7 stay`, () => {
+      const patterns = written(BASE);
+      expect(rowsOf(patterns, 0).some(has[key])).toBe(false);
+      const { patterns: out } = regenerateChopBars(patterns, 0, 64, { [key]: 1 });
+      expect(out[0].channels[0].rows.some(has[key])).toBe(true);
+      expect(out[1].channels).toEqual(patterns[1].channels);
+      expect(out[0].chopRegion!.barOverrides![0][key]).toBe(1);
+      expect(handEditedRows(out)).toEqual([]);
+    });
+  }
+});
