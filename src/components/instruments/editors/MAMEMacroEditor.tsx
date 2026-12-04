@@ -522,7 +522,7 @@ export function MAMEMacroEditor({
 
   const panelBg = isCyanTheme
     ? 'linear-gradient(180deg, #0a1515 0%, #050c0c 100%)'
-    : 'linear-gradient(180deg, #1e1e1e 0%, #151515 100%)';
+    : 'linear-gradient(180deg, var(--color-bg-secondary) 0%, var(--color-bg) 100%)';
   const borderColor = isCyanTheme ? 'rgba(0, 255, 255, 0.2)' : 'rgba(255, 255, 255, 0.08)';
 
   return (
