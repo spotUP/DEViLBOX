@@ -618,8 +618,10 @@ export function exportMusicLineFile(song: TrackerSong): Uint8Array {
   const srcFile = song.musiclineFileData;
   const tuneStart = song.musiclineChunks?.tuneEnd ? song.musiclineChunks.tuneStart : -1;
   let playMode = numChannels > 4 ? 1 : 0; // 0=4ch, 1=8ch
+  let masterVolume = 64; // new song: max
   if (srcFile && tuneStart >= 0) {
     playMode = srcFile[tuneStart + 38];
+    masterVolume = (srcFile[tuneStart + 36] << 8) | srcFile[tuneStart + 37];
     const hidden = sourceChnlData(srcFile, tuneStart);
     hidden.forEach((bytes, ch) => { if (ch >= numChannels) channelData[ch] = bytes; });
     numChannels = Math.max(numChannels, hidden.length);
@@ -640,7 +642,7 @@ export function exportMusicLineFile(song: TrackerSong): Uint8Array {
   w.writeU16BE(bpm);               // tempo[2]
   w.writeU8(speed);                // speed[1]
   w.writeU8(groove);               // groove[1] (0 = no groove)
-  w.writeU16BE(64);                // masterVolume[2] (0-64; use max)
+  w.writeU16BE(masterVolume);      // masterVolume[2] (0-64)
   w.writeU8(playMode);             // playMode[1]
   w.writeU8(numChannels);          // numChannels[1]
   // Channel size table (numChannels × u32BE), outside chunkSize:
