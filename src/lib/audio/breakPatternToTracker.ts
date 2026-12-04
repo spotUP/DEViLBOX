@@ -50,19 +50,37 @@ export async function sliceInstrumentIds(
     if (found === undefined) missing.push(i); else ids.set(i, found);
   }
   if (missing.length > 0) {
-    const store = useInstrumentStore.getState();
-    const prior = new Map(store.instruments.map((inst) => [inst.id, inst]));
-    const made = await store.createSlicedInstruments(source.id, missing.map((i) => slices[i]), reverse ? 'Reverse' : 'Slice', reverse);
-    const now = useInstrumentStore.getState().instruments;
-    made.forEach((id, n) => {
-      ids.set(missing[n], id);
-      const after = now.find((inst) => inst.id === id);
-      const before = prior.get(id);
-      if (after) created.push({ id, before: before ? structuredClone(before) : null, after: structuredClone(after) });
-    });
-    store.setCurrentInstrument(source.id);
+    const made = await createRecordedSliceInstruments(source.id, missing.map((i) => slices[i]), reverse ? 'Reverse' : 'Slice', reverse, created);
+    made.forEach((id, n) => ids.set(missing[n], id));
+    useInstrumentStore.getState().setCurrentInstrument(source.id);
   }
   return ids;
+}
+
+/**
+ * The store's createSlicedInstruments, with each made instrument pushed to `created` as its undo
+ * change: `before` is what its slot held (an empty MOD/S3M slot it reused) or null.
+ */
+async function createRecordedSliceInstruments(
+  sourceId: number, slices: BeatSlice[], namePrefix: string, reverse: boolean, created: InstrumentChange[],
+): Promise<number[]> {
+  const prior = new Map(useInstrumentStore.getState().instruments.map((inst) => [inst.id, inst]));
+  const made = await useInstrumentStore.getState().createSlicedInstruments(sourceId, slices, namePrefix, reverse);
+  const now = useInstrumentStore.getState().instruments;
+  for (const id of made) {
+    const after = now.find((inst) => inst.id === id);
+    const before = prior.get(id);
+    if (after) created.push({ id, before: before ? structuredClone(before) : null, after: structuredClone(after) });
+  }
+  return made;
+}
+
+/** Beat Slicer "Export Slices": every slice as a new instrument, in one undo step. Returns the made ids. */
+export async function exportSliceInstruments(sourceId: number, slices: BeatSlice[]): Promise<number[]> {
+  const created: InstrumentChange[] = [];
+  const made = await createRecordedSliceInstruments(sourceId, slices, 'Slice', false, created);
+  useTrackerStore.getState().multiPatternEdit('Export slices', () => {}, created);
+  return made;
 }
 
 type OffsetSegments = ReturnType<typeof sliceOffsetSegments>['segments'];

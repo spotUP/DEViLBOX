@@ -73,4 +73,28 @@ describe('beat slicer writes reach the editor', () => {
     expect(useInstrumentStore.getState().instruments[0].sample?.url).toBe('data:audio/wav;base64,AAAA');
     await waitFor(() => expect(view.getByText('Grid').closest('button')?.className).toContain('btn-primary'));
   });
+  it('a Generate dropdown stays open after the click that opens it', async () => {
+    const view = render(<Harness id={1} />);
+    await waitFor(() => expect(view.getByText('Slicer')).toBeTruthy());
+    fireEvent.click(view.getByText('Slicer'));
+    const trigger = await waitFor(() => view.getByText(/Jungle/));
+    fireEvent.pointerDown(trigger); fireEvent.mouseDown(trigger); fireEvent.pointerUp(trigger); fireEvent.mouseUp(trigger);
+    fireEvent.click(trigger);
+    await waitFor(() => expect(document.body.querySelector('[data-context-menu]')).toBeTruthy());
+    await new Promise((r) => setTimeout(r, 300));
+    expect(document.body.querySelector('[data-context-menu]')?.textContent).toContain('Drum and Bass');
+  });
+  it('a typed seed is applied and invalid text puts the last seed back', async () => {
+    const view = render(<Harness id={1} />);
+    await waitFor(() => expect(view.getByText('Slicer')).toBeTruthy());
+    fireEvent.click(view.getByText('Slicer'));
+    const seedInput = () => view.getByTitle(/^Seed number/).querySelector('input') as HTMLInputElement;
+    await waitFor(() => expect(seedInput()).toBeTruthy());
+    fireEvent.change(seedInput(), { target: { value: '4242' } });
+    fireEvent.blur(seedInput());
+    await waitFor(() => expect(seedInput().value).toBe('4242'));
+    fireEvent.change(seedInput(), { target: { value: 'abc' } });
+    fireEvent.blur(seedInput());
+    await waitFor(() => expect(seedInput().value).toBe('4242'));
+  });
 });

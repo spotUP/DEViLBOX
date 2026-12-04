@@ -20,7 +20,7 @@ import { useStemSeparation } from '@/hooks/useStemSeparation';
 import {
   DEFAULT_CHOP_OPTIONS, generateChopPattern, type ChopEvent, type ChopOptions,
 } from '../lib/audio/BreakPatternGenerator';
-import { writeChopPattern } from '../lib/audio/breakPatternToTracker';
+import { writeChopPattern, exportSliceInstruments } from '../lib/audio/breakPatternToTracker';
 import type { MenuItemType } from '@components/common/ContextMenu';
 import {
   NUDGE_KEYS, NUDGE_KEY_LABELS, EDGE_ACTION_KEYS, deleteKeyAction, sliceKeyIndex, sliceKeyLabel,
@@ -54,7 +54,6 @@ export function hitClassLabel(hitClass: SliceHitClass | undefined): string {
 export function useBeatSlicer({
   instrument, audioBuffer, enabled, selectedSliceId, onSliceSelect, onSampleChange, onViewWindow,
 }: UseBeatSlicerOptions) {
-  const createSlicedInstruments = useInstrumentStore((s) => s.createSlicedInstruments);
   const createDrumKitFromSlices = useInstrumentStore((s) => s.createDrumKitFromSlices);
   const bpm = useTransportStore((state) => state.bpm);
 
@@ -296,7 +295,7 @@ export function useBeatSlicer({
     }
     setIsExporting(true);
     try {
-      const newIds = await createSlicedInstruments(instrument.id, slices);
+      const newIds = await exportSliceInstruments(instrument.id, slices);
       // An empty result was refused or failed inside the store, which says why (a song out of sample slots warns).
       if (newIds.length > 0) notify.success(`Created ${newIds.length} new instruments`);
     } catch (error) {
@@ -305,7 +304,7 @@ export function useBeatSlicer({
     } finally {
       setIsExporting(false);
     }
-  }, [slices, instrument.id, createSlicedInstruments]);
+  }, [slices, instrument.id]);
 
   // Generate a chopped arrangement into new patterns at the end of the song
   const handleGeneratePattern = useCallback(async () => {

@@ -40,4 +40,13 @@ describe('slice editing', () => {
     expect(moved[1].startFrame).toBe(9000);
     expect(moved[0].endFrame).toBe(9000);
   });
+
+  it('clamps a dragged marker between its neighbours, minimum slice length apart', () => {
+    const left = moveSliceMarker(three, 1, -5000, RATE, 100);
+    expect(left[1].startFrame).toBe(three[0].startFrame + 100);
+    expect(left[0].endFrame).toBe(left[1].startFrame);
+    const right = moveSliceMarker(three, 1, 10 ** 9, RATE, 100);
+    expect(right[1].startFrame).toBe(three[1].endFrame - 100);
+    expect(right[2]).toBe(three[2]);
+  });
 });
