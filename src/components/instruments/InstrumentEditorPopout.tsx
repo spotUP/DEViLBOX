@@ -37,7 +37,9 @@ export const InstrumentEditorPopout: React.FC = () => {
   const [activeTab, setActiveTab] = useState<EditorTab>('sound');
   // Effects opens the same full FX editor as Ctrl+Shift+F, rendered inside this window (portal target).
   const [showFx, setShowFx] = useState(false);
-  const [showKeyboard, setShowKeyboard] = useState(false);
+  // null = no click yet: a SuperCollider instrument has no other way to be heard, so it opens.
+  const [keyboardChoice, setShowKeyboard] = useState<boolean | null>(null);
+  const showKeyboard = keyboardChoice ?? currentInstrument?.synthType === 'SuperCollider';
   const [showSaveDialog, setShowSaveDialog] = useState(false);
 
   // Navigate instruments

@@ -76,7 +76,9 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
 
   // Edit mode state
   const [activeTab, setActiveTab] = useState<EditorTab>('sound');
-  const [showKeyboard, setShowKeyboard] = useState(false);
+  // null = no click yet: a SuperCollider instrument has no other way to be heard, so it opens.
+  const [keyboardChoice, setShowKeyboard] = useState<boolean | null>(null);
+  const showKeyboard = keyboardChoice ?? currentInstrument?.synthType === 'SuperCollider';
   const [showSaveDialog, setShowSaveDialog] = useState(false);
   // Local, so the FX dialog stacks over this editor instead of replacing it in the global modal slot.
   const [showFx, setShowFx] = useState(false);
