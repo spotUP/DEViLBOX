@@ -473,7 +473,7 @@ interface ModuleSample {
 }
 
 /** The samples of a note-map drum kit (furnaceDrumKit.ts); its note map indexes this list. Empty for any other voice. */
-function kitSamples(cfg: FurnaceConfig): FurnaceUserSample[] {
+export function kitSamples(cfg: FurnaceConfig): FurnaceUserSample[] {
   return !cfg.userSample && cfg.userSamples?.length ? cfg.userSamples : [];
 }
 

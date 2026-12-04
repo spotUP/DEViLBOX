@@ -5,6 +5,11 @@
  */
 import { describe, expect, it } from 'vitest';
 import pako from 'pako';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
+import { expandNeoGeoDrumKits, NEO, NeoGeoSongBuilder } from '../neogeo/neoGeoCompose';
 import { exportFurnaceModule } from '../FurnaceModuleExporter';
 import { parseFurnaceSong } from '@/lib/import/formats/FurnaceSongParser';
 import { buildFurnaceDrumKit } from '@/stores/instrument/furnaceDrumKit';
@@ -70,5 +75,64 @@ describe('exportFurnaceModule: note-map drum kit', () => {
     expect(mod.samples).toHaveLength(1);
     expect(Array.from(mod.samples[0].data as Int16Array)).toEqual([5, -5, 9]);
     expect(mod.instruments[0].amiga).toMatchObject({ initSample: 0, useNoteMap: false, useSample: true });
+  });
+});
+
+const FURTOOL = resolve(__dirname, '../../../../third-party/ngdevkit/tools/furtool.py');
+
+describe('Neo Geo export: a drum kit becomes one instrument per sample (furtool plays one sample per instrument)', () => {
+  /** 2-slice kit on ADPCM-A1: MIDI 36 (cell 25) and MIDI 37 (cell 26), the kit's first two keys. */
+  function kitSong() {
+    const s = new NeoGeoSongBuilder('kit', 6, 16);
+    const id = s.addInstrument('Break', adpcmA({ userSample: pcm }));
+    s.instruments[0] = buildFurnaceDrumKit(s.instruments[0], slices.slice(0, 2), id, pcm);
+    const p = s.pattern();
+    p.pattern.channels[NEO.A1].rows[0] = { ...EMPTY_CELL, note: 25, instrument: id };
+    p.pattern.channels[NEO.A1].rows[4] = { ...EMPTY_CELL, note: 26 };
+    s.order.push(0);
+    return s.build();
+  }
+
+  it('two kit notes reference two instruments with two different samples, at the key\'s note', async () => {
+    const song = kitSong();
+    const kitSamples = song.instruments[0].furnace!.userSamples!;
+    const out = expandNeoGeoDrumKits(song);
+    expect(song.instruments).toHaveLength(1); // input untouched
+    expect(song.patterns[0].channels[NEO.A1].rows[4].instrument).toBe(0);
+    const rows = out.patterns[0].channels[NEO.A1].rows;
+    const [a, b] = [rows[0], rows[4]].map((c) => out.instruments.find((i) => i.id === c.instrument)!);
+    expect(a.id).not.toBe(b.id);
+    expect(a.furnace!.userSample!.data).toBe(kitSamples[0].data);
+    expect(b.furnace!.userSample!.data).toBe(kitSamples[1].data);
+    expect([a, b].map((i) => i.furnace!.amiga!.useNoteMap)).toEqual([false, false]);
+    // Kit keys play at C-4 (Furnace note 108 = cell 49).
+    expect([rows[0].note, rows[4].note]).toEqual([49, 49]);
+
+    const r = exportFurnaceModule(out);
+    const mod = parseFurnaceSong(r.bytes.buffer.slice(r.bytes.byteOffset, r.bytes.byteOffset + r.bytes.byteLength) as ArrayBuffer);
+    const fileIns = (await mod).instruments;
+    expect(fileIns.map((i) => i.amiga?.useNoteMap)).toEqual([false, false]);
+    expect(new Set(fileIns.map((i) => i.amiga?.initSample)).size).toBe(2);
+  });
+
+  it.skipIf(!existsSync(FURTOOL))('furtool emits two ADPCM-A sample descriptors for the expanded kit, and refuses an unexpanded kit', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'furtool-kit-'));
+    try {
+      const furtool = (song: ReturnType<typeof kitSong>, name: string) => {
+        const fur = join(dir, `${name}.fur`);
+        writeFileSync(fur, exportFurnaceModule(song).bytes);
+        return spawnSync('python3', [FURTOOL, '-i', '-o', join(dir, `${name}.s`), fur], { encoding: 'utf8' });
+      };
+      const ok = furtool(expandNeoGeoDrumKits(kitSong()), 'expanded');
+      expect(ok.status, ok.stderr).toBe(0);
+      const asm = readFileSync(join(dir, 'expanded.s'), 'utf8');
+      const descs = [...asm.matchAll(/\.db\s+(\S+)_START_LSB/g)].map((m) => m[1]);
+      expect(new Set(descs).size).toBe(2);
+      const bad = furtool(kitSong(), 'kit');
+      expect(bad.status).not.toBe(0);
+      expect(bad.stderr).toMatch(/sample note map/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

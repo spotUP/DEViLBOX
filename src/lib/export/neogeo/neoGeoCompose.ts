@@ -8,8 +8,9 @@
  */
 import { EMPTY_CELL } from '@/types/tracker';
 import type { Pattern, TrackerCell, ChannelData } from '@/types/tracker';
-import type { InstrumentConfig, FurnaceConfig } from '@/types/instrument';
-import { ym2610TimerBHz, volumeColumnEffect, isNeoGeoInstrument, type FurnaceModuleSong } from '../FurnaceModuleExporter';
+import type { InstrumentConfig, FurnaceConfig, FurnaceAmigaConfig } from '@/types/instrument';
+import { ym2610TimerBHz, volumeColumnEffect, isNeoGeoInstrument, kitSamples, type FurnaceModuleSong } from '../FurnaceModuleExporter';
+import { readNoteMapEntry } from '@/lib/furnace/noteMap';
 import { xmVolToFurnace } from '@/lib/import/furnaceEditorCells';
 import { neoChannelKind, neoGeoAllowedEffects, FX_ANY, FX_FM_ONLY, type NeoChannelKind } from './neoGeoChannelEffects';
 
@@ -209,6 +210,60 @@ function lintInstrument(inst: InstrumentConfig, out: string[]): void {
 export function neoGeoExportLint(song: FurnaceModuleSong): string[] {
   if (!song.extendedFm || song.chip) return [];
   return lintNeoGeoSong({ ...song, instruments: song.instruments.filter(isNeoGeoInstrument) }).map((w) => `ngdevkit: ${w}`);
+}
+
+/** Tracker cell note (1-96) to Furnace file / note-map index (cellToFile: native C-0 = 0, file C-0 = 60). */
+const CELL_TO_FURNACE_NOTE = 59;
+const NOTE_OFF = 97;
+
+/**
+ * The song with every note-map drum kit split into plain single-sample instruments, for furtool:
+ * nullsound plays one sample per instrument (furtool SM feature, nss-adpcm-a.s instrument opcode),
+ * so a kit key becomes an instrument change. Each kit sample becomes its own instrument under a new
+ * id (so a rewritten cell never reads as the kit again); every note played on a kit gets the
+ * instrument of its key's sample and the note that key plays at (Furnace getFreq; ADPCM-A ignores
+ * it). A key with no sample keys off, as Furnace does. Pure: the input song is not changed.
+ * shortcut: the instrument a row inherits is tracked along the order, first visit wins; a pattern
+ * reached again with a different inherited instrument keeps the first rewrite. Upgrade if songs
+ * reuse patterns across instruments without an instrument column.
+ */
+export function expandNeoGeoDrumKits(song: FurnaceModuleSong): FurnaceModuleSong {
+  const isKit = (i: InstrumentConfig): boolean => !!i.furnace?.amiga?.useNoteMap && kitSamples(i.furnace).length > 0;
+  if (!song.instruments.some(isKit)) return song;
+  let nextId = Math.max(...song.instruments.map((i) => i.id)) + 1;
+  const kits = new Map<number, { ids: number[]; noteMap: FurnaceAmigaConfig['noteMap'] | undefined }>();
+  const instruments = song.instruments.flatMap((inst) => {
+    if (!isKit(inst) || !inst.furnace) return [inst];
+    const f = inst.furnace;
+    const parts = kitSamples(f).map((sample): InstrumentConfig => ({
+      ...inst, id: nextId++, name: `${inst.name} ${sample.name}`,
+      furnace: { ...f, userSample: sample, userSamples: undefined, amiga: { waveLen: 32, useSample: true, useWave: false, ...f.amiga, initSample: 0, useNoteMap: false, noteMap: [] } },
+    }));
+    kits.set(inst.id, { ids: parts.map((p) => p.id), noteMap: f.amiga?.noteMap });
+    return parts;
+  });
+  const patterns = song.patterns.map((p) => ({ ...p, channels: p.channels.map((c) => ({ ...c, rows: c.rows.map((r) => ({ ...r })) })) }));
+  // Order first (inherited instrument), then any pattern the order does not reach.
+  const order = [...song.songPositions, ...patterns.keys()];
+  const current: number[] = [];
+  for (const pi of order) {
+    patterns[pi]?.channels.forEach((ch, c) => {
+      for (const cell of ch.rows) {
+        if (cell.instrument > 0) current[c] = cell.instrument;
+        const kit = kits.get(current[c] ?? 0);
+        if (!kit) continue;
+        if (cell.instrument > 0) cell.instrument = kit.ids[0];
+        if (cell.note < 1 || cell.note >= NOTE_OFF) continue;
+        const idx = cell.note + CELL_TO_FURNACE_NOTE;
+        const e = readNoteMapEntry(kit.noteMap?.[idx], idx);
+        if (e.map < 0 || e.map >= kit.ids.length) { cell.note = NOTE_OFF; continue; }
+        cell.instrument = kit.ids[e.map];
+        const note = e.freq - CELL_TO_FURNACE_NOTE;
+        if (note >= 1 && note < NOTE_OFF) cell.note = note;
+      }
+    });
+  }
+  return { ...song, instruments, patterns };
 }
 
 export function lintNeoGeoSong(song: FurnaceModuleSong): string[] {

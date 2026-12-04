@@ -818,8 +818,16 @@ def read_instrument(m, nth, bs, smp):
             # unused OPL drum data
             bs.read(length)
         elif feat == b"SM":
+            # DEViLBOX patch: one sample per instrument in nullsound; a note map
+            # (flags bit 0) means a per-key sample, which furtool cannot convert.
+            # Fail loudly instead of parsing the map bytes as feature tags.
+            smend = bs.pos + length
             sample = bs.u2()
-            bs.u2()  # unused flags and waveform
+            if bs.u1() & 1:
+                error("instrument %02x%s uses a sample note map (drum kit), unsupported; "
+                      "expand it into one instrument per sample before furtool" % \
+                      (nth, (" (%s)"%name if name else "")))
+            bs.read(smend - bs.pos)  # waveform length, any trailing data
         elif feat == b"MA" and itype == 6:
             # SSG macro is essentially the full SSG instrument
             mac = read_ssg_macro(length, bs)

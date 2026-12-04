@@ -17,7 +17,7 @@ import { liveTrackerSong } from '@/lib/song/liveSong';
 import { useProjectStore } from '@/stores/useProjectStore';
 import { furnaceSettingsForExport } from './furnaceSongSettings';
 import { exportFurnaceModule, type FurnaceModuleResult } from './FurnaceModuleExporter';
-import { neoGeoExportLint } from './neogeo/neoGeoCompose';
+import { neoGeoExportLint, expandNeoGeoDrumKits } from './neogeo/neoGeoCompose';
 import { isNeoGeoExtendedFm } from './neogeo/neoGeoChannelEffects';
 import { exportFurnaceAyScramble, ayScrambleTempoWarning, type AyScrambleTarget, type FurnaceAyScrambleResult } from './FurnaceExporter';
 import { exportWithOpenMPT, type OpenMPTExportOptions, type OpenMPTExportResult } from './OpenMPTExporter';
@@ -115,7 +115,8 @@ export function exportFurnaceModuleFile(): FurnaceModuleResult {
   const song = liveTrackerSong();
   // An imported extended-FM module (0xa6) keeps its 17-channel layout on export.
   const extendedFm = isNeoGeoExtendedFm(song.furnaceNative?.chipIds);
-  const modSong = { ...song, extendedFm, ...furnaceSettingsForExport(useProjectStore.getState().metadata) };
+  // furtool / nullsound play one sample per instrument: a drum kit goes out as one instrument per sample.
+  const modSong = expandNeoGeoDrumKits({ ...song, extendedFm, ...furnaceSettingsForExport(useProjectStore.getState().metadata) });
   const r = exportFurnaceModule(modSong);
   return { ...r, warnings: [...r.warnings, ...neoGeoExportLint(modSong)] };
 }

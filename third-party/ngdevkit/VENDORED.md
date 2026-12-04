@@ -15,7 +15,7 @@
 ## Local changes (grep `DEViLBOX patch`)
 
 - `tools/furtool.py`: reads the Furnace virtual tempo N/D; SSG `noiseFreq` macro -> props byte 6 ->
-  YM2610 reg 0x06; the "macro element not supported" warning prints the key, not a stale loop variable.
+  YM2610 reg 0x06; the "macro element not supported" warning prints the key, not a stale loop variable; an SM feature with a note map (drum kit) is an error naming the instrument, and SM is read to its feature end.
 - `tools/nsstool.py`: timer B follows the virtual tempo (hz * N / D, out-of-range = error); FDxx emits a
   tempo opcode; F8xx / F9xx emit `vol_step_u` / `vol_step_d`.
 - `nullsound/nss-ssg.s`: `state_ssg_noise_period` props byte (+6) so the noise macro does not clobber

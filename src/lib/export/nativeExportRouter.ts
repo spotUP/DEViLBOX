@@ -393,8 +393,9 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
       const { useProjectStore } = await import('@/stores/useProjectStore');
       const { FurnaceDispatchPlatform } = await import('@/engine/furnace-dispatch/platforms');
       const extendedFm = s.furnaceNative?.chipIds.includes(FurnaceDispatchPlatform.YM2610_EXT) ?? false;
-      const { neoGeoExportLint } = await import('./neogeo/neoGeoCompose');
-      const modSong = { ...s, extendedFm, ...furnaceSettingsForExport(useProjectStore.getState().metadata) };
+      const { neoGeoExportLint, expandNeoGeoDrumKits } = await import('./neogeo/neoGeoCompose');
+      // furtool / nullsound play one sample per instrument: a drum kit goes out as one instrument per sample.
+      const modSong = expandNeoGeoDrumKits({ ...s, extendedFm, ...furnaceSettingsForExport(useProjectStore.getState().metadata) });
       const r = exportFurnaceModule(modSong);
       return { data: r.bytes, filename: `${(s.name || 'untitled').replace(/[^a-zA-Z0-9_-]/g, '_')}.fur`, warnings: [...r.warnings, ...neoGeoExportLint(modSong)] };
     } },
