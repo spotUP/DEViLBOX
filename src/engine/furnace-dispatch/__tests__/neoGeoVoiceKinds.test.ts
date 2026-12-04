@@ -117,3 +117,25 @@ describe('Neo Geo voice kinds reach the chip', () => {
     expect(found).toBe(true);
   });
 });
+
+describe('user samples survive the song replacing the module sample list', () => {
+  it('a kit loaded before the song samples plays its own slices, not the song samples', async () => {
+    const slice = new Int16Array([0, 2000, -2000, 0]);
+    const noteMap = Array.from({ length: 180 }, (_, n) => ({ freq: 108, map: n === 84 ? 0 : -1 }));
+    calls.onModuleSamplesReplaced.mockClear();
+    await play({
+      divInsType: DIV_INS_ADPCMA, operators: [], userSamples: [{ data: slice, rate: 18500, name: 'Slice 1' }],
+      amiga: { initSample: 0, useNoteMap: true, useSample: true, useWave: false, waveLen: 31, noteMap },
+    });
+    // The synth's own placement must not count as a song replacement (no re-upload loop).
+    expect(calls.setModuleSamples.mock.calls.at(-1)![1]).toBe(true);
+    const placeAgain = calls.onModuleSamplesReplaced.mock.calls.at(-1)?.[0] as (() => void) | undefined;
+    expect(placeAgain).toBeTypeOf('function');
+    calls.setModuleSamples.mockClear();
+    calls.uploadFurnaceInstrument.mockClear();
+    placeAgain!(); // the song's samples replaced the list
+    await vi.waitFor(() => expect(calls.uploadFurnaceInstrument).toHaveBeenCalledTimes(1));
+    const list = calls.setModuleSamples.mock.calls.at(-1)![0] as Array<{ data: Int16Array }>;
+    expect(list.some(s => s.data === slice)).toBe(true);
+  });
+});

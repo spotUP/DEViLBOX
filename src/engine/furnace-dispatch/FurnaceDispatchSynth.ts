@@ -294,14 +294,16 @@ export class FurnaceDispatchSynth implements DevilboxSynth {
     if ((configFurnace.divInsType === DIV_INS_ADPCMA || configFurnace.divInsType === DIV_INS_ADPCMB) && configFurnace.userSample) {
       // Join the user's sample to the module list and point the instrument at it.
       const placed = placeUserSample(this.engine.getModuleSamples(), configFurnace.userSample);
-      this.engine.setModuleSamples(placed.list);
+      this.engine.setModuleSamples(placed.list, true);
+      this.placeAgainWhenSongSamplesChange(config, name);
       for (const key of this.chipKeys()) this.engine.uploadModuleSamplesToPlatform(key, true);
       const amiga = configFurnace.amiga ?? { initSample: -1, useNoteMap: false, useSample: true, useWave: false, waveLen: 32, noteMap: [] };
       source = { ...configFurnace, amiga: { ...amiga, initSample: placed.index, useSample: true } };
     } else if (configFurnace.userSamples?.length && configFurnace.amiga) {
       // Note-map drum kit: place every kit sample, point initSample and the note map at module indices.
       const kit = placeUserSampleKit(this.engine.getModuleSamples(), configFurnace.userSamples, configFurnace.amiga);
-      this.engine.setModuleSamples(kit.list);
+      this.engine.setModuleSamples(kit.list, true);
+      this.placeAgainWhenSongSamplesChange(config, name);
       for (const key of this.chipKeys()) this.engine.uploadModuleSamplesToPlatform(key, true);
       source = { ...configFurnace, amiga: kit.amiga };
     }
@@ -1243,6 +1245,25 @@ export class FurnaceDispatchSynth implements DevilboxSynth {
    * (a song with two AY-3-8910 has two), or the platform itself before any runs.
    * Per-chip state (instrument set on a channel, default setup) goes to each.
    */
+  private _userSampleUpload: { config: Record<string, unknown>; name: string } | null = null;
+  private _offSamplesReplaced: (() => void) | null = null;
+
+  /**
+   * This instrument's uploaded blob names its user samples by module-list index. When the song's
+   * samples replace the list (song load, session restore, sample edit) the upload runs again,
+   * so the samples are back in the list and the blob names their new indices.
+   */
+  private placeAgainWhenSongSamplesChange(config: Record<string, unknown>, name: string): void {
+    this._userSampleUpload = { config, name };
+    this._offSamplesReplaced ??= this.engine.onModuleSamplesReplaced(() => {
+      const upload = this._userSampleUpload;
+      if (!upload || this._disposed) return;
+      this._instrumentUploadPromise = this.uploadInstrumentFromConfig(upload.config, upload.name).catch(err => {
+        console.error('[FurnaceDispatchSynth] User sample re-upload failed:', err);
+      });
+    });
+  }
+
   private chipKeys(): number[] {
     const spans = this.engine.chipSpansOf(this.platformType);
     return spans.length > 0 ? spans.map((s) => s.key) : [this.platformType];
@@ -1439,6 +1460,8 @@ export class FurnaceDispatchSynth implements DevilboxSynth {
 
   dispose(): void {
     this._disposed = true;
+    this._offSamplesReplaced?.();
+    this._offSamplesReplaced = null;
     this.activeNotes.clear();
 
     // The _nativeGain is the engine's shared gain node — don't fully disconnect it

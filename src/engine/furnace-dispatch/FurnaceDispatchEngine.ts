@@ -1534,9 +1534,24 @@ export class FurnaceDispatchEngine implements IsolationCapableEngine {
    * Store module-level sample data from a .fur file.
    */
   setModuleSamples(samples: Array<{ data: Int16Array | Int8Array | Uint8Array; rate: number; depth: number;
-    samples?: number; loopStart: number; loopEnd: number; loopMode: number; name: string }> | null): void {
+    samples?: number; loopStart: number; loopEnd: number; loopMode: number; name: string }> | null,
+    userPlacement = false): void {
     this._moduleSamples = samples;
     this._samplesUploadedForPlatform.clear();
+    // The song's list replaced the one user-sample instruments had joined: their samples are
+    // gone from it and their uploaded sample indices name other samples. They place again.
+    if (!userPlacement) for (const placeAgain of [...this._userSampleOwners]) placeAgain();
+  }
+
+  private _userSampleOwners = new Set<() => void>();
+
+  /**
+   * For an instrument that joined its own samples to the module list (setModuleSamples with
+   * userPlacement): `placeAgain` runs each time the song's list replaces it. Returns the unsubscribe.
+   */
+  onModuleSamplesReplaced(placeAgain: () => void): () => void {
+    this._userSampleOwners.add(placeAgain);
+    return () => { this._userSampleOwners.delete(placeAgain); };
   }
 
   /** Replace the song's samples while it plays and write them to every chip that exists. */
