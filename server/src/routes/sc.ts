@@ -225,7 +225,16 @@ class SclangCompileError extends Error {
  * File-based execution handles multi-line SynthDefs correctly; stdin REPL mode
  * processes input line-by-line which breaks multi-line expressions.
  */
-async function runSclang(script: string, scriptPath: string): Promise<string> {
+// One sclang at a time: each run loads the whole class library, and parallel
+// runs on a busy machine all pass the timeout. The timeout counts from run start.
+let sclangQueue: Promise<unknown> = Promise.resolve();
+function runSclang(script: string, scriptPath: string): Promise<string> {
+  const run = sclangQueue.then(() => runSclangNow(script, scriptPath));
+  sclangQueue = run.catch(() => undefined);
+  return run;
+}
+
+async function runSclangNow(script: string, scriptPath: string): Promise<string> {
   await fs.writeFile(scriptPath, script, 'utf8');
 
   const sclangPath = getSclangPath();
@@ -291,7 +300,8 @@ async function runSclang(script: string, scriptPath: string): Promise<string> {
       const partialOutput = Buffer.concat(chunks).toString();
       console.error(`[SC compile] Partial output at timeout:\n${partialOutput.slice(-500)}`);
       proc.kill();
-      reject(new SclangCompileError(`sclang timed out after ${COMPILE_TIMEOUT_MS / 1000}s`));
+      // Partial output first: a real ERROR line in it wins over the timeout line.
+      reject(new SclangCompileError(`${partialOutput}\nERROR: sclang timed out after ${COMPILE_TIMEOUT_MS / 1000}s`));
     }, COMPILE_TIMEOUT_MS);
     proc.on('close', () => clearTimeout(timer));
   });
@@ -362,7 +372,14 @@ router.post('/compile', (req: Request, res: Response) => {
       // Wrap the SynthDef expression so it writes the .scsyndef binary.
       // Wrap in (...) so multi-line SynthDef is treated as one expression.
       const outDirEscaped = tmpDir.replace(/\\/g, '/'); // SC uses forward slashes
-      const script = `(\n${synthDefBlock}\n).writeDefFile("${outDirEscaped}");\n0.exit;\n`;
+      const defSource = `(\n${synthDefBlock}\n).writeDefFile("${outDirEscaped}");\n`;
+      await fs.writeFile(path.join(tmpDir, 'def.sc'), defSource, 'utf8');
+
+      // A runner compiles def.sc and always exits. Run directly, a parse or
+      // runtime error never reaches an exit call and sclang hangs to the timeout.
+      const script =
+        `var f = thisProcess.interpreter.compileFile("${outDirEscaped}/def.sc");\n` +
+        `if (f.isNil) { 1.exit } { try { f.value; 0.exit } { |e| e.reportError; 1.exit } };\n`;
 
       // Write script to a file and execute — stdin REPL mode breaks multi-line expressions.
       const scriptPath = path.join(tmpDir, 'compile.sc');
@@ -416,7 +433,8 @@ router.post('/compile', (req: Request, res: Response) => {
 });
 
 // ---------------------------------------------------------------------------
-// Preset cache — compile-on-demand for community SC presets
+// Preset cache — compile-on-demand for community SC presets.
+// Key = SHA-256 of the exact source (client: src/engine/sc/scCompileCacheKey.ts), never the SynthDef name.
 // ---------------------------------------------------------------------------
 
 const presetCache = new Map<string, CompileSuccess>();
