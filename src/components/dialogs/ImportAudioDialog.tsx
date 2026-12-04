@@ -20,6 +20,7 @@ import type { InstrumentConfig } from '@/types/instrument';
 import type { IFF8SVXResult } from '@lib/audio/IFF8SVXParser';
 import { useModalClose } from '@hooks/useDialogKeyboard';
 import { useStemSeparation } from '@/hooks/useStemSeparation';
+import { sampleSlotsFitOrWarn } from '@engine/libopenmpt/sampleSlots';
 import { useDialogTypingTrap } from '@hooks/useDialogTypingTrap';
 
 const IS_IFF = /\.(iff|8svx)$/i;
@@ -304,7 +305,11 @@ export const ImportAudioDialog: React.FC<ImportAudioDialogProps> = ({
         return;
       }
 
-      const { addInstrument } = useInstrumentStore.getState();
+      const { addInstrument, instruments } = useInstrumentStore.getState();
+      if (!(await sampleSlotsFitOrWarn(instruments, stems.size))) {
+        stemHook.cleanup();
+        return;
+      }
       const { bufferToDataUrl } = await import('@/utils/audio/SampleProcessing');
 
       for (const [stemName, buffer] of stems) {

@@ -16,6 +16,18 @@ vi.mock('@engine/ToneEngine', () => ({
   getToneEngine: () => new Proxy({}, { get: () => () => undefined }),
 }));
 
+// Stem separation is an ONNX model; the test hands the dialog four ready stems.
+const fakeStem = { sampleRate: 44100, duration: 1, numberOfChannels: 2 } as AudioBuffer;
+const stemHook = {
+  separate: async () => undefined, cleanup: () => undefined, isBusy: false, progress: 0, progressMessage: '',
+  getAllStemBuffers: () => new Map([['drums', fakeStem], ['bass', fakeStem], ['vocals', fakeStem], ['other', fakeStem]]),
+};
+vi.mock('@/hooks/useStemSeparation', () => ({ useStemSeparation: () => stemHook }));
+vi.mock('@/utils/audio/SampleProcessing', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  bufferToDataUrl: async () => 'data:audio/wav;base64,AAAA',
+}));
+
 const pcm = () => ({ audioBuffer: new ArrayBuffer(64), url: '', baseNote: 'C4', detune: 0, loop: false,
   loopStart: 0, loopEnd: 0, reverse: false, playbackRate: 1, sampleRate: 8363 });
 
@@ -39,7 +51,20 @@ async function importWav(): Promise<void> {
   await waitFor(() => expect(onClose).toHaveBeenCalled());
 }
 
+async function importStems(): Promise<void> {
+  vi.stubGlobal('OfflineAudioContext', class { decodeAudioData = async () => fakeStem; });
+  const file = new File([new Uint8Array(64)], 'loop.wav', { type: 'audio/wav' });
+  const onClose = vi.fn();
+  render(<ImportAudioDialog isOpen onClose={onClose} initialFile={file} />);
+  fireEvent.click(await screen.findByText('Extract as stems'));
+  const go = (await screen.findByText('Extract Stems')).closest('button')!;
+  await waitFor(() => expect(go.disabled).toBe(false));
+  fireEvent.click(go);
+  await waitFor(() => expect(go.disabled).toBe(false));
+}
+
 afterEach(() => {
+  vi.unstubAllGlobals();
   cleanup();
   vi.restoreAllMocks();
   useFormatStore.setState({ libopenmptFileData: null, songFormat: null } as never);
@@ -65,5 +90,31 @@ describe('Import Audio Sample in a loaded MOD', () => {
     await importWav();
     expect(warn).toHaveBeenCalledWith(expect.stringMatching(/Not enough empty sample slots: 0 free of 31/));
     expect(useInstrumentStore.getState().instruments).toEqual(before);
+  });
+});
+
+describe('Import Audio as stems in a loaded MOD', () => {
+  it('adds nothing and warns once when fewer empty slots than stems', async () => {
+    loadMod(28);
+    const warn = vi.spyOn(notify, 'warning');
+    const before = useInstrumentStore.getState().instruments;
+    await importStems();
+    await waitFor(() => expect(warn).toHaveBeenCalled());
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(warn).toHaveBeenCalledWith('Not enough empty sample slots: 3 free of 31, 4 needed. Nothing was created.');
+    expect(useInstrumentStore.getState().instruments).toEqual(before);
+  });
+
+  it('adds every stem in the lowest empty slots when they fit', async () => {
+    loadMod(26);
+    const warn = vi.spyOn(notify, 'warning');
+    await importStems();
+    await waitFor(() => expect(useInstrumentStore.getState().instruments.find((i) => i.id === 30)?.sample?.url).toBeTruthy());
+    const after = useInstrumentStore.getState().instruments;
+    expect(after).toHaveLength(31);
+    expect([27, 28, 29, 30].map((id) => after.find((i) => i.id === id)!.name))
+      .toEqual(['loop - Drums', 'loop - Bass', 'loop - Vocals', 'loop - Other']);
+    expect(after.find((i) => i.id === 31)!.sample).toBeUndefined();
+    expect(warn).not.toHaveBeenCalled();
   });
 });

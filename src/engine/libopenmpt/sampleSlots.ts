@@ -12,6 +12,7 @@ import type { InstrumentConfig } from '@typedefs/instrument';
 import { getActiveFormatLimits } from '@/lib/formatCompatibility';
 import { writesAsModuleSample } from '@/lib/export/moduleSampleInstruments';
 import { getFormatStoreRefOrNull } from '@/stores/storeAccess';
+import { notify } from '@/stores/useNotificationStore';
 import * as OpenMPTEditBridge from './OpenMPTEditBridge';
 
 /**
@@ -52,6 +53,20 @@ export function takeSampleSlot(instruments: readonly InstrumentConfig[]): number
   const limit = sampleSlotLimitNow();
   if (limit === null) return undefined;
   return freeSampleSlots(instruments, limit)[0] ?? { refusal: sampleSlotRefusal(limit, 0, 1) };
+}
+
+/**
+ * Whether `needed` new sample instruments (a stem batch added one by one through addInstrument) all
+ * fit the song's empty slots. When they do not, warns once and returns false so the caller adds
+ * none: all or nothing, as createDrumKitFromSlices. A song with no slot limit always fits.
+ */
+export async function sampleSlotsFitOrWarn(instruments: readonly InstrumentConfig[], needed: number): Promise<boolean> {
+  const limit = await sampleSlotLimit();
+  if (limit === null) return true;
+  const free = freeSampleSlots(instruments, limit).length;
+  if (free >= needed) return true;
+  notify.warning(sampleSlotRefusal(limit, free, needed));
+  return false;
 }
 
 /**

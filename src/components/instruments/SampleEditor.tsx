@@ -33,6 +33,7 @@ import { Button } from '@components/ui/Button';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { StemSeparatorPanel } from '@components/common/StemSeparatorPanel';
 import { useInstrumentStore, useTrackerStore } from '../../stores';
+import { sampleSlotsFitOrWarn } from '@engine/libopenmpt/sampleSlots';
 import { scan9xxOffsets } from '@/lib/analysis/scan9xxOffsets';
 import type { InstrumentConfig, DeepPartial, SampleConfig } from '../../types/instrument';
 import { DEFAULT_GRANULAR } from '../../types/instrument';
@@ -1468,6 +1469,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
 
   const handleStemExtractAll = useCallback(
     async (stems: Map<string, AudioBuffer>) => {
+      if (!(await sampleSlotsFitOrWarn(useInstrumentStore.getState().instruments, stems.size))) return;
       for (const [stemName, buffer] of stems) {
         await handleStemExtract(stemName, buffer);
       }
