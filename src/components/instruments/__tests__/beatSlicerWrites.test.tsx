@@ -48,7 +48,11 @@ describe('beat slicer writes reach the editor', () => {
       getChannelData(c: number) { return this.ch[c]; }
       copyToChannel(d: Float32Array, c: number) { this.ch[c].set(d); }
     });
-    vi.stubGlobal('fetch', vi.fn(async () => new Response(wavBytes(), { headers: { 'content-type': 'audio/wav' } })));
+    // jsdom has no Web Audio: native decode rejects, so the shared WAV-parser fallback runs.
+    vi.stubGlobal('AudioContext', class {
+      readonly sampleRate = RATE;
+      decodeAudioData() { return Promise.reject(new Error('EncodingError')); }
+    });
     vi.stubGlobal('fetch', vi.fn(async () => new Response(wavBytes(), { headers: { 'content-type': 'audio/wav' } })));
     useInstrumentStore.setState({
       instruments: [{

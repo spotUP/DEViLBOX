@@ -45,6 +45,13 @@ describe('sample editor loop handles', () => {
       getChannelData(c: number) { return this.ch[c]; }
       copyToChannel(d: Float32Array, c: number) { this.ch[c].set(d); }
     });
+    // jsdom has no Web Audio. The editor decodes through decodeAudioWithWavFallback on
+    // an AudioContext; native decode rejects like browsers do on low-rate WAVs, so the
+    // WAV parser fallback runs. Context rate = file rate, so no resample is needed.
+    vi.stubGlobal('AudioContext', class {
+      readonly sampleRate = RATE;
+      decodeAudioData() { return Promise.reject(new Error('EncodingError')); }
+    });
     vi.stubGlobal('fetch', vi.fn(async () => new Response(wavBytes(), { headers: { 'content-type': 'audio/wav' } })));
     vi.spyOn(HTMLCanvasElement.prototype, 'getBoundingClientRect').mockReturnValue(
       { left: 0, top: 0, right: 1000, bottom: 150, width: 1000, height: 150, x: 0, y: 0, toJSON: () => ({}) } as DOMRect);
