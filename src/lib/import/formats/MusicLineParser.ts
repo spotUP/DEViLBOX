@@ -244,6 +244,7 @@ export function parseMusicLineFile(data: Uint8Array): TrackerSong | null {
   let speed = 6;
   let groove = 0;
   let numChannels = 4;
+  let playMode = 0;
   const channelTrackTables: number[][] = [];  // [chIdx][posIdx] = partIdx
   const channelSpeeds: number[] = [];          // ticks per row per channel (all same for now)
   const channelGrooves: number[] = [];         // groove speed per channel
@@ -329,7 +330,7 @@ export function parseMusicLineFile(data: Uint8Array): TrackerSong | null {
       speed = data[t++];
       groove = data[t++];
       /* volume = */ v.getUint16(t); t += 2;  // master volume 0-64
-      t++;                                          // skip playMode (0=4ch, 1=8ch)
+      playMode = data[t++];                         // 0=4ch, 1=8ch
       numChannels = data[t++];
 
       if (numChannels === 0 || numChannels > 8) numChannels = 4; // safety
@@ -461,6 +462,14 @@ export function parseMusicLineFile(data: Uint8Array): TrackerSong | null {
   }
 
   // ── Build TrackerSong ─────────────────────────────────────────────────────
+
+  // Show only the channels the engine plays: 4-channel play mode ignores header channels 5-8
+  // (module.cpp InitTune). Hidden track tables stay in musiclineFileData; the exporter
+  // writes them back from there byte for byte.
+  numChannels = musicLinePlayedChannels(playMode, numChannels);
+  channelTrackTables.length = Math.min(channelTrackTables.length, numChannels);
+  channelSpeeds.length = Math.min(channelSpeeds.length, numChannels);
+  channelGrooves.length = Math.min(channelGrooves.length, numChannels);
 
   // Build a sorted partNumber→patternIndex map — ONLY for parts that have actual data.
   // Parts referenced in chnl_Data but missing from PART chunks ("phantom" parts) are
@@ -625,6 +634,11 @@ export function parseMusicLineFile(data: Uint8Array): TrackerSong | null {
   song.musiclineFileData = data.slice(0);
   song.musiclineChunks = chunks;
   return song;
+}
+
+/** Channels the MusicLine engine plays: play mode 0 caps the header count at 4 (module.cpp InitTune). */
+export function musicLinePlayedChannels(playMode: number, headerChannels: number): number {
+  return playMode === 0 ? Math.min(headerChannels, 4) : headerChannels;
 }
 
 // ── TUNE channel data parsing ──────────────────────────────────────────────

@@ -114,6 +114,28 @@ describe.each(FILES)('MusicLine export %s', (path) => {
   });
 });
 
+describe('MusicLine channels the play mode never plays', () => {
+  const raw = new Uint8Array(readFileSync(FILES[0]));
+  const tuneOf = (b: Uint8Array) => Buffer.from(b).indexOf('TUNE') + 8;
+  const chnl = (b: Uint8Array) => {
+    const t = tuneOf(b), v = new DataView(b.buffer, b.byteOffset), n = b[t + 39];
+    const out: number[][] = [];
+    let p = t + 40 + n * 4;
+    for (let c = 0; c < n; c++) { const len = v.getUint32(t + 40 + c * 4); out.push(Array.from(b.subarray(p, p + len))); p += len; }
+    return { playMode: b[t + 38], n, out };
+  };
+
+  it('whole-file rebuild keeps play mode, header count and hidden channel bytes', () => {
+    const song = parseMusicLineFile(raw.slice(0))!;
+    expect(song.numChannels).toBe(4);
+    song.instruments.pop(); // instrument count change forces the rebuild path
+    const src = chnl(raw), out = chnl(exportMusicLineFile(song));
+    expect(src.out.slice(4).some((d) => d.length > 0)).toBe(true); // channels 5-8 carry data
+    expect([out.playMode, out.n]).toEqual([src.playMode, src.n]);
+    expect(out.out.slice(4)).toEqual(src.out.slice(4));
+  });
+});
+
 function getVol(x: { metadata?: { modPlayback?: { defaultVolume?: number } } }): number | undefined {
   return x.metadata?.modPlayback?.defaultVolume;
 }

@@ -5,6 +5,8 @@
  * counts in the Import dialog. All fields are -1 when unknown/unsupported.
  */
 
+import { musicLinePlayedChannels } from './formats/MusicLineParser';
+
 export interface NativeFormatMeta {
   channels: number;    // -1 = unknown
   patterns: number;    // -1 = unknown
@@ -353,7 +355,7 @@ function musicLineMeta(buf: Uint8Array): NativeFormatMeta {
       // numChannels is at byte 39 within the TUNE data
       if (data + 40 <= buf.length) {
         const ch = buf[data + 39];
-        channels = ch >= 1 && ch <= 8 ? ch : -1;
+        channels = ch >= 1 && ch <= 8 ? musicLinePlayedChannels(buf[data + 38], ch) : -1;
       }
       if (size === 0 || data + size > buf.length) break;
       pos = data + size;

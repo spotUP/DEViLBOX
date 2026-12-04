@@ -404,13 +404,11 @@ function tuneEdits(song: TrackerSong, pristine: TrackerSong, src: Uint8Array): S
   if (Math.round(song.initialBPM) !== pristine.initialBPM) { hv.setUint16(32, Math.max(32, Math.min(255, Math.round(song.initialBPM)))); changed = true; }
   if (song.initialSpeed !== pristine.initialSpeed) { head[34] = Math.max(1, Math.min(255, song.initialSpeed)); changed = true; }
   const n = head[39];
-  const sv = new DataView(src.buffer, src.byteOffset);
   const chData: Uint8Array[] = [];
-  let p = start + 40 + n * 4;
+  const source = sourceChnlData(src, start);
   for (let c = 0; c < n; c++) {
-    const len = sv.getUint32(start + 40 + c * 4);
-    const old = src.subarray(p, p + len);
-    p += len;
+    const old = source[c];
+    const len = old.length;
     const was = pristine.channelTrackTables?.[c] ?? [];
     let now = song.channelTrackTables?.[c] ?? was;
     // channel 0 order may only have been edited through the global order list
@@ -433,6 +431,20 @@ function tuneEdits(song: TrackerSong, pristine: TrackerSong, src: Uint8Array): S
   let q = 40 + n * 4;
   chData.forEach((d, c) => { bv.setUint32(40 + c * 4, d.length); bytes.set(d, q); q += d.length; });
   return [{ addr: start, size, bytes }];
+}
+
+/** Raw chnl_Data bytes of every channel the TUNE header declares, shown or not. */
+function sourceChnlData(src: Uint8Array, tuneStart: number): Uint8Array[] {
+  const n = src[tuneStart + 39];
+  const sv = new DataView(src.buffer, src.byteOffset);
+  const out: Uint8Array[] = [];
+  let p = tuneStart + 40 + n * 4;
+  for (let c = 0; c < n; c++) {
+    const len = sv.getUint32(tuneStart + 40 + c * 4);
+    out.push(src.subarray(p, p + len));
+    p += len;
+  }
+  return out;
 }
 
 function sameSeq(a: readonly number[], b: readonly number[]): boolean {
@@ -569,7 +581,7 @@ export function exportMusicLineFile(song: TrackerSong): Uint8Array {
   const patched = patchLoadedSource(song);
   if (patched) return patched;
   const w = new ByteWriter();
-  const numChannels = Math.max(1, Math.min(8, song.numChannels));
+  let numChannels = Math.max(1, Math.min(8, song.numChannels));
 
   // ── File magic: "MLEDMODL" + extraHeaderSize(0) ──
   w.writeChunkId('MLED');
@@ -601,6 +613,18 @@ export function exportMusicLineFile(song: TrackerSong): Uint8Array {
   // Build chnl_Data bytes for each channel
   const channelData = channelPartSeqs.map(seq => buildChnlData(seq));
 
+  // A loaded song hides header channels its play mode never plays (MusicLineParser):
+  // keep the source play mode, header count and those channels' bytes.
+  const srcFile = song.musiclineFileData;
+  const tuneStart = song.musiclineChunks?.tuneEnd ? song.musiclineChunks.tuneStart : -1;
+  let playMode = numChannels > 4 ? 1 : 0; // 0=4ch, 1=8ch
+  if (srcFile && tuneStart >= 0) {
+    playMode = srcFile[tuneStart + 38];
+    const hidden = sourceChnlData(srcFile, tuneStart);
+    hidden.forEach((bytes, ch) => { if (ch >= numChannels) channelData[ch] = bytes; });
+    numChannels = Math.max(numChannels, hidden.length);
+  }
+
   // ── TUNE chunk ──
   // chunkSize = 40 (fixed header only, as per tune_LOADSIZE).
   // Channel size table + chnl_Data are written sequentially AFTER but OUTSIDE chunkSize.
@@ -608,7 +632,6 @@ export function exportMusicLineFile(song: TrackerSong): Uint8Array {
   const bpm = Math.max(32, Math.min(255, Math.round(song.initialBPM)));
   const speed = Math.max(1, Math.min(255, song.initialSpeed));
   const groove = song.channelGrooves?.[0] ?? 0;
-  const playMode = numChannels > 4 ? 1 : 0; // 0=4ch, 1=8ch
 
   w.writeChunkId('TUNE');
   w.writeU32BE(40); // chunkSize = tune_LOADSIZE = 40 (fixed header only)

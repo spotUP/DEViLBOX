@@ -88,10 +88,15 @@ describe("channelTrackTables structure", () => {
     console.log("drax.ml channelSpeeds:", song.channelSpeeds);
   });
 
-  it("harmonic disorder.ml: channelTrackTables has 8 channels (numChannels byte of the TUNE chunk)", () => {
-    const song = parseMusicLineFile(loadBytes(FILE2))!;
+  it("harmonic disorder.ml: header declares 8 channels, 4-channel play mode shows the 4 the engine plays", () => {
+    const bytes = loadBytes(FILE2);
+    const tune = Buffer.from(bytes).indexOf("TUNE") + 8;
+    expect([bytes[tune + 38], bytes[tune + 39]]).toEqual([0, 8]); // playMode 0, header channels 8
+    const song = parseMusicLineFile(bytes)!;
+    expect(song.numChannels).toBe(4);
+    expect(song.channelSpeeds!.length).toBe(4);
     expect(song.channelTrackTables).toBeDefined();
-    expect(song.channelTrackTables!.length).toBe(8);
+    expect(song.channelTrackTables!.length).toBe(4);
     // Each channel should have at least one position
     for (const table of song.channelTrackTables!) {
       expect(table.length).toBeGreaterThan(0);
