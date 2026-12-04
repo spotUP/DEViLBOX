@@ -48,6 +48,7 @@ import { CustomSelect } from '@components/common/CustomSelect';
 
 const PAL_C3_RATE = 8287;
 const BRAND_COLOR = '#7070ff';
+const FX_PANEL_CLASS = 'bg-dark-bg border-r border-b border-dark-border';
 
 const LOOP_SIZE_DEFS: Record<number, { samples: number; approxNote: string }> = {
   1: { samples: 16,  approxNote: 'C-4' },
@@ -297,15 +298,11 @@ function CycleSelect({ value, options, label, color, onChange }: {
         value={String(value)}
         onChange={(v) => onChange(Number(v))}
         options={options.map((opt) => ({ value: String(opt.value), label: opt.label }))}
+        className="h-6 px-2 whitespace-nowrap bg-dark-bgTertiary text-[10px] font-mono rounded-[3px] cursor-pointer"
         style={{
-          background: '#0e0e1c',
           border: `1px solid ${color}40`,
-          borderRadius: 3,
           color: color,
-          fontSize: 10,
-          fontFamily: 'monospace',
           padding: '3px 4px',
-          cursor: 'pointer',
         }}
       />
     </div>
@@ -475,18 +472,12 @@ export const MusicLineControls: React.FC<MusicLineControlsProps> = ({ instrument
             onClick={handler}
             title={tip}
             disabled={!fields || (label === 'Swap' && !instCopyBuffer)}
-            style={{
-              padding: '4px 10px',
-              background: '#12121e',
-              border: '1px solid #2a2a4a',
-              borderRadius: 3,
-              color: (!fields || (label === 'Swap' && !instCopyBuffer)) ? '#2a2a4a' : '#7a7a9a',
-              fontSize: 10,
-              fontFamily: 'monospace',
-              letterSpacing: 0.5,
-              cursor: (!fields || (label === 'Swap' && !instCopyBuffer)) ? 'default' : 'pointer',
-              opacity: (!fields || (label === 'Swap' && !instCopyBuffer)) ? 0.4 : 1,
-            }}
+            className={`bg-dark-bgSecondary border border-dark-border rounded-[3px] text-[10px] font-mono ${
+              (!fields || (label === 'Swap' && !instCopyBuffer))
+                ? 'text-text-muted cursor-default opacity-40'
+                : 'text-text-secondary cursor-pointer opacity-100'
+            }`}
+            style={{ padding: '4px 10px', letterSpacing: 0.5 }}
           >
             {label}
           </button>
@@ -534,33 +525,30 @@ function InfoSection({ waveformType, volume, loopDef, freq }: {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
       <div>
-        <div style={{ fontSize: 10, letterSpacing: 2, color: '#4a4a6a', textTransform: 'uppercase', marginBottom: 10 }}>
+        <div className="text-[10px] text-text-muted uppercase" style={{ letterSpacing: 2, marginBottom: 10 }}>
           Waveform Loop
         </div>
-        <div style={{
+        <div className="bg-dark-bgSecondary border border-dark-border rounded-md" style={{
           display: 'flex', alignItems: 'center', gap: 12, padding: '12px 16px',
-          background: '#0e0e18', border: '1px solid #2a2a4a', borderRadius: 6,
         }}>
-          <div style={{
-            padding: '6px 14px', background: '#1a1a30', border: '1px solid #6060ff',
-            borderRadius: 4, fontSize: 18, fontWeight: 'bold', color: '#a0a0ff', letterSpacing: 1,
+          <div className="bg-dark-bgTertiary border border-accent-primary rounded text-accent-primary text-lg font-bold" style={{
+            padding: '6px 14px', letterSpacing: 1,
           }}>
             {loopDef.samples}
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-            <span style={{ fontSize: 12, color: '#7a7a9a' }}>
+            <span className="text-xs text-text-secondary">
               {loopDef.samples}-sample single-cycle waveform
             </span>
-            <span style={{ fontSize: 10, color: '#4a4a6a' }}>
+            <span className="text-[10px] text-text-muted">
               Loop type {waveformType} -- {freq} Hz fundamental at {loopDef.approxNote}
             </span>
           </div>
         </div>
       </div>
 
-      <div style={{
+      <div className="bg-dark-bgSecondary border border-dark-border rounded-md" style={{
         display: 'flex', gap: 24, padding: '10px 14px',
-        background: '#0e0e18', border: '1px solid #1e1e2e', borderRadius: 6,
       }}>
         <InfoItem label="Volume" value={`${volume} / 64`} />
         <InfoItem label="Sample rate" value={`${PAL_C3_RATE} Hz`} />
@@ -568,7 +556,7 @@ function InfoSection({ waveformType, volume, loopDef, freq }: {
         <InfoItem label="Base note" value={loopDef.approxNote} />
       </div>
 
-      <div style={{ fontSize: 9, color: '#3a3a5a', lineHeight: 1.6, letterSpacing: 0.5 }}>
+      <div className="text-[9px] text-text-muted" style={{ lineHeight: 1.6, letterSpacing: 0.5 }}>
         Waveform shape is stored as PCM in the song file and cannot be edited here.
         The loop type determines the playback pitch at a given note trigger.
       </div>
@@ -579,8 +567,8 @@ function InfoSection({ waveformType, volume, loopDef, freq }: {
 function InfoItem({ label, value }: { label: string; value: string }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: 2 }}>
-      <span style={{ fontSize: 9, letterSpacing: 1.5, textTransform: 'uppercase', color: '#4a4a6a' }}>{label}</span>
-      <span style={{ fontSize: 12, color: '#7a7a9a', fontFamily: 'monospace' }}>{value}</span>
+      <span className="text-[9px] uppercase text-text-muted" style={{ letterSpacing: 1.5 }}>{label}</span>
+      <span className="text-xs text-text-secondary font-mono">{value}</span>
     </div>
   );
 }
@@ -603,15 +591,14 @@ function EffectsSection({
   expandedModules, toggleExpanded, colors,
 }: EffectsSectionProps) {
   if (loading || !fields) {
-    return <div style={{ color: '#4a4a6a', fontSize: 11, padding: 12 }}>Loading instrument data...</div>;
+    return <div className="text-text-muted text-[11px]" style={{ padding: 12 }}>Loading instrument data...</div>;
   }
 
   return (
     <div style={{ flex: 1, minHeight: 0, overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: 6 }}>
       {/* Global params */}
-      <div style={{
+      <div className="bg-dark-bgSecondary border border-dark-border rounded" style={{
         display: 'flex', gap: 16, padding: '8px 12px',
-        background: '#0c0c16', border: '1px solid #1e1e2e', borderRadius: 4,
         alignItems: 'center', flexShrink: 0,
       }}>
         <Knob value={fields.volume ?? 64} min={0} max={64} label="Volume" size="sm"
@@ -675,12 +662,11 @@ function FxModuleHeader({ mod, enabled, expanded, onToggleEnabled, onToggleExpan
 }) {
   return (
     <div
+      className={`rounded ${enabled ? 'bg-dark-bgSecondary' : 'bg-dark-bg'} ${enabled ? '' : 'border border-dark-border'}`}
       style={{
         display: 'flex', alignItems: 'center', gap: 8,
         padding: '5px 10px',
-        background: enabled ? '#0e0e1c' : '#08080e',
-        border: `1px solid ${enabled ? mod.color + '40' : '#1a1a2a'}`,
-        borderRadius: 4,
+        ...(enabled ? { border: `1px solid ${mod.color}40` } : {}),
         cursor: simple ? 'default' : 'pointer',
         opacity: enabled ? 1 : 0.5,
         transition: 'all 0.15s ease',
@@ -700,26 +686,22 @@ function FxModuleHeader({ mod, enabled, expanded, onToggleEnabled, onToggleExpan
 
       {/* Expand arrow (not for simple) */}
       {!simple && (
-        <span style={{ fontSize: 10, color: '#4a4a6a', width: 12, textAlign: 'center', userSelect: 'none' }}>
+        <span className="text-[10px] text-text-muted select-none" style={{ width: 12, textAlign: 'center' }}>
           {expanded ? 'v' : '>'}
         </span>
       )}
 
       {/* Module name */}
-      <span style={{
-        fontSize: 11, fontFamily: 'monospace', letterSpacing: 1,
-        color: enabled ? mod.color : '#4a4a6a',
-        textTransform: 'uppercase', fontWeight: 'bold',
+      <span className={`text-[11px] font-mono uppercase font-bold ${enabled ? '' : 'text-text-muted'}`} style={{
+        letterSpacing: 1,
+        ...(enabled ? { color: mod.color } : {}),
         flex: 1,
       }}>
         {mod.name}
       </span>
 
       {/* Status indicator */}
-      <span style={{
-        fontSize: 9, color: enabled ? '#60e060' : '#4a4a6a',
-        fontFamily: 'monospace',
-      }}>
+      <span className={`text-[9px] font-mono ${enabled ? 'text-accent-success' : 'text-text-muted'}`}>
         {enabled ? 'ON' : 'OFF'}
       </span>
     </div>
@@ -736,8 +718,7 @@ function FxModuleParams({ fxIndex, fields, writeField }: {
   const knobColor = FX_MODULES[fxIndex].color;
   const panelStyle: React.CSSProperties = {
     display: 'flex', flexWrap: 'wrap', gap: 8, padding: '10px 12px',
-    background: '#0a0a14', borderLeft: `2px solid ${knobColor}30`,
-    borderRight: '1px solid #1a1a2a', borderBottom: '1px solid #1a1a2a',
+    borderLeft: `2px solid ${knobColor}30`,
     borderRadius: '0 0 4px 4px', marginTop: -1,
   };
 
@@ -771,7 +752,7 @@ function ADSRParams({ fields, writeField, color, style }: {
   ];
 
   return (
-    <div style={style}>
+    <div className={FX_PANEL_CLASS} style={style}>
       {stages.map((stage) => (
         <div key={stage.prefix} style={{ display: 'flex', flexDirection: 'column', gap: 4, marginRight: 12 }}>
           <span style={{ fontSize: 9, color: color + 'aa', letterSpacing: 1, textTransform: 'uppercase', fontFamily: 'monospace' }}>
@@ -801,7 +782,7 @@ function VibratoParams({ fields, writeField, color, style, prefix }: {
   color: string; style: React.CSSProperties; prefix: 'vib' | 'trem';
 }) {
   return (
-    <div style={style}>
+    <div className={FX_PANEL_CLASS} style={style}>
       <CycleSelect value={fields[`${prefix}WaveNum`] ?? 0} options={WAVE_TYPE_OPTIONS}
         label="Wave Type" color={color}
         onChange={(v) => writeField(`${prefix}WaveNum`, v)} />
@@ -833,7 +814,7 @@ function ArpeggioParams({ fields, writeField, color, style }: {
   fields: InstFields; writeField: (n: string, v: number) => void; color: string; style: React.CSSProperties;
 }) {
   return (
-    <div style={style}>
+    <div className={FX_PANEL_CLASS} style={style}>
       <Knob value={fields.arpTable ?? 0} min={0} max={65535}
         label="Table" size="sm" color={color}
         onChange={(v) => writeField('arpTable', Math.round(v))} />
@@ -853,7 +834,7 @@ function LoopParams({ fields, writeField, color, style }: {
   fields: InstFields; writeField: (n: string, v: number) => void; color: string; style: React.CSSProperties;
 }) {
   return (
-    <div style={style}>
+    <div className={FX_PANEL_CLASS} style={style}>
       <Knob value={fields.lpStart ?? 0} min={0} max={65535}
         label="Start" size="sm" color={color}
         onChange={(v) => writeField('lpStart', Math.round(v))} />
@@ -888,7 +869,7 @@ function TransformParams({ fields, writeField, color, style }: {
   fields: InstFields; writeField: (n: string, v: number) => void; color: string; style: React.CSSProperties;
 }) {
   return (
-    <div style={style}>
+    <div className={FX_PANEL_CLASS} style={style}>
       {/* 5 waveform number slots */}
       <div style={{ display: 'flex', gap: 6, marginBottom: 4 }}>
         {[0, 1, 2, 3, 4].map((i) => (
@@ -929,7 +910,7 @@ function PhaseFxParams({ fields, writeField, color, style }: {
   color: string; style: React.CSSProperties;
 }) {
   return (
-    <div style={style}>
+    <div className={FX_PANEL_CLASS} style={style}>
       <CycleSelect value={fields.phsType ?? 0} options={PHASE_TYPE_OPTIONS}
         label="Phase Type" color={color}
         onChange={(v) => writeField('phsType', v)} />
@@ -962,7 +943,7 @@ function FilterFxParams({ fields, writeField, color, style }: {
   color: string; style: React.CSSProperties;
 }) {
   return (
-    <div style={style}>
+    <div className={FX_PANEL_CLASS} style={style}>
       <CycleSelect value={fields.filType ?? 0} options={FILTER_TYPE_OPTIONS}
         label="Filter Type" color={color}
         onChange={(v) => writeField('filType', v)} />
@@ -998,7 +979,7 @@ function CommonFxParams({ fields, writeField, color, style, prefix, extraFields 
   extraFields: Array<{ name: string; label: string; max: number }>;
 }) {
   return (
-    <div style={style}>
+    <div className={FX_PANEL_CLASS} style={style}>
       {extraFields.map((ef) => (
         <Knob key={ef.name} value={fields[ef.name] ?? 0} min={0} max={ef.max}
           label={ef.label} size="sm" color={color}

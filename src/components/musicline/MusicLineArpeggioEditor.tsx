@@ -748,18 +748,16 @@ export const MusicLineArpeggioEditor: React.FC<MusicLineArpeggioEditorProps> = (
     >
       {/* ── Header: table selector + octave + edit mode ── */}
       <div
+        className="bg-dark-bgSecondary border border-dark-border rounded"
         style={{
           display: 'flex',
           alignItems: 'center',
           gap: 10,
           padding: '5px 8px',
-          background: '#0e0e18',
-          border: '1px solid #1e1e2e',
-          borderRadius: 4,
           flexWrap: 'wrap',
         }}
       >
-        <label style={{ color: '#7a7a9a', fontSize: 10 }}>
+        <label className="text-text-secondary text-[10px]">
           Table:
           <CustomSelect
             value={String(selectedTable)}
@@ -767,31 +765,25 @@ export const MusicLineArpeggioEditor: React.FC<MusicLineArpeggioEditorProps> = (
             options={Array.from({ length: numArps }, (_, i) => ({ value: String(i), label: String(i) }))}
           />
         </label>
-        <span style={{ color: '#7a7a9a', fontSize: 10 }}>
-          Oct: <span style={{ color: '#60e060' }}>{octave + 1}</span>
-          <span style={{ color: '#3a3a5a', marginLeft: 2 }}>(F1-F5)</span>
+        <span className="text-text-secondary text-[10px]">
+          Oct: <span className="text-accent-success">{octave + 1}</span>
+          <span className="text-text-muted" style={{ marginLeft: 2 }}>(F1-F5)</span>
         </span>
         <span
           onClick={() => setEditMode((m) => (m === 0 ? 1 : 0))}
-          style={{
-            color: editMode === 0 ? '#60a0e0' : '#e0c040',
-            fontSize: 10,
-            cursor: 'pointer',
-            userSelect: 'none',
-            padding: '1px 4px',
-            background: '#14141e',
-            border: '1px solid #2a2a3e',
-            borderRadius: 3,
-          }}
+          className={`text-[10px] cursor-pointer select-none bg-dark-bgTertiary border border-dark-borderLight rounded-[3px] ${
+            editMode === 0 ? 'text-accent-secondary' : 'text-accent-warning'
+          }`}
+          style={{ padding: '1px 4px' }}
         >
           {editMode === 0 ? 'Vert' : 'Horiz'}
-          <span style={{ color: '#3a3a5a', marginLeft: 2 }}>(F6)</span>
+          <span className="text-text-muted" style={{ marginLeft: 2 }}>(F6)</span>
         </span>
-        <span style={{ color: '#7a7a9a', fontSize: 10 }}>
-          Rows: <span style={{ color: '#a0a0ff' }}>{tableLength}</span>
+        <span className="text-text-secondary text-[10px]">
+          Rows: <span className="text-accent-primary">{tableLength}</span>
         </span>
         {markRange && (
-          <span style={{ color: '#60a0e0', fontSize: 10 }}>
+          <span className="text-accent-secondary text-[10px]">
             Mark: {markRange[0].toString(16).toUpperCase().padStart(2, '0')}-{markRange[1].toString(16).toUpperCase().padStart(2, '0')}
             ({markRange[1] - markRange[0] + 1} rows)
           </span>
@@ -800,18 +792,17 @@ export const MusicLineArpeggioEditor: React.FC<MusicLineArpeggioEditorProps> = (
 
       {/* ── Sub-effect legend ── */}
       <div
+        className="text-[9px] text-text-muted"
         style={{
           display: 'flex',
           gap: 8,
           padding: '2px 8px',
-          fontSize: 9,
-          color: '#5a5a7a',
           flexWrap: 'wrap',
         }}
       >
         {Object.entries(SUB_FX_NAMES).map(([k, v]) => (
           <span key={k}>
-            <span style={{ color: '#60a0e0' }}>{parseInt(k).toString(16).toUpperCase()}</span>
+            <span className="text-accent-secondary">{parseInt(k).toString(16).toUpperCase()}</span>
             ={v}
           </span>
         ))}
@@ -819,16 +810,16 @@ export const MusicLineArpeggioEditor: React.FC<MusicLineArpeggioEditorProps> = (
 
       {/* ── Column headers ── */}
       <div
+        className="border-b border-dark-borderLight"
         style={{
           display: 'flex',
-          borderBottom: '1px solid #2a2a3e',
           padding: '2px 0',
           userSelect: 'none',
           position: 'relative',
           height: 14,
         }}
       >
-        <div style={{ width: ROW_NUM_WIDTH, textAlign: 'right', paddingRight: 4, color: '#4a4a6a', fontSize: 9 }}>
+        <div className="text-text-muted text-[9px]" style={{ width: ROW_NUM_WIDTH, textAlign: 'right', paddingRight: 4 }}>
           #
         </div>
         <div style={{ position: 'absolute', left: getColLeft(0), color: '#60e060', fontSize: 9, opacity: 0.7 }}>
@@ -875,26 +866,27 @@ export const MusicLineArpeggioEditor: React.FC<MusicLineArpeggioEditorProps> = (
                   const col = getCursorColFromX(x);
                   handleCellClick(rowIdx, col, e.shiftKey);
                 }}
+                className={`border-b border-dark-border cursor-pointer ${
+                  isMarked
+                    ? 'bg-accent-secondary/10'
+                    : isSelectedRow ? 'bg-dark-bgActive' : rowIdx % 4 === 0 ? 'bg-dark-bgSecondary' : ''
+                }`}
                 style={{
                   display: 'flex',
                   position: 'relative',
                   height: ROW_HEIGHT,
                   alignItems: 'center',
-                  background: isMarked
-                    ? '#1a2a3e'
-                    : isSelectedRow ? '#1a1a2e' : rowIdx % 4 === 0 ? '#0c0c16' : 'transparent',
-                  borderBottom: '1px solid #12121e',
-                  cursor: 'pointer',
                 }}
               >
                 {/* Row number */}
                 <div
+                  className={`text-[10px] ${
+                    isMarked ? 'text-accent-secondary' : rowIdx % 4 === 0 ? 'text-text-secondary' : 'text-text-muted'
+                  }`}
                   style={{
                     width: ROW_NUM_WIDTH,
                     textAlign: 'right',
                     paddingRight: 4,
-                    color: isMarked ? '#60a0e0' : rowIdx % 4 === 0 ? '#5a5a8a' : '#3a3a5a',
-                    fontSize: 10,
                     flexShrink: 0,
                   }}
                 >
@@ -917,13 +909,13 @@ export const MusicLineArpeggioEditor: React.FC<MusicLineArpeggioEditorProps> = (
                     <div
                       key={colIdx}
                       title={tooltip}
+                      className={`${isEmpty ? 'text-text-muted/40' : ''} ${isSelected ? 'bg-dark-bgHover' : ''}`}
                       style={{
                         position: 'absolute',
                         left: getColLeft(colIdx),
                         width: COL_WIDTHS[colIdx],
                         textAlign: 'center',
-                        color: isEmpty ? '#2a2a3e' : COL_COLORS[colIdx],
-                        background: isSelected ? '#2a2a4e' : 'transparent',
+                        ...(isEmpty ? {} : { color: COL_COLORS[colIdx] }),
                         borderRadius: isSelected ? 2 : 0,
                         outline: isSelected ? `1px solid ${COL_COLORS[colIdx]}44` : 'none',
                         lineHeight: `${ROW_HEIGHT}px`,
@@ -941,10 +933,10 @@ export const MusicLineArpeggioEditor: React.FC<MusicLineArpeggioEditorProps> = (
       </div>
 
       {/* ── Help bar ── */}
-      <div style={{ padding: '2px 8px', fontSize: 9, color: '#3a3a5a' }}>
+      <div className="text-[9px] text-text-muted" style={{ padding: '2px 8px' }}>
         Note: QWERTY | 1=END `=RST | Hex: 0-9 A-F | Del=Clear | BkSp=Del Row | Enter=Ins Row | F1-F5=Oct | F6=Mode
       </div>
-      <div style={{ padding: '0px 8px 2px', fontSize: 9, color: '#3a3a5a' }}>
+      <div className="text-[9px] text-text-muted" style={{ padding: '0px 8px 2px' }}>
         Block: Shift+Arrow/Click=Mark | Ctrl+C=Copy | Ctrl+X=Cut | Ctrl+V=Paste | Ctrl+A=All | Esc=Deselect
       </div>
     </div>
