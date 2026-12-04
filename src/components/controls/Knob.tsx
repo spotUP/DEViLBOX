@@ -577,7 +577,9 @@ export const Knob: React.FC<KnobProps> = React.memo(({
     <div
       className="knob-container"
       style={{
-        width: knobSize + 20,
+        // The box holds its own label: a fixed width let long labels ("Fill Frequency") spill onto the neighbour knob.
+        width: 'max-content',
+        minWidth: knobSize + 20,
         opacity: disabled ? 0.4 : 1,
         pointerEvents: disabled ? 'none' : 'auto',
         touchAction: 'none', // CRITICAL: Prevents scroll on mobile

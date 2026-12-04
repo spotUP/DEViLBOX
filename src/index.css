@@ -801,6 +801,8 @@
     min-width: 50px;
     text-align: center;
     white-space: nowrap; /* keep value + unit on a single line app-wide */
+    contain: inline-size; /* a changing value never resizes the knob box (the label sizes it) */
+    align-self: stretch; /* ...and still spans the full box to centre in */
   }
 
   /* TB303 Knob Panel - Compact layout */
