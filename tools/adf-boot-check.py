@@ -254,6 +254,7 @@ def main():
     ap.add_argument("--ref", help="UADE.wasm reference WAV (single ADF)")
     ap.add_argument("--only", help="ADF base name (with or without .adf)")
     ap.add_argument("--failed", action="store_true", help="re-run only rows that are not PASS")
+    ap.add_argument("--manifest", default=MANIFEST, help="manifest.json to read targets from (e.g. a scratch rebuild copy)")
     ap.add_argument("--cfg-extra", default="", help="extra uae config lines, ';'-separated, appended last (e.g. cycle_exact=false)")
     ap.add_argument("--dump", help="addr:len[,addr:len] chip/fast RAM to save (hex ok) at PLAY+--dump-at s, emulator paused; files kept next to the WAV")
     ap.add_argument("--dump-at", type=float, default=2.0)
@@ -261,7 +262,7 @@ def main():
     ap.add_argument("--capture", type=float, default=8.0, help="seconds to keep recording after the PLAY crumb (e.g. song length + 15 for a loop check)")
     a = ap.parse_args()
     res = json.load(open(RESULTS)) if os.path.exists(RESULTS) else {}
-    man = {t["adf"]: t["target"] for t in json.load(open(MANIFEST))["templates"].values()}
+    man = {t["adf"]: t["target"] for t in json.load(open(a.manifest))["templates"].values()}
     for adf in a.adf:
         name = os.path.basename(adf)
         if os.path.basename(os.path.dirname(os.path.abspath(adf))).lower().endswith(".adf"):
