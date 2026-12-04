@@ -84,6 +84,7 @@ import {
   buildDrumKitFromSlices,
 } from './instrument/sampleOperations';
 import { buildFurnaceDrumKit } from './instrument/furnaceDrumKit';
+import { freeSampleSlots, sampleSlotLimit, sampleSlotRefusal } from '@engine/libopenmpt/sampleSlots';
 import {
   createEffectFromConfig,
   removeEffectFromList,
@@ -2323,7 +2324,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
     createSlicedInstruments: async (sourceId, slices, namePrefix = 'Slice', reverse = false) => {
       const sourceInstrument = get().instruments.find((inst) => inst.id === sourceId);
       const existingIds = get().instruments.map((i) => i.id);
-      const newInstrumentIds: number[] = [];
+      let newInstrumentIds: number[] = [];
       for (let i = 0; i < slices.length; i++) {
         newInstrumentIds.push(findNextId([...existingIds, ...newInstrumentIds]));
       }
@@ -2352,7 +2353,20 @@ export const useInstrumentStore = create<InstrumentStore>()(
 
       if (!sourceInstrument?.sample?.url && !sourceInstrument?.sample?.audioBuffer?.byteLength) {
         console.error('[InstrumentStore] Source instrument has no sample');
+        notify.error('The source instrument has no sample to slice');
         return [];
+      }
+
+      // A song with a sample slot limit (a loaded MOD/S3M...) takes slices only in its empty slots,
+      // all or none: a slot past the limit is silent in the song and lost on save.
+      const slotLimit = await sampleSlotLimit();
+      if (slotLimit !== null) {
+        const free = freeSampleSlots(get().instruments, slotLimit);
+        if (free.length < slices.length) {
+          notify.warning(sampleSlotRefusal(slotLimit, free.length, slices.length));
+          return [];
+        }
+        newInstrumentIds = free.slice(0, slices.length);
       }
 
       try {
@@ -2363,18 +2377,29 @@ export const useInstrumentStore = create<InstrumentStore>()(
           sourceInstrument, slices, newInstrumentIds, audioBuffer, namePrefix, reverse,
         );
 
+        const reused: number[] = [];
         set((state) => {
           for (const inst of newInstruments) {
-            state.instruments.push(inst);
+            const at = state.instruments.findIndex((i) => i.id === inst.id);
+            if (at < 0) {
+              state.instruments.push(inst);
+              continue;
+            }
+            // A reused empty slot keeps its name text (MOD sample names are often messages).
+            const name = state.instruments[at].name;
+            state.instruments[at] = name?.trim() ? { ...inst, name } : inst;
+            reused.push(inst.id);
           }
           if (newInstrumentIds.length > 0) {
             state.currentInstrumentId = newInstrumentIds[0];
           }
         });
+        for (const id of reused) engine.invalidateInstrument(id);
 
         return newInstrumentIds;
       } catch (error) {
         console.error('[InstrumentStore] Failed to create sliced instruments:', error);
+        notify.error('Could not create the slice instruments');
         return [];
       }
     },

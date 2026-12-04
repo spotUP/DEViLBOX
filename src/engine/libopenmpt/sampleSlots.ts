@@ -1,0 +1,63 @@
+/**
+ * Which instrument ids a new Sampler instrument may take in the loaded song.
+ *
+ * A Sampler plays in the pattern only through the OpenMPT module's sample slot
+ * of the same id (OpenMPTEditBridge.writeSamplerSlot). The soundlib refuses a
+ * slot past the format's SamplesMax and every slot of a module with XM/IT
+ * instruments (osl_ensure_sample_slot, openmpt_soundlib_bridge.cpp:610 and
+ * :613), so an instrument at such an id exists in the editor but is silent in
+ * the song and lost on save.
+ */
+import type { InstrumentConfig } from '@typedefs/instrument';
+import { getActiveFormatLimits } from '@/lib/formatCompatibility';
+import { getFormatStoreRefOrNull } from '@/stores/storeAccess';
+import * as OpenMPTEditBridge from './OpenMPTEditBridge';
+
+/**
+ * The highest instrument id a new sample may use in the loaded song, or null
+ * when the song has no slot limit (a native DEViLBOX song). 0 when no slot can
+ * take a new sample (the module keeps its samples inside XM/IT instruments).
+ * The limit of an imported libopenmpt song is its format's instrument limit
+ * (formatCompatibility FORMAT_LIMITS: MOD 31, S3M 99, ...).
+ */
+export async function sampleSlotLimit(): Promise<number | null> {
+  if (OpenMPTEditBridge.isActive()) {
+    try {
+      const { getModuleInfo } = await import('@lib/import/wasm/OpenMPTSoundlib');
+      if ((await getModuleInfo()).numInstruments > 0) return 0;
+    } catch {
+      // No module info: the format limit below still holds.
+    }
+  }
+  const fmt = getFormatStoreRefOrNull()?.getState() as { libopenmptFileData?: ArrayBuffer | null } | undefined;
+  if (!fmt?.libopenmptFileData) return null;
+  return getActiveFormatLimits()?.maxInstruments ?? null;
+}
+
+/**
+ * Whether the slot holds no sample audio: no instrument, or a Sampler/Player
+ * with no PCM bytes and no url (how an imported empty MOD/S3M slot is stored,
+ * OpenMPTConverter.readOpenMPTSampleConfig). Its name is not looked at: MOD
+ * sample names are often messages.
+ */
+export function isEmptySampleSlot(inst: InstrumentConfig | undefined): boolean {
+  if (!inst) return true;
+  if (inst.synthType !== 'Sampler' && inst.synthType !== 'Player') return false;
+  return !((inst.sample?.audioBuffer?.byteLength ?? 0) > 0 || inst.sample?.url);
+}
+
+/** The empty slot ids 1..limit, lowest first. */
+export function freeSampleSlots(instruments: readonly InstrumentConfig[], limit: number): number[] {
+  const byId = new Map(instruments.map((inst) => [inst.id, inst]));
+  const free: number[] = [];
+  for (let id = 1; id <= Math.min(limit, 128); id++) if (isEmptySampleSlot(byId.get(id))) free.push(id);
+  return free;
+}
+
+/** The refusal notice when `needed` new samples do not fit the song's `limit` with `free` empty slots. */
+export function sampleSlotRefusal(limit: number, free: number, needed: number): string {
+  if (limit === 0) {
+    return 'This song keeps its samples inside its instruments, so new sample instruments cannot be added to it. Nothing was created.';
+  }
+  return `Not enough empty sample slots: ${free} free of ${limit}, ${needed} needed. Nothing was created.`;
+}

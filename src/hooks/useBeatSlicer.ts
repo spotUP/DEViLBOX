@@ -297,8 +297,8 @@ export function useBeatSlicer({
     setIsExporting(true);
     try {
       const newIds = await createSlicedInstruments(instrument.id, slices);
+      // An empty result was refused or failed inside the store, which says why (a song out of sample slots warns).
       if (newIds.length > 0) notify.success(`Created ${newIds.length} new instruments`);
-      else notify.error('Failed to create instruments');
     } catch (error) {
       console.error('[BeatSlicer] Export failed:', error);
       notify.error('Export failed');

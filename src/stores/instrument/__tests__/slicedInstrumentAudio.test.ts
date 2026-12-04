@@ -154,3 +154,55 @@ describe('createSlicedInstruments reads the break from its stored bytes', () => 
     useFormatStore.setState({ furnaceSamples: null });
   });
 });
+
+// Bug: a loaded MOD fills ids 1-31 (empty slots included), so slices took ids 32+, which the soundlib
+// refuses (openmpt_soundlib_bridge.cpp:613): silent in the song, lost on save. Owner rule: reuse
+// empty slots within the format limit, else refuse and create nothing.
+describe('createSlicedInstruments respects the song sample slot limit', () => {
+  const FILE_RATE = 11025;
+  const breakWav = bufferToWav({ numberOfChannels: 1, sampleRate: FILE_RATE, length: 11025,
+    getChannelData: () => Float32Array.from({ length: 11025 }, (_, i) => Math.sin(i * 0.05) * 0.8) });
+  const threeSlices: BeatSlice[] = [0, 1, 2].map((k) => ({
+    id: `s${k}`, startFrame: k * 12000, endFrame: k * 12000 + 10000, startTime: k * 0.25, endTime: k * 0.25 + 0.2, confidence: 1,
+  }));
+  const pcmSample = () => ({ audioBuffer: breakWav.slice(0), url: '', baseNote: 'C4', detune: 0, loop: false,
+    loopStart: 0, loopEnd: 0, reverse: false, playbackRate: 1, sampleRate: CTX_RATE });
+  /** A loaded MOD's 31 slots: `filled` hold PCM, the rest are empty Samplers (slot 20 keeps a message name). */
+  function loadMod(filled: number): void {
+    const instruments = Array.from({ length: 31 }, (_, i) => ({
+      id: i + 1, name: i + 1 === 20 ? 'greets to all' : '', type: 'sample', synthType: 'Sampler',
+      sample: i < filled ? pcmSample() : undefined,
+    })) as unknown as InstrumentConfig[];
+    useInstrumentStore.setState({ instruments });
+    useFormatStore.setState({ libopenmptFileData: new ArrayBuffer(16), songFormat: 'MOD' } as never);
+  }
+
+  it('a MOD with empty slots takes slices in them, ids within 31, message names kept', async () => {
+    loadMod(18);
+    const ids = await useInstrumentStore.getState().createSlicedInstruments(1, threeSlices);
+    expect(ids).toEqual([19, 20, 21]);
+    const insts = useInstrumentStore.getState().instruments;
+    expect(insts).toHaveLength(31);
+    for (const id of ids) expect(insts.find((i) => i.id === id)!.sample!.audioBuffer!.byteLength).toBeGreaterThan(0);
+    expect(insts.find((i) => i.id === 20)!.name).toBe('greets to all');
+  });
+
+  it('a MOD with too few empty slots creates nothing and warns with the counts', async () => {
+    const { notify } = await import('@/stores/useNotificationStore');
+    const warn = vi.spyOn(notify, 'warning');
+    loadMod(29);
+    const before = useInstrumentStore.getState().instruments;
+    const ids = await useInstrumentStore.getState().createSlicedInstruments(1, threeSlices);
+    expect(ids).toEqual([]);
+    expect(useInstrumentStore.getState().instruments).toBe(before);
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('2 free of 31, 3 needed'));
+    warn.mockRestore();
+  });
+
+  it('a song without a format limit still appends after the highest id', async () => {
+    loadMod(31);
+    useFormatStore.setState({ libopenmptFileData: null, songFormat: null } as never);
+    const ids = await useInstrumentStore.getState().createSlicedInstruments(1, threeSlices);
+    expect(ids).toEqual([32, 33, 34]);
+  });
+});
