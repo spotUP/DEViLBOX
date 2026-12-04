@@ -60,7 +60,8 @@ import { useSampleEditorState } from '../../hooks/useSampleEditorState';
 import type { DragTarget, SampleExportFormat } from '../../hooks/useSampleEditorState';
 import { SAMPLE_EXPORT_FORMATS } from '../../hooks/useSampleEditorState';
 import { addManualSlice, moveSliceMarker } from '../../lib/audio/BeatSliceAnalyzer';
-import { DEFAULT_BEAT_SLICE_CONFIG } from '../../types/beatSlicer';
+import { commitSliceEdit } from '../../lib/audio/breakPatternToTracker';
+import { DEFAULT_BEAT_SLICE_CONFIG, type BeatSlice } from '../../types/beatSlicer';
 import { UADEEngine } from '../../engine/uade/UADEEngine';
 import { UADELiveParamsBar } from './controls/UADELiveParamsBar';
 import { UADEDebuggerPanel } from './controls/UADEDebuggerPanel';
@@ -253,11 +254,16 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
   );
 
   // ─── State hook ──────────────────────────────────────────────────
+  /** Slice list when a marker drag began; null when no drag runs. */
+  const sliceDragStart = useRef<BeatSlice[] | null>(null);
   const onUpdateSample = useCallback(
     (updates: Partial<SampleConfig>) => {
-      updateInstrument(instrument.id, { sample: { ...(instrument.sample ?? newSampleConfig(sampleUrl)), ...updates } });
+      const sample = { ...(instrument.sample ?? newSampleConfig(sampleUrl)), ...updates };
+      // A slice list edit is one undo step; a marker drag writes live and records once on release.
+      if ('slices' in updates && !onChange && !sliceDragStart.current && commitSliceEdit(instrument.id, { sample })) return;
+      updateInstrument(instrument.id, { sample });
     },
-    [instrument.id, instrument.sample, sampleUrl, updateInstrument],
+    [instrument.id, instrument.sample, sampleUrl, updateInstrument, onChange],
   );
 
   const s = useSampleEditorState({
@@ -906,6 +912,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
       const markerIndex = hitTestSliceMarker(getCanvasNorm(e).x);
       if (markerIndex >= 1) {
         sliceDragIndex.current = markerIndex;
+        sliceDragStart.current = instrument.sample?.slices ?? [];
         setSelectedSliceId(instrument.sample?.slices?.[markerIndex]?.id ?? null);
         return;
       }
@@ -990,6 +997,9 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
 
     const handlePointerUp = () => {
       sliceDragIndex.current = -1;
+      const dragStart = sliceDragStart.current;
+      sliceDragStart.current = null;
+      if (dragStart && slicesRef.current !== dragStart && !onChange) commitSliceEdit(instrument.id, { beforeSlices: dragStart });
       const target = dragTargetRef.current;
       if (target === 'selection' && selectionStart >= 0 && selectionEnd <= selectionStart + 1) {
         clearSelection();
@@ -1011,6 +1021,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
     getCanvasNorm, canvasXToNorm, canvasXToSample,
     loopStart, loopEnd, audioBuffer, selectionStart, selectionEnd,
     updateParam, setSelection, clearSelection, setDragTarget, dragTargetRef, onUpdateSample,
+    onChange, instrument.id,
   ]);
 
   // ─── Canvas hover cursor ─────────────────────────────────────────

@@ -5,7 +5,7 @@
  * go into NEW patterns appended to the order list.
  */
 
-import type { InstrumentConfig } from '../../types/instrument';
+import type { InstrumentConfig, SampleConfig } from '../../types/instrument';
 import type { InstrumentChange } from '../../stores/useHistoryStore';
 import type { BeatSlice } from '../../types/beatSlicer';
 import { useInstrumentStore, useTrackerStore, useCursorStore, useTransportStore } from '../../stores';
@@ -83,7 +83,24 @@ export async function exportSliceInstruments(sourceId: number, slices: BeatSlice
   return made;
 }
 
-type OffsetSegments = ReturnType<typeof sliceOffsetSegments>['segments'];
+/**
+ * A slice list edit (marker add, delete, drag, nudge, detect, clear) as one undo step: writes
+ * `sample` (default: what the store holds) and records the instrument before and after.
+ * `beforeSlices`: the list undo returns to when the store already holds the new one (a marker
+ * drag writes live and records once on release). False when the instrument is not in the store.
+ */
+export function commitSliceEdit(
+  instrumentId: number, { sample, beforeSlices }: { sample?: SampleConfig; beforeSlices?: BeatSlice[] } = {},
+): boolean {
+  const inst = useInstrumentStore.getState().instruments.find((i) => i.id === instrumentId);
+  if (!inst) return false;
+  const before = beforeSlices && inst.sample ? { ...inst, sample: { ...inst.sample, slices: beforeSlices } } : inst;
+  const after = sample ? { ...inst, sample } : inst;
+  useTrackerStore.getState().multiPatternEdit('Edit slice markers', () => {}, [{ id: instrumentId, before, after }]);
+  return true;
+}
+
+type OffsetSegments =ReturnType<typeof sliceOffsetSegments>['segments'];
 
 /** Segment k > 0 as a cut of the break: from its first slice's start to the end of the break. */
 function segmentCuts(segments: OffsetSegments, audioBuffer: AudioBuffer): BeatSlice[] {
