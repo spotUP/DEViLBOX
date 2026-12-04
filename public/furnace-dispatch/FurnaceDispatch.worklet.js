@@ -457,9 +457,12 @@ class FurnaceDispatchProcessor extends AudioWorkletProcessor {
           const ptr = this.wasm.memCompo(chip.handle, data.index || 0);
           if (ptr) {
             const heap = new Uint8Array(this.getHeapBuffer());
-            let end = ptr;
-            while (heap[end] !== 0) end++;
-            compo = JSON.parse(new TextDecoder().decode(heap.subarray(ptr, end)));
+            // No TextDecoder in AudioWorkletGlobalScope: read bytes by hand, then UTF-8 decode.
+            let raw = '';
+            for (let i = ptr; heap[i] !== 0; i++) raw += String.fromCharCode(heap[i]);
+            let text = raw;
+            try { text = decodeURIComponent(escape(raw)); } catch (e) { /* not valid UTF-8: keep bytes as Latin-1 */ }
+            compo = JSON.parse(text);
           }
         }
         this.port.postMessage({ type: 'memCompo', platformType: data.platformType, compo });
