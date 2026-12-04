@@ -10,6 +10,7 @@
  */
 import type { InstrumentConfig } from '@typedefs/instrument';
 import { getActiveFormatLimits } from '@/lib/formatCompatibility';
+import { writesAsModuleSample } from '@/lib/export/moduleSampleInstruments';
 import { getFormatStoreRefOrNull } from '@/stores/storeAccess';
 import * as OpenMPTEditBridge from './OpenMPTEditBridge';
 
@@ -61,7 +62,7 @@ export function takeSampleSlot(instruments: readonly InstrumentConfig[]): number
  */
 export function isEmptySampleSlot(inst: InstrumentConfig | undefined): boolean {
   if (!inst) return true;
-  if (inst.synthType !== 'Sampler' && inst.synthType !== 'Player') return false;
+  if (!writesAsModuleSample(inst)) return false;
   return !((inst.sample?.audioBuffer?.byteLength ?? 0) > 0 || inst.sample?.url);
 }
 

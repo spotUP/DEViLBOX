@@ -285,6 +285,7 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
             });
             downloadBytes(new Uint8Array(await res.data.arrayBuffer()),
               `${(metadata.name || 'song').replace(/[^a-zA-Z0-9._-]/g, '_')}.mod`);
+            res.warnings.forEach((w) => notify.warning(w));
           }
           notify.success(saved ? `Saved & exported ${isCinterSong ? 'Cinter ' : ''}.mod!` : `Exported .mod!`, 2000);
           return;

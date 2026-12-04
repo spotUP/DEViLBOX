@@ -20,6 +20,7 @@ import type { TrackerSong } from '@engine/TrackerReplayer';
 import type { InstrumentConfig, TrackerCell } from '@/types';
 import { cellPeriod } from '@/lib/amiga/periodNotes';
 import { withPatternBreaks } from '@/lib/formats/patternBreakLength';
+import { leftOutInstrumentsWarning } from './moduleSampleInstruments';
 
 export interface ModExportOptions {
   bakeSynths?: boolean;
@@ -89,6 +90,7 @@ export async function exportSongToMOD(
   // ── Samples: extract 8-bit signed PCM + header fields per instrument slot ────
   interface SampleSlot { name: string; pcm: Int8Array; finetune: number; volume: number; loopStart: number; loopLen: number; }
   const slots: SampleSlot[] = [];
+  const leftOut: InstrumentConfig[] = [];
   for (let i = 0; i < MAX_SAMPLES; i++) {
     // Slot i+1 is the instrument with that id - not the i-th in the list.
     const inst = song.instruments.find((x) => x.id === i + 1);
@@ -109,9 +111,8 @@ export async function exportSongToMOD(
       continue;
     }
     const pcm = extractPCM8(inst);
-    if (inst && pcm.length === 0 && options?.bakeSynths && inst.type !== 'sample') {
-      warnings.push(`Instrument ${i + 1} "${inst.name ?? ''}" is a synth without baked PCM; exported silent.`);
-    }
+    // This writer writes any instrument with PCM; one with none is left out (an empty slot).
+    if (inst && pcm.length === 0 && options?.bakeSynths && inst.type !== 'sample') leftOut.push(inst);
     // MOD sample data is word-aligned; pad odd-length PCM by one byte.
     const evenPcm = (pcm.length & 1) ? (() => { const p = new Int8Array(pcm.length + 1); p.set(pcm); return p; })() : pcm;
     const loopStartBytes = inst?.sample?.loopStart ?? 0;
@@ -135,6 +136,8 @@ export async function exportSongToMOD(
       loopLen: loopLenBytes,
     });
   }
+  const leftOutNotice = leftOutInstrumentsWarning(leftOut, 'mod');
+  if (leftOutNotice) warnings.push(leftOutNotice);
 
   // ── Order table + pattern count ─────────────────────────────────────────────
   const order = song.songPositions.slice(0, 128).map((p) => p & 0xFF);

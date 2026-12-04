@@ -20,6 +20,7 @@ import type { SampleEdit } from '@/lib/song/sampleEdit';
 import type { SaveFormat } from '@lib/import/wasm/OpenMPTSoundlib';
 import { mapNoteToOpenMPT } from '@lib/import/wasm/OpenMPTConverter';
 import { foldEffectColumnsForXM } from '@/lib/tracker/volumeColumn';
+import { writesAsModuleSample } from '@/lib/export/moduleSampleInstruments';
 import { noteToMidi, xmNoteToToneJS } from '@/lib/xmConversions';
 import { getNormalizedVolume, instrumentOffsetDb } from '@engine/factories/volumeNormalization';
 
@@ -615,7 +616,7 @@ export function samplerC5Speed(wavRate: number, baseNote: string | undefined, ce
  * module passes samplerSampleGain). Returns whether the slot was written.
  */
 export async function writeSamplerSlot(osl: Soundlib, inst: InstrumentConfig, cellFormat: SaveFormat, gain = 1): Promise<boolean> {
-  if (inst.synthType !== 'Sampler' && inst.synthType !== 'Player') return false;
+  if (!writesAsModuleSample(inst)) return false;
   const sample = inst.sample;
   if (!sample || !samplerSource(sample)) return false;
   if (!(await osl.ensureSampleSlot(inst.id))) return false;
@@ -685,7 +686,7 @@ async function samplerWavBytes(sample: SampleConfig): Promise<Uint8Array | null>
  * Returns whether the module changed.
  */
 async function writeSamplerInstrument(osl: Soundlib, inst: InstrumentConfig): Promise<boolean> {
-  if (inst.synthType !== 'Sampler' && inst.synthType !== 'Player') return false;
+  if (!writesAsModuleSample(inst)) return false;
   const source = inst.sample ? samplerSource(inst.sample) : null;
   if (source === null) return false;
   _samplerSeen.set(inst.id, { source, volume: inst.volume });

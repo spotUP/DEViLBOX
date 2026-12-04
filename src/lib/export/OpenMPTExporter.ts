@@ -13,6 +13,7 @@ import type { SaveFormat, PatternCell } from '@lib/import/wasm/OpenMPTSoundlib';
 import { mapNoteToOpenMPT } from '@lib/import/wasm/OpenMPTConverter';
 import { songUsesAmigaPeriods } from '@/lib/amiga/periodNotes';
 import { cellScratchCommands } from '@engine/dj/DJScratchEngine';
+import { writesAsModuleSample, instrumentsLeftOutOfModule, leftOutInstrumentsWarning } from './moduleSampleInstruments';
 
 export interface OpenMPTExportOptions {
   format: SaveFormat;
@@ -189,12 +190,15 @@ export async function exportWithOpenMPT(
     // its cells carry, at the pitch it plays at in the editor.
     const { writeSamplerSlot } = await import('@engine/libopenmpt/OpenMPTEditBridge');
     for (const inst of instruments) {
-      if (inst.synthType !== 'Sampler' && inst.synthType !== 'Player') continue;
+      if (!writesAsModuleSample(inst)) continue; // named in the left-out notice below
       if (!inst.sample?.audioBuffer || inst.sample.audioBuffer.byteLength === 0) continue;
       if (!(await writeSamplerSlot(osl, inst, format))) {
         warnings.push(`Failed to write sample data for instrument ${inst.id} "${inst.name}"`);
       }
     }
+
+    const leftOut = leftOutInstrumentsWarning(instrumentsLeftOutOfModule(instruments), format);
+    if (leftOut) warnings.push(leftOut);
 
     // Save
     const result = await osl.saveModule(format);
