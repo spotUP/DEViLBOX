@@ -105,7 +105,6 @@ describe('Furnace slice memory', () => {
   it('does not check chips whose layout is not followed', () => {
     expect(sliceKitFit(P.NDS, 0, compo(4194304, 0), [100])).toBeNull();
     expect(sliceKitFit(P.QSOUND, 0, compo(16777216, 0), [100])).toBeNull();
-    expect(sliceKitFit(P.MSM6295, 0, compo(16777216, 0), [100])).toBeNull();
   });
 
   it('refuses with chip, bytes needed and bytes free', () => {
@@ -123,5 +122,31 @@ describe('Furnace slice memory', () => {
     expect(fit?.tooLong).toEqual({ slice: 2, bytes: 4097, cap: 4081 });
     expect(sliceMemoryRefusal('NES', 'DPCM', fit!, 2)).toBe(
       'Slice 2 needs 4097 bytes, but NES plays at most 4081 bytes per sample. Use more or shorter slices.');
+  });
+
+  // [chip, platform, insType, compo, frames at the cap, bytes one frame more takes, cap]; source in furnaceSliceMemory.ts.
+  it.each([
+    ['SegaPCM', P.SEGAPCM, 0, compo(2097152, 0), 65279, 65280, 65279],
+    ['K007232', P.K007232, 0, compo(16777216, 0), 131070, 131071, 131070],
+    ['banked X1-010', P.X1_010, 0, compo(16777216, 256), 131072, 131073, 131072],
+    ['Supervision', P.SUPERVISION, 0, compo(65536, 0), 8161, 4081, 4080],
+    ['ES5506', P.ES5506, 0, compo(16777216, 256), 2097088, 4194178, 4194176],
+    ['YM2608 ADPCM-B', P.YM2608, 0, compo(2097152, 256), 524288, 262400, 262144],
+    ['YM2610 ADPCM-A', P.YM2610, DIV_INS_ADPCMA, compo(16777216, 256), 2097152, 1048832, 1048576],
+    ['banked MSM6295', P.MSM6295, 0, compo(16777216, 0), 129024, 64513, 64512],
+    ['C140', P.C140, 0, compo(16777216, 0), 65534, 131070, 131068],
+    ['C219', P.C219, 0, compo(16777216, 0), 131068, 131069, 131068],
+  ] as const)('caps one %s slice at what renderSamples loads whole', (chip, platform, insType, c, atCap, bytes, cap) => {
+    expect(sliceKitFit(platform, insType, c, [atCap])?.tooLong).toBeUndefined();
+    expect(fits(platform, c, [atCap], insType)).toBe(true);
+    const fit = sliceKitFit(platform, insType, c, [10, atCap + 1])!;
+    expect(fit.ok).toBe(false);
+    expect(fit.tooLong).toEqual({ slice: 2, bytes, cap });
+    expect(sliceMemoryRefusal(chip, 'Sample ROM', fit, 2)).toBe(
+      `Slice 2 needs ${bytes} bytes, but ${chip} plays at most ${cap} bytes per sample. Use more or shorter slices.`);
+  });
+
+  it('leaves an unbanked X1-010 slice uncapped (the 1 MB memory check covers it)', () => {
+    expect(fits(P.X1_010, compo(1048576, 256), [131073])).toBe(true);
   });
 });

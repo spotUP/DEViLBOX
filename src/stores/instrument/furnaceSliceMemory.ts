@@ -36,32 +36,40 @@ const toBank = (pos: number, len: number, bank: number) => (crosses(pos, len, ba
 const adpcm256 = (n: number) => alignUp(Math.ceil(n / 2), 256);
 /** Furnace's `memPos+len>=capacity` test: the slice must end below the top. */
 const below = (pos: number, len: number, cap: number): Step => ({ next: pos + len, ok: pos + len < cap });
+/** Only the per-sample cap is checked; the memory layout is not followed (see the shortcut below). */
+const capOnly = (bytes: (frames: number) => number, cap: number): SliceMemory =>
+  ({ sampleCap: { bytes, cap }, step: (pos) => ({ next: pos, ok: true }) });
 
 /**
  * Chips with one render depth and a layout we follow byte for byte. No entry, no check: chips that keep
- * each sample's own depth (C140/C219, MultiPCM, NDS, OPL4, YMZ280B, K053260).
- * shortcut: QSound and banked MSM6295 are unchecked (QSound PCM and ADPCM share one ROM and compo.used
- * counts only the ADPCM end; banked MSM6295 packs 32 phrases per bank), add them if a kit trips one.
+ * each sample's own depth (MultiPCM, NDS, OPL4, YMZ280B, K053260).
+ * sampleCap: the longest slice renderSamples loads (or the chip plays) whole, in bytes after encoding.
+ * shortcut: QSound, C140/C219 and banked MSM6295 memory is unchecked (QSound PCM and ADPCM share one ROM
+ * and compo.used counts only the ADPCM end; C140/C219 lay samples out in four 128 KB bank entries;
+ * banked MSM6295 packs 32 phrases per bank), only their per-sample cap is; add the layout if a kit trips one.
  */
 function sliceMemory(platform: number, insType: number, compo: FurnaceMemCompo): SliceMemory | undefined {
   switch (platform) {
     case P.AMIGA: // Chip RAM, each sample aligned to a word.
       return { step: (pos, n, cap) => ({ next: alignUp(pos + n, 2), ok: pos + n <= cap }) };
     case P.SEGAPCM: // 64 KB banks, each sample placed to end on a 256-byte page.
-      return { step: (pos, n, cap) => {
+      // renderSamples clamps alignedSize to 65279 bytes (segapcm.cpp).
+      return { sampleCap: { bytes: (n) => n, cap: 65279 }, step: (pos, n, cap) => {
         const len = Math.min(n, 65279);
         let at = toBank(pos, len, 0x10000);
         if (len & 0xff) at = alignUp(at, 256) + 256 - (len & 0xff);
         return { next: at + len, ok: at < cap && at + len <= cap };
       } };
     case P.K007232: // 128 KB banks, one end byte; Furnace counts the length twice in its loaded test.
-      return { step: (pos, n, cap) => {
+      // renderSamples clamps actualLength to 131072-2 bytes (k007232.cpp).
+      return { sampleCap: { bytes: (n) => n, cap: 131070 }, step: (pos, n, cap) => {
         const len = Math.min(n, 131070);
         const next = toBank(pos, len + 1, 0x20000) + len + 1;
         return { next, ok: len <= cap - pos - 2 && next + len < cap - 1 };
       } };
     case P.X1_010: // 4 KB pages; banked (16 MB) also 128 KB banks.
-      return { tail: 256, step: (pos, n, cap) => {
+      // Banked: renderSamples clamps paddedLen to 131072 bytes (x1_010.cpp).
+      return { tail: 256, sampleCap: compo.capacity > 1048576 ? { bytes: (n) => n, cap: 131072 } : undefined, step: (pos, n, cap) => {
         const banked = cap > 1048576;
         const len = banked ? Math.min(alignUp(n, 4096), 131072) : alignUp(n, 4096);
         return below(banked ? toBank(pos, len, 0x20000) : pos, len, cap);
@@ -70,7 +78,8 @@ function sliceMemory(platform: number, insType: number, compo: FurnaceMemCompo):
       return { step: (pos, n, cap) => below(pos, n, cap),
         top: (c) => Math.min(c.capacity, ...c.entries.filter((e) => e.type === DIV_MEMORY_ECHO).map((e) => e.begin)) };
     case P.SUPERVISION: // 4-bit, 32-byte pages, 4 KB max, 16 KB banks.
-      return { step: (pos, n, cap) => {
+      // tick writes the DMA length as MIN(len>>4,255) 16-byte units (supervision.cpp): 4080 bytes at most.
+      return { sampleCap: { bytes: (n) => Math.floor(n / 2), cap: 4080 }, step: (pos, n, cap) => {
         const len = Math.min(alignUp(Math.floor(n / 2), 32), 4096);
         return below(toBank(pos, len, 0x4000), len, cap);
       } };
@@ -86,7 +95,8 @@ function sliceMemory(platform: number, insType: number, compo: FurnaceMemCompo):
         return { next: alignUp(end, 16), ok: n <= cap - pos - 1 && end + n < cap - 1 };
       } };
     case P.ES5506: // 16-bit, 4 MB banks with 128 silent bytes at each bank start and the top.
-      return { tail: 256, step: (pos, n, cap) => {
+      // renderSamples clamps length16 to 4194304-128 bytes (es5506.cpp).
+      return { tail: 256, sampleCap: { bytes: (n) => n * 2, cap: 4194304 - 128 }, step: (pos, n, cap) => {
         const len = Math.min(n * 2, 4194304 - 128);
         const at = crosses(pos, len + 128, 0x400000) ? alignUp(pos, 0x400000) + 128 : pos;
         return below(at, len, cap - 128);
@@ -95,10 +105,11 @@ function sliceMemory(platform: number, insType: number, compo: FurnaceMemCompo):
       return { top: () => 0xf800, reserve: (count) => 4 * count,
         step: (pos, n, cap) => ({ next: pos + 9 * Math.ceil(n / 16), ok: pos + 9 * Math.ceil(n / 16) <= cap }) };
     case P.MSM6295:
-      if (compo.capacity > 262144) return undefined; // banked: see shortcut above
+      // Banked: renderSamples clamps paddedLen to 65536-0x400 bytes, and plays that length (msm6295.cpp).
+      if (compo.capacity > 262144) return capOnly((n) => Math.ceil(n / 2), 65536 - 0x400);
       return { tail: 256, maxSamples: 128, step: (pos, n, cap) => below(pos, Math.ceil(n / 2), cap) };
-    case P.YM2608: // ADPCM-B, 256 KB banks.
-      return { tail: 256, step: (pos, n, cap) => {
+    case P.YM2608: // ADPCM-B, 256 KB banks; renderSamples clamps paddedLen to 262144 bytes (ym2608.cpp).
+      return { tail: 256, sampleCap: { bytes: adpcm256, cap: 262144 }, step: (pos, n, cap) => {
         const len = Math.min(adpcm256(n), 262144);
         return below(toBank(pos, len, 0x40000), len, cap);
       } };
@@ -110,10 +121,14 @@ function sliceMemory(platform: number, insType: number, compo: FurnaceMemCompo):
       } };
     case P.YM2610: case P.YM2610B:
       if (insType === DIV_INS_ADPCMB) return { tail: 256, step: (pos, n, cap) => below(pos, adpcm256(n), cap) };
-      return { tail: 256, step: (pos, n, cap) => { // ADPCM-A: 1 MB banks
+      // ADPCM-A: 1 MB banks; renderSamples clamps paddedLen to 1048576 bytes (ym2610shared.h).
+      return { tail: 256, sampleCap: { bytes: adpcm256, cap: 1048576 }, step: (pos, n, cap) => {
         const len = Math.min(adpcm256(n), 1048576);
         return below(toBank(pos, len, 0x100000), len, cap);
       } };
+    // renderSamples clamps length16+4 (C140) / length8+4 (C219) to 131072 bytes (c140.cpp).
+    case P.C140: return capOnly((n) => n * 2, 131072 - 4);
+    case P.C219: return capOnly((n) => n, 131072 - 4);
     default: return undefined;
   }
 }
