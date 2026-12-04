@@ -174,8 +174,11 @@ export class MusicLineEngine extends WASMSingletonBase {
     this.workletNode.connect(this.output);
   }
 
-  /** Load a .ml song from binary data */
-  async loadSong(data: Uint8Array): Promise<MusicLineSongInfo> {
+  /**
+   * Load a .ml song from binary data. The native start path (engineLoadArgs) hands an owned ArrayBuffer, like
+   * every registry engine gets; the synth and pre-init paths hand a Uint8Array view. Both are copied, then transferred.
+   */
+  async loadSong(data: ArrayBuffer | Uint8Array): Promise<MusicLineSongInfo> {
     await this._initPromise;
     if (!this.workletNode) throw new Error('MusicLineEngine not initialized');
 
@@ -184,7 +187,7 @@ export class MusicLineEngine extends WASMSingletonBase {
       this._rejectLoad = reject;
     });
 
-    const buffer = data.buffer.slice(data.byteOffset, data.byteOffset + data.byteLength);
+    const buffer = data instanceof Uint8Array ? data.slice().buffer : data.slice(0);
     this.workletNode.port.postMessage(
       { type: 'load', buffer },
       [buffer]
