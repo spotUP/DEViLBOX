@@ -37,6 +37,36 @@ interface SCModule {
   noInitialRun: boolean;
 }
 
+/** scsynth keeps 31 bytes of a def name (kSCNameByteLen 32, NUL-terminated). */
+const SC_NAME_MAX = 31;
+
+// shortcut: 32-bit FNV-1a, a collision between two of a song's binaries would
+// share one def; upgrade to a longer hash if songs ever hold thousands of defs.
+function registeredDefName(binary: Uint8Array, defName: string): string {
+  let h = 0x811c9dc5;
+  for (const b of binary) h = Math.imul(h ^ b, 0x01000193);
+  const hash = (h >>> 0).toString(16).padStart(8, '0');
+  return `${defName.slice(0, SC_NAME_MAX - 9)}_${hash}`;
+}
+
+/**
+ * Rewrite the first def's name in an SCgf file: "SCgf", int32 version,
+ * int16 def count, then the name as a pascal string at byte 10 (v1 and v2).
+ * Anything that is not SCgf is returned unchanged.
+ */
+export function renameSynthDef(binary: Uint8Array, name: string): Uint8Array {
+  const magic = String.fromCharCode(...binary.subarray(0, 4));
+  if (binary.length < 11 || magic !== 'SCgf') return binary;
+  const oldLen = binary[10];
+  const nameBytes = new TextEncoder().encode(name);
+  const out = new Uint8Array(binary.length - oldLen + nameBytes.length);
+  out.set(binary.subarray(0, 10));
+  out[10] = nameBytes.length;
+  out.set(nameBytes, 11);
+  out.set(binary.subarray(11 + oldLen), 11 + nameBytes.length);
+  return out;
+}
+
 const instanceCache = new WeakMap<AudioContext, Promise<SuperColliderEngine>>();
 
 export class SuperColliderEngine {
@@ -188,7 +218,7 @@ export class SuperColliderEngine {
     // Load SynthDef if provided — then wait for scsynth to process it.
     // The ScriptProcessor callback runs WaRun() which processes the OSC queue.
     if (synthDefBinary && module.oscDriver?.[SC_PORT]) {
-      engine._loadSynthDefBinary(synthDefBinary, synthDefName ?? 'mySynth');
+      engine.ensureSynthDef(synthDefBinary, synthDefName ?? 'mySynth');
       // Wait for several ScriptProcessor cycles (1024 samples / 48kHz ≈ 21ms each)
       await new Promise(r => setTimeout(r, 1500));
     }
@@ -259,21 +289,18 @@ export class SuperColliderEngine {
   // Public API
   // ---------------------------------------------------------------------------
 
-  loadSynthDef(binary: Uint8Array, defName?: string): void {
-    this._loadSynthDefBinary(binary, defName ?? 'mySynth');
-  }
-
   /**
-   * Send the SynthDef unless these exact bytes are already loaded under this
-   * name. The engine is one per AudioContext, so a recompile under an
-   * unchanged name (every played function is `tweet`) has to replace the def.
-   * Returns true when it sent the def.
+   * Make scsynth hold these exact bytes and return the name to play them by.
+   * The engine is one per AudioContext, shared by every instrument, and two
+   * instruments can compile different code under one name (every played
+   * function is `tweet`). So each distinct binary is registered under its own
+   * name, the source name plus a content hash, written into the binary before
+   * /d_recv. The same bytes are sent once.
    */
-  ensureSynthDef(binary: Uint8Array, defName: string): boolean {
-    const loaded = this._loadedDefs.get(defName);
-    if (loaded && loaded.length === binary.length && loaded.every((b, i) => b === binary[i])) return false;
-    this._loadSynthDefBinary(binary, defName);
-    return true;
+  ensureSynthDef(binary: Uint8Array, defName: string): string {
+    const name = registeredDefName(binary, defName);
+    if (!this._loadedDefs.has(name)) this._loadSynthDefBinary(renameSynthDef(binary, name), name);
+    return name;
   }
 
   noteOn(nodeId: number, defName: string, params: Record<string, number>): void {

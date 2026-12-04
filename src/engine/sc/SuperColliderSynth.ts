@@ -46,6 +46,8 @@ export class SuperColliderSynth implements DevilboxSynth {
   private _engine: SuperColliderEngine | null = null;
   private _enginePromise: Promise<SuperColliderEngine> | null = null;
   private _currentNodeId: number | null = null;
+  /** Name the engine registered this instrument's binary under. */
+  private _defName: string | null = null;
   private _disposed = false;
   private _gainNode: GainNode;
 
@@ -120,14 +122,15 @@ export class SuperColliderSynth implements DevilboxSynth {
       ...Object.fromEntries(this._config.params.map(p => [p.name, p.value])),
     };
 
-    const defName = this._config.synthDefName;
-
+    // Play by the engine's registered name, never the source name: other
+    // instruments may hold different code under the same source name.
     if (this._engine) {
-      console.log('[SC:Synth] noteOn:', nodeId, defName, 'freq:', params.freq?.toFixed(1));
-      this._engine.noteOn(nodeId, defName, params);
+      if (!this._defName) return;
+      console.log('[SC:Synth] noteOn:', nodeId, this._defName, 'freq:', params.freq?.toFixed(1));
+      this._engine.noteOn(nodeId, this._defName, params);
     } else {
       this._enginePromise?.then(engine => {
-        if (!this._disposed) engine.noteOn(nodeId, defName, params);
+        if (!this._disposed && this._defName) engine.noteOn(nodeId, this._defName, params);
       });
     }
   }
@@ -182,7 +185,7 @@ export class SuperColliderSynth implements DevilboxSynth {
   private _syncSynthDef(): void {
     const binary = this._decodeBinary();
     if (this._engine && binary && this._config.synthDefName) {
-      this._engine.ensureSynthDef(binary, this._config.synthDefName);
+      this._defName = this._engine.ensureSynthDef(binary, this._config.synthDefName);
     }
   }
 
