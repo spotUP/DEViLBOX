@@ -11,9 +11,10 @@
 import React, { useRef, useState, useCallback, useEffect, useMemo } from 'react';
 import { useTrackerStore, useUIStore } from '@stores';
 import { Button } from '@components/ui/Button';
-import { X, RotateCcw, Wand2, ArrowUpDown } from 'lucide-react';
+import { RotateCcw, Wand2, ArrowUpDown } from 'lucide-react';
 import type { TrackerCell } from '@typedefs';
-import { useRegisterOpenModal } from '@components/ui/useRegisterOpenModal';
+import { Modal } from '@components/ui/Modal';
+import { ModalHeader } from '@components/ui/ModalHeader';
 
 type ParameterField = 'volume' | 'effect' | 'effectParam' | 'note' | 'instrument';
 type EditMode = 'overwrite' | 'fill_blanks' | 'add' | 'scale';
@@ -82,7 +83,6 @@ export const ParameterEditor: React.FC<ParameterEditorProps> = ({
   endRow,
   field,
 }) => {
-  useRegisterOpenModal(true);
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
   const patterns = useTrackerStore((state) => state.patterns);
@@ -428,23 +428,20 @@ export const ParameterEditor: React.FC<ParameterEditorProps> = ({
   }, [patternValues]);
 
   return (
-    <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-[99990]">
-      <div
-        ref={containerRef}
-        className="bg-dark-bg border border-dark-border rounded-lg shadow-2xl max-w-[95vw] overflow-hidden"
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between px-4 py-3 bg-dark-bgSecondary border-b border-dark-border">
-          <div className="flex items-center gap-3">
-            <h2 className="text-text-primary font-bold">{preset.label} Editor</h2>
-            <span className="text-xs text-text-secondary">
-              Channel {channelIndex + 1}, Rows {startRow}-{endRow}
-            </span>
-          </div>
-          <Button variant="ghost" size="sm" onClick={onClose}>
-            <X size={18} />
-          </Button>
-        </div>
+    <Modal
+      isOpen
+      onClose={onClose}
+      closeOnEnter={false}
+      closeOnBackdropClick={false}
+      backdropOpacity="dark"
+      size="2xl"
+    >
+      <div ref={containerRef}>
+        <ModalHeader
+          title={`${preset.label} Editor`}
+          subtitle={`Channel ${channelIndex + 1}, Rows ${startRow}-${endRow}`}
+          onClose={onClose}
+        />
 
         {/* Toolbar */}
         <div className="flex items-center gap-2 px-4 py-2 bg-dark-bgSecondary/50 border-b border-dark-border">
@@ -517,6 +514,6 @@ export const ParameterEditor: React.FC<ParameterEditorProps> = ({
           </Button>
         </div>
       </div>
-    </div>
+    </Modal>
   );
 };

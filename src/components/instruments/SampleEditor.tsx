@@ -23,7 +23,7 @@ import {
   Scissors, Copy, ClipboardPaste, Crop, VolumeX, Volume2, Volume1,
   Undo2, Redo2, Eye, Download,
   ArrowLeft, ArrowRight, Maximize2, FlipHorizontal,
-  Activity, Waves, Clock, Filter, Mic, CircleDot, ChevronDown, X, Layers
+  Activity, Waves, Clock, Filter, Mic, CircleDot, ChevronDown, Layers
 } from 'lucide-react';
 import { WavetableEditor } from './editors/WavetableEditor';
 import { STUDIO_LOOP_PARAMS } from './editors/wavetable/waveformOps';
@@ -68,7 +68,8 @@ import { UADEDebuggerPanel } from './controls/UADEDebuggerPanel';
 import { SampleLoopEditor } from './SampleLoopEditor';
 import { useInstrumentPlaybackState } from '../../hooks/useInstrumentPlaybackState';
 import { getInstrumentLastAttack, getInstrumentLastAttackRate, isInstrumentReleased } from '@/engine/instrumentPlaybackTracker';
-import { useRegisterOpenModal } from '@components/ui/useRegisterOpenModal';
+import { Modal } from '@components/ui/Modal';
+import { ModalHeader } from '@components/ui/ModalHeader';
 
 // ─── Props & types ─────────────────────────────────────────────────────
 
@@ -2465,7 +2466,6 @@ const SampleWaveformStudioModal: React.FC<{
   onClose: () => void;
   onCommit: (buf: AudioBuffer, label: string, keepOpen?: boolean, pitch?: { baseNote: string; detune: number }) => Promise<void>;
 }> = ({ audioBuffer, onClose, onCommit }) => {
-  useRegisterOpenModal(true);
   // Build initial WavetableData from the existing sample (resampled to one cycle)
   // or default if there's no sample.
   const buildInitial = useCallback((): { id: number; data: number[]; len: number; max: number } => {
@@ -2550,25 +2550,19 @@ const SampleWaveformStudioModal: React.FC<{
   }, [wavetable]);
 
   return (
-    <div className="fixed inset-0 z-[9999] bg-black/70 flex items-center justify-center p-4">
-      <div className="bg-dark-bg border border-dark-border rounded-lg shadow-2xl w-full max-w-[1100px] max-h-[90vh] flex flex-col">
-        <div className="flex items-center justify-between px-4 py-2 border-b border-dark-border">
-          <div>
-            <h2 className="text-sm font-mono font-bold text-text-primary uppercase tracking-wider">
-              Waveform Studio — single-cycle sample
-            </h2>
-            <p className="text-[10px] font-mono text-text-muted">
-              Draw a chip-style waveform. On save, it's rendered as a looped sample for Protracker / AHX / etc.
-            </p>
-          </div>
-          <button
-            onClick={onClose}
-            title="Close"
-            className="p-1.5 rounded text-text-muted hover:text-text-primary border border-dark-border"
-          >
-            <X size={16} />
-          </button>
-        </div>
+    <Modal
+      isOpen
+      onClose={onClose}
+      closeOnEnter={false}
+      closeOnBackdropClick={false}
+      size="2xl"
+      className="flex flex-col"
+    >
+        <ModalHeader
+          title="Waveform Studio — single-cycle sample"
+          subtitle="Draw a chip-style waveform. On save, it's rendered as a looped sample for Protracker / AHX / etc."
+          onClose={onClose}
+        />
 
         <div className="flex-1 overflow-y-auto p-3">
           <WavetableEditor
@@ -2599,7 +2593,6 @@ const SampleWaveformStudioModal: React.FC<{
             Save as sample
           </button>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 };

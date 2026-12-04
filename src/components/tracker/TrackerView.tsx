@@ -74,7 +74,8 @@ import { ChopStrip } from './ChopStrip';
 import { PatternOrderSidebar } from '@components/arrangement/PatternOrderSidebar';
 import { PatternMatrix } from '@components/arrangement/PatternMatrix';
 import { startRowPreviewPrefetch } from '@engine/rowPreview/rowPreviewPrefetch';
-import { useRegisterOpenModal } from '@components/ui/useRegisterOpenModal';
+import { Modal } from '@components/ui/Modal';
+import { ModalHeader } from '@components/ui/ModalHeader';
 
 interface TrackerViewProps {
   onShowExport?: () => void;
@@ -287,7 +288,6 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
   const [showAdvancedEdit, setShowAdvancedEdit] = useState(false);
   const [showCleanup, setShowCleanup] = useState(false);
   const [showAutomation, setShowAutomation] = useState(false);
-  useRegisterOpenModal(showAutomation);
 
   // Merge keyboard-triggered dialog commands into local dialog state
   useEffect(() => {
@@ -890,25 +890,19 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
           onClose={() => setShowRandomize(false)}
         />
       )}
-      {showAutomation && (
-        <div className="fixed inset-0 z-[99990] flex items-center justify-center p-4 bg-black/50 animate-fade-in">
-          <div className="bg-dark-bg border border-dark-border rounded-lg shadow-2xl max-w-6xl w-full max-h-[95vh] flex flex-col overflow-y-auto scrollbar-modern">
-            {/* Header */}
-            <div className="flex items-center justify-between px-6 py-4 border-b border-dark-border bg-dark-bgSecondary">
-              <h2 className="text-lg font-bold text-text-primary flex items-center gap-2">
-                <Activity size={20} className="text-accent-primary" />
-                Automation Editor
-              </h2>
-              <button
-                onClick={() => setShowAutomation(false)}
-                className="p-2 rounded hover:bg-dark-bgHover text-text-muted hover:text-text-primary transition-colors"
-                title="Close"
-              >
-                <svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor">
-                  <path d="M6.28 5.22a.75.75 0 00-1.06 1.06L8.94 10l-3.72 3.72a.75.75 0 101.06 1.06L10 11.06l3.72 3.72a.75.75 0 101.06-1.06L11.06 10l3.72-3.72a.75.75 0 00-1.06-1.06L10 8.94 6.28 5.22z" />
-                </svg>
-              </button>
-            </div>
+      <Modal
+        isOpen={showAutomation}
+        onClose={() => setShowAutomation(false)}
+        closeOnEnter={false}
+        closeOnBackdropClick={false}
+        size="2xl"
+        className="flex flex-col"
+      >
+            <ModalHeader
+              title="Automation Editor"
+              icon={<Activity size={20} className="text-accent-primary" />}
+              onClose={() => setShowAutomation(false)}
+            />
             {/* Content */}
             <div className="flex-1 overflow-y-auto scrollbar-modern">
               <AutomationPanel />
@@ -935,9 +929,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
                 OK
               </button>
             </div>
-          </div>
-        </div>
-      )}
+      </Modal>
 
     </div>
   );

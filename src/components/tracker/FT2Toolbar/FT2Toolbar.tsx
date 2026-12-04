@@ -34,7 +34,7 @@ import { setFormatPlaybackPlaying, resetFormatPlaybackState } from '@engine/Form
 import { gtUltraTogglePlay } from '@engine/gtultra/gtUltraTransport';
 import { useWasmPositionStore } from '@stores/useWasmPositionStore';
 import { useCursorStore } from '@stores/useCursorStore';
-import { X, Menu, FileUp, FileDown, FilePlus, Trash2 as ClearIcon, Wand2, HelpCircle, Info as InfoIcon, History as HistoryIcon, Gamepad2, Headphones } from 'lucide-react';
+import { Menu, FileUp, FileDown, FilePlus, Trash2 as ClearIcon, Wand2, HelpCircle, Info as InfoIcon, History as HistoryIcon, Gamepad2, Headphones } from 'lucide-react';
 import { UpRoughGenerateDialog } from '@components/dialogs/UpRoughGenerateDialog';
 import { LogoAnimation } from '@components/visualization/LogoAnimation';
 import { SineScroller } from '@components/visualization/SineScroller';
@@ -59,7 +59,8 @@ import { useFT2ToolbarActions } from '@stores/useFT2ToolbarActions';
 import { useDubStore } from '@stores/useDubStore';
 import { TapTempoButton } from '@components/ui/TapTempoButton';
 import { openUpRoughSong } from '@/lib/uprough/openUpRoughSong';
-import { useRegisterOpenModal } from '@components/ui/useRegisterOpenModal';
+import { Modal } from '@components/ui/Modal';
+import { ModalHeader } from '@components/ui/ModalHeader';
 
 
 interface FT2ToolbarProps {
@@ -217,7 +218,6 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
 
   const [showFileBrowser, setShowFileBrowser] = useState(false);
   const [showClearModal, setShowClearModal] = useState(false);
-  useRegisterOpenModal(showClearModal || showNibbles || showAbout);
   const [showUpRoughGenerate, setShowUpRoughGenerate] = useState(false);
   const aiOpen = useAIStore((s) => s.isOpen);
   const toggleAI = useAIStore((s) => s.toggle);
@@ -787,9 +787,15 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
       <UpRoughGenerateDialog isOpen={showUpRoughGenerate} onClose={() => setShowUpRoughGenerate(false)} />
 
       {/* Clear Modal */}
-      {showClearModal && (
-        <div className="fixed inset-0 z-[99990] flex items-center justify-center bg-black/60">
-          <div className="bg-dark-bgSecondary border border-dark-border rounded-lg p-6 max-w-sm w-full mx-4 shadow-xl">
+      <Modal
+        isOpen={showClearModal}
+        onClose={() => setShowClearModal(false)}
+        closeOnEnter={false}
+        closeOnBackdropClick={false}
+        size="sm"
+        className="!bg-dark-bgSecondary"
+      >
+          <div className="p-6">
             <h2 className="text-lg font-bold text-text-primary mb-4">Clear Project</h2>
             <p className="text-sm text-text-secondary mb-6">What would you like to clear?</p>
             <div className="flex flex-col gap-2">
@@ -858,36 +864,32 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
               </Button>
             </div>
           </div>
-        </div>
-      )}
+      </Modal>
 
       {/* Nibbles Game Dialog */}
-      {showNibbles && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70" onClick={() => setShowNibbles(false)}>
-          <div className="bg-dark-bg border border-dark-border rounded-lg shadow-2xl overflow-hidden w-[820px] max-w-[90vw] max-h-[85vh] flex flex-col" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between px-3 py-2 border-b border-dark-border bg-dark-bgSecondary shrink-0">
-              <span className="text-sm font-bold text-text-primary">Nibbles</span>
-              <button onClick={() => setShowNibbles(false)} className="text-text-muted hover:text-text-primary transition-colors">
-                <X size={14} />
-              </button>
-            </div>
+      <Modal
+        isOpen={showNibbles}
+        onClose={() => setShowNibbles(false)}
+        closeOnEnter={false}
+        size="xl"
+        backdropOpacity="dark"
+        className="flex flex-col"
+      >
+            <ModalHeader title="Nibbles" onClose={() => setShowNibbles(false)} />
             <div style={{ aspectRatio: '51 / 23' }}>
               <NibblesGame onExit={() => setShowNibbles(false)} />
             </div>
-          </div>
-        </div>
-      )}
+      </Modal>
 
       {/* About Dialog */}
-      {showAbout && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70" onClick={() => setShowAbout(false)}>
-          <div className="bg-dark-bg border border-dark-border rounded-lg shadow-2xl overflow-hidden w-[600px] max-w-[90vw]" onClick={(e) => e.stopPropagation()}>
-            <div className="flex items-center justify-between px-3 py-2 border-b border-dark-border bg-dark-bgSecondary">
-              <span className="text-sm font-bold text-text-primary">About DEViLBOX</span>
-              <button onClick={() => setShowAbout(false)} className="text-text-muted hover:text-text-primary transition-colors">
-                <X size={14} />
-              </button>
-            </div>
+      <Modal
+        isOpen={showAbout}
+        onClose={() => setShowAbout(false)}
+        closeOnEnter={false}
+        size="lg"
+        backdropOpacity="dark"
+      >
+            <ModalHeader title="About DEViLBOX" onClose={() => setShowAbout(false)} />
             <div className="flex flex-col items-center">
               <div className="w-full h-[200px] flex items-center justify-center">
                 <LogoAnimation height={200} onComplete={() => {}} />
@@ -901,9 +903,7 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
                 <SineScroller height={50} />
               </div>
             </div>
-          </div>
-        </div>
-      )}
+      </Modal>
     </div>
   );
 });

@@ -13,7 +13,7 @@ import type { NeuralModelInfo } from '@typedefs/pedalboard';
 import type { NeuralPedalboard, PedalboardEffect } from '@typedefs/pedalboard';
 import { useThemeStore } from '@stores';
 import { ScrollLockContainer } from '@components/ui/ScrollLockContainer';
-import { useRegisterOpenModal } from '@components/ui/useRegisterOpenModal';
+import { Modal } from '@components/ui/Modal';
 
 interface PedalboardManagerProps {
   pedalboard: NeuralPedalboard;
@@ -36,7 +36,6 @@ export const PedalboardManager: React.FC<PedalboardManagerProps> = ({
   const [modelBrowserOpen, setModelBrowserOpen] = useState(false);
   const [editingEffectIndex, setEditingEffectIndex] = useState<number | null>(null);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
-  useRegisterOpenModal(showClearConfirm);
   const currentThemeId = useThemeStore((state) => state.currentThemeId);
   const isCyanTheme = currentThemeId === 'cyan-lineart';
 
@@ -364,36 +363,29 @@ export const PedalboardManager: React.FC<PedalboardManagerProps> = ({
       </div>
 
       {/* Clear All Confirmation */}
-      {showClearConfirm && (
-        <div
-          className="fixed inset-0 z-[99990] flex items-center justify-center bg-black/60"
-          onClick={() => setShowClearConfirm(false)}
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="clear-confirm-title"
-        >
-          <div
-            className="p-6 rounded-lg border"
-            style={{ backgroundColor: panelBg, borderColor }}
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 id="clear-confirm-title" className="text-lg font-bold mb-4" style={{ color: accentColor }}>
-              Clear All Effects?
-            </h3>
-            <p className="text-text-secondary mb-6">
-              This will remove all {pedalboard.chain.length} effect{pedalboard.chain.length !== 1 ? 's' : ''} from the chain.
-            </p>
-            <div className="flex gap-3 justify-end">
-              <Button variant="default" onClick={() => setShowClearConfirm(false)}>
-                Cancel
-              </Button>
-              <Button variant="danger" onClick={confirmClearAll}>
-                Clear All
-              </Button>
-            </div>
+      <Modal
+        isOpen={showClearConfirm}
+        onClose={() => setShowClearConfirm(false)}
+        closeOnEnter={false}
+        size="sm"
+      >
+        <div className="p-6">
+          <h3 className="text-lg font-bold mb-4" style={{ color: accentColor }}>
+            Clear All Effects?
+          </h3>
+          <p className="text-text-secondary mb-6">
+            This will remove all {pedalboard.chain.length} effect{pedalboard.chain.length !== 1 ? 's' : ''} from the chain.
+          </p>
+          <div className="flex gap-3 justify-end">
+            <Button variant="default" onClick={() => setShowClearConfirm(false)}>
+              Cancel
+            </Button>
+            <Button variant="danger" onClick={confirmClearAll}>
+              Clear All
+            </Button>
           </div>
         </div>
-      )}
+      </Modal>
 
       {/* Model Browser Modal */}
       <ModelBrowser
