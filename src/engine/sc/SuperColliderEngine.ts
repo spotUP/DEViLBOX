@@ -238,6 +238,8 @@ export class SuperColliderEngine {
   // SynthDef loading
   // ---------------------------------------------------------------------------
 
+  private _loadedDefs = new Map<string, Uint8Array>();
+
   private _loadSynthDefBinary(binary: Uint8Array, defName: string): void {
     // Build /d_recv OSC: [addr][tags][blob-size][blob-data][padding]
     const { _oscStr, _concatU8 } = SuperColliderEngine;
@@ -249,6 +251,7 @@ export class SuperColliderEngine {
     const oscMsg = _concatU8(addr, tags, blobSize, binary, blobPad);
 
     this._sendOsc(oscMsg);
+    this._loadedDefs.set(defName, binary);
     console.log('[SC:Engine] SynthDef loaded:', defName, 'binary:', binary.byteLength, 'bytes');
   }
 
@@ -258,6 +261,19 @@ export class SuperColliderEngine {
 
   loadSynthDef(binary: Uint8Array, defName?: string): void {
     this._loadSynthDefBinary(binary, defName ?? 'mySynth');
+  }
+
+  /**
+   * Send the SynthDef unless these exact bytes are already loaded under this
+   * name. The engine is one per AudioContext, so a recompile under an
+   * unchanged name (every played function is `tweet`) has to replace the def.
+   * Returns true when it sent the def.
+   */
+  ensureSynthDef(binary: Uint8Array, defName: string): boolean {
+    const loaded = this._loadedDefs.get(defName);
+    if (loaded && loaded.length === binary.length && loaded.every((b, i) => b === binary[i])) return false;
+    this._loadSynthDefBinary(binary, defName);
+    return true;
   }
 
   noteOn(nodeId: number, defName: string, params: Record<string, number>): void {

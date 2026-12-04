@@ -68,10 +68,7 @@ export class SuperColliderSynth implements DevilboxSynth {
     console.log('[SC:Synth] _initEngine called, binary length:', this._config.binary?.length ?? 0, 'synthDefName:', this._config.synthDefName);
 
     // Decode the SynthDef binary to pass during engine init
-    let synthDefBinary: Uint8Array | undefined;
-    if (this._config.binary) {
-      synthDefBinary = Uint8Array.from(atob(this._config.binary), c => c.charCodeAt(0));
-    }
+    const synthDefBinary = this._decodeBinary();
 
     this._enginePromise = SuperColliderEngine.getInstance(
       this._audioContext,
@@ -81,6 +78,8 @@ export class SuperColliderSynth implements DevilboxSynth {
       .then(engine => {
         if (this._disposed) return engine;
         this._engine = engine;
+        // An engine that was already running ignored the binary passed above.
+        this._syncSynthDef();
         engine.output.connect(this._gainNode);
         // Now that audio flows proc→engine.output→_gainNode→(synthBus)→destination,
         // disconnect ALL temporary direct-to-destination paths so audio is
@@ -168,8 +167,23 @@ export class SuperColliderSynth implements DevilboxSynth {
   }
 
   updateConfig(config: SuperColliderConfig): void {
+    const binaryChanged = config.binary !== this._config.binary;
     this._config = config;
-    // Note: binary changes require engine reboot (not supported in singleton pattern)
+    if (binaryChanged) this._syncSynthDef();
+  }
+
+  private _decodeBinary(): Uint8Array | undefined {
+    return this._config.binary
+      ? Uint8Array.from(atob(this._config.binary), c => c.charCodeAt(0))
+      : undefined;
+  }
+
+  /** Make the running engine hold this instrument's compiled SynthDef. */
+  private _syncSynthDef(): void {
+    const binary = this._decodeBinary();
+    if (this._engine && binary && this._config.synthDefName) {
+      this._engine.ensureSynthDef(binary, this._config.synthDefName);
+    }
   }
 
   dispose(): void {
