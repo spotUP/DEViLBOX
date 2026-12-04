@@ -163,7 +163,11 @@ async function loadInstrumentFile(file: File): Promise<FileLoadResult> {
       return { success: false, error: 'Invalid instrument file' };
     }
 
-    useInstrumentStore.getState().addInstrument(instrument);
+    // id 0: never the id saved in the file, which would replace the instrument there and skip the
+    // format slot limit. addInstrument takes the lowest empty sample slot or warns and refuses.
+    if (useInstrumentStore.getState().addInstrument({ ...instrument, id: 0 }) === undefined) {
+      return { success: false, error: `No room for instrument: ${instrument.name}` };
+    }
 
     return {
       success: true,

@@ -9,7 +9,7 @@
  * the song and lost on save.
  */
 import type { InstrumentConfig } from '@typedefs/instrument';
-import { getActiveFormatLimits } from '@/lib/formatCompatibility';
+import { loadedFormatLimits } from '@/lib/formatCompatibility';
 import { writesAsModuleSample } from '@/lib/export/moduleSampleInstruments';
 import { getFormatStoreRefOrNull } from '@/stores/storeAccess';
 import { notify } from '@/stores/useNotificationStore';
@@ -42,7 +42,8 @@ export async function sampleSlotLimit(): Promise<number | null> {
 export function sampleSlotLimitNow(): number | null {
   const fmt = getFormatStoreRefOrNull()?.getState() as { libopenmptFileData?: ArrayBuffer | null } | undefined;
   if (!fmt?.libopenmptFileData) return null;
-  return getActiveFormatLimits()?.maxInstruments ?? null;
+  // Not getActiveFormatLimits: a file load suppresses format checks, but the slot count still holds.
+  return loadedFormatLimits()?.maxInstruments ?? null;
 }
 
 /**

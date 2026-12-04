@@ -189,7 +189,8 @@ interface InstrumentStore {
    *  React re-render cascades that starve the audio worklet. */
   updateInstrumentRealtime: (id: number, updates: DeepPartial<InstrumentConfig>) => void;
   createInstrument: (config?: DeepPartial<InstrumentConfig>) => number;
-  addInstrument: (config: InstrumentConfig) => void;
+  /** Adds the instrument; returns the id it took, or undefined when it was refused (synth not allowed, no free sample slot). */
+  addInstrument: (config: InstrumentConfig) => number | undefined;
   deleteInstrument: (id: number) => void;
   /**
    * Remove instruments and renumber the rest 1..N in list order. The MusicLine
@@ -1216,13 +1217,13 @@ export const useInstrumentStore = create<InstrumentStore>()(
     },
 
     addInstrument: (config) => {
-      if (refuseSynth(config.synthType)) return;
+      if (refuseSynth(config.synthType)) return undefined;
       // An out-of-range id (0, a Date.now() timestamp) asks for a new one. A sample instrument in a
       // song with a slot limit (a loaded MOD/S3M) takes the lowest empty slot, else nothing is added.
       const needsId = config.id < 1 || config.id > 128;
       const slot = needsId && (config.synthType === 'Sampler' || config.synthType === 'Player')
         ? takeSampleSlot(get().instruments) : undefined;
-      if (typeof slot === 'object') { notify.warning(slot.refusal); return; }
+      if (typeof slot === 'object') { notify.warning(slot.refusal); return undefined; }
       let reusedSlot = false;
       // Format compat: synth instrument — deferred to export-time validation
       // (synth instruments still work in DEViLBOX; only matters when exporting to native format)
@@ -1274,6 +1275,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
         });
       }
       triggerWasmReexport();
+      return get().currentInstrumentId ?? undefined;
     },
 
     deleteInstrument: (id) => {

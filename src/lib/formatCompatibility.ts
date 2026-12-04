@@ -257,7 +257,14 @@ export function getActiveFormatLimits(): FormatConstraints | null {
   // store methods that call checkFormatViolation().then(() => self()) —
   // when suppressed, the check returns true, causing infinite re-invocation.
   if (_suppressDepth > 0) return null;
+  return loadedFormatLimits();
+}
 
+/**
+ * The loaded native format's limits whether or not format checks are suppressed: for hard storage
+ * facts such as the sample slot count (sampleSlots), which hold during a file load too.
+ */
+export function loadedFormatLimits(): FormatConstraints | null {
   try {
     // No registered store means useFormatStore never evaluated: nothing native is loaded.
     const fmt = getFormatStoreRefOrNull()?.getState() as FormatStore | undefined;

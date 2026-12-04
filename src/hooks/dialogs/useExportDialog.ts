@@ -738,10 +738,20 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
         case 'sfx': {
           const data = await importSFX(file);
           if (data) {
-            const patternIndex = importPattern(data.pattern);
-            addInstrument(data.instrument);
+            // id 0: never the saved id (it would replace the instrument there and skip the slot
+            // limit). Refused = warned by addInstrument, and the pattern is not imported either.
+            const id = addInstrument({ ...data.instrument, id: 0 });
+            if (id === undefined) break;
+            const savedId = data.instrument.id;
+            const patternIndex = importPattern({
+              ...data.pattern,
+              channels: data.pattern.channels.map((ch) => ({
+                ...ch,
+                rows: ch.rows.map((cell) => (cell.instrument === savedId ? { ...cell, instrument: id } : cell)),
+              })),
+            });
             setCurrentPattern(patternIndex);
-            setCurrentInstrument(data.instrument.id);
+            setCurrentInstrument(id);
             notify.success(`SFX "${data.name}" imported!`);
           }
           break;
@@ -750,8 +760,10 @@ export function useExportDialog({ isOpen }: UseExportDialogOptions) {
         case 'instrument': {
           const data = await importInstrument(file);
           if (data) {
-            addInstrument(data.instrument);
-            setCurrentInstrument(data.instrument.id);
+            // id 0: never the saved id; addInstrument takes a free slot or warns and refuses.
+            const id = addInstrument({ ...data.instrument, id: 0 });
+            if (id === undefined) break;
+            setCurrentInstrument(id);
             notify.success(`Instrument "${data.instrument.name}" imported!`);
           }
           break;
