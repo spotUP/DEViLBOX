@@ -226,11 +226,10 @@ const DOMSynthSection: React.FC<SectionProps> = ({ section, flexBasis, getValue,
 
   return (
     <div
-      className="rounded-lg p-3 backdrop-blur-sm"
+      className="rounded-lg p-3 backdrop-blur-sm bg-dark-bg/30"
       style={{
         flex: `1 1 ${flexBasis}px`,
         minWidth: flexBasis,
-        background: 'rgba(0,0,0,0.3)',
         border: `1px solid ${enclosure.border}`,
         boxShadow: 'inset 0 1px 0 rgba(255,255,255,0.03)',
       }}
@@ -241,7 +240,7 @@ const DOMSynthSection: React.FC<SectionProps> = ({ section, flexBasis, getValue,
           className="w-1.5 h-4 rounded-full"
           style={{ backgroundColor: accent, boxShadow: `0 0 8px ${accent}60` }}
         />
-        <span className="text-[10px] font-black uppercase tracking-[0.15em] text-white/90">
+        <span className="text-[10px] font-black uppercase tracking-[0.15em] text-text-primary">
           {section.label}
         </span>
       </div>

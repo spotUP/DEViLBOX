@@ -28,6 +28,10 @@ import { HIT_CLASS_COLORS } from '../../utils/audio/drawSampleWaveform';
 import type { BeatSlicer } from '../../hooks/useBeatSlicer';
 import { sliceKeyLabel } from './sliceViewKeys';
 
+/** Generate knob readouts: one percent format whether the knob runs 0..1 or 0..100. */
+const percentOfOne = (v: number) => `${Math.round(v * 100)}%`;
+const percentOfHundred = (v: number) => `${Math.round(v)}%`;
+
 /** A typed value, written on Enter or blur; Escape or a bad entry restores the shown value. */
 const TypedField: React.FC<{ label: string; value: string; title: string; onCommit: (text: string) => boolean }> = ({ label, value, title, onCommit }) => {
   const [draft, setDraft] = useState<string | null>(null);
@@ -301,22 +305,22 @@ export const BeatSlicerPanel: React.FC<BeatSlicerPanelProps> = ({ slicer, audioB
               <div className="flex items-center gap-3">
                 <Knob
                   label="Density" size="sm" min={0} max={1} defaultValue={DEFAULT_CHOP_OPTIONS.density}
-                  value={chopOptions.density}
+                  value={chopOptions.density} formatValue={percentOfOne}
                   onChange={(v) => setChopOptions((o) => ({ ...o, density: v }))}
                 />
                 <Knob
                   label="Variation" size="sm" min={0} max={100} step={1} defaultValue={DEFAULT_CHOP_OPTIONS.variation * 100}
                   title="0 plays the break's own bars in order; 100 re-orders and mutates every bar"
-                  value={Math.round((chopOptions.drift ?? chopOptions.variation) * 100)}
+                  value={Math.round((chopOptions.drift ?? chopOptions.variation) * 100)} formatValue={percentOfHundred}
                   onChange={(v) => setChopOptions((o) => ({ ...o, drift: v / 100, variation: v / 100 }))}
                 />
                 <Knob
                   label="Fill Frequency" size="sm" min={0} max={100} step={1} defaultValue={50}
                   title="0 writes no fills; 100 fills every phrase end and mid-phrase, and often between"
-                  value={Math.round((chopOptions.fillFrequency ?? 0.5) * 100)}
+                  value={Math.round((chopOptions.fillFrequency ?? 0.5) * 100)} formatValue={percentOfHundred}
                   onChange={(v) => setChopOptions((o) => ({ ...o, fillFrequency: v / 100 }))}
                 />
-                <div className="flex-1 space-y-1">
+                <div className="space-y-1">
                   <TypedField label="Seed" title="Seed number: the same seed and settings give the same pattern"
                     value={String(chopOptions.seed)}
                     onCommit={(text) => {
@@ -337,17 +341,17 @@ export const BeatSlicerPanel: React.FC<BeatSlicerPanelProps> = ({ slicer, audioB
               <div className="flex items-center gap-3">
                 <Knob
                   label="Rolls" size="sm" min={0} max={1} defaultValue={1}
-                  value={chopOptions.rolls ?? 1}
+                  value={chopOptions.rolls ?? 1} formatValue={percentOfOne}
                   onChange={(v) => setChopOptions((o) => ({ ...o, rolls: v }))}
                 />
                 <Knob
                   label="Reverses" size="sm" min={0} max={1} defaultValue={DEFAULT_CHOP_OPTIONS.variation}
-                  value={chopOptions.reverses ?? chopOptions.variation}
+                  value={chopOptions.reverses ?? chopOptions.variation} formatValue={percentOfOne}
                   onChange={(v) => setChopOptions((o) => ({ ...o, reverses: v }))}
                 />
                 <Knob
                   label="Stutter" size="sm" min={0} max={1} defaultValue={DEFAULT_CHOP_OPTIONS.variation}
-                  value={chopOptions.stutter ?? chopOptions.variation}
+                  value={chopOptions.stutter ?? chopOptions.variation} formatValue={percentOfOne}
                   onChange={(v) => setChopOptions((o) => ({ ...o, stutter: v }))}
                 />
                 <Toggle
@@ -359,17 +363,17 @@ export const BeatSlicerPanel: React.FC<BeatSlicerPanelProps> = ({ slicer, audioB
               <div className="flex items-center gap-3">
                 <Knob
                   label="Pitch Down" size="sm" min={0} max={1} defaultValue={0}
-                  value={chopOptions.pitchDown ?? 0}
+                  value={chopOptions.pitchDown ?? 0} formatValue={percentOfOne}
                   onChange={(v) => setChopOptions((o) => ({ ...o, pitchDown: v }))}
                 />
                 <Knob
                   label="Pitch Drop" size="sm" min={0} max={1} defaultValue={0}
-                  value={chopOptions.pitchDrop ?? 0}
+                  value={chopOptions.pitchDrop ?? 0} formatValue={percentOfOne}
                   onChange={(v) => setChopOptions((o) => ({ ...o, pitchDrop: v }))}
                 />
                 <Knob
                   label="Stretch" size="sm" min={0} max={1} defaultValue={0}
-                  value={chopOptions.stretch ?? 0}
+                  value={chopOptions.stretch ?? 0} formatValue={percentOfOne}
                   onChange={(v) => setChopOptions((o) => ({ ...o, stretch: v }))}
                 />
                 <Toggle

@@ -382,7 +382,7 @@ export const UnifiedInstrumentEditor: React.FC<UnifiedInstrumentEditorProps> = (
   const hasHardwareGeneric = hasHardwareUI(instrument.synthType);
 
   return (
-    <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+    <div className="synth-editor-container bg-dark-bg">
       {/* Common header with visualization */}
       <EditorHeader
         instrument={instrument}
