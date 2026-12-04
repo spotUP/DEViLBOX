@@ -5,6 +5,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import type { Pattern, TrackerCell } from '@typedefs/tracker';
 import type { InstrumentChange } from '@stores/useHistoryStore';
+import type { InstrumentConfig } from '@typedefs/instrument';
 import { SLICES } from '@/lib/audio/__tests__/chopFixture';
 import { chopPatternFingerprint, generateChopPattern, type ChopOptions } from '@/lib/audio/BreakPatternGenerator';
 import { chopLaneCells, handEditedRows, type ChopRegionCore } from '@/lib/audio/chopRegion';
@@ -48,10 +49,10 @@ vi.mock('@stores', () => ({
 
 // The Generate store path: reuse or make slice instruments; made ids go to `created`.
 vi.mock('@/lib/audio/breakPatternToTracker', () => ({
-  sliceInstrumentIds: async (_source: unknown, _slices: unknown, indices: readonly number[], reverse: boolean, created: number[]) => {
+  sliceInstrumentIds: async (_source: unknown, _slices: unknown, indices: readonly number[], reverse: boolean, created: InstrumentChange[]) => {
     const n = state.created.push({ reverse, indices: [...indices] }) - 1;
     const ids = new Map(indices.map((slice, k) => [slice, 500 + n * 50 + k] as [number, number]));
-    created.push(...ids.values());
+    created.push(...[...ids.values()].map((id) => ({ id, before: null, after: { id } as InstrumentConfig })));
     return ids;
   },
 }));

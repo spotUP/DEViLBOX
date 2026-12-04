@@ -383,17 +383,26 @@ function syncBulkEdit(
 }
 
 /** Write instrument changes through useInstrumentStore (undo restores `before`, redo `after`). */
-function applyInstrumentChanges(changes: InstrumentChange[], dir: 'undo' | 'redo'): void {
+export function applyInstrumentChanges(changes: InstrumentChange[], dir: 'undo' | 'redo'): void {
   const inst = useInstrumentStore.getState();
   for (const c of dir === 'undo' ? [...changes].reverse() : changes) {
     const target = dir === 'undo' ? c.before : c.after;
     const exists = useInstrumentStore.getState().instruments.some((x) => x.id === c.id);
     if (!target) { if (exists) inst.deleteInstrument(c.id); continue; }
     if (!exists) { inst.addInstrument(structuredClone(target)); continue; }
-    // updateInstrument deep-merges, so keys the other side added are cleared explicitly.
-    const other = dir === 'undo' ? c.after : c.before;
-    const cleared = Object.fromEntries(Object.keys(other ?? {}).filter((k) => !(k in target)).map((k) => [k, undefined]));
-    inst.updateInstrument(c.id, { ...cleared, ...structuredClone(target) });
+    // updateInstrument merges one level deep (instrument, then e.g. sample), so keys the other side
+    // added are cleared explicitly at both levels: undoing a slice in a reused empty slot drops its audio.
+    const other = (dir === 'undo' ? c.after : c.before) as Record<string, unknown> | null;
+    const next = structuredClone(target) as unknown as Record<string, unknown>;
+    const isObject = (v: unknown): v is Record<string, unknown> => !!v && typeof v === 'object' && !Array.isArray(v);
+    const update: Record<string, unknown> = {};
+    for (const [k, v] of Object.entries(other ?? {})) {
+      if (!(k in next)) update[k] = undefined;
+      else if (isObject(v) && isObject(next[k])) {
+        update[k] = { ...Object.fromEntries(Object.keys(v).filter((n) => !(n in (next[k] as object))).map((n) => [n, undefined])), ...next[k] as object };
+      }
+    }
+    inst.updateInstrument(c.id, { ...next, ...update } as Parameters<typeof inst.updateInstrument>[1]);
   }
 }
 

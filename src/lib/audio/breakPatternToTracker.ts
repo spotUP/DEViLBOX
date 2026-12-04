@@ -9,7 +9,7 @@ import type { InstrumentConfig } from '../../types/instrument';
 import type { InstrumentChange } from '../../stores/useHistoryStore';
 import type { BeatSlice } from '../../types/beatSlicer';
 import { useInstrumentStore, useTrackerStore, useCursorStore, useTransportStore } from '../../stores';
-import { createEmptyPattern } from '../../stores/useTrackerStore';
+import { applyInstrumentChanges, createEmptyPattern } from '../../stores/useTrackerStore';
 import { getActiveFormatLimits, checkFormatViolation } from '../formatCompatibility';
 import { stringNoteToXM } from '../xmConversions';
 import { analyzeBreak } from './BeatSliceAnalyzer';
@@ -35,9 +35,13 @@ function findSliceInstrument(source: InstrumentConfig, slice: BeatSlice, reverse
     && inst.sample.sliceEnd === slice.endFrame && Boolean(inst.sample.reverse) === reverse)?.id;
 }
 
-/** Slice instrument ids of `indices` (map slice -> id): reused when the song has them, else made; made ids go to `created`. */
+/**
+ * Slice instrument ids of `indices` (map slice -> id): reused when the song has them, else made.
+ * Each made one goes to `created` as its undo change: `before` is what its slot held (an empty
+ * MOD/S3M slot it reused, name and all) or null, so undo puts the slot back instead of deleting it.
+ */
 export async function sliceInstrumentIds(
-  source: InstrumentConfig, slices: BeatSlice[], indices: readonly number[], reverse: boolean, created: number[],
+  source: InstrumentConfig, slices: BeatSlice[], indices: readonly number[], reverse: boolean, created: InstrumentChange[],
 ): Promise<Map<number, number>> {
   const ids = new Map<number, number>();
   const missing: number[] = [];
@@ -47,10 +51,14 @@ export async function sliceInstrumentIds(
   }
   if (missing.length > 0) {
     const store = useInstrumentStore.getState();
+    const prior = new Map(store.instruments.map((inst) => [inst.id, inst]));
     const made = await store.createSlicedInstruments(source.id, missing.map((i) => slices[i]), reverse ? 'Reverse' : 'Slice', reverse);
+    const now = useInstrumentStore.getState().instruments;
     made.forEach((id, n) => {
       ids.set(missing[n], id);
-      created.push(id);
+      const after = now.find((inst) => inst.id === id);
+      const before = prior.get(id);
+      if (after) created.push({ id, before: before ? structuredClone(before) : null, after: structuredClone(after) });
     });
     store.setCurrentInstrument(source.id);
   }
@@ -74,7 +82,7 @@ function segmentCuts(segments: OffsetSegments, audioBuffer: AudioBuffer): BeatSl
  * has them, else made; made ids go to `created`. Throws when they cannot be made.
  */
 async function segmentInstrumentIds(
-  source: InstrumentConfig, audioBuffer: AudioBuffer, segments: OffsetSegments, created: number[],
+  source: InstrumentConfig, audioBuffer: AudioBuffer, segments: OffsetSegments, created: InstrumentChange[],
 ): Promise<[number, number][] | undefined> {
   if (segments.length < 2) return undefined;
   const cuts = segmentCuts(segments, audioBuffer);
@@ -167,8 +175,8 @@ export async function writeChopPattern(
   const needInstrument = useOffset ? [...new Set(slideSlices)] : slices.map((_, i) => i);
 
   // Instruments made here go into the Generate undo step, so one undo removes them with the patterns.
-  const created: number[] = [];
-  const dropCreated = () => { for (const id of created) useInstrumentStore.getState().deleteInstrument(id); };
+  const created: InstrumentChange[] = [];
+  const dropCreated = () => applyInstrumentChanges(created, 'undo');
   const forward = await sliceInstrumentIds(source, slices, needInstrument, false, created);
   if (forward.size < needInstrument.length) { dropCreated(); throw new Error('Could not create the slice instruments'); }
   // 9xx cannot play backwards: reverse hits always use a reversed slice instrument.
@@ -225,10 +233,6 @@ export async function writeChopPattern(
     throw new Error('Generation cancelled at the song format limit');
   }
 
-  const instruments: InstrumentChange[] = created.flatMap((id) => {
-    const config = useInstrumentStore.getState().instruments.find((inst) => inst.id === id);
-    return config ? [{ id, before: null, after: structuredClone(config) }] : [];
-  });
   tracker.multiPatternEdit(replace ? 'Regenerate chopped break' : 'Generate chopped break', (song) => {
     targets.forEach((index) => {
       const old = song.patterns[index];
@@ -247,7 +251,7 @@ export async function writeChopPattern(
       const pattern = song.patterns[index];
       pattern.chopRegion = { ...structuredClone(region), index: n, firstBar: n * 4, fingerprint: chopPatternFingerprint(pattern) };
     });
-  }, instruments);
+  }, created);
   // The rows are 16ths at the song speed, so the break plays at its own tempo.
   useTransportStore.getState().setBPM(Math.round(analysis.bpm));
 
@@ -273,13 +277,13 @@ export async function adoptChopPattern(source: InstrumentConfig, patternIndex: n
   const offsetInstruments = new Set([source.id, ...segmentCuts(offsetSplit.segments, audioBuffer)
     .flatMap((cut) => findSliceInstrument(source, cut, false) ?? [])]);
   const useOffset = channels.some((ch) => before?.channels[ch]?.rows.some((r) => offsetInstruments.has(r.instrument) && r.effTyp === 0x09));
-  const created: number[] = [];
+  const created: InstrumentChange[] = [];
   const forward = await sliceInstrumentIds(source, slices, useOffset ? [] : slices.map((_, i) => i), false, created);
   let segments: [number, number][] | undefined;
   try {
     segments = useOffset ? await segmentInstrumentIds(source, audioBuffer, offsetSplit.segments, created) : undefined;
   } catch (error) {
-    for (const id of created) useInstrumentStore.getState().deleteInstrument(id);
+    applyInstrumentChanges(created, 'undo');
     throw error;
   }
   const reverseInstrumentIds = slices.flatMap((slice, i): [number, number][] => {
@@ -307,13 +311,9 @@ export async function adoptChopPattern(source: InstrumentConfig, patternIndex: n
     lockedRows: [],
   });
   if (!region) {
-    for (const id of created) useInstrumentStore.getState().deleteInstrument(id);
+    applyInstrumentChanges(created, 'undo');
     throw new Error('No slice hits to adopt');
   }
-  const instruments: InstrumentChange[] = created.flatMap((id) => {
-    const config = useInstrumentStore.getState().instruments.find((inst) => inst.id === id);
-    return config ? [{ id, before: null, after: structuredClone(config) }] : [];
-  });
-  tracker.multiPatternEdit('Adopt as Chop', (song) => { song.patterns[patternIndex].chopRegion = region; }, instruments);
+  tracker.multiPatternEdit('Adopt as Chop', (song) => { song.patterns[patternIndex].chopRegion = region; }, created);
   return region.lockedRows.length;
 }

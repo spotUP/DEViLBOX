@@ -29,9 +29,28 @@ export async function sampleSlotLimit(): Promise<number | null> {
       // No module info: the format limit below still holds.
     }
   }
+  return sampleSlotLimitNow();
+}
+
+/**
+ * sampleSlotLimit without the module check, for the allocators that must answer at once.
+ * shortcut: a module with XM/IT instruments (limit 0) is not seen here, the bridge then refuses
+ * its slot as before; make the caller async to use sampleSlotLimit when that case matters.
+ */
+export function sampleSlotLimitNow(): number | null {
   const fmt = getFormatStoreRefOrNull()?.getState() as { libopenmptFileData?: ArrayBuffer | null } | undefined;
   if (!fmt?.libopenmptFileData) return null;
   return getActiveFormatLimits()?.maxInstruments ?? null;
+}
+
+/**
+ * The id a new sample instrument takes now: undefined when the song has no slot limit (the caller
+ * allocates as before), the lowest empty slot within the limit, or a refusal notice when none is free.
+ */
+export function takeSampleSlot(instruments: readonly InstrumentConfig[]): number | { refusal: string } | undefined {
+  const limit = sampleSlotLimitNow();
+  if (limit === null) return undefined;
+  return freeSampleSlots(instruments, limit)[0] ?? { refusal: sampleSlotRefusal(limit, 0, 1) };
 }
 
 /**

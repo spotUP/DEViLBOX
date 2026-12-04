@@ -1484,6 +1484,8 @@ export function cloneInstrument(params: Record<string, unknown>): Record<string,
   const refusal = synthRefusal(source.synthType);
   if (refusal) return { ok: false, error: refusal };
   const newId = useInstrumentStore.getState().cloneInstrument(params.id as number);
+  // -1: the song has no empty sample slot left (the store warned why).
+  if (newId < 0) return { ok: false, error: 'No empty sample slot left in this song; nothing was cloned.' };
   return { ok: true, newInstrumentId: newId };
 }
 

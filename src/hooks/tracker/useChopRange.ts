@@ -148,7 +148,7 @@ export function createGestureKey(idleMs = CHOP_GESTURE_IDLE_MS): { take: (base: 
 export async function makeChopInstruments(
   region: ChopRegion, missing: { reverse: readonly number[]; forward: readonly number[] },
 ): Promise<{ reverse: Map<number, number>; forward: Map<number, number>; instruments: InstrumentChange[] }> {
-  const created: number[] = [];
+  const instruments: InstrumentChange[] = [];
   let reverse = new Map<number, number>();
   let forward = new Map<number, number>();
   const source = useInstrumentStore.getState().instruments.find((inst) => inst.id === region.sourceInstrumentId);
@@ -156,13 +156,9 @@ export async function makeChopInstruments(
   // Slices re-detected since Generate no longer match the snapshot: those hits keep their fallback.
   const known = (list: readonly number[]) => list.filter((i) => i < slices.length);
   if (source && (missing.reverse.length > 0 || missing.forward.length > 0)) {
-    forward = await sliceInstrumentIds(source, slices, known(missing.forward), false, created);
-    reverse = await sliceInstrumentIds(source, slices, known(missing.reverse), true, created);
+    forward = await sliceInstrumentIds(source, slices, known(missing.forward), false, instruments);
+    reverse = await sliceInstrumentIds(source, slices, known(missing.reverse), true, instruments);
   }
-  const instruments: InstrumentChange[] = created.flatMap((id) => {
-    const config = useInstrumentStore.getState().instruments.find((inst) => inst.id === id);
-    return config ? [{ id, before: null, after: structuredClone(config) }] : [];
-  });
   return { reverse, forward, instruments };
 }
 

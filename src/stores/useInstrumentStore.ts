@@ -84,7 +84,7 @@ import {
   buildDrumKitFromSlices,
 } from './instrument/sampleOperations';
 import { buildFurnaceDrumKit } from './instrument/furnaceDrumKit';
-import { freeSampleSlots, sampleSlotLimit, sampleSlotRefusal } from '@engine/libopenmpt/sampleSlots';
+import { freeSampleSlots, sampleSlotLimit, sampleSlotRefusal, takeSampleSlot } from '@engine/libopenmpt/sampleSlots';
 import {
   createEffectFromConfig,
   removeEffectFromList,
@@ -1217,6 +1217,13 @@ export const useInstrumentStore = create<InstrumentStore>()(
 
     addInstrument: (config) => {
       if (refuseSynth(config.synthType)) return;
+      // An out-of-range id (0, a Date.now() timestamp) asks for a new one. A sample instrument in a
+      // song with a slot limit (a loaded MOD/S3M) takes the lowest empty slot, else nothing is added.
+      const needsId = config.id < 1 || config.id > 128;
+      const slot = needsId && (config.synthType === 'Sampler' || config.synthType === 'Player')
+        ? takeSampleSlot(get().instruments) : undefined;
+      if (typeof slot === 'object') { notify.warning(slot.refusal); return; }
+      let reusedSlot = false;
       // Format compat: synth instrument — deferred to export-time validation
       // (synth instruments still work in DEViLBOX; only matters when exporting to native format)
       set((state) => {
@@ -1224,7 +1231,15 @@ export const useInstrumentStore = create<InstrumentStore>()(
         const finalConfig = { ...config };
 
         // Sanitize out-of-range IDs (e.g. Date.now() timestamps) to valid 1-128 range
-        if (finalConfig.id < 1 || finalConfig.id > 128) {
+        if (slot !== undefined) {
+          finalConfig.id = slot;
+          const at = state.instruments.findIndex((i) => i.id === slot);
+          if (at >= 0) {
+            // A reused empty slot is replaced whole (below); it keeps its name text only when the new one has none.
+            if (!config.name?.trim()) finalConfig.name = state.instruments[at].name;
+            reusedSlot = true;
+          }
+        } else if (needsId) {
           const existingIds = state.instruments.map(i => i.id);
           finalConfig.id = findNextId(existingIds);
         }
@@ -1237,7 +1252,9 @@ export const useInstrumentStore = create<InstrumentStore>()(
 
         // Check if instrument with this ID already exists
         const existing = state.instruments.find((i) => i.id === finalConfig.id);
-        if (existing) {
+        if (existing && reusedSlot) {
+          state.instruments[state.instruments.findIndex((i) => i.id === finalConfig.id)] = finalConfig;
+        } else if (existing) {
           // Update existing instrument
           Object.assign(existing, finalConfig);
         } else {
@@ -1252,6 +1269,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
       if (savedConfig) {
         import('../engine/ToneEngine').then(({ getToneEngine }) => {
           const engine = getToneEngine();
+          if (reusedSlot) engine.invalidateInstrument(savedConfig.id);
           engine.ensureInstrumentReady(savedConfig);
         });
       }
@@ -1331,16 +1349,23 @@ export const useInstrumentStore = create<InstrumentStore>()(
       if (!original) return id;
       if (refuseSynth(original.synthType)) return -1;
 
-      const existingIds = get().instruments.map((i) => i.id);
-      const newId = findNextId(existingIds);
+      // A sample clone in a song with a slot limit (a loaded MOD/S3M) takes the lowest empty slot,
+      // under its own "(Copy)" name, else nothing is made.
+      const slot = original.synthType === 'Sampler' || original.synthType === 'Player'
+        ? takeSampleSlot(get().instruments) : undefined;
+      if (typeof slot === 'object') { notify.warning(slot.refusal); return -1; }
+      const newId = slot ?? findNextId(get().instruments.map((i) => i.id));
+      const reused = get().instruments.some((i) => i.id === newId);
 
       set((state) => {
         const cloned: InstrumentConfig = structuredClone(original);
         cloned.id = newId;
         cloned.name = `${original.name} (Copy)`;
-        state.instruments.push(cloned);
+        const at = state.instruments.findIndex((i) => i.id === newId);
+        if (at >= 0) state.instruments[at] = cloned; else state.instruments.push(cloned);
         state.currentInstrumentId = newId;
       });
+      if (reused) getToneEngine().invalidateInstrument(newId);
 
       return newId;
     },
