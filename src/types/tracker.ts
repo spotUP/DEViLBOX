@@ -273,6 +273,11 @@ export interface ChopRegion {
   furnaceEffects?: true;
   /** Tracker format the gate, fade, sweep and pan codes are written for (chopEffectFormat); absent = 'xm'. */
   effectFormat?: 'mod' | 'xm' | 'it';
+  /**
+   * Furnace song: chip scale of the fade and sweep amounts (FurnaceChopScale), volMax per lane
+   * (channels[k]). Absent on regions written before it: those keep the tracker amounts.
+   */
+  furnaceScale?: { volMax: number[]; slidesOnFirstTick: boolean; pitchSlideSpeed: number; linearPitch: boolean };
   /** Locked events of the Generate lock grid. */
   lockedRows: ChopEvent[];
   /** Generation rows the owner locked in the slice lane: Reroll, knobs, Rotate and Shuffle keep them like hand edits. */

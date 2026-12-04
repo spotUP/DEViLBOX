@@ -3,7 +3,7 @@ import { describe, it, expect } from 'vitest';
 import {
   chopEventsToCells, generateChopPattern, DEFAULT_CHOP_OPTIONS,
   NOTE_CUT_CODE, VOLUME_SLIDE_CODE, PORTA_UP_CODE, PORTA_DOWN_CODE, PANNING_CODE,
-  type ChopEvent, type ChopCellOptions, type ChopOptions,
+  type ChopEvent, type ChopCellOptions, type ChopOptions, type FurnaceChopScale,
 } from '../BreakPatternGenerator';
 import { SLICES } from './chopFixture';
 
@@ -63,6 +63,49 @@ describe('chop effect codes per format', () => {
     expect(chopEventsToCells([ev(0, 0, { pan: 0x20 })], furnace)[0]).toMatchObject({ effTyp: 0x80, eff: 0x20 });
     const mod = chopEventsToCells([ev(0, 0, { pan: 0x20 })], tracker('mod'))[0];
     expect([mod.effTyp, mod.eff, mod.effTyp2 ?? 0, mod.effTyp3 ?? 0]).toEqual([0, 0, 0, 0]);
+  });
+});
+
+describe('Furnace chop effects scaled per chip', () => {
+  // Furnace 0Axy moves x / 4 chip volume steps per tick on every tick (FurnaceSequencer.cpp:844-850, 1716);
+  // linear-pitch 01xx/02xx slide xx * pitchSlideSpeed / 128 semitone per tick on every chip (1904-1908).
+  const chip = (scale: Partial<FurnaceChopScale>): ChopCellOptions => ({
+    ...furnace, furnaceScale: { volMax: 127, slidesOnFirstTick: true, pitchSlideSpeed: 4, linearPitch: true, ...scale },
+  });
+  const fadeOut = (o: ChopCellOptions) => chopEventsToCells([ev(0, 0, { fade: 'out' }), ev(4, 1)], o)[0];
+
+  it('PSG (AY-3-8910, volume 0-15): fade out 15 steps over 4 rows x 6 ticks = 0A03, fade in 0A30', () => {
+    expect(fadeOut(chip({ volMax: 15 }))).toMatchObject({ effTyp: 0x0A, eff: 0x03 });
+    // Velocity 0.5 = volume 8 of 15: 7 to go over 2 rows x 6 ticks, ceil(7 * 4 / 12) = 3 up.
+    expect(chopEventsToCells([ev(0, 0, { fade: 'in', velocity: 0.5 }), ev(2, 1)], chip({ volMax: 15 }))[0]).toMatchObject({ effTyp: 0x0A, eff: 0x30 });
+  });
+
+  it('FM (YM2612, volume 0-127): fade out needs ceil(127 * 4 / 24) = 22, clamped to 0A0F', () => {
+    expect(fadeOut(chip({ volMax: 127 }))).toMatchObject({ effTyp: 0x0A, eff: 0x0F });
+  });
+
+  it('Amiga / sample chips (volume 0-64): fade out ceil(64 * 4 / 24) = 0A0B; no slide on the first tick = 0A0D', () => {
+    expect(fadeOut(chip({ volMax: 64 }))).toMatchObject({ effTyp: 0x0A, eff: 0x0B });
+    expect(fadeOut(chip({ volMax: 64, slidesOnFirstTick: false }))).toMatchObject({ effTyp: 0x0A, eff: 0x0D });
+  });
+
+  it('sweep: linear pitch scales XM xx by 8 * (speed - 1) / (pitchSlideSpeed * ticks); non-linear keeps xx', () => {
+    // XM 2xx 5 at speed 6 = 25/16 semitone per row; Furnace 02xx 8 * 4 / 128 * 6 ticks = 24/16.
+    expect(chopEventsToCells([ev(0, 0, { sweep: -5 })], chip({}))[0]).toMatchObject({ effTyp: 0x02, eff: 8 });
+    expect(chopEventsToCells([ev(0, 0, { sweep: 5 })], chip({ pitchSlideSpeed: 1 }))[0]).toMatchObject({ effTyp: 0x01, eff: 33 });
+    expect(chopEventsToCells([ev(0, 0, { sweep: 5 })], chip({ linearPitch: false }))[0]).toMatchObject({ effTyp: 0x01, eff: 5 });
+  });
+
+  it('column 4: all four effects fit, pan 80xx last', () => {
+    const cell = chopEventsToCells([ev(0, 0, { gate: 0.5, sweep: 2, fade: 'out', pan: 0x40 })], chip({ volMax: 15 }))[0];
+    expect([cell.effTyp, cell.effTyp2, cell.effTyp3, cell.effTyp4, cell.eff4]).toEqual([0x01, 0x0A, 0xEC, 0x80, 0x40]);
+  });
+
+  it('gate ECxx (ticks) and pan 80xx (linear 00-FF) are the same on every chip', () => {
+    for (const volMax of [15, 64, 127]) {
+      expect(chopEventsToCells([ev(0, 0, { gate: 0.5 })], chip({ volMax }))[0]).toMatchObject({ effTyp: 0xEC, eff: 3 });
+      expect(chopEventsToCells([ev(0, 0, { pan: 0x20 })], chip({ volMax }))[0]).toMatchObject({ effTyp: 0x80, eff: 0x20 });
+    }
   });
 });
 

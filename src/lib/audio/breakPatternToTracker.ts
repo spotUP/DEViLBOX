@@ -22,7 +22,7 @@ import { adoptChopRegion, chopLaneCells, type ChopRegionCore } from './chopRegio
 import { getToneEngine } from '../../engine/ToneEngine';
 import { furnaceVoicePcm } from '../../engine/furnace-dispatch/userSampleWav';
 import { platformHonoursSamplePosition, platformName, sampleModeRefusal, samplePositionRule } from '../../engine/furnace-dispatch/samplePosition';
-import { furnaceChannelChip } from '../import/furnaceEditorCells';
+import { furnaceChannelChip, furnaceChannelVolMax } from '../import/furnaceEditorCells';
 import { furnacePcmFrameRatio } from '../../stores/instrument/sampleOperations';
 import { notify } from '@/stores/useNotificationStore';
 import { DIV_INS_ADPCMA, resolveInsType } from '../export/FurnaceInstrumentEncoder';
@@ -220,6 +220,26 @@ export function sampleOffsetCode(): number {
   return native.compatFlags?.oldSampleOffset ? FURNACE_SAMPLE_POS_OLD : FURNACE_SAMPLE_POS;
 }
 
+/**
+ * The Furnace fields of a chop record: Furnace effect codes, and the chip scale of the fade and sweep
+ * amounts per lane channel (volume maximum, song compat flags; defaults as packCompatFlags in
+ * FurnaceSequencerSerializer.ts). Empty for a tracker song.
+ */
+export function chopFurnaceFields(channels: readonly number[]): Pick<ChopRegionCore, 'furnaceEffects' | 'furnaceScale'> {
+  const native = useFormatStore.getState().furnaceNative;
+  if (!native) return {};
+  const cf = native.compatFlags ?? {};
+  return {
+    furnaceEffects: true,
+    furnaceScale: {
+      volMax: channels.map((ch) => furnaceChannelVolMax(native, ch)),
+      slidesOnFirstTick: !cf.noSlidesOnFirstTick,
+      pitchSlideSpeed: (cf.pitchSlideSpeed as number) || 4,
+      linearPitch: ((cf.linearPitch as number | undefined) ?? 2) !== 0,
+    },
+  };
+}
+
 /** The tracker format whose gate, fade, sweep and pan codes the chop writes: MOD has no panning, IT and S3M share the IT set. */
 export function chopEffectFormat(): ChopTrackerFormat {
   const name = getActiveFormatLimits()?.name;
@@ -338,9 +358,10 @@ export async function writeChopPattern(
   }
   const last = findChopRegeneration(tracker.patterns, source.id);
   // The record holds everything the cells are built from; live chop rebuilds the same cells from it.
+  const laneChannels = Array.from({ length: split?.laneCount ?? 1 }, (_, lane) => channel + lane);
   const region: ChopRegionCore = {
     generation: Math.max(Date.now(), (last?.generation ?? 0) + 1),
-    channels: Array.from({ length: split?.laneCount ?? 1 }, (_, lane) => channel + lane),
+    channels: laneChannels,
     options: structuredClone(genOptions),
     sliceSnapshot: {
       sourceBars: analysis.bars,
@@ -351,7 +372,7 @@ export async function writeChopPattern(
     reverseInstrumentIds: [...reverse],
     ...chopSampleFields(source, audioBuffer, hitSlices, offsetSplit?.offsets ?? null, segments, ratio, analysis.bpm, speed),
     speed,
-    ...(isFurnaceSong() && { furnaceEffects: true as const }),
+    ...chopFurnaceFields(laneChannels),
     effectFormat: chopEffectFormat(),
     lockedRows: [...(options.locked ?? [])],
   };
@@ -455,7 +476,7 @@ export async function adoptChopPattern(source: InstrumentConfig, patternIndex: n
     reverseInstrumentIds,
     ...chopSampleFields(source, audioBuffer, slices, useOffset ? offsetSplit.offsets : null, segments, ratio, analysis.bpm, speed),
     speed,
-    ...(isFurnaceSong() && { furnaceEffects: true as const }),
+    ...chopFurnaceFields(channels),
     effectFormat: chopEffectFormat(),
     lockedRows: [],
   });

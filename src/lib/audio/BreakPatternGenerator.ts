@@ -14,6 +14,7 @@
 import type { AnnotatedBeatSlice } from '../../types/beatSlicer';
 import type { Pattern } from '../../types/tracker';
 import { stepAccent, type Lfsr } from '../../engine/uprough/hitPlacement';
+import { xmVolToFurnace } from '../import/furnaceEditorCells';
 import {
   BACKBONE_STEPS, CHOP_FILL_LANE, CHOP_FX_LANE, CHOP_STYLE_RULES, CHOP_STYLE_STEPS, REVERSE_SNARE_STEPS, chopBarStream, chopSubStream,
   densityBias, pickNoRepeat,
@@ -403,7 +404,7 @@ function addEffectCommands(grid: Bar, roll: readonly number[], amounts: { gate: 
 }
 
 /** The cell fields the generator writes; the shape `setCell` takes. */
-export interface ChopCell { note: number; instrument: number; volume: number; effTyp: number; eff: number; effTyp2?: number; eff2?: number; effTyp3?: number; eff3?: number }
+export interface ChopCell { note: number; instrument: number; volume: number; effTyp: number; eff: number; effTyp2?: number; eff2?: number; effTyp3?: number; eff3?: number; effTyp4?: number; eff4?: number }
 
 export interface ChopCellOptions {
   bars: number;
@@ -419,6 +420,8 @@ export interface ChopCellOptions {
   furnaceEffects?: boolean;
   /** The tracker format the gate, fade, sweep and pan codes are written for (absent = 'xm'); a Furnace song uses 'furnace'. */
   effectFormat?: ChopTrackerFormat;
+  /** Furnace song: the lane's chip scale for fade and sweep amounts (absent = the tracker amounts, as before). */
+  furnaceScale?: FurnaceChopScale;
   /**
    * Sample offset mode: a slice with an entry in `offsets` plays `instrument` (the whole break) with
    * 9xx = its offset, and is cut (ECx) where its slice ends when no hit follows before then.
@@ -597,9 +600,30 @@ export const PANNING_CODE: ChopEffectCodes = { mod: null, xm: 0x08, it: 0x08, fu
  * Effect columns a chop hit may fill: MOD, XM, IT and S3M have one (the volume column holds velocity);
  * a Furnace cell up to the three the chop writes (91xx / retrigger / 92xx).
  */
+/**
+ * What a Furnace chip channel needs to turn the chop's fade and sweep into its own units.
+ * volMax: the channel's GET_VOLMAX (channelVolume.ts maxVolumeOfChannel).
+ * slidesOnFirstTick: the song lacks compat flag noSlidesOnFirstTick (FurnaceSequencer.cpp:1716, 1904).
+ * pitchSlideSpeed / linearPitch: song compat flags (defaults 4 / on, FurnaceSequencerSerializer.ts packCompatFlags).
+ */
+export interface FurnaceChopScale { volMax: number; slidesOnFirstTick: boolean; pitchSlideSpeed: number; linearPitch: boolean }
+
 export const CHOP_EFFECT_COLUMNS: Readonly<Record<ChopEffectFormat, number>> = { mod: 1, xm: 1, it: 1, furnace: 3 };
 
-const COLUMN_FIELDS = [['effTyp', 'eff'], ['effTyp2', 'eff2'], ['effTyp3', 'eff3']] as const;
+const COLUMN_FIELDS = [['effTyp', 'eff'], ['effTyp2', 'eff2'], ['effTyp3', 'eff3'], ['effTyp4', 'eff4']] as const;
+
+/**
+ * Pitch slide param for an XM-unit sweep (xx / 16 semitone per tick, on speed - 1 ticks a row). Furnace in
+ * linear pitch slides xx * pitchSlideSpeed / 128 semitone per tick on every chip (FurnaceSequencer.cpp:1904-1908
+ * sends NOTE_PORTA xx * pitchSlideSpeed; engine.cpp:1846-1849 calcBaseFreq = note << 7 in linear pitch),
+ * so the same rise over a row is xx * 8 * (speed - 1) / (pitchSlideSpeed * slide ticks).
+ */
+function sweepParam(xm: number, speed: number, scale: FurnaceChopScale | undefined): number {
+  // shortcut: non-linear Furnace pitch slides in chip period units that depend on chip and note, so the XM amount stays; upgrade with a per-chip period model.
+  if (!scale || !scale.linearPitch) return Math.min(0xFF, xm);
+  const ticks = scale.slidesOnFirstTick ? speed : speed - 1;
+  return Math.max(1, Math.min(0xFF, Math.round(xm * 8 * Math.max(1, speed - 1) / (scale.pitchSlideSpeed * Math.max(1, ticks)))));
+}
 
 /** Writes code + param into the first empty column of the first `columns`; false when all are taken. */
 function setFreeColumn(cell: ChopCell, columns: number, code: number, param: number): boolean {
@@ -618,8 +642,11 @@ function setFreeColumn(cell: ChopCell, columns: number, code: number, param: num
  */
 function writeEffectCommands(cells: ChopCell[], events: readonly ChopEvent[], options: ChopCellOptions): void {
   const format: ChopEffectFormat = options.furnaceEffects ? 'furnace' : options.effectFormat ?? 'xm';
-  const columns = CHOP_EFFECT_COLUMNS[format];
   const { speed } = options;
+  const scale = format === 'furnace' ? options.furnaceScale : undefined;
+  // A chip-scaled Furnace record also fills column 4 (pan); records from before keep three, so their cells match.
+  const columns = scale ? 4 : CHOP_EFFECT_COLUMNS[format];
+  const slideTicks = scale?.slidesOnFirstTick ? speed : speed - 1;
   const hitRows = new Set(events.map((e) => e.bar * 16 + e.step));
   for (const event of events) {
     const row = event.bar * 16 + event.step;
@@ -629,12 +656,15 @@ function writeEffectCommands(cells: ChopCell[], events: readonly ChopEvent[], op
     while (row + tail + 1 < Math.min(cells.length, (event.bar + 1) * 16) && !hitRows.has(row + tail + 1)) tail++;
     const wanted: { code: number | null; param: number; runs: boolean }[] = [];
     if (event.sweep) {
-      wanted.push({ code: (event.sweep > 0 ? PORTA_UP_CODE : PORTA_DOWN_CODE)[format], param: Math.min(0xFF, Math.abs(event.sweep)), runs: true });
+      wanted.push({ code: (event.sweep > 0 ? PORTA_UP_CODE : PORTA_DOWN_CODE)[format], param: sweepParam(Math.abs(event.sweep), speed, scale), runs: true });
     }
-    if (event.fade && speed > 1) {
-      // Reach silence (out) or full volume (in) by the next hit: the slide moves on every tick but the first of a row.
-      const volume = cell.volume - 0x10;
-      const rate = Math.max(1, Math.min(15, Math.ceil((event.fade === 'out' ? volume : 64 - volume) / ((tail + 1) * (speed - 1)))));
+    if (event.fade && slideTicks > 0) {
+      // Reach silence (out) or full volume (in) by the next hit. Tracker: one volume step (of 64) per tick
+      // and x, on every tick but the first of a row. Furnace 0Axy moves x * 64 of ch.volume (volume << 8)
+      // per tick, so x / 4 of the chip's own volume steps (FurnaceSequencer.cpp:844-850, applied at 1716).
+      const volume = scale ? xmVolToFurnace(cell.volume, scale.volMax) : cell.volume - 0x10;
+      const need = event.fade === 'out' ? volume : (scale ? scale.volMax : 64) - volume;
+      const rate = Math.max(1, Math.min(15, Math.ceil((scale ? need * 4 : need) / ((tail + 1) * slideTicks))));
       wanted.push({ code: VOLUME_SLIDE_CODE[format], param: event.fade === 'out' ? rate : rate << 4, runs: true });
     }
     if (event.gate !== undefined) {

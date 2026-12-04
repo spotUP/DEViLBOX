@@ -22,8 +22,9 @@ type ChopPattern = Pick<Pattern, 'channels' | 'chopRegion'>;
 export const CHOP_ROWS_PER_BEAT = 4;
 
 /** The cell options Generate used, rebuilt from the record. */
-export function chopCellOptions(region: ChopRegionCore): ChopCellOptions {
+export function chopCellOptions(region: ChopRegionCore, lane = 0): ChopCellOptions {
   const instrument = region.sourceInstrumentId;
+  const scale = region.furnaceScale;
   return {
     bars: region.options.bars,
     instrumentIds: region.instrumentIds,
@@ -32,6 +33,7 @@ export function chopCellOptions(region: ChopRegionCore): ChopCellOptions {
     speed: region.speed,
     furnaceEffects: region.furnaceEffects,
     effectFormat: region.effectFormat,
+    furnaceScale: scale && { ...scale, volMax: scale.volMax[lane] ?? scale.volMax[0] },
     sampleOffset: region.sampleOffset && {
       instrument, offsets: new Map(region.sampleOffset.offsets), sliceRows: region.sampleOffset.sliceRows,
       segments: region.sampleOffset.segments, effTyp: region.sampleOffset.effTyp,
@@ -43,10 +45,9 @@ export function chopCellOptions(region: ChopRegionCore): ChopCellOptions {
 
 /** Cells per lane (lane k writes channel `region.channels[k]`), `bars * 16` rows each. */
 export function chopLaneCells(region: ChopRegionCore, events: readonly ChopEvent[]): ChopCell[][] {
-  const cellOptions = chopCellOptions(region);
-  if (!region.options.splitChannels) return [chopEventsToCells(events, cellOptions)];
+  if (!region.options.splitChannels) return [chopEventsToCells(events, chopCellOptions(region))];
   const split = chopEventLanes(events, region.sliceSnapshot.slices, region.channels.length);
-  return region.channels.map((_, lane) => chopEventsToCells(events.filter((_, i) => split.lanes[i] === lane), cellOptions));
+  return region.channels.map((_, lane) => chopEventsToCells(events.filter((_, i) => split.lanes[i] === lane), chopCellOptions(region, lane)));
 }
 
 /**
@@ -76,13 +77,16 @@ export function expectedChopCells(region: ChopRegionCore): ChopCell[][] {
 function sameCell(a: TrackerCell | undefined, b: ChopCell): boolean {
   return a !== undefined && a.note === b.note && a.instrument === b.instrument && a.volume === b.volume
     && a.effTyp === b.effTyp && a.eff === b.eff && (a.effTyp2 ?? 0) === (b.effTyp2 ?? 0) && (a.eff2 ?? 0) === (b.eff2 ?? 0)
-    && (a.effTyp3 ?? 0) === (b.effTyp3 ?? 0) && (a.eff3 ?? 0) === (b.eff3 ?? 0);
+    && (a.effTyp3 ?? 0) === (b.effTyp3 ?? 0) && (a.eff3 ?? 0) === (b.eff3 ?? 0)
+    && (a.effTyp4 ?? 0) === (b.effTyp4 ?? 0) && (a.eff4 ?? 0) === (b.eff4 ?? 0);
 }
 
 function writeCell(row: TrackerCell, cell: ChopCell): void {
   Object.assign(row, { ...cell, effTyp2: cell.effTyp2 ?? 0, eff2: cell.eff2 ?? 0 });
   // Column 3 is written only where a 92xx is or was: other rows keep their shape.
   if (cell.effTyp3 !== undefined || row.effTyp3 !== undefined) { row.effTyp3 = cell.effTyp3 ?? 0; row.eff3 = cell.eff3 ?? 0; }
+  // Column 4 likewise, only where a chip-scaled Furnace pan is or was.
+  if (cell.effTyp4 !== undefined || row.effTyp4 !== undefined) { row.effTyp4 = cell.effTyp4 ?? 0; row.eff4 = cell.eff4 ?? 0; }
 }
 
 /** Calls `visit` for every lane row of a pattern of the generation: its row in the generation and the cell there. */
