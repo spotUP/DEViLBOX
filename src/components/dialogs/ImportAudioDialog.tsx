@@ -209,7 +209,7 @@ export const ImportAudioDialog: React.FC<ImportAudioDialogProps> = ({
           : -60;
 
         const instrument: InstrumentConfig = {
-          id: Date.now() % 128 || 1,
+          id: 0, // addInstrument takes the slot (sampleSlots.takeSampleSlot) or refuses at the format limit
           name: preview.name,
           type: 'sample',
           synthType: 'Sampler',
@@ -246,7 +246,7 @@ export const ImportAudioDialog: React.FC<ImportAudioDialogProps> = ({
         const dataUrl = `data:${mimeType};base64,${btoa(binary)}`;
 
         const instrument: InstrumentConfig = {
-          id: Date.now() % 128 || 1,
+          id: 0, // addInstrument takes the slot (sampleSlots.takeSampleSlot) or refuses at the format limit
           name: preview.name,
           type: 'sample',
           synthType: 'Sampler',
