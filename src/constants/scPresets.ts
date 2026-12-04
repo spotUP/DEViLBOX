@@ -3,15 +3,19 @@
  *
  * Curated from SCLOrkSynths (https://github.com/SCLOrkHub/SCLOrkSynths)
  * Licensed under GPL-3.0. Original authors credited per preset.
+ * Presets from other licensed sources live in scPresetsExtra.ts and are appended below.
  *
  * These are source-code templates — they must be compiled via the SC
  * compile endpoint before use. The user loads a preset, can modify the
  * code, then hits Compile to get a working instrument.
  */
 
+import { SC_PRESETS_EXTRA } from './scPresetsExtra';
+
 export interface SCPreset {
   name: string;
   category: string;
+  subcategory?: string;
   credit: string;
   tags: string[];
   source: string;
@@ -23,6 +27,7 @@ export const SC_PRESET_CATEGORIES = [
   'Drums',
   'Guitar',
   'Keys',
+  'Leads',
   'Misc',
   'Organ',
   'Pads',
@@ -37,6 +42,7 @@ export const SC_PRESETS: SCPreset[] = [
   {
     name: 'acidOto3091',
     category: 'Bass',
+    subcategory: 'Acid',
     credit: '08091500Acid309 by otophilia',
     tags: ['pitched', 'acid', 'phat', 'subtractive'],
     source: `/*
@@ -95,6 +101,7 @@ metadata: (
   {
     name: 'acidOto3092',
     category: 'Bass',
+    subcategory: 'Acid',
     credit: 'based on 08091500Acid309 by otophilia',
     tags: ['pitched', 'acid', 'phat', 'subtractive'],
     source: `/*
@@ -150,6 +157,7 @@ metadata: (
   {
     name: 'bassWarsaw',
     category: 'Bass',
+    subcategory: 'Synth',
     credit: 'James Harkins',
     tags: ['bass', 'synth', 'pitched'],
     source: `/*
@@ -187,6 +195,7 @@ metadata: (
   {
     name: 'combs',
     category: 'Bass',
+    subcategory: 'Synth',
     credit: 'Josh Mitchell',
     tags: ['metallic', 'bass', 'synth', 'pitched'],
     source: `/*
@@ -239,6 +248,7 @@ metadata: (
   {
     name: 'doubleBass',
     category: 'Bass',
+    subcategory: 'Acoustic',
     credit: 'Matias Monteagudo',
     tags: ['pitched', 'bass'],
     source: `/*
@@ -349,6 +359,7 @@ metadata: (
   {
     name: 'fmBass',
     category: 'Bass',
+    subcategory: 'FM',
     credit: 'Josh Mitchell',
     tags: ['pitched', 'fm'],
     source: `/*
@@ -442,6 +453,7 @@ metadata: (
   {
     name: 'ikedaBass',
     category: 'Bass',
+    subcategory: 'Sub',
     credit: 'meunier.fabien, possibly by Batuhan Bozkurt',
     tags: ['pitched'],
     source: `/* Retrieved from
@@ -495,6 +507,7 @@ metadata: (
   {
     name: 'ksBass',
     category: 'Bass',
+    subcategory: 'Acoustic',
     credit: 'Josh Mitchell',
     tags: ['pitched', 'bass'],
     source: `/*
@@ -582,6 +595,7 @@ metadata: (
   {
     name: 'moogBass',
     category: 'Bass',
+    subcategory: 'Synth',
     credit: 'Nick Collins',
     tags: ['pitched', 'bass'],
     source: `/*
@@ -650,6 +664,7 @@ metadata: (
   {
     name: 'noQuarter',
     category: 'Bass',
+    subcategory: 'Synth',
     credit: 'by Eric Sluyter',
     tags: ['pitched', 'bass', 'karplus'],
     source: `/*
@@ -743,6 +758,7 @@ metadata: (
   {
     name: 'rubberBand',
     category: 'Bass',
+    subcategory: 'Synth',
     credit: 'Josh Mitchell',
     tags: ['pitched'],
     source: `/*
@@ -806,6 +822,7 @@ metadata: (
   {
     name: 'subBass1',
     category: 'Bass',
+    subcategory: 'Sub',
     credit: 'Josh Mitchell, 2019',
     tags: ['pitched', 'sub'],
     source: `/*
@@ -859,6 +876,7 @@ metadata: (
   {
     name: 'subBass2',
     category: 'Bass',
+    subcategory: 'Sub',
     credit: 'Josh Mitchell, 2019',
     tags: ['pitched', 'sub'],
     source: `/*
@@ -915,6 +933,7 @@ metadata: (
   {
     name: 'glockenspiel',
     category: 'Bells',
+    subcategory: 'Metallic',
     credit: 'http://sccode.org/1-5aD',
     tags: ['pitched'],
     source: `/* Retrieved from
@@ -969,6 +988,7 @@ metadata: (
   {
     name: 'prayerBell',
     category: 'Bells',
+    subcategory: 'Metallic',
     credit: 'by wondersluyter',
     tags: ['percussion', 'bell', 'prayer', 'tibetan'],
     source: `/*
@@ -1076,6 +1096,7 @@ metadata: (
   {
     name: 'pulseRisset',
     category: 'Bells',
+    subcategory: 'Additive',
     credit: 'by Bruno Tucunduva Ruviaro, based on Jean-Claude Risset\'s bell',
     tags: ['percussion', 'bell', 'inharmonic'],
     source: `SynthDef("pulseRisset", {arg freq = 440, att = 0.01, rel = 11, amp = 0.1, pan = 0, pulseFreq = 8;
@@ -1114,6 +1135,7 @@ metadata: (
   {
     name: 'rissetBell',
     category: 'Bells',
+    subcategory: 'Additive',
     credit: 'based on Jean-Claude Risset\'s bell',
     tags: ['percussion', 'bell', 'inharmonic'],
     source: `SynthDef("rissetBell", { arg out = 0, pan = 0, freq = 400, amp = 0.1, att = 0.005, rel = 2, gate = 1;
@@ -1147,6 +1169,7 @@ metadata: (
   {
     name: 'sosBell',
     category: 'Bells',
+    subcategory: 'Metallic',
     credit: 'dan stowell',
     tags: ['bell', 'percussion', 'pitched', 'additive', 'sos'],
     source: `/* Received from
@@ -1224,6 +1247,7 @@ metadata: (
   {
     name: 'tubularBell',
     category: 'Bells',
+    subcategory: 'Tubular',
     credit: 'nicolaariutti, Zé Craum, Josh Mitchell',
     tags: ['pitched', 'tubular', 'bell'],
     source: `/* Retrieved from
@@ -1279,6 +1303,7 @@ metadata: (
   {
     name: 'blueNoise',
     category: 'Drums',
+    subcategory: 'Noise',
     credit: 'Josh Mitchell',
     tags: ['noise', 'unpitched', 'cymbal'],
     source: `/*
@@ -1328,6 +1353,7 @@ metadata: (
   {
     name: 'clapElectro',
     category: 'Drums',
+    subcategory: 'Clap',
     credit: 'Nathan Ho aka Snappizz, http://sccode.org/1-523',
     tags: ['unpitched', 'clap', 'electronic', 'percussion'],
     source: `/* Retrieved from
@@ -1391,6 +1417,7 @@ metadata: (
   {
     name: 'clapGray',
     category: 'Drums',
+    subcategory: 'Clap',
     credit: 'Josh Mitchell, 2019',
     tags: ['clap', 'percussion'],
     source: `/*
@@ -1454,6 +1481,7 @@ metadata: (
   {
     name: 'clapOto309',
     category: 'Drums',
+    subcategory: 'Clap',
     credit: '08091500Acid309 by otophilia',
     tags: ['clap', 'percussion'],
     source: `/*
@@ -1501,6 +1529,7 @@ metadata: (
   {
     name: 'cymbal808',
     category: 'Drums',
+    subcategory: 'Cymbal',
     credit: 'Published on sc-users 2007-08-25 by Ryan Brown',
     tags: ['808', 'hihat', 'percussion', 'cymbal', 'unpitched'],
     source: `/*
@@ -1569,6 +1598,7 @@ metadata: (
   {
     name: 'cymbalicMCLD',
     category: 'Drums',
+    subcategory: 'Cymbal',
     credit: 'Dan Stowell',
     tags: ['percussion', 'cymbal', 'gong', 'inharmonic', 'additive', 'subtractive'],
     source: `/*
@@ -1626,6 +1656,7 @@ metadata: (
   {
     name: 'hashercymbal',
     category: 'Drums',
+    subcategory: 'Cymbal',
     credit: 'Josh Mitchell',
     tags: ['unpitched', 'cymbal', 'noisy'],
     source: `/*
@@ -1697,6 +1728,7 @@ metadata: (
   {
     name: 'hihat1',
     category: 'Drums',
+    subcategory: 'Hat',
     credit: 'Bruno Tucunduva Ruviaro',
     tags: ['percussion', 'hihat'],
     source: `SynthDef("hihat1", {arg out = 0, amp = 0.5, att = 0.01, rel = 0.2, ffreq = 6000, pan = 0;
@@ -1715,6 +1747,7 @@ metadata: (
   {
     name: 'hihatElectro',
     category: 'Drums',
+    subcategory: 'Hat',
     credit: 'By Nathan Ho aka Snappizz',
     tags: ['clap', 'percussion', 'hihat'],
     source: `/* Retrieved from
@@ -1756,6 +1789,7 @@ metadata: (
   {
     name: 'kick1',
     category: 'Drums',
+    subcategory: 'Kick',
     credit: 'Bruno Tucunduva Ruviaro',
     tags: ['percussion', 'kick'],
     source: `SynthDef("kick1", {arg out = 0, amp = 0.3, sinFreq = 60, glissf = 0.9, att = 0.01, rel = 0.45, pan = 0;
@@ -1775,6 +1809,7 @@ metadata: (
   {
     name: 'kick808',
     category: 'Drums',
+    subcategory: 'Kick',
     credit: 'unknown',
     tags: ['percussion', 'kick', '808'],
     source: `SynthDef("kick808", {arg out = 0, freq1 = 240, freq2 = 60, amp = 1, ringTime = 10, att = 0.001, rel = 1, dist = 0.5, pan = 0;
@@ -1799,6 +1834,7 @@ metadata: (
   {
     name: 'kickBlocks',
     category: 'Drums',
+    subcategory: 'Kick',
     credit: 'originals by Nathan Ho aka snapizz',
     tags: ['bass'],
     source: `/*
@@ -1878,6 +1914,7 @@ metadata: (
   {
     name: 'kickRingz',
     category: 'Drums',
+    subcategory: 'Kick',
     credit: 'Author Unknown',
     tags: ['unpitched', 'bass'],
     source: `/*
@@ -1914,6 +1951,7 @@ metadata: (
   {
     name: 'kick_chirp',
     category: 'Drums',
+    subcategory: 'Kick',
     credit: 'Original by dan stowell. public domain',
     tags: ['kick', 'drum', 'percussion', 'chirp'],
     source: `/* Recieved from
@@ -1947,6 +1985,7 @@ metadata: (
   {
     name: 'kick_electro',
     category: 'Drums',
+    subcategory: 'Kick',
     credit: 'By Nathan Ho aka Snappizz',
     tags: ['percussive', 'bass', 'kick', 'electronic'],
     source: `/* Retrieved from
@@ -2022,6 +2061,7 @@ metadata: (
   {
     name: 'kick_oto309',
     category: 'Drums',
+    subcategory: 'Kick',
     credit: 'Originally from 08091500Acid309 by_otophilia',
     tags: ['kick', 'drum', 'percussion'],
     source: `/* Received from
@@ -2065,6 +2105,7 @@ metadata: (
   {
     name: 'kik3',
     category: 'Drums',
+    subcategory: 'Kick',
     credit: 'Author Unknown',
     tags: ['unpitched', 'bass'],
     source: `/*
@@ -2106,6 +2147,7 @@ metadata: (
   {
     name: 'kraftySnare',
     category: 'Drums',
+    subcategory: 'Snare',
     credit: 'Author Unknown',
     tags: ['unpitched', 'snare'],
     source: `/*
@@ -2139,6 +2181,7 @@ metadata: (
   {
     name: 'neuroSnare',
     category: 'Drums',
+    subcategory: 'Snare',
     credit: 'Original by Nathan Ho aka Snapizz',
     tags: ['unpitched', 'snare'],
     source: `/* Retrieved from
@@ -2250,6 +2293,7 @@ metadata: (
   {
     name: 'oneclapThor',
     category: 'Drums',
+    subcategory: 'Clap',
     credit: 'original by thor',
     tags: ['clap', 'handclap'],
     source: `/* Received from
@@ -2309,6 +2353,7 @@ metadata: (
   {
     name: 'purpleNoise',
     category: 'Drums',
+    subcategory: 'Noise',
     credit: 'Josh Mitchell',
     tags: ['noise', 'unpitched', 'cymbal'],
     source: `/*
@@ -2360,6 +2405,7 @@ metadata: (
   {
     name: 'snare1',
     category: 'Drums',
+    subcategory: 'Snare',
     credit: 'Bruno Tucunduva Ruviaro',
     tags: ['percussion', 'snare'],
     source: `SynthDef("snare1", {arg out = 0, amp = 0.1, sinfreq = 180, att = 0.01, rel = 0.2, ffreq = 2000, pan = 0;
@@ -2380,6 +2426,7 @@ metadata: (
   {
     name: 'snare909',
     category: 'Drums',
+    subcategory: 'Snare',
     credit: 'Author Unknown',
     tags: ['unpitched', 'snare', 'synth', '909'],
     source: `/* Retrieved from
@@ -2431,6 +2478,7 @@ metadata: (
   {
     name: 'snareElectro',
     category: 'Drums',
+    subcategory: 'Snare',
     credit: 'Nathan Ho aka Snappizz',
     tags: ['pitched'],
     source: `/* Retrieved from
@@ -2478,6 +2526,7 @@ metadata: (
   {
     name: 'snareOto309',
     category: 'Drums',
+    subcategory: 'Snare',
     credit: 'original by otophilia',
     tags: ['snare', 'drum', 'percussion'],
     source: `/* Received from
@@ -2552,6 +2601,7 @@ metadata: (
   {
     name: 'snareStein',
     category: 'Drums',
+    subcategory: 'Snare',
     credit: 'Original snare written by Esben Stein, I believe',
     tags: ['percussion', 'drum', 'snare'],
     source: `/* Received from
@@ -2618,6 +2668,7 @@ metadata: (
   {
     name: 'sosHats',
     category: 'Drums',
+    subcategory: 'Hat',
     credit: 'Renick Bell',
     tags: ['pitched', 'cymbal', 'sos'],
     source: `/* Retrieved from
@@ -2680,6 +2731,7 @@ metadata: (
   {
     name: 'sosKick',
     category: 'Drums',
+    subcategory: 'Kick',
     credit: 'Renick Bell',
     tags: ['pitched', 'kick', 'sos'],
     source: `/* Retrieved from
@@ -2742,6 +2794,7 @@ metadata: (
   {
     name: 'sosSnare',
     category: 'Drums',
+    subcategory: 'Snare',
     credit: 'Renick Bell',
     tags: ['pitched', 'snare', 'sos'],
     source: `/* Retrieved from
@@ -2813,6 +2866,7 @@ metadata: (
   {
     name: 'sosTom',
     category: 'Drums',
+    subcategory: 'Tom',
     credit: 'Renick Bell',
     tags: ['pitched', 'tom', 'sos'],
     source: `/* Retrieved from
@@ -2868,6 +2922,7 @@ metadata: (
   {
     name: 'squareDrum',
     category: 'Drums',
+    subcategory: 'Tom',
     credit: 'by Josh Mitchell',
     tags: ['unpitched', 'snare', 'modal'],
     source: `/*
@@ -2995,6 +3050,7 @@ metadata: (
   {
     name: 'distortedGuitar',
     category: 'Guitar',
+    subcategory: 'Electric',
     credit: 'Josh Mitchell',
     tags: ['pitched'],
     source: `/*
@@ -3123,6 +3179,7 @@ metadata: (
   {
     name: 'modalElectricGuitar',
     category: 'Guitar',
+    subcategory: 'Electric',
     credit: 'by Josh Mitchell',
     tags: ['pitched', 'modal'],
     source: `/*
@@ -3281,6 +3338,7 @@ metadata: (
   {
     name: 'pluck',
     category: 'Guitar',
+    subcategory: 'Plucked',
     credit: '',
     tags: [],
     source: `SynthDef("pluck", {arg amp = 0.1, freq = 440, decay = 5, coef = 0.1, pan = 0;
@@ -3300,6 +3358,7 @@ metadata: (
   {
     name: 'FMRhodes1',
     category: 'Keys',
+    subcategory: 'Electric Piano',
     credit: 'Nathan Ho',
     tags: ['pitched', 'piano', 'fm'],
     source: `  /*
@@ -3359,6 +3418,7 @@ metadata: (
   {
     name: 'FMRhodes2',
     category: 'Keys',
+    subcategory: 'Electric Piano',
     credit: '',
     tags: [],
     source: `  /*
@@ -3414,6 +3474,7 @@ SynthDef(\\FMRhodes2, {
   {
     name: 'cheapPiano1',
     category: 'Keys',
+    subcategory: 'Piano',
     credit: 'based on something posted 2008-06-17 by jeff, based on an old example by james mcc',
     tags: ['casio', 'piano', 'pitched'],
     source: `/* Retrieved from
@@ -3462,6 +3523,7 @@ metadata: (
   {
     name: 'cs80leadMH',
     category: 'Keys',
+    subcategory: 'Synth',
     credit: 'Mike Hairston',
     tags: ['lead', 'modulation', 'analog', 'cs80', 'vangelis', 'bladerunner'],
     source: `/* Recieved from
@@ -3519,6 +3581,7 @@ metadata: (
   {
     name: 'defaultB',
     category: 'Keys',
+    subcategory: 'Synth',
     credit: 'default SuperCollider synth, modified',
     tags: ['piano', 'pitched'],
     source: `/* The default Supercollider synth, with some minor improvements for increased control and understandability.
@@ -3571,6 +3634,7 @@ metadata: (
   {
     name: 'everythingRhodes',
     category: 'Keys',
+    subcategory: 'Electric Piano',
     credit: 'Nick Collins, from Mitchell Sigman, 2011. http://www.sussex.ac.uk/Users/nc81/index.html',
     tags: ['rhodes', 'piano', 'pitched'],
     source: `/* Retrieved from
@@ -3620,6 +3684,7 @@ metadata: (
   {
     name: 'harpsichord1',
     category: 'Keys',
+    subcategory: 'Harpsichord',
     credit: 'unknown',
     tags: ['pitched', 'harpsichord'],
     source: `SynthDef("harpsichord1", { arg out = 0, freq = 440, amp = 0.1, pan = 0;
@@ -3639,6 +3704,7 @@ metadata: (
   {
     name: 'harpsichord2',
     category: 'Keys',
+    subcategory: 'Harpsichord',
     credit: 'Zé Craum',
     tags: ['pitched'],
     source: `/* Retrieved from
@@ -3703,6 +3769,7 @@ metadata: (
   {
     name: 'beating',
     category: 'Misc',
+    subcategory: 'Texture',
     credit: 'Bruno Ruviaro',
     tags: ['pitched'],
     source: `/*
@@ -3741,6 +3808,7 @@ metadata: (
   {
     name: 'blip1',
     category: 'Misc',
+    subcategory: 'Retro',
     credit: 'unknown',
     tags: ['pitched'],
     source: `SynthDef("blip1", {arg out = 0, freq = 25, numharm = 10, att = 0.01, rel = 1, amp = 0.1, pan = 0;
@@ -3772,6 +3840,7 @@ metadata: (
   {
     name: 'chaoscillator',
     category: 'Misc',
+    subcategory: 'Experimental',
     credit: 'Josh Mitchell',
     tags: ['pitched', 'noisy'],
     source: `/*
@@ -3844,6 +3913,7 @@ metadata: (
   {
     name: 'crossoverDistortion',
     category: 'Misc',
+    subcategory: 'Experimental',
     credit: 'Josh Mitchell',
     tags: ['pitched', 'noisy'],
     source: `/*
@@ -3912,6 +3982,7 @@ metadata: (
   {
     name: 'decimator',
     category: 'Misc',
+    subcategory: 'Retro',
     credit: 'Josh Mitchell',
     tags: ['pitched', 'noisy'],
     source: `/*
@@ -4008,6 +4079,7 @@ metadata: (
   {
     name: 'laserbeam',
     category: 'Misc',
+    subcategory: 'Experimental',
     credit: '',
     tags: [],
     source: `/*
@@ -4038,6 +4110,7 @@ SynthDef("laserbeam", {
   {
     name: 'moreHarmonics',
     category: 'Misc',
+    subcategory: 'Texture',
     credit: 'Josh Mitchell',
     tags: ['pitched'],
     source: `/*
@@ -4119,6 +4192,7 @@ metadata: (
   {
     name: 'musicBox',
     category: 'Misc',
+    subcategory: 'Texture',
     credit: 'by Josh Mitchell',
     tags: ['pitched', 'modal'],
     source: `/*
@@ -4224,6 +4298,7 @@ metadata: (
   {
     name: 'noisy',
     category: 'Misc',
+    subcategory: 'Noise',
     credit: '',
     tags: [],
     source: `SynthDef("noisy", {arg out = 0, freq = 440, amp = 0.2, pan = 0.5;
@@ -4241,6 +4316,7 @@ metadata: (
   {
     name: 'phazer',
     category: 'Misc',
+    subcategory: 'Texture',
     credit: 'Josh Mitchell',
     tags: ['pitched', 'effects'],
     source: `/*
@@ -4294,6 +4370,7 @@ metadata: (
   {
     name: 'ping_mh',
     category: 'Misc',
+    subcategory: 'Retro',
     credit: 'Author Unknown',
     tags: ['percussive', 'ping', 'default', 'simple', 'stereo', 'detuned', 'tuned'],
     source: `/* Received from
@@ -4330,6 +4407,7 @@ metadata: (
   {
     name: 'saturatingWavefolder',
     category: 'Misc',
+    subcategory: 'Experimental',
     credit: 'Josh Mitchell',
     tags: ['pitched'],
     source: `/*
@@ -4398,6 +4476,7 @@ metadata: (
   {
     name: 'sillyVoice',
     category: 'Misc',
+    subcategory: 'Experimental',
     credit: 'Bruno Ruviaro?',
     tags: ['pitched', 'vocal'],
     source: `/*
@@ -4472,6 +4551,7 @@ metadata: (
   {
     name: 'sputter',
     category: 'Misc',
+    subcategory: 'Noise',
     credit: 'Josh Mitchell',
     tags: ['pitched', 'stereo'],
     source: `/*
@@ -4626,6 +4706,7 @@ metadata: (
   {
     name: 'triangleWaveBells',
     category: 'Misc',
+    subcategory: 'Texture',
     credit: '',
     tags: [],
     source: `/*
@@ -4657,6 +4738,7 @@ SynthDef("triangleWaveBells",{
   {
     name: 'trig_demo',
     category: 'Misc',
+    subcategory: 'Experimental',
     credit: 'Unknown',
     tags: ['pitched'],
     source: `/*
@@ -4689,6 +4771,7 @@ metadata: (
   {
     name: 'vintageSine',
     category: 'Misc',
+    subcategory: 'Retro',
     credit: 'Zé Craum; Josh Mitchell',
     tags: ['vintage', 'pitched'],
     source: `/* Retrieved from
@@ -4735,6 +4818,7 @@ metadata: (
   {
     name: 'werkit',
     category: 'Misc',
+    subcategory: 'Texture',
     credit: '',
     tags: [],
     source: `/*
@@ -4765,6 +4849,7 @@ SynthDef("werkit", {
   {
     name: 'werkit2',
     category: 'Misc',
+    subcategory: 'Texture',
     credit: '',
     tags: [],
     source: `/*
@@ -4797,6 +4882,7 @@ SynthDef("werkit2", {
   {
     name: 'organDonor',
     category: 'Organ',
+    subcategory: 'Synth',
     credit: '',
     tags: [],
     source: `/*
@@ -4841,6 +4927,7 @@ SynthDef("organDonor",{
   {
     name: 'organReed',
     category: 'Organ',
+    subcategory: 'Reed',
     credit: 'Nathan Ho aka Snappizz',
     tags: ['pitched', 'tom', 'sos'],
     source: `/* Retrieved from
@@ -4903,6 +4990,7 @@ metadata: (
   {
     name: 'organTonewheel0',
     category: 'Organ',
+    subcategory: 'Tonewheel',
     credit: 'Zé Craum',
     tags: ['pitched'],
     source: `/* Retrieved from
@@ -4962,6 +5050,7 @@ metadata: (
   {
     name: 'organTonewheel1',
     category: 'Organ',
+    subcategory: 'Tonewheel',
     credit: 'Zé Craum',
     tags: ['pitched'],
     source: `/* Retrieved from
@@ -5028,6 +5117,7 @@ metadata: (
   {
     name: 'organTonewheel2',
     category: 'Organ',
+    subcategory: 'Tonewheel',
     credit: 'Zé Craum',
     tags: ['pitched'],
     source: `/* Retrieved from
@@ -5070,6 +5160,7 @@ metadata: (
   {
     name: 'organTonewheel3',
     category: 'Organ',
+    subcategory: 'Tonewheel',
     credit: 'Zé Craum',
     tags: ['pitched'],
     source: `/* Retrieved from
@@ -5122,6 +5213,7 @@ metadata: (
   {
     name: 'organTonewheel4',
     category: 'Organ',
+    subcategory: 'Tonewheel',
     credit: 'Nick Collins',
     tags: ['pitched'],
     source: `/* Retrieved from
@@ -5169,6 +5261,7 @@ metadata: (
   {
     name: 'apadMH',
     category: 'Pads',
+    subcategory: 'Warm',
     credit: 'Mike Hairston',
     tags: ['pad', 'vibrato', 'sustained'],
     source: `/*Retrieved from
@@ -5212,6 +5305,7 @@ metadata:(
   {
     name: 'arpoctave',
     category: 'Pads',
+    subcategory: 'Evolving',
     credit: 'Josh Mitchell',
     tags: ['pitched'],
     source: `/*
@@ -5318,6 +5412,7 @@ metadata: (
   {
     name: 'feedbackPad1',
     category: 'Pads',
+    subcategory: 'Evolving',
     credit: 'Josh Mitchell',
     tags: ['pitched'],
     source: `/*
@@ -5420,6 +5515,7 @@ metadata: (
   {
     name: 'feedbackPad2',
     category: 'Pads',
+    subcategory: 'Evolving',
     credit: 'Josh Mitchell',
     tags: ['pitched'],
     source: `/*
@@ -5532,6 +5628,7 @@ metadata: (
   {
     name: 'feedbackPad3',
     category: 'Pads',
+    subcategory: 'Evolving',
     credit: 'Josh Mitchell',
     tags: ['pitched'],
     source: `/*
@@ -5632,6 +5729,7 @@ metadata: (
   {
     name: 'line',
     category: 'Pads',
+    subcategory: 'Warm',
     credit: 'by Josh Mitchell',
     tags: ['pitched'],
     source: `/*
@@ -5752,6 +5850,7 @@ metadata: (
   {
     name: 'midSideSaw',
     category: 'Pads',
+    subcategory: 'Warm',
     credit: 'Josh Mitchell',
     tags: ['pitched'],
     source: `/*
@@ -5857,6 +5956,7 @@ metadata: (
   {
     name: 'sawSynth',
     category: 'Pads',
+    subcategory: 'Warm',
     credit: '',
     tags: [],
     source: `/* Retrieved from
@@ -5887,6 +5987,7 @@ SynthDef("sawSynth", { arg freq = 440, amp = 0.1, att = 0.1, rel = 2, lofreq = 1
   {
     name: 'superSaw',
     category: 'Pads',
+    subcategory: 'Warm',
     credit: 'Josh Mitchell',
     tags: ['pitched'],
     source: `/*
@@ -6019,6 +6120,7 @@ metadata: (
   {
     name: 'abstractDrum',
     category: 'Percussion',
+    subcategory: 'Hand',
     credit: 'by Josh Mitchell',
     tags: ['pitched', 'modal'],
     source: `/*
@@ -6115,6 +6217,7 @@ metadata: (
   {
     name: 'frameDrum',
     category: 'Percussion',
+    subcategory: 'Hand',
     credit: 'by Josh Mitchell',
     tags: ['unpitched', 'modal'],
     source: `/*
@@ -6283,6 +6386,7 @@ metadata: (
   {
     name: 'kalimba',
     category: 'Percussion',
+    subcategory: 'Tuned',
     credit: 'by Nathan Ho aka Snappizz',
     tags: ['pitched', 'kalimba'],
     source: `/* Retrieved from
@@ -6344,6 +6448,7 @@ metadata: (
   {
     name: 'marimba1',
     category: 'Percussion',
+    subcategory: 'Tuned',
     credit: 'unknown',
     tags: ['percussion', 'marimba', 'pitched', 'keyboard'],
     source: `/*
@@ -6391,6 +6496,7 @@ metadata: (
   {
     name: 'metalPlate',
     category: 'Percussion',
+    subcategory: 'Metal',
     credit: 'by Josh Mitchell',
     tags: ['pitched', 'modal'],
     source: `/*
@@ -6486,6 +6592,7 @@ metadata: (
   {
     name: 'modalMarimba',
     category: 'Percussion',
+    subcategory: 'Tuned',
     credit: 'by Josh Mitchell',
     tags: ['pitched', 'modal'],
     source: `/*
@@ -6573,6 +6680,7 @@ metadata: (
   {
     name: 'pmCrotales',
     category: 'Percussion',
+    subcategory: 'Metal',
     credit: 'Author Unknown',
     tags: ['pitched', 'bell'],
     source: `/*
@@ -6613,6 +6721,7 @@ metadata: (
   {
     name: 'steelDrum',
     category: 'Percussion',
+    subcategory: 'Metal',
     credit: 'Josh Mitchell',
     tags: ['pitched', 'steelDrum', 'steelPan'],
     source: `/*
@@ -6668,6 +6777,7 @@ metadata: (
   {
     name: 'xylophone',
     category: 'Percussion',
+    subcategory: 'Tuned',
     credit: 'nicolaariutti and Ze Craum',
     tags: ['pitched'],
     source: `/* Retrieved from
@@ -6719,6 +6829,7 @@ metadata: (
   {
     name: 'prophet5pwmStrings',
     category: 'Strings',
+    subcategory: 'Ensemble',
     credit: '',
     tags: [],
     source: `/*
@@ -6752,6 +6863,7 @@ SynthDef("prophet5pwmStrings", {
   {
     name: 'strings',
     category: 'Strings',
+    subcategory: 'Ensemble',
     credit: 'Original from Julian Rohrhuber, 2007',
     tags: ['pitched'],
     source: `/* Retrieved from
@@ -6794,6 +6906,7 @@ metadata: (
   {
     name: 'violin',
     category: 'Strings',
+    subcategory: 'Bowed',
     credit: 'Original by nicolaariutti, modified by Josh Mitchell',
     tags: ['bowed', 'pitched', 'violin'],
     source: `/* Retrieved from
@@ -6862,6 +6975,7 @@ metadata: (
   {
     name: 'waveguideFlute',
     category: 'Winds',
+    subcategory: 'Flute',
     credit: '',
     tags: [],
     source: `// Originally found at http://ecmc.rochester.edu/ecmc/docs/supercollider/scbook/Ch21_Interface_Investigations/ixi%20SC%20tutorial/ixi_SC_tutorial_10.html
@@ -6926,6 +7040,7 @@ SynthDef("waveguideFlute", { arg scl = 0.2, freq = 440, ipress = 0.9, ibreath = 
   {
     name: 'chaosLorenz',
     category: 'Misc',
+    subcategory: 'Experimental',
     credit: 'DEViLBOX, after the LorenzL help file example (SuperCollider ChaosUGens)',
     tags: ['pitched', 'noisy', 'chaos'],
     source: `/*
@@ -6958,4 +7073,5 @@ metadata: (
 	)
 ).add`,
   },
+  ...SC_PRESETS_EXTRA,
 ];
