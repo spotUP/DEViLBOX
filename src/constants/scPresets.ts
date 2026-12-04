@@ -6923,4 +6923,39 @@ SynthDef("waveguideFlute", { arg scl = 0.2, freq = 440, ipress = 0.9, ibreath = 
 
 `,
   },
+  {
+    name: 'chaosLorenz',
+    category: 'Misc',
+    credit: 'DEViLBOX, after the LorenzL help file example (SuperCollider ChaosUGens)',
+    tags: ['pitched', 'noisy', 'chaos'],
+    source: `/*
+Lorenz strange attractor (LorenzL, core ChaosUGens) run at a multiple of the note
+frequency, then a resonant low pass at twice the note pitch.
+rate: attractor iteration speed as a multiple of freq.
+chaos: the Lorenz r parameter (28 = classic chaotic regime).
+*/
+
+SynthDef("chaosLorenz", {
+	arg
+	// Standard Arguments
+	out = 0, gate = 1, freq = 440, amp = 0.1, pan = 0, att = 0.01, dec = 0.3, sus = 0.7, rel = 0.5,
+	// Other Controls
+	rate = 8, chaos = 28, rq = 0.3;
+
+	var env, lorenz, snd;
+
+	env = Env.adsr(att, dec, sus, rel).kr(gate: gate, doneAction: 2);
+	lorenz = LorenzL.ar(freq: freq * rate, s: 10, r: chaos, b: 2.667, h: 0.05) * 0.05;
+	snd = RLPF.ar(lorenz, freq * 2, rq);
+	snd = LeakDC.ar(snd).tanh;
+
+	Out.ar(out, Pan2.ar(snd * env * amp * 4, pan));
+},
+metadata: (
+	credit: "DEViLBOX, after the LorenzL help file example",
+	category: \\misc,
+	tags: [\\pitched, \\noisy]
+	)
+).add`,
+  },
 ];
