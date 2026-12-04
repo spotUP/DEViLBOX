@@ -6,6 +6,7 @@ import { Play, CheckCircle, AlertCircle, Loader, Download, Upload, Plus, X, Copy
 import type { SuperColliderConfig, SCParam } from '@typedefs/instrument';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { superColliderLanguage } from '@engine/sc/scLanguage';
+import { scCompileCacheKey } from '@engine/sc/scCompileCacheKey';
 import { parseSCGui, type SCGuiParseResult, type SCRoutinePattern } from '@engine/sc/scGuiParser';
 import { SCGuiRenderer } from './SCGuiRenderer';
 import { SC_PRESETS, SC_PRESET_CATEGORIES, type SCPreset } from '@constants/scPresets';
@@ -287,11 +288,11 @@ export const SuperColliderEditor: React.FC<Props> = ({ config, onChange }) => {
         setStatus({ state: 'compiled' });
 
         // Cache result on server for instant future loading
-        fetch(`${API_URL}/sc/presets/cache`, {
+        void scCompileCacheKey(source).then((name) => fetch(`${API_URL}/sc/presets/cache`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name: data.synthDefName, result: data }),
-        }).catch((err) => console.warn('SC cache write failed:', err));
+          body: JSON.stringify({ name, result: data }),
+        })).catch((err) => console.warn('SC cache write failed:', err));
       } else {
         finishProgress(false);
         setStatus({ state: 'error', message: data.error, line: data.line, rawOutput: data.rawOutput });
@@ -525,7 +526,7 @@ export const SuperColliderEditor: React.FC<Props> = ({ config, onChange }) => {
 
     // Try cached pre-compiled version
     try {
-      const cacheRes = await fetch(`${API_URL}/sc/presets/${encodeURIComponent(preset.name)}`);
+      const cacheRes = await fetch(`${API_URL}/sc/presets/${await scCompileCacheKey(preset.source)}`);
       if (cacheRes.ok) {
         const cached = await cacheRes.json();
         if (cached.success && cached.binary) {
@@ -572,11 +573,11 @@ export const SuperColliderEditor: React.FC<Props> = ({ config, onChange }) => {
         finishProgress(true);
         setStatus({ state: 'compiled' });
         // Cache for next time
-        fetch(`${API_URL}/sc/presets/cache`, {
+        void scCompileCacheKey(preset.source).then((name) => fetch(`${API_URL}/sc/presets/cache`, {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ name: data.synthDefName, result: data }),
-        }).catch((err) => console.warn('SC cache write failed:', err));
+          body: JSON.stringify({ name, result: data }),
+        })).catch((err) => console.warn('SC cache write failed:', err));
       } else {
         finishProgress(false);
         setStatus({ state: 'error', message: data.error, line: data.line, rawOutput: data.rawOutput });
