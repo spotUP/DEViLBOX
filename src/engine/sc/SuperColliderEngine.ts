@@ -114,6 +114,7 @@ export class SuperColliderEngine {
     const module = (globalThis as Record<string, unknown>).Module as SCModule & {
       ready?: Promise<unknown>;
       onRuntimeInitialized?: () => void;
+      calledRun?: boolean;
     };
 
     // Emscripten provides onRuntimeInitialized callback or we poll for callMain
@@ -127,10 +128,12 @@ export class SuperColliderEngine {
           if (origCb) origCb();
           resolve();
         };
-        // Also poll in case onRuntimeInitialized already fired
+        // Also poll in case onRuntimeInitialized already fired. Poll calledRun, not
+        // callMain: the glue defines callMain at script load, before the wasm is
+        // instantiated, and calling it early throws inside stackAlloc.
         let tries = 0;
         const check = () => {
-          if (typeof module.callMain === 'function') return resolve();
+          if (module.calledRun) return resolve();
           if (++tries > 200) return reject(new Error('[SC:Engine] Timeout waiting for WASM'));
           setTimeout(check, 100);
         };
