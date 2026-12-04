@@ -115,4 +115,13 @@ describe('Furnace slice memory', () => {
     expect(text).toContain('need 1024 bytes');
     expect(text).toContain('only 512 of 4096 bytes are free');
   });
+  it('refuses a NES DPCM slice longer than the 4081 bytes $4013 can play (nes.cpp clamps the length to 255)', () => {
+    // 32648 frames -> 1+4080 = 4081 bytes (cap); one frame more -> 4097, the next DPCM length.
+    expect(fits(P.NES, compo(262144, 0), [32648])).toBe(true);
+    const fit = sliceKitFit(P.NES, 0, compo(262144, 0), [100, 32649]);
+    expect(fit?.ok).toBe(false);
+    expect(fit?.tooLong).toEqual({ slice: 2, bytes: 4097, cap: 4081 });
+    expect(sliceMemoryRefusal('NES', 'DPCM', fit!, 2)).toBe(
+      'Slice 2 needs 4097 bytes, but NES plays at most 4081 bytes per sample. Use more or shorter slices.');
+  });
 });

@@ -22,6 +22,8 @@ interface SliceMemory {
   top?: (compo: FurnaceMemCompo) => number;
   /** The most samples the chip loads (MSM6295 phrase table). */
   maxSamples?: number;
+  /** The longest sample the chip plays whole: bytes one slice of n frames takes, and the most it may take. */
+  sampleCap?: { bytes: (frames: number) => number; cap: number };
   step: (pos: number, frames: number, cap: number) => Step;
 }
 
@@ -101,7 +103,8 @@ function sliceMemory(platform: number, insType: number, compo: FurnaceMemCompo):
         return below(toBank(pos, len, 0x40000), len, cap);
       } };
     case P.NES: // DPCM 1 bit, 64-byte pages, 16 KB banks; Furnace places a >4081-byte sample as 4096.
-      return { step: (pos, n, cap) => {
+      // $4013 holds (len-1)/16, clamped to 255 (nes.cpp tick): a sample over 255*16+1 bytes plays cut short.
+      return { sampleCap: { bytes: (n) => 1 + alignUp(Math.floor((n - 1) / 8), 16), cap: 4081 }, step: (pos, n, cap) => {
         const padded = alignUp(1 + alignUp(Math.floor((n - 1) / 8), 16), 64);
         return below(toBank(pos, padded, 0x4000), padded > 4081 ? 4096 : padded, cap);
       } };
@@ -115,7 +118,11 @@ function sliceMemory(platform: number, insType: number, compo: FurnaceMemCompo):
   }
 }
 
-export interface SliceFit { ok: boolean; needed: number; free: number; top: number; tooMany?: boolean }
+export interface SliceFit {
+  ok: boolean; needed: number; free: number; top: number; tooMany?: boolean;
+  /** First slice (1-based) longer than the chip plays whole. */
+  tooLong?: { slice: number; bytes: number; cap: number };
+}
 
 /** Lays `sliceFrames` out after what is in `compo` the way the chip's renderSamples does; null when unchecked. */
 export function sliceKitFit(
@@ -135,12 +142,19 @@ export function sliceKitFit(
   // New samples go after the song's last one, so this index is the lowest a slice can get.
   const lastAsset = Math.max(-1, ...compo.entries.filter((e) => e.type === DIV_MEMORY_SAMPLE).map((e) => e.asset));
   const tooMany = mem.maxSamples !== undefined && lastAsset + 1 + sliceFrames.length > mem.maxSamples;
-  return { ok: ok && !tooMany, needed: pos - start, free: Math.max(0, top - start), top, tooMany };
+  const cap = mem.sampleCap;
+  const longIdx = cap ? sliceFrames.findIndex((n) => cap.bytes(n) > cap.cap) : -1;
+  const tooLong = cap && longIdx >= 0 ? { slice: longIdx + 1, bytes: cap.bytes(sliceFrames[longIdx]), cap: cap.cap } : undefined;
+  return { ok: ok && !tooMany && !tooLong, needed: pos - start, free: Math.max(0, top - start), top, tooMany, tooLong };
 }
 
 /** The refusal text for a kit that does not fit, else null. */
 export function sliceMemoryRefusal(chip: string, compoName: string, fit: SliceFit, sliceCount: number): string | null {
   if (fit.ok) return null;
+  if (fit.tooLong) {
+    const { slice, bytes, cap } = fit.tooLong;
+    return `Slice ${slice} needs ${bytes} bytes, but ${chip} plays at most ${cap} bytes per sample. Use more or shorter slices.`;
+  }
   if (fit.tooMany) return `${sliceCount} slices are more samples than ${chip} can hold. Use fewer slices.`;
   return `${sliceCount} slices need ${fit.needed} bytes of ${chip} ${compoName} sample memory, but only ${fit.free} of ${fit.top} bytes are free. Use fewer or shorter slices.`;
 }
