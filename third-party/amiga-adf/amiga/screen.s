@@ -44,6 +44,7 @@ ROWB    = 40
 PLANE   = ROWB*256
 BOT     = 216                   ; (5 + 22 bar rows) * 8
 TW      = 29                    ; title width
+SW      = 96                    ; scroll fallback slot bytes incl. NUL (builder writes at most SW-1)
 FW      = 32                    ; format name width (row 3 right of PAULA)
 HOOKMAX = 96
 C_TEXT  = 1
@@ -324,7 +325,19 @@ _screen_init:
         sub.l   #msg,d0
         move.w  d0,msglen
 
-.bars:
+        ; no text from the song: the scroller shows adf_scroll (builder: file name and format name)
+.bars:  tst.w   msglen
+        bne.b   .hasmsg
+        lea     adf_scroll,a0
+        lea     msg,a1
+.fb:    move.b  (a0)+,d0
+        beq.b   .fbd
+        move.b  d0,(a1)+
+        bra.b   .fb
+.fbd:   move.l  a1,d0
+        sub.l   #msg,d0
+        move.w  d0,msglen
+.hasmsg:
         ; bar source: find the player's channel shadow (see header)
         cmp.w   #1,chanstride           ; hooks already patched in: keep them
         beq.b   .havevol
@@ -360,7 +373,19 @@ _screen_init:
         moveq   #1,d2
         moveq   #C_LOGO,d3
         bsr     draw_str
-        lea     str_chip,a0
+        cmp.b   #' ',adf_author         ; row 2: BY <author>, nothing when the builder left it blank
+        beq.b   .noby
+        lea     str_by,a0
+        moveq   #1,d1
+        moveq   #2,d2
+        moveq   #C_DIM,d3
+        bsr     draw_str
+        lea     adf_author,a0
+        moveq   #4,d1
+        moveq   #2,d2
+        moveq   #C_DIM,d3
+        bsr     draw_str
+.noby:  lea     str_chip,a0
         moveq   #1,d1
         moveq   #3,d2
         moveq   #C_BAR,d3
@@ -767,10 +792,14 @@ toggle_pause:
 change_song:
         move.l  _uade_sub_cur,d1
         add.l   d0,d1
-        cmp.l   _uade_sub_min,d1
-        blt.b   .no
-        cmp.l   _uade_sub_max,d1
-        bgt.b   .no
+        cmp.l   _uade_sub_min,d1        ; wraps: last -> first, first -> last
+        bge.b   .lo
+        move.l  _uade_sub_max,d1
+.lo:    cmp.l   _uade_sub_max,d1
+        ble.b   .hi
+        move.l  _uade_sub_min,d1
+.hi:    cmp.l   _uade_sub_cur,d1        ; a one-song module stays put
+        beq.b   .no
         move.l  d1,_uade_sub_cur
         move.l  d1,-(sp)
         bsr     _music_set_pos
@@ -1170,6 +1199,13 @@ title:          ds.b TW+1
         xdef    _adf_title
 _adf_title:                             ; TW printable ASCII bytes, space padded; buildAdf patches it (manifest titleSlot)
 adf_title:      dcb.b TW,' '
+        xdef    _adf_author
+_adf_author:                            ; TW printable ASCII bytes, space padded, then NUL; buildAdf patches it (manifest authorSlot); blank = no BY line
+adf_author:     dcb.b TW,' '
+        dc.b    0
+        xdef    _adf_scroll
+_adf_scroll:                            ; SW bytes, NUL terminated; shown when the song has no text (manifest scrollSlot)
+adf_scroll:     dcb.b SW,0
         even
 msg:            ds.b 31*23+2
 timestr:        dc.b '{ 00:00',0
@@ -1177,6 +1213,7 @@ timestr:        dc.b '{ 00:00',0
 songstr:        ds.b 24
 str_logo:       dc.b 'DEVILBOX',0
 str_chip:       dc.b 'PAULA',0
+str_by:         dc.b 'BY ',0
         xdef    _adf_format
 _adf_format:                            ; format name, NUL padded to FW+1; build_adf.py patches it per template
 adf_format:     dc.b 'AMIGA'

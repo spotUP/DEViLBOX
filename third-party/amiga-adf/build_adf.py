@@ -35,6 +35,7 @@ ANY_BYTES = 65536
 # for 8192 B of MEMF_ANY per synthesis instrument in one block (JaysSong2004XT: 22 = 180224 B).
 COMPANION_MODULE_SLOT = 20480
 TITLE_BYTES = 29              # screen.s TW
+SCROLL_BYTES = 96             # screen.s SW
 FORMAT_BYTES = 32             # screen.s FW
 
 
@@ -233,7 +234,7 @@ def publish(adf_path, layout, pub_dir, name=None):
         'cpu': '68020' if layout['target'] == 'a1200' else '68000',
         'moduleSlot': layout['moduleSlot'],
         'moduleLengthWord': layout['moduleLengthWord'],
-        **{k: layout[k] for k in ('companionSlot', 'companionLengthWord', 'companionTable') if k in layout},
+        **{k: layout[k] for k in ('companionSlot', 'companionLengthWord', 'companionTable', 'authorSlot', 'scrollSlot') if k in layout},
         'titleSlot': layout['titleSlot'],
         'chipArenaBytes': int(mem['CHIP_LEN'], 16),
         'memory': mem,
@@ -449,7 +450,7 @@ SECTIONS {{
             if err:
                 sys.exit(err)
             print(f'arenas: chip pool +{max(0, chip_free)} B, MEMF_ANY +{max(0, img_free)} B (all free RAM)')
-    need = ('_start', '_uade_module_len', *(('_uade_files_blob', 'uade_file_table') if a.companion_slot_bytes else ()), *(('uade_fname_area',) if a.file_table_entries else ()), '_uade_module_src', '_adf_title', '_adf_format', '_img_end', '_bss_end', '_chip_end')
+    need = ('_start', '_uade_module_len', *(('_uade_files_blob', 'uade_file_table') if a.companion_slot_bytes else ()), *(('uade_fname_area',) if a.file_table_entries else ()), '_uade_module_src', '_adf_title', '_adf_author', '_adf_scroll', '_adf_format', '_img_end', '_bss_end', '_chip_end')
     miss = [k for k in need if k not in sym]
     if miss:
         sys.exit(f'map lacks {miss}; see {mapf}')
@@ -512,6 +513,8 @@ SECTIONS {{
             comp_layout['companionTable'] = {'diskOffset': ft_off, 'entries': a.file_table_entries, 'entryBytes': 16,
                                              'nameDiskOffset': nm_off, 'nameBytes': 32}
     title_off = IMG_DISK + sym['_adf_title'] - IMG_BASE
+    author_off = IMG_DISK + sym['_adf_author'] - IMG_BASE
+    scroll_off = IMG_DISK + sym['_adf_scroll'] - IMG_BASE
     layout = {
         'adfBytes': ADF_SIZE,
         'player': player,
@@ -520,6 +523,8 @@ SECTIONS {{
         'moduleLengthWord': {'diskOffset': len_off, 'bytes': 4, 'endian': 'big'},
         **comp_layout,
         'titleSlot': {'diskOffset': title_off, 'bytes': TITLE_BYTES, 'note': 'ASCII, space padded; shown as the title by players without a title of their own (EMS, EMS-6, FC, SUN-Tronic, CustomMade, Anders 0land, JamCracker)'},
+        'authorSlot': {'diskOffset': author_off, 'bytes': TITLE_BYTES, 'note': 'ASCII, space padded; drawn after BY on row 2, all blanks = no BY line'},
+        'scrollSlot': {'diskOffset': scroll_off, 'bytes': SCROLL_BYTES, 'note': 'ASCII, NUL padded; scrolled when the song carries no text of its own'},
         'bootblock': {'diskOffset': 0, 'bytes': 1024, 'checksumOffset': 4,
                       'note': 'the slot is outside the bootblock, so patching it keeps the checksum valid'},
         'memory': {k: f'0x{v:X}' for k, v in defs.items()},

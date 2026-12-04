@@ -33,6 +33,10 @@ export interface AdfTemplateEntry {
   companionTable?: { diskOffset: number; entries: number; entryBytes: 16; nameDiskOffset: number; nameBytes: number };
   /** Fixed ASCII title field on the disk; the EMS / EMS-6 screens show it as the title. */
   titleSlot: { diskOffset: number; bytes: number };
+  /** Row 2 author field (BY <author>); all blanks draws no BY line. Absent on templates built before the slot existed. */
+  authorSlot?: { diskOffset: number; bytes: number };
+  /** Scroller text used when the song carries none. Absent on templates built before the slot existed. */
+  scrollSlot?: { diskOffset: number; bytes: number };
   /** Chip RAM the player needs from CHIP_BASE up, with the slot at its maximum size. */
   chipArenaBytes: number;
   /** Player heap after build_adf.py grew it into free RAM: MEMF_ANY arena and the chip pool it falls back to. */
@@ -208,6 +212,19 @@ export function adfTitleBytes(baseName: string, bytes: number): Uint8Array {
   return out;
 }
 
+/** `text` as `bytes` printable ASCII (the screen font's 0x20-0x7e), padded with the byte `pad`. */
+function adfTextBytes(text: string, bytes: number, pad: number): Uint8Array {
+  const clean = text.replace(/[^\x20-\x7e]/g, '?').slice(0, bytes);
+  const out = new Uint8Array(bytes).fill(pad);
+  for (let i = 0; i < clean.length; i++) out[i] = clean.charCodeAt(i);
+  return out;
+}
+
+/** Scroller text for a song that carries none: file name, two spaces, format name, then a gap before it wraps; NUL padded, last byte always NUL. */
+export function adfScrollBytes(baseName: string, format: string, bytes: number): Uint8Array {
+  return adfTextBytes(`${adfSongName(baseName)}  ${format}   `.slice(0, bytes - 1), bytes, 0);
+}
+
 /** The Sonix driver takes 8192 B of MEMF_ANY per Synthesis instrument, all in one block (score.s falls back to the chip pool). */
 const SONIX_SYNTH_BYTES = 8192;
 
@@ -227,13 +244,15 @@ export interface AdfResult { data: Uint8Array; filename: string; warnings: strin
 
 /** Pure part: manifest + template loader + module in, disk out. */
 export async function buildAdf(
-  module: Uint8Array, baseName: string, manifest: AdfManifest, loadTemplate: (file: string) => Promise<Uint8Array>, companion?: Uint8Array | AdfCompanion[],
+  module: Uint8Array, baseName: string, manifest: AdfManifest, loadTemplate: (file: string) => Promise<Uint8Array>, companion?: Uint8Array | AdfCompanion[], author = '',
 ): Promise<AdfResult> {
   const name = adfTemplateFor(module, baseName, manifest);
   const entry = name ? manifest.templates[name] : undefined;
   if (!name || !entry) throw new AdfExportError('No Amiga disk player exists for this format yet.');
   const data = patchAdfSlot(await loadTemplate(entry.adf), entry, module, companion);
   data.set(adfTitleBytes(baseName, entry.titleSlot.bytes), entry.titleSlot.diskOffset);
+  if (entry.authorSlot) data.set(adfTextBytes(author.trim(), entry.authorSlot.bytes, 0x20), entry.authorSlot.diskOffset);
+  if (entry.scrollSlot) data.set(adfScrollBytes(baseName, name, entry.scrollSlot.bytes), entry.scrollSlot.diskOffset);
   return { data, filename: `${adfSongName(baseName) || 'song'}.adf`, warnings: adfHeapWarnings(entry, companion), template: name, machine: MACHINE_NAME[entry.target] };
 }
 
@@ -259,7 +278,9 @@ export async function exportLiveSongAdf(): Promise<AdfResult | null> {
   const tpl = manifest.templates[adfTemplateFor(native.data, native.filename, manifest) ?? ''];
   const companion = tpl?.companionTable ? others
     : (all.find((c) => isSmp(c.name)) ?? (others.length === 1 ? others[0] : undefined))?.data;
-  return buildAdf(native.data, native.filename, manifest, async (f) => new Uint8Array(await (await fetch(`${base}${f}`)).arrayBuffer()), companion);
+  const { useProjectStore } = await import('@/stores/useProjectStore');
+  const author = useProjectStore.getState().metadata.author;
+  return buildAdf(native.data, native.filename, manifest, async (f) => new Uint8Array(await (await fetch(`${base}${f}`)).arrayBuffer()), companion, author === 'Unknown' ? '' : author);
 }
 
 /** True when the live song's native export has a player on an Amiga disk (the Export dialog shows the Amiga Disk button only then). */

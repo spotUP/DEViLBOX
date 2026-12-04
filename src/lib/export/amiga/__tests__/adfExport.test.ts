@@ -83,6 +83,18 @@ describe('adf slot patcher', () => {
     expect(await at('x'.repeat(60) + '.ems')).toBe('x'.repeat(e.titleSlot.bytes));
   });
 
+  it('writes the author (blank when empty) and the file name + format scroll fallback into their slots', async () => {
+    const e = { ...manifest.templates['EMS'], authorSlot: { diskOffset: 300, bytes: 29 }, scrollSlot: { diskOffset: 400, bytes: 40 } };
+    const m: AdfManifest = { templates: { EMS: e } };
+    const base = tpl(e.adf);
+    const run = (author?: string) => buildAdf(song('ems/je taime.ems'), 'je taime.ems', m, async () => base.slice(), undefined, author).then((r) => r.data);
+    const a = await run('Some Author');
+    expect(String.fromCharCode(...a.subarray(300, 329))).toBe('Some Author'.padEnd(29, ' '));
+    expect(String.fromCharCode(...a.subarray(400, 400 + 16))).toBe('je taime  EMS   ');
+    expect(a.subarray(400 + 16, 440).every((b) => b === 0)).toBe(true);
+    expect((await run()).subarray(300, 329).every((b) => b === 0x20)).toBe(true);
+  });
+
   it('every template records a 29 byte title slot inside the image, outside the module slot', () => {
     for (const [k, e] of Object.entries(manifest.templates)) {
       expect(e.titleSlot.bytes, k).toBe(29);
