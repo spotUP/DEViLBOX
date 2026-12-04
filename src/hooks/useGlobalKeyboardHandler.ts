@@ -1908,10 +1908,11 @@ export function useGlobalKeyboardHandler(options: UseGlobalKeyboardHandlerOption
 
     const handleKeyDown = (e: KeyboardEvent) => {
 
-      // Skip if a modal is open - let the modal handle keyboard events
-      // Exception: Escape key is allowed through so modals can close
-      const modalOpen = useUIStore.getState().modalOpen;
-      if (modalOpen && e.key !== 'Escape') {
+      // Skip if a modal is open - let the modal (and any menu inside it) handle
+      // keyboard events, Escape included. Running the scheme here bound Escape to
+      // stop / toggle_edit_mode and stopped the event in window capture, so the
+      // modal's own Escape-to-close never ran.
+      if (useUIStore.getState().modalOpen) {
         return;
       }
 

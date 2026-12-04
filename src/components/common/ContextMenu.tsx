@@ -135,15 +135,27 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
   // Close on outside click
   useClickOutside(menuRef, onClose);
 
+  // Escape closes the focused menu before any modal or app shortcut sees it.
+  // Window capture: app-level Escape handlers (useGlobalKeyboardHandler, Modal's
+  // document-capture listener) run before React's root listener and stop the
+  // event, so a React onKeyDown here never ran while a modal was open.
+  // stopPropagation still lets earlier window-capture listeners run, but blocks
+  // the document-level modal handlers, so one press closes one layer.
+  useEffect(() => {
+    if (!position) return;
+    const onEscape = (e: KeyboardEvent) => {
+      if (e.key !== 'Escape' || !menuRef.current?.contains(e.target as Node)) return;
+      e.preventDefault();
+      e.stopPropagation();
+      onClose();
+    };
+    window.addEventListener('keydown', onEscape, { capture: true });
+    return () => window.removeEventListener('keydown', onEscape, { capture: true });
+  }, [position, onClose]);
+
   // Keyboard navigation handler
   const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
     switch (e.key) {
-      case 'Escape':
-        e.preventDefault();
-        e.stopPropagation();
-        onClose();
-        break;
-
       case 'ArrowDown': {
         e.preventDefault();
         e.stopPropagation();
