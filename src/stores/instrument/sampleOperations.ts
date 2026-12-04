@@ -201,6 +201,18 @@ export function furnaceSliceCutter(
  * fade, optional reverse). `sample` carries only the provenance findSliceInstrument matches on (no url:
  * the audio lives in userSample).
  */
+/**
+ * A DEViLBOX-made instrument cut from a module voice is a user instrument: drop the module's INS2 blob
+ * (`rawBinaryData`) and `furnaceIndex`. With them it shares the source's chip slot and its INS2 upload
+ * returns before the cut samples / note map are placed, so it plays the source voice (or nothing).
+ */
+export function userInstrumentFromModuleVoice(source: InstrumentConfig): InstrumentConfig {
+  const { rawBinaryData: _raw, ...rest } = source;
+  if (!rest.furnace) return rest;
+  const { rawBinaryData: _ins2, furnaceIndex: _slot, ...furnace } = rest.furnace;
+  return { ...rest, furnace };
+}
+
 export function buildFurnaceSlicedInstruments(
   sourceInstrument: InstrumentConfig,
   slices: BeatSlice[],
@@ -211,7 +223,8 @@ export function buildFurnaceSlicedInstruments(
   /** Rate the slice frames count in (the slicer cuts its own decode, at the context rate); the PCM is at pcm.rate. */
   frameRate = pcm.rate,
 ): InstrumentConfig[] {
-  const furnace = sourceInstrument.furnace;
+  const userSource = userInstrumentFromModuleVoice(sourceInstrument);
+  const furnace = userSource.furnace;
   if (!furnace) throw new Error('buildFurnaceSlicedInstruments: the source is not a Furnace instrument');
   const cutSlice = furnaceSliceCutter(pcm, frameRate, reverse);
   return slices.map((slice, i) => {
@@ -219,7 +232,7 @@ export function buildFurnaceSlicedInstruments(
     const instrumentName = sourceInstrument.name ? `${sourceInstrument.name} - ${sliceName}` : sliceName;
     const data = cutSlice(slice);
     return {
-      ...sourceInstrument,
+      ...userSource,
       id: newIds[i],
       name: instrumentName.slice(0, 22),
       furnace: { ...furnace, userSample: { name: sliceName, data, rate: pcm.rate } },

@@ -8,7 +8,7 @@ import type { InstrumentConfig } from '@typedefs/instrument';
 import type { BeatSlice } from '@typedefs/beatSlicer';
 import type { FurnaceUserSample } from '@/types/instrument/furnace';
 import { FURNACE_NOTE_COUNT, type NoteMapEntry } from '@/lib/furnace/noteMap';
-import { DRUM_KIT_FIRST_MIDI, furnaceSliceCutter } from './sampleOperations';
+import { DRUM_KIT_FIRST_MIDI, furnaceSliceCutter, userInstrumentFromModuleVoice } from './sampleOperations';
 
 /** Furnace note-map index of a MIDI key (dispatchNoteOfMidi: MIDI 60 = Furnace 108 = C-4). */
 const FURNACE_NOTE_OF_MIDI = 48;
@@ -24,7 +24,8 @@ export function buildFurnaceDrumKit(
   /** Rate the slice frames count in (the slicer's decode, at the context rate); the PCM is at pcm.rate. */
   frameRate = pcm.rate,
 ): InstrumentConfig {
-  const furnace = sourceInstrument.furnace;
+  const userSource = userInstrumentFromModuleVoice(sourceInstrument);
+  const furnace = userSource.furnace;
   if (!furnace) throw new Error('buildFurnaceDrumKit: the source is not a Furnace instrument');
   const cutSlice = furnaceSliceCutter(pcm, frameRate);
   // Same keys as the Sampler kit (buildDrumKitFromSlices): slice i on MIDI 36 + i, up to MIDI 127.
@@ -37,7 +38,7 @@ export function buildFurnaceDrumKit(
     n >= first && n < first + userSamples.length ? { freq: NATIVE_FREQ, map: n - first } : { freq: n, map: -1 });
   const kitName = sourceInstrument.name ? `${sourceInstrument.name} ${namePrefix}` : `Sliced ${namePrefix}`;
   return {
-    ...sourceInstrument,
+    ...userSource,
     id: newId,
     name: kitName.slice(0, 22),
     furnace: {

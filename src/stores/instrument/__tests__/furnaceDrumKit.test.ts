@@ -6,6 +6,7 @@ import { describe, it, expect } from 'vitest';
 import { buildFurnaceDrumKit } from '../furnaceDrumKit';
 import { buildFurnaceSlicedInstruments, DRUM_KIT_FIRST_MIDI, snapCut, type SliceAudio } from '../sampleOperations';
 import { readNoteMapEntry } from '@/lib/furnace/noteMap';
+import { moduleIns2Of } from '@/engine/furnace-dispatch/ins2Uploads';
 import type { InstrumentConfig } from '@typedefs/instrument';
 import type { BeatSlice } from '@typedefs/beatSlicer';
 import type { FurnaceUserSample } from '@/types/instrument/furnace';
@@ -71,5 +72,24 @@ describe('buildFurnaceDrumKit', () => {
     expect(source.furnace!.userSample!.data).toBe(data);
     expect(source.furnace!.amiga).toBeUndefined();
     expect(data[1499]).not.toBe(0);
+  });
+});
+
+describe('kits and slices cut from a module voice', () => {
+  const moduleVoice = {
+    ...source, rawBinaryData: new Uint8Array([1]),
+    furnace: { ...source.furnace, furnaceIndex: 12, rawBinaryData: new Uint8Array([0x49, 0x4e, 0x53, 0x32, 0, 0, 0, 0]) },
+  } as unknown as InstrumentConfig;
+
+  it('play their own samples, not the source voice: no INS2 blob, no module slot', () => {
+    const kit = buildFurnaceDrumKit(moduleVoice, slices, 21, pcm, 'Kit', CTX);
+    const [slice] = buildFurnaceSlicedInstruments(moduleVoice, slices, [22], pcm, 'Slice', false, CTX);
+    for (const made of [kit, slice]) {
+      expect(moduleIns2Of(made)).toBeNull();
+      expect(made.furnace?.furnaceIndex).toBeUndefined();
+    }
+    expect(kit.furnace?.userSamples).toHaveLength(slices.length);
+    // The source voice keeps its module identity.
+    expect(moduleIns2Of(moduleVoice)).not.toBeNull();
   });
 });

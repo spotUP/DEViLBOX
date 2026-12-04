@@ -946,14 +946,15 @@ export const useFormatStore = create<FormatStore>()(
       }).catch(() => {});
     },
     setFurnaceModuleSample: (index, sample) => {
-      let all: FurnaceModuleSample[] | null = null;
+      const before = get().furnaceSamples;
+      if (!before || index < 0 || index >= before.length) return;
       set((state) => {
-        if (!state.furnaceSamples || index < 0 || index >= state.furnaceSamples.length) return;
-        state.furnaceSamples[index] = sample;
-        all = state.furnaceSamples.slice();
+        if (state.furnaceSamples) state.furnaceSamples[index] = sample;
       });
-      if (!all) return;
-      const list: FurnaceModuleSample[] = all;
+      // Read the list after the producer: a copy taken inside it holds draft proxies, revoked once it
+      // ends, and every later sample upload to a chip then throws (a user instrument's synth init fails).
+      const list = get().furnaceSamples;
+      if (!list) return;
       void import('@engine/furnace-dispatch/FurnaceDispatchEngine').then(({ FurnaceDispatchEngine }) => {
         if (FurnaceDispatchEngine.hasInstance()) FurnaceDispatchEngine.getInstance().replaceModuleSamples(list);
       }).catch(() => {});
