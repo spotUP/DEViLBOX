@@ -18,7 +18,7 @@ vi.mock('@engine/ToneEngine', () => ({
 import { useInstrumentStore, useTrackerStore, useFormatStore } from '@/stores';
 import { useHistoryStore } from '@/stores/useHistoryStore';
 import { notify } from '@/stores/useNotificationStore';
-import { writeChopPattern, exportSliceInstruments } from '@/lib/audio/breakPatternToTracker';
+import { writeChopPattern, exportSliceInstruments, sampleOffsetChopRefusal } from '@/lib/audio/breakPatternToTracker';
 import { DEFAULT_CHOP_OPTIONS } from '@/lib/audio/BreakPatternGenerator';
 import { buildFurnaceSlicedInstruments, furnaceSliceCutter } from '@/stores/instrument/sampleOperations';
 import { furnaceVoicePcm } from '@/engine/furnace-dispatch/userSampleWav';
@@ -127,5 +127,21 @@ describe('Furnace slice instruments', () => {
 
     expect(await exportSliceInstruments(1, SLICES)).toEqual([]);
     expect(useHistoryStore.getState().undoStack).toHaveLength(0);
+  });
+
+  it('Sample offset (9xx) refuses a Furnace voice: Furnace 09xx is speed 1, so one error, nothing made, no cells, no undo step', async () => {
+    const source = amigaVoice();
+    useInstrumentStore.setState({ instruments: [source], currentInstrumentId: 1 });
+    const patternsBefore = useTrackerStore.getState().patterns;
+    const reason = sampleOffsetChopRefusal(1);
+    expect(reason).toMatch(/speed change/);
+    expect(await writeChopPattern(source, buffer, SLICES, { ...DEFAULT_CHOP_OPTIONS, sliceMethod: 'offset' })).toBeNull();
+    expect(error.mock.calls).toEqual([[reason]]);
+    expect(useInstrumentStore.getState().instruments.map((i) => i.id)).toEqual([1]);
+    expect(useTrackerStore.getState().patterns).toBe(patternsBefore);
+    expect(useHistoryStore.getState().undoStack).toHaveLength(0);
+    // A Sampler source outside a Furnace song keeps the offset method.
+    useInstrumentStore.setState({ instruments: [{ ...source, synthType: 'Sampler', furnace: undefined } as InstrumentConfig] });
+    expect(sampleOffsetChopRefusal(1)).toBeNull();
   });
 });

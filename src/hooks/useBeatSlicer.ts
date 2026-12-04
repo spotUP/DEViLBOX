@@ -20,7 +20,7 @@ import { useStemSeparation } from '@/hooks/useStemSeparation';
 import {
   DEFAULT_CHOP_OPTIONS, generateChopPattern, type ChopEvent, type ChopOptions,
 } from '../lib/audio/BreakPatternGenerator';
-import { writeChopPattern, exportSliceInstruments } from '../lib/audio/breakPatternToTracker';
+import { writeChopPattern, exportSliceInstruments, sampleOffsetChopRefusal } from '../lib/audio/breakPatternToTracker';
 import type { MenuItemType } from '@components/common/ContextMenu';
 import {
   NUDGE_KEYS, NUDGE_KEY_LABELS, EDGE_ACTION_KEYS, deleteKeyAction, sliceKeyIndex, sliceKeyLabel,
@@ -415,6 +415,7 @@ export function useBeatSlicer({
     setHitClass, handleRemoveSlice, handlePreviewSlice,
     selectedIndex, selectedSlice, edgeFixed, nudgeEdge, zoomToEdge, playPart,
     isGenerating, canGenerate, handleGeneratePattern,
+    offsetRefusal: sampleOffsetChopRefusal(instrument.id),
     isExporting, isExportingKit, isExportingPads,
     handleExportSlices, handleExportToDrumKit, handleExportToDrumPads,
     isolateDrums, stemHook, effectiveBuffer, handleToggleDrumIsolation,

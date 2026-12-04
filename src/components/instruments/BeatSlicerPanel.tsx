@@ -64,7 +64,7 @@ export const BeatSlicerPanel: React.FC<BeatSlicerPanelProps> = ({ slicer, audioB
   const [isExpanded, setIsExpanded] = useState(true);
   const {
     bpm, slices, config, setConfig, breakAnalysis, breakSeconds,
-    chopOptions, setChopOptions, previewEvents, lockedKeys, toggleLock,
+    chopOptions, setChopOptions, previewEvents, lockedKeys, toggleLock, offsetRefusal,
     isPreviewing, canPreview, startPreview, stopPreview,
     isAnalyzing, handleDetectSlices, handleClearSlices,
     handleRemoveSlice, handlePreviewSlice,
@@ -281,10 +281,11 @@ export const BeatSlicerPanel: React.FC<BeatSlicerPanelProps> = ({ slicer, audioB
                 <div className="text-[10px] font-mono text-text-muted">Slice method</div>
                 <CustomSelect
                   value={chopOptions.sliceMethod ?? 'instruments'}
+                  title={offsetRefusal ?? undefined}
                   onChange={(v) => setChopOptions((o) => ({ ...o, sliceMethod: v as 'instruments' | 'offset' }))}
                   options={[
                     { value: 'instruments', label: 'Separate instruments' },
-                    { value: 'offset', label: 'Sample offset (9xx)' },
+                    { value: 'offset', label: 'Sample offset (9xx)', disabled: offsetRefusal !== null },
                   ]}
                 />
               </div>

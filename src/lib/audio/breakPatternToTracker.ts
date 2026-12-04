@@ -8,7 +8,7 @@
 import type { InstrumentConfig, SampleConfig } from '../../types/instrument';
 import type { InstrumentChange } from '../../stores/useHistoryStore';
 import type { BeatSlice } from '../../types/beatSlicer';
-import { useInstrumentStore, useTrackerStore, useCursorStore, useTransportStore } from '../../stores';
+import { useInstrumentStore, useTrackerStore, useCursorStore, useTransportStore, useFormatStore } from '../../stores';
 import { applyInstrumentChanges, createEmptyPattern } from '../../stores/useTrackerStore';
 import { getActiveFormatLimits, checkFormatViolation } from '../formatCompatibility';
 import { stringNoteToXM } from '../xmConversions';
@@ -181,14 +181,29 @@ export function warnIfPitchIgnored(sourceId: number): void {
 }
 
 /**
+ * Why the Sample offset (9xx) slice method cannot run for `sourceId`, or null when it can. The chop
+ * writes tracker effect 09xx; in a Furnace song (and through the .fur exporter) 09xx is Furnace's
+ * "groove / speed 1", so it would change the tempo instead of the sample start. Furnace's own sample
+ * position (90xx-92xx) works on some chips only and its encoding depends on the song's compat flag.
+ * shortcut: refuses every Furnace case; write 90xx-92xx per chip when the chop emits Furnace notation.
+ */
+export function sampleOffsetChopRefusal(sourceId: number): string | null {
+  const voice = useInstrumentStore.getState().instruments.find((inst) => inst.id === sourceId);
+  if (!voice?.synthType.startsWith('Furnace') && !useFormatStore.getState().furnaceNative) return null;
+  return 'Sample offset (9xx) does not work on Furnace songs or voices: Furnace reads 09xx as a speed change. Use Separate instruments.';
+}
+
+/**
  * Generate a chop arrangement from the sliced break and append it to the song as new
- * patterns on the cursor channel. Null when the store refused the slice instruments (it already
- * showed why; nothing is written). Throws with a message for the user on other failures.
+ * patterns on the cursor channel. Null when refused: the slice method does not fit the song (see
+ * sampleOffsetChopRefusal) or the store refused the slice instruments (it already showed why; nothing is written). Throws with a message for the user on other failures.
  */
 export async function writeChopPattern(
   source: InstrumentConfig, audioBuffer: AudioBuffer, slices: BeatSlice[], options: ChopOptions,
 ): Promise<ChopWriteResult | null> {
   const useOffset = options.sliceMethod === 'offset';
+  const offsetRefusal = useOffset ? sampleOffsetChopRefusal(source.id) : null;
+  if (offsetRefusal) { notify.error(offsetRefusal); return null; }
   const ratio = sampleFrameRatio(source, audioBuffer);
   const hitSlices = useOffset ? snapSlicesToOffsetGrid(slices, ratio) : slices;
   const analysis = analyzeBreak(audioBuffer, hitSlices, source.sample?.sliceConfig?.loopBars);
