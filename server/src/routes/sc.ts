@@ -66,16 +66,13 @@ function extractSynthDefName(source: string): string | null {
  * Returns null only if no SynthDef is found at all; returns the full source
  * unchanged if brace matching fails (so the user sees a real sclang error).
  */
-function extractSynthDefBlock(source: string): string | null {
-  const startMatch = source.match(/\bSynthDef\s*\(/);
-  if (!startMatch || startMatch.index === undefined) return null;
-
-  const blockStart = startMatch.index;
-  // The opening paren is at the end of the regex match.
-  const openParen = blockStart + startMatch[0].length - 1;
-
+/**
+ * Index just past the bracket that closes the one at `openIndex`, or -1 when
+ * unbalanced. Skips comments, strings and quoted symbols.
+ */
+function matchBracket(source: string, openIndex: number, open: string, close: string): number {
   let depth = 0;
-  let i = openParen;
+  let i = openIndex;
   while (i < source.length) {
     const ch = source[i];
     if (ch === '/' && i + 1 < source.length) {
@@ -104,25 +101,60 @@ function extractSynthDefBlock(source: string): string | null {
         if (source[i] === '\\') i++;
         i++;
       }
-    } else if (ch === '(') {
+    } else if (ch === open) {
       depth++;
-    } else if (ch === ')') {
+    } else if (ch === close) {
       depth--;
-      if (depth === 0) { i++; break; }
+      if (depth === 0) return i + 1;
     }
     i++;
   }
+  return -1;
+}
 
-  if (depth !== 0) {
-    // Unbalanced — fall back to full source so sclang reports the real error.
-    return source;
-  }
+function extractSynthDefBlock(source: string): string | null {
+  const startMatch = source.match(/\bSynthDef\s*\(/);
+  if (!startMatch || startMatch.index === undefined) return null;
+
+  const blockStart = startMatch.index;
+  // The opening paren is at the end of the regex match.
+  const end = matchBracket(source, blockStart + startMatch[0].length - 1, '(', ')');
+
+  // Unbalanced — fall back to full source so sclang reports the real error.
+  if (end < 0) return source;
 
   // The SynthDef expression ends here — at the closing paren of SynthDef(...).
   // Strip any chained calls like .add, .send(s), .store, .play — these are
   // interactive-mode calls that contact a server or mutate global state.
   // We replace them with .writeDefFile() in the wrapper, so they must be removed.
-  return source.slice(blockStart, i).trim();
+  return source.slice(blockStart, end).trim();
+}
+
+/** Name given to a SynthDef built from a bare `play{...}` / `{...}.play` function. */
+const PLAY_FUNCTION_NAME = 'tweet';
+
+/**
+ * The sclang expression that yields the SynthDef to write, plus its name.
+ * A source with no SynthDef but a played function (sctweet form) becomes
+ * `{...}.asSynthDef`, the same conversion `play` does: output on bus 0 and a
+ * `gate` control with a short fade, so note-off frees the node.
+ */
+export function toSynthDefExpression(source: string): { name: string; expression: string } | null {
+  const name = extractSynthDefName(source);
+  if (name) {
+    const block = extractSynthDefBlock(source);
+    return block ? { name, expression: block } : null;
+  }
+  const play = source.match(/\bplay\s*\{/);
+  const open = play?.index !== undefined ? play.index + play[0].length - 1 : source.indexOf('{');
+  if (open < 0) return null;
+  const end = matchBracket(source, open, '{', '}');
+  if (end < 0) return null;
+  if (!play && !/^\s*\.\s*play\b/.test(source.slice(end))) return null;
+  return {
+    name: PLAY_FUNCTION_NAME,
+    expression: `${source.slice(open, end)}.asSynthDef(fadeTime: 0.02, name: \\${PLAY_FUNCTION_NAME})`,
+  };
 }
 
 const STANDARD_PARAMS = new Set(['freq', 'amp', 'gate', 'out', 'buf', 'bufnum', 'sustain', 't_gate']);
@@ -307,12 +339,13 @@ router.post('/compile', (req: Request, res: Response) => {
 
     console.log(`[SC compile] Received source (${source.length} chars)`);
 
-    const synthDefName = extractSynthDefName(source);
-    if (!synthDefName) {
-      console.log('[SC compile] No SynthDef name found');
-      res.json({ success: false, error: 'Could not find SynthDef name in source (expected SynthDef(\\name, ...))' } satisfies CompileFailure);
+    const unit = toSynthDefExpression(source);
+    if (!unit) {
+      console.log('[SC compile] No SynthDef or played function found');
+      res.json({ success: false, error: 'Could not find a SynthDef or a played function in source (expected SynthDef(\\name, ...), play{...} or {...}.play)' } satisfies CompileFailure);
       return;
     }
+    const synthDefName = unit.name;
 
     console.log(`[SC compile] SynthDef name: ${synthDefName}`);
 
@@ -322,16 +355,9 @@ router.post('/compile', (req: Request, res: Response) => {
     try {
       await fs.mkdir(tmpDir, { recursive: true });
 
-      // Extract just the SynthDef block so that files containing s.boot, GUI code,
+      // Only the SynthDef expression runs, so files containing s.boot, GUI code,
       // sequencers, etc. don't cause sclang to hang waiting for a server connection.
-      const synthDefBlock = extractSynthDefBlock(source);
-      if (!synthDefBlock) {
-        console.log('[SC compile] Could not extract SynthDef block');
-        res.json({ success: false, error: 'Could not find SynthDef block in source' } satisfies CompileFailure);
-        return;
-      }
-
-      console.log(`[SC compile] Extracted block (${synthDefBlock.length} chars):\n${synthDefBlock.slice(0, 300)}${synthDefBlock.length > 300 ? '...' : ''}`);
+      const synthDefBlock = unit.expression;
 
       // Wrap the SynthDef expression so it writes the .scsyndef binary.
       // Wrap in (...) so multi-line SynthDef is treated as one expression.
