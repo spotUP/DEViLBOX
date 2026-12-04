@@ -369,6 +369,8 @@ export interface ChopCellOptions {
   baseNote: number;
   /** Song speed in ticks per row. */
   speed: number;
+  /** The song is a Furnace song: retrigger and delay are written as Furnace effects (chopEffects). */
+  furnaceEffects?: boolean;
   /**
    * Sample offset mode: a slice with an entry in `offsets` plays `instrument` (the whole break) with
    * 9xx = its offset, and is cut (ECx) where its slice ends when no hit follows before then.
@@ -446,6 +448,43 @@ export function chopRetrigParam(speed: number): number {
   return 0x90 | Math.max(1, Math.min(15, Math.floor(speed / 2)));
 }
 
+/** How a chop writes and reads its retrigger and note delay in one song format. Both count ticks. */
+export interface ChopEffects {
+  retrig(speed: number): [effTyp: number, eff: number];
+  /** `ticks` > 0. */
+  delay(ticks: number): [effTyp: number, eff: number];
+  isRetrig(effTyp: number | undefined, eff: number | undefined): boolean;
+  /** The delay in ticks a cell column holds, 0 when it holds none. */
+  delayTicks(effTyp: number | undefined, eff: number | undefined): number;
+  /** Effect types a toggled retrigger may overwrite in column 1 (the family it shares a column with). */
+  sharesColumn(effTyp: number): boolean;
+}
+
+const TRACKER_CHOP_EFFECTS: ChopEffects = {
+  retrig: (speed) => [EFFECT_EXTENDED, chopRetrigParam(speed)],
+  delay: (ticks) => [EFFECT_EXTENDED, 0xD0 | Math.min(15, ticks)],
+  isRetrig: (effTyp, eff) => effTyp === EFFECT_EXTENDED && ((eff ?? 0) & 0xF0) === 0x90,
+  delayTicks: (effTyp, eff) => (effTyp === EFFECT_EXTENDED && ((eff ?? 0) & 0xF0) === 0xD0 ? (eff ?? 0) & 0x0F : 0),
+  sharesColumn: (effTyp) => effTyp === EFFECT_EXTENDED,
+};
+
+// Furnace cells hold raw Furnace codes: 0Cxx retrigger every xx ticks, EDxx delay the row xx ticks
+// (furnace-wasm/common/FurnaceSequencer.cpp, case 0x0c and case 0xed); Exy there is no retrigger or delay.
+const FURNACE_RETRIG = 0x0C;
+const FURNACE_DELAY = 0xED;
+const FURNACE_CHOP_EFFECTS: ChopEffects = {
+  retrig: (speed) => [FURNACE_RETRIG, chopRetrigParam(speed) & 0x0F],
+  delay: (ticks) => [FURNACE_DELAY, Math.min(15, ticks)],
+  isRetrig: (effTyp, eff) => effTyp === FURNACE_RETRIG && (eff ?? 0) > 0,
+  delayTicks: (effTyp, eff) => (effTyp === FURNACE_DELAY ? eff ?? 0 : 0),
+  sharesColumn: (effTyp) => effTyp === FURNACE_RETRIG || effTyp === FURNACE_DELAY,
+};
+
+/** The retrigger / delay effects of the song format: Furnace codes in a Furnace song, else tracker E9x / EDx. */
+export function chopEffects(furnace: boolean | undefined): ChopEffects {
+  return furnace ? FURNACE_CHOP_EFFECTS : TRACKER_CHOP_EFFECTS;
+}
+
 /**
  * One cell per row for `bars * 16` rows (16 rows per bar); rows without an event are
  * empty cells, so writing the result replaces the whole range. The note is the typed
@@ -495,17 +534,15 @@ export function chopEventsToCells(events: readonly ChopEvent[], options: ChopCel
       ? chopSegmentInstrument(options.sampleOffset!.segments, event.slice, options.sampleOffset!.instrument)
       : forward);
     const delayTicks = Math.min(options.speed - 1, Math.round(event.delay * options.speed));
-    let extended = 0;
-    if (event.retrig) extended = chopRetrigParam(options.speed);
-    else if (delayTicks > 0) extended = 0xD0 | Math.min(15, delayTicks);
+    const fx = chopEffects(options.furnaceEffects);
+    const extended = event.retrig ? fx.retrig(options.speed) : delayTicks > 0 ? fx.delay(delayTicks) : null;
     if (offset !== undefined) {
       // 9xx takes the first column; retrig / delay move to the second, which an XM cell cannot hold.
       cell.effTyp = EFFECT_SAMPLE_OFFSET;
       cell.eff = offset;
-      if (extended) { cell.effTyp2 = EFFECT_EXTENDED; cell.eff2 = extended; }
+      if (extended) [cell.effTyp2, cell.eff2] = extended;
     } else if (extended) {
-      cell.effTyp = EFFECT_EXTENDED;
-      cell.eff = extended;
+      [cell.effTyp, cell.eff] = extended;
     }
   }
   if (options.sampleOffset) addSliceCuts(cells, events, options, options.sampleOffset.sliceRows);

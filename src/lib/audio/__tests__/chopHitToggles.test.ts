@@ -2,8 +2,8 @@
  * Live chop L5: per-hit reverse and retrigger toggles, in both slice modes.
  */
 import { describe, it, expect } from 'vitest';
-import { chopCellSlice, toggleChopRetrig, toggleChopReverse, type ChopRegionCore } from '../chopRegion';
-import { DEFAULT_CHOP_OPTIONS, chopRetrigParam } from '../BreakPatternGenerator';
+import { adoptChopRegion, chopCellSlice, chopLaneCells, toggleChopRetrig, toggleChopReverse, type ChopRegionCore } from '../chopRegion';
+import { DEFAULT_CHOP_OPTIONS, chopRetrigParam, type ChopEvent } from '../BreakPatternGenerator';
 import type { TrackerCell } from '../../../types/tracker';
 
 /** Slice instruments 10-12, slice 1 reversed on 21, speed 6 (retrigger E93). */
@@ -89,5 +89,37 @@ describe('toggleChopRetrig', () => {
     const c = cell(3);
     expect(toggleChopRetrig(region(), c)).toBe(false);
     expect(c).toEqual(cell(3));
+  });
+});
+
+describe('Furnace song: retrigger and delay in Furnace codes', () => {
+  // Furnace cells hold raw codes: 0Cxx retrigger, EDxx delay (FurnaceSequencer.cpp); 0Exx means neither.
+  const furnace = (): ChopRegionCore => ({ ...region(), furnaceEffects: true, options: { ...DEFAULT_CHOP_OPTIONS, bars: 1 } });
+  const hit = (step: number, slice: number, retrig: boolean, delay: number): ChopEvent =>
+    ({ bar: 0, step, slice, reverse: false, pitch: 0, velocity: 1, retrig, delay });
+  const events = [hit(0, 0, true, 0), hit(4, 2, false, 2 / 6)];
+
+  it('a roll writes 0C03 and a delay ED02 at speed 6; a tracker record keeps E93 / ED2', () => {
+    const [cells] = chopLaneCells(furnace(), events);
+    expect([cells[0].effTyp, cells[0].eff]).toEqual([0x0C, 3]);
+    expect([cells[4].effTyp, cells[4].eff]).toEqual([0xED, 2]);
+    const [tracker] = chopLaneCells({ ...furnace(), furnaceEffects: undefined }, events);
+    expect([tracker[0].effTyp, tracker[0].eff, tracker[4].effTyp, tracker[4].eff]).toEqual([0x0E, 0x93, 0x0E, 0xD2]);
+  });
+
+  it('the written cells read back as the same hits (Adopt as Chop)', () => {
+    const [cells] = chopLaneCells(furnace(), events);
+    const pattern = { channels: [{ rows: cells.map((c) => ({ effTyp2: 0, eff2: 0, ...c })) }] } as never;
+    const adopted = adoptChopRegion(pattern, furnace())!;
+    expect(adopted.lockedRows.map(({ step, slice, retrig, delay }) => ({ step, slice, retrig, delay })))
+      .toEqual(events.map(({ step, slice, retrig, delay }) => ({ step, slice, retrig, delay })));
+  });
+
+  it('toggleChopRetrig writes and removes 0C03; a delay ED02 gives way', () => {
+    const c = cell(10, 0xED, 2);
+    expect(toggleChopRetrig(furnace(), c)).toBe(true);
+    expect(c).toEqual(cell(10, 0x0C, 3));
+    toggleChopRetrig(furnace(), c);
+    expect(c).toEqual(cell(10));
   });
 });

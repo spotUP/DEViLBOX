@@ -8,7 +8,7 @@
 import type { ChopRegion, Pattern, TrackerCell } from '../../types/tracker';
 import { Lfsr } from '../../engine/uprough/hitPlacement';
 import {
-  generateChopPattern, chopEventsToCells, chopEventLanes, chopPatternFingerprint, chopRetrigParam, chopSegmentInstrument, CHOP_ROWS_PER_PATTERN,
+  generateChopPattern, chopEventsToCells, chopEventLanes, chopPatternFingerprint, chopEffects, chopSegmentInstrument, CHOP_ROWS_PER_PATTERN,
   type ChopCell, type ChopCellOptions, type ChopEvent,
 } from './BreakPatternGenerator';
 
@@ -29,11 +29,13 @@ export function chopCellOptions(region: ChopRegionCore): ChopCellOptions {
     reverseInstrumentIds: new Map(region.reverseInstrumentIds),
     baseNote: region.baseNote,
     speed: region.speed,
+    furnaceEffects: region.furnaceEffects,
     sampleOffset: region.sampleOffset && {
       instrument, offsets: new Map(region.sampleOffset.offsets), sliceRows: region.sampleOffset.sliceRows,
       segments: region.sampleOffset.segments,
     },
-    stretchSource: region.stretchSource && { instrument, ...region.stretchSource },
+    // Stretch plays 9xx, which Furnace reads as groove speed: on a Furnace song stretch hits stay plain slice hits.
+    stretchSource: region.furnaceEffects ? undefined : region.stretchSource && { instrument, ...region.stretchSource },
   };
 }
 
@@ -257,21 +259,20 @@ export function toggleChopReverse(region: ChopRegionCore, cell: TrackerCell): bo
   return true;
 }
 
-const EFFECT_EXTENDED = 0x0E;
-const isRetrig = (effTyp: number | undefined, eff: number | undefined) => effTyp === EFFECT_EXTENDED && ((eff ?? 0) & 0xF0) === 0x90;
-
 /**
- * Turn a hit's retrigger on or off, in place: the E9x a generated roll plays (chopRetrigParam at the
- * record's speed), in column 1, or column 2 when column 1 holds 9xx or another non-Exx effect (as the
- * generator writes it). A delay (EDx) in that column gives way, as in a generated roll. Returns
- * false (cell untouched) when the cell is no slice hit.
+ * Turn a hit's retrigger on or off, in place: the retrigger a generated roll plays (chopEffects of the
+ * record's format at its speed), in column 1, or column 2 when column 1 holds 9xx or another effect
+ * outside the retrigger's family (tracker Exx; Furnace 0Cxx / EDxx), as the generator writes it. A
+ * delay in that column gives way, as in a generated roll. Returns false (cell untouched) when the cell is no slice hit.
  */
 export function toggleChopRetrig(region: ChopRegionCore, cell: TrackerCell): boolean {
   if (!chopCellSlice(region, cell)) return false;
-  if (isRetrig(cell.effTyp, cell.eff)) Object.assign(cell, { effTyp: 0, eff: 0 });
-  else if (isRetrig(cell.effTyp2, cell.eff2)) Object.assign(cell, { effTyp2: 0, eff2: 0 });
-  else if (cell.effTyp === 0 || cell.effTyp === EFFECT_EXTENDED) Object.assign(cell, { effTyp: EFFECT_EXTENDED, eff: chopRetrigParam(region.speed) });
-  else Object.assign(cell, { effTyp2: EFFECT_EXTENDED, eff2: chopRetrigParam(region.speed) });
+  const fx = chopEffects(region.furnaceEffects);
+  const [effTyp, eff] = fx.retrig(region.speed);
+  if (fx.isRetrig(cell.effTyp, cell.eff)) Object.assign(cell, { effTyp: 0, eff: 0 });
+  else if (fx.isRetrig(cell.effTyp2, cell.eff2)) Object.assign(cell, { effTyp2: 0, eff2: 0 });
+  else if (cell.effTyp === 0 || fx.sharesColumn(cell.effTyp)) Object.assign(cell, { effTyp, eff });
+  else Object.assign(cell, { effTyp2: effTyp, eff2: eff });
   return true;
 }
 
@@ -349,7 +350,6 @@ export function shuffleChopRange(patterns: readonly ChopPattern[], fromRow: numb
   });
 }
 
-const isDelay = (effTyp: number | undefined, eff: number | undefined) => effTyp === EFFECT_EXTENDED && ((eff ?? 0) & 0xF0) === 0xD0;
 const isEmptyCell = (c: TrackerCell) => c.note === 0 && c.instrument === 0 && c.volume === 0
   && c.effTyp === 0 && c.eff === 0 && (c.effTyp2 ?? 0) === 0 && (c.eff2 ?? 0) === 0;
 
@@ -362,6 +362,7 @@ const isEmptyCell = (c: TrackerCell) => c.note === 0 && c.instrument === 0 && c.
  */
 export function adoptChopRegion(pattern: Pick<Pattern, 'channels'>, core: ChopRegionCore): ChopRegion | null {
   const region: ChopRegionCore = { ...core, adopted: true };
+  const fx = chopEffects(region.furnaceEffects);
   const rowCount = region.options.bars * 16;
   const events: ChopEvent[] = [];
   const lockedHits = new Set<number>();
@@ -373,12 +374,12 @@ export function adoptChopRegion(pattern: Pick<Pattern, 'channels'>, core: ChopRe
       lockedHits.add(row);
       const hit = chopCellSlice(region, cell);
       if (!hit) continue;
-      const delay = isDelay(cell.effTyp, cell.eff) ? cell.eff & 0x0F : isDelay(cell.effTyp2, cell.eff2) ? (cell.eff2 ?? 0) & 0x0F : 0;
+      const delay = fx.delayTicks(cell.effTyp, cell.eff) || fx.delayTicks(cell.effTyp2, cell.eff2);
       events.push({
         bar: Math.floor(row / 16), step: row % 16, slice: hit.slice, reverse: hit.mode === 'reverse',
         pitch: cell.note - region.baseNote,
         velocity: cell.volume >= 0x10 && cell.volume <= 0x50 ? (cell.volume - 0x10) / 64 : 1,
-        retrig: isRetrig(cell.effTyp, cell.eff) || isRetrig(cell.effTyp2, cell.eff2),
+        retrig: fx.isRetrig(cell.effTyp, cell.eff) || fx.isRetrig(cell.effTyp2, cell.eff2),
         delay: delay / region.speed,
       });
     }

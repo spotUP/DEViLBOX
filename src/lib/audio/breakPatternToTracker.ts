@@ -181,6 +181,15 @@ export function warnIfPitchIgnored(sourceId: number): void {
 }
 
 /**
+ * The loaded song is a Furnace song: its cells hold raw Furnace effect codes (09xx = speed, 0Cxx retrigger,
+ * EDxx delay), so the chop writes and reads them through chopEffects(true). The song format decides the
+ * codes, not the voice: a Furnace voice in a MOD / XM song still plays tracker E9x / EDx.
+ */
+export function isFurnaceSong(): boolean {
+  return useFormatStore.getState().furnaceNative !== null;
+}
+
+/**
  * Why the Sample offset (9xx) slice method cannot run for `sourceId`, or null when it can. The chop
  * writes tracker effect 09xx; in a Furnace song (and through the .fur exporter) 09xx is Furnace's
  * "groove / speed 1", so it would change the tempo instead of the sample start. Furnace's own sample
@@ -189,7 +198,7 @@ export function warnIfPitchIgnored(sourceId: number): void {
  */
 export function sampleOffsetChopRefusal(sourceId: number): string | null {
   const voice = useInstrumentStore.getState().instruments.find((inst) => inst.id === sourceId);
-  if (!voice?.synthType.startsWith('Furnace') && !useFormatStore.getState().furnaceNative) return null;
+  if (!voice?.synthType.startsWith('Furnace') && !isFurnaceSong()) return null;
   return 'Sample offset (9xx) does not work on Furnace songs or voices: Furnace reads 09xx as a speed change. Use Separate instruments.';
 }
 
@@ -214,6 +223,7 @@ export async function writeChopPattern(
     if (genOptions.pitchDrop) { genOptions.pitchDrop = 0; notify.warning(`Pitch Drop skipped: ${limits.name} may not play 2xx portamento`); }
     if (genOptions.stretch) { genOptions.stretch = 0; notify.warning(`Stretch skipped: ${limits.name} may not play 9xx sample offset`); }
   }
+  if (genOptions.stretch && isFurnaceSong()) { genOptions.stretch = 0; notify.warning('Stretch skipped: Furnace reads 9xx as groove speed, not sample offset'); }
   warnIfPitchIgnored(source.id);
   const events = generateChopPattern(analysis.slices, analysis.bars, genOptions);
   if (events.length === 0) throw new Error('No slices to generate from');
@@ -264,6 +274,7 @@ export async function writeChopPattern(
     reverseInstrumentIds: [...reverse],
     ...chopSampleFields(source, audioBuffer, hitSlices, offsetSplit?.offsets ?? null, segments, ratio, analysis.bpm, speed),
     speed,
+    ...(isFurnaceSong() && { furnaceEffects: true as const }),
     lockedRows: [...(options.locked ?? [])],
   };
   const lanes = chopLaneCells(region, events).map((cells, lane) => ({ channel: region.channels[lane], cells }));
@@ -331,7 +342,9 @@ export async function adoptChopPattern(source: InstrumentConfig, patternIndex: n
   const offsetSplit = sliceOffsetSegments(slices, ratio);
   const offsetInstruments = new Set([source.id, ...segmentCuts(offsetSplit.segments, audioBuffer)
     .flatMap((cut) => findSliceInstrument(source, cut, false) ?? [])]);
-  const useOffset = channels.some((ch) => before?.channels[ch]?.rows.some((r) => offsetInstruments.has(r.instrument) && r.effTyp === 0x09));
+  // In a Furnace song 09xx is a speed change, never a sample offset.
+  const furnace = isFurnaceSong();
+  const useOffset = !furnace && channels.some((ch) => before?.channels[ch]?.rows.some((r) => offsetInstruments.has(r.instrument) && r.effTyp === 0x09));
   const created: InstrumentChange[] = [];
   const forward = await sliceInstrumentIds(source, slices, useOffset ? [] : slices.map((_, i) => i), false, created);
   if (!useOffset && forward.size < slices.length) { applyInstrumentChanges(created, 'undo'); return null; }
@@ -365,6 +378,7 @@ export async function adoptChopPattern(source: InstrumentConfig, patternIndex: n
     reverseInstrumentIds,
     ...chopSampleFields(source, audioBuffer, slices, useOffset ? offsetSplit.offsets : null, segments, ratio, analysis.bpm, speed),
     speed,
+    ...(furnace && { furnaceEffects: true as const }),
     lockedRows: [],
   });
   if (!region) {

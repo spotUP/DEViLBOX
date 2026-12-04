@@ -17,6 +17,7 @@ vi.mock('../BeatSliceAnalyzer', () => ({ analyzeBreak: () => ({ slices: SLICES, 
 import { useTrackerStore } from '../../../stores/useTrackerStore';
 import { useHistoryStore } from '../../../stores/useHistoryStore';
 import { useInstrumentStore } from '../../../stores/useInstrumentStore';
+import { useFormatStore } from '../../../stores/useFormatStore';
 import { resetStore } from '../../../stores/__tests__/_harness';
 import { adoptChopPattern } from '../breakPatternToTracker';
 import { chopPatternFingerprint } from '../BreakPatternGenerator';
@@ -56,5 +57,24 @@ describe('adoptChopPattern', () => {
     useTrackerStore.getState().undoEdit();
     expect(useTrackerStore.getState().patterns[0].chopRegion).toBeUndefined();
     expect(useTrackerStore.getState().patterns).toEqual(before);
+  });
+
+  it('Furnace song: a 09xx speed cell on the break is no sample offset; 0Cxx reads as the retrigger', async () => {
+    useFormatStore.setState({ furnaceNative: { subsongs: [] } } as never);
+    try {
+      const patterns = structuredClone(useTrackerStore.getState().patterns);
+      const rows = patterns[0].channels[0].rows;
+      Object.assign(rows[12], { effTyp: 0x0C, eff: 3 });
+      Object.assign(rows[2], { note: 49, instrument: 1, effTyp: 0x09, eff: 4 });
+      useTrackerStore.setState({ patterns });
+      await adoptChopPattern(source as unknown as InstrumentConfig, 0, [0]);
+      const region = useTrackerStore.getState().patterns[0].chopRegion!;
+      expect(region.options.sliceMethod).toBe('instruments');
+      expect(region.sampleOffset).toBeUndefined();
+      expect(region.furnaceEffects).toBe(true);
+      expect(region.lockedRows.find((e) => e.step === 12)?.retrig).toBe(true);
+    } finally {
+      useFormatStore.setState({ furnaceNative: null } as never);
+    }
   });
 });
