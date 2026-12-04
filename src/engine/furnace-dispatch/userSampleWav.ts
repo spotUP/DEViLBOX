@@ -10,6 +10,7 @@ import type { SampleSlicing } from '@/types/beatSlicer';
 import { parseWavToAudioBuffer } from '@/utils/audio/wavParser';
 import { resample } from '@/lib/export/neogeo/neoGeoCompose';
 import { DIV_INS_ADPCMA, DIV_INS_ADPCMB, resolveInsType } from '@/lib/export/FurnaceInstrumentEncoder';
+import { furnaceSamplePcm } from '@/lib/furnace/furnaceSampleDecode';
 
 /** YM2610 ADPCM-A plays every voice at a fixed 8 MHz / 432; the note does not change the rate. */
 export const YM2610_ADPCMA_RATE = 8_000_000 / 432;
@@ -87,10 +88,17 @@ export function isEditableModuleSample(s: FurnaceModuleSample): boolean {
   return s.data instanceof Int16Array || s.data instanceof Int8Array;
 }
 
-/** A module sample as the editor's mono 16-bit user sample (8-bit PCM scaled by 256). */
-export function moduleSampleToUserSample(s: FurnaceModuleSample): FurnaceUserSample {
-  const data = s.data instanceof Int16Array ? s.data : Int16Array.from(s.data as Int8Array, (v) => v * 256);
-  return { name: s.name, data, rate: s.rate, slices: s.slices, sliceConfig: s.sliceConfig };
+/**
+ * A module sample as the editor's mono 16-bit user sample (8-bit PCM scaled by 256; ADPCM-A / ADPCM-B decoded
+ * read-only, ADPCM-A at its fixed chip rate). Undefined for a codec with no decoder.
+ */
+export function moduleSampleToUserSample(s: FurnaceModuleSample): FurnaceUserSample | undefined {
+  const pcm = isEditableModuleSample(s) ? s.data as Int16Array | Int8Array
+    : furnaceSamplePcm({ data: s.data, depth: s.depth, length: s.samples ?? s.data.length * 2 });
+  if (!pcm) return undefined;
+  const data = pcm instanceof Int16Array ? pcm : Int16Array.from(pcm, (v) => v * 256);
+  const rate = s.depth === 5 ? Math.round(YM2610_ADPCMA_RATE) : s.rate;
+  return { name: s.name, data, rate, slices: s.slices, sliceConfig: s.sliceConfig };
 }
 
 /**
@@ -98,6 +106,9 @@ export function moduleSampleToUserSample(s: FurnaceModuleSample): FurnaceUserSam
  * they still fit inside the edited length, else the sample plays without a loop.
  */
 export function moduleSampleWithEdit(prev: FurnaceModuleSample, edited: FurnaceUserSample): FurnaceModuleSample {
+  // Codec bytes (ADPCM-A / ADPCM-B) are never overwritten with PCM: only the slice marks are saved.
+  // shortcut: an audio edit (trim, normalize...) on a codec sample is dropped; re-encode here if that is wanted.
+  if (!isEditableModuleSample(prev)) return { ...prev, slices: edited.slices, sliceConfig: edited.sliceConfig };
   const frames = edited.data.length;
   const keepLoop = prev.loopStart >= 0 && prev.loopEnd > prev.loopStart && prev.loopEnd <= frames;
   return {
@@ -117,7 +128,7 @@ export function moduleSampleWithEdit(prev: FurnaceModuleSample, edited: FurnaceU
  * The PCM a Furnace voice plays, as a user sample: its own `userSample`, else for an ADPCM-A / ADPCM-B
  * voice of a loaded module the module sample its `amiga.initSample` names (`useFormatStore.furnaceSamples`).
  * Same precedence as the live synth and the .fur export (`fileSampleIndex`). Undefined when there is none,
- * or the module sample holds codec bytes (no PCM to cut). The beat slicer's Furnace slice path reads this.
+ * or its codec has no decoder (ADPCM-A / ADPCM-B are decoded read-only). The beat slicer's Furnace slice path reads this.
  */
 export function furnaceVoicePcm(
   furnace: FurnaceConfig | undefined, moduleSamples: readonly FurnaceModuleSample[] | null | undefined,
@@ -127,5 +138,5 @@ export function furnaceVoicePcm(
   const type = resolveInsType(furnace);
   if (type !== DIV_INS_ADPCMA && type !== DIV_INS_ADPCMB) return undefined;
   const sample = moduleSamples?.[furnace.amiga?.initSample ?? -1];
-  return sample && isEditableModuleSample(sample) && sample.data.length > 0 ? moduleSampleToUserSample(sample) : undefined;
+  return sample && sample.data.length > 0 ? moduleSampleToUserSample(sample) : undefined;
 }

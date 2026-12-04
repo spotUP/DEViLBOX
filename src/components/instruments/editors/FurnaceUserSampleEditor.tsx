@@ -5,7 +5,7 @@
  */
 import React, { useCallback, useMemo } from 'react';
 import { SampleEditor } from '../SampleEditor';
-import { isEditableModuleSample, moduleSampleToUserSample, moduleSampleWithEdit, userSampleToWavDataUrl, userSampleWithEdit } from '@engine/furnace-dispatch/userSampleWav';
+import { moduleSampleToUserSample, moduleSampleWithEdit, userSampleToWavDataUrl, userSampleWithEdit } from '@engine/furnace-dispatch/userSampleWav';
 import type { InstrumentConfig } from '@typedefs/instrument';
 import { newSampleConfig } from '@/utils/audio/sampleLoopView';
 import type { FurnaceUserSample } from '@/types/instrument/furnace';
@@ -50,7 +50,7 @@ export const FurnaceUserSampleEditor: React.FC<FurnaceUserSampleEditorProps> = (
 export const FurnaceModuleSampleEditor: React.FC<{ instrumentId: number; index: number }> = ({ instrumentId, index }) => {
   const sample: FurnaceModuleSample | undefined = useFormatStore((s) => s.furnaceSamples?.[index]);
   const setSample = useFormatStore((s) => s.setFurnaceModuleSample);
-  const asUser = useMemo(() => (sample && isEditableModuleSample(sample) ? moduleSampleToUserSample(sample) : null), [sample]);
+  const asUser = useMemo(() => (sample ? moduleSampleToUserSample(sample) : undefined), [sample]);
   const onChange = useCallback((edited: FurnaceUserSample) => {
     if (sample) setSample(index, moduleSampleWithEdit(sample, edited));
   }, [sample, index, setSample]);

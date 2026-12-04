@@ -29,8 +29,8 @@ describe('beat slicer slices on a Furnace sample', () => {
 
   it('carries slices into and out of a module sample', () => {
     const mod = { data: base.data, rate: base.rate, depth: 16, loopStart: -1, loopEnd: -1, loopMode: 0, name: 'kick' };
-    const edited = moduleSampleWithEdit(mod, { ...moduleSampleToUserSample(mod), slices: [slice] });
+    const edited = moduleSampleWithEdit(mod, { ...moduleSampleToUserSample(mod)!, slices: [slice] });
     expect(edited.slices).toEqual([slice]);
-    expect(moduleSampleToUserSample(edited).slices).toEqual([slice]);
+    expect(moduleSampleToUserSample(edited)!.slices).toEqual([slice]);
   });
 });

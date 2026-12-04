@@ -19,7 +19,7 @@ describe('module sample edit reaches the .fur export', () => {
     expect(idx).toBeGreaterThanOrEqual(0);
     const prev = first.samples[idx];
 
-    const user = moduleSampleToUserSample(prev);
+    const user = moduleSampleToUserSample(prev)!;
     const edited = Int16Array.from({ length: 200 }, (_, i) => (i % 2 ? 1000 : -1000));
     const out = moduleSampleWithEdit(prev, { ...user, data: edited, rate: 22050 });
     expect(out.rate).toBe(22050);
