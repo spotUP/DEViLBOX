@@ -426,6 +426,12 @@ export async function ensureSampleSlot(sampleIndex: number): Promise<boolean> {
   return m._osl_ensure_sample_slot(sampleIndex) === 1;
 }
 
+/** Empty sample slot sampleIndex (data and name), as OpenMPT's Remove Sample does. */
+export async function clearSample(sampleIndex: number): Promise<boolean> {
+  const m = await getModule();
+  return m._osl_clear_sample(sampleIndex) === 1;
+}
+
 // ─── Save / Export ─────────────────────────────────────────────────────────
 
 /**

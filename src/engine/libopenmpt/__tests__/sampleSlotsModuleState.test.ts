@@ -2,30 +2,35 @@
  * The sample slot allocator answers from the loaded module, not only from the store:
  * - an XM/IT/MPTM module with instruments takes no new sample (soundlib osl_ensure_sample_slot
  *   refuses every slot), also in the synchronous limit used by addInstrument / cloneInstrument;
- * - a slot whose instrument was deleted from the store still holds its sample in the module (the
- *   edit bridge then skips the write silently), so it is not offered as empty.
+ * - deleting a sample instrument empties its module slot (osl_clear_sample), so the next new
+ *   sample takes that slot at once.
  * And an id-0 add never replaces instrument 1 when all 128 ids are used.
  */
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { useInstrumentStore, useFormatStore } from '@/stores';
 import { notify } from '@/stores/useNotificationStore';
 import type { InstrumentConfig } from '@typedefs/instrument';
 import * as Bridge from '../OpenMPTEditBridge';
 import { sampleSlotLimit, sampleSlotLimitNow, takeSampleSlot } from '../sampleSlots';
 import { createDefaultTB303Instrument } from '@lib/instrumentFactory';
+import * as osl from '@lib/import/wasm/OpenMPTSoundlib';
 
 vi.mock('@engine/ToneEngine', () => ({
   getToneEngine: () => new Proxy({}, { get: () => () => undefined }),
 }));
 
-const mod = vi.hoisted(() => ({ numInstruments: 0, sampleLengths: [] as number[] }));
-vi.mock('@lib/import/wasm/OpenMPTSoundlib', () => ({
-  getModuleInfo: async () => ({ numInstruments: mod.numInstruments, numSamples: mod.sampleLengths.length }),
-  getSampleInfo: async (i: number) => ({ name: '', length: mod.sampleLengths[i - 1] ?? 0 }),
-  // The store's sampler sync writes through these; the module itself is not under test here.
-  ensureSampleSlot: async () => false,
-  setSampleData: async () => undefined,
-}));
+// Automock, not a factory: vitest skips a factory mock while another import of the same module from
+// the same importer is in flight, and a delete imports the soundlib twice at once in the bridge
+// (sampler sync + slot clear), so the second import got the real module.
+vi.mock('@lib/import/wasm/OpenMPTSoundlib');
+const mod = { numInstruments: 0, sampleLengths: [] as number[] };
+beforeEach(() => {
+  vi.mocked(osl.getModuleInfo).mockImplementation(async () => ({ numInstruments: mod.numInstruments, numSamples: mod.sampleLengths.length }) as never);
+  vi.mocked(osl.getSampleInfo).mockImplementation(async (i: number) => ({ name: '', length: mod.sampleLengths[i - 1] ?? 0 }) as never);
+  // The store's sampler sync asks for the slot here; the sample write itself is not under test.
+  vi.mocked(osl.ensureSampleSlot).mockImplementation(async () => false);
+  vi.mocked(osl.clearSample).mockClear().mockImplementation(async (i: number) => { mod.sampleLengths[i - 1] = 0; return true; });
+});
 
 const pcm = () => ({ audioBuffer: new ArrayBuffer(64), url: '', baseNote: 'C4', detune: 0, loop: false,
   loopStart: 0, loopEnd: 0, reverse: false, playbackRate: 1, sampleRate: 8363 });
@@ -69,10 +74,19 @@ describe('synchronous slot limit sees XM/IT instruments', () => {
 });
 
 describe('empty slot = empty in the module', () => {
-  it('does not offer a slot whose instrument was deleted but whose module sample remains', async () => {
+  it('a deleted sample frees its slot in the module, and the next new sample takes it', async () => {
     await load('MOD', 31, 5);
     useInstrumentStore.getState().deleteInstrument(3);
-    expect(takeSampleSlot(useInstrumentStore.getState().instruments)).toBe(6);
+    expect(takeSampleSlot(useInstrumentStore.getState().instruments)).toBe(3);
+    const id = useInstrumentStore.getState().addInstrument({ id: 0, name: 'new', type: 'sample', synthType: 'Sampler', sample: pcm() } as unknown as InstrumentConfig);
+    expect(id).toBe(3);
+    // The module slot is empty before the new sample's write asks for it, and no other slot is touched.
+    const lengthAtWrite = new Promise<number>((resolve) => {
+      vi.mocked(osl.ensureSampleSlot).mockImplementation(async (i: number) => { if (i === 3) resolve(mod.sampleLengths[2]); return false; });
+    });
+    expect(await lengthAtWrite).toBe(0);
+    expect(mod.sampleLengths).toEqual([64, 64, 0, 64, 64, ...Array(26).fill(0)]);
+    expect(vi.mocked(osl.clearSample).mock.calls).toEqual([[3]]);
   });
 });
 

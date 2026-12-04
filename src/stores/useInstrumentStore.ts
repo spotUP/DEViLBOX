@@ -1358,6 +1358,8 @@ export const useInstrumentStore = create<InstrumentStore>()(
         }
       });
       disposeEngineInstruments([id]);
+      // A slot-limited song (MOD/S3M) hands the freed sample slot to the next sample.
+      OpenMPTEditBridge.clearSampleSlot(id);
       triggerWasmReexport();
     },
 

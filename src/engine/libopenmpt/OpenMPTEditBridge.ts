@@ -323,6 +323,26 @@ export function moduleKeepsSample(id: number): boolean {
   return _loaded && _heldAtLoad.has(id) && !_samplerSlots.has(id);
 }
 
+/**
+ * Empty module sample `id` after its instrument was deleted, so the slot takes the next sample.
+ * The slot counts as free at once (moduleKeepsSample); the module clear runs on the queue, before
+ * any later write to the slot. A module with XM/IT instruments is left alone (ids are not slots).
+ */
+export function clearSampleSlot(id: number): void {
+  if (!_loaded) return;
+  _heldAtLoad.delete(id);
+  _samplerSlots.delete(id);
+  _samplerSeen.delete(id);
+  void enqueue(async () => {
+    if (_moduleHasInstruments) return false;
+    const osl = await import('@lib/import/wasm/OpenMPTSoundlib');
+    if (((await osl.getSampleInfo(id))?.length ?? 0) === 0) return false;
+    return osl.clearSample(id);
+  }).then((changed) => {
+    if (changed) { _needsRebuild = true; markEdited(); }
+  }).catch(() => undefined);
+}
+
 /** Whether `data` is a buffer this module stands for (see markLoaded). */
 export function ownsSongData(data: ArrayBuffer | undefined | null): boolean {
   return _loaded && !!data && _owned.has(data);

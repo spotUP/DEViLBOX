@@ -29,6 +29,7 @@
 #include "common/mptFileType.h"
 
 #include <algorithm>
+#include <vector>
 #include <cstdlib>
 #include <cstring>
 #include <cstdio>
@@ -616,6 +617,21 @@ int osl_ensure_sample_slot(int32_t sampleIdx) {
         g_sf->m_szNames[i] = "";
     }
     g_sf->m_nSamples = target;
+    return 1;
+}
+
+/**
+ * Empty sample slot sampleIdx (data, name), the way OpenMPT's own Remove Sample
+ * does: an instrument deleted in the editor frees its slot for the next sample.
+ * Returns 1 when the slot is empty afterwards (or was never there).
+ */
+EMSCRIPTEN_KEEPALIVE
+int osl_clear_sample(int32_t sampleIdx) {
+    if (!g_sf || sampleIdx < 1 || sampleIdx >= static_cast<int32_t>(MAX_SAMPLES)) return 0;
+    if (sampleIdx > static_cast<int32_t>(g_sf->GetNumSamples())) return 1;
+    std::vector<bool> keep(static_cast<size_t>(sampleIdx) + 1, true);
+    keep[static_cast<size_t>(sampleIdx)] = false;
+    g_sf->RemoveSelectedSamples(keep);
     return 1;
 }
 
