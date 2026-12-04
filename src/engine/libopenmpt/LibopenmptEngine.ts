@@ -619,6 +619,8 @@ export class LibopenmptEngine {
       startMuted: boolean;
       /** Output lead in seconds (HYBRID_POSITION_LEAD_SEC for a hybrid song); default 0. */
       positionLeadSec?: number;
+      /** False for a player that does not own the edit bridge (a DJ deck): its song never takes the tracker module. Default true. */
+      editBridge?: boolean;
     },
   ): Promise<{ started: boolean }> {
     await this.ready();
@@ -634,9 +636,9 @@ export class LibopenmptEngine {
     // The song's bytes may be the original import, older than those edits.
     // The bridge clears its dirty flag and cancels any pending hot-reload timer.
     let tuneData: ArrayBuffer = opts.song.libopenmptFileData;
-    const bridge = await import('@engine/libopenmpt/OpenMPTEditBridge');
-    if (bridge.ownsSongData(opts.song.libopenmptFileData)) await bridge.syncSongStructure(opts.song);
-    if (bridge.isActive() && (bridge.isDirty() || bridge.hasEdits())) {
+    const bridge = opts.editBridge === false ? null : await import('@engine/libopenmpt/OpenMPTEditBridge');
+    if (bridge?.ownsSongData(opts.song.libopenmptFileData)) await bridge.syncSongStructure(opts.song);
+    if (bridge?.isActive() && (bridge.isDirty() || bridge.hasEdits())) {
       const serialized = await bridge.serialize();
       if (serialized) {
         tuneData = serialized;

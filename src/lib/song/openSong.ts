@@ -368,7 +368,10 @@ async function openDeckSong(src: SongSourceRef, o: OpenOptions & { target: DeckT
     // The scan runs on the deck's own engine, passed down the parse: an editor
     // parse in flight at the same time scans on the editor's (U2.6c). Deck
     // parses queue, one scan at a time on that one engine.
-    const song = await queueDeckParse(() => parseModuleToSong(file, o.subsong ?? 0, undefined, undefined, companions, UADEEngine.getDeckInstance()));
+    // The parse may load the deck's module into the shared soundlib (parseWithOpenMPT,
+    // attachOpenMPTSamples); the tracker song keeps its module and edit bridge.
+    const { isolateForeignLoad } = await import('@engine/libopenmpt/OpenMPTEditBridge');
+    const song = await queueDeckParse(() => isolateForeignLoad(() => parseModuleToSong(file, o.subsong ?? 0, undefined, undefined, companions, UADEEngine.getDeckInstance())));
     return {
       ok: true, target: 'deck', deck: o.target.deck, name: file.name, file, bytes, song, companions,
       companionList: companionList(companions),

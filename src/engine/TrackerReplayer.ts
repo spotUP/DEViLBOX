@@ -2284,11 +2284,14 @@ export class TrackerReplayer {
     // reload of the same song (a structural edit during playback reloads it)
     // must keep the bridge and the edits in its module; a reset here made the
     // next play load the original import bytes. A new song is re-activated by
-    // parseWithOpenMPT or by the fresh-song module build below.
+    // parseWithOpenMPT or by the fresh-song module build below. The bridge is
+    // the tracker song's: a DJ deck loading its song leaves it alone.
     const songData = song.libopenmptFileData;
-    import('@engine/libopenmpt/OpenMPTEditBridge').then(b => {
-      if (!b.ownsSongData(songData)) b.reset();
-    }).catch(() => {});
+    if (!this.isDJDeck) {
+      import('@engine/libopenmpt/OpenMPTEditBridge').then(b => {
+        if (!b.ownsSongData(songData)) b.reset();
+      }).catch(() => {});
+    }
 
     this.song = song;
 
@@ -2969,6 +2972,7 @@ export class TrackerReplayer {
           initialPattPos: this.pattPos,
           startMuted: this._muted,
           positionLeadSec: this._replacedInstruments.size > 0 ? LibopenmptEngine.HYBRID_POSITION_LEAD_SEC : 0,
+          editBridge: !this.isDJDeck,
         });
         if (!result.started && !this.isDJDeck) releaseLoadedSongEngine();
         if (gen !== this._playGeneration) return;

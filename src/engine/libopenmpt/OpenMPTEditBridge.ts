@@ -68,6 +68,33 @@ function enqueue<T>(op: () => Promise<T>): Promise<T> {
  */
 let _needsRebuild = false;
 
+/** Inside isolateForeignLoad: markLoaded and reset belong to another song's parse and change nothing. */
+let _foreignLoads = 0;
+
+/**
+ * Run work that loads another song's module into the one shared soundlib (a DJ
+ * deck parse: parseWithOpenMPT, attachOpenMPTSamples) without touching the
+ * tracker song's bridge. The bridge state belongs to the tracker song only:
+ * markLoaded and reset do nothing inside, and the tracker module is saved
+ * before and loaded back after. It holds the bridge queue, so a tracker edit
+ * made meanwhile waits and lands in the tracker module. `run` must not wait on
+ * queued bridge work (sync*, serialize, createModuleForSong): it would never start.
+ */
+export function isolateForeignLoad<T>(run: () => Promise<T>): Promise<T> {
+  return enqueue(async () => {
+    const osl = await import('@lib/import/wasm/OpenMPTSoundlib');
+    const saved = _loaded ? await osl.saveModule(_format) : null;
+    _foreignLoads++;
+    try {
+      return await run();
+    } finally {
+      _foreignLoads--;
+      // A module that cannot be restored is gone: the bridge must not claim it.
+      if (_loaded && !(saved && await osl.loadModule(saved).catch(() => false))) reset();
+    }
+  });
+}
+
 /** applyEdits opcodes; the worklet's EDIT_OP_ARGS holds the argument counts. */
 const OP_CELL = 1;
 const OP_ORDER = 2;
@@ -245,6 +272,7 @@ async function writePatternCells(
  * the module stands for, `patternIds` the store pattern in each module slot.
  */
 export function markLoaded(format: SaveFormat, source?: ArrayBuffer, patternIds?: string[]): void {
+  if (_foreignLoads > 0) return;
   _loaded = true;
   _dirty = false;
   _needsRebuild = false;
@@ -812,6 +840,7 @@ export async function flush(): Promise<void> {
 
 /** Reset the bridge state (on song unload / new import). */
 export function reset(): void {
+  if (_foreignLoads > 0) return;
   if (_hotReloadTimer) {
     clearTimeout(_hotReloadTimer);
     _hotReloadTimer = null;
