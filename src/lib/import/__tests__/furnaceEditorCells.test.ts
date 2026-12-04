@@ -87,6 +87,17 @@ describe('an edit in the editor', () => {
       note: -1, ins: -1, vol: -1, effects: [{ cmd: -1, val: -1 }],
     });
   });
+
+  it('opens the channel\'s second effect column when an edit puts an effect there', () => {
+    const { native, songPositions } = song();
+    const chan = native.subsongs[0].channels[0];
+    applyEditorCellEdit(native, songPositions, 0, 0, 0, { effTyp: 0x91, eff: 20 });
+    expect(chan.effectCols).toBe(1);
+    const writes = applyEditorCellEdit(native, songPositions, 0, 0, 0, { effTyp: 0x91, eff: 20, effTyp2: 0x0C, eff2: 3 });
+    expect(chan.effectCols).toBe(2);
+    expect(chan.patterns.get(0)!.rows[0].effects.slice(0, 2)).toEqual([{ cmd: 0x91, val: 20 }, { cmd: 0x0C, val: 3 }]);
+    expect(writes).toEqual(expect.arrayContaining([{ ch: 0, pat: 0, row: 0, col: 5, val: 0x0C }, { ch: 0, pat: 0, row: 0, col: 6, val: 3 }]));
+  });
 });
 
 describe('Neo Geo extended-FM volume scale per channel', () => {

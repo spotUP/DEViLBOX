@@ -8,7 +8,7 @@
 import type { ChopRegion, Pattern, TrackerCell } from '../../types/tracker';
 import { Lfsr } from '../../engine/uprough/hitPlacement';
 import {
-  generateChopPattern, chopEventsToCells, chopEventLanes, chopPatternFingerprint, chopEffects, chopSegmentInstrument, CHOP_ROWS_PER_PATTERN,
+  generateChopPattern, chopEventsToCells, chopEventLanes, chopPatternFingerprint, chopEffects, chopSegmentInstrument, CHOP_ROWS_PER_PATTERN, TRACKER_SAMPLE_OFFSET,
   type ChopCell, type ChopCellOptions, type ChopEvent,
 } from './BreakPatternGenerator';
 
@@ -32,7 +32,7 @@ export function chopCellOptions(region: ChopRegionCore): ChopCellOptions {
     furnaceEffects: region.furnaceEffects,
     sampleOffset: region.sampleOffset && {
       instrument, offsets: new Map(region.sampleOffset.offsets), sliceRows: region.sampleOffset.sliceRows,
-      segments: region.sampleOffset.segments,
+      segments: region.sampleOffset.segments, effTyp: region.sampleOffset.effTyp,
     },
     // Stretch plays 9xx, which Furnace reads as groove speed: on a Furnace song stretch hits stay plain slice hits.
     stretchSource: region.furnaceEffects ? undefined : region.stretchSource && { instrument, ...region.stretchSource },
@@ -168,7 +168,6 @@ export function regenerateChopBars<P extends ChopPattern>(
 /** How a hit plays its slice: the slice instrument, the slice's reverse instrument, or the source with 9xx = the slice offset. */
 export type ChopHitMode = 'instrument' | 'reverse' | 'offset';
 
-const EFFECT_SAMPLE_OFFSET = 0x09;
 
 /**
  * The slice a cell plays under this record, or null when the cell is no slice hit (empty, note-off, another
@@ -181,7 +180,7 @@ export function chopCellSlice(region: ChopRegionCore, cell: TrackerCell): { slic
   // a long break plays them from segment instruments, each 9xx relative to its own segment.
   const so = region.sampleOffset;
   if (so && (cell.instrument === region.sourceInstrumentId || so.segments?.some(([, id]) => id === cell.instrument))) {
-    const hit = cell.effTyp === EFFECT_SAMPLE_OFFSET
+    const hit = cell.effTyp === (so.effTyp ?? TRACKER_SAMPLE_OFFSET)
       ? so.offsets.find(([slice, offset]) => offset === cell.eff && chopOffsetInstrument(region, slice) === cell.instrument)
       : undefined;
     return hit ? { slice: hit[0], mode: 'offset' } : null;
@@ -255,7 +254,7 @@ export function toggleChopReverse(region: ChopRegionCore, cell: TrackerCell): bo
   }
   if (cell.effTyp !== 0 && (cell.effTyp2 ?? 0) !== 0) return false;
   if (cell.effTyp !== 0) { cell.effTyp2 = cell.effTyp; cell.eff2 = cell.eff; }
-  Object.assign(cell, { instrument: chopOffsetInstrument(region, hit.slice), effTyp: EFFECT_SAMPLE_OFFSET, eff: offset });
+  Object.assign(cell, { instrument: chopOffsetInstrument(region, hit.slice), effTyp: region.sampleOffset?.effTyp ?? TRACKER_SAMPLE_OFFSET, eff: offset });
   return true;
 }
 

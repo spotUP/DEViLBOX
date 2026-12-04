@@ -19,7 +19,7 @@ import {
   adoptChopSource, chopGenerationIndices, chopRangeRows, chopRangeLabel, chopRangeSettings, missingChopInstruments, withChopInstruments,
   type AdoptInstrument,
 } from '@/lib/audio/chopRegionLive';
-import { adoptChopPattern, isFurnaceSong, sliceInstrumentIds } from '@/lib/audio/breakPatternToTracker';
+import { adoptChopPattern, sampleOffsetCode, sliceInstrumentIds } from '@/lib/audio/breakPatternToTracker';
 
 /**
  * What Adopt as Chop would adopt in `pattern`: the selection's channels and rows, else the cursor
@@ -30,12 +30,12 @@ export function adoptChopCheck(
 ): ReturnType<typeof adoptChopSource> {
   if (!pattern) return { reason: 'No pattern' };
   if (pattern.chopRegion) return { reason: 'Already a chop pattern' };
-  const furnace = isFurnaceSong();
-  if (!selection) return adoptChopSource(pattern, [channel], 0, pattern.length, instruments, furnace);
+  const offsetCode = sampleOffsetCode();
+  if (!selection) return adoptChopSource(pattern, [channel], 0, pattern.length, instruments, offsetCode);
   const first = Math.min(selection.startChannel, selection.endChannel);
   const channels = Array.from({ length: Math.abs(selection.endChannel - selection.startChannel) + 1 }, (_, i) => first + i);
   return adoptChopSource(pattern, channels, Math.min(selection.startRow, selection.endRow),
-    Math.max(selection.startRow, selection.endRow) + 1, instruments, furnace);
+    Math.max(selection.startRow, selection.endRow) + 1, instruments, offsetCode);
 }
 
 /** Adopt as Chop on the current pattern (adoptChopCheck picks the break and lanes), one undo step. */

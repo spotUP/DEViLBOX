@@ -245,7 +245,7 @@ export const BeatSlicerPanel: React.FC<BeatSlicerPanelProps> = ({ slicer, audioB
               <div className={hint}>
                 {config.mode === 'transient' && 'Finds drum hits and note onsets.'}
                 {config.mode === 'grid' && 'Cuts even slices at the song tempo and the division above.'}
-                {' Cuts snap back to zero crossings with a short fade-out; Sample offset (9xx) snaps starts to 256 frames instead.'}
+                {' Cuts snap back to zero crossings with a short fade-out; Sample offset snaps starts to 256 frames instead.'}
                 {config.mode === 'manual' && 'Click the waveform to add a slice marker. Drag a marker to move it; Delete removes the selected slice.'}
               </div>
             </div>
@@ -285,7 +285,7 @@ export const BeatSlicerPanel: React.FC<BeatSlicerPanelProps> = ({ slicer, audioB
                   onChange={(v) => setChopOptions((o) => ({ ...o, sliceMethod: v as 'instruments' | 'offset' }))}
                   options={[
                     { value: 'instruments', label: 'Separate instruments' },
-                    { value: 'offset', label: 'Sample offset (9xx)', disabled: offsetRefusal !== null },
+                    { value: 'offset', label: 'Sample offset', disabled: offsetRefusal !== null },
                   ]}
                 />
               </div>

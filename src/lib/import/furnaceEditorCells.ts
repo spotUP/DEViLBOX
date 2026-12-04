@@ -53,15 +53,21 @@ export function furnaceVolToXM(vol: number, volMax = 127): number {
   return 0x10 + Math.min(64, Math.round(vol * 64 / volMax));
 }
 
-/** Volume maximum of a song channel: its chip's (AY-3-8910 15, FM 127...), found through the per-chip channel counts. */
-export function furnaceChannelVolMax(native: FurnaceNativeData, ch: number): number {
+/** The chip (FurnaceDispatchPlatform id) a song channel belongs to and its channel number on that chip, found through the per-chip channel counts. */
+export function furnaceChannelChip(native: FurnaceNativeData, ch: number): { platform: number; chan: number } | undefined {
   let first = 0;
   for (let ci = 0; ci < (native.chipIds?.length ?? 0); ci++) {
     const n = native.systemChans?.[ci] ?? 0;
-    if (ch < first + n) return maxVolumeOfChannel(native.chipIds[ci], ch - first);
+    if (ch < first + n) return { platform: native.chipIds[ci], chan: ch - first };
     first += n;
   }
-  return 127;
+  return undefined;
+}
+
+/** Volume maximum of a song channel: its chip's (AY-3-8910 15, FM 127...). */
+export function furnaceChannelVolMax(native: FurnaceNativeData, ch: number): number {
+  const chip = furnaceChannelChip(native, ch);
+  return chip ? maxVolumeOfChannel(chip.platform, chip.chan) : 127;
 }
 
 /**
@@ -201,6 +207,8 @@ export function applyEditorCellEdit(
     const e = editorEffectToFurnace(nt, np);
     while (nat.effects.length <= fx) nat.effects.push({ cmd: -1, val: -1 });
     nat.effects[fx] = e;
+    // An effect past the channel's open columns opens them: the sequencer and the editor read only that many.
+    if (e.cmd >= 0 && fx >= chan.effectCols) chan.effectCols = fx + 1;
     put(3 + fx * 2, e.cmd);
     put(4 + fx * 2, e.val);
   });

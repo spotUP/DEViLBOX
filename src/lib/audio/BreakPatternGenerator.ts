@@ -378,8 +378,9 @@ export interface ChopCellOptions {
    * slice instruments. `segments` ([first slice, instrument] pairs) splits a break longer than one
    * 9xx range: a slice plays the last segment instrument whose first slice is at or before it, with
    * its offset relative to that segment. Without `segments`, every slice plays `instrument`.
+   * `effTyp` is the effect code that carries the offset (TRACKER_SAMPLE_OFFSET when absent).
    */
-  sampleOffset?: { instrument: number; offsets: ReadonlyMap<number, number>; sliceRows: readonly number[]; segments?: readonly (readonly [number, number])[] };
+  sampleOffset?: { instrument: number; offsets: ReadonlyMap<number, number>; sliceRows: readonly number[]; segments?: readonly (readonly [number, number])[]; effTyp?: number };
   /**
    * Time-stretch hits play `instrument` (the whole break) with 9xx at their point inside the slice;
    * `starts` and `lengths` are each slice's start and length in sample frames. Without it, or past
@@ -390,7 +391,18 @@ export interface ChopCellOptions {
 
 const EFFECT_PORTA_DOWN = 0x02;
 const EFFECT_EXTENDED = 0x0E;
-const EFFECT_SAMPLE_OFFSET = 0x09;
+/** Tracker 9xx: play from xx * 256 frames. */
+export const TRACKER_SAMPLE_OFFSET = 0x09;
+/**
+ * Furnace "set sample position" codes, each with xx = position / 256 like 9xx
+ * (furnace-wasm/common/FurnaceSequencer.cpp, case 0x90..0x9f). A song with the old sample offset
+ * compat flag reads 9xxx as position xxx * 256, so 90xx is xx * 256. Without the flag 90xx / 91xx /
+ * 92xx set byte 0 / 1 / 2 of the channel's position and the row plays from it, so 91xx is xx * 256.
+ * shortcut: 91xx alone assumes bytes 0 and 2 of the channel's position are 0 (true unless a 90xx or
+ * 92xx was typed on that channel earlier); write 9000 and 9200 in further columns when that bites.
+ */
+export const FURNACE_SAMPLE_POS_OLD = 0x90;
+export const FURNACE_SAMPLE_POS = 0x91;
 /** 9xx moves the start in 256-frame steps, up to xx = 0xFF. */
 export const SAMPLE_OFFSET_UNIT = 256;
 
@@ -412,17 +424,18 @@ export function sliceOffsets(slices: readonly { startFrame: number }[], frameRat
  * Splits a break into the fewest 9xx segments so every slice gets an offset. Segment 0 is the
  * source itself (frame 0, offsets scaled by `frameRatio`). When a slice lies past 0xFF * 256
  * frames from its segment's start, a new segment starts at that slice's start; its instrument is
- * cut from the analysed buffer, so offsets inside it are in buffer frames (ratio 1). A break that
+ * cut from the analysed buffer, so offsets inside it are in buffer frames (ratio 1; a Furnace voice's
+ * segment keeps the voice's PCM rate, so its caller passes `segmentRatio`). A break that
  * fits in one 9xx range returns one segment and the same offsets as `sliceOffsets`.
  */
 export function sliceOffsetSegments(
-  slices: readonly { startFrame: number }[], frameRatio = 1,
+  slices: readonly { startFrame: number }[], frameRatio = 1, segmentRatio = 1,
 ): { offsets: Map<number, number>; segments: { firstSlice: number; startFrame: number }[] } {
   const offsets = new Map<number, number>();
   const segments = [{ firstSlice: 0, startFrame: 0 }];
   slices.forEach((slice, i) => {
     let seg = segments[segments.length - 1]!;
-    const ratio = segments.length === 1 ? frameRatio : 1;
+    const ratio = segments.length === 1 ? frameRatio : segmentRatio;
     let offset = Math.round((slice.startFrame - seg.startFrame) * ratio / SAMPLE_OFFSET_UNIT);
     if (offset > 0xFF) {
       seg = { firstSlice: i, startFrame: slice.startFrame };
@@ -458,6 +471,8 @@ export interface ChopEffects {
   delayTicks(effTyp: number | undefined, eff: number | undefined): number;
   /** Effect types a toggled retrigger may overwrite in column 1 (the family it shares a column with). */
   sharesColumn(effTyp: number): boolean;
+  /** The cell fields that cut the note `ticks` (0 .. speed - 1) into a row. */
+  cut(ticks: number): Partial<ChopCell>;
 }
 
 const TRACKER_CHOP_EFFECTS: ChopEffects = {
@@ -466,18 +481,22 @@ const TRACKER_CHOP_EFFECTS: ChopEffects = {
   isRetrig: (effTyp, eff) => effTyp === EFFECT_EXTENDED && ((eff ?? 0) & 0xF0) === 0x90,
   delayTicks: (effTyp, eff) => (effTyp === EFFECT_EXTENDED && ((eff ?? 0) & 0xF0) === 0xD0 ? (eff ?? 0) & 0x0F : 0),
   sharesColumn: (effTyp) => effTyp === EFFECT_EXTENDED,
+  cut: (ticks) => ({ effTyp: EFFECT_EXTENDED, eff: 0xC0 | ticks }),
 };
 
 // Furnace cells hold raw Furnace codes: 0Cxx retrigger every xx ticks, EDxx delay the row xx ticks
 // (furnace-wasm/common/FurnaceSequencer.cpp, case 0x0c and case 0xed); Exy there is no retrigger or delay.
 const FURNACE_RETRIG = 0x0C;
 const FURNACE_DELAY = 0xED;
+const FURNACE_CUT = 0xEC;
 const FURNACE_CHOP_EFFECTS: ChopEffects = {
   retrig: (speed) => [FURNACE_RETRIG, chopRetrigParam(speed) & 0x0F],
   delay: (ticks) => [FURNACE_DELAY, Math.min(15, ticks)],
   isRetrig: (effTyp, eff) => effTyp === FURNACE_RETRIG && (eff ?? 0) > 0,
   delayTicks: (effTyp, eff) => (effTyp === FURNACE_DELAY ? eff ?? 0 : 0),
   sharesColumn: (effTyp) => effTyp === FURNACE_RETRIG || effTyp === FURNACE_DELAY,
+  // ECxx cuts only for 0 < xx < speed (case 0xec); a cut on the row's first tick is a note off (XM 97).
+  cut: (ticks) => (ticks > 0 ? { effTyp: FURNACE_CUT, eff: ticks } : { note: 97 }),
 };
 
 /** The retrigger / delay effects of the song format: Furnace codes in a Furnace song, else tracker E9x / EDx. */
@@ -517,7 +536,7 @@ export function chopEventsToCells(events: readonly ChopEvent[], options: ChopCel
       const at = src ? Math.round((src.starts[event.slice]! + event.stretch * src.lengths[event.slice]!) / SAMPLE_OFFSET_UNIT) : NaN;
       if (src && at <= 0xFF) {
         cell.instrument = src.instrument;
-        cell.effTyp = EFFECT_SAMPLE_OFFSET;
+        cell.effTyp = TRACKER_SAMPLE_OFFSET;
         cell.eff = at;
         // A stretch grain lasts one row: cut it there unless a hit follows.
         const next = cells[row + 1];
@@ -538,14 +557,14 @@ export function chopEventsToCells(events: readonly ChopEvent[], options: ChopCel
     const extended = event.retrig ? fx.retrig(options.speed) : delayTicks > 0 ? fx.delay(delayTicks) : null;
     if (offset !== undefined) {
       // 9xx takes the first column; retrig / delay move to the second, which an XM cell cannot hold.
-      cell.effTyp = EFFECT_SAMPLE_OFFSET;
+      cell.effTyp = options.sampleOffset!.effTyp ?? TRACKER_SAMPLE_OFFSET;
       cell.eff = offset;
       if (extended) [cell.effTyp2, cell.eff2] = extended;
     } else if (extended) {
       [cell.effTyp, cell.eff] = extended;
     }
   }
-  if (options.sampleOffset) addSliceCuts(cells, events, options, options.sampleOffset.sliceRows);
+  if (options.sampleOffset) addSliceCuts(cells, events, options, options.sampleOffset);
   return cells;
 }
 
@@ -553,10 +572,10 @@ export function chopEventsToCells(events: readonly ChopEvent[], options: ChopCel
  * A 9xx hit plays the break on past its slice: cut it (ECx) at the row and tick its slice ends,
  * when that lands on an empty row before the next hit (a later hit cuts it anyway).
  */
-function addSliceCuts(cells: ChopCell[], events: readonly ChopEvent[], options: ChopCellOptions, sliceRows: readonly number[]): void {
+function addSliceCuts(cells: ChopCell[], events: readonly ChopEvent[], options: ChopCellOptions, { sliceRows, effTyp = TRACKER_SAMPLE_OFFSET }: NonNullable<ChopCellOptions['sampleOffset']>): void {
   for (const event of events) {
     const row = event.bar * 16 + event.step;
-    if (cells[row]?.effTyp !== EFFECT_SAMPLE_OFFSET) continue;
+    if (cells[row]?.effTyp !== effTyp) continue;
     const delayTicks = Math.min(options.speed - 1, Math.round(event.delay * options.speed));
     const endTicks = delayTicks + (sliceRows[event.slice] ?? 0) * options.speed;
     const cutRow = row + Math.floor(endTicks / options.speed);
@@ -564,8 +583,7 @@ function addSliceCuts(cells: ChopCell[], events: readonly ChopEvent[], options: 
     let free = true;
     for (let r = row + 1; r <= cutRow; r++) if (cells[r].note !== 0) free = false;
     if (!free || cells[cutRow].effTyp !== 0) continue;
-    cells[cutRow].effTyp = EFFECT_EXTENDED;
-    cells[cutRow].eff = 0xC0 | Math.min(15, options.speed - 1, Math.floor(endTicks % options.speed));
+    Object.assign(cells[cutRow], chopEffects(options.furnaceEffects).cut(Math.min(15, options.speed - 1, Math.floor(endTicks % options.speed))));
   }
 }
 

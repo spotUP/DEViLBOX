@@ -15,10 +15,12 @@ vi.mock('@engine/ToneEngine', () => ({
   getToneEngine: () => new Proxy({}, { get: () => () => undefined }),
 }));
 
-import { useInstrumentStore, useTrackerStore, useFormatStore } from '@/stores';
+import { useInstrumentStore, useTrackerStore, useFormatStore, useCursorStore } from '@/stores';
+import { FurnaceDispatchPlatform } from '@/engine/furnace-dispatch/platforms';
+import { platformHonoursSamplePosition } from '@/engine/furnace-dispatch/samplePosition';
 import { useHistoryStore } from '@/stores/useHistoryStore';
 import { notify } from '@/stores/useNotificationStore';
-import { writeChopPattern, exportSliceInstruments, sampleOffsetChopRefusal } from '@/lib/audio/breakPatternToTracker';
+import { writeChopPattern, exportSliceInstruments, sampleOffsetChopRefusal, sampleOffsetCode } from '@/lib/audio/breakPatternToTracker';
 import { DEFAULT_CHOP_OPTIONS } from '@/lib/audio/BreakPatternGenerator';
 import { buildFurnaceSlicedInstruments, furnaceSliceCutter } from '@/stores/instrument/sampleOperations';
 import { furnaceVoicePcm } from '@/engine/furnace-dispatch/userSampleWav';
@@ -129,12 +131,13 @@ describe('Furnace slice instruments', () => {
     expect(useHistoryStore.getState().undoStack).toHaveLength(0);
   });
 
-  it('Sample offset (9xx) refuses a Furnace voice: Furnace 09xx is speed 1, so one error, nothing made, no cells, no undo step', async () => {
+  it('Sample offset refuses a Furnace voice outside a Furnace song (tracker 9xx): one error, nothing made, no cells, no undo step', async () => {
     const source = amigaVoice();
     useInstrumentStore.setState({ instruments: [source], currentInstrumentId: 1 });
     const patternsBefore = useTrackerStore.getState().patterns;
     const reason = sampleOffsetChopRefusal(1);
-    expect(reason).toMatch(/speed change/);
+    expect(reason).toMatch(/outside a Furnace song/);
+    expect(sampleOffsetCode()).toBe(0x09);
     expect(await writeChopPattern(source, buffer, SLICES, { ...DEFAULT_CHOP_OPTIONS, sliceMethod: 'offset' })).toBeNull();
     expect(error.mock.calls).toEqual([[reason]]);
     expect(useInstrumentStore.getState().instruments.map((i) => i.id)).toEqual([1]);
@@ -143,5 +146,52 @@ describe('Furnace slice instruments', () => {
     // A Sampler source outside a Furnace song keeps the offset method.
     useInstrumentStore.setState({ instruments: [{ ...source, synthType: 'Sampler', furnace: undefined } as InstrumentConfig] });
     expect(sampleOffsetChopRefusal(1)).toBeNull();
+  });
+
+  describe('Sample offset in a Furnace song', () => {
+    /** A loaded Furnace song of one chip per entry; the cursor sits on song channel 0. */
+    const loadSong = (chips: [platform: number, channels: number][], compatFlags: Record<string, unknown> = {}) => {
+      useFormatStore.setState({ furnaceNative: { chipIds: chips.map(([p]) => p), systemChans: chips.map(([, n]) => n), compatFlags, subsongs: [] } } as never);
+      useInstrumentStore.setState({ instruments: [amigaVoice()], currentInstrumentId: 1 });
+      useCursorStore.setState((s) => ({ cursor: { ...s.cursor, channelIndex: 0 } }));
+    };
+    afterEach(() => useFormatStore.setState({ furnaceNative: null } as never));
+
+    it('runs on a chip that honours the sample position effect, with the code the compat flag picks', () => {
+      loadSong([[FurnaceDispatchPlatform.AMIGA, 4]]);
+      expect(sampleOffsetChopRefusal(1, 3)).toBeNull();
+      expect(sampleOffsetCode()).toBe(0x91);
+      loadSong([[FurnaceDispatchPlatform.AMIGA, 4]], { oldSampleOffset: true });
+      expect(sampleOffsetCode()).toBe(0x90);
+    });
+
+    it('refuses a chip without the effect, by channel and chip name, and writes nothing', async () => {
+      loadSong([[FurnaceDispatchPlatform.YM2610, 14]]);
+      const patternsBefore = useTrackerStore.getState().patterns;
+      const reason = sampleOffsetChopRefusal(1);
+      expect(reason).toBe('Sample offset does not work on channel 1: its chip (YM2610) has no sample position effect. Use Separate instruments.');
+      expect(await writeChopPattern(amigaVoice(), buffer, SLICES, { ...DEFAULT_CHOP_OPTIONS, sliceMethod: 'offset' })).toBeNull();
+      expect(error.mock.calls).toEqual([[reason]]);
+      expect(useTrackerStore.getState().patterns).toBe(patternsBefore);
+    });
+
+    it('checks every lane of a split chop: a supported cursor channel next to an unsupported chip refuses', () => {
+      loadSong([[FurnaceDispatchPlatform.AMIGA, 1], [FurnaceDispatchPlatform.YM2610, 14]]);
+      expect(sampleOffsetChopRefusal(1)).toBeNull();
+      expect(sampleOffsetChopRefusal(1, 3)).toMatch(/channel 2: its chip \(YM2610\)/);
+    });
+
+    it('refuses a break that is no Furnace sample voice', () => {
+      loadSong([[FurnaceDispatchPlatform.AMIGA, 4]]);
+      useInstrumentStore.setState({ instruments: [{ ...amigaVoice(), synthType: 'Sampler', furnace: undefined } as InstrumentConfig] });
+      expect(sampleOffsetChopRefusal(1)).toMatch(/needs a Furnace sample voice/);
+    });
+
+    it('lists exactly the 38 platform ids of the 29 chip sources that handle DIV_CMD_SAMPLE_POS', () => {
+      const ids: number[] = Object.values(FurnaceDispatchPlatform);
+      expect(new Set(ids.filter(platformHonoursSamplePosition)).size).toBe(38);
+      expect(platformHonoursSamplePosition(FurnaceDispatchPlatform.YM2610)).toBe(false);
+      expect(platformHonoursSamplePosition(FurnaceDispatchPlatform.YM2610B)).toBe(false);
+    });
   });
 });

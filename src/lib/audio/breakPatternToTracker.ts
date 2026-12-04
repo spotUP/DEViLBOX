@@ -15,10 +15,15 @@ import { stringNoteToXM } from '../xmConversions';
 import { analyzeBreak } from './BeatSliceAnalyzer';
 import {
   generateChopPattern, chopEventLanes, sliceOffsetSegments, SAMPLE_OFFSET_UNIT, CHOP_ROWS_PER_PATTERN,
+  TRACKER_SAMPLE_OFFSET, FURNACE_SAMPLE_POS, FURNACE_SAMPLE_POS_OLD,
   chopPatternFingerprint, findChopRegeneration, chopTargetIndices, DEFAULT_CHOP_OPTIONS, type ChopOptions,
 } from './BreakPatternGenerator';
 import { adoptChopRegion, chopLaneCells, type ChopRegionCore } from './chopRegion';
 import { getToneEngine } from '../../engine/ToneEngine';
+import { furnaceVoicePcm } from '../../engine/furnace-dispatch/userSampleWav';
+import { platformHonoursSamplePosition, platformName } from '../../engine/furnace-dispatch/samplePosition';
+import { furnaceChannelChip } from '../import/furnaceEditorCells';
+import { furnacePcmFrameRatio } from '../../stores/instrument/sampleOperations';
 import { notify } from '@/stores/useNotificationStore';
 import { DIV_INS_ADPCMA } from '../export/FurnaceInstrumentEncoder';
 
@@ -132,12 +137,25 @@ async function segmentInstrumentIds(
  * sample's own WAV rate, while the decoded buffer runs at the context rate; 9xx counts sample frames.
  */
 function sampleFrameRatio(source: InstrumentConfig, audioBuffer: AudioBuffer): number {
+  // A Furnace voice: the chip plays its stored PCM, and 90xx-92xx count that PCM's frames.
+  const pcm = furnaceVoicePcm(storedVoice(source.id)?.furnace, useFormatStore.getState().furnaceSamples);
+  if (pcm) return furnacePcmFrameRatio(pcm, audioBuffer.sampleRate);
   const bytes = source.sample?.audioBuffer;
   if (!bytes || bytes.byteLength < 28) return 1;
   const view = new DataView(bytes);
   if (view.getUint32(0, false) !== 0x52494646) return 1; // 'RIFF'
   const rate = view.getUint32(24, true);
   return rate > 0 ? rate / audioBuffer.sampleRate : 1;
+}
+
+/** The voice as the store holds it: the slicer's `source` may be the sample editor's Sampler view of a Furnace voice. */
+function storedVoice(sourceId: number): InstrumentConfig | undefined {
+  return useInstrumentStore.getState().instruments.find((inst) => inst.id === sourceId);
+}
+
+/** Sample frames per buffer frame inside a segment instrument: a Furnace segment keeps the voice's PCM rate, a WAV one is cut from the buffer. */
+function segmentRatio(source: InstrumentConfig, ratio: number): number {
+  return storedVoice(source.id)?.furnace ? ratio : 1;
 }
 
 /** The record fields taken from the break sample: 9xx offsets and segments (null = slice instruments), time-stretch frames, base note. */
@@ -151,6 +169,7 @@ function chopSampleFields(
       offsets: [...offsets],
       sliceRows: hitSlices.map((s) => (s.endFrame - s.startFrame) / audioBuffer.sampleRate / rowSeconds),
       ...(segments && { segments }),
+      ...(sampleOffsetCode() !== TRACKER_SAMPLE_OFFSET && { effTyp: sampleOffsetCode() }),
     } : undefined,
     stretchSource: {
       starts: hitSlices.map((s) => s.startFrame * ratio),
@@ -190,16 +209,41 @@ export function isFurnaceSong(): boolean {
 }
 
 /**
- * Why the Sample offset (9xx) slice method cannot run for `sourceId`, or null when it can. The chop
- * writes tracker effect 09xx; in a Furnace song (and through the .fur exporter) 09xx is Furnace's
- * "groove / speed 1", so it would change the tempo instead of the sample start. Furnace's own sample
- * position (90xx-92xx) works on some chips only and its encoding depends on the song's compat flag.
- * shortcut: refuses every Furnace case; write 90xx-92xx per chip when the chop emits Furnace notation.
+ * The effect code a Sample offset hit carries in the loaded song: tracker 09xx, or in a Furnace song
+ * (where 09xx is "groove / speed 1") Furnace's sample position, whose code depends on the song's old
+ * sample offset compat flag (FURNACE_SAMPLE_POS_OLD / FURNACE_SAMPLE_POS). All count 256 frames per step.
  */
-export function sampleOffsetChopRefusal(sourceId: number): string | null {
-  const voice = useInstrumentStore.getState().instruments.find((inst) => inst.id === sourceId);
-  if (!voice?.synthType.startsWith('Furnace') && !isFurnaceSong()) return null;
-  return 'Sample offset (9xx) does not work on Furnace songs or voices: Furnace reads 09xx as a speed change. Use Separate instruments.';
+export function sampleOffsetCode(): number {
+  const native = useFormatStore.getState().furnaceNative;
+  if (!native) return TRACKER_SAMPLE_OFFSET;
+  return native.compatFlags?.oldSampleOffset ? FURNACE_SAMPLE_POS_OLD : FURNACE_SAMPLE_POS;
+}
+
+/**
+ * Why the Sample offset slice method cannot run for `sourceId` on the cursor channel and the `lanes - 1`
+ * channels after it, or null when it can. In a Furnace song the break must be a Furnace sample voice and
+ * every target channel's chip must honour the sample position effect (platformHonoursSamplePosition).
+ * A Furnace voice in a tracker song stays refused: that song writes 09xx, which no Furnace chip reads.
+ */
+export function sampleOffsetChopRefusal(sourceId: number, lanes = 1): string | null {
+  const voice = storedVoice(sourceId);
+  const { furnaceNative: native, furnaceSamples } = useFormatStore.getState();
+  if (!native) {
+    return voice?.synthType.startsWith('Furnace')
+      ? 'Sample offset does not work on a Furnace voice outside a Furnace song: the chip does not read tracker 9xx. Use Separate instruments.'
+      : null;
+  }
+  if (!furnaceVoicePcm(voice?.furnace, furnaceSamples)) {
+    return 'Sample offset in a Furnace song needs a Furnace sample voice as the break. Use Separate instruments.';
+  }
+  const first = useCursorStore.getState().cursor.channelIndex;
+  for (let ch = first; ch < first + lanes; ch++) {
+    const chip = furnaceChannelChip(native, ch);
+    if (chip && !platformHonoursSamplePosition(chip.platform)) {
+      return `Sample offset does not work on channel ${ch + 1}: its chip (${platformName(chip.platform)}) has no sample position effect. Use Separate instruments.`;
+    }
+  }
+  return null;
 }
 
 /**
@@ -211,7 +255,7 @@ export async function writeChopPattern(
   source: InstrumentConfig, audioBuffer: AudioBuffer, slices: BeatSlice[], options: ChopOptions,
 ): Promise<ChopWriteResult | null> {
   const useOffset = options.sliceMethod === 'offset';
-  const offsetRefusal = useOffset ? sampleOffsetChopRefusal(source.id) : null;
+  const offsetRefusal = useOffset ? sampleOffsetChopRefusal(source.id, options.splitChannels ? 3 : 1) : null;
   if (offsetRefusal) { notify.error(offsetRefusal); return null; }
   const ratio = sampleFrameRatio(source, audioBuffer);
   const hitSlices = useOffset ? snapSlicesToOffsetGrid(slices, ratio) : slices;
@@ -223,7 +267,7 @@ export async function writeChopPattern(
     if (genOptions.pitchDrop) { genOptions.pitchDrop = 0; notify.warning(`Pitch Drop skipped: ${limits.name} may not play 2xx portamento`); }
     if (genOptions.stretch) { genOptions.stretch = 0; notify.warning(`Stretch skipped: ${limits.name} may not play 9xx sample offset`); }
   }
-  if (genOptions.stretch && isFurnaceSong()) { genOptions.stretch = 0; notify.warning('Stretch skipped: Furnace reads 9xx as groove speed, not sample offset'); }
+  if (genOptions.stretch && isFurnaceSong()) { genOptions.stretch = 0; notify.warning('Stretch skipped: not built for Furnace songs yet'); }
   warnIfPitchIgnored(source.id);
   const events = generateChopPattern(analysis.slices, analysis.bars, genOptions);
   if (events.length === 0) throw new Error('No slices to generate from');
@@ -231,7 +275,7 @@ export async function writeChopPattern(
 
   // 9xx reaches 0xFF * 256 frames and XM (the play-time module) has no extended offset, so a longer
   // break is split into segment instruments; every slice plays with 9xx on its segment.
-  const offsetSplit = useOffset ? sliceOffsetSegments(hitSlices, ratio) : null;
+  const offsetSplit = useOffset ? sliceOffsetSegments(hitSlices, ratio, segmentRatio(source, ratio)) : null;
   // A pitch-drop hit plays 2xx in the one effect column, so it needs its slice instrument even in 9xx mode.
   const slideSlices = events.filter((e) => e.slide !== undefined).map((e) => e.slice);
   const needInstrument = useOffset ? [...new Set(slideSlices)] : slices.map((_, i) => i);
@@ -339,12 +383,11 @@ export async function adoptChopPattern(source: InstrumentConfig, patternIndex: n
   const ratio = sampleFrameRatio(source, audioBuffer);
   const before = useTrackerStore.getState().patterns[patternIndex];
   // Hits on the break itself, or on one of its 9xx segment instruments, play their slice with 9xx.
-  const offsetSplit = sliceOffsetSegments(slices, ratio);
+  const offsetSplit = sliceOffsetSegments(slices, ratio, segmentRatio(source, ratio));
   const offsetInstruments = new Set([source.id, ...segmentCuts(offsetSplit.segments, audioBuffer)
     .flatMap((cut) => findSliceInstrument(source, cut, false) ?? [])]);
-  // In a Furnace song 09xx is a speed change, never a sample offset.
-  const furnace = isFurnaceSong();
-  const useOffset = !furnace && channels.some((ch) => before?.channels[ch]?.rows.some((r) => offsetInstruments.has(r.instrument) && r.effTyp === 0x09));
+  const offsetCode = sampleOffsetCode();
+  const useOffset = channels.some((ch) => before?.channels[ch]?.rows.some((r) => offsetInstruments.has(r.instrument) && r.effTyp === offsetCode));
   const created: InstrumentChange[] = [];
   const forward = await sliceInstrumentIds(source, slices, useOffset ? [] : slices.map((_, i) => i), false, created);
   if (!useOffset && forward.size < slices.length) { applyInstrumentChanges(created, 'undo'); return null; }
@@ -378,7 +421,7 @@ export async function adoptChopPattern(source: InstrumentConfig, patternIndex: n
     reverseInstrumentIds,
     ...chopSampleFields(source, audioBuffer, slices, useOffset ? offsetSplit.offsets : null, segments, ratio, analysis.bpm, speed),
     speed,
-    ...(furnace && { furnaceEffects: true as const }),
+    ...(isFurnaceSong() && { furnaceEffects: true as const }),
     lockedRows: [],
   });
   if (!region) {

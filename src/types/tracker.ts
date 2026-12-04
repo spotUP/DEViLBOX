@@ -262,8 +262,9 @@ export interface ChopRegion {
   reverseInstrumentIds: [number, number][];
   /** 9xx playback. offsets = [slice, xx] relative to the slice's segment instrument.
    *  segments = [first slice, instrument id] pairs, set only when the break is longer than
-   *  one 9xx range (0xFF * 256 frames); absent means every slice plays from the source. */
-  sampleOffset?: { offsets: [number, number][]; sliceRows: number[]; segments?: [number, number][] };
+   *  one 9xx range (0xFF * 256 frames); absent means every slice plays from the source.
+   *  effTyp = the effect code that carries xx when it is not tracker 09xx (Furnace 0x90 / 0x91). */
+  sampleOffset?: { offsets: [number, number][]; sliceRows: number[]; segments?: [number, number][]; effTyp?: number };
   /** Each slice's start and length in source sample frames, for time-stretch hits (9xx on the source). */
   stretchSource?: { starts: number[]; lengths: number[] };
   baseNote: number;

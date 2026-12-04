@@ -94,11 +94,11 @@ export interface AdoptInstrument { id: number; sample?: { sourceInstrumentId?: n
  * The sliced break the hand-typed notes of `channels` play (rows `fromRow` .. `toRow`, exclusive): its
  * slice instruments, or the break itself with 9xx. The break most notes play wins; `channels` keeps the
  * lanes that hold its notes (at most three, kick / snare / hats). `reason` says why Adopt cannot run.
- * In a Furnace song (`furnaceSong`) 09xx is a speed change, so it never marks a 9xx hit.
+ * `offsetCode` is the song format's sample offset effect (sampleOffsetCode: 09xx, or Furnace 90xx / 91xx).
  */
 export function adoptChopSource(
   pattern: Pick<Pattern, 'channels'>, channels: readonly number[], fromRow: number, toRow: number,
-  instruments: readonly AdoptInstrument[], furnaceSong = false,
+  instruments: readonly AdoptInstrument[], offsetCode = 0x09,
 ): { sourceId: number; channels: number[] } | { reason: string } {
   if (toRow - fromRow < CHOP_ROWS_PER_BEAT) return { reason: 'Select at least one beat (4 rows)' };
   const byId = new Map(instruments.map((inst) => [inst.id, inst]));
@@ -109,7 +109,7 @@ export function adoptChopSource(
       if (cell.note < 1 || cell.note > 96) continue;
       const inst = byId.get(cell.instrument);
       const source = inst?.sample?.sourceInstrumentId
-        ?? (inst?.sample?.slices?.length && cell.effTyp === 0x09 && !furnaceSong ? inst.id : undefined);
+        ?? (inst?.sample?.slices?.length && cell.effTyp === offsetCode ? inst.id : undefined);
       if (source === undefined || !byId.get(source)?.sample?.slices?.length) continue;
       notes.set(source, (notes.get(source) ?? 0) + 1);
       lanes.set(source, (lanes.get(source) ?? new Set()).add(channel));

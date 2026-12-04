@@ -1,6 +1,6 @@
 /** Sample offset (9xx) mode of the chop generator: source instrument, 9xx, ECx cut, fallbacks. */
 import { describe, it, expect } from 'vitest';
-import { chopEventsToCells, sliceOffsets, type ChopEvent } from '../BreakPatternGenerator';
+import { chopEventsToCells, sliceOffsets, FURNACE_SAMPLE_POS, FURNACE_SAMPLE_POS_OLD, type ChopEvent } from '../BreakPatternGenerator';
 
 const ev = (step: number, slice: number, extra: Partial<ChopEvent> = {}): ChopEvent =>
   ({ bar: 0, step, slice, reverse: false, pitch: 0, velocity: 1, retrig: false, delay: 0, ...extra });
@@ -28,5 +28,39 @@ describe('chop cells in sample offset mode', () => {
     expect(cells[8]).toMatchObject({ instrument: 12, effTyp: 0 });
     // Reverse hit: reversed slice instrument, no 9xx.
     expect(cells[12]).toMatchObject({ instrument: 20, effTyp: 0 });
+  });
+
+  // Furnace songs: 09xx is a speed change there, so the hit carries the song's sample position code.
+  const furnaceCells = (effTyp: number) => chopEventsToCells(
+    [ev(0, 0), ev(4, 1, { retrig: true }), ev(8, 2), ev(12, 0, { reverse: true })], {
+      bars: 1, instrumentIds: [10, 11, 12], reverseInstrumentIds: new Map([[0, 20]]), baseNote: 49, speed: 6, furnaceEffects: true,
+      sampleOffset: { instrument: 1, offsets: new Map([[0, 0], [1, 20]]), sliceRows: [2.5, 10, 1], effTyp },
+    });
+
+  it('Furnace song with the old sample offset flag: 90xx, never 09xx, Furnace cut and retrigger codes', () => {
+    const cells = furnaceCells(FURNACE_SAMPLE_POS_OLD);
+    expect(cells[0]).toMatchObject({ note: 49, instrument: 1, effTyp: 0x90, eff: 0 });
+    // Slice 0 is 2.5 rows: Furnace ECxx on row 2, tick 3 (tracker ECx would be Furnace E-family garbage).
+    expect(cells[2]).toMatchObject({ note: 0, effTyp: 0xEC, eff: 3 });
+    // Retrigger goes to the second effect column as Furnace 0Cxx.
+    expect(cells[4]).toMatchObject({ instrument: 1, effTyp: 0x90, eff: 20, effTyp2: 0x0C, eff2: 3 });
+    expect(cells[8]).toMatchObject({ instrument: 12, effTyp: 0 });
+    expect(cells[12]).toMatchObject({ instrument: 20, effTyp: 0 });
+    expect(cells.some((c) => c.effTyp === 0x09 || c.effTyp === 0x0E)).toBe(false);
+  });
+
+  it('Furnace song without the flag: 91xx (byte 1 of the position = xx * 256 frames)', () => {
+    const cells = furnaceCells(FURNACE_SAMPLE_POS);
+    expect(cells[0]).toMatchObject({ instrument: 1, effTyp: 0x91, eff: 0 });
+    expect(cells[4]).toMatchObject({ instrument: 1, effTyp: 0x91, eff: 20, effTyp2: 0x0C, eff2: 3 });
+    expect(cells[2]).toMatchObject({ effTyp: 0xEC, eff: 3 });
+  });
+
+  it('Furnace cut on a row\'s first tick is a note off: EC00 does nothing in Furnace', () => {
+    const cells = chopEventsToCells([ev(0, 0)], {
+      bars: 1, instrumentIds: [10], reverseInstrumentIds: new Map(), baseNote: 49, speed: 6, furnaceEffects: true,
+      sampleOffset: { instrument: 1, offsets: new Map([[0, 0]]), sliceRows: [2], effTyp: FURNACE_SAMPLE_POS },
+    });
+    expect(cells[2]).toMatchObject({ note: 97, effTyp: 0 });
   });
 });

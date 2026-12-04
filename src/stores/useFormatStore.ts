@@ -932,6 +932,8 @@ export const useFormatStore = create<FormatStore>()(
     },
     applyFurnaceCellEdit: (songPositions, editorPattern, ch, row, cell) => {
       let writes: SeqCellWrite[] = [];
+      const effectCols = (native: FurnaceNativeData | null) => native?.subsongs[native.activeSubsong ?? 0]?.channels[ch]?.effectCols ?? 0;
+      const colsBefore = effectCols(get().furnaceNative);
       // On the immer draft: the stored native is frozen, and it is the copy Play uploads.
       set((state) => {
         if (state.furnaceNative) writes = applyEditorCellEdit(state.furnaceNative as FurnaceNativeData, songPositions, editorPattern, ch, row, cell);
@@ -939,9 +941,12 @@ export const useFormatStore = create<FormatStore>()(
       if (writes.length === 0) return;
       // The sequencer holds this song from import on (and from every Play), so it gets the cell now.
       const list = writes;
+      const colsAfter = effectCols(get().furnaceNative);
       void import('@engine/furnace-dispatch/FurnaceDispatchEngine').then(({ FurnaceDispatchEngine }) => {
         if (!FurnaceDispatchEngine.hasInstance()) return;
         const engine = FurnaceDispatchEngine.getInstance();
+        // The edit opened an effect column (applyEditorCellEdit): the sequencer reads only the open ones.
+        if (colsAfter > colsBefore) engine.seqSetEffectCols(ch, colsAfter);
         for (const w of list) engine.seqSetCell(w.ch, w.pat, w.row, w.col, w.val);
       }).catch(() => {});
     },

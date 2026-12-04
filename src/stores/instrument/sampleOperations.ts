@@ -174,6 +174,11 @@ export function buildSlicedInstruments(
   });
 }
 
+/** Frames of a Furnace voice's stored PCM per frame counted at `frameRate` (the slicer's decode rate). */
+export function furnacePcmFrameRatio(pcm: Pick<FurnaceUserSample, 'rate'>, frameRate: number): number {
+  return pcm.rate / frameRate;
+}
+
 /**
  * Cuts slices out of a Furnace voice's 16-bit PCM, like sliceWav: slice frames count at `frameRate`
  * (the slicer's decode) and scale to pcm.rate; zero-crossing snap, end fade, optional reverse.
@@ -184,7 +189,7 @@ export function furnaceSliceCutter(
   // snapCut and the fade read float sample data; the sign test only needs the shape.
   const floats = Float32Array.from(pcm.data, (v) => v / 32768);
   const audio: SliceAudio = { numberOfChannels: 1, sampleRate: pcm.rate, getChannelData: () => floats };
-  const toPcm = pcm.rate / frameRate;
+  const toPcm = furnacePcmFrameRatio(pcm, frameRate);
   return (slice) => {
     const cut = snapCut(audio, Math.round(slice.startFrame * toPcm), Math.round(slice.endFrame * toPcm));
     const data = pcm.data.slice(cut.start, cut.end);
