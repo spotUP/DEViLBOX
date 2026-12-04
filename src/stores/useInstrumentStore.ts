@@ -41,6 +41,7 @@ import {
 import type { SynthType } from '@typedefs/instrument';
 import type { FurnaceModuleSample, Pattern } from '@/types/tracker';
 import { furnaceVoicePcm } from '@engine/furnace-dispatch/userSampleWav';
+import { furnaceSliceMemoryRefusal } from './instrument/furnaceSliceMemory';
 
 import { getDefaultFurnaceConfig } from '@engine/factories/furnaceDefaultConfig';
 import { getToneEngine } from '@engine/ToneEngine';
@@ -2433,6 +2434,10 @@ export const useInstrumentStore = create<InstrumentStore>()(
         const made = buildFurnaceSlicedInstruments(
           sourceInstrument, slices, newInstrumentIds, userSample, namePrefix, reverse, getDevilboxAudioContext().sampleRate,
         );
+        // All or none: slices past the chip's sample memory would be dropped or clipped by Furnace.
+        const memoryRefusal = await furnaceSliceMemoryRefusal(sourceInstrument.synthType, sourceInstrument.furnace!,
+          made.map((m) => (m.furnace?.userSample ?? m.furnace?.userSamples?.[0])?.data.length ?? 0));
+        if (memoryRefusal) { notify.error(memoryRefusal); return []; }
         set((state) => {
           state.instruments.push(...made);
           if (newInstrumentIds.length > 0) state.currentInstrumentId = newInstrumentIds[0];

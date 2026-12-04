@@ -1954,11 +1954,12 @@ export class FurnaceDispatchEngine implements IsolationCapableEngine {
    * regions, capacity and use. Valid after renderSamples. Null when the chip
    * reports none or the worklet does not answer within a second.
    */
-  getMemCompo(platformType: number): Promise<FurnaceMemCompo | null> {
+  getMemCompo(platformType: number, index = 0): Promise<FurnaceMemCompo | null> {
     return new Promise(resolve => {
       const timer = setTimeout(() => { this._memCompoWaiters.delete(platformType); resolve(null); }, 1000);
       this._memCompoWaiters.set(platformType, c => { clearTimeout(timer); resolve(c); });
-      this.workletNode?.port.postMessage({ type: 'getMemCompo', platformType });
+      // index: which of the chip's memories (YM2610: 0 ADPCM-A, 1 ADPCM-B).
+      this.workletNode?.port.postMessage({ type: 'getMemCompo', platformType, index });
     });
   }
 
