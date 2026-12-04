@@ -4,6 +4,9 @@
  */
 import { describe, it, expect } from 'vitest';
 import { buildFurnaceSlicedInstruments, snapCut, type SliceAudio } from '../sampleOperations';
+import { decodeAudioWithWavFallback } from '@/utils/audio/wavParser';
+import { userSampleToWavDataUrl } from '@/engine/furnace-dispatch/userSampleWav';
+import { installRealWebAudio } from '@/test/audio/realWebAudio';
 import type { InstrumentConfig } from '@typedefs/instrument';
 import type { BeatSlice } from '@typedefs/beatSlicer';
 import type { FurnaceUserSample } from '@/types/instrument/furnace';
@@ -69,6 +72,22 @@ describe('buildFurnaceSlicedInstruments', () => {
       expect(Array.from(inst.furnace!.userSample!.data)).toEqual(Array.from(want[i].furnace!.userSample!.data));
       expect(inst.sample).toMatchObject({ sliceStart: ctxSlices[i].startFrame, sliceEnd: ctxSlices[i].endFrame });
     });
+  });
+
+  it('slices of a fallback-decoded voice WAV (decodeAudioData rejects) cut at the PCM rate', async () => {
+    // The editor decodes the voice WAV (written at the chip rate); the store cuts with the context rate.
+    installRealWebAudio();
+    const CTX = 48000;
+    const ctx = { sampleRate: CTX, decodeAudioData: () => Promise.reject(new Error('rejected')) } as unknown as BaseAudioContext;
+    const url = userSampleToWavDataUrl(pcm);
+    const wav = Uint8Array.from(atob(url.slice(url.indexOf(',') + 1)), (c) => c.charCodeAt(0)).buffer;
+    const decoded = await decodeAudioWithWavFallback(ctx, wav);
+    expect(decoded.sampleRate).toBe(CTX);
+    // The slicer's frames are frames of the decoded buffer, at its rate.
+    const toBuf = decoded.sampleRate / RATE;
+    const bufSlices = slices.map((s) => ({ ...s, startFrame: Math.round(s.startFrame * toBuf), endFrame: Math.round(s.endFrame * toBuf) }));
+    const made = buildFurnaceSlicedInstruments(source, bufSlices, [30, 31], pcm, 'Slice', false, CTX);
+    made.forEach((inst, i) => expectSlicePcm(inst, slices[i], false));
   });
 
   it('reverses the slice PCM and records reverse as provenance', () => {

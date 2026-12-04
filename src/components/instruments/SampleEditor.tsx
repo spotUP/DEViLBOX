@@ -549,26 +549,15 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
         const ct = response.headers.get('content-type') || '';
         if (ct.includes('text/html')) throw new Error('Server returned HTML (404?)');
         const arrayBuffer = await response.arrayBuffer();
-        let buffer: AudioBuffer;
+        const { getDevilboxAudioContext } = await import('@utils/audio-context');
+        let ctx: AudioContext;
         try {
-          const { getDevilboxAudioContext } = await import('@utils/audio-context');
-          let ctx: AudioContext;
-          try {
-            ctx = getDevilboxAudioContext();
-          } catch {
-            ctx = new AudioContext();
-          }
-          buffer = await ctx.decodeAudioData(arrayBuffer.slice(0));
+          ctx = getDevilboxAudioContext();
         } catch {
-          // decodeAudioData can fail on low sample rate WAVs (e.g. 8363 Hz
-          // from MOD/tracker imports). Fall back to manual WAV parsing.
-          const { isWavBuffer, parseWavToAudioBuffer } = await import('@/utils/audio/wavParser');
-          if (isWavBuffer(arrayBuffer)) {
-            buffer = parseWavToAudioBuffer(arrayBuffer.slice(0));
-          } else {
-            throw new Error('Unable to decode audio data (not a WAV)');
-          }
+          ctx = new AudioContext();
         }
+        const { decodeAudioWithWavFallback } = await import('@/utils/audio/wavParser');
+        const buffer = await decodeAudioWithWavFallback(ctx, arrayBuffer);
         setAudioBuffer(buffer);
 
         if (!sampleInfo) {

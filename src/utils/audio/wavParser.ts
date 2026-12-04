@@ -88,3 +88,24 @@ export function parseWavToAudioBuffer(wavData: ArrayBuffer): AudioBuffer {
 
   return audioBuffer;
 }
+
+/**
+ * decodeAudioData with the manual WAV parser as fallback. Both paths return a buffer at the
+ * context rate (decodeAudioData's contract): slice frames and every rate-from-context reader
+ * (the Furnace slice cutter) count at it, so a fallback decode must not hand back the file rate.
+ */
+export async function decodeAudioWithWavFallback(ctx: BaseAudioContext, data: ArrayBuffer): Promise<AudioBuffer> {
+  try {
+    return await ctx.decodeAudioData(data.slice(0));
+  } catch {
+    if (!isWavBuffer(data)) throw new Error('Unable to decode audio data (not a WAV)');
+    const raw = parseWavToAudioBuffer(data.slice(0));
+    if (raw.sampleRate === ctx.sampleRate) return raw;
+    const off = new OfflineAudioContext(raw.numberOfChannels, Math.max(1, Math.round(raw.duration * ctx.sampleRate)), ctx.sampleRate);
+    const src = off.createBufferSource();
+    src.buffer = raw;
+    src.connect(off.destination);
+    src.start();
+    return off.startRendering();
+  }
+}

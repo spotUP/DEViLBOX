@@ -908,19 +908,9 @@ export class ToneEngine {
       throw new Error(`Invalid buffer type: ${typeof buffer}`);
     }
 
-    // Try browser's native decoder first (handles MP3, OGG, FLAC, etc.)
-    try {
-      return await Tone.getContext().rawContext.decodeAudioData(arrayBuffer.slice(0));
-    } catch {
-      // Native decoder failed — fall back to manual WAV parser for low sample
-      // rate WAVs (e.g. 8363 Hz from MOD/tracker imports) that browsers reject
-      const { isWavBuffer, parseWavToAudioBuffer } = await import('@/utils/audio/wavParser');
-      if (isWavBuffer(arrayBuffer)) {
-        return parseWavToAudioBuffer(arrayBuffer.slice(0));
-      }
-      // Not a WAV — re-throw original error
-      throw new Error('Unable to decode audio data');
-    }
+    // Native decoder first; manual WAV parse (resampled to the context rate) for WAVs it rejects.
+    const { decodeAudioWithWavFallback } = await import('@/utils/audio/wavParser');
+    return decodeAudioWithWavFallback(Tone.getContext().rawContext as BaseAudioContext, arrayBuffer);
   }
 
   /**
