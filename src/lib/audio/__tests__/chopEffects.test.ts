@@ -101,6 +101,17 @@ describe('Furnace chop effects scaled per chip', () => {
     expect([cell.effTyp, cell.effTyp2, cell.effTyp3, cell.effTyp4, cell.eff4]).toEqual([0x01, 0x0A, 0xEC, 0x80, 0x40]);
   });
 
+  it('the hit after a fade sets its volume and stops the slide with 0A00 (Furnace slides run on until 0A00)', () => {
+    // FM 0A0F only reaches 90 of 127 steps by the next hit, so without 0A00 the slide would fade that hit too.
+    const cells = chopEventsToCells([ev(0, 0, { fade: 'out' }), ev(4, 1, { sweep: 2 }), ev(8, 0, { fade: 'out' }), ev(10, 1, { fade: 'in', velocity: 0.5 })], chip({ volMax: 127 }));
+    expect(cells[4]).toMatchObject({ volume: 0x50, effTyp: 0x0A, eff: 0, effTyp2: 0x01 });
+    // A hit with its own fade replaces the rate instead.
+    expect(cells[10].effTyp).toBe(0x0A);
+    expect(cells[10].eff >> 4).toBeGreaterThan(0);
+    // Trackers keep one-row Axy and write no A00 (A00 repeats the last rate there).
+    expect(chopEventsToCells([ev(0, 0, { fade: 'out' }), ev(4, 1)], tracker('xm'))[4].effTyp).toBe(0);
+  });
+
   it('gate ECxx (ticks) and pan 80xx (linear 00-FF) are the same on every chip', () => {
     for (const volMax of [15, 64, 127]) {
       expect(chopEventsToCells([ev(0, 0, { gate: 0.5 })], chip({ volMax }))[0]).toMatchObject({ effTyp: 0xEC, eff: 3 });

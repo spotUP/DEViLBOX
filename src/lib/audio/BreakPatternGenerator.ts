@@ -648,6 +648,9 @@ function writeEffectCommands(cells: ChopCell[], events: readonly ChopEvent[], op
   const columns = scale ? 4 : CHOP_EFFECT_COLUMNS[format];
   const slideTicks = scale?.slidesOnFirstTick ? speed : speed - 1;
   const hitRows = new Set(events.map((e) => e.bar * 16 + e.step));
+  // Furnace 0Axy runs on across rows and notes until 0A00 (FurnaceSequencer.cpp:844-857, 1717); a note
+  // or the volume column never stops it. Tracker Axy lasts its row only, and A00 there repeats the last rate.
+  let sliding = false;
   for (const event of events) {
     const row = event.bar * 16 + event.step;
     const cell = cells[row];
@@ -655,6 +658,9 @@ function writeEffectCommands(cells: ChopCell[], events: readonly ChopEvent[], op
     let tail = 0;
     while (row + tail + 1 < Math.min(cells.length, (event.bar + 1) * 16) && !hitRows.has(row + tail + 1)) tail++;
     const wanted: { code: number | null; param: number; runs: boolean }[] = [];
+    // The hit after a Furnace fade stops the slide (its volume column restores the level), unless it fades itself.
+    if (sliding && !(event.fade && slideTicks > 0)) wanted.push({ code: VOLUME_SLIDE_CODE[format], param: 0, runs: false });
+    sliding = false;
     if (event.sweep) {
       wanted.push({ code: (event.sweep > 0 ? PORTA_UP_CODE : PORTA_DOWN_CODE)[format], param: sweepParam(Math.abs(event.sweep), speed, scale), runs: true });
     }
@@ -677,6 +683,7 @@ function writeEffectCommands(cells: ChopCell[], events: readonly ChopEvent[], op
     for (const { code, param, runs } of wanted) {
       if (code === null) continue;
       if (!setFreeColumn(cell, columns, code, param)) break;
+      if (format === 'furnace' && code === VOLUME_SLIDE_CODE.furnace && param !== 0) sliding = true;
       for (let r = row + 1; runs && r <= row + tail && setFreeColumn(cells[r], columns, code, param); r++);
     }
   }
