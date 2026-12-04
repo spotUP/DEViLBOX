@@ -18,7 +18,7 @@ export const JeskolaTrilokEditor: React.FC<GeneratorEditorProps> = ({ config, on
   const bdVolume = params[2] ?? 0x80;
 
   return (
-    <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+    <div className="synth-editor-container bg-dark-bg">
       {/* Header */}
       <div className="synth-editor-header px-4 py-3 bg-[#1a1a1a]">
         <div className="flex items-center gap-3">
@@ -96,7 +96,7 @@ export const JeskolaNoiseEditor: React.FC<GeneratorEditorProps> = ({ config, onC
   const volume = params[4] ?? 0x80;
 
   return (
-    <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+    <div className="synth-editor-container bg-dark-bg">
       {/* Header */}
       <div className="synth-editor-header px-4 py-3 bg-[#1a1a1a]">
         <div className="flex items-center gap-3">
@@ -200,7 +200,7 @@ export const CyanPhaseDTMFEditor: React.FC<GeneratorEditorProps> = ({ config, on
   };
 
   return (
-    <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+    <div className="synth-editor-container bg-dark-bg">
       {/* Header */}
       <div className="synth-editor-header px-4 py-3 bg-[#1a1a1a]">
         <div className="flex items-center gap-3">
@@ -295,7 +295,7 @@ export const ElenzilFrequencyBombEditor: React.FC<GeneratorEditorProps> = ({ con
   };
 
   return (
-    <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+    <div className="synth-editor-container bg-dark-bg">
       {/* Header */}
       <div className="synth-editor-header px-4 py-3 bg-[#1a1a1a]">
         <div className="flex items-center gap-3">

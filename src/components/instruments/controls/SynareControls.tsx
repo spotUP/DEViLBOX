@@ -32,7 +32,7 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
   // Background styles
   const mainBg = isCyanTheme
     ? 'bg-[#030808]'
-    : 'bg-gradient-to-b from-[#1e1e1e] to-[#151515]';
+    : 'bg-dark-bg';
   const headerBg = isCyanTheme
     ? 'bg-[#041010] border-b-2 border-accent-highlight'
     : 'bg-gradient-to-r from-[#2a2a2a] to-[#1a1a1a] border-b-4 border-[#ffcc00]';

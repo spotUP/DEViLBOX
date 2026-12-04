@@ -778,7 +778,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   if (editorMode === 'tb303' && instrument.tb303) {
     const mainBg = isCyanTheme
       ? 'bg-[#030808]'
-      : 'bg-gradient-to-b from-[#1e1e1e] to-[#151515]';
+      : 'bg-dark-bg';
 
     return (
       <div className={`synth-editor-container ${mainBg}`}>
@@ -858,7 +858,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
     };
 
     return (
-      <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+      <div className="synth-editor-container bg-dark-bg">
         {/* Use common header with visualization */}
         <EditorHeader
           instrument={instrument}
@@ -936,7 +936,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   // ============================================================================
   if (editorMode === 'buzzmachine') {
     return (
-      <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+      <div className="synth-editor-container bg-dark-bg">
         {/* Use common header with visualization */}
         <EditorHeader
           instrument={instrument}
@@ -966,7 +966,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
     // Special case: DrumKit instruments use the DrumKitEditor
     if (instrument.synthType === 'DrumKit') {
       return (
-        <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515] h-full">
+        <div className="synth-editor-container bg-dark-bg h-full">
           {/* Use common header but hide viz */}
           <EditorHeader
             instrument={instrument}
@@ -992,7 +992,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
 
     // Regular sample editor for other sample-based instruments — with hardware UI toggle
     return (
-      <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+      <div className="synth-editor-container bg-dark-bg">
         {/* Use common header but hide viz (sample editor has waveform) */}
         <EditorHeader
           instrument={instrument}
@@ -1058,7 +1058,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
     const dubSirenConfig = deepMerge(DEFAULT_DUB_SIREN, instrument.dubSiren || {});
 
     return (
-      <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+      <div className="synth-editor-container bg-dark-bg">
         <DubSirenHeader {...headerProps} />
         <Suspense fallback={<LoadingControls />}>
           <DubSirenControls
@@ -2072,7 +2072,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
     const spaceLaserConfig = deepMerge(DEFAULT_SPACE_LASER, instrument.spaceLaser || {});
 
     return (
-      <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+      <div className="synth-editor-container bg-dark-bg">
         <SpaceLaserHeader {...headerProps} />
         <Suspense fallback={<LoadingControls />}>
           <SpaceLaserControls
@@ -2091,7 +2091,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
     const granularConfig = deepMerge(DEFAULT_GRANULAR, instrument.granular || {});
 
     return (
-      <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+      <div className="synth-editor-container bg-dark-bg">
         <EditorHeader
           instrument={instrument}
           onChange={handleChange}
@@ -2125,7 +2125,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
       };
 
       return (
-        <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+        <div className="synth-editor-container bg-dark-bg">
           <EditorHeader
             instrument={instrument}
             onChange={handleChange}
@@ -2193,7 +2193,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
     }
 
     return (
-      <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+      <div className="synth-editor-container bg-dark-bg">
         <V2Header {...headerProps} />
         <Suspense fallback={<LoadingControls />}>
           <V2Controls
@@ -2217,7 +2217,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
     const samConfig = deepMerge(DEFAULT_SAM, instrument.sam || {});
 
     return (
-      <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+      <div className="synth-editor-container bg-dark-bg">
         <EditorHeader
           instrument={instrument}
           onChange={handleChange}
@@ -2285,7 +2285,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
     const ptConfig = deepMerge(DEFAULT_PINK_TROMBONE, instrument.pinkTrombone || {});
 
     return (
-      <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+      <div className="synth-editor-container bg-dark-bg">
         <EditorHeader
           instrument={instrument}
           onChange={handleChange}
@@ -2353,7 +2353,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
     const dtConfig = deepMerge(DEFAULT_DECTALK, instrument.dectalk || {});
 
     return (
-      <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+      <div className="synth-editor-container bg-dark-bg">
         <EditorHeader
           instrument={instrument}
           onChange={handleChange}
@@ -2450,7 +2450,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
     const synareConfig = deepMerge(DEFAULT_SYNARE, instrument.synare || {});
 
     return (
-      <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+      <div className="synth-editor-container bg-dark-bg">
         <SynareHeader {...headerProps} />
         <Suspense fallback={<LoadingControls />}>
           <SynareControls
@@ -2465,7 +2465,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   if (editorMode === 'geonkick') {
     const geonkickConfig = instrument.geonkick ?? {};
     return (
-      <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+      <div className="synth-editor-container bg-dark-bg">
         <Suspense fallback={<LoadingControls />}>
           <GeonkickControls
             config={geonkickConfig}
@@ -2515,7 +2515,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
     const hasHardware = hasHardwareUI(instrument.synthType);
 
     return (
-      <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+      <div className="synth-editor-container bg-dark-bg">
         <EditorHeader
           instrument={instrument}
           onChange={handleChange}
@@ -2648,7 +2648,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
     const mameHandle = getToneEngine().getMAMESynthHandle(instrument.id);
 
     return (
-      <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+      <div className="synth-editor-container bg-dark-bg">
         {/* Use common header with visualization */}
         <EditorHeader
           instrument={instrument}
@@ -2679,7 +2679,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
     const epianoConfig = { ...DEFAULT_MDA_EPIANO, ...(instrument.mdaEPiano || {}) };
 
     return (
-      <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+      <div className="synth-editor-container bg-dark-bg">
         <EditorHeader
           instrument={instrument}
           onChange={handleChange}
@@ -2712,7 +2712,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
     const jx10Config = { ...DEFAULT_MDA_JX10, ...(instrument.mdaJX10 || {}) };
 
     return (
-      <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+      <div className="synth-editor-container bg-dark-bg">
         <EditorHeader
           instrument={instrument}
           onChange={handleChange}
@@ -2860,7 +2860,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
     const dx10Config = { ...DEFAULT_MDA_DX10, ...(instrument.mdaDX10 || {}) };
 
     return (
-      <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+      <div className="synth-editor-container bg-dark-bg">
         <EditorHeader
           instrument={instrument}
           onChange={handleChange}
@@ -2908,7 +2908,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
     const toneAMVolume = instrument.volume ?? 80;
 
     return (
-      <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+      <div className="synth-editor-container bg-dark-bg">
         <EditorHeader
           instrument={instrument}
           onChange={handleChange}
@@ -2996,7 +2996,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
     const raffoConfig = { ...DEFAULT_RAFFO, ...(instrument.raffo || {}) };
 
     return (
-      <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+      <div className="synth-editor-container bg-dark-bg">
         <EditorHeader
           instrument={instrument}
           onChange={handleChange}
@@ -3026,7 +3026,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   if (editorMode === 'calfMono') {
     const calfConfig = { ...DEFAULT_CALF_MONO, ...(instrument.calfMono || {}) };
     return (
-      <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+      <div className="synth-editor-container bg-dark-bg">
         <EditorHeader instrument={instrument} onChange={handleChange} vizMode={vizMode} onVizModeChange={setVizMode} showHelpButton={false} onBake={handleBake} onBakePro={handleBakePro} onUnbake={handleUnbake} isBaked={isBaked} isBaking={isBaking} />
         <div className="synth-editor-content overflow-y-auto">
           <Suspense fallback={<LoadingControls />}>
@@ -3041,7 +3041,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   if (editorMode === 'setbfree') {
     const bfreeConfig = { ...DEFAULT_SETBFREE, ...(instrument.setbfree || {}) };
     return (
-      <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+      <div className="synth-editor-container bg-dark-bg">
         <EditorHeader instrument={instrument} onChange={handleChange} vizMode={vizMode} onVizModeChange={setVizMode} showHelpButton={false} onBake={handleBake} onBakePro={handleBakePro} onUnbake={handleUnbake} isBaked={isBaked} isBaking={isBaking} />
         <div className="synth-editor-content overflow-y-auto">
           <Suspense fallback={<LoadingControls />}>
@@ -3056,7 +3056,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   if (editorMode === 'synthv1') {
     const sv1Config = { ...DEFAULT_SYNTHV1, ...(instrument.synthv1 || {}) };
     return (
-      <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+      <div className="synth-editor-container bg-dark-bg">
         <EditorHeader instrument={instrument} onChange={handleChange} vizMode={vizMode} onVizModeChange={setVizMode} showHelpButton={false} onBake={handleBake} onBakePro={handleBakePro} onUnbake={handleUnbake} isBaked={isBaked} isBaking={isBaking} />
         <div className="synth-editor-content overflow-y-auto">
           <Suspense fallback={<LoadingControls />}>
@@ -3071,7 +3071,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   if (editorMode === 'moniqueSynth') {
     const moniqueConfig = { ...DEFAULT_MONIQUE, ...(instrument.monique || {}) };
     return (
-      <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+      <div className="synth-editor-container bg-dark-bg">
         <EditorHeader
           instrument={instrument}
           onChange={handleChange}
@@ -3122,7 +3122,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   if (editorMode === 'vl1Synth') {
     const vl1Config = { ...DEFAULT_VL1, ...(instrument.vl1 || {}) };
     return (
-      <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+      <div className="synth-editor-container bg-dark-bg">
         <EditorHeader
           instrument={instrument}
           onChange={handleChange}
@@ -3147,7 +3147,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   // ── amsynth (Classic Analog Modeling) ──────────────────────
   if (editorMode === 'amsynth' as string) {
     return (
-      <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+      <div className="synth-editor-container bg-dark-bg">
         <EditorHeader
           instrument={instrument}
           onChange={handleChange}
@@ -3201,7 +3201,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   if (editorMode === 'talNoizeMaker') {
     const talConfig = { ...DEFAULT_TAL_NOIZEMAKER, ...(instrument.talNoizeMaker || {}) };
     return (
-      <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+      <div className="synth-editor-container bg-dark-bg">
         <EditorHeader instrument={instrument} onChange={handleChange} vizMode={vizMode} onVizModeChange={setVizMode} showHelpButton={false} onBake={handleBake} onBakePro={handleBakePro} onUnbake={handleUnbake} isBaked={isBaked} isBaking={isBaking} />
         <div className="synth-editor-content overflow-y-auto">
           <Suspense fallback={<LoadingControls />}>
@@ -3216,7 +3216,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   if (editorMode === 'aeolus') {
     const aeolusConfig = { ...DEFAULT_AEOLUS, ...(instrument.aeolus || {}) };
     return (
-      <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+      <div className="synth-editor-container bg-dark-bg">
         <EditorHeader instrument={instrument} onChange={handleChange} vizMode={vizMode} onVizModeChange={setVizMode} showHelpButton={false} onBake={handleBake} onBakePro={handleBakePro} onUnbake={handleUnbake} isBaked={isBaked} isBaking={isBaking} />
         <div className="synth-editor-content overflow-y-auto">
           <Suspense fallback={<LoadingControls />}>
@@ -3231,7 +3231,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   if (editorMode === 'fluidsynth') {
     const fsConfig = { ...DEFAULT_FLUIDSYNTH, ...(instrument.fluidsynth || {}) };
     return (
-      <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+      <div className="synth-editor-container bg-dark-bg">
         <EditorHeader instrument={instrument} onChange={handleChange} vizMode={vizMode} onVizModeChange={setVizMode} showHelpButton={false} onBake={handleBake} onBakePro={handleBakePro} onUnbake={handleUnbake} isBaked={isBaked} isBaking={isBaking} />
         <div className="synth-editor-content overflow-y-auto">
           <Suspense fallback={<LoadingControls />}>
@@ -3246,7 +3246,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   if (editorMode === 'sfizz') {
     const sfizzConfig = { ...DEFAULT_SFIZZ, ...(instrument.sfizz || {}) };
     return (
-      <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+      <div className="synth-editor-container bg-dark-bg">
         <EditorHeader instrument={instrument} onChange={handleChange} vizMode={vizMode} onVizModeChange={setVizMode} showHelpButton={false} onBake={handleBake} onBakePro={handleBakePro} onUnbake={handleUnbake} isBaked={isBaked} isBaking={isBaking} />
         <div className="synth-editor-content overflow-y-auto">
           <Suspense fallback={<LoadingControls />}>
@@ -3261,7 +3261,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   if (editorMode === 'zynaddsubfx') {
     const zasfxConfig = { ...DEFAULT_ZYNADDSUBFX, ...(instrument.zynaddsubfx || {}) };
     return (
-      <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+      <div className="synth-editor-container bg-dark-bg">
         <EditorHeader instrument={instrument} onChange={handleChange} vizMode={vizMode} onVizModeChange={setVizMode} showHelpButton={false} onBake={handleBake} onBakePro={handleBakePro} onUnbake={handleUnbake} isBaked={isBaked} isBaking={isBaking} />
         <div className="synth-editor-content overflow-y-auto">
           <Suspense fallback={<LoadingControls />}>
@@ -3282,7 +3282,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
       : 'bg-gradient-to-r from-[#2a2a2a] to-[#1a1a1a] border-b-4 border-[#d4a017]';
 
     return (
-      <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+      <div className="synth-editor-container bg-dark-bg">
         <EditorHeader
           instrument={instrument}
           onChange={handleChange}
@@ -3374,7 +3374,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
       : 'bg-gradient-to-r from-[#2a2a2a] to-[#1a1a1a] border-b-4 border-[#2dd4bf]';
 
     return (
-      <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+      <div className="synth-editor-container bg-dark-bg">
         <EditorHeader
           instrument={instrument}
           onChange={handleChange}
@@ -3466,7 +3466,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
       : 'bg-gradient-to-r from-[#2a2a2a] to-[#1a1a1a] border-b-4 border-[#b84eff]';
 
     return (
-      <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+      <div className="synth-editor-container bg-dark-bg">
         <EditorHeader
           instrument={instrument}
           onChange={handleChange}
@@ -3557,7 +3557,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
       : 'bg-gradient-to-r from-[#2a2a2a] to-[#1a1a1a] border-b-4 border-[#4a9eff]';
 
     return (
-      <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+      <div className="synth-editor-container bg-dark-bg">
         <EditorHeader
           instrument={instrument}
           onChange={handleChange}
@@ -3648,7 +3648,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
       : 'bg-gradient-to-r from-[#2a2a2a] to-[#1a1a1a] border-b-4 border-[#ff8c00]';
 
     return (
-      <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+      <div className="synth-editor-container bg-dark-bg">
         <EditorHeader
           instrument={instrument}
           onChange={handleChange}
@@ -3735,7 +3735,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   if (editorMode === 'vstbridge') {
     const hasHW = hasHardwareUI(instrument.synthType);
     return (
-      <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+      <div className="synth-editor-container bg-dark-bg">
         <EditorHeader
           instrument={instrument}
           onChange={handleChange}
@@ -3830,7 +3830,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   // ============================================================================
   if (editorMode === 'wam') {
     return (
-      <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+      <div className="synth-editor-container bg-dark-bg">
         <EditorHeader
           instrument={instrument}
           onChange={handleChange}
@@ -3857,7 +3857,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
     const softsynthConfig = { ...DEFAULT_UPROUGH_SOFTSYNTH, ...(instrument.upRoughSoftsynth || {}) };
 
     return (
-      <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+      <div className="synth-editor-container bg-dark-bg">
         <EditorHeader
           instrument={instrument}
           onChange={handleChange}
@@ -3890,7 +3890,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
     const harmonicConfig = deepMerge(DEFAULT_HARMONIC_SYNTH_VAL, instrument.harmonicSynth || {});
 
     return (
-      <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+      <div className="synth-editor-container bg-dark-bg">
         <EditorHeader
           instrument={instrument}
           onChange={handleChange}
@@ -3924,7 +3924,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
     const paramCount = instrument.xrns?.parameters?.length || 0;
     const displayName = xrnsSynthType.replace('wavesabre-', '').replace('WaveSabreSynth', 'WaveSabre').replace('OidosSynth', 'Oidos').replace('TunefishSynth', 'Tunefish 4');
     return (
-      <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+      <div className="synth-editor-container bg-dark-bg">
         <EditorHeader
           instrument={instrument}
           onChange={handleChange}
@@ -4022,7 +4022,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
         ? { [configKey]: (instrument as unknown as Record<string, unknown>)[configKey] ?? instrument.parameters ?? {} }
         : instrument as unknown as Record<string, unknown>;
       return (
-        <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+        <div className="synth-editor-container bg-dark-bg">
           <EditorHeader
             instrument={instrument}
             onChange={handleChange}

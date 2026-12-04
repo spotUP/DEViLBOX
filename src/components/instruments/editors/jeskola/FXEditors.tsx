@@ -28,7 +28,7 @@ export const JeskolaDelayEditor: React.FC<GeneratorEditorProps> = ({ config, onC
   };
 
   return (
-    <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+    <div className="synth-editor-container bg-dark-bg">
       <div className="synth-editor-header px-4 py-3 bg-[#1a1a1a]">
         <div className="flex items-center gap-3">
           <div className="p-2 rounded-lg bg-gradient-to-br from-blue-600 to-cyan-600">
@@ -93,7 +93,7 @@ export const JeskolaCrossDelayEditor: React.FC<GeneratorEditorProps> = ({ config
   };
 
   return (
-    <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+    <div className="synth-editor-container bg-dark-bg">
       <div className="synth-editor-header px-4 py-3 bg-[#1a1a1a]">
         <div className="flex items-center gap-3">
           <div className="p-2 rounded-lg bg-gradient-to-br from-pink-500 to-purple-600">
@@ -151,7 +151,7 @@ export const JeskolaFreeverbEditor: React.FC<GeneratorEditorProps> = ({ config, 
   const dryOut = params[6] ?? 255;
 
   return (
-    <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+    <div className="synth-editor-container bg-dark-bg">
       <div className="synth-editor-header px-4 py-3 bg-[#1a1a1a]">
         <div className="flex items-center gap-3">
           <div className="p-2 rounded-lg bg-gradient-to-br from-indigo-500 to-blue-600">
@@ -213,7 +213,7 @@ export const JeskolaDistortionEditor: React.FC<GeneratorEditorProps> = ({ config
   };
 
   return (
-    <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+    <div className="synth-editor-container bg-dark-bg">
       <div className="synth-editor-header px-4 py-3 bg-[#1a1a1a]">
         <div className="flex items-center gap-3">
           <div className="p-2 rounded-lg bg-gradient-to-br from-red-600 to-orange-600">

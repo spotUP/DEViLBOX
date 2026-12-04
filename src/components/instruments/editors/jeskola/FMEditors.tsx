@@ -23,7 +23,7 @@ export const MadBrain4FM2FEditor: React.FC<GeneratorEditorProps> = ({ config, on
   const waveLabels = ['', 'Sine', 'Tri', 'Saw', 'Square', 'Noise', 'S&H', 'Ramp', 'PW25', 'PW12', 'PW6', 'Harm2', 'Harm3', 'Harm4', 'Harm5', 'Harm6', 'Harm7'];
 
   return (
-    <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+    <div className="synth-editor-container bg-dark-bg">
       {/* Header */}
       <div className="synth-editor-header px-4 py-3 bg-[#1a1a1a]">
         <div className="flex items-center gap-3">
@@ -127,7 +127,7 @@ export const MadBrainDynamite6Editor: React.FC<GeneratorEditorProps> = ({ config
   const routingLabels = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '10', '11'];
 
   return (
-    <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+    <div className="synth-editor-container bg-dark-bg">
       {/* Header */}
       <div className="synth-editor-header px-4 py-3 bg-[#1a1a1a]">
         <div className="flex items-center gap-3">
@@ -270,7 +270,7 @@ export const MakkM3Editor: React.FC<GeneratorEditorProps> = ({ config, onChange 
   const subWaveLabels = ['Sine', 'Tri', 'Saw', 'Square', 'Noise'];
 
   return (
-    <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+    <div className="synth-editor-container bg-dark-bg">
       {/* Header */}
       <div className="synth-editor-header px-4 py-3 bg-[#1a1a1a]">
         <div className="flex items-center gap-3">
@@ -505,7 +505,7 @@ export const MakkM4Editor: React.FC<GeneratorEditorProps> = ({ config, onChange 
   };
 
   return (
-    <div className="synth-editor-container bg-gradient-to-b from-[#1e1e1e] to-[#151515]">
+    <div className="synth-editor-container bg-dark-bg">
       {/* Header */}
       <div className="synth-editor-header px-4 py-3 bg-[#1a1a1a]">
         <div className="flex items-center gap-3">
