@@ -134,19 +134,20 @@ describe('Modulation tab', () => {
 });
 
 describe('Library tab', () => {
-  it('typing narrows the 246 banks; picking a voice sets libraryBank/program and loads the bank into the synth', async () => {
+  it('typing narrows the flat voice list to the bank; picking its fifth voice sets libraryBank/program and loads the bank into the synth', async () => {
     const manifest = JSON.parse(readFileSync(resolve(LIB, 'manifest.json'), 'utf8'));
     const target = manifest.banks[1];
     render(<Editor id={id} />);
     tab('Library');
     const search = await screen.findByLabelText('Search the library', {}, { timeout: 10000 });
-    const banks = () => within(screen.getByRole('listbox', { name: 'Banks' })).getAllByRole('option');
-    await waitFor(() => expect(banks()).toHaveLength(246));
+    const rows = () => within(screen.getByRole('listbox', { name: 'Voices' })).getAllByRole('option');
+    await waitFor(() => expect(rows()).toHaveLength(300)); // thousands of voices, the browser caps the list at 300 rows
     fireEvent.change(search, { target: { value: target.name } });
-    await waitFor(() => expect(banks().length).toBeLessThan(246));
-    fireEvent.click(banks().find((b) => b.textContent?.startsWith(target.name))!);
-    const voices = within(screen.getByRole('listbox', { name: 'Voices' }));
-    fireEvent.click(voices.getAllByRole('option')[4]);
+    await waitFor(() => expect(rows().length).toBeLessThan(300));
+    // the whole target bank is listed (its name matches), plus any other bank's voice whose name holds the words
+    const bankRows = rows().filter((r) => r.title.includes(` - ${target.name}`));
+    expect(bankRows).toHaveLength(target.voiceCount);
+    fireEvent.click(bankRows[4]);
     await waitFor(() => expect(loadLibraryBank).toHaveBeenCalledWith(target.file, 4));
     const dx7 = useInstrumentStore.getState().instruments.find((i) => i.id === id)!.dx7!;
     expect(dx7).toMatchObject({ libraryBank: target.file, program: 4 });
