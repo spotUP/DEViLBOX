@@ -104,7 +104,6 @@ describe('Furnace slice memory', () => {
 
   it('does not check chips whose layout is not followed', () => {
     expect(sliceKitFit(P.NDS, 0, compo(4194304, 0), [100])).toBeNull();
-    expect(sliceKitFit(P.QSOUND, 0, compo(16777216, 0), [100])).toBeNull();
   });
 
   it('refuses with chip, bytes needed and bytes free', () => {
@@ -136,6 +135,10 @@ describe('Furnace slice memory', () => {
     ['banked MSM6295', P.MSM6295, 0, compo(16777216, 0), 129024, 64513, 64512],
     ['C140', P.C140, 0, compo(16777216, 0), 65534, 131070, 131068],
     ['C219', P.C219, 0, compo(16777216, 0), 131068, 131069, 131068],
+    ['QSound', P.QSOUND, 0, compo(16777216, 0), 65520, 65521, 65520],
+    ['K053260', P.K053260, 0, compo(2097152, 0), 65535, 65536, 65535],
+    ['MultiPCM', P.MULTIPCM, 0, compo(2097152, 0x1800), 65534, 65536, 65535],
+    ['OPL4', P.OPL4, 0, compo(2097152, 0x1800), 65534, 131072, 131070],
   ] as const)('caps one %s slice at what renderSamples loads whole', (chip, platform, insType, c, atCap, bytes, cap) => {
     expect(sliceKitFit(platform, insType, c, [atCap])?.tooLong).toBeUndefined();
     expect(fits(platform, c, [atCap], insType)).toBe(true);

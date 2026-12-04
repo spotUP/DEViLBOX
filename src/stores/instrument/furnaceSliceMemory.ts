@@ -41,12 +41,13 @@ const capOnly = (bytes: (frames: number) => number, cap: number): SliceMemory =>
   ({ sampleCap: { bytes, cap }, step: (pos) => ({ next: pos, ok: true }) });
 
 /**
- * Chips with one render depth and a layout we follow byte for byte. No entry, no check: chips that keep
- * each sample's own depth (MultiPCM, NDS, OPL4, YMZ280B, K053260).
+ * Chips with one render depth and a layout we follow byte for byte. No entry, no check: NDS, YMZ280B.
  * sampleCap: the longest slice renderSamples loads (or the chip plays) whole, in bytes after encoding.
- * shortcut: QSound, C140/C219 and banked MSM6295 memory is unchecked (QSound PCM and ADPCM share one ROM
- * and compo.used counts only the ADPCM end; C140/C219 lay samples out in four 128 KB bank entries;
- * banked MSM6295 packs 32 phrases per bank), only their per-sample cap is; add the layout if a kit trips one.
+ * Slices are always 16-bit PCM (placeUserSample, opnbVoices.ts, places them at depth 16), so chips that keep
+ * each sample's own depth get the cap of that depth: QSound/K053260/MultiPCM render it as 8-bit, OPL4 as 16-bit.
+ * shortcut: QSound, C140/C219, MultiPCM, OPL4, K053260 and banked MSM6295 memory is unchecked (QSound PCM and
+ * ADPCM share one ROM and compo.used counts only the ADPCM end; C140/C219 lay samples out in four 128 KB bank
+ * entries; banked MSM6295 packs 32 phrases per bank), only their per-sample cap is; add the layout if a kit trips one.
  */
 function sliceMemory(platform: number, insType: number, compo: FurnaceMemCompo): SliceMemory | undefined {
   switch (platform) {
@@ -129,6 +130,15 @@ function sliceMemory(platform: number, insType: number, compo: FurnaceMemCompo):
     // renderSamples clamps length16+4 (C140) / length8+4 (C219) to 131072 bytes (c140.cpp).
     case P.C140: return capOnly((n) => n * 2, 131072 - 4);
     case P.C219: return capOnly((n) => n, 131072 - 4);
+    // PCM channels: renderSamples clamps length8 to 65536-16 bytes (qsound.cpp:827), key-on too (:327). The ADPCM
+    // copy of the same sample (3 ADPCM channels) holds twice as many frames; the PCM cap is the one that cuts first.
+    case P.QSOUND: return capOnly((n) => n, 65536 - 16);
+    // A 16-bit sample takes the 8-bit path: MIN(65535, end position) bytes (k053260.cpp:534).
+    case P.K053260: return capOnly((n) => n, 65535);
+    // A 16-bit sample takes the default (8-bit) path: MIN(65535, frames+1) bytes (multipcm.cpp:734-735).
+    case P.MULTIPCM: return capOnly((n) => n + 1, 65535);
+    // 16-bit: MIN(131070, bytes+2) (opl.cpp:3724-3725); the header end address (frames+1 up to 0x10000) allows more.
+    case P.OPL4: return capOnly((n) => n * 2 + 2, 131070);
     default: return undefined;
   }
 }
