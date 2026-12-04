@@ -16,7 +16,7 @@ import { analyzeBreak } from './BeatSliceAnalyzer';
 import {
   generateChopPattern, chopEventLanes, sliceOffsetSegments, maxSampleOffset, SAMPLE_OFFSET_UNIT, CHOP_ROWS_PER_PATTERN,
   TRACKER_SAMPLE_OFFSET, FURNACE_SAMPLE_POS, FURNACE_SAMPLE_POS_OLD,
-  chopPatternFingerprint, findChopRegeneration, chopTargetIndices, DEFAULT_CHOP_OPTIONS, type ChopOptions,
+  chopPatternFingerprint, findChopRegeneration, chopTargetIndices, DEFAULT_CHOP_OPTIONS, type ChopOptions, type ChopTrackerFormat,
 } from './BreakPatternGenerator';
 import { adoptChopRegion, chopLaneCells, type ChopRegionCore } from './chopRegion';
 import { getToneEngine } from '../../engine/ToneEngine';
@@ -220,6 +220,12 @@ export function sampleOffsetCode(): number {
   return native.compatFlags?.oldSampleOffset ? FURNACE_SAMPLE_POS_OLD : FURNACE_SAMPLE_POS;
 }
 
+/** The tracker format whose gate, fade, sweep and pan codes the chop writes: MOD has no panning, IT and S3M share the IT set. */
+export function chopEffectFormat(): ChopTrackerFormat {
+  const name = getActiveFormatLimits()?.name;
+  return name === 'MOD' ? 'mod' : name === 'IT' || name === 'S3M' ? 'it' : 'xm';
+}
+
 /**
  * Why the Sample offset slice method cannot run for `sourceId` on the cursor channel and the `lanes - 1`
  * channels after it, or null when it can. In a Furnace song the break must be a Furnace sample voice and
@@ -346,6 +352,7 @@ export async function writeChopPattern(
     ...chopSampleFields(source, audioBuffer, hitSlices, offsetSplit?.offsets ?? null, segments, ratio, analysis.bpm, speed),
     speed,
     ...(isFurnaceSong() && { furnaceEffects: true as const }),
+    effectFormat: chopEffectFormat(),
     lockedRows: [...(options.locked ?? [])],
   };
   const lanes = chopLaneCells(region, events).map((cells, lane) => ({ channel: region.channels[lane], cells }));
@@ -449,6 +456,7 @@ export async function adoptChopPattern(source: InstrumentConfig, patternIndex: n
     ...chopSampleFields(source, audioBuffer, slices, useOffset ? offsetSplit.offsets : null, segments, ratio, analysis.bpm, speed),
     speed,
     ...(isFurnaceSong() && { furnaceEffects: true as const }),
+    effectFormat: chopEffectFormat(),
     lockedRows: [],
   });
   if (!region) {

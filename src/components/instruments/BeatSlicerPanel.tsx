@@ -27,6 +27,7 @@ import {
 import { HIT_CLASS_COLORS } from '../../utils/audio/drawSampleWaveform';
 import type { BeatSlicer } from '../../hooks/useBeatSlicer';
 import { sliceKeyLabel } from './sliceViewKeys';
+import { chopEffectFormat } from '../../lib/audio/breakPatternToTracker';
 
 /** Generate knob readouts: one percent format whether the knob runs 0..1 or 0..100. */
 const percentOfOne = (v: number) => `${Math.round(v * 100)}%`;
@@ -62,11 +63,13 @@ interface BeatSlicerPanelProps {
 
 export const BeatSlicerPanel: React.FC<BeatSlicerPanelProps> = ({ slicer, audioBuffer, onClose }) => {
   const [isExpanded, setIsExpanded] = useState(true);
+  // shortcut: read at render, not subscribed; a format switch shows on the panel's next render.
+  const panDisabled = chopEffectFormat() === 'mod';
   const {
     bpm, slices, config, setConfig, breakAnalysis, breakSeconds,
     chopOptions, setChopOptions, previewEvents, lockedKeys, toggleLock, offsetRefusal,
     isPreviewing, canPreview, startPreview, stopPreview,
-    isAnalyzing, handleDetectSlices, handleClearSlices,
+    isAnalyzing, handleDetectSlices, handleClearSlices, sliceRoom,
     handleRemoveSlice, handlePreviewSlice,
     selectedIndex, selectedSlice, edgeFixed, nudgeEdge, zoomToEdge, playPart, canZoom,
     isGenerating, handleGeneratePattern,
@@ -182,7 +185,7 @@ export const BeatSlicerPanel: React.FC<BeatSlicerPanelProps> = ({ slicer, audioB
         </div>
   
         {isExpanded && (
-          <div className="p-3 space-y-3 border-t border-dark-border">
+          <div className="p-3 grid gap-3 items-start lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)_minmax(0,1fr)] border-t border-dark-border">
             {/* 1. Slice */}
             <div className="space-y-2">
               <div className={sectionTitle}>1. Slice the sample</div>
@@ -233,6 +236,22 @@ export const BeatSlicerPanel: React.FC<BeatSlicerPanelProps> = ({ slicer, audioB
                   Use Detected
                 </Button>
               </div>
+              {config.mode !== 'manual' && (
+                <div className="flex flex-wrap items-end gap-2">
+                  <Toggle label="Automatic Max Slices" value={config.maxSlices === undefined}
+                    onChange={(on) => setConfig({ maxSlices: on ? undefined : sliceRoom?.free ?? 16 })} />
+                  {config.maxSlices !== undefined && (
+                    <TypedField label="Max Slices" title="Most slices Detect makes; the strongest hits are kept"
+                      value={String(config.maxSlices)}
+                      onCommit={(text) => {
+                        const n = Number(text); if (!Number.isInteger(n) || n < 1) return false; setConfig({ maxSlices: n }); return true;
+                      }} />
+                  )}
+                  <span className={hint}>
+                    {sliceRoom ? `Automatic: ${sliceRoom.free} free of ${sliceRoom.limit}` : 'Automatic: no limit in this song'}
+                  </span>
+                </div>
+              )}
               <div className="flex gap-2">
                 <Button variant="primary" size="sm" icon={<Zap size={12} />} loading={isAnalyzing}
                   onClick={handleDetectSlices} disabled={isAnalyzing || config.mode === 'manual'}>
@@ -382,6 +401,31 @@ export const BeatSlicerPanel: React.FC<BeatSlicerPanelProps> = ({ slicer, audioB
                   value={chopOptions.splitChannels ?? false}
                   onChange={(v) => setChopOptions((o) => ({ ...o, splitChannels: v }))}
                 />
+              </div>
+              <div className="flex items-center gap-3">
+                <Knob
+                  label="Note Cut Gate" size="sm" min={0} max={1} defaultValue={0}
+                  value={chopOptions.gate ?? 0} formatValue={percentOfOne}
+                  onChange={(v) => setChopOptions((o) => ({ ...o, gate: v }))}
+                />
+                <Knob
+                  label="Volume Slides" size="sm" min={0} max={1} defaultValue={0}
+                  value={chopOptions.fade ?? 0} formatValue={percentOfOne}
+                  onChange={(v) => setChopOptions((o) => ({ ...o, fade: v }))}
+                />
+                <Knob
+                  label="Roll Pitch Sweep" size="sm" min={0} max={1} defaultValue={0}
+                  value={chopOptions.sweep ?? 0} formatValue={percentOfOne}
+                  onChange={(v) => setChopOptions((o) => ({ ...o, sweep: v }))}
+                />
+                <div title={panDisabled ? 'Amiga MOD has no panning command' : undefined}>
+                  <Knob
+                    label="Panning" size="sm" min={0} max={1} defaultValue={0} disabled={panDisabled}
+                    value={chopOptions.pan ?? 0} formatValue={percentOfOne}
+                    onChange={(v) => setChopOptions((o) => ({ ...o, pan: v }))}
+                  />
+                </div>
+                {panDisabled && <span className="text-[10px] font-mono text-text-muted">Amiga MOD has no panning command</span>}
               </div>
               {previewEvents.length > 0 && (
                 <div className="space-y-0.5" title="Click a hit to lock it; locked hits stay when you reroll">

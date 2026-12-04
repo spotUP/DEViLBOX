@@ -271,6 +271,8 @@ export interface ChopRegion {
   speed: number;
   /** Written into a Furnace song: retrigger and delay are Furnace 0Cxx / EDxx, not E9x / EDx (chopEffects). */
   furnaceEffects?: true;
+  /** Tracker format the gate, fade, sweep and pan codes are written for (chopEffectFormat); absent = 'xm'. */
+  effectFormat?: 'mod' | 'xm' | 'it';
   /** Locked events of the Generate lock grid. */
   lockedRows: ChopEvent[];
   /** Generation rows the owner locked in the slice lane: Reroll, knobs, Rotate and Shuffle keep them like hand edits. */

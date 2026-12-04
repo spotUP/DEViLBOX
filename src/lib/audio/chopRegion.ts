@@ -31,6 +31,7 @@ export function chopCellOptions(region: ChopRegionCore): ChopCellOptions {
     baseNote: region.baseNote,
     speed: region.speed,
     furnaceEffects: region.furnaceEffects,
+    effectFormat: region.effectFormat,
     sampleOffset: region.sampleOffset && {
       instrument, offsets: new Map(region.sampleOffset.offsets), sliceRows: region.sampleOffset.sliceRows,
       segments: region.sampleOffset.segments, effTyp: region.sampleOffset.effTyp,

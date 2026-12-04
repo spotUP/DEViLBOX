@@ -328,6 +328,13 @@ export function detectTransients(
     }
   }
 
+  // Max Slices: keep the strongest onsets (slice 0 is always there), back in time order.
+  if (config.maxSlices !== undefined && peaks.length > config.maxSlices - 1) {
+    const strongest = [...peaks].sort((a, b) => spectralFlux[b] - spectralFlux[a]).slice(0, Math.max(0, config.maxSlices - 1));
+    peaks.length = 0;
+    peaks.push(...strongest.sort((a, b) => a - b));
+  }
+
   // Convert peaks to sample frames and create slices
   const slices: BeatSlice[] = [];
 
@@ -376,6 +383,11 @@ export function detectTransients(
   };
 }
 
+/** The Max Slices cap Detect uses: the typed value, else the song's free sample slots (at least 1); undefined = no cap. */
+export function sliceCap(typed: number | undefined, room: { free: number } | null): number | undefined {
+  return typed ?? (room ? Math.max(1, room.free) : undefined);
+}
+
 /**
  * Generate evenly-spaced grid slices based on tempo
  */
@@ -397,7 +409,9 @@ export function generateGridSlices(
 
   // Minimum frames per slice
   const minFrames = Math.floor((config.minSliceMs / 1000) * sampleRate);
-  const effectiveFramesPerSlice = Math.max(minFrames, framesPerSlice);
+  // Max Slices: longer even slices, so the cap still covers the whole sample.
+  const capFrames = config.maxSlices ? Math.ceil(totalFrames / config.maxSlices) : 0;
+  const effectiveFramesPerSlice = Math.max(minFrames, framesPerSlice, capFrames);
 
   const slices: BeatSlice[] = [];
   let currentFrame = 0;

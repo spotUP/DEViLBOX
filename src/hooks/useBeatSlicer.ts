@@ -11,7 +11,8 @@ import { useTransportStore } from '../stores/useTransportStore';
 import type { InstrumentConfig, SampleConfig } from '../types/instrument';
 import type { BeatSlice, BeatSliceConfig, SliceHitClass } from '../types/beatSlicer';
 import { DEFAULT_BEAT_SLICE_CONFIG } from '../types/beatSlicer';
-import { BeatSliceAnalyzer, removeSlice, extractSliceAudio, analyzeBreak, carryHitClasses, setSliceHitClass } from '../lib/audio/BeatSliceAnalyzer';
+import { BeatSliceAnalyzer, sliceCap, removeSlice, extractSliceAudio, analyzeBreak, carryHitClasses, setSliceHitClass } from '../lib/audio/BeatSliceAnalyzer';
+import { sampleSlotRoom } from '@engine/libopenmpt/sampleSlots';
 import { nudgeSliceEdge, sliceEdgeFrame, sliceAuditionRange, markerViewWindow, type SliceEdge } from '../lib/audio/sliceMarkerEdit';
 import { getToneEngine } from '../engine/ToneEngine';
 import { useDrumPadStore } from '../stores/useDrumPadStore';
@@ -55,6 +56,8 @@ export function useBeatSlicer({
   instrument, audioBuffer, enabled, selectedSliceId, onSliceSelect, onSampleChange, onViewWindow,
 }: UseBeatSlicerOptions) {
   const createDrumKitFromSlices = useInstrumentStore((s) => s.createDrumKitFromSlices);
+  // Automatic Max Slices: the song's free sample slots, the same count the slice refusal uses.
+  const sliceRoom = sampleSlotRoom(useInstrumentStore((s) => s.instruments));
   const bpm = useTransportStore((state) => state.bpm);
 
   const [isAnalyzing, setIsAnalyzing] = useState(false);
@@ -169,6 +172,7 @@ export function useBeatSlicer({
     setSlices(setSliceHitClass(slices, index, hitClass));
   }, [slices, setSlices]);
 
+  const maxSlices = sliceCap(config.maxSlices, sliceRoom);
   // Detect slices based on current mode and config
   const handleDetectSlices = useCallback(async () => {
     if (!analyzer || !effectiveBuffer) {
@@ -180,7 +184,7 @@ export function useBeatSlicer({
       // Small delay for UI feedback
       await new Promise(resolve => setTimeout(resolve, 50));
       // Hand-set hit types stay on the markers Detect finds again (within about 0.7 ms).
-      const detectedSlices = carryHitClasses(slices, analyzer.analyze(config, bpm), 32);
+      const detectedSlices = carryHitClasses(slices, analyzer.analyze({ ...config, maxSlices }, bpm), 32);
       setSlices(detectedSlices);
       notify.success(`Detected ${detectedSlices.length} slices`);
     } catch (error) {
@@ -189,7 +193,7 @@ export function useBeatSlicer({
     } finally {
       setIsAnalyzing(false);
     }
-  }, [analyzer, effectiveBuffer, config, bpm, slices, setSlices]);
+  }, [analyzer, effectiveBuffer, config, bpm, slices, setSlices, maxSlices]);
   const canDetect = !isAnalyzing && config.mode !== 'manual';
 
   // Clear all slices
@@ -411,7 +415,7 @@ export function useBeatSlicer({
     bpm, slices, config, setConfig, breakAnalysis, hitClasses, breakSeconds,
     chopOptions, setChopOptions, previewEvents, lockedKeys, toggleLock,
     isPreviewing, canPreview, startPreview, stopPreview,
-    isAnalyzing, canDetect, handleDetectSlices, handleClearSlices,
+    isAnalyzing, canDetect, handleDetectSlices, handleClearSlices, sliceRoom,
     setHitClass, handleRemoveSlice, handlePreviewSlice,
     selectedIndex, selectedSlice, edgeFixed, nudgeEdge, zoomToEdge, playPart,
     isGenerating, canGenerate, handleGeneratePattern,

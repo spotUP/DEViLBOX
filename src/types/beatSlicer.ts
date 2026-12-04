@@ -59,6 +59,8 @@ export interface BeatSliceConfig {
   snapToZeroCrossing: boolean;   // Snap slice points to nearest zero crossing
   /** Loop length in 4/4 bars typed by hand (eighth-bar steps: 0.875 = one 7/8 bar); unset = detected. */
   loopBars?: number;
+  /** Most slices Detect makes, typed by hand; unset = automatic (the song's free sample slots). */
+  maxSlices?: number;
 }
 
 /**

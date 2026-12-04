@@ -110,8 +110,9 @@ export function chopBarStream(seed: number, bar: number): Lfsr {
   return new Lfsr(seed * 449 + bar);
 }
 
-/** Lanes of `chopSubStream`: 0-3 are the beats of the bar, 4 its fill decision. */
+/** Lanes of `chopSubStream`: 0-3 are the beats of the bar, 4 its fill decision, 5 its effect commands (gate, fade, sweep, pan). */
 export const CHOP_FILL_LANE = 4;
+export const CHOP_FX_LANE = 5;
 
 /**
  * A stream of one beat of one bar (or of the bar's fill decision): a beat's draws never move

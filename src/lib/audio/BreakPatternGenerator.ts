@@ -15,7 +15,7 @@ import type { AnnotatedBeatSlice } from '../../types/beatSlicer';
 import type { Pattern } from '../../types/tracker';
 import { stepAccent, type Lfsr } from '../../engine/uprough/hitPlacement';
 import {
-  BACKBONE_STEPS, CHOP_FILL_LANE, CHOP_STYLE_RULES, CHOP_STYLE_STEPS, REVERSE_SNARE_STEPS, chopBarStream, chopSubStream,
+  BACKBONE_STEPS, CHOP_FILL_LANE, CHOP_FX_LANE, CHOP_STYLE_RULES, CHOP_STYLE_STEPS, REVERSE_SNARE_STEPS, chopBarStream, chopSubStream,
   densityBias, pickNoRepeat,
   type ChopStyle, type HitClass,
 } from '../../engine/uprough/chopRules';
@@ -50,6 +50,15 @@ export interface ChopOptions {
   pitchDrop?: number;
   /** Chance per bar of a time-stretch stutter: short hits stepping through one slice (9xx on the source). */
   stretch?: number;
+  // Effect commands, 0-1 each, default 0 (off). They draw from their own stream (CHOP_FX_LANE), so the hits of a seed stay as they were.
+  /** Chance per roll, stutter or tight hit of a short gate (note cut); higher gates shorter. */
+  gate?: number;
+  /** Chance per long hit of a fade-out tail, and per reversed hit of a fade-in (volume slide). */
+  fade?: number;
+  /** Chance per roll of a pitch sweep across it (portamento up or down); higher sweeps faster. */
+  sweep?: number;
+  /** Width of a per-hit pan position around the centre: 0 none, 1 full left to full right. */
+  pan?: number;
   /** Kick, snare and hats on three channels from the cursor channel. */
   splitChannels?: boolean;
   /**
@@ -113,6 +122,14 @@ export interface ChopEvent {
   slide?: number;
   /** Time-stretch hit: starts this share (0-1) into its slice, on the source sample with 9xx. */
   stretch?: number;
+  /** Note cut this share (0-1) of a row after the hit starts (gate). */
+  gate?: number;
+  /** Volume slide from this hit to the next: 'out' fades down, 'in' fades up. */
+  fade?: 'in' | 'out';
+  /** Portamento per tick across the hit and its empty rows: > 0 up (1xx), < 0 down (2xx). */
+  sweep?: number;
+  /** Pan position, 0 left, 0x80 centre, 0xFF right. */
+  pan?: number;
 }
 
 /** Semitones a pitched-down snare drops (a fifth). */
@@ -222,7 +239,7 @@ export function generateChopPattern(
   const stutter = options.stutter ?? variation;
   const reverses = options.reverses ?? variation;
   const rolls = options.rolls ?? 1;
-  const { pitchDown = 0, pitchDrop = 0, stretch = 0 } = options;
+  const { pitchDown = 0, pitchDrop = 0, stretch = 0, gate = 0, fade = 0, sweep = 0, pan = 0 } = options;
   const events: ChopEvent[] = [];
 
   for (let bar = 0; bar < options.bars; bar++) {
@@ -335,6 +352,9 @@ export function generateChopPattern(
       while (last >= 0 && !grid[last]) last--;
       if (last >= 0) grid[last] = { ...grid[last]!, retrig: false, slide: PITCH_DROP_SLIDE };
     }
+    if (gate > 0 || fade > 0 || sweep > 0 || pan > 0) {
+      addEffectCommands(grid, roll, { gate, fade, sweep, pan }, chopSubStream(seed, bar, CHOP_FX_LANE));
+    }
 
     const backboneSnares = halfTime ? [8] : [4, 12];
     const locks = (options.locked ?? []).filter((e) => e.bar === bar && slices[e.slice]
@@ -356,6 +376,32 @@ export function generateChopPattern(
   return events;
 }
 
+/**
+ * The effect commands of one bar's hits: a gate on roll, stutter (same slice as the step before) and
+ * tight hits (next step taken); a fade-out on hits with three or more steps before the next, a fade-in
+ * (at half velocity) on reversed hits; one sweep direction for the whole roll; a pan on every hit.
+ */
+function addEffectCommands(grid: Bar, roll: readonly number[], amounts: { gate: number; fade: number; sweep: number; pan: number }, rnd: Lfsr): void {
+  const { gate, fade, sweep, pan } = amounts;
+  const sweepRoll = sweep > 0 && roll.length > 1 && rnd.next() < sweep;
+  const sweepParam = Math.max(1, Math.round(sweep * 8)) * (rnd.next() < 0.5 ? 1 : -1);
+  grid.forEach((cell, step) => {
+    if (!cell) return;
+    const inRoll = roll.includes(step);
+    let next = step + 1;
+    while (next < 16 && !grid[next]) next++;
+    if (sweepRoll && inRoll) cell.sweep = sweepParam;
+    const stutter = step > 0 && grid[step - 1]?.slice === cell.slice;
+    // A slide hit keeps sounding to the end of its bar, so it takes no gate.
+    if (gate > 0 && cell.slide === undefined && (inRoll || stutter || next === step + 1) && rnd.next() < gate) cell.gate = 0.75 - 0.5 * gate;
+    if (fade > 0 && (cell.reverse || next - step >= 3) && rnd.next() < fade) {
+      cell.fade = cell.reverse ? 'in' : 'out';
+      if (cell.reverse) cell.velocity *= 0.5;
+    }
+    if (pan > 0) cell.pan = Math.max(0, Math.min(0xFF, Math.round(0x80 + (rnd.next() * 2 - 1) * pan * 0x7F)));
+  });
+}
+
 /** The cell fields the generator writes; the shape `setCell` takes. */
 export interface ChopCell { note: number; instrument: number; volume: number; effTyp: number; eff: number; effTyp2?: number; eff2?: number; effTyp3?: number; eff3?: number }
 
@@ -371,6 +417,8 @@ export interface ChopCellOptions {
   speed: number;
   /** The song is a Furnace song: retrigger and delay are written as Furnace effects (chopEffects). */
   furnaceEffects?: boolean;
+  /** The tracker format the gate, fade, sweep and pan codes are written for (absent = 'xm'); a Furnace song uses 'furnace'. */
+  effectFormat?: ChopTrackerFormat;
   /**
    * Sample offset mode: a slice with an entry in `offsets` plays `instrument` (the whole break) with
    * 9xx = its offset, and is cut (ECx) where its slice ends when no hit follows before then.
@@ -528,6 +576,82 @@ const FURNACE_CHOP_EFFECTS: ChopEffects = {
   cut: (ticks) => (ticks > 0 ? { effTyp: FURNACE_CUT, eff: ticks } : { note: 97 }),
 };
 
+/** The song formats whose effect codes the chop writes: tracker cells hold XM numbering for MOD, XM, IT and S3M. */
+export type ChopTrackerFormat = 'mod' | 'xm' | 'it';
+export type ChopEffectFormat = ChopTrackerFormat | 'furnace';
+/** An effect's code per format, null where the format has no such command (the hit plays without it). */
+type ChopEffectCodes = Readonly<Record<ChopEffectFormat, number | null>>;
+// Tracker codes are the XM numbers every tracker importer maps to (ITParser.ts / S3MParser.ts convert
+// IT/S3M D, E, F, X, SCx to 0A, 02, 01, 08, ECx; docs/formats/amiga-standard-effects.md lists 8xx and Axy).
+// Furnace codes: third-party/furnace-master/doc/3-pattern/effects.md (0Axy, 01xx, 02xx, 80xx, ECxx), played by
+// furnace-wasm/common/FurnaceSequencer.cpp case 0x0a, 0x01, 0x02, 0x80, 0xec.
+/** Note cut: tracker ECx (param 0xC0 | ticks), Furnace ECxx (param = ticks). */
+export const NOTE_CUT_CODE: ChopEffectCodes = { mod: EFFECT_EXTENDED, xm: EFFECT_EXTENDED, it: EFFECT_EXTENDED, furnace: FURNACE_CUT };
+/** Volume slide xy: x up, y down per tick. */
+export const VOLUME_SLIDE_CODE: ChopEffectCodes = { mod: 0x0A, xm: 0x0A, it: 0x0A, furnace: 0x0A };
+export const PORTA_UP_CODE: ChopEffectCodes = { mod: 0x01, xm: 0x01, it: 0x01, furnace: 0x01 };
+export const PORTA_DOWN_CODE: ChopEffectCodes = { mod: EFFECT_PORTA_DOWN, xm: EFFECT_PORTA_DOWN, it: EFFECT_PORTA_DOWN, furnace: 0x02 };
+/** Set panning 00 left, 80 centre, FF right: XM 8xx, IT Xxx (as 08), Furnace 80xx (linear). Amiga MOD has no panning. */
+export const PANNING_CODE: ChopEffectCodes = { mod: null, xm: 0x08, it: 0x08, furnace: 0x80 };
+/**
+ * Effect columns a chop hit may fill: MOD, XM, IT and S3M have one (the volume column holds velocity);
+ * a Furnace cell up to the three the chop writes (91xx / retrigger / 92xx).
+ */
+export const CHOP_EFFECT_COLUMNS: Readonly<Record<ChopEffectFormat, number>> = { mod: 1, xm: 1, it: 1, furnace: 3 };
+
+const COLUMN_FIELDS = [['effTyp', 'eff'], ['effTyp2', 'eff2'], ['effTyp3', 'eff3']] as const;
+
+/** Writes code + param into the first empty column of the first `columns`; false when all are taken. */
+function setFreeColumn(cell: ChopCell, columns: number, code: number, param: number): boolean {
+  for (const [typ, val] of COLUMN_FIELDS.slice(0, columns)) {
+    if ((cell[typ] ?? 0) === 0 && (cell[val] ?? 0) === 0) { cell[typ] = code; cell[val] = param; return true; }
+  }
+  return false;
+}
+
+/**
+ * The hits' gate, sweep, fade and pan in the format's free effect columns (CHOP_EFFECT_COLUMNS). Fixed
+ * priority: what the hit already plays (sample offset, retrigger, delay, slide, stretch) keeps its
+ * columns; then sweep, fade, gate, pan; what does not fit is dropped. Gate can fall on almost every hit,
+ * so it comes after the sweep (roll hits only) and fade (long or reversed hits), which it would starve. Sweep and fade also run on the
+ * empty rows after the hit, until the next hit, the end of the bar or a row with no free column.
+ */
+function writeEffectCommands(cells: ChopCell[], events: readonly ChopEvent[], options: ChopCellOptions): void {
+  const format: ChopEffectFormat = options.furnaceEffects ? 'furnace' : options.effectFormat ?? 'xm';
+  const columns = CHOP_EFFECT_COLUMNS[format];
+  const { speed } = options;
+  const hitRows = new Set(events.map((e) => e.bar * 16 + e.step));
+  for (const event of events) {
+    const row = event.bar * 16 + event.step;
+    const cell = cells[row];
+    if (!cell || cell.note === 0) continue;
+    let tail = 0;
+    while (row + tail + 1 < Math.min(cells.length, (event.bar + 1) * 16) && !hitRows.has(row + tail + 1)) tail++;
+    const wanted: { code: number | null; param: number; runs: boolean }[] = [];
+    if (event.sweep) {
+      wanted.push({ code: (event.sweep > 0 ? PORTA_UP_CODE : PORTA_DOWN_CODE)[format], param: Math.min(0xFF, Math.abs(event.sweep)), runs: true });
+    }
+    if (event.fade && speed > 1) {
+      // Reach silence (out) or full volume (in) by the next hit: the slide moves on every tick but the first of a row.
+      const volume = cell.volume - 0x10;
+      const rate = Math.max(1, Math.min(15, Math.ceil((event.fade === 'out' ? volume : 64 - volume) / ((tail + 1) * (speed - 1)))));
+      wanted.push({ code: VOLUME_SLIDE_CODE[format], param: event.fade === 'out' ? rate : rate << 4, runs: true });
+    }
+    if (event.gate !== undefined) {
+      const delayTicks = Math.min(speed - 1, Math.round(event.delay * speed));
+      const ticks = Math.min(speed - 1, 15, delayTicks + Math.max(1, Math.round(event.gate * speed)));
+      const code = NOTE_CUT_CODE[format];
+      if (ticks > delayTicks) wanted.push({ code, param: code === EFFECT_EXTENDED ? 0xC0 | ticks : ticks, runs: false });
+    }
+    if (event.pan !== undefined) wanted.push({ code: PANNING_CODE[format], param: event.pan, runs: false });
+    for (const { code, param, runs } of wanted) {
+      if (code === null) continue;
+      if (!setFreeColumn(cell, columns, code, param)) break;
+      for (let r = row + 1; runs && r <= row + tail && setFreeColumn(cells[r], columns, code, param); r++);
+    }
+  }
+}
+
 /** The retrigger / delay effects of the song format: Furnace codes in a Furnace song, else tracker E9x / EDx. */
 export function chopEffects(furnace: boolean | undefined): ChopEffects {
   return furnace ? FURNACE_CHOP_EFFECTS : TRACKER_CHOP_EFFECTS;
@@ -594,6 +718,7 @@ export function chopEventsToCells(events: readonly ChopEvent[], options: ChopCel
     }
   }
   if (options.sampleOffset) addSliceCuts(cells, events, options, options.sampleOffset);
+  writeEffectCommands(cells, events, options);
   return cells;
 }
 

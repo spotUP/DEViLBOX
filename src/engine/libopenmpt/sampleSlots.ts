@@ -50,6 +50,12 @@ export function takeSampleSlot(instruments: readonly InstrumentConfig[]): number
   return freeSampleSlots(instruments, limit)[0] ?? { refusal: sampleSlotRefusal(limit, 0, 1) };
 }
 
+/** The song's empty sample slots and its slot limit (the Beat Slicer's automatic Max Slices), or null with no limit. */
+export function sampleSlotRoom(instruments: readonly InstrumentConfig[]): { free: number; limit: number } | null {
+  const limit = sampleSlotLimitNow();
+  return limit === null ? null : { free: freeSampleSlots(instruments, limit).length, limit };
+}
+
 /**
  * Whether `needed` new sample instruments (a stem batch added one by one through addInstrument) all
  * fit the song's empty slots. When they do not, warns once and returns false so the caller adds
