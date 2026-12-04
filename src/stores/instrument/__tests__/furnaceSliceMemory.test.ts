@@ -149,6 +149,72 @@ describe('Furnace slice memory', () => {
       `Slice 2 needs ${bytes} bytes, but ${chip} plays at most ${cap} bytes per sample. Use more or shorter slices.`);
   });
 
+  // Whole-kit memory: the last slice ends at the limit, one more frame goes past it (16-bit chips: two bytes).
+  it('fills C140 and C219 memory up to one byte below the top, C219 lengths rounded to even (c140.cpp)', () => {
+    // memPos 100 below the 2 MB top: 47 frames = 94+4 bytes fit, 48 = 100 reach the top.
+    expect(fits(P.C140, compo(2097152, 2097152 - 100 + 256), [47])).toBe(true);
+    expect(fits(P.C140, compo(2097152, 2097152 - 100 + 256), [48])).toBe(false);
+    // 94 frames = 98 bytes fit; 95 = 99, rounded to 100, reach the 512 KB top.
+    expect(fits(P.C219, compo(524288, 524288 - 100 + 256), [94])).toBe(true);
+    expect(fits(P.C219, compo(524288, 524288 - 100 + 256), [95])).toBe(false);
+  });
+
+  it('moves a C140 slice that would cross a 128 KB bank to the next bank', () => {
+    expect(sliceKitFit(P.C140, 0, compo(2097152, 0x1ff00 + 256), [126])?.needed).toBe(0x100 + 256);
+  });
+
+  it('refuses a QSound kit whose PCM growth pushes the song ADPCM copies past the 16 MB ROM (qsound.cpp)', () => {
+    // PCM 0..1000 (next PCM at 1016); ADPCM from bank 1: 254 full 64 KB copies, then the slice's in bank 255.
+    const entries: Entries = [{ type: 3, name: 'PCM', asset: 0, begin: 0, end: 1000 }];
+    for (let b = 1; b < 255; b++) entries.push({ type: 4, name: 'ADPCM', asset: b, begin: b * 0x10000, end: (b + 1) * 0x10000 });
+    const c = compo(16777216, 0xff0000 + 256, entries);
+    // 64504 frames: PCM ends 1016+64504+16 = 0x10000, ADPCM still starts in bank 1.
+    expect(fits(P.QSOUND, c, [64504])).toBe(true);
+    // One frame more: ADPCM starts in bank 2 and the last song copy reaches the top.
+    expect(fits(P.QSOUND, c, [64505])).toBe(false);
+  });
+
+  it('refuses a K053260 slice that leaves no byte for its silent end byte (k053260.cpp)', () => {
+    expect(fits(P.K053260, compo(2097152, 2097152 - 100), [99])).toBe(true);
+    expect(fits(P.K053260, compo(2097152, 2097152 - 100), [100])).toBe(false);
+  });
+
+  it('fills MultiPCM and OPL4 memory up to the top (multipcm.cpp, opl.cpp)', () => {
+    // MultiPCM: frames+1 bytes. OPL4 16-bit: 2*frames+2 bytes.
+    expect(fits(P.MULTIPCM, compo(2097152, 2097152 - 100 + 256), [99])).toBe(true);
+    expect(fits(P.MULTIPCM, compo(2097152, 2097152 - 100 + 256), [100])).toBe(false);
+    expect(fits(P.OPL4, compo(2097152, 2097152 - 100 + 256), [49])).toBe(true);
+    expect(fits(P.OPL4, compo(2097152, 2097152 - 100 + 256), [50])).toBe(false);
+  });
+
+  it('starts MultiPCM slices at 0x1800 when the song has no samples (compo.used still 0)', () => {
+    expect(fits(P.MULTIPCM, compo(0x1800 + 100, 0), [99])).toBe(true);
+    expect(fits(P.MULTIPCM, compo(0x1800 + 100, 0), [100])).toBe(false);
+  });
+
+  it('holds 128 OPL4 samples with PCM in RAM, 512 without', () => {
+    const inRam: Entries = [{ type: 2, name: 'ROM data', asset: 0, begin: 0, end: 0x200000 },
+      { type: 3, name: 'Sample', asset: 126, begin: 0x200600, end: 0x200700 }];
+    expect(fits(P.OPL4, compo(0x400000, 0x200800, inRam), [10])).toBe(true);
+    expect(fits(P.OPL4, compo(0x400000, 0x200800, inRam), [10, 10])).toBe(false);
+    expect(fits(P.OPL4, compo(0x400000, 0x200800, inRam.slice(1)), [10, 10])).toBe(true);
+  });
+
+  it('fills banked MSM6295 memory up to one byte below the top (msm6295.cpp)', () => {
+    // 4-bit: (frames+1)/2 bytes; memPos 100 below the 16 MB top.
+    expect(fits(P.MSM6295, compo(16777216, 16777216 - 100 + 256), [198])).toBe(true);
+    expect(fits(P.MSM6295, compo(16777216, 16777216 - 100 + 256), [199])).toBe(false);
+  });
+
+  it('starts a banked MSM6295 slice in the next bank after 32 phrases', () => {
+    const phrases = (count: number): Entries => Array.from({ length: count }, (_, i) =>
+      ({ type: 3, name: 'Sample', asset: i, begin: 0x10400 + i * 16, end: 0x10410 + i * 16 }));
+    // 31 phrases in bank 1: the slice is the 32nd there. 32: it goes to 0x20400, past bank 2's phrase table.
+    expect(sliceKitFit(P.MSM6295, 0, compo(16777216, 0x10400 + 31 * 16 + 256, phrases(31)), [2])?.needed).toBe(1);
+    expect(sliceKitFit(P.MSM6295, 0, compo(16777216, 0x10400 + 32 * 16 + 256, phrases(32)), [2])?.needed)
+      .toBe(0x20401 - (0x10400 + 32 * 16));
+  });
+
   it('leaves an unbanked X1-010 slice uncapped (the 1 MB memory check covers it)', () => {
     expect(fits(P.X1_010, compo(1048576, 256), [131073])).toBe(true);
   });

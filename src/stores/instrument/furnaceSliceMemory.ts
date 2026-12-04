@@ -16,6 +16,10 @@ interface Step { next: number; ok: boolean }
 interface SliceMemory {
   /** Bytes compo.used counts past renderSamples' last memPos (an end marker). */
   tail?: number;
+  /** renderSamples' memPos after the song's samples, when compo.used - tail does not give it. */
+  start?: number;
+  /** What renderSamples lays out after the slices (QSound ADPCM copies); next is where it ends. */
+  after?: (pos: number, sliceFrames: readonly number[], cap: number) => Step;
   /** Memory bytes the kit adds in front of the samples (SNES sample directory). */
   reserve?: (count: number) => number;
   /** Top of the sample area when the compo capacity counts more (SNES IPL area, Sound Unit echo). */
@@ -27,7 +31,9 @@ interface SliceMemory {
   step: (pos: number, frames: number, cap: number) => Step;
 }
 
+const DIV_MEMORY_RESERVED = 2;
 const DIV_MEMORY_SAMPLE = 3;
+const DIV_MEMORY_SAMPLE_ALT1 = 4;
 const DIV_MEMORY_ECHO = 9;
 const alignUp = (x: number, a: number) => Math.ceil(x / a) * a;
 const crosses = (pos: number, len: number, bank: number) => Math.floor(pos / bank) !== Math.floor((pos + len) / bank);
@@ -36,18 +42,12 @@ const toBank = (pos: number, len: number, bank: number) => (crosses(pos, len, ba
 const adpcm256 = (n: number) => alignUp(Math.ceil(n / 2), 256);
 /** Furnace's `memPos+len>=capacity` test: the slice must end below the top. */
 const below = (pos: number, len: number, cap: number): Step => ({ next: pos + len, ok: pos + len < cap });
-/** Only the per-sample cap is checked; the memory layout is not followed (see the shortcut below). */
-const capOnly = (bytes: (frames: number) => number, cap: number): SliceMemory =>
-  ({ sampleCap: { bytes, cap }, step: (pos) => ({ next: pos, ok: true }) });
 
 /**
  * Chips with one render depth and a layout we follow byte for byte. No entry, no check: NDS, YMZ280B.
  * sampleCap: the longest slice renderSamples loads (or the chip plays) whole, in bytes after encoding.
  * Slices are always 16-bit PCM (placeUserSample, opnbVoices.ts, places them at depth 16), so chips that keep
  * each sample's own depth get the cap of that depth: QSound/K053260/MultiPCM render it as 8-bit, OPL4 as 16-bit.
- * shortcut: QSound, C140/C219, MultiPCM, OPL4, K053260 and banked MSM6295 memory is unchecked (QSound PCM and
- * ADPCM share one ROM and compo.used counts only the ADPCM end; C140/C219 lay samples out in four 128 KB bank
- * entries; banked MSM6295 packs 32 phrases per bank), only their per-sample cap is; add the layout if a kit trips one.
  */
 function sliceMemory(platform: number, insType: number, compo: FurnaceMemCompo): SliceMemory | undefined {
   switch (platform) {
@@ -106,8 +106,20 @@ function sliceMemory(platform: number, insType: number, compo: FurnaceMemCompo):
       return { top: () => 0xf800, reserve: (count) => 4 * count,
         step: (pos, n, cap) => ({ next: pos + 9 * Math.ceil(n / 16), ok: pos + 9 * Math.ceil(n / 16) <= cap }) };
     case P.MSM6295:
-      // Banked: renderSamples clamps paddedLen to 65536-0x400 bytes, and plays that length (msm6295.cpp).
-      if (compo.capacity > 262144) return capOnly((n) => Math.ceil(n / 2), 65536 - 0x400);
+      if (compo.capacity > 262144) {
+        // Banked (msm6295.cpp:414-451): 64 KB banks of 32 phrases, each bank's first 0x400 bytes its phrase table;
+        // paddedLen clamped to 65536-0x400 bytes, and played at that length. 8192 samples (:359-361).
+        const samples = compo.entries.filter((e) => e.type === DIV_MEMORY_SAMPLE);
+        const last = samples[samples.length - 1];
+        let phrase = last ? samples.filter((e) => Math.floor(e.begin / 0x10000) === Math.floor(last.begin / 0x10000)).length : 0;
+        return { tail: 256, maxSamples: 8192, sampleCap: { bytes: (n) => Math.ceil(n / 2), cap: 65536 - 0x400 }, step: (pos, n, cap) => {
+          const len = Math.min(Math.ceil(n / 2), 65536 - 0x400);
+          let at = pos;
+          if (phrase >= 32 || crosses(pos, len, 0x10000)) { at = alignUp(pos, 0x10000) + 0x400; phrase = 0; }
+          phrase++;
+          return below(at, len, cap);
+        } };
+      }
       return { tail: 256, maxSamples: 128, step: (pos, n, cap) => below(pos, Math.ceil(n / 2), cap) };
     case P.YM2608: // ADPCM-B, 256 KB banks; renderSamples clamps paddedLen to 262144 bytes (ym2608.cpp).
       return { tail: 256, sampleCap: { bytes: adpcm256, cap: 262144 }, step: (pos, n, cap) => {
@@ -127,18 +139,57 @@ function sliceMemory(platform: number, insType: number, compo: FurnaceMemCompo):
         const len = Math.min(adpcm256(n), 1048576);
         return below(toBank(pos, len, 0x100000), len, cap);
       } };
-    // renderSamples clamps length16+4 (C140) / length8+4 (C219) to 131072 bytes (c140.cpp).
-    case P.C140: return capOnly((n) => n * 2, 131072 - 4);
-    case P.C219: return capOnly((n) => n, 131072 - 4);
-    // PCM channels: renderSamples clamps length8 to 65536-16 bytes (qsound.cpp:827), key-on too (:327). The ADPCM
-    // copy of the same sample (3 ADPCM channels) holds twice as many frames; the PCM cap is the one that cuts first.
-    case P.QSOUND: return capOnly((n) => n, 65536 - 16);
-    // A 16-bit sample takes the 8-bit path: MIN(65535, end position) bytes (k053260.cpp:534).
-    case P.K053260: return capOnly((n) => n, 65535);
-    // A 16-bit sample takes the default (8-bit) path: MIN(65535, frames+1) bytes (multipcm.cpp:734-735).
-    case P.MULTIPCM: return capOnly((n) => n + 1, 65535);
+    // 128 KB banks; renderSamples clamps length16+4 (C140) / length8+4, rounded up to even (C219), to 131072 bytes
+    // and truncates one reaching the top (c140.cpp:650-706 C219, :708-754 C140). Capacity follows the bank type.
+    case P.C140: return { tail: 256, sampleCap: { bytes: (n) => n * 2, cap: 131072 - 4 }, step: (pos, n, cap) => {
+      const len = Math.min(n * 2 + 4, 131072);
+      return below(toBank(pos, len, 0x20000), len, cap);
+    } };
+    case P.C219: return { tail: 256, sampleCap: { bytes: (n) => n, cap: 131072 - 4 }, step: (pos, n, cap) => {
+      const len = alignUp(Math.min(n + 4, 131072), 2);
+      return below(toBank(pos, len, 0x20000), len, cap);
+    } };
+    case P.QSOUND: {
+      // One ROM: every sample's PCM copy (64 KB banks, 16 bytes apart), then from the next bank every sample's
+      // ADPCM copy (64 KB banks); compo.used counts only the ADPCM end (qsound.cpp:819-894). New slices go after
+      // the PCM copies, so the ADPCM copies are laid out again behind them, the song's own and the slices'.
+      // PCM channels: renderSamples clamps length8 to 65536-16 bytes (qsound.cpp:827), key-on too (:327). The ADPCM
+      // copy (lengthQSoundA, (frames+1)/2 bytes, sample.cpp:581) holds twice as many frames; the PCM cap cuts first.
+      const pcm = compo.entries.filter((e) => e.type === DIV_MEMORY_SAMPLE);
+      const adpcm = compo.entries.filter((e) => e.type === DIV_MEMORY_SAMPLE_ALT1).map((e) => e.end - e.begin);
+      return { start: pcm.length ? pcm[pcm.length - 1].end + 16 : 0, sampleCap: { bytes: (n) => n, cap: 65536 - 16 },
+        step: (pos, n, cap) => {
+          const len = Math.min(n, 65536 - 16);
+          const at = toBank(pos, len, 0x10000);
+          return { next: at + len + 16, ok: at + len < cap };
+        },
+        after: (pos, frames, cap) => {
+          let at = alignUp(pos, 0x10000);
+          let ok = true;
+          for (const len of [...adpcm, ...frames.map((n) => Math.min(Math.ceil(n / 2), 65536))]) {
+            at = toBank(at, len, 0x10000);
+            ok &&= at + len < cap;
+            at += len;
+          }
+          return { next: at, ok };
+        } };
+    }
+    // A 16-bit sample takes the 8-bit path: MIN(65535, end position) bytes, then one silent byte; memory starts at
+    // 1 and a sample loads whole only while length <= capacity-memPos-1; compo.used is memPos (k053260.cpp:512-554).
+    case P.K053260: return { sampleCap: { bytes: (n) => n, cap: 65535 }, step: (pos, n, cap) => {
+      const len = Math.min(n, 65535);
+      return { next: pos + len + 1, ok: len <= cap - pos - 1 };
+    } };
+    // A 16-bit sample takes the default (8-bit) path: MIN(65535, frames+1) bytes (multipcm.cpp:734-735), packed
+    // from 0x1800 up to the top; compo.used stays 0 until a sample loads (multipcm.cpp:705-756). 512 samples (:597).
+    case P.MULTIPCM: return { tail: 256, start: compo.used > 0 ? undefined : 0x1800, maxSamples: 512,
+      sampleCap: { bytes: (n) => n + 1, cap: 65535 },
+      step: (pos, n, cap) => { const len = Math.min(n + 1, 65535); return { next: pos + len, ok: pos + len <= cap }; } };
     // 16-bit: MIN(131070, bytes+2) (opl.cpp:3724-3725); the header end address (frames+1 up to 0x10000) allows more.
-    case P.OPL4: return capOnly((n) => n * 2 + 2, 131070);
+    // Packed up to the top (opl.cpp:3694-3768). PCM in RAM (the "ROM data" reserved entry) holds 128 samples, else 512 (:3586).
+    case P.OPL4: return { tail: 256, maxSamples: compo.entries.some((e) => e.type === DIV_MEMORY_RESERVED) ? 128 : 512,
+      sampleCap: { bytes: (n) => n * 2 + 2, cap: 131070 },
+      step: (pos, n, cap) => { const len = Math.min(n * 2 + 2, 131070); return { next: pos + len, ok: pos + len <= cap }; } };
     default: return undefined;
   }
 }
@@ -156,11 +207,16 @@ export function sliceKitFit(
   const mem = sliceMemory(platform, insType, compo);
   if (!mem) return null;
   const top = mem.top?.(compo) ?? compo.capacity;
-  const start = compo.used - (mem.tail ?? 0);
+  const start = mem.start ?? compo.used - (mem.tail ?? 0);
   let pos = start + (mem.reserve?.(sliceFrames.length) ?? 0);
   let ok = true;
   for (const n of sliceFrames) {
     const s = mem.step(pos, n, top);
+    ok &&= s.ok;
+    pos = s.next;
+  }
+  if (mem.after) {
+    const s = mem.after(pos, sliceFrames, top);
     ok &&= s.ok;
     pos = s.next;
   }
