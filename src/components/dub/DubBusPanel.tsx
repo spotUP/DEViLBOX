@@ -21,6 +21,7 @@ import { useLiveDubParam } from '@/hooks/useLiveDubParam';
 import { TAPE_ECHO_PRESETS } from '@constants/tapeEchoPresets';
 import { DUB_SIREN_PRESETS } from '@/constants/synthPresets/dubSiren';
 import { SID_SIREN_PRESETS } from '@/engine/dub/SIDDubSynths';
+import { DubBusPresetBar } from './DubBusPresetBar';
 
 // Manual siren fires play the pick; the bus plays SID presets only on SID songs.
 const SIREN_VOICE_OPTIONS = [
@@ -151,6 +152,8 @@ export const DubBusPanel: React.FC<{ inline?: boolean }> = ({ inline = false }) 
     if (!open) return;
     const onPointerDown = (e: MouseEvent | TouchEvent) => {
       const target = e.target as Node | null;
+      // The preset picker's menu is portaled to <body>; a pick there is not "outside".
+      if (target instanceof Element && target.closest('[data-context-menu]')) return;
       if (target && wrapperRef.current && !wrapperRef.current.contains(target)) {
         setOpen(false);
       }
@@ -217,6 +220,8 @@ export const DubBusPanel: React.FC<{ inline?: boolean }> = ({ inline = false }) 
               </label>
             </div>
           </div>
+
+          <DubBusPresetBar />
 
           <div className={returnIsSilent ? 'opacity-50' : undefined}>
           <Slider
