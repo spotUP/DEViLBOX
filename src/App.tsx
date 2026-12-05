@@ -60,6 +60,7 @@ import { DevServerDownBanner } from '@components/ui/DevServerDownBanner';
 import { usePatternPlayback } from '@hooks/audio/usePatternPlayback';
 import { useGlobalPTT } from '@hooks/useGlobalPTT';
 import { GlobalDragDropHandler } from '@components/ui/GlobalDragDropHandler';
+import { PendingAudioImportHost } from '@components/dialogs/ImportAudioDialog';
 import { notify } from '@stores/useNotificationStore';
 import { loadFile } from '@lib/file/UnifiedFileLoader';
 import { isPresetFile } from '@/lib/presetImport';
@@ -1113,6 +1114,7 @@ function App() {
         {modalOpen === 'instrumentFx' && <InstrumentEffectsModal isOpen={true} onClose={closeModal} />}
         {showTD3Pattern && <TD3PatternDialog isOpen={showTD3Pattern} onClose={closePatternDialog} />}
         {modalOpen === 'drumpads' && <DrumPadManager onClose={closeModal} />}
+        <PendingAudioImportHost />
         {modalOpen === 'revisions' && <RevisionBrowserDialog isOpen={true} onClose={closeModal} />}
         {showFileBrowser && (
           <FileBrowser

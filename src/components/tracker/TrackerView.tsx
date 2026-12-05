@@ -19,7 +19,6 @@ import { ValueOpsDialog, type ValueOpKind } from '@components/dialogs/ValueOpsDi
 import { HumanizeDialog } from '@components/dialogs/HumanizeDialog';
 import { ChordProgressionDialog } from './ChordProgressionDialog';
 import { FindReplaceDialog } from '@components/dialogs/FindReplaceDialog';
-import { ImportAudioDialog } from '@components/dialogs/ImportAudioDialog';
 import { SunVoxImportDialog } from '@components/instruments/SunVoxImportDialog';
 import { ScaleVolumeDialog } from './ScaleVolumeDialog';
 import { FadeVolumeDialog } from './FadeVolumeDialog';
@@ -199,8 +198,6 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
   const cursorChannelIndex = useCursorStore((state) => state.cursor.channelIndex);
 
   const trackerVisualBg = useSettingsStore((s) => s.trackerVisualBg);
-  const pendingAudioFile = useUIStore((state) => state.pendingAudioFile);
-  const setPendingAudioFile = useUIStore((state) => state.setPendingAudioFile);
   const pendingSunVoxFile = useUIStore((state) => state.pendingSunVoxFile);
   const setPendingSunVoxFile = useUIStore((state) => state.setPendingSunVoxFile);
   const dialogOpen = useUIStore((state) => state.dialogOpen);
@@ -813,12 +810,6 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
       <UndoHistoryPanel isOpen={showUndoHistory} onClose={() => setShowUndoHistory(false)} />
       <ImportDialogHost open={showImportModule} onClose={() => setShowImportModule(false)} />
 
-      {/* Audio sample import dialog */}
-      <ImportAudioDialog
-        isOpen={!!pendingAudioFile}
-        onClose={() => setPendingAudioFile(null)}
-        initialFile={pendingAudioFile}
-      />
       {/* SunVox patch/song import dialog */}
       {pendingSunVoxFile && (
         <SunVoxImportDialog

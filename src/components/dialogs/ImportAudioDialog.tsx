@@ -16,6 +16,7 @@ import { X, Volume2, FileAudio, AlertCircle, Layers, Loader2 } from 'lucide-reac
 import { CustomSelect } from '@components/common/CustomSelect';
 import { Button } from '@components/ui/Button';
 import { useInstrumentStore } from '@/stores/useInstrumentStore';
+import { useUIStore } from '@/stores/useUIStore';
 import type { InstrumentConfig } from '@/types/instrument';
 import type { IFF8SVXResult } from '@lib/audio/IFF8SVXParser';
 import { useModalClose } from '@hooks/useDialogKeyboard';
@@ -592,5 +593,21 @@ export const ImportAudioDialog: React.FC<ImportAudioDialogProps> = ({
         </div>
       </div>
     </div>
+  );
+};
+
+/**
+ * App-level host for a dropped audio file. Mounted after the app's modals so the dialog
+ * shows over any view or editor, not only inside the tracker view.
+ */
+export const PendingAudioImportHost: React.FC = () => {
+  const pendingAudioFile = useUIStore((state) => state.pendingAudioFile);
+  const setPendingAudioFile = useUIStore((state) => state.setPendingAudioFile);
+  return (
+    <ImportAudioDialog
+      isOpen={!!pendingAudioFile}
+      onClose={() => setPendingAudioFile(null)}
+      initialFile={pendingAudioFile}
+    />
   );
 };
