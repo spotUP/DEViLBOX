@@ -16,7 +16,7 @@ import { fire } from './DubRouter';
 import { getPersona } from './AutoDubPersonas';
 import { useDubStore } from '@/stores/useDubStore';
 import { useDJStore, type DeckId } from '@/stores/useDJStore';
-import { chooseMove, type AutoDubTickCtx } from './AutoDub';
+import { chooseMove, fireHistoryKey, type AutoDubTickCtx } from './AutoDub';
 import type { ChannelRole } from '@/bridge/analysis/MusicAnalysis';
 
 const TICK_MS = 250;
@@ -187,7 +187,7 @@ function tickForDeck(deckId: DeckId): void {
     const holdMs = choice.holdBars > 0 ? (60000 / bpm) * 4 * choice.holdBars : 0;
     s.nextWetAllowedMs = performance.now() + Math.max(3500, holdMs + 2000);
   }
-  s.moveLastFiredBar.set(choice.moveId, bar);
+  s.moveLastFiredBar.set(fireHistoryKey(choice), bar);
 
   if (disposer) {
     s.heldDisposers.add(disposer);

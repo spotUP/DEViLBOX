@@ -48,8 +48,19 @@ describe('tape stops brake into the next phrase downbeat', () => {
 
 describe('strips open at the phrase seam and release on a downbeat', () => {
   it('a mute under SPACE mid-phrase does not fire', () => {
-    const c = ctx({ only: ['channelMute'], intention: 'SPACE', bar: 41, barInPhrase: 9, barPos: 0.75 });
+    // The skank drop is not owed here (it fired 8 bars ago), so only ordinary mutes are in play.
+    const c = ctx({ only: ['channelMute'], intention: 'SPACE', bar: 41, barInPhrase: 9, barPos: 0.75,
+      moveLastFiredBar: new Map([['channelMute:skank', 33]]) });
     expect(chooseMove(c, () => 0)).toBeNull();
+  });
+
+  it('an owed skank drop is the one mute that fires under SPACE mid-phrase, on the next bar line', () => {
+    const c = ctx({ only: ['channelMute'], intention: 'SPACE', bar: 41, barInPhrase: 9, barPos: 0.75 });
+    const choice = chooseMove(c, () => 0);
+    expect(choice?.moveId).toBe('channelMute');
+    expect(ROLES[choice?.channelId ?? -1]).toBe('skank');
+    expect(choice?.startOnBar).toBe(true);
+    expect(choice?.holdBars).toBe(2);
   });
 
   it('a strip the phrase after another strip waits for the next seam', () => {
@@ -71,6 +82,14 @@ describe('strips open at the phrase seam and release on a downbeat', () => {
               expect(f.barPos + f.holdBars, where).toBeCloseTo(1, 9);
             }
             if (!STRIPS.has(f.moveId)) continue;
+            // The owed skank drop is the exception: it may open mid-phrase, but starts on a
+            // bar line and releases on a downbeat, outside the one-strip-per-phrase count.
+            if (f.moveId === 'channelMute' && ROLES[f.channelId ?? -1] === 'skank') {
+              expect(f.startOnBar || f.barPos === 0, where).toBe(true);
+              expect(onBarLine(f.holdBars), where).toBe(true);
+              expect(f.holdBars, where).toBeGreaterThanOrEqual(1);
+              continue;
+            }
             strips++;
             expect(f.barInPhrase, where).toBe(0);
             expect(onBarLine(f.barPos + f.holdBars), where).toBe(true);

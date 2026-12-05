@@ -20,6 +20,13 @@
  * on the decision that lets go. Strip slots shrank and the seed streams moved:
  * perry 15, madProfessor 11 (channelMute / versionDrop compete for one strip
  * per phrase). Floors follow; the signature share check is unchanged.
+ *
+ * SKANK-DROP (2026-12-05): the census now runs seeds 1-18, not 1-6. Distinct
+ * moves over six fixed seeds measured one seed ordering: any change to the
+ * random pick order (the seam DROP in 13913b63c6, the skank channelMute leaving
+ * the seam strip candidates) reshuffled which moves those six seeds happened to
+ * reach, and a persona lost a move with no real coverage loss. Eighteen seeds
+ * measure the persona. Floors are unchanged.
  */
 import { describe, it, expect } from 'vitest';
 import type { AutoDubPersonaId } from '@/stores/useDubStore';
@@ -31,7 +38,7 @@ const FLOORS: Record<AutoDubPersonaId, number> = {
 
 function census(personaId: AutoDubPersonaId): Map<string, number> {
   const counts = new Map<string, number>();
-  for (let seed = 1; seed <= 6; seed++) {
+  for (let seed = 1; seed <= 18; seed++) {
     for (const f of performFires(personaId, seed, 0.35, ROLES)) counts.set(f.moveId, (counts.get(f.moveId) ?? 0) + 1);
   }
   return counts;

@@ -581,6 +581,8 @@ describe('AutoDub chooseMove', () => {
       const ctx = skankCtx({
         roles: ['percussion', 'skank', 'empty', 'empty'], parts: partsOn([1]),
         intensity: 0.5, blacklist: new Set(),
+        // The skank drop fired last bar, so it is not owed (an owed drop skips the roll by design).
+        moveLastFiredBar: new Map([['channelMute:skank', 2]]),
       });
       // A roll of 0.99 fails any rollProb; with no pin nothing may fire.
       expect(chooseMove(ctx, () => 0.99)).toBeNull();

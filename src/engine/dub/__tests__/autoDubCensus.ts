@@ -3,7 +3,7 @@
  * the real chooser (chooseMove) and the real ride decision (chooseRide +
  * RideBook), the way the live tick runs them. Shared by the census tests.
  */
-import { chooseMove, getPhraseIntensityMult, type AutoDubTickCtx } from '../AutoDub';
+import { chooseMove, fireHistoryKey, getPhraseIntensityMult, type AutoDubTickCtx } from '../AutoDub';
 import { getPersona } from '../AutoDubPersonas';
 import { chooseRide, clampRide, MASTER_ALL_PARAM, masterAllSends } from '../chooseRide';
 import { RideBook } from '../rideRunner';
@@ -43,6 +43,10 @@ export interface Fire {
   /** Bar inside the planner's phrase, the tick's place in its bar (0..1), and
    *  the hold the chooser gave the move (bars, measured from the fire). */
   barInPhrase: number; barPos: number; holdBars: number; intention: string;
+  /** Channel a channel-targeted move aimed at. */
+  channelId?: number;
+  /** Starts on the next bar line (quantizeStart 'bar'), not at barPos. */
+  startOnBar?: boolean;
 }
 
 /** The real planner (simulator) feeding the real chooseMove; every fire, in order. */
@@ -94,12 +98,17 @@ export function performFires(personaId: AutoDubPersonaId, seed: number, intensit
     fires.push({
       bar: e.bar, moveId: choice.moveId, echoOut: (choice.params?.echoOut ?? 0) > 0,
       barInPhrase: e.barInPhrase, barPos: e.positionInBar, holdBars: choice.holdBars, intention: e.intention,
+      channelId: choice.channelId,
+      ...(choice.startOnBar ? { startOnBar: true } : {}),
     });
     if (choice.moveId === 'riddimSection') riddimUntilBar = e.bar + choice.holdBars;
-    moveLastFiredBar.set(choice.moveId, e.bar);
-    lastGlobalFireBar = e.bar;
-    rollArmed = false;
-    movesFiredThisBar += 1;
+    moveLastFiredBar.set(fireHistoryKey(choice), e.bar);
+    // An owed skank drop is outside the fire-rate budget (AutoDubChoice.owed).
+    if (!choice.owed) {
+      lastGlobalFireBar = e.bar;
+      rollArmed = false;
+      movesFiredThisBar += 1;
+    }
     if (choice.wet) wetFiredThisBar += 1;
   }
   return fires;

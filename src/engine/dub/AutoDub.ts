@@ -734,7 +734,7 @@ const RULES: Rule[] = [
     baseWeight: 0.30, wet: true },
   { moveId: 'channelMute', channelRole: 'skank',
     condition: (c) => c.isNewBar && c.bar % 8 === 4,
-    baseWeight: 0.22, holdBars: 1 },
+    baseWeight: 0.22, holdBars: 2 },
   { moveId: 'echoThrow', channelRole: 'skank',
     condition: (c) => hasTransientForRole(c, 'percussion') && c.barPos > 0.25,
     baseWeight: 0.18, wet: true },
@@ -1054,12 +1054,21 @@ export interface AutoDubChoice {
   wet: boolean;
   /** The rule's own gesture automation, when it has one. */
   automate?: Rule['automate'];
+  /** A skank drop: the fire history keeps it under SKANK_DROP_KEY (see fireHistoryKey). */
+  skankDrop?: boolean;
+  /** Decided mid-bar, it must start on the next bar line (quantizeStart 'bar');
+   *  holdBars then counts whole bars from that line. */
+  startOnBar?: boolean;
   /** Every eligible move with its roulette weight, highest first. Weights sum
    *  to the roll's total weight, so weight / total is the move's chance. */
   candidates?: readonly AutoDubCandidate[];
   /** A pinned-skank motif throw. It does not consume the global breathing gap
    *  (`lastGlobalFireBar`), or the standing motif would starve every other move. */
   motif?: boolean;
+  /** An owed skank drop fired on a tick that had nothing else to fire. It is
+   *  outside the fire-rate budget: it does not consume the breathing gap
+   *  (`lastGlobalFireBar`), so it never delays another move. */
+  owed?: boolean;
 }
 
 /** Intentions whose timing the planner owns outright; see chooseMove.
@@ -1084,9 +1093,17 @@ const TAPE_STOP_MOVES: ReadonlySet<string> = new Set(['tapeStop', 'transportTape
  * Holds run from the fire, so subtracting `barPos` lands the release on a bar
  * line instead of the same offset into a later bar.
  */
-function momentHoldBars(moveId: string, ruleHoldBars: number, ctx: AutoDubTickCtx): number | null {
+function momentHoldBars(rule: Rule, ctx: AutoDubTickCtx): number | null {
+  const moveId = rule.moveId;
+  const ruleHoldBars = rule.holdBars ?? 1;
   const phraseBars = ctx.phraseBars ?? 16;
   const barInPhrase = Math.floor(ctx.barInPhrase ?? ctx.bar % phraseBars);
+  // The skank drop is not a seam strip: the seam belongs to the signature
+  // drops, so as a strip it never sounded (census 2026-12-05: 0 of 4 seeds in
+  // 32 bars, every persona). It takes a bar inside the phrase instead, starts
+  // on a bar line (startOnBar) and holds whole bars, so its release lands on a
+  // downbeat.
+  if (isSkankDropRule(rule)) return skankDropWindow(ctx) ? Math.max(1, Math.round(ruleHoldBars)) : null;
   if (TAPE_STOP_MOVES.has(moveId)) {
     return barInPhrase === phraseBars - 1 ? 1 - ctx.barPos : null;
   }
@@ -1104,6 +1121,36 @@ function momentHoldBars(moveId: string, ruleHoldBars: number, ctx: AutoDubTickCt
     return Math.max(1, Math.round(bars)) - ctx.barPos;
   }
   return ruleHoldBars;
+}
+
+/** Fire-history key of the skank drop. Kept apart from 'channelMute' so the
+ *  bass mute's cooldown and the seam strips' once-per-phrase check do not see it. */
+export const SKANK_DROP_KEY = 'channelMute:skank';
+/** Bars after which a skank drop is owed and forced on the next eligible tick. */
+const SKANK_DROP_OWED_BARS = 32;
+
+const isSkankDropRule = (r: Rule): boolean => r.moveId === 'channelMute' && r.channelRole === 'skank';
+
+/** The key a fire is kept under in moveLastFiredBar. */
+export const fireHistoryKey = (choice: AutoDubChoice): string => (choice.skankDrop ? SKANK_DROP_KEY : choice.moveId);
+
+/** Bars of the phrase a skank drop may start in: clear of the seam strip's
+ *  bars at the top and of the last bars, so a start deferred to the next bar
+ *  line plus its hold ends before the phrase's last bar (the tape stop's).
+ *  One per phrase, never inside a riddim section (that already mutes it). */
+function skankDropWindow(ctx: AutoDubTickCtx): boolean {
+  const phraseBars = ctx.phraseBars ?? 16;
+  const barInPhrase = Math.floor(ctx.barInPhrase ?? ctx.bar % phraseBars);
+  if (barInPhrase < 4 || barInPhrase > phraseBars - 4 || ctx.inRiddimSection) return false;
+  const last = ctx.moveLastFiredBar.get(SKANK_DROP_KEY);
+  return last === undefined || ctx.bar - last >= phraseBars;
+}
+
+/** A skank drop is owed: none yet, or none for SKANK_DROP_OWED_BARS. */
+function skankDropOwed(ctx: AutoDubTickCtx): boolean {
+  if (!ctx.roles.includes('skank') || !skankDropWindow(ctx)) return false;
+  const last = ctx.moveLastFiredBar.get(SKANK_DROP_KEY);
+  return last === undefined || ctx.bar - last >= SKANK_DROP_OWED_BARS;
 }
 
 export interface AutoDubCandidate { moveId: string; weight: number }
@@ -1179,10 +1226,17 @@ export function chooseMove(ctx: AutoDubTickCtx, rng: () => number): AutoDubChoic
   // persona's breathing gap) threw away almost every drop the planner chose,
   // so the mix was never stripped to bass and drums.
   const plannerDrop = ctx.intention === 'DROP';
+  // A skank drop is owed (never on a pinned skank: that is the performer's motif).
+  // It only takes a tick that would otherwise fire nothing (a failed breathing
+  // gap or roll narrows the pick to it, like the motif), so it never steals a
+  // tick from another move.
+  const skankOwed = !skankMotif && skankDropOwed(ctx);
+  let owedGate: { gate: string; detail: Record<string, number> } | null = null;
   if (!plannerDrop && ctx.bar - ctx.lastGlobalFireBar < minBetween) {
     const detail = { bar: ctx.bar, lastGlobalFireBar: ctx.lastGlobalFireBar, minBetween };
-    if (!skankMotif) return reject('minBarsBetweenFires', detail);
-    motifGate = { gate: 'minBarsBetweenFires', detail };
+    if (skankMotif) motifGate = { gate: 'minBarsBetweenFires', detail };
+    else if (skankOwed) owedGate = { gate: 'minBarsBetweenFires', detail };
+    else return reject('minBarsBetweenFires', detail);
   }
 
   // Phrase-arc multiplier modulates the roll gate so AutoDub naturally builds
@@ -1196,15 +1250,16 @@ export function chooseMove(ctx: AutoDubTickCtx, rng: () => number): AutoDubChoic
     : level < QUIET_FROM ? QUIET_FROM * 0.3 * (level / QUIET_FROM) ** 2
     : level * 0.3;
   const rollProb = intensityRoll * rollDensityMult * ctx.phraseIntensityMult;
-  if (!ctx.rollArmed && !motifGate && !plannerDrop) {
+  if (!ctx.rollArmed && !motifGate && !owedGate && !plannerDrop) {
     const roll = rng();
     if (roll > rollProb) {
       const detail = {
         roll: +roll.toFixed(3), rollProb: +rollProb.toFixed(3),
         phraseIntensityMult: +ctx.phraseIntensityMult.toFixed(3), rollDensityMult: +rollDensityMult.toFixed(3),
       };
-      if (!skankMotif) return reject('roll', detail);
-      motifGate = { gate: 'roll', detail };
+      if (skankMotif) motifGate = { gate: 'roll', detail };
+      else if (skankOwed) owedGate = { gate: 'roll', detail };
+      else return reject('roll', detail);
     }
   }
 
@@ -1214,6 +1269,8 @@ export function chooseMove(ctx: AutoDubTickCtx, rng: () => number): AutoDubChoic
   const variance = ctx.persona.variance ?? 0;
   const hasRoles = ctx.roles.length > 0;
   const eligible: Array<{ rule: Rule; weight: number; matchingChannels: readonly number[] }> = [];
+  // The owed skank drop: it fires only if nothing else is eligible this tick.
+  let owedFallback: (typeof eligible)[number] | undefined;
   const skipped: Record<string, number> = {};
   const skip = (gate: string): void => { skipped[gate] = (skipped[gate] ?? 0) + 1; };
 
@@ -1226,8 +1283,15 @@ export function chooseMove(ctx: AutoDubTickCtx, rng: () => number): AutoDubChoic
     // behaviour is the pre-Gate-E one.
     const isMotif = skankMotif && rule.moveId === 'skankEchoThrow';
     if (motifGate && !isMotif) { skip(motifGate.gate); continue; }
+    const owedSkankDrop = skankOwed && isSkankDropRule(rule);
+    if (owedGate && !owedSkankDrop) { skip(owedGate.gate); continue; }
+    // The skank drop fires only when owed, so it never perturbs the rng or roulette of other moves.
+    if (isSkankDropRule(rule) && !owedSkankDrop) { skip('phraseMoment'); continue; }
     // The performer's pinned skank outranks the planner's intention.
-    if (ctx.intention && !isMotif && !ruleServes(rule, ctx.intention)) { skip('intention'); continue; }
+    // An owed skank drop is owed whatever the tick's intention (its rule serves
+    // only SPACE/DROP/ANSWER, which seldom fall inside the phrase).
+    const servesIntention = !ctx.intention || isMotif || ruleServes(rule, ctx.intention);
+    if (!servesIntention && !owedSkankDrop) { skip('intention'); continue; }
     // Gate G: energy accounting replaces the wet flag's blunt one-per-bar
     // rationing. A cheap move may still layer over a cheap one; a wash on top
     // of a wash is refused on the axis that refused it.
@@ -1247,9 +1311,11 @@ export function chooseMove(ctx: AutoDubTickCtx, rng: () => number): AutoDubChoic
     if (rule.wet && performance.now() < ctx.nextWetAllowedMs) { skip('wetBlock'); continue; }
     // Strips and tape stops are phrase events: whichever path times them
     // (planner, bar clock, surprise), they keep the phrase's bar lines.
-    if (momentHoldBars(rule.moveId, rule.holdBars ?? 1, ctx) === null) { skip('phraseMoment'); continue; }
+    if (momentHoldBars(rule, ctx) === null) { skip('phraseMoment'); continue; }
 
-    const surprise = ctx.surpriseAllowed ?? (variance > 0 && rng() < variance * 0.1);
+    // An owed-only tick draws nothing from the rng: the drop must not reshuffle
+    // the moves that follow it.
+    const surprise = !owedSkankDrop && (ctx.surpriseAllowed ?? (variance > 0 && rng() < variance * 0.1));
     // The planner already chose WHEN to drop or build (phrase seam, last
     // third of the phrase). The rules' fixed bar clocks (bar % 16 === 4,
     // bar % 8 === 7 ...) predate the planner and almost never agree with its
@@ -1266,7 +1332,7 @@ export function chooseMove(ctx: AutoDubTickCtx, rng: () => number): AutoDubChoic
       && ruleServes(rule, ctx.intention)
       && (rule.guard?.(ctx) ?? true);
     const condOk = plannerTimed || rule.condition(ctx) || surprise;
-    if (!condOk) { skip('condition'); continue; }
+    if (!condOk && !owedSkankDrop) { skip('condition'); continue; }
 
     // Resolve channel candidates for role-targeted rules:
     //   - with role data: filter to channels whose role matches the rule
@@ -1421,22 +1487,34 @@ export function chooseMove(ctx: AutoDubTickCtx, rng: () => number): AutoDubChoic
       * densityMult * repetitionMult;
     if (weight <= 0) { skip('weightZero'); continue; }
 
-    eligible.push({ rule, weight, matchingChannels });
+    // The owed drop is always the fallback, never a roulette candidate: in the
+    // roulette it took ticks from the strips and filters (census 2026-12-05,
+    // madProfessor 11 -> 8 distinct moves).
+    if (owedSkankDrop) owedFallback = { rule, weight, matchingChannels };
+    else eligible.push({ rule, weight, matchingChannels });
   }
 
   if (eligible.length === 0) {
     // Motif-only tick with no skank throw due: the original gate stands, and
     // must not arm the roll the way a genuine noEligibleRule does.
     if (motifGate) return reject(motifGate.gate, motifGate.detail);
-    return reject('noEligibleRule', {
-      ...skipped,
-      bar: ctx.bar, barPos: +ctx.barPos.toFixed(3), isNewBar: ctx.isNewBar ? 1 : 0,
-      intention: ctx.intention ?? 'none',
-    });
+    // The tick is still the rejection it would have been (the caller arms its
+    // roll the same way); the owed skank drop only fills it.
+    if (owedGate) reject(owedGate.gate, owedGate.detail);
+    else {
+      reject('noEligibleRule', {
+        ...skipped,
+        bar: ctx.bar, barPos: +ctx.barPos.toFixed(3), isNewBar: ctx.isNewBar ? 1 : 0,
+        intention: ctx.intention ?? 'none',
+      });
+    }
+    if (!owedFallback) return null;
+    eligible.push(owedFallback);
   }
+  const owedOnly = eligible[0] === owedFallback;
 
   const totalWeight = eligible.reduce((s, e) => s + e.weight, 0);
-  let pick = rng() * totalWeight;
+  let pick = owedOnly ? 0 : rng() * totalWeight;
   let picked = eligible[0];
   for (const e of eligible) {
     if (pick < e.weight) { picked = e; break; }
@@ -1492,7 +1570,7 @@ export function chooseMove(ctx: AutoDubTickCtx, rng: () => number): AutoDubChoic
         return isGenericChannelName(name) ? 1 : 1.5;
       });
       const total = weights.reduce((s, w) => s + w, 0);
-      let roll = rng() * total;
+      let roll = owedOnly ? 0 : rng() * total;
       channelId = picked.matchingChannels[0]; // safe default: first match
       for (let i = 0; i < picked.matchingChannels.length; i++) {
         if (roll < weights[i]) { channelId = picked.matchingChannels[i]; break; }
@@ -1510,7 +1588,9 @@ export function chooseMove(ctx: AutoDubTickCtx, rng: () => number): AutoDubChoic
     channelId,
     ...(ctx.parts && role && role !== 'any' ? { part: role } : {}),
     params,
-    holdBars: momentHoldBars(picked.rule.moveId, picked.rule.holdBars ?? 1, ctx) ?? picked.rule.holdBars ?? 1,
+    holdBars: momentHoldBars(picked.rule, ctx) ?? picked.rule.holdBars ?? 1,
+    ...(isSkankDropRule(picked.rule) ? { skankDrop: true, ...(ctx.barPos > 0 ? { startOnBar: true } : {}) } : {}),
+    ...(picked === owedFallback ? { owed: true } : {}),
     wet: picked.rule.wet === true,
     ...(picked.rule.automate ? { automate: picked.rule.automate } : {}),
     ...(skankMotif && picked.rule.moveId === 'skankEchoThrow' ? { motif: true } : {}),
@@ -1571,11 +1651,14 @@ export function runPersonaTake(
         onReject: gate => { if (gate === 'noEligibleRule') rollArmed = true; },
       }, rng);
       if (!choice) continue;
-      rollArmed = false;
-      movesFiredThisBar++;
+      moveLastFiredBar.set(fireHistoryKey(choice), bar);
+      // An owed skank drop is outside the fire-rate budget (AutoDubChoice.owed).
+      if (!choice.owed) {
+        rollArmed = false;
+        movesFiredThisBar++;
+        lastGlobalFireBar = bar;
+      }
       if (choice.wet) wetFiredThisBar++;
-      moveLastFiredBar.set(choice.moveId, bar);
-      lastGlobalFireBar = bar;
       const total = (choice.candidates ?? []).reduce((s, c) => s + c.weight, 0);
       const mine = choice.candidates?.find(c => c.moveId === choice.moveId)?.weight ?? 0;
       entries.push({
@@ -2415,7 +2498,8 @@ function tickImpl(): void {
     source: 'live',
     // Decided ahead of the bar line: land on it. GestureEngine passes
     // preQuantized to DubRouter, so throwQuantize does not snap it again.
-    ...(barLeadMs > 0 ? { quantizeStart: 'bar' as const } : {}),
+    // A skank drop decided mid-bar waits for the next bar line the same way.
+    ...(barLeadMs > 0 || choice.startOnBar ? { quantizeStart: 'bar' as const } : {}),
     // The performer declares itself. Without this the router labels the fire
     // as the user's, the memory believes it, and the performer answers its own
     // last move for ever.
@@ -2466,7 +2550,8 @@ function tickImpl(): void {
   // `gestureCount() > 0` would call a one-shot a hold whenever anything else
   // happened to be running.
   const isHeld = activeGestures().some(g => g.id === gestureId);
-  _movesFiredThisBar += 1;
+  // An owed skank drop is outside the fire-rate budget (AutoDubChoice.owed).
+  if (!choice.owed) _movesFiredThisBar += 1;
   if (choice.wet) {
     _wetFiredThisBar += 1;
     // Block the next wet fire until this hold expires + decay time.
@@ -2475,9 +2560,9 @@ function tickImpl(): void {
     const blockMs = Math.max(WET_ONESHOT_BLOCK_MS, holdMs + WET_DECAY_EXTRA_MS);
     _nextWetAllowedMs = performance.now() + blockMs;
   }
-  _moveLastFiredBar.set(choice.moveId, bar);
-  if (!choice.motif) _lastGlobalFireBar = bar;
-  _rollArmed = false;
+  _moveLastFiredBar.set(fireHistoryKey(choice), bar);
+  if (!choice.motif && !choice.owed) _lastGlobalFireBar = bar;
+  if (!choice.owed) _rollArmed = false;
 
   const chStr = chStrForLog;
   const holdMs = holdMsForGesture;
