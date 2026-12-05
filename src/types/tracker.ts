@@ -224,8 +224,6 @@ export interface Pattern {
   channels: ChannelData[];
   bpm?: number; // Optional override
   importMetadata?: ImportMetadata; // MOD/XM import metadata
-  /** The song's starting speed (ticks per row) and BPM, on pattern 0 only: applySong stamps it for the song analysis of any format. */
-  songTiming?: { speed: number; bpm: number };
   /**
    * Per-pattern dub automation lane. Phase 1 of the Tracker Dub Studio.
    * Undefined = pattern has never been dubbed — loads + plays identically to

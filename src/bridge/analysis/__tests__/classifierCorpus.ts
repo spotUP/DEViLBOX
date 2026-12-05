@@ -74,7 +74,12 @@ export const REPO_ROOT = resolve(__dirname, '../../../..');
 export async function loadCorpusSong(path: string) {
   const { parseModuleToSong } = await import('@/lib/import/parseModuleToSong');
   const bytes = readFileSync(resolve(REPO_ROOT, path));
-  return parseModuleToSong(new File([bytes], path.split('/').pop()!));
+  const song = await parseModuleToSong(new File([bytes], path.split('/').pop()!));
+  // As applySong: the transport holds the song's start speed and BPM, which the analysis reads.
+  const { useTransportStore } = await import('@stores/useTransportStore');
+  // Optional: some dub tests mock the store with getState only.
+  useTransportStore.setState?.({ speed: song.initialSpeed, bpm: song.initialBPM });
+  return song;
 }
 
 /** The classifier's role, in the labelling vocabulary. */

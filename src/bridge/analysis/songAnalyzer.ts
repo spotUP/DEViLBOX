@@ -41,6 +41,7 @@ import { rowsPerBeat } from '@/lib/dub/musicalClock';
 import { effectsOf } from '@/lib/tracker/timeToPosition';
 import { timeOrderPositions } from '@/lib/tracker/orderWalk';
 import type { TrackerFormat } from '@/engine/TrackerReplayer';
+import { useTransportStore } from '@stores/useTransportStore';
 
 // ─── Vocabulary ─────────────────────────────────────────────────────────────
 
@@ -179,13 +180,16 @@ interface Walk {
 /** The rows of one walked position that play: [start, end). */
 interface RowSpan { start: number; end: number }
 
-/** The song's start speed and tempo: `songTiming` on pattern 0 (stamped by applySong for every format), MOD/XM import metadata otherwise. */
-function startTiming(patterns: Pattern[]): { speed: number; bpm: number } {
-  const first = patterns[0];
-  return {
-    speed: first?.songTiming?.speed || first?.importMetadata?.modData?.initialSpeed || 6,
-    bpm: first?.songTiming?.bpm || first?.importMetadata?.modData?.initialBPM || 125,
-  };
+/**
+ * The song's start speed and tempo: the transport's, the one value the owner edits and the
+ * current song (liveTrackerSong) starts from; applySong sets it on load. While playing, the
+ * transport follows Fxx, so the value read last while stopped stands.
+ */
+let _startTiming: { speed: number; bpm: number } | null = null;
+function startTiming(): { speed: number; bpm: number } {
+  const t = useTransportStore.getState();
+  if (!t.isPlaying || !_startTiming) _startTiming = { speed: t.speed || 6, bpm: t.bpm || 125 };
+  return _startTiming;
 }
 
 /**
@@ -202,7 +206,7 @@ function startTiming(patterns: Pattern[]): { speed: number; bpm: number } {
  * followed in play order: under 32 a speed, from 32 a tempo.
  */
 function rowsPerBeatOf(patterns: Pattern[], walked: { pattern: number }[], spans: RowSpan[]): number[] {
-  let { speed, bpm } = startTiming(patterns);
+  let { speed, bpm } = startTiming();
   return walked.map(({ pattern }, position) => {
     const channels = patterns[pattern].channels ?? [];
     const { start, end } = spans[position];
@@ -237,7 +241,7 @@ function walkSong(patterns: Pattern[], order: number[], offsets: ReadonlyMap<num
   // the same order index) and ends at F00 or the song loop.
   const valid = order.some((p) => p >= 0 && p < patterns.length);
   const songPositions = valid ? order : patterns.map((_, i) => i);
-  const { speed, bpm } = startTiming(patterns);
+  const { speed, bpm } = startTiming();
   const { positions } = timeOrderPositions({
     format: (patterns[0]?.importMetadata?.sourceFormat ?? 'MOD') as TrackerFormat,
     patterns, songPositions, songLength: songPositions.length, initialSpeed: speed, initialBPM: bpm,
@@ -830,7 +834,8 @@ export function analyzeSong(
   instruments: ReadonlyMap<number, InstrumentConfig>,
   labels?: ReadonlyMap<number, OwnerLabel>,
 ): SongAnalysis {
-  const cacheKey = `${order.join(',')}|${labels ? [...labels.entries()].map(([id, l]) => `${id}:${l.role}:${l.drumPart ?? ''}`).join(',') : ''}`;
+  const { speed, bpm } = startTiming();
+  const cacheKey = `${speed}:${bpm}|${order.join(',')}|${labels ? [...labels.entries()].map(([id, l]) => `${id}:${l.role}:${l.drumPart ?? ''}`).join(',') : ''}`;
   const cached = _cache.get(patterns);
   if (cached && cached.key === cacheKey) return cached.value;
   const channelCount = patterns[0]?.channels?.length ?? 0;

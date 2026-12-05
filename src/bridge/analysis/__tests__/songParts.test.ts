@@ -178,17 +178,20 @@ describe('song parts', () => {
     expect(endAtBreak).toBeGreaterThan(0);
   });
 
-  // The song's starting speed and BPM (stamped by applySong for every format) set the beat grid.
+  let nightmare: Awaited<ReturnType<typeof loadCorpusSong>> | undefined;
+  // The song's starting speed and BPM (the transport's, which the owner edits) set the beat grid.
+  // One patterns array for every case: an edit must refresh the cached analysis.
   it.each([
-    ['as loaded', undefined, 4],
+    ['as loaded', { speed: 6, bpm: 125 }, 4],
     ['speed 3', { speed: 3, bpm: 125 }, 8],
     ['speed 6 at 250 BPM', { speed: 6, bpm: 250 }, 8],
     ['speed 12 at 250 BPM', { speed: 12, bpm: 250 }, 4],
-  ] as const)('nightmare on acid, %s: %j gives %i rows per beat', async (_label, songTiming, rowsPerBeat) => {
+  ] as const)('nightmare on acid, %s: %j gives %i rows per beat', async (_label, timing, rowsPerBeat) => {
     const { analyzeSong } = await import('../songAnalyzer');
-    const song = await loadCorpusSong(CORPUS.find((p) => p.includes('nightmare on acid'))!);
-    const patterns = song.patterns.map((p, i) => (i === 0 && songTiming ? { ...p, songTiming: { ...songTiming } } : p));
-    const analysis = analyzeSong(patterns, song.songPositions ?? [], new Map(song.instruments.map((i) => [i.id, i])));
+    const { useTransportStore } = await import('@stores/useTransportStore');
+    nightmare ??= await loadCorpusSong(CORPUS.find((p) => p.includes('nightmare on acid'))!);
+    useTransportStore.setState({ speed: timing.speed, bpm: timing.bpm });
+    const analysis = analyzeSong(nightmare.patterns, nightmare.songPositions ?? [], new Map(nightmare.instruments.map((i) => [i.id, i])));
     expect(new Set(analysis.onsets.map((o) => o.rowsPerBeat))).toEqual(new Set([rowsPerBeat]));
   });
   it('airwolf: the song plays the order the replayer plays (B01 at position 9 loops)', async () => {
