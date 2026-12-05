@@ -111,7 +111,7 @@ export async function parseModuleToSong(file: File, requestedSubsong?: number, p
   if (routed) {
     // Keyboard preview plays the Sampler's PCM; fill it where the parser left the samples to libopenmpt.
     const { attachOpenMPTSamples, adoptOpenMPTModule } = await import('./wasm/OpenMPTConverter');
-    await attachOpenMPTSamples(routed);
+    await attachOpenMPTSamples(routed, !!uadeEngine);
     // After attach: it resets the bridge when it loads the module. Only the tracker song adopts:
     // a DJ deck parse (the only caller passing uadeEngine) must not take over the shared soundlib.
     if (!uadeEngine) await adoptOpenMPTModule(routed);

@@ -304,10 +304,17 @@ export async function adoptOpenMPTModule(song: TrackerSong): Promise<void> {
  * the same number. Only when no instrument carries PCM: there the parser read
  * none, and instrument number = sample number (sample-based formats).
  */
-export async function attachOpenMPTSamples(song: TrackerSong): Promise<void> {
+export async function attachOpenMPTSamples(song: TrackerSong, foreign = false): Promise<void> {
   const hasPcm = (i: InstrumentConfig) => (i.sample?.audioBuffer?.byteLength ?? 0) > 0 || !!i.sample?.url;
   const samplers = song.instruments.filter(i => i.synthType === 'Sampler');
   if (!song.libopenmptFileData || samplers.length === 0 || samplers.some(hasPcm)) return;
+  if (foreign) return isolated(() => attachSamples(song, samplers));
+  return attachSamples(song, samplers);
+}
+
+/** attachOpenMPTSamples after its checks: loads the module and reads the samples. */
+async function attachSamples(song: TrackerSong, samplers: InstrumentConfig[]): Promise<void> {
+  if (!song.libopenmptFileData) return;
   // The song already plays from libopenmptFileData; a soundlib that will not load costs the preview PCM, never the import.
   try {
     if (!(await osl.loadModule(song.libopenmptFileData.slice(0)))) return;
@@ -323,10 +330,29 @@ export async function attachOpenMPTSamples(song: TrackerSong): Promise<void> {
   }
 }
 
+/**
+ * A load of another song's module (a DJ deck parse) runs isolated: the tracker
+ * song's module and edit-bridge state are saved and put back around it. Only
+ * this soundlib section holds the bridge queue, never the rest of a deck parse
+ * (a slow UADE scan), so tracker edits are not held up by it.
+ */
+async function isolated<T>(run: () => Promise<T>): Promise<T> {
+  const { isolateForeignLoad } = await import('@engine/libopenmpt/OpenMPTEditBridge');
+  return isolateForeignLoad(run);
+}
+
+/** `foreign`: the song is not the tracker's (a DJ deck parse); see isolated. */
 export async function parseWithOpenMPT(
   buffer: ArrayBuffer,
   filename: string,
+  foreign = false,
 ): Promise<TrackerSong> {
+  if (foreign) return isolated(() => parseLoaded(buffer, filename));
+  return parseLoaded(buffer, filename);
+}
+
+/** parseWithOpenMPT's body: loads the module into the soundlib and converts it. */
+async function parseLoaded(buffer: ArrayBuffer, filename: string): Promise<TrackerSong> {
   const loaded = await osl.loadModule(buffer);
   if (!loaded) {
     throw new Error(`OpenMPT: Failed to load ${filename}`);

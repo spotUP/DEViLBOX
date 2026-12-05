@@ -23,6 +23,8 @@ export async function tryPCTrackerParse(
   _prefs: FormatEnginePreferences,
   _subsong: number,
   _preScannedMeta?: UADEMetadata,
+  /** A DJ deck parse: the soundlib load runs isolated (parseWithOpenMPT). */
+  foreign = false,
 ): Promise<TrackerSong | null> {
 
   // ── MOD and XM: the native parsers, the one converter each ───────────────
@@ -57,7 +59,7 @@ export async function tryPCTrackerParse(
   if (OPENMPT_EXTENSIONS.test(filename)) {
     try {
       const { parseWithOpenMPT } = await import('@lib/import/wasm/OpenMPTConverter');
-      return await parseWithOpenMPT(buffer, originalFileName);
+      return await parseWithOpenMPT(buffer, originalFileName, foreign);
     } catch (err) {
       console.warn(`[OpenMPT WASM] Parse failed for ${filename}, falling back to TS parser:`, err);
     }

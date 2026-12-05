@@ -12,12 +12,22 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const osl = vi.hoisted(() => ({
   saved: new ArrayBuffer(4),
   loaded: [] as ArrayBuffer[],
+  canBuild: false,
 }));
 
 vi.mock('@lib/import/wasm/OpenMPTSoundlib', () => ({
   preloadSoundlib: async () => undefined,
   destroyModule: async () => undefined,
-  createNewModule: async () => false,
+  createNewModule: async () => osl.canBuild,
+  setSamplePreAmp: async () => true,
+  setInitialSpeed: async () => true,
+  setInitialTempo: async () => true,
+  getNumChannels: async () => 4,
+  getNumOrders: async () => 1,
+  getNumPatterns: async () => 1,
+  getOrderPattern: async () => 0,
+  getPatternNumRows: async () => 64,
+  getModuleInfo: async () => ({ numInstruments: 0, numSamples: 0 }),
   loadModule: vi.fn(async (b: ArrayBuffer) => { osl.loaded.push(b); return true; }),
   saveModule: vi.fn(async () => osl.saved),
   getSampleInfo: async () => ({ length: 0 }),
@@ -62,8 +72,13 @@ describe('a DJ deck loading a song leaves the tracker song\'s edit bridge alone'
   beforeEach(async () => {
     bridge.reset();
     osl.loaded.length = 0;
+    osl.canBuild = false;
     tracker = song('XM');
     await adoptOpenMPTModule(tracker);
+    // The adopt queues a module scan that imports the soundlib. Vitest gives a
+    // second import() of a factory mock from the same module the REAL module
+    // while the first is still resolving (shared callstack), so let it finish.
+    await bridge.moduleScanned();
     bridge.markDirty();
     expect(bridge.isActive()).toBe(true);
   });
@@ -92,5 +107,23 @@ describe('a DJ deck loading a song leaves the tracker song\'s edit bridge alone'
     new TrackerReplayer().loadSong(song('S3M'));
     await settle();
     expect(bridge.isActive()).toBe(false);
+  });
+
+  it('a deck play that builds its module (no module data) gives the tracker its module and bridge back', async () => {
+    osl.canBuild = true;
+    const before = bridgeState();
+    const deckSong = { numChannels: 4, patterns: [{ id: 'deck-p0', length: 64, channels: [] }], songPositions: [0], initialSpeed: 6, initialBPM: 125 };
+    const built = await bridge.createModuleForSong(deckSong, () => false, true);
+    expect(built).toBeInstanceOf(ArrayBuffer);
+    expect(bridgeState()).toEqual(before);
+    expect(bridge.ownsSongData(tracker.libopenmptFileData)).toBe(true);
+    expect(bridge.ownsSongData(built)).toBe(false);
+    // The soundlib holds the tracker module again: the bytes saved before the build.
+    expect(osl.loaded.at(-1)).toBe(osl.saved);
+
+    // Control: the tracker's own build takes the bridge for the built module.
+    await bridge.moduleScanned(); // the build queued a scan too (see beforeEach)
+    await bridge.createModuleForSong(deckSong, () => false);
+    expect(bridge.ownsSongData(tracker.libopenmptFileData)).toBe(false);
   });
 });

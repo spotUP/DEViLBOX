@@ -2926,7 +2926,8 @@ export class TrackerReplayer {
       try {
         const bridge = await import('@engine/libopenmpt/OpenMPTEditBridge');
         if (gen !== this._playGeneration) return;
-        const data = await bridge.createModuleForSong(this.song, () => gen !== this._playGeneration);
+        // A deck's build gives the tracker song its module and bridge back.
+        const data = await bridge.createModuleForSong(this.song, () => gen !== this._playGeneration, this.isDJDeck);
         if (data && gen === this._playGeneration) {
           this.song.libopenmptFileData = data;
         }

@@ -616,35 +616,62 @@ export interface ModuleSong extends SongStructure {
   initialBPM: number;
 }
 
+/**
+ * Build a module from the song in the shared soundlib and return its XM bytes.
+ * `foreign`: the song is not the tracker's (a DJ deck play). The build then
+ * runs in the same queued op as a save of the tracker module and its bridge
+ * state, and both are put back after, so the tracker song keeps its module and
+ * edits. It cannot go through isolateForeignLoad: that holds the queue this
+ * build waits on.
+ */
 export async function createModuleForSong(
   song: ModuleSong,
   cancelled: () => boolean,
+  foreign = false,
 ): Promise<ArrayBuffer | null> {
   const osl = await import('@lib/import/wasm/OpenMPTSoundlib');
+  if (!foreign) return enqueue(() => buildModule(osl, song, cancelled));
   return enqueue(async () => {
-    await osl.destroyModule();
-    const numPat = song.patterns.length || 1;
-    if (!(await osl.createNewModule(1 /* XM */, song.numChannels || 4, numPat))) return null;
-    markLoaded('xm');
-    await osl.setSamplePreAmp(builtSongSamplePreAmp());
-    // libopenmpt sequences the song from this module, so it starts at the
-    // song's tempo, not the XM default of 125 BPM / speed 6.
-    await osl.setInitialSpeed(song.initialSpeed);
-    await osl.setInitialTempo(Math.round(song.initialBPM));
-    // createNewModule makes 64-row patterns and order [0, 1, 2, ...]; the song's
-    // lengths (an 8-row song would play 56 rows of silence) and order list
-    // ([0, 1, 0, 2]) differ, so the module takes the song's shape first.
-    await shapeModule(osl, song, null);
-    for (let p = 0; p < song.patterns.length; p++) {
-      await writePatternCells(osl, p, song.patterns[p].channels, null);
+    const saved = _loaded ? await osl.saveModule(_format) : null;
+    const state = { _loaded, _dirty, _edited, _needsRebuild, _format, _owned, _slotIds, _samplerSlots, _samplerSeen };
+    try {
+      return await buildModule(osl, song, cancelled);
+    } finally {
+      ({ _loaded, _dirty, _edited, _needsRebuild, _format, _owned, _slotIds, _samplerSlots, _samplerSeen } = state);
+      // A module that cannot be restored is gone: the bridge must not claim it.
+      if (_loaded && !(saved && await osl.loadModule(saved).catch(() => false))) reset();
     }
-    _slotIds = patternIdsOf(song);
-    for (const inst of song.instruments ?? []) await writeSamplerInstrument(osl, inst);
-    if (cancelled()) return null;
-    const data = await osl.saveModule('xm');
-    if (data) _owned.add(data);
-    return data;
   });
+}
+
+/** The module build of createModuleForSong; runs inside enqueue. */
+async function buildModule(
+  osl: Soundlib,
+  song: ModuleSong,
+  cancelled: () => boolean,
+): Promise<ArrayBuffer | null> {
+  await osl.destroyModule();
+  const numPat = song.patterns.length || 1;
+  if (!(await osl.createNewModule(1 /* XM */, song.numChannels || 4, numPat))) return null;
+  markLoaded('xm');
+  await osl.setSamplePreAmp(builtSongSamplePreAmp());
+  // libopenmpt sequences the song from this module, so it starts at the
+  // song's tempo, not the XM default of 125 BPM / speed 6.
+  await osl.setInitialSpeed(song.initialSpeed);
+  await osl.setInitialTempo(Math.round(song.initialBPM));
+  // createNewModule makes 64-row patterns and order [0, 1, 2, ...]; the song's
+  // lengths (an 8-row song would play 56 rows of silence) and order list
+  // ([0, 1, 0, 2]) differ, so the module takes the song's shape first.
+  await shapeModule(osl, song, null);
+  for (let p = 0; p < song.patterns.length; p++) {
+    await writePatternCells(osl, p, song.patterns[p].channels, null);
+  }
+  _slotIds = patternIdsOf(song);
+  for (const inst of song.instruments ?? []) await writeSamplerInstrument(osl, inst);
+  if (cancelled()) return null;
+  const data = await osl.saveModule('xm');
+  if (data) _owned.add(data);
+  return data;
 }
 
 /** The smallest song createModuleForSong builds: one empty 64-row pattern. */

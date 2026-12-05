@@ -120,6 +120,8 @@ export async function tryRouteFormat(
   requestedSubsong?: number,
 ): Promise<TrackerSong | null> {
   const ctx: FallbackContext = { buffer, originalFileName, prefs, subsong, preScannedMeta, companionFiles, uadeEngine };
+  // A DJ deck parse (the only caller passing uadeEngine) loads its module into the shared soundlib isolated.
+  const foreign = !!uadeEngine;
 
   // ── StarTrekker AM on a plain .mod (companion <name>.mod.nt) ─────────────
   // The AM instruments live in the .nt; the TS MOD engine plays it silent.
@@ -196,7 +198,7 @@ export async function tryRouteFormat(
       // Unknown .dmf variant → try OpenMPT WASM first, then Furnace WASM
       try {
         const { parseWithOpenMPT } = await import('@lib/import/wasm/OpenMPTConverter');
-        return await parseWithOpenMPT(buffer, originalFileName);
+        return await parseWithOpenMPT(buffer, originalFileName, foreign);
       } catch {
         const { parseFurnaceFile } = await import('./FurnaceToSong');
         return parseFurnaceFile(buffer, originalFileName, subsong);
@@ -205,7 +207,7 @@ export async function tryRouteFormat(
     // X-Tracker DMF that wasn't handled above → try OpenMPT WASM
     try {
       const { parseWithOpenMPT } = await import('@lib/import/wasm/OpenMPTConverter');
-      return await parseWithOpenMPT(buffer, originalFileName);
+      return await parseWithOpenMPT(buffer, originalFileName, foreign);
     } catch {
       const { parseUADEFile: parseUADE_dmf } = await import('@lib/import/formats/UADEParser');
       return parseUADE_dmf(buffer, originalFileName, prefs.uade ?? 'enhanced', subsong, preScannedMeta);
@@ -265,7 +267,7 @@ export async function tryRouteFormat(
       } catch {
         // Not DBMX/DBM0 magic — fall through to OpenMPT (handles old text-header format)
         const { parseWithOpenMPT } = await import('@lib/import/wasm/OpenMPTConverter');
-        const song = await parseWithOpenMPT(buffer, originalFileName);
+        const song = await parseWithOpenMPT(buffer, originalFileName, foreign);
         song.libopenmptFileData = buffer.slice(0);
         return song;
       }
@@ -365,7 +367,7 @@ export async function tryRouteFormat(
     const { isSoundFXFormat, parseSoundFXFile } = await import('@lib/import/formats/SoundFXParser');
     if (isSoundFXFormat(buffer)) return parseSoundFXFile(buffer, originalFileName);
     const { parseWithOpenMPT } = await import('@lib/import/wasm/OpenMPTConverter');
-    const song = await parseWithOpenMPT(buffer, originalFileName);
+    const song = await parseWithOpenMPT(buffer, originalFileName, foreign);
     song.libopenmptFileData = buffer.slice(0);
     return song;
   }
@@ -791,7 +793,7 @@ export async function tryRouteFormat(
       console.warn(`[GraoumfTracker2Parser] Native parse failed for ${filename}, falling back to OpenMPT:`, err);
     }
     const { parseWithOpenMPT } = await import('@lib/import/wasm/OpenMPTConverter');
-    const song = await parseWithOpenMPT(buffer, originalFileName);
+    const song = await parseWithOpenMPT(buffer, originalFileName, foreign);
     song.libopenmptFileData = buffer.slice(0);
     return song;
   }
@@ -811,7 +813,7 @@ export async function tryRouteFormat(
   // OpenMPT handles notes and DSP events (DSPEcho + DSPDelay) via Zxx MIDI macros.
   if (matchesExt(filename, ['symmod'])) {
     const { parseWithOpenMPT } = await import('@lib/import/wasm/OpenMPTConverter');
-    const song = await parseWithOpenMPT(buffer, originalFileName);
+    const song = await parseWithOpenMPT(buffer, originalFileName, foreign);
     song.libopenmptFileData = buffer.slice(0);
     // Symphonie Pro stores full Amiga paths in instrument names (e.g. "HD3:Samples/Kick").
     // Strip everything up to the last '/' or ':' to keep only the sample filename.
@@ -852,7 +854,7 @@ export async function tryRouteFormat(
       }
     }
     const { parseWithOpenMPT } = await import('@lib/import/wasm/OpenMPTConverter');
-    return await parseWithOpenMPT(buffer, originalFileName);
+    return await parseWithOpenMPT(buffer, originalFileName, foreign);
   }
 
   // ── Synthesis ─────────────────────────────────────────────────────────────
@@ -925,7 +927,7 @@ export async function tryRouteFormat(
       }
     }
     const { parseWithOpenMPT } = await import('@lib/import/wasm/OpenMPTConverter');
-    const song = await parseWithOpenMPT(buffer, originalFileName);
+    const song = await parseWithOpenMPT(buffer, originalFileName, foreign);
     song.libopenmptFileData = buffer.slice(0);
     return song;
   }
@@ -986,7 +988,7 @@ export async function tryRouteFormat(
   // .ice files — OpenMPT
   if (matchesExt(filename, ['ice'])) {
     const { parseWithOpenMPT } = await import('@lib/import/wasm/OpenMPTConverter');
-    const song = await parseWithOpenMPT(buffer, originalFileName);
+    const song = await parseWithOpenMPT(buffer, originalFileName, foreign);
     song.libopenmptFileData = buffer.slice(0);
     return song;
   }
@@ -1028,7 +1030,7 @@ export async function tryRouteFormat(
     const native = parseGameMusicCreatorFile(new Uint8Array(buffer), originalFileName);
     if (native) return native;
     const { parseWithOpenMPT } = await import('@lib/import/wasm/OpenMPTConverter');
-    const song = await parseWithOpenMPT(buffer, originalFileName);
+    const song = await parseWithOpenMPT(buffer, originalFileName, foreign);
     song.libopenmptFileData = buffer.slice(0);
     return song;
   }
@@ -1042,7 +1044,7 @@ export async function tryRouteFormat(
     const native = parseFaceTheMusicFile(new Uint8Array(buffer), originalFileName);
     if (native) return native;
     const { parseWithOpenMPT } = await import('@lib/import/wasm/OpenMPTConverter');
-    const song = await parseWithOpenMPT(buffer, originalFileName);
+    const song = await parseWithOpenMPT(buffer, originalFileName, foreign);
     song.libopenmptFileData = buffer.slice(0);
     return song;
   }
@@ -1524,7 +1526,7 @@ export async function tryRouteFormat(
   //   "AMShdr\x1A" → AMS 2.x (Velvet Studio 2.00–2.02)
   if (matchesExt(filename, ['ams'])) {
     const { parseWithOpenMPT } = await import('@lib/import/wasm/OpenMPTConverter');
-    const song = await parseWithOpenMPT(buffer, originalFileName);
+    const song = await parseWithOpenMPT(buffer, originalFileName, foreign);
     song.libopenmptFileData = buffer.slice(0);
     return song;
   }
@@ -1713,8 +1715,11 @@ export async function tryRouteFormat(
   if (matchesExt(filename, ['mc', 'mcr', 'mco'])) {
     const { isMarkCookseyFormat, parseMarkCookseyFile } = await import('@lib/import/formats/MarkCookseyParser');
     const mcCtx = { ...ctx, originalFileName: toUADEPrefixName(originalFileName, ['mc', 'mcr', 'mco']) };
+    const mcTunes = isMarkCookseyFormat(buffer, filename)
+      ? await chooseFileSubsong(fileSubsongFormatByKey('markCooksey')!, buffer, originalFileName, requestedSubsong)
+      : undefined;
     return withNativeThenUADE('markCooksey', mcCtx,
-      (buf: Uint8Array | ArrayBuffer, name: string) => { if (isMarkCookseyFormat(buf as ArrayBuffer, name)) return parseMarkCookseyFile(buf as ArrayBuffer, name); return null; },
+      (buf: Uint8Array | ArrayBuffer, name: string) => { if (isMarkCookseyFormat(buf as ArrayBuffer, name)) return parseMarkCookseyFile(buf as ArrayBuffer, name, mcTunes); return null; },
       'MarkCookseyParser', { injectUADE: true });
   }
 
@@ -3029,7 +3034,7 @@ export async function tryRouteFormat(
     if (uadeResult) return uadeResult; }
 
   // ── PC tracker formats (S3M, IT, XM, MOD) — native then libopenmpt ──────
-  { const pcResult = await tryPCTrackerParse(buffer, filename, originalFileName, prefs, subsong, preScannedMeta);
+  { const pcResult = await tryPCTrackerParse(buffer, filename, originalFileName, prefs, subsong, preScannedMeta, foreign);
     if (pcResult) return pcResult; }
 
   // No format matched — caller handles libopenmpt fallback + UADE last resort
