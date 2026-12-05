@@ -528,6 +528,58 @@ describe('AutoDub chooseMove', () => {
       const lanes = throwLanes({ roles: ['percussion', 'skank', 'bass', 'percussion'], parts: partsOn([2]), intentionChannel: 0 });
       expect([...lanes]).toEqual([2]);
     });
+
+    // rumors riddim.mod, 2026-12-05: the owner cleared every lane but channel
+    // 1 and set it to skank in the dub bus override. The classifier still
+    // called channel 1 harmony and channel 0 drums. Auto Dub threw echoes at
+    // channel 0 and the skank throw never fired: a ~6 % roll and a 2-bar gap
+    // starved its one phrase-bar tick per four bars.
+    it('a pinned skank lane throws within a few bars, never at an emptied lane', () => {
+      const skankRows: Record<number, number> = {};
+      for (let r = 4; r < 64; r += 8) skankRows[r] = 49;
+      const pattern = makePattern([
+        makeChannel('drums', 64, {}), makeChannel('skank', 64, skankRows),
+        makeChannel('', 64, {}), makeChannel('', 64, {}),
+      ]);
+      const parts: AutoDubTickCtx['parts'] = {
+        channels: want => (want === 'skank' ? [1] : []),
+        hasNote: (want, ch) => want === 'skank' && ch === 1,
+        inSong: want => want === 'skank',
+        pinned: ch => ch === 1,
+      };
+      const rng = seededRng(4242);
+      const picks: Array<{ bar: number; moveId: string; channelId?: number }> = [];
+      let lastGlobalFireBar = -99;
+      for (let bar = 1; bar <= 8; bar++) {
+        for (let t = 0; t < 8; t++) {
+          const c = chooseMove(baseCtx({
+            bar, barPos: t / 8, isNewBar: t === 0, intensity: 0.5,
+            persona: getPersona('madProfessor'), channelCount: 4,
+            // Mixer override already merged: channel 1 skank, channel 0 stale.
+            roles: ['percussion', 'skank', 'empty', 'empty'],
+            parts, currentPattern: pattern, currentRow: t * 8,
+            lastGlobalFireBar, intention: 'SPACE',
+          }), rng);
+          if (!c) continue;
+          picks.push({ bar, moveId: c.moveId, channelId: c.channelId });
+          lastGlobalFireBar = bar;
+        }
+      }
+      const skankThrows = picks.filter(p => p.moveId === 'skankEchoThrow');
+      expect(skankThrows.length).toBeGreaterThanOrEqual(2);
+      expect(skankThrows[0].bar).toBeLessThanOrEqual(5);
+      expect(skankThrows.every(p => p.channelId === 1)).toBe(true);
+      expect(picks.filter(p => p.channelId !== undefined && p.channelId !== 1)).toEqual([]);
+    });
+
+    it('an unpinned skank lane keeps the roll gate', () => {
+      const ctx = skankCtx({
+        roles: ['percussion', 'skank', 'empty', 'empty'], parts: partsOn([1]),
+        intensity: 0.5, blacklist: new Set(),
+      });
+      // A roll of 0.99 fails any rollProb; with no pin nothing may fire.
+      expect(chooseMove(ctx, () => 0.99)).toBeNull();
+    });
   });
 });
 

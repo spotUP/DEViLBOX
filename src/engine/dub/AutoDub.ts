@@ -1051,20 +1051,32 @@ export function chooseMove(ctx: AutoDubTickCtx, rng: () => number): AutoDubChoic
   // Global inter-fire breathing room — persona sets minimum bars between any
   // two AutoDub moves so the mix has space to breathe between gestures.
   const minBetween = ctx.persona.minBarsBetweenFires ?? 1.0;
+  // A channel the performer pinned as skank (mixer dub-role override) makes the
+  // skank throw a standing motif: the "SKANK skank skank ..." of every dub
+  // record. The breathing gate and the roll used to starve it (rumors riddim,
+  // 2026-12-05: a ~6 % roll on top of a 2-bar gap left one phrase-bar tick per
+  // four bars almost never reached), so a failed gate here only narrows the
+  // pick to the skank throw instead of rejecting the tick.
+  const skankMotif = !!ctx.parts && ctx.roles.some((r, ch) => r === 'skank' && ctx.parts!.pinned(ch));
+  let motifGate: { gate: string; detail: Record<string, number> } | null = null;
   if (ctx.bar - ctx.lastGlobalFireBar < minBetween) {
-    return reject('minBarsBetweenFires', { bar: ctx.bar, lastGlobalFireBar: ctx.lastGlobalFireBar, minBetween });
+    const detail = { bar: ctx.bar, lastGlobalFireBar: ctx.lastGlobalFireBar, minBetween };
+    if (!skankMotif) return reject('minBarsBetweenFires', detail);
+    motifGate = { gate: 'minBarsBetweenFires', detail };
   }
 
   // Phrase-arc multiplier modulates the roll gate so AutoDub naturally builds
   // and breathes over 16-bar phrases instead of firing at a constant rate.
   const rollProb = ctx.intensity * 0.3 * rollDensityMult * ctx.phraseIntensityMult;
-  if (!ctx.rollArmed) {
+  if (!ctx.rollArmed && !motifGate) {
     const roll = rng();
     if (roll > rollProb) {
-      return reject('roll', {
+      const detail = {
         roll: +roll.toFixed(3), rollProb: +rollProb.toFixed(3),
         phraseIntensityMult: +ctx.phraseIntensityMult.toFixed(3), rollDensityMult: +rollDensityMult.toFixed(3),
-      });
+      };
+      if (!skankMotif) return reject('roll', detail);
+      motifGate = { gate: 'roll', detail };
     }
   }
 
@@ -1084,7 +1096,10 @@ export function chooseMove(ctx: AutoDubTickCtx, rng: () => number): AutoDubChoic
     // express it are eligible. Without an intention (older callers, tests that
     // drive the rule engine directly) every move stays eligible and the
     // behaviour is the pre-Gate-E one.
-    if (ctx.intention && !moveServes(rule.moveId, ctx.intention)) { skip('intention'); continue; }
+    const isMotif = skankMotif && rule.moveId === 'skankEchoThrow';
+    if (motifGate && !isMotif) { skip(motifGate.gate); continue; }
+    // The performer's pinned skank outranks the planner's intention.
+    if (ctx.intention && !isMotif && !moveServes(rule.moveId, ctx.intention)) { skip('intention'); continue; }
     // Gate G: energy accounting replaces the wet flag's blunt one-per-bar
     // rationing. A cheap move may still layer over a cheap one; a wash on top
     // of a wash is refused on the axis that refused it.
@@ -1264,6 +1279,9 @@ export function chooseMove(ctx: AutoDubTickCtx, rng: () => number): AutoDubChoic
   }
 
   if (eligible.length === 0) {
+    // Motif-only tick with no skank throw due: the original gate stands, and
+    // must not arm the roll the way a genuine noEligibleRule does.
+    if (motifGate) return reject(motifGate.gate, motifGate.detail);
     return reject('noEligibleRule', {
       ...skipped,
       bar: ctx.bar, barPos: +ctx.barPos.toFixed(3), isNewBar: ctx.isNewBar ? 1 : 0,
@@ -1663,6 +1681,25 @@ let _rng: () => number = Math.random;
 const _rollingPeaks: number[][] = [];
 let _eqSnapshot: EQSnapshot | null = null;
 let _inRiddimSection = false;
+/**
+ * The pattern the rule look-ahead reads: the one playing, as the moves' own
+ * onset timing (dubGrid) reads it. The song's richest pattern only stands in
+ * when the playing one has no notes (a stale index at 0 on a sparse intro).
+ * Reading the richest pattern while another plays let echoThrow pass the
+ * look-ahead on a lane the performer had emptied here (rumors riddim,
+ * 2026-12-05: throws at channel 0 after the drums were cleared).
+ */
+function lookAheadPattern(richest: Pattern | null): Pattern | null {
+  try {
+    const tracker = useTrackerStore.getState();
+    const playing = tracker.patterns[tracker.currentPatternIndex];
+    const hasNotes = playing?.channels?.some(ch => ch?.rows?.some(c => c && c.note >= 1 && c.note <= 96));
+    return hasNotes ? playing : richest;
+  } catch {
+    return richest;
+  }
+}
+
 function getChannelCount(): number {
   try {
     const osc = useOscilloscopeStore.getState();
@@ -2047,7 +2084,7 @@ function tickImpl(): void {
     roles,
     parts: tickParts(bpm),
     transientChannels,
-    currentPattern: bundle.pattern,
+    currentPattern: lookAheadPattern(bundle.pattern),
     currentRow: bundle.currentRow,
     channelNames: bundle.names,
     densityByRole,
