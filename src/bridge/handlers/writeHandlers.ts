@@ -2315,14 +2315,14 @@ export async function analyzeInstrumentSpectrum(params: Record<string, unknown>)
         }
 
         if (elapsed < durationMs + 50) {
-          requestAnimationFrame(capture);
+          setTimeout(capture, 16); // not rAF: rAF stops in a hidden tab and the promise never resolves
         } else {
           // Compute spectral metrics from collected frames
           resolve(computeSpectralMetrics(fftFrames, rmsValues, note, instrumentId));
         }
       }
 
-      requestAnimationFrame(capture);
+      setTimeout(capture, 16); // not rAF: rAF stops in a hidden tab and the promise never resolves
     });
   } catch (e) {
     return { error: `analyzeInstrumentSpectrum failed: ${(e as Error).message}` };

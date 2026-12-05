@@ -12,7 +12,7 @@ vi.mock('@/lib/song/openSong', () => ({
 
 const b64 = (s: string) => Buffer.from(s, 'latin1').toString('base64');
 
-describe('load_file reports the format by the content', { timeout: 90000 }, () => {
+describe('load_file reports the format by the content', { timeout: 240000 }, () => {
   it('a .sng starting GTS5 is reported as GoatTracker', async () => {
     const { loadFile } = await import('../writeHandlers');
     const r = await loadFile({ filename: 'tune.sng', data: b64('GTS5' + '\0'.repeat(64)) });

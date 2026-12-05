@@ -8,6 +8,47 @@
  * Preview mode: single-note instrument audition, also resampled.
  */
 
+/**
+ * Linear-interpolation resample of one output block that plays every native
+ * frame exactly once: frames rendered but not yet passed by the read position
+ * are carried to the start of `win` for the next block, never dropped.
+ *
+ * rs:     { pos, carry } — read position into win, frames already held in win
+ * win:    Float32Array, stereo interleaved, holds carry + this block's frames
+ * render: (n) => Float32Array of up to n new stereo-interleaved native frames
+ * Returns the number of new native frames rendered this block.
+ */
+function resampleBlock(rs, win, ratio, outL, outR, count, render) {
+  // Frames the interpolation reads this block: last index plus its neighbour.
+  const want = Math.floor(rs.pos + (count - 1) * ratio) + 2;
+  let have = rs.carry;
+  let rendered = 0;
+  if (want > have) {
+    const src = render(Math.min(want - have, (win.length >> 1) - have));
+    rendered = src.length >> 1;
+    win.set(src, have * 2);
+    have += rendered;
+  }
+  if (have === 0) return 0;
+
+  let pos = rs.pos;
+  for (let i = 0; i < count; i++) {
+    const idx = Math.floor(pos);
+    const frac = pos - idx;
+    const i0 = Math.min(idx, have - 1) * 2;
+    const i1 = Math.min(idx + 1, have - 1) * 2;
+    outL[i] = win[i0]     + frac * (win[i1]     - win[i0]);
+    outR[i] = win[i0 + 1] + frac * (win[i1 + 1] - win[i0 + 1]);
+    pos += ratio;
+  }
+
+  const passed = Math.min(Math.floor(pos), have);
+  win.copyWithin(0, passed * 2, have * 2);
+  rs.carry = have - passed;
+  rs.pos = pos - passed;
+  return rendered;
+}
+
 class MusicLineProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
@@ -21,8 +62,10 @@ class MusicLineProcessor extends AudioWorkletProcessor {
     // Resampling state — updated after WASM init via ml_get_sample_rate()
     this._srcRate = 28150;        // WASM native output rate (INTERNAL_RATE)
     this._dstRate = sampleRate;   // AudioContext rate (48000 Hz typically)
-    this._resampPos = 0.0;        // fractional read position into source buffer
-    this._previewResampPos = 0.0; // fractional read position for preview resampler
+    this._songRs = { pos: 0, carry: 0 };    // song resampler state (see resampleBlock)
+    this._previewRs = { pos: 0, carry: 0 }; // preview resampler state
+    this._songWin = null;    // song resample window (JS side, holds carried frames)
+    this._previewWin = null; // preview resample window
 
     // Position reporting (~66ms intervals, ~15fps — matches Hively)
     this._reportCounter = 0;
@@ -55,7 +98,7 @@ class MusicLineProcessor extends AudioWorkletProcessor {
 
       case 'play':
         this.playing = true;
-        this._resampPos = 0.0;
+        this._songRs = { pos: 0, carry: 0 };
         // InitTune resets every channel to on; keep the mixer's mask across it.
         if (this.muteMask !== undefined) this._applyMuteMask(this.muteMask);
         // Reset per-channel tracking
@@ -71,7 +114,7 @@ class MusicLineProcessor extends AudioWorkletProcessor {
 
       case 'stop':
         this.playing = false;
-        this._resampPos = 0.0;
+        this._songRs = { pos: 0, carry: 0 };
         if (this.wasm && this.songLoaded) {
           this.wasm._ml_stop();
           this.songLoaded = false;
@@ -81,7 +124,7 @@ class MusicLineProcessor extends AudioWorkletProcessor {
       case 'set-subsong':
         if (this.wasm && this.songLoaded) {
           this.wasm._ml_set_subsong(data.subsong || 0);
-          this._resampPos = 0.0;
+          this._songRs = { pos: 0, carry: 0 };
         }
         break;
 
@@ -362,6 +405,8 @@ class MusicLineProcessor extends AudioWorkletProcessor {
       // Allocate a separate buffer for preview (same size is fine)
       this._previewPtr = this.wasm._malloc(songBufBytes);
       this._previewFrames = maxSrcFrames;
+      this._songWin = new Float32Array(maxSrcFrames * 2);
+      this._previewWin = new Float32Array(maxSrcFrames * 2);
 
       this.initialized = true;
       this.port.postMessage({ type: 'ready' });
@@ -402,7 +447,7 @@ class MusicLineProcessor extends AudioWorkletProcessor {
       if (this.muteMask !== undefined) this._applyMuteMask(this.muteMask);
       this.numChannels = this.wasm._ml_get_num_channels ? this.wasm._ml_get_num_channels() : 0;
       this.playing = false;
-      this._resampPos = 0.0;
+      this._songRs = { pos: 0, carry: 0 };
 
       // Pre-allocate per-channel buffers for position reporting (reused in process())
       this._prevChRows = new Array(this.numChannels).fill(-1);
@@ -445,44 +490,13 @@ class MusicLineProcessor extends AudioWorkletProcessor {
     }
   }
 
-  // --------------------------------------------------------------------------
-  // Resampling helper — linear interpolation from srcRate → dstRate
-  //
-  // srcBuf: Float32Array view of stereo-interleaved source (frames * 2 elements)
-  // srcFrames: number of valid frames in srcBuf
-  // outL/outR: destination Float32Arrays of length `count`
-  // count: number of output frames to fill
-  // posRef: { pos: number } — fractional read position, updated in place
-  // --------------------------------------------------------------------------
-  _resample(srcBuf, srcFrames, outL, outR, count, posRef) {
-    const ratio = this._srcRate / this._dstRate;
-    let pos = posRef.pos;
-
-    for (let i = 0; i < count; i++) {
-      const srcIdx = Math.floor(pos);
-      const frac   = pos - srcIdx;
-
-      const i0 = srcIdx * 2;
-      const i1 = Math.min((srcIdx + 1) * 2, (srcFrames - 1) * 2);
-
-      outL[i] = srcBuf[i0]     + frac * (srcBuf[i1]     - srcBuf[i0]);
-      outR[i] = srcBuf[i0 + 1] + frac * (srcBuf[i1 + 1] - srcBuf[i0 + 1]);
-
-      pos += ratio;
-    }
-
-    // Retain only the fractional part so next block starts at the right offset
-    posRef.pos = pos - Math.floor(pos);
-  }
-
   // Every native-rate sample of each channel this block played, for the
-  // oscilloscopes and channel meters (worklets/channel-stream.js). Only the
-  // frames the resampler consumed are sent, so the stream keeps audio time.
-  // The WASM captures channels in 4-channel mode only (count 0 in 8-channel mode).
-  _writeChannelStream(framesWritten, startPos, numOut) {
+  // oscilloscopes and channel meters (worklets/channel-stream.js). Every frame
+  // rendered is played exactly once (resampleBlock), so all are sent.
+  // The WASM captures every channel, in 4-channel and 8-channel play mode alike.
+  _writeChannelStream(used) {
     const n = this.wasm._ml_get_channel_capture_count ? this.wasm._ml_get_channel_capture_count() : 0;
     if (n <= 0 || !globalThis.DevilboxChannelStream) return;
-    const used = Math.min(framesWritten, Math.floor(startPos + numOut * this._srcRate / this._dstRate));
     if (used <= 0) return;
     const heapF32 = this.wasm.HEAPF32;
     const views = [];
@@ -513,62 +527,36 @@ class MusicLineProcessor extends AudioWorkletProcessor {
 
     // ── Song playback ──────────────────────────────────────────────────────
     if (this.playing && this.songLoaded) {
-      // How many source frames we need to produce `numOut` destination frames
-      // given the fractional position already consumed.
-      const srcNeeded = Math.min(
-        Math.ceil(numOut * this._srcRate / this._dstRate) + 2,
-        this._renderFrames
-      );
-
-      // Render srcNeeded native-rate frames from WASM
-      const framesWritten = this.wasm._ml_render(this._renderPtr, srcNeeded);
+      const ratio = this._srcRate / this._dstRate;
+      let framesWritten = -1; // -1: carry covered the block, no render call
+      const rendered = resampleBlock(this._songRs, this._songWin, ratio, outL, outR, numOut, (n) => {
+        framesWritten = this.wasm._ml_render(this._renderPtr, n);
+        const off = this._renderPtr >> 2;
+        return this.wasm.HEAPF32.subarray(off, off + Math.max(framesWritten, 0) * 2);
+      });
+      if (rendered > 0) this._writeChannelStream(rendered);
 
       if (framesWritten === 0 || this.wasm._ml_is_finished()) {
         // Song ended — emit event, stop playing, then fall through so the
         // rest of process() can still output silence and report position.
         this.port.postMessage({ type: 'ended' });
         this.playing = false;
-        this._resampPos = 0.0;
-        // (no early return — fall through to preview mixing and position report)
-      }
-
-      if (framesWritten > 0) {
-        // Build a typed view directly into WASM heap (no copy needed)
-        const heapF32 = this.wasm.HEAPF32;
-        const off = this._renderPtr >> 2;
-        const srcBuf = heapF32.subarray(off, off + framesWritten * 2);
-
-        const posRef = { pos: this._resampPos };
-        const startPos = this._resampPos;
-        this._resample(srcBuf, framesWritten, outL, outR, numOut, posRef);
-        this._resampPos = posRef.pos;
-        this._writeChannelStream(framesWritten, startPos, numOut);
+        this._songRs = { pos: 0, carry: 0 };
       }
     }
 
     // ── Instrument preview ─────────────────────────────────────────────────
     if (this.previewing) {
-      const srcNeeded = Math.min(
-        Math.ceil(numOut * this._srcRate / this._dstRate) + 2,
-        this._previewFrames
-      );
-
-      const framesWritten = this.wasm._ml_preview_render(this._previewPtr, srcNeeded);
-
-      if (framesWritten > 0) {
-        const heapF32 = this.wasm.HEAPF32;
+      const ratio = this._srcRate / this._dstRate;
+      // Mix preview into output (additive); its resampler state is independent.
+      const tmpL = new Float32Array(numOut);
+      const tmpR = new Float32Array(numOut);
+      const rendered = resampleBlock(this._previewRs, this._previewWin, ratio, tmpL, tmpR, numOut, (n) => {
+        const fw = this.wasm._ml_preview_render(this._previewPtr, n);
         const off = this._previewPtr >> 2;
-        const srcBuf = heapF32.subarray(off, off + framesWritten * 2);
-
-        // Preview resampler has its own independent position
-        const posRef = { pos: this._previewResampPos };
-
-        // Mix preview into output (additive)
-        const tmpL = new Float32Array(numOut);
-        const tmpR = new Float32Array(numOut);
-        this._resample(srcBuf, framesWritten, tmpL, tmpR, numOut, posRef);
-        this._previewResampPos = posRef.pos;
-
+        return this.wasm.HEAPF32.subarray(off, off + Math.max(fw, 0) * 2);
+      });
+      if (rendered > 0 || this._previewRs.carry > 0) {
         for (let i = 0; i < numOut; i++) {
           outL[i] += tmpL[i];
           outR[i] += tmpR[i];

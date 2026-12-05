@@ -66,15 +66,35 @@ self.addEventListener('install', () => {
   self.skipWaiting();
 });
 
-// Activate: claim clients, clean old caches
+// Caches this worker owns. Older versions of these families are pruned on
+// activate. Every other cache belongs to app code (GM soundfonts, the
+// instrument classifier model) and must survive a worker update.
+const OWN_CACHES = [SAMPLE_CACHE_NAME, APP_CACHE_NAME, WAM_CACHE_NAME];
+
+function isStaleOwnCache(name) {
+  if (OWN_CACHES.includes(name)) return false;
+  return OWN_CACHES.some((current) => name.startsWith(current.replace(/v\d+$/, '')));
+}
+
+// Only a complete (200) answer to a plain GET may be stored. cache.put
+// rejects 206 partial responses and non-GET requests; opaque and error
+// responses would be replayed as if they were the file.
+function isCacheable(request, response) {
+  if (request.method !== 'GET') return false;
+  if (request.headers && request.headers.get('range')) return false;
+  return response.status === 200;
+}
+
+function storeInCache(cache, request, response) {
+  if (!isCacheable(request, response)) return;
+  cache.put(request, response.clone()).catch(() => {});
+}
+
+// Activate: claim clients, prune old versions of this worker's caches
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((names) =>
-      Promise.all(
-        names
-          .filter((name) => name !== SAMPLE_CACHE_NAME && name !== APP_CACHE_NAME && name !== WAM_CACHE_NAME)
-          .map((name) => caches.delete(name))
-      )
+      Promise.all(names.filter(isStaleOwnCache).map((name) => caches.delete(name)))
     ).then(() => self.clients.claim())
   );
 });
@@ -89,7 +109,7 @@ self.addEventListener('fetch', (event) => {
         const cached = await cache.match(event.request);
         if (cached) return cached;
         const response = await fetch(event.request);
-        if (response.ok) cache.put(event.request, response.clone());
+        storeInCache(cache, event.request, response);
         return response;
       })
     );
@@ -104,9 +124,7 @@ self.addEventListener('fetch', (event) => {
         if (cached) return cached;
         try {
           const response = await fetch(event.request);
-          if (response.ok) {
-            cache.put(event.request, response.clone());
-          }
+          storeInCache(cache, event.request, response);
           return response;
         } catch {
           return new Response('WAM plugin unavailable offline', { status: 503 });
@@ -132,7 +150,7 @@ self.addEventListener('fetch', (event) => {
           const response = isImmutableAsset(url)
             ? await fetch(event.request)
             : await fetch(event.request, { cache: 'no-cache' });
-          if (response.ok) cache.put(event.request, response.clone());
+          storeInCache(cache, event.request, response);
           return response;
         } catch {
           // Offline — the cached copy is all there is

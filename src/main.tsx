@@ -47,6 +47,7 @@ installIOSAudioUnlock();
 
 // One programme at a time: tracker playback and DJ decks never play together.
 import { installOneProgrammeAtATime } from './lib/playback/oneProgrammeAtATime'
+import { setupServiceWorker } from './lib/serviceWorkerRegistration'
 installOneProgrammeAtATime();
 
 // The tracker pitch slider's value reaches the sound through one path: every
@@ -170,13 +171,10 @@ if (import.meta.env.DEV) {
   import('./debug/soakActions').then(m => m.installSoakHooks()).catch(() => {});
 }
 
-// Register service worker for caching (samples, app shell, WAM plugins)
-if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('/sw.js').then(() => {
-    // Prefetch all WAM synth/FX plugins in background so they're cached
-    // and load instantly when needed (also enables offline use)
-    import('./engine/wam/WAMPrefetch').then(m => m.prefetchWAMPlugins()).catch(() => {});
-  }).catch((err) => {
-    console.warn('[SW] Registration failed:', err);
-  });
-}
+// Register service worker for caching (samples, app shell, WAM plugins).
+// Production only: development unregisters any earlier worker instead.
+setupServiceWorker(import.meta.env.DEV, () => {
+  // Prefetch all WAM synth/FX plugins in background so they're cached
+  // and load instantly when needed (also enables offline use)
+  import('./engine/wam/WAMPrefetch').then(m => m.prefetchWAMPlugins()).catch(() => {});
+});
