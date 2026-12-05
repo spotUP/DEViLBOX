@@ -1059,9 +1059,11 @@ export class DubBus {
 
 
   /**
-   * Hot-swap the echo engine without dropping audio. Ramps the return gain
-   * to 0 for 20 ms, disconnects old engine, creates new one, reconnects,
-   * then ramps back up. The brief silence window masks the graph splice.
+   * Hot-swap the echo engine without dropping audio: an equal-power
+   * crossfade. The old engine leaves the bus input and the feedback tap but
+   * keeps ringing into the same downstream node while its output fades out;
+   * the new engine is wired in place and its input fades in. The return
+   * stays open throughout, then the old engine is disposed once silent.
    */
   private _swapEchoEngine(settings: DubBusSettings, deferredPreset?: Exclude<DubBusSettings['characterPreset'], 'custom'>): void {
     const newType = settings.echoEngine;
@@ -1072,182 +1074,129 @@ export class DubBus {
     this._pendingPostHoldSettings = null;
     const ctx = this.context;
     const RAMP_SEC = 0.02;
-    /* Warmup hold: covers the new WASM echo engine's DC/LF startup transient.
-       Previously 800ms to cover spring burst envelope, but spring I/O is
-       now explicitly muted during the hold (muteInput+muteOutput) so no
-       energy accumulates. 400ms is sufficient for WASM worklet boot
-       (~50ms with pre-heated modules) + param settle + safety margin. */
+    /* Crossfade length. The return used to be muted for 400 ms here, an
+       audible hole in the wet mix on every tape-type or persona switch
+       while playing (owner 2026-12-05, dubThrowTailSurvives.test.ts). */
+    const XFADE_SEC = 0.10;
+    /* Warmup hold: the external feedback tap and both compressors stay off
+       while the new WASM engine boots, so its DC/LF startup transient can't
+       self-amplify through feedback or lock the sidechain compressor. */
     const WARMUP_SEC = 0.40;
-
-    /* Fully quiesce the bus during the splice. Just ramping `return_` to 0
-       masks output but leaves the internal graph live — the forward chain
-       (hpf→bassShelf→…) and the external feedback tap (echo.output →
-       feedback → feedbackShelfComp → input) continue to process while
-       the engine is disposed, recreated, and rewired. Disposing a live
-       ToneAudioNode can emit a one-block transient, which combined with
-       the new RE-201's fallback-start produced NaN in the biquad chain
-       (state is bad, permanent). Transactional swap: mute input gate,
-       zero external feedback, then splice, then unmute. */
     const priorFeedbackGain = this.feedback.gain.value;
-    /* Capture the target sidechain threshold so we can restore it after
-       the warmup. During the burst the compressor must be disabled —
-       otherwise the DynamicsCompressorNode enters deep gain reduction
-       (attack 2ms, release 180ms exponential) and takes 1-2s to recover,
-       killing audible reverb even after return_ unmutes. */
     const targetThreshold = sidechainThresholdDb(settings.sidechainAmount);
+    const fadeOut = new Float32Array(32);
+    const fadeIn = new Float32Array(32);
+    for (let i = 0; i < 32; i++) {
+      const x = (i / 31) * Math.PI / 2;
+      fadeOut[i] = Math.cos(x);
+      fadeIn[i] = Math.sin(x);
+    }
     try {
       const now = ctx.currentTime;
-      this.return_.gain.cancelScheduledValues(now);
-      this.return_.gain.setValueAtTime(this.return_.gain.value, now);
-      this.return_.gain.linearRampToValueAtTime(0, now + RAMP_SEC);
+      const old = this.echo;
+      const oldOutNative = getNativeAudioNode(old.output as unknown);
 
-      this.input.gain.cancelScheduledValues(now);
-      this.input.gain.setValueAtTime(this.input.gain.value, now);
-      this.input.gain.linearRampToValueAtTime(0, now + RAMP_SEC);
+      // Unhook the old engine from the bus input and the feedback tap, then
+      // let its tail run on into the post-echo stage through a fade gain.
+      this._disconnectCoreRouting();
+      try { old.output.disconnect(); } catch { /* ok */ }
+      const tail = ctx.createGain();
+      tail.gain.setValueCurveAtTime(fadeOut, now, XFADE_SEC);
+      if (oldOutNative) {
+        try { oldOutNative.connect(tail); } catch { /* ok */ }
+        try { tail.connect(this.postEchoSatBypass); } catch { /* ok */ }
+      }
+      setTimeout(() => {
+        try { tail.disconnect(); } catch { /* ok */ }
+        try { oldOutNative?.disconnect(); } catch { /* ok */ }
+        try { old.dispose(); } catch { /* ok */ }
+      }, XFADE_SEC * 1000 + 50);
+
+      this.echo = createDubEchoEngine(newType, settings);
+      this._currentEchoEngine = newType;
+      this.echo.input.gain.setValueCurveAtTime(Array.from(fadeIn), now, XFADE_SEC);
+      this._applyCoreRouting(this._chainOrder);
+
+      // Compressors are bypassed (ratio=1) through the warmup, so the
+      // preset's spring burst can't lock them up.
+      if (deferredPreset) {
+        this._applyCharacterPreset(deferredPreset);
+        this._lastAppliedPreset = deferredPreset;
+      }
 
       this.feedback.gain.cancelScheduledValues(now);
       this.feedback.gain.setValueAtTime(this.feedback.gain.value, now);
       this.feedback.gain.linearRampToValueAtTime(0, now + RAMP_SEC);
+      this.feedback.gain.setValueAtTime(0, now + WARMUP_SEC);
+      this.feedback.gain.linearRampToValueAtTime(priorFeedbackGain, now + WARMUP_SEC + RAMP_SEC);
 
-      // G15: also silence the master-insert envelope so the new echo engine's
-      // WASM startup transient (RE-201 resonant filters ringing on boot) can't
-      // leak through the master output path during the swap window.
-      // The master insert carries the whole dry mix and the echo swap never
-      // rewires it, so it stays at 1: muting it here was the audible gap on a
-      // tape-type or persona switch while playing (dubSwapKeepsDry.test.ts).
+      // A preset's spring param writes can excite the waveguide: hide the
+      // spring's wet output during the warmup. Its input stays open, because
+      // in echoSpring order the echo reaches the return through the spring's
+      // dry path, and a muted input there was the whole wet mix going silent.
+      if (deferredPreset) {
+        try { this.spring.muteOutput(); } catch { /* ok */ }
+      }
 
-      // Bypass BOTH compressors during the transition. Setting threshold
-      // to 0 isn't enough — the spring burst peaks at +8dB, which still
-      // triggers 6.7dB gain reduction at ratio 6:1. Setting ratio=1
-      // makes gain_reduction = 0 regardless of signal level. Also bypass
-      // the glue compressor (threshold -14, ratio 3:1) for the same reason.
+      // Restore compressor ratios after the warmup — the burst has
+      // settled by now and the compressors start from a clean state.
       this.sidechain.ratio.cancelScheduledValues(now);
       this.sidechain.ratio.setValueAtTime(1, now);
+      this.sidechain.ratio.setTargetAtTime(SIDECHAIN_RATIO, now + WARMUP_SEC, 0.02);
       this.glue.ratio.cancelScheduledValues(now);
       this.glue.ratio.setValueAtTime(1, now);
-    } catch { /* ok */ }
-
-    // Schedule the swap after the ramp completes
-    setTimeout(() => {
-      try {
-        // Disconnect old echo from graph
-        this._disconnectCoreRouting();
-        try { this.echo.output.disconnect(); } catch { /* ok */ }
-        try { this.echo.dispose(); } catch { /* ok */ }
-
-        // Create new engine
-        this.echo = createDubEchoEngine(newType, settings);
-        this._currentEchoEngine = newType;
-
-        // Reconnect using current chain order
-        this._applyCoreRouting(this._chainOrder);
-
-        // Apply deferred character preset NOW — return_ is at 0, so the
-        // spring burst can't reach master. Compressors are bypassed (ratio=1),
-        // so they won't lock up from the burst either.
-        if (deferredPreset) {
-          this._applyCharacterPreset(deferredPreset);
-          this._lastAppliedPreset = deferredPreset;
-        }
-
-        /* Unmute: input recovers immediately (no signal in ≠ no signal out
-           problem). Feedback + return_ stay at 0 for WARMUP_SEC, then ramp
-           up. This mutes the new echo's startup transient + spring param
-           burst before it can self-amplify through feedback or bass-shelf
-           boost through spring and slam the compressor. */
-        const now2 = ctx.currentTime;
-        this.input.gain.cancelScheduledValues(now2);
-        this.input.gain.setValueAtTime(0, now2);
-        // The gain the bus should have NOW, not the value read when the swap
-        // began: a settings change that enables the bus AND swaps the engine
-        // read 0 there (the enable ramp had not moved yet) and restored 0 -
-        // choosing AnotherDelay on a bus being switched on left it silent
-        // (measured 2026-09-30: input gain 0 for as long as it was selected).
-        this.input.gain.linearRampToValueAtTime(this._inputGainTarget(), now2 + RAMP_SEC);
-
-        this.feedback.gain.cancelScheduledValues(now2);
-        this.feedback.gain.setValueAtTime(0, now2);
-        this.feedback.gain.setValueAtTime(0, now2 + WARMUP_SEC);
-        this.feedback.gain.linearRampToValueAtTime(priorFeedbackGain, now2 + WARMUP_SEC + RAMP_SEC);
-
-        this.return_.gain.cancelScheduledValues(now2);
-        this.return_.gain.setValueAtTime(0, now2);
-        this.return_.gain.setValueAtTime(0, now2 + WARMUP_SEC);
-        this.return_.gain.linearRampToValueAtTime(
-          this.enabled ? settings.returnGain : 0,
-          now2 + WARMUP_SEC + RAMP_SEC,
-        );
-
-        // Mute spring I/O during warmup: spring param changes (length,
-        // chaos, scatter, tone) can excite internal waveguide resonances.
-        // muteInput() prevents new audio from entering the spring (so no
-        // energy accumulates). muteOutput() zeros wetGain so any residual
-        // resonance from the param change is discarded. Both are restored
-        // in the warmup-release setTimeout below.
-        try { this.spring.muteInput(); } catch { /* ok */ }
-        try { this.spring.muteOutput(); } catch { /* ok */ }
-
-        // Restore compressor ratios after the warmup — the burst has
-        // settled by now and the compressors start from a clean state.
-        this.sidechain.ratio.cancelScheduledValues(now2);
-        this.sidechain.ratio.setValueAtTime(1, now2);
-        this.sidechain.ratio.setTargetAtTime(SIDECHAIN_RATIO, now2 + WARMUP_SEC, 0.02);
-        this.glue.ratio.cancelScheduledValues(now2);
-        this.glue.ratio.setValueAtTime(1, now2);
-        // Respect glueBypass — Scientist mode must stay at 1:1 even after warmup.
-        this.glue.ratio.setTargetAtTime(this.settings.glueBypass ? 1 : GLUE_RATIO, now2 + WARMUP_SEC, 0.02);
-        if (!this.settings.glueBypass) {
-          this.glue.threshold.setTargetAtTime(GLUE_THRESHOLD_DB, now2 + WARMUP_SEC, 0.02);
-        }
-        // Also restore the sidechain threshold (it was set during
-        // setSettings but the swap's immediate write may have overridden it).
-        this.sidechain.threshold.setTargetAtTime(targetThreshold, now2 + WARMUP_SEC, 0.05);
-
-        console.log(`[DubBus] swap warmup armed: feedback→${priorFeedbackGain.toFixed(3)} return_→${(this.enabled ? settings.returnGain : 0).toFixed(3)} threshold→${targetThreshold.toFixed(1)}dB after ${(WARMUP_SEC*1000).toFixed(0)}ms hold`);
-        // Snap again after warmup completes so we can see whether the bus
-        // actually recovered (or something else pinned gains to 0).
-        setTimeout(() => {
-          this._snap(`post-swap-warmup ${this._currentEchoEngine}`);
-          try { this.spring.unmuteInput(); } catch { /* ok */ }
-          try { this.spring.unmuteOutput(); } catch { /* ok */ }
-          this._muteHoldActive = false;
-          // The return's restore ramp was scheduled when the swap began, with
-          // the bus state of THAT moment: a swap at boot (bus still off) ramped
-          // it to 0, the enable came during the hold, and the replayed settings
-          // did not touch an unchanged returnGain - the bus was on, fed, and
-          // silent (returnGainNode 0, store 0.9; 2026-09-30, "i still hear
-          // almost none of the dub moves"). Land it where the bus is now,
-          // unless a move owns it.
-          if (!this._ownedSettingKeys.has('returnGain')) {
-            const t = this.context.currentTime;
-            this.return_.gain.cancelScheduledValues(t);
-            this.return_.gain.setValueAtTime(this.return_.gain.value, t);
-            this.return_.gain.linearRampToValueAtTime(this._returnGainTarget(), t + RAMP_SEC);
-          }
-          // Replay any settings that were suppressed during the hold
-          if (this._pendingPostHoldSettings) {
-            const pending = this._pendingPostHoldSettings;
-            this._pendingPostHoldSettings = null;
-            this.setSettings(pending);
-          }
-        }, (WARMUP_SEC + RAMP_SEC) * 1000 + 20);
-      } catch (err) {
-        console.error('[DubBus] Echo engine swap failed:', err);
-        this._muteHoldActive = false;
-        this._pendingPostHoldSettings = null;
-        /* Recovery: try to restore gains so the bus isn't permanently
-           silenced by a swap failure. */
-        try {
-          const t = ctx.currentTime;
-          this.input.gain.setValueAtTime(this._inputGainTarget(), t);
-          this.feedback.gain.setValueAtTime(priorFeedbackGain, t);
-          this.return_.gain.setValueAtTime(this.enabled ? settings.returnGain : 0, t);
-          this.sidechain.threshold.setValueAtTime(targetThreshold, t);
-          this.sidechain.ratio.setValueAtTime(SIDECHAIN_RATIO, t);
-          this.glue.ratio.setValueAtTime(this.settings.glueBypass ? 1 : GLUE_RATIO, t);
-        } catch { /* ok */ }
+      // Respect glueBypass — Scientist mode must stay at 1:1 even after warmup.
+      this.glue.ratio.setTargetAtTime(this.settings.glueBypass ? 1 : GLUE_RATIO, now + WARMUP_SEC, 0.02);
+      if (!this.settings.glueBypass) {
+        this.glue.threshold.setTargetAtTime(GLUE_THRESHOLD_DB, now + WARMUP_SEC, 0.02);
       }
-    }, RAMP_SEC * 1000 + 5);
+      // Also restore the sidechain threshold (it was set during
+      // setSettings but the swap's immediate write may have overridden it).
+      this.sidechain.threshold.setTargetAtTime(targetThreshold, now + WARMUP_SEC, 0.05);
+
+      console.log(`[DubBus] swap warmup armed: feedback→${priorFeedbackGain.toFixed(3)} return_→${(this.enabled ? settings.returnGain : 0).toFixed(3)} threshold→${targetThreshold.toFixed(1)}dB after ${(WARMUP_SEC*1000).toFixed(0)}ms hold`);
+      // Snap again after warmup completes so we can see whether the bus
+      // actually recovered (or something else pinned gains to 0).
+      setTimeout(() => {
+        this._snap(`post-swap-warmup ${this._currentEchoEngine}`);
+        try { this.spring.unmuteOutput(); } catch { /* ok */ }
+        this._muteHoldActive = false;
+        // The return's restore ramp was scheduled when the swap began, with
+        // the bus state of THAT moment: a swap at boot (bus still off) ramped
+        // it to 0, the enable came during the hold, and the replayed settings
+        // did not touch an unchanged returnGain - the bus was on, fed, and
+        // silent (returnGainNode 0, store 0.9; 2026-09-30, "i still hear
+        // almost none of the dub moves"). Land it where the bus is now,
+        // unless a move owns it.
+        if (!this._ownedSettingKeys.has('returnGain')) {
+          const t = this.context.currentTime;
+          this.return_.gain.cancelScheduledValues(t);
+          this.return_.gain.setValueAtTime(this.return_.gain.value, t);
+          this.return_.gain.linearRampToValueAtTime(this._returnGainTarget(), t + RAMP_SEC);
+        }
+        // Replay any settings that were suppressed during the hold
+        if (this._pendingPostHoldSettings) {
+          const pending = this._pendingPostHoldSettings;
+          this._pendingPostHoldSettings = null;
+          this.setSettings(pending);
+        }
+      }, (WARMUP_SEC + RAMP_SEC) * 1000 + 20);
+    } catch (err) {
+      console.error('[DubBus] Echo engine swap failed:', err);
+      this._muteHoldActive = false;
+      this._pendingPostHoldSettings = null;
+      /* Recovery: try to restore gains so the bus isn't permanently
+         silenced by a swap failure. */
+      try {
+        const t = ctx.currentTime;
+        this.input.gain.setValueAtTime(this._inputGainTarget(), t);
+        this.feedback.gain.setValueAtTime(priorFeedbackGain, t);
+        this.return_.gain.setValueAtTime(this.enabled ? settings.returnGain : 0, t);
+        this.sidechain.threshold.setValueAtTime(targetThreshold, t);
+        this.sidechain.ratio.setValueAtTime(SIDECHAIN_RATIO, t);
+        this.glue.ratio.setValueAtTime(this.settings.glueBypass ? 1 : GLUE_RATIO, t);
+      } catch { /* ok */ }
+    }
   }
 
   /**
@@ -5007,16 +4956,15 @@ export class DubBus {
     const RAMP_SEC = 0.02;
     const WARMUP_SEC = 0.40; // spring I/O mute handles burst; 400ms for settle
     const priorFeedback = this.feedback.gain.value;
-    const priorReturn = this.return_.gain.value;
     const targetThreshold = sidechainThresholdDb(sidechainAmount);
-    console.log(`[DubBusCtrl] _warmupMute fired | feedback ${priorFeedback.toFixed(3)}→0→${priorFeedback.toFixed(3)} return_ ${priorReturn.toFixed(3)}→0→${priorReturn.toFixed(3)} hold=${(WARMUP_SEC*1000).toFixed(0)}ms`);
+    console.log(`[DubBusCtrl] _warmupMute fired | feedback ${priorFeedback.toFixed(3)}→0→${priorFeedback.toFixed(3)} return_ open hold=${(WARMUP_SEC*1000).toFixed(0)}ms`);
     this._muteHoldActive = true;
     this._pendingPostHoldSettings = null;
-    // Mute spring I/O during warmup — same rationale as _swapEchoEngine:
-    // spring param changes can excite waveguide resonances. muteInput()
-    // prevents new audio from entering (no energy accumulates), muteOutput()
-    // discards any residual resonance from the param change.
-    try { this.spring.muteInput(); } catch { /* ok */ }
+    // Spring param changes can excite waveguide resonances: hide the
+    // spring's wet output during the warmup. Its input and the return stay
+    // open - in echoSpring order the echo reaches the return through the
+    // spring's dry path, so muting either was a 400 ms hole in the whole wet
+    // mix on every persona switch (owner 2026-12-05).
     try { this.spring.muteOutput(); } catch { /* ok */ }
     try {
       const now = ctx.currentTime;
@@ -5025,12 +4973,6 @@ export class DubBus {
       this.feedback.gain.linearRampToValueAtTime(0, now + RAMP_SEC);
       this.feedback.gain.setValueAtTime(0, now + WARMUP_SEC);
       this.feedback.gain.linearRampToValueAtTime(priorFeedback, now + WARMUP_SEC + RAMP_SEC);
-
-      this.return_.gain.cancelScheduledValues(now);
-      this.return_.gain.setValueAtTime(this.return_.gain.value, now);
-      this.return_.gain.linearRampToValueAtTime(0, now + RAMP_SEC);
-      this.return_.gain.setValueAtTime(0, now + WARMUP_SEC);
-      this.return_.gain.linearRampToValueAtTime(priorReturn, now + WARMUP_SEC + RAMP_SEC);
 
       this.sidechain.ratio.cancelScheduledValues(now);
       this.sidechain.ratio.setValueAtTime(1, now);
@@ -5054,7 +4996,6 @@ export class DubBus {
 
     // Release the hold after warmup completes
     setTimeout(() => {
-      try { this.spring.unmuteInput(); } catch { /* ok */ }
       try { this.spring.unmuteOutput(); } catch { /* ok */ }
       this._muteHoldActive = false;
       if (this._pendingPostHoldSettings) {

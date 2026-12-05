@@ -294,7 +294,7 @@ describe('RE201 WASM stability — NaN prevention in DSP code', () => {
 
 describe('Spring output muted during warmup to prevent crash sound', () => {
   it('_swapEchoEngine mutes spring output during warmup hold', () => {
-    const swapBlock = DUBBUS_SRC.match(/_swapEchoEngine[\s\S]*?setTimeout\(\(\) => \{[\s\S]*?\}, RAMP_SEC/);
+    const swapBlock = DUBBUS_SRC.match(/private _swapEchoEngine\([\s\S]*?_muteHoldActive = false/);
     expect(swapBlock).not.toBeNull();
     expect(swapBlock![0]).toContain('spring.muteOutput()');
     expect(swapBlock![0]).toContain('spring.unmuteOutput()');
@@ -402,12 +402,11 @@ describe('Warmup hold reduced with spring mute protection', () => {
     expect(parseFloat(warmupBlock![1])).toBeLessThanOrEqual(0.40);
   });
 
-  it('_swapEchoEngine mutes spring input AND output during hold', () => {
-    const swapBlock = DUBBUS_SRC.match(/_swapEchoEngine[\s\S]*?setTimeout\(\(\) => \{[\s\S]*?\}, RAMP_SEC/);
+  it('_swapEchoEngine mutes spring output only during hold (spring input carries the dry path)', () => {
+    const swapBlock = DUBBUS_SRC.match(/private _swapEchoEngine\([\s\S]*?_muteHoldActive = false/);
     expect(swapBlock).not.toBeNull();
-    expect(swapBlock![0]).toContain('spring.muteInput()');
+    expect(swapBlock![0]).not.toContain('spring.muteInput()');
     expect(swapBlock![0]).toContain('spring.muteOutput()');
-    expect(swapBlock![0]).toContain('spring.unmuteInput()');
     expect(swapBlock![0]).toContain('spring.unmuteOutput()');
   });
 

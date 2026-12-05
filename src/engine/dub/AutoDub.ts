@@ -1158,7 +1158,15 @@ export function chooseMove(ctx: AutoDubTickCtx, rng: () => number): AutoDubChoic
           // percussion-targeted rules would never fire on songs without
           // strong role signatures and the pattern editor would see zero
           // Zxx cells from Auto Dub.
-          matchingChannels = nonEmpty;
+          // A throw sends the lane's next note, so a melodic throw (skank,
+          // chord, lead) that falls back onto the drum or bass lane throws the
+          // drums: rumors riddim fired every skankEchoThrow at channel 0
+          // (2026-12-05). It keeps to the lanes that can carry its part.
+          const lanes = aimed && want !== 'percussion' && want !== 'bass'
+            ? nonEmpty.filter(ch => ctx.roles[ch] !== 'percussion' && ctx.roles[ch] !== 'bass')
+            : nonEmpty;
+          if (lanes.length === 0) { skip('noPartLane'); continue; }
+          matchingChannels = lanes;
         } else {
           // Every channel is empty — nothing to fire at.
           skip('allChannelsEmpty');

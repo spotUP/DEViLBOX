@@ -20,7 +20,7 @@ describe('dub bus after a swap hold', () => {
   it('the hold end ramps the return to the current target, unless a move owns it', () => {
     const bus = src('engine/dub/DubBus.ts');
     expect(bus).toMatch(/_returnGainTarget\(\): number \{\n\s*return this\.enabled && !this\._draining \? this\.settings\.returnGain : 0;/);
-    const hold = bus.slice(bus.indexOf('this._muteHoldActive = false;\n          // The return'), bus.indexOf('// Replay any settings that were suppressed during the hold'));
+    const hold = bus.slice(bus.indexOf('this._muteHoldActive = false;\n        // The return'), bus.indexOf('// Replay any settings that were suppressed during the hold'));
     expect(hold).toContain("if (!this._ownedSettingKeys.has('returnGain'))");
     expect(hold).toContain('this.return_.gain.linearRampToValueAtTime(this._returnGainTarget(), t + RAMP_SEC);');
   });

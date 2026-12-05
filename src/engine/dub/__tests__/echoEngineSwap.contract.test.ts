@@ -66,27 +66,19 @@ describe('DubBus._swapEchoEngine — transactional quiesce contract', () => {
   const src = read('src/engine/dub/DubBus.ts');
   const fn = extractFn(src, '_swapEchoEngine');
 
-  it('mutes `return_.gain` during the splice (baseline masking)', () => {
-    expect(fn).toMatch(/this\.return_\.gain\.linearRampToValueAtTime\(\s*0\s*,/);
-  });
-
-  it('mutes `input.gain` during the splice — stops forward chain from processing while echo is disposed', () => {
-    expect(fn).toMatch(/this\.input\.gain\.linearRampToValueAtTime\(\s*0\s*,/);
+  it('never mutes `return_.gain` or `input.gain`: the old engine crossfades into the new one', () => {
+    /* Owner 2026-12-05: "there is an audio gap when i switch tape delay type
+       or persona while playing". The return and input mute left a ~420 ms
+       hole in the wet mix; an equal-power crossfade replaces it. */
+    expect(fn).not.toMatch(/this\.return_\.gain\.linearRampToValueAtTime\(\s*0\s*,/);
+    expect(fn).not.toMatch(/this\.input\.gain\.linearRampToValueAtTime\(\s*0\s*,/);
+    expect(fn).toMatch(/tail\.gain\.setValueCurveAtTime\(fadeOut/);
+    expect(fn).toMatch(/this\.echo\.input\.gain\.setValueCurveAtTime\(/);
+    expect(fn).toMatch(/old\.dispose\(\)/);
   });
 
   it('mutes `feedback.gain` during the splice — breaks external feedback loop while graph is in flux', () => {
     expect(fn).toMatch(/this\.feedback\.gain\.linearRampToValueAtTime\(\s*0\s*,/);
-  });
-
-  it('restores `input.gain` after the splice to the gain the bus should have NOW', () => {
-    /* Not a value captured when the swap began. A settings write that enables
-       the bus AND picks another engine (AnotherDelay on a bus being switched
-       on, 2026-09-30) read 0 there - the enable ramp had not moved yet - and
-       restored 0: the bus stayed silent for as long as that engine was on. */
-    expect(fn).toMatch(/this\.input\.gain\.linearRampToValueAtTime\(\s*this\._inputGainTarget\(\)/);
-    expect(fn).not.toMatch(/priorInputGain/);
-    const target = extractFn(src, '_inputGainTarget');
-    expect(target).toMatch(/this\.enabled\s*&&\s*!this\._draining\s*\?\s*1\s*:\s*0/);
   });
 
   it('restores `feedback.gain` after the splice', () => {
@@ -97,14 +89,6 @@ describe('DubBus._swapEchoEngine — transactional quiesce contract', () => {
     /* Capture must be from `.value`, not the post-ramp scheduled values,
        so the restore targets the value the user sees in the UI. */
     expect(fn).toMatch(/const\s+priorFeedbackGain\s*=\s*this\.feedback\.gain\.value/);
-  });
-
-  it('uses fresh `ctx.currentTime` for the unmute ramp (not the stale pre-splice `now`)', () => {
-    /* The setTimeout callback runs ~25 ms after the outer function. Using
-       the outer `now` would schedule the ramp in the past, firing it
-       instantly — defeats the smoothing. */
-    const inner = fn.slice(fn.indexOf('setTimeout'));
-    expect(inner).toMatch(/const\s+now2\s*=\s*ctx\.currentTime/);
   });
 
   it('has a recovery path that restores gains on swap failure', () => {

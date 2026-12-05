@@ -484,6 +484,51 @@ describe('AutoDub chooseMove', () => {
     }
     expect(sawChannel).toBe(true);
   });
+
+  // rumors riddim.mod, 2026-12-05: every skankEchoThrow fired at channel 0,
+  // the drum lane, while the skank plays on channel 1.
+  describe('skankEchoThrow aims at the skank lane', () => {
+    const onlySkankThrow = gateBlacklist(['skankEchoThrow']);
+    const skankCtx = (o: Partial<AutoDubTickCtx>) => baseCtx({
+      bar: 5, barPos: 0, isNewBar: true, intensity: 1,
+      blacklist: onlySkankThrow, channelCount: 4, ...o,
+    });
+    /** Channels the skank part's throws landed on over many rolls. */
+    const throwLanes = (o: Partial<AutoDubTickCtx>): Set<number> => {
+      const rng = seededRng(7001);
+      const lanes = new Set<number>();
+      for (let i = 0; i < 200; i++) {
+        const c = chooseMove(skankCtx(o), rng);
+        if (c?.moveId === 'skankEchoThrow' && c.channelId !== undefined) lanes.add(c.channelId);
+      }
+      return lanes;
+    };
+    const partsOn = (skank: number[]): AutoDubTickCtx['parts'] => ({
+      channels: want => (want === 'skank' ? skank : []),
+      hasNote: (want, ch) => want === 'skank' && skank.includes(ch),
+      inSong: want => want === 'skank',
+      pinned: () => false,
+    });
+
+    it('never throws the drum or bass lane when no channel reads as skank', () => {
+      // The live miss: no skank label, no part data, and the intention points
+      // at the drums. The fallback used to take any non-empty lane.
+      const lanes = throwLanes({ roles: ['percussion', 'lead', 'bass', 'percussion'], intentionChannel: 0 });
+      expect([...lanes]).toEqual([1]);
+    });
+
+    it('throws the channel the skank part plays on, not channel 0', () => {
+      const lanes = throwLanes({ roles: ['percussion', 'skank', 'bass', 'percussion'], parts: partsOn([1]), intentionChannel: 0 });
+      expect([...lanes]).toEqual([1]);
+    });
+
+    it('follows the skank when it moves to another channel', () => {
+      // Channel 1 keeps its skank label, but in this position the chops play
+      // on channel 2: the throw goes where the part sounds.
+      const lanes = throwLanes({ roles: ['percussion', 'skank', 'bass', 'percussion'], parts: partsOn([2]), intentionChannel: 0 });
+      expect([...lanes]).toEqual([2]);
+    });
+  });
 });
 
 // ─── Phase 3: transient detection ────────────────────────────────────────────

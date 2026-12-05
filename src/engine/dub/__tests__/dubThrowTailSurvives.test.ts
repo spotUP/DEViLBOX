@@ -8,6 +8,8 @@
  *    which cut every skank throw (an onsetThrow, no releaser) to one repeat.
  * 2. A settings write during a throw keeps the boost on top of the knob.
  * 3. An engine or preset switch never mutes the master insert (the dry mix).
+ * 4. An engine or preset switch never mutes the wet return: the old engine
+ *    crossfades into the new one instead of a 400 ms hole.
  */
 import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 import { loadDubBus, makeDubBusRig, releaseDubBusRigClock } from '@/test/audio/dubBusRig';
@@ -21,6 +23,7 @@ interface BusInternals {
   _warmupMute: (s?: number) => void;
   masterInsertActive: boolean;
   masterInsertEnvelope: GainNode;
+  return_: { gain: { setValueAtTime: (v: number, t: number) => unknown; linearRampToValueAtTime: (v: number, t: number) => unknown } };
 }
 
 describe('skank throw tail and live switches', () => {
@@ -59,5 +62,37 @@ describe('skank throw tail and live switches', () => {
     const zeroes = env.mock.calls.filter(([v]) => v === 0);
     console.log(`[dub-swap] master insert zero writes: ${zeroes.length}`);
     expect(zeroes).toHaveLength(0);
+  }, 120_000);
+
+  it('engine and preset switches keep the wet return open', async () => {
+    const rig = await makeDubBusRig(1);
+    rig.bus.setSettings({ enabled: true, echoEngine: 'tapeDelay', returnGain: 0.9 });
+    vi.advanceTimersByTime(2000);
+    const bus = rig.bus as unknown as BusInternals;
+    // Record where each zero write comes from. A chain-order change (the
+    // presets differ in order) still dips the return for 40 ms; that is its
+    // own path, and this test pins the engine swap and the warmup hold.
+    const zeroes: string[] = [];
+    const wrap = (name: 'setValueAtTime' | 'linearRampToValueAtTime') => {
+      const orig = bus.return_.gain[name].bind(bus.return_.gain);
+      vi.spyOn(bus.return_.gain, name).mockImplementation((v: number, t: number) => {
+        // A pin (setValueAtTime of the value already sounding) holds the level;
+        // the rig's frozen clock reads that value as 0, so it is not a mute.
+        const pin = name === 'setValueAtTime' && v === (bus.return_.gain as unknown as { value: number }).value;
+        if (v === 0 && !pin) zeroes.push(new Error().stack ?? '');
+        return orig(v, t);
+      });
+    };
+    wrap('setValueAtTime');
+    wrap('linearRampToValueAtTime');
+
+    rig.bus.setSettings({ echoEngine: 'spaceEcho' });
+    vi.advanceTimersByTime(1000);
+    rig.bus.setSettings({ echoEngine: 'tapeDelay' });
+    bus._warmupMute(0.15);
+    vi.advanceTimersByTime(2000);
+    const swapZeroes = zeroes.filter(s => !s.includes('setChainOrder'));
+    console.log(`[dub-swap] return zero writes: ${swapZeroes.length} from swap/hold, ${zeroes.length - swapZeroes.length} from setChainOrder`);
+    expect(swapZeroes).toHaveLength(0);
   }, 120_000);
 });

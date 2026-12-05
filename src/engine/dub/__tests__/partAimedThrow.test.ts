@@ -136,6 +136,7 @@ describe('part-aimed throws (rumors riddim, pattern 0, channel 1)', () => {
       return [...hit].sort();
     };
     expect(pick(tickParts(BPM))).toEqual([1]);       // the lane the chops are on
-    expect(pick(undefined).length).toBeGreaterThan(1); // channel reading: any non-empty channel
+    // No part reading and only drum/bass lanes: a drum lane is never thrown as a skank.
+    expect(pick(undefined)).toEqual([]);
   });
 });
