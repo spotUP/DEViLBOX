@@ -50,6 +50,8 @@ import { HeightGlide } from '@components/ui/HeightGlide';
 import { ChannelShapeSelect, ChannelShapeKnob } from './ChannelShapeSlot';
 import { CONTROLLER_LAYOUTS } from '@/midi/controllerLayouts';
 import { getDJControllerMapper } from '@/midi/DJControllerMapper';
+import { DubBusPresetBar } from './DubBusPresetBar';
+import { SIREN_VOICE_OPTIONS } from './sirenVoiceOptions';
 import { AutoDubPanel } from './AutoDubPanel';
 import { DubSchoolPanel } from './DubSchoolPanel';
 import { ControllerShapedDeck, useDeckBindings } from './ControllerShapedDeck';
@@ -2242,6 +2244,15 @@ export const DubDeckStrip: React.FC = () => {
               : 'Sub Harmonic is a sub sine fired by the bass, pitched to the note it is playing — discrete weight on each kick'
           }
         />
+        <span className="text-text-muted ml-2">Siren voice</span>
+        <CustomSelect
+          value={dubBusSettings.sirenPreset}
+          onChange={(v) => setDubBus({ sirenPreset: v })}
+          options={SIREN_VOICE_OPTIONS}
+          className="text-[10px] font-mono"
+          title="Voice the Siren pad plays on a manual fire"
+        />
+        <DubBusPresetBar />
         </>)}
         {compact && (
           <Button

@@ -19,15 +19,9 @@ import { DEFAULT_DUB_BUS, DUB_RETURN_GAIN_MAX, RE201_DELAY_MODES } from '@/types
 import { Speaker } from 'lucide-react';
 import { useLiveDubParam } from '@/hooks/useLiveDubParam';
 import { TAPE_ECHO_PRESETS } from '@constants/tapeEchoPresets';
-import { DUB_SIREN_PRESETS } from '@/constants/synthPresets/dubSiren';
-import { SID_SIREN_PRESETS } from '@/engine/dub/SIDDubSynths';
 import { DubBusPresetBar } from './DubBusPresetBar';
+import { SIREN_VOICE_OPTIONS } from './sirenVoiceOptions';
 
-// Manual siren fires play the pick; the bus plays SID presets only on SID songs.
-const SIREN_VOICE_OPTIONS = [
-  ...DUB_SIREN_PRESETS.map((p) => ({ value: p.id, label: `Synth: ${p.name}` })),
-  ...SID_SIREN_PRESETS.map((p) => ({ value: p.id, label: `SID chip (SID songs only): ${p.name}` })),
-];
 
 const Slider: React.FC<{
   label: string;
