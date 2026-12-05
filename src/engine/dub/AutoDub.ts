@@ -1820,6 +1820,44 @@ function writeRideValue(param: string, value: number): void {
   });
 }
 
+/** Ride clock period. The planner decides every TICK_MS (250 ms); a ride moved
+ *  only on those ticks stepped the faders 4 times a second (owner 2026-12-05:
+ *  "can the fader anims be smooth instead of stepped"). ~33 writes a second
+ *  is under the recorder's 60 a second it already thins (DubRecorder). */
+export const RIDE_CLOCK_MS = 30;
+let _rideTimer: ReturnType<typeof setInterval> | null = null;
+/** Bar position the rides last moved to. A clock reading behind it is a seek
+ *  back that tickImpl has not rebased yet (shiftBars); the rides wait for it. */
+let _ridePos = -Infinity;
+
+/**
+ * Move every ride to `pos` (bar + barPos, the transport's own clock) and write
+ * what moved. 'live' so the ride is RECORDED like a hand on the fader — riding
+ * the send was the one gesture that could be performed but not replayed.
+ * `bar` is the bar a landing counts its rest from.
+ */
+function advanceRides(pos: number, bar: number, heldParams: ReadonlySet<string>): void {
+  _ridePos = pos;
+  for (const outcome of _rideBook.tick({ bar: pos, nowMs: performance.now(), heldParams })) {
+    if (outcome.kind === 'abandoned') continue;
+    writeRideValue(outcome.param, outcome.value);
+    // The rest before the next ride counts from the hand coming home.
+    if (outcome.kind === 'done') _lastRideBar = bar;
+  }
+}
+
+/** The ride clock: rides only, never the planner. tickImpl owns stop and the
+ *  bus switching off (it releases the rides); here they just do not move. */
+function rideClockTick(): void {
+  if (_rideBook.active.length === 0) return;
+  if (!useTransportStore.getState().isPlaying) return;
+  if (!getActiveDubBus()?.getSettings?.().enabled) return;
+  const { bar, barPos } = getAutoDubBarClock();
+  const pos = bar + barPos;
+  if (pos <= _ridePos) return;
+  advanceRides(pos, bar, getHeldDubParams());
+}
+
 /** A channel's resting send: the baseline a move holding the channel will
  *  restore, else the live send. A ride that started from a move's transient
  *  (ghostReverb at 1.0) wrote that 1.0 back as the user's value on landing, and
@@ -2177,18 +2215,10 @@ function tickImpl(): void {
   } else {
 
     const heldParams = getHeldDubParams();
-    // The fractional position, not the integer bar: on whole bars a ride
-    // moved once per bar, in jumps, and a one-bar ride was over before it
-    // had moved at all.
-    for (const outcome of _rideBook.tick({ bar: bar + barPos, nowMs: performance.now(), heldParams })) {
-      if (outcome.kind === 'abandoned') continue;
-      // 'live' so the ride is RECORDED like a hand on the fader — riding the
-      // send was the one gesture that could be performed but not replayed, and
-      // a machine ride should not reintroduce that hole.
-      writeRideValue(outcome.param, outcome.value);
-      // The rest before the next ride counts from the hand coming home.
-      if (outcome.kind === 'done') _lastRideBar = bar;
-    }
+    // Landings first, so a ride that just came home frees its parameter and
+    // starts its rest before chooseRide looks. The ride clock moves the faders
+    // between these ticks.
+    advanceRides(clock.bar + clock.barPos, bar, heldParams);
 
     const ride = chooseRide({
       bar,
@@ -2515,6 +2545,8 @@ export function startAutoDub(): void {
   releaseAllDubTransients();
 
   _timer = setInterval(tickImpl, TICK_MS);
+  _ridePos = -Infinity;
+  _rideTimer = setInterval(rideClockTick, RIDE_CLOCK_MS);
   // Gate M1: the journal records every fire; this is how the AI's own get a
   // reason attached. Registered here rather than imported by the journal, so
   // the journal works when the performer is not running at all.
@@ -2548,6 +2580,10 @@ export function stopAutoDub(): void {
   if (_timer !== null) {
     clearInterval(_timer);
     _timer = null;
+  }
+  if (_rideTimer !== null) {
+    clearInterval(_rideTimer);
+    _rideTimer = null;
   }
   _inRiddimSection = false;
   cancelAllGestures('stopped');
