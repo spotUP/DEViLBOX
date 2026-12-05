@@ -9,99 +9,14 @@
  * each planner fire point to the real chooser, the way the live tick does.
  */
 import { describe, it, expect } from 'vitest';
-import { chooseMove, getPhraseIntensityMult, type AutoDubTickCtx } from '../AutoDub';
+import { chooseMove, type AutoDubTickCtx } from '../AutoDub';
 import { AUTO_DUB_PERSONAS, getPersona } from '../AutoDubPersonas';
 import type { AutoDubPersonaId } from '@/stores/useDubStore';
-import { simulatePerformance, seededRng, type SimulationProject } from '@/lib/dub/simulator';
-import { buildMusicalChannelProfile } from '@/lib/dub/musicalChannelProfile';
 import type { ChannelRole } from '@/bridge/analysis/MusicAnalysis';
+import { performFires, ROLES, type Fire } from './autoDubCensus';
 
 const STRIP = new Set(['channelMute', 'riddimSection', 'versionDrop', 'masterDrop']);
 const FILTER = new Set(['filterDrop', 'hpfRise', 'eqSweep', 'combSweep']);
-const ROLES: ChannelRole[] = ['percussion', 'percussion', 'bass', 'skank', 'chord', 'lead', 'pad', 'percussion'];
-const BARS = 64;
-
-function riddim(bars = BARS): SimulationProject {
-  const rowsPerBar = 16;
-  const lanes: { row: number }[][] = [[], [], [], []];
-  for (let bar = 0; bar < bars; bar++) {
-    const base = bar * rowsPerBar;
-    lanes[0].push({ row: base }, { row: base + 8 });
-    lanes[1].push({ row: base + 4 }, { row: base + 12 });
-    lanes[2].push({ row: base + 2 }, { row: base + 10 });
-    lanes[3].push({ row: base + 6 }, { row: base + 14 });
-  }
-  return {
-    bpm: 140,
-    ticksPerRow: 6,
-    sources: lanes.map((onsets, channel) => ({ channel, onsets })),
-    channelProfiles: new Map([
-      [0, buildMusicalChannelProfile({ channel: 0 }, { instrumentFamily: 'drums', musicalFunction: 'groove', rhythmicRole: 'downbeat' })],
-      [1, buildMusicalChannelProfile({ channel: 1 }, { instrumentFamily: 'drums', rhythmicRole: 'backbeat' })],
-      [2, buildMusicalChannelProfile({ channel: 2 }, { instrumentFamily: 'bass', musicalFunction: 'foundation', register: 'sub' })],
-      [3, buildMusicalChannelProfile({ channel: 3 }, { instrumentFamily: 'guitar', musicalFunction: 'harmony', rhythmicRole: 'offbeat' })],
-    ]),
-  };
-}
-
-interface Fire { bar: number; moveId: string; echoOut: boolean }
-
-/** The real planner (simulator) feeding the real chooseMove; every fire, in order. */
-function performFires(personaId: AutoDubPersonaId, seed: number, intensity: number, roles: ChannelRole[], bars = BARS): Fire[] {
-  const persona = getPersona(personaId);
-  const sim = simulatePerformance(riddim(bars), { persona: personaId, seed, bars });
-  const rng = seededRng(seed + 1000);
-  const moveLastFiredBar = new Map<string, number>();
-  const fires: Fire[] = [];
-  let riddimUntilBar = -1;
-  let lastGlobalFireBar = -99;
-  let rollArmed = false;
-  let bar = -1;
-  let movesFiredThisBar = 0;
-  let wetFiredThisBar = 0;
-
-  for (const e of sim.entries) {
-    if (e.fired === null) continue; // the planner chose not to fire
-    if (e.bar !== bar) { bar = e.bar; movesFiredThisBar = 0; wetFiredThisBar = 0; }
-    const ctx: AutoDubTickCtx = {
-      bar: e.bar,
-      barPos: e.positionInBar,
-      isNewBar: e.positionInBar === 0,
-      intensity,
-      persona,
-      blacklist: new Set(),
-      movesFiredThisBar,
-      wetFiredThisBar,
-      nextWetAllowedMs: -Infinity,
-      moveLastFiredBar,
-      channelCount: roles.length,
-      roles,
-      transientChannels: [],
-      currentPattern: null,
-      currentRow: e.row,
-      channelNames: [],
-      densityByRole: new Map(),
-      phraseIntensityMult: getPhraseIntensityMult((e.barInPhrase + e.positionInBar) / 16, persona.phraseArcShape ?? 'standard'),
-      lastGlobalFireBar,
-      eqSnapshot: null,
-      inRiddimSection: e.bar < riddimUntilBar,
-      intention: e.intention,
-      rollArmed,
-      onReject: gate => { if (gate === 'noEligibleRule') rollArmed = true; },
-    };
-    const choice = chooseMove(ctx, rng);
-    if (!choice) continue;
-    fires.push({ bar: e.bar, moveId: choice.moveId, echoOut: (choice.params?.echoOut ?? 0) > 0 });
-    if (choice.moveId === 'riddimSection') riddimUntilBar = e.bar + (persona.riddimConfig?.holdBars ?? 4);
-    moveLastFiredBar.set(choice.moveId, e.bar);
-    lastGlobalFireBar = e.bar;
-    rollArmed = false;
-    movesFiredThisBar += 1;
-    if (choice.wet) wetFiredThisBar += 1;
-  }
-  return fires;
-}
-
 function perform(personaId: AutoDubPersonaId, seed: number, intensity: number): Record<string, number> {
   const counts: Record<string, number> = {};
   for (const f of performFires(personaId, seed, intensity, ROLES)) counts[f.moveId] = (counts[f.moveId] ?? 0) + 1;

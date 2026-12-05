@@ -20,6 +20,7 @@
  */
 
 import type { AutoDubPersonaId } from '@/stores/useDubStore';
+import type { ChannelRole } from '@/bridge/analysis/MusicAnalysis';
 import type { AutoDubPersona } from './AutoDubPersonas';
 
 /** The shape a hand makes between one value and another. */
@@ -95,13 +96,68 @@ export const RIDE_TARGETS: Record<AutoDubPersonaId, { targets: RideTarget[]; cur
   custom: { targets: ['channelSend', 'returnGain'], curve: 'linear' },
 };
 
-/** Bars between rides, from the persona's own firing cadence. */
-function rideCadence(persona: AutoDubPersona): number {
-  // A ride occupies the hand for longer than a stab, so it is rarer than a
-  // fire. Twice the persona's own gap, floored so nothing rides every bar.
-  const fireGap = persona.minBarsBetweenFires ?? 1.0;
-  return Math.max(2, fireGap * 2);
+/**
+ * How each persona rides the CHANNEL SENDS — the bulk of a dub mix.
+ *
+ * Owner 2026-12-05: "i rarely see the personas pull the channel sends ... isn't
+ * that what a dub persona does mostly? pull faders?" Tubby, Scientist, Jammy,
+ * Perry and Mad Professor spent most of a mix riding the echo/reverb sends up
+ * and back in time; the overlays are the spice. So a send ride is the default
+ * gesture (SEND_RIDE_SHARE) and each persona rides with its own hand:
+ *
+ * - everyBars: how often the hand goes out.
+ * - bars: the whole journey (glide up, hold, glide back — see rideValueAt).
+ *   At least one bar: "when i do see the personas pull the channel sends its
+ *   very rapid movements" (2026-12-05). A ride is a fader move, not a flick.
+ * - curve: never 'step' on a send; a stepped send is the flick again.
+ */
+export const SEND_RIDES: Record<AutoDubPersonaId, { everyBars: number; bars: readonly number[]; curve: Exclude<RideCurve, 'step'> }> = {
+  // Slow, long rides: up over a bar, sit, back over a bar.
+  tubby: { everyBars: 2, bars: [4], curve: 'linear' },
+  // Quick stabs into the echo, one bar out and back, every bar.
+  scientist: { everyBars: 1, bars: [1], curve: 'ease' },
+  // Wild: every bar, a channel at a time, never the same length twice running.
+  perry: { everyBars: 1, bars: [1, 2], curve: 'ease' },
+  // Lush swells.
+  madProfessor: { everyBars: 2, bars: [4], curve: 'ease' },
+  // Sparse and deliberate, like his firing.
+  jammy: { everyBars: 3, bars: [2], curve: 'ease' },
+  custom: { everyBars: 2, bars: [2], curve: 'linear' },
+};
+
+/**
+ * The deck's master send as a ride: the ALL button plus the master fader in
+ * DubDeckStrip, which write every channel send at once. Owner 2026-12-05: "i
+ * have never seen the dub personas enable all for the master and pull it
+ * up/down to send echoes". The ride value is how far the whole mix is thrown
+ * (0 = every channel at its own send, 1 = every send at 100%, which is what
+ * ALL does); `masterAllSends` turns it into the channel sends.
+ */
+export const MASTER_ALL_PARAM = 'dub.masterSendAll';
+
+/** Every channel send for a master ride `v`, from the sends it started on.
+ *  At 0 that is exactly the prior state, so a returned ride restores it. */
+export function masterAllSends(prior: readonly number[], v: number): number[] {
+  return prior.map((p) => p + (1 - p) * v);
 }
+
+/** How often (in bars) and how long a persona throws the whole mix. From
+ *  `minBarsBetweenFires`, the persona's own rate: Perry every 4 bars, Jammy
+ *  every 24, counted from the end of the last one. Twice the persona's
+ *  longest send ride, so it glides too. */
+export function masterAllRide(persona: AutoDubPersona): { everyBars: number; bars: number } {
+  const id = (persona.id in SEND_RIDES ? persona.id : 'custom') as AutoDubPersonaId;
+  return {
+    everyBars: Math.max(4, Math.min(24, Math.round(8 * (persona.minBarsBetweenFires ?? 1)))),
+    bars: 2 * Math.max(...SEND_RIDES[id].bars),
+  };
+}
+
+/** How often a ride goes to a channel send rather than a bus control. */
+const SEND_RIDE_SHARE = 0.8;
+
+/** The channels a performer rides: the rhythm section and the offbeat. */
+const RIDDEN_ROLES: ReadonlySet<ChannelRole> = new Set<ChannelRole>(['percussion', 'bass', 'skank', 'chord']);
 
 /** How long a ride takes, from how settled the persona is. */
 function rideLength(persona: AutoDubPersona): number {
@@ -128,6 +184,13 @@ export interface RideTickCtx {
   lastRideBar: number | null;
   /** Channels that exist, for a `channelSend` ride to pick from. */
   channelCount: number;
+  /** Role per channel; send rides prefer drums, bass, skank and chord. */
+  roles?: readonly ChannelRole[];
+  /** Bar the last master ALL ride started on, or null if none yet. */
+  lastMasterRideBar?: number | null;
+  /** Parameters a ride is moving now. The master ride and the channel send
+   *  rides write the same faders, so neither starts while the other is out. */
+  ridingParams?: ReadonlySet<string>;
   /** Parameters the performer's own hand is on. A ride never fights it. */
   heldParams: ReadonlySet<string>;
   /** Current value per parameter, 0..1, for deciding where to ride TO. */
@@ -147,39 +210,64 @@ export function chooseRide(ctx: RideTickCtx, rng: () => number): AutoDubRide | n
   if (!ctx.isNewBar) return null;
 
   const { persona } = ctx;
-  const cadence = rideCadence(persona);
-  if (ctx.lastRideBar !== null && ctx.bar - ctx.lastRideBar < cadence) return null;
+  const id = (persona.id in SEND_RIDES ? persona.id : 'custom') as AutoDubPersonaId;
+  const send = SEND_RIDES[id];
+  const riding = [...(ctx.ridingParams ?? [])];
+  const sendsRiding = riding.some((p) => p === MASTER_ALL_PARAM || p.startsWith('dub.channelSend.'));
 
-  // Intensity is the throttle: at zero the performer rests.
-  if (rng() > ctx.intensity) return null;
+  // The whole mix into the echo, when its turn comes. Channel rides wait for
+  // it: a due master ride lets the channel rides in flight land, then goes.
+  const master = masterAllRide(persona);
+  const lastMaster = ctx.lastMasterRideBar ?? null;
+  // Cadence counts from the ride's end, so the channel rides get the bars between.
+  if (ctx.channelCount > 0 && (lastMaster === null || ctx.bar - lastMaster >= master.bars + master.everyBars)) {
+    if (sendsRiding || ctx.heldParams.has(MASTER_ALL_PARAM)) return null;
+    if (rng() > Math.sqrt(Math.max(0, ctx.intensity))) return null;
+    return { param: MASTER_ALL_PARAM, target: 1, bars: master.bars, curve: send.curve, returns: true };
+  }
 
-  const config = RIDE_TARGETS[persona.id as AutoDubPersonaId] ?? RIDE_TARGETS.custom;
-  const choice = config.targets[Math.floor(rng() * config.targets.length)] ?? config.targets[0];
-  const param = resolveParam(choice, ctx, rng);
+  if (ctx.lastRideBar !== null && ctx.bar - ctx.lastRideBar < send.everyBars) return null;
+
+  // Intensity is the throttle: at zero the performer rests. Square root,
+  // because riding the sends is the base activity rather than a special move:
+  // at 0.35 the hand is out on most of its turns, not a third of them.
+  if (rng() > Math.sqrt(Math.max(0, ctx.intensity))) return null;
+
+  const config = RIDE_TARGETS[id];
+  const ridesSend = rng() < SEND_RIDE_SHARE;
+  const param = ridesSend
+    ? resolveSend(ctx, rng)
+    : resolveParam(config.targets[Math.floor(rng() * config.targets.length)] ?? config.targets[0], ctx, rng);
   if (!param) return null;
 
-  // Never take a control the performer has a hand on.
+  // Never take a control the performer has a hand on, nor a send the master
+  // ride is moving.
   if (ctx.heldParams.has(param)) return null;
+  if (param.startsWith('dub.channelSend.') && riding.includes(MASTER_ALL_PARAM)) return null;
 
   const current = ctx.currentValue(param);
   if (current === null) return null;
 
   const depth = rideDepth(persona, ctx.intensity);
+  const isSend = param.startsWith('dub.channelSend.');
   return {
     param,
     target: rideDestination(current, depth, rng, param),
-    bars: rideLength(persona),
-    curve: config.curve,
-    // Everything comes back except one case: a send that started nearly
-    // CLOSED. Opening a silent channel into the echo and leaving it open is a
-    // real dub decision, and the performer's own fader is what undoes it.
-    //
-    // A send that was already open does NOT get left wherever the ride ended.
-    // That was the first version's rule for every send, and it is how the desk
-    // walked itself quiet: each ride nudged a send and kept the new position,
-    // so the sends drifted and never came home.
-    returns: !param.startsWith('dub.channelSend.') || current >= SEND_LEAVE_OPEN_BELOW,
+    bars: isSend ? send.bars[Math.floor(rng() * send.bars.length)] ?? send.bars[0] : rideLength(persona),
+    curve: isSend ? send.curve : config.curve,
+    // Every ride comes home: a send goes back to the channel's resting send,
+    // a bus control to where the hand found it. A ride that keeps its end
+    // position walks the desk into a corner (2026-09-23).
+    returns: true,
   };
+}
+
+/** A send ride's channel: one of the rhythm section or the offbeat, if any. */
+function resolveSend(ctx: RideTickCtx, rng: () => number): string | null {
+  if (ctx.channelCount <= 0) return null;
+  const ridden = ctx.roles?.flatMap((r, ch) => (ch < ctx.channelCount && RIDDEN_ROLES.has(r) ? [ch] : [])) ?? [];
+  const ch = ridden.length > 0 ? ridden[Math.floor(rng() * ridden.length)] : Math.floor(rng() * ctx.channelCount);
+  return `dub.channelSend.ch${ch}`;
 }
 
 /** A ride target becomes a concrete parameter path. */
@@ -234,13 +322,6 @@ function rideDestination(current: number, depth: number, rng: () => number, para
  * ridden to 1.0 against an already-saturating bus. The machine should be more
  * cautious than the hand, not less.
  */
-/**
- * Below this, a send counts as CLOSED, and a ride that opens it may leave it
- * open. At or above it the send is part of the current mix, and a ride
- * borrows it rather than resetting where it rests.
- */
-const SEND_LEAVE_OPEN_BELOW = 0.2;
-
 export const MACHINE_RIDE_CEILING: Readonly<Record<string, number>> = {
   'dub.returnGain': 0.85,
   'dub.echoIntensity': 0.9,

@@ -16,7 +16,7 @@
 
 import { getPersona, type AutoDubPersona } from './AutoDubPersonas';
 import { getToneEngine } from '../ToneEngine';
-import { chooseRide, clampRide } from './chooseRide';
+import { chooseRide, clampRide, MASTER_ALL_PARAM, masterAllSends } from './chooseRide';
 import { RideBook } from './rideRunner';
 import { readDubParameter, routeParameterToEngine } from '@/midi/performance/parameterRouter';
 import { getHeldDubParams } from '@/midi/DJControllerMapper';
@@ -1704,6 +1704,22 @@ let _rollArmed = false;
  */
 const _rideBook = new RideBook();
 let _lastRideBar: number | null = null;
+let _lastMasterRideBar: number | null = null;
+/** Channel sends when the master ALL ride started; the ride returns to them. */
+let _masterAllPrior: number[] = [];
+
+/** Write one ride value. The master ALL ride writes every channel send, the
+ *  same store action the deck's ALL button and master fader use, so the
+ *  faders visibly move. */
+function writeRideValue(param: string, value: number): void {
+  if (param !== MASTER_ALL_PARAM) {
+    routeParameterToEngine(param, value, undefined, 'live');
+    return;
+  }
+  masterAllSends(_masterAllPrior, value).forEach((v, ch) => {
+    routeParameterToEngine(`dub.channelSend.ch${ch}`, v, undefined, 'live');
+  });
+}
 
 /**
  * End every ride and hand each parameter back to where the hand found it.
@@ -1717,10 +1733,11 @@ let _lastRideBar: number | null = null;
 function releaseRides(): void {
   for (const restore of _rideBook.releaseAll()) {
     try {
-      routeParameterToEngine(restore.param, restore.value, undefined, 'live');
+      writeRideValue(restore.param, restore.value);
     } catch { /* the bus may already be gone; the store write is what matters */ }
   }
   _lastRideBar = null;
+  _lastMasterRideBar = null;
 }
 let _wetFiredThisBar = 0;
 /** performance.now() timestamp (ms) after which the next wet fire is allowed.
@@ -1863,6 +1880,7 @@ function tickImpl(): void {
     const rebased = rebaseAutoDubBarHistory(_moveLastFiredBar, _lastGlobalFireBar, _lastBar, bar);
     _lastGlobalFireBar = rebased.lastGlobalFireBar;
     if (_lastRideBar !== null) _lastRideBar = Math.min(bar, _lastRideBar - (_lastBar - bar));
+    if (_lastMasterRideBar !== null) _lastMasterRideBar = Math.min(bar, _lastMasterRideBar - (_lastBar - bar));
     // The planner's REST is committed until an absolute bar; its own contract
     // says a seek voids commitments.
     _intentionPlanner.reset();
@@ -2025,6 +2043,68 @@ function tickImpl(): void {
     cancelAllGestures('cancelled');
   }
 
+  // ── Rides ────────────────────────────────────────────────────────────────
+  //
+  // Advance whatever is already in flight, THEN consider starting something
+  // new. In that order, because a ride that finishes this tick frees its
+  // parameter for the next one, and the other order would make every ride
+  // wait a full tick for a hand that had already let go.
+  // BEFORE the planner's fire gate. Riding the sends is what the performer
+  // does between moves, not one of them: behind the gate a ride could only
+  // start on a bar line the planner happened to fire on (2 of 768 for Perry
+  // in the census) and only advanced on fire ticks, so the fader jumped in
+  // stairs. Owner 2026-12-05: "i rarely see the personas pull the channel sends".
+  // The bus going off ends the performance too. Rides that had opened channel
+  // sends would otherwise leave those channels routed into a bus that is about
+  // to be unwired, and the audio dies with it.
+  if (!getActiveDubBus()?.getSettings?.().enabled) {
+    releaseRides();
+  } else {
+
+    const heldParams = getHeldDubParams();
+    // The fractional position, not the integer bar: on whole bars a ride
+    // moved once per bar, in jumps, and a one-bar ride was over before it
+    // had moved at all.
+    for (const outcome of _rideBook.tick({ bar: bar + barPos, nowMs: performance.now(), heldParams })) {
+      if (outcome.kind === 'abandoned') continue;
+      // 'live' so the ride is RECORDED like a hand on the fader — riding the
+      // send was the one gesture that could be performed but not replayed, and
+      // a machine ride should not reintroduce that hole.
+      writeRideValue(outcome.param, outcome.value);
+    }
+
+    const ride = chooseRide({
+      bar,
+      isNewBar,
+      intensity: dub.autoDubIntensity,
+      persona,
+      lastRideBar: _lastRideBar,
+      lastMasterRideBar: _lastMasterRideBar,
+      ridingParams: new Set(_rideBook.active.map((a) => a.ride.param)),
+      channelCount,
+      roles,
+      heldParams,
+      currentValue: readDubParameter,
+    }, _rng);
+
+    if (ride) {
+      const clamped = clampRide(ride);
+      const isMaster = clamped.param === MASTER_ALL_PARAM;
+      const from = isMaster ? 0 : readDubParameter(clamped.param);
+      if (isMaster) {
+        _masterAllPrior = Array.from({ length: channelCount }, (_, ch) => readDubParameter(`dub.channelSend.ch${ch}`) ?? 0);
+      }
+      if (from !== null && _rideBook.start(clamped, from, bar + barPos, performance.now())) {
+        if (isMaster) _lastMasterRideBar = bar;
+        else _lastRideBar = bar;
+        console.log(
+          `[AutoDub] ride ${clamped.param} ${from.toFixed(3)} -> ${clamped.target.toFixed(3)} ` +
+          `over ${clamped.bars} bars (${clamped.curve})`,
+        );
+      }
+    }
+  }
+
   if (!step.shouldFire) {
     _recordAutoDubReject('planner', { state: step.state, reason: step.reason, intention: decision.intention, bar });
     // Silence with a reason. A committed REST is logged once per bar so the
@@ -2073,51 +2153,10 @@ function tickImpl(): void {
     performanceCtx.position.rowsPerBar,
   );
 
-  // ── Rides ────────────────────────────────────────────────────────────────
-  //
-  // Advance whatever is already in flight, THEN consider starting something
-  // new. In that order, because a ride that finishes this tick frees its
-  // parameter for the next one, and the other order would make every ride
-  // wait a full tick for a hand that had already let go.
-  // The bus going off ends the performance too. Rides that had opened channel
-  // sends would otherwise leave those channels routed into a bus that is about
-  // to be unwired, and the audio dies with it.
   if (!getActiveDubBus()?.getSettings?.().enabled) {
     _recordAutoDubReject('busDisabled', { hasBus: getActiveDubBus() ? 1 : 0, bar });
     releaseRides();
     return;
-  }
-
-  const heldParams = getHeldDubParams();
-  for (const outcome of _rideBook.tick({ bar, nowMs: performance.now(), heldParams })) {
-    if (outcome.kind === 'abandoned') continue;
-    // 'live' so the ride is RECORDED like a hand on the fader — riding the
-    // send was the one gesture that could be performed but not replayed, and
-    // a machine ride should not reintroduce that hole.
-    routeParameterToEngine(outcome.param, outcome.value, undefined, 'live');
-  }
-
-  const ride = chooseRide({
-    bar,
-    isNewBar,
-    intensity: dub.autoDubIntensity,
-    persona,
-    lastRideBar: _lastRideBar,
-    channelCount,
-    heldParams,
-    currentValue: readDubParameter,
-  }, _rng);
-
-  if (ride) {
-    const clamped = clampRide(ride);
-    const from = readDubParameter(clamped.param);
-    if (from !== null && _rideBook.start(clamped, from, bar, performance.now())) {
-      _lastRideBar = bar;
-      console.log(
-        `[AutoDub] ride ${clamped.param} ${from.toFixed(3)} -> ${clamped.target.toFixed(3)} ` +
-        `over ${clamped.bars} bars (${clamped.curve})`,
-      );
-    }
   }
 
   const choice = chooseMove({

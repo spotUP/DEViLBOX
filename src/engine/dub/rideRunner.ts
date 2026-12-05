@@ -41,9 +41,11 @@ export function rideProgress(curve: RideCurve, t: number): number {
  */
 export function rideValueAt(from: number, ride: AutoDubRide, t: number): number {
   const clamped = Math.max(0, Math.min(1, t));
-  // Out and back: 0 → 1 → 0 across the ride's own length.
+  // Out, hold, back: glide up over the first third, sit on the target for the
+  // middle third, glide home over the last. A plain out-and-back turned at its
+  // peak and read as a flick on the fader ("very rapid movements", 2026-12-05).
   const journey = ride.returns
-    ? (clamped <= 0.5 ? clamped * 2 : (1 - clamped) * 2)
+    ? Math.min(1, clamped * 3, (1 - clamped) * 3)
     : clamped;
   const p = rideProgress(ride.curve, journey);
   return from + (ride.target - from) * p;

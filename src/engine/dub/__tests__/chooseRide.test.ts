@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest';
-import { chooseRide, clampRide, MACHINE_RIDE_CEILING, type RideTickCtx } from '../chooseRide';
+import {
+  chooseRide, clampRide, MACHINE_RIDE_CEILING, MASTER_ALL_PARAM, masterAllRide, masterAllSends, SEND_RIDES, type RideTickCtx,
+} from '../chooseRide';
 import { AUTO_DUB_PERSONAS } from '../AutoDubPersonas';
 
 /**
@@ -15,8 +17,10 @@ const seq = (...values: number[]) => {
   let i = 0;
   return () => values[Math.min(i++, values.length - 1)];
 };
-/** Always fires: intensity gate passes, first target, mid-range destination. */
+/** Always fires, on a channel send: gate passes, send share, mid channel and destination. */
 const willRide = () => seq(0, 0, 0.5, 0.5);
+/** Always fires, on a bus control: gate passes, past the send share, first target. */
+const busRide = () => seq(0, 0.9, 0, 0.5, 0.5);
 
 const ctx = (over: Partial<RideTickCtx> = {}): RideTickCtx => ({
   bar: 100,
@@ -24,6 +28,8 @@ const ctx = (over: Partial<RideTickCtx> = {}): RideTickCtx => ({
   intensity: 1,
   persona: AUTO_DUB_PERSONAS.scientist,
   lastRideBar: null,
+  // The master ALL ride is not due unless a test says so.
+  lastMasterRideBar: 99,
   channelCount: 4,
   heldParams: new Set(),
   currentValue: () => 0.5,
@@ -47,9 +53,10 @@ describe('chooseRide — when the hand goes out', () => {
   });
 
   it('waits out its own cadence before riding again', () => {
-    const persona = AUTO_DUB_PERSONAS.jammy;    // minBarsBetweenFires: 3 → cadence 6
-    expect(chooseRide(ctx({ persona, bar: 100, lastRideBar: 97 }), willRide())).toBeNull();
-    expect(chooseRide(ctx({ persona, bar: 100, lastRideBar: 90 }), willRide())).not.toBeNull();
+    const persona = AUTO_DUB_PERSONAS.jammy;    // SEND_RIDES.jammy.everyBars: 3
+    expect(SEND_RIDES.jammy.everyBars).toBe(3);
+    expect(chooseRide(ctx({ persona, bar: 100, lastRideBar: 98 }), willRide())).toBeNull();
+    expect(chooseRide(ctx({ persona, bar: 100, lastRideBar: 97 }), willRide())).not.toBeNull();
   });
 });
 
@@ -57,7 +64,7 @@ describe('a ride never fights the performer', () => {
   it('will not take a parameter the hand is already on', () => {
     const held = new Set(['dub.returnGain', 'dub.echoIntensity']);
     // Scientist reaches for exactly those two, so every option is held.
-    expect(chooseRide(ctx({ heldParams: held }), willRide())).toBeNull();
+    expect(chooseRide(ctx({ heldParams: held }), busRide())).toBeNull();
   });
 
   it('will not ride a value it cannot read', () => {
@@ -77,18 +84,36 @@ describe('a ride never fights the performer', () => {
 describe('personas ride differently in KIND, not just degree', () => {
   const ride = (id: keyof typeof AUTO_DUB_PERSONAS) =>
     chooseRide(ctx({ persona: AUTO_DUB_PERSONAS[id] }), willRide());
+  const busRideFor = (id: keyof typeof AUTO_DUB_PERSONAS) =>
+    chooseRide(ctx({ persona: AUTO_DUB_PERSONAS[id] }), busRide());
 
-  it('Tubby steps where the others glide', () => {
-    expect(ride('tubby')?.curve).toBe('step');
-    expect(ride('scientist')?.curve).toBe('ease');
-    expect(ride('perry')?.curve).toBe('ease');
+  it('Tubby steps the Big Knob where the others glide', () => {
+    expect(busRideFor('tubby')?.curve).toBe('step');
+    expect(busRideFor('scientist')?.curve).toBe('ease');
+    expect(busRideFor('perry')?.curve).toBe('ease');
   });
 
-  it('they reach for different controls', () => {
+  it('a send ride never steps: a stepped send is a flick, not a fader move', () => {
+    for (const id of Object.keys(AUTO_DUB_PERSONAS) as Array<keyof typeof AUTO_DUB_PERSONAS>) {
+      const r = ride(id)!;
+      expect(r.param, id).toMatch(/^dub\.channelSend\./);
+      expect(r.curve, id).not.toBe('step');
+    }
+  });
+
+  it('they reach for different bus controls', () => {
     // Tubby goes for the Big Knob; Scientist for the return.
-    expect(ride('tubby')?.param).toBe('dub.hpfCutoff');
-    expect(ride('scientist')?.param).toBe('dub.returnGain');
-    expect(ride('madProfessor')?.param).toBe('dub.returnGain');
+    expect(busRideFor('tubby')?.param).toBe('dub.hpfCutoff');
+    expect(busRideFor('scientist')?.param).toBe('dub.returnGain');
+    expect(busRideFor('madProfessor')?.param).toBe('dub.returnGain');
+  });
+
+  it('send rides go to the rhythm section and the offbeat', () => {
+    const roles = ['lead', 'pad', 'skank', 'lead'] as const;
+    for (const r of [0, 0.3, 0.6, 0.99]) {
+      const got = chooseRide(ctx({ roles: [...roles] }), seq(0, 0, r, 0.5, 0.5))!;
+      expect(got.param).toBe('dub.channelSend.ch2');
+    }
   });
 
   it('a settled hand travels longer than a jittery one', () => {
@@ -121,8 +146,8 @@ describe('where a ride goes', () => {
   });
 
   it('rides back off a rail rather than pressing against it', () => {
-    // At 1.0 there is no room up, so it must travel down.
-    const r = chooseRide(ctx({ currentValue: () => 1 }), willRide())!;
+    // At 1.0 there is no room up, so a bus control must travel down.
+    const r = chooseRide(ctx({ currentValue: () => 1 }), busRide())!;
     expect(r.target).toBeLessThan(1);
   });
 
@@ -165,22 +190,19 @@ describe('which rides return', () => {
 
   it('a bus parameter is borrowed, not taken', () => {
     // The bus tone belongs to the mix. A hand that moves it gives it back.
-    expect(rideFor('tubby').returns, 'hpfCutoff').toBe(true);
-    expect(rideFor('scientist').returns, 'returnGain').toBe(true);
+    expect(chooseRide(ctx({ persona: AUTO_DUB_PERSONAS.tubby }), busRide())!.returns, 'hpfCutoff').toBe(true);
+    expect(chooseRide(ctx({ persona: AUTO_DUB_PERSONAS.scientist }), busRide())!.returns, 'returnGain').toBe(true);
   });
 
-  it('leaves a send it OPENED open, and gives back one that was already open', () => {
-    // Opening a silent channel into the echo and leaving it there is a real
-    // dub decision, and the performer's own fader is what undoes it.
-    const opened = chooseRide(ctx({
-      persona: AUTO_DUB_PERSONAS.jammy, currentValue: () => 0.05,
-    }), willRide())!;
-    expect(opened.param).toMatch(/^dub\.channelSend\./);
-    expect(opened.returns, 'a channel it opened').toBe(false);
-
-    // A send that was already part of the mix is BORROWED. Keeping each ride's
-    // end position is how the sends drifted and the desk walked itself quiet.
-    expect(rideFor('jammy').returns, 'a channel already open').toBe(true);
+  it("every send ride comes back to the channel's resting send, even from closed", () => {
+    // A pulled fader goes back to where the channel sits in the mix; leaving
+    // sends open is how the desk walked itself into a corner.
+    for (const current of [0.05, 0.3]) {
+      const r = chooseRide(ctx({ persona: AUTO_DUB_PERSONAS.jammy, currentValue: () => current }), willRide())!;
+      expect(r.param).toMatch(/^dub\.channelSend\./);
+      expect(r.returns, `from ${current}`).toBe(true);
+    }
+    expect(rideFor('jammy').returns).toBe(true);
   });
 });
 
@@ -204,6 +226,49 @@ describe('a dub send is not a symmetric control', () => {
       }), willRide())!;
       expect(r.param).toMatch(/^dub\.channelSend\./);
       expect(r.target, `from ${current}`).toBeGreaterThan(current);
+    }
+  });
+});
+
+/**
+ * "i have never seen the dub personas enable all for the master and pull it
+ * up/down to send echoes" (2026-12-05).
+ */
+describe('the master ALL ride', () => {
+  it('goes out when due, all the way to ALL, and comes back', () => {
+    const r = chooseRide(ctx({ lastMasterRideBar: null }), willRide())!;
+    expect(r.param).toBe(MASTER_ALL_PARAM);
+    expect(r.target).toBe(1);
+    expect(r.returns).toBe(true);
+    expect(r.curve).not.toBe('step');
+  });
+
+  it('waits for channel rides in flight to land, then goes', () => {
+    const riding = new Set(['dub.channelSend.ch1']);
+    expect(chooseRide(ctx({ lastMasterRideBar: null, ridingParams: riding }), willRide())).toBeNull();
+  });
+
+  it('holds the channel sends while it is out', () => {
+    const riding = new Set([MASTER_ALL_PARAM]);
+    expect(chooseRide(ctx({ ridingParams: riding }), willRide())).toBeNull();
+  });
+
+  it('writes every send up together and restores each one exactly', () => {
+    const prior = [0.3, 0, 0.8];
+    expect(masterAllSends(prior, 0)).toEqual(prior);
+    expect(masterAllSends(prior, 1)).toEqual([1, 1, 1]);
+    const half = masterAllSends(prior, 0.5);
+    half.forEach((v, ch) => expect(v).toBeGreaterThanOrEqual(prior[ch]));
+  });
+
+  it("comes round at the persona's own rate, Perry often and Jammy rarely", () => {
+    const every = (id: keyof typeof AUTO_DUB_PERSONAS) => masterAllRide(AUTO_DUB_PERSONAS[id]).everyBars;
+    expect(every('perry')).toBeLessThan(every('scientist'));
+    expect(every('scientist')).toBeLessThan(every('jammy'));
+    for (const id of Object.keys(AUTO_DUB_PERSONAS) as Array<keyof typeof AUTO_DUB_PERSONAS>) {
+      const m = masterAllRide(AUTO_DUB_PERSONAS[id]);
+      expect(m.everyBars, id).toBeLessThanOrEqual(24);
+      expect(m.bars, id).toBeGreaterThanOrEqual(2);
     }
   });
 });

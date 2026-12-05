@@ -188,6 +188,15 @@ describe('a returning ride is an excursion', () => {
     expect(rideValueAt(0.2, excursion, 1)).toBeCloseTo(0.2);     // home again
   });
 
+  it('glides out, holds, then glides back: a fader move, not a flick', () => {
+    // "when i do see the personas pull the channel sends its very rapid
+    // movements" (2026-12-05). A third out, a third held, a third home.
+    expect(rideValueAt(0.2, excursion, 1 / 6)).toBeCloseTo(0.6);   // halfway out
+    expect(rideValueAt(0.2, excursion, 0.4)).toBeCloseTo(1);       // holding
+    expect(rideValueAt(0.2, excursion, 0.6)).toBeCloseTo(1);       // still holding
+    expect(rideValueAt(0.2, excursion, 5 / 6)).toBeCloseTo(0.6);   // halfway home
+  });
+
   it('ends exactly where it started, not near it', () => {
     const out = tickRide(active({ ride: excursion, from: 0.2 }), at(14));
     expect(out.kind).toBe('done');
