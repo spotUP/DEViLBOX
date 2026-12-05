@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import { useTrackerStore } from '@/stores/useTrackerStore';
 import { useCursorStore } from '@/stores/useCursorStore';
 import { parseMusicAssemblerFile } from '@/lib/import/formats/MusicAssemblerParser';
+import type { ClipboardData, TrackerCell } from '@/types/tracker';
 
 describe('loadPatterns on a 343-pattern song', () => {
   const bytes = new Uint8Array(readFileSync(join(process.cwd(), 'public/data/songs/music-assembler/baseheads.ma')));
@@ -26,15 +27,22 @@ describe('loadPatterns on a 343-pattern song', () => {
     expect(Object.isFrozen(loaded[0].channels[0].rows[0])).toBe(false);
   });
 
-  it('still starts the song at the top: position, pattern, cursor, selection and clipboard reset', () => {
+  it('still starts the song at the top: position, pattern, cursor and selection reset, clipboard kept', () => {
     const song = parseMusicAssemblerFile(bytes, 'baseheads.ma')!;
     useTrackerStore.setState({ currentPatternIndex: 5, currentPositionIndex: 7 });
     useCursorStore.setState({ cursor: { channelIndex: 2, rowIndex: 9, noteColumnIndex: 0, columnType: 'note', digitIndex: 0 }, selection: null });
+    const copied = { channels: 1, rows: 1, data: [[{ note: 49 }]] } as unknown as ClipboardData;
+    const copiedTrack = [{ note: 49 }] as unknown as TrackerCell[];
+    useTrackerStore.setState({ clipboard: copied, trackClipboard: copiedTrack });
     useTrackerStore.getState().loadPatterns(song.patterns);
     const s = useTrackerStore.getState();
     expect(s.currentPatternIndex).toBe(0);
     expect(s.currentPositionIndex).toBe(0);
-    expect(s.clipboard).toBeNull();
+    expect(s.clipboard).toBe(copied);
+    expect(s.trackClipboard).toBe(copiedTrack);
+    useTrackerStore.getState().reset();
+    expect(useTrackerStore.getState().clipboard).toBe(copied);
+    expect(useTrackerStore.getState().trackClipboard).toBe(copiedTrack);
     expect(useCursorStore.getState().cursor.rowIndex).toBe(0);
     expect(useCursorStore.getState().cursor.channelIndex).toBe(0);
   });

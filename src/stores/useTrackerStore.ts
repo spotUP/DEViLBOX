@@ -2366,7 +2366,6 @@ export const useTrackerStore = create<TrackerStore>()(
           ...(order && order.length > 0 ? { patternOrder: order } : {}),
           currentPatternIndex: 0,
           currentPositionIndex: 0,
-          clipboard: null,
           upRoughMeta: null,
         });
         useCursorStore.setState({
@@ -2678,9 +2677,7 @@ export const useTrackerStore = create<TrackerStore>()(
       set((state) => {
         state.patterns = [createEmptyPattern()];
         state.currentPatternIndex = 0;
-        state.clipboard = null;
-        state.trackClipboard = null;
-        state.patternClipboard = null;
+        // Copy buffers outlive the song (FT2/OpenMPT): copy, clear, paste into the new song.
         state.macroSlots = Array.from({ length: 8 }, () => createEmptyMacroSlot());
         state.patternOrder = [0];
         state.currentPositionIndex = 0;
