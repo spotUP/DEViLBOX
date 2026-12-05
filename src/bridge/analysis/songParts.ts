@@ -77,50 +77,28 @@ const byCount = (m: Map<number, number>) => [...m.entries()].sort((a, b) => b[1]
 
 const _built = new WeakMap<SongAnalysis, SongParts>();
 
-/** Regroup an analysis by part. `patterns` and `order` are the ones the analysis was made from. */
-export function buildSongParts(patterns: Pattern[], order: number[], analysis: SongAnalysis): SongParts {
+/** Regroup an analysis by part: its notes are the analysis' own walk, each under its part's verdict. */
+export function buildSongParts(analysis: SongAnalysis): SongParts {
   const cached = _built.get(analysis);
   if (cached) return cached;
   const parts = new Map<PartKind, SongPart>();
   const tally = new Map<PartKind, { inst: Map<number, number>; chan: Map<number, number> }>();
-  const channelCount = patterns[0]?.channels?.length ?? 0;
-  // The instrument-carry rule is walkSong's: a note without an instrument
-  // number plays the channel's last one, across pattern boundaries.
-  // shortcut: second walk of the cells, because songAnalyzer keeps its walk
-  // private; fold into one exported walk when note lengths move into Onset (plan phase 4).
-  const valid = order.some((p) => p >= 0 && p < patterns.length);
-  const walked = valid ? order : patterns.map((_, i) => i);
-  const current: number[] = new Array(channelCount).fill(0);
-  for (let position = 0; position < walked.length; position++) {
-    const pattern = patterns[walked[position]];
-    if (!pattern) continue;
-    for (let ch = 0; ch < channelCount; ch++) {
-      const rows = pattern.channels?.[ch]?.rows ?? [];
-      let open: PartNote | null = null;
-      for (let row = 0; row < rows.length; row++) {
-        const cell = rows[row];
-        if (!cell) continue;
-        if (cell.instrument >= 1 && cell.instrument <= 128) current[ch] = cell.instrument;
-        if (!(cell.note >= 1)) continue;
-        if (open) { open.lengthRows = row - open.row; open = null; }
-        const inst = current[ch];
-        const verdict = cell.note <= 96 && inst > 0 ? analysis.parts.get(`${inst}:${ch}`) : undefined;
-        if (!verdict) continue;
-        const kind = partKindOf(verdict);
-        let part = parts.get(kind);
-        if (!part) {
-          part = { kind, instruments: [], channels: [], notes: [], byPosition: new Map() };
-          parts.set(kind, part);
-          tally.set(kind, { inst: new Map(), chan: new Map() });
-        }
-        open = { position, row, channel: ch, instrument: inst, lengthRows: rows.length - row };
-        part.notes.push(open);
-        (part.byPosition.get(position) ?? part.byPosition.set(position, []).get(position)!).push(open);
-        const t = tally.get(kind)!;
-        t.inst.set(inst, (t.inst.get(inst) ?? 0) + 1);
-        t.chan.set(ch, (t.chan.get(ch) ?? 0) + 1);
-      }
+  for (const o of analysis.onsets) {
+    const verdict = analysis.parts.get(o.part);
+    if (!verdict) continue;
+    const kind = partKindOf(verdict);
+    let part = parts.get(kind);
+    if (!part) {
+      part = { kind, instruments: [], channels: [], notes: [], byPosition: new Map() };
+      parts.set(kind, part);
+      tally.set(kind, { inst: new Map(), chan: new Map() });
     }
+    const note: PartNote = { position: o.orderIndex, row: o.row, channel: o.channel, instrument: o.instrument, lengthRows: o.lengthRows };
+    part.notes.push(note);
+    (part.byPosition.get(note.position) ?? part.byPosition.set(note.position, []).get(note.position)!).push(note);
+    const t = tally.get(kind)!;
+    t.inst.set(o.instrument, (t.inst.get(o.instrument) ?? 0) + 1);
+    t.chan.set(o.channel, (t.chan.get(o.channel) ?? 0) + 1);
   }
   for (const [kind, part] of parts) {
     part.instruments = byCount(tally.get(kind)!.inst);
@@ -135,7 +113,7 @@ export function buildSongParts(patterns: Pattern[], order: number[], analysis: S
 /** The parts of a song, analysed the way every other role reader analyses it (owner labels included). */
 export function songPartsOf(patterns: Pattern[], order: number[], instruments: Map<number, InstrumentConfig>): SongParts {
   // Same arguments as classifySongChannels, so both share analyzeSong's one cached analysis.
-  return buildSongParts(patterns, order, analyzeSong(patterns, order, instruments, ownerLabelsFor(instruments)));
+  return buildSongParts(analyzeSong(patterns, order, instruments, ownerLabelsFor(instruments)));
 }
 
 /** Does the song have `want` anywhere? False sends a rule to its "song lacks the role" fallback; true with no channel here means the part rests. */

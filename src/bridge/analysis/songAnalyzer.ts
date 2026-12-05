@@ -37,6 +37,7 @@ import { soundingSemitones, extractSynthTimbre, classifyBySynthParams, classifyB
 import { analyzeSampleForClassification, classifyBySpectralFeatures, sampleLoopOf, type SampleSpectrumFeatures } from './SampleSpectrum';
 import { samplePlaybackRate } from '@/engine/samplePlaybackRate';
 import { DRUM_SYNTHS } from '@/midi/performance/lightGuide';
+import { rowsPerBeat } from '@/lib/dub/musicalClock';
 
 // ─── Vocabulary ─────────────────────────────────────────────────────────────
 
@@ -93,9 +94,11 @@ export interface InstrumentUsage {
   /** Share of onsets on rows % 4 == 0 (the beat) and == 2 (the off-beat eighth). */
   onBeat: number;
   offBeat: number;
-  /** Share of onsets on rows % 8 == 0 and == 4 (bar halves: kick / snare positions). */
+  /** Share of onsets on beats 1/3 and on beats 2/4 (bar halves: kick / snare positions). */
   barStart: number;
   barMid: number;
+  /** Median note length in beats: how long a note owns its channel (a chop is short, a pad is long). */
+  lengthBeats: number;
   /** Share of onsets carrying the arpeggio effect (a chord on one channel). */
   arpeggio: number;
   /** Positions (order indices) the instrument plays in. */
@@ -121,9 +124,14 @@ export interface SongAnalysis {
   /**
    * Per part - an instrument as played on one channel, keyed "id:channel".
    * One chip waveform can be the bass on one channel and the lead on another;
-   * the sections are built from these.
+   * the sections are built from these. A part that plays two registers an
+   * octave or more apart on one channel (one sample as bass and as lead) is
+   * two parts: the register with more notes keeps "id:channel", the other is
+   * "id:channel:hi" or "id:channel:lo". `Onset.part` names each note's part.
    */
   parts: Map<string, InstrumentVerdict>;
+  /** Every note of the song, in order walked (position, channel, row). */
+  onsets: readonly Onset[];
   /** Per channel, its sections in order. */
   timeline: ChannelSection[][];
   /** Per channel, the role it plays most of the song ('silent' when never). */
@@ -136,7 +144,26 @@ export interface SongAnalysis {
 
 // ─── 1. Usage walk ──────────────────────────────────────────────────────────
 
-interface Onset { position: number; channel: number; row: number; instrument: number; pitch: number; written: number; period?: number; arp: boolean }
+/** One note of the song, as the one pattern walk found it. */
+export interface Onset {
+  /** Index into the walked order (unplayable entries removed); `ChannelSection` counts in these. */
+  position: number;
+  /** Index into the song order as given (unplayable entries keep their slot). */
+  orderIndex: number;
+  channel: number;
+  row: number;
+  instrument: number;
+  pitch: number;
+  written: number;
+  period?: number;
+  arp: boolean;
+  /** Rows until the channel's next note or note-off (or the pattern end): how long the note owns the channel. */
+  lengthRows: number;
+  /** Rows per beat where the note plays (2, 4, 8 or 16), from the speed in force. */
+  rowsPerBeat: number;
+  /** Key of the note's part in `SongAnalysis.parts`. */
+  part: string;
+}
 
 interface Walk {
   onsets: Onset[];
@@ -146,33 +173,101 @@ interface Walk {
   order: number[];
 }
 
+/**
+ * Rows per beat of each walked pattern. The tracker clock has 24 ticks to a
+ * beat, so speed 6 is 4 rows a beat, speed 3 is 8 and speed 12 is 2. The grid
+ * is the power of two nearest the clock's figure for the pattern's mean
+ * speed: a swing pair (F03/F06 on alternate rows) and speed 5 stay on 4.
+ * shortcut: the starting speed is read from MOD/XM import metadata only and
+ * speed commands are followed in order (no jumps or loops); other formats
+ * start at 6 until a speed command plays. Upgrade when analyzeSong is handed
+ * the song's initial speed.
+ */
+function rowsPerBeatOf(patterns: Pattern[], walked: { pattern: number }[]): number[] {
+  let speed = patterns[0]?.importMetadata?.modData?.initialSpeed || 6;
+  return walked.map(({ pattern }) => {
+    const channels = patterns[pattern].channels ?? [];
+    const rowCount = Math.max(0, ...channels.map((c) => c.rows?.length ?? 0));
+    let ticks = 0;
+    for (let row = 0; row < rowCount; row++) {
+      for (const c of channels) {
+        const cell = c.rows?.[row];
+        if (!cell) continue;
+        if (cell.effTyp === 15 && cell.eff > 0 && cell.eff < 32) speed = cell.eff;
+        if (cell.effTyp2 === 15 && cell.eff2 > 0 && cell.eff2 < 32) speed = cell.eff2;
+      }
+      ticks += speed;
+    }
+    const clock = rowsPerBeat(rowCount ? ticks / rowCount : speed);
+    // Composers write 4 rows to the beat at any slow speed (measured: lickaget F0A/F07 and
+    // world class dub F0C/F07 read wrong on a 2-row beat), so the grid only ever gets finer.
+    return Math.min(16, Math.max(4, 2 ** Math.floor(Math.log2(clock))));
+  });
+}
+
+/** The one walk of the pattern cells: every note with its instrument, length and grid. */
 function walkSong(patterns: Pattern[], order: number[], offsets: ReadonlyMap<number, number>): Walk {
-  const played = order.filter((p) => p >= 0 && p < patterns.length);
-  const walked = played.length > 0 ? played : patterns.map((_, i) => i);
+  // A note without an instrument number plays the channel's last one, across pattern boundaries.
+  const played = order.map((pattern, orderIndex) => ({ pattern, orderIndex })).filter((e) => e.pattern >= 0 && e.pattern < patterns.length);
+  const walked = played.length > 0 ? played : patterns.map((_, i) => ({ pattern: i, orderIndex: i }));
+  const grid = rowsPerBeatOf(patterns, walked);
   const onsets: Onset[] = [];
   const activeRows = new Map<number, number>();
   const channelCount = patterns[0]?.channels?.length ?? 0;
   const current: number[] = new Array(channelCount).fill(0);
   for (let position = 0; position < walked.length; position++) {
-    const pattern = patterns[walked[position]];
+    const pattern = patterns[walked[position].pattern];
     for (let ch = 0; ch < channelCount; ch++) {
       const rows = pattern.channels?.[ch]?.rows ?? [];
+      let open: Onset | null = null;
       for (let row = 0; row < rows.length; row++) {
         const cell = rows[row];
         if (!cell) continue;
         if (cell.instrument >= 1 && cell.instrument <= 128) current[ch] = cell.instrument;
         const inst = current[ch];
         if (inst > 0) activeRows.set(inst, (activeRows.get(inst) ?? 0) + 1);
+        // Any note cell - a note-off too - ends the note before it.
+        if (cell.note >= 1 && open) { open.lengthRows = row - open.row; open = null; }
         if (cell.note >= 1 && cell.note <= 96 && inst > 0) {
           const pitch = cell.note + (offsets.get(inst) ?? 0);
           // 0xy on a note: the classic tracker chord (arpeggio effect).
           const arp = (cell.effTyp === 0 && cell.eff > 0) || (cell.effTyp2 === 0 && cell.eff2 > 0);
-          onsets.push({ position, channel: ch, row, instrument: inst, pitch, written: cell.note, period: cell.period || undefined, arp });
+          open = {
+            position, orderIndex: walked[position].orderIndex, channel: ch, row, instrument: inst, pitch, written: cell.note,
+            period: cell.period || undefined, arp, lengthRows: rows.length - row, rowsPerBeat: grid[position], part: `${inst}:${ch}`,
+          };
+          onsets.push(open);
         }
       }
     }
   }
-  return { onsets, activeRows, order: walked };
+  return { onsets, activeRows, order: walked.map((e) => e.pattern) };
+}
+
+/**
+ * One sample as bass and as lead on one channel: a part whose pitches fall in
+ * two registers with an octave or more of nothing between them, eight notes
+ * or more in each, is two parts. The register with more notes keeps the
+ * "id:channel" key (it is the channel's main part for that instrument); the
+ * other gets ":hi" or ":lo". Noise has no register.
+ */
+function splitRegisters(onsets: Onset[], noisy: (instrument: number) => boolean): void {
+  const byPart = new Map<string, Onset[]>();
+  for (const o of onsets) if (!noisy(o.instrument)) (byPart.get(o.part) ?? byPart.set(o.part, []).get(o.part)!).push(o);
+  for (const [key, mine] of byPart) {
+    const pitches = [...new Set(mine.map((o) => o.pitch))].sort((a, b) => a - b);
+    let gap = 0, cut = 0;
+    for (let i = 1; i < pitches.length; i++) if (pitches[i] - pitches[i - 1] > gap) { gap = pitches[i] - pitches[i - 1]; cut = pitches[i]; }
+    if (gap < 12) continue;
+    const high = mine.filter((o) => o.pitch >= cut);
+    const low = mine.filter((o) => o.pitch < cut);
+    if (Math.min(high.length, low.length) < 8) continue;
+    // An octave line (bass hopping low-high-low) is one part: two parts play in separate stretches.
+    let crossings = 0;
+    for (let i = 1; i < mine.length; i++) if ((mine[i].pitch >= cut) !== (mine[i - 1].pitch >= cut)) crossings++;
+    if (crossings * 4 > mine.length) continue;
+    for (const o of high.length <= low.length ? high : low) o.part = `${key}:${high.length <= low.length ? 'hi' : 'lo'}`;
+  }
 }
 
 function median(xs: number[]): number {
@@ -184,9 +279,9 @@ function median(xs: number[]): number {
 
 // ─── 2. Playing evidence ────────────────────────────────────────────────────
 
-/** How instrument `id` is played - on one channel (a part) or on all of them. */
-function usageOf(id: number, walk: Walk, lowestMedian: number, channel?: number): InstrumentUsage {
-  const mine = walk.onsets.filter((o) => o.instrument === id && (channel === undefined || o.channel === channel));
+/** How instrument `id` is played - as one part or over all of them. */
+function usageOf(id: number, walk: Walk, lowestMedian: number, part?: string): InstrumentUsage {
+  const mine = walk.onsets.filter((o) => o.instrument === id && (part === undefined || o.part === part));
   const pitches = new Set(mine.map((o) => o.pitch));
   const medianPitch = median(mine.map((o) => o.pitch));
   // Motion: consecutive onsets on the same channel within the same position.
@@ -229,10 +324,11 @@ function usageOf(id: number, walk: Walk, lowestMedian: number, channel?: number)
     leaps: pairs ? leaps / pairs : 0,
     density: mine.length / Math.max(1, walk.activeRows.get(id) ?? 0),
     polyphony: rowKey.size ? polyRows / rowKey.size : 0,
-    onBeat: share((o) => o.row % 4 === 0),
-    offBeat: share((o) => o.row % 4 === 2),
-    barStart: share((o) => o.row % 8 === 0),
-    barMid: share((o) => o.row % 8 === 4),
+    onBeat: share((o) => o.row % o.rowsPerBeat === 0),
+    offBeat: share((o) => o.row % o.rowsPerBeat === o.rowsPerBeat / 2),
+    barStart: share((o) => o.row % (2 * o.rowsPerBeat) === 0),
+    barMid: share((o) => o.row % (2 * o.rowsPerBeat) === o.rowsPerBeat),
+    lengthBeats: median(mine.map((o) => o.lengthRows / o.rowsPerBeat)),
     arpeggio: share((o) => o.arp),
     positions: new Set(mine.map((o) => o.position)).size,
     channels: [...new Set(mine.map((o) => o.channel))].sort((a, b) => a - b),
@@ -619,15 +715,20 @@ function timelineOf(walk: Walk, channelCount: number, parts: Map<string, Instrum
   for (let ch = 0; ch < channelCount; ch++) {
     // Per position: onsets per instrument.
     const perPos: Map<number, number>[] = Array.from({ length: positions }, () => new Map());
-    for (const o of walk.onsets) if (o.channel === ch) perPos[o.position].set(o.instrument, (perPos[o.position].get(o.instrument) ?? 0) + 1);
+    const perPosPart: Map<string, number>[] = Array.from({ length: positions }, () => new Map());
+    for (const o of walk.onsets) {
+      if (o.channel !== ch) continue;
+      perPos[o.position].set(o.instrument, (perPos[o.position].get(o.instrument) ?? 0) + 1);
+      perPosPart[o.position].set(o.part, (perPosPart[o.position].get(o.part) ?? 0) + 1);
+    }
     const roleAt = (pos: number): { role: InstrumentSection; instruments: number[]; also?: InstrumentRole } => {
       const counts = perPos[pos];
       if (counts.size === 0) return { role: 'silent', instruments: [] };
       const instruments = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => id);
       if (hardware[ch]) return { role: hardware[ch]!, instruments };
       const byRole = new Map<InstrumentRole, number>();
-      for (const [id, n] of counts) {
-        const r = parts.get(`${id}:${ch}`)?.role ?? 'lead';
+      for (const [key, n] of perPosPart[pos]) {
+        const r = parts.get(key)?.role ?? 'lead';
         byRole.set(r, (byRole.get(r) ?? 0) + n);
       }
       const ranked = [...byRole.entries()].sort((a, b) => b[1] - a[1]);
@@ -703,6 +804,7 @@ export function analyzeSong(
     offsets.set(id, soundingOffset(inst, sound.timbre));
   }
   const walk = walkSong(patterns, order, offsets);
+  splitRegisters(walk.onsets, (id) => sounds.get(id)?.timbre.noisy ?? false);
   const used = new Set(walk.onsets.map((o) => o.instrument));
 
   // The song's register floor: the lowest median among pitched PARTS played
@@ -711,6 +813,7 @@ export function analyzeSong(
   const byPart = new Map<string, number[]>();
   for (const o of walk.onsets) {
     if (sounds.get(o.instrument)?.timbre.noisy) continue;
+    // Keyed before the register split: a few low notes split off must not move the floor.
     const k = `${o.instrument}:${o.channel}`;
     (byPart.get(k) ?? byPart.set(k, []).get(k)!).push(o.pitch);
   }
@@ -724,8 +827,8 @@ export function analyzeSong(
     const sound = sounds.get(id) ?? { timbre: UNKNOWN_TIMBRE };
     const label = labels?.get(id);
     verdicts.set(id, verdictOf(id, instruments.get(id), usageOf(id, walk, lowest), sound, trustNames, label));
-    for (const ch of new Set(walk.onsets.filter((o) => o.instrument === id).map((o) => o.channel))) {
-      parts.set(`${id}:${ch}`, verdictOf(id, instruments.get(id), usageOf(id, walk, lowest, ch), sound, trustNames, label));
+    for (const key of new Set(walk.onsets.filter((o) => o.instrument === id).map((o) => o.part))) {
+      parts.set(key, verdictOf(id, instruments.get(id), usageOf(id, walk, lowest, key), sound, trustNames, label));
     }
   }
 
@@ -761,7 +864,7 @@ export function analyzeSong(
     return toLegacy(role, lead !== undefined ? parts.get(`${lead}:${ch}`) : undefined);
   });
 
-  const analysis: SongAnalysis = { instruments: verdicts, parts, timeline, channelRoles, legacyRoles, namesInformative: trustNames };
+  const analysis: SongAnalysis = { instruments: verdicts, parts, onsets: walk.onsets, timeline, channelRoles, legacyRoles, namesInformative: trustNames };
   _cache.set(patterns, { key: cacheKey, value: analysis });
   return analysis;
 }

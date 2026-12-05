@@ -67,4 +67,42 @@ describe('song parts', () => {
     }
     expect(seen.size).toBeGreaterThan(0);
   });
+
+  // The beat grid follows the song's speed, never coarser than 4 rows (measured:
+  // world class dub at F0C/F07 loses its one-drop snare on a 2-row beat).
+  it.each([
+    ['world class dub', 4],
+    ['follow me to hell', 8], // speed 2
+    ['rumors-riddim', 4], // F06/F03 swing pairs
+  ])('%s: onsets carry a %i-row beat and the rows they hold the lane', async (name, rowsPerBeat) => {
+    const { analyzeSong } = await import('../songAnalyzer');
+    const song = await loadCorpusSong(CORPUS.concat(RUMORS).find((p) => p.includes(name))!);
+    const analysis = analyzeSong(song.patterns, song.songPositions ?? [], new Map(song.instruments.map((i) => [i.id, i])));
+    expect(analysis.onsets.length).toBeGreaterThan(0);
+    for (const o of analysis.onsets) {
+      expect(o.rowsPerBeat).toBe(rowsPerBeat);
+      expect(o.lengthRows).toBeGreaterThanOrEqual(1);
+    }
+  });
+
+  it('bookworm: instrument 18 on channel 5 is two parts by register, the low one a bass', async () => {
+    const { analyzeSong } = await import('../songAnalyzer');
+    const { partKindOf } = await import('../songParts');
+    const song = await loadCorpusSong(CORPUS.find((p) => p.includes('bookworm'))!);
+    const analysis = analyzeSong(song.patterns, song.songPositions ?? [], new Map(song.instruments.map((i) => [i.id, i])));
+    const low = analysis.onsets.filter((o) => o.part === '18:5:lo');
+    const high = analysis.onsets.filter((o) => o.part === '18:5');
+    expect(low.length).toBeGreaterThanOrEqual(8);
+    expect(high.length).toBeGreaterThan(low.length);
+    expect(Math.min(...high.map((o) => o.pitch)) - Math.max(...low.map((o) => o.pitch))).toBeGreaterThanOrEqual(12);
+    expect(partKindOf(analysis.parts.get('18:5:lo')!)).toBe('bass');
+  });
+
+  // An octave bass hops registers note by note: one part, not two.
+  it('hexplosion: the octave bass (instrument 5, channel 1) stays one part', async () => {
+    const { analyzeSong } = await import('../songAnalyzer');
+    const song = await loadCorpusSong(CORPUS.find((p) => p.includes('hexplosion'))!);
+    const analysis = analyzeSong(song.patterns, song.songPositions ?? [], new Map(song.instruments.map((i) => [i.id, i])));
+    expect([...analysis.parts.keys()].filter((k) => k === '5:1' || k.startsWith('5:1:'))).toEqual(['5:1']);
+  });
 });
