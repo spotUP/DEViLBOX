@@ -5,8 +5,10 @@
  * Contains all synth-specific change handlers and the editor mode dispatch logic.
  */
 
-import React, { useCallback, useEffect, useRef, useState, lazy, Suspense } from 'react';
+import React, { useCallback, useEffect, useRef, useState, Suspense, type ComponentType } from 'react';
+import { lazyNoSuspend } from '@/lib/perf/lazyNoSuspend';
 import { useGTUltraStore } from '@stores/useGTUltraStore';
+import { trackInstrumentEditorControlsLoad } from '@/lib/perf/instrumentEditorOpenMarks';
 import type { InstrumentConfig, EffectConfig, ReBirth303Config, ReBirth808Config, ReBirth909Config } from '@typedefs/instrument';
 import { DEFAULT_TB303 } from '@typedefs/instrument';
 import type { GTUltraConfig } from '@typedefs/instrument/exotic';
@@ -84,12 +86,22 @@ import { klysInstrumentIndex } from '@/engine/klystrack/klysInstrumentFields';
 // ============================================================================
 
 // Loading spinner for lazy components
-const LoadingControls = () => (
-  <div className="flex items-center justify-center py-8 text-text-secondary">
-    <div className="animate-spin w-6 h-6 border-2 border-current border-t-transparent rounded-full" />
-    <span className="ml-2">Loading controls...</span>
-  </div>
-);
+const LoadingControls = () => {
+  // Timing mark: spinner unmount = the lazy controls chunk resolved.
+  useEffect(() => trackInstrumentEditorControlsLoad(), []);
+  return (
+    <div className="flex items-center justify-center py-8 text-text-secondary">
+      <div className="animate-spin w-6 h-6 border-2 border-current border-t-transparent rounded-full" />
+      <span className="ml-2">Loading controls...</span>
+    </div>
+  );
+};
+
+// Local `lazy`: same call shape as React.lazy, but shows LoadingControls itself
+// and never suspends, so a loaded chunk is not held back by React's 300 ms
+// Suspense reveal throttle (see lazyNoSuspend).
+const lazy = <C extends ComponentType<never>>(load: () => Promise<{ default: C }>) =>
+  lazyNoSuspend(load, LoadingControls);
 
 // Lazy-loaded synth-specific controls
 const TB303Controls = lazy(() => import('../controls/TB303Controls').then(m => ({ default: m.TB303Controls })));

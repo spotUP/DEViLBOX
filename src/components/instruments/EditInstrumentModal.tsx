@@ -28,6 +28,7 @@ import { CollapsedPanelStrip } from '@components/ui/CollapsedPanelStrip';
 import type { InstrumentConfig, SynthType } from '@typedefs/instrument';
 import { ToneEngine } from '@engine/ToneEngine';
 import { instrumentDisplayName } from '@/lib/instruments/instrumentDisplayName';
+import { measureInstrumentEditorFirstPaint } from '@/lib/perf/instrumentEditorOpenMarks';
 import { InstrumentEffectsModal } from '@components/effects/InstrumentEffectsModal';
 
 // ============================================================================
@@ -102,6 +103,9 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
       // Ignore storage errors
     }
   }, [leftPanelCollapsed]);
+
+  // Timing mark: start (useUIStore.openModal) -> first painted frame.
+  useEffect(() => { measureInstrumentEditorFirstPaint(); }, []);
 
   // Reset to create mode when prop changes
   useEffect(() => {

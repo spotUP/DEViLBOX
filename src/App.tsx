@@ -3,6 +3,7 @@
  */
 
 import { useEffect, useState, useCallback, lazy, Suspense } from 'react';
+import { lazyNoSuspend } from '@/lib/perf/lazyNoSuspend';
 import { useShallow } from 'zustand/react/shallow';
 import { AppLayout } from '@components/layout/AppLayout';
 import { TrackerView } from '@components/tracker/TrackerView';
@@ -85,7 +86,10 @@ const HelpModal = lazy(() => import('./components/help/HelpModal').then(m => ({ 
 const LogViewerModal = lazy(() => import('@components/dialogs/LogViewerModal').then(m => ({ default: m.LogViewerModal })));
 const RegisterViewModal = lazy(() => import('@components/dialogs/RegisterViewModal').then(m => ({ default: m.RegisterViewModal })));
 const ExportDialog = lazy(() => import('@lib/export/ExportDialog').then(m => ({ default: m.ExportDialog })));
-const EditInstrumentModal = lazy(() => import('@components/instruments/EditInstrumentModal').then(m => ({ default: m.EditInstrumentModal })));
+// Named loader: App also calls it while idle, so the first open does not wait on the fetch.
+// Not React.lazy: that suspends on first render even when preloaded, and React
+// then delays the reveal 300 ms (see lazyNoSuspend).
+const EditInstrumentModal = lazyNoSuspend(() => import('@components/instruments/EditInstrumentModal').then(m => ({ default: m.EditInstrumentModal })));
 const MasterEffectsModal = lazy(() => import('@components/effects').then(m => ({ default: m.MasterEffectsModal })));
 const InstrumentEffectsModal = lazy(() => import('@components/effects').then(m => ({ default: m.InstrumentEffectsModal })));
 const EffectParameterEditor = lazy(() => import('@components/effects').then(m => ({ default: m.EffectParameterEditor })));
@@ -240,6 +244,18 @@ function App() {
   // now; song loads wait for the jingle. Exactly one blocking dialog opens at
   // start, and closing it (closeStartDialog) is the gesture that starts the jingle.
   useEffect(() => { beginStartupSequence(); }, []);
+
+  // Fetch the instrument editor chunk while idle. Without this the first open
+  // shows nothing (Suspense fallback is null) until the whole chunk has loaded.
+  useEffect(() => {
+    const preload = () => { EditInstrumentModal.preload().catch(() => {}); };
+    if (typeof window.requestIdleCallback === 'function') {
+      const id = window.requestIdleCallback(preload, { timeout: 10000 });
+      return () => window.cancelIdleCallback(id);
+    }
+    const id = window.setTimeout(preload, 3000);
+    return () => window.clearTimeout(id);
+  }, []);
 
   // The one start dialog: Tip of the day / What's new on every start, or the
   // collaboration modal for a ?collab=CODE link.
