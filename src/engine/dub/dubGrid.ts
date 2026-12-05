@@ -26,6 +26,9 @@ import { useTrackerStore } from '@/stores/useTrackerStore';
 import type { DubBusSettings } from '@/types/dub';
 import * as Tone from 'tone';
 import { rowsPerBeat, DEFAULT_MUSICAL_CLOCK_SETTINGS } from '@/lib/dub/musicalClock';
+import { useInstrumentStore } from '@/stores/useInstrumentStore';
+import { songPartsOf, partChannelsAt, nextPartNote, type PartTarget, type SongParts } from '@/bridge/analysis/songParts';
+import type { InstrumentConfig } from '@/types/instrument/defaults';
 
 /**
  * Rows per beat at the DEFAULT speed of 6 ticks/row. Kept for callers that
@@ -199,4 +202,72 @@ export function msToNextChannelOnset(ch: number, bpm: number, maxBeats = 2): num
     }
   } catch { /* store not ready */ }
   return null;
+}
+
+// ── Parts: aim at the instrument's notes, not at the channel ────────────────
+// A tracker channel is a lane several parts share (rumors riddim.mod channel 1
+// is snare AND skank), so "the channel's next note" is as likely the snare as
+// the chop. These read the song's parts (bridge/analysis/songParts) at the
+// playing position. Plan: thoughts/shared/plans/2026-12-05_part-detection-for-dub.md
+
+let _instRef: unknown = null;
+let _instMap = new Map<number, InstrumentConfig>();
+
+/** The playing song's parts and the order position being played, or null with no song. */
+function liveParts(): { parts: SongParts; position: number } | null {
+  const tracker = useTrackerStore.getState();
+  const patterns = tracker.patterns;
+  const order: number[] = tracker.patternOrder ?? [];
+  if (!Array.isArray(patterns) || patterns.length === 0) return null;
+  const insts = useInstrumentStore.getState().instruments;
+  if (insts !== _instRef) {
+    // One map per instrument array, so analyzeSong's cache keeps hitting.
+    _instRef = insts;
+    _instMap = new Map();
+    for (const inst of insts) if (inst && typeof inst.id === 'number') _instMap.set(inst.id, inst);
+  }
+  // Engines that never drive currentPositionIndex still report the pattern.
+  const position = order[tracker.currentPositionIndex] === tracker.currentPatternIndex
+    ? tracker.currentPositionIndex
+    : order.indexOf(tracker.currentPatternIndex);
+  if (position < 0) return null;
+  return { parts: songPartsOf(patterns, order, _instMap), position };
+}
+
+/** Channels carrying `want` in the playing position, most notes first. */
+export function partChannelsNow(want: PartTarget): number[] {
+  try {
+    const live = liveParts();
+    return live ? partChannelsAt(live.parts, want, live.position) : [];
+  } catch { return []; }
+}
+
+export interface PartOnset {
+  channel: number;
+  instrument: number;
+  /** Until the note starts. */
+  onsetMs: number;
+  /** How long the note owns its channel: to the channel's next note or the pattern end. */
+  lengthMs: number;
+}
+
+/**
+ * The next note of part `want` (on `channel` only when given), or null when
+ * the part has none within `maxBeats`. msToNextChannelOnset's part-aware
+ * sibling: same quarter-row grace, same current-position-only scan. A throw
+ * that opens at `onsetMs` and holds at most `lengthMs` sends that one note
+ * and not the channel's next instrument.
+ */
+export function nextPartOnset(want: PartTarget, bpm: number, channel?: number, maxBeats = 2): PartOnset | null {
+  try {
+    const live = liveParts();
+    if (!live) return null;
+    const rowNow = getCurrentRow();
+    if (!Number.isFinite(rowNow)) return null;
+    const rpb = liveRowsPerBeat();
+    const rowMs = 60000 / Math.max(30, Math.min(300, bpm || 120)) / rpb;
+    const note = nextPartNote(live.parts, want, live.position, Math.ceil(rowNow - 0.25), maxBeats * rpb, channel);
+    if (!note) return null;
+    return { channel: note.channel, instrument: note.instrument, onsetMs: Math.max(0, (note.row - rowNow) * rowMs), lengthMs: note.lengthRows * rowMs };
+  } catch { return null; }
 }
