@@ -621,6 +621,8 @@ export class LibopenmptEngine {
       positionLeadSec?: number;
       /** False for a player that does not own the edit bridge (a DJ deck): its song never takes the tracker module. Default true. */
       editBridge?: boolean;
+      /** Order the module loops to at song end (selected order-list subsong); undefined = song restart position. */
+      loopStartOrder?: number;
     },
   ): Promise<{ started: boolean }> {
     await this.ready();
@@ -692,6 +694,9 @@ export class LibopenmptEngine {
     this.onEnded = () => {
       if (coordinator.onSongEnd) coordinator.onSongEnd();
     };
+
+    // Sent on every start so a previous subsong's loop order never carries over (-1 clears it).
+    this.workletNode?.port.postMessage({ cmd: 'config', val: { loopStartOrder: opts.loopStartOrder ?? -1 } });
 
     // Start playback unless the replayer is muted (paused-on-load case).
     if (!opts.startMuted) {

@@ -196,3 +196,17 @@ export function orderSubsongStarts(song: WalkedSong): number[] {
   }
   return starts.length ? starts : [0];
 }
+
+/**
+ * The order a song loops to at its end while an order-list subsong plays: that subsong's start.
+ * Undefined for subsong 1 (index 0), no subsongs, or a start past the song length, so the
+ * player keeps the song's own restart position.
+ */
+export function orderSubsongLoopStart(
+  subs: { starts: number[]; current: number } | null | undefined,
+  songLength: number,
+): number | undefined {
+  if (!subs || subs.current <= 0) return undefined;
+  const start = subs.starts[subs.current];
+  return start !== undefined && start < songLength ? start : undefined;
+}

@@ -5,7 +5,7 @@
  * selected subsong's start.
  */
 import { describe, it, expect, afterEach } from 'vitest';
-import { orderSubsongStarts, timeOrderPositions } from '../orderWalk';
+import { orderSubsongLoopStart, orderSubsongStarts, timeOrderPositions } from '../orderWalk';
 import { loadCorpusSong } from '@/bridge/analysis/__tests__/classifierCorpus';
 import { useFormatStore } from '@stores/useFormatStore';
 
@@ -39,5 +39,17 @@ describe('order-list subsongs', () => {
     expect(sub).not.toBe(main); // the start is in the cache key
     expect(sub.onsets.length).toBeGreaterThan(0);
     expect(Math.min(...sub.onsets.map((o) => o.orderIndex))).toBeGreaterThanOrEqual(13);
+  });
+
+  it('m.mod subsong 2 loops back to order 11 at song end, not to the restart position', async () => {
+    const song = await loadCorpusSong(M_MOD);
+    const starts = orderSubsongStarts(song);
+    expect(orderSubsongLoopStart({ starts, current: 1 }, song.songLength)).toBe(11);
+    expect(orderSubsongLoopStart({ starts, current: 6 }, song.songLength)).toBe(36);
+    // subsong 1 or no subsongs keep the song's own restart position
+    expect(orderSubsongLoopStart({ starts, current: 0 }, song.songLength)).toBeUndefined();
+    expect(orderSubsongLoopStart(null, song.songLength)).toBeUndefined();
+    // a start past the song length is never a loop target
+    expect(orderSubsongLoopStart({ starts: [0, 99], current: 1 }, 40)).toBeUndefined();
   });
 });

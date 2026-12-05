@@ -26,6 +26,7 @@ tar xzf "$TMP/libopenmpt.tar.gz" -C "$TMP"
 cd "$TMP/libopenmpt-0.8.4+release"
 patch -p1 < "$HERE/devilbox-taps.patch"
 patch -p1 < "$HERE/devilbox-edit.patch"
+patch -p1 < "$HERE/devilbox-loop-start.patch"
 # emscripten 4.0.16 leaves Module.wasmTable undefined; see wasm-table.pre.js.
 echo "LDFLAGS += --pre-js $HERE/wasm-table.pre.js" >> build/make/config-emscripten.mk
 # -Oz makes emscripten 4.0.16 assume TextDecoder exists (TEXTDECODER=2). The tracker

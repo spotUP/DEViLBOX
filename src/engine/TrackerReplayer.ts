@@ -45,6 +45,7 @@ import { setCellInPattern } from '@/stores/tracker/patternEditActions';
 import { useAutomationStore } from '@/stores/useAutomationStore';
 import { useCursorStore } from '@/stores/useCursorStore';
 import { useFormatStore } from '@/stores/useFormatStore';
+import { orderSubsongLoopStart } from '@/lib/tracker/orderWalk';
 import { decodeVolumeColumn, noteStartLevel } from '@/lib/tracker/volumeColumn';
 import { furnaceCellChipEffects, cellSetVolumeLevel } from './replayer/furnaceCellEffects';
 import { SnesFirBlender, isSnesInstrument, SNES_FIR_BLEND_EFFECT, SNES_FIR_TAP_EFFECT, SNES_FIR_TAP_COUNT } from '@/lib/furnace/snesFirBlend';
@@ -2981,6 +2982,9 @@ export class TrackerReplayer {
           startMuted: this._muted,
           positionLeadSec: this._replacedInstruments.size > 0 ? LibopenmptEngine.HYBRID_POSITION_LEAD_SEC : 0,
           editBridge: !this.isDJDeck,
+          // An order-list subsong loops to its own start at song end, inside libopenmpt.
+          loopStartOrder: this.isDJDeck ? undefined
+            : orderSubsongLoopStart(useFormatStore.getState().orderSubsongs, this.song.songLength),
         });
         if (!result.started && !this.isDJDeck) releaseLoadedSongEngine();
         if (gen !== this._playGeneration) return;
@@ -4322,8 +4326,8 @@ export class TrackerReplayer {
       if (this.songPos >= this.song.songLength) {
         // An order-list subsong (format store orderSubsongs) loops to its own start, not the song's.
         const subs = this.isDJDeck ? null : useFormatStore.getState().orderSubsongs;
-        const subStart = subs && subs.current > 0 ? subs.starts[subs.current] : undefined;
-        this.songPos = subStart !== undefined && subStart < this.song.songLength ? subStart
+        const subStart = orderSubsongLoopStart(subs, this.song.songLength);
+        this.songPos = subStart !== undefined ? subStart
           : this.song.restartPosition < this.song.songLength
             ? this.song.restartPosition
             : 0;

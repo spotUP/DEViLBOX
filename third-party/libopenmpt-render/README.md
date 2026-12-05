@@ -29,6 +29,10 @@ every libopenmpt format with (XM, S3M, IT, MPTM, ...; MOD goes to UADE).
   `HEAPU16`/`HEAP64`/`HEAPU64` runtime methods. `build.sh` also writes the result to
   `public/chiptune3/libopenmpt.worklet.js`. Measured 2026-10-23: 30 s renders of a MOD
   and an XM are byte-identical to the previous shipped worklet binary.
+- `devilbox-loop-start.patch` (applied after the edit patch): `openmpt_module_set_loop_start_order(mod, order)`
+  (`CSoundFile::m_loopStartOrder`, read at song end in `Sndmix.cpp`): with a selected order-list subsong
+  the song end loops to that subsong's start order instead of the restart position (-1 clears). The
+  tracker worklet sets it from `useFormatStore.orderSubsongs`, as `TrackerReplayer` loops its own song end.
 - Measured 2026-10-13 (30 s renders, Node): taps on, the mix stays within
   5e-6 (-106 dBFS) of the shipped binary (each tapped channel keeps its own
   end-of-sample click-removal tail, which decays in integer steps), and the taps

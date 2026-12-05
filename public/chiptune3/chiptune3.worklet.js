@@ -51,6 +51,12 @@ function ctlSet(modulePtr, key, value) {
 	libopenmpt.stackRestore(stack)
 }
 
+// The selected order-list subsong's start: song end loops there, not to the restart position
+// (-1 = the restart position). Every instance gets it so slots wrap with the main module.
+function setLoopStart(modulePtr, order) {
+	if (libopenmpt._openmpt_module_set_loop_start_order) libopenmpt._openmpt_module_set_loop_start_order(modulePtr, order)
+}
+
 // Every module instance (main, isolation slot, dub slot, oscilloscope copy)
 // renders through the A1200 resampler model.
 function setAmigaResampler(modulePtr) {
@@ -141,6 +147,7 @@ class MPT extends AudioWorkletProcessor {
 			repeatCount: -1,		// -1 = play endless, 0 = play once, do not repeat
 			stereoSeparation: 100,	// percents
 			interpolationFilter: 0,	// https://lib.openmpt.org/doc/group__openmpt__module__render__param.html
+			loopStartOrder: -1,		// song end loops to this order (selected order-list subsong); -1 = restart position
 		}
 		this.channels = 0
 		this.lastStateRow = -1
@@ -414,6 +421,11 @@ class MPT extends AudioWorkletProcessor {
 					this.forEachIsolationSlot_(s => {
 						if (s.modulePtr) libopenmpt._openmpt_module_set_render_param(s.modulePtr, OPENMPT_MODULE_RENDER_INTERPOLATIONFILTER_LENGTH, v.interpolationFilter)
 					})
+				}
+				if (v.loopStartOrder !== undefined && this.modulePtr) {
+					setLoopStart(this.modulePtr, v.loopStartOrder)
+					this.forEachIsolationSlot_(s => setLoopStart(s.modulePtr, v.loopStartOrder))
+					this.seekOscModules_(m => setLoopStart(m, v.loopStartOrder))
 				}
 				break
 			case 'play':
@@ -826,6 +838,7 @@ class MPT extends AudioWorkletProcessor {
 
 		// set config options on module
 		libopenmpt._openmpt_module_set_repeat_count(this.modulePtr, this.config.repeatCount)
+		setLoopStart(this.modulePtr, this.config.loopStartOrder)
 		libopenmpt._openmpt_module_set_render_param(this.modulePtr, OPENMPT_MODULE_RENDER_STEREOSEPARATION_PERCENT, this.config.stereoSeparation)
 		libopenmpt._openmpt_module_set_render_param(this.modulePtr, OPENMPT_MODULE_RENDER_INTERPOLATIONFILTER_LENGTH, this.config.interpolationFilter)
 
@@ -1133,6 +1146,7 @@ class MPT extends AudioWorkletProcessor {
 
 		// Apply config to match main module
 		libopenmpt._openmpt_module_set_repeat_count(modulePtr, this.config.repeatCount)
+		setLoopStart(modulePtr, this.config.loopStartOrder)
 		libopenmpt._openmpt_module_set_render_param(modulePtr, OPENMPT_MODULE_RENDER_STEREOSEPARATION_PERCENT, this.config.stereoSeparation)
 		libopenmpt._openmpt_module_set_render_param(modulePtr, OPENMPT_MODULE_RENDER_INTERPOLATIONFILTER_LENGTH, this.config.interpolationFilter)
 
@@ -1291,6 +1305,7 @@ class MPT extends AudioWorkletProcessor {
 
 		// Match main module config + Amiga resampler emulation.
 		libopenmpt._openmpt_module_set_repeat_count(modulePtr, this.config.repeatCount)
+		setLoopStart(modulePtr, this.config.loopStartOrder)
 		libopenmpt._openmpt_module_set_render_param(modulePtr, OPENMPT_MODULE_RENDER_STEREOSEPARATION_PERCENT, this.config.stereoSeparation)
 		libopenmpt._openmpt_module_set_render_param(modulePtr, OPENMPT_MODULE_RENDER_INTERPOLATIONFILTER_LENGTH, this.config.interpolationFilter)
 		setAmigaResampler(modulePtr)
@@ -1420,6 +1435,7 @@ class MPT extends AudioWorkletProcessor {
 		}
 
 		libopenmpt._openmpt_module_set_repeat_count(modulePtr, this.config.repeatCount)
+		setLoopStart(modulePtr, this.config.loopStartOrder)
 		libopenmpt._openmpt_module_set_render_param(modulePtr, OPENMPT_MODULE_RENDER_STEREOSEPARATION_PERCENT, this.config.stereoSeparation)
 		libopenmpt._openmpt_module_set_render_param(modulePtr, OPENMPT_MODULE_RENDER_INTERPOLATIONFILTER_LENGTH, this.config.interpolationFilter)
 		setAmigaResampler(modulePtr)

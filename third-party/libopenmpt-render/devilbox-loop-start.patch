@@ -1,0 +1,79 @@
+diff -ruN a/libopenmpt/libopenmpt.h b/libopenmpt/libopenmpt.h
+--- a/libopenmpt/libopenmpt.h	2026-12-05 16:55:11
++++ b/libopenmpt/libopenmpt.h	2026-12-05 16:55:27
+@@ -1285,6 +1285,8 @@
+ LIBOPENMPT_API int openmpt_module_set_initial_speed( openmpt_module * mod, int32_t speed );
+ LIBOPENMPT_API int openmpt_module_set_initial_tempo( openmpt_module * mod, int32_t tempo );
+ LIBOPENMPT_API int openmpt_module_set_midi_macro( openmpt_module * mod, int32_t index, const char * macro );
++/* DEViLBOX: song end loops to order `order` (the selected order-list subsong's start) instead of the restart position; -1 clears. */
++LIBOPENMPT_API int openmpt_module_set_loop_start_order( openmpt_module * mod, int32_t order );
+ 
+ /*! \brief Get the number of sub-songs
+  *
+diff -ruN a/libopenmpt/libopenmpt_c.cpp b/libopenmpt/libopenmpt_c.cpp
+--- a/libopenmpt/libopenmpt_c.cpp	2026-12-05 16:55:11
++++ b/libopenmpt/libopenmpt_c.cpp	2026-12-05 16:55:27
+@@ -1186,6 +1186,15 @@
+ 	}
+ 	return 0;
+ }
++int openmpt_module_set_loop_start_order( openmpt_module * mod, int32_t order ) {
++	try {
++		openmpt::interface::check_soundfile( mod );
++		return mod->impl->edit_set_loop_start_order( order );
++	} catch ( ... ) {
++		openmpt::report_exception( __func__, mod );
++	}
++	return 0;
++}
+ 
+ int32_t openmpt_module_get_num_subsongs( openmpt_module * mod ) {
+ 	try {
+diff -ruN a/libopenmpt/libopenmpt_impl.cpp b/libopenmpt/libopenmpt_impl.cpp
+--- a/libopenmpt/libopenmpt_impl.cpp	2026-12-05 16:55:11
++++ b/libopenmpt/libopenmpt_impl.cpp	2026-12-05 16:55:27
+@@ -1500,6 +1500,10 @@
+ 	m_sndFile->m_MidiCfg.Zxx[static_cast<std::size_t>( index )] = std::string_view( macro );
+ 	return 1;
+ }
++int module_impl::edit_set_loop_start_order( std::int32_t order ) {
++	m_sndFile->m_loopStartOrder = order < 0 ? OpenMPT::ORDERINDEX_INVALID : static_cast<OpenMPT::ORDERINDEX>( order );
++	return 1;
++}
+ 
+ std::int32_t module_impl::get_num_subsongs() const {
+ 	std::unique_ptr<subsongs_type> subsongs_temp = has_subsongs_inited() ? std::unique_ptr<subsongs_type>() : std::make_unique<subsongs_type>( get_subsongs() );
+diff -ruN a/libopenmpt/libopenmpt_impl.hpp b/libopenmpt/libopenmpt_impl.hpp
+--- a/libopenmpt/libopenmpt_impl.hpp	2026-12-05 16:55:11
++++ b/libopenmpt/libopenmpt_impl.hpp	2026-12-05 16:55:27
+@@ -251,6 +251,7 @@
+ 	int edit_set_initial_speed( int32_t speed );
+ 	int edit_set_initial_tempo( int32_t tempo );
+ 	int edit_set_midi_macro( int32_t index, const char * macro );
++	int edit_set_loop_start_order( int32_t order );
+ 	std::size_t read_channel_tap( std::int32_t channel, std::size_t count, float * left, float * right ) const;
+ 	std::int32_t get_num_subsongs() const;
+ 	std::int32_t get_num_channels() const;
+diff -ruN a/soundlib/Sndfile.h b/soundlib/Sndfile.h
+--- a/soundlib/Sndfile.h	2026-12-05 16:55:11
++++ b/soundlib/Sndfile.h	2026-12-05 16:55:27
+@@ -532,6 +532,7 @@
+ 	ResamplingMode m_nResampling; // Resampling mode (if overriding the globally set resampling)
+ 	int32 m_nRepeatCount = 0;     // -1 means repeat infinitely.
+ 	ORDERINDEX m_restartOverridePos = 0, m_maxOrderPosition = 0;
++	ORDERINDEX m_loopStartOrder = ORDERINDEX_INVALID;  // DEViLBOX: song end loops here (the selected order-list subsong) when set
+ 	std::vector<ModChannelSettings> ChnSettings;  // Initial channels settings
+ 	CPatternContainer Patterns;
+ 	ModSequenceSet Order;  // Pattern sequences (order lists)
+diff -ruN a/soundlib/Sndmix.cpp b/soundlib/Sndmix.cpp
+--- a/soundlib/Sndmix.cpp	2026-12-05 16:55:11
++++ b/soundlib/Sndmix.cpp	2026-12-05 16:55:27
+@@ -482,6 +482,8 @@
+ 				if ((m_PlayState.m_nPattern == PATTERNINDEX_INVALID) || (m_PlayState.m_nCurrentOrder >= songEnd))
+ 				{
+ 					ORDERINDEX restartPosOverride = m_maxOrderPosition ? m_restartOverridePos : Order().GetRestartPos();
++					if(m_loopStartOrder != ORDERINDEX_INVALID && m_loopStartOrder < songEnd)  // DEViLBOX: subsong loops to its own start
++						restartPosOverride = m_loopStartOrder;
+ 					if(restartPosOverride == 0 && m_PlayState.m_nCurrentOrder <= songEnd && m_PlayState.m_nCurrentOrder > 0)
+ 					{
+ 						// Subtune detection. Subtunes are separated by "---" order items, so if we're in a
