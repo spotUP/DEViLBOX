@@ -104,10 +104,11 @@ export const GENERATED_PRESENCE: Readonly<Record<string, number>> = {
    *  the siren was referenced to programme PEAK and came out "MUCH louder than
    *  the music". That guard is worth more than the extra 0.1, so the value
    *  moved rather than the test. */
-  siren: 1.6,   // 1.25 -> 1.6 (+2 dB), 2026-09-30: owner "crack, siren, radio -> louder".
-                // Less than the transients' step: a sustained tone reads louder,
-                // and 2.0 sat 2.6 dB from the level of the 2026-09-18 "MUCH louder
-                // than the music" regression.
+  siren: 0.6,   // 1.25 -> 1.6 (+2 dB), 2026-09-30: owner "crack, siren, radio -> louder".
+                // 1.6 -> 0.6 (-8.5 dB), 2026-12-05: owner "siren, crack, slam ... really
+                // loud compared to the music". overlayLevelVsMusic.test.ts measured 1.6
+                // at +2.7 dB OVER the music's RMS at the bus output; 0.6 puts it about
+                // 6 dB under, where an overlay sits WITH the mix. It also feeds the echo.
   /** A marker, not an event. */
   sonarPing: 0.45,
   /** A shriek — the loudest thing here by design, still bounded.
@@ -123,7 +124,8 @@ export const GENERATED_PRESENCE: Readonly<Record<string, number>> = {
    *  it references the programme's PEAK rather than its RMS; 0.75 keeps it
    *  under the mix's own peak, which is the headroom the original note is
    *  about. */
-  subSwell: 0.75,
+  subSwell: 0.38,  // 0.75 -> 0.38 (-6 dB), 2026-12-05: measured at the music's own RMS
+                   // (-0.3 dB) at the output; an overlay sits ~6 dB under it.
   /**
    * The sub pulse — peak-referenced from 2026-10-01, alongside its removal from
    * SUSTAINED_SOURCES. 0.8 keeps it a shade above `subSwell`'s 0.75, which is
@@ -148,7 +150,10 @@ export const GENERATED_PRESENCE: Readonly<Record<string, number>> = {
    * because it already carries a direct sub thump; kick reaches the output only
    * through the spring and needs the headroom.
    */
-  springSlam: 0.8,
+  springSlam: 0.14, // 0.8 -> 0.14 (-15 dB), 2026-12-05: "slam ... really loud". `slamSpring`
+                    // multiplies this by 1/SILENT_PROGRAMME_PEAK (x4) on its return paths
+                    // and the shang's +9 dB peaking filter stacks on top, so 0.8 measured
+                    // +14.4 dB over the music's PEAK. 0.14 keeps the peak under it.
   springKick: 0.95,
   /** Rises into the mix rather than over it. */
   radioRiser: 0.9,   // 0.55 -> 0.9 (+4 dB), 2026-09-30: owner "louder".
@@ -172,9 +177,10 @@ export const GENERATED_PRESENCE: Readonly<Record<string, number>> = {
    *  near the programme's own peak rather than under it. The move already
    *  asks for full intent (`snareCrack` level 1.0), so this table was the only
    *  lever left. */
-  noiseBurst: 1.45,  // 0.9 -> 1.45 (+4 dB), 2026-09-30: owner "crack, siren, radio -> louder";
-                     // above the programme's peak on purpose - an accent over the drums
-                     // (the 0.95 ceiling still holds it on a loud tune).
+  noiseBurst: 1.15,  // 0.9 -> 1.45 (+4 dB), 2026-09-30: owner "crack, siren, radio -> louder".
+                     // 1.45 -> 1.15 (-2 dB), 2026-12-05: "crack ... really loud". The direct
+                     // path alone peaked 1.4 dB under the music with an 0.8 send into the
+                     // echo on top; 1.15 leaves the repeats room under the music's peak.
 };
 
 /**

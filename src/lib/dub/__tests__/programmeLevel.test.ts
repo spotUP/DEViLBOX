@@ -36,8 +36,11 @@ describe('generatedPeakFor — referenced to the music, not to full scale', () =
       .toBeGreaterThan(generatedPeakFor('sonarPing', LOUD));
   });
 
-  it('keeps the low end more conservative than the mids', () => {
-    expect(GENERATED_PRESENCE.subHarmonic).toBeLessThan(GENERATED_PRESENCE.siren);
+  it('keeps the low-end hits inside the programme peak', () => {
+    // Presences are relative within their own reference (RMS or peak), so the
+    // old subHarmonic-vs-siren comparison crossed references; compare levels.
+    expect(generatedPeakFor('subHarmonic', LOUD)).toBeLessThan(LOUD.peak);
+    expect(generatedPeakFor('subSwell', LOUD)).toBeLessThan(LOUD.peak);
   });
 
   it('references a SUSTAINED source to RMS, not to peak', () => {
@@ -46,8 +49,8 @@ describe('generatedPeakFor — referenced to the music, not to full scale', () =
     // the programme's RMS instead.
     const siren = generatedPeakFor('siren', LOUD);
     expect(siren).toBeLessThan(LOUD.peak / 2);
-    expect(siren).toBeGreaterThan(LOUD.rms);          // still audible over it
-    expect(siren).toBeLessThan(LOUD.rms * 1.7);       // but not dominating (1.5 -> 1.7 with the 2026-09-30 "louder" verdict)
+    expect(siren).toBeGreaterThan(LOUD.rms * 0.4);    // still audible in it
+    expect(siren).toBeLessThan(LOUD.rms);             // under the mix's average, not on top (2026-12-05 "really loud")
   });
 
   it('keeps a transient referenced to peak', () => {
@@ -258,10 +261,14 @@ describe('levels asked for by ear, 2026-09-21', () => {
     // so it references the programme's PEAK, not its RMS. An earlier version
     // of this test asserted it stayed under LOUD.rms, which would only ever
     // have held for a sustained source.
-    expect(GENERATED_PRESENCE.subSwell).toBeGreaterThan(0.5);
+    //
+    // 2026-12-05: 0.75 put its RMS level with the music ("overlays really loud
+    // compared to the music"); trimmed to sit about 6 dB under the music's RMS
+    // (overlayLevelVsMusic.test.ts). Still audible, no longer on top.
+    expect(GENERATED_PRESENCE.subSwell).toBeGreaterThan(0.3);
     const lifted = generatedPeakFor('subSwell', LOUD);
-    expect(lifted).toBeGreaterThan(LOUD.peak * 0.5);   // above where it was
-    expect(lifted).toBeLessThan(LOUD.peak);            // still under the mix's peak
+    expect(lifted).toBeGreaterThan(LOUD.peak * 0.3);   // still felt
+    expect(lifted).toBeLessThan(LOUD.peak * 0.5);      // well under the mix's peak
   });
 
   it('trims the scream without touching what makes it a scream', () => {
@@ -277,7 +284,10 @@ describe('levels asked for by ear, 2026-09-21', () => {
     // than the music". The owner asked for it louder again on 2026-09-30
     // ("crack, siren, radio -> louder"); it stays more than 4 dB under the
     // peak-referenced level that drew that verdict.
-    expect(GENERATED_PRESENCE.siren).toBeGreaterThan(1.15);
+    // 2026-12-05: 1.6 x RMS sat 2.7 dB OVER the music's RMS ("really loud
+    // compared to the music"); trimmed to about 6 dB under it.
+    expect(GENERATED_PRESENCE.siren).toBeGreaterThan(0.4);
+    expect(GENERATED_PRESENCE.siren).toBeLessThan(1);
     expect(generatedPeakFor('siren', LOUD)).toBeLessThan(LOUD.peak * 0.75 * 0.6);
   });
 
