@@ -215,12 +215,12 @@ export interface DubBusSettings {
   re201DelayMode: number;
 
   // ─── Dub siren preset ────────────────────────────────────────────────────
-  // Named voice for the dub siren (dubSiren move + Auto Dub):
-  //   'rasta'     = classic low-sweep Jamaican rasta box (default, ~MIDI 36)
-  //   'pirate'    = high FM sweep radio noise (~MIDI 72, fast sweep)
-  //   'foghorn'   = deep resonant drone (~MIDI 28, slow)
-  //   'alarm'     = two-tone alternating (60/67 semitones, fast)
-  sirenPreset: 'rasta' | 'pirate' | 'foghorn' | 'alarm';
+  // The voice MANUAL siren fires play (siren pad, joystick, dubSiren move): a
+  // DubSirenSynth preset id (DUB_SIREN_PRESETS, 'dub-siren-*') or, for SID
+  // songs, a SID siren preset id (SID_SIREN_PRESETS). An id the active engine
+  // cannot play falls back to that engine's default. Auto Dub ignores it: each
+  // of its fires draws a voice from the persona (sirenVoice.ts).
+  sirenPreset: string;
 
   // ─── SpaceEcho head mode (RE-201 mode selector) ──────────────────────────
   // The RE-201 has 12 mode positions selecting which tape heads are active
@@ -469,7 +469,7 @@ export const DEFAULT_DUB_BUS: DubBusSettings = {
   // plate, and the owner heard the dub echo as reverb: "SKANK skank ..."
   // is nothing i have heard yet" (2026-09-30). The bus has its own reverbs.
   re201DelayMode:   1,
-  sirenPreset:      'rasta' as const,
+  sirenPreset:      'dub-siren-dubplate',
   hpfStepped:       false,
   hpfResonanceDb:   0,
   pingPongLMs:          337,   // ~3/8 note at 120 BPM
@@ -586,6 +586,14 @@ export function isDubBusAudible(settings: Partial<DubBusSettings>): boolean {
   return settings.returnGain !== undefined && settings.returnGain > 0;
 }
 
+/** Siren voice names before 2026-12-05 (never wired), mapped to real presets. */
+const LEGACY_SIREN_PRESETS: Readonly<Record<string, string>> = {
+  rasta: 'dub-siren-dubplate',
+  pirate: 'dub-siren-cosmic',
+  foghorn: 'dub-siren-foghorn',
+  alarm: 'dub-siren-alert',
+};
+
 /**
  * A dub bus saved with its return closed is wreckage, not a voicing; one saved
  * above the Return knob's range is a leftover of an old calibration.
@@ -609,7 +617,10 @@ export function isDubBusAudible(settings: Partial<DubBusSettings>): boolean {
  * the entire key on a bump — every program, pad and MIDI mapping with it —
  * and none of that is broken.
  */
-export function repairStoredDubBusVoicing(merged: DubBusSettings): DubBusSettings {
+export function repairStoredDubBusVoicing(stored: DubBusSettings): DubBusSettings {
+  // The four named siren voices never played; their nearest real preset.
+  const legacySiren = LEGACY_SIREN_PRESETS[stored.sirenPreset];
+  const merged = legacySiren ? { ...stored, sirenPreset: legacySiren } : stored;
   if (!isDubBusAudible(merged)) {
     const repaired: DubBusSettings = { ...merged };
     for (const field of DUB_TAIL_FIELDS) {

@@ -91,7 +91,7 @@ const CASES: Record<Key, Case> = {
   pingPongWet: { value: 0.2, ping: true },
   pingPongSyncToBpm: { value: true, exempt: 'Not consumed by DubBus: DrumPadEngine.startDubSettingsMirror turns it into pingPongLMs/RMs from the active BPM before the bus sees it. Proven below through the real mirror into bus.setSettings -> startPingPong -> delay AudioParam.' },
   re201DelayMode: { value: 6, needs: { echoEngine: 're201' } },
-  sirenPreset: { value: 'foghorn', siren: true, exempt: 'Not visible to the snapshot walker; proven in the knobs the snapshot walker cannot show, read at their consumer describe: startSiren plays a different note per preset (DubBus.ts:3587-3620)' },
+  sirenPreset: { value: 'dub-siren-foghorn', siren: true, exempt: 'Not visible to the snapshot walker; proven in the knobs the snapshot walker cannot show, read at their consumer describe: manual startSiren puts the siren synth (oscillator, pitch) and the SID chip (preset, base note) on the picked preset (DubBus.ts startSiren/_applySirenVoice)' },
   echoMode: { value: 9 },
   echoFeedbackHpfHz: { value: 900, exempt: 'Not visible to the snapshot walker; proven in the knobs the snapshot walker cannot show, read at their consumer describe: echo.fx.feedbackHpf.frequency moves (DubBus.ts:4690-4694)' },
   echoFeedbackLpfHz: { value: 1800, exempt: 'Not visible to the snapshot walker; proven in the knobs the snapshot walker cannot show, read at their consumer describe: echo.fx.feedbackLpf.frequency moves (DubBus.ts:4690-4694)' },
@@ -522,19 +522,48 @@ describe('knobs the snapshot walker cannot show, read at their consumer', () => 
     expect(await run('continuous')).toEqual(['bed']);
   });
 
-  it('sirenPreset picks the note the siren synth is attacked with', async () => {
-    const run = async (preset: DubBusSettings['sirenPreset']) => {
+  it('sirenPreset puts a manual siren fire on the picked synth preset', async () => {
+    const run = async (preset: string) => {
       const rig = await withBus({ sirenPreset: preset });
-      const notes: number[] = [];
-      const synth = { output: rig.ctx.createGain(), triggerAttack: (_t: unknown, n: number) => { notes.push(n); }, triggerRelease: () => {} };
+      const seen: { osc: string[]; frequency: number[] } = { osc: [], frequency: [] };
+      const synth = {
+        output: rig.ctx.createGain(),
+        setOscType: (t: string) => { seen.osc.push(t); },
+        setLFOType: () => {}, setFrequency: () => {}, setLFORate: () => {}, setLFODepth: () => {}, setFilterFreq: () => {},
+        set: (k: string, v: number) => { if (k === 'frequency') seen.frequency.push(v); },
+        triggerAttack: () => {}, triggerRelease: () => {},
+      };
       priv(rig.bus)._ensureSirenSynth = async () => synth;
       const stop = rig.bus.startSiren();
       await vi.advanceTimersByTimeAsync(5);
       stop();
-      return notes;
+      return { osc: seen.osc[0], frequency: seen.frequency[0] };
     };
-    expect(await run('rasta')).toEqual([36]);
-    expect(await run('foghorn')).toEqual([24]);
+    // Foghorn: sawtooth at 65 Hz (below the 100 Hz floor of the axis); Code Red: square at 600 Hz.
+    expect(await run('dub-siren-foghorn')).toEqual({ osc: 'sawtooth', frequency: 0 });
+    expect(await run('dub-siren-alert')).toEqual({ osc: 'square', frequency: expect.closeTo((600 - 100) / 900, 6) });
+  });
+
+  it('sirenPreset puts a manual siren fire on the picked SID preset when the bus runs on the SID chip', async () => {
+    const { SID_SIREN_PRESETS } = await import('@/engine/dub/SIDDubSynths');
+    const run = async (preset: string) => {
+      const rig = await withBus({ sirenPreset: preset });
+      const starts: { preset: string; note: number | undefined }[] = [];
+      class FakeSid {
+        static sirenPresets = SID_SIREN_PRESETS;
+        isReady = true;
+        sirenPresetId = 'classic';
+        setSirenPreset(id: string) { this.sirenPresetId = id; }
+        startSiren(note?: number) { starts.push({ preset: this.sirenPresetId, note }); return () => {}; }
+      }
+      priv(rig.bus)._sidMode = true;
+      priv(rig.bus)._sidSynths = new FakeSid();
+      rig.bus.startSiren()();
+      return starts;
+    };
+    expect(await run('screamer')).toEqual([{ preset: 'screamer', note: 0x90 }]);
+    // A synth preset on a SID song: the chip plays its own selected preset.
+    expect(await run('dub-siren-foghorn')).toEqual([{ preset: 'classic', note: undefined }]);
   });
 
   it('masterBassDb and masterBassPunchDb reach the master punch shelf and the low band once the master insert is wired', async () => {

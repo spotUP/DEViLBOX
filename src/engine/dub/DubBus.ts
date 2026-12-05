@@ -129,7 +129,7 @@ import { useDJStore } from '@/stores/useDJStore';
 import { ChannelTapBaselines } from '@/lib/dub/channelTapBaseline';
 import { makeSoftClipCurve } from '@/lib/dub/softClipCurve';
 import { AuditionHold } from '@/lib/dub/auditionHold';
-import { pickSirenVoice, type SirenTaste } from './sirenVoice';
+import { pickSirenVoice, presetSirenVoice, type SirenTaste, type SirenVoice } from './sirenVoice';
 import { DUB_SIREN_PRESETS } from '@/constants/synthPresets/dubSiren';
 import type { DubSirenConfig } from '@/types/instrument';
 import { clampExtFeedback } from '@/lib/dub/extFeedbackCeiling';
@@ -3501,11 +3501,11 @@ export class DubBus {
     // SID mode: use real SID chip siren
     if (this._sidMode && this._sidSynths?.isReady) {
       const sid = this._sidSynths;
-      if (!taste) return sid.startSiren();
-      const v = pickSirenVoice(taste, true);
+      const v = taste ? pickSirenVoice(taste, true) : presetSirenVoice(this.settings.sirenPreset);
       const p = (sid.constructor as typeof import('./SIDDubSynths').SIDDubSynths).sirenPresets.find((x) => x.id === v.presetId);
+      // A synth preset picked while a SID song plays: the chip's own preset.
       if (!p) return sid.startSiren();
-      // The persona's preset for this fire only: the player's choice stays active.
+      // This fire's preset only: the chip's selected preset stays active.
       const prior = sid.sirenPresetId;
       sid.setSirenPreset(p.id);
       const stop = sid.startSiren(Math.round(p.baseNote + v.pitchSemis), Math.max(1, Math.round(p.range * v.depthMul)), p.rateHz * v.rateMul);
@@ -3514,6 +3514,8 @@ export class DubBus {
     }
 
 
+    // Read at fire time: the persona's draw, or the player's Siren voice pick.
+    const voice = taste ? pickSirenVoice(taste, false) : presetSirenVoice(this.settings.sirenPreset);
     let released = false;
     let release: (() => void) | null = null;
     void this._ensureSirenSynth().then((synth) => {
@@ -3549,7 +3551,7 @@ export class DubBus {
         const peak = generatedPeak('siren') / SIREN_SYNTH_PEAK;
         this._sirenLevelGain.gain.setTargetAtTime(peak, this.context.currentTime, 0.01);
       }
-      const stopSweep = this._applySirenVoice(synth, taste);
+      const stopSweep = this._applySirenVoice(synth, voice);
       // No note: the voice sets the pitch. (A MIDI note used to land in the
       // time slot here, so the gate opened at t = note seconds.)
       try { synth.triggerAttack(); } catch { /* ok */ }
@@ -3571,11 +3573,10 @@ export class DubBus {
    * Put the siren synth on a voice and sweep it over the hold, through
    * DubSirenSynth.set() - the path the MIDI joystick drives. Returns the sweep's stop.
    */
-  private _applySirenVoice(synth: import('./DubSirenSynth').DubSirenSynth, taste: SirenTaste | undefined): () => void {
-    const v = taste ? pickSirenVoice(taste, false) : null;
-    const cfg = v ? (DUB_SIREN_PRESETS.find((p) => p.id === v.presetId)?.config as Partial<DubSirenConfig> | undefined) : undefined;
-    if (!v || !cfg) {
-      // The player's own voice (the synth's defaults).
+  private _applySirenVoice(synth: import('./DubSirenSynth').DubSirenSynth, v: SirenVoice): () => void {
+    const cfg = DUB_SIREN_PRESETS.find((p) => p.id === v.presetId)?.config as Partial<DubSirenConfig> | undefined;
+    if (!cfg) {
+      // A SID preset picked while a non-SID song plays: the synth's defaults.
       synth.setOscType('square'); synth.setLFOType('triangle');
       synth.setFrequency(440); synth.setLFORate(1.2); synth.setLFODepth(250); synth.setFilterFreq(3000);
       return () => {};

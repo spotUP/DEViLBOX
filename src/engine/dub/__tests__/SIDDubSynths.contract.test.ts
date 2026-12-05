@@ -204,7 +204,8 @@ describe('DubBus SID mode contract', () => {
     expect(source).toContain('get isSIDMode()');
     // SID mode delegates in synth methods
     expect(source).toContain('this._sidSynths?.isReady');
-    expect(source).toContain('this._sidSynths.startSiren()');
+    expect(source).toContain('const sid = this._sidSynths;');
+    expect(source).toContain('return sid.startSiren()');
     expect(source).toContain('this._sidSynths.firePing(');
     expect(source).toContain('this._sidSynths.fireSnare(');
     expect(source).toContain('this._sidSynths.startOscBass()');

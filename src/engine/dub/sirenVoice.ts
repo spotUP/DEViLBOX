@@ -62,3 +62,8 @@ export function pickSirenVoice(taste: SirenTaste, sid: boolean, rng: () => numbe
     sweepRateMul: 2 ** (signed() * taste.sweepRateOctaves),
   };
 }
+
+/** The player's own pick (manual fires): the preset as written, no bend, no sweep. */
+export function presetSirenVoice(presetId: string): SirenVoice {
+  return { presetId, pitchSemis: 0, rateMul: 1, depthMul: 1, sweepSemis: 0, sweepRateMul: 1 };
+}

@@ -55,6 +55,14 @@ describe('isDubBusAudible', () => {
 });
 
 describe('repairStoredDubBusVoicing', () => {
+  it('maps the four old named siren voices to real siren presets and keeps real ids', () => {
+    const load = (sirenPreset: string): string => repairStoredDubBusVoicing({ ...DEFAULT_DUB_BUS, sirenPreset }).sirenPreset;
+    expect(['rasta', 'pirate', 'foghorn', 'alarm'].map(load))
+      .toEqual(['dub-siren-dubplate', 'dub-siren-cosmic', 'dub-siren-foghorn', 'dub-siren-alert']);
+    expect(load('screamer')).toBe('screamer');
+    expect(load('dub-siren-laser')).toBe('dub-siren-laser');
+  });
+
   it('rebuilds the tail of a bus saved with its return closed', () => {
     const repaired = repairStoredDubBusVoicing(DEAD_ON_DISK);
     expect(repaired.returnGain).toBe(DEFAULT_DUB_BUS.returnGain);
