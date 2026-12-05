@@ -93,7 +93,7 @@ const MASTER_HPF_IDLE_HZ = 20;
 /** The sidechain pump's compressor curve (knee dB, ratio) and its threshold for a SIDECHAIN amount. */
 const SIDECHAIN_KNEE_DB = 6;
 const SIDECHAIN_RATIO = 6;
-/** Spring wet kept under a tape throw, as a share of the knob (voiceTapeThrow). */
+/** Spring wet and plate send kept under a tape throw, as a share of their knobs (voiceTapeThrow). */
 const TAPE_THROW_SPRING_SCALE = 0.15;
 const sidechainThresholdDb = (amount: number | undefined) => -6 - (amount ?? 0.15) * 30;
 /** The glue compressor's curve when engaged. */
@@ -1166,7 +1166,7 @@ export class DubBus {
     const currentSend = this.plateSend;
     const now = this.context.currentTime;
     const fadeSec = DubBus.PLATE_SWAP_SEC;
-    const targetMix = Math.max(0, Math.min(1, this.settings.plateStageMix));
+    const targetMix = this._plateMixTarget();
 
     if (stage === 'off') {
       if (currentPlate && currentSend) {
@@ -1212,7 +1212,7 @@ export class DubBus {
     const clamped = Math.max(0, Math.min(1, mix));
     console.log(`[DubBusCtrl] setPlateStageMix(${clamped.toFixed(3)})`);
     this.settings = { ...this.settings, plateStageMix: clamped };
-    if (this.plateSend) this._setColourStageGain(this.plateSend.gain, clamped, 0.001);
+    if (this.plateSend) this._setColourStageGain(this.plateSend.gain, this._plateMixTarget(clamped), 0.001);
   }
 
   /** Build + wire the plate stage. stereoMerge → plateSend → plate → return_. */
@@ -3725,6 +3725,8 @@ export class DubBus {
       try {
         this.echo.setIntensity(this.settings.echoIntensity);
         this._setSpringWet(this.settings.springWet);
+        // Panic cleared any tape throw that held the plate back.
+        if (this.plateSend) this._setColourStageGain(this.plateSend.gain, this._plateMixTarget(), 0.03);
       } catch { /* ok */ }
       // ...and re-converge `enabled` with the desired state, which is the
       // one thing panic above left behind. `settings` mirrors the store, so
@@ -4484,7 +4486,8 @@ export class DubBus {
     // zeroed these; re-writing merged.* here would revive the feedback loop
     // on a disabled bus, defeating the whole point of the disable path.
     if (!this._draining && this.enabled) {
-      this._setSpringWet(merged.springWet);
+      // Through the target, or a settings write mid-throw brings the spring back over the repeats.
+      this._setSpringWet(this._springWetTarget(merged.springWet));
       // Keep a running throw boost: a settings write mid-throw used to drop the
       // tail back to the knob value.
       this.echo.setIntensity(this._echoIntensityTarget(merged.echoIntensity));
@@ -4609,11 +4612,7 @@ export class DubBus {
       this.setPlateStage(settings.plateStage);
     }
     if (settings.plateStageMix !== undefined && this.plateSend) {
-      this._setColourStageGain(
-        this.plateSend.gain,
-        Math.max(0, Math.min(1, settings.plateStageMix)),
-        0.03,
-      );
+      this._setColourStageGain(this.plateSend.gain, this._plateMixTarget(settings.plateStageMix), 0.03);
     }
     // Apply the 15ips curve when that mode is selected. Rebuild triggered
     // only on mode transition to avoid hot-path curve allocation.
@@ -6237,6 +6236,12 @@ export class DubBus {
     return this.tapeThrows > 0 ? base * TAPE_THROW_SPRING_SCALE : base;
   }
 
+  /** Plate send for the bus as it is now: the knob, or a trace of it while a tape throw rings out. */
+  private _plateMixTarget(base = this.settings.plateStageMix): number {
+    const mix = Math.max(0, Math.min(1, base));
+    return this.tapeThrows > 0 ? mix * TAPE_THROW_SPRING_SCALE : mix;
+  }
+
   /** Echo wet for the bus as it is now: the knob, or fully wet while a tape throw rings out. */
   private _echoWetTarget(base = this.settings.echoWet): number {
     return this.tapeThrows > 0 ? 1 : base;
@@ -6259,12 +6264,14 @@ export class DubBus {
     this.tapeThrows++;
     this._setSpringWet(this._springWetTarget());
     this.echo.wet = this._echoWetTarget();
+    if (this.plateSend) this._setColourStageGain(this.plateSend.gain, this._plateMixTarget(), 0.005);
     const t = setTimeout(() => {
       this.throwTimers.delete(t);
       this.tapeThrows = Math.max(0, this.tapeThrows - 1);
       if (!this.enabled || this._draining) return;
       this._setSpringWet(this._springWetTarget());
       this.echo.wet = this._echoWetTarget();
+      if (this.plateSend) this._setColourStageGain(this.plateSend.gain, this._plateMixTarget(), 0.03);
     }, ms);
     this.throwTimers.add(t);
   }

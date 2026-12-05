@@ -359,16 +359,35 @@ export class RETapeEchoAdapter implements DubEchoEngine {
 const TAPE_ECHO_2_MAX_INTENSITY = 0.7;
 const tapeEcho2Intensity = (bus: number) => Math.max(0, Math.min(1, bus)) * TAPE_ECHO_2_MAX_INTENSITY;
 
+/** Slowest-motor delay of single-head modes 1, 2, 3 (head 1 at 177 ms, heads 2 and 3 at 1.91x and 2.76x; TapeEcho2Effect.setDelayMs). */
+const TAPE_ECHO_2_HEAD_MAX_MS = [177, 338, 488];
+
+/**
+ * The mode that plays a single-head layout at `ms`. Head 1 stops at 177 ms, so
+ * mode 1 at a 333 ms bus rate (1/4T, a dotted-eighth skank throw) repeated at
+ * 182 ms: twice as fast as asked, each repeat landing in the last one's decay,
+ * heard as "washed out reverb" (2026-12-05). Another single head still plays
+ * plain repeats, at the rate asked. Multi-head modes keep their layout.
+ */
+export function tapeEcho2PlayingMode(mode: number, ms: number): number {
+  const m = Math.max(1, Math.min(12, Math.round(mode)));
+  if (m > 3 || ms <= TAPE_ECHO_2_HEAD_MAX_MS[m - 1]) return m;
+  const fit = TAPE_ECHO_2_HEAD_MAX_MS.findIndex((max) => ms <= max);
+  return fit < 0 ? 3 : fit + 1;
+}
+
 export class TapeEcho2Adapter implements DubEchoEngine {
   private fx: TapeEcho2Effect;
   private rateMs: number;
+  private mode: number;
   get input() { return this.fx.input; }
   get output() { return this.fx.output; }
 
   constructor(settings: DubBusSettings) {
     this.rateMs = settings.echoRateMs;
+    this.mode = Math.max(1, Math.min(12, Math.round(settings.echoMode ?? 4)));
     this.fx = new TapeEcho2Effect({
-      mode: Math.max(1, Math.min(12, Math.round(settings.echoMode ?? 4))),
+      mode: tapeEcho2PlayingMode(this.mode, this.rateMs),
       intensity: tapeEcho2Intensity(settings.echoIntensity),
       mix: 1,       // wet only inside the DSP; the bus owns the dry path
       dryLevel: 0,
@@ -379,14 +398,21 @@ export class TapeEcho2Adapter implements DubEchoEngine {
   }
 
   /** Sets the leading head of the current mode to `ms` (upstream motor law in the WASM). */
-  setRate(ms: number): void { this.rateMs = ms; this.fx.setDelayMs(ms); }
+  setRate(ms: number): void { this.rateMs = ms; this._applyHead(); }
   setIntensity(amount: number): void { this.fx.setParam('intensity', tapeEcho2Intensity(amount)); }
   setIntensityInstant(amount: number): void { this.setIntensity(amount); }
   setFeedbackHpf(_hz: number): void { /* Tape Echo 2 has a fixed head-gap loss, no HPF control */ }
   setFeedbackLpf(_hz: number): void { /* the Treble knob is a shelf, not an in-loop LPF; left to the editor */ }
   setMode(mode: number): void {
-    this.fx.setParam('mode', Math.max(1, Math.min(12, Math.round(mode))));
-    this.fx.setDelayMs(this.rateMs); // keep the leading head at the bus rate under the new head layout
+    this.mode = Math.max(1, Math.min(12, Math.round(mode)));
+    this._applyHead();
+  }
+
+  /** Head layout for the mode at the current rate, then the leading head at the bus rate (setDelayMs is measured against the mode). */
+  private _applyHead(): void {
+    const playing = tapeEcho2PlayingMode(this.mode, this.rateMs);
+    if (playing !== this.fx.getParam('mode')) this.fx.setParam('mode', playing);
+    this.fx.setDelayMs(this.rateMs);
   }
 
   get wet() { return this.fx.wet; }
