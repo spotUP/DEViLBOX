@@ -105,6 +105,7 @@
  */
 
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
+import { readOrderList, remapPositionJumps } from './orderMarkers';
 import type { Pattern, ChannelData, TrackerCell } from '@/types';
 import type { ParsedSample, ParsedInstrument, EnvelopePoints, EnvelopePoint } from '@/types/tracker';
 import type { InstrumentConfig } from '@/types/instrument';
@@ -740,12 +741,8 @@ export function parseITFile(buffer: ArrayBuffer, filename: string): TrackerSong 
   // ── Offset tables (base 0xC0) ──
   let cursor = 0xC0;
 
-  const orders: number[] = [];
-  for (let i = 0; i < ordNum; i++) {
-    const val = u8(v, cursor + i);
-    if (val === 255) break;        // end marker
-    if (val !== 254) orders.push(val); // skip pattern-skip markers
-  }
+  const orderList = readOrderList((i) => u8(v, cursor + i), ordNum);
+  const { orders } = orderList;
   cursor += ordNum;
 
   const instOffsets: number[] = [];
@@ -966,6 +963,7 @@ export function parseITFile(buffer: ArrayBuffer, filename: string): TrackerSong 
     if (arrIdx !== undefined) songPositions.push(arrIdx);
   }
   if (songPositions.length === 0) songPositions.push(0);
+  remapPositionJumps(patterns, orderList);
 
   // Build trackMap: all channels of each pattern share the same file-pattern index
   const trackMap: number[][] = patterns.map((_, arrIdx) =>

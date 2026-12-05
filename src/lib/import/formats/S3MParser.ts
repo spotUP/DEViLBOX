@@ -50,6 +50,7 @@
  */
 
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
+import { readOrderList, remapPositionJumps } from './orderMarkers';
 import type { Pattern, ChannelData, TrackerCell } from '@/types';
 import type { ParsedSample, ParsedInstrument } from '@/types/tracker';
 import type { InstrumentConfig } from '@/types/instrument';
@@ -367,12 +368,8 @@ export function parseS3MFile(buffer: ArrayBuffer, filename: string): TrackerSong
   // ── Order/parapointer tables (after 96-byte header at 0x60) ──
   let cursor = 0x60;
 
-  const orders: number[] = [];
-  for (let i = 0; i < ordNum; i++) {
-    const val = u8(v, cursor + i);
-    if (val === 255) break;        // end marker
-    if (val !== 254) orders.push(val); // skip pattern-break markers (254)
-  }
+  const orderList = readOrderList((i) => u8(v, cursor + i), ordNum);
+  const { orders } = orderList;
   cursor += ordNum;
 
   const sampleParapointers: number[] = [];
@@ -551,6 +548,7 @@ export function parseS3MFile(buffer: ArrayBuffer, filename: string): TrackerSong
     if (arrIdx !== undefined) songPositions.push(arrIdx);
   }
   if (songPositions.length === 0) songPositions.push(0);
+  remapPositionJumps(patterns, orderList);
 
   // Build trackMap: all channels of the same tracker pattern share the same file pattern.
   // trackMap[trackerPatIdx][chIdx] = filePatIdx (same for all channels in packed formats)
