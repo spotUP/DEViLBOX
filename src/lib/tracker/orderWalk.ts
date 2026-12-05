@@ -7,10 +7,10 @@
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { TrackerCell } from '@/types/tracker';
 import type { TrackerOrderPosition } from '@/engine/dj/autodj/types';
-import { songUsesAmigaPeriods } from '@/lib/amiga/periodNotes';
+import { breakRow, flowRules } from '@/lib/tracker/flowRules';
 
 /** What the walk reads of a song. */
-export type WalkedSong = Pick<TrackerSong, 'format' | 'patterns' | 'songPositions' | 'songLength' | 'initialSpeed' | 'initialBPM'>;
+export type WalkedSong = Pick<TrackerSong, 'format' | 'patterns' | 'songPositions' | 'songLength' | 'initialSpeed' | 'initialBPM'> & Partial<Pick<TrackerSong, 'uadePatternLayout'>>;
 
 /** Seconds per row from speed and BPM, as the replayer does it (speed ticks of 2.5/BPM s). */
 export function rowSeconds(speed: number, bpm: number): number {
@@ -72,7 +72,7 @@ export function timeOrderPositions(song: WalkedSong): OrderWalk {
   let tempoCommands = 0;
   let speed = song.initialSpeed > 0 ? song.initialSpeed : 6;
   let bpm = song.initialBPM > 0 ? song.initialBPM : 125;
-  const bcdBreaks = songUsesAmigaPeriods(song.format);
+  const rules = flowRules(song);
   let t = 0;
   const length = Math.max(0, Math.min(song.songLength || song.songPositions.length, song.songPositions.length));
   const visited = new Set<string>();
@@ -120,13 +120,13 @@ export function timeOrderPositions(song: WalkedSong): OrderWalk {
           if (!cell) continue;
           for (const [typ, v] of cellEffects(cell)) {
             if (typ === EFF_SPEED_TEMPO) {
-              if (v === 0) stop = true;
+              if (v === 0) { if (rules.f00Stops) stop = true; }
               else { tempoCommands++; if (v < 0x20) speed = v; else bpm = v; }
             } else if (typ === EFF_POSITION_JUMP) {
               jump = v;
             } else if (typ === EFF_PATTERN_BREAK) {
-              brk = bcdBreaks ? (v >> 4) * 10 + (v & 0x0f) : v;
-            } else if (typ === EFF_EXTENDED && v >> 4 === EXT_PATTERN_DELAY) {
+              brk = breakRow(rules, v);
+            } else if (typ === EFF_EXTENDED && v >> 4 === EXT_PATTERN_DELAY && rules.patternDelay) {
               delay = Math.max(delay, v & 0x0f);
             } else if (typ === EFF_EXTENDED && v >> 4 === EXT_PATTERN_LOOP) {
               const x = v & 0x0f;

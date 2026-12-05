@@ -18,6 +18,7 @@ vi.mock('tone', async (orig) => {
 });
 
 import { TrackerReplayer } from '../TrackerReplayer';
+import { flowRules } from '@/lib/tracker/flowRules';
 import { ToneEngine } from '../ToneEngine';
 import { FurnaceDispatchSynth } from '../furnace-dispatch/FurnaceDispatchSynth';
 import { FurnaceDispatchEngine } from '../furnace-dispatch/FurnaceDispatchEngine';
@@ -59,6 +60,7 @@ function build(furnaceNative = false) {
 
   const config = { id: INST_ID, name: 'x', type: 'synth', synthType: 'FurnaceOPNB', furnace: {} };
   const r = Object.create(TrackerReplayer.prototype) as Record<string, unknown>;
+  r.flow = flowRules({ format: 'MOD' });
   r.song = { songPositions: [0], furnaceNative: furnaceNative ? {} : undefined };
   r.coordinator = { songPos: 0, pattPos: 0, context: {}, stateRing: {} };
   r.instrumentMap = new Map([[INST_ID, config]]);

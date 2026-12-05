@@ -4,6 +4,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import { TrackerReplayer } from '@/engine/TrackerReplayer';
+import { flowRules } from '@/lib/tracker/flowRules';
 import { useTransportStore } from '@/stores/useTransportStore';
 import type { TrackerCell } from '@/types/tracker';
 
@@ -17,6 +18,7 @@ const pattern = {
 describe('TrackerReplayer.seekToMs', () => {
   it('restores speed 3 and BPM 150 set by Fxx on rows before the target', () => {
     const r = Object.create(TrackerReplayer.prototype) as Record<string, unknown>;
+    r.flow = flowRules({ format: 'MOD' });
     r.song = { initialSpeed: 6, initialBPM: 125, songLength: 1, songPositions: [0], patterns: [pattern] };
     const context: { speed?: number; bpm?: number } = {};
     r.coordinator = { context };

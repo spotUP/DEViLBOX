@@ -14,6 +14,7 @@
  */
 
 import { DavidWhittakerEngine } from './davidwhittaker/DavidWhittakerEngine';
+import { breakRow, flowRules, type FlowRules } from '@/lib/tracker/flowRules';
 import { songStateAtMs } from '@/lib/tracker/timeToPosition';
 import { outputLatencySec } from './audioLatency';
 import { composedNeoGeoSequencerRoute, externalClockChipRoute, deriveComposedNeoGeo, isReplacedForDerivedSong, sameDerivedSamples, chipPatterns, NEO_GEO_CHANNELS } from './replayer/composedNeoGeo';
@@ -716,6 +717,8 @@ export class TrackerReplayer {
   private linearPeriods = false;
   // Whether to use FT2's period system (true for XM, false for MOD)
   private useXMPeriods = false;
+  /** Per-format F00 / Dxx / EEx rules, shared with orderWalk and timeToPosition. */
+  private flow: FlowRules = flowRules({ format: 'MOD' });
 
   // Timing drift diagnostics
   private totalRowsProcessed = 0;    // Total rows processed since start
@@ -1109,7 +1112,7 @@ export class TrackerReplayer {
    */
   seekToMs(ms: number): { songPos: number; pattPos: number } | null {
     if (!this.song) return null;
-    const at = songStateAtMs(this.song, ms, this.useXMPeriods);
+    const at = songStateAtMs(this.song, ms, this.flow);
     this.seekTo(at.songPos, at.pattPos);
     // The walk passed every Fxx before the target row: take the speed and tempo in force there, not the ones the
     // replayer held where it was (the start of the song for a link). The transport BPM is synced back each tick.
@@ -1781,12 +1784,11 @@ export class TrackerReplayer {
         this.songPos = param - 1; // advanceRow will increment
         this.posJumpFlag = true;
       } else if (effect === 0xD) {
-        // Dxx: Pattern break (BCD in MOD, hex in XM)
-        const breakRow = this.useXMPeriods ? param : ((param >> 4) * 10 + (param & 0xF));
-        this.pBreakPos = breakRow;
+        // Dxx: Pattern break (BCD or hex per format: flowRules)
+        this.pBreakPos = breakRow(this.flow, param);
         this.posJumpFlag = true;
-      } else if (effect === 0xF && param === 0) {
-        // F00: Stop song
+      } else if (effect === 0xF && param === 0 && this.flow.f00Stops) {
+        // F00: Stop song (formats whose player stops on it: flowRules)
         this.stop();
         return;
       } else if (effect === 0xE) {
@@ -1812,9 +1814,9 @@ export class TrackerReplayer {
               }
             }
           }
-        } else if (subCmd === 0xE && this.useXMPeriods) {
+        } else if (subCmd === 0xE && this.flow.patternDelay) {
           // EEx Pattern delay (XM only: repeat current row N extra times)
-          if (subVal > 0) this.pattDelTime = subVal;
+          if (subVal > 0) this.pattDelTime = subVal + 1; // FT2 / PT: the row plays x more times
         }
       }
 
@@ -1826,11 +1828,15 @@ export class TrackerReplayer {
       ]) {
         if (eTyp === 0xF && eVal !== undefined && eVal > 0) {
           if (eVal < 32) { this.speed = eVal; useTransportStore.getState().setSpeed(eVal); } else this.bpm = eVal;
+        } else if (eTyp === 0xF && eVal === 0 && this.flow.f00Stops) {
+          // F00 in any effect column stops the song, as in orderWalk / timeToPosition
+          this.stop();
+          return;
         } else if (eTyp === 0xB && eVal !== undefined) {
           this.songPos = eVal - 1;
           this.posJumpFlag = true;
         } else if (eTyp === 0xD && eVal !== undefined) {
-          this.pBreakPos = this.useXMPeriods ? eVal : ((eVal >> 4) * 10 + (eVal & 0xF));
+          this.pBreakPos = breakRow(this.flow, eVal);
           this.posJumpFlag = true;
         } else if (eTyp === 0xE && eVal !== undefined) {
           const sc = (eVal >> 4) & 0xF;
@@ -1843,8 +1849,8 @@ export class TrackerReplayer {
             } else if (--this.e6xLoopCount[ch] > 0) {
               this.pBreakPos = this.e6xLoopStart[ch] ?? 0; this.pBreakFlag = true;
             } else { this.e6xLoopCount[ch] = 0; }
-          } else if (sc === 0xE && this.useXMPeriods && sv > 0) {
-            this.pattDelTime = sv;
+          } else if (sc === 0xE && this.flow.patternDelay && sv > 0) {
+            this.pattDelTime = sv + 1; // FT2 / PT: the row plays x more times
           }
         }
       }
@@ -2412,6 +2418,7 @@ export class TrackerReplayer {
     // FT2 XM period system: use for XM/IT/S3M files, not for MOD/HVL/AHX
     // XM, IT, S3M and AdPlug all use note numbers (1-96/120) instead of Amiga periods
     this.useXMPeriods = !songUsesAmigaPeriods(song.format);
+    this.flow = flowRules(song);
     this.linearPeriods = song.linearPeriods ?? (song.format === 'XM' || song.format === 'AdPlug');
     getToneEngine().amigaPeriodSong = !this.useXMPeriods;
 
@@ -4265,7 +4272,7 @@ export class TrackerReplayer {
     this.pattPos++;
 
     // FT2 two-stage pattern delay (after row increment, before position checks)
-    if (this.useXMPeriods) {
+    if (this.flow.patternDelay) {
       if (this.pattDelTime > 0) {
         this.pattDelTime2 = this.pattDelTime;
         this.pattDelTime = 0;

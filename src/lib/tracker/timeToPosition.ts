@@ -3,16 +3,20 @@
  *
  * Walks the song order from the start exactly as the replayer advances it: a row lasts
  * `speed * 2.5 / bpm` seconds (ticks of 2.5/bpm), Fxx sets speed (1-31) or tempo (32+),
- * Bxx jumps to an order, Dxx breaks to a row of the next order (BCD in MOD, hex in XM).
+ * Bxx jumps to an order, Dxx breaks to a row of the next order (BCD or hex per format: flowRules).
  * A jump back to an order already played ends the walk (the song loops there), so a time
  * past the song's end holds the last row reached.
  *
  * E6x pattern loops (per channel: E60 marks the start row, E6n loops back n times) and EEx
- * pattern delay (XM only: the row lasts x extra rows of time, effects are not re-read on the
+ * pattern delay (formats per flowRules: the row lasts x extra rows of time, effects are not re-read on the
  * repeats) follow TrackerReplayer.advanceRow / processRowForSynths (pBreakFlag, pattDelTime).
  */
+import { breakRow, flowRules, type FlowRules } from '@/lib/tracker/flowRules';
 import type { TrackerSong } from '@engine/TrackerReplayer';
 import type { TrackerCell } from '@/types/tracker';
+
+/** Rules when the caller passes none: a ProTracker-style Amiga song. */
+const MOD_RULES: FlowRules = flowRules({ format: 'MOD' });
 
 export type TimedSong = Pick<TrackerSong, 'initialSpeed' | 'initialBPM' | 'songPositions' | 'patterns' | 'songLength'>;
 
@@ -30,13 +34,13 @@ export function effectsOf(cell: TrackerCell): EffectPair[] {
   return pairs;
 }
 
-export function songPositionAtMs(song: TimedSong, ms: number, xmBreakRows = false): SongPosition {
-  const { songPos, pattPos } = songStateAtMs(song, ms, xmBreakRows);
+export function songPositionAtMs(song: TimedSong, ms: number, rules: FlowRules = MOD_RULES): SongPosition {
+  const { songPos, pattPos } = songStateAtMs(song, ms, rules);
   return { songPos, pattPos };
 }
 
 /** songPositionAtMs plus the speed and BPM the walk holds at that row (Fxx earlier in the song). */
-export function songStateAtMs(song: TimedSong, ms: number, xmBreakRows = false): SongState {
+export function songStateAtMs(song: TimedSong, ms: number, rules: FlowRules = MOD_RULES): SongState {
   let speed = song.initialSpeed || 6;
   let bpm = song.initialBPM || 125;
   let remaining = Math.max(0, ms);
@@ -53,6 +57,7 @@ export function songStateAtMs(song: TimedSong, ms: number, xmBreakRows = false):
   let pattDelTime = 0;
   let pattDelTime2 = 0;
   let repeatingRow = false;
+  let stopHere = false;
   const loopStart: number[] = [];
   const loopCount: number[] = [];
 
@@ -73,8 +78,9 @@ export function songStateAtMs(song: TimedSong, ms: number, xmBreakRows = false):
         for (const [typ, param] of effectsOf(cell)) {
           if (param === undefined) continue;
           if (typ === 0xF && param > 0) { if (param < 32) speed = param; else bpm = param; }
+          else if (typ === 0xF && rules.f00Stops) stopHere = true;
           else if (typ === 0xB) { jumpTo = param; posJumpFlag = true; }
-          else if (typ === 0xD) { pBreakPos = xmBreakRows ? param : (param >> 4) * 10 + (param & 0xF); posJumpFlag = true; }
+          else if (typ === 0xD) { pBreakPos = breakRow(rules, param); posJumpFlag = true; }
           else if (typ === 0xE) {
             const sub = (param >> 4) & 0xF;
             const val = param & 0xF;
@@ -83,13 +89,14 @@ export function songStateAtMs(song: TimedSong, ms: number, xmBreakRows = false):
               else if (!loopCount[chIdx]) { loopCount[chIdx] = val; pBreakPos = loopStart[chIdx] ?? 0; pBreakFlag = true; }
               else if (--loopCount[chIdx] > 0) { pBreakPos = loopStart[chIdx] ?? 0; pBreakFlag = true; }
               else loopCount[chIdx] = 0;
-            } else if (sub === 0xE && xmBreakRows && val > 0) pattDelTime = val;
+            } else if (sub === 0xE && rules.patternDelay && val > 0) pattDelTime = val + 1; // FT2 / PT: x more rows
           }
         }
       });
     }
 
     at = { songPos, pattPos: row, speed, bpm };
+    if (stopHere) return at; // F00: the song stops on this row
     const rowMs = (speed * 2500) / bpm;
     if (remaining < rowMs) return at;
     remaining -= rowMs;
@@ -97,7 +104,7 @@ export function songStateAtMs(song: TimedSong, ms: number, xmBreakRows = false):
     // Row advance, in the replayer's order: row++, pattern delay, E6x loop, then order change.
     row++;
     repeatingRow = false;
-    if (xmBreakRows) {
+    if (rules.patternDelay) {
       if (pattDelTime > 0) { pattDelTime2 = pattDelTime; pattDelTime = 0; }
       if (pattDelTime2 > 0 && --pattDelTime2 > 0) { row--; repeatingRow = true; }
     }

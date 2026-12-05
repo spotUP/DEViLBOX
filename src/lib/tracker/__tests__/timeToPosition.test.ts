@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { flowRules } from '../flowRules';
 import { songPositionAtMs, songStateAtMs, type TimedSong } from '../timeToPosition';
 import type { TrackerCell } from '@/types/tracker';
 
@@ -48,12 +49,15 @@ describe('songPositionAtMs', () => {
     expect(songPositionAtMs(t, 10 * 120)).toEqual({ songPos: 0, pattPos: 4 });
   });
 
-  // XM: EE2 at row 1 holds the row for 2 row-times in total (replayer: pattDelTime 2 gives one repeat).
-  it('honours EEx pattern delay on XM songs and ignores it for MOD', () => {
+  // EE2 at row 1 holds the row for 3 row-times in total (FT2 / ProTracker: the row plays 2 more times).
+  // MOD and XM both have EEx (ProTracker, FT2); HVL has none (flowRules).
+  it('honours EEx pattern delay on MOD and XM songs and ignores it for HVL', () => {
     const t = { ...song, patterns: [pattern(8, { 1: cell(0xE, 0xE2) }), pattern(8, {})] } as unknown as TimedSong;
-    expect(songPositionAtMs(t, 3 * 120 - 1, true)).toEqual({ songPos: 0, pattPos: 1 });
-    expect(songPositionAtMs(t, 3 * 120, true)).toEqual({ songPos: 0, pattPos: 2 });
-    expect(songPositionAtMs(t, 3 * 120, false)).toEqual({ songPos: 0, pattPos: 3 });
+    for (const format of ['MOD', 'XM'] as const) {
+      expect(songPositionAtMs(t, 4 * 120 - 1, flowRules({ format }))).toEqual({ songPos: 0, pattPos: 1 });
+      expect(songPositionAtMs(t, 4 * 120, flowRules({ format }))).toEqual({ songPos: 0, pattPos: 2 });
+    }
+    expect(songPositionAtMs(t, 3 * 120, flowRules({ format: 'HVL' }))).toEqual({ songPos: 0, pattPos: 3 });
   });
 });
 
