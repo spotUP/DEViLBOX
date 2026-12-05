@@ -290,14 +290,6 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
                 <div className="space-y-3">
                   <div className="flex items-center justify-between">
                     <div className="flex flex-col">
-                      <label className="text-ft2-text text-xs font-mono">Amiga Limits:</label>
-                      <span className="text-[9px] text-ft2-textDim font-mono">Clamp periods to 113-856</span>
-                    </div>
-                    <Toggle label="" value={s.amigaLimits} onChange={s.setAmigaLimits} size="sm" />
-                  </div>
-
-                  <div className="flex items-center justify-between">
-                    <div className="flex flex-col">
                       <label className="text-ft2-text text-xs font-mono">Sample Interpolation:</label>
                       <span className="text-[9px] text-ft2-textDim font-mono">Linear (clean) vs None (crunchy)</span>
                     </div>

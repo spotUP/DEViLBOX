@@ -21,7 +21,6 @@ export type SIDEngineType = 'jssid' | 'websid' | 'tinyrsid' | 'websidplay' | 'js
 
 interface SettingsStore {
   // Engine Settings
-  amigaLimits: boolean;      // Clamp periods to 113-856 (MOD/S3M/IT)
   linearInterpolation: boolean; // Enable linear interpolation for sample playback
   masterTuning: number;      // Master tuning in Hz (default 440)
 
@@ -84,7 +83,6 @@ interface SettingsStore {
   showGhostPatterns: boolean;
 
   // Actions
-  setAmigaLimits: (enabled: boolean) => void;
   setLinearInterpolation: (enabled: boolean) => void;
   setMasterTuning: (hz: number) => void;
   setShowGhostPatterns: (enabled: boolean) => void;
@@ -131,7 +129,6 @@ export const useSettingsStore = create<SettingsStore>()(
   persist(
     immer((set) => ({
       // Initial state
-      amigaLimits: false,
       linearInterpolation: true,
       masterTuning: 440,
       sidEngine: 'websid',  // Recommended default: fast + accurate WASM reSID
@@ -230,11 +227,6 @@ export const useSettingsStore = create<SettingsStore>()(
       webusbStereo: false,      // Mono by default
 
     // Actions
-    setAmigaLimits: (amigaLimits) =>
-      set((state) => {
-        state.amigaLimits = amigaLimits;
-      }),
-
     setLinearInterpolation: (linearInterpolation) =>
       set((state) => {
         state.linearInterpolation = linearInterpolation;
@@ -546,7 +538,6 @@ export const useSettingsStore = create<SettingsStore>()(
         };
       },
       partialize: (state) => ({
-        amigaLimits: state.amigaLimits,
         linearInterpolation: state.linearInterpolation,
         masterTuning: state.masterTuning,
         formatEngine: state.formatEngine,

@@ -18,7 +18,6 @@ import { getEffectProcessor } from './EffectCommands';
 import { useTransportStore } from '@stores/useTransportStore';
 import { computeTempoPitchSplit } from './dj/computeKeyLockShift';
 import { applyNativeEnginePitch, setPitchEnginesChangedListener } from './replayer/nativeEnginePitch';
-import { useSettingsStore } from '@stores/useSettingsStore';
 import { useTrackerStore } from '@stores/useTrackerStore';
 import { notify } from '@stores/useNotificationStore';
 import { xmNoteToToneJS, xmEffectToString } from '@/lib/xmConversions';
@@ -457,7 +456,6 @@ export class PatternScheduler {
       
       const initialBPM = pattern.importMetadata?.modData?.initialBPM || 125;
       const initialSpeed = pattern.importMetadata?.modData?.initialSpeed || 6;
-      const { amigaLimits } = useSettingsStore.getState();
 
       // Initialize pitch shift tracking
       this.baseBPM = initialBPM;
@@ -470,7 +468,6 @@ export class PatternScheduler {
         numChannels: pattern.channels.length,
         emulatePTBugs: true,
         linearSlides: pattern.importMetadata?.xmData?.frequencyType === 'linear',
-        amigaLimits,
       });
     }
     

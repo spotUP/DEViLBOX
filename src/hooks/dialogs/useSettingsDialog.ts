@@ -138,8 +138,6 @@ export function useSettingsDialog({ isOpen }: UseSettingsDialogOptions) {
   const setWelcomeDialogEnabled = useSettingsStore((s) => s.setWelcomeDialogEnabled);
   const autoAdvanceSubsongs = useSettingsStore((s) => s.autoAdvanceSubsongs);
   const setAutoAdvanceSubsongs = useSettingsStore((s) => s.setAutoAdvanceSubsongs);
-  const amigaLimits = useSettingsStore((s) => s.amigaLimits);
-  const setAmigaLimits = useSettingsStore((s) => s.setAmigaLimits);
   const linearInterpolation = useSettingsStore((s) => s.linearInterpolation);
   const setLinearInterpolation = useSettingsStore((s) => s.setLinearInterpolation);
   const useBLEP = useSettingsStore((s) => s.useBLEP);
@@ -368,7 +366,7 @@ export function useSettingsDialog({ isOpen }: UseSettingsDialogOptions) {
     welcomeJingleEnabled, setWelcomeJingleEnabled,
     welcomeDialogEnabled, setWelcomeDialogEnabled,
     autoAdvanceSubsongs, setAutoAdvanceSubsongs,
-    amigaLimits, setAmigaLimits, linearInterpolation, setLinearInterpolation,
+    linearInterpolation, setLinearInterpolation,
     useBLEP, setUseBLEP, stereoSeparation, stereoSeparationMode, modplugSeparation,
     headphonesMode, setHeadphonesMode,
     midiPolyphonic, setMidiPolyphonic,
