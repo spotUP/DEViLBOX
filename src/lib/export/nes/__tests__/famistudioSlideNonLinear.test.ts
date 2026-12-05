@@ -17,4 +17,16 @@ describe('FamiStudio export: 01/02 slide under non-linear pitch', () => {
     const music = hex([...furnaceToFamistudio(m, 0, 0x2000).music]);
     expect(music).toContain(hex(encodeEnvelope([48, 48, 48], -1, -1, 'pitch', true)));
   }, 300_000);
+
+  // A held 02 40 runs on over the note at pulse2 order 38 row 0 (A-4, instrument arp macro [12 12 0 0]): Furnace skips the
+  // arp macro while the slide runs (nes.cpp:324 inPorta) and plays 126 + 64 = 190; the value-less 02 on row 1 stops the
+  // slide, the arp macro rewrites baseFreq and plays its frames 1, 2 with no offset (63, 126). The ROM played 127, 127, 190.
+  it('resumes the instrument arp and drops the slide offset when a held 02 stops (Future_Re-ference pulse2 frame 9217)', async () => {
+    const fur = readFileSync(path.resolve(import.meta.dirname, '../../../../../public/data/songs/furnace/nes/Future_Re-ference.fur'));
+    const m = await parseFurnaceSong(fur.buffer.slice(fur.byteOffset, fur.byteOffset + fur.length) as ArrayBuffer);
+    const hex = (b: number[]): string => b.map((v) => v.toString(16).padStart(2, '0')).join(' ');
+    const music = hex([...furnaceToFamistudio(m, 0, 0x2000).music]);
+    expect(music).toContain(hex(encodeEnvelope([12, 0, 0, 12], 0, -1, 'arp'))); // the macro from its frame 1
+    expect(music).toContain(hex(encodeEnvelope([-64], -1, -1, 'pitch', true))); // cancels the +64 the slide left
+  }, 300_000);
 });

@@ -1046,6 +1046,8 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     // shortcut: assumes arpSpeed 1 (E0xx unsupported) and ignores the portaSpeed pause; upgrade when a song needs it.
     let arpPos = 0, arpFrame = 0;
     const slideCont = new Map<number, number>(); // row index -> next envelope of a slide longer than one envelope
+    const vibHold = new Set<number>(); // slide-stop rows a slide + vibrato envelope runs through (no 0x4a there)
+    const vibMerged = new Set<number>(); // 04xy rows whose vibrato start is inside the running slide envelope (no 0x49 there)
     let pendCut = -1; // frame of a pending ECxx cut on this channel, -1 none
     let curInsIdx = -1, curNote = 0, vibXY = 0, vibOn = -1, slideEnv = -1, envCarry = 0, ovr: { vals: number[]; loop: number; rel: boolean; at: number; base: number } | null = null, arpXY = 0, arpOn = -1, keyOff = false, noteArp: number[] | null = null, insArp: { vals: number[]; loop: number } | null = null, insArpAt = 0, fineRaw = 128, fineSent = 0, pmAt: { frame: number; ph: number } | null = null;
     // Furnace 01xx/02xx is channel state (playback.cpp portaSpeed): it keeps sliding every new note until x00, another
@@ -1269,6 +1271,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
           // The loop target is entered again with the end-of-song state: its effects are sent there even when they match the first pass.
           const atLoop = o === loopOrder && r === 0;
           if (atLoop) { fineSent = NaN; vibOn = -2; arpOn = -2; fsDuty = -1; } // -2 / -1: override state unknown, sent either way (the loop pass enters with the duty the song end left)
+          let ovrBefore: number | null = null; // the engine's pitch offset before this row replaced the override
           let lenHere = false, fxChanged = false, fineHere = false, slideFx = 0, slideVal = 0, volSlide: number | null = null, cutTicks = 0, retrig = 0;
           const envMode0 = envMode;
           let hwHere = false;
@@ -1307,7 +1310,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             else lossy.add(`effect ${t.toString(16).toUpperCase().padStart(2, '0')}${ch === DPCM_CH ? ' on DPCM' : ch === NOISE_CH ? ' on noise' : ''}`);
           }
           const nv = convertFurnaceNoteValue(cell);
-          let n = 0;
+          let n = 0, nReal = 0; // nReal: the note before the C-1..B-8 clamp (0 = not clamped)
           // Furnace clears a running 00xy arp when a note follows a note off or release (playback.cpp: keyOffAffectsArp is
           // true for NES and VRC6); a 00xy on the note's own row is applied after that and wins.
           const keyOnBefore = !keyOff && curNote > 0; // Furnace chan.keyOn before this row (note off / release clear it)
@@ -1334,7 +1337,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
               const arpIn = curIns?.macros.find((x) => x.code === MACRO_ARP && x.length > 0);
               const arpLands = ch !== NOISE_CH && n > 96 && n <= 255 && !!arpIn && arpIn.delay === 0
                 && arpIn.data.slice(0, arpIn.length).every((v) => !arpIsFixed(v) && n + v >= 1 && n + v <= 96);
-              if ((n < 1 || n > 96) && !arpLands) { lossy.add('note outside FamiStudio range C-1..B-8 (clamped)'); n = Math.max(1, Math.min(96, n)); }
+              if ((n < 1 || n > 96) && !arpLands) { lossy.add('note outside FamiStudio range C-1..B-8 (clamped)'); nReal = n; n = Math.max(1, Math.min(96, n)); }
               // fds.cpp:252-255 writes $4084 = (depth ? 0x80 : 0) | 0x40 | depth: depth 0 keeps the sweep gain the last deeper
               // instrument set (puNES core, default fdsCore 0, never clocks envelopes: no $408A write) and the mod unit runs on
               // speed; the player halts the mod at depth 0, so hand it the held gain with the 0x58 depth override (kept on attack).
@@ -1638,7 +1641,8 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             // An override persists across notes and instrument changes in the engine: send it only when it changes.
             // The engine reads the row before its envelope update, so the frame an op lands on is the row frame plus the ED delay.
             const opFrame = seq[ri].frame + (delay > 0 ? Math.round(delay * perTick) : 0);
-            if (pid >= 0) { if (vibOn !== pid) { ops.push(0x49, { env: pid }); ovr = pidEnv.v && { ...pidEnv.v, at: opFrame, base: pidBase }; } vibOn = pid; }
+            if (pid >= 0 && vibMerged.has(ri) && vibOn === slideEnv && slideEnv >= 0) { /* this vibrato runs inside the slide envelope */ }
+            else if (pid >= 0) { if (vibOn !== pid) { ovrBefore = ovr ? overrideValue(ovr, opFrame - ovr.at - 1) : envCarry; ops.push(0x49, { env: pid }); ovr = pidEnv.v && { ...pidEnv.v, at: opFrame, base: pidBase }; } vibOn = pid; }
             else if (vibOn !== -1) {
               // 0x4a only clears the override flag: the engine keeps reading the vibrato envelope (address and pointer stay)
               // until the next attack, so `ovr` keeps running and a later no-attack 03xx takes its value at the slide frame
@@ -1661,7 +1665,10 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
           // tick plays arp step 0 on the target note (infinity_lp0 pulse2 frame 1580, E-3 E181 under arp [-1 0]: 354, 334).
           const oneTickPorta = (v: number, up: boolean): boolean => !linear && !m.compatFlags?.noSlidesOnFirstTick && src > 0
             && Math.abs(pulsePeriod(src) - pulsePeriod(Math.max(1, Math.min(96, src + (up ? 1 : -1) * (v & 15))))) <= (v >> 4) * 4;
-          const porta = arpXY === 0 && !!insArp && !newArpStrat && cell.effects.some((e) => ((e.type === 0x01 || e.type === 0x02 || e.type === 0x03) && e.value > 0) || ((e.type === 0xe1 || e.type === 0xe2) && (e.value & 15) > 0 && !oneTickPorta(e.value, e.type === 0xe1)));
+          const porta = arpXY === 0 && !!insArp && !newArpStrat && cell.effects.some((e) => ((e.type === 0x01 || e.type === 0x02 || e.type === 0x03) && e.value > 0) || ((e.type === 0xe1 || e.type === 0xe2) && (e.value & 15) > 0 && !oneTickPorta(e.value, e.type === 0xe1)))
+            // A held 01/02 on a note row: playback.cpp sends PRE_PORTA with the note, so nes.cpp:324 skips the arp macro there
+            // too (Future_Re-ference pulse2 frame 9217: A-4 under a held 02 40 and arp [12 12 0 0] plays 126 + 64, not 63 + 64).
+            || (arpXY === 0 && !!insArp && !newArpStrat && n > 0 && !!heldSlide && (slideFx === 0x01 || slideFx === 0x02) && slideVal > 0);
           if (ch !== DPCM_CH && (fxChanged || n > 0 || porta)) {
             const env = arpXY !== 0 ? encodeEnvelope(arp00(), 0, -1, 'arp') : porta ? encodeEnvelope([0], 0, -1, 'arp') : noteArp;
             if (env) { const id = envId(env); if (arpOn !== id) ops.push(0x4b, { env: id }); arpOn = id; }
@@ -1753,8 +1760,9 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
           if ((tonal || fdsSlideCh) && src > 0 && slideFx && !pidSlideTo) {
             const pFrom = fdsSlideCh ? (k: number): number => Math.min(4095, fdsNoteTableFreq(k, m.tuning || 440, clock, !linear)) : pulsePeriod;
             // Furnace's value `u` 1/128 semitones past `from` (toward `to`): a 2A03 period, or the FDS frequency (rises with pitch).
-            const furAt = (u: number): number => fdsSlideCh ? pFrom(from) + fdsPitchOffset(from, to > from ? u : -u, m.tuning || 440)
-              : roundOnClock(pulsePeriodRaw(from) * 2 ** (-((to > from ? u : -u) + fineRaw - 128) / 1536), clock) - 1;
+            // `v`: vibrato in 1/128 semitone; Furnace adds slide, fine pitch and vibrato in pitch units and rounds the period once.
+            const furAt = (u: number, v = 0): number => fdsSlideCh ? pFrom(from) + fdsPitchOffset(from, to > from ? u : -u, m.tuning || 440)
+              : roundOnClock(pulsePeriodRaw(from) * 2 ** (-((to > from ? u : -u) + v + fineRaw - 128) / 1536), clock) - 1;
             let from = src, to = src, mag = 0;
             // FamiStudio step = half-periods per frame. Linear pitch: Furnace moves `semi` semitones per tick, so the
             // FamiStudio step covers the same span in the same time (period-linear, so the curve differs on long slides).
@@ -1825,46 +1833,86 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             if (n > 0 && !noAttack) envCarry = 0;
             // shortcut: a no-attack note row between the 0x4a and this slide reloads the instrument pitch envelope (stale
             // pointer); not modelled, the vibrato is taken as still running.
-            else if (vibOn === -1 && ovr) envCarry = overrideValue(ovr, seq[ri].frame + (delay > 0 ? Math.round(delay * perTick) : 0) - ovr.at - 1);
+            // A row whose Furnace tick lands one frame after its row frame (tk > frame, fractional virtual tempo): the old envelope
+            // steps once more on the row frame before the slide envelope's first step plays (Byte-Sized Bop pulse1 order 4 row 100,
+            // t 2653.316: both Furnace and the ROM hold the old vibrato's 229 on frame 2653; a seed one value early left the whole
+            // slide +1 period, frames 2654-2723).
+            else if (vibOn === -1 && ovr) envCarry = overrideValue(ovr, seq[ri].frame + (delay > 0 ? Math.round(delay * perTick) : 0) - ovr.at - (seq[ri].tk > seq[ri].frame ? 0 : 1));
             // The envelope path plays the start note; a 00xy / 04xy / E5xx before the next note replaces the envelope with an
             // override that rides on that start note (Famitune1 triangle frame 1260: vibrato around 39, Furnace around 35).
             // An override after the slide has stopped (a later 01/02/03 row ends it, the envelope holds its last offset) still
             // rides on the start note, but the slide itself plays exact: take the envelope and mark only the override's span
             // lossy (Rise pulse2 order 36 row 5: 0204 then 0200, 0444 27 frames before the next note).
-            let lateOvr = -1;
+            let lateOvr = -1, lateVib: { j: number; xy: number } | null = null;
             const playsOut = (): boolean => {
-              lateOvr = -1;
+              lateOvr = -1; lateVib = null;
               for (let j = ri + 1; j < lim(ri); j++) {
                 const c = seq[j].cell;
                 if (!c) continue;
                 if (convertFurnaceNoteValue(c) > 0) return true;
                 if (c.effects.some((e) => e.type === 0x00 || e.type === 0x04 || e.type === 0xe5)) {
-                  if (seq[j].frame - seq[ri].frame < slideFrames(ri)) return false;
+                  if (seq[j].frame - seq[ri].frame < slideFrames(ri)) {
+                    // A lone 04xy that starts the vibrato mid-slide goes into the slide envelope from its row on (Bop pulse1
+                    // order 4 row 100: 0305 over 11 semitones, 0465 at row 114; the 0x50 fallback ran 33..61 cents flat).
+                    const v = c.effects.find((e) => e.type === 0x04)?.value ?? 0;
+                    if (!vibOk || lateVib || (vibXY >> 4 && vibXY & 15) || !(v >> 4) || !(v & 15) || c.effects.some((e) => e.type === 0x00 || e.type === 0xe5)) return false;
+                    lateVib = { j, xy: v }; continue;
+                  }
+                  if (lateVib) return false;
                   lateOvr = j; return true;
                 }
               }
               return true;
             };
             // A no-note 01/02 slide plays its start note without attack (0x43), like a no-attack 03 (Byte-Sized Bop triangle 02xx).
-            // shortcut: under a vibrato / pitch-macro override the slide stays a 0x50 (summing the override in per frame
-            // measured worse on Bop pulse1/2: 166/343 -> 205/407).
-            if (curveMiss && (n > 0 || noAttack) && (vibOn === -1 || vibOn === slideEnv) && playsOut()) {
+            // A 04xy vibrato running through the whole slide span goes into the slide envelope: each frame is Furnace's
+            // period at slide + vibrato pitch (vibratoPos runs on from the row), so the vibrato follows the sliding note
+            // instead of a period-linear 0x50 under an absolute vibrato envelope (Byte-Sized Bop pulse2 order 5 row 114:
+            // 0201 under 0465 ran up to 116 cents flat).
+            // shortcut: under a pitch-macro / arpeggio override, an ED delay, an open-ended slide or a 00/04/E5 change before
+            // the next note the slide stays a 0x50 (one vibrato start mid-slide excepted, see playsOut).
+            const vibOk = linear && tonal && !fdsSlideCh && !nonLinSlide && arpXY === 0
+              && !(delay > 0) && slideFrames(ri) !== Infinity && !insArp?.vals.some((v) => v !== 0)
+              && !curIns?.macros.some((mc) => mc.code === MACRO_PITCH && mc.length > 0);
+            const vibIn = vibOk && vibOn !== -1 && (vibXY >> 4) > 0 && (vibXY & 15) > 0;
+            // The engine keeps one pitch offset: a relative slide envelope sent over an absolute vibrato envelope without an
+            // attack starts from the vibrato's last value (Bop pulse1 order 5 row 80: 0320 under 0465 played 4 periods low).
+            if (vibIn && noAttack && vibOn !== slideEnv) envCarry = ovrBefore ?? (ovr ? overrideValue(ovr, seq[ri].frame - ovr.at - 1) : envCarry);
+            if (curveMiss && (n > 0 || noAttack) && (vibOn === -1 || vibOn === slideEnv || vibIn) && playsOut() && !(vibIn && lateOvr >= 0)) {
               // The envelope starts at the attack, so it runs at the note's own phase: an EDxx delay moves the attack by a
               // fractional frame (turtle_byte pulse2 frame 351, 50 Hz ED01: row phase -0.4 + delay 1.2 = attack phase -0.2).
-              const rowPh = notePhase(rowPhase(ri) + delay * perTick - Math.round(delay * perTick)), raw = pulsePeriodRaw(from), base = pFrom(from) + (fineSent || 0), d: number[] = [];
+              const rowPh = notePhase(rowPhase(ri) + delay * perTick - Math.round(delay * perTick)), raw = pulsePeriodRaw(nonLinSlide && nReal && from === n ? nReal : from), base = pFrom(from) + (fineSent || 0), d: number[] = [];
               const start = envCarry;
               // No next note or slide in this pass: the envelope must reach the target (it then holds), else it would freeze
               // mid-slide; stop it there, the held last offset covers the rest. A slide longer than one envelope (the engine's
               // pointer is 8-bit) runs on in chained envelopes, cut below (Rise order 35 row 48: 02 04 for 496 frames).
-              const full = slideFrames(ri), open = full === Infinity;
+              let full = slideFrames(ri), stopAt = Infinity;
+              // Furnace's vibrato runs on after a no-note slide stop (01/02/03 with value 0): hold the slide from that row and
+              // run the envelope on to the next note or slide (Bop pulse1 order 5 row 127: 0200 froze the vibrato 4 frames).
+              if (vibIn) for (let j = ri + 1; j < lim(ri); j++) {
+                const c = seq[j].cell;
+                if (!c) continue;
+                const sl = c.effects.filter((e) => SLIDE_FX.has(e.type));
+                if (convertFurnaceNoteValue(c) >= 0) break;
+                if (!sl.length) continue;
+                if (sl.every((e) => e.type >= 0x01 && e.type <= 0x03 && e.value === 0) && slideFrames(j) !== Infinity) { stopAt = full; full += slideFrames(j); vibHold.add(j); }
+                break;
+              }
+              const open = full === Infinity;
               let prev = envCarry, u = 0, clamped = false;
+              // Vibrato units at slide tick t (1 on the row): the running 04xy, or one that starts at a later row (its tick 1).
+              const late = lateVib as { j: number; xy: number } | null, lateTk = late ? seq[late.j].tk - seq[ri].tk : 0;
+              const vibAt = (t: number): number => vibIn ? vibUnits(vibXY & 15, vibPos + (vibXY >> 4) * t)
+                : late && t > lateTk ? vibUnits(late.xy & 15, vibPos + (late.xy >> 4) * (t - lateTk)) : 0;
               for (let f = 0; f < Math.max(1, open ? OPEN_SLIDE_FRAMES : full); f++) {
-                u = Math.min(totalUnits, units * (tickAtFrame(f, macroRate, rowPh) + 1));
-                // shortcut: non-linear takes the fine pitch on the start period only (exact for E580); the 01 stop note (179) is
-                // taken as the period 0 clamp.
+                u = Math.min(totalUnits, units * (tickAtFrame(Math.min(f, stopAt - 1), macroRate, rowPh) + 1));
+                // Non-linear: Furnace subtracts the E5xx fine pitch as raw period units (calcFreq), and a note above B-8 plays
+                // its own period, so the envelope carries both (Future_Re-ference pulse2 frames 9163-9215: E581..E586 under a
+                // held 02 40 were sent as a pitch ratio, under 1 period up there). shortcut: the 01 stop note (179) is taken
+                // as the period 0 clamp.
                 const o = nonLinSlide
-                  ? roundOnClock(raw * 2 ** (-(fineRaw - 128) / 1536), clock) - 1 + (slideFx === 0x02 ? u : -u) - base
-                  : furAt(u) - base;
+                  ? roundOnClock(raw, clock) - 1 - (fineRaw - 128) + (slideFx === 0x02 ? u : -u) - base
+                  : furAt(u, vibAt(tickAtFrame(f, macroRate, rowPh) + 1)) - base;
                 // Furnace clamps the period to 0..2047 (nes.cpp) and holds it there; the envelope ends on the clamped offset and
                 // its held last value plays the rest (Rise triangle frame 1152: 02xx 241 -> 2047; dropping the envelope here
                 // played a 0x50 slide, +64 per frame). Steps past +-63 go out wide (encodeEnvelope).
@@ -1887,6 +1935,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
                 const played = open ? d.length : Math.max(0, Math.min(d.length, Math.max(1, full) - Math.round(delay * perTick))); // open: trimmed to the target, all steps play
                 envCarry = start + d.slice(0, played).reduce((a, b) => a + b, 0); // shortcut: assumes the envelope plays out before the next 0x49 / attack
                 ops.push(0x49, { env: slideEnv }); vibOn = slideEnv; ovr = null;
+                if (late) vibMerged.add(late.j);
                 if (noAttack) tail.push(0x43);
                 rowByte = from >= 13 && from <= 75 ? [from - 12] : [0x40, from];
                 envTo = to;
@@ -1899,7 +1948,19 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
                 }
               }
             }
-            if (!envTo && vibOn >= 0 && vibOn === slideEnv) { ops.push(0x4a); vibOn = -1; lastIns = -1; }
+            // A no-note 01/02 stop under the porta arp override: Furnace clears inPorta, so the running arp macro rewrites
+            // baseFreq on that tick (nes.cpp:324) and the slide offset is gone. Resume the instrument arp at its own frame and
+            // cancel the engine's running offset with a one-step envelope (Future_Re-ference pulse2 frames 9218-9219: 63, 126).
+            // shortcut: only a slide played as an envelope; a 0x50 slide under the override keeps the flat arp.
+            const arpK = seq[ri].frame - insArpAt;
+            if (!envTo && vibOn >= 0 && vibOn === slideEnv && !vibHold.has(ri) && n === 0 && (slideFx === 0x01 || slideFx === 0x02) && arpXY === 0
+              && insArp && insArp.vals.length > 0 && (insArp.loop >= 0 || arpK < insArp.vals.length) && arpOn === envId(encodeEnvelope([0], 0, -1, 'arp'))) {
+              const a = insArp, L = a.vals.length, pre = Math.max(0, (a.loop >= 0 ? a.loop : L - 1) - arpK), cyc = a.loop >= 0 ? L - a.loop : 1;
+              const at = (i: number): number => a.vals[i < L ? i : a.loop >= 0 ? a.loop + ((i - a.loop) % (L - a.loop)) : L - 1];
+              ops.push(0x4b, { env: arpOn = envId(encodeEnvelope(Array.from({ length: pre + cyc }, (_, i) => at(arpK + i)), pre, -1, 'arp')) });
+              if (envCarry !== 0) { ops.push(0x49, { env: slideEnv = vibOn = envId(encodeEnvelope([-envCarry], -1, -1, 'pitch', true)) }); envCarry = 0; }
+            }
+            else if (!envTo && vibOn >= 0 && vibOn === slideEnv && !vibHold.has(ri)) { ops.push(0x4a); vibOn = -1; lastIns = -1; }
             // Non-linear 03 / E1xy / E2xy faster than the whole distance land on the row tick (nes.cpp:662-683 NOTE_PORTA moves
             // baseFreq by the speed and stops on the target; playback.cpp:2534-2547 runs it on the first tick). A 0x50 step is
             // capped at 127 half-periods, so play the target note (no attack for 03 / no-note E1/E2) instead of a slowed slide
