@@ -31,7 +31,7 @@ export const MIN_LOADABLE_SCHEMA = 21;
  * every save and gates loads against it. Kept here so the migration chain and
  * the writer share one source of truth.
  */
-export const CURRENT_SCHEMA = 30;
+export const CURRENT_SCHEMA = 31;
 
 /**
  * Forward-migrate a saved project in place from `fromVersion` up to the current
@@ -97,6 +97,16 @@ export function migrateSavedProject(
   // 29 -> 30: `slices` / `sliceConfig` on a Furnace sample (instrument `furnace.userSample` and the song's
   //          `furnaceSamples` entries; src/types/beatSlicer.ts SampleSlicing), the beat slicer state a Sampler
   //          keeps on `sample`. Purely additive: a sample without them simply has no slices yet.
+
+  // 30 -> 31: mixer channel `dubRole` picks are dropped. Until 454123539d a new song kept the last song's
+  //          role picks (they are per channel index), and every save captured them, so a v30 save cannot tell
+  //          a pick made on its own song from one left over by an earlier song (2026-12-05: sleng teng's
+  //          recovery snapshot brought back Skank / Skank / Lead / Drums nobody picked for it). applySong now
+  //          clears picks on every load, so a v31 save holds only picks made on the song it carries.
+  if (fromVersion < 31) {
+    const mixer = (project as { mixer?: { channels?: Array<Record<string, unknown>> } }).mixer;
+    if (Array.isArray(mixer?.channels)) for (const c of mixer.channels) if (c) delete c.dubRole;
+  }
 
   // CZ-101 instruments carry their own patch as the string parameters `_cz101Tone` (128 tone bytes, base64) and
   // `_cz101Name` inside `instrument.parameters`. Additive, so there is no schema bump and nothing to transform: a
