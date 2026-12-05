@@ -380,7 +380,7 @@ int ml_get_num_parts() {
 
 /**
  * ml_get_channel_capture_count() -> channels with per-channel samples from the
- * last ml_render() call (0 in 8-channel mode: that mixer sums channel pairs).
+ * last ml_render() call (4-channel and 8-channel play mode alike).
  */
 int ml_get_channel_capture_count() {
     if (!s_song) return 0;

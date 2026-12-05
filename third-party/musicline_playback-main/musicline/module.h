@@ -242,6 +242,7 @@ class MLModule {
     static constexpr int SOFT_MIX_MAX = 4096;
     SoftMixChan m_softMixChan[MAXCHANS] = {};
     float m_softMixBuf[4][2][SOFT_MIX_MAX] = {}; // 4 pair buffers x 2 (double-buffered, matches ASM _DoubleBuf)
+    float m_softChanBuf[MAXCHANS][SOFT_MIX_MAX] = {}; // scope capture only: each channel's share of its pair buffer this tick
     int m_doubleBuf = 0;                         // ASM _DoubleBuf toggle: alternates 0/1 each tick
     int m_mixLength = 0;                         // ASM _MixLength: bytes generated per tick by software mixer
     int m_mixBufPlayPos[4] = {};                 // Paula playback position in pair buffer (persists across ticks)
@@ -265,14 +266,15 @@ class MLModule {
     int m_maxOutputTick = 0; // max output frames per tick at output rate
     smp16* m_ringBuf = nullptr;
 
-    // Per-channel scope capture, 4-channel mode only (the 8-channel mixer sums
-    // channel pairs before any per-channel buffer exists). Each channel's mono
-    // mix buffer goes into a ring parallel to m_ringBuf, so Output() hands out
-    // the per-channel samples of exactly the frames it hands out in the mix.
+    // Per-channel scope capture. Each channel's mono mix buffer (4-channel mode:
+    // m_pMixChord[ch]; 8-channel mode: m_softChanBuf[ch], the copy softMixResample
+    // keeps beside the pair buffer) goes into a ring parallel to m_ringBuf, so
+    // Output() hands out the per-channel samples of exactly the frames it hands
+    // out in the mix.
     float* m_chanRing[MAXCHANS] = {};
     float* m_chanOut[MAXCHANS] = {};
     u32 m_chanOutCap = 0;
-    int m_chanCaptureNum = 0; // channels captured last tick; 0 in 8-channel mode
+    int m_chanCaptureNum = 0; // channels captured last tick
     void AllocChannelCapture();
     void FreeChannelCapture();
     // Channel ch's samples of the last Output() call (size/4 frames), or nullptr.

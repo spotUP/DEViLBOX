@@ -1295,6 +1295,8 @@ void MLModule::PlaySongEffects() {
         // Clear pair buffers before mixing all channels every tick
         for (int p = 0; p < 4; p++)
             memset(m_softMixBuf[p][0], 0, m_mixLength * sizeof(float));
+        // Scope capture: softMixResample adds each channel's samples here too.
+        memset(m_softChanBuf, 0, sizeof(m_softChanBuf));
     }
 
     if (m_PlayMode != 0) {
@@ -1526,6 +1528,7 @@ void MLModule::softMixResample(int ch, int mixLen, bool add) {
         float fSample = waveform[pos];
         float scaled = fSample * (float)vol / 64.0f;
 
+        m_softChanBuf[ch][i] += scaled; // scope capture tap, not part of the mix
         if (add) {
             // MixAdd: float addition (replaces ASM byte-wrapping add.b)
             dest[i] += scaled;
@@ -1773,13 +1776,21 @@ void MLModule::Output(vp sampbuf, u32 len) {
             {
                 // Each channel's mono tick buffer, at the ring slots this tick's mix takes.
                 u32 tickLen = (u32)GetSongSpeed();
-                m_chanCaptureNum = (m_PlayMode == 0) ? (int)m_ChanNum : 0;
+                m_chanCaptureNum = (int)m_ChanNum;
                 if (m_chanCaptureNum > MAXCHANS)
                     m_chanCaptureNum = MAXCHANS;
                 for (int ch = 0; ch < m_chanCaptureNum; ch++) {
-                    CMLineSfx* c = m_pMixChord[ch];
-                    const float* src = (c && c->m_bMix && c->m_pMixBuf) ? c->m_pMixBuf : nullptr;
-                    u32 n = src ? (c->m_songSpeed < tickLen ? c->m_songSpeed : tickLen) : 0;
+                    const float* src;
+                    u32 n;
+                    if (m_PlayMode != 0) {
+                        // 8-channel mode: m_pMixChord holds channel pairs; use the per-channel copy.
+                        src = m_softChanBuf[ch];
+                        n = tickLen < (u32)SOFT_MIX_MAX ? tickLen : (u32)SOFT_MIX_MAX;
+                    } else {
+                        CMLineSfx* c = m_pMixChord[ch];
+                        src = (c && c->m_bMix && c->m_pMixBuf) ? c->m_pMixBuf : nullptr;
+                        n = src ? (c->m_songSpeed < tickLen ? c->m_songSpeed : tickLen) : 0;
+                    }
                     float* ring = m_chanRing[ch];
                     u32 pos = m_Write;
                     for (u32 k = 0; k < tickLen; k++) {
