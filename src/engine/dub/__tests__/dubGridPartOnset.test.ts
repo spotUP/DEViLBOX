@@ -4,13 +4,15 @@
  * as long as the chop owns the channel.
  */
 import { describe, it, expect, vi, beforeAll } from 'vitest';
-import { loadCorpusSong } from '@/bridge/analysis/__tests__/classifierCorpus';
+import { CORPUS, loadCorpusSong } from '@/bridge/analysis/__tests__/classifierCorpus';
 
 const live = vi.hoisted(() => ({
   tracker: { patterns: [] as unknown[], patternOrder: [] as number[], currentPatternIndex: 0, currentPositionIndex: 0 },
   instruments: [] as unknown[],
   row: 0,
+  mixer: { channels: [] as { muted: boolean; soloed: boolean }[], isSoloing: false },
 }));
+vi.mock('@/stores/useMixerStore', () => ({ useMixerStore: { getState: () => live.mixer } }));
 vi.mock('@stores/useInstrumentTypeStore', () => ({
   useInstrumentTypeStore: { getState: () => ({ resetClassified: () => {}, classifyInstruments: () => {} }) },
 }));
@@ -56,5 +58,50 @@ describe('part onsets (rumors riddim, pattern 0)', () => {
     const { partChannelsNow } = await import('../dubGrid');
     live.tracker = { ...live.tracker, currentPositionIndex: 0 }; // order[0] is pattern 3
     expect(partChannelsNow('skank')).toEqual([1]);
+  });
+});
+
+// A lane that repeats another lane's line some rows later is the composer's echo:
+// a throw belongs on the source, the echo lane only stands in while the source is muted or resting.
+describe('part channels leave the echo lane to its source', () => {
+  async function play(name: string, position: number, muted: number[] = []) {
+    const song = await loadCorpusSong(CORPUS.find((p) => p.includes(name))!);
+    const order = song.songPositions ?? [];
+    live.tracker = { patterns: song.patterns, patternOrder: order, currentPatternIndex: order[position], currentPositionIndex: position };
+    live.instruments = song.instruments;
+    live.mixer = { channels: Array.from({ length: 32 }, (_, ch) => ({ muted: muted.includes(ch), soloed: false })), isSoloing: false };
+    return (await import('../dubGrid')).partChannelsNow;
+  }
+
+  it('airwolf: a lead throw aims at 8 and 3, not their echoes 9 and 4', async () => {
+    const partChannelsNow = await play('airwolf', 2); // was [3, 4, 8, 9]
+    expect(partChannelsNow('lead')).toEqual([3, 8]);
+  });
+
+  it('airwolf: with channel 8 muted its echo 9 stands in', async () => {
+    const partChannelsNow = await play('airwolf', 2, [8]);
+    expect(partChannelsNow('lead')).toEqual([3, 9]);
+  });
+
+  // Channel 10 plays a few skank notes of its own (instruments 40, 44) between the echoes (41, 43) of channel 9.
+  it('dirty walk: a skank throw aims at channel 9, and on channel 10 only at its own notes', async () => {
+    const partChannelsNow = await play('dirty walk', 32); // was [9, 8, 7, 10, 6, 12, 1]
+    expect(partChannelsNow('skank')[0]).toBe(9);
+    const { nextPartOnset } = await import('../dubGrid');
+    for (live.row = 0; live.row < 64; live.row += 4) {
+      const on10 = nextPartOnset('skank', BPM, 10);
+      if (on10) expect([40, 44]).toContain(on10.instrument);
+    }
+  });
+
+  it('dirty walk: with channel 9 muted the echoes on 10 stand in', async () => {
+    const partChannelsNow = await play('dirty walk', 32, [9]);
+    expect(partChannelsNow('skank')).not.toContain(9);
+    expect(partChannelsNow('skank')).toContain(10);
+  });
+
+  it('dirty walk: where channel 9 plays no skank, channel 10 keeps its notes', async () => {
+    const partChannelsNow = await play('dirty walk', 0); // was [5, 10]
+    expect(partChannelsNow('skank')).toContain(10);
   });
 });

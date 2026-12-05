@@ -29,6 +29,8 @@ import { rowsPerBeat, DEFAULT_MUSICAL_CLOCK_SETTINGS } from '@/lib/dub/musicalCl
 import { useInstrumentStore } from '@/stores/useInstrumentStore';
 import { songPartsOf, partChannelsAt, nextPartNote, songHasPart, type PartTarget, type SongParts } from '@/bridge/analysis/songParts';
 import type { InstrumentConfig } from '@/types/instrument/defaults';
+import { useMixerStore } from '@/stores/useMixerStore';
+import { isChannelSilenced } from '@/lib/tracker/channelDim';
 
 /**
  * Rows per beat at the DEFAULT speed of 6 ticks/row. Kept for callers that
@@ -234,11 +236,18 @@ function liveParts(): { parts: SongParts; position: number } | null {
   return { parts: songPartsOf(patterns, order, _instMap), position };
 }
 
-/** Channels carrying `want` in the playing position, most notes first. */
+/** Muted (or soloed out) channels: an echo lane stands in for its source only then (songParts aimable). */
+function silencedNow(): (ch: number) => boolean {
+  const mixer = useMixerStore.getState();
+  return (ch) => { const c = mixer.channels[ch]; return !!c && isChannelSilenced(c.muted, c.soloed, mixer.isSoloing); };
+}
+
+/** Channels carrying `want` in the playing position, most notes first; an echo lane only while its source is muted or resting. */
 export function partChannelsNow(want: PartTarget): number[] {
   try {
     const live = liveParts();
-    return live ? partChannelsAt(live.parts, want, live.position) : [];
+    if (!live) return [];
+    return partChannelsAt(live.parts, want, live.position, silencedNow());
   } catch { return []; }
 }
 
@@ -274,7 +283,7 @@ export function nextPartOnset(want: PartTarget, bpm: number, channel?: number, m
     if (!Number.isFinite(rowNow)) return null;
     const rpb = liveRowsPerBeat();
     const rowMs = 60000 / Math.max(30, Math.min(300, bpm || 120)) / rpb;
-    const note = nextPartNote(live.parts, want, live.position, Math.ceil(rowNow - 0.25), maxBeats * rpb, channel);
+    const note = nextPartNote(live.parts, want, live.position, Math.ceil(rowNow - 0.25), maxBeats * rpb, channel, silencedNow());
     if (!note) return null;
     return { channel: note.channel, instrument: note.instrument, onsetMs: Math.max(0, (note.row - rowNow) * rowMs), lengthMs: note.lengthRows * rowMs };
   } catch { return null; }

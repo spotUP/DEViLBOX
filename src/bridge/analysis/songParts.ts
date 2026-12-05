@@ -245,27 +245,55 @@ export function songHasPart(song: SongParts, want: PartTarget): boolean {
   return kindsFor(want).some(kind => (song.parts.get(kind)?.notes.length ?? 0) > 0);
 }
 
-/** Channels on which `want` plays in a song position, most notes first. Empty when the part rests there. */
-export function partChannelsAt(song: SongParts, want: PartTarget, position: number): number[] {
+/**
+ * Which notes of `want` in a position a dub move may aim at. A note on a lane that echoes
+ * another lane of the part (echoOf) is left out while its source plays the part here and is
+ * not `silenced`: the throw belongs on the source (the skank), the composer's echo lane already
+ * is the echo. A silenced source gives its place to its echo lane.
+ */
+function aimable(song: SongParts, want: PartTarget, position: number, silenced?: (channel: number) => boolean) {
+  const sources = new Set<number>();
+  const echoed = new Set<number>();
+  for (const kind of kindsFor(want)) {
+    for (const n of song.parts.get(kind)?.byPosition.get(position) ?? []) {
+      if (n.echoOf === undefined) sources.add(n.channel);
+      else echoed.add(n.echoOf);
+    }
+  }
+  const standsIn = (source: number) => !sources.has(source) || !!silenced?.(source);
+  return {
+    keep: (n: PartNote) => n.echoOf === undefined || standsIn(n.echoOf),
+    /** A silenced source whose echo lane stands in for it: nothing to throw there. */
+    replaced: (channel: number) => echoed.has(channel) && sources.has(channel) && !!silenced?.(channel),
+  };
+}
+
+/** Channels on which `want` plays in a song position, most aimable notes first (see aimable). Empty when the part rests there. */
+export function partChannelsAt(song: SongParts, want: PartTarget, position: number, silenced?: (channel: number) => boolean): number[] {
+  const { keep, replaced } = aimable(song, want, position, silenced);
   const counts = new Map<number, number>();
   for (const kind of kindsFor(want)) {
-    for (const n of song.parts.get(kind)?.byPosition.get(position) ?? []) counts.set(n.channel, (counts.get(n.channel) ?? 0) + 1);
+    for (const n of song.parts.get(kind)?.byPosition.get(position) ?? []) {
+      if (keep(n) && !replaced(n.channel)) counts.set(n.channel, (counts.get(n.channel) ?? 0) + 1);
+    }
   }
   return byCount(counts);
 }
 
 /**
  * The next note of `want` in a position, at or after `fromRow` (fractional
- * rows are fine) and within `maxRows`; on `channel` only when given.
+ * rows are fine) and within `maxRows`; on `channel` only when given. Echo notes as in partChannelsAt.
  * shortcut: does not look past the position's end, like msToNextChannelOnset;
  * upgrade when throws near a pattern end miss.
  */
-export function nextPartNote(song: SongParts, want: PartTarget, position: number, fromRow: number, maxRows: number, channel?: number): PartNote | null {
+export function nextPartNote(song: SongParts, want: PartTarget, position: number, fromRow: number, maxRows: number, channel?: number, silenced?: (channel: number) => boolean): PartNote | null {
+  const { keep } = aimable(song, want, position, silenced);
   let best: PartNote | null = null;
   for (const kind of kindsFor(want)) {
     for (const n of song.parts.get(kind)?.byPosition.get(position) ?? []) {
       if (n.row < fromRow || n.row > fromRow + maxRows) continue;
       if (channel !== undefined && n.channel !== channel) continue;
+      if (!keep(n)) continue;
       if (!best || n.row < best.row) best = n;
       break; // sorted by row: the first hit is this kind's earliest
     }
