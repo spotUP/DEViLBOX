@@ -27,6 +27,10 @@ import { readSongChannelIdentity } from '../songChannelIdentity';
 import { fire } from '../DubRouter';
 import type { ChannelRole } from '@/bridge/analysis/MusicAnalysis';
 import { riddimChannelToKeep, medianNoteOf, type RiddimChannelPitch } from '@/lib/dub/riddimKeep';
+import { combSweep } from './combSweep';
+
+/** How hard the surviving bass + drums feed the bus while the liquid sweep runs. */
+const LIQUID_SEND = 0.5;
 
 const MELODIC_ROLES = new Set<ChannelRole>(['lead', 'chord', 'arpeggio', 'pad', 'skank']);
 const SKANK_ROLES = new Set<ChannelRole>(['chord', 'skank']);
@@ -100,6 +104,21 @@ export const riddimSection: DubMove = {
       return { dispose() {} };
     }
 
+    // The liquid filter on the riddim: what survives the strip (bass + drums)
+    // is sent to the bus and the comb sweep runs for the whole section, so the
+    // drop is heard as a filtered riddim, not just as parts going missing.
+    const liquid: number[] = [];
+    let liquidSweep: { dispose(): void } | null = null;
+    try {
+      for (let i = 0; i < channels.length; i++) {
+        if (!channels[i] || muted.includes(i) || (candidateRoles[i] ?? 'empty') === 'empty') continue;
+        beginDubTransient(i);
+        setDubTransient(i, { dubSend: LIQUID_SEND });
+        liquid.push(i);
+      }
+      liquidSweep = combSweep.execute({ ...ctx, params: {} });
+    } catch { /* bus optional */ }
+
     // Gate L1: the skank comes back on a MUSICAL boundary, not at 60% of the
     // hold. Sixty percent of four bars at 143 BPM is 4.03 s — the middle of a
     // bar, and wrong by an amount that changes with tempo. The mix returning
@@ -150,9 +169,10 @@ export const riddimSection: DubMove = {
           clearTimeout(skankTimer);
           skankTimer = null;
         }
-        for (const i of muted) {
+        for (const i of [...muted, ...liquid]) {
           try { endDubTransient(i); } catch { /* ok */ }
         }
+        try { liquidSweep?.dispose(); } catch { /* ok */ }
       },
     };
   },

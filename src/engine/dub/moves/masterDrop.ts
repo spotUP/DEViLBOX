@@ -21,6 +21,8 @@
 import type { DubMove } from './_types';
 import { getToneEngine } from '@/engine/ToneEngine';
 import { beginDrySilence } from '@/lib/dub/drySilence';
+import { beginDubTransient, setDubTransient, endDubTransient } from '@/lib/dub/dubChannelTransient';
+import { readSongChannelIdentity } from '../songChannelIdentity';
 
 /**
  * Every active audio-source root gain, so masterDrop can ramp them together:
@@ -96,10 +98,33 @@ export const masterDrop: DubMove = {
   kind: 'hold',
   defaults: { attackSec: 0.02, releaseSec: 0.08 },
 
-  execute({ bus, params }) {
-    const attackSec = params.attackSec ?? this.defaults.attackSec;
+  execute({ bus, params, bpm }) {
+    // Echo-out (`echoOut` > 0, Auto Dub's drop): every channel is thrown into
+    // the echo while the dry fades over one beat, then the sends close so only
+    // the tail rings until the release slams the mix back. The fade IS the
+    // throw window, so it works wherever an engine's send is tapped.
+    const echoOut = (params.echoOut ?? 0) > 0;
+    const beatSec = 60 / (bpm || 120);
+    const attackSec = params.attackSec ?? (echoOut ? beatSec : this.defaults.attackSec);
     const releaseSec = params.releaseSec ?? this.defaults.releaseSec;
     const ctx = bus.inputNode.context as AudioContext;
+
+    const thrown: number[] = [];
+    const endThrow = () => {
+      for (const ch of thrown.splice(0)) { try { endDubTransient(ch); } catch { /* ok */ } }
+    };
+    let throwTimer: ReturnType<typeof setTimeout> | null = null;
+    if (echoOut) {
+      readSongChannelIdentity().roles.forEach((role, ch) => {
+        if (role === 'empty') return;
+        beginDubTransient(ch);
+        setDubTransient(ch, { dubSend: 1 });
+        thrown.push(ch);
+      });
+      // Feedback up for the hold, so the tail rings instead of dying in a bar.
+      try { bus.modulateFeedback(0.2, beatSec * 4 * (params.holdBars ?? 1) * 1000); } catch { /* ok */ }
+      throwTimer = setTimeout(endThrow, attackSec * 1000);
+    }
 
     // Snapshot + ramp. Tone.js buses are available synchronously; WASM
     // engines require dynamic imports but resolve near-instantly (modules
@@ -144,6 +169,8 @@ export const masterDrop: DubMove = {
     const restore = () => {
       if (restored) return;
       restored = true;
+      if (throwTimer !== null) clearTimeout(throwTimer);
+      endThrow();
       endDrySilence();
       const now = ctx.currentTime;
       for (const { param, prev } of pairs) {

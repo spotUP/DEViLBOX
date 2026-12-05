@@ -278,7 +278,10 @@ const TRANSIENT_RATIO = 1.6;
 /** Minimum absolute peak for a transient to register — avoids noise floor spikes. */
 const TRANSIENT_MIN_PEAK = 800;
 
-const SPARSE_FULL_MIX_DROP_MOVES = new Set(['masterDrop', 'versionDrop', 'tapeStop']);
+// masterDrop and versionDrop left this set 2026-12-05: the planner now times
+// them to the phrase seam and masterDrop echoes the mix out instead of cutting
+// to silence, so on a 4-channel module they read as a drop, not an accident.
+const SPARSE_FULL_MIX_DROP_MOVES = new Set(['tapeStop']);
 const STARTUP_DISRUPTIVE_MOVES = new Set(['masterDrop', 'ghostReverb', 'versionDrop', 'tapeStop']);
 
 export function shouldSuppressAutoDubSparseDrop(
@@ -499,6 +502,14 @@ export function getPhraseIntensityMult(phrasePosition: number, arc: PhraseArcSha
 
 // ──────────────────────────────────────────────────────────────────────────────
 
+/** riddimSection's standing conditions, apart from its bar clock. */
+function riddimSectionAllowed(c: AutoDubTickCtx): boolean {
+  return (c.persona.riddimConfig?.enabled ?? false)
+    && c.bar > 0                                             // never fire on bar 0 (instant mute on start)
+    && c.intensity >= 0.35
+    && !c.inRiddimSection;
+}
+
 /** Rule = "when this condition holds, consider firing `moveId` with weight
  *  `baseWeight`." channelRole narrows channel selection to channels matching
  *  that role (when roles are available — Phase 2). 'any' accepts any
@@ -519,6 +530,9 @@ interface Rule {
   personas?: readonly AutoDubPersonaId[];
   /** Params the rule fires with, under the persona's paramOverrides. */
   params?: Record<string, number>;
+  /** The part of `condition` that is NOT a bar clock (persona switch, section
+   *  state, intensity floor). Still checked when the planner times the move. */
+  guard?: (ctx: AutoDubTickCtx) => boolean;
   /** Trace one param across the hold (overrides moveAutomation's default). */
   automate?: { param: string; shape: AutomatedShape; from: number; to: number; curve: ShapeCurve };
 }
@@ -768,10 +782,13 @@ const RULES: Rule[] = [
   { moveId: 'delayTimeThrow',
     condition: (c) => c.isNewBar && c.bar % 4 === 2 && c.intensity > 0.4,
     baseWeight: 0.14, wet: true },
-  // Master Drop — mutes dry, lets echo tail ring. Dramatic phrase transition.
+  // Master Drop — the full-song echo-out: the whole mix is thrown into the
+  // echo while the dry fades over a beat, the tail rings for the hold, and the
+  // mix slams back on the downbeat the hold ends on. Weight sits beside the
+  // riddim strip so a planner DROP alternates between the two.
   { moveId: 'masterDrop',
     condition: (c) => c.isNewBar && c.bar % 8 === 0 && c.intensity > 0.5,
-    baseWeight: 0.10, holdBars: 1 },
+    baseWeight: 0.45, holdBars: 2, params: { echoOut: 1, holdBars: 2 } },
   // Transport Tape Stop — the REAL tape stop: slows tempo and pitch to a floor
   // and releases on let-go, rather than the bus-return mute that `tapeStop`
   // does. It carried a 12-bar cooldown here from the start but had no
@@ -865,6 +882,7 @@ const RULES: Rule[] = [
     baseWeight: 0.18, holdBars: 2 },
   { moveId: 'versionDrop',
     condition: (c) => c.isNewBar && c.bar % 32 === 20 && c.intensity > 0.5,
+    guard: (c) => c.intensity > 0.5,
     baseWeight: 0.14, holdBars: 4 },
 
   // ── Riddim Section — bass+drums breakdown with skank echo return ──────────
@@ -873,11 +891,9 @@ const RULES: Rule[] = [
   { moveId: 'riddimSection',
     condition: (c) =>
       c.isNewBar
-      && (c.persona.riddimConfig?.enabled ?? false)
-      && c.bar > 0                                           // never fire on bar 0 (instant mute on start)
       && c.bar % (c.persona.riddimConfig?.freqBars ?? 16) === 0
-      && c.intensity > 0.35
-      && !c.inRiddimSection,
+      && riddimSectionAllowed(c),
+    guard: (c) => riddimSectionAllowed(c),
     baseWeight: 0.60, holdBars: 4 },
 
   ...SHAPE_RULES,
@@ -1004,7 +1020,13 @@ export interface AutoDubChoice {
   /** Every eligible move with its roulette weight, highest first. Weights sum
    *  to the roll's total weight, so weight / total is the move's chance. */
   candidates?: readonly AutoDubCandidate[];
+  /** A pinned-skank motif throw. It does not consume the global breathing gap
+   *  (`lastGlobalFireBar`), or the standing motif would starve every other move. */
+  motif?: boolean;
 }
+
+/** Intentions whose timing the planner owns outright; see chooseMove. */
+const PLANNER_TIMED_INTENTIONS: ReadonlySet<Intention> = new Set<Intention>(['DROP', 'BUILD']);
 
 export interface AutoDubCandidate { moveId: string; weight: number }
 
@@ -1014,6 +1036,10 @@ export interface AutoDubCandidate { moveId: string; weight: number }
  */
 /** Moves that send ONE note of a channel (moves/onsetThrow): they can aim at a part on a shared lane. */
 const NOTE_AIMED_MOVES: ReadonlySet<string> = new Set(['echoThrow', 'dubStab', 'channelThrow', 'skankEchoThrow', 'skankFloatThrow']);
+
+/** Bars after which the strip-down and the echo-out are each owed again on a
+ *  planner DROP. Two phrases: one drop of each kind inside about 32 bars. */
+const SIGNATURE_DROP_OWED_BARS = 32;
 
 export function chooseMove(ctx: AutoDubTickCtx, rng: () => number): AutoDubChoice | null {
   // Density tuning (2026-04-21 feedback — Auto Dub was chaotic + reverb-heavy):
@@ -1059,7 +1085,12 @@ export function chooseMove(ctx: AutoDubTickCtx, rng: () => number): AutoDubChoic
   // pick to the skank throw instead of rejecting the tick.
   const skankMotif = !!ctx.parts && ctx.roles.some((r, ch) => r === 'skank' && ctx.parts!.pinned(ch));
   let motifGate: { gate: string; detail: Record<string, number> } | null = null;
-  if (ctx.bar - ctx.lastGlobalFireBar < minBetween) {
+  // A planner DROP is already rationed: once per phrase, at the seam, never
+  // after a resting phrase. Re-rolling it here (a ~10-20 % roll plus the
+  // persona's breathing gap) threw away almost every drop the planner chose,
+  // so the mix was never stripped to bass and drums.
+  const plannerDrop = ctx.intention === 'DROP';
+  if (!plannerDrop && ctx.bar - ctx.lastGlobalFireBar < minBetween) {
     const detail = { bar: ctx.bar, lastGlobalFireBar: ctx.lastGlobalFireBar, minBetween };
     if (!skankMotif) return reject('minBarsBetweenFires', detail);
     motifGate = { gate: 'minBarsBetweenFires', detail };
@@ -1068,7 +1099,7 @@ export function chooseMove(ctx: AutoDubTickCtx, rng: () => number): AutoDubChoic
   // Phrase-arc multiplier modulates the roll gate so AutoDub naturally builds
   // and breathes over 16-bar phrases instead of firing at a constant rate.
   const rollProb = ctx.intensity * 0.3 * rollDensityMult * ctx.phraseIntensityMult;
-  if (!ctx.rollArmed && !motifGate) {
+  if (!ctx.rollArmed && !motifGate && !plannerDrop) {
     const roll = rng();
     if (roll > rollProb) {
       const detail = {
@@ -1119,7 +1150,19 @@ export function chooseMove(ctx: AutoDubTickCtx, rng: () => number): AutoDubChoic
     if (rule.wet && performance.now() < ctx.nextWetAllowedMs) { skip('wetBlock'); continue; }
 
     const surprise = ctx.surpriseAllowed ?? (variance > 0 && rng() < variance * 0.1);
-    const condOk = rule.condition(ctx) || surprise;
+    // The planner already chose WHEN to drop or build (phrase seam, last
+    // third of the phrase). The rules' fixed bar clocks (bar % 16 === 4,
+    // bar % 8 === 7 ...) predate the planner and almost never agree with its
+    // window, so strip and filter moves met DROP/BUILD with no condition true
+    // and the tick fell to noEligibleRule. Inside those windows a move that
+    // serves the intention is in time by definition. Only the bar clock is
+    // waived: a rule's `guard` (persona switch, section state, intensity
+    // floor) still has to hold.
+    const plannerTimed = ctx.intention !== undefined
+      && PLANNER_TIMED_INTENTIONS.has(ctx.intention)
+      && moveServes(rule.moveId, ctx.intention)
+      && (rule.guard?.(ctx) ?? true);
+    const condOk = plannerTimed || rule.condition(ctx) || surprise;
     if (!condOk) { skip('condition'); continue; }
 
     // Resolve channel candidates for role-targeted rules:
@@ -1297,6 +1340,21 @@ export function chooseMove(ctx: AutoDubTickCtx, rng: () => number): AutoDubChoic
     pick -= e.weight;
   }
 
+  // The two drops a dub mix is known for must not be left to the roulette: with
+  // one planner DROP per phrase among seven drop moves, a whole song could pass
+  // without either. On a planner DROP, whichever of the two has not sounded for
+  // SIGNATURE_DROP_OWED_BARS goes first, the longest-silent one before the other.
+  if (plannerDrop) {
+    const lastFired = (e: typeof picked) => ctx.moveLastFiredBar.get(e.rule.moveId) ?? -Infinity;
+    const strip = eligible.find(e => e.rule.moveId === 'riddimSection')
+      ?? eligible.find(e => e.rule.moveId === 'versionDrop');
+    const echoOut = eligible.find(e => e.rule.moveId === 'masterDrop' && (e.rule.params?.echoOut ?? 0) > 0);
+    const owed = [strip, echoOut]
+      .filter((e): e is typeof picked => e !== undefined && ctx.bar - lastFired(e) >= SIGNATURE_DROP_OWED_BARS)
+      .sort((x, y) => lastFired(x) - lastFired(y));
+    if (owed.length > 0) picked = owed[0];
+  }
+
   let channelId: number | undefined;
   if (picked.rule.channelRole) {
     // Gate E: the intention named a channel — an ACCENT on the snare about to
@@ -1343,6 +1401,7 @@ export function chooseMove(ctx: AutoDubTickCtx, rng: () => number): AutoDubChoic
     holdBars: picked.rule.holdBars ?? 1,
     wet: picked.rule.wet === true,
     ...(picked.rule.automate ? { automate: picked.rule.automate } : {}),
+    ...(skankMotif && picked.rule.moveId === 'skankEchoThrow' ? { motif: true } : {}),
     candidates: eligible
       .map(e => ({ moveId: e.rule.moveId, weight: e.weight }))
       .sort((a, b) => b.weight - a.weight),
@@ -2213,7 +2272,7 @@ function tickImpl(): void {
     _nextWetAllowedMs = performance.now() + blockMs;
   }
   _moveLastFiredBar.set(choice.moveId, bar);
-  _lastGlobalFireBar = bar;
+  if (!choice.motif) _lastGlobalFireBar = bar;
   _rollArmed = false;
 
   const chStr = chStrForLog;

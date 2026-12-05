@@ -75,12 +75,12 @@ function baseCtx(overrides: Partial<AutoDubTickCtx> = {}): AutoDubTickCtx {
 }
 
 describe('AutoDub chooseMove', () => {
-  it('suppresses full-mix drop moves on 4-channel songs', () => {
-    expect(shouldSuppressAutoDubSparseDrop('masterDrop', 4)).toBe(true);
-    expect(shouldSuppressAutoDubSparseDrop('versionDrop', 4)).toBe(true);
+  it('keeps drops on 4-channel songs; only the bus-mute tape stop stays suppressed', () => {
+    expect(shouldSuppressAutoDubSparseDrop('masterDrop', 4)).toBe(false);
+    expect(shouldSuppressAutoDubSparseDrop('versionDrop', 4)).toBe(false);
     expect(shouldSuppressAutoDubSparseDrop('tapeStop', 4)).toBe(true);
     expect(shouldSuppressAutoDubSparseDrop('filterDrop', 4)).toBe(false);
-    expect(shouldSuppressAutoDubSparseDrop('masterDrop', 5)).toBe(false);
+    expect(shouldSuppressAutoDubSparseDrop('tapeStop', 5)).toBe(false);
   });
 
   it('suppresses startup-disruptive moves on AutoDub bar 0', () => {
@@ -327,9 +327,11 @@ describe('AutoDub chooseMove', () => {
     }
   });
 
-  it('does not auto-fire masterDrop, versionDrop, or tapeStop on sparse 4-channel songs', () => {
+  // masterDrop and versionDrop are allowed on 4 channels since 2026-12-05: a
+  // 4-channel song never got a dub drop at all. Only the tape stop stays barred.
+  it('does not auto-fire tapeStop on sparse 4-channel songs', () => {
     const rng = seededRng(4242);
-    const forbidden = new Set(['masterDrop', 'versionDrop', 'tapeStop']);
+    const forbidden = new Set(['tapeStop']);
     const roles: ChannelRole[] = ['percussion', 'bass', 'lead', 'chord'];
     for (let i = 0; i < 3000; i++) {
       const bar = i % 32;
