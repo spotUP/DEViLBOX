@@ -244,6 +244,31 @@ export class IntentionPlanner {
       );
     }
 
+    // 5a. The phrase has just turned and the one before it was busy: DROP.
+    //
+    // Ahead of the music's ANSWER, the TRANSITION mark and the ACCENT: the
+    // drop window is the first few rows of a phrase, and on a busy riddim a
+    // call or a strong onset is always there, so the seam was lost to them and
+    // the mix was never taken away live (DUB-PERSONA-COVERAGE, 2026-12-05).
+    // The player's own move still comes first.
+    //
+    // A build that leads nowhere is not a build. The classic arc is to
+    // accumulate through the end of a phrase and take the mix away at the
+    // seam, and without this branch the performer never dropped at all — the
+    // Gate N4 soak counted zero DROPs in thirty minutes, with BUILD filling
+    // half of every phrase instead.
+    if (this.dropDue(ctx, phrase)) {
+      this.lastDropPhrase = phrase;
+      // Hold the decision for up to a bar so the release-then-act sequence can
+      // complete; `recentMoves` clears it as soon as something fires.
+      this.dropCommitment = {
+        fromRow: ctx.row,
+        untilRow: ctx.row + ctx.position.rowsPerBar,
+      };
+      return decision('DROP', { kind: 'mix', reason: 'the phrase has turned' },
+        'taking the mix away at the seam', Math.max(1, Math.round(p.dropAppetite * 2)));
+    }
+
     // 5b. The MUSIC just said something and left a gap. Answering a phrase in
     //     the space behind it is the oldest conversation in dub — and it is
     //     the gap that matters: answering while the call is still sounding is
@@ -286,25 +311,6 @@ export class IntentionPlanner {
         1,
         accent.row,
       );
-    }
-
-    // 8. The phrase has just turned and the one before it was busy: DROP.
-    //
-    // A build that leads nowhere is not a build. The classic arc is to
-    // accumulate through the end of a phrase and take the mix away at the
-    // seam, and without this branch the performer never dropped at all — the
-    // Gate N4 soak counted zero DROPs in thirty minutes, with BUILD filling
-    // half of every phrase instead.
-    if (this.dropDue(ctx, phrase)) {
-      this.lastDropPhrase = phrase;
-      // Hold the decision for up to a bar so the release-then-act sequence can
-      // complete; `recentMoves` clears it as soon as something fires.
-      this.dropCommitment = {
-        fromRow: ctx.row,
-        untilRow: ctx.row + ctx.position.rowsPerBar,
-      };
-      return decision('DROP', { kind: 'mix', reason: 'the phrase has turned' },
-        'taking the mix away at the seam', Math.max(1, Math.round(p.dropAppetite * 2)));
     }
 
     // 9. Approaching the phrase edge with the mix still dry: build toward it.

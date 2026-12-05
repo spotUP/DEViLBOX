@@ -760,10 +760,12 @@ const RULES: Rule[] = [
   // Ring mod — metallic Perry-style texture burst.
   { moveId: 'ringMod',
     condition: (c) => c.intensity > 0.5 && c.barPos > 0.6 && c.bar % 4 === 3,
+    guard: (c) => c.intensity > 0.5,
     baseWeight: 0.08, holdBars: 1, wet: true },
   // Voltage starve — bit-crush degradation, sparing use.
   { moveId: 'voltageStarve',
     condition: (c) => c.intensity > 0.6 && c.isNewBar && c.bar % 8 === 5,
+    guard: (c) => c.intensity > 0.6,
     baseWeight: 0.08, holdBars: 1, wet: true },
   // EQ sweep — resonant filter sweep, mid-bar transitions.
   { moveId: 'eqSweep',
@@ -816,10 +818,12 @@ const RULES: Rule[] = [
   // passage just stalls the song.
   { moveId: 'transportTapeStop',
     condition: (c) => c.isNewBar && c.bar % 12 === 0 && c.intensity > 0.55,
+    guard: (c) => c.intensity > 0.55,
     baseWeight: 0.09, holdBars: 1 },
   // Tape Wobble — LFO on echo rate, 2-bar hands-free texture.
   { moveId: 'tapeWobble',
     condition: (c) => c.isNewBar && c.bar % 4 === 1 && c.intensity > 0.35,
+    guard: (c) => c.intensity > 0.35,
     baseWeight: 0.10, holdBars: 2, wet: true },
   // Comb sweep — liquid LFO flanger swirl. Two rules:
   //   1. Bar-edge hold on every even bar for percussion channels — the
@@ -857,6 +861,13 @@ const RULES: Rule[] = [
   // (Perry, Mad Professor) multiply it up; the rest reach it only rarely.
   { moveId: 'skankFloatThrow', channelRole: 'skank',
     condition: (c) => c.isNewBar && c.bar % 8 === 5,
+    baseWeight: 0.14, wet: true },
+
+  // Dub stab — a short echo kiss on the skank's beat-two chop, the
+  // decoration beside the full throw. It had a move, intentions and a
+  // note-aimed path but no rule, so no persona could ever fire it.
+  { moveId: 'dubStab', channelRole: 'skank',
+    condition: (c) => c.barPos >= 0.25 && c.barPos < 0.3 && c.bar % 2 === 1,
     baseWeight: 0.14, wet: true },
 
   // oscBass and crushBass are intentionally excluded from AutoDub:
@@ -1043,8 +1054,14 @@ export interface AutoDubChoice {
   motif?: boolean;
 }
 
-/** Intentions whose timing the planner owns outright; see chooseMove. */
-const PLANNER_TIMED_INTENTIONS: ReadonlySet<Intention> = new Set<Intention>(['DROP', 'BUILD']);
+/** Intentions whose timing the planner owns outright; see chooseMove.
+ *  TRANSITION (phrase or pattern edge) and SPACE (taking away while the wet
+ *  rings) joined DROP and BUILD on 2026-12-05: their rules (channelMute,
+ *  filterDrop, tapeStop, versionDrop) carry bar clocks that never met the
+ *  planner's tick, so the census counted zero fires for them in every persona.
+ *  TEXTURE stays on the rules' own clocks: lifting it let every wet texture
+ *  move crowd the channelShape rows (the persona's own texture) out. */
+const PLANNER_TIMED_INTENTIONS: ReadonlySet<Intention> = new Set<Intention>(['DROP', 'BUILD', 'TRANSITION', 'SPACE']);
 
 export interface AutoDubCandidate { moveId: string; weight: number }
 
@@ -1058,6 +1075,13 @@ const NOTE_AIMED_MOVES: ReadonlySet<string> = new Set(['echoThrow', 'dubStab', '
 /** Bars after which the strip-down and the echo-out are each owed again on a
  *  planner DROP. Two phrases: one drop of each kind inside about 32 bars. */
 const SIGNATURE_DROP_OWED_BARS = 32;
+/** Bars since EITHER signature drop before one is forced again. One planner
+ *  DROP per 16-bar phrase with each signature owed every 32 bars meant every
+ *  DROP was forced, so filterDrop / tapeStop / versionDrop / channelMute /
+ *  transportTapeStop never won a seam and masterDrop + riddimSection were 43 %
+ *  of all fires, identical in every persona. Forcing at most every other phrase
+ *  leaves the other seams to the persona's weights. */
+const SIGNATURE_DROP_GAP_BARS = 24;
 
 const ruleServes = (r: Rule, i: Intention): boolean => (r.serves ? r.serves.includes(i) : moveServes(r.moveId, i));
 
@@ -1372,8 +1396,17 @@ export function chooseMove(ctx: AutoDubTickCtx, rng: () => number): AutoDubChoic
     const strip = eligible.find(e => e.rule.moveId === 'riddimSection')
       ?? eligible.find(e => e.rule.moveId === 'versionDrop');
     const echoOut = eligible.find(e => e.rule.moveId === 'masterDrop' && (e.rule.params?.echoOut ?? 0) > 0);
+    const lastSignature = Math.max(
+      ctx.moveLastFiredBar.get('riddimSection') ?? -Infinity,
+      ctx.moveLastFiredBar.get('versionDrop') ?? -Infinity,
+      ctx.moveLastFiredBar.get('masterDrop') ?? -Infinity,
+    );
+    // A drop that has never sounded is owed at once (both land early in a set);
+    // after that each waits SIGNATURE_DROP_GAP_BARS behind the other signature.
     const owed = [strip, echoOut]
-      .filter((e): e is typeof picked => e !== undefined && ctx.bar - lastFired(e) >= SIGNATURE_DROP_OWED_BARS)
+      .filter((e): e is typeof picked => e !== undefined
+        && (lastFired(e) === -Infinity
+          || (ctx.bar - lastFired(e) >= SIGNATURE_DROP_OWED_BARS && ctx.bar - lastSignature >= SIGNATURE_DROP_GAP_BARS)))
       .sort((x, y) => lastFired(x) - lastFired(y));
     if (owed.length > 0) picked = owed[0];
   }
