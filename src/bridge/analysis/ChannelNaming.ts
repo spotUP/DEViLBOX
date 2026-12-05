@@ -15,6 +15,7 @@ import { DivChanType } from '@/constants/systemPresets';
 import type { ChannelData, Pattern } from '@/types/tracker';
 import type { InstrumentConfig } from '@/types/instrument/defaults';
 import type { SampleCategory } from '@typedefs/samplePack';
+import { DUB_ROLE_OPTIONS, toDeckRole } from '@/lib/dub/channelRoleLabels';
 import { classifyChannel, detectSkankPattern, PERCUSSION_NAME_RE, type ChannelAnalysis, type ChannelRole, type ChannelSongContext } from './MusicAnalysis';
 import { categorizeSample } from '@/lib/import/maxForLiveImport';
 import { DRUM_SYNTHS } from '@/midi/performance/lightGuide';
@@ -443,46 +444,26 @@ export function classifyChannelWithInstruments(
 // ─── Role + subrole → pretty label ──────────────────────────────────────────
 
 export function suggestChannelName(analysis: EnhancedChannelAnalysis): string | null {
-  return roleChannelName(analysis.role, analysis.subrole);
+  return roleChannelName(analysis.role);
 }
 
-/** The channel name a role (plus optional subrole) reads as. */
-export function roleChannelName(role: string, subrole?: string): string | null {
-  switch (role) {
-    case 'percussion':
-      if (subrole === 'kick')  return 'Kick';
-      if (subrole === 'snare') return 'Snare';
-      if (subrole === 'hat')   return 'Hi-Hat';
-      if (subrole === 'clap')  return 'Clap';
-      return 'Drums';
-    case 'bass':
-      return subrole === 'sub' ? 'Sub Bass' : 'Bass';
-    case 'lead':
-      return 'Lead';
-    case 'chord':
-      return 'Chords';
-    case 'arpeggio':
-      return 'Arp';
-    case 'pad':
-      return 'Pad';
-    case 'skank':
-      return 'Skank';
-    case 'empty':
-    default:
-      return null;
-  }
+/** The channel name a role reads as: the role word the header chip and the
+ *  Dub Deck dropdown show (owner 2026-12-05: one vocabulary). No name for an
+ *  empty channel or a role the deck has no word for. */
+export function roleChannelName(role: string): string | null {
+  const deckRole = toDeckRole(role);
+  if (deckRole === 'empty') return null;
+  return DUB_ROLE_OPTIONS.find(o => o.value === deckRole)?.label ?? null;
 }
 
-/** A classifier role in the Dub Deck's terms: a chord channel is the skank. */
-export function toDeckRole(role: string): string {
-  return role === 'chord' ? 'skank' : role;
-}
+export { toDeckRole };
 
+// Older auto names (Kick, Sub Bass, Chords 1, ...) included so they migrate.
 const ROLE_DERIVED_NAME = /^(Kick|Snare|Hi-Hat|Clap|Drums|Sub Bass|Bass|Lead|Chords|Arp|Pad|Skank)( \d+)?$/;
 
 /** True if the name is a placeholder or one the namer wrote from a role, so a
- *  role change may replace it. shortcut: a user who typed exactly "Bass 2"
- *  reads as role-derived; track name provenance if that ever matters. */
+ *  role change may replace it. shortcut: a user who typed exactly "Bass" reads
+ *  as role-derived; track name provenance if that ever matters. */
 export function isRoleDerivedChannelName(name: string | null | undefined): boolean {
   return isGenericChannelName(name) || ROLE_DERIVED_NAME.test(name ?? '');
 }
@@ -566,9 +547,9 @@ export function classifySongRoles(
 // ─── Full-song rename proposal ──────────────────────────────────────────────
 
 /** Walk every channel of the first pattern (names are global per the store's
- *  `updateChannelName`), compute a rename proposal, skip channels whose name
- *  is not generic (user-renamed), and disambiguate duplicates by numeric
- *  suffix in channel-index order. Returns a rename diff — never mutates. */
+ *  `updateChannelName`), name each after its role word (roleChannelName), and
+ *  skip channels whose name is neither a placeholder nor role-derived
+ *  (user-renamed). Returns a rename diff — never mutates. */
 export function autoNameChannels(
   patterns: Pattern[],
   instruments: Map<number, InstrumentConfig>,
@@ -577,8 +558,6 @@ export function autoNameChannels(
     /** The performer's role per channel (mixer `dubRole`); a pick that differs
      *  from the classifier's names the channel after the pick. */
     userRoles?: readonly (string | null | undefined)[];
-    /** Which current names may be replaced. Default: placeholders only. */
-    replaceable?: (name: string) => boolean;
   },
 ): ChannelRename[] {
   if (patterns.length === 0) return [];
@@ -598,7 +577,8 @@ export function autoNameChannels(
   for (let i = 0; i < schema.channels.length; i++) {
     const ch = schema.channels[i];
     const oldName = ch.name ?? '';
-    if (!(opts?.replaceable ?? isGenericChannelName)(oldName)) {
+    // Placeholders and role-derived names may be replaced; anything else a user typed.
+    if (!isRoleDerivedChannelName(oldName)) {
       proposals.push({ index: i, oldName, proposed: null });
       continue;
     }
@@ -609,26 +589,11 @@ export function autoNameChannels(
     proposals.push({ index: i, oldName, proposed: proposed ?? (isGenericChannelName(oldName) ? null : `Channel ${i + 1}`) });
   }
 
-  // Second pass: count duplicates, assign numeric suffixes in index order.
-  const nameCount = new Map<string, number>();
-  for (const p of proposals) {
-    if (p.proposed) nameCount.set(p.proposed, (nameCount.get(p.proposed) ?? 0) + 1);
-  }
-  const runningIdx = new Map<string, number>();
+  // Duplicates keep the bare role word (Skank, Skank): the name is the chip's word.
   const renames: ChannelRename[] = [];
   for (const p of proposals) {
-    if (p.proposed === null) continue;
-    const duplicates = nameCount.get(p.proposed) ?? 1;
-    let finalName: string;
-    if (duplicates > 1) {
-      const n = (runningIdx.get(p.proposed) ?? 0) + 1;
-      runningIdx.set(p.proposed, n);
-      finalName = `${p.proposed} ${n}`;
-    } else {
-      finalName = p.proposed;
-    }
-    if (finalName !== p.oldName) {
-      renames.push({ index: p.index, oldName: p.oldName, newName: finalName });
+    if (p.proposed !== null && p.proposed !== p.oldName) {
+      renames.push({ index: p.index, oldName: p.oldName, newName: p.proposed });
     }
   }
   return renames;

@@ -4,7 +4,7 @@
  * Tests the priority order of instrument signals (drumType > DRUM_SYNTHS >
  * sample-name > inst-name regex), the role→label table, generic-name
  * detection, and the full autoNameChannels pipeline including duplicate
- * suffixing and user-rename protection.
+ * role words and user-rename protection.
  */
 
 import { describe, it, expect } from 'vitest';
@@ -236,25 +236,20 @@ describe('suggestChannelName', () => {
       uniqueNotes: 0, pitchRange: 0, avgInterval: 0,
     };
   }
-  it('maps percussion subroles', () => {
-    expect(suggestChannelName(mk('percussion', 'kick'))).toBe('Kick');
-    expect(suggestChannelName(mk('percussion', 'snare'))).toBe('Snare');
-    expect(suggestChannelName(mk('percussion', 'hat'))).toBe('Hi-Hat');
-    expect(suggestChannelName(mk('percussion', 'clap'))).toBe('Clap');
-    expect(suggestChannelName(mk('percussion', 'perc'))).toBe('Drums');
-    expect(suggestChannelName(mk('percussion', 'mixed'))).toBe('Drums');
+  // One vocabulary (owner 2026-12-05): the name is the role chip's word.
+  it('names every role with the deck role word, subrole detail dropped', () => {
+    expect(suggestChannelName(mk('percussion', 'kick'))).toBe('Drums');
+    expect(suggestChannelName(mk('percussion', 'snare'))).toBe('Drums');
     expect(suggestChannelName(mk('percussion'))).toBe('Drums');
-  });
-  it('distinguishes sub bass from regular bass', () => {
-    expect(suggestChannelName(mk('bass', 'sub'))).toBe('Sub Bass');
+    expect(suggestChannelName(mk('bass', 'sub'))).toBe('Bass');
     expect(suggestChannelName(mk('bass'))).toBe('Bass');
-    expect(suggestChannelName(mk('bass', 'synth'))).toBe('Bass');
-  });
-  it('maps other roles', () => {
     expect(suggestChannelName(mk('lead'))).toBe('Lead');
-    expect(suggestChannelName(mk('chord'))).toBe('Chords');
-    expect(suggestChannelName(mk('arpeggio'))).toBe('Arp');
+    expect(suggestChannelName(mk('chord'))).toBe('Skank');
+    expect(suggestChannelName(mk('skank'))).toBe('Skank');
     expect(suggestChannelName(mk('pad'))).toBe('Pad');
+  });
+  it('gives no name to a role the deck has no word for', () => {
+    expect(suggestChannelName(mk('arpeggio'))).toBe(null);
   });
   it('returns null for empty channels (don\'t rename)', () => {
     expect(suggestChannelName(mk('empty'))).toBe(null);
@@ -283,7 +278,7 @@ describe('autoNameChannels', () => {
 
     const renames = autoNameChannels([pattern], lookup);
     const byIndex = new Map(renames.map(r => [r.index, r.newName]));
-    expect(byIndex.get(0)).toBe('Kick');
+    expect(byIndex.get(0)).toBe('Drums');
     expect(byIndex.get(1)).toBe('Bass');
   });
 
@@ -302,7 +297,7 @@ describe('autoNameChannels', () => {
     expect(renames.find(r => r.index === 1)?.newName).toBe('Bass');
   });
 
-  it('suffixes duplicates with " 1", " 2" in channel-index order', () => {
+  it('gives duplicate roles the same bare role word', () => {
     const bass1 = makeChannel('Channel 1', 16, {
       0: { note: 13, instrument: 2 }, 4: { note: 15, instrument: 2 },
     });
@@ -315,8 +310,8 @@ describe('autoNameChannels', () => {
 
     const renames = autoNameChannels([pattern], lookup);
     expect(renames.length).toBe(2);
-    expect(renames[0].newName).toBe('Bass 1');
-    expect(renames[1].newName).toBe('Bass 2');
+    expect(renames[0].newName).toBe('Bass');
+    expect(renames[1].newName).toBe('Bass');
   });
 
   it('returns empty diff when no generic channels to rename', () => {

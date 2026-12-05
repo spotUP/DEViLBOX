@@ -1372,12 +1372,8 @@ export const DubDeckStrip: React.FC = () => {
             >
               {/* Left column: label + ops + hold — matches master column */}
               <div className="flex flex-col items-center gap-1.5 flex-1 min-w-0">
-              <span
-                className="text-xs font-bold text-text-secondary leading-none truncate max-w-[56px]"
-                title={`Ch ${i + 1}${channelLabels[i] !== `CH ${i + 1}` ? ' · ' + channelLabels[i] : ''}`}
-              >
-                {channelLabels[i]}
-              </span>
+              {/* No name headline: the channel name is the role word, which the
+                  role dropdown below already shows (owner 2026-12-05). */}
               {/* Role and filter STACK. They shared a row while the card was
                   224 px wide; at 144 px that is 43 px each and "Filter off"
                   does not fit in it. One row fewer mattered when nine op

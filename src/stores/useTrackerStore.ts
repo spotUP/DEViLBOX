@@ -33,7 +33,7 @@ import { idGenerator } from '../utils/idGenerator';
 import { DEFAULT_PATTERN_LENGTH, DEFAULT_NUM_CHANNELS, MAX_PATTERN_LENGTH, MAX_CHANNELS, MIN_CHANNELS, MIN_PATTERN_LENGTH } from '../constants/trackerConstants';
 import { checkFormatViolation, getActiveFormatLimits, isViolationConfirmed } from '@/lib/formatCompatibility';
 import { SYSTEM_PRESETS, DivChanType } from '../constants/systemPresets';
-import { autoNameChannels as computeAutoNames, isRoleDerivedChannelName } from '@/bridge/analysis/ChannelNaming';
+import { autoNameChannels as computeAutoNames } from '@/bridge/analysis/ChannelNaming';
 import { useInstrumentStore } from './useInstrumentStore';
 import { noteVoiceKindError } from '@/engine/furnace-dispatch/noteVoiceKindGuard';
 import { useProjectStore } from './useProjectStore';
@@ -710,10 +710,9 @@ interface TrackerStore {
   updateChannelName: (channelIndex: number, name: string) => void;
   /** Run the ChannelNaming classifier across the current song + instrument
    *  lookup, apply every proposed rename via `updateChannelName`, return the
-   *  number of channels actually renamed (for UI toast feedback). Names follow
-   *  the mixer's role picks; `followRoles` also replaces names an earlier role
-   *  wrote (user-typed names stay). */
-  autoNameChannels: (opts?: { followRoles?: boolean }) => number;
+   *  number of channels actually renamed (for UI toast feedback). Names are
+   *  the role word (pick, else classifier); user-typed names stay. */
+  autoNameChannels: () => number;
   applySystemPreset: (presetId: string) => void;
   applyAmigaSongSettings: (presetId: string) => void;
   setChannelRecordGroup: (channelIndex: number, group: 0 | 1 | 2) => void;
@@ -2180,7 +2179,7 @@ export const useTrackerStore = create<TrackerStore>()(
         });
       }),
 
-    autoNameChannels: (opts) => {
+    autoNameChannels: () => {
       const patterns = get().patterns;
       const instruments = useInstrumentStore.getState().instruments;
       const lookup = new Map<number, import('@/types/instrument/defaults').InstrumentConfig>();
@@ -2189,7 +2188,6 @@ export const useTrackerStore = create<TrackerStore>()(
       }
       const renames = computeAutoNames(patterns, lookup, get().patternOrder, {
         userRoles: useMixerStore.getState().channels.map(c => c?.dubRole),
-        ...(opts?.followRoles ? { replaceable: isRoleDerivedChannelName } : {}),
       });
       if (renames.length === 0) return 0;
       // Apply renames via set(). Applying names directly across every
@@ -2387,7 +2385,7 @@ export const useTrackerStore = create<TrackerStore>()(
         useMixerStore.getState().resetMuteState(Math.max(...patterns.map((p) => p.channels.length)));
         // Auto-name channels after the import chain settles. Fires on
         // every loadPatterns call but is safely idempotent — the helper
-        // skips channels whose name isn't generic, so user renames and
+        // skips names that are neither placeholders nor role words, so user renames and
         // format-native names (Furnace hardware labels, etc.) are
         // untouched. setTimeout(0) lets loadInstruments() in the same
         // sync chain complete first so instrument signals are available.

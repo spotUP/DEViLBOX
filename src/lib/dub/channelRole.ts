@@ -8,5 +8,5 @@ import { useTrackerStore } from '@/stores/useTrackerStore';
 
 export function setChannelRole(ch: number, role: string | null): void {
   useMixerStore.getState().setChannelDubRole(ch, role);
-  useTrackerStore.getState().autoNameChannels({ followRoles: true });
+  useTrackerStore.getState().autoNameChannels();
 }

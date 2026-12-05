@@ -17,7 +17,7 @@ describe('Dub Deck channel role dropdown', () => {
     expect(a).toBeGreaterThan(0);
     expect(b).toBeGreaterThan(a);
     expect(block).toContain('<CustomSelect');
-    expect(block).toContain('setChannelDubRole(i, v || null)');
+    expect(block).toContain('setChannelRole(i, v || null)');
   });
   it('is not a native select', () => {
     expect(block).not.toMatch(/<select[\s>]/);

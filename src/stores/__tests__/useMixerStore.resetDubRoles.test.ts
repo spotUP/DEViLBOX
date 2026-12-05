@@ -31,7 +31,8 @@ describe('dub roles follow the song', () => {
 
   it('the deck reads its auto roles from the identity Auto Dub targets', () => {
     const s = src('components/dub/DubDeckStrip.tsx');
-    expect(s).toContain('readSongChannelIdentity().autoRoles');
+    expect(s).toContain('useSongAutoRoles()');
     expect(s).not.toContain('getAutoDubCurrentRoles');
+    expect(src('hooks/dub/useSongAutoRoles.ts')).toContain('readSongChannelIdentity().autoRoles');
   });
 });
