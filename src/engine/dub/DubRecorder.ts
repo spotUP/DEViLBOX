@@ -78,6 +78,16 @@ const SEND_POINT_EPSILON = 0.01;
  */
 const SEND_POINT_MAX_ROW_GAP = 0.125;
 
+/** The master send's lane: the global (-1) curve the router replays as the master fader. */
+const MASTER_SEND_LANE_PARAM = 'dub.masterSend';
+
+/**
+ * Longest gap between two points of one ride over which the new point
+ * replaces what an earlier pass recorded. Longer than that, the hand let go,
+ * and what lies between is kept.
+ */
+const SEND_PUNCH_IN_MAX_ROWS = 2;
+
 /** Width of the 0→1→0 spike written to a curve for trigger-kind moves.
  *  AutomationPlayer's upward-edge detection re-fires the move once per pass
  *  on replay. Small so the spike doesn't bleed into the next row. */
@@ -356,7 +366,6 @@ export function startDubRecorder(): () => void {
     // subscription over.
     if (!useDubStore.getState().armed) return;
     if (currentSongIsTimeBasedLane()) return;     // no automation rows to write on
-    if (write.channelId < 0) return;
 
     const previous = lastSendPoint.get(write.channelId);
     if (previous) {
@@ -369,6 +378,13 @@ export function startDubRecorder(): () => void {
       // rule cannot reason across that, so take the point.
     }
     lastSendPoint.set(write.channelId, { row: write.row, value: write.value });
+    // Punch-in: a ride over a looped pattern replaces what the last pass wrote
+    // between this point and the previous one. Without it every pass left its
+    // own points a fraction of a row beside the new ones, and the lane became
+    // a zigzag of stale dots (2026-12-06, "dots with no curve").
+    const replaceFrom = previous && write.row > previous.row
+      && write.row - previous.row <= SEND_PUNCH_IN_MAX_ROWS
+      ? previous.row : null;
 
     scheduleDubStoreSync(() => {
       const tracker = useTrackerStore.getState();
@@ -376,6 +392,12 @@ export function startDubRecorder(): () => void {
       if (!pattern) return;
       const curveId = ensureSendCurve(pattern.id, write.channelId);
       if (!curveId) return;
+      const auto = useAutomationStore.getState();
+      if (replaceFrom !== null) {
+        const stale = auto.curves.find(c => c.id === curveId)?.points
+          .filter(pt => pt.row > replaceFrom && pt.row < write.row) ?? [];
+        for (const pt of stale) auto.removePoint(curveId, pt.row);
+      }
       useAutomationStore.getState().addPoint(curveId, write.row, write.value);
       if (!useUIStore.getState().showAutomationLanes) {
         useUIStore.getState().toggleAutomationLanes();
@@ -417,7 +439,9 @@ export function startDubRecorder(): () => void {
  */
 function ensureSendCurve(patternId: string, channelIndex: number): string {
   const store = useAutomationStore.getState();
-  const param = `dub.${CHANNEL_SEND_PARAM}` as AutomationParameter;
+  // channelIndex -1 is the master fader: one bus-wide gesture, so one curve on
+  // the global lane, never a copy in every channel (2026-12-06).
+  const param = (channelIndex < 0 ? MASTER_SEND_LANE_PARAM : `dub.${CHANNEL_SEND_PARAM}`) as AutomationParameter;
   const existing = store.getCurvesForPattern(patternId, channelIndex)
     .find(c => c.parameter === param);
   if (existing) return existing.id;

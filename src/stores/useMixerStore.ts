@@ -1296,16 +1296,15 @@ export const useMixerStore = create<MixerStore>()(
         try { getActiveDubBus()?.drainEchoContent(); } catch { /* not ready */ }
       }
 
-      // One import for the whole pass, then a publish per channel — the
-      // recorder still sees every fader that moved, which is all of them.
+      // ONE publish, as the master (channelId -1). Publishing per channel
+      // recorded the same ride into every channel's lane, so empty channels
+      // showed copies of the drum channel's curve (2026-12-06). The recorder
+      // writes it to the global lane, which replays through this action.
       if (!opts?.transient && count > 0) {
         void (async () => {
           const { publishChannelSend } = await import('@/lib/dub/channelSendStream');
           const { getCurrentRow } = await import('@/engine/dub/dubGrid');
-          const row = getCurrentRow();
-          for (let ch = 0; ch < count; ch++) {
-            publishChannelSend({ channelId: ch, value: clamped, row, source: opts?.source ?? 'live' });
-          }
+          publishChannelSend({ channelId: -1, value: clamped, row: getCurrentRow(), source: opts?.source ?? 'live' });
         })().catch(() => { /* dub subsystem not loaded — nothing is listening */ });
       }
     },

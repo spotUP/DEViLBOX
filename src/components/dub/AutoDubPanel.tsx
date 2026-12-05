@@ -268,8 +268,7 @@ export const AutoDubPanel: React.FC<AutoDubPanelProps> = ({ busEnabled, open: op
           type="button"
           className="text-xs text-text-muted hover:text-accent-error transition-colors"
           onClick={() => {
-            const { channels, setChannelDubSend } = useMixerStore.getState();
-            channels.forEach((_, i) => setChannelDubSend(i, 0));
+            useMixerStore.getState().setAllChannelDubSends(0);
           }}
           title="Clear all channel dub sends to 0"
         >

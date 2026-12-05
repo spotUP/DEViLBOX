@@ -1561,7 +1561,7 @@ export const DubDeckStrip: React.FC = () => {
         }
         onClick={() => {
           const to = anySend ? 0 : 1.0;
-          for (let i = 0; i < visibleChannelCount; i++) setChannelDubSend(i, to);
+          useMixerStore.getState().setAllChannelDubSends(to);
         }}
         title={anySend ? 'Zero all channel sends' : 'Set all channel sends to 100%'}
         disabled={!busEnabled}
@@ -1575,7 +1575,7 @@ export const DubDeckStrip: React.FC = () => {
           fillHeight
           color="accent-primary"
           onChange={(v) => {
-            for (let i = 0; i < visibleChannelCount; i++) setChannelDubSend(i, v);
+            useMixerStore.getState().setAllChannelDubSends(v);
           }}
           title={`Master dub send — ${Math.round(masterSendValue * 100)}%. Sets all channel sends simultaneously.`}
           disabled={!busEnabled}
@@ -1652,9 +1652,9 @@ export const DubDeckStrip: React.FC = () => {
             }
             onClick={() => {
               if (anySend) {
-                for (let i = 0; i < visibleChannelCount; i++) setChannelDubSend(i, 0);
+                useMixerStore.getState().setAllChannelDubSends(0);
               } else {
-                for (let i = 0; i < visibleChannelCount; i++) setChannelDubSend(i, 1.0);
+                useMixerStore.getState().setAllChannelDubSends(1.0);
               }
             }}
             title={anySend ? 'Zero all channel sends' : 'Set all channel sends to 100%'}
@@ -1750,11 +1750,7 @@ export const DubDeckStrip: React.FC = () => {
             size="md"
             fillHeight
             color="accent-primary"
-            onChange={(v) => {
-              for (let i = 0; i < visibleChannelCount; i++) {
-                setChannelDubSend(i, v);
-              }
-            }}
+            onChange={(v) => useMixerStore.getState().setAllChannelDubSends(v)}
             title={`Master dub send — ${Math.round(masterSendValue * 100)}%. Sets all channel sends simultaneously.`}
             disabled={!busEnabled}
             doubleClickValue={1}

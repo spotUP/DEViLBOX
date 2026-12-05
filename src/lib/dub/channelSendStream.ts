@@ -18,6 +18,7 @@
  */
 
 export interface ChannelSendWrite {
+  /** Channel index, or -1 for the master send (every channel at once). */
   channelId: number;
   /** The fader position, 0..1, before any curve mapping. */
   value: number;

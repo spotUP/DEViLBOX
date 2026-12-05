@@ -270,6 +270,58 @@ describe('DubRecorder — automation store write path', () => {
     ).toBe(false);
   });
 
+  // 2026-12-06: lanes showed up in three empty channels with the drum
+  // channel's curves. The master fader fanned one move out as a send write per
+  // channel, and each was recorded as that channel's own ride.
+  it('the master send records one global lane and nothing on any channel', async () => {
+    const masterPoints = () =>
+      getCurves('p0', -1).find(c => c.parameter === 'dub.masterSend')?.points.length ?? 0;
+    // The store publishes after a dynamic import, so wait for each write to land.
+    setRow(8);
+    useMixerStore.getState().setAllChannelDubSends(0.7);
+    await vi.waitFor(() => expect(masterPoints()).toBe(1));
+    setRow(12);
+    useMixerStore.getState().setAllChannelDubSends(0.2);
+    await vi.waitFor(() => expect(masterPoints()).toBe(2));
+
+    for (let ch = 0; ch < 4; ch++) {
+      expect(
+        getCurves('p0', ch).some(c => c.parameter === 'dub.channelSend'),
+        `a bus-wide move drew a lane on channel ${ch}`,
+      ).toBe(false);
+    }
+    const master = getCurves('p0', -1).find(c => c.parameter === 'dub.masterSend');
+    expect(master, 'the bus-wide move was not recorded at all').toBeDefined();
+    expect(master!.points.map(pt => pt.value)).toEqual([0.7, 0.2]);
+  });
+
+  it('a channel send ride draws only on its own channel', () => {
+    publishChannelSend({ channelId: 2, value: 0.5, row: 4, source: 'live' });
+    for (let ch = 0; ch < 4; ch++) {
+      const has = getCurves('p0', ch).some(c => c.parameter === 'dub.channelSend');
+      expect(has, `channel ${ch}`).toBe(ch === 2);
+    }
+    expect(getCurves('p0', -1)).toEqual([]);
+  });
+
+  // The owner loops one pattern while recording. Each pass lands on slightly
+  // different fractional rows, and addPoint only replaces an exact row, so
+  // the previous pass's points stayed between the new ones as stray dots.
+  it('a re-record over a looped pattern replaces the previous pass, no stale dots', () => {
+    const ride = (rows: number[], values: number[]) => rows.forEach((row, i) => {
+      setRow(row);
+      publishChannelSend({ channelId: 1, value: values[i], row, source: 'live' });
+    });
+    ride([4.0, 4.1, 4.2], [0.2, 0.5, 0.8]);
+    ride([4.05, 4.15, 4.25], [0.9, 0.6, 0.3]); // second pass, loop wrapped
+
+    const curve = getCurves('p0', 1).find(c => c.parameter === 'dub.channelSend')!;
+    const rows = curve.points.map(pt => pt.row);
+    expect(rows, 'a pass-1 point survived between pass-2 points').not.toContain(4.1);
+    expect(rows).not.toContain(4.2);
+    expect(curve.points.filter(pt => pt.row >= 4.05).map(pt => pt.value)).toEqual([0.9, 0.6, 0.3]);
+  });
+
   // The channel sound-shaping slot (F1): chosen by hand, it is part of how the
   // channel was performed, so it records like the send ride — and replays.
   it('a shaping slot chosen by hand is recorded on its channel as a step lane', () => {
