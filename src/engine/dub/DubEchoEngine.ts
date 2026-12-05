@@ -63,17 +63,36 @@ export const ECHO_ENGINE_TRIM_DB = {
 } as const;
 const trimGain = (engine: keyof typeof ECHO_ENGINE_TRIM_DB) => 10 ** (ECHO_ENGINE_TRIM_DB[engine] / 20);
 
-// ─── SpaceEcho adapter (native — all methods already match) ─────────────
+// ─── SpaceEcho adapter ──────────────────────────────────────────────────
+
+/**
+ * The first playing head (1-3) of a Space Echo head mode; the heads sit at 1x,
+ * 2x and 3x head 1's time (SpaceEchoEffect.setMode / setRate).
+ *
+ * The bus's echo rate is the first repeat you hear. Handing it to the engine as
+ * head 1's time put the first repeat of the default mode (4, heads 2 + 3) at
+ * twice the Rate knob and twice the synced note value; echoRateIsFirstRepeat.test.ts.
+ */
+export function spaceEchoLeadingHead(mode: number): number {
+  if ([1, 5, 8, 10, 11].includes(mode)) return 1;
+  if ([2, 4, 6, 9].includes(mode)) return 2;
+  if ([3, 7].includes(mode)) return 3;
+  return 1; // 12, reverb only
+}
 
 export class SpaceEchoAdapter implements DubEchoEngine {
   private fx: SpaceEchoEffect;
+  private rateMs: number;
+  private mode: number;
   get input() { return this.fx.input; }
   get output() { return this.fx.output; }
 
   constructor(settings: DubBusSettings) {
+    this.rateMs = settings.echoRateMs;
+    this.mode = settings.echoMode ?? 4;
     this.fx = new SpaceEchoEffect({
-      mode: settings.echoMode ?? 4,
-      rate: settings.echoRateMs,
+      mode: this.mode,
+      rate: this.rateMs / spaceEchoLeadingHead(this.mode),
       intensity: settings.echoIntensity,
       echoVolume: 0.7,
       reverbVolume: 0.3,
@@ -87,13 +106,17 @@ export class SpaceEchoAdapter implements DubEchoEngine {
     this.fx.setWetPathGain(trimGain('spaceEcho'));
   }
 
-  setRate(ms: number): void { this.fx.setRate(ms); }
-  describe(): Record<string, unknown> { return { engine: 'spaceEcho', ...this.fx.describe() }; }
+  setRate(ms: number): void { this.rateMs = ms; this.fx.setRate(ms / spaceEchoLeadingHead(this.mode)); }
+  describe(): Record<string, unknown> { return { engine: 'spaceEcho', ...this.fx.describe(), rateMs: this.rateMs }; }
   setIntensity(amount: number): void { this.fx.setIntensity(amount); }
   setIntensityInstant(amount: number): void { this.fx.setIntensityInstant(amount); }
   setFeedbackHpf(hz: number): void { this.fx.setFeedbackHpf(hz); }
   setFeedbackLpf(hz: number): void { this.fx.setFeedbackLpf(hz); }
-  setMode(mode: number): void { this.fx.setMode(Math.max(1, Math.min(12, mode))); }
+  setMode(mode: number): void {
+    this.mode = Math.max(1, Math.min(12, mode));
+    this.fx.setMode(this.mode);
+    this.fx.setRate(this.rateMs / spaceEchoLeadingHead(this.mode)); // keep the first repeat at the bus rate
+  }
   get wet() { return this.fx.wet; }
   set wet(v: number) { this.fx.wet = v; }
   connect(dest: Tone.InputNode): this { this.fx.connect(dest); return this; }
@@ -117,8 +140,19 @@ export function re201Intensity(busIntensity: number, delayMode: number): number 
   return Math.max(0, Math.min(1, busIntensity)) / Math.max(1, heads);
 }
 
+/**
+ * Head 1's time for a bus echo rate in an RE-201 delay mode. The heads read the
+ * tape at 1x, 2x and 3x head 1 (RE201WASM.cpp), and the bus rate is the first
+ * repeat you hear: modes 2 and 6 lead with head 2, mode 3 with head 3.
+ */
+export function re201HeadOneMs(busRateMs: number, delayMode: number): number {
+  const leadingHead = delayMode === 3 ? 3 : delayMode === 2 || delayMode === 6 ? 2 : 1;
+  return busRateMs / leadingHead;
+}
+
 export class RE201Adapter implements DubEchoEngine {
   private fx: RE201Effect;
+  private rateMs: number;
   private busIntensity: number;
   private delayMode: number;
   get input() { return this.fx.input; }
@@ -127,6 +161,7 @@ export class RE201Adapter implements DubEchoEngine {
   constructor(settings: DubBusSettings) {
     this.busIntensity = settings.echoIntensity;
     this.delayMode = settings.re201DelayMode ?? DEFAULT_DUB_BUS.re201DelayMode;
+    this.rateMs = settings.echoRateMs;
     this.fx = new RE201Effect({
       delayMode: this.delayMode, // RE201_DELAY_MODES
       repeatRate: this.msToRepeatRate(settings.echoRateMs),
@@ -143,10 +178,11 @@ export class RE201Adapter implements DubEchoEngine {
 
   /** RE-201 repeatRate 0→700ms, 1→50ms. Inverse: ms→rate */
   private msToRepeatRate(ms: number): number {
-    return Math.max(0, Math.min(1, (700 - ms) / 650));
+    return Math.max(0, Math.min(1, (700 - re201HeadOneMs(ms, this.delayMode)) / 650));
   }
 
   setRate(ms: number): void {
+    this.rateMs = ms;
     this.fx.setRepeatRate(this.msToRepeatRate(ms));
   }
 
@@ -174,6 +210,7 @@ export class RE201Adapter implements DubEchoEngine {
     this.delayMode = Math.max(0, Math.min(10, Math.round(mode)));
     this.fx.setDelayMode(this.delayMode);
     this.fx.setIntensity(re201Intensity(this.busIntensity, this.delayMode)); // the head count changed
+    this.fx.setRepeatRate(this.msToRepeatRate(this.rateMs)); // keep the first repeat at the bus rate
   }
 
   get wet() { return this.fx.wet; }

@@ -3732,6 +3732,7 @@ export class DubBus {
     // 1. Cancel every pending timer + releaser — no ghost ramps firing later.
     for (const t of this.throwTimers) clearTimeout(t);
     this.throwTimers.clear();
+    this.feedbackBoosts.clear();
     // Also cancel pending quantized throws that are waiting for a beat
     // boundary. These live in a module-level set inside DubActions; without
     // this call, a "bar"-quantized throw scheduled 2 s in the future would
@@ -6333,6 +6334,9 @@ export class DubBus {
     };
   }
 
+  /** Feedback boosts still running, one per modulateFeedback call. */
+  private feedbackBoosts = new Set<{ delta: number }>();
+
   /**
    * Temporarily boost echo feedback by `delta`, clamp to maxFeedback=0.95,
    * then restore the user's echoIntensity after `ms`. No-ops when disabled.
@@ -6342,7 +6346,13 @@ export class DubBus {
   modulateFeedback(delta: number, ms: number): void {
     console.log(`[DubBusCtrl] modulateFeedback(delta=${delta.toFixed(3)}, ms=${ms})`);
     if (!this.enabled) return;
-    const target = Math.min(0.95, this.settings.echoIntensity + Math.max(0, delta));
+    // Overlapping throws: the feedback is the largest boost still running. The
+    // first throw's timer used to drop the feedback to the knob in the middle of
+    // a later, longer throw; feedbackBoostOverlap.test.ts.
+    const boost = { delta: Math.max(0, delta) };
+    this.feedbackBoosts.add(boost);
+    const boosted = () => Math.min(0.95, this.settings.echoIntensity + Math.max(0, ...[...this.feedbackBoosts].map((b) => b.delta)));
+    const target = boosted();
     // Ramped, not stepped.
     //
     // `setIntensityInstant` exists for dubPanic, where the point is to stop the
@@ -6358,8 +6368,10 @@ export class DubBus {
     this.announce('dub.echoIntensity', target);
     const t = setTimeout(() => {
       this.throwTimers.delete(t);
-      try { this.echo.setIntensity(this.settings.echoIntensity); } catch { /* ok */ }
-      this.announce('dub.echoIntensity', this.settings.echoIntensity);
+      this.feedbackBoosts.delete(boost);
+      const rest = boosted();
+      try { this.echo.setIntensity(rest); } catch { /* ok */ }
+      this.announce('dub.echoIntensity', rest);
     }, ms);
     this.throwTimers.add(t);
   }
@@ -8770,6 +8782,7 @@ export class DubBus {
     this.reverseCaptureSilencer = null;
     for (const t of this.throwTimers) clearTimeout(t);
     this.throwTimers.clear();
+    this.feedbackBoosts.clear();
     clearAllPendingThrows();
     this.actionReleasers.clear();
     // Stop the pink noise source first so it doesn't keep the graph alive.
