@@ -239,15 +239,24 @@ export class AelapseEffect extends Tone.ToneAudioNode {
      without affecting the WASM DSP state. Used by DubBus to silence
      spring output during parameter transitions — the WASM can resonate
      internally all it wants, we just don't let it reach downstream nodes
-     (which prevents the sidechain compressor from locking up). */
+     (which prevents the sidechain compressor from locking up).
+     Both directions ramp: a .value write was a step in the wet signal, a
+     click on every preset change (owner 2026-12-05). */
   private _outputMuted = false;
-  muteOutput(): void {
+  muteOutput(rampSec = 0.02): void {
     this._outputMuted = true;
-    this.wetGain.gain.value = 0;
+    this._rampWet(0, rampSec);
   }
-  unmuteOutput(): void {
+  unmuteOutput(rampSec = 0.25): void {
     this._outputMuted = false;
-    this.wetGain.gain.value = this._options.wet * this._wetPathGain;
+    this._rampWet(this._options.wet * this._wetPathGain, rampSec);
+  }
+  private _rampWet(target: number, rampSec: number): void {
+    const p = this.wetGain.gain;
+    const now = Tone.now();
+    p.cancelScheduledValues(now);
+    p.setValueAtTime(p.value, now);
+    p.linearRampToValueAtTime(target, now + rampSec);
   }
 
   /* JS-graph-level input mute. Zeros the input gain so the WASM worklet

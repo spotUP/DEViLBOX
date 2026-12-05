@@ -98,6 +98,15 @@ const sidechainThresholdDb = (amount: number | undefined) => -6 - (amount ?? 0.1
 const GLUE_THRESHOLD_DB = -14;
 const GLUE_KNEE_DB = 8;
 const GLUE_RATIO = 3;
+/** Chain-order crossfade length: the old order's edges fade out while the new order's fade in. */
+const CHAIN_XFADE_SEC = 0.10;
+/** Equal-power gate curves (cos out, sin in) for the chain-order crossfade. */
+const CHAIN_FADE_OUT = Float32Array.from({ length: 32 }, (_, i) => Math.cos((i / 31) * Math.PI / 2));
+const CHAIN_FADE_IN = Float32Array.from({ length: 32 }, (_, i) => Math.sin((i / 31) * Math.PI / 2));
+/** Spring wet output on a preset change: off this long (the param writes can
+ *  ring the waveguides), then ramped back in over SPRING_FADE_IN_SEC. */
+const SPRING_HOLD_SEC = 0.15;
+const SPRING_FADE_IN_SEC = 0.25;
 function masterHpfHzFor(hz: number, originHz: number): number {
   return hz > originHz && hz > ALTEC_HPF_STEPS[0] ? hz : MASTER_HPF_IDLE_HZ;
 }
@@ -599,8 +608,14 @@ export class DubBus {
   private _chainOrder: 'echoSpring' | 'springEcho' | 'parallel' = 'echoSpring';
   /** Monotonic version counter for racing setChainOrder / worklet loads. */
   private _routingVersion = 0;
-  /** Return and feedback gains held while a setChainOrder fade is in flight (null when none). */
-  private _chainOrderHeldGains: { ret: number; feedback: number } | null = null;
+  /** Feedback gain held while a setChainOrder crossfade is in flight (null when none). */
+  private _chainOrderHeldGains: { feedback: number } | null = null;
+  /** Every chain-order-dependent edge runs through its own gain node, so a
+   *  chain-order change crossfades the old edges out and the new ones in
+   *  instead of muting the bus across a disconnect/connect splice. */
+  private _coreGates = new Set<{ src: AudioNode; dst: AudioNode; g: GainNode }>();
+  /** Latest spring output hold; an older hold's release must not cut a newer one short. */
+  private _springHoldToken = 0;
 
   // ─── Liquid sweep — parallel comb filter with LFO ─────────────────────
   // Flanger-family short-delay comb (1-10 ms modulated delay + feedback)
@@ -751,35 +766,49 @@ export class DubBus {
         numberOfOutputs: 1,
         processorOptions: { mode: 'forward' },
       });
-      const springOut = (this.spring as unknown as { output: Tone.ToneAudioNode }).output;
-      const springOutNative = getNativeAudioNode(springOut as unknown);
-
-      // Disconnect old passthrough from its neighbors
-      if (this._chainOrder === 'echoSpring' || this._chainOrder === 'parallel') {
-        if (springOutNative) {
-          try { springOutNative.disconnect(this._forwardScrubber); } catch { /* ok */ }
-        }
-      } else if (this._chainOrder === 'springEcho') {
-        try { this.postEchoSatBypass.disconnect(this._forwardScrubber); } catch { /* ok */ }
-        try { this.postEchoSatWet.disconnect(this._forwardScrubber); } catch { /* ok */ }
-      }
-      try { (this._forwardScrubber as GainNode).disconnect(); } catch { /* ok */ }
-
+      const old = this._forwardScrubber;
       this._forwardScrubber = worklet;
       this._forwardScrubberIsWorklet = true;
-
-      // Reconnect with new worklet based on current chain order
-      if (this._chainOrder === 'echoSpring' || this._chainOrder === 'parallel') {
-        if (springOutNative) {
-          try { springOutNative.connect(worklet); } catch { /* ok */ }
-        }
-      } else if (this._chainOrder === 'springEcho') {
-        try { this.postEchoSatBypass.connect(worklet); } catch { /* ok */ }
-        try { this.postEchoSatWet.connect(worklet); } catch { /* ok */ }
-      }
+      this._respliceScrubber(old, worklet);
       try { worklet.connect(this.sidechain); } catch { /* ok */ }
     } catch (err) {
       console.warn('[DubBus] forward NaN-scrubber worklet load failed — using passthrough:', err);
+    }
+  }
+
+  /** Connect src → gate → dst for a chain-order-dependent edge. With a
+   *  `fadeIn` curve the gate opens over CHAIN_XFADE_SEC (setChainOrder);
+   *  without one it is open at once (graph build, echo engine swap). */
+  private _gate(src: AudioNode, dst: AudioNode, fadeIn?: Float32Array): void {
+    const g = this.context.createGain();
+    if (fadeIn) g.gain.setValueCurveAtTime(fadeIn, this.context.currentTime, CHAIN_XFADE_SEC);
+    src.connect(g);
+    g.connect(dst);
+    this._coreGates.add({ src, dst, g });
+  }
+
+  private _dropGate(e: { src: AudioNode; dst: AudioNode; g: GainNode }): void {
+    try { e.src.disconnect(e.g); } catch { /* ok */ }
+    try { e.g.disconnect(); } catch { /* ok */ }
+    this._coreGates.delete(e);
+  }
+
+  /** Put a loaded scrubber worklet in place of its passthrough placeholder:
+   *  every gate that fed or read the placeholder now feeds or reads the
+   *  worklet. The placeholder's direct outputs are dropped; the caller
+   *  rewires the ungated ones. */
+  private _respliceScrubber(old: AudioNode, worklet: AudioNode): void {
+    try { old.disconnect(); } catch { /* ok */ }
+    for (const e of this._coreGates) {
+      if (e.dst === old) {
+        try { e.g.disconnect(old); } catch { /* ok */ }
+        e.g.connect(worklet);
+        e.dst = worklet;
+      }
+      if (e.src === old) {
+        worklet.connect(e.g);
+        e.src = worklet;
+      }
     }
   }
 
@@ -787,7 +816,7 @@ export class DubBus {
    *  initial graph build AND after every echo engine swap (since the
    *  echo instance is disposed + recreated). Uses native .connect()
    *  because AudioWorkletNodes don't play nicely with Tone.connect. */
-  private _connectEchoToSpring(): void {
+  private _connectEchoToSpring(fadeIn?: Float32Array): void {
     const echoOut = this.echo.output as unknown;
     const springIn = this.spring.input as unknown;
     const echoOutNative = getNativeAudioNode(echoOut);
@@ -800,10 +829,10 @@ export class DubBus {
         echoOutNative.connect(this.postEchoSatBypass);
         echoOutNative.connect(this.postEchoSat);
         this.postEchoSat.connect(this.postEchoSatWet);
-        this.postEchoSatBypass.connect(this._echoSpringScrubber);
-        this.postEchoSatWet.connect(this._echoSpringScrubber);
+        this._gate(this.postEchoSatBypass, this._echoSpringScrubber, fadeIn);
+        this._gate(this.postEchoSatWet, this._echoSpringScrubber, fadeIn);
       } catch { /* ok */ }
-      try { (this._echoSpringScrubber as AudioNode).connect(springInNative); } catch { /* ok */ }
+      try { this._gate(this._echoSpringScrubber, springInNative, fadeIn); } catch { /* ok */ }
       return;
     }
     console.warn('[DubBus] echo→spring scrubber insertion failed, using direct Tone.connect');
@@ -811,67 +840,25 @@ export class DubBus {
   }
 
   /**
-   * Tear down ALL chain-order-dependent audio edges. Every disconnect
-   * is try-caught because only the edges of the CURRENT order actually
-   * exist — the rest silently no-op.
-   *
-   * Chain-order-dependent = everything between tapeSat outputs and sidechain
-   * input, including echo↔spring inter-stage, postEchoSat, scrubbers, and
-   * the feedback tap from echo output.
+   * Tear down ALL chain-order-dependent audio edges: every gate (including
+   * any still fading out of a chain-order crossfade) plus the edges common
+   * to all orders that hang off the echo engine. Every disconnect is
+   * try-caught because only edges that exist can be removed.
    */
   private _disconnectCoreRouting(): void {
     const echoOut = this.echo.output as unknown as Tone.ToneAudioNode;
     const springOut = (this.spring as unknown as { output: Tone.ToneAudioNode }).output;
     const echoOutNative = getNativeAudioNode(echoOut as unknown);
-    const springOutNative = getNativeAudioNode(springOut as unknown);
-    // Use native extraction so disconnect actually targets the node tapeSat was connected to
-    const echoInNative = getNativeAudioNode(this.echo.input as unknown);
-    const springInNative = getNativeAudioNode(this.spring.input as unknown);
 
-    // tapeSat → echo/spring inputs (native nodes; catch = already disconnected, fine)
-    if (echoInNative) {
-      try { this.tapeSatBypass.disconnect(echoInNative); } catch { /* ok */ }
-      try { this.tapeStackMix.disconnect(echoInNative); } catch { /* ok */ }
-    }
-    if (springInNative) {
-      try { this.tapeSatBypass.disconnect(springInNative); } catch { /* ok */ }
-      try { this.tapeStackMix.disconnect(springInNative); } catch { /* ok */ }
-    }
+    for (const e of [...this._coreGates]) this._dropGate(e);
 
-    // echo → postEchoSat → echoSpringScrubber → spring (echoSpring order)
+    // echo → postEchoSat (common to all orders, but tied to the echo instance)
     if (echoOutNative) {
       try { echoOutNative.disconnect(this.postEchoSatBypass); } catch { /* ok */ }
       try { echoOutNative.disconnect(this.postEchoSat); } catch { /* ok */ }
     }
     try { this.postEchoSat.disconnect(this.postEchoSatWet); } catch { /* ok */ }
-    try { this.postEchoSatBypass.disconnect(this._echoSpringScrubber); } catch { /* ok */ }
-    try { this.postEchoSatWet.disconnect(this._echoSpringScrubber); } catch { /* ok */ }
-    if (springInNative) {
-      try { (this._echoSpringScrubber as AudioNode).disconnect(springInNative); } catch { /* ok */ }
-    }
-
-    // spring → echoSpringScrubber → echo (springEcho order)
-    if (springOutNative) {
-      try { springOutNative.disconnect(this._echoSpringScrubber); } catch { /* ok */ }
-    }
-    if (echoInNative) {
-      try { (this._echoSpringScrubber as AudioNode).disconnect(echoInNative); } catch { /* ok */ }
-    }
-
-    // echo/spring → forwardScrubber → sidechain
-    if (echoOutNative) {
-      try { echoOutNative.disconnect(this._forwardScrubber); } catch { /* ok */ }
-    }
-    if (springOutNative) {
-      try { springOutNative.disconnect(this._forwardScrubber); } catch { /* ok */ }
-    }
     try { (this._forwardScrubber as AudioNode).disconnect(this.sidechain); } catch { /* ok */ }
-
-    // postEchoSat → forwardScrubber / sidechain (for springEcho/parallel)
-    try { this.postEchoSatBypass.disconnect(this._forwardScrubber); } catch { /* ok */ }
-    try { this.postEchoSatWet.disconnect(this._forwardScrubber); } catch { /* ok */ }
-    try { this.postEchoSatBypass.disconnect(this.sidechain); } catch { /* ok */ }
-    try { this.postEchoSatWet.disconnect(this.sidechain); } catch { /* ok */ }
 
     // Direct Tone.disconnect fallbacks (only exist if native extraction failed at connect time)
     try { Tone.disconnect(springOut, this.sidechain as unknown as Tone.InputNode); } catch { /* ok */ }
@@ -889,7 +876,10 @@ export class DubBus {
 
   /**
    * Wire the core routing topology for the given chain order. Call after
-   * _disconnectCoreRouting() or during initial graph build.
+   * _disconnectCoreRouting(), during initial graph build, or from
+   * setChainOrder with a `fadeIn` curve (the old order's gates fade out
+   * alongside). Edges common to all orders are plain connects, which are
+   * idempotent, so a second call adds only the new order's gates.
    *
    * Three orders:
    * - echoSpring: tapeSat → ECHO → [postEchoSat → scrubber] → SPRING → [scrubber] → sidechain
@@ -898,7 +888,7 @@ export class DubBus {
    *
    * All orders wire: echo.output → feedback → feedbackScrubber → feedbackShelfComp → input
    */
-  private _applyCoreRouting(order: 'echoSpring' | 'springEcho' | 'parallel'): void {
+  private _applyCoreRouting(order: 'echoSpring' | 'springEcho' | 'parallel', fadeIn?: Float32Array): void {
     this._chainOrder = order;
     const echoOut = this.echo.output as unknown as Tone.ToneAudioNode;
     const springOut = (this.spring as unknown as { output: Tone.ToneAudioNode }).output;
@@ -908,70 +898,57 @@ export class DubBus {
     // to avoid the silent Tone↔native boundary failure.
     const echoInNative = getNativeAudioNode(this.echo.input as unknown);
     const springInNative = getNativeAudioNode(this.spring.input as unknown);
+    const gate = (src: AudioNode, dst: AudioNode) => this._gate(src, dst, fadeIn);
+    const fromTapeSat = (dst: AudioNode) => { gate(this.tapeSatBypass, dst); gate(this.tapeStackMix, dst); };
+    const echoToPostSat = () => {
+      if (!echoOutNative) return;
+      echoOutNative.connect(this.postEchoSatBypass);
+      echoOutNative.connect(this.postEchoSat);
+      this.postEchoSat.connect(this.postEchoSatWet);
+    };
 
     if (order === 'springEcho') {
-      // tapeSat → spring (native→native)
-      if (springInNative) {
-        this.tapeSatBypass.connect(springInNative);
-        this.tapeStackMix.connect(springInNative);
-      }
+      if (springInNative) fromTapeSat(springInNative);
       // spring → echoSpringScrubber → echo
-      if (springOutNative) {
-        springOutNative.connect(this._echoSpringScrubber);
-      }
+      if (springOutNative) gate(springOutNative, this._echoSpringScrubber);
       if (echoInNative) {
-        (this._echoSpringScrubber as AudioNode).connect(echoInNative);
+        gate(this._echoSpringScrubber, echoInNative);
       } else {
         Tone.connect(springOut, this.echo.input as unknown as Tone.InputNode);
       }
       // echo → postEchoSat → forwardScrubber → sidechain
       if (echoOutNative) {
-        echoOutNative.connect(this.postEchoSatBypass);
-        echoOutNative.connect(this.postEchoSat);
-        this.postEchoSat.connect(this.postEchoSatWet);
-        this.postEchoSatBypass.connect(this._forwardScrubber);
-        this.postEchoSatWet.connect(this._forwardScrubber);
+        echoToPostSat();
+        gate(this.postEchoSatBypass, this._forwardScrubber);
+        gate(this.postEchoSatWet, this._forwardScrubber);
         (this._forwardScrubber as AudioNode).connect(this.sidechain);
       } else {
         Tone.connect(echoOut, this.sidechain as unknown as Tone.InputNode);
       }
     } else if (order === 'parallel') {
-      // tapeSat → both echo and spring (native→native)
-      if (echoInNative) {
-        this.tapeSatBypass.connect(echoInNative);
-        this.tapeStackMix.connect(echoInNative);
-      }
-      if (springInNative) {
-        this.tapeSatBypass.connect(springInNative);
-        this.tapeStackMix.connect(springInNative);
-      }
+      if (echoInNative) fromTapeSat(echoInNative);
+      if (springInNative) fromTapeSat(springInNative);
       // echo → postEchoSat → sidechain (no scrubber between, feeds sidechain directly)
       if (echoOutNative) {
-        echoOutNative.connect(this.postEchoSatBypass);
-        echoOutNative.connect(this.postEchoSat);
-        this.postEchoSat.connect(this.postEchoSatWet);
-        this.postEchoSatBypass.connect(this.sidechain);
-        this.postEchoSatWet.connect(this.sidechain);
+        echoToPostSat();
+        gate(this.postEchoSatBypass, this.sidechain);
+        gate(this.postEchoSatWet, this.sidechain);
       }
       // spring → forwardScrubber → sidechain
       if (springOutNative) {
-        springOutNative.connect(this._forwardScrubber);
+        gate(springOutNative, this._forwardScrubber);
         (this._forwardScrubber as AudioNode).connect(this.sidechain);
       } else {
         Tone.connect(springOut, this.sidechain as unknown as Tone.InputNode);
       }
     } else {
       // echoSpring (default): tapeSat → echo → [postEchoSat → scrubber] → spring → scrubber → sidechain
-      // tapeSat nodes are native GainNodes — use native .connect() (native→native)
-      if (echoInNative) {
-        this.tapeSatBypass.connect(echoInNative);
-        this.tapeStackMix.connect(echoInNative);
-      }
+      if (echoInNative) fromTapeSat(echoInNative);
       // echo → postEchoSat → echoSpringScrubber → spring
-      this._connectEchoToSpring();
+      this._connectEchoToSpring(fadeIn);
       // spring → forwardScrubber → sidechain
       if (springOutNative) {
-        springOutNative.connect(this._forwardScrubber);
+        gate(springOutNative, this._forwardScrubber);
         (this._forwardScrubber as AudioNode).connect(this.sidechain);
       } else {
         console.warn('[DubBus] spring.output native extraction failed — bypassing forward scrubber');
@@ -1014,44 +991,10 @@ export class DubBus {
         numberOfOutputs: 1,
         processorOptions: { mode: 'forward' },
       });
-      // Disconnect old passthrough node from its neighbors
-      try { (this._echoSpringScrubber as GainNode).disconnect(); } catch { /* ok */ }
-      // Disconnect fan-in sources from old node
-      const springOutNative = getNativeAudioNode(
-        (this.spring as unknown as { output: Tone.ToneAudioNode }).output as unknown
-      );
-      if (this._chainOrder === 'echoSpring') {
-        // echoOut → postEchoSat → old_scrubber → spring
-        try { this.postEchoSatBypass.disconnect(this._echoSpringScrubber); } catch { /* ok */ }
-        try { this.postEchoSatWet.disconnect(this._echoSpringScrubber); } catch { /* ok */ }
-      } else if (this._chainOrder === 'springEcho') {
-        // springOut → old_scrubber → echo
-        if (springOutNative) {
-          try { springOutNative.disconnect(this._echoSpringScrubber); } catch { /* ok */ }
-        }
-      }
-      // parallel order doesn't use the echoSpring scrubber — skip
-
+      const old = this._echoSpringScrubber;
       this._echoSpringScrubber = worklet;
       this._echoSpringScrubberIsWorklet = true;
-
-      // Reconnect with new worklet based on current chain order
-      const springInNative = getNativeAudioNode(this.spring.input as unknown);
-      const echoInNative = getNativeAudioNode(this.echo.input as unknown);
-      if (this._chainOrder === 'echoSpring') {
-        try { this.postEchoSatBypass.connect(worklet); } catch { /* ok */ }
-        try { this.postEchoSatWet.connect(worklet); } catch { /* ok */ }
-        if (springInNative) {
-          try { worklet.connect(springInNative); } catch { /* ok */ }
-        }
-      } else if (this._chainOrder === 'springEcho') {
-        if (springOutNative) {
-          try { springOutNative.connect(worklet); } catch { /* ok */ }
-        }
-        if (echoInNative) {
-          try { worklet.connect(echoInNative); } catch { /* ok */ }
-        }
-      }
+      this._respliceScrubber(old, worklet);
     } catch (err) {
       console.warn('[DubBus] echo→spring NaN-scrubber worklet load failed — using passthrough:', err);
     }
@@ -1135,7 +1078,7 @@ export class DubBus {
       // in echoSpring order the echo reaches the return through the spring's
       // dry path, and a muted input there was the whole wet mix going silent.
       if (deferredPreset) {
-        try { this.spring.muteOutput(); } catch { /* ok */ }
+        this._holdSpringOutput();
       }
 
       // Restore compressor ratios after the warmup — the burst has
@@ -1159,7 +1102,6 @@ export class DubBus {
       // actually recovered (or something else pinned gains to 0).
       setTimeout(() => {
         this._snap(`post-swap-warmup ${this._currentEchoEngine}`);
-        try { this.spring.unmuteOutput(); } catch { /* ok */ }
         this._muteHoldActive = false;
         // The return's restore ramp was scheduled when the swap began, with
         // the bus state of THAT moment: a swap at boot (bus still off) ramped
@@ -4951,6 +4893,19 @@ export class DubBus {
    * sample-accurate per-param smoothing inside Aelapse.worklet.js, so
    * no long ride-out is needed here.
    */
+  /** Hold the spring wet output off on a preset change, then ramp it back
+   *  in. Both edges ramp (AelapseEffect.muteOutput / unmuteOutput): the old
+   *  stepped writes clicked, and the 400 ms hold was a gap the owner heard.
+   *  A newer hold supersedes an older one's unmute. */
+  private _holdSpringOutput(): void {
+    const token = ++this._springHoldToken;
+    try { this.spring.muteOutput(); } catch { /* ok */ }
+    setTimeout(() => {
+      if (this._disposed || token !== this._springHoldToken) return;
+      try { this.spring.unmuteOutput(SPRING_FADE_IN_SEC); } catch { /* ok */ }
+    }, SPRING_HOLD_SEC * 1000);
+  }
+
   private _warmupMute(sidechainAmount = 0.15): void {
     const ctx = this.context;
     const RAMP_SEC = 0.02;
@@ -4965,7 +4920,7 @@ export class DubBus {
     // open - in echoSpring order the echo reaches the return through the
     // spring's dry path, so muting either was a 400 ms hole in the whole wet
     // mix on every persona switch (owner 2026-12-05).
-    try { this.spring.muteOutput(); } catch { /* ok */ }
+    this._holdSpringOutput();
     try {
       const now = ctx.currentTime;
       this.feedback.gain.cancelScheduledValues(now);
@@ -4996,7 +4951,6 @@ export class DubBus {
 
     // Release the hold after warmup completes
     setTimeout(() => {
-      try { this.spring.unmuteOutput(); } catch { /* ok */ }
       this._muteHoldActive = false;
       if (this._pendingPostHoldSettings) {
         const pending = this._pendingPostHoldSettings;
@@ -8182,73 +8136,56 @@ export class DubBus {
     if (order === this._chainOrder) return;
     this._snap(`pre-setChainOrder(${order})`);
 
+    // Crossfade the routing, never quiesce it. The old version ramped return
+    // and input to 0, spliced, and ramped back: a ~45 ms hole in the wet mix
+    // (and in what the echo recorded) on every Perry persona switch. Graph
+    // edits are not atomic in Chrome, so a disconnect/connect splice can also
+    // land a render quantum half-wired. Every order-dependent edge goes through
+    // its own gate: the new order's gates open on a sin curve while the old
+    // ones close on a cos curve, so the wet path holds level throughout.
+    // Return and input stay untouched.
+    //
+    // Both echo<->spring edges are half open mid-fade, so feedback is held at
+    // 0 for the crossfade to keep that loop from building up. A reorder inside
+    // the fade window hands on the feedback held when the first one began.
     const ctx = this.context;
-    // A second reorder inside the fade window reads the half-faded gains off
-    // the nodes; restoring those left the bus near silent. The gains held when
-    // the first reorder began are the ones to restore, so a reorder already in
-    // flight hands them on. The input restores to what the bus should have NOW.
     const held = this._chainOrderHeldGains;
-    const priorReturnGain = held?.ret ?? this.return_.gain.value;
     const priorFeedbackGain = held?.feedback ?? this.feedback.gain.value;
-    this._chainOrderHeldGains = { ret: priorReturnGain, feedback: priorFeedbackGain };
-    const RAMP_SEC = 0.02;
-    const SWAP_DELAY_MS = RAMP_SEC * 1000 + 5;
+    this._chainOrderHeldGains = { feedback: priorFeedbackGain };
     const version = ++this._routingVersion;
-
-    // Full quiesce: mute return + input + feedback to prevent transients
+    const now = ctx.currentTime;
     try {
-      const now = ctx.currentTime;
-      this.return_.gain.cancelScheduledValues(now);
-      this.return_.gain.setValueAtTime(priorReturnGain, now);
-      this.return_.gain.linearRampToValueAtTime(0, now + RAMP_SEC);
-
-      this.input.gain.cancelScheduledValues(now);
-      this.input.gain.setValueAtTime(this.input.gain.value, now);
-      this.input.gain.linearRampToValueAtTime(0, now + RAMP_SEC);
-
-      this.feedback.gain.cancelScheduledValues(now);
-      this.feedback.gain.setValueAtTime(priorFeedbackGain, now);
-      this.feedback.gain.linearRampToValueAtTime(0, now + RAMP_SEC);
+      const fb = this.feedback.gain;
+      fb.cancelScheduledValues(now);
+      fb.setValueAtTime(fb.value, now);
+      fb.linearRampToValueAtTime(0, now + 0.02);
+      fb.setValueAtTime(0, now + CHAIN_XFADE_SEC);
+      fb.linearRampToValueAtTime(priorFeedbackGain, now + CHAIN_XFADE_SEC + 0.02);
     } catch { /* ok */ }
 
-    setTimeout(() => {
-      // Race guard: if another setChainOrder was called, abandon this one
-      // The version guard catches a SUPERSEDED reorder, not a disposed bus — a
-      // dispose inside the window leaves this rewiring torn-down nodes.
-      if (this._disposed) return;
-      if (this._routingVersion !== version) return;
+    const leaving = [...this._coreGates];
+    for (const e of leaving) {
+      const g = e.g.gain;
+      const from = g.value;
+      g.cancelScheduledValues(now);
       try {
-        this._disconnectCoreRouting();
-        this._applyCoreRouting(order);
-      } catch (err) {
-        console.warn('[DubBus] setChainOrder swap failed:', err);
+        g.setValueCurveAtTime(CHAIN_FADE_OUT.map((v) => v * from), now, CHAIN_XFADE_SEC);
+      } catch {
+        g.setValueAtTime(from, now);
+        g.linearRampToValueAtTime(0, now + CHAIN_XFADE_SEC);
       }
-      // Ramp back regardless
-      try {
-        const now2 = ctx.currentTime;
-        this.return_.gain.cancelScheduledValues(now2);
-        this.return_.gain.setValueAtTime(0, now2);
-        // The return the bus should have NOW - unless a move is driving it,
-        // then what it was. The value captured before the splice was the bus
-        // state of that moment: at boot the chain order is set while the bus
-        // is still off, the enable lands inside these 25 ms, and restoring the
-        // captured 0 left the bus on and silent (returnGainNode 0, store 0.9;
-        // 2026-09-30).
-        this.return_.gain.linearRampToValueAtTime(
-          this._ownedSettingKeys.has('returnGain') ? priorReturnGain : this._returnGainTarget(),
-          now2 + RAMP_SEC,
-        );
+    }
+    try {
+      this._applyCoreRouting(order, CHAIN_FADE_IN);
+    } catch (err) {
+      console.warn('[DubBus] setChainOrder swap failed:', err);
+    }
 
-        this.input.gain.cancelScheduledValues(now2);
-        this.input.gain.setValueAtTime(0, now2);
-        this.input.gain.linearRampToValueAtTime(this._inputGainTarget(), now2 + RAMP_SEC);
-
-        this.feedback.gain.cancelScheduledValues(now2);
-        this.feedback.gain.setValueAtTime(0, now2);
-        this.feedback.gain.linearRampToValueAtTime(priorFeedbackGain, now2 + RAMP_SEC);
-      } catch { /* ok */ }
-      this._chainOrderHeldGains = null;
-    }, SWAP_DELAY_MS);
+    setTimeout(() => {
+      if (this._disposed) return;
+      for (const e of leaving) if (this._coreGates.has(e)) this._dropGate(e);
+      if (this._routingVersion === version) this._chainOrderHeldGains = null;
+    }, CHAIN_XFADE_SEC * 1000 + 50);
   }
 
   /**

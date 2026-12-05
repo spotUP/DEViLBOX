@@ -6,8 +6,12 @@
  * `spring→echo`) live for one audio quantum. With high echo feedback +
  * high spring Q that window was enough to spark audible self-oscillation.
  *
- * Fix: ramp `return_.gain`, `input.gain`, and `feedback.gain` to 0 before
- * the splice, defer the splice via `setTimeout`, then ramp back.
+ * First fix: ramp `return_.gain`, `input.gain`, and `feedback.gain` to 0
+ * around a deferred splice. That quiesce was itself a ~45 ms hole in the wet
+ * mix on every Perry persona switch (2026-12-05). Now every order-dependent
+ * edge has its own gate: old gates close on a cos curve while the new order's
+ * open on a sin curve, return and input stay open, and only feedback is held
+ * at 0 for the crossfade (both echo<->spring edges are half open mid-fade).
  * Source-contract test locks the invariant — happy-dom can't simulate
  * Web Audio graph state.
  */
@@ -30,26 +34,26 @@ describe('DubBus.setChainOrder — self-oscillation guard', () => {
     expect(body.length).toBeGreaterThan(100);
   });
 
-  it('ramps return_.gain to 0 BEFORE the first disconnect', () => {
-    const rampIdx = body.search(/return_\.gain[\s\S]*?linearRampToValueAtTime\(\s*0/);
-    const firstDisconnectIdx = body.indexOf('_disconnectCoreRouting');
-    expect(rampIdx).toBeGreaterThan(-1);
-    expect(firstDisconnectIdx).toBeGreaterThan(-1);
-    expect(rampIdx).toBeLessThan(firstDisconnectIdx);
+  it('never ramps return_ or input to 0 (no gap in the wet mix)', () => {
+    expect(body).not.toMatch(/return_\.gain/);
+    expect(body).not.toMatch(/input\.gain/);
   });
 
-  it('mutes input and feedback during the splice (full quiesce)', () => {
-    expect(body).toMatch(/input\.gain/);
-    expect(body).toMatch(/feedback\.gain/);
+  it('crossfades: old gates fade out on a curve, the new order fades in', () => {
+    expect(body).toMatch(/const leaving = \[\.\.\.this\._coreGates\]/);
+    expect(body).toMatch(/setValueCurveAtTime\(CHAIN_FADE_OUT/);
+    expect(body).toMatch(/this\._applyCoreRouting\(order, CHAIN_FADE_IN\)/);
+    expect(body).not.toMatch(/_disconnectCoreRouting/);
   });
 
-  it('defers the topology change via setTimeout', () => {
+  it('holds feedback at 0 through the crossfade, then restores the held gain', () => {
+    expect(body).toMatch(/fb\.setValueAtTime\(0, now \+ CHAIN_XFADE_SEC\)/);
+    expect(body).toMatch(/fb\.linearRampToValueAtTime\(priorFeedbackGain/);
+  });
+
+  it('drops the old gates after the fade', () => {
     expect(body).toMatch(/setTimeout\(/);
-  });
-
-  it('ramps the return back to where the bus is now (the captured value only while a move owns it)', () => {
-    expect(body).toMatch(/priorReturnGain\s*=\s*held\?\.ret\s*\?\?\s*this\.return_\.gain\.value/);
-    expect(body).toMatch(/this\._ownedSettingKeys\.has\('returnGain'\) \? priorReturnGain : this\._returnGainTarget\(\)/);
+    expect(body).toMatch(/this\._dropGate\(e\)/);
   });
 
   it('has a race guard via routing version token', () => {
@@ -70,7 +74,8 @@ describe('DubBus chain order — single source of truth', () => {
     expect(calls.length).toBeGreaterThanOrEqual(3);
   });
 
-  it('uses _disconnectCoreRouting before rebuilds', () => {
+  it('uses _disconnectCoreRouting before full rebuilds', () => {
+    // The echo engine swap rebuilds; setChainOrder crossfades gates instead.
     const calls = src.match(/_disconnectCoreRouting\(/g) ?? [];
     expect(calls.length).toBeGreaterThanOrEqual(2);
   });

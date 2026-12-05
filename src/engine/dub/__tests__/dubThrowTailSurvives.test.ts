@@ -23,7 +23,30 @@ interface BusInternals {
   _warmupMute: (s?: number) => void;
   masterInsertActive: boolean;
   masterInsertEnvelope: GainNode;
-  return_: { gain: { setValueAtTime: (v: number, t: number) => unknown; linearRampToValueAtTime: (v: number, t: number) => unknown } };
+  return_: { gain: ParamLike };
+  input: { gain: ParamLike };
+  spring: { wetGain: { gain: ParamLike }; unmuteOutput: (s?: number) => void };
+}
+
+interface ParamLike {
+  value: number;
+  setValueAtTime: (v: number, t: number) => unknown;
+  linearRampToValueAtTime: (v: number, t: number) => unknown;
+}
+
+/** Record every write of 0 to a gain param, except a pin of the value already
+ *  sounding (the rig's frozen clock reads a held level as 0, so a pin is not a mute). */
+function recordZeroWrites(param: ParamLike): string[] {
+  const zeroes: string[] = [];
+  for (const name of ['setValueAtTime', 'linearRampToValueAtTime'] as const) {
+    const orig = param[name].bind(param);
+    vi.spyOn(param, name).mockImplementation((v: number, t: number) => {
+      const pin = name === 'setValueAtTime' && v === param.value;
+      if (v === 0 && !pin) zeroes.push(new Error().stack ?? '');
+      return orig(v, t);
+    });
+  }
+  return zeroes;
 }
 
 describe('skank throw tail and live switches', () => {
@@ -69,30 +92,49 @@ describe('skank throw tail and live switches', () => {
     rig.bus.setSettings({ enabled: true, echoEngine: 'tapeDelay', returnGain: 0.9 });
     vi.advanceTimersByTime(2000);
     const bus = rig.bus as unknown as BusInternals;
-    // Record where each zero write comes from. A chain-order change (the
-    // presets differ in order) still dips the return for 40 ms; that is its
-    // own path, and this test pins the engine swap and the warmup hold.
-    const zeroes: string[] = [];
-    const wrap = (name: 'setValueAtTime' | 'linearRampToValueAtTime') => {
-      const orig = bus.return_.gain[name].bind(bus.return_.gain);
-      vi.spyOn(bus.return_.gain, name).mockImplementation((v: number, t: number) => {
-        // A pin (setValueAtTime of the value already sounding) holds the level;
-        // the rig's frozen clock reads that value as 0, so it is not a mute.
-        const pin = name === 'setValueAtTime' && v === (bus.return_.gain as unknown as { value: number }).value;
-        if (v === 0 && !pin) zeroes.push(new Error().stack ?? '');
-        return orig(v, t);
-      });
-    };
-    wrap('setValueAtTime');
-    wrap('linearRampToValueAtTime');
+    const zeroes = recordZeroWrites(bus.return_.gain);
 
     rig.bus.setSettings({ echoEngine: 'spaceEcho' });
     vi.advanceTimersByTime(1000);
     rig.bus.setSettings({ echoEngine: 'tapeDelay' });
     bus._warmupMute(0.15);
     vi.advanceTimersByTime(2000);
-    const swapZeroes = zeroes.filter(s => !s.includes('setChainOrder'));
-    console.log(`[dub-swap] return zero writes: ${swapZeroes.length} from swap/hold, ${zeroes.length - swapZeroes.length} from setChainOrder`);
-    expect(swapZeroes).toHaveLength(0);
+    console.log(`[dub-swap] return zero writes: ${zeroes.length}`);
+    expect(zeroes).toHaveLength(0);
+  }, 120_000);
+
+  it('a chain-order change (Perry persona) keeps the return and the input open', async () => {
+    const rig = await makeDubBusRig(1);
+    rig.bus.setSettings({ enabled: true, echoEngine: 'tapeDelay', returnGain: 0.9, chainOrder: 'echoSpring' });
+    vi.advanceTimersByTime(2000);
+    const bus = rig.bus as unknown as BusInternals;
+    const ret = recordZeroWrites(bus.return_.gain);
+    const inp = recordZeroWrites(bus.input.gain);
+
+    rig.bus.setSettings({ chainOrder: 'springEcho' });
+    vi.advanceTimersByTime(30); // a second reorder inside the crossfade
+    rig.bus.setSettings({ chainOrder: 'parallel' });
+    vi.advanceTimersByTime(2000);
+    console.log(`[dub-order] return zero writes: ${ret.length}, input zero writes: ${inp.length}`);
+    expect(ret).toHaveLength(0);
+    expect(inp).toHaveLength(0);
+  }, 120_000);
+
+  it('a preset switch ramps the spring output back in, never steps it', async () => {
+    const rig = await makeDubBusRig(1);
+    rig.bus.setSettings({ enabled: true, echoEngine: 'tapeDelay' });
+    vi.advanceTimersByTime(2000);
+    const bus = rig.bus as unknown as BusInternals;
+    const unmute = vi.spyOn(bus.spring, 'unmuteOutput');
+    const ramp = vi.spyOn(bus.spring.wetGain.gain, 'linearRampToValueAtTime');
+
+    bus._warmupMute(0.15);
+    vi.advanceTimersByTime(2000);
+    expect(unmute).toHaveBeenCalledTimes(1);
+    expect(unmute.mock.calls[0][0]).toBeGreaterThan(0.1);
+    // One ramp down (mute), then a ramp up to a non-zero wet level (unmute).
+    const targets = ramp.mock.calls.map(([v]) => v);
+    expect(targets[0]).toBe(0);
+    expect(targets[targets.length - 1]).toBeGreaterThan(0);
   }, 120_000);
 });

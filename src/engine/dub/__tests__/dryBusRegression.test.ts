@@ -290,21 +290,30 @@ describe('RE201 WASM stability — NaN prevention in DSP code', () => {
 // resonances that accumulate in the spring's delay lines. When return_
 // unmutes at 800ms, the stored energy burst through.
 // Fix: muteOutput()/unmuteOutput() the spring during both _swapEchoEngine
-// and _warmupMute warmup holds.
+// and _warmupMute warmup holds. Since 2026-12-05 both go through
+// _holdSpringOutput: a short hold, then a ramp back in (the stepped unmute
+// after a 400 ms hold was an audible gap plus a click).
 
 describe('Spring output muted during warmup to prevent crash sound', () => {
   it('_swapEchoEngine mutes spring output during warmup hold', () => {
     const swapBlock = DUBBUS_SRC.match(/private _swapEchoEngine\([\s\S]*?_muteHoldActive = false/);
     expect(swapBlock).not.toBeNull();
-    expect(swapBlock![0]).toContain('spring.muteOutput()');
-    expect(swapBlock![0]).toContain('spring.unmuteOutput()');
+    expect(swapBlock![0]).toContain('this._holdSpringOutput()');
   });
 
   it('_warmupMute mutes spring output during hold', () => {
-    const warmupBlock = DUBBUS_SRC.match(/_warmupMute\([\s\S]*?setTimeout\(\(\) => \{[\s\S]*?_muteHoldActive = false/);
+    const warmupBlock = DUBBUS_SRC.match(/private _warmupMute\([\s\S]*?_muteHoldActive = false/);
     expect(warmupBlock).not.toBeNull();
-    expect(warmupBlock![0]).toContain('spring.muteOutput()');
-    expect(warmupBlock![0]).toContain('spring.unmuteOutput()');
+    expect(warmupBlock![0]).toContain('this._holdSpringOutput()');
+  });
+
+  it('_holdSpringOutput mutes, then ramps the spring back in after a short hold', () => {
+    const hold = DUBBUS_SRC.match(/private _holdSpringOutput\(\)[\s\S]*?\n  \}/);
+    expect(hold).not.toBeNull();
+    expect(hold![0]).toContain('spring.muteOutput()');
+    expect(hold![0]).toContain('spring.unmuteOutput(SPRING_FADE_IN_SEC)');
+    const holdSec = DUBBUS_SRC.match(/const SPRING_HOLD_SEC = ([\d.]+)/);
+    expect(parseFloat(holdSec![1])).toBeLessThanOrEqual(0.2);
   });
 });
 
@@ -406,8 +415,7 @@ describe('Warmup hold reduced with spring mute protection', () => {
     const swapBlock = DUBBUS_SRC.match(/private _swapEchoEngine\([\s\S]*?_muteHoldActive = false/);
     expect(swapBlock).not.toBeNull();
     expect(swapBlock![0]).not.toContain('spring.muteInput()');
-    expect(swapBlock![0]).toContain('spring.muteOutput()');
-    expect(swapBlock![0]).toContain('spring.unmuteOutput()');
+    expect(swapBlock![0]).toContain('this._holdSpringOutput()');
   });
 
   it('firePing routes through bus input (full chain) not echo or return directly', () => {
