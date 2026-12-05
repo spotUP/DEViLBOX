@@ -22,7 +22,7 @@ export const echoThrow: DubMove = {
   kind: 'trigger',
   defaults: { throwBeats: 0.5, feedbackBoost: 0.15 },
 
-  execute({ bus, channelId, deckId, params, bpm }) {
+  execute({ bus, channelId, deckId, params, bpm, part }) {
     if (channelId === undefined) return null;
 
     const throwBeats = params.throwBeats ?? this.defaults.throwBeats;
@@ -30,7 +30,7 @@ export const echoThrow: DubMove = {
     const holdMs = beatsToMs(bpm, throwBeats);
 
     // Opens on the channel's next note, not at fire time (see onsetThrow).
-    return onsetThrow({ bus, channelId, deckId, bpm }, {
+    return onsetThrow({ bus, channelId, deckId, bpm, part }, {
       attack: 0.005, holdMs, feedbackBoost, feedbackMs: holdMs,
     });
   },

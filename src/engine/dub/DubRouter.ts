@@ -238,6 +238,8 @@ export function fire(
     preQuantized?: boolean;
     /** Who is firing. Defaults to 'lane' for lane playback, else 'user'. */
     origin?: DubFireOrigin;
+    /** Instrument part the move is aimed at; handed to the move unchanged. */
+    part?: DubMoveContext['part'];
   },
 ): DubMoveHandle | null {
   wakeMaster(); // the dub bus returns into the master chain
@@ -319,6 +321,7 @@ function executeNow(
     deckId?: import('../dj/DeckEngine').DeckId;
     preQuantized?: boolean;
     origin?: DubFireOrigin;
+    part?: DubMoveContext['part'];
   } | undefined,
 ): DubMoveHandle | null {
   if (!_bus) return null;
@@ -339,7 +342,7 @@ function executeNow(
     _liveEcho.noteLive(echoKey, nowMs);
   }
 
-  const ctx: DubMoveContext = { bus: _bus, channelId, deckId: opts?.deckId, params: merged, bpm, source };
+  const ctx: DubMoveContext = { bus: _bus, channelId, deckId: opts?.deckId, part: opts?.part, params: merged, bpm, source };
 
   // Say WHERE every fire came from, once, at the single point they all pass
   // through.

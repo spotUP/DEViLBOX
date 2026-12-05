@@ -49,7 +49,7 @@ import { AudioDataBus } from '@/engine/vj/AudioDataBus';
 import type { Pattern } from '@/types/tracker';
 import { useTrackerAnalysisStore } from '@/stores/useTrackerAnalysisStore';
 import { getActiveDubBus } from '@/engine/dub/DubBus';
-import { getCurrentRow, msToNextGridBoundary } from './dubGrid';
+import { getCurrentRow, msToNextGridBoundary, partChannelsNow, partInSong, nextPartOnset } from './dubGrid';
 import {
   computeMusicalPosition,
   computeMusicalPositionFromBeats,
@@ -340,11 +340,30 @@ export function detectTransients(
   return transients;
 }
 
+/** The live song's parts for one tick; each part's channels are read once per tick. */
+export function tickParts(bpm: number): NonNullable<AutoDubTickCtx['parts']> {
+  const channels = new Map<ChannelRole, readonly number[]>();
+  const mixer = useMixerStore.getState().channels;
+  return {
+    channels(want) {
+      let c = channels.get(want);
+      if (!c) channels.set(want, c = partChannelsNow(want));
+      return c;
+    },
+    hasNote: (want, ch) => nextPartOnset(want, bpm, ch, 4) !== null,
+    inSong: want => partInSong(want),
+    pinned: ch => !!mixer[ch]?.dubRole,
+  };
+}
+
 /** Helper: does any channel with the given role have a transient this tick? */
 export function hasTransientForRole(ctx: AutoDubTickCtx, role: ChannelRole): boolean {
   if (ctx.transientChannels.length === 0 || ctx.roles.length === 0) return false;
+  // A lane's transient is the mix of every part on it, so a channel carrying
+  // the part here counts even when its one-role label says something else.
+  const partChannels = ctx.parts?.channels(role);
   for (const idx of ctx.transientChannels) {
-    if (ctx.roles[idx] === role) return true;
+    if (ctx.roles[idx] === role || partChannels?.includes(idx)) return true;
   }
   return false;
 }
@@ -925,6 +944,24 @@ export interface AutoDubTickCtx {
   /** Channel the intention is aimed at, when it named one. Role-targeted
    *  rules prefer it over a random pick from their matching channels. */
   intentionChannel?: number;
+  /**
+   * The song read by instrument part instead of by channel (dubGrid
+   * partChannelsNow / nextPartOnset). A channel is a lane several parts share
+   * and a part spans channels, so with this a role-targeted rule finds the
+   * channels carrying its part in the playing position even when no channel
+   * is labelled with that role. Undefined (tests, runPersonaTake) keeps the
+   * one-role-per-channel reading.
+   */
+  parts?: {
+    /** Channels carrying the part in the playing position, most notes first. */
+    channels(want: ChannelRole): readonly number[];
+    /** Does the part have a note coming on `ch` within a bar? */
+    hasNote(want: ChannelRole, ch: number): boolean;
+    /** Does the song have the part anywhere? */
+    inSong(want: ChannelRole): boolean;
+    /** The performer set this channel's role on the mixer; that label wins. */
+    pinned(ch: number): boolean;
+  };
   /** Gate G: may this move be added to what is already in the air? Undefined
    *  leaves the pre-Gate-G behaviour (the `wet` flag and its bar counter). */
   admitsMove?: (moveId: string) => boolean;
@@ -955,6 +992,8 @@ export interface AutoDubTickCtx {
 export interface AutoDubChoice {
   moveId: string;
   channelId: number | undefined;
+  /** The rule's role as an instrument part, for moves that aim at one note (onsetThrow). */
+  part?: ChannelRole;
   params: Record<string, number>;
   holdBars: number;
   /** True when the chosen rule was wet-tagged. Caller uses this to
@@ -973,6 +1012,9 @@ export interface AutoDubCandidate { moveId: string; weight: number }
  * Pure rule-engine step. Given context + an RNG, decides whether to fire a
  * move and which one. Tests drive this directly for determinism.
  */
+/** Moves that send ONE note of a channel (moves/onsetThrow): they can aim at a part on a shared lane. */
+const NOTE_AIMED_MOVES: ReadonlySet<string> = new Set(['echoThrow', 'dubStab', 'channelThrow', 'skankEchoThrow', 'skankFloatThrow']);
+
 export function chooseMove(ctx: AutoDubTickCtx, rng: () => number): AutoDubChoice | null {
   // Density tuning (2026-04-21 feedback — Auto Dub was chaotic + reverb-heavy):
   // - Budget: ceil(intensity * 2) → 0 at 0, 1 at 0<=intensity<=0.5, 2 at 1.0.
@@ -1074,16 +1116,39 @@ export function chooseMove(ctx: AutoDubTickCtx, rng: () => number): AutoDubChoic
     if (rule.channelRole) {
       if (hasRoles) {
         const want = rule.channelRole;
+        const parts = want !== 'any' ? ctx.parts : undefined;
+        const partChannels = parts && want !== 'any' ? parts.channels(want) : EMPTY_CHANNELS;
+        const partInSong = !!parts && want !== 'any' && parts.inSong(want);
+        // A throw sends one note, so it can take the part off a shared lane;
+        // a whole-channel move (mute, sweep) on a shared lane hits the lane's
+        // other parts too, so it takes a part channel only when the role is
+        // on no channel at all.
+        const aimed = NOTE_AIMED_MOVES.has(rule.moveId);
         const matches: number[] = [];
+        const viaPart: number[] = [];
         const nonEmpty: number[] = [];
         for (let i = 0; i < ctx.roles.length; i++) {
           const r = ctx.roles[i];
           if (r === 'empty') continue;
           nonEmpty.push(i);
-          if (want === 'any' || r === want) matches.push(i);
+          const byRole = want === 'any' || r === want;
+          const pinned = !!parts && parts.pinned(i);
+          const byPart = partChannels.includes(i) && (!pinned || byRole);
+          // A throw at a role channel where the part rests in this position
+          // would catch the lane's other instrument: drop it (the performer's
+          // own label still wins).
+          if (byRole && !(aimed && partInSong && !byPart && !pinned)) matches.push(i);
+          else if (byPart) viaPart.push(i);
         }
+        if (aimed) matches.push(...viaPart);
+        else if (matches.length === 0) matches.push(...viaPart);
         if (matches.length > 0) {
           matchingChannels = matches;
+        } else if (partInSong) {
+          // The song has the part; it rests in this position. Not the "song
+          // lacks the role" case below: there is nothing to dub this bar.
+          skip('partRests');
+          continue;
         } else if (nonEmpty.length > 0) {
           // Classifier returned roles but none match this rule's want
           // (e.g. rule wants 'percussion' but nobody was classified as
@@ -1123,8 +1188,14 @@ export function chooseMove(ctx: AutoDubTickCtx, rng: () => number): AutoDubChoic
     // `currentPattern` is null (no song loaded → Phase 1 behaviour).
     if (rule.channelRole && matchingChannels.length > 0 && ctx.currentPattern) {
       const LOOK_AHEAD_ROWS = 16;
+      // On a channel carrying the rule's part, the note has to be the PART's:
+      // the lane's other instrument playing next is not a reason to fire.
+      const want = rule.channelRole;
+      const partChannels = ctx.parts && want !== 'any' ? ctx.parts.channels(want) : EMPTY_CHANNELS;
       const liveCandidates = matchingChannels.filter(
-        ch => channelHasNoteInWindow(ctx.currentPattern, ctx.currentRow, ch, LOOK_AHEAD_ROWS),
+        ch => want !== 'any' && partChannels.includes(ch)
+          ? ctx.parts!.hasNote(want, ch)
+          : channelHasNoteInWindow(ctx.currentPattern, ctx.currentRow, ch, LOOK_AHEAD_ROWS),
       );
       if (liveCandidates.length === 0) { skip('lookAhead'); continue; }
       matchingChannels = liveCandidates;
@@ -1237,9 +1308,11 @@ export function chooseMove(ctx: AutoDubTickCtx, rng: () => number): AutoDubChoic
   const paramOverrides = ctx.persona.paramOverrides?.[picked.rule.moveId] ?? {};
   const params: Record<string, number> = { ...(picked.rule.params ?? {}), ...paramOverrides };
 
+  const role = picked.rule.channelRole;
   return {
     moveId: picked.rule.moveId,
     channelId,
+    ...(ctx.parts && role && role !== 'any' ? { part: role } : {}),
     params,
     holdBars: picked.rule.holdBars ?? 1,
     wet: picked.rule.wet === true,
@@ -1964,6 +2037,7 @@ function tickImpl(): void {
     moveLastFiredBar: _moveLastFiredBar,
     channelCount,
     roles,
+    parts: tickParts(bpm),
     transientChannels,
     currentPattern: bundle.pattern,
     currentRow: bundle.currentRow,
@@ -2015,6 +2089,7 @@ function tickImpl(): void {
   const gestureId = beginGesture({
     moveId: choice.moveId,
     channelId: choice.channelId,
+    part: choice.part,
     params: adaptedParams,
     holdMs: holdMsForGesture,
     ...(automation

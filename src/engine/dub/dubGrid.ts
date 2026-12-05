@@ -27,7 +27,7 @@ import type { DubBusSettings } from '@/types/dub';
 import * as Tone from 'tone';
 import { rowsPerBeat, DEFAULT_MUSICAL_CLOCK_SETTINGS } from '@/lib/dub/musicalClock';
 import { useInstrumentStore } from '@/stores/useInstrumentStore';
-import { songPartsOf, partChannelsAt, nextPartNote, type PartTarget, type SongParts } from '@/bridge/analysis/songParts';
+import { songPartsOf, partChannelsAt, nextPartNote, songHasPart, type PartTarget, type SongParts } from '@/bridge/analysis/songParts';
 import type { InstrumentConfig } from '@/types/instrument/defaults';
 
 /**
@@ -240,6 +240,14 @@ export function partChannelsNow(want: PartTarget): number[] {
     const live = liveParts();
     return live ? partChannelsAt(live.parts, want, live.position) : [];
   } catch { return []; }
+}
+
+/** Does the playing song have `want` at all (in any position)? */
+export function partInSong(want: PartTarget): boolean {
+  try {
+    const live = liveParts();
+    return live ? songHasPart(live.parts, want) : false;
+  } catch { return false; }
 }
 
 export interface PartOnset {

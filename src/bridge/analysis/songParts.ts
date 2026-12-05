@@ -138,6 +138,11 @@ export function songPartsOf(patterns: Pattern[], order: number[], instruments: M
   return buildSongParts(patterns, order, analyzeSong(patterns, order, instruments, ownerLabelsFor(instruments)));
 }
 
+/** Does the song have `want` anywhere? False sends a rule to its "song lacks the role" fallback; true with no channel here means the part rests. */
+export function songHasPart(song: SongParts, want: PartTarget): boolean {
+  return kindsFor(want).some(kind => (song.parts.get(kind)?.notes.length ?? 0) > 0);
+}
+
 /** Channels on which `want` plays in a song position, most notes first. Empty when the part rests there. */
 export function partChannelsAt(song: SongParts, want: PartTarget, position: number): number[] {
   const counts = new Map<number, number>();

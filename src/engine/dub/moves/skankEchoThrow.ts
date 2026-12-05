@@ -37,7 +37,7 @@
  */
 
 import type { DubMove } from './_types';
-import { onsetThrow } from './onsetThrow';
+import { onsetThrow, throwRests } from './onsetThrow';
 
 const beatMs = (bpm: number) => 60000 / Math.max(30, Math.min(300, bpm));
 
@@ -49,8 +49,12 @@ export function makeSkankThrow(id: string, division: number): DubMove {
     // tailBeats defaults to six repeats of the echo time (see execute).
     defaults: { captureBeats: 0.5, feedbackBoost: 0.12 },
 
-    execute({ bus, channelId, deckId, params, bpm }) {
+    execute({ bus, channelId, deckId, params, bpm, part = 'skank' }) {
       if (channelId === undefined) return null;
+      // Aimed at the chop, not the lane (see onsetThrow): a pad press with no
+      // part still means the skank. Nothing coming = no throw, and no borrowed
+      // echo rate re-pitching the repeats already in the air.
+      if (throwRests({ channelId, deckId, bpm, part })) return null;
 
       const beat = beatMs(bpm);
       const captureMs = beat * (params.captureBeats ?? 0.5);
@@ -76,7 +80,7 @@ export function makeSkankThrow(id: string, division: number): DubMove {
       const releaseRate = bus.beginRateOverride();
       bus.setEchoRate(Math.round(beat * division));
 
-      const throwHandle = onsetThrow({ bus, channelId, deckId, bpm }, {
+      const throwHandle = onsetThrow({ bus, channelId, deckId, bpm, part }, {
         attack: 0.005, holdMs: captureMs, feedbackBoost, feedbackMs: captureMs + tailMs,
       });
 

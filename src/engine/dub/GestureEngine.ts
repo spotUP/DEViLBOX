@@ -49,6 +49,8 @@ export type GestureQuantize = DubBusSettings['throwQuantize'];
 export interface GestureSpec {
   moveId: string;
   channelId?: number;
+  /** Instrument part the move is aimed at; passed to DubRouter.fire unchanged. */
+  part?: import('@/bridge/analysis/songParts').PartTarget;
   params?: Record<string, number>;
   /** How long to hold before releasing, in ms. 0 or less = one-shot. */
   holdMs: number;
@@ -171,6 +173,7 @@ function startNow(gesture: LiveGesture): void {
     {
       preQuantized: spec.quantizeStart !== undefined && spec.quantizeStart !== 'off',
       origin: spec.origin,
+      part: spec.part,
     },
   ) as MoveHandle | null;
 

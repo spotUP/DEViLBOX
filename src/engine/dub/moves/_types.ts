@@ -9,6 +9,7 @@
 
 import type { DubBus } from '../DubBus';
 import type { DeckId } from '../../dj/DeckEngine';
+import type { PartTarget } from '@/bridge/analysis/songParts';
 
 export interface DubMoveContext {
   bus: DubBus;
@@ -21,6 +22,13 @@ export interface DubMoveContext {
    * tracker-view global channel tap. Undefined for tracker-view moves.
    */
   deckId?: DeckId;
+  /**
+   * The instrument part the move is aimed at (Auto Dub passes its rule's
+   * role). A channel is a lane several parts share, so a throw with a part
+   * waits for that part's next note and lets go when the note's lane ends
+   * (onsetThrow). Undefined = the channel's next note, whatever plays it.
+   */
+  part?: PartTarget;
   /** Merged params — move defaults overridden by anything the caller passed. */
   params: Record<string, number>;
   /** Current transport BPM — used to convert beat-based params (throwBeats) to ms. */

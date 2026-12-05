@@ -18,7 +18,7 @@ export const dubStab: DubMove = {
   kind: 'trigger',
   defaults: { stabBeats: 0.25, feedbackBoost: 0.4 },
 
-  execute({ bus, channelId, deckId, params, bpm }) {
+  execute({ bus, channelId, deckId, params, bpm, part }) {
     if (channelId === undefined) return null;
 
     const stabBeats = params.stabBeats ?? this.defaults.stabBeats;
@@ -26,7 +26,7 @@ export const dubStab: DubMove = {
     const holdMs = beatsToMs(bpm, stabBeats);
 
     // Opens on the channel's next note, not at fire time (see onsetThrow).
-    return onsetThrow({ bus, channelId, deckId, bpm }, {
+    return onsetThrow({ bus, channelId, deckId, bpm, part }, {
       attack: 0.002, holdMs, feedbackBoost, feedbackMs: holdMs + 300,
     });
   },

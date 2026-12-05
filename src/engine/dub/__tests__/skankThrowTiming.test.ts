@@ -24,7 +24,8 @@
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 const onset = vi.hoisted(() => ({ ms: null as number | null }));
-vi.mock('../dubGrid', () => ({ msToNextChannelOnset: () => onset.ms }));
+// No song in this rig: the part reading finds nothing and the throw aims at the channel.
+vi.mock('../dubGrid', () => ({ msToNextChannelOnset: () => onset.ms, nextPartOnset: () => null, partChannelsNow: () => [] }));
 
 import { skankEchoThrow } from '../moves/skankEchoThrow';
 import { skankFloatThrow } from '../moves/skankFloatThrow';
