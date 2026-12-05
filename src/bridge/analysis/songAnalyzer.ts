@@ -218,7 +218,10 @@ function playedRowsOf(patterns: Pattern[], walked: { pattern: number }[]): RowSp
  * 2; a tempo above 125 makes the rows shorter by the same factor. The grid is
  * the power of two at or under the clock's figure for the mean row time of the
  * rows the pattern plays: a swing pair (F03/F06 on alternate rows) and speed 5
- * stay on 4.
+ * stay on 4. A pattern that holds each speed for a bar or more (fewer than one
+ * change in 8 rows) reads the median row time instead: a slow-down written over
+ * its last rows (bookworm position 53: F03, then F04/F05/F0C at the end) must not
+ * drag the grid of the rows before it, while a swing changes speed every row.
  * The start speed and tempo are the song's own (`songTiming` on pattern 0,
  * stamped by applySong for every format; MOD/XM import metadata otherwise),
  * and Fxx is followed in order: under 32 a speed, from 32 a tempo.
@@ -230,7 +233,7 @@ function rowsPerBeatOf(patterns: Pattern[], walked: { pattern: number }[], spans
   return walked.map(({ pattern }, position) => {
     const channels = patterns[pattern].channels ?? [];
     const { start, end } = spans[position];
-    let ticksAt125 = 0;
+    const rowTicks: number[] = [];
     for (let row = start; row < end; row++) {
       for (const c of channels) {
         const cell = c.rows?.[row];
@@ -240,9 +243,13 @@ function rowsPerBeatOf(patterns: Pattern[], walked: { pattern: number }[], spans
           if (param < 32) speed = param; else bpm = param;
         }
       }
-      ticksAt125 += speed * 125 / bpm;
+      rowTicks.push(speed * 125 / bpm);
     }
-    const clock = rowsPerBeat(end > start ? ticksAt125 / (end - start) : speed * 125 / bpm);
+    const changes = rowTicks.filter((t, i) => i > 0 && t !== rowTicks[i - 1]).length;
+    const rowTime = rowTicks.length === 0 ? speed * 125 / bpm
+      : changes * 8 < rowTicks.length ? median(rowTicks)
+        : rowTicks.reduce((a, b) => a + b, 0) / rowTicks.length;
+    const clock = rowsPerBeat(rowTime);
     // Composers write 4 rows to the beat at any slow speed (measured: lickaget F0A/F07 and
     // world class dub F0C/F07 read wrong on a 2-row beat), so the grid only ever gets finer.
     return Math.min(16, Math.max(4, 2 ** Math.floor(Math.log2(clock))));

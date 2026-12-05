@@ -127,3 +127,22 @@ describe('songAnalyzer: names', () => {
     expect(namesInformative([inst(1, 'Sample 1'), inst(2, 'Sample 2'), inst(3, 'Sample 3')], used)).toBe(false);
   });
 });
+
+describe('songAnalyzer: beat grid', () => {
+  /** One pattern: channel 0 carries the speed per row (Fxx), channel 1 a note every 4 rows. */
+  const timed = (speedAt: (row: number) => number | null) => pattern('p', [
+    Array.from({ length: 16 }, (_, r): [number, number, number, number] | null => { const s = speedAt(r); return s ? [0, 0, 15, s] : null; }),
+    hits(1, 37, 4),
+  ]);
+  const grid = (p: Pattern) => analyzeSong([p], [0], new Map([[1, inst(1)]])).onsets[0].rowsPerBeat;
+
+  it('a slow-down over the last rows keeps the grid of the speed held before it', () => {
+    // F03 for 12 rows, F06 for the last 4: the mean (3.75 ticks) would read 4 rows a beat.
+    expect(grid(timed((r) => (r === 0 ? 3 : r === 12 ? 6 : null)))).toBe(8);
+  });
+
+  it('a swing that changes speed every row reads the mean row time', () => {
+    // F06/F02/F04/F02 (dirty walk): mean 3.5 ticks -> 4 rows a beat; the median (3) would read 8.
+    expect(grid(timed((r) => [6, 2, 4, 2][r % 4]))).toBe(4);
+  });
+});
