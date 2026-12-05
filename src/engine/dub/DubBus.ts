@@ -129,6 +129,9 @@ import { useDJStore } from '@/stores/useDJStore';
 import { ChannelTapBaselines } from '@/lib/dub/channelTapBaseline';
 import { makeSoftClipCurve } from '@/lib/dub/softClipCurve';
 import { AuditionHold } from '@/lib/dub/auditionHold';
+import { pickSirenVoice, type SirenTaste } from './sirenVoice';
+import { DUB_SIREN_PRESETS } from '@/constants/synthPresets/dubSiren';
+import type { DubSirenConfig } from '@/types/instrument';
 import { clampExtFeedback } from '@/lib/dub/extFeedbackCeiling';
 import { compressorMakeupTrim } from '@/lib/dub/compressorMakeup';
 import { makeTapeSatCurve } from '@/lib/dub/tapeSatCurve';
@@ -402,6 +405,25 @@ if (typeof window !== 'undefined' && (import.meta as { env?: { DEV?: boolean } }
  * the peak the siren should HAVE, so the level gain divides by this.
  */
 const SIREN_SYNTH_PEAK = 0.41;
+
+/**
+ * The siren's echo loop (echo out -> feedback -> bus input) sits on top of the
+ * echo's own regen, so the loop's gain per repeat is about echoIntensity plus
+ * the siren feedback. At the defaults (0.62 + 0.85) it was 1.47: held, the loop
+ * ran away to the bus ceiling and the siren came out 7.9 dB over its
+ * programme-referenced target (sirenLevelAndTail.test.ts, 2026-12-05). The
+ * setting now scales the headroom left under SIREN_LOOP_CEILING, so the knob
+ * stays live and the held loop always converges.
+ */
+const SIREN_LOOP_CEILING = 0.92;
+/** Echo repeats the siren loop takes to close after release, so the echo rings out. */
+const SIREN_TAIL_REPEATS = 6;
+
+/** Loop feedback gain for a `sirenFeedback` amount (0..0.95) over an echo regen of `echoIntensity`. */
+export function sirenLoopFeedback(amount: number, echoIntensity: number): number {
+  const headroom = Math.max(0, SIREN_LOOP_CEILING - echoIntensity);
+  return (Math.max(0, Math.min(0.95, amount)) / 0.95) * headroom;
+}
 
 /**
  * Ceiling of the Sub Bass Bed's mix ratio: at most the dry low band again
@@ -3469,26 +3491,28 @@ export class DubBus {
     // `actionReleasers` above.
   }
 
-  startSiren(): () => void {
+  /**
+   * Hold the siren. With a `taste` (Auto Dub's persona) each fire draws its own
+   * voice: a preset, bent in pitch, LFO rate and depth, swept over the hold.
+   * Without one the siren plays the voice the player set up.
+   */
+  startSiren(taste?: SirenTaste): () => void {
     if (!this.enabled) return () => {};
     // SID mode: use real SID chip siren
     if (this._sidMode && this._sidSynths?.isReady) {
-      return this._sidSynths.startSiren();
+      const sid = this._sidSynths;
+      if (!taste) return sid.startSiren();
+      const v = pickSirenVoice(taste, true);
+      const p = (sid.constructor as typeof import('./SIDDubSynths').SIDDubSynths).sirenPresets.find((x) => x.id === v.presetId);
+      if (!p) return sid.startSiren();
+      // The persona's preset for this fire only: the player's choice stays active.
+      const prior = sid.sirenPresetId;
+      sid.setSirenPreset(p.id);
+      const stop = sid.startSiren(Math.round(p.baseNote + v.pitchSemis), Math.max(1, Math.round(p.range * v.depthMul)), p.rateHz * v.rateMul);
+      sid.setSirenPreset(prior);
+      return stop;
     }
 
-    // Map named presets to MIDI notes. Each voice has a distinct character:
-    //   rasta   — classic Jamaican rasta-box: low C (MIDI 36), resonant sweep
-    //   pirate  — high FM sweep: C6 (MIDI 84), fast modulation
-    //   foghorn — deep resonant drone: C1 (MIDI 24), very slow sweep
-    //   alarm   — two-tone (unused synth variation): D#4 (MIDI 63)
-    const SIREN_NOTES: Record<string, number> = {
-      rasta:   36,   // C2 — deep Jamaican box
-      pirate:  84,   // C6 — high pirate radio sweep
-      foghorn: 24,   // C1 — deep resonant foghorn drone
-      alarm:   63,   // D#4 — two-tone alert character
-    };
-    const preset = this.settings.sirenPreset ?? 'rasta';
-    const midiNote = SIREN_NOTES[preset] ?? 36;
 
     let released = false;
     let release: (() => void) | null = null;
@@ -3525,8 +3549,11 @@ export class DubBus {
         const peak = generatedPeak('siren') / SIREN_SYNTH_PEAK;
         this._sirenLevelGain.gain.setTargetAtTime(peak, this.context.currentTime, 0.01);
       }
-      try { synth.triggerAttack(undefined, midiNote, 1.0); } catch { /* ok */ }
-      release = () => { try { synth.triggerRelease(); } catch { /* ok */ } };
+      const stopSweep = this._applySirenVoice(synth, taste);
+      // No note: the voice sets the pitch. (A MIDI note used to land in the
+      // time slot here, so the gate opened at t = note seconds.)
+      try { synth.triggerAttack(); } catch { /* ok */ }
+      release = () => { stopSweep(); try { synth.triggerRelease(); } catch { /* ok */ } };
       if (released) release();
     });
     // The siren drives the echo loop to the `sirenFeedback` setting while held
@@ -3540,6 +3567,46 @@ export class DubBus {
     };
   }
 
+  /**
+   * Put the siren synth on a voice and sweep it over the hold, through
+   * DubSirenSynth.set() - the path the MIDI joystick drives. Returns the sweep's stop.
+   */
+  private _applySirenVoice(synth: import('./DubSirenSynth').DubSirenSynth, taste: SirenTaste | undefined): () => void {
+    const v = taste ? pickSirenVoice(taste, false) : null;
+    const cfg = v ? (DUB_SIREN_PRESETS.find((p) => p.id === v.presetId)?.config as Partial<DubSirenConfig> | undefined) : undefined;
+    if (!v || !cfg) {
+      // The player's own voice (the synth's defaults).
+      synth.setOscType('square'); synth.setLFOType('triangle');
+      synth.setFrequency(440); synth.setLFORate(1.2); synth.setLFODepth(250); synth.setFilterFreq(3000);
+      return () => {};
+    }
+    synth.setOscType(cfg.oscillator?.type ?? 'square');
+    synth.setLFOType(cfg.lfo?.type ?? 'triangle');
+    const clamp01 = (x: number): number => Math.max(0, Math.min(1, x));
+    const f0 = (cfg.oscillator?.frequency ?? 440) * 2 ** (v.pitchSemis / 12);
+    const r0 = (cfg.lfo?.rate ?? 1.2) * v.rateMul;
+    const d = (cfg.lfo?.depth ?? 250) * v.depthMul;
+    const cutoff = cfg.filter?.type === 'lowpass' ? cfg.filter.frequency : 3000;
+    const f1 = f0 * 2 ** (v.sweepSemis / 12);
+    const r1 = r0 * v.sweepRateMul;
+    // The joystick's param path: same 0..1 axes, same mapping.
+    const put = (f: number, r: number): void => {
+      synth.set('frequency', clamp01((f - 100) / 900));
+      synth.set('lfoRate', clamp01((r - 0.1) / 19.9));
+    };
+    put(f0, r0);
+    synth.set('lfoDepth', clamp01(d / 500));
+    synth.set('cutoff', clamp01(Math.log(cutoff / 200) / Math.log(50)));
+    const SWEEP_SEC = 2, STEP_MS = 50;
+    const t0 = Date.now();
+    const id = setInterval(() => {
+      const k = Math.min(1, (Date.now() - t0) / (SWEEP_SEC * 1000));
+      put(f0 * (f1 / f0) ** k, r0 * (r1 / r0) ** k);
+      if (k >= 1) clearInterval(id);
+    }, STEP_MS);
+    return () => clearInterval(id);
+  }
+
   setSirenFeedback(amount: number, rampSec = 0.08): () => void {
     if (!this.enabled) {
       console.warn('[DubBus] setSirenFeedback ignored — bus disabled');
@@ -3551,7 +3618,7 @@ export class DubBus {
     // feedback up past the 0.95 cap via multiple overlapping ramps. The
     // clamp preserves the "escalating scream" character by letting decay
     // through naturally, but caps the re-ignite level.
-    const target = Math.max(0, Math.min(0.95, amount));
+    const target = sirenLoopFeedback(amount, this._echoIntensityTarget());
     const now = this.context.currentTime;
     const g = this.feedback.gain;
     const prior = g.value;
@@ -3567,11 +3634,13 @@ export class DubBus {
     const key = 'siren';
     return this._scheduleExclusiveRelease(key, () => {
       const release = this.context.currentTime;
-      console.log(`[DubBus] setSirenFeedback ◀ releasing (ramp 0→0 over 0.2s) priorGain=${g.value.toFixed(3)}`);
+      // Close the loop over several echo repeats, not 0.2 s: the echo rings out.
+      const tailSec = SIREN_TAIL_REPEATS * Math.max(0.05, this.settings.echoRateMs / 1000);
+      console.log(`[DubBus] setSirenFeedback ◀ releasing over ${tailSec.toFixed(2)}s priorGain=${g.value.toFixed(3)}`);
       try {
         g.cancelScheduledValues(release);
         g.setValueAtTime(g.value, release);
-        g.linearRampToValueAtTime(0, release + 0.2);
+        g.linearRampToValueAtTime(0, release + tailSec);
       } catch (err) { console.warn('[DubBus] setSirenFeedback release failed:', err); }
     });
   }

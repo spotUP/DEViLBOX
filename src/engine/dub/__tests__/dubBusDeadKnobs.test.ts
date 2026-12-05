@@ -7,6 +7,7 @@
  */
 import { describe, it, expect, vi, beforeAll, afterAll, beforeEach } from 'vitest';
 import { loadDubBus, makeDubBusRig, releaseDubBusRigClock } from '@/test/audio/dubBusRig';
+import { DEFAULT_DUB_BUS } from '@/types/dub';
 import { realDelay } from '@/test/audio/realWebAudio';
 
 const addSidechainTap = vi.fn(async (_ch: number, _node: AudioNode) => true);
@@ -58,14 +59,18 @@ describe('sirenFeedback sets the echo loop gain while the siren is held', () => 
     return { held, end: loop.value };
   }
 
-  it('the loop opens to the setting on attack and closes on release', async () => {
+  it('the loop opens to the setting on attack and decays after release', async () => {
+    const { sirenLoopFeedback } = await import('@/engine/dub/DubBus');
     const r = await loopGainAfter(0.6, 0.5);
-    expect(r.held).toBeCloseTo(0.6, 2);
-    expect(r.end).toBe(0);
+    expect(r.held).toBeCloseTo(sirenLoopFeedback(0.6, DEFAULT_DUB_BUS.echoIntensity), 2);
+    // Closing over several echo repeats: half a second after release it is lower, not yet shut.
+    expect(r.end).toBeLessThan(r.held);
   });
 
   it('a different setting lands the loop at a different gain', async () => {
+    const { sirenLoopFeedback } = await import('@/engine/dub/DubBus');
     const r = await loopGainAfter(0.9);
-    expect(r.held).toBeCloseTo(0.9, 2);
+    expect(r.held).toBeCloseTo(sirenLoopFeedback(0.9, DEFAULT_DUB_BUS.echoIntensity), 2);
+    expect(r.held).toBeGreaterThan(sirenLoopFeedback(0.6, DEFAULT_DUB_BUS.echoIntensity));
   });
 });

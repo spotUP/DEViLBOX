@@ -9,14 +9,22 @@
  */
 
 import type { DubMove } from './_types';
+import { useDubStore } from '@/stores/useDubStore';
+import { getPersona } from '../AutoDubPersonas';
+import { DEFAULT_SIREN_TASTE } from '../sirenVoice';
 
 export const dubSiren: DubMove = {
   id: 'dubSiren',
   kind: 'hold',
   defaults: {},
 
-  execute({ bus }) {
-    const release = bus.startSiren();
+  execute({ bus, origin }) {
+    // Auto Dub plays the persona's siren, a new voice each fire; a player's own
+    // fire keeps the siren they set up.
+    const taste = origin === 'ai'
+      ? getPersona(useDubStore.getState().autoDubPersona).siren ?? DEFAULT_SIREN_TASTE
+      : undefined;
+    const release = bus.startSiren(taste);
     return { dispose: release };
   },
 };

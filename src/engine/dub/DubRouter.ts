@@ -342,7 +342,7 @@ function executeNow(
     _liveEcho.noteLive(echoKey, nowMs);
   }
 
-  const ctx: DubMoveContext = { bus: _bus, channelId, deckId: opts?.deckId, part: opts?.part, params: merged, bpm, source };
+  const ctx: DubMoveContext = { bus: _bus, channelId, deckId: opts?.deckId, part: opts?.part, params: merged, bpm, source, origin: opts?.origin };
 
   // Say WHERE every fire came from, once, at the single point they all pass
   // through.

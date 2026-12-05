@@ -20,6 +20,7 @@ import { vi } from 'vitest';
 import { installRealWebAudio, resolveWorkletsFromPublic, servePublicToFetch, audioLoadsSettled, realDelay } from './realWebAudio';
 import type { DubBus as DubBusClass } from '@/engine/dub/DubBus';
 import { _setSoundingForTest } from '@/engine/audio/signalPresence';
+import { setDevilboxAudioContext } from '@/utils/audio-context';
 
 export const RIG_SAMPLE_RATE = 48000;
 
@@ -171,6 +172,8 @@ export async function makeDubBusRig(seconds: number): Promise<DubBusRig> {
   _setSoundingForTest(false);
   const ctx = new OfflineAudioContext(2, Math.round(seconds * RIG_SAMPLE_RATE), RIG_SAMPLE_RATE);
   Tone.setContext(ctx);
+  // Engines that build on the app's context (the dub siren synth) build on the rig's.
+  setDevilboxAudioContext(ctx as unknown as AudioContext);
   const master = ctx.createGain();
   master.connect(ctx.destination);
   const bus = new DubBus(ctx as unknown as AudioContext, master);

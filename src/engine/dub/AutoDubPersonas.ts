@@ -18,6 +18,7 @@
 import type { AutoDubPersonaId } from '@/stores/useDubStore';
 import type { DubBusSettings } from '@/types/dub';
 import type { PhraseArcShape } from './AutoDub';
+import type { SirenTaste } from './sirenVoice';
 
 export interface AutoDubPersona {
   id: AutoDubPersonaId;
@@ -42,6 +43,8 @@ export interface AutoDubPersona {
    *  on click of the audition button so the user can hear the character
    *  without enabling Auto Dub. */
   signatureMove: string;
+  /** Siren presets this persona reaches for and how far it bends them per fire. Unset: every preset, moderate scatter. */
+  siren?: SirenTaste;
   /**
    * Note-density bias. Range -1..+1, default 0 (neutral).
    *   > 0 → persona fires MORE during dense passages (Scientist's builds
@@ -128,6 +131,7 @@ export const AUTO_DUB_PERSONAS: Record<AutoDubPersonaId, AutoDubPersona> = {
     },
     variance: 0.0,
     signatureMove: 'hpfRise',
+    siren: { synth: ['dub-siren-alert', 'dub-siren-police', 'dub-siren-ambulance', 'dub-siren-dubplate'], sid: ['classic', 'deep-pulse', 'fast-warble'], pitchSemis: 2, rateSpread: 0.25, depthSpread: 0.2, sweepSemis: 3, sweepRateOctaves: 0.4 },
     improvConfig: { driver: 'beat-sync', liveBands: [0, 3], depth: 4, rate: 1.0 },
     riddimConfig: { enabled: true, freqBars: 16, holdBars: 4 },
   },
@@ -175,6 +179,7 @@ export const AUTO_DUB_PERSONAS: Record<AutoDubPersonaId, AutoDubPersona> = {
     },
     variance: 0.05,
     signatureMove: 'echoBuildUp',
+    siren: { synth: ['dub-siren-space', 'dub-siren-cosmic', 'dub-siren-laser', 'dub-siren-submarine'], sid: ['mellow-tri', 'slow-tri', 'screamer'], pitchSemis: 7, rateSpread: 0.8, depthSpread: 0.5, sweepSemis: 12, sweepRateOctaves: 1.5 },
     densityBias: 0.5,
     improvConfig: { driver: 'spectral', liveBands: [2, 3], depth: 6, rate: 0.7 },
     riddimConfig: { enabled: true, freqBars: 24, holdBars: 4 },
@@ -224,6 +229,7 @@ export const AUTO_DUB_PERSONAS: Record<AutoDubPersonaId, AutoDubPersona> = {
     },
     variance: 0.35,
     signatureMove: 'springKick',
+    siren: { synth: ['dub-siren-foghorn', 'dub-siren-submarine', 'dub-siren-dubplate', 'dub-siren-space', 'dub-siren-cosmic'], sid: ['deep-pulse', 'slow-tri', 'stutter', 'saw-buzz'], pitchSemis: 9, rateSpread: 1, depthSpread: 0.7, sweepSemis: 14, sweepRateOctaves: 2 },
     improvConfig: { driver: 'beat-sync', liveBands: [0], depth: 3, rate: 0.8 },
     riddimConfig: { enabled: true, freqBars: 12, holdBars: 4 },
   },
@@ -269,6 +275,7 @@ export const AUTO_DUB_PERSONAS: Record<AutoDubPersonaId, AutoDubPersona> = {
     },
     variance: 0.05,
     signatureMove: 'ghostReverb',
+    siren: { synth: ['dub-siren-laser', 'dub-siren-cosmic', 'dub-siren-alert', 'dub-siren-ambulance', 'dub-siren-space'], sid: ['screamer', 'fast-warble', 'stutter', 'mellow-tri'], pitchSemis: 6, rateSpread: 0.9, depthSpread: 0.6, sweepSemis: 10, sweepRateOctaves: 1.5 },
     densityBias: 0.3,
     // Energy-reactive moves the bands by the change in loudness, so it is
     // level modulation: the 8 kHz band is left out (a transient must never
@@ -323,6 +330,7 @@ export const AUTO_DUB_PERSONAS: Record<AutoDubPersonaId, AutoDubPersona> = {
     },
     variance: 0.0,
     signatureMove: 'tapeStop',
+    siren: { synth: ['dub-siren-police', 'dub-siren-alert', 'dub-siren-dubplate', 'dub-siren-ambulance'], sid: ['classic', 'saw-buzz', 'fast-warble'], pitchSemis: 4, rateSpread: 0.5, depthSpread: 0.3, sweepSemis: 5, sweepRateOctaves: 0.8 },
     densityBias: -0.6,
     improvConfig: { driver: 'spectral', liveBands: [1, 2], depth: 5, rate: 0.5 },
     riddimConfig: { enabled: true, freqBars: 16, holdBars: 4 },

@@ -7,6 +7,7 @@
  * playback — single code path per move, no drift between surfaces.
  */
 
+import type { DubFireOrigin } from '../DubRouter';
 import type { DubBus } from '../DubBus';
 import type { DeckId } from '../../dj/DeckEngine';
 import type { PartTarget } from '@/bridge/analysis/songParts';
@@ -31,6 +32,8 @@ export interface DubMoveContext {
   part?: PartTarget;
   /** Merged params — move defaults overridden by anything the caller passed. */
   params: Record<string, number>;
+  /** Who fired the move ('ai' = Auto Dub). Unset for callers outside DubRouter. */
+  origin?: DubFireOrigin;
   /** Current transport BPM — used to convert beat-based params (throwBeats) to ms. */
   bpm: number;
   /** 'live' = user performing; 'lane' = DubLanePlayer firing a recorded event. */
