@@ -147,9 +147,32 @@ function isInStereo2Type(synthType: SynthType): boolean {
   return synthType === 'InStereo2Synth' || synthType === 'InStereo1Synth';
 }
 
-/** Get the editor mode for an instrument */
-function getEditorMode(instrument: Pick<InstrumentConfig, 'synthType' | 'xrns'>): EditorMode {
+/**
+ * Format editors for instruments whose synthType the import route flattened to a
+ * playback wrapper ('Sampler' on a dedicated engine, 'UADEEditableSynth' on UADE)
+ * while the parsed per-format config stayed on the instrument (Ron Klaren,
+ * JamCracker PCM, Fred PCM, Delta Music 2 PCM). The config decides, not the wrapper.
+ */
+function flattenedFormatEditorMode(
+  instrument: Pick<InstrumentConfig, 'ronKlaren' | 'jamCracker' | 'fred' | 'deltaMusic2'>,
+): EditorMode | null {
+  if (instrument.ronKlaren) return 'ronklaren';
+  if (instrument.jamCracker) return 'jamcracker';
+  if (instrument.fred) return 'fred';
+  if (instrument.deltaMusic2) return 'deltamusic2';
+  return null;
+}
+
+/** Get the editor mode for an instrument (exported for the dispatch test) */
+// eslint-disable-next-line react-refresh/only-export-components
+export function getEditorMode(
+  instrument: Pick<InstrumentConfig, 'synthType' | 'xrns' | 'ronKlaren' | 'jamCracker' | 'fred' | 'deltaMusic2'>,
+): EditorMode {
   const { synthType } = instrument;
+  if (synthType === 'Sampler' || synthType === 'UADEEditableSynth') {
+    const formatMode = flattenedFormatEditorMode(instrument);
+    if (formatMode) return formatMode;
+  }
   if (synthType === 'TB303' || synthType === 'Buzz3o3') return 'tb303';
   if (isFurnaceType(synthType)) return 'furnace';
   if (isBuzzmachineType(synthType)) return 'buzzmachine';
