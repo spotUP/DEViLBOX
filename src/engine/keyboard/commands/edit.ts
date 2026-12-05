@@ -32,27 +32,36 @@ export function clearFieldAtCursor(): void {
 }
 
 /** Clear note, instrument, volume and every effect column of the cursor channel on this row (Shift+Backspace). */
+/** Move the cursor down by the edit step (wraps at pattern end). No-op when the edit step is 0. */
+export function advanceByEditStep(): void {
+  const editStep = useEditorStore.getState().editStep;
+  if (editStep <= 0) return;
+  const ts = useTrackerStore.getState();
+  const pattern = ts.patterns[ts.currentPatternIndex];
+  if (!pattern) return;
+  const { cursor } = useCursorStore.getState();
+  useCursorStore.getState().moveCursorToRow((cursor.rowIndex + editStep) % pattern.length);
+}
+
+/** Shift+Backspace: clear note + all commands of the cell, then move on by the edit step. */
 export function clearCellAtCursor(): boolean {
   const { cursor } = useCursorStore.getState();
   useTrackerStore.getState().clearCell(cursor.channelIndex, cursor.rowIndex);
+  advanceByEditStep();
+  return true;
+}
+
+/** Backspace: clear the field under the cursor, then move on by the edit step in every scheme. */
+export function backspaceField(): boolean {
+  clearFieldAtCursor();
+  advanceByEditStep();
   return true;
 }
 
 /** Delete / Backspace: clear the field under the cursor, then advance if the scheme says so. */
 export function deleteNote(): boolean {
-  const { cursor } = useCursorStore.getState();
-  const behavior = useEditorStore.getState().activeBehavior;
   clearFieldAtCursor();
-
-  // Advance cursor if behavior says so
-  if (behavior.advanceOnDelete) {
-    const editStep = useEditorStore.getState().editStep;
-    if (editStep > 0) {
-      const ts = useTrackerStore.getState();
-      const pattern = ts.patterns[ts.currentPatternIndex];
-      useCursorStore.getState().moveCursorToRow((cursor.rowIndex + editStep) % pattern.length);
-    }
-  }
+  if (useEditorStore.getState().activeBehavior.advanceOnDelete) advanceByEditStep();
   return true;
 }
 

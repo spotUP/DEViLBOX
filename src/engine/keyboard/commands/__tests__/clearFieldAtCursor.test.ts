@@ -5,13 +5,14 @@ import type { CursorPosition } from '@typedefs/tracker';
 
 const setCell = vi.fn();
 const clearCell = vi.fn();
+const moveCursorToRow = vi.fn();
 let cursor: Partial<CursorPosition> = {};
 
 vi.mock('@stores/useTrackerStore', () => ({
   useTrackerStore: { getState: () => ({ setCell, clearCell, patterns: [{ length: 64 }], currentPatternIndex: 0 }) },
 }));
 vi.mock('@/stores/useCursorStore', () => ({
-  useCursorStore: { getState: () => ({ cursor, moveCursorToRow: vi.fn() }) },
+  useCursorStore: { getState: () => ({ cursor, moveCursorToRow }) },
 }));
 vi.mock('@stores/useEditorStore', () => ({
   useEditorStore: { getState: () => ({ activeBehavior: { advanceOnDelete: false }, editStep: 1 }) },
@@ -22,7 +23,7 @@ vi.mock('@/lib/tracker/columnPatchAt', () => ({
   columnPatchAt: (_c: number, _r: number, _n: number, values: Record<string, number>) => values,
 }));
 
-import { clearFieldAtCursor, clearCellAtCursor } from '../edit';
+import { clearFieldAtCursor, clearCellAtCursor, backspaceField } from '../edit';
 
 const at = (columnType: CursorPosition['columnType']): void => {
   cursor = { channelIndex: 2, rowIndex: 5, columnType, noteColumnIndex: 0 };
@@ -59,6 +60,15 @@ describe('clearFieldAtCursor (Delete / Backspace)', () => {
     clearCellAtCursor();
     expect(clearCell).toHaveBeenCalledWith(2, 5);
   });
+
+  it('Backspace and Shift+Backspace move down by the edit step', () => {
+    at('note');
+    moveCursorToRow.mockClear();
+    backspaceField();
+    expect(moveCursorToRow).toHaveBeenLastCalledWith(6);
+    clearCellAtCursor();
+    expect(moveCursorToRow).toHaveBeenCalledTimes(2);
+  });
 });
 
 describe('keyboard schemes bind Backspace / Delete / Shift+Backspace the same way', () => {
@@ -69,7 +79,7 @@ describe('keyboard schemes bind Backspace / Delete / Shift+Backspace the same wa
       const bound = (key: string): string[] =>
         [...text.matchAll(new RegExp(`"${key.replace('+', '\\+')}": "([^"]+)"`, 'g'))].map((m) => m[1]);
       expect(bound('Backspace')).not.toHaveLength(0);
-      expect(new Set(bound('Backspace'))).toEqual(new Set(['delete_note']));
+      expect(new Set(bound('Backspace'))).toEqual(new Set(['backspace_field']));
       expect(new Set(bound('Delete'))).toEqual(new Set(['delete_note']));
       expect(new Set(bound('Shift+Backspace'))).toEqual(new Set(['clear_cell']));
     });

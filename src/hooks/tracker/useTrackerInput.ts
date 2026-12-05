@@ -23,7 +23,7 @@ import { amplifySelectionHelper } from '@stores/tracker/patternEditActions';
 import { resolveFt2BlockKey } from '@lib/tracker/blockKeymap';
 import { isKeyHandled } from '@lib/tracker/keyHandledSentinel';
 import { formatModeOwnsEditKey, windowHandlerWritesCells } from '@lib/tracker/formatModeKeyOwnership';
-import { clearFieldAtCursor, clearCellAtCursor } from '@engine/keyboard/commands/edit';
+import { clearFieldAtCursor, clearCellAtCursor, backspaceField } from '@engine/keyboard/commands/edit';
 
 /** PT default jump rows for F6-F10 (0=0%, 1=25%, 2=50%, 3=75%, 4=last row) */
 function ptDefaultJumpRow(posIndex: number, patternLength: number): number {
@@ -463,14 +463,8 @@ export const useTrackerInput = () => {
       // Backspace: column-aware clear like Delete; Shift+Backspace clears the whole cell (requires edit mode)
       if (key === 'Backspace' && recordMode) {
         e.preventDefault();
-        if (e.shiftKey) {
-          clearCellAtCursor();
-        } else {
-          clearFieldAtCursor();
-          if (e.metaKey && editStep > 0 && !isPlaying) {
-            moveCursorToRow((cursorRef.current.rowIndex + editStep) % pattern.length);
-          }
-        }
+        if (e.shiftKey) clearCellAtCursor();
+        else backspaceField();
         return;
       }
 

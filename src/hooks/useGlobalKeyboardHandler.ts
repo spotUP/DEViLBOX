@@ -35,7 +35,7 @@ import {
   cursorRowStart, cursorRowEnd, markBlock
 } from '@engine/keyboard/commands/cursor';
 import {
-  deleteNote, deleteAndPull, insertRow, toggleEditMode, clearFieldAtCursor, clearCellAtCursor,
+  deleteNote, deleteAndPull, insertRow, toggleEditMode, clearFieldAtCursor, clearCellAtCursor, backspaceField,
   clearPattern, clearChannel, toggleInsertMode, advanceToNextRow,
   toggleMaskAtCursor, storeEffectMacro, recallEffectMacro,
   setOctave0, setOctave1, setOctave2, setOctave3, setOctave4, setOctave5, setOctave6, setOctave7,
@@ -250,6 +250,7 @@ function initializeRegistry() {
     
     // === EDITING ===
     { name: 'delete_note', contexts: ['pattern'], handler: deleteNote, description: 'Clear field at cursor' },
+    { name: 'backspace_field', contexts: ['pattern'], handler: backspaceField, description: 'Clear field at cursor and move down by edit step' },
     { name: 'clear_cell', contexts: ['pattern'], handler: clearCellAtCursor, description: 'Clear note and all commands on this row of the channel' },
     { name: 'delete_and_pull', contexts: ['pattern'], handler: deleteAndPull, description: 'Delete and pull up rows' },
     { name: 'delete_and_pull_up', contexts: ['pattern'], handler: deleteAndPull, description: 'Delete and pull up rows' },
@@ -1994,7 +1995,7 @@ export function useGlobalKeyboardHandler(options: UseGlobalKeyboardHandlerOption
           'play_song', 'play_song_from_order', 'play_song_alt', 'play_from_start',
           'play_pattern', 'play_from_cursor', 'play_row', 'play_line', 'play_block',
           'play_stop_toggle', 'stop', 'stop_and_reset', 'pause',
-          'delete_note', 'clear_cell', 'clear_field', 'delete_and_pull', 'delete_and_pull_up', 'delete_line',
+          'delete_note', 'backspace_field', 'clear_cell', 'clear_field', 'delete_and_pull', 'delete_and_pull_up', 'delete_line',
           'insert_row', 'insert_line', 'clear_pattern', 'clear_channel',
           'cut_row', 'cut_note', 'clear_note', 'clear_row', 'delete_row_pull_up',
           'toggle_edit_mode', 'toggle_record', 'recording',
