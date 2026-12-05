@@ -11,7 +11,7 @@ import { useTransportStore } from '../stores/useTransportStore';
 import type { InstrumentConfig, SampleConfig } from '../types/instrument';
 import type { BeatSlice, BeatSliceConfig, SliceHitClass } from '../types/beatSlicer';
 import { DEFAULT_BEAT_SLICE_CONFIG } from '../types/beatSlicer';
-import { BeatSliceAnalyzer, sliceCap, removeSlice, extractSliceAudio, analyzeBreak, carryHitClasses, setSliceHitClass } from '../lib/audio/BeatSliceAnalyzer';
+import { BeatSliceAnalyzer, removeSlice, extractSliceAudio, analyzeBreak, detectSlices, setSliceHitClass } from '../lib/audio/BeatSliceAnalyzer';
 import { sampleSlotRoom } from '@engine/libopenmpt/sampleSlots';
 import { nudgeSliceEdge, sliceEdgeFrame, sliceAuditionRange, markerViewWindow, type SliceEdge } from '../lib/audio/sliceMarkerEdit';
 import { getToneEngine } from '../engine/ToneEngine';
@@ -21,7 +21,7 @@ import { useStemSeparation } from '@/hooks/useStemSeparation';
 import {
   DEFAULT_CHOP_OPTIONS, generateChopPattern, type ChopEvent, type ChopOptions,
 } from '../lib/audio/BreakPatternGenerator';
-import { writeChopPattern, exportSliceInstruments, sampleOffsetChopRefusal } from '../lib/audio/breakPatternToTracker';
+import { writeChopPattern, chopResultMessage, exportSliceInstruments, sampleOffsetChopRefusal } from '../lib/audio/breakPatternToTracker';
 import type { MenuItemType } from '@components/common/ContextMenu';
 import {
   NUDGE_KEYS, NUDGE_KEY_LABELS, EDGE_ACTION_KEYS, deleteKeyAction, sliceKeyIndex, sliceKeyLabel,
@@ -182,7 +182,6 @@ export function useBeatSlicer({
     setSlices(setSliceHitClass(slices, index, hitClass));
   }, [slices, setSlices]);
 
-  const maxSlices = sliceCap(config.maxSlices, sliceRoom);
   // Detect slices based on current mode and config
   const handleDetectSlices = useCallback(async () => {
     if (!analyzer || !effectiveBuffer) {
@@ -193,8 +192,7 @@ export function useBeatSlicer({
     try {
       // Small delay for UI feedback
       await new Promise(resolve => setTimeout(resolve, 50));
-      // Hand-set hit types stay on the markers Detect finds again (within about 0.7 ms).
-      const detectedSlices = carryHitClasses(slices, analyzer.analyze({ ...config, maxSlices }, bpm), 32);
+      const detectedSlices = detectSlices(effectiveBuffer, config, bpm, slices, sliceRoom);
       setSlices(detectedSlices);
       notify.success(`Detected ${detectedSlices.length} slices`);
     } catch (error) {
@@ -203,7 +201,7 @@ export function useBeatSlicer({
     } finally {
       setIsAnalyzing(false);
     }
-  }, [analyzer, effectiveBuffer, config, bpm, slices, setSlices, maxSlices]);
+  }, [analyzer, effectiveBuffer, config, bpm, slices, setSlices, sliceRoom]);
   const canDetect = !isAnalyzing && config.mode !== 'manual';
 
   // Clear all slices
@@ -330,11 +328,9 @@ export function useBeatSlicer({
     try {
       const result = await writeChopPattern(instrument, effectiveBuffer, slices, chopOptions);
       if (!result) return; // refused: the store already told the user why
-      const summary = `${result.patterns} patterns (${chopOptions.bars} bars, ${result.hits} hits). `
-        + `Break: ${result.breakBars} bars; song tempo set to ${Math.round(result.bpm)} BPM`;
-      if (result.replaced) notify.success(`Replaced the last generated ${summary}`);
-      else if (result.appendedReason) notify.warning(`Added new patterns at the end of the song because ${result.appendedReason}: ${summary}`);
-      else notify.success(`Added at the end of the song: ${summary}`);
+      const message = chopResultMessage(result, chopOptions.bars);
+      if (message.level === 'warning') notify.warning(message.text);
+      else notify.success(message.text);
     } catch (error) {
       console.error('[BeatSlicer] Generate pattern failed:', error);
       notify.error(error instanceof Error ? error.message : 'Generate pattern failed');

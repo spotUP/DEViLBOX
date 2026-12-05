@@ -206,6 +206,10 @@ import {
 import { analyzeSongHandler } from './handlers/analysisHandlers';
 import { shareSong, openShare } from './handlers/shareHandlers';
 import { getVoiceTake, voiceToNotes } from './handlers/voiceHandlers';
+import {
+  sliceInstrument, getSlices, generateBreakPattern, exportSlices,
+  listChordProgressions, buildChordProgression,
+} from './handlers/slicerHandlers';
 import { generatePattern, transformPattern } from './handlers/generatorHandlers';
 import { getFormatEngines, setFormatEngine, getPlayheadOffset } from './handlers/engineHandlers';
 import {
@@ -448,6 +452,14 @@ const handlers: Record<string, Handler> = {
   load_file: loadFile,
   voice_to_notes: (p) => voiceToNotes(p),
   get_voice_take: (p) => getVoiceTake(p),
+
+  // ─── Beat Slicer & Chord Builder ─────────────────────────────────────────
+  slice_instrument: (p) => sliceInstrument(p),
+  get_slices: (p) => getSlices(p),
+  generate_break_pattern: (p) => generateBreakPattern(p),
+  export_slices: (p) => exportSlices(p),
+  list_chord_progressions: (p) => listChordProgressions(p),
+  build_chord_progression: (p) => buildChordProgression(p),
   test_tone: testTone,
   get_audio_level: getAudioLevel,
   wait_for_audio: waitForAudio,

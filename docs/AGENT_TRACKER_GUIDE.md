@@ -68,6 +68,35 @@ Cell fields are flat (`note`, `instrument`, `effTyp`, `eff`), never wrapped in a
 
 Effects are two numbers: `effTyp` (command id) and `eff` (parameter byte). `effTyp` is one global id space: standard tracker commands below 0x40, format-private blocks from 0x500. Look the number up in the help topic; do not guess it from the letter shown in the grid.
 
+### Beat slicer and chord builder
+
+These tools run the same code as the Beat Slicer panel and the Chord Progression dialog. Errors come back with the panel's toast text.
+
+```
+slice_instrument         { instrumentId, mode?: 'transient'|'grid'|'manual', sensitivity?: 0-1, minSliceMs?,
+                           gridDivision?: 4|8|16|32, snapToZeroCrossing?, loopBars?: n|null, maxSlices?: n|null }
+get_slices               { instrumentId, analyze?: true }
+generate_break_pattern   { instrumentId, channel?, character?, style?, bars?: 8|16, seed?,
+                           sliceMethod?: 'instruments'|'offset', density?..fillFrequency?: 0-1,
+                           halfTimeSwitch?, splitChannels? }
+export_slices            { instrumentId }
+list_chord_progressions  { style? }
+build_chord_progression  { preset | numerals: 'I V vi IV' | savedId | slots: [{ chordType, degree?, rows? }],
+                           key?: 0-11 | 'F#', scale?, octave?, rowsPerChord?,
+                           rhythm?: { kind: 'sustained' } | { kind: 'retrigger', everyRows }
+                                  | { kind: 'arpeggio', direction: 'up'|'down', stepRows, presetId? },
+                           mode?: 'channels'|'bakedSample'|'arpeggioEffect'|'noteColumns',
+                           instrumentId?, channel?, row?, patternIndex?, dryRun? }
+```
+
+- Slots: slicing, Export Slices and Generate (with `sliceMethod: 'instruments'`) reuse empty instrument slots. When too few are free they refuse and change nothing. They never overwrite a used slot.
+- Verify after each write:
+  - `slice_instrument`: call `get_slices` and compare `sliceCount` and the start frames with the reply.
+  - `generate_break_pattern`: call `get_pattern_order`. The order must have grown from `orderLengthBefore` to `orderLengthAfter`. Then call `get_pattern` on the new patterns and read the cells.
+  - `build_chord_progression`: call `get_pattern` and read rows `startRow` to `endRow - 1` (`endRow` is exclusive) on the reply's `channels`. Run `dryRun: true` first to see the plan and whether the mode is available.
+- `generate_break_pattern` writes on the cursor channel. `channel` moves the cursor first.
+- Chop settings are not stored between calls. Pass the chop options in each call.
+
 ## 6. Effect commands per format family
 
 Call `get_mcp_help { topic }` and follow the text it returns. The topic text is generated from the same table the editor uses, so it is the truth, not this file.

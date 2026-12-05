@@ -33,6 +33,17 @@ const ROWS_PER_PATTERN = CHOP_ROWS_PER_PATTERN;
 /** `replaced`: the last Generate's patterns were rewritten in place; `appendedReason`: why they were not. */
 export interface ChopWriteResult { patterns: number; hits: number; bpm: number; breakBars: number; replaced: boolean; appendedReason?: string }
 
+/** The toast a finished Generate shows: one text for the slicer panel and the MCP generate_break_pattern tool. */
+export function chopResultMessage(result: ChopWriteResult, bars: number): { level: 'success' | 'warning'; text: string } {
+  const summary = `${result.patterns} patterns (${bars} bars, ${result.hits} hits). `
+    + `Break: ${result.breakBars} bars; song tempo set to ${Math.round(result.bpm)} BPM`;
+  if (result.replaced) return { level: 'success', text: `Replaced the last generated ${summary}` };
+  if (result.appendedReason) {
+    return { level: 'warning', text: `Added new patterns at the end of the song because ${result.appendedReason}: ${summary}` };
+  }
+  return { level: 'success', text: `Added at the end of the song: ${summary}` };
+}
+
 /** The slice instrument of `source` for these frames and direction, when the song already has it. */
 function findSliceInstrument(source: InstrumentConfig, slice: BeatSlice, reverse: boolean): number | undefined {
   return useInstrumentStore.getState().instruments.find((inst) =>

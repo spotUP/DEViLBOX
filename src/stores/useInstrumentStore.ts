@@ -277,9 +277,31 @@ function getUniqueNotesForInstrument(patterns: Array<{ channels: Array<{ rows: A
 }
 
 /** A slice source's audio: its stored bytes (a file dropped on the app keeps only these, url ''), else its url. */
-async function sliceSourceBytes(sample: NonNullable<InstrumentConfig['sample']>): Promise<ArrayBuffer> {
-  if (sample.audioBuffer && sample.audioBuffer.byteLength > 0) return sample.audioBuffer;
-  return (await fetch(sample.url)).arrayBuffer();
+/**
+ * Where a slice source's audio lives, in the order the engine plays it (ToneEngine, sampler.ts): the
+ * sample's bytes, sample.url, else the legacy parameters.sampleUrl the Sample Editor and Beat Slicer
+ * also read. Undefined when the instrument has none.
+ */
+function sliceSourceAudio(inst: InstrumentConfig | undefined): ArrayBuffer | string | undefined {
+  if (inst?.sample?.audioBuffer && inst.sample.audioBuffer.byteLength > 0) return inst.sample.audioBuffer;
+  const url = inst?.sample?.url || (inst?.parameters as { sampleUrl?: unknown } | undefined)?.sampleUrl;
+  return typeof url === 'string' && url ? url : undefined;
+}
+
+async function sliceSourceBytes(audio: ArrayBuffer | string): Promise<ArrayBuffer> {
+  return typeof audio === 'string' ? (await fetch(audio)).arrayBuffer() : audio;
+}
+
+/**
+ * The source audio Slice-to-instruments decodes, for callers with no Sample Editor open (MCP
+ * slice_instrument). Null when the instrument has no sample. The stored bytes are copied because
+ * decodeAudioData detaches the buffer it is given.
+ */
+export async function decodeSliceSource(inst: InstrumentConfig | undefined): Promise<AudioBuffer | null> {
+  const audio = sliceSourceAudio(inst);
+  if (!audio) return null;
+  const bytes = await sliceSourceBytes(audio);
+  return getToneEngine().decodeAudioData(typeof audio === 'string' ? bytes : bytes.slice(0));
 }
 
 /**
@@ -2450,7 +2472,8 @@ export const useInstrumentStore = create<InstrumentStore>()(
         return newInstrumentIds;
       }
 
-      if (!sourceInstrument?.sample?.url && !sourceInstrument?.sample?.audioBuffer?.byteLength) {
+      const sourceAudio = sliceSourceAudio(sourceInstrument);
+      if (!sourceInstrument || !sourceAudio) {
         console.error('[InstrumentStore] Source instrument has no sample');
         notify.error('The source instrument has no sample to slice');
         return [];
@@ -2461,7 +2484,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
 
       try {
         const engine = getToneEngine();
-        const audioBuffer = await engine.decodeAudioData(await sliceSourceBytes(sourceInstrument.sample!));
+        const audioBuffer = await engine.decodeAudioData(await sliceSourceBytes(sourceAudio));
 
         const newInstruments = buildSlicedInstruments(
           sourceInstrument, slices, newInstrumentIds, audioBuffer, namePrefix, reverse,
@@ -2501,7 +2524,8 @@ export const useInstrumentStore = create<InstrumentStore>()(
         });
         return kitId;
       }
-      if (!sourceInstrument?.sample?.url && !sourceInstrument?.sample?.audioBuffer?.byteLength) {
+      const sourceAudio = sliceSourceAudio(sourceInstrument);
+      if (!sourceInstrument || !sourceAudio) {
         console.error('[InstrumentStore] Source instrument has no sample');
         notify.error('The source instrument has no sample to slice');
         return null;
@@ -2516,7 +2540,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
       const engine = getToneEngine();
 
       try {
-        const audioBuffer = await engine.decodeAudioData(await sliceSourceBytes(sourceInstrument.sample!));
+        const audioBuffer = await engine.decodeAudioData(await sliceSourceBytes(sourceAudio));
 
         const { kit, sliceInstruments } = buildDrumKitFromSlices(
           sourceInstrument, slices, audioBuffer, sliceIds, drumKitId, namePrefix,

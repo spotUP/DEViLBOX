@@ -1783,6 +1783,115 @@ export function createMcpServer({ callBrowser = relayCallBrowser }: { callBrowse
     (p) => call('generate_pattern', p),
   );
 
+  // ─── Beat Slicer & Chord Builder ───────────────────────────────────────────
+  server.tool(
+    'slice_instrument',
+    'Beat slicer Detect on a sample instrument (same path as the Beat Slicer panel). Stores the slice settings given (unset ones keep the instrument value) and the detected slices as one undo step. maxSlices is capped by free instrument slots. Returns sliceCount and every slice start/end frame. Verify with get_slices.',
+    {
+      instrumentId: z.number().int().describe('Sample instrument id'),
+      mode: z.enum(['transient', 'grid', 'manual']).optional().describe('Detection mode; manual stores settings only'),
+      sensitivity: z.number().min(0).max(1).optional().describe('Transient sensitivity 0-1'),
+      minSliceMs: z.number().min(1).optional().describe('Shortest slice in ms'),
+      gridDivision: z.union([z.literal(4), z.literal(8), z.literal(16), z.literal(32)]).optional().describe('Grid slices per bar (grid mode)'),
+      snapToZeroCrossing: z.boolean().optional(),
+      loopBars: z.number().positive().nullable().optional().describe('Bars in the loop; null = detect'),
+      maxSlices: z.number().int().min(1).nullable().optional().describe('Slice cap; null = automatic'),
+    },
+    (p) => call('slice_instrument', p),
+  );
+
+  server.tool(
+    'get_slices',
+    'Read the slices and slice settings stored on a sample instrument. analyze=true adds the break analysis (bars, bpm, per-slice drum class, bar, step, amplitude) the chop generator uses.',
+    {
+      instrumentId: z.number().int(),
+      analyze: z.boolean().optional(),
+    },
+    (p) => call('get_slices', p),
+  );
+
+  server.tool(
+    'generate_break_pattern',
+    'Beat slicer Generate (chop a sliced break into tracker patterns). Adds new patterns at the end of the song, or replaces the last generated ones when untouched. Unset options use the panel defaults; character applies a preset first. Refuses with the panel toast text when slots run out. Returns patterns and order entries before/after. Verify with get_pattern_order and get_pattern.',
+    {
+      instrumentId: z.number().int().describe('Sliced sample instrument id'),
+      channel: z.number().int().min(0).optional().describe('Target channel (default cursor channel)'),
+      character: z.string().optional().describe('Chop character preset name'),
+      style: z.string().optional().describe('jungle, boom_bap, drum_and_bass, half_time, breakcore, footwork, garage_two_step, hardcore'),
+      bars: z.union([z.literal(8), z.literal(16)]).optional(),
+      seed: z.number().int().optional(),
+      sliceMethod: z.enum(['instruments', 'offset']).optional().describe('One instrument per slice, or one instrument + 9xx offsets'),
+      density: z.number().min(0).max(1).optional(),
+      variation: z.number().min(0).max(1).optional(),
+      rolls: z.number().min(0).max(1).optional(),
+      reverses: z.number().min(0).max(1).optional(),
+      stutter: z.number().min(0).max(1).optional(),
+      pitchDown: z.number().min(0).max(1).optional(),
+      pitchDrop: z.number().min(0).max(1).optional(),
+      stretch: z.number().min(0).max(1).optional(),
+      gate: z.number().min(0).max(1).optional(),
+      fade: z.number().min(0).max(1).optional(),
+      sweep: z.number().min(0).max(1).optional(),
+      pan: z.number().min(0).max(1).optional(),
+      drift: z.number().min(0).max(1).optional(),
+      fillFrequency: z.number().min(0).max(1).optional(),
+      halfTimeSwitch: z.boolean().optional(),
+      splitChannels: z.boolean().optional(),
+    },
+    (p) => call('generate_break_pattern', p),
+  );
+
+  server.tool(
+    'export_slices',
+    'Beat slicer Export Slices: one new sample instrument per slice, reusing empty slots; refuses (panel toast text) when there are not enough. Returns the new instrument ids.',
+    { instrumentId: z.number().int() },
+    (p) => call('export_slices', p),
+  );
+
+  server.tool(
+    'list_chord_progressions',
+    'Chord builder catalogue: progression presets (id, name, style, numerals), saved progressions, keys, scales, chord types, write modes.',
+    { style: z.string().optional().describe('Filter presets by style') },
+    (p) => call('list_chord_progressions', p),
+  );
+
+  server.tool(
+    'build_chord_progression',
+    'Chord Progression dialog Write. Give exactly one of preset, numerals, savedId or slots. Plans for the write mode with the same format checks the dialog uses (refuses with its reason) and writes one undo step. dryRun=true returns the plan only. Returns channels, startRow, endRow (exclusive), cellsWritten. Verify with get_pattern.',
+    {
+      preset: z.string().optional().describe('Preset id from list_chord_progressions'),
+      numerals: z.string().optional().describe('Roman numerals, space separated, e.g. "I V vi IV"'),
+      savedId: z.string().optional().describe('Saved progression id'),
+      slots: z.array(z.object({
+        chordType: z.string(),
+        degree: z.number().int().min(1).max(7).optional().describe('Scale degree 1-7'),
+        accidental: z.number().int().optional().describe('-1 flat, +1 sharp'),
+        root: z.number().int().min(0).max(11).optional().describe('Absolute root pitch class; wins over degree'),
+        octave: z.number().int().optional(),
+        rows: z.number().int().min(1).optional(),
+        inversion: z.number().int().optional(),
+      }).passthrough()).optional().describe('Explicit chord slots'),
+      key: z.union([z.number().int().min(0).max(11), z.string()]).optional().describe('Key root 0-11 or note name (C, F#)'),
+      scale: z.string().optional(),
+      octave: z.number().int().optional(),
+      rowsPerChord: z.number().int().min(1).optional().describe('Default: rows left / chord count'),
+      rhythm: z.object({
+        kind: z.enum(['sustained', 'retrigger', 'arpeggio']),
+        everyRows: z.number().int().min(1).optional(),
+        direction: z.enum(['up', 'down']).optional(),
+        stepRows: z.number().int().min(1).optional(),
+        presetId: z.string().optional(),
+      }).optional(),
+      mode: z.enum(['channels', 'bakedSample', 'arpeggioEffect', 'noteColumns']).optional().describe('Write mode (default channels)'),
+      instrumentId: z.number().int().optional().describe('Default current instrument'),
+      channel: z.number().int().min(0).optional().describe('Default cursor channel'),
+      row: z.number().int().min(0).optional().describe('Default cursor row'),
+      patternIndex: z.number().int().min(0).optional().describe('Default current pattern'),
+      dryRun: z.boolean().optional(),
+    },
+    (p) => call('build_chord_progression', p),
+  );
+
   server.tool(
     'transform_pattern',
     'Apply musical transformations to a channel: transpose (shift semitones), reverse (flip note order), rotate (circular shift), invert (mirror around pivot), retrograde (reverse pitch keep rhythm), augment (double durations), diminish (halve durations), humanize (random velocity variation).',
@@ -2325,6 +2434,14 @@ export function createMcpServer({ callBrowser = relayCallBrowser }: { callBrowse
           { tool: 'analyze_song', description: 'Detect key, scale, chords, channel roles' },
           { tool: 'generate_pattern', description: 'Generate bass/drums/arpeggio/melody/chords' },
           { tool: 'transform_pattern', description: 'Transform: transpose, reverse, invert, rotate, etc.' },
+        ],
+        'Beat Slicer & Chords': [
+          { tool: 'slice_instrument', description: 'Detect slices on a sample instrument' },
+          { tool: 'get_slices', description: 'Read slices (+ break analysis)' },
+          { tool: 'generate_break_pattern', description: 'Chop a sliced break into new patterns' },
+          { tool: 'export_slices', description: 'One instrument per slice' },
+          { tool: 'list_chord_progressions', description: 'Presets, saved, keys, scales, write modes' },
+          { tool: 'build_chord_progression', description: 'Write a chord progression (or dryRun plan)' },
         ],
         'Live Performance': [
           { tool: 'start_monitoring', description: 'Start audio monitoring ring buffer' },

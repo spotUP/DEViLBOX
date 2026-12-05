@@ -688,6 +688,18 @@ export function carryHitClasses(oldSlices: BeatSlice[], newSlices: BeatSlice[], 
   });
 }
 
+/**
+ * Detect: slices of `audioBuffer` by `config` (Max Slices capped as sliceCap), with the hand-set hit
+ * types of `oldSlices` kept on the markers found again (within about 0.7 ms). One path for the
+ * slicer panel and the MCP slice_instrument tool.
+ */
+export function detectSlices(
+  audioBuffer: AudioBuffer, config: BeatSliceConfig, bpm: number, oldSlices: BeatSlice[], room: { free: number } | null,
+): BeatSlice[] {
+  const maxSlices = sliceCap(config.maxSlices, room);
+  return carryHitClasses(oldSlices, new BeatSliceAnalyzer(audioBuffer).analyze({ ...config, maxSlices }, bpm), 32);
+}
+
 /** Hand-set hit type of slice `index`; undefined goes back to the analysis guess. */
 export function setSliceHitClass(slices: BeatSlice[], index: number, hitClass: SliceHitClass | undefined): BeatSlice[] {
   return slices.map((slice, i) => {
