@@ -120,9 +120,10 @@ describe('personas ride differently in KIND, not just degree', () => {
 
   it('a settled hand travels longer than a jittery one', () => {
     // From `variance`, which the personas already carry: Perry 0.35, Tubby 0.
-    const perry = ride('perry')!.bars;
-    const tubby = ride('tubby')!.bars;
-    expect(perry, 'Perry does not commit').toBeLessThan(tubby);
+    // Compared on the persona's set of lengths: Perry picks 1 or 2 bars per ride,
+    // so one draw can equal Tubby's fixed 2.
+    const mean = (id: 'perry' | 'tubby') => SEND_RIDES[id].bars.reduce((a, b) => a + b, 0) / SEND_RIDES[id].bars.length;
+    expect(mean('perry'), 'Perry does not commit').toBeLessThan(mean('tubby'));
   });
 
   it('every persona can ride — none is silently excluded', () => {
@@ -300,11 +301,11 @@ describe('a send ride comes home', () => {
 
   it('leaves the sends at rest for a real share of the time', () => {
     // Before: some send was above resting 50-90% of every sixteenth at
-    // intensity 0.35 (tubby 0.85, madProfessor 0.88). After: 0.39-0.71.
+    // intensity 0.35 (tubby 0.85, madProfessor 0.88). Owner 2026-12-05: under 0.50 for every persona.
     for (const id of Object.keys(SEND_RIDES) as (keyof typeof SEND_RIDES)[]) {
       for (const seed of [1, 2, 3]) {
         const c = performCensus(id, seed, 0.35, ROLES, 64);
-        expect(c.sendsOutFraction, `${id} seed ${seed}`).toBeLessThan(0.75);
+        expect(c.sendsOutFraction, `${id} seed ${seed}`).toBeLessThan(0.5);
         c.finalSends.forEach((v) => expect(v).toBeCloseTo(RESTING_SEND, 6));
       }
     }

@@ -107,19 +107,20 @@ export const RIDE_TARGETS: Record<AutoDubPersonaId, { targets: RideTarget[]; cur
  *
  * - everyBars: how often the hand goes out.
  * - bars: the whole journey (glide up, hold, glide back — see rideValueAt).
- *   At least one bar: "when i do see the personas pull the channel sends its
+ *   One to two bars (owner 2026-12-05: sends sat above rest 0.63-0.67 of the time),
+ *   rest at least two bars (everyBars counts from the ride's end). At least one bar: "when i do see the personas pull the channel sends its
  *   very rapid movements" (2026-12-05). A ride is a fader move, not a flick.
  * - curve: never 'step' on a send; a stepped send is the flick again.
  */
 export const SEND_RIDES: Record<AutoDubPersonaId, { everyBars: number; bars: readonly number[]; curve: Exclude<RideCurve, 'step'> }> = {
-  // Slow, long rides: up over a bar, sit, back over a bar.
-  tubby: { everyBars: 2, bars: [4], curve: 'linear' },
-  // Quick stabs into the echo, one bar out and back, every bar.
-  scientist: { everyBars: 1, bars: [1], curve: 'ease' },
-  // Wild: every bar, a channel at a time, never the same length twice running.
-  perry: { everyBars: 1, bars: [1, 2], curve: 'ease' },
+  // Slow rides: up, sit, back over two bars, then two bars of rest.
+  tubby: { everyBars: 2, bars: [2], curve: 'linear' },
+  // Quick stabs into the echo, one bar out and back.
+  scientist: { everyBars: 2, bars: [1], curve: 'ease' },
+  // Wild: a channel at a time, never the same length twice running.
+  perry: { everyBars: 2, bars: [1, 2], curve: 'ease' },
   // Lush swells.
-  madProfessor: { everyBars: 2, bars: [4], curve: 'ease' },
+  madProfessor: { everyBars: 2, bars: [2], curve: 'ease' },
   // Sparse and deliberate, like his firing.
   jammy: { everyBars: 3, bars: [2], curve: 'ease' },
   custom: { everyBars: 2, bars: [2], curve: 'linear' },
@@ -143,13 +144,14 @@ export function masterAllSends(prior: readonly number[], v: number): number[] {
 
 /** How often (in bars) and how long a persona throws the whole mix. From
  *  `minBarsBetweenFires`, the persona's own rate: Perry every 4 bars, Jammy
- *  every 24, counted from the end of the last one. Twice the persona's
- *  longest send ride, so it glides too. */
+ *  every 24, counted from the end of the last one. The persona's
+ *  longest send ride, at least 2 bars so it glides too (was twice: 8 bars of
+ *  every 12 above rest). */
 export function masterAllRide(persona: AutoDubPersona): { everyBars: number; bars: number } {
   const id = (persona.id in SEND_RIDES ? persona.id : 'custom') as AutoDubPersonaId;
   return {
-    everyBars: Math.max(4, Math.min(24, Math.round(8 * (persona.minBarsBetweenFires ?? 1)))),
-    bars: 2 * Math.max(...SEND_RIDES[id].bars),
+    everyBars: Math.max(6, Math.min(24, Math.round(8 * (persona.minBarsBetweenFires ?? 1)))),
+    bars: Math.max(2, ...SEND_RIDES[id].bars),
   };
 }
 
