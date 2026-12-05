@@ -48,7 +48,7 @@ export interface Fire {
 /** The real planner (simulator) feeding the real chooseMove; every fire, in order. */
 export function performFires(personaId: AutoDubPersonaId, seed: number, intensity: number, roles: ChannelRole[], bars = BARS): Fire[] {
   const persona = getPersona(personaId);
-  const sim = simulatePerformance(riddim(bars), { persona: personaId, seed, bars });
+  const sim = simulatePerformance(riddim(bars), { persona: personaId, seed, bars, intensity });
   const rng = seededRng(seed + 1000);
   const moveLastFiredBar = new Map<string, number>();
   const fires: Fire[] = [];

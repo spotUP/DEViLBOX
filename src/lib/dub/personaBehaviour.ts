@@ -134,6 +134,45 @@ export function behaviourFor(personaId: string): PersonaBehaviour {
 }
 
 /**
+ * The persona as the intensity slider leans it.
+ *
+ * Owner 2026-12-05: "is the intensity slider working at all?" It reached only
+ * the rule table's roll; the planner, which decides when the performer acts
+ * and how long it rests, never saw it. 0.5 is the persona as tuned; above it
+ * the slider leans activity up and restraint down by up to 0.5, so the policy
+ * (rest length, how often a rest is owed, accent spacing) offers more fire
+ * points while each persona keeps its place relative to the others.
+ *
+ * Below 0.5 the planner stays as tuned: leaning it down barely moved its fire
+ * points (custom 34 vs 33 per 64 bars) and only reshuffled which moves the
+ * personas reach (coverage census at 0.35 lost 2-3 moves per persona). The
+ * quiet end comes from the chooser's roll and `restScaleFor` instead.
+ */
+export function behaviourAtIntensity(behaviour: PersonaBehaviour, intensity: number): PersonaBehaviour {
+  const lean = Math.max(0, Math.min(1, intensity) - 0.5);
+  return {
+    ...behaviour,
+    activity: Math.max(0, Math.min(1, behaviour.activity + lean)),
+    restraint: Math.max(0, Math.min(1, behaviour.restraint - lean)),
+  };
+}
+
+/** Intensity below which the quiet end starts: 0.35 to 0.5 is the band the
+ *  personas were tuned and censused in (coverage census at 0.35), and stays
+ *  as tuned. */
+export const QUIET_FROM = 0.35;
+
+/** Rest between moves and between rides, as a multiple of the persona's own:
+ *  1 from 0.35 to 0.5 (the persona as tuned), doubling down to 0 (1.35 at 0.2)
+ *  and halving up to 1 (0.66 at 0.9). */
+export function restScaleFor(intensity: number): number {
+  const i = Math.max(0, Math.min(1, intensity));
+  if (i > 0.5) return 2 ** (1 - 2 * i);
+  if (i < QUIET_FROM) return 2 ** ((QUIET_FROM - i) / QUIET_FROM);
+  return 1;
+}
+
+/**
  * Turn behaviour into an intention policy (Gate E).
  *
  * Restraint decides how readily it commits to silence and for how long;

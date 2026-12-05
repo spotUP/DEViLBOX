@@ -57,8 +57,15 @@ describe('chooseRide — when the hand goes out', () => {
   it('waits out its own cadence before riding again', () => {
     const persona = AUTO_DUB_PERSONAS.jammy;    // SEND_RIDES.jammy.everyBars: 3
     expect(SEND_RIDES.jammy.everyBars).toBe(3);
-    expect(chooseRide(ctx({ persona, bar: 100, lastRideBar: 98 }), willRide())).toBeNull();
-    expect(chooseRide(ctx({ persona, bar: 100, lastRideBar: 97 }), willRide())).not.toBeNull();
+    // The persona's cadence holds at the tuned intensity, 0.5.
+    expect(chooseRide(ctx({ persona, intensity: 0.5, bar: 100, lastRideBar: 98 }), willRide())).toBeNull();
+    expect(chooseRide(ctx({ persona, intensity: 0.5, bar: 100, lastRideBar: 97 }), willRide())).not.toBeNull();
+  });
+
+  it('halves the cadence at full intensity (restScaleFor)', () => {
+    const persona = AUTO_DUB_PERSONAS.jammy;    // 3 bars at 0.5, 1.5 at 1
+    expect(chooseRide(ctx({ persona, intensity: 1, bar: 100, lastRideBar: 98 }), willRide())).not.toBeNull();
+    expect(chooseRide(ctx({ persona, intensity: 1, bar: 100, lastRideBar: 99 }), willRide())).toBeNull();
   });
 });
 

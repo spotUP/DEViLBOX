@@ -25,7 +25,7 @@ import type { MusicalChannelProfile } from './musicalChannelProfile';
 import type { MusicalClockSettings } from './musicalClock';
 import { computeMusicalPosition } from './musicalClock';
 import { EnergyLedger, DEFAULT_ENERGY_BUDGET, type EnergyBudget } from './moveEnergy';
-import { behaviourFor, intentionPolicyFor, energyBudgetFor } from './personaBehaviour';
+import { behaviourFor, behaviourAtIntensity, intentionPolicyFor, energyBudgetFor } from './personaBehaviour';
 import { movesForIntention } from './moveIntentions';
 import type { RepetitionVerdict } from './repetition';
 
@@ -49,6 +49,8 @@ export interface SimulationOptions {
    *  at 120 BPM and keeps the log readable. */
   cyclesPerBar?: number;
   budget?: EnergyBudget;
+  /** The Auto Dub intensity slider, 0..1; 0.5 (default) is the persona as tuned. */
+  intensity?: number;
 }
 
 /** One decision, with everything needed to explain it. */
@@ -118,7 +120,7 @@ export function simulatePerformance(
   project: SimulationProject,
   options: SimulationOptions,
 ): SimulationResult {
-  const behaviour = behaviourFor(options.persona);
+  const behaviour = behaviourAtIntensity(behaviourFor(options.persona), options.intensity ?? 0.5);
   const memory = new PerformanceMemory();
   const planner = new IntentionPlanner(intentionPolicyFor(behaviour));
   const ledger = new EnergyLedger();

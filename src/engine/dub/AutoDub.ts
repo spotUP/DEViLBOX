@@ -101,6 +101,9 @@ import { trackerEventSources } from '@/lib/dub/musicalEvents';
 import { buildInstrumentLookup, getChannelProfiles } from './channelProfiles';
 import {
   behaviourFor,
+  behaviourAtIntensity,
+  restScaleFor,
+  QUIET_FROM,
   intentionPolicyFor,
   energyBudgetFor,
   type PersonaBehaviour,
@@ -1159,8 +1162,10 @@ export function chooseMove(ctx: AutoDubTickCtx, rng: () => number): AutoDubChoic
     ? Math.max(0.25, Math.min(1.75, 1 + rollBias * (maxDensity - 0.5) * 1.5))
     : 1;
   // Global inter-fire breathing room — persona sets minimum bars between any
-  // two AutoDub moves so the mix has space to breathe between gestures.
-  const minBetween = ctx.persona.minBarsBetweenFires ?? 1.0;
+  // two AutoDub moves so the mix has space to breathe between gestures. The
+  // intensity slider stretches or shortens it: twice the persona's rest at 0,
+  // half at 1 (restScaleFor).
+  const minBetween = (ctx.persona.minBarsBetweenFires ?? 1.0) * restScaleFor(ctx.intensity);
   // A channel the performer pinned as skank (mixer dub-role override) makes the
   // skank throw a standing motif: the "SKANK skank skank ..." of every dub
   // record. The breathing gate and the roll used to starve it (rumors riddim,
@@ -1182,7 +1187,15 @@ export function chooseMove(ctx: AutoDubTickCtx, rng: () => number): AutoDubChoic
 
   // Phrase-arc multiplier modulates the roll gate so AutoDub naturally builds
   // and breathes over 16-bar phrases instead of firing at a constant rate.
-  const rollProb = ctx.intensity * 0.3 * rollDensityMult * ctx.phraseIntensityMult;
+  // The intensity part keeps the tuned linear `intensity * 0.3` from 0.35 to
+  // 0.5 (where the personas were tuned and censused), falls as a square below
+  // 0.35 and climbs three times as steep above 0.5: linear left 0.2 and 0.9 a
+  // hard-to-hear ~2x apart in fires (census 2026-12-05); now 0.034 / 0.15 / 0.51.
+  const level = ctx.intensity;
+  const intensityRoll = level > 0.5 ? 0.15 + (level - 0.5) * 0.9
+    : level < QUIET_FROM ? QUIET_FROM * 0.3 * (level / QUIET_FROM) ** 2
+    : level * 0.3;
+  const rollProb = intensityRoll * rollDensityMult * ctx.phraseIntensityMult;
   if (!ctx.rollArmed && !motifGate && !plannerDrop) {
     const roll = rng();
     if (roll > rollProb) {
@@ -1615,6 +1628,7 @@ const _energyLedger = new EnergyLedger();
 
 /** Persona whose behaviour is currently applied to the planner (Gate K1). */
 let _appliedBehaviourFor: string | null = null;
+let _appliedIntensity: number | null = null;
 
 /**
  * Gate J: how each move went last time it fired. The performer used to make
@@ -2079,11 +2093,14 @@ function tickImpl(): void {
   // the energy budget. `intensity` used to do all of this at once — how often
   // anything fired, how many moves a bar could hold, and how bold they were —
   // so "restless but gentle" was unsayable. These are separate axes now.
-  const behaviour = behaviourFor(persona.id);
-  if (_appliedBehaviourFor !== persona.id) {
+  // The intensity slider leans the persona (behaviourAtIntensity), so the
+  // planner's rests and fire points follow it, not only the rule table's roll.
+  const behaviour = behaviourAtIntensity(behaviourFor(persona.id), dub.autoDubIntensity);
+  if (_appliedBehaviourFor !== persona.id || _appliedIntensity !== dub.autoDubIntensity) {
     _intentionPlanner.setPolicy(intentionPolicyFor(behaviour));
     _intentionPlanner.setRng(_rng);
     _appliedBehaviourFor = persona.id;
+    _appliedIntensity = dub.autoDubIntensity;
   }
 
   const bundle = readSongChannelIdentity();

@@ -19,6 +19,7 @@
  * P7, DSP-08).
  */
 
+import { restScaleFor } from '@/lib/dub/personaBehaviour';
 import type { AutoDubPersonaId } from '@/stores/useDubStore';
 import type { ChannelRole } from '@/bridge/analysis/MusicAnalysis';
 import type { AutoDubPersona } from './AutoDubPersonas';
@@ -222,14 +223,17 @@ export function chooseRide(ctx: RideTickCtx, rng: () => number): AutoDubRide | n
   // it: a due master ride lets the channel rides in flight land, then goes.
   const master = masterAllRide(persona);
   const lastMaster = ctx.lastMasterRideBar ?? null;
+  // The rest between rides follows the intensity slider as the rest between
+  // moves does: twice the persona's at 0, as tuned from 0.35 to 0.5, half at 1.
+  const restScale = restScaleFor(ctx.intensity);
   // Cadence counts from the ride's end, so the channel rides get the bars between.
-  if (ctx.channelCount > 0 && (lastMaster === null || ctx.bar - lastMaster >= master.bars + master.everyBars)) {
+  if (ctx.channelCount > 0 && (lastMaster === null || ctx.bar - lastMaster >= master.bars + master.everyBars * restScale)) {
     if (sendsRiding || ctx.heldParams.has(MASTER_ALL_PARAM)) return null;
     if (rng() > Math.sqrt(Math.max(0, ctx.intensity))) return null;
     return { param: MASTER_ALL_PARAM, target: 1, bars: master.bars, curve: send.curve, returns: true };
   }
 
-  if (ctx.lastRideBar !== null && ctx.bar - ctx.lastRideBar < send.everyBars) return null;
+  if (ctx.lastRideBar !== null && ctx.bar - ctx.lastRideBar < send.everyBars * restScale) return null;
   // One hand on the sends. Overlapping rides on different channels kept a send
   // out 50-88% of every bar at intensity 0.35 (census 2026-12-05); the owner
   // heard sends "pushed to max most of the time" and never pulled back.
