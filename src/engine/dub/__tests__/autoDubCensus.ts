@@ -118,6 +118,9 @@ export interface RideCensus {
   maxSendStepPerSixteenth: number;
   /** Every channel send when the performance ended. */
   finalSends: number[];
+  /** Share of sixteenths with any channel send above RESTING_SEND: how much
+   *  of the time the sends are out rather than pulled back. */
+  sendsOutFraction: number;
 }
 
 /**
@@ -136,8 +139,9 @@ export function performCensus(personaId: AutoDubPersonaId, seed: number, intensi
   const heldParams = new Set<string>();
   const out: RideCensus = {
     moves, sendRides: 0, otherRides: 0, masterRides: 0, firstMasterBar: null, masterPeak: 0,
-    sendRideBars: [], maxSendStepPerBar: 0, maxSendStepPerSixteenth: 0, finalSends: [],
+    sendRideBars: [], maxSendStepPerBar: 0, maxSendStepPerSixteenth: 0, finalSends: [], sendsOutFraction: 0,
   };
+  let outSteps = 0;
   let lastRideBar: number | null = null;
   let lastMasterRideBar: number | null = null;
   let masterPrior: number[] = [];
@@ -152,11 +156,13 @@ export function performCensus(personaId: AutoDubPersonaId, seed: number, intensi
       if (o.kind === 'abandoned') continue;
       if (o.param === MASTER_ALL_PARAM) masterAllSends(masterPrior, o.value).forEach((v, ch) => values.set(sendKey(ch), v));
       else values.set(o.param, o.value);
+      if (o.kind === 'done') lastRideBar = bar;
     }
     const now = sends();
     if (book.isRiding(MASTER_ALL_PARAM)) out.masterPeak = Math.max(out.masterPeak, ...now);
     now.forEach((v, ch) => { out.maxSendStepPerSixteenth = Math.max(out.maxSendStepPerSixteenth, Math.abs(v - prevStep[ch])); });
     prevStep = now;
+    if (step < bars * stepsPerBar && now.some((v) => v > RESTING_SEND + 1e-6)) outSteps += 1;
     if (step % stepsPerBar !== 0) continue;
     now.forEach((v, ch) => { out.maxSendStepPerBar = Math.max(out.maxSendStepPerBar, Math.abs(v - prevAtBar[ch])); });
     prevAtBar = now;
@@ -194,5 +200,6 @@ export function performCensus(personaId: AutoDubPersonaId, seed: number, intensi
     }
   }
   out.finalSends = sends();
+  out.sendsOutFraction = outSteps / (bars * stepsPerBar);
   return out;
 }

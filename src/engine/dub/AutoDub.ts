@@ -18,6 +18,7 @@ import { getPersona, type AutoDubPersona } from './AutoDubPersonas';
 import { getToneEngine } from '../ToneEngine';
 import { chooseRide, clampRide, MASTER_ALL_PARAM, masterAllSends } from './chooseRide';
 import { RideBook } from './rideRunner';
+import { dubSendBaselines } from '@/lib/dub/channelSendBaseline';
 import { readDubParameter, routeParameterToEngine } from '@/midi/performance/parameterRouter';
 import { getHeldDubParams } from '@/midi/DJControllerMapper';
 import {
@@ -1777,6 +1778,21 @@ function writeRideValue(param: string, value: number): void {
   });
 }
 
+/** A channel's resting send: the baseline a move holding the channel will
+ *  restore, else the live send. A ride that started from a move's transient
+ *  (ghostReverb at 1.0) wrote that 1.0 back as the user's value on landing, and
+ *  the send never came down again (2026-12-05). */
+function restingSend(ch: number): number | null {
+  return dubSendBaselines.peek(ch)?.dubSend ?? readDubParameter(`dub.channelSend.ch${ch}`);
+}
+
+/** Channel sends a move holds right now; a ride leaves them to the move. */
+function moveHeldSends(channelCount: number): string[] {
+  const held: string[] = [];
+  for (let ch = 0; ch < channelCount; ch++) if (dubSendBaselines.depthOf(ch) > 0) held.push(`dub.channelSend.ch${ch}`);
+  return held;
+}
+
 /**
  * End every ride and hand each parameter back to where the hand found it.
  *
@@ -1935,6 +1951,7 @@ function tickImpl(): void {
   if (_lastBar >= 0 && bar < _lastBar) {
     const rebased = rebaseAutoDubBarHistory(_moveLastFiredBar, _lastGlobalFireBar, _lastBar, bar);
     _lastGlobalFireBar = rebased.lastGlobalFireBar;
+    _rideBook.shiftBars(bar - _lastBar);
     if (_lastRideBar !== null) _lastRideBar = Math.min(bar, _lastRideBar - (_lastBar - bar));
     if (_lastMasterRideBar !== null) _lastMasterRideBar = Math.min(bar, _lastMasterRideBar - (_lastBar - bar));
     // The planner's REST is committed until an absolute bar; its own contract
@@ -2127,6 +2144,8 @@ function tickImpl(): void {
       // send was the one gesture that could be performed but not replayed, and
       // a machine ride should not reintroduce that hole.
       writeRideValue(outcome.param, outcome.value);
+      // The rest before the next ride counts from the hand coming home.
+      if (outcome.kind === 'done') _lastRideBar = bar;
     }
 
     const ride = chooseRide({
@@ -2139,8 +2158,8 @@ function tickImpl(): void {
       ridingParams: new Set(_rideBook.active.map((a) => a.ride.param)),
       channelCount,
       roles,
-      heldParams,
-      currentValue: readDubParameter,
+      heldParams: new Set([...heldParams, ...moveHeldSends(channelCount)]),
+      currentValue: (p) => p.startsWith('dub.channelSend.ch') ? restingSend(parseInt(p.slice(18), 10)) : readDubParameter(p),
     }, _rng);
 
     if (ride) {
@@ -2148,7 +2167,7 @@ function tickImpl(): void {
       const isMaster = clamped.param === MASTER_ALL_PARAM;
       const from = isMaster ? 0 : readDubParameter(clamped.param);
       if (isMaster) {
-        _masterAllPrior = Array.from({ length: channelCount }, (_, ch) => readDubParameter(`dub.channelSend.ch${ch}`) ?? 0);
+        _masterAllPrior = Array.from({ length: channelCount }, (_, ch) => restingSend(ch) ?? 0);
       }
       if (from !== null && _rideBook.start(clamped, from, bar + barPos, performance.now())) {
         if (isMaster) _lastMasterRideBar = bar;
@@ -2489,6 +2508,9 @@ export function stopAutoDub(): void {
   }
   _inRiddimSection = false;
   cancelAllGestures('stopped');
+  // A ride in flight hands its fader back. Without this, Auto Dub switched off
+  // during the master ALL ride's hold left every send at 1.0 (2026-12-05).
+  releaseRides();
   releaseAllDubTransients();
   _energyLedger.clear();
   _consequences.clear();

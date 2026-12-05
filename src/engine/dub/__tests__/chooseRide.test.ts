@@ -3,6 +3,8 @@ import {
   chooseRide, clampRide, MACHINE_RIDE_CEILING, MASTER_ALL_PARAM, masterAllRide, masterAllSends, SEND_RIDES, type RideTickCtx,
 } from '../chooseRide';
 import { AUTO_DUB_PERSONAS } from '../AutoDubPersonas';
+import { RideBook } from '../rideRunner';
+import { performCensus, ROLES, RESTING_SEND } from './autoDubCensus';
 
 /**
  * "the autodub doesn't move any sliders only buttons" (2026-09-23).
@@ -269,6 +271,42 @@ describe('the master ALL ride', () => {
       const m = masterAllRide(AUTO_DUB_PERSONAS[id]);
       expect(m.everyBars, id).toBeLessThanOrEqual(24);
       expect(m.bars, id).toBeGreaterThanOrEqual(2);
+    }
+  });
+});
+
+/**
+ * "the personas are pushing the channel sends to max most of the time and
+ * they dont pull them back" (2026-12-05).
+ */
+describe('a send ride comes home', () => {
+  it('returns a send sitting above its resting level to that resting level', () => {
+    // AutoDub passes the RESTING send (the move baseline), not the live value
+    // a move is holding up, so the ride's start point is where it lands.
+    const r = clampRide(chooseRide(ctx({ persona: AUTO_DUB_PERSONAS.jammy, currentValue: () => 0.2 }), willRide())!);
+    expect(r.param).toMatch(/^dub\.channelSend\./);
+    expect(r.returns).toBe(true);
+    const book = new RideBook();
+    book.start(r, 0.2, 100, 0);
+    const [out] = book.tick({ bar: 100 + r.bars + 1, nowMs: 1, heldParams: new Set() });
+    expect(out).toEqual({ kind: 'done', param: r.param, value: 0.2 });
+  });
+
+  it('keeps one hand on the sends: no new ride while a send or the master is out', () => {
+    for (const riding of ['dub.channelSend.ch1', MASTER_ALL_PARAM]) {
+      expect(chooseRide(ctx({ persona: AUTO_DUB_PERSONAS.jammy, ridingParams: new Set([riding]) }), willRide())).toBeNull();
+    }
+  });
+
+  it('leaves the sends at rest for a real share of the time', () => {
+    // Before: some send was above resting 50-90% of every sixteenth at
+    // intensity 0.35 (tubby 0.85, madProfessor 0.88). After: 0.39-0.71.
+    for (const id of Object.keys(SEND_RIDES) as (keyof typeof SEND_RIDES)[]) {
+      for (const seed of [1, 2, 3]) {
+        const c = performCensus(id, seed, 0.35, ROLES, 64);
+        expect(c.sendsOutFraction, `${id} seed ${seed}`).toBeLessThan(0.75);
+        c.finalSends.forEach((v) => expect(v).toBeCloseTo(RESTING_SEND, 6));
+      }
     }
   });
 });

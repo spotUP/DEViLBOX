@@ -105,7 +105,18 @@ describe('tickRide', () => {
     // bars would then never end — the failure that left transportTapeStop
     // holding the transport in slow motion indefinitely.
     const out = tickRide(active(), at(10, 1000 + RIDE_CEILING_MS + 1));
-    expect(out).toEqual({ kind: 'abandoned', param: 'dub.returnGain', why: 'timeout' });
+    // A timed-out ride lands where it was going: dropping it would leave the
+    // control stuck mid-glide (the send-at-max report, 2026-12-05). This one
+    // is one-way, so it lands on its target.
+    expect(out).toEqual({ kind: 'done', param: 'dub.returnGain', value: 1 });
+  });
+
+  it('a timed-out excursion comes home to where it started', () => {
+    // "the personas are pushing the channel sends to max most of the time and
+    // they dont pull them back" (2026-12-05): a send ride that timed out used
+    // to be dropped at its peak.
+    const out = tickRide(active({ ride: ride({ returns: true }), from: 0.2 }), at(10, 1000 + RIDE_CEILING_MS + 1));
+    expect(out).toEqual({ kind: 'done', param: 'dub.returnGain', value: 0.2 });
   });
 
   it('survives a zero-bar ride instead of dividing by it', () => {
@@ -253,5 +264,18 @@ describe('releaseAll hands every parameter back', () => {
 
   it('is safe with nothing in flight', () => {
     expect(new RideBook().releaseAll()).toEqual([]);
+  });
+});
+
+describe('RideBook across a song loop', () => {
+  it('keeps a ride moving when the bar clock jumps back', () => {
+    // A loop or seek sends the bar clock backwards. Without the rebase the
+    // ride sat at negative progress, frozen out, until the 90 s ceiling.
+    const book = new RideBook();
+    book.start(ride({ param: 'dub.channelSend.ch0', bars: 3, returns: true }), 0.2, 64, 0);
+    book.tick({ bar: 65.5, nowMs: 3000, heldParams: new Set() });
+    book.shiftBars(0 - 64);
+    const [out] = book.tick({ bar: 3.5, nowMs: 7000, heldParams: new Set() });
+    expect(out).toEqual({ kind: 'done', param: 'dub.channelSend.ch0', value: 0.2 });
   });
 });

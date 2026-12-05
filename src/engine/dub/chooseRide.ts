@@ -180,7 +180,8 @@ export interface RideTickCtx {
   isNewBar: boolean;
   intensity: number;
   persona: AutoDubPersona;
-  /** Bar the last ride started on, or null if none yet. */
+  /** Bar the last ride started on, or the bar it came home on once it has:
+   *  the cadence counts the REST after a ride, not from its start. */
   lastRideBar: number | null;
   /** Channels that exist, for a `channelSend` ride to pick from. */
   channelCount: number;
@@ -227,6 +228,10 @@ export function chooseRide(ctx: RideTickCtx, rng: () => number): AutoDubRide | n
   }
 
   if (ctx.lastRideBar !== null && ctx.bar - ctx.lastRideBar < send.everyBars) return null;
+  // One hand on the sends. Overlapping rides on different channels kept a send
+  // out 50-88% of every bar at intensity 0.35 (census 2026-12-05); the owner
+  // heard sends "pushed to max most of the time" and never pulled back.
+  if (sendsRiding) return null;
 
   // Intensity is the throttle: at zero the performer rests. Square root,
   // because riding the sends is the base activity rather than a special move:
@@ -243,7 +248,6 @@ export function chooseRide(ctx: RideTickCtx, rng: () => number): AutoDubRide | n
   // Never take a control the performer has a hand on, nor a send the master
   // ride is moving.
   if (ctx.heldParams.has(param)) return null;
-  if (param.startsWith('dub.channelSend.') && riding.includes(MASTER_ALL_PARAM)) return null;
 
   const current = ctx.currentValue(param);
   if (current === null) return null;

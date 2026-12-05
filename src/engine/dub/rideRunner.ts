@@ -90,7 +90,8 @@ export interface RideTickInputs {
 export type RideOutcome =
   | { kind: 'move'; param: string; value: number }
   | { kind: 'done'; param: string; value: number }
-  | { kind: 'abandoned'; param: string; why: 'hand' | 'timeout' };
+  // A hand on the control: the performer owns the value now, so nothing is written.
+  | { kind: 'abandoned'; param: string; why: 'hand' };
 
 /**
  * Advance one ride.
@@ -107,8 +108,10 @@ export function tickRide(active: ActiveRide, inputs: RideTickInputs): RideOutcom
     return { kind: 'abandoned', param: ride.param, why: 'hand' };
   }
 
+  // Out of time: land where the ride would have ended. Dropping it without a
+  // write left a returning ride parked on its target, a send at 1.0 for good.
   if (inputs.nowMs - startedAtMs > RIDE_CEILING_MS) {
-    return { kind: 'abandoned', param: ride.param, why: 'timeout' };
+    return { kind: 'done', param: ride.param, value: ride.returns ? from : ride.target };
   }
 
   const elapsed = inputs.bar - startBar;
@@ -147,6 +150,12 @@ export class RideBook {
       if (outcome.kind !== 'move') this.rides.delete(param);
     }
     return outcomes;
+  }
+
+  /** The bar clock jumped (song loop, seek back): move every ride with it, or
+   *  a ride reads negative progress and sits frozen until the time ceiling. */
+  shiftBars(delta: number): void {
+    for (const active of this.rides.values()) active.startBar += delta;
   }
 
   /** Is this parameter being ridden right now? */
