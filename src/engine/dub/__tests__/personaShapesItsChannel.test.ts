@@ -7,7 +7,10 @@
  * properly per channel". The path is AutoDub's own: `chooseMove` over the
  * real RULES and persona → `autoDubGesture` (the hold length and sweep the
  * tick performs it with) → GestureEngine → DubRouter → the `channelShape`
- * move → ChannelRoutedEffects' override on that channel's PerChannelDubFx.
+ * move → the mixer store's slot (the strip control shows it) → that channel's
+ * PerChannelDubFx. Owner, 2026-12-05: "never seen the personas activate the
+ * different filters for the channels, they always say off" — the control must
+ * leave its resting slot during the move and come back after.
  * The router's fire and release events are what the performance journal and
  * the recorder consume, so they are asserted too.
  */
@@ -91,11 +94,12 @@ describe('a dub persona shapes the channel its rule names, and lets go', () => {
     vi.advanceTimersByTime(30);
 
     const held = t.mgr.getEffectiveChannelShape(1);
-    expect([held.kind, held.heldByMove]).toEqual(['ringMod', true]);
+    expect(held.kind).toBe('ringMod');
     expect(Math.round(held.value)).toBe(120);
     expect(t.mgr.getPerChannelFx(1)?.shape.kind, 'the ring never reached the drum channel\'s stage').toBe('ringMod');
     expect(t.mgr.getEffectiveChannelShape(0).kind, 'another channel was shaped').toBe('off');
-    expect(t.useMixerStore.getState().channels[1].dubShape, 'the move wrote over the user\'s slot').toBe('hpf');
+    expect(t.useMixerStore.getState().channels[1].dubShape, 'the strip control does not show the move').toBe('ringMod');
+    expect(t.useMixerStore.getState().channels[0].dubShape, 'another strip moved').toBe('off');
     const fire = t.fires.find((f) => f.moveId === 'channelShape');
     expect(fire?.channelId).toBe(1);
     expect(fire?.origin).toBe('ai');
@@ -103,7 +107,8 @@ describe('a dub persona shapes the channel its rule names, and lets go', () => {
     vi.advanceTimersByTime(holdMs + 100);
     expect(t.releases, 'the hold never released').toContain(fire!.invocationId);
     const back = t.mgr.getEffectiveChannelShape(1);
-    expect([back.kind, back.value, back.heldByMove]).toEqual(['hpf', 300, false]);
+    expect([back.kind, back.value]).toEqual(['hpf', 300]);
+    expect(t.useMixerStore.getState().channels[1].dubShape, 'the user\'s slot did not come back').toBe('hpf');
     expect(t.mgr.getPerChannelFx(1)?.shape.kind).toBe('hpf');
     t.done();
   }, 120_000);
@@ -127,6 +132,7 @@ describe('a dub persona shapes the channel its rule names, and lets go', () => {
     vi.advanceTimersByTime(30);
     const start = t.mgr.getEffectiveChannelShape(0);
     expect(start.kind).toBe('lpf');
+    expect(t.useMixerStore.getState().channels[0].dubShape, 'the strip control stayed Off during the sweep').toBe('lpf');
     // The sweep starts at 1 kHz; 30 ms in it has begun to travel.
     expect(start.value).toBeGreaterThan(900);
     expect(start.value).toBeLessThanOrEqual(1000);
@@ -134,10 +140,12 @@ describe('a dub persona shapes the channel its rule names, and lets go', () => {
     vi.advanceTimersByTime(holdMs / 2 - 30);
     const mid = t.mgr.getEffectiveChannelShape(0);
     expect(mid.kind).toBe('lpf');
+    expect(t.useMixerStore.getState().channels[0].dubShapeValue, 'the strip knob did not travel with the sweep').toBeLessThan(400);
     expect(mid.value, 'the cutoff never travelled: the sweep did not reach the move').toBeLessThan(400);
 
     vi.advanceTimersByTime(holdMs / 2 + 100);
-    expect(t.mgr.getEffectiveChannelShape(0)).toEqual({ kind: 'off', value: 0, heldByMove: false });
+    expect(t.mgr.getEffectiveChannelShape(0)).toEqual({ kind: 'off', value: 0 });
+    expect(t.useMixerStore.getState().channels[0].dubShape, 'the strip control did not return to Off').toBe('off');
     vi.advanceTimersByTime(30);
     expect(t.mgr.getPerChannelFx(0)?.shape.kind).toBe('off');
     t.done();

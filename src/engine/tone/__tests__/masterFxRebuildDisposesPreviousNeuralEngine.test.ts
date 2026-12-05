@@ -25,7 +25,7 @@ vi.mock('../../factories/EffectFactory', () => ({
 }));
 vi.mock('../connectAudio', () => ({ connectAudio: vi.fn() }));
 vi.mock('../../dub/PerChannelDubFx', () => ({ PerChannelDubFx: class {} }));
-vi.mock('@stores/storeAccess', () => ({ getMixerStoreRefOrNull: () => null, getTrackerStoreRef: () => null }));
+vi.mock('@stores/storeAccess', () => ({ getMixerStoreRefOrNull: () => null, getTrackerStoreRef: () => null, registerRebuildDubConnections: () => {} }));
 vi.mock('@stores/useDubStore', () => ({ useDubStore: { getState: () => ({}), subscribe: () => () => {} } }));
 vi.mock('@utils/audio-context', () => ({ getNativeAudioNode: () => null }));
 

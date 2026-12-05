@@ -825,22 +825,14 @@ export async function getDubBusState(): Promise<Record<string, unknown>> {
 
   // Dub-send values from the mixer store (what the user has dialed).
   const mixer = useMixerStore.getState();
-  // Each channel's sound-shaping slot: what the user chose, and what the
-  // engine is running now (a channelShape move may be holding it).
-  let shapeOf: ((ch: number) => { kind: string; value: number; heldByMove: boolean } | null) = () => null;
-  try {
-    const { getChannelRoutedEffectsManager } = await import('../../engine/tone/ChannelRoutedEffects');
-    const mgr = getChannelRoutedEffectsManager();
-    if (mgr) shapeOf = (ch) => mgr.getEffectiveChannelShape(ch);
-  } catch { /* engine not loaded */ }
+  // The sound-shaping slot is the store's: a channelShape move turns it
+  // through the same action as the strip control.
   const channelDubSends = mixer.channels.map((c, i) => {
-    const live = shapeOf(i);
     return {
       index: i,
       dubSend: c.dubSend,
       shape: c.dubShape,
       shapeValue: c.dubShapeValue,
-      ...(live?.heldByMove ? { heldByMove: true, liveShape: live.kind, liveShapeValue: live.value } : {}),
     };
   });
 

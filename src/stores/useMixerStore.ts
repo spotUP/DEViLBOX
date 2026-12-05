@@ -1327,8 +1327,7 @@ export const useMixerStore = create<MixerStore>()(
         state.channels[ch].dubShape = kind;
         state.channels[ch].dubShapeValue = next;
       });
-      // The manager applies it — or a shape move holding the channel, which
-      // hands back to this value when it releases.
+      // The manager applies it; a channelShape move turns the slot through here too.
       try { getChannelRoutedEffectsManager()?.applyChannelShape(ch); } catch { /* engine not ready */ }
       if (!opts?.transient) {
         void (async () => {
