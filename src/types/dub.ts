@@ -232,7 +232,7 @@ export interface DubBusSettings {
   //   5=H1+reverb,  6=H2+reverb,  7=H3+reverb
   //   8=H1+H2+reverb,  9=H2+H3+reverb,  10=H1+H3+reverb
   //   11=all heads+reverb,  12=reverb only
-  echoMode: number;  // 1-12, default 4 (H2+H3 — the classic dub multi-tap)
+  echoMode: number;  // 1-12, default 1 (single head)
 
   // ─── SpaceEcho in-feedback filters ───────────────────────────────────────
   // HPF in the feedback path prevents low-end buildup: each repeat passes
@@ -434,12 +434,9 @@ export const DEFAULT_DUB_BUS: DubBusSettings = {
   throwBeats: 0.5,
   sirenFeedback: 0.85,
   filterDropHz: 220,
-  // BPM-sync defaults: both off. User opts in via the Dub Bus panel for
-  // locked-to-the-groove behavior. Defaulting sync on caused confusion in
-  // first-time UX where the tracker transport BPM (e.g. 120) didn't match
-  // the DJ deck's BPM (e.g. 140) — echoes felt "off" until the user
-  // realized they had to pick a sync division explicitly.
-  echoSyncDivision: 'off',
+  // Echo sync defaults to the dotted eighth (owner decision 2026-12-05);
+  // throw quantize stays off.
+  echoSyncDivision: '1/8D',
   throwQuantize: 'off',
 
   // Coloring defaults — mild Tubby shelf out of the box so the bus has
@@ -485,7 +482,7 @@ export const DEFAULT_DUB_BUS: DubBusSettings = {
   sweepDepthMs:     4,
   sweepFeedback:    0.72,
   tapeSatMode:      'single',
-  echoMode:         4,        // H2+H3 — classic dub two-tap timing
+  echoMode:         1,        // single head, plain repeats (owner decision 2026-12-05)
   echoFeedbackHpfHz: 350,   // was 250 — more low-end cleanup each repeat pass
   echoFeedbackLpfHz: 4000,
   // Default stage is 'madprofessor', NOT 'off'.

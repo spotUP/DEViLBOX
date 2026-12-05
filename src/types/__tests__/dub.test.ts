@@ -122,3 +122,10 @@ describe('dub return gain calibration', () => {
     expect(order).toEqual(['perry', 'jammy', 'tubby', 'madProfessor', 'scientist']);
   });
 });
+
+describe('DEFAULT_DUB_BUS echo defaults', () => {
+  it('starts on dotted-eighth sync with the single-head Space Echo mode', () => {
+    expect(DEFAULT_DUB_BUS.echoSyncDivision).toBe('1/8D');
+    expect(DEFAULT_DUB_BUS.echoMode).toBe(1);
+  });
+});
