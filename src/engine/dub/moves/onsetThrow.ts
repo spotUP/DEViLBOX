@@ -43,7 +43,7 @@ export const throwRests = (target: ThrowTarget): boolean => aimAt(target) === 'r
 
 export function onsetThrow(
   { bus, channelId, deckId, bpm, part }: Pick<DubMoveContext, 'bus'> & ThrowTarget,
-  opts: { attack: number; holdMs: number; feedbackBoost: number; feedbackMs: number },
+  opts: { attack: number; holdMs: number; feedbackBoost: number; feedbackMs: number; tape?: boolean },
 ): DubMoveHandle & { onsetMs: number } {
   const aimed = aimAt({ channelId, deckId, bpm, part });
   if (aimed === 'rest') return { onsetMs: 0, dispose() {} };
@@ -59,6 +59,8 @@ export function onsetThrow(
       ? bus.openChannelTap(channelId, 1.0, opts.attack, { deckId })
       : bus.openChannelTap(channelId, 1.0, opts.attack);
     bus.modulateFeedback(opts.feedbackBoost, opts.feedbackMs);
+    // Distinct repeats: spring held back, echo fully wet (DubBus.voiceTapeThrow).
+    if (opts.tape) bus.voiceTapeThrow?.(opts.feedbackMs);
   };
   const openTimer = waitMs > 0 ? setTimeout(open, waitMs) : null;
   if (!openTimer) open();

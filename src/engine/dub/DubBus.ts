@@ -93,6 +93,8 @@ const MASTER_HPF_IDLE_HZ = 20;
 /** The sidechain pump's compressor curve (knee dB, ratio) and its threshold for a SIDECHAIN amount. */
 const SIDECHAIN_KNEE_DB = 6;
 const SIDECHAIN_RATIO = 6;
+/** Spring wet kept under a tape throw, as a share of the knob (voiceTapeThrow). */
+const TAPE_THROW_SPRING_SCALE = 0.15;
 const sidechainThresholdDb = (amount: number | undefined) => -6 - (amount ?? 0.15) * 30;
 /** The glue compressor's curve when engaged. */
 const GLUE_THRESHOLD_DB = -14;
@@ -3624,6 +3626,7 @@ export class DubBus {
     for (const t of this.throwTimers) clearTimeout(t);
     this.throwTimers.clear();
     this.feedbackBoosts.clear();
+    this.tapeThrows = 0;
     // Also cancel pending quantized throws that are waiting for a beat
     // boundary. These live in a module-level set inside DubActions; without
     // this call, a "bar"-quantized throw scheduled 2 s in the future would
@@ -4485,7 +4488,8 @@ export class DubBus {
       // Keep a running throw boost: a settings write mid-throw used to drop the
       // tail back to the knob value.
       this.echo.setIntensity(this._echoIntensityTarget(merged.echoIntensity));
-      this.echo.wet = merged.echoWet;
+      this.echo.wet = this._echoWetTarget(merged.echoWet);
+      if (this.tapeThrows > 0) this._setSpringWet(this._springWetTarget(merged.springWet));
     }
     this.echo.setRate(merged.echoRateMs);
     // Route mode to the correct engine: SpaceEcho uses echoMode (1-12),
@@ -6224,6 +6228,46 @@ export class DubBus {
 
   /** Feedback boosts still running, one per modulateFeedback call. */
   private feedbackBoosts = new Set<{ delta: number }>();
+
+  /** Tape throws still running (voiceTapeThrow), each holding the spring back and the echo fully wet. */
+  private tapeThrows = 0;
+
+  /** Spring wet for the bus as it is now: the knob, or a trace of it while a tape throw rings out. */
+  private _springWetTarget(base = this.settings.springWet): number {
+    return this.tapeThrows > 0 ? base * TAPE_THROW_SPRING_SCALE : base;
+  }
+
+  /** Echo wet for the bus as it is now: the knob, or fully wet while a tape throw rings out. */
+  private _echoWetTarget(base = this.settings.echoWet): number {
+    return this.tapeThrows > 0 ? 1 : base;
+  }
+
+  /**
+   * Voice the next `ms` as a tape throw: distinct repeats, not a reverb tail.
+   *
+   * Measured 2026-12-05 (zzSkankEchoVoice probe, madProfessor, one 80 ms stab
+   * into the bus, feedback 0.50): the first repeat came out -12.9 dB under
+   * the stab and only 9.5 dB above the gap after it. The spring after the
+   * echo (echoSpring) and on the input (parallel) filled every gap with its
+   * tail, so the repeats read as a reverb; springWet 0 gave 25 dB gaps. The
+   * echo itself ran at echoWet 0.55, 5 dB under full. Spring at 15 % of its
+   * knob plus echo wet 1 put repeat 1 at -8.4 dB with 22 dB gaps.
+   * Overlapping throws hold until the last one ends; dubPanic clears them.
+   */
+  voiceTapeThrow(ms: number): void {
+    if (!this.enabled) return;
+    this.tapeThrows++;
+    this._setSpringWet(this._springWetTarget());
+    this.echo.wet = this._echoWetTarget();
+    const t = setTimeout(() => {
+      this.throwTimers.delete(t);
+      this.tapeThrows = Math.max(0, this.tapeThrows - 1);
+      if (!this.enabled || this._draining) return;
+      this._setSpringWet(this._springWetTarget());
+      this.echo.wet = this._echoWetTarget();
+    }, ms);
+    this.throwTimers.add(t);
+  }
 
   /** Echo intensity the engine should run at: the knob plus the largest running throw boost. */
   private _echoIntensityTarget(base = this.settings.echoIntensity): number {
@@ -8659,6 +8703,7 @@ export class DubBus {
     for (const t of this.throwTimers) clearTimeout(t);
     this.throwTimers.clear();
     this.feedbackBoosts.clear();
+    this.tapeThrows = 0;
     clearAllPendingThrows();
     this.actionReleasers.clear();
     // Stop the pink noise source first so it doesn't keep the graph alive.

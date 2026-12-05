@@ -123,7 +123,7 @@ describe('T1 — the shape, which is what actually broke', () => {
     const bus = fakeBus(calls);
     skankEchoThrow.execute(ctx(bus, 120));
     // capture 0.5 beat + tail of six dotted-eighth repeats (4.5 beats) = 2500 ms at 120 BPM.
-    expect(calls.feedback).toEqual([{ delta: 0.12, ms: 2500 }]);
+    expect(calls.feedback).toEqual([{ delta: 0.2, ms: 2500 }]);
     expect(calls.feedback[0].ms).not.toBe(8000);
   });
 
@@ -154,7 +154,7 @@ describe('T1 — the shape, which is what actually broke', () => {
     expect(calls.taps).toHaveLength(0);               // the bar line / tick is not the chop
     vi.advanceTimersByTime(20);                       // 10 ms ahead of the onset
     expect(calls.taps).toEqual([{ channelId: 2, amount: 1.0 }]);
-    expect(calls.feedback).toEqual([{ delta: 0.12, ms: 2500 }]);
+    expect(calls.feedback).toEqual([{ delta: 0.2, ms: 2500 }]);
     vi.advanceTimersByTime(249);
     expect(calls.closes).toBe(0);                     // still inside the one-chop window
     vi.advanceTimersByTime(1);

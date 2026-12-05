@@ -39,6 +39,13 @@
 import type { DubMove } from './_types';
 import { onsetThrow, throwRests } from './onsetThrow';
 
+/**
+ * Feedback added for a skank throw. 0.12 (madProfessor 0.38 -> 0.50) lost
+ * about 6 dB a repeat: repeat 4 was 24 dB under the stab. 0.20 (-> 0.58)
+ * loses about 4.5 dB a repeat, so four to six repeats stay audible.
+ */
+export const SKANK_THROW_FEEDBACK_BOOST = 0.2;
+
 const beatMs = (bpm: number) => 60000 / Math.max(30, Math.min(300, bpm));
 
 /** Shared implementation — `division` is the echo time as a fraction of a beat. */
@@ -47,7 +54,7 @@ export function makeSkankThrow(id: string, division: number): DubMove {
     id,
     kind: 'trigger',
     // tailBeats defaults to six repeats of the echo time (see execute).
-    defaults: { captureBeats: 0.5, feedbackBoost: 0.12 },
+    defaults: { captureBeats: 0.5, feedbackBoost: SKANK_THROW_FEEDBACK_BOOST },
 
     execute({ bus, channelId, deckId, params, bpm, part = 'skank' }) {
       if (channelId === undefined) return null;
@@ -68,7 +75,7 @@ export function makeSkankThrow(id: string, division: number): DubMove {
       // skank is silent (2026-12-05). onsetThrow opens 10 ms ahead of the
       // onset and times capture + tail from the onset; the DJ deck path keeps
       // the fire-time capture.
-      const feedbackBoost = params.feedbackBoost ?? 0.12;
+      const feedbackBoost = params.feedbackBoost ?? SKANK_THROW_FEEDBACK_BOOST;
 
       // Delay time is set for the duration of the gesture only. The bus-wide
       // `echoSyncDivision` setting is the user's; we borrow the rate and give
@@ -81,7 +88,7 @@ export function makeSkankThrow(id: string, division: number): DubMove {
       bus.setEchoRate(Math.round(beat * division));
 
       const throwHandle = onsetThrow({ bus, channelId, deckId, bpm, part }, {
-        attack: 0.005, holdMs: captureMs, feedbackBoost, feedbackMs: captureMs + tailMs,
+        attack: 0.005, holdMs: captureMs, feedbackBoost, feedbackMs: captureMs + tailMs, tape: true,
       });
 
       let done = false;
