@@ -5,7 +5,6 @@ import { isTextEntryTarget } from '@/lib/keyboard/isTextEntryTarget';
  * Edit operations (undo/redo, cut/copy/paste, transpose, etc.) remain here.
  */
 
-import { columnPatchAt } from '@/lib/tracker/columnPatchAt';
 import { useEffect, useCallback, useRef } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import { useTrackerStore, useCursorStore, useTransportStore, useInstrumentStore } from '@stores';
@@ -24,7 +23,7 @@ import { amplifySelectionHelper } from '@stores/tracker/patternEditActions';
 import { resolveFt2BlockKey } from '@lib/tracker/blockKeymap';
 import { isKeyHandled } from '@lib/tracker/keyHandledSentinel';
 import { formatModeOwnsEditKey, windowHandlerWritesCells } from '@lib/tracker/formatModeKeyOwnership';
-import type { EditorBehavior } from '@engine/keyboard/EditorBehavior';
+import { clearFieldAtCursor, clearCellAtCursor } from '@engine/keyboard/commands/edit';
 
 /** PT default jump rows for F6-F10 (0=0%, 1=25%, 2=50%, 3=75%, 4=last row) */
 function ptDefaultJumpRow(posIndex: number, patternLength: number): number {
@@ -153,65 +152,7 @@ export const useTrackerInput = () => {
     deleteRow(cursorRef.current.channelIndex, cursorRef.current.rowIndex);
   }, [deleteRow]);
 
-  // Behavior-aware delete: what to clear depends on scheme + cursor position
-  const deleteByCursorField = useCallback((behavior: EditorBehavior) => {
-    const ch = cursorRef.current.channelIndex;
-    const row = cursorRef.current.rowIndex;
-    const colType = cursorRef.current.columnType;
 
-    switch (behavior.deleteClearsWhat) {
-      case 'note-inst-vol': {
-        // FT2: Delete clears note+instrument+volume on note column, or cursor field
-        if (colType === 'note') {
-          const nci = cursorRef.current.noteColumnIndex ?? 0;
-          setCell(ch, row, columnPatchAt(ch, row, nci, { note: 0, instrument: 0, volume: 0 }));
-        } else if (colType === 'instrument') {
-          const nci = cursorRef.current.noteColumnIndex ?? 0;
-          setCell(ch, row, columnPatchAt(ch, row, nci, { instrument: 0 }));
-        } else if (colType === 'volume') {
-          const nci = cursorRef.current.noteColumnIndex ?? 0;
-          setCell(ch, row, columnPatchAt(ch, row, nci, { volume: 0 }));
-        } else if (colType === 'effTyp' || colType === 'effParam') {
-          setCell(ch, row, { effTyp: 0, eff: 0 });
-        } else if (colType === 'effTyp2' || colType === 'effParam2') {
-          setCell(ch, row, { effTyp2: 0, eff2: 0 });
-        } else if (colType === 'probability') {
-          setCell(ch, row, { probability: undefined });
-        } else {
-          clearCell(ch, row);
-        }
-        break;
-      }
-      case 'cursor-field': {
-        // IT/Renoise: Delete clears only the field at cursor position
-        if (colType === 'note') {
-          const nci = cursorRef.current.noteColumnIndex ?? 0;
-          setCell(ch, row, columnPatchAt(ch, row, nci, { note: 0 }));
-        } else if (colType === 'instrument') {
-          const nci = cursorRef.current.noteColumnIndex ?? 0;
-          setCell(ch, row, columnPatchAt(ch, row, nci, { instrument: 0 }));
-        } else if (colType === 'volume') {
-          const nci = cursorRef.current.noteColumnIndex ?? 0;
-          setCell(ch, row, columnPatchAt(ch, row, nci, { volume: 0 }));
-        } else if (colType === 'effTyp' || colType === 'effParam') {
-          setCell(ch, row, { effTyp: 0, eff: 0 });
-        } else if (colType === 'effTyp2' || colType === 'effParam2') {
-          setCell(ch, row, { effTyp2: 0, eff2: 0 });
-        } else if (colType === 'probability') {
-          setCell(ch, row, { probability: undefined });
-        } else {
-          clearCell(ch, row);
-        }
-        break;
-      }
-      case 'note-sample': {
-        // PT: Delete clears note + sample number
-        const nci = cursorRef.current.noteColumnIndex ?? 0;
-        setCell(ch, row, columnPatchAt(ch, row, nci, { note: 0, instrument: 0 }));
-        break;
-      }
-    }
-  }, [setCell, clearCell]);
 
   // Handle keyboard input — edit operations that remain in the composition hook
   const handleKeyDown = useCallback(
@@ -505,11 +446,11 @@ export const useTrackerInput = () => {
               });
             } else {
               // Bare Delete: behavior-determined
-              deleteByCursorField(behavior);
+              clearFieldAtCursor();
             }
           } else {
             // Non-FT2 schemes: bare Delete only, behavior-determined
-            deleteByCursorField(behavior);
+            clearFieldAtCursor();
           }
 
           if (behavior.advanceOnDelete && editStep > 0 && !isPlaying) {
@@ -519,51 +460,15 @@ export const useTrackerInput = () => {
         }
       }
 
-      // Backspace: Delete previous note/line (requires edit mode)
-      // Backspace: Behavior-aware (requires edit mode)
+      // Backspace: column-aware clear like Delete; Shift+Backspace clears the whole cell (requires edit mode)
       if (key === 'Backspace' && recordMode) {
-        const behavior = useEditorStore.getState().activeBehavior;
         e.preventDefault();
-        if (e.metaKey) {
-          // Cmd+Backspace: clear current field and advance (same for all schemes)
-          deleteByCursorField(behavior);
-          if (editStep > 0 && !isPlaying) {
-            moveCursorToRow((cursorRef.current.rowIndex + editStep) % pattern.length);
-          }
-        } else if (e.shiftKey) {
-          // Shift+Backspace: move up + delete row (pull up)
-          if (cursorRef.current.rowIndex > 0) {
-            moveCursor('up');
-            handleDeleteRow();
-          }
+        if (e.shiftKey) {
+          clearCellAtCursor();
         } else {
-          // Plain Backspace: behavior-dependent
-          switch (behavior.backspaceBehavior) {
-            case 'pull-delete':
-              // FT2: move up, then clear cell (like FT2's backspace)
-              if (cursorRef.current.rowIndex > 0) {
-                moveCursor('up');
-                clearCell(cursorRef.current.channelIndex, cursorRef.current.rowIndex);
-              } else {
-                clearCell(cursorRef.current.channelIndex, 0);
-              }
-              break;
-            case 'clear-prev':
-              // PT: move up, clear cell
-              if (cursorRef.current.rowIndex > 0) {
-                moveCursor('up');
-                clearCell(cursorRef.current.channelIndex, cursorRef.current.rowIndex);
-              } else {
-                clearCell(cursorRef.current.channelIndex, 0);
-              }
-              break;
-            case 'pull-channel':
-              // IT: pull rows up in current channel only
-              if (cursorRef.current.rowIndex > 0) {
-                moveCursor('up');
-                handleDeleteRow();
-              }
-              break;
+          clearFieldAtCursor();
+          if (e.metaKey && editStep > 0 && !isPlaying) {
+            moveCursorToRow((cursorRef.current.rowIndex + editStep) % pattern.length);
           }
         }
         return;
@@ -1696,7 +1601,6 @@ export const useTrackerInput = () => {
       pastePushForward,
       handleInsertRow,
       handleDeleteRow,
-      deleteByCursorField,
       transposeSelection,
       readMacroSlot,
       writeMacroSlot,

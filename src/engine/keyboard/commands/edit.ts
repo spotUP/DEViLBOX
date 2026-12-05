@@ -9,54 +9,40 @@ import { useCursorStore } from '@/stores/useCursorStore';
 import { useUIStore } from '@stores/useUIStore';
 
 /**
- * Delete note/data at cursor position — behavior-aware.
- * FT2: clears note+inst+vol for the active note column
- * IT: clears only the field at cursor position
- * PT: clears note+sample (no volume column)
+ * Clear the field under the cursor, in every keyboard scheme (Delete and Backspace).
+ * Note column: note + instrument (FT2 Del, PT Del, OpenMPT IT-style Del all do this).
+ * Instrument / volume column: that field only. Effect column: that slot's type + param.
+ * Never touches the volume column or effect commands unless the cursor is on them.
  */
-export function deleteNote(): boolean {
+export function clearFieldAtCursor(): void {
   const { cursor } = useCursorStore.getState();
   const { setCell } = useTrackerStore.getState();
-  const behavior = useEditorStore.getState().activeBehavior;
+  const ch = cursor.channelIndex;
+  const row = cursor.rowIndex;
   const nci = cursor.noteColumnIndex ?? 0;
-
-  if (behavior.deleteClearsWhat === 'cursor-field') {
-    // IT/Renoise style: clear only the current column
-    if (cursor.columnType === 'note') {
-      setCell(cursor.channelIndex, cursor.rowIndex, columnPatchAt(cursor.channelIndex, cursor.rowIndex, nci, { note: 0 }));
-    } else if (cursor.columnType === 'instrument') {
-      setCell(cursor.channelIndex, cursor.rowIndex, columnPatchAt(cursor.channelIndex, cursor.rowIndex, nci, { instrument: 0 }));
-    } else if (cursor.columnType === 'volume') {
-      setCell(cursor.channelIndex, cursor.rowIndex, columnPatchAt(cursor.channelIndex, cursor.rowIndex, nci, { volume: 0 }));
-    } else if (cursor.columnType === 'effTyp') {
-      setCell(cursor.channelIndex, cursor.rowIndex, { effTyp: 0, eff: 0, effect: '' });
-    } else if (cursor.columnType === 'effParam') {
-      setCell(cursor.channelIndex, cursor.rowIndex, { eff: 0 });
-    } else if (cursor.columnType === 'effTyp2') {
-      setCell(cursor.channelIndex, cursor.rowIndex, { effTyp2: 0, eff2: 0, effect2: '' });
-    } else if (cursor.columnType === 'effParam2') {
-      setCell(cursor.channelIndex, cursor.rowIndex, { eff2: 0 });
-    } else {
-      setCell(cursor.channelIndex, cursor.rowIndex, { [cursor.columnType]: 0 });
-    }
-  } else if (behavior.deleteClearsWhat === 'note-sample') {
-    // PT style: clear note+instrument (no volume column)
-    if (cursor.columnType === 'note' || cursor.columnType === 'instrument') {
-      setCell(cursor.channelIndex, cursor.rowIndex, columnPatchAt(cursor.channelIndex, cursor.rowIndex, nci, { note: 0, instrument: 0 }));
-    } else if (cursor.columnType === 'effTyp' || cursor.columnType === 'effParam') {
-      setCell(cursor.channelIndex, cursor.rowIndex, { effTyp: 0, eff: 0, effect: '' });
-    } else {
-      setCell(cursor.channelIndex, cursor.rowIndex, { [cursor.columnType]: 0 });
-    }
-  } else {
-    // FT2 style: clear note+inst+vol for the active note column
-    if (cursor.columnType === 'note' || cursor.columnType === 'instrument' || cursor.columnType === 'volume') {
-      setCell(cursor.channelIndex, cursor.rowIndex, columnPatchAt(cursor.channelIndex, cursor.rowIndex, nci, { note: 0, instrument: 0, volume: 0 }));
-    } else {
-      const { clearCell } = useTrackerStore.getState();
-      clearCell(cursor.channelIndex, cursor.rowIndex);
-    }
+  switch (cursor.columnType) {
+    case 'note': setCell(ch, row, columnPatchAt(ch, row, nci, { note: 0, instrument: 0 })); break;
+    case 'instrument': setCell(ch, row, columnPatchAt(ch, row, nci, { instrument: 0 })); break;
+    case 'volume': setCell(ch, row, columnPatchAt(ch, row, nci, { volume: 0 })); break;
+    case 'effTyp': case 'effParam': setCell(ch, row, { effTyp: 0, eff: 0, effect: '' }); break;
+    case 'effTyp2': case 'effParam2': setCell(ch, row, { effTyp2: 0, eff2: 0, effect2: '' }); break;
+    case 'probability': setCell(ch, row, { probability: undefined }); break;
+    default: setCell(ch, row, { [cursor.columnType]: 0 });
   }
+}
+
+/** Clear note, instrument, volume and every effect column of the cursor channel on this row (Shift+Backspace). */
+export function clearCellAtCursor(): boolean {
+  const { cursor } = useCursorStore.getState();
+  useTrackerStore.getState().clearCell(cursor.channelIndex, cursor.rowIndex);
+  return true;
+}
+
+/** Delete / Backspace: clear the field under the cursor, then advance if the scheme says so. */
+export function deleteNote(): boolean {
+  const { cursor } = useCursorStore.getState();
+  const behavior = useEditorStore.getState().activeBehavior;
+  clearFieldAtCursor();
 
   // Advance cursor if behavior says so
   if (behavior.advanceOnDelete) {

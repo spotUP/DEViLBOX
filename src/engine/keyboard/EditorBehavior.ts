@@ -74,21 +74,11 @@ export interface EditorBehavior {
   readonly advanceOnDelete: boolean;
 
   // ── Delete behavior ─────────────────────────────────────────────────────
-  /** What bare Delete clears:
-   *  'note-inst-vol' = clears note + instrument + volume (FT2)
-   *  'cursor-field'  = clears only the field at cursor (IT)
-   *  'note-sample'   = clears note + sample number (PT) */
-  readonly deleteClearsWhat: 'note-inst-vol' | 'cursor-field' | 'note-sample';
+  // Bare Delete and Backspace clear the field under the cursor in every scheme
+  // (clearFieldAtCursor, commands/edit.ts); Shift+Backspace clears the whole cell.
   /** FT2-style modifier delete variants:
    *  Shift+Del = clear entire row, Ctrl+Del = clear vol+eff, Alt+Del = clear eff only */
   readonly deleteModifierVariants: boolean;
-
-  // ── Backspace behavior ──────────────────────────────────────────────────
-  /** What Backspace does:
-   *  'pull-delete' = pull rows up (FT2)
-   *  'clear-prev'  = move up then clear (alternative)
-   *  'pull-channel' = pull only current channel (IT) */
-  readonly backspaceBehavior: 'pull-delete' | 'clear-prev' | 'pull-channel';
 
   // ── Insert row behavior ─────────────────────────────────────────────────
   /** Insert key in edit mode pushes rows down.
@@ -170,9 +160,7 @@ const ft2Behavior: EditorBehavior = {
   skipHiddenVolumeColumn: true,
   advanceOnNote: true,
   advanceOnDelete: true,
-  deleteClearsWhat: 'note-inst-vol',
   deleteModifierVariants: true,
-  backspaceBehavior: 'pull-delete',
   insertShiftAllChannels: true,
   insertTogglesMode: true,
   selectionModifier: 'alt',
@@ -214,9 +202,7 @@ const protrackerBehavior: EditorBehavior = {
   skipHiddenVolumeColumn: false,
   advanceOnNote: true,
   advanceOnDelete: false,
-  deleteClearsWhat: 'note-sample',
   deleteModifierVariants: false,
-  backspaceBehavior: 'clear-prev',
   insertShiftAllChannels: false,
   insertTogglesMode: false,
   selectionModifier: 'shift',
@@ -258,9 +244,7 @@ const impulseTrackerBehavior: EditorBehavior = {
   skipHiddenVolumeColumn: false,
   advanceOnNote: true,
   advanceOnDelete: false,
-  deleteClearsWhat: 'cursor-field',
   deleteModifierVariants: false,
-  backspaceBehavior: 'pull-channel',
   insertShiftAllChannels: false,
   insertTogglesMode: false,
   selectionModifier: 'shift',
@@ -302,9 +286,7 @@ const renoIseBehavior: EditorBehavior = {
   skipHiddenVolumeColumn: false,
   advanceOnNote: true,
   advanceOnDelete: true,
-  deleteClearsWhat: 'cursor-field',
   deleteModifierVariants: false,
-  backspaceBehavior: 'pull-channel',
   insertShiftAllChannels: true,
   insertTogglesMode: false,
   selectionModifier: 'shift',
@@ -346,9 +328,7 @@ const openmptBehavior: EditorBehavior = {
   skipHiddenVolumeColumn: false,
   advanceOnNote: true,
   advanceOnDelete: true,
-  deleteClearsWhat: 'note-inst-vol',
   deleteModifierVariants: true,
-  backspaceBehavior: 'pull-delete',
   insertShiftAllChannels: true,
   insertTogglesMode: true,
   selectionModifier: 'shift',
@@ -390,9 +370,7 @@ const octamedBehavior: EditorBehavior = {
   skipHiddenVolumeColumn: false,
   advanceOnNote: true,
   advanceOnDelete: false,
-  deleteClearsWhat: 'cursor-field',
   deleteModifierVariants: false,
-  backspaceBehavior: 'clear-prev',
   insertShiftAllChannels: false,
   insertTogglesMode: false,
   selectionModifier: 'shift',

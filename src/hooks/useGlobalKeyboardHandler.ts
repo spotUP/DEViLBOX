@@ -35,7 +35,7 @@ import {
   cursorRowStart, cursorRowEnd, markBlock
 } from '@engine/keyboard/commands/cursor';
 import {
-  deleteNote, deleteAndPull, insertRow, toggleEditMode,
+  deleteNote, deleteAndPull, insertRow, toggleEditMode, clearFieldAtCursor, clearCellAtCursor,
   clearPattern, clearChannel, toggleInsertMode, advanceToNextRow,
   toggleMaskAtCursor, storeEffectMacro, recallEffectMacro,
   setOctave0, setOctave1, setOctave2, setOctave3, setOctave4, setOctave5, setOctave6, setOctave7,
@@ -249,7 +249,8 @@ function initializeRegistry() {
     { name: 'page_down', contexts: ['pattern'], handler: cursorPageDown, description: 'Page down' },
     
     // === EDITING ===
-    { name: 'delete_note', contexts: ['pattern'], handler: deleteNote, description: 'Delete note at cursor' },
+    { name: 'delete_note', contexts: ['pattern'], handler: deleteNote, description: 'Clear field at cursor' },
+    { name: 'clear_cell', contexts: ['pattern'], handler: clearCellAtCursor, description: 'Clear note and all commands on this row of the channel' },
     { name: 'delete_and_pull', contexts: ['pattern'], handler: deleteAndPull, description: 'Delete and pull up rows' },
     { name: 'delete_and_pull_up', contexts: ['pattern'], handler: deleteAndPull, description: 'Delete and pull up rows' },
     { name: 'delete_line', contexts: ['pattern'], handler: deleteAndPull, description: 'Delete line' },
@@ -1028,19 +1029,7 @@ function initializeRegistry() {
     { name: 'insert_note_off', contexts: ['pattern'], handler: insertKeyoff, description: 'Insert note off (===)' },
     { name: 'insert_note_off_a', contexts: ['pattern'], handler: insertKeyoff, description: 'Insert note off (alternate)' },
     { name: 'insert_note_fade', contexts: ['pattern'], handler: insertFadeOut, description: 'Insert note fade' },
-    { name: 'clear_field', contexts: ['pattern'], handler: () => {
-      const { cursor } = useCursorStore.getState();
-      const { setCell } = useTrackerStore.getState();
-      const col = cursor.columnType;
-      if (col === 'note') setCell(cursor.channelIndex, cursor.rowIndex, { note: 0 });
-      else if (col === 'instrument') setCell(cursor.channelIndex, cursor.rowIndex, { instrument: 0 });
-      else if (col === 'volume') setCell(cursor.channelIndex, cursor.rowIndex, { volume: 0 });
-      else if (col === 'effTyp') setCell(cursor.channelIndex, cursor.rowIndex, { effTyp: 0 });
-      else if (col === 'effParam') setCell(cursor.channelIndex, cursor.rowIndex, { eff: 0 });
-      else if (col === 'effTyp2') setCell(cursor.channelIndex, cursor.rowIndex, { effTyp2: 0 });
-      else if (col === 'effParam2') setCell(cursor.channelIndex, cursor.rowIndex, { eff2: 0 });
-      return true;
-    }, description: 'Clear current field' },
+    { name: 'clear_field', contexts: ['pattern'], handler: () => { clearFieldAtCursor(); return true; }, description: 'Clear current field' },
     { name: 'clear_field_and_step_it', contexts: ['pattern'], handler: () => {
       const { cursor } = useCursorStore.getState();
       const { setCell } = useTrackerStore.getState();
@@ -2005,7 +1994,7 @@ export function useGlobalKeyboardHandler(options: UseGlobalKeyboardHandlerOption
           'play_song', 'play_song_from_order', 'play_song_alt', 'play_from_start',
           'play_pattern', 'play_from_cursor', 'play_row', 'play_line', 'play_block',
           'play_stop_toggle', 'stop', 'stop_and_reset', 'pause',
-          'delete_note', 'delete_and_pull', 'delete_and_pull_up', 'delete_line',
+          'delete_note', 'clear_cell', 'clear_field', 'delete_and_pull', 'delete_and_pull_up', 'delete_line',
           'insert_row', 'insert_line', 'clear_pattern', 'clear_channel',
           'cut_row', 'cut_note', 'clear_note', 'clear_row', 'delete_row_pull_up',
           'toggle_edit_mode', 'toggle_record', 'recording',
