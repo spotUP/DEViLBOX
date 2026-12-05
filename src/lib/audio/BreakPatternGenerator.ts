@@ -76,6 +76,11 @@ export interface ChopOptions {
    * snare on two and four, or three in half-time): the backbone rule wins there.
    */
   locked?: ChopEvent[];
+  /**
+   * Most distinct slices the events may use (16 for the Up Rough demo system 4k tier, whose step keeps
+   * a 4-bit slice index). Unset = no cap. See `capChopSlices`; the events keep their source indices.
+   */
+  maxSlices?: number;
 }
 
 /** Character presets of the Generate section: drift, fill frequency and the fill knobs together. */
@@ -374,7 +379,42 @@ export function generateChopPattern(
       events.push(...barEvents.sort((a, b) => a.step - b.step));
     }
   }
+  if (options.maxSlices !== undefined && options.maxSlices >= 1) {
+    // A post-pass, so the draws of a seed stay as they were.
+    const remap = capChopSlices(slices, options.maxSlices);
+    for (const e of events) e.slice = remap[e.slice] ?? e.slice;
+  }
   return events;
+}
+
+const CAP_CLASSES: readonly HitClass[] = ['kick', 'snare', 'hat', 'ghost'];
+
+/**
+ * The slice each slice plays under a cap of `maxSlices` distinct slices (identity when the break has
+ * no more). Kept: round robin over kick, snare, hat, ghost, each class loudest first (amp desc, then
+ * lower index), until `maxSlices` are kept. A dropped slice plays the loudest kept slice of its class,
+ * else the kept slice nearest in break position (bar * 16 + step), the lower index on a tie.
+ */
+export function capChopSlices(slices: readonly ChopSlice[], maxSlices: number): number[] {
+  const all = slices.map((_, i) => i);
+  if (slices.length <= maxSlices) return all;
+  const byClass = CAP_CLASSES.map((c) => all.filter((i) => slices[i].hitClass === c)
+    .sort((a, b) => slices[b].amp - slices[a].amp || a - b));
+  const kept: number[] = [];
+  for (let round = 0; kept.length < maxSlices && byClass.some((l) => round < l.length); round++) {
+    for (const list of byClass) if (round < list.length && kept.length < maxSlices) kept.push(list[round]);
+  }
+  const keep = new Set(kept);
+  const pos = (i: number) => slices[i].bar * 16 + slices[i].step;
+  return all.map((i) => {
+    if (keep.has(i)) return i;
+    const same = byClass[CAP_CLASSES.indexOf(slices[i].hitClass)]?.find((k) => keep.has(k));
+    if (same !== undefined) return same;
+    return kept.reduce((best, k) => {
+      const d = Math.abs(pos(k) - pos(i)), bd = Math.abs(pos(best) - pos(i));
+      return d < bd || (d === bd && k < best) ? k : best;
+    });
+  });
 }
 
 /**
