@@ -15,7 +15,8 @@
  * this note's row until the lane's next note" isolates one instrument on a
  * shared channel without a per-instrument audio tap.
  *
- * No verdicts are made here; this only regroups analyzeSong's.
+ * No verdicts are made here; this only regroups analyzeSong's - except that
+ * lead voices which strike together across channels are one chord part (chordVoices).
  * Plan: thoughts/shared/plans/2026-12-05_part-detection-for-dub.md
  */
 import type { Pattern } from '@typedefs/tracker';
@@ -75,6 +76,61 @@ function kindsFor(want: PartTarget): readonly PartKind[] {
 
 const byCount = (m: Map<number, number>) => [...m.entries()].sort((a, b) => b[1] - a[1] || a[0] - b[0]).map(([k]) => k);
 
+const MELODIC: readonly PartKind[] = ['lead', 'chord', 'skank', 'pad', 'arpeggio'];
+
+/**
+ * Chord voices: melodic parts on different channels that strike together.
+ * A tracker chord is one note per channel, so each voice alone reads as a
+ * 'lead' to the analyzer (1 for me: instrument 8 on channels 6/7/8). Two parts
+ * are chord partners when they share at least 8 rows, 60 % of both parts'
+ * notes, and sound a different pitch class on 80 % of those rows (an octave or
+ * unison double is an echo, not a chord). A 'lead' with a partner becomes the
+ * partner's harmony kind (else 'chord') when it sits in a triangle of partners
+ * or hardly ever moves by step (under 25 % of its notes) - a twin lead in
+ * thirds moves by step and stays a lead (aces high). Owner labels are kept.
+ * Thresholds measured on the classifier corpus (2026-12-05).
+ */
+function chordVoices(analysis: SongAnalysis): Map<string, PartKind> {
+  const kinds = new Map<string, PartKind>();
+  for (const [key, verdict] of analysis.parts) kinds.set(key, partKindOf(verdict));
+  const notes = new Map<string, number[]>(); // part -> pitches in song order
+  const rows = new Map<string, { part: string; channel: number; pitch: number }[]>();
+  for (const o of analysis.onsets) {
+    const kind = kinds.get(o.part);
+    if (!kind || !MELODIC.includes(kind)) continue;
+    (notes.get(o.part) ?? notes.set(o.part, []).get(o.part)!).push(o.pitch);
+    const rowKey = `${o.position}:${o.row}`;
+    (rows.get(rowKey) ?? rows.set(rowKey, []).get(rowKey)!).push(o);
+  }
+  const together = new Map<string, { n: number; differ: number }>();
+  for (const row of rows.values()) for (const a of row) for (const b of row) {
+    if (a.part >= b.part || a.channel === b.channel) continue;
+    const pair = together.get(`${a.part}|${b.part}`) ?? together.set(`${a.part}|${b.part}`, { n: 0, differ: 0 }).get(`${a.part}|${b.part}`)!;
+    pair.n++;
+    if ((a.pitch - b.pitch) % 12 !== 0) pair.differ++;
+  }
+  const partners = new Map<string, Set<string>>();
+  for (const [pair, { n, differ }] of together) {
+    const [a, b] = pair.split('|');
+    if (n < 8 || n < 0.6 * notes.get(a)!.length || n < 0.6 * notes.get(b)!.length || differ < 0.8 * n) continue;
+    (partners.get(a) ?? partners.set(a, new Set()).get(a)!).add(b);
+    (partners.get(b) ?? partners.set(b, new Set()).get(b)!).add(a);
+  }
+  const voices = new Map<string, PartKind>();
+  for (const [part, mates] of partners) {
+    if (kinds.get(part) !== 'lead') continue;
+    if (analysis.parts.get(part)!.evidence.some((e) => e.source === 'explicit')) continue;
+    const pitches = notes.get(part)!;
+    let steps = 0;
+    for (let i = 1; i < pitches.length; i++) { const d = Math.abs(pitches[i] - pitches[i - 1]); if (d === 1 || d === 2) steps++; }
+    const triangle = [...mates].some((m) => [...mates].some((n) => m !== n && partners.get(m)!.has(n)));
+    if (!triangle && steps >= 0.25 * pitches.length) continue;
+    const harmony = [...mates].map((m) => kinds.get(m)!).find((k) => k === 'chord' || k === 'skank' || k === 'pad');
+    voices.set(part, harmony ?? 'chord');
+  }
+  return voices;
+}
+
 const _built = new WeakMap<SongAnalysis, SongParts>();
 
 /** Regroup an analysis by part: its notes are the analysis' own walk, each under its part's verdict. */
@@ -83,10 +139,11 @@ export function buildSongParts(analysis: SongAnalysis): SongParts {
   if (cached) return cached;
   const parts = new Map<PartKind, SongPart>();
   const tally = new Map<PartKind, { inst: Map<number, number>; chan: Map<number, number> }>();
+  const voices = chordVoices(analysis);
   for (const o of analysis.onsets) {
     const verdict = analysis.parts.get(o.part);
     if (!verdict) continue;
-    const kind = partKindOf(verdict);
+    const kind = voices.get(o.part) ?? partKindOf(verdict);
     let part = parts.get(kind);
     if (!part) {
       part = { kind, instruments: [], channels: [], notes: [], byPosition: new Map() };

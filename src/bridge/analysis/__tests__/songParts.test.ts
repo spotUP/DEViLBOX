@@ -105,4 +105,65 @@ describe('song parts', () => {
     const analysis = analyzeSong(song.patterns, song.songPositions ?? [], new Map(song.instruments.map((i) => [i.id, i])));
     expect([...analysis.parts.keys()].filter((k) => k === '5:1' || k.startsWith('5:1:'))).toEqual(['5:1']);
   });
+  // A tracker chord is one note per channel: each voice alone reads as a lead.
+  it.each([
+    ['1 for me', 8, [6, 7, 8]], // a triad, one voice per channel
+    ['hexplosion', 7, [2, 3]], // two voices that never move by step
+  ])('%s: instrument %i struck together on channels %j is one chord part, not leads', async (name, instrument, channels) => {
+    const { parts } = await partsOf(CORPUS.find((p) => p.includes(name))!);
+    const on = (kind: 'lead' | 'chord', channel: number) => (parts.parts.get(kind)?.notes ?? []).filter((n) => n.instrument === instrument && n.channel === channel).length;
+    for (const channel of channels) {
+      expect(on('chord', channel)).toBeGreaterThanOrEqual(8);
+      expect(on('lead', channel)).toBe(0);
+    }
+  });
+
+  // A twin lead in thirds also strikes together, but it moves by step: still the lead.
+  it('aces high: the twin lead (instrument 11, channels 2 and 3) stays a lead', async () => {
+    const { parts } = await partsOf(CORPUS.find((p) => p.includes('aces_high'))!);
+    for (const channel of [2, 3]) {
+      expect((parts.parts.get('lead')?.notes ?? []).filter((n) => n.instrument === 11 && n.channel === channel).length).toBeGreaterThanOrEqual(8);
+      expect((parts.parts.get('chord')?.notes ?? []).some((n) => n.instrument === 11 && n.channel === channel)).toBe(false);
+    }
+  });
+  // A pattern break or position jump ends the position: the rows after it never play,
+  // so no note sits there and the last note of a lane lasts to the break, not to the pattern's end.
+  it.each(['redrum', 'JosSs-Cream', 'world class dub', 'airwolf'])('%s: no part note sits or lasts beyond a pattern break', async (name) => {
+    const { song, order, parts } = await partsOf(CORPUS.find((p) => p.includes(name))!);
+    const breakOf = (position: number) => {
+      const channels = song.patterns[order[position]]?.channels ?? [];
+      for (let row = 0; row < (channels[0]?.rows.length ?? 0); row++) {
+        const cell = channels.map((c) => c.rows[row]).find((c) => c.effTyp === 11 || c.effTyp === 13);
+        if (cell) return { row, nextRow: cell.effTyp === 13 ? cell.eff : 0 };
+      }
+      return undefined;
+    };
+    let endAtBreak = 0;
+    for (let position = 0; position < order.length; position++) {
+      const end = breakOf(position);
+      if (!end || breakOf(position - 1)?.nextRow) continue; // only positions that start on row 0
+      if (end.row + 1 >= song.patterns[order[position]].channels[0].rows.length) continue; // a break on the last row cuts nothing
+      for (const part of parts.parts.values()) {
+        for (const n of part.byPosition.get(position) ?? []) {
+          expect(n.row + n.lengthRows).toBeLessThanOrEqual(end.row + 1);
+          if (n.row + n.lengthRows === end.row + 1) endAtBreak++;
+        }
+      }
+    }
+    expect(endAtBreak).toBeGreaterThan(0);
+  });
+
+  // The song's starting speed and BPM (stamped by applySong for every format) set the beat grid.
+  it.each([
+    ['as loaded', undefined, 4],
+    ['speed 3', { speed: 3, bpm: 125 }, 8],
+    ['speed 6 at 250 BPM', { speed: 6, bpm: 250 }, 8],
+    ['speed 12 at 250 BPM', { speed: 12, bpm: 250 }, 4],
+  ] as const)('nightmare on acid, %s: %j gives %i rows per beat', async (_label, songTiming, rowsPerBeat) => {
+    const { analyzeSong } = await import('../songAnalyzer');
+    const song = await loadCorpusSong(CORPUS.find((p) => p.includes('nightmare on acid'))!);
+    const patterns = song.patterns.map((p, i) => (i === 0 && songTiming ? { ...p, songTiming: { ...songTiming } } : p));
+    const analysis = analyzeSong(patterns, song.songPositions ?? [], new Map(song.instruments.map((i) => [i.id, i])));
+    expect(new Set(analysis.onsets.map((o) => o.rowsPerBeat))).toEqual(new Set([rowsPerBeat]));
+  });
 });

@@ -23,7 +23,7 @@ export interface SongState extends SongPosition { speed: number; bpm: number }
 
 type EffectPair = [number | undefined, number | undefined];
 
-function effectsOf(cell: TrackerCell): EffectPair[] {
+export function effectsOf(cell: TrackerCell): EffectPair[] {
   const pairs: EffectPair[] = [[cell.effTyp, cell.eff]];
   const c = cell as unknown as Record<string, number | undefined>;
   for (let i = 2; i <= 8; i++) pairs.push([c[`effTyp${i}`], c[`eff${i}`]]);

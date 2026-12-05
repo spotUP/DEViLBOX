@@ -184,6 +184,10 @@ export async function applySong(song: SongToApply, source: SongSource): Promise<
   // A Furnace song saved before its cells held Furnace effect codes: re-read them from the native rows.
   if (song.engine.furnaceNative) upgradeFurnaceEffectNotation(song.patterns, song.order, song.engine.furnaceNative);
 
+  // The song analysis (beat grid, parts) reads the starting speed and BPM off pattern 0:
+  // only some parsers leave them in import metadata. Stamped before the store freezes it.
+  if (song.patterns[0]) song.patterns[0].songTiming = { speed: song.speed, bpm: song.bpm };
+
   const tracker = useTrackerStore.getState();
   useInstrumentStore.getState().loadInstruments(song.instruments, { skipPreload: true, sourceSong: song.metadata.name });
   // loadInstruments writes the store in a queued microtask; patterns go in

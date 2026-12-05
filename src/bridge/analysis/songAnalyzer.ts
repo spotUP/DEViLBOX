@@ -38,6 +38,7 @@ import { analyzeSampleForClassification, classifyBySpectralFeatures, sampleLoopO
 import { samplePlaybackRate } from '@/engine/samplePlaybackRate';
 import { DRUM_SYNTHS } from '@/midi/performance/lightGuide';
 import { rowsPerBeat } from '@/lib/dub/musicalClock';
+import { effectsOf } from '@/lib/tracker/timeToPosition';
 
 // ─── Vocabulary ─────────────────────────────────────────────────────────────
 
@@ -173,44 +174,88 @@ interface Walk {
   order: number[];
 }
 
+/** The rows of one walked position that play: [start, end). */
+interface RowSpan { start: number; end: number }
+
 /**
- * Rows per beat of each walked pattern. The tracker clock has 24 ticks to a
- * beat, so speed 6 is 4 rows a beat, speed 3 is 8 and speed 12 is 2. The grid
- * is the power of two nearest the clock's figure for the pattern's mean
- * speed: a swing pair (F03/F06 on alternate rows) and speed 5 stay on 4.
- * shortcut: the starting speed is read from MOD/XM import metadata only and
- * speed commands are followed in order (no jumps or loops); other formats
- * start at 6 until a speed command plays. Upgrade when analyzeSong is handed
- * the song's initial speed.
+ * The rows each walked position really plays. A pattern break (Dxx) or position
+ * jump (Bxx) ends the pattern on its row, and Dxx names the row the next one
+ * starts on (BCD in MOD, hex in XM/IT), so a 64-row pattern that breaks on
+ * row 31 is a 32-row pattern here - no notes and no beat-grid time after it.
+ * shortcut: a Bxx target is not followed (the order is walked front to back) and
+ * E6x loops are not replayed; upgrade when a song's parts land on the wrong
+ * position because of a forward jump.
  */
-function rowsPerBeatOf(patterns: Pattern[], walked: { pattern: number }[]): number[] {
-  let speed = patterns[0]?.importMetadata?.modData?.initialSpeed || 6;
+function playedRowsOf(patterns: Pattern[], walked: { pattern: number }[]): RowSpan[] {
+  const format = patterns[0]?.importMetadata?.sourceFormat;
+  const hexBreak = format === 'XM' || format === 'IT';
+  let start = 0;
   return walked.map(({ pattern }) => {
     const channels = patterns[pattern].channels ?? [];
     const rowCount = Math.max(0, ...channels.map((c) => c.rows?.length ?? 0));
-    let ticks = 0;
-    for (let row = 0; row < rowCount; row++) {
+    const span = { start: start < rowCount ? start : 0, end: rowCount };
+    start = 0;
+    for (let row = span.start; row < rowCount; row++) {
+      let ends = false;
       for (const c of channels) {
         const cell = c.rows?.[row];
         if (!cell) continue;
-        if (cell.effTyp === 15 && cell.eff > 0 && cell.eff < 32) speed = cell.eff;
-        if (cell.effTyp2 === 15 && cell.eff2 > 0 && cell.eff2 < 32) speed = cell.eff2;
+        for (const [typ, param] of effectsOf(cell)) {
+          if (typ !== 11 && typ !== 13) continue;
+          ends = true;
+          if (typ === 13) start = hexBreak ? (param ?? 0) : ((param ?? 0) >> 4) * 10 + ((param ?? 0) & 0x0f);
+        }
       }
-      ticks += speed;
+      if (ends) { span.end = row + 1; break; }
     }
-    const clock = rowsPerBeat(rowCount ? ticks / rowCount : speed);
+    return span;
+  });
+}
+
+/**
+ * Rows per beat of each walked pattern. The tracker clock has 24 ticks to a
+ * beat at 125 BPM, so speed 6 is 4 rows a beat, speed 3 is 8 and speed 12 is
+ * 2; a tempo above 125 makes the rows shorter by the same factor. The grid is
+ * the power of two at or under the clock's figure for the mean row time of the
+ * rows the pattern plays: a swing pair (F03/F06 on alternate rows) and speed 5
+ * stay on 4.
+ * The start speed and tempo are the song's own (`songTiming` on pattern 0,
+ * stamped by applySong for every format; MOD/XM import metadata otherwise),
+ * and Fxx is followed in order: under 32 a speed, from 32 a tempo.
+ */
+function rowsPerBeatOf(patterns: Pattern[], walked: { pattern: number }[], spans: RowSpan[]): number[] {
+  const first = patterns[0];
+  let speed = first?.songTiming?.speed || first?.importMetadata?.modData?.initialSpeed || 6;
+  let bpm = first?.songTiming?.bpm || first?.importMetadata?.modData?.initialBPM || 125;
+  return walked.map(({ pattern }, position) => {
+    const channels = patterns[pattern].channels ?? [];
+    const { start, end } = spans[position];
+    let ticksAt125 = 0;
+    for (let row = start; row < end; row++) {
+      for (const c of channels) {
+        const cell = c.rows?.[row];
+        if (!cell) continue;
+        for (const [typ, param] of effectsOf(cell)) {
+          if (typ !== 15 || !param) continue;
+          if (param < 32) speed = param; else bpm = param;
+        }
+      }
+      ticksAt125 += speed * 125 / bpm;
+    }
+    const clock = rowsPerBeat(end > start ? ticksAt125 / (end - start) : speed * 125 / bpm);
     // Composers write 4 rows to the beat at any slow speed (measured: lickaget F0A/F07 and
     // world class dub F0C/F07 read wrong on a 2-row beat), so the grid only ever gets finer.
     return Math.min(16, Math.max(4, 2 ** Math.floor(Math.log2(clock))));
   });
 }
 
-/** The one walk of the pattern cells: every note with its instrument, length and grid. */
+/** The one walk of the pattern cells: every note that plays, with its instrument, length and grid. */
 function walkSong(patterns: Pattern[], order: number[], offsets: ReadonlyMap<number, number>): Walk {
   // A note without an instrument number plays the channel's last one, across pattern boundaries.
   const played = order.map((pattern, orderIndex) => ({ pattern, orderIndex })).filter((e) => e.pattern >= 0 && e.pattern < patterns.length);
   const walked = played.length > 0 ? played : patterns.map((_, i) => ({ pattern: i, orderIndex: i }));
-  const grid = rowsPerBeatOf(patterns, walked);
+  const spans = playedRowsOf(patterns, walked);
+  const grid = rowsPerBeatOf(patterns, walked, spans);
   const onsets: Onset[] = [];
   const activeRows = new Map<number, number>();
   const channelCount = patterns[0]?.channels?.length ?? 0;
@@ -219,8 +264,9 @@ function walkSong(patterns: Pattern[], order: number[], offsets: ReadonlyMap<num
     const pattern = patterns[walked[position].pattern];
     for (let ch = 0; ch < channelCount; ch++) {
       const rows = pattern.channels?.[ch]?.rows ?? [];
+      const end = Math.min(rows.length, spans[position].end);
       let open: Onset | null = null;
-      for (let row = 0; row < rows.length; row++) {
+      for (let row = spans[position].start; row < end; row++) {
         const cell = rows[row];
         if (!cell) continue;
         if (cell.instrument >= 1 && cell.instrument <= 128) current[ch] = cell.instrument;
@@ -234,7 +280,7 @@ function walkSong(patterns: Pattern[], order: number[], offsets: ReadonlyMap<num
           const arp = (cell.effTyp === 0 && cell.eff > 0) || (cell.effTyp2 === 0 && cell.eff2 > 0);
           open = {
             position, orderIndex: walked[position].orderIndex, channel: ch, row, instrument: inst, pitch, written: cell.note,
-            period: cell.period || undefined, arp, lengthRows: rows.length - row, rowsPerBeat: grid[position], part: `${inst}:${ch}`,
+            period: cell.period || undefined, arp, lengthRows: end - row, rowsPerBeat: grid[position], part: `${inst}:${ch}`,
           };
           onsets.push(open);
         }
