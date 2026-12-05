@@ -3508,7 +3508,7 @@ export class DubBus {
       // This fire's preset only: the chip's selected preset stays active.
       const prior = sid.sirenPresetId;
       sid.setSirenPreset(p.id);
-      const stop = sid.startSiren(Math.round(p.baseNote + v.pitchSemis), Math.max(1, Math.round(p.range * v.depthMul)), p.rateHz * v.rateMul);
+      const stop = sid.startSiren(p.baseNote, Math.max(1, Math.round(p.range * v.depthMul)), p.rateHz * v.rateMul);
       sid.setSirenPreset(prior);
       return stop;
     }
@@ -3584,7 +3584,7 @@ export class DubBus {
     synth.setOscType(cfg.oscillator?.type ?? 'square');
     synth.setLFOType(cfg.lfo?.type ?? 'triangle');
     const clamp01 = (x: number): number => Math.max(0, Math.min(1, x));
-    const f0 = (cfg.oscillator?.frequency ?? 440) * 2 ** (v.pitchSemis / 12);
+    const f0 = v.baseHz ?? cfg.oscillator?.frequency ?? 440;
     const r0 = (cfg.lfo?.rate ?? 1.2) * v.rateMul;
     const d = (cfg.lfo?.depth ?? 250) * v.depthMul;
     const cutoff = cfg.filter?.type === 'lowpass' ? cfg.filter.frequency : 3000;

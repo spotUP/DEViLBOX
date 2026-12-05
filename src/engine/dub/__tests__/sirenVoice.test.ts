@@ -3,7 +3,7 @@
  * consecutive fires differ and personas differ.
  */
 import { describe, it, expect } from 'vitest';
-import { pickSirenVoice, DEFAULT_SIREN_TASTE } from '../sirenVoice';
+import { pickSirenVoice, presetSirenVoice, DEFAULT_SIREN_TASTE, AUTO_SIREN_BASE_HZ } from '../sirenVoice';
 import { AUTO_DUB_PERSONAS as PERSONAS } from '../AutoDubPersonas';
 import { DUB_SIREN_PRESETS } from '@/constants/synthPresets/dubSiren';
 
@@ -35,5 +35,19 @@ describe('siren voice per fire', () => {
       for (const id of p.siren.synth) expect(synthIds.has(id), `${p.id} ${id}`).toBe(true);
       for (const id of p.siren.sid) expect(sidIds.has(id), `${p.id} ${id}`).toBe(true);
     }
+  });
+
+  // Owner 2026-12-06: "the dub sirens in auto dub mode are very pitched down".
+  // Persona pools held Foghorn (65 Hz) and Submarine (120 Hz) and bent down.
+  it('Auto Dub fires start at 440 Hz and only sweep up; manual fires keep the preset pitch', () => {
+    for (const p of [DEFAULT_SIREN_TASTE, ...Object.values(PERSONAS).flatMap((x) => (x.siren ? [x.siren] : []))]) {
+      const rng = seeded(3);
+      for (let i = 0; i < 50; i++) {
+        const v = pickSirenVoice(p, false, rng);
+        expect(v.baseHz).toBe(AUTO_SIREN_BASE_HZ);
+        expect(v.sweepSemis).toBeGreaterThanOrEqual(0);
+      }
+    }
+    expect(presetSirenVoice('dub-siren-foghorn').baseHz).toBeNull();
   });
 });
