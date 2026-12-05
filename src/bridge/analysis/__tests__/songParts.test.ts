@@ -127,6 +127,27 @@ describe('song parts', () => {
       expect((parts.parts.get('chord')?.notes ?? []).some((n) => n.instrument === 11 && n.channel === channel)).toBe(false);
     }
   });
+  // A channel that repeats another channel's line a few rows later is that part's echo, not a second part.
+  it.each([
+    ['airwolf', 11, 9, 8, 'lead'], // six rows late
+    ['airwolf', 8, 4, 3, 'lead'], // three rows late
+    ['dirty walk', 41, 10, 9, 'skank'], // read as a lead on its own; the source is a skank
+  ] as const)('%s: instrument %i on channel %i is the echo of channel %i, in the same %s part', async (name, instrument, channel, source, kind) => {
+    const { parts } = await partsOf(CORPUS.find((p) => p.includes(name))!);
+    const on = (ch: number) => [...parts.parts.values()].flatMap((p) => p.notes.filter((n) => n.instrument === instrument && n.channel === ch).map((n) => ({ kind: p.kind, echoOf: n.echoOf })));
+    expect(on(channel).length).toBeGreaterThanOrEqual(8);
+    for (const n of on(channel)) expect(n).toEqual({ kind, echoOf: source });
+    expect(on(source).length).toBeGreaterThanOrEqual(8);
+    for (const n of on(source)) expect(n).toEqual({ kind, echoOf: undefined });
+  });
+
+  // Chord voices and lanes that only share a rhythm are not echoes.
+  it.each(['rumors-riddim', 'bookworm', '1 for me'])('%s: the chord voices are nobody\'s echo', async (name) => {
+    const { parts } = await partsOf(CORPUS.concat(RUMORS).find((p) => p.includes(name))!);
+    const echoes = [...parts.parts.values()].flatMap((p) => p.notes.filter((n) => n.echoOf !== undefined).map((n) => `${n.instrument}:${n.channel}`));
+    expect([...new Set(echoes)]).toEqual(name === '1 for me' ? ['8:11'] : []); // 1 for me: 8:11 repeats 8:9 three rows late
+  });
+
   // A pattern break or position jump ends the position: the rows after it never play,
   // so no note sits there and the last note of a lane lasts to the break, not to the pattern's end.
   it.each(['redrum', 'JosSs-Cream', 'world class dub', 'airwolf'])('%s: no part note sits or lasts beyond a pattern break', async (name) => {

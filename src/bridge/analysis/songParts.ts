@@ -16,7 +16,8 @@
  * shared channel without a per-instrument audio tap.
  *
  * No verdicts are made here; this only regroups analyzeSong's - except that
- * lead voices which strike together across channels are one chord part (chordVoices).
+ * lead voices which strike together across channels are one chord part (chordVoices)
+ * and a channel that repeats another's line some rows later is that part's echo (echoChannels).
  * Plan: thoughts/shared/plans/2026-12-05_part-detection-for-dub.md
  */
 import type { Pattern } from '@typedefs/tracker';
@@ -38,6 +39,8 @@ export interface PartNote {
   instrument: number;
   /** Rows until the channel's next note or note-off (or the pattern end): how long this note owns the lane. */
   lengthRows: number;
+  /** Set on a note of an echo channel: the channel whose line this one repeats some rows later (see echoChannels). */
+  echoOf?: number;
 }
 
 export interface SongPart {
@@ -132,6 +135,57 @@ function chordVoices(analysis: SongAnalysis): Map<string, PartKind> {
   return voices;
 }
 
+/**
+ * Echo channels: a melodic part that repeats another channel's line of the
+ * same instrument a fixed number of rows later (airwolf 11:9 = 11:8 six rows
+ * late, 8:4 = 8:3 three rows late). Alone it reads as a second lead, or as a
+ * skank or chord where the source is a lead. A part is its source's echo when,
+ * at one delay of 1..32 rows, at least 8 and 70 % of its notes land on the
+ * source's note of the same pitch class - over at least 3 pitch classes, so a
+ * one-note rhythm that only shares its period is not an echo. The copy is
+ * looked up inside the position only. Owner labels are kept.
+ * Thresholds measured on the classifier corpus (2026-12-05).
+ * Returns echo part -> source part (the root of a chain of echoes).
+ */
+function echoChannels(analysis: SongAnalysis): Map<string, string> {
+  const lines = new Map<string, { instrument: number; channel: number; n: number; at: Map<string, number> }>();
+  for (const o of analysis.onsets) {
+    const verdict = analysis.parts.get(o.part);
+    if (!verdict || !MELODIC.includes(partKindOf(verdict))) continue;
+    const line = lines.get(o.part) ?? lines.set(o.part, { instrument: o.instrument, channel: o.channel, n: 0, at: new Map() }).get(o.part)!;
+    line.n++;
+    line.at.set(`${o.position}:${o.row}`, o.pitch);
+  }
+  const sourceOf = new Map<string, string>();
+  for (const [echo, b] of lines) {
+    if (b.n < 8 || analysis.parts.get(echo)!.evidence.some((e) => e.source === 'explicit')) continue;
+    let best = 0;
+    for (const [source, a] of lines) {
+      if (source === echo || a.instrument !== b.instrument || a.channel === b.channel) continue;
+      for (let delay = 1; delay <= 32; delay++) {
+        let hits = 0;
+        const classes = new Set<number>();
+        for (const [at, pitch] of b.at) {
+          const [position, row] = at.split(':');
+          const from = a.at.get(`${position}:${+row - delay}`);
+          if (from === undefined || (from - pitch) % 12 !== 0) continue;
+          hits++;
+          classes.add(((pitch % 12) + 12) % 12);
+        }
+        if (hits > best && hits >= 8 && hits >= 0.7 * b.n && classes.size >= 3) { best = hits; sourceOf.set(echo, source); }
+      }
+    }
+  }
+  const roots = new Map<string, string>();
+  for (const echo of sourceOf.keys()) {
+    let root = sourceOf.get(echo)!;
+    const seen = new Set([echo]);
+    while (sourceOf.has(root) && !seen.has(root)) { seen.add(root); root = sourceOf.get(root)!; }
+    if (root !== echo && !sourceOf.has(root)) roots.set(echo, root); // two lines that echo each other have no source
+  }
+  return roots;
+}
+
 const _built = new WeakMap<SongAnalysis, SongParts>();
 
 /** Regroup an analysis by part: its notes are the analysis' own walk, each under its part's verdict. */
@@ -141,10 +195,15 @@ export function buildSongParts(analysis: SongAnalysis): SongParts {
   const parts = new Map<PartKind, SongPart>();
   const tally = new Map<PartKind, { inst: Map<number, number>; chan: Map<number, number> }>();
   const voices = chordVoices(analysis);
+  const echoes = echoChannels(analysis);
+  const channelOf = new Map<string, number>();
+  for (const o of analysis.onsets) if (!channelOf.has(o.part)) channelOf.set(o.part, o.channel);
   for (const o of analysis.onsets) {
-    const verdict = analysis.parts.get(o.part);
+    const source = echoes.get(o.part);
+    // An echo is the same part as its source: it takes the source's kind.
+    const verdict = analysis.parts.get(source ?? o.part);
     if (!verdict) continue;
-    const kind = voices.get(o.part) ?? partKindOf(verdict);
+    const kind = voices.get(source ?? o.part) ?? partKindOf(verdict);
     let part = parts.get(kind);
     if (!part) {
       part = { kind, instruments: [], channels: [], notes: [], byPosition: new Map() };
@@ -152,6 +211,7 @@ export function buildSongParts(analysis: SongAnalysis): SongParts {
       tally.set(kind, { inst: new Map(), chan: new Map() });
     }
     const note: PartNote = { position: o.orderIndex, row: o.row, channel: o.channel, instrument: o.instrument, lengthRows: o.lengthRows };
+    if (source !== undefined) note.echoOf = channelOf.get(source);
     part.notes.push(note);
     (part.byPosition.get(note.position) ?? part.byPosition.set(note.position, []).get(note.position)!).push(note);
     const t = tally.get(kind)!;
