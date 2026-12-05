@@ -221,8 +221,8 @@ export function parseChuckBiscuitsFile(bytes: Uint8Array, filename: string): Tra
 }
 
 function _parse(bytes: Uint8Array, filename: string): TrackerSong | null {
-  const _base = filename.split('/').pop()?.toLowerCase() ?? '';
-  if (!_base.endsWith('.cba') && !isChuckBiscuitsFormat(bytes)) return null;
+  // Content decides, never the extension: a non-CBA file named .cba (corpus chiptracker.cba is KRIS) decoded to garbage.
+  if (!isChuckBiscuitsFormat(bytes)) return null;
 
   const v = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
 

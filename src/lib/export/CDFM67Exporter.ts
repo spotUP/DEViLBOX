@@ -169,6 +169,13 @@ export async function exportCDFM67(
           note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0,
         }));
       }
+      // A channel plays only its family (PCM channels 0-3: instruments 1-32, FM: 33-64); the encoder would remap the rest.
+      const fm = ch >= NUM_PCM_CHANNELS;
+      channelData.rows.slice(0, numRows).forEach((c, row) => {
+        if (c.note && c.instrument && (c.instrument > NUM_PCM_INSTRS) !== fm) {
+          warnings.push(`Instrument ${c.instrument} cannot play on ${fm ? 'FM' : 'PCM'} channel ${ch + 1} (pattern ${pat}, row ${row}); saved as another instrument`);
+        }
+      });
       return channelData.rows.slice(0, numRows);
     });
 
