@@ -4,8 +4,9 @@
  * (trackerMixAnalysis, songRowTimeline, beat grid) and the song analyzer
  * (Auto Dub parts and rows per beat), so both read the same played rows.
  */
-import type { TrackerSong } from '@/engine/TrackerReplayer';
+import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { TrackerCell } from '@/types/tracker';
+import type { Pattern } from '@/types';
 import type { TrackerOrderPosition } from '@/engine/dj/autodj/types';
 import { breakRow, flowRules } from '@/lib/tracker/flowRules';
 
@@ -195,6 +196,22 @@ export function orderSubsongStarts(song: WalkedSong): number[] {
     for (let i = 0; i < length; i++) if (!played.has(i)) { start = i; break; }
   }
   return starts.length ? starts : [0];
+}
+
+const ORDER_SUBSONG_FORMATS: ReadonlySet<string> = new Set<TrackerFormat>(['MOD', 'XM', 'IT', 'S3M']);
+
+/**
+ * The subsongs of an order-list song as the current order list and patterns give them, or null
+ * for one. The single source of the format store's orderSubsongs: computed at load and again on
+ * every order or pattern edit (a Bxx / Dxx moves the starts), never cached from the load.
+ * `current` stays selected while it still exists, else falls back to subsong 1.
+ */
+export function orderSubsongsOf(patterns: Pattern[], order: number[], current = 0): { starts: number[]; current: number } | null {
+  const format = patterns[0]?.importMetadata?.sourceFormat;
+  if (!format || !ORDER_SUBSONG_FORMATS.has(format) || order.length < 2) return null;
+  // Speed and BPM time the rows; they never move a start, so the defaults serve.
+  const starts = orderSubsongStarts({ format: format as TrackerFormat, patterns, songPositions: order, songLength: order.length, initialSpeed: 6, initialBPM: 125 });
+  return starts.length > 1 ? { starts, current: current < starts.length ? current : 0 } : null;
 }
 
 /**

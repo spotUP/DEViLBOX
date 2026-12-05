@@ -39,8 +39,7 @@ import { migrateDubLaneEvents } from './migrateDubLaneEvents';
 import { upgradeFurnaceEffectNotation } from '@/lib/import/furnaceEditorCells';
 import { typingOctaveFor } from '@/lib/amiga/periodNotes';
 import { liveSongFormat } from './liveSong';
-import { orderSubsongStarts } from '@/lib/tracker/orderWalk';
-import type { TrackerFormat } from '@/engine/TrackerReplayer';
+import { orderSubsongsOf } from '@/lib/tracker/orderWalk';
 import { baselineOf, cellIsEdited, extraBaselineOf, setGridBaseline, type GridBaseline } from './gridBaseline';
 
 type FormatState = ReturnType<typeof useFormatStore.getState>;
@@ -201,7 +200,7 @@ export async function applySong(song: SongToApply, source: SongSource): Promise<
   }
   // Order-list subsongs (OpenMPT GetLength): set before the patterns land, so an analysis the
   // new patterns start never reads the previous song's subsong start.
-  useFormatStore.setState({ orderSubsongs: orderSubsongsOf(song.patterns, order, song.speed, song.bpm) });
+  useFormatStore.setState({ orderSubsongs: orderSubsongsOf(song.patterns, order) });
   // Patterns and order in one store update: a split update let the OpenMPT structure sync write
   // the previous song's order into the freshly adopted module and mark an unedited song edited.
   tracker.loadPatterns(song.patterns, order);
@@ -266,8 +265,6 @@ export async function applySong(song: SongToApply, source: SongSource): Promise<
   console.log(`[applySong] ${source}: "${song.metadata.name}" - ${song.patterns.length} patterns, ${song.instruments.length} instruments, editor ${useFormatStore.getState().editorMode}`);
 }
 
-const ORDER_SUBSONG_FORMATS: ReadonlySet<string> = new Set<TrackerFormat>(['MOD', 'XM', 'IT', 'S3M']);
-
 /**
  * Only the importers (parseWithOpenMPT, adoptOpenMPTModule after the native MOD/XM parsers) activated the OpenMPT edit
  * bridge. A song that reached the store any other way (session restore, project, revision, tab, sync) kept
@@ -294,10 +291,3 @@ async function adoptStoredLibopenmptModule(song: SongToApply, source: SongSource
   }));
 }
 
-/** The subsongs of an order-list song: the start positions OpenMPT lists, or null for one. */
-function orderSubsongsOf(patterns: Pattern[], order: number[], speed: number, bpm: number): { starts: number[]; current: number } | null {
-  const format = patterns[0]?.importMetadata?.sourceFormat;
-  if (!format || !ORDER_SUBSONG_FORMATS.has(format) || order.length < 2) return null;
-  const starts = orderSubsongStarts({ format: format as TrackerFormat, patterns, songPositions: order, songLength: order.length, initialSpeed: speed, initialBPM: bpm });
-  return starts.length > 1 ? { starts, current: 0 } : null;
-}

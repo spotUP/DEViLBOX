@@ -68,6 +68,7 @@ const useEditorStore = {
   get setState() { return getEditorStoreRef().setState as typeof _EditorStoreType.setState; },
 };
 import { useFormatStore } from './useFormatStore';
+import { orderSubsongsOf } from '@/lib/tracker/orderWalk';
 import { useMixerStore } from './useMixerStore';
 import { useUIStore } from './useUIStore';
 import { notify } from './useNotificationStore';
@@ -2702,6 +2703,17 @@ function songStructureKey(s: Pick<TrackerStore, 'patterns' | 'patternOrder'>): s
   const ch = s.patterns[0]?.channels.length ?? 0;
   return `${ch}|${s.patterns.map(p => `${p.id}:${p.length}`).join(',')}|${s.patternOrder.join(',')}`;
 }
+// Order-list subsong starts follow the order list and the patterns' Bxx / Dxx: recomputed on every
+// edit from the one walk (orderSubsongsOf), never kept from the load. The selected subsong stays.
+useTrackerStore.subscribe((state, prev) => {
+  if (state.patterns === prev.patterns && state.patternOrder === prev.patternOrder) return;
+  const fmt = useFormatStore.getState();
+  const was = fmt.orderSubsongs;
+  const next = orderSubsongsOf(state.patterns, state.patternOrder, was?.current ?? 0);
+  if (was === next || (was && next && was.current === next.current && was.starts.join() === next.starts.join())) return;
+  useFormatStore.setState({ orderSubsongs: next });
+});
+
 useTrackerStore.subscribe((state, prev) => {
   if (state.patterns === prev.patterns && state.patternOrder === prev.patternOrder) return;
   if (!OpenMPTEditBridge.isActive() || songStructureKey(state) === songStructureKey(prev)) return;

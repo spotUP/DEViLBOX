@@ -6,6 +6,7 @@
  */
 import { describe, it, expect, afterEach } from 'vitest';
 import { orderSubsongLoopStart, orderSubsongStarts, timeOrderPositions } from '../orderWalk';
+import { useTrackerStore } from '@stores/useTrackerStore';
 import { loadCorpusSong } from '@/bridge/analysis/__tests__/classifierCorpus';
 import { useFormatStore } from '@stores/useFormatStore';
 
@@ -51,5 +52,26 @@ describe('order-list subsongs', () => {
     expect(orderSubsongLoopStart(null, song.songLength)).toBeUndefined();
     // a start past the song length is never a loop target
     expect(orderSubsongLoopStart({ starts: [0, 99], current: 1 }, 40)).toBeUndefined();
+  });
+
+  it('m.mod: the starts follow order-list and Bxx edits, not the load, and the selected subsong stays', async () => {
+    const song = await loadCorpusSong(M_MOD);
+    const starts = () => useFormatStore.getState().orderSubsongs?.starts;
+    useTrackerStore.setState({ patterns: song.patterns, patternOrder: song.songPositions });
+    expect(starts()).toEqual([0, 11, 12, 13, 30, 31, 36]);
+    useFormatStore.setState({ orderSubsongs: { starts: starts()!, current: 3 } });
+
+    // Order edit: the order cut after position 31 drops the last subsong; subsong 4 stays selected.
+    useTrackerStore.setState({ patternOrder: song.songPositions.slice(0, 31) });
+    expect(starts()).toEqual([0, 11, 12, 13, 30]);
+    expect(useFormatStore.getState().orderSubsongs?.current).toBe(3);
+
+    // Pattern edit: B00 on row 0 of position 1 ends the main song there, so position 2 starts a subsong.
+    const pi = song.songPositions[1];
+    const p = song.patterns[pi];
+    const rows = p.channels[0].rows.map((c, r) => (r === 0 ? { ...c, effTyp: 0xB, eff: 0 } : c));
+    const patterns = song.patterns.map((q, i) => (i === pi ? { ...q, channels: [{ ...q.channels[0], rows }, ...q.channels.slice(1)] } : q));
+    useTrackerStore.setState({ patterns });
+    expect(starts()?.[1]).toBe(2);
   });
 });
