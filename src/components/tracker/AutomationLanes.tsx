@@ -5,13 +5,13 @@
 
 import React, { useMemo, useRef } from 'react';
 import { useAutomationStore, useInstrumentStore, useTrackerStore } from '@stores';
-import { interpolateAutomationValue } from '@typedefs/automation';
 import type { AutomationCurve } from '@typedefs/automation';
 import { getSectionColor } from '@hooks/useChannelAutomationParams';
 import { getNKSParametersForSynth } from '@/midi/performance/synthParameterMaps';
 import { automationLaneReserve } from '@hooks/views/automationLaneReserve';
 import type { SynthType } from '@typedefs/instrument';
 import { useLaneEditing } from './useLaneEditing';
+import { LaneCurvePaths } from './LaneCurvePaths';
 
 /**
  * Resolve a human-readable label for an automation parameter id.
@@ -330,48 +330,6 @@ export const AutomationLanes: React.FC<AutomationLanesProps> = React.memo(({
           return nksParam ? getSectionColor(nksParam.section) : 'var(--color-synth-pan)';
         })();
 
-        const pathPoints: string[] = [];
-        let firstX: number | null = null;
-        let lastX: number | null = null;
-        for (let row = 0; row < pLength; row++) {
-          const value = interpolateAutomationValue(curve.points, row, curve.interpolation, curve.mode);
-          if (value !== null) {
-            const x = value * (laneWidth - 2) + 1;
-            const y = row * rowHeight + rowHeight / 2;
-            if (firstX === null) {
-              // Extend the path up to y=0 so adjacent patterns visually connect
-              firstX = x;
-              pathPoints.push(`M ${x} 0`);
-              pathPoints.push(`L ${x} ${y}`);
-            } else {
-              pathPoints.push(`L ${x} ${y}`);
-            }
-            lastX = x;
-          }
-        }
-        // Extend the path down to y=pHeight so adjacent patterns visually connect
-        if (lastX !== null) {
-          pathPoints.push(`L ${lastX} ${pHeight}`);
-        }
-
-        // Build fill polygon: left edge → curve → back to left edge
-        const fillPoints: string[] = [];
-        if (firstX !== null && lastX !== null) {
-          fillPoints.push(`M 0 0`);
-          fillPoints.push(`L 0 ${pHeight}`);
-          fillPoints.push(`L ${lastX} ${pHeight}`);
-          for (let row = pLength - 1; row >= 0; row--) {
-            const value = interpolateAutomationValue(curve.points, row, curve.interpolation, curve.mode);
-            if (value !== null) {
-              const x = value * (laneWidth - 2) + 1;
-              const y = row * rowHeight + rowHeight / 2;
-              fillPoints.push(`L ${x} ${y}`);
-            }
-          }
-          fillPoints.push(`L ${firstX} 0`);
-          fillPoints.push(`Z`);
-        }
-
         return (
           <div
             key={`${keyPrefix}-multi-${channelIndex}-${param}`}
@@ -390,35 +348,14 @@ export const AutomationLanes: React.FC<AutomationLanesProps> = React.memo(({
             onContextMenu={isInteractive ? (e) => openMenu(e, curve.id) : undefined}
             onDoubleClick={isInteractive ? (e) => removePointAt(e, curve, yOffset) : undefined}
           >
-            <svg width={laneWidth} height={pHeight}>
-              {fillPoints.length > 0 && (
-                <path
-                  d={fillPoints.join(' ')}
-                  fill={paramColor}
-                  fillOpacity={0.18 * opacity}
-                  stroke="none"
-                />
-              )}
-              <path
-                d={pathPoints.join(' ')}
-                fill="none"
-                stroke={paramColor}
-                strokeWidth={1.5}
-                strokeOpacity={0.8 * opacity}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-              {opacity === 1 && curve.points.map((point, i) => (
-                <circle
-                  key={i}
-                  cx={point.value * (laneWidth - 2) + 1}
-                  cy={point.row * rowHeight + rowHeight / 2}
-                  r={2}
-                  fill={paramColor}
-                  fillOpacity={0.8}
-                />
-              ))}
-            </svg>
+            <LaneCurvePaths
+              curve={curve}
+              patternLength={pLength}
+              rowHeight={rowHeight}
+              width={laneWidth}
+              color={paramColor}
+              opacity={opacity}
+            />
           </div>
         );
       });
@@ -461,52 +398,7 @@ export const AutomationLanes: React.FC<AutomationLanesProps> = React.memo(({
       const pHeight = pLength * rowHeight;
       const yOffset = startVirtualRow * rowHeight;
 
-      // Build SVG path. Extend first point up to y=0 and last point down to
-      // y=pHeight so adjacent patterns (prev/current/next ghost stacks) connect
-      // visually with no gap between them.
       const lw = effectiveLaneWidth;
-      const pathPoints: string[] = [];
-
-      let firstX: number | null = null;
-      let lastX: number | null = null;
-      for (let row = 0; row < pLength; row++) {
-        const value = interpolateAutomationValue(curve.points, row, curve.interpolation, curve.mode);
-        if (value !== null) {
-          const x = value * (lw - 2) + 1;
-          const y = row * rowHeight + rowHeight / 2;
-          if (firstX === null) {
-            firstX = x;
-            pathPoints.push(`M ${x} 0`);
-            pathPoints.push(`L ${x} ${y}`);
-          } else {
-            pathPoints.push(`L ${x} ${y}`);
-          }
-          lastX = x;
-        }
-      }
-      if (lastX !== null) {
-        pathPoints.push(`L ${lastX} ${pHeight}`);
-      }
-
-      // Build fill path: filled area between the LEFT edge and the curve.
-      // (left edge) M 0 0 → L 0 pHeight → up the curve → L firstX 0 → Z
-      const fillPoints: string[] = [];
-      if (firstX !== null && lastX !== null) {
-        fillPoints.push(`M 0 0`);
-        fillPoints.push(`L 0 ${pHeight}`);
-        fillPoints.push(`L ${lastX} ${pHeight}`);
-        // Walk curve points in reverse so we close back toward y=0
-        for (let row = pLength - 1; row >= 0; row--) {
-          const value = interpolateAutomationValue(curve.points, row, curve.interpolation, curve.mode);
-          if (value !== null) {
-            const x = value * (lw - 2) + 1;
-            const y = row * rowHeight + rowHeight / 2;
-            fillPoints.push(`L ${x} ${y}`);
-          }
-        }
-        fillPoints.push(`L ${firstX} 0`);
-        fillPoints.push(`Z`);
-      }
 
       return (
         <div
@@ -526,38 +418,14 @@ export const AutomationLanes: React.FC<AutomationLanesProps> = React.memo(({
           onContextMenu={isCurrentPattern ? (e) => openMenu(e, curve.id) : undefined}
           onDoubleClick={isCurrentPattern ? (e) => removePointAt(e, curve, yOffset) : undefined}
         >
-          <svg width={lw} height={pHeight}>
-            {/* Filled area between the left edge and the curve */}
-            {fillPoints.length > 0 && (
-              <path
-                d={fillPoints.join(' ')}
-                fill={color}
-                fillOpacity={0.18 * opacity}
-                stroke="none"
-              />
-            )}
-            {/* Line */}
-            <path
-              d={pathPoints.join(' ')}
-              fill="none"
-              stroke={color}
-              strokeWidth={1.5}
-              strokeOpacity={0.8 * opacity}
-              strokeLinecap="round"
-              strokeLinejoin="round"
-            />
-            {/* Points - only show for current pattern */}
-            {opacity === 1 && curve.points.map((point, i) => (
-              <circle
-                key={i}
-                cx={point.value * (lw - 2) + 1}
-                cy={point.row * rowHeight + rowHeight / 2}
-                r={2}
-                fill={color}
-                fillOpacity={0.8}
-              />
-            ))}
-          </svg>
+          <LaneCurvePaths
+            curve={curve}
+            patternLength={pLength}
+            rowHeight={rowHeight}
+            width={lw}
+            color={color}
+            opacity={opacity}
+          />
         </div>
       );
     });
