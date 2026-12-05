@@ -1112,12 +1112,9 @@ export class DubBus {
       // G15: also silence the master-insert envelope so the new echo engine's
       // WASM startup transient (RE-201 resonant filters ringing on boot) can't
       // leak through the master output path during the swap window.
-      if (this.masterInsertActive) {
-        this.masterInsertEnvelope.gain.cancelScheduledValues(now);
-        this.masterInsertEnvelope.gain.setValueAtTime(0, now);
-        this.masterInsertEnvelope.gain.setValueAtTime(0, now + WARMUP_SEC);
-        this.masterInsertEnvelope.gain.linearRampToValueAtTime(1, now + WARMUP_SEC + RAMP_SEC);
-      }
+      // The master insert carries the whole dry mix and the echo swap never
+      // rewires it, so it stays at 1: muting it here was the audible gap on a
+      // tape-type or persona switch while playing (dubSwapKeepsDry.test.ts).
 
       // Bypass BOTH compressors during the transition. Setting threshold
       // to 0 isn't enough — the spring burst peaks at +8dB, which still
@@ -3389,6 +3386,9 @@ export class DubBus {
     if (this._draining) return;
     if (!this.enabled) return;
     if (this.actionReleasers.size > 0) return;
+    // A throw tail (modulateFeedback) is still ringing: zeroing feedback now
+    // cut every skank throw to one repeat (dubThrowTailSurvives.test.ts).
+    if (this.feedbackBoosts.size > 0) return;
     // Don't stack mini-drains — if one's already pending, let it finish.
     if (this._miniDrainPending) return;
     this._miniDrainPending = true;
@@ -3419,7 +3419,7 @@ export class DubBus {
       // restore if we're still the only reason echo/spring are muted.
       if (this.actionReleasers.size > 0) return;
       try {
-        this.echo.setIntensity(settings.echoIntensity);
+        this.echo.setIntensity(this._echoIntensityTarget());
         this._setSpringWet(settings.springWet);
         console.log(`[DubBus] mini-drain ◀ restored echoIntensity=${settings.echoIntensity.toFixed(2)} springWet=${settings.springWet.toFixed(2)}`);
       } catch { /* ok */ }
@@ -4591,7 +4591,9 @@ export class DubBus {
     // on a disabled bus, defeating the whole point of the disable path.
     if (!this._draining && this.enabled) {
       this._setSpringWet(merged.springWet);
-      this.echo.setIntensity(merged.echoIntensity);
+      // Keep a running throw boost: a settings write mid-throw used to drop the
+      // tail back to the knob value.
+      this.echo.setIntensity(this._echoIntensityTarget(merged.echoIntensity));
       this.echo.wet = merged.echoWet;
     }
     this.echo.setRate(merged.echoRateMs);
@@ -5047,17 +5049,8 @@ export class DubBus {
       this._muteHoldActive = false;
       this._pendingPostHoldSettings = null;
     }
-    // G15: also mute the master-insert envelope during warmup so any click
-    // from spring/echo node rewiring doesn't leak through to the master output.
-    if (this.masterInsertActive) {
-      try {
-        const now = ctx.currentTime;
-        this.masterInsertEnvelope.gain.cancelScheduledValues(now);
-        this.masterInsertEnvelope.gain.setValueAtTime(0, now);
-        this.masterInsertEnvelope.gain.setValueAtTime(0, now + WARMUP_SEC);
-        this.masterInsertEnvelope.gain.linearRampToValueAtTime(1, now + WARMUP_SEC + RAMP_SEC);
-      } catch { /* ok */ }
-    }
+    // The master-insert envelope stays at 1: it carries the dry mix, and the
+    // warmup only rewires the wet echo/spring path (dubSwapKeepsDry.test.ts).
 
     // Release the hold after warmup completes
     setTimeout(() => {
@@ -6337,6 +6330,11 @@ export class DubBus {
   /** Feedback boosts still running, one per modulateFeedback call. */
   private feedbackBoosts = new Set<{ delta: number }>();
 
+  /** Echo intensity the engine should run at: the knob plus the largest running throw boost. */
+  private _echoIntensityTarget(base = this.settings.echoIntensity): number {
+    return Math.min(0.95, base + Math.max(0, ...[...this.feedbackBoosts].map((b) => b.delta)));
+  }
+
   /**
    * Temporarily boost echo feedback by `delta`, clamp to maxFeedback=0.95,
    * then restore the user's echoIntensity after `ms`. No-ops when disabled.
@@ -6351,7 +6349,7 @@ export class DubBus {
     // a later, longer throw; feedbackBoostOverlap.test.ts.
     const boost = { delta: Math.max(0, delta) };
     this.feedbackBoosts.add(boost);
-    const boosted = () => Math.min(0.95, this.settings.echoIntensity + Math.max(0, ...[...this.feedbackBoosts].map((b) => b.delta)));
+    const boosted = () => this._echoIntensityTarget();
     const target = boosted();
     // Ramped, not stepped.
     //
