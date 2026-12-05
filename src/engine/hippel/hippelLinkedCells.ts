@@ -60,23 +60,26 @@ export function hippelLinkedEdits(
       const there = patterns[pos.pattern]?.channels[pos.channel]?.rows[pos.row];
       if (!there) continue;
       // Steps carry their own note and instrument transposes, so one block shows as different values: a changed note or
-      // instrument moves every copy by the same interval. A typed value onto, or a clear of, an empty field has no
-      // interval and is copied as typed. Fields the edit left alone stay as each copy shows them.
+      // instrument moves every copy by the same interval. A value typed onto an empty field has no interval: it lands in
+      // the block as (typed - this copy's transpose), so each other copy shows that plus its own transpose. A clear is
+      // copied as is. Fields the edit left alone stay as each copy shows them.
       // A note interval is counted in pitch: the octave below C-0 is stored -12..-1, so stored values skip 0.
+      const thereSpan = spans[pos.pattern]?.[pos.channel]?.[pos.row];
       const shiftNote = (): number => {
         const [o, c, t] = [old.note ?? 0, cell.note ?? 0, there.note ?? 0];
         if (o === c) return t;
         const [po, pc, pt] = [noteValueToPitch(o), noteValueToPitch(c), noteValueToPitch(t)];
-        return po !== null && pc !== null && pt !== null ? pitchToNoteValue(pt + pc - po) : c;
+        if (po !== null && pc !== null && pt !== null) return pitchToNoteValue(pt + pc - po);
+        return pc !== null ? pitchToNoteValue(pc + (thereSpan?.transpose?.note ?? 0) - (span.transpose?.note ?? 0)) : c;
       };
       const shiftInstrument = (): number => {
         const [o, c, t] = [old.instrument ?? 0, cell.instrument ?? 0, there.instrument ?? 0];
         if (o === c) return t;
-        return o > 0 && c > 0 && t > 0 ? t + c - o : c;
+        if (o > 0 && c > 0 && t > 0) return t + c - o;
+        return c > 0 ? c + (thereSpan?.transpose?.instrument ?? 0) - (span.transpose?.instrument ?? 0) : c;
       };
       // Volume is not block bytes (7V: the step's voice-volume command, span.aux): only a copy showing the same step
       // command takes the edited volume.
-      const thereSpan = spans[pos.pattern]?.[pos.channel]?.[pos.row];
       const sameVolumeBytes = !!span.aux && thereSpan?.aux?.offset === span.aux.offset;
       const volume = (old.volume ?? 0) !== (cell.volume ?? 0) && sameVolumeBytes ? cell.volume : there.volume;
       const values = { note: shiftNote(), instrument: shiftInstrument(), volume };

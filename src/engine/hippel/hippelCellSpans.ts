@@ -42,6 +42,13 @@ export interface HippelCellSpan {
    * refused.
    */
   aux?: HippelAuxSpan;
+  /**
+   * The step's note transpose (semitones) and instrument transpose the cell is
+   * shown under. A block shared by several steps holds one byte that each copy
+   * shows plus its own transpose, so a value typed onto an empty field lands in
+   * the block as (typed - this transpose). Absent: 0.
+   */
+  transpose?: { note: number; instrument: number };
 }
 
 /** A byte run elsewhere in the file that one cell's volume column edits. */
@@ -99,7 +106,7 @@ export function patchEditedCells(
   // A block the module reuses (one CoSo / 7V pattern behind several steps or voices) has one set of bytes for every grid
   // cell it shows up as. Writing it in place changes all of them, so it is written only when those cells agree; otherwise
   // the edit is refused, never written over the cells that still show the old value.
-  const sharers = new Map<number, Array<{ cell: TrackerCell; base: TrackerCell }>>();
+  const sharers = new Map<number, Array<{ cell: TrackerCell; base: TrackerCell; span: HippelCellSpan }>>();
   // The volume column lives in other bytes (aux: in 7V the step's voice-volume command), shared by the cells that show
   // the same aux bytes, not by the cells that share the block.
   const volumeSharers = new Map<number, TrackerCell[]>();
@@ -112,7 +119,7 @@ export function patchEditedCells(
         const cell = rows[r];
         if (!span || !cell) continue;
         const list = sharers.get(span.offset);
-        const entry = { cell, base: span.baselineFor?.(cell) ?? span.baseline };
+        const entry = { cell, base: span.baselineFor?.(cell) ?? span.baseline, span };
         if (list) list.push(entry); else sharers.set(span.offset, [entry]);
         if (span.aux) {
           const vol = volumeSharers.get(span.aux.offset);
@@ -123,17 +130,22 @@ export function patchEditedCells(
   }
   // Each step has its own note transpose, so copies show one block as different pitches: they agree when they moved by the
   // same interval from what each decoded as (the linked edit keeps them so), not when they show the same pitch.
-  // A cleared field has no interval: every copy of a cleared field agrees.
+  // A cleared field has no interval: every copy of a cleared field agrees. A value typed onto an empty field has no
+  // interval either: copies agree when they put the same stored value in the block (shown value less their own transpose).
   // A note interval is counted in pitch (the octave below C-0 is stored -12..-1, so stored values skip 0).
-  const step = (v: number | undefined, b: number | undefined) => ((v ?? 0) === 0 ? 'clear' : (v ?? 0) - (b ?? 0));
-  const noteStep = (v: number | undefined, b: number | undefined) => {
+  const instStep = (v: number | undefined, b: number | undefined, t: number) =>
+    ((v ?? 0) === 0 ? 'clear' : (b ?? 0) === 0 ? `stored ${(v ?? 0) - t}` : (v ?? 0) - (b ?? 0));
+  const noteStep = (v: number | undefined, b: number | undefined, t: number) => {
     const pv = noteValueToPitch(v ?? 0);
     const pb = noteValueToPitch(b ?? 0);
-    return pv !== null && pb !== null ? pv - pb : step(v, b);
+    if (pv !== null && pb !== null) return pv - pb;
+    if (pv !== null && (b ?? 0) === 0) return `stored ${pv - t}`;
+    return (v ?? 0) === 0 ? 'clear' : (v ?? 0) - (b ?? 0);
   };
-  const agreeNote = (offset: number, cell: TrackerCell, base: TrackerCell): boolean =>
-    (sharers.get(offset) ?? []).every((o) => step(o.cell.instrument, o.base.instrument) === step(cell.instrument, base.instrument)
-      && noteStep(o.cell.note, o.base.note) === noteStep(cell.note, base.note));
+  const agreeNote = (span: HippelCellSpan, cell: TrackerCell, base: TrackerCell): boolean =>
+    (sharers.get(span.offset) ?? []).every((o) =>
+      instStep(o.cell.instrument, o.base.instrument, o.span.transpose?.instrument ?? 0) === instStep(cell.instrument, base.instrument, span.transpose?.instrument ?? 0)
+      && noteStep(o.cell.note, o.base.note, o.span.transpose?.note ?? 0) === noteStep(cell.note, base.note, span.transpose?.note ?? 0));
   const agreeVolume = (auxOffset: number, cell: TrackerCell): boolean =>
     (volumeSharers.get(auxOffset) ?? []).every((o) => !volumeDiffers(cell, o));
   for (let p = 0; p < patterns.length; p++) {
@@ -149,7 +161,7 @@ export function patchEditedCells(
           continue;
         }
         if (differs(cell, span.baselineFor?.(cell) ?? span.baseline)) {
-          if (!agreeNote(span.offset, cell, span.baselineFor?.(cell) ?? span.baseline)) { refused.push(`${p}:${ch}:${r}`); continue; }
+          if (!agreeNote(span, cell, span.baselineFor?.(cell) ?? span.baseline)) { refused.push(`${p}:${ch}:${r}`); continue; }
           const seq = cell.hippelSeq === undefined && (span.baseline.note ?? 0) === 0 ? keySeq(cell.instrument ?? 0) : 0;
           const enc = span.encode(seq !== 0 ? { ...cell, hippelSeq: seq } : cell, bytes);
           if (!enc || enc.length !== span.length) { refused.push(`${p}:${ch}:${r}`); continue; }

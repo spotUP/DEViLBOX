@@ -369,7 +369,7 @@ function tfmx7VVoiceVolumeSpan(cmdOff: number): HippelAuxSpan {
  */
 function tfmx7VSpan(offset: number, baseline: TrackerCell, tr: number, st: number, baseNoteByte: number): HippelCellSpan {
   return {
-    offset, length: 2, baseline,
+    offset, length: 2, baseline, transpose: { note: tr, instrument: st },
     // The cell as the file decodes it, under the sound-sequence transpose the cell carries (hippelSeq).
     baselineFor: (cell) => ({ ...baseline, note: hippelCellNote(baseNoteByte, tr, cell.hippelSeq ?? 0) }),
     encode(cell, file) {

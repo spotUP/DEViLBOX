@@ -904,7 +904,7 @@ function cosoSpan(
   offset: number, length: number, eventAt: number, baseline: TrackerCell, trackTransp: number, isNote: boolean, soundTransp: number,
 ): HippelCellSpan {
   return {
-    offset, length, baseline,
+    offset, length, baseline, transpose: { note: trackTransp, instrument: soundTransp },
     encode(cell, file) {
       if (!isNote) {
         // FD n is the whole row (its speed is the spacing of the events, not a cell field): it stays an empty row.
