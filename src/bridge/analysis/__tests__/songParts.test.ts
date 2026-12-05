@@ -109,6 +109,7 @@ describe('song parts', () => {
   it.each([
     ['1 for me', 8, [6, 7, 8]], // a triad, one voice per channel
     ['hexplosion', 7, [2, 3]], // two voices that never move by step
+    ['dirty walk', 47, [17, 18, 19, 20]], // two-voice chord (17/19) with its late copy (18/20); 17/19 meet in octaves on 3 of 12 strikes
   ])('%s: instrument %i struck together on channels %j is one chord part, not leads', async (name, instrument, channels) => {
     const { parts } = await partsOf(CORPUS.find((p) => p.includes(name))!);
     const on = (kind: 'lead' | 'chord', channel: number) => (parts.parts.get(kind)?.notes ?? []).filter((n) => n.instrument === instrument && n.channel === channel).length;

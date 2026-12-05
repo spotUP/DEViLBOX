@@ -83,8 +83,9 @@ const MELODIC: readonly PartKind[] = ['lead', 'chord', 'skank', 'pad', 'arpeggio
  * A tracker chord is one note per channel, so each voice alone reads as a
  * 'lead' to the analyzer (1 for me: instrument 8 on channels 6/7/8). Two parts
  * are chord partners when they share at least 8 rows, 60 % of both parts'
- * notes, and sound a different pitch class on 80 % of those rows (an octave or
- * unison double is an echo, not a chord). A 'lead' with a partner becomes the
+ * notes, and sound a different pitch class on at least half of those rows (an
+ * octave or unison double is an echo, not a chord; a two-voice chord may meet
+ * in octaves now and then: dirty walk 47:17/47:19 on 3 of 12). A 'lead' with a partner becomes the
  * partner's harmony kind (else 'chord') when it sits in a triangle of partners
  * or hardly ever moves by step (under 25 % of its notes) - a twin lead in
  * thirds moves by step and stays a lead (aces high). Owner labels are kept.
@@ -112,7 +113,7 @@ function chordVoices(analysis: SongAnalysis): Map<string, PartKind> {
   const partners = new Map<string, Set<string>>();
   for (const [pair, { n, differ }] of together) {
     const [a, b] = pair.split('|');
-    if (n < 8 || n < 0.6 * notes.get(a)!.length || n < 0.6 * notes.get(b)!.length || differ < 0.8 * n) continue;
+    if (n < 8 || n < 0.6 * notes.get(a)!.length || n < 0.6 * notes.get(b)!.length || differ < 0.5 * n) continue;
     (partners.get(a) ?? partners.set(a, new Set()).get(a)!).add(b);
     (partners.get(b) ?? partners.set(b, new Set()).get(b)!).add(a);
   }
