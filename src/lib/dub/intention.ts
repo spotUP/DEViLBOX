@@ -216,7 +216,9 @@ export class IntentionPlanner {
     // 3. An owed rest. Taken at a phrase edge so the silence lands where the
     //    music already has a seam, and never twice in consecutive phrases —
     //    contrast needs something to contrast with.
-    if (this.owesRest(ctx, phrase)) {
+    //    A seam DROP due on this same tick goes first: the drop is itself the
+    //    space, and the rest still lands inside its quarter-phrase window.
+    if (!this.dropDue(ctx, phrase) && this.owesRest(ctx, phrase)) {
       const untilBar = bar + Math.max(1, p.restBars);
       this.rest = { untilBar, reason: `${p.restEveryPhrases} phrases of activity — taking space` };
       this.lastRestPhrase = phrase;
@@ -293,11 +295,7 @@ export class IntentionPlanner {
     // seam, and without this branch the performer never dropped at all — the
     // Gate N4 soak counted zero DROPs in thirty minutes, with BUILD filling
     // half of every phrase instead.
-    const previousPhrase = lastPhrase(ctx);
-    if (ctx.position.positionInPhrase < 0.08
-        && previousPhrase && !previousPhrase.wasRest
-        && p.dropAppetite >= 0.4
-        && this.lastDropPhrase !== phrase) {
+    if (this.dropDue(ctx, phrase)) {
       this.lastDropPhrase = phrase;
       // Hold the decision for up to a bar so the release-then-act sequence can
       // complete; `recentMoves` clears it as soon as something fires.
@@ -344,6 +342,15 @@ export class IntentionPlanner {
    * planner created mid-song — and a phrase that was already silent breaks
    * the run by itself, which is what stops two rests landing back to back.
    */
+  /** The phrase has just turned after a busy phrase and no drop was taken in this one yet. */
+  private dropDue(ctx: PerformanceContext, phrase: number): boolean {
+    const previousPhrase = lastPhrase(ctx);
+    return ctx.position.positionInPhrase < 0.08
+      && previousPhrase !== null && !previousPhrase.wasRest
+      && this.policy.dropAppetite >= 0.4
+      && this.lastDropPhrase !== phrase;
+  }
+
   private owesRest(ctx: PerformanceContext, phrase: number): boolean {
     if (ctx.position.positionInPhrase >= 0.25) return false;
     // At least one whole phrase of playing between rests. The phrase history

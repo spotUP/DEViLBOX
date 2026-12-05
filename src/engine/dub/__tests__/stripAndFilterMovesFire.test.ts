@@ -135,29 +135,16 @@ describe('the two signature drops fire: strip to bass and drums, and the full-so
   });
 
   for (const personaId of Object.keys(AUTO_DUB_PERSONAS) as AutoDubPersonaId[]) {
-    const riddimOn = getPersona(personaId).riddimConfig?.enabled ?? false;
     for (const [label, roles] of setups) {
-      if (riddimOn) {
-        it(`${personaId}, ${label}: both inside 32 bars`, () => {
-          for (const intensity of [0.35, 0.5]) {
-            for (const seed of [1, 2, 3, 4, 5, 6]) {
-              const { strip, echoOut } = firstBars(performFires(personaId, seed, intensity, roles), 'riddimSection');
-              expect(strip, `strip, seed ${seed}, intensity ${intensity}`).toBeLessThanOrEqual(32);
-              expect(echoOut, `echo-out, seed ${seed}, intensity ${intensity}`).toBeLessThanOrEqual(32);
-            }
-          }
-        });
-      } else {
-        // Riddim section is switched off for this persona (Jammy), so its strip
-        // is the version drop, and its planner drops far less often.
-        it(`${personaId}, ${label}: both inside 128 bars (version drop is the strip)`, () => {
+      it(`${personaId}, ${label}: both inside 32 bars`, () => {
+        for (const intensity of [0.35, 0.5]) {
           for (const seed of [1, 2, 3, 4, 5, 6]) {
-            const { strip, echoOut } = firstBars(performFires(personaId, seed, 0.35, roles, 128), 'versionDrop');
-            expect(strip, `strip, seed ${seed}`).toBeLessThanOrEqual(128);
-            expect(echoOut, `echo-out, seed ${seed}`).toBeLessThanOrEqual(128);
+            const { strip, echoOut } = firstBars(performFires(personaId, seed, intensity, roles), 'riddimSection');
+            expect(strip, `strip, seed ${seed}, intensity ${intensity}`).toBeLessThanOrEqual(32);
+            expect(echoOut, `echo-out, seed ${seed}, intensity ${intensity}`).toBeLessThanOrEqual(32);
           }
-        });
-      }
+        }
+      });
     }
   }
 });

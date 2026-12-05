@@ -320,7 +320,7 @@ export const AUTO_DUB_PERSONAS: Record<AutoDubPersonaId, AutoDubPersona> = {
     signatureMove: 'tapeStop',
     densityBias: -0.6,
     improvConfig: { driver: 'spectral', liveBands: [1, 2], depth: 5, rate: 0.5 },
-    riddimConfig: { enabled: false, freqBars: 16, holdBars: 4 },
+    riddimConfig: { enabled: true, freqBars: 16, holdBars: 4 },
   },
 };
 

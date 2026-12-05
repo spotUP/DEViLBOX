@@ -229,7 +229,7 @@ describe('N2 SEEK — a jump leaves nothing stale behind', () => {
   });
 
   it('drops a rest commitment, which belonged to bars that no longer apply', () => {
-    const planner = new IntentionPlanner({ restBars: 4, restEveryPhrases: 1 });
+    const planner = new IntentionPlanner({ restBars: 4, restEveryPhrases: 1, dropAppetite: 0 });
     const memory = new PerformanceMemory();
     memory.observePosition({ phrase: 0 });
     memory.noteFire({ invocationId: 'a', moveId: 'echoThrow', row: 8, timeSec: 1, source: 'live', origin: 'ai', isHold: false });

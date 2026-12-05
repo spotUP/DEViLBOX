@@ -52,7 +52,7 @@ function memoryWithUserMove(row: number, moveId = 'echoThrow', channelId = 2) {
 
 describe('IntentionPlanner — REST is a decision, not a failed dice roll', () => {
   it('commits to a multi-bar rest and honours it on later ticks', () => {
-    const planner = new IntentionPlanner({ restBars: 2, restEveryPhrases: 1 });
+    const planner = new IntentionPlanner({ restBars: 2, restEveryPhrases: 1, dropAppetite: 0 });
     const memory = new PerformanceMemory();
 
     // A busy phrase, then the phrase turns.
@@ -78,8 +78,27 @@ describe('IntentionPlanner — REST is a decision, not a failed dice roll', () =
     expect(planner.isResting(Math.floor(afterRest.position.bar))).toBe(false);
   });
 
+  it('takes a due seam drop first and the owed rest after it', () => {
+    // Jammy owes a rest every phrase; the rest used to swallow every seam drop.
+    const planner = new IntentionPlanner({ restBars: 2, restEveryPhrases: 1, dropAppetite: 0.9 });
+    const memory = new PerformanceMemory();
+    memory.observePosition({ phrase: 0 });
+    memory.noteFire({
+      invocationId: 'a', moveId: 'echoThrow', row: 8, timeSec: 1, source: 'live', isHold: false,
+    });
+    memory.observePosition({ phrase: 1 });
+
+    expect(planner.decide(ctx({ row: ROWS_PER_PHRASE, memory })).intention).toBe('DROP');
+    memory.noteFire({
+      invocationId: 'd', moveId: 'masterDrop', row: ROWS_PER_PHRASE + 1, timeSec: 2, source: 'live', isHold: false,
+    });
+    const after = planner.decide(ctx({ row: ROWS_PER_PHRASE + 2, memory }));
+    expect(after.intention).toBe('REST');
+    expect(after.reason).toMatch(/taking space/);
+  });
+
   it('does not rest twice in consecutive phrases', () => {
-    const planner = new IntentionPlanner({ restBars: 1, restEveryPhrases: 1 });
+    const planner = new IntentionPlanner({ restBars: 1, restEveryPhrases: 1, dropAppetite: 0 });
     const memory = new PerformanceMemory();
     memory.observePosition({ phrase: 0 });
     memory.noteFire({
@@ -259,7 +278,7 @@ describe('IntentionPlanner — musical structure', () => {
 
 describe('IntentionPlanner — lifecycle', () => {
   it('drops a rest commitment on reset, because the transport moved', () => {
-    const planner = new IntentionPlanner({ restBars: 4, restEveryPhrases: 1 });
+    const planner = new IntentionPlanner({ restBars: 4, restEveryPhrases: 1, dropAppetite: 0 });
     const memory = new PerformanceMemory();
     memory.observePosition({ phrase: 0 });
     memory.noteFire({
