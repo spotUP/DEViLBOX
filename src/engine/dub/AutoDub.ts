@@ -435,7 +435,9 @@ export function computeDensityByRole(
  *  defines their musical phrasing style. */
 export type PhraseArcShape = 'standard' | 'sharp' | 'flat' | 'inverted' | 'slow';
 
-function lerp(a: number, b: number, t: number): number { return a + (b - a) * t; }
+// Clamped: an arc segment must never extrapolate past its own end values
+// (Jammy's fall once ran to ~0 and silenced the performer for the last bars).
+function lerp(a: number, b: number, t: number): number { return a + (b - a) * Math.max(0, Math.min(1, t)); }
 
 /**
  * Returns a 0..1.5 multiplier on rollProb from where we are in the PHRASE.
@@ -468,7 +470,7 @@ export function getPhraseIntensityMult(phrasePosition: number, arc: PhraseArcSha
       return 1.00;
     case 'inverted': // Jammy — fires hard at start, falls silent
       if (t < 0.10)  return 1.20;
-      return lerp(1.00, 0.10, t / 0.90);
+      return lerp(1.00, 0.10, (t - 0.10) / 0.90);
     case 'slow':     // Mad Professor — patient, very gradual build, no decay
       if (t < 0.50)  return lerp(0.20, 1.00, t / 0.50);
       return 1.00;
@@ -940,6 +942,13 @@ export interface AutoDubTickCtx {
    *  row. Weighting alone was too gentle — measured live, 18 of 22 fires were
    *  the same move. Undefined = nothing barred. */
   barredForRepetition?: (moveId: string) => boolean;
+  /** The roll passed on an earlier tick that had no eligible rule
+   *  (`noEligibleRule`): the performer has decided to move and waits for a
+   *  tick where a rule fits, so this tick skips the roll. The caller sets it
+   *  from that reject and clears it when a move fires. Without it a pass that
+   *  lands between rule slots is thrown away, and a narrowed move set (a Dub
+   *  School lesson gate) can sit a whole phrase without a move. */
+  rollArmed?: boolean;
 }
 
 export interface AutoDubChoice {
@@ -1006,12 +1015,14 @@ export function chooseMove(ctx: AutoDubTickCtx, rng: () => number): AutoDubChoic
   // Phrase-arc multiplier modulates the roll gate so AutoDub naturally builds
   // and breathes over 16-bar phrases instead of firing at a constant rate.
   const rollProb = ctx.intensity * 0.3 * rollDensityMult * ctx.phraseIntensityMult;
-  const roll = rng();
-  if (roll > rollProb) {
-    return reject('roll', {
-      roll: +roll.toFixed(3), rollProb: +rollProb.toFixed(3),
-      phraseIntensityMult: +ctx.phraseIntensityMult.toFixed(3), rollDensityMult: +rollDensityMult.toFixed(3),
-    });
+  if (!ctx.rollArmed) {
+    const roll = rng();
+    if (roll > rollProb) {
+      return reject('roll', {
+        roll: +roll.toFixed(3), rollProb: +rollProb.toFixed(3),
+        phraseIntensityMult: +ctx.phraseIntensityMult.toFixed(3), rollDensityMult: +rollDensityMult.toFixed(3),
+      });
+    }
   }
 
   // Gate K2: a surprise is only a surprise when the situation is otherwise
@@ -1266,6 +1277,7 @@ export function runPersonaTake(
   const moveLastFiredBar = new Map<string, number>();
   const entries: JournalEntry[] = [];
   let lastGlobalFireBar = -99;
+  let rollArmed = false;
   for (let bar = 0; bar < bars; bar++) {
     let movesFiredThisBar = 0;
     let wetFiredThisBar = 0;
@@ -1284,8 +1296,11 @@ export function runPersonaTake(
         currentPattern: null, currentRow: 0, channelNames: [],
         densityByRole: new Map(), phraseIntensityMult: 1, lastGlobalFireBar,
         eqSnapshot: null, inRiddimSection: false,
+        rollArmed,
+        onReject: gate => { if (gate === 'noEligibleRule') rollArmed = true; },
       }, rng);
       if (!choice) continue;
+      rollArmed = false;
       movesFiredThisBar++;
       if (choice.wet) wetFiredThisBar++;
       moveLastFiredBar.set(choice.moveId, bar);
@@ -1517,6 +1532,8 @@ let _enableTimeMs = 0;
 let _lastBar = -1;
 let _lastGlobalFireBar = -99;
 let _movesFiredThisBar = 0;
+/** See `AutoDubTickCtx.rollArmed`. */
+let _rollArmed = false;
 
 /**
  * Rides in flight, and the bar the last one started on.
@@ -1948,7 +1965,11 @@ function tickImpl(): void {
     lastGlobalFireBar: _lastGlobalFireBar,
     eqSnapshot: _eqSnapshot,
     inRiddimSection: _inRiddimSection,
-    onReject: _recordAutoDubReject,
+    rollArmed: _rollArmed,
+    onReject: (gate, detail) => {
+      if (gate === 'noEligibleRule') _rollArmed = true;
+      _recordAutoDubReject(gate, detail);
+    },
   }, _rng);
 
   if (!choice) return;
@@ -2062,6 +2083,7 @@ function tickImpl(): void {
   }
   _moveLastFiredBar.set(choice.moveId, bar);
   _lastGlobalFireBar = bar;
+  _rollArmed = false;
 
   const chStr = chStrForLog;
   const holdMs = holdMsForGesture;
@@ -2117,6 +2139,7 @@ export function startAutoDub(): void {
   _enableTimeMs = performance.now();
   _lastBar = -1;
   _lastGlobalFireBar = -99;
+  _rollArmed = false;
   _movesFiredThisBar = 0;
   _wetFiredThisBar = 0;
   _nextWetAllowedMs = -Infinity;
@@ -2780,6 +2803,7 @@ export function _resetAutoDubStateForTest(): void {
   _nextWetAllowedMs = -Infinity;
   _lastBar = -1;
   _lastGlobalFireBar = -99;
+  _rollArmed = false;
   _rollingPeaks.length = 0;
   _rng = Math.random;
   _lastChoice = null;

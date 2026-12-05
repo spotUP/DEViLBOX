@@ -14,9 +14,11 @@ import {
   chooseMove, detectTransients, hasTransientForRole,
   channelHasNoteInWindow, computeDensityByRole, shouldSuppressAutoDubSparseDrop,
   shouldSuppressAutoDubStartupMove,
-  getPhraseIntensityMult, AUTO_DUB_RULE_MOVES,
+  getPhraseIntensityMult, AUTO_DUB_RULE_MOVES, gateBlacklist,
   type AutoDubTickCtx,
 } from '../AutoDub';
+import { seededRng as simulatorRng } from '@/lib/dub/simulator';
+import { DUB_SCHOOL_WATCH_MAX_BARS } from '@/lib/dub/dubSchool';
 import { getPersona } from '../AutoDubPersonas';
 import type { ChannelRole } from '@/bridge/analysis/MusicAnalysis';
 import type { Pattern, ChannelData, TrackerCell } from '@/types/tracker';
@@ -1047,6 +1049,42 @@ describe('getPhraseIntensityMult — normalized phrase position', () => {
     expect(Number.isFinite(getPhraseIntensityMult(NaN, 'standard'))).toBe(true);
     expect(Number.isFinite(getPhraseIntensityMult(-5, 'sharp'))).toBe(true);
   });
+
+  // Floors are each arc's documented end value (getPhraseIntensityMult in AutoDub.ts).
+  it('never falls below its floor anywhere in the phrase', () => {
+    const floors = { standard: 0.30, sharp: 0.20, flat: 1.00, inverted: 0.10, slow: 0.20 } as const;
+    for (const [arc, floor] of Object.entries(floors)) {
+      for (let i = 0; i <= 1000; i++) {
+        const m = getPhraseIntensityMult(i / 1000, arc as keyof typeof floors);
+        expect(m, `${arc} at ${i / 1000}`).toBeGreaterThanOrEqual(floor - 1e-9);
+        expect(m, `${arc} at ${i / 1000}`).toBeLessThanOrEqual(1.2 + 1e-9);
+      }
+    }
+    // Jammy's fall starts at 1.0 right after the opening burst, not below it.
+    expect(getPhraseIntensityMult(0.1, 'inverted')).toBeCloseTo(1.0, 6);
+    expect(getPhraseIntensityMult(1, 'inverted')).toBeCloseTo(0.1, 6);
+  });
+
+  // Jammy is "one move every 3+ bars" (AutoDubPersonas.ts jammy.minBarsBetweenFires)
+  // at his peak, and "falls silent" at the phrase end (arc floor 0.10). At the
+  // floor, intensity 0.5, the measured density mult 0.85 and the 250 ms tick at
+  // 125 BPM, 3 bars hold only ~0.3 expected roll passes, so the honest bound is
+  // N = 5 bars: every 5-bar window of the phrase expects at least one pass.
+  // Before the arc fix the worst window held ~0.80 (arc ran to 0); now ~1.29.
+  it('lets jammy at intensity 0.5 pass the roll at least once per 5 bars anywhere in the phrase', () => {
+    const ticksPerBar = (60 / 125) * 4 / 0.25;
+    const phraseTicks = 16 * ticksPerBar;
+    const window = Math.round(5 * ticksPerBar);
+    let worst = Infinity;
+    for (let start = 0; start + window <= phraseTicks; start++) {
+      let expected = 0;
+      for (let i = start; i < start + window; i++) {
+        expected += 0.5 * 0.3 * 0.85 * getPhraseIntensityMult(i / phraseTicks, 'inverted');
+      }
+      worst = Math.min(worst, expected);
+    }
+    expect(worst).toBeGreaterThanOrEqual(1);
+  });
 });
 
 describe('chooseMove — reject reporting', () => {
@@ -1074,5 +1112,45 @@ describe('chooseMove — reject reporting', () => {
     const choice = chooseMove(baseCtx({ onReject: (gate) => seen.push(gate) }), () => 0);
     expect(choice).not.toBeNull();
     expect(seen).toEqual([]);
+  });
+});
+
+describe('roll pass waits for a rule slot (Dub School Watch)', () => {
+  // A lesson gate leaves bar-slot moves only: Jammy's subHarmonic fits one tick
+  // in four bars (isNewBar, bar % 4 === 0). The roll used to be thrown away on
+  // every tick between slots, so a Watch at intensity 0.5 had ~48% odds of no
+  // move at all in 16 bars. A passed roll now stays armed until a rule fits.
+  it('fires the lesson move at least once in every watched phrase, every seed', () => {
+    const ticksPerBar = 8;
+    for (let seed = 1; seed <= 20; seed++) {
+      const rng = simulatorRng(seed);
+      let rollArmed = false;
+      let lastGlobalFireBar = -99;
+      let fires = 0;
+      for (let bar = 0; bar < DUB_SCHOOL_WATCH_MAX_BARS; bar++) {
+        let movesFiredThisBar = 0;
+        for (let t = 0; t < ticksPerBar; t++) {
+          const choice = chooseMove({
+            bar, barPos: t / ticksPerBar, isNewBar: t === 0, intensity: 0.5,
+            persona: getPersona('jammy'), blacklist: gateBlacklist(['subHarmonic']),
+            intention: 'BUILD',
+            movesFiredThisBar, wetFiredThisBar: 0, nextWetAllowedMs: -Infinity,
+            moveLastFiredBar: new Map(), channelCount: 8, roles: [], transientChannels: [],
+            currentPattern: null, currentRow: 0, channelNames: [], densityByRole: new Map(),
+            phraseIntensityMult: getPhraseIntensityMult((bar + t / ticksPerBar) / 16, 'inverted'),
+            lastGlobalFireBar, eqSnapshot: null, inRiddimSection: false,
+            rollArmed,
+            onReject: gate => { if (gate === 'noEligibleRule') rollArmed = true; },
+          }, rng);
+          if (!choice) continue;
+          expect(choice.moveId).toBe('subHarmonic');
+          rollArmed = false;
+          movesFiredThisBar++;
+          lastGlobalFireBar = bar;
+          fires++;
+        }
+      }
+      expect(fires, `seed ${seed}`).toBeGreaterThan(0);
+    }
   });
 });
