@@ -77,7 +77,7 @@ slice_instrument         { instrumentId, mode?: 'transient'|'grid'|'manual', sen
                            gridDivision?: 4|8|16|32, snapToZeroCrossing?, loopBars?: n|null, maxSlices?: n|null }
 get_slices               { instrumentId, analyze?: true }
 generate_break_pattern   { instrumentId, channel?, character?, style?, bars?: 8|16, seed?,
-                           sliceMethod?: 'instruments'|'offset', density?..fillFrequency?: 0-1,
+                           sliceMethod?: 'instruments'|'offset', density?..fillFrequency?: 0-1 (includes fade, the chop fade amount),
                            halfTimeSwitch?, splitChannels? }
 export_slices            { instrumentId }
 list_chord_progressions  { style? }
