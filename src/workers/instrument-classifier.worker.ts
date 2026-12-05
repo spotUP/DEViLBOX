@@ -19,6 +19,7 @@
  */
 
 import { ort, createOrtSession } from '@/lib/onnx/ortSession';
+import { fetchModelWithCache } from '@/lib/onnx/fetchModelWithCache';
 
 import {
   resampleTo16k,
@@ -53,25 +54,8 @@ let _loadPromise: Promise<void> | null = null;
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
-async function fetchWithCache(primary: string, fallback: string, minBytes = 0): Promise<ArrayBuffer> {
-  const cache = await caches.open(CACHE_NAME);
-  for (const url of [primary, fallback]) {
-    try {
-      const cached = await cache.match(url);
-      if (cached) {
-        const buf = await cached.arrayBuffer();
-        if (buf.byteLength >= minBytes) return buf;
-        // Cache entry is truncated/corrupt — delete and re-fetch
-        console.warn(`[CED worker] Cached entry too small (${buf.byteLength} bytes), evicting: ${url}`);
-        await cache.delete(url);
-      }
-      const res = await fetch(url);
-      if (!res.ok) continue;
-      await cache.put(url, res.clone());
-      return res.arrayBuffer();
-    } catch { /* try next */ }
-  }
-  throw new Error('Failed to fetch from all sources');
+function fetchWithCache(primary: string, fallback: string, minBytes = 0): Promise<ArrayBuffer> {
+  return fetchModelWithCache(CACHE_NAME, [primary, fallback], minBytes);
 }
 
 async function _doLoadSession(): Promise<void> {
