@@ -34,6 +34,7 @@ import { effectCellWidth, emptyEffectText, furnaceEffectText } from '@/lib/track
 import { anySoloActive, isChannelDimmed } from '@/lib/tracker/channelDim';
 import { noteValueToPitch, pitchName } from '@/lib/tracker/noteValue';
 import { editRowWindow } from '@/lib/tracker/editRowAnchor';
+import { DUB_PART_RGB } from '@/constants/dubPartColors';
 import type {
   PatternSnapshot,
   ThemeSnapshot,
@@ -42,6 +43,7 @@ import type {
 import {
   CHANNEL_COLOR_TINT_ALPHA, CHANNEL_STRIPE_ALPHA, CURSOR_CHANNEL_TINT_ALPHA,
   MUTED_OVERLAY_ALPHA, MUTED_TEXT_ALPHA, isStripedChannel,
+  PART_HOLD_TINT_ALPHA, PART_ONSET_TINT_ALPHA,
 } from './channelOverlayStyle';
 
 // ─── Constants matching PatternEditorCanvas ───────────────────────────────────
@@ -587,6 +589,22 @@ export class TrackerGLRenderer {
       const isDimmed = isChannelDimmed(!!chData.muted, !!chData.solo, anySolo);
       if (isDimmed) {
         this.addRect(colX, 0, chW, height, MUTED_OVERLAY_COLOR);
+      }
+    }
+
+    // Auto Dub part tints: each note's detected part, faint over the rows it holds the lane, strong on its own row
+    const tints = ui.partTints?.[activePatternIdx];
+    if (tints) {
+      for (let k = 0; k < tints.length; k += 4) {
+        const row = tints[k], ch = tints[k + 1], len = tints[k + 2];
+        const rgb = DUB_PART_RGB[tints[k + 3]];
+        const chW = channelWidths[ch];
+        if (!rgb || !chW || row + len <= vStart || row >= visibleEnd) continue;
+        const colX = channelOffsets[ch] - scrollX;
+        if (colX + chW < 0 || colX > width) continue;
+        const y = baseY + (row - vStart) * rowH;
+        this.addRect(colX, y, chW, rowH * len, [rgb[0], rgb[1], rgb[2], PART_HOLD_TINT_ALPHA]);
+        this.addRect(colX, y, chW, rowH, [rgb[0], rgb[1], rgb[2], PART_ONSET_TINT_ALPHA]);
       }
     }
 

@@ -51,6 +51,9 @@ import { getFormatPlaybackState, getClockPosition } from '@engine/FormatPlayback
 import * as Tone from 'tone';
 import { heardContextTime } from '@engine/audioLatency';
 import { useSettingsStore } from '@stores/useSettingsStore';
+import { useDubStore } from '@stores/useDubStore';
+import { useInstrumentStore } from '@stores/useInstrumentStore';
+import { songPartTints } from '@lib/dub/partTints';
 import { getEffectiveSmoothScrolling } from '@stores/effectiveSmoothScrolling';
 import type { CursorPosition } from '@typedefs';
 // OffscreenCanvas + WebGL2 worker bridge
@@ -1619,6 +1622,11 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     if (isFormatMode && formatColumns) {
       base.columns = formatColumns.map(toColumnSpec);
     }
+    // Auto Dub on: tint each note by the part Auto Dub reads it as, so its aim is visible.
+    if (!isFormatMode && useDubStore.getState().autoDubEnabled) {
+      const tracker = useTrackerStore.getState();
+      base.partTints = songPartTints(tracker.patterns, tracker.patternOrder ?? [], useInstrumentStore.getState().instruments);
+    }
     return base;
   }, [isFormatMode, formatColumns]);
 
@@ -2187,6 +2195,17 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       if (feedWorkerFromTracker(s, prev, (m) => b.post(m), snapshotPatterns)) {
         layoutOwedRef.current = true;
       }
+      // Part tints ride the layout's uiState: re-post when the song they come from changes.
+      if (useDubStore.getState().autoDubEnabled && (s.patterns !== prev.patterns || s.patternOrder !== prev.patternOrder)) {
+        requestLayoutPost();
+      }
+    });
+
+    const unsubDub = useDubStore.subscribe((s, prev) => {
+      if (s.autoDubEnabled !== prev.autoDubEnabled) requestLayoutPost();
+    });
+    const unsubInstruments = useInstrumentStore.subscribe((s, prev) => {
+      if (s.instruments !== prev.instruments && useDubStore.getState().autoDubEnabled) requestLayoutPost();
     });
 
     const unsubEditor = useEditorStore.subscribe((s, prev) => {
@@ -2249,6 +2268,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       clearTimeout(glInitTimeoutId);
       setWorkerStarting(false);
       unsubTracker();
+      unsubDub();
+      unsubInstruments();
       unsubEditor();
       unsubCursor();
       unsubUI();

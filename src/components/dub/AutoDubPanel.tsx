@@ -12,6 +12,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useDubStore } from '@/stores/useDubStore';
 import { getPersona } from '@/engine/dub/AutoDubPersonas';
+import { DUB_PART_COLORS } from '@/constants/dubPartColors';
 import { startAutoDub, stopAutoDub, isAutoDubRunning, AUTO_DUB_RULE_MOVES } from '@/engine/dub/AutoDub';
 import { useFormatStore } from '@/stores/useFormatStore';
 import { supportsChannelIsolation } from '@engine/tone/ChannelRoutedEffects';
@@ -184,6 +185,21 @@ export const AutoDubPanel: React.FC<AutoDubPanelProps> = ({ busEnabled, open: op
           </div>
         );
       })()}
+
+      {/* Part colours: the pattern grid tints each note by the part Auto Dub reads it as */}
+      {enabled && (
+        <div className="mb-3">
+          <span className="text-[9px] font-mono text-text-muted uppercase tracking-wider">Pattern colours (detected parts)</span>
+          <div className="grid grid-cols-3 gap-x-2 gap-y-0.5 mt-1">
+            {DUB_PART_COLORS.map(p => (
+              <span key={p.kind} className="flex items-center gap-1 text-[10px] font-mono text-text-secondary">
+                <span className="inline-block w-2.5 h-2.5 rounded-sm shrink-0" style={{ backgroundColor: p.color }} />
+                {p.label}
+              </span>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Intensity slider */}
       <div className="flex items-center gap-2 mb-3">

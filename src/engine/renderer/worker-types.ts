@@ -126,6 +126,8 @@ export interface UIStateSnapshot {
   noteDisplayOffset: number;   // Semitones to add to note for display (e.g. -12 for MOD)
   columns?: ColumnSpec[];      // When present, renderer uses column-driven path instead of fixed Note/Inst/Vol/Eff
   bookmarks: number[];         // Sorted bookmarked row indices
+  /** Auto Dub part tints (lib/dub/partTints): pattern index -> flat [row, channel, lengthRows, DUB_PART_COLORS index, ...]; absent when Auto Dub is off. */
+  partTints?: Record<number, number[]>;
 }
 
 // ─── Column specification ────────────────────────────────────────────────────
