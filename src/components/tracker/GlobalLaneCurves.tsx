@@ -17,8 +17,8 @@
  */
 
 import React, { useMemo, useRef } from 'react';
+import { LaneCurvePaths } from './LaneCurvePaths';
 import { useAutomationStore } from '@stores';
-import { interpolateAutomationValue } from '@typedefs/automation';
 import type { AutomationCurve } from '@typedefs/automation';
 import { useLaneEditing } from './useLaneEditing';
 
@@ -101,33 +101,6 @@ export const GlobalLaneCurves: React.FC<Props> = ({
       >
         {globalCurves.map((curve, idx) => {
           const sliceLeft = 1 + idx * perCurve;
-          const sliceWidth = perCurve - 1;
-          const stroke = colorFor(curve.parameter);
-
-          // Walk every row, sample the interpolated value, build a step path.
-          // Values < 0.02 are treated as "off" so the empty stretches stay
-          // dark instead of a thin line at x = sliceLeft.
-          let prevX: number | null = null;
-          const segments: string[] = [];
-          for (let row = 0; row < patternLength; row++) {
-            const v = interpolateAutomationValue(
-              curve.points, row, curve.interpolation, curve.mode,
-            );
-            if (v === null || v < 0.02) {
-              prevX = null;
-              continue;
-            }
-            const x = sliceLeft + Math.min(sliceWidth, v * sliceWidth);
-            const yTop = row * rowHeight;
-            const yBot = yTop + rowHeight;
-            if (prevX === null) {
-              segments.push(`M ${x} ${yTop} L ${x} ${yBot}`);
-            } else {
-              segments.push(`M ${prevX} ${yTop} L ${x} ${yTop} L ${x} ${yBot}`);
-            }
-            prevX = x;
-          }
-
           return (
             <g key={curve.id}>
               {/* Slice divider on the right of each curve except the last */}
@@ -141,17 +114,26 @@ export const GlobalLaneCurves: React.FC<Props> = ({
                   strokeWidth={1}
                 />
               )}
-              <path
-                d={segments.join(' ')}
-                fill="none"
-                stroke={stroke}
-                strokeWidth={1.5}
-                strokeLinejoin="miter"
-              />
             </g>
           );
         })}
       </svg>
+      {/* Each curve drawn like a channel lane: smooth through every point, morphing on change. */}
+      {globalCurves.map((curve, idx) => (
+        <div
+          key={`curve-${curve.id}`}
+          style={{ position: 'absolute', top: 0, left: idx * perCurve, width: perCurve + 1, height: totalHeight }}
+        >
+          <LaneCurvePaths
+            curve={curve}
+            patternLength={patternLength}
+            rowHeight={rowHeight}
+            width={perCurve + 1}
+            color={colorFor(curve.parameter)}
+            opacity={1}
+          />
+        </div>
+      ))}
       {/* One hit area per curve slice - the editing surface. */}
       {globalCurves.map((curve, idx) => {
         const sliceLeft = 1 + idx * perCurve;
