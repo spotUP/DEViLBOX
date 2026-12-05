@@ -15,7 +15,7 @@
  * scripts/build-song-index.ts, every file of every song directory), then from
  * the server API for paths the index does not cover.
  */
-import { resolveCompanions, type CompanionListing } from './companionResolver';
+import { expectedCompanionNames, resolveCompanions, type CompanionListing } from './companionResolver';
 import { sunTronicCompanionPaths } from './formats/SunTronicV13';
 import { listServerDirectory, readServerFile, readStaticFile } from '@/lib/serverFS';
 
@@ -23,6 +23,8 @@ import { listServerDirectory, readServerFile, readStaticFile } from '@/lib/serve
 export interface CompanionIO {
   listing(dir: string): Promise<CompanionListing | null>;
   read(path: string): Promise<ArrayBuffer | null>;
+  /** The directory as the server holds it now, asked when `listing` (the song index) lacks a partner the format names. */
+  freshListing?(dir: string): Promise<CompanionListing | null>;
 }
 
 /**
@@ -67,9 +69,16 @@ export async function gatherCompanions(
     if (companions.size > 0) return companions;
   }
 
-  const listing = await io.listing(base);
-  if (!listing) return companions;
-  const resolved = resolveCompanions(filename, listing);
+  let listing = await io.listing(base);
+  let resolved = listing ? resolveCompanions(filename, listing) : null;
+  // A song index older than the folder (cached by the browser, or built before a
+  // partner was added: ken-silverman-kdm listed without waves.kwv until 2026-11-28)
+  // hides a partner the format must have; the server's listing is the truth then.
+  if ((!resolved || resolved.companions.length === 0) && io.freshListing && expectedCompanionNames(filename).length > 0) {
+    const fresh = await io.freshListing(base);
+    if (fresh) { listing = fresh; resolved = resolveCompanions(filename, fresh); }
+  }
+  if (!listing || !resolved) return companions;
   for (const key of resolved.companions) {
     const buf = await io.read(base + (resolved.sources[key] ?? key));
     if (buf) companions.set(key, buf);
@@ -88,7 +97,8 @@ function songIndexListings(): Promise<SongIndexListings | null> {
   songIndex ??= (async () => {
     try {
       const base = import.meta.env.BASE_URL || '/';
-      const res = await fetch(`${base}data/songs/index.json`);
+      // 'no-cache': revalidate, so the browser's heuristic cache never hands back an index older than the folders.
+      const res = await fetch(`${base}data/songs/index.json`, { cache: 'no-cache' });
       if (!res.ok) return null;
       const json = (await res.json()) as Partial<SongIndexListings>;
       return json.dirs ? { dirs: json.dirs } : null;
@@ -135,6 +145,7 @@ export const appCompanionIO: CompanionIO = {
     const fromIndex = index?.dirs[`/data/${dir.replace(/\/$/, '')}`];
     return fromIndex ?? serverListing(dir);
   },
+  freshListing: serverListing,
   async read(path) {
     try { return await readStaticFile(path); } catch { /* not in the static bundle */ }
     try { return await readServerFile(path); } catch { /* not on the server */ }
