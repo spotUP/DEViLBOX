@@ -3795,6 +3795,9 @@ export class ToneEngine {
     const synthType = config.synthType;
     const isNativePoly = !synthType || ToneEngine.NATIVE_POLY_TYPES.has(synthType);
     if (isNativePoly && config.monophonic !== true) {
+      // Same note still held: release it first. Overwriting its map entry would orphan that
+      // voice, so no later release (or releaseAllPolyNotes) could ever stop it.
+      if (this.liveVoiceAllocation.has(note) && !slide) this.triggerPolyNoteRelease(instrumentId, note, config);
       // Track active notes for release
       this.liveVoiceAllocation.set(note, -1); // -1 = using shared instance
       // Use shared instance (channelIndex undefined)

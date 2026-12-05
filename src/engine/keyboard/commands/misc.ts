@@ -177,6 +177,11 @@ export function showHumanizeDialog(): boolean {
   return true;
 }
 
+export function showChordProgressionDialog(): boolean {
+  useUIStore.getState().openDialogCommand('chord-progression');
+  return true;
+}
+
 export function showKeyboardHelp(): boolean {
   useUIStore.getState().openDialogCommand('keyboard-help');
   return true;

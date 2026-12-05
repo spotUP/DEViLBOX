@@ -117,7 +117,7 @@ import {
   toggleHexMode, toggleRowHighlight, toggleChannelNames, zoomIn, zoomOut, resetZoom, fitToWindow,
   clonePattern as clonePatternCmd, createPattern, deletePattern, importMidi, exportMidi, importSample, exportSample,
   patternProperties, songProperties, cleanupUnused, toggleRecording, previewInstrument, previewSample, previewNoteAtCursor, stopPreview,
-  tempoTap, showQuantizeDialog, showHumanizeDialog, showGrooveSettings, applySwing, runScript, recordMacro,
+  tempoTap, showQuantizeDialog, showHumanizeDialog, showChordProgressionDialog, showGrooveSettings, applySwing, runScript, recordMacro,
   escapeCommand, confirmCommand, showContextMenu, showCommandPalette
 } from '@engine/keyboard/commands/misc';
 import { increaseSpacing, decreaseSpacing, cursorUpByHighlight, cursorDownByHighlight,
@@ -671,6 +671,7 @@ function initializeRegistry() {
     { name: 'tempo_tap', contexts: ['global'], handler: tempoTap, description: 'Tempo tap' },
     { name: 'show_quantize_dialog', contexts: ['global'], handler: showQuantizeDialog, description: 'Show quantize dialog' },
     { name: 'show_humanize_dialog', contexts: ['global'], handler: showHumanizeDialog, description: 'Show humanize dialog' },
+    { name: 'show_chord_progression', contexts: ['global'], handler: showChordProgressionDialog, description: 'Chord progression helper' },
     { name: 'show_groove_settings', contexts: ['global'], handler: showGrooveSettings, description: 'Show groove settings' },
     { name: 'apply_swing', contexts: ['global'], handler: applySwing, description: 'Apply swing' },
     { name: 'run_script', contexts: ['global'], handler: runScript, description: 'Run script' },

@@ -34,13 +34,13 @@ import { getParamsForFormat, type AutomationFormat } from '@/engine/automation/A
 import {
   CHORD_TYPES, ARP_PRESETS_UNIQUE,
   chordNotes, invertChord, chordLabel, arpLabel,
-  xmNoteShortName,
 } from '@/lib/chordDefinitions';
 import { Layers, SlidersHorizontal } from 'lucide-react';
 import { invertValues, absorbInstrument, pasteOpenMptClipboard, minimizeChannels, maximizeChannels } from '@/engine/keyboard/commands/advanced';
 import { chopNextSlice, chopPreviousSlice, chopToggleRetrigger, chopToggleReverse, hasChopHit } from '@/engine/keyboard/commands/chop';
 import { adoptChop, adoptChopCheck } from '@/hooks/tracker/useChopRange';
 import { useChannelMenuItems, type ChannelMenuHandlers } from './useChannelMenuItems';
+import { bakeChordInstrument, insertChordNoteColumns } from '@/lib/chordProgression/chordWriters';
 
 interface CellContextMenuProps {
   isOpen?: boolean;
@@ -108,7 +108,6 @@ export const CellContextMenu: React.FC<CellContextMenuProps> = ({
     paste,
     transposeSelection,
     interpolateSelection,
-    setChannelMeta,
   } = useTrackerStore(useShallow((s) => ({
     patterns: s.patterns,
     currentPatternIndex: s.currentPatternIndex,
@@ -118,7 +117,6 @@ export const CellContextMenu: React.FC<CellContextMenuProps> = ({
     paste: s.paste,
     transposeSelection: s.transposeSelection,
     interpolateSelection: s.interpolateSelection,
-    setChannelMeta: s.setChannelMeta,
   })));
 
   const pattern = patterns[currentPatternIndex];
@@ -623,6 +621,19 @@ export const CellContextMenu: React.FC<CellContextMenuProps> = ({
         onClick: () => { void adoptChop(); onClose(); },
       }, { type: 'divider' }] as MenuItemType[];
     })()),
+    // ── Chord progression helper (works on an empty cell too) ──
+    {
+      id: 'chord-progression',
+      label: 'Chord Progression...',
+      icon: <Music size={14} />,
+      onClick: () => {
+        const cs = useCursorStore.getState();
+        cs.placeCursorRow(rowIndex);
+        cs.moveCursorToChannel(channelIndex);
+        useUIStore.getState().openDialogCommand('chord-progression');
+        onClose();
+      },
+    },
     // ── Insert Chord / Arpeggio helpers ──
     ...(() => {
       const cell = pattern?.channels[channelIndex]?.rows[rowIndex];
@@ -639,11 +650,7 @@ export const CellContextMenu: React.FC<CellContextMenuProps> = ({
       const makeChordAction = (intervals: readonly number[], inversion: number) => () => {
         let notes = chordNotes(rootNote, intervals);
         if (inversion > 0) notes = invertChord(notes, inversion);
-        const neededCols = notes.length;
-        const currentCols = pattern?.channels[channelIndex]?.channelMeta?.noteCols ?? 1;
-        if (neededCols > currentCols) setChannelMeta(channelIndex, { noteCols: neededCols });
-        const update = { extraNotes: notes.slice(1).map((note) => ({ note, instrument: rootInst })) };
-        setCell(channelIndex, rowIndex, update);
+        insertChordNoteColumns(channelIndex, rowIndex, notes, rootInst);
         onClose();
       };
 
@@ -666,94 +673,10 @@ export const CellContextMenu: React.FC<CellContextMenuProps> = ({
       const makeBakeChordAction = (intervals: readonly number[], inversion: number, chordShort: string) => async () => {
         let notes = chordNotes(rootNote, intervals);
         if (inversion > 0) notes = invertChord(notes, inversion);
-
-        // Get instrument config
-        const instConfig = useInstrumentStore.getState().instruments.find(i => i.id === rootInst);
-        if (!instConfig) { onClose(); return; }
-
-        // Convert XM note numbers to note strings for SynthBaker
-        const noteStrings = notes.map(n => {
-          const name = xmNoteShortName(n);
-          // xmNoteShortName returns "C4" but Tone.js wants "C4" — compatible
-          return name;
-        });
-
-        // Only block Sampler (already a sample)
-        if (instConfig.synthType === 'Sampler') {
-          onClose();
-          return;
-        }
-
         onClose();
-        useUIStore.getState().setStatusMessage('Baking chord...');
-
-        try {
-          const { isDevilboxSynth } = await import('@typedefs/synth');
-          const { getToneEngine } = await import('@engine/ToneEngine');
-          const engine = getToneEngine();
-
-          // Check if loaded instrument is a WASM synth needing live bake
-          const loadedInst = engine.getInstrument(rootInst, instConfig);
-          const needsLiveBake = loadedInst && isDevilboxSynth(loadedInst);
-
-          let buffer: AudioBuffer;
-          if (needsLiveBake) {
-            buffer = await engine.liveBakeChord(rootInst, instConfig, noteStrings);
-          } else {
-            const { SynthBaker } = await import('@/lib/audio/SynthBaker');
-            buffer = await SynthBaker.bakeChord(instConfig, noteStrings);
-          }
-
-          // Encode AudioBuffer as WAV (browsers can't decode raw PCM)
-          const pcmData = buffer.getChannelData(0);
-          const { encodeWav } = await import('@/lib/import/WavEncoder');
-          const wavDataUrl = encodeWav({
-            pcmData,
-            sampleRate: buffer.sampleRate,
-            channels: 1,
-            bitDepth: 16,
-            name: 'baked-chord',
-          });
-
-          // Convert data URL to blob URL + ArrayBuffer for storage
-          const wavResponse = await fetch(wavDataUrl);
-          const wavArrayBuffer = await wavResponse.arrayBuffer();
-          const blobUrl = URL.createObjectURL(new Blob([wavArrayBuffer], { type: 'audio/wav' }));
-
-          // Build instrument name: "SourceName C5Maj" truncated to 22 chars
-          const rootName = xmNoteShortName(rootNote);
-          const chordSuffix = `${rootName}${chordShort}`;
-          const srcName = instConfig.name || 'Synth';
-          const fullName = `${srcName} ${chordSuffix}`.slice(0, 22);
-
-          // Create new sampler instrument with the baked chord
-          const createInstrument = useInstrumentStore.getState().createInstrument;
-          const newId = createInstrument({
-            name: fullName,
-            synthType: 'Sampler',
-            sample: {
-              audioBuffer: wavArrayBuffer,
-              url: blobUrl,
-              baseNote: 'C-4',
-              loop: false,
-              loopStart: 0,
-              loopEnd: 0,
-              detune: 0,
-              reverse: false,
-              playbackRate: 1,
-              sampleRate: buffer.sampleRate,
-            },
-            envelope: { attack: 0, decay: 0, sustain: 100, release: 50 },
-          });
-
-          // Replace cell with C-4 + new baked instrument
-          // XM note for C-4 = 49 (C-0=1, each octave +12)
-          setCell(channelIndex, rowIndex, { note: 49, instrument: newId });
-          useUIStore.getState().setStatusMessage(`Baked: ${fullName}`);
-        } catch (err) {
-          console.error('[BakeChord] Failed:', err);
-          useUIStore.getState().setStatusMessage(`Bake chord failed: ${err instanceof Error ? err.message : String(err)}`);
-        }
+        const baked = await bakeChordInstrument(rootInst, notes, chordShort, rootNote);
+        // Replace cell with C-4 (XM 49, the sample's base note) + the baked instrument
+        if (baked) setCell(channelIndex, rowIndex, { note: 49, instrument: baked.id });
       };
 
       const bakeTriadItems: MenuItemType[] = CHORD_TYPES
@@ -895,7 +818,6 @@ export const CellContextMenu: React.FC<CellContextMenuProps> = ({
     onOpenParameterEditor,
     handleSelectColumn,
     handleSelectChannel,
-    setChannelMeta,
     pattern,
     hasSelection,
     handleCopyBlock,

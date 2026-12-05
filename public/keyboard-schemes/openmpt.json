@@ -171,7 +171,8 @@
       "Ctrl+]": "chop_next_slice",
       "Ctrl+[": "chop_previous_slice",
       "Ctrl+\\": "chop_toggle_reverse",
-      "Ctrl+'": "chop_toggle_retrigger"
+      "Ctrl+'": "chop_toggle_retrigger",
+      "Ctrl+Alt+K": "show_chord_progression"
     },
     "mac": {
       "Cmd+N": "new_file",
@@ -339,7 +340,8 @@
       "Ctrl+]": "chop_next_slice",
       "Ctrl+[": "chop_previous_slice",
       "Ctrl+\\": "chop_toggle_reverse",
-      "Ctrl+'": "chop_toggle_retrigger"
+      "Ctrl+'": "chop_toggle_retrigger",
+      "Cmd+Alt+K": "show_chord_progression"
     }
   },
   "Ctrl+Enter": "preview_note_at_cursor",

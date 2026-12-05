@@ -9,7 +9,7 @@
 
 // ─── Note helpers ──────────────────────────────────────────────────────────────
 
-const NOTE_NAMES_SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+export const NOTE_NAMES_SHARP = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 
 /** XM note to short name (e.g., 49 → "C4", 53 → "E4") */
 export function xmNoteShortName(xmNote: number): string {
