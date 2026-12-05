@@ -107,9 +107,14 @@ export function nextPerformanceState(
   // A DROP interrupts. Riding through one is how the drop never happens: the
   // Gate N4 soak counted 32 drop decisions and zero drops, every one of them
   // sitting in RIDE because a build was still held. Letting go IS the gesture,
-  // so the release comes first and the drop lands on the next decision.
+  // so the release and the drop happen on the SAME decision. Waiting for the
+  // next one put the drop a decision late: a seam DROP decided in the last
+  // eighth of a phrase's first bar landed in its second bar, outside the
+  // window the seam moves (strips) are allowed to open in.
   if (input.intention === 'DROP' && input.gesturesInFlight > 0) {
-    return step('RELEASE', 'dropping — letting go of what is held', { release: true });
+    return input.canFire
+      ? step('ACT', 'dropping — letting go of what is held and taking the mix away', { fire: true, release: true })
+      : step('RELEASE', 'dropping — letting go of what is held', { release: true });
   }
 
   // Something is in flight and still wanted: ride it.

@@ -14,13 +14,19 @@
  * measure 12 / 16 / 13 (the floors), the others at least the floors below, and
  * every persona's signature share sits under 45 % (jammy is the high one, 42 %,
  * because both signatures are owed at once the first time).
+ *
+ * DUB-MOMENT-TIMING (2026-12-05) then confined strips to phrase bar 0, one per
+ * phrase, and tape stops to the phrase's last bar, and the seam DROP now fires
+ * on the decision that lets go. Strip slots shrank and the seed streams moved:
+ * perry 15, madProfessor 11 (channelMute / versionDrop compete for one strip
+ * per phrase). Floors follow; the signature share check is unchanged.
  */
 import { describe, it, expect } from 'vitest';
 import type { AutoDubPersonaId } from '@/stores/useDubStore';
 import { performFires, ROLES } from './autoDubCensus';
 
 const FLOORS: Record<AutoDubPersonaId, number> = {
-  custom: 12, tubby: 14, scientist: 13, perry: 16, madProfessor: 13, jammy: 11,
+  custom: 12, tubby: 14, scientist: 13, perry: 15, madProfessor: 11, jammy: 11,
 };
 
 function census(personaId: AutoDubPersonaId): Map<string, number> {

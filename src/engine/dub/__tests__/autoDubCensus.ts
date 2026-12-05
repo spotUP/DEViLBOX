@@ -38,7 +38,12 @@ export function riddim(bars = BARS): SimulationProject {
   };
 }
 
-export interface Fire { bar: number; moveId: string; echoOut: boolean }
+export interface Fire {
+  bar: number; moveId: string; echoOut: boolean;
+  /** Bar inside the planner's phrase, the tick's place in its bar (0..1), and
+   *  the hold the chooser gave the move (bars, measured from the fire). */
+  barInPhrase: number; barPos: number; holdBars: number; intention: string;
+}
 
 /** The real planner (simulator) feeding the real chooseMove; every fire, in order. */
 export function performFires(personaId: AutoDubPersonaId, seed: number, intensity: number, roles: ChannelRole[], bars = BARS): Fire[] {
@@ -76,6 +81,7 @@ export function performFires(personaId: AutoDubPersonaId, seed: number, intensit
       channelNames: [],
       densityByRole: new Map(),
       phraseIntensityMult: getPhraseIntensityMult((e.barInPhrase + e.positionInBar) / 16, persona.phraseArcShape ?? 'standard'),
+      barInPhrase: e.barInPhrase,
       lastGlobalFireBar,
       eqSnapshot: null,
       inRiddimSection: e.bar < riddimUntilBar,
@@ -85,8 +91,11 @@ export function performFires(personaId: AutoDubPersonaId, seed: number, intensit
     };
     const choice = chooseMove(ctx, rng);
     if (!choice) continue;
-    fires.push({ bar: e.bar, moveId: choice.moveId, echoOut: (choice.params?.echoOut ?? 0) > 0 });
-    if (choice.moveId === 'riddimSection') riddimUntilBar = e.bar + (persona.riddimConfig?.holdBars ?? 4);
+    fires.push({
+      bar: e.bar, moveId: choice.moveId, echoOut: (choice.params?.echoOut ?? 0) > 0,
+      barInPhrase: e.barInPhrase, barPos: e.positionInBar, holdBars: choice.holdBars, intention: e.intention,
+    });
+    if (choice.moveId === 'riddimSection') riddimUntilBar = e.bar + choice.holdBars;
     moveLastFiredBar.set(choice.moveId, e.bar);
     lastGlobalFireBar = e.bar;
     rollArmed = false;

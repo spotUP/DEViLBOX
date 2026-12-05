@@ -148,10 +148,18 @@ describe('defaultLeadRows', () => {
 });
 
 describe('performance state machine — a drop interrupts', () => {
-  it('lets go of what is held instead of riding through a drop', () => {
+  it('lets go of what is held and drops on the same decision', () => {
     const s = nextPerformanceState('RIDE', input({ intention: 'DROP', gesturesInFlight: 1 }));
+    expect(s.state).toBe('ACT');
+    expect(s.shouldRelease).toBe(true);
+    expect(s.shouldFire).toBe(true);
+  });
+
+  it('only lets go when it may not fire yet', () => {
+    const s = nextPerformanceState('RIDE', input({ intention: 'DROP', gesturesInFlight: 1, canFire: false }));
     expect(s.state).toBe('RELEASE');
     expect(s.shouldRelease).toBe(true);
+    expect(s.shouldFire).toBe(false);
   });
 
   it('acts on the next decision, once nothing is in the way', () => {

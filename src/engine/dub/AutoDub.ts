@@ -977,6 +977,10 @@ export interface AutoDubTickCtx {
   /** Phrase-arc multiplier for this tick (0.1..1.2). Modulates rollProb so
    *  firing probability rises and falls with the 16-bar phrase envelope. */
   phraseIntensityMult: number;
+  /** Bar inside the musical clock's phrase and the phrase length. Absent:
+   *  a 16-bar phrase counted from bar 0. */
+  barInPhrase?: number;
+  phraseBars?: number;
   /** Bar of the last move fired by ANY rule this session. Used to enforce the
    *  persona's `minBarsBetweenFires` breathing room between gestures. */
   lastGlobalFireBar: number;
@@ -1063,6 +1067,41 @@ export interface AutoDubChoice {
  *  TEXTURE stays on the rules' own clocks: lifting it let every wet texture
  *  move crowd the channelShape rows (the persona's own texture) out. */
 const PLANNER_TIMED_INTENTIONS: ReadonlySet<Intention> = new Set<Intention>(['DROP', 'BUILD', 'TRANSITION', 'SPACE']);
+
+/** Moves that take the riddim away: they open on the phrase seam, hold whole
+ *  bars and give it back on a downbeat, one per phrase. */
+const STRIP_MOVES: ReadonlySet<string> = new Set(['channelMute', 'riddimSection', 'versionDrop', 'masterDrop']);
+/** Moves that brake the music to a halt: they run in the phrase's last bar and
+ *  stop exactly on the next phrase's downbeat. */
+const TAPE_STOP_MOVES: ReadonlySet<string> = new Set(['tapeStop', 'transportTapeStop']);
+
+/**
+ * The bar-line timing a strip or tape-stop move must keep, or null when the
+ * move may not fire on this tick. Every other move keeps its rule's hold.
+ * Holds run from the fire, so subtracting `barPos` lands the release on a bar
+ * line instead of the same offset into a later bar.
+ */
+function momentHoldBars(moveId: string, ruleHoldBars: number, ctx: AutoDubTickCtx): number | null {
+  const phraseBars = ctx.phraseBars ?? 16;
+  const barInPhrase = Math.floor(ctx.barInPhrase ?? ctx.bar % phraseBars);
+  if (TAPE_STOP_MOVES.has(moveId)) {
+    return barInPhrase === phraseBars - 1 ? 1 - ctx.barPos : null;
+  }
+  if (STRIP_MOVES.has(moveId)) {
+    // Only the seam bar. The planner's seam DROP can be decided after the
+    // downbeat (a SPACE tick may hold it off), so the start may trail the bar
+    // line; the release never does.
+    if (barInPhrase !== 0) return null;
+    for (const id of STRIP_MOVES) {
+      const last = ctx.moveLastFiredBar.get(id);
+      if (last !== undefined && ctx.bar - last < phraseBars) return null;
+    }
+    // riddimSection's length is the persona's, not the rule row's.
+    const bars = moveId === 'riddimSection' ? ctx.persona.riddimConfig?.holdBars ?? 4 : ruleHoldBars;
+    return Math.max(1, Math.round(bars)) - ctx.barPos;
+  }
+  return ruleHoldBars;
+}
 
 export interface AutoDubCandidate { moveId: string; weight: number }
 
@@ -1193,6 +1232,9 @@ export function chooseMove(ctx: AutoDubTickCtx, rng: () => number): AutoDubChoic
     // This correctly tracks hold duration (not a fixed constant) so a 2-bar
     // hold at slow BPM can't have a new wet move fire while it's still active.
     if (rule.wet && performance.now() < ctx.nextWetAllowedMs) { skip('wetBlock'); continue; }
+    // Strips and tape stops are phrase events: whichever path times them
+    // (planner, bar clock, surprise), they keep the phrase's bar lines.
+    if (momentHoldBars(rule.moveId, rule.holdBars ?? 1, ctx) === null) { skip('phraseMoment'); continue; }
 
     const surprise = ctx.surpriseAllowed ?? (variance > 0 && rng() < variance * 0.1);
     // The planner already chose WHEN to drop or build (phrase seam, last
@@ -1455,7 +1497,7 @@ export function chooseMove(ctx: AutoDubTickCtx, rng: () => number): AutoDubChoic
     channelId,
     ...(ctx.parts && role && role !== 'any' ? { part: role } : {}),
     params,
-    holdBars: picked.rule.holdBars ?? 1,
+    holdBars: momentHoldBars(picked.rule.moveId, picked.rule.holdBars ?? 1, ctx) ?? picked.rule.holdBars ?? 1,
     wet: picked.rule.wet === true,
     ...(picked.rule.automate ? { automate: picked.rule.automate } : {}),
     ...(skankMotif && picked.rule.moveId === 'skankEchoThrow' ? { motif: true } : {}),
@@ -2262,6 +2304,8 @@ function tickImpl(): void {
     channelNames: bundle.names,
     densityByRole,
     phraseIntensityMult,
+    barInPhrase: performanceCtx.position.barInPhrase,
+    phraseBars: performanceCtx.clockSettings.phraseBars,
     lastGlobalFireBar: _lastGlobalFireBar,
     eqSnapshot: _eqSnapshot,
     inRiddimSection: _inRiddimSection,
@@ -2287,10 +2331,9 @@ function tickImpl(): void {
   let adaptedParams = isEqMove
     ? adaptEQParams(choice.moveId, choice.params, _eqSnapshot, persona, bpm)
     : choice.params;
-  // For riddimSection, inject holdBars from persona config
+  // riddimSection plays its own strip for the hold chooseMove timed to the bar line.
   if (choice.moveId === 'riddimSection') {
-    const holdBars = persona.riddimConfig?.holdBars ?? 4;
-    adaptedParams = { ...adaptedParams, holdBars };
+    adaptedParams = { ...adaptedParams, holdBars: choice.holdBars };
   }
   // Gate F4: the gesture engine owns the shape — fire, hold, release — and
   // still executes through DubRouter, so nothing bypasses the single path.

@@ -17,7 +17,9 @@ describe('every persona shapes a channel, without crowding out other moves', () 
     it(`${personaId} fires channelShape at intensity 0.35`, () => {
       let shape = 0;
       let total = 0;
-      for (const seed of [1, 2, 3, 4]) {
+      // Eight seeds: channelShape is a handful of fires per persona, and four
+      // seeds left it at 0 or 1 whenever the planner's timing moved.
+      for (const seed of [1, 2, 3, 4, 5, 6, 7, 8]) {
         for (const f of performFires(personaId, seed, 0.35, ROLES)) {
           total += 1;
           if (f.moveId === 'channelShape') shape += 1;

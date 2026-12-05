@@ -74,6 +74,9 @@ function baseCtx(overrides: Partial<AutoDubTickCtx> = {}): AutoDubTickCtx {
   };
 }
 
+// Strips (channelMute, riddimSection, versionDrop, masterDrop) open only in
+// phrase bar 0 and tape stops only in the phrase's last bar (DUB-MOMENT-TIMING),
+// so tests that want them pin barInPhrase while bar keeps the rule's bar clock.
 describe('AutoDub chooseMove', () => {
   it('keeps drops on 4-channel songs; only the bus-mute tape stop stays suppressed', () => {
     expect(shouldSuppressAutoDubSparseDrop('masterDrop', 4)).toBe(false);
@@ -400,7 +403,7 @@ describe('AutoDub chooseMove', () => {
     let found = 0;
     for (let i = 0; i < 400; i++) {
       const result = chooseMove(baseCtx({
-        bar: 1, barPos: 0.0, isNewBar: true, intensity: 1,
+        bar: 1, barInPhrase: 0, barPos: 0.0, isNewBar: true, intensity: 1,
         channelCount: roles.length, roles,
       }), rng);
       if (result?.moveId === 'channelMute') {
@@ -439,7 +442,7 @@ describe('AutoDub chooseMove', () => {
     let sawBassTargeted = false;
     for (let i = 0; i < 500; i++) {
       const result = chooseMove(baseCtx({
-        bar: 1, barPos: 0.0, isNewBar: true, intensity: 1,
+        bar: 1, barInPhrase: 0, barPos: 0.0, isNewBar: true, intensity: 1,
         channelCount: roles.length, roles,
       }), rng);
       if (result?.moveId === 'channelMute') {
@@ -908,7 +911,7 @@ describe('chooseMove — density bias', () => {
         // mask the persona's negative density bias.
         const density = computeDensityByRole(pattern, 0, roles, 16);
         const result = chooseMove(baseCtx({
-          bar: 7, barPos: 0.0, isNewBar: true, intensity: 0.8,
+          bar: 7, barInPhrase: 15, barPos: 0.0, isNewBar: true, intensity: 0.8,
           persona: getPersona('jammy'),
           channelCount: roles.length, roles,
           currentPattern: pattern, currentRow: 0,
@@ -974,7 +977,7 @@ describe('role-targeted rules — sparse vs rich look-ahead pattern', () => {
     let n = 0;
     for (let i = 0; i < nTrials; i++) {
       const result = chooseMove(baseCtx({
-        bar: 1, barPos: 0.0, isNewBar: true, intensity: 1.0,
+        bar: 1, barInPhrase: 0, barPos: 0.0, isNewBar: true, intensity: 1.0,
         persona: getPersona('tubby'),
         channelCount: 1,
         roles: ['bass' as ChannelRole],
@@ -1022,7 +1025,7 @@ describe('chooseMove — intention decides before the move', () => {
     const chosen = new Set<string>();
     for (let seed = 1; seed <= 200; seed++) {
       const result = chooseMove(
-        baseCtx({ intensity: 1, intention: 'SPACE', roles: [] }),
+        baseCtx({ intensity: 1, intention: 'SPACE', roles: [], barInPhrase: 0 }),
         seededRng(seed),
       );
       if (result) chosen.add(result.moveId);
