@@ -127,6 +127,15 @@ const FORMATS: Record<string, FileSubsongFormat> = {
     count: async (bytes) => (await import('./formats/maniacsOfNoiseGrid')).maniacsOfNoiseSubsongCount(new Uint8Array(bytes)),
     audible: async (bytes, subsong) => (await import('./formats/maniacsOfNoiseGrid')).maniacsOfNoiseSubsongAudible(new Uint8Array(bytes), subsong),
   },
+  // Mark Cooksey old player (mco. data files): (first stream - 8) / 16 records (markCookseyGrid); UADE and nuade number
+  // the songs from 0. A new-player module counts 0 here, so it keeps its single grid.
+  markCooksey: {
+    key: 'markCooksey',
+    names: /(^|\/)mc[or]?\.|\.mc[or]?$/,
+    fileDataField: 'uadeEditableFileData',
+    count: async (bytes) => (await import('./formats/markCookseyGrid')).markCookseySubsongCount(new Uint8Array(bytes)),
+    audible: async (bytes, subsong) => (await import('./formats/markCookseyGrid')).markCookseySubsongAudible(new Uint8Array(bytes), subsong),
+  },
   jxs: {
     key: 'jxs',
     fileDataField: 'jxsFileData',

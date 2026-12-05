@@ -115,6 +115,8 @@ export interface MarkCookseyPlacement {
   /** Stored byte range that still plays a note of the table for the transpose in force; 0..0x5F when absent. */
   minByte?: number;
   maxByte?: number;
+  /** The old player's 04 retune: a new period on the sounding sample, not restarted (its cell carries tone portamento 300). */
+  retune?: boolean;
 }
 
 export interface MarkCookseyGrid {
@@ -151,7 +153,7 @@ interface StreamReader {
 type NotePlace = Omit<MarkCookseyPlacement, 'voice' | 'tick' | 'scale'>;
 
 /** The D040 D040 4EFB replayer (see the file header). */
-function newPlayerReader(buf: Uint8Array, t: MarkCookseyTables): StreamReader {
+function newPlayerReader(buf: Uint8Array, t: MarkCookseyTables, subsong: number): StreamReader {
   const basePeriod = (instr: number): number => {
     const rec = t.instrument + 2 * instr + s16(u16(buf, t.instrument + 2 * instr));
     if (rec < 0 || rec + 24 > buf.length) return 0;
@@ -219,7 +221,7 @@ function newPlayerReader(buf: Uint8Array, t: MarkCookseyTables): StreamReader {
   };
   return {
     starts: [0, 1, 2, 3].map(ch => {
-      const at = t.song + ch * 4;
+      const at = t.song + subsong * 16 + ch * 4;
       const rel = u32(buf, at);
       const pc = (at + rel) >>> 0;
       return rel === 0 || pc >= buf.length ? null : pc;
@@ -273,7 +275,7 @@ export function findMarkCookseyOldTables(buf: Uint8Array): MarkCookseyOldTables 
   return { song: MCO_DATA + 8, sequences, samples };
 }
 
-function oldPlayerReader(buf: Uint8Array, t: MarkCookseyOldTables): StreamReader {
+function oldPlayerReader(buf: Uint8Array, t: MarkCookseyOldTables, subsong: number): StreamReader {
   const size = (at: number): number => (buf[at] % 4 === 0 && buf[at] / 4 < MCO_OP_SIZE.length ? MCO_OP_SIZE[buf[at] / 4] : 0);
   const stop = (w: VoiceWalk): number => { w.active = false; w.ended = true; return 0; };
   const push = (w: VoiceWalk, f: Frame): boolean => {
@@ -299,6 +301,7 @@ function oldPlayerReader(buf: Uint8Array, t: MarkCookseyOldTables): StreamReader
             place(w, {
               offset: at + 1, note, delta: note - a1 / 2, instrument: w.instrument, byteStep: 2,
               minByte: Math.max(0, MCO_PERIOD_FIRST - w.transpose), maxByte: Math.min(0xfe, MCO_PERIOD_LAST - w.transpose),
+              ...(buf[at] === 0x04 ? { retune: true } : {}),
             });
           }
           return a2 > 0 ? a2 : stop(w);
@@ -340,7 +343,7 @@ function oldPlayerReader(buf: Uint8Array, t: MarkCookseyOldTables): StreamReader
   };
   return {
     starts: [0, 1, 2, 3].map(ch => {
-      const rel = u32(buf, t.song + ch * 4);
+      const rel = u32(buf, t.song + subsong * 16 + ch * 4);
       return MCO_DATA + rel < buf.length ? MCO_DATA + rel : null;
     }),
     scale: MCO_START_VOLUME,
@@ -350,11 +353,28 @@ function oldPlayerReader(buf: Uint8Array, t: MarkCookseyOldTables): StreamReader
   };
 }
 
-/** Build the grid of subsong 0 of a Mark Cooksey module; null when it is not one the walk can read. */
-export function buildMarkCookseyGrid(buf: Uint8Array, sourceFile: string): MarkCookseyGrid | null {
+/**
+ * Subsongs of an old-player file: the 16-byte records run from data +8 up to the first stream (markcooksey_old.c
+ * mco_load: (first stream - 8) / 16, at most 255). 0 for a new-player module (its song count is not read here yet,
+ * so it keeps the single grid of subsong 0) or a file that is no Mark Cooksey module.
+ */
+export function markCookseySubsongCount(buf: Uint8Array): number {
+  const old = findMarkCookseyTables(buf) ? null : findMarkCookseyOldTables(buf);
+  if (!old) return 0;
+  const count = Math.floor((u32(buf, old.song) - 8) / 16);
+  return count > 0 && count <= 255 && old.song + count * 16 <= buf.length ? count : 0;
+}
+
+/** A subsong sounds when its walked grid has a note. */
+export const markCookseySubsongAudible = (buf: Uint8Array, subsong: number): boolean =>
+  (buildMarkCookseyGrid(buf, '', subsong)?.placements.length ?? 0) > 0;
+
+/** Build the grid of `subsong` (0-based) of a Mark Cooksey module; null when it is not one the walk can read. */
+export function buildMarkCookseyGrid(buf: Uint8Array, sourceFile: string, subsong = 0): MarkCookseyGrid | null {
   const t = findMarkCookseyTables(buf);
   const old = t ? null : findMarkCookseyOldTables(buf);
-  const reader = t ? newPlayerReader(buf, t) : old ? oldPlayerReader(buf, old) : null;
+  if (subsong < 0 || (old && subsong > 0 && subsong >= markCookseySubsongCount(buf))) return null;
+  const reader = t ? newPlayerReader(buf, t, subsong) : old ? oldPlayerReader(buf, old, subsong) : null;
   if (!reader) return null;
 
   const blockIndex = new Map<number, number>();
@@ -386,7 +406,8 @@ export function buildMarkCookseyGrid(buf: Uint8Array, sourceFile: string): MarkC
     return { pc, stack: [], stackBytes: 0, transpose: 0, scale: reader.scale[ch], instrument: 0, tick: 0, active: true, ended: false };
   });
   const step = (voice: number, w: VoiceWalk): number => reader.step(voice, w, blockOf, (pw, pl) => {
-    timelines[voice][pw.tick] = { ...emptyCell(), note: pl.note, instrument: pl.instrument };
+    // a retune keeps the sample playing: tone portamento with no speed reads as "no retrigger", the op byte stays 04
+    timelines[voice][pw.tick] = { ...emptyCell(), note: pl.note, instrument: pl.instrument, ...(pl.retune ? { effTyp: 0x03 } : {}) };
     const { offset, note, delta, instrument, ...range } = pl;
     placements.push({ voice, tick: pw.tick, offset, note, scale: pw.scale, delta, instrument, ...range });
   });
@@ -437,8 +458,8 @@ export interface MarkCookseyEditResult { data: Uint8Array; patched: number; warn
  * delta in force) in place; cells that play the same byte must agree, else the byte is left and a warning returned.
  * Instruments are the note's own byte but also pick the base period, so they are not written.
  */
-export function applyMarkCookseyGridEdits(source: Uint8Array, edited: Pattern[]): MarkCookseyEditResult {
-  const base = buildMarkCookseyGrid(source, '');
+export function applyMarkCookseyGridEdits(source: Uint8Array, edited: Pattern[], subsong = 0): MarkCookseyEditResult {
+  const base = buildMarkCookseyGrid(source, '', subsong);
   const out = new Uint8Array(source);
   const warnings: string[] = [];
   if (!base) return { data: out, patched: 0, warnings: ['the module is not a Mark Cooksey module this grid can read'] };

@@ -16,7 +16,7 @@ export interface MarkCookseyExportResult {
 export async function exportMarkCooksey(song: TrackerSong): Promise<MarkCookseyExportResult> {
   const src = song.uadeEditableFileData;
   if (!src) throw new Error('Mark Cooksey export needs the module the song was loaded from');
-  const res = applyMarkCookseyGridEdits(new Uint8Array(src), song.patterns);
+  const res = applyMarkCookseyGridEdits(new Uint8Array(src), song.patterns, song.fileSubsongs?.current ?? 0);
   const name = (song.uadeEditableFileName ?? 'module.mc').split('/').pop() ?? 'module.mc';
   return { data: res.data, filename: name, warnings: res.warnings };
 }

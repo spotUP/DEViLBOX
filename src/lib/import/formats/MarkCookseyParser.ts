@@ -37,7 +37,8 @@ import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig } from '@/types';
 import type { UADEPatternLayout, UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { markCookseyEncoder } from '@/engine/uade/encoders/MarkCookseyEncoder';
-import { buildMarkCookseyGrid, findMarkCookseyOldTables, findMarkCookseyTables, MARK_COOKSEY_ROWS_PER_PATTERN } from './markCookseyGrid';
+import { buildMarkCookseyGrid, findMarkCookseyOldTables, findMarkCookseyTables, markCookseySubsongCount, MARK_COOKSEY_ROWS_PER_PATTERN } from './markCookseyGrid';
+import { fileSubsongsField, type FileSubsongs } from '../fileSubsongs';
 import { encodeMODCell, decodeMODCell } from '@/engine/uade/encoders/MODEncoder';
 import { createSamplerInstrument } from './AmigaUtils';
 
@@ -284,6 +285,7 @@ export function isMarkCookseyFormat(buffer: ArrayBuffer, filename?: string): boo
 export async function parseMarkCookseyFile(
   buffer: ArrayBuffer,
   filename: string,
+  tunes?: FileSubsongs,
 ): Promise<TrackerSong> {
   const buf = new Uint8Array(buffer);
   const variant = detectVariant(buf);
@@ -380,6 +382,8 @@ export async function parseMarkCookseyFile(
   } catch {
     // Binary scan failed — fall back to defaults
   }
+  // An old-player data file has no code for the scan: its subsong records are counted from the data (markCookseyGrid).
+  subsongCount = markCookseySubsongCount(buf) || subsongCount;
 
   // ── Instruments ──────────────────────────────────────────────────────────
 
@@ -411,9 +415,9 @@ export async function parseMarkCookseyFile(
   const songPositions = Array.from({ length: subsongCount }, (_, i) => i % 1);
 
   // ── Tick grid ─────────────────────────────────────────────────────────────
-  // One row per 50 Hz frame, read from subsong 0's own command streams (markCookseyGrid.ts). The streams ride along
+  // One row per 50 Hz frame, read from the chosen subsong's own command streams (markCookseyGrid.ts). The streams ride along
   // byte-exact as carrier blocks; note edits are written in place by MarkCookseyExporter. UADE plays the module.
-  const grid = buildMarkCookseyGrid(buf, filename);
+  const grid = buildMarkCookseyGrid(buf, filename, tunes?.current ?? 0);
   if (grid) {
     const R = MARK_COOKSEY_ROWS_PER_PATTERN;
     // The grid names an instrument by its record index + 1 (the replayer's own table), so the samples come from those
@@ -425,7 +429,12 @@ export async function parseMarkCookseyFile(
     if (oldTables) {
       // Old player: the sample table holds longs, each a sample's distance from the table; a sample is a word count, then
       // the 8-bit data, played once (markcooksey_old.c sample_data). The voice scale is the Paula volume itself.
-      for (let id = 1; id <= top; id++) {
+      // The table ends where its first sample starts (markcooksey_old.c mco_sample_count), so the file's instruments are
+      // exactly those entries: the LEA-scan guess above (8 placeholders when it finds no table) is not this file's.
+      let end = 64 * 4, count = 0;
+      while (count * 4 < end && oldTables.samples + (count + 1) * 4 <= buf.length) { end = Math.min(end, w32(oldTables.samples + count * 4)); count++; }
+      instruments.length = 0;
+      for (let id = 1; id <= Math.max(top, count); id++) {
         const entry = oldTables.samples + 4 * (id - 1);
         if (entry + 4 > buf.length) continue;
         const at = oldTables.samples + w32(entry), words = at + 2 <= buf.length ? w16(at) : 0;
@@ -434,6 +443,8 @@ export async function parseMarkCookseyFile(
         const scale = grid.placements.find(pl => pl.instrument === id)?.scale ?? 64;
         instruments[id - 1] = createSamplerInstrument(id, '', pcm, Math.min(64, scale), 8287, 0, 0);
       }
+      // an entry past the grid's last instrument that holds no sample is not an instrument: no hole, no placeholder
+      for (let i = top; i < instruments.length; i++) if (!instruments[i]) instruments.splice(i--, 1);
     }
     if (tables) {
       for (let id = 1; id <= top; id++) {
@@ -469,6 +480,7 @@ export async function parseMarkCookseyFile(
       uadeEditableFileData: buffer.slice(0) as ArrayBuffer,
       uadeEditableFileName: filename,
       uadePlayerTickGrid: true,
+      ...(tunes ? fileSubsongsField(tunes) : {}),
       uadeVariableLayout: {
         formatId: 'markCooksey',
         numChannels: grid.voices,
