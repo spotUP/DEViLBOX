@@ -21,7 +21,8 @@
  * Mechanic (same shape as `echoThrow`, which is the general form of this
  * gesture):
  *   1. Snapshot the echo rate, set it to a dotted eighth of the current tempo
- *   2. Open the channel tap for `captureBeats` — ONE stab, not a phrase
+ *   2. Wait for the channel's next note onset (read from the pattern), then
+ *      open the tap for `captureBeats` — ONE stab, not a phrase
  *   3. Boost feedback for the capture plus a `tailBeats` ring-out
  *   4. Close the tap; when the tail has spoken, restore the prior echo rate
  *
@@ -36,6 +37,7 @@
  */
 
 import type { DubMove } from './_types';
+import { msToNextChannelOnset } from '../dubGrid';
 
 const beatMs = (bpm: number) => 60000 / Math.max(30, Math.min(300, bpm));
 
@@ -44,14 +46,29 @@ export function makeSkankThrow(id: string, division: number): DubMove {
   return {
     id,
     kind: 'trigger',
-    defaults: { captureBeats: 0.5, tailBeats: 2, feedbackBoost: 0.12 },
+    // tailBeats defaults to six repeats of the echo time (see execute).
+    defaults: { captureBeats: 0.5, feedbackBoost: 0.12 },
 
     execute({ bus, channelId, deckId, params, bpm }) {
       if (channelId === undefined) return null;
 
       const beat = beatMs(bpm);
       const captureMs = beat * (params.captureBeats ?? 0.5);
-      const tailMs = beat * (params.tailBeats ?? 2);
+      // Six repeats ring out at the throw's feedback before the bus settings
+      // come back. Two beats (the old figure) was under three dotted-eighth
+      // repeats: the boost dropped and the rate restore re-pitched the tail
+      // while it was still the loudest thing in the mix.
+      const tailMs = beat * (params.tailBeats ?? division * 6);
+      // Start the capture ON the chop. AutoDub fires on a 250 ms tick, and its
+      // phrase rules fire on the bar line where an offbeat skank is silent, so
+      // opening at fire time caught silence or half a chop (2026-12-05, "never
+      // heard a proper tape delay targeting skanks"). The DJ deck path has no
+      // tracker pattern, so it keeps the fire-time capture.
+      // The send opens 10 ms ahead of the onset (fade-in pre-roll); the capture
+      // and tail are timed from the onset itself so the pre-roll does not eat
+      // into the chop.
+      const onsetMs = deckId ? 0 : (msToNextChannelOnset(channelId, bpm) ?? 0);
+      const waitMs = Math.max(0, onsetMs - 10);
       const feedbackBoost = params.feedbackBoost ?? 0.12;
 
       // Delay time is set for the duration of the gesture only. The bus-wide
@@ -64,21 +81,28 @@ export function makeSkankThrow(id: string, division: number): DubMove {
       const releaseRate = bus.beginRateOverride();
       bus.setEchoRate(Math.round(beat * division));
 
-      const close = deckId
-        ? bus.openChannelTap(channelId, 1.0, 0.005, { deckId })
-        : bus.openChannelTap(channelId, 1.0, 0.005);
-      bus.modulateFeedback(feedbackBoost, captureMs + tailMs);
+      let close = () => {};
+      const open = () => {
+        close = deckId
+          ? bus.openChannelTap(channelId, 1.0, 0.005, { deckId })
+          : bus.openChannelTap(channelId, 1.0, 0.005);
+        bus.modulateFeedback(feedbackBoost, captureMs + tailMs);
+      };
+      let openTimer: ReturnType<typeof setTimeout> | null = null;
+      if (waitMs > 0) openTimer = setTimeout(open, waitMs);
+      else open();
 
       let done = false;
-      const closeTimer = setTimeout(() => close(), captureMs);
+      const closeTimer = setTimeout(() => close(), onsetMs + captureMs);
       const restoreTimer = setTimeout(() => {
         done = true;
         bus.setEchoRate(priorRate);
         releaseRate();
-      }, captureMs + tailMs);
+      }, onsetMs + captureMs + tailMs);
 
       return {
         dispose() {
+          if (openTimer) clearTimeout(openTimer);
           clearTimeout(closeTimer);
           clearTimeout(restoreTimer);
           close();

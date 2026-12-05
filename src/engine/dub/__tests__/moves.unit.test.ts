@@ -742,8 +742,8 @@ describe('skankEchoThrow', () => {
     const { bus } = buildFakeBus();
     skankEchoThrow.execute(ctx(bus, { channelId: 1, bpm: 120 }));
     const [, windowMs] = bus.modulateFeedback.mock.calls[0];
-    // capture 250 ms + 2-beat tail 1000 ms = 1250 ms.
-    expect(windowMs).toBe(1250);
+    // capture 250 ms + six dotted-eighth repeats (4.5 beats) 2250 ms = 2500 ms.
+    expect(windowMs).toBe(2500);
     // The old fixed 8000 ms left feedback hot long after the gesture ended,
     // so whatever fired next inherited it.
     expect(windowMs).toBeLessThan(8000);
@@ -755,10 +755,10 @@ describe('skankEchoThrow', () => {
     skankEchoThrow.execute(ctx(bus, { channelId: 1, bpm: 120 }));
     expect(bus.setEchoRate).toHaveBeenLastCalledWith(375);
     // Not restored while the repeats are still speaking...
-    vi.advanceTimersByTime(300);
+    vi.advanceTimersByTime(2490);
     expect(bus.setEchoRate).toHaveBeenLastCalledWith(375);
-    // ...restored after capture + tail.
-    vi.advanceTimersByTime(1000);
+    // ...restored after capture + six-repeat tail (2500 ms).
+    vi.advanceTimersByTime(20);
     expect(bus.setEchoRate).toHaveBeenLastCalledWith(300);
   });
 

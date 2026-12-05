@@ -22,6 +22,7 @@
 import { useTransportStore } from '@/stores/useTransportStore';
 import { useWasmPositionStore } from '@/stores/useWasmPositionStore';
 import { getTrackerReplayer } from '@/engine/TrackerReplayer';
+import { useTrackerStore } from '@/stores/useTrackerStore';
 import type { DubBusSettings } from '@/types/dub';
 import * as Tone from 'tone';
 import { rowsPerBeat, DEFAULT_MUSICAL_CLOCK_SETTINGS } from '@/lib/dub/musicalClock';
@@ -167,4 +168,35 @@ export function msToNextGridBoundary(
 
   const ms = beatsAway * beatMs;
   return ms < 4 ? 0 : ms;
+}
+
+/**
+ * Milliseconds until the next note onset on tracker channel `ch`, read from
+ * the playing pattern, or null when there is none within `maxBeats` (or no
+ * pattern / position). A throw that opens its send at fire time catches
+ * whatever happens to be sounding then; a skank chop is a short offbeat hit,
+ * so the capture has to start on the chop, not on the AutoDub tick (250 ms
+ * of jitter) or the bar line (where the skank is silent).
+ *
+ * An onset up to a quarter row behind counts as "now": the chop has only just
+ * started and opening the send immediately still catches its body.
+ * shortcut: scans the current pattern only (no look past its end), like
+ * channelHasNoteInWindow; upgrade if throws near pattern ends miss.
+ */
+export function msToNextChannelOnset(ch: number, bpm: number, maxBeats = 2): number | null {
+  try {
+    const tracker = useTrackerStore.getState();
+    const rows = tracker.patterns[tracker.currentPatternIndex]?.channels?.[ch]?.rows;
+    if (!rows) return null;
+    const rowNow = getCurrentRow();
+    if (!Number.isFinite(rowNow)) return null;
+    const rpb = liveRowsPerBeat();
+    const rowMs = 60000 / Math.max(30, Math.min(300, bpm || 120)) / rpb;
+    const last = Math.min(rows.length - 1, Math.floor(rowNow + maxBeats * rpb));
+    for (let r = Math.max(0, Math.ceil(rowNow - 0.25)); r <= last; r++) {
+      const note = rows[r]?.note ?? 0;
+      if (note >= 1 && note <= 96) return Math.max(0, (r - rowNow) * rowMs);
+    }
+  } catch { /* store not ready */ }
+  return null;
 }

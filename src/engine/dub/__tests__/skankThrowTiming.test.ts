@@ -23,6 +23,9 @@
  */
 
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
+const onset = vi.hoisted(() => ({ ms: null as number | null }));
+vi.mock('../dubGrid', () => ({ msToNextChannelOnset: () => onset.ms }));
+
 import { skankEchoThrow } from '../moves/skankEchoThrow';
 import { skankFloatThrow } from '../moves/skankFloatThrow';
 import type { DubMoveContext } from '../moves/_types';
@@ -60,6 +63,7 @@ let calls: BusCalls;
 
 beforeEach(() => {
   vi.useFakeTimers();
+  onset.ms = null;
   calls = { echoRates: [], taps: [], closes: 0, feedback: [], rateOverrides: 0, rateReleases: 0 };
 });
 
@@ -117,8 +121,8 @@ describe('T1 — the shape, which is what actually broke', () => {
   it('bounds the feedback boost to the gesture, not to a fixed 8 seconds', () => {
     const bus = fakeBus(calls);
     skankEchoThrow.execute(ctx(bus, 120));
-    // capture 0.5 beat + tail 2 beats = 1250 ms at 120 BPM.
-    expect(calls.feedback).toEqual([{ delta: 0.12, ms: 1250 }]);
+    // capture 0.5 beat + tail of six dotted-eighth repeats (4.5 beats) = 2500 ms at 120 BPM.
+    expect(calls.feedback).toEqual([{ delta: 0.12, ms: 2500 }]);
     expect(calls.feedback[0].ms).not.toBe(8000);
   });
 
@@ -126,7 +130,7 @@ describe('T1 — the shape, which is what actually broke', () => {
     const bus = fakeBus(calls);
     skankEchoThrow.execute(ctx(bus, 120));
     expect(calls.rateOverrides).toBe(1);
-    vi.advanceTimersByTime(1240);
+    vi.advanceTimersByTime(2490);
     expect(calls.echoRates).toHaveLength(1);          // still ringing
     vi.advanceTimersByTime(20);
     expect(calls.echoRates[1]).toBe(500);             // restored to the prior rate
@@ -138,6 +142,22 @@ describe('T1 — the shape, which is what actually broke', () => {
     skankEchoThrow.execute(ctx(bus, 120));
     vi.advanceTimersByTime(600);                      // past the capture, inside the tail
     expect(calls.echoRates).toHaveLength(1);
+  });
+
+  it('waits for the chop: the tap opens on the channel\'s next note onset, not at fire time', () => {
+    onset.ms = 300;                                   // next skank chop 300 ms away
+    const bus = fakeBus(calls);
+    skankEchoThrow.execute(ctx(bus, 120));
+    expect(calls.echoRates[0]).toBe(375);             // rate is set ahead, so the chop's repeats are not re-pitched
+    vi.advanceTimersByTime(280);
+    expect(calls.taps).toHaveLength(0);               // the bar line / tick is not the chop
+    vi.advanceTimersByTime(20);                       // 10 ms ahead of the onset
+    expect(calls.taps).toEqual([{ channelId: 2, amount: 1.0 }]);
+    expect(calls.feedback).toEqual([{ delta: 0.12, ms: 2500 }]);
+    vi.advanceTimersByTime(249);
+    expect(calls.closes).toBe(0);                     // still inside the one-chop window
+    vi.advanceTimersByTime(1);
+    expect(calls.closes).toBe(1);
   });
 
   it('needs a channel — a skank throw with no skank is a no-op', () => {
