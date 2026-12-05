@@ -17,9 +17,9 @@ export const MUTED_OVERLAY_ALPHA = 0.2;
 export const MUTED_TEXT_ALPHA = 0.55;
 
 /** Auto Dub part tint (lib/dub/partTints): the part colour over the rows a note holds its lane... */
-export const PART_HOLD_TINT_ALPHA = 0.05;
+export const PART_HOLD_TINT_ALPHA = 0.025;
 /** ...and this strong on the note's own row. */
-export const PART_ONSET_TINT_ALPHA = 0.15;
+export const PART_ONSET_TINT_ALPHA = 0.075;
 
 /** Whether channel `ch` (0-based) carries the stripe. */
 export const isStripedChannel = (ch: number): boolean => ch % 2 === 1;
