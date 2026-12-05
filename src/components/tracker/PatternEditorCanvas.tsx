@@ -53,7 +53,8 @@ import { heardContextTime } from '@engine/audioLatency';
 import { useSettingsStore } from '@stores/useSettingsStore';
 import { useDubStore } from '@stores/useDubStore';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
-import { songPartTints } from '@lib/dub/partTints';
+import { partColorAt, songPartTints } from '@lib/dub/partTints';
+import { subscribeDubRouter } from '@/engine/dub/DubRouter';
 import { getEffectiveSmoothScrolling } from '@stores/effectiveSmoothScrolling';
 import type { CursorPosition } from '@typedefs';
 // OffscreenCanvas + WebGL2 worker bridge
@@ -229,6 +230,17 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   const containerRef = useRef<HTMLDivElement>(null);
   const headerScrollRef = useRef<HTMLDivElement>(null);
   const bottomScrollRef = useRef<HTMLDivElement>(null);
+  // Throw flash: an Auto Dub move aimed at a lane flashes that lane's header in the
+  // part colour it reads there. Web Animations on the header element: no React render.
+  useEffect(() => subscribeDubRouter((ev) => {
+    if (ev.origin !== 'ai' || ev.channelId === undefined) return;
+    const el = headerScrollRef.current?.querySelector<HTMLElement>(`[data-channel-header="${ev.channelId}"]`);
+    if (!el) return;
+    const tracker = useTrackerStore.getState();
+    const tints = songPartTints(tracker.patterns, tracker.patternOrder ?? [], useInstrumentStore.getState().instruments);
+    const color = partColorAt(tints[tracker.currentPatternIndex], ev.channelId, ev.row);
+    if (color) el.animate([{ backgroundColor: color }, {}], { duration: 400, easing: 'ease-out' });
+  }), []);
   const [dimensions, setDimensions] = useState({ width: 800, height: 600 });
   // Store changes that reshape the grid (hex mode, zoom, column visibility,
   // ghost patterns, ...) re-render through this tick so the ONE posting effect
@@ -3326,6 +3338,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                       return (
                         <div
                           key={idx}
+                          data-channel-header={idx}
                           onContextMenu={(e) => openChannelHeaderMenu(e, idx)}
                           className={`flex-shrink-0 flex items-center justify-between gap-1 ${isCollapsed ? 'px-1' : 'px-2'} py-1
                             border-r border-dark-border transition-colors relative
@@ -3546,6 +3559,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                     return (
                       <div
                         key={channel.id}
+                        data-channel-header={idx}
                         onContextMenu={(e) => openChannelHeaderMenu(e, idx)}
                         className={`flex-shrink-0 flex items-center justify-between gap-1 ${isCollapsed ? 'px-1' : 'px-2'} py-1
                           border-r border-dark-border transition-colors relative

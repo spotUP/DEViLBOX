@@ -25,10 +25,26 @@ export const DUB_PART_COLORS: readonly DubPartColor[] = [
   { kind: 'fx',       label: 'Effects',    color: '#d946ef' },
 ];
 
-/** Same palette as 0..1 RGB, for the WebGL grid. */
-export const DUB_PART_RGB: readonly [number, number, number][] = DUB_PART_COLORS.map(({ color }) => {
+/** Echo lanes (PartNote.echoOf) take their source part's colour mixed halfway to white. */
+const lighter = (hex: string): string => {
+  const n = parseInt(hex.slice(1), 16);
+  const mix = (shift: number) => Math.round((((n >> shift) & 255) + 255) / 2);
+  return `#${((mix(16) << 16) | (mix(8) << 8) | mix(0)).toString(16).padStart(6, '0')}`;
+};
+
+/** What a tint index points at: the part colours, then their echo (lighter) shades. */
+export const DUB_PART_PALETTE: readonly string[] = [
+  ...DUB_PART_COLORS.map(p => p.color),
+  ...DUB_PART_COLORS.map(p => lighter(p.color)),
+];
+
+/** DUB_PART_PALETTE as 0..1 RGB, for the WebGL grid. */
+export const DUB_PART_RGB: readonly [number, number, number][] = DUB_PART_PALETTE.map(color => {
   const n = parseInt(color.slice(1), 16);
   return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255];
 });
+
+/** Tint index of the lighter shade an echo lane of part colour `index` takes. */
+export const dubEchoIndex = (index: number): number => index + DUB_PART_COLORS.length;
 
 export const dubPartIndex = (kind: PartKind): number => DUB_PART_COLORS.findIndex(p => p.kind === kind);

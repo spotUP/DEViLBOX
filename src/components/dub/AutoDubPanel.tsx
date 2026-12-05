@@ -198,6 +198,9 @@ export const AutoDubPanel: React.FC<AutoDubPanelProps> = ({ busEnabled, open: op
               </span>
             ))}
           </div>
+          <span className="block mt-1 text-[10px] font-mono text-text-muted">
+            Echo lanes show a lighter shade of the lane they echo. A lane header flashes when Auto Dub throws at it.
+          </span>
         </div>
       )}
 

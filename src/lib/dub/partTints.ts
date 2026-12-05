@@ -6,9 +6,9 @@
 import type { Pattern } from '@typedefs/tracker';
 import type { InstrumentConfig } from '@typedefs/instrument';
 import { songPartsOf, type SongParts } from '@/bridge/analysis/songParts';
-import { dubPartIndex } from '@/constants/dubPartColors';
+import { DUB_PART_PALETTE, dubEchoIndex, dubPartIndex } from '@/constants/dubPartColors';
 
-/** Pattern index -> flat [row, channel, lengthRows, partColorIndex, ...] (cheap to post to the render worker). */
+/** Pattern index -> flat [row, channel, lengthRows, DUB_PART_PALETTE index, ...] (cheap to post to the render worker). */
 export type PartTints = Record<number, number[]>;
 
 const _tints = new WeakMap<SongParts, PartTints>();
@@ -33,11 +33,28 @@ export function partTintsByPattern(parts: SongParts, order: readonly number[]): 
       const key = `${pat}:${n.row}:${n.channel}`;
       if (seen.has(key)) continue;
       seen.add(key);
-      (out[pat] ??= []).push(n.row, n.channel, Math.max(1, n.lengthRows), color);
+      (out[pat] ??= []).push(n.row, n.channel, Math.max(1, n.lengthRows), n.echoOf === undefined ? color : dubEchoIndex(color));
     }
   }
   _tints.set(parts, out);
   return out;
+}
+
+/**
+ * Colour of the part holding `channel` at `row` in one pattern's tints, else the channel's
+ * first part in that pattern; undefined when no part sits on the lane there.
+ */
+export function partColorAt(tints: readonly number[] | undefined, channel: number, row: number): string | undefined {
+  if (!tints) return undefined;
+  let first: number | undefined;
+  let hit: number | undefined;
+  for (let k = 0; k < tints.length; k += 4) {
+    if (tints[k + 1] !== channel) continue;
+    first ??= tints[k + 3];
+    if (tints[k] <= row && row < tints[k] + tints[k + 2]) hit = tints[k + 3];
+  }
+  const index = hit ?? first;
+  return index === undefined ? undefined : DUB_PART_PALETTE[index];
 }
 
 /** Tints for the loaded song; analyzeSong caches by patterns + order, so repeat calls are cheap. */
