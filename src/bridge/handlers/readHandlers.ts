@@ -1339,7 +1339,7 @@ function _rowsAdvancing(globalRow: number, row: number): boolean {
 
 export async function getAutoDubState(): Promise<Record<string, unknown>> {
   const { useDubStore } = await import('../../stores/useDubStore');
-  const { isAutoDubRunning, getAutoDubFireLogEntries } = await import('../../engine/dub/AutoDub');
+  const { isAutoDubRunning, getAutoDubFireLogEntries, getAutoDubRejects } = await import('../../engine/dub/AutoDub');
   const { getAutoEqDiag } = await import('../../engine/dub/AutoEQDriver');
   const s = useDubStore.getState();
   return {
@@ -1353,6 +1353,8 @@ export async function getAutoDubState(): Promise<Record<string, unknown>> {
     // early return, so without this the panel looks the same whether the
     // driver is inert or holding still.
     autoEq: getAutoEqDiag(),
+    // Which gate stopped each silent tick, most frequent first.
+    rejects: getAutoDubRejects(),
   };
 }
 
@@ -1362,10 +1364,12 @@ export async function getAutoDubFireLog(): Promise<Record<string, unknown>> {
   const {
     getAutoDubFireLog: getLog,
     getAutoDubFireLogEntries: getEntries,
+    getAutoDubRejects: getRejects,
   } = await import('../../engine/dub/AutoDub');
   return {
     moves: Array.from(getLog()),
     entries: Array.from(getEntries()),
+    rejects: getRejects(),
   };
 }
 

@@ -14,7 +14,7 @@ import {
   chooseMove, detectTransients, hasTransientForRole,
   channelHasNoteInWindow, computeDensityByRole, shouldSuppressAutoDubSparseDrop,
   shouldSuppressAutoDubStartupMove,
-  getPhraseIntensityMult,
+  getPhraseIntensityMult, AUTO_DUB_RULE_MOVES,
   type AutoDubTickCtx,
 } from '../AutoDub';
 import { getPersona } from '../AutoDubPersonas';
@@ -1046,5 +1046,33 @@ describe('getPhraseIntensityMult — normalized phrase position', () => {
   it('survives nonsense input', () => {
     expect(Number.isFinite(getPhraseIntensityMult(NaN, 'standard'))).toBe(true);
     expect(Number.isFinite(getPhraseIntensityMult(-5, 'sharp'))).toBe(true);
+  });
+});
+
+describe('chooseMove — reject reporting', () => {
+  it('names the roll gate with its deciding values when the roll fails', () => {
+    const seen: Array<{ gate: string; detail: Record<string, number | string> }> = [];
+    const choice = chooseMove(baseCtx({ onReject: (gate, detail) => seen.push({ gate, detail }) }), () => 0.999);
+    expect(choice).toBeNull();
+    expect(seen).toHaveLength(1);
+    expect(seen[0].gate).toBe('roll');
+    expect(seen[0].detail.roll).toBe(0.999);
+    expect(typeof seen[0].detail.rollProb).toBe('number');
+  });
+
+  it('counts per-rule skips under noEligibleRule when every rule is blacklisted', () => {
+    const seen: Array<{ gate: string; detail: Record<string, number | string> }> = [];
+    const blacklist = new Set(AUTO_DUB_RULE_MOVES);
+    const choice = chooseMove(baseCtx({ blacklist, onReject: (gate, detail) => seen.push({ gate, detail }) }), () => 0);
+    expect(choice).toBeNull();
+    expect(seen.map((r) => r.gate)).toEqual(['noEligibleRule']);
+    expect(Number(seen[0].detail.blacklist)).toBeGreaterThan(0);
+  });
+
+  it('reports nothing when a move is chosen', () => {
+    const seen: string[] = [];
+    const choice = chooseMove(baseCtx({ onReject: (gate) => seen.push(gate) }), () => 0);
+    expect(choice).not.toBeNull();
+    expect(seen).toEqual([]);
   });
 });

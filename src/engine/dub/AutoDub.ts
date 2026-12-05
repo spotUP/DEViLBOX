@@ -925,6 +925,10 @@ export interface AutoDubTickCtx {
   /** Gate G: may this move be added to what is already in the air? Undefined
    *  leaves the pre-Gate-G behaviour (the `wet` flag and its bar counter). */
   admitsMove?: (moveId: string) => boolean;
+  /** Told the gate that returned null and the values that decided it, so the
+   *  live fire log can say why a tick made no move. Rule-loop rejections are
+   *  reported once as `noEligibleRule` with a per-gate count. */
+  onReject?: (gate: string, detail: Record<string, number | string>) => void;
   /** Gate K2: the music is settled enough for a departure from the rules, and
    *  the persona took the chance. Undefined falls back to the flat
    *  `variance * 0.1` roll. */
@@ -970,8 +974,12 @@ export function chooseMove(ctx: AutoDubTickCtx, rng: () => number): AutoDubChoic
   const personaCap = ctx.persona.budgetCap;
   const intensityBudget = Math.ceil(ctx.intensity * 2);
   const budget = Math.min(personaCap ?? intensityBudget, HARD_FIRES_PER_BAR_CAP);
-  if (budget === 0) return null;
-  if (ctx.movesFiredThisBar >= budget) return null;
+  const reject = (gate: string, detail: Record<string, number | string>): null => {
+    ctx.onReject?.(gate, detail);
+    return null;
+  };
+  if (budget === 0) return reject('budgetZero', { intensity: ctx.intensity });
+  if (ctx.movesFiredThisBar >= budget) return reject('barBudget', { fired: ctx.movesFiredThisBar, budget });
 
   // Density bias on the per-tick fire roll. Scientist fires MORE during
   // dense passages, Jammy fires LESS — so the rate gate itself has to
@@ -991,12 +999,20 @@ export function chooseMove(ctx: AutoDubTickCtx, rng: () => number): AutoDubChoic
   // Global inter-fire breathing room — persona sets minimum bars between any
   // two AutoDub moves so the mix has space to breathe between gestures.
   const minBetween = ctx.persona.minBarsBetweenFires ?? 1.0;
-  if (ctx.bar - ctx.lastGlobalFireBar < minBetween) return null;
+  if (ctx.bar - ctx.lastGlobalFireBar < minBetween) {
+    return reject('minBarsBetweenFires', { bar: ctx.bar, lastGlobalFireBar: ctx.lastGlobalFireBar, minBetween });
+  }
 
   // Phrase-arc multiplier modulates the roll gate so AutoDub naturally builds
   // and breathes over 16-bar phrases instead of firing at a constant rate.
   const rollProb = ctx.intensity * 0.3 * rollDensityMult * ctx.phraseIntensityMult;
-  if (rng() > rollProb) return null;
+  const roll = rng();
+  if (roll > rollProb) {
+    return reject('roll', {
+      roll: +roll.toFixed(3), rollProb: +rollProb.toFixed(3),
+      phraseIntensityMult: +ctx.phraseIntensityMult.toFixed(3), rollDensityMult: +rollDensityMult.toFixed(3),
+    });
+  }
 
   // Gate K2: a surprise is only a surprise when the situation is otherwise
   // settled. The flat `variance * 0.1` roll below is the pre-K2 fallback for
@@ -1004,36 +1020,38 @@ export function chooseMove(ctx: AutoDubTickCtx, rng: () => number): AutoDubChoic
   const variance = ctx.persona.variance ?? 0;
   const hasRoles = ctx.roles.length > 0;
   const eligible: Array<{ rule: Rule; weight: number; matchingChannels: readonly number[] }> = [];
+  const skipped: Record<string, number> = {};
+  const skip = (gate: string): void => { skipped[gate] = (skipped[gate] ?? 0) + 1; };
 
   for (const rule of RULES) {
-    if (ctx.blacklist.has(rule.moveId)) continue;
-    if (rule.personas && !rule.personas.includes(ctx.persona.id)) continue;
+    if (ctx.blacklist.has(rule.moveId)) { skip('blacklist'); continue; }
+    if (rule.personas && !rule.personas.includes(ctx.persona.id)) { skip('persona'); continue; }
     // Gate E: the intention was chosen before the move, so only moves that can
     // express it are eligible. Without an intention (older callers, tests that
     // drive the rule engine directly) every move stays eligible and the
     // behaviour is the pre-Gate-E one.
-    if (ctx.intention && !moveServes(rule.moveId, ctx.intention)) continue;
+    if (ctx.intention && !moveServes(rule.moveId, ctx.intention)) { skip('intention'); continue; }
     // Gate G: energy accounting replaces the wet flag's blunt one-per-bar
     // rationing. A cheap move may still layer over a cheap one; a wash on top
     // of a wash is refused on the axis that refused it.
-    if (ctx.admitsMove && !ctx.admitsMove(rule.moveId)) continue;
+    if (ctx.admitsMove && !ctx.admitsMove(rule.moveId)) { skip('energy'); continue; }
     // Nothing musical needs the same move four times running.
-    if (ctx.barredForRepetition?.(rule.moveId)) continue;
-    if (shouldSuppressAutoDubSparseDrop(rule.moveId, ctx.channelCount)) continue;
-    if (shouldSuppressAutoDubStartupMove(rule.moveId, ctx.bar)) continue;
+    if (ctx.barredForRepetition?.(rule.moveId)) { skip('repetitionBar'); continue; }
+    if (shouldSuppressAutoDubSparseDrop(rule.moveId, ctx.channelCount)) { skip('sparseDrop'); continue; }
+    if (shouldSuppressAutoDubStartupMove(rule.moveId, ctx.bar)) { skip('startup'); continue; }
     // Per-bar wet cap: once a wet move has fired this bar, skip every
     // other wet rule until the next bar. Dry moves (tapeStop, filterDrop,
     // channelMute, subSwell, etc.) stay eligible.
-    if (rule.wet && ctx.wetFiredThisBar >= WET_FIRES_PER_BAR_CAP) continue;
+    if (rule.wet && ctx.wetFiredThisBar >= WET_FIRES_PER_BAR_CAP) { skip('wetCap'); continue; }
     // Cross-bar wet block: block new wet fires until the current wet hold has
     // released AND the echo/spring tail has had WET_DECAY_EXTRA_MS to decay.
     // This correctly tracks hold duration (not a fixed constant) so a 2-bar
     // hold at slow BPM can't have a new wet move fire while it's still active.
-    if (rule.wet && performance.now() < ctx.nextWetAllowedMs) continue;
+    if (rule.wet && performance.now() < ctx.nextWetAllowedMs) { skip('wetBlock'); continue; }
 
     const surprise = ctx.surpriseAllowed ?? (variance > 0 && rng() < variance * 0.1);
     const condOk = rule.condition(ctx) || surprise;
-    if (!condOk) continue;
+    if (!condOk) { skip('condition'); continue; }
 
     // Resolve channel candidates for role-targeted rules:
     //   - with role data: filter to channels whose role matches the rule
@@ -1066,6 +1084,7 @@ export function chooseMove(ctx: AutoDubTickCtx, rng: () => number): AutoDubChoic
           matchingChannels = nonEmpty;
         } else {
           // Every channel is empty — nothing to fire at.
+          skip('allChannelsEmpty');
           continue;
         }
       } else if (ctx.channelCount > 0) {
@@ -1079,10 +1098,10 @@ export function chooseMove(ctx: AutoDubTickCtx, rng: () => number): AutoDubChoic
     const cooldownDecay = lastBar !== undefined
       ? Math.min(1, (ctx.bar - lastBar) / moveCooldown)
       : 1;
-    if (cooldownDecay <= 0) continue;
+    if (cooldownDecay <= 0) { skip('cooldown'); continue; }
 
     const persWeight = ctx.persona.weights[rule.moveId] ?? 1.0;
-    if (persWeight <= 0) continue;
+    if (persWeight <= 0) { skip('personaWeight'); continue; }
 
     // Look-ahead: if this rule targets a specific role and the chosen
     // window (≈ 1 bar of notes at standard tracker speed, ~16 rows) has
@@ -1095,7 +1114,7 @@ export function chooseMove(ctx: AutoDubTickCtx, rng: () => number): AutoDubChoic
       const liveCandidates = matchingChannels.filter(
         ch => channelHasNoteInWindow(ctx.currentPattern, ctx.currentRow, ch, LOOK_AHEAD_ROWS),
       );
-      if (liveCandidates.length === 0) continue;
+      if (liveCandidates.length === 0) { skip('lookAhead'); continue; }
       matchingChannels = liveCandidates;
     }
 
@@ -1107,13 +1126,13 @@ export function chooseMove(ctx: AutoDubTickCtx, rng: () => number): AutoDubChoic
       const RIDDIM_ROLES = new Set<ChannelRole>(['percussion', 'bass']);
       if (rule.channelRole && rule.channelRole !== 'any') {
         // Rule explicitly targets a non-bass/percussion role — skip it
-        if (!RIDDIM_ROLES.has(rule.channelRole as ChannelRole)) continue;
+        if (!RIDDIM_ROLES.has(rule.channelRole as ChannelRole)) { skip('riddim'); continue; }
       } else if (rule.channelRole === 'any' && matchingChannels.length > 0 && ctx.roles.length > 0) {
         // 'any'-role rule: restrict candidates to bass+percussion channels
         const riddimCandidates = matchingChannels.filter(
           ch => RIDDIM_ROLES.has(ctx.roles[ch] ?? 'empty'),
         );
-        if (riddimCandidates.length === 0) continue;
+        if (riddimCandidates.length === 0) { skip('riddim'); continue; }
         matchingChannels = riddimCandidates;
       } else if (!rule.channelRole) {
         // Global (no channelRole) rules are still eligible — they don't
@@ -1148,19 +1167,25 @@ export function chooseMove(ctx: AutoDubTickCtx, rng: () => number): AutoDubChoic
     const repetitionMult = ctx.repetitionWeightFor?.(rule.moveId) ?? 1;
     const weight = rule.baseWeight * ctx.intensity * persWeight * cooldownDecay
       * densityMult * repetitionMult;
-    if (weight <= 0) continue;
+    if (weight <= 0) { skip('weightZero'); continue; }
 
     eligible.push({ rule, weight, matchingChannels });
   }
 
-  if (eligible.length === 0) return null;
+  if (eligible.length === 0) {
+    return reject('noEligibleRule', {
+      ...skipped,
+      bar: ctx.bar, barPos: +ctx.barPos.toFixed(3), isNewBar: ctx.isNewBar ? 1 : 0,
+      intention: ctx.intention ?? 'none',
+    });
+  }
 
   const totalWeight = eligible.reduce((s, e) => s + e.weight, 0);
-  let roll = rng() * totalWeight;
+  let pick = rng() * totalWeight;
   let picked = eligible[0];
   for (const e of eligible) {
-    if (roll < e.weight) { picked = e; break; }
-    roll -= e.weight;
+    if (pick < e.weight) { picked = e; break; }
+    pick -= e.weight;
   }
 
   let channelId: number | undefined;
@@ -1799,6 +1824,7 @@ function tickImpl(): void {
   }
 
   if (!step.shouldFire) {
+    _recordAutoDubReject('planner', { state: step.state, reason: step.reason, intention: decision.intention, bar });
     // Silence with a reason. A committed REST is logged once per bar so the
     // fire log shows the decision rather than an unexplained gap; the other
     // non-firing states (ANTICIPATE, PREPARE, RIDE) are the performer waiting
@@ -1855,6 +1881,7 @@ function tickImpl(): void {
   // sends would otherwise leave those channels routed into a bus that is about
   // to be unwired, and the audio dies with it.
   if (!getActiveDubBus()?.getSettings?.().enabled) {
+    _recordAutoDubReject('busDisabled', { hasBus: getActiveDubBus() ? 1 : 0, bar });
     releaseRides();
     return;
   }
@@ -1921,6 +1948,7 @@ function tickImpl(): void {
     lastGlobalFireBar: _lastGlobalFireBar,
     eqSnapshot: _eqSnapshot,
     inRiddimSection: _inRiddimSection,
+    onReject: _recordAutoDubReject,
   }, _rng);
 
   if (!choice) return;
@@ -1929,7 +1957,10 @@ function tickImpl(): void {
   // 'improv' lets the improv loop handle EQ exclusively (avoid double-EQ).
   const eqMode = dub.autoDubEqMode ?? 'both';
   const isEqMove = choice.moveId === 'eqSweep' || choice.moveId === 'hpfRise';
-  if (isEqMove && (eqMode === 'off' || eqMode === 'improv')) return;
+  if (isEqMove && (eqMode === 'off' || eqMode === 'improv')) {
+    _recordAutoDubReject('eqMode', { moveId: choice.moveId, eqMode });
+    return;
+  }
   _lastChoice = choice;
 
   let adaptedParams = isEqMove
@@ -2091,6 +2122,7 @@ export function startAutoDub(): void {
   _nextWetAllowedMs = -Infinity;
   _moveLastFiredBar.clear();
   _rollingPeaks.length = 0;
+  _rejects.clear();
   // Drop any runtime role votes from a previous session / previous song so
   // stale classifications don't bleed into a fresh bundle. The classifier
   // needs ~2 s of live audio to refill before it starts voting again.
@@ -2705,6 +2737,33 @@ export function getAutoDubFireLogEntries(): readonly AutoDubFireLogEntry[] {
 export function clearAutoDubFireLog(): void {
   _fireLog.length = 0;
   _fireEntries.length = 0;
+  _rejects.clear();
+}
+
+/** Why ticks made no move: one row per gate (deduplicated), so a silent live
+ *  run can be read back over MCP without a per-tick flood. */
+export interface AutoDubRejectEntry {
+  gate: string;
+  count: number;
+  lastTimeMs: number;
+  last: Record<string, number | string>;
+}
+
+const _rejects = new Map<string, AutoDubRejectEntry>();
+
+export function _recordAutoDubReject(gate: string, detail: Record<string, number | string>): void {
+  const row = _rejects.get(gate);
+  if (row) {
+    row.count++;
+    row.lastTimeMs = performance.now();
+    row.last = detail;
+  } else {
+    _rejects.set(gate, { gate, count: 1, lastTimeMs: performance.now(), last: detail });
+  }
+}
+
+export function getAutoDubRejects(): AutoDubRejectEntry[] {
+  return [..._rejects.values()].sort((a, b) => b.count - a.count);
 }
 
 // ───────────────────────── Test-only hooks ─────────────────────────
