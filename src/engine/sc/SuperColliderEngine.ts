@@ -75,9 +75,40 @@ export class SuperColliderEngine {
   private _module: SCModule | null = null;
   private _disposed = false;
 
+  /**
+   * Instrument nodes that want the scsynth mix. scsynth boots with one stereo
+   * out, so every SC instrument's voices sum into this one `output`. Each edge
+   * out of `output` carries that whole mix, so it feeds only the first sink;
+   * one edge per instrument would play every SC voice N times.
+   * shortcut: all SC instruments share one output path (the first sink's gain
+   * and effects chain); per-instrument separation needs one scsynth output bus
+   * pair per instrument (-o 2N, a splitter, `out` set per noteOn).
+   */
+  private _sinks: AudioNode[] = [];
+
   private constructor(module: SCModule, output: GainNode) {
     this._module = module;
     this.output = output;
+  }
+
+  /** Register `node` as a consumer of the shared mix (idempotent). */
+  attachOutput(node: AudioNode): void {
+    if (this._sinks.includes(node)) return;
+    this._sinks.push(node);
+    if (this._sinks.length > 1) return;
+    // First sink replaces the boot-time destination edge that kept scsynth pulling.
+    try { this.output.disconnect(this.output.context.destination); } catch { /* not connected */ }
+    this.output.connect(node);
+  }
+
+  /** Remove `node`'s edge; hand the mix to the next sink if it held it. */
+  detachOutput(node: AudioNode): void {
+    const i = this._sinks.indexOf(node);
+    if (i < 0) return;
+    this._sinks.splice(i, 1);
+    if (i !== 0) return;
+    try { this.output.disconnect(node); } catch { /* not connected */ }
+    if (this._sinks[0]) this.output.connect(this._sinks[0]);
   }
 
   // ---------------------------------------------------------------------------

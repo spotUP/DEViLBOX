@@ -82,13 +82,11 @@ export class SuperColliderSynth implements DevilboxSynth {
         this._engine = engine;
         // An engine that was already running ignored the binary passed above.
         this._syncSynthDef();
-        engine.output.connect(this._gainNode);
-        // Now that audio flows proc→engine.output→_gainNode→(synthBus)→destination,
-        // disconnect ALL temporary direct-to-destination paths so audio is
-        // gain-controlled and goes through the mixer chain only.
-        try { engine.output.disconnect(this._audioContext.destination); } catch { /* ok */ }
+        // The engine feeds its one shared mix to exactly one attached gain
+        // (see SuperColliderEngine.attachOutput), never once per instrument.
+        engine.attachOutput(this._gainNode);
+        // Audio now flows through the mixer chain only, not straight to destination.
         try { this._gainNode.disconnect(this._audioContext.destination); } catch { /* ok */ }
-        console.log('[SC:Synth] engine.output → gainNode connected, temporary destination paths disconnected');
         return engine;
       })
       .catch(err => {
@@ -196,6 +194,7 @@ export class SuperColliderSynth implements DevilboxSynth {
       this._engine?.noteOff(this._currentNodeId);
       this._currentNodeId = null;
     }
+    this._engine?.detachOutput(this._gainNode);
     this._gainNode.disconnect();
   }
 }
