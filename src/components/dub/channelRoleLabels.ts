@@ -1,3 +1,5 @@
+import { toDeckRole } from '@/bridge/analysis/ChannelNaming';
+
 /** The performer's role choices on a Dub Deck channel card. */
 export const DUB_ROLE_OPTIONS = [
   { value: 'percussion', label: 'Drums' },
@@ -15,6 +17,13 @@ export const DUB_ROLE_OPTIONS = [
  */
 export function autoRoleLabel(role: string | null): string {
   if (role == null) return '—';
-  const deckRole = role === 'chord' ? 'skank' : role;
-  return DUB_ROLE_OPTIONS.find(o => o.value === deckRole)?.label ?? role;
+  return DUB_ROLE_OPTIONS.find(o => o.value === toDeckRole(role))?.label ?? role;
+}
+
+/**
+ * THE role label of a channel: the performer's pick where set, else the
+ * classifier's. The tracker header chip and the Dub Deck dropdown both show it.
+ */
+export function channelRoleLabel(userRole: string | null | undefined, autoRole: string | null | undefined): string {
+  return userRole ? (DUB_ROLE_OPTIONS.find(o => o.value === userRole)?.label ?? userRole) : autoRoleLabel(autoRole ?? null);
 }

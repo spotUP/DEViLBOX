@@ -10,7 +10,6 @@ import { useTrackerStore, useCursorStore, useTransportStore, useThemeStore, useE
 import { useSongLoadStore } from '@stores/useSongLoadStore';
 import { useMixerStore } from '@stores/useMixerStore';
 import { useVoicePreviewStore } from '@stores/useVoicePreviewStore';
-import { useChannelTypeStore } from '@stores/useChannelTypeStore';
 import { useWasmPositionStore } from '@stores/useWasmPositionStore';
 import { channelLayout, notifyChannelLayout, fitAndStretchChannelWidths, channelAreaWidth, ADD_CHANNEL_BUTTON_PX, subscribeChannelLayout, publishSharedScrollLeft, publishChannelLayout, type ChannelLayout } from './channelLayout';
 import { resolveWasmPattern } from './wasmPatternHold';
@@ -79,7 +78,9 @@ import { toColumnSpec, formatChannelsToSnapshot, pasteFormatRows } from '@/compo
 import { transposeFormatNote } from './formatTranspose';
 import { TrackerCanvas2DRenderer } from '@engine/renderer/TrackerCanvas2DRenderer';
 import { TrackerVisualBackground } from './TrackerVisualBackground';
-import { DUB_ROLE_OPTIONS, autoRoleLabel } from '@components/dub/channelRoleLabels';
+import { DUB_ROLE_OPTIONS, channelRoleLabel } from '@components/dub/channelRoleLabels';
+import { useSongAutoRoles } from '@/hooks/dub/useSongAutoRoles';
+import { setChannelRole } from '@/lib/dub/channelRole';
 
 const CHAR_WIDTH = 10;
 const LINE_NUMBER_WIDTH = 40;
@@ -409,17 +410,10 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   const showAutomationLanes = useUIStore(s => s.showAutomationLanes) && !jingleActive;
   const showMacroLanes = useUIStore(s => s.showMacroLanes);
 
-  // Channel role overrides — read from mixer store, auto-roles from classifier.
-  // Subscribe to the raw results Map (stable reference); derive the array with
-  // useMemo so getRolesSnapshot's Array.from never causes an infinite re-render.
+  // Channel role: the mixer's pick, else the classifier's — the same pair the
+  // Dub Deck dropdown reads (useSongAutoRoles + channelRoleLabel).
   const mixerChannels = useMixerStore(s => s.channels);
-  const setChannelDubRole = useMixerStore(s => s.setChannelDubRole);
-  const channelCount = pattern?.channels.length ?? 0;
-  const channelTypeResults = useChannelTypeStore(s => s.results);
-  const autoRoles = useMemo(
-    () => Array.from({ length: channelCount }, (_, ch) => channelTypeResults.get(ch)?.role ?? null),
-    [channelTypeResults, channelCount],
-  );
+  const autoRoles = useSongAutoRoles();
 
   // Per-channel automation lane count (for multi-lane width allocation)
   const channelLaneCounts = useAutomationStore(useShallow((s) => {
@@ -3354,10 +3348,9 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                           {/* Pattern channel: full controls */}
                           {channel && !isCollapsed && (() => {
                             const ROLE_CYCLE = [null, ...DUB_ROLE_OPTIONS.map(o => o.value)];
-                            const roleLabel = (role: string) => DUB_ROLE_OPTIONS.find(o => o.value === role)?.label ?? role;
                             const userRole = mixerChannels[idx]?.dubRole ?? null;
                             const autoRole = autoRoles[idx] ?? null;
-                            const displayLabel = (userRole ? roleLabel(userRole) : autoRole ? autoRoleLabel(autoRole) : null)?.toUpperCase() ?? null;
+                            const roleText = channelRoleLabel(userRole, autoRole);
                             const chipClass = userRole === 'empty'
                               ? 'text-accent-error border-accent-error/40'
                               : userRole
@@ -3366,7 +3359,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                             const cycleRole = () => {
                               const cur = ROLE_CYCLE.indexOf(userRole);
                               const next = ROLE_CYCLE[(cur + 1) % ROLE_CYCLE.length];
-                              setChannelDubRole(idx, next ?? null);
+                              setChannelRole(idx, next ?? null);
                             };
                             return (
                             <>
@@ -3391,9 +3384,9 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                                 <button
                                   onClick={cycleRole}
                                   className={`flex-shrink-0 font-mono text-[8px] leading-none px-0.5 py-0.5 rounded border transition-colors ${chipClass}`}
-                                  title={userRole ? `Role: ${roleLabel(userRole)} (locked) — click to cycle. AutoDub targets this channel as ${roleLabel(userRole)}.` : `Role: auto (${autoRole ?? '—'}) — click to lock`}
+                                  title={userRole ? `Role: ${roleText} (locked) — click to cycle. AutoDub targets this channel as ${roleText}.` : `Role: auto (${roleText}) — click to lock`}
                                 >
-                                  {displayLabel ?? '—'}
+                                  {roleText.toUpperCase()}
                                 </button>
                                 <div className="flex-shrink-0">
                                   <ChannelVUMeter level={0} isActive={false} />

@@ -31,7 +31,6 @@ import { getActiveBpm } from '@/engine/dub/DubActions';
 import { subscribeDubRouter, subscribeDubRelease, fire as fireDub } from '@/engine/dub/DubRouter';
 import { isLatchingMove } from '@/engine/dub/latchingMoves';
 import { beginGesture, endGesture, cancelGesture } from '@/engine/dub/GestureEngine';
-import { readSongChannelIdentity } from '@/engine/dub/songChannelIdentity';
 import { startDubRecorder, clearDubCurvesForCurrentPattern } from '@/engine/dub/DubRecorder';
 import { dubLanePlayer } from '@/engine/dub/DubLanePlayer';
 import { getSongTimeSec } from '@/engine/dub/songTime';
@@ -42,7 +41,9 @@ import { Fader } from '@components/controls/Fader';
 import { moveButtonStyle, MOVE_COLOR, type MoveColor } from './moveButtonStyle';
 import { resolveDubTarget, isDubTargetChannel, describeDubTarget, dubVisibleChannelCount } from './dubTarget';
 import { CHANNEL_OPS } from './channelOps';
-import { DUB_ROLE_OPTIONS, autoRoleLabel } from './channelRoleLabels';
+import { DUB_ROLE_OPTIONS, channelRoleLabel } from './channelRoleLabels';
+import { useSongAutoRoles } from '@/hooks/dub/useSongAutoRoles';
+import { setChannelRole } from '@/lib/dub/channelRole';
 import { useControllerLamps } from '@/hooks/useControllerLamps';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { HeightGlide } from '@components/ui/HeightGlide';
@@ -394,7 +395,6 @@ export const DubDeckStrip: React.FC = () => {
 
   const channels = useMixerStore(s => s.channels);
   const setChannelDubSend = useMixerStore(s => s.setChannelDubSend);
-  const setChannelDubRole = useMixerStore(s => s.setChannelDubRole);
   const setChannelDubReverbSend = useMixerStore(s => s.setChannelDubReverbSend);
   const setChannelDubSweepAmount = useMixerStore(s => s.setChannelDubSweepAmount);
   const patternIdx = useTrackerStore(s => s.currentPatternIndex);
@@ -411,10 +411,9 @@ export const DubDeckStrip: React.FC = () => {
     return () => clearTimeout(t);
   }, [flashedChannel]);
 
-  // Auto-detected channel roles, polled at 500 ms from the identity Auto Dub
-  // targets. They used to come from Auto Dub's last tick, which only runs
-  // while Auto Dub plays: a new song showed '—' or the previous song's roles.
-  const [autoRoles, setAutoRoles] = useState<readonly string[]>([]);
+  // Auto-detected channel roles from the identity Auto Dub targets; the
+  // tracker header chip reads the same hook.
+  const autoRoles = useSongAutoRoles();
 
   /**
    * What to call each channel strip.
@@ -434,8 +433,6 @@ export const DubDeckStrip: React.FC = () => {
   );
   useEffect(() => {
     const read = () => {
-      const next = readSongChannelIdentity().autoRoles;
-      setAutoRoles(prev => (prev.join() === next.join() ? prev : next));
       // Same value = same state object, so this costs a render only when a
       // controller is actually plugged in or swapped.
       setActivePresetId(getDJControllerMapper().getPreset()?.id ?? null);
@@ -1394,9 +1391,9 @@ export const DubDeckStrip: React.FC = () => {
                 return (
                   <CustomSelect
                     value={userRole ?? ''}
-                    onChange={(v) => setChannelDubRole(i, v || null)}
+                    onChange={(v) => setChannelRole(i, v || null)}
                     options={[
-                      { value: '', label: autoRoleLabel(autoRole) },
+                      { value: '', label: channelRoleLabel(null, autoRole) },
                       ...DUB_ROLE_OPTIONS,
                     ]}
                     className={
