@@ -21,9 +21,12 @@
  * save.
  *
  * Kept as saved, with the reason logged, when re-decoding is not safe:
- *  - no bytes or no file name (TS-replayer songs, libopenmpt songs, and saves
- *    from before sourceFileName existed: their edits live in the stored
- *    patterns and there is nothing to re-read);
+ *  - no bytes or no file name (TS-replayer songs and saves from before
+ *    sourceFileName existed: their edits live in the stored patterns and there
+ *    is nothing to re-read). A libopenmpt song (MOD/XM/IT/S3M) is re-decoded
+ *    from its originalModuleData: the parser's layout (MODParser's 'mod') holds
+ *    functions, is never saved, and a song kept as saved came back without it,
+ *    so share / native export called it "not loaded from a ProTracker module";
  *  - no baseline (saved before baselines existed: every edit would be
  *    indistinguishable from the old decoder's output);
  *  - several UADE subsongs (the played subsong is not saved; the engines that do save it - nuade, the
@@ -37,6 +40,7 @@ import type { SongToApply } from './applySong';
 import { cellIsEdited, extraBaselineOf, hashCell, type GridBaseline } from './gridBaseline';
 import { FILE_DATA_FIELDS } from '@/engine/formatFileDataFields';
 import { WASM_ENGINES } from '@/engine/replayer/wasmEngineRegistry';
+import { base64ToBuffer } from '@/lib/export/exporters';
 
 type Parse = typeof import('@/lib/import/parseModuleToSong').parseModuleToSong;
 
@@ -111,7 +115,12 @@ export async function restoreFromStoredBytes(
 ): Promise<RestoreOutcome> {
   const kept = (reason: string): RestoreOutcome => ({ song, baseline: baseline ?? null, baselineExtra: baselineExtra ?? null, redecoded: false, reason });
   const eng = song.engine as Record<string, unknown>;
-  const { bytes, name } = storedModuleOf(eng);
+  const own = storedModuleOf(eng);
+  const omd = song.originalModuleData;
+  const { bytes, name } = own.bytes ? own : omd?.base64 ? {
+    bytes: base64ToBuffer(omd.base64),
+    name: (eng.sourceFileName as string | undefined) ?? song.patterns[0]?.importMetadata?.sourceFile ?? omd.sourceFile,
+  } : own;
   if (!bytes || bytes.byteLength === 0 || !name) return kept('no stored module bytes');
   if (!baseline) return kept('saved without a grid baseline');
   if ((eng.uadeEditableSubsongs as { count?: number } | null | undefined)?.count && (eng.uadeEditableSubsongs as { count: number }).count > 1) {
