@@ -6,6 +6,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { DUB_ROLE_OPTIONS } from '../channelRoleLabels';
 
 describe('Dub Deck channel role dropdown', () => {
   const src = readFileSync(resolve(__dirname, '../DubDeckStrip.tsx'), 'utf8');
@@ -22,6 +23,7 @@ describe('Dub Deck channel role dropdown', () => {
     expect(block).not.toMatch(/<select[\s>]/);
   });
   it('offers the auto role plus the six override roles', () => {
-    for (const v of ['percussion', 'bass', 'lead', 'skank', 'pad', 'empty']) expect(block).toContain(`value: '${v}'`);
+    expect(block).toContain('...DUB_ROLE_OPTIONS');
+    expect(DUB_ROLE_OPTIONS.map(o => o.value)).toEqual(['percussion', 'bass', 'lead', 'skank', 'pad', 'empty']);
   });
 });

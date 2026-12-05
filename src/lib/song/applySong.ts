@@ -170,6 +170,7 @@ export async function applySong(song: SongToApply, source: SongSource): Promise<
   // back from the audio graph - a new song inherited the last one's moves
   // (2026-09-22, jennipha.ahx opening the Dub Deck at 45 / 25 / 43 / 25 %).
   useMixerStore.getState().resetDubSends();
+  useMixerStore.getState().resetDubRoles();
   useAutomationStore.getState().reset();
   useTransportStore.getState().reset();
   useInstrumentStore.getState().reset();

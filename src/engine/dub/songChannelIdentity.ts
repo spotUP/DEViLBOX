@@ -25,6 +25,8 @@ import type { Pattern } from '@/types/tracker';
 export interface SongChannelIdentity {
   /** Role per channel: the performer's own role where set, else the merged verdict. */
   roles: ChannelRole[];
+  /** The merged verdict alone, before the performer's role: what the deck offers as "auto". */
+  autoRoles: ChannelRole[];
   /** The pattern the verdicts describe: the song's richest, not the current one. */
   pattern: Pattern | null;
   /** Channel names as the deck shows them. */
@@ -86,7 +88,7 @@ function getCedTimeline(patterns: Pattern[], patternOrder: number[]): SongRoleTi
  *       correctly-detected bass/perc with a transient misread. */
 
 export function readSongChannelIdentity(): SongChannelIdentity {
-  const empty = { roles: [] as ChannelRole[], pattern: null, names: [], currentRow: 0 };
+  const empty = { roles: [] as ChannelRole[], autoRoles: [] as ChannelRole[], pattern: null, names: [], currentRow: 0 };
   try {
     const tracker = useTrackerStore.getState();
     const patterns = tracker.patterns;
@@ -159,7 +161,7 @@ export function readSongChannelIdentity(): SongChannelIdentity {
       mixerChannels.map(c => c?.name ?? null),
       pattern.channels.map(c => c?.name ?? null),
     );
-    return { roles, pattern, names, currentRow };
+    return { roles, autoRoles: mergedRoles, pattern, names, currentRow };
   } catch {
     return empty;
   }

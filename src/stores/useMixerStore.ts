@@ -950,6 +950,8 @@ interface MixerStoreActions {
   loadMixerState: (snapshot: MixerSnapshot) => void;
   /** Zero every channel's dub send — see the implementation for why. */
   resetDubSends: () => void;
+  /** Clear every channel's performer dub role: an override belongs to one song. */
+  resetDubRoles: () => void;
 }
 
 /** Serializable mixer snapshot for .dbx persistence */
@@ -1536,6 +1538,21 @@ export const useMixerStore = create<MixerStore>()(
         }
       });
       dubSendBaselines.clear();
+    },
+
+    /**
+     * Put every channel's dub role back to auto (classifier). The role select
+     * is per channel index, so a song inherited the last song's overrides:
+     * 2026-12-05 sleng teng (Kick, Sub Bass, Channel 3, Chords) showed
+     * Skank / Skank / Lead / Drums. `.dbx` restore still brings back saved
+     * roles through `loadMixerState`, which runs after this.
+     */
+    resetDubRoles(): void {
+      set((state) => {
+        for (const ch of state.channels) {
+          if (ch) ch.dubRole = null;
+        }
+      });
     },
 
     loadMixerState(snapshot: MixerSnapshot): void {

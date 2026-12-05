@@ -1,0 +1,20 @@
+/** The performer's role choices on a Dub Deck channel card. */
+export const DUB_ROLE_OPTIONS = [
+  { value: 'percussion', label: 'Drums' },
+  { value: 'bass', label: 'Bass' },
+  { value: 'lead', label: 'Lead' },
+  { value: 'skank', label: 'Skank' },
+  { value: 'pad', label: 'Pad' },
+  { value: 'empty', label: 'Exclude' },
+];
+
+/**
+ * The role table's verdict for a channel, named in the deck's words. A chord
+ * channel is the skank: the skank moves target it (skankEchoThrow on 'chord',
+ * riddimSection's SKANK_ROLES).
+ */
+export function autoRoleLabel(role: string | null): string {
+  if (role == null) return '—';
+  const deckRole = role === 'chord' ? 'skank' : role;
+  return DUB_ROLE_OPTIONS.find(o => o.value === deckRole)?.label ?? role;
+}
