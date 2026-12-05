@@ -91,6 +91,7 @@ export const AUTO_DUB_PERSONAS: Record<AutoDubPersonaId, AutoDubPersona> = {
     phraseArcShape: 'standard',     // gradual build, sustained peak, gentle decay
     minBarsBetweenFires: 1.5,       // deliberate — waits between each move
     weights: {
+      channelShape:      2.0,   // the Altec filter on the part itself, his signature
       skankEchoThrow:    1.5,   // the offbeat capture is core Tubby vocabulary
       skankFloatThrow:   0.3,   // the 3:2 float is available but rarely his choice
       hpfRise:           2.0,   // research: Tubby's PRIMARY move — stepping the Altec filter up
@@ -140,6 +141,7 @@ export const AUTO_DUB_PERSONAS: Record<AutoDubPersonaId, AutoDubPersona> = {
     phraseArcShape: 'sharp',        // fast attack, long sustained peak
     minBarsBetweenFires: 1.0,
     weights: {
+      channelShape:      3.0,   // HPF on the drum stem, LPF at the seams
       skankEchoThrow:    1.2,
       skankFloatThrow:   0.6,   // occasional — the float suits his experimental streak
       echoBuildUp:       2.0,   // THE Scientist move — slow feedback swell
@@ -187,6 +189,7 @@ export const AUTO_DUB_PERSONAS: Record<AutoDubPersonaId, AutoDubPersona> = {
     phraseArcShape: 'flat',         // constant chaos — no arc, always at peak
     minBarsBetweenFires: 0.25,      // rapid-fire — Perry fired effects constantly
     weights: {
+      channelShape:      0.8,   // ring/lofi/wobble colour, rarer than his wash
       skankFloatThrow:   1.6,   // strong access — the 3:2 drift sits with his triplet echoes
       skankEchoThrow:    0.9,
       springKick:        2.4,   // research: Perry physically kicked the spring tank
@@ -234,6 +237,7 @@ export const AUTO_DUB_PERSONAS: Record<AutoDubPersonaId, AutoDubPersona> = {
     phraseArcShape: 'slow',         // very gradual build, patient — no decay
     minBarsBetweenFires: 2.0,       // unhurried — waits for the right moment
     weights: {
+      channelShape:      1.2,   // slow HPF on the lead into the reverb
       skankFloatThrow:   1.5,   // strong access — pairs with the asymmetric Ariwa timings
       skankEchoThrow:    1.0,
       ghostReverb:       2.2,   // THE Mad Professor signature
@@ -284,6 +288,7 @@ export const AUTO_DUB_PERSONAS: Record<AutoDubPersonaId, AutoDubPersona> = {
     minBarsBetweenFires: 3.0,       // extremely sparse — one move every 3+ bars
     budgetCap: 1,
     weights: {
+      channelShape:      0.6,   // minimal: a bass cut now and then
       tapeStop:          2.0,
       skankEchoThrow:    0.8,   // tight and grid-locked when he uses it at all
       skankFloatThrow:   0.15,  // very rare — drifting against the grid is not his idiom

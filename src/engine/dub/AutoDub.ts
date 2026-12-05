@@ -535,6 +535,10 @@ interface Rule {
   guard?: (ctx: AutoDubTickCtx) => boolean;
   /** Trace one param across the hold (overrides moveAutomation's default). */
   automate?: { param: string; shape: AutomatedShape; from: number; to: number; curve: ShapeCurve };
+  /** Intentions this rule serves; overrides MOVE_INTENTIONS[moveId]. One move id
+   *  (channelShape) carries several effects, and an HPF on a part serves BUILD
+   *  while an LPF closing serves DROP, so the effect decides, not the move id. */
+  serves?: readonly Intention[];
 }
 
 /**
@@ -557,14 +561,26 @@ function shapeRule(o: {
   holdBars: number;
   value?: number;
   sweep?: readonly [number, number];
+  /** Intensity the rule needs (strictly above). Kept as the `guard`, so it
+   *  still holds when the planner times the move and the bar clock is waived. */
+  floor?: number;
 }): Rule {
   const norm = (v: number) => channelShapeNormFromValue(o.effect, v);
   const from = o.sweep ? norm(o.sweep[0]) : norm(o.value ?? 0);
+  // TEXTURE alone never met the planner: tubby/scientist/jammy never get
+  // TEXTURE, and the bar clocks missed it for the rest. BUILD/DROP are
+  // planner-timed, so these rules fire in the planner's own windows.
+  const serves: readonly Intention[] | undefined = o.effect === 'hpf' ? ['BUILD', 'TEXTURE']
+    : o.effect === 'lpf' ? [...(o.sweep ? [] : ['ACCENT' as const]), 'DROP', 'TRANSITION', 'TEXTURE'] : undefined;
+  const floor = o.floor;
+  const guard = floor === undefined ? undefined : (c: AutoDubTickCtx) => c.intensity > floor;
   return {
+    ...(serves ? { serves } : {}),
+    ...(guard ? { guard } : {}),
     moveId: 'channelShape',
     channelRole: o.role,
     personas: o.personas,
-    condition: o.condition,
+    condition: guard ? (c) => guard(c) && o.condition(c) : o.condition,
     baseWeight: o.baseWeight,
     holdBars: o.holdBars,
     params: { effect: channelShapeEffectIndex(o.effect), amount: from },
@@ -585,15 +601,15 @@ const SHAPE_RULES: Rule[] = [
     condition: (c) => c.barPos > 0.5 && c.bar % 4 === 2, baseWeight: 0.20, holdBars: 1, sweep: [300, 5000] }),
   shapeRule({ personas: ['scientist'], effect: 'lpf', role: 'bass',
     condition: (c) => c.isNewBar && c.bar % 8 === 7, baseWeight: 0.16, holdBars: 1, sweep: [1000, 300] }),
-  shapeRule({ personas: ['scientist'], effect: 'ringMod', role: 'percussion',
-    condition: (c) => c.intensity > 0.5 && c.barPos > 0.6 && c.bar % 4 === 3, baseWeight: 0.05, holdBars: 1, value: 80 }),
+  shapeRule({ personas: ['scientist'], effect: 'ringMod', role: 'percussion', floor: 0.5,
+    condition: (c) => c.barPos > 0.6 && c.bar % 4 === 3, baseWeight: 0.05, holdBars: 1, value: 80 }),
   // Perry — ring on the drums, a starved skank, a wobbling lead.
-  shapeRule({ personas: ['perry'], effect: 'ringMod', role: 'percussion',
-    condition: (c) => c.intensity > 0.5 && c.barPos > 0.6 && c.bar % 4 === 3, baseWeight: 0.14, holdBars: 1, value: 120 }),
-  shapeRule({ personas: ['perry'], effect: 'lofi', role: 'skank',
-    condition: (c) => c.intensity > 0.6 && c.isNewBar && c.bar % 8 === 5, baseWeight: 0.12, holdBars: 1, value: 4 }),
-  shapeRule({ personas: ['perry'], effect: 'wobble', role: 'lead',
-    condition: (c) => c.intensity > 0.35 && c.isNewBar && c.bar % 4 === 1, baseWeight: 0.12, holdBars: 2, value: 3.7 }),
+  shapeRule({ personas: ['perry'], effect: 'ringMod', role: 'percussion', floor: 0.5,
+    condition: (c) => c.barPos > 0.6 && c.bar % 4 === 3, baseWeight: 0.14, holdBars: 1, value: 120 }),
+  shapeRule({ personas: ['perry'], effect: 'lofi', role: 'skank', floor: 0.6,
+    condition: (c) => c.isNewBar && c.bar % 8 === 5, baseWeight: 0.12, holdBars: 1, value: 4 }),
+  shapeRule({ personas: ['perry'], effect: 'wobble', role: 'lead', floor: 0.3,
+    condition: (c) => c.isNewBar && c.bar % 4 === 1, baseWeight: 0.12, holdBars: 2, value: 3.7 }),
   // Mad Professor — slow HPF into the reverb, gentle wow, warm bass.
   shapeRule({ personas: ['madProfessor'], effect: 'hpf', role: 'lead',
     condition: (c) => c.barPos > 0.5 && c.bar % 4 === 2, baseWeight: 0.16, holdBars: 2, sweep: [500, 4000] }),
@@ -603,7 +619,9 @@ const SHAPE_RULES: Rule[] = [
     condition: (c) => c.isNewBar && c.bar % 8 === 4, baseWeight: 0.10, holdBars: 2, value: 0.3 }),
   // Jammy — minimal and digital: a hard bass cut, a rare crushed drum bar.
   shapeRule({ personas: ['jammy'], effect: 'lpf', role: 'bass',
-    condition: (c) => c.isNewBar && c.bar % 8 === 0, baseWeight: 0.14, holdBars: 1, value: 200 }),
+    // Every 16 bars, not 8: on ACCENT the cut is often the only candidate, and
+    // at 8 it took 7 of Jammy's 25 fires and pushed subHarmonic out.
+    condition: (c) => c.isNewBar && c.bar % 16 === 0, baseWeight: 0.14, holdBars: 1, value: 200 }),
   shapeRule({ personas: ['jammy'], effect: 'lofi', role: 'percussion',
     condition: (c) => c.isNewBar && c.bar % 16 === 8, baseWeight: 0.06, holdBars: 1, value: 8 }),
 ];
@@ -1041,6 +1059,8 @@ const NOTE_AIMED_MOVES: ReadonlySet<string> = new Set(['echoThrow', 'dubStab', '
  *  planner DROP. Two phrases: one drop of each kind inside about 32 bars. */
 const SIGNATURE_DROP_OWED_BARS = 32;
 
+const ruleServes = (r: Rule, i: Intention): boolean => (r.serves ? r.serves.includes(i) : moveServes(r.moveId, i));
+
 export function chooseMove(ctx: AutoDubTickCtx, rng: () => number): AutoDubChoice | null {
   // Density tuning (2026-04-21 feedback — Auto Dub was chaotic + reverb-heavy):
   // - Budget: ceil(intensity * 2) → 0 at 0, 1 at 0<=intensity<=0.5, 2 at 1.0.
@@ -1130,7 +1150,7 @@ export function chooseMove(ctx: AutoDubTickCtx, rng: () => number): AutoDubChoic
     const isMotif = skankMotif && rule.moveId === 'skankEchoThrow';
     if (motifGate && !isMotif) { skip(motifGate.gate); continue; }
     // The performer's pinned skank outranks the planner's intention.
-    if (ctx.intention && !isMotif && !moveServes(rule.moveId, ctx.intention)) { skip('intention'); continue; }
+    if (ctx.intention && !isMotif && !ruleServes(rule, ctx.intention)) { skip('intention'); continue; }
     // Gate G: energy accounting replaces the wet flag's blunt one-per-bar
     // rationing. A cheap move may still layer over a cheap one; a wash on top
     // of a wash is refused on the axis that refused it.
@@ -1159,8 +1179,11 @@ export function chooseMove(ctx: AutoDubTickCtx, rng: () => number): AutoDubChoic
     // waived: a rule's `guard` (persona switch, section state, intensity
     // floor) still has to hold.
     const plannerTimed = ctx.intention !== undefined
-      && PLANNER_TIMED_INTENTIONS.has(ctx.intention)
-      && moveServes(rule.moveId, ctx.intention)
+      // The channelShape rows' bar clocks (F2 table) predate the planner the
+      // same way and never met its TEXTURE/TRANSITION ticks, so a planner tick
+      // whose intention the row serves times it.
+      && (PLANNER_TIMED_INTENTIONS.has(ctx.intention) || (rule.moveId === 'channelShape' && ctx.intention !== 'ACCENT'))
+      && ruleServes(rule, ctx.intention)
       && (rule.guard?.(ctx) ?? true);
     const condOk = plannerTimed || rule.condition(ctx) || surprise;
     if (!condOk) { skip('condition'); continue; }
