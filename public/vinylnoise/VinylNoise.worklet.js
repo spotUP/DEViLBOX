@@ -181,8 +181,8 @@ class VinylNoiseProcessor extends AudioWorkletProcessor {
     super();
 
     // Parameters (0-1 normalized, internal)
-    this._hissVolume = 0.5;  // maps to [-30, +30] dB
-    this._dustVolume = 0.5;  // maps to [-30, +30] dB
+    this._hissVolume = 0.5;  // see _synthesizeCrackle for the gain curve
+    this._dustVolume = 0.5;  // see _synthesizeCrackle for the gain curve
     this._age        = 0.5;  // maps to [0, 30] dB drive
     this._speed      = 0.0;  // maps to [0, 10] Hz LFO freq (0 = no LFO modulation, matches C++ default)
     this._sourceMode = false; // false=noise only; true=add noise to input audio
@@ -362,8 +362,11 @@ class VinylNoiseProcessor extends AudioWorkletProcessor {
     // which is a realistic and audible vinyl hiss level.
     const hissDB   = this._hissVolume * 24 - 12; // -12..+12 dB
     const dustDB   = this._dustVolume * 24 - 12;
-    const hissGain = VinylNoiseProcessor._dBToGain(hissDB);
-    const dustGain = VinylNoiseProcessor._dBToGain(dustDB);
+    // Below 0.25 the level fades linearly to silence, so 0 means off. The dB curve alone
+    // floors at -12 dB: a dub-bus vinyl level of 0.5/10 sends dust ~0.002 and already got
+    // the full surface noise ("the vinyl noise slider goes from 0 to max almost instantly").
+    const hissGain = VinylNoiseProcessor._dBToGain(hissDB) * Math.min(1, this._hissVolume / 0.25);
+    const dustGain = VinylNoiseProcessor._dBToGain(dustDB) * Math.min(1, this._dustVolume / 0.25);
 
     // LFO frequency = exact turntable rotation rate (RPM/60 Hz).
     // At 33 RPM: 0.55 Hz, 45 RPM: 0.75 Hz, 78 RPM: 1.3 Hz.
