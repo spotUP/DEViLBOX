@@ -416,8 +416,10 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
       case 'WobbleBass': config.wobbleBass = { ...DEFAULT_WOBBLE_BASS }; break;
       case 'DrumKit': config.drumKit = { ...DEFAULT_DRUMKIT }; break;
     }
-    createInstrument(config as any);
+    const newId = createInstrument(config as any);
     setShowNewInstrumentBrowser(false);
+    // A new synth opens straight in its editor instead of leaving the user on the list.
+    if (newId >= 0) onEditInstrument?.(newId);
   };
 
   const handleDelete = (e: React.MouseEvent, id: number) => {
