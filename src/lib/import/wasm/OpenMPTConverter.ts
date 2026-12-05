@@ -12,6 +12,7 @@ import type { Pattern, ChannelData, TrackerCell } from '@/types/tracker';
 import type { InstrumentConfig, SampleConfig } from '@/types/instrument';
 import { createWavFile, arrayBufferToBase64 } from '../InstrumentConverter';
 import * as osl from './OpenMPTSoundlib';
+import { flowRules, rowToBcd } from '@/lib/tracker/flowRules';
 
 /** Map OpenMPT type string → TrackerFormat */
 function mapFormat(type: string): TrackerFormat {
@@ -157,6 +158,7 @@ function buildChannelData(
   dspMacroMap: DSPMacroMap = new Map(),
 ): ChannelData {
   const cells: TrackerCell[] = [];
+  const dxxBcd = flowRules({ format }).dxxBcd;
 
   for (let r = 0; r < numRows; r++) {
     const cell = rows[r]?.[channelIdx];
@@ -185,7 +187,8 @@ function buildChannelData(
     } else {
       const fx = mapEffect(cell.command, cell.param);
       effTyp = fx.effTyp;
-      eff    = fx.eff;
+      // libopenmpt holds a decimal break row (ConvertModCommand / S3MConvert decode the file's BCD); the cell holds the typed byte
+      eff    = fx.effTyp === 13 && dxxBcd ? rowToBcd(fx.eff) : fx.eff;
     }
 
     cells.push({
@@ -500,7 +503,7 @@ async function parseLoaded(buffer: ArrayBuffer, filename: string): Promise<Track
       song.uadePatternLayout = etx;
       bridge.reset();
     } else {
-      bridge.markLoaded(saveFormatMap[format] || 'it', song.libopenmptFileData, song.patterns.map(p => p.id));
+      bridge.markLoaded(saveFormatMap[format] || 'it', song.libopenmptFileData, song.patterns.map(p => p.id), flowRules({ format }).dxxBcd);
     }
 
     return song;

@@ -180,6 +180,8 @@ export interface FormatStore {
   nativeSubsongs: NativeSubsongs | null;
   /** The subsongs of a command-stream file the parser built the grid from (lib/import/fileSubsongs); null for one tune. */
   fileSubsongs: { count: number; current: number; fileName: string; engineFirst?: number } | null;
+  /** Subsongs of an order-list song (MOD / XM / S3M / IT): the start position of each (lib/tracker/orderWalk orderSubsongStarts), set by applySong; null for one. */
+  orderSubsongs: { starts: number[]; current: number } | null;
   /** S98 register log for S98Engine (ymfm) */
   s98FileData: ArrayBuffer | null;
   stoneTrackerFileData: ArrayBuffer | null;
@@ -745,6 +747,7 @@ export const useFormatStore = create<FormatStore>()(
     asapSong: null,
     nativeSubsongs: null,
     fileSubsongs: null,
+    orderSubsongs: null,
     s98FileData: null,
     stoneTrackerFileData: null,
     musicMakerFileData: null,
@@ -1906,6 +1909,7 @@ export const useFormatStore = create<FormatStore>()(
       state.asapSong = null;
       state.nativeSubsongs = null;
       state.fileSubsongs = null;
+      state.orderSubsongs = null;
       state.s98FileData = null;
       state.stoneTrackerFileData = null;
       state.musicMakerFileData = null;

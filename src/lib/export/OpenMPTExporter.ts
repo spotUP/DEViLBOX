@@ -6,12 +6,14 @@
  */
 
 import type { Pattern } from '@/types/tracker';
+import type { TrackerFormat } from '@/engine/TrackerReplayer';
 import { lowOctaveExportRefusal } from '@/lib/tracker/noteValue';
 import type { InstrumentConfig } from '@/types/instrument';
 import * as osl from '@lib/import/wasm/OpenMPTSoundlib';
 import type { SaveFormat, PatternCell } from '@lib/import/wasm/OpenMPTSoundlib';
 import { mapNoteToOpenMPT } from '@lib/import/wasm/OpenMPTConverter';
 import { songUsesAmigaPeriods } from '@/lib/amiga/periodNotes';
+import { flowRules, bcdToRow } from '@/lib/tracker/flowRules';
 import { cellScratchCommands } from '@engine/dj/DJScratchEngine';
 import { writesAsModuleSample, instrumentsLeftOutOfModule, leftOutInstrumentsWarning } from './moduleSampleInstruments';
 
@@ -140,6 +142,8 @@ export async function exportWithOpenMPT(
     // Tracker scratch Xnn has no MOD/XM/IT/S3M command: dropped, never written as extra fine portamento (SCR-TRACKER P11.4).
     const songFormat = options.songFormat ?? cellFormat;
     const xmPeriods = songFormat ? !songUsesAmigaPeriods(songFormat) : false;
+    // Dxx cells are typed by their song's rules; OpenMPT takes the decimal row and re-encodes it for the target
+    const dxxBcd = songFormat ? flowRules({ format: songFormat as TrackerFormat }).dxxBcd : format !== 'it';
     // every effect column's X (MOD/XM/IT/S3M write column 1 only; columns 2-8 are dropped too, never silently)
     const droppedScratch: string[] = [];
     for (let p = 0; p < patterns.length; p++) {
@@ -160,7 +164,7 @@ export async function exportWithOpenMPT(
           const scratchCols = cellScratchCommands(cell, xmPeriods);
           for (const { column } of scratchCols) droppedScratch.push(`pattern ${p} row ${r} channel ${c + 1} column ${column}`);
           const scratch = scratchCols.some((x) => x.column === 1);
-          const fx = scratch ? { cmd: 0, param: 0 } : mapEffectToOpenMPT(cell.effTyp, cell.eff);
+          const fx = scratch ? { cmd: 0, param: 0 } : mapEffectToOpenMPT(cell.effTyp, cell.effTyp === 13 && dxxBcd ? bcdToRow(cell.eff) : cell.eff);
 
           if (note || cell.instrument || volcmd || fx.cmd) {
             const patCell: PatternCell = {

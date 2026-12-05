@@ -11,7 +11,7 @@ import { useFormatStore, type FormatStore } from '@stores/useFormatStore';
 import { notify } from '@stores/useNotificationStore';
 import { rewindPlayhead } from '@/lib/tracker/playhead';
 
-export type SubsongSource = 'furnace' | 'uade' | 'sid' | 'activisionPro' | 'native' | 'file';
+export type SubsongSource = 'furnace' | 'uade' | 'sid' | 'activisionPro' | 'native' | 'file' | 'order';
 
 export interface SubsongStatus {
   source: SubsongSource;
@@ -22,7 +22,7 @@ export interface SubsongStatus {
 
 type SubsongFields = Pick<FormatStore,
   'furnaceSubsongs' | 'furnaceActiveSubsong' | 'uadeEditableSubsongs' | 'uadeEditableCurrentSubsong'
-  | 'sidMetadata' | 'activisionProSubsongCount' | 'activisionProCurrentSubsong' | 'nativeSubsongs' | 'fileSubsongs'>;
+  | 'sidMetadata' | 'activisionProSubsongCount' | 'activisionProCurrentSubsong' | 'nativeSubsongs' | 'fileSubsongs'> & Partial<Pick<FormatStore, 'orderSubsongs'>>;
 
 /** The subsongs of the song loaded, from whichever format holds them; null when it has none. */
 export function subsongStatus(f: SubsongFields): SubsongStatus | null {
@@ -43,6 +43,9 @@ export function subsongStatus(f: SubsongFields): SubsongStatus | null {
   }
   if (f.nativeSubsongs) {
     return { source: 'native', count: f.nativeSubsongs.count, current: f.nativeSubsongs.current };
+  }
+  if (f.orderSubsongs && f.orderSubsongs.starts.length > 1) {
+    return { source: 'order', count: f.orderSubsongs.starts.length, current: f.orderSubsongs.current };
   }
   return null;
 }
@@ -166,6 +169,19 @@ export async function switchSubsong(index: number): Promise<void> {
     case 'file': {
       const { reopenAtFileSubsong } = await import('@/lib/song/reopenSubsong');
       await reopenAtFileSubsong(index);
+      return;
+    }
+    case 'order': {
+      // One song, several start positions: the subsong plays from its start position; the replayer's
+      // song end wraps back to it (TrackerReplayer), Bxx targets keep it inside its own section.
+      const subs = fmt.orderSubsongs!;
+      const { useTransportStore } = await import('@stores/useTransportStore');
+      const transport = useTransportStore.getState();
+      const wasPlaying = transport.isPlaying;
+      if (wasPlaying) transport.stop();
+      useFormatStore.setState({ orderSubsongs: { ...subs, current: index } });
+      rewindPlayhead(subs.starts[index]);
+      if (wasPlaying) await transport.play();
       return;
     }
     case 'native': {

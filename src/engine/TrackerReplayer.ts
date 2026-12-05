@@ -3260,6 +3260,12 @@ export class TrackerReplayer {
       // Set cursor directly (not moveCursorToRow which would trigger a seek).
       const cursorState = useCursorStore.getState();
       useCursorStore.setState({ cursor: { ...cursorState.cursor, rowIndex: stopRow } });
+      // Fxx moved the transport while playing; stopped, it holds the start speed/BPM the next Play reads (usePatternPlayback).
+      if (!this.isDJDeck && this.song) {
+        const transport = useTransportStore.getState();
+        if (transport.speed !== this.song.initialSpeed) transport.setSpeed(this.song.initialSpeed);
+        if (transport.bpm !== this.song.initialBPM) transport.setBPM(this.song.initialBPM);
+      }
     }
 
     this.playing = false;
@@ -4314,9 +4320,13 @@ export class TrackerReplayer {
 
       // Overflow / song end
       if (this.songPos >= this.song.songLength) {
-        this.songPos = this.song.restartPosition < this.song.songLength
-          ? this.song.restartPosition
-          : 0;
+        // An order-list subsong (format store orderSubsongs) loops to its own start, not the song's.
+        const subs = this.isDJDeck ? null : useFormatStore.getState().orderSubsongs;
+        const subStart = subs && subs.current > 0 ? subs.starts[subs.current] : undefined;
+        this.songPos = subStart !== undefined && subStart < this.song.songLength ? subStart
+          : this.song.restartPosition < this.song.songLength
+            ? this.song.restartPosition
+            : 0;
         // Debounce: only fire onSongEnd once per actual song loop (not per scheduler batch)
         if (!this._songEndFiredThisBatch) {
           this._songEndFiredThisBatch = true;

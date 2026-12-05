@@ -43,11 +43,10 @@ export const usePatternPlayback = () => {
     tfmxTimingTable: s.tfmxTimingTable,
   })));
   const linearPeriods = useEditorStore((s) => s.linearPeriods);
-  const { isPlaying, isLooping, bpm, speed: transportSpeed, setCurrentRowThrottled } = useTransportStore(useShallow((s) => ({
+  const { isPlaying, isLooping, bpm, setCurrentRowThrottled } = useTransportStore(useShallow((s) => ({
     isPlaying: s.isPlaying,
     isLooping: s.isLooping,
     bpm: s.bpm,
-    speed: s.speed,
     // setCurrentRow removed — accessed via getState() where needed
     setCurrentRowThrottled: s.setCurrentRowThrottled,
   })));
@@ -81,13 +80,11 @@ export const usePatternPlayback = () => {
   const patternRef = useRef(pattern);
   const patternsRef = useRef(patterns);
   const patternOrderRef = useRef(patternOrder);
-  const bpmRef = useRef(bpm);
   const tfmxTimingTableRef = useRef(tfmxTimingTable);
   useEffect(() => {
     patternRef.current = pattern;
     patternsRef.current = patterns;
     patternOrderRef.current = patternOrder;
-    bpmRef.current = bpm;
     tfmxTimingTableRef.current = tfmxTimingTable;
   });
 
@@ -350,8 +347,8 @@ export const usePatternPlayback = () => {
             songLength: modData?.songLength ?? patternOrderRef.current.length,
             restartPosition: modData?.restartPosition ?? 0,
             numChannels: pattern.channels.length,
-            initialSpeed: modData?.initialSpeed ?? transportSpeed,
-            initialBPM: modData?.initialBPM ?? bpmRef.current,
+            initialSpeed: useTransportStore.getState().speed,
+            initialBPM: useTransportStore.getState().bpm,
             linearPeriods,
             instruments: instrumentsRef.current,
           }));
@@ -387,8 +384,8 @@ export const usePatternPlayback = () => {
               songLength: modData?.songLength ?? patternOrderRef.current.length,
               restartPosition: modData?.restartPosition ?? 0,
               numChannels: pattern.channels.length,
-              initialSpeed: modData?.initialSpeed ?? transportSpeed,
-              initialBPM: modData?.initialBPM ?? bpmRef.current,
+              initialSpeed: useTransportStore.getState().speed,
+              initialBPM: useTransportStore.getState().bpm,
               linearPeriods,
               instruments: instrumentsRef.current,
             }));
@@ -466,8 +463,8 @@ export const usePatternPlayback = () => {
           songLength: effectiveSongLength,
           restartPosition: modData?.restartPosition ?? 0,
           numChannels: effectiveNumChannels,
-          initialSpeed: modData?.initialSpeed ?? transportSpeed,
-          initialBPM: modData?.initialBPM ?? bpmRef.current,
+          initialSpeed: useTransportStore.getState().speed,
+          initialBPM: useTransportStore.getState().bpm,
           linearPeriods,
           tfmxTimingTable: tfmxTimingTableRef.current ?? undefined,
         }));
@@ -496,7 +493,7 @@ export const usePatternPlayback = () => {
         // speed-recovered 64-row patterns). No-op for other formats.
         const seekCinter4 = (patIdx: number, row: number): void => {
           if ((format as string) !== 'Cinter4') return;
-          const spd = (modData?.initialSpeed ?? transportSpeed) || 6;
+          const spd = useTransportStore.getState().speed || 6;
           void import('@/engine/cinter4/Cinter4Engine').then(({ Cinter4Engine }) => {
             if (Cinter4Engine.hasInstance()) Cinter4Engine.getInstance().seekTo((patIdx * 64 + row) * spd);
           });

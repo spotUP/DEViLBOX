@@ -42,6 +42,7 @@ import { effectsOf } from '@/lib/tracker/timeToPosition';
 import { timeOrderPositions } from '@/lib/tracker/orderWalk';
 import type { TrackerFormat } from '@/engine/TrackerReplayer';
 import { useTransportStore } from '@stores/useTransportStore';
+import { useFormatStore } from '@stores/useFormatStore';
 
 // ─── Vocabulary ─────────────────────────────────────────────────────────────
 
@@ -234,7 +235,15 @@ function rowsPerBeatOf(patterns: Pattern[], walked: { pattern: number }[], spans
 }
 
 /** The one walk of the pattern cells: every note that plays, with its instrument, length and grid. */
-function walkSong(patterns: Pattern[], order: number[], offsets: ReadonlyMap<number, number>): Walk {
+/** The order position the selected order-list subsong starts at (0 when the song has one). */
+function subsongStart(order: number[]): number {
+  // Optional chaining: some tests mock the store with getState only, or without it.
+  const subs = useFormatStore.getState?.()?.orderSubsongs;
+  const start = subs?.starts[subs.current] ?? 0;
+  return start > 0 && start < order.length ? start : 0;
+}
+
+function walkSong(patterns: Pattern[], order: number[], offsets: ReadonlyMap<number, number>, startPos: number): Walk {
   // A note without an instrument number plays the channel's last one, across pattern boundaries.
   // The rows the replayer plays, in play order: the shared order walk follows
   // Dxx / Bxx targets, replays E6x loops (each pass its own walked position of
@@ -245,7 +254,7 @@ function walkSong(patterns: Pattern[], order: number[], offsets: ReadonlyMap<num
   const { positions } = timeOrderPositions({
     format: (patterns[0]?.importMetadata?.sourceFormat ?? 'MOD') as TrackerFormat,
     patterns, songPositions, songLength: songPositions.length, initialSpeed: speed, initialBPM: bpm,
-  });
+  }, { startPos: valid ? startPos : 0 });
   // A walk that plays nothing (F00 on the first row, a broken order) still has
   // notes worth reading: fall back to the order as listed.
   const played = (positions.length ? positions : songPositions.map((patternIndex, index) => ({
@@ -835,7 +844,8 @@ export function analyzeSong(
   labels?: ReadonlyMap<number, OwnerLabel>,
 ): SongAnalysis {
   const { speed, bpm } = startTiming();
-  const cacheKey = `${speed}:${bpm}|${order.join(',')}|${labels ? [...labels.entries()].map(([id, l]) => `${id}:${l.role}:${l.drumPart ?? ''}`).join(',') : ''}`;
+  const startPos = subsongStart(order);
+  const cacheKey = `${speed}:${bpm}@${startPos}|${order.join(',')}|${labels ? [...labels.entries()].map(([id, l]) => `${id}:${l.role}:${l.drumPart ?? ''}`).join(',') : ''}`;
   const cached = _cache.get(patterns);
   if (cached && cached.key === cacheKey) return cached.value;
   const channelCount = patterns[0]?.channels?.length ?? 0;
@@ -848,7 +858,7 @@ export function analyzeSong(
     sounds.set(id, sound);
     offsets.set(id, soundingOffset(inst, sound.timbre));
   }
-  const walk = walkSong(patterns, order, offsets);
+  const walk = walkSong(patterns, order, offsets, startPos);
   splitRegisters(walk.onsets, (id) => sounds.get(id)?.timbre.noisy ?? false);
   const used = new Set(walk.onsets.map((o) => o.instrument));
 

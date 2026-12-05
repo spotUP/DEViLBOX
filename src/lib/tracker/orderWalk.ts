@@ -65,7 +65,11 @@ export interface OrderWalk {
  * group's mean speed: a swing (speed alternating row by row, F0B / F05)
  * is one tempo of 8 ticks a row, not two tempos of 11 and 5.
  */
-export function timeOrderPositions(song: WalkedSong): OrderWalk {
+export function timeOrderPositions(
+  song: WalkedSong,
+  /** startPos: the order position play starts at (a subsong's start). stopAt: positions already played by another subsong - reaching one ends the walk (OpenMPT GetLength). */
+  opts: { startPos?: number; stopAt?: ReadonlySet<number> } = {},
+): OrderWalk {
   const positions: TrackerOrderPosition[] = [];
   const rowTimes: number[][] = [];
   const spent = new Map<string, { speed: number; bpm: number; seconds: number }>();
@@ -76,7 +80,7 @@ export function timeOrderPositions(song: WalkedSong): OrderWalk {
   let t = 0;
   const length = Math.max(0, Math.min(song.songLength || song.songPositions.length, song.songPositions.length));
   const visited = new Set<string>();
-  let pos = 0;
+  let pos = opts.startPos ?? 0;
   let startRow = 0;
   let stop = false;
   // Pattern loop state per channel (E60 start, E6x count), reset on each new order position.
@@ -96,7 +100,7 @@ export function timeOrderPositions(song: WalkedSong): OrderWalk {
   while (!stop && pos < length) {
     const key = `${pos}:${startRow}`;
     if (!loopPass) {
-      if (visited.has(key)) break;
+      if (visited.has(key) || opts.stopAt?.has(pos)) break;
       visited.add(key);
       loopStart = [];
       loopCount = [];
@@ -169,4 +173,26 @@ export function timeOrderPositions(song: WalkedSong): OrderWalk {
     startRow = nextRow;
   }
   return { positions, rowTimes, tempoSeconds: [...spent.values()], tempoCommands };
+}
+
+/**
+ * Start positions of the subsongs of an order-list song (MOD / XM / S3M / IT), by OpenMPT's rule
+ * (Snd_fx.cpp GetLength with GetLengthTarget(true), RowVisitor::GetFirstUnvisitedRow): walk from
+ * position 0; the first order position no walk has played starts the next subsong, whose walk ends
+ * where it reaches a position already played; repeat until every position is played.
+ * Index 0 is always 0; a song with one subsong returns [0].
+ */
+export function orderSubsongStarts(song: WalkedSong): number[] {
+  const length = Math.max(0, Math.min(song.songLength || song.songPositions.length, song.songPositions.length));
+  const played = new Set<number>();
+  const starts: number[] = [];
+  for (let start = 0; start >= 0 && start < length;) {
+    starts.push(start);
+    const { positions } = timeOrderPositions(song, { startPos: start, stopAt: played });
+    played.add(start); // a walk that plays nothing (F00 on row 0) still claims its start
+    for (const p of positions) played.add(p.index);
+    start = -1;
+    for (let i = 0; i < length; i++) if (!played.has(i)) { start = i; break; }
+  }
+  return starts.length ? starts : [0];
 }

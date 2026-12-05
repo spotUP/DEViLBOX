@@ -45,5 +45,15 @@ export function flowRules(song: FlowSong): FlowRules {
 
 /** The Dxx row the rules read from a typed parameter. */
 export function breakRow(rules: FlowRules, param: number): number {
-  return rules.dxxBcd ? (param >> 4) * 10 + (param & 0x0f) : param;
+  return rules.dxxBcd ? bcdToRow(param) : param;
+}
+
+/** A BCD Dxx byte as its row (D10 = 10); bad nibbles decode as OpenMPT does (D1A = 20). */
+export function bcdToRow(param: number): number {
+  return (param >> 4) * 10 + (param & 0x0f);
+}
+
+/** A row as the BCD Dxx byte a BCD format types (row 10 = D10); OpenMPT ModSaveCommand / S3MSaveConvert. */
+export function rowToBcd(row: number): number {
+  return (Math.floor(row / 10) << 4) | (row % 10);
 }

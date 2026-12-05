@@ -19,6 +19,7 @@ import type { InstrumentConfig, SampleConfig } from '@typedefs/instrument';
 import type { SampleEdit } from '@/lib/song/sampleEdit';
 import type { SaveFormat } from '@lib/import/wasm/OpenMPTSoundlib';
 import { mapNoteToOpenMPT } from '@lib/import/wasm/OpenMPTConverter';
+import { bcdToRow } from '@/lib/tracker/flowRules';
 import { foldEffectColumnsForXM } from '@/lib/tracker/volumeColumn';
 import { writesAsModuleSample } from '@/lib/export/moduleSampleInstruments';
 import { noteToMidi, xmNoteToToneJS } from '@/lib/xmConversions';
@@ -27,6 +28,8 @@ import { getNormalizedVolume, instrumentOffsetDb } from '@engine/factories/volum
 let _dirty = false;
 let _loaded = false;
 let _format: SaveFormat = 'mod';
+/** The loaded song's Dxx cells are BCD (flowRules); libopenmpt holds the decimal row. */
+let _dxxBcd = true;
 let _hotReloadTimer: ReturnType<typeof setTimeout> | null = null;
 const HOT_RELOAD_DEBOUNCE_MS = 150;
 /** True once any edit reached the module; cleared only when a new module is adopted. */
@@ -173,7 +176,7 @@ function mapEffectToOpenMPT(effTyp: number, eff: number): { cmd: number; param: 
     case 10: return { cmd: 11, param: eff };
     case 11: return { cmd: 12, param: eff };
     case 12: return { cmd: 13, param: eff };
-    case 13: return { cmd: 14, param: eff };
+    case 13: return { cmd: 14, param: _dxxBcd ? bcdToRow(eff) : eff };
     case 14: return { cmd: 19, param: eff };
     case 15: return eff < 0x20 ? { cmd: 16, param: eff } : { cmd: 17, param: eff };
     case 16: return { cmd: 23, param: eff };
@@ -276,13 +279,14 @@ async function writePatternCells(
  * parseWithOpenMPT import or after building one. `source` is the song buffer
  * the module stands for, `patternIds` the store pattern in each module slot.
  */
-export function markLoaded(format: SaveFormat, source?: ArrayBuffer, patternIds?: string[]): void {
+export function markLoaded(format: SaveFormat, source?: ArrayBuffer, patternIds?: string[], dxxBcd = format !== 'it'): void {
   if (_foreignLoads > 0) return;
   _loaded = true;
   _dirty = false;
   _needsRebuild = false;
   _edited = false;
   _format = format;
+  _dxxBcd = dxxBcd;
   _owned = new WeakSet<ArrayBuffer>();
   if (source) _owned.add(source);
   _slotIds = patternIds ? [...patternIds] : null;
@@ -633,11 +637,11 @@ export async function createModuleForSong(
   if (!foreign) return enqueue(() => buildModule(osl, song, cancelled));
   return enqueue(async () => {
     const saved = _loaded ? await osl.saveModule(_format) : null;
-    const state = { _loaded, _dirty, _edited, _needsRebuild, _format, _owned, _slotIds, _samplerSlots, _samplerSeen };
+    const state = { _loaded, _dirty, _edited, _needsRebuild, _format, _dxxBcd, _owned, _slotIds, _samplerSlots, _samplerSeen };
     try {
       return await buildModule(osl, song, cancelled);
     } finally {
-      ({ _loaded, _dirty, _edited, _needsRebuild, _format, _owned, _slotIds, _samplerSlots, _samplerSeen } = state);
+      ({ _loaded, _dirty, _edited, _needsRebuild, _format, _dxxBcd, _owned, _slotIds, _samplerSlots, _samplerSeen } = state);
       // A module that cannot be restored is gone: the bridge must not claim it.
       if (_loaded && !(saved && await osl.loadModule(saved).catch(() => false))) reset();
     }
@@ -935,6 +939,7 @@ export function reset(): void {
   _needsRebuild = false;
   _edited = false;
   _format = 'mod';
+  _dxxBcd = true;
   _owned = new WeakSet<ArrayBuffer>();
   _slotIds = null;
   _samplerSlots = new Map();
