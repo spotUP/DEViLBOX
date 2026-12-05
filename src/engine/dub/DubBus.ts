@@ -123,8 +123,9 @@ import { useTrackerAnalysisStore } from '@/stores/useTrackerAnalysisStore';
 import { useFormatStore } from '@/stores/useFormatStore';
 import { useInstrumentStore } from '@/stores/useInstrumentStore';
 import { useNotificationStore } from '@/stores/useNotificationStore';
-import { resolveVinylLevel, isRecordSpinning, VINYL_PROGRAMME_FLOOR_RMS } from '@/lib/dub/vinylLevel';
+import { resolveVinylLevel, isRecordSpinning, VINYL_STOP_FADE_MS } from '@/lib/dub/vinylLevel';
 import { useTransportStore } from '@/stores/useTransportStore';
+import { useDJStore } from '@/stores/useDJStore';
 import { ChannelTapBaselines } from '@/lib/dub/channelTapBaseline';
 import { makeSoftClipCurve } from '@/lib/dub/softClipCurve';
 import { AuditionHold } from '@/lib/dub/auditionHold';
@@ -1632,14 +1633,14 @@ export class DubBus {
   // the user's setting, and re-enabling restores it.
   private _desiredVinylLevel = 0;
   /**
-   * Is the record turning? Set by the trim watch from the transport and the
-   * programme level; the vinyl chain resolves to 0 while it is not. Starts
-   * stopped: a bus switched on with nothing playing is a record on the
+   * Is the record turning? Follows the song transport and the DJ decks (see
+   * `_followRecordSpinning`); the vinyl chain resolves to 0 while it is not.
+   * Starts stopped: a bus switched on with nothing playing is a record on the
    * platter, not a record playing.
    */
   private _vinylSpinning = false;
-  /** Wall-clock ms the programme was last above the vinyl floor. */
-  private _lastProgrammeAtMs = -Infinity;
+  private _vinylStopTimer: ReturnType<typeof setTimeout> | null = null;
+  private _unsubRecordSpinning: (() => void) | null = null;
   // vinylOutputNode: sits after this.master. DrumPadEngine connects it to
   // the actual output destination so vinyl sees dry + wet together.
   private vinylOutputNode!: GainNode;
@@ -2717,6 +2718,7 @@ export class DubBus {
     this.returnSum.connect(this.master);
     this._unsubReturnAttach = subscribeSounding(() => this._syncReturnAttached());
     this._syncReturnAttached();
+    this._followRecordSpinning();
     if (clubEnabled) {
       this.return_.connect(this.clubConvolver);
       this.clubConvolver.connect(this.clubWet);
@@ -5176,7 +5178,6 @@ export class DubBus {
         // settings write, and a slider drag would otherwise release the ride
         // as fast as it produced writes.
         this._trimRide = rideTrim(this._trimRide, this._clipInputPeak(), this._clipReferencePeak());
-        const programme = this._programmeBeforeInsert();
         // No return governor here any more. It held the wet return under a
         // multiple of the dry programme (unity, then 4x), and on a dub bus
         // that premise is wrong: four sends at 0.8 through the echo is the
@@ -5191,7 +5192,6 @@ export class DubBus {
         // The ride moves the shelf as well as the trim now, so the whole
         // master tone is re-derived, not the trim alone.
         this._applyMasterInsertTone();
-        this._watchRecordSpinning(programme, Date.now());
       } catch { /* keep watching */ }
     }, TRIM_WATCH_MS);
   }
@@ -5207,20 +5207,39 @@ export class DubBus {
    *
    * The vinyl chain is post-master and generates its own surface noise, so a
    * stopped transport left the hiss and the pops running — "the vinyl noise
-   * keep playing when i stop the song" (2026-09-23). The rule is in
-   * `isRecordSpinning`; this feeds it the transport flag and the time since
-   * the programme was last heard, and re-resolves the vinyl level only when
-   * the answer changes.
+   * keep playing when i stop the song" (2026-09-23, again 2026-12-05). The
+   * record turns from PLAY STATE, not from a level meter: the old rule kept
+   * it turning while anything above -60 dB reached the master (send-return
+   * tails, an engine's idle floor), and only re-asked from the trim watch.
+   * Subscribed like ToneEngine._followTransport, so it answers on the edge.
    */
-  private _watchRecordSpinning(programme: ProgrammeLevel, nowMs: number): void {
-    if (programme.valid && programme.rms > VINYL_PROGRAMME_FLOOR_RMS) this._lastProgrammeAtMs = nowMs;
-    const spinning = isRecordSpinning(
+  private _followRecordSpinning(): void {
+    const sync = () => this._setVinylSpinning(isRecordSpinning(
       useTransportStore.getState().isPlaying,
-      nowMs - this._lastProgrammeAtMs,
-    );
+      Object.values(useDJStore.getState().decks).some((d) => d.isPlaying),
+    ));
+    const unsubTransport = useTransportStore.subscribe(sync);
+    const unsubDj = useDJStore.subscribe(sync);
+    this._unsubRecordSpinning = () => { unsubTransport(); unsubDj(); };
+    sync();
+  }
+
+  private _setVinylSpinning(spinning: boolean): void {
     if (spinning === this._vinylSpinning) return;
     this._vinylSpinning = spinning;
-    this._applyVinylLevel();
+    if (this._vinylStopTimer) clearTimeout(this._vinylStopTimer);
+    this._vinylStopTimer = null;
+    if (spinning) { this._applyVinylLevel(); return; }
+    // Fade the noise out on the wet ramps first; zeroing the params at once
+    // cuts it mid-crackle, which is a click.
+    try {
+      if (this.vinylEffect) this.vinylEffect.wet = 0;
+      if (this.toneArmEffect) this.toneArmEffect.wet = 0;
+    } catch { /* ok */ }
+    this._vinylStopTimer = setTimeout(() => {
+      this._vinylStopTimer = null;
+      this._applyVinylLevel();
+    }, VINYL_STOP_FADE_MS);
   }
 
   private _clipInputPeak(): number {
@@ -8631,6 +8650,10 @@ export class DubBus {
   private _releaseIdleTaps(): void {
     this._unsubReturnAttach?.();
     this._unsubReturnAttach = null;
+    this._unsubRecordSpinning?.();
+    this._unsubRecordSpinning = null;
+    if (this._vinylStopTimer) clearTimeout(this._vinylStopTimer);
+    this._vinylStopTimer = null;
     this._probeUntaps.forEach((u) => u());
     this._stageUntaps.forEach((u) => u());
     this._preInsertUntap?.();
