@@ -6,6 +6,7 @@ import { openSong } from '@lib/song/openSong';
 import { packShare, unpackShare, type ShareSong } from './shareContainer';
 import { inlineFragment, inlineLink, parseShareHash, storedFragment, SHARE_UPLOAD_MAX } from './shareLink';
 import { downloadShare, uploadShare, uploadReply } from './shareApi';
+import { IS_LOCAL_HOST } from '@lib/apiBase';
 import { useSharePromptStore } from './sharePromptStore';
 import { currentSongGeneration } from '@/lib/song/songLifecycle';
 
@@ -96,10 +97,8 @@ const LIVE_SHARE_BASE = 'https://devilbox.uprough.net/';
 export async function buildShareLink(): Promise<{ link: string; warnings: string[] }> {
   const { song, warnings } = await currentSong();
   const container = packShare(song);
-  // A link made on a dev machine must open for the person who gets it: name the live site, not localhost.
-  const local = ['localhost', '127.0.0.1', '[::1]'].includes(window.location.hostname);
-  const base = local ? LIVE_SHARE_BASE : `${window.location.origin}${window.location.pathname}`;
-  if (local) warnings.push('This link points at the live site. A song stored on this local server is not there until it is deployed; only small songs that carry their data in the link open.');
+  // A link made on a dev machine must open for the person who gets it: name the live site (shareApi stores it there too).
+  const base = IS_LOCAL_HOST ? LIVE_SHARE_BASE : `${window.location.origin}${window.location.pathname}`;
   const inline = inlineFragment(container);
   if (inline) {
     // Small songs are uploaded too, so the link also names a server copy; the inline data opens first.

@@ -54,8 +54,12 @@ function parseCorsOrigin(envVal: string | undefined): string | string[] | RegExp
   return parts.length === 1 ? parts[0] : parts;
 }
 
+// Shares made in a developer's localhost tab are stored here, because the link
+// they get names this site. The routes are anonymous and need no cookies.
+const corsOrigin = parseCorsOrigin(process.env.CORS_ORIGIN);
+app.use('/api/share', cors({ origin: corsOrigin === '*' ? '*' : [/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/, ...[corsOrigin].flat()] }));
 app.use(cors({
-  origin: parseCorsOrigin(process.env.CORS_ORIGIN),
+  origin: corsOrigin,
   credentials: true
 }));
 // Proxies in front (TRUST_PROXY_HOPS, see trustProxyHops): req.ip must be the

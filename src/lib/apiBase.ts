@@ -23,4 +23,15 @@
  * `src/lib/__tests__/deployBundle.test.ts` checks the fallback here, that no
  * other source file reads `VITE_API_URL`, and any `dist/` that happens to exist.
  */
+const LIVE_API_URL = 'https://devilbox.uprough.net/api';
 export const API_URL = import.meta.env.VITE_API_URL || 'https://devilbox.uprough.net/api';
+
+/** True on a developer's own machine (localhost:5174 and friends). */
+export const IS_LOCAL_HOST = typeof location !== 'undefined' && ['localhost', '127.0.0.1', '[::1]'].includes(location.hostname);
+
+/**
+ * Share links always name the live site, so the song must be stored there too:
+ * a share made on localhost uploaded to the local server gave a link the live
+ * site answered with "expired or does not exist" (2026-12-05).
+ */
+export const SHARE_API_URL = IS_LOCAL_HOST ? LIVE_API_URL : API_URL;
