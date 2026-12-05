@@ -3693,7 +3693,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                   className={`flex-1 relative overflow-hidden touch-none focus:outline-none focus:ring-1 focus:ring-accent-primary/30 ${trackerVisualBg ? 'bg-transparent' : 'bg-dark-bg'} ${recordModeBorderClass(recordMode)}`}
                   data-pattern-editor="true"
                   {...(formatRowsArePositions ? { [POSITION_MATRIX_ATTR]: 'true' } : {})}
-        style={{ minHeight: 200 }}
+        /* No min height: the dub deck takes up to 75cqh of this column, and a floor
+           here made the grid overflow its slot and paint over the deck's top. */
         tabIndex={0}
         onContextMenu={handleContextMenu}
         onPointerDown={handleMouseDown as React.PointerEventHandler}
