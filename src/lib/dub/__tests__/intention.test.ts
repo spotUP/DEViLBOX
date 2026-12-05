@@ -173,6 +173,24 @@ describe('IntentionPlanner — safety and energy outrank taste', () => {
     const planner = new IntentionPlanner();
     expect(planner.decide(ctx({ row: 3, gestures: 2 })).intention).toBe('SPACE');
   });
+
+  it('takes the seam DROP on the downbeat even while the mix is drenched', () => {
+    // SEAM-SPACE-OUTRANKS-DROP: SPACE ranked above the seam DROP, so a wet
+    // downbeat held the drop off and the strip opened after the bar line.
+    const planner = new IntentionPlanner({ dropAppetite: 0.9 });
+    const memory = new PerformanceMemory();
+    memory.observePosition({ phrase: 0 });
+    memory.noteFire({
+      invocationId: 'a', moveId: 'echoThrow', row: 8, timeSec: 1, source: 'live', isHold: false,
+    });
+    memory.observePosition({ phrase: 1 });
+    expect(planner.decide(ctx({ row: ROWS_PER_PHRASE, memory, bus: DRENCHED, gestures: 2 })).intention).toBe('DROP');
+    memory.noteFire({
+      invocationId: 'd', moveId: 'masterDrop', row: ROWS_PER_PHRASE + 1, timeSec: 2, source: 'live', isHold: false,
+    });
+    // Once the drop has gone, the wet mix gets its SPACE again.
+    expect(planner.decide(ctx({ row: ROWS_PER_PHRASE + 2, memory, bus: DRENCHED, gestures: 2 })).intention).toBe('SPACE');
+  });
 });
 
 describe('IntentionPlanner — answering the player', () => {

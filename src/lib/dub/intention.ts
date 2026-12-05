@@ -225,8 +225,11 @@ export class IntentionPlanner {
       return decision('REST', NO_TARGET, this.rest.reason, untilBar - bar);
     }
 
-    // 4. Too much wet already in the air: stop adding to it.
-    if ((ctx.energy.wet ?? 0) >= p.wetCeiling || ctx.energy.gesturesInFlight >= 2) {
+    // 4. Too much wet already in the air: stop adding to it. Not on the seam
+    // a DROP is due on: SPACE there pushed the drop past the downbeat, so the
+    // strip opened late (as rule 3 already guards).
+    if (!this.dropDue(ctx, phrase)
+      && ((ctx.energy.wet ?? 0) >= p.wetCeiling || ctx.energy.gesturesInFlight >= 2)) {
       return decision('SPACE', { kind: 'mix', reason: 'wet energy high' },
         'let what is ringing be heard', 1);
     }
