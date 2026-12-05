@@ -49,6 +49,7 @@ import { AudioDataBus } from '@/engine/vj/AudioDataBus';
 import type { Pattern } from '@/types/tracker';
 import { useTrackerAnalysisStore } from '@/stores/useTrackerAnalysisStore';
 import { getActiveDubBus } from '@/engine/dub/DubBus';
+import { getCurrentRow, msToNextGridBoundary } from './dubGrid';
 import {
   computeMusicalPosition,
   computeMusicalPositionFromBeats,
@@ -1665,7 +1666,14 @@ function tickImpl(): void {
   }
 
   const bpm = transport.bpm || 120;
-  const { bar, barPos } = getAutoDubBarClock();
+  // Bar-line rules used to fire on the first tick INSIDE the new bar, up to a
+  // whole tick (250 ms) after the downbeat, so a bar-line mute landed late. The
+  // tick that falls just before the bar line now enters the bar early and its
+  // fire is deferred onto the line (quantizeStart 'bar' below).
+  const clock = getAutoDubBarClock();
+  const barLeadMs = autoDubBarLineLeadMs(clock, bpm);
+  const bar = barLeadMs > 0 ? clock.bar + 1 : clock.bar;
+  const barPos = barLeadMs > 0 ? 0 : clock.barPos;
 
   // The bar clock is the transport's row, so it runs BACKWARDS whenever the
   // song restarts, loops or is seeked back. Every bar-keyed gate below
@@ -2022,6 +2030,9 @@ function tickImpl(): void {
       : {}),
     bpm,
     source: 'live',
+    // Decided ahead of the bar line: land on it. GestureEngine passes
+    // preQuantized to DubRouter, so throwQuantize does not snap it again.
+    ...(barLeadMs > 0 ? { quantizeStart: 'bar' as const } : {}),
     // The performer declares itself. Without this the router labels the fire
     // as the user's, the memory believes it, and the performer answers its own
     // last move for ever.
@@ -2613,6 +2624,24 @@ function getAutoDubBarClock(): { bar: number; barPos: number; isRowAligned: bool
   // turned. Phrase history accumulates only while the transport is running,
   // which is the only time it means anything.
   return { bar: pos.bar, barPos: pos.positionInBar, isRowAligned: false };
+}
+
+/**
+ * Milliseconds until the next bar line when it falls before the next tick, else
+ * 0. Such a tick decides the coming bar's bar-line rules now and defers the fire
+ * onto the line, instead of the next tick firing them up to TICK_MS late.
+ * Only on the row clock (the wall-clock fallback has no grid to land on) and
+ * only in the back half of the bar, so the two clocks cannot disagree on which
+ * bar line is meant.
+ */
+export function autoDubBarLineLeadMs(
+  clock: { barPos: number; isRowAligned: boolean },
+  bpm: number,
+  rowNow: number = getCurrentRow(),
+): number {
+  if (!clock.isRowAligned || clock.barPos < 0.5) return 0;
+  const ms = msToNextGridBoundary('bar', bpm, rowNow, undefined, true);
+  return ms > 0 && ms <= TICK_MS ? ms : 0;
 }
 
 /**

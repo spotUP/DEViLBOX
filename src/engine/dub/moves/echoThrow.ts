@@ -12,6 +12,7 @@
  */
 
 import type { DubMove } from './_types';
+import { onsetThrow } from './onsetThrow';
 
 const beatsToMs = (bpm: number, beats: number) =>
   (60000 / Math.max(30, Math.min(300, bpm))) * beats;
@@ -28,20 +29,9 @@ export const echoThrow: DubMove = {
     const feedbackBoost = params.feedbackBoost ?? this.defaults.feedbackBoost;
     const holdMs = beatsToMs(bpm, throwBeats);
 
-    // Keep the 3-arg form when no deckId — this preserves the tracker-
-    // view call shape that existing move tests assert against.
-    const close = deckId
-      ? bus.openChannelTap(channelId, 1.0, 0.005, { deckId })
-      : bus.openChannelTap(channelId, 1.0, 0.005);
-    bus.modulateFeedback(feedbackBoost, holdMs);
-
-    const timer = setTimeout(() => close(), holdMs);
-
-    return {
-      dispose() {
-        clearTimeout(timer);
-        close();
-      },
-    };
+    // Opens on the channel's next note, not at fire time (see onsetThrow).
+    return onsetThrow({ bus, channelId, deckId, bpm }, {
+      attack: 0.005, holdMs, feedbackBoost, feedbackMs: holdMs,
+    });
   },
 };

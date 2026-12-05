@@ -7,6 +7,7 @@
  */
 
 import type { DubMove } from './_types';
+import { onsetThrow } from './onsetThrow';
 
 const beatsToMs = (bpm: number, beats: number) =>
   (60000 / Math.max(30, Math.min(300, bpm))) * beats;
@@ -23,18 +24,9 @@ export const channelThrow: DubMove = {
     const feedbackBoost = params.feedbackBoost ?? this.defaults.feedbackBoost;
     const holdMs = beatsToMs(bpm, throwBeats);
 
-    const close = deckId
-      ? bus.openChannelTap(channelId, 1.0, 0.010, { deckId })
-      : bus.openChannelTap(channelId, 1.0, 0.010);
-    bus.modulateFeedback(feedbackBoost, holdMs + 600);
-
-    const timer = setTimeout(() => close(), holdMs);
-
-    return {
-      dispose() {
-        clearTimeout(timer);
-        close();
-      },
-    };
+    // Opens on the channel's next note, not at fire time (see onsetThrow).
+    return onsetThrow({ bus, channelId, deckId, bpm }, {
+      attack: 0.010, holdMs, feedbackBoost, feedbackMs: holdMs + 600,
+    });
   },
 };
