@@ -262,6 +262,11 @@ export interface Timbre {
 
 const UNKNOWN_TIMBRE: Timbre = { pitched: false, noisy: false, looped: false, short: false, long: false, f0: 0, toneLike: false, chordLike: false, known: false };
 
+/** Back-beat skank placement: never on beats 1/3, mostly on beats 2/4 and the "and"s, some of each kind. */
+function isBackBeatSkank(u: InstrumentUsage, t: Timbre): boolean {
+  return !t.noisy && u.onsets >= 8 && u.barStart <= 0.05 && u.offBeat >= 0.15 && u.barMid >= 0.15 && u.barMid + u.offBeat >= 0.5;
+}
+
 function playingEvidence(u: InstrumentUsage, t: Timbre): Evidence[] {
   const ev: Evidence[] = [];
   if (u.onsets === 0) return ev;
@@ -303,6 +308,13 @@ function playingEvidence(u: InstrumentUsage, t: Timbre): Evidence[] {
 
   // Rhythm: off-beat stabs of a sustaining sound are a skank.
   if (!t.noisy && !t.short && (t.pitched || t.looped || u.pitches >= 2) && u.offBeat >= 0.6 && u.onsets >= 8) ev.push({ source: 'rhythm', scores: { harmony: 0.35, bass: -0.1 }, note: 'off-beat' });
+  // A skank chop also sits on the back beats (2 and 4) with off-beat ghost
+  // chops, and is a short one-shot (rumors riddim.mod channel 1: 250 ms chops
+  // on rows 4 and 12, ghosts on the "and"s, never on beats 1 or 3 - read as
+  // a drum). A snare shares the back beat but is noise, and does not stab
+  // the "and"s; a kit part that never touches the downbeat with neither is
+  // left to the drum votes.
+  if (isBackBeatSkank(u, t)) ev.push({ source: 'rhythm', scores: { harmony: 0.7, drums: -0.5 }, note: 'chops on the back beats and off-beats, never the downbeat: a skank' });
 
   // Sparse one-shots are effects: a few hits in the whole song, no line.
   if (u.onsets <= 3 && u.positions <= 2) ev.push({ source: 'sparse', scores: { fx: 0.5, drums: -0.2 }, note: `${u.onsets} onsets` });
@@ -544,7 +556,7 @@ function verdictOf(id: number, inst: InstrumentConfig | undefined, usage: Instru
     // Beat position names a part only when it is decisive.
     v.drumPart = hints.drumPart ?? byEar?.part ?? (usage.barStart >= 0.7 ? 'kick' : usage.barMid >= 0.7 ? 'snare' : usage.density >= 0.5 ? 'hat' : 'perc');
   } else if (role === 'harmony') {
-    v.harmonyKind = hints.harmonyKind ?? (usage.offBeat >= 0.6 ? 'skank' : usage.density >= 0.5 && usage.leaps >= 0.3 ? 'arpeggio' : 'chord');
+    v.harmonyKind = hints.harmonyKind ?? (usage.offBeat >= 0.6 || isBackBeatSkank(usage, sound.timbre) ? 'skank' : usage.density >= 0.5 && usage.leaps >= 0.3 ? 'arpeggio' : 'chord');
   }
   return v;
 }

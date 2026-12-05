@@ -33,6 +33,20 @@ describe('arpeggiated off-beat stabs classify as skank', () => {
     expect(r.slice(0, 2)).toEqual(['percussion', 'bass']);
   });
 
+  // Owner report 2026-12-05: channel 2 is an obvious skank - G-3 chops on
+  // beats 2 and 4 (rows 4, 12) with swung ghost chops, never on beats 1/3 -
+  // but the 250 ms chop samples read as drums and the channel as percussion.
+  it('rumors-riddim.mod channel 2 (back-beat chops) is the skank', async () => {
+    const { analyzeSong } = await import('../songAnalyzer');
+    const song = await loadCorpusSong('src/__tests__/fixtures/classifier-corpus/rumors-riddim.mod');
+    const inst = new Map(song.instruments.map((i) => [i.id, i]));
+    const r = await roles('src/__tests__/fixtures/classifier-corpus/rumors-riddim.mod');
+    expect(r[1]).toBe('skank');
+    const parts = analyzeSong(song.patterns, song.songPositions ?? [], inst).parts;
+    for (const id of [9, 10, 11]) expect(parts.get(`${id}:1`)?.harmonyKind, `instrument ${id}`).toBe('skank');
+    expect(parts.get('6:1')?.harmonyKind).not.toBe('skank');
+  });
+
   it.each([
     ['src/__tests__/fixtures/micro15-goto80.mod', 3],
   ])('%s channel %i stays lead', async (path, ch) => {
