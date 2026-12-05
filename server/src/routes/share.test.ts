@@ -63,6 +63,14 @@ describe('/api/share', () => {
     expect((database.prepare('SELECT parent_id FROM share_links WHERE id = ?').get(bad.id) as { parent_id: unknown }).parent_id).toBeNull();
   });
 
+  it('shares the same bytes twice as two links (SHARE-500: was a 500 on the sha256 constraint)', async () => {
+    const bytes = new Uint8Array([4, 2, 4, 2]);
+    const a = await post(bytes);
+    const b = await post(bytes);
+    expect([a.status, b.status]).toEqual([200, 200]);
+    expect(((await a.json()) as { id: string }).id).not.toBe(((await b.json()) as { id: string }).id);
+  });
+
   it('refuses a body over the cap with 413, and an empty body with 400', async () => {
     expect((await post(new Uint8Array(SHARE_MAX_BYTES + 1))).status).toBe(413);
     expect((await post(new Uint8Array(0))).status).toBe(400);
@@ -126,5 +134,19 @@ describe('/api/share', () => {
       expect(fs.existsSync(path.join(dir, `r-${first}.bin`))).toBe(false);
       expect(database.prepare('SELECT COUNT(*) AS n FROM share_replies WHERE share_id = ?').get(id)).toEqual({ n: 0 });
     });
+  });
+});
+
+describe('createShareTables on an older database', () => {
+  it('drops the old UNIQUE on sha256 and keeps the rows (SHARE-500)', () => {
+    const database = new Database(':memory:');
+    database.exec(`CREATE TABLE share_links (id TEXT PRIMARY KEY, sha256 TEXT NOT NULL UNIQUE, size INTEGER NOT NULL, created_at INTEGER NOT NULL, expires_at INTEGER NOT NULL);
+      INSERT INTO share_links VALUES ('AAAAAAAA', 'h', 1, 1, 2);`);
+    createShareTables(database);
+    createShareTables(database);
+    const insert = database.prepare("INSERT INTO share_links (id, sha256, size, created_at, expires_at, owner_key_sha256) VALUES (?, 'h', 1, 1, 2, '')");
+    expect(() => insert.run('BBBBBBBB')).not.toThrow();
+    expect(database.prepare('SELECT id FROM share_links ORDER BY id').all()).toEqual([{ id: 'AAAAAAAA' }, { id: 'BBBBBBBB' }]);
+    expect(database.prepare("SELECT name FROM pragma_index_list('share_links')").all()).toContainEqual({ name: 'idx_share_links_expires' });
   });
 });

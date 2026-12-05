@@ -125,6 +125,30 @@ export function createShareTables(database: Database.Database = db): void {
   const cols = (database.prepare('PRAGMA table_info(share_links)').all() as { name: string }[]).map(c => c.name);
   if (!cols.includes('parent_id')) database.exec('ALTER TABLE share_links ADD COLUMN parent_id TEXT');
   if (!cols.includes('owner_key_sha256')) database.exec("ALTER TABLE share_links ADD COLUMN owner_key_sha256 TEXT NOT NULL DEFAULT ''");
+  // An older share_links had `sha256 ... UNIQUE`: sharing the same bytes twice (each upload is a new id) hit the
+  // constraint and answered 500. SQLite cannot drop a constraint, so copy the rows into a table without it.
+  const uniqueSha = (database.prepare("SELECT name FROM pragma_index_list('share_links') WHERE \"unique\" = 1 AND origin = 'u'").all() as { name: string }[])
+    .some(({ name }) => (database.prepare('SELECT name FROM pragma_index_info(?)').all(name) as { name: string }[]).map(c => c.name).join() === 'sha256');
+  if (uniqueSha) {
+    database.transaction(() => {
+      database.exec(`
+        CREATE TABLE share_links_new (
+          id TEXT PRIMARY KEY,
+          sha256 TEXT NOT NULL,
+          size INTEGER NOT NULL,
+          created_at INTEGER NOT NULL,
+          expires_at INTEGER NOT NULL,
+          parent_id TEXT,
+          owner_key_sha256 TEXT NOT NULL
+        );
+        INSERT INTO share_links_new (id, sha256, size, created_at, expires_at, parent_id, owner_key_sha256)
+          SELECT id, sha256, size, created_at, expires_at, parent_id, owner_key_sha256 FROM share_links;
+        DROP TABLE share_links;
+        ALTER TABLE share_links_new RENAME TO share_links;
+        CREATE INDEX IF NOT EXISTS idx_share_links_expires ON share_links(expires_at);
+      `);
+    })();
+  }
 }
 
 /**
