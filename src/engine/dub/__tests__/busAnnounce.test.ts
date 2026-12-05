@@ -26,7 +26,9 @@ describe('the bus announces what it modulates', () => {
     // Both edges: a control that only moved outward would stick.
     const calls = bus.match(/this\.announce\('dub\.echoIntensity',/g) ?? [];
     expect(calls.length).toBe(2);
-    expect(bus).toContain("this.announce('dub.echoIntensity', this.settings.echoIntensity);");
+    // The hand-back announces what the feedback returns to: the largest boost
+    // still running, else the knob (overlapping throws, 4e3ac537a7).
+    expect(bus).toContain("this.announce('dub.echoIntensity', rest);");
   });
 
   it('announces every step of the Altec filter climb', () => {

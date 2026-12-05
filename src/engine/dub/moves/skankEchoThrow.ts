@@ -37,7 +37,7 @@
  */
 
 import type { DubMove } from './_types';
-import { msToNextChannelOnset } from '../dubGrid';
+import { onsetThrow } from './onsetThrow';
 
 const beatMs = (bpm: number) => 60000 / Math.max(30, Math.min(300, bpm));
 
@@ -59,16 +59,11 @@ export function makeSkankThrow(id: string, division: number): DubMove {
       // repeats: the boost dropped and the rate restore re-pitched the tail
       // while it was still the loudest thing in the mix.
       const tailMs = beat * (params.tailBeats ?? division * 6);
-      // Start the capture ON the chop. AutoDub fires on a 250 ms tick, and its
-      // phrase rules fire on the bar line where an offbeat skank is silent, so
-      // opening at fire time caught silence or half a chop (2026-12-05, "never
-      // heard a proper tape delay targeting skanks"). The DJ deck path has no
-      // tracker pattern, so it keeps the fire-time capture.
-      // The send opens 10 ms ahead of the onset (fade-in pre-roll); the capture
-      // and tail are timed from the onset itself so the pre-roll does not eat
-      // into the chop.
-      const onsetMs = deckId ? 0 : (msToNextChannelOnset(channelId, bpm) ?? 0);
-      const waitMs = Math.max(0, onsetMs - 10);
+      // Start the capture ON the chop, not at fire time: AutoDub fires on a
+      // 250 ms tick and its phrase rules on the bar line, where an offbeat
+      // skank is silent (2026-12-05). onsetThrow opens 10 ms ahead of the
+      // onset and times capture + tail from the onset; the DJ deck path keeps
+      // the fire-time capture.
       const feedbackBoost = params.feedbackBoost ?? 0.12;
 
       // Delay time is set for the duration of the gesture only. The bus-wide
@@ -81,31 +76,21 @@ export function makeSkankThrow(id: string, division: number): DubMove {
       const releaseRate = bus.beginRateOverride();
       bus.setEchoRate(Math.round(beat * division));
 
-      let close = () => {};
-      const open = () => {
-        close = deckId
-          ? bus.openChannelTap(channelId, 1.0, 0.005, { deckId })
-          : bus.openChannelTap(channelId, 1.0, 0.005);
-        bus.modulateFeedback(feedbackBoost, captureMs + tailMs);
-      };
-      let openTimer: ReturnType<typeof setTimeout> | null = null;
-      if (waitMs > 0) openTimer = setTimeout(open, waitMs);
-      else open();
+      const throwHandle = onsetThrow({ bus, channelId, deckId, bpm }, {
+        attack: 0.005, holdMs: captureMs, feedbackBoost, feedbackMs: captureMs + tailMs,
+      });
 
       let done = false;
-      const closeTimer = setTimeout(() => close(), onsetMs + captureMs);
       const restoreTimer = setTimeout(() => {
         done = true;
         bus.setEchoRate(priorRate);
         releaseRate();
-      }, onsetMs + captureMs + tailMs);
+      }, throwHandle.onsetMs + captureMs + tailMs);
 
       return {
         dispose() {
-          if (openTimer) clearTimeout(openTimer);
-          clearTimeout(closeTimer);
           clearTimeout(restoreTimer);
-          close();
+          throwHandle.dispose();
           if (!done) {
             done = true;
             bus.setEchoRate(priorRate);
