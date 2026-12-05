@@ -713,6 +713,29 @@ export class TrackerReplayer {
   private get bpm(): number { return this._bpm; }
   private set bpm(v: number) { this._bpm = v; this.coordinator.context.bpm = v; }
 
+  // The transport speed / BPM as this replayer last wrote or saw them. A transport value that differs
+  // is the user's (speed / BPM field, MCP) typed while playing: Stop keeps it as the song's start tempo
+  // instead of putting the load-time one back. Fxx writes go through putTransport* so they never count.
+  private _transportSpeedSeen = 0;
+  private _transportBpmSeen = 0;
+  private _editedStartSpeed: number | null = null;
+  private _editedStartBpm: number | null = null;
+  private noteTransportEdits(): void {
+    const t = useTransportStore.getState();
+    if (t.speed !== this._transportSpeedSeen) this._editedStartSpeed = t.speed;
+    if (t.bpm !== this._transportBpmSeen) this._editedStartBpm = t.bpm;
+  }
+  private putTransportSpeed(speed: number): void {
+    this.noteTransportEdits();
+    this._transportSpeedSeen = speed;
+    useTransportStore.getState().setSpeed(speed);
+  }
+  private putTransportBPM(bpm: number): void {
+    this.noteTransportEdits();
+    this._transportBpmSeen = bpm;
+    useTransportStore.getState().setBPM(bpm);
+  }
+
   // FT2 XM period mode: true = linear periods, false = amiga periods
   // Set from song.linearPeriods when loading. MOD always uses amiga.
   private linearPeriods = false;
@@ -1119,8 +1142,8 @@ export class TrackerReplayer {
     // replayer held where it was (the start of the song for a link). The transport BPM is synced back each tick.
     this.speed = at.speed;
     this.bpm = at.bpm;
-    useTransportStore.getState().setSpeed(at.speed);
-    useTransportStore.getState().setBPM(at.bpm);
+    this.putTransportSpeed(at.speed);
+    this.putTransportBPM(at.bpm);
     return { songPos: at.songPos, pattPos: at.pattPos };
   }
 
@@ -1776,7 +1799,7 @@ export class TrackerReplayer {
         // Fxx: Set speed (1-31) or tempo (32+)
         if (param < 32) {
           this.speed = param;
-          useTransportStore.getState().setSpeed(param);
+          this.putTransportSpeed(param);
         } else {
           this.bpm = param;
         }
@@ -1828,7 +1851,7 @@ export class TrackerReplayer {
         [row.effTyp8, row.eff8],
       ]) {
         if (eTyp === 0xF && eVal !== undefined && eVal > 0) {
-          if (eVal < 32) { this.speed = eVal; useTransportStore.getState().setSpeed(eVal); } else this.bpm = eVal;
+          if (eVal < 32) { this.speed = eVal; this.putTransportSpeed(eVal); } else this.bpm = eVal;
         } else if (eTyp === 0xF && eVal === 0 && this.flow.f00Stops) {
           // F00 in any effect column stops the song, as in orderWalk / timeToPosition
           this.stop();
@@ -2429,6 +2452,9 @@ export class TrackerReplayer {
     this.currentTick = 0;
     this.speed = song.initialSpeed;
     this.bpm = song.initialBPM;
+    this._transportSpeedSeen = useTransportStore.getState().speed;
+    this._transportBpmSeen = useTransportStore.getState().bpm;
+    this._editedStartSpeed = this._editedStartBpm = null;
     this.pBreakFlag = false;
     this.pBreakPos = 0;
     this.posJumpFlag = false;
@@ -2451,7 +2477,7 @@ export class TrackerReplayer {
     // resets the ToneEngine globals and this replayer's multipliers set above.
     if (!this.isDJDeck) {
       Tone.getTransport().bpm.value = song.initialBPM;
-      useTransportStore.getState().setBPM(song.initialBPM);
+      this.putTransportBPM(song.initialBPM);
       void import('./PatternScheduler').then(({ getPatternScheduler }) => {
         getPatternScheduler().clearPatternPitchShift();
       }).catch(() => { /* scheduler not loadable here */ });
@@ -3241,6 +3267,24 @@ export class TrackerReplayer {
     this._hasPlayedOnce = true;
   }
 
+  /**
+   * Stopped, the transport holds the start speed/BPM the next Play reads (usePatternPlayback): Fxx moved it
+   * while playing, so it goes back to the song's start, except a speed / BPM the user typed while playing,
+   * which is that start from now on.
+   */
+  private settleStartTempo(): void {
+    if (!this.song) return;
+    this.noteTransportEdits();
+    if (this._editedStartSpeed !== null) this.song.initialSpeed = this._editedStartSpeed;
+    if (this._editedStartBpm !== null) this.song.initialBPM = this._editedStartBpm;
+    this._editedStartSpeed = this._editedStartBpm = null;
+    const transport = useTransportStore.getState();
+    if (transport.speed !== this.song.initialSpeed) transport.setSpeed(this.song.initialSpeed);
+    if (transport.bpm !== this.song.initialBPM) transport.setBPM(this.song.initialBPM);
+    this._transportSpeedSeen = this.song.initialSpeed;
+    this._transportBpmSeen = this.song.initialBPM;
+  }
+
   stop(preservePosition = true, skipNativeStop = false): void {
     // Sync transport store to the last visually-displayed row before stopping.
     // The pattern editor reads currentRow from the store when stopped (line 1134
@@ -3264,12 +3308,7 @@ export class TrackerReplayer {
       // Set cursor directly (not moveCursorToRow which would trigger a seek).
       const cursorState = useCursorStore.getState();
       useCursorStore.setState({ cursor: { ...cursorState.cursor, rowIndex: stopRow } });
-      // Fxx moved the transport while playing; stopped, it holds the start speed/BPM the next Play reads (usePatternPlayback).
-      if (!this.isDJDeck && this.song) {
-        const transport = useTransportStore.getState();
-        if (transport.speed !== this.song.initialSpeed) transport.setSpeed(this.song.initialSpeed);
-        if (transport.bpm !== this.song.initialBPM) transport.setBPM(this.song.initialBPM);
-      }
+      if (!this.isDJDeck) this.settleStartTempo();
     }
 
     this.playing = false;

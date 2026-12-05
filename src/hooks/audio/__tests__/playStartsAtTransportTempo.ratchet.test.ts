@@ -24,7 +24,9 @@ describe('play start tempo', () => {
   it('TrackerReplayer.stop restores the start speed and BPM after Fxx moved them', () => {
     const src = read('src/engine/TrackerReplayer.ts');
     const stop = src.slice(src.indexOf('  stop(preservePosition = true'), src.indexOf('    this.playing = false;', src.indexOf('  stop(preservePosition = true')));
-    expect(stop).toContain('transport.setSpeed(this.song.initialSpeed)');
-    expect(stop).toContain('transport.setBPM(this.song.initialBPM)');
+    expect(stop).toContain('this.settleStartTempo()');
+    const settle = src.slice(src.indexOf('  private settleStartTempo(): void'), src.indexOf('  stop(preservePosition = true'));
+    expect(settle).toContain('transport.setSpeed(this.song.initialSpeed)');
+    expect(settle).toContain('transport.setBPM(this.song.initialBPM)');
   });
 });
