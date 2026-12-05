@@ -117,7 +117,12 @@ export const Knob: React.FC<KnobProps> = React.memo(({
    * subscription AND by mouse/touch drag. When a fast path (paramKey) is
    * active, React re-renders from value prop changes are memoed away, so the
    * drag handler must push the visual update directly via this ref. */
-  const updateDomRef = useRef<((norm01: number) => void) | null>(null);
+  const updateDomRef = useRef<((norm01: number, value?: number) => void) | null>(null);
+  // The readout and drag tooltip are written by the same imperative writer as
+  // the indicator: on the fast path the memo skips `value`, so a rendered
+  // readout would stay at the value the knob mounted with.
+  const valueTextRef = useRef<HTMLDivElement>(null);
+  const tooltipTextRef = useRef<HTMLDivElement>(null);
   const gradientId = useId();
   // Stable refs for values needed during drag (avoids stale closures).
   // Synced during render (not useEffect) to eliminate the timing gap between
@@ -200,6 +205,21 @@ export const Knob: React.FC<KnobProps> = React.memo(({
 
   // Use custom format function if provided, otherwise default
   const formatValueDisplay = customFormatValue || defaultFormatValue;
+  const formatRef = useRef(formatValueDisplay);
+  const unitRef = useRef(unit);
+  formatRef.current = formatValueDisplay;
+  unitRef.current = unit;
+  const shownText = `${formatValueDisplay(displayValue !== undefined ? displayValue : value)}${unit}`;
+
+  /** Every value the knob itself sets: shown at once (the memo may skip the
+   *  re-render the store write causes), then handed to the owner. */
+  const setValue = useCallback((v: number) => {
+    const lo = minRef.current;
+    const hi = maxRef.current;
+    const c = Math.max(lo, Math.min(hi, v));
+    updateDomRef.current?.(logarithmicRef.current ? logToLinear(c, lo, hi) : (c - lo) / (hi - lo), v);
+    onChangeRef.current(v);
+  }, []);
 
   // For bipolar mode
   const centerAngle = bipolar ? 0 : -135;
@@ -269,17 +289,17 @@ export const Knob: React.FC<KnobProps> = React.memo(({
   // Handle preset menu selection
   const handlePresetSelect = useCallback((preset: number) => {
     haptics.success();
-    onChange(preset);
+    setValue(preset);
     setShowPresetMenu(false);
-  }, [onChange]);
+  }, [setValue]);
 
   // Handle numeric input submission
   const handleNumericSubmit = useCallback((value: number) => {
     const clampedValue = Math.max(min, Math.min(max, value));
     haptics.success();
-    onChange(clampedValue);
+    setValue(clampedValue);
     setShowNumericInput(false);
-  }, [min, max, onChange]);
+  }, [min, max, setValue]);
 
   /**
    * One drag path for a mouse, a finger and a pen.
@@ -399,7 +419,7 @@ export const Knob: React.FC<KnobProps> = React.memo(({
     // must push the visual update through the same imperative DOM writer the
     // subscription uses — otherwise the knob rotates audibly (audio tracks
     // the store) but the SVG indicator sits still.
-    updateDomRef.current?.(newNorm);
+    updateDomRef.current?.(newNorm, newValue);
     if (!rafRef.current) {
       rafRef.current = requestAnimationFrame(() => {
         if (pendingValueRef.current !== null) {
@@ -438,30 +458,30 @@ export const Knob: React.FC<KnobProps> = React.memo(({
   const handleDoubleClick = useCallback(() => {
     if (disabled) return;
     if (defaultValue !== undefined) {
-      onChange(defaultValue);
+      setValue(defaultValue);
     } else if (bipolar) {
       // Reset to center for bipolar
-      onChange((max + min) / 2);
+      setValue((max + min) / 2);
     } else {
       // Reset to min for unipolar
-      onChange(min);
+      setValue(min);
     }
-  }, [defaultValue, bipolar, min, max, onChange, disabled]);
+  }, [defaultValue, bipolar, min, max, setValue, disabled]);
 
   // Handle right-click to reset
   const handleContextMenu = useCallback((e: React.MouseEvent) => {
     e.preventDefault(); // Prevent default context menu
     if (disabled) return;
     if (defaultValue !== undefined) {
-      onChange(defaultValue);
+      setValue(defaultValue);
     } else if (bipolar) {
       // Reset to center for bipolar
-      onChange((max + min) / 2);
+      setValue((max + min) / 2);
     } else {
       // Reset to min for unipolar
-      onChange(min);
+      setValue(min);
     }
-  }, [defaultValue, bipolar, min, max, onChange, disabled]);
+  }, [defaultValue, bipolar, min, max, setValue, disabled]);
 
   // Handle keyboard navigation for accessibility
   const handleKeyDown = useCallback((e: React.KeyboardEvent) => {
@@ -509,8 +529,8 @@ export const Knob: React.FC<KnobProps> = React.memo(({
       newValue = Math.round(newValue * 10) / 10;
     }
 
-    onChange(newValue);
-  }, [value, min, max, logarithmic, step, onChange]);
+    setValue(newValue);
+  }, [value, min, max, logarithmic, step, setValue]);
 
   // Cleanup any pending RAF and timers on unmount
   useEffect(() => {
@@ -533,9 +553,16 @@ export const Knob: React.FC<KnobProps> = React.memo(({
   // (MIDI/OSC) AND for mouse/touch drag when the memo is blocking value re-renders.
   // Writes x1/y1/x2/y2 on the indicator line and `d` on the arc directly.
   useEffect(() => {
-    const update = (norm01: number) => {
+    const update = (norm01: number, value?: number) => {
       const safe = Math.max(0, Math.min(1, isNaN(norm01) ? 0 : norm01));
       shownNormRef.current = safe;
+      const lo = minRef.current;
+      const hi = maxRef.current;
+      const v = value ?? (logarithmicRef.current ? linearToLog(safe, lo, hi) : lo + safe * (hi - lo));
+      const text = `${formatRef.current(v)}${unitRef.current}`;
+      if (valueTextRef.current) valueTextRef.current.textContent = text;
+      if (tooltipTextRef.current) tooltipTextRef.current.textContent = text;
+      knobRef.current?.setAttribute('aria-valuetext', text);
       const rot = safe * 270 - 135;
       const rad = ((rot - 90) * Math.PI) / 180;
       const cos = Math.cos(rad);
@@ -618,7 +645,7 @@ export const Knob: React.FC<KnobProps> = React.memo(({
         aria-valuemin={min}
         aria-valuemax={max}
         aria-valuenow={Math.round(value * 10) / 10}
-        aria-valuetext={`${formatValueDisplay(displayValue !== undefined ? displayValue : value)}${unit}`}
+        aria-valuetext={shownText}
         tabIndex={0}
       >
         <svg width={knobSize} height={knobSize} viewBox={`0 0 ${knobSize} ${knobSize}`}>
@@ -705,6 +732,7 @@ export const Knob: React.FC<KnobProps> = React.memo(({
       {/* Value display */}
       {!hideValue && (
         <div
+          ref={valueTextRef}
           className="knob-value"
           style={{
             fontSize,
@@ -712,7 +740,7 @@ export const Knob: React.FC<KnobProps> = React.memo(({
             textShadow: isActive ? `0 0 4px ${color}80` : 'none',
           }}
         >
-          {formatValueDisplay(displayValue !== undefined ? displayValue : value)}{unit}
+          {shownText}
         </div>
       )}
     </div>
@@ -720,13 +748,14 @@ export const Knob: React.FC<KnobProps> = React.memo(({
     {/* Floating tooltip during drag */}
     {isDragging && createPortal(
       <div
+        ref={tooltipTextRef}
         className="fixed pointer-events-none z-[99990] px-2 py-1 bg-black/90 border border-accent-primary rounded text-xs font-mono font-bold text-text-primary shadow-xl transform -translate-x-1/2 -translate-y-full"
         style={{
           left: (knobRef.current?.getBoundingClientRect().left || 0) + knobSize / 2,
           top: (knobRef.current?.getBoundingClientRect().top || 0) - 8,
         }}
       >
-        {formatValueDisplay(displayValue !== undefined ? displayValue : value)}{unit}
+        {shownText}
       </div>,
       knobRef.current?.ownerDocument.body ?? document.body
     )}
