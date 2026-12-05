@@ -12,19 +12,21 @@ import { currentSongGeneration } from '@/lib/song/songLifecycle';
 
 /** The current song as a ShareSong: its native file when the format has an exporter, else a .dbx. */
 export async function currentSong(): Promise<{ song: ShareSong; warnings: string[] }> {
+  const { dubSnapshot } = await import('@/lib/song/snapshotSong');
+  const dub = dubSnapshot();
   const { exportNativeFile, nativeExportAvailableForLiveSong } = await import('@lib/export/moduleExportService');
   if (await nativeExportAvailableForLiveSong()) {
     const res = await exportNativeFile();
     if (res) {
       return {
-        song: { name: res.filename, bytes: res.data, companions: (res.companions ?? []).map((c) => ({ name: c.name, bytes: c.data })) },
+        song: { name: res.filename, bytes: res.data, companions: (res.companions ?? []).map((c) => ({ name: c.name, bytes: c.data })), dub },
         warnings: res.warnings,
       };
     }
   }
   const { songDbxBytes } = await import('@lib/export/exporters');
   const dbx = songDbxBytes();
-  return { song: { name: dbx.filename, bytes: dbx.bytes, companions: [] }, warnings: [] };
+  return { song: { name: dbx.filename, bytes: dbx.bytes, companions: [], dub }, warnings: [] };
 }
 
 const OWNER_KEYS = 'devilbox.shareOwnerKeys';
@@ -131,6 +133,8 @@ export async function openShareHash(hash: string): Promise<boolean> {
       { origin: 'share' },
     );
     if (!result.ok) throw new Error(result.error);
+    // The sharer's dub bus and Auto Dub; a link without them leaves the listener's own.
+    if (song.dub) (await import('@/lib/song/applySong')).applyDubExtras(song.dub);
     openedFromShare = ref.id ? { id: ref.id, generation: currentSongGeneration() } : undefined;
     useSharePromptStore.getState().show(song.name);
     return true;

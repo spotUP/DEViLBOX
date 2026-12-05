@@ -129,8 +129,8 @@ export function snapshotSong(): SavedSongFields {
       channels: useMixerStore.getState().channels,
       sendBuses: useMixerStore.getState().sendBuses,
     },
-    // Dub bus tuning — character preset + coloring params
-    dubBus: useDrumPadStore.getState().dubBus,
+    // Dub bus tuning (character preset + coloring params) and Auto Dub state
+    ...dubSnapshot(),
     // Only save a journal that has something in it — an empty one is noise in
     // every project file that never ran the performer.
     performanceJournal: (() => {
@@ -141,17 +141,19 @@ export function snapshotSong(): SavedSongFields {
         return undefined;
       }
     })(),
-    // Auto Dub state
-    ...(() => {
-      const s = useDubStore.getState();
-      return {
-        autoDub: {
-          enabled: s.autoDubEnabled,
-          persona: s.autoDubPersona,
-          intensity: s.autoDubIntensity,
-          moveBlacklist: s.autoDubMoveBlacklist ?? [],
-        },
-      };
-    })(),
+  };
+}
+
+/** The dub bus settings and Auto Dub state as a project (and a share link) carries them. */
+export function dubSnapshot(): Required<Pick<SavedSongFields, 'dubBus' | 'autoDub'>> {
+  const s = useDubStore.getState();
+  return {
+    dubBus: useDrumPadStore.getState().dubBus,
+    autoDub: {
+      enabled: s.autoDubEnabled,
+      persona: s.autoDubPersona,
+      intensity: s.autoDubIntensity,
+      moveBlacklist: s.autoDubMoveBlacklist ?? [],
+    },
   };
 }

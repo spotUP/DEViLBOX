@@ -35,6 +35,18 @@ describe('share container', () => {
     good[0] = 99;
     expect(() => unpackShare(good)).toThrow(/version|supported|newer/i);
   });
+
+  it('carries the dub bus and Auto Dub settings', () => {
+    const dub = { dubBus: { enabled: true, echoIntensity: 0.6 }, autoDub: { enabled: true, persona: 'perry', intensity: 0.5, moveBlacklist: ['tapeStop'] } };
+    const back = unpackShare(packShare({ name: 'a.mod', bytes: noise(30), companions: [], dub }));
+    expect(back.dub).toEqual(dub);
+  });
+
+  it('opens an old link without dub state unchanged', () => {
+    const back = unpackShare(packShare({ name: 'a.mod', bytes: noise(30), companions: [] }));
+    expect(back.dub).toBeUndefined();
+    expect(Array.from(back.bytes)).toEqual(Array.from(noise(30)));
+  });
 });
 
 describe('share link', () => {

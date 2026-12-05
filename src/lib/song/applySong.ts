@@ -100,6 +100,21 @@ export interface ProjectExtras {
   performanceJournal?: unknown;
 }
 
+/** Restore the dub bus settings and Auto Dub state a project or a share link carries; absent fields leave the stores alone. */
+export function applyDubExtras(x: Pick<ProjectExtras, 'dubBus' | 'autoDub'>): void {
+  if (x.dubBus) {
+    const incoming = { ...useDrumPadStore.getState().dubBus, ...(x.dubBus as Partial<DubBusSettings>) };
+    useDrumPadStore.getState().setDubBus(repairStoredDubBusVoicing(incoming) as never);
+  }
+  if (x.autoDub) {
+    const dub = useDubStore.getState();
+    dub.setAutoDubPersona(x.autoDub.persona as never);
+    dub.setAutoDubIntensity(x.autoDub.intensity);
+    dub.setAutoDubMoveBlacklist(x.autoDub.moveBlacklist ?? []);
+    dub.setAutoDubEnabled(x.autoDub.enabled);
+  }
+}
+
 /** Restore a project's state beyond the song, after the song is in place. */
 async function applyProjectExtras(x: ProjectExtras): Promise<void> {
   if (x.linearPeriods != null) useEditorStore.getState().setLinearPeriods(x.linearPeriods);
@@ -114,17 +129,7 @@ async function applyProjectExtras(x: ProjectExtras): Promise<void> {
   // route to the speakers, so a closed one in a file is damage, not a mix:
   // repair the tail on the way in. Judged on the state the file WOULD produce,
   // not on the fields the file happens to carry.
-  if (x.dubBus) {
-    const incoming = { ...useDrumPadStore.getState().dubBus, ...(x.dubBus as Partial<DubBusSettings>) };
-    useDrumPadStore.getState().setDubBus(repairStoredDubBusVoicing(incoming) as never);
-  }
-  if (x.autoDub) {
-    const dub = useDubStore.getState();
-    dub.setAutoDubPersona(x.autoDub.persona as never);
-    dub.setAutoDubIntensity(x.autoDub.intensity);
-    dub.setAutoDubMoveBlacklist(x.autoDub.moveBlacklist ?? []);
-    dub.setAutoDubEnabled(x.autoDub.enabled);
-  }
+  applyDubExtras(x);
   // The performer's notes - commentary only, never a replay source.
   try {
     const [{ loadPerformanceJournal }, { parseJournal }] = await Promise.all([
