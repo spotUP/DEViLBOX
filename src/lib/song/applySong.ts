@@ -41,7 +41,7 @@ import { typingOctaveFor } from '@/lib/amiga/periodNotes';
 import { liveSongFormat } from './liveSong';
 import { orderSubsongStarts } from '@/lib/tracker/orderWalk';
 import type { TrackerFormat } from '@/engine/TrackerReplayer';
-import { baselineOf, extraBaselineOf, setGridBaseline, type GridBaseline } from './gridBaseline';
+import { baselineOf, cellIsEdited, extraBaselineOf, setGridBaseline, type GridBaseline } from './gridBaseline';
 
 type FormatState = ReturnType<typeof useFormatStore.getState>;
 
@@ -237,6 +237,7 @@ export async function applySong(song: SongToApply, source: SongSource): Promise<
   // first module build) at open, not inside the first play() where they
   // delayed row 1 by ~500 ms and stuttered its first notes.
   if (routesThroughLibopenmpt(song.engine)) void warmLibopenmptPlayback(song.engine);
+  await adoptStoredLibopenmptModule(song, source);
   // Furnace previews an instrument on the song's chip with the song's flags and mix: keyboard notes
   // (setSongChannel) need that chip from open on, not only after the first Play.
   const furnaceNative = song.engine.furnaceNative;
@@ -266,6 +267,32 @@ export async function applySong(song: SongToApply, source: SongSource): Promise<
 }
 
 const ORDER_SUBSONG_FORMATS: ReadonlySet<string> = new Set<TrackerFormat>(['MOD', 'XM', 'IT', 'S3M']);
+
+/**
+ * Only the importers (parseWithOpenMPT, adoptOpenMPTModule after the native MOD/XM parsers) activated the OpenMPT edit
+ * bridge. A song that reached the store any other way (session restore, project, revision, tab, sync) kept
+ * libopenmptFileData with the bridge off: TrackerReplayer.loadSong reset it, cell edits never reached the module and
+ * every play loaded the original bytes (2026-12-05, notes deleted from a MOD kept playing). Adopt the stored bytes here,
+ * where every load path enters, and write the patterns the save holds edits in (all of them without a baseline).
+ */
+async function adoptStoredLibopenmptModule(song: SongToApply, source: SongSource): Promise<void> {
+  const data = song.engine.libopenmptFileData;
+  if (!data || source === 'import') return;
+  const { adoptOpenMPTModule } = await import('@/lib/import/wasm/OpenMPTConverter');
+  const patterns = useTrackerStore.getState().patterns;
+  if (!(await adoptOpenMPTModule({ format: liveSongFormat(), libopenmptFileData: data, patterns }))) return;
+  const bridge = await import('@engine/libopenmpt/OpenMPTEditBridge');
+  const baseline = song.gridBaseline ?? null;
+  const extra = song.gridBaselineExtra ?? null;
+  await Promise.all(patterns.map((p, pi) => {
+    let flat = 0;
+    const edited = !baseline?.[pi] || p.channels.some((ch) => ch.rows.some((cell) => {
+      const i = flat++;
+      return cellIsEdited(cell, baseline[pi][i], extra?.[pi]?.[i], !!extra);
+    }));
+    return edited ? bridge.syncFullPattern(pi, p.channels) : undefined;
+  }));
+}
 
 /** The subsongs of an order-list song: the start positions OpenMPT lists, or null for one. */
 function orderSubsongsOf(patterns: Pattern[], order: number[], speed: number, bpm: number): { starts: number[]; current: number } | null {

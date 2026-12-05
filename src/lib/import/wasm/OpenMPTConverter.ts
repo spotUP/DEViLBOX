@@ -287,17 +287,18 @@ export async function readOpenMPTSampleConfig(sampleIdx: number): Promise<Sample
  * the edit bridge stayed off and no cell edit reached playback. Load it and
  * activate the bridge, as parseWithOpenMPT does for the formats it converts.
  */
-export async function adoptOpenMPTModule(song: TrackerSong): Promise<void> {
-  const format = song.format === 'MOD' ? 'mod' : song.format === 'XM' ? 'xm' : null;
+export async function adoptOpenMPTModule(song: Pick<TrackerSong, 'format' | 'libopenmptFileData' | 'patterns'>): Promise<boolean> {
+  const format = ({ MOD: 'mod', XM: 'xm', S3M: 's3m', IT: 'it', MPTM: 'it' } as const)[song.format as string] ?? null;
   const bridge = await import('@engine/libopenmpt/OpenMPTEditBridge');
-  if (!format || !song.libopenmptFileData || bridge.ownsSongData(song.libopenmptFileData)) return;
+  if (!format || !song.libopenmptFileData || bridge.ownsSongData(song.libopenmptFileData)) return false;
   try {
-    if (!(await osl.loadModule(song.libopenmptFileData.slice(0)))) return;
+    if (!(await osl.loadModule(song.libopenmptFileData.slice(0)))) return false;
   } catch (err) {
     console.warn('[OpenMPT WASM] Soundlib unavailable, pattern edits stay out of playback:', err);
-    return;
+    return false;
   }
   bridge.markLoaded(format, song.libopenmptFileData, song.patterns.map(p => p.id));
+  return bridge.isActive();
 }
 
 /**
