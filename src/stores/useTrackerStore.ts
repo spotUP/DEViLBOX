@@ -2185,7 +2185,7 @@ export const useTrackerStore = create<TrackerStore>()(
       for (const inst of instruments) {
         if (inst && typeof inst.id === 'number') lookup.set(inst.id, inst);
       }
-      const renames = computeAutoNames(patterns, lookup);
+      const renames = computeAutoNames(patterns, lookup, get().patternOrder);
       if (renames.length === 0) return 0;
       // Apply renames via set(). Applying names directly across every
       // pattern matches updateChannelName's global-rename semantics.

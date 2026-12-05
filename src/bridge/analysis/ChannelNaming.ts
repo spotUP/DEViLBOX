@@ -553,6 +553,7 @@ export function classifySongRoles(
 export function autoNameChannels(
   patterns: Pattern[],
   instruments: Map<number, InstrumentConfig>,
+  order?: number[],
 ): ChannelRename[] {
   if (patterns.length === 0) return [];
   // Use the first pattern as the channel schema (channel count/name identity
@@ -562,7 +563,9 @@ export function autoNameChannels(
 
   // Share the richest-per-channel classification with classifySongChannels so
   // auto-naming and role-targeted auto-dub agree on every channel's role.
-  const analyses = classifySongChannels(patterns, instruments);
+  // Same play order as the role table: a channel heard only in a pattern late
+  // in the order (or never at index position) must not read as empty.
+  const analyses = classifySongChannels(patterns, instruments, order);
 
   // First pass: build proposals (only for channels with generic current names).
   const proposals: Array<{ index: number; oldName: string; proposed: string | null }> = [];

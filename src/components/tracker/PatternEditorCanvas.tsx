@@ -79,6 +79,7 @@ import { toColumnSpec, formatChannelsToSnapshot, pasteFormatRows } from '@/compo
 import { transposeFormatNote } from './formatTranspose';
 import { TrackerCanvas2DRenderer } from '@engine/renderer/TrackerCanvas2DRenderer';
 import { TrackerVisualBackground } from './TrackerVisualBackground';
+import { DUB_ROLE_OPTIONS, autoRoleLabel } from '@components/dub/channelRoleLabels';
 
 const CHAR_WIDTH = 10;
 const LINE_NUMBER_WIDTH = 40;
@@ -3352,21 +3353,18 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                         >
                           {/* Pattern channel: full controls */}
                           {channel && !isCollapsed && (() => {
-                            const ROLE_CYCLE = [null, 'percussion', 'bass', 'lead', 'skank', 'pad', 'empty'] as const;
-                            const ROLE_LABEL: Record<string, string> = {
-                              percussion: 'DRUMS', bass: 'BASS', lead: 'LEAD',
-                              skank: 'SKANK', pad: 'PAD', empty: 'EXCL',
-                            };
+                            const ROLE_CYCLE = [null, ...DUB_ROLE_OPTIONS.map(o => o.value)];
+                            const roleLabel = (role: string) => DUB_ROLE_OPTIONS.find(o => o.value === role)?.label ?? role;
                             const userRole = mixerChannels[idx]?.dubRole ?? null;
                             const autoRole = autoRoles[idx] ?? null;
-                            const displayLabel = userRole ? (ROLE_LABEL[userRole] ?? userRole.toUpperCase()) : (autoRole ? (ROLE_LABEL[autoRole] ?? autoRole.slice(0,4).toUpperCase()) : null);
+                            const displayLabel = (userRole ? roleLabel(userRole) : autoRole ? autoRoleLabel(autoRole) : null)?.toUpperCase() ?? null;
                             const chipClass = userRole === 'empty'
                               ? 'text-accent-error border-accent-error/40'
                               : userRole
                                 ? 'text-accent-highlight border-accent-highlight/40'
                                 : 'text-text-muted border-dark-borderLight';
                             const cycleRole = () => {
-                              const cur = ROLE_CYCLE.indexOf(userRole as typeof ROLE_CYCLE[number]);
+                              const cur = ROLE_CYCLE.indexOf(userRole);
                               const next = ROLE_CYCLE[(cur + 1) % ROLE_CYCLE.length];
                               setChannelDubRole(idx, next ?? null);
                             };
@@ -3393,7 +3391,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                                 <button
                                   onClick={cycleRole}
                                   className={`flex-shrink-0 font-mono text-[8px] leading-none px-0.5 py-0.5 rounded border transition-colors ${chipClass}`}
-                                  title={userRole ? `Role: ${ROLE_LABEL[userRole] ?? userRole} (locked) — click to cycle. AutoDub targets this channel as ${ROLE_LABEL[userRole] ?? userRole}.` : `Role: auto (${autoRole ?? '—'}) — click to lock`}
+                                  title={userRole ? `Role: ${roleLabel(userRole)} (locked) — click to cycle. AutoDub targets this channel as ${roleLabel(userRole)}.` : `Role: auto (${autoRole ?? '—'}) — click to lock`}
                                 >
                                   {displayLabel ?? '—'}
                                 </button>
