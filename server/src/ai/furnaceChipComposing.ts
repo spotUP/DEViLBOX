@@ -96,7 +96,8 @@ function chipSection(c: FurnaceComposingChip): string {
   return `${head}\nNOT WIRED: platform ${c.platform} has no FURNACE_EFFECT_TABLE entry and no STAND_INS chip with one, so FurnaceEffectRouter.routePlatformEffect returns [] (src/engine/furnace-dispatch/FurnaceEffectRouter.ts:205). These Furnace codes of the chip are dropped in a tracker-made song; only the standard effects above reach it:\n${codes.map((n) => `- effTyp ${n} (${hex(n)}xx): ${effectText(textId, n)}`).join('\n') || '- (none)'}`;
 }
 
-function notWired(chips: readonly FurnaceComposingChip[]): string {
+/** One line per Furnace global effect: which chips' tables carry it, or dropped. Also used by neo-geo-composing. */
+export function notWired(chips: readonly FurnaceComposingChip[]): string {
   return FURNACE_GLOBAL_CANDIDATES.map((g) => {
     const on = chips.filter((c) => wiredChipCodes(c.platform).includes(g.effTyp)).map((c) => c.synthType);
     return on.length ? `- ${g.code} (${g.name}): only reaches ${on.join(', ')} through the chip table.` : `- ${g.code} (${g.name}, effTyp ${g.effTyp}): dropped.`;

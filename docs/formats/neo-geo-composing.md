@@ -48,6 +48,29 @@ The YM2610 has no filter, no echo and no reverb. Its voices: 4 FM channels (4 op
 
 Fxx, Bxx, Dxx and E6x steer the song and are never sent to the chip. The flag columns are ignored by the chip.
 
+Furnace global effects with no cell path in a tracker-made song (FurnaceEffectRouter standard switch and the YM2610 chip table lack them):
+- 09xx (Groove / speed 1, effTyp 9): dropped.
+- E3xx (Vibrato shape, effTyp 227): dropped.
+- E4xx (Vibrato range, effTyp 228): dropped.
+- E8xy (Delayed legato up, effTyp 232): dropped.
+- E9xy (Delayed legato down, effTyp 233): dropped.
+- EAxx (Legato, effTyp 234): dropped.
+- EBxx (Sample bank, effTyp 235): dropped.
+- ECxx (Note cut, effTyp 236): dropped.
+- EDxx (Note delay, effTyp 237): dropped.
+- EExx (External command, effTyp 238): dropped.
+- EFxx (Global pitch, effTyp 239): dropped.
+- F0xx (Set BPM, effTyp 240): dropped.
+- F1xx (Single tick pitch up, effTyp 241): dropped.
+- F2xx (Single tick pitch down, effTyp 242): dropped.
+- F3xx (Fine volume slide up, effTyp 243): dropped.
+- F4xx (Fine volume slide down, effTyp 244): dropped.
+- F8xx (Single tick volume up, effTyp 248): dropped.
+- F9xx (Single tick volume down, effTyp 249): dropped.
+- FAxx (Fast volume slide, effTyp 250): dropped.
+- FCxx (Note release, effTyp 252): dropped.
+- FFxx (Stop song, effTyp 255): dropped.
+
 ## What to do instead
 
 - Change tone with update_synth_config (algorithm, feedback, operator tl) before playback.

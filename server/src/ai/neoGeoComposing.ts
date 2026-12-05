@@ -4,6 +4,9 @@
 // (kept equal to NEO_GEO_COMPOSING_DOC by src/engine/furnace-dispatch/__tests__/neoGeoComposing.test.ts).
 // Measured by reading the live path, see thoughts/spot/2026-11-11_neo-geo-effect-commands.md.
 
+import { FurnaceDispatchPlatform } from '../../../src/engine/furnace-dispatch/platforms';
+import { notWired } from './furnaceChipComposing';
+
 /** Cell effects that change what the chip plays (the Furnace effect router handles every code except the song-steering ones below). effTyp is the cell's numeric effect type. */
 export const NEO_GEO_CHIP_EFFECTS = [
   { effTyp: 0x0c, code: 'Cxx', param: '00 to 40 (hex, 0 to 64)', does: 'Set the volume. On a row with a note it sets that note volume; on a row without a note it sets the volume of the channel at once. 40 is full volume.', kinds: 'FM, SSG, ADPCM-A, ADPCM-B' },
@@ -74,6 +77,9 @@ ${NEO_GEO_SONG_EFFECTS.map((e) => `- ${e.code}: ${e.does}`).join('\n')}
 ## Effects that do NOT reach the chip
 
 Fxx, Bxx, Dxx and E6x steer the song and are never sent to the chip. The flag columns are ignored by the chip.
+
+Furnace global effects with no cell path in a tracker-made song (FurnaceEffectRouter standard switch and the YM2610 chip table lack them):
+${notWired([{ name: 'YM2610', synthType: 'FurnaceOPNB', platform: FurnaceDispatchPlatform.YM2610 }])}
 
 ## What to do instead
 
