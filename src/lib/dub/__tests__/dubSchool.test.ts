@@ -8,6 +8,8 @@ import {
   dubSchoolBpm,
   nextDubSchoolStep,
   phraseSeconds,
+  phrasePassTake,
+  DUB_SCHOOL_WATCH_MAX_BARS,
   scoreDubSchoolTake,
   takeSince,
 } from '../dubSchool';
@@ -152,5 +154,33 @@ describe('phrase loop', () => {
     expect(src).toMatch(/setDeckAudioLoop\(/);
     expect(src).toMatch(/replayer\.setLineLoop\(/);
     expect(src).toMatch(/clearPhraseLoop\(\);\s*\n\s*restoreAutoDub/);
+  });
+});
+
+describe('watch waits for a pass with moves', () => {
+  // 120 BPM: 8 s per 4-bar pass; Watch began at 10 s. Live: one-pass Watch on
+  // "world class dub.mod" logged only REST/no-choice ticks and ended empty.
+  it('cuts one phrase pass out of the journal, so a later pass can be the reference', () => {
+    const entries = [
+      entry('a', 'springSlam', 17.9, 'ai'),
+      entry('b', 'sonarPing', 18, 'ai'),
+      entry('c', 'delayTimeThrow', 25.99, 'ai'),
+      entry('d', 'springSlam', 26, 'ai'),
+    ];
+    expect(phrasePassTake(entries, 10, 4, 120).entries.map(e => e.invocationId)).toEqual(['a']);
+    const second = phrasePassTake(entries, 18, 4, 120);
+    expect(second.startSec).toBe(18);
+    expect(second.entries.map(e => e.invocationId)).toEqual(['b', 'c']);
+    expect(phrasePassTake([], 10, 4, 120).entries).toEqual([]);
+  });
+
+  it('gives every lesson at least four passes and the panel keeps watching past an empty one', async () => {
+    for (const lesson of DUB_SCHOOL_LESSONS) {
+      expect(Math.floor(DUB_SCHOOL_WATCH_MAX_BARS / lesson.bars)).toBeGreaterThanOrEqual(4);
+    }
+    const { readFileSync } = await import('node:fs');
+    const src = readFileSync('src/components/dub/DubSchoolPanel.tsx', 'utf8');
+    expect(src).toMatch(/take\.entries\.length === 0 && pass \+ 1 < maxPasses\) \{ checkPass\(pass \+ 1\)/);
+    expect(src).toMatch(/!transport\.isPlaying\) await transport\.play\(\)/);
   });
 });

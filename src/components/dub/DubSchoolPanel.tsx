@@ -33,6 +33,8 @@ import {
   dubSchoolBpm,
   nextBarStartSec,
   nextPhraseStartSec,
+  phrasePassTake,
+  DUB_SCHOOL_WATCH_MAX_BARS,
   DUB_SCHOOL_ROWS_PER_BAR,
   schoolCueMoveId,
   takeSince,
@@ -157,7 +159,10 @@ export const DubSchoolPanel: React.FC<DubSchoolPanelProps> = ({ onClose }) => {
     restoreAutoDub(restore);
   }, []);
 
-  const startWatch = () => {
+  const startWatch = async () => {
+    // Watch dubs the song as it plays, so it starts the song rather than waiting on it.
+    const transport = useTransportStore.getState();
+    if (useUIStore.getState().activeView !== 'dj' && !transport.isPlaying) await transport.play();
     const before = knownIds();
     // Snap to the next bar line so the take and its bar.beat labels line up with the song.
     const startSec = takeStartSec();
@@ -180,12 +185,21 @@ export const DubSchoolPanel: React.FC<DubSchoolPanelProps> = ({ onClose }) => {
       setAutoDubPower(true);
       startCue(startSec, () => takeSince(getPerformanceJournalRecorder().snapshot(), before, 'ai'), true);
     }, Math.max(0, (startSec - getSongTimeSec()) * 1000));
-    timer.current = setTimeout(() => {
-      stopCue();
-      endWatch();
-      setReference({ startSec, entries: takeSince(getPerformanceJournalRecorder().snapshot(), before, 'ai') });
-      go('watchDone');
-    }, (startSec - getSongTimeSec() + phraseSeconds(lesson.bars, bpm())) * 1000);
+    // The reference is the first phrase pass the persona moved in; the loop repeats the
+    // passage, so later passes answer the same bars. Empty passes keep it playing.
+    const maxPasses = Math.max(1, Math.floor(DUB_SCHOOL_WATCH_MAX_BARS / lesson.bars));
+    const checkPass = (pass: number) => {
+      const passStart = startSec + pass * phraseSeconds(lesson.bars, bpm());
+      timer.current = setTimeout(() => {
+        const take = phrasePassTake(takeSince(getPerformanceJournalRecorder().snapshot(), before, 'ai'), passStart, lesson.bars, bpm());
+        if (take.entries.length === 0 && pass + 1 < maxPasses) { checkPass(pass + 1); return; }
+        stopCue();
+        endWatch();
+        setReference(take);
+        go('watchDone');
+      }, (passStart + phraseSeconds(lesson.bars, bpm()) - getSongTimeSec()) * 1000);
+    };
+    checkPass(0);
   };
 
   const startTry = () => {
@@ -230,7 +244,7 @@ export const DubSchoolPanel: React.FC<DubSchoolPanelProps> = ({ onClose }) => {
       <div className="text-[10px] font-mono text-text-muted">Listen for: {lesson.listenFor}</div>
 
       <div className="flex gap-1 flex-wrap">
-        <Button variant="primary" size="sm" onClick={startWatch} disabled={busy}>
+        <Button variant="primary" size="sm" onClick={() => void startWatch()} disabled={busy}>
           {step === 'watch' ? 'Watching...' : 'Watch'}
         </Button>
         <Button size="sm" onClick={startTry} disabled={busy || step !== 'try' || !reference}>
@@ -239,7 +253,7 @@ export const DubSchoolPanel: React.FC<DubSchoolPanelProps> = ({ onClose }) => {
         <Button size="sm" onClick={retry} disabled={busy || step !== 'compare'}>Retry</Button>
       </div>
       <div className="text-[10px] font-mono text-text-muted">
-        {step === 'idle' && `Play the song, then press Watch: ${persona.label} dubs the next ${lesson.bars} bars.`}
+        {step === 'idle' && `Press Watch: ${persona.label} dubs the song until a ${lesson.bars}-bar pass has moves (up to ${DUB_SCHOOL_WATCH_MAX_BARS} bars).`}
         {step === 'watch' && `${persona.label} is dubbing ${lesson.bars} bars. Watch the deck.`}
         {step === 'try' && !userTakeRunning && `Press Try and perform the same moves for ${lesson.bars} bars.`}
         {step === 'try' && userTakeRunning && 'Your take is recording. Play the moves on the deck.'}
@@ -263,7 +277,7 @@ export const DubSchoolPanel: React.FC<DubSchoolPanelProps> = ({ onClose }) => {
       {reference && step !== 'compare' && (
         reference.entries.length === 0 ? (
           <div className="text-[10px] font-mono text-accent-warning">
-            {persona.label} made no moves. Play the song, then press Watch again.
+            {persona.label} made no moves in {DUB_SCHOOL_WATCH_MAX_BARS} bars. Press Watch again.
           </div>
         ) : (
           <div className="flex flex-col gap-0.5">

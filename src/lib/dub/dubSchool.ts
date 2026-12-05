@@ -159,6 +159,24 @@ export function nextPhraseStartSec(nowSec: number, loopStartSec: number, bars: n
 }
 
 /**
+ * Most bars a Watch keeps the persona playing while it waits for a phrase pass with moves.
+ * The persona's gates (intention, rule timing, fire roll, spacing) leave many single
+ * passes empty once a lesson narrows it to a few moves, so one pass is not a demonstration.
+ */
+export const DUB_SCHOOL_WATCH_MAX_BARS = 16;
+
+/** The moves of one phrase pass: entries with song time in [startSec, startSec + phrase). */
+export function phrasePassTake(
+  entries: readonly JournalEntry[],
+  startSec: number,
+  bars: number,
+  bpm: number,
+): DubSchoolTake {
+  const endSec = startSec + phraseSeconds(bars, bpm);
+  return { startSec, entries: entries.filter(e => e.timeSec >= startSec && e.timeSec < endSec) };
+}
+
+/**
  * Tracker rows in one phrase bar, for the replayer line loop.
  * shortcut: assumes 4 rows per beat (the tracker BPM convention dubSchoolBpm uses); a song
  * with another rows-per-beat loops a phrase of the wrong length.

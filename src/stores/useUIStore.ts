@@ -9,6 +9,7 @@ import type { PanelType } from '@typedefs/project';
 import type { MainView } from './uiViews';
 import { useSettingsStore } from './useSettingsStore';
 import { clampZoomPercent, ZOOM_DEFAULT_PERCENT } from '@/lib/tracker/patternZoom';
+import { markInstrumentEditorOpenStart } from '@/lib/perf/instrumentEditorOpenMarks';
 
 /** DJ view debug frame: exact CSS size of the DJ root, optionally CSS-zoomed so a large frame fits the window. */
 export interface DjLayoutFrame {
@@ -59,7 +60,10 @@ export type DialogCommand =
   | 'collab'
   | 'randomize'
   | 'acid-pattern'
-  | 'pattern-length';
+  | 'pattern-length'
+  | 'chord-progression';
+
+export type DubDeckDensity = 'normal' | 'compact';
 
 /** Snapshot of panel visibility for layout presets */
 export interface LayoutPreset {
@@ -139,6 +143,16 @@ interface UIStore {
    * in devilbox should match my hw controller layoutwize".
    */
   dubDeckShape: string;
+
+  /**
+   * Dub deck folded to a thin handle, the way showInstrumentPanel folds the
+   * instrument list. Persisted with the other panel flags. Separate from
+   * useDubStore.stripCollapsed, which is header-only vs open body and drives
+   * editor fullscreen.
+   */
+  dubDeckHidden: boolean;
+  /** Dub deck density: 'normal' = full layout, 'compact' = denser, secondary header items folded. Persisted. */
+  dubDeckDensity: DubDeckDensity;
 
   /**
    * Measured height of the open dub deck strip in px, 0 when it is hidden or
@@ -235,6 +249,8 @@ interface UIStore {
   setGridChannelIndex: (index: number) => void;
   setDubDeckShape: (shape: string) => void;
   setDubDeckHeight: (height: number) => void;
+  setDubDeckHidden: (hidden: boolean) => void;
+  setDubDeckDensity: (density: DubDeckDensity) => void;
   setShowInstrumentPanel: (show: boolean) => void;
   toggleInstrumentPanel: () => void;
 
@@ -355,6 +371,8 @@ export const useUIStore = create<UIStore>()(
 
       // Dub Deck shape — follow the hardware unless the user says otherwise.
       dubDeckShape: 'automatic',
+      dubDeckHidden: false,
+      dubDeckDensity: 'normal',
       dubDeckHeight: 0,
 
       // Layout presets
@@ -443,6 +461,7 @@ export const useUIStore = create<UIStore>()(
 
       openModal: (modalId, data) =>
         set((state) => {
+          if (modalId === 'instruments' && state.modalOpen !== 'instruments') markInstrumentEditorOpenStart();
           // shortcut: one level deep; a third stacked modal returns to the second only.
           if (state.modalOpen && state.modalOpen !== modalId) {
             state.modalReturn = { id: state.modalOpen, data: state.modalData };
@@ -740,6 +759,10 @@ export const useUIStore = create<UIStore>()(
         set((state) => { state.dubDeckShape = shape; }),
       setDubDeckHeight: (height) =>
         set((state) => { state.dubDeckHeight = height; }),
+      setDubDeckHidden: (hidden) =>
+        set((state) => { state.dubDeckHidden = hidden; }),
+      setDubDeckDensity: (density) =>
+        set((state) => { state.dubDeckDensity = density; }),
       setShowInstrumentPanel: (show) =>
         set((state) => { state.showInstrumentPanel = show; }),
       toggleInstrumentPanel: () =>
@@ -937,6 +960,8 @@ export const useUIStore = create<UIStore>()(
         gridChannelIndex: state.gridChannelIndex,
         showInstrumentPanel: state.showInstrumentPanel,
         dubDeckShape: state.dubDeckShape,
+        dubDeckHidden: state.dubDeckHidden,
+        dubDeckDensity: state.dubDeckDensity,
         layoutPresets: state.layoutPresets,
         activeLayoutPreset: state.activeLayoutPreset,
         uiVersion: state.uiVersion,

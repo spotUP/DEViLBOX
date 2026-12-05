@@ -61,11 +61,14 @@ function gatherSettings(): SettingsBundle {
   };
 }
 
-function applySettings(bundle: SettingsBundle): void {
+export function applySettings(bundle: SettingsBundle): void {
   if (bundle.settings) writeLS('devilbox-settings', bundle.settings);
   if (bundle.keyboard) writeLS('keyboard-preferences', bundle.keyboard);
   if (bundle.theme) writeLS('devilbox-theme', bundle.theme);
-  if (bundle.ui) writeLS('devilbox-ui-settings', bundle.ui);
+  // UI layout is never pushed on change (cloudSyncSubscribers), so the server copy
+  // is older than any local one. It only seeds a device that has none; writing it
+  // over local state undid panel choices made since (dub deck Collapse lost on reload).
+  if (bundle.ui && localStorage.getItem('devilbox-ui-settings') === null) writeLS('devilbox-ui-settings', bundle.ui);
 }
 
 // ── MIDI config bundle ───────────────────────────────────────────────────────
