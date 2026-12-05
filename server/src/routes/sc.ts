@@ -449,10 +449,40 @@ router.get('/presets/:name', (req: Request, res: Response) => {
   }
 });
 
+// Largest compiled preset (src/constants/scPresets*.ts, 382 sources) is 187,424 bytes (metalPlate, sclang 3.14.1); the cap leaves headroom.
+export const MAX_SYNTHDEF_BYTES = 512 * 1024;
+// One SynthDef per source (sclang writes one def per file); a few spare for hand-written multi-def files.
+const MAX_SYNTHDEF_COUNT = 16;
+
+/**
+ * Header check of a compiled SynthDef file ("SCgf", int32 BE version 1|2,
+ * int16 BE def count, then the first def name as a pascal string at byte 10).
+ * Returns the first def's name, or null when the bytes are not a SynthDef.
+ */
+export function synthDefFileName(buf: Buffer): string | null {
+  if (buf.length < 12 || buf.length > MAX_SYNTHDEF_BYTES) return null;
+  if (buf.toString('latin1', 0, 4) !== 'SCgf') return null;
+  const version = buf.readInt32BE(4);
+  if (version !== 1 && version !== 2) return null;
+  const count = buf.readInt16BE(8);
+  if (count < 1 || count > MAX_SYNTHDEF_COUNT) return null;
+  const nameLen = buf[10];
+  if (nameLen === 0 || 11 + nameLen > buf.length) return null;
+  return buf.toString('latin1', 11, 11 + nameLen);
+}
+
 router.post('/presets/cache', (req: Request, res: Response) => {
   const { name, result } = req.body as { name: string; result: CompileSuccess };
-  if (!name || !result?.success) {
+  if (!name || !result?.success || typeof result.binary !== 'string') {
     res.status(400).json({ success: false, error: 'name and valid result required' });
+    return;
+  }
+  // Base64 of the cap is 4/3 bigger; refuse before decoding a huge string.
+  const binary = result.binary.length <= Math.ceil(MAX_SYNTHDEF_BYTES / 3) * 4
+    ? Buffer.from(result.binary, 'base64') : null;
+  if (!binary || binary.toString('base64') !== result.binary
+      || synthDefFileName(binary) !== result.synthDefName) {
+    res.status(400).json({ success: false, error: 'result.binary is not a compiled SynthDef' });
     return;
   }
   presetCache.set(name, result);
