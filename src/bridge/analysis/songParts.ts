@@ -198,7 +198,13 @@ export function buildSongParts(analysis: SongAnalysis): SongParts {
   const echoes = echoChannels(analysis);
   const channelOf = new Map<string, number>();
   for (const o of analysis.onsets) if (!channelOf.has(o.part)) channelOf.set(o.part, o.channel);
+  // An E6x loop replays its rows as further walked positions of the same order
+  // index; the parts are keyed by order index, so each cell counts once.
+  const seen = new Set<string>();
   for (const o of analysis.onsets) {
+    const cellKey = `${o.orderIndex}:${o.row}:${o.channel}`;
+    if (seen.has(cellKey)) continue;
+    seen.add(cellKey);
     const source = echoes.get(o.part);
     // An echo is the same part as its source: it takes the source's kind.
     const verdict = analysis.parts.get(source ?? o.part);

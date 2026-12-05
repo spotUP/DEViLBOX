@@ -39,6 +39,8 @@ import { samplePlaybackRate } from '@/engine/samplePlaybackRate';
 import { DRUM_SYNTHS } from '@/midi/performance/lightGuide';
 import { rowsPerBeat } from '@/lib/dub/musicalClock';
 import { effectsOf } from '@/lib/tracker/timeToPosition';
+import { timeOrderPositions } from '@/lib/tracker/orderWalk';
+import type { TrackerFormat } from '@/engine/TrackerReplayer';
 
 // ─── Vocabulary ─────────────────────────────────────────────────────────────
 
@@ -147,7 +149,7 @@ export interface SongAnalysis {
 
 /** One note of the song, as the one pattern walk found it. */
 export interface Onset {
-  /** Index into the walked order (unplayable entries removed); `ChannelSection` counts in these. */
+  /** Index into the walked positions (play order; each E6x loop pass is its own position); `ChannelSection` counts in these. */
   position: number;
   /** Index into the song order as given (unplayable entries keep their slot). */
   orderIndex: number;
@@ -177,39 +179,13 @@ interface Walk {
 /** The rows of one walked position that play: [start, end). */
 interface RowSpan { start: number; end: number }
 
-/**
- * The rows each walked position really plays. A pattern break (Dxx) or position
- * jump (Bxx) ends the pattern on its row, and Dxx names the row the next one
- * starts on (BCD in MOD, hex in XM/IT), so a 64-row pattern that breaks on
- * row 31 is a 32-row pattern here - no notes and no beat-grid time after it.
- * shortcut: a Bxx target is not followed (the order is walked front to back) and
- * E6x loops are not replayed; upgrade when a song's parts land on the wrong
- * position because of a forward jump.
- */
-function playedRowsOf(patterns: Pattern[], walked: { pattern: number }[]): RowSpan[] {
-  const format = patterns[0]?.importMetadata?.sourceFormat;
-  const hexBreak = format === 'XM' || format === 'IT';
-  let start = 0;
-  return walked.map(({ pattern }) => {
-    const channels = patterns[pattern].channels ?? [];
-    const rowCount = Math.max(0, ...channels.map((c) => c.rows?.length ?? 0));
-    const span = { start: start < rowCount ? start : 0, end: rowCount };
-    start = 0;
-    for (let row = span.start; row < rowCount; row++) {
-      let ends = false;
-      for (const c of channels) {
-        const cell = c.rows?.[row];
-        if (!cell) continue;
-        for (const [typ, param] of effectsOf(cell)) {
-          if (typ !== 11 && typ !== 13) continue;
-          ends = true;
-          if (typ === 13) start = hexBreak ? (param ?? 0) : ((param ?? 0) >> 4) * 10 + ((param ?? 0) & 0x0f);
-        }
-      }
-      if (ends) { span.end = row + 1; break; }
-    }
-    return span;
-  });
+/** The song's start speed and tempo: `songTiming` on pattern 0 (stamped by applySong for every format), MOD/XM import metadata otherwise. */
+function startTiming(patterns: Pattern[]): { speed: number; bpm: number } {
+  const first = patterns[0];
+  return {
+    speed: first?.songTiming?.speed || first?.importMetadata?.modData?.initialSpeed || 6,
+    bpm: first?.songTiming?.bpm || first?.importMetadata?.modData?.initialBPM || 125,
+  };
 }
 
 /**
@@ -222,14 +198,11 @@ function playedRowsOf(patterns: Pattern[], walked: { pattern: number }[]): RowSp
  * change in 8 rows) reads the median row time instead: a slow-down written over
  * its last rows (bookworm position 53: F03, then F04/F05/F0C at the end) must not
  * drag the grid of the rows before it, while a swing changes speed every row.
- * The start speed and tempo are the song's own (`songTiming` on pattern 0,
- * stamped by applySong for every format; MOD/XM import metadata otherwise),
- * and Fxx is followed in order: under 32 a speed, from 32 a tempo.
+ * The start speed and tempo are the song's own (startTiming), and Fxx is
+ * followed in play order: under 32 a speed, from 32 a tempo.
  */
 function rowsPerBeatOf(patterns: Pattern[], walked: { pattern: number }[], spans: RowSpan[]): number[] {
-  const first = patterns[0];
-  let speed = first?.songTiming?.speed || first?.importMetadata?.modData?.initialSpeed || 6;
-  let bpm = first?.songTiming?.bpm || first?.importMetadata?.modData?.initialBPM || 125;
+  let { speed, bpm } = startTiming(patterns);
   return walked.map(({ pattern }, position) => {
     const channels = patterns[pattern].channels ?? [];
     const { start, end } = spans[position];
@@ -259,9 +232,23 @@ function rowsPerBeatOf(patterns: Pattern[], walked: { pattern: number }[], spans
 /** The one walk of the pattern cells: every note that plays, with its instrument, length and grid. */
 function walkSong(patterns: Pattern[], order: number[], offsets: ReadonlyMap<number, number>): Walk {
   // A note without an instrument number plays the channel's last one, across pattern boundaries.
-  const played = order.map((pattern, orderIndex) => ({ pattern, orderIndex })).filter((e) => e.pattern >= 0 && e.pattern < patterns.length);
-  const walked = played.length > 0 ? played : patterns.map((_, i) => ({ pattern: i, orderIndex: i }));
-  const spans = playedRowsOf(patterns, walked);
+  // The rows the replayer plays, in play order: the shared order walk follows
+  // Dxx / Bxx targets, replays E6x loops (each pass its own walked position of
+  // the same order index) and ends at F00 or the song loop.
+  const valid = order.some((p) => p >= 0 && p < patterns.length);
+  const songPositions = valid ? order : patterns.map((_, i) => i);
+  const { speed, bpm } = startTiming(patterns);
+  const { positions } = timeOrderPositions({
+    format: (patterns[0]?.importMetadata?.sourceFormat ?? 'MOD') as TrackerFormat,
+    patterns, songPositions, songLength: songPositions.length, initialSpeed: speed, initialBPM: bpm,
+  });
+  // A walk that plays nothing (F00 on the first row, a broken order) still has
+  // notes worth reading: fall back to the order as listed.
+  const played = (positions.length ? positions : songPositions.map((patternIndex, index) => ({
+    index, patternIndex, startRow: 0, rows: patterns[patternIndex]?.length ?? 0,
+  }))).filter((p) => patterns[p.patternIndex]);
+  const walked = played.map((p) => ({ pattern: p.patternIndex, orderIndex: p.index }));
+  const spans: RowSpan[] = played.map((p) => ({ start: p.startRow, end: p.startRow + p.rows }));
   const grid = rowsPerBeatOf(patterns, walked, spans);
   const onsets: Onset[] = [];
   const activeRows = new Map<number, number>();

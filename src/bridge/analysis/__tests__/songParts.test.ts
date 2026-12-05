@@ -89,7 +89,10 @@ describe('song parts', () => {
     const { analyzeSong } = await import('../songAnalyzer');
     const { partKindOf } = await import('../songParts');
     const song = await loadCorpusSong(CORPUS.find((p) => p.includes('bookworm'))!);
-    const analysis = analyzeSong(song.patterns, song.songPositions ?? [], new Map(song.instruments.map((i) => [i.id, i])));
+    // The low part lives past order 25, whose B01 loops the song: the replayer
+    // never reaches it. Read orders 26+ as their own song (unverified: probably a
+    // second subsong whose IT end markers the importer drops).
+    const analysis = analyzeSong(song.patterns, (song.songPositions ?? []).slice(26), new Map(song.instruments.map((i) => [i.id, i])));
     const low = analysis.onsets.filter((o) => o.part === '18:5:lo');
     const high = analysis.onsets.filter((o) => o.part === '18:5');
     expect(low.length).toBeGreaterThanOrEqual(8);
@@ -187,5 +190,24 @@ describe('song parts', () => {
     const patterns = song.patterns.map((p, i) => (i === 0 && songTiming ? { ...p, songTiming: { ...songTiming } } : p));
     const analysis = analyzeSong(patterns, song.songPositions ?? [], new Map(song.instruments.map((i) => [i.id, i])));
     expect(new Set(analysis.onsets.map((o) => o.rowsPerBeat))).toEqual(new Set([rowsPerBeat]));
+  });
+  it('airwolf: the song plays the order the replayer plays (B01 at position 9 loops)', async () => {
+    const { analyzeSong } = await import('../songAnalyzer');
+    const song = await loadCorpusSong(CORPUS.find((p) => p.includes('airwolf'))!);
+    const analysis = analyzeSong(song.patterns, song.songPositions ?? [], new Map(song.instruments.map((i) => [i.id, i])));
+    const orders = new Set(analysis.onsets.map((o) => o.orderIndex));
+    expect(Math.max(...orders)).toBe(9); // order positions 10-13 are never reached
+  });
+
+  it('micro15: an E6x loop plays its rows twice, the parts count each cell once', async () => {
+    const { analyzeSong } = await import('../songAnalyzer');
+    const path = CORPUS.find((p) => p.includes('micro15'))!;
+    const song = await loadCorpusSong(path);
+    const analysis = analyzeSong(song.patterns, song.songPositions ?? [], new Map(song.instruments.map((i) => [i.id, i])));
+    const passes = new Set(analysis.onsets.map((o) => o.position)).size;
+    expect(passes).toBeGreaterThan(new Set(analysis.onsets.map((o) => o.orderIndex)).size);
+    const { parts } = await partsOf(path);
+    const keys = [...parts.parts.values()].flatMap((p) => p.notes.map((n) => `${n.position}:${n.row}:${n.channel}`));
+    expect(new Set(keys).size).toBe(keys.length);
   });
 });

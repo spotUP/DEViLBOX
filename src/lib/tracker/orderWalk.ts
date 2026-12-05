@@ -1,0 +1,172 @@
+/**
+ * The one order walk of a tracker song: the positions and rows the replayer
+ * plays, in play order, with the time of each row. Shared by the DJ deck
+ * (trackerMixAnalysis, songRowTimeline, beat grid) and the song analyzer
+ * (Auto Dub parts and rows per beat), so both read the same played rows.
+ */
+import type { TrackerSong } from '@/engine/TrackerReplayer';
+import type { TrackerCell } from '@/types/tracker';
+import type { TrackerOrderPosition } from '@/engine/dj/autodj/types';
+import { songUsesAmigaPeriods } from '@/lib/amiga/periodNotes';
+
+/** What the walk reads of a song. */
+export type WalkedSong = Pick<TrackerSong, 'format' | 'patterns' | 'songPositions' | 'songLength' | 'initialSpeed' | 'initialBPM'>;
+
+/** Seconds per row from speed and BPM, as the replayer does it (speed ticks of 2.5/BPM s). */
+export function rowSeconds(speed: number, bpm: number): number {
+  const s = speed > 0 ? speed : 6;
+  const b = bpm > 0 ? bpm : 125;
+  return s * (2.5 / b);
+}
+
+/**
+ * Flow commands in the normalised effect numbering every importer writes (the
+ * S3M / IT parsers map A / T to Fxx, B to Bxx, C to Dxx) and the one numbering
+ * TrackerReplayer dispatches, for every format, in all eight effect columns.
+ */
+const EFF_POSITION_JUMP = 0x0b;
+const EFF_PATTERN_BREAK = 0x0d;
+const EFF_SPEED_TEMPO = 0x0f;
+const EFF_EXTENDED = 0x0e;
+const EXT_PATTERN_LOOP = 0x6;
+const EXT_PATTERN_DELAY = 0xe;
+/** Rows a swing cycle fits in (periods of 1, 2 and 4 rows): tempo is counted at the mean speed of each such group. */
+const TEMPO_GROUP_ROWS = 4;
+
+function cellEffects(cell: TrackerCell): Array<[number, number]> {
+  return [
+    [cell.effTyp ?? 0, cell.eff ?? 0], [cell.effTyp2 ?? 0, cell.eff2 ?? 0],
+    [cell.effTyp3 ?? 0, cell.eff3 ?? 0], [cell.effTyp4 ?? 0, cell.eff4 ?? 0],
+    [cell.effTyp5 ?? 0, cell.eff5 ?? 0], [cell.effTyp6 ?? 0, cell.eff6 ?? 0],
+    [cell.effTyp7 ?? 0, cell.eff7 ?? 0], [cell.effTyp8 ?? 0, cell.eff8 ?? 0],
+  ];
+}
+
+export interface OrderWalk {
+  /** Positions in play order (a forward Bxx skips some; a song loop ends the walk). */
+  positions: TrackerOrderPosition[];
+  /** Per played position, the start time of each played row: index i = pattern row startRow + i. */
+  rowTimes: number[][];
+  /** Seconds spent at each speed / tick-tempo pair. */
+  tempoSeconds: Array<{ speed: number; bpm: number; seconds: number }>;
+  /** Fxx speed / tempo commands met on the walk. */
+  tempoCommands: number;
+}
+
+/**
+ * Walk the order list as the replayer plays it and time every played row:
+ * Fxx speed / tempo, Dxx pattern break (BCD on Amiga-period formats, as the
+ * replayer reads it), Bxx position jump (a backward jump is the song loop
+ * and ends the walk), F00 stop, E6x pattern loop (each pass back to the loop
+ * start is a new played segment of the same order position) and EEx pattern
+ * delay (the row lasts x more rows).
+ *
+ * Tempo time is counted per group of TEMPO_GROUP_ROWS pattern rows at the
+ * group's mean speed: a swing (speed alternating row by row, F0B / F05)
+ * is one tempo of 8 ticks a row, not two tempos of 11 and 5.
+ */
+export function timeOrderPositions(song: WalkedSong): OrderWalk {
+  const positions: TrackerOrderPosition[] = [];
+  const rowTimes: number[][] = [];
+  const spent = new Map<string, { speed: number; bpm: number; seconds: number }>();
+  let tempoCommands = 0;
+  let speed = song.initialSpeed > 0 ? song.initialSpeed : 6;
+  let bpm = song.initialBPM > 0 ? song.initialBPM : 125;
+  const bcdBreaks = songUsesAmigaPeriods(song.format);
+  let t = 0;
+  const length = Math.max(0, Math.min(song.songLength || song.songPositions.length, song.songPositions.length));
+  const visited = new Set<string>();
+  let pos = 0;
+  let startRow = 0;
+  let stop = false;
+  // Pattern loop state per channel (E60 start, E6x count), reset on each new order position.
+  let loopStart: number[] = [];
+  let loopCount: number[] = [];
+  let loopPass = false;
+  // The tempo group being counted: its rows' tick seconds at the tick tempo.
+  let group = { key: -1, ticks: 0, rows: 0, seconds: 0, bpm };
+  const flushGroup = () => {
+    if (group.rows === 0) return;
+    const s = Math.round((group.ticks / group.rows) * 1000) / 1000;
+    const k = `${s}/${group.bpm}`;
+    const e = spent.get(k);
+    if (e) e.seconds += group.seconds; else spent.set(k, { speed: s, bpm: group.bpm, seconds: group.seconds });
+    group = { key: -1, ticks: 0, rows: 0, seconds: 0, bpm };
+  };
+  while (!stop && pos < length) {
+    const key = `${pos}:${startRow}`;
+    if (!loopPass) {
+      if (visited.has(key)) break;
+      visited.add(key);
+      loopStart = [];
+      loopCount = [];
+    }
+    const patternIndex = song.songPositions[pos];
+    const pattern = song.patterns[patternIndex];
+    const rows = pattern?.channels[0]?.rows.length ?? pattern?.length ?? 64;
+    if (startRow >= rows) startRow = 0;
+    const start = t;
+    const times: number[] = [];
+    let nextPos = pos + 1;
+    let nextRow = 0;
+    let loopTo: number | null = null;
+    for (let r = startRow; r < rows; r++) {
+      let jump: number | null = null;
+      let brk: number | null = null;
+      let delay = 0;
+      if (pattern) {
+        for (let c = 0; c < pattern.channels.length; c++) {
+          const cell = pattern.channels[c].rows[r];
+          if (!cell) continue;
+          for (const [typ, v] of cellEffects(cell)) {
+            if (typ === EFF_SPEED_TEMPO) {
+              if (v === 0) stop = true;
+              else { tempoCommands++; if (v < 0x20) speed = v; else bpm = v; }
+            } else if (typ === EFF_POSITION_JUMP) {
+              jump = v;
+            } else if (typ === EFF_PATTERN_BREAK) {
+              brk = bcdBreaks ? (v >> 4) * 10 + (v & 0x0f) : v;
+            } else if (typ === EFF_EXTENDED && v >> 4 === EXT_PATTERN_DELAY) {
+              delay = Math.max(delay, v & 0x0f);
+            } else if (typ === EFF_EXTENDED && v >> 4 === EXT_PATTERN_LOOP) {
+              const x = v & 0x0f;
+              if (x === 0) { loopStart[c] = r; continue; }
+              if (!loopCount[c]) { loopCount[c] = x; loopTo = loopStart[c] ?? 0; }
+              else if (--loopCount[c] > 0) loopTo = loopStart[c] ?? 0;
+            }
+          }
+        }
+      }
+      if (stop) break; // F00: the song stops at this row
+      const rowDt = rowSeconds(speed, bpm);
+      times.push(t);
+      t += rowDt * (1 + delay);
+      const g = Math.floor(r / TEMPO_GROUP_ROWS);
+      if (g !== group.key || bpm !== group.bpm) { flushGroup(); group.key = g; group.bpm = bpm; }
+      group.ticks += speed; group.rows++; group.seconds += rowDt;
+      if (loopTo !== null) break; // E6x: the loop goes back before any break or jump of the row
+      if (jump !== null || brk !== null) {
+        if (jump !== null) {
+          if (jump <= pos) stop = true; // song loop
+          nextPos = jump;
+        }
+        nextRow = brk ?? 0;
+        break;
+      }
+    }
+    flushGroup();
+    if (times.length > 0) {
+      rowTimes.push(times);
+      positions.push({ index: pos, patternIndex, start, end: t, rows: times.length, startRow });
+    }
+    if (loopTo !== null && !stop) {
+      loopPass = true;
+      startRow = loopTo;
+      continue;
+    }
+    loopPass = false;
+    pos = nextPos;
+    startRow = nextRow;
+  }
+  return { positions, rowTimes, tempoSeconds: [...spent.values()], tempoCommands };
+}
