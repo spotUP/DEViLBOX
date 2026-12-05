@@ -2134,7 +2134,7 @@ export const DubDeckStrip: React.FC = () => {
             <span className="text-text-muted text-[9px] font-mono shrink-0 uppercase">{DUB_BUS_PARAMS['dub.returnGain'].label}</span>
             <div className="flex-1 min-w-0" {...holdLiveParam('returnGain')}>
               <Fader
-                orientation="horizontal" size="sm" length={96}
+                orientation="horizontal" size="sm" fillWidth
                 value={liveReturnGain}
                 onChange={(v) => setDubBus({ returnGain: v })}
                 title={`${DUB_BUS_PARAMS['dub.returnGain'].label}: ${(liveReturnGain * 100).toFixed(0)}% — the echo and reverb return's level in the mix`}
@@ -2152,7 +2152,7 @@ export const DubDeckStrip: React.FC = () => {
             <span className="text-text-muted text-[9px] font-mono shrink-0">INTENSITY</span>
             <div className="flex-1 min-w-0">
               <Fader
-                orientation="horizontal" size="sm" length={96}
+                orientation="horizontal" size="sm" fillWidth
                 value={autoDubIntensity}
                 onChange={setAutoDubIntensity}
                 disabled={!autoDubEnabled}
@@ -2179,7 +2179,7 @@ export const DubDeckStrip: React.FC = () => {
             <span className="text-text-muted text-[9px] font-mono shrink-0">VINYL</span>
             <div className="flex-1 min-w-0">
               <Fader
-                orientation="horizontal" size="sm" length={96}
+                orientation="horizontal" size="sm" fillWidth
                 min={0} max={10} value={vinylLevel}
                 onChange={(v) => setVinylLevel(Math.round(v * 2) / 2)}
                 title={`Vinyl wear: ${vinylLevel.toFixed(1)} / 10 — surface noise, clicks, wow and flutter, high-frequency roll-off, rumble, left/right drift. 0 = factory new, 10 = gutter-scraped Jamaican 7-inch.`}
@@ -2197,7 +2197,7 @@ export const DubDeckStrip: React.FC = () => {
             <span className="text-text-muted text-[9px] font-mono shrink-0 uppercase">{DUB_BUS_PARAMS['dub.echoIntensity'].label}</span>
             <div className="flex-1 min-w-0" {...holdLiveParam('echoIntensity')}>
               <Fader
-                orientation="horizontal" size="sm" length={96}
+                orientation="horizontal" size="sm" fillWidth
                 value={liveEchoIntensity}
                 onChange={(v) => setDubBus({ echoIntensity: v })}
                 title={`${DUB_BUS_PARAMS['dub.echoIntensity'].label}: ${(liveEchoIntensity * 100).toFixed(0)}% — the echo's feedback: how long the repeats last`}

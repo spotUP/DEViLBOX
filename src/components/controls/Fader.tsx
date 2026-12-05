@@ -41,6 +41,15 @@ interface FaderProps {
   orientation?: 'vertical' | 'horizontal';
   /** Horizontal only: the track's length in px (default: the size table's length). */
   length?: number;
+  /**
+   * Horizontal only: stretch the track to the width of whatever contains it,
+   * ignoring `length`. For a fader in a `flex-1` slot beside a readout: a
+   * fixed length left the slot's spare width between the track and its
+   * readout, so the readout sat against the NEXT control's label and read as
+   * that control's value (owner, 2026-12-05: dragging INTENSITY "changes the
+   * percent meter in the vinyl slider"). The drag maths measures the track.
+   */
+  fillWidth?: boolean;
 
   /** Token for the filled-track color (design tokens only). */
   color?: 'accent-primary' | 'accent-secondary' | 'accent-success' | 'accent-warning' | 'accent-error' | 'accent-highlight';
@@ -99,7 +108,7 @@ const COLOR_FILL: Record<NonNullable<FaderProps['color']>, string> = {
 
 export const Fader: React.FC<FaderProps> = React.memo(({
   value, min = 0, max = 1, onChange,
-  size = 'md', color, tone, fillHeight: fillHeightProp = false, orientation = 'vertical', length,
+  size = 'md', color, tone, fillHeight: fillHeightProp = false, orientation = 'vertical', length, fillWidth = false,
   label, title, disabled = false,
   formatValue,
   paramKey, imperativeSubscribe,
@@ -109,6 +118,7 @@ export const Fader: React.FC<FaderProps> = React.memo(({
   const { w, h: tableH } = SIZE_PX[size];
   const h = horizontal ? (length ?? tableH) : tableH;
   const fillHeight = fillHeightProp && !horizontal;
+  const fillW = fillWidth && horizontal;
   /** `tone` maps onto the existing token names; neither given means primary. */
   const fillToken = tone ? TONE_TO_FILL[tone] : (color ?? 'accent-primary');
 
@@ -247,7 +257,7 @@ export const Fader: React.FC<FaderProps> = React.memo(({
     // are allowed to overflow this box; they must never set it.
     <div
       className={'flex flex-col items-center gap-0.5 select-none' + (disabled ? ' opacity-40' : '')}
-      style={{ width: `${horizontal ? h : w}px` }}
+      style={{ width: fillW ? '100%' : `${horizontal ? h : w}px` }}
       title={title}
     >
       {label && (
@@ -262,7 +272,7 @@ export const Fader: React.FC<FaderProps> = React.memo(({
           (disabled ? ' cursor-not-allowed' : ' hover:border-dark-borderLight')
         }
         style={horizontal
-          ? { width: `${h}px`, height: `${w}px`, touchAction: 'none' }
+          ? { width: fillW ? '100%' : `${h}px`, height: `${w}px`, touchAction: 'none' }
           : { width: `${w}px`, height: fillHeight ? '100%' : `${h}px`, touchAction: 'none' }}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}

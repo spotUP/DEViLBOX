@@ -19,4 +19,10 @@ describe('the live row is horizontal Faders', () => {
     expect(ROW).toContain('onChange={setAutoDubIntensity}');
     expect(ROW).toContain('disabled={!autoDubEnabled}');
   });
+  it('stretches the four live sliders to their slot so each readout sits against its own slider', () => {
+    // A fixed length={96} left the spare width between INTENSITY's fader and
+    // its "%" readout, which then read as the VINYL slider's value (2026-12-05).
+    expect(ROW).not.toContain('length={96}');
+    expect((ROW.match(/<Fader\s+orientation="horizontal" size="sm" fillWidth/g) ?? []).length).toBe(4);
+  });
 });

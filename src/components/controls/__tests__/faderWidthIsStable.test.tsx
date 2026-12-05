@@ -64,4 +64,14 @@ describe('a fader keeps its width while the value changes', () => {
     );
     expect(rootOf(container).style.width).toBe('22px');
   });
+
+  it('a horizontal fillWidth fader fills its slot, ignoring `length`', () => {
+    // A fixed length stranded the readout beside the next control (2026-12-05).
+    const { container } = render(
+      <Fader value={0.5} onChange={() => {}} orientation="horizontal" size="sm" length={96} fillWidth />
+    );
+    const root = rootOf(container);
+    expect(root.style.width).toBe('100%');
+    expect((root.firstElementChild as HTMLElement).style.width).toBe('100%');
+  });
 });
