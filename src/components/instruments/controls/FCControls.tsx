@@ -37,7 +37,7 @@ import { encodeFCVolEnvelope, encodeFCFreqMacro } from '@/engine/uade/chipRamEnc
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { FCEngine } from '@/engine/fc/FCEngine';
 import { FutureComposerEngine } from '@/engine/futurecomposer/FutureComposerEngine';
-import { fcVolSeqIndex, writeFCReplayerParam } from '@/engine/futurecomposer/fcReplayerParams';
+import { fcFieldUpdate, fcVolSeqIndex, writeFCReplayerFreqMacro, writeFCReplayerParam } from '@/engine/futurecomposer/fcReplayerParams';
 
 interface FCControlsProps {
   config: FCConfig;
@@ -129,7 +129,7 @@ export const FCControls: React.FC<FCControlsProps> = ({ config, onChange, uadeCh
    */
   const updADSRWithChipRam = useCallback(
     (key: keyof FCConfig, value: number) => {
-      upd(key as Parameters<typeof upd>[0], value as Parameters<typeof upd>[1]);
+      onChange(fcFieldUpdate(key, value));
       writeFCReplayerParam(uadeChipRam, configRef.current, key, value);
       if (uadeChipRam && UADEEngine.hasInstance()) {
         const newCfg = { ...configRef.current, [key]: value };
@@ -140,7 +140,7 @@ export const FCControls: React.FC<FCControlsProps> = ({ config, onChange, uadeCh
         void getEditor().writeBlock(uadeChipRam.instrBase + 5, fullBuf).catch((err) => console.warn('FC chip RAM write failed:', err));
       }
     },
-    [upd, uadeChipRam, getEditor],
+    [onChange, uadeChipRam, getEditor],
   );
 
   /**
@@ -150,6 +150,7 @@ export const FCControls: React.FC<FCControlsProps> = ({ config, onChange, uadeCh
    */
   const writeFreqMacroToChipRam = useCallback(
     (newCfg: FCConfig) => {
+      writeFCReplayerFreqMacro(uadeChipRam, newCfg);
       if (!uadeChipRam || !uadeChipRam.sections.freqMacros) return;
       if (!UADEEngine.hasInstance()) return; // UADE not active — skip chip RAM write
       void (async () => {

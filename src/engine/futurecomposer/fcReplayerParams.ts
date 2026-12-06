@@ -5,7 +5,7 @@
  */
 
 import type { FCConfig, UADEChipRamInfo } from '@/types/instrument';
-import { encodeFCVolEnvelope } from '@/engine/uade/chipRamEncoders';
+import { encodeFCFreqMacro, encodeFCVolEnvelope } from '@/engine/uade/chipRamEncoders';
 // Late-bound: a static store import puts this module and wholeSongAutomation in the store import cycle.
 import { getInstrumentStoreRef } from '@stores/storeAccess';
 import type { useInstrumentStore as InstrumentStoreType } from '@stores/useInstrumentStore';
@@ -55,6 +55,27 @@ export function writeFCReplayerParam(
     return true;
   }
   return false;
+}
+
+/**
+ * The config change for one edited field. An envelope edit drops the imported
+ * volume bytes (volMacroData): they no longer describe the envelope, and
+ * FCSynth plays them in preference to the knobs.
+ */
+export function fcFieldUpdate<K extends keyof FCConfig>(key: K, value: FCConfig[K]): Partial<FCConfig> {
+  const update: Partial<FCConfig> = { [key]: value };
+  if (FC_ENVELOPE_FIELDS.has(key)) update.volMacroData = undefined;
+  return update;
+}
+
+/**
+ * Write the instrument's frequency sequence (synth table + arpeggio) into the
+ * playing replayer. Returns false when the instrument does not reach it.
+ */
+export function writeFCReplayerFreqMacro(chipRam: UADEChipRamInfo | undefined, cfg: FCConfig): boolean {
+  if (fcVolSeqIndex(chipRam) < 0 || !FutureComposerEngine.hasInstance()) return false;
+  FutureComposerEngine.getInstance().setFrqBytes(cfg.freqMacroIndex ?? 0, 0, Array.from(encodeFCFreqMacro(cfg.synthTable, cfg.arpTable)));
+  return true;
 }
 
 /** Automation: `paramId` is `fc.<FCConfig field>`, `normalized` 0-1. */

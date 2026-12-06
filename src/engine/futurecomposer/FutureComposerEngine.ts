@@ -148,6 +148,11 @@ export class FutureComposerEngine extends WASMChannelOutputsEngine {
     this.workletNode?.port.postMessage({ type: 'setVolBytes', instrument, offset, bytes });
   }
 
+  /** Write bytes of a 64-byte frequency sequence (fc_set_frq_byte); `seq` is the 0-based file index. */
+  setFrqBytes(seq: number, offset: number, bytes: number[]): void {
+    this.workletNode?.port.postMessage({ type: 'setFrqBytes', seq, offset, bytes });
+  }
+
   /** The row and song-order index the replayer is on, as the grid shows them. */
   onPositionUpdate(cb: (update: EnginePositionUpdate) => void): () => void {
     return this._positions.add(cb);

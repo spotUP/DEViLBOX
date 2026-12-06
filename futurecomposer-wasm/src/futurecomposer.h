@@ -47,6 +47,7 @@ void fc_set_sequence(FcModule* module, int seq, int channel,
 float fc_get_instrument_param(const FcModule* module, int inst, const char* param);
 void fc_set_instrument_param(FcModule* module, int inst, const char* param, float value);
 void fc_set_vol_byte(FcModule* module, int inst, int offset, int value);
+void fc_set_frq_byte(FcModule* module, int seq, int offset, int value);
 
 size_t fc_export(const FcModule* module, uint8_t* out, size_t max_size);
 

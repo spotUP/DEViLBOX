@@ -1771,6 +1771,14 @@ void fc_set_vol_byte(FcModule* module, int inst, int offset, int value) {
     }
 }
 
+/* Byte `offset` (0..63) of file frequency sequence `seq`; the silent block and end mark stay. */
+void fc_set_frq_byte(FcModule* module, int seq, int offset, int value) {
+    if (!module || seq < 0 || offset < 0 || offset >= 64) return;
+    int at = FC_SILENT_LEN + seq * 64 + offset;
+    if (at >= module->frq_sequences_len - 1) return;
+    module->frq_sequences[at] = (uint8_t)value;
+}
+
 size_t fc_export(const FcModule* module, uint8_t* out, size_t max_size) {
     if (!module || !module->original_data) return 0;
     size_t total = module->original_size;
