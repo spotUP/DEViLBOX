@@ -23,6 +23,8 @@ import {
 export const channelMute: DubMove = {
   id: 'channelMute',
   kind: 'hold',
+  // On the whole-mix fallback the engine output is one stream: no channel hole to punch.
+  requires: ['channelIsolation'],
   defaults: {},
 
   execute({ channelId }) {

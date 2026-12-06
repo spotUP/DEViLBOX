@@ -120,6 +120,11 @@ const MOVES: Record<string, DubMove> = {
  * as an OPEN-ENDED hold, which is right for a pad under a finger and wrong for
  * an autonomous performer: the move stays applied until something else ends it.
  */
+/** Ids of the moves that need per-channel audio (`requires: ['channelIsolation']`). */
+export function movesNeedingChannelIsolation(): string[] {
+  return Object.values(MOVES).filter(m => m.requires?.includes('channelIsolation')).map(m => m.id);
+}
+
 export function getMoveKind(moveId: string): DubMove['kind'] | null {
   return MOVES[moveId]?.kind ?? null;
 }

@@ -50,6 +50,7 @@ import { AudioDataBus } from '@/engine/vj/AudioDataBus';
 import type { Pattern } from '@/types/tracker';
 import { useTrackerAnalysisStore } from '@/stores/useTrackerAnalysisStore';
 import { getActiveDubBus } from '@/engine/dub/DubBus';
+import { movesNeedingChannelIsolation } from './DubRouter';
 import { getCurrentRow, msToNextGridBoundary, partChannelsNow, partInSong, nextPartOnset } from './dubGrid';
 import {
   computeMusicalPosition,
@@ -1604,6 +1605,17 @@ export function chooseMove(ctx: AutoDubTickCtx, rng: () => number): AutoDubChoic
  * Every rule move outside `moves`: the blacklist that restricts the rule
  * engine to one lesson's gate (dub school), live or in `runPersonaTake`.
  */
+/**
+ * The user's blacklist plus every move the song cannot carry (owner answer 4,
+ * plan 2026-12-06 section 13: Auto Dub never picks a move the song cannot use).
+ * On the whole-mix fallback there is no per-channel audio.
+ */
+export function songBlacklist(user: readonly string[], wholeMixOnly: boolean): Set<string> {
+  const set = new Set(user);
+  if (wholeMixOnly) for (const id of movesNeedingChannelIsolation()) set.add(id);
+  return set;
+}
+
 export function gateBlacklist(moves: readonly string[]): Set<string> {
   const keep = new Set(moves);
   return new Set(RULES.map(r => r.moveId).filter(id => !keep.has(id)));
@@ -2408,7 +2420,7 @@ function tickImpl(): void {
     intentionChannel: decision.target.kind === 'channel' ? decision.target.channelId : undefined,
     intensity: dub.autoDubIntensity,
     persona,
-    blacklist: new Set(dub.autoDubMoveBlacklist),
+    blacklist: songBlacklist(dub.autoDubMoveBlacklist, getActiveDubBus()?.hasUsableWholeMixFallback() ?? false),
     movesFiredThisBar: _movesFiredThisBar,
     wetFiredThisBar: _wetFiredThisBar,
     nextWetAllowedMs: _nextWetAllowedMs,

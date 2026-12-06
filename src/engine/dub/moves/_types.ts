@@ -59,6 +59,13 @@ export interface DubMove {
   kind: 'trigger' | 'hold' | 'continuous';
   defaults: Record<string, number>;
   /**
+   * What the song must offer for the move to do anything. 'channelIsolation'
+   * = the engine gives each channel its own audio; on the whole-mix fallback
+   * Auto Dub never picks such a move. Unset = works on any song (per-channel
+   * throws fall back to the whole mix and stay usable).
+   */
+  requires?: readonly 'channelIsolation'[];
+  /**
    * Fire the move. Returns a handle for hold-style moves (caller disposes it on
    * release) or null for pure one-shots that run their own timeline. Trigger-
    * with-tail moves (like echoThrow) return a handle whose dispose the router
