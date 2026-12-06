@@ -99,3 +99,27 @@ describe('Furnace chip effects reach the real dispatch (sequencer WASM, cmd log)
   it('AMIGA post effects: filter, amplitude modulation, period modulation, wave', check(AMIGA, 'post', Object.keys(FURNACE_EFFECT_TABLE[AMIGA].post).map(Number), (fx) => 1 + (fx & 1)));
   it('POKEY effects: waveform, AUDCTL noise mode, noise frequency', check(POKEY, 'effect', Object.keys(FURNACE_EFFECT_TABLE[POKEY].effect).map(Number), (fx) => 2 + (fx & 3)));
 });
+
+// Hybrid synth notes and the display key off the row seq_tick reports; reporting the NEXT row made a
+// synth on row N sound one row (~117 ms in bruno_time.fur) before the Furnace note of row N.
+describe('Furnace seq_tick reports the row it is playing', () => {
+  it('every tick of a speed-3 row reports that row, starting at row 0', async () => {
+    const m = await load();
+    m._furnace_init();
+    const h = m._furnace_dispatch_create(AMIGA, 44100);
+    const chans = m._furnace_dispatch_get_num_channels(h);
+    m._furnace_seq_load_song(chans, 4, 1);
+    for (let c = 0; c < chans; c++) {
+      m._furnace_seq_set_order(c, 0, 0);
+      m._furnace_seq_set_channel_chip(c, AMIGA, c);
+      m._furnace_seq_set_channel_dispatch(c, h);
+    }
+    m._furnace_seq_set_dispatch_handle(h);
+    m._furnace_seq_set_sample_rate(44100);
+    m._furnace_seq_set_divider(60);
+    m._furnace_seq_set_speed(3, 3);
+    m._furnace_seq_play(0, 0);
+    const rows = Array.from({ length: 9 }, () => m._furnace_seq_tick() & 0xffff);
+    expect(rows).toEqual([0, 0, 0, 1, 1, 1, 2, 2, 2]);
+  });
+});

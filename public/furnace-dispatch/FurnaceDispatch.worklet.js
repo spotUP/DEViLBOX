@@ -79,7 +79,7 @@ class FurnaceDispatchProcessor extends AudioWorkletProcessor {
     this.sequencerActive = false;
     this._lastSeqOrder = 0;
     this._lastSeqRow = 0;
-    this._posFrameCount = 0;
+    this._postedSeqPos = -1; // last (order<<16|row) posted as seqPosition; -1 = post the next one
 
     // Oscilloscope readback
     this.oscSendCounter = 0;
@@ -98,7 +98,9 @@ class FurnaceDispatchProcessor extends AudioWorkletProcessor {
 
     // Per-channel effect isolation slots (max 4).
     // Each slot renders only channels in its channelMask to outputs[slotIndex+1].
-    // Uses mute-and-re-render: save mute state → isolate → render → restore.
+    // The C++ side plays a slot's channels on a shadow chip that follows the
+    // song (furnace_dispatch_set_iso_mask / render_iso), so every chip and
+    // shadow renders once per block; a second render would advance the song.
     this.isolationSlots = [null, null, null, null];
     // Per-channel dub sends — array of 32 booleans. Lazy activation: the
     // channel is only included in the dub render loop when enabled. Must
@@ -752,6 +754,7 @@ class FurnaceDispatchProcessor extends AudioWorkletProcessor {
       }
       case 'seqPlay': {
         if (this.wasm) this.wasm.seqPlay(data.order || 0, data.row || 0);
+        this._postedSeqPos = -1;
         break;
       }
       case 'seqStop': {
@@ -778,6 +781,7 @@ class FurnaceDispatchProcessor extends AudioWorkletProcessor {
       }
       case 'seqSeek': {
         if (this.wasm) this.wasm.seqSeek(data.order, data.row);
+        this._postedSeqPos = -1;
         break;
       }
       case 'seqSetExtClock': {
@@ -958,6 +962,8 @@ class FurnaceDispatchProcessor extends AudioWorkletProcessor {
         cmd: this.module._furnace_dispatch_cmd,
         tick: this.module._furnace_dispatch_tick,
         render: this.module._furnace_dispatch_render,
+        setIsoMask: this.module._furnace_dispatch_set_iso_mask,
+        renderIso: this.module._furnace_dispatch_render_iso,
         getNumChannels: this.module._furnace_dispatch_get_num_channels,
         getOscNeedle: this.module._furnace_dispatch_get_osc_needle,
         getOscData: this.module._furnace_dispatch_get_osc_data,
@@ -1202,6 +1208,26 @@ class FurnaceDispatchProcessor extends AudioWorkletProcessor {
     console.log('[FurnaceDispatch Worklet]', wasmFuncName, 'handle:', handle, 'index:', index, 'size:', dataLen);
   }
 
+  /** Hand each isolation slot's channels of this chip to C++ (only on change). */
+  syncIsoMasks(chip, chipOff) {
+    if (!chip.isoMasks) chip.isoMasks = [0, 0, 0, 0];
+    for (let s = 0; s < 4; s++) {
+      const slot = this.isolationSlots[s];
+      let mask = 0;
+      if (slot) {
+        for (let ch = 0; ch < chip.numChannels; ch++) {
+          const g = chipOff + ch;
+          if (g < 32 && (slot.channelMask & (1 << g))) mask |= 1 << ch;
+        }
+      }
+      mask >>>= 0;
+      if (mask !== chip.isoMasks[s]) {
+        chip.isoMasks[s] = mask;
+        this.wasm.setIsoMask(chip.handle, s, mask);
+      }
+    }
+  }
+
   updateBufferViews() {
     if (!this.module || !this.outputPtrL) return;
 
@@ -1402,6 +1428,19 @@ class FurnaceDispatchProcessor extends AudioWorkletProcessor {
             if (!this.wasm.seqIsPlaying()) this.port.postMessage({ type: 'seqEnded' });
             this._lastSeqOrder = (pos >> 16) & 0xFFFF;
             this._lastSeqRow = pos & 0xFFFF;
+            // Post the row in the block it starts: every tick of this block runs before the block
+            // renders, so the row's audio enters the graph at block start (currentTime).
+            // shortcut: a jump back onto the same order+row is not re-posted (seqTick has no row-start
+            // flag); expose one from the C++ sequencer if a one-row loop ever needs its hybrid notes.
+            if (pos !== this._postedSeqPos && this.wasm.seqIsPlaying()) {
+              this._postedSeqPos = pos;
+              this.port.postMessage({
+                type: 'seqPosition',
+                order: this._lastSeqOrder,
+                row: this._lastSeqRow,
+                audioTime: currentTime
+              });
+            }
             if (this.wasm.seqGetDivider) {
               const newDiv = this.wasm.seqGetDivider();
               if (newDiv > 0 && newDiv !== this.tickRate) {
@@ -1450,11 +1489,13 @@ class FurnaceDispatchProcessor extends AudioWorkletProcessor {
       // Check if any isolation slots are active
       const hasIsolation = this.isolationSlots.some(s => s !== null);
 
-      // Build a bitmask of all channels currently isolated (for muting in main output)
-      let isolatedChannelBits = 0;
+      // Isolation slot outputs collect every chip's share of the slot below.
       if (hasIsolation) {
         for (let s = 0; s < 4; s++) {
-          if (this.isolationSlots[s]) isolatedChannelBits |= this.isolationSlots[s].channelMask;
+          const slotOutput = outputs[s + 1];
+          if (!slotOutput || slotOutput.length === 0) continue;
+          slotOutput[0].fill(0);
+          if (slotOutput[1]) slotOutput[1].fill(0);
         }
       }
 
@@ -1470,18 +1511,12 @@ class FurnaceDispatchProcessor extends AudioWorkletProcessor {
       }
 
       // Render each chip and mix into main output with postAmp scaling.
-      // Channels that are isolated are muted in the main output to avoid double-summation.
+      // Isolated channels play on the chip's isolation shadows (C++ mutes
+      // them on the chip itself), each rendered once into its slot output.
       for (const chip of this.chips.values()) {
         const chipOff = chipOffsets.get(chip.key) || 0;
         try {
-          // If isolation is active, mute isolated channels for main output render
-          if (isolatedChannelBits) {
-            for (let ch = 0; ch < chip.numChannels; ch++) {
-              if (isolatedChannelBits & (1 << (chipOff + ch))) {
-                this.wasm.mute(chip.handle, ch, 1);
-              }
-            }
-          }
+          if (this.wasm.setIsoMask) this.syncIsoMasks(chip, chipOff);
 
           // Dub sends read this block's slice of each channel's scope ring,
           // so note where every ring stands before the one render.
@@ -1495,11 +1530,17 @@ class FurnaceDispatchProcessor extends AudioWorkletProcessor {
             outputR[i] += this.outputBufferR[i] * volR;
           }
 
-          // Restore mutes after main render
-          if (isolatedChannelBits) {
-            for (let ch = 0; ch < chip.numChannels; ch++) {
-              if (isolatedChannelBits & (1 << (chipOff + ch))) {
-                this.wasm.mute(chip.handle, ch, 0);
+          if (hasIsolation && this.wasm.renderIso) {
+            for (let s = 0; s < 4; s++) {
+              const slotOutput = outputs[s + 1];
+              if (!chip.isoMasks || !chip.isoMasks[s] || !slotOutput || slotOutput.length === 0) continue;
+              const slotL = slotOutput[0];
+              const slotR = slotOutput[1] || slotOutput[0];
+              this.wasm.renderIso(chip.handle, s, this.outputPtrL, this.outputPtrR, numSamples);
+              this.updateBufferViews();
+              for (let i = 0; i < numSamples; i++) {
+                slotL[i] += this.outputBufferL[i] * volL;
+                slotR[i] += this.outputBufferR[i] * volR;
               }
             }
           }
@@ -1548,51 +1589,6 @@ class FurnaceDispatchProcessor extends AudioWorkletProcessor {
         }
       }
 
-      // --- Render isolation slots (per-channel effect routing) ---
-      // For each active slot, mute all channels EXCEPT the slot's channelMask,
-      // re-render each chip, and mix to the slot's output buffer.
-      if (hasIsolation) {
-        for (let s = 0; s < 4; s++) {
-          const slot = this.isolationSlots[s];
-          if (!slot) continue;
-
-          const slotOutput = outputs[s + 1];
-          if (!slotOutput || slotOutput.length === 0) continue;
-
-          const slotL = slotOutput[0];
-          const slotR = slotOutput[1] || slotOutput[0];
-          slotL.fill(0);
-          slotR.fill(0);
-
-          for (const chip of this.chips.values()) {
-            const chipOff = chipOffsets.get(chip.key) || 0;
-            try {
-              // Mute all channels except those in this slot's mask
-              for (let ch = 0; ch < chip.numChannels; ch++) {
-                const shouldPlay = (slot.channelMask & (1 << (chipOff + ch))) !== 0;
-                this.wasm.mute(chip.handle, ch, shouldPlay ? 0 : 1);
-              }
-
-              this.wasm.render(chip.handle, this.outputPtrL, this.outputPtrR, numSamples);
-              this.updateBufferViews();
-              const isoVolL = this.chipVolL[chip.key] ?? (POST_AMP[chip.platformType] ?? 1.0);
-              const isoVolR = this.chipVolR[chip.key] ?? (POST_AMP[chip.platformType] ?? 1.0);
-              for (let i = 0; i < numSamples; i++) {
-                slotL[i] += this.outputBufferL[i] * isoVolL;
-                slotR[i] += this.outputBufferR[i] * isoVolR;
-              }
-
-              // Restore all channels to unmuted after isolation render
-              for (let ch = 0; ch < chip.numChannels; ch++) {
-                this.wasm.mute(chip.handle, ch, 0);
-              }
-            } catch (e) {
-              // Isolation render failure is non-fatal — main output still works
-            }
-          }
-        }
-      }
-
       // Clamp main output to ±1.0 (matches upstream Furnace clampSamples)
       for (let i = 0; i < numSamples; i++) {
         if (outputL[i] > 1.0) outputL[i] = 1.0;
@@ -1622,20 +1618,6 @@ class FurnaceDispatchProcessor extends AudioWorkletProcessor {
       if (this.sequencerActive && this.oscSendCounter >= this.oscSendInterval) {
         this.oscSendCounter = 0;
         this.readOscilloscopeData();
-      }
-
-      // Sequencer position callback (~60fps)
-      if (this.sequencerActive && this.wasm.seqIsPlaying && this.wasm.seqIsPlaying()) {
-        this._posFrameCount++;
-        if (this._posFrameCount >= 12) {
-          this._posFrameCount = 0;
-          this.port.postMessage({
-            type: 'seqPosition',
-            order: this._lastSeqOrder,
-            row: this._lastSeqRow,
-            audioTime: currentTime
-          });
-        }
       }
     } catch (e) {
       // Non-critical — don't kill audio over oscilloscope/position errors

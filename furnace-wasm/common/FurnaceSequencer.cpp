@@ -2310,7 +2310,9 @@ int furnace_seq_tick(void) {
   // halt engine if requested (debug menu)
   if (g_seq.haltOn == 3) g_seq.halted = true;
 
-  return (g_seq.curOrder << 16) | g_seq.curRow;
+  // The row whose ticks are sounding: seqNextRow processes curRow then advances it, so curRow is
+  // already the NEXT row (one row early). prevRow is what Furnace's own getRow() reports.
+  return (g_seq.prevOrder << 16) | g_seq.prevRow;
 }
 
 EMSCRIPTEN_KEEPALIVE

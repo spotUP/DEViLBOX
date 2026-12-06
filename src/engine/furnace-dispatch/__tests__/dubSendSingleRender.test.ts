@@ -6,6 +6,10 @@
  * dub channel enabled (the default after song load) the song ran at double
  * speed and the main output heard every other block: bruno_time.fur sounded
  * time-stretched and flanged. The send now reads the channel's scope ring.
+ *
+ * Isolation slots (per-channel effect routing) did the same: they muted every
+ * other channel and rendered the chip again per slot. The isolated channels
+ * now play on a C++ shadow chip (setIsoMask / renderIso), rendered once.
  */
 import { describe, it, expect, beforeAll } from 'vitest';
 import { readFileSync } from 'node:fs';
@@ -46,9 +50,13 @@ const OSC_PER_BLOCK = Math.round(BLOCK * 65536 / 48000);
 function amigaSong() {
   const heap = new ArrayBuffer(65536 * 2);
   let renders = 0;
+  let isoRenders = 0;
   let needle = 0;
+  const isoMasks: [number, number, number][] = [];
   const calls: Record<string, unknown> = {
     render: () => { renders++; needle = (needle + OSC_PER_BLOCK) & 0xffff; },
+    setIsoMask: (h: number, slot: number, mask: number) => { isoMasks.push([h, slot, mask]); },
+    renderIso: () => { isoRenders++; p.outputBufferL.fill(0.5); p.outputBufferR.fill(0.5); },
     getOscNeedle: () => needle,
     readOsc: (_h: number, _ch: number, _end: number, ptr: number, count: number) => {
       new Int16Array(heap, ptr, count).fill(16384);
@@ -66,7 +74,7 @@ function amigaSong() {
   p.updateBufferViews = () => {};
   p.getHeapBuffer = () => heap;
   const outputs = Array.from({ length: 37 }, () => [new Float32Array(BLOCK), new Float32Array(BLOCK)]);
-  return { p, outputs, renders: () => renders };
+  return { p, outputs, renders: () => renders, isoRenders: () => isoRenders, isoMasks };
 }
 
 describe('dub sends on the dispatch worklet', () => {
@@ -83,5 +91,26 @@ describe('dub sends on the dispatch worklet', () => {
     p.process([], outputs, {});
     p.process([], outputs, {});
     expect(Math.max(...outputs[5][0].map(Math.abs))).toBeGreaterThan(0);
+  });
+});
+
+describe('isolation slots on the dispatch worklet', () => {
+  it('render each chip once per block with a channel routed to an effect slot', async () => {
+    const { p, outputs, renders, isoRenders, isoMasks } = amigaSong();
+    await p.handleMessage({ type: 'addIsolation', slotIndex: 0, channelMask: 0b10 });
+    for (let b = 0; b < 10; b++) p.process([], outputs, {});
+    expect(renders()).toBe(10);
+    expect(isoRenders()).toBe(10);
+    expect(isoMasks).toEqual([[1, 0, 0b10]]);
+    expect(Math.max(...outputs[1][0].map(Math.abs))).toBeGreaterThan(0);
+  });
+
+  it('hand the slot back to the chip when the isolation is removed', async () => {
+    const { p, outputs, isoMasks } = amigaSong();
+    await p.handleMessage({ type: 'addIsolation', slotIndex: 0, channelMask: 0b10 });
+    p.process([], outputs, {});
+    await p.handleMessage({ type: 'removeIsolation', slotIndex: 0 });
+    p.process([], outputs, {});
+    expect(isoMasks).toEqual([[1, 0, 0b10], [1, 0, 0]]);
   });
 });
