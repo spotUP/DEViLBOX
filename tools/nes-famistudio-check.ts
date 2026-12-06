@@ -88,6 +88,9 @@ function furnaceTicks(furPath: string, _hz: number, ticks: number, ay?: Array<Ar
     // the block each stream last started (0x95), to drop a stale 0x93 loop restart outside it (vgmOps.cpp:128-157 never clears
     // loopSample when a new non-loopable sample starts, so the replaced sample's loop still fires; nes.cpp playback does not).
     const dacBlocks: Record<number, Array<[number, number]>> = {}, streamType: number[] = [], streamSpan: Array<[number, number] | undefined> = [];
+    // Rate (0x92) and the VGM sample where the current play's first pass ends: runStreams (vgmOps.cpp:2100-2150) inserts a 0x93 mode 0x81
+    // there for a loopable sample (loopStart..loopEnd). That is the sample looping, not a note start (nes.cpp and the ROM loop in place).
+    const streamRate: number[] = [], passEnd: Array<number | undefined> = [];
     const perTick = 44100 / 60; // bin by 60 Hz NES frame (the ROM's time base), not by Furnace tick: a 50/56 Hz song's ticks are not frames
     while (i < b.length) {
       const c = b[i];
@@ -109,9 +112,15 @@ function furnaceTicks(furPath: string, _hz: number, ticks: number, ay?: Array<Ar
         // DAC stream = Furnace PCM mode ($4011 sample stream, dpcmMode=false): start (93/95) and stop (94) binned as pseudo writes $4018/$4019.
         const t = Math.floor(sample / perTick + 0.5), sid = b[i + 1];
         if (c === 0x91) streamType[sid] = b[i + 2];
+        if (c === 0x92) streamRate[sid] = b.readUInt32LE(i + 2);
         if (c === 0x95) streamSpan[sid] = dacBlocks[streamType[sid]]?.[b.readUInt16LE(i + 2)];
         const span = streamSpan[sid], off = c === 0x93 ? b.readUInt32LE(i + 2) : 0;
         if (c === 0x93 && span && (off < span[0] || off >= span[0] + span[1])) { i += 11; continue; }
+        const loopInsert = c === 0x93 && passEnd[sid] !== undefined && Math.abs(sample - passEnd[sid]!) <= perTick;
+        const playLen = c === 0x95 ? span?.[1] : c === 0x93 ? b.readUInt32LE(i + 7) : undefined;
+        if (c === 0x94 || loopInsert) passEnd[sid] = undefined;
+        else if (playLen && streamRate[sid]) passEnd[sid] = sample + playLen * 44100 / streamRate[sid];
+        if (loopInsert) { i += 11; continue; }
         if (t < ticks && (c === 0x93 || c === 0x95)) out[t].push([0x4018, 1]); else if (t < ticks && c === 0x94) out[t].push([0x4019, 0]);
         i += [5, 5, 6, 11, 2, 5][c - 0x90];
       }
