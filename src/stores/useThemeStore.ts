@@ -4,6 +4,12 @@
 
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
+import {
+  DEFAULT_HARDCORE_SKIN,
+  THEME_STORE_VERSION,
+  isHardcoreThemeId,
+  migrateThemeStoreV1,
+} from '@/lib/persistence/migrations/themeHardcoreV1';
 
 export interface ThemeColors {
   // Background colors
@@ -140,6 +146,65 @@ const modernTheme: Theme = {
 // Built-in themes (immutable)
 const builtinThemes: Theme[] = [modernTheme];
 
+// Hardcore skins: original Amiga tracker looks (AMIGA-HARDCORE). Ids start with
+// `hardcore-`; src/styles/hardcore.css styles the chrome under [data-theme^="hardcore-"].
+// Kept out of `themes` so the normal theme pickers never list them.
+// Workbench 1.3 palette: blue #0055AA, white #FFFFFF, black #000022, orange #FF8800.
+const WB13_BLUE = '#0055AA';
+const WB13_WHITE = '#FFFFFF';
+const WB13_BLACK = '#000022';
+const WB13_ORANGE = '#FF8800';
+const workbench13Theme: Theme = {
+  id: 'hardcore-wb13',
+  name: 'Workbench 1.3',
+  colors: {
+    bg: WB13_BLUE,
+    bgSecondary: WB13_BLUE,
+    bgTertiary: WB13_BLUE,
+    bgHover: WB13_BLACK,
+    bgActive: WB13_ORANGE,
+    border: WB13_BLACK,
+    borderLight: WB13_WHITE,
+    accent: WB13_ORANGE,
+    accentSecondary: WB13_BLACK,
+    accentHighlight: WB13_WHITE,
+    accentGlow: 'rgba(255, 136, 0, 0.35)',
+    text: WB13_WHITE,
+    textSecondary: WB13_WHITE,
+    textMuted: WB13_ORANGE,
+    textInverse: WB13_BLACK,
+    // Four-colour palette: error and warning share orange.
+    error: WB13_ORANGE,
+    success: WB13_WHITE,
+    warning: WB13_ORANGE,
+    trackerRowEven: WB13_BLUE,
+    trackerRowOdd: WB13_BLUE,
+    trackerRowHighlight: '#004488',
+    trackerRowCurrent: WB13_BLACK,
+    trackerCenterLine: 'rgba(255, 136, 0, 0.35)',
+    trackerRowCursor: '#FF880066',
+    trackerBorder: WB13_BLACK,
+    cellNote: WB13_WHITE,
+    cellInstrument: WB13_ORANGE,
+    cellVolume: WB13_WHITE,
+    cellEffect: WB13_ORANGE,
+    cellAccent: WB13_ORANGE,
+    cellSlide: WB13_WHITE,
+    cellEmpty: '#3377BB',
+    playbackCursor: WB13_ORANGE,
+    currentRowText: WB13_WHITE,
+    panelShadow: WB13_BLACK,
+    fontFamily: "'Topaz8', monospace",
+    monoFontFamily: "'Topaz8', monospace",
+    fontSize: '8px',
+    buttonRadius: '0',
+    buttonStyle: 'beveled',
+  },
+};
+
+/** Hardcore skins, listed only by the Settings > Theme skin picker. */
+export const hardcoreThemes: Theme[] = [workbench13Theme];
+
 // Placeholder custom theme (uses Modern colors until user customizes)
 const defaultCustomTheme: Theme = { id: 'custom', name: 'Custom', colors: { ...modernTheme.colors } };
 
@@ -152,6 +217,11 @@ function rebuildThemesList(customColors: ThemeColors | null) {
   const colors = customColors ? { ...modernTheme.colors, ...customColors } : { ...modernTheme.colors };
   const customTheme: Theme = { id: 'custom', name: 'Custom', colors };
   themes = [...builtinThemes, customTheme];
+}
+
+/** Any theme by id: normal themes (incl. Custom) and hardcore skins. */
+function findTheme(id: string): Theme | undefined {
+  return themes.find(t => t.id === id) ?? hardcoreThemes.find(t => t.id === id);
 }
 
 /** Default custom theme — clone of Modern as starting point */
@@ -243,6 +313,13 @@ export type ThemeColorKey = NonNullable<{ [K in keyof ThemeColors]-?: K extends 
 interface ThemeStore {
   currentThemeId: string;
   customThemeColors: ThemeColors | null;
+  /** Hardcore mode on: currentThemeId is hardcoreSkinId. */
+  hardcoreMode: boolean;
+  hardcoreSkinId: string;
+  /** Normal theme to restore when hardcore mode is switched off. */
+  previousThemeId: string;
+  setHardcoreMode: (on: boolean) => void;
+  setHardcoreSkin: (skinId: string) => void;
   setTheme: (themeId: string) => void;
   getCurrentTheme: () => Theme;
   setCustomColor: (key: ThemeColorKey, value: string) => void;
@@ -313,6 +390,20 @@ export const useThemeStore = create<ThemeStore>()(
     (set, get) => ({
       currentThemeId: 'modern',
       customThemeColors: null,
+      hardcoreMode: false,
+      hardcoreSkinId: DEFAULT_HARDCORE_SKIN,
+      previousThemeId: 'modern',
+
+      setHardcoreMode: (on: boolean) => {
+        const { hardcoreSkinId, previousThemeId } = get();
+        get().setTheme(on ? hardcoreSkinId : previousThemeId);
+      },
+
+      setHardcoreSkin: (skinId: string) => {
+        if (!hardcoreThemes.some(t => t.id === skinId)) return;
+        if (get().hardcoreMode) get().setTheme(skinId);
+        else set({ hardcoreSkinId: skinId });
+      },
 
       setTheme: (themeId: string) => {
         if (themeId === 'custom') {
@@ -321,22 +412,32 @@ export const useThemeStore = create<ThemeStore>()(
           if (!customThemeColors) {
             const colors = getDefaultCustomColors();
             rebuildThemesList(colors);
-            set({ customThemeColors: colors, currentThemeId: 'custom' });
+            set({ customThemeColors: colors, currentThemeId: 'custom', hardcoreMode: false, previousThemeId: 'custom' });
             const customTheme = themes.find(t => t.id === 'custom');
             if (customTheme) applyTheme(customTheme);
             return;
           }
         }
-        const theme = themes.find(t => t.id === themeId);
-        if (theme) {
-          applyTheme(theme);
-          set({ currentThemeId: themeId });
+        const theme = findTheme(themeId);
+        if (!theme) return;
+        applyTheme(theme);
+        if (isHardcoreThemeId(themeId)) {
+          // Entering hardcore mode remembers the normal theme to restore.
+          const { hardcoreMode, currentThemeId } = get();
+          set({
+            currentThemeId: themeId,
+            hardcoreMode: true,
+            hardcoreSkinId: themeId,
+            previousThemeId: hardcoreMode ? get().previousThemeId : currentThemeId,
+          });
+        } else {
+          set({ currentThemeId: themeId, hardcoreMode: false, previousThemeId: themeId });
         }
       },
 
       getCurrentTheme: () => {
         const { currentThemeId } = get();
-        return themes.find(t => t.id === currentThemeId) || modernTheme;
+        return findTheme(currentThemeId) || modernTheme;
       },
 
       setCustomColor: (key: ThemeColorKey, value: string) => {
@@ -368,13 +469,15 @@ export const useThemeStore = create<ThemeStore>()(
         if (!source) return;
         const colors = { ...source.colors };
         rebuildThemesList(colors);
-        set({ customThemeColors: colors, currentThemeId: 'custom' });
+        set({ customThemeColors: colors, currentThemeId: 'custom', hardcoreMode: false, previousThemeId: 'custom' });
         const customTheme = themes.find(t => t.id === 'custom');
         if (customTheme) applyTheme(customTheme);
       },
     }),
     {
       name: 'devilbox-theme',
+      version: THEME_STORE_VERSION,
+      migrate: (persisted, version) => migrateThemeStoreV1(persisted, version) as ThemeStore,
       onRehydrateStorage: () => (state) => {
         // Rebuild themes list from persisted custom colors
         if (state?.customThemeColors) {
@@ -383,8 +486,10 @@ export const useThemeStore = create<ThemeStore>()(
         // Apply theme after rehydration
         if (state) {
           // A persisted id of a removed preset theme falls back to Modern.
-          if (!themes.some(t => t.id === state.currentThemeId)) state.currentThemeId = modernTheme.id;
-          const theme = themes.find(t => t.id === state.currentThemeId) || modernTheme;
+          if (!findTheme(state.currentThemeId)) state.currentThemeId = modernTheme.id;
+          if (!findTheme(state.previousThemeId) || isHardcoreThemeId(state.previousThemeId)) state.previousThemeId = modernTheme.id;
+          state.hardcoreMode = isHardcoreThemeId(state.currentThemeId);
+          const theme = findTheme(state.currentThemeId) || modernTheme;
           applyTheme(theme);
         }
       },
@@ -407,6 +512,6 @@ if (typeof window !== 'undefined') {
     }
   }
   if (customColors) rebuildThemesList(customColors);
-  const theme = themes.find(t => t.id === themeId) || modernTheme;
+  const theme = findTheme(themeId) || modernTheme;
   applyTheme(theme);
 }

@@ -130,6 +130,11 @@ export function useSettingsDialog({ isOpen }: UseSettingsDialogOptions) {
   const copyThemeToCustom = useThemeStore((s) => s.copyThemeToCustom);
   const setCustomColor = useThemeStore((s) => s.setCustomColor);
   const resetCustomTheme = useThemeStore((s) => s.resetCustomTheme);
+  const hardcoreMode = useThemeStore((s) => s.hardcoreMode);
+  const setHardcoreMode = useThemeStore((s) => s.setHardcoreMode);
+  const hardcoreSkinId = useThemeStore((s) => s.hardcoreSkinId);
+  const setHardcoreSkin = useThemeStore((s) => s.setHardcoreSkin);
+  const previousThemeId = useThemeStore((s) => s.previousThemeId);
 
   // ── Store: useSettingsStore ──────────────────────────────────────────────
   const welcomeJingleEnabled = useSettingsStore((s) => s.welcomeJingleEnabled);
@@ -363,6 +368,7 @@ export function useSettingsDialog({ isOpen }: UseSettingsDialogOptions) {
     jogWheelSensitivity, setJogWheelSensitivity,
     // Theme store
     currentThemeId, setTheme, customThemeColors, copyThemeToCustom,
+    hardcoreMode, setHardcoreMode, hardcoreSkinId, setHardcoreSkin, previousThemeId,
     setCustomColor, resetCustomTheme,
     // Settings store
     welcomeJingleEnabled, setWelcomeJingleEnabled,

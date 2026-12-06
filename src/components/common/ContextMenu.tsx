@@ -473,6 +473,8 @@ interface DropdownButtonProps {
   disabled?: boolean;
   /** Custom z-index for dropdown menu (default: 100) */
   zIndex?: number;
+  /** data-ui hook for skin CSS (hardcore.css), e.g. "select". */
+  dataUi?: string;
 }
 
 export const DropdownButton: React.FC<DropdownButtonProps> = ({
@@ -482,6 +484,7 @@ export const DropdownButton: React.FC<DropdownButtonProps> = ({
   style,
   disabled = false,
   zIndex,
+  dataUi,
 }) => {
   const buttonRef = useRef<HTMLButtonElement>(null);
   const [isOpen, setIsOpen] = useState(false);
@@ -513,6 +516,7 @@ export const DropdownButton: React.FC<DropdownButtonProps> = ({
         ref={buttonRef}
         onClick={handleClick}
         disabled={disabled}
+        data-ui={dataUi}
         className={`whitespace-nowrap ${className}`}
         style={style}
       >

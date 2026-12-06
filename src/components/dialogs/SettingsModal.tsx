@@ -6,7 +6,7 @@
 import React, { useState } from 'react';
 import { X, Maximize2, Keyboard, Usb, Search } from 'lucide-react';
 import { useUIStore } from '@stores/useUIStore';
-import { themes, THEME_TOKEN_GROUPS } from '@stores/useThemeStore';
+import { themes, hardcoreThemes, THEME_TOKEN_GROUPS } from '@stores/useThemeStore';
 import { type SIDEngineType } from '@stores/useSettingsStore';
 import { SID_ENGINES } from '@engine/deepsid/DeepSIDEngineManager';
 import { useModlandContributionModal } from '@stores/useModlandContributionModal';
@@ -152,12 +152,30 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
                   <div className="flex items-center justify-between">
                     <label className="text-ft2-text text-xs font-mono">Theme:</label>
                     <CustomSelect
-                      value={s.currentThemeId}
+                      value={s.hardcoreMode ? s.previousThemeId : s.currentThemeId}
                       onChange={(v) => s.setTheme(v)}
                       options={themes.map((theme) => ({ value: theme.id, label: theme.name }))}
                       className="bg-ft2-bg border border-ft2-border text-ft2-text text-xs font-mono px-2 py-1"
                     />
                   </div>
+
+                  {/* Hardcore mode: original Amiga tracker looks. Off restores the theme above.
+                      Room for a later "Follow the song format" setting below the skin select. */}
+                  <div className="flex items-center justify-between">
+                    <label className="text-ft2-text text-xs font-mono">Hardcore mode:</label>
+                    <Toggle label="" value={s.hardcoreMode} onChange={s.setHardcoreMode} size="sm" />
+                  </div>
+                  {s.hardcoreMode && (
+                    <div className="flex items-center justify-between">
+                      <label className="text-ft2-text text-xs font-mono">Skin:</label>
+                      <CustomSelect
+                        value={s.hardcoreSkinId}
+                        onChange={(v) => s.setHardcoreSkin(v)}
+                        options={hardcoreThemes.map((skin) => ({ value: skin.id, label: skin.name }))}
+                        className="bg-ft2-bg border border-ft2-border text-ft2-text text-xs font-mono px-2 py-1"
+                      />
+                    </div>
+                  )}
 
                   {/* Custom Theme Editor */}
                   {s.currentThemeId === 'custom' && s.customThemeColors && (

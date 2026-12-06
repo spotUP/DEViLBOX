@@ -1,0 +1,198 @@
+/*
+ * Hardcore skins (AMIGA-HARDCORE): original Amiga tracker looks for the DOM chrome.
+ *
+ * One rule set for every skin, scoped under [data-theme^="hardcore-"]. Per-skin
+ * differences are the --hc-* variables set per data-theme value. Colours come from
+ * the skin's theme tokens (useThemeStore), so these rules only change shape, font
+ * and the original gadget images shipped under public/hardcore/<skin>/.
+ *
+ * Pixels: 1 Amiga pixel = 1 CSS pixel, so the device pixel ratio gives the integer
+ * scale (1x, 2x, 3x). --hc-scale stays 1 until a scale setting exists.
+ * Modern themes never match these selectors, so they are unchanged.
+ */
+
+@font-face {
+  font-family: 'Topaz8';
+  src: url('/hardcore/wb13/topaz-8.ttf') format('truetype');
+  font-display: block;
+}
+
+[data-theme="hardcore-wb13"] {
+  --hc-scale: 1;
+  --hc-font: 'Topaz8', monospace;
+  --hc-light: #FFFFFF;
+  --hc-dark: #000022;
+  --hc-fill: #0055AA;
+  --hc-select: #FF8800;
+  --hc-titlebar: url('/hardcore/wb13/gadgets/FrameTop.png');
+  --hc-closer: url('/hardcore/wb13/gadgets/Closer.png');
+  --hc-requester: url('/hardcore/wb13/gadgets/ReqBgr.png');
+  --hc-check: url('/hardcore/wb13/gadgets/Check.png');
+  --hc-cycle: url('/hardcore/wb13/gadgets/Cycle.png');
+  --hc-scroll-track: url('/hardcore/wb13/gadgets/VertSliderBgr.png');
+  --hc-scroll-thumb: url('/hardcore/wb13/gadgets/VertSlider.png');
+}
+
+/* Application frame and text: pixel font at its native size, no smoothing. */
+[data-theme^="hardcore-"] body,
+[data-theme^="hardcore-"] body * {
+  font-family: var(--hc-font) !important;
+  font-size: calc(8px * var(--hc-scale)) !important;
+  font-weight: normal !important;
+  font-style: normal !important;
+  letter-spacing: 0 !important;
+  text-shadow: none !important;
+  -webkit-font-smoothing: none;
+  -moz-osx-font-smoothing: unset;
+}
+
+[data-theme^="hardcore-"] body {
+  background: var(--hc-fill);
+  image-rendering: pixelated;
+}
+
+[data-theme^="hardcore-"] img {
+  image-rendering: pixelated;
+}
+
+[data-theme^="hardcore-"] body *,
+[data-theme^="hardcore-"] body *::before,
+[data-theme^="hardcore-"] body *::after {
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  transition-duration: 0s !important;
+}
+
+/* Gadgets: Button, select trigger, text inputs. Workbench 1.3 raised box:
+   light top-left edge, dark bottom-right edge; pressed swaps the edges. */
+[data-theme^="hardcore-"] [data-ui="button"],
+[data-theme^="hardcore-"] [data-ui="select"],
+[data-theme^="hardcore-"] [data-ui="modal-close"] {
+  background: var(--hc-fill) !important;
+  color: var(--hc-light) !important;
+  border-style: solid !important;
+  border-width: 1px !important;
+  border-color: var(--hc-light) var(--hc-dark) var(--hc-dark) var(--hc-light) !important;
+}
+
+[data-theme^="hardcore-"] [data-ui="button"]:hover:not(:disabled),
+[data-theme^="hardcore-"] [data-ui="select"]:hover:not(:disabled) {
+  background: var(--hc-fill) !important;
+}
+
+[data-theme^="hardcore-"] [data-ui="button"]:active:not(:disabled),
+[data-theme^="hardcore-"] [data-ui="select"]:active:not(:disabled) {
+  background: var(--hc-select) !important;
+  color: var(--hc-dark) !important;
+  border-color: var(--hc-dark) var(--hc-light) var(--hc-light) var(--hc-dark) !important;
+}
+
+/* Cycle gadget mark on the select trigger, as in the 1.3 cycle gadget. */
+[data-theme^="hardcore-"] [data-ui="select"] {
+  padding-left: 20px !important;
+  background: var(--hc-cycle) no-repeat 0 50%, var(--hc-fill) !important;
+}
+
+[data-theme^="hardcore-"] [data-ui="select"] svg {
+  display: none;
+}
+
+/* String gadget: sunken box. */
+[data-theme^="hardcore-"] input:not([type="checkbox"]):not([type="radio"]):not([type="range"]),
+[data-theme^="hardcore-"] textarea {
+  background: var(--hc-fill) !important;
+  color: var(--hc-light) !important;
+  border-style: solid !important;
+  border-width: 1px !important;
+  border-color: var(--hc-dark) var(--hc-light) var(--hc-light) var(--hc-dark) !important;
+  caret-color: var(--hc-select);
+  outline: none !important;
+}
+
+[data-theme^="hardcore-"] input:focus,
+[data-theme^="hardcore-"] textarea:focus {
+  outline: 1px solid var(--hc-select) !important;
+}
+
+[data-theme^="hardcore-"] ::selection {
+  background: var(--hc-select);
+  color: var(--hc-dark);
+}
+
+/* Modal: a requester window on the 1.3 dither pattern, title bar from FrameTop. */
+[data-theme^="hardcore-"] [data-ui="modal"] {
+  background: var(--hc-requester) repeat, var(--hc-fill) !important;
+  border: 1px solid var(--hc-light) !important;
+  outline: 1px solid var(--hc-dark);
+}
+
+[data-theme^="hardcore-"] [data-ui="modal-header"] {
+  min-height: 20px;
+  background: var(--hc-titlebar) repeat-x, var(--hc-fill) !important;
+  border-bottom: 1px solid var(--hc-dark) !important;
+}
+
+[data-theme^="hardcore-"] [data-ui="modal-header"] h2,
+[data-theme^="hardcore-"] [data-ui="modal-header"] h3 {
+  background: var(--hc-light);
+  color: var(--hc-fill) !important;
+  padding: 0 2px;
+}
+
+[data-theme^="hardcore-"] [data-ui="modal-close"] {
+  width: 24px;
+  height: 20px;
+  padding: 0 !important;
+  background: var(--hc-closer) no-repeat 0 0 !important;
+  border: 0 !important;
+}
+
+[data-theme^="hardcore-"] [data-ui="modal-close"] svg {
+  visibility: hidden;
+}
+
+/* Toggle: the 1.3 check-box gadget. */
+[data-theme^="hardcore-"] .toggle-switch {
+  width: 13px !important;
+  height: 14px !important;
+  background: var(--hc-fill) !important;
+  border-style: solid !important;
+  border-width: 1px !important;
+  border-color: var(--hc-light) var(--hc-dark) var(--hc-dark) var(--hc-light) !important;
+}
+
+[data-theme^="hardcore-"] .toggle-switch.toggle-on {
+  background: var(--hc-check) no-repeat 0 0 !important;
+  border: 0 !important;
+}
+
+[data-theme^="hardcore-"] .toggle-thumb {
+  display: none !important;
+}
+
+/* Scrollbars: the 1.3 proportional gadget. */
+[data-theme^="hardcore-"] ::-webkit-scrollbar {
+  width: 16px !important;
+  height: 16px !important;
+}
+
+[data-theme^="hardcore-"] ::-webkit-scrollbar-track {
+  background: var(--hc-scroll-track) repeat-y, var(--hc-fill) !important;
+}
+
+[data-theme^="hardcore-"] ::-webkit-scrollbar-thumb {
+  background: var(--hc-scroll-thumb) repeat-y, var(--hc-light) !important;
+  border: 1px solid var(--hc-dark) !important;
+  border-radius: 0 !important;
+}
+
+[data-theme^="hardcore-"] ::-webkit-scrollbar-corner {
+  background: var(--hc-fill);
+}
+
+/* Chrome uses ::-webkit-scrollbar only while scrollbar-color/-width are unset;
+   .scrollbar-modern sets them, so reset here (hidden scrollbars stay hidden). */
+[data-theme^="hardcore-"] *:not(.scrollbar-hidden) {
+  scrollbar-color: auto !important;
+  scrollbar-width: auto !important;
+}

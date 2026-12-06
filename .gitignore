@@ -231,6 +231,8 @@ wasm/*/*-wasm/build/
 
 # Screenshot files (design reference, not source)
 *.png
+# Hardcore skin gadget images are shipped assets, not screenshots
+!public/hardcore/**/*.png
 
 # Claude agent worktrees
 .claude/worktrees/

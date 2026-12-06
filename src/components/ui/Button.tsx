@@ -121,6 +121,7 @@ export const Button: React.FC<ButtonProps> = ({
   return (
     <button
       {...props}
+      data-ui="button"
       className={buttonClasses}
       disabled={disabled || loading}
     >

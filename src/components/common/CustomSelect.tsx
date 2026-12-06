@@ -104,6 +104,7 @@ export const CustomSelect: React.FC<CustomSelectProps> = ({
 
   return (
     <DropdownButton
+      dataUi="select"
       items={menuItems}
       className={className ?? defaultClassName}
       style={style}

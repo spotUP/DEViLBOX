@@ -258,6 +258,7 @@ export const Modal: React.FC<ModalProps> = ({
     >
       <div 
         ref={modalRef}
+        data-ui="modal"
         role="dialog"
         aria-modal="true"
         tabIndex={-1}

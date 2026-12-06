@@ -8,6 +8,7 @@ startConsoleCapture();
 import { createRoot } from 'react-dom/client'
 import { enableMapSet } from 'immer'
 import './index.css'
+import './styles/hardcore.css'
 import App from './App.tsx'
 import { ErrorBoundary } from './components/ErrorBoundary.tsx'
 import { ResponsiveProvider } from './contexts/ResponsiveContext.tsx'
