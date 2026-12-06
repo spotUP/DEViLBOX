@@ -290,6 +290,21 @@ struct DispatchInstance {
   bool bbInitialized;
   int renderCount;
 
+  // Per-channel effect isolation. A chip renders exactly once per audio
+  // block (every render advances its clock), so the isolated channels cannot
+  // come from a second muted render of this chip. Each isolation slot holds a
+  // shadow instance of the same chip sharing this engine (instruments,
+  // samples, wavetables, compat flags), fed the same commands and ticks, with
+  // every channel outside the slot muted; this chip mutes the isolated ones.
+  // Each instance renders once per block, so all stay on the song clock.
+  DispatchInstance* iso[4];
+  unsigned long long isoMask[4];   // local channels per slot
+  unsigned long long userMute;     // channels the user muted
+  unsigned long long appliedMute;  // what muteChannel was last told
+  bool skipWrites;
+  bool samplesRendered;
+  std::string flagsStr;            // last set_flags string, replayed on shadows
+
   DispatchInstance():
     dispatch(nullptr),
     platformType(0),
@@ -304,7 +319,12 @@ struct DispatchInstance {
     useDirect(false),
     chipOuts(1),
     bbInitialized(false),
-    renderCount(0) {
+    renderCount(0),
+    userMute(0),
+    appliedMute(0),
+    skipWrites(false),
+    samplesRendered(false) {
+    for (int s = 0; s < 4; s++) { iso[s] = nullptr; isoMask[s] = 0; }
     for (int i = 0; i < 2; i++) {
       bb[i] = nullptr;
       bbIn[i] = nullptr;
@@ -315,6 +335,8 @@ struct DispatchInstance {
   }
 
   ~DispatchInstance() {
+    // Shadows point at this engine: they go first.
+    for (int s = 0; s < 4; s++) delete iso[s];
     if (dispatch) {
       dispatch->quit();
       delete dispatch;
@@ -387,6 +409,27 @@ struct DispatchInstance {
     }
   }
 
+  /** Mute what the user muted plus, here, the isolated channels and, in
+   *  each shadow, every channel outside its slot. Only changes reach the chip. */
+  void applyMutes() {
+    unsigned long long anyIso = 0;
+    for (int s = 0; s < 4; s++) anyIso |= isoMask[s];
+    setMutes(userMute | anyIso);
+    for (int s = 0; s < 4; s++) {
+      if (iso[s]) iso[s]->setMutes(userMute | ~isoMask[s]);
+    }
+  }
+
+  void setMutes(unsigned long long want) {
+    const int n = numChannels < 64 ? numChannels : 64;
+    for (int ch = 0; ch < n; ch++) {
+      const unsigned long long bit = 1ULL << ch;
+      if (((want ^ appliedMute) & bit) == 0) continue;
+      dispatch->muteChannel(ch, (want & bit) != 0);
+      appliedMute ^= bit;
+    }
+  }
+
   void ensureBbReadOut(int size) {
     if (size <= bbReadOutSize) return;
     bbReadOutSize = size;
@@ -409,8 +452,11 @@ extern "C" {
  * Create a dispatch instance for the given platform type.
  * Returns a handle (>0) on success, 0 on failure.
  */
-EMSCRIPTEN_KEEPALIVE
-int furnace_dispatch_create(int platformType, int sampleRate) {
+/**
+ * Build a chip instance. `engine` null: the instance owns its engine (a
+ * song chip). Otherwise it plays from that engine (an isolation shadow).
+ */
+static DispatchInstance* newInstance(int platformType, int sampleRate, DivEngine* engine) {
   DispatchInstance* inst = new DispatchInstance();
   inst->platformType = platformType;
   inst->sampleRate = sampleRate;
@@ -918,7 +964,7 @@ int furnace_dispatch_create(int platformType, int sampleRate) {
     default:
       printf("[FurnaceDispatch] Unknown platform type: %d\n", platformType);
       delete inst;
-      return 0;
+      return nullptr;
   }
 
   // Set core quality BEFORE init (matches Furnace's dispatchContainer.cpp)
@@ -944,11 +990,11 @@ int furnace_dispatch_create(int platformType, int sampleRate) {
   }
 
   // Initialize the dispatch
-  int result = inst->dispatch->init(&inst->engine, inst->numChannels, sampleRate, flags);
+  int result = inst->dispatch->init(engine ? engine : &inst->engine, inst->numChannels, sampleRate, flags);
   if (result == 0) {
     printf("[FurnaceDispatch] Dispatch init failed for platform %d\n", platformType);
     delete inst;
-    return 0;
+    return nullptr;
   }
 
   // engine 258: pitch tables are built by the engine (notifyPitchTable), not by the chip
@@ -958,6 +1004,13 @@ int furnace_dispatch_create(int platformType, int sampleRate) {
 
   // Initialize blip_buffer resampling (matches Furnace's DivDispatchContainer)
   inst->initBlipBuffers();
+  return inst;
+}
+
+EMSCRIPTEN_KEEPALIVE
+int furnace_dispatch_create(int platformType, int sampleRate) {
+  DispatchInstance* inst = newInstance(platformType, sampleRate, nullptr);
+  if (!inst) return 0;
 
   int handle = g_nextHandle++;
   g_instances[handle] = inst;
@@ -990,15 +1043,16 @@ void furnace_dispatch_destroy(int handle) {
 extern "C" void furnace_dispatch_set_skip_writes(int handle, int skip) {
   auto it = g_instances.find(handle);
   if (it != g_instances.end()) {
+    it->second->skipWrites = skip != 0;
     it->second->dispatch->setSkipRegisterWrites(skip != 0);
+    for (DispatchInstance* sh : it->second->iso) if (sh) sh->dispatch->setSkipRegisterWrites(skip != 0);
   }
 }
 
-extern "C" EMSCRIPTEN_KEEPALIVE
-void furnace_dispatch_reset(int handle) {
-  auto it = g_instances.find(handle);
-  if (it != g_instances.end()) {
-    DispatchInstance* inst = it->second;
+static void setFlagsInstance(DispatchInstance* inst, DivConfig& flags);
+
+static void resetInstance(DispatchInstance* inst) {
+  {
     int oldRate = inst->dispatch->rate;
     // pitch tables depend on compat flags (linearPitch), chip flags and samples; reset() binds them to channels
     inst->dispatch->notifyPitchTable(-1);
@@ -1024,6 +1078,14 @@ void furnace_dispatch_reset(int handle) {
       inst->bbPrevSample[i] = 0;
     }
   }
+}
+
+extern "C" EMSCRIPTEN_KEEPALIVE
+void furnace_dispatch_reset(int handle) {
+  auto it = g_instances.find(handle);
+  if (it == g_instances.end()) return;
+  resetInstance(it->second);
+  for (DispatchInstance* sh : it->second->iso) if (sh) resetInstance(sh);
 }
 
 /**
@@ -1258,6 +1320,7 @@ int furnace_dispatch_cmd(int handle, int cmd, int chan, int val1, int val2) {
 
   DivCommand dc((DivDispatchCmds)cmd, (unsigned char)chan, val1, val2);
   int ret = inst->dispatch->dispatch(dc);
+  for (DispatchInstance* sh : inst->iso) if (sh) sh->dispatch->dispatch(dc);
 
   if (g_cmdLogEnabled && g_cmdLog.size() < 500000) {
     // Use pending global channel if set (from sequencer dispatchCmd), otherwise use local channel
@@ -1282,18 +1345,14 @@ void furnace_dispatch_tick(int handle) {
   auto it = g_instances.find(handle);
   if (it == g_instances.end()) return;
   it->second->dispatch->tick(true);
+  for (DispatchInstance* sh : it->second->iso) if (sh) sh->dispatch->tick(true);
 }
 
 /**
  * Render audio to float buffers using blip_buffer resampling.
  * Matches Furnace's DivDispatchContainer acquire/fillBuf flow.
  */
-EMSCRIPTEN_KEEPALIVE
-void furnace_dispatch_render(int handle, float* outL, float* outR, int numSamples) {
-  auto it = g_instances.find(handle);
-  if (it == g_instances.end()) return;
-
-  DispatchInstance* inst = it->second;
+static void renderInstance(DispatchInstance* inst, float* outL, float* outR, int numSamples) {
 
   // Fallback if blip_buffer not initialized
   if (!inst->bbInitialized || !inst->bb[0]) {
@@ -1366,6 +1425,66 @@ void furnace_dispatch_render(int handle, float* outL, float* outR, int numSample
   inst->renderCount++;
 }
 
+EMSCRIPTEN_KEEPALIVE
+void furnace_dispatch_render(int handle, float* outL, float* outR, int numSamples) {
+  auto it = g_instances.find(handle);
+  if (it == g_instances.end()) return;
+  renderInstance(it->second, outL, outR, numSamples);
+}
+
+/**
+ * Isolate `mask` (bit = this chip's channel) into slot 0-3. The chip stops
+ * playing those channels; furnace_dispatch_render_iso plays only them, from
+ * a shadow chip that follows the same song. Mask 0 removes the slot.
+ * The shadow starts silent: a note already sounding is heard from its next
+ * trigger on (chip state cannot be copied).
+ */
+EMSCRIPTEN_KEEPALIVE
+void furnace_dispatch_set_iso_mask(int handle, int slot, unsigned int mask) {
+  auto it = g_instances.find(handle);
+  if (it == g_instances.end() || slot < 0 || slot >= 4) return;
+  DispatchInstance* inst = it->second;
+  if (mask != 0 && !inst->iso[slot]) {
+    DispatchInstance* sh = newInstance(inst->platformType, inst->sampleRate, &inst->engine);
+    if (!sh) return;
+    if (!inst->flagsStr.empty()) {
+      DivConfig flags;
+      flags.loadFromMemory(inst->flagsStr.c_str());
+      setFlagsInstance(sh, flags);
+    }
+    resetInstance(sh);
+    if (inst->samplesRendered) sh->dispatch->renderSamples(0);
+    sh->dispatch->setSkipRegisterWrites(inst->skipWrites);
+    inst->iso[slot] = sh;
+  } else if (mask == 0 && inst->iso[slot]) {
+    delete inst->iso[slot];
+    inst->iso[slot] = nullptr;
+  }
+  inst->isoMask[slot] = mask;
+  inst->applyMutes();
+}
+
+/** One block of an isolation slot's channels; silence when the slot is empty. */
+EMSCRIPTEN_KEEPALIVE
+void furnace_dispatch_render_iso(int handle, int slot, float* outL, float* outR, int numSamples) {
+  auto it = g_instances.find(handle);
+  DispatchInstance* sh = (it != g_instances.end() && slot >= 0 && slot < 4) ? it->second->iso[slot] : nullptr;
+  if (!sh) {
+    memset(outL, 0, numSamples * sizeof(float));
+    memset(outR, 0, numSamples * sizeof(float));
+    return;
+  }
+  renderInstance(sh, outL, outR, numSamples);
+}
+
+/** The chip a channel's scope lives on: its isolation shadow, if any. */
+static DivDispatch* oscSource(DispatchInstance* inst, int chan) {
+  for (int s = 0; s < 4; s++) {
+    if (inst->iso[s] && chan < 64 && (inst->isoMask[s] >> chan) & 1) return inst->iso[s]->dispatch;
+  }
+  return inst->dispatch;
+}
+
 /**
  * Get number of channels.
  */
@@ -1391,7 +1510,7 @@ EMSCRIPTEN_KEEPALIVE
 int furnace_dispatch_get_osc_needle(int handle, int chan) {
   auto it = g_instances.find(handle);
   if (it != g_instances.end() && chan >= 0 && chan < it->second->numChannels) {
-    DivDispatchOscBuffer* buf = it->second->dispatch->getOscBuffer(chan);
+    DivDispatchOscBuffer* buf = oscSource(it->second, chan)->getOscBuffer(chan);
     return buf != nullptr ? (int)((buf->needle >> OSCBUF_PREC) & 0xffff) : -1;
   }
   return 0;
@@ -1408,7 +1527,7 @@ void furnace_dispatch_read_osc(int handle, int chan, int end, short* outBuf, int
   auto it = g_instances.find(handle);
   if (it == g_instances.end()) return;
   if (chan < 0 || chan >= it->second->numChannels) return;
-  DivDispatchOscBuffer* buf = it->second->dispatch->getOscBuffer(chan);
+  DivDispatchOscBuffer* buf = oscSource(it->second, chan)->getOscBuffer(chan);
   if (!buf || count <= 0) return;
   if (count > 65536) count = 65536;
 
@@ -1445,7 +1564,11 @@ void furnace_dispatch_mute(int handle, int chan, int mute) {
   // wrong chip, mute-all looping the song's channel count) would index past
   // the platform's per-channel arrays.
   if (it != g_instances.end() && chan >= 0 && chan < it->second->numChannels) {
-    it->second->dispatch->muteChannel(chan, mute != 0);
+    DispatchInstance* inst = it->second;
+    if (chan >= 64) { inst->dispatch->muteChannel(chan, mute != 0); return; }
+    if (mute) inst->userMute |= 1ULL << chan;
+    else inst->userMute &= ~(1ULL << chan);
+    inst->applyMutes();
   }
 }
 
@@ -1493,7 +1616,12 @@ void furnace_dispatch_set_flags(int handle, const char* flagsStr, int len) {
     flags.loadFromMemory(str.c_str());
   }
 
-  DispatchInstance* inst = it->second;
+  it->second->flagsStr = (flagsStr && len > 0) ? std::string(flagsStr, len) : std::string();
+  setFlagsInstance(it->second, flags);
+  for (DispatchInstance* sh : it->second->iso) if (sh) setFlagsInstance(sh, flags);
+}
+
+static void setFlagsInstance(DispatchInstance* inst, DivConfig& flags) {
   int oldRate = inst->dispatch->rate;
   inst->dispatch->setFlags(flags);
 
@@ -1583,6 +1711,7 @@ void furnace_dispatch_set_compat_flags(int handle, unsigned char* data, int data
   f.noVolSlideReset = data[i++];
   if (i < dataLen) f.arpSpeedGlobal = data[i++]; // 58th field; older 57-byte callers keep the default
   it->second->dispatch->notifyPitchTable(-1); // pitch tables depend on linearPitch
+  for (DispatchInstance* sh : it->second->iso) if (sh) sh->dispatch->notifyPitchTable(-1);
 }
 
 /**
@@ -1658,6 +1787,7 @@ void furnace_dispatch_set_compat_flag(int handle, int flagIndex, int value) {
     case 57: f.arpSpeedGlobal = value; break;
   }
   it->second->dispatch->notifyPitchTable(-1); // pitch tables depend on linearPitch
+  for (DispatchInstance* sh : it->second->iso) if (sh) sh->dispatch->notifyPitchTable(-1);
 }
 
 /**
@@ -1669,6 +1799,7 @@ void furnace_dispatch_reset_compat_flags(int handle) {
   if (it != g_instances.end()) {
     it->second->engine.song.compatFlags.setDefaults();
     it->second->dispatch->notifyPitchTable(-1);
+    for (DispatchInstance* sh : it->second->iso) if (sh) sh->dispatch->notifyPitchTable(-1);
   }
 }
 
@@ -1733,6 +1864,7 @@ void furnace_dispatch_set_wavetable(int handle, int waveIndex, unsigned char* da
     // Notify dispatch so wavetable platforms (PCE, Namco, etc.) update channel shapes
     if (wit->second->dispatch) {
       wit->second->dispatch->notifyWaveChange(waveIndex);
+      for (DispatchInstance* sh : wit->second->iso) if (sh) sh->dispatch->notifyWaveChange(waveIndex);
     }
   }
 }
@@ -1745,6 +1877,7 @@ void furnace_dispatch_force_ins(int handle, int chan) {
   auto it = g_instances.find(handle);
   if (it != g_instances.end()) {
     it->second->dispatch->forceIns();
+    for (DispatchInstance* sh : it->second->iso) if (sh) sh->dispatch->forceIns();
   }
 }
 
@@ -1758,6 +1891,7 @@ void furnace_dispatch_poke(int handle, int addr, int val) {
     std::vector<DivRegWrite> writes;
     writes.push_back(DivRegWrite(addr, val));
     it->second->dispatch->poke(writes);
+    for (DispatchInstance* sh : it->second->iso) if (sh) sh->dispatch->poke(writes);
   }
 }
 
@@ -3948,6 +4082,8 @@ void furnace_dispatch_render_samples(int handle) {
       }
     }
     it->second->dispatch->renderSamples(0);
+    it->second->samplesRendered = true;
+    for (DispatchInstance* sh : it->second->iso) if (sh) sh->dispatch->renderSamples(0);
     printf("[FurnaceDispatch] renderSamples POST: handle=%d done\n", handle);
   }
 }
