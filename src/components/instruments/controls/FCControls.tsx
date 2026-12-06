@@ -1,8 +1,11 @@
 /**
- * FCControls.tsx — Future Composer 1.3/1.4 instrument editor
+ * FCControls.tsx — Future Composer 1.3/1.4 instrument editor, one screen.
  *
- * Exposes all FCConfig parameters: waveform selector, synth macro table,
- * ADSR envelope, vibrato, and arpeggio table.
+ * Left column: wave picker + preview, vibrato, volume speed and envelope curve.
+ * Right column: the step table — one row per freq-macro step (Step | Wave | Arp | Vol),
+ * with the macro's loop / jump / end shown as marker rows. Cells edit the imported
+ * macro bytes (fcAdapter) and the vol macro bytes, so the exporter writes them back.
+ * Colours: the original FC 1.3 editor palette (fcPalette.ts).
  *
  * When loaded via UADE (uadeChipRam present), scalar params are also written
  * directly to chip RAM so UADE picks them up on the next note trigger.
@@ -13,31 +16,24 @@
  *   byte[2] = vibSpeed
  *   byte[3] = vibDepth
  *   byte[4] = vibDelay
- *   byte[5..63] = vol envelope opcodes (ADSR — written via encodeFCVolEnvelope)
+ *   byte[5..63] = vol macro opcodes (0..64 volume, E0 loop, E1 end, E8 sustain, EA slide)
  */
 
 import React, { useRef, useEffect, useCallback, useState, useMemo } from 'react';
 import type { FCConfig, UADEChipRamInfo } from '@/types/instrument';
 import { Knob } from '@components/controls/Knob';
 import { CustomSelect } from '@components/common/CustomSelect';
-import { useInstrumentColors } from '@/hooks/useInstrumentColors';
-import { EnvelopeVisualization, SectionLabel, SampleBrowserPane } from '@components/instruments/shared';
-import { PatternEditorCanvas } from '@/components/tracker/PatternEditorCanvas';
-import {
-  FC_SYNTH_MACRO_COLUMNS,
-  FC_ARPEGGIO_COLUMNS,
-  fcSynthMacroToFormatChannel,
-  fcArpeggioToFormatChannel,
-  makeSynthMacroCellChange,
-  makeArpeggioCellChange,
-} from '@/components/fc/fcAdapter';
+import { Button } from '@components/ui/Button';
+import { SampleBrowserPane, WaveformThumbnail } from '@components/instruments/shared';
+import { fcEditStepArp, fcEditStepWave, fcStepRows, type FCStep } from '@/components/fc/fcAdapter';
 import { UADEChipEditor } from '@/engine/uade/UADEChipEditor';
 import { UADEEngine } from '@/engine/uade/UADEEngine';
 import { encodeFCVolEnvelope, fcEntryFreqMacro } from '@/engine/uade/chipRamEncoders';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { FCEngine } from '@/engine/fc/FCEngine';
 import { FutureComposerEngine } from '@/engine/futurecomposer/FutureComposerEngine';
-import { fcFieldUpdate, fcVolSeqIndex, writeFCReplayerFreqMacro, writeFCReplayerParam } from '@/engine/futurecomposer/fcReplayerParams';
+import { fcVolSeqIndex, writeFCReplayerFreqMacro, writeFCReplayerParam } from '@/engine/futurecomposer/fcReplayerParams';
+import { FC_PALETTE, FC_TITLE_GRADIENT } from './fcPalette';
 
 interface FCControlsProps {
   config: FCConfig;
@@ -46,12 +42,10 @@ interface FCControlsProps {
   uadeChipRam?: UADEChipRamInfo;
 }
 
-type FCTab = 'envelope' | 'synth' | 'arpeggio' | 'rawvol';
-
 // FC waveform names (0-46). Groups: 0-3 basic, 4-46 composite.
 const FC_WAVE_NAMES: Record<number, string> = {
   0: 'Sawtooth', 1: 'Square', 2: 'Triangle', 3: 'Noise',
-  4: 'Saw+Sq', 5: 'Saw+Tri', 6: 'Sq+Tri', 7: 'Pulse 1', 8: 'Pulse 2',
+  4: 'Sawtooth and Square', 5: 'Sawtooth and Triangle', 6: 'Square and Triangle', 7: 'Pulse 1', 8: 'Pulse 2',
   9: 'Pulse 3', 10: 'Pulse 4', 11: 'Pulse 5',
 };
 
@@ -59,9 +53,27 @@ function waveLabel(n: number): string {
   return FC_WAVE_NAMES[n] ?? `Wave ${n}`;
 }
 
-export const FCControls: React.FC<FCControlsProps> = ({ config, onChange, uadeChipRam }) => {
-  const [activeTab, setActiveTab] = useState<FCTab>('envelope');
+const hex2 = (n: number): string => (n & 0xFF).toString(16).toUpperCase().padStart(2, '0');
 
+/** Section heading in the FC 1.3 title-bar style. */
+const Heading: React.FC<{ label: string }> = ({ label }) => (
+  <div className="px-2 py-0.5 text-[10px] font-mono" style={{ background: FC_TITLE_GRADIENT, color: FC_PALETTE.text }}>{label}</div>
+);
+
+/** Step-table cell: commits on blur or Enter; remounts when the stored value changes. */
+const StepCell: React.FC<{ value: string; title: string; onCommit: (text: string) => void }> = ({ value, title, onCommit }) => (
+  <input
+    key={value}
+    defaultValue={value}
+    title={title}
+    onBlur={(e) => { if (e.currentTarget.value !== value) onCommit(e.currentTarget.value); }}
+    onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
+    className="w-full bg-transparent outline-none font-mono text-[10px] px-1"
+    style={{ color: FC_PALETTE.value }}
+  />
+);
+
+export const FCControls: React.FC<FCControlsProps> = ({ config, onChange, uadeChipRam }) => {
   const configRef = useRef(config);
   useEffect(() => { configRef.current = config; }, [config]);
 
@@ -72,8 +84,6 @@ export const FCControls: React.FC<FCControlsProps> = ({ config, onChange, uadeCh
     }
     return chipEditorRef.current;
   }, []);
-
-  const { isCyan, accent, knob, dim, panelBg, panelStyle } = useInstrumentColors('#ffdd44', { knob: '#ffee77', dim: '#332a00' });
 
   const upd = useCallback(<K extends keyof FCConfig>(key: K, value: FCConfig[K]) => {
     onChange({ [key]: value } as Partial<FCConfig>);
@@ -93,10 +103,6 @@ export const FCControls: React.FC<FCControlsProps> = ({ config, onChange, uadeCh
    *   2 = vibSpeed
    *   3 = vibDepth
    *   4 = vibDelay
-   *
-   * Note: ADSR params (atkLength/atkVolume/decLength/decVolume/sustVolume/relLength)
-   * are encoded as FC vol-envelope opcodes and written as a block to byte[5..63]
-   * via updADSRWithChipRam(). See encodeFCVolEnvelope() in chipRamEncoders.ts.
    *
    * Note: arpTable/synthTable changes are written to a separate freq macro
    * region (sections.freqMacros + freqMacroIdx*64) via writeFreqMacroToChipRam
@@ -121,27 +127,6 @@ export const FCControls: React.FC<FCControlsProps> = ({ config, onChange, uadeCh
     const seq = fcVolSeqIndex(uadeChipRam);
     if (seq >= 0 && FutureComposerEngine.hasInstance()) FutureComposerEngine.getInstance().setVolBytes(seq, offset, bytes);
   }, [uadeChipRam]);
-
-  /**
-   * Update an ADSR parameter and re-encode the full vol-envelope opcode sequence
-   * to chip RAM bytes [5..63]. This is needed because FC ADSR is stored as a
-   * variable-length opcode stream, not individual header bytes.
-   */
-  const updADSRWithChipRam = useCallback(
-    (key: keyof FCConfig, value: number) => {
-      onChange(fcFieldUpdate(key, value));
-      writeFCReplayerParam(uadeChipRam, configRef.current, key, value);
-      if (uadeChipRam && UADEEngine.hasInstance()) {
-        const newCfg = { ...configRef.current, [key]: value };
-        const opcodes = encodeFCVolEnvelope(newCfg);
-        // Write opcodes to bytes [5..63] — pad with 0xE1 (end) if shorter than 59
-        const fullBuf = new Array(59).fill(0xE1);
-        for (let i = 0; i < opcodes.length; i++) fullBuf[i] = opcodes[i];
-        void getEditor().writeBlock(uadeChipRam.instrBase + 5, fullBuf).catch((err) => console.warn('FC chip RAM write failed:', err));
-      }
-    },
-    [onChange, uadeChipRam, getEditor],
-  );
 
   /**
    * Write the full 64-byte freq macro to chip RAM when synthTable or arpTable changes.
@@ -169,197 +154,13 @@ export const FCControls: React.FC<FCControlsProps> = ({ config, onChange, uadeCh
     [uadeChipRam, getEditor],
   );
 
-  // ── ENVELOPE TAB ──
-  const renderEnvelope = () => (
-    <div className="flex flex-col gap-3 p-3 overflow-y-auto" style={{ maxHeight: 'calc(var(--app-vh) - 280px)' }}>
-      {/* Initial waveform */}
-      <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
-        <SectionLabel color={accent} label="Base Waveform" />
-        <div className="flex items-center gap-3">
-          <CustomSelect
-            value={String(config.waveNumber)}
-            onChange={(v) => upd('waveNumber', parseInt(v))}
-            options={Array.from({ length: 47 }, (_, i) => ({ value: String(i), label: `${i}: ${waveLabel(i)}` }))}
-            className="text-xs font-mono border rounded px-2 py-1.5"
-            style={{ background: '#100d00', borderColor: dim, color: accent }}
-          />
-          <span className="text-[10px] text-text-muted">Initial waveform (overridden by synth macro)</span>
-        </div>
-      </div>
+  /** Freq-macro edits: imported macros come back as patched bytes (freqMacros) plus decoded tables. */
+  const onMacroEdit = useCallback((updates: Partial<FCConfig>) => {
+    onChange(updates);
+    if (updates.synthTable || updates.arpTable) writeFreqMacroToChipRam({ ...configRef.current, ...updates });
+  }, [onChange, writeFreqMacroToChipRam]);
 
-      {/* ADSR */}
-      <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
-        <SectionLabel color={accent} label="Volume Envelope" />
-        <div className="mb-3">
-          <EnvelopeVisualization
-            mode="steps"
-            attackVol={config.atkVolume}   attackSpeed={config.atkLength}
-            decayVol={config.decVolume}    decaySpeed={config.decLength}
-            sustainVol={config.sustVolume} sustainLen={32}
-            releaseVol={0}                 releaseSpeed={config.relLength}
-            maxVol={64}
-            color={knob}
-            width={300} height={56}
-          />
-        </div>
-        <div className="grid grid-cols-4 gap-3">
-          <div className="flex flex-col items-center gap-2">
-            <Knob value={config.atkLength} min={0} max={255} step={1}
-              onChange={(v) => updADSRWithChipRam('atkLength', Math.round(v))}
-              label="Atk Len" color={knob}
-              formatValue={(v) => Math.round(v).toString()} />
-            <Knob value={config.atkVolume} min={0} max={64} step={1}
-              onChange={(v) => updADSRWithChipRam('atkVolume', Math.round(v))}
-              label="Atk Vol" color={knob}
-              formatValue={(v) => Math.round(v).toString()} />
-          </div>
-          <div className="flex flex-col items-center gap-2">
-            <Knob value={config.decLength} min={0} max={255} step={1}
-              onChange={(v) => updADSRWithChipRam('decLength', Math.round(v))}
-              label="Dec Len" color={knob}
-              formatValue={(v) => Math.round(v).toString()} />
-            <Knob value={config.decVolume} min={0} max={64} step={1}
-              onChange={(v) => updADSRWithChipRam('decVolume', Math.round(v))}
-              label="Dec Vol" color={knob}
-              formatValue={(v) => Math.round(v).toString()} />
-          </div>
-          <div className="flex flex-col items-center gap-2">
-            <Knob value={config.relLength} min={0} max={255} step={1}
-              onChange={(v) => updADSRWithChipRam('relLength', Math.round(v))}
-              label="Rel Len" color={knob}
-              formatValue={(v) => Math.round(v).toString()} />
-            <Knob value={config.sustVolume} min={0} max={64} step={1}
-              onChange={(v) => updADSRWithChipRam('sustVolume', Math.round(v))}
-              label="Sus Vol" color={knob}
-              formatValue={(v) => Math.round(v).toString()} />
-          </div>
-        </div>
-      </div>
-
-      {/* Vibrato */}
-      <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
-        <SectionLabel color={accent} label="Vibrato" />
-        <div className="flex gap-4">
-          <Knob paramKey="fc.vibDelay" value={config.vibDelay} min={0} max={255} step={1}
-            onChange={(v) => updWithChipRam('vibDelay', Math.round(v), 4)}
-            label="Delay" color={knob}
-            formatValue={(v) => Math.round(v).toString()} />
-          <Knob paramKey="fc.vibSpeed" value={config.vibSpeed} min={0} max={63} step={1}
-            onChange={(v) => updWithChipRam('vibSpeed', Math.round(v), 2)}
-            label="Speed" color={knob}
-            formatValue={(v) => Math.round(v).toString()} />
-          <Knob paramKey="fc.vibDepth" value={config.vibDepth} min={0} max={63} step={1}
-            onChange={(v) => updWithChipRam('vibDepth', Math.round(v), 3)}
-            label="Depth" color={knob}
-            formatValue={(v) => Math.round(v).toString()} />
-        </div>
-      </div>
-    </div>
-  );
-
-  // ── SYNTH MACRO TAB — PatternEditorCanvas in format mode ──
-  const synthMacroChannels = useMemo(
-    () => fcSynthMacroToFormatChannel(config),
-    [config]
-  );
-  const synthMacroCellChange = useMemo(
-    () => {
-      const baseCellChange = makeSynthMacroCellChange(config, (updates) => {
-        // Imported macros: the update carries the patched bytes (freqMacros); otherwise the tables.
-        onChange(updates);
-        if (updates.synthTable) {
-          writeFreqMacroToChipRam({ ...configRef.current, ...updates });
-        }
-      });
-      return baseCellChange;
-    },
-    [config, onChange, writeFreqMacroToChipRam]
-  );
-
-  const renderSynth = () => (
-    <div className="flex flex-col gap-3 p-3 overflow-y-auto" style={{ maxHeight: 'calc(var(--app-vh) - 280px)' }}>
-      <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
-        <SectionLabel color={accent} label="Synth Macro Sequencer" />
-        <div className="flex items-center gap-4 mb-3">
-          <Knob paramKey="fc.synthSpeed" value={config.synthSpeed} min={0} max={15} step={1}
-            onChange={(v) => updWithChipRam('synthSpeed', Math.round(v), 0)}
-            label="Speed" color={knob}
-            formatValue={(v) => Math.round(v).toString()} />
-          <span className="text-[10px] text-text-muted">Ticks per macro step (0 = disabled)</span>
-        </div>
-
-        {/* Pattern editor in format mode */}
-        <div style={{ flex: 1, minHeight: 200 }}>
-          <PatternEditorCanvas
-            formatColumns={FC_SYNTH_MACRO_COLUMNS}
-            formatChannels={synthMacroChannels}
-            formatCurrentRow={0}
-            formatIsPlaying={false}
-            onFormatCellChange={synthMacroCellChange}
-            hideVUMeters={true}
-          />
-        </div>
-      </div>
-    </div>
-  );
-
-  // ── ARPEGGIO TAB — PatternEditorCanvas in format mode ──
-  const arpeggioChannels = useMemo(
-    () => fcArpeggioToFormatChannel(config),
-    [config]
-  );
-  const arpeggioCellChange = useMemo(
-    () => {
-      const baseCellChange = makeArpeggioCellChange(config, (updates) => {
-        onChange(updates);
-        if (updates.arpTable) {
-          writeFreqMacroToChipRam({ ...configRef.current, ...updates });
-        }
-      });
-      return baseCellChange;
-    },
-    [config, onChange, writeFreqMacroToChipRam]
-  );
-
-  const renderArpeggio = () => (
-    <div className="flex flex-col gap-3 p-3 overflow-y-auto" style={{ maxHeight: 'calc(var(--app-vh) - 280px)' }}>
-      <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
-        <SectionLabel color={accent} label="Arpeggio Table (semitone offsets)" />
-        <div style={{ flex: 1, minHeight: 200 }}>
-          <PatternEditorCanvas
-            formatColumns={FC_ARPEGGIO_COLUMNS}
-            formatChannels={arpeggioChannels}
-            formatCurrentRow={0}
-            formatIsPlaying={false}
-            onFormatCellChange={arpeggioCellChange}
-            hideVUMeters={true}
-          />
-        </div>
-      </div>
-    </div>
-  );
-
-  const TABS: { id: FCTab; label: string }[] = [
-    { id: 'envelope', label: 'Envelope' },
-    { id: 'synth',    label: 'Synth Macro' },
-    { id: 'arpeggio', label: 'Arpeggio' },
-    { id: 'rawvol',   label: 'Raw Vol Macro' },
-  ];
-
-  // ── RAW VOL MACRO TAB ──────────────────────────────────────────────────
-  // Exposes the 59-byte vol envelope opcode stream (bytes 5..63 of the FC
-  // vol macro) as an editable hex grid, plus the `volMacroSpeed` knob (which
-  // aliases byte[0] of the vol macro — same register as `synthSpeed`).
-  //
-  // Opcode annotations match encodeFCVolEnvelope / Future Composer 1.3/1.4:
-  //   0xE0 <dest>          = LOOP → dest
-  //   0xE1                 = END
-  //   0xE8 <count>         = SUSTAIN <count>
-  //   0xEA <speed> <target>= SLIDE (volume slide opcode)
-  //   else (0..64)         = raw volume value
-  const [rawVolExpanded, setRawVolExpanded] = useState(false);
-
-  // Effective 59-byte stream: prefer stored raw bytes, else derive from ADSR.
+  // Effective 59-byte vol stream: stored raw bytes, else encoded from the envelope fields.
   const effectiveVolBytes = useMemo<number[]>(() => {
     if (config.volMacroData && config.volMacroData.length > 0) {
       const out = new Array(59).fill(0xE1);
@@ -373,34 +174,6 @@ export const FCControls: React.FC<FCControlsProps> = ({ config, onChange, uadeCh
     for (let i = 0; i < Math.min(59, encoded.length); i++) out[i] = encoded[i];
     return out;
   }, [config]);
-
-  const annotateByte = useCallback((bytes: number[], i: number): string => {
-    const b = bytes[i];
-    if (b === 0xE1) return 'END';
-    if (b === 0xE0) {
-      const dest = bytes[i + 1];
-      return `LOOP→${dest ?? '?'}`;
-    }
-    if (b === 0xE8) {
-      const n = bytes[i + 1];
-      return `SUS ${n ?? '?'}`;
-    }
-    if (b === 0xEA) {
-      const s = bytes[i + 1];
-      const t = bytes[i + 2];
-      return `SLD ${s ?? '?'},${t ?? '?'}`;
-    }
-    // Check if previous byte was an opcode arg
-    if (i > 0) {
-      const prev = bytes[i - 1];
-      if (prev === 0xE0) return '(dest)';
-      if (prev === 0xE8) return '(count)';
-      if (prev === 0xEA) return '(speed)';
-    }
-    if (i > 1 && bytes[i - 2] === 0xEA) return '(target)';
-    if (b <= 64) return `vol ${b}`;
-    return `0x${b.toString(16).toUpperCase()}`;
-  }, []);
 
   const updateRawVolByte = useCallback(
     (index: number, newVal: number) => {
@@ -421,133 +194,22 @@ export const FCControls: React.FC<FCControlsProps> = ({ config, onChange, uadeCh
     [effectiveVolBytes, onChange, uadeChipRam, getEditor, writeReplayerVolBytes],
   );
 
-  const updateVolMacroSpeed = useCallback(
-    (value: number) => {
-      const clamped = Math.max(0, Math.min(15, Math.round(value)));
-      onChange({ volMacroSpeed: clamped });
-      writeReplayerVolBytes(0, [clamped]);
-      if (uadeChipRam && UADEEngine.hasInstance()) {
-        // byte[0] of vol macro — shared with synthSpeed header slot
-        void getEditor().writeU8(uadeChipRam.instrBase + 0, clamped & 0xFF)
-          .catch((err) => console.warn('FC volMacroSpeed write failed:', err));
-      }
-    },
-    [onChange, uadeChipRam, getEditor, writeReplayerVolBytes],
-  );
+  const rows = useMemo(() => fcStepRows(fcEntryFreqMacro(config), effectiveVolBytes), [config, effectiveVolBytes]);
+  const volCurve = rows.flatMap((r) => (r.kind === 'step' && r.vol !== undefined ? [r.vol] : []));
+  const wavePreview = config.wavePCM?.map((v) => ((v << 24) >> 24) + 128);
+  const volSpeed = config.volMacroSpeed ?? config.synthSpeed ?? 0;
 
-  const reencodeFromADSR = useCallback(() => {
-    const encoded = encodeFCVolEnvelope(configRef.current);
-    const out = new Array(59).fill(0xE1);
-    for (let i = 0; i < Math.min(59, encoded.length); i++) out[i] = encoded[i];
-    onChange({ volMacroData: out });
-    writeReplayerVolBytes(5, out);
-    if (uadeChipRam && UADEEngine.hasInstance()) {
-      void getEditor().writeBlock(uadeChipRam.instrBase + 5, out)
-        .catch((err) => console.warn('FC re-encode chip RAM write failed:', err));
-    }
-  }, [onChange, uadeChipRam, getEditor, writeReplayerVolBytes]);
-
-  const renderRawVol = () => {
-    const currentSpeed = config.volMacroSpeed ?? config.synthSpeed ?? 0;
-    return (
-      <div className="flex flex-col gap-3 p-3 overflow-y-auto" style={{ maxHeight: 'calc(var(--app-vh) - 280px)' }}>
-        <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
-          <SectionLabel color={accent} label="Vol Macro Speed" />
-          <div className="flex items-center gap-4">
-            <Knob
-              value={currentSpeed}
-              min={0}
-              max={15}
-              step={1}
-              onChange={(v) => updateVolMacroSpeed(v)}
-              label="Speed"
-              color={knob}
-              formatValue={(v) => Math.round(v).toString()}
-            />
-            <span className="text-[10px] text-text-muted">
-              Ticks per vol macro step (byte[0] of vol macro — aliases synthSpeed).
-            </span>
-          </div>
-        </div>
-
-        <div className={`rounded-lg border ${panelBg}`} style={panelStyle}>
-          <button
-            type="button"
-            onClick={() => setRawVolExpanded((v) => !v)}
-            className="w-full flex items-center justify-between px-3 py-2 text-left"
-          >
-            <SectionLabel color={accent} label={`Raw Vol Macro Bytes (59) ${rawVolExpanded ? '▾' : '▸'}`} />
-            <span className="text-[10px] text-text-muted">
-              {config.volMacroData ? 'custom' : 'derived from ADSR'}
-            </span>
-          </button>
-          {rawVolExpanded && (
-            <div className="px-3 pb-3">
-              <div className="flex items-center gap-2 mb-3">
-                <button
-                  type="button"
-                  onClick={reencodeFromADSR}
-                  className="text-[10px] px-2 py-1 rounded bg-yellow-900/40 text-yellow-400 hover:bg-yellow-900/60 transition-colors border border-yellow-900/60"
-                >
-                  Re-encode from ADSR
-                </button>
-                {config.volMacroData && (
-                  <button
-                    type="button"
-                    onClick={() => onChange({ volMacroData: undefined })}
-                    className="text-[10px] px-2 py-1 rounded bg-dark-bg text-text-secondary hover:text-accent-primary border border-dark-border"
-                  >
-                    Clear override (use ADSR)
-                  </button>
-                )}
-                <span className="text-[10px] text-text-muted ml-auto">
-                  0xE0=LOOP · 0xE1=END · 0xE8=SUS · 0xEA=SLD · 0..64=vol
-                </span>
-              </div>
-              <div
-                className="grid gap-1 font-mono text-[9px]"
-                style={{ gridTemplateColumns: 'repeat(12, minmax(0, 1fr))' }}
-              >
-                {effectiveVolBytes.map((b, i) => {
-                  const ann = annotateByte(effectiveVolBytes, i);
-                  const isOpcode = b >= 0xE0;
-                  return (
-                    <div
-                      key={i}
-                      className="flex flex-col items-center border rounded px-0.5 py-0.5"
-                      style={{
-                        borderColor: dim,
-                        background: isOpcode ? '#221100' : '#100d00',
-                      }}
-                      title={`byte[${i}] = 0x${b.toString(16).padStart(2, '0').toUpperCase()} (${b}) — ${ann}`}
-                    >
-                      <span className="text-[8px] text-text-muted">{i}</span>
-                      <input
-                        type="text"
-                        value={b.toString(16).padStart(2, '0').toUpperCase()}
-                        onChange={(e) => {
-                          const parsed = parseInt(e.target.value, 16);
-                          if (!isNaN(parsed)) updateRawVolByte(i, parsed);
-                        }}
-                        className="w-full text-center bg-transparent border-0 outline-none p-0"
-                        style={{ color: isOpcode ? '#ffaa44' : accent }}
-                        maxLength={2}
-                      />
-                      <span
-                        className="text-[8px] truncate w-full text-center"
-                        style={{ color: isOpcode ? '#ffaa44' : '#776633' }}
-                      >
-                        {ann}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          )}
-        </div>
-      </div>
-    );
+  const editWave = (row: FCStep, text: string) => {
+    const v = parseInt(text, 16);
+    if (!Number.isNaN(v)) fcEditStepWave(configRef.current, row, v, onMacroEdit);
+  };
+  const editArp = (row: FCStep, text: string) => {
+    const v = parseInt(text, 10);
+    if (!Number.isNaN(v)) fcEditStepArp(configRef.current, row, Math.max(-128, Math.min(127, v)), onMacroEdit);
+  };
+  const editVol = (row: FCStep, text: string) => {
+    const v = parseInt(text, 10);
+    if (!Number.isNaN(v) && row.volPos !== undefined) updateRawVolByte(row.volPos, Math.max(0, Math.min(64, v)));
   };
 
   // ── Sample browser pane ──────────────────────────────────────────────────
@@ -574,39 +236,118 @@ export const FCControls: React.FC<FCControlsProps> = ({ config, onChange, uadeCh
       });
   }, [allInstruments, config]);
 
+  const panel = { borderColor: FC_PALETTE.frame };
+  const fmt = (v: number) => Math.round(v).toString();
+
   return (
-    <div className="flex flex-col h-full">
-      <div className="flex border-b" style={{ borderColor: dim }}>
-        {TABS.map(({ id, label }) => (
-          <button key={id}
-            onClick={() => setActiveTab(id)}
-            className="px-4 py-2 text-xs font-bold uppercase tracking-wider transition-colors"
-            style={{
-              color: activeTab === id ? accent : '#666',
-              borderBottom: activeTab === id ? `2px solid ${accent}` : '2px solid transparent',
-              background: activeTab === id ? (isCyan ? '#041510' : '#1a1500') : 'transparent',
-            }}>
-            {label}
-          </button>
-        ))}
-        <button
-          onClick={() => setShowSamplePane((v) => !v)}
-          title={`${showSamplePane ? 'Hide' : 'Show'} sample browser`}
-          className={`ml-auto mr-2 my-1 px-2 py-0.5 rounded text-[10px] font-mono border ${
-            showSamplePane
-              ? 'bg-accent-primary/20 text-accent-primary border-accent-primary/60'
-              : 'bg-dark-bg text-text-secondary border-dark-border hover:text-accent-primary hover:border-accent-primary/50'
-          }`}
-        >
-          SMP
-        </button>
+    <div className="flex flex-col h-full font-mono" style={{ background: FC_PALETTE.background, color: FC_PALETTE.text }}>
+      <div className="flex items-center gap-2 px-2 py-1" style={{ background: FC_TITLE_GRADIENT }}>
+        <span className="text-[10px]">Future Composer Instrument</span>
+        <div className="ml-auto flex gap-1">
+          <Button size="sm" variant={showSamplePane ? 'primary' : 'ghost'} onClick={() => setShowSamplePane((v) => !v)}>
+            Samples
+          </Button>
+          {uadeChipRam && (
+            <Button size="sm" variant="default"
+              onClick={() => void getEditor().exportModule(uadeChipRam.moduleBase, uadeChipRam.moduleSize, 'song.fc')}>
+              Export .fc (Amiga)
+            </Button>
+          )}
+        </div>
       </div>
-      <div className="flex flex-1 min-h-0">
-        <div className="flex-1 min-w-0 overflow-y-auto">
-          {activeTab === 'envelope' && renderEnvelope()}
-          {activeTab === 'synth'    && renderSynth()}
-          {activeTab === 'arpeggio' && renderArpeggio()}
-          {activeTab === 'rawvol'   && renderRawVol()}
+      <div className="flex flex-1 min-h-0 gap-2 p-2">
+        <div className="flex flex-col gap-2 w-[220px] shrink-0">
+          <div className="border" style={panel}>
+            <Heading label="Wave" />
+            <div className="flex flex-col gap-1 p-2">
+              <CustomSelect
+                value={String(config.waveNumber)}
+                onChange={(v) => upd('waveNumber', parseInt(v))}
+                options={Array.from({ length: 47 }, (_, i) => ({ value: String(i), label: `${i}: ${waveLabel(i)}` }))}
+                className="text-[10px] font-mono border rounded px-2 py-1"
+                style={{ background: FC_PALETTE.field, borderColor: FC_PALETTE.frame, color: FC_PALETTE.value }}
+              />
+              {wavePreview && wavePreview.length > 0 && (
+                <WaveformThumbnail data={wavePreview} maxValue={255} width={200} height={36} color={FC_PALETTE.value} style="line" />
+              )}
+            </div>
+          </div>
+          <div className="border" style={panel}>
+            <Heading label="Vibrato" />
+            <div className="flex justify-between p-2">
+              <Knob paramKey="fc.vibSpeed" value={config.vibSpeed} min={0} max={63} step={1}
+                onChange={(v) => updWithChipRam('vibSpeed', Math.round(v), 2)}
+                label="Speed" color={FC_PALETTE.text} size="sm" formatValue={fmt} />
+              <Knob paramKey="fc.vibDepth" value={config.vibDepth} min={0} max={63} step={1}
+                onChange={(v) => updWithChipRam('vibDepth', Math.round(v), 3)}
+                label="Depth" color={FC_PALETTE.text} size="sm" formatValue={fmt} />
+              <Knob paramKey="fc.vibDelay" value={config.vibDelay} min={0} max={255} step={1}
+                onChange={(v) => updWithChipRam('vibDelay', Math.round(v), 4)}
+                label="Delay" color={FC_PALETTE.text} size="sm" formatValue={fmt} />
+            </div>
+          </div>
+          <div className="border" style={panel}>
+            <Heading label="Volume Envelope" />
+            <div className="flex items-center gap-2 p-2">
+              <Knob paramKey="fc.synthSpeed" value={volSpeed} min={0} max={15} step={1}
+                onChange={(v) => { updWithChipRam('synthSpeed', Math.round(v), 0); onChange({ volMacroSpeed: Math.round(v) }); }}
+                label="Speed" color={FC_PALETTE.text} size="sm" formatValue={fmt} />
+              {volCurve.length > 0 && (
+                <WaveformThumbnail data={volCurve} maxValue={64} width={140} height={40} color={FC_PALETTE.value} style="bar" />
+              )}
+            </div>
+          </div>
+        </div>
+        <div className="flex flex-col flex-1 min-w-0 border" style={panel}>
+          <Heading label="Steps" />
+          <div className="flex-1 min-h-0 overflow-y-auto">
+            <table className="w-full text-[10px] font-mono border-collapse">
+              <thead className="sticky top-0" style={{ background: FC_PALETTE.background, color: FC_PALETTE.header }}>
+                <tr>
+                  <th className="text-left px-1 w-10">Step</th>
+                  <th className="text-left px-1 w-12">Wave</th>
+                  <th className="text-left px-1 w-12">Arp</th>
+                  <th className="text-left px-1">Volume</th>
+                </tr>
+              </thead>
+              <tbody>
+                {rows.map((row, i) => row.kind === 'step' ? (
+                  <tr key={i} className="border-t" style={{ borderColor: FC_PALETTE.frame }}>
+                    <td className="px-1" style={{ color: FC_PALETTE.header }}>{hex2(row.step)}</td>
+                    <td style={{ background: FC_PALETTE.field }}>
+                      {row.wave !== undefined && (
+                        <StepCell value={hex2(row.wave)} title="Wave number in hex, 00 to 4F" onCommit={(t) => editWave(row, t)} />
+                      )}
+                    </td>
+                    <td>
+                      {row.arp !== undefined && (
+                        <StepCell value={String(row.arp)} title="Transpose in semitones" onCommit={(t) => editArp(row, t)} />
+                      )}
+                    </td>
+                    <td>
+                      {row.vol !== undefined && (
+                        <div className="flex items-center gap-1">
+                          <div className="w-8 shrink-0">
+                            <StepCell value={String(row.vol)} title="Volume, 0 to 64" onCommit={(t) => editVol(row, t)} />
+                          </div>
+                          <div className="flex-1 h-1" style={{ background: FC_PALETTE.frame }}>
+                            <div className="h-full" style={{ width: `${(row.vol / 64) * 100}%`, background: FC_PALETTE.value }} />
+                          </div>
+                        </div>
+                      )}
+                    </td>
+                  </tr>
+                ) : (
+                  <tr key={i} className="border-t" style={{ borderColor: FC_PALETTE.frame, color: FC_PALETTE.header }}>
+                    <td colSpan={4} className="px-1">
+                      {row.kind === 'loop' ? `Loop to step ${hex2(row.target)}`
+                        : row.kind === 'jump' ? `Jump to macro ${hex2(row.target)}` : 'End'}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
         </div>
         {showSamplePane && (
           <SampleBrowserPane
@@ -639,20 +380,6 @@ export const FCControls: React.FC<FCControlsProps> = ({ config, onChange, uadeCh
           />
         )}
       </div>
-      {uadeChipRam && (
-        <div className="flex justify-end px-3 py-2 border-t border-yellow-900/30">
-          <button
-            className="text-[10px] px-2 py-1 rounded bg-yellow-900/40 text-yellow-400 hover:bg-yellow-900/60 transition-colors"
-            onClick={() => void getEditor().exportModule(
-              uadeChipRam.moduleBase,
-              uadeChipRam.moduleSize,
-              'song.fc'
-            )}
-          >
-            Export .fc (Amiga)
-          </button>
-        </div>
-      )}
     </div>
   );
 };

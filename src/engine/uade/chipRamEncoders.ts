@@ -252,8 +252,11 @@ export function encodeFCFreqMacro(
 /** Byte length of each freq-macro opcode the replayer knows (futurecomposer.c). Any other byte is a transpose. */
 const FC_FREQ_OP_LEN: Record<number, number> = { 0xE2: 2, 0xE3: 3, 0xE4: 2, 0xE8: 2, 0xE9: 3, 0xEA: 3 };
 
-/** Positions of the wave steps (E2/E4 opcodes) and transpose bytes in a freq macro, in play order up to the first E0/E1/E7. */
-function fcFreqMacroLayout(bytes: ArrayLike<number>): { waves: number[]; transposes: number[] } {
+/**
+ * Positions of the wave steps (E2/E4 opcodes) and transpose bytes in a freq macro, in play order up to the
+ * first E0/E1/E7; `end` = that terminator's position (64 when the macro runs off its end).
+ */
+export function fcFreqMacroLayout(bytes: ArrayLike<number>): { waves: number[]; transposes: number[]; end: number } {
   const waves: number[] = [];
   const transposes: number[] = [];
   let i = 0;
@@ -265,7 +268,7 @@ function fcFreqMacroLayout(bytes: ArrayLike<number>): { waves: number[]; transpo
     if ((b === 0xE2 || b === 0xE4) && i + 1 < 64) waves.push(i);
     i += len;
   }
-  return { waves, transposes };
+  return { waves, transposes, end: Math.min(i, 64) };
 }
 
 const s8 = (v: number): number => (v << 24) >> 24;

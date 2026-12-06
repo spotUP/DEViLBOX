@@ -1,11 +1,11 @@
 /**
- * FC adapter — Maps FCConfig synth macro and arpeggio tables to FormatChannel[]
- * for rendering in PatternEditorCanvas.
+ * FC adapter — the FC editor's step table (one row per freq-macro step) and its
+ * cell edits, read from and written into the imported freq macro bytes.
  */
 
-import type { ColumnDef, FormatCell, FormatChannel, OnCellChange } from '@/components/shared/format-editor-types';
+import type { OnCellChange } from '@/components/shared/format-editor-types';
 import type { FCConfig } from '@/types/instrument';
-import { decodeFCFreqMacro, patchFCFreqMacro } from '@/engine/uade/chipRamEncoders';
+import { decodeFCFreqMacro, fcFreqMacroLayout, patchFCFreqMacro } from '@/engine/uade/chipRamEncoders';
 
 /** The imported entry freq macro bytes, when the instrument has them (the single source the replayer plays). */
 function importedFreqMacro(config: FCConfig): number[] | undefined {
@@ -24,79 +24,6 @@ function patchedMacroUpdate(config: FCConfig, patched: number[]): Partial<FCConf
     freqMacros: { ...config.freqMacros, [config.freqMacroIndex ?? 0]: patched },
     ...decodeFCFreqMacro(patched),
   };
-}
-
-function hex2signed(val: number): string {
-  // Display signed values as two hex digits (two's complement)
-  const byte = val < 0 ? (val + 256) & 0xFF : val & 0xFF;
-  return byte.toString(16).toUpperCase().padStart(2, '0');
-}
-
-function hex2(val: number): string {
-  return (val & 0xFF).toString(16).toUpperCase().padStart(2, '0');
-}
-
-// ═══════════════════════════════════════════════════════════════════════════════
-// Synth Macro Table
-// ═══════════════════════════════════════════════════════════════════════════════
-
-/**
- * Column definitions for the FC synth macro table.
- * Columns: Waveform (1 hex digit), Transposition (2 hex digits signed), Effect (2 hex digits)
- */
-export const FC_SYNTH_MACRO_COLUMNS: ColumnDef[] = [
-  {
-    key: 'waveNum',
-    label: 'Wav',
-    charWidth: 2,
-    type: 'hex',
-    color: '#66ccff',       // Light blue — waveform
-    emptyColor: '#334455',
-    emptyValue: 0,
-    hexDigits: 2,
-    formatter: hex2,
-  },
-  {
-    key: 'transposition',
-    label: 'Trn',
-    charWidth: 2,
-    type: 'hex',
-    color: '#ffcc44',       // Yellow — transposition
-    emptyColor: '#334455',
-    emptyValue: 0,
-    hexDigits: 2,
-    formatter: hex2signed,
-  },
-  {
-    key: 'effect',
-    label: 'FX',
-    charWidth: 2,
-    type: 'hex',
-    color: '#ff8844',       // Orange — effect
-    emptyColor: '#334455',
-    emptyValue: 0,
-    hexDigits: 2,
-    formatter: hex2,
-  },
-];
-
-/**
- * Convert FCConfig synth macro table to a single FormatChannel for PatternEditorCanvas.
- */
-export function fcSynthMacroToFormatChannel(config: FCConfig): FormatChannel[] {
-  const { synthTable } = fcEditTables(config);
-  const rows: FormatCell[] = synthTable.map((step) => ({
-    waveNum: step.waveNum,
-    transposition: step.transposition < 0 ? (step.transposition + 256) & 0xFF : step.transposition & 0xFF,
-    effect: step.effect,
-  }));
-
-  return [{
-    label: 'Synth Macro',
-    patternLength: synthTable.length,
-    rows,
-    isPatternChannel: false,
-  }];
 }
 
 /**
@@ -133,45 +60,6 @@ export function makeSynthMacroCellChange(
   };
 }
 
-// ═══════════════════════════════════════════════════════════════════════════════
-// Arpeggio Table
-// ═══════════════════════════════════════════════════════════════════════════════
-
-/**
- * Column definitions for the FC arpeggio table.
- * Single column: Semitone offset (2 hex digits signed)
- */
-export const FC_ARPEGGIO_COLUMNS: ColumnDef[] = [
-  {
-    key: 'semitone',
-    label: 'Semi',
-    charWidth: 2,
-    type: 'hex',
-    color: '#88ff88',       // Green — semitone offset
-    emptyColor: '#334455',
-    emptyValue: 0,
-    hexDigits: 2,
-    formatter: hex2signed,
-  },
-];
-
-/**
- * Convert FCConfig arpeggio table to a single FormatChannel for PatternEditorCanvas.
- */
-export function fcArpeggioToFormatChannel(config: FCConfig): FormatChannel[] {
-  const { arpTable } = fcEditTables(config);
-  const rows: FormatCell[] = arpTable.map((v) => ({
-    semitone: v < 0 ? (v + 256) & 0xFF : v & 0xFF,
-  }));
-
-  return [{
-    label: 'Arpeggio',
-    patternLength: arpTable.length,
-    rows,
-    isPatternChannel: false,
-  }];
-}
-
 /**
  * Create an OnCellChange callback for the arpeggio table.
  */
@@ -193,4 +81,99 @@ export function makeArpeggioCellChange(
     arr[rowIdx] = semitone;
     onChange({ arpTable: arr });
   };
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// Step table (one screen: Step | Wave | Arp | Vol)
+// ═══════════════════════════════════════════════════════════════════════════════
+
+export interface FCStep {
+  kind: 'step';
+  step: number;
+  /** Wave index 0..79 set on this step, and its synth-table row. */
+  wave?: number;
+  synthRow?: number;
+  /** Signed transpose played on this step, its arp-table row, and whether it is the wave step's own transposition. */
+  arp?: number;
+  arpRow?: number;
+  ownTranspose?: boolean;
+  /** Volume 0..64 and its index in the 59-byte vol stream (vol macro bytes 5..63). */
+  vol?: number;
+  volPos?: number;
+}
+export type FCStepRow = FCStep | { kind: 'loop'; target: number } | { kind: 'jump'; target: number } | { kind: 'end' };
+
+/** Vol stream opcode lengths (E0 loop and E1 end stop the walk). */
+const FC_VOL_OP_LEN: Record<number, number> = { 0xE8: 2, 0xEA: 3 };
+
+/** Positions of the plain volume bytes in a vol stream, in play order up to its loop/end. */
+function fcVolPositions(vol: ArrayLike<number>): number[] {
+  const out: number[] = [];
+  for (let i = 0; i < vol.length && vol[i] !== 0xE0 && vol[i] !== 0xE1;) {
+    const len = FC_VOL_OP_LEN[vol[i]];
+    if (len === undefined) { out.push(i); i++; } else i += len;
+  }
+  return out;
+}
+
+const s8 = (v: number): number => (v << 24) >> 24;
+
+/**
+ * Rows of the step table: one per freq-macro step (a wave opcode and/or the tick's transpose byte), the
+ * macro's loop/jump/end as a marker row, then any vol steps past the freq macro's end. Vol step i sits on row i.
+ */
+export function fcStepRows(freq: ArrayLike<number>, vol: ArrayLike<number>): FCStepRow[] {
+  const { waves, transposes, end } = fcFreqMacroLayout(freq);
+  const steps: FCStep[] = [];
+  const starts: number[] = [];
+  const positions = [...waves, ...transposes].sort((a, b) => a - b);
+  for (const p of positions) {
+    const last = steps[steps.length - 1];
+    const w = waves.indexOf(p);
+    if (w >= 0) {
+      starts.push(p);
+      steps.push({ kind: 'step', step: steps.length, wave: freq[p + 1] - 10, synthRow: w });
+      continue;
+    }
+    const arpRow = transposes.indexOf(p);
+    const own = last?.synthRow !== undefined && waves[last.synthRow] + 2 === p;
+    if (last && last.arp === undefined && last.wave !== undefined && starts[starts.length - 1] < p) {
+      Object.assign(last, { arp: s8(freq[p]), arpRow, ownTranspose: own });
+    } else {
+      starts.push(p);
+      steps.push({ kind: 'step', step: steps.length, arp: s8(freq[p]), arpRow });
+    }
+  }
+  const volPos = fcVolPositions(vol);
+  volPos.forEach((pos, i) => {
+    steps[i] ??= { kind: 'step', step: i };
+    Object.assign(steps[i], { vol: vol[pos], volPos: pos });
+  });
+  const freqCount = starts.length;
+  const rows: FCStepRow[] = steps.slice(0, freqCount);
+  const op = freq[end];
+  if (end < 64 && op === 0xE0) {
+    const target = freq[end + 1] & 0x3F;
+    let step = 0;
+    starts.forEach((s, i) => { if (s <= target) step = i; });
+    rows.push({ kind: 'loop', target: step });
+  } else if (end < 64 && op === 0xE7) rows.push({ kind: 'jump', target: freq[end + 1] });
+  else rows.push({ kind: 'end' });
+  return rows.concat(steps.slice(freqCount));
+}
+
+/** Edit a step's wave (clamped 0..79): patches the wave opcode in the macro bytes. */
+export function fcEditStepWave(config: FCConfig, row: FCStep, wave: number, onChange: (u: Partial<FCConfig>) => void): void {
+  if (row.synthRow === undefined) return;
+  makeSynthMacroCellChange(config, onChange)(0, row.synthRow, 'waveNum', Math.max(0, Math.min(79, wave)));
+}
+
+/** Edit a step's transpose (semitones): the macro byte when imported, else the synth/arp table entry it encodes. */
+export function fcEditStepArp(config: FCConfig, row: FCStep, semitone: number, onChange: (u: Partial<FCConfig>) => void): void {
+  if (row.arpRow === undefined) return;
+  const v = semitone & 0xFF;
+  if (importedFreqMacro(config)) { makeArpeggioCellChange(config, onChange)(0, row.arpRow, 'semitone', v); return; }
+  // Encoded macros (encodeFCFreqMacro) hold every synth step, each with its own transposition, before the arp bytes.
+  if (row.ownTranspose && row.synthRow !== undefined) { makeSynthMacroCellChange(config, onChange)(0, row.synthRow, 'transposition', v); return; }
+  makeArpeggioCellChange(config, onChange)(0, row.arpRow - config.synthTable.length, 'semitone', v);
 }

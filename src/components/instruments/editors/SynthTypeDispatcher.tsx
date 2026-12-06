@@ -73,6 +73,7 @@ import { isFurnacePCMType } from '../hardware/FurnacePCMHardware';
 import { isFurnaceInsEdType } from '../hardware/FurnaceInsEdHardware';
 import { SpaceLaserHeader, V2Header, DubSirenHeader, SynareHeader, type SynthHeaderProps } from './InstrumentPresetManager';
 import { DOMSynthPanel } from '../controls/DOMSynthPanel';
+import { FC_PALETTE } from '../controls/fcPalette';
 import { DX7LayoutPanel } from '../controls/DX7LayoutPanel';
 import { OPL3LayoutPanel } from '../controls/OPL3LayoutPanel';
 import { getInstrumentLayout } from '@/constants/synthLayouts';
@@ -1277,7 +1278,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   if (editorMode === 'fc') {
     const fcConfig = deepMerge(DEFAULT_FC, instrument.fc || {});
     return (
-      <div className="synth-editor-container bg-gradient-to-b from-[#1a1500] to-[#080600]">
+      <div className="synth-editor-container" style={{ background: FC_PALETTE.background }}>
         <EditorHeader
           instrument={instrument}
           onChange={handleChange}
