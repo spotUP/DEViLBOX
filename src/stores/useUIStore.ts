@@ -146,9 +146,12 @@ interface UIStore {
 
   /**
    * Dub deck folded to a thin handle, the way showInstrumentPanel folds the
-   * instrument list. Persisted with the other panel flags. Separate from
-   * useDubStore.stripCollapsed, which is header-only vs open body and drives
-   * editor fullscreen.
+   * instrument list. Separate from useDubStore.stripCollapsed, which is
+   * header-only vs open body and drives editor fullscreen.
+   * NOT persisted and true by default: every page load starts at the handle
+   * (owner 2026-12-06, "dub deck should be collapsed by default"). The header
+   * alone was not collapsed enough: with the bus restored on, it carries the
+   * live sliders, pickers and preset bar and wraps to several rows.
    */
   dubDeckHidden: boolean;
   /** Dub deck density: 'normal' = full layout, 'compact' = denser, secondary header items folded. Persisted. */
@@ -371,7 +374,7 @@ export const useUIStore = create<UIStore>()(
 
       // Dub Deck shape — follow the hardware unless the user says otherwise.
       dubDeckShape: 'automatic',
-      dubDeckHidden: false,
+      dubDeckHidden: true,
       dubDeckDensity: 'normal',
       dubDeckHeight: 0,
 
@@ -931,6 +934,8 @@ export const useUIStore = create<UIStore>()(
           console.warn(`[useUIStore] Invalid persisted activeView "${merged.activeView}", resetting to "tracker"`);
           merged.activeView = 'tracker';
         }
+        // Older saves still hold dubDeckHidden; the deck starts at its handle on every load regardless.
+        merged.dubDeckHidden = current.dubDeckHidden;
         return merged;
       },
       partialize: (state) => ({
@@ -960,7 +965,6 @@ export const useUIStore = create<UIStore>()(
         gridChannelIndex: state.gridChannelIndex,
         showInstrumentPanel: state.showInstrumentPanel,
         dubDeckShape: state.dubDeckShape,
-        dubDeckHidden: state.dubDeckHidden,
         dubDeckDensity: state.dubDeckDensity,
         layoutPresets: state.layoutPresets,
         activeLayoutPreset: state.activeLayoutPreset,
