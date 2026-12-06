@@ -224,12 +224,22 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
   const synthLock = useAllowedSynthTypes();
   const synthInfo = getSynthInfo(instrument.synthType);
   const synthHelp = getSynthHelp(instrument.synthType);
+  // One mark for both header paths: editors with their own header still show it.
+  const notExportable = synthLock.isAllowed(instrument.synthType) ? null : (
+    <span
+      className="px-1.5 py-0.5 rounded border border-accent-warning/50 bg-accent-warning/10 text-accent-warning text-[9px] font-mono"
+      title={`${synthLock.disabledReason(instrument.synthType)}, so the song export cannot write it`}
+    >
+      Not exportable
+    </span>
+  );
 
   // If custom header is provided, render it instead of the default
   if (customHeader) {
     return (
       <>
         {customHeader}
+        {notExportable && <div className="flex px-4 py-1 bg-dark-bgSecondary">{notExportable}</div>}
         {!hideVisualization && (
           <VisualizationRow
             instrument={instrument}
@@ -269,14 +279,7 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
                     })),
                 }))}
               />
-              {!synthLock.isAllowed(instrument.synthType) && (
-                <span
-                  className="px-1.5 py-0.5 rounded border border-accent-warning/50 bg-accent-warning/10 text-accent-warning text-[9px] font-mono"
-                  title={`${synthLock.disabledReason(instrument.synthType)}, so the song export cannot write it`}
-                >
-                  Not exportable
-                </span>
-              )}
+              {notExportable}
             </div>
             <p className="text-xs text-text-secondary truncate">{synthInfo.description}</p>
           </div>
