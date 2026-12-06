@@ -207,20 +207,20 @@ var FAILED_NOTE = ' - failed capture: instrument editor only, not a colour refer
       chrome:'#e9e1cb', chromeText:'#7b1a1f', bg:'#1c1514', alt:'#241a18', beat:'#2e1f1c', cur:'#9c1b22', curText:'#f5ecd4',
       note:'#f0e6cc', ins:'#d4a84a', vol:'#c86a5a', fx:'#e2c27a', num:'#8c6f62', numBeat:'#d4a84a', head:'#9c1b22', headText:'#f0e6cc' },
     { name:'Mega Drive', font:'ps2p', noshot:'owner: good as is, screenshot ignored', logo:'logos/mega-drive.svg', plat:'Sega, 1988', why:'Black body, gold "16-BIT", red stripe, chrome.',
-      chrome:'#0d0d0d', chromeText:'#d4af37', bg:'#0b0b0c', alt:'#131315', beat:'#1c1c20', cur:'#c8102e', curText:'#ffffff',
-      note:'#e6e6e6', ins:'#d4af37', vol:'#9aa4ad', fx:'#e0525f', num:'#5e5e64', numBeat:'#d4af37', head:'#1d1d22', headText:'#d4af37' },
+      chrome:'#111111', chromeText:'#ffcc00', bg:'#0c0c10', alt:'#15151b', beat:'#22222c', cur:'#e60012', curText:'#ffffff',
+      note:'#ffffff', ins:'#ffcc00', vol:'#4fb3ff', fx:'#ff4d5e', num:'#8a8a96', numBeat:'#ffcc00', head:'#e60012', headText:'#ffffff' },
     { name:'PC Engine', font:'ps2p', noshot:'owner: good as is, screenshot ignored', logo:'logos/pc-engine.svg', plat:'NEC / Hudson, 1987', why:'White body, grey panels, orange-red logo.',
       chrome:'#f2f2ef', chromeText:'#e2461d', bg:'#17181a', alt:'#1d1f22', beat:'#25282c', cur:'#e2461d', curText:'#ffffff',
-      note:'#f2f2ef', ins:'#f39a3d', vol:'#8fa3b8', fx:'#f07450', num:'#6b7078', numBeat:'#f39a3d', head:'#3a3d42', headText:'#f2f2ef' },
+      note:'#f2f2ef', ins:'#f39a3d', vol:'#8fa3b8', fx:'#f07450', num:'#3a3d42', numBeat:'#e2461d', numBg:'#c9cbcf', head:'#3a3d42', headText:'#f2f2ef' },
     { name:'Super Famicom', font:'ps2p', noshot:'owner: good as is, screenshot ignored', logo:'logos/super-famicom.svg', plat:'Nintendo, 1990', why:'Light grey body, four buttons: red A, yellow B, blue X, green Y.',
       chrome:'#c9c9cf', chromeText:'#3f3a52', bg:'#18171d', alt:'#1e1d25', beat:'#27252f', cur:'#d8283a', curText:'#ffffff',
       note:'#e4e4ea', ins:'#f2c12e', vol:'#2f7fd6', fx:'#33a852', num:'#6d6a80', numBeat:'#9b96b5', head:'#3f3a52', headText:'#e4e4ea' },
-    { name:'Commodore 64', noshot:'owner: good as is, screenshot ignored', font:'pet', logo:'logos/commodore-64.svg', plat:'Commodore, 1982', why:'Boot screen blue on light blue; brown case, rainbow stripe.',
-      chrome:'#6c5eb5', chromeText:'#ffffff', bg:'#352879', alt:'#3b2e84', beat:'#45389a', cur:'#6c5eb5', curText:'#ffffff',
-      note:'#ffffff', ins:'#b8c76f', vol:'#70a4b2', fx:'#bfce72', num:'#958ae0', numBeat:'#ffffff', head:'#6c5eb5', headText:'#ffffff' },
+    { name:'Commodore 64', noshot:'owner: good as is, screenshot ignored', font:'pet', logo:'logos/commodore-64.svg', plat:'Commodore, 1982', why:'Boot screen blue on light blue; only the 16 VIC-II colours (Pepto palette), cursor in reverse video.',
+      chrome:'#6c5eb5', chromeText:'#ffffff', bg:'#352879', alt:'#352879', beat:'#6c5eb5', cur:'#ffffff', curText:'#352879',
+      note:'#ffffff', ins:'#b8c76f', vol:'#70a4b2', fx:'#9ad284', num:'#959595', numBeat:'#ffffff', head:'#6c5eb5', headText:'#ffffff' },
     { name:'Game Boy', font:'unscii', noshot:'owner: good as is, screenshot ignored', logo:'logos/game-boy.svg', plat:'Nintendo, 1989 (DMG)', why:'Four-shade green screen, grey body, magenta buttons.',
       chrome:'#c4c4bc', chromeText:'#8b1d5a', bg:'#0f380f', alt:'#143f14', beat:'#1d4a1d', cur:'#8bac0f', curText:'#0f380f',
-      note:'#9bbc0f', ins:'#8bac0f', vol:'#6f9a2a', fx:'#9bbc0f', num:'#306230', numBeat:'#8bac0f', head:'#306230', headText:'#9bbc0f' },
+      note:'#9bbc0f', ins:'#8bac0f', vol:'#8bac0f', fx:'#9bbc0f', num:'#8bac0f', numBeat:'#9bbc0f', head:'#306230', headText:'#9bbc0f' },
     { name:'Sega Mark III', font:'ps2p', noshot:'owner: good as is, screenshot ignored', logo:'logos/sega-mark-iii.svg', plat:'Sega, 1985', why:'White body, red controller buttons, blue Sega logo.',
       chrome:'#ecebe6', chromeText:'#0b4fa8', bg:'#12161c', alt:'#171c24', beat:'#1f2630', cur:'#d1202f', curText:'#ffffff',
       note:'#eceae4', ins:'#4a8fe0', vol:'#8e9aa8', fx:'#e8505c', num:'#5c6674', numBeat:'#4a8fe0', head:'#0b4fa8', headText:'#ffffff' },
@@ -1066,7 +1066,7 @@ var FAILED_NOTE = ' - failed capture: instrument editor only, not a colour refer
     for (let r = 0; r < 16; r++) {
       const isCur = r === 6, beat = r % 4 === 0;
       const bg = isCur ? t.cur : beat ? t.beat : r % 2 ? t.alt : t.bg;
-      let h = `<div class="r${isCur ? ' cur' : ''}" style="background:${bg}"><div style="color:${isCur ? t.curText : beat ? t.numBeat : t.num}">${String(r).padStart(2,'0')}</div>`;
+      let h = `<div class="r${isCur ? ' cur' : ''}" style="background:${bg}"><div style="color:${isCur ? t.curText : beat ? t.numBeat : t.num}${t.numBg && !isCur ? ';background:' + t.numBg : ''}">${String(r).padStart(2,'0')}</div>`;
       const bar = (t.font === 'pet' || t.font === 'vic') ? `<span style="color:${isCur ? t.curText : t.num}">\u2502</span>` : ''; // PETSCII vertical line
       for (let c = 0; c < 4; c++) {
         const x = cell(r, c);
