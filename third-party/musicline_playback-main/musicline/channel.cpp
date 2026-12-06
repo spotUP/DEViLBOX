@@ -54,6 +54,13 @@ void Channel::PlayVoice(MLModule* data) {
             m_GrvPart = 0;
 
             for (i = 0; i < 256; i++) {
+                // Play Pattern loop (DEViLBOX): leaving the range (or starting outside it) jumps back to its first part
+                if (data->m_PatLoopStart >= 0 && (m_TunePos < data->m_PatLoopStart || m_TunePos > data->m_PatLoopEnd)) {
+                    m_TunePos = (u8)data->m_PatLoopStart;
+                    m_PartPos = 0;
+                    m_TuneJumpCount = 0;
+                    m_TuneWait = 0;
+                }
                 pos = m_TunePos;
                 if (!data->m_bPlay) {
                     if (m_TunePos == data->m_nChannelPosCheck && (int)data->m_ChannelNum == (int)data->m_nChannelCheck)

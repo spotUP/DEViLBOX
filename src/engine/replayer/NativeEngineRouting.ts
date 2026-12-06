@@ -36,7 +36,7 @@ import { isRowClipPlayer } from '@engine/rowPreview/rowClipPlayer';
 import { rowPreviewSupports } from '@engine/rowPreview/supportedEngines';
 import { registerPitchEngine, unregisterPitchEngine } from './nativeEnginePitch';
 import { isSunVoxSongPlayer } from '@/engine/sunvox/sunvoxPatchConfig';
-import { WASM_ENGINES, shouldActivate, songFromStores, type NativeEngineDescriptor, type WASMSingletonStatic, type WASMSingletonEngine } from './wasmEngineRegistry';
+import { WASM_ENGINES, shouldActivate, songFromStores, type NativeEngineDescriptor, type PatternLoopRange, type WASMSingletonStatic, type WASMSingletonEngine } from './wasmEngineRegistry';
 
 export { WASM_ENGINES, shouldActivate, playsOnDedicatedEngine } from './wasmEngineRegistry';
 
@@ -285,6 +285,22 @@ export function seekNativeEngineToMs(key: string, ms: number): boolean {
     _pendingStartMs.set(key, ms);
   }
   return true;
+}
+
+/** The Play Pattern loop the engines play inside (null = song mode); kept so an engine started later gets it too. */
+let _patternLoop: PatternLoopRange | null = null;
+
+/**
+ * Play Pattern: set (or clear, null) the song-position loop on every running registry engine that loops in its
+ * replayer (descriptor setPatternLoop). startNativeEngines applies it again after each load, before play().
+ */
+export function setNativePatternLoop(range: PatternLoopRange | null): void {
+  _patternLoop = range;
+  for (const key of _runningEngineKeys) {
+    const apply = WASM_ENGINES.find((d) => d.key === key)?.setPatternLoop;
+    if (!apply) continue;
+    void runningEngineInstance(key).then((i) => { if (i) apply(i as WASMSingletonEngine, _patternLoop); });
+  }
 }
 
 /** The registry engine `key` while it plays the current song, else null. */
@@ -677,6 +693,8 @@ export async function startNativeEngines(
 
       startedEngineKeys.add(desc.key);
       _runningEngineKeys.add(desc.key);
+
+      desc.setPatternLoop?.(instance, _patternLoop);   // a fresh load starts without the Play Pattern loop
 
       if (!muted) {
         openEngineOutputGain(instance);

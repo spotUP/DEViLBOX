@@ -6,6 +6,7 @@ class FutureComposerProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
     this.module = null;
+    this.loop = null;   // Play Pattern range {start,end} or null (setLoop)
     this.handle = 0;
     this.chPtrs = [0, 0, 0, 0];
     this.interleavedPtr = 0;
@@ -40,6 +41,7 @@ class FutureComposerProcessor extends AudioWorkletProcessor {
           if (!this.handle) { this.port.postMessage({ type: 'error', message: 'fc_create failed (unsupported format)' }); return; }
           const subsongCount = this.module._fc_subsong_count(this.handle);
           if (typeof data.subsong === 'number' && data.subsong > 0) this.module._fc_select_subsong(this.handle, data.subsong);
+          this.applyLoop();   // a new handle starts without the Play Pattern loop
           this.playing = false;
           this.port.postMessage({ type: 'moduleLoaded', subsongCount, channels: 4 });
         } catch (error) { this.port.postMessage({ type: 'error', message: error.message }); }
@@ -53,6 +55,7 @@ class FutureComposerProcessor extends AudioWorkletProcessor {
         break;
       case 'pause': this.playing = !this.playing; break;
       case 'setSubsong': if (this.handle) this.module._fc_select_subsong(this.handle, data.subsong); break;
+      case 'setLoop': this.loop = data.range || null; this.applyLoop(); break;
       case 'setChannelMask': if (this.handle) this.module._fc_set_channel_mask(this.handle, data.mask); break;
       case 'setTrackCell': {        if (this.handle && this.module._fc_set_cell) {          this.module._fc_set_cell(this.handle, data.index, data.row, data.note & 0xFF, data.instrument & 0xFF);        }        break;      }      case 'setVolBytes': {        if (this.handle && this.module._fc_set_vol_byte) {          for (var vb = 0; vb < data.bytes.length; vb++) this.module._fc_set_vol_byte(this.handle, data.instrument, data.offset + vb, data.bytes[vb] & 0xFF);        }        break;      }      case 'setFrqBytes': {        if (this.handle && this.module._fc_set_frq_byte) {          for (var fb = 0; fb < data.bytes.length; fb++) this.module._fc_set_frq_byte(this.handle, data.seq, data.offset + fb, data.bytes[fb] & 0xFF);        }        break;      }      case 'setInstrumentParam': {        if (this.handle && this.module._fc_set_instrument_param) {          var pLen = this.module.lengthBytesUTF8(data.param) + 1;          var pPtr = this.module._malloc(pLen);          this.module.stringToUTF8(data.param, pPtr, pLen);          this.module._fc_set_instrument_param(this.handle, data.instrument, pPtr, data.value);          this.module._free(pPtr);        }        break;      }            case 'getInstrumentParam': {
         if (!this.handle || !this.module) break;
@@ -136,6 +139,13 @@ class FutureComposerProcessor extends AudioWorkletProcessor {
       }
       this.lastHeapBuffer = heapF32.buffer;
     }
+  }
+
+  /** Play Pattern: the replayer loops sequence positions loop.start..loop.end itself (fc_set_pattern_loop). */
+  applyLoop() {
+    if (!this.handle || !this.module || !this.module._fc_set_pattern_loop) return;
+    const r = this.loop;
+    this.module._fc_set_pattern_loop(this.handle, r ? r.start : -1, r ? r.end : -1);
   }
 
   cleanup() {

@@ -133,6 +133,11 @@ export class FutureComposerEngine extends WASMChannelOutputsEngine {
 
   onSongEnd(callback: () => void): void { this._songEndCallback = callback; }
 
+  /** Play Pattern: the replayer loops sequence positions `start`..`end` (inclusive) itself; null clears it. */
+  setPatternLoop(range: { start: number; end: number } | null): void {
+    this.workletNode?.port.postMessage({ type: 'setLoop', range });
+  }
+
   /** Write one cell of an FC pattern (fc_set_cell): `note` and `instrument` are the stored note and val bytes. */
   setTrackCell(index: number, row: number, note: number, instrument: number): void {
     this.workletNode?.port.postMessage({ type: 'setTrackCell', index, row, note, instrument });

@@ -162,6 +162,19 @@ double ml_detect_duration() {
 // ----------------------------------------------------------------------------
 
 /**
+ * ml_set_pattern_loop(start, end) — Play Pattern: every channel's tune position loops start..end (inclusive);
+ * start < 0 clears it. Applies to the loaded module only: the worklet re-sends it after every load / subsong change.
+ */
+void ml_set_pattern_loop(int start, int end) {
+    if (!s_song) return;
+    MLModule* mod = s_song->get_module();
+    if (!mod) return;
+    const bool on = start >= 0 && end >= start;
+    mod->m_PatLoopStart = on ? start : -1;
+    mod->m_PatLoopEnd = on ? end : -1;
+}
+
+/**
  * ml_get_position() → current tune-list position (0-based).
  * This is the row index within the tune's channel list (m_TunePos on ch 0).
  */

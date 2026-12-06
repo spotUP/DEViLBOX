@@ -95,6 +95,7 @@ import {
   registerLoadedSongEngine,
   releaseLoadedSongEngine,
   runningEngineStartSeams,
+  setNativePatternLoop,
 } from './replayer/NativeEngineRouting';
 // ============================================================================
 // CONSTANTS (imported from replayer/PeriodTables.ts)
@@ -1243,6 +1244,7 @@ export class TrackerReplayer {
     if (this.song?.davidWhittakerClock && DavidWhittakerEngine.hasInstance()) {
       DavidWhittakerEngine.getInstance().setPatternLoop({ start: startPos, end: endPos });   // the worklet wraps on the render position (its reports never reach enforcePatternLoopOnEngine)
     }
+    setNativePatternLoop({ start: startPos, end: endPos });   // registry WASM replayers (FC, MusicLine) loop inside the replayer
     if (this.slipEnabled) {
       this.slipSongPos = this.songPos;
       this.slipPattPos = this.pattPos;
@@ -1286,6 +1288,7 @@ export class TrackerReplayer {
     if (!this.patternLoopActive) return;
     this.patternLoopActive = false;
     if (DavidWhittakerEngine.hasInstance()) DavidWhittakerEngine.getInstance().setPatternLoop(null);
+    setNativePatternLoop(null);
     this.patternLoopStartPos = -1;
     this.patternLoopEndPos = -1;
     if (this.slipEnabled) {

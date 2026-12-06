@@ -117,7 +117,16 @@ export interface NativeEngineDescriptor {
    * Census: thoughts/shared/research/2026-10-15_pitch-slider-engine-census.md.
    */
   tempoPitch?: EngineTempoPitchControl;
+  /**
+   * Play Pattern loop inside the replayer: keep playing grid song positions `range.start`..`range.end` (inclusive), null
+   * clears it. NativeEngineRouting.setNativePatternLoop sends it to the playing engine and again after every load.
+   * Absent: Play Pattern on this engine plays the song on (the loop guard in TrackerReplayer only seeks libopenmpt).
+   */
+  setPatternLoop?: (instance: WASMSingletonEngine, range: PatternLoopRange | null) => void;
 }
+
+/** Song positions a Play Pattern loop keeps playing, both inclusive. */
+export interface PatternLoopRange { start: number; end: number }
 
 /** An engine's native tempo/pitch controls (NativeEngineDescriptor.tempoPitch). */
 export interface EngineTempoPitchControl {
@@ -145,6 +154,13 @@ const GRID_FRAME_SEEK = {
   startFrames: 'grid',
   startAt: (instance: WASMSingletonEngine, frame: number): void => {
     (instance as unknown as { seekFrames(frame: number): void }).seekFrames(frame);
+  },
+} as const;
+
+/** Registry field of an engine whose instance loops Play Pattern itself (instance `setPatternLoop`, worklet `setLoop`). */
+const NATIVE_PATTERN_LOOP = {
+  setPatternLoop: (instance: WASMSingletonEngine, range: PatternLoopRange | null): void => {
+    (instance as unknown as { setPatternLoop(r: PatternLoopRange | null): void }).setPatternLoop(range);
   },
 } as const;
 
@@ -753,6 +769,7 @@ export const WASM_ENGINES: NativeEngineDescriptor[] = [
     // Linked statically by NativeEngineRouting (STATIC_ENGINES) for its sync stop/pause/resume.
     staticRef: null,
     dynamicResolver: async () => (await import('@/engine/musicline/MusicLineEngine')).MusicLineEngine as unknown as WASMSingletonStatic,
+    ...NATIVE_PATTERN_LOOP,
   },
   {
     key: 'TFMXModule',
@@ -1101,6 +1118,7 @@ export const WASM_ENGINES: NativeEngineDescriptor[] = [
     staticRef: null,
     dynamicResolver: async () => (await import('@/engine/futurecomposer/FutureComposerEngine')).FutureComposerEngine as unknown as WASMSingletonStatic,
     ...GRID_FRAME_SEEK,
+    ...NATIVE_PATTERN_LOOP,
   },
   {
     key: 'InStereo2Replayer',

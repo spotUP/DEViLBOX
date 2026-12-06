@@ -121,9 +121,15 @@ class MusicLineProcessor extends AudioWorkletProcessor {
         }
         break;
 
+      case 'setLoop':
+        this.loop = data.range || null;
+        this._applyLoop();
+        break;
+
       case 'set-subsong':
         if (this.wasm && this.songLoaded) {
           this.wasm._ml_set_subsong(data.subsong || 0);
+          this._applyLoop();
           this._songRs = { pos: 0, carry: 0 };
         }
         break;
@@ -427,6 +433,13 @@ class MusicLineProcessor extends AudioWorkletProcessor {
     }
   }
 
+  /** Play Pattern: the replayer keeps every channel's tune position in loop.start..loop.end (ml_set_pattern_loop). */
+  _applyLoop() {
+    if (!this.wasm || !this.songLoaded || !this.wasm._ml_set_pattern_loop) return;
+    const r = this.loop;
+    this.wasm._ml_set_pattern_loop(r ? r.start : -1, r ? r.end : -1);
+  }
+
   loadSong(buffer) {
     if (!this.wasm || !this.initialized) return;
 
@@ -445,6 +458,7 @@ class MusicLineProcessor extends AudioWorkletProcessor {
       this.songLoaded = true;
       // A fresh module starts with every channel on: re-apply the mixer's mask.
       if (this.muteMask !== undefined) this._applyMuteMask(this.muteMask);
+      this._applyLoop();   // and without the Play Pattern loop
       this.numChannels = this.wasm._ml_get_num_channels ? this.wasm._ml_get_num_channels() : 0;
       this.playing = false;
       this._songRs = { pos: 0, carry: 0 };

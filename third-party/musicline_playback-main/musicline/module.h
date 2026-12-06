@@ -188,6 +188,9 @@ class MLModule {
     s32 m_nChannelCheck;
     s32 m_nChannelPosCheck;
     bool m_bPlay;
+    // Play Pattern loop (DEViLBOX): every channel's tune position stays in m_PatLoopStart..m_PatLoopEnd; -1 = off
+    s32 m_PatLoopStart = -1;
+    s32 m_PatLoopEnd = -1;
 
     s32 m_nNote;
     s32 m_nInst;

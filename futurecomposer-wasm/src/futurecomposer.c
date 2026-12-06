@@ -198,6 +198,10 @@ typedef struct FcModule {
 
     // Position visit tracking
     uint8_t visited[256];
+
+    // Play Pattern loop: sequence positions loop_start..loop_end inclusive (-1 = off), set by fc_set_pattern_loop
+    int loop_start;
+    int loop_end;
 } FcModule;
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -356,12 +360,19 @@ static void fc_new_note(FcModule* m, uint32_t chan) {
     // Check for end of pattern or "END" mark in pattern
     if ((voi->pattern_pos == 32) || (voi->cur_pattern->rows[voi->pattern_pos].note == 0x49)) {
         // New position
+        int prev_pos = (int)voi->song_pos;
         voi->song_pos++;
         voi->pattern_pos = 0;
 
         // Have we reached the end of the module
         if (voi->song_pos >= m->seq_num)
             voi->song_pos = 0;
+
+        // Play Pattern loop: leaving the range from inside jumps back to its start. Positions before it play on, so the
+        // worklet's start seek (rendering from the top of the song) still lands on the grid row it targets.
+        if (m->loop_start >= 0 && prev_pos >= m->loop_start && prev_pos <= m->loop_end
+            && ((int)voi->song_pos < m->loop_start || (int)voi->song_pos > m->loop_end))
+            voi->song_pos = (uint16_t)m->loop_start;
 
         // Count the speed counter
         m->playing_info.spd_temp++;
@@ -385,7 +396,7 @@ static void fc_new_note(FcModule* m, uint32_t chan) {
 
         voi->cur_pattern = &m->patterns[patt_num];
 
-        if (chan == 0) {
+        if (chan == 0 && m->loop_start < 0) {   // a looping pattern revisits positions on purpose: never song end
             if (has_visited(m, voi->song_pos))
                 m->end_reached = true;
 
@@ -1575,6 +1586,7 @@ FcModule* fc_create(const uint8_t* data, size_t size, float sample_rate) {
     }
 
     FcModule* m = (FcModule*)calloc(1, sizeof(FcModule));
+    if (m) { m->loop_start = -1; m->loop_end = -1; }
     if (!m) { if (converted) free(converted); return nullptr; }
 
     m->sample_rate = sample_rate;
@@ -1652,6 +1664,16 @@ void fc_set_channel_mask(FcModule* module, uint32_t mask) {
 
     for (int i = 0; i < 4; i++)
         module->channels[i].muted = ((mask >> i) & 1) == 0;
+}
+
+/** Play Pattern: loop sequence positions start..end inclusive; start < 0 clears the loop. */
+void fc_set_pattern_loop(FcModule* module, int start, int end) {
+    if (!module) return;
+    if (start < 0 || start >= module->seq_num || end < start) { module->loop_start = -1; module->loop_end = -1; return; }
+    module->loop_start = start;
+    module->loop_end = end >= module->seq_num ? module->seq_num - 1 : end;
+    clear_visited(module);
+    module->end_reached = false;
 }
 
 bool fc_has_ended(const FcModule* module) {

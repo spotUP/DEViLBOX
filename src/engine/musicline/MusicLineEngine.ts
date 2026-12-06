@@ -243,6 +243,11 @@ export class MusicLineEngine extends WASMSingletonBase {
     this.workletNode?.port.postMessage({ type: 'set-subsong', subsong });
   }
 
+  /** Play Pattern: the replayer loops tune positions `start`..`end` (inclusive) on every channel itself; null clears it. */
+  setPatternLoop(range: { start: number; end: number } | null): void {
+    this.workletNode?.port.postMessage({ type: 'setLoop', range });
+  }
+
   /**
    * Bit N set = channel N audible. The worklet has answered `setMuteMask`
    * since the engine was written, but no method here sent it, so the mixer's
