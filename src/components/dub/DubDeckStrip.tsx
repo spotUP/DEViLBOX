@@ -242,12 +242,8 @@ const DECK_SHAPE_OPTIONS = listDeckShapeOptions(CONTROLLER_LAYOUTS)
 const MODE_LATCHED_MOVES = ['subHarmonic'] as const;
 
 type DeckSize = 'full' | 'compact' | 'header' | 'handle';
-const DECK_SIZE_OPTIONS: { value: DeckSize; label: string }[] = [
-  { value: 'full', label: 'Full' },
-  { value: 'compact', label: 'Compact' },
-  { value: 'header', label: 'Header' },
-  { value: 'handle', label: 'Handle' },
-];
+const DECK_SIZE_LABEL: Record<DeckSize, string> = { full: 'Full', compact: 'Compact', header: 'Header', handle: 'Handle' };
+const NEXT_DECK_SIZE: Record<DeckSize, DeckSize> = { header: 'full', full: 'compact', compact: 'handle', handle: 'header' };
 
 const SUB_HARMONIC_MODE_OPTIONS = [
   { value: 'pulse', label: 'Pulse' },
@@ -1841,14 +1837,14 @@ export const DubDeckStrip: React.FC = () => {
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
         {/* One size control (owner 2026-12-06): the DUB DECK arrow, Collapse and the density select set overlapping
             things. Its value is derived from the three store fields and writes back through their setters. */}
-        <span className="text-text-muted">Dub Deck</span>
-        <CustomSelect
-          value={deckSize}
-          onChange={(v) => setDeckSize(v as DeckSize)}
-          options={DECK_SIZE_OPTIONS}
-          className="text-[10px] font-mono"
-          title="Dub Deck size: Full opens every tab, Compact opens them with smaller controls, Header keeps only this row, Handle folds the deck to a thin bar"
-        />
+        {/* Owner 2026-12-06: the Dub Deck button itself is the size control; each click steps to the next size. */}
+        <button
+          className="px-2.5 py-1 rounded border border-dark-borderLight text-text-secondary hover:bg-dark-bgHover transition-colors"
+          onClick={() => setDeckSize(NEXT_DECK_SIZE[deckSize])}
+          title="Dub Deck size, click to step: Header keeps only this row, Full opens every tab, Compact opens them with smaller controls, Handle folds the deck to a thin bar"
+        >
+          Dub Deck: {DECK_SIZE_LABEL[deckSize]}
+        </button>
         <button
           className={
             'px-2.5 py-1 rounded border transition-colors ' +
