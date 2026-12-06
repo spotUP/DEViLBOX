@@ -7,7 +7,7 @@
  * Positions are measured against `containerRef`; each lane passes its own
  * left edge, width and vertical offset within that container.
  */
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { useAutomationStore } from '@stores';
 import type { AutomationCurve, AutomationPreset } from '@typedefs/automation';
 import { ContextMenu, type MenuItemType } from '@components/common/ContextMenu';
@@ -21,6 +21,24 @@ export function laneValueAt(
   const row = Math.floor((clientY - container.top - yOffset) / rowHeight);
   const value = Math.max(0, Math.min(1, (clientX - container.left - laneLeft - 1) / (laneWidth - 2)));
   return { row, value };
+}
+
+/**
+ * Write every row swept from `from` to `to` (inclusive of `to`, exclusive of
+ * `from`, which was written last time), the value interpolated linearly so a
+ * fast move or a scrolled pattern leaves no row behind.
+ */
+export function strokeRows(
+  from: { row: number; value: number }, to: { row: number; value: number },
+  patternLength: number, write: (row: number, value: number) => void,
+): void {
+  const span = to.row - from.row;
+  if (span === 0) { if (to.row >= 0 && to.row < patternLength) write(to.row, to.value); return; }
+  const dir = Math.sign(span);
+  for (let r = from.row + dir; dir > 0 ? r <= to.row : r >= to.row; r += dir) {
+    if (r < 0 || r >= patternLength) continue;
+    write(r, from.value + (to.value - from.value) * ((r - from.row) / span));
+  }
 }
 
 interface DragState { curveId: string; laneLeft: number; laneWidth: number; yOffset: number }
@@ -41,6 +59,13 @@ export function useLaneEditing(opts: {
   const [drag, setDrag] = useState<DragState | null>(null);
   const [menu, setMenu] = useState<{ x: number; y: number; curveId: string } | null>(null);
 
+  // Current-state mirror for the drag loop (docs/CONTROL_PATTERNS.md): the
+  // listeners and the rAF tick read these, never a captured render value.
+  const geomRef = useRef({ rowHeight, patternLength });
+  geomRef.current = { rowHeight, patternLength };
+  /** Last pointer position and the row/value written for it. */
+  const strokeRef = useRef<{ x: number; y: number; row: number; value: number } | null>(null);
+
   /** Pointer down on a lane: write the point under it and start a drag. */
   const beginDraw = useCallback((
     e: React.PointerEvent, curve: AutomationCurve, laneLeft: number, yOffset: number, laneWidth: number,
@@ -53,6 +78,7 @@ export function useLaneEditing(opts: {
     const { row, value } = laneValueAt(e.clientX, e.clientY, rect, laneLeft, laneWidth, yOffset, rowHeight);
     if (row < 0 || row >= patternLength) return;
     addPoint(curve.id, row, value);
+    strokeRef.current = { x: e.clientX, y: e.clientY, row, value };
     setDrag({ curveId: curve.id, laneLeft, laneWidth, yOffset });
   }, [containerRef, rowHeight, patternLength, addPoint]);
 
@@ -60,25 +86,41 @@ export function useLaneEditing(opts: {
   // outside the lane and back in. `pointercancel` counts as a release: a
   // finger sends it when the browser takes the pointer away, and a lane left
   // in drag state would keep writing points.
+  // A held pointer is a pen on moving paper: while playback scrolls the
+  // pattern under a still pointer, every frame re-reads the row under it and
+  // writes the rows that passed, not only on pointermove.
   React.useEffect(() => {
     if (!drag) return;
-    const move = (e: PointerEvent) => {
+    const stroke = (x: number, y: number, fromScroll: boolean) => {
+      const last = strokeRef.current;
       const rect = containerRef.current?.getBoundingClientRect();
-      if (!rect) return;
-      const { row, value } = laneValueAt(e.clientX, e.clientY, rect, drag.laneLeft, drag.laneWidth, drag.yOffset, rowHeight);
-      if (row < 0 || row >= patternLength) return;
-      addPoint(drag.curveId, row, value);
+      if (!last || !rect) return;
+      const { rowHeight: rh, patternLength: len } = geomRef.current;
+      const at = laneValueAt(x, y, rect, drag.laneLeft, drag.laneWidth, drag.yOffset, rh);
+      if (at.row === last.row && (fromScroll || at.value === last.value)) return;
+      // Playback only scrolls forward; a backward jump under a still pointer
+      // is a pattern switch, whose rows belong to another curve: end the stroke.
+      if (fromScroll && at.row < last.row) { strokeRef.current = null; setDrag(null); return; }
+      strokeRows(last, at, len, (r, v) => addPoint(drag.curveId, r, v));
+      strokeRef.current = { x, y, ...at };
     };
-    const up = () => setDrag(null);
+    const move = (e: PointerEvent) => stroke(e.clientX, e.clientY, false);
+    let raf = requestAnimationFrame(function tick() {
+      const last = strokeRef.current;
+      if (last) stroke(last.x, last.y, true);
+      raf = requestAnimationFrame(tick);
+    });
+    const up = () => { strokeRef.current = null; setDrag(null); };
     document.addEventListener('pointermove', move);
     document.addEventListener('pointerup', up);
     document.addEventListener('pointercancel', up);
     return () => {
+      cancelAnimationFrame(raf);
       document.removeEventListener('pointermove', move);
       document.removeEventListener('pointerup', up);
       document.removeEventListener('pointercancel', up);
     };
-  }, [drag, containerRef, rowHeight, patternLength, addPoint]);
+  }, [drag, containerRef, addPoint]);
 
   /** Double-click: remove the point on that row, if there is one. */
   const removePointAt = useCallback((e: React.MouseEvent, curve: AutomationCurve, yOffset: number) => {
