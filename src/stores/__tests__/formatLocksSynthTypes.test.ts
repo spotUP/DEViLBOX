@@ -37,4 +37,10 @@ describe('format load locks the instrument types', () => {
     expect(useFormatStore.getState().activeFormatId).toBeNull();
     expect(createInstrument({ synthType: 'TB303', name: 'free' }).ok).toBe(true);
   });
+
+  it('libopenmpt song (songFormat only, no activeFormatId) refuses what the picker greys out', () => {
+    useFormatStore.setState({ activeFormatId: null, songFormat: 'XM' });
+    expect(useInstrumentStore.getState().createInstrument({ synthType: 'TB303' })).toBe(-1);
+    expect(useInstrumentStore.getState().createInstrument({ synthType: 'Sampler' })).not.toBe(-1);
+  });
 });

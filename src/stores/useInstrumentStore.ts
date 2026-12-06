@@ -54,6 +54,7 @@ import { recognizeCinter4Instruments } from '@engine/cinter4/cinter4Recognize';
 import { getFormatStoreRefOrNull, getTrackerStoreRef, registerInstrumentStore } from './storeAccess';
 import { applyWavesampleIdMap } from '@engine/musicline/wavesampleCleanup';
 import { isSynthAllowed, formatDisplayName } from '@/lib/formats/EditableFormatRegistry';
+import { resolveCapabilityFormatId } from '@/lib/formats/songCapabilities';
 import { notify } from './useNotificationStore';
 import { checkFormatViolation, getActiveFormatLimits, isViolationConfirmed } from '@/lib/formatCompatibility';
 import { FurnaceParser } from '@/lib/import/formats/FurnaceParser';
@@ -151,7 +152,13 @@ function triggerWasmReexport(): void {
  * imports this store, so a static import would cycle).
  */
 export function synthRefusal(synthType: SynthType): string | null {
-  const formatId = (getFormatStoreRefOrNull()?.getState() as { activeFormatId?: string | null } | undefined)?.activeFormatId ?? null;
+  const f = getFormatStoreRefOrNull()?.getState() as
+    { activeFormatId?: string | null; editorMode?: string | null; songFormat?: string | null; c64SidFileData?: unknown } | undefined;
+  // Same resolution as useSongCapabilities, so the store refuses what the picker greys out.
+  const formatId = resolveCapabilityFormatId({
+    activeFormatId: f?.activeFormatId, editorMode: f?.editorMode, songFormat: f?.songFormat,
+    hasRawSid: f?.c64SidFileData != null,
+  });
   if (isSynthAllowed(formatId, synthType)) return null;
   return `${formatDisplayName(formatId as string)} cannot hold ${synthType} instruments. Only the instrument types of this format can be added.`;
 }
