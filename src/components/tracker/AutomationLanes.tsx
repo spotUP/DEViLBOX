@@ -18,7 +18,17 @@ import { LaneCurvePaths } from './LaneCurvePaths';
  * Handles NKS params (e.g. 'sampler.volume' → 'Volume') and register params
  * (e.g. 'paula.0.volume' → 'Paula Ch 1 — Volume').
  */
+/** Dub lanes whose id says nothing to a reader; other dub.<moveId> lanes split the id. */
+const DUB_LANE_NAMES: Record<string, string> = {
+  channelSend: 'Send',
+  shapeSlot: 'Shape',
+};
+
 function resolveParamLabel(paramId: string, channelIndex: number): string {
+  if (paramId.startsWith('dub.')) {
+    const id = paramId.slice(4);
+    return `Dub — ${DUB_LANE_NAMES[id] ?? id.replace(/([A-Z])/g, ' $1').replace(/^./, c => c.toUpperCase())}`;
+  }
   // Try NKS params first via the channel's instrument
   try {
     const pat = useTrackerStore.getState().patterns[useTrackerStore.getState().currentPatternIndex];
@@ -48,6 +58,16 @@ function resolveParamLabel(paramId: string, channelIndex: number): string {
   }
   return paramId;
 }
+
+/** Lane name written down the top of the lane, so a lane says what it is without a hover. */
+const LaneName: React.FC<{ paramId: string; channelIndex: number }> = ({ paramId, channelIndex }) => (
+  <span
+    className="absolute left-0 top-0 max-h-24 overflow-hidden whitespace-nowrap text-[9px] font-mono text-text-muted pointer-events-none select-none"
+    style={{ writingMode: 'vertical-rl' }}
+  >
+    {resolveParamLabel(paramId, channelIndex).split(' — ').pop()}
+  </span>
+);
 
 interface AutomationLanesProps {
   patternId: string;
@@ -352,6 +372,7 @@ export const AutomationLanes: React.FC<AutomationLanesProps> = React.memo(({
             onContextMenu={isInteractive ? (e) => openMenu(e, curve.id) : undefined}
             onDoubleClick={isInteractive ? (e) => removePointAt(e, curve, yOffset) : undefined}
           >
+            {isInteractive && <LaneName paramId={param} channelIndex={channelIndex} />}
             <LaneCurvePaths
               curve={curve}
               patternLength={pLength}
@@ -423,6 +444,7 @@ export const AutomationLanes: React.FC<AutomationLanesProps> = React.memo(({
           onContextMenu={isCurrentPattern ? (e) => openMenu(e, curve.id) : undefined}
           onDoubleClick={isCurrentPattern ? (e) => removePointAt(e, curve, yOffset) : undefined}
         >
+          {isCurrentPattern && <LaneName paramId={curve.parameter} channelIndex={channelIndex} />}
           <LaneCurvePaths
             curve={curve}
             patternLength={pLength}
