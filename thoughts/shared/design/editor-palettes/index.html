@@ -144,8 +144,8 @@
   .te.atari8 { font-family:'Atari8',ui-monospace,Menlo,monospace; font-size:8px; line-height:12px; -webkit-font-smoothing:none; font-smooth:never; } /* upm 1024, 128 units per pixel */
   @font-face { font-family:'AtariST'; src:url('fonts/atarist.ttf') format('truetype'); }
   .te.atarist { font-family:'AtariST',ui-monospace,Menlo,monospace; font-size:16px; line-height:16px; -webkit-font-smoothing:none; font-smooth:never; } /* upm 1600, 8x16 hi-res font */
-  @font-face { font-family:'X68kCgrom8'; src:url('fonts/x68k-cgrom8.ttf') format('truetype'); }
-  .te.x68k { font-family:'X68kCgrom8',ui-monospace,Menlo,monospace; font-size:8px; line-height:12px; -webkit-font-smoothing:none; font-smooth:never; } /* upm 16, 2 units per pixel */
+  /* x68k-cgrom8.ttf has no licence and is never shipped: X68000 and Sharp X1 cards use the NEC APC3 8x8 face. */
+  .te.x68k { font-family:'NecApc3',ui-monospace,Menlo,monospace; font-size:8px; line-height:12px; -webkit-font-smoothing:none; font-smooth:never; } /* upm 800 */
   @font-face { font-family:'NecApc3'; src:url('fonts/nec-apc3.ttf') format('truetype'); }
   .te.pc98 { font-family:'NecApc3',ui-monospace,Menlo,monospace; font-size:8px; line-height:12px; -webkit-font-smoothing:none; font-smooth:never; } /* upm 800 */
   @font-face { font-family:'FMTowns'; src:url('fonts/fmtowns.ttf') format('truetype'); }
@@ -193,8 +193,11 @@
   .sw { display:flex; padding:6px 10px; gap:4px; }
   .sw i { width:18px; height:12px; border-radius:2px; border:1px solid #0006; }
 </style>
+<script src="logos.js"></script>
 <script>
 // Owner 2026-12-06: failed emulator captures (show instrument editors). Kept on the page, never a colour reference.
+// Files present in shots/ (ls shots): only these are tried, so no probe 404s. Update when shots change.
+var SHOT_FILES = new Set(["ahx.jpg", "appetizer.png", "aprosys.png", "arts-soundmonitor.png", "audio-sculpture.png", "bp-soundmon.png", "bugmon.png", "cheesecutter.jpg", "chip-tracker.png", "deflemask.png", "delta-music-ii.png", "delta-music.png", "digital-mugician.png", "digital-sound-studio.png", "earache.png", "face-the-music.png", "famitracker.jpg", "fasttracker-2.jpg", "fred-editor.jpg", "furnace.jpg", "future-composer-bsi.png", "future-composer.jpg", "futurecomposer13.png", "goattracker-2.jpg", "graoumf-tracker.png", "hivelytracker.jpg", "impulse-tracker-2.jpg", "instereo.png", "jamcracker-pro.png", "jeskola-buzz.jpg", "klystrack.jpg", "madtracker-2.jpg", "mark-ii-soundsystem.png", "master-of-noise.png", "med.png", "medley-sound-editor.png", "milkytracker.jpg", "monotone.jpg", "multimedia-sound.jpg", "music-assembler.jpg", "musicline-editor.jpg", "nerdtracker-ii.jpg", "noisetracker.jpg", "octamed.jpg", "oktalyzer-agent.png", "oktalyzer.jpg", "openmpt.jpg", "platform-atari-2600.png", "platform-atari-8-bit.png", "platform-atari-st.jpg", "platform-commodore-64.png", "platform-commodore-pet.jpg", "platform-famicom.png", "platform-game-boy-advance.png", "platform-game-boy.jpg", "platform-lynx.png", "platform-mega-drive.png", "platform-msx.png", "platform-neo-geo.png", "platform-pc-98.png", "platform-pc-engine.png", "platform-pokemon-mini.png", "platform-pv-1000.png", "platform-sega-mark-iii.png", "platform-sharp-x1.png", "platform-super-famicom.png", "platform-vectrex.png", "platform-vic-20.png", "platform-virtual-boy.png", "platform-wonderswan.png", "platform-x68000.png", "platform-zx-spectrum.png", "protracker-2-3.jpg", "psycle.jpg", "puma-tracker.png", "quadra-composer.png", "renoise.jpg", "scream-tracker-3.jpg", "sid-factory-ii.jpg", "sid-wizard.png", "sidmon-final.png", "sidmon-ii.png", "sidmon.png", "sonic-arranger.jpg", "sound-factory.png", "sound-master.png", "soundfx.png", "startrekker.png", "sunvox.jpg", "symphonie-pro.jpg", "synthesis.png", "syntracker.png", "tcb-tracker.jpg", "tfmx-1-6-7v.png", "tfmx-editor.jpg", "the-musical-enlightenment.png", "ultimate-soundtracker.jpg", "voices-8.png", "vortex-tracker-ii.jpg", "zoundmon.png"]);
 var FAILED_SHOTS = new Set(['aegis-sonix.png','aprosys.png','audio-sculpture.png','bp-soundmon.png','bugmon.png','delta-music-ii.png','digital-mugician.png','digital-sound-studio.png','face-the-music.png','mark-ii-soundsystem.png','master-of-noise.png','medley-sound-editor.png','sidmon-final.png','sidmon-ii.png','sidmon.png','sound-factory.png','synthesis.png']);
 var FAILED_NOTE = ' - failed capture: instrument editor only, not a colour reference';
 (() => {
@@ -1076,7 +1079,7 @@ var FAILED_NOTE = ' - failed capture: instrument editor only, not a colour refer
     const sw = ['chrome','bg','cur','note','ins','vol','fx','numBeat'].map(k => `<i title="${k} ${t[k]}" style="background:${t[k]}"></i>`).join('');
     card.innerHTML = `<h3>${t.name}<span>${t.plat}</span></h3><div class="why">${t.draft ? '<b>Draft palette: not measured.</b> ' : ''}${t.why}</div>
       <div class="te${am ? ' amiga' : ''}${t.dkin ? ' dkin' : ''}${t.font ? ' ' + t.font : ''}${t.screen === 'vector' ? ' vec' : ''}${t.bevel ? ' bevel' : ''}${t.flat ? ' flat' : ''}" style="${t.shadow ? `--sh:${t.shadow};` : ''}${t.bevel ? `--bvl:${t.bevel[0]};--bvd:${t.bevel[1]};` : ''}--c:${t.chrome};--ct:${t.chromeText};--bg:${t.bg};--alt:${t.alt};--cur:${t.cur};--curT:${t.curText};--num:${t.num};--hi:${t.numBeat};--note:${t.note};--ins:${t.ins};--fx:${t.fx};--head:${t.head};--headT:${t.headText}">
-      <div class="bar">${B('DEViLBOX', 1)}${B('Tracker')}${SEP}${B('Load')}${B('Save')}${B('Undo')}${B('Redo')}${B('Settings')}${t.logo ? `<img class="plat" src="${t.logo}" alt="${t.plat.split(',')[0]} logo">` : ''}${am ? `<img class="check" src="logos/amiga-checkmark.svg" alt="">` : ''}</div>
+      <div class="bar">${B('DEViLBOX', 1)}${B('Tracker')}${SEP}${B('Load')}${B('Save')}${B('Undo')}${B('Redo')}${B('Settings')}${t.logo ? `<img class="plat" src="${LOGOS[t.logo] || t.logo}" alt="${t.plat.split(',')[0]} logo">` : ''}${am ? `<img class="check" src="${LOGOS['logos/amiga-checkmark.svg']}" alt="">` : ''}</div>
       <div class="bar sub">${B('Play Song')}${B('Play Pattern')}${SEP}${Fd('Position', '03')}${Fd('Pattern', '03')}${Fd('Length', '64')}${Fd('Song Length', '12')}${SEP}${Fd('Edit Step', '1')}${Fd('Speed', '06')}${Fd('BPM', '125')}${SEP}${Fd('Instrument', '01')}</div>
       <div class="sc">${scopes}</div>
       <div class="bar sub">${B('Tracker', 1)}${B('Grid')}${B('Piano Roll')}${B('Matrix')}${SEP}${Fd('Channels', '4')}${SEP}${B('Edit')}${B('Record')}${B('Automation')}${B('Cleanup')}</div>
@@ -1088,7 +1091,7 @@ var FAILED_NOTE = ' - failed capture: instrument editor only, not a colour refer
       <div class="sw">${sw}</div>`;
     // Reference shot: shots/<slug> for editors, shots/platform-<slug> for consoles; first file that loads wins.
     const slug = t.name.replace(/^Amiga: /, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-    const tries = t.noshot ? [] : (t.shot ? [t.shot] : []).concat([slug, 'platform-' + slug].flatMap(s => [`shots/${s}.jpg`, `shots/${s}.png`]));
+    const tries = t.noshot ? [] : (t.shot ? [t.shot] : []).concat([slug, 'platform-' + slug].flatMap(s => [`shots/${s}.jpg`, `shots/${s}.png`])).filter(f => SHOT_FILES.has(f.replace(/^shots\//, '')));
     const ra = document.createElement('a'); ra.className = 'ref'; ra.target = '_blank'; ra.rel = 'noopener noreferrer'; ra.title = 'Open the reference screenshot';
     const ri = document.createElement('img'); ri.alt = 'Reference screenshot for ' + t.name; ri.loading = 'lazy';
     const rc = document.createElement('div'); rc.className = 'refcap';
