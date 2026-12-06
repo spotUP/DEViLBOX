@@ -130,7 +130,7 @@
   .te .fcsep { height:4px; background:var(--head); }
   /* PT2 font: built from pt2-clone fontBMP, BSD-3, see fonts/pt2-LICENSE.txt (tools/pt2-font/build_pt2_font.py). */
   @font-face { font-family:'PT2'; src:url('fonts/pt2.ttf') format('truetype'); }
-  @font-face { font-family:'PETSCII'; src:url('fonts/x16-petscii.ttf') format('truetype'); }
+  @font-face { font-family:'PETSCII'; src:url('fonts/petme64.ttf') format('truetype'); }
   @font-face { font-family:'VIC20'; src:url('fonts/vic20-petscii.ttf') format('truetype'); }
   @font-face { font-family:'IBMVGA'; src:url('fonts/ibm-vga-8x16.ttf') format('truetype'); }
   @font-face { font-family:'Topaz'; src:url('fonts/topaz-unicode-ks13.ttf') format('truetype'); }
@@ -151,7 +151,7 @@
   @font-face { font-family:'FMTowns'; src:url('fonts/fmtowns.ttf') format('truetype'); }
   .te.towns { font-family:'FMTowns',ui-monospace,Menlo,monospace; font-size:8px; line-height:12px; -webkit-font-smoothing:none; font-smooth:never; } /* upm 800 */
   /* 1 em = 8 bitmap px: 8px = 1:1 (16px would overflow the 4-channel card). */
-  /* 1 font unit grid = 1 screen pixel: PetMe64 800 upm = 8px, Topaz 1600 upm = 8x16 (line-doubled) at 16px */
+  /* 1 font unit grid = 1 screen pixel: PetMe64 800 upm = 8px (100 units per pixel), Topaz 1600 upm = 8x16 (line-doubled) at 16px */
   .te.pet { font-family:'PETSCII',ui-monospace,Menlo,monospace; font-size:8px; line-height:12px; -webkit-font-smoothing:none; font-smooth:never; text-transform:uppercase; } /* upm 1024, 128 units per pixel */
   .te.vic { font-family:'VIC20',ui-monospace,Menlo,monospace; font-size:8px; line-height:12px; -webkit-font-smoothing:none; font-smooth:never; text-transform:uppercase; } /* upm 1024, 128 units per pixel */
   .te.vga { font-family:'IBMVGA',ui-monospace,Menlo,monospace; font-size:16px; line-height:16px; -webkit-font-smoothing:none; font-smooth:never; } /* upm 1600, 8x16 cell, 100 units per pixel */
