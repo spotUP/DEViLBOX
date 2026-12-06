@@ -10,8 +10,9 @@ const fcInstrument = {
   fc: { synthSpeed: 1, vibSpeed: 0, vibDepth: 0, vibDelay: 0, atkLength: 4, atkVolume: 64, decLength: 8, decVolume: 32, sustVolume: 32, relLength: 8 },
   uadeChipRam: { instrBase: 0x1000 + 2 * 64, sections: { volMacros: 0x1000 } },
 };
-vi.mock('@stores/useInstrumentStore', () => ({
-  useInstrumentStore: { getState: () => ({ getInstrument: (id: number) => (id === 3 ? fcInstrument : undefined) }) },
+vi.mock('@stores/storeAccess', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@stores/storeAccess')>()),
+  getInstrumentStoreRef: () => ({ getState: () => ({ getInstrument: (id: number) => (id === 3 ? fcInstrument : undefined) }) }),
 }));
 
 import { applyWholeSongAutomation } from '../wholeSongAutomation';

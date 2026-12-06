@@ -10,6 +10,6 @@ emcc -O2 -Wall -Wextra -Wno-unused-function \
     -sEXPORTED_RUNTIME_METHODS="['ccall','cwrap','HEAPU8','HEAPF32']" \
     -sMODULARIZE=1 -sEXPORT_NAME=createFutureComposer -sENVIRONMENT=worker \
     -sALLOW_MEMORY_GROWTH=1 -sINITIAL_MEMORY=4194304 -sMAXIMUM_MEMORY=16777216 \
-    -sINVOKE_RUN=0 -o "$OUT_DIR/FutureComposer.js"
+    -sINCOMING_MODULE_JS_API="['wasmBinary']" -sINVOKE_RUN=0 -o "$OUT_DIR/FutureComposer.js"
 echo "=== Build complete ==="
 ls -lh "$OUT_DIR/FutureComposer.js" "$OUT_DIR/FutureComposer.wasm" 2>/dev/null

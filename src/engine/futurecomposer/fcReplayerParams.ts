@@ -6,7 +6,9 @@
 
 import type { FCConfig, UADEChipRamInfo } from '@/types/instrument';
 import { encodeFCVolEnvelope } from '@/engine/uade/chipRamEncoders';
-import { useInstrumentStore } from '@stores/useInstrumentStore';
+// Late-bound: a static store import puts this module and wholeSongAutomation in the store import cycle.
+import { getInstrumentStoreRef } from '@stores/storeAccess';
+import type { useInstrumentStore as InstrumentStoreType } from '@stores/useInstrumentStore';
 import { FutureComposerEngine } from './FutureComposerEngine';
 
 /** Header byte of the volume sequence for each header field. */
@@ -59,7 +61,7 @@ export function writeFCReplayerParam(
 export function applyFCAutomation(instrumentId: number, paramId: string, normalized: number): void {
   const key = paramId.slice(paramId.indexOf('.') + 1) as keyof FCConfig;
   const max = FC_REPLAYER_PARAM_MAX[key];
-  const inst = useInstrumentStore.getState().getInstrument(instrumentId);
+  const inst = (getInstrumentStoreRef().getState() as ReturnType<typeof InstrumentStoreType.getState>).getInstrument(instrumentId);
   if (max === undefined || !inst?.fc) return;
   const value = Math.round(Math.max(0, Math.min(1, normalized)) * max);
   writeFCReplayerParam(inst.uadeChipRam, inst.fc, key, value);
