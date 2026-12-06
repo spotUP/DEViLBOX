@@ -269,6 +269,14 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
                     })),
                 }))}
               />
+              {!synthLock.isAllowed(instrument.synthType) && (
+                <span
+                  className="px-1.5 py-0.5 rounded border border-accent-warning/50 bg-accent-warning/10 text-accent-warning text-[9px] font-mono"
+                  title={`${synthLock.disabledReason(instrument.synthType)}, so the song export cannot write it`}
+                >
+                  Not exportable
+                </span>
+              )}
             </div>
             <p className="text-xs text-text-secondary truncate">{synthInfo.description}</p>
           </div>

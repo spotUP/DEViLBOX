@@ -19,6 +19,7 @@ import { ScrollLockContainer } from '@components/ui/ScrollLockContainer';
 import { Knob } from '@components/controls/Knob';
 import { resolveParamKey } from '@components/controls/resolveParamKey';
 import { SynthControlsRouter } from './SynthControlsRouter';
+import { useSongCapabilities } from '@hooks/useSongCapabilities';
 import type { TB303Config, EffectConfig, InstrumentConfig, SynthType } from '@typedefs/instrument';
 import type { InstrumentEffectsPanelHandle } from '@components/effects/InstrumentEffectsPanel';
 import type { MasterEffectsPanelHandle } from '@components/effects/MasterEffectsPanel';
@@ -136,9 +137,12 @@ const GenericSynthKnobs: React.FC<{
   }, [instrument.filterEnvelope, onUpdate]);
 
   const hasOsc = !!osc;
-  const hasEnv = !!env;
-  const hasFilter = !!filter;
-  const hasFilterEnv = !!filterEnv;
+  // Hide groups the song's format cannot use; an out-of-family instrument keeps its full editor (plan answer 7).
+  const caps = useSongCapabilities();
+  const gated = caps.instrumentFits(instrument.synthType);
+  const hasEnv = !!env && (!gated || caps.has('envelopes'));
+  const hasFilter = !!filter && (!gated || caps.has('filter'));
+  const hasFilterEnv = !!filterEnv && (!gated || caps.has('filter'));
 
   if (!hasOsc && !hasEnv && !hasFilter) {
     return (
