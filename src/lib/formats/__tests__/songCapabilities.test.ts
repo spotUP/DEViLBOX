@@ -1,0 +1,57 @@
+import { describe, it, expect } from 'vitest';
+import { songCapabilities, resolveCapabilityFormatId } from '../songCapabilities';
+import type { FormatConstraints } from '@lib/formatCompatibility';
+
+const LIMITS = { MOD: { supportsEnvelopes: false }, IT: { supportsEnvelopes: true } } as unknown as Record<string, FormatConstraints>;
+
+describe('songCapabilities', () => {
+  it('leaves an empty project unrestricted', () => {
+    const caps = songCapabilities({}, LIMITS);
+    expect(caps.formatId).toBeNull();
+    for (const c of ['fm', 'sid-filter', 'filter', 'macros', 'wavetables', 'samples', 'envelopes', 'pattern-grid'] as const) {
+      expect(caps.has(c)).toBe(true);
+      expect(caps.reason(c)).toBeNull();
+    }
+    expect(caps.instrumentFits('FMSynth' as never)).toBe(true);
+  });
+
+  it('leaves a format with no ui block unrestricted', () => {
+    expect(songCapabilities({ activeFormatId: 'jamCracker' }, LIMITS).formatId).toBeNull();
+  });
+
+  it('strips FM, filter, macros and envelopes from a MOD song', () => {
+    const caps = songCapabilities({ activeFormatId: 'mod' }, LIMITS);
+    expect(caps.ui?.family).toBe('sample-tracker');
+    expect(caps.has('fm')).toBe(false);
+    expect(caps.has('filter')).toBe(false);
+    expect(caps.has('macros')).toBe(false);
+    expect(caps.has('envelopes')).toBe(false);
+    expect(caps.has('samples')).toBe(true);
+    expect(caps.reason('filter')).toBe('ProTracker MOD songs have no filter');
+    expect(caps.instrumentFits('Sampler')).toBe(true);
+    expect(caps.instrumentFits('FMSynth' as never)).toBe(false);
+  });
+
+  it('resolves libopenmpt songs through TrackerSong.format', () => {
+    const caps = songCapabilities({ songFormat: 'IT' }, LIMITS);
+    expect(caps.formatId).toBe('it');
+    expect(caps.has('filter')).toBe(true);
+    expect(caps.has('envelopes')).toBe(true);
+    expect(caps.instrumentFits('Sampler')).toBe(true);
+  });
+
+  it('resolves editor modes and raw SID', () => {
+    expect(resolveCapabilityFormatId({ editorMode: 'goattracker' })).toBe('goattracker');
+    expect(resolveCapabilityFormatId({ editorMode: 'musicline' })).toBe('musicLine');
+    expect(resolveCapabilityFormatId({ hasRawSid: true })).toBe('sid');
+    const sid = songCapabilities({ editorMode: 'goattracker' });
+    expect(sid.has('sid-filter')).toBe(true);
+    expect(sid.has('fm')).toBe(false);
+  });
+
+  it('keeps Furnace chips unrestricted but macro-capable', () => {
+    const caps = songCapabilities({ editorMode: 'furnace' });
+    expect(caps.has('fm')).toBe(true);
+    expect(caps.has('macros')).toBe(true);
+  });
+});

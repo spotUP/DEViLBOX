@@ -1,0 +1,21 @@
+import { useMemo } from 'react';
+import { useShallow } from 'zustand/react/shallow';
+import { useFormatStore } from '@stores/useFormatStore';
+import { songCapabilities, type SongCapabilities } from '@/lib/formats/songCapabilities';
+import { FORMAT_LIMITS } from '@lib/formatCompatibility';
+
+/**
+ * Capabilities of the loaded song (plan 2026-12-06 format-relevant UI).
+ * Components gate panels on `caps.has(...)` and show `caps.reason(...)`;
+ * they never inspect the format themselves.
+ */
+export function useSongCapabilities(): SongCapabilities {
+  const input = useFormatStore(useShallow((s) => ({
+    activeFormatId: s.activeFormatId,
+    editorMode: s.editorMode,
+    songFormat: s.songFormat,
+    hasRawSid: s.c64SidFileData !== null,
+  })));
+  // useMemo: caps carries closures; a stable object keeps memoised consumers from re-rendering.
+  return useMemo(() => songCapabilities(input, FORMAT_LIMITS), [input]);
+}

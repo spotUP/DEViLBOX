@@ -1,0 +1,90 @@
+/**
+ * songCapabilities — which UI surfaces apply to the loaded song.
+ *
+ * Single source of truth for plan 2026-12-06 format-relevant UI. Pure: reads
+ * the editable-format registry `ui` blocks and an injected limits table.
+ * Components read it through `useSongCapabilities`, never re-derive it.
+ *
+ * Rules (plan §13): a format with no `ui` block is unrestricted; an empty or
+ * new project (no format identity) is unrestricted.
+ */
+import './EditableFormatRegistry.builtins';
+import { getEditableFormat, formatDisplayName, isSynthAllowed, type FormatUiCapabilities } from './EditableFormatRegistry';
+import type { FormatConstraints } from '@lib/formatCompatibility';
+import type { SynthType } from '@typedefs/instrument';
+
+export type SongCapability = 'fm' | 'sid-filter' | 'filter' | 'macros' | 'wavetables' | 'samples' | 'envelopes' | 'pattern-grid';
+
+export interface SongCapabilityInput {
+  activeFormatId?: string | null;
+  editorMode?: string | null;
+  /** TrackerSong.format ('MOD', 'XM', 'IT', 'S3M', 'HVL' ...). */
+  songFormat?: string | null;
+  /** Raw PSID/RSID loaded (c64SidFileData present). */
+  hasRawSid?: boolean;
+}
+
+export interface SongCapabilities {
+  /** Resolved registry id, null = unrestricted. */
+  formatId: string | null;
+  formatName: string | null;
+  ui: FormatUiCapabilities | null;
+  limits: FormatConstraints | null;
+  has(cap: SongCapability): boolean;
+  /** Why a capability is missing, null when present. */
+  reason(cap: SongCapability): string | null;
+  /** Synth type belongs to the format's instrument set (true when unrestricted). */
+  instrumentFits(synthType: SynthType): boolean;
+}
+
+const SONG_FORMAT_IDS: Record<string, string> = { MOD: 'mod', XM: 'xm', IT: 'it', S3M: 's3m', HVL: 'hively', AHX: 'hively' };
+const EDITOR_MODE_IDS: Record<string, string> = {
+  furnace: 'furnace', goattracker: 'goattracker', hively: 'hively', klystrack: 'klystrack',
+  tfmx: 'tfmx', sc68: 'sc68', musicline: 'musicLine',
+};
+
+const CAP_NAMES: Record<SongCapability, string> = {
+  fm: 'FM operators', 'sid-filter': 'SID filter', filter: 'filter', macros: 'instrument macros',
+  wavetables: 'wavetables', samples: 'samples', envelopes: 'envelopes', 'pattern-grid': 'pattern grid',
+};
+
+function withUi(id: string | null | undefined): string | null {
+  return id && getEditableFormat(id)?.ui ? id : null;
+}
+
+export function resolveCapabilityFormatId(input: SongCapabilityInput): string | null {
+  return withUi(input.activeFormatId)
+    ?? withUi(input.songFormat ? SONG_FORMAT_IDS[input.songFormat] : null)
+    ?? withUi(input.editorMode ? EDITOR_MODE_IDS[input.editorMode] : null)
+    ?? (input.hasRawSid ? withUi('sid') : null);
+}
+
+function present(ui: FormatUiCapabilities | null, limits: FormatConstraints | null, cap: SongCapability): boolean {
+  if (!ui) return true;
+  switch (cap) {
+    case 'fm': return !ui.chipFamilies || ui.chipFamilies.includes('fm');
+    case 'sid-filter': return ui.filter === undefined || ui.filter === 'sid';
+    case 'filter': return ui.filter !== 'none';
+    case 'macros': return ui.macros !== false;
+    case 'wavetables': return ui.wavetables !== false;
+    case 'samples': return ui.usesSamples !== false;
+    case 'envelopes': return limits?.supportsEnvelopes !== false;
+    case 'pattern-grid': return ui.hasPatternGrid !== false;
+  }
+}
+
+export function songCapabilities(
+  input: SongCapabilityInput,
+  limitsTable: Readonly<Record<string, FormatConstraints>> = {},
+): SongCapabilities {
+  const formatId = resolveCapabilityFormatId(input);
+  const ui = formatId ? getEditableFormat(formatId)?.ui ?? null : null;
+  const limits = ui?.limits ? limitsTable[ui.limits] ?? null : null;
+  const formatName = formatId ? formatDisplayName(formatId) : null;
+  return {
+    formatId, formatName, ui, limits,
+    has: (cap) => present(ui, limits, cap),
+    reason: (cap) => present(ui, limits, cap) ? null : `${formatName} songs have no ${CAP_NAMES[cap]}`,
+    instrumentFits: (synthType) => isSynthAllowed(formatId, synthType),
+  };
+}

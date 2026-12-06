@@ -11,7 +11,7 @@
  * historical FormatCapabilities behavior.
  */
 
-import { registerEditableFormat, setFormatInstruments } from './EditableFormatRegistry';
+import { registerEditableFormat, setFormatInstruments, setFormatUi } from './EditableFormatRegistry';
 import type { SynthType } from '@typedefs/instrument';
 
 registerEditableFormat({ formatId: "actionamics", label: "", newSong: { template: "templates/actionamics.ast", name: "Actionamics" }, patternCodec: { kind: "variable" }, exporter: { module: "ActionamicsExporter", fn: "exportActionamics", byLayout: true } });
@@ -246,3 +246,22 @@ registerEditableFormat({ formatId: "desire", label: "Desire", patternCodec: { ki
 registerEditableFormat({ formatId: "peterVerswyvelenPacker", label: "Peter Verswyvelen Packer", patternCodec: { kind: "fixed" }, exporter: { module: "PeterVerswyvelenPackerExporter", fn: "exportPeterVerswyvelenPacker", byLayout: true } });
 registerEditableFormat({ formatId: "dariusZendeh", label: "Darius Zendeh", patternCodec: { kind: "fixed" }, exporter: { module: "DariusZendehExporter", fn: "exportDariusZendeh", byLayout: true, ext: "dz" } });
 registerEditableFormat({ formatId: "tronic", label: "Tronic", patternCodec: { kind: "fixed" }, exporter: { module: "TronicExporter", fn: "exportTronic", byLayout: true, ext: "dp" } });
+
+// ── UI capability blocks (plan 2026-12-06 format-relevant UI, Phase 0) ──────
+// Core families only; every other format stays unrestricted (owner answer 3).
+// Inert ids (it, s3m, furnace ...) get an empty-label descriptor: setFormatUi.
+setFormatUi("mod", { family: "sample-tracker", usesSamples: true, chipFamilies: ["pcm"], macros: false, wavetables: false, filter: "none", limits: "MOD" });
+setFormatUi("xm", { family: "pc-tracker", usesSamples: true, chipFamilies: ["pcm"], macros: false, wavetables: false, filter: "none", limits: "XM" }, "FastTracker 2 XM");
+setFormatUi("it", { family: "pc-tracker", usesSamples: true, chipFamilies: ["pcm"], macros: false, wavetables: false, filter: "generic", limits: "IT" }, "Impulse Tracker IT");
+setFormatUi("s3m", { family: "pc-tracker", usesSamples: true, chipFamilies: ["pcm"], macros: false, wavetables: false, filter: "none", limits: "S3M" }, "Scream Tracker S3M");
+// shortcut: chipFamilies absent (unrestricted) because Furnace chips vary per song; derive from furnaceNative.chipIds once a chipId-to-family table exists.
+setFormatUi("furnace", { family: "chip-fm", macros: true, wavetables: true }, "Furnace");
+setFormatUi("goattracker", { family: "sid", usesSamples: false, chipFamilies: ["sid"], macros: false, wavetables: false, filter: "sid" }, "GoatTracker");
+setFormatUi("sid", { family: "stream", hasPatternGrid: false, usesSamples: false, chipFamilies: ["sid"], macros: false, wavetables: false, filter: "sid", timeMode: true }, "SID file");
+setFormatUi("hively", { family: "synth-engine", usesSamples: false, chipFamilies: ["wavetable"], macros: false, filter: "generic", limits: "HVL" }, "HivelyTracker");
+setFormatUi("klystrack", { family: "synth-engine", usesSamples: true, macros: false, filter: "generic" }, "Klystrack");
+setFormatUi("tfmx", { family: "synth-engine", usesSamples: true, chipFamilies: ["pcm"], macros: false, wavetables: false, filter: "none" });
+setFormatUi("sc68", { family: "stream", hasPatternGrid: false, usesSamples: false, chipFamilies: ["psg"], macros: false, wavetables: false, filter: "none", timeMode: true }, "SC68");
+setFormatUi("musicLine", { family: "synth-engine", usesSamples: true, chipFamilies: ["pcm"], macros: false, filter: "none" });
+// PC trackers write sample instruments only; out-of-family instruments stay editable, marked not exportable (answer 7).
+for (const id of ["xm", "it", "s3m"]) setFormatInstruments(id, SAMPLED);

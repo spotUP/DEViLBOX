@@ -89,6 +89,34 @@ export interface EditableFormatDescriptor {
    * Undefined = unlocked (format not classified yet, or generic project).
    */
   instruments?: EditableInstrumentSet;
+  /**
+   * Which UI surfaces apply to a song of this format (plan 2026-12-06
+   * format-relevant UI). Read only through `songCapabilities()`.
+   * Undefined = unrestricted: every surface shows.
+   */
+  ui?: FormatUiCapabilities;
+  /** Display name for inert descriptors registered only for their `ui` block. */
+  uiName?: string;
+}
+
+export type FormatFamily = 'sample-tracker' | 'pc-tracker' | 'chip-fm' | 'chip-psg' | 'sid' | 'synth-engine' | 'sequencer' | 'stream';
+export type ChipFamily = 'pcm' | 'fm' | 'psg' | 'sid' | 'wavetable';
+
+/** Every field but `family` is optional: absent = no restriction (same convention as `instruments`). */
+export interface FormatUiCapabilities {
+  family: FormatFamily;
+  /** False for time-stream formats (raw SID, SC68): no row grid. */
+  hasPatternGrid?: boolean;
+  usesSamples?: boolean;
+  /** Sound sources the format drives. Absent when chips vary per song (Furnace). */
+  chipFamilies?: ChipFamily[];
+  /** Furnace / MAME style per-instrument macros. */
+  macros?: boolean;
+  wavetables?: boolean;
+  filter?: 'none' | 'sid' | 'generic';
+  timeMode?: boolean;
+  /** Key into formatCompatibility FORMAT_LIMITS (until plan P-L0 moves limits onto the descriptor). */
+  limits?: string;
 }
 
 export interface EditableInstrumentSet {
@@ -125,6 +153,21 @@ export function setFormatInstruments(formatId: string, allowed: SynthType[]): vo
   d.instruments = { allowed };
 }
 
+/**
+ * Set the UI capability block of a format. A format with no editable
+ * descriptor yet (Furnace, IT, S3M ...) gets an inert one: empty label, no
+ * codec, no exporter, so capability derivation and export routing ignore it.
+ */
+export function setFormatUi(formatId: string, ui: FormatUiCapabilities, name?: string): void {
+  let d = registry.get(formatId);
+  if (!d) {
+    d = { formatId, label: '' };
+    registry.set(formatId, d);
+  }
+  d.ui = ui;
+  if (name && !d.label && !d.newSong?.name) d.uiName = name;
+}
+
 /** Allowed SynthTypes for a format, or null when the format is unlocked / unknown / generic. */
 export function allowedSynthTypes(formatId: string | null | undefined): readonly SynthType[] | null {
   if (!formatId) return null;
@@ -140,7 +183,7 @@ export function isSynthAllowed(formatId: string | null | undefined, synthType: S
 /** Display name of a format for messages (wizard name, else label, else id). */
 export function formatDisplayName(formatId: string): string {
   const d = registry.get(formatId);
-  return d?.newSong?.name || d?.label || formatId;
+  return d?.newSong?.name || d?.label || d?.uiName || formatId;
 }
 
 /** Get the descriptor for a formatId, or undefined. */

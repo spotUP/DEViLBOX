@@ -1,6 +1,7 @@
 import { useFormatStore } from '@stores/useFormatStore';
 import { allowedSynthTypes, isSynthAllowed, formatDisplayName } from '@/lib/formats/EditableFormatRegistry';
 import type { SynthType } from '@typedefs/instrument';
+import { useSongCapabilities } from './useSongCapabilities';
 
 export interface AllowedSynthTypes {
   /** Loaded format name, or null for a generic (unlocked) project. */
@@ -14,7 +15,10 @@ export interface AllowedSynthTypes {
 
 /** The instrument kinds the loaded format can hold (N14); pickers disable the rest. */
 export function useAllowedSynthTypes(): AllowedSynthTypes {
-  const formatId = useFormatStore((s) => s.activeFormatId);
+  const activeFormatId = useFormatStore((s) => s.activeFormatId);
+  const caps = useSongCapabilities();
+  // Songs loaded without a registry lock (libopenmpt XM/IT/S3M) still get their family's set.
+  const formatId = allowedSynthTypes(activeFormatId) ? activeFormatId : caps.formatId;
   const allowed = allowedSynthTypes(formatId);
   const lockedBy = allowed && formatId ? formatDisplayName(formatId) : null;
   return {
