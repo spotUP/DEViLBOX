@@ -1601,7 +1601,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     return {
       accent:              theme.colors.accent,
       accentSecondary:     theme.colors.accentSecondary,
-      accentGlow:          theme.colors.accentGlow,
+      accentGlow:          theme.colors.trackerCenterLine ?? theme.colors.accentGlow,
       rowCurrent:          theme.colors.trackerRowCurrent,
       bg:                  theme.colors.trackerRowEven,
       rowNormal:           theme.colors.trackerRowOdd,

@@ -13,7 +13,7 @@ import type { ClockAnchor } from '../audioLatency';
 export interface ThemeSnapshot {
   accent: string;
   accentSecondary: string;
-  accentGlow: string;
+  accentGlow: string;   // centre-line band (theme trackerCenterLine, else accentGlow)
   rowCurrent: string;
   bg: string;
   rowNormal: string;

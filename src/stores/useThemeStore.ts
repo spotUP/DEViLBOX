@@ -40,6 +40,8 @@ export interface ThemeColors {
   trackerRowHighlight: string;
   trackerRowCurrent: string;
   trackerRowCursor: string;
+  /** Band across the edit row in the pattern grid. Unset: accentGlow. */
+  trackerCenterLine?: string;
   trackerBorder: string;     // Channel dividers / borders inside pattern editor
 
   // Cell colors
@@ -267,11 +269,12 @@ const modernTheme: Theme = {
     success: '#22c55e',
     warning: '#f59e0b',
 
-    // Tracker rows — warm amber-tinted backgrounds
+    // Tracker rows — neutral grey; amber stays on the cursor and accents only
     trackerRowEven: '#1e1e1e',
     trackerRowOdd: '#222222',
     trackerRowHighlight: '#282828',
-    trackerRowCurrent: '#2a2219',
+    trackerRowCurrent: '#2e2e2e',
+    trackerCenterLine: 'rgba(255, 255, 255, 0.06)',
     trackerRowCursor: '#f59e0b33',
     trackerBorder: '#282828',
 

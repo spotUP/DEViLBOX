@@ -124,7 +124,7 @@ export const ReadOnlyPatternCanvas: React.FC<ReadOnlyPatternCanvasProps> = React
     return {
       accent:              t.colors.accent,
       accentSecondary:     t.colors.accentSecondary,
-      accentGlow:          t.colors.accentGlow,
+      accentGlow:          t.colors.trackerCenterLine ?? t.colors.accentGlow,
       rowCurrent:          t.colors.trackerRowCurrent,
       bg:                  t.colors.trackerRowEven,
       rowNormal:           t.colors.trackerRowOdd,
