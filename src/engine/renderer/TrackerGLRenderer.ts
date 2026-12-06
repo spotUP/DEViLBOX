@@ -575,8 +575,9 @@ export class TrackerGLRenderer {
       if (isStripedChannel(ch)) {
         this.addRect(colX, 0, chW, height, CHANNEL_STRIPE_COLOR);
       }
-      // Active channel highlight, in the accent hue so it never reads as one of the brightness stripes
-      if (ch === cursor.channelIndex) {
+      // Active channel highlight, in the accent hue so it never reads as one of the brightness stripes. A one-channel
+      // table (an instrument step table) has nothing to tell apart; tinting it all only tints the whole surface.
+      if (ch === cursor.channelIndex && numChannels > 1) {
         const ac = colors.accent;
         this.addRect(colX, 0, chW, height, [ac[0], ac[1], ac[2], CURSOR_CHANNEL_TINT_ALPHA]);
       }
