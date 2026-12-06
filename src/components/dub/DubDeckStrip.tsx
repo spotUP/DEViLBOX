@@ -25,7 +25,7 @@ import { useTrackerStore } from '@/stores/useTrackerStore';
 import { resolveChannelNames } from '@/lib/tracker/channelNames';
 import { useUIStore } from '@/stores/useUIStore';
 import { Button } from '@components/ui/Button';
-import { ChevronUp } from 'lucide-react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
 import { useTransportStore } from '@/stores/useTransportStore';
 import { getActiveBpm } from '@/engine/dub/DubActions';
 import { subscribeDubRouter, subscribeDubRelease, fire as fireDub } from '@/engine/dub/DubRouter';
@@ -241,9 +241,6 @@ const DECK_SHAPE_OPTIONS = listDeckShapeOptions(CONTROLLER_LAYOUTS)
 /** Latched moves that re-fire when their mode select changes (see the effect below). */
 const MODE_LATCHED_MOVES = ['subHarmonic'] as const;
 
-type DeckSize = 'full' | 'compact' | 'header' | 'handle';
-const DECK_SIZE_LABEL: Record<DeckSize, string> = { full: 'Full', compact: 'Compact', header: 'Header', handle: 'Handle' };
-const NEXT_DECK_SIZE: Record<DeckSize, DeckSize> = { header: 'full', full: 'compact', compact: 'handle', handle: 'header' };
 
 const SUB_HARMONIC_MODE_OPTIONS = [
   { value: 'pulse', label: 'Pulse' },
@@ -269,24 +266,9 @@ export const DubDeckStrip: React.FC = () => {
   const lastCapturedAt = useDubStore(s => s.lastCapturedAt);
   const stripCollapsed = useDubStore(s => s.stripCollapsed);
   const setStripCollapsed = useDubStore(s => s.setStripCollapsed);
-  // Folded to a thin handle (persisted, useUIStore) — the instrument list's
-  // showInstrumentPanel, for the deck. Only while the body is closed: anything
-  // that opens the body (Dub School, the Bus button) brings the deck back.
-  const dubDeckHidden = useUIStore(s => s.dubDeckHidden);
-  const setDubDeckHidden = useUIStore(s => s.setDubDeckHidden);
-  const deckHidden = dubDeckHidden && stripCollapsed;
-  const dubDeckDensity = useUIStore(s => s.dubDeckDensity);
-  const setDubDeckDensity = useUIStore(s => s.setDubDeckDensity);
-  const compact = dubDeckDensity === 'compact';
-  const deckSize: DeckSize = stripCollapsed ? (dubDeckHidden ? 'handle' : 'header') : (compact ? 'compact' : 'full');
-  const setDeckSize = (size: DeckSize) => {
-    setDubDeckHidden(size === 'handle');
-    if (size === 'full' || size === 'compact') setDubDeckDensity(size === 'compact' ? 'compact' : 'normal');
-    setStripCollapsed(size === 'header' || size === 'handle');
-  };
-  // Compact folds the secondary header switches behind More; this unfolds them.
-  const [secondaryOpen, setSecondaryOpen] = useState(false);
-  const foldSecondary = compact && !secondaryOpen;
+  // Owner 2026-12-06: one size only, Full, and collapsible to a thin handle.
+  // stripCollapsed is not persisted and starts true, so every load starts collapsed.
+  const deckHidden = stripCollapsed;
   const ghostBus = useDubStore(s => s.ghostBus);
   const setGhostBus = useDubStore(s => s.setGhostBus);
   const masterChorus = useDubStore(s => s.masterChorus);
@@ -1807,10 +1789,7 @@ export const DubDeckStrip: React.FC = () => {
       contentClassName={
         deckHidden
           ? 'flex items-center px-2 py-0.5 border-t border-dark-border font-mono'
-          : 'flex flex-col border-t border-dark-border font-mono overflow-y-auto max-h-[75cqh] ' +
-            (compact
-              ? 'gap-0.5 px-1 py-0.5 [&_button]:px-1.5 [&_button]:py-0.5 [&_button]:text-[10px] [&_.text-xs]:text-[10px]'
-              : 'gap-1.5 px-2 py-1.5')
+          : 'flex flex-col border-t border-dark-border font-mono overflow-y-auto h-[100cqh] gap-1.5 px-2 py-1.5'
       }
     >
       {deckHidden ? (
@@ -1818,7 +1797,7 @@ export const DubDeckStrip: React.FC = () => {
           variant="ghost"
           size="sm"
           icon={<ChevronUp size={12} />}
-          onClick={() => setDubDeckHidden(false)}
+          onClick={() => setStripCollapsed(false)}
           title="Expand Dub Deck"
         >
           Dub Deck
@@ -1835,16 +1814,15 @@ export const DubDeckStrip: React.FC = () => {
           order already runs most-used first, so what wraps is what is reached
           for least. */}
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-        {/* One size control (owner 2026-12-06): the DUB DECK arrow, Collapse and the density select set overlapping
-            things. Its value is derived from the three store fields and writes back through their setters. */}
-        {/* Owner 2026-12-06: the Dub Deck button itself is the size control; each click steps to the next size. */}
-        <button
-          className="px-2.5 py-1 rounded border border-dark-borderLight text-text-secondary hover:bg-dark-bgHover transition-colors"
-          onClick={() => setDeckSize(NEXT_DECK_SIZE[deckSize])}
-          title="Dub Deck size, click to step: Header keeps only this row, Full opens every tab, Compact opens them with smaller controls, Handle folds the deck to a thin bar"
+        <Button
+          variant="ghost"
+          size="sm"
+          icon={<ChevronDown size={12} />}
+          onClick={() => setStripCollapsed(true)}
+          title="Collapse Dub Deck"
         >
-          Dub Deck: {DECK_SIZE_LABEL[deckSize]}
-        </button>
+          Dub Deck
+        </Button>
         <button
           className={
             'px-2.5 py-1 rounded border transition-colors ' +
@@ -1910,7 +1888,7 @@ export const DubDeckStrip: React.FC = () => {
         {/* A/B compare — swaps live settings with the snapshot captured
             the last time a character preset was loaded. Disabled until
             the first preset load. Like a hardware desk compare button. */}
-        {!foldSecondary && <button
+        <button
           className={
             'px-2.5 py-1 rounded border transition-colors ' +
             (dubBusStash
@@ -1924,7 +1902,7 @@ export const DubDeckStrip: React.FC = () => {
             : 'A/B — load a character preset first to enable compare'}
         >
           A/B
-        </button>}
+        </button>
         {/* Auto Dub — direct toggle + gear for settings */}
         <button
           className={`px-2.5 py-1 rounded border transition-colors text-xs font-mono ${
@@ -1980,7 +1958,7 @@ export const DubDeckStrip: React.FC = () => {
           EQ:{autoDubEqMode === 'off' ? 'Off' : autoDubEqMode === 'collaborative' ? 'Sweeps' : autoDubEqMode === 'improv' ? 'Improv' : '★Both'}
         </button>
         <AutoDubPanel busEnabled={busEnabled} open={autoDubSettingsOpen} onClose={() => setAutoDubSettingsOpen(false)} anchorRef={autoDubSettingsBtnRef} />
-        {!foldSecondary && (<>
+        <>
         <button
           className={
             'px-2.5 py-1 rounded border transition-colors ' +
@@ -2080,7 +2058,7 @@ export const DubDeckStrip: React.FC = () => {
             />
           )}
         </div>
-        </>)}
+        </>
         <span className="flex-1" />
         {/*
           Audition — a solo button for the send.
@@ -2203,7 +2181,7 @@ export const DubDeckStrip: React.FC = () => {
             purpose: the row wraps, and what wraps should be what is reached
             for least — this is set once when the controller arrives, not
             during a take. */}
-        {!foldSecondary && (<>
+        <>
         <span className="text-text-muted ml-2">SHAPE</span>
         <CustomSelect
           value={dubDeckShape}
@@ -2240,19 +2218,7 @@ export const DubDeckStrip: React.FC = () => {
           title="Voice the Siren pad plays on a manual fire"
         />
         <DubBusPresetBar />
-        </>)}
-        {compact && (
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setSecondaryOpen(v => !v)}
-            title={secondaryOpen
-              ? 'Fold the secondary switches away again'
-              : 'Show the secondary switches: A/B, Bleed, Chorus, Club, Quantize, chain order, Mic, Shape, Sub'}
-          >
-            {secondaryOpen ? 'Less' : 'More'}
-          </Button>
-        )}
+        </>
         <button
           className="px-2.5 py-1 rounded bg-accent-error text-white font-semibold hover:bg-accent-error/80 text-xs"
           onClick={() => { hideTooltip(); window.dispatchEvent(new Event('dub-panic')); }}

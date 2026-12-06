@@ -63,8 +63,6 @@ export type DialogCommand =
   | 'pattern-length'
   | 'chord-progression';
 
-export type DubDeckDensity = 'normal' | 'compact';
-
 /** Snapshot of panel visibility for layout presets */
 export interface LayoutPreset {
   name: string;
@@ -144,18 +142,6 @@ interface UIStore {
    */
   dubDeckShape: string;
 
-  /**
-   * Dub deck folded to a thin handle, the way showInstrumentPanel folds the
-   * instrument list. Separate from useDubStore.stripCollapsed, which is
-   * header-only vs open body and drives editor fullscreen.
-   * NOT persisted and true by default: every page load starts at the handle
-   * (owner 2026-12-06, "dub deck should be collapsed by default"). The header
-   * alone was not collapsed enough: with the bus restored on, it carries the
-   * live sliders, pickers and preset bar and wraps to several rows.
-   */
-  dubDeckHidden: boolean;
-  /** Dub deck density: 'normal' = full layout, 'compact' = denser, secondary header items folded. Persisted. */
-  dubDeckDensity: DubDeckDensity;
 
   /**
    * Measured height of the open dub deck strip in px, 0 when it is hidden or
@@ -252,8 +238,6 @@ interface UIStore {
   setGridChannelIndex: (index: number) => void;
   setDubDeckShape: (shape: string) => void;
   setDubDeckHeight: (height: number) => void;
-  setDubDeckHidden: (hidden: boolean) => void;
-  setDubDeckDensity: (density: DubDeckDensity) => void;
   setShowInstrumentPanel: (show: boolean) => void;
   toggleInstrumentPanel: () => void;
 
@@ -374,8 +358,6 @@ export const useUIStore = create<UIStore>()(
 
       // Dub Deck shape — follow the hardware unless the user says otherwise.
       dubDeckShape: 'automatic',
-      dubDeckHidden: true,
-      dubDeckDensity: 'normal',
       dubDeckHeight: 0,
 
       // Layout presets
@@ -762,10 +744,6 @@ export const useUIStore = create<UIStore>()(
         set((state) => { state.dubDeckShape = shape; }),
       setDubDeckHeight: (height) =>
         set((state) => { state.dubDeckHeight = height; }),
-      setDubDeckHidden: (hidden) =>
-        set((state) => { state.dubDeckHidden = hidden; }),
-      setDubDeckDensity: (density) =>
-        set((state) => { state.dubDeckDensity = density; }),
       setShowInstrumentPanel: (show) =>
         set((state) => { state.showInstrumentPanel = show; }),
       toggleInstrumentPanel: () =>
@@ -934,8 +912,6 @@ export const useUIStore = create<UIStore>()(
           console.warn(`[useUIStore] Invalid persisted activeView "${merged.activeView}", resetting to "tracker"`);
           merged.activeView = 'tracker';
         }
-        // Older saves still hold dubDeckHidden; the deck starts at its handle on every load regardless.
-        merged.dubDeckHidden = current.dubDeckHidden;
         return merged;
       },
       partialize: (state) => ({
@@ -965,7 +941,6 @@ export const useUIStore = create<UIStore>()(
         gridChannelIndex: state.gridChannelIndex,
         showInstrumentPanel: state.showInstrumentPanel,
         dubDeckShape: state.dubDeckShape,
-        dubDeckDensity: state.dubDeckDensity,
         layoutPresets: state.layoutPresets,
         activeLayoutPreset: state.activeLayoutPreset,
         uiVersion: state.uiVersion,
