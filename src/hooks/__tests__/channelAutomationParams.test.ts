@@ -10,9 +10,16 @@ describe('automation parameter list (one shared resolver)', () => {
       synthType: 'FCSynth', editorMode: 'classic', songEngineSynthType: 'FutureComposerWasmSynth',
     }).map((p) => p.key);
     expect(keys.some((k) => k.startsWith('tb303.'))).toBe(false);
-    // The whole-song replayer owns the voices: no synth params, only bus-level ones.
-    expect(keys.some((k) => k.startsWith('fc.'))).toBe(false);
+    // The whole-song replayer owns the voices: it offers the keys it declares.
+    expect(keys).toEqual(expect.arrayContaining(['fc.atkVolume', 'fc.vibDepth', 'fc.synthSpeed']));
     expect(keys.some((k) => k.startsWith('mixer.'))).toBe(true);
+  });
+
+  it('offers no synth keys for a whole-song replayer that declares none', () => {
+    const keys = resolveAutomationParams({
+      synthType: 'FCSynth', editorMode: 'classic', songEngineSynthType: 'HivelySynth',
+    }).map((p) => p.key);
+    expect(keys.some((k) => k.startsWith('fc.'))).toBe(false);
   });
 
   it('offers TB-303 parameters only for a real TB-303', () => {

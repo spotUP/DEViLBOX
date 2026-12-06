@@ -28,6 +28,10 @@ vi.mock('@/stores/storeAccess', () => ({
   getFormatStoreRefOrNull: () => null,
 }));
 
+// Whole-song replayer keys (wholeSongAutomation.ts) load the store graph; this
+// test covers the volume column only, so no replayer declares any key here.
+vi.mock('@/engine/wholeSongAutomation', () => ({ applyWholeSongAutomation: () => false }));
+
 // AutomationPlayer writes global.masterVolume through useAudioStore; stub it
 // for the same reason, so the store graph stays unloaded.
 vi.mock('@/stores/useAudioStore', () => ({

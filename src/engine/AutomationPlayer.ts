@@ -16,6 +16,7 @@ import { interpolateAutomationValue } from '@typedefs/automation';
 import type { AutomationCurve } from '@typedefs/automation';
 import { routeParameterToEngine, DUB_MOVE_KINDS } from '@/midi/performance/parameterRouter';
 import { isWholeSongSynth } from './wholeSongSynths';
+import { applyWholeSongAutomation } from './wholeSongAutomation';
 
 /**
  * Is a live performer already driving the dub bus?
@@ -283,6 +284,9 @@ export class AutomationPlayer {
       }
       return;
     }
+
+    // Keys a whole-song replayer declares go to that replayer, not to a synth.
+    if (applyWholeSongAutomation(instrumentId, parameter, value)) return;
 
     // Try composite key first (instrumentId<<16 | channelIndex), then fall back to instrumentId<<16 | 0xFFFF (-1)
     let instrument = null;

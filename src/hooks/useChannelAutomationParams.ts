@@ -14,7 +14,7 @@ import type { NKSParameter } from '@/midi/performance/types';
 import type { SynthType } from '@typedefs/instrument';
 import { getToneEngine } from '@/engine/ToneEngine';
 import { isWholeSongSynth } from '@/engine/wholeSongSynths';
-import { WASM_ENGINES, shouldActivate, songFromStores } from '@/engine/replayer/wasmEngineRegistry';
+import { WHOLE_SONG_AUTOMATION, getSongEngineSynthType } from '@/engine/wholeSongAutomation';
 import type { ChannelData } from '@typedefs/tracker';
 
 /** Editor modes where synth-internal params are NOT accessible (WASM owns playback) */
@@ -158,11 +158,7 @@ export function resolveChannelInstrumentId(
   return null;
 }
 
-/** Synth type of the native whole-song replayer that plays the loaded song, or null. */
-export function getSongEngineSynthType(): string | null {
-  const song = songFromStores(useFormatStore.getState() as unknown as Parameters<typeof songFromStores>[0], []);
-  return WASM_ENGINES.find((d) => shouldActivate(d, song))?.synthType ?? null;
-}
+export { getSongEngineSynthType };
 
 /**
  * THE automation parameter list for one channel: the synth's own params when
@@ -179,9 +175,13 @@ export function resolveAutomationParams(opts: {
   const synthReachable = !!opts.synthType
     && !WASM_PLAYBACK_MODES.has(opts.editorMode)
     && !isWholeSongSynth(opts.songEngineSynthType);
-  const params: AutomatableParamInfo[] = synthReachable
-    ? nksToAutomatable(getNKSParametersForSynth(opts.synthType as SynthType))
+  // A whole-song replayer offers only the keys it declares it can apply.
+  const songEngineParams = opts.songEngineSynthType
+    ? WHOLE_SONG_AUTOMATION[opts.songEngineSynthType]?.params ?? []
     : [];
+  const params: AutomatableParamInfo[] = nksToAutomatable(synthReachable
+    ? getNKSParametersForSynth(opts.synthType as SynthType)
+    : songEngineParams);
   const keys = new Set(params.map((p) => p.key));
   const extra = synthReachable && opts.dynamicParams ? opts.dynamicParams : [];
   for (const p of [
