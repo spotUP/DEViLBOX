@@ -115,7 +115,8 @@
      (Amiga hi-res 1:2 pixel), so its pixel is 1px wide by 2px tall. */
   .te { --px:1px; --py:1px; --bx:var(--px); --by:var(--py); }
   /* --bx/--by = button border = glyph stroke size, measured per font at 1x (border-measure 2026-12-06) */
-  .te.pt, .te.topaz, .te.topaz500, .te.atari8, .te.pet, .te.vga, .te.ps2p, .te.unscii { --bx:2px; }
+  .te.pt, .te.topaz, .te.topaz500, .te.atari8, .te.vga, .te.ps2p, .te.unscii { --bx:2px; }
+  .te.pet { --px:2px; } /* Commodore PETSCII: wide pixel, 2px wide by 1px tall; borders, padding and shadow follow it */
   .te.atarist { --bx:2px; --by:2px; }
   .te.zx { --by:2px; }
   .te.topaz, .te.topaz500 { --py:2px; }
