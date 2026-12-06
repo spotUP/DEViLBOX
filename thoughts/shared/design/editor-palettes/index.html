@@ -188,6 +188,7 @@
   .te.amiga.ahx, .te.amiga.ahx * { text-shadow:var(--px) var(--py) 0 var(--sh); } /* AHX font drop shadow, colour measured from shots/ahx.jpg */
   .te.bevel .bar b { border-color:var(--bvl) var(--bvd) var(--bvd) var(--bvl); } /* raised button: light top/left, dark bottom/right, sampled from the card's shot */
   .te.btnc .bar b:not(.on) { background:var(--btn); border-color:var(--btnB); border-width:2px; } /* btnBg/btnBorder keys: Fred Editor face #babba9, 2px black outline, from shots/fred-editor.jpg */
+  .te.btnc.bevel .bar b:not(.on) { border-color:var(--bvl) var(--bvd) var(--bvd) var(--bvl); } /* bevel beats btnBorder when a card sets both: OctaMED raised buttons, shots/octamed */
   .te.sidet .side, .te.sidet .side .l i { color:var(--sideT); } .te.sidet .side .t { background:var(--side); color:var(--sideT); } /* sideText key: list text + title bar on the list background */
   .te.flat .bar b { border-color:transparent; }
   .te.strict .bar.sub, .te.strict .sc { background:var(--c); } .te.strict .bar .sep { background:var(--ct); } .te.strict .hd s { opacity:1; } /* strict key: fixed hardware palette, no color-mix or opacity shades */
@@ -267,8 +268,8 @@ var FAILED_NOTE = ' - failed capture: instrument editor only, not a colour refer
     { name:'Amiga: OctaMED', dkin:true, logo:'logos/commodore-amiga.svg', plat:'Commodore Amiga', why:"Panel, bevel (light #cdcdcd top, dark #646270 bottom) and button face sampled from the OctaMED screenshot; HUD colours (toolbar, header, edit row) sampled from the OctaMED screenshot. Pattern area follows the real editor: OctaMED 8 tracks numbered 0-7, 3-digit rows, note + instrument + command.", hud:'amiga',font:'topaz',grid:'med',
       chrome:'#9a98a3', chromeText:'#000007', bevel:['#cdcdcd','#646270'], btnBg:'#9a9ca8', btnBorder:'#000000', bg:'#000000', alt:'#0a0a0a', beat:'#171717', cur:'#666677', curText:'#9999aa',
       note:'#cccccc', ins:'#cccccc', vol:'#cccccc', fx:'#cccccc', num:'#cccccc', numBeat:'#cccccc', head:'#1c1c1c', headText:'#e4b4b8' },
-    { name:'Amiga: Oktalyzer', shot:'shots/oktalyzer.jpg', logo:'logos/commodore-amiga.svg', plat:'Commodore Amiga', why:"Pattern grid sampled from the Oktalyzer screenshot (sampled); HUD colours (toolbar, header, edit row) sampled from the Oktalyzer screenshot. Pattern area follows the real editor: Oktalyzer 8 channels, note + sample + effect.", hud:'amiga',font:'topaz500',grid:'okt',
-      chrome:'#000020', chromeText:'#b2b2be', flat:true, bg:'#000020', alt:'#000020', beat:'#000020', cur:'#b2b2be', curText:'#000020',
+    { name:'Amiga: Oktalyzer', shot:'shots/oktalyzer.jpg', logo:'logos/commodore-amiga.svg', plat:'Commodore Amiga', why:"Pattern grid sampled from the Oktalyzer screenshot (sampled); Top panel text is white #ffffff (shot rows 12-84), pattern text grey #b2b2be. Pattern area follows the real editor: Oktalyzer 8 channels, note + sample + effect.", hud:'amiga',font:'topaz500',grid:'okt',
+      chrome:'#000020', chromeText:'#ffffff', flat:true, bg:'#000020', alt:'#000020', beat:'#000020', cur:'#b2b2be', curText:'#000020',
       note:'#b2b2be', ins:'#b2b2be', vol:'#b2b2be', fx:'#b2b6c2', num:'#b2b2be', numBeat:'#b2b2be', head:'#000020', headText:'#ffffff' },
     { name:'Amiga: Future Composer', shot:'shots/futurecomposer13.png', logo:'logos/commodore-amiga.svg', plat:'Commodore Amiga', why:"Pattern grid sampled from the FC 1.3 screenshot (sampled); HUD colours (toolbar, header, edit row) sampled from the FC 1.3 screenshot. Pattern area follows the real editor: FC 1.3 sequence table, then 4 patterns side by side (note + info byte).", hud:'amiga',font:'topaz500',grid:'fc',
       chrome:'#888888', chromeText:'#1c1c1c', bg:'#141414', alt:'#181818', beat:'#222222', cur:'#888888', curText:'#1c1c1c',
