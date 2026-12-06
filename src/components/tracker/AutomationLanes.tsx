@@ -69,6 +69,8 @@ interface AutomationLanesProps {
    *  Used by MusicLine per-channel instances where each PatternEditorCanvas
    *  shows 1 channel but needs to map to the correct store channel index. */
   channelIndexOffset?: number;
+  /** Collapsed channels (local index) reserve no lane width, so they draw no curves. */
+  collapsedChannels?: readonly boolean[];
 }
 
 /** Resolve parameter color from NKS section of the first channel that has automation */
@@ -109,6 +111,7 @@ export const AutomationLanes: React.FC<AutomationLanesProps> = React.memo(({
   nextPatternId,
   nextPatternLength,
   channelIndexOffset = 0,
+  collapsedChannels,
 }) => {
   // When rendering a per-channel format instance (MusicLine), local channel 0
   // maps to store channel `channelIndexOffset`. Apply this offset when querying
@@ -297,7 +300,7 @@ export const AutomationLanes: React.FC<AutomationLanesProps> = React.memo(({
     isInteractive: boolean,
   ) => {
     return Array.from(groups.entries()).map(([channelIndex, group]) => {
-      if (group.length <= 1) return null;
+      if (group.length <= 1 || collapsedChannels?.[channelIndex]) return null;
       const chOffset = channelOffsets[channelIndex] - rowNumWidth;
       const chWidth = channelWidths[channelIndex];
       if (chWidth < 40) return null;
@@ -372,12 +375,12 @@ export const AutomationLanes: React.FC<AutomationLanesProps> = React.memo(({
     isCurrentPattern: boolean
   ) => {
     return patternCurves.map((curve, channelIndex) => {
-      if (!curve) return null;
+      if (!curve || collapsedChannels?.[channelIndex]) return null;
 
       const chOffset = channelOffsets[channelIndex] - rowNumWidth;
       const chWidth = channelWidths[channelIndex];
       
-      // Skip if channel is too narrow (collapsed)
+      // Skip if channel is too narrow to hold a lane
       if (chWidth < 20) return null;
 
       // Position in the dedicated automation area at the right edge

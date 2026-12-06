@@ -29,6 +29,7 @@ import { MacroLanes } from './MacroLanes';
 import { useUIStore } from '@stores/useUIStore';
 import { editRowBand, editRowTop, editRowWindow } from '@/lib/tracker/editRowAnchor';
 import { usePatternEditor, AUTOMATION_LANE_WIDTH } from '@hooks/views/usePatternEditor';
+import { COLLAPSED_CHANNEL_PAD, laneReserveWidth } from '@hooks/views/automationLaneReserve';
 import { ChannelVUMeter } from './ChannelVUMeter';
 import { ChannelVUMeters } from './ChannelVUMeters';
 import { ChannelColorPicker } from './ChannelColorPicker';
@@ -79,6 +80,46 @@ import { TrackerVisualBackground } from './TrackerVisualBackground';
 import { DUB_ROLE_OPTIONS, channelRoleLabel } from '@components/dub/channelRoleLabels';
 import { useSongAutoRoles } from '@/hooks/dub/useSongAutoRoles';
 import { setChannelRole } from '@/lib/dub/channelRole';
+
+/** Header of a collapsed channel: number plus mute, solo and expand. One copy for the pattern and format headers. */
+const CollapsedChannelHeader: React.FC<{
+  index: number;
+  color?: string | null;
+  muted: boolean;
+  solo: boolean;
+  onMute: () => void;
+  onSolo: () => void;
+  onExpand: () => void;
+}> = ({ index, color, muted, solo, onMute, onSolo, onExpand }) => (
+  <div className="flex items-center justify-between w-full gap-0.5">
+    <span className="font-bold font-mono text-[9px] flex-shrink-0 opacity-80" style={{ color: color || 'var(--color-accent)' }}>
+      {(index + 1).toString().padStart(2, '0')}
+    </span>
+    <div className="flex items-center gap-0.5 flex-shrink-0">
+      <button
+        onClick={onMute}
+        className={`p-0.5 rounded transition-colors ${muted ? 'bg-accent-error/20 text-accent-error' : 'text-text-muted hover:text-text-primary hover:bg-dark-bgHover'}`}
+        title={muted ? 'Unmute' : 'Mute'}
+      >
+        {muted ? <VolumeX size={12} /> : <Volume2 size={12} />}
+      </button>
+      <button
+        onClick={onSolo}
+        className={`p-0.5 rounded transition-colors ${solo ? 'bg-accent-primary/20 text-accent-primary' : 'text-text-muted hover:text-text-primary hover:bg-dark-bgHover'}`}
+        title={solo ? 'Unsolo' : 'Solo'}
+      >
+        <Headphones size={12} />
+      </button>
+      <button
+        onClick={onExpand}
+        className="p-0.5 rounded transition-colors text-text-muted hover:text-text-primary hover:bg-dark-bgHover"
+        title="Expand Channel"
+      >
+        <ChevronRight size={12} />
+      </button>
+    </div>
+  </div>
+);
 
 const CHAR_WIDTH = 10;
 const LINE_NUMBER_WIDTH = 40;
@@ -444,6 +485,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   const addChannelPx = showAddChannel ? ADD_CHANNEL_BUTTON_PX : 0;
   // Channels with no data in any pattern are width 0 (hidden, not deleted): one list for the grid, headers, scopes, meters and the fit scale.
   const visibleMask = useVisibleChannelMask();
+  // Stable reference for the memoised AutomationLanes: collapsed channels draw no lanes.
+  const collapsedChannels = useMemo(() => (pattern?.channels ?? []).map(c => !!c.collapsed), [pattern]);
   const { numChannels, channelOffsets: rawChannelOffsets, channelWidths, totalChannelsWidth, fitScale } = useMemo(() => {
     // Global lane reserves GLOBAL_LANE_W between LNW (row number gutter) and
     // channel 0. When visible, every channel offset shifts right by that much.
@@ -489,7 +532,6 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     // Determine extra column visibility from store settings (stable!)
     const showAcid = columnVisibility.flag1 || columnVisibility.flag2;
     const showProb = columnVisibility.probability;
-    const autoLaneExtra = showAutomationLanes ? AUTOMATION_LANE_WIDTH : 0;
 
     // Calculate per-channel minimum widths based on effectCols
     const minWidths: number[] = [];
@@ -501,7 +543,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       if (!isFormatMode && !isChannelVisible(visibleMask, ch)) {
         minWidths.push(0);
       } else if (isCollapsed) {
-        minWidths.push(noteWidth + (mobileCanvas ? 64 : 40) + autoLaneExtra);
+        minWidths.push(noteWidth + (mobileCanvas ? 64 : COLLAPSED_CHANNEL_PAD));
       } else {
         const effectCols = channel?.channelMeta?.effectCols ?? 2;
         const effectWidth = effectCols * effectCellWidth(CW, channel?.channelMeta?.effectNotation);
@@ -513,7 +555,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
           + (showAcid ? CW * 2 + 8 : 0)
           + (showProb ? CW * 2 + 4 : 0)
           + (channel?.rows[0]?.ornament !== undefined ? CW + 4 : 0);
-        minWidths.push(noteWidth + paramWidth + (mobileCanvas ? 96 : 60) + autoLaneExtra);
+        minWidths.push(noteWidth + paramWidth + (mobileCanvas ? 96 : 60) + laneReserveWidth(showAutomationLanes, isCollapsed));
       }
     }
 
@@ -3416,21 +3458,15 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
 
                           {/* Pattern channel collapsed state */}
                           {channel && isCollapsed && (
-                            <div className="flex items-center justify-between w-full px-1">
-                              <span
-                                className="font-bold font-mono text-[9px] flex-shrink-0 opacity-80"
-                                style={{ color: channel.color || 'var(--color-accent)' }}
-                              >
-                                {(idx + 1).toString().padStart(2, '0')}
-                              </span>
-                              <button
-                                onClick={() => _toggleChannelCollapse(idx)}
-                                className="p-0.5 rounded transition-colors text-text-muted hover:text-text-primary hover:bg-dark-bgHover"
-                                title="Expand Channel"
-                              >
-                                <ChevronRight size={10} />
-                              </button>
-                            </div>
+                            <CollapsedChannelHeader
+                              index={idx}
+                              color={channel.color}
+                              muted={channel.muted}
+                              solo={channel.solo}
+                              onMute={() => toggleChannelMute(idx)}
+                              onSolo={() => toggleChannelSolo(idx)}
+                              onExpand={() => _toggleChannelCollapse(idx)}
+                            />
                           )}
 
                           {/* Synthetic / table channel: label only */}
@@ -3612,23 +3648,17 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                         </div>
                         )}
 
-                        {/* Collapsed state: show channel number and expand button */}
+                        {/* Collapsed state: channel number plus mute, solo and expand */}
                         {isCollapsed && (
-                          <div className="flex items-center justify-between w-full px-1">
-                            <span
-                              className="font-bold font-mono text-[9px] flex-shrink-0 opacity-80"
-                              style={{ color: channel.color || 'var(--color-accent)' }}
-                            >
-                              {(idx + 1).toString().padStart(2, '0')}
-                            </span>
-                            <button
-                              onClick={() => _toggleChannelCollapse(idx)}
-                              className="p-0.5 rounded transition-colors text-text-muted hover:text-text-primary hover:bg-dark-bgHover"
-                              title="Expand Channel"
-                            >
-                              <ChevronRight size={10} />
-                            </button>
-                          </div>
+                          <CollapsedChannelHeader
+                            index={idx}
+                            color={channel.color}
+                            muted={channel.muted}
+                            solo={channel.solo}
+                            onMute={() => toggleChannelMute(idx)}
+                            onSolo={() => toggleChannelSolo(idx)}
+                            onExpand={() => _toggleChannelCollapse(idx)}
+                          />
                         )}
                       </div>
                     );
@@ -3799,6 +3829,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                 channelWidths={channelWidths}
                 rowNumWidth={lnwPx}
                 channelIndexOffset={formatChannelOffset}
+                collapsedChannels={collapsedChannels}
                 scrollOffset={0}
                 visibleStart={0}
                 containerHeight={dimensions.height}

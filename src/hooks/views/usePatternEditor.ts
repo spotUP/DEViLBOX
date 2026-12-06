@@ -20,7 +20,7 @@
  * showMacroLanes, useInstrumentStore.
  */
 
-import { AUTOMATION_LANE_WIDTH } from './automationLaneReserve';
+import { AUTOMATION_LANE_WIDTH, COLLAPSED_CHANNEL_PAD, laneReserveWidth } from './automationLaneReserve';
 import { useRef, useEffect, useMemo } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import {
@@ -194,11 +194,11 @@ export function usePatternEditor() {
       const channel = pattern.channels[ch];
       const isCollapsed = channel?.collapsed;
       const noteCols = channel?.channelMeta?.noteCols ?? 1;
-      // Fixed lane slot per channel, whatever the lane count, so recording lanes never shifts the layout
-      const autoLaneExtra = showAutomationLanes ? AUTOMATION_LANE_WIDTH : 0;
+      // Fixed lane slot per channel, whatever the lane count, so recording lanes never shifts the layout; collapsed channels hide their lanes
+      const autoLaneExtra = laneReserveWidth(showAutomationLanes, isCollapsed);
 
       if (isCollapsed) {
-        const cw = noteWidth + Math.round(40 * zoomFactor) + autoLaneExtra;
+        const cw = noteWidth + Math.round(COLLAPSED_CHANNEL_PAD * zoomFactor) + autoLaneExtra;
         offsets.push(currentX);
         widths.push(cw);
         currentX += cw;
