@@ -1173,6 +1173,7 @@ const SIGNATURE_DROP_OWED_BARS = 32;
  *  of all fires, identical in every persona. Forcing at most every other phrase
  *  leaves the other seams to the persona's weights. */
 const SIGNATURE_DROP_GAP_BARS = 24;
+const SIGNATURE_DROP_MOVES: ReadonlySet<string> = new Set(['riddimSection', 'versionDrop', 'masterDrop']);
 
 const ruleServes = (r: Rule, i: Intention): boolean => (r.serves ? r.serves.includes(i) : moveServes(r.moveId, i));
 
@@ -1512,22 +1513,15 @@ export function chooseMove(ctx: AutoDubTickCtx, rng: () => number): AutoDubChoic
     if (!owedFallback) return null;
     eligible.push(owedFallback);
   }
-  const owedOnly = eligible[0] === owedFallback;
-
-  const totalWeight = eligible.reduce((s, e) => s + e.weight, 0);
-  let pick = owedOnly ? 0 : rng() * totalWeight;
-  let picked = eligible[0];
-  for (const e of eligible) {
-    if (pick < e.weight) { picked = e; break; }
-    pick -= e.weight;
-  }
 
   // The two drops a dub mix is known for must not be left to the roulette: with
   // one planner DROP per phrase among seven drop moves, a whole song could pass
   // without either. On a planner DROP, whichever of the two has not sounded for
   // SIGNATURE_DROP_OWED_BARS goes first, the longest-silent one before the other.
+  let owedSignature: (typeof eligible)[number] | undefined;
+  let pool = eligible;
   if (plannerDrop) {
-    const lastFired = (e: typeof picked) => ctx.moveLastFiredBar.get(e.rule.moveId) ?? -Infinity;
+    const lastFired = (e: (typeof eligible)[number]) => ctx.moveLastFiredBar.get(e.rule.moveId) ?? -Infinity;
     const strip = eligible.find(e => e.rule.moveId === 'riddimSection')
       ?? eligible.find(e => e.rule.moveId === 'versionDrop');
     const echoOut = eligible.find(e => e.rule.moveId === 'masterDrop' && (e.rule.params?.echoOut ?? 0) > 0);
@@ -1539,12 +1533,31 @@ export function chooseMove(ctx: AutoDubTickCtx, rng: () => number): AutoDubChoic
     // A drop that has never sounded is owed at once (both land early in a set);
     // after that each waits SIGNATURE_DROP_GAP_BARS behind the other signature.
     const owed = [strip, echoOut]
-      .filter((e): e is typeof picked => e !== undefined
+      .filter((e): e is (typeof eligible)[number] => e !== undefined
         && (lastFired(e) === -Infinity
           || (ctx.bar - lastFired(e) >= SIGNATURE_DROP_OWED_BARS && ctx.bar - lastSignature >= SIGNATURE_DROP_GAP_BARS)))
       .sort((x, y) => lastFired(x) - lastFired(y));
-    if (owed.length > 0) picked = owed[0];
+    owedSignature = owed[0];
+    // A seam no signature is owed goes to the other drops, by the persona's
+    // weights. The signatures get their seams through the forcing above; left
+    // in this roulette they still won ~58 % of the free seam, so in a 64-bar
+    // stretch a song without a skank (no owed skank drop) almost never heard
+    // a channel mute (census 2026-12-06, bass/bass/percussion/bass).
+    if (!owedSignature) {
+      const rest = eligible.filter(e => !SIGNATURE_DROP_MOVES.has(e.rule.moveId));
+      if (rest.length > 0) pool = rest;
+    }
   }
+  const owedOnly = eligible[0] === owedFallback;
+
+  const totalWeight = pool.reduce((s, e) => s + e.weight, 0);
+  let pick = owedOnly ? 0 : rng() * totalWeight;
+  let picked = pool[0];
+  for (const e of pool) {
+    if (pick < e.weight) { picked = e; break; }
+    pick -= e.weight;
+  }
+  if (owedSignature) picked = owedSignature;
 
   let channelId: number | undefined;
   if (picked.rule.channelRole) {
