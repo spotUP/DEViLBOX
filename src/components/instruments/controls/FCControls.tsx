@@ -5,7 +5,7 @@
  * Right column: the step table — one row per freq-macro step (Step | Wave | Arp | Vol),
  * with the macro's loop / jump / end shown as marker rows. Cells edit the imported
  * macro bytes (fcAdapter) and the vol macro bytes, so the exporter writes them back.
- * Colours: the original FC 1.3 editor palette (fcPalette.ts).
+ * Styling: design tokens and shared components; the step table follows SawteethControls' point table.
  *
  * When loaded via UADE (uadeChipRam present), scalar params are also written
  * directly to chip RAM so UADE picks them up on the next note trigger.
@@ -24,8 +24,9 @@ import type { FCConfig, UADEChipRamInfo } from '@/types/instrument';
 import { Knob } from '@components/controls/Knob';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { Button } from '@components/ui/Button';
-import { SampleBrowserPane, WaveformThumbnail } from '@components/instruments/shared';
-import { fcEditStepArp, fcEditStepWave, fcStepRows, type FCStep } from '@/components/fc/fcAdapter';
+import { resolveColor, toneColor } from '@components/ui/controlColor';
+import { InstrumentTableEditor, SampleBrowserPane, SectionLabel, WaveformThumbnail } from '@components/instruments/shared';
+import { FC_STEP_COLUMNS, fcStepCellChange, fcStepCells, fcStepRows } from '@/components/fc/fcAdapter';
 import { UADEChipEditor } from '@/engine/uade/UADEChipEditor';
 import { UADEEngine } from '@/engine/uade/UADEEngine';
 import { encodeFCVolEnvelope, fcEntryFreqMacro } from '@/engine/uade/chipRamEncoders';
@@ -33,7 +34,6 @@ import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { FCEngine } from '@/engine/fc/FCEngine';
 import { FutureComposerEngine } from '@/engine/futurecomposer/FutureComposerEngine';
 import { fcVolSeqIndex, writeFCReplayerFreqMacro, writeFCReplayerParam } from '@/engine/futurecomposer/fcReplayerParams';
-import { FC_PALETTE, FC_TITLE_GRADIENT } from './fcPalette';
 
 interface FCControlsProps {
   config: FCConfig;
@@ -52,26 +52,6 @@ const FC_WAVE_NAMES: Record<number, string> = {
 function waveLabel(n: number): string {
   return FC_WAVE_NAMES[n] ?? `Wave ${n}`;
 }
-
-const hex2 = (n: number): string => (n & 0xFF).toString(16).toUpperCase().padStart(2, '0');
-
-/** Section heading in the FC 1.3 title-bar style. */
-const Heading: React.FC<{ label: string }> = ({ label }) => (
-  <div className="px-2 py-0.5 text-[10px] font-mono" style={{ background: FC_TITLE_GRADIENT, color: FC_PALETTE.text }}>{label}</div>
-);
-
-/** Step-table cell: commits on blur or Enter; remounts when the stored value changes. */
-const StepCell: React.FC<{ value: string; title: string; onCommit: (text: string) => void }> = ({ value, title, onCommit }) => (
-  <input
-    key={value}
-    defaultValue={value}
-    title={title}
-    onBlur={(e) => { if (e.currentTarget.value !== value) onCommit(e.currentTarget.value); }}
-    onKeyDown={(e) => { if (e.key === 'Enter') e.currentTarget.blur(); }}
-    className="w-full bg-transparent outline-none font-mono text-[10px] px-1"
-    style={{ color: FC_PALETTE.value }}
-  />
-);
 
 export const FCControls: React.FC<FCControlsProps> = ({ config, onChange, uadeChipRam }) => {
   const configRef = useRef(config);
@@ -199,18 +179,8 @@ export const FCControls: React.FC<FCControlsProps> = ({ config, onChange, uadeCh
   const wavePreview = config.wavePCM?.map((v) => ((v << 24) >> 24) + 128);
   const volSpeed = config.volMacroSpeed ?? config.synthSpeed ?? 0;
 
-  const editWave = (row: FCStep, text: string) => {
-    const v = parseInt(text, 16);
-    if (!Number.isNaN(v)) fcEditStepWave(configRef.current, row, v, onMacroEdit);
-  };
-  const editArp = (row: FCStep, text: string) => {
-    const v = parseInt(text, 10);
-    if (!Number.isNaN(v)) fcEditStepArp(configRef.current, row, Math.max(-128, Math.min(127, v)), onMacroEdit);
-  };
-  const editVol = (row: FCStep, text: string) => {
-    const v = parseInt(text, 10);
-    if (!Number.isNaN(v) && row.volPos !== undefined) updateRawVolByte(row.volPos, Math.max(0, Math.min(64, v)));
-  };
+  const cells = useMemo(() => fcStepCells(rows), [rows]);
+  const onCellChange = fcStepCellChange(rows, config, onMacroEdit, updateRawVolByte);
 
   // ── Sample browser pane ──────────────────────────────────────────────────
   // Future Composer waveforms come from a shared 47-entry table that lives
@@ -236,13 +206,15 @@ export const FCControls: React.FC<FCControlsProps> = ({ config, onChange, uadeCh
       });
   }, [allInstruments, config]);
 
-  const panel = { borderColor: FC_PALETTE.frame };
+  // Same panel / label / knob look as the sibling editors; the accent is the highlight token (FC 1.3's blue headers).
+  const accent = resolveColor(toneColor('highlight'));
+  const panel = 'rounded-lg border border-accent-highlight/20 bg-accent-highlight/5 p-3';
   const fmt = (v: number) => Math.round(v).toString();
 
   return (
-    <div className="flex flex-col h-full font-mono" style={{ background: FC_PALETTE.background, color: FC_PALETTE.text }}>
-      <div className="flex items-center gap-2 px-2 py-1" style={{ background: FC_TITLE_GRADIENT }}>
-        <span className="text-[10px]">Future Composer Instrument</span>
+    <div className="flex flex-col h-full font-mono bg-dark-bg text-text-primary">
+      <div className="flex items-center gap-2 px-2 py-1 border-b border-dark-border bg-dark-bgSecondary">
+        <span className="text-[10px] font-mono text-text-secondary">Future Composer Instrument</span>
         <div className="ml-auto flex gap-1">
           <Button size="sm" variant={showSamplePane ? 'primary' : 'ghost'} onClick={() => setShowSamplePane((v) => !v)}>
             Samples
@@ -257,97 +229,48 @@ export const FCControls: React.FC<FCControlsProps> = ({ config, onChange, uadeCh
       </div>
       <div className="flex flex-1 min-h-0 gap-2 p-2">
         <div className="flex flex-col gap-2 w-[220px] shrink-0">
-          <div className="border" style={panel}>
-            <Heading label="Wave" />
-            <div className="flex flex-col gap-1 p-2">
+          <div className={panel}>
+            <SectionLabel color={accent} label="Wave" />
+            <div className="flex flex-col gap-1">
               <CustomSelect
                 value={String(config.waveNumber)}
                 onChange={(v) => upd('waveNumber', parseInt(v))}
                 options={Array.from({ length: 47 }, (_, i) => ({ value: String(i), label: `${i}: ${waveLabel(i)}` }))}
-                className="text-[10px] font-mono border rounded px-2 py-1"
-                style={{ background: FC_PALETTE.field, borderColor: FC_PALETTE.frame, color: FC_PALETTE.value }}
+                className="bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary font-mono text-[10px] px-2 py-1"
               />
               {wavePreview && wavePreview.length > 0 && (
-                <WaveformThumbnail data={wavePreview} maxValue={255} width={200} height={36} color={FC_PALETTE.value} style="line" />
+                <WaveformThumbnail data={wavePreview} maxValue={255} width={200} height={36} color={accent} style="line" />
               )}
             </div>
           </div>
-          <div className="border" style={panel}>
-            <Heading label="Vibrato" />
-            <div className="flex justify-between p-2">
+          <div className={panel}>
+            <SectionLabel color={accent} label="Vibrato" />
+            <div className="flex justify-between">
               <Knob paramKey="fc.vibSpeed" value={config.vibSpeed} min={0} max={63} step={1}
                 onChange={(v) => updWithChipRam('vibSpeed', Math.round(v), 2)}
-                label="Speed" color={FC_PALETTE.text} size="sm" formatValue={fmt} />
+                label="Speed" tone="highlight" size="sm" formatValue={fmt} />
               <Knob paramKey="fc.vibDepth" value={config.vibDepth} min={0} max={63} step={1}
                 onChange={(v) => updWithChipRam('vibDepth', Math.round(v), 3)}
-                label="Depth" color={FC_PALETTE.text} size="sm" formatValue={fmt} />
+                label="Depth" tone="highlight" size="sm" formatValue={fmt} />
               <Knob paramKey="fc.vibDelay" value={config.vibDelay} min={0} max={255} step={1}
                 onChange={(v) => updWithChipRam('vibDelay', Math.round(v), 4)}
-                label="Delay" color={FC_PALETTE.text} size="sm" formatValue={fmt} />
+                label="Delay" tone="highlight" size="sm" formatValue={fmt} />
             </div>
           </div>
-          <div className="border" style={panel}>
-            <Heading label="Volume Envelope" />
-            <div className="flex items-center gap-2 p-2">
+          <div className={panel}>
+            <SectionLabel color={accent} label="Volume Envelope" />
+            <div className="flex items-center gap-2">
               <Knob paramKey="fc.synthSpeed" value={volSpeed} min={0} max={15} step={1}
                 onChange={(v) => { updWithChipRam('synthSpeed', Math.round(v), 0); onChange({ volMacroSpeed: Math.round(v) }); }}
-                label="Speed" color={FC_PALETTE.text} size="sm" formatValue={fmt} />
+                label="Speed" tone="highlight" size="sm" formatValue={fmt} />
               {volCurve.length > 0 && (
-                <WaveformThumbnail data={volCurve} maxValue={64} width={140} height={40} color={FC_PALETTE.value} style="bar" />
+                <WaveformThumbnail data={volCurve} maxValue={64} width={140} height={40} color={accent} style="bar" />
               )}
             </div>
           </div>
         </div>
-        <div className="flex flex-col flex-1 min-w-0 border" style={panel}>
-          <Heading label="Steps" />
-          <div className="flex-1 min-h-0 overflow-y-auto">
-            <table className="w-full text-[10px] font-mono border-collapse">
-              <thead className="sticky top-0" style={{ background: FC_PALETTE.background, color: FC_PALETTE.header }}>
-                <tr>
-                  <th className="text-left px-1 w-10">Step</th>
-                  <th className="text-left px-1 w-12">Wave</th>
-                  <th className="text-left px-1 w-12">Arp</th>
-                  <th className="text-left px-1">Volume</th>
-                </tr>
-              </thead>
-              <tbody>
-                {rows.map((row, i) => row.kind === 'step' ? (
-                  <tr key={i} className="border-t" style={{ borderColor: FC_PALETTE.frame }}>
-                    <td className="px-1" style={{ color: FC_PALETTE.header }}>{hex2(row.step)}</td>
-                    <td style={{ background: FC_PALETTE.field }}>
-                      {row.wave !== undefined && (
-                        <StepCell value={hex2(row.wave)} title="Wave number in hex, 00 to 4F" onCommit={(t) => editWave(row, t)} />
-                      )}
-                    </td>
-                    <td>
-                      {row.arp !== undefined && (
-                        <StepCell value={String(row.arp)} title="Transpose in semitones" onCommit={(t) => editArp(row, t)} />
-                      )}
-                    </td>
-                    <td>
-                      {row.vol !== undefined && (
-                        <div className="flex items-center gap-1">
-                          <div className="w-8 shrink-0">
-                            <StepCell value={String(row.vol)} title="Volume, 0 to 64" onCommit={(t) => editVol(row, t)} />
-                          </div>
-                          <div className="flex-1 h-1" style={{ background: FC_PALETTE.frame }}>
-                            <div className="h-full" style={{ width: `${(row.vol / 64) * 100}%`, background: FC_PALETTE.value }} />
-                          </div>
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                ) : (
-                  <tr key={i} className="border-t" style={{ borderColor: FC_PALETTE.frame, color: FC_PALETTE.header }}>
-                    <td colSpan={4} className="px-1">
-                      {row.kind === 'loop' ? `Loop to step ${hex2(row.target)}`
-                        : row.kind === 'jump' ? `Jump to macro ${hex2(row.target)}` : 'End'}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+        <div className={`flex flex-col flex-1 min-w-0 ${panel}`}>
+          <InstrumentTableEditor label="Steps" columns={FC_STEP_COLUMNS} rows={cells} onCellChange={onCellChange} height="fill" />
         </div>
         {showSamplePane && (
           <SampleBrowserPane

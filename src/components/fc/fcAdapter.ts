@@ -3,7 +3,7 @@
  * cell edits, read from and written into the imported freq macro bytes.
  */
 
-import type { OnCellChange } from '@/components/shared/format-editor-types';
+import type { ColumnDef, FormatCell, OnCellChange } from '@/components/shared/format-editor-types';
 import type { FCConfig } from '@/types/instrument';
 import { decodeFCFreqMacro, fcFreqMacroLayout, patchFCFreqMacro } from '@/engine/uade/chipRamEncoders';
 
@@ -176,4 +176,61 @@ export function fcEditStepArp(config: FCConfig, row: FCStep, semitone: number, o
   // Encoded macros (encodeFCFreqMacro) hold every synth step, each with its own transposition, before the arp bytes.
   if (row.ownTranspose && row.synthRow !== undefined) { makeSynthMacroCellChange(config, onChange)(0, row.synthRow, 'transposition', v); return; }
   makeArpeggioCellChange(config, onChange)(0, row.arpRow - config.synthTable.length, 'semitone', v);
+}
+
+// ═══════════════════════════════════════════════════════════════════════════════
+// Step table cells for InstrumentTableEditor (Step | Wave | Arp | Vol | Cmd)
+// ═══════════════════════════════════════════════════════════════════════════════
+
+/** Cell value for "nothing on this row in this column". */
+const FC_NO_CELL = -1;
+const hex2 = (v: number): string => (v & 0xFF).toString(16).toUpperCase().padStart(2, '0');
+const col = (key: string, label: string, digits: number, color: string, readOnly = false): ColumnDef => ({
+  key, label, charWidth: digits, type: 'hex', hexDigits: digits, readOnly,
+  color, emptyColor: 'var(--color-border-light)', emptyValue: FC_NO_CELL,
+  formatter: (v) => (digits === 4 ? hex2(v >> 8) + hex2(v) : hex2(v)),
+});
+
+/** Columns: Wave 00..4F, Arp as a signed byte, Vol 00..40; Step and the macro command (E0 loop / E7 jump / E1 end + target) are read-only. */
+export const FC_STEP_COLUMNS: ColumnDef[] = [
+  col('step', 'Step', 2, 'var(--color-text-muted)', true),
+  col('wave', 'Wave', 2, 'var(--color-accent-highlight)'),
+  col('arp', 'Arp', 2, 'var(--color-accent-primary)'),
+  col('vol', 'Vol', 2, 'var(--color-accent-secondary)'),
+  col('cmd', 'Cmd', 4, 'var(--color-text-secondary)', true),
+];
+
+const FC_MARKER_OP = { loop: 0xE0, jump: 0xE7, end: 0xE1 } as const;
+
+/** One table row per fcStepRows row; marker rows carry only their command word. */
+export function fcStepCells(rows: readonly FCStepRow[]): FormatCell[] {
+  return rows.map((r) => {
+    if (r.kind !== 'step') {
+      const target = r.kind === 'end' ? 0 : r.target;
+      return { step: FC_NO_CELL, wave: FC_NO_CELL, arp: FC_NO_CELL, vol: FC_NO_CELL, cmd: (FC_MARKER_OP[r.kind] << 8) | (target & 0xFF) };
+    }
+    return {
+      step: r.step,
+      wave: r.wave ?? FC_NO_CELL,
+      arp: r.arp === undefined ? FC_NO_CELL : r.arp & 0xFF,
+      vol: r.vol ?? FC_NO_CELL,
+      cmd: FC_NO_CELL,
+    };
+  });
+}
+
+/** Table edits back through the FC step edit paths: wave and arp into the freq macro, vol into the vol stream. */
+export function fcStepCellChange(
+  rows: readonly FCStepRow[],
+  config: FCConfig,
+  onMacroEdit: (u: Partial<FCConfig>) => void,
+  onVolByte: (volPos: number, vol: number) => void,
+): OnCellChange {
+  return (_ch, rowIdx, key, value) => {
+    const row = rows[rowIdx];
+    if (!row || row.kind !== 'step') return;
+    if (key === 'wave') fcEditStepWave(config, row, value, onMacroEdit);
+    else if (key === 'arp') fcEditStepArp(config, row, s8(value), onMacroEdit);
+    else if (key === 'vol' && row.volPos !== undefined) onVolByte(row.volPos, Math.max(0, Math.min(64, value)));
+  };
 }

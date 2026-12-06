@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { fcStepRows } from '../fcAdapter';
+import { fcStepCells, fcStepRows } from '../fcAdapter';
 
 const pad = (b: number[]) => [...b, ...new Array(64 - b.length).fill(0)];
 // Cytax instrument 5: wave 0, then a 0/3/7 arpeggio, looping back to byte 3.
@@ -20,5 +20,13 @@ describe('fcStepRows', () => {
     expect(rows[0]).toMatchObject({ kind: 'step', wave: 2, arp: 12, vol: 40, volPos: 2 });
     expect(rows[1]).toEqual({ kind: 'jump', target: 5 });
     expect(fcStepRows(pad([0x0C, 0xE1]), [0xE1]).at(-1)).toEqual({ kind: 'end' });
+  });
+});
+
+describe('fcStepCells', () => {
+  it('maps steps to cells and markers to their command word', () => {
+    const cells = fcStepCells(fcStepRows(pad([0xE2, 0x0C, 0xF4, 0xE7, 0x05]), [40, 0xE1]));
+    expect(cells[0]).toMatchObject({ step: 0, wave: 2, arp: 0xF4, vol: 40, cmd: -1 });
+    expect(cells[cells.length - 1]).toMatchObject({ step: -1, wave: -1, cmd: 0xE705 });
   });
 });
