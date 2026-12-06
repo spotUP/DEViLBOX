@@ -45,4 +45,19 @@ describe('heard position = audio position minus output latency', () => {
     expect(pc.stateRing.getStateAtTime(10 + LATENCY - 0.001, true)?.row ?? null).toBeNull();
     expect(pc.stateRing.getStateAtTime(10 + LATENCY + 0.001, true)?.row).toBe(3);
   });
+
+  it('hybrid synth notes fire at the engine audio time, the same graph time the sample audio leaves the worklet', () => {
+    const pc = new PlaybackCoordinator();
+    pc.context.audioContext = { currentTime: 0, outputLatency: LATENCY } as unknown as AudioContext;
+    pc.context.songPositions = [0];
+    pc.context.bpm = 125;
+    pc.context.speed = 6;
+    pc.stateRing.playing = true;
+    const fired: number[] = [];
+    pc.context.fireHybridNotes = (t) => { fired.push(t); };
+    pc.dispatchEnginePosition(3, 0, 10);
+    // Synth and sample audio both pass the same output latency after the graph; adding it here sounds synths late by it.
+    expect(fired).toEqual([10]);
+    expect(pc.stateRing.getStateAtTime(10 + LATENCY + 0.001, true)?.row).toBe(3);
+  });
 });

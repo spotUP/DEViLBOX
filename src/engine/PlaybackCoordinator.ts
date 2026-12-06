@@ -348,8 +348,13 @@ export class PlaybackCoordinator {
     this.songPos = position;
     this.pattPos = row;
     const patternNum = this.resolvePatternForPosition(position);
+    // `audioTime` is when this row's audio leaves the engine into the graph; hybrid synths are
+    // scheduled there too, so both pass the same output latency. Only the display ring and the
+    // meters want the heard time (audioTime + output latency).
+    let noteTime: number | undefined;
     let time: number;
     if (audioTime != null && ctx.audioContext) {
+      noteTime = audioTime;
       time = audioTime + outputLatencySec(ctx.audioContext);
     } else if (ctx.audioContext) {
       time = ctx.audioContext.currentTime;
@@ -363,7 +368,7 @@ export class PlaybackCoordinator {
       this.onRowChange(row, patternNum, position);
     }
     if (fireHybrid && ctx.fireHybridNotes) {
-      ctx.fireHybridNotes(time);
+      ctx.fireHybridNotes(noteTime ?? time);
     }
     // VU meters: WASM-backed formats can't use processTick's per-row VU
     // dispatch (the TS scheduler doesn't run for them). Fire it from here so
