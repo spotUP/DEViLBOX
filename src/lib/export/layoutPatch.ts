@@ -63,6 +63,20 @@ export function patchModuleByLayout(source: ArrayBuffer | Uint8Array, layout: UA
       unplaced = unplaced.filter((u) => u.pattern !== pattern || u.row !== row || u.channel !== channel);
       fresh = fresh.relayout?.(buf) ?? fresh;
     }
+    // A cell still unplaced may now have a place: another position of a shared track grew the word this row is (StoneTracker
+    // track played at several positions). Write it there as the in-place pass does; a row still without bytes stays unplaced.
+    if (fresh !== layout && unplaced.length > 0) {
+      const edited = new Map(editedCells(patterns).map((e) => [`${e.pattern}:${e.row}:${e.channel}`, e.cell]));
+      unplaced = unplaced.filter(({ pattern, row, channel }) => {
+        const cell = edited.get(`${pattern}:${row}:${channel}`);
+        const offset = cell ? getCellFileOffset(fresh, pattern, row, channel) : -1;
+        if (!cell || offset < 0 || offset + fresh.bytesPerCell > buf.length) return true;
+        const encoded = encodeStoredCell(fresh, pattern, row, channel, cell, fresh.encodeOverStored ? buf.slice(offset, offset + fresh.bytesPerCell) : undefined);
+        if (!encoded) return true;
+        for (let i = 0; i < encoded.length; i++) if (buf[offset + i] !== encoded[i]) { buf[offset + i] = encoded[i]; patched++; }
+        return false;
+      });
+    }
   }
   return { bytes: buf, patched, unplaced, growRefused };
 }

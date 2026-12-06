@@ -90,6 +90,13 @@ export interface UADEPatternLayout {
   positionBoundFields?: (row: number, channel: number) => ReadonlyArray<keyof TrackerCell>;
 
   /**
+   * With propagateSharedCells: the stored cell a grid cell is, for a format where a row can be shared but hold no bytes yet
+   * (getCellFileOffset -1: an empty StoneTracker row inside a track played at several positions). Grid cells with one key are
+   * one stored cell. Undefined: the file offset is the key.
+   */
+  sharedCellKey?: (pattern: number, row: number, channel: number) => string;
+
+  /**
    * A format that plays one stored track at several positions with a per-position transpose (Future Composer sequence
    * transpose, Delta Music track-list transpose): grid note = stored note + noteOffset, in semitones, where the stored
    * note is the note decodeCell / encodeCell work in. null: the grid note of this cell is not its stored note plus an

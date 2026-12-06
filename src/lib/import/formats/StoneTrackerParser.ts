@@ -183,6 +183,8 @@ export function parseStoneTrackerFile(buffer: ArrayBuffer | Uint8Array, filename
   // Editing: cellOffsetMap[grid pattern][channel][row] = file offset of the note word's first byte (-1: the row has no note
   // word, so nothing to overwrite). A track pattern shared by several positions is one set of bytes in the file.
   const cellOffsetMap: number[][][] = [];
+  // trackOf[grid pattern][channel] = the track pattern the channel plays ('c' prefix: CTRL track), the stored identity of its rows.
+  const trackOf: string[][] = [];
   const parsedRows: Array<Array<Array<StoneTrackerRow | undefined>>> = [];
   const usedSamples = new Set<number>();
   for (let pos = 0; pos < positions; pos++) {
@@ -206,6 +208,7 @@ export function parseStoneTrackerFile(buffer: ArrayBuffer | Uint8Array, filename
       });
       index = patterns.length;
       cellOffsetMap.push(offs);
+      trackOf.push(Array.from({ length: channelCount }, (_, ch) => (ch === voices ? `c${ctrl}` : `t${tracks[ch]}`)));
       parsedRows.push(kept);
       gridIndex.set(key, index);
       patterns.push({ id: `p${index}`, name: `Position ${pos}`, length: patternLength, channels });
@@ -337,6 +340,11 @@ export function parseStoneTrackerFile(buffer: ArrayBuffer | Uint8Array, filename
       },
       relayout: (module) => parseStoneTrackerFile(module, filename, sampleBank).uadePatternLayout,
       getCellFileOffset: (pattern: number, row: number, channel: number): number => cellOffsetMap[pattern]?.[channel]?.[row] ?? -1,
+      // A track pattern plays at every position naming it: an edit at one position is the track's row, so it reaches the others.
+      // Keyed by track and row, not file offset: an empty row has no word yet (offset -1) but is still the one shared row.
+      // No field is position-bound: the song list holds only track numbers (no transpose or volume per position).
+      propagateSharedCells: true,
+      sharedCellKey: (pattern: number, row: number, channel: number): string => `${trackOf[pattern]?.[channel] ?? `p${pattern}`}:${row}`,
     } as UADEPatternLayout,
     stoneTrackerSampleData: copy(bank),
   };

@@ -35,20 +35,22 @@ export function sharedCellEdits(
     const bound = layout.positionBoundFields?.(row, channel) ?? [];
     const keys = ([...new Set([...Object.keys(old), ...Object.keys(cell)])] as Array<keyof TrackerCell>).filter((k) => !bound.includes(k) && JSON.stringify(old[k]) !== JSON.stringify(cell[k]));
     if (keys.length === 0) return;
-    const at = getCellFileOffset(layout, patternIndex, row, channel);
-    if (at < 0) return;
-    patterns.forEach((p, pattern) => {
-      if (pattern === patternIndex || getCellFileOffset(layout, pattern, row, channel) !== at) return;
-      const there = p.channels[channel]?.rows[row];
+    const keyOf = (pattern: number, ch: number): string | number => layout.sharedCellKey?.(pattern, row, ch) ?? getCellFileOffset(layout, pattern, row, ch);
+    const at = keyOf(patternIndex, channel);
+    if (at === -1) return;
+    // Any channel: one stored track can play on several voices (StoneTracker); equal keys are one stored cell wherever they are.
+    patterns.forEach((p, pattern) => p.channels.forEach((_, ch) => {
+      if ((pattern === patternIndex && ch === channel) || keyOf(pattern, ch) !== at) return;
+      const there = p.channels[ch]?.rows[row];
       if (!there) return;
       const values: Partial<TrackerCell> = {};
       for (const k of keys) {
-        const want = k === 'note' ? sharedNote(layout, cell.note, [patternIndex, row, channel], [pattern, row, channel]) : cell[k];
+        const want = k === 'note' ? sharedNote(layout, cell.note, [patternIndex, row, channel], [pattern, row, ch]) : cell[k];
         if (want === undefined) continue;
         if (JSON.stringify(there[k]) !== JSON.stringify(want)) (values as Record<string, unknown>)[k] = structuredClone(want);
       }
-      if (Object.keys(values).length > 0) out.push({ pattern, row, channel, values });
-    });
+      if (Object.keys(values).length > 0) out.push({ pattern, row, channel: ch, values });
+    }));
   }));
   return out;
 }

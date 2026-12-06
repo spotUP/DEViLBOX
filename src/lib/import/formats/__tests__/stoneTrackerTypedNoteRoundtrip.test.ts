@@ -3,6 +3,7 @@ import { parseStoneTrackerFile } from '../StoneTrackerParser';
 import { exportStoneTracker } from '@/lib/export/StoneTrackerExporter';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { sharedCellEdits } from '@/lib/song/sharedCellEdits';
 import { describeTypedNoteRoundtrip } from './typedNoteRoundtrip.testkit';
 
 // The tune plays from its sample bank beside it (<tune>.sps).
@@ -14,7 +15,6 @@ describeTypedNoteRoundtrip({
   parse: (b, n) => parseStoneTrackerFile(b, n, bank),
   save: exportStoneTracker,
   byteExact: true,
-  // A track pattern plays at several song positions; a note typed on an empty row (no word, getCellFileOffset -1) is not
-  // linked to the other positions in the store, so they change only after save (ledger EDIT28-STONETRACKER-SHARED-TRACKS).
-  knownLimit: 'typed note on an empty shared track row not linked to its other positions',
+  // A track pattern plays at every position naming it; the editor writes all of them (propagateSharedCells), so must the test.
+  linked: (song, p, before, after) => sharedCellEdits(song.uadePatternLayout!, p, before, after, song.patterns),
 });
