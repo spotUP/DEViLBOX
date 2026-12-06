@@ -83,5 +83,9 @@ describe('per-value limits', () => {
     expect(valueAllowed(mod, 'bpm', 9999).ok).toBe(false);
     expect(valueAllowed(null, 'bpm', 9999).ok).toBe(true);
     expect(clampToLimits(null, 'speed', 9999)).toBe(9999);
+    expect(clampToLimits(mod, 'volume', 80)).toBe(64);
+    expect(valueAllowed(mod, 'volume', 65)).toEqual({ ok: false, reason: 'MOD volume is 0 to 64' });
+    // a format with no volume scale on record stays unrestricted for volume
+    expect(clampToLimits({ ...mod, volumeRange: undefined }, 'volume', 200)).toBe(200);
   });
 });

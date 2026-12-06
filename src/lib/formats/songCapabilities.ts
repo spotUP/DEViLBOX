@@ -96,7 +96,13 @@ export function songCapabilities(
 }
 
 /** Value kinds an editor input can check against the song's format limits (plan §11.3). */
-export type LimitedValueKind = 'bpm' | 'speed' | 'sampleBitDepth';
+export type LimitedValueKind = 'bpm' | 'speed' | 'volume' | 'sampleBitDepth';
+
+const RANGE_LABEL = { bpm: 'BPM', speed: 'speed', volume: 'volume' } as const;
+
+function rangeFor(limits: FormatConstraints, kind: Exclude<LimitedValueKind, 'sampleBitDepth'>): [number, number] | undefined {
+  return kind === 'bpm' ? limits.bpmRange : kind === 'speed' ? limits.speedRange : limits.volumeRange;
+}
 
 /** Is `value` allowed by `limits`? null limits = unrestricted. Same check for editors, stores and exporters. */
 export function valueAllowed(
@@ -107,9 +113,11 @@ export function valueAllowed(
     return limits.sampleBitDepth.includes(value as 8 | 16) ? { ok: true }
       : { ok: false, reason: `${limits.name} samples are ${limits.sampleBitDepth.join(' or ')}-bit` };
   }
-  const [lo, hi] = kind === 'bpm' ? limits.bpmRange : limits.speedRange;
+  const range = rangeFor(limits, kind);
+  if (!range) return { ok: true };
+  const [lo, hi] = range;
   return value >= lo && value <= hi ? { ok: true }
-    : { ok: false, reason: `${limits.name} ${kind === 'bpm' ? 'BPM' : 'speed'} is ${lo} to ${hi}` };
+    : { ok: false, reason: `${limits.name} ${RANGE_LABEL[kind]} is ${lo} to ${hi}` };
 }
 
 /** Clamp an input value into the format's range (bit depth snaps to the deepest allowed depth not above it). */
@@ -119,6 +127,7 @@ export function clampToLimits(limits: FormatConstraints | null, kind: LimitedVal
     const depths = [...limits.sampleBitDepth].sort((a, b) => a - b);
     return [...depths].reverse().find((d) => d <= value) ?? depths[0];
   }
-  const [lo, hi] = kind === 'bpm' ? limits.bpmRange : limits.speedRange;
-  return Math.min(hi, Math.max(lo, value));
+  const range = rangeFor(limits, kind);
+  if (!range) return value;
+  return Math.min(range[1], Math.max(range[0], value));
 }

@@ -32,6 +32,8 @@ export interface FormatConstraints {
   supportsGroove: boolean;
   bpmRange: [number, number];
   speedRange: [number, number];
+  /** Instrument / cell volume range; absent = the format has no fixed scale on record. */
+  volumeRange?: [number, number];
   /** Chip type for format-specific effect mappings (e.g., 'c64', 'ay', 'opn') */
   chipType?: string;
 }
@@ -84,6 +86,7 @@ function makeFurnaceChipFormats(): Record<string, FormatConstraints> {
 
 export const FORMAT_LIMITS: Record<string, FormatConstraints> = {
   MOD: {
+    volumeRange: [0, 64],
     name: 'MOD',
     maxChannels: 8,
     maxPatterns: 64,
@@ -99,6 +102,7 @@ export const FORMAT_LIMITS: Record<string, FormatConstraints> = {
     speedRange: [1, 31],
   },
   XM: {
+    volumeRange: [0, 64],
     name: 'XM',
     maxChannels: 32,
     maxPatterns: 256,
@@ -114,6 +118,7 @@ export const FORMAT_LIMITS: Record<string, FormatConstraints> = {
     speedRange: [1, 31],
   },
   IT: {
+    volumeRange: [0, 64],
     name: 'IT',
     maxChannels: 64,
     maxPatterns: 200,
@@ -129,6 +134,7 @@ export const FORMAT_LIMITS: Record<string, FormatConstraints> = {
     speedRange: [1, 255],
   },
   S3M: {
+    volumeRange: [0, 64],
     name: 'S3M',
     maxChannels: 32,
     maxPatterns: 100,
