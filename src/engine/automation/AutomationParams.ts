@@ -21,13 +21,13 @@ function sidVoiceParams(chip: number, voice: number): AutomationParamDef[] {
   const prefix = `sid.${chip}.${voice}`;
   const group = `${chip > 0 ? `SID ${chip + 1} ` : ''}Voice ${voice + 1}`;
   return [
-    { id: `${prefix}.frequency`, label: 'Frequency', group, min: 0, max: 65535, unit: '16-bit', sourceType: 'table', color: 'var(--color-synth-synthesis)' },
-    { id: `${prefix}.pulseWidth`, label: 'Pulse Width', group, min: 0, max: 4095, unit: '12-bit', sourceType: 'table', color: 'var(--color-synth-synthesis)' },
-    { id: `${prefix}.waveNoise`, label: 'Noise', group, min: 0, max: 1, unit: 'bit', sourceType: 'register', color: 'var(--color-synth-synthesis)' },
-    { id: `${prefix}.wavePulse`, label: 'Pulse', group, min: 0, max: 1, unit: 'bit', sourceType: 'register', color: 'var(--color-synth-synthesis)' },
-    { id: `${prefix}.waveSaw`, label: 'Sawtooth', group, min: 0, max: 1, unit: 'bit', sourceType: 'register', color: 'var(--color-synth-synthesis)' },
-    { id: `${prefix}.waveTri`, label: 'Triangle', group, min: 0, max: 1, unit: 'bit', sourceType: 'register', color: 'var(--color-synth-synthesis)' },
-    { id: `${prefix}.test`, label: 'Test', group, min: 0, max: 1, unit: 'bit', sourceType: 'register', color: 'var(--color-synth-synthesis)' },
+    { id: `${prefix}.frequency`, label: 'Frequency', group, min: 0, max: 65535, unit: '16-bit', sourceType: 'table', color: 'var(--color-synth-modulation)' },
+    { id: `${prefix}.pulseWidth`, label: 'Pulse Width', group, min: 0, max: 4095, unit: '12-bit', sourceType: 'table', color: 'var(--color-synth-modulation)' },
+    { id: `${prefix}.waveNoise`, label: 'Noise', group, min: 0, max: 1, unit: 'bit', sourceType: 'register', color: 'var(--color-synth-modulation)' },
+    { id: `${prefix}.wavePulse`, label: 'Pulse', group, min: 0, max: 1, unit: 'bit', sourceType: 'register', color: 'var(--color-synth-modulation)' },
+    { id: `${prefix}.waveSaw`, label: 'Sawtooth', group, min: 0, max: 1, unit: 'bit', sourceType: 'register', color: 'var(--color-synth-modulation)' },
+    { id: `${prefix}.waveTri`, label: 'Triangle', group, min: 0, max: 1, unit: 'bit', sourceType: 'register', color: 'var(--color-synth-modulation)' },
+    { id: `${prefix}.test`, label: 'Test', group, min: 0, max: 1, unit: 'bit', sourceType: 'register', color: 'var(--color-synth-modulation)' },
     { id: `${prefix}.ringMod`, label: 'Ring Mod', group, min: 0, max: 1, unit: 'bit', sourceType: 'register', color: 'var(--color-synth-modulation)' },
     { id: `${prefix}.sync`, label: 'Sync', group, min: 0, max: 1, unit: 'bit', sourceType: 'register', color: 'var(--color-synth-modulation)' },
     { id: `${prefix}.gate`, label: 'Gate', group, min: 0, max: 1, unit: 'bit', sourceType: 'register', color: 'var(--color-synth-envelope)' },
@@ -59,7 +59,7 @@ function sidGlobalParams(chip: number): AutomationParamDef[] {
   const prefix = `sid.${chip}.global`;
   const group = `${chip > 0 ? `SID ${chip + 1} ` : ''}Global`;
   return [
-    { id: `${prefix}.volume`, label: 'Master Volume', group, min: 0, max: 15, unit: '4-bit', sourceType: 'register', color: 'var(--color-synth-output)' },
+    { id: `${prefix}.volume`, label: 'Master Volume', group, min: 0, max: 15, unit: '4-bit', sourceType: 'register', color: 'var(--color-synth-volume)' },
   ];
 }
 
@@ -83,11 +83,11 @@ export function getPaulaParams(): AutomationParamDef[] {
     const prefix = `paula.${ch}`;
     const group = `Channel ${ch + 1}`;
     params.push(
-      { id: `${prefix}.period`, label: 'Period', group, channel: ch, min: 0, max: 65535, unit: '16-bit', sourceType: 'effect', color: 'var(--color-synth-synthesis)' },
-      { id: `${prefix}.volume`, label: 'Volume', group, channel: ch, min: 0, max: 64, unit: '0-64', sourceType: 'effect', color: 'var(--color-synth-output)' },
-      { id: `${prefix}.sampleAddrHi`, label: 'Sample Addr Hi', group, channel: ch, min: 0, max: 65535, unit: '16-bit', sourceType: 'register', color: 'var(--color-synth-synthesis)' },
-      { id: `${prefix}.sampleAddrLo`, label: 'Sample Addr Lo', group, channel: ch, min: 0, max: 65535, unit: '16-bit', sourceType: 'register', color: 'var(--color-synth-synthesis)' },
-      { id: `${prefix}.sampleLen`, label: 'Sample Length', group, channel: ch, min: 0, max: 65535, unit: '16-bit', sourceType: 'register', color: 'var(--color-synth-synthesis)' },
+      { id: `${prefix}.period`, label: 'Period', group, channel: ch, min: 0, max: 65535, unit: '16-bit', sourceType: 'effect', color: 'var(--color-synth-modulation)' },
+      { id: `${prefix}.volume`, label: 'Volume', group, channel: ch, min: 0, max: 64, unit: '0-64', sourceType: 'effect', color: 'var(--color-synth-volume)' },
+      { id: `${prefix}.sampleAddrHi`, label: 'Sample Addr Hi', group, channel: ch, min: 0, max: 65535, unit: '16-bit', sourceType: 'register', color: 'var(--color-synth-modulation)' },
+      { id: `${prefix}.sampleAddrLo`, label: 'Sample Addr Lo', group, channel: ch, min: 0, max: 65535, unit: '16-bit', sourceType: 'register', color: 'var(--color-synth-modulation)' },
+      { id: `${prefix}.sampleLen`, label: 'Sample Length', group, channel: ch, min: 0, max: 65535, unit: '16-bit', sourceType: 'register', color: 'var(--color-synth-modulation)' },
       { id: `${prefix}.dma`, label: 'DMA', group, channel: ch, min: 0, max: 1, unit: 'bit', sourceType: 'register', color: 'var(--color-synth-envelope)' },
     );
   }
@@ -102,11 +102,11 @@ export function getFurnaceUniversalParams(channelCount: number): AutomationParam
     const prefix = `fur.${ch}`;
     const group = `Channel ${ch + 1}`;
     params.push(
-      { id: `${prefix}.volume`, label: 'Volume', group, channel: ch, min: 0, max: 127, unit: '7-bit', sourceType: 'macro', color: 'var(--color-synth-output)' },
-      { id: `${prefix}.pitch`, label: 'Pitch', group, channel: ch, min: -128, max: 127, unit: 'semitones', sourceType: 'macro', color: 'var(--color-synth-synthesis)' },
-      { id: `${prefix}.panL`, label: 'Pan L', group, channel: ch, min: 0, max: 127, unit: '7-bit', sourceType: 'effect', color: 'var(--color-synth-output)' },
-      { id: `${prefix}.panR`, label: 'Pan R', group, channel: ch, min: 0, max: 127, unit: '7-bit', sourceType: 'effect', color: 'var(--color-synth-output)' },
-      { id: `${prefix}.duty`, label: 'Duty', group, channel: ch, min: 0, max: 4095, unit: '12-bit', sourceType: 'macro', color: 'var(--color-synth-synthesis)' },
+      { id: `${prefix}.volume`, label: 'Volume', group, channel: ch, min: 0, max: 127, unit: '7-bit', sourceType: 'macro', color: 'var(--color-synth-volume)' },
+      { id: `${prefix}.pitch`, label: 'Pitch', group, channel: ch, min: -128, max: 127, unit: 'semitones', sourceType: 'macro', color: 'var(--color-synth-modulation)' },
+      { id: `${prefix}.panL`, label: 'Pan L', group, channel: ch, min: 0, max: 127, unit: '7-bit', sourceType: 'effect', color: 'var(--color-synth-volume)' },
+      { id: `${prefix}.panR`, label: 'Pan R', group, channel: ch, min: 0, max: 127, unit: '7-bit', sourceType: 'effect', color: 'var(--color-synth-volume)' },
+      { id: `${prefix}.duty`, label: 'Duty', group, channel: ch, min: 0, max: 4095, unit: '12-bit', sourceType: 'macro', color: 'var(--color-synth-modulation)' },
     );
   }
   return params;
@@ -119,25 +119,25 @@ export function getFurnaceFMOperatorParams(channelCount: number, opCount = 4): A
       const prefix = `fur.${ch}.op${op}`;
       const group = `Ch ${ch + 1} Op ${op + 1}`;
       params.push(
-        { id: `${prefix}.tl`, label: 'TL', group, channel: ch, min: 0, max: 127, unit: '7-bit', sourceType: 'macro', color: 'var(--color-synth-output)' },
+        { id: `${prefix}.tl`, label: 'TL', group, channel: ch, min: 0, max: 127, unit: '7-bit', sourceType: 'macro', color: 'var(--color-synth-volume)' },
         { id: `${prefix}.ar`, label: 'AR', group, channel: ch, min: 0, max: 31, unit: '5-bit', sourceType: 'macro', color: 'var(--color-synth-envelope)' },
         { id: `${prefix}.dr`, label: 'DR', group, channel: ch, min: 0, max: 31, unit: '5-bit', sourceType: 'macro', color: 'var(--color-synth-envelope)' },
         { id: `${prefix}.sl`, label: 'SL', group, channel: ch, min: 0, max: 15, unit: '4-bit', sourceType: 'macro', color: 'var(--color-synth-envelope)' },
         { id: `${prefix}.d2r`, label: 'D2R', group, channel: ch, min: 0, max: 31, unit: '5-bit', sourceType: 'macro', color: 'var(--color-synth-envelope)' },
         { id: `${prefix}.rr`, label: 'RR', group, channel: ch, min: 0, max: 15, unit: '4-bit', sourceType: 'macro', color: 'var(--color-synth-envelope)' },
-        { id: `${prefix}.dt`, label: 'DT', group, channel: ch, min: 0, max: 7, unit: '3-bit', sourceType: 'macro', color: 'var(--color-synth-synthesis)' },
-        { id: `${prefix}.mult`, label: 'MULT', group, channel: ch, min: 0, max: 15, unit: '4-bit', sourceType: 'macro', color: 'var(--color-synth-synthesis)' },
+        { id: `${prefix}.dt`, label: 'DT', group, channel: ch, min: 0, max: 7, unit: '3-bit', sourceType: 'macro', color: 'var(--color-synth-modulation)' },
+        { id: `${prefix}.mult`, label: 'MULT', group, channel: ch, min: 0, max: 15, unit: '4-bit', sourceType: 'macro', color: 'var(--color-synth-modulation)' },
         { id: `${prefix}.rs`, label: 'RS', group, channel: ch, min: 0, max: 3, unit: '2-bit', sourceType: 'macro', color: 'var(--color-synth-envelope)' },
         { id: `${prefix}.am`, label: 'AM', group, channel: ch, min: 0, max: 1, unit: 'bit', sourceType: 'macro', color: 'var(--color-synth-modulation)' },
         { id: `${prefix}.ssg`, label: 'SSG-EG', group, channel: ch, min: 0, max: 15, unit: '4-bit', sourceType: 'macro', color: 'var(--color-synth-envelope)' },
-        { id: `${prefix}.ws`, label: 'Waveform', group, channel: ch, min: 0, max: 7, unit: '3-bit', sourceType: 'macro', color: 'var(--color-synth-synthesis)' },
+        { id: `${prefix}.ws`, label: 'Waveform', group, channel: ch, min: 0, max: 7, unit: '3-bit', sourceType: 'macro', color: 'var(--color-synth-modulation)' },
       );
     }
     const chPrefix = `fur.${ch}`;
     const chGroup = `Ch ${ch + 1} FM`;
     params.push(
-      { id: `${chPrefix}.fb`, label: 'Feedback', group: chGroup, channel: ch, min: 0, max: 7, unit: '3-bit', sourceType: 'macro', color: 'var(--color-synth-synthesis)' },
-      { id: `${chPrefix}.alg`, label: 'Algorithm', group: chGroup, channel: ch, min: 0, max: 7, unit: '3-bit', sourceType: 'macro', color: 'var(--color-synth-synthesis)' },
+      { id: `${chPrefix}.fb`, label: 'Feedback', group: chGroup, channel: ch, min: 0, max: 7, unit: '3-bit', sourceType: 'macro', color: 'var(--color-synth-modulation)' },
+      { id: `${chPrefix}.alg`, label: 'Algorithm', group: chGroup, channel: ch, min: 0, max: 7, unit: '3-bit', sourceType: 'macro', color: 'var(--color-synth-modulation)' },
       { id: `${chPrefix}.fms`, label: 'FMS', group: chGroup, channel: ch, min: 0, max: 7, unit: '3-bit', sourceType: 'macro', color: 'var(--color-synth-modulation)' },
       { id: `${chPrefix}.ams`, label: 'AMS', group: chGroup, channel: ch, min: 0, max: 3, unit: '2-bit', sourceType: 'macro', color: 'var(--color-synth-modulation)' },
     );
@@ -154,9 +154,9 @@ export function getFurnaceSIDParams(channelCount: number): AutomationParamDef[] 
       { id: `${prefix}.c64Cutoff`, label: 'Filter Cutoff', group, channel: ch, min: 0, max: 2047, unit: '11-bit', sourceType: 'effect', color: 'var(--color-synth-filter)' },
       { id: `${prefix}.c64Reso`, label: 'Resonance', group, channel: ch, min: 0, max: 15, unit: '4-bit', sourceType: 'effect', color: 'var(--color-synth-filter)' },
       { id: `${prefix}.c64FilterMode`, label: 'Filter Mode', group, channel: ch, min: 0, max: 7, unit: '3-bit', sourceType: 'effect', color: 'var(--color-synth-filter)' },
-      { id: `${prefix}.c64FineDuty`, label: 'Fine Duty', group, channel: ch, min: 0, max: 4095, unit: '12-bit', sourceType: 'effect', color: 'var(--color-synth-synthesis)' },
+      { id: `${prefix}.c64FineDuty`, label: 'Fine Duty', group, channel: ch, min: 0, max: 4095, unit: '12-bit', sourceType: 'effect', color: 'var(--color-synth-modulation)' },
       { id: `${prefix}.c64FineCutoff`, label: 'Fine Cutoff', group, channel: ch, min: 0, max: 2047, unit: '11-bit', sourceType: 'effect', color: 'var(--color-synth-filter)' },
-      { id: `${prefix}.c64PwSlide`, label: 'PW Slide', group, channel: ch, min: -128, max: 127, unit: 'signed', sourceType: 'effect', color: 'var(--color-synth-synthesis)' },
+      { id: `${prefix}.c64PwSlide`, label: 'PW Slide', group, channel: ch, min: -128, max: 127, unit: 'signed', sourceType: 'effect', color: 'var(--color-synth-modulation)' },
       { id: `${prefix}.c64CutoffSlide`, label: 'Cutoff Slide', group, channel: ch, min: -128, max: 127, unit: 'signed', sourceType: 'effect', color: 'var(--color-synth-filter)' },
     );
   }
@@ -172,8 +172,8 @@ export function getFurnaceAYParams(channelCount: number): AutomationParamDef[] {
       { id: `${prefix}.ayEnvShape`, label: 'Env Shape', group, channel: ch, min: 0, max: 15, unit: '4-bit', sourceType: 'effect', color: 'var(--color-synth-envelope)' },
       { id: `${prefix}.ayEnvLo`, label: 'Env Freq Lo', group, channel: ch, min: 0, max: 255, unit: '8-bit', sourceType: 'effect', color: 'var(--color-synth-envelope)' },
       { id: `${prefix}.ayEnvHi`, label: 'Env Freq Hi', group, channel: ch, min: 0, max: 255, unit: '8-bit', sourceType: 'effect', color: 'var(--color-synth-envelope)' },
-      { id: `${prefix}.ayNoiseMaskAnd`, label: 'Noise AND', group, channel: ch, min: 0, max: 31, unit: '5-bit', sourceType: 'effect', color: 'var(--color-synth-synthesis)' },
-      { id: `${prefix}.ayNoiseMaskOr`, label: 'Noise OR', group, channel: ch, min: 0, max: 31, unit: '5-bit', sourceType: 'effect', color: 'var(--color-synth-synthesis)' },
+      { id: `${prefix}.ayNoiseMaskAnd`, label: 'Noise AND', group, channel: ch, min: 0, max: 31, unit: '5-bit', sourceType: 'effect', color: 'var(--color-synth-modulation)' },
+      { id: `${prefix}.ayNoiseMaskOr`, label: 'Noise OR', group, channel: ch, min: 0, max: 31, unit: '5-bit', sourceType: 'effect', color: 'var(--color-synth-modulation)' },
     );
   }
   return params;
@@ -199,7 +199,7 @@ export function getFurnaceNESParams(channelCount: number): AutomationParamDef[] 
     const group = `Ch ${ch + 1} NES`;
     params.push(
       { id: `${prefix}.nesSweep`, label: 'Sweep', group, channel: ch, min: 0, max: 255, unit: '8-bit', sourceType: 'effect', color: 'var(--color-synth-modulation)' },
-      { id: `${prefix}.nesDmc`, label: 'DMC', group, channel: ch, min: 0, max: 127, unit: '7-bit', sourceType: 'effect', color: 'var(--color-synth-synthesis)' },
+      { id: `${prefix}.nesDmc`, label: 'DMC', group, channel: ch, min: 0, max: 127, unit: '7-bit', sourceType: 'effect', color: 'var(--color-synth-modulation)' },
       { id: `${prefix}.nesEnvMode`, label: 'Env Mode', group, channel: ch, min: 0, max: 3, unit: '2-bit', sourceType: 'effect', color: 'var(--color-synth-envelope)' },
       { id: `${prefix}.nesLength`, label: 'Length', group, channel: ch, min: 0, max: 255, unit: '8-bit', sourceType: 'effect', color: 'var(--color-synth-envelope)' },
     );
@@ -215,7 +215,7 @@ export function getFurnaceSNESParams(channelCount: number): AutomationParamDef[]
     params.push(
       { id: `${prefix}.snesEcho`, label: 'Echo', group, channel: ch, min: 0, max: 1, unit: 'bit', sourceType: 'effect', color: 'var(--color-synth-effects)' },
       { id: `${prefix}.snesPitchMod`, label: 'Pitch Mod', group, channel: ch, min: 0, max: 1, unit: 'bit', sourceType: 'effect', color: 'var(--color-synth-modulation)' },
-      { id: `${prefix}.snesInvert`, label: 'Invert', group, channel: ch, min: 0, max: 1, unit: 'bit', sourceType: 'effect', color: 'var(--color-synth-synthesis)' },
+      { id: `${prefix}.snesInvert`, label: 'Invert', group, channel: ch, min: 0, max: 1, unit: 'bit', sourceType: 'effect', color: 'var(--color-synth-modulation)' },
       { id: `${prefix}.snesGainMode`, label: 'Gain Mode', group, channel: ch, min: 0, max: 7, unit: '3-bit', sourceType: 'effect', color: 'var(--color-synth-envelope)' },
       { id: `${prefix}.snesGain`, label: 'Gain', group, channel: ch, min: 0, max: 127, unit: '7-bit', sourceType: 'effect', color: 'var(--color-synth-envelope)' },
       { id: `${prefix}.snesEchoDelay`, label: 'Echo Delay', group, channel: ch, min: 0, max: 15, unit: '4-bit', sourceType: 'effect', color: 'var(--color-synth-effects)' },
@@ -235,15 +235,15 @@ export function getSC68Params(): AutomationParamDef[] {
     const prefix = `ym.${ch}`;
     const group = `Channel ${ch + 1}`;
     params.push(
-      { id: `${prefix}.tonePeriod`, label: 'Tone Period', group, channel: ch, min: 0, max: 4095, unit: '12-bit', sourceType: 'register', color: 'var(--color-synth-synthesis)' },
-      { id: `${prefix}.volume`, label: 'Volume', group, channel: ch, min: 0, max: 15, unit: '4-bit', sourceType: 'register', color: 'var(--color-synth-output)' },
-      { id: `${prefix}.toneEnable`, label: 'Tone Enable', group, channel: ch, min: 0, max: 1, unit: 'bit', sourceType: 'register', color: 'var(--color-synth-synthesis)' },
-      { id: `${prefix}.noiseEnable`, label: 'Noise Enable', group, channel: ch, min: 0, max: 1, unit: 'bit', sourceType: 'register', color: 'var(--color-synth-synthesis)' },
+      { id: `${prefix}.tonePeriod`, label: 'Tone Period', group, channel: ch, min: 0, max: 4095, unit: '12-bit', sourceType: 'register', color: 'var(--color-synth-modulation)' },
+      { id: `${prefix}.volume`, label: 'Volume', group, channel: ch, min: 0, max: 15, unit: '4-bit', sourceType: 'register', color: 'var(--color-synth-volume)' },
+      { id: `${prefix}.toneEnable`, label: 'Tone Enable', group, channel: ch, min: 0, max: 1, unit: 'bit', sourceType: 'register', color: 'var(--color-synth-modulation)' },
+      { id: `${prefix}.noiseEnable`, label: 'Noise Enable', group, channel: ch, min: 0, max: 1, unit: 'bit', sourceType: 'register', color: 'var(--color-synth-modulation)' },
       { id: `${prefix}.envEnable`, label: 'Env Enable', group, channel: ch, min: 0, max: 1, unit: 'bit', sourceType: 'register', color: 'var(--color-synth-envelope)' },
     );
   }
   params.push(
-    { id: 'ym.noisePeriod', label: 'Noise Period', group: 'Global', min: 0, max: 31, unit: '5-bit', sourceType: 'register', color: 'var(--color-synth-synthesis)' },
+    { id: 'ym.noisePeriod', label: 'Noise Period', group: 'Global', min: 0, max: 31, unit: '5-bit', sourceType: 'register', color: 'var(--color-synth-modulation)' },
     { id: 'ym.envPeriod', label: 'Env Period', group: 'Global', min: 0, max: 65535, unit: '16-bit', sourceType: 'register', color: 'var(--color-synth-envelope)' },
     { id: 'ym.envShape', label: 'Env Shape', group: 'Global', min: 0, max: 15, unit: '4-bit', sourceType: 'register', color: 'var(--color-synth-envelope)' },
   );
