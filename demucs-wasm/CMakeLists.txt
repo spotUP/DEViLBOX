@@ -18,7 +18,7 @@ if(NOT EMSCRIPTEN)
     message(FATAL_ERROR "Only Emscripten build target is supported")
 endif()
 
-set(COMMON_LINK_FLAGS "-flto -s ALLOW_MEMORY_GROWTH=1 -s MAXIMUM_MEMORY=4GB -s STACK_SIZE=5MB -s MODULARIZE=1 -s ENVIRONMENT='web,worker'")
+set(COMMON_LINK_FLAGS "-flto -s ALLOW_MEMORY_GROWTH=1 -s MAXIMUM_MEMORY=4GB -s STACK_SIZE=5MB -s MODULARIZE=1 -sINCOMING_MODULE_JS_API=[wasmBinary,locateFile,print,printErr,instantiateWasm,onRuntimeInitialized,preRun,postRun,onAbort,noInitialRun,arguments] -s ENVIRONMENT='web,worker'")
 
 # Collect demucs.cpp inference library sources + WASM bridge
 file(GLOB DEMUCS_LIB_SOURCES "${DEMUCS_ROOT}/src/*.cpp")

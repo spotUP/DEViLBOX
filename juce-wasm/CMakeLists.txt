@@ -14,7 +14,7 @@ if(EMSCRIPTEN)
     set(COMMON_LINK_FLAGS
         "-s WASM=1"
         "-s EXPORT_ES6=1"
-        "-s MODULARIZE=1"
+        "-s MODULARIZE=1" "-sINCOMING_MODULE_JS_API=[wasmBinary,locateFile,print,printErr,instantiateWasm,onRuntimeInitialized,preRun,postRun,onAbort,noInitialRun,arguments]"
         "-s ALLOW_MEMORY_GROWTH=1"
         "-s ENVIRONMENT='web,worker'"
         "-s EXPORTED_RUNTIME_METHODS=['ccall','cwrap','setValue','getValue']"

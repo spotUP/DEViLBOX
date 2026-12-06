@@ -319,7 +319,7 @@ target_link_options(SurgeUI PRIVATE
     -sSTACK_SIZE=1048576
     -sEXPORTED_FUNCTIONS=[${EXPORTED_FUNCTIONS_STR}]
     -sEXPORTED_RUNTIME_METHODS=[${EXPORTED_RUNTIME_STR}]
-    -sMODULARIZE=1
+    -sMODULARIZE=1 -sINCOMING_MODULE_JS_API=[wasmBinary,locateFile,print,printErr,instantiateWasm,onRuntimeInitialized,preRun,postRun,onAbort,noInitialRun,arguments]
     -sEXPORT_NAME=createSurgeUI
     -sENVIRONMENT=web
     -sNO_EXIT_RUNTIME=1

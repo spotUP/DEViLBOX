@@ -31,7 +31,7 @@ if(EMSCRIPTEN)
     set(EXPORTED_FUNCS "_aeolus_create,_aeolus_destroy,_aeolus_note_on,_aeolus_note_off,_aeolus_all_notes_off,_aeolus_set_param,_aeolus_get_param,_aeolus_process,_aeolus_get_num_params,_aeolus_get_param_name,_aeolus_get_stop_name,_aeolus_get_num_stops,_aeolus_get_stop_division,_aeolus_get_division_name,_aeolus_get_num_divisions,_aeolus_get_block_size,_aeolus_get_temperament_name,_aeolus_get_num_temperaments,_malloc,_free")
     target_link_options(Aeolus PRIVATE
         -sWASM=1
-        -sMODULARIZE=1
+        -sMODULARIZE=1 -sINCOMING_MODULE_JS_API=[wasmBinary,locateFile,print,printErr,instantiateWasm,onRuntimeInitialized,preRun,postRun,onAbort,noInitialRun,arguments]
         -sEXPORT_ES6=0
         -sEXPORT_NAME=createAeolus
         -sALLOW_MEMORY_GROWTH=1

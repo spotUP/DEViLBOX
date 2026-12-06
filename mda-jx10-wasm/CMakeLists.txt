@@ -42,7 +42,7 @@ string(JOIN "," EXPORTED_FUNCS_STR ${EXPORTED_FUNCTIONS})
 
 target_link_options(MdaJX10 PRIVATE
   -O2
-  "SHELL:-s MODULARIZE=1"
+  "SHELL:-s MODULARIZE=1" "SHELL:-s INCOMING_MODULE_JS_API=[wasmBinary,locateFile,print,printErr,instantiateWasm,onRuntimeInitialized,preRun,postRun,onAbort,noInitialRun,arguments]"
   "SHELL:-s EXPORT_NAME=createMdaJX10"
   "SHELL:-s EXPORTED_FUNCTIONS=[${EXPORTED_FUNCS_STR}]"
   "SHELL:-s EXPORTED_RUNTIME_METHODS=[ccall,cwrap,HEAPF32,wasmMemory]"

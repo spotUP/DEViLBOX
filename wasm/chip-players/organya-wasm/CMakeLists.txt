@@ -14,7 +14,7 @@ if(EMSCRIPTEN)
   )
   target_link_options(Organya PRIVATE
     "SHELL:-s WASM=1"
-    "SHELL:-s MODULARIZE=1"
+    "SHELL:-s MODULARIZE=1" "SHELL:-s INCOMING_MODULE_JS_API=[wasmBinary,locateFile,print,printErr,instantiateWasm,onRuntimeInitialized,preRun,postRun,onAbort,noInitialRun,arguments]"
     "SHELL:-s EXPORT_NAME='createOrganya'"
     "SHELL:-s EXPORTED_FUNCTIONS=['_organya_init','_organya_stop','_organya_render','_organya_set_sample_rate','_organya_get_tempo','_organya_get_num_channels','_organya_load_soundbank','_organya_set_channel_gain','_malloc','_free']"
     "SHELL:-s EXPORTED_RUNTIME_METHODS=['ccall','cwrap','HEAPU8','HEAPF32']"

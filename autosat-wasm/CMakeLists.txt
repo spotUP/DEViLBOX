@@ -4,7 +4,7 @@ set(CMAKE_CXX_STANDARD 17)
 add_executable(AutoSat AutoSatWASM.cpp)
 set_target_properties(AutoSat PROPERTIES OUTPUT_NAME "AutoSat" SUFFIX ".js" RUNTIME_OUTPUT_DIRECTORY "${CMAKE_SOURCE_DIR}/../public/autosat")
 target_link_options(AutoSat PRIVATE
-  "SHELL:-s WASM=1" "SHELL:-s MODULARIZE=1" "SHELL:-s EXPORT_NAME='createAutoSat'"
+  "SHELL:-s WASM=1" "SHELL:-s MODULARIZE=1" "SHELL:-s INCOMING_MODULE_JS_API=[wasmBinary,locateFile,print,printErr,instantiateWasm,onRuntimeInitialized,preRun,postRun,onAbort,noInitialRun,arguments]" "SHELL:-s EXPORT_NAME='createAutoSat'"
   "SHELL:-s ALLOW_MEMORY_GROWTH=1" "SHELL:-s ENVIRONMENT='web,worker'"
   "SHELL:-s EXPORTED_RUNTIME_METHODS=['ccall','cwrap']"
   "SHELL:-s EXPORTED_FUNCTIONS=['_malloc','_free','_autosat_create','_autosat_destroy','_autosat_process','_autosat_set_amount','_autosat_set_mix']"

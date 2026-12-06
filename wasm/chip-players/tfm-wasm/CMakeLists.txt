@@ -30,7 +30,7 @@ target_compile_options(TFM PRIVATE -O2 -fexceptions -Wall -Wno-unused-variable -
 set(EXPORTED_FUNCS "_malloc,_free,_tfm_wasm_init,_tfm_wasm_load,_tfm_wasm_render,_tfm_wasm_render_channels,_tfm_wasm_stop,_tfm_wasm_set_mute_mask,_tfm_wasm_get_position,_tfm_wasm_get_line")
 
 target_link_options(TFM PRIVATE
-    "SHELL:-s MODULARIZE=1"
+    "SHELL:-s MODULARIZE=1" "SHELL:-s INCOMING_MODULE_JS_API=[wasmBinary,locateFile,print,printErr,instantiateWasm,onRuntimeInitialized,preRun,postRun,onAbort,noInitialRun,arguments]"
     "SHELL:-s EXPORT_NAME=createTFM"
     "SHELL:-s EXPORTED_FUNCTIONS=[${EXPORTED_FUNCS}]"
     "SHELL:-s EXPORTED_RUNTIME_METHODS=[HEAPU8,HEAPF32]"

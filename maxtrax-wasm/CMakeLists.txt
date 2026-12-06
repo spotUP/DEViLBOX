@@ -23,7 +23,7 @@ if(EMSCRIPTEN)
     )
     target_link_options(Maxtrax PRIVATE
         "SHELL:-s WASM=1"
-        "SHELL:-s MODULARIZE=1"
+        "SHELL:-s MODULARIZE=1" "SHELL:-s INCOMING_MODULE_JS_API=[wasmBinary,locateFile,print,printErr,instantiateWasm,onRuntimeInitialized,preRun,postRun,onAbort,noInitialRun,arguments]"
         "SHELL:-s EXPORT_NAME='createMaxtrax'"
         "SHELL:-s EXPORTED_FUNCTIONS=['_maxtrax_load','_maxtrax_render','_maxtrax_stop','_maxtrax_get_sample_rate','_maxtrax_get_cmd_count','_maxtrax_get_seed_pool_depth','_maxtrax_get_tick_unit','_maxtrax_set_patch_scalar','_maxtrax_get_patch_scalar','_maxtrax_reload_patch','_maxtrax_get_patch_env','_maxtrax_get_event_count','_maxtrax_set_event','_maxtrax_recook','_malloc','_free']"
         "SHELL:-s EXPORTED_RUNTIME_METHODS=['ccall','cwrap','HEAPU8','HEAPF32']"

@@ -8,7 +8,7 @@ OUT_DIR="$SCRIPT_DIR/../../../public/xgmtool"
 mkdir -p "$OUT_DIR"
 emcc -O2 -w -I"$SRC/inc" "$SRC"/src/*.c \
     -sEXPORTED_RUNTIME_METHODS="['callMain','FS']" \
-    -sMODULARIZE=1 -sEXPORT_NAME=createXgmtool -sEXPORT_ES6=1 \
+    -sMODULARIZE=1 -sINCOMING_MODULE_JS_API="['wasmBinary','locateFile','print','printErr','instantiateWasm','onRuntimeInitialized','preRun','postRun','onAbort','noInitialRun','arguments']" -sEXPORT_NAME=createXgmtool -sEXPORT_ES6=1 \
     -sENVIRONMENT=web,worker,node -sALLOW_MEMORY_GROWTH=1 \
     -sINVOKE_RUN=0 -sEXIT_RUNTIME=0 -o "$OUT_DIR/xgmtool.js"
 ls -lh "$OUT_DIR/xgmtool.js" "$OUT_DIR/xgmtool.wasm"

@@ -21,7 +21,7 @@ target_link_options(SidMon PRIVATE
   -sWASM=1
   -sEXPORTED_FUNCTIONS=['_smn_init','_smn_dispose','_smn_create_player','_smn_destroy_player','_smn_load_instrument','_smn_note_on','_smn_note_off','_smn_render','_smn_set_param','_smn_get_param','_malloc','_free']
   -sEXPORTED_RUNTIME_METHODS=['cwrap','getValue','HEAPF32','HEAPU8']
-  -sMODULARIZE=1
+  -sMODULARIZE=1 -sINCOMING_MODULE_JS_API=[wasmBinary,locateFile,print,printErr,instantiateWasm,onRuntimeInitialized,preRun,postRun,onAbort,noInitialRun,arguments]
   -sEXPORT_NAME='createSidMon'
   -sALLOW_MEMORY_GROWTH=1
   -sINITIAL_MEMORY=4194304

@@ -6,7 +6,7 @@ set_target_properties(ZamDelay PROPERTIES OUTPUT_NAME "ZamDelay" SUFFIX ".js"
   RUNTIME_OUTPUT_DIRECTORY "${CMAKE_SOURCE_DIR}/../public/zam-delay")
 target_link_options(ZamDelay PRIVATE
   "SHELL:-s WASM=1"
-  "SHELL:-s MODULARIZE=1"
+  "SHELL:-s MODULARIZE=1" "SHELL:-s INCOMING_MODULE_JS_API=[wasmBinary,locateFile,print,printErr,instantiateWasm,onRuntimeInitialized,preRun,postRun,onAbort,noInitialRun,arguments]"
   "SHELL:-s EXPORT_NAME='createZamDelay'"
   "SHELL:-s ALLOW_MEMORY_GROWTH=1"
   "SHELL:-s ENVIRONMENT='web,worker'"

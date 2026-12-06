@@ -42,7 +42,7 @@ target_compile_options(StoneTracker PRIVATE -O2 -Wall -Wno-unused-variable -Wno-
 set(EXPORTED_FUNCS "_malloc,_free,_st_wasm_init,_st_wasm_load,_st_wasm_render,_st_wasm_render_channels,_st_wasm_stop,_st_wasm_set_mute_mask,_st_wasm_get_position,_st_wasm_get_line,_st_wasm_crashed")
 
 target_link_options(StoneTracker PRIVATE
-    "SHELL:-s MODULARIZE=1"
+    "SHELL:-s MODULARIZE=1" "SHELL:-s INCOMING_MODULE_JS_API=[wasmBinary,locateFile,print,printErr,instantiateWasm,onRuntimeInitialized,preRun,postRun,onAbort,noInitialRun,arguments]"
     "SHELL:-s EXPORT_NAME=createStoneTracker"
     "SHELL:-s EXPORTED_FUNCTIONS=[${EXPORTED_FUNCS}]"
     "SHELL:-s EXPORTED_RUNTIME_METHODS=[HEAPU8,HEAPF32]"

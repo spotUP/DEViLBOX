@@ -40,7 +40,7 @@ if(EMSCRIPTEN)
         -sEXPORTED_RUNTIME_METHODS=['ccall','cwrap','getValue','setValue','UTF8ToString','HEAPU8','HEAPF32','HEAP16']
         -sALLOW_MEMORY_GROWTH=1
         -sINITIAL_MEMORY=67108864
-        -sMODULARIZE=1
+        -sMODULARIZE=1 -sINCOMING_MODULE_JS_API=[wasmBinary,locateFile,print,printErr,instantiateWasm,onRuntimeInitialized,preRun,postRun,onAbort,noInitialRun,arguments]
         -sEXPORT_NAME="createCinter4"
         -O2
     )

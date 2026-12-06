@@ -20,7 +20,7 @@ set_target_properties(HippelST PROPERTIES
 target_compile_options(HippelST PRIVATE -O2 -Wno-unused-label -Wno-unused-function -Wno-unused-variable)
 set(EXPORTS "_malloc,_free,_hst_load,_hst_start,_hst_tick,_hst_regs,_hst_run,_hst_song_ends,_hst_first_end,_hst_state,_hst_pos_step,_hst_pos_row,_hst_key_prepare,_hst_key_on,_hst_ym_init,_hst_ym_reset,_hst_set_mute,_hst_set_gate,_hst_render,_hst_ticks")
 target_link_options(HippelST PRIVATE
-  "SHELL:-s MODULARIZE=1" "SHELL:-s EXPORT_NAME=createHippelST"
+  "SHELL:-s MODULARIZE=1" "SHELL:-s INCOMING_MODULE_JS_API=[wasmBinary,locateFile,print,printErr,instantiateWasm,onRuntimeInitialized,preRun,postRun,onAbort,noInitialRun,arguments]" "SHELL:-s EXPORT_NAME=createHippelST"
   "SHELL:-s EXPORTED_FUNCTIONS=[${EXPORTS}]"
   "SHELL:-s EXPORTED_RUNTIME_METHODS=[cwrap,ccall,HEAPU8,HEAPF32]"
   "SHELL:-s ALLOW_MEMORY_GROWTH=1" "SHELL:-s MAXIMUM_MEMORY=8388608" "SHELL:-s INITIAL_MEMORY=4194304"

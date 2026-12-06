@@ -55,7 +55,7 @@ set_target_properties(Gme PROPERTIES
 set(EXPORTED_FUNCS "_malloc,_free,_gme_wasm_load,_gme_wasm_render,_gme_wasm_render_channels,_gme_wasm_set_mute_mask,_gme_wasm_free,_gme_wasm_track_count,_gme_wasm_voice_count,_gme_wasm_voice_name,_gme_wasm_scope_count,_gme_wasm_info,_gme_wasm_loaded_track,_gme_wasm_start_track,_gme_wasm_trace_words,_gme_wasm_trace_open,_gme_wasm_trace_run,_gme_wasm_trace_frame,_gme_wasm_trace_read,_gme_wasm_trace_play_hz,_gme_wasm_trace_close")
 
 target_link_options(Gme PRIVATE
-    "SHELL:-s MODULARIZE=1"
+    "SHELL:-s MODULARIZE=1" "SHELL:-s INCOMING_MODULE_JS_API=[wasmBinary,locateFile,print,printErr,instantiateWasm,onRuntimeInitialized,preRun,postRun,onAbort,noInitialRun,arguments]"
     "SHELL:-s EXPORT_NAME=createGme"
     "SHELL:-s EXPORTED_FUNCTIONS=[${EXPORTED_FUNCS}]"
     "SHELL:-s EXPORTED_RUNTIME_METHODS=[cwrap,ccall,UTF8ToString,HEAPU8,HEAPF32]"

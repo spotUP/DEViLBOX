@@ -89,7 +89,7 @@ if(EMSCRIPTEN)
     target_link_options(pt2_replayer PRIVATE
         "-sEXPORTED_FUNCTIONS=[${EXPORTED_FUNCS_STR}]"
         "-sEXPORTED_RUNTIME_METHODS=['ccall','cwrap','getValue','setValue']"
-        "-sMODULARIZE=1"
+        "-sMODULARIZE=1" "-sINCOMING_MODULE_JS_API=[wasmBinary,locateFile,print,printErr,instantiateWasm,onRuntimeInitialized,preRun,postRun,onAbort,noInitialRun,arguments]"
         "-sEXPORT_NAME='createPT2Replayer'"
         "-sALLOW_MEMORY_GROWTH=1"
         "-sINITIAL_MEMORY=16777216"

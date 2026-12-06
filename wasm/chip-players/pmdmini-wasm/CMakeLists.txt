@@ -66,7 +66,7 @@ set_target_properties(Pmdmini PROPERTIES
 
 # Emscripten link flags
 target_link_options(Pmdmini PRIVATE
-    "SHELL:-s MODULARIZE=1"
+    "SHELL:-s MODULARIZE=1" "SHELL:-s INCOMING_MODULE_JS_API=[wasmBinary,locateFile,print,printErr,instantiateWasm,onRuntimeInitialized,preRun,postRun,onAbort,noInitialRun,arguments]"
     "SHELL:-s EXPORT_NAME='createPmdmini'"
     "SHELL:-s EXPORTED_FUNCTIONS=['_malloc','_free','_pmdmini_wasm_init','_pmdmini_wasm_load','_pmdmini_wasm_render','_pmdmini_wasm_get_length','_pmdmini_wasm_get_position','_pmdmini_wasm_get_loop_count','_pmdmini_wasm_get_tracks','_pmdmini_wasm_get_notes','_pmdmini_wasm_stop','_pmdmini_wasm_is_playing']"
     "SHELL:-s EXPORTED_RUNTIME_METHODS=['ccall','cwrap','HEAPU8','HEAPF32']"

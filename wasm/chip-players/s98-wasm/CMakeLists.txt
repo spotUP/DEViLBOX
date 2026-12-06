@@ -35,7 +35,7 @@ target_compile_options(S98 PRIVATE -O2 -Wall -Wno-unused-variable -Wno-sign-comp
 set(EXPORTED_FUNCS "_malloc,_free,_s98_wasm_load,_s98_wasm_render,_s98_wasm_render_channels,_s98_wasm_set_mute_mask,_s98_wasm_free,_s98_wasm_device_count,_s98_wasm_device_type,_s98_wasm_device_plays")
 
 target_link_options(S98 PRIVATE
-    "SHELL:-s MODULARIZE=1"
+    "SHELL:-s MODULARIZE=1" "SHELL:-s INCOMING_MODULE_JS_API=[wasmBinary,locateFile,print,printErr,instantiateWasm,onRuntimeInitialized,preRun,postRun,onAbort,noInitialRun,arguments]"
     "SHELL:-s EXPORT_NAME=createS98"
     "SHELL:-s EXPORTED_FUNCTIONS=[${EXPORTED_FUNCS}]"
     "SHELL:-s EXPORTED_RUNTIME_METHODS=[HEAPU8,HEAPF32]"

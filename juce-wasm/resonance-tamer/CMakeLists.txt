@@ -39,7 +39,7 @@ target_compile_definitions(ResonanceTamerWASM PRIVATE
 target_link_options(ResonanceTamerWASM PRIVATE
     "SHELL:-s WASM=1"
     "SHELL:-s EXPORT_ES6=0"
-    "SHELL:-s MODULARIZE=1"
+    "SHELL:-s MODULARIZE=1" "SHELL:-s INCOMING_MODULE_JS_API=[wasmBinary,locateFile,print,printErr,instantiateWasm,onRuntimeInitialized,preRun,postRun,onAbort,noInitialRun,arguments]"
     "SHELL:-s EXPORT_NAME='createResonanceTamerModule'"
     "SHELL:-s ALLOW_MEMORY_GROWTH=0"
     "SHELL:-s INITIAL_MEMORY=8388608"

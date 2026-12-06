@@ -33,7 +33,7 @@ if(EMSCRIPTEN)
   )
   target_link_options(Eupmini PRIVATE
     "SHELL:-s WASM=1"
-    "SHELL:-s MODULARIZE=1"
+    "SHELL:-s MODULARIZE=1" "SHELL:-s INCOMING_MODULE_JS_API=[wasmBinary,locateFile,print,printErr,instantiateWasm,onRuntimeInitialized,preRun,postRun,onAbort,noInitialRun,arguments]"
     "SHELL:-s EXPORT_NAME='createEupmini'"
     "SHELL:-s EXPORTED_FUNCTIONS=['_eupmini_init','_eupmini_stop','_eupmini_render','_eupmini_get_sample_rate','_eupmini_set_channel_mute','_eupmini_get_num_fm_instruments','_eupmini_get_fm_slot_param','_eupmini_set_fm_slot_param','_eupmini_get_fm_ch_param','_eupmini_set_fm_ch_param','_eupmini_get_fm_instrument','_malloc','_free']"
     "SHELL:-s EXPORTED_RUNTIME_METHODS=['ccall','cwrap','HEAPU8','HEAPF32']"
@@ -52,7 +52,7 @@ if(EMSCRIPTEN)
   set_target_properties(EupminiEdit PROPERTIES OUTPUT_NAME "EupminiEdit" SUFFIX ".js")
   target_link_options(EupminiEdit PRIVATE
     "SHELL:-s WASM=1"
-    "SHELL:-s MODULARIZE=1"
+    "SHELL:-s MODULARIZE=1" "SHELL:-s INCOMING_MODULE_JS_API=[wasmBinary,locateFile,print,printErr,instantiateWasm,onRuntimeInitialized,preRun,postRun,onAbort,noInitialRun,arguments]"
     "SHELL:-s EXPORT_ES6=1"
     "SHELL:-s EXPORT_NAME='createEupminiEdit'"
     "SHELL:-s EXPORTED_FUNCTIONS=['_malloc','_free','_eup_grid_open','_eup_grid_close','_eup_grid_bars','_eup_grid_rows','_eup_grid_channels','_eup_grid_channel_track','_eup_grid_channel_slot','_eup_grid_cell_ints','_eup_grid_cells','_eup_grid_tempo','_eup_edit_note','_eup_edit_insert','_eup_grid_redecode','_eup_edit_size','_eup_edit_ptr','_eup_oracle_run','_eup_oracle_log']"

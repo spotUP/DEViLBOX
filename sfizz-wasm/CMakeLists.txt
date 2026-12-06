@@ -81,7 +81,7 @@ target_link_libraries(SfizzWASM
 set_target_properties(SfizzWASM PROPERTIES OUTPUT_NAME "Sfizz" SUFFIX ".js")
 
 target_link_options(SfizzWASM PRIVATE
-    "SHELL:-s MODULARIZE=1"
+    "SHELL:-s MODULARIZE=1" "SHELL:-s INCOMING_MODULE_JS_API=[wasmBinary,locateFile,print,printErr,instantiateWasm,onRuntimeInitialized,preRun,postRun,onAbort,noInitialRun,arguments]"
     "SHELL:-s EXPORT_NAME='createSfizz'"
     "SHELL:-s EXPORTED_FUNCTIONS=['_sfizz_bridge_create','_sfizz_bridge_destroy','_sfizz_bridge_load_file','_sfizz_bridge_load_string','_sfizz_bridge_note_on','_sfizz_bridge_note_off','_sfizz_bridge_send_cc','_sfizz_bridge_pitch_wheel','_sfizz_bridge_aftertouch','_sfizz_bridge_poly_aftertouch','_sfizz_bridge_program_change','_sfizz_bridge_render','_sfizz_bridge_set_volume','_sfizz_bridge_get_volume','_sfizz_bridge_set_num_voices','_sfizz_bridge_get_num_voices','_sfizz_bridge_set_oversampling','_sfizz_bridge_get_oversampling','_sfizz_bridge_set_preload_size','_sfizz_bridge_get_preload_size','_sfizz_bridge_set_sample_quality','_sfizz_bridge_set_oscillator_quality','_sfizz_bridge_set_sustain_cancels_release','_sfizz_bridge_set_sample_rate','_sfizz_bridge_set_samples_per_block','_sfizz_bridge_set_scala_root_key','_sfizz_bridge_set_tuning_frequency','_sfizz_bridge_load_scala_string','_sfizz_bridge_set_tempo','_sfizz_bridge_set_time_signature','_sfizz_bridge_set_time_position','_sfizz_bridge_set_playback_state','_sfizz_bridge_get_num_regions','_sfizz_bridge_get_num_groups','_sfizz_bridge_get_num_active_voices','_sfizz_bridge_get_num_preloaded_samples','_sfizz_bridge_all_sound_off','_sfizz_bridge_enable_freewheeling','_sfizz_bridge_disable_freewheeling','_malloc','_free']"
     "SHELL:-s EXPORTED_RUNTIME_METHODS=['ccall','cwrap','HEAPF32','FS','wasmMemory']"

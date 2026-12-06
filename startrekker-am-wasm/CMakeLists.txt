@@ -24,7 +24,7 @@ target_link_options(${OUTPUT_NAME} PRIVATE
     "-sEXPORTED_RUNTIME_METHODS=[\"ccall\",\"cwrap\",\"HEAPU8\",\"HEAPF32\"]"
     -sALLOW_MEMORY_GROWTH=1
     -sINITIAL_MEMORY=33554432
-    -sMODULARIZE=1
+    -sMODULARIZE=1 -sINCOMING_MODULE_JS_API=[wasmBinary,locateFile,print,printErr,instantiateWasm,onRuntimeInitialized,preRun,postRun,onAbort,noInitialRun,arguments]
     -sEXPORT_NAME="createStartrekkerAM"
     -sWASM=1
     -O2

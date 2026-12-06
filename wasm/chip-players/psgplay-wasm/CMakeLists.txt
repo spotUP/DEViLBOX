@@ -71,7 +71,7 @@ set(EXPORTED_FUNCS "_malloc,_free,_psgplay_wasm_load,_psgplay_wasm_render,_psgpl
 # psgplay_read_stereo keeps ~100 KB of sample arrays on the stack (upstream's
 # web build uses 5 MB); the default 64 KB stack overflows.
 target_link_options(Psgplay PRIVATE
-    "SHELL:-s MODULARIZE=1"
+    "SHELL:-s MODULARIZE=1" "SHELL:-s INCOMING_MODULE_JS_API=[wasmBinary,locateFile,print,printErr,instantiateWasm,onRuntimeInitialized,preRun,postRun,onAbort,noInitialRun,arguments]"
     "SHELL:-s EXPORT_NAME=createPsgplay"
     "SHELL:-s EXPORTED_FUNCTIONS=[${EXPORTED_FUNCS}]"
     "SHELL:-s EXPORTED_RUNTIME_METHODS=[cwrap,ccall,UTF8ToString,HEAPU8,HEAPF32]"

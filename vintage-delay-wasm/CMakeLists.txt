@@ -6,7 +6,7 @@ set_target_properties(VintageDelay PROPERTIES OUTPUT_NAME "VintageDelay" SUFFIX 
   RUNTIME_OUTPUT_DIRECTORY "${CMAKE_SOURCE_DIR}/../public/vintage-delay")
 target_link_options(VintageDelay PRIVATE
   "SHELL:-s WASM=1"
-  "SHELL:-s MODULARIZE=1"
+  "SHELL:-s MODULARIZE=1" "SHELL:-s INCOMING_MODULE_JS_API=[wasmBinary,locateFile,print,printErr,instantiateWasm,onRuntimeInitialized,preRun,postRun,onAbort,noInitialRun,arguments]"
   "SHELL:-s EXPORT_NAME='createVintageDelay'"
   "SHELL:-s ALLOW_MEMORY_GROWTH=1"
   "SHELL:-s ENVIRONMENT='web,worker'"

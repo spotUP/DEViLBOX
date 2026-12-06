@@ -97,7 +97,7 @@ set_target_properties(sc68_wasm PROPERTIES
     SUFFIX ".js"
     RUNTIME_OUTPUT_DIRECTORY "${OUTPUT_DIR}"
     LINK_FLAGS "\
-        -s MODULARIZE=1 \
+        -s MODULARIZE=1 -sINCOMING_MODULE_JS_API=[wasmBinary,locateFile,print,printErr,instantiateWasm,onRuntimeInitialized,preRun,postRun,onAbort,noInitialRun,arguments] \
         -s EXPORT_NAME='createSc68' \
         -s EXPORTED_FUNCTIONS='[\"_malloc\",\"_free\",\"_sc68_wasm_init\",\"_sc68_wasm_render\",\"_sc68_wasm_stop\",\"_sc68_wasm_set_channel_gain\"]' \
         -s EXPORTED_RUNTIME_METHODS='[\"ccall\",\"cwrap\",\"HEAPU8\",\"HEAPF32\"]' \

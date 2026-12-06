@@ -63,7 +63,7 @@ if(EMSCRIPTEN)
     
     set_target_properties(WaveSabreSynth PROPERTIES
         LINK_FLAGS "\
-            -s MODULARIZE=1 \
+            -s MODULARIZE=1 -sINCOMING_MODULE_JS_API=[wasmBinary,locateFile,print,printErr,instantiateWasm,onRuntimeInitialized,preRun,postRun,onAbort,noInitialRun,arguments] \
             -s EXPORT_NAME='createWaveSabreSynth' \
             -s EXPORTED_FUNCTIONS='[\
                 \"_wavesabre_create_falcon\",\

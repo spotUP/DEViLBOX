@@ -21,7 +21,7 @@ emcc blep.c \
     -s EXPORTED_FUNCTIONS='["_blepInit","_blepAdd","_blepRun","_malloc","_free"]' \
     -s EXPORTED_RUNTIME_METHODS='["ccall","cwrap"]' \
     -s ALLOW_MEMORY_GROWTH=1 \
-    -s MODULARIZE=1 \
+    -s MODULARIZE=1 -sINCOMING_MODULE_JS_API="['wasmBinary','locateFile','print','printErr','instantiateWasm','onRuntimeInitialized','preRun','postRun','onAbort','noInitialRun','arguments']" \
     -s EXPORT_NAME='createBlepModule' \
     -O3 \
     --no-entry

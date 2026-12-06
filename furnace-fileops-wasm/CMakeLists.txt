@@ -169,7 +169,7 @@ set_target_properties(FurnaceFileOps PROPERTIES
 # Emscripten link flags
 target_link_options(FurnaceFileOps PRIVATE
   "SHELL:-s WASM=1"
-  "SHELL:-s MODULARIZE=1"
+  "SHELL:-s MODULARIZE=1" "SHELL:-s INCOMING_MODULE_JS_API=[wasmBinary,locateFile,print,printErr,instantiateWasm,onRuntimeInitialized,preRun,postRun,onAbort,noInitialRun,arguments]"
   "SHELL:-s EXPORT_NAME='createFurnaceFileOps'"
   "SHELL:-s ALLOW_MEMORY_GROWTH=1"
   "SHELL:-s ENVIRONMENT='web,worker'"

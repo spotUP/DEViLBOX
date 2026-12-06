@@ -27,7 +27,7 @@ set_target_properties(ES5503_WASM PROPERTIES
 target_link_options(ES5503_WASM PRIVATE
     "SHELL:-s WASM=1"
     "SHELL:-s EXPORT_ES6=1"
-    "SHELL:-s MODULARIZE=1"
+    "SHELL:-s MODULARIZE=1" "SHELL:-s INCOMING_MODULE_JS_API=[wasmBinary,locateFile,print,printErr,instantiateWasm,onRuntimeInitialized,preRun,postRun,onAbort,noInitialRun,arguments]"
     "SHELL:-s EXPORT_NAME='createES5503Module'"
     "SHELL:-s ALLOW_MEMORY_GROWTH=1"
     "SHELL:-s ENVIRONMENT='web,worker'"
