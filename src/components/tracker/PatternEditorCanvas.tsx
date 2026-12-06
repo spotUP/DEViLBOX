@@ -6,7 +6,7 @@
  */
 
 import React, { useRef, useEffect, useLayoutEffect, useCallback, useState, useMemo } from 'react';
-import { useTrackerStore, useCursorStore, useTransportStore, useThemeStore, useEditorStore, useAutomationStore } from '@stores';
+import { useTrackerStore, useCursorStore, useTransportStore, useThemeStore, useEditorStore } from '@stores';
 import { useSongLoadStore } from '@stores/useSongLoadStore';
 import { useMixerStore } from '@stores/useMixerStore';
 import { useVoicePreviewStore } from '@stores/useVoicePreviewStore';
@@ -28,9 +28,7 @@ import { AutomationParameterPicker } from '../automation/AutomationParameterPick
 import { MacroLanes } from './MacroLanes';
 import { useUIStore } from '@stores/useUIStore';
 import { editRowBand, editRowTop, editRowWindow } from '@/lib/tracker/editRowAnchor';
-import { useShallow } from 'zustand/react/shallow';
 import { usePatternEditor, AUTOMATION_LANE_WIDTH } from '@hooks/views/usePatternEditor';
-import { automationLaneReserve } from '@hooks/views/automationLaneReserve';
 import { ChannelVUMeter } from './ChannelVUMeter';
 import { ChannelVUMeters } from './ChannelVUMeters';
 import { ChannelColorPicker } from './ChannelColorPicker';
@@ -415,30 +413,6 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   const mixerChannels = useMixerStore(s => s.channels);
   const autoRoles = useSongAutoRoles();
 
-  // Per-channel automation lane count (for multi-lane width allocation)
-  const channelLaneCounts = useAutomationStore(useShallow((s) => {
-    if (!showAutomationLanes || !pattern) return [] as number[];
-    const nc = pattern.channels.length;
-    const patId = pattern.id;
-    const counts: number[] = [];
-    for (let ch = 0; ch < nc; ch++) {
-      const lane = s.channelLanes.get(ch);
-      const explicit = new Set<string>();
-      if (lane?.activeParameters?.length) {
-        lane.activeParameters.forEach(p => explicit.add(p));
-      } else if (lane?.activeParameter) {
-        explicit.add(lane.activeParameter);
-      }
-      for (const c of s.curves) {
-        if (c.patternId === patId && c.channelIndex === ch && c.points.length > 0) {
-          explicit.add(c.parameter);
-        }
-      }
-      counts.push(explicit.size);
-    }
-    return counts;
-  }));
-
   // Use larger sizes on mobile iOS (Canvas2D main-thread path) for finger-friendly targets
   const mobileCanvas = webglUnsupported && isMobile;
   const CW = mobileCanvas ? M_CHAR_WIDTH : CHAR_WIDTH;
@@ -515,9 +489,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     // Determine extra column visibility from store settings (stable!)
     const showAcid = columnVisibility.flag1 || columnVisibility.flag2;
     const showProb = columnVisibility.probability;
-    const autoLaneExtra = (ch: number) => {
-      return showAutomationLanes ? automationLaneReserve(channelLaneCounts[ch] ?? 0) : 0;
-    };
+    const autoLaneExtra = showAutomationLanes ? AUTOMATION_LANE_WIDTH : 0;
 
     // Calculate per-channel minimum widths based on effectCols
     const minWidths: number[] = [];
@@ -529,7 +501,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       if (!isFormatMode && !isChannelVisible(visibleMask, ch)) {
         minWidths.push(0);
       } else if (isCollapsed) {
-        minWidths.push(noteWidth + (mobileCanvas ? 64 : 40) + autoLaneExtra(ch));
+        minWidths.push(noteWidth + (mobileCanvas ? 64 : 40) + autoLaneExtra);
       } else {
         const effectCols = channel?.channelMeta?.effectCols ?? 2;
         const effectWidth = effectCols * effectCellWidth(CW, channel?.channelMeta?.effectNotation);
@@ -541,7 +513,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
           + (showAcid ? CW * 2 + 8 : 0)
           + (showProb ? CW * 2 + 4 : 0)
           + (channel?.rows[0]?.ornament !== undefined ? CW + 4 : 0);
-        minWidths.push(noteWidth + paramWidth + (mobileCanvas ? 96 : 60) + autoLaneExtra(ch));
+        minWidths.push(noteWidth + paramWidth + (mobileCanvas ? 96 : 60) + autoLaneExtra);
       }
     }
 
@@ -564,7 +536,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       totalChannelsWidth: currentX - Math.floor(LNW * fitted.scale),
       fitScale: fitted.scale,
     };
-  }, [pattern, columnVisibility, isFormatMode, formatColumns, formatChannels, mobileCanvas, CW, LNW, showAutomationLanes, channelLaneCounts, globalLaneVisible, dimensions.width, fitChannels, manualScale, visibleMask, showAddChannel, alignToMainLayout, mainLayout, mainScale]);
+  }, [pattern, columnVisibility, isFormatMode, formatColumns, formatChannels, mobileCanvas, CW, LNW, showAutomationLanes, globalLaneVisible, dimensions.width, fitChannels, manualScale, visibleMask, showAddChannel, alignToMainLayout, mainLayout, mainScale]);
 
   // Row-number gutter and global lane at the fitted scale (canvas px). Everything
   // the worker draws is scaled by fitScale, so these are what the DOM must match.

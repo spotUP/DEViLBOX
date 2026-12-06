@@ -8,7 +8,7 @@ import { useAutomationStore, useInstrumentStore, useTrackerStore } from '@stores
 import type { AutomationCurve } from '@typedefs/automation';
 import { getSectionColor } from '@hooks/useChannelAutomationParams';
 import { getNKSParametersForSynth } from '@/midi/performance/synthParameterMaps';
-import { automationLaneReserve } from '@hooks/views/automationLaneReserve';
+import { AUTOMATION_LANE_WIDTH } from '@hooks/views/automationLaneReserve';
 import type { SynthType } from '@typedefs/instrument';
 import { useLaneEditing } from './useLaneEditing';
 import { LaneCurvePaths } from './LaneCurvePaths';
@@ -306,7 +306,7 @@ export const AutomationLanes: React.FC<AutomationLanesProps> = React.memo(({
       // without a curve yet still take a row. Each curve sits in the slot of
       // its parameter's position in the channel's lane list.
       const laneCount = Math.max(group.length, channelReservedLanes[channelIndex] ?? 0);
-      const autoArea = automationLaneReserve(laneCount);
+      const autoArea = AUTOMATION_LANE_WIDTH;
       const areaLeft = chOffset + chWidth - autoArea;
       const perLane = Math.floor(autoArea / laneCount);
 
@@ -385,8 +385,8 @@ export const AutomationLanes: React.FC<AutomationLanesProps> = React.memo(({
       // Ghost curves from neighbouring patterns share the current pattern's
       // layout: a channel with no lane in use reserves no width, so nothing is drawn.
       const laneCount = Math.max(group?.length ?? 0, channelReservedLanes[channelIndex] ?? 0);
-      const autoArea = automationLaneReserve(laneCount);
-      if (autoArea === 0) return null;
+      const autoArea = AUTOMATION_LANE_WIDTH;
+      if (laneCount === 0) return null;
       const areaLeft = chOffset + chWidth - autoArea;
       const perLane = Math.floor(autoArea / laneCount);
       const effectiveLaneWidth = laneCount > 1 ? Math.max(4, perLane - 2) : LANE_WIDTH;

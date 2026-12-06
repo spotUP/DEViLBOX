@@ -20,14 +20,13 @@
  * showMacroLanes, useInstrumentStore.
  */
 
-import { AUTOMATION_LANE_WIDTH, AUTOMATION_LANE_MIN, automationLaneReserve } from './automationLaneReserve';
+import { AUTOMATION_LANE_WIDTH } from './automationLaneReserve';
 import { useRef, useEffect, useMemo } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import {
   useTrackerStore,
   useCursorStore,
   useEditorStore,
-  useAutomationStore,
 } from '@stores';
 import { useUIStore } from '@stores/useUIStore';
 import { useSettingsStore } from '@stores/useSettingsStore';
@@ -40,7 +39,7 @@ import { effectCellWidth } from '@/lib/tracker/effectNotation';
 // ─── Layout constants (must match PatternEditorCanvas) ───────────────────────
 const CHAR_WIDTH = 10;
 const LINE_NUMBER_WIDTH = 40;
-export { AUTOMATION_LANE_WIDTH, AUTOMATION_LANE_MIN };
+export { AUTOMATION_LANE_WIDTH };
 
 // ─── Hook ─────────────────────────────────────────────────────────────────────
 
@@ -99,32 +98,6 @@ export function usePatternEditor() {
   // Rows follow the scale the pattern is drawn at: the fit scale or the zoom (PatternEditorCanvas publishes it).
   const trackerScale = useUIStore((s) => s.trackerScale);
   const rowHeight = Math.round(24 * trackerScale);
-
-  // Per-channel automation lane count (for multi-lane width allocation)
-  // Counts both explicitly active params AND params with existing curve data
-  const channelLaneCounts = useAutomationStore(useShallow((s) => {
-    if (!showAutomationLanes) return [] as number[];
-    const nc = pattern?.channels.length ?? 0;
-    const patId = pattern?.id ?? '';
-    const counts: number[] = [];
-    for (let ch = 0; ch < nc; ch++) {
-      const lane = s.channelLanes.get(ch);
-      const explicit = new Set<string>();
-      if (lane?.activeParameters?.length) {
-        lane.activeParameters.forEach(p => explicit.add(p));
-      } else if (lane?.activeParameter) {
-        explicit.add(lane.activeParameter);
-      }
-      // Also count params that have curves with data
-      for (const c of s.curves) {
-        if (c.patternId === patId && c.channelIndex === ch && c.points.length > 0) {
-          explicit.add(c.parameter);
-        }
-      }
-      counts.push(explicit.size);
-    }
-    return counts;
-  }));
 
   // Ref-tracked row height for hot loops (avoids restarting effects on zoom change)
   const rowHeightRef = useRef(rowHeight);
@@ -221,8 +194,8 @@ export function usePatternEditor() {
       const channel = pattern.channels[ch];
       const isCollapsed = channel?.collapsed;
       const noteCols = channel?.channelMeta?.noteCols ?? 1;
-      // Per-channel automation area: scale with lane count
-      const autoLaneExtra = showAutomationLanes ? automationLaneReserve(channelLaneCounts[ch] ?? 0) : 0;
+      // Fixed lane slot per channel, whatever the lane count, so recording lanes never shifts the layout
+      const autoLaneExtra = showAutomationLanes ? AUTOMATION_LANE_WIDTH : 0;
 
       if (isCollapsed) {
         const cw = noteWidth + Math.round(40 * zoomFactor) + autoLaneExtra;
@@ -252,7 +225,7 @@ export function usePatternEditor() {
       channelWidths: widths,
       totalChannelsWidth: currentX - LINE_NUMBER_WIDTH,
     };
-  }, [pattern, columnVisibility, showAutomationLanes, channelLaneCounts, trackWidthZoom]);
+  }, [pattern, columnVisibility, showAutomationLanes, trackWidthZoom]);
 
   // ─────────────────────────────────────────────────────────────────────────
 

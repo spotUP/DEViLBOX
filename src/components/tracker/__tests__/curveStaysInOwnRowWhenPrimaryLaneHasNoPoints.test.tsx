@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { render } from '@testing-library/react';
 import { AutomationLanes } from '../AutomationLanes';
-import { automationLaneReserve } from '@hooks/views/automationLaneReserve';
+import { AUTOMATION_LANE_WIDTH } from '@hooks/views/automationLaneReserve';
 import { useAutomationStore } from '@stores/useAutomationStore';
 import type { AutomationCurve } from '@typedefs/automation';
 
@@ -35,7 +35,7 @@ describe('curve stays in its own row when the primary lane has no points', () =>
     );
     const lanes = Array.from(container.querySelectorAll<HTMLElement>('[title^="CH 01"]'));
     expect(lanes).toHaveLength(1);
-    const autoArea = automationLaneReserve(2);
+    const autoArea = AUTOMATION_LANE_WIDTH;
     const perLane = Math.floor(autoArea / 2);
     const areaLeft = CH_WIDTH - autoArea;
     expect(parseFloat(lanes[0].style.left)).toBe(areaLeft + perLane + 1);

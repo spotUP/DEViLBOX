@@ -1,7 +1,7 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { render } from '@testing-library/react';
 import { AutomationLanes } from '../AutomationLanes';
-import { automationLaneReserve } from '@hooks/views/automationLaneReserve';
+import { AUTOMATION_LANE_WIDTH } from '@hooks/views/automationLaneReserve';
 import { useAutomationStore } from '@stores/useAutomationStore';
 import type { AutomationCurve } from '@typedefs/automation';
 
@@ -36,7 +36,7 @@ describe('active lane without a curve gets its own row in the multi-lane rendere
     const lanes = Array.from(container.querySelectorAll<HTMLElement>('[title^="CH 01"]'));
     const pan = lanes.find((el) => el.title.toLowerCase().includes('pan'));
     expect(pan).toBeTruthy();
-    const autoArea = automationLaneReserve(3);
+    const autoArea = AUTOMATION_LANE_WIDTH;
     const perLane = Math.floor(autoArea / 3);
     const areaLeft = CH_WIDTH - autoArea;
     // pan is lane index 2: third slot, with the empty resonance lane in slot 1.
