@@ -191,6 +191,25 @@
   .te.btnc.bevel .bar b:not(.on) { border-color:var(--bbl) var(--bbd) var(--bbd) var(--bbl); color:var(--btnT); } /* bevel beats btnBorder when a card sets both: OctaMED raised buttons, shots/octamed */
   .te.sidet .side, .te.sidet .side .l i { color:var(--sideT); } .te.sidet .side .t { background:var(--side); color:var(--sideT); } /* sideText key: list text + title bar on the list background */
   .te.flat .bar b { border-color:transparent; }
+  /* device key ('dmg' | 'cgb'): handheld look. Case body = chrome; .main = dark lens frame around the recessed LCD glass;
+     top bars = round A/B action buttons, sub bars = slanted Start/Select rubber. Per-device colours are the vars below (hand-picked, not measured). */
+  .te.dmg { --lens:#5f6068; --lensT:#c9c9d1; --lensL:'DOT MATRIX WITH STEREO SOUND'; --l1:#8e1f58; --l2:#2b2f86; --dot:rgba(202,220,159,.22); --ab:#8e1f58; --abT:#f3dbe6; --ss:#73747c; --ssT:#f0f0ec; }
+  .te.cgb { --lens:#17171b; --lensT:transparent; --lensL:''; --l1:transparent; --l2:transparent; --dot:rgba(0,0,0,.1); --ab:#2a2a30; --abT:#e6e6ea; --ss:#3a3a42; --ssT:#e6e6ea; }
+  .te.dev { background:var(--c); }
+  .te.dev .bar, .te.dev .bar.sub, .te.dev .sc { background:transparent; }
+  .te.dev .sc div { box-shadow:inset 0 1px 3px #0008; }
+  .te.dev .main { position:relative; margin:4px 10px 8px; padding:20px 26px 16px; background:var(--lens); border-radius:10px 10px 36px 10px; box-shadow:inset 0 1px 0 #fff3, inset 0 -1px 0 #0006; text-shadow:1px 1px 0 color-mix(in srgb, currentColor 28%, transparent), 0 0 1px color-mix(in srgb, currentColor 40%, transparent); /* LCD ghosting: soft copy of each lit pixel */ }
+  .te.dev .main::before { content:var(--lensL); position:absolute; top:0; left:26px; right:26px; height:20px; font:8px/20px system-ui,sans-serif; letter-spacing:1px; text-align:center; text-shadow:none; color:var(--lensT);
+    background:linear-gradient(var(--l1) 0 0) 0 8px/38% 1px no-repeat, linear-gradient(var(--l2) 0 0) 0 11px/38% 1px no-repeat, linear-gradient(var(--l1) 0 0) 100% 8px/38% 1px no-repeat, linear-gradient(var(--l2) 0 0) 100% 11px/38% 1px no-repeat; }
+  /* glass overlay: dot-matrix pixel gaps (3px pitch) + recess shadow */
+  .te.dev .main::after { content:''; position:absolute; inset:20px 26px 16px; pointer-events:none; background:repeating-linear-gradient(0deg, var(--dot) 0 1px, transparent 0 3px), repeating-linear-gradient(90deg, var(--dot) 0 1px, transparent 0 3px); box-shadow:inset 0 0 0 1px #0007, inset 0 3px 8px #0008, inset 0 0 18px #0003; }
+  .te.dev .pat { background:var(--bg); }
+  /* button shape sits in ::before so the label stays unskewed and crisp */
+  .te.dev .bar b, .te.dev .bar b.on { position:relative; z-index:0; background:none; border-color:transparent; color:var(--abT); padding:var(--py) calc(var(--px) * 9); text-shadow:none; }
+  .te.dev .bar b::before { content:''; position:absolute; inset:0; z-index:-1; border-radius:999px; background:radial-gradient(120% 90% at 30% 20%, color-mix(in srgb, var(--ab) 78%, #fff), var(--ab) 60%, color-mix(in srgb, var(--ab) 70%, #000)); box-shadow:0 1px 0 1px #0005, inset 0 -1px 1px #0005; }
+  .te.dev .bar.sub b { color:var(--ssT); }
+  .te.dev .bar.sub b::before { transform:skewX(-18deg); border-radius:5px; background:linear-gradient(color-mix(in srgb, var(--ss) 85%, #fff), var(--ss)); }
+  .te.dev .bar b.on::before { filter:brightness(.68); box-shadow:inset 0 2px 3px #000a; } /* pressed */
   .te.strict .bar.sub, .te.strict .sc { background:var(--c); } .te.strict .bar .sep { background:var(--ct); } .te.strict .hd s { opacity:1; } /* strict key: fixed hardware palette, no color-mix or opacity shades */
   .te.pbev .side, .te.pbev .pat, .te.pbev .sc { border:2px solid; border-color:var(--pbl) var(--pbd) var(--pbd) var(--pbl); box-sizing:border-box; }
   .te.pgap .main { gap:4px; padding:4px; background:var(--pgc); } .te.pgap .sc { padding:4px; background:var(--pgc); }
@@ -228,9 +247,12 @@ var FAILED_NOTE = ' - failed capture: instrument editor only, not a colour refer
     { name:'Commodore 64', noshot:'owner: good as is, screenshot ignored', font:'pet', logo:'logos/commodore-64.svg', plat:'Commodore, 1982', why:'Boot screen blue on light blue; only the 16 VIC-II colours (Pepto palette), cursor in reverse video.',
       chrome:'#6c5eb5', chromeText:'#ffffff', bg:'#352879', alt:'#352879', beat:'#6c5eb5', cur:'#ffffff', curText:'#352879',
       note:'#ffffff', ins:'#b8c76f', vol:'#70a4b2', fx:'#9ad284', num:'#959595', numBeat:'#ffffff', head:'#6c5eb5', headText:'#ffffff' },
-    { name:'Game Boy', font:'unscii', noshot:'owner: good as is, screenshot ignored', logo:'logos/game-boy.svg', plat:'Nintendo, 1989 (DMG)', why:'Four-shade green screen, grey body, magenta buttons.',
-      chrome:'#c4c4bc', chromeText:'#8b1d5a', bg:'#0f380f', alt:'#143f14', beat:'#1d4a1d', cur:'#8bac0f', curText:'#0f380f',
-      note:'#9bbc0f', ins:'#8bac0f', vol:'#8bac0f', fx:'#9bbc0f', num:'#8bac0f', numBeat:'#9bbc0f', head:'#306230', headText:'#9bbc0f' },
+    { name:'Game Boy', font:'unscii', noshot:'owner: good as is, screenshot ignored', logo:'logos/game-boy.svg', device:'dmg', plat:'Nintendo, 1989 (DMG)', why:'DMG-01: grey case, dark lens around a recessed dot-matrix LCD, maroon A/B buttons, grey Start/Select rubber. Screen uses only the widely quoted four-shade DMG set #9bbc0f / #8bac0f / #306230 / #0f380f (en.wikipedia.org/wiki/List_of_video_game_console_palettes; link not re-read 2026-12-07), dark pixels on the light panel as on the real LCD. Case, lens and button colours are hand-picked.',
+      chrome:'#c4c4bc', chromeText:'#8b1d5a', bg:'#9bbc0f', alt:'#9bbc0f', beat:'#8bac0f', cur:'#0f380f', curText:'#9bbc0f', sideBg:'#8bac0f',
+      note:'#0f380f', ins:'#306230', vol:'#306230', fx:'#0f380f', num:'#306230', numBeat:'#0f380f', head:'#306230', headText:'#9bbc0f' },
+    { name:'Game Boy Color', font:'unscii', device:'cgb', draft:true, noshot:'no reference screenshot collected', plat:'Nintendo, 1998 (CGB)', why:'Hand-picked guess at an LSDj-style tracker on the CGB reflective colour TFT: light panel, muted inks. The CGB screen shows raw RGB darker and less saturated than a modern display, so the colours here are pre-washed (colour-correction background: gbdev.io/pandocs/Palettes.html; link not re-read 2026-12-07). Case is an estimate of the Atomic Purple shell with the black lens; A/B and Start/Select are dark grey as on that unit. No Game Boy Color logo in the logo set.',
+      chrome:'#6e5aa6', chromeText:'#f2eefc', bg:'#dfe3d2', alt:'#dfe3d2', beat:'#c9cfbd', cur:'#3c4a86', curText:'#eef0e2', sideBg:'#d0d6c3',
+      note:'#232a3e', ins:'#2f6c96', vol:'#3d8560', fx:'#a04a40', num:'#7d8377', numBeat:'#232a3e', head:'#3c4a86', headText:'#eef0e2' },
     { name:'Sega Mark III', font:'ps2p', noshot:'owner: good as is, screenshot ignored', logo:'logos/sega-mark-iii.svg', plat:'Sega, 1985', why:'White body, red controller buttons, blue Sega logo.',
       chrome:'#ecebe6', chromeText:'#0b4fa8', bg:'#12161c', alt:'#171c24', beat:'#1f2630', cur:'#d1202f', curText:'#ffffff',
       note:'#eceae4', ins:'#4a8fe0', vol:'#8e9aa8', fx:'#e8505c', num:'#5c6674', numBeat:'#4a8fe0', head:'#0b4fa8', headText:'#ffffff' },
@@ -644,7 +666,7 @@ var FAILED_NOTE = ' - failed capture: instrument editor only, not a colour refer
     {name:'Graoumf Tracker',plat:'Atari Falcon / Windows',why:'Measured from the first frame of the official Graoumf Tracker 2 screenshot shots/graoumf-tracker.png (https://graoumftracker2.sourceforge.net/screenshot_01.gif); exact GIF colours, text column roles assigned by share.',font:'atarist',
       chrome:'#a0a0a0',chromeText:'#000000',
       bg:'#000000',alt:'#202020',beat:'#404040',
-      cur:'#404040',curText:'#ff0000',
+      cur:'#000000',curText:'#ff0000',
       note:'#8080ff',ins:'#8080ff',vol:'#8080ff',fx:'#a0a0a0',num:'#a0a0a0',numBeat:'#8080ff',
       head:'#a0a0a0',headText:'#000000',bevel:['#c0c0c0','#808080'],btnBg:'#a0a0b0',btnBorder:'#808090',sideBg:'#000000',sideText:'#8080ff',scope:'#008000',rawBlack:true},
     {name:'Amiga: Puma Tracker',plat:'Amiga',why:'Sampled from the Puma Tracker screenshot: Grey bevelled hardware-style panel with black track windows holding steel-blue digits, row 00 brighter pale blue, black slot headers above each channel.',shot:'shots/puma-tracker.png',logo:'logos/commodore-amiga.svg',hud:'amiga',font:'topaz',
@@ -672,11 +694,11 @@ var FAILED_NOTE = ' - failed capture: instrument editor only, not a colour refer
       note:'#3344ff',ins:'#3344ff',vol:'#3344ff',fx:'#3344ff',num:'#3344ff',numBeat:'#3344ff',
       head:'#555555',headText:'#bbbbbb'},
     {name:'Sawteeth',font:'topaz',plat:'BeOS',draft:true,why:'Estimate taken from the Furnace palette for the BeOS platform; this editor was not measured.',
-      chrome:'#242424',chromeText:'#ffffff', sideBg:'#a8a8a8', btnBg:'#163757', btnBorder:'#393941', scope:'#f2f2ff', rawBlack:true,
+      chrome:'#d8d8d8',chromeText:'#000000', sideBg:'#a8a8a8', btnBg:'#163757', btnBorder:'#393941', scope:'#f2f2ff', rawBlack:true,
       bg:'#d8d8d8',alt:'#d8d8d8',beat:'#222222',
       cur:'#323cdc',curText:'#ffffff',
       note:'#000000',ins:'#000000',vol:'#000000',fx:'#000000',num:'#000000',numBeat:'#000000',
-      head:'#303033',headText:'#ffffff',sideText:'#000000',flat:true},
+      head:'#ffcb00',headText:'#000000',sideText:'#000000',flat:true},
     {name:'Amiga: ChipTracker',plat:'Amiga',why:'Sampled from the ChipTracker screenshot: Grey embossed button panel on top with a big logo, four black channel columns below in blue monospace digits, and a grey current-row bar with a red outline cursor.',shot:'shots/chip-tracker.png',logo:'logos/commodore-amiga.svg',hud:'amiga',font:'topaz',
       chrome:'#777777',chromeText:'#aaaaaa',bevel:['#aaaaaa','#444444'],shadow:'#444444',
       bg:'#000000',alt:'#000000',beat:'#000000',
@@ -685,7 +707,7 @@ var FAILED_NOTE = ' - failed capture: instrument editor only, not a colour refer
       head:'#777777',headText:'#000000'},
     {name:'Velvet Studio',font:'vga',plat:'DOS',why:'Palette from the Velvet Studio source Code/COLORS.ASM (github.com/Patosc/VelvetStudio, VGA 6-bit values scaled by 255/63): one pattern font colour, bars, surface and bevel, confidence medium-high; alt and beat have no source entry and stay estimated.',
       chrome:'#596559',chromeText:'#eff7ef',
-      bg:'#000000',alt:'#302c28',beat:'#302c28',
+      bg:'#000000',alt:'#000000',beat:'#000000',
       cur:'#a2a2a2',curText:'#000000',
       note:'#e7e7e7',ins:'#e7e7e7',vol:'#e7e7e7',fx:'#e7e7e7',num:'#e7e7e7',numBeat:'#e7e7e7',
       head:'#596559',headText:'#eff7ef',btnBg:'#756d6d',bevel:['#dbd2d2','#100808'],rawBlack:true},
@@ -1090,7 +1112,7 @@ var FAILED_NOTE = ' - failed capture: instrument editor only, not a colour refer
     }
     const sw = ['chrome','bg','cur','note','ins','vol','fx','numBeat'].map(k => `<i title="${k} ${t[k]}" style="background:${t[k]}"></i>`).join('');
     card.innerHTML = `<h3>${t.name}<span>${t.plat}</span></h3><div class="why">${t.draft ? '<b>Draft palette: not measured.</b> ' : ''}${t.why}</div>
-      <div class="te${am ? ' amiga' : ''}${t.dkin ? ' dkin' : ''}${t.font ? ' ' + t.font : ''}${t.screen === 'vector' ? ' vec' : ''}${t.bevel ? ' bevel' : ''}${t.flat ? ' flat' : ''}${t.strict ? ' strict' : ''}${t.inBevel ? ' bevin' : ''}${t.panelBevel ? ' pbev' : ''}${t.panelGap ? ' pgap' : ''}${t.labelText ? ' lblc' : ''}${t.echo ? ' echo' : ''}${t.textShadow ? ' tsh' : ''}${t.btnBg ? ' btnc' : ''}${t.sideText ? ' sidet' : ''}" style="${t.btnBg ? `--btn:${t.btnBg};--btnB:${t.btnBorder};--btnT:${t.btnText||'inherit'};--bbl:${(t.btnBevel||t.bevel||[])[0]};--bbd:${(t.btnBevel||t.bevel||[])[1]};` : ''}${t.sideText ? `--sideT:${t.sideText};` : ''}${t.scope ? `--scope:${t.scope};` : ''}${t.sideBg ? `--side:${t.sideBg};` : ''}${t.shadow ? `--sh:${t.shadow};` : ''}${t.bevel ? `--bvl:${t.bevel[0]};--bvd:${t.bevel[1]};` : ''}${t.panelBevel ? `--pbl:${t.panelBevel[0]};--pbd:${t.panelBevel[1]};` : ''}${t.panelGap ? `--pgc:${t.panelGap};` : ''}${t.labelText ? `--lbl:${t.labelText};` : ''}--c:${t.chrome};--ct:${t.chromeText};--bg:${t.bg};--alt:${t.alt};--cur:${t.cur};--curT:${t.curText};--num:${t.num};--hi:${t.numBeat};--note:${t.note};--ins:${t.ins};--fx:${t.fx};--head:${t.head};--headT:${t.headText}">
+      <div class="te${am ? ' amiga' : ''}${t.dkin ? ' dkin' : ''}${t.font ? ' ' + t.font : ''}${t.screen === 'vector' ? ' vec' : ''}${t.bevel ? ' bevel' : ''}${t.flat ? ' flat' : ''}${t.device ? ' dev ' + t.device : ''}${t.strict ? ' strict' : ''}${t.inBevel ? ' bevin' : ''}${t.panelBevel ? ' pbev' : ''}${t.panelGap ? ' pgap' : ''}${t.labelText ? ' lblc' : ''}${t.echo ? ' echo' : ''}${t.textShadow ? ' tsh' : ''}${t.btnBg ? ' btnc' : ''}${t.sideText ? ' sidet' : ''}" style="${t.btnBg ? `--btn:${t.btnBg};--btnB:${t.btnBorder};--btnT:${t.btnText||'inherit'};--bbl:${(t.btnBevel||t.bevel||[])[0]};--bbd:${(t.btnBevel||t.bevel||[])[1]};` : ''}${t.sideText ? `--sideT:${t.sideText};` : ''}${t.scope ? `--scope:${t.scope};` : ''}${t.sideBg ? `--side:${t.sideBg};` : ''}${t.shadow ? `--sh:${t.shadow};` : ''}${t.bevel ? `--bvl:${t.bevel[0]};--bvd:${t.bevel[1]};` : ''}${t.panelBevel ? `--pbl:${t.panelBevel[0]};--pbd:${t.panelBevel[1]};` : ''}${t.panelGap ? `--pgc:${t.panelGap};` : ''}${t.labelText ? `--lbl:${t.labelText};` : ''}--c:${t.chrome};--ct:${t.chromeText};--bg:${t.bg};--alt:${t.alt};--cur:${t.cur};--curT:${t.curText};--num:${t.num};--hi:${t.numBeat};--note:${t.note};--ins:${t.ins};--fx:${t.fx};--head:${t.head};--headT:${t.headText}">
       <div class="bar">${B('DEViLBOX', 1)}${B('Tracker')}${SEP}${B('Load')}${B('Save')}${B('Undo')}${B('Redo')}${B('Settings')}${t.logo ? `<img class="plat" src="${LOGOS[t.logo] || t.logo}" alt="${t.plat.split(',')[0]} logo">` : ''}${am ? `<img class="check" src="${LOGOS['logos/amiga-checkmark.svg']}" alt="">` : ''}</div>
       <div class="bar sub">${B('Play Song')}${B('Play Pattern')}${SEP}${Fd('Position', '03')}${Fd('Pattern', '03')}${Fd('Length', '64')}${Fd('Song Length', '12')}${SEP}${Fd('Edit Step', '1')}${Fd('Speed', '06')}${Fd('BPM', '125')}${SEP}${Fd('Instrument', '01')}</div>
       <div class="sc">${scopes}</div>
