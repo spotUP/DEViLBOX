@@ -2003,7 +2003,24 @@ int dm_grid_open(const uint8_t* data, size_t size) {
     dm_grid_close();
     DmModule* m = dm_create(data, size, 50.0f);
     if (!m) return 0;
-    if (m->sub_song_count <= 0) { dm_destroy(m); return 0; }
+    if (m->sub_song_count <= 0) {
+        // Empty song (every sequence track 0, e.g. the new-song template): nothing plays, so give the
+        // editor one blank 64-row position on the module's channels instead of refusing the file.
+        int nch0 = m->number_of_channels;
+        dm_destroy(m);
+        dm_grid.channels = nch0;
+        dm_grid.restart = 0;
+        dm_grid.order = (int*)calloc(1, sizeof(int));
+        dm_grid.pattern_rows = (int*)calloc(1, sizeof(int));
+        dm_grid.patterns = (int32_t**)calloc(1, sizeof(int32_t*));
+        if (!dm_grid.order || !dm_grid.pattern_rows || !dm_grid.patterns) { dm_grid_close(); return 0; }
+        dm_grid.patterns[0] = (int32_t*)calloc((size_t)64 * (size_t)nch0 * DM_GRID_INTS, sizeof(int32_t));
+        if (!dm_grid.patterns[0]) { dm_grid_close(); return 0; }
+        dm_grid.pattern_rows[0] = 64;
+        dm_grid.pattern_count = 1;
+        dm_grid.order_length = 1;
+        return 1;
+    }
     int nch = m->number_of_channels;
     int positions = m->song_length;
     dm_grid.channels = nch;
