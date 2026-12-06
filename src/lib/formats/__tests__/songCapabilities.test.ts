@@ -54,4 +54,17 @@ describe('songCapabilities', () => {
     expect(caps.has('fm')).toBe(true);
     expect(caps.has('macros')).toBe(true);
   });
+
+  it('derives Furnace FM and SID filter from the song chips', () => {
+    // 2 = GENESIS, 6 = GB, 11 = C64_6581 (FurnaceDispatchPlatform)
+    const genesis = songCapabilities({ editorMode: 'furnace', chipIds: [2] });
+    expect(genesis.has('fm')).toBe(true);
+    expect(genesis.has('sid-filter')).toBe(false);
+    const gb = songCapabilities({ editorMode: 'furnace', chipIds: [6] });
+    expect(gb.has('fm')).toBe(false);
+    expect(gb.reason('fm')).toMatch(/no FM operators/);
+    expect(songCapabilities({ editorMode: 'furnace', chipIds: [11] }).has('sid-filter')).toBe(true);
+    // an unknown chip keeps the song unrestricted
+    expect(songCapabilities({ editorMode: 'furnace', chipIds: [6, 9999] }).has('fm')).toBe(true);
+  });
 });

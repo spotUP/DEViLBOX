@@ -254,7 +254,7 @@ setFormatUi("mod", { family: "sample-tracker", usesSamples: true, chipFamilies: 
 setFormatUi("xm", { family: "pc-tracker", usesSamples: true, chipFamilies: ["pcm"], macros: false, wavetables: false, filter: "none", limits: "XM" }, "FastTracker 2 XM");
 setFormatUi("it", { family: "pc-tracker", usesSamples: true, chipFamilies: ["pcm"], macros: false, wavetables: false, filter: "generic", limits: "IT" }, "Impulse Tracker IT");
 setFormatUi("s3m", { family: "pc-tracker", usesSamples: true, chipFamilies: ["pcm"], macros: false, wavetables: false, filter: "none", limits: "S3M" }, "Scream Tracker S3M");
-// shortcut: chipFamilies absent (unrestricted) because Furnace chips vary per song; derive from furnaceNative.chipIds once a chipId-to-family table exists.
+// chipFamilies absent: Furnace chips vary per song; songCapabilities derives them from furnaceNative.chipIds (furnaceChipFamilies.ts).
 setFormatUi("furnace", { family: "chip-fm", macros: true, wavetables: true }, "Furnace");
 setFormatUi("goattracker", { family: "sid", usesSamples: false, chipFamilies: ["sid"], macros: false, wavetables: false, filter: "sid" }, "GoatTracker");
 setFormatUi("sid", { family: "stream", hasPatternGrid: false, usesSamples: false, chipFamilies: ["sid"], macros: false, wavetables: false, filter: "sid", timeMode: true }, "SID file");

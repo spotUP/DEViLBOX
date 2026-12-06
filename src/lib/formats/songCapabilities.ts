@@ -11,6 +11,7 @@
 import './EditableFormatRegistry.builtins';
 import { getEditableFormat, formatDisplayName, isSynthAllowed, type FormatUiCapabilities } from './EditableFormatRegistry';
 import type { FormatConstraints } from '@lib/formatCompatibility';
+import { furnaceChipFamilies } from './furnaceChipFamilies';
 import type { SynthType } from '@typedefs/instrument';
 
 export type SongCapability = 'fm' | 'sid-filter' | 'filter' | 'macros' | 'wavetables' | 'samples' | 'envelopes' | 'pattern-grid';
@@ -22,6 +23,8 @@ export interface SongCapabilityInput {
   songFormat?: string | null;
   /** Raw PSID/RSID loaded (c64SidFileData present). */
   hasRawSid?: boolean;
+  /** furnaceNative.chipIds: derives the chip families of a format whose descriptor leaves them per song. */
+  chipIds?: readonly number[] | null;
 }
 
 export interface SongCapabilities {
@@ -63,7 +66,7 @@ function present(ui: FormatUiCapabilities | null, limits: FormatConstraints | nu
   if (!ui) return true;
   switch (cap) {
     case 'fm': return !ui.chipFamilies || ui.chipFamilies.includes('fm');
-    case 'sid-filter': return ui.filter === undefined || ui.filter === 'sid';
+    case 'sid-filter': return ui.filter !== undefined ? ui.filter === 'sid' : !ui.chipFamilies || ui.chipFamilies.includes('sid');
     case 'filter': return ui.filter !== 'none';
     case 'macros': return ui.macros !== false;
     case 'wavetables': return ui.wavetables !== false;
@@ -78,7 +81,10 @@ export function songCapabilities(
   limitsTable: Readonly<Record<string, FormatConstraints>> = {},
 ): SongCapabilities {
   const formatId = resolveCapabilityFormatId(input);
-  const ui = formatId ? getEditableFormat(formatId)?.ui ?? null : null;
+  const descUi = formatId ? getEditableFormat(formatId)?.ui ?? null : null;
+  // Furnace: chips vary per song, so the families come from the song's chips.
+  const songFamilies = descUi && !descUi.chipFamilies ? furnaceChipFamilies(input.chipIds) : null;
+  const ui = descUi && songFamilies ? { ...descUi, chipFamilies: songFamilies } : descUi;
   const limits = ui?.limits ? limitsTable[ui.limits] ?? null : null;
   const formatName = formatId ? formatDisplayName(formatId) : null;
   return {

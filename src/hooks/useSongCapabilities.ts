@@ -15,6 +15,7 @@ export function useSongCapabilities(): SongCapabilities {
     editorMode: s.editorMode,
     songFormat: s.songFormat,
     hasRawSid: s.c64SidFileData !== null,
+    chipIds: s.furnaceNative?.chipIds ?? null,
   })));
   // useMemo: caps carries closures; a stable object keeps memoised consumers from re-rendering.
   return useMemo(() => songCapabilities(input, FORMAT_LIMITS), [input]);
