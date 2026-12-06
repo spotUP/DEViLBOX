@@ -51,7 +51,7 @@ import { useFormatStore } from '@stores/useFormatStore';
 import { useGTUltraStore } from '@stores/useGTUltraStore';
 import { getActiveDubBus } from '@engine/dub/DubBus';
 import { useSongCapabilities } from '@hooks/useSongCapabilities';
-import { getParamsForFormat, groupParams, type AutomationFormat } from '../../engine/automation/AutomationParams';
+import { getParamsForFormat, groupParams, automationFormatForEditorMode } from '../../engine/automation/AutomationParams';
 
 export interface ChannelMenuHandlers {
   /** Format (non-pattern) editors cannot add channels. */
@@ -186,14 +186,7 @@ export function useChannelMenuItems(
     ? (useGTUltraStore?.getState?.()?.sidCount ?? 1) : 1;
 
   const registerParamMenuItems = useMemo((): MenuItemType[] => {
-    const fmt: AutomationFormat | null =
-      editorMode === 'goattracker' ? 'gtultra' :
-      editorMode === 'sidfactory2' ? 'sidfactory2' :
-      editorMode === 'furnace' ? 'furnace' :
-      editorMode === 'hively' ? 'hively' :
-      editorMode === 'klystrack' ? 'klystrack' :
-      editorMode === 'sc68' ? 'sc68' :
-      editorMode === 'classic' ? 'uade' : null;
+    const fmt = automationFormatForEditorMode(editorMode);
     if (!fmt) return [];
 
     const config = fmt === 'gtultra'

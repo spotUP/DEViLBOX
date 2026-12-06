@@ -292,6 +292,16 @@ function classifyFurnaceChip(chipId: number): 'fm' | 'sid' | 'ay' | 'gb' | 'nes'
   return 'generic';
 }
 
+const EDITOR_MODE_AUTOMATION_FORMAT: Record<string, AutomationFormat> = {
+  goattracker: 'gtultra', sidfactory2: 'sidfactory2', furnace: 'furnace', hively: 'hively',
+  klystrack: 'klystrack', sc68: 'sc68', classic: 'uade',
+};
+
+/** The one editorMode -> register-param family resolver (channel menu, cell menu, automation panel). */
+export function automationFormatForEditorMode(editorMode: string | null | undefined): AutomationFormat | null {
+  return (editorMode && EDITOR_MODE_AUTOMATION_FORMAT[editorMode]) || null;
+}
+
 export function getParamsForFormat(format: AutomationFormat, config?: {
   sidCount?: number;
   channelCount?: number;

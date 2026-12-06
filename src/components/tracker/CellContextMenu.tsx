@@ -30,7 +30,7 @@ import { useFormatStore } from '@stores/useFormatStore';
 import { useUIStore } from '@stores/useUIStore';
 import { getNKSParametersForSynth } from '@/midi/performance/synthParameterMaps';
 import type { SynthType } from '@typedefs/instrument';
-import { getParamsForFormat, type AutomationFormat } from '@/engine/automation/AutomationParams';
+import { getParamsForFormat, automationFormatForEditorMode } from '@/engine/automation/AutomationParams';
 import {
   CHORD_TYPES, ARP_PRESETS_UNIQUE,
   chordNotes, invertChord, chordLabel, arpLabel,
@@ -340,11 +340,7 @@ export const CellContextMenu: React.FC<CellContextMenuProps> = ({
     // Register params (SID/Paula/Furnace)
     const editorMode = useFormatStore.getState().editorMode;
     const furnaceNative = useFormatStore.getState().furnaceNative;
-    const fmtMap: Record<string, AutomationFormat> = {
-      goattracker: 'gtultra', sidfactory2: 'sidfactory2', furnace: 'furnace', hively: 'hively',
-      klystrack: 'klystrack', sc68: 'sc68', classic: 'uade',
-    };
-    const fmt = fmtMap[editorMode];
+    const fmt = automationFormatForEditorMode(editorMode);
     if (fmt) {
       const config = fmt === 'furnace' && furnaceNative
         ? { chipIds: furnaceNative.chipIds, channelCount: furnaceNative.subsongs[furnaceNative.activeSubsong]?.channels.length ?? 4 }

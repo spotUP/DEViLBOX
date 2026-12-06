@@ -14,6 +14,8 @@
  * since before this unit.
  */
 import { liveTrackerSong } from '@/lib/song/liveSong';
+import { useAutomationStore } from '@/stores/useAutomationStore';
+import { laneDropWarnings } from './AutomationBaker';
 import { useProjectStore } from '@/stores/useProjectStore';
 import { furnaceSettingsForExport } from './furnaceSongSettings';
 import { exportFurnaceModule, type FurnaceModuleResult } from './FurnaceModuleExporter';
@@ -48,7 +50,8 @@ export async function exportModuleFile(
  */
 export async function exportNativeFile(options: ExportNativeOptions = {}): Promise<NativeExportResult | null> {
   const { exportNativeSong } = await import('./nativeExportRouter');
-  return exportNativeSong(null, options);
+  const r = await exportNativeSong(null, options);
+  return r && { ...r, warnings: [...r.warnings, ...laneDropWarnings(useAutomationStore.getState().curves, r.filename.split('.').pop()?.toUpperCase() ?? 'this format')] };
 }
 
 /**
@@ -118,7 +121,7 @@ export function exportFurnaceModuleFile(): FurnaceModuleResult {
   // furtool / nullsound play one sample per instrument: a drum kit goes out as one instrument per sample.
   const modSong = expandNeoGeoDrumKits({ ...song, extendedFm, ...furnaceSettingsForExport(useProjectStore.getState().metadata) });
   const r = exportFurnaceModule(modSong);
-  return { ...r, warnings: [...r.warnings, ...neoGeoExportLint(modSong)] };
+  return { ...r, warnings: [...r.warnings, ...neoGeoExportLint(modSong), ...laneDropWarnings(useAutomationStore.getState().curves, 'Furnace .fur')] };
 }
 
 /** AY-3-8910 song as a Furnace .fur for the BossGame Scramble player, from the live song. Warnings include the tempo check. */
@@ -126,7 +129,8 @@ export function exportFurnaceAyScrambleFile(target: AyScrambleTarget = 'arcade')
   const song = liveTrackerSong();
   const result = exportFurnaceAyScramble(song, target);
   const tempo = ayScrambleTempoWarning(song.initialBPM, target);
-  return tempo ? { ...result, warnings: [...result.warnings, tempo] } : result;
+  const lanes = laneDropWarnings(useAutomationStore.getState().curves, 'Furnace .fur');
+  return { ...result, warnings: [...result.warnings, ...(tempo ? [tempo] : []), ...lanes] };
 }
 
 export interface ZxBeeperTapResult { tap: Uint8Array; seconds: number; rows: number; warnings: string[] }

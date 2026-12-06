@@ -5,7 +5,7 @@
 import { create } from 'zustand';
 import { immer } from 'zustand/middleware/immer';
 import { checkFormatViolation, getActiveFormatLimits, isViolationConfirmed } from '@/lib/formatCompatibility';
-import type { FormatConstraints } from '@/lib/formatCompatibility';
+import { canBakeParameter } from '@/lib/export/AutomationBaker';
 import type {
   AutomationCurve,
   AutomationPreset,
@@ -14,53 +14,6 @@ import type {
 } from '@typedefs/automation';
 import { AUTOMATION_PRESETS, interpolateAutomationValue } from '@typedefs/automation';
 
-/**
- * Check if a parameter can be baked into native effect commands for a format.
- * Mirrors the getEffectMapping logic in AutomationBaker.ts — kept in sync manually.
- */
-function canBakeParameter(param: string, format: FormatConstraints): boolean {
-  const p = param.toLowerCase();
-
-  // ── Furnace chip-specific formats ─────────────────────────────────────
-  // If we have a chipType, the AutomationBaker has dedicated per-chip mappers
-  // for all known parameters. Common chip params are always bakeable.
-  if (format.chipType) {
-    // Parameters bakeable on ALL Furnace chips (via generic or chip-specific mapping)
-    if (p.includes('volume') || p.includes('.vol') || p.includes('level')) return true;
-    if (p.includes('waveform') || p.includes('wave')) return true;
-    if (p.includes('duty') || p.includes('pulse')) return true;
-    if (p.includes('noise')) return true;
-    if (p.includes('cutoff') || p.includes('filter')) return true;
-    if (p.includes('resonance') || p.includes('reso')) return true;
-    if (p.includes('feedback') || p.includes('.fb')) return true;
-    if (p.includes('algorithm') || p.includes('.alg')) return true;
-    if (p.includes('tl') || p.includes('totallevel') || p.includes('oplevel')) return true;
-    if (p.includes('mult') || p.includes('multiplier')) return true;
-    if (p.includes('attack') || p.includes('decay') || p.includes('sustain') || p.includes('release')) return true;
-    if (p.includes('detune') || p.includes('.dt')) return true;
-    if (p.includes('lfo') || p.includes('vibrato') || p.includes('tremolo')) return true;
-    if (p.includes('env') || p.includes('envelope')) return true;
-    if (p.includes('gain') || p.includes('echo') || p.includes('surround')) return true;
-    if (p.includes('mod') || p.includes('pitch')) return true;
-    if (p.includes('slide')) return true;
-    // If it's a known NKS parameter for this chip, the baker likely handles it
-    if (p.startsWith('furnace.')) return true;
-  }
-
-  // ── Generic tracker formats (MOD/XM/IT/S3M) ──────────────────────────
-  if (p.includes('volume') || p.includes('.vol') || p === 'gain' || p.includes('level') || p.includes('amplitude')) return true;
-  if ((p.includes('globalvol') || p.includes('global_vol') || p.includes('mastervol') || p.includes('master_vol')) && format.name !== 'MOD') return true;
-  if (p.includes('pan') && format.supportsPanning) return true;
-  if ((p.includes('cutoff') || (p.includes('filter') && !p.includes('filterselect') && !p.includes('filtermode'))) && (format.name === 'IT' || format.name === 'S3M')) return true;
-  if ((p.includes('resonance') || p.includes('reso')) && (format.name === 'IT' || format.name === 'S3M')) return true;
-  if (p.includes('pitch') || p.includes('frequency') || p.includes('period') || p.includes('detune') || p.includes('finetune')) return true;
-  if (p.includes('vibrato') || p.includes('tremolo')) return true;
-
-  // Dub move parameters — bakeable via getDubEffectMapping (format-gated internally)
-  if (p.startsWith('dub.')) return true;
-
-  return false;
-}
 
 interface AutomationData {
   [patternId: string]: {
@@ -233,7 +186,7 @@ export const useAutomationStore = create<AutomationStore>()(
     // Actions
     addCurve: (patternId, channelIndex, parameter) => {
       // Check if this parameter can be baked into native effects on export.
-      // Inline check mirrors getEffectMapping logic from AutomationBaker.
+      // Same mapping the exporters bake with (AutomationBaker.getEffectMapping).
       // Global curves (channelIndex === -1) are bus-wide / song-level; they
       // have no native-effect-command equivalent and only live inside .dbx,
       // so the bake check is meaningless for them — skip it.

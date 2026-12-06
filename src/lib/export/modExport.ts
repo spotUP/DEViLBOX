@@ -71,19 +71,11 @@ export async function exportSongToMOD(
   // Automation curves become effect commands (MOD has no automation).
   // A pattern shorter than 64 rows ends on a pattern break (D00) on its last row; MODParser reads it back.
   let patterns = withPatternBreaks(song, warnings).patterns;
-  try {
-    const { useAutomationStore } = await import('@stores/useAutomationStore');
-    const curves = useAutomationStore.getState().curves;
-    if (curves.length > 0) {
-      const { bakeAutomationForExport } = await import('./AutomationBaker');
-      const { FORMAT_LIMITS } = await import('@/lib/formatCompatibility');
-      const baked = bakeAutomationForExport(patterns, curves, FORMAT_LIMITS.MOD);
-      patterns = baked.patterns;
-      if (baked.bakedCount > 0) warnings.push(`${baked.bakedCount} automation curve(s) baked into effect commands.`);
-      if (baked.overflowRows > 0) warnings.push(`${baked.overflowRows} row(s) had no free effect slot - automation data lost on those rows.`);
-      for (const w of baked.warnings) warnings.push(w);
-    }
-  } catch { /* automation store not available (headless) */ }
+  const { useAutomationStore } = await import('@stores/useAutomationStore');
+  const { bakeLanesForExport } = await import('./AutomationBaker');
+  const baked = bakeLanesForExport(patterns, useAutomationStore.getState().curves, 'MOD');
+  patterns = baked.patterns;
+  warnings.push(...baked.warnings);
   const ROWS = 64;
   const MAX_SAMPLES = 31;
 

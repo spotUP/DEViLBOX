@@ -12,7 +12,7 @@ import { useAutomationRecording } from '@hooks/useAutomationRecording';
 import { useFormatStore } from '@stores/useFormatStore';
 import { useUIStore } from '@stores/useUIStore';
 import { useCursorStore } from '@stores/useCursorStore';
-import { getParamsForFormat, groupParams, type AutomationFormat } from '../../engine/automation/AutomationParams';
+import { getParamsForFormat, groupParams, automationFormatForEditorMode } from '../../engine/automation/AutomationParams';
 
 export const AutomationPanel: React.FC = () => {
   const patterns = useTrackerStore((s) => s.patterns);
@@ -246,16 +246,7 @@ const RegisterParamsSection: React.FC<{ channelIndex: number; patternId: string;
   const [selectedRegCh, setSelectedRegCh] = useState<number>(channelIndex);
   useEffect(() => { setSelectedRegCh(channelIndex); }, [channelIndex]);
 
-  const fmt: AutomationFormat | null = useMemo(() => {
-    if (editorMode === 'goattracker') return 'gtultra';
-    if (editorMode === 'sidfactory2') return 'sidfactory2';
-    if (editorMode === 'furnace') return 'furnace';
-    if (editorMode === 'hively') return 'hively';
-    if (editorMode === 'klystrack') return 'klystrack';
-    if (editorMode === 'sc68') return 'sc68';
-    if (editorMode === 'classic') return 'uade';
-    return null;
-  }, [editorMode]);
+  const fmt = automationFormatForEditorMode(editorMode);
 
   const allRegisterParams = useMemo(() => {
     if (!fmt) return [];

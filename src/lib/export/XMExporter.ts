@@ -84,24 +84,11 @@ export async function exportAsXM(
 
   // Convert patterns
   // Bake automation curves into effect commands before pattern conversion
-  let exportPatterns = patterns;
-  try {
-    const { useAutomationStore } = await import('@stores/useAutomationStore');
-    const { bakeAutomationForExport } = await import('./AutomationBaker');
-    const { FORMAT_LIMITS } = await import('@/lib/formatCompatibility');
-    const curves = useAutomationStore.getState().curves;
-    if (curves.length > 0) {
-      const bakeResult = bakeAutomationForExport(patterns, curves, FORMAT_LIMITS.XM);
-      exportPatterns = bakeResult.patterns;
-      if (bakeResult.bakedCount > 0) {
-        warnings.push(`${bakeResult.bakedCount} automation curve(s) baked into effect commands.`);
-      }
-      if (bakeResult.overflowRows > 0) {
-        warnings.push(`${bakeResult.overflowRows} row(s) had no free effect slot — automation data lost on those rows.`);
-      }
-      for (const w of bakeResult.warnings) warnings.push(w);
-    }
-  } catch { /* automation store not available */ }
+  const { useAutomationStore } = await import('@stores/useAutomationStore');
+  const { bakeLanesForExport } = await import('./AutomationBaker');
+  const baked = bakeLanesForExport(patterns, useAutomationStore.getState().curves, 'XM');
+  const exportPatterns = baked.patterns;
+  warnings.push(...baked.warnings);
 
   const xmPatterns: XMPatternData[] = exportPatterns.map((pattern) =>
     convertPatternToXM(pattern, effectiveChannels)

@@ -26,7 +26,8 @@
 import { interpolateAutomationValue } from '@/types/automation';
 import type { AutomationCurve } from '@/types/automation';
 import type { Pattern, TrackerCell } from '@/types/tracker';
-import type { FormatConstraints } from '@/lib/formatCompatibility';
+import { FORMAT_LIMITS, type FormatConstraints } from '@/lib/formatCompatibility';
+import { songCapabilities } from '@/lib/formats/songCapabilities';
 
 // ── Types ────────────────────────────────────────────────────────────────────
 
@@ -41,11 +42,14 @@ export interface BakeResult {
   warnings: string[];
 }
 
+/** Format limits plus the format's storable effect types (registry `effectTypes`); absent = every effect. */
+type BakeFormat = FormatConstraints & { effectFits?: (effTyp: number) => boolean };
+
 interface EffectMapping {
   /** Write the interpolated value (0-1) into the cell's available effect slots.
    *  prevValue is the value from the previous row (null if first row) for delta/redundancy.
    *  Returns true if written (or skipped due to redundancy). */
-  write: (cell: TrackerCell, value: number, prevValue: number | null, format: FormatConstraints) => boolean;
+  write: (cell: TrackerCell, value: number, prevValue: number | null, format: BakeFormat) => boolean;
 }
 
 // ── Format Helpers ──────────────────────────────────────────────────────────
@@ -79,7 +83,9 @@ function maxEffectSlots(format: FormatConstraints): number {
  * Try to write an effect command into the first available slot.
  * Supports up to 8 effect slots (IT), 2 (XM/S3M), or 1 (MOD).
  */
-function writeEffect(cell: TrackerCell, effTyp: number, eff: number, format: FormatConstraints): boolean {
+function writeEffect(cell: TrackerCell, effTyp: number, eff: number, format: BakeFormat): boolean {
+  // Never write an effect the format cannot store (same table as the effect picker).
+  if (format.effectFits && !format.effectFits(effTyp)) return false;
   const slots = maxEffectSlots(format);
 
   // Slot 1 (always available)
@@ -574,21 +580,22 @@ function getEffectMapping(param: string, format: FormatConstraints): EffectMappi
   if (p.includes('volume') || p.includes('.vol') || p === 'gain' || p.includes('level') || p.includes('amplitude')) {
     return {
       write: (cell, v, prevValue, fmt) => {
-        const vol = norm(v, 64);
+        const volMax = fmt.volumeRange?.[1] ?? 64;
+        const vol = norm(v, volMax);
 
         // Redundancy: skip if same value as previous row
-        if (prevValue !== null && norm(prevValue, 64) === vol) return true;
+        if (prevValue !== null && norm(prevValue, volMax) === vol) return true;
 
         // Format-specific: XM/IT/S3M prefer volume column
         if (hasVolumeColumn(fmt)) {
           if (cell.volume === 0 || cell.volume === undefined) {
-            cell.volume = 0x10 + Math.min(vol, 64);
+            cell.volume = 0x10 + Math.min(vol, 64); // volume column is 0x10-0x50 whatever the format's range
             return true;
           }
         }
 
         // MOD or volume column occupied: use Cxx (effect type 12)
-        return writeEffect(cell, 12, Math.min(vol, 64), fmt);
+        return writeEffect(cell, 12, vol, fmt);
       },
     };
   }
@@ -624,13 +631,9 @@ function getEffectMapping(param: string, format: FormatConstraints): EffectMappi
 
         if (prevValue !== null && norm(prevValue, 255) === pan) return true;
 
-        // Try volume column panning first (XM/IT/S3M) — frees effect column
-        if (hasVolumeColumn(fmt) && writePanToVolumeColumn(cell, v)) {
-          return true;
-        }
-
-        // Fall back to 8xx effect (effect type 8)
-        return writeEffect(cell, 8, pan, fmt);
+        // 8xx first: 256 steps; the volume column only holds 16 (Cx) and is shared with volume lanes
+        if (writeEffect(cell, 8, pan, fmt)) return true;
+        return hasVolumeColumn(fmt) && writePanToVolumeColumn(cell, v);
       },
     };
   }
@@ -750,8 +753,10 @@ function getEffectMapping(param: string, format: FormatConstraints): EffectMappi
 export function bakeAutomationForExport(
   patterns: Pattern[],
   curves: AutomationCurve[],
-  format: FormatConstraints,
+  limits: FormatConstraints,
+  effectFits?: (effTyp: number) => boolean,
 ): BakeResult {
+  const format: BakeFormat = { ...limits, effectFits };
   // Deep clone to avoid mutating originals
   const baked = structuredClone(patterns);
   const warnings: string[] = [];
@@ -966,4 +971,60 @@ export function getUnbakeableParameters(
     }
   }
   return [...new Set(unbakeable)]; // dedupe
+}
+
+/** Can `param` be baked into `format`'s own effect commands? The one answer for add-time checks and export. */
+export function canBakeParameter(param: string, format: FormatConstraints): boolean {
+  return getEffectMapping(param, format) !== null;
+}
+
+export interface LaneBakeResult {
+  patterns: Pattern[];
+  /** User-facing lines (dropped parameters named); the export door shows each with notify.warning. */
+  warnings: string[];
+}
+
+/**
+ * The one bake step every export that writes a pattern format runs (owner 2026-12-06):
+ * lanes become the format's own commands where it has one, the rest are dropped and named.
+ * `formatKey` is a FORMAT_LIMITS key ('MOD', 'XM', 'IT', 'S3M', 'FUR_...'); a key with no
+ * entry (native / stream formats) bakes nothing and names every lane as dropped.
+ */
+export function bakeLanesForExport(
+  patterns: Pattern[],
+  curves: readonly AutomationCurve[],
+  formatKey: string,
+  formatLabel: string = formatKey,
+): LaneBakeResult {
+  const lanes = exportableLanes(curves);
+  if (lanes.length === 0) return { patterns, warnings: [] };
+  const limits = FORMAT_LIMITS[formatKey];
+  if (!limits) return { patterns, warnings: laneDropWarnings(lanes, formatLabel) };
+  const { effectFits } = songCapabilities({ songFormat: formatKey }, FORMAT_LIMITS);
+  const r = bakeAutomationForExport(patterns, [...lanes], limits, effectFits);
+  const dropped = getUnbakeableParameters([...lanes], limits);
+  const warnings: string[] = [];
+  if (r.bakedCount > 0) warnings.push(`${r.bakedCount} automation lane(s) written as ${formatLabel} effect commands.`);
+  if (r.overflowRows > 0) warnings.push(`${r.overflowRows} row(s) had no free ${formatLabel} effect slot - automation lost on those rows.`);
+  if (dropped.length > 0) warnings.push(droppedLanesWarning(dropped, formatLabel));
+  return { patterns: r.patterns, warnings };
+}
+
+/** Global (bus-wide, channelIndex -1) lanes live only in .dbx; no pattern format has a column for them. */
+function exportableLanes(curves: readonly AutomationCurve[]): AutomationCurve[] {
+  return curves.filter((c) => c.enabled && c.points.length > 0 && c.channelIndex >= 0);
+}
+
+/**
+ * Exports that write no lane yet (Furnace .fur, native / driver formats): name every lane
+ * they leave out. shortcut: Furnace bakes nothing yet, upgrade when FUR_* cells map to Furnace effects.
+ */
+export function laneDropWarnings(curves: readonly AutomationCurve[], formatLabel: string): string[] {
+  const lanes = exportableLanes(curves);
+  return lanes.length ? [droppedLanesWarning(lanes.map((c) => c.parameter), formatLabel)] : [];
+}
+
+function droppedLanesWarning(params: readonly string[], formatLabel: string): string {
+  const names = [...new Set(params)];
+  return `Automation not saved: ${names.join(', ')} - ${formatLabel} has no command for ${names.length === 1 ? 'it' : 'them'}.`;
 }
