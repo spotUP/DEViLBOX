@@ -1789,7 +1789,7 @@ export const DubDeckStrip: React.FC = () => {
       contentClassName={
         deckHidden
           ? 'flex items-center px-2 py-0.5 border-t border-dark-border font-mono'
-          : 'flex flex-col border-t border-dark-border font-mono overflow-y-auto h-[100cqh] gap-1.5 px-2 py-1.5'
+          : 'flex flex-col border-t border-dark-border font-mono overflow-y-auto max-h-[75cqh] gap-1.5 px-2 py-1.5'
       }
     >
       {deckHidden ? (
