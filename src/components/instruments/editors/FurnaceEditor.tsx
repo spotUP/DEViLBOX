@@ -49,6 +49,7 @@ import { WavetableListEditor, type WavetableData } from './WavetableEditor';
 import { ScrollLockContainer } from '@components/ui/ScrollLockContainer';
 import { EnvelopeVisualization, WaveformThumbnail, FMAlgorithmDiagram } from '@components/instruments/shared';
 import { getToneEngine } from '@engine/ToneEngine';
+import { useSongCapabilities } from '@hooks/useSongCapabilities';
 
 // ============================================================================
 // CHIP-SPECIFIC PARAMETER RANGES (from Furnace insEdit.cpp)
@@ -1918,6 +1919,8 @@ const C64Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
   const updateC64 = useCallback((updates: Partial<typeof c64>) => {
     onChange({ c64: { ...C64_DEFAULTS, ...config.c64, ...updates } });
   }, [config.c64, onChange]);
+  const sidFilter = useSongCapabilities().has('sid-filter');
+  const showFilter = sidFilter || !!c64.toFilter;
 
   return (
     <div className="space-y-4 animate-in fade-in slide-in-from-top-2">
@@ -2037,7 +2040,8 @@ const C64Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
         </div>
       </div>
 
-      {/* Filter */}
+      {/* Filter: hidden when the song has no SID chip, unless this instrument already routes to it */}
+      {showFilter && (
       <div className="bg-dark-bgSecondary p-4 rounded-lg border border-dark-border">
         <div className="flex items-center gap-2 mb-4">
           <Volume2 size={16} className="text-purple-400" />
@@ -2111,6 +2115,7 @@ const C64Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
           )}
         </div>
       </div>
+      )}
 
       {/* Advanced Options */}
       <div className="bg-dark-bgSecondary p-4 rounded-lg border border-dark-border">
