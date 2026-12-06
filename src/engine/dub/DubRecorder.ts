@@ -94,7 +94,7 @@ const SEND_PUNCH_IN_MAX_ROWS = 2;
 const TRIGGER_SPIKE_WIDTH_ROWS = 0.05;
 
 /** Last point written per channel, so a ride is thinned rather than transcribed. */
-const lastSendPoint = new Map<number, { row: number; value: number }>();
+const lastSendPoint = new Map<string, { row: number; value: number }>();
 
 /**
  * The parameter a channel's sound-shaping slot is recorded as
@@ -367,7 +367,8 @@ export function startDubRecorder(): () => void {
     if (!useDubStore.getState().armed) return;
     if (currentSongIsTimeBasedLane()) return;     // no automation rows to write on
 
-    const previous = lastSendPoint.get(write.channelId);
+    const pointKey = `${write.channelId}:${write.param ?? ''}`;
+    const previous = lastSendPoint.get(pointKey);
     if (previous) {
       const moved = Math.abs(write.value - previous.value);
       const waited = write.row - previous.row;
@@ -377,7 +378,7 @@ export function startDubRecorder(): () => void {
       // A backwards row means the song looped or the user seeked; the gap
       // rule cannot reason across that, so take the point.
     }
-    lastSendPoint.set(write.channelId, { row: write.row, value: write.value });
+    lastSendPoint.set(pointKey, { row: write.row, value: write.value });
     // Punch-in: a ride over a looped pattern replaces what the last pass wrote
     // between this point and the previous one. Without it every pass left its
     // own points a fraction of a row beside the new ones, and the lane became
@@ -390,7 +391,7 @@ export function startDubRecorder(): () => void {
       const tracker = useTrackerStore.getState();
       const pattern = tracker.patterns[tracker.currentPatternIndex];
       if (!pattern) return;
-      const curveId = ensureSendCurve(pattern.id, write.channelId);
+      const curveId = ensureSendCurve(pattern.id, write.channelId, write.param);
       if (!curveId) return;
       const auto = useAutomationStore.getState();
       if (replaceFrom !== null) {
@@ -437,11 +438,11 @@ export function startDubRecorder(): () => void {
  * use: a fader ride is a continuous movement, and stepping between the thinned
  * points would replay a smooth gesture as a staircase.
  */
-function ensureSendCurve(patternId: string, channelIndex: number): string {
+function ensureSendCurve(patternId: string, channelIndex: number, override?: string): string {
   const store = useAutomationStore.getState();
   // channelIndex -1 is the master fader: one bus-wide gesture, so one curve on
   // the global lane, never a copy in every channel (2026-12-06).
-  const param = (channelIndex < 0 ? MASTER_SEND_LANE_PARAM : `dub.${CHANNEL_SEND_PARAM}`) as AutomationParameter;
+  const param = (override ?? (channelIndex < 0 ? MASTER_SEND_LANE_PARAM : `dub.${CHANNEL_SEND_PARAM}`)) as AutomationParameter;
   const existing = store.getCurvesForPattern(patternId, channelIndex)
     .find(c => c.parameter === param);
   if (existing) return existing.id;

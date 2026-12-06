@@ -42,6 +42,8 @@ import { DUB_RETURN_GAIN_MAX } from '../../types/dub';
 import { encodeChannelShapeLane, type ChannelShapeKind } from '../../lib/dub/channelShape';
 import { CHANNEL_OP_MOVE_IDS } from '../../components/dub/channelOps';
 import { resolveLiveDubTargetChannels } from '../../components/dub/dubTarget';
+import { MASTER_ALL_PARAM, masterAllSends } from '../../engine/dub/chooseRide';
+import { dubSendBaselines } from '../../lib/dub/channelSendBaseline';
 
 // ============================================================================
 // Route Table Types
@@ -355,6 +357,33 @@ function routeTransportParameter(param: string, value: number): void {
   }
 }
 
+/** Channel sends the running master ALL ride started from. Latched on the
+ *  ride's first write, cleared when it comes back to 0, so the transient
+ *  writes in between never compound into the prior. shortcut: a user fader
+ *  move mid-ride is overwritten until the ride lands; track it if that bites. */
+let masterAllPrior: number[] | null = null;
+
+function routeMasterAllRide(value: number, source: 'live' | 'lane'): void {
+  const v = Math.max(0, Math.min(1, value));
+  void import('../../stores/useMixerStore').then(({ useMixerStore }) => {
+    const mixer = useMixerStore.getState();
+    if (!masterAllPrior) {
+      if (v <= 0) return; // not riding, nothing to restore
+      masterAllPrior = mixer.channels.map((c, ch) => dubSendBaselines.peek(ch)?.dubSend ?? c?.dubSend ?? 0);
+    }
+    masterAllSends(masterAllPrior, v).forEach((send, ch) => {
+      mixer.setChannelDubSend(ch, send, { source, transient: true });
+    });
+    if (v <= 0) masterAllPrior = null;
+  });
+  if (source !== 'live') return;
+  void (async () => {
+    const { publishChannelSend } = await import('../../lib/dub/channelSendStream');
+    const { getCurrentRow } = await import('../../engine/dub/dubGrid');
+    publishChannelSend({ channelId: -1, param: MASTER_ALL_PARAM, value: v, row: getCurrentRow(), source });
+  })().catch(() => { /* dub subsystem not loaded — nothing is listening */ });
+}
+
 function routeDubParameter(param: string, value: number, source: 'live' | 'lane' = 'live'): void {
   // Per-channel shaping slot, before the move parser for the same reason as the send.
   if (param.startsWith(SHAPE_SLOT_PREFIX)) {
@@ -388,6 +417,16 @@ function routeDubParameter(param: string, value: number, source: 'live' | 'lane'
     void import('../../stores/useMixerStore').then(({ useMixerStore }) => {
       useMixerStore.getState().setAllChannelDubSends(value, { source });
     });
+    return;
+  }
+
+  // 0a'. Master ALL ride — Auto Dub throwing the whole mix (0 = every
+  //      channel at its own send, 1 = every send open). ONE gesture, so it is
+  //      recorded once, on the global lane, and replays through here. The
+  //      channel writes are transient: recording them per channel drew the
+  //      same curve in every channel's lane (2026-12-06).
+  if (param === MASTER_ALL_PARAM) {
+    routeMasterAllRide(value, source);
     return;
   }
 

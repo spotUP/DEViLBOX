@@ -20,6 +20,9 @@
 export interface ChannelSendWrite {
   /** Channel index, or -1 for the master send (every channel at once). */
   channelId: number;
+  /** Lane parameter when it is not the channel/master send itself, e.g. the
+   *  Auto Dub master ALL ride ('dub.masterSendAll'), recorded on the global lane. */
+  param?: string;
   /** The fader position, 0..1, before any curve mapping. */
   value: number;
   /** Row it was written on, from the same clock the router uses. */

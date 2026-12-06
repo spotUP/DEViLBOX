@@ -16,7 +16,7 @@
 
 import { getPersona, type AutoDubPersona } from './AutoDubPersonas';
 import { getToneEngine } from '../ToneEngine';
-import { chooseRide, clampRide, MASTER_ALL_PARAM, masterAllSends } from './chooseRide';
+import { chooseRide, clampRide, MASTER_ALL_PARAM } from './chooseRide';
 import { RideBook } from './rideRunner';
 import { dubSendBaselines } from '@/lib/dub/channelSendBaseline';
 import { readDubParameter, routeParameterToEngine } from '@/midi/performance/parameterRouter';
@@ -1901,20 +1901,11 @@ let _rollArmed = false;
 const _rideBook = new RideBook();
 let _lastRideBar: number | null = null;
 let _lastMasterRideBar: number | null = null;
-/** Channel sends when the master ALL ride started; the ride returns to them. */
-let _masterAllPrior: number[] = [];
-
-/** Write one ride value. The master ALL ride writes every channel send, the
- *  same store action the deck's ALL button and master fader use, so the
- *  faders visibly move. */
+/** Write one ride value. The master ALL ride goes through the router as ONE
+ *  parameter: the router opens every channel send from where it rested and
+ *  records the ride once, on the global lane. */
 function writeRideValue(param: string, value: number): void {
-  if (param !== MASTER_ALL_PARAM) {
-    routeParameterToEngine(param, value, undefined, 'live');
-    return;
-  }
-  masterAllSends(_masterAllPrior, value).forEach((v, ch) => {
-    routeParameterToEngine(`dub.channelSend.ch${ch}`, v, undefined, 'live');
-  });
+  routeParameterToEngine(param, value, undefined, 'live');
 }
 
 /** Ride clock period. The planner decides every TICK_MS (250 ms); a ride moved
@@ -2338,9 +2329,6 @@ function tickImpl(): void {
       const clamped = clampRide(ride);
       const isMaster = clamped.param === MASTER_ALL_PARAM;
       const from = isMaster ? 0 : readDubParameter(clamped.param);
-      if (isMaster) {
-        _masterAllPrior = Array.from({ length: channelCount }, (_, ch) => restingSend(ch) ?? 0);
-      }
       if (from !== null && _rideBook.start(clamped, from, bar + barPos, performance.now())) {
         if (isMaster) _lastMasterRideBar = bar;
         else _lastRideBar = bar;

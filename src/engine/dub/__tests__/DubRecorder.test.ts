@@ -295,6 +295,28 @@ describe('DubRecorder — automation store write path', () => {
     expect(master!.points.map(pt => pt.value)).toEqual([0.7, 0.2]);
   });
 
+  // Auto Dub's ALL ride wrote every channel through the per-channel send
+  // path, so each channel drew a copy of the same curve.
+  it('the Auto Dub ALL ride records one global lane and no channel lanes', async () => {
+    const allPoints = () =>
+      getCurves('p0', -1).find(c => c.parameter === 'dub.masterSendAll')?.points.length ?? 0;
+    setRow(8);
+    routeParameterToEngine('dub.masterSendAll', 0.6, undefined, 'live');
+    await vi.waitFor(() => expect(allPoints()).toBe(1));
+    setRow(12);
+    routeParameterToEngine('dub.masterSendAll', 0, undefined, 'live');
+    await vi.waitFor(() => expect(allPoints()).toBe(2));
+
+    for (let ch = 0; ch < 4; ch++) {
+      expect(
+        getCurves('p0', ch).some(c => c.parameter === 'dub.channelSend'),
+        `the ALL ride drew a lane on channel ${ch}`,
+      ).toBe(false);
+    }
+    const all = getCurves('p0', -1).find(c => c.parameter === 'dub.masterSendAll')!;
+    expect(all.points.map(pt => pt.value)).toEqual([0.6, 0]);
+  });
+
   it('a channel send ride draws only on its own channel', () => {
     publishChannelSend({ channelId: 2, value: 0.5, row: 4, source: 'live' });
     for (let ch = 0; ch < 4; ch++) {
