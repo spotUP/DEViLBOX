@@ -28,8 +28,9 @@ import { neoGeoDroppedEffectWarning } from '@/lib/export/neogeo/neoGeoChannelEff
 // One warning per dropped message (channel kind + effect) per session; entry is never blocked.
 const warnedDroppedEffects = new Set<string>();
 
-/** Format effect gate for typed entry: same rule as the effect picker (songCapabilities.effectFits). Warns and returns true when refused. */
-function refuseEffect(effTyp: number): boolean {
+/** Format effect gate for typed entry: same rule as the effect picker (songCapabilities.effectFits). Warns and returns true when refused.
+ *  Furnace-notation entry is not gated: those cells hold Furnace codes, and Furnace has no effectTypes list. */
+export function refuseEffect(effTyp: number): boolean {
   const f = useFormatStore.getState();
   const reason = songCapabilities({
     activeFormatId: f.activeFormatId, editorMode: f.editorMode, songFormat: f.songFormat,

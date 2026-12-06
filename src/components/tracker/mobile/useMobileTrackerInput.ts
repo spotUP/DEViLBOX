@@ -15,6 +15,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useTransportStore, useTrackerStore, useCursorStore, useInstrumentStore, useEditorStore } from '@stores';
 import { useOrientation } from '@/hooks/useOrientation';
 import { haptics } from '@/utils/haptics';
+import { refuseEffect } from '@/hooks/tracker/input/useEffectInput';
 
 /** Piano input collapse states. */
 export type PianoState = 'full' | 'compact' | 'hidden';
@@ -130,7 +131,7 @@ export function useMobileTrackerInput(isCustomFormat: boolean): MobileTrackerInp
     switch (columnType) {
       case 'instrument': setCell(channelIndex, rowIndex, { instrument: value }); break;
       case 'volume': setCell(channelIndex, rowIndex, { volume: value }); break;
-      case 'effTyp': setCell(channelIndex, rowIndex, { effTyp: value }); break;
+      case 'effTyp': if (refuseEffect(value)) return; setCell(channelIndex, rowIndex, { effTyp: value }); break;
       case 'effParam': setCell(channelIndex, rowIndex, { eff: value }); break;
     }
     moveCursor('right');

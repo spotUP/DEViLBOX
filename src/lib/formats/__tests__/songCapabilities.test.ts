@@ -117,3 +117,15 @@ describe('per-value limits', () => {
     expect(trackerViewFits(songCapabilities({}, LIMITS), 'grid')).toBe(true);
   });
 });
+
+describe('typed effect gate shared by keyboard and mobile hex entry', () => {
+  it('refuses an effect the active format cannot store and lets fitting ones through', async () => {
+    const { refuseEffect } = await import('@/hooks/tracker/input/useEffectInput');
+    const { useFormatStore } = await import('@stores/useFormatStore');
+    useFormatStore.setState({ activeFormatId: 'mod' });
+    expect(refuseEffect(35)).toBe(true);
+    expect(refuseEffect(0x0c)).toBe(false);
+    useFormatStore.setState({ activeFormatId: null });
+    expect(refuseEffect(35)).toBe(false);
+  });
+});
