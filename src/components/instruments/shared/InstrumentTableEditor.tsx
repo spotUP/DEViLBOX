@@ -41,7 +41,7 @@ export const InstrumentTableEditor: React.FC<InstrumentTableEditorProps> = ({
   return (
     <div className={`flex flex-col gap-2 ${height === 'fill' ? 'flex-1 min-h-0' : ''}`}>
       <div className="flex items-center justify-between">
-        <SectionLabel color="var(--color-accent-primary)" label={label} />
+        <SectionLabel color="var(--color-accent)" label={label} />
         {(onInsertRow || onDeleteRow) && (
           <div className="flex gap-1">
             {onInsertRow && <Button size="sm" onClick={() => onInsertRow(cursorRow.current)}>Insert Step</Button>}

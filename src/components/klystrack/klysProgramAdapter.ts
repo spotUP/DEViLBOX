@@ -23,7 +23,7 @@ export function KLYS_PROGRAM_COLUMNS(baseNote: number): ColumnDef[] {
   return [
     {
       key: 'cmd', label: 'Command', charWidth: 4, type: 'hex', hexDigits: 4,
-      color: 'var(--color-accent-primary)', emptyColor: 'var(--color-border-light)',
+      color: 'var(--color-accent)', emptyColor: 'var(--color-border-light)',
       emptyValue: KLYS_EMPTY_STEP, formatter: (word) => hex4(klysStepInstruction(word)),
     },
     {

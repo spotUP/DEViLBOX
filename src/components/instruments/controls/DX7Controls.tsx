@@ -106,7 +106,7 @@ export const DX7Controls: React.FC<DX7ControlsProps> = ({ instrument, onChange, 
   return (
     <div className="flex flex-col gap-3 text-xs">
       <div className={PANEL}>
-        <SectionLabel label="Current Voice" color="var(--color-accent-primary)" />
+        <SectionLabel label="Current Voice" color="var(--color-accent)" />
         <div className="flex items-center gap-3 flex-wrap">
           <div className="text-accent-primary text-lg font-bold font-mono tracking-wide min-w-[10ch]">{voiceName || '...'}</div>
           {onRename && <Dx7VoiceNameField name={voiceName} onCommit={onRename} />}
@@ -119,14 +119,14 @@ export const DX7Controls: React.FC<DX7ControlsProps> = ({ instrument, onChange, 
 
       {library && (
         <div className={PANEL}>
-          <SectionLabel label={`Library (${library.banks.length} banks, ${library.banks.reduce((n, b) => n + b.voices.length, 0)} voices)`} color="var(--color-accent-primary)" />
+          <SectionLabel label={`Library (${library.banks.length} banks, ${library.banks.reduce((n, b) => n + b.voices.length, 0)} voices)`} color="var(--color-accent)" />
           <Dx7LibraryBrowser library={library} current={libraryCurrent} onPick={pickLibraryVoice} />
         </div>
       )}
 
       {presetNames.length > 0 && (
         <div className={PANEL}>
-          <SectionLabel label="Built-in Presets" color="var(--color-accent-primary)" />
+          <SectionLabel label="Built-in Presets" color="var(--color-accent)" />
           <div className="grid grid-cols-[repeat(auto-fill,minmax(8rem,1fr))] gap-1">
             {presetNames.map(name => (
               <button
@@ -145,7 +145,7 @@ export const DX7Controls: React.FC<DX7ControlsProps> = ({ instrument, onChange, 
 
       {manifest && (
         <div className={PANEL}>
-          <SectionLabel label={`Factory Patch Banks (${manifest.banks.length} banks, ${manifest.banks.length * 32} voices)`} color="var(--color-accent-primary)" />
+          <SectionLabel label={`Factory Patch Banks (${manifest.banks.length} banks, ${manifest.banks.length * 32} voices)`} color="var(--color-accent)" />
           <CustomSelect
             value={String(selectedBank)}
             onChange={(v) => pickPatch(Number(v), 0)}
@@ -175,7 +175,7 @@ export const DX7Controls: React.FC<DX7ControlsProps> = ({ instrument, onChange, 
         onDragOver={(e) => e.preventDefault()}
         onDrop={(e) => { e.preventDefault(); const file = e.dataTransfer.files[0]; if (file) void handleFile(file); }}
       >
-        <SectionLabel label="SysEx File" color="var(--color-accent-primary)" />
+        <SectionLabel label="SysEx File" color="var(--color-accent)" />
         <div className="flex items-center gap-3 flex-wrap">
           <PatchLoadButton synthType="DX7" label="Load SysEx File" onLoad={(buffer, name) => void handleFile(new File([buffer], name))} />
           <span className="text-text-muted text-[10px] font-mono">{importStatus || 'A 32-voice bulk dump or a single-voice dump; drop a file here too'}</span>

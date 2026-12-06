@@ -72,7 +72,7 @@ export const MusicLineChannelStatus: React.FC = () => {
             }}
           >
             <span>{String(clampedPos).padStart(2, '0')}</span>
-            <span style={{ color: 'var(--color-accent-primary)' }}>
+            <span style={{ color: 'var(--color-accent)' }}>
               {String(part).padStart(2, '0')}
             </span>
             <span>{String(row).padStart(2, '0')}</span>

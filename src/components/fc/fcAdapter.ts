@@ -195,8 +195,8 @@ const col = (key: string, label: string, digits: number, color: string, readOnly
 export const FC_STEP_COLUMNS: ColumnDef[] = [
   col('step', 'Step', 2, 'var(--color-text-muted)', true),
   col('wave', 'Wave', 2, 'var(--color-accent-highlight)'),
-  col('arp', 'Arp', 2, 'var(--color-accent-primary)'),
-  col('vol', 'Vol', 2, 'var(--color-accent-secondary)'),
+  col('arp', 'Arp', 2, 'var(--color-accent)'),
+  col('vol', 'Vol', 2, 'var(--color-text)'),
   col('cmd', 'Cmd', 4, 'var(--color-text-secondary)', true),
 ];
 

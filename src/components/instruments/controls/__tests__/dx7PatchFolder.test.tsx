@@ -12,7 +12,7 @@ import { loadFixture } from '../../../../engine/uprough/__tests__/loadFixture';
 
 const manifest = loadFixture<string[]>(import.meta.url, '../../../../generated/file-manifest.json');
 
-const fakeSynth = { loadSysex: vi.fn(), _loadVcedData: vi.fn() };
+const fakeSynth = { loadSysex: vi.fn(), loadVoiceSysex: vi.fn(), _loadVcedData: vi.fn() };
 const fakeEngine = {
   instruments: new Map<number, unknown>(),
   instancesOf: () => [fakeSynth],
@@ -31,7 +31,7 @@ const pickedFetches: string[] = [];
 
 beforeEach(() => {
   pickedFetches.length = 0;
-  fakeSynth.loadSysex.mockClear();
+  fakeSynth.loadVoiceSysex.mockClear();
   fakeEngine.instruments.set((7 << 16) | 0xFFFF, fakeSynth);
   vi.stubGlobal('fetch', async (url: string) => {
     const m = /data\/sysex\/dx7\/([^/?]+)$/.exec(String(url));
@@ -62,13 +62,13 @@ describe('DX7 Load SysEx File opens the bundled DX7 folder', () => {
     fireEvent.doubleClick(screen.getByText(PICKED));
 
     // Sentinel: handleLoad's pick-file branch fetched exactly the picked bundled file (the song-load branch would not).
-    await waitFor(() => expect(fakeSynth.loadSysex).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(fakeSynth.loadVoiceSysex).toHaveBeenCalledTimes(1));
     expect(pickedFetches).toEqual([PICKED]);
     // The firmware got the bank bytes of the real file.
-    const sent = new Uint8Array(fakeSynth.loadSysex.mock.calls[0][0] as ArrayBuffer);
+    const sent = fakeSynth.loadVoiceSysex.mock.calls[0][0] as Uint8Array;
     expect(sent.length).toBeGreaterThan(4000);
     // The instrument forgets its library/preset selection: the file is now the voice source.
-    expect(onChange).toHaveBeenCalledWith({ dx7: { libraryBank: undefined, bank: undefined, vcedPreset: undefined, vced: undefined } });
+    expect(onChange).toHaveBeenCalledWith({ dx7: { sysex: expect.any(String), libraryBank: undefined, bank: undefined, vcedPreset: undefined, vced: undefined } });
     // Browser closed after the pick.
     await waitFor(() => expect(screen.queryByText(PICKED)).toBeNull());
   });

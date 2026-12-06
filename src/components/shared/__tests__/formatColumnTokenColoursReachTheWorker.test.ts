@@ -1,5 +1,5 @@
 /**
- * FORMAT-COLUMN-TOKEN-COLOURS: a ColumnDef colour given as a design token (`var(--color-accent-primary)`) reached
+ * FORMAT-COLUMN-TOKEN-COLOURS: a ColumnDef colour given as a design token (`var(--color-accent)`) reached
  * the worker as neutral gray, because the spec converter only parsed hex. toColumnSpec is the one place column
  * specs are handed to the worker; it resolves tokens to their concrete value there.
  */
