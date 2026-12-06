@@ -257,6 +257,8 @@ setFormatUi("s3m", { family: "pc-tracker", usesSamples: true, chipFamilies: ["pc
 // chipFamilies absent: Furnace chips vary per song; songCapabilities derives them from furnaceNative.chipIds (furnaceChipFamilies.ts).
 setFormatUi("furnace", { family: "chip-fm", macros: true, wavetables: true }, "Furnace");
 setFormatUi("goattracker", { family: "sid", usesSamples: false, chipFamilies: ["sid"], macros: false, wavetables: false, filter: "sid" }, "GoatTracker");
+setFormatUi("sidfactory2", { family: "sid", usesSamples: false, chipFamilies: ["sid"], macros: false, wavetables: false, filter: "sid" }, "SID Factory II");
+setFormatUi("cheesecutter", { family: "sid", usesSamples: false, chipFamilies: ["sid"], macros: false, wavetables: false, filter: "sid" }, "CheeseCutter");
 setFormatUi("sid", { family: "stream", hasPatternGrid: false, usesSamples: false, chipFamilies: ["sid"], macros: false, wavetables: false, filter: "sid", timeMode: true }, "SID file");
 setFormatUi("hively", { family: "synth-engine", usesSamples: false, chipFamilies: ["wavetable"], macros: false, filter: "generic", limits: "HVL" }, "HivelyTracker");
 setFormatUi("klystrack", { family: "synth-engine", usesSamples: true, macros: false, filter: "generic" }, "Klystrack");

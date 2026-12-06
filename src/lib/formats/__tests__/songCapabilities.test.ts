@@ -44,6 +44,9 @@ describe('songCapabilities', () => {
     expect(resolveCapabilityFormatId({ editorMode: 'goattracker' })).toBe('goattracker');
     expect(resolveCapabilityFormatId({ editorMode: 'musicline' })).toBe('musicLine');
     expect(resolveCapabilityFormatId({ hasRawSid: true })).toBe('sid');
+    for (const mode of ['sidfactory2', 'cheesecutter']) {
+      expect(songCapabilities({ editorMode: mode }).ui?.family).toBe('sid');
+    }
     const sid = songCapabilities({ editorMode: 'goattracker' });
     expect(sid.has('sid-filter')).toBe(true);
     expect(sid.has('fm')).toBe(false);

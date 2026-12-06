@@ -43,7 +43,7 @@ export interface SongCapabilities {
 const SONG_FORMAT_IDS: Record<string, string> = { MOD: 'mod', XM: 'xm', IT: 'it', S3M: 's3m', HVL: 'hively', AHX: 'hively' };
 const EDITOR_MODE_IDS: Record<string, string> = {
   furnace: 'furnace', goattracker: 'goattracker', hively: 'hively', klystrack: 'klystrack',
-  tfmx: 'tfmx', sc68: 'sc68', musicline: 'musicLine',
+  tfmx: 'tfmx', sc68: 'sc68', musicline: 'musicLine', sidfactory2: 'sidfactory2', cheesecutter: 'cheesecutter',
 };
 
 const CAP_NAMES: Record<SongCapability, string> = {

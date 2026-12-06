@@ -15,6 +15,7 @@ import { getPersona } from '@/engine/dub/AutoDubPersonas';
 import { DUB_PART_COLORS } from '@/constants/dubPartColors';
 import { startAutoDub, stopAutoDub, isAutoDubRunning, AUTO_DUB_RULE_MOVES } from '@/engine/dub/AutoDub';
 import { useFormatStore } from '@/stores/useFormatStore';
+import { useSongCapabilities } from '@hooks/useSongCapabilities';
 import { supportsChannelIsolation } from '@engine/tone/ChannelRoutedEffects';
 import { useNotificationStore } from '@/stores/useNotificationStore';
 import { useMixerStore } from '@/stores/useMixerStore';
@@ -78,7 +79,9 @@ export const AutoDubPanel: React.FC<AutoDubPanelProps> = ({ busEnabled, open: op
   const eqDepthMult = useDubStore(s => s.autoDubEqDepthMult ?? 1.0);
   const setEqDepthMult = useDubStore(s => s.setAutoDubEqDepthMult);
   const editorMode = useFormatStore(s => s.editorMode);
-  const hasSidData = useFormatStore(s => s.c64SidFileData !== null);
+  const caps = useSongCapabilities();
+  // SID trackers and raw SID files only; a Furnace C64 song has per-channel isolation.
+  const isSID = caps.ui?.family === 'sid' || caps.formatId === 'sid';
 
   const [pos, setPos] = useState({ top: 0, left: 0 });
   const dropRef = useRef<HTMLDivElement | null>(null);
@@ -125,7 +128,6 @@ export const AutoDubPanel: React.FC<AutoDubPanelProps> = ({ busEnabled, open: op
         // Sends are seeded by startAutoDub itself (seedAutoDubSends), on every start.
         startAutoDub();
 
-        const isSID = hasSidData || ['sidfactory2', 'cheesecutter', 'goattracker'].includes(editorMode);
         if (isSID) {
           import('@hooks/drumpad/useMIDIPadRouting').then(({ getDrumPadEngine }) => {
             const dpEngine = getDrumPadEngine();
@@ -148,7 +150,7 @@ export const AutoDubPanel: React.FC<AutoDubPanelProps> = ({ busEnabled, open: op
     } else {
       if (isAutoDubRunning()) stopAutoDub();
     }
-  }, [enabled, busEnabled, editorMode, hasSidData]);
+  }, [enabled, busEnabled, editorMode, isSID]);
 
   // Panic event halts Auto Dub
   useEffect(() => {
