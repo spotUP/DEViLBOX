@@ -188,7 +188,7 @@
   .te.amiga.ahx, .te.amiga.ahx * { text-shadow:var(--px) var(--py) 0 var(--sh); } /* AHX font drop shadow, colour measured from shots/ahx.jpg */
   .te.bevel .bar b { border-color:var(--bvl) var(--bvd) var(--bvd) var(--bvl); } /* raised button: light top/left, dark bottom/right, sampled from the card's shot */
   .te.btnc .bar b:not(.on) { background:var(--btn); border-color:var(--btnB); border-width:2px; } /* btnBg/btnBorder keys: Fred Editor face #babba9, 2px black outline, from shots/fred-editor.jpg */
-  .te.btnc.bevel .bar b:not(.on) { border-color:var(--bvl) var(--bvd) var(--bvd) var(--bvl); } /* bevel beats btnBorder when a card sets both: OctaMED raised buttons, shots/octamed */
+  .te.btnc.bevel .bar b:not(.on) { border-color:var(--bbl) var(--bbd) var(--bbd) var(--bbl); color:var(--btnT); } /* bevel beats btnBorder when a card sets both: OctaMED raised buttons, shots/octamed */
   .te.sidet .side, .te.sidet .side .l i { color:var(--sideT); } .te.sidet .side .t { background:var(--side); color:var(--sideT); } /* sideText key: list text + title bar on the list background */
   .te.flat .bar b { border-color:transparent; }
   .te.strict .bar.sub, .te.strict .sc { background:var(--c); } .te.strict .bar .sep { background:var(--ct); } .te.strict .hd s { opacity:1; } /* strict key: fixed hardware palette, no color-mix or opacity shades */
@@ -340,12 +340,12 @@ var FAILED_NOTE = ' - failed capture: instrument editor only, not a colour refer
     { name:'Pokemon Mini', font:'unscii', logo:'logos/pokemon-mini.svg', plat:'Nintendo, 2001', why:'Grey-green LCD in a purple or blue shell.',
       chrome:'#6a4c9c', chromeText:'#e8e0f4', bg:'#161420', alt:'#1c1a28', beat:'#262334', cur:'#a8b890', curText:'#161420',
       note:'#c8d4b4', ins:'#b49ce0', vol:'#8c9c7c', fx:'#d4c8ec', num:'#5c5674', numBeat:'#b49ce0', head:'#3a2c58', headText:'#e8e0f4' },
-    {name:'FastTracker 2',plat:'DOS',font:'vga',why:'Palette from FastTracker 2 (source code, confidence medium). Source: third-party/fast tracker 2/src/ft2_tables.c palTable preset 0 \'Arctic\' (the original FT2 default) + ft2_pattern_draw.c; panels PAL_DESKTOP, scopes PAL_PATTEXT on PAL_BCKGRND (scopes/ft2_scopes.c). Roles the editor does not define are derived from the measured ones.',
-      chrome:'#6d92a2',chromeText:'#ffffff',
-      bg:'#000000',alt:'#06080a',beat:'#0e1317',
-      cur:'#283438',curText:'#ffffff',
-      note:'#799aff',ins:'#799aff',vol:'#799aff',fx:'#799aff',num:'#799aff',numBeat:'#799aff',
-      head:'#6d92a2',headText:'#ffffff', scope:'#799aff', bevel:['#c7ffff','#283438'], rawBlack:true},
+    {name:'FastTracker 2',plat:'DOS',font:'vga',why:'Palette from ft2-clone (source code, confidence high). Source: third-party/fast tracker 2/src/ft2_tables.c palTable preset 8 \'Dark Mode\' (ft2-clone default, ft2_config.h) + ft2_pattern_draw.c: pattern text PAL_PATTEXT on PAL_BCKGRND, current row bar PAL_DESKTOP with PAL_FORGRND text, every 4th row number PAL_BLCKTXT, channel numbers PAL_MOUSEPT, panels PAL_DESKTOP with PAL_DSKTOP1/PAL_DSKTOP2 bevels (ft2_gui.c drawFramework), buttons PAL_BUTTONS. FT2 has no row tint, so alt and beat stay black.',
+      chrome:'#2c3034',chromeText:'#dfdfe3',labelText:'#dfdfe3',
+      bg:'#000000',alt:'#000000',beat:'#000000',
+      cur:'#2c3034',curText:'#dfdfe3',
+      note:'#7d92aa',ins:'#7d92aa',vol:'#7d92aa',fx:'#7d92aa',num:'#7d92aa',numBeat:'#becbdb',numBg:'#000000',
+      head:'#2c3034',headText:'#ffffff', scope:'#7d92aa', bevel:['#596169','#0c1010'], btnBg:'#828286', btnBorder:'#3c3c3c', btnText:'#000000', btnBevel:['#cbcbd3','#3c3c3c'], rawBlack:true},
     {name:'Impulse Tracker 2',plat:'DOS',font:'vga',why:'Palette from Impulse Tracker 2 (source code, confidence medium). Source: https://github.com/schismtracker/schismtracker/blob/master/schism/palettes.c (\'Camouflage (default)\') + schism/page_patedit.c. Roles the editor does not define are derived from the measured ones.',
       chrome:'#7d5945',chromeText:'#ebebca',
       bg:'#000000',alt:'#000000',beat:'#1c1512',
@@ -743,12 +743,12 @@ var FAILED_NOTE = ' - failed capture: instrument editor only, not a colour refer
       cur:'#b9ccd7',curText:'#1e2c44',
       note:'#d2f3f7',ins:'#d2f3f7',vol:'#d2f3f7',fx:'#d2f3f7',num:'#d2f3f7',numBeat:'#d2f3f7',
       head:'#1e2c44',headText:'#d2f3f7',btnBg:'#d4d0c8',bevel:['#ffffff','#808080'],numBg:'#1e2c44'},
-    {name:'Composer 669',font:'vga',plat:'DOS',draft:true,why:'Estimate taken from the Scream Tracker 3 palette for the DOS platform; this editor was not measured.',
-      chrome:'#a69255',chromeText:'#514528',
-      bg:'#000000',alt:'#302c28',beat:'#302c28',
+    {name:'Composer 669',font:'vga',plat:'DOS',why:'Measured from a 640x400 text-mode capture: black pattern with a slate band every 4th row, teal row numbers and header, navy frame, cyan title text on a blue bar.',
+      chrome:'#1c3855',chromeText:'#00d3ff',
+      bg:'#000000',alt:'#000000',beat:'#283441',
       cur:'#ffdf86',curText:'#000000',
-      note:'#9a9692',ins:'#9a9692',vol:'#9a9692',fx:'#9a9692',num:'#514528',numBeat:'#514528',
-      head:'#a69255',headText:'#514528'},
+      note:'#82bedf',ins:'#698a9a',vol:'#698a9a',fx:'#698a9a',num:'#007d75',numBeat:'#007d75',
+      head:'#007d75',headText:'#00c7be',labelText:'#007d75',numBg:'#000000'},
     {name:'MultiTracker',font:'vga',plat:'DOS',draft:true,why:'Estimate taken from the Scream Tracker 3 palette for the DOS platform; this editor was not measured.',
       chrome:'#a69255',chromeText:'#514528',
       bg:'#000000',alt:'#302c28',beat:'#302c28',
@@ -785,12 +785,12 @@ var FAILED_NOTE = ' - failed capture: instrument editor only, not a colour refer
       cur:'#ffdf86',curText:'#000000',
       note:'#9a9692',ins:'#9a9692',vol:'#9a9692',fx:'#9a9692',num:'#514528',numBeat:'#514528',
       head:'#a69255',headText:'#514528'},
-    {name:'Real Tracker',font:'vga',plat:'DOS',draft:true,why:'Estimate taken from the Scream Tracker 3 palette for the DOS platform; this editor was not measured.',
-      chrome:'#a69255',chromeText:'#514528',
-      bg:'#000000',alt:'#302c28',beat:'#302c28',
+    {name:'Real Tracker',font:'vga',plat:'DOS',why:'Measured from a downscaled capture: black pattern area under VGA light-grey panels with a cyan title bar; text colours are too blurred to sample.',
+      chrome:'#a8a8a8',chromeText:'#514528',
+      bg:'#000000',alt:'#000000',beat:'#302c28',
       cur:'#ffdf86',curText:'#000000',
       note:'#9a9692',ins:'#9a9692',vol:'#9a9692',fx:'#9a9692',num:'#514528',numBeat:'#514528',
-      head:'#a69255',headText:'#514528'},
+      head:'#00a8a8',headText:'#514528',bevel:['#dadada','#545454']},
     {name:'Disorder Tracker 2',font:'vga',plat:'DOS',draft:true,why:'Estimate taken from the Scream Tracker 3 palette for the DOS platform; this editor was not measured.',
       chrome:'#a69255',chromeText:'#514528',
       bg:'#000000',alt:'#302c28',beat:'#302c28',
@@ -935,12 +935,12 @@ var FAILED_NOTE = ' - failed capture: instrument editor only, not a colour refer
       cur:'#888888',curText:'#000000',
       note:'#3344ff',ins:'#3344ff',vol:'#3344ff',fx:'#3344ff',num:'#3344ff',numBeat:'#3344ff',
       head:'#555555',headText:'#bbbbbb'},
-    {name:'Buzzic',font:'vga',plat:'Windows',draft:true,why:'Estimate taken from the OpenMPT palette for the Windows platform; this editor was not measured.',
-      chrome:'#f0f0f0',chromeText:'#000000',
+    {name:'Buzzic',font:'vga',plat:'Windows',why:'Measured from two exact captures: a Windows classic dialog tool with a white grid, black text and pastel row tints, not an OpenMPT-style dark pattern view.',
+      chrome:'#d4d0c8',chromeText:'#000000',
       bg:'#ffffff',alt:'#e0e8e0',beat:'#e0e8e0',
       cur:'#c0c0c0',curText:'#000000',
-      note:'#000080',ins:'#008080',vol:'#008000',fx:'#808000',num:'#000000',numBeat:'#000000',
-      head:'#f0f0f0',headText:'#000000'},
+      note:'#000000',ins:'#008080',vol:'#008000',fx:'#808000',num:'#000000',numBeat:'#000000',
+      head:'#f0f0f0',headText:'#000000',bevel:['#ffffff','#808080'],btnBg:'#d4d0c8',btnBorder:'#404040'},
     {name:'AXS',font:'vga',plat:'DOS',draft:true,why:'Estimate taken from the Scream Tracker 3 palette for the DOS platform; this editor was not measured.',
       chrome:'#a69255',chromeText:'#514528',
       bg:'#000000',alt:'#302c28',beat:'#302c28',
@@ -1090,7 +1090,7 @@ var FAILED_NOTE = ' - failed capture: instrument editor only, not a colour refer
     }
     const sw = ['chrome','bg','cur','note','ins','vol','fx','numBeat'].map(k => `<i title="${k} ${t[k]}" style="background:${t[k]}"></i>`).join('');
     card.innerHTML = `<h3>${t.name}<span>${t.plat}</span></h3><div class="why">${t.draft ? '<b>Draft palette: not measured.</b> ' : ''}${t.why}</div>
-      <div class="te${am ? ' amiga' : ''}${t.dkin ? ' dkin' : ''}${t.font ? ' ' + t.font : ''}${t.screen === 'vector' ? ' vec' : ''}${t.bevel ? ' bevel' : ''}${t.flat ? ' flat' : ''}${t.strict ? ' strict' : ''}${t.inBevel ? ' bevin' : ''}${t.panelBevel ? ' pbev' : ''}${t.panelGap ? ' pgap' : ''}${t.labelText ? ' lblc' : ''}${t.echo ? ' echo' : ''}${t.textShadow ? ' tsh' : ''}${t.btnBg ? ' btnc' : ''}${t.sideText ? ' sidet' : ''}" style="${t.btnBg ? `--btn:${t.btnBg};--btnB:${t.btnBorder};` : ''}${t.sideText ? `--sideT:${t.sideText};` : ''}${t.scope ? `--scope:${t.scope};` : ''}${t.sideBg ? `--side:${t.sideBg};` : ''}${t.shadow ? `--sh:${t.shadow};` : ''}${t.bevel ? `--bvl:${t.bevel[0]};--bvd:${t.bevel[1]};` : ''}${t.panelBevel ? `--pbl:${t.panelBevel[0]};--pbd:${t.panelBevel[1]};` : ''}${t.panelGap ? `--pgc:${t.panelGap};` : ''}${t.labelText ? `--lbl:${t.labelText};` : ''}--c:${t.chrome};--ct:${t.chromeText};--bg:${t.bg};--alt:${t.alt};--cur:${t.cur};--curT:${t.curText};--num:${t.num};--hi:${t.numBeat};--note:${t.note};--ins:${t.ins};--fx:${t.fx};--head:${t.head};--headT:${t.headText}">
+      <div class="te${am ? ' amiga' : ''}${t.dkin ? ' dkin' : ''}${t.font ? ' ' + t.font : ''}${t.screen === 'vector' ? ' vec' : ''}${t.bevel ? ' bevel' : ''}${t.flat ? ' flat' : ''}${t.strict ? ' strict' : ''}${t.inBevel ? ' bevin' : ''}${t.panelBevel ? ' pbev' : ''}${t.panelGap ? ' pgap' : ''}${t.labelText ? ' lblc' : ''}${t.echo ? ' echo' : ''}${t.textShadow ? ' tsh' : ''}${t.btnBg ? ' btnc' : ''}${t.sideText ? ' sidet' : ''}" style="${t.btnBg ? `--btn:${t.btnBg};--btnB:${t.btnBorder};--btnT:${t.btnText||'inherit'};--bbl:${(t.btnBevel||t.bevel||[])[0]};--bbd:${(t.btnBevel||t.bevel||[])[1]};` : ''}${t.sideText ? `--sideT:${t.sideText};` : ''}${t.scope ? `--scope:${t.scope};` : ''}${t.sideBg ? `--side:${t.sideBg};` : ''}${t.shadow ? `--sh:${t.shadow};` : ''}${t.bevel ? `--bvl:${t.bevel[0]};--bvd:${t.bevel[1]};` : ''}${t.panelBevel ? `--pbl:${t.panelBevel[0]};--pbd:${t.panelBevel[1]};` : ''}${t.panelGap ? `--pgc:${t.panelGap};` : ''}${t.labelText ? `--lbl:${t.labelText};` : ''}--c:${t.chrome};--ct:${t.chromeText};--bg:${t.bg};--alt:${t.alt};--cur:${t.cur};--curT:${t.curText};--num:${t.num};--hi:${t.numBeat};--note:${t.note};--ins:${t.ins};--fx:${t.fx};--head:${t.head};--headT:${t.headText}">
       <div class="bar">${B('DEViLBOX', 1)}${B('Tracker')}${SEP}${B('Load')}${B('Save')}${B('Undo')}${B('Redo')}${B('Settings')}${t.logo ? `<img class="plat" src="${LOGOS[t.logo] || t.logo}" alt="${t.plat.split(',')[0]} logo">` : ''}${am ? `<img class="check" src="${LOGOS['logos/amiga-checkmark.svg']}" alt="">` : ''}</div>
       <div class="bar sub">${B('Play Song')}${B('Play Pattern')}${SEP}${Fd('Position', '03')}${Fd('Pattern', '03')}${Fd('Length', '64')}${Fd('Song Length', '12')}${SEP}${Fd('Edit Step', '1')}${Fd('Speed', '06')}${Fd('BPM', '125')}${SEP}${Fd('Instrument', '01')}</div>
       <div class="sc">${scopes}</div>
