@@ -153,7 +153,7 @@ const SCSlider: React.FC<WidgetProps> = ({ widget, onParamChange }) => {
   const style: React.CSSProperties = {
     width: isVertical ? h : w,
     height: isVertical ? w : h,
-    accentColor: 'var(--color-accent-primary, #7c3aed)',
+    accentColor: 'var(--color-accent, #7c3aed)',
     background: bg,
     borderRadius: 3,
     cursor: 'pointer',
@@ -202,7 +202,7 @@ const SCButton: React.FC<WidgetProps> = ({ widget, onParamChange }) => {
         fontSize: 11,
         fontFamily: "'JetBrains Mono', monospace",
         background: scColorToCSS(currentState.bgColor, 'var(--color-bg-tertiary, #1a1a2e)'),
-        color: scColorToCSS(currentState.textColor, 'var(--color-text-primary, #ddd)'),
+        color: scColorToCSS(currentState.textColor, 'var(--color-text, #ddd)'),
         border: '1px solid var(--color-border, #444)',
         borderRadius: 3,
         cursor: 'pointer',
@@ -421,7 +421,7 @@ export const SCGuiRenderer: React.FC<SCGuiRendererProps> = ({
       <div style={{
         fontSize: 12,
         fontWeight: 600,
-        color: 'var(--color-text-primary, #ddd)',
+        color: 'var(--color-text, #ddd)',
         borderBottom: '1px solid var(--color-border, #333)',
         paddingBottom: 6,
         marginBottom: 2,

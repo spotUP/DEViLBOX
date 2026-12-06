@@ -191,7 +191,7 @@ export const SongOrderMatrix: React.FC<SongOrderMatrixProps> = ({
         onClick={onToggleCollapse}
       >
         <span style={{ flex: 1 }}>{label} (collapsed)</span>
-        <span style={{ color: 'var(--color-text-dim)', fontSize: '10px' }}>[expand]</span>
+        <span style={{ color: 'var(--color-text-muted)', fontSize: '10px' }}>[expand]</span>
       </div>
     );
   }
@@ -227,7 +227,7 @@ export const SongOrderMatrix: React.FC<SongOrderMatrixProps> = ({
         <div
           style={{
             position: 'absolute', top: 2, right: 8,
-            fontSize: '10px', color: 'var(--color-text-dim)',
+            fontSize: '10px', color: 'var(--color-text-muted)',
             cursor: 'pointer', zIndex: 10, userSelect: 'none',
             padding: '1px 4px',
             backgroundColor: 'rgba(0,0,0,0.5)',

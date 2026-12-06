@@ -807,8 +807,8 @@ export const SuperColliderEditor: React.FC<Props> = ({ config, onChange }) => {
           style={{
             width: `${progress}%`,
             background: status.state === 'error'
-              ? 'var(--color-accent-error, #e06c75)'
-              : 'var(--color-accent-primary, #7c3aed)',
+              ? 'var(--color-error, #e06c75)'
+              : 'var(--color-accent, #7c3aed)',
             transitionDuration: progress === 100 ? '200ms' : '600ms',
             transitionTimingFunction: 'ease-out',
             boxShadow: `0 0 6px ${status.state === 'error' ? 'rgba(224,108,117,0.6)' : 'rgba(124,58,237,0.6)'}`,
@@ -948,7 +948,7 @@ export const SuperColliderEditor: React.FC<Props> = ({ config, onChange }) => {
                           value={param.value}
                           onChange={(e) => handleParamChange(param.name, Number(e.target.value))}
                           className="w-full h-1.5 appearance-none rounded cursor-pointer"
-                          style={{ accentColor: 'var(--color-accent-primary, #7c3aed)' }}
+                          style={{ accentColor: 'var(--color-accent, #7c3aed)' }}
                         />
                         <div className="flex items-center gap-1 mt-0.5">
                           <input

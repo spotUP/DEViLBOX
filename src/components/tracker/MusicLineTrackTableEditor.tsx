@@ -64,7 +64,7 @@ export const MusicLineTrackTableEditor: React.FC<MusicLineTrackTableEditorProps>
 
   const formatColumns = useMemo<ColumnDef[]>(() => [{
     key: 'track', label: 'Trk', charWidth: 3, type: 'hex' as const, hexDigits: 3,
-    color: 'var(--color-text-primary)', emptyColor: 'var(--color-text-muted)', emptyValue: EMPTY_SENTINEL,
+    color: 'var(--color-text)', emptyColor: 'var(--color-text-muted)', emptyValue: EMPTY_SENTINEL,
     formatter: formatTrackEntry,
   }], []);
 
@@ -83,7 +83,7 @@ export const MusicLineTrackTableEditor: React.FC<MusicLineTrackTableEditorProps>
         rows,
         columns: [{
           key: 'track', label: `C${ch + 1}`, charWidth: 3, type: 'hex' as const, hexDigits: 3,
-          color: 'var(--color-text-primary)', emptyColor: 'var(--color-text-muted)', emptyValue: EMPTY_SENTINEL,
+          color: 'var(--color-text)', emptyColor: 'var(--color-text-muted)', emptyValue: EMPTY_SENTINEL,
           formatter: formatTrackEntry,
         }],
       });

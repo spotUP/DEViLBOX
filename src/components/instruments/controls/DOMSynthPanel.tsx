@@ -436,7 +436,7 @@ const DOMSynthControl: React.FC<ControlProps> = ({ descriptor, value, onChange, 
             style={{
               background: 'rgba(0,0,0,0.3)',
               borderColor: 'rgba(255,255,255,0.1)',
-              color: 'var(--color-text-primary)',
+              color: 'var(--color-text)',
             }}
           />
         </div>

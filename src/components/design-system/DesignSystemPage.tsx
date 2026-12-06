@@ -517,10 +517,10 @@ export const DesignSystemPage: React.FC = () => {
             <Swatch color="#6699ff" name="Speed" hex="#6699ff" />
           </Card>
           <Card label="FT2 Theme" width={220}>
-            <Swatch color="var(--color-ft2-header, #1a1a2e)" name="FT2 Header" hex="var(--color-ft2-header)" />
-            <Swatch color="var(--color-ft2-text, #c0c0c0)" name="FT2 Text" hex="var(--color-ft2-text)" />
-            <Swatch color="var(--color-ft2-highlight, #ffcc00)" name="FT2 Highlight" hex="var(--color-ft2-highlight)" />
-            <Swatch color="var(--color-ft2-border, #333)" name="FT2 Border" hex="var(--color-ft2-border)" />
+            <Swatch color="var(--ft2-header, #1a1a2e)" name="FT2 Header" hex="var(--ft2-header)" />
+            <Swatch color="var(--ft2-text, #c0c0c0)" name="FT2 Text" hex="var(--ft2-text)" />
+            <Swatch color="var(--ft2-highlight, #ffcc00)" name="FT2 Highlight" hex="var(--ft2-highlight)" />
+            <Swatch color="var(--ft2-border, #333)" name="FT2 Border" hex="var(--ft2-border)" />
           </Card>
         </Section>
 

@@ -71,8 +71,8 @@ export const DrawCanvas: React.FC<DrawCanvasProps> = ({
     const gridColor = cs.getPropertyValue('--color-bg-secondary').trim() || '#1d1818';
     const borderColor = cs.getPropertyValue('--color-border').trim() || '#2f2525';
     const accentColor = cs.getPropertyValue('--color-accent-highlight').trim() || '#22d3ee';
-    const overlayColor = cs.getPropertyValue('--color-accent-primary').trim() || '#10b981';
-    const warnColor = cs.getPropertyValue('--color-accent-error').trim() || '#ef4444';
+    const overlayColor = cs.getPropertyValue('--color-accent').trim() || '#10b981';
+    const warnColor = cs.getPropertyValue('--color-error').trim() || '#ef4444';
     const subtleColor = cs.getPropertyValue('--color-text-subtle').trim() || '#585050';
 
     // ── Background ─────────────────────────────────────────────

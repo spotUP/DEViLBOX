@@ -189,7 +189,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
   useEffect(() => {
     const root = listRef.current;
     if (!root) return;
-    const accent = getComputedStyle(root).getPropertyValue('--color-accent-primary').trim() || 'currentColor';
+    const accent = getComputedStyle(root).getPropertyValue('--color-accent').trim() || 'currentColor';
     const running = new WeakMap<Element, Animation>();
     return subscribeInstrumentAttacks((id) => {
       const row = root.querySelector(`[data-instrument-id="${id}"]`);
@@ -780,7 +780,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
                     <span
                       className="instrument-badge block truncate text-[10px] px-1.5 py-0.5 rounded font-bold border"
                       style={isSelected
-                        ? { backgroundColor: 'transparent', color: 'var(--color-ft2-bg)', borderColor: 'var(--color-ft2-bg)' }
+                        ? { backgroundColor: 'transparent', color: 'var(--ft2-bg)', borderColor: 'var(--ft2-bg)' }
                         : { backgroundColor: `${badge.cssColor}20`, color: badge.cssColor, borderColor: `${badge.cssColor}40` }
                       }
                     >

@@ -74,8 +74,8 @@ function drawMarkers(
   spanSeconds: number | undefined,
 ): void {
   const x = (t: number) => (t / seconds) * width;
-  const accent = themeColour('--color-accent-primary', '#10b981');
-  const text = themeColour('--color-text-primary', '#e5e7eb');
+  const accent = themeColour('--color-accent', '#10b981');
+  const text = themeColour('--color-text', '#e5e7eb');
   const muted = themeColour('--color-text-muted', '#6b7280');
   const warning = themeColour('--color-accent-warning', '#f59e0b');
 
@@ -222,7 +222,7 @@ export const VoiceTakeWaveform: React.FC<VoiceTakeWaveformProps> = ({
         loopType: 'off',
         playbackPosition: 0,
         activeDrag: null,
-        colors: { waveform: themeColour('--color-accent-primary', '#10b981') },
+        colors: { waveform: themeColour('--color-accent', '#10b981') },
       });
       drawMarkers(ctx, width, HEIGHT, seconds, markers, rowSeconds, rowsPerBeat, playhead, spanSeconds);
     };

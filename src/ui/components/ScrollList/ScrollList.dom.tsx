@@ -83,7 +83,7 @@ export const DOMScrollList: React.FC<ScrollListProps> = ({
               gap: 8,
               cursor: 'pointer',
               background: isSelected
-                ? 'rgba(var(--color-accent-rgb), 0.15)'
+                ? 'color-mix(in srgb, var(--color-accent) 15%, transparent)'
                 : isEven ? 'var(--color-bg)' : 'var(--color-bg-secondary)',
               color: isSelected ? 'var(--color-accent)' : 'var(--color-text)',
               fontSize: 12,

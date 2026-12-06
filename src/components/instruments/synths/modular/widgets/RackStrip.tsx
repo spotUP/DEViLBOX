@@ -91,7 +91,7 @@ export const RackStrip: React.FC<RackStripProps> = ({
       style={style}
       className={`
         flex flex-col bg-dark-bgSecondary rounded-lg border-2 overflow-hidden
-        ${isSelected ? 'border-accent-primary shadow-[0_0_10px_rgba(var(--color-accent-rgb),0.3)]' : 'border-dark-border'}
+        ${isSelected ? 'border-accent-primary shadow-[0_0_10px_var(--color-accent-glow)]' : 'border-dark-border'}
         hover:border-accent-primary/50 transition-colors
       `}
       onClick={handleClick}

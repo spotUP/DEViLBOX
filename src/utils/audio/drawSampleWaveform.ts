@@ -113,7 +113,7 @@ export function drawSampleWaveform(
   const centerColor = cs.getPropertyValue('--color-border').trim() || COLORS.center;
   const textMuted = cs.getPropertyValue('--color-text-muted').trim() || COLORS.placeholder;
   const textSubtle = cs.getPropertyValue('--color-text-subtle').trim() || COLORS.placeholderSub;
-  const accentColor = opts.colors?.accent || cs.getPropertyValue('--color-accent-primary').trim() || '#10b981';
+  const accentColor = opts.colors?.accent || cs.getPropertyValue('--color-accent').trim() || '#10b981';
 
   // Background
   ctx.fillStyle = bgColor;

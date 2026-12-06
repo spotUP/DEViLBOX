@@ -72,7 +72,7 @@ export const LivePanels: React.FC<LivePanelsProps> = ({
     const bgColor = cs.getPropertyValue('--color-bg').trim() || '#0f0c0c';
     const gridColor = cs.getPropertyValue('--color-bg-secondary').trim() || '#1d1818';
     const accentColor = cs.getPropertyValue('--color-accent-highlight').trim() || '#22d3ee';
-    const compareColor = cs.getPropertyValue('--color-accent-primary').trim() || '#10b981';
+    const compareColor = cs.getPropertyValue('--color-accent').trim() || '#10b981';
 
     // Background
     ctx.fillStyle = bgColor;
