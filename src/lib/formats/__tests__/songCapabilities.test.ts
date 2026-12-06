@@ -68,3 +68,17 @@ describe('songCapabilities', () => {
     expect(songCapabilities({ editorMode: 'furnace', chipIds: [6, 9999] }).has('fm')).toBe(true);
   });
 });
+
+describe('per-value limits', () => {
+  it('checks and clamps against the format table; null is unrestricted', async () => {
+    const { valueAllowed, clampToLimits } = await import('../songCapabilities');
+    const { FORMAT_LIMITS } = await import('@lib/formatCompatibility');
+    const mod = FORMAT_LIMITS.MOD;
+    expect(valueAllowed(mod, 'sampleBitDepth', 16).ok).toBe(mod.sampleBitDepth.includes(16));
+    expect(clampToLimits(mod, 'sampleBitDepth', 16)).toBe(Math.max(...mod.sampleBitDepth));
+    expect(clampToLimits(mod, 'bpm', 9999)).toBe(mod.bpmRange[1]);
+    expect(valueAllowed(mod, 'bpm', 9999).ok).toBe(false);
+    expect(valueAllowed(null, 'bpm', 9999).ok).toBe(true);
+    expect(clampToLimits(null, 'speed', 9999)).toBe(9999);
+  });
+});

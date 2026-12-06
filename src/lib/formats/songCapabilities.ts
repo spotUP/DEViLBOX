@@ -94,3 +94,31 @@ export function songCapabilities(
     instrumentFits: (synthType) => isSynthAllowed(formatId, synthType),
   };
 }
+
+/** Value kinds an editor input can check against the song's format limits (plan §11.3). */
+export type LimitedValueKind = 'bpm' | 'speed' | 'sampleBitDepth';
+
+/** Is `value` allowed by `limits`? null limits = unrestricted. Same check for editors, stores and exporters. */
+export function valueAllowed(
+  limits: FormatConstraints | null, kind: LimitedValueKind, value: number,
+): { ok: true } | { ok: false; reason: string } {
+  if (!limits) return { ok: true };
+  if (kind === 'sampleBitDepth') {
+    return limits.sampleBitDepth.includes(value as 8 | 16) ? { ok: true }
+      : { ok: false, reason: `${limits.name} samples are ${limits.sampleBitDepth.join(' or ')}-bit` };
+  }
+  const [lo, hi] = kind === 'bpm' ? limits.bpmRange : limits.speedRange;
+  return value >= lo && value <= hi ? { ok: true }
+    : { ok: false, reason: `${limits.name} ${kind === 'bpm' ? 'BPM' : 'speed'} is ${lo} to ${hi}` };
+}
+
+/** Clamp an input value into the format's range (bit depth snaps to the deepest allowed depth not above it). */
+export function clampToLimits(limits: FormatConstraints | null, kind: LimitedValueKind, value: number): number {
+  if (!limits) return value;
+  if (kind === 'sampleBitDepth') {
+    const depths = [...limits.sampleBitDepth].sort((a, b) => a - b);
+    return [...depths].reverse().find((d) => d <= value) ?? depths[0];
+  }
+  const [lo, hi] = kind === 'bpm' ? limits.bpmRange : limits.speedRange;
+  return Math.min(hi, Math.max(lo, value));
+}
