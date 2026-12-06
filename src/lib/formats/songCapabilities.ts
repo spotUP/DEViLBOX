@@ -134,3 +134,8 @@ export function clampToLimits(limits: FormatConstraints | null, kind: LimitedVal
   if (!range) return value;
   return Math.min(range[1], Math.max(range[0], value));
 }
+
+/** Tracker sub-views a song can open: Matrix, Grid and Piano Roll edit a pattern grid, so a stream format keeps Tracker only. */
+export function trackerViewFits(caps: Pick<SongCapabilities, 'has'>, mode: string): boolean {
+  return mode === 'tracker' || caps.has('pattern-grid');
+}

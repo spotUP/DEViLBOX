@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { songCapabilities, resolveCapabilityFormatId } from '../songCapabilities';
+import { songCapabilities, resolveCapabilityFormatId, trackerViewFits } from '../songCapabilities';
 import type { FormatConstraints } from '@lib/formatCompatibility';
 
 const LIMITS = { MOD: { supportsEnvelopes: false }, IT: { supportsEnvelopes: true } } as unknown as Record<string, FormatConstraints>;
@@ -99,5 +99,14 @@ describe('per-value limits', () => {
     expect(songCapabilities({ activeFormatId: 'mod' }, LIMITS).ui?.effectColumns).toBe(1);
     expect(songCapabilities({ activeFormatId: 'xm' }, LIMITS).ui?.effectColumns).toBe(2);
     expect(songCapabilities({}, LIMITS).ui?.effectColumns).toBeUndefined();
+  });
+
+  it('keeps a SID stream song on Tracker and lets an XM song open Piano Roll', () => {
+    const sid = songCapabilities({ activeFormatId: 'sid' }, LIMITS);
+    expect(trackerViewFits(sid, 'tracker')).toBe(true);
+    expect(trackerViewFits(sid, 'pianoroll')).toBe(false);
+    expect(trackerViewFits(sid, 'matrix')).toBe(false);
+    expect(trackerViewFits(songCapabilities({ activeFormatId: 'xm' }, LIMITS), 'pianoroll')).toBe(true);
+    expect(trackerViewFits(songCapabilities({}, LIMITS), 'grid')).toBe(true);
   });
 });

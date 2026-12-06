@@ -20,6 +20,8 @@ import { useEditorControls } from '@hooks/views/useEditorControls';
 import { BG_MODES, getBgModeLabel } from './TrackerVisualBackground';
 import { getGroupedPresets } from '@/constants/systemPresets';
 import { useFormatStore } from '@/stores/useFormatStore';
+import { useSongCapabilities } from '@hooks/useSongCapabilities';
+import { trackerViewFits } from '@lib/formats/songCapabilities';
 import { useTrackerStore } from '@/stores/useTrackerStore';
 import { SubsongSelector } from './SubsongSelector';
 import { Button } from '@components/ui/Button';
@@ -109,6 +111,7 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
 
   // ── Current format detection for dropdown display ────────────────────────
   const editorMode = useFormatStore((s) => s.editorMode);
+  const caps = useSongCapabilities();
   const scopeLabel = useFormatStore(useShallow((s) => scopeFormatLabel(s)));
   const activeSystemPreset = useUIStore((s) => s.activeSystemPreset);
   const sourceFormat = useTrackerStore((s) => s.patterns[0]?.importMetadata?.sourceFormat);
@@ -280,7 +283,7 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
             { value: 'matrix', label: 'Matrix' },
             { value: 'grid', label: 'Grid' },
             { value: 'pianoroll', label: 'Piano Roll' },
-          ]}
+          ].filter((o) => trackerViewFits(caps, o.value))}
         />
 
 

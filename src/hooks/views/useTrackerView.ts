@@ -17,6 +17,8 @@ import { useTrackerInput } from '@hooks/tracker/useTrackerInput';
 import { useBlockOperations } from '@hooks/tracker/BlockOperations';
 import { exportMusicLineFile } from '@lib/export/MusicLineExporter';
 import type { TrackerSong } from '@engine/TrackerReplayer';
+import { useSongCapabilities } from '@hooks/useSongCapabilities';
+import { trackerViewFits } from '@lib/formats/songCapabilities';
 
 // ─── Hook ────────────────────────────────────────────────────────────────────
 
@@ -26,7 +28,10 @@ export function useTrackerView() {
   const blockOps = useBlockOperations();
 
   // ── View mode ─────────────────────────────────────────────────────────────
-  const viewMode = useUIStore((s) => s.trackerViewMode);
+  const storedViewMode = useUIStore((s) => s.trackerViewMode);
+  // A sub-view the song format cannot use falls back to Tracker; the stored choice returns with the next grid song.
+  const caps = useSongCapabilities();
+  const viewMode = trackerViewFits(caps, storedViewMode) ? storedViewMode : 'tracker';
   const rawSetViewMode = useUIStore((s) => s.setTrackerViewMode);
 
   // ── Grid channel ──────────────────────────────────────────────────────────
