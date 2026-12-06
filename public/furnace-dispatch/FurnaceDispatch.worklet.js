@@ -1231,6 +1231,37 @@ class FurnaceDispatchProcessor extends AudioWorkletProcessor {
    * 65536 samples per second whatever the chip; each read takes the samples
    * every channel has advanced by, from where it stopped last time.
    */
+  /** Current scope-ring index of every channel of a chip (-1 = no scope). */
+  readOscNeedles(chip) {
+    if (!this.wasm.getOscNeedle) return null;
+    const out = new Int32Array(chip.numChannels);
+    for (let ch = 0; ch < chip.numChannels; ch++) out[ch] = this.wasm.getOscNeedle(chip.handle, ch);
+    return out;
+  }
+
+  /**
+   * Write one channel's output for this block into a send, from the scope
+   * samples (65536 Hz) its single render produced, resampled to numSamples.
+   * Never renders: the chip's clock must advance once per block.
+   */
+  readOscSend(chip, ch, outL, outR, volL, volR, numSamples) {
+    const from = chip.dubNeedleFrom[ch];
+    if (from < 0 || !this.wasm.readOsc) return;
+    const to = this.wasm.getOscNeedle(chip.handle, ch);
+    const n = (to - from) & 0xffff;
+    if (n === 0 || n > 32768) return;
+    this.wasm.readOsc(chip.handle, ch, to, this.oscPtrOut, n);
+    const heapBuffer = this.getHeapBuffer();
+    if (!heapBuffer) return;
+    const src = new Int16Array(heapBuffer, this.oscPtrOut, n);
+    const step = n / numSamples;
+    for (let i = 0; i < numSamples; i++) {
+      const v = src[Math.min(n - 1, Math.floor(i * step))] / 32768;
+      outL[i] = v * volL;
+      outR[i] = v * volR;
+    }
+  }
+
   readOscilloscopeData() {
     if (this.chips.size === 0 || !this.wasm || !this.module || !globalThis.DevilboxChannelStream) return;
     if (!this.wasm.readOsc) return;
@@ -1427,6 +1458,9 @@ class FurnaceDispatchProcessor extends AudioWorkletProcessor {
         }
       }
 
+      const DUB_OUTPUT_BASE = 5;  // must match ChannelRoutedEffects.ts
+      const hasDub = this.dubChannelEnabled && this.dubChannelEnabled.some(Boolean);
+
       // Compute per-chip channel offsets (globalCh = chipOffset + localCh)
       const chipOffsets = new Map();
       let channelOffset = 0;
@@ -1449,6 +1483,9 @@ class FurnaceDispatchProcessor extends AudioWorkletProcessor {
             }
           }
 
+          // Dub sends read this block's slice of each channel's scope ring,
+          // so note where every ring stands before the one render.
+          if (hasDub) chip.dubNeedleFrom = this.readOscNeedles(chip);
           this.wasm.render(chip.handle, this.outputPtrL, this.outputPtrR, numSamples);
           this.updateBufferViews();
           const volL = this.chipVolL[chip.key] ?? (POST_AMP[chip.platformType] ?? 1.0);
@@ -1476,12 +1513,12 @@ class FurnaceDispatchProcessor extends AudioWorkletProcessor {
         }
       }
 
-      // --- Render per-channel dub sends ---
-      // For each active dub channel, solo the (chip, localCh) pair and render
-      // into outputs[DUB_OUTPUT_BASE + globalCh]. Same mute-and-re-render
-      // pattern as isolation slots but with a 1-channel mask per pass.
-      const DUB_OUTPUT_BASE = 5;  // must match ChannelRoutedEffects.ts
-      const hasDub = this.dubChannelEnabled && this.dubChannelEnabled.some(Boolean);
+      // --- Per-channel dub sends ---
+      // A chip renders exactly once per block: every render advances its
+      // clock, so a second "solo" render played the song at double speed and
+      // split the blocks between the main output and the send (heard as
+      // time-stretch + flange, bruno_time.fur). The send instead reads the
+      // channel's own output from the scope ring the one render just filled.
       if (hasDub) {
         for (let globalCh = 0; globalCh < 32; globalCh++) {
           if (!this.dubChannelEnabled[globalCh]) continue;
@@ -1504,28 +1541,10 @@ class FurnaceDispatchProcessor extends AudioWorkletProcessor {
               break;
             }
           }
-          if (!targetChip) continue;
-
-          try {
-            // Mute every channel on the target chip except targetLocalCh
-            for (let ch = 0; ch < targetChip.numChannels; ch++) {
-              this.wasm.mute(targetChip.handle, ch, ch === targetLocalCh ? 0 : 1);
-            }
-            this.wasm.render(targetChip.handle, this.outputPtrL, this.outputPtrR, numSamples);
-            this.updateBufferViews();
-            const dubVolL = this.chipVolL[targetChip.key] ?? (POST_AMP[targetChip.platformType] ?? 1.0);
-            const dubVolR = this.chipVolR[targetChip.key] ?? (POST_AMP[targetChip.platformType] ?? 1.0);
-            for (let i = 0; i < numSamples; i++) {
-              slotL[i] = this.outputBufferL[i] * dubVolL;
-              slotR[i] = this.outputBufferR[i] * dubVolR;
-            }
-            // Restore all channels on this chip to unmuted
-            for (let ch = 0; ch < targetChip.numChannels; ch++) {
-              this.wasm.mute(targetChip.handle, ch, 0);
-            }
-          } catch (e) {
-            // Non-fatal — main output still works
-          }
+          if (!targetChip || !targetChip.dubNeedleFrom) continue;
+          const dubVolL = this.chipVolL[targetChip.key] ?? (POST_AMP[targetChip.platformType] ?? 1.0);
+          const dubVolR = this.chipVolR[targetChip.key] ?? (POST_AMP[targetChip.platformType] ?? 1.0);
+          this.readOscSend(targetChip, targetLocalCh, slotL, slotR, dubVolL, dubVolR, numSamples);
         }
       }
 
