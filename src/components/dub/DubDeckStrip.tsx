@@ -25,7 +25,7 @@ import { useTrackerStore } from '@/stores/useTrackerStore';
 import { resolveChannelNames } from '@/lib/tracker/channelNames';
 import { useUIStore } from '@/stores/useUIStore';
 import { Button } from '@components/ui/Button';
-import { ChevronDown, ChevronUp } from 'lucide-react';
+import { ChevronUp } from 'lucide-react';
 import { useTransportStore } from '@/stores/useTransportStore';
 import { getActiveBpm } from '@/engine/dub/DubActions';
 import { subscribeDubRouter, subscribeDubRelease, fire as fireDub } from '@/engine/dub/DubRouter';
@@ -241,9 +241,12 @@ const DECK_SHAPE_OPTIONS = listDeckShapeOptions(CONTROLLER_LAYOUTS)
 /** Latched moves that re-fire when their mode select changes (see the effect below). */
 const MODE_LATCHED_MOVES = ['subHarmonic'] as const;
 
-const DECK_DENSITY_OPTIONS = [
-  { value: 'normal', label: 'Normal' },
+type DeckSize = 'full' | 'compact' | 'header' | 'handle';
+const DECK_SIZE_OPTIONS: { value: DeckSize; label: string }[] = [
+  { value: 'full', label: 'Full' },
   { value: 'compact', label: 'Compact' },
+  { value: 'header', label: 'Header' },
+  { value: 'handle', label: 'Handle' },
 ];
 
 const SUB_HARMONIC_MODE_OPTIONS = [
@@ -269,7 +272,6 @@ export const DubDeckStrip: React.FC = () => {
   const setArmed = useDubStore(s => s.setArmed);
   const lastCapturedAt = useDubStore(s => s.lastCapturedAt);
   const stripCollapsed = useDubStore(s => s.stripCollapsed);
-  const toggleStripCollapsed = useDubStore(s => s.toggleStripCollapsed);
   const setStripCollapsed = useDubStore(s => s.setStripCollapsed);
   // Folded to a thin handle (persisted, useUIStore) — the instrument list's
   // showInstrumentPanel, for the deck. Only while the body is closed: anything
@@ -280,6 +282,12 @@ export const DubDeckStrip: React.FC = () => {
   const dubDeckDensity = useUIStore(s => s.dubDeckDensity);
   const setDubDeckDensity = useUIStore(s => s.setDubDeckDensity);
   const compact = dubDeckDensity === 'compact';
+  const deckSize: DeckSize = stripCollapsed ? (dubDeckHidden ? 'handle' : 'header') : (compact ? 'compact' : 'full');
+  const setDeckSize = (size: DeckSize) => {
+    setDubDeckHidden(size === 'handle');
+    if (size === 'full' || size === 'compact') setDubDeckDensity(size === 'compact' ? 'compact' : 'normal');
+    setStripCollapsed(size === 'header' || size === 'handle');
+  };
   // Compact folds the secondary header switches behind More; this unfolds them.
   const [secondaryOpen, setSecondaryOpen] = useState(false);
   const foldSecondary = compact && !secondaryOpen;
@@ -1831,28 +1839,15 @@ export const DubDeckStrip: React.FC = () => {
           order already runs most-used first, so what wraps is what is reached
           for least. */}
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-        <button
-          className="px-2.5 py-1 rounded border border-dark-borderLight text-text-secondary hover:text-text-primary hover:border-accent-primary transition-colors"
-          onClick={() => { setDubDeckHidden(false); toggleStripCollapsed(); }}
-          title={stripCollapsed ? 'Expand Dub Deck (tone / globals / per-channel / lane)' : 'Collapse Dub Deck — keep only the header'}
-        >
-          DUB DECK {stripCollapsed ? '▸' : '▾'}
-        </button>
-        <Button
-          variant="ghost"
-          size="sm"
-          icon={<ChevronDown size={12} />}
-          onClick={() => { setStripCollapsed(true); setDubDeckHidden(true); }}
-          title="Collapse Dub Deck to a thin handle, like the instrument list"
-        >
-          Collapse
-        </Button>
+        {/* One size control (owner 2026-12-06): the DUB DECK arrow, Collapse and the density select set overlapping
+            things. Its value is derived from the three store fields and writes back through their setters. */}
+        <span className="text-text-muted">Dub Deck</span>
         <CustomSelect
-          value={dubDeckDensity}
-          onChange={(v) => setDubDeckDensity(v === 'compact' ? 'compact' : 'normal')}
-          options={DECK_DENSITY_OPTIONS}
+          value={deckSize}
+          onChange={(v) => setDeckSize(v as DeckSize)}
+          options={DECK_SIZE_OPTIONS}
           className="text-[10px] font-mono"
-          title="Dub Deck density: Normal is the full layout; Compact uses smaller controls and folds the secondary switches behind More"
+          title="Dub Deck size: Full opens every tab, Compact opens them with smaller controls, Header keeps only this row, Handle folds the deck to a thin bar"
         />
         <button
           className={
