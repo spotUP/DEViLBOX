@@ -335,6 +335,7 @@ export const AutomationLanes: React.FC<AutomationLanesProps> = React.memo(({
 
         return (
           <div
+            className="group"
             key={`${keyPrefix}-multi-${channelIndex}-${param}`}
             title={`CH ${(channelIndex + 1).toString().padStart(2, '0')} — ${resolveParamLabel(param, channelIndex)}`}
             style={{
@@ -405,6 +406,7 @@ export const AutomationLanes: React.FC<AutomationLanesProps> = React.memo(({
 
       return (
         <div
+          className="group"
           key={`${keyPrefix}-${channelIndex}`}
           title={`CH ${(channelIndex + 1).toString().padStart(2, '0')} — ${resolveParamLabel(curve.parameter, channelIndex)}`}
           style={{

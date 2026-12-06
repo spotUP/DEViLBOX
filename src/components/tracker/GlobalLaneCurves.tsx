@@ -121,38 +121,36 @@ export const GlobalLaneCurves: React.FC<Props> = ({
           );
         })}
       </svg>
-      {/* Each curve drawn like a channel lane: smooth through every point, morphing on change. */}
-      {globalCurves.map((curve, idx) => (
-        <div
-          key={`curve-${curve.id}`}
-          style={{ position: 'absolute', top: 0, left: idx * perCurve, width: perCurve + 1, height: totalHeight }}
-        >
-          <LaneCurvePaths
-            curve={curve}
-            patternLength={patternLength}
-            rowHeight={rowHeight}
-            width={perCurve + 1}
-            color={colorFor(curve.parameter)}
-            opacity={ghost ? 0.5 : 1}
-          />
-        </div>
-      ))}
-      {/* One hit area per curve slice - the editing surface. */}
-      {!ghost && globalCurves.map((curve, idx) => {
+      {/* One slice per curve: drawn like a channel lane (smooth through every
+          point, morphing on change) inside its hit area, which is the editing
+          surface and the hover target that reveals the line. */}
+      {globalCurves.map((curve, idx) => {
         const sliceLeft = 1 + idx * perCurve;
         const sliceWidth = perCurve - 1;
         return (
           <div
             key={`hit-${curve.id}`}
-            data-global-lane-curve={curve.parameter}
-            title={curve.parameter}
-            style={{ position: 'absolute', top: 0, left: sliceLeft, width: sliceWidth, height: totalHeight, pointerEvents: 'auto', cursor: 'crosshair' }}
+            className="group"
+            data-global-lane-curve={ghost ? undefined : curve.parameter}
+            title={ghost ? undefined : curve.parameter}
+            style={{ position: 'absolute', top: 0, left: sliceLeft, width: sliceWidth, height: totalHeight, pointerEvents: ghost ? 'none' : 'auto', cursor: 'crosshair' }}
             // laneValueAt maps x in [laneLeft+1, laneLeft+laneWidth-1] to 0..1;
             // the slice draws value v at sliceLeft + v * sliceWidth.
-            onPointerDown={(e) => beginDraw(e, curve, sliceLeft - 1, 0, sliceWidth + 2)}
-            onDoubleClick={(e) => removePointAt(e, curve, 0)}
-            onContextMenu={(e) => openMenu(e, curve.id)}
-          />
+            onPointerDown={ghost ? undefined : (e) => beginDraw(e, curve, sliceLeft - 1, 0, sliceWidth + 2)}
+            onDoubleClick={ghost ? undefined : (e) => removePointAt(e, curve, 0)}
+            onContextMenu={ghost ? undefined : (e) => openMenu(e, curve.id)}
+          >
+            <div style={{ position: 'absolute', top: 0, left: -1, width: perCurve + 1, height: totalHeight, pointerEvents: 'none' }}>
+              <LaneCurvePaths
+                curve={curve}
+                patternLength={patternLength}
+                rowHeight={rowHeight}
+                width={perCurve + 1}
+                color={colorFor(curve.parameter)}
+                opacity={ghost ? 0.5 : 1}
+              />
+            </div>
+          </div>
         );
       })}
       {!ghost && menuElement}
