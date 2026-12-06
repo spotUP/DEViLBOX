@@ -105,9 +105,10 @@ function xmEffectToZM(effTyp: number, eff: number): { control: number; param: nu
 
 /**
  * Copy the source file and rewrite only the part cells whose grid cell differs from a fresh
- * parse of that source. The grid shows table-transposed notes/samples/volumes, so an edit is
- * written back with the table's noteadd/instradd/volume taken off again. Parts are shared
- * between voices: an edit lands in every voice that plays the part.
+ * parse of that source. Cells hold the typed note and sample (noteadd/instradd stay play-time,
+ * docs/FORMAT_TYPED_NOTE_GRID.md), so they are written verbatim; only the volume column has the
+ * table volume baked in, so that is taken off again. Parts are shared between voices: an edit
+ * lands in every voice that plays the part.
  */
 async function exportFromSource(
   song: TrackerSong,
@@ -130,12 +131,12 @@ async function exportFromSource(
         const off = partStart + part * BYTES_PER_PART + row * 4;
         const old = ((src[off] << 24) | (src[off + 1] << 16) | (src[off + 2] << 8) | src[off + 3]) >>> 0;
         const oldCtl = (old >>> 16) & 0x0F;
-        let zm = xmNoteToZM(b.note);
-        if (zm > 0 && zm !== 63 && (oldCtl & 0x04) === 0) zm = Math.max(1, zm - src[tb + 3]);
-        let smp = b.instrument & 0x0F;
-        if (smp > 0 && (oldCtl & 0x08) === 0) smp = Math.max(1, smp - src[tb + 2]);
+        const zm = xmNoteToZM(b.note);
+        const smp = b.instrument & 0x0F;
         const { control, param } = xmEffectToZM(b.effTyp, b.eff);
-        const volAdd = b.volume >= 0x10 && b.volume <= 0x50 ? (b.volume - 0x10) - 64 - volTab : 0;
+        // Volume unedited: keep the stored volAdd (the baked column may be clamped and cannot give it back).
+        const volAdd = a.volume === b.volume ? (old >>> 8) & 0xFF
+          : b.volume >= 0x10 && b.volume <= 0x50 ? (b.volume - 0x10) - 64 - volTab : 0;
         writeU32BE(out, off, ((old & 0x80000000) | ((zm & 0x3F) << 24) | (smp << 20)
           | (((control & 0x03) | (oldCtl & 0x0C)) << 16) | ((volAdd & 0xFF) << 8) | (param & 0xFF)) >>> 0);
       }

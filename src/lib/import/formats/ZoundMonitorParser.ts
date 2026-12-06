@@ -454,24 +454,10 @@ export async function parseZoundMonitorFile(
           continue;
         }
 
-        // Apply table transpositions
-        let noteNum = pr.note;
-        if (noteNum > 0 && noteNum !== 63 && noteNum <= 36) {
-          // Apply noteadd unless NO_NOTE_ADD (bit 2) is set
-          if ((pr.control & 0x04) === 0 && tabEntry.noteadd > 0) {
-            noteNum = Math.min(noteNum + tabEntry.noteadd, 36);
-          }
-        }
-
-        const xmNote = zmNoteToXM(noteNum);
-
-        // Sample number with instradd
-        let sampleNum = pr.sample;
-        if (sampleNum > 0 && (pr.control & 0x08) === 0 && tabEntry.instradd > 0) {
-          sampleNum = Math.min(sampleNum + tabEntry.instradd, 15);
-        }
-        // ZM samples are 1-based in instrument list
-        const instrNum = sampleNum;
+        // Typed note and sample (docs/FORMAT_TYPED_NOTE_GRID.md): the table's noteadd/instradd are added by the
+        // player at play time, reported by playTranspose / playInstrumentTranspose in the layout below.
+        const xmNote = zmNoteToXM(pr.note);
+        const instrNum = pr.sample; // ZM samples are 1-based in the instrument list
 
         // Effects
         const { effTyp, eff } = zmEffectToXM(pr.control, pr.effectParam);
@@ -589,6 +575,22 @@ export async function parseZoundMonitorFile(
     numPatterns: builtPatterns.length,
     moduleSize: buffer.byteLength,
     encodeCell: encodeZoundMonitorCell,
+    // A part plays at every table row that names it: an edit at one position is the stored cell, so it reaches the others.
+    propagateSharedCells: true,
+    // The volume column bakes the table row's volume in, so it belongs to the position, not the shared part cell.
+    positionBoundFields: () => ['volume'],
+    // The player adds the table row's noteadd unless the cell sets NO_NOTE_ADD (control bit 2); ZM note steps.
+    playTranspose: (pattern: number, row: number, channel: number): number => {
+      const e = table[pattern]?.[channel];
+      const pr = e ? parts[Math.min(e.partno, numParts - 1)]?.[row] : undefined;
+      return !e || !pr || pr.note === 0 || pr.note > 36 || (pr.control & 0x04) !== 0 ? 0 : e.noteadd;
+    },
+    // Same for instradd unless the cell sets NO_INSTR_ADD (control bit 3).
+    playInstrumentTranspose: (pattern: number, row: number, channel: number): number => {
+      const e = table[pattern]?.[channel];
+      const pr = e ? parts[Math.min(e.partno, numParts - 1)]?.[row] : undefined;
+      return !e || !pr || pr.sample === 0 || (pr.control & 0x08) !== 0 ? 0 : e.instradd;
+    },
     decodeCell: (raw: Uint8Array): TrackerCell => {
       // 4 bytes as u32BE bitfield
       const data = ((raw[0] << 24) | (raw[1] << 16) | (raw[2] << 8) | raw[3]) >>> 0;
