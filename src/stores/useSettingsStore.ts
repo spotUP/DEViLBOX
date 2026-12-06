@@ -81,11 +81,14 @@ interface SettingsStore {
   smoothScrolling: boolean;
   /** Pattern view shows the neighbouring patterns' rows dimmed above and below. User preference, persisted. */
   showGhostPatterns: boolean;
+  /** Pattern grid tints notes by the Auto Dub part they belong to (needs Auto Dub on). User preference, persisted, off by default. */
+  showPartColors: boolean;
 
   // Actions
   setLinearInterpolation: (enabled: boolean) => void;
   setMasterTuning: (hz: number) => void;
   setShowGhostPatterns: (enabled: boolean) => void;
+  setShowPartColors: (enabled: boolean) => void;
   setFormatEngine: (format: keyof FormatEnginePreferences, engine: FormatEngineChoice | UADEImportMode) => void;
   /** Forget the stored choice of one format: it plays on its table default again. */
   resetFormatEngine: (format: keyof FormatEnginePreferences) => void;
@@ -215,6 +218,7 @@ export const useSettingsStore = create<SettingsStore>()(
       welcomeDialogEnabled: true,  // Open the tips / what's new dialog at start
       smoothScrolling: false,      // Default to stepped scrolling (classic tracker feel)
       showGhostPatterns: true,     // Default on
+      showPartColors: false,       // Default off
       masterFxQuantize: true,      // Owner, 2026-10-08: channel on/offs in the master FX are quantized, switch on by default
       autoAdvanceSubsongs: true,   // Owner, 2026-10-05: "just skip to next subsong when it ends"
 
@@ -422,6 +426,8 @@ export const useSettingsStore = create<SettingsStore>()(
       set((state) => { state.smoothScrolling = smooth; }),
     setShowGhostPatterns: (enabled) =>
       set((state) => { state.showGhostPatterns = enabled; }),
+    setShowPartColors: (enabled) =>
+      set((state) => { state.showPartColors = enabled; }),
     })),
     {
       name: 'devilbox-settings',
@@ -573,6 +579,8 @@ export const useSettingsStore = create<SettingsStore>()(
         // Additive: a save without it merges in the default (off), no version bump.
         smoothScrolling: state.smoothScrolling,
         showGhostPatterns: state.showGhostPatterns,
+        // Additive: a save without it merges in the default (off), no version bump.
+        showPartColors: state.showPartColors,
         // Additive: a save without it merges in the default (on), no version bump.
       }),
     }

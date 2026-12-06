@@ -1646,7 +1646,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       base.columns = formatColumns.map(toColumnSpec);
     }
     // Auto Dub on: tint each note by the part Auto Dub reads it as, so its aim is visible.
-    if (!isFormatMode && useDubStore.getState().autoDubEnabled) {
+    if (!isFormatMode && useDubStore.getState().autoDubEnabled && settings.showPartColors) {
       const tracker = useTrackerStore.getState();
       base.partTints = songPartTints(tracker.patterns, tracker.patternOrder ?? [], useInstrumentStore.getState().instruments);
     }
@@ -2219,7 +2219,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
         layoutOwedRef.current = true;
       }
       // Part tints ride the layout's uiState: re-post when the song they come from changes.
-      if (useDubStore.getState().autoDubEnabled && (s.patterns !== prev.patterns || s.patternOrder !== prev.patternOrder)) {
+      if (useDubStore.getState().autoDubEnabled && useSettingsStore.getState().showPartColors && (s.patterns !== prev.patterns || s.patternOrder !== prev.patternOrder)) {
         requestLayoutPost();
       }
     });
@@ -2228,7 +2228,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       if (s.autoDubEnabled !== prev.autoDubEnabled) requestLayoutPost();
     });
     const unsubInstruments = useInstrumentStore.subscribe((s, prev) => {
-      if (s.instruments !== prev.instruments && useDubStore.getState().autoDubEnabled) requestLayoutPost();
+      if (s.instruments !== prev.instruments && useDubStore.getState().autoDubEnabled && useSettingsStore.getState().showPartColors) requestLayoutPost();
     });
 
     const unsubEditor = useEditorStore.subscribe((s, prev) => {
@@ -2281,7 +2281,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     // Subscribe to settings store
     const unsubSettings = useSettingsStore.subscribe((s, prev) => {
       if (isFormatModeRef.current) return;
-      if (s.trackerVisualBg !== prev.trackerVisualBg || s.showGhostPatterns !== prev.showGhostPatterns) {
+      if (s.trackerVisualBg !== prev.trackerVisualBg || s.showGhostPatterns !== prev.showGhostPatterns || s.showPartColors !== prev.showPartColors) {
         requestLayoutPost();
       }
     });

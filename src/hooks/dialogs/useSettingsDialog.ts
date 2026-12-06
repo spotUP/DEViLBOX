@@ -208,6 +208,8 @@ export function useSettingsDialog({ isOpen }: UseSettingsDialogOptions) {
   const setRecReleaseEnabled = useEditorStore((s) => s.setRecReleaseEnabled);
   const showGhostPatterns = useSettingsStore((s) => s.showGhostPatterns);
   const setShowGhostPatterns = useSettingsStore((s) => s.setShowGhostPatterns);
+  const showPartColors = useSettingsStore((s) => s.showPartColors);
+  const setShowPartColors = useSettingsStore((s) => s.setShowPartColors);
 
   // ── Store: useTransportStore ─────────────────────────────────────────────
   const smoothScrolling = useSettingsStore((s) => s.smoothScrolling);
@@ -386,7 +388,7 @@ export function useSettingsDialog({ isOpen }: UseSettingsDialogOptions) {
     // Editor store
     editStep, setEditStep, insertMode, toggleInsertMode,
     recQuantEnabled, setRecQuantEnabled, recQuantRes, setRecQuantRes,
-    showGhostPatterns, setShowGhostPatterns, smoothScrolling, setSmoothScrolling,
+    showGhostPatterns, setShowGhostPatterns, showPartColors, setShowPartColors, smoothScrolling, setSmoothScrolling,
     recReleaseEnabled, setRecReleaseEnabled,
     // Keyboard store
     activeScheme, setActiveScheme, platformOverride, setPlatformOverride, editBehaviour, setEditBehaviour,
