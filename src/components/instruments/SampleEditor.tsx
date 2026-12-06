@@ -53,7 +53,10 @@ import { ContextMenu } from '@components/common/ContextMenu';
 import { useGestures } from '../../hooks/useGestures';
 import { SampleSpectrumFilter } from './SampleSpectrumFilter';
 import type { ProcessedResult } from '../../utils/audio/SampleProcessing';
-import { bufferToDataUrl } from '../../utils/audio/SampleProcessing';
+import { applyAmigaPal8Bit, bufferToDataUrl } from '../../utils/audio/SampleProcessing';
+import { useSongCapabilities } from '@hooks/useSongCapabilities';
+import { clampToLimits, valueAllowed } from '@/lib/formats/songCapabilities';
+import { notify } from '@stores/useNotificationStore';
 import { drawSampleWaveform, HIT_CLASS_COLORS } from '../../utils/audio/drawSampleWaveform';
 import type { WaveformDrawOptions } from '../../utils/audio/drawSampleWaveform';
 import { useSampleEditorState } from '../../hooks/useSampleEditorState';
@@ -128,6 +131,7 @@ const IconBtn: React.FC<{
 export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange }) => {
   const storeUpdateInstrument = useInstrumentStore((s) => s.updateInstrument);
   const allInstruments = useInstrumentStore((s) => s.instruments);
+  const songLimits = useSongCapabilities().limits;
 
   const updateInstrument = useCallback(
     (id: number, updates: DeepPartial<InstrumentConfig>) => {
@@ -741,12 +745,21 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
       setIsLoading(true);
       setError(null);
       try {
-        const dataUrl = await new Promise<string>((resolve, reject) => {
+        let dataUrl = await new Promise<string>((resolve, reject) => {
           const reader = new FileReader();
           reader.onload = () => resolve(reader.result as string);
           reader.onerror = reject;
           reader.readAsDataURL(file);
         });
+        // Answer 13: an 8-bit-only song never holds a 16-bit sample; convert at load and say so.
+        const depthCheck = valueAllowed(songLimits, 'sampleBitDepth', 16);
+        if (!depthCheck.ok && clampToLimits(songLimits, 'sampleBitDepth', 16) === 8) {
+          const { getDevilboxAudioContext } = await import('@utils/audio-context');
+          const { decodeAudioWithWavFallback } = await import('@/utils/audio/wavParser');
+          const decoded = await decodeAudioWithWavFallback(getDevilboxAudioContext(), await file.arrayBuffer());
+          dataUrl = (await applyAmigaPal8Bit(decoded)).dataUrl;
+          notify.info(`${file.name} converted to 8-bit: ${depthCheck.reason}`);
+        }
         const duration = await new Promise<number>((resolve, reject) => {
           const audio = new Audio();
           audio.onloadedmetadata = () => resolve(audio.duration);
@@ -780,7 +793,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
         setIsLoading(false);
       }
     },
-    [instrument, updateInstrument, isGranular, clearSelection, showAll, setIsLoading, setError],
+    [instrument, updateInstrument, isGranular, clearSelection, showAll, setIsLoading, setError, songLimits],
   );
 
   const handleFileInputChange = (e: React.ChangeEvent<HTMLInputElement>) => {

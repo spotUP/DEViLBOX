@@ -16,6 +16,7 @@ import type { useInstrumentStore as InstrumentStoreType } from './useInstrumentS
 /** Late-bound instrument store (breaks the static store -> engine import chain). */
 const instrumentState = () => getInstrumentStoreRef().getState() as ReturnType<typeof InstrumentStoreType.getState>;
 import { checkFormatViolation, getActiveFormatLimits, isViolationConfirmed } from '@/lib/formatCompatibility';
+import { clampToLimits, valueAllowed } from '@/lib/formats/songCapabilities';
 import { unlockIOSAudio } from '@utils/ios-audio-unlock';
 import { useUIStore } from './useUIStore';
 import { gtUltraOwnsTransport, gtUltraPlay, gtUltraStop, gtUltraTogglePlay } from '@engine/gtultra/gtUltraTransport';
@@ -196,19 +197,17 @@ export const useTransportStore = create<TransportStore>()(
 
     // Actions
     setBPM: (bpm) => {
+      // Plan 2026-12-06 answer 13: format limits are enforced at input, never warn-and-allow.
       const limits = getActiveFormatLimits();
-      if (limits && (bpm < limits.bpmRange[0] || bpm > limits.bpmRange[1]) && !isViolationConfirmed('bpmRange')) {
-        void checkFormatViolation('bpmRange',
-          `BPM ${bpm} is outside ${limits.name} range of ${limits.bpmRange[0]}-${limits.bpmRange[1]}.`,
-        ).then((ok) => { if (ok) useTransportStore.getState().setBPM(bpm); });
-        return;
-      }
+      const check = valueAllowed(limits, 'bpm', bpm);
+      const clamped = clampToLimits(limits, 'bpm', bpm);
       set((state) => {
         // Clamp BPM between MIN and MAX
-        state.bpm = Math.max(20, Math.min(999, bpm));
+        state.bpm = Math.max(20, Math.min(999, clamped));
         // Add status message
         try {
-          useUIStore.getState().setStatusMessage(`BPM ${state.bpm}`, false, 1500);
+          useUIStore.getState().setStatusMessage(
+            check.ok ? `BPM ${state.bpm}` : `BPM ${state.bpm} (${check.reason})`, false, check.ok ? 1500 : 3000);
         } catch {
           // Ignore errors if store is being cleaned up
         }
@@ -490,8 +489,8 @@ export const useTransportStore = create<TransportStore>()(
 
     setSpeed: (speed) =>
       set((state) => {
-        // Clamp speed to valid tracker range (1-31)
-        state.speed = Math.max(1, Math.min(31, speed));
+        // Clamp speed to valid tracker range (1-31), then to the song format's range (answer 13)
+        state.speed = clampToLimits(getActiveFormatLimits(), 'speed', Math.max(1, Math.min(31, speed)));
       }),
 
     setLoopStartRow: (row) =>
