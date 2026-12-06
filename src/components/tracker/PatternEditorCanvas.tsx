@@ -565,6 +565,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   const lnwPxRef = useRef(lnwPx);
   fitScaleRef.current = fitScale;
   lnwPxRef.current = lnwPx;
+  const globalLanePxRef = useRef(globalLanePx);
+  globalLanePxRef.current = globalLanePx;
 
   // Center channels horizontally when in fullscreen and channels don't fill the viewport
   const editorFullscreen = useUIStore(s => s.editorFullscreen);
@@ -2782,7 +2784,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
           const offsets = channelOffsetsRef.current;
           const widths = channelWidthsRef.current;
           if (offsets.length > 0 && widths.length > 0) {
-            const leftClip = offsets[0] ?? lnwPxRef.current;
+            // The global lane sits left of channel 0; clipping at channel 0 hid it.
+            const leftClip = (offsets[0] ?? lnwPxRef.current) - globalLanePxRef.current;
             const lastIdx = offsets.length - 1;
             const rightEdge = (offsets[lastIdx] ?? 0) + (widths[lastIdx] ?? 0);
             const rightClip = Math.max(0, dimensions.width - rightEdge);
@@ -2910,7 +2913,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
         const offsets = channelOffsetsRef.current;
         const widths = channelWidthsRef.current;
         if (offsets.length > 0 && widths.length > 0) {
-          const leftClip = offsets[0] ?? lnwPxRef.current;
+          // The global lane sits left of channel 0; clipping at channel 0 hid it.
+            const leftClip = (offsets[0] ?? lnwPxRef.current) - globalLanePxRef.current;
           const lastIdx = offsets.length - 1;
           const rightEdge = (offsets[lastIdx] ?? 0) + (widths[lastIdx] ?? 0);
           const rightClip = Math.max(0, dimensions.width - rightEdge);
