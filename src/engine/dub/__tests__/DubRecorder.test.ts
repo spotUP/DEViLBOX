@@ -317,6 +317,29 @@ describe('DubRecorder — automation store write path', () => {
     expect(all.points.map(pt => pt.value)).toEqual([0.6, 0]);
   });
 
+  // Persona bus rides (hpfCutoff, returnGain, echoIntensity, springWet) went
+  // straight to the bus settings and were heard but never recorded.
+  it('an Auto Dub bus ride records one global lane named after its knob', async () => {
+    const hpf = () => getCurves('p0', -1).find(c => c.parameter === 'dub.hpfCutoff');
+    setRow(8);
+    routeParameterToEngine('dub.hpfCutoff', 0.2, undefined, 'live');
+    await vi.waitFor(() => expect(hpf()?.points.length ?? 0).toBe(1));
+    setRow(12);
+    routeParameterToEngine('dub.hpfCutoff', 0.1, undefined, 'live');
+    await vi.waitFor(() => expect(hpf()?.points.length ?? 0).toBe(2));
+    expect(hpf()!.points.map(pt => pt.value)).toEqual([0.2, 0.1]);
+    for (let ch = 0; ch < 4; ch++) {
+      expect(getCurves('p0', ch).length, `bus ride drew a lane on channel ${ch}`).toBe(0);
+    }
+  });
+
+  it('a lane-replayed bus ride is not recorded again', async () => {
+    setRow(8);
+    routeParameterToEngine('dub.returnGain', 0.5, undefined, 'lane');
+    await new Promise(r => setTimeout(r, 20));
+    expect(getCurves('p0', -1).some(c => c.parameter === 'dub.returnGain')).toBe(false);
+  });
+
   it('a channel send ride draws only on its own channel', () => {
     publishChannelSend({ channelId: 2, value: 0.5, row: 4, source: 'live' });
     for (let ch = 0; ch < 4; ch++) {

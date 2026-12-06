@@ -376,11 +376,17 @@ function routeMasterAllRide(value: number, source: 'live' | 'lane'): void {
     });
     if (v <= 0) masterAllPrior = null;
   });
+  publishGlobalRide(MASTER_ALL_PARAM, v, source);
+}
+
+/** Announce a live bus-wide ride so DubRecorder writes it to the global lane
+ *  under `param`; replay routes the lane back through routeDubParameter. */
+function publishGlobalRide(param: string, value: number, source: 'live' | 'lane'): void {
   if (source !== 'live') return;
   void (async () => {
     const { publishChannelSend } = await import('../../lib/dub/channelSendStream');
     const { getCurrentRow } = await import('../../engine/dub/dubGrid');
-    publishChannelSend({ channelId: -1, param: MASTER_ALL_PARAM, value: v, row: getCurrentRow(), source });
+    publishChannelSend({ channelId: -1, param, value, row: getCurrentRow(), source });
   })().catch(() => { /* dub subsystem not loaded — nothing is listening */ });
 }
 
@@ -451,6 +457,9 @@ function routeDubParameter(param: string, value: number, source: 'live' | 'lane'
     void import('../../stores/useDrumPadStore').then(({ useDrumPadStore }) => {
       useDrumPadStore.getState().setDubBus({ [busDef.field]: v });
     });
+    // Auto Dub's bus rides (hpfCutoff, returnGain, echoIntensity, springWet)
+    // and controller knobs were heard but never recorded (2026-12-06).
+    publishGlobalRide(param, value, source);
     return;
   }
 

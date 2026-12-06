@@ -190,32 +190,16 @@ export function startDubRecorder(): () => void {
     // Everything below is about WHAT to capture. This is about WHETHER.
     if (!useDubStore.getState().armed) return;
 
-    // AutoDub's own output is not a performance to capture.
-    //
-    // The recorder is always on, and it recorded anything tagged `live` —
-    // which includes `origin: 'ai'`, AutoDub performing. On a song whose
-    // editor renders from native data (AHX, MusicLine, GTUltra, TFMX) a cell
-    // cannot be written, so capture falls to the automation CURVE path and
-    // writes a point at the row being played. `AutomationPlayer` then reads
-    // that same row on the same pass and fires it again with `source: 'lane'`.
-    //
-    // Measured 2026-09-22 on jennipha.ahx — every AutoDub move doubled:
-    //
-    //     [DubRouter] echoThrow ch0 source=live origin=ai
-    //     [DubRouter] echoThrow ch0 source=lane origin=lane
-    //
-    // Two consequences. Every gesture landed twice, which is the "one big
-    // reverb wash". And a HOLD fired twice but released once left an instance
-    // running with nothing to close it — a held `transportTapeStop` kept the
-    // song in slow motion after the user let go, and `combSweep` left a comb
-    // filter self-oscillating.
-    //
-    // The existing `source !== 'live'` guard closed the lane -> record -> lane
-    // loop. This closes the ai -> record -> lane one, which the same reasoning
-    // always demanded. Recording exists to capture what the USER played; a
-    // deliberate capture of an AutoDub take would need an explicit arm, not
-    // silent rewriting of the song with automation nobody asked for.
-    if (fireEvent.origin === 'ai') return;
+    // AutoDub's performance is captured too, while REC is armed (owner
+    // 2026-12-06: "we dont record everything the dub personas do into the
+    // patterns"). It was skipped because a curve point written at the playing
+    // row was read back by AutomationPlayer on the same pass and fired twice
+    // (jennipha.ahx, 2026-09-22). AutomationPlayer and DubLanePlayer now stand
+    // down while AutoDub is enabled (`liveDubPerformerActive`), so a recorded
+    // take replays only once AutoDub is off. Its fires go to the curve only:
+    // DubEffectScanner has no such guard, so a Zxx cell would fire again on the
+    // next pass on top of the still-running performer.
+    const isAi = fireEvent.origin === 'ai';
 
     const isTimeMode = currentSongIsTimeBasedLane();
     if (isTimeMode) return; // time-mode songs have no automation rows
@@ -271,6 +255,7 @@ export function startDubRecorder(): () => void {
       const isGlobal = fireEvent.channelId === undefined;
       const canWriteCell =
         moveKind === 'trigger'
+        && !isAi
         && !isGlobal
         && cellRow >= 0 && cellRow < pattern.length
         && (fireEvent.channelId as number) >= 0
