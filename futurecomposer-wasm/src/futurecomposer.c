@@ -1729,7 +1729,7 @@ void fc_set_sequence(FcModule* module, int seq, int channel,
 
 float fc_get_instrument_param(const FcModule* module, int inst, const char* param) {
     if (!module || inst < 0 || inst >= module->vol_num || !param) return -1.0f;
-    const FcVolSequence* vs = &module->vol_sequences[inst];
+    const FcVolSequence* vs = &module->vol_sequences[inst + 1];  // [0] is the silent sequence
 
     if (strcmp(param, "speed") == 0)       return (float)vs->speed;
     if (strcmp(param, "frqNumber") == 0)   return (float)vs->frq_number;
@@ -1742,7 +1742,7 @@ float fc_get_instrument_param(const FcModule* module, int inst, const char* para
 
 void fc_set_instrument_param(FcModule* module, int inst, const char* param, float value) {
     if (!module || inst < 0 || inst >= module->vol_num || !param) return;
-    FcVolSequence* vs = &module->vol_sequences[inst];
+    FcVolSequence* vs = &module->vol_sequences[inst + 1];  // [0] is the silent sequence
     uint8_t v8 = (uint8_t)value;
     int8_t sv8 = (int8_t)value;
 
@@ -1751,6 +1751,24 @@ void fc_set_instrument_param(FcModule* module, int inst, const char* param, floa
     if (strcmp(param, "vibSpeed") == 0)    { vs->vib_speed = sv8; return; }
     if (strcmp(param, "vibDepth") == 0)    { vs->vib_depth = sv8; return; }
     if (strcmp(param, "vibDelay") == 0)    { vs->vib_delay = v8; return; }
+}
+
+/* Write one byte of a volume sequence as it sits in the file: inst is the
+ * 0-based file index, offset 0..63 (0 speed, 1 frq number, 2 vib speed,
+ * 3 vib depth, 4 vib delay, 5..63 envelope opcodes). Playing voices read the
+ * envelope through a pointer into values[], so envelope bytes act at once. */
+void fc_set_vol_byte(FcModule* module, int inst, int offset, int value) {
+    if (!module || inst < 0 || inst >= module->vol_num || offset < 0 || offset >= 64) return;
+    FcVolSequence* vs = &module->vol_sequences[inst + 1];
+    uint8_t v = (uint8_t)value;
+    switch (offset) {
+        case 0: vs->speed = v; break;
+        case 1: vs->frq_number = v; break;
+        case 2: vs->vib_speed = (int8_t)v; break;
+        case 3: vs->vib_depth = (int8_t)v; break;
+        case 4: vs->vib_delay = v; break;
+        default: vs->values[offset - 5] = v; break;
+    }
 }
 
 size_t fc_export(const FcModule* module, uint8_t* out, size_t max_size) {

@@ -95,16 +95,19 @@ export const DIGMUG_NKS_PARAMETERS: NKSParameter[] = [
 // ============================================================================
 // 5. FCSynth — FCConfig (Future Composer)
 // ============================================================================
+// Ids are FCConfig field names: the FC knobs' paramKeys, FCSynth.set() names
+// and the FutureComposer WASM replayer automation keys (fcReplayerParams.ts).
 export const FC_NKS_PARAMETERS: NKSParameter[] = [
-  // Page 0: Waveform, Synthesis Speed, Envelope & Vibrato
-  { id: 'fc.waveNumber', name: 'Wave Number', section: NKSSection.SYNTHESIS, type: NKSParameterType.INT, min: 0, max: 46, defaultValue: 0, page: 0, index: 0, ccNumber: 102, isAutomatable: true, accessibilityName: 'Waveform Number' },
-  { id: 'fc.synthSpeed', name: 'Synth Speed', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 1, ccNumber: 103, isAutomatable: true, accessibilityName: 'Synthesis Speed' },
-  { id: 'fc.attackLength', name: 'Atk Length', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.1, unit: '%', formatString: '%.0f%%', page: 0, index: 2, ccNumber: 73, isAutomatable: true, accessibilityName: 'Attack Length' },
-  { id: 'fc.attackVolume', name: 'Atk Volume', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 1.0, unit: '%', formatString: '%.0f%%', page: 0, index: 3, ccNumber: 104, isAutomatable: true, accessibilityName: 'Attack Volume' },
-  { id: 'fc.decayLength', name: 'Dec Length', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 4, ccNumber: 75, isAutomatable: true, accessibilityName: 'Decay Length' },
-  { id: 'fc.decayVolume', name: 'Dec Volume', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 5, ccNumber: 105, isAutomatable: true, accessibilityName: 'Decay Volume' },
-  { id: 'fc.vibratoSpeed', name: 'Vib Speed', section: NKSSection.LFO, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.0, unit: '%', formatString: '%.0f%%', page: 0, index: 6, ccNumber: 106, isAutomatable: true, accessibilityName: 'Vibrato Speed' },
-  { id: 'fc.vibratoDepth', name: 'Vib Depth', section: NKSSection.LFO, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.0, unit: '%', formatString: '%.0f%%', page: 0, index: 7, ccNumber: 107, isAutomatable: true, accessibilityName: 'Vibrato Depth' },
+  { id: 'fc.synthSpeed', name: 'Synth Speed', section: NKSSection.SYNTHESIS, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 0, ccNumber: 103, isAutomatable: true, accessibilityName: 'Synthesis Speed' },
+  { id: 'fc.atkLength', name: 'Attack Length', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.1, unit: '%', formatString: '%.0f%%', page: 0, index: 1, ccNumber: 73, isAutomatable: true, accessibilityName: 'Attack Length' },
+  { id: 'fc.atkVolume', name: 'Attack Volume', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 1.0, unit: '%', formatString: '%.0f%%', page: 0, index: 2, ccNumber: 104, isAutomatable: true, accessibilityName: 'Attack Volume' },
+  { id: 'fc.decLength', name: 'Decay Length', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 3, ccNumber: 75, isAutomatable: true, accessibilityName: 'Decay Length' },
+  { id: 'fc.decVolume', name: 'Decay Volume', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 4, ccNumber: 105, isAutomatable: true, accessibilityName: 'Decay Volume' },
+  { id: 'fc.sustVolume', name: 'Sustain Volume', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.5, unit: '%', formatString: '%.0f%%', page: 0, index: 5, isAutomatable: true, accessibilityName: 'Sustain Volume' },
+  { id: 'fc.relLength', name: 'Release Length', section: NKSSection.ENVELOPE, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.1, unit: '%', formatString: '%.0f%%', page: 0, index: 6, isAutomatable: true, accessibilityName: 'Release Length' },
+  { id: 'fc.vibSpeed', name: 'Vibrato Speed', section: NKSSection.LFO, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.0, unit: '%', formatString: '%.0f%%', page: 0, index: 7, ccNumber: 106, isAutomatable: true, accessibilityName: 'Vibrato Speed' },
+  { id: 'fc.vibDepth', name: 'Vibrato Depth', section: NKSSection.LFO, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.0, unit: '%', formatString: '%.0f%%', page: 1, index: 0, ccNumber: 107, isAutomatable: true, accessibilityName: 'Vibrato Depth' },
+  { id: 'fc.vibDelay', name: 'Vibrato Delay', section: NKSSection.LFO, type: NKSParameterType.FLOAT, min: 0, max: 1, defaultValue: 0.0, unit: '%', formatString: '%.0f%%', page: 1, index: 1, isAutomatable: true, accessibilityName: 'Vibrato Delay' },
 ];
 
 // ============================================================================

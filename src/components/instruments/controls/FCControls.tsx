@@ -37,6 +37,7 @@ import { encodeFCVolEnvelope, encodeFCFreqMacro } from '@/engine/uade/chipRamEnc
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { FCEngine } from '@/engine/fc/FCEngine';
 import { FutureComposerEngine } from '@/engine/futurecomposer/FutureComposerEngine';
+import { fcVolSeqIndex, writeFCReplayerParam } from '@/engine/futurecomposer/fcReplayerParams';
 
 interface FCControlsProps {
   config: FCConfig;
@@ -57,11 +58,6 @@ const FC_WAVE_NAMES: Record<number, string> = {
 function waveLabel(n: number): string {
   return FC_WAVE_NAMES[n] ?? `Wave ${n}`;
 }
-
-/** FCConfig field -> fc_set_instrument_param name in futurecomposer-wasm. */
-const FC_REPLAYER_PARAMS: Partial<Record<keyof FCConfig, string>> = {
-  synthSpeed: 'speed', vibSpeed: 'vibSpeed', vibDepth: 'vibDepth', vibDelay: 'vibDelay',
-};
 
 export const FCControls: React.FC<FCControlsProps> = ({ config, onChange, uadeChipRam }) => {
   const [activeTab, setActiveTab] = useState<FCTab>('envelope');
@@ -111,22 +107,20 @@ export const FCControls: React.FC<FCControlsProps> = ({ config, onChange, uadeCh
   const updWithChipRam = useCallback(
     (key: keyof FCConfig, value: FCConfig[keyof FCConfig], byteOffset: number) => {
       upd(key as Parameters<typeof upd>[0], value as Parameters<typeof upd>[1]);
-      // The song plays on the FutureComposer WASM replayer: write its vol
-      // sequence (fc_set_instrument_param), read at the instrument's next note.
-      const replayerParam = FC_REPLAYER_PARAMS[key];
-      const volSeq = uadeChipRam?.sections?.volMacros !== undefined
-        ? (uadeChipRam.instrBase - uadeChipRam.sections.volMacros) / 64
-        : -1;
-      if (replayerParam && typeof value === 'number' && Number.isInteger(volSeq) && volSeq >= 0
-          && FutureComposerEngine.hasInstance()) {
-        FutureComposerEngine.getInstance().setInstrumentParam(volSeq, replayerParam, value);
-      }
+      // The song plays on the FutureComposer WASM replayer: write its vol sequence.
+      if (typeof value === 'number') writeFCReplayerParam(uadeChipRam, configRef.current, key, value);
       if (uadeChipRam && typeof value === 'number' && UADEEngine.hasInstance()) {
         void getEditor().writeU8(uadeChipRam.instrBase + byteOffset, value & 0xFF).catch((err) => console.warn('FC chip RAM write failed:', err));
       }
     },
     [upd, uadeChipRam, getEditor],
   );
+
+  /** Raw bytes into the playing FutureComposer replayer's vol sequence (offset 0..63). */
+  const writeReplayerVolBytes = useCallback((offset: number, bytes: number[]) => {
+    const seq = fcVolSeqIndex(uadeChipRam);
+    if (seq >= 0 && FutureComposerEngine.hasInstance()) FutureComposerEngine.getInstance().setVolBytes(seq, offset, bytes);
+  }, [uadeChipRam]);
 
   /**
    * Update an ADSR parameter and re-encode the full vol-envelope opcode sequence
@@ -136,6 +130,7 @@ export const FCControls: React.FC<FCControlsProps> = ({ config, onChange, uadeCh
   const updADSRWithChipRam = useCallback(
     (key: keyof FCConfig, value: number) => {
       upd(key as Parameters<typeof upd>[0], value as Parameters<typeof upd>[1]);
+      writeFCReplayerParam(uadeChipRam, configRef.current, key, value);
       if (uadeChipRam && UADEEngine.hasInstance()) {
         const newCfg = { ...configRef.current, [key]: value };
         const opcodes = encodeFCVolEnvelope(newCfg);
@@ -417,25 +412,27 @@ export const FCControls: React.FC<FCControlsProps> = ({ config, onChange, uadeCh
       while (current.length < 59) current.push(0xE1);
       current[index] = clamped;
       onChange({ volMacroData: current });
+      writeReplayerVolBytes(5 + index, [clamped]);
       if (uadeChipRam && UADEEngine.hasInstance()) {
         void getEditor().writeU8(uadeChipRam.instrBase + 5 + index, clamped)
           .catch((err) => console.warn('FC raw vol byte write failed:', err));
       }
     },
-    [effectiveVolBytes, onChange, uadeChipRam, getEditor],
+    [effectiveVolBytes, onChange, uadeChipRam, getEditor, writeReplayerVolBytes],
   );
 
   const updateVolMacroSpeed = useCallback(
     (value: number) => {
       const clamped = Math.max(0, Math.min(15, Math.round(value)));
       onChange({ volMacroSpeed: clamped });
+      writeReplayerVolBytes(0, [clamped]);
       if (uadeChipRam && UADEEngine.hasInstance()) {
         // byte[0] of vol macro — shared with synthSpeed header slot
         void getEditor().writeU8(uadeChipRam.instrBase + 0, clamped & 0xFF)
           .catch((err) => console.warn('FC volMacroSpeed write failed:', err));
       }
     },
-    [onChange, uadeChipRam, getEditor],
+    [onChange, uadeChipRam, getEditor, writeReplayerVolBytes],
   );
 
   const reencodeFromADSR = useCallback(() => {
@@ -443,11 +440,12 @@ export const FCControls: React.FC<FCControlsProps> = ({ config, onChange, uadeCh
     const out = new Array(59).fill(0xE1);
     for (let i = 0; i < Math.min(59, encoded.length); i++) out[i] = encoded[i];
     onChange({ volMacroData: out });
+    writeReplayerVolBytes(5, out);
     if (uadeChipRam && UADEEngine.hasInstance()) {
       void getEditor().writeBlock(uadeChipRam.instrBase + 5, out)
         .catch((err) => console.warn('FC re-encode chip RAM write failed:', err));
     }
-  }, [onChange, uadeChipRam, getEditor]);
+  }, [onChange, uadeChipRam, getEditor, writeReplayerVolBytes]);
 
   const renderRawVol = () => {
     const currentSpeed = config.volMacroSpeed ?? config.synthSpeed ?? 0;

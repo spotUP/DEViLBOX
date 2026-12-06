@@ -143,6 +143,11 @@ export class FutureComposerEngine extends WASMChannelOutputsEngine {
     this.workletNode?.port.postMessage({ type: 'setInstrumentParam', instrument, param, value });
   }
 
+  /** Write bytes of an instrument's 64-byte volume sequence (fc_set_vol_byte); `instrument` is the 0-based file index. */
+  setVolBytes(instrument: number, offset: number, bytes: number[]): void {
+    this.workletNode?.port.postMessage({ type: 'setVolBytes', instrument, offset, bytes });
+  }
+
   /** The row and song-order index the replayer is on, as the grid shows them. */
   onPositionUpdate(cb: (update: EnginePositionUpdate) => void): () => void {
     return this._positions.add(cb);
