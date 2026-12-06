@@ -95,6 +95,13 @@ describe('per-value limits', () => {
     expect(songCapabilities({ activeFormatId: 'xm' }, LIMITS).effectFits(16)).toBe(true);
   });
 
+  it('explains a refused typed effect (Z on MOD) and lets fitting effects through', () => {
+    const mod = songCapabilities({ activeFormatId: 'mod' }, LIMITS);
+    expect(mod.effectReason(35)).toMatch(/cannot store effect Z\. Only effects 0 1 .* F can be entered\./);
+    expect(mod.effectReason(0x0c)).toBeNull();
+    expect(songCapabilities({}, LIMITS).effectReason(35)).toBeNull();
+  });
+
   it('gives MOD one effect column and XM two; unknown formats stay unrestricted', () => {
     expect(songCapabilities({ activeFormatId: 'mod' }, LIMITS).ui?.effectColumns).toBe(1);
     expect(songCapabilities({ activeFormatId: 'xm' }, LIMITS).ui?.effectColumns).toBe(2);

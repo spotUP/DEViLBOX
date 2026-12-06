@@ -40,7 +40,12 @@ export interface SongCapabilities {
   instrumentFits(synthType: SynthType): boolean;
   /** Effect type (cell effTyp) can be stored by the format (true when unrestricted). */
   effectFits(effTyp: number): boolean;
+  /** Why an effect type cannot be stored, null when it fits. Full-English warning text. */
+  effectReason(effTyp: number): string | null;
 }
+
+/** FT2 effect letter: 0-9 then A-Z (base 36). */
+const effectLetter = (effTyp: number): string => effTyp.toString(36).toUpperCase();
 
 const SONG_FORMAT_IDS: Record<string, string> = { MOD: 'mod', XM: 'xm', IT: 'it', S3M: 's3m', HVL: 'hively', AHX: 'hively' };
 const EDITOR_MODE_IDS: Record<string, string> = {
@@ -95,6 +100,8 @@ export function songCapabilities(
     reason: (cap) => present(ui, limits, cap) ? null : `${formatName} songs have no ${CAP_NAMES[cap]}`,
     instrumentFits: (synthType) => isSynthAllowed(formatId, synthType),
     effectFits: (effTyp) => !ui?.effectTypes || ui.effectTypes.includes(effTyp),
+    effectReason: (effTyp) => !ui?.effectTypes || ui.effectTypes.includes(effTyp) ? null
+      : `${formatName} cannot store effect ${effectLetter(effTyp)}. Only effects ${ui.effectTypes.map(effectLetter).join(' ')} can be entered.`,
   };
 }
 

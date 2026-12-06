@@ -22,10 +22,22 @@ import { effectNotationOf, furnaceEffectTypeAfterDigit } from '@lib/tracker/effe
 import { applyVolumeHighNibble, applyVolumeLowNibble } from '@lib/tracker/volumeColumnEdit';
 import { useFormatStore } from '@stores/useFormatStore';
 import { notify } from '@/stores/useNotificationStore';
+import { songCapabilities } from '@/lib/formats/songCapabilities';
 import { neoGeoDroppedEffectWarning } from '@/lib/export/neogeo/neoGeoChannelEffects';
 
 // One warning per dropped message (channel kind + effect) per session; entry is never blocked.
 const warnedDroppedEffects = new Set<string>();
+
+/** Format effect gate for typed entry: same rule as the effect picker (songCapabilities.effectFits). Warns and returns true when refused. */
+function refuseEffect(effTyp: number): boolean {
+  const f = useFormatStore.getState();
+  const reason = songCapabilities({
+    activeFormatId: f.activeFormatId, editorMode: f.editorMode, songFormat: f.songFormat,
+    hasRawSid: f.c64SidFileData != null, chipIds: f.furnaceNative?.chipIds,
+  }).effectReason(effTyp);
+  if (reason) notify.warning(reason);
+  return reason !== null;
+}
 
 export const useEffectInput = (refs: TrackerInputRefs) => {
   const { cursorRef } = refs;
@@ -157,6 +169,7 @@ export const useEffectInput = (refs: TrackerInputRefs) => {
         const effKey = EFFECT_TYPE_KEY_MAP[keyLower];
         if (effKey !== undefined) {
           e.preventDefault();
+          if (refuseEffect(effKey)) return true;
           const effChar = effKey < 10 ? effKey.toString() : String.fromCharCode(55 + effKey);
           const effParam = currentCell.eff || 0;
           const effectString = effChar + effParam.toString(16).padStart(2, '0').toUpperCase();
@@ -199,6 +212,7 @@ export const useEffectInput = (refs: TrackerInputRefs) => {
         const effKey = EFFECT_TYPE_KEY_MAP[keyLower];
         if (effKey !== undefined) {
           e.preventDefault();
+          if (refuseEffect(effKey)) return true;
           const effChar = effKey < 10 ? effKey.toString() : String.fromCharCode(55 + effKey);
           const effParam = currentCell.eff2 || 0;
           const effectString = effChar + effParam.toString(16).padStart(2, '0').toUpperCase();
