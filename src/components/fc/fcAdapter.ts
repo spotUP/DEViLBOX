@@ -26,10 +26,6 @@ function patchedMacroUpdate(config: FCConfig, patched: number[]): Partial<FCConf
   };
 }
 
-function hex1(val: number): string {
-  return (val & 0xF).toString(16).toUpperCase();
-}
-
 function hex2signed(val: number): string {
   // Display signed values as two hex digits (two's complement)
   const byte = val < 0 ? (val + 256) & 0xFF : val & 0xFF;
@@ -52,13 +48,13 @@ export const FC_SYNTH_MACRO_COLUMNS: ColumnDef[] = [
   {
     key: 'waveNum',
     label: 'Wav',
-    charWidth: 1,
+    charWidth: 2,
     type: 'hex',
     color: '#66ccff',       // Light blue — waveform
     emptyColor: '#334455',
     emptyValue: 0,
-    hexDigits: 1,
-    formatter: hex1,
+    hexDigits: 2,
+    formatter: hex2,
   },
   {
     key: 'transposition',
@@ -116,7 +112,7 @@ export function makeSynthMacroCellChange(
 
     switch (columnKey) {
       case 'waveNum':
-        step.waveNum = value & 0xF;
+        step.waveNum = Math.min(79, value & 0xFF); // FC has 80 wavetables (futurecomposer.c samp_info[90] = 10 samples + 80 waves)
         break;
       case 'transposition': {
         // Convert unsigned hex back to signed (-64..63)

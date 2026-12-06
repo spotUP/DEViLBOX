@@ -59,11 +59,32 @@ function xmNoteToFC(xmNote: number): number {
   return 0; // xmNote > 60 is not representable without a transpose macro
 }
 
+/**
+ * Write each instrument's freq macro bank (FCConfig.freqMacros, edited in place by patchFCFreqMacro)
+ * back into the module's freq macro block. Only macros that differ from the loaded file are written,
+ * so an unedited copy held by another instrument cannot overwrite an edit to a shared macro.
+ */
+function writeEditedFreqMacros(out: Uint8Array, original: ArrayBuffer, instruments: TrackerSong['instruments']): void {
+  const view = new DataView(original);
+  const ptr = view.getUint32(16, false);                  // freqMacroPtr (after magic, seqLen, patPtr, patLen)
+  const count = Math.floor(view.getUint32(20, false) / 64); // freqMacroLen / 64
+  const orig = new Uint8Array(original);
+  for (const inst of instruments) {
+    for (const [key, macro] of Object.entries(inst.fc?.freqMacros ?? {})) {
+      const idx = Number(key);
+      if (idx >= count) continue;
+      const at = ptr + idx * 64;
+      if (macro.some((b, i) => (b & 0xFF) !== orig[at + i])) out.set(macro.slice(0, 64).map((b) => b & 0xFF), at);
+    }
+  }
+}
+
 export function exportFC(song: TrackerSong): ArrayBuffer {
   // A loaded FC module: its bytes with the grid edits written into the shared patterns (byte-exact when unedited).
   const layout = song.uadePatternLayout;
   if (song.futureComposerFileData && layout?.formatId === 'futureComposer') {
     const { bytes } = patchModuleByLayout(new Uint8Array(song.futureComposerFileData), layout, song.patterns);
+    writeEditedFreqMacros(bytes, song.futureComposerFileData, song.instruments);
     return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
   }
   const nChannels = 4; // FC is always 4-channel
