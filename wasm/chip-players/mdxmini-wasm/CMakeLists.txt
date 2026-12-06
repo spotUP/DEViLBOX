@@ -34,7 +34,7 @@ target_compile_options(Mdxmini PRIVATE
 set(EXPORTED_FUNCS "_malloc,_free,_mdxmini_wasm_init,_mdxmini_wasm_load,_mdxmini_wasm_load_pdx,_mdxmini_wasm_render,_mdxmini_wasm_get_length,_mdxmini_wasm_get_tracks,_mdxmini_wasm_get_title,_mdxmini_wasm_stop,_mdxmini_wasm_set_max_loop,_mdxmini_wasm_set_mute_mask")
 
 target_link_options(Mdxmini PRIVATE
-    "SHELL:-s MODULARIZE=1" "SHELL:-s INCOMING_MODULE_JS_API=[wasmBinary,locateFile,print,printErr,instantiateWasm,onRuntimeInitialized,preRun,postRun,onAbort,noInitialRun,arguments]"
+    "SHELL:-s MODULARIZE=1" "SHELL:-s INCOMING_MODULE_JS_API=[wasmBinary,wasmMemory,ENVIRONMENT,arguments,canvas,dynamicLibraries,elementPointerLock,instantiateWasm,locateFile,monitorRunDependencies,noExitRuntime,noInitialRun,onAbort,onExit,onRuntimeInitialized,postRun,preInit,preRun,print,printErr,setStatus,statusMessage,stderr,stdin,stdout,thisProgram,wasm,websocket]"
     "SHELL:-s EXPORT_NAME=createMdxmini"
     "SHELL:-s EXPORTED_FUNCTIONS=[${EXPORTED_FUNCS}]"
     "SHELL:-s EXPORTED_RUNTIME_METHODS=[cwrap,ccall]"

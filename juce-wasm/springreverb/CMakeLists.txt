@@ -24,7 +24,7 @@ set_target_properties(SpringReverbWASM PROPERTIES
 target_link_options(SpringReverbWASM PRIVATE
     "SHELL:-s WASM=1"
     "SHELL:-s EXPORT_ES6=0"
-    "SHELL:-s MODULARIZE=1" "SHELL:-s INCOMING_MODULE_JS_API=[wasmBinary,locateFile,print,printErr,instantiateWasm,onRuntimeInitialized,preRun,postRun,onAbort,noInitialRun,arguments]"
+    "SHELL:-s MODULARIZE=1" "SHELL:-s INCOMING_MODULE_JS_API=[wasmBinary,wasmMemory,ENVIRONMENT,arguments,canvas,dynamicLibraries,elementPointerLock,instantiateWasm,locateFile,monitorRunDependencies,noExitRuntime,noInitialRun,onAbort,onExit,onRuntimeInitialized,postRun,preInit,preRun,print,printErr,setStatus,statusMessage,stderr,stdin,stdout,thisProgram,wasm,websocket]"
     "SHELL:-s EXPORT_NAME='createSpringReverbModule'"
     # Shared module pattern: one WASM instance hosts every SpringReverbEffect C++
     # object across the whole app (all drumpads + effect slots). Each instance

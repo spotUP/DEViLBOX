@@ -31,7 +31,7 @@ if(EMSCRIPTEN)
         SUFFIX ".js"
     )
     target_link_options(${SYNTH_NAME} PRIVATE
-        "SHELL:-s MODULARIZE=1" "SHELL:-s INCOMING_MODULE_JS_API=[wasmBinary,locateFile,print,printErr,instantiateWasm,onRuntimeInitialized,preRun,postRun,onAbort,noInitialRun,arguments]"
+        "SHELL:-s MODULARIZE=1" "SHELL:-s INCOMING_MODULE_JS_API=[wasmBinary,wasmMemory,ENVIRONMENT,arguments,canvas,dynamicLibraries,elementPointerLock,instantiateWasm,locateFile,monitorRunDependencies,noExitRuntime,noInitialRun,onAbort,onExit,onRuntimeInitialized,postRun,preInit,preRun,print,printErr,setStatus,statusMessage,stderr,stdin,stdout,thisProgram,wasm,websocket]"
         "SHELL:-s EXPORT_NAME='createSidMon1'"
         "SHELL:-s ALLOW_MEMORY_GROWTH=1"
         "SHELL:-s ENVIRONMENT='web,worker'"
@@ -82,7 +82,7 @@ if(EMSCRIPTEN)
         -sEXPORTED_RUNTIME_METHODS=['ccall','cwrap','getValue']
         -sALLOW_MEMORY_GROWTH=1
         -sINITIAL_MEMORY=33554432
-        -sMODULARIZE=1 -sINCOMING_MODULE_JS_API=[wasmBinary,locateFile,print,printErr,instantiateWasm,onRuntimeInitialized,preRun,postRun,onAbort,noInitialRun,arguments]
+        -sMODULARIZE=1 -sINCOMING_MODULE_JS_API=[wasmBinary,wasmMemory,ENVIRONMENT,arguments,canvas,dynamicLibraries,elementPointerLock,instantiateWasm,locateFile,monitorRunDependencies,noExitRuntime,noInitialRun,onAbort,onExit,onRuntimeInitialized,postRun,preInit,preRun,print,printErr,setStatus,statusMessage,stderr,stdin,stdout,thisProgram,wasm,websocket]
         -sEXPORT_NAME="createSidMon1Replayer"
         -O2
     )

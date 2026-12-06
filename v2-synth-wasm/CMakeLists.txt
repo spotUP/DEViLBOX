@@ -32,7 +32,7 @@ if(EMSCRIPTEN)
     # Emscripten link flags
     set_target_properties(V2Synth PROPERTIES
         LINK_FLAGS "\
-            -s MODULARIZE=1 -sINCOMING_MODULE_JS_API=[wasmBinary,locateFile,print,printErr,instantiateWasm,onRuntimeInitialized,preRun,postRun,onAbort,noInitialRun,arguments] \
+            -s MODULARIZE=1 -sINCOMING_MODULE_JS_API=[wasmBinary,wasmMemory,ENVIRONMENT,arguments,canvas,dynamicLibraries,elementPointerLock,instantiateWasm,locateFile,monitorRunDependencies,noExitRuntime,noInitialRun,onAbort,onExit,onRuntimeInitialized,postRun,preInit,preRun,print,printErr,setStatus,statusMessage,stderr,stdin,stdout,thisProgram,wasm,websocket] \
             -s EXPORT_NAME='createV2Synth' \
             -s EXPORTED_FUNCTIONS='[\
                 \"_v2synth_get_size\",\

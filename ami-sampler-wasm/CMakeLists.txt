@@ -19,7 +19,7 @@ set_target_properties(AmiSampler PROPERTIES
 )
 
 target_link_options(AmiSampler PRIVATE
-  "SHELL:-s MODULARIZE=1" "SHELL:-s INCOMING_MODULE_JS_API=[wasmBinary,locateFile,print,printErr,instantiateWasm,onRuntimeInitialized,preRun,postRun,onAbort,noInitialRun,arguments]"
+  "SHELL:-s MODULARIZE=1" "SHELL:-s INCOMING_MODULE_JS_API=[wasmBinary,wasmMemory,ENVIRONMENT,arguments,canvas,dynamicLibraries,elementPointerLock,instantiateWasm,locateFile,monitorRunDependencies,noExitRuntime,noInitialRun,onAbort,onExit,onRuntimeInitialized,postRun,preInit,preRun,print,printErr,setStatus,statusMessage,stderr,stdin,stdout,thisProgram,wasm,websocket]"
   "SHELL:-s EXPORT_NAME='createAmiSampler'"
   "SHELL:-s EXPORTED_FUNCTIONS=['_malloc','_free','_ami_create','_ami_destroy','_ami_load_sample','_ami_resample','_ami_apply_8bit','_ami_apply_snh','_ami_set_model','_ami_set_led','_ami_apply_filters','_ami_process_full','_ami_get_output_ptr','_ami_get_output_length','_ami_get_output_rate']"
   "SHELL:-s EXPORTED_RUNTIME_METHODS=['ccall','cwrap','HEAPF32']"

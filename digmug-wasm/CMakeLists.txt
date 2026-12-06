@@ -21,7 +21,7 @@ target_link_options(DigMug PRIVATE
   -sWASM=1
   -sEXPORTED_FUNCTIONS=['_dm_init','_dm_dispose','_dm_create_player','_dm_destroy_player','_dm_load_instrument','_dm_note_on','_dm_note_off','_dm_render','_dm_set_param','_dm_get_param','_malloc','_free']
   -sEXPORTED_RUNTIME_METHODS=['cwrap','getValue','HEAPF32','HEAPU8']
-  -sMODULARIZE=1 -sINCOMING_MODULE_JS_API=[wasmBinary,locateFile,print,printErr,instantiateWasm,onRuntimeInitialized,preRun,postRun,onAbort,noInitialRun,arguments]
+  -sMODULARIZE=1 -sINCOMING_MODULE_JS_API=[wasmBinary,wasmMemory,ENVIRONMENT,arguments,canvas,dynamicLibraries,elementPointerLock,instantiateWasm,locateFile,monitorRunDependencies,noExitRuntime,noInitialRun,onAbort,onExit,onRuntimeInitialized,postRun,preInit,preRun,print,printErr,setStatus,statusMessage,stderr,stdin,stdout,thisProgram,wasm,websocket]
   -sEXPORT_NAME='createDigMug'
   -sALLOW_MEMORY_GROWTH=1
   -sINITIAL_MEMORY=4194304

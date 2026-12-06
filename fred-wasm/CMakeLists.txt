@@ -23,7 +23,7 @@ target_link_options(Fred PRIVATE
   "SHELL:-s ENVIRONMENT='web'"
   -sEXPORTED_FUNCTIONS=['_fred_init','_fred_dispose','_fred_create_player','_fred_destroy_player','_fred_load_instrument','_fred_note_on','_fred_note_off','_fred_render','_fred_set_param','_fred_get_param','_malloc','_free']
   -sEXPORTED_RUNTIME_METHODS=['cwrap','getValue','HEAPF32','HEAPU8']
-  -sMODULARIZE=1 -sINCOMING_MODULE_JS_API=[wasmBinary,locateFile,print,printErr,instantiateWasm,onRuntimeInitialized,preRun,postRun,onAbort,noInitialRun,arguments]
+  -sMODULARIZE=1 -sINCOMING_MODULE_JS_API=[wasmBinary,wasmMemory,ENVIRONMENT,arguments,canvas,dynamicLibraries,elementPointerLock,instantiateWasm,locateFile,monitorRunDependencies,noExitRuntime,noInitialRun,onAbort,onExit,onRuntimeInitialized,postRun,preInit,preRun,print,printErr,setStatus,statusMessage,stderr,stdin,stdout,thisProgram,wasm,websocket]
   -sEXPORT_NAME='createFred'
   -sALLOW_MEMORY_GROWTH=1
   -sINITIAL_MEMORY=4194304

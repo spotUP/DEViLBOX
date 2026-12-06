@@ -212,7 +212,7 @@ LDFLAGS=(
     # /uade/WantedTeam.bin.
     "-sEXPORTED_RUNTIME_METHODS=['ccall','cwrap','stringToUTF8','UTF8ToString','HEAPU8','HEAPU32','HEAPF32','FS']"
     # WASM output format (for AudioWorklet — no ES modules)
-    "-sMODULARIZE=1" "-sINCOMING_MODULE_JS_API=[wasmBinary,locateFile,print,printErr,instantiateWasm,onRuntimeInitialized,preRun,postRun,onAbort,noInitialRun,arguments]"
+    "-sMODULARIZE=1" "-sINCOMING_MODULE_JS_API=[wasmBinary,wasmMemory,ENVIRONMENT,arguments,canvas,dynamicLibraries,elementPointerLock,instantiateWasm,locateFile,monitorRunDependencies,noExitRuntime,noInitialRun,onAbort,onExit,onRuntimeInitialized,postRun,preInit,preRun,print,printErr,setStatus,statusMessage,stderr,stdin,stdout,thisProgram,wasm,websocket]"
     "-sEXPORT_NAME=createUADE"
     "-sENVIRONMENT=worker"          # AudioWorklet runs in worker context
     # Filesystem (MEMFS for virtual eagleplayer storage)

@@ -19,7 +19,7 @@ set_target_properties(KissOfShame PROPERTIES
 )
 
 target_link_options(KissOfShame PRIVATE
-  "SHELL:-s MODULARIZE=1" "SHELL:-s INCOMING_MODULE_JS_API=[wasmBinary,locateFile,print,printErr,instantiateWasm,onRuntimeInitialized,preRun,postRun,onAbort,noInitialRun,arguments]"
+  "SHELL:-s MODULARIZE=1" "SHELL:-s INCOMING_MODULE_JS_API=[wasmBinary,wasmMemory,ENVIRONMENT,arguments,canvas,dynamicLibraries,elementPointerLock,instantiateWasm,locateFile,monitorRunDependencies,noExitRuntime,noInitialRun,onAbort,onExit,onRuntimeInitialized,postRun,preInit,preRun,print,printErr,setStatus,statusMessage,stderr,stdin,stdout,thisProgram,wasm,websocket]"
   "SHELL:-s EXPORT_NAME='createKissOfShameModule'"
   "SHELL:-s EXPORTED_FUNCTIONS=['_malloc','_free','_kiss_of_shame_create','_kiss_of_shame_destroy','_kiss_of_shame_process','_kiss_of_shame_set_drive','_kiss_of_shame_set_character','_kiss_of_shame_set_bias','_kiss_of_shame_set_shame','_kiss_of_shame_set_hiss','_kiss_of_shame_set_speed']"
   "SHELL:-s EXPORTED_RUNTIME_METHODS=['ccall','cwrap']"

@@ -47,7 +47,7 @@ set_target_properties(Ixalance PROPERTIES
 )
 
 target_link_options(Ixalance PRIVATE
-    "SHELL:-s MODULARIZE=1" "SHELL:-s INCOMING_MODULE_JS_API=[wasmBinary,locateFile,print,printErr,instantiateWasm,onRuntimeInitialized,preRun,postRun,onAbort,noInitialRun,arguments]"
+    "SHELL:-s MODULARIZE=1" "SHELL:-s INCOMING_MODULE_JS_API=[wasmBinary,wasmMemory,ENVIRONMENT,arguments,canvas,dynamicLibraries,elementPointerLock,instantiateWasm,locateFile,monitorRunDependencies,noExitRuntime,noInitialRun,onAbort,onExit,onRuntimeInitialized,postRun,preInit,preRun,print,printErr,setStatus,statusMessage,stderr,stdin,stdout,thisProgram,wasm,websocket]"
     "SHELL:-s EXPORT_NAME='createIxalance'"
     "SHELL:-s EXPORTED_FUNCTIONS=['_malloc','_free','_ixalance_init','_ixalance_stop','_ixalance_render','_ixalance_get_sample_rate','_ixalance_set_channel_gain','_ixalance_get_channel_gain']"
     "SHELL:-s EXPORTED_RUNTIME_METHODS=['ccall','cwrap','HEAPF32','HEAPU8','wasmMemory']"
@@ -89,7 +89,7 @@ set_target_properties(IxalanceEdit PROPERTIES
     SUFFIX ".js"
 )
 target_link_options(IxalanceEdit PRIVATE
-    "SHELL:-s MODULARIZE=1" "SHELL:-s INCOMING_MODULE_JS_API=[wasmBinary,locateFile,print,printErr,instantiateWasm,onRuntimeInitialized,preRun,postRun,onAbort,noInitialRun,arguments]"
+    "SHELL:-s MODULARIZE=1" "SHELL:-s INCOMING_MODULE_JS_API=[wasmBinary,wasmMemory,ENVIRONMENT,arguments,canvas,dynamicLibraries,elementPointerLock,instantiateWasm,locateFile,monitorRunDependencies,noExitRuntime,noInitialRun,onAbort,onExit,onRuntimeInitialized,postRun,preInit,preRun,print,printErr,setStatus,statusMessage,stderr,stdin,stdout,thisProgram,wasm,websocket]"
     "SHELL:-s EXPORT_ES6=1"
     "SHELL:-s EXPORT_NAME='createIxalanceEdit'"
     "SHELL:-s EXPORTED_FUNCTIONS=['_malloc','_free','_ixalance_init','_ixalance_stop','_ixalance_render','_ixs_grid_open','_ixs_grid_close','_ixs_grid_channels','_ixs_grid_order_length','_ixs_grid_order','_ixs_grid_pattern_count','_ixs_grid_pattern_rows','_ixs_grid_pattern','_ixs_edit_set','_ixs_edit_save','_ixs_edit_saved_ptr','_ixs_rowlog_enable','_ixs_rowlog_count','_ixs_rowlog_record_size','_ixs_rowlog_ptr']"

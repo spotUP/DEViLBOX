@@ -55,7 +55,7 @@ if(EMSCRIPTEN)
     
     set_target_properties(TunefishSynth PROPERTIES
         LINK_FLAGS "\
-            -s MODULARIZE=1 -sINCOMING_MODULE_JS_API=[wasmBinary,locateFile,print,printErr,instantiateWasm,onRuntimeInitialized,preRun,postRun,onAbort,noInitialRun,arguments] \
+            -s MODULARIZE=1 -sINCOMING_MODULE_JS_API=[wasmBinary,wasmMemory,ENVIRONMENT,arguments,canvas,dynamicLibraries,elementPointerLock,instantiateWasm,locateFile,monitorRunDependencies,noExitRuntime,noInitialRun,onAbort,onExit,onRuntimeInitialized,postRun,preInit,preRun,print,printErr,setStatus,statusMessage,stderr,stdin,stdout,thisProgram,wasm,websocket] \
             -s EXPORT_NAME='createTunefishSynth' \
             -s EXPORTED_FUNCTIONS='[\
                 \"_tunefish_create\",\

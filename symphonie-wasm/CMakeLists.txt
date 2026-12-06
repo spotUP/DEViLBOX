@@ -25,7 +25,7 @@ set_target_properties(Symphonie PROPERTIES
 # Emscripten flags
 target_link_options(Symphonie PRIVATE
     -sWASM=1
-    -sMODULARIZE=1 -sINCOMING_MODULE_JS_API=[wasmBinary,locateFile,print,printErr,instantiateWasm,onRuntimeInitialized,preRun,postRun,onAbort,noInitialRun,arguments]
+    -sMODULARIZE=1 -sINCOMING_MODULE_JS_API=[wasmBinary,wasmMemory,ENVIRONMENT,arguments,canvas,dynamicLibraries,elementPointerLock,instantiateWasm,locateFile,monitorRunDependencies,noExitRuntime,noInitialRun,onAbort,onExit,onRuntimeInitialized,postRun,preInit,preRun,print,printErr,setStatus,statusMessage,stderr,stdin,stdout,thisProgram,wasm,websocket]
     -sEXPORT_NAME='createSymphonie'
     -sALLOW_MEMORY_GROWTH=1
     -sINITIAL_MEMORY=16777216

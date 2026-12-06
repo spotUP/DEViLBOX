@@ -35,7 +35,7 @@ target_compile_options(EaglePlayer PRIVATE -O2 -Wall -Wno-unused-variable -Wno-u
 set(EXPORTED_FUNCS "_malloc,_free,_ep_wasm_init,_ep_wasm_add_file,_ep_wasm_clear_files,_ep_wasm_load,_ep_wasm_render,_ep_wasm_render_voices,_ep_wasm_set_voice_mask,_ep_wasm_set_subsong,_ep_wasm_subsong_min,_ep_wasm_subsong_max,_ep_wasm_subsong_current,_ep_wasm_song_ended,_ep_wasm_player_ticks,_ep_wasm_write_module,_ep_wasm_set_song_end_detection,_ep_wasm_stop,_ep_wasm_player_name,_ep_wasm_format_name,_ep_wasm_last_message,_ep_wasm_log,_ep_wasm_unsupported,_ep_wasm_voice_state")
 
 target_link_options(EaglePlayer PRIVATE
-    "SHELL:-s MODULARIZE=1" "SHELL:-s INCOMING_MODULE_JS_API=[wasmBinary,locateFile,print,printErr,instantiateWasm,onRuntimeInitialized,preRun,postRun,onAbort,noInitialRun,arguments]"
+    "SHELL:-s MODULARIZE=1" "SHELL:-s INCOMING_MODULE_JS_API=[wasmBinary,wasmMemory,ENVIRONMENT,arguments,canvas,dynamicLibraries,elementPointerLock,instantiateWasm,locateFile,monitorRunDependencies,noExitRuntime,noInitialRun,onAbort,onExit,onRuntimeInitialized,postRun,preInit,preRun,print,printErr,setStatus,statusMessage,stderr,stdin,stdout,thisProgram,wasm,websocket]"
     "SHELL:-s EXPORT_NAME=createEaglePlayer"
     "SHELL:-s EXPORTED_FUNCTIONS=[${EXPORTED_FUNCS}]"
     "SHELL:-s EXPORTED_RUNTIME_METHODS=[HEAPU8,HEAPF32,UTF8ToString,stringToUTF8,lengthBytesUTF8]"

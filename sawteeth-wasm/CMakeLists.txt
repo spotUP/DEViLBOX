@@ -14,7 +14,7 @@ if(EMSCRIPTEN)
   )
   target_link_options(Sawteeth PRIVATE
     "SHELL:-s WASM=1"
-    "SHELL:-s MODULARIZE=1" "SHELL:-s INCOMING_MODULE_JS_API=[wasmBinary,locateFile,print,printErr,instantiateWasm,onRuntimeInitialized,preRun,postRun,onAbort,noInitialRun,arguments]"
+    "SHELL:-s MODULARIZE=1" "SHELL:-s INCOMING_MODULE_JS_API=[wasmBinary,wasmMemory,ENVIRONMENT,arguments,canvas,dynamicLibraries,elementPointerLock,instantiateWasm,locateFile,monitorRunDependencies,noExitRuntime,noInitialRun,onAbort,onExit,onRuntimeInitialized,postRun,preInit,preRun,print,printErr,setStatus,statusMessage,stderr,stdin,stdout,thisProgram,wasm,websocket]"
     "SHELL:-s EXPORT_NAME='createSawteeth'"
     "SHELL:-s EXPORTED_FUNCTIONS=['_sawteeth_init','_sawteeth_stop','_sawteeth_render','_sawteeth_set_sample_rate','_sawteeth_get_num_channels','_sawteeth_set_channel_gain','_sawteeth_set_channel_tap','_sawteeth_get_num_instruments','_sawteeth_get_param','_sawteeth_set_param','_sawteeth_get_amp_points','_sawteeth_get_filter_points','_sawteeth_get_amp_env','_sawteeth_get_filter_env','_sawteeth_set_amp_env','_sawteeth_set_filter_env','_sawteeth_get_step_count','_sawteeth_get_steps','_sawteeth_set_step','_sawteeth_preview_create','_sawteeth_preview_free','_sawteeth_preview_note_on','_sawteeth_preview_note_off','_sawteeth_preview_resync','_sawteeth_preview_render','_malloc','_free']"
     "SHELL:-s EXPORTED_RUNTIME_METHODS=['ccall','cwrap','HEAPU8','HEAPF32']"
