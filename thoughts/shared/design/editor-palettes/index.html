@@ -87,12 +87,12 @@
   .te .bar .sep { flex:0 0 var(--px); align-self:stretch; background:color-mix(in srgb, var(--ct) 30%, transparent); }
   .te .bar .end { margin-left:auto; }
   .te .sc { display:grid; grid-template-columns:repeat(4, round(down, calc((100% - 3 * var(--px)) / 4), var(--px))); gap:var(--py) var(--px); background:color-mix(in srgb, var(--bg) 70%, var(--c)); }
-  .te .sc div { background:var(--bg); color:var(--fx); height:36px; position:relative; }
+  .te .sc div { background:var(--bg); color:var(--scope, var(--fx)); height:36px; position:relative; }
   .te .sc svg { display:block; width:100%; height:100%; }
   .te .sc span { position:absolute; left:6px; top:0; color:var(--num); }
   .te .main { display:flex; align-items:stretch; background:var(--bg); }
   .te .pat { flex:1; min-width:0; }
-  .te .side { flex:0 0 116px; background:color-mix(in srgb, var(--bg) 86%, var(--c)); color:var(--note); overflow:hidden; white-space:nowrap; }
+  .te .side { flex:0 0 116px; background:var(--side, color-mix(in srgb, var(--bg) 86%, var(--c))); /* --side = optional sideBg key */ color:var(--note); overflow:hidden; white-space:nowrap; }
   .te .side.ins { flex-basis:196px; }
   .te .side .t { background:var(--head); color:var(--headT); padding:2px 6px; font-weight:600; display:flex; justify-content:space-between; }
   .te .side .l { padding:0 6px; }
@@ -138,7 +138,7 @@
   /* System fonts, sources and licences in fonts/FONT_SOURCES.md. Size = 1 font pixel per screen pixel. */
   @font-face { font-family:'ZXSpectrum'; src:url('fonts/zxspectrum.ttf') format('truetype'); }
   .te.zx { font-family:'ZXSpectrum',ui-monospace,Menlo,monospace; font-size:16px; line-height:16px; -webkit-font-smoothing:none; font-smooth:never; } /* upm 2048, 128 units per pixel, 8px advance */
-  @font-face { font-family:'MSX1'; src:url('fonts/msx.woff2') format('woff2'); }
+  @font-face { font-family:'MSX1'; src:url('fonts/msx.woff2') format('woff2'); ascent-override:87.5%; descent-override:12.5%; line-gap-override:0%; } /* file says ascent 7 / descent 9 px at 8px, which lifts text; 8x8 cell = 7 up, 1 down */
   .te.msx { font-family:'MSX1',ui-monospace,Menlo,monospace; font-size:8px; line-height:12px; -webkit-font-smoothing:none; font-smooth:never; } /* upm 960, 120 units per pixel */
   @font-face { font-family:'Atari8'; src:url('fonts/atari8.ttf') format('truetype'); }
   .te.atari8 { font-family:'Atari8',ui-monospace,Menlo,monospace; font-size:8px; line-height:12px; -webkit-font-smoothing:none; font-smooth:never; } /* upm 1024, 128 units per pixel */
@@ -184,6 +184,7 @@
   .grid.px.vga { font-family:'IBMVGA',ui-monospace,Menlo,monospace; }
   .grid.px.fmtowns { font-family:'FMTowns',ui-monospace,Menlo,monospace; }
   .te.amiga, .te.amiga *, .te.amiga:not(.ahx) .bar b { text-shadow:none; } /* .bar b rule at line 83 out-ranks .te.amiga *: owner wants flat button text */
+  .te.amiga.tsh .bar, .te.amiga.tsh .bar *:not(u), .te.amiga.tsh .side .t { text-shadow:var(--px) var(--py) 0 var(--sh); } /* ProTracker 2.3 panel text: 1px down-right shadow, measured from shots/protracker-2-3.jpg; pattern text stays flat */
   .te.amiga.ahx, .te.amiga.ahx * { text-shadow:var(--px) var(--py) 0 var(--sh); } /* AHX font drop shadow, colour measured from shots/ahx.jpg */
   .te.bevel .bar b { border-color:var(--bvl) var(--bvd) var(--bvd) var(--bvl); } /* raised button: light top/left, dark bottom/right, sampled from the card's shot */
   .te.flat .bar b { border-color:transparent; } /* Ultimate Soundtracker: labels sit flat on the tan face */
@@ -227,9 +228,9 @@ var FAILED_NOTE = ' - failed capture: instrument editor only, not a colour refer
     { name:'Neo Geo', font:'ps2p', logo:'logos/neo-geo.svg', plat:'SNK, 1990 (AES)', why:'Black console, gold SNK trim, red, blue, yellow and green buttons.',
       chrome:'#26262b', chromeText:'#e2b43a', bg:'#1e1f27', alt:'#25262f', beat:'#2e2f3a', cur:'#d4262c', curText:'#ffffff',
       note:'#ececec', ins:'#e2b43a', vol:'#3a82d8', fx:'#3aa85c', num:'#7c7c8a', numBeat:'#e2b43a', head:'#2e2f3a', headText:'#e2b43a' },
-    { name:'MSX', noshot:'owner: good as is, screenshot ignored', font:'msx', logo:'logos/msx.svg', plat:'Microsoft / ASCII, 1983', why:'Dark case with the MSX logo bars: blue, red, yellow, green.',
-      chrome:'#1b1d22', chromeText:'#f2f2f2', bg:'#121418', alt:'#181b20', beat:'#21252c', cur:'#2d6cd2', curText:'#ffffff',
-      note:'#eeeeee', ins:'#f0c628', vol:'#4aa8e8', fx:'#e04a3c', num:'#5d6470', numBeat:'#3cb35a', head:'#2d6cd2', headText:'#ffffff' },
+    { name:'MSX', noshot:'owner: good as is, screenshot ignored', font:'msx', logo:'logos/msx.svg', plat:'Microsoft / ASCII, 1983', why:'MSX-BASIC boot screen: white on dark blue (COLOR 15,4,4); only the 15 TMS9918 colours, cursor as the white block.',
+      chrome:'#7d76fc', chromeText:'#ffffff', bg:'#5455ed', alt:'#5455ed', beat:'#7d76fc', cur:'#ffffff', curText:'#5455ed',
+      note:'#ffffff', ins:'#e6ce80', vol:'#42ebf5', fx:'#ff7978', num:'#cccccc', numBeat:'#5edc78', head:'#7d76fc', headText:'#ffffff' },
     { name:'ZX Spectrum', rawBlack:true, font:'zx', logo:'logos/zx-spectrum.svg', plat:'Sinclair, 1982', why:'Black case, rainbow stripe: red, yellow, green, cyan. Colours are the standard Spectrum palette (normal #d7 and bright #ff levels), no other values.',
       chrome:'#000000', chromeText:'#d7d7d7', bg:'#000000', alt:'#000000', beat:'#000000', cur:'#d70000', curText:'#ffffff',
       note:'#d7d7d7', ins:'#d7d700', vol:'#00d7d7', fx:'#00d700', num:'#0000ff', numBeat:'#ffff00', head:'#0000d7', headText:'#ffffff' },
@@ -243,11 +244,11 @@ var FAILED_NOTE = ' - failed capture: instrument editor only, not a colour refer
       chrome:'#496d92', chromeText:'#000000', bg:'#000000', alt:'#000000', beat:'#49496d', cur:'#dbdbff', curText:'#000000',
       note:'#ffffff', ins:'#6d9292', vol:'#6d9292', fx:'#dbdbff', num:'#6d9292', numBeat:'#dbdbff', head:'#496d92', headText:'#ffffff' },
     // Amiga group: shared HUD via hud:'amiga' (extra optional key; the 18 colour keys stay required for all entries), font:'pt' = ProTracker font.
-    { name:'Amiga: ProTracker 2.3', dkin:true, logo:'logos/commodore-amiga.svg', plat:'Commodore Amiga', why:"Pattern grid sampled from the ProTracker 2.3 screenshot (source code); HUD shared by every Amiga card.", hud:'amiga',font:'pt',
+    { name:'Amiga: ProTracker 2.3', dkin:true, logo:'logos/commodore-amiga.svg', plat:'Commodore Amiga', why:"Pattern grid sampled from the ProTracker 2.3 screenshot (source code); HUD shared by every Amiga card.", hud:'amiga',font:'pt', textShadow:true, scope:'#e0d8b8',
       chrome:'#888888', chromeText:'#b8b8b8', shadow:'#505050', bevel:['#bcbcbc','#505050'], bg:'#000000', alt:'#0a0a0a', beat:'#171717', cur:'#888888', curText:'#000000',
       note:'#3344ff', ins:'#3344ff', vol:'#3344ff', fx:'#3344ff', num:'#3344ff', numBeat:'#3344ff', head:'#555555', headText:'#bbbbbb' },
     { name:'Amiga: Ultimate Soundtracker', dkin:true, logo:'logos/commodore-amiga.svg', plat:'Commodore Amiga', why:"Pattern grid sampled from the Ultimate Soundtracker screenshot (sampled); HUD shared by every Amiga card.", hud:'amiga',font:'pt',
-      chrome:'#907858', chromeText:'#000000', flat:true, bg:'#000000', alt:'#0a0a0a', beat:'#171717', cur:'#997755', curText:'#000000',
+      chrome:'#907858', chromeText:'#000000', flat:true, bg:'#000000', alt:'#0a0a0a', beat:'#171717', cur:'#997755', curText:'#000000', sideBg:'#553311',
       note:'#006699', ins:'#006699', vol:'#006699', fx:'#006699', num:'#006699', numBeat:'#006699', head:'#997755', headText:'#553311' },
     { name:'Amiga: NoiseTracker', dkin:true, logo:'logos/commodore-amiga.svg', plat:'Commodore Amiga', why:"Pattern grid sampled from the NoiseTracker screenshot (sampled); HUD shared by every Amiga card.", hud:'amiga',font:'pt',
       chrome:'#787878', chromeText:'#a8a8a8', shadow:'#404040', bevel:['#b0b0b0','#404040'], bg:'#000000', alt:'#0a0a0a', beat:'#171717', cur:'#777777', curText:'#000000',
@@ -1078,7 +1079,7 @@ var FAILED_NOTE = ' - failed capture: instrument editor only, not a colour refer
     }
     const sw = ['chrome','bg','cur','note','ins','vol','fx','numBeat'].map(k => `<i title="${k} ${t[k]}" style="background:${t[k]}"></i>`).join('');
     card.innerHTML = `<h3>${t.name}<span>${t.plat}</span></h3><div class="why">${t.draft ? '<b>Draft palette: not measured.</b> ' : ''}${t.why}</div>
-      <div class="te${am ? ' amiga' : ''}${t.dkin ? ' dkin' : ''}${t.font ? ' ' + t.font : ''}${t.screen === 'vector' ? ' vec' : ''}${t.bevel ? ' bevel' : ''}${t.flat ? ' flat' : ''}" style="${t.shadow ? `--sh:${t.shadow};` : ''}${t.bevel ? `--bvl:${t.bevel[0]};--bvd:${t.bevel[1]};` : ''}--c:${t.chrome};--ct:${t.chromeText};--bg:${t.bg};--alt:${t.alt};--cur:${t.cur};--curT:${t.curText};--num:${t.num};--hi:${t.numBeat};--note:${t.note};--ins:${t.ins};--fx:${t.fx};--head:${t.head};--headT:${t.headText}">
+      <div class="te${am ? ' amiga' : ''}${t.dkin ? ' dkin' : ''}${t.font ? ' ' + t.font : ''}${t.screen === 'vector' ? ' vec' : ''}${t.bevel ? ' bevel' : ''}${t.flat ? ' flat' : ''}${t.textShadow ? ' tsh' : ''}" style="${t.scope ? `--scope:${t.scope};` : ''}${t.sideBg ? `--side:${t.sideBg};` : ''}${t.shadow ? `--sh:${t.shadow};` : ''}${t.bevel ? `--bvl:${t.bevel[0]};--bvd:${t.bevel[1]};` : ''}--c:${t.chrome};--ct:${t.chromeText};--bg:${t.bg};--alt:${t.alt};--cur:${t.cur};--curT:${t.curText};--num:${t.num};--hi:${t.numBeat};--note:${t.note};--ins:${t.ins};--fx:${t.fx};--head:${t.head};--headT:${t.headText}">
       <div class="bar">${B('DEViLBOX', 1)}${B('Tracker')}${SEP}${B('Load')}${B('Save')}${B('Undo')}${B('Redo')}${B('Settings')}${t.logo ? `<img class="plat" src="${LOGOS[t.logo] || t.logo}" alt="${t.plat.split(',')[0]} logo">` : ''}${am ? `<img class="check" src="${LOGOS['logos/amiga-checkmark.svg']}" alt="">` : ''}</div>
       <div class="bar sub">${B('Play Song')}${B('Play Pattern')}${SEP}${Fd('Position', '03')}${Fd('Pattern', '03')}${Fd('Length', '64')}${Fd('Song Length', '12')}${SEP}${Fd('Edit Step', '1')}${Fd('Speed', '06')}${Fd('BPM', '125')}${SEP}${Fd('Instrument', '01')}</div>
       <div class="sc">${scopes}</div>
