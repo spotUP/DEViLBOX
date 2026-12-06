@@ -6,7 +6,7 @@
  * rAF loop, so React does not re-render per frame, and the loop stops when
  * the morph ends.
  */
-import React, { useLayoutEffect, useRef } from 'react';
+import React, { useId, useLayoutEffect, useRef } from 'react';
 import type { AutomationCurve } from '@typedefs/automation';
 import { laneGridRows, laneSampleRows, lanePathD, makeLaneEvaluator } from '@/lib/automation/lanePath';
 
@@ -26,6 +26,7 @@ export const LaneCurvePaths: React.FC<LaneCurvePathsProps> = ({
   curve, patternLength, rowHeight, width, color, opacity,
 }) => {
   const fillRef = useRef<SVGPathElement>(null);
+  const fillGradientId = useId();
   const lineRef = useRef<SVGPathElement>(null);
   /** Grid values on screen right now, the start of the next morph. */
   const shownRef = useRef<number[] | null>(null);
@@ -75,7 +76,14 @@ export const LaneCurvePaths: React.FC<LaneCurvePathsProps> = ({
 
   return (
     <svg width={width} height={height}>
-      <path ref={fillRef} fill={color} fillOpacity={0.18 * opacity} stroke="none" />
+      {/* Fill fades from 50% at the lane's right edge to 0 at its left edge. */}
+      <defs>
+        <linearGradient id={fillGradientId} gradientUnits="userSpaceOnUse" x1={0} y1={0} x2={width} y2={0}>
+          <stop offset={0} stopColor={color} stopOpacity={0} />
+          <stop offset={1} stopColor={color} stopOpacity={0.5 * opacity} />
+        </linearGradient>
+      </defs>
+      <path ref={fillRef} fill={`url(#${fillGradientId})`} stroke="none" />
       <path
         ref={lineRef}
         fill="none"
