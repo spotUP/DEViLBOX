@@ -41,6 +41,20 @@ export function strokeRows(
   }
 }
 
+/**
+ * Write one drawn row and drop every point inside that row's cell (row, row + 1).
+ * Rides and trigger spikes record between rows; a stroke that wrote only the
+ * whole row left those points beside the new one, so a sweep over a recorded
+ * lane drew a zigzag between new and stale values (2026-12-06).
+ */
+export function writeLaneRow(curveId: string, row: number, value: number): void {
+  const store = useAutomationStore.getState();
+  const stale = store.curves.find((c) => c.id === curveId)?.points
+    .filter((p) => p.row > row && p.row < row + 1) ?? [];
+  for (const p of stale) store.removePoint(curveId, p.row);
+  store.addPoint(curveId, row, value);
+}
+
 interface DragState { curveId: string; laneLeft: number; laneWidth: number; yOffset: number }
 
 export function useLaneEditing(opts: {
@@ -49,7 +63,6 @@ export function useLaneEditing(opts: {
   patternLength: number;
 }) {
   const { containerRef, rowHeight, patternLength } = opts;
-  const addPoint = useAutomationStore((s) => s.addPoint);
   const removePoint = useAutomationStore((s) => s.removePoint);
   const presets = useAutomationStore((s) => s.presets);
   const applyPreset = useAutomationStore((s) => s.applyPreset);
@@ -77,10 +90,10 @@ export function useLaneEditing(opts: {
     if (!rect) return;
     const { row, value } = laneValueAt(e.clientX, e.clientY, rect, laneLeft, laneWidth, yOffset, rowHeight);
     if (row < 0 || row >= patternLength) return;
-    addPoint(curve.id, row, value);
+    writeLaneRow(curve.id, row, value);
     strokeRef.current = { x: e.clientX, y: e.clientY, row, value };
     setDrag({ curveId: curve.id, laneLeft, laneWidth, yOffset });
-  }, [containerRef, rowHeight, patternLength, addPoint]);
+  }, [containerRef, rowHeight, patternLength]);
 
   // Document-level move/up so a drag continues when the pointer strays
   // outside the lane and back in. `pointercancel` counts as a release: a
@@ -101,7 +114,7 @@ export function useLaneEditing(opts: {
       // Playback only scrolls forward; a backward jump under a still pointer
       // is a pattern switch, whose rows belong to another curve: end the stroke.
       if (fromScroll && at.row < last.row) { strokeRef.current = null; setDrag(null); return; }
-      strokeRows(last, at, len, (r, v) => addPoint(drag.curveId, r, v));
+      strokeRows(last, at, len, (r, v) => writeLaneRow(drag.curveId, r, v));
       strokeRef.current = { x, y, ...at };
     };
     const move = (e: PointerEvent) => stroke(e.clientX, e.clientY, false);
@@ -120,7 +133,7 @@ export function useLaneEditing(opts: {
       document.removeEventListener('pointerup', up);
       document.removeEventListener('pointercancel', up);
     };
-  }, [drag, containerRef, addPoint]);
+  }, [drag, containerRef]);
 
   /** Double-click: remove the point on that row, if there is one. */
   const removePointAt = useCallback((e: React.MouseEvent, curve: AutomationCurve, yOffset: number) => {
