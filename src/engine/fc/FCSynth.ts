@@ -181,6 +181,18 @@ export class FCSynth implements DevilboxSynth {
 }
 
 /**
+ * The wave a freq-macro wave slot plays (0-9 samples, 10-89 wave tables): the instrument's banked
+ * wave, else the FC13 built-in for slots 10-56. Shared by the synth upload and the editor's wave view.
+ */
+export function fcSlotWave(cfg: FCConfig, slot: number): { data: number[]; loopStart: number; loopLength: number } | undefined {
+  const banked = cfg.waveBank?.[slot];
+  if (banked) return banked;
+  if (slot < 10 || slot >= 57) return undefined;
+  const raw = extractFC13Wave(slot - 10);
+  return { data: Array.from(raw, (v) => (v < 128 ? v : v - 256)), loopStart: 0, loopLength: raw.length };
+}
+
+/**
  * Serialise an FCConfig into the blob fc_load_instrument() reads: the
  * replayer's own instrument, i.e. the 64-byte volume macro, the frequency
  * macros it reaches and the waves those select (layout in fc_synth.c).
@@ -216,13 +228,8 @@ export function serializeFCConfig(cfg: FCConfig): ArrayBuffer {
   const reach = fcMacroReach(entry, (i) => macros.get(i) ?? null);
   const waves: Array<{ idx: number; data: Int8Array; ls: number; ll: number }> = [];
   reach.waves.forEach((w) => {
-    const banked = cfg.waveBank?.[w];
-    if (banked) {
-      waves.push({ idx: w, data: Int8Array.from(banked.data), ls: banked.loopStart, ll: banked.loopLength });
-    } else if (w >= 10 && w < 57) {
-      const raw = extractFC13Wave(w - 10);
-      waves.push({ idx: w, data: Int8Array.from(raw, (v) => (v < 128 ? v : v - 256)), ls: 0, ll: raw.length });
-    }
+    const wave = fcSlotWave(cfg, w);
+    if (wave) waves.push({ idx: w, data: Int8Array.from(wave.data), ls: wave.loopStart, ll: wave.loopLength });
   });
 
   let size = 67 + macros.size * 65 + 1;

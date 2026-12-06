@@ -168,6 +168,19 @@ export function fcEditStepWave(config: FCConfig, row: FCStep, wave: number, onCh
   makeSynthMacroCellChange(config, onChange)(0, row.synthRow, 'waveNum', Math.max(0, Math.min(79, wave)));
 }
 
+/** The wave step playing on table row `row`: the last step with a wave at or before it, else the first one. */
+export function fcStepWaveAt(rows: readonly FCStepRow[], row: number): FCStep | undefined {
+  let found: FCStep | undefined;
+  for (let i = 0; i < rows.length; i++) {
+    const r = rows[i];
+    if (r.kind !== 'step' || r.wave === undefined) continue;
+    if (i > row && found) break;
+    found = r;
+    if (i >= row) break;
+  }
+  return found;
+}
+
 /** Edit a step's transpose (semitones): the macro byte when imported, else the synth/arp table entry it encodes. */
 export function fcEditStepArp(config: FCConfig, row: FCStep, semitone: number, onChange: (u: Partial<FCConfig>) => void): void {
   if (row.arpRow === undefined) return;

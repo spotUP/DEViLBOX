@@ -26,12 +26,13 @@ import { CustomSelect } from '@components/common/CustomSelect';
 import { Button } from '@components/ui/Button';
 import { resolveColor, toneColor } from '@components/ui/controlColor';
 import { InstrumentTableEditor, SampleBrowserPane, SectionLabel, WaveformThumbnail } from '@components/instruments/shared';
-import { FC_STEP_COLUMNS, fcStepCellChange, fcStepCells, fcStepRows } from '@/components/fc/fcAdapter';
+import { FC_STEP_COLUMNS, fcEditStepWave, fcStepCellChange, fcStepCells, fcStepRows, fcStepWaveAt } from '@/components/fc/fcAdapter';
 import { UADEChipEditor } from '@/engine/uade/UADEChipEditor';
 import { UADEEngine } from '@/engine/uade/UADEEngine';
 import { encodeFCVolEnvelope, fcEntryFreqMacro } from '@/engine/uade/chipRamEncoders';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { FCEngine } from '@/engine/fc/FCEngine';
+import { fcSlotWave } from '@/engine/fc/FCSynth';
 import { FutureComposerEngine } from '@/engine/futurecomposer/FutureComposerEngine';
 import { fcVolSeqIndex, writeFCReplayerFreqMacro, writeFCReplayerParam } from '@/engine/futurecomposer/fcReplayerParams';
 
@@ -177,7 +178,12 @@ export const FCControls: React.FC<FCControlsProps> = ({ config, onChange, uadeCh
 
   const rows = useMemo(() => fcStepRows(fcEntryFreqMacro(config), effectiveVolBytes), [config, effectiveVolBytes]);
   const volCurve = rows.flatMap((r) => (r.kind === 'step' && r.vol !== undefined ? [r.vol] : []));
-  const wavePreview = config.wavePCM?.map((v) => ((v << 24) >> 24) + 128);
+  // The wave shown is the one the step under the table cursor plays, read from the macro the table edits.
+  const [cursorRow, setCursorRow] = useState(0);
+  const waveStep = fcStepWaveAt(rows, cursorRow);
+  const shownWave = waveStep?.wave ?? config.waveNumber;
+  const wavePCM = waveStep ? fcSlotWave(config, waveStep.wave! + 10)?.data : config.wavePCM;
+  const wavePreview = wavePCM?.map((v) => ((v << 24) >> 24) + 128);
   const volSpeed = config.volMacroSpeed ?? config.synthSpeed ?? 0;
 
   const cells = useMemo(() => fcStepCells(rows), [rows]);
@@ -234,9 +240,9 @@ export const FCControls: React.FC<FCControlsProps> = ({ config, onChange, uadeCh
             <SectionLabel color={accent} label="Wave" />
             <div className="flex flex-col gap-1">
               <CustomSelect
-                value={String(config.waveNumber)}
-                onChange={(v) => upd('waveNumber', parseInt(v))}
-                options={Array.from({ length: 47 }, (_, i) => ({ value: String(i), label: `${i}: ${waveLabel(i)}` }))}
+                value={String(shownWave)}
+                onChange={(v) => (waveStep ? fcEditStepWave(config, waveStep, parseInt(v), onMacroEdit) : upd('waveNumber', parseInt(v)))}
+                options={Array.from({ length: 80 }, (_, i) => ({ value: String(i), label: `${i}: ${waveLabel(i)}` }))}
                 className="bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary font-mono text-[10px] px-2 py-1"
               />
               {wavePreview && wavePreview.length > 0 && (
@@ -271,7 +277,7 @@ export const FCControls: React.FC<FCControlsProps> = ({ config, onChange, uadeCh
           </div>
         </div>
         <div className={`flex flex-col shrink-0 ${panel}`}>
-          <InstrumentTableEditor label="Steps" columns={FC_STEP_COLUMNS} rows={cells} onCellChange={onCellChange} height="fill" />
+          <InstrumentTableEditor label="Steps" columns={FC_STEP_COLUMNS} rows={cells} onCellChange={onCellChange} onCursorRow={setCursorRow} height="fill" />
         </div>
         {showSamplePane && (
           <SampleBrowserPane
