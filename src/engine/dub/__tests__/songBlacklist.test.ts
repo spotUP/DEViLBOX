@@ -3,13 +3,14 @@ import { songBlacklist } from '../AutoDub';
 import { movesNeedingChannelIsolation } from '../DubRouter';
 
 describe('songBlacklist', () => {
-  it('lists channelMute as needing per-channel audio', () => {
-    expect(movesNeedingChannelIsolation()).toContain('channelMute');
+  it('keeps channelMute eligible: it mutes at the engine, not on the dub bus', () => {
+    expect(movesNeedingChannelIsolation()).not.toContain('channelMute');
   });
   it('adds channel-only moves on the whole-mix fallback, keeps the user list', () => {
     const set = songBlacklist(['tapeStop'], true);
     expect(set.has('tapeStop')).toBe(true);
-    expect(set.has('channelMute')).toBe(true);
+    for (const id of movesNeedingChannelIsolation()) expect(set.has(id)).toBe(true);
+    expect(set.has('channelMute')).toBe(false);
     expect(set.has('echoThrow')).toBe(false);
   });
   it('leaves an isolating song untouched', () => {

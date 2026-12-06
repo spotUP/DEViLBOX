@@ -23,8 +23,8 @@ import {
 export const channelMute: DubMove = {
   id: 'channelMute',
   kind: 'hold',
-  // On the whole-mix fallback the engine output is one stream: no channel hole to punch.
-  requires: ['channelIsolation'],
+  // No `requires`: the mute reaches the engine itself (mute mask / channel gain,
+  // useMixerStore.setChannelMute), so it works on whole-mix engines like UADE too.
   defaults: {},
 
   execute({ channelId }) {
