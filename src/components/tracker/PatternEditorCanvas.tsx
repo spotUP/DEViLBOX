@@ -472,7 +472,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   // the channel area. Sits between the row-number gutter (LNW) and channel 0.
   // Always visible when automation lanes are on so AutoDub global moves and
   // bus-wide param curves have a fixed home.
-  const globalLaneVisible = showAutomationLanes && !hideAutoLanesProp;
+  // Song-pattern only: a separate editor (instrument step table, order list) has no song rows to automate.
+  const globalLaneVisible = showAutomationLanes && !hideAutoLanesProp && !separateEditor;
 
   // Channel Metrics: calculate numChannels, offsets, and widths once per pattern/theme change
   const fitChannels = useSettingsStore(s => s.fitAllChannelsTracker) && !mobileCanvas;
