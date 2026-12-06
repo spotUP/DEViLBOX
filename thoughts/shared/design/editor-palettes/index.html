@@ -165,15 +165,15 @@
   .te.pt { font-family:'PT2',ui-monospace,Menlo,monospace; font-size:8px; line-height:12px; -webkit-font-smoothing:none; font-smooth:never; }
   /* bitmap fonts have one weight: no faked bold */
   .te { font-synthesis:none; }
-  /* vector screen: lines only, no filled areas; blue laser glow */
-  .te.vec { --glow:#3d7dff; background:radial-gradient(ellipse at center, #0b1226 0%, #050505 70%); }
+  /* vector screen: lines only, no filled areas; thin bright core + tight phosphor halo (--halo), flat black tube, no wide blur */
+  .te.vec { --glow:#6f9dff; --halo:color-mix(in srgb, var(--glow) 50%, transparent); background:#030305; }
   .te.vec .main, .te.vec .pat, .te.vec .side, .te.vec .sc, .te.vec .sc div, .te.vec .bar, .te.vec .side .t { background:transparent !important; }
   .te.vec .r { background:transparent !important; }
-  .te.vec .r.cur { box-shadow:inset 0 0 0 1px var(--glow), 0 0 6px var(--glow); }
+  .te.vec .r.cur { box-shadow:inset 0 0 0 1px var(--note), inset 0 0 3px var(--halo), 0 0 3px var(--halo); }
   .te.vec .r.cur * { color:var(--note) !important; }
-  .te.vec .bar b { border-color:var(--glow); box-shadow:0 0 4px var(--glow); background:transparent; }
-  .te.vec .bar b.on { background:transparent; color:var(--note); border-color:var(--note); box-shadow:inset 0 0 0 var(--px) var(--note), 0 0 8px var(--glow); }
-  .te.vec .sc svg { filter:drop-shadow(0 0 3px var(--glow)); }
+  .te.vec .bar b { border-color:var(--glow); box-shadow:inset 0 0 2px var(--halo), 0 0 2px var(--halo); background:transparent; }
+  .te.vec .bar b.on { background:transparent; color:var(--note); border-color:var(--note); box-shadow:inset 0 0 0 var(--px) var(--note), inset 0 0 3px var(--halo), 0 0 3px var(--halo); }
+  .te.vec .sc svg { filter:drop-shadow(0 0 1px currentColor) drop-shadow(0 0 3px var(--halo)); }
   .te.amiga .bar { align-items:center; }
   .te.amiga .bar b { padding:var(--py) calc(var(--px) * 9); }
   .te.amiga .bar img.check { height:16px; margin-left:auto; }
@@ -187,10 +187,15 @@
   .te.amiga.tsh .bar, .te.amiga.tsh .bar *:not(u), .te.amiga.tsh .side .t { text-shadow:var(--px) var(--py) 0 var(--sh); } /* ProTracker 2.3 panel text: 1px down-right shadow, measured from shots/protracker-2-3.jpg; pattern text stays flat */
   .te.amiga.ahx, .te.amiga.ahx * { text-shadow:var(--px) var(--py) 0 var(--sh); } /* AHX font drop shadow, colour measured from shots/ahx.jpg */
   .te.bevel .bar b { border-color:var(--bvl) var(--bvd) var(--bvd) var(--bvl); } /* raised button: light top/left, dark bottom/right, sampled from the card's shot */
-  .te.flat .bar b { border-color:transparent; } /* Ultimate Soundtracker: labels sit flat on the tan face */
+  .te.btnc .bar b:not(.on) { background:var(--btn); border-color:var(--btnB); border-width:2px; } /* btnBg/btnBorder keys: Fred Editor face #babba9, 2px black outline, from shots/fred-editor.jpg */
+  .te.sidet .side, .te.sidet .side .l i { color:var(--sideT); } .te.sidet .side .t { background:var(--side); color:var(--sideT); } /* sideText key: list text + title bar on the list background */
+  .te.flat .bar b { border-color:transparent; }
+  .te.pbev .side, .te.pbev .pat, .te.pbev .sc { border:2px solid; border-color:var(--pbl) var(--pbd) var(--pbd) var(--pbl); box-sizing:border-box; }
+  .te.pgap .main { gap:4px; padding:4px; background:var(--pgc); } .te.pgap .sc { padding:4px; background:var(--pgc); }
+  .te.lblc .bar .f { color:var(--lbl); } /* Ultimate Soundtracker: labels sit flat on the tan face */
   .te.dkin .bar .f u { background:#000; color:var(--note); border:solid color-mix(in srgb, var(--ct) 40%, transparent); border-width:var(--by) var(--bx); padding:0 calc(var(--px) * 5); }
   .te.vec .bar .f u { background:transparent; box-shadow:inset 0 0 0 1px var(--glow); }
-  .te.vec, .te.vec *, .te.vec .bar b { text-shadow:0 0 2px currentColor, 0 0 6px var(--glow); } /* .bar b listed so buttons glow too */
+  .te.vec, .te.vec *, .te.vec .bar b { text-shadow:0 0 1px currentColor, 0 0 4px color-mix(in srgb, currentColor 45%, transparent); } /* halo follows each stroke's own brightness */ /* .bar b listed so buttons glow too */
   .sw { display:flex; padding:6px 10px; gap:4px; }
   .sw i { width:18px; height:12px; border-radius:2px; border:1px solid #0006; }
 </style>
@@ -250,43 +255,43 @@ var FAILED_NOTE = ' - failed capture: instrument editor only, not a colour refer
     { name:'Amiga: Ultimate Soundtracker', dkin:true, logo:'logos/commodore-amiga.svg', plat:'Commodore Amiga', why:"Pattern grid sampled from the Ultimate Soundtracker screenshot (sampled); HUD shared by every Amiga card.", hud:'amiga',font:'pt',
       chrome:'#907858', chromeText:'#000000', flat:true, bg:'#000000', alt:'#0a0a0a', beat:'#171717', cur:'#997755', curText:'#000000', sideBg:'#553311',
       note:'#006699', ins:'#006699', vol:'#006699', fx:'#006699', num:'#006699', numBeat:'#006699', head:'#997755', headText:'#553311' },
-    { name:'Amiga: NoiseTracker', dkin:true, logo:'logos/commodore-amiga.svg', plat:'Commodore Amiga', why:"Pattern grid sampled from the NoiseTracker screenshot (sampled); HUD shared by every Amiga card.", hud:'amiga',font:'pt',
-      chrome:'#787878', chromeText:'#a8a8a8', shadow:'#404040', bevel:['#b0b0b0','#404040'], bg:'#000000', alt:'#0a0a0a', beat:'#171717', cur:'#777777', curText:'#000000',
+    { name:'Amiga: NoiseTracker', dkin:true, logo:'logos/commodore-amiga.svg', plat:'Commodore Amiga', why:"Pattern grid sampled from the NoiseTracker screenshot (sampled); HUD shared by every Amiga card.", hud:'amiga',font:'pt', textShadow:true, scope:'#33bb55',
+      chrome:'#777777', chromeText:'#aaaaaa', shadow:'#424242', bevel:['#b0b0b0','#404040'], bg:'#000000', alt:'#0a0a0a', beat:'#171717', cur:'#777777', curText:'#000000',
       note:'#0044dd', ins:'#0044dd', vol:'#0044dd', fx:'#0044dd', num:'#0044dd', numBeat:'#0044dd', head:'#777777', headText:'#aaaaaa' },
     { name:'Amiga: AHX', logo:'logos/commodore-amiga.svg', plat:'Commodore Amiga', why:"Pattern grid sampled from the AHX screenshot (sampled); HUD colours (toolbar, header, edit row) sampled from the AHX screenshot. Pattern area follows the real editor: AHX position list (track and transpose per voice), then 4 tracks headed by track number (note, instrument, command).", hud:'amiga',font:'topaz ahx',grid:'ahx',
       chrome:'#988a94', chromeText:'#c8c8d0', shadow:'#000000', bevel:['#f8f8f8','#000000'], bg:'#000000', alt:'#0a0a0a', beat:'#171717', cur:'#595465', curText:'#ffffff',
       note:'#cdcce0', ins:'#cdcce0', vol:'#cdcce0', fx:'#cdcce0', num:'#cdcce0', numBeat:'#cdcce0', head:'#9b8791', headText:'#ffffff' },
     { name:'Amiga: OctaMED', dkin:true, logo:'logos/commodore-amiga.svg', plat:'Commodore Amiga', why:"Pattern grid sampled from the OctaMED screenshot (sampled); HUD colours (toolbar, header, edit row) sampled from the OctaMED screenshot. Pattern area follows the real editor: OctaMED 8 tracks numbered 0-7, 3-digit rows, note + instrument + command.", hud:'amiga',font:'topaz',grid:'med',
-      chrome:'#a7a6b1', chromeText:'#26262d', bg:'#000000', alt:'#0a0a0a', beat:'#171717', cur:'#666677', curText:'#9999aa',
+      chrome:'#a7a6b1', chromeText:'#26262d', bevel:['#cccccc','#666670'], bg:'#000000', alt:'#0a0a0a', beat:'#171717', cur:'#666677', curText:'#9999aa',
       note:'#cccccc', ins:'#cccccc', vol:'#cccccc', fx:'#cccccc', num:'#cccccc', numBeat:'#cccccc', head:'#1c1c1c', headText:'#e4b4b8' },
-    { name:'Amiga: Oktalyzer', shot:'shots/oktalyzer-agent.png', logo:'logos/commodore-amiga.svg', plat:'Commodore Amiga', why:"Pattern grid sampled from the Oktalyzer screenshot (sampled); HUD colours (toolbar, header, edit row) sampled from the Oktalyzer screenshot. Pattern area follows the real editor: Oktalyzer 8 channels, note + sample + effect.", hud:'amiga',font:'topaz500',grid:'okt',
-      chrome:'#1c1c1c', chromeText:'#dcdcdc', bg:'#000022', alt:'#0a0a2b', beat:'#171736', cur:'#bbbbcc', curText:'#000022',
-      note:'#bbbbcc', ins:'#bbbbcc', vol:'#bbbbcc', fx:'#bbbbcc', num:'#bbbbcc', numBeat:'#bbbbcc', head:'#1c1c1c', headText:'#dcdcdc' },
+    { name:'Amiga: Oktalyzer', shot:'shots/oktalyzer.jpg', logo:'logos/commodore-amiga.svg', plat:'Commodore Amiga', why:"Pattern grid sampled from the Oktalyzer screenshot (sampled); HUD colours (toolbar, header, edit row) sampled from the Oktalyzer screenshot. Pattern area follows the real editor: Oktalyzer 8 channels, note + sample + effect.", hud:'amiga',font:'topaz500',grid:'okt',
+      chrome:'#000020', chromeText:'#b2b2be', flat:true, bg:'#000020', alt:'#000020', beat:'#000020', cur:'#b2b2be', curText:'#000020',
+      note:'#b2b2be', ins:'#b2b2be', vol:'#b2b2be', fx:'#b2b6c2', num:'#b2b2be', numBeat:'#b2b2be', head:'#000020', headText:'#ffffff' },
     { name:'Amiga: Future Composer', shot:'shots/futurecomposer13.png', logo:'logos/commodore-amiga.svg', plat:'Commodore Amiga', why:"Pattern grid sampled from the FC 1.3 screenshot (sampled); HUD colours (toolbar, header, edit row) sampled from the FC 1.3 screenshot. Pattern area follows the real editor: FC 1.3 sequence table, then 4 patterns side by side (note + info byte).", hud:'amiga',font:'topaz500',grid:'fc',
       chrome:'#888888', chromeText:'#1c1c1c', bg:'#141414', alt:'#181818', beat:'#222222', cur:'#888888', curText:'#1c1c1c',
       note:'#8899dd', ins:'#8877bb', vol:'#6688cc', fx:'#7766bb', num:'#5566cc', numBeat:'#ccccee', head:'#1c1c1c', headText:'#7383d6',
       // per-row glyph colour by distance from the cursor row (index 5), measured from shots/futurecomposer13.png rows fc..06
       grad:['#885599', '#8866aa', '#8877bb', '#8888cc', '#8899dd', '#ccccee', '#8899dd', '#7799cc', '#6699bb', '#6688bb', '#5577aa'] },
     { name:'Amiga: Fred Editor', logo:'logos/commodore-amiga.svg', plat:'Commodore Amiga', why:"Pattern grid sampled from the Fred Editor screenshot (sampled); HUD colours (toolbar, header, edit row) sampled from the Fred Editor screenshot. Pattern area follows the real editor: Fred Editor Track 1-4 position tables, then the single-voice pattern (Pos Note Ins Commands).", hud:'amiga',font:'topaz500',grid:'fred',
-      chrome:'#8f8f8d', chromeText:'#131312', bg:'#888888', alt:'#838383', beat:'#7c7c7c', cur:'#1c1c1c', curText:'#888888',
+      chrome:'#888888', chromeText:'#000000', btnBg:'#babba9', btnBorder:'#000000', sideBg:'#000000', sideText:'#bcbcb8', bg:'#888888', alt:'#838383', beat:'#7c7c7c', cur:'#1c1c1c', curText:'#888888',
       note:'#000000', ins:'#000000', vol:'#000000', fx:'#000000', num:'#000000', numBeat:'#000000', head:'#bbbbaa', headText:'#000000' },
     { name:'Amiga: Sonic Arranger', logo:'logos/commodore-amiga.svg', plat:'Commodore Amiga', why:"Pattern grid sampled from the Sonic Arranger screenshot (sampled); HUD colours (toolbar, header, edit row) sampled from the Sonic Arranger screenshot. Pattern area follows the real editor: Sonic Arranger Info line and Pos + Voice 1-4 columns (note, instrument, effect, effect value).", hud:'amiga',font:'topaz500',grid:'sa',
-      chrome:'#2a6376', chromeText:'#bdd2f0', bg:'#226677', alt:'#2b6c7c', beat:'#367483', cur:'#ccccee', curText:'#226677',
+      chrome:'#2a6376', chromeText:'#bdd2f0', bevel:['#c4d4ec','#040404'], panelBevel:['#040404','#c4ccec'], labelText:'#6cbcd4', bg:'#226677', alt:'#2b6c7c', beat:'#367483', cur:'#ccccee', curText:'#226677',
       note:'#ccccee', ins:'#ccccee', vol:'#ccccee', fx:'#ccccee', num:'#ccccee', numBeat:'#ccccee', head:'#437d8b', headText:'#ccccee' },
     { name:'Amiga: TFMX Editor', logo:'logos/commodore-amiga.svg', plat:'Commodore Amiga', why:"Pattern grid sampled from the TFMX Editor screenshot (sampled); HUD colours (toolbar, header, edit row) sampled from the TFMX Editor screenshot. Pattern area follows the real editor: TFMX track step table: STEP, then pattern + transpose for TRACK1-TRACK8.", hud:'amiga',font:'topaz500',grid:'tfmx',
-      chrome:'#9c9c9c', chromeText:'#1c1c1c', bg:'#000000', alt:'#0a0a0a', beat:'#171717', cur:'#48b848', curText:'#000000',
+      chrome:'#9c9c9c', chromeText:'#1c1c1c', btnBg:'#a8a8a8', btnBorder:'#242424', bevel:['#acacac','#242424'], bg:'#000000', alt:'#0a0a0a', beat:'#171717', cur:'#48b848', curText:'#000000',
       note:'#48b848', ins:'#48b848', vol:'#48b848', fx:'#48b848', num:'#48b848', numBeat:'#48b848', head:'#9c9c9c', headText:'#1c1c1c' },
     { name:'Amiga: MusicLine Editor', logo:'logos/commodore-amiga.svg', plat:'Commodore Amiga', why:"Pattern grid sampled from the MusicLine Editor screenshot (sampled); HUD colours (toolbar, header, edit row) sampled from the MusicLine Editor screenshot. Pattern area follows the real editor: MusicLine 8-channel tune list (part + transpose), then the part editor with 5 effect columns.", hud:'amiga',font:'topaz',grid:'ml',
-      chrome:'#aaaaaa', chromeText:'#1c1c1c', bg:'#aaaaaa', alt:'#a4a4a4', beat:'#9c9c9c', cur:'#506ea4', curText:'#1c1c1c',
+      chrome:'#aaaaaa', chromeText:'#1c1c1c', bevel:['#f0f8f4','#000400'], bg:'#aaaaaa', alt:'#a4a4a4', beat:'#9c9c9c', cur:'#506ea4', curText:'#1c1c1c',
       note:'#000000', ins:'#000000', vol:'#000000', fx:'#000000', num:'#000000', numBeat:'#000000', head:'#aaaaaa', headText:'#f7f9f8' },
     { name:'Amiga: Symphonie Pro', logo:'logos/commodore-amiga.svg', plat:'Commodore Amiga', why:"Pattern grid sampled from the Symphonie Pro screenshot (sampled); HUD colours (toolbar, header, edit row) sampled from the Symphonie Pro screenshot. Pattern area follows the real editor: Symphonie Pro PED Edit pattern, 8 of its many channels headed by number.", hud:'amiga',font:'topaz',grid:'sym',
-      chrome:'#959595', chromeText:'#1c1c1c', bg:'#949494', alt:'#8e8e8e', beat:'#878787', cur:'#da030a', curText:'#1a1a1a',
+      chrome:'#959595', chromeText:'#1c1c1c', bevel:['#d0d0d0','#303030'], bg:'#949494', alt:'#8e8e8e', beat:'#878787', cur:'#da030a', curText:'#1a1a1a',
       note:'#1a1a1a', ins:'#1a1a1a', vol:'#1a1a1a', fx:'#1a1a1a', num:'#1a1a1a', numBeat:'#1a1a1a', head:'#949494', headText:'#1a1a1a' },
     { name:'Amiga: Music Assembler', logo:'logos/commodore-amiga.svg', plat:'Commodore Amiga', why:"Pattern grid sampled from the Music Assembler screenshot (sampled); HUD colours (toolbar, header, edit row) sampled from the Music Assembler screenshot. Pattern area follows the real editor: Music Assembler TRACK 1-4 position lists, then the EDIT SEQUENCE list.", hud:'amiga',font:'topaz500',grid:'ma',
-      chrome:'#c74145', chromeText:'#f0f6ff', bg:'#306080', alt:'#386685', beat:'#436e8b', cur:'#f0f6ff', curText:'#306080',
+      chrome:'#c74145', chromeText:'#f0f6ff', bevel:['#f06060','#902020'], panelBevel:['#d070f0','#7030a0'], panelGap:'#306080', bg:'#306080', alt:'#386685', beat:'#436e8b', cur:'#f0f6ff', curText:'#306080',
       note:'#f0f6ff', ins:'#f0f6ff', vol:'#f0f6ff', fx:'#f0f6ff', num:'#a3bacc', numBeat:'#a3bacc', head:'#a050c0', headText:'#100040' },
     { name:'Amiga: MultiMedia Sound', logo:'logos/commodore-amiga.svg', plat:'Commodore Amiga', why:"Pattern grid sampled from the MultiMedia Sound screenshot (sampled); HUD colours (toolbar, header, edit row) sampled from the MultiMedia Sound screenshot. Pattern area follows the real editor: MultiMedia Sound 4 tracks headed On, each with its own row numbers.", hud:'amiga',font:'topaz500',grid:'mms',
-      chrome:'#acaaa9', chromeText:'#1c1c1c', bg:'#a4a4a4', alt:'#9d9d9d', beat:'#959595', cur:'#f8f8f8', curText:'#8898a8',
+      chrome:'#acaaa9', chromeText:'#1c1c1c', bevel:['#fcfcfc','#000000'], panelBevel:['#fcfcfc','#000000'], bg:'#a4a4a4', alt:'#9d9d9d', beat:'#959595', cur:'#f8f8f8', curText:'#8898a8',
       note:'#1c1c1c', ins:'#1c1c1c', vol:'#1c1c1c', fx:'#1c1c1c', num:'#1c1c1c', numBeat:'#1c1c1c', head:'#6286b7', headText:'#f3f7f9' },
     { name:'Vectrex', font:'ps2p', logo:'logos/vectrex.svg', plat:'GCE / Milton Bradley, 1982', why:'Vector CRT: glowing blue laser-like lines on black, no filled areas; the cursor is an outlined box.', screen:'vector',
       chrome:'#050505', chromeText:'#a8c8ff', bg:'#050505', alt:'#050505', beat:'#050505', cur:'#050505', curText:'#e0ecff',
@@ -304,7 +309,7 @@ var FAILED_NOTE = ' - failed capture: instrument editor only, not a colour refer
       chrome:'#4b3f9e', chromeText:'#e8e8f2', bg:'#14122a', alt:'#1a1836', beat:'#242046', cur:'#6a5ad0', curText:'#ffffff',
       note:'#e4e2f6', ins:'#b0a4f0', vol:'#8090c8', fx:'#d070b8', num:'#5e5a90', numBeat:'#b0a4f0', head:'#4b3f9e', headText:'#ffffff' },
     { name:'X68000', refs:[["MMDSP: correct look and fonts", "https://github.com/gaolay/MMDSP"]], font:'x68k', logo:'logos/x68000.svg', plat:'Sharp, 1987', why:'Black twin-tower case; MMDSP display: lavender text on navy, green active notes.',
-      chrome:'#141433', chromeText:'#8787ff', bg:'#000000', alt:'#141433', beat:'#323257', cur:'#00f900', curText:'#000000',
+      chrome:'#141433', chromeText:'#8787ff', bg:'#000000', alt:'#141433', beat:'#323257', cur:'#a5a5ff', curText:'#000000',
       note:'#8787ff', ins:'#c5c5cb', vol:'#7273a8', fx:'#8787ff', num:'#7273a8', numBeat:'#00f900', head:'#32323a', headText:'#8787ff' },
     { name:'PC-98', noshot:'its screenshot showed a game, not a music editor', font:'pc98', logo:'logos/pc-98.svg', plat:'NEC, 1982', why:'Putty beige case, dark green-grey panels, red NEC mark, 8-colour digital RGB.',
       chrome:'#d6d0bc', chromeText:'#a02424', bg:'#0c1410', alt:'#111a15', beat:'#19261f', cur:'#00c8c8', curText:'#000000',
@@ -1079,7 +1084,7 @@ var FAILED_NOTE = ' - failed capture: instrument editor only, not a colour refer
     }
     const sw = ['chrome','bg','cur','note','ins','vol','fx','numBeat'].map(k => `<i title="${k} ${t[k]}" style="background:${t[k]}"></i>`).join('');
     card.innerHTML = `<h3>${t.name}<span>${t.plat}</span></h3><div class="why">${t.draft ? '<b>Draft palette: not measured.</b> ' : ''}${t.why}</div>
-      <div class="te${am ? ' amiga' : ''}${t.dkin ? ' dkin' : ''}${t.font ? ' ' + t.font : ''}${t.screen === 'vector' ? ' vec' : ''}${t.bevel ? ' bevel' : ''}${t.flat ? ' flat' : ''}${t.textShadow ? ' tsh' : ''}" style="${t.scope ? `--scope:${t.scope};` : ''}${t.sideBg ? `--side:${t.sideBg};` : ''}${t.shadow ? `--sh:${t.shadow};` : ''}${t.bevel ? `--bvl:${t.bevel[0]};--bvd:${t.bevel[1]};` : ''}--c:${t.chrome};--ct:${t.chromeText};--bg:${t.bg};--alt:${t.alt};--cur:${t.cur};--curT:${t.curText};--num:${t.num};--hi:${t.numBeat};--note:${t.note};--ins:${t.ins};--fx:${t.fx};--head:${t.head};--headT:${t.headText}">
+      <div class="te${am ? ' amiga' : ''}${t.dkin ? ' dkin' : ''}${t.font ? ' ' + t.font : ''}${t.screen === 'vector' ? ' vec' : ''}${t.bevel ? ' bevel' : ''}${t.flat ? ' flat' : ''}${t.panelBevel ? ' pbev' : ''}${t.panelGap ? ' pgap' : ''}${t.labelText ? ' lblc' : ''}${t.textShadow ? ' tsh' : ''}${t.btnBg ? ' btnc' : ''}${t.sideText ? ' sidet' : ''}" style="${t.btnBg ? `--btn:${t.btnBg};--btnB:${t.btnBorder};` : ''}${t.sideText ? `--sideT:${t.sideText};` : ''}${t.scope ? `--scope:${t.scope};` : ''}${t.sideBg ? `--side:${t.sideBg};` : ''}${t.shadow ? `--sh:${t.shadow};` : ''}${t.bevel ? `--bvl:${t.bevel[0]};--bvd:${t.bevel[1]};` : ''}${t.panelBevel ? `--pbl:${t.panelBevel[0]};--pbd:${t.panelBevel[1]};` : ''}${t.panelGap ? `--pgc:${t.panelGap};` : ''}${t.labelText ? `--lbl:${t.labelText};` : ''}--c:${t.chrome};--ct:${t.chromeText};--bg:${t.bg};--alt:${t.alt};--cur:${t.cur};--curT:${t.curText};--num:${t.num};--hi:${t.numBeat};--note:${t.note};--ins:${t.ins};--fx:${t.fx};--head:${t.head};--headT:${t.headText}">
       <div class="bar">${B('DEViLBOX', 1)}${B('Tracker')}${SEP}${B('Load')}${B('Save')}${B('Undo')}${B('Redo')}${B('Settings')}${t.logo ? `<img class="plat" src="${LOGOS[t.logo] || t.logo}" alt="${t.plat.split(',')[0]} logo">` : ''}${am ? `<img class="check" src="${LOGOS['logos/amiga-checkmark.svg']}" alt="">` : ''}</div>
       <div class="bar sub">${B('Play Song')}${B('Play Pattern')}${SEP}${Fd('Position', '03')}${Fd('Pattern', '03')}${Fd('Length', '64')}${Fd('Song Length', '12')}${SEP}${Fd('Edit Step', '1')}${Fd('Speed', '06')}${Fd('BPM', '125')}${SEP}${Fd('Instrument', '01')}</div>
       <div class="sc">${scopes}</div>
