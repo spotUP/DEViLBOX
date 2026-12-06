@@ -9,7 +9,8 @@ import type { FCConfig } from '@/types/instrument';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { FCEngine } from './FCEngine';
 import { encodeFCFreqMacro, encodeFCVolEnvelope } from '@/engine/uade/chipRamEncoders';
-import { extractFC13Wave, fcMacroReach } from '@/lib/import/formats/FCParser';
+import { fcMacroReach, fcModuleTables, fcTableWave, type FCModuleTables } from '@/lib/import/formats/FCParser';
+import { useFormatStore } from '@/stores/useFormatStore';
 
 export class FCSynth implements DevilboxSynth {
   readonly name = 'FCSynth';
@@ -180,17 +181,23 @@ export class FCSynth implements DevilboxSynth {
   }
 }
 
+const songTables = new WeakMap<ArrayBuffer, FCModuleTables>();
+
 /**
  * The wave a freq-macro wave slot plays (0-9 samples, 10-89 wave tables): the instrument's banked
- * wave, else the FC13 built-in for slots 10-56. Shared by the synth upload and the editor's wave view.
+ * wave, else the loaded song's own tables (any slot a step edit picks), else the FC13 built-in table
+ * when no FC song is loaded. Shared by the synth upload and the editor's wave view.
  */
 export function fcSlotWave(cfg: FCConfig, slot: number): { data: number[]; loopStart: number; loopLength: number } | undefined {
   const banked = cfg.waveBank?.[slot];
   if (banked) return banked;
-  if (slot < 10 || slot >= 57) return undefined;
-  const raw = extractFC13Wave(slot - 10);
-  return { data: Array.from(raw, (v) => (v < 128 ? v : v - 256)), loopStart: 0, loopLength: raw.length };
+  const song = useFormatStore.getState().futureComposerFileData;
+  let tables = song ? songTables.get(song) : undefined;
+  if (song && !tables) { tables = fcModuleTables(new Uint8Array(song)); songTables.set(song, tables); }
+  return fcTableWave(tables ?? NO_SONG, slot);
 }
+
+const NO_SONG: FCModuleTables = { isFC14: false, sampleDefs: [], samplePCMs: [], waveTablePCMs: [] };
 
 /**
  * Serialise an FCConfig into the blob fc_load_instrument() reads: the

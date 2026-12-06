@@ -546,6 +546,70 @@ function isFUCOFormat(buf: Uint8Array): boolean {
   return buf[0] === 0x46 && buf[1] === 0x55 && buf[2] === 0x43 && buf[3] === 0x4F; // 'FUCO'
 }
 
+export interface FCModuleTables {
+  isFC14: boolean;
+  sampleDefs: Array<{ len: number; loopStart: number; loopLen: number }>;
+  samplePCMs: Uint8Array[];
+  /** FC14 only: the song's 80 wave tables (slots 10-89). Empty for FC13/SMOD. */
+  waveTablePCMs: Uint8Array[];
+}
+
+/** The song's sample and wave tables, read from FC13/FC14/SMOD module bytes: the data every wave slot resolves to. */
+export function fcModuleTables(buf: Uint8Array): FCModuleTables {
+  const isFC14 = buf[0] === 0x46 && buf[1] === 0x43 && buf[2] === 0x31 && buf[3] === 0x34; // 'FC14'
+  const samplePtr = u32BE(buf, 32);
+  const wavePtr = u32BE(buf, 36);
+  let off = 40;
+  // 10 sample definitions (6 bytes each: len, loopStart, loopLen; u16 BE)
+  const sampleDefs: FCModuleTables['sampleDefs'] = [];
+  for (let i = 0; i < 10; i++, off += 6) {
+    sampleDefs.push({ len: u16BE(buf, off), loopStart: u16BE(buf, off + 2), loopLen: u16BE(buf, off + 4) });
+  }
+  // FC14: 80 wavetable lengths (one byte each, in words)
+  const waveLengths = isFC14 ? Array.from(buf.subarray(off, off + 80)) : [];
+
+  // Sample PCM (8-bit signed, len*2 bytes). FC14 (libtfmxaudiodecoder): each non-empty sample is
+  // followed by a 2-byte silent word; without skipping it every later sample reads 2 bytes off.
+  const samplePCMs: Uint8Array[] = [];
+  let sampleReadOff = samplePtr;
+  for (let i = 0; i < 10; i++) {
+    const byteLen = sampleDefs[i].len * 2;
+    samplePCMs.push(byteLen > 0 && sampleReadOff + byteLen <= buf.length
+      ? buf.slice(sampleReadOff, sampleReadOff + byteLen) : new Uint8Array(0));
+    sampleReadOff += byteLen;
+    if (isFC14 && byteLen > 0) sampleReadOff += 2;
+  }
+
+  const waveTablePCMs: Uint8Array[] = [];
+  let waveReadOff = wavePtr;
+  for (const len of waveLengths) {
+    const byteLen = len * 2;
+    waveTablePCMs.push(byteLen > 0 && waveReadOff + byteLen <= buf.length
+      ? buf.slice(waveReadOff, waveReadOff + byteLen) : new Uint8Array(0));
+    waveReadOff += byteLen;
+  }
+  return { isFC14, sampleDefs, samplePCMs, waveTablePCMs };
+}
+
+/**
+ * The wave a freq-macro wave slot plays in this song (0-9 samples, 10-89 wave tables), signed.
+ * FC14 slots read the song's own wave tables; FC13/SMOD slots 10-56 read the FC13 built-in table.
+ */
+export function fcTableWave(t: FCModuleTables, slot: number): { data: number[]; loopStart: number; loopLength: number } | undefined {
+  const signed = (raw: Uint8Array) => Array.from(raw, (v) => (v < 128 ? v : v - 256));
+  if (slot < 10) {
+    const pcm = t.samplePCMs[slot];
+    if (!pcm || pcm.length === 0) return undefined;
+    const def = t.sampleDefs[slot];
+    let loopStart = def.loopStart, loopLength = def.loopLen * 2;
+    if (loopStart >= pcm.length) { loopStart = 0; loopLength = 2; }
+    return { data: signed(pcm), loopStart, loopLength };
+  }
+  const raw = t.isFC14 ? t.waveTablePCMs[slot - 10] : slot < 57 ? extractFC13Wave(slot - 10) : undefined;
+  if (!raw || raw.length === 0) return undefined;
+  return { data: signed(raw), loopStart: 0, loopLength: raw.length };
+}
+
 export function parseFCMetadata(buffer: ArrayBuffer): FCMetadata | null {
   const buf = new Uint8Array(buffer);
   if (buf.length < 32) return null;
@@ -673,23 +737,11 @@ export function parseFCFile(buffer: ArrayBuffer, filename: string, moduleBase = 
   const samplePtr    = u32BE(buf, off);  off += 4;
   const wavePtr      = u32BE(buf, off);  off += 4;
 
-  // ── 10 sample definitions (6 bytes each: len, loopStart, loopLen — u16 BE) ──
+  // ── Sample definitions, FC14 wavetable lengths, sample + wavetable PCM: fcModuleTables ──
   const sampleDefsFileOffset = off; // = 0x28 for FC13/SMOD, same for FC14 before wavetable lengths
-  const sampleDefs: Array<{ len: number; loopStart: number; loopLen: number }> = [];
-  for (let i = 0; i < 10; i++) {
-    sampleDefs.push({
-      len:       u16BE(buf, off),
-      loopStart: u16BE(buf, off + 2),
-      loopLen:   u16BE(buf, off + 4),
-    });
-    off += 6;
-  }
-
-  // ── FC14: 80 wavetable lengths (one byte each) ────────────────────────────
-  const waveLengths: number[] = [];
-  if (isFC14) {
-    for (let i = 0; i < 80; i++) waveLengths.push(buf[off++]);
-  }
+  const tables = fcModuleTables(buf);
+  const { sampleDefs, samplePCMs, waveTablePCMs } = tables;
+  off += 60 + (isFC14 ? 80 : 0);
 
   // ── Sequences (13 bytes each, seqLen/13 entries) ──────────────────────────
   const numSeqs = Math.floor(seqLen / 13);
@@ -736,40 +788,6 @@ export function parseFCFile(buffer: ArrayBuffer, filename: string, moduleBase = 
   const volMacros: Uint8Array[] = [];
   for (let i = 0; i < numVolMacros; i++) {
     volMacros.push(buf.slice(volMacroPtr + i * 64, volMacroPtr + i * 64 + 64));
-  }
-
-  // ── Sample PCM data (8-bit signed, len*2 bytes per sample) ───────────────
-  // FC14 format note (from libtfmxaudiodecoder reference):
-  //   Each non-empty sample is followed by a 2-byte silent padding word.
-  //   Skipping it is required; without it every subsequent sample reads from
-  //   the wrong offset (shifted by 2 bytes per preceding non-empty sample).
-  const samplePCMs: Uint8Array[] = [];
-  let sampleReadOff = samplePtr;
-  for (let i = 0; i < 10; i++) {
-    const byteLen = sampleDefs[i].len * 2;
-    if (byteLen > 0 && sampleReadOff + byteLen <= buf.length) {
-      samplePCMs.push(buf.slice(sampleReadOff, sampleReadOff + byteLen));
-    } else {
-      samplePCMs.push(new Uint8Array(0));
-    }
-    sampleReadOff += byteLen;
-    // FC14: skip the 2-byte silent word appended after each non-empty sample
-    if (isFC14 && byteLen > 0) sampleReadOff += 2;
-  }
-
-  // ── FC14 wavetable PCM data ───────────────────────────────────────────────
-  const waveTablePCMs: Uint8Array[] = [];
-  if (isFC14) {
-    let waveReadOff = wavePtr;
-    for (let i = 0; i < 80; i++) {
-      const byteLen = waveLengths[i] * 2;
-      if (byteLen > 0 && waveReadOff + byteLen <= buf.length) {
-        waveTablePCMs.push(buf.slice(waveReadOff, waveReadOff + byteLen));
-      } else {
-        waveTablePCMs.push(new Uint8Array(0));
-      }
-      waveReadOff += byteLen;
-    }
   }
 
   // ── On-demand instrument creation ─────────────────────────────────────────
@@ -847,19 +865,8 @@ export function parseFCFile(buffer: ArrayBuffer, filename: string, moduleBase = 
     reach.macros.forEach((m, i) => { freqMacroBank[i] = Array.from(m); });
     const waveBank: NonNullable<FCConfig['waveBank']> = {};
     reach.waves.forEach((w) => {
-      if (w < 10) {
-        const def = sampleDefs[w];
-        const pcm = samplePCMs[w];
-        if (!pcm || pcm.length === 0) return;
-        let loopStart = def.loopStart, loopLength = def.loopLen * 2;
-        if (loopStart >= pcm.length) { loopStart = 0; loopLength = 2; }
-        waveBank[w] = { data: Array.from(pcm, (v) => (v < 128 ? v : v - 256)), loopStart, loopLength };
-      } else if (w < 90) {
-        let raw: Uint8Array | undefined = isFC14 ? waveTablePCMs[w - 10] : undefined;
-        if (!raw || raw.length === 0) raw = extractFC13Wave(w - 10);
-        if (raw.length === 0) return;
-        waveBank[w] = { data: Array.from(raw, (v) => (v < 128 ? v : v - 256)), loopStart: 0, loopLength: raw.length };
-      }
+      const wave = fcTableWave(tables, w);
+      if (wave) waveBank[w] = wave;
     });
 
     return {
