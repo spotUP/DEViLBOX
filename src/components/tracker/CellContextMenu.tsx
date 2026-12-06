@@ -40,6 +40,7 @@ import { invertValues, absorbInstrument, pasteOpenMptClipboard, minimizeChannels
 import { chopNextSlice, chopPreviousSlice, chopToggleRetrigger, chopToggleReverse, hasChopHit } from '@/engine/keyboard/commands/chop';
 import { adoptChop, adoptChopCheck } from '@/hooks/tracker/useChopRange';
 import { useChannelMenuItems, type ChannelMenuHandlers } from './useChannelMenuItems';
+import { useSongCapabilities } from '@hooks/useSongCapabilities';
 import { bakeChordInstrument, insertChordNoteColumns } from '@/lib/chordProgression/chordWriters';
 
 interface CellContextMenuProps {
@@ -390,6 +391,7 @@ export const CellContextMenu: React.FC<CellContextMenuProps> = ({
     }];
   }, [channelIndex, patterns, currentPatternIndex]);
 
+  const caps = useSongCapabilities();
   const menuItems = useMemo((): MenuItemType[] => [
     // Block Operations (if selection active)
     ...(hasSelection ? [
@@ -445,9 +447,12 @@ export const CellContextMenu: React.FC<CellContextMenuProps> = ({
         submenu: [
           { id: 'interp-vol', label: 'Interpolate Volume', onClick: () => handleInterpolateBlock('volume') },
           { id: 'interp-eff1', label: 'Interpolate Effect 1', onClick: () => handleInterpolateBlock('effParam') },
-          { id: 'interp-eff2', label: 'Interpolate Effect 2', onClick: () => handleInterpolateBlock('effParam2') },
-          { id: 'interp-cutoff', label: 'Interpolate Cutoff', onClick: () => handleInterpolateBlock('cutoff') },
-          { id: 'interp-res', label: 'Interpolate Resonance', onClick: () => handleInterpolateBlock('resonance') },
+          // Only columns the song format can store (caps): a one-effect-column or filterless format drops these.
+          ...((caps.ui?.effectColumns ?? 2) > 1 ? [{ id: 'interp-eff2', label: 'Interpolate Effect 2', onClick: () => handleInterpolateBlock('effParam2') }] : []),
+          ...(caps.has('filter') ? [
+            { id: 'interp-cutoff', label: 'Interpolate Cutoff', onClick: () => handleInterpolateBlock('cutoff') },
+            { id: 'interp-res', label: 'Interpolate Resonance', onClick: () => handleInterpolateBlock('resonance') },
+          ] : []),
         ]
       },
       {
@@ -803,6 +808,7 @@ export const CellContextMenu: React.FC<CellContextMenuProps> = ({
       submenu: position ? buildChannelItems() : [],
     },
   ], [
+    caps,
     position,
     buildChannelItems,
     handleCut,

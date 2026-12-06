@@ -251,10 +251,10 @@ registerEditableFormat({ formatId: "tronic", label: "Tronic", patternCodec: { ki
 // Core families only; every other format stays unrestricted (owner answer 3).
 // Inert ids (it, s3m, furnace ...) get an empty-label descriptor: setFormatUi.
 // ProTracker stores effects 0-F only (E-commands ride on effTyp 14).
-setFormatUi("mod", { family: "sample-tracker", usesSamples: true, chipFamilies: ["pcm"], macros: false, wavetables: false, filter: "none", limits: "MOD", effectTypes: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] });
-setFormatUi("xm", { family: "pc-tracker", usesSamples: true, chipFamilies: ["pcm"], macros: false, wavetables: false, filter: "none", limits: "XM" }, "FastTracker 2 XM");
-setFormatUi("it", { family: "pc-tracker", usesSamples: true, chipFamilies: ["pcm"], macros: false, wavetables: false, filter: "generic", limits: "IT" }, "Impulse Tracker IT");
-setFormatUi("s3m", { family: "pc-tracker", usesSamples: true, chipFamilies: ["pcm"], macros: false, wavetables: false, filter: "none", limits: "S3M" }, "Scream Tracker S3M");
+setFormatUi("mod", { family: "sample-tracker", usesSamples: true, chipFamilies: ["pcm"], macros: false, wavetables: false, filter: "none", limits: "MOD", effectTypes: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15], noteColumns: 1, effectColumns: 1 });
+setFormatUi("xm", { family: "pc-tracker", usesSamples: true, chipFamilies: ["pcm"], macros: false, wavetables: false, filter: "none", limits: "XM", noteColumns: 1, effectColumns: 2 }, "FastTracker 2 XM");
+setFormatUi("it", { family: "pc-tracker", usesSamples: true, chipFamilies: ["pcm"], macros: false, wavetables: false, filter: "generic", limits: "IT", noteColumns: 1, effectColumns: 2 }, "Impulse Tracker IT");
+setFormatUi("s3m", { family: "pc-tracker", usesSamples: true, chipFamilies: ["pcm"], macros: false, wavetables: false, filter: "none", limits: "S3M", noteColumns: 1, effectColumns: 1 }, "Scream Tracker S3M");
 // chipFamilies absent: Furnace chips vary per song; songCapabilities derives them from furnaceNative.chipIds (furnaceChipFamilies.ts).
 setFormatUi("furnace", { family: "chip-fm", macros: true, wavetables: true }, "Furnace");
 setFormatUi("goattracker", { family: "sid", usesSamples: false, chipFamilies: ["sid"], macros: false, wavetables: false, filter: "sid" }, "GoatTracker");

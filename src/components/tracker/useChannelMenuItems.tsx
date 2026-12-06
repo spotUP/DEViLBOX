@@ -50,6 +50,7 @@ import { notify } from '@stores/useNotificationStore';
 import { useFormatStore } from '@stores/useFormatStore';
 import { useGTUltraStore } from '@stores/useGTUltraStore';
 import { getActiveDubBus } from '@engine/dub/DubBus';
+import { useSongCapabilities } from '@hooks/useSongCapabilities';
 import { getParamsForFormat, groupParams, type AutomationFormat } from '../../engine/automation/AutomationParams';
 
 export interface ChannelMenuHandlers {
@@ -255,32 +256,36 @@ export function useChannelMenuItems(
   // render: seven channel menus rebuilding their full item trees took about a
   // quarter of the main thread while a song played (2026-09-28 trace), with
   // the send and pattern values they show changing under AutoDub.
+  const caps = useSongCapabilities();
   const buildMenuItemsRaw = useCallback((): MenuItemType[] => {
     const channelCount = useTrackerStore.getState().patterns[useTrackerStore.getState().currentPatternIndex]?.channels.length ?? 0;
+    // Column counts the song format can store (caps.ui); a single-column format gets no submenu.
+    const maxNoteCols = caps.ui?.noteColumns ?? 4;
+    const maxEffectCols = caps.ui?.effectColumns ?? 8;
     const buildSharedTail = (): MenuItemType[] => [
       { type: 'divider' },
-      {
+      ...(maxNoteCols > 1 ? [{
         id: 'note-columns',
         label: 'Note Columns',
         icon: <Columns size={14} />,
-        submenu: [1, 2, 3, 4].map((n) => ({
+        submenu: [1, 2, 3, 4].filter((n) => n <= maxNoteCols).map((n) => ({
           id: `notecols-${n}`,
           label: n === 1 ? '1 Column' : `${n} Columns`,
           checked: (channel?.channelMeta?.noteCols ?? 1) === n,
           onClick: () => useTrackerStore.getState().setChannelMeta(channelIndex, { noteCols: n }),
         })),
-      },
-      {
+      }] : []),
+      ...(maxEffectCols > 1 ? [{
         id: 'effect-columns',
         label: 'Effect Columns',
         icon: <Columns size={14} />,
-        submenu: [1, 2, 3, 4, 5, 6, 7, 8].map((n) => ({
+        submenu: [1, 2, 3, 4, 5, 6, 7, 8].filter((n) => n <= maxEffectCols).map((n) => ({
           id: `effectcols-${n}`,
           label: n === 1 ? '1 Column' : `${n} Columns`,
           checked: (channel?.channelMeta?.effectCols ?? 2) === n,
           onClick: () => useTrackerStore.getState().setChannelEffectCols(channelIndex, n),
         })),
-      },
+      }] : []),
       ...(!isFormatMode && channelCount < MAX_CHANNELS ? [{
         id: 'add-channel',
         label: 'Add Channel',
@@ -835,6 +840,7 @@ export function useChannelMenuItems(
       },
     ];
   }, [
+    caps,
     isLiveMode,
     isFormatMode,
     channelIndex,

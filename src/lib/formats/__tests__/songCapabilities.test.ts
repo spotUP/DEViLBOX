@@ -94,4 +94,10 @@ describe('per-value limits', () => {
     expect(mod.effectFits(16)).toBe(false);
     expect(songCapabilities({ activeFormatId: 'xm' }, LIMITS).effectFits(16)).toBe(true);
   });
+
+  it('gives MOD one effect column and XM two; unknown formats stay unrestricted', () => {
+    expect(songCapabilities({ activeFormatId: 'mod' }, LIMITS).ui?.effectColumns).toBe(1);
+    expect(songCapabilities({ activeFormatId: 'xm' }, LIMITS).ui?.effectColumns).toBe(2);
+    expect(songCapabilities({}, LIMITS).ui?.effectColumns).toBeUndefined();
+  });
 });

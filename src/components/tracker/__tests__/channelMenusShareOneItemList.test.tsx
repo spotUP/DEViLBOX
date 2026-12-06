@@ -26,6 +26,7 @@ import { useChannelMenuItems, MAX_CHANNELS, type ChannelMenuHandlers } from '../
 import { ChannelContextMenu } from '../ChannelContextMenu';
 import { CellContextMenu } from '../CellContextMenu';
 import { useTrackerStore } from '@stores/useTrackerStore';
+import { useFormatStore } from '@stores/useFormatStore';
 
 const noop = () => {};
 const handlers: ChannelMenuHandlers = {
@@ -82,5 +83,18 @@ describe('channel menus share one item list', () => {
     expect(ids(build(true)())).not.toContain('add-channel');
     setChannelCount(MAX_CHANNELS);
     expect(ids(build()())).not.toContain('add-channel');
+  });
+
+  it('drops the column submenus a MOD song cannot store and keeps them in a new project', () => {
+    const channel = useTrackerStore.getState().patterns[0].channels[0];
+    const build = () => renderHook(() => useChannelMenuItems(0, channel, 'p', handlers)).result.current;
+    expect(ids(build()())).toEqual(expect.arrayContaining(['note-columns', 'effect-columns']));
+    useFormatStore.setState({ activeFormatId: 'mod' });
+    try {
+      expect(ids(build()())).not.toContain('note-columns');
+      expect(ids(build()())).not.toContain('effect-columns');
+    } finally {
+      useFormatStore.setState({ activeFormatId: null });
+    }
   });
 });

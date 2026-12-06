@@ -117,6 +117,9 @@ export interface FormatUiCapabilities {
   timeMode?: boolean;
   /** Effect types (cell effTyp) the format can store; absent = every effect. */
   effectTypes?: readonly number[];
+  /** Most note / effect columns a channel can store; absent = the editor maximum. */
+  noteColumns?: number;
+  effectColumns?: number;
   /** Key into formatCompatibility FORMAT_LIMITS (until plan P-L0 moves limits onto the descriptor). */
   limits?: string;
 }
