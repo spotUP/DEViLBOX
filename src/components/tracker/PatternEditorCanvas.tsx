@@ -72,7 +72,7 @@ import type {
 import TrackerWorkerFactory from '@/workers/tracker-render.worker.ts?worker';
 import type { ColumnDef, FormatChannel, OnCellChange } from '@/components/shared/format-editor-types';
 import { attachFormatKeyboard, formatKeyOwnedBy, POSITION_MATRIX_ATTR, type FormatKeyHost, type FormatCursor } from './formatKeyboard';
-import { formatChannelLayout } from './formatChannelLayout';
+import { formatChannelLayout, FORMAT_CHAR_WIDTH, FORMAT_GUTTER_WIDTH, FORMAT_COLUMN_GAP, FORMAT_CHANNEL_PAD } from './formatChannelLayout';
 import { toColumnSpec, formatChannelsToSnapshot, pasteFormatRows } from '@/components/shared/format-editor-types';
 import { transposeFormatNote } from './formatTranspose';
 import { TrackerCanvas2DRenderer } from '@engine/renderer/TrackerCanvas2DRenderer';
@@ -121,8 +121,8 @@ const CollapsedChannelHeader: React.FC<{
   </div>
 );
 
-const CHAR_WIDTH = 10;
-const LINE_NUMBER_WIDTH = 40;
+const CHAR_WIDTH = FORMAT_CHAR_WIDTH;
+const LINE_NUMBER_WIDTH = FORMAT_GUTTER_WIDTH;
 
 /** Add a flat amount to each RGB channel of a hex color */
 function lightenHex(hex: string, add: number): string {
@@ -168,6 +168,9 @@ interface PatternEditorCanvasProps {
    *  formatCurrentRow (the playing position) one step per pattern, never the pattern-row clock or the
    *  shared cursor (which follow-playback moves every row). See resolveFormatViewRow. */
   formatRowsArePositions?: boolean;
+  /** A separate editor beside the pattern editor (an instrument step table): its own cursor, keys only while focus
+   *  is inside it, no focus on mount. A position matrix (formatRowsArePositions) is always one. */
+  formatSeparateEditor?: boolean;
   onFormatCellChange?: OnCellChange;
   /** Called when the format cursor moves (row/channel/column). Lets parent sync external state. */
   onFormatCursorChange?: (cursor: { channelIndex: number; rowIndex: number; columnIndex: number }) => void;
@@ -202,6 +205,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   formatCurrentRow,
   formatIsPlaying,
   formatRowsArePositions = false,
+  formatSeparateEditor = false,
   onFormatCellChange,
   onFormatCursorChange,
   onFormatRowClick,
@@ -239,6 +243,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   const formatCurrentRowRef = useRef(formatCurrentRow ?? 0);
   const formatIsPlayingRef  = useRef(formatIsPlaying ?? false);
   const formatRowsArePositionsRef = useRef(formatRowsArePositions);
+  const separateEditor = formatRowsArePositions || formatSeparateEditor;
+  const separateEditorRef = useRef(separateEditor);
   // Tracks last formatChannels identity sent to worker — RAF compares this to detect changes.
   const formatChannelsSentRef = useRef<FormatChannel[] | undefined>(undefined);
   // Pre-computed format pattern snapshot — updated every render so RAF always has fresh data
@@ -251,7 +257,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   // when we focus, otherwise the pattern editor jumps when the menu opens.
   useEffect(() => {
     // a position matrix never takes focus on mount: the pattern editor beside it owns the keys until the matrix is clicked
-    if (isFormatMode && !formatRowsArePositions) containerRef.current?.focus({ preventScroll: true });
+    if (isFormatMode && !separateEditor) containerRef.current?.focus({ preventScroll: true });
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isFormatMode]);
 
@@ -260,6 +266,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   formatCurrentRowRef.current = formatCurrentRow ?? 0;
   formatIsPlayingRef.current  = formatIsPlaying ?? false;
   formatRowsArePositionsRef.current = formatRowsArePositions;
+  separateEditorRef.current = separateEditor;
   formatChannelsRef.current   = formatChannels;
   const onFormatCellChangeRef = useRef(onFormatCellChange);
   onFormatCellChangeRef.current = onFormatCellChange;
@@ -344,7 +351,9 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   // A position matrix (formatRowsArePositions) is a separate editor next to the pattern editor: its rows are song
   // positions, not pattern rows, so it keeps its own cursor. Sharing the tracker cursor made a click or scroll in the
   // pattern editor scroll the matrix, and a pattern row past the last position pinned the matrix row to the bottom.
-  const sharesTrackerCursor = !formatRowsArePositions;
+  // An instrument step table (formatSeparateEditor) is separate the same way: sharing the cursor moved the pattern
+  // editor's cursor, and its keys went to the pattern editor, so the table took no edits (FC, 2026-12-06).
+  const sharesTrackerCursor = !separateEditor;
   const [ownCursor, setOwnCursor] = useState<FormatCursor>({ channelIndex: 0, rowIndex: 0, columnIndex: 0 });
   const storedCursorRow = useCursorStore((s) => (isFormatMode && sharesTrackerCursor ? s.cursor.rowIndex : 0));
   const storedCursorCol = useCursorStore((s) => (isFormatMode && sharesTrackerCursor ? (s.cursor.formatColumnIndex ?? 0) : 0));
@@ -367,7 +376,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     const prev = formatCursorRef.current;
     const value = typeof next === 'function' ? next(prev) : next;
     formatCursorRef.current = value;
-    if (formatRowsArePositionsRef.current) setOwnCursor(value);
+    if (separateEditorRef.current) setOwnCursor(value);
     else useCursorStore.getState().setFormatCursor(value);
   }, []);
   // Notify parent of cursor changes (so SF2/GT stores stay in sync)
@@ -509,8 +518,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
         formatColumns,
         charWidth: CW,
         leftEdge: LNW + globalLaneOffset,
-        columnGap: mobileCanvas ? Math.round(4 * MOBILE_SCALE) : 4,
-        channelPad: mobileCanvas ? Math.round(40 * MOBILE_SCALE) : 40,
+        columnGap: mobileCanvas ? Math.round(FORMAT_COLUMN_GAP * MOBILE_SCALE) : FORMAT_COLUMN_GAP,
+        channelPad: mobileCanvas ? Math.round(FORMAT_CHANNEL_PAD * MOBILE_SCALE) : FORMAT_CHANNEL_PAD,
         availableWidth: dimensions.width,
         fit: fitChannels,
         manualScale: mobileCanvas ? 1 : manualScale,
@@ -1240,6 +1249,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     columns: formatColumns,
     channels: formatChannels,
     isPlaying: () => formatIsPlayingRef.current,
+    alwaysWrites: formatSeparateEditor,
     playbackRow: () => formatCurrentRowRef.current ?? 0,
     getCursor: () => formatCursorRef.current,
     setCursor: setFormatCursor,
@@ -1261,7 +1271,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   useEffect(() => {
     if (!isFormatMode) return;
     return attachFormatKeyboard(() =>
-      (formatKeyOwnedBy(containerRef.current, formatRowsArePositionsRef.current) ? formatHostRef.current : null));
+      (formatKeyOwnedBy(containerRef.current, separateEditorRef.current) ? formatHostRef.current : null));
   }, [isFormatMode]);
 
   // Handle tap on pattern canvas - move cursor to tapped cell
@@ -3689,7 +3699,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                   ref={containerRef}
                   className={`flex-1 relative overflow-hidden touch-none focus:outline-none focus:ring-1 focus:ring-accent-primary/30 ${trackerVisualBg ? 'bg-transparent' : 'bg-dark-bg'} ${recordModeBorderClass(recordMode)}`}
                   data-pattern-editor="true"
-                  {...(formatRowsArePositions ? { [POSITION_MATRIX_ATTR]: 'true' } : {})}
+                  {...(separateEditor ? { [POSITION_MATRIX_ATTR]: 'true' } : {})}
         /* No min height: the dub deck takes up to 75cqh of this column, and a floor
            here made the grid overflow its slot and paint over the deck's top. */
         tabIndex={0}

@@ -269,7 +269,7 @@ export const FCControls: React.FC<FCControlsProps> = ({ config, onChange, uadeCh
             </div>
           </div>
         </div>
-        <div className={`flex flex-col flex-1 min-w-0 ${panel}`}>
+        <div className={`flex flex-col shrink-0 ${panel}`}>
           <InstrumentTableEditor label="Steps" columns={FC_STEP_COLUMNS} rows={cells} onCellChange={onCellChange} height="fill" />
         </div>
         {showSamplePane && (

@@ -23,6 +23,7 @@ import { amplifySelectionHelper } from '@stores/tracker/patternEditActions';
 import { resolveFt2BlockKey } from '@lib/tracker/blockKeymap';
 import { isKeyHandled } from '@lib/tracker/keyHandledSentinel';
 import { formatModeOwnsEditKey, windowHandlerWritesCells } from '@lib/tracker/formatModeKeyOwnership';
+import { formatKeyOwnedBy } from '@components/tracker/formatKeyboard';
 import { clearFieldAtCursor, clearCellAtCursor, backspaceField } from '@engine/keyboard/commands/edit';
 
 /** PT default jump rows for F6-F10 (0=0%, 1=25%, 2=50%, 3=75%, 4=last row) */
@@ -165,6 +166,9 @@ export const useTrackerInput = () => {
 
       // Skip if already handled by the global keyboard handler
       if (isKeyHandled(e)) return;
+
+      // Focus inside a separate editor (an instrument step table, a position matrix): its own keyboard owns the keys.
+      if (!formatKeyOwnedBy(null, false)) return;
 
       // Ignore if typing in input field or operating a dropdown
       if (isTextEntryTarget(e.target)) {

@@ -36,6 +36,8 @@ export interface FormatKeyHost {
   columns: ColumnDef[];
   channels: FormatChannel[];
   isPlaying(): boolean;
+  /** An instrument table, not a song: typed values write at the cursor whatever edit mode and playback are. */
+  alwaysWrites?: boolean;
   playbackRow(): number;
   getCursor(): FormatCursor;
   setCursor(update: (prev: FormatCursor) => FormatCursor): void;
@@ -128,8 +130,7 @@ export function handleFormatKey(e: KeyboardEvent, host: FormatKeyHost): void {
     const entryContext = (): EntryContext => {
       const ed = useEditorStore.getState();
       return {
-        recordMode: ed.recordMode,
-        isPlaying: host.isPlaying(),
+        ...entryModes(host, ed.recordMode),
         cursorRow: pos.rowIndex,
         playbackRow: host.playbackRow() ?? 0,
         editStep: ed.editStep,
@@ -400,6 +401,11 @@ export function formatKeyOwnedBy(
 }
 
 /** Listen on the window for as long as a format canvas is mounted. Returns the detach function. */
+/** Edit mode and playback as the entry plan sees them: an always-writing host (an instrument table) is edit-on and stopped. */
+export function entryModes(host: Pick<FormatKeyHost, 'alwaysWrites' | 'isPlaying'>, recordMode: boolean): { recordMode: boolean; isPlaying: boolean } {
+  return host.alwaysWrites ? { recordMode: true, isPlaying: false } : { recordMode, isPlaying: host.isPlaying() };
+}
+
 export function attachFormatKeyboard(getHost: () => FormatKeyHost | null): () => void {
   const down = (e: KeyboardEvent) => {
     const host = getHost();

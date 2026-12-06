@@ -6,6 +6,7 @@
  */
 import React, { useCallback, useMemo, useRef } from 'react';
 import { PatternEditorCanvas } from '@components/tracker/PatternEditorCanvas';
+import { formatGridWidth } from '@components/tracker/formatChannelLayout';
 import { Button } from '@components/ui/Button';
 import { SectionLabel } from './SectionLabel';
 import type { ColumnDef, FormatCell, FormatChannel, OnCellChange } from '@/components/shared/format-editor-types';
@@ -38,8 +39,11 @@ export const InstrumentTableEditor: React.FC<InstrumentTableEditorProps> = ({
     onCursorRow?.(c.rowIndex);
   }, [onCursorRow]);
 
+  // A compact column as wide as its columns (+2 for the border); a parent's full width stretched the columns apart.
+  const width = formatGridWidth(columns) + 2;
+
   return (
-    <div className={`flex flex-col gap-2 ${height === 'fill' ? 'flex-1 min-h-0' : ''}`}>
+    <div className={`flex flex-col gap-2 ${height === 'fill' ? 'flex-1 min-h-0' : ''}`} style={{ width }}>
       <div className="flex items-center justify-between">
         <SectionLabel color="var(--color-accent)" label={label} />
         {(onInsertRow || onDeleteRow) && (
@@ -61,6 +65,7 @@ export const InstrumentTableEditor: React.FC<InstrumentTableEditorProps> = ({
           onFormatCellChange={onCellChange}
           onFormatCursorChange={onCursor}
           hideVUMeters={true}
+          formatSeparateEditor={true}
         />
       </div>
     </div>

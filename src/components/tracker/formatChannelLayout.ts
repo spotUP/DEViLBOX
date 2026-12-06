@@ -12,6 +12,21 @@
 import { fitAndStretchChannelWidths } from './channelLayout';
 import type { ColumnDef, FormatChannel } from '@/components/shared/format-editor-types';
 
+/** Desktop canvas metrics: character cell, row-number gutter, gap between columns, padding per channel. */
+export const FORMAT_CHAR_WIDTH = 10;
+export const FORMAT_GUTTER_WIDTH = 40;
+export const FORMAT_COLUMN_GAP = 4;
+export const FORMAT_CHANNEL_PAD = 40;
+
+/**
+ * Width a one-channel format grid needs (row-number gutter plus the channel), so a step table can size its canvas to
+ * its columns instead of a parent's full width, where the stretch would spread the columns across it.
+ */
+export function formatGridWidth(columns: readonly ColumnDef[]): number {
+  const content = columns.reduce((sum, col) => sum + col.charWidth * FORMAT_CHAR_WIDTH + FORMAT_COLUMN_GAP, 0) - FORMAT_COLUMN_GAP;
+  return FORMAT_GUTTER_WIDTH + content + FORMAT_CHANNEL_PAD;
+}
+
 export interface FormatChannelLayout {
   numChannels: number;
   channelOffsets: number[];
