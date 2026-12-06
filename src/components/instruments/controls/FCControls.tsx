@@ -65,8 +65,9 @@ export const FCControls: React.FC<FCControlsProps> = ({ config, onChange, uadeCh
     return chipEditorRef.current;
   }, []);
 
-  const upd = useCallback(<K extends keyof FCConfig>(key: K, value: FCConfig[K]) => {
-    onChange({ [key]: value } as Partial<FCConfig>);
+  // `also`: keys changed by the same gesture. One onChange call, because the parents merge into the render-time config.
+  const upd = useCallback(<K extends keyof FCConfig>(key: K, value: FCConfig[K], also?: Partial<FCConfig>) => {
+    onChange({ [key]: value, ...also } as Partial<FCConfig>);
     // Push numeric params to the WASM engine for live playback
     if (typeof value === 'number' && FCEngine.hasInstance()) {
       FCEngine.getInstance().setInstrumentParam(0, key as string, value);
@@ -91,8 +92,8 @@ export const FCControls: React.FC<FCControlsProps> = ({ config, onChange, uadeCh
    * instrument's actual freq macro.
    */
   const updWithChipRam = useCallback(
-    (key: keyof FCConfig, value: FCConfig[keyof FCConfig], byteOffset: number) => {
-      upd(key as Parameters<typeof upd>[0], value as Parameters<typeof upd>[1]);
+    (key: keyof FCConfig, value: FCConfig[keyof FCConfig], byteOffset: number, also?: Partial<FCConfig>) => {
+      upd(key as Parameters<typeof upd>[0], value as Parameters<typeof upd>[1], also);
       // The song plays on the FutureComposer WASM replayer: write its vol sequence.
       if (typeof value === 'number') writeFCReplayerParam(uadeChipRam, configRef.current, key, value);
       if (uadeChipRam && typeof value === 'number' && UADEEngine.hasInstance()) {
@@ -261,7 +262,7 @@ export const FCControls: React.FC<FCControlsProps> = ({ config, onChange, uadeCh
             <SectionLabel color={accent} label="Volume Envelope" />
             <div className="flex items-center gap-2">
               <Knob paramKey="fc.synthSpeed" value={volSpeed} min={0} max={15} step={1}
-                onChange={(v) => { updWithChipRam('synthSpeed', Math.round(v), 0); onChange({ volMacroSpeed: Math.round(v) }); }}
+                onChange={(v) => updWithChipRam('synthSpeed', Math.round(v), 0, { volMacroSpeed: Math.round(v) })}
                 label="Speed" tone="highlight" size="sm" formatValue={fmt} />
               {volCurve.length > 0 && (
                 <WaveformThumbnail data={volCurve} maxValue={64} width={140} height={40} color={accent} style="bar" />
