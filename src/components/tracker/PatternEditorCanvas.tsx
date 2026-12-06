@@ -3734,6 +3734,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                   ? (currentPatternIndex < patterns.length - 1 ? patterns[currentPatternIndex + 1]?.length : (patterns.length >= 1 ? patterns[0]?.length : 0)) || 0
                   : 0;
                 automationPrevLenRef.current = prevLen;
+                const prevPattern = showGhostPatterns ? (currentPatternIndex > 0 ? patterns[currentPatternIndex - 1] : patterns[patterns.length - 1]) : undefined;
+                const nextPattern = showGhostPatterns ? (currentPatternIndex < patterns.length - 1 ? patterns[currentPatternIndex + 1] : patterns[0]) : undefined;
                 return (
               <div
                 ref={automationOverlayRef}
@@ -3763,6 +3765,28 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                     laneLeft={lnwCanvasPx}
                     laneWidth={globalLanePx}
                   topOffset={prevLen * rowHeight}
+                />
+              )}
+              {globalLaneVisible && pattern && prevPattern && prevLen > 0 && (
+                <GlobalLaneCurves
+                  patternId={prevPattern.id}
+                  patternLength={prevLen}
+                  rowHeight={rowHeight}
+                  laneLeft={lnwCanvasPx}
+                  laneWidth={globalLanePx}
+                  topOffset={0}
+                  ghost
+                />
+              )}
+              {globalLaneVisible && pattern && nextPattern && nextLen > 0 && (
+                <GlobalLaneCurves
+                  patternId={nextPattern.id}
+                  patternLength={nextLen}
+                  rowHeight={rowHeight}
+                  laneLeft={lnwCanvasPx}
+                  laneWidth={globalLanePx}
+                  topOffset={(prevLen + pattern.length) * rowHeight}
+                  ghost
                 />
               )}
               <AutomationLanes

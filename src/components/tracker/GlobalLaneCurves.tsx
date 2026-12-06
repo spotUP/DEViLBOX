@@ -36,6 +36,8 @@ interface Props {
    * at 0 put every global curve that many rows too early.
    */
   topOffset?: number;
+  /** Previous / next pattern shown faded above / below the current one, read only. */
+  ghost?: boolean;
 }
 
 const COLOR_DUB    = 'var(--color-accent-highlight)';
@@ -54,6 +56,7 @@ export const GlobalLaneCurves: React.FC<Props> = ({
   laneLeft,
   laneWidth,
   topOffset = 0,
+  ghost = false,
 }) => {
   const allCurves = useAutomationStore(s => s.curves);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -130,12 +133,12 @@ export const GlobalLaneCurves: React.FC<Props> = ({
             rowHeight={rowHeight}
             width={perCurve + 1}
             color={colorFor(curve.parameter)}
-            opacity={1}
+            opacity={ghost ? 0.5 : 1}
           />
         </div>
       ))}
       {/* One hit area per curve slice - the editing surface. */}
-      {globalCurves.map((curve, idx) => {
+      {!ghost && globalCurves.map((curve, idx) => {
         const sliceLeft = 1 + idx * perCurve;
         const sliceWidth = perCurve - 1;
         return (
@@ -152,7 +155,7 @@ export const GlobalLaneCurves: React.FC<Props> = ({
           />
         );
       })}
-      {menuElement}
+      {!ghost && menuElement}
     </div>
   );
 };
