@@ -20,6 +20,7 @@ import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import type { FCConfig, UADEChipRamInfo } from '@/types/instrument';
 import { createSamplerInstrument } from './AmigaUtils';
 import { createFCEncoder } from '@/engine/uade/encoders/FCEncoder';
+import { decodeFCFreqMacro } from '@/engine/uade/chipRamEncoders';
 
 // ── Utility functions ─────────────────────────────────────────────────────
 
@@ -795,38 +796,12 @@ export function parseFCFile(buffer: ArrayBuffer, filename: string, moduleBase = 
     const vibDepth     = vm[3] || 0;
     const vibDelay     = vm[4] || 0;
 
-    // Extract waveform sequence from freq macro
-    const synthTable: FCConfig['synthTable'] = [];
-    let initialWaveNum = 0;
-
+    // Editor tables read from the freq macro bytes (decodeFCFreqMacro): the same reading the edit path uses.
     const fm = freqMacroIdx < freqMacros.length ? freqMacros[freqMacroIdx] : null;
-    if (fm) {
-      let i = 0;
-      while (i < 64 && synthTable.length < 16) {
-        const b = fm[i];
-        if (b === 0xE1) break;
-        if (b === 0xE0) { i += 2; continue; }  // loop — skip
-        if (b === 0xE2 || b === 0xE4) {
-          if (i + 1 < 64) {
-            const waveRef = fm[i + 1];
-            // FC13: waveRef 10-56 → FC wave index 0-46
-            // FC14: waveRef 10-89 → custom wavetable index 0-79 (capped at 46 for now)
-            const maxRef = isFC14 ? 90 : 57;
-            if (waveRef >= 10 && waveRef < maxRef) {
-              const fcWaveIdx = waveRef - 10;
-              if (synthTable.length === 0) initialWaveNum = fcWaveIdx;
-              synthTable.push({ waveNum: fcWaveIdx, transposition: 0, effect: b === 0xE2 ? 1 : 0 });
-            }
-            i += 2;
-            continue;
-          }
-        }
-        if (b === 0xE3 || b === 0xEA || b === 0xE8) { i += 3; continue; }
-        if (b === 0xE9) { i += 4; continue; }
-        if (b === 0xE7) { i += 2; continue; }
-        i++;
-      }
-    }
+    const { synthTable, arpTable } = fm ? decodeFCFreqMacro(fm) : { synthTable: [], arpTable: [] };
+    // FC13: waveRef 10-56 -> wave 0-46; FC14: 10-89 -> custom wavetable 0-79. Sample refs (<10) have no wavePCM.
+    const maxWave = isFC14 ? 80 : 47;
+    const initialWaveNum = synthTable.find((st) => st.waveNum >= 0 && st.waveNum < maxWave)?.waveNum ?? 0;
 
     // Approximate ADSR from vol macro data (bytes 5+)
     let atkVolume = 32, atkLength = 4;
@@ -899,7 +874,7 @@ export function parseFCFile(buffer: ArrayBuffer, filename: string, moduleBase = 
       synthSpeed: Math.max(1, Math.min(15, volSpeed)),
       atkLength, atkVolume, decLength, decVolume, sustVolume, relLength,
       vibDelay, vibSpeed, vibDepth,
-      arpTable: new Array(16).fill(0),
+      arpTable,
     };
   }
 

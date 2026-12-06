@@ -5,7 +5,7 @@
  */
 
 import type { FCConfig, UADEChipRamInfo } from '@/types/instrument';
-import { encodeFCFreqMacro, encodeFCVolEnvelope } from '@/engine/uade/chipRamEncoders';
+import { fcEntryFreqMacro, encodeFCVolEnvelope } from '@/engine/uade/chipRamEncoders';
 // Late-bound: a static store import puts this module and wholeSongAutomation in the store import cycle.
 import { getInstrumentStoreRef } from '@stores/storeAccess';
 import type { useInstrumentStore as InstrumentStoreType } from '@stores/useInstrumentStore';
@@ -74,7 +74,7 @@ export function fcFieldUpdate<K extends keyof FCConfig>(key: K, value: FCConfig[
  */
 export function writeFCReplayerFreqMacro(chipRam: UADEChipRamInfo | undefined, cfg: FCConfig): boolean {
   if (fcVolSeqIndex(chipRam) < 0 || !FutureComposerEngine.hasInstance()) return false;
-  FutureComposerEngine.getInstance().setFrqBytes(cfg.freqMacroIndex ?? 0, 0, Array.from(encodeFCFreqMacro(cfg.synthTable, cfg.arpTable)));
+  FutureComposerEngine.getInstance().setFrqBytes(cfg.freqMacroIndex ?? 0, 0, fcEntryFreqMacro(cfg));
   return true;
 }
 

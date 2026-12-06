@@ -33,7 +33,7 @@ import {
 } from '@/components/fc/fcAdapter';
 import { UADEChipEditor } from '@/engine/uade/UADEChipEditor';
 import { UADEEngine } from '@/engine/uade/UADEEngine';
-import { encodeFCVolEnvelope, encodeFCFreqMacro } from '@/engine/uade/chipRamEncoders';
+import { encodeFCVolEnvelope, fcEntryFreqMacro } from '@/engine/uade/chipRamEncoders';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { FCEngine } from '@/engine/fc/FCEngine';
 import { FutureComposerEngine } from '@/engine/futurecomposer/FutureComposerEngine';
@@ -160,8 +160,7 @@ export const FCControls: React.FC<FCControlsProps> = ({ config, onChange, uadeCh
           const freqMacroIdxBytes = await editor.readBytes(uadeChipRam.instrBase + 1, 1);
           const freqMacroIdx = freqMacroIdxBytes[0];
           const freqMacroAddr = uadeChipRam.sections.freqMacros + freqMacroIdx * 64;
-          const encoded = encodeFCFreqMacro(newCfg.synthTable, newCfg.arpTable);
-          void editor.writeBlock(freqMacroAddr, Array.from(encoded));
+          void editor.writeBlock(freqMacroAddr, fcEntryFreqMacro(newCfg));
         } catch {
           // WASM not ready or module not loaded — ignore
         }
@@ -266,8 +265,8 @@ export const FCControls: React.FC<FCControlsProps> = ({ config, onChange, uadeCh
   const synthMacroCellChange = useMemo(
     () => {
       const baseCellChange = makeSynthMacroCellChange(config, (updates) => {
-        // An edited synth table is encoded afresh; the imported frequency macros no longer describe it.
-        onChange(updates.synthTable ? { ...updates, freqMacros: undefined } : updates);
+        // Imported macros: the update carries the patched bytes (freqMacros); otherwise the tables.
+        onChange(updates);
         if (updates.synthTable) {
           writeFreqMacroToChipRam({ ...configRef.current, ...updates });
         }
@@ -312,7 +311,7 @@ export const FCControls: React.FC<FCControlsProps> = ({ config, onChange, uadeCh
   const arpeggioCellChange = useMemo(
     () => {
       const baseCellChange = makeArpeggioCellChange(config, (updates) => {
-        onChange(updates.arpTable ? { ...updates, freqMacros: undefined } : updates);
+        onChange(updates);
         if (updates.arpTable) {
           writeFreqMacroToChipRam({ ...configRef.current, ...updates });
         }

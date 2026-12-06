@@ -5,6 +5,26 @@
 
 import type { ColumnDef, FormatCell, FormatChannel, OnCellChange } from '@/components/shared/format-editor-types';
 import type { FCConfig } from '@/types/instrument';
+import { decodeFCFreqMacro, patchFCFreqMacro } from '@/engine/uade/chipRamEncoders';
+
+/** The imported entry freq macro bytes, when the instrument has them (the single source the replayer plays). */
+function importedFreqMacro(config: FCConfig): number[] | undefined {
+  return config.freqMacros?.[config.freqMacroIndex ?? 0];
+}
+
+/** Synth and arpeggio tables as the editor shows them: read from the imported freq macro, else the config tables. */
+export function fcEditTables(config: FCConfig): Pick<FCConfig, 'synthTable' | 'arpTable'> {
+  const bytes = importedFreqMacro(config);
+  return bytes ? decodeFCFreqMacro(bytes) : { synthTable: config.synthTable, arpTable: config.arpTable };
+}
+
+/** Config change for an edited cell of an imported macro: patched bytes plus the tables re-read from them. */
+function patchedMacroUpdate(config: FCConfig, patched: number[]): Partial<FCConfig> {
+  return {
+    freqMacros: { ...config.freqMacros, [config.freqMacroIndex ?? 0]: patched },
+    ...decodeFCFreqMacro(patched),
+  };
+}
 
 function hex1(val: number): string {
   return (val & 0xF).toString(16).toUpperCase();
@@ -68,7 +88,8 @@ export const FC_SYNTH_MACRO_COLUMNS: ColumnDef[] = [
  * Convert FCConfig synth macro table to a single FormatChannel for PatternEditorCanvas.
  */
 export function fcSynthMacroToFormatChannel(config: FCConfig): FormatChannel[] {
-  const rows: FormatCell[] = config.synthTable.map((step) => ({
+  const { synthTable } = fcEditTables(config);
+  const rows: FormatCell[] = synthTable.map((step) => ({
     waveNum: step.waveNum,
     transposition: step.transposition < 0 ? (step.transposition + 256) & 0xFF : step.transposition & 0xFF,
     effect: step.effect,
@@ -76,7 +97,7 @@ export function fcSynthMacroToFormatChannel(config: FCConfig): FormatChannel[] {
 
   return [{
     label: 'Synth Macro',
-    patternLength: config.synthTable.length,
+    patternLength: synthTable.length,
     rows,
     isPatternChannel: false,
   }];
@@ -90,7 +111,7 @@ export function makeSynthMacroCellChange(
   onChange: (updates: Partial<FCConfig>) => void,
 ): OnCellChange {
   return (_channelIdx: number, rowIdx: number, columnKey: string, value: number) => {
-    const table = [...config.synthTable];
+    const table = [...fcEditTables(config).synthTable];
     const step = { ...table[rowIdx] };
 
     switch (columnKey) {
@@ -109,7 +130,10 @@ export function makeSynthMacroCellChange(
     }
 
     table[rowIdx] = step;
-    onChange({ synthTable: table });
+    const bytes = importedFreqMacro(config);
+    if (!bytes) { onChange({ synthTable: table }); return; }
+    const patched = patchFCFreqMacro(bytes, { table: 'synth', row: rowIdx, step });
+    if (patched) onChange(patchedMacroUpdate(config, patched));
   };
 }
 
@@ -139,13 +163,14 @@ export const FC_ARPEGGIO_COLUMNS: ColumnDef[] = [
  * Convert FCConfig arpeggio table to a single FormatChannel for PatternEditorCanvas.
  */
 export function fcArpeggioToFormatChannel(config: FCConfig): FormatChannel[] {
-  const rows: FormatCell[] = config.arpTable.map((v) => ({
+  const { arpTable } = fcEditTables(config);
+  const rows: FormatCell[] = arpTable.map((v) => ({
     semitone: v < 0 ? (v + 256) & 0xFF : v & 0xFF,
   }));
 
   return [{
     label: 'Arpeggio',
-    patternLength: config.arpTable.length,
+    patternLength: arpTable.length,
     rows,
     isPatternChannel: false,
   }];
@@ -159,10 +184,17 @@ export function makeArpeggioCellChange(
   onChange: (updates: Partial<FCConfig>) => void,
 ): OnCellChange {
   return (_channelIdx: number, rowIdx: number, _columnKey: string, value: number) => {
-    const arr = [...config.arpTable];
     // Convert unsigned hex back to signed (-64..63)
     const signed = value > 127 ? value - 256 : value;
-    arr[rowIdx] = Math.max(-64, Math.min(63, signed));
+    const semitone = Math.max(-64, Math.min(63, signed));
+    const bytes = importedFreqMacro(config);
+    if (bytes) {
+      const patched = patchFCFreqMacro(bytes, { table: 'arp', row: rowIdx, value: semitone });
+      if (patched) onChange(patchedMacroUpdate(config, patched));
+      return;
+    }
+    const arr = [...config.arpTable];
+    arr[rowIdx] = semitone;
     onChange({ arpTable: arr });
   };
 }

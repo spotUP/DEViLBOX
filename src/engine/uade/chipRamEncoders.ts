@@ -210,74 +210,109 @@ export function encodeSoundMonADSR(cfg: SoundMonConfig, maxLen: number): Uint8Ar
 //   0xE0 +off    Loop to offset within this macro
 //   0xE1         End
 //   0xE2 +wave   Set waveform + reset volume position (wave = index + 10)
-//   0xE3 +lo +hi Set transposition offset (signed 16-bit)
+//   0xE3 +spd +dep Set vibrato
+//   (any other byte) Transpose for this tick
 //   0xE4 +wave   Set waveform (no vol reset) (wave = index + 10)
 //   0xE7 +idx    Jump to different freq macro
 //   0xE8 +cnt    Sustain (hold for cnt ticks)
 //   0xEA +spd +dur  Pitch bend
 
 /**
- * Encode FCConfig synthTable into FC freq macro opcodes (64 bytes).
- * Each synthTable step maps to an E2 or E4 opcode + waveRef byte.
- * Arpeggio transpositions are encoded as E3 opcodes between waveform steps.
+ * Encode FCConfig synthTable + arpTable into a 64-byte FC freq macro.
+ * Used only for instruments with no imported macro bytes (FCConfig.freqMacros).
  *
- * @param synthTable — array of { waveNum, transposition, effect } steps
- * @param arpTable — 16 semitone offsets (signed), encoded as E3 opcodes
- * @returns 64-byte Uint8Array for the freq macro
+ * The replayer reads, every tick, any opcodes then ONE plain byte = the tick's
+ * transpose (0xE3 is vibrato, not transpose). So each synth step is
+ * E2/E4 waveRef + its transposition byte, then the arpeggio bytes loop.
  */
 export function encodeFCFreqMacro(
   synthTable: FCConfig['synthTable'],
   arpTable: number[],
 ): Uint8Array {
-  const buf = new Uint8Array(64);
+  const buf = new Uint8Array(64).fill(0xE1);
   let pos = 0;
-
-  // Encode synth table steps as waveform selection opcodes
-  for (let i = 0; i < synthTable.length && pos < 60; i++) {
-    const step = synthTable[i];
-
-    // Transposition via E3 opcode (signed 16-bit)
-    if (step.transposition !== 0 && pos + 3 < 62) {
-      buf[pos++] = 0xE3;
-      const t = step.transposition & 0xFFFF;
-      buf[pos++] = t & 0xFF;        // low byte
-      buf[pos++] = (t >> 8) & 0xFF;  // high byte
-    }
-
-    // Waveform selection: E2 (reset vol) or E4 (no reset)
-    if (pos + 2 < 62) {
-      buf[pos++] = step.effect === 1 ? 0xE2 : 0xE4;
-      buf[pos++] = Math.min(56, Math.max(0, step.waveNum)) + 10; // waveRef = index + 10
-    }
+  for (const step of synthTable) {
+    if (pos + 3 > 60) break;
+    buf[pos++] = step.effect === 1 ? 0xE2 : 0xE4;
+    buf[pos++] = Math.min(79, Math.max(0, step.waveNum)) + 10; // waveRef = index + 10
+    buf[pos++] = step.transposition & 0xFF;
   }
-
-  // Encode arpeggio table as transposition sequence
-  // Only if there are non-zero arp entries and space remains
-  const hasArp = arpTable.some(v => v !== 0);
-  if (hasArp && pos < 58) {
-    const loopStart = pos; // remember position for loop-back
-    for (let i = 0; i < arpTable.length && pos + 3 < 60; i++) {
-      if (arpTable[i] !== 0) {
-        buf[pos++] = 0xE3;
-        const t = arpTable[i] & 0xFFFF;
-        buf[pos++] = t & 0xFF;
-        buf[pos++] = (t >> 8) & 0xFF;
-      }
+  if (arpTable.some((v) => v !== 0)) {
+    const loopStart = pos;
+    for (const v of arpTable) {
+      if (pos >= 61) break;
+      buf[pos++] = v & 0xFF;
     }
-    // Loop back to arp start
-    if (pos + 2 < 62) {
-      buf[pos++] = 0xE0;
-      buf[pos++] = loopStart & 0x3F;
-    }
+    buf[pos++] = 0xE0;
+    buf[pos++] = loopStart & 0x3F;
   }
-
-  // End marker
-  if (pos < 64) buf[pos++] = 0xE1;
-
-  // Fill remaining with 0xE1
-  while (pos < 64) buf[pos++] = 0xE1;
-
   return buf;
+}
+
+/** Byte length of each freq-macro opcode the replayer knows (futurecomposer.c). Any other byte is a transpose. */
+const FC_FREQ_OP_LEN: Record<number, number> = { 0xE2: 2, 0xE3: 3, 0xE4: 2, 0xE8: 2, 0xE9: 3, 0xEA: 3 };
+
+/** Positions of the wave steps (E2/E4 opcodes) and transpose bytes in a freq macro, in play order up to the first E0/E1/E7. */
+function fcFreqMacroLayout(bytes: ArrayLike<number>): { waves: number[]; transposes: number[] } {
+  const waves: number[] = [];
+  const transposes: number[] = [];
+  let i = 0;
+  while (i < bytes.length && i < 64) {
+    const b = bytes[i];
+    if (b === 0xE0 || b === 0xE1 || b === 0xE7) break;
+    const len = FC_FREQ_OP_LEN[b];
+    if (len === undefined) { transposes.push(i); i++; continue; }
+    if ((b === 0xE2 || b === 0xE4) && i + 1 < 64) waves.push(i);
+    i += len;
+  }
+  return { waves, transposes };
+}
+
+const s8 = (v: number): number => (v << 24) >> 24;
+
+/**
+ * The editor's synth and arpeggio tables, read from the freq macro bytes:
+ * synth row = a wave step (transposition = the transpose byte played with it),
+ * arp row = each transpose byte in play order.
+ */
+export function decodeFCFreqMacro(bytes: ArrayLike<number>): Pick<FCConfig, 'synthTable' | 'arpTable'> {
+  const { waves, transposes } = fcFreqMacroLayout(bytes);
+  const synthTable = waves.map((w) => ({
+    waveNum: bytes[w + 1] - 10,
+    transposition: transposes.includes(w + 2) ? s8(bytes[w + 2]) : 0,
+    effect: bytes[w] === 0xE2 ? 1 : 0,
+  }));
+  return { synthTable, arpTable: transposes.map((p) => s8(bytes[p])) };
+}
+
+/**
+ * Write one editor cell into a copy of the freq macro bytes. Returns null when
+ * the row has no byte in the macro (the edit has nowhere to go).
+ */
+export function patchFCFreqMacro(
+  bytes: ArrayLike<number>,
+  edit: { table: 'arp'; row: number; value: number } | { table: 'synth'; row: number; step: FCConfig['synthTable'][number] },
+): number[] | null {
+  const out = Array.from(bytes);
+  const { waves, transposes } = fcFreqMacroLayout(out);
+  if (edit.table === 'arp') {
+    const p = transposes[edit.row];
+    if (p === undefined) return null;
+    out[p] = edit.value & 0xFF;
+    return out;
+  }
+  const w = waves[edit.row];
+  if (w === undefined) return null;
+  out[w] = edit.step.effect === 1 ? 0xE2 : 0xE4;
+  out[w + 1] = (edit.step.waveNum + 10) & 0xFF;
+  if (transposes.includes(w + 2)) out[w + 2] = edit.step.transposition & 0xFF;
+  return out;
+}
+
+/** The entry freq macro the instrument plays: the imported bytes, else encoded from its tables. */
+export function fcEntryFreqMacro(cfg: FCConfig): number[] {
+  const imported = cfg.freqMacros?.[cfg.freqMacroIndex ?? 0];
+  return imported ? [...imported] : Array.from(encodeFCFreqMacro(cfg.synthTable ?? [], cfg.arpTable ?? []));
 }
 
 
