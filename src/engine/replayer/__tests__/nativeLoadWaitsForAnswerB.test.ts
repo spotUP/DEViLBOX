@@ -40,9 +40,12 @@ type Row = {
   success: Record<string, unknown>;
   /** The message type the engine posts to start a load (default loadModule). */
   loadType?: string;
+  /** Extra loadTune arguments after the song buffer (KDM needs its waves.kwv bank). */
+  extra?: unknown[];
 };
 const buf = () => new Uint8Array(64).fill(0x7f).buffer;
-const load = (e: Loadable) => (e as unknown as { loadTune(...a: unknown[]): Promise<void> }).loadTune(buf());
+const load = (e: Loadable, extra: unknown[] = []) =>
+  (e as unknown as { loadTune(...a: unknown[]): Promise<void> }).loadTune(buf(), ...extra);
 const ok = { type: 'moduleLoaded' };
 const paula = { type: 'moduleLoaded', subsongCount: 1, channels: 4 };
 
@@ -56,7 +59,7 @@ const ROWS: Record<string, Row> = {
   InStereo2: { dir: 'instereo2', stem: 'InStereo2', engine: InStereo2Engine, success: paula },
   Ixalance: { dir: 'ixalance', stem: 'Ixalance', engine: IxalanceEngine, success: ok },
   Jxs: { dir: 'jxs', stem: 'Jxs', engine: JxsEngine, success: { type: 'moduleLoaded', channels: 4, durationMs: 1000, tracks: 1 } },
-  Kdm: { dir: 'kdm', stem: 'Kdm', engine: KdmEngine, success: { type: 'moduleLoaded', channels: 1, totalTicks: 100 } },
+  Kdm: { dir: 'kdm', stem: 'Kdm', engine: KdmEngine, success: { type: 'moduleLoaded', channels: 1, totalTicks: 100 }, extra: [buf()] },
   Ma: { dir: 'ma', stem: 'Ma', engine: MaEngine, success: ok },
   // MaxTrax answers moduleLoaded with the maxtrax_load result: 0 is success, anything else a refusal.
   MaxTrax: { dir: 'maxtrax', stem: 'Maxtrax', engine: MaxTraxEngine, success: { type: 'moduleLoaded', result: 0 }, loadType: 'load' },
@@ -93,13 +96,13 @@ describe.each(Object.entries(ROWS))('%s load settles on the worklet answer', (_n
 
   it('rejects with the worklet message when the worklet answers type error', async () => {
     await boot({ type: 'error', message: 'refused by the player' });
-    await expect(load(engine!)).rejects.toThrow('refused by the player');
+    await expect(load(engine!, row.extra)).rejects.toThrow('refused by the player');
   });
 
   it('stays pending until the worklet answers, then resolves on the success message', async () => {
     await boot(row.success);
     let settled = false;
-    const p = load(engine!).then(() => { settled = true; });
+    const p = load(engine!, row.extra).then(() => { settled = true; });
     await new Promise((r) => setTimeout(r, 0));
     expect(settled).toBe(false);
     await p;
