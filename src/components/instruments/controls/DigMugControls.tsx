@@ -111,7 +111,7 @@ export const DigMugControls: React.FC<DigMugControlsProps> = ({
     return chipEditorRef.current;
   }, []);
 
-  const { isCyan, accent, knob, dim, panelBg, panelStyle } = useInstrumentColors('#aaff44', { knob: '#bbff66', dim: '#1a3300' });
+  const { accent, knob, dim, panelBg, panelStyle } = useInstrumentColors('#aaff44', { knob: '#bbff66', dim: '#1a3300' });
 
   const upd = useCallback(<K extends keyof DigMugConfig>(key: K, value: DigMugConfig[K]) => {
     onChange({ [key]: value } as Partial<DigMugConfig>);
@@ -571,7 +571,7 @@ export const DigMugControls: React.FC<DigMugControlsProps> = ({
             style={{
               color: activeTab === id ? accent : '#666',
               borderBottom: activeTab === id ? `2px solid ${accent}` : '2px solid transparent',
-              background: activeTab === id ? (isCyan ? '#041510' : '#0a1400') : 'transparent',
+              background: activeTab === id ? ('#0a1400') : 'transparent',
             }}>
             {label}
           </button>

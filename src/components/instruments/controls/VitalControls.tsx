@@ -125,7 +125,7 @@ export const VitalControls: React.FC<VitalControlsProps> = ({
   const [synthReady, setSynthReady] = useState(false);
   const synthRef = useRef<VSTBridgeSynth | null>(null);
 
-  const { isCyan: isCyanTheme, accent: accentColor, knob: knobColor, panelBg, panelStyle } = useInstrumentColors('#b84eff');
+  const { accent: accentColor, knob: knobColor, panelBg, panelStyle } = useInstrumentColors('#b84eff');
 
   // Connect to the VSTBridge synth
   useEffect(() => {
@@ -245,7 +245,7 @@ export const VitalControls: React.FC<VitalControlsProps> = ({
   }
 
 
-  const tabBarBg = isCyanTheme ? 'bg-[#061818]' : 'bg-[#111]';
+  const tabBarBg = 'bg-[#111]';
 
   return (
     <div className="flex flex-col gap-0 overflow-y-auto">

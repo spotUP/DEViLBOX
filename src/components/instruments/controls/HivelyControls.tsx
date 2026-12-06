@@ -46,7 +46,7 @@ export const HivelyControls: React.FC<HivelyControlsProps> = ({
   const configRef = useRef(config);
   useEffect(() => { configRef.current = config; }, [config]);
 
-  const { isCyan: isCyanTheme, accent: accentColor, knob: knobColor, dim: dimColor, panelBg, panelStyle } = useInstrumentColors('#44ff88', { knob: '#66ddaa', dim: '#1a3328' });
+  const { accent: accentColor, knob: knobColor, dim: dimColor, panelBg, panelStyle } = useInstrumentColors('#44ff88', { knob: '#66ddaa', dim: '#1a3328' });
   // Update helpers using refs to avoid stale state
   const updateParam = useCallback(<K extends keyof HivelyConfig>(key: K, value: HivelyConfig[K]) => {
     onChange({ [key]: value } as Partial<HivelyConfig>);
@@ -353,7 +353,7 @@ export const HivelyControls: React.FC<HivelyControlsProps> = ({
             style={{
               color: activeTab === id ? accentColor : '#666',
               borderBottom: activeTab === id ? `2px solid ${accentColor}` : '2px solid transparent',
-              background: activeTab === id ? (isCyanTheme ? '#041510' : '#0a1a12') : 'transparent',
+              background: activeTab === id ? ('#0a1a12') : 'transparent',
             }}>
             {label}
           </button>

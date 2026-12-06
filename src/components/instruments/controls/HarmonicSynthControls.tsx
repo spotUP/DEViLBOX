@@ -68,9 +68,9 @@ export const HarmonicSynthControls: React.FC<HarmonicSynthControlsProps> = ({
   const configRef = useRef(config);
   useEffect(() => { configRef.current = config; }, [config]);
 
-  const { isCyan: isCyanTheme, knob: knobColor, panelBg, panelStyle } = useInstrumentColors('#4ade80');
-  const barColor = isCyanTheme ? 'rgba(0, 255, 255, 0.7)' : 'rgba(74, 222, 128, 0.7)';
-  const barHighlight = isCyanTheme ? 'rgba(0, 255, 255, 1)' : 'rgba(74, 222, 128, 1)';
+  const { knob: knobColor, panelBg, panelStyle } = useInstrumentColors('#4ade80');
+  const barColor = 'rgba(74, 222, 128, 0.7)';
+  const barHighlight = 'rgba(74, 222, 128, 1)';
 
   const harmonics = config.harmonics || DEFAULT_HARMONIC_SYNTH.harmonics;
 
@@ -122,11 +122,11 @@ export const HarmonicSynthControls: React.FC<HarmonicSynthControlsProps> = ({
           height={120}
           barColor={barColor}
           highlightColor={barHighlight}
-          backgroundColor={isCyanTheme ? '#030d0d' : '#111111'}
-          gridColor={isCyanTheme ? 'rgba(0, 255, 255, 0.06)' : 'rgba(255, 255, 255, 0.06)'}
+          backgroundColor={'#111111'}
+          gridColor={'rgba(255, 255, 255, 0.06)'}
           gradient
           showLabels
-          labelColor={isCyanTheme ? 'rgba(0, 255, 255, 0.4)' : 'rgba(255, 255, 255, 0.3)'}
+          labelColor={'rgba(255, 255, 255, 0.3)'}
           hiDpi
           onDragStart={(nx, ny) => { setIsDragging(true); setHarmonicFromNormalized(nx, ny); }}
           onDrag={setHarmonicFromNormalized}

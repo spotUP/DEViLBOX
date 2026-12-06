@@ -52,7 +52,7 @@ export const FuturePlayerControls: React.FC<FuturePlayerControlsProps> = ({
   const configRef = useRef(config);
   useEffect(() => { configRef.current = config; }, [config]);
 
-  const { isCyan, knob, panelBg, panelStyle } = useInstrumentColors('#ffbb66');
+  const { knob, panelBg, panelStyle } = useInstrumentColors('#ffbb66');
 
   const upd = useCallback(<K extends keyof FuturePlayerConfig>(key: K, value: FuturePlayerConfig[K]) => {
     onChange({ [key]: value } as Partial<FuturePlayerConfig>);
@@ -119,7 +119,7 @@ export const FuturePlayerControls: React.FC<FuturePlayerControlsProps> = ({
       <div className="p-3 space-y-3 flex-1 min-w-0 overflow-y-auto">
       {/* Type badge */}
       <div className="flex items-center gap-2 text-xs">
-        <span className={`px-2 py-0.5 rounded ${isCyan ? 'bg-accent-highlight/20 text-accent-highlight' : 'bg-orange-900/30 text-orange-300'}`}>
+        <span className={`px-2 py-0.5 rounded ${'bg-orange-900/30 text-orange-300'}`}>
           {config.isWavetable ? 'Wavetable' : 'PCM Sample'}
         </span>
         {config.sampleSize > 0 && (
@@ -146,7 +146,7 @@ export const FuturePlayerControls: React.FC<FuturePlayerControlsProps> = ({
             onClick={() => setActiveTab(t.id)}
             className={`px-3 py-1 text-xs rounded-t transition-colors ${
               activeTab === t.id
-                ? (isCyan ? 'bg-accent-highlight/20 text-accent-highlight' : 'bg-orange-900/40 text-orange-300')
+                ? ('bg-orange-900/40 text-orange-300')
                 : 'text-text-muted hover:text-text-primary'
             }`}
           >
@@ -200,7 +200,7 @@ export const FuturePlayerControls: React.FC<FuturePlayerControlsProps> = ({
                   className={`px-2 py-1 text-xs rounded ${
                     config.sustainRate & 0x80
                       ? 'bg-red-900/40 text-red-300'
-                      : (isCyan ? 'bg-accent-highlight/20 text-accent-highlight' : 'bg-green-900/40 text-green-300')
+                      : ('bg-green-900/40 text-green-300')
                   }`}
                 >
                   {config.sustainRate & 0x80 ? 'Down' : 'Up'}
@@ -238,7 +238,7 @@ export const FuturePlayerControls: React.FC<FuturePlayerControlsProps> = ({
               <div className="text-xs font-semibold text-text-secondary">Pitch Mod 1</div>
               <span className={`text-[9px] px-1.5 py-0.5 rounded ${
                 config.hasPitchMod1
-                  ? (isCyan ? 'bg-accent-highlight/20 text-accent-highlight' : 'bg-green-900/40 text-green-300')
+                  ? ('bg-green-900/40 text-green-300')
                   : 'bg-dark-bgTertiary text-text-muted'
               }`}>
                 {config.hasPitchMod1 ? 'Active' : 'None'}
@@ -270,7 +270,7 @@ export const FuturePlayerControls: React.FC<FuturePlayerControlsProps> = ({
                     className={`px-2 py-1 text-xs rounded ${
                       config.pitchMod1Negate
                         ? 'bg-accent-error/40 text-accent-error'
-                        : (isCyan ? 'bg-accent-highlight/20 text-accent-highlight' : 'bg-accent-success/40 text-accent-success')
+                        : ('bg-accent-success/40 text-accent-success')
                     }`}
                   >
                     {config.pitchMod1Negate ? 'Yes' : 'No'}
@@ -286,7 +286,7 @@ export const FuturePlayerControls: React.FC<FuturePlayerControlsProps> = ({
               <div className="text-xs font-semibold text-text-secondary">Pitch Mod 2</div>
               <span className={`text-[9px] px-1.5 py-0.5 rounded ${
                 config.hasPitchMod2
-                  ? (isCyan ? 'bg-accent-highlight/20 text-accent-highlight' : 'bg-green-900/40 text-green-300')
+                  ? ('bg-green-900/40 text-green-300')
                   : 'bg-dark-bgTertiary text-text-muted'
               }`}>
                 {config.hasPitchMod2 ? 'Active' : 'None'}
@@ -318,7 +318,7 @@ export const FuturePlayerControls: React.FC<FuturePlayerControlsProps> = ({
                     className={`px-2 py-1 text-xs rounded ${
                       config.pitchMod2Negate
                         ? 'bg-accent-error/40 text-accent-error'
-                        : (isCyan ? 'bg-accent-highlight/20 text-accent-highlight' : 'bg-accent-success/40 text-accent-success')
+                        : ('bg-accent-success/40 text-accent-success')
                     }`}
                   >
                     {config.pitchMod2Negate ? 'Yes' : 'No'}
@@ -339,7 +339,7 @@ export const FuturePlayerControls: React.FC<FuturePlayerControlsProps> = ({
               <div className="text-xs font-semibold text-text-secondary">Sample Mod 1</div>
               <span className={`text-[9px] px-1.5 py-0.5 rounded ${
                 config.hasSampleMod1
-                  ? (isCyan ? 'bg-accent-highlight/20 text-accent-highlight' : 'bg-green-900/40 text-green-300')
+                  ? ('bg-green-900/40 text-green-300')
                   : 'bg-dark-bgTertiary text-text-muted'
               }`}>
                 {config.hasSampleMod1 ? 'Active' : 'None'}
@@ -374,7 +374,7 @@ export const FuturePlayerControls: React.FC<FuturePlayerControlsProps> = ({
               <div className="text-xs font-semibold text-text-secondary">Sample Mod 2</div>
               <span className={`text-[9px] px-1.5 py-0.5 rounded ${
                 config.hasSampleMod2
-                  ? (isCyan ? 'bg-accent-highlight/20 text-accent-highlight' : 'bg-green-900/40 text-green-300')
+                  ? ('bg-green-900/40 text-green-300')
                   : 'bg-dark-bgTertiary text-text-muted'
               }`}>
                 {config.hasSampleMod2 ? 'Active' : 'None'}

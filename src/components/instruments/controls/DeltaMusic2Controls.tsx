@@ -81,7 +81,7 @@ export const DeltaMusic2Controls: React.FC<DeltaMusic2ControlsProps> = ({
     return chipEditorRef.current;
   }, []);
 
-  const { isCyan, accent, knob, dim, panelBg, panelStyle } = useInstrumentColors('#ff9944', { knob: '#ffbb66', dim: '#331800' });
+  const { accent, knob, dim, panelBg, panelStyle } = useInstrumentColors('#ff9944', { knob: '#ffbb66', dim: '#331800' });
 
   // ── Volume table updater ──────────────────────────────────────────────────
 
@@ -581,7 +581,7 @@ export const DeltaMusic2Controls: React.FC<DeltaMusic2ControlsProps> = ({
             style={{
               color: activeTab === id ? accent : '#666',
               borderBottom: activeTab === id ? `2px solid ${accent}` : '2px solid transparent',
-              background: activeTab === id ? (isCyan ? '#041510' : '#1a0e00') : 'transparent',
+              background: activeTab === id ? ('#1a0e00') : 'transparent',
             }}>
             {label}
           </button>

@@ -172,10 +172,10 @@ function SingleMacroEditor({
   const [isDragging, setIsDragging] = useState(false);
   const [selectedStep, setSelectedStep] = useState<number | null>(null);
 
-  const { isCyan: isCyanTheme, accent: effectiveColor } = useInstrumentColors(color);
-  const bgColor = isCyanTheme ? '#030808' : '#0a0a0b';
-  const gridColor = isCyanTheme ? 'rgba(0, 255, 255, 0.08)' : 'rgba(100, 100, 120, 0.15)';
-  const textColor = isCyanTheme ? '#00ffff' : '#888';
+  const { accent: effectiveColor } = useInstrumentColors(color);
+  const bgColor = '#0a0a0b';
+  const gridColor = 'rgba(100, 100, 120, 0.15)';
+  const textColor = '#888';
 
   const data = macro.data.length > 0 ? macro.data : [signed ? 0 : Math.floor(max / 2)];
   const length = data.length;
@@ -222,7 +222,7 @@ function SingleMacroEditor({
 
     // Zero line for signed values
     if (signed) {
-      ctx.strokeStyle = isCyanTheme ? 'rgba(0, 255, 255, 0.3)' : 'rgba(255, 255, 255, 0.2)';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.2)';
       ctx.beginPath();
       ctx.moveTo(pad, h / 2);
       ctx.lineTo(w - pad, h / 2);
@@ -283,7 +283,7 @@ function SingleMacroEditor({
         ctx.fillText(String(i), x + 2, h - 2);
       }
     }
-  }, [data, length, height, min, max, signed, macro.loop, macro.release, selectedStep, effectiveColor, bgColor, gridColor, textColor, isCyanTheme]);
+  }, [data, length, height, min, max, signed, macro.loop, macro.release, selectedStep, effectiveColor, bgColor, gridColor, textColor]);
 
   useEffect(() => {
     drawMacro();
@@ -440,7 +440,7 @@ export function MAMEMacroEditor({
 }: MAMEMacroEditorProps) {
   const [presetMenuOpen, setPresetMenuOpen] = useState<number | null>(null);
 
-  const { isCyan: isCyanTheme } = useInstrumentColors('#00d4aa');
+  const { } = useInstrumentColors('#00d4aa');
 
   // Determine which macro types to show based on chip capabilities
   const availableMacroTypes = useMemo(() => {
@@ -520,10 +520,8 @@ export function MAMEMacroEditor({
     return Object.keys(MACRO_PRESETS).filter(k => k.startsWith(prefix));
   }, []);
 
-  const panelBg = isCyanTheme
-    ? 'linear-gradient(180deg, #0a1515 0%, #050c0c 100%)'
-    : 'linear-gradient(180deg, var(--color-bg-secondary) 0%, var(--color-bg) 100%)';
-  const borderColor = isCyanTheme ? 'rgba(0, 255, 255, 0.2)' : 'rgba(255, 255, 255, 0.08)';
+  const panelBg = 'linear-gradient(180deg, var(--color-bg-secondary) 0%, var(--color-bg) 100%)';
+  const borderColor = 'rgba(255, 255, 255, 0.08)';
 
   return (
     <div
@@ -537,7 +535,7 @@ export function MAMEMacroEditor({
       >
         <span
           className="text-xs font-semibold uppercase tracking-wider"
-          style={{ color: isCyanTheme ? '#00ffff' : '#e2e8f0' }}
+          style={{ color: '#e2e8f0'}}
         >
           Macros
         </span>
@@ -571,7 +569,7 @@ export function MAMEMacroEditor({
                   />
                   <span
                     className="text-[10px] font-medium"
-                    style={{ color: isCyanTheme ? '#00ffff' : '#e2e8f0' }}
+                    style={{ color: '#e2e8f0'}}
                   >
                     {info.label}
                   </span>

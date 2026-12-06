@@ -133,8 +133,8 @@ export const AMSynthControls: React.FC<AMSynthControlsProps> = ({ config, onChan
     onChange({ ...configRef.current, [key]: value });
   }, [onChange]);
 
-  const { isCyan: isCyanTheme, knob: knobColor } = useInstrumentColors('#88ff88');
-  const headerColor = isCyanTheme ? 'text-cyan-400' : 'text-green-400';
+  const { knob: knobColor } = useInstrumentColors('#88ff88');
+  const headerColor = 'text-green-400';
 
   const merged = { ...DEFAULT_AMSYNTH, ...config };
 

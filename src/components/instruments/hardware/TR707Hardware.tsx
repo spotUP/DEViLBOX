@@ -7,7 +7,6 @@
  */
 
 import React from 'react';
-import { useThemeStore } from '@stores/useThemeStore';
 import { useKnobImperative } from '@components/controls/useKnobImperative';
 
 interface TR707HardwareProps {
@@ -45,8 +44,6 @@ const TR707Slider: React.FC<{
   value: number;
   onChange: (value: number) => void;
 }> = ({ label, shortLabel, value, onChange }) => {
-  const currentThemeId = useThemeStore((state) => state.currentThemeId);
-  const isDark = currentThemeId !== 'cyan-lineart';
 
   const handlePointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
     e.preventDefault();
@@ -77,13 +74,13 @@ const TR707Slider: React.FC<{
         className="relative h-32 w-8 cursor-pointer select-none touch-none"
         onPointerDown={handlePointerDown}
       >
-        <div className={`absolute inset-0 rounded-full ${isDark ? 'bg-dark-bgTertiary' : 'bg-dark-bgHover'} border ${isDark ? 'border-dark-borderLight' : 'border-dark-borderLight'}`}>
+        <div className={`absolute inset-0 rounded-full ${'bg-dark-bgTertiary'} border ${'border-dark-borderLight'}`}>
           <div className="absolute left-1/2 top-2 bottom-2 w-1 -translate-x-1/2 bg-dark-bgSecondary rounded-full" />
         </div>
 
         {/* Slider cap */}
         <div
-          className={`absolute left-1/2 w-6 h-3 rounded-sm ${isDark ? 'bg-red-600' : 'bg-red-500'} border border-red-800 shadow-lg pointer-events-none`}
+          className={`absolute left-1/2 w-6 h-3 rounded-sm ${'bg-red-600'} border border-red-800 shadow-lg pointer-events-none`}
           style={{
             top: `${(1 - value) * 100}%`,
             transform: 'translate(-50%, -50%)',
@@ -93,10 +90,10 @@ const TR707Slider: React.FC<{
 
       {/* Label */}
       <div className="text-center">
-        <div className={`text-xs font-bold ${isDark ? 'text-text-secondary' : 'text-text-muted'} tracking-wider`}>
+        <div className={`text-xs font-bold ${'text-text-secondary'} tracking-wider`}>
           {shortLabel}
         </div>
-        <div className={`text-[10px] ${isDark ? 'text-text-muted' : 'text-text-muted'} uppercase`}>
+        <div className={`text-[10px] ${'text-text-muted'} uppercase`}>
           {label}
         </div>
       </div>
@@ -114,8 +111,6 @@ const TR707Knob: React.FC<{
   size?: 'small' | 'medium' | 'large';
   paramKey?: string;
 }> = ({ label, value, onChange, size = 'medium', paramKey }) => {
-  const currentThemeId = useThemeStore((state) => state.currentThemeId);
-  const isDark = currentThemeId !== 'cyan-lineart';
   const indicatorRef = useKnobImperative<HTMLDivElement>({ paramKey });
 
   const sizeMap = {
@@ -158,11 +153,9 @@ const TR707Knob: React.FC<{
       >
         {/* Knob body */}
         <div
-          className={`absolute inset-0 rounded-full ${isDark ? 'bg-dark-bgTertiary' : 'bg-dark-bgHover'} border-4 ${isDark ? 'border-dark-border' : 'border-dark-border'} shadow-lg`}
+          className={`absolute inset-0 rounded-full ${'bg-dark-bgTertiary'} border-4 ${'border-dark-border'} shadow-lg`}
           style={{
-            background: isDark
-              ? 'radial-gradient(circle at 30% 30%, #4b5563, #1f2937)'
-              : 'radial-gradient(circle at 30% 30%, #6b7280, #374151)',
+            background: 'radial-gradient(circle at 30% 30%, #4b5563, #1f2937)',
           }}
         />
 
@@ -177,10 +170,10 @@ const TR707Knob: React.FC<{
         />
 
         {/* Center cap */}
-        <div className={`absolute inset-0 m-auto w-3 h-3 rounded-full ${isDark ? 'bg-dark-bg' : 'bg-black'} shadow-inner`} />
+        <div className={`absolute inset-0 m-auto w-3 h-3 rounded-full ${'bg-dark-bg'} shadow-inner`} />
       </div>
 
-      <div className={`text-xs font-bold ${isDark ? 'text-text-secondary' : 'text-text-muted'} uppercase tracking-wider text-center`}>
+      <div className={`text-xs font-bold ${'text-text-secondary'} uppercase tracking-wider text-center`}>
         {label}
       </div>
     </div>
@@ -194,12 +187,10 @@ export const TR707Hardware: React.FC<TR707HardwareProps> = ({
   parameters,
   onParamChange,
 }) => {
-  const currentThemeId = useThemeStore((state) => state.currentThemeId);
-  const isDark = currentThemeId !== 'cyan-lineart';
 
   return (
     <div
-      className={`rounded-lg overflow-hidden shadow-2xl ${isDark ? 'bg-gradient-to-b from-gray-400 via-gray-300 to-gray-400' : 'bg-gradient-to-b from-gray-200 via-gray-100 to-gray-200'}`}
+      className={`rounded-lg overflow-hidden shadow-2xl ${'bg-gradient-to-b from-gray-400 via-gray-300 to-gray-400'}`}
       style={{
         background: 'linear-gradient(180deg, #d4d4d4 0%, #c0c0c0 50%, #a8a8a8 100%)',
       }}

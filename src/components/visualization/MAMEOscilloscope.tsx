@@ -7,7 +7,6 @@
 
 import { useEffect, useRef, useState } from 'react';
 import { getToneEngine } from '@engine/ToneEngine';
-import { useThemeStore } from '@stores/useThemeStore';
 
 interface MAMEOscilloscopeProps {
   instrumentId: number;
@@ -28,17 +27,13 @@ export function MAMEOscilloscope({
   const oscDataRef = useRef<Float32Array | null>(null);
   const [isActive, setIsActive] = useState(false);
 
-  const currentThemeId = useThemeStore((s) => s.currentThemeId);
-  const isCyanTheme = currentThemeId === 'cyan-lineart';
 
   // Theme-dependent colors
-  const bgColor = isCyanTheme ? '#030808' : '#0a0a0b';
-  const gridColor = isCyanTheme ? 'rgba(0, 255, 255, 0.06)' : 'rgba(100, 100, 120, 0.1)';
-  const centerLineColor = isCyanTheme ? 'rgba(0, 255, 255, 0.15)' : 'rgba(100, 100, 120, 0.2)';
-  const waveColor = color || (isCyanTheme ? '#00ffff' : '#00d4aa');
-  const panelBg = isCyanTheme
-    ? 'linear-gradient(180deg, #0a1515 0%, #050c0c 100%)'
-    : 'linear-gradient(180deg, #252525 0%, #1a1a1a 100%)';
+  const bgColor = '#0a0a0b';
+  const gridColor = 'rgba(100, 100, 120, 0.1)';
+  const centerLineColor = 'rgba(100, 100, 120, 0.2)';
+  const waveColor = color || ('#00d4aa');
+  const panelBg = 'linear-gradient(180deg, #252525 0%, #1a1a1a 100%)';
 
   // Refs for values needed inside the animation loop
   const bgColorRef = useRef(bgColor);
@@ -187,14 +182,14 @@ export function MAMEOscilloscope({
       className="rounded-lg overflow-hidden"
       style={{
         background: panelBg,
-        border: isCyanTheme ? '1px solid rgba(0, 255, 255, 0.2)' : '1px solid rgba(255, 255, 255, 0.08)',
+        border: '1px solid rgba(255, 255, 255, 0.08)',
         width: width || '100%',
       }}
     >
       <div className="px-2 py-1 flex items-center justify-between border-b"
-        style={{ borderColor: isCyanTheme ? 'rgba(0, 255, 255, 0.1)' : 'rgba(255, 255, 255, 0.05)' }}>
+        style={{ borderColor: 'rgba(255, 255, 255, 0.05)'}}>
         <span className="text-[10px] font-mono uppercase tracking-wider"
-          style={{ color: isCyanTheme ? '#00ffff' : '#888' }}>
+          style={{ color: '#888'}}>
           Oscilloscope
         </span>
       </div>

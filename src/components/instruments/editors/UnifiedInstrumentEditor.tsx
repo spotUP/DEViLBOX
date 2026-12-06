@@ -371,7 +371,7 @@ export const UnifiedInstrumentEditor: React.FC<UnifiedInstrumentEditorProps> = (
         ? 'sample'
         : synthEditorMode;
 
-  const { isCyan: isCyanTheme } = useInstrumentColors('#60a5fa');
+  const { } = useInstrumentColors('#60a5fa');
 
   // ============================================================================
   // DISPATCH TO SYNTH-SPECIFIC EDITORS
@@ -394,7 +394,6 @@ export const UnifiedInstrumentEditor: React.FC<UnifiedInstrumentEditorProps> = (
         handleBake={handleBake}
         handleBakePro={handleBakePro}
         handleUnbake={handleUnbake}
-        isCyanTheme={isCyanTheme}
       />
     );
   }

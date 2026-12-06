@@ -78,7 +78,7 @@ export const SurgeControls: React.FC<SurgeControlsProps> = ({
   const [synthReady, setSynthReady] = useState(false);
   const synthRef = useRef<VSTBridgeSynth | null>(null);
 
-  const { isCyan: isCyanTheme, accent: accentColor, knob: knobColor, panelBg, panelStyle } = useInstrumentColors('#ff8c00');
+  const { accent: accentColor, knob: knobColor, panelBg, panelStyle } = useInstrumentColors('#ff8c00');
 
   // Connect to the VSTBridge synth
   useEffect(() => {
@@ -184,7 +184,7 @@ export const SurgeControls: React.FC<SurgeControlsProps> = ({
   }
 
 
-  const tabBarBg = isCyanTheme ? 'bg-[#061818]' : 'bg-[#111]';
+  const tabBarBg = 'bg-[#111]';
 
   return (
     <div className="synth-controls-flow flex flex-col gap-0 overflow-y-auto">

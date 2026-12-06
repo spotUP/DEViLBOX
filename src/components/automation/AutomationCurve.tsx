@@ -6,7 +6,6 @@
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { CustomSelect } from '@components/common/CustomSelect';
 import type { AutomationCurve as AutomationCurveType, AutomationPoint } from '@typedefs/automation';
-import { useThemeStore } from '@stores';
 
 interface AutomationCurveCanvasProps {
   curve: AutomationCurveType;
@@ -45,15 +44,13 @@ export const AutomationCurveCanvas: React.FC<AutomationCurveCanvasProps> = ({
   const paddingBottom = 25;  // Space for X-axis labels
 
   // Theme-aware colors
-  const currentThemeId = useThemeStore((state) => state.currentThemeId);
-  const isCyanTheme = currentThemeId === 'cyan-lineart';
-  const curveColor1 = isCyanTheme ? '#00ffff' : '#00d4aa';
-  const curveColor2 = isCyanTheme ? '#00ffff' : '#7c3aed';
-  const pointGlow = isCyanTheme ? 'rgba(0, 255, 255, 0.3)' : 'rgba(0, 212, 170, 0.3)';
-  const gridColor = isCyanTheme ? '#0a2020' : '#1a1a1d';
-  const gridColorMajor = isCyanTheme ? '#0f3030' : '#252528';
-  const bgColor = isCyanTheme ? '#030808' : '#0a0a0b';
-  const labelColor = isCyanTheme ? '#00a0a0' : '#606068';
+  const curveColor1 = '#00d4aa';
+  const curveColor2 = '#7c3aed';
+  const pointGlow = 'rgba(0, 212, 170, 0.3)';
+  const gridColor = '#1a1a1d';
+  const gridColorMajor = '#252528';
+  const bgColor = '#0a0a0b';
+  const labelColor = '#606068';
 
   // Resize observer to track container width
   useEffect(() => {

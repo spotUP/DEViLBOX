@@ -9,7 +9,6 @@
 
 import { useRef, useCallback, useMemo } from 'react';
 import { useOscilloscopeStore, liveScopeFrame } from '@stores/useOscilloscopeStore';
-import { useThemeStore } from '@stores/useThemeStore';
 import { useVisualizationAnimation } from '@hooks/useVisualizationAnimation';
 import { useTransportStore } from '@stores';
 
@@ -57,17 +56,13 @@ export function ChannelOscilloscope({
 
   const { numChannels, isActive } = useOscilloscopeStore();
   const isPlaying = useTransportStore((s) => s.isPlaying);
-  const currentThemeId = useThemeStore((s) => s.currentThemeId);
-  const isCyanTheme = currentThemeId === 'cyan-lineart';
 
   // Theme-dependent colors
-  const bgColor = isCyanTheme ? '#030808' : '#0a0a0b';
-  const gridColor = isCyanTheme ? 'rgba(0, 255, 255, 0.06)' : 'rgba(100, 100, 120, 0.1)';
-  const centerLineColor = isCyanTheme ? 'rgba(0, 255, 255, 0.15)' : 'rgba(100, 100, 120, 0.2)';
-  const labelColor = isCyanTheme ? '#00ffff' : '#888';
-  const panelBg = isCyanTheme
-    ? 'linear-gradient(180deg, #0a1515 0%, #050c0c 100%)'
-    : 'linear-gradient(180deg, #252525 0%, #1a1a1a 100%)';
+  const bgColor = '#0a0a0b';
+  const gridColor = 'rgba(100, 100, 120, 0.1)';
+  const centerLineColor = 'rgba(100, 100, 120, 0.2)';
+  const labelColor = '#888';
+  const panelBg = 'linear-gradient(180deg, #252525 0%, #1a1a1a 100%)';
 
   const effectiveChannels = numChannels || channelNames.length || 4;
   const names = useMemo(
@@ -242,8 +237,8 @@ export function ChannelOscilloscope({
             <div
               className="w-full rounded-sm overflow-hidden"
               style={{
-                border: `1px solid ${isCyanTheme ? 'rgba(0,255,255,0.1)' : 'rgba(255,255,255,0.06)'}`,
-                boxShadow: `inset 0 0 8px rgba(0,0,0,0.5), 0 0 1px ${isCyanTheme ? 'rgba(0,255,255,0.05)' : 'rgba(255,255,255,0.02)'}`,
+                border: `1px solid ${'rgba(255,255,255,0.06)'}`,
+                boxShadow: `inset 0 0 8px rgba(0,0,0,0.5), 0 0 1px ${'rgba(255,255,255,0.02)'}`,
               }}
             >
               <canvas

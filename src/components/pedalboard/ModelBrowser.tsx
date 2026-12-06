@@ -14,7 +14,6 @@ import {
   getModelsByCategory,
 } from '@constants/guitarMLRegistry';
 import type { NeuralModelInfo } from '@typedefs/pedalboard';
-import { useThemeStore } from '@stores';
 
 interface ModelBrowserProps {
   isOpen: boolean;
@@ -40,8 +39,6 @@ export const ModelBrowser: React.FC<ModelBrowserProps> = ({
 }) => {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<ModelCategory | 'all'>('all');
-  const currentThemeId = useThemeStore((state) => state.currentThemeId);
-  const isCyanTheme = currentThemeId === 'cyan-lineart';
 
   // Reset state when modal closes
   useEffect(() => {
@@ -98,10 +95,10 @@ export const ModelBrowser: React.FC<ModelBrowserProps> = ({
     onClose();
   };
 
-  const accentColor = isCyanTheme ? '#00ffff' : '#ffcc00';
-  const bgColor = isCyanTheme ? '#030808' : '#1e1e1e';
-  const panelBg = isCyanTheme ? '#051515' : 'var(--color-bg-tertiary)';
-  const borderColor = isCyanTheme ? '#0a3030' : 'var(--color-border-light)';
+  const accentColor = '#ffcc00';
+  const bgColor = '#1e1e1e';
+  const panelBg = 'var(--color-bg-tertiary)';
+  const borderColor = 'var(--color-border-light)';
 
   // Category icon rendering function
   const getCategoryIcon = (category: ModelCategory) => {
@@ -140,7 +137,7 @@ export const ModelBrowser: React.FC<ModelBrowserProps> = ({
               style={{
                 backgroundColor: panelBg,
                 borderColor,
-                color: isCyanTheme ? '#00ffff' : '#fff',
+                color: '#fff',
               }}
               aria-label="Search neural models"
             />

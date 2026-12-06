@@ -4,7 +4,6 @@
 
 import React from 'react';
 import { resolveControlTone, type ControlTone } from '@components/ui/controlColor';
-import { useThemeStore } from '@stores/useThemeStore';
 
 interface ToggleProps {
   label: string;
@@ -42,14 +41,11 @@ export const Toggle: React.FC<ToggleProps> = React.memo(({
   disabled = false,
   title,
 }) => {
-  // Theme-aware colors: use cyan for cyan-lineart theme
-  const currentThemeId = useThemeStore((state) => state.currentThemeId);
-  const isCyanTheme = currentThemeId === 'cyan-lineart';
   const resolvedColor = resolveControlTone(tone, colorProp, '#00d4aa');
-  const color = isCyanTheme ? '#00ffff' : resolvedColor;
-  const offBgColor = isCyanTheme ? '#0a1a1f' : '#1a1a1f';
-  const offBorderColor = isCyanTheme ? '#0a3333' : 'var(--color-border-light)';
-  const thumbOffColor = isCyanTheme ? '#0a6666' : '#666';
+  const color = resolvedColor;
+  const offBgColor = '#1a1a1f';
+  const offBorderColor = 'var(--color-border-light)';
+  const thumbOffColor = '#666';
 
   const sizes = {
     sm: { width: 36, height: 18, fontSize: 9 },

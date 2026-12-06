@@ -6,7 +6,6 @@
 import React, { useRef, useCallback, useEffect, useState, useId } from 'react';
 import { resolveControlTone, type ControlTone } from '@components/ui/controlColor';
 import { createPortal } from 'react-dom';
-import { useThemeStore } from '@stores/useThemeStore';
 import { haptics } from '@/utils/haptics';
 import { subscribeToParamLiveValue } from '@/midi/performance/parameterRouter';
 import { wakeMaster } from '@engine/audio/masterIdle';
@@ -140,18 +139,15 @@ export const Knob: React.FC<KnobProps> = React.memo(({
   logarithmicRef.current = logarithmic;
   stepRef.current = step;
 
-  // Theme-aware colors: use cyan for cyan-lineart theme
-  const currentThemeId = useThemeStore((state) => state.currentThemeId);
-  const isCyanTheme = currentThemeId === 'cyan-lineart';
   const resolvedColor = resolveControlTone(tone, colorProp, '#00d4aa');
-  const color = isCyanTheme ? '#00ffff' : resolvedColor;
+  const color = resolvedColor;
 
   // Theme-aware grey colors
-  const bgTrackColor = isCyanTheme ? '#0a3a3a' : '#2a2a2a';
-  const knobStrokeColor = isCyanTheme ? '#0a4a4a' : '#444';
-  const gradientTop = isCyanTheme ? '#0a4a4a' : '#4a4a4a';
-  const gradientMid = isCyanTheme ? '#0a3a3a' : '#3a3a3a';
-  const gradientBot = isCyanTheme ? '#0a2a2a' : '#2a2a2a';
+  const bgTrackColor = '#2a2a2a';
+  const knobStrokeColor = '#444';
+  const gradientTop = '#4a4a4a';
+  const gradientMid = '#3a3a3a';
+  const gradientBot = '#2a2a2a';
 
   // Size configurations
   const sizes = {

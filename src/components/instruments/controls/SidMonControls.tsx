@@ -140,7 +140,7 @@ export const SidMonControls: React.FC<SidMonControlsProps> = ({
     return chipEditorRef.current;
   }, [uadeChipRam]);
 
-  const { isCyan, accent, knob, dim, panelBg, panelStyle } = useInstrumentColors('#ff66aa', { knob: '#ff88bb', dim: '#330022' });
+  const { accent, knob, dim, panelBg, panelStyle } = useInstrumentColors('#ff66aa', { knob: '#ff88bb', dim: '#330022' });
 
   const upd = useCallback(<K extends keyof SidMonConfig>(key: K, value: SidMonConfig[K]) => {
     onChange({ [key]: value } as Partial<SidMonConfig>);
@@ -491,7 +491,7 @@ export const SidMonControls: React.FC<SidMonControlsProps> = ({
             style={{
               color: activeTab === id ? accent : '#666',
               borderBottom: activeTab === id ? `2px solid ${accent}` : '2px solid transparent',
-              background: activeTab === id ? (isCyan ? '#041510' : '#1a0010') : 'transparent',
+              background: activeTab === id ? ('#1a0010') : 'transparent',
             }}>
             {label}
           </button>

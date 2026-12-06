@@ -22,7 +22,6 @@ export interface SynthHeaderProps {
   onBake: () => Promise<void>;
   onBakePro: () => Promise<void>;
   onUnbake: () => void;
-  isCyanTheme: boolean;
 }
 
 // ============================================================================
@@ -31,12 +30,10 @@ export interface SynthHeaderProps {
 
 export const SpaceLaserHeader: React.FC<SynthHeaderProps> = ({
   instrument, handleChange, vizMode, onVizModeChange,
-  isBaked, isBaking, onBake, onBakePro, onUnbake, isCyanTheme,
+  isBaked, isBaking, onBake, onBakePro, onUnbake,
 }) => {
-  const accentColor = isCyanTheme ? '#00ffff' : '#00ff00';
-  const headerBg = isCyanTheme
-    ? 'bg-[#041010] border-b-2 border-accent-highlight'
-    : 'bg-gradient-to-r from-[#2a2a2a] to-[#1a1a1a] border-b-4 border-[#00ff00]';
+  const accentColor = '#00ff00';
+  const headerBg = 'bg-gradient-to-r from-[#2a2a2a] to-[#1a1a1a] border-b-4 border-[#00ff00]';
 
   return (
     <EditorHeader
@@ -58,7 +55,7 @@ export const SpaceLaserHeader: React.FC<SynthHeaderProps> = ({
               </div>
               <div>
                 <h2 className="text-xl font-black tracking-tight" style={{ color: accentColor }}>SPACE LASER</h2>
-                <p className={`text-[10px] uppercase tracking-widest ${isCyanTheme ? 'text-accent-highlight' : 'text-text-secondary'}`}>Cosmic Zap Generator</p>
+                <p className={`text-[10px] uppercase tracking-widest ${'text-text-secondary'}`}>Cosmic Zap Generator</p>
               </div>
             </div>
             
@@ -94,12 +91,10 @@ export const SpaceLaserHeader: React.FC<SynthHeaderProps> = ({
 
 export const V2Header: React.FC<SynthHeaderProps> = ({
   instrument, handleChange, vizMode, onVizModeChange,
-  isBaked, isBaking, onBake, onBakePro, onUnbake, isCyanTheme,
+  isBaked, isBaking, onBake, onBakePro, onUnbake,
 }) => {
-  const accentColor = isCyanTheme ? '#00ffff' : '#ffaa00';
-  const headerBg = isCyanTheme
-    ? 'bg-[#041010] border-b-2 border-accent-highlight'
-    : 'bg-gradient-to-r from-[#2a2a2a] to-[#1a1a1a] border-b-4 border-[#ffaa00]';
+  const accentColor = '#ffaa00';
+  const headerBg = 'bg-gradient-to-r from-[#2a2a2a] to-[#1a1a1a] border-b-4 border-[#ffaa00]';
 
   const handleEnableSpeech = () => {
     handleChange({ v2Speech: { ...DEFAULT_V2_SPEECH } });
@@ -125,7 +120,7 @@ export const V2Header: React.FC<SynthHeaderProps> = ({
               </div>
               <div>
                 <h2 className="text-xl font-black tracking-tight" style={{ color: accentColor }}>V2 SYNTH</h2>
-                <p className={`text-[10px] uppercase tracking-widest ${isCyanTheme ? 'text-accent-highlight' : 'text-text-secondary'}`}>Farbrausch 4k Intro Engine</p>
+                <p className={`text-[10px] uppercase tracking-widest ${'text-text-secondary'}`}>Farbrausch 4k Intro Engine</p>
               </div>
             </div>
 
@@ -171,12 +166,10 @@ export const V2Header: React.FC<SynthHeaderProps> = ({
 
 export const DubSirenHeader: React.FC<SynthHeaderProps> = ({
   instrument, handleChange, vizMode, onVizModeChange,
-  isBaked, isBaking, onBake, onBakePro, onUnbake, isCyanTheme,
+  isBaked, isBaking, onBake, onBakePro, onUnbake,
 }) => {
-  const accentColor = isCyanTheme ? '#00ffff' : '#ff4444';
-  const headerBg = isCyanTheme
-    ? 'bg-[#041010] border-b-2 border-accent-highlight'
-    : 'bg-gradient-to-r from-[#2a2a2a] to-[#1a1a1a] border-b-4 border-[#ff4444]';
+  const accentColor = '#ff4444';
+  const headerBg = 'bg-gradient-to-r from-[#2a2a2a] to-[#1a1a1a] border-b-4 border-[#ff4444]';
 
   return (
     <EditorHeader
@@ -198,7 +191,7 @@ export const DubSirenHeader: React.FC<SynthHeaderProps> = ({
               </div>
               <div>
                 <h2 className="text-xl font-black tracking-tight" style={{ color: accentColor }}>DUB SIREN</h2>
-                <p className={`text-[10px] uppercase tracking-widest ${isCyanTheme ? 'text-accent-highlight' : 'text-text-secondary'}`}>Sound System Generator</p>
+                <p className={`text-[10px] uppercase tracking-widest ${'text-text-secondary'}`}>Sound System Generator</p>
               </div>
             </div>
 
@@ -234,12 +227,10 @@ export const DubSirenHeader: React.FC<SynthHeaderProps> = ({
 
 export const SynareHeader: React.FC<SynthHeaderProps> = ({
   instrument, handleChange, vizMode, onVizModeChange,
-  isBaked, isBaking, onBake, onBakePro, onUnbake, isCyanTheme,
+  isBaked, isBaking, onBake, onBakePro, onUnbake,
 }) => {
-  const accentColor = isCyanTheme ? '#00ffff' : '#ffcc00';
-  const headerBg = isCyanTheme
-    ? 'bg-[#041010] border-b-2 border-accent-highlight'
-    : 'bg-gradient-to-r from-[#2a2a2a] to-[#1a1a1a] border-b-4 border-[#ffcc00]';
+  const accentColor = '#ffcc00';
+  const headerBg = 'bg-gradient-to-r from-[#2a2a2a] to-[#1a1a1a] border-b-4 border-[#ffcc00]';
 
   return (
     <EditorHeader
@@ -261,7 +252,7 @@ export const SynareHeader: React.FC<SynthHeaderProps> = ({
               </div>
               <div>
                 <h2 className="text-xl font-black tracking-tight" style={{ color: accentColor }}>SYNARE 3</h2>
-                <p className={`text-[10px] uppercase tracking-widest ${isCyanTheme ? 'text-accent-highlight' : 'text-text-secondary'}`}>Electronic Percussion</p>
+                <p className={`text-[10px] uppercase tracking-widest ${'text-text-secondary'}`}>Electronic Percussion</p>
               </div>
             </div>
 

@@ -135,9 +135,9 @@ export const StartrekkerAMControls: React.FC<StartrekkerAMControlsProps> = ({
   const configRef = useRef(config);
   useEffect(() => { configRef.current = config; }, [config]);
 
-  const { isCyan: isCyanTheme, accent: accentColor, knob: knobColor } = useInstrumentColors('#00cccc', { knob: '#00dddd' });
-  const sectionBorder = isCyanTheme ? 'border-accent-highlight/20' : 'border-[#1a3a3a]';
-  const sectionBg = isCyanTheme ? 'bg-[#051515]' : 'bg-[#0a1a1a]';
+  const { accent: accentColor, knob: knobColor } = useInstrumentColors('#00cccc', { knob: '#00dddd' });
+  const sectionBorder = 'border-[#1a3a3a]';
+  const sectionBg = 'bg-[#0a1a1a]';
 
   const updateParam = useCallback((key: keyof StartrekkerAMConfig, value: number) => {
     if (!configRef.current) return;

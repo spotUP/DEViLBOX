@@ -4,7 +4,6 @@
 
 import React from 'react';
 import { resolveControlTone, type ControlTone } from '@components/ui/controlColor';
-import { useThemeStore } from '@stores/useThemeStore';
 
 interface Switch3WayProps<T extends string> {
   label: string;
@@ -35,12 +34,9 @@ const Switch3WayComponent = <T extends string>({
   tone,
   title,
 }: Switch3WayProps<T>) => {
-  // Theme-aware colors: use cyan for cyan-lineart theme
-  const currentThemeId = useThemeStore((state) => state.currentThemeId);
-  const isCyanTheme = currentThemeId === 'cyan-lineart';
   const resolvedColor = resolveControlTone(tone, colorProp, '#00d4aa');
-  const color = isCyanTheme ? '#00ffff' : resolvedColor;
-  const inactiveColor = isCyanTheme ? '#0a6666' : '#666';
+  const color = resolvedColor;
+  const inactiveColor = '#666';
 
   const currentIndex = options.indexOf(value);
   const position = currentIndex === -1 ? 1 : currentIndex; // Default to center

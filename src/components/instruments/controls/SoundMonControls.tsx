@@ -186,7 +186,7 @@ export const SoundMonControls: React.FC<SoundMonControlsProps> = ({
     return chipEditorRef.current;
   }, []);
 
-  const { isCyan, accent, knob, dim, panelBg, panelStyle } = useInstrumentColors('#44aaff', { knob: '#66bbff', dim: '#001833' });
+  const { accent, knob, dim, panelBg, panelStyle } = useInstrumentColors('#44aaff', { knob: '#66bbff', dim: '#001833' });
 
   const upd = useCallback(<K extends keyof SoundMonConfig>(key: K, value: SoundMonConfig[K]) => {
     onChange({ [key]: value } as Partial<SoundMonConfig>);
@@ -749,7 +749,7 @@ export const SoundMonControls: React.FC<SoundMonControlsProps> = ({
             style={{
               color: activeTab === id ? accent : '#666',
               borderBottom: activeTab === id ? `2px solid ${accent}` : '2px solid transparent',
-              background: activeTab === id ? (isCyan ? '#041510' : '#000e1a') : 'transparent',
+              background: activeTab === id ? ('#000e1a') : 'transparent',
             }}>
             {label}
           </button>

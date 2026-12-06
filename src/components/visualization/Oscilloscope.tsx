@@ -4,7 +4,6 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { useAudioStore, useTransportStore } from '@stores';
-import { useThemeStore } from '@stores/useThemeStore';
 
 interface OscilloscopeProps {
   width?: number | 'auto';
@@ -47,8 +46,6 @@ export const Oscilloscope: React.FC<OscilloscopeProps> = ({
     return () => resizeObserver.disconnect();
   }, [width]);
 
-  const { currentThemeId } = useThemeStore();
-  const isCyanTheme = currentThemeId === 'cyan-lineart';
   const isPlaying = useTransportStore((state) => state.isPlaying);
 
   useEffect(() => {
@@ -67,9 +64,9 @@ export const Oscilloscope: React.FC<OscilloscopeProps> = ({
     // PERF: Don't run animation loop when not playing - just draw static background
     if (!isPlaying) {
       // Draw static empty state
-      const bgColor = isCyanTheme ? '#030808' : '#0a0a0b';
-      const gridColor = isCyanTheme ? 'rgba(0, 255, 255, 0.08)' : '#1a1a1d';
-      const centerLineColor = isCyanTheme ? 'rgba(0, 255, 255, 0.2)' : 'rgba(0, 212, 170, 0.2)';
+      const bgColor = '#0a0a0b';
+      const gridColor = '#1a1a1d';
+      const centerLineColor = 'rgba(0, 212, 170, 0.2)';
 
       ctx.fillStyle = bgColor;
       ctx.fillRect(0, 0, actualWidth, height);
@@ -101,11 +98,11 @@ export const Oscilloscope: React.FC<OscilloscopeProps> = ({
     const FRAME_INTERVAL = 1000 / 30; // PERF: Limit to 30fps - oscilloscope doesn't need 60fps
 
     // Theme-aware colors (cached once, not recreated per frame)
-    const bgColor = isCyanTheme ? '#030808' : '#0a0a0b';
-    const gridColor = isCyanTheme ? 'rgba(0, 255, 255, 0.08)' : '#1a1a1d';
-    const waveColor1 = isCyanTheme ? '#00ffff' : '#00d4aa';
-    const waveColor2 = isCyanTheme ? '#00ffff' : '#7c3aed';
-    const centerLineColor = isCyanTheme ? 'rgba(0, 255, 255, 0.2)' : 'rgba(0, 212, 170, 0.2)';
+    const bgColor = '#0a0a0b';
+    const gridColor = '#1a1a1d';
+    const waveColor1 = '#00d4aa';
+    const waveColor2 = '#7c3aed';
+    const centerLineColor = 'rgba(0, 212, 170, 0.2)';
 
     // PERF: Pre-create gradient once instead of every frame
     const waveformGradient = ctx.createLinearGradient(0, 0, actualWidth, 0);
@@ -117,13 +114,8 @@ export const Oscilloscope: React.FC<OscilloscopeProps> = ({
     const spectrumColors: string[] = [];
     if (mode === 'spectrum') {
       for (let i = 0; i < 1024; i++) {
-        if (isCyanTheme) {
-          // Will be updated per-frame based on amplitude
-          spectrumColors.push('rgba(0, 255, 255, 0.75)');
-        } else {
-          const hue = 160 + (i / 1024) * 120;
-          spectrumColors.push(`hsla(${hue}, 80%, 50%, 0.8)`);
-        }
+        const hue = 160 + (i / 1024) * 120;
+        spectrumColors.push(`hsla(${hue}, 80%, 50%, 0.8)`);
       }
     }
 
@@ -214,14 +206,7 @@ export const Oscilloscope: React.FC<OscilloscopeProps> = ({
           const normalized = (db + 100) / 100;
           const barHeight = normalized * height;
 
-          // Use pre-computed colors (cyan theme still needs per-bar alpha)
-          if (isCyanTheme) {
-            // For cyan, vary alpha based on amplitude
-            ctx.globalAlpha = 0.5 + (normalized * 0.5);
-            ctx.fillStyle = 'rgb(0, 255, 255)';
-          } else {
-            ctx.fillStyle = spectrumColors[i] || spectrumColors[spectrumColors.length - 1];
-          }
+          ctx.fillStyle = spectrumColors[i] || spectrumColors[spectrumColors.length - 1];
 
           ctx.fillRect(x, height - barHeight, barWidth - 1, barHeight);
 
@@ -241,7 +226,7 @@ export const Oscilloscope: React.FC<OscilloscopeProps> = ({
         cancelAnimationFrame(animationRef.current);
       }
     };
-  }, [actualWidth, height, mode, analyserNode, fftNode, isCyanTheme, isPlaying]);
+  }, [actualWidth, height, mode, analyserNode, fftNode, isPlaying]);
 
   return (
     <div ref={containerRef} className={width === 'auto' ? 'w-full' : ''}>

@@ -23,7 +23,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
   useEffect(() => { configRef.current = config; }, [config]);
 
   // Theme-aware styling
-  const { isCyan: isCyanTheme, accent: accentColor, knob: knobColor, panelBg, panelStyle } = useInstrumentColors('#00ff00', { knob: '#88ff88' });
+  const { accent: accentColor, knob: knobColor, panelBg, panelStyle } = useInstrumentColors('#00ff00', { knob: '#88ff88' });
 
   // Helper to update nested configs
   const updateLaser = (updates: Partial<typeof config.laser>) => {
@@ -55,8 +55,8 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
       {/* Laser Sweep Section */}
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center gap-2 mb-2">
-          <Zap size={16} className={isCyanTheme ? 'text-accent-highlight' : 'text-green-500'} />
-          <h3 className={`font-bold ${isCyanTheme ? 'text-accent-highlight' : 'text-green-400'}`}>LASER SWEEP</h3>
+          <Zap size={16} className={'text-green-500'} />
+          <h3 className={`font-bold ${'text-green-400'}`}>LASER SWEEP</h3>
         </div>
         
         <div className="grid grid-cols-3 gap-3">
@@ -115,8 +115,8 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
       {/* Noise Section */}
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center gap-2 mb-2">
-          <Wind size={16} className={isCyanTheme ? 'text-accent-highlight' : 'text-green-500'} />
-          <h3 className={`font-bold ${isCyanTheme ? 'text-accent-highlight' : 'text-green-400'}`}>NOISE GRIT</h3>
+          <Wind size={16} className={'text-green-500'} />
+          <h3 className={`font-bold ${'text-green-400'}`}>NOISE GRIT</h3>
         </div>
         
         <div className="flex gap-3">
@@ -161,8 +161,8 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
       {/* FM Section */}
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center gap-2 mb-2">
-          <Activity size={16} className={isCyanTheme ? 'text-accent-highlight' : 'text-green-500'} />
-          <h3 className={`font-bold ${isCyanTheme ? 'text-accent-highlight' : 'text-green-400'}`}>FM MODULATION</h3>
+          <Activity size={16} className={'text-green-500'} />
+          <h3 className={`font-bold ${'text-green-400'}`}>FM MODULATION</h3>
         </div>
         
         <div className="flex gap-3 items-center">
@@ -190,8 +190,8 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
       {/* Filter Section */}
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center gap-2 mb-2">
-          <Filter size={16} className={isCyanTheme ? 'text-accent-highlight' : 'text-green-500'} />
-          <h3 className={`font-bold ${isCyanTheme ? 'text-accent-highlight' : 'text-green-400'}`}>FILTER</h3>
+          <Filter size={16} className={'text-green-500'} />
+          <h3 className={`font-bold ${'text-green-400'}`}>FILTER</h3>
         </div>
 
         <div className="flex flex-col items-center gap-4">
@@ -251,8 +251,8 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
       {/* Delay Section */}
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center gap-2 mb-2">
-          <Repeat size={16} className={isCyanTheme ? 'text-accent-highlight' : 'text-green-500'} />
-          <h3 className={`font-bold ${isCyanTheme ? 'text-accent-highlight' : 'text-green-400'}`}>SPACE DELAY</h3>
+          <Repeat size={16} className={'text-green-500'} />
+          <h3 className={`font-bold ${'text-green-400'}`}>SPACE DELAY</h3>
         </div>
 
         <div className={`flex gap-3 transition-opacity ${config.delay.enabled ? 'opacity-100' : 'opacity-40 pointer-events-none'}`}>
@@ -291,7 +291,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
               type="checkbox"
               checked={config.delay.enabled}
               onChange={(e) => updateDelay({ enabled: e.target.checked })}
-              className={`w-4 h-4 rounded border-2 bg-transparent cursor-pointer ${isCyanTheme ? 'border-accent-highlight checked:bg-accent-highlight' : 'border-green-500 checked:bg-green-500'}`}
+              className={`w-4 h-4 rounded border-2 bg-transparent cursor-pointer ${'border-green-500 checked:bg-green-500'}`}
             />
           </label>
         </div>
@@ -300,8 +300,8 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
       {/* Reverb Section */}
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center gap-2 mb-2">
-          <Waves size={16} className={isCyanTheme ? 'text-accent-highlight' : 'text-green-500'} />
-          <h3 className={`font-bold ${isCyanTheme ? 'text-accent-highlight' : 'text-green-400'}`}>COSMIC REVERB</h3>
+          <Waves size={16} className={'text-green-500'} />
+          <h3 className={`font-bold ${'text-green-400'}`}>COSMIC REVERB</h3>
         </div>
 
         <div className={`flex gap-3 transition-opacity ${config.reverb.enabled ? 'opacity-100' : 'opacity-40 pointer-events-none'}`}>
@@ -331,7 +331,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
               type="checkbox"
               checked={config.reverb.enabled}
               onChange={(e) => updateReverb({ enabled: e.target.checked })}
-              className={`w-4 h-4 rounded border-2 bg-transparent cursor-pointer ${isCyanTheme ? 'border-accent-highlight checked:bg-accent-highlight' : 'border-green-500 checked:bg-green-500'}`}
+              className={`w-4 h-4 rounded border-2 bg-transparent cursor-pointer ${'border-green-500 checked:bg-green-500'}`}
             />
           </label>
         </div>

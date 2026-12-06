@@ -22,7 +22,7 @@ const makeTableCol = (color: string) => [
 export const UnifiedSIDEditor: React.FC<Props> = ({ adapter }) => {
   const [activeTab, setActiveTab] = useState<SIDTab>('instrument');
 
-  const { isCyan: isCyanTheme, accent: accentColor, dim: dimColor, panelBg, panelStyle } =
+  const { accent: accentColor, dim: dimColor, panelBg, panelStyle } =
     useInstrumentColors(adapter.accentColor, { dim: '#1a3328' });
 
   const adsr = adapter.getADSR();
@@ -202,7 +202,7 @@ export const UnifiedSIDEditor: React.FC<Props> = ({ adapter }) => {
             style={{
               color: activeTab === id ? accentColor : '#666',
               borderBottom: activeTab === id ? `2px solid ${accentColor}` : '2px solid transparent',
-              background: activeTab === id ? (isCyanTheme ? '#041510' : '#0a1a12') : 'transparent',
+              background: activeTab === id ? ('#0a1a12') : 'transparent',
             }}>
             {label}
           </button>

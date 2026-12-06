@@ -98,7 +98,7 @@ export const InStereo2Controls: React.FC<InStereo2ControlsProps> = ({
   const configRef = useRef(config);
   useEffect(() => { configRef.current = config; }, [config]);
 
-  const { isCyan, accent, knob, dim, panelBg, panelStyle } = useInstrumentColors('#ff8844', { knob: '#ffaa66', dim: '#331a00' });
+  const { accent, knob, dim, panelBg, panelStyle } = useInstrumentColors('#ff8844', { knob: '#ffaa66', dim: '#331a00' });
 
   const updateParam = useCallback((key: keyof InStereo2Config, value: number) => {
     onChange({ ...configRef.current, [key]: value });
@@ -154,7 +154,7 @@ export const InStereo2Controls: React.FC<InStereo2ControlsProps> = ({
         <WaveformLineCanvas
           data={config.waveform2}
           width={320} height={72}
-          color={isCyan ? '#00cc99' : '#cc6633'}
+          color={'#cc6633'}
           label="WF2"
         />
       </div>
@@ -260,7 +260,7 @@ export const InStereo2Controls: React.FC<InStereo2ControlsProps> = ({
               <BarChart
                 data={config.egTable}
                 width={320} height={48}
-                color={isCyan ? '#00cc99' : '#cc6633'}
+                color={'#cc6633'}
                 markers={egMarkers}
               />
             </div>
@@ -429,7 +429,7 @@ export const InStereo2Controls: React.FC<InStereo2ControlsProps> = ({
             style={{
               color: activeTab === id ? accent : '#666',
               borderBottom: activeTab === id ? `2px solid ${accent}` : '2px solid transparent',
-              background: activeTab === id ? (isCyan ? '#041510' : '#140a00') : 'transparent',
+              background: activeTab === id ? ('#140a00') : 'transparent',
             }}>
             {label}
           </button>

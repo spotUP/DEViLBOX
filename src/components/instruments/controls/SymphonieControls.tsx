@@ -62,7 +62,7 @@ export const SymphonieControls: React.FC<SymphonieControlsProps> = ({
   const configRef = useRef(config);
   useEffect(() => { configRef.current = config; }, [config]);
 
-  const { isCyan, accent, knob, dim, panelBg, panelStyle } = useInstrumentColors('#bb88ff', { knob: '#cc99ff', dim: '#1a0033' });
+  const { accent, knob, dim, panelBg, panelStyle } = useInstrumentColors('#bb88ff', { knob: '#cc99ff', dim: '#1a0033' });
 
   const upd = useCallback(<K extends keyof SymphonieConfig>(key: K, value: SymphonieConfig[K]) => {
     onChange({ [key]: value } as Partial<SymphonieConfig>);
@@ -292,7 +292,7 @@ export const SymphonieControls: React.FC<SymphonieControlsProps> = ({
             style={{
               color: activeTab === id ? accent : '#666',
               borderBottom: activeTab === id ? `2px solid ${accent}` : '2px solid transparent',
-              background: activeTab === id ? (isCyan ? '#041510' : '#120820') : 'transparent',
+              background: activeTab === id ? ('#120820') : 'transparent',
             }}>
             {label}
           </button>

@@ -99,7 +99,7 @@ export const GTUltraControls: React.FC<GTUltraControlsProps> = ({
   const [showTableRef, setShowTableRef] = useState(false);
   const [studioTable, setStudioTable] = useState<typeof TABLE_DEFS[number]['key'] | null>(null);
 
-  const { isCyan: isCyanTheme, accent: accentColor, dim: dimColor, panelBg, panelStyle } = useInstrumentColors('#44ff88', { dim: '#1a3328' });
+  const { accent: accentColor, dim: dimColor, panelBg, panelStyle } = useInstrumentColors('#44ff88', { dim: '#1a3328' });
 
   // Read live instrument data from GT store (updates when switching instruments)
   const currentInstrument = useGTUltraStore((s) => s.currentInstrument);
@@ -502,7 +502,7 @@ export const GTUltraControls: React.FC<GTUltraControlsProps> = ({
             className="px-4 py-2 text-xs font-bold uppercase tracking-wider transition-colors"
             style={{ color: activeTab === id ? accentColor : '#666',
               borderBottom: activeTab === id ? `2px solid ${accentColor}` : '2px solid transparent',
-              background: activeTab === id ? (isCyanTheme ? '#041510' : '#0a1a12') : 'transparent' }}>
+              background: activeTab === id ? ('#0a1a12') : 'transparent' }}>
             {label}
           </button>
         ))}

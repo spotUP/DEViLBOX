@@ -4,7 +4,7 @@
  */
 
 import React, { useEffect, useRef } from 'react';
-import { useTrackerStore, useTransportStore, useThemeStore, useSettingsStore } from '@stores';
+import { useTrackerStore, useTransportStore, useSettingsStore } from '@stores';
 import { getToneEngine } from '@engine/ToneEngine';
 import { useShallow } from 'zustand/react/shallow';
 import { liveScopeFrame } from '@stores/useOscilloscopeStore';
@@ -31,7 +31,7 @@ export const ChannelLevelsCompact: React.FC<ChannelLevelsCompactProps> = ({
   const lastGensRef = useRef<number[]>([]);
   const prevSourceRef = useRef<number[]>([]);
   // PERF: Cache gradient to avoid createLinearGradient every frame
-  const gradientCacheRef = useRef<{ gradient: CanvasGradient; width: number; cyan: boolean } | null>(null);
+  const gradientCacheRef = useRef<{ gradient: CanvasGradient; width: number } | null>(null);
   // PERF: Cache container width — reading clientWidth forces layout reflow (~0.5-2ms)
   const cachedWidthRef = useRef(0);
 
@@ -55,11 +55,9 @@ export const ChannelLevelsCompact: React.FC<ChannelLevelsCompactProps> = ({
     }))
   );
   const isPlaying = useTransportStore((state) => state.isPlaying);
-  const { currentThemeId } = useThemeStore();
 
   const pattern = patterns[currentPatternIndex];
   const numChannels = pattern?.channels.length || 4;
-  const isCyanTheme = currentThemeId === 'cyan-lineart';
 
   // Initialize states
   useEffect(() => {
@@ -70,10 +68,8 @@ export const ChannelLevelsCompact: React.FC<ChannelLevelsCompactProps> = ({
   // Refs for values needed inside the animation loop
   const numChannelsRef = useRef(numChannels);
   const heightRef = useRef(height);
-  const isCyanThemeRef = useRef(isCyanTheme);
   useEffect(() => { numChannelsRef.current = numChannels; }, [numChannels]);
   useEffect(() => { heightRef.current = height; }, [height]);
-  useEffect(() => { isCyanThemeRef.current = isCyanTheme; }, [isCyanTheme]);
 
   // Start/stop animation - loop defined inside effect to avoid self-referencing
   useEffect(() => {
@@ -94,7 +90,7 @@ export const ChannelLevelsCompact: React.FC<ChannelLevelsCompactProps> = ({
           canvas.height = height * dpr;
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-          const bgColor = isCyanTheme ? '#030808' : '#0a0a0b';
+          const bgColor = '#0a0a0b';
           ctx.fillStyle = bgColor;
           ctx.fillRect(0, 0, actualWidth, height);
 
@@ -104,15 +100,15 @@ export const ChannelLevelsCompact: React.FC<ChannelLevelsCompactProps> = ({
 
           for (let i = 0; i < numChannels; i++) {
             const y = startY + i * (barHeight + 3);
-            ctx.fillStyle = isCyanTheme ? 'rgba(0, 255, 255, 0.5)' : 'rgba(255, 255, 255, 0.4)';
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
             ctx.font = '9px monospace';
             ctx.textAlign = 'left';
             ctx.fillText(`${i + 1}`, 4, y + barHeight - 1);
-            ctx.fillStyle = isCyanTheme ? 'rgba(0, 255, 255, 0.1)' : 'rgba(255, 255, 255, 0.1)';
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.1)';
             ctx.fillRect(20, y, barMaxWidth, barHeight);
           }
 
-          ctx.fillStyle = isCyanTheme ? 'rgba(0, 255, 255, 0.4)' : 'rgba(255, 255, 255, 0.3)';
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
           ctx.font = '10px sans-serif';
           ctx.textAlign = 'center';
           ctx.fillText('Channel Levels', actualWidth / 2, height - 3);
@@ -144,7 +140,6 @@ export const ChannelLevelsCompact: React.FC<ChannelLevelsCompactProps> = ({
 
       const nc = numChannelsRef.current;
       const h = heightRef.current;
-      const cyan = isCyanThemeRef.current;
 
       const dpr = window.devicePixelRatio || 1;
       const actualWidth = cachedWidthRef.current || 200;
@@ -206,7 +201,7 @@ export const ChannelLevelsCompact: React.FC<ChannelLevelsCompactProps> = ({
       }
 
       // Draw
-      const bgColor = cyan ? '#030808' : '#0a0a0b';
+      const bgColor = '#0a0a0b';
       ctx.fillStyle = bgColor;
       ctx.fillRect(0, 0, actualWidth, h);
 
@@ -217,25 +212,19 @@ export const ChannelLevelsCompact: React.FC<ChannelLevelsCompactProps> = ({
       // PERF: Reuse cached gradient — only recreate when width or theme changes
       const gc = gradientCacheRef.current;
       let barGradient: CanvasGradient;
-      if (gc && gc.width === barMaxWidth && gc.cyan === cyan) {
+      if (gc && gc.width === barMaxWidth) {
         barGradient = gc.gradient;
       } else {
         barGradient = ctx.createLinearGradient(20, 0, 20 + barMaxWidth, 0);
-        if (cyan) {
-          barGradient.addColorStop(0, 'rgba(0, 200, 200, 0.8)');
-          barGradient.addColorStop(0.7, 'rgba(0, 255, 255, 1)');
-          barGradient.addColorStop(1, 'rgba(255, 100, 100, 1)');
-        } else {
-          barGradient.addColorStop(0, 'rgba(0, 180, 140, 0.8)');
-          barGradient.addColorStop(0.7, 'rgba(0, 212, 170, 1)');
-          barGradient.addColorStop(1, 'rgba(255, 80, 80, 1)');
-        }
-        gradientCacheRef.current = { gradient: barGradient, width: barMaxWidth, cyan };
+        barGradient.addColorStop(0, 'rgba(0, 180, 140, 0.8)');
+        barGradient.addColorStop(0.7, 'rgba(0, 212, 170, 1)');
+        barGradient.addColorStop(1, 'rgba(255, 80, 80, 1)');
+        gradientCacheRef.current = { gradient: barGradient, width: barMaxWidth };
       }
 
-      const labelColor = cyan ? 'rgba(0, 255, 255, 0.5)' : 'rgba(255, 255, 255, 0.4)';
-      const bgBarColor = cyan ? 'rgba(0, 255, 255, 0.1)' : 'rgba(255, 255, 255, 0.1)';
-      const peakColor = cyan ? '#00ffff' : '#ff4444';
+      const labelColor = 'rgba(255, 255, 255, 0.4)';
+      const bgBarColor = 'rgba(255, 255, 255, 0.1)';
+      const peakColor = '#ff4444';
 
       ctx.font = '9px monospace';
       ctx.textAlign = 'left';
@@ -264,7 +253,7 @@ export const ChannelLevelsCompact: React.FC<ChannelLevelsCompactProps> = ({
         }
       }
 
-      ctx.fillStyle = cyan ? 'rgba(0, 255, 255, 0.4)' : 'rgba(255, 255, 255, 0.3)';
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.3)';
       ctx.font = '10px sans-serif';
       ctx.textAlign = 'center';
       ctx.fillText('Channel Levels', actualWidth / 2, h - 3);
@@ -280,7 +269,7 @@ export const ChannelLevelsCompact: React.FC<ChannelLevelsCompactProps> = ({
         animationRef.current = null;
       }
     };
-  }, [isPlaying, numChannels, height, isCyanTheme]);
+  }, [isPlaying, numChannels, height]);
 
   return (
     <div ref={containerRef} className={width === 'auto' ? 'w-full' : ''}>

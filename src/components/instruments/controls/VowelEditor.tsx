@@ -35,11 +35,11 @@ export const VowelEditor: React.FC<VowelEditorProps> = ({
   onLoopToggle,
   accentColor,
 }) => {
-  const { isCyan: isCyanTheme, accent } = useInstrumentColors('#ffcc33');
+  const { accent } = useInstrumentColors('#ffcc33');
   const color = accentColor ?? accent;
-  const panelBorder = isCyanTheme ? 'rgba(0, 255, 255, 0.2)' : 'rgba(255,255,255,0.08)';
-  const mutedColor = isCyanTheme ? '#006060' : '#94a3b8';
-  const bgColor = isCyanTheme ? 'rgba(0, 20, 20, 0.4)' : 'rgba(0,0,0,0.3)';
+  const panelBorder = 'rgba(255,255,255,0.08)';
+  const mutedColor = '#94a3b8';
+  const bgColor = 'rgba(0,0,0,0.3)';
 
   const addVowel = (code: string) => {
     onChange([...vowelSequence, code]);
@@ -89,7 +89,7 @@ export const VowelEditor: React.FC<VowelEditorProps> = ({
               padding: '4px 2px',
               borderRadius: 4,
               border: `1px solid ${panelBorder}`,
-              background: isCyanTheme ? '#041010' : '#0d1117',
+              background: '#0d1117',
               cursor: 'pointer',
               transition: 'all 0.1s',
             }}
@@ -98,7 +98,7 @@ export const VowelEditor: React.FC<VowelEditorProps> = ({
               e.currentTarget.style.borderColor = `${color}66`;
             }}
             onMouseLeave={(e) => {
-              e.currentTarget.style.background = isCyanTheme ? '#041010' : '#0d1117';
+              e.currentTarget.style.background = '#0d1117';
               e.currentTarget.style.borderColor = panelBorder;
             }}
           >
@@ -220,7 +220,7 @@ export const VowelEditor: React.FC<VowelEditorProps> = ({
         {/* Toggle switch */}
         <div style={{
           width: 40, height: 20, borderRadius: 10,
-          background: loopSingle ? color : (isCyanTheme ? '#0a1a1a' : '#334155'),
+          background: loopSingle ? color : ('#334155'),
           border: `1px solid ${loopSingle ? color : panelBorder}`,
           position: 'relative',
           flexShrink: 0,
@@ -228,7 +228,7 @@ export const VowelEditor: React.FC<VowelEditorProps> = ({
         }}>
           <div style={{
             width: 16, height: 16, borderRadius: 8,
-            background: isCyanTheme ? '#030808' : '#fff',
+            background: '#fff',
             position: 'absolute', top: 1,
             left: loopSingle ? 21 : 2,
             transition: 'left 0.2s',

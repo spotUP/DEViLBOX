@@ -160,7 +160,7 @@ export const HippelCoSoControls: React.FC<HippelCoSoControlsProps> = ({
     return chipEditorRef.current;
   }
 
-  const { isCyan, accent, knob, dim, panelBg, panelStyle } = useInstrumentColors('#44aaff', { knob: '#66bbff', dim: '#001833' });
+  const { accent, knob, dim, panelBg, panelStyle } = useInstrumentColors('#44aaff', { knob: '#66bbff', dim: '#001833' });
 
   /**
    * Like `upd`, but also writes a single byte to chip RAM when a UADE context is
@@ -389,7 +389,7 @@ export const HippelCoSoControls: React.FC<HippelCoSoControlsProps> = ({
             style={{
               color: activeTab === id ? accent : '#666',
               borderBottom: activeTab === id ? `2px solid ${accent}` : '2px solid transparent',
-              background: activeTab === id ? (isCyan ? '#041510' : '#000e1a') : 'transparent',
+              background: activeTab === id ? ('#000e1a') : 'transparent',
             }}
           >
             {label}

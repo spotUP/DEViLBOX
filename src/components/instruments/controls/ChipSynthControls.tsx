@@ -33,10 +33,9 @@ const SpeechTextInput: React.FC<{
   placeholder: string;
   accent: string;
   border: string;
-  isCyan: boolean;
   onCommit: (text: string) => void;
   onSpeak: (text: string) => void;
-}> = ({ value, placeholder, accent, border, isCyan, onCommit, onSpeak }) => {
+}> = ({ value, placeholder, accent, border, onCommit, onSpeak }) => {
   const [draft, setDraft] = useState(value);
   const lastPropRef = useRef(value);
   // Adopt external changes (phoneme toggle, preset restore) without fighting typing.
@@ -58,8 +57,8 @@ const SpeechTextInput: React.FC<{
       }}
       placeholder={placeholder}
       style={{
-        background: isCyan ? '#041010' : '#0d1117',
-        color: isCyan ? '#00ffff' : accent,
+        background: '#0d1117',
+        color: accent,
         border: `1px solid ${border}`,
         borderRadius: 6,
         padding: '8px 12px',
@@ -94,7 +93,7 @@ export const ChipSynthControls: React.FC<ChipSynthControlsProps> = ({
   onSpeak,
 }) => {
   const chipDef = useMemo(() => getChipSynthDef(synthType), [synthType]);
-  const { isCyan: isCyanTheme, accent: accentColor, knob: knobColor } = useInstrumentColors(chipDef?.color ?? '#ffcc33');
+  const { accent: accentColor, knob: knobColor } = useInstrumentColors(chipDef?.color ?? '#ffcc33');
   const [activeOpTab, setActiveOpTab] = useState(0); // 0 = Global, 1-N = Operators
   // ROMs load asynchronously after this component first renders. Without subscribing,
   // the ROM Speech list keeps the static labels from chipParameters.ts instead of the
@@ -198,10 +197,10 @@ export const ChipSynthControls: React.FC<ChipSynthControlsProps> = ({
 
   if (!chipDef) return null;
 
-  const bgColor = isCyanTheme ? 'rgba(0, 20, 20, 0.4)' : 'rgba(0,0,0,0.3)';
-  const textColor = isCyanTheme ? '#00ffff' : '#e2e8f0';
-  const mutedColor = isCyanTheme ? '#006060' : '#94a3b8';
-  const panelBorder = isCyanTheme ? 'rgba(0, 255, 255, 0.2)' : 'rgba(255,255,255,0.08)';
+  const bgColor = 'rgba(0,0,0,0.3)';
+  const textColor = '#e2e8f0';
+  const mutedColor = '#94a3b8';
+  const panelBorder = 'rgba(255,255,255,0.08)';
 
   const renderParam = (param: ChipParameterDef, keyPrefix = '') => {
     const paramKey = keyPrefix ? `${keyPrefix}${param.key}` : param.key;
@@ -214,7 +213,7 @@ export const ChipSynthControls: React.FC<ChipSynthControlsProps> = ({
             onClick={() => onParamChange(paramKey, currentValue ? 0 : 1)}
             style={{
               width: 48, height: 24, borderRadius: 12,
-              background: currentValue ? accentColor : (isCyanTheme ? '#0a1a1a' : '#334155'),
+              background: currentValue ? accentColor : ('#334155'),
               border: `1px solid ${currentValue ? accentColor : panelBorder}`,
               cursor: 'pointer', position: 'relative',
               transition: 'background 0.2s',
@@ -222,7 +221,7 @@ export const ChipSynthControls: React.FC<ChipSynthControlsProps> = ({
           >
             <div style={{
               width: 18, height: 18, borderRadius: 9,
-              background: isCyanTheme ? '#030808' : '#fff',
+              background: '#fff',
               position: 'absolute', top: 2,
               left: currentValue ? 27 : 3,
               transition: 'left 0.2s',
@@ -286,7 +285,6 @@ export const ChipSynthControls: React.FC<ChipSynthControlsProps> = ({
               placeholder={param.placeholder || (showPhonemes ? 'Phonemes: [HEH4LOW] [WERLD] ...' : 'Enter text to speak')}
               accent={accentColor}
               border={showPhonemes ? '#ff6b00' : panelBorder}
-              isCyan={isCyanTheme}
               onCommit={(text) => onTextChange?.(paramKey, text)}
               onSpeak={(text) => { if (isSpeechText) onSpeak?.(text); }}
             />
@@ -374,7 +372,7 @@ export const ChipSynthControls: React.FC<ChipSynthControlsProps> = ({
             onChange={(v) => onParamChange(paramKey, Number(v))}
             options={selectOptions}
             style={{
-              background: isCyanTheme ? '#041010' : '#1e293b',
+              background: '#1e293b',
               color: textColor,
               border: `1px solid ${panelBorder}`,
               borderRadius: 6, padding: '4px 8px',
@@ -455,7 +453,7 @@ export const ChipSynthControls: React.FC<ChipSynthControlsProps> = ({
       {chipDef.romConfig && onRomUpload && (
         <div style={{
           background: bgColor,
-          border: `1px solid ${parameters._romsLoaded ? (isCyanTheme ? 'rgba(0,255,128,0.3)' : 'rgba(34,197,94,0.3)') : (isCyanTheme ? 'rgba(255,100,100,0.3)' : 'rgba(239,68,68,0.3)')}`,
+          border: `1px solid ${parameters._romsLoaded ? ('rgba(34,197,94,0.3)') : ('rgba(239,68,68,0.3)')}`,
           borderRadius: 8,
           padding: '8px 12px',
           marginBottom: 8,
@@ -474,11 +472,11 @@ export const ChipSynthControls: React.FC<ChipSynthControlsProps> = ({
               padding: '2px 6px',
               borderRadius: 4,
               background: parameters._romsLoaded
-                ? (isCyanTheme ? 'rgba(0,255,128,0.15)' : 'rgba(34,197,94,0.15)')
-                : (isCyanTheme ? 'rgba(255,100,100,0.15)' : 'rgba(239,68,68,0.15)'),
+                ? ('rgba(34,197,94,0.15)')
+                : ('rgba(239,68,68,0.15)'),
               color: parameters._romsLoaded
-                ? (isCyanTheme ? '#00ff80' : '#22c55e')
-                : (isCyanTheme ? '#ff6464' : '#ef4444'),
+                ? ('#22c55e')
+                : ('#ef4444'),
             }}>
               {parameters._romsLoaded ? 'ROMS READY' : 'ROMS MISSING'}
             </div>
@@ -512,7 +510,7 @@ export const ChipSynthControls: React.FC<ChipSynthControlsProps> = ({
                 padding: '3px 8px',
                 borderRadius: 4,
                 border: `1px solid ${panelBorder}`,
-                background: isCyanTheme ? '#041010' : '#1e293b',
+                background: '#1e293b',
                 color: accentColor,
                 cursor: 'pointer',
               }}>
@@ -569,7 +567,7 @@ export const ChipSynthControls: React.FC<ChipSynthControlsProps> = ({
                   border: `1px solid ${parameters._program === i ? accentColor : panelBorder}`,
                   background: parameters._program === i
                     ? `${accentColor}22`
-                    : (isCyanTheme ? '#041010' : '#1e293b'),
+                    : ('#1e293b'),
                   color: parameters._program === i ? accentColor : textColor,
                   fontSize: 11,
                   cursor: 'pointer',

@@ -4,7 +4,6 @@
  */
 
 import React, { useEffect, useRef, useState } from 'react';
-import { useThemeStore } from '@stores/useThemeStore';
 
 interface LogoAnimationProps {
   height?: number;
@@ -34,8 +33,6 @@ const LogoAnimationComponent: React.FC<LogoAnimationProps> = ({
   // Use refs for animation state to avoid stale closure issues
   const animationCompleteRef = useRef(false);
 
-  const { currentThemeId } = useThemeStore();
-  const isCyanTheme = currentThemeId === 'cyan-lineart';
 
   // Load SVG content once on mount
   useEffect(() => {
@@ -85,9 +82,6 @@ const LogoAnimationComponent: React.FC<LogoAnimationProps> = ({
     };
   }, []);
 
-  // Ref for isCyanTheme inside animation loop
-  const isCyanThemeRef = useRef(isCyanTheme);
-  useEffect(() => { isCyanThemeRef.current = isCyanTheme; }, [isCyanTheme]);
 
   // Start/stop animation loop - defined inside effect to avoid self-referencing
   useEffect(() => {
@@ -102,7 +96,7 @@ const LogoAnimationComponent: React.FC<LogoAnimationProps> = ({
       }
 
       const container = svgContainerRef.current;
-      const baseColor = isCyanThemeRef.current ? '#00ffff' : '#00d4aa';
+      const baseColor = '#00d4aa';
 
       container.style.color = baseColor;
       container.style.transform = 'scale(1.5)';
@@ -136,7 +130,7 @@ const LogoAnimationComponent: React.FC<LogoAnimationProps> = ({
     onCompleteRef.current?.();
   };
 
-  const defaultColor = isCyanTheme ? '#00ffff' : '#00d4aa';
+  const defaultColor = '#00d4aa';
 
   return (
     <div

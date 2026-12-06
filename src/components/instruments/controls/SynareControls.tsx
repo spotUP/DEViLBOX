@@ -27,15 +27,11 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
   useEffect(() => { configRef.current = config; }, [config]);
 
   // Theme-aware styling
-  const { isCyan: isCyanTheme, accent: accentColor, knob: knobColor, panelBg, panelStyle } = useInstrumentColors('#ffcc00', { knob: '#ff9900' });
+  const { accent: accentColor, knob: knobColor, panelBg, panelStyle } = useInstrumentColors('#ffcc00', { knob: '#ff9900' });
 
   // Background styles
-  const mainBg = isCyanTheme
-    ? 'bg-[#030808]'
-    : 'bg-dark-bg';
-  const headerBg = isCyanTheme
-    ? 'bg-[#041010] border-b-2 border-accent-highlight'
-    : 'bg-gradient-to-r from-[#2a2a2a] to-[#1a1a1a] border-b-4 border-[#ffcc00]';
+  const mainBg = 'bg-dark-bg';
+  const headerBg = 'bg-gradient-to-r from-[#2a2a2a] to-[#1a1a1a] border-b-4 border-[#ffcc00]';
 
   // Helpers
   const updateOsc = (updates: Partial<typeof config.oscillator>) => {
@@ -74,8 +70,8 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
       {/* Pitch & Tone Section */}
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center gap-2 mb-2">
-          <Speaker size={16} className={isCyanTheme ? 'text-accent-highlight' : 'text-yellow-500'} />
-          <h3 className={`font-bold ${isCyanTheme ? 'text-accent-highlight' : 'text-yellow-400'}`}>PITCH & TONE</h3>
+          <Speaker size={16} className={'text-yellow-500'} />
+          <h3 className={`font-bold ${'text-yellow-400'}`}>PITCH & TONE</h3>
         </div>
         
         <div className="flex flex-wrap gap-3 items-end">
@@ -168,8 +164,8 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
-            <Wind size={16} className={isCyanTheme ? 'text-accent-highlight' : 'text-yellow-500'} />
-            <h3 className={`font-bold ${isCyanTheme ? 'text-accent-highlight' : 'text-yellow-400'}`}>NOISE</h3>
+            <Wind size={16} className={'text-yellow-500'} />
+            <h3 className={`font-bold ${'text-yellow-400'}`}>NOISE</h3>
           </div>
           <label className="flex items-center gap-2 cursor-pointer">
             <span className="text-xs text-text-muted">Enable</span>
@@ -177,7 +173,7 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
               type="checkbox"
               checked={config.noise.enabled}
               onChange={(e) => updateNoise({ enabled: e.target.checked })}
-              className={`w-4 h-4 rounded border-2 bg-transparent cursor-pointer ${isCyanTheme ? 'border-accent-highlight checked:bg-accent-highlight' : 'border-yellow-500 checked:bg-yellow-500'}`}
+              className={`w-4 h-4 rounded border-2 bg-transparent cursor-pointer ${'border-yellow-500 checked:bg-yellow-500'}`}
             />
           </label>
         </div>
@@ -230,8 +226,8 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
-            <MoveDown size={16} className={isCyanTheme ? 'text-accent-highlight' : 'text-yellow-500'} />
-            <h3 className={`font-bold ${isCyanTheme ? 'text-accent-highlight' : 'text-yellow-400'}`}>PITCH SWEEP</h3>
+            <MoveDown size={16} className={'text-yellow-500'} />
+            <h3 className={`font-bold ${'text-yellow-400'}`}>PITCH SWEEP</h3>
           </div>
           <label className="flex items-center gap-2 cursor-pointer">
             <span className="text-xs text-text-muted">Enable</span>
@@ -239,7 +235,7 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
               type="checkbox"
               checked={config.sweep.enabled}
               onChange={(e) => updateSweep({ enabled: e.target.checked })}
-              className={`w-4 h-4 rounded border-2 bg-transparent cursor-pointer ${isCyanTheme ? 'border-accent-highlight checked:bg-accent-highlight' : 'border-yellow-500 checked:bg-yellow-500'}`}
+              className={`w-4 h-4 rounded border-2 bg-transparent cursor-pointer ${'border-yellow-500 checked:bg-yellow-500'}`}
             />
           </label>
         </div>
@@ -275,8 +271,8 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
       {/* Filter Section */}
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center gap-2 mb-2">
-          <Activity size={16} className={isCyanTheme ? 'text-accent-highlight' : 'text-yellow-500'} />
-          <h3 className={`font-bold ${isCyanTheme ? 'text-accent-highlight' : 'text-yellow-400'}`}>FILTER</h3>
+          <Activity size={16} className={'text-yellow-500'} />
+          <h3 className={`font-bold ${'text-yellow-400'}`}>FILTER</h3>
         </div>
         
         <div className="flex flex-wrap gap-3 items-end">
@@ -335,8 +331,8 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
-            <Waves size={16} className={isCyanTheme ? 'text-accent-highlight' : 'text-yellow-500'} />
-            <h3 className={`font-bold ${isCyanTheme ? 'text-accent-highlight' : 'text-yellow-400'}`}>MODULATION</h3>
+            <Waves size={16} className={'text-yellow-500'} />
+            <h3 className={`font-bold ${'text-yellow-400'}`}>MODULATION</h3>
           </div>
           <label className="flex items-center gap-2 cursor-pointer">
             <span className="text-xs text-text-muted">Enable</span>
@@ -344,7 +340,7 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
               type="checkbox"
               checked={config.lfo.enabled}
               onChange={(e) => onChange({ lfo: { ...config.lfo, enabled: e.target.checked } })}
-              className={`w-4 h-4 rounded border-2 bg-transparent cursor-pointer ${isCyanTheme ? 'border-accent-highlight checked:bg-accent-highlight' : 'border-yellow-500 checked:bg-yellow-500'}`}
+              className={`w-4 h-4 rounded border-2 bg-transparent cursor-pointer ${'border-yellow-500 checked:bg-yellow-500'}`}
             />
           </label>
         </div>
@@ -394,9 +390,7 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
               onTouchEnd={() => handleThrow(false)}
               className={`
                 w-12 h-12 rounded-full flex items-center justify-center transition-all active:scale-95
-                ${isCyanTheme 
-                  ? 'bg-accent-highlight/20 border-2 border-accent-highlight text-accent-highlight' 
-                  : 'bg-yellow-500/20 border-2 border-yellow-500 text-yellow-500'}
+                ${'bg-yellow-500/20 border-2 border-yellow-500 text-yellow-500'}
                 hover:shadow-[0_0_15px_rgba(255,204,0,0.4)]
               `}
               title="Momentary Reverb Throw"
@@ -419,7 +413,7 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
           </div>
           <div>
             <h2 className="text-xl font-black tracking-tight" style={{ color: accentColor }}>SYNARE 3</h2>
-            <p className={`text-[10px] uppercase tracking-widest ${isCyanTheme ? 'text-accent-highlight' : 'text-text-secondary'}`}>Electronic Percussion</p>
+            <p className={`text-[10px] uppercase tracking-widest ${'text-text-secondary'}`}>Electronic Percussion</p>
           </div>
         </div>
       </div>

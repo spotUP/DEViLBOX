@@ -15,11 +15,11 @@ export const GranularControls: React.FC<GranularControlsProps> = ({
   const configRef = useRef(config);
   useEffect(() => { configRef.current = config; }, [config]);
 
-  const { isCyan: isCyanTheme, accent: accentColor, knob: knobColor, panelBg, panelStyle } = useInstrumentColors('#a78bfa');
-  const knobColor2 = isCyanTheme ? '#00cccc' : '#8b5cf6';
-  const knobColor3 = isCyanTheme ? '#009999' : '#7c3aed';
-  const knobColorEnv = isCyanTheme ? '#00aaaa' : '#c4b5fd';
-  const knobColorFilter = isCyanTheme ? '#008888' : '#6d28d9';
+  const { accent: accentColor, knob: knobColor, panelBg, panelStyle } = useInstrumentColors('#a78bfa');
+  const knobColor2 = '#8b5cf6';
+  const knobColor3 = '#7c3aed';
+  const knobColorEnv = '#c4b5fd';
+  const knobColorFilter = '#6d28d9';
 
   const update = useCallback((key: keyof GranularConfig, value: number | boolean | string) => {
     onChange({ [key]: value } as Partial<GranularConfig>);

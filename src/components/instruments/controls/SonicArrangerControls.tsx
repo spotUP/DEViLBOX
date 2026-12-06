@@ -291,7 +291,7 @@ export const SonicArrangerControls: React.FC<SonicArrangerControlsProps> = ({
     return chipEditorRef.current;
   }, []);
 
-  const { isCyan, accent, knob, dim, panelBg, panelStyle } = useInstrumentColors('#ff8844', { knob: '#ffaa66', dim: '#331a00' });
+  const { accent, knob, dim, panelBg, panelStyle } = useInstrumentColors('#ff8844', { knob: '#ffaa66', dim: '#331a00' });
 
   const updateParam = useCallback(<K extends keyof SonicArrangerConfig>(
     key: K,
@@ -726,7 +726,7 @@ export const SonicArrangerControls: React.FC<SonicArrangerControlsProps> = ({
             style={{
               color: activeTab === id ? accent : '#666',
               borderBottom: activeTab === id ? `2px solid ${accent}` : '2px solid transparent',
-              background: activeTab === id ? (isCyan ? '#041510' : '#140a00') : 'transparent',
+              background: activeTab === id ? ('#140a00') : 'transparent',
             }}>
             {label}
           </button>

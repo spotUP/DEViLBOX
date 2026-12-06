@@ -11,7 +11,6 @@ import { Knob } from '@components/controls/Knob';
 import { Plus, Power, Trash2, ArrowUp, ArrowDown } from 'lucide-react';
 import type { NeuralModelInfo } from '@typedefs/pedalboard';
 import type { NeuralPedalboard, PedalboardEffect } from '@typedefs/pedalboard';
-import { useThemeStore } from '@stores';
 import { ScrollLockContainer } from '@components/ui/ScrollLockContainer';
 import { Modal } from '@components/ui/Modal';
 
@@ -36,13 +35,11 @@ export const PedalboardManager: React.FC<PedalboardManagerProps> = ({
   const [modelBrowserOpen, setModelBrowserOpen] = useState(false);
   const [editingEffectIndex, setEditingEffectIndex] = useState<number | null>(null);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
-  const currentThemeId = useThemeStore((state) => state.currentThemeId);
-  const isCyanTheme = currentThemeId === 'cyan-lineart';
 
-  const accentColor = isCyanTheme ? '#00ffff' : '#ffcc00';
-  const bgColor = isCyanTheme ? '#030808' : 'var(--color-bg-tertiary)';
-  const panelBg = isCyanTheme ? '#051515' : 'var(--color-bg-tertiary)';
-  const borderColor = isCyanTheme ? '#0a3030' : 'var(--color-border-light)';
+  const accentColor = '#ffcc00';
+  const bgColor = 'var(--color-bg-tertiary)';
+  const panelBg = 'var(--color-bg-tertiary)';
+  const borderColor = 'var(--color-border-light)';
 
   // Safe onChange wrapper with error handling
   const safeOnChange = useCallback((updatedPedalboard: NeuralPedalboard) => {

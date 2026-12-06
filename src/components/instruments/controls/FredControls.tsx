@@ -112,7 +112,7 @@ export const FredControls: React.FC<FredControlsProps> = ({ config, onChange, ua
     return chipEditorRef.current;
   }
 
-  const { isCyan, accent, knob, dim, panelBg, panelStyle } = useInstrumentColors('#ff8800', { knob: '#ffaa44', dim: '#332200' });
+  const { accent, knob, dim, panelBg, panelStyle } = useInstrumentColors('#ff8800', { knob: '#ffaa44', dim: '#332200' });
 
   async function updWithChipRam<K extends keyof FredConfig>(
     key: K,
@@ -343,7 +343,7 @@ export const FredControls: React.FC<FredControlsProps> = ({ config, onChange, ua
             style={{
               color: activeTab === id ? accent : '#666',
               borderBottom: activeTab === id ? `2px solid ${accent}` : '2px solid transparent',
-              background: activeTab === id ? (isCyan ? '#041510' : '#1a0e00') : 'transparent',
+              background: activeTab === id ? ('#1a0e00') : 'transparent',
             }}>
             {label}
           </button>

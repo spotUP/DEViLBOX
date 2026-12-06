@@ -5,7 +5,7 @@
 
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { CustomSelect } from '@components/common/CustomSelect';
-import { useTrackerStore, useAutomationStore, useThemeStore } from '@stores';
+import { useTrackerStore, useAutomationStore } from '@stores';
 import { AutomationCurveCanvas } from './AutomationCurve';
 import { useChannelAutomationParams } from '@hooks/useChannelAutomationParams';
 import { useAutomationRecording } from '@hooks/useAutomationRecording';
@@ -35,13 +35,11 @@ export const AutomationPanel: React.FC = () => {
   useAutomationRecording();
 
   // Theme-aware colors for "has data" indicator
-  const currentThemeId = useThemeStore((state) => state.currentThemeId);
-  const isCyanTheme = currentThemeId === 'cyan-lineart';
-  const hasDataBg = isCyanTheme ? 'bg-accent-highlight/20' : 'bg-accent-warning/20';
-  const hasDataText = isCyanTheme ? 'text-accent-highlight' : 'text-accent-warning';
-  const hasDataBorder = isCyanTheme ? 'border-accent-highlight' : 'border-accent-warning';
-  const hasDataHover = isCyanTheme ? 'hover:bg-accent-highlight/30' : 'hover:bg-accent-warning/30';
-  const hasDataDot = isCyanTheme ? 'bg-accent-highlight' : 'bg-accent-warning';
+  const hasDataBg = 'bg-accent-warning/20';
+  const hasDataText = 'text-accent-warning';
+  const hasDataBorder = 'border-accent-warning';
+  const hasDataHover = 'hover:bg-accent-warning/30';
+  const hasDataDot = 'bg-accent-warning';
 
   const pattern = patterns[currentPatternIndex];
   const numChannels = pattern?.channels.length || 4;

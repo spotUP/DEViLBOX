@@ -245,7 +245,6 @@ export interface SynthTypeDispatcherProps {
   handleBake: () => Promise<void>;
   handleBakePro: () => Promise<void>;
   handleUnbake: () => void;
-  isCyanTheme: boolean;
 }
 
 export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
@@ -253,7 +252,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   vizMode, setVizMode, uiMode, setUIMode,
   vstUiMode, setVstUiMode,
   isBaked, isBaking, handleBake, handleBakePro, handleUnbake,
-  isCyanTheme,
 }) => {
   const [sidViewMode, setSidViewMode] = useState<'original' | 'unified'>('original');
 
@@ -263,7 +261,6 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
     onVizModeChange: setVizMode,
     isBaked, isBaking,
     onBake: handleBake, onBakePro: handleBakePro, onUnbake: handleUnbake,
-    isCyanTheme,
   };
 
   const handleTB303Change = useCallback((updates: Partial<typeof instrument.tb303>) => {
@@ -788,9 +785,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   // TB-303 EDITOR
   // ============================================================================
   if (editorMode === 'tb303' && instrument.tb303) {
-    const mainBg = isCyanTheme
-      ? 'bg-[#030808]'
-      : 'bg-dark-bg';
+    const mainBg = 'bg-dark-bg';
 
     return (
       <div className={`synth-editor-container ${mainBg}`}>
@@ -2127,10 +2122,8 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   // ============================================================================
   if (editorMode === 'v2') {
     if (instrument.v2Speech || instrument.synthType === 'V2Speech') {
-      const accentColor = isCyanTheme ? '#00ffff' : '#ffaa00';
-      const headerBg = isCyanTheme
-        ? 'bg-[#041010] border-b-2 border-accent-highlight'
-        : 'bg-gradient-to-r from-[#2a2a2a] to-[#1a1a1a] border-b-4 border-[#ffaa00]';
+      const accentColor = '#ffaa00';
+      const headerBg = 'bg-gradient-to-r from-[#2a2a2a] to-[#1a1a1a] border-b-4 border-[#ffaa00]';
 
       const handleDisableSpeech = () => {
         handleChange({ v2Speech: undefined });
@@ -2157,7 +2150,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                     </div>
                     <div>
                       <h2 className="text-xl font-black tracking-tight" style={{ color: accentColor }}>V2 SPEECH</h2>
-                      <p className={`text-[10px] uppercase tracking-widest ${isCyanTheme ? 'text-accent-highlight' : 'text-text-secondary'}`}>Lisa Engine / Ronan</p>
+                      <p className={`text-[10px] uppercase tracking-widest ${'text-text-secondary'}`}>Lisa Engine / Ronan</p>
                     </div>
                   </div>
 
@@ -2221,10 +2214,8 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   // SAM SPEECH EDITOR
   // ============================================================================
   if (editorMode === 'sam') {
-    const accentColor = isCyanTheme ? '#00ffff' : '#ffcc33';
-    const headerBg = isCyanTheme
-      ? 'bg-[#041010] border-b-2 border-accent-highlight'
-      : 'bg-gradient-to-r from-[#2a2a2a] to-[#1a1a1a] border-b-4 border-[#ffcc33]';
+    const accentColor = '#ffcc33';
+    const headerBg = 'bg-gradient-to-r from-[#2a2a2a] to-[#1a1a1a] border-b-4 border-[#ffcc33]';
 
     const samConfig = deepMerge(DEFAULT_SAM, instrument.sam || {});
 
@@ -2249,7 +2240,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                   </div>
                   <div>
                     <h2 className="text-xl font-black tracking-tight" style={{ color: accentColor }}>SAM</h2>
-                    <p className={`text-[10px] uppercase tracking-widest ${isCyanTheme ? 'text-accent-highlight' : 'text-text-secondary'}`}>Software Automatic Mouth</p>
+                    <p className={`text-[10px] uppercase tracking-widest ${'text-text-secondary'}`}>Software Automatic Mouth</p>
                   </div>
                 </div>
 
@@ -2289,10 +2280,8 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   // PINK TROMBONE VOCAL TRACT EDITOR
   // ============================================================================
   if (editorMode === 'pinktrombone') {
-    const accentColor = isCyanTheme ? '#00ffff' : '#ff6699';
-    const headerBg = isCyanTheme
-      ? 'bg-[#041010] border-b-2 border-accent-highlight'
-      : 'bg-gradient-to-r from-[#2a2a2a] to-[#1a1a1a] border-b-4 border-[#ff6699]';
+    const accentColor = '#ff6699';
+    const headerBg = 'bg-gradient-to-r from-[#2a2a2a] to-[#1a1a1a] border-b-4 border-[#ff6699]';
 
     const ptConfig = deepMerge(DEFAULT_PINK_TROMBONE, instrument.pinkTrombone || {});
 
@@ -2317,7 +2306,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                   </div>
                   <div>
                     <h2 className="text-xl font-black tracking-tight" style={{ color: accentColor }}>Pink Trombone</h2>
-                    <p className={`text-[10px] uppercase tracking-widest ${isCyanTheme ? 'text-accent-highlight' : 'text-text-secondary'}`}>Vocal Tract Synthesizer</p>
+                    <p className={`text-[10px] uppercase tracking-widest ${'text-text-secondary'}`}>Vocal Tract Synthesizer</p>
                   </div>
                 </div>
 
@@ -2357,10 +2346,8 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   // DECTALK SPEECH SYNTHESIZER EDITOR
   // ============================================================================
   if (editorMode === 'dectalk') {
-    const accentColor = isCyanTheme ? '#00ffff' : '#00ff88';
-    const headerBg = isCyanTheme
-      ? 'bg-[#041010] border-b-2 border-accent-highlight'
-      : 'bg-gradient-to-r from-[#1a2a1a] to-[#151515] border-b-4 border-[#00ff88]';
+    const accentColor = '#00ff88';
+    const headerBg = 'bg-gradient-to-r from-[#1a2a1a] to-[#151515] border-b-4 border-[#00ff88]';
 
     const dtConfig = deepMerge(DEFAULT_DECTALK, instrument.dectalk || {});
 
@@ -2385,7 +2372,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                   </div>
                   <div>
                     <h2 className="text-xl font-black tracking-tight" style={{ color: accentColor }}>DECtalk</h2>
-                    <p className={`text-[10px] uppercase tracking-widest ${isCyanTheme ? 'text-accent-highlight' : 'text-text-secondary'}`}>Formant Speech Synthesizer</p>
+                    <p className={`text-[10px] uppercase tracking-widest ${'text-text-secondary'}`}>Formant Speech Synthesizer</p>
                   </div>
                 </div>
 
@@ -2754,10 +2741,8 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   // DX7 EDITOR (Yamaha DX7 FM synth — patch browser + voice selector)
   // ============================================================================
   if (editorMode === 'dexed' || instrument.synthType === 'DX7') {
-    const dexedAccentColor = isCyanTheme ? '#00ffff' : '#d4a017';
-    const dexedHeaderBg = isCyanTheme
-      ? 'bg-[#0a0a00] border-b-2 border-amber-500/60'
-      : 'bg-gradient-to-r from-[#1a1a10] to-[#151510] border-b-4 border-amber-600';
+    const dexedAccentColor = '#d4a017';
+    const dexedHeaderBg = 'bg-gradient-to-r from-[#1a1a10] to-[#151510] border-b-4 border-amber-600';
     const hasHardware = hasHardwareUI(instrument.synthType);
 
     return (
@@ -2799,7 +2784,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                   </div>
                   <div>
                     <h2 className="text-xl font-black tracking-tight" style={{ color: dexedAccentColor }}>YAMAHA DX7</h2>
-                    <p className={`text-[10px] uppercase tracking-widest ${isCyanTheme ? 'text-amber-400/60' : 'text-amber-600/80'}`}>6-Operator FM Synthesis</p>
+                    <p className={`text-[10px] uppercase tracking-widest ${'text-amber-600/80'}`}>6-Operator FM Synthesis</p>
                   </div>
                 </div>
 
@@ -2902,11 +2887,9 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   // TONE AM SYNTH (Tone.js Amplitude Modulation)
   // ============================================================================
   if (editorMode === 'toneAM') {
-    const toneAMKnobColor = isCyanTheme ? '#00ffff' : '#e879f9';
-    const toneAMPanelBg = isCyanTheme
-      ? 'bg-[#051515] border-accent-highlight/20'
-      : 'bg-[#1a1a1a] border-dark-border';
-    const toneAMAccentText = isCyanTheme ? 'text-cyan-400' : 'text-purple-400';
+    const toneAMKnobColor = '#e879f9';
+    const toneAMPanelBg = 'bg-[#1a1a1a] border-dark-border';
+    const toneAMAccentText = 'text-purple-400';
 
     const toneAMDefaultEnv = { attack: 10, decay: 200, sustain: 50, release: 1000 };
     const toneAMEnv = {
@@ -3288,10 +3271,8 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   // TONEWHEEL ORGAN EDITOR (custom drawbar UI with VSTBridge fallback)
   // ============================================================================
   if (editorMode === 'tonewheelOrgan') {
-    const organAccentColor = isCyanTheme ? '#00ffff' : '#d4a017';
-    const organHeaderBg = isCyanTheme
-      ? 'bg-[#041010] border-b-2 border-accent-highlight'
-      : 'bg-gradient-to-r from-[#2a2a2a] to-[#1a1a1a] border-b-4 border-[#d4a017]';
+    const organAccentColor = '#d4a017';
+    const organHeaderBg = 'bg-gradient-to-r from-[#2a2a2a] to-[#1a1a1a] border-b-4 border-[#d4a017]';
 
     return (
       <div className="synth-editor-container bg-dark-bg">
@@ -3314,7 +3295,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                   </div>
                   <div>
                     <h2 className="text-xl font-black tracking-tight" style={{ color: organAccentColor }}>TONEWHEEL ORGAN</h2>
-                    <p className={`text-[10px] uppercase tracking-widest ${isCyanTheme ? 'text-accent-highlight' : 'text-text-secondary'}`}>Hammond-Style Drawbar Organ</p>
+                    <p className={`text-[10px] uppercase tracking-widest ${'text-text-secondary'}`}>Hammond-Style Drawbar Organ</p>
                   </div>
                 </div>
 
@@ -3380,10 +3361,8 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   // MELODICA EDITOR (custom reed instrument UI with VSTBridge fallback)
   // ============================================================================
   if (editorMode === 'melodica') {
-    const melodicaAccentColor = isCyanTheme ? '#00ffff' : '#2dd4bf';
-    const melodicaHeaderBg = isCyanTheme
-      ? 'bg-[#041010] border-b-2 border-accent-highlight'
-      : 'bg-gradient-to-r from-[#2a2a2a] to-[#1a1a1a] border-b-4 border-[#2dd4bf]';
+    const melodicaAccentColor = '#2dd4bf';
+    const melodicaHeaderBg = 'bg-gradient-to-r from-[#2a2a2a] to-[#1a1a1a] border-b-4 border-[#2dd4bf]';
 
     return (
       <div className="synth-editor-container bg-dark-bg">
@@ -3406,7 +3385,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                   </div>
                   <div>
                     <h2 className="text-xl font-black tracking-tight" style={{ color: melodicaAccentColor }}>MELODICA</h2>
-                    <p className={`text-[10px] uppercase tracking-widest ${isCyanTheme ? 'text-accent-highlight' : 'text-text-secondary'}`}>Reed Instrument Physical Model</p>
+                    <p className={`text-[10px] uppercase tracking-widest ${'text-text-secondary'}`}>Reed Instrument Physical Model</p>
                   </div>
                 </div>
 
@@ -3472,10 +3451,8 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   // VITAL EDITOR (custom tabbed UI with VSTBridge fallback)
   // ============================================================================
   if (editorMode === 'vital') {
-    const vitalAccentColor = isCyanTheme ? '#00ffff' : '#b84eff';
-    const vitalHeaderBg = isCyanTheme
-      ? 'bg-[#041010] border-b-2 border-accent-highlight'
-      : 'bg-gradient-to-r from-[#2a2a2a] to-[#1a1a1a] border-b-4 border-[#b84eff]';
+    const vitalAccentColor = '#b84eff';
+    const vitalHeaderBg = 'bg-gradient-to-r from-[#2a2a2a] to-[#1a1a1a] border-b-4 border-[#b84eff]';
 
     return (
       <div className="synth-editor-container bg-dark-bg">
@@ -3498,7 +3475,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                   </div>
                   <div>
                     <h2 className="text-xl font-black tracking-tight" style={{ color: vitalAccentColor }}>VITAL</h2>
-                    <p className={`text-[10px] uppercase tracking-widest ${isCyanTheme ? 'text-accent-highlight' : 'text-text-secondary'}`}>Spectral Wavetable Synth</p>
+                    <p className={`text-[10px] uppercase tracking-widest ${'text-text-secondary'}`}>Spectral Wavetable Synth</p>
                   </div>
                 </div>
 
@@ -3563,10 +3540,8 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   // ODIN2 EDITOR (custom panel UI with VSTBridge fallback)
   // ============================================================================
   if (editorMode === 'odin2') {
-    const odinAccentColor = isCyanTheme ? '#00ffff' : '#4a9eff';
-    const odinHeaderBg = isCyanTheme
-      ? 'bg-[#041010] border-b-2 border-accent-highlight'
-      : 'bg-gradient-to-r from-[#2a2a2a] to-[#1a1a1a] border-b-4 border-[#4a9eff]';
+    const odinAccentColor = '#4a9eff';
+    const odinHeaderBg = 'bg-gradient-to-r from-[#2a2a2a] to-[#1a1a1a] border-b-4 border-[#4a9eff]';
 
     return (
       <div className="synth-editor-container bg-dark-bg">
@@ -3589,7 +3564,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                   </div>
                   <div>
                     <h2 className="text-xl font-black tracking-tight" style={{ color: odinAccentColor }}>ODIN2</h2>
-                    <p className={`text-[10px] uppercase tracking-widest ${isCyanTheme ? 'text-accent-highlight' : 'text-text-secondary'}`}>Semi-Modular Hybrid Synth</p>
+                    <p className={`text-[10px] uppercase tracking-widest ${'text-text-secondary'}`}>Semi-Modular Hybrid Synth</p>
                   </div>
                 </div>
 
@@ -3654,10 +3629,8 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   // SURGE XT EDITOR (custom scene-based UI with VSTBridge fallback)
   // ============================================================================
   if (editorMode === 'surge') {
-    const surgeAccentColor = isCyanTheme ? '#00ffff' : '#ff8c00';
-    const surgeHeaderBg = isCyanTheme
-      ? 'bg-[#041010] border-b-2 border-accent-highlight'
-      : 'bg-gradient-to-r from-[#2a2a2a] to-[#1a1a1a] border-b-4 border-[#ff8c00]';
+    const surgeAccentColor = '#ff8c00';
+    const surgeHeaderBg = 'bg-gradient-to-r from-[#2a2a2a] to-[#1a1a1a] border-b-4 border-[#ff8c00]';
 
     return (
       <div className="synth-editor-container bg-dark-bg">
@@ -3680,7 +3653,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                   </div>
                   <div>
                     <h2 className="text-xl font-black tracking-tight" style={{ color: surgeAccentColor }}>SURGE XT</h2>
-                    <p className={`text-[10px] uppercase tracking-widest ${isCyanTheme ? 'text-accent-highlight' : 'text-text-secondary'}`}>Hybrid Synthesizer</p>
+                    <p className={`text-[10px] uppercase tracking-widest ${'text-text-secondary'}`}>Hybrid Synthesizer</p>
                   </div>
                 </div>
 

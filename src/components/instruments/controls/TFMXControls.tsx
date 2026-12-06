@@ -314,10 +314,10 @@ export const TFMXControls: React.FC<TFMXControlsProps> = ({ config, onChange, ua
     return chipEditorRef.current;
   }, []);
 
-  const { isCyan, accent, dim, panelBg, panelStyle } = useInstrumentColors('#ff6644', { dim: '#331100' });
-  const accentDim = isCyan ? '#009999' : '#cc4422';
-  const panelBg2 = isCyan ? '#041510' : '#1a0800';
-  const inputBg  = isCyan ? '#020e0a' : '#0e0500';
+  const { accent, dim, panelBg, panelStyle } = useInstrumentColors('#ff6644', { dim: '#331100' });
+  const accentDim = '#cc4422';
+  const panelBg2 = '#1a0800';
+  const inputBg  = '#0e0500';
 
   const readonly = !onChange;
 
@@ -755,7 +755,7 @@ export const TFMXControls: React.FC<TFMXControlsProps> = ({ config, onChange, ua
             style={{
               color:        activeTab === id ? accent : '#666',
               borderBottom: activeTab === id ? `2px solid ${accent}` : '2px solid transparent',
-              background:   activeTab === id ? (isCyan ? '#041510' : '#1a0800') : 'transparent',
+              background:   activeTab === id ? ('#1a0800') : 'transparent',
             }}>
             {label}
           </button>
