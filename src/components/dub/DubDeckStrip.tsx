@@ -1310,6 +1310,8 @@ export const DubDeckStrip: React.FC = () => {
     return { className: `${s.className} ${extra}${cued}`, style: s.style };
   };
 
+  // A song with no separate channel outputs feeds every channel send through the whole mix.
+  const sendsFeedWholeMix = getActiveDubBus()?.hasUsableWholeMixFallback() ?? false;
   const renderChannelCard = (i: number, widthClass = 'w-36 shrink-0') => {
           const ch = channels[i];
           const dubSend = ch?.dubSend ?? 0;
@@ -1485,7 +1487,7 @@ export const DubDeckStrip: React.FC = () => {
                   touchOpTarget(i);
                   setChannelDubSend(i, v);
                 }}
-                title={`Ch ${i + 1} dub send — ${Math.round(dubSend * 100)}%. Drag vertically; double-click for full send. Riding this also aims the op panel at this channel, as putting a hand on a desk fader does.`}
+                title={`Ch ${i + 1} dub send — ${Math.round(dubSend * 100)}%. Drag vertically; double-click for full send. Riding this also aims the op panel at this channel, as putting a hand on a desk fader does.${sendsFeedWholeMix ? ' This song has no separate channel outputs, so the send takes the whole mix.' : ''}`}
                 disabled={!busEnabled}
                 doubleClickValue={1}
                 paramKey={`dub.channelSend.ch${i}`}
@@ -1752,6 +1754,14 @@ export const DubDeckStrip: React.FC = () => {
         </div>
         {/* Separator */}
         <div className="w-px h-32 bg-dark-border shrink-0 self-center" />
+        {sendsFeedWholeMix && (
+          <span
+            className="shrink-0 self-center text-[9px] font-mono text-accent-warning [writing-mode:vertical-rl]"
+            title="This song has no separate channel outputs, so every channel send and move takes the whole mix"
+          >
+            Whole Mix
+          </span>
+        )}
         {Array.from({ length: visibleChannelCount }, (_, i) => renderChannelCard(i))}
       </div>
   </>);

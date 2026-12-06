@@ -49,6 +49,7 @@ import { MASTER_FX_PRESETS } from '@constants/fxPresets';
 import { notify } from '@stores/useNotificationStore';
 import { useFormatStore } from '@stores/useFormatStore';
 import { useGTUltraStore } from '@stores/useGTUltraStore';
+import { getActiveDubBus } from '@engine/dub/DubBus';
 import { getParamsForFormat, groupParams, type AutomationFormat } from '../../engine/automation/AutomationParams';
 
 export interface ChannelMenuHandlers {
@@ -289,6 +290,8 @@ export function useChannelMenuItems(
     ];
     if (!channel) return [];
     const dubSend = useMixerStore.getState().channels[channelIndex]?.dubSend ?? 0;
+    // A song with no separate channel outputs feeds every send through the whole mix.
+    const dubSendLabel = `Dub Send (${Math.round(dubSend * 100)}%)${getActiveDubBus()?.hasUsableWholeMixFallback() ? ' - Whole Mix' : ''}`;
     const patterns = useTrackerStore.getState().patterns;
     const tail = buildSharedTail();
     if (isLiveMode) {
@@ -420,7 +423,7 @@ export function useChannelMenuItems(
         // Dub Send — route into shared DubBus (live)
         {
           id: 'dub-send',
-          label: `Dub Send (${Math.round(dubSend * 100)}%)`,
+          label: dubSendLabel,
           icon: <Waves size={14} />,
           submenu: [
             { id: 'dub-off',  label: 'Off',  checked: dubSend === 0, onClick: () => setChannelDubSend(channelIndex, 0) },
@@ -777,7 +780,7 @@ export function useChannelMenuItems(
       // Dub Send submenu — routes this channel into the shared DubBus
       {
         id: 'dub-send',
-        label: `Dub Send (${Math.round(dubSend * 100)}%)`,
+        label: dubSendLabel,
         icon: <Waves size={14} />,
         submenu: [
           { id: 'dub-off',  label: 'Off',    checked: dubSend === 0,    onClick: () => setChannelDubSend(channelIndex, 0) },
