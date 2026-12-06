@@ -22,4 +22,13 @@ describe('EffectPicker allowedEffects', () => {
     const { container } = render(<EffectPicker isOpen onSelect={() => {}} onClose={() => {}} />);
     expect(container.querySelectorAll('button[data-dropped]').length).toBe(0);
   });
+  it('hides effects the song format cannot store (MOD: no Gxx), shows them without a format check', () => {
+    const labels = (r: ReturnType<typeof render>) => [...r.container.querySelectorAll('button')].map((b) => b.textContent ?? '');
+    const mod = render(<EffectPicker isOpen onSelect={() => {}} onClose={() => {}} effectFits={(t) => t <= 15} />);
+    expect(labels(mod).some((t) => t.startsWith('Gxx'))).toBe(false);
+    expect(labels(mod).some((t) => t.startsWith('3xx'))).toBe(true);
+    cleanup();
+    const xm = render(<EffectPicker isOpen onSelect={() => {}} onClose={() => {}} />);
+    expect(labels(xm).some((t) => t.startsWith('Gxx'))).toBe(true);
+  });
 });

@@ -115,6 +115,8 @@ export interface FormatUiCapabilities {
   wavetables?: boolean;
   filter?: 'none' | 'sid' | 'generic';
   timeMode?: boolean;
+  /** Effect types (cell effTyp) the format can store; absent = every effect. */
+  effectTypes?: readonly number[];
   /** Key into formatCompatibility FORMAT_LIMITS (until plan P-L0 moves limits onto the descriptor). */
   limits?: string;
 }

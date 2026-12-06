@@ -88,4 +88,10 @@ describe('per-value limits', () => {
     // a format with no volume scale on record stays unrestricted for volume
     expect(clampToLimits({ ...mod, volumeRange: undefined }, 'volume', 200)).toBe(200);
   });
+  it('keeps a MOD song to effects 0-F and leaves XM every effect', () => {
+    const mod = songCapabilities({ activeFormatId: 'mod' }, LIMITS);
+    expect(mod.effectFits(0x0f)).toBe(true);
+    expect(mod.effectFits(16)).toBe(false);
+    expect(songCapabilities({ activeFormatId: 'xm' }, LIMITS).effectFits(16)).toBe(true);
+  });
 });

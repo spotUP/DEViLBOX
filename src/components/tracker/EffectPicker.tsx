@@ -25,6 +25,8 @@ interface EffectPickerProps {
   synthType?: string;
   /** Effect codes the export target keeps on this channel; others are greyed out (still selectable). */
   allowedEffects?: ReadonlySet<number>;
+  /** Song format check (caps.effectFits): effects the format cannot store are hidden. */
+  effectFits?: (effTyp: number) => boolean;
 }
 
 /** Tooltip on effects outside `allowedEffects`. */
@@ -47,12 +49,19 @@ const CATEGORY_LABELS: Record<ExtendedCategory, string> = {
 const CATEGORY_ORDER: EffectCategory[] = ['pitch', 'volume', 'panning', 'timing', 'global', 'sample', 'misc'];
 
 // Add chip color to the color map
+type PickerEffect = EffectDescription & { key: string; isExtended: boolean; isFurnace: boolean };
+
+// The [effTyp, eff] an entry writes. E-command: effTyp 14 (E), eff = subcommand << 4;
+// Furnace platform effect: the key is the hex code; FT2 effect: base-36 letter (G = 16).
+const pickedEffect = (eff: PickerEffect): [number, number] =>
+  eff.isExtended ? [14, parseInt(eff.key.substring(1), 16) << 4] : [parseInt(eff.key, eff.isFurnace ? 16 : 36), 0];
+
 const EXTENDED_CATEGORY_COLORS: Record<ExtendedCategory, string> = {
   ...EFFECT_CATEGORY_COLORS,
   chip: 'text-pink-400',
 };
 
-export const EffectPicker: React.FC<EffectPickerProps> = ({ isOpen, position, onSelect, onClose, synthType, allowedEffects }) => {
+export const EffectPicker: React.FC<EffectPickerProps> = ({ isOpen, position, onSelect, onClose, synthType, allowedEffects, effectFits }) => {
   useRegisterOpenModal(isOpen);
   const [filter, setFilter] = useState('');
   const [selectedCategory, setSelectedCategory] = useState<ExtendedCategory | 'all'>('all');
@@ -82,7 +91,7 @@ export const EffectPicker: React.FC<EffectPickerProps> = ({ isOpen, position, on
 
   // Collect all effects with their keys (memoized)
   const allEffects = useMemo(() => {
-    const effects: (EffectDescription & { key: string; isExtended: boolean; isFurnace: boolean })[] = [];
+    const effects: PickerEffect[] = [];
 
     // Standard FT2 effects
     Object.entries(FT2_EFFECT_DESCRIPTIONS).forEach(([key, desc]) => {
@@ -110,8 +119,8 @@ export const EffectPicker: React.FC<EffectPickerProps> = ({ isOpen, position, on
       });
     }
 
-    return effects;
-  }, [showFurnaceEffects, synthType]);
+    return effectFits ? effects.filter((eff) => effectFits(pickedEffect(eff)[0])) : effects;
+  }, [showFurnaceEffects, synthType, effectFits]);
 
   // Filter effects (memoized on filter/category changes)
   const filtered = useMemo(() => {
@@ -136,12 +145,7 @@ export const EffectPicker: React.FC<EffectPickerProps> = ({ isOpen, position, on
 
   if (!isOpen) return null;
 
-  // The [effTyp, eff] an entry writes. E-command: effTyp 14 (E), eff = subcommand << 4;
-  // Furnace platform effect and regular FT2 effect: the key is the hex code.
-  const pickedEffect = (eff: typeof allEffects[0]): [number, number] =>
-    eff.isExtended ? [14, parseInt(eff.key.substring(1), 16) << 4] : [parseInt(eff.key, 16), 0];
-
-  const handleSelect = (eff: typeof allEffects[0]) => {
+  const handleSelect = (eff: PickerEffect) => {
     onSelect(...pickedEffect(eff));
     onClose();
   };

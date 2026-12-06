@@ -38,6 +38,8 @@ export interface SongCapabilities {
   reason(cap: SongCapability): string | null;
   /** Synth type belongs to the format's instrument set (true when unrestricted). */
   instrumentFits(synthType: SynthType): boolean;
+  /** Effect type (cell effTyp) can be stored by the format (true when unrestricted). */
+  effectFits(effTyp: number): boolean;
 }
 
 const SONG_FORMAT_IDS: Record<string, string> = { MOD: 'mod', XM: 'xm', IT: 'it', S3M: 's3m', HVL: 'hively', AHX: 'hively' };
@@ -92,6 +94,7 @@ export function songCapabilities(
     has: (cap) => present(ui, limits, cap),
     reason: (cap) => present(ui, limits, cap) ? null : `${formatName} songs have no ${CAP_NAMES[cap]}`,
     instrumentFits: (synthType) => isSynthAllowed(formatId, synthType),
+    effectFits: (effTyp) => !ui?.effectTypes || ui.effectTypes.includes(effTyp),
   };
 }
 

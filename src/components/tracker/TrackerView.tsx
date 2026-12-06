@@ -44,6 +44,7 @@ import { ResponsivePanel } from '@components/layout/responsive/ResponsivePanel';
 import { MobilePanelBar } from '@components/layout/responsive/MobilePanelBar';
 import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
 import { useMIDIFeedback } from '@hooks/useMIDIFeedback';
+import { useSongCapabilities } from '@hooks/useSongCapabilities';
 import { Music2, Activity, ExternalLink, Undo2, Maximize2, Minimize2 } from 'lucide-react';
 import { PopOutWindow } from '@components/ui/PopOutWindow';
 import { HorizontalReveal } from '@components/ui/HorizontalReveal';
@@ -247,6 +248,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
   // Pattern order modal
   const [showPatternOrder, setShowPatternOrder] = useState(false);
   const hasC64Sid = useFormatStore((state) => state.c64SidFileData !== null);
+  const caps = useSongCapabilities();
 
   // Mobile swipe handlers for cursor navigation
   const handleSwipeLeft = useCallback(() => {
@@ -806,6 +808,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
           return inst?.synthType;
         })()}
         allowedEffects={neoGeoChannelEffects(useFormatStore.getState().furnaceNative?.chipIds, useCursorStore.getState().cursor.channelIndex)}
+        effectFits={caps.effectFits}
       />
       <UndoHistoryPanel isOpen={showUndoHistory} onClose={() => setShowUndoHistory(false)} />
       <ImportDialogHost open={showImportModule} onClose={() => setShowImportModule(false)} />

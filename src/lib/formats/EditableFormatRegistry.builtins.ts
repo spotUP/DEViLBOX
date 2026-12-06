@@ -250,7 +250,8 @@ registerEditableFormat({ formatId: "tronic", label: "Tronic", patternCodec: { ki
 // ── UI capability blocks (plan 2026-12-06 format-relevant UI, Phase 0) ──────
 // Core families only; every other format stays unrestricted (owner answer 3).
 // Inert ids (it, s3m, furnace ...) get an empty-label descriptor: setFormatUi.
-setFormatUi("mod", { family: "sample-tracker", usesSamples: true, chipFamilies: ["pcm"], macros: false, wavetables: false, filter: "none", limits: "MOD" });
+// ProTracker stores effects 0-F only (E-commands ride on effTyp 14).
+setFormatUi("mod", { family: "sample-tracker", usesSamples: true, chipFamilies: ["pcm"], macros: false, wavetables: false, filter: "none", limits: "MOD", effectTypes: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15] });
 setFormatUi("xm", { family: "pc-tracker", usesSamples: true, chipFamilies: ["pcm"], macros: false, wavetables: false, filter: "none", limits: "XM" }, "FastTracker 2 XM");
 setFormatUi("it", { family: "pc-tracker", usesSamples: true, chipFamilies: ["pcm"], macros: false, wavetables: false, filter: "generic", limits: "IT" }, "Impulse Tracker IT");
 setFormatUi("s3m", { family: "pc-tracker", usesSamples: true, chipFamilies: ["pcm"], macros: false, wavetables: false, filter: "none", limits: "S3M" }, "Scream Tracker S3M");
