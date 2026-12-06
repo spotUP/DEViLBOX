@@ -31,6 +31,7 @@ import { UADEChipEditor } from '@/engine/uade/UADEChipEditor';
 import { UADEEngine } from '@/engine/uade/UADEEngine';
 import { encodeFCVolEnvelope, fcEntryFreqMacro } from '@/engine/uade/chipRamEncoders';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
+import { markInstrumentEdited } from '@/lib/song/gridBaseline';
 import { FCEngine } from '@/engine/fc/FCEngine';
 import { fcSlotWave } from '@/engine/fc/FCSynth';
 import { FutureComposerEngine } from '@/engine/futurecomposer/FutureComposerEngine';
@@ -68,6 +69,7 @@ export const FCControls: React.FC<FCControlsProps> = ({ config, onChange, uadeCh
 
   // `also`: keys changed by the same gesture. One onChange call, because the parents merge into the render-time config.
   const upd = useCallback(<K extends keyof FCConfig>(key: K, value: FCConfig[K], also?: Partial<FCConfig>) => {
+    markInstrumentEdited(); // Play rebuilds the module from the exporter instead of reloading the original file
     onChange({ [key]: value, ...also } as Partial<FCConfig>);
     // Push numeric params to the WASM engine for live playback
     if (typeof value === 'number' && FCEngine.hasInstance()) {
@@ -138,6 +140,7 @@ export const FCControls: React.FC<FCControlsProps> = ({ config, onChange, uadeCh
 
   /** Freq-macro edits: imported macros come back as patched bytes (freqMacros) plus decoded tables. */
   const onMacroEdit = useCallback((updates: Partial<FCConfig>) => {
+    markInstrumentEdited();
     onChange(updates);
     if (updates.synthTable || updates.arpTable) writeFreqMacroToChipRam({ ...configRef.current, ...updates });
   }, [onChange, writeFreqMacroToChipRam]);
@@ -166,6 +169,7 @@ export const FCControls: React.FC<FCControlsProps> = ({ config, onChange, uadeCh
       // Make sure it's 59 long
       while (current.length < 59) current.push(0xE1);
       current[index] = clamped;
+      markInstrumentEdited();
       onChange({ volMacroData: current });
       writeReplayerVolBytes(5 + index, [clamped]);
       if (uadeChipRam && UADEEngine.hasInstance()) {
@@ -246,7 +250,7 @@ export const FCControls: React.FC<FCControlsProps> = ({ config, onChange, uadeCh
                 className="bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary font-mono text-[10px] px-2 py-1"
               />
               {wavePreview && wavePreview.length > 0 && (
-                <WaveformThumbnail data={wavePreview} maxValue={255} width={200} height={36} color={accent} style="line" />
+                <WaveformThumbnail data={wavePreview} maxValue={255} width={196} height={36} color={accent} style="line" />
               )}
             </div>
           </div>
@@ -266,18 +270,23 @@ export const FCControls: React.FC<FCControlsProps> = ({ config, onChange, uadeCh
           </div>
           <div className={panel}>
             <SectionLabel color={accent} label="Volume Envelope" />
-            <div className="flex items-center gap-2">
+            <div className="flex flex-col gap-1">
               <Knob paramKey="fc.synthSpeed" value={volSpeed} min={0} max={15} step={1}
                 onChange={(v) => updWithChipRam('synthSpeed', Math.round(v), 0, { volMacroSpeed: Math.round(v) })}
                 label="Speed" tone="highlight" size="sm" formatValue={fmt} />
               {volCurve.length > 0 && (
-                <WaveformThumbnail data={volCurve} maxValue={64} width={140} height={40} color={accent} style="bar" />
+                <WaveformThumbnail data={volCurve} maxValue={64} width={196} height={40} color={accent} style="bar" />
               )}
             </div>
           </div>
         </div>
         <div className={`flex flex-col shrink-0 ${panel}`}>
           <InstrumentTableEditor label="Steps" columns={FC_STEP_COLUMNS} rows={cells} onCellChange={onCellChange} onCursorRow={setCursorRow} height="fill" />
+          <div className="mt-2 flex flex-col gap-0.5 text-[10px] font-mono text-text-muted">
+            <span>Wave: waveform number. Arp: transpose in semitones. Vol: volume 00 to 40. Cmd: loop, jump or end (read only).</span>
+            <span>The cursor row picks the waveform shown in the Wave panel.</span>
+            <span>Arrow keys move. Type two hexadecimal digits (0-9, A-F) to set a value. Delete does nothing here.</span>
+          </div>
         </div>
         {showSamplePane && (
           <SampleBrowserPane

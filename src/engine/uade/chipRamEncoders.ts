@@ -6,7 +6,7 @@
  * so that knob changes in the UI take effect during live playback.
  */
 
-import type { FCConfig, SoundMonConfig } from '@/types/instrument';
+import type { FCConfig, SoundMonConfig, UADEChipRamInfo } from '@/types/instrument';
 
 // ── FC Vol-Envelope Opcode Encoder ─────────────────────────────────────────────
 //
@@ -316,6 +316,24 @@ export function patchFCFreqMacro(
 export function fcEntryFreqMacro(cfg: FCConfig): number[] {
   const imported = cfg.freqMacros?.[cfg.freqMacroIndex ?? 0];
   return imported ? [...imported] : Array.from(encodeFCFreqMacro(cfg.synthTable ?? [], cfg.arpTable ?? []));
+}
+
+/** 0-based file index of the instrument's volume sequence, or -1 when unknown. */
+export function fcVolSeqIndex(chipRam: UADEChipRamInfo | undefined): number {
+  const volMacros = chipRam?.sections?.volMacros;
+  if (chipRam === undefined || volMacros === undefined) return -1;
+  const idx = (chipRam.instrBase - volMacros) / 64;
+  return Number.isInteger(idx) && idx >= 0 ? idx : -1;
+}
+
+/** The instrument's 64-byte volume sequence: header (speed, freq macro, vibrato) then the imported vol bytes, else the encoded envelope. */
+export function fcVolSequence(cfg: FCConfig): number[] {
+  const body = cfg.volMacroData && cfg.volMacroData.length > 0 ? cfg.volMacroData : Array.from(encodeFCVolEnvelope(cfg));
+  const out = new Array<number>(64).fill(0xE1);
+  out[0] = cfg.synthSpeed ?? 0; out[1] = cfg.freqMacroIndex ?? 0;
+  out[2] = cfg.vibSpeed ?? 0; out[3] = cfg.vibDepth ?? 0; out[4] = cfg.vibDelay ?? 0;
+  for (let i = 0; i < Math.min(59, body.length); i++) out[5 + i] = body[i];
+  return out.map((b) => b & 0xFF);
 }
 
 

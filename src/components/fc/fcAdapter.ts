@@ -241,7 +241,8 @@ export function fcStepCellChange(
 ): OnCellChange {
   return (_ch, rowIdx, key, value) => {
     const row = rows[rowIdx];
-    if (!row || row.kind !== 'step') return;
+    // Delete/Backspace send the empty value; on a macro step that would write wave 0 / volume 0 and silence it.
+    if (!row || row.kind !== 'step' || value === FC_NO_CELL) return;
     if (key === 'wave') fcEditStepWave(config, row, value, onMacroEdit);
     else if (key === 'arp') fcEditStepArp(config, row, s8(value), onMacroEdit);
     else if (key === 'vol' && row.volPos !== undefined) onVolByte(row.volPos, Math.max(0, Math.min(64, value)));

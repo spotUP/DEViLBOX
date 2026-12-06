@@ -82,9 +82,14 @@ let currentExtra: GridBaseline | null = null;
 let samplesEdited = false;
 export function markSampleEdited(): void { samplesEdited = true; }
 export function sampleIsEdited(): boolean { return samplesEdited; }
+// Instrument parameter edits (envelopes, macros) also force Play to rebuild the module from the exporter.
+// shortcut: not persisted in format snapshots, add to the useFormatStore snapshot when restore needs it.
+let instrumentsEdited = false;
+export function markInstrumentEdited(): void { instrumentsEdited = true; }
+export function instrumentIsEdited(): boolean { return instrumentsEdited; }
 
 /** null = unknown (a project saved before baselines existed): it is never re-decoded. */
-export function setGridBaseline(b: GridBaseline | null, extra: GridBaseline | null = null): void { current = b; currentExtra = b ? extra : null; restoredEditsPending = false; samplesEdited = false; }
+export function setGridBaseline(b: GridBaseline | null, extra: GridBaseline | null = null): void { current = b; currentExtra = b ? extra : null; restoredEditsPending = false; samplesEdited = false; instrumentsEdited = false; }
 export function getGridBaseline(): GridBaseline | null { return current; }
 export function getGridBaselineExtra(): GridBaseline | null { return currentExtra; }
 

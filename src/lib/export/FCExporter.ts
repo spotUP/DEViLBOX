@@ -27,6 +27,7 @@
 
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { patchModuleByLayout, positionNoteTranspose } from './layoutPatch';
+import { fcVolSeqIndex, fcVolSequence } from '@/engine/uade/chipRamEncoders';
 
 function writeU16BE(view: DataView, off: number, val: number): void {
   view.setUint16(off, val, false);
@@ -79,12 +80,34 @@ function writeEditedFreqMacros(out: Uint8Array, original: ArrayBuffer, instrumen
   }
 }
 
+/** Instrument edits (vibrato, speed, volume envelope) into each instrument's volume sequence in the module. */
+function writeEditedVolMacros(out: Uint8Array, original: ArrayBuffer, instruments: TrackerSong['instruments']): void {
+  const view = new DataView(original);
+  const ptr = view.getUint32(24, false);                  // volMacroPtr
+  const count = Math.floor(view.getUint32(28, false) / 64); // volMacroLen / 64
+  const orig = new Uint8Array(original);
+  for (const inst of instruments) {
+    const seq = inst.fc ? fcVolSeqIndex(inst.uadeChipRam) : -1;
+    if (!inst.fc || seq < 0 || seq >= count) continue;
+    const at = ptr + seq * 64;
+    const bytes = fcVolSequence(inst.fc);
+    // Bytes past the stored sequence are left as loaded: only the fields the editor holds are written.
+    const len = 5 + Math.min(59, inst.fc.volMacroData?.length ?? 59);
+    // Header bytes: written only when the field differs from the parser's reading of the loaded byte (FCParser clamps speed 1..15).
+    const loaded = orig.subarray(at, at + 5);
+    const asParsed = [Math.max(1, Math.min(15, loaded[0] || 1)), loaded[1], loaded[2], loaded[3], loaded[4]];
+    for (let i = 0; i < 5; i++) if (bytes[i] !== asParsed[i]) out[at + i] = bytes[i];
+    for (let i = 5; i < len; i++) if (bytes[i] !== orig[at + i]) out[at + i] = bytes[i];
+  }
+}
+
 export function exportFC(song: TrackerSong): ArrayBuffer {
   // A loaded FC module: its bytes with the grid edits written into the shared patterns (byte-exact when unedited).
   const layout = song.uadePatternLayout;
   if (song.futureComposerFileData && layout?.formatId === 'futureComposer') {
     const { bytes } = patchModuleByLayout(new Uint8Array(song.futureComposerFileData), layout, song.patterns);
     writeEditedFreqMacros(bytes, song.futureComposerFileData, song.instruments);
+    writeEditedVolMacros(bytes, song.futureComposerFileData, song.instruments);
     return bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + bytes.byteLength) as ArrayBuffer;
   }
   const nChannels = 4; // FC is always 4-channel

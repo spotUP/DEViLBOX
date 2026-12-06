@@ -5,7 +5,9 @@
  */
 
 import type { FCConfig, UADEChipRamInfo } from '@/types/instrument';
-import { fcEntryFreqMacro, encodeFCVolEnvelope } from '@/engine/uade/chipRamEncoders';
+import { fcEntryFreqMacro, encodeFCVolEnvelope, fcVolSeqIndex } from '@/engine/uade/chipRamEncoders';
+
+export { fcVolSeqIndex };
 // Late-bound: a static store import puts this module and wholeSongAutomation in the store import cycle.
 import { getInstrumentStoreRef } from '@stores/storeAccess';
 import type { useInstrumentStore as InstrumentStoreType } from '@stores/useInstrumentStore';
@@ -26,14 +28,6 @@ export const FC_REPLAYER_PARAM_MAX: Partial<Record<keyof FCConfig, number>> = {
   synthSpeed: 15, vibSpeed: 63, vibDepth: 63, vibDelay: 255,
   atkLength: 255, atkVolume: 64, decLength: 255, decVolume: 64, sustVolume: 64, relLength: 255,
 };
-
-/** 0-based file index of the instrument's volume sequence, or -1 when unknown. */
-export function fcVolSeqIndex(chipRam: UADEChipRamInfo | undefined): number {
-  const volMacros = chipRam?.sections?.volMacros;
-  if (chipRam === undefined || volMacros === undefined) return -1;
-  const idx = (chipRam.instrBase - volMacros) / 64;
-  return Number.isInteger(idx) && idx >= 0 ? idx : -1;
-}
 
 /**
  * Write one FCConfig field into the playing replayer. `cfg` is the config the

@@ -14,7 +14,7 @@
 import type { TrackerSong } from '../TrackerReplayer';
 import type { NativeEngineDescriptor } from './wasmEngineRegistry';
 import { patchModuleByLayout, patchModuleByVariableLayout } from '@/lib/export/layoutPatch';
-import { gridIsEdited, sampleIsEdited } from '@/lib/song/gridBaseline';
+import { gridIsEdited, instrumentIsEdited, sampleIsEdited } from '@/lib/song/gridBaseline';
 
 /** Engines whose module is not a file the exporter writes (a one-way crunch), so a reload is not the engine's data. */
 const NOT_RELOADABLE = new Set(['Cinter4']);
@@ -71,7 +71,7 @@ export async function editedModuleForPlay(
   if (desc.key === 'MusicMaker' && song.musicMakerFileData && gridIsEdited(song.patterns)) {
     return (await import('@/lib/export/MusicMakerExporter')).editedMusicMakerIff(song);
   }
-  if (NOT_RELOADABLE.has(desc.key) || !(gridIsEdited(song.patterns) || sampleIsEdited())) return null;
+  if (NOT_RELOADABLE.has(desc.key) || !(gridIsEdited(song.patterns) || sampleIsEdited() || instrumentIsEdited())) return null;
   const loaded = song[desc.fileDataKey] as ArrayBuffer | Uint8Array | undefined;
   const carriesEdit = (d: ArrayBuffer | Uint8Array | null | undefined): d is ArrayBuffer | Uint8Array => {
     if (!d) return false;
