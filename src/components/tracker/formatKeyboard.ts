@@ -48,8 +48,8 @@ export interface FormatKeyHost {
   clearSelection(): void;
   paste(): void;
   transpose(semitones: number): void;
-  /** Hex-column typing: how many digits of the current cell are in. */
-  hexTyped: { current: { ch: number; row: number; col: number; digits: number; text?: string } | null };
+  /** Hex-column typing: how many digits of the current cell are in, and the value they make so far. */
+  hexTyped: { current: { ch: number; row: number; col: number; digits: number; text?: string; value?: number } | null };
   /** Held ArrowUp/ArrowDown scrolling. */
   heldArrow: { current: { dir: number } | null };
   arrowRaf: { current: number };
@@ -361,15 +361,16 @@ export function handleFormatKey(e: KeyboardEvent, host: FormatKeyHost): void {
         const continuing = typedSoFar !== null && typedSoFar.ch === pos.channelIndex
           && typedSoFar.row === plan.row && typedSoFar.col === pos.columnIndex;
         const digits = continuing ? typedSoFar.digits : 0;
-        const cur = digits === 0 ? 0 : (host.channels[pos.channelIndex]?.rows[plan.row]?.[col.key]
-          ?? (col.emptyValue ?? 0));
+        // Shift from the value typed so far, never host.channels: a fast second key lands before the re-render.
+        const cur = digits === 0 ? 0 : (typedSoFar?.value ?? 0);
         const mask = (1 << (hexDigits * 4)) - 1;
-        host.onCellChange?.(pos.channelIndex, plan.row, col.key, ((cur << 4) | digit) & mask);
+        const value = ((cur << 4) | digit) & mask;
+        host.onCellChange?.(pos.channelIndex, plan.row, col.key, value);
         if (digits + 1 >= hexDigits) {
           host.hexTyped.current = null;
           stepCursorTo(plan.nextCursorRow);
         } else {
-          host.hexTyped.current = { ch: pos.channelIndex, row: plan.row, col: pos.columnIndex, digits: digits + 1 };
+          host.hexTyped.current = { ch: pos.channelIndex, row: plan.row, col: pos.columnIndex, digits: digits + 1, value };
         }
       }
     }
