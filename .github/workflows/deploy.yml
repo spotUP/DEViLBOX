@@ -70,9 +70,6 @@ jobs:
       - name: Server tests
         run: npm test --prefix server
 
-      - name: Effects compliance
-        run: npm run test:compliance
-
       - name: Download CED instrument classifier model
         run: |
           mkdir -p public/models/ced

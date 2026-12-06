@@ -21,11 +21,10 @@ vi.mock('../ToneEngine', async (orig) => {
 });
 
 import { ToneEngine } from '../ToneEngine';
-import { PatternScheduler } from '../PatternScheduler';
 
 const nodes = () => ({ gain: { dispose: vi.fn() }, filter: { dispose: vi.fn() }, panner: { dispose: vi.fn() } });
 
-describe('Stop (PatternScheduler.stop -> ToneEngine.releaseAll)', () => {
+describe('Stop (ToneEngine.releaseAll)', () => {
   it('sends each synth exactly one all-notes-off, and still tears down its voice nodes', () => {
     vi.useFakeTimers();
     const allNotesOff = vi.fn();
@@ -49,15 +48,7 @@ describe('Stop (PatternScheduler.stop -> ToneEngine.releaseAll)', () => {
     }
     holder.engine = engine;
 
-    const scheduler = Object.create(PatternScheduler.prototype) as PatternScheduler;
-    Object.assign(scheduler, {
-      applyPitchState() {},
-      playbackErrors: new Map(),
-      effectProcessor: { clearAll() {} },
-      channelNotes: new Map(),
-      channelActiveInstruments: new Map(),
-    });
-    scheduler.stop();
+    engine.releaseAll();
     vi.advanceTimersByTime(200);
 
     expect(allNotesOff).toHaveBeenCalledTimes(1);

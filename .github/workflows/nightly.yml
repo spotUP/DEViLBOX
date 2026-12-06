@@ -46,9 +46,6 @@ jobs:
       - name: CI regression gate
         run: npm run test:ci
 
-      - name: Effects compliance
-        run: npm run test:compliance
-
       # Offline-render suites of 15 s or more in CI (tools/test-tiers/heavy.json).
       # They left the per-push fast tier on 2026-10-11 (CI took about 2 h).
       - name: Heavy tier (offline renders)

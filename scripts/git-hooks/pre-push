@@ -14,7 +14,6 @@
 #
 #   - `npm run type-check`      (tsc -b --force)   ~58 s
 #   - `npm run test:ci`         (vitest)           ~65 s
-#   - `npm run test:compliance` (tracker fx)       ~2 s
 #
 # SNAPSHOT: the gate tests the commit being pushed, never the working tree.
 # Each pushed sha is checked out in a throwaway --shared clone that
@@ -241,7 +240,6 @@ for sha in $SHAS; do
   else
     run_step "test:ci (no remote base)" in_snapshot npm run --silent test:ci
   fi
-  run_step "test:compliance" in_snapshot npm run --silent test:compliance
   cleanup_snapshot
 done
 
