@@ -86,7 +86,7 @@ export const AutomationLane: React.FC<AutomationLaneProps> = ({
     }
   }, [params, activeParamKey]);
 
-  const activeParameter = activeParamKey ?? params[0]?.key ?? 'tb303.cutoff';
+  const activeParameter = activeParamKey ?? params[0]?.key ?? '';
 
   // Get curves for this channel
   const curves = getCurvesForPattern(patternId, channelIndex);

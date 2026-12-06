@@ -36,6 +36,7 @@ import { UADEEngine } from '@/engine/uade/UADEEngine';
 import { encodeFCVolEnvelope, encodeFCFreqMacro } from '@/engine/uade/chipRamEncoders';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { FCEngine } from '@/engine/fc/FCEngine';
+import { FutureComposerEngine } from '@/engine/futurecomposer/FutureComposerEngine';
 
 interface FCControlsProps {
   config: FCConfig;
@@ -56,6 +57,11 @@ const FC_WAVE_NAMES: Record<number, string> = {
 function waveLabel(n: number): string {
   return FC_WAVE_NAMES[n] ?? `Wave ${n}`;
 }
+
+/** FCConfig field -> fc_set_instrument_param name in futurecomposer-wasm. */
+const FC_REPLAYER_PARAMS: Partial<Record<keyof FCConfig, string>> = {
+  synthSpeed: 'speed', vibSpeed: 'vibSpeed', vibDepth: 'vibDepth', vibDelay: 'vibDelay',
+};
 
 export const FCControls: React.FC<FCControlsProps> = ({ config, onChange, uadeChipRam }) => {
   const [activeTab, setActiveTab] = useState<FCTab>('envelope');
@@ -105,6 +111,16 @@ export const FCControls: React.FC<FCControlsProps> = ({ config, onChange, uadeCh
   const updWithChipRam = useCallback(
     (key: keyof FCConfig, value: FCConfig[keyof FCConfig], byteOffset: number) => {
       upd(key as Parameters<typeof upd>[0], value as Parameters<typeof upd>[1]);
+      // The song plays on the FutureComposer WASM replayer: write its vol
+      // sequence (fc_set_instrument_param), read at the instrument's next note.
+      const replayerParam = FC_REPLAYER_PARAMS[key];
+      const volSeq = uadeChipRam?.sections?.volMacros !== undefined
+        ? (uadeChipRam.instrBase - uadeChipRam.sections.volMacros) / 64
+        : -1;
+      if (replayerParam && typeof value === 'number' && Number.isInteger(volSeq) && volSeq >= 0
+          && FutureComposerEngine.hasInstance()) {
+        FutureComposerEngine.getInstance().setInstrumentParam(volSeq, replayerParam, value);
+      }
       if (uadeChipRam && typeof value === 'number' && UADEEngine.hasInstance()) {
         void getEditor().writeU8(uadeChipRam.instrBase + byteOffset, value & 0xFF).catch((err) => console.warn('FC chip RAM write failed:', err));
       }

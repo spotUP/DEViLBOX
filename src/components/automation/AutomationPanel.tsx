@@ -11,6 +11,7 @@ import { useChannelAutomationParams } from '@hooks/useChannelAutomationParams';
 import { useAutomationRecording } from '@hooks/useAutomationRecording';
 import { useFormatStore } from '@stores/useFormatStore';
 import { useUIStore } from '@stores/useUIStore';
+import { useCursorStore } from '@stores/useCursorStore';
 import { getParamsForFormat, groupParams, type AutomationFormat } from '../../engine/automation/AutomationParams';
 
 export const AutomationPanel: React.FC = () => {
@@ -25,7 +26,10 @@ export const AutomationPanel: React.FC = () => {
   const copyCurve = useAutomationStore((s) => s.copyCurve);
   const pasteCurve = useAutomationStore((s) => s.pasteCurve);
   const [selectedParameter, setSelectedParameter] = useState<string | null>(null);
-  const [selectedChannel, setSelectedChannel] = useState<number>(0);
+  // Follows the pattern cursor's channel; the channel buttons still pick one by hand.
+  const cursorChannel = useCursorStore((s) => s.cursor.channelIndex);
+  const [selectedChannel, setSelectedChannel] = useState<number>(cursorChannel);
+  useEffect(() => { setSelectedChannel(cursorChannel); }, [cursorChannel]);
 
   // Wire up automation recording (captures knob movements during playback)
   useAutomationRecording();
@@ -63,11 +67,12 @@ export const AutomationPanel: React.FC = () => {
     );
   }
 
-  const activeParam = selectedParameter ?? groups[0]?.params[0]?.key ?? 'tb303.cutoff';
+  const activeParam = selectedParameter ?? groups[0]?.params[0]?.key ?? null;
 
-  const automationCurve = getAutomation(pattern.id, channelIndex, activeParam);
+  const automationCurve = activeParam ? getAutomation(pattern.id, channelIndex, activeParam) : null;
 
-  const handleCurveChange = (curve: typeof automationCurve) => {
+  const handleCurveChange = (curve: NonNullable<typeof automationCurve>) => {
+    if (!activeParam) return;
     setAutomation(pattern.id, channelIndex, activeParam, curve);
     // Sync to shared store so AutomationLanes in the tracker view can show this curve
     setActiveParameter(channelIndex, activeParam);
@@ -106,6 +111,7 @@ export const AutomationPanel: React.FC = () => {
             </button>
             <button
               onClick={() => {
+                if (!activeParam) return;
                 const curve = getAutomation(pattern.id, channelIndex, activeParam);
                 if (curve.id) copyCurve(curve.id);
               }}
@@ -115,7 +121,7 @@ export const AutomationPanel: React.FC = () => {
               Copy
             </button>
             <button
-              onClick={() => pasteCurve(pattern.id, channelIndex, activeParam)}
+              onClick={() => { if (activeParam) pasteCurve(pattern.id, channelIndex, activeParam); }}
               className="px-2.5 py-1.5 text-xs font-medium rounded-md bg-dark-bgTertiary text-text-secondary border border-dark-border hover:border-dark-borderLight transition-colors"
               title="Paste automation curve"
             >
@@ -201,7 +207,7 @@ export const AutomationPanel: React.FC = () => {
           </div>
         ) : (
           <div className="text-text-muted text-xs">
-            No instrument assigned to this channel
+            No automatable parameters for this channel
           </div>
         )}
       </div>
@@ -211,12 +217,18 @@ export const AutomationPanel: React.FC = () => {
 
       {/* Automation Curve Editor */}
       <div className="flex-1 overflow-y-auto scrollbar-modern">
-        <AutomationCurveCanvas
-          curve={automationCurve}
-          parameter={activeParam}
-          patternLength={pattern.length}
-          onChange={handleCurveChange}
-        />
+        {automationCurve && activeParam ? (
+          <AutomationCurveCanvas
+            curve={automationCurve}
+            parameter={activeParam}
+            patternLength={pattern.length}
+            onChange={handleCurveChange}
+          />
+        ) : (
+          <div className="p-4 text-text-muted text-xs">
+            Nothing to automate here: pick a parameter above.
+          </div>
+        )}
       </div>
     </div>
   );

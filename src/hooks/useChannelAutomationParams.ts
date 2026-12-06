@@ -13,6 +13,9 @@ import { NKSSection } from '@/midi/performance/types';
 import type { NKSParameter } from '@/midi/performance/types';
 import type { SynthType } from '@typedefs/instrument';
 import { getToneEngine } from '@/engine/ToneEngine';
+import { isWholeSongSynth } from '@/engine/wholeSongSynths';
+import { WASM_ENGINES, shouldActivate, songFromStores } from '@/engine/replayer/wasmEngineRegistry';
+import type { ChannelData } from '@typedefs/tracker';
 
 /** Editor modes where synth-internal params are NOT accessible (WASM owns playback) */
 const WASM_PLAYBACK_MODES = new Set([
@@ -141,44 +144,70 @@ export function groupParamsBySection(params: AutomatableParamInfo[]): ParameterG
   }));
 }
 
+/**
+ * The instrument a channel plays: its default instrument, else the first
+ * instrument a cell names. Imported formats (Future Composer and most others)
+ * set instruments per cell and leave the channel default null.
+ */
+export function resolveChannelInstrumentId(
+  channel: Pick<ChannelData, 'instrumentId' | 'rows'> | undefined,
+): number | null {
+  if (!channel) return null;
+  if (channel.instrumentId !== null) return channel.instrumentId;
+  for (const cell of channel.rows) if (cell.instrument > 0) return cell.instrument;
+  return null;
+}
+
+/** Synth type of the native whole-song replayer that plays the loaded song, or null. */
+export function getSongEngineSynthType(): string | null {
+  const song = songFromStores(useFormatStore.getState() as unknown as Parameters<typeof songFromStores>[0], []);
+  return WASM_ENGINES.find((d) => shouldActivate(d, song))?.synthType ?? null;
+}
+
+/**
+ * THE automation parameter list for one channel: the synth's own params when
+ * the synth really plays (not when a whole-song replayer or a WASM editor
+ * mode owns playback), then mixer, global and dub params, which always reach
+ * their layer. Unknown or absent synth: no synth params, never another synth's.
+ */
+export function resolveAutomationParams(opts: {
+  synthType: string | null;
+  editorMode: string;
+  songEngineSynthType: string | null;
+  dynamicParams?: AutomatableParamInfo[] | null;
+}): AutomatableParamInfo[] {
+  const synthReachable = !!opts.synthType
+    && !WASM_PLAYBACK_MODES.has(opts.editorMode)
+    && !isWholeSongSynth(opts.songEngineSynthType);
+  const params: AutomatableParamInfo[] = synthReachable
+    ? nksToAutomatable(getNKSParametersForSynth(opts.synthType as SynthType))
+    : [];
+  const keys = new Set(params.map((p) => p.key));
+  const extra = synthReachable && opts.dynamicParams ? opts.dynamicParams : [];
+  for (const p of [
+    ...extra,
+    ...nksToAutomatable(MIXER_NKS_PARAMETERS),
+    ...nksToAutomatable(GLOBAL_NKS_PARAMETERS),
+    ...nksToAutomatable(DUB_NKS_PARAMETERS),
+  ]) {
+    if (!keys.has(p.key)) { keys.add(p.key); params.push(p); }
+  }
+  return params;
+}
+
 /** Get automatable params for a channel (non-reactive, for engine use) */
 export function getAutomatableParamsForChannel(
   channelIndex: number,
   patternIndex: number,
 ): AutomatableParamInfo[] {
-  const { patterns } = useTrackerStore.getState();
-  const pattern = patterns[patternIndex];
-  if (!pattern) return [];
-
-  const channel = pattern.channels[channelIndex];
-  if (!channel || channel.instrumentId === null) return [];
-
-  const instrument = useInstrumentStore.getState().getInstrument(channel.instrumentId);
-  if (!instrument) return [];
-
-  const editorMode = useFormatStore.getState().editorMode;
-  const isWasmFormat = WASM_PLAYBACK_MODES.has(editorMode);
-
-  // Synth-specific params (skipped for WASM playback formats)
-  let params: AutomatableParamInfo[] = [];
-  if (!isWasmFormat) {
-    const nksParams = getNKSParametersForSynth(instrument.synthType as SynthType);
-    params = nksToAutomatable(nksParams);
-  }
-
-  // Always append mixer + global + dub params (work at the ToneEngine /
-  // DubBus layer, independent of the channel's synth). Dub params are
-  // bus-wide but are exposed per-channel as an interim — dedicated
-  // global-lane UI is a follow-up.
-  const mixerParams = nksToAutomatable(MIXER_NKS_PARAMETERS);
-  const globalParams = nksToAutomatable(GLOBAL_NKS_PARAMETERS);
-  const dubParams = nksToAutomatable(DUB_NKS_PARAMETERS);
-  const existingKeys = new Set(params.map(p => p.key));
-  for (const p of [...mixerParams, ...globalParams, ...dubParams]) {
-    if (!existingKeys.has(p.key)) params.push(p);
-  }
-
-  return params;
+  const channel = useTrackerStore.getState().patterns[patternIndex]?.channels[channelIndex];
+  const instrumentId = resolveChannelInstrumentId(channel);
+  const instrument = instrumentId !== null ? useInstrumentStore.getState().getInstrument(instrumentId) : undefined;
+  return resolveAutomationParams({
+    synthType: instrument?.synthType ?? null,
+    editorMode: useFormatStore.getState().editorMode,
+    songEngineSynthType: getSongEngineSynthType(),
+  });
 }
 
 /** React hook: subscribes to stores with targeted selectors, memoized */
@@ -190,7 +219,7 @@ export function useChannelAutomationParams(channelIndex: number): {
 } {
   // Targeted selector — only re-renders when this channel's instrumentId changes
   const instrumentId = useTrackerStore(
-    (s) => s.patterns[s.currentPatternIndex]?.channels[channelIndex]?.instrumentId ?? null
+    (s) => resolveChannelInstrumentId(s.patterns[s.currentPatternIndex]?.channels[channelIndex])
   );
 
   // Narrow selector — only re-renders when this specific instrument's synthType or name changes
@@ -204,6 +233,8 @@ export function useChannelAutomationParams(channelIndex: number): {
 
   // Subscribe to editorMode for format-aware filtering
   const editorMode = useFormatStore((s) => s.editorMode);
+  // Re-resolve when the loaded song (and so the engine that plays it) changes.
+  const songEngineSynthType = useFormatStore(() => getSongEngineSynthType());
 
   return useMemo(() => {
     // Global lane sentinel — show only bus-wide + song-level params.
@@ -226,47 +257,22 @@ export function useChannelAutomationParams(channelIndex: number): {
       };
     }
 
-    if (!instrumentInfo)
-      return { params: [], groups: [], synthType: null, instrumentName: null };
-
-    const isWasmFormat = WASM_PLAYBACK_MODES.has(editorMode);
-
-    // Try dynamic params first (VST Bridge synths with 700+ params)
-    const dynamicParams = !isWasmFormat && instrumentId !== null
-      ? getDynamicParamsForInstrument(instrumentId)
-      : null;
-
-    let params: AutomatableParamInfo[];
-    if (isWasmFormat) {
-      // WASM formats: only mixer + global (synth internals not accessible)
-      params = [];
-    } else if (dynamicParams && dynamicParams.length > 0) {
-      // Merge: static NKS params first (curated), then dynamic ones not already covered
-      const nksParams = nksToAutomatable(getNKSParametersForSynth(instrumentInfo.synthType as SynthType));
-      const nksKeys = new Set(nksParams.map(p => p.key));
-      const extraDynamic = dynamicParams.filter(p => !nksKeys.has(p.key));
-      params = [...nksParams, ...extraDynamic];
-    } else {
-      const nksParams = getNKSParametersForSynth(instrumentInfo.synthType as SynthType);
-      params = nksToAutomatable(nksParams);
-    }
-
-    // Always append mixer + global + dub params (bus-wide dub tuning).
-    const mixerParams = nksToAutomatable(MIXER_NKS_PARAMETERS);
-    const globalParams = nksToAutomatable(GLOBAL_NKS_PARAMETERS);
-    const dubParams = nksToAutomatable(DUB_NKS_PARAMETERS);
-    const existingKeys = new Set(params.map(p => p.key));
-    for (const p of [...mixerParams, ...globalParams, ...dubParams]) {
-      if (!existingKeys.has(p.key)) params.push(p);
-    }
+    const synthType = instrumentInfo?.synthType ?? null;
+    const params = resolveAutomationParams({
+      synthType,
+      editorMode,
+      songEngineSynthType,
+      // VST Bridge synths expose hundreds of params from the live instance.
+      dynamicParams: instrumentId !== null && synthType ? getDynamicParamsForInstrument(instrumentId) : null,
+    });
 
     const groups = groupParamsBySection(params);
 
     return {
       params,
       groups,
-      synthType: instrumentInfo.synthType,
-      instrumentName: instrumentInfo.name,
+      synthType,
+      instrumentName: instrumentInfo?.name ?? null,
     };
-  }, [instrumentInfo, instrumentId, editorMode]);
+  }, [instrumentInfo, instrumentId, editorMode, songEngineSynthType, channelIndex]);
 }
