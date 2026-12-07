@@ -117,14 +117,15 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
         </div>
 
         {/* Tab Bar */}
-        <div className="flex border-b border-ft2-border bg-ft2-header/50 px-2 overflow-x-auto scrollbar-ft2">
+        {/* overflow-x-auto makes overflow-y auto too: nothing may reach past the row bottom (the old -mb-px did) */}
+        <div className="flex border-b border-ft2-border bg-ft2-header/50 px-2 overflow-x-auto overflow-y-hidden scrollbar-ft2">
           {SETTINGS_TABS.map((tab) => (
             <button
               key={tab.id}
               onClick={() => s.setActiveTab(tab.id)}
               className={`px-3 py-2 text-[10px] font-mono font-bold tracking-wide transition-colors whitespace-nowrap ${
                 s.activeTab === tab.id
-                  ? 'text-ft2-highlight border-b-2 border-ft2-highlight -mb-px'
+                  ? 'text-ft2-highlight border-b-2 border-ft2-highlight'
                   : 'text-ft2-textDim hover:text-ft2-text'
               }`}
             >
