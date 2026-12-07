@@ -302,3 +302,8 @@ Two other agents were editing these; nothing was changed there.
 3. Custom user theme against format theme: same question as 1.
 4. Which roles of a `draft` card (49 cards, hand-picked) may ship.
 5. Device case scope: around the pattern grid only, or the whole app window.
+
+## Owner decisions (2026-12-07)
+
+- Precedence: format theme wins over the user's custom theme when format themes are on, but the user can override it (owner: "format theme wins but can be overridden"). Needed: an override control (keep my theme for this format) in theme settings; resolver must honour it before the format layer.
+- Game Boy Pocket shares the Game Boy card palette; no separate Pocket mockup.
