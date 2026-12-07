@@ -131,9 +131,16 @@ async function serverListing(dir: string): Promise<CompanionListing | null> {
   // List the parent before reading its Samples/: a blind request 404s for every
   // song whose parent has none (every EdLib .d00, 2026-11-24).
   const parent = dir.replace(/[^/]+\/$/, '');
-  if ((await list(parent)).some((e) => e.isDirectory && e.name === 'Samples')) {
+  const parentDirs = (await list(parent)).filter((e) => e.isDirectory).map((e) => e.name);
+  if (parentDirs.includes('Samples')) {
     const parentSamples = (await list(`${parent}Samples/`)).filter((f) => !f.isDirectory).map((f) => f.name);
     if (parentSamples.length) listing.parentSamples = parentSamples;
+  }
+  // Appetizer: songs in lieder/, their 8SVX instruments in instrumente/ beside it.
+  const instrDir = parentDirs.find((n) => n.toLowerCase() === 'instrumente');
+  if (instrDir) {
+    const files = (await list(`${parent}${instrDir}/`)).filter((f) => !f.isDirectory).map((f) => f.name);
+    if (files.length) listing.parentInstruments = { dir: instrDir, files };
   }
   return listing;
 }

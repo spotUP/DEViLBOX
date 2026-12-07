@@ -1,4 +1,4 @@
-// The owner's BugMon (SidMon 1.0 editor saves) and Music Appetizer (IFF SMUS
+// The owner's BugMon (SidMon 1.0 editor saves) and Appetizer (IFF SMUS
 // + extensionless 8SVX instruments) songs open through the existing parsers.
 import { describe, it, expect } from 'vitest';
 import { readFileSync, readdirSync } from 'node:fs';
@@ -6,6 +6,9 @@ import { join } from 'node:path';
 import { isSidMon1Format, parseSidMon1File, bugmonToRip } from '@lib/import/formats/SidMon1Parser';
 import { isIffSmusFormat, parseIffSmusFile } from '@lib/import/formats/IffSmusParser';
 import { isSupportedByHeader } from '@lib/import/FormatRegistry';
+import { resolveCompanions } from '@lib/import/companionResolver';
+import { gatherCompanions, type CompanionIO } from '@lib/import/companionFetch';
+import { pickCompanionsFromDrop } from '@lib/import/companionDrop';
 
 const SONGS = join(process.cwd(), 'public/data/songs');
 const ab = (p: string): ArrayBuffer => { const b = readFileSync(p); return b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) as ArrayBuffer; };
@@ -29,7 +32,7 @@ describe('BugMon editor saves', () => {
   });
 });
 
-describe('Music Appetizer songs', () => {
+describe('Appetizer songs', () => {
   it('Klassik_A500!.song parses with its 8SVX instruments', async () => {
     const buf = ab(join(SONGS, 'appetizer/lieder/Klassik_A500!.song'));
     expect(isSupportedByHeader(new Uint8Array(buf))).toBe(true);
@@ -41,5 +44,38 @@ describe('Music Appetizer songs', () => {
     const withAudio = song.instruments.filter((i) => (i as { sample?: { audioBuffer?: ArrayBuffer } }).sample?.audioBuffer);
     console.log('APPETIZER', song.instruments.map((i) => i.name).join('|'), 'withAudio', withAudio.length);
     expect(withAudio.length).toBeGreaterThan(0);
+  });
+});
+
+// The song browser and a folder drop find the instruments in `instrumente/`,
+// beside the songs' `lieder/` directory, through the one companion resolver.
+describe('Appetizer companions', () => {
+  const instrDir = join(SONGS, 'appetizer/instrumente');
+  const instrFiles = readdirSync(instrDir).filter((f) => !f.startsWith('.'));
+
+  it('resolver: a lieder song registers the 8SVX files of ../instrumente, no .info litter', () => {
+    const r = resolveCompanions('Klassik.song', { siblings: ['Klassik.song', 'Klassik_A500!.song'], parentInstruments: { dir: 'instrumente', files: instrFiles } });
+    expect(r.companions).toContain('instrumente/Geigen');
+    expect(r.companions.some((c) => c.endsWith('.info'))).toBe(false);
+    expect(r.sources['instrumente/Geigen']).toBe('../instrumente/Geigen');
+  });
+
+  it('song browser: gatherCompanions reads them and the song plays them', async () => {
+    const io: CompanionIO = {
+      listing: async () => ({ siblings: readdirSync(join(SONGS, 'appetizer/lieder')), parentInstruments: { dir: 'instrumente', files: instrFiles } }),
+      read: async (p) => { try { return ab(join(process.cwd(), 'public/data', p)); } catch { return null; } },
+    };
+    const found = await gatherCompanions('Klassik_A500!.song', 'songs/appetizer/lieder/', undefined, io);
+    expect(found.get('instrumente/Geigen')?.byteLength).toBeGreaterThan(0);
+    const song = await parseIffSmusFile(ab(join(SONGS, 'appetizer/lieder/Klassik_A500!.song')), 'Klassik_A500!.song', found);
+    const withAudio = song.instruments.filter((i) => (i as { sample?: { audioBuffer?: ArrayBuffer } }).sample?.audioBuffer);
+    expect(withAudio.length).toBeGreaterThan(0);
+  });
+
+  it('folder drop of appetizer/: instruments kept, other songs left out', () => {
+    const f = (rel: string): File => { const file = new File([new Uint8Array([1])], rel.split('/').pop()!); Object.defineProperty(file, 'webkitRelativePath', { value: rel }); return file; };
+    const main = f('appetizer/lieder/Klassik.song');
+    const dropped = [f('appetizer/lieder/Klassik_A500!.song'), f('appetizer/instrumente/Geigen'), f('appetizer/instrumente/Geigen.info')];
+    expect(pickCompanionsFromDrop(main, dropped).files.map((p) => p.key)).toEqual(['instrumente/Geigen']);
   });
 });

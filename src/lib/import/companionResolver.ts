@@ -138,6 +138,8 @@ export interface CompanionListing {
   subdirs?: Record<string, string[]>;
   /** Basenames of a `Samples/` directory beside the module's DIRECTORY (ZoundMonitor keeps it one level up). */
   parentSamples?: string[];
+  /** An instrument directory beside the module's DIRECTORY, as listed (Appetizer: `lieder/` songs, `instrumente/` 8SVX). */
+  parentInstruments?: { dir: string; files: string[] };
 }
 
 export interface CompanionResolution {
@@ -289,17 +291,22 @@ function subdirectories(moduleName: string, listing: CompanionListing, sources: 
   // SunTronic keeps its instruments in instr/*.x; any module may own one.
   const instr = dirNamed('instr');
   if (instr) for (const f of instr[1]) if (f.endsWith('.x')) out.push(`${instr[0]}/${f}`);
-  // Sonix / smus / tiny keep them in Instruments/.
-  if (/\.(smus|snx|tiny)$|^(smus|snx|tiny)\./.test(name)) {
-    const instruments = dirNamed('instruments');
+  // Sonix / smus / tiny keep them in Instruments/; Appetizer (`.song`, IFF
+  // SMUS) in a German `instrumente/` beside the song's directory (`lieder/`).
+  if (/\.(smus|snx|tiny|song)$|^(smus|snx|tiny)\./.test(name)) {
+    // Sonix names instruments freely: `.instr`, `.ss`, or no extension at
+    // all (CREATION/Instruments/LEDchord). Anything else in there is
+    // Workbench litter (`.info`).
+    const isInstrument = (f: string) => !f.startsWith('.') && (!f.includes('.') || /\.(instr|ss)$/i.test(f));
+    const instruments = dirNamed('instruments') ?? dirNamed('instrumente');
     if (instruments) {
-      for (const f of instruments[1]) {
-        if (f.startsWith('.')) continue;
-        // Sonix names instruments freely: `.instr`, `.ss`, or no extension at
-        // all (CREATION/Instruments/LEDchord). Anything else in there is
-        // Workbench litter (`.info`).
-        if (f.includes('.') && !/\.(instr|ss)$/i.test(f)) continue;
-        out.push(`${instruments[0]}/${f}`);
+      for (const f of instruments[1]) if (isInstrument(f)) out.push(`${instruments[0]}/${f}`);
+    } else if (listing.parentInstruments) {
+      const { dir, files } = listing.parentInstruments;
+      for (const f of files) {
+        if (!isInstrument(f)) continue;
+        out.push(`${dir}/${f}`);
+        sources[`${dir}/${f}`] = `../${dir}/${f}`;
       }
     }
   }
