@@ -11,6 +11,7 @@
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { FurnaceDispatchPlatform } from '../src/engine/furnace-dispatch/platforms';
 import { FORMAT_REGISTRY } from '../src/lib/import/formatRegistryData';
+import { look, type DeviceCard } from '../src/stores/deviceLooks';
 
 interface Chrome { panel?: string; bevelLight?: string; bevelDark?: string; text?: string; font?: string; frame?: 'raised' | 'sunken'; textShadow?: string }
 interface Editor { editor: string; formats: string[]; status: string; roles: Record<string, string | null>; chrome?: Chrome }
@@ -108,6 +109,12 @@ for (const raw of cards) {
   const e = sheet.editors.find((x) => x.editor === editorName);
   const ch: Chrome = e?.chrome ?? {};
   if (platforms[slug]) {
+    // Card wins (owner 2026-12-07): the card's colours fill the roles palettes.json leaves unmeasured
+    // (beat row, cursor row, volume, beat number), mapped as device cards map (deviceLooks look). Raw
+    // black: a measured palette keeps #000000. Measured roles stay; cdbc3f952f synced them to the cards.
+    const head = raw.head ?? raw.chrome ?? raw.bg, headText = raw.headText ?? raw.chromeText ?? raw.note;
+    const cardRoles = look('dmg', { ...raw, head, headText } as unknown as DeviceCard).roles ?? {};
+    for (const [role, v] of Object.entries(cardRoles)) if (typeof v === 'string') platforms[slug].roles[role] ??= v;
     // ProTracker 2.3 has its own frame, bars and shadow (pt23Look.ts); a frame pair here would raise its sunken pattern.
     const keys = { ...(raw.grid ? { grid: raw.grid } : {}), ...(raw.grad ? { grad: raw.grad } : {}), ...(slug === 'protracker-2-3' ? {} : { ...(ch.font ? { font: chromeFont(ch.font) } : {}), ...(ch.bevelLight && ch.bevelDark ? { bevel: [ch.bevelLight, ch.bevelDark] } : {}), ...frameKeys(ch), ...(raw.shadow ?? ch.textShadow ? { shadow: raw.shadow ?? ch.textShadow } : {}),
       // Card-only keys (buttons, labels, side panel, scope); grid, grad, font and bevel come from above.

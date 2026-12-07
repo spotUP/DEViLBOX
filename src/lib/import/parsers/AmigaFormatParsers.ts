@@ -313,6 +313,16 @@ export async function tryRouteFormat(
     return withNativeThenUADE('soundmon', ctx, (buf: Uint8Array | ArrayBuffer, name: string) => parseSoundMonFile(buf as ArrayBuffer, name), 'SoundMonParser', { injectUADE: true });
   }
 
+  // ── 8 Voices (Shining 1989) — no extension, detected by structure ────────
+  // C++ loader gives the grid, the replayer transcribed from the editor plays it (voices8-wasm).
+  {
+    const { isVoices8Format } = await import('@lib/import/formats/Voices8Detect');
+    if (isVoices8Format(new Uint8Array(buffer))) {
+      const { parseVoices8File } = await import('@lib/import/formats/Voices8Parser');
+      return { ...(await parseVoices8File(buffer, originalFileName)), themeKey: 'mod.voices8' };
+    }
+  }
+
   // ── SidMon 1.0 / SidMon II (.smn/.sid — .sid disambiguated by magic) ──
   // .sid files: try SidMon1 magic → if no match, fall through to C64 SID handler
   // .smn files: try SidMon1 → SidMon2 (no C64 ambiguity)
@@ -1581,7 +1591,8 @@ export async function tryRouteFormat(
       }
     }
     const { parseUADEFile: parseUADE_smus } = await import('@lib/import/formats/UADEParser');
-    return parseUADE_smus(buffer, originalFileName, prefs.uade ?? 'enhanced', subsong, preScannedMeta);
+    // UADE plays Appetizer saves whose instruments are not beside the song: still the Appetizer card.
+    return appetizer(await parseUADE_smus(buffer, originalFileName, prefs.uade ?? 'enhanced', subsong, preScannedMeta));
   }
 
   // ── Magnetic Fields Packer (.mfp / mfp.*) ────────────────────────────────

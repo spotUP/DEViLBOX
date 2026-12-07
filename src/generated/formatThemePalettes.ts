@@ -280,7 +280,10 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "effectParam": "#3344ff",
         "rowNumber": "#3344ff",
         "rowNumberBeat": "#3344ff",
-        "separator": "#bbbbbb"
+        "separator": "#bbbbbb",
+        "rowAltBg2": "#171717",
+        "channelHeaderBg": "#000000",
+        "channelHeaderText": "#3344ff"
       },
       "chrome": {
         "panel": "#888888",
@@ -306,7 +309,8 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumberBeat": "#becbdb",
         "separator": "#285586",
         "channelHeaderBg": "#2c3034",
-        "channelHeaderText": "#ffffff"
+        "channelHeaderText": "#ffffff",
+        "rowAltBg2": "#000000"
       },
       "chrome": {
         "panel": "#2c3034",
@@ -353,7 +357,8 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumberBeat": "#000000",
         "separator": "#a0a0a0",
         "channelHeaderBg": "#f0f0f0",
-        "channelHeaderText": "#000000"
+        "channelHeaderText": "#000000",
+        "rowAltBg2": "#e0e8e0"
       },
       "chrome": {
         "panel": "#f0f0f0",
@@ -400,7 +405,8 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumberBeat": "#f0f000",
         "separator": "#404040",
         "channelHeaderBg": "#f0f0f0",
-        "channelHeaderText": "#202020"
+        "channelHeaderText": "#202020",
+        "cursorText": "#00ff00"
       },
       "chrome": {
         "panel": "#f0f0f0",
@@ -425,7 +431,8 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumber": "#959595",
         "rowNumberBeat": "#ff6d6d",
         "channelHeaderBg": "#000000",
-        "channelHeaderText": "#ffffff"
+        "channelHeaderText": "#ffffff",
+        "rowAltBg2": "#0d0d0d"
       }
     },
     "sid-factory-ii": {
@@ -445,7 +452,8 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumberBeat": "#ffffff",
         "separator": "#202020",
         "channelHeaderBg": "#000080",
-        "channelHeaderText": "#707070"
+        "channelHeaderText": "#707070",
+        "rowAltBg2": "#000080"
       }
     },
     "hivelytracker": {
@@ -465,7 +473,8 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumberBeat": "#d6e6ff",
         "separator": "#113355",
         "channelHeaderBg": "#446688",
-        "channelHeaderText": "#ffffff"
+        "channelHeaderText": "#ffffff",
+        "rowAltBg2": "#000000"
       },
       "chrome": {
         "panel": "#446688",
@@ -488,7 +497,10 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumber": "#a0c9d0",
         "rowNumberBeat": "#619fac",
         "channelHeaderBg": "#647073",
-        "channelHeaderText": "#ffffff"
+        "channelHeaderText": "#ffffff",
+        "rowAltBg2": "#000000",
+        "cursorBg": "#622f5f",
+        "cursorText": "#ffffff"
       },
       "chrome": {
         "panel": "#647073",
@@ -514,7 +526,8 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumberBeat": "#414050",
         "separator": "#8e8e9f",
         "channelHeaderBg": "#f0f0f0",
-        "channelHeaderText": "#000000"
+        "channelHeaderText": "#000000",
+        "rowAltBg2": "#efefef"
       }
     },
     "scream-tracker-3": {
@@ -534,7 +547,8 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumberBeat": "#554720",
         "separator": "#a69255",
         "channelHeaderBg": "#594717",
-        "channelHeaderText": "#f9dc8c"
+        "channelHeaderText": "#f9dc8c",
+        "rowAltBg2": "#302d28"
       },
       "chrome": {
         "panel": "#a69255",
@@ -559,7 +573,8 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumber": "#a8a8a8",
         "rowNumberBeat": "#a8a8a8",
         "channelHeaderBg": "#a85400",
-        "channelHeaderText": "#a8a8a8"
+        "channelHeaderText": "#a8a8a8",
+        "rowAltBg2": "#545454"
       }
     },
     "ultimate-soundtracker": {
@@ -577,7 +592,10 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumberBeat": "#006699",
         "separator": "#aa8866",
         "channelHeaderBg": "#997755",
-        "channelHeaderText": "#553311"
+        "channelHeaderText": "#553311",
+        "rowAltBg2": "#171717",
+        "cursorBg": "#997755",
+        "cursorText": "#000000"
       },
       "chrome": {
         "panel": "#997755",
@@ -603,7 +621,8 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumberBeat": "#003cd7",
         "separator": "#777777",
         "channelHeaderBg": "#777777",
-        "channelHeaderText": "#aaaaaa"
+        "channelHeaderText": "#aaaaaa",
+        "rowAltBg2": "#171717"
       },
       "chrome": {
         "panel": "#777777",
@@ -622,7 +641,15 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumber": "#AB8877",
         "separator": "#8F6E5E",
         "channelHeaderBg": "#AB8877",
-        "channelHeaderText": "#010101"
+        "channelHeaderText": "#010101",
+        "rowAltBg": "#010101",
+        "rowAltBg2": "#010101",
+        "cursorRowBg": "#888888",
+        "cursorRowText": "#000000",
+        "cursorBg": "#888888",
+        "cursorText": "#000000",
+        "volume": "#AB8877",
+        "rowNumberBeat": "#AB8877"
       }
     },
     "icetracker": {
@@ -635,7 +662,15 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumber": "#3A4B69",
         "separator": "#62738A",
         "channelHeaderBg": "#778899",
-        "channelHeaderText": "#B3C4D4"
+        "channelHeaderText": "#B3C4D4",
+        "rowAltBg": "#778899",
+        "rowAltBg2": "#778899",
+        "cursorRowBg": "#888888",
+        "cursorRowText": "#000000",
+        "cursorBg": "#888888",
+        "cursorText": "#000000",
+        "volume": "#3A4B69",
+        "rowNumberBeat": "#3A4B69"
       },
       "chrome": {
         "panel": "#8899aa",
@@ -659,7 +694,10 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumberBeat": "#ffffff",
         "separator": "#0c0c0f",
         "channelHeaderBg": "#3d3d3d",
-        "channelHeaderText": "#d7d7d7"
+        "channelHeaderText": "#d7d7d7",
+        "rowAltBg2": "#292929",
+        "cursorBg": "#282828",
+        "cursorText": "#ffffff"
       },
       "chrome": {
         "panel": "#464646",
@@ -682,7 +720,10 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumber": "#787878",
         "rowNumberBeat": "#7b7b7b",
         "channelHeaderBg": "#181818",
-        "channelHeaderText": "#01c322"
+        "channelHeaderText": "#01c322",
+        "rowAltBg2": "#39393b",
+        "cursorBg": "#4f4f4f",
+        "cursorText": "#efefef"
       }
     },
     "psycle": {
@@ -729,7 +770,8 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumberBeat": "#909094",
         "separator": "#d7d7d8",
         "channelHeaderBg": "#343434",
-        "channelHeaderText": "#909094"
+        "channelHeaderText": "#909094",
+        "rowAltBg2": "#36362f"
       }
     },
     "cheesecutter": {
@@ -747,7 +789,10 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumberBeat": "#6c6c6c",
         "separator": "#444444",
         "channelHeaderBg": "#000000",
-        "channelHeaderText": "#ffffff"
+        "channelHeaderText": "#ffffff",
+        "rowAltBg2": "#000000",
+        "cursorBg": "#352879",
+        "cursorText": "#ffffff"
       }
     },
     "ahx": {
@@ -767,7 +812,8 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumberBeat": "#cdcce0",
         "separator": "#cdcce0",
         "channelHeaderBg": "#9b8791",
-        "channelHeaderText": "#ffffff"
+        "channelHeaderText": "#ffffff",
+        "rowAltBg2": "#171717"
       },
       "chrome": {
         "panel": "#988a94",
@@ -792,7 +838,8 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumber": "#cccccc",
         "rowNumberBeat": "#cccccc",
         "channelHeaderBg": "#1c1c1c",
-        "channelHeaderText": "#e4b4b8"
+        "channelHeaderText": "#e4b4b8",
+        "rowAltBg2": "#171717"
       },
       "chrome": {
         "panel": "#9a98a3",
@@ -815,7 +862,10 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumber": "#b2b2be",
         "rowNumberBeat": "#b2b2be",
         "channelHeaderBg": "#000020",
-        "channelHeaderText": "#ffffff"
+        "channelHeaderText": "#ffffff",
+        "rowAltBg2": "#000020",
+        "cursorBg": "#b2b2be",
+        "cursorText": "#000020"
       }
     },
     "digibooster": {
@@ -830,7 +880,13 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumber": "#B1B1B1",
         "separator": "#333344",
         "channelHeaderBg": "#555566",
-        "channelHeaderText": "#000000"
+        "channelHeaderText": "#000000",
+        "rowAltBg": "#000000",
+        "rowAltBg2": "#000000",
+        "cursorBg": "#555566",
+        "cursorText": "#B1B1B1",
+        "volume": "#B1B1B1",
+        "rowNumberBeat": "#B1B1B1"
       }
     },
     "future-composer": {
@@ -848,7 +904,10 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumberBeat": "#ccccee",
         "separator": "#858585",
         "channelHeaderBg": "#1c1c1c",
-        "channelHeaderText": "#7383d6"
+        "channelHeaderText": "#7383d6",
+        "rowAltBg2": "#222222",
+        "cursorBg": "#888888",
+        "cursorText": "#1c1c1c"
       }
     },
     "soundmon": {
@@ -863,7 +922,13 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumber": "#A2A2A2",
         "separator": "#383838",
         "channelHeaderBg": "#444444",
-        "channelHeaderText": "#EBEBEB"
+        "channelHeaderText": "#EBEBEB",
+        "rowAltBg": "#444444",
+        "rowAltBg2": "#444444",
+        "cursorBg": "#D0D0D0",
+        "cursorText": "#444444",
+        "volume": "#B7B70D",
+        "rowNumberBeat": "#A2A2A2"
       }
     },
     "fred-editor": {
@@ -880,7 +945,10 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumber": "#000000",
         "rowNumberBeat": "#000000",
         "channelHeaderBg": "#bbbbaa",
-        "channelHeaderText": "#000000"
+        "channelHeaderText": "#000000",
+        "rowAltBg2": "#7c7c7c",
+        "cursorBg": "#1c1c1c",
+        "cursorText": "#888888"
       }
     },
     "sonic-arranger": {
@@ -897,7 +965,10 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumber": "#ccccee",
         "rowNumberBeat": "#ccccee",
         "channelHeaderBg": "#437d8b",
-        "channelHeaderText": "#ccccee"
+        "channelHeaderText": "#ccccee",
+        "rowAltBg2": "#367483",
+        "cursorBg": "#ccccee",
+        "cursorText": "#226677"
       },
       "chrome": {
         "panel": "#2a6376",
@@ -920,7 +991,10 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumber": "#48b848",
         "rowNumberBeat": "#48b848",
         "channelHeaderBg": "#9c9c9c",
-        "channelHeaderText": "#1c1c1c"
+        "channelHeaderText": "#1c1c1c",
+        "rowAltBg2": "#171717",
+        "cursorBg": "#48b848",
+        "cursorText": "#000000"
       },
       "chrome": {
         "panel": "#9c9c9c",
@@ -943,7 +1017,10 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumber": "#ffffff",
         "rowNumberBeat": "#808080",
         "channelHeaderBg": "#556699",
-        "channelHeaderText": "#112255"
+        "channelHeaderText": "#112255",
+        "rowAltBg2": "#000000",
+        "cursorBg": "#666666",
+        "cursorText": "#000000"
       },
       "chrome": {
         "panel": "#556699",
@@ -962,7 +1039,15 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumber": "#070707",
         "separator": "#505151",
         "channelHeaderBg": "#8E9297",
-        "channelHeaderText": "#070707"
+        "channelHeaderText": "#070707",
+        "rowAltBg": "#AEAEAE",
+        "rowAltBg2": "#AEAEAE",
+        "cursorRowBg": "#888888",
+        "cursorRowText": "#000000",
+        "cursorBg": "#888888",
+        "cursorText": "#000000",
+        "volume": "#070707",
+        "rowNumberBeat": "#070707"
       }
     },
     "musicline-editor": {
@@ -979,7 +1064,10 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumber": "#000000",
         "rowNumberBeat": "#000000",
         "channelHeaderBg": "#aaaaaa",
-        "channelHeaderText": "#f7f9f8"
+        "channelHeaderText": "#f7f9f8",
+        "rowAltBg2": "#9c9c9c",
+        "cursorBg": "#506ea4",
+        "cursorText": "#1c1c1c"
       },
       "chrome": {
         "panel": "#aaaaaa",
@@ -1003,7 +1091,10 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumberBeat": "#8080ff",
         "separator": "#a0a0a0",
         "channelHeaderBg": "#a0a0a0",
-        "channelHeaderText": "#000000"
+        "channelHeaderText": "#000000",
+        "rowAltBg2": "#404040",
+        "cursorBg": "#000000",
+        "cursorText": "#ff0000"
       },
       "chrome": {
         "panel": "#a0a0a0",
@@ -1026,7 +1117,10 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumber": "#1a1a1a",
         "rowNumberBeat": "#1a1a1a",
         "channelHeaderBg": "#949494",
-        "channelHeaderText": "#1a1a1a"
+        "channelHeaderText": "#1a1a1a",
+        "rowAltBg2": "#878787",
+        "cursorBg": "#da030a",
+        "cursorText": "#1a1a1a"
       },
       "chrome": {
         "panel": "#959595",
@@ -1049,7 +1143,10 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumber": "#a3bacc",
         "rowNumberBeat": "#a3bacc",
         "channelHeaderBg": "#a050c0",
-        "channelHeaderText": "#100040"
+        "channelHeaderText": "#100040",
+        "rowAltBg2": "#436e8b",
+        "cursorBg": "#f0f6ff",
+        "cursorText": "#306080"
       },
       "chrome": {
         "panel": "#c74145",
@@ -1070,7 +1167,13 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumber": "#0010bd",
         "separator": "#635242",
         "channelHeaderBg": "#efcebd",
-        "channelHeaderText": "#735a4a"
+        "channelHeaderText": "#735a4a",
+        "rowAltBg": "#000000",
+        "rowAltBg2": "#000000",
+        "cursorBg": "#635242",
+        "cursorText": "#bdad00",
+        "volume": "#0010bd",
+        "rowNumberBeat": "#0010bd"
       }
     },
     "face-the-music": {
@@ -1083,7 +1186,15 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumber": "#ffffdd",
         "separator": "#778888",
         "channelHeaderBg": "#778888",
-        "channelHeaderText": "#ffffdd"
+        "channelHeaderText": "#ffffdd",
+        "rowAltBg": "#000000",
+        "rowAltBg2": "#000000",
+        "cursorRowBg": "#888888",
+        "cursorRowText": "#000000",
+        "cursorBg": "#888888",
+        "cursorText": "#000000",
+        "volume": "#ffffdd",
+        "rowNumberBeat": "#ffffdd"
       }
     },
     "sawteeth": {
@@ -1122,7 +1233,8 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumber": "#e7e7e7",
         "rowNumberBeat": "#e7e7e7",
         "channelHeaderBg": "#596559",
-        "channelHeaderText": "#eff7ef"
+        "channelHeaderText": "#eff7ef",
+        "rowAltBg2": "#000000"
       },
       "chrome": {
         "panel": "#596559",
@@ -1146,7 +1258,10 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumberBeat": "#a06060",
         "separator": "#884838",
         "channelHeaderBg": "#804040",
-        "channelHeaderText": "#a06060"
+        "channelHeaderText": "#a06060",
+        "rowAltBg2": "#000000",
+        "cursorBg": "#a06060",
+        "cursorText": "#000000"
       },
       "chrome": {
         "panel": "#804040",
@@ -1169,7 +1284,10 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumber": "#416161",
         "rowNumberBeat": "#416161",
         "channelHeaderBg": "#515151",
-        "channelHeaderText": "#c3c3c3"
+        "channelHeaderText": "#c3c3c3",
+        "rowAltBg2": "#000000",
+        "cursorBg": "#416161",
+        "cursorText": "#c3c3c3"
       },
       "chrome": {
         "panel": "#717179",
@@ -1190,7 +1308,13 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumber": "#0A0909",
         "separator": "#645F5D",
         "channelHeaderBg": "#FACCB8",
-        "channelHeaderText": "#0A0909"
+        "channelHeaderText": "#0A0909",
+        "rowAltBg": "#888888",
+        "rowAltBg2": "#888888",
+        "cursorBg": "#0A0909",
+        "cursorText": "#888888",
+        "volume": "#0A0909",
+        "rowNumberBeat": "#0A0909"
       }
     },
     "jaytrax": {
@@ -1209,7 +1333,8 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumber": "#ffffff",
         "rowNumberBeat": "#ffffff",
         "channelHeaderBg": "#0077ff",
-        "channelHeaderText": "#ffffff"
+        "channelHeaderText": "#ffffff",
+        "rowAltBg2": "#000044"
       }
     },
     "monotone": {
@@ -1229,7 +1354,8 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumberBeat": "#00AA00",
         "separator": "#00AA00",
         "channelHeaderBg": "#000000",
-        "channelHeaderText": "#FFFFFF"
+        "channelHeaderText": "#FFFFFF",
+        "rowAltBg2": "#000000"
       }
     },
     "stonetracker": {
@@ -1243,7 +1369,14 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumber": "#5F5F5E",
         "separator": "#4A5CB9",
         "channelHeaderBg": "#949486",
-        "channelHeaderText": "#5F5F5E"
+        "channelHeaderText": "#5F5F5E",
+        "rowAltBg2": "#111E5C",
+        "cursorRowBg": "#888888",
+        "cursorRowText": "#000000",
+        "cursorBg": "#888888",
+        "cursorText": "#000000",
+        "volume": "#BBBCC8",
+        "rowNumberBeat": "#5F5F5E"
       }
     },
     "tfm-music-maker": {
@@ -1261,7 +1394,9 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumber": "#a0a0a0",
         "rowNumberBeat": "#f0f0f0",
         "channelHeaderBg": "#222222",
-        "channelHeaderText": "#f0f0f0"
+        "channelHeaderText": "#f0f0f0",
+        "cursorBg": "#2e2e2e",
+        "cursorText": "#ffffff"
       }
     },
     "nerdtracker-ii": {
@@ -1280,7 +1415,9 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumberBeat": "#1c5424",
         "separator": "#989a99",
         "channelHeaderBg": "#bababa",
-        "channelHeaderText": "#777777"
+        "channelHeaderText": "#777777",
+        "rowAltBg2": "#000000",
+        "cursorBg": "#780a03"
       }
     },
     "berotracker": {
@@ -1299,7 +1436,8 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumber": "#d2f3f7",
         "rowNumberBeat": "#d2f3f7",
         "channelHeaderBg": "#1e2c44",
-        "channelHeaderText": "#d2f3f7"
+        "channelHeaderText": "#d2f3f7",
+        "rowAltBg2": "#476074"
       },
       "chrome": {
         "panel": "#d4d0c8",
@@ -1322,7 +1460,10 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumber": "#007d75",
         "rowNumberBeat": "#007d75",
         "channelHeaderBg": "#007d75",
-        "channelHeaderText": "#00c7be"
+        "channelHeaderText": "#00c7be",
+        "rowAltBg2": "#283441",
+        "cursorBg": "#283441",
+        "cursorText": "#82bedf"
       }
     },
     "multitracker": {
@@ -1341,7 +1482,8 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumber": "#ffffff",
         "rowNumberBeat": "#ffffff",
         "channelHeaderBg": "#000055",
-        "channelHeaderText": "#00aaff"
+        "channelHeaderText": "#00aaff",
+        "rowAltBg2": "#000000"
       }
     },
     "farandole-composer": {
@@ -1360,7 +1502,8 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumber": "#3996df",
         "rowNumberBeat": "#3996df",
         "channelHeaderBg": "#454575",
-        "channelHeaderText": "#000000"
+        "channelHeaderText": "#000000",
+        "rowAltBg2": "#281059"
       }
     },
     "polytracker": {
@@ -1379,7 +1522,8 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumber": "#828282",
         "rowNumberBeat": "#828282",
         "channelHeaderBg": "#828282",
-        "channelHeaderText": "#c2c2c2"
+        "channelHeaderText": "#c2c2c2",
+        "rowAltBg2": "#515151"
       },
       "chrome": {
         "panel": "#c2c2c2",
@@ -1404,7 +1548,8 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumber": "#555555",
         "rowNumberBeat": "#555555",
         "channelHeaderBg": "#0000aa",
-        "channelHeaderText": "#ffffff"
+        "channelHeaderText": "#ffffff",
+        "rowAltBg2": "#000000"
       }
     },
     "imago-orpheus": {
@@ -1450,7 +1595,8 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumberBeat": "#8eae9a",
         "separator": "#557dbe",
         "channelHeaderBg": "#305579",
-        "channelHeaderText": "#cbcbcb"
+        "channelHeaderText": "#cbcbcb",
+        "rowAltBg2": "#000000"
       },
       "chrome": {
         "panel": "#305579",
@@ -1473,7 +1619,10 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumber": "#514528",
         "rowNumberBeat": "#514528",
         "channelHeaderBg": "#00a8a8",
-        "channelHeaderText": "#fcfcfc"
+        "channelHeaderText": "#fcfcfc",
+        "rowAltBg2": "#302c28",
+        "cursorBg": "#ffdf86",
+        "cursorText": "#000000"
       },
       "chrome": {
         "panel": "#a8a8a8",
@@ -1498,7 +1647,8 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumber": "#a2a2a2",
         "rowNumberBeat": "#00c3c3",
         "channelHeaderBg": "#4151ff",
-        "channelHeaderText": "#ffffff"
+        "channelHeaderText": "#ffffff",
+        "rowAltBg2": "#202061"
       }
     },
     "fm-tracker": {
@@ -1515,7 +1665,10 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumber": "#7d7d7d",
         "rowNumberBeat": "#7d7d7d",
         "channelHeaderBg": "#003d7d",
-        "channelHeaderText": "#ffffff"
+        "channelHeaderText": "#ffffff",
+        "rowAltBg2": "#000000",
+        "cursorBg": "#003d7d",
+        "cursorText": "#ffffff"
       }
     },
     "sound-master": {
@@ -1531,7 +1684,12 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumber": "#0055aa",
         "separator": "#0055aa",
         "channelHeaderBg": "#ff8800",
-        "channelHeaderText": "#000022"
+        "channelHeaderText": "#000022",
+        "rowAltBg": "#ffffff",
+        "rowAltBg2": "#ffffff",
+        "cursorRowBg": "#888888",
+        "cursorRowText": "#000000",
+        "rowNumberBeat": "#0055aa"
       }
     },
     "multimedia-sound": {
@@ -1549,7 +1707,10 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumberBeat": "#1c1c1c",
         "separator": "#3a3a3a",
         "channelHeaderBg": "#6286b7",
-        "channelHeaderText": "#f3f7f9"
+        "channelHeaderText": "#f3f7f9",
+        "rowAltBg2": "#959595",
+        "cursorBg": "#f8f8f8",
+        "cursorText": "#8898a8"
       },
       "chrome": {
         "panel": "#acaaa9",
@@ -1568,7 +1729,15 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumber": "#FEFEFF",
         "separator": "#6195CA",
         "channelHeaderBg": "#FEFEFF",
-        "channelHeaderText": "#0054AA"
+        "channelHeaderText": "#0054AA",
+        "rowAltBg": "#0054AA",
+        "rowAltBg2": "#0054AA",
+        "cursorRowBg": "#888888",
+        "cursorRowText": "#000000",
+        "cursorBg": "#888888",
+        "cursorText": "#000000",
+        "volume": "#FEFEFF",
+        "rowNumberBeat": "#FEFEFF"
       }
     },
     "buzzic": {
@@ -1585,7 +1754,10 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumber": "#000000",
         "rowNumberBeat": "#000000",
         "channelHeaderBg": "#f0f0f0",
-        "channelHeaderText": "#000000"
+        "channelHeaderText": "#000000",
+        "rowAltBg2": "#e0e8e0",
+        "cursorBg": "#c0c0c0",
+        "cursorText": "#000000"
       },
       "chrome": {
         "panel": "#d4d0c8",
