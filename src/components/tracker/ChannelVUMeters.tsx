@@ -78,9 +78,14 @@ interface ChannelVUMetersProps {
    * after and the meter's own size shrink with it.
    */
   scale?: number;
+  /**
+   * Row-number gutter in px at the drawn scale, as the canvas draws it (it widens with the theme's
+   * row-number digits). Defaults to the 3-digit gutter at `scale`.
+   */
+  gutter?: number;
 }
 
-export const ChannelVUMeters: React.FC<ChannelVUMetersProps> = memo(({ channelOffsets = [], channelWidths = [], scrollLeft: scrollLeftProp = 0, editRowBand: editRowBandProp, channelCount, feed, scale: scaleProp = 1, channelIndexOffset = 0 }) => {
+export const ChannelVUMeters: React.FC<ChannelVUMetersProps> = memo(({ channelOffsets = [], channelWidths = [], scrollLeft: scrollLeftProp = 0, editRowBand: editRowBandProp, channelCount, feed, scale: scaleProp = 1, gutter: gutterProp, channelIndexOffset = 0 }) => {
   const { patterns, currentPatternIndex } = useTrackerStore(useShallow(s => ({
     patterns: s.patterns,
     currentPatternIndex: s.currentPatternIndex
@@ -103,6 +108,8 @@ export const ChannelVUMeters: React.FC<ChannelVUMetersProps> = memo(({ channelOf
   const editRowBandRef = useRef(editRowBandProp ?? { top: 0, bottom: 0 });
   const scaleRef = useRef(scaleProp);
   useEffect(() => { scaleRef.current = scaleProp; }, [scaleProp]);
+  const gutterRef = useRef(gutterProp);
+  useEffect(() => { gutterRef.current = gutterProp; }, [gutterProp]);
   const feedRef = useRef(feed);
   const channelIndexOffsetRef = useRef(channelIndexOffset);
   useEffect(() => { channelIndexOffsetRef.current = channelIndexOffset; }, [channelIndexOffset]);
@@ -200,7 +207,7 @@ export const ChannelVUMeters: React.FC<ChannelVUMetersProps> = memo(({ channelOf
       }
       const sl = scrollLeftRef.current;
       const sc = scaleRef.current;
-      const gutter = Math.floor(LINE_NUMBER_WIDTH * sc); // as the canvas draws the row numbers
+      const gutter = gutterRef.current ?? Math.floor(LINE_NUMBER_WIDTH * sc); // as the canvas draws the row numbers
       const meterW = METER_WIDTH * sc;
       const segH = SEGMENT_HEIGHT * sc;
       const segGap = SEGMENT_GAP * sc;

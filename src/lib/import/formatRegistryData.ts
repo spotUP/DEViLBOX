@@ -2133,6 +2133,17 @@ export const FORMAT_REGISTRY: FormatDefinition[] = [
     extRegex: /\.org$/i,
     nativeOnly: true,
   },
+  // SunVox loads through its own song kind (openSong classifySong 'sunvox'); the entry gives
+  // the file a registry key, which the per-format editor theme is keyed by.
+  {
+    key: 'sunvox',
+    label: 'SunVox',
+    description: 'SunVox modular tracker song',
+    family: 'chip-dump',
+    matchMode: 'extension',
+    extRegex: /\.sunvox$/i,
+    nativeOnly: true,
+  },
   {
     key: 'eupmini',
     label: 'EUP',

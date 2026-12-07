@@ -11,12 +11,22 @@
  */
 import { fitAndStretchChannelWidths } from './channelLayout';
 import type { ColumnDef, FormatChannel } from '@/components/shared/format-editor-types';
+import type { FormatThemeLayers } from '@/stores/formatTheme';
 
 /** Desktop canvas metrics: character cell, row-number gutter, gap between columns, padding per channel. */
 export const FORMAT_CHAR_WIDTH = 10;
 export const FORMAT_GUTTER_WIDTH = 40;
 export const FORMAT_COLUMN_GAP = 4;
 export const FORMAT_CHANNEL_PAD = 40;
+
+/**
+ * Row-number gutter for a row number format (design card `grid`, else the user's 2-digit hex/decimal): the default
+ * gutter holds 3 glyphs, each further digit widens it by one character cell.
+ */
+export function formatGutterWidth(rowNumber?: FormatThemeLayers['rowNumber']): number {
+  const digits = rowNumber ? Number(rowNumber.slice(-1)) : 2;
+  return FORMAT_GUTTER_WIDTH + Math.max(0, digits - 3) * FORMAT_CHAR_WIDTH;
+}
 
 /**
  * Width a one-channel format grid needs (row-number gutter plus the channel), so a step table can size its canvas to

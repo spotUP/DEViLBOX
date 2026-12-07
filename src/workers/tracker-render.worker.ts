@@ -387,7 +387,7 @@ function hitTest(
   }
 
   if (!found) {
-    if (adjX < LINE_NUMBER_WIDTH) {
+    if (adjX < (layout.offsets[0] ?? LINE_NUMBER_WIDTH)) { // the gutter widens with the row-number digits
       channelIndex = 0;
       localX = -1;
     } else {

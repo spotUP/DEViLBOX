@@ -76,7 +76,7 @@ import type {
 import TrackerWorkerFactory from '@/workers/tracker-render.worker.ts?worker';
 import type { ColumnDef, FormatChannel, OnCellChange } from '@/components/shared/format-editor-types';
 import { attachFormatKeyboard, formatKeyOwnedBy, POSITION_MATRIX_ATTR, type FormatKeyHost, type FormatCursor } from './formatKeyboard';
-import { formatChannelLayout, FORMAT_CHAR_WIDTH, FORMAT_GUTTER_WIDTH, FORMAT_COLUMN_GAP, FORMAT_CHANNEL_PAD } from './formatChannelLayout';
+import { formatChannelLayout, formatGutterWidth, FORMAT_CHAR_WIDTH, FORMAT_GUTTER_WIDTH, FORMAT_COLUMN_GAP, FORMAT_CHANNEL_PAD } from './formatChannelLayout';
 import { toColumnSpec, formatChannelsToSnapshot, pasteFormatRows } from '@/components/shared/format-editor-types';
 import { transposeFormatNote } from './formatTranspose';
 import { TrackerCanvas2DRenderer } from '@engine/renderer/TrackerCanvas2DRenderer';
@@ -126,7 +126,6 @@ const CollapsedChannelHeader: React.FC<{
 );
 
 const CHAR_WIDTH = FORMAT_CHAR_WIDTH;
-const LINE_NUMBER_WIDTH = FORMAT_GUTTER_WIDTH;
 
 /** Width of the GLOBAL FX lane column rendered to the left of channel 1.
  *  Reserved when automation lanes are visible; pushes channels right by
@@ -136,7 +135,7 @@ const GLOBAL_LANE_W = AUTOMATION_LANE_WIDTH;
 // Mobile-scaled layout constants (must match TrackerCanvas2DRenderer MOBILE_SCALE)
 const MOBILE_SCALE = 1.6;
 const M_CHAR_WIDTH = Math.round(CHAR_WIDTH * MOBILE_SCALE);
-const M_LINE_NUMBER_WIDTH = Math.round(LINE_NUMBER_WIDTH * MOBILE_SCALE);
+const M_LINE_NUMBER_WIDTH = Math.round(FORMAT_GUTTER_WIDTH * MOBILE_SCALE);
 // Channel width is computed dynamically in render() based on acid/prob columns
 
 // NOTE_NAMES, noteToString and hexByte moved to TrackerGLRenderer (WebGL worker)
@@ -462,6 +461,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   // Use larger sizes on mobile iOS (Canvas2D main-thread path) for finger-friendly targets
   const mobileCanvas = webglUnsupported && isMobile;
   const CW = mobileCanvas ? M_CHAR_WIDTH : CHAR_WIDTH;
+  // The row-number gutter holds the digits the theme's row number format asks for (TFMX card: 4 hex digits).
+  const LINE_NUMBER_WIDTH = useThemeStore(s => formatGutterWidth(s.getCurrentTheme().layers?.rowNumber));
   const LNW = mobileCanvas ? M_LINE_NUMBER_WIDTH : LINE_NUMBER_WIDTH;
 
   // True when the GLOBAL FX column should reserve space at the left edge of
@@ -3720,6 +3721,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
             editRowBand={editRowBand(dimensions.height, rowHeight, referenceHeight, fitScale)}
             channelCount={isFormatMode ? numChannels : undefined}
             scale={fitScale}
+            gutter={lnwCanvasPx}
             channelIndexOffset={formatChannelOffset}
           />
         </div>

@@ -52,6 +52,7 @@ export const DEVICE_LOOKS: FormatThemeRegistry = {
   // Only formats the app can load. Game Boy Pocket shares the Game Boy card (app-theme-requirements.md).
   formats: {
     gbs: { platform: 'game-boy' },
+    'fur.chip6': { platform: 'game-boy' }, // FurnaceDispatchPlatform.GB: a Game Boy .fur, keyed by chip like Neo Geo
   },
   platforms: {
     'game-boy': look('dmg', {

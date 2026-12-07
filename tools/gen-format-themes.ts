@@ -148,6 +148,7 @@ for (const raw of cards) {
 // Every key is checked against its source: FORMAT_REGISTRY, or the Furnace system enum for `fur:<name>`.
 const registryKeys = new Set(FORMAT_REGISTRY.map((f) => f.key.toLowerCase()));
 const cardFormats = JSON.parse(readFileSync('thoughts/shared/design/editor-palettes/card-formats.json', 'utf8')) as Record<string, string[] | string>;
+const explicit = new Set<string>();
 for (const [slug, names] of Object.entries(cardFormats)) {
   if (!Array.isArray(names)) continue; // the `_` note
   const fallback = cardFallbacks[slug];
@@ -155,7 +156,12 @@ for (const [slug, names] of Object.entries(cardFormats)) {
   for (const name of names) {
     const chip = name.startsWith('fur:') ? (FurnaceDispatchPlatform as Record<string, number>)[name.slice(4)] : undefined;
     const key = name.startsWith('fur:') ? `fur.chip${chip}` : name;
-    if (name.startsWith('fur:') ? chip === undefined : !registryKeys.has(key)) throw new Error(`card-formats.json: ${slug}: ${name} is no registry format and no Furnace system`);
+    // `<registry key>.<variant>`: the extension, prefix or header key useFormatStore puts before the plain key.
+    if (name.startsWith('fur:') ? chip === undefined : !registryKeys.has(key.split('.')[0])) throw new Error(`card-formats.json: ${slug}: ${name} is no registry format and no Furnace system`);
+    // A key another card took from its format labels moves here: this map is the explicit one.
+    const labelOwner = explicit.has(key) ? undefined : Object.values(cardFallbacks).find((f) => f.formats.includes(key));
+    if (labelOwner) labelOwner.formats.splice(labelOwner.formats.indexOf(key), 1);
+    explicit.add(key);
     const owner = formats[key]?.platform ?? Object.entries(cardFallbacks).find(([, f]) => f.formats.includes(key))?.[0];
     if (owner) throw new Error(`card-formats.json: ${slug}: ${key} is claimed by ${owner}`);
     fallback.formats.push(key);

@@ -1,5 +1,5 @@
 {
-  "_": "Card slug -> format keys, for cards whose name is no FORMAT_REGISTRY label. Input of tools/gen-format-themes.ts. A key is a FORMAT_REGISTRY key (lower case) or `fur:<FurnaceDispatchPlatform name>` (becomes `fur.chip<id>`, the key useFormatStore derives from a Furnace song's first chip). The generator rejects a key the registry or the enum does not hold. Game Boy is absent on purpose: deviceLooks.ts keys it by gbs, and a Game Boy .fur stays on the Furnace look (cardLooks.test.ts).",
+  "_": "Card slug -> format keys, for cards whose name is no FORMAT_REGISTRY label. Input of tools/gen-format-themes.ts. A key is a FORMAT_REGISTRY key (lower case), `<registry key>.<variant>` (file extension, file prefix, or header tag: MOD tag at 1080, first word of the XM tracker name, MED id at 0 (MMD0 only; MMD1+ keeps the OctaMED card); formatTheme.ts headerThemeKeys), or `fur:<FurnaceDispatchPlatform name>` (becomes `fur.chip<id>`, the key useFormatStore derives from a Furnace song's first chip). The generator rejects a key the registry or the enum does not hold. A key listed here wins over a key another card took from its format labels. Game Boy and Mega Drive are hand cards: deviceLooks.ts keys Game Boy by gbs and fur.chip6, cardLooks.ts keys Mega Drive by gym, fur.chip2 and fur.chip3.",
   "sega-mark-iii": ["fur:SMS", "fur:SMS_OPLL"],
   "virtual-boy": ["fur:VBOY"],
   "wonderswan": ["fur:SWAN"],
@@ -11,5 +11,12 @@
   "commodore-pet": ["fur:PET"],
   "pokemon-mini": ["fur:POKEMINI"],
   "fm-towns": ["eupmini"],
-  "tfmx-1-6-7-voice": ["uade_tfmx7v", "uade_tfhd7v"]
+  "tfmx-1-6-7-voice": ["uade_tfmx7v", "uade_tfhd7v"],
+  "startrekker": ["mod.flt4", "mod.flt8", "mod.exo4", "mod.exo8"],
+  "milkytracker": ["xm.milkytracker"],
+  "audiosculpture": ["amiga_formats_catchall.adsc"],
+  "pretracker": ["amiga_formats_catchall.prt"],
+  "delta-music-ii": ["deltamusic2"],
+  "sunvox": ["sunvox"],
+  "med": ["med.mmd0"]
 }

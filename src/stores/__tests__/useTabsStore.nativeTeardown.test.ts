@@ -41,6 +41,12 @@ vi.mock('@stores/useInstrumentTypeStore', () => {
 // Registers itself with storeAccess, which loading a song goes through (the
 // app imports every store at boot).
 import '../useCursorStore';
+// The song lifecycle, loaded up front as the app does. openSong sits in import cycles (importChoice,
+// importRequest, UnifiedFileLoader import it back); a cold `import()` of it from restoreState made vitest's
+// module runner hand back its exports half-evaluated (its circular-import guard), so openSong ran before its
+// own imports were bound: "Cannot access '__vite_ssr_import_1__' before initialization". The browser's ESM
+// loader awaits the whole graph, so the product never sees that.
+import '@/lib/song/openSong';
 import { useTabsStore } from '../useTabsStore';
 import { useFormatStore } from '../useFormatStore';
 

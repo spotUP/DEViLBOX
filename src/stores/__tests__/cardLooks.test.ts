@@ -1,10 +1,12 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CARD_FALLBACKS, CARD_LOGOS, FORMAT_THEME_PALETTES } from '@/generated/formatThemePalettes';
 import { FurnaceDispatchPlatform } from '@/engine/furnace-dispatch/platforms';
 import { FORMAT_REGISTRY } from '@/lib/import/formatRegistryData';
-import { formatThemeRegistry, resolveTheme, themeSnapshot } from '../formatTheme';
+import { detectFormat } from '@/lib/import/formatFilenameMatcher';
+import { activeFormatThemeKey, formatThemeRegistry, headerThemeKeys, resolveTheme, themeSnapshot } from '../formatTheme';
 import { themes } from '../useThemeStore';
+import { FORMAT_CHAR_WIDTH, FORMAT_GUTTER_WIDTH, formatGutterWidth } from '@/components/tracker/formatChannelLayout';
 
 const modern = themes.find((t) => t.id === 'modern')!;
 const resolve = (keys: string[]) =>
@@ -40,9 +42,13 @@ describe('card looks', () => {
       expect(resolve([key, key.slice(0, 3)]).colors.bg, key).toBe(cardBg('neo-geo'));
     }
     expect(resolve(['fur.chip21', 'fur.song', 'fur']).colors.bg).toBe(cardBg('atari-2600'));
-    // Siblings keep their look: a Mega Drive or Game Boy .fur stays on the file key, .gym / .gbs on theirs.
-    expect(resolve(['fur.chip2', 'fur']).colors.bg).toBe(resolve(['fur']).colors.bg);
-    expect(resolve(['fur.chip6', 'fur']).colors.bg).toBe(resolve(['fur']).colors.bg);
+    // Owner decision 2026-12-07: a Mega Drive or Game Boy .fur gets its machine card, like .gym / .gbs.
+    for (const id of [FurnaceDispatchPlatform.GENESIS, FurnaceDispatchPlatform.GENESIS_EXT]) {
+      expect(resolve([`fur.chip${id}`, 'fur']).colors.bg, `chip ${id}`).toBe(cardBg('mega-drive'));
+    }
+    expect(resolve([`fur.chip${FurnaceDispatchPlatform.GB}`, 'fur']).colors.bg).toBe(resolve(['gbs']).colors.bg);
+    expect(resolve(['gbs']).colors.bg).not.toBe(resolve(['fur']).colors.bg);
+    // A sibling with no card of its own stays on the file key.
     expect(resolve(['vgm.FurnaceOPM', 'vgm']).colors.bg).toBe(resolve(['vgm']).colors.bg);
     expect(resolve(['gym']).colors.bg).toBe(cardBg('mega-drive'));
   });
@@ -108,13 +114,47 @@ describe('card looks', () => {
     const chips = new Set(Object.values(FurnaceDispatchPlatform).map((id) => `fur.chip${id}`));
     const registry = new Set(FORMAT_REGISTRY.map((f) => f.key.toLowerCase()));
     for (const [slug, f] of Object.entries(CARD_FALLBACKS)) {
-      for (const key of f.formats) expect(chips.has(key) || registry.has(key), `${slug}: ${key}`).toBe(true);
+      // `<registry key>.<variant>`: extension, prefix or header key (useFormatStore theme subscription).
+      for (const key of f.formats) expect(chips.has(key) || registry.has(key.split('.')[0]), `${slug}: ${key}`).toBe(true);
     }
     // The chip key goes before the plain Furnace key, so a Virtual Boy song gets the Virtual Boy card.
     const cardBg = (slug: string) => formatThemeRegistry.platforms[slug].colors?.bg;
     expect(cardBg('virtual-boy')).not.toBe(resolve(['fur']).colors.bg);
     expect(resolve([`fur.chip${FurnaceDispatchPlatform.VBOY}`, 'fur']).colors.bg).toBe(cardBg('virtual-boy'));
     expect(resolve(['eupmini']).colors.bg).toBe(cardBg('fm-towns'));
+  });
+
+  it('reaches an editor card from the song file itself: header tag, tracker name, extension', () => {
+    // The keys useFormatStore's theme subscription builds for a file: header key, `<key>.<extension>`, `<key>.<prefix>`, key.
+    const keysOf = (path: string) => {
+      const file = readFileSync(`public/data/songs/${path}`);
+      const name = path.split('/').pop()!;
+      const key = detectFormat(name)?.key;
+      const parts = name.split('.');
+      const bytes = file.buffer.slice(file.byteOffset, file.byteOffset + file.byteLength) as ArrayBuffer;
+      return key ? [...headerThemeKeys(key, bytes), `${key}.${parts[parts.length - 1]}`, `${key}.${parts[0]}`, key] : [];
+    };
+    const cardOf = (path: string) => formatThemeRegistry.formats[activeFormatThemeKey(keysOf(path)) ?? '']?.platform;
+    expect(cardOf('startrekker-flt8/gidion graveland.mod')).toBe('startrekker'); // FLT8
+    expect(cardOf('startrekker-am/amsyntdemo.mod')).toBe('startrekker'); // EXO4
+    expect(cardOf('audio-sculpture/turtle-ready.adsc')).toBe('audiosculpture');
+    expect(cardOf('pretracker/the little things.prt')).toBe('pretracker');
+    expect(cardOf('delta-music-2/anthrox_intro.dm2')).toBe('delta-music-ii');
+    expect(cardOf('sunvox/last blow.sunvox')).toBe('sunvox');
+    // Owner 2026-12-07: MED card for MMD0, OctaMED card for MMD1 and later. The header decides, not the
+    // name: `funky nightmare.mmd1` is MMD1, and `med.sadman` sits in the mmd0 folder but is MMD1 too.
+    expect(cardOf('octamed-mmd0/universal monsters - title.mmd0')).toBe('med'); // MMD0
+    expect(cardOf('octamed-mmd1/funky nightmare.mmd1')).toBe('octamed'); // MMD1
+    expect(cardOf('octamed-mmd0/med.sadman')).toBe('octamed'); // MMD1
+    expect(cardOf('octamed-mmd3/bounty hunter - outro (remixed).mmd3')).toBe('octamed'); // MMD3
+    // A MilkyTracker XM header (tracker name at 38); a plain M.K. MOD and a FastTracker XM keep their cards.
+    const xm = new Uint8Array(80);
+    xm.set([...'MilkyTracker        '].map((c) => c.charCodeAt(0)), 38);
+    expect(headerThemeKeys('xm', xm.buffer)).toEqual(['xm.milkytracker']);
+    expect(formatThemeRegistry.formats['xm.milkytracker']?.platform).toBe('milkytracker');
+    xm.set([...'FastTracker v2.00   '].map((c) => c.charCodeAt(0)), 38);
+    expect(activeFormatThemeKey([...headerThemeKeys('xm', xm.buffer), 'xm'])).toBe('xm');
+    expect(headerThemeKeys('s3m', xm.buffer)).toEqual([]);
   });
 
   it('carries the structure keys of a fallback card: vector screen, text shadow colour, chrome frame', () => {
@@ -162,5 +202,12 @@ describe('card looks', () => {
     expect(fc.rowNumber).toBe('dec2');
     expect(fc.rowGrad).toHaveLength(11);
     expect(snapshot('noisetracker').rowNumber).toBeUndefined();
+    expect(snapshot('tfmx-editor').rowNumber).toBe('hex4');
+  });
+
+  it('widens the row-number gutter with the digit count the theme asks for', () => {
+    expect(formatGutterWidth(undefined)).toBe(FORMAT_GUTTER_WIDTH);
+    expect(formatGutterWidth('dec3')).toBe(FORMAT_GUTTER_WIDTH);
+    expect(formatGutterWidth('hex4')).toBe(FORMAT_GUTTER_WIDTH + FORMAT_CHAR_WIDTH);
   });
 });

@@ -830,7 +830,8 @@ export class TrackerGLRenderer {
         lineNumStr = `${beat}.${tick}`;
       } else {
         const numbers = theme.rowNumber ?? (ui.useHex ? 'hex2' : 'dec2');
-        lineNumStr = (numbers === 'hex2' ? HEX_TABLE : numbers === 'dec3' ? DEC3_TABLE : DEC_TABLE)[rowNum & 0xFF];
+        lineNumStr = numbers === 'hex4' ? rowNum.toString(16).toUpperCase().padStart(4, '0')
+          : (numbers === 'hex2' ? HEX_TABLE : numbers === 'dec3' ? DEC3_TABLE : DEC_TABLE)[rowNum & 0xFF];
       }
       const lnColor = lerpWhiteRGBA(isHL ? colors.lineNumberHighlight : colors.lineNumber, glow);
       this.setTmpColor(lnColor, ghostAlpha);

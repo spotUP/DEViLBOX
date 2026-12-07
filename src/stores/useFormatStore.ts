@@ -33,6 +33,7 @@ import { useCheeseCutterStore } from './useCheeseCutterStore';
 import { useEditorStore } from './useEditorStore';
 import { useUIStore } from './useUIStore';
 import { useThemeStore } from './useThemeStore';
+import { headerThemeKeys } from './formatTheme';
 import { lockFormatId } from '../lib/formats/EditableFormatRegistry';
 import { detectFormat } from '../lib/import/formatFilenameMatcher';
 import { applySunNoteEdit, reprojectSunGrid } from '../lib/import/formats/sunReproject';
@@ -2050,5 +2051,8 @@ useFormatStore.subscribe((s) => {
   const furChip = s.furnaceNative?.chipIds?.[0];
   const vgmSynth = themeKeyOf.keys.includes('vgm') ? (getInstrumentStoreRef().getState() as { instruments?: InstrumentConfig[] }).instruments?.[0]?.synthType : undefined;
   const chipKeys = [furChip !== undefined && `fur.chip${furChip}`, vgmSynth && `vgm.${vgmSynth}`];
-  useThemeStore.getState().setActiveFormat([...chipKeys, ...themeKeyOf.keys, s.activeFormatId, s.songFormat].filter((k): k is string => !!k));
+  // The file header names the editor where one format has several (MOD tag, XM tracker name, MED id).
+  // MMD0-MMD2 play through UADE, MMD3 through libopenmpt (AmigaFormatParsers), so both carriers are read.
+  const headerKeys = headerThemeKeys(themeKeyOf.keys[2], s.libopenmptFileData ?? s.startrekkerAMFileData ?? s.uadeEditableFileData);
+  useThemeStore.getState().setActiveFormat([...chipKeys, ...headerKeys, ...themeKeyOf.keys, s.activeFormatId, s.songFormat].filter((k): k is string => !!k));
 });

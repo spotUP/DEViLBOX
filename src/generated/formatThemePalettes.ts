@@ -2245,7 +2245,9 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
       "btnBorder": "#101414",
       "sideBg": "#161b1d"
     },
-    "formats": []
+    "formats": [
+      "xm.milkytracker"
+    ]
   },
   "bugmon": {
     "card": {
@@ -2434,7 +2436,9 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
     "structure": {
       "font": "topaz"
     },
-    "formats": []
+    "formats": [
+      "amiga_formats_catchall.adsc"
+    ]
   },
   "sidmon-ii": {
     "card": {
@@ -2482,7 +2486,12 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
     "structure": {
       "font": "topaz"
     },
-    "formats": []
+    "formats": [
+      "mod.flt4",
+      "mod.flt8",
+      "mod.exo4",
+      "mod.exo8"
+    ]
   },
   "syntracker": {
     "card": {
@@ -2530,7 +2539,9 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
     "structure": {
       "font": "topaz"
     },
-    "formats": []
+    "formats": [
+      "med.mmd0"
+    ]
   },
   "synthesis": {
     "card": {
@@ -2578,7 +2589,9 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
     "structure": {
       "font": "topaz"
     },
-    "formats": []
+    "formats": [
+      "deltamusic2"
+    ]
   },
   "sidmon-final-hard-disk-patched": {
     "card": {
@@ -2633,7 +2646,9 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
       "sideBg": "#151532",
       "sideText": "#ffffff"
     },
-    "formats": []
+    "formats": [
+      "sunvox"
+    ]
   },
   "jeskola-buzz": {
     "card": {
@@ -2736,8 +2751,7 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
       ]
     },
     "formats": [
-      "deltamusic1",
-      "deltamusic2"
+      "deltamusic1"
     ]
   },
   "sound-fx": {
@@ -2876,7 +2890,9 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
     "structure": {
       "font": "topaz"
     },
-    "formats": []
+    "formats": [
+      "amiga_formats_catchall.prt"
+    ]
   },
   "digital-symphony": {
     "card": {

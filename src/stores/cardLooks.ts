@@ -45,10 +45,10 @@ type LayerFont = NonNullable<FormatThemeLayers['font']>;
 /**
  * Row numbers of the mock's pattern layouts (index.html `LAY`). Columns, headers and position tables of those
  * layouts come from the format's own channel layout, not from the look.
- * shortcut: TFMX numbers its steps with 4 hex digits; the row number column holds 3 glyphs, so 2 here.
+ * The row-number gutter widens with the digit count (formatChannelLayout formatGutterWidth).
  */
 const GRID_ROW_NUMBERS = {
-  fc: 'dec2', ahx: 'dec2', med: 'dec3', okt: 'hex2', fred: 'dec3', sa: 'dec3', tfmx: 'hex2', ml: 'hex2', sym: 'dec3', ma: 'dec2', mms: 'dec2',
+  fc: 'dec2', ahx: 'dec2', med: 'dec3', okt: 'hex2', fred: 'dec3', sa: 'dec3', tfmx: 'hex4', ml: 'hex2', sym: 'dec3', ma: 'dec2', mms: 'dec2',
 } as const satisfies Record<string, NonNullable<FormatThemeLayers['rowNumber']>>;
 
 /** The mock's default face, for a card with no font key: no bitmap font, so no `pixelFont` and no grid font. */
@@ -216,6 +216,8 @@ const PLATFORM_FORMATS: Record<string, FormatThemeDescriptor> = {
   nsf: { platform: 'famicom' },
   spc: { platform: 'super-famicom' },
   gym: { platform: 'mega-drive' },
+  'fur.chip2': { platform: 'mega-drive' }, // FurnaceDispatchPlatform.GENESIS: a Mega Drive .fur, keyed by chip like Neo Geo
+  'fur.chip3': { platform: 'mega-drive' }, // GENESIS_EXT
   hes: { platform: 'pc-engine' },
   c64sid: { platform: 'commodore-64' },
   sap: { platform: 'atari-8-bit' },

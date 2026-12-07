@@ -95,7 +95,7 @@ export interface FormatThemeLayers {
   /** Platform logos shown at the right end of the top bar, as in the design card (public/images/platform-logos). */
   logos?: readonly string[];
   /** Row number format of the pattern grid (design card `grid`); else the user's hex/decimal setting. */
-  rowNumber?: 'hex2' | 'dec2' | 'dec3';
+  rowNumber?: 'hex2' | 'dec2' | 'dec3' | 'hex4';
   /** Pattern text colour per row by distance from the current row (design card `grad`). */
   rowGrad?: readonly string[];
 }
@@ -352,4 +352,19 @@ export function gridCellStep(font: GridFont | undefined): number {
 /** The font's row height in layout units: rowPx screen pixels at k = 1. */
 export function gridRowUnits(font: GridFont | undefined): number | undefined {
   return font?.rowPx === undefined ? undefined : font.rowPx / gridCellStep(font);
+}
+
+/**
+ * Theme keys read from the song file's own header, for a registry format several editors write.
+ * MOD: the 4-byte tag at 1080 (`mod.flt4`, Startrekker). XM: the first word of the 20-byte tracker
+ * name at 38 (`xm.milkytracker`). MED: the 4-byte id at 0, `med.mmd0` (MED card) or, for MMD1 and
+ * later, the plain `med` key (OctaMED card) so a `.mmd0` file name cannot pull an OctaMED song to MED.
+ * Same `<key>.<variant>` shape as the extension and prefix keys.
+ */
+export function headerThemeKeys(key: string | undefined, bytes: ArrayBuffer | null | undefined): string[] {
+  const at = key === 'mod' ? [1080, 4] : key === 'xm' ? [38, 20] : key === 'med' ? [0, 4] : undefined;
+  if (!at || !bytes || bytes.byteLength < at[0] + at[1]) return [];
+  const tag = String.fromCharCode(...new Uint8Array(bytes, at[0], at[1])).replace(/[^\x21-\x7e].*$/, '').toLowerCase();
+  if (key === 'med') return tag === 'mmd0' ? ['med.mmd0'] : /^mmd[1-3]$/.test(tag) ? ['med'] : [];
+  return tag ? [`${key}.${tag}`] : [];
 }
