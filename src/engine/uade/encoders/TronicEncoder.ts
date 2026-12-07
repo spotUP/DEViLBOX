@@ -7,8 +7,8 @@
  *   byte 2: effect 0-8 (1 speed, 3 slide up, 4 slide down, 5 slide to note, 6 voice volume, 7 master volume, 8 wave table)
  *   byte 3: effect argument
  *
- * The stored index rides in the `period` carrier (the layout's storeNote puts it there, taken back through the step
- * transpose); the effect bytes are the native codes, shown and written as they are.
+ * The stored index rides in the `period` carrier (the layout's storeNote puts it there; the cell is the typed note, the step
+ * transpose is play-time); the effect bytes are the native codes, shown and written as they are.
  */
 
 import type { TrackerCell } from '@/types';

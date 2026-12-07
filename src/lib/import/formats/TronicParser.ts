@@ -17,7 +17,8 @@
  *   pattern-bytes long, then patterns of 16 rows x 4 bytes (cell: TronicEncoder.ts), sample table, samples
  *
  * The grid has one pattern per distinct song step (the 4 voices' pattern + transpose); a shared stored pattern is
- * edited at every step that plays it. Grid notes are the played pitch (note index + step transpose); index 49
+ * edited at every step that plays it. Grid notes are the typed note (the stored note index; the step transpose is
+ * play-time, reported by the layout's `playTranspose`, docs/FORMAT_TYPED_NOTE_GRID.md); index 49
  * (period 428) is C-2 as in periodNotes, and indices 13..24 show as the octave below C-0 (noteValue.ts). Playback stays on UADE; edits land in place in the module bytes.
  */
 
@@ -114,12 +115,9 @@ export async function parseTronicFile(buffer: ArrayBuffer, filename: string): Pr
     if (!v || (v.pattern + 1) * PATTERN_BYTES > mod.patternBytes) return -1;
     return mod.patterns + v.pattern * PATTERN_BYTES + row * 4;
   };
-  const playedNote = (pat: number, ch: number, index: number): number | null => {
-    const v = gridSteps[pat]?.[ch];
-    if (!v || !index) return null;
-    const played = (index + v.transpose) & 0xff;
-    return played >= 1 && played <= MAX_NOTE_INDEX ? pitchToNoteValue(played - INDEX_TO_GRID) || null : null;
-  };
+  // Typed-note grid: the cell is the stored index on the constant base; the step transpose never enters it.
+  const gridNote = (index: number): number | null =>
+    index >= 1 && index <= MAX_NOTE_INDEX ? pitchToNoteValue(index - INDEX_TO_GRID) || null : null;
 
   const patterns: Pattern[] = gridSteps.map((_, pat) => ({
     id: `pattern-${pat}`,
@@ -139,7 +137,7 @@ export async function parseTronicFile(buffer: ArrayBuffer, filename: string): Pr
         const at = cellOffset(pat, row, ch);
         if (at < 0) return { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
         const cell = decodeTronicCell(b.subarray(at, at + 4));
-        return { ...cell, note: playedNote(pat, ch, b[at]) ?? 0 };
+        return { ...cell, note: gridNote(b[at]) ?? 0 };
       }),
     })),
   }));
@@ -182,17 +180,16 @@ export async function parseTronicFile(buffer: ArrayBuffer, filename: string): Pr
       getCellFileOffset: cellOffset,
       // A stored pattern plays at every step that names it, each with its own transpose.
       propagateSharedCells: true,
-      // The voice plays Periods[(note byte + transpose) & 0xff]; the stored byte is taken back in index space and
-      // rides in the `period` carrier. Null for a pitch outside the chromatic span or one that would store as 0.
-      storeNote: (pat, _row, ch, gridNote) => {
-        const v = gridSteps[pat]?.[ch];
-        const pitch = noteValueToPitch(gridNote);
+      // The voice plays Periods[(note byte + transpose) & 0xff]: the transpose is play-time, in index steps.
+      playTranspose: (pat, _row, ch) => gridSteps[pat]?.[ch]?.transpose ?? 0,
+      // The stored index rides in the `period` carrier (storeNote also lets the octave below C-0 through).
+      // Null for a pitch outside the chromatic span.
+      storeNote: (pat, _row, ch, note) => {
+        const pitch = noteValueToPitch(note);
         const index = pitch === null ? 0 : pitch + INDEX_TO_GRID;
-        if (!v || index < 1 || index > MAX_NOTE_INDEX) return null;
-        const byte = (index - v.transpose) & 0xff;
-        return byte === 0 ? null : { period: byte };
+        return !gridSteps[pat]?.[ch] || index < 1 || index > MAX_NOTE_INDEX ? null : { period: index };
       },
-      playedNote: (pat, _row, ch, stored) => playedNote(pat, ch, stored.period ?? 0),
+      playedNote: (pat, _row, ch, stored) => (gridSteps[pat]?.[ch] ? gridNote(stored.period ?? 0) : null),
     } satisfies UADEPatternLayout,
   };
 }
