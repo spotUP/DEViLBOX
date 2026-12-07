@@ -210,6 +210,8 @@ export function parseSynTrackerFile(buffer: ArrayBuffer, filename: string): Trac
         const off = PATTERN_BASE + patIdx * BYTES_PER_PATTERN + row * BYTES_PER_CELL;
         return off + BYTES_PER_CELL <= buffer.byteLength ? off : -1;
       },
+      // A channel's pattern block plays at every position naming it: a typed cell shows at all of them.
+      propagateSharedCells: true,
     } as UADEPatternLayout,
   };
 }
