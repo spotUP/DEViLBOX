@@ -386,8 +386,9 @@ const applyTheme = (userTheme: Theme, selection: FormatThemeSelection & { pt23Lo
   appliedLayerVars = Object.keys(layers?.cssVars ?? {});
   for (const [name, value] of Object.entries(layers?.cssVars ?? {})) root.style.setProperty(name, value);
 
-  // Set data-theme attribute for theme-specific CSS
-  root.setAttribute('data-theme', theme.id);
+  // Set data-theme attribute for theme-specific CSS. A format look with its own chrome
+  // (panelBevel) replaces the user theme's skin stylesheet (hardcore.css painted buttons blue under it).
+  root.setAttribute('data-theme', layers?.treatments?.includes('panelBevel') ? 'format-look' : theme.id);
 
   root.style.setProperty('--color-bg', colors.bg);
   root.style.setProperty('--color-bg-secondary', colors.bgSecondary);

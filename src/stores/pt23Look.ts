@@ -43,6 +43,9 @@ function build(): FormatThemeRegistry {
           accent: base.chrome?.text ?? undefined, accentSecondary: base.chrome?.text ?? undefined,
           accentHighlight: base.chrome?.text ?? undefined, textInverse: roles.cursorRowText ?? undefined,
           textMuted: base.chrome?.text ?? undefined, // one label colour, as on the card
+          // Status colours would come from the user theme (red, orange, green); the look has label colour only.
+          error: base.chrome?.text ?? undefined, success: base.chrome?.text ?? undefined, warning: base.chrome?.text ?? undefined,
+          accentGlow: 'rgba(119, 0, 119, 0.5)', // selection: pt2-clone PAL_TEXTMARK #770077 (pt2_textedit.c)
           cellEmpty: roles.note ?? undefined,
           trackerCenterLine: roles.cursorRowBg ?? undefined, // solid current row, no glow
           fontFamily: font, buttonRadius: '0',
