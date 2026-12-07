@@ -67,7 +67,7 @@ function sharedNote(layout: UADEPatternLayout, note: number | undefined, from: [
 }
 
 /** Stored note of each grid note cell of a variable layout: the file offset and the base (table index = byte + base) of its command. */
-const groupsOf = new WeakMap<object, Map<string, Array<{ pattern: number; channel: number; row: number; col: number }>>>();
+const groupsOf = new WeakMap<object, Map<string, Array<{ pattern: number; channel: number; row: number; col: number; transpose: number }>>>();
 function noteGroups(layout: UADEVariablePatternLayout) {
   let groups = groupsOf.get(layout);
   if (!groups) {
@@ -75,7 +75,7 @@ function noteGroups(layout: UADEVariablePatternLayout) {
     for (const n of layout.noteBytes ?? []) {
       const key = `${n.offset}:${n.base ?? 0}`;
       const list = groups.get(key) ?? [];
-      list.push({ pattern: n.pattern, channel: n.channel, row: n.row, col: n.col ?? 0 });
+      list.push({ pattern: n.pattern, channel: n.channel, row: n.row, col: n.col ?? 0, transpose: n.transpose ?? 0 });
       groups.set(key, list);
     }
     groupsOf.set(layout, groups);
@@ -85,13 +85,13 @@ function noteGroups(layout: UADEVariablePatternLayout) {
 
 /**
  * Variable layouts (the grid is a reading of the player): the cells of noteBytes with one offset and base are one stored note, in
- * any pattern, row, channel or note column. Only the note is stored; a cell with no noteBytes entry has no stored bytes and is
+ * any pattern, row, channel or note column, each shown under its own `transpose`. Only the note is stored; a cell with no noteBytes entry has no stored bytes and is
  * never aliased. Aliases already showing the note are not returned.
  */
 function sharedNoteEdits(layout: UADEVariablePatternLayout, patternIndex: number, before: GridPattern, after: GridPattern, patterns: readonly GridPattern[]): SharedCellEdit[] {
   const groups = noteGroups(layout);
-  const keyOf = new Map<string, string>();
-  groups.forEach((list, key) => list.forEach((c) => keyOf.set(`${c.pattern}:${c.channel}:${c.row}:${c.col}`, key)));
+  const keyOf = new Map<string, { key: string; transpose: number }>();
+  groups.forEach((list, key) => list.forEach((c) => keyOf.set(`${c.pattern}:${c.channel}:${c.row}:${c.col}`, { key, transpose: c.transpose })));
   const work = new Map<string, { pattern: number; row: number; channel: number; cell: TrackerCell }>();
   after.channels.forEach((ch, channel) => ch.rows.forEach((cell, row) => {
     const old = before.channels[channel]?.rows[row];
@@ -100,10 +100,13 @@ function sharedNoteEdits(layout: UADEVariablePatternLayout, patternIndex: number
     for (let col = 0; col <= cols; col++) {
       const note = getColumnField(cell, col, 'note') ?? 0;
       if (note === (getColumnField(old, col, 'note') ?? 0)) continue;
-      const key = keyOf.get(`${patternIndex}:${channel}:${row}:${col}`);
-      if (key === undefined) continue;
-      for (const a of groups.get(key) ?? []) {
+      const from = keyOf.get(`${patternIndex}:${channel}:${row}:${col}`);
+      if (from === undefined) continue;
+      for (const a of groups.get(from.key) ?? []) {
         if (a.pattern === patternIndex && a.channel === channel && a.row === row && a.col === col) continue;
+        // The same stored byte under the alias's transpose; an alias that cannot show it keeps its cell (as sharedNote).
+        const moved = note >= 1 && note <= 96 ? note - from.transpose + a.transpose : note;
+        if (note >= 1 && note <= 96 && (moved < 1 || moved > 96)) continue;
         const k = `${a.pattern}:${a.channel}:${a.row}`;
         let w = work.get(k);
         if (!w) {
@@ -112,7 +115,7 @@ function sharedNoteEdits(layout: UADEVariablePatternLayout, patternIndex: number
           w = { pattern: a.pattern, row: a.row, channel: a.channel, cell: structuredClone(src) };
           work.set(k, w);
         }
-        setColumnField(w.cell, a.col, 'note', note);
+        setColumnField(w.cell, a.col, 'note', moved);
       }
     }
   }));

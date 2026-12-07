@@ -339,8 +339,11 @@ export interface UADEVariablePatternLayout {
    * Formats whose grid is a reading of the player (a simulation, not a cell array): each grid note cell and the file byte
    * of the command that played it, with the note the grid showed. A note edit is that byte moved by the cell's change.
    * `base`: for a format whose byte is a table index plus a per-voice offset (Voodoo Supreme transpose), the offset in force.
+   * `transpose`: for a format whose grid note is the byte plus a per-position transpose in semitones (Mark II row table): cells
+   * sharing an offset show one byte at different transposes, so a shared edit is moved by the difference (sharedCellEdits.ts).
+   * `note` 0: a step that shows no note but can take one (Mark II slide / hold / tied step).
    */
-  noteBytes?: Array<{ pattern: number; channel: number; row: number; offset: number; note: number; base?: number; col?: number; porta?: boolean; cut?: boolean }>;
+  noteBytes?: Array<{ pattern: number; channel: number; row: number; offset: number; note: number; base?: number; transpose?: number; col?: number; porta?: boolean; cut?: boolean }>;
 
   /**
    * With noteBytes: two note cells with the same file offset and base are one stored note (a track played several times), so a

@@ -10,6 +10,7 @@ import { exportMarkII } from '@/lib/export/MarkIIExporter';
 import { exportNativeSong } from '@/lib/export/nativeExportRouter';
 import { encodeRobHubbardPattern } from '@/engine/uade/encoders/RobHubbardEncoder';
 import { setGridBaseline, baselineOf } from '@/lib/song/gridBaseline';
+import { sharedCellEdits } from '@/lib/song/sharedCellEdits';
 
 const NAME = 'astarrsonix.mk2';
 const raw = readFileSync(`public/data/songs/mark-ii/${NAME}`);
@@ -41,7 +42,7 @@ describe('Mark II grid and export', () => {
     expect(nb.length).toBeGreaterThan(100);
     for (const n of nb) {
       expect(song.patterns[n.pattern].channels[n.channel].rows[n.row].note).toBe(n.note);
-      expect(bytes[n.offset]).toBeLessThan(0x80);
+      if (n.note > 0) expect(bytes[n.offset]).toBeLessThan(0x80);
     }
   });
 
@@ -59,7 +60,7 @@ describe('Mark II grid and export', () => {
     const periods = markIIPeriodCount(bytes, identifyMarkII(bytes)!);
     const nbs = song.uadeVariableLayout!.noteBytes!;
     // A byte played once, one semitone up still a plain note the period table holds.
-    const x = nbs.find((y) => y.note + 1 <= periods && bytes[y.offset] + 1 < 0x80 && bytes[y.offset] + 1 !== 0x32
+    const x = nbs.find((y) => y.note > 0 && y.note + 1 <= periods && bytes[y.offset] + 1 < 0x80 && bytes[y.offset] + 1 !== 0x32
       && nbs.filter((z) => z.offset === y.offset).length === 1)!;
     expect(x).toBeDefined();
     song.patterns[x.pattern].channels[x.channel].rows[x.row].note = x.note + 1;
@@ -70,5 +71,37 @@ describe('Mark II grid and export', () => {
     expect(data[x.offset]).toBe(bytes[x.offset] + 1);
     const re = parseMarkIIFile(data.slice().buffer as ArrayBuffer, NAME);
     expect(re.patterns[x.pattern].channels[x.channel].rows[x.row].note).toBe(x.note + 1);
+  });
+
+  it('a note typed on a step that shows none reaches every row of its sequence at that row\'s transpose, and reloads', async () => {
+    const song = load();
+    setGridBaseline(baselineOf(song.patterns));
+    const layout = song.uadeVariableLayout!;
+    const nbs = layout.noteBytes!;
+    const TYPED = 25; // C-2
+    // An empty step whose sequence another row plays at a different transpose, both rows holding the typed byte.
+    const x = nbs.find((y) => y.note === 0 && nbs.some((z) => z.offset === y.offset && z.transpose !== y.transpose
+      && TYPED - y.transpose! + z.transpose! >= 1 && TYPED - y.transpose! + z.transpose! <= 60) && TYPED - 1 - y.transpose! >= 0)!;
+    expect(x, 'a shared empty step under two transposes').toBeDefined();
+    const before = structuredClone(song.patterns[x.pattern]);
+    Object.assign(song.patterns[x.pattern].channels[x.channel].rows[x.row], { note: TYPED, instrument: 1 });
+    const links = sharedCellEdits(layout, x.pattern, before, song.patterns[x.pattern], song.patterns);
+    const aliases = nbs.filter((z) => z.offset === x.offset && z !== x);
+    expect(links.length).toBe(aliases.length);
+    for (const e of links) {
+      const a = aliases.find((z) => z.pattern === e.pattern && z.channel === e.channel && z.row === e.row)!;
+      expect(e.values).toMatchObject({ note: TYPED - x.transpose! + a.transpose!, instrument: 1 });
+      Object.assign(song.patterns[e.pattern].channels[e.channel].rows[e.row], e.values);
+    }
+    const r = await exportMarkII(song);
+    expect(r.warnings).toEqual([]);
+    expect(r.data[x.offset]).toBe(TYPED - 1 - x.transpose!);
+    expect(r.data[x.offset + 2] & 1).toBe(0);
+    // Only the step's sample, note and parameter bytes can differ.
+    expect(diffAt(r.data, bytes).every((k) => k >= x.offset - 1 && k <= x.offset + 2)).toBe(true);
+    const re = parseMarkIIFile(r.data.slice().buffer as ArrayBuffer, NAME);
+    for (const c of [{ ...x, values: { note: TYPED, instrument: 1 } }, ...links]) {
+      expect(re.patterns[c.pattern].channels[c.channel].rows[c.row]).toMatchObject(c.values);
+    }
   });
 });

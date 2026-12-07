@@ -14,7 +14,8 @@
  *
  * Three layers (docs/FORMAT_COMMAND_STREAM_GRID.md): the row table and every played sequence are file blocks whose
  * `blockRows` carry their bytes; the display is one pattern per song row, a row per step, with `noteBytes` naming the
- * note byte of every shown note.
+ * note byte of every step (note 0: a slide, hold or tied step that shows none) under its row's signed `transpose`, and
+ * `columnBytes` its sample byte. A sequence played by several rows is one set of bytes: propagateSharedCells.
  */
 
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
@@ -151,6 +152,7 @@ export function parseMarkIIFile(buffer: ArrayBuffer, filename: string): TrackerS
   }));
 
   const noteBytes: NonNullable<UADEVariablePatternLayout['noteBytes']> = [];
+  const columnBytes: NonNullable<UADEVariablePatternLayout['columnBytes']> = [];
   const usedInstruments = new Set<number>();
   if (ok && l) {
     const lastNote = [-1, -1, -1, -1];
@@ -166,18 +168,25 @@ export function parseMarkIIFile(buffer: ArrayBuffer, filename: string): TrackerS
           const p = start + STEP_BYTES * j;
           const note = buf[p + 1];
           const keepDma = (buf[p + 3] & 1) !== 0;
+          let shown = 0;
           // A slide or a held note plays no note byte of its own: the next note is shown again.
-          if ((note & 0x80) || (l.holdsNote && note === HOLD_NOTE)) { lastNote[ch] = -1; continue; }
-          const grid = markIIGridNote(note, flags & 0x1f, (flags & 0x80) !== 0);
-          if (keepDma && grid === lastNote[ch]) continue;
-          lastNote[ch] = grid;
-          if (grid > periodCount) continue;
-          const instrument = (l.masksSample ? buf[p] & 0x7f : buf[p]) + 1;
-          const cell = patterns[r].channels[ch].rows[j];
-          cell.note = grid;
-          cell.instrument = instrument;
-          usedInstruments.add(instrument);
-          noteBytes.push({ pattern: r, channel: ch, row: j, offset: p + 1, note: grid });
+          if ((note & 0x80) || (l.holdsNote && note === HOLD_NOTE)) lastNote[ch] = -1;
+          else {
+            const grid = markIIGridNote(note, flags & 0x1f, (flags & 0x80) !== 0);
+            // A step that keeps DMA on the note already sounding is its tie, and a note off the period table plays none.
+            if (!(keepDma && grid === lastNote[ch]) && grid <= periodCount) shown = grid;
+            lastNote[ch] = grid;
+          }
+          if (shown) {
+            const instrument = (l.masksSample ? buf[p] & 0x7f : buf[p]) + 1;
+            const cell = patterns[r].channels[ch].rows[j];
+            cell.note = shown;
+            cell.instrument = instrument;
+            usedInstruments.add(instrument);
+          }
+          const transpose = (flags & 0x80) !== 0 ? -(flags & 0x1f) : flags & 0x1f;
+          noteBytes.push({ pattern: r, channel: ch, row: j, offset: p + 1, note: shown, transpose });
+          columnBytes.push({ pattern: r, channel: ch, row: j, offset: p, fields: ['instrument'] });
         }
       }
     }
@@ -200,6 +209,8 @@ export function parseMarkIIFile(buffer: ArrayBuffer, filename: string): TrackerS
     trackMap: patterns.map(() => Array.from({ length: NUM_CHANNELS }, () => -1)),
     blockRows: sorted.map(([start, s]) => carrierRows(buf, start, s.size, s.token)),
     noteBytes,
+    columnBytes,
+    propagateSharedCells: true,
   } : undefined;
 
   const instruments: InstrumentConfig[] = [...usedInstruments].sort((a, c) => a - c).map((id) => ({
