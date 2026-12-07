@@ -493,6 +493,16 @@ describe('furnaceToFamistudio', () => {
     expect(at).toBeGreaterThanOrEqual(0);
     expect(song.music.includes(0x43)).toBe(true);
   });
+  it('lands a linear-pitch 03 that covers the span on its first tick as the target note without attack (carve_your_own_path pulse2 03FF)', () => {
+    // 03FF = 255 x pitchSlideSpeed 4 = 1020/128 semitone per tick: A-2 -> E-3 (896) lands on the row, A-2 -> A-3 (1536) does not.
+    // The running 0488 keeps the slide off the pitch envelope path; the 0x50 step would cap at 127 half-periods (A-2 -> E-3 is 339 periods).
+    const porta = (note: number, octave: number, v: number) => music({ 0: { 0: { note: 9, octave: 2, ...fx(0x04, 0x88) }, 2: { note, octave, ...fx(0x03, v) } } }).music;
+    const fast = porta(4, 3, 0xff);
+    expect(has(fast, [0x43, 0x1d])).toBe(true); // 0x43 + E-3 (FamiStudio note 41, byte 41 - 12)
+    expect(fast.includes(0x50)).toBe(false);
+    expect(has(porta(9, 3, 0xff), [0x43, 0x50, 0x81])).toBe(true); // out of reach: 0x50 at step -127
+    expect(has(porta(4, 3, 0x01), [0x43, 0x50])).toBe(true); // slow: 0x50 slide
+  });
   it('slides on from the reached pitch when a plain note cuts a 03 short of its target (carve_your_own_path triangle pattern 1 rows 12-13)', () => {
     // 0320 = 1 semitone per tick: A-4 to A-5 reaches D#5 in one row; the plain B-5 then slides from D#5, not from A-5 and not as a jump.
     const cut = music({ 0: { 0: A4, 2: { note: 9, octave: 5, ...fx(0x03, 0x20) }, 3: { note: 11, octave: 5 } } });
