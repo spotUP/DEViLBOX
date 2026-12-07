@@ -287,13 +287,13 @@ function loadThemeFont(t: ThemeSnapshot | null): void {
 let bigThemeOf: ThemeSnapshot | null = null;
 let bigTheme: ThemeSnapshot | null = null;
 /**
- * At pattern scale 2 a bitmap font would draw each font pixel as a 2x2 block. A theme
+ * At an even glyph scale a bitmap font would draw each font pixel as a 2x2 block. A theme
  * with a redrawn face (font.big: same metrics, twice the pixels) draws that one instead,
- * so one font pixel stays one screen pixel.
+ * so one font pixel stays one screen pixel. Odd scales keep the 1x face (whole blocks).
  */
 function drawTheme(t: ThemeSnapshot): ThemeSnapshot {
   const big = t.font?.big;
-  if (scale < 2 || !t.font || !big) return t;
+  if (!t.font || !big || Math.round(scale * t.font.sizePx / t.font.cellPx) % 2 !== 0) return t;
   if (bigThemeOf !== t) { bigThemeOf = t; bigTheme = { ...t, font: { ...t.font, family: big.family } }; }
   return bigTheme!;
 }

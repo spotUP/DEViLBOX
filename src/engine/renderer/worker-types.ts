@@ -32,7 +32,7 @@ export interface ThemeSnapshot {
   cursorText?: string;        // glyphs under the caret; else the cell's own colour
   cursorRowText?: string;     // all text on the current row; else each cell's own colour
   textEffectParam?: string;   // effect parameter digits; else textEffect
-  font?: { family: string; sizePx: number; rowPx?: number; url?: string; big?: { family: string; url: string } }; // bitmap grid font; else the renderer's own. big: redrawn face for pattern scale 2
+  font?: { family: string; sizePx: number; cellPx: number; rowPx?: number; url?: string; big?: { family: string; url: string } }; // bitmap grid font in layout units (cellPx: its native glyph px); else the renderer's own. big: redrawn face for glyph scale 2
   cursorOutline?: boolean;    // caret is an outline box with no fill
   lineNumber: string;
   lineNumberHighlight: string;

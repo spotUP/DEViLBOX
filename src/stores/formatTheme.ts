@@ -285,7 +285,7 @@ export function themeSnapshot(theme: Theme): ThemeSnapshot {
     cursorText:          c.trackerCursorText,
     cursorRowText:       c.trackerCursorRowText,
     textEffectParam:     c.trackerEffectParam,
-    font:                theme.layers?.font && { family: theme.layers.font.family, sizePx: theme.layers.font.cellPx, rowPx: theme.layers.font.rowPx, url: theme.layers.font.url, big: theme.layers.font.big },
+    font:                theme.layers?.font && { family: theme.layers.font.family, sizePx: GRID_CELL_UNITS, cellPx: theme.layers.font.cellPx, rowPx: gridRowUnits(theme.layers.font), url: theme.layers.font.url, big: theme.layers.font.big },
     cursorOutline:       theme.layers?.treatments?.includes('cursorOutline'),
     lineNumber:          c.trackerLineNumber ?? c.textMuted,
     lineNumberHighlight: c.trackerLineNumberBeat ?? c.accentSecondary,
@@ -327,3 +327,21 @@ export const OPTIONAL_COLOR_VARS = {
   knobBody: '--color-knob-body',
   knobIndicator: '--color-knob-indicator',
 } as const satisfies Partial<Record<ColorKey, string>>;
+
+/** Width of one pattern-grid character cell in layout units (the renderers' CHAR_WIDTH). */
+export const GRID_CELL_UNITS = 10;
+
+type GridFont = { cellPx: number; rowPx?: number };
+
+/**
+ * A bitmap grid font fills the character cell: the pattern is drawn at k * gridCellStep
+ * (k = 1, 2, 3...), so a glyph is k * cellPx screen pixels, a whole number. 0 = no bitmap font.
+ */
+export function gridCellStep(font: GridFont | undefined): number {
+  return font ? font.cellPx / GRID_CELL_UNITS : 0;
+}
+
+/** The font's row height in layout units: rowPx screen pixels at k = 1. */
+export function gridRowUnits(font: GridFont | undefined): number | undefined {
+  return font?.rowPx === undefined ? undefined : font.rowPx / gridCellStep(font);
+}

@@ -8,7 +8,7 @@
 import React, { useRef, useEffect, useLayoutEffect, useCallback, useState, useMemo } from 'react';
 import { useTrackerStore, useCursorStore, useTransportStore, useThemeStore, useEditorStore } from '@stores';
 import { formatThemeActive } from '@stores/useThemeStore';
-import { themeSnapshot } from '@stores/formatTheme';
+import { themeSnapshot, gridCellStep, gridRowUnits } from '@stores/formatTheme';
 import { useSongLoadStore } from '@stores/useSongLoadStore';
 import { useMixerStore } from '@stores/useMixerStore';
 import { useVoicePreviewStore } from '@stores/useVoicePreviewStore';
@@ -475,7 +475,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   const fitChannels = useSettingsStore(s => s.fitAllChannelsTracker) && !mobileCanvas;
   // With fit off the pattern is drawn at the zoom slider's scale; `fitScale` below is the scale in use either way.
   const manualScale = useUIStore(s => s.trackerZoom) / 100;
-  const wholeScale = useThemeStore(s => !!s.getCurrentTheme().layers?.font); // bitmap grid font: 1x/2x only
+  const cellStep = useThemeStore(s => gridCellStep(s.getCurrentTheme().layers?.font)); // bitmap grid font: scale in whole cell steps
   // The main editor's published layout (new arrays only when it changes; scroll is followed further down).
   const mainScale = useUIStore(s => s.trackerScale);
   const [mainLayout, setMainLayout] = useState<{ offsets: number[]; widths: number[] } | null>(null);
@@ -521,7 +521,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
         availableWidth: dimensions.width,
         fit: fitChannels,
         manualScale: mobileCanvas ? 1 : manualScale,
-        wholeScale,
+        cellStep,
         gutter: LNW,
       });
     }
@@ -574,7 +574,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     // Fit first (shrink the whole pattern so every channel is on screen), then stretch.
     const fitted = mobileCanvas
       ? { scale: 1, leftEdge: LNW + globalLaneOffset, widths: minWidths }
-      : fitAndStretchChannelWidths(minWidths, LNW + globalLaneOffset, channelAreaWidth(dimensions.width, showAddChannel), fitChannels, manualScale, wholeScale);
+      : fitAndStretchChannelWidths(minWidths, LNW + globalLaneOffset, channelAreaWidth(dimensions.width, showAddChannel), fitChannels, manualScale, cellStep ? { step: cellStep, pad: 60 } : undefined);
     const widths = fitted.widths;
     const offsets: number[] = [];
     let currentX = fitted.leftEdge;
@@ -587,7 +587,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       totalChannelsWidth: currentX - Math.floor(LNW * fitted.scale),
       fitScale: fitted.scale,
     };
-  }, [pattern, columnVisibility, isFormatMode, formatColumns, formatChannels, mobileCanvas, CW, LNW, showAutomationLanes, globalLaneVisible, dimensions.width, fitChannels, manualScale, wholeScale, visibleMask, showAddChannel, alignToMainLayout, mainLayout, mainScale]);
+  }, [pattern, columnVisibility, isFormatMode, formatColumns, formatChannels, mobileCanvas, CW, LNW, showAutomationLanes, globalLaneVisible, dimensions.width, fitChannels, manualScale, cellStep, visibleMask, showAddChannel, alignToMainLayout, mainLayout, mainScale]);
 
   // Row-number gutter and global lane at the fitted scale (canvas px). Everything
   // the worker draws is scaled by fitScale, so these are what the DOM must match.
@@ -1626,7 +1626,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       recordMode:         editor.recordMode,
       // From this render's fit scale, not the store copy: the store is published
       // after commit, so the layout posted in the zoom commit would carry the old row height.
-      rowHeight:          Math.round((getCurrentTheme().layers?.font?.rowPx ?? 24) * fitScaleRef.current),
+      rowHeight:          Math.round((gridRowUnits(getCurrentTheme().layers?.font) ?? 24) * fitScaleRef.current),
       rowHighlightInterval: ui.rowHighlightInterval,
       rowSecondaryHighlightInterval: ui.rowSecondaryHighlightInterval,
       showBeatLabels:     ui.showBeatLabels,

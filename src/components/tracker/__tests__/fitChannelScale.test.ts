@@ -70,14 +70,19 @@ describe('fit off draws at the zoom slider scale', () => {
     expect(fitted.scale).toBeCloseTo(2000 / (LEFT + 2400), 6);
   });
 
-  it('wholeScale (bitmap font) gives 1x or 2x only', () => {
-    const mins = [100, 100, 100, 100];
-    expect(fitAndStretchChannelWidths(mins, LEFT, LEFT * 2 + 800, true, 1, true).scale).toBe(2);
-    expect(fitAndStretchChannelWidths(mins, LEFT, LEFT * 2 + 799, true, 1, true).scale).toBe(1);
-    expect(fitAndStretchChannelWidths(mins, LEFT, 200, true, 1, true).scale).toBe(1); // no shrink below 1x
-    expect(fitAndStretchChannelWidths(mins, LEFT, 0, false, 1.3, true).scale).toBe(1);
-    expect(fitAndStretchChannelWidths(mins, LEFT, 0, false, 1.6, true).scale).toBe(2);
-    expect(fitAndStretchChannelWidths(mins, LEFT, 0, false, 4, true).scale).toBe(2);
-    expect(fitAndStretchChannelWidths(mins, LEFT, 0, false, 0.5, true).scale).toBe(1);
+  it('cell steps (bitmap font): scale is k * step, padding is not scaled', () => {
+    const mins = [176, 176, 176, 176]; // 116 content + 60 pad
+    const cell = { step: 0.8, pad: 60 };
+    const need2 = Math.floor(LEFT * 1.6) + 4 * (Math.floor(116 * 1.6) + 60);
+    const two = fitAndStretchChannelWidths(mins, LEFT, need2, true, 1, cell);
+    expect(two.scale).toBeCloseTo(1.6, 9);
+    expect(two.widths).toEqual([245, 245, 245, 245]);
+    expect(fitAndStretchChannelWidths(mins, LEFT, need2 - 1, true, 1, cell).scale).toBeCloseTo(0.8, 9);
+    expect(fitAndStretchChannelWidths(mins, LEFT, 200, true, 1, cell).scale).toBeCloseTo(0.8, 9); // never below one step
+    expect(fitAndStretchChannelWidths(mins, LEFT, 4000, true, 1, cell).scale).toBeGreaterThan(2); // no cap at 2
+    expect(fitAndStretchChannelWidths(mins, LEFT, 0, false, 1, cell).scale).toBeCloseTo(0.8, 9);
+    expect(fitAndStretchChannelWidths(mins, LEFT, 0, false, 1.5, cell).scale).toBeCloseTo(1.6, 9);
+    expect(fitAndStretchChannelWidths(mins, LEFT, 0, false, 0.2, cell).scale).toBeCloseTo(0.8, 9);
+    expect(fitAndStretchChannelWidths([0, 176], LEFT, 0, false, 1.5, cell).widths[0]).toBe(0); // hidden stays hidden
   });
 });

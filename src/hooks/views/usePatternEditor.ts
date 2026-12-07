@@ -30,6 +30,7 @@ import {
 } from '@stores';
 import { useUIStore } from '@stores/useUIStore';
 import { useThemeStore } from '@stores/useThemeStore';
+import { gridRowUnits } from '@stores/formatTheme';
 import { useSettingsStore } from '@stores/useSettingsStore';
 import { useTransportStore } from '@stores/useTransportStore';
 import { useCollaborationStore, getCollabClient } from '@stores/useCollaborationStore';
@@ -105,7 +106,7 @@ export function usePatternEditor() {
   const showAutomationLanes = useUIStore((s) => s.showAutomationLanes);
   // Rows follow the scale the pattern is drawn at: the fit scale or the zoom (PatternEditorCanvas publishes it).
   const trackerScale = useUIStore((s) => s.trackerScale);
-  const baseRowHeight = useThemeStore((s) => s.getCurrentTheme().layers?.font?.rowPx ?? 24);
+  const baseRowHeight = useThemeStore((s) => gridRowUnits(s.getCurrentTheme().layers?.font) ?? 24);
   const rowHeight = Math.round(baseRowHeight * trackerScale);
 
   // Ref-tracked row height for hot loops (avoids restarting effects on zoom change)
