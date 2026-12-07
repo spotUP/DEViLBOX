@@ -13,7 +13,7 @@ import { useSongLoadStore } from '@stores/useSongLoadStore';
 import { useMixerStore } from '@stores/useMixerStore';
 import { useVoicePreviewStore } from '@stores/useVoicePreviewStore';
 import { useWasmPositionStore } from '@stores/useWasmPositionStore';
-import { channelLayout, notifyChannelLayout, fitAndStretchChannelWidths, channelAreaWidth, ADD_CHANNEL_BUTTON_PX, subscribeChannelLayout, publishSharedScrollLeft, publishChannelLayout, type ChannelLayout } from './channelLayout';
+import { channelLayout, notifyChannelLayout, fitAndStretchChannelWidths, channelAreaWidth, channelPad, ADD_CHANNEL_BUTTON_PX, subscribeChannelLayout, publishSharedScrollLeft, publishChannelLayout, type ChannelLayout } from './channelLayout';
 import { resolveWasmPattern } from './wasmPatternHold';
 import { computeChannelFollowScroll, createChannelFollowGate } from '@/lib/tracker/followScroll';
 import { resolveCellColumn } from '@/lib/tracker/cellHitTest';
@@ -564,7 +564,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
           + (showAcid ? CW * 2 + 8 : 0)
           + (showProb ? CW * 2 + 4 : 0)
           + (channel?.rows[0]?.ornament !== undefined ? CW + 4 : 0);
-        minWidths.push(noteWidth + paramWidth + (mobileCanvas ? 96 : 60) + laneReserveWidth(showAutomationLanes, isCollapsed));
+        minWidths.push(noteWidth + paramWidth + (mobileCanvas ? 96 : channelPad(cellStep)) + laneReserveWidth(showAutomationLanes, isCollapsed));
       }
     }
 
@@ -574,7 +574,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     // Fit first (shrink the whole pattern so every channel is on screen), then stretch.
     const fitted = mobileCanvas
       ? { scale: 1, leftEdge: LNW + globalLaneOffset, widths: minWidths }
-      : fitAndStretchChannelWidths(minWidths, LNW + globalLaneOffset, channelAreaWidth(dimensions.width, showAddChannel), fitChannels, manualScale, cellStep ? { step: cellStep, pad: 60 } : undefined);
+      : fitAndStretchChannelWidths(minWidths, LNW + globalLaneOffset, channelAreaWidth(dimensions.width, showAddChannel), fitChannels, manualScale, cellStep ? { step: cellStep, pad: channelPad(cellStep) } : undefined);
     const widths = fitted.widths;
     const offsets: number[] = [];
     let currentX = fitted.leftEdge;

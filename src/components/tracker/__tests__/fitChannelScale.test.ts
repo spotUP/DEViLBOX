@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { fitChannelScale, fitAndStretchChannelWidths } from '../channelLayout';
+import { fitChannelScale, fitAndStretchChannelWidths, channelPad, channelAreaWidth, CHANNEL_PAD } from '../channelLayout';
 
 const LEFT = 40;
 const sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
@@ -84,5 +84,21 @@ describe('fit off draws at the zoom slider scale', () => {
     expect(fitAndStretchChannelWidths(mins, LEFT, 0, false, 1.5, cell).scale).toBeCloseTo(1.6, 9);
     expect(fitAndStretchChannelWidths(mins, LEFT, 0, false, 0.2, cell).scale).toBeCloseTo(0.8, 9);
     expect(fitAndStretchChannelWidths([0, 176], LEFT, 0, false, 1.5, cell).widths[0]).toBe(0); // hidden stays hidden
+  });
+
+  // Owner 2026-12-07: a 4-channel MOD in the ProTracker 2.3 look fell back to 8 px glyphs in a 1018 px canvas.
+  it('bitmap look: 4 channels draw 16 px glyphs in the measured 1018 px canvas, with and without Add Channel', () => {
+    const step = 0.8; // 8 px font cell / 10 layout units
+    const pad = channelPad(step);
+    expect(channelPad(0)).toBe(CHANNEL_PAD); // other looks keep their padding
+    const mins = [116 + pad, 116 + pad, 116 + pad, 116 + pad];
+    for (const addChannel of [false, true]) {
+      const width = channelAreaWidth(1018, addChannel);
+      const out = fitAndStretchChannelWidths(mins, LEFT, width, true, 1, { step, pad });
+      expect(out.scale).toBeCloseTo(1.6, 9);
+      expect(out.leftEdge + sum(out.widths)).toBeLessThanOrEqual(width);
+    }
+    // The old 60 px padding is what missed: it stayed at one step.
+    expect(fitAndStretchChannelWidths([176, 176, 176, 176], LEFT, 1018, true, 1, { step, pad: CHANNEL_PAD }).scale).toBeCloseTo(0.8, 9);
   });
 });

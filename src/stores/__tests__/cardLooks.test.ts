@@ -31,6 +31,20 @@ describe('card looks', () => {
     expect(resolve(['gbs']).layers?.treatments).not.toContain('caseTrim');
   });
 
+  // Owner 2026-12-07: Neo Geo and Atari 2600 songs arrive as .fur / .vgm, so the sound chip keys the look.
+  it('keys the Neo Geo and Atari 2600 cards from the sound chip, ahead of the file key', () => {
+    const cardBg = (slug: string) => formatThemeRegistry.platforms[slug].colors?.bg;
+    for (const key of ['fur.chip15', 'fur.chip16', 'fur.chip57', 'fur.chip58', 'fur.chip90', 'vgm.FurnaceOPNB']) {
+      expect(resolve([key, key.slice(0, 3)]).colors.bg, key).toBe(cardBg('neo-geo'));
+    }
+    expect(resolve(['fur.chip21', 'fur.song', 'fur']).colors.bg).toBe(cardBg('atari-2600'));
+    // Siblings keep their look: a Mega Drive or Game Boy .fur stays on the file key, .gym / .gbs on theirs.
+    expect(resolve(['fur.chip2', 'fur']).colors.bg).toBe(resolve(['fur']).colors.bg);
+    expect(resolve(['fur.chip6', 'fur']).colors.bg).toBe(resolve(['fur']).colors.bg);
+    expect(resolve(['vgm.FurnaceOPM', 'vgm']).colors.bg).toBe(resolve(['vgm']).colors.bg);
+    expect(resolve(['gym']).colors.bg).toBe(cardBg('mega-drive'));
+  });
+
   it('lays the editor structure over the generated palette', () => {
     const theme = resolve(['xm']);
     expect(theme.layers?.treatments).toEqual(['buttonFace', 'bevel', 'labelText']);

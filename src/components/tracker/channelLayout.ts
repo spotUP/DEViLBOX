@@ -145,6 +145,17 @@ export function channelAreaWidth(canvasWidth: number, showAddChannel: boolean): 
 /** Pattern font size at scale 1 (px); the renderers draw at this size. */
 export const PATTERN_FONT_PX = 14;
 
+/** Padding inside an open channel's minimum width (desktop main grid). */
+export const CHANNEL_PAD = 60;
+/**
+ * The same padding under a bitmap grid font (cellStep > 0, e.g. the ProTracker 2.3 look).
+ * It is not scaled with the glyphs, so 40 lets a 4-channel MOD with 16 px glyphs
+ * (964 px) fit the owner's 1018 px canvas (970 px beside the Add Channel column); 60 needed 1044.
+ */
+export function channelPad(cellStep: number): number {
+  return cellStep > 0 ? 40 : CHANNEL_PAD;
+}
+
 /**
  * The scale (<= 1) at which every channel fits the canvas width. `widths` are
  * the channels' minimum widths and `leftEdge` the gutter before channel 0, both

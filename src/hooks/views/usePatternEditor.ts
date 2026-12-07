@@ -21,6 +21,7 @@
  */
 
 import { AUTOMATION_LANE_WIDTH, COLLAPSED_CHANNEL_PAD, laneReserveWidth } from './automationLaneReserve';
+import { CHANNEL_PAD } from '@components/tracker/channelLayout';
 import { useRef, useEffect, useMemo } from 'react';
 import { useShallow } from 'zustand/react/shallow';
 import {
@@ -223,7 +224,7 @@ export function usePatternEditor() {
           + (showAcid ? Math.round((CHAR_WIDTH * 2 + 8) * zoomFactor) : 0)
           + (showProb ? Math.round((CHAR_WIDTH * 2 + 4) * zoomFactor) : 0)
           + (channel?.rows[0]?.ornament !== undefined ? Math.round((CHAR_WIDTH + 4) * zoomFactor) : 0);
-        const chWidth = noteWidth + extraNoteColWidth + paramWidth + Math.round(60 * zoomFactor) + autoLaneExtra;
+        const chWidth = noteWidth + extraNoteColWidth + paramWidth + Math.round(CHANNEL_PAD * zoomFactor) + autoLaneExtra;
         offsets.push(currentX);
         widths.push(chWidth);
         currentX += chWidth;

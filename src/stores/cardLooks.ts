@@ -170,7 +170,11 @@ const PLATFORM_CARDS: Record<string, FormatThemeDescriptor> = {
   'pc-98': platform({ chrome: '#d6d0bc', chromeText: '#a02424', bg: '#0c1410', alt: '#111a15', beat: '#19261f', cur: '#00c8c8', curText: '#1c1c1c', note: '#e0e0e0', ins: '#00e0e0', vol: '#e0e000', fx: '#e04040', num: '#4a6a58', numBeat: '#00e0e0', head: '#3a3a34', headText: '#e8e2cc' }, { font: 'nec' }),
 };
 
-/** Format keys (FORMAT_REGISTRY) of the platform cards. `vgm` covers many systems and stays unmapped. */
+/**
+ * Format keys (FORMAT_REGISTRY) of the platform cards. `fur` and `vgm` cover many systems: those two are
+ * keyed by the song's first sound chip (useFormatStore pushes `fur.chip<Furnace system id>` and
+ * `vgm.<first instrument synth type>`, lower case).
+ */
 const PLATFORM_FORMATS: Record<string, FormatThemeDescriptor> = {
   nsf: { platform: 'famicom' },
   spc: { platform: 'super-famicom' },
@@ -185,6 +189,14 @@ const PLATFORM_FORMATS: Record<string, FormatThemeDescriptor> = {
   mdx: { platform: 'x68000' },
   pmd: { platform: 'pc-98' },
   s98: { platform: 'pc-98' },
+  // YM2610 (Neo Geo): FurnaceDispatchPlatform YM2610_CRAP 15, _CRAP_EXT 16, _FULL 57, _FULL_EXT 58, _CSM 90.
+  'fur.chip15': { platform: 'neo-geo' },
+  'fur.chip16': { platform: 'neo-geo' },
+  'fur.chip57': { platform: 'neo-geo' },
+  'fur.chip58': { platform: 'neo-geo' },
+  'fur.chip90': { platform: 'neo-geo' },
+  'vgm.furnaceopnb': { platform: 'neo-geo' },
+  'fur.chip21': { platform: 'atari-2600' }, // TIA; the VGM format has no TIA chip
 };
 
 /** Structure of the editor cards, keyed by the generated registry's platform slug. */

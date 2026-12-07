@@ -2007,5 +2007,11 @@ useFormatStore.subscribe((s) => {
     const parts = (s.sourceFileName?.split('/').pop() ?? '').split('.');
     themeKeyOf = { name: s.sourceFileName, keys: key ? [`${key}.${parts[parts.length - 1]}`, `${key}.${parts[0]}`, key] : [] };
   }
-  useThemeStore.getState().setActiveFormat([...themeKeyOf.keys, s.activeFormatId, s.songFormat].filter((k): k is string => !!k));
+  // The sound chip goes before the file keys: `fur` and `vgm` hold many systems (cardLooks PLATFORM_FORMATS).
+  // A multi-chip song is keyed by its first chip. A VGM carries no chip list past its parser; its first
+  // instrument's synth type names the chip (instruments are loaded before the editor mode and the file name).
+  const furChip = s.furnaceNative?.chipIds?.[0];
+  const vgmSynth = themeKeyOf.keys.includes('vgm') ? (getInstrumentStoreRef().getState() as { instruments?: InstrumentConfig[] }).instruments?.[0]?.synthType : undefined;
+  const chipKeys = [furChip !== undefined && `fur.chip${furChip}`, vgmSynth && `vgm.${vgmSynth}`];
+  useThemeStore.getState().setActiveFormat([...chipKeys, ...themeKeyOf.keys, s.activeFormatId, s.songFormat].filter((k): k is string => !!k));
 });
