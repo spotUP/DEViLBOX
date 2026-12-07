@@ -1,0 +1,888 @@
+{
+ "editors": [
+  {
+   "editor": "Scream Tracker 2",
+   "platform": "DOS",
+   "formats": [
+    "ScreamTracker 2"
+   ],
+   "status": "measured",
+   "method": "sampled",
+   "source": "https://media.demozoo.org/screens/o/4b/a0/c000.82927.png",
+   "sourceImage": "https://media.demozoo.org/screens/o/4b/a0/c000.82927.png",
+   "cropBox": [
+    0,
+    0,
+    640,
+    400
+   ],
+   "confidence": "high",
+   "shared": null,
+   "notes": "Scream Tracker 2 pattern screen, 16-colour text mode. Cursor is a cyan band with black text. Colours measured in rebuild-batch-2.md. Every role colour is present in the shot (checked by script, tolerance 24). cropBox is the full frame.",
+   "roles": {
+    "rowBg": "#000000",
+    "rowAltBg": "#545454",
+    "rowAltBg2": null,
+    "cursorRowBg": "#00a8a8",
+    "cursorRowText": "#000000",
+    "cursorBg": "#00a8a8",
+    "cursorText": "#000000",
+    "note": "#a8a8a8",
+    "instrument": "#a8a8a8",
+    "volume": "#a8a8a8",
+    "effect": "#a8a8a8",
+    "effectParam": "#a8a8a8",
+    "rowNumber": "#a8a8a8",
+    "rowNumberBeat": "#a8a8a8",
+    "separator": null,
+    "channelHeaderBg": "#a85400",
+    "channelHeaderText": "#a8a8a8"
+   },
+   "shot": "shots/scream-tracker-2-pattern-demozoo.png",
+   "shotSource": "https://media.demozoo.org/screens/o/4b/a0/c000.82927.png"
+  },
+  {
+   "editor": "MultiTracker",
+   "platform": "DOS",
+   "formats": [
+    "MultiTracker"
+   ],
+   "status": "measured",
+   "method": "sampled",
+   "source": "https://media.demozoo.org/screens/o/64/67/ac53.58924.png",
+   "sourceImage": "https://media.demozoo.org/screens/o/64/67/ac53.58924.png",
+   "cropBox": [
+    0,
+    0,
+    640,
+    400
+   ],
+   "confidence": "medium",
+   "shared": null,
+   "notes": "MultiTracker Module Editor 640x400. No beat-row tint. Row numbers white on navy #000055. Cursor colour is a guess (no cursor visible in the shot). Every role colour is present in the shot (checked by script, tolerance 24). cropBox is the full frame.",
+   "roles": {
+    "rowBg": "#000000",
+    "rowAltBg": null,
+    "rowAltBg2": null,
+    "cursorRowBg": "#0055aa",
+    "cursorRowText": "#ffffff",
+    "cursorBg": "#0055aa",
+    "cursorText": "#ffffff",
+    "note": "#00aaff",
+    "instrument": "#0000aa",
+    "volume": "#5555ff",
+    "effect": "#5500ff",
+    "effectParam": "#5500ff",
+    "rowNumber": "#ffffff",
+    "rowNumberBeat": "#ffffff",
+    "separator": null,
+    "channelHeaderBg": "#000055",
+    "channelHeaderText": "#00aaff"
+   },
+   "shot": "shots/multitracker-demozoo.png",
+   "shotSource": "https://media.demozoo.org/screens/o/64/67/ac53.58924.png"
+  },
+  {
+   "editor": "Farandole Composer",
+   "platform": "DOS",
+   "formats": [
+    "Farandole Composer"
+   ],
+   "status": "measured",
+   "method": "sampled",
+   "source": "https://media.demozoo.org/screens/o/fc/a1/92ef.393465.png",
+   "sourceImage": "https://media.demozoo.org/screens/o/fc/a1/92ef.393465.png",
+   "cropBox": [
+    0,
+    0,
+    720,
+    400
+   ],
+   "confidence": "medium",
+   "shared": null,
+   "notes": "Farandole Composer pattern screen. Beat rows purple. Cursor background is a guess. Every role colour is present in the shot (checked by script, tolerance 24). cropBox is the full frame.",
+   "roles": {
+    "rowBg": "#000000",
+    "rowAltBg": "#281059",
+    "rowAltBg2": null,
+    "cursorRowBg": "#28417d",
+    "cursorRowText": "#00b2ff",
+    "cursorBg": "#28417d",
+    "cursorText": "#00b2ff",
+    "note": "#3996df",
+    "instrument": "#3996df",
+    "volume": "#3996df",
+    "effect": "#3996df",
+    "effectParam": "#3996df",
+    "rowNumber": "#3996df",
+    "rowNumberBeat": "#3996df",
+    "separator": null,
+    "channelHeaderBg": "#454575",
+    "channelHeaderText": "#000000"
+   },
+   "shot": "shots/farandole-composer-demozoo.png",
+   "shotSource": "https://media.demozoo.org/screens/o/fc/a1/92ef.393465.png"
+  },
+  {
+   "editor": "PolyTracker",
+   "platform": "DOS",
+   "formats": [
+    "PolyTracker"
+   ],
+   "status": "measured",
+   "method": "sampled",
+   "source": "https://media.demozoo.org/screens/o/03/a7/3202.393516.png",
+   "sourceImage": "https://media.demozoo.org/screens/o/03/a7/3202.393516.png",
+   "cropBox": [
+    0,
+    0,
+    720,
+    480
+   ],
+   "confidence": "medium",
+   "shared": null,
+   "notes": "PolyTracker pattern screen, grey on black. Cursor background is a guess. Every role colour is present in the shot (checked by script, tolerance 24). cropBox is the full frame.",
+   "roles": {
+    "rowBg": "#000000",
+    "rowAltBg": "#515151",
+    "rowAltBg2": null,
+    "cursorRowBg": "#515151",
+    "cursorRowText": "#ffffff",
+    "cursorBg": "#515151",
+    "cursorText": "#ffffff",
+    "note": "#c2c2c2",
+    "instrument": "#c2c2c2",
+    "volume": "#c2c2c2",
+    "effect": "#c2c2c2",
+    "effectParam": "#c2c2c2",
+    "rowNumber": "#828282",
+    "rowNumberBeat": "#828282",
+    "separator": null,
+    "channelHeaderBg": "#828282",
+    "channelHeaderText": "#c2c2c2"
+   },
+   "shot": "shots/polytracker-demozoo.png",
+   "shotSource": "https://media.demozoo.org/screens/o/03/a7/3202.393516.png"
+  },
+  {
+   "editor": "Ultra Tracker",
+   "platform": "DOS",
+   "formats": [
+    "Ultra Tracker"
+   ],
+   "status": "measured",
+   "method": "sampled",
+   "source": "https://media.demozoo.org/screens/o/10/35/2a3a.58926.png",
+   "sourceImage": "https://media.demozoo.org/screens/o/10/35/2a3a.58926.png",
+   "cropBox": [
+    0,
+    0,
+    533,
+    400
+   ],
+   "confidence": "medium",
+   "shared": null,
+   "notes": "Ultra Tracker pattern screen; local shot is resized to 533x400. Green text, blue cursor with yellow text. Not present in the shot (guess or from source): cursorRowText #ffff55, cursorText #ffff55. cropBox is the full frame.",
+   "roles": {
+    "rowBg": "#000000",
+    "rowAltBg": null,
+    "rowAltBg2": null,
+    "cursorRowBg": "#0000aa",
+    "cursorRowText": "#ffff55",
+    "cursorBg": "#0000aa",
+    "cursorText": "#ffff55",
+    "note": "#00aa00",
+    "instrument": "#00aa00",
+    "volume": "#00aa00",
+    "effect": "#00aa00",
+    "effectParam": "#00aa00",
+    "rowNumber": "#555555",
+    "rowNumberBeat": "#555555",
+    "separator": null,
+    "channelHeaderBg": "#0000aa",
+    "channelHeaderText": "#ffffff"
+   },
+   "shot": "shots/ultra-tracker-demozoo.png",
+   "shotSource": "https://media.demozoo.org/screens/o/10/35/2a3a.58926.png"
+  },
+  {
+   "editor": "Imago Orpheus",
+   "platform": "DOS",
+   "formats": [
+    "Imago Orpheus"
+   ],
+   "status": "measured",
+   "method": "sampled",
+   "source": "https://media.demozoo.org/screens/o/0e/a4/d0cf.393427.png",
+   "sourceImage": "https://media.demozoo.org/screens/o/0e/a4/d0cf.393427.png",
+   "cropBox": [
+    0,
+    0,
+    640,
+    400
+   ],
+   "confidence": "high",
+   "shared": null,
+   "notes": "Imago Orpheus pattern screen. Beat band #282c30, every 16th row #34383c. Row numbers sit on a #2c5d7d strip. Every role colour is present in the shot (checked by script, tolerance 24). cropBox is the full frame.",
+   "roles": {
+    "rowBg": "#000000",
+    "rowAltBg": "#282c30",
+    "rowAltBg2": "#34383c",
+    "cursorRowBg": "#458ebe",
+    "cursorRowText": "#000000",
+    "cursorBg": "#458ebe",
+    "cursorText": "#000000",
+    "note": "#cfd7df",
+    "instrument": "#cfd7df",
+    "volume": "#cfd7df",
+    "effect": "#cfd7df",
+    "effectParam": "#cfd7df",
+    "rowNumber": "#24384d",
+    "rowNumberBeat": "#458ebe",
+    "separator": null,
+    "channelHeaderBg": "#24384d",
+    "channelHeaderText": "#cfd7df"
+   },
+   "shot": "shots/imago-orpheus-demozoo.png",
+   "shotSource": "https://media.demozoo.org/screens/o/0e/a4/d0cf.393427.png"
+  },
+  {
+   "editor": "DigiTrakker",
+   "platform": "DOS",
+   "formats": [
+    "DigiTrakker"
+   ],
+   "status": "measured",
+   "method": "sampled",
+   "source": "https://media.demozoo.org/screens/o/6a/e9/8496.58824.png",
+   "sourceImage": "https://media.demozoo.org/screens/o/6a/e9/8496.58824.png",
+   "cropBox": [
+    0,
+    0,
+    640,
+    480
+   ],
+   "confidence": "medium",
+   "shared": null,
+   "notes": "DigiTrakker pattern screen. No beat tint; beat row numbers brighter. Cursor colour is a guess. Every role colour is present in the shot (checked by script, tolerance 24). cropBox is the full frame.",
+   "roles": {
+    "rowBg": "#000000",
+    "rowAltBg": null,
+    "rowAltBg2": null,
+    "cursorRowBg": "#cbcbcb",
+    "cursorRowText": "#000000",
+    "cursorBg": "#cbcbcb",
+    "cursorText": "#000000",
+    "note": "#719679",
+    "instrument": "#719679",
+    "volume": "#719679",
+    "effect": "#719679",
+    "effectParam": "#719679",
+    "rowNumber": "#719679",
+    "rowNumberBeat": "#8eae9a",
+    "separator": "#557dbe",
+    "channelHeaderBg": "#305579",
+    "channelHeaderText": "#cbcbcb"
+   },
+   "shot": "shots/digitrakker-pattern-demozoo.png",
+   "shotSource": "https://media.demozoo.org/screens/o/6a/e9/8496.58824.png"
+  },
+  {
+   "editor": "Disorder Tracker 2",
+   "platform": "DOS",
+   "formats": [
+    "Disorder Tracker 2"
+   ],
+   "status": "measured",
+   "method": "sampled",
+   "source": "https://media.demozoo.org/screens/o/74/1a/2850.71373.png",
+   "sourceImage": "https://media.demozoo.org/screens/o/74/1a/2850.71373.png",
+   "cropBox": [
+    0,
+    0,
+    1056,
+    688
+   ],
+   "confidence": "high",
+   "shared": null,
+   "notes": "Disorder Tracker 2 pattern screen. Every role colour is present in the shot (checked by script, tolerance 24). cropBox is the full frame.",
+   "roles": {
+    "rowBg": "#000000",
+    "rowAltBg": "#202061",
+    "rowAltBg2": null,
+    "cursorRowBg": "#414141",
+    "cursorRowText": "#ffffff",
+    "cursorBg": "#414141",
+    "cursorText": "#ffffff",
+    "note": "#ffffff",
+    "instrument": "#a2a2a2",
+    "volume": "#ffffff",
+    "effect": "#00c3c3",
+    "effectParam": "#00c3c3",
+    "rowNumber": "#a2a2a2",
+    "rowNumberBeat": "#00c3c3",
+    "separator": null,
+    "channelHeaderBg": "#4151ff",
+    "channelHeaderText": "#ffffff"
+   },
+   "shot": "shots/disorder-tracker-2-pattern-demozoo.png",
+   "shotSource": "https://media.demozoo.org/screens/o/74/1a/2850.71373.png"
+  },
+  {
+   "editor": "FM Tracker",
+   "platform": "DOS",
+   "formats": [
+    "FM Tracker"
+   ],
+   "status": "measured",
+   "method": "sampled",
+   "source": "https://media.demozoo.org/screens/o/a2/59/625f.394052.png",
+   "sourceImage": "https://media.demozoo.org/screens/o/a2/59/625f.394052.png",
+   "cropBox": [
+    0,
+    0,
+    720,
+    400
+   ],
+   "confidence": "medium",
+   "shared": null,
+   "notes": "FM Tracker 1.1. Beat tint and cursor not visible in the shot. Every role colour is present in the shot (checked by script, tolerance 24). cropBox is the full frame.",
+   "roles": {
+    "rowBg": "#000000",
+    "rowAltBg": null,
+    "rowAltBg2": null,
+    "cursorRowBg": null,
+    "cursorRowText": null,
+    "cursorBg": null,
+    "cursorText": null,
+    "note": "#7d7d7d",
+    "instrument": "#7d7d7d",
+    "volume": "#7d7d7d",
+    "effect": "#7d7d7d",
+    "effectParam": "#7d7d7d",
+    "rowNumber": "#7d7d7d",
+    "rowNumberBeat": "#7d7d7d",
+    "separator": null,
+    "channelHeaderBg": "#003d7d",
+    "channelHeaderText": "#ffffff"
+   },
+   "shot": "shots/fm-tracker-1-1-demozoo.png",
+   "shotSource": "https://media.demozoo.org/screens/o/a2/59/625f.394052.png"
+  },
+  {
+   "editor": "Digital Tracker",
+   "platform": "Atari Falcon",
+   "formats": [
+    "Digital Tracker"
+   ],
+   "status": "measured",
+   "method": "sampled",
+   "source": "https://media.demozoo.org/screens/o/0d/16/1066.88487.png",
+   "sourceImage": "https://media.demozoo.org/screens/o/0d/16/1066.88487.png",
+   "cropBox": [
+    0,
+    0,
+    740,
+    480
+   ],
+   "confidence": "medium",
+   "shared": null,
+   "notes": "Digital Tracker (Atari Falcon). Cursor not visible in the shot. Every role colour is present in the shot (checked by script, tolerance 24). cropBox is the full frame.",
+   "roles": {
+    "rowBg": "#000000",
+    "rowAltBg": null,
+    "rowAltBg2": null,
+    "cursorRowBg": null,
+    "cursorRowText": null,
+    "cursorBg": null,
+    "cursorText": null,
+    "note": "#416161",
+    "instrument": "#416161",
+    "volume": "#416161",
+    "effect": "#416161",
+    "effectParam": "#416161",
+    "rowNumber": "#416161",
+    "rowNumberBeat": "#416161",
+    "separator": null,
+    "channelHeaderBg": "#515151",
+    "channelHeaderText": "#c3c3c3"
+   },
+   "shot": "shots/digital-tracker-demozoo.png",
+   "shotSource": "https://media.demozoo.org/screens/o/0d/16/1066.88487.png"
+  },
+  {
+   "editor": "JayTrax",
+   "platform": "Windows",
+   "formats": [
+    "JayTrax"
+   ],
+   "status": "measured",
+   "method": "sampled",
+   "source": "https://media.demozoo.org/screens/o/6a/75/da76.175176.png",
+   "sourceImage": "https://media.demozoo.org/screens/o/6a/75/da76.175176.png",
+   "cropBox": [
+    0,
+    0,
+    618,
+    603
+   ],
+   "confidence": "medium",
+   "shared": null,
+   "notes": "JayTrax main window. Cursor colour is a guess. Every role colour is present in the shot (checked by script, tolerance 24). cropBox is the full frame.",
+   "roles": {
+    "rowBg": "#000044",
+    "rowAltBg": null,
+    "rowAltBg2": null,
+    "cursorRowBg": "#0000cc",
+    "cursorRowText": "#ffffff",
+    "cursorBg": "#0000cc",
+    "cursorText": "#ffffff",
+    "note": "#ffffff",
+    "instrument": "#ffffff",
+    "volume": "#ffffff",
+    "effect": "#ffffff",
+    "effectParam": "#ffffff",
+    "rowNumber": "#ffffff",
+    "rowNumberBeat": "#ffffff",
+    "separator": null,
+    "channelHeaderBg": "#0077ff",
+    "channelHeaderText": "#ffffff"
+   },
+   "shot": "shots/jaytrax-demozoo.png",
+   "shotSource": "https://media.demozoo.org/screens/o/6a/75/da76.175176.png"
+  },
+  {
+   "editor": "Composer 669",
+   "platform": "DOS",
+   "formats": [
+    "Composer 669",
+    "Composer 667",
+    "CDFM Composer 670"
+   ],
+   "status": "measured",
+   "method": "sampled",
+   "source": "http://media.demozoo.org/screens/o/0e/c6/0904.58842.png",
+   "sourceImage": "http://media.demozoo.org/screens/o/0e/c6/0904.58842.png",
+   "cropBox": [
+    0,
+    0,
+    640,
+    400
+   ],
+   "confidence": "medium",
+   "shared": null,
+   "notes": "Composer 669 pattern screen. Cursor not identified. Every role colour is present in the shot (checked by script, tolerance 24). cropBox is the full frame.",
+   "roles": {
+    "rowBg": "#000000",
+    "rowAltBg": "#283441",
+    "rowAltBg2": null,
+    "cursorRowBg": null,
+    "cursorRowText": null,
+    "cursorBg": null,
+    "cursorText": null,
+    "note": "#82bedf",
+    "instrument": "#698a9a",
+    "volume": "#698a9a",
+    "effect": "#698a9a",
+    "effectParam": "#698a9a",
+    "rowNumber": "#007d75",
+    "rowNumberBeat": "#007d75",
+    "separator": null,
+    "channelHeaderBg": "#007d75",
+    "channelHeaderText": "#00c7be"
+   },
+   "shot": "shots/composer-669.png",
+   "shotSource": "http://media.demozoo.org/screens/o/0e/c6/0904.58842.png"
+  },
+  {
+   "editor": "Real Tracker",
+   "platform": "DOS",
+   "formats": [
+    "Reality Tracker"
+   ],
+   "status": "measured",
+   "method": "sampled",
+   "source": "https://content.pouet.net/files/screenshots/00069/00069240.png",
+   "sourceImage": "https://content.pouet.net/files/screenshots/00069/00069240.png",
+   "cropBox": [
+    0,
+    0,
+    384,
+    288
+   ],
+   "confidence": "low",
+   "shared": null,
+   "notes": "Real Tracker 2 (Pouet prod 69240). Only background, header and chrome grey measured; text roles take the chrome grey. Every role colour is present in the shot (checked by script, tolerance 24). cropBox is the full frame.",
+   "roles": {
+    "rowBg": "#000000",
+    "rowAltBg": null,
+    "rowAltBg2": null,
+    "cursorRowBg": null,
+    "cursorRowText": null,
+    "cursorBg": null,
+    "cursorText": null,
+    "note": "#a8a8a8",
+    "instrument": "#a8a8a8",
+    "volume": "#a8a8a8",
+    "effect": "#a8a8a8",
+    "effectParam": "#a8a8a8",
+    "rowNumber": "#a8a8a8",
+    "rowNumberBeat": "#a8a8a8",
+    "separator": null,
+    "channelHeaderBg": "#00a8a8",
+    "channelHeaderText": "#000000"
+   },
+   "shot": "shots/real-tracker-2-pouet.png",
+   "shotSource": "https://content.pouet.net/files/screenshots/00069/00069240.png"
+  },
+  {
+   "editor": "Buzzic",
+   "platform": "Windows",
+   "formats": [
+    "Buzzic"
+   ],
+   "status": "measured",
+   "method": "sampled",
+   "source": "https://content.pouet.net/files/screenshots/00048/00048898.png",
+   "sourceImage": "https://content.pouet.net/files/screenshots/00048/00048898.png",
+   "cropBox": [
+    0,
+    0,
+    400,
+    290
+   ],
+   "confidence": "low",
+   "shared": null,
+   "notes": "Buzzic (Pouet prods 48898 and 54407), Windows classic theme: white list, black text, #d4d0c8 chrome. Every role colour is present in the shot (checked by script, tolerance 24). cropBox is the full frame.",
+   "roles": {
+    "rowBg": "#ffffff",
+    "rowAltBg": null,
+    "rowAltBg2": null,
+    "cursorRowBg": null,
+    "cursorRowText": null,
+    "cursorBg": null,
+    "cursorText": null,
+    "note": "#000000",
+    "instrument": "#000000",
+    "volume": "#000000",
+    "effect": "#000000",
+    "effectParam": "#000000",
+    "rowNumber": "#000000",
+    "rowNumberBeat": "#000000",
+    "separator": null,
+    "channelHeaderBg": "#d4d0c8",
+    "channelHeaderText": "#000000"
+   },
+   "shot": "shots/buzzic-pouet.png",
+   "shotSource": "https://content.pouet.net/files/screenshots/00048/00048898.png"
+  },
+  {
+   "editor": "BeRoTracker",
+   "platform": "Windows",
+   "formats": [
+    "BeRoTracker"
+   ],
+   "status": "measured",
+   "method": "sampled",
+   "source": "https://static.kvraudio.com/i/b/berotracker.gif",
+   "sourceImage": "https://static.kvraudio.com/i/b/berotracker.gif",
+   "cropBox": [
+    0,
+    0,
+    800,
+    576
+   ],
+   "confidence": "medium",
+   "shared": null,
+   "notes": "BeRoTracker 800x576, default skin. Every role colour is present in the shot (checked by script, tolerance 24). cropBox is the full frame.",
+   "roles": {
+    "rowBg": "#1e2c44",
+    "rowAltBg": "#476074",
+    "rowAltBg2": null,
+    "cursorRowBg": "#b9ccd7",
+    "cursorRowText": "#1e2c44",
+    "cursorBg": "#b9ccd7",
+    "cursorText": "#1e2c44",
+    "note": "#d2f3f7",
+    "instrument": "#d2f3f7",
+    "volume": "#d2f3f7",
+    "effect": "#d2f3f7",
+    "effectParam": "#d2f3f7",
+    "rowNumber": "#d2f3f7",
+    "rowNumberBeat": "#d2f3f7",
+    "separator": null,
+    "channelHeaderBg": "#1e2c44",
+    "channelHeaderText": "#d2f3f7"
+   },
+   "shot": "shots/berotracker.gif",
+   "shotSource": "https://static.kvraudio.com/i/b/berotracker.gif"
+  },
+  {
+   "editor": "Sawteeth",
+   "platform": "BeOS",
+   "formats": [
+    "Sawteeth"
+   ],
+   "status": "measured",
+   "method": "source code",
+   "source": "https://github.com/pulkomandy/Sawteeth",
+   "sourceImage": "https://content.pouet.net/files/screenshots/00055/00055595.png",
+   "cropBox": [
+    0,
+    0,
+    400,
+    300
+   ],
+   "confidence": "high",
+   "shared": null,
+   "notes": "Role colours come from the Sawteeth source (github.com/pulkomandy/Sawteeth); the Pouet screenshot of Sawteeth 1.2 (prod 55595, 400x300) confirms the #dedede / #d4d4d4 channel strips. Not present in the shot (guess or from source): cursorRowBg #323cdc, cursorBg #323cdc. cropBox is the full frame.",
+   "roles": {
+    "rowBg": "#d8d8d8",
+    "rowAltBg": "#dedede",
+    "rowAltBg2": "#d4d4d4",
+    "cursorRowBg": "#323cdc",
+    "cursorRowText": "#ffffff",
+    "cursorBg": "#323cdc",
+    "cursorText": "#ffffff",
+    "note": "#000000",
+    "instrument": "#000000",
+    "volume": "#000000",
+    "effect": "#000000",
+    "effectParam": "#000000",
+    "rowNumber": "#000000",
+    "rowNumberBeat": "#000000",
+    "separator": null,
+    "channelHeaderBg": null,
+    "channelHeaderText": null
+   },
+   "shot": "shots/sawteeth.png",
+   "shotSource": "https://content.pouet.net/files/screenshots/00055/00055595.png"
+  },
+  {
+   "editor": "Velvet Studio",
+   "platform": "DOS",
+   "formats": [
+    "AMS / Velvet Studio"
+   ],
+   "status": "measured",
+   "method": "source code",
+   "source": "https://github.com/Patosc/VelvetStudio",
+   "sourceImage": "https://content.pouet.net/files/screenshots/00064/00064890.gif",
+   "cropBox": [
+    0,
+    0,
+    400,
+    300
+   ],
+   "confidence": "high",
+   "shared": null,
+   "notes": "Role colours come from the Velvet Studio source (github.com/Patosc/VelvetStudio, Code/COLORS.ASM); the Pouet screenshot (prod 64890, 400x300, scaled) confirms black background and #596559 panels. Every role colour is present in the shot (checked by script, tolerance 24). cropBox is the full frame.",
+   "roles": {
+    "rowBg": "#000000",
+    "rowAltBg": null,
+    "rowAltBg2": null,
+    "cursorRowBg": "#a2a2a2",
+    "cursorRowText": "#000000",
+    "cursorBg": "#a2a2a2",
+    "cursorText": "#000000",
+    "note": "#e7e7e7",
+    "instrument": "#e7e7e7",
+    "volume": "#e7e7e7",
+    "effect": "#e7e7e7",
+    "effectParam": "#e7e7e7",
+    "rowNumber": "#e7e7e7",
+    "rowNumberBeat": "#e7e7e7",
+    "separator": null,
+    "channelHeaderBg": "#596559",
+    "channelHeaderText": "#eff7ef"
+   },
+   "shot": "shots/velvet-studio.png",
+   "shotSource": "https://content.pouet.net/files/screenshots/00064/00064890.gif"
+  },
+  {
+   "editor": "TFM Music Maker",
+   "platform": "Windows",
+   "formats": [
+    "TFM Music Maker"
+   ],
+   "status": "measured",
+   "method": "sampled",
+   "source": "https://content.pouet.net/files/screenshots/00053/00053467.png",
+   "sourceImage": "https://content.pouet.net/files/screenshots/00053/00053467.png",
+   "cropBox": [
+    0,
+    0,
+    300,
+    300
+   ],
+   "confidence": "low",
+   "shared": null,
+   "notes": "TFM Music Maker (Pouet prod 53467), 300x300 scaled screenshot, 255 colours, pattern list is empty in the shot, so no text colour could be measured (text roles null). White pattern list with two green-tinted row bands; green #02c202 bar above the list. Cursor not identified. Every role colour is present in the shot (checked by script, tolerance 24). cropBox is the full frame.",
+   "roles": {
+    "rowBg": "#fefefe",
+    "rowAltBg": "#e2f2e2",
+    "rowAltBg2": "#deedde",
+    "cursorRowBg": null,
+    "cursorRowText": null,
+    "cursorBg": null,
+    "cursorText": null,
+    "note": null,
+    "instrument": null,
+    "volume": null,
+    "effect": null,
+    "effectParam": null,
+    "rowNumber": null,
+    "rowNumberBeat": null,
+    "separator": null,
+    "channelHeaderBg": "#9e9e9e",
+    "channelHeaderText": null
+   },
+   "shot": "shots/tfm-music-maker.png",
+   "shotSource": "https://content.pouet.net/files/screenshots/00053/00053467.png"
+  }
+ ],
+ "platformShots": [
+  {
+   "file": "shots/platform-zx-spectrum.png",
+   "platform": "ZX Spectrum",
+   "source": "https://content.pouet.net/files/screenshots/00054/00054352.png",
+   "what it shows": "Vortex Tracker II (Windows editor for ZX Spectrum AY music), pattern view",
+   "bytes": 60741,
+   "size": [
+    399,
+    273
+   ],
+   "previous": "shots/replaced-2026-12-07/platform-zx-spectrum.png"
+  },
+  {
+   "file": "shots/platform-atari-2600.png",
+   "platform": "Atari 2600",
+   "source": "https://content.pouet.net/files/screenshots/00067/00067648.jpg",
+   "what it shows": "TIATracker (cross-platform editor for Atari 2600 TIA music), light Solarized skin",
+   "bytes": 97674,
+   "size": [
+    391,
+    300
+   ],
+   "previous": "shots/replaced-2026-12-07/platform-atari-2600.png"
+  },
+  {
+   "file": "shots/platform-vic-20.png",
+   "platform": "VIC-20",
+   "source": "https://content.pouet.net/files/screenshots/00013/00013619.png",
+   "what it shows": "VIC-TRACKER running on a VIC-20 (native tracker)",
+   "bytes": 7319,
+   "size": [
+    394,
+    296
+   ],
+   "previous": "shots/replaced-2026-12-07/platform-vic-20.png"
+  },
+  {
+   "file": "shots/platform-atari-8-bit.png",
+   "platform": "Atari 8-bit",
+   "source": "https://content.pouet.net/files/screenshots/00052/00052207.png",
+   "what it shows": "ProTracker 1.51 for Atari XL/XE (native POKEY tracker); RASTER Music Tracker shot not found",
+   "bytes": 3699,
+   "size": [
+    336,
+    240
+   ],
+   "previous": "shots/replaced-2026-12-07/platform-atari-8-bit.png"
+  },
+  {
+   "file": "shots/platform-atari-st.jpg",
+   "platform": "Atari ST",
+   "source": "https://content.pouet.net/files/screenshots/00018/00018831.gif",
+   "what it shows": "maxYMiser (native Atari ST YM2149 tracker), 320x200; replaces the GEM desktop",
+   "bytes": 21037,
+   "size": [
+    320,
+    200
+   ],
+   "previous": "shots/replaced-2026-12-07/platform-atari-st.jpg"
+  },
+  {
+   "file": "shots/platform-sega-mark-iii.png",
+   "platform": "Sega Mark III",
+   "source": "https://content.pouet.net/files/screenshots/00065/00065472.png",
+   "what it shows": "YM2413 FM Tool running on the Master System (native FM sound editor, not a pattern tracker)",
+   "bytes": 21378,
+   "size": [
+    256,
+    300
+   ],
+   "previous": "shots/replaced-2026-12-07/platform-sega-mark-iii.png"
+  },
+  {
+   "file": "shots/platform-game-boy-advance.png",
+   "platform": "Game Boy Advance",
+   "source": "https://content.pouet.net/files/screenshots/00031/00031794.jpg",
+   "what it shows": "Ditty Editor on the Game Boy Advance (native music editor); replaces the mGBA emulator shot",
+   "bytes": 11508,
+   "size": [
+    243,
+    162
+   ],
+   "previous": "shots/replaced-2026-12-07/platform-game-boy-advance.png"
+  },
+  {
+   "file": "shots/platform-commodore-64.png",
+   "platform": "Commodore 64",
+   "source": "https://a.fsdn.com/con/app/proj/sid-wizard/screenshots/SW-1.7-screenshot.png",
+   "what it shows": "SID-Wizard 1.7 on the C64 (copy of shots/sid-wizard.png); replaces the READY screen",
+   "bytes": 7105,
+   "size": [
+    384,
+    272
+   ],
+   "previous": "shots/replaced-2026-12-07/platform-commodore-64.png"
+  },
+  {
+   "file": "shots/platform-mega-drive.png",
+   "platform": "Mega Drive",
+   "source": "https://deflemask.com/img/screenshot-1.webp",
+   "what it shows": "DefleMask pattern view (copy of shots/deflemask.png, scaled down); unverified that the shot shows the Genesis system selected",
+   "bytes": 108028,
+   "size": [
+    864,
+    468
+   ],
+   "previous": "shots/replaced-2026-12-07/platform-mega-drive.png"
+  },
+  {
+   "file": "shots/platform-game-boy.jpg",
+   "platform": "Game Boy",
+   "source": "https://commons.wikimedia.org/wiki/File:Gameboytracker.JPG",
+   "what it shows": "same LSDj photo as before, scaled down from 2.1 MB to fit the 150 KB limit",
+   "bytes": 111291,
+   "size": [
+    1000,
+    667
+   ],
+   "previous": "shots/replaced-2026-12-07/platform-game-boy.jpg"
+  }
+ ],
+ "missing": [
+  {
+   "name": "Digital Symphony",
+   "tried": "Demozoo, Pouet API search and demotool lists, web search, YouTube thumbnails, Commons (earlier passes); computinghistory.org.uk entries 20626 / 72335 show box text only; riscosopen forum thread has no screenshot"
+  },
+  {
+   "name": "AXS",
+   "tried": "Demozoo, Pouet API search and demotool lists, web search, YouTube thumbnails, Commons (earlier passes); web search finds no DOS tracker named AXS at all"
+  },
+  {
+   "name": "T0AST",
+   "tried": "Demozoo, Pouet API search and demotool lists, web search, YouTube thumbnails, Commons (earlier passes); platform unknown, no hits"
+  },
+  {
+   "name": "EasyTrax",
+   "tried": "Demozoo, Pouet API search and demotool lists, web search, YouTube thumbnails, Commons (earlier passes); platform unknown, no hits; jaytrax / Shiru sites checked in earlier pass"
+  },
+  {
+   "name": "platform PC Engine, Neo Geo, X68000, PC-98, Sharp X1, Super Famicom, Lynx, WonderSwan, Virtual Boy, Pokemon Mini, PV-1000, Commodore PET",
+   "tried": "Pouet has no demotool for these platforms (or no such platform); web search for PC Engine trackers returned nothing; old files kept"
+  }
+ ]
+}

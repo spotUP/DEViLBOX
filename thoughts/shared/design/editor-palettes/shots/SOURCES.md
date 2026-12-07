@@ -80,3 +80,30 @@ Part B misses: Commons name search for 27 editors (Scream Tracker 2, SoundTracke
 - pouet-17648.gif: https://content.pouet.net/files/screenshots/00017/00017648.gif (MadTracker 2.5.0 RC6, 340x300 scaled, Pouet production 17648)
 - pouet-50034.png: https://content.pouet.net/files/screenshots/00050/00050034.png (TCB Tracker v2.0s, Atari ST, 320x200 native low resolution, Pouet production 50034)
 - pouet-95981.png: https://content.pouet.net/files/screenshots/00095/00095981.png (Graoumf Tracker 2 v0.0017, 400x300 scaled, Pouet production 95981)
+
+# Pass 4 rest (2026-12-07)
+
+Results file: ../gaps-rest-3.json (18 of 22 non-Amiga editors as full palette entries, 10 platform shots, missing list).
+Replaced platform files are kept in shots/replaced-2026-12-07/ under their old names.
+Pouet screenshot URL form: https://content.pouet.net/files/screenshots/<id/1000, 5 digits>/<id, 8 digits>.<ext>
+
+New editor shots:
+- tfm-music-maker.png | TFM Music Maker | Windows main window, 300x300 scaled, empty pattern list | https://content.pouet.net/files/screenshots/00053/00053467.png (Pouet prod 53467)
+- velvet-studio.png | Velvet Studio | DOS main screen, 400x300 scaled (converted from gif) | https://content.pouet.net/files/screenshots/00064/00064890.gif (Pouet prod 64890)
+- sawteeth.png | Sawteeth 1.2 | BeOS window, 400x300 | https://content.pouet.net/files/screenshots/00055/00055595.png (Pouet prod 55595)
+
+Platform shots replaced with music tools:
+- platform-zx-spectrum.png | Vortex Tracker II | https://content.pouet.net/files/screenshots/00054/00054352.png (Pouet prod 54352)
+- platform-atari-2600.png | TIATracker | https://content.pouet.net/files/screenshots/00067/00067648.jpg (Pouet prod 67648, converted to png)
+- platform-vic-20.png | VIC-TRACKER (native) | https://content.pouet.net/files/screenshots/00013/00013619.png (Pouet prod 13619)
+- platform-atari-8-bit.png | ProTracker 1.51 for Atari XL/XE (native) | https://content.pouet.net/files/screenshots/00052/00052207.png (Pouet prod 52207)
+- platform-atari-st.jpg | maxYMiser (native) | https://content.pouet.net/files/screenshots/00018/00018831.gif (Pouet prod 18831, converted to jpg)
+- platform-sega-mark-iii.png | YM2413 FM Tool (native FM sound editor) | https://content.pouet.net/files/screenshots/00065/00065472.png (Pouet prod 65472)
+- platform-game-boy-advance.png | Ditty Editor (native) | https://content.pouet.net/files/screenshots/00031/00031794.jpg (Pouet prod 31794, converted to png)
+- platform-commodore-64.png | SID-Wizard 1.7 | copy of sid-wizard.png (source above)
+- platform-mega-drive.png | DefleMask pattern view | copy of deflemask.png scaled to 864x468; system shown in the shot not verified as Genesis
+- platform-game-boy.jpg | same LSDj photo | scaled from 2.1 MB to 1000x667, 111 KB
+
+Kept (no music tool screen found): PC Engine, Neo Geo, X68000, PC-98, Sharp X1, Super Famicom, Lynx, WonderSwan, Virtual Boy, Pokemon Mini, PV-1000, Commodore PET. Pouet has no demotool entries for these.
+Not found again: Digital Symphony, AXS, T0AST, EasyTrax (Pouet API search empty; web search: computinghistory.org.uk 20626 / 72335 text only; no DOS tracker named AXS found).
+Unused Pouet candidates: Beep Tracker 53490, Global Tracker 2.0b 66259, Fast Tracker 1.07 (ZX) 75563, Carillon Editor 17337, Music Box 15129, P5 Gameboy Tracker 51785, VIC-Tracker 2.0 13755, maxYMiser 85078, Protracker ST 50030, Neotracker (NeoGeo Pocket) 50902, CHIPNSFX 70004, ACE Tracker 2 (Falcon) 63703.
