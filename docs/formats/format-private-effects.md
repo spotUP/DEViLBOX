@@ -298,20 +298,20 @@ Formats: suntronic.
 Formats: tonyWilliams.
 
 - effTyp 144 (0x90), grid Dxx: duration. Parameter: Sets the length of every following note and rest until the next duration command (sticky, stream bytes E0 to FF)..
-- effTyp 145 (0x91), grid Txx: tie. Parameter: Next note continues without retriggering the sample (sets the no-retrigger flag, stream byte 81)..
-- effTyp 146 (0x92), grid Vxx: volume. Parameter: Sets the voice volume (stream bytes B0 to BF)..
+- effTyp 145 (0x91), grid Txx: tie. Parameter: Next note continues without retriggering the sample (sets the no-retrigger flag, stream byte 81; byte 83 on Generation 2 players)..
+- effTyp 146 (0x92), grid Vxx: volume. Parameter: Sets the voice volume (stream bytes B0 to BF; A0 to BF on Generation 2 players)..
 - effTyp 147 (0x93), grid Exx: envelope. Parameter: Selects the volume envelope and loads its three nibble parameters (stream bytes C0 to CF, three operand bytes)..
 - effTyp 148 (0x94), grid Pxx: envelope params. Parameter: Sets the volume envelope parameters from a two byte operand (stream byte 84). The cell shows the first operand byte..
-- effTyp 149 (0x95), grid Xxx: transpose. Parameter: Adds a note offset to every following note on this voice (stream byte 87)..
-- effTyp 150 (0x96), grid Sxx: slide. Parameter: Sets the pitch slide (portamento) parameters from three operand bytes (stream byte 88). The cell shows the first operand byte..
+- effTyp 149 (0x95), grid Xxx: transpose. Parameter: Adds a note offset to every following note on this voice (stream byte 87; byte 85 on Generation 2 players; some players use another byte)..
+- effTyp 150 (0x96), grid Sxx: slide. Parameter: Sets the pitch slide (portamento) parameters from three operand bytes (stream byte 88; byte 86 on Generation 2 players). The cell shows the first operand byte..
 - effTyp 151 (0x97), grid Bxx: vibrato. Parameter: Switches vibrato on and sets its five parameter bytes (stream byte 89). The cell shows the first operand byte..
 - effTyp 152 (0x98), grid Oxx: vibrato off. Parameter: Switches vibrato off (stream byte 8A)..
-- effTyp 153 (0x99), grid Fxx: flag. Parameter: Changes a voice flag. 8B sets flag bit 1 and loads three parameters; 8C sets flag bit 5 and loads three parameters; 8D clears bit 5; 8E sets bit 4; 8F clears bit 4; 90 clears bit 0..
+- effTyp 153 (0x99), grid Fxx: flag. Parameter: Changes a voice flag. 8B sets flag bit 1 and loads three parameters; 8C sets flag bit 5 and loads three parameters; 8D clears bit 5; 8E sets bit 4; 8F clears bit 4; 90 clears bit 0. Generation 2 players: 87 legato on; 88 legato off; 89 starts a repeat and takes the repeat count; 8A ends the repeat..
 - effTyp 154 (0x9A), grid Uxx: volume step. Parameter: Changes the volume by one step, clamped to 0..15. 91 steps down, 92 steps up..
 - effTyp 155 (0x9B), grid Axx: arpeggio. Parameter: Selects an arpeggio pattern from the arpeggio table (stream bytes A0 to AF)..
-- effTyp 156 (0x9C), grid Rxx: rest. Parameter: Rests for the current duration: clears the voice volume, then reloads the counter (stream bytes 85 and 86; 86 is the variant)..
-- effTyp 157 (0x9D), grid Gxx: fade. Parameter: Starts the global fade out (sets the song fade word to 3838, stream byte 93)..
-- effTyp 158 (0x9E), grid Qxx: stop. Parameter: Ends the stream. 82 jumps to the loop point stored in the voice list; 83 ends the song; 94 stops the song and switches the DMA off..
+- effTyp 156 (0x9C), grid Rxx: rest. Parameter: Rests for the current duration: clears the voice volume, then reloads the counter (stream bytes 85 and 86, 86 is the variant; byte 87 in players where 87 rests; byte 84 on Generation 2 players; some players use another byte). The cell shows the last hex digit of the command byte..
+- effTyp 157 (0x9D), grid Gxx: fade. Parameter: Starts the global fade out (sets the song fade word to 3838, stream byte 93; sets it to 5050 with byte 8C on Generation 2 players)..
+- effTyp 158 (0x9E), grid Qxx: stop. Parameter: Ends the stream. 82 jumps to the loop point stored in the voice list; 83 ends the song; 94 stops the song and switches the DMA off. Generation 2 players: 80 moves to the next block in the voice list; 81 sets a new voice list; 82 ends the song; 8B jumps to a stream address..
 - effTyp 159 (0x9F), grid Lxx: loop. Parameter: Reserved letter for a loop command. The importer shows loop jumps as Stop (command 82), so this never appears in a grid..
 
 ## Not verified
