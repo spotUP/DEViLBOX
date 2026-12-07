@@ -108,8 +108,10 @@ export function drawSampleWaveform(
 
   // Resolve theme colors from CSS variables (canvas can't use var() directly)
   const cs = getComputedStyle(ctx.canvas);
-  const bgColor = cs.getPropertyValue('--color-bg').trim() || COLORS.bg;
-  const gridColor = cs.getPropertyValue('--color-bg-secondary').trim() || COLORS.grid;
+  // A format look whose surfaces are all one panel colour names the display backdrop itself; no quarter lines on it.
+  const lookBg = cs.getPropertyValue('--ft-waveform-bg').trim();
+  const bgColor = lookBg || cs.getPropertyValue('--color-bg').trim() || COLORS.bg;
+  const gridColor = lookBg || cs.getPropertyValue('--color-bg-secondary').trim() || COLORS.grid;
   const centerColor = cs.getPropertyValue('--color-border').trim() || COLORS.center;
   const textMuted = cs.getPropertyValue('--color-text-muted').trim() || COLORS.placeholder;
   const textSubtle = cs.getPropertyValue('--color-text-subtle').trim() || COLORS.placeholderSub;

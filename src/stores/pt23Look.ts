@@ -61,6 +61,7 @@ function build(): FormatThemeRegistry {
             ...base.layers?.cssVars,
             '--ft-value-text': roles.cursorRowText ?? 'currentColor',
             '--ft-scope-trace': SCOPE_TRACE,
+            '--ft-waveform-bg': roles.rowBg ?? '#000000', // pt2-clone draws the sample on the pattern black, not the panel
           },
         },
       },
