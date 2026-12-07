@@ -229,6 +229,7 @@
   .te.dev .bar.sub b { color:var(--ssT); }
   .te.dev .bar.sub b::before { transform:skewX(-18deg); border-radius:5px; background:linear-gradient(color-mix(in srgb, var(--ss) 85%, #fff), var(--ss)); }
   .te.dev .bar b.on::before { filter:brightness(.68); box-shadow:inset 0 2px 3px #000a; } /* pressed */
+  .te.amiga .bar.sub, .te.amiga .sc { background:var(--c); } .te.amiga .side { background:var(--side, var(--c)); } /* Amiga editors paint every button bar and panel in one chrome shade (owner 2026-12-07); a second shade only via a measured sideBg key */
   .te.strict .bar.sub, .te.strict .sc { background:var(--c); } .te.strict .bar .sep { background:var(--ct); } .te.strict .hd s { opacity:1; } /* strict key: fixed hardware palette, no color-mix or opacity shades */
   .te.pbev .side, .te.pbev .pat, .te.pbev .sc { border:2px solid; border-color:var(--pbl) var(--pbd) var(--pbd) var(--pbl); box-sizing:border-box; }
   .te.pgap .main { gap:4px; padding:4px; background:var(--pgc); } .te.pgap .sc { padding:4px; background:var(--pgc); }
