@@ -1,0 +1,472 @@
+{
+ "pass_": "Pass 4 Amiga (2026-12-07)",
+ "foundCount": 9,
+ "editors": [
+  {
+   "editor": "SoundTracker Pro II",
+   "platform": "Amiga",
+   "formats": [
+    "SoundTracker Pro II"
+   ],
+   "status": "measured",
+   "method": "sampled",
+   "source": "https://www.pouet.net/prod.php?which=34746",
+   "sourceImage": "https://content.pouet.net/files/screenshots/00034/00034746.png",
+   "cropBox": [
+    0,
+    149,
+    340,
+    271
+   ],
+   "confidence": "low",
+   "shared": "note, instrument, effect, effect parameter and row number share one tan",
+   "notes": "Pouet shot of Soundtracker Pro II v2.4, 340x272, resampled (colours are blends, rounded by 12-colour quantising). Pattern rows are the black band under the tan control panel. The green (#009900) in the lower band is taken as level meters, not a cursor row, so the cursor roles stay empty. Header text colour is an estimate.",
+   "roles": {
+    "rowBg": "#010101",
+    "rowAltBg": null,
+    "rowAltBg2": null,
+    "cursorRowBg": null,
+    "cursorRowText": null,
+    "cursorBg": null,
+    "cursorText": null,
+    "note": "#AB8877",
+    "instrument": "#AB8877",
+    "volume": null,
+    "effect": "#AB8877",
+    "effectParam": "#AB8877",
+    "rowNumber": "#AB8877",
+    "rowNumberBeat": null,
+    "separator": "#8F6E5E",
+    "channelHeaderBg": "#AB8877",
+    "channelHeaderText": "#010101"
+   },
+   "shot": "shots/soundtracker-pro-ii.png",
+   "shotSource": "https://www.pouet.net/prod.php?which=34746"
+  },
+  {
+   "editor": "IceTracker",
+   "platform": "Amiga",
+   "formats": [
+    "IceTracker"
+   ],
+   "status": "measured",
+   "method": "sampled",
+   "source": "https://www.pouet.net/prod.php?which=34748",
+   "sourceImage": "https://content.pouet.net/files/screenshots/00034/00034748.png",
+   "cropBox": [
+    0,
+    130,
+    340,
+    271
+   ],
+   "confidence": "low",
+   "shared": "note, instrument, effect, effect parameter and row number share one dark slate",
+   "notes": "Pouet shot of IceTracker v1.1, 340x272, resampled. The whole screen is one grey-blue family; the script could not separate pattern rows from panels with certainty. Row background is the dominant slate, text is the darkest frequent slate in the lower band. Cursor roles not determinable.",
+   "roles": {
+    "rowBg": "#778899",
+    "rowAltBg": null,
+    "rowAltBg2": null,
+    "cursorRowBg": null,
+    "cursorRowText": null,
+    "cursorBg": null,
+    "cursorText": null,
+    "note": "#3A4B69",
+    "instrument": "#3A4B69",
+    "volume": null,
+    "effect": "#3A4B69",
+    "effectParam": "#3A4B69",
+    "rowNumber": "#3A4B69",
+    "rowNumberBeat": null,
+    "separator": "#62738A",
+    "channelHeaderBg": "#778899",
+    "channelHeaderText": "#B3C4D4"
+   },
+   "shot": "shots/icetracker.png",
+   "shotSource": "https://www.pouet.net/prod.php?which=34748"
+  },
+  {
+   "editor": "DigiBooster",
+   "platform": "Amiga",
+   "formats": [
+    "DigiBooster",
+    "DigiBooster Pro"
+   ],
+   "status": "measured",
+   "method": "sampled",
+   "source": "https://www.pouet.net/prod.php?which=52297",
+   "sourceImage": "https://content.pouet.net/files/screenshots/00052/00052297.png",
+   "cropBox": [
+    0,
+    165,
+    324,
+    259
+   ],
+   "confidence": "medium",
+   "shared": "note, instrument, effect, effect parameter and row number share one light grey",
+   "notes": "Pouet shot of DigiBooster 1.7, 324x259, 25 unique colours (close to the original palette). Pattern rows are the black band below the grey-violet panels. The edit row sits in the gap between the two black runs (y 200-218); its colours are an estimate from the dominant colours of those rows.",
+   "roles": {
+    "rowBg": "#000000",
+    "rowAltBg": null,
+    "rowAltBg2": null,
+    "cursorRowBg": "#555566",
+    "cursorRowText": "#B1B1B1",
+    "cursorBg": null,
+    "cursorText": null,
+    "note": "#B1B1B1",
+    "instrument": "#B1B1B1",
+    "volume": null,
+    "effect": "#B1B1B1",
+    "effectParam": "#B1B1B1",
+    "rowNumber": "#B1B1B1",
+    "rowNumberBeat": null,
+    "separator": "#333344",
+    "channelHeaderBg": "#555566",
+    "channelHeaderText": "#000000"
+   },
+   "shot": "shots/digibooster.png",
+   "shotSource": "https://www.pouet.net/prod.php?which=52297"
+  },
+  {
+   "editor": "SoundMon",
+   "platform": "Amiga",
+   "formats": [
+    "SoundMon"
+   ],
+   "status": "measured",
+   "method": "sampled",
+   "source": "https://www.pouet.net/prod.php?which=34732",
+   "sourceImage": "https://content.pouet.net/files/screenshots/00034/00034732.png",
+   "cropBox": [
+    0,
+    133,
+    352,
+    286
+   ],
+   "confidence": "low",
+   "shared": "note, instrument, effect and effect parameter share one yellow",
+   "notes": "Pouet shot of Soundmon v2.2, 352x286, resampled. Lower band on dark grey holds the step and pattern data; yellow is the most frequent text colour there, grey the text in the left columns. One light row (#D0D0D0) inside the band is taken as the cursor row; estimate. palettes.json may already hold a SoundMon entry from another shot (shots/bp-soundmon.png); keep one.",
+   "roles": {
+    "rowBg": "#444444",
+    "rowAltBg": null,
+    "rowAltBg2": null,
+    "cursorRowBg": "#D0D0D0",
+    "cursorRowText": "#444444",
+    "cursorBg": null,
+    "cursorText": null,
+    "note": "#B7B70D",
+    "instrument": "#B7B70D",
+    "volume": null,
+    "effect": "#B7B70D",
+    "effectParam": "#B7B70D",
+    "rowNumber": "#A2A2A2",
+    "rowNumberBeat": null,
+    "separator": "#383838",
+    "channelHeaderBg": "#444444",
+    "channelHeaderText": "#EBEBEB"
+   },
+   "shot": "shots/soundmon.png",
+   "shotSource": "https://www.pouet.net/prod.php?which=34732"
+  },
+  {
+   "editor": "Art of Noise",
+   "platform": "Amiga",
+   "formats": [
+    "Art of Noise"
+   ],
+   "status": "measured",
+   "method": "sampled",
+   "source": "https://www.pouet.net/prod.php?which=34753",
+   "sourceImage": "https://content.pouet.net/files/screenshots/00034/00034753.png",
+   "cropBox": [
+    1,
+    28,
+    339,
+    195
+   ],
+   "confidence": "low",
+   "shared": "note, instrument, effect, effect parameter and row number share one black",
+   "notes": "Pouet shot of Art Of Noise v1.9, 340x268, resampled. Grey Workbench-2 style screen: mid grey ground, black text, light and dark bevel greys. Cursor roles not determinable by script.",
+   "roles": {
+    "rowBg": "#AEAEAE",
+    "rowAltBg": null,
+    "rowAltBg2": null,
+    "cursorRowBg": null,
+    "cursorRowText": null,
+    "cursorBg": null,
+    "cursorText": null,
+    "note": "#070707",
+    "instrument": "#070707",
+    "volume": null,
+    "effect": "#070707",
+    "effectParam": "#070707",
+    "rowNumber": "#070707",
+    "rowNumberBeat": null,
+    "separator": "#505151",
+    "channelHeaderBg": "#8E9297",
+    "channelHeaderText": "#070707"
+   },
+   "shot": "shots/art-of-noise.png",
+   "shotSource": "https://www.pouet.net/prod.php?which=34753"
+  },
+  {
+   "editor": "PreTracker",
+   "platform": "Amiga",
+   "formats": [],
+   "status": "measured",
+   "method": "sampled",
+   "source": "https://www.pouet.net/prod.php?which=80999",
+   "sourceImage": "https://content.pouet.net/files/screenshots/00080/00080999.png",
+   "cropBox": [
+    5,
+    105,
+    303,
+    291
+   ],
+   "confidence": "low",
+   "shared": "effect and effect parameter share one grey; note, instrument and row number are three steps of one red-brown",
+   "notes": "Pouet shot of Pretracker 1.00, 309x300, resampled. Black ground with red-brown text steps. Which column carries which step is an estimate: left columns are #965A59 (row number), the lightest step is given to notes. One dark red row (#543433) is taken as the cursor row. A second shot with a blue-grey theme exists for PreTracker 1.5 (Pouet prod 91409), not used.",
+   "roles": {
+    "rowBg": "#030303",
+    "rowAltBg": null,
+    "rowAltBg2": null,
+    "cursorRowBg": "#543433",
+    "cursorRowText": "#CB9C9A",
+    "cursorBg": null,
+    "cursorText": null,
+    "note": "#CB9C9A",
+    "instrument": "#A36C6A",
+    "volume": null,
+    "effect": "#A79898",
+    "effectParam": "#A79898",
+    "rowNumber": "#965A59",
+    "rowNumberBeat": null,
+    "separator": "#2F2E2E",
+    "channelHeaderBg": "#2F2E2E",
+    "channelHeaderText": "#965A59"
+   },
+   "shot": "shots/pretracker.png",
+   "shotSource": "https://www.pouet.net/prod.php?which=80999"
+  },
+  {
+   "editor": "StoneTracker",
+   "platform": "Amiga",
+   "formats": [
+    "StoneTracker"
+   ],
+   "status": "measured",
+   "method": "sampled",
+   "source": "https://www.pouet.net/prod.php?which=34733",
+   "sourceImage": "https://content.pouet.net/files/screenshots/00034/00034733.png",
+   "cropBox": [
+    3,
+    103,
+    181,
+    158
+   ],
+   "confidence": "low",
+   "shared": "note, instrument, effect and effect parameter share one light grey",
+   "notes": "Pouet shot of Stonetracker 1.26, only 200x160, resampled; text is a few pixels high, so text colours are weak. Two dark blues fill the pattern band in near equal share; the second is recorded as the alternate row colour (could also be a dither).",
+   "roles": {
+    "rowBg": "#001049",
+    "rowAltBg": "#111E5C",
+    "rowAltBg2": null,
+    "cursorRowBg": null,
+    "cursorRowText": null,
+    "cursorBg": null,
+    "cursorText": null,
+    "note": "#BBBCC8",
+    "instrument": "#BBBCC8",
+    "volume": null,
+    "effect": "#BBBCC8",
+    "effectParam": "#BBBCC8",
+    "rowNumber": "#5F5F5E",
+    "rowNumberBeat": null,
+    "separator": "#4A5CB9",
+    "channelHeaderBg": "#949486",
+    "channelHeaderText": "#5F5F5E"
+   },
+   "shot": "shots/stonetracker.png",
+   "shotSource": "https://www.pouet.net/prod.php?which=34733"
+  },
+  {
+   "editor": "Medley Sound",
+   "platform": "Amiga",
+   "formats": [
+    "Medley"
+   ],
+   "status": "measured",
+   "method": "sampled",
+   "source": "https://www.pouet.net/prod.php?which=34763",
+   "sourceImage": "https://content.pouet.net/files/screenshots/00034/00034763.png",
+   "cropBox": [
+    1,
+    13,
+    339,
+    211
+   ],
+   "confidence": "low",
+   "shared": "note, instrument, effect, effect parameter and row number share one white",
+   "notes": "Pouet shot of Medley Sound Editor v1.0, 340x212, resampled. Workbench 1.x colours: blue ground (93% of the area), white text, white title bar. No cursor row or beat highlight found by script.",
+   "roles": {
+    "rowBg": "#0054AA",
+    "rowAltBg": null,
+    "rowAltBg2": null,
+    "cursorRowBg": null,
+    "cursorRowText": null,
+    "cursorBg": null,
+    "cursorText": null,
+    "note": "#FEFEFF",
+    "instrument": "#FEFEFF",
+    "volume": null,
+    "effect": "#FEFEFF",
+    "effectParam": "#FEFEFF",
+    "rowNumber": "#FEFEFF",
+    "rowNumberBeat": null,
+    "separator": "#6195CA",
+    "channelHeaderBg": "#FEFEFF",
+    "channelHeaderText": "#0054AA"
+   },
+   "shot": "shots/medley-sound.png",
+   "shotSource": "https://www.pouet.net/prod.php?which=34763"
+  },
+  {
+   "editor": "Music Maker (Dire Cracks)",
+   "platform": "Amiga",
+   "formats": [
+    "MusicMaker V8",
+    "Music Maker 4V",
+    "Music Maker 8V"
+   ],
+   "status": "measured",
+   "method": "sampled",
+   "source": "https://ftp.fau.de/aminet/mus/edit/MMV8_V2_Anleitung.pdf",
+   "sourceImage": "https://ftp.fau.de/aminet/mus/edit/MMV8_V2_Anleitung.pdf",
+   "cropBox": [
+    5,
+    106,
+    639,
+    401
+   ],
+   "confidence": "low",
+   "shared": "note, instrument, effect, effect parameter and row number share one black",
+   "notes": "Macro editor (MacEd) figure from the MusicMaker V8 German manual PDF, page 49 (Aminet mus/edit/MMV8_Complete), embedded image scaled 50% to 643x454 and cut to 16 colours. Grey ground, black text, peach highlight bars. Black-dominant rows inside the band are taken as the cursor bar; estimate. The track editor (TrEd, manual page 21) is the screen at program start and was not used.",
+   "roles": {
+    "rowBg": "#888888",
+    "rowAltBg": null,
+    "rowAltBg2": null,
+    "cursorRowBg": "#0A0909",
+    "cursorRowText": "#888888",
+    "cursorBg": null,
+    "cursorText": null,
+    "note": "#0A0909",
+    "instrument": "#0A0909",
+    "volume": null,
+    "effect": "#0A0909",
+    "effectParam": "#0A0909",
+    "rowNumber": "#0A0909",
+    "rowNumberBeat": null,
+    "separator": "#645F5D",
+    "channelHeaderBg": "#FACCB8",
+    "channelHeaderText": "#0A0909"
+   },
+   "shot": "shots/music-maker-dire-cracks.png",
+   "shotSource": "https://ftp.fau.de/aminet/mus/edit/MMV8_V2_Anleitung.pdf"
+  }
+ ],
+ "stillMissing": [
+  {
+   "editor": "SidMon",
+   "tried": "Pouet API name search and broad-term searches (sound, music, tracker, editor, synthesizer, composer, studio, sid, creator, maker): no prod; WebSearch for screenshots and YouTube videos: no image URL; exotica.org.uk: bot check; Demozoo API: 403; Aminet: no preview image"
+  },
+  {
+   "editor": "Digital Sound Studio",
+   "tried": "Pouet API name search and broad-term searches (sound, music, tracker, editor, synthesizer, composer, studio, sid, creator, maker): no prod; WebSearch for screenshots and YouTube videos: no image URL; exotica.org.uk: bot check; Demozoo API: 403; Aminet: no preview image; gvp-m.com DSS page: no images"
+  },
+  {
+   "editor": "Game Music Creator",
+   "tried": "Pouet API name search and broad-term searches (sound, music, tracker, editor, synthesizer, composer, studio, sid, creator, maker): no prod; WebSearch for screenshots and YouTube videos: no image URL; exotica.org.uk: bot check; Demozoo API: 403; Aminet: no preview image"
+  },
+  {
+   "editor": "Face the Music",
+   "tried": "Pouet API name search and broad-term searches (sound, music, tracker, editor, synthesizer, composer, studio, sid, creator, maker): no prod; WebSearch for screenshots and YouTube videos: no image URL; exotica.org.uk: bot check; Demozoo API: 403; Aminet: no preview image"
+  },
+  {
+   "editor": "Sound Control",
+   "tried": "Pouet API name search and broad-term searches (sound, music, tracker, editor, synthesizer, composer, studio, sid, creator, maker): no prod"
+  },
+  {
+   "editor": "Actionamics Sound Tool",
+   "tried": "Pouet API name search and broad-term searches (sound, music, tracker, editor, synthesizer, composer, studio, sid, creator, maker): no prod"
+  },
+  {
+   "editor": "Sound Master",
+   "tried": "Pouet API name search and broad-term searches (sound, music, tracker, editor, synthesizer, composer, studio, sid, creator, maker): no prod"
+  },
+  {
+   "editor": "Time Tracker",
+   "tried": "Pouet API name search and broad-term searches (sound, music, tracker, editor, synthesizer, composer, studio, sid, creator, maker): no prod"
+  },
+  {
+   "editor": "Fashion Tracker",
+   "tried": "Pouet API name search and broad-term searches (sound, music, tracker, editor, synthesizer, composer, studio, sid, creator, maker): no prod"
+  },
+  {
+   "editor": "Leggless Music Editor",
+   "tried": "Pouet API name search and broad-term searches (sound, music, tracker, editor, synthesizer, composer, studio, sid, creator, maker): no prod"
+  },
+  {
+   "editor": "EMS (Editeur Musical Sequentiel)",
+   "tried": "Pouet API name search and broad-term searches (sound, music, tracker, editor, synthesizer, composer, studio, sid, creator, maker): no prod"
+  },
+  {
+   "editor": "Tronic",
+   "tried": "Pouet API name search and broad-term searches (sound, music, tracker, editor, synthesizer, composer, studio, sid, creator, maker): no prod"
+  },
+  {
+   "editor": "Synth Pack",
+   "tried": "Pouet API name search and broad-term searches (sound, music, tracker, editor, synthesizer, composer, studio, sid, creator, maker): no prod"
+  },
+  {
+   "editor": "Professional Sound Artists",
+   "tried": "Pouet API name search and broad-term searches (sound, music, tracker, editor, synthesizer, composer, studio, sid, creator, maker): no prod"
+  },
+  {
+   "editor": "SunTronic",
+   "tried": "Pouet API name search and broad-term searches (sound, music, tracker, editor, synthesizer, composer, studio, sid, creator, maker): no prod"
+  },
+  {
+   "editor": "Beathoven Synthesizer",
+   "tried": "Pouet API name search and broad-term searches (sound, music, tracker, editor, synthesizer, composer, studio, sid, creator, maker): no prod"
+  },
+  {
+   "editor": "Dynamic Synthesizer",
+   "tried": "Pouet API name search and broad-term searches (sound, music, tracker, editor, synthesizer, composer, studio, sid, creator, maker): no prod"
+  },
+  {
+   "editor": "SynthDream",
+   "tried": "Pouet API name search and broad-term searches (sound, music, tracker, editor, synthesizer, composer, studio, sid, creator, maker): no prod"
+  },
+  {
+   "editor": "GlueMon",
+   "tried": "Pouet API name search and broad-term searches (sound, music, tracker, editor, synthesizer, composer, studio, sid, creator, maker): no prod"
+  },
+  {
+   "editor": "Speedy System",
+   "tried": "Pouet API name search and broad-term searches (sound, music, tracker, editor, synthesizer, composer, studio, sid, creator, maker): no prod"
+  },
+  {
+   "editor": "Sound Player",
+   "tried": "Pouet API name search and broad-term searches (sound, music, tracker, editor, synthesizer, composer, studio, sid, creator, maker): no prod"
+  },
+  {
+   "editor": "MCMD",
+   "tried": "Pouet API name search and broad-term searches (sound, music, tracker, editor, synthesizer, composer, studio, sid, creator, maker): no prod"
+  }
+ ],
+ "untriedLeads": [
+  "widerscreen.fi trackers article",
+  "cdm.link soft synths of the Amiga",
+  "archive.org Amiga Format / Amiga Computing 1989 scans (Game Music Creator)",
+  "muzines.co.uk (Digital Sound Studio)"
+ ]
+}

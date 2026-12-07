@@ -107,3 +107,25 @@ Platform shots replaced with music tools:
 Kept (no music tool screen found): PC Engine, Neo Geo, X68000, PC-98, Sharp X1, Super Famicom, Lynx, WonderSwan, Virtual Boy, Pokemon Mini, PV-1000, Commodore PET. Pouet has no demotool entries for these.
 Not found again: Digital Symphony, AXS, T0AST, EasyTrax (Pouet API search empty; web search: computinghistory.org.uk 20626 / 72335 text only; no DOS tracker named AXS found).
 Unused Pouet candidates: Beep Tracker 53490, Global Tracker 2.0b 66259, Fast Tracker 1.07 (ZX) 75563, Carillon Editor 17337, Music Box 15129, P5 Gameboy Tracker 51785, VIC-Tracker 2.0 13755, maxYMiser 85078, Protracker ST 50030, Neotracker (NeoGeo Pocket) 50902, CHIPNSFX 70004, ACE Tracker 2 (Falcon) 63703.
+
+# Pass 4 Amiga (2026-12-07)
+
+Results in gaps-amiga-3.json (9 of 31 found). Source that worked: Pouet API (https://api.pouet.net/v1/prod/?id=N, key prod.screenshot; rate limit after about 20 quick calls) and one Aminet manual PDF.
+
+- shots/soundtracker-pro-ii.png | SoundTracker Pro II | sampled by script, confidence low | https://www.pouet.net/prod.php?which=34746 (image https://content.pouet.net/files/screenshots/00034/00034746.png)
+- shots/icetracker.png | IceTracker | sampled by script, confidence low | https://www.pouet.net/prod.php?which=34748 (image https://content.pouet.net/files/screenshots/00034/00034748.png)
+- shots/digibooster.png | DigiBooster | sampled by script, confidence medium | https://www.pouet.net/prod.php?which=52297 (image https://content.pouet.net/files/screenshots/00052/00052297.png)
+- shots/soundmon.png | SoundMon | sampled by script, confidence low | https://www.pouet.net/prod.php?which=34732 (image https://content.pouet.net/files/screenshots/00034/00034732.png)
+- shots/art-of-noise.png | Art of Noise | sampled by script, confidence low | https://www.pouet.net/prod.php?which=34753 (image https://content.pouet.net/files/screenshots/00034/00034753.png)
+- shots/pretracker.png | PreTracker | sampled by script, confidence low | https://www.pouet.net/prod.php?which=80999 (image https://content.pouet.net/files/screenshots/00080/00080999.png)
+- shots/stonetracker.png | StoneTracker | sampled by script, confidence low | https://www.pouet.net/prod.php?which=34733 (image https://content.pouet.net/files/screenshots/00034/00034733.png)
+- shots/medley-sound.png | Medley Sound | sampled by script, confidence low | https://www.pouet.net/prod.php?which=34763 (image https://content.pouet.net/files/screenshots/00034/00034763.png)
+- shots/music-maker-dire-cracks.png | Music Maker (Dire Cracks) | sampled by script, confidence low | https://ftp.fau.de/aminet/mus/edit/MMV8_V2_Anleitung.pdf (image https://ftp.fau.de/aminet/mus/edit/MMV8_V2_Anleitung.pdf)
+
+Not used: PreTracker 1.5 shot https://content.pouet.net/files/screenshots/00091/00091409.gif (Pouet prod 91409). Music Maker track editor figure, manual page 21 of the same PDF.
+
+Not found (22): SidMon, Digital Sound Studio, Game Music Creator, Face the Music, Sound Control, Actionamics Sound Tool, Sound Master, Time Tracker, Fashion Tracker, Leggless Music Editor, EMS (Editeur Musical Sequentiel), Tronic, Synth Pack, Professional Sound Artists, SunTronic, Beathoven Synthesizer, Dynamic Synthesizer, SynthDream, GlueMon, Speedy System, Sound Player, MCMD.
+Tried for all 22: Pouet API search by name and by broad terms (sound, music, tracker, editor, synthesizer, composer, studio, sid, creator, maker).
+Tried in addition for SidMon, Game Music Creator, Face the Music, Digital Sound Studio: WebSearch screenshot and YouTube queries (no image URL), Demozoo API (403), Aminet pages (no preview image), gvp-m.com DSS page (no images), discmaster.textfiles.com (text docs only).
+Dead: exotica.org.uk (browser check blocks fetches), Wayback CDX for exotica images (error page), happy-bose-fbab40.netlify.com/nostalgia (404).
+Untried leads: widerscreen.fi trackers article; cdm.link soft synths of the Amiga; archive.org Amiga Format / Amiga Computing 1989 scans (Game Music Creator); muzines.co.uk (Digital Sound Studio).
