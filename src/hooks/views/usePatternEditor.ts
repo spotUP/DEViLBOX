@@ -79,7 +79,9 @@ export function usePatternEditor() {
   })));
 
   // ── EditorStore ───────────────────────────────────────────────────────────
-  const showGhostPatterns = useSettingsStore((s) => s.showGhostPatterns);
+  // No ghost patterns under a bitmap-font look (ProTracker 2.3): same rule as TrackerGLRenderer.
+  const bitmapFontLook = useThemeStore((s) => !!s.getCurrentTheme().layers?.font);
+  const showGhostPatterns = useSettingsStore((s) => s.showGhostPatterns) && !bitmapFontLook;
   // The user's toggles minus the columns the song's format lacks (songCapabilities).
   const storedColumnVisibility = useEditorStore((s) => s.columnVisibility);
   const caps = useSongCapabilities();

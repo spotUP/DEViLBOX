@@ -548,6 +548,10 @@ export class TrackerGLRenderer {
     const minSelRow = sel ? Math.min(sel.startRow, sel.endRow) : -1;
     const maxSelRow = sel ? Math.max(sel.startRow, sel.endRow) : -1;
 
+    // A bitmap-font look (ProTracker 2.3) shows the current pattern only: its one text colour
+    // at the ghost rows' 35% alpha read as dark text (#3344FF drawn as rgb(18,24,89)).
+    const showGhost = ui.showGhostPatterns && !theme.font;
+
     // Row backgrounds
     for (let i = vStart; i < visibleEnd; i++) {
       let rowIndex: number;
@@ -555,7 +559,7 @@ export class TrackerGLRenderer {
       let ghostPattern: PatternSnapshot | null = null;
 
       if (i < 0 || i >= pattern.length) {
-        if (!ui.showGhostPatterns) continue;
+        if (!showGhost) continue;
         if (i < 0) {
           const prevIdx = isPlaying ? activePatternIdx - 1 : currentPatternIndex - 1;
           ghostPattern = prevIdx >= 0 ? patterns[prevIdx] : patterns[patterns.length - 1] ?? null;
@@ -770,7 +774,7 @@ export class TrackerGLRenderer {
       let sourcePattern = pattern;
 
       if (i < 0 || i >= pattern.length) {
-        if (!ui.showGhostPatterns) continue;
+        if (!showGhost) continue;
         if (i < 0) {
           const prevIdx = isPlaying ? activePatternIdx - 1 : currentPatternIndex - 1;
           const gp = prevIdx >= 0 ? patterns[prevIdx] : patterns[patterns.length - 1] ?? null;
