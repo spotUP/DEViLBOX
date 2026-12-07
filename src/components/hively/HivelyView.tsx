@@ -99,7 +99,7 @@ export const HivelyView: React.FC<{ width?: number; height?: number }> = () => {
         backgroundColor: 'var(--color-bg-tertiary)',
         flexShrink: 0,
       }}>
-        <span style={{ fontWeight: 'bold', color: '#fde047', fontSize: '12px' }}>{formatLabel}</span>
+        <span style={{ fontWeight: 'bold', color: 'var(--color-accent)', fontSize: '12px' }}>{formatLabel}</span>
         <span style={{ color: 'var(--color-text-muted)' }}>|</span>
         <span style={{ fontSize: '11px', color: 'var(--color-text-muted)', flex: 1 }}>{toolbarInfo}</span>
       </div>
