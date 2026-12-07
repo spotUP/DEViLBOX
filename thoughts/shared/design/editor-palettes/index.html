@@ -97,7 +97,7 @@
   .te .side .t { background:var(--head); color:var(--headT); padding:2px 6px; font-weight:600; display:flex; justify-content:space-between; }
   .te .side .l { padding:0 6px; }
   .te .side .l i { font-style:normal; color:var(--num); margin-right:8px; }
-  .te .side .l.on, .te .side .l.on i { background:var(--cur); color:var(--curT); }
+  .te .side .l.on, .te .side .l.on i, .te .side .l:hover, .te .side .l:hover i { background:var(--lsel, var(--cur)); color:var(--lselT, var(--curT)); } /* listSel / listSelText keys: selected and hovered list line, default = cursor colours */
   .te .mm { flex:0 0 10px; box-sizing:border-box; border:solid var(--bg); border-width:var(--py) var(--px); background:repeating-linear-gradient(var(--alt) 0 calc(var(--py) * 6), var(--ins) 0 calc(var(--py) * 8), var(--alt) 0 calc(var(--py) * 14), var(--fx) 0 calc(var(--py) * 15)); }
   .te .hd div { white-space:nowrap; overflow:hidden; }
   .te .hd s { text-decoration:none; font-weight:400; opacity:.75; margin-left:8px; }
@@ -191,22 +191,41 @@
   .te.btnc.bevel .bar b:not(.on) { border-color:var(--bbl) var(--bbd) var(--bbd) var(--bbl); color:var(--btnT); } /* bevel beats btnBorder when a card sets both: OctaMED raised buttons, shots/octamed */
   .te.sidet .side, .te.sidet .side .l i { color:var(--sideT); } .te.sidet .side .t { background:var(--side); color:var(--sideT); } /* sideText key: list text + title bar on the list background */
   .te.flat .bar b { border-color:transparent; }
-  /* device key ('dmg' | 'cgb'): handheld look. Case body = chrome; .main = dark lens frame around the recessed LCD glass;
-     top bars = round A/B action buttons, sub bars = slanted Start/Select rubber. Per-device colours are the vars below (hand-picked, not measured). */
-  .te.dmg { --lens:#5f6068; --lensT:#c9c9d1; --lensL:'DOT MATRIX WITH STEREO SOUND'; --l1:#8e1f58; --l2:#2b2f86; --dot:rgba(202,220,159,.22); --ab:#8e1f58; --abT:#f3dbe6; --ss:#73747c; --ssT:#f0f0ec; }
-  .te.cgb { --lens:#17171b; --lensT:transparent; --lensL:''; --l1:transparent; --l2:transparent; --dot:rgba(0,0,0,.1); --ab:#2a2a30; --abT:#e6e6ea; --ss:#3a3a42; --ssT:#e6e6ea; }
-  .te.dev { background:var(--c); }
+  /* device key: handheld look, one code path. 'dmg' | 'cgb' = portrait Game Boy; 'wsw' (WonderSwan) | 'lynx' | 'gba' | 'pkm' (Pokemon Mini) = landscape, controls beside the screen.
+     Case body = chrome; .main = lens frame around the recessed LCD glass; top bars = round A/B action buttons, sub bars = slanted Start/Select rubber.
+     Per-device vars (hand-picked, not measured): --lens* frame and label, --l1/--l2 lens stripes, --dot/--pitch/--gap pixel grid, --ab/--ss buttons, --dp direction pad,
+     --cx case width beside the lens, --lt/--lx/--lb lens bezel, --rad lens corners, --case case corners. Side controls (.dv) show on the landscape devices only. */
+  .te.dev { --pitch:2px; --gap:1px; --cx:10px; --lt:20px; --lx:26px; --lb:16px; --rad:10px 10px 36px 10px; --case:0px; --lensT:transparent; --lensL:''; --l1:transparent; --l2:transparent; --dot:rgba(255,255,255,.05); --dp:var(--ss);
+    --abG:radial-gradient(120% 90% at 30% 20%, color-mix(in srgb, var(--ab) 78%, #fff), var(--ab) 60%, color-mix(in srgb, var(--ab) 70%, #000)); }
+  .te.dmg { --lens:#5f6068; --lensT:#c9c9d1; --lensL:'DOT MATRIX WITH STEREO SOUND'; --l1:#8e1f58; --l2:#2b2f86; --dot:rgba(202,220,159,.15); --ab:#8e1f58; --abT:#f3dbe6; --ss:#73747c; --ssT:#f0f0ec; }
+  .te.cgb { --lens:#17171b; --ab:#2a2a30; --abT:#e6e6ea; --ss:#3a3a42; --ssT:#e6e6ea; }
+  /* shortcut: 1.5px pitch with a .5px gap is crisp on 2x displays only, use 2px/1px if it smears on 1x */
+  .te.wsw { --lens:#2b2d33; --ab:#aab0ba; --abT:#20242c; --ss:#b9bec6; --ssT:#20242c; --dp:#aab0ba; --cx:76px; --lt:12px; --lx:14px; --lb:12px; --rad:6px; --case:14px; --pitch:1.5px; --gap:.5px; }
+  .te.lynx { --lens:#050506; --ab:#e8601a; --abT:#ffffff; --ss:#34343a; --ssT:#f07820; --dp:#3c3c44; --cx:88px; --lt:12px; --lx:16px; --lb:12px; --rad:4px; --case:18px 18px 30px 30px; }
+  .te.gba { --lens:#111018; --ab:#b4aee6; --abT:#1c1840; --ss:#352c7c; --ssT:#e8e8f2; --dp:#b4aee6; --cx:84px; --lt:14px; --lx:18px; --lb:14px; --rad:8px; --case:44px 44px 64px 64px / 30px 30px 56px 56px; --pitch:1.5px; --gap:.5px; padding:13px 16px 8px; }
+  .te.pkm { --lens:#1b1626; --ab:#cdc2ea; --abT:#2a1c48; --ss:#4e3a78; --ssT:#e8e0f4; --dp:#cdc2ea; --cx:120px; --lt:16px; --lx:20px; --lb:16px; --rad:12px; --case:30px; }
+  .te.dev { background:var(--c); border-radius:var(--case); position:relative; }
+  .te .dv { display:none; font-style:normal; text-shadow:none; }
+  .te:is(.wsw,.lynx,.gba,.pkm) .main > .dv { display:block; position:absolute; top:50%; translate:0 -50%; width:54px; height:54px; filter:drop-shadow(0 1px 0 #0008); }
+  .te.dev .dv.pad { left:calc((var(--cx) + 54px) / -2); border-radius:3px; background:linear-gradient(var(--dp) 0 0) center/100% 34% no-repeat, linear-gradient(var(--dp) 0 0) center/34% 100% no-repeat; } /* direction pad cross */
+  .te.wsw .dv.pad { height:112px; border-radius:0; background:radial-gradient(circle at 50% 9%, var(--dp) 6px, transparent 7px), radial-gradient(circle at 15% 25%, var(--dp) 6px, transparent 7px), radial-gradient(circle at 85% 25%, var(--dp) 6px, transparent 7px), radial-gradient(circle at 50% 41%, var(--dp) 6px, transparent 7px),
+    radial-gradient(circle at 50% 59%, var(--dp) 6px, transparent 7px), radial-gradient(circle at 15% 75%, var(--dp) 6px, transparent 7px), radial-gradient(circle at 85% 75%, var(--dp) 6px, transparent 7px), radial-gradient(circle at 50% 91%, var(--dp) 6px, transparent 7px); } /* WonderSwan: two four-button diamonds (X and Y) */
+  .te.dev .dv.ab { right:calc((var(--cx) + 54px) / -2); }
+  .te.dev .dv.ab s { position:absolute; left:0; bottom:0; width:26px; height:26px; border-radius:50%; text-decoration:none; font:9px/26px system-ui,sans-serif; text-align:center; color:var(--abT); background:var(--abG); box-shadow:0 1px 0 1px #0005, inset 0 -1px 1px #0005; }
+  .te.dev .dv.ab s + s { left:auto; bottom:auto; right:0; top:0; }
+  .te.gba > .dv.sh { display:block; position:absolute; top:0; left:44px; width:96px; height:11px; border-radius:12px 12px 2px 2px; background:linear-gradient(color-mix(in srgb, var(--ss) 80%, #fff), var(--ss)); color:var(--ssT); font:8px/11px system-ui,sans-serif; text-align:center; box-shadow:inset 0 1px 0 #fff3, 0 1px 0 #0006; } /* L / R shoulder buttons */
+  .te.gba > .dv.sh.r { left:auto; right:44px; }
   .te.dev .bar, .te.dev .bar.sub, .te.dev .sc { background:transparent; }
   .te.dev .sc div { box-shadow:inset 0 1px 3px #0008; }
-  .te.dev .main { position:relative; margin:4px 10px 8px; padding:20px 26px 16px; background:var(--lens); border-radius:10px 10px 36px 10px; box-shadow:inset 0 1px 0 #fff3, inset 0 -1px 0 #0006; text-shadow:1px 1px 0 color-mix(in srgb, currentColor 28%, transparent), 0 0 1px color-mix(in srgb, currentColor 40%, transparent); /* LCD ghosting: soft copy of each lit pixel */ }
-  .te.dev .main::before { content:var(--lensL); position:absolute; top:0; left:26px; right:26px; height:20px; font:8px/20px system-ui,sans-serif; letter-spacing:1px; text-align:center; text-shadow:none; color:var(--lensT);
+  .te.dev .main { position:relative; margin:4px var(--cx) 8px; padding:var(--lt) var(--lx) var(--lb); background:var(--lens); border-radius:var(--rad); box-shadow:inset 0 1px 0 #fff3, inset 0 -1px 0 #0006; text-shadow:1px 1px 0 color-mix(in srgb, currentColor 28%, transparent), 0 0 1px color-mix(in srgb, currentColor 40%, transparent); /* LCD ghosting: soft copy of each lit pixel */ }
+  .te.dev .main::before { content:var(--lensL); position:absolute; top:0; left:var(--lx); right:var(--lx); height:var(--lt); font:8px/var(--lt) system-ui,sans-serif; letter-spacing:1px; text-align:center; text-shadow:none; color:var(--lensT);
     background:linear-gradient(var(--l1) 0 0) 0 8px/38% 1px no-repeat, linear-gradient(var(--l2) 0 0) 0 11px/38% 1px no-repeat, linear-gradient(var(--l1) 0 0) 100% 8px/38% 1px no-repeat, linear-gradient(var(--l2) 0 0) 100% 11px/38% 1px no-repeat; }
-  /* glass overlay: dot-matrix pixel gaps (3px pitch) + recess shadow */
-  .te.dev .main::after { content:''; position:absolute; inset:20px 26px 16px; pointer-events:none; background:repeating-linear-gradient(0deg, var(--dot) 0 1px, transparent 0 3px), repeating-linear-gradient(90deg, var(--dot) 0 1px, transparent 0 3px); box-shadow:inset 0 0 0 1px #0007, inset 0 3px 8px #0008, inset 0 0 18px #0003; }
+  /* glass overlay: dot-matrix pixel gaps (--pitch, --gap) + recess shadow */
+  .te.dev .main::after { content:''; position:absolute; inset:var(--lt) var(--lx) var(--lb); pointer-events:none; background:repeating-linear-gradient(0deg, var(--dot) 0 var(--gap), transparent 0 var(--pitch)), repeating-linear-gradient(90deg, var(--dot) 0 var(--gap), transparent 0 var(--pitch)); box-shadow:inset 0 0 0 1px #0007, inset 0 3px 8px #0008, inset 0 0 18px #0003; }
   .te.dev .pat { background:var(--bg); }
   /* button shape sits in ::before so the label stays unskewed and crisp */
   .te.dev .bar b, .te.dev .bar b.on { position:relative; z-index:0; background:none; border-color:transparent; color:var(--abT); padding:var(--py) calc(var(--px) * 9); text-shadow:none; }
-  .te.dev .bar b::before { content:''; position:absolute; inset:0; z-index:-1; border-radius:999px; background:radial-gradient(120% 90% at 30% 20%, color-mix(in srgb, var(--ab) 78%, #fff), var(--ab) 60%, color-mix(in srgb, var(--ab) 70%, #000)); box-shadow:0 1px 0 1px #0005, inset 0 -1px 1px #0005; }
+  .te.dev .bar b::before { content:''; position:absolute; inset:0; z-index:-1; border-radius:999px; background:var(--abG); box-shadow:0 1px 0 1px #0005, inset 0 -1px 1px #0005; }
   .te.dev .bar.sub b { color:var(--ssT); }
   .te.dev .bar.sub b::before { transform:skewX(-18deg); border-radius:5px; background:linear-gradient(color-mix(in srgb, var(--ss) 85%, #fff), var(--ss)); }
   .te.dev .bar b.on::before { filter:brightness(.68); box-shadow:inset 0 2px 3px #000a; } /* pressed */
@@ -250,9 +269,9 @@ var FAILED_NOTE = ' - failed capture: instrument editor only, not a colour refer
     { name:'Game Boy', font:'unscii', noshot:'owner: good as is, screenshot ignored', logo:'logos/game-boy.svg', device:'dmg', plat:'Nintendo, 1989 (DMG)', why:'DMG-01: grey case, dark lens around a recessed dot-matrix LCD, maroon A/B buttons, grey Start/Select rubber. Screen uses only the widely quoted four-shade DMG set #9bbc0f / #8bac0f / #306230 / #0f380f (en.wikipedia.org/wiki/List_of_video_game_console_palettes; link not re-read 2026-12-07), dark pixels on the light panel as on the real LCD. Case, lens and button colours are hand-picked.',
       chrome:'#c4c4bc', chromeText:'#8b1d5a', bg:'#9bbc0f', alt:'#9bbc0f', beat:'#8bac0f', cur:'#0f380f', curText:'#9bbc0f', sideBg:'#8bac0f',
       note:'#0f380f', ins:'#306230', vol:'#306230', fx:'#0f380f', num:'#306230', numBeat:'#0f380f', head:'#306230', headText:'#9bbc0f' },
-    { name:'Game Boy Color', font:'unscii', device:'cgb', draft:true, noshot:'no reference screenshot collected', plat:'Nintendo, 1998 (CGB)', why:'Hand-picked guess at an LSDj-style tracker on the CGB reflective colour TFT: light panel, muted inks. The CGB screen shows raw RGB darker and less saturated than a modern display, so the colours here are pre-washed (colour-correction background: gbdev.io/pandocs/Palettes.html; link not re-read 2026-12-07). Case is an estimate of the Atomic Purple shell with the black lens; A/B and Start/Select are dark grey as on that unit. No Game Boy Color logo in the logo set.',
-      chrome:'#6e5aa6', chromeText:'#f2eefc', bg:'#dfe3d2', alt:'#dfe3d2', beat:'#c9cfbd', cur:'#3c4a86', curText:'#eef0e2', sideBg:'#d0d6c3',
-      note:'#232a3e', ins:'#2f6c96', vol:'#3d8560', fx:'#a04a40', num:'#7d8377', numBeat:'#232a3e', head:'#3c4a86', headText:'#eef0e2' },
+    { name:'Game Boy Color', font:'unscii', device:'cgb', draft:true, noshot:'no reference screenshot collected', plat:'Nintendo, 1998 (CGB)', why:'Hand-picked guess at an LSDj-style tracker on the CGB colour TFT, dark screen with light inks (owner 2026-12-07: dark pattern background). The CGB screen shows raw RGB darker and less saturated than a modern display, so the colours here are pre-washed (colour-correction background: gbdev.io/pandocs/Palettes.html; link not re-read 2026-12-07). Case is an estimate of the Atomic Purple shell with the black lens; A/B and Start/Select are dark grey as on that unit. No Game Boy Color logo in the logo set.',
+      chrome:'#6e5aa6', chromeText:'#f2eefc', bg:'#1a1c22', alt:'#1a1c22', beat:'#272b35', cur:'#5a6cc0', curText:'#f4f6ea', sideBg:'#22252d',
+      note:'#e2e6d4', ins:'#7fb8e0', vol:'#84c8a0', fx:'#e09080', num:'#737a86', numBeat:'#e2e6d4', head:'#3c4a86', headText:'#eef0e2' },
     { name:'Sega Mark III', font:'ps2p', noshot:'owner: good as is, screenshot ignored', logo:'logos/sega-mark-iii.svg', plat:'Sega, 1985', why:'White body, red controller buttons, blue Sega logo.',
       chrome:'#ecebe6', chromeText:'#0b4fa8', bg:'#12161c', alt:'#171c24', beat:'#1f2630', cur:'#d1202f', curText:'#ffffff',
       note:'#eceae4', ins:'#4a8fe0', vol:'#8e9aa8', fx:'#e8505c', num:'#5c6674', numBeat:'#4a8fe0', head:'#0b4fa8', headText:'#ffffff' },
@@ -326,13 +345,13 @@ var FAILED_NOTE = ' - failed capture: instrument editor only, not a colour refer
     { name:'Virtual Boy', font:'unscii', logo:'logos/virtual-boy.svg', plat:'Nintendo, 1995', why:'Red-on-black LED display, black visor.',
       chrome:'#1a0a0a', chromeText:'#ff2a2a', bg:'#0a0000', alt:'#120202', beat:'#1c0404', cur:'#e01010', curText:'#000000',
       note:'#ff3a3a', ins:'#ff6a6a', vol:'#b02020', fx:'#ff8a8a', num:'#6a1a1a', numBeat:'#ff3a3a', head:'#2a0606', headText:'#ff4a4a' },
-    { name:'WonderSwan', font:'unscii', logo:'logos/wonderswan.svg', plat:'Bandai, 1999', why:'Pearl white body, pale grey-green LCD, blue shell variant.',
+    { name:'WonderSwan', font:'unscii', logo:'logos/wonderswan.svg', device:'wsw', plat:'Bandai, 1999', why:'Pearl white body, pale grey-green LCD, blue shell variant. Landscape: two four-button diamonds left of the screen, A and B right. Device look (case, lens, direction pad, buttons, pixel grid) is hand-picked, not measured.',
       chrome:'#e6e8ea', chromeText:'#2a4f9c', bg:'#171c1a', alt:'#1d2321', beat:'#272f2c', cur:'#2a4f9c', curText:'#ffffff',
       note:'#d6dccf', ins:'#8cb0e8', vol:'#9aa89e', fx:'#b8c8a0', num:'#5c6a62', numBeat:'#8cb0e8', head:'#2a4f9c', headText:'#ffffff' },
-    { name:'Lynx', font:'unscii', logo:'logos/lynx.svg', plat:'Atari / Epyx, 1989', why:'Black body, orange-red buttons, bright backlit colour LCD.',
+    { name:'Lynx', font:'unscii', logo:'logos/lynx.svg', device:'lynx', plat:'Atari / Epyx, 1989', why:'Black body, orange-red buttons, bright backlit colour LCD. Landscape: direction pad left of the screen, A and B right (the second A/B pair of the real unit is not drawn). Device look (case, lens, direction pad, buttons, pixel grid) is hand-picked, not measured.',
       chrome:'#1a1a1a', chromeText:'#f07820', bg:'#0e0e10', alt:'#141416', beat:'#1d1d21', cur:'#e8601a', curText:'#ffffff',
       note:'#eeeeee', ins:'#f0a030', vol:'#6a9ad0', fx:'#e8601a', num:'#5a5a60', numBeat:'#f0a030', head:'#2a2a2e', headText:'#f07820' },
-    { name:'Game Boy Advance', font:'unscii', logo:'logos/game-boy-advance.svg', plat:'Nintendo, 2001', why:'Indigo shell, silver lettering, purple and magenta buttons.',
+    { name:'Game Boy Advance', font:'unscii', logo:'logos/game-boy-advance.svg', device:'gba', plat:'Nintendo, 2001', why:'Indigo shell, silver lettering, lilac buttons. Landscape: direction pad left, A and B right, L and R shoulder buttons on top. Device look (case, lens, direction pad, buttons, pixel grid) is hand-picked, not measured.',
       chrome:'#4b3f9e', chromeText:'#e8e8f2', bg:'#14122a', alt:'#1a1836', beat:'#242046', cur:'#6a5ad0', curText:'#ffffff',
       note:'#e4e2f6', ins:'#b0a4f0', vol:'#8090c8', fx:'#d070b8', num:'#5e5a90', numBeat:'#b0a4f0', head:'#4b3f9e', headText:'#ffffff' },
     { name:'X68000', rawBlack:true, shot:'shots/platform-x68000-owner.png', refs:[["MMDSP: correct look and fonts", "https://github.com/gaolay/MMDSP"]], font:'x68k', logo:'logos/x68000.svg', plat:'Sharp, 1987', why:'MMDSP display, measured from shots/platform-x68000-owner.png: lavender text with a half-bright echo on black, navy #18183b bars with raised buttons, grey-white track data. Green #00f900 marks only the active piano key, which this card has no slot for.',
@@ -360,7 +379,7 @@ var FAILED_NOTE = ' - failed capture: instrument editor only, not a colour refer
     { name:'Commodore PET', refs:[["Hardcore UI reference", "https://habrastorage.org/r/w1560/getpro/habr/upload_files/5ce/f97/91a/5cef9791aa879f8b48044c829cd09517.jpeg"]], rawBlack:true, font:'pet', logo:'logos/commodore-pet.svg', plat:'Commodore, 1977', why:'Green phosphor monitor in an off-white steel case.',
       chrome:'#d6d2c4', chromeText:'#1a3a1a', sideBg:'#000000', bg:'#000000', alt:'#000000', beat:'#041204', cur:'#9ec898', curText:'#000000',
       note:'#63925f', ins:'#63925f', vol:'#5a8f56', fx:'#9ec898', num:'#5a8f56', numBeat:'#9ec898', head:'#000000', headText:'#63925f' },
-    { name:'Pokemon Mini', font:'unscii', logo:'logos/pokemon-mini.svg', plat:'Nintendo, 2001', why:'Grey-green LCD in a purple or blue shell.',
+    { name:'Pokemon Mini', font:'unscii', logo:'logos/pokemon-mini.svg', device:'pkm', plat:'Nintendo, 2001', why:'Grey-green LCD in a purple or blue shell. Small screen in a wide case: direction pad left, A and B right (C button not drawn). Device look (case, lens, direction pad, buttons, pixel grid) is hand-picked, not measured.',
       chrome:'#6a4c9c', chromeText:'#e8e0f4', bg:'#161420', alt:'#1c1a28', beat:'#262334', cur:'#a8b890', curText:'#161420',
       note:'#c8d4b4', ins:'#b49ce0', vol:'#8c9c7c', fx:'#d4c8ec', num:'#5c5674', numBeat:'#b49ce0', head:'#3a2c58', headText:'#e8e0f4' },
     {name:'FastTracker 2',plat:'DOS',font:'vga',why:'Palette from ft2-clone (source code, confidence high). Source: third-party/fast tracker 2/src/ft2_tables.c palTable preset 8 \'Dark Mode\' (ft2-clone default, ft2_config.h) + ft2_pattern_draw.c: pattern text PAL_PATTEXT on PAL_BCKGRND, current row bar PAL_DESKTOP with PAL_FORGRND text, every 4th row number PAL_BLCKTXT, channel numbers PAL_MOUSEPT, panels PAL_DESKTOP with PAL_DSKTOP1/PAL_DSKTOP2 bevels (ft2_gui.c drawFramework), buttons PAL_BUTTONS. FT2 has no row tint, so alt and beat stay black.',
@@ -550,12 +569,12 @@ var FAILED_NOTE = ' - failed capture: instrument editor only, not a colour refer
       cur:'#282828',curText:'#ffffff',
       note:'#949494',ins:'#949494',vol:'#d4ce2a',fx:'#fd9715',num:'#949494',numBeat:'#ffffff',
       head:'#3d3d3d',headText:'#d7d7d7',labelText:'#999999',bevel:['#494949','#2c2c2c'],btnBg:'#5b5b5b',btnBorder:'#1a1a1a',sideBg:'#464646',sideText:'#ffffff',rawBlack:false},
-    {name:'DefleMask',font:'vga',plat:'cross-platform',why:'Measured from the official DefleMask screenshot shots/deflemask.png (https://deflemask.com/img/screenshot-1.webp); only background, highlight band and grey text could be identified, the other roles are not measured.',
-      chrome:'#090909',chromeText:'#727272',
-      bg:'#242426',alt:'#37393b',beat:'#393939',
+    {name:'DefleMask',font:'vga',plat:'cross-platform',why:'Measured from the official DefleMask screenshot shots/deflemask.png (https://deflemask.com/img/screenshot-1.webp); a PNG made from a lossy WebP, so every value is +-4 per channel. Measured 2026-12-07: pattern background, Highlight A band (beat; the red Highlight B band #482526 has no key), note, instrument (blue), volume (green), effect code (red), row numbers, channel header strip and its green channel buttons (headText), window chrome and label text, grey step buttons (btnBg, btnText), list background and text, scope trace. Guesses: alt (no alternating rows visible, set to bg), btnBorder, and cur / curText: the real cursor is a #00c41d outline row with a #00a91e row-number cell and a #4f4f4f edit cell (cursor-proof-2.md), drawn here as a solid #4f4f4f row.',
+      chrome:'#090909',chromeText:'#e0e0e0',labelText:'#e0e0e0',
+      bg:'#242426',alt:'#242426',beat:'#39393b',
       cur:'#4f4f4f',curText:'#efefef',
-      note:'#c2c2c4',ins:'#3c6484',vol:'#325b84',fx:'#325b84',num:'#727272',numBeat:'#727272',
-      head:'#393739',headText:'#727272',btnBg:'#393939',sideBg:'#181818',sideText:'#b7b7b7',rawBlack:false},
+      note:'#e1e0e3',ins:'#4e93d3',vol:'#35a04c',fx:'#dc7067',num:'#787878',numBeat:'#7b7b7b',
+      head:'#181818',headText:'#01c322',btnBg:'#393939',btnBorder:'#181818',btnText:'#e0e0e0',scope:'#708882',sideBg:'#090909',sideText:'#e1e1e1',rawBlack:false},
     {name:'SunVox',font:'vga',plat:'cross-platform',why:'Measured from the SunVox v1.9b default-theme screenshot shots/sunvox-v19b.png (https://upload.wikimedia.org/wikipedia/commons/1/1d/SunVox_v19b.png); note colours follow the module colour in SunVox, so note is the colour of the first track only.',
       chrome:'#151532',chromeText:'#ffffff',
       bg:'#0a0a28',alt:'#191935',beat:'#191935',
@@ -574,12 +593,12 @@ var FAILED_NOTE = ' - failed capture: instrument editor only, not a colour refer
       cur:'#007b9f',curText:'#ffffff',
       note:'#cacaca',ins:'#cacaca',vol:'#cacaca',fx:'#cacaca',num:'#cacaca',numBeat:'#cacaca',
       head:'#292929',headText:'#CACACA',labelText:'#cdcdcd',bevel:['#555555','#292929'],btnBg:'#555555',btnBorder:'#292929',sideBg:'#444444',sideText:'#18bde7',rawBlack:false},
-    {name:'MadTracker 2',font:'vga',plat:'Windows',why:'Measured from the MadTracker 2 screenshot shots/madtracker-2.jpg (JPEG, +-4 per channel); current-row bar, its text and the row-number colour come from the earlier video-frame sample in palettes.json. Second source: the lossless vendor-site shot shots/madtracker-2-site-pattern.gif plus shots/pouet-17648.gif, which agree; confidence medium (cursor row not located, unchanged).',
+    {name:'MadTracker 2',font:'vga',plat:'Windows',why:'Measured from the MadTracker 2 screenshot shots/madtracker-2.jpg (JPEG, +-4 per channel); current-row bar, its text and the row-number colour come from the earlier video-frame sample in palettes.json. Second source: the lossless vendor-site shot shots/madtracker-2-site-pattern.gif plus shots/pouet-17648.gif, which agree; confidence medium (cursor row not located, unchanged). List selection and hover line #316ac5 is the Windows XP selection blue, chosen by rule (owner 2026-12-07), not measured.',
       chrome:'#eeeeec',chromeText:'#0f0f0f',
       bg:'#36362f',alt:'#36362f',beat:'#36362f',
       cur:'#ece9d8',curText:'#000000',
       note:'#aca899',ins:'#aca899',vol:'#aca899',fx:'#aca899',num:'#909094',numBeat:'#909094',
-      head:'#343434',headText:'#909094',rawBlack:false},
+      head:'#343434',headText:'#909094',listSel:'#316ac5',listSelText:'#ffffff',rawBlack:false},
     {name:'CheeseCutter',plat:'cross-platform',why:'Palette and text roles from CheeseCutter source (https://github.com/theyamo/CheeseCutter src/com/fb.d PALETTE, src/ct/base.d, src/seq/seqtable.d, src/ui/ui.d); the bar colour #342878 is palette entry 6 confirmed in shots/cheesecutter.jpg. Locked to the Pepto palette (owner 2026-12-07): the fb.d palette entries were mapped by index to Pepto (white, blue, light grey, green, light green) and the non-palette row tints became black.',font:'pet',
       chrome:'#000000',chromeText:'#ffffff',
       bg:'#000000',alt:'#000000',beat:'#000000',
@@ -826,12 +845,12 @@ var FAILED_NOTE = ' - failed capture: instrument editor only, not a colour refer
       cur:'#003d7d',curText:'#ffffff',
       note:'#7d7d7d',ins:'#7d7d7d',vol:'#7d7d7d',fx:'#7d7d7d',num:'#7d7d7d',numBeat:'#7d7d7d',numBg:'#000000',
       head:'#003d7d',headText:'#ffffff', sideBg:'#000000', sideText:'#7d7d7d'},
-    {name:'Amiga: Sound Factory',plat:'Amiga',why:'Sampled from the Sound Factory screenshot: Synth/instrument editor in flat blue with orange outlines around every control and an orange title bar; white waveform display; no pattern.',shot:'shots/sound-factory.png',logo:'logos/commodore-amiga.svg',hud:'amiga',font:'topaz',
-      chrome:'#0055aa',chromeText:'#ffffff',flat:true,
-      bg:'#0055aa',alt:'#0055aa',beat:'#0055aa',
-      cur:'#888888',curText:'#000000',
-      note:'#3344ff',ins:'#3344ff',vol:'#3344ff',fx:'#3344ff',num:'#3344ff',numBeat:'#3344ff',
-      head:'#ff8800',headText:'#ffffff'},
+    {name:'Amiga: Sound Factory',plat:'Amiga',why:'Falls back to the DEViLBOX Modern theme, src/stores/useThemeStore.ts modernTheme (owner 2026-12-07: the sampled flat blue and orange look was poor). Earlier sample: shots/sound-factory.png.',logo:'logos/commodore-amiga.svg',
+      chrome:'#2c2c2c',chromeText:'#f0f0f0',labelText:'#a0a0a0',sideBg:'#222222',sideText:'#a0a0a0',btnBg:'#2c2c2c',btnBorder:'#383838',scope:'#f59e0b',flat:true,
+      bg:'#1e1e1e',alt:'#222222',beat:'#282828',
+      cur:'#2e2e2e',curText:'#ffffff',
+      note:'#f0f0f0',ins:'#fbbf24',vol:'#22c55e',fx:'#f59e0b',num:'#a0a0a0',numBeat:'#f0f0f0',numBg:'#1a1a1a',
+      head:'#222222',headText:'#f0f0f0'},
     {name:'Amiga: Sound Control',plat:'Amiga',draft:true,why:'Estimate taken from the Amiga: ProTracker 2.3 palette for the Amiga platform; this editor was not measured.',logo:'logos/commodore-amiga.svg',hud:'amiga',font:'topaz',
       chrome:'#888888',chromeText:'#000000',
       bg:'#000000',alt:'#0a0a0a',beat:'#171717',
@@ -1113,12 +1132,12 @@ var FAILED_NOTE = ' - failed capture: instrument editor only, not a colour refer
     }
     const sw = ['chrome','bg','cur','note','ins','vol','fx','numBeat'].map(k => `<i title="${k} ${t[k]}" style="background:${t[k]}"></i>`).join('');
     card.innerHTML = `<h3>${t.name}<span>${t.plat}</span></h3><div class="why">${t.draft ? '<b>Draft palette: not measured.</b> ' : ''}${t.why}</div>
-      <div class="te${am ? ' amiga' : ''}${t.dkin ? ' dkin' : ''}${t.font ? ' ' + t.font : ''}${t.screen === 'vector' ? ' vec' : ''}${t.bevel ? ' bevel' : ''}${t.flat ? ' flat' : ''}${t.device ? ' dev ' + t.device : ''}${t.strict ? ' strict' : ''}${t.inBevel ? ' bevin' : ''}${t.panelBevel ? ' pbev' : ''}${t.panelGap ? ' pgap' : ''}${t.labelText ? ' lblc' : ''}${t.echo ? ' echo' : ''}${t.textShadow ? ' tsh' : ''}${t.btnBg ? ' btnc' : ''}${t.sideText ? ' sidet' : ''}" style="${t.btnBg ? `--btn:${t.btnBg};--btnB:${t.btnBorder};--btnT:${t.btnText||'inherit'};--bbl:${(t.btnBevel||t.bevel||[])[0]};--bbd:${(t.btnBevel||t.bevel||[])[1]};` : ''}${t.sideText ? `--sideT:${t.sideText};` : ''}${t.scope ? `--scope:${t.scope};` : ''}${t.sideBg ? `--side:${t.sideBg};` : ''}${t.shadow ? `--sh:${t.shadow};` : ''}${t.bevel ? `--bvl:${t.bevel[0]};--bvd:${t.bevel[1]};` : ''}${t.panelBevel ? `--pbl:${t.panelBevel[0]};--pbd:${t.panelBevel[1]};` : ''}${t.panelGap ? `--pgc:${t.panelGap};` : ''}${t.labelText ? `--lbl:${t.labelText};` : ''}--c:${t.chrome};--ct:${t.chromeText};--bg:${t.bg};--alt:${t.alt};--cur:${t.cur};--curT:${t.curText};--num:${t.num};--hi:${t.numBeat};--note:${t.note};--ins:${t.ins};--fx:${t.fx};--head:${t.head};--headT:${t.headText}">
-      <div class="bar">${B('DEViLBOX', 1)}${B('Tracker')}${SEP}${B('Load')}${B('Save')}${B('Undo')}${B('Redo')}${B('Settings')}${t.logo ? `<img class="plat" src="${LOGOS[t.logo] || t.logo}" alt="${t.plat.split(',')[0]} logo">` : ''}${am ? `<img class="check" src="${LOGOS['logos/amiga-checkmark.svg']}" alt="">` : ''}</div>
+      <div class="te${am ? ' amiga' : ''}${t.dkin ? ' dkin' : ''}${t.font ? ' ' + t.font : ''}${t.screen === 'vector' ? ' vec' : ''}${t.bevel ? ' bevel' : ''}${t.flat ? ' flat' : ''}${t.device ? ' dev ' + t.device : ''}${t.strict ? ' strict' : ''}${t.inBevel ? ' bevin' : ''}${t.panelBevel ? ' pbev' : ''}${t.panelGap ? ' pgap' : ''}${t.labelText ? ' lblc' : ''}${t.echo ? ' echo' : ''}${t.textShadow ? ' tsh' : ''}${t.btnBg ? ' btnc' : ''}${t.sideText ? ' sidet' : ''}" style="${t.btnBg ? `--btn:${t.btnBg};--btnB:${t.btnBorder};--btnT:${t.btnText||'inherit'};--bbl:${(t.btnBevel||t.bevel||[])[0]};--bbd:${(t.btnBevel||t.bevel||[])[1]};` : ''}${t.sideText ? `--sideT:${t.sideText};` : ''}${t.scope ? `--scope:${t.scope};` : ''}${t.sideBg ? `--side:${t.sideBg};` : ''}${t.shadow ? `--sh:${t.shadow};` : ''}${t.bevel ? `--bvl:${t.bevel[0]};--bvd:${t.bevel[1]};` : ''}${t.panelBevel ? `--pbl:${t.panelBevel[0]};--pbd:${t.panelBevel[1]};` : ''}${t.panelGap ? `--pgc:${t.panelGap};` : ''}${t.labelText ? `--lbl:${t.labelText};` : ''}${t.listSel ? `--lsel:${t.listSel};--lselT:${t.listSelText || '#ffffff'};` : ''}--c:${t.chrome};--ct:${t.chromeText};--bg:${t.bg};--alt:${t.alt};--cur:${t.cur};--curT:${t.curText};--num:${t.num};--hi:${t.numBeat};--note:${t.note};--ins:${t.ins};--fx:${t.fx};--head:${t.head};--headT:${t.headText}">
+      ${t.device ? '<i class="dv sh">L</i><i class="dv sh r">R</i>' : ''}<div class="bar">${B('DEViLBOX', 1)}${B('Tracker')}${SEP}${B('Load')}${B('Save')}${B('Undo')}${B('Redo')}${B('Settings')}${t.logo ? `<img class="plat" src="${LOGOS[t.logo] || t.logo}" alt="${t.plat.split(',')[0]} logo">` : ''}${am ? `<img class="check" src="${LOGOS['logos/amiga-checkmark.svg']}" alt="">` : ''}</div>
       <div class="bar sub">${B('Play Song')}${B('Play Pattern')}${SEP}${Fd('Position', '03')}${Fd('Pattern', '03')}${Fd('Length', '64')}${Fd('Song Length', '12')}${SEP}${Fd('Edit Step', '1')}${Fd('Speed', '06')}${Fd('BPM', '125')}${SEP}${Fd('Instrument', '01')}</div>
       <div class="sc">${scopes}</div>
       <div class="bar sub">${B('Tracker', 1)}${B('Grid')}${B('Piano Roll')}${B('Matrix')}${SEP}${Fd('Channels', '4')}${SEP}${B('Edit')}${B('Record')}${B('Automation')}${B('Cleanup')}</div>
-      <div class="main"><div class="side"><div class="t">Pattern Order</div>${order}</div>
+      <div class="main">${t.device ? '<i class="dv pad"></i><i class="dv ab"><s>B</s><s>A</s></i>' : ''}<div class="side"><div class="t">Pattern Order</div>${order}</div>
       <div class="pat">${lay ? lay[0](t) : `<div class="hd" style="background:${t.head};color:${t.headText}"><div></div>${[1, 2, 3, 4].map(c => `<div>Channel ${c}<s>Mute</s><s>Solo</s></div>`).join('')}</div>${t.font === 'pet' ? `<div class="r" style="background:${t.bg};color:${t.num};overflow:hidden;white-space:nowrap">${'\u2500'.repeat(160)}</div>` : ''}${rows}`}</div>
       <div class="mm"></div><div class="side ins"><div class="t">Instruments<span>Add Edit</span></div>${insts}</div></div>
       <div class="bar sub">${Fd('Octave', '4')}${Fd('Step', '1')}${SEP}<span class="f">Columns</span>${lay ? lay[1].map(c => B(c, 1)).join('') : `${B('Note', 1)}${B('Instrument', 1)}${B('Volume', 1)}${B('Effect 1', 1)}${B('Effect 2')}`}${SEP}${B('Overwrite')}</div>
