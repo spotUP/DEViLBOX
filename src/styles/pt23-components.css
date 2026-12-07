@@ -288,6 +288,9 @@
 [data-format-treatments~="panelBevel"] ::-webkit-scrollbar-thumb,
 [data-format-treatments~="panelBevel"] ::-webkit-scrollbar-thumb:hover {
   background: var(--ft-raised);
+  /* 1px clear edge: the thumb sits inside the groove's sunken frame instead of over it */
+  border: 1px solid transparent;
+  background-clip: padding-box;
 }
 
 [data-format-treatments~="panelBevel"] ::-webkit-scrollbar-corner {
