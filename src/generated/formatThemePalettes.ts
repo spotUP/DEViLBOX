@@ -2202,7 +2202,9 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
       "font": "ps2p",
       "vector": true
     },
-    "formats": []
+    "formats": [
+      "fur.chip17.vectrex"
+    ]
   },
   "virtual-boy": {
     "card": {

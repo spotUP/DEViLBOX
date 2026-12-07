@@ -362,10 +362,10 @@ export function gridRowUnits(font: GridFont | undefined): number | undefined {
   return font?.rowPx === undefined ? undefined : font.rowPx / gridCellStep(font);
 }
 
-/** Theme keys of a Furnace song's first chip. A Game Boy chip flagged CGB (`chipType` 1 or 2) gets `.cgb` first. */
+/** Theme keys of a Furnace song's first chip. A Game Boy chip flagged CGB (`chipType` 1 or 2) gets `.cgb` first; an AY-3-8910 on the Vectrex clock (`clockSel=4`, 1.5 MHz) gets `.vectrex` first. */
 export function furChipThemeKeys(chip: number | undefined, flags?: string): string[] {
   if (chip === undefined) return [];
-  return [...(chip === 6 /* FurnaceDispatchPlatform.GB */ && /chipType=[12](\D|$)/.test(flags ?? '') ? ['fur.chip6.cgb'] : []), `fur.chip${chip}`];
+  return [...(chip === 6 /* FurnaceDispatchPlatform.GB */ && /chipType=[12](\D|$)/.test(flags ?? '') ? ['fur.chip6.cgb'] : []), ...(chip === 17 /* FurnaceDispatchPlatform.AY */ && /clockSel=4(\D|$)/.test(flags ?? '') ? ['fur.chip17.vectrex'] : []), `fur.chip${chip}`];
 }
 
 /**

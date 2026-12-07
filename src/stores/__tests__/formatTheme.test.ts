@@ -172,3 +172,14 @@ describe('song theme keys: the editor that wrote the file beats the sound chip',
     expect(orderThemeKeys(['fur.chip8'], [], [])).toEqual(['fur.chip8']);
   });
 });
+
+describe('furChipThemeKeys discriminators', () => {
+  it('an AY chip on the Vectrex clock gets fur.chip17.vectrex first; other AY clocks stay generic', () => {
+    expect(furChipThemeKeys(17, 'clockSel=4\nchipType=0\n')).toEqual(['fur.chip17.vectrex', 'fur.chip17']);
+    expect(furChipThemeKeys(17, 'chipType=0\nclockSel=0\n')).toEqual(['fur.chip17']);
+    expect(furChipThemeKeys(17, 'clockSel=40\n')).toEqual(['fur.chip17']);
+  });
+  it('the Vectrex key resolves to the Vectrex card', () => {
+    expect(formatThemeRegistry.formats['fur.chip17.vectrex']?.platform).toBe('vectrex');
+  });
+});
