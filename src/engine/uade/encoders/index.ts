@@ -70,6 +70,7 @@ import './OktalyzerEncoder';
 import './PaulRobothamEncoder';
 import './MedleyEncoder';
 import './AmComposerEncoder';
+import './DirkBialluchEncoder';
 import './PaulShieldsEncoder';
 import './PaulSummersEncoder';
 import './ManiacsOfNoiseEncoder';

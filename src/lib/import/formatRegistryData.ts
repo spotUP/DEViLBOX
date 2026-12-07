@@ -2629,6 +2629,17 @@ export const FORMAT_REGISTRY: FormatDefinition[] = [
     uadeFallback: true,
   },
   {
+    key: 'dirkBialluch',
+    label: 'Dirk Bialluch',
+    description: 'Dirk Bialluch — editable turn grid over UADE playback (tpu.* prefix, smp.* samples)',
+    family: 'amiga-native',
+    matchMode: 'both',
+    extRegex: /\.tpu$/i,
+    prefixes: ['tpu.'],
+    nativeParser: { module: '@lib/import/formats/DirkBialluchParser', parseFn: 'parseDirkBialluchFile', detectFn: 'isDirkBialluchFormat' },
+    uadeFallback: true,
+  },
+  {
     key: 'artAndMagic',
     label: 'Art and Magic',
     description: 'Art and Magic — Amiga tracker (aam.* prefix)',

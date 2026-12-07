@@ -2521,6 +2521,16 @@ export async function tryRouteFormat(
       'AmComposerParser', { injectUADE: true });
   }
 
+  // ── Dirk Bialluch (tpu.* song + smp.* samples) ───────────────────────────
+  if (matchesExt(filename, ['tpu'])) {
+    // Native editable turn grid over the pattern events; UADE handles audio. A module the grid cannot hold falls back.
+    const tpuCtx = { ...ctx, originalFileName: toUADEPrefixName(originalFileName, ['tpu']) };
+    const { parseDirkBialluchFile } = await import('@lib/import/formats/DirkBialluchParser');
+    return withNativeThenUADE('dirkbialluch', tpuCtx,
+      async (buf: Uint8Array | ArrayBuffer, name: string) => parseDirkBialluchFile(buf as ArrayBuffer, name, companionFiles),
+      'DirkBialluchParser', { injectUADE: true });
+  }
+
   // ── Tier 3: Wanted Team Dave Lowe-derived formats ────────────────────────
   // SOPROL (.spl), Riff Raff (.riff), Howie Davies (.hd), Beathoven (.bss):
   // All are compiled 68k binaries ripped/converted by Wanted Team into a format
