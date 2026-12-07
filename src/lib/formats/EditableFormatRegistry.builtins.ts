@@ -274,7 +274,7 @@ setFormatUi("musicLine", { family: "synth-engine", usesSamples: true, chipFamili
 // Column set only (the original editor's row: note, sample, one command). Every feature stays unrestricted.
 // Not listed on purpose: Sonic Arranger, Future Composer and Symphonie Pro importers write the volume column.
 setFormatUi("oktalyzer", { family: "sample-tracker", volumeColumn: false, effectColumns: 1 });
-setFormatUi("multiMediaSound", { family: "sample-tracker", volumeColumn: false, effectColumns: 1 });
+setFormatUi("multiMediaSound", { family: "sample-tracker", volumeColumn: false, effectColumns: 1, perChannelRowNumbers: true, onOffChannelHeader: true });
 setFormatUi("musicAssembler", { family: "synth-engine", volumeColumn: false, effectColumns: 1 });
 // Fred Editor keeps its command columns (channel effectCols); only the volume column goes.
 setFormatUi("fredEditor", { family: "synth-engine", volumeColumn: false, rowLabel: "Pos", sourcePatternLabel: { prefix: "Pattern ", digits: 3 } });

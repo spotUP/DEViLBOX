@@ -135,6 +135,8 @@ export interface UIStateSnapshot {
   rowHighlightInterval: number; // Every N rows gets a highlight color
   rowSecondaryHighlightInterval: number; // Every M rows gets a stronger highlight (bar lines)
   showBeatLabels: boolean;     // Show beat.tick format in line number gutter
+  /** Also draw the row number at each channel's left edge (format ui perChannelRowNumbers). */
+  perChannelRowNumbers?: boolean;
   noteDisplayOffset: number;   // Semitones to add to note for display (e.g. -12 for MOD)
   columns?: ColumnSpec[];      // When present, renderer uses column-driven path instead of fixed Note/Inst/Vol/Eff
   bookmarks: number[];         // Sorted bookmarked row indices

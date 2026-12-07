@@ -127,6 +127,10 @@ export interface FormatUiCapabilities {
   volumeColumn?: boolean;
   /** Header of the row-number gutter as the original editor words it ("Pos", "STEP"); absent = "ROW". */
   rowLabel?: string;
+  /** Each channel carries its own row-number column at its left edge, as the original editor draws it. */
+  perChannelRowNumbers?: boolean;
+  /** Channel header is the editor's per-track switch: reads "On", "Off" while the channel is muted. */
+  onOffChannelHeader?: boolean;
   /** Channel header shows the source pattern under the cursor (TrackerCell.sourcePattern), worded as the original editor does. */
   sourcePatternLabel?: { prefix: string; digits: number };
   /** Key into formatCompatibility FORMAT_LIMITS (until plan P-L0 moves limits onto the descriptor). */

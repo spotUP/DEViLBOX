@@ -472,9 +472,13 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   const CW = mobileCanvas ? M_CHAR_WIDTH : CHAR_WIDTH;
   // The row-number gutter holds the digits the theme's row number format asks for (TFMX card: 4 hex digits).
   const LINE_NUMBER_WIDTH = useThemeStore(s => formatGutterWidth(s.getCurrentTheme().layers?.rowNumber));
+  const rowNumberDigits = useThemeStore(s => Number(s.getCurrentTheme().layers?.rowNumber?.slice(-1) ?? 2));
   // Gutter header as the original editor words it ("Pos", "STEP").
-  const rowLabel = useSongCapabilities().ui?.rowLabel ?? 'ROW';
-  const sourcePatternLabel = useSongCapabilities().ui?.sourcePatternLabel;
+  const formatUi = useSongCapabilities().ui;
+  const rowLabel = formatUi?.rowLabel ?? 'ROW';
+  const sourcePatternLabel = formatUi?.sourcePatternLabel;
+  const perChannelRowNumbers = !!formatUi?.perChannelRowNumbers;
+  const onOffChannelHeader = !!formatUi?.onOffChannelHeader;
   const LNW = mobileCanvas ? M_LINE_NUMBER_WIDTH : LINE_NUMBER_WIDTH;
 
   // True when the GLOBAL FX column should reserve space at the left edge of
@@ -549,6 +553,9 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
 
     const nc = pattern.channels.length;
     const noteWidth = CW * 3 + 4;
+    // Content is centred in the channel, so a number cell on both sides keeps the left-edge row number clear of it.
+    // shortcut: the right-hand cell is empty space; shift the content instead if the card wants it tighter.
+    const rowNumberRoom = perChannelRowNumbers ? 2 * (rowNumberDigits * CW + 6) : 0;
 
     // Determine extra column visibility from store settings (stable!)
     const showAcid = columnVisibility.flag1 || columnVisibility.flag2;
@@ -577,7 +584,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
           + (showAcid ? CW * 2 + 8 : 0)
           + (showProb ? CW * 2 + 4 : 0)
           + (channel?.rows[0]?.ornament !== undefined ? CW + 4 : 0);
-        minWidths.push(noteWidth + paramWidth + (mobileCanvas ? 96 : channelPad(cellStep)) + laneReserveWidth(showAutomationLanes, isCollapsed));
+        minWidths.push(noteWidth + paramWidth + (mobileCanvas ? 96 : channelPad(cellStep)) + laneReserveWidth(showAutomationLanes, isCollapsed) + rowNumberRoom);
       }
     }
 
@@ -600,7 +607,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       totalChannelsWidth: currentX - Math.floor(LNW * fitted.scale),
       fitScale: fitted.scale,
     };
-  }, [pattern, columnVisibility, isFormatMode, formatColumns, formatChannels, mobileCanvas, CW, LNW, showAutomationLanes, globalLaneVisible, dimensions.width, fitChannels, manualScale, cellStep, visibleMask, showAddChannel, alignToMainLayout, mainLayout, mainScale]);
+  }, [pattern, columnVisibility, isFormatMode, formatColumns, formatChannels, mobileCanvas, CW, LNW, perChannelRowNumbers, rowNumberDigits, showAutomationLanes, globalLaneVisible, dimensions.width, fitChannels, manualScale, cellStep, visibleMask, showAddChannel, alignToMainLayout, mainLayout, mainScale]);
 
   // Row-number gutter and global lane at the fitted scale (canvas px). Everything
   // the worker draws is scaled by fitScale, so these are what the DOM must match.
@@ -1643,6 +1650,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       rowHighlightInterval: ui.rowHighlightInterval,
       rowSecondaryHighlightInterval: ui.rowSecondaryHighlightInterval,
       showBeatLabels:     ui.showBeatLabels,
+      perChannelRowNumbers,
       noteDisplayOffset:  getTrackerReplayer().getSong()?.noteDisplayOffset ?? 0,
       bookmarks:          editor.bookmarks,
     };
@@ -1655,7 +1663,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       base.partTints = songPartTints(tracker.patterns, tracker.patternOrder ?? [], useInstrumentStore.getState().instruments);
     }
     return base;
-  }, [isFormatMode, formatColumns]);
+  }, [isFormatMode, formatColumns, perChannelRowNumbers]);
 
   // Per-pattern snapshot cache for worker bridge path
   const workerPatternCacheRef = useRef(new Map<unknown, PatternSnapshot>());
@@ -3392,16 +3400,17 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                                 >
                                   {(idx + 1).toString().padStart(2, '0')}
                                 </span>
-                                {showChannelNames && (
-                                  <input
-                                    type="text"
-                                    className="bg-transparent border-none outline-none font-mono text-[10px] font-bold text-text-primary focus:text-accent-primary transition-colors min-w-0 flex-1 overflow-hidden text-ellipsis uppercase px-0 placeholder:text-text-muted/50"
-                                    value={channel.name || ''}
-                                    placeholder={`CH${idx + 1}`}
-                                    onChange={(e) => updateChannelName(idx, e.target.value)}
-                                    onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
-                                    title={`Click to rename channel (Short: ${channel.shortName || (idx + 1)})`}
-                                  />
+                                {showChannelNames && (onOffChannelHeader
+                                  ? <span className="font-mono text-[10px] text-text-primary">{channel.muted ? 'Off' : 'On'}</span>
+                                  : <input
+                                      type="text"
+                                      className="bg-transparent border-none outline-none font-mono text-[10px] font-bold text-text-primary focus:text-accent-primary transition-colors min-w-0 flex-1 overflow-hidden text-ellipsis uppercase px-0 placeholder:text-text-muted/50"
+                                      value={channel.name || ''}
+                                      placeholder={`CH${idx + 1}`}
+                                      onChange={(e) => updateChannelName(idx, e.target.value)}
+                                      onKeyDown={(e) => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
+                                      title={`Click to rename channel (Short: ${channel.shortName || (idx + 1)})`}
+                                    />
                                 )}
                                 {sourcePatternLabel && <SourcePatternLabel channel={idx} {...sourcePatternLabel} />}
                                 <button
@@ -3587,20 +3596,21 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                           >
                             {(idx + 1).toString().padStart(2, '0')}
                           </span>
-                          {showChannelNames && (
-                            <input
-                              type="text"
-                              className="bg-transparent border-none outline-none font-mono text-[10px] font-bold text-text-primary focus:text-accent-primary transition-colors min-w-0 flex-1 overflow-hidden text-ellipsis uppercase px-0 placeholder:text-text-muted/50"
-                              value={channel.name || ''}
-                              placeholder={`CH${idx + 1}`}
-                              onChange={(e) => updateChannelName(idx, e.target.value)}
-                              onKeyDown={(e) => {
-                                if (e.key === 'Enter') {
-                                  (e.target as HTMLInputElement).blur();
-                                }
-                              }}
-                              title={`Click to rename channel (Short: ${channel.shortName || (idx + 1)})`}
-                            />
+                          {showChannelNames && (onOffChannelHeader
+                            ? <span className="font-mono text-[10px] text-text-primary">{channel.muted ? 'Off' : 'On'}</span>
+                            : <input
+                                type="text"
+                                className="bg-transparent border-none outline-none font-mono text-[10px] font-bold text-text-primary focus:text-accent-primary transition-colors min-w-0 flex-1 overflow-hidden text-ellipsis uppercase px-0 placeholder:text-text-muted/50"
+                                value={channel.name || ''}
+                                placeholder={`CH${idx + 1}`}
+                                onChange={(e) => updateChannelName(idx, e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === 'Enter') {
+                                    (e.target as HTMLInputElement).blur();
+                                  }
+                                }}
+                                title={`Click to rename channel (Short: ${channel.shortName || (idx + 1)})`}
+                              />
                           )}
                           {sourcePatternLabel && <SourcePatternLabel channel={idx} {...sourcePatternLabel} />}
                           <div className="flex-shrink-0">

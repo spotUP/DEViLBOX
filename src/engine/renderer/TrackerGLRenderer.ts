@@ -879,6 +879,13 @@ export class TrackerGLRenderer {
           continue;
         }
 
+        // Per-channel row number (format ui perChannelRowNumbers): the gutter's string and colour at the channel's left edge.
+        // The fixed-column layout reserves its room (PatternEditorCanvas rowNumberRoom); the format-column layout does not.
+        if (ui.perChannelRowNumbers && !ui.columns) {
+          this.setTmpColor(lnColor, cellAlpha);
+          this.addGlyphString(lineNumStr, colX + 4, gy, atlas, this.tmpColor, bold);
+        }
+
         if (ui.columns && cell.params) {
           // DATA-DRIVEN PATH — renders custom format columns
           const chColumns = chData.columnSpecs ?? ui.columns;
