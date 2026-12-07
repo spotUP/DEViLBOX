@@ -7,6 +7,7 @@
 
 import React, { useRef, useEffect, useLayoutEffect, useCallback, useState, useMemo } from 'react';
 import { useTrackerStore, useCursorStore, useTransportStore, useThemeStore, useEditorStore } from '@stores';
+import { formatThemeActive } from '@stores/useThemeStore';
 import { themeSnapshot } from '@stores/formatTheme';
 import { useSongLoadStore } from '@stores/useSongLoadStore';
 import { useMixerStore } from '@stores/useMixerStore';
@@ -1501,7 +1502,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   // Theme — only needed for the 'ready' init message
   const currentThemeId = useThemeStore((state) => state.currentThemeId);
   const getCurrentTheme = useThemeStore((state) => state.getCurrentTheme);
-  const formatThemeKeys = useThemeStore((state) => (state.formatThemesEnabled ? state.activeFormatKeys : null));
+  const formatThemeKeys = useThemeStore((state) => (formatThemeActive(state) ? state.activeFormatKeys : null));
 
   // Visual Parameter Editor state
   const [parameterEditorState, setParameterEditorState] = useState<{

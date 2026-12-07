@@ -10,6 +10,8 @@ import {
 } from '@/lib/persistence/migrations/themeHardcoreV1';
 import { THEME_STORE_VERSION, migrateThemeStore } from '@/lib/persistence/migrations/themeFormatThemesV2';
 import { pt23LookRegistry } from './pt23Look';
+import { useUIStore } from './useUIStore';
+import type { MainView } from './uiViews';
 import { OPTIONAL_COLOR_VARS, resolveTheme, type FormatThemeLayers, type FormatThemeSelection } from './formatTheme';
 
 export interface ThemeColors {
@@ -362,18 +364,33 @@ interface ThemeStore {
   pt23LookEnabled: boolean;
   setPt23LookEnabled: (enabled: boolean) => void;
   setActiveFormat: (keys: readonly string[] | null) => void;
+  /** True while a view that always shows the user's theme (DJ, drum pad) is open. Runtime only. */
+  defaultThemeOnly: boolean;
   /** Formats (lower-case registry keys) where the user keeps their own theme. Persisted. */
   formatThemeOverrides: readonly string[];
   setFormatThemeOverride: (formatKey: string, keepMyTheme: boolean) => void;
 }
 
+/** Views that always show the user's theme, never a format theme or look (owner 2026-12-07). */
+const isDefaultThemeView = (view: MainView): boolean => view === 'dj' || view === 'drumpad';
+
 let appliedLayerVars: string[] = [];
 
 // Apply theme to CSS variables. `userTheme` is the user's pick; the format
 // theme (if any) is resolved here so every call site gets it.
-const applyTheme = (userTheme: Theme, selection: FormatThemeSelection & { pt23LookEnabled?: boolean } = useThemeStore.getState()) => {
+type ThemeSelection = FormatThemeSelection & { pt23LookEnabled?: boolean; defaultThemeOnly?: boolean };
+
+/** The user's theme with the loaded format's theme on top, unless the open view always shows the user's theme. */
+const resolveSelected = (userTheme: Theme, selection: ThemeSelection): Theme =>
+  resolveTheme(userTheme, modernTheme, selection.defaultThemeOnly ? { ...selection, formatThemesEnabled: false } : selection, pt23LookRegistry(selection.pt23LookEnabled));
+
+/** Whether the loaded format's theme is in effect: for components that read the format keys themselves. */
+export const formatThemeActive = (s: { formatThemesEnabled: boolean; defaultThemeOnly: boolean }): boolean =>
+  s.formatThemesEnabled && !s.defaultThemeOnly;
+
+const applyTheme = (userTheme: Theme, selection: ThemeSelection = useThemeStore.getState()) => {
   const root = document.documentElement;
-  const theme = resolveTheme(userTheme, modernTheme, selection, pt23LookRegistry(selection.pt23LookEnabled));
+  const theme = resolveSelected(userTheme, selection);
   const { colors, layers } = theme;
 
   for (const [key, cssVar] of Object.entries(OPTIONAL_COLOR_VARS) as [keyof typeof OPTIONAL_COLOR_VARS, string][]) {
@@ -452,6 +469,7 @@ export const useThemeStore = create<ThemeStore>()(
       formatThemesEnabled: true,
       pt23LookEnabled: true,
       activeFormatKeys: null,
+      defaultThemeOnly: false,
       formatThemeOverrides: [],
 
       setFormatThemeOverride: (formatKey: string, keepMyTheme: boolean) => {
@@ -521,7 +539,7 @@ export const useThemeStore = create<ThemeStore>()(
 
       getCurrentTheme: () => {
         const state = get();
-        return resolveTheme(findTheme(state.currentThemeId) || modernTheme, modernTheme, state, pt23LookRegistry(state.pt23LookEnabled));
+        return resolveSelected(findTheme(state.currentThemeId) || modernTheme, state);
       },
 
       setCustomColor: (key: ThemeColorKey, value: string) => {
@@ -574,6 +592,7 @@ export const useThemeStore = create<ThemeStore>()(
           if (!findTheme(state.previousThemeId) || isHardcoreThemeId(state.previousThemeId)) state.previousThemeId = modernTheme.id;
           state.hardcoreMode = isHardcoreThemeId(state.currentThemeId);
           state.activeFormatKeys = null; // runtime only: no song is loaded yet
+          state.defaultThemeOnly = isDefaultThemeView(useUIStore.getState().activeView); // runtime only
           if (!Array.isArray(state.formatThemeOverrides)) state.formatThemeOverrides = [];
           const theme = findTheme(state.currentThemeId) || modernTheme;
           applyTheme(theme, state); // the store constant is not assigned yet during rehydration
@@ -601,3 +620,12 @@ if (typeof window !== 'undefined') {
   const theme = findTheme(themeId) || modernTheme;
   applyTheme(theme);
 }
+
+// The DJ and drum pad views always show the user's theme (owner 2026-12-07).
+useUIStore.subscribe((ui) => {
+  const on = isDefaultThemeView(ui.activeView);
+  const state = useThemeStore.getState();
+  if (on === state.defaultThemeOnly) return;
+  useThemeStore.setState({ defaultThemeOnly: on });
+  applyTheme(findTheme(state.currentThemeId) || modernTheme, useThemeStore.getState());
+});
