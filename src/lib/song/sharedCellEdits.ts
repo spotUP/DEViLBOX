@@ -93,6 +93,7 @@ function sharedNoteEdits(layout: UADEVariablePatternLayout, patternIndex: number
   const keyOf = new Map<string, { key: string; transpose: number }>();
   groups.forEach((list, key) => list.forEach((c) => keyOf.set(`${c.pattern}:${c.channel}:${c.row}:${c.col}`, { key, transpose: c.transpose })));
   const work = new Map<string, { pattern: number; row: number; channel: number; cell: TrackerCell }>();
+  let holdInstrument = false;
   after.channels.forEach((ch, channel) => ch.rows.forEach((cell, row) => {
     const old = before.channels[channel]?.rows[row];
     if (!old) return;
@@ -101,7 +102,28 @@ function sharedNoteEdits(layout: UADEVariablePatternLayout, patternIndex: number
       const note = getColumnField(cell, col, 'note') ?? 0;
       if (note === (getColumnField(old, col, 'note') ?? 0)) continue;
       const from = keyOf.get(`${patternIndex}:${channel}:${row}:${col}`);
-      if (from === undefined) continue;
+      if (from === undefined) {
+        // No stored note: a note typed inside a hold (EMS v6) splits one stored command, so it shows at every play of it
+        // (a play under another transpose shows another note or instrument, SidMon II: left alone).
+        const rpp = layout.rowsPerPattern;
+        if (typeof rpp !== 'number') continue;
+        const abs = (p: number, r: number): number => p * rpp + r;
+        const k = (h: { pattern: number; row: number }): number => abs(patternIndex, row) - abs(h.pattern, h.row);
+        const hold = col === 0 && note > 0 ? layout.holds?.find((h) => h.channel === channel && k(h) <= h.span && (h.standalone ? k(h) >= 0 : k(h) > 0)) : undefined;
+        for (const a of hold ? layout.holds!.filter((h) => h.at === hold.at && h !== hold && h.transpose === hold.transpose && h.soundTranspose === hold.soundTranspose) : []) {
+          const to = abs(a.pattern, a.row) + k(hold!);
+          const tp = Math.floor(to / rpp), tr = to % rpp;
+          const src = patterns[tp]?.channels[a.channel]?.rows[tr];
+          if (!src) continue;
+          const key = `${tp}:${a.channel}:${tr}`;
+          const w = work.get(key) ?? { pattern: tp, row: tr, channel: a.channel, cell: structuredClone(src) };
+          work.set(key, w);
+          w.cell.note = note;
+          w.cell.instrument = cell.instrument;
+          holdInstrument = true;
+        }
+        continue;
+      }
       for (const a of groups.get(from.key) ?? []) {
         if (a.pattern === patternIndex && a.channel === channel && a.row === row && a.col === col) continue;
         // The same stored byte under the alias's transpose; an alias that cannot show it keeps its cell (as sharedNote).
@@ -150,6 +172,7 @@ function sharedNoteEdits(layout: UADEVariablePatternLayout, patternIndex: number
       }
     }
   }));
+  if (holdInstrument) changed.add('instrument');
   const out: SharedCellEdit[] = [];
   for (const w of work.values()) {
     const src = patterns[w.pattern].channels[w.channel].rows[w.row];

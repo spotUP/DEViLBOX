@@ -109,13 +109,37 @@ describe('EMS v6 grid and export', () => {
     expect(diffAt(same.data, sh)).toEqual([]);
   });
 
-  it('refuses a note on a row no command played and a removed note, and keeps the module', async () => {
+  it('a note typed on an empty row splits the command that covers it: speed commands around it, offsets and size follow, reload shows it', async () => {
     const song = load();
     setGridBaseline(baselineOf(song.patterns));
+    // Row 3 is the second row of the 0x32 at 0x242 (speed 3): one row of it, two rows of the typed note, speed back to 3.
     song.patterns[0].channels[0].rows[3].note = 20;
+    const r = await exportEmsV6(song);
+    expect(r.warnings).toEqual([]);
+    expect([...r.data.subarray(0x242, 0x24a)]).toEqual([0xfd, 0x01, 0x32, 0xfd, 0x02, 20 + 35, 0xfd, 0x03]);
+    // Seven bytes more, and one 0xFF pad: the instruments behind the section are read as words.
+    expect(r.data.length).toBe(bytes.length + 8);
+    const was = new DataView(bytes.buffer, bytes.byteOffset), now = new DataView(r.data.buffer, r.data.byteOffset);
+    const end = 0x1ae + was.getUint32(0x16);
+    expect(now.getUint32(0x16)).toBe(was.getUint32(0x16) + 8);
+    expect(now.getUint32(0x1ae)).toBe(was.getUint32(0x1ae));
+    expect(now.getUint32(0x1ae + 4)).toBe(was.getUint32(0x1ae + 4) + 7);
+    // Everything behind the split command is the old bytes, further on.
+    expect([...r.data.subarray(0x24a, end + 7)]).toEqual([...bytes.subarray(0x243, end)]);
+    expect(r.data[end + 7]).toBe(0xff);
+    expect([...r.data.subarray(end + 8)]).toEqual([...bytes.subarray(end)]);
+    const again = parseEMSv6File(r.data.buffer.slice(r.data.byteOffset, r.data.byteOffset + r.data.byteLength) as ArrayBuffer, NAME);
+    const rows = again.patterns[0].channels[0].rows;
+    expect([rows[2].note, rows[3].note, rows[4].note, rows[5].note]).toEqual([15, 20, 0, 13]);
+    expect(again.patterns.length).toBe(song.patterns.length);
+  });
+
+  it('refuses a removed note and keeps the module', async () => {
+    const song = load();
+    setGridBaseline(baselineOf(song.patterns));
     song.patterns[0].channels[0].rows[5].note = 0;
     const r = await exportEmsV6(song);
-    expect(r.warnings.length).toBe(2);
+    expect(r.warnings.length).toBe(1);
     expect(diffAt(r.data, bytes)).toEqual([]);
   });
 

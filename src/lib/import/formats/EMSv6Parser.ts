@@ -15,7 +15,8 @@
  * (docs/FORMAT_TYPED_NOTE_GRID.md). The instrument column holds the typed instrument too (the pattern's 0xFEnn byte); the
  * track-list instrument shift (0xFCnn) the player added when that command ran is reported through `playInstrumentTranspose`
  * (played instrument = (typed + shift) & 0x3F). Each representable note cell carries the file byte of the command that
- * played it (`noteBytes`); the exporter moves that byte by the cell's change. Not editable: instruments, volumes, effects, the
+ * played it (`noteBytes`); the exporter moves that byte by the cell's change. A note typed on a later row of a note, glide or
+ * tie splits that command (`holds`: the command's file offset and the rows it lasts). Not editable: instruments, volumes, effects, the
  * length of an event, and the pitch of a note below grid note 1 (period table index < 36) or at table index 97 and up (a byte
  * that reads into the next fine-tune table: a very low note, the player has no note-off byte). Those play but have no grid
  * pitch: the cell shows the instrument with no note, and a note typed there moves the command's byte from its true index. The
@@ -35,6 +36,9 @@ const ARPEGGIO_SIZE_OFFSET = 0x0e;
 const SUBSONG_SIZE_OFFSET = 0x12;
 const PATTERN_SIZE_OFFSET = 0x16;
 const HEADER_SIZE = 0x22;
+/** Where the pattern section starts and the header u32 holding its byte size (the exporter grows both). */
+export const emsV6PatternSection = (b: Uint8Array): { base: number; sizeAt: number } =>
+  ({ base: HEADER_SIZE + u32(b, ARPEGGIO_SIZE_OFFSET) + u32(b, SUBSONG_SIZE_OFFSET), sizeAt: PATTERN_SIZE_OFFSET });
 const TRACK_LIST_TABLE = 4;
 const VOICES = 4;
 const ROWS = 64;
@@ -47,7 +51,10 @@ const FIRST_INDEX = 36;
 /** Table index 97 and up reads into the next fine-tune table: a real (very low) pitch, not a note-off. */
 const TABLE_NOTES = 97;
 /** Period table index 60 plays period 428; the grid names that note by the shared period table. */
-const GRID_NOTE_OFFSET = periodToNote(428) - 60;
+export const EMSV6_GRID_NOTE_OFFSET = periodToNote(428) - 60;
+const GRID_NOTE_OFFSET = EMSV6_GRID_NOTE_OFFSET;
+/** Grid notes a note byte can show: table index FIRST_INDEX..TABLE_NOTES-1. */
+export const EMSV6_NOTE_RANGE = [FIRST_INDEX + GRID_NOTE_OFFSET, TABLE_NOTES - 1 + GRID_NOTE_OFFSET] as const;
 
 const u16 = (b: Uint8Array, o: number): number => (o + 1 < b.length ? (b[o] << 8) | b[o + 1] : 0xfffe);
 const u32 = (b: Uint8Array, o: number): number => (o + 3 < b.length ? ((b[o] << 24) | (b[o + 1] << 16) | (b[o + 2] << 8) | b[o + 3]) >>> 0 : 0);
@@ -63,7 +70,7 @@ export function isEMSv6Format(buffer: ArrayBuffer | Uint8Array): boolean {
 }
 
 /** Byte length of the pattern command whose code is at `b[at]`. */
-function commandLength(code: number): number {
+export function emsV6CommandLength(code: number): number {
   if (code < 0xef) return 1;
   switch (code) {
     case 0xef: return 2;
@@ -83,17 +90,24 @@ function commandLength(code: number): number {
 }
 
 /** `note` is the linear note (index - 35, maybe outside 1..96) the exporter moves the byte by; `shown` is the grid note, 0 when below the grid. */
-interface NoteEvent { rowStart: number; note: number; instrument: number; offset: number | null; shown: number; transpose: number; instrumentShift: number }
-interface ChannelRead { events: NoteEvent[]; rows: number }
+interface NoteEvent { rowStart: number; note: number; instrument: number; offset: number; shown: number; transpose: number; instrumentShift: number }
+/** A command that lasts `span` rows (note, glide or tie) at file offset `at`; `repeated` = played under a 0xF4 repeat count. */
+interface HeldEvent { rowStart: number; span: number; at: number; tie: boolean; repeated: boolean; instrument: number }
+interface ChannelRead { events: NoteEvent[]; held: HeldEvent[]; rows: number }
 
 function walkChannel(b: Uint8Array, listAbs: number, patternBase: number, patternCount: number): ChannelRead {
   const events: NoteEvent[] = [];
+  const held: HeldEvent[] = [];
   let rows = 0;
   let lp = 0;
   let transpose = 0, shift = 0, instrument = 0, instrumentShift = 0, repeat = 0, speed = 1, skip = 0;
   let steps = 0;
-  const push = (offset: number | null, noteByte: number | null): void => {
+  let repeated = false;
+  const push = (offset: number, noteByte: number | null): void => {
     const span = speed === 0 ? 256 : speed;
+    repeated = repeated || skip !== 0;
+    held.push({ rowStart: rows, span, at: offset, tie: noteByte === null, repeated, instrument: instrument + 1 });
+    if (skip === 0) repeated = false;
     if (noteByte !== null) {
       // Typed note: the player adds the list transpose at play time, the cell does not.
       const index = noteByte & NOTE_MASK;
@@ -139,14 +153,14 @@ function walkChannel(b: Uint8Array, listAbs: number, patternBase: number, patter
         case 0xfe: instrument = b[at + 1] & 0x3f; instrumentShift = shift; pos += 2; break;
         case 0xfd: speed = b[at + 1]; pos += 2; break;
         case 0xfa: case 0xfb: push(at, b[at + 1]); pos += 5; break;
-        case 0xf6: push(null, null); pos += 1; break;
+        case 0xf6: push(at, null); pos += 1; break;
         case 0xf4: skip = (b[at + 1] - 1) & 0xff; pos += 2; break;
-        default: pos += commandLength(code);
+        default: pos += emsV6CommandLength(code);
       }
     }
     if (!ended) break;
   }
-  return { events, rows: Math.min(rows, MAX_ROWS) };
+  return { events, held, rows: Math.min(rows, MAX_ROWS) };
 }
 
 const emptyCell = (): TrackerCell => ({ note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 });
@@ -183,7 +197,7 @@ export function parseEMSv6File(buffer: ArrayBuffer, filename: string): TrackerSo
     const rel = c < channels ? u32(b, subBase + TRACK_LIST_TABLE + c * 4) : 0;
     reads.push(c < channels && rel > 0 && subBase + rel + 2 <= b.length
       ? walkChannel(b, subBase + rel, patternBase, patternCount)
-      : { events: [], rows: 0 });
+      : { events: [], held: [], rows: 0 });
   }
   const longest = Math.max(...reads.map((r) => r.rows), 1);
   const patternTotal = Math.ceil(longest / ROWS);
@@ -202,7 +216,23 @@ export function parseEMSv6File(buffer: ArrayBuffer, filename: string): TrackerSo
       cell.instrument = e.instrument;
       if (e.transpose !== 0) transposes.set(`${pattern}:${ch}:${row}`, e.transpose);
       if (e.instrumentShift !== 0) instrumentShifts.set(`${pattern}:${ch}:${row}`, e.instrumentShift);
-      if (e.offset !== null) noteBytes.push({ pattern, channel: ch, row, offset: e.offset, note: e.note });
+      noteBytes.push({ pattern, channel: ch, row, offset: e.offset, note: e.note });
+    }
+  });
+
+  // Holds: the rows each command lasts, so a note typed on a later row can split it (EmsV6Exporter). A command played under
+  // a repeat count or at two speeds (a pattern entered with different track speeds) has no single split and is left out.
+  const spanAt = new Map<number, number>();
+  const unsplittable = new Set<number>();
+  for (const r of reads) for (const h of r.held) {
+    if (h.repeated || (spanAt.get(h.at) ?? h.span) !== h.span) unsplittable.add(h.at);
+    spanAt.set(h.at, h.span);
+  }
+  const holds: NonNullable<UADEVariablePatternLayout['holds']> = [];
+  reads.forEach((r, ch) => {
+    for (const h of r.held) {
+      if (unsplittable.has(h.at) || h.rowStart >= patternTotal * ROWS || (h.span === 1 && !h.tie)) continue;
+      holds.push({ pattern: Math.floor(h.rowStart / ROWS), channel: ch, row: h.rowStart % ROWS, span: h.span - 1, at: h.at, standalone: h.tie, transpose: 0, soundTranspose: 0, instrument: h.instrument });
     }
   });
 
@@ -272,6 +302,7 @@ export function parseEMSv6File(buffer: ArrayBuffer, filename: string): TrackerSo
     trackMap: trackerPatterns.map(() => reads.map(() => -1)),
     blockRows,
     noteBytes,
+    holds,
     propagateSharedCells: true,
     playTranspose: (pattern, row, channel) => transposes.get(`${pattern}:${channel}:${row}`) ?? 0,
     playInstrumentTranspose: (pattern, row, channel) => instrumentShifts.get(`${pattern}:${channel}:${row}`) ?? 0,

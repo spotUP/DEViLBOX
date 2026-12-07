@@ -361,8 +361,10 @@ export interface UADEVariablePatternLayout {
    * SidMon II: rows a command holds (a speed byte after a note, or a standalone rest). A note on a held row splits the hold in
    * two: the speed byte at `at` is cut to the rows before it and a new note command is inserted behind it (the pattern stream
    * grows; `stream` says where the pointer table and the stream live so they can be moved).
+   * EMS v6: `at` is the command (note, glide or tie) that lasts `span` + 1 rows; the split is speed commands around it, and
+   * holds with one `at` are one stored command (sharedCellEdits shows a typed note at each play).
    */
-  holds?: Array<{ pattern: number; channel: number; row: number; span: number; at: number; standalone: boolean; transpose: number; soundTranspose: number }>;
+  holds?: Array<{ pattern: number; channel: number; row: number; span: number; at: number; standalone: boolean; transpose: number; soundTranspose: number; /** EMS v6: the grid instrument in force (a typed note with another one gets an instrument command). */ instrument?: number }>;
   /** Semitones the player adds to the typed grid note at (pattern,row,channel) (docs/FORMAT_TYPED_NOTE_GRID.md). */
   playTranspose?: (pattern: number, row: number, channel: number) => number;
   /** Instrument numbers the player adds to the typed grid instrument at (pattern,row,channel) (PumaTracker order instrTranspose). */
