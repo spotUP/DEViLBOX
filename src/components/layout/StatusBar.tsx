@@ -21,6 +21,7 @@ import { DJ_KNOB_BANKS, DJ_KNOB_PAGE_NAMES } from '@/midi/djKnobBanks';
 import { Knob } from '@/components/controls/Knob';
 import { routeParameterToEngine } from '@/midi/performance/parameterRouter';
 import { ChevronDown, ChevronUp, ChevronLeft, ChevronRight } from 'lucide-react';
+import { useSongCapabilities } from '@hooks/useSongCapabilities';
 
 interface StatusBarProps {}
 
@@ -192,6 +193,8 @@ const DrumPadStatusContent: React.FC = () => {
 // ─── SID Hardware Badge ───────────────────────────────────────────────────────
 
 const SIDHardwareBadge: React.FC = () => {
+  // Shown for songs with a SID chip only (has('sid-filter') is true exactly then, and when unrestricted).
+  const songHasSid = useSongCapabilities().has('sid-filter');
   const sidHwMode = useSettingsStore(s => s.sidHardwareMode);
   const [connected, setConnected] = useReactState(false);
   const [active, setActive] = useReactState(false);
@@ -220,7 +223,7 @@ const SIDHardwareBadge: React.FC = () => {
     return () => unsub?.();
   }, [sidHwMode]);
 
-  if (sidHwMode === 'off') return null;
+  if (sidHwMode === 'off' || !songHasSid) return null;
 
   const label = `SID ${sidHwMode === 'webusb' ? 'USB' : 'ASID'}`;
   const dotClass = connected

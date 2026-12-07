@@ -40,6 +40,7 @@ import { LogoAnimation } from '@components/visualization/LogoAnimation';
 import { SineScroller } from '@components/visualization/SineScroller';
 import { NibblesGame } from '@components/visualization/NibblesGame';
 import { DropdownButton, type MenuItemType } from '@components/common/ContextMenu';
+import { useSongCapabilities } from '@hooks/useSongCapabilities';
 
 
 import { FileBrowser } from '@components/dialogs/FileBrowser';
@@ -582,17 +583,21 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
     }
   };
 
+  const caps = useSongCapabilities();
+  const hasUpRoughSong = useTrackerStore((s) => s.upRoughMeta !== null);
+  const upRoughReason = hasUpRoughSong ? undefined : 'No Up Rough song is loaded: import one first';
+  const noGridReason = caps.reason('pattern-grid') ?? undefined;
   const hamburgerMenuItems: MenuItemType[] = [
     { id: 'export', label: 'Export', icon: <FileUp size={14} />, shortcut: '⌘⇧E', onClick: () => onShowExport?.() },
     { id: 'generate-uprough-song', label: 'Generate Up Rough Song...', icon: <Wand2 size={14} />, onClick: () => setShowUpRoughGenerate(true) },
     { id: 'import-uprough-song', label: 'Import Up Rough Song...', icon: <FileDown size={14} />, onClick: handleImportUpRoughSong },
-    { id: 'export-uprough-song', label: 'Export Up Rough Song...', icon: <FileUp size={14} />, onClick: handleExportUpRoughSong },
-    { id: 'preview-uprough-song', label: 'Preview Up Rough Song', icon: <Headphones size={14} />, onClick: handlePreviewUpRoughSong },
+    { id: 'export-uprough-song', label: 'Export Up Rough Song...', icon: <FileUp size={14} />, disabled: !hasUpRoughSong, title: upRoughReason, onClick: handleExportUpRoughSong },
+    { id: 'preview-uprough-song', label: 'Preview Up Rough Song', icon: <Headphones size={14} />, disabled: !hasUpRoughSong, title: upRoughReason, onClick: handlePreviewUpRoughSong },
     { id: 'new', label: 'New Song', icon: <FilePlus size={14} />, onClick: () => useUIStore.getState().openNewSongWizard() },
     { id: 'revisions', label: 'Revisions', icon: <HistoryIcon size={14} />, onClick: () => useUIStore.getState().openModal('revisions') },
     { id: 'register-view', label: 'Register View', onClick: () => useUIStore.getState().openModal('register-view') },
     { id: 'log-viewer', label: 'Log Viewer', onClick: () => useUIStore.getState().openModal('log-viewer') },
-    { id: 'clear', label: 'Clear All Patterns', icon: <ClearIcon size={14} />, danger: true, onClick: () => setShowClearModal(true) },
+    { id: 'clear', label: 'Clear All Patterns', icon: <ClearIcon size={14} />, danger: true, disabled: noGridReason !== undefined, title: noGridReason, onClick: () => setShowClearModal(true) },
     { type: 'divider' as const },
     { id: 'ai', label: 'AI Composition', icon: <Wand2 size={14} />, checked: aiOpen, onClick: toggleAI },
     { type: 'divider' as const },

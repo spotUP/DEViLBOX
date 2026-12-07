@@ -34,6 +34,8 @@ export interface MenuItem {
   icon?: React.ReactNode;
   shortcut?: string;
   disabled?: boolean;
+  /** Hover text, e.g. why the item is disabled. */
+  title?: string;
   checked?: boolean;
   radio?: boolean;
   danger?: boolean;
@@ -359,6 +361,7 @@ export const ContextMenu: React.FC<ContextMenuProps> = ({
               data-menu-id={item.id}
               role="menuitem"
               aria-disabled={item.disabled || undefined}
+              title={item.title}
               className={`
                 flex items-center gap-2 px-3 py-1.5 cursor-pointer transition-colors whitespace-nowrap
                 ${item.disabled ? 'opacity-50 cursor-not-allowed' : 'hover:bg-dark-bgHover'}

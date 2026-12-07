@@ -13,6 +13,7 @@ import { passkeySupported } from '@lib/auth/passkey';
 import { useAuthStore } from '@stores/useAuthStore';
 import { useUIStore } from '@stores/useUIStore';
 import { MOBILE_MENU_VIEWS } from '@/constants/viewOptions';
+import { useSongCapabilities } from '@hooks/useSongCapabilities';
 
 interface MobileMenuProps {
   onShowSettings?: () => void;
@@ -103,6 +104,9 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
   onShowAuth,
 }) => {
   const [isOpen, setIsOpen] = useState(false);
+  const caps = useSongCapabilities();
+  // Clear and Pattern Order edit the pattern grid; a stream song (raw SID, SC68) has none.
+  const noGridReason = caps.reason('pattern-grid') ?? undefined;
   const [showInstallModal, setShowInstallModal] = useState(false);
   const [showPasskeys, setShowPasskeys] = useState(false);
   const { user, logout, isServerAvailable } = useAuthStore();
@@ -213,7 +217,9 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
               {onClear && (
                 <button
                   onClick={() => handleMenuClick(onClear)}
-                  className="w-full flex items-center gap-3 px-3 py-3 rounded-lg bg-dark-bgSecondary hover:bg-dark-bgHover transition-colors text-left"
+                  disabled={noGridReason !== undefined}
+                  title={noGridReason}
+                  className="w-full flex items-center gap-3 px-3 py-3 rounded-lg bg-dark-bgSecondary hover:bg-dark-bgHover transition-colors text-left disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <Trash2 size={20} className="text-accent-warning" />
                   <span className="text-text-primary font-medium">Clear</span>
@@ -238,7 +244,9 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
               {onShowPatternOrder && (
                 <button
                   onClick={() => handleMenuClick(onShowPatternOrder)}
-                  className="w-full flex items-center gap-3 px-3 py-3 rounded-lg bg-dark-bgSecondary hover:bg-dark-bgHover transition-colors text-left"
+                  disabled={noGridReason !== undefined}
+                  title={noGridReason}
+                  className="w-full flex items-center gap-3 px-3 py-3 rounded-lg bg-dark-bgSecondary hover:bg-dark-bgHover transition-colors text-left disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   <List size={20} className="text-accent-primary" />
                   <span className="text-text-primary font-medium">Pattern Order</span>
