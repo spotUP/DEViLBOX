@@ -162,6 +162,9 @@ describe('MusicLine channels the play mode never plays', () => {
     expect(src.out.slice(4).some((d) => d.length > 0)).toBe(true); // channels 5-8 carry data
     expect([out.playMode, out.vol, out.n]).toEqual([src.playMode, src.vol, src.n]);
     expect(out.out.slice(4)).toEqual(src.out.slice(4));
+    // played channels rebuild to their source bytes too: commands (END/JUMP/WAIT) stay commands, never part 0
+    expect(song.channelTrackTables!.slice(0, 4).some((t) => t.some((e) => e & 0x8000))).toBe(true);
+    expect(out.out.slice(0, 4)).toEqual(src.out.slice(0, 4));
     // the rebuild writes each position's transpose (bits 4:0 of byte 1, 0x10 = none), not 0x10 everywhere
     song.channelTrackTables!.slice(0, 4).forEach((t, c) => t.forEach((e, j) => {
       if (!(e & 0x8000)) expect((out.out[c][2 * j + 1] & 0x1F) - 0x10).toBe(song.channelTrackTransposes![c][j]);
