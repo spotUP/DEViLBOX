@@ -278,7 +278,7 @@ export function setChannelCount(params: Record<string, unknown>): Record<string,
     return { error: `set_channel_count only adds channels: the song has ${current} channels and ${count} was asked. Leave unused channels empty.` };
   }
   if (count > current && channelCountIsFixed()) {
-    return { error: `This song's ${current} channels are the voices of its sound chip or replayer: none can be added.` };
+    return { error: `This song's ${current} channels are the voices of its sound chip or replayer: none can be added or removed.` };
   }
   const limits = getActiveFormatLimits();
   if (limits && count > limits.maxChannels) {

@@ -1986,7 +1986,15 @@ export const useTrackerStore = create<TrackerStore>()(
       return get().patterns[0]?.channels.length ?? 0;
     },
 
-    removeChannel: (channelIndex) =>
+    removeChannel: (channelIndex) => {
+      if (channelCountIsFixed()) {
+        if (typeof window !== 'undefined') {
+          import('@stores/useUIStore').then(({ useUIStore }) => {
+            useUIStore.getState().setStatusMessage('FIXED CHANNEL COUNT');
+          });
+        }
+        return;
+      }
       set((state) => {
         const minChannels = MIN_CHANNELS;
         state.patterns.forEach((pattern) => {
@@ -2009,7 +2017,8 @@ export const useTrackerStore = create<TrackerStore>()(
             useUIStore.getState().setStatusMessage('CHANNEL REMOVED');
           });
         }
-      }),
+      });
+    },
 
     toggleChannelMute: (channelIndex) => {
       // Delegate to useMixerStore — single source of truth for mute/solo.

@@ -29,10 +29,10 @@ import { setChannelCount } from '../writeHandlers';
 import { useTrackerStore } from '@/stores/useTrackerStore';
 import { useFormatStore } from '@/stores/useFormatStore';
 import { resetStore } from '@/stores/__tests__/_harness';
-import { channelCountIsFixed } from '@/lib/formatCompatibility';
+import { channelCountIsFixed, suppressFormatChecks, restoreFormatChecks } from '@/lib/formatCompatibility';
 
 const channels = () => useTrackerStore.getState().patterns[0].channels.length;
-const noSong = { gmeFileData: null, c64SidFileData: null, eaglePlayerFileData: null, libopenmptFileData: null, songFormat: null };
+const noSong = { editorMode: 'classic', uadeEditableFileData: null, gmeFileData: null, c64SidFileData: null, eaglePlayerFileData: null, libopenmptFileData: null, songFormat: null };
 
 describe('channel count of a chip song is fixed', () => {
   beforeEach(() => {
@@ -66,5 +66,40 @@ describe('channel count of a chip song is fixed', () => {
     useFormatStore.setState({ libopenmptFileData: new ArrayBuffer(16), songFormat: 'XM' } as never);
     expect(channelCountIsFixed()).toBe(false);
     expect(setChannelCount({ count: before + 2 })).toEqual({ ok: true, channelCount: before + 2 });
+  });
+
+  it('a fixed song loses no channel, except under suppressFormatChecks (importers, jingle teardown)', () => {
+    const before = channels();
+    useTrackerStore.getState().addChannel();
+    expect(channels()).toBe(before + 1);
+    useFormatStore.setState({ gmeFileData: new ArrayBuffer(16), songFormat: 'GBS' } as never);
+    useTrackerStore.getState().removeChannel(before);
+    expect(channels()).toBe(before + 1);
+    expect(setChannelCount({ count: before })).toHaveProperty('error');
+    suppressFormatChecks();
+    try { useTrackerStore.getState().removeChannel(before); } finally { restoreFormatChecks(); }
+    expect(channels()).toBe(before);
+  });
+
+  it('a UADE-editable song (Paula voices) is fixed both ways', () => {
+    useFormatStore.setState({ uadeEditableFileData: new ArrayBuffer(16) } as never);
+    const before = channels();
+    expect(channelCountIsFixed()).toBe(true);
+    useTrackerStore.getState().addChannel();
+    useTrackerStore.getState().removeChannel(before - 1);
+    expect(channels()).toBe(before);
+  });
+
+  it('Furnace and klystrack songs stay free: channels follow the chosen chips', () => {
+    for (const editorMode of ['furnace', 'klystrack']) {
+      useFormatStore.setState({ ...noSong, editorMode, uadeEditableFileData: new ArrayBuffer(16) } as never);
+      expect(channelCountIsFixed()).toBe(false);
+    }
+    useFormatStore.setState({ ...noSong, editorMode: 'furnace' } as never);
+    const before = channels();
+    useTrackerStore.getState().addChannel();
+    expect(channels()).toBe(before + 1);
+    useTrackerStore.getState().removeChannel(before);
+    expect(channels()).toBe(before);
   });
 });

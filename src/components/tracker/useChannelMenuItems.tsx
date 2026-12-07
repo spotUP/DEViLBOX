@@ -37,6 +37,7 @@ import {
 import { type MenuItemType } from '@components/common/ContextMenu';
 import { useLiveModeStore } from '@stores/useLiveModeStore';
 import { useTrackerStore } from '@stores/useTrackerStore';
+import { channelCountIsFixed } from '@/lib/formatCompatibility';
 import { useAutomationStore } from '@stores/useAutomationStore';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { useMixerStore } from '@stores/useMixerStore';
@@ -828,7 +829,7 @@ export function useChannelMenuItems(
         label: 'Remove Channel',
         icon: <Minus size={14} />,
         danger: true,
-        disabled: patterns[0]?.channels.length <= 1,
+        disabled: patterns[0]?.channels.length <= 1 || channelCountIsFixed(),
         onClick: () => removeChannel(channelIndex),
       },
     ];

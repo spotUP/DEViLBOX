@@ -24,6 +24,7 @@
  */
 
 import { useTrackerStore } from '@stores/useTrackerStore';
+import { suppressFormatChecks, restoreFormatChecks } from '@/lib/formatCompatibility';
 import { useCursorStore } from '@stores/useCursorStore';
 import { useSettingsStore } from '@stores/useSettingsStore';
 import { useUIStore } from '@stores/useUIStore';
@@ -331,11 +332,17 @@ export function teardownMouthPatterns(): void {
   // Remove the extra channels added for the jingle (restore original count)
   const currentCount = useTrackerStore.getState().patterns[0]?.channels.length ?? 0;
   const channelsToRemove = currentCount - savedOriginalChannelCount;
-  for (let i = 0; i < channelsToRemove; i++) {
-    const count = useTrackerStore.getState().patterns[0]?.channels.length ?? 0;
-    if (count > savedOriginalChannelCount) {
-      useTrackerStore.getState().removeChannel(count - 1);
+  // Not a user edit: the fixed channel count of a chip song must not keep the jingle's channels.
+  suppressFormatChecks();
+  try {
+    for (let i = 0; i < channelsToRemove; i++) {
+      const count = useTrackerStore.getState().patterns[0]?.channels.length ?? 0;
+      if (count > savedOriginalChannelCount) {
+        useTrackerStore.getState().removeChannel(count - 1);
+      }
     }
+  } finally {
+    restoreFormatChecks();
   }
 
   // Put the cursor back where the user had it

@@ -331,16 +331,18 @@ export function loadedFormatLimits(): FormatConstraints | null {
 
 /**
  * True when the loaded song's channels are the voices of an emulated sound chip or of a compiled
- * replayer: the Game Boy has four, a SID three, and no channel can be added (owner 2026-12-07:
- * the Channels input grew a GBS song). Tracker formats with a variable channel count keep the
- * limit and confirm dialog of getActiveFormatLimits.
+ * replayer: the Game Boy has four, a SID three, a UADE-editable Amiga song its Paula voices, and
+ * no channel can be added or removed (owner 2026-12-07: the Channels input grew a GBS song).
+ * Furnace and klystrack stay free: their channel count follows the chosen chips. Tracker formats
+ * with a variable channel count keep the limit and confirm dialog of getActiveFormatLimits.
  */
 export function channelCountIsFixed(): boolean {
   if (_suppressDepth > 0) return false; // file import builds the channels
   const fmt = getFormatStoreRefOrNull()?.getState() as FormatStore | undefined;
   if (!fmt) return false;
+  if (fmt.editorMode === 'furnace' || fmt.editorMode === 'klystrack') return false;
   return !!(
-    fmt.gmeFileData || fmt.c64SidFileData || fmt.sc68FileData || fmt.sndhFileData || fmt.ayFileData ||
+    fmt.uadeEditableFileData || fmt.gmeFileData || fmt.c64SidFileData || fmt.sc68FileData || fmt.sndhFileData || fmt.ayFileData ||
     fmt.zxtuneFileData || fmt.s98FileData || fmt.qsfFileData || fmt.eaglePlayerFileData || fmt.nuadeFileData
   );
 }
