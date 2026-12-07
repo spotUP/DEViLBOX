@@ -176,6 +176,7 @@
 }
 
 [data-format-treatments~="panelBevel"] .ft2-toolbar > *,
+[data-format-treatments~="panelBevel"] .ft2-toolbar .ft2-toolbar-row,
 [data-format-treatments~="panelBevel"] .ft2-toolbar .ft2-section {
   min-height: 26px;
   height: 26px;
