@@ -241,7 +241,7 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
         {/* Master Limiter Toggle */}
         <Button
           variant="compact"
-          className={`shrink-0 px-1.5 h-5 ${
+          className={`shrink-0 h-6 px-1.5 ${
             limiterEnabled
               ? 'bg-accent-error/20 border-accent-error/40 text-accent-error'
               : 'bg-dark-bgSecondary border-dark-border text-text-muted hover:text-text-secondary'
@@ -288,7 +288,7 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
         <Button
           variant="compact"
           onClick={() => { const s = useUIStore.getState(); if (s.modalOpen === 'masterFx') { s.closeModal(); } else { s.openModal('masterFx'); } }}
-          className={`${masterFx.toneClass}`}
+          className={`h-6 ${masterFx.toneClass}`}
           title={masterFx.title}
           data-master-fx-active={masterFx.activeCount > 0 ? 'true' : 'false'}
         >
@@ -316,7 +316,7 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
           <Button
             variant="compact"
             onClick={onToggleAdvancedEdit}
-            className={showAdvancedEdit ? 'bg-accent-primary/20 border-transparent text-accent-primary' : 'bg-dark-bgSecondary border-transparent text-text-secondary hover:text-text-primary'}
+            className={"h-6 " + (showAdvancedEdit ? 'bg-accent-primary/20 border-transparent text-accent-primary' : 'bg-dark-bgSecondary border-transparent text-text-secondary hover:text-text-primary')}
             title="Toggle Advanced Edit Panel"
           >
             <Zap size={12} />
@@ -329,7 +329,7 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
           <Button
             variant="compact"
             onClick={c.handleShowAutoEditor}
-            className="bg-dark-bgSecondary border-transparent text-text-secondary hover:text-text-primary"
+            className="h-6 bg-dark-bgSecondary border-transparent text-text-secondary hover:text-text-primary"
             title="Open Automation Editor"
           >
             <Activity size={12} />
@@ -342,7 +342,7 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
           <Button
             variant="compact"
             onClick={onShowCleanup}
-            className="bg-dark-bgSecondary border-transparent text-text-secondary hover:text-text-primary"
+            className="h-6 bg-dark-bgSecondary border-transparent text-text-secondary hover:text-text-primary"
             title="Analyze song and remove unused data"
           >
             <Trash2 size={12} />
@@ -355,7 +355,7 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
           <Button
             variant="compact"
             onClick={onShowFindReplace}
-            className={showFindReplace ? 'bg-accent-primary/20 border-transparent text-accent-primary' : 'bg-dark-bgSecondary border-transparent text-text-secondary hover:text-text-primary'}
+            className={"h-6 " + (showFindReplace ? 'bg-accent-primary/20 border-transparent text-accent-primary' : 'bg-dark-bgSecondary border-transparent text-text-secondary hover:text-text-primary')}
             title="Find & replace (Ctrl+F)"
           >
             Find
@@ -367,7 +367,7 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
           <Button
             variant="compact"
             onClick={onToggleVoicePanel}
-            className={showVoicePanel ? 'bg-accent-primary/20 border-transparent text-accent-primary' : 'bg-dark-bgSecondary border-transparent text-text-secondary hover:text-text-primary'}
+            className={"h-6 " + (showVoicePanel ? 'bg-accent-primary/20 border-transparent text-accent-primary' : 'bg-dark-bgSecondary border-transparent text-text-secondary hover:text-text-primary')}
             title="Record your voice and turn it into notes"
           >
             <Mic size={11} />
@@ -379,7 +379,7 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
         <Button
           variant="compact"
           onClick={c.handleToggleRecord}
-          className={c.recordMode ? 'bg-accent-error border-transparent text-text-primary animate-pulse' : 'bg-dark-bgSecondary border-transparent text-text-secondary hover:text-text-primary'}
+          className={"h-6 " + (c.recordMode ? 'bg-accent-error border-transparent text-text-primary animate-pulse' : 'bg-dark-bgSecondary border-transparent text-text-secondary hover:text-text-primary')}
           title="Toggle Recording Mode (Space)"
         >
           <div className={`w-2 h-2 rounded-full ${c.recordMode ? 'bg-white' : 'bg-accent-error'}`} />
@@ -390,7 +390,7 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
         <Button
           variant="compact"
           onClick={c.handleToggleMute}
-          className={c.masterMuted ? 'bg-accent-error/20 border-transparent text-accent-error' : 'bg-dark-bgSecondary border-transparent text-text-secondary hover:text-text-primary'}
+          className={"h-6 " + (c.masterMuted ? 'bg-accent-error/20 border-transparent text-accent-error' : 'bg-dark-bgSecondary border-transparent text-text-secondary hover:text-text-primary')}
           title={c.masterMuted ? 'Unmute master output' : 'Mute master output'}
         >
           {c.masterMuted ? 'Unmute' : 'Mute'}
@@ -400,7 +400,7 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
         <Button
           variant="compact"
           onClick={() => setShowGrooveSettings(true)}
-          className={c.grooveActive ? 'bg-accent-primary/20 border-transparent text-accent-primary' : 'bg-dark-bgSecondary border-transparent text-text-secondary hover:text-text-primary'}
+          className={"h-6 " + (c.grooveActive ? 'bg-accent-primary/20 border-transparent text-accent-primary' : 'bg-dark-bgSecondary border-transparent text-text-secondary hover:text-text-primary')}
           title={`Groove Settings (Current: ${GROOVE_TEMPLATES.find(g => g.id === c.grooveTemplateId)?.name || 'None'})`}
         >
           Groove

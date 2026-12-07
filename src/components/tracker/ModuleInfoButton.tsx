@@ -28,7 +28,7 @@ export const ModuleInfoButton: React.FC = React.memo(() => {
         {format && (
           <button
             onClick={() => setShowInfo(true)}
-            className="px-1.5 py-0.5 text-[10px] font-bold text-accent-primary bg-accent-primary/20 border border-accent-primary/40 rounded hover:bg-accent-primary/30 transition-colors"
+            className="h-6 px-1.5 text-[10px] text-accent-primary bg-accent-primary/20 border border-accent-primary/40 rounded hover:bg-accent-primary/30 transition-colors"
           >
             {format}
           </button>
