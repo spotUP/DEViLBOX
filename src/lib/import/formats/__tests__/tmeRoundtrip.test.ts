@@ -29,7 +29,7 @@ describe('TME parser and exporter', () => {
     expect(Buffer.from(out.data).equals(Buffer.from(raw))).toBe(true);
   });
 
-  it('shows real notes (note byte 1 = grid note 13) and the names the module stores', () => {
+  it('shows the typed notes (note byte 1 = grid note 13), play-time transposes in the layout, and the names the module stores', () => {
     const { ab, raw } = load();
     const song = parseTMEFile(ab, '64 conversion.tme');
     const layout = song.uadePatternLayout!;
@@ -43,11 +43,14 @@ describe('TME parser and exporter', () => {
       const cell = song.patterns[p].channels[c].rows[r];
       if (nb === 0) expect(cell.note).toBe(0);
       else if (nb < 0x7e) {
+        // Typed note and instrument: the position transposes stay out of the cell and are reported by the layout.
+        expect(cell.note).toBe(nb + 12);
         const abs = (raw[off + 4] & 0x04) !== 0;
-        const tr = abs ? 0 : (raw[0x1aaa + p * 12 + c * 3 + 2] << 24) >> 24;
-        expect(cell.note).toBe(Math.min(96, Math.max(1, nb + 12 + tr)));
+        expect(layout.playTranspose!(p, r, c)).toBe(abs ? 0 : (raw[0x1aaa + p * 12 + c * 3 + 2] << 24) >> 24);
       }
-      else expect(cell.note).toBe(97);
+      else { expect(cell.note).toBe(97); expect(layout.playTranspose!(p, r, c)).toBe(0); }
+      expect(cell.instrument).toBe(raw[off + 1]);
+      expect(layout.playInstrumentTranspose!(p, r, c)).toBe((raw[off + 4] & 0x08) !== 0 ? 0 : (raw[0x1aaa + p * 12 + c * 3 + 1] << 24) >> 24);
       checked++;
     }
     expect(checked).toBe(0x60 * 128);
@@ -98,13 +101,14 @@ describe('TME parser and exporter', () => {
     const diff: number[] = [];
     for (let i = 0; i < raw.length; i++) if (raw[i] !== out.data[i]) diff.push(i);
     const again = parseTMEFile(out.data.buffer.slice(out.data.byteOffset, out.data.byteOffset + out.data.byteLength) as ArrayBuffer, 'x.tme');
-    return { diff, off: getCellFileOffset(layout, p, r, c), cell: again.patterns[p].channels[c].rows[r], was: song.patterns[p].channels[c].rows[r] };
+    return { diff, out: out.data, off: getCellFileOffset(layout, p, r, c), cell: again.patterns[p].channels[c].rows[r], was: song.patterns[p].channels[c].rows[r] };
   }
 
-  it('an instrument edit changes only the instrument byte (track transpose undone) and re-imports as typed', async () => {
+  it('an instrument edit changes only the instrument byte and re-imports as typed', async () => {
     const r = await editField((raw, off) => raw[off + 1] !== 0, (c) => { c.instrument = c.instrument === 7 ? 8 : 7; });
     expect(r.diff).toEqual([r.off + 1]);
     expect(r.cell.instrument).toBe(r.was.instrument);
+    expect(r.out[r.off + 1]).toBe(r.was.instrument); // the typed number is the stored byte
   });
 
   it('a volume edit (effect 2 = 0C) changes only the volume byte', async () => {

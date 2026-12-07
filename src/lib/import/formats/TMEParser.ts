@@ -23,6 +23,9 @@
  * Single-file format: player code + music data in one binary.
  * Actual audio playback is delegated to UADE.
  *
+ * Grid cells hold the typed note and instrument; the position transposes are play-time (`playTranspose`,
+ * `playInstrumentTranspose`), docs/FORMAT_TYPED_NOTE_GRID.md.
+ *
  * Reference: third-party/uade-3.05/amigasrc/players/wanted_team/TME/src/TME_v3.s
  */
 
@@ -155,20 +158,20 @@ export function parseTMEFile(buffer: ArrayBuffer, filename: string): TrackerSong
     const off = stepsOffset + trackOf(pos, ch) * TRACK_SIZE + row * TME_STEP_SIZE;
     return off + TME_STEP_SIZE <= buf.length && off + TME_STEP_SIZE <= stepsOffset + stepCount * TME_STEP_SIZE ? off : -1;
   };
-  // The position's note transpose moves a step's note unless the step is absolute; release/stop notes do not move.
-  const noteOffset = (pattern: number, row: number, channel: number): number | null => {
+  // Typed-note grid (docs/FORMAT_TYPED_NOTE_GRID.md): the cell holds the step's own note and instrument. The player
+  // (musicalenlightenment.c) adds the position's note transpose and the track's instrument transpose (mod 32) at play
+  // time, unless the step is absolute; the layout reports both, the cell never carries them.
+  const positionByte = (pattern: number, channel: number, i: number): number =>
+    (buf[POSITIONS_OFFSET + pattern * POSITION_SIZE + channel * 3 + i] << 24) >> 24;
+  const playTranspose = (pattern: number, row: number, channel: number): number => {
     const off = stepAt(pattern, row, channel);
-    if (off < 0) return 0;
-    const n = tmeStoredNote(buf[off]);
-    if (n === 97) return null;
-    if (buf[off + 4] & FLAG_ABSOLUTE_NOTE) return 0;
-    return (buf[POSITIONS_OFFSET + pattern * POSITION_SIZE + channel * 3 + 2] << 24) >> 24;
+    if (off < 0 || tmeStoredNote(buf[off]) === 97 || buf[off + 4] & FLAG_ABSOLUTE_NOTE) return 0;
+    return positionByte(pattern, channel, 2);
   };
-
-  // The track's instrument transpose moves a step's instrument number (mod 32) unless the step is absolute (select_instrument).
-  const instrumentShift = (pattern: number, off: number, channel: number): number =>
-    buf[off + 4] & FLAG_ABSOLUTE_INSTRUMENT ? 0 : (buf[POSITIONS_OFFSET + pattern * POSITION_SIZE + channel * 3 + 1] << 24) >> 24;
-  const shownInstrument = (raw: number, shift: number): number => (raw === 0 || shift === 0 ? raw : ((raw - 1 + shift) & 31) + 1);
+  const playInstrumentTranspose = (pattern: number, row: number, channel: number): number => {
+    const off = stepAt(pattern, row, channel);
+    return off < 0 || buf[off + 4] & FLAG_ABSOLUTE_INSTRUMENT ? 0 : positionByte(pattern, channel, 1);
+  };
 
   const empty = { note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 };
   const patterns: Pattern[] = Array.from({ length: positionCount }, (_, pos) => ({
@@ -188,11 +191,7 @@ export function parseTMEFile(buffer: ArrayBuffer, filename: string): TrackerSong
       rows: Array.from({ length: ROWS }, (_, row) => {
         const off = stepAt(pos, row, ch);
         if (off < 0) return { ...empty };
-        const cell = decodeTmeCell(buf.subarray(off, off + TME_STEP_SIZE));
-        const shift = noteOffset(pos, row, ch) ?? 0;
-        cell.instrument = shownInstrument(cell.instrument, instrumentShift(pos, off, ch));
-        if (cell.note > 0 && shift !== 0) cell.note = Math.min(96, Math.max(1, cell.note + shift));
-        return cell;
+        return decodeTmeCell(buf.subarray(off, off + TME_STEP_SIZE));
       }),
     })),
     importMetadata: {
@@ -217,22 +216,16 @@ export function parseTMEFile(buffer: ArrayBuffer, filename: string): TrackerSong
     decodeCell: decodeTmeCell,
     getCellFileOffset: stepAt,
     propagateSharedCells: true,
-    noteOffset,
+    playTranspose,
+    playInstrumentTranspose,
     effectPatches: (pattern, row, channel, cell) => {
       const off = stepAt(pattern, row, channel);
       if (off < 0) return { patches: [], noteUnchanged: false };
-      const shift = instrumentShift(pattern, off, channel);
-      const inst = cell.instrument ?? 0;
-      const kept = shownInstrument(buf[off + 1], shift) === inst; // unchanged: keep the stored byte
-      const raw = kept ? buf[off + 1] : inst === 0 || shift === 0 ? inst : ((inst - 1 - shift) & 31) + 1;
       const step = buf.subarray(off, off + TME_STEP_SIZE);
-      const fields = tmeFieldPatches(step, cell, raw);
+      const fields = tmeFieldPatches(step, cell, cell.instrument ?? 0);
       // The note byte goes in here too (the generic encode would write the carrier over the field patches).
-      const shiftNote = noteOffset(pattern, row, channel);
-      if (shiftNote !== null) {
-        const nb = encodeTmeCell({ ...cell, note: (cell.note ?? 0) > 0 && (cell.note ?? 0) < 97 ? (cell.note ?? 0) - shiftNote : cell.note, period: decodeTmeCell(step).period })[0];
-        if (nb !== step[0]) fields.set(0, nb);
-      }
+      const nb = encodeTmeCell({ ...cell, period: decodeTmeCell(step).period })[0];
+      if (nb !== step[0]) fields.set(0, nb);
       return { patches: [...fields].map(([i, v]) => [off + i, v] as [number, number]), noteUnchanged: true };
     },
   };

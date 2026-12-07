@@ -1,11 +1,11 @@
 /**
  * TMEEncoder - the 6-byte step of The Musical Enlightenment from a grid cell.
  *
- * A step is [note, instrument, list, volume, flags, param] (musicalenlightenment.c step_from). The grid shows the note,
- * instrument (with the track's instrument transpose, done by the parser), effect 1 (slide / portamento / arpeggio from
+ * A step is [note, instrument, list, volume, flags, param] (musicalenlightenment.c step_from). The grid shows the typed note
+ * and instrument (the position transposes are play-time: TMEParser playTranspose / playInstrumentTranspose), effect 1 (slide / portamento / arpeggio from
  * flags + param), effect 2 (0C = the signed volume byte added to the instrument's volume); the six bytes also ride in the
  * invisible `period` carrier (byte i * 256^i), so an unedited cell encodes byte-exact. encodeTmeCell writes only the note
- * byte; instrument and effect bytes depend on the position, so TMEParser's effectPatches writes them via tmeFieldPatches. The note byte's top
+ * byte; TMEParser's effectPatches writes the instrument and effect bytes via tmeFieldPatches. The note byte's top
  * bit (tie: no retrigger) is kept; 0x7E (release) and 0x7F (stop) show as note 97.
  */
 import type { TrackerCell } from '@/types';
@@ -30,7 +30,7 @@ export function tmeUnpack(v: number): Uint8Array {
   return out;
 }
 
-/** The note a step byte stores (before the position's transpose): 0 none, 97 release/stop. */
+/** The note a step byte stores (the typed note; the position's transpose is play-time): 0 none, 97 release/stop. */
 export function tmeStoredNote(noteByte: number): number {
   const n = noteByte & 0x7f;
   if (n === 0) return 0;
