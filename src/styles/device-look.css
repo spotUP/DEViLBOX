@@ -280,15 +280,24 @@
   background: color-mix(in srgb, var(--ft-ab) 60%, #000) !important;
 }
 
-/* Instrument panel handle: part of the screen, not a grey case button. */
+/* Instrument panel handle: part of the screen, not a grey case button. Its left rule stays
+   visible, or it reads as one panel with the pitch fader and the fader looks off centre. */
 [data-format-device] :has(> [data-order-list]) > button {
   background: var(--color-tracker-row-highlight);
   color: var(--color-cell-note);
+  border-left-color: color-mix(in srgb, var(--color-cell-note) 45%, transparent);
 }
 
 /* Up / down arrows: no rubber fill, only the printed outline and glyph (owner 2026-12-07). */
-[data-format-device] .ft2-toolbar .ft2-arrow::before {
+[data-format-device] .ft2-toolbar :is(.ft2-arrow, .ft2-numeric-value)::before {
   content: none;
+}
+
+/* A value box that is a button (instrument picker) keeps the value box look of its siblings. */
+[data-format-device] .ft2-toolbar button.ft2-numeric-value {
+  background: var(--color-bg);
+  border-color: var(--color-border);
+  color: var(--color-accent);
 }
 
 [data-format-device] .ft2-toolbar .ft2-arrow {

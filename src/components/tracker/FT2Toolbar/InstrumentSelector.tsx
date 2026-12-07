@@ -113,7 +113,7 @@ export const InstrumentSelector: React.FC<InstrumentSelectorProps> = () => {
 
       {/* Clickable value that opens dropdown */}
       <button
-        className="ft2-numeric-value cursor-pointer hover:bg-dark-bgHover rounded px-1"
+        className="ft2-numeric-value cursor-pointer hover:bg-dark-bgHover"
         onClick={() => setShowDropdown(!showDropdown)}
         title="Select instrument"
       >
