@@ -97,7 +97,7 @@ const frameKeys = (ch: Chrome) => (ch.frame && ch.bevelLight && ch.bevelDark ? {
 } : {});
 /** Chrome font classes of the mock to the app's font keys (cardLooks FONTS): the three Topaz classes share one file. */
 const chromeFont = (f?: string) => (f?.startsWith('topaz') ? 'topaz' : f);
-// Measured cards: the keys cardLooks.ts does not hold by hand (chrome font, button bevel, frame and text shadow, `grid`, `grad`).
+// Measured cards: chrome font, bevel, frame and text shadow, `grid`, `grad`, and the card-only STRUCTURE keys (cardLooks.ts EDITOR_STRUCTURE overrides by hand).
 const cardStructures: Record<string, Record<string, unknown>> = {};
 const cardFallbacks: Record<string, { card: Record<string, unknown>; structure: Record<string, unknown>; formats: string[] }> = {};
 const claimed: string[] = [];
@@ -109,7 +109,9 @@ for (const raw of cards) {
   const ch: Chrome = e?.chrome ?? {};
   if (platforms[slug]) {
     // ProTracker 2.3 has its own frame, bars and shadow (pt23Look.ts); a frame pair here would raise its sunken pattern.
-    const keys = { ...(raw.grid ? { grid: raw.grid } : {}), ...(raw.grad ? { grad: raw.grad } : {}), ...(slug === 'protracker-2-3' ? {} : { ...(ch.font ? { font: chromeFont(ch.font) } : {}), ...(ch.bevelLight && ch.bevelDark ? { bevel: [ch.bevelLight, ch.bevelDark] } : {}), ...frameKeys(ch), ...(raw.shadow ?? ch.textShadow ? { shadow: raw.shadow ?? ch.textShadow } : {}) }) };
+    const keys = { ...(raw.grid ? { grid: raw.grid } : {}), ...(raw.grad ? { grad: raw.grad } : {}), ...(slug === 'protracker-2-3' ? {} : { ...(ch.font ? { font: chromeFont(ch.font) } : {}), ...(ch.bevelLight && ch.bevelDark ? { bevel: [ch.bevelLight, ch.bevelDark] } : {}), ...frameKeys(ch), ...(raw.shadow ?? ch.textShadow ? { shadow: raw.shadow ?? ch.textShadow } : {}),
+      // Card-only keys (buttons, labels, side panel, scope); grid, grad, font and bevel come from above.
+      ...Object.fromEntries(Object.entries(STRUCTURE).flatMap(([from, to]) => (!['grid', 'grad', 'font', 'bevel'].includes(from) && raw[from] !== undefined ? [[to, raw[from]]] : []))) }) };
     if (Object.keys(keys).length) cardStructures[slug] = keys;
     continue;
   }

@@ -268,15 +268,18 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     "protracker-2-3": {
       "roles": {
         "rowBg": "#000000",
+        "rowAltBg": "#171717",
         "cursorRowBg": "#888888",
         "cursorRowText": "#000000",
         "cursorBg": "#dd0044",
         "cursorText": "#000000",
         "note": "#3344ff",
         "instrument": "#3344ff",
+        "volume": "#3344ff",
         "effect": "#3344ff",
         "effectParam": "#3344ff",
         "rowNumber": "#3344ff",
+        "rowNumberBeat": "#3344ff",
         "separator": "#bbbbbb"
       },
       "chrome": {
@@ -289,17 +292,21 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     "fasttracker-2": {
       "roles": {
         "rowBg": "#000000",
-        "cursorRowBg": "#285586",
-        "cursorRowText": "#ffffff",
+        "rowAltBg": "#000000",
+        "cursorRowBg": "#2c3034",
+        "cursorRowText": "#dfdfe3",
         "cursorBg": "#9696b6",
         "cursorText": "#000000",
-        "note": "#9ed2ff",
-        "instrument": "#9ed2ff",
-        "volume": "#9ed2ff",
-        "effect": "#9ed2ff",
-        "effectParam": "#9ed2ff",
-        "rowNumber": "#9ed2ff",
-        "separator": "#285586"
+        "note": "#7d92aa",
+        "instrument": "#7d92aa",
+        "volume": "#7d92aa",
+        "effect": "#7d92aa",
+        "effectParam": "#7d92aa",
+        "rowNumber": "#7d92aa",
+        "rowNumberBeat": "#becbdb",
+        "separator": "#285586",
+        "channelHeaderBg": "#2c3034",
+        "channelHeaderText": "#ffffff"
       },
       "chrome": {
         "panel": "#2c3034",
@@ -311,7 +318,7 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     "impulse-tracker-2": {
       "roles": {
         "rowBg": "#000000",
-        "rowAltBg": "#35312d",
+        "rowAltBg": "#1c1512",
         "rowAltBg2": "#59413d",
         "cursorRowBg": "#7d5945",
         "cursorRowText": "#459a49",
@@ -343,6 +350,7 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "effect": "#808000",
         "effectParam": "#808000",
         "rowNumber": "#000000",
+        "rowNumberBeat": "#000000",
         "separator": "#a0a0a0",
         "channelHeaderBg": "#f0f0f0",
         "channelHeaderText": "#000000"
@@ -356,10 +364,11 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     },
     "furnace": {
       "roles": {
-        "rowBg": "#1a1a1a",
-        "rowAltBg": "#333333",
+        "rowBg": "#040404",
+        "rowAltBg": "#222222",
         "rowAltBg2": "#2e3d47",
-        "cursorRowBg": "#535353",
+        "cursorRowBg": "#1a4d80",
+        "cursorRowText": "#ffffff",
         "cursorBg": "#1a4d80",
         "cursorText": "#ffffff",
         "note": "#ffffff",
@@ -368,8 +377,9 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "effect": "#ffff00",
         "effectParam": "#ffff00",
         "rowNumber": "#80ccff",
+        "rowNumberBeat": "#80ccff",
         "separator": "#333333",
-        "channelHeaderBg": "#33ccff",
+        "channelHeaderBg": "#303033",
         "channelHeaderText": "#ffffff"
       }
     },
@@ -379,6 +389,7 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowAltBg": "#101000",
         "rowAltBg2": "#202000",
         "cursorRowBg": "#3020a0",
+        "cursorRowText": "#00ff00",
         "cursorBg": "#808080",
         "note": "#00ff00",
         "instrument": "#80ff80",
@@ -401,11 +412,14 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     "goattracker-2": {
       "roles": {
         "rowBg": "#000000",
-        "cursorRowText": "#a1ffa1",
+        "rowAltBg": "#0d0d0d",
+        "cursorRowBg": "#6c6c6c",
+        "cursorRowText": "#ffffff",
         "cursorBg": "#a1ffa1",
         "cursorText": "#000000",
         "note": "#959595",
         "instrument": "#959595",
+        "volume": "#cacaca",
         "effect": "#cacaca",
         "effectParam": "#cacaca",
         "rowNumber": "#959595",
@@ -417,34 +431,40 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     "sid-factory-ii": {
       "roles": {
         "rowBg": "#000080",
+        "rowAltBg": "#000080",
         "cursorRowBg": "#000060",
-        "cursorRowText": "#c0c0c0",
+        "cursorRowText": "#ffff60",
         "cursorBg": "#0000ff",
         "cursorText": "#ffffff",
         "note": "#888888",
-        "instrument": "#bfbf00",
+        "instrument": "#40ff40",
+        "volume": "#8080ff",
         "effect": "#bfbf00",
+        "effectParam": "#bfbf00",
         "rowNumber": "#888888",
         "rowNumberBeat": "#ffffff",
         "separator": "#202020",
-        "channelHeaderBg": "#202020",
+        "channelHeaderBg": "#000080",
         "channelHeaderText": "#707070"
       }
     },
     "hivelytracker": {
       "roles": {
         "rowBg": "#000000",
+        "rowAltBg": "#000000",
         "cursorRowBg": "#446688",
         "cursorRowText": "#aaccee",
         "cursorBg": "#aaccee",
         "cursorText": "#000000",
         "note": "#aaccee",
         "instrument": "#aaccee",
+        "volume": "#aaccee",
         "effect": "#aaccee",
         "effectParam": "#aaccee",
         "rowNumber": "#aaccee",
+        "rowNumberBeat": "#d6e6ff",
         "separator": "#113355",
-        "channelHeaderBg": "#113355",
+        "channelHeaderBg": "#446688",
         "channelHeaderText": "#ffffff"
       },
       "chrome": {
@@ -457,6 +477,8 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     "klystrack": {
       "roles": {
         "rowBg": "#000000",
+        "rowAltBg": "#000000",
+        "cursorRowBg": "#622f5f",
         "cursorRowText": "#ffffff",
         "note": "#a0c9d0",
         "instrument": "#00c8e8",
@@ -464,7 +486,8 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "effect": "#00c8e8",
         "effectParam": "#00c8e8",
         "rowNumber": "#a0c9d0",
-        "rowNumberBeat": "#ffffff",
+        "rowNumberBeat": "#619fac",
+        "channelHeaderBg": "#647073",
         "channelHeaderText": "#ffffff"
       },
       "chrome": {
@@ -489,25 +512,29 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "effectParam": "#536b71",
         "rowNumber": "#454455",
         "rowNumberBeat": "#414050",
-        "separator": "#8e8e9f"
+        "separator": "#8e8e9f",
+        "channelHeaderBg": "#f0f0f0",
+        "channelHeaderText": "#000000"
       }
     },
     "scream-tracker-3": {
       "roles": {
         "rowBg": "#000000",
-        "rowAltBg": "#302c28",
+        "rowAltBg": "#302d28",
+        "cursorRowBg": "#49423c",
+        "cursorRowText": "#979797",
         "cursorBg": "#ffdf86",
         "cursorText": "#000000",
-        "note": "#9a9692",
-        "instrument": "#9a9692",
-        "volume": "#9a9692",
-        "effect": "#9a9692",
-        "effectParam": "#9a9692",
-        "rowNumber": "#514528",
-        "rowNumberBeat": "#514528",
+        "note": "#979797",
+        "instrument": "#979797",
+        "volume": "#979797",
+        "effect": "#979797",
+        "effectParam": "#979797",
+        "rowNumber": "#554720",
+        "rowNumberBeat": "#554720",
         "separator": "#a69255",
-        "channelHeaderBg": "#a69255",
-        "channelHeaderText": "#514528"
+        "channelHeaderBg": "#594717",
+        "channelHeaderText": "#f9dc8c"
       },
       "chrome": {
         "panel": "#a69255",
@@ -538,13 +565,16 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     "ultimate-soundtracker": {
       "roles": {
         "rowBg": "#000000",
+        "rowAltBg": "#171717",
         "cursorRowBg": "#997755",
         "cursorRowText": "#000000",
         "note": "#006699",
         "instrument": "#006699",
+        "volume": "#006699",
         "effect": "#006699",
         "effectParam": "#006699",
         "rowNumber": "#006699",
+        "rowNumberBeat": "#006699",
         "separator": "#aa8866",
         "channelHeaderBg": "#997755",
         "channelHeaderText": "#553311"
@@ -559,15 +589,18 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     "noisetracker": {
       "roles": {
         "rowBg": "#000000",
+        "rowAltBg": "#171717",
         "cursorRowBg": "#777777",
         "cursorRowText": "#000000",
         "cursorBg": "#aa0000",
         "cursorText": "#000000",
-        "note": "#0044dd",
-        "instrument": "#0044dd",
-        "effect": "#0044dd",
-        "effectParam": "#0044dd",
-        "rowNumber": "#0044dd",
+        "note": "#003cd7",
+        "instrument": "#003cd7",
+        "volume": "#003cd7",
+        "effect": "#003cd7",
+        "effectParam": "#003cd7",
+        "rowNumber": "#003cd7",
+        "rowNumberBeat": "#003cd7",
         "separator": "#777777",
         "channelHeaderBg": "#777777",
         "channelHeaderText": "#aaaaaa"
@@ -637,19 +670,25 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     },
     "deflemask": {
       "roles": {
-        "rowBg": "#262326",
-        "rowAltBg": "#37393b",
-        "cursorRowBg": "#242426",
-        "note": "#79797b",
-        "instrument": "#3c6484",
-        "effect": "#325b84",
-        "rowNumber": "#727272"
+        "rowBg": "#242426",
+        "rowAltBg": "#39393b",
+        "cursorRowBg": "#4f4f4f",
+        "cursorRowText": "#efefef",
+        "note": "#e1e0e3",
+        "instrument": "#4e93d3",
+        "volume": "#35a04c",
+        "effect": "#dc7067",
+        "effectParam": "#dc7067",
+        "rowNumber": "#787878",
+        "rowNumberBeat": "#7b7b7b",
+        "channelHeaderBg": "#181818",
+        "channelHeaderText": "#01c322"
       }
     },
     "psycle": {
       "roles": {
         "rowBg": "#3E3E3E",
-        "rowAltBg": "#363636",
+        "rowAltBg": "#595959",
         "rowAltBg2": "#595959",
         "cursorRowBg": "#007B9F",
         "cursorRowText": "#FFFFFF",
@@ -675,17 +714,19 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     },
     "madtracker-2": {
       "roles": {
-        "rowBg": "#343434",
-        "cursorRowBg": "#f3f3f4",
-        "cursorRowText": "#343434",
+        "rowBg": "#36362f",
+        "rowAltBg": "#36362f",
+        "cursorRowBg": "#ece9d8",
+        "cursorRowText": "#000000",
         "cursorBg": "#387888",
         "cursorText": "#f3f3f4",
-        "note": "#d7d7d8",
-        "instrument": "#d7d7d8",
-        "volume": "#d7d7d8",
-        "effect": "#d7d7d8",
-        "effectParam": "#d7d7d8",
+        "note": "#aca899",
+        "instrument": "#aca899",
+        "volume": "#aca899",
+        "effect": "#aca899",
+        "effectParam": "#aca899",
         "rowNumber": "#909094",
+        "rowNumberBeat": "#909094",
         "separator": "#d7d7d8",
         "channelHeaderBg": "#343434",
         "channelHeaderText": "#909094"
@@ -694,30 +735,36 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     "cheesecutter": {
       "roles": {
         "rowBg": "#000000",
-        "cursorRowBg": "#342878",
-        "cursorRowText": "#fcfcfc",
-        "note": "#949494",
-        "instrument": "#6c6c6c",
-        "effect": "#949494",
-        "effectParam": "#6c6c6c",
-        "rowNumber": "#949494",
+        "rowAltBg": "#000000",
+        "cursorRowBg": "#352879",
+        "cursorRowText": "#ffffff",
+        "note": "#959595",
+        "instrument": "#959595",
+        "volume": "#959595",
+        "effect": "#959595",
+        "effectParam": "#959595",
+        "rowNumber": "#444444",
+        "rowNumberBeat": "#6c6c6c",
         "separator": "#444444",
         "channelHeaderBg": "#000000",
-        "channelHeaderText": "#fcfcfc"
+        "channelHeaderText": "#ffffff"
       }
     },
     "ahx": {
       "roles": {
         "rowBg": "#000000",
+        "rowAltBg": "#171717",
         "cursorRowBg": "#595465",
         "cursorRowText": "#ffffff",
         "cursorBg": "#1080c0",
         "cursorText": "#ffffff",
         "note": "#cdcce0",
         "instrument": "#cdcce0",
+        "volume": "#cdcce0",
         "effect": "#cdcce0",
         "effectParam": "#cdcce0",
         "rowNumber": "#cdcce0",
+        "rowNumberBeat": "#cdcce0",
         "separator": "#cdcce0",
         "channelHeaderBg": "#9b8791",
         "channelHeaderText": "#ffffff"
@@ -732,17 +779,20 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     "octamed": {
       "roles": {
         "rowBg": "#000000",
+        "rowAltBg": "#171717",
         "cursorRowBg": "#666677",
         "cursorRowText": "#9999aa",
         "cursorBg": "#ff0000",
         "cursorText": "#9999aa",
         "note": "#cccccc",
         "instrument": "#cccccc",
+        "volume": "#cccccc",
         "effect": "#cccccc",
         "effectParam": "#cccccc",
         "rowNumber": "#cccccc",
-        "channelHeaderBg": "#000000",
-        "channelHeaderText": "#ffaaaa"
+        "rowNumberBeat": "#cccccc",
+        "channelHeaderBg": "#1c1c1c",
+        "channelHeaderText": "#e4b4b8"
       },
       "chrome": {
         "panel": "#9a98a3",
@@ -753,13 +803,18 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     },
     "oktalyzer": {
       "roles": {
-        "rowBg": "#000022",
-        "note": "#bbbbcc",
-        "instrument": "#bbbbcc",
-        "effect": "#bbbbcc",
-        "effectParam": "#bbbbcc",
-        "rowNumber": "#bbbbcc",
-        "channelHeaderBg": "#000000",
+        "rowBg": "#000020",
+        "rowAltBg": "#000020",
+        "cursorRowBg": "#b2b2be",
+        "cursorRowText": "#000020",
+        "note": "#b2b2be",
+        "instrument": "#b2b2be",
+        "volume": "#b2b2be",
+        "effect": "#b2b6c2",
+        "effectParam": "#b2b6c2",
+        "rowNumber": "#b2b2be",
+        "rowNumberBeat": "#b2b2be",
+        "channelHeaderBg": "#000020",
         "channelHeaderText": "#ffffff"
       }
     },
@@ -780,16 +835,20 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     },
     "future-composer": {
       "roles": {
-        "rowBg": "#000000",
-        "note": "#b7b7b7",
-        "instrument": "#b7b7b7",
-        "volume": "#b7b7b7",
-        "effect": "#b7b7b7",
-        "effectParam": "#b7b7b7",
-        "rowNumber": "#b7b7b7",
-        "rowNumberBeat": "#858585",
+        "rowBg": "#141414",
+        "rowAltBg": "#222222",
+        "cursorRowBg": "#888888",
+        "cursorRowText": "#1c1c1c",
+        "note": "#8899dd",
+        "instrument": "#8877bb",
+        "volume": "#6688cc",
+        "effect": "#7766bb",
+        "effectParam": "#7766bb",
+        "rowNumber": "#5566cc",
+        "rowNumberBeat": "#ccccee",
         "separator": "#858585",
-        "channelHeaderBg": "#858585"
+        "channelHeaderBg": "#1c1c1c",
+        "channelHeaderText": "#7383d6"
       }
     },
     "soundmon": {
@@ -810,12 +869,16 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     "fred-editor": {
       "roles": {
         "rowBg": "#888888",
+        "rowAltBg": "#7c7c7c",
+        "cursorRowBg": "#1c1c1c",
+        "cursorRowText": "#888888",
         "note": "#000000",
         "instrument": "#000000",
         "volume": "#000000",
         "effect": "#000000",
         "effectParam": "#000000",
         "rowNumber": "#000000",
+        "rowNumberBeat": "#000000",
         "channelHeaderBg": "#bbbbaa",
         "channelHeaderText": "#000000"
       }
@@ -823,12 +886,18 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     "sonic-arranger": {
       "roles": {
         "rowBg": "#226677",
+        "rowAltBg": "#367483",
+        "cursorRowBg": "#ccccee",
+        "cursorRowText": "#226677",
         "note": "#ccccee",
         "instrument": "#ccccee",
         "volume": "#ccccee",
         "effect": "#ccccee",
         "effectParam": "#ccccee",
-        "rowNumber": "#ccccee"
+        "rowNumber": "#ccccee",
+        "rowNumberBeat": "#ccccee",
+        "channelHeaderBg": "#437d8b",
+        "channelHeaderText": "#ccccee"
       },
       "chrome": {
         "panel": "#2a6376",
@@ -840,13 +909,18 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     "tfmx-editor": {
       "roles": {
         "rowBg": "#000000",
+        "rowAltBg": "#171717",
+        "cursorRowBg": "#48b848",
+        "cursorRowText": "#000000",
         "note": "#48b848",
         "instrument": "#48b848",
+        "volume": "#48b848",
         "effect": "#48b848",
         "effectParam": "#48b848",
         "rowNumber": "#48b848",
-        "channelHeaderBg": "#000000",
-        "channelHeaderText": "#7a7a79"
+        "rowNumberBeat": "#48b848",
+        "channelHeaderBg": "#9c9c9c",
+        "channelHeaderText": "#1c1c1c"
       },
       "chrome": {
         "panel": "#9c9c9c",
@@ -857,8 +931,19 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     },
     "digital-mugician": {
       "roles": {
-        "channelHeaderBg": "#506090",
-        "channelHeaderText": "#f0f0f0"
+        "rowBg": "#000000",
+        "rowAltBg": "#000000",
+        "cursorRowBg": "#666666",
+        "cursorRowText": "#000000",
+        "note": "#ffffff",
+        "instrument": "#ffffff",
+        "volume": "#ffffff",
+        "effect": "#ffffff",
+        "effectParam": "#ffffff",
+        "rowNumber": "#ffffff",
+        "rowNumberBeat": "#808080",
+        "channelHeaderBg": "#556699",
+        "channelHeaderText": "#112255"
       },
       "chrome": {
         "panel": "#556699",
@@ -882,15 +967,18 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     },
     "musicline-editor": {
       "roles": {
-        "rowBg": "#818f88",
+        "rowBg": "#aaaaaa",
+        "rowAltBg": "#9c9c9c",
         "cursorRowBg": "#506ea4",
-        "cursorRowText": "#000000",
+        "cursorRowText": "#1c1c1c",
         "note": "#000000",
         "instrument": "#000000",
+        "volume": "#000000",
         "effect": "#000000",
         "effectParam": "#000000",
         "rowNumber": "#000000",
-        "channelHeaderBg": "#818f88",
+        "rowNumberBeat": "#000000",
+        "channelHeaderBg": "#aaaaaa",
         "channelHeaderText": "#f7f9f8"
       },
       "chrome": {
@@ -904,11 +992,18 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
       "roles": {
         "rowBg": "#000000",
         "rowAltBg": "#404040",
-        "cursorRowBg": "#404040",
+        "cursorRowBg": "#000000",
         "cursorRowText": "#ff0000",
         "note": "#8080ff",
-        "rowNumber": "#8080ff",
-        "separator": "#a0a0a0"
+        "instrument": "#8080ff",
+        "volume": "#8080ff",
+        "effect": "#a0a0a0",
+        "effectParam": "#a0a0a0",
+        "rowNumber": "#a0a0a0",
+        "rowNumberBeat": "#8080ff",
+        "separator": "#a0a0a0",
+        "channelHeaderBg": "#a0a0a0",
+        "channelHeaderText": "#000000"
       },
       "chrome": {
         "panel": "#a0a0a0",
@@ -920,6 +1015,7 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     "symphonie-pro": {
       "roles": {
         "rowBg": "#949494",
+        "rowAltBg": "#878787",
         "cursorRowBg": "#da030a",
         "cursorRowText": "#1a1a1a",
         "note": "#1a1a1a",
@@ -928,6 +1024,7 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "effect": "#1a1a1a",
         "effectParam": "#1a1a1a",
         "rowNumber": "#1a1a1a",
+        "rowNumberBeat": "#1a1a1a",
         "channelHeaderBg": "#949494",
         "channelHeaderText": "#1a1a1a"
       },
@@ -941,11 +1038,16 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     "music-assembler": {
       "roles": {
         "rowBg": "#306080",
+        "rowAltBg": "#436e8b",
+        "cursorRowBg": "#f0f6ff",
+        "cursorRowText": "#306080",
         "note": "#f0f6ff",
         "instrument": "#f0f6ff",
         "volume": "#f0f6ff",
         "effect": "#f0f6ff",
         "effectParam": "#f0f6ff",
+        "rowNumber": "#a3bacc",
+        "rowNumberBeat": "#a3bacc",
         "channelHeaderBg": "#a050c0",
         "channelHeaderText": "#100040"
       },
@@ -987,7 +1089,7 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     "sawteeth": {
       "roles": {
         "rowBg": "#d8d8d8",
-        "rowAltBg": "#dedede",
+        "rowAltBg": "#222222",
         "rowAltBg2": "#d4d4d4",
         "cursorRowBg": "#323cdc",
         "cursorRowText": "#ffffff",
@@ -999,12 +1101,15 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "effect": "#000000",
         "effectParam": "#000000",
         "rowNumber": "#000000",
-        "rowNumberBeat": "#000000"
+        "rowNumberBeat": "#000000",
+        "channelHeaderBg": "#ffcb00",
+        "channelHeaderText": "#000000"
       }
     },
     "velvet-studio": {
       "roles": {
         "rowBg": "#000000",
+        "rowAltBg": "#000000",
         "cursorRowBg": "#a2a2a2",
         "cursorRowText": "#000000",
         "cursorBg": "#a2a2a2",
@@ -1029,16 +1134,19 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     "tcb-tracker": {
       "roles": {
         "rowBg": "#000000",
-        "cursorRowBg": "#a86868",
+        "rowAltBg": "#000000",
+        "cursorRowBg": "#a06060",
         "cursorRowText": "#000000",
-        "note": "#a86868",
-        "instrument": "#a86868",
-        "effect": "#a86868",
-        "effectParam": "#a86868",
-        "rowNumber": "#a86868",
+        "note": "#a06060",
+        "instrument": "#a06060",
+        "volume": "#a06060",
+        "effect": "#a06060",
+        "effectParam": "#a06060",
+        "rowNumber": "#a06060",
+        "rowNumberBeat": "#a06060",
         "separator": "#884838",
-        "channelHeaderBg": "#884838",
-        "channelHeaderText": "#a86868"
+        "channelHeaderBg": "#804040",
+        "channelHeaderText": "#a06060"
       },
       "chrome": {
         "panel": "#804040",
@@ -1050,6 +1158,9 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     "digital-tracker": {
       "roles": {
         "rowBg": "#000000",
+        "rowAltBg": "#000000",
+        "cursorRowBg": "#416161",
+        "cursorRowText": "#c3c3c3",
         "note": "#416161",
         "instrument": "#416161",
         "volume": "#416161",
@@ -1085,6 +1196,7 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     "jaytrax": {
       "roles": {
         "rowBg": "#000044",
+        "rowAltBg": "#000044",
         "cursorRowBg": "#0000cc",
         "cursorRowText": "#ffffff",
         "cursorBg": "#0000cc",
@@ -1103,11 +1215,14 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     "monotone": {
       "roles": {
         "rowBg": "#000000",
+        "rowAltBg": "#000000",
         "cursorRowBg": "#AAAAAA",
         "cursorRowText": "#000000",
         "cursorBg": "#0000AA",
         "cursorText": "#FFFF55",
         "note": "#00AA00",
+        "instrument": "#00aa00",
+        "volume": "#00aa00",
         "effect": "#00AA00",
         "effectParam": "#00AA00",
         "rowNumber": "#00AA00",
@@ -1133,25 +1248,39 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     },
     "tfm-music-maker": {
       "roles": {
-        "rowBg": "#fefefe",
-        "rowAltBg": "#e2f2e2",
+        "rowBg": "#1e1e1e",
+        "rowAltBg": "#282828",
         "rowAltBg2": "#deedde",
-        "channelHeaderBg": "#9e9e9e"
+        "cursorRowBg": "#2e2e2e",
+        "cursorRowText": "#ffffff",
+        "note": "#f0f0f0",
+        "instrument": "#fbbf24",
+        "volume": "#22c55e",
+        "effect": "#f59e0b",
+        "effectParam": "#f59e0b",
+        "rowNumber": "#a0a0a0",
+        "rowNumberBeat": "#f0f0f0",
+        "channelHeaderBg": "#222222",
+        "channelHeaderText": "#f0f0f0"
       }
     },
     "nerdtracker-ii": {
       "roles": {
         "rowBg": "#000000",
-        "cursorRowBg": "#880808",
+        "rowAltBg": "#000000",
+        "cursorRowBg": "#780a03",
         "cursorRowText": "#c8c8c8",
         "cursorText": "#b8c858",
         "note": "#38a848",
         "instrument": "#38a848",
+        "volume": "#38a848",
         "effect": "#38a848",
         "effectParam": "#38a848",
+        "rowNumber": "#1c5424",
+        "rowNumberBeat": "#1c5424",
         "separator": "#989a99",
-        "channelHeaderBg": "#000000",
-        "channelHeaderText": "#989a99"
+        "channelHeaderBg": "#bababa",
+        "channelHeaderText": "#777777"
       }
     },
     "berotracker": {
@@ -1183,6 +1312,8 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
       "roles": {
         "rowBg": "#000000",
         "rowAltBg": "#283441",
+        "cursorRowBg": "#283441",
+        "cursorRowText": "#82bedf",
         "note": "#82bedf",
         "instrument": "#698a9a",
         "volume": "#698a9a",
@@ -1197,6 +1328,7 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     "multitracker": {
       "roles": {
         "rowBg": "#000000",
+        "rowAltBg": "#000000",
         "cursorRowBg": "#0055aa",
         "cursorRowText": "#ffffff",
         "cursorBg": "#0055aa",
@@ -1259,6 +1391,7 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     "ultra-tracker": {
       "roles": {
         "rowBg": "#000000",
+        "rowAltBg": "#000000",
         "cursorRowBg": "#0000aa",
         "cursorRowText": "#ffff55",
         "cursorBg": "#0000aa",
@@ -1303,6 +1436,7 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     "digitrakker": {
       "roles": {
         "rowBg": "#000000",
+        "rowAltBg": "#000000",
         "cursorRowBg": "#cbcbcb",
         "cursorRowText": "#000000",
         "cursorBg": "#cbcbcb",
@@ -1328,15 +1462,18 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     "real-tracker": {
       "roles": {
         "rowBg": "#000000",
-        "note": "#a8a8a8",
-        "instrument": "#a8a8a8",
-        "volume": "#a8a8a8",
-        "effect": "#a8a8a8",
-        "effectParam": "#a8a8a8",
-        "rowNumber": "#a8a8a8",
-        "rowNumberBeat": "#a8a8a8",
+        "rowAltBg": "#302c28",
+        "cursorRowBg": "#ffdf86",
+        "cursorRowText": "#000000",
+        "note": "#9a9692",
+        "instrument": "#9a9692",
+        "volume": "#9a9692",
+        "effect": "#9a9692",
+        "effectParam": "#9a9692",
+        "rowNumber": "#514528",
+        "rowNumberBeat": "#514528",
         "channelHeaderBg": "#00a8a8",
-        "channelHeaderText": "#000000"
+        "channelHeaderText": "#fcfcfc"
       },
       "chrome": {
         "panel": "#a8a8a8",
@@ -1367,6 +1504,9 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     "fm-tracker": {
       "roles": {
         "rowBg": "#000000",
+        "rowAltBg": "#000000",
+        "cursorRowBg": "#003d7d",
+        "cursorRowText": "#ffffff",
         "note": "#7d7d7d",
         "instrument": "#7d7d7d",
         "volume": "#7d7d7d",
@@ -1397,16 +1537,19 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     "multimedia-sound": {
       "roles": {
         "rowBg": "#a4a4a4",
+        "rowAltBg": "#959595",
         "cursorRowBg": "#f8f8f8",
         "cursorRowText": "#8898a8",
         "note": "#1c1c1c",
         "instrument": "#1c1c1c",
+        "volume": "#1c1c1c",
         "effect": "#1c1c1c",
         "effectParam": "#1c1c1c",
         "rowNumber": "#1c1c1c",
+        "rowNumberBeat": "#1c1c1c",
         "separator": "#3a3a3a",
-        "channelHeaderBg": "#a4a4a4",
-        "channelHeaderText": "#1c1c1c"
+        "channelHeaderBg": "#6286b7",
+        "channelHeaderText": "#f3f7f9"
       },
       "chrome": {
         "panel": "#acaaa9",
@@ -1431,14 +1574,17 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     "buzzic": {
       "roles": {
         "rowBg": "#ffffff",
+        "rowAltBg": "#e0e8e0",
+        "cursorRowBg": "#c0c0c0",
+        "cursorRowText": "#000000",
         "note": "#000000",
-        "instrument": "#000000",
-        "volume": "#000000",
-        "effect": "#000000",
-        "effectParam": "#000000",
+        "instrument": "#008080",
+        "volume": "#008000",
+        "effect": "#808000",
+        "effectParam": "#808000",
         "rowNumber": "#000000",
         "rowNumberBeat": "#000000",
-        "channelHeaderBg": "#d4d0c8",
+        "channelHeaderBg": "#f0f0f0",
         "channelHeaderText": "#000000"
       },
       "chrome": {
@@ -2878,19 +3024,19 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
     "card": {
       "chrome": "#888888",
       "chromeText": "#1c1c1c",
-      "bg": "#1c1c1c",
-      "alt": "#0a0a0a",
-      "beat": "#171717",
-      "cur": "#888888",
-      "curText": "#1c1c1c",
-      "note": "#3344ff",
-      "ins": "#3344ff",
-      "vol": "#3344ff",
-      "fx": "#3344ff",
-      "num": "#3344ff",
-      "numBeat": "#3344ff",
-      "head": "#555555",
-      "headText": "#bbbbbb"
+      "bg": "#030303",
+      "alt": "#030303",
+      "beat": "#030303",
+      "cur": "#543433",
+      "curText": "#CB9C9A",
+      "note": "#CB9C9A",
+      "ins": "#A36C6A",
+      "vol": "#CB9C9A",
+      "fx": "#A79898",
+      "num": "#965A59",
+      "numBeat": "#965A59",
+      "head": "#2F2E2E",
+      "headText": "#965A59"
     },
     "structure": {
       "font": "topaz"
@@ -3734,7 +3880,9 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
     "panelBevel": [
       "#553311",
       "#ccaa88"
-    ]
+    ],
+    "darkInput": true,
+    "sideBg": "#553311"
   },
   "noisetracker": {
     "font": "pt",
@@ -3751,7 +3899,9 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
       "#444444",
       "#aaaaaa"
     ],
-    "shadow": "#444444"
+    "shadow": "#444444",
+    "darkInput": true,
+    "scope": "#37c555"
   },
   "ahx": {
     "grid": "ahx",
@@ -3768,10 +3918,14 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
     "bevel": [
       "#cdcdcd",
       "#646270"
-    ]
+    ],
+    "btnBg": "#9a9ca8",
+    "btnBorder": "#000000",
+    "darkInput": true
   },
   "oktalyzer": {
-    "grid": "okt"
+    "grid": "okt",
+    "flat": true
   },
   "future-composer": {
     "grid": "fc",
@@ -3790,7 +3944,11 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
     ]
   },
   "fred-editor": {
-    "grid": "fred"
+    "grid": "fred",
+    "btnBg": "#babba9",
+    "btnBorder": "#000000",
+    "sideBg": "#000000",
+    "sideText": "#bcbcb8"
   },
   "sonic-arranger": {
     "grid": "sa",
@@ -3798,7 +3956,8 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
     "bevel": [
       "#c4d4ec",
       "#040404"
-    ]
+    ],
+    "labelText": "#6cbcd4"
   },
   "tfmx-editor": {
     "grid": "tfmx",
@@ -3806,7 +3965,9 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
     "bevel": [
       "#acacac",
       "#242424"
-    ]
+    ],
+    "btnBg": "#a8a8a8",
+    "btnBorder": "#242424"
   },
   "musicline-editor": {
     "grid": "ml",
@@ -3830,7 +3991,8 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
     "bevel": [
       "#f06060",
       "#902020"
-    ]
+    ],
+    "panelGap": "#306080"
   },
   "multimedia-sound": {
     "grid": "mms",
@@ -3845,14 +4007,33 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
     "bevel": [
       "#596169",
       "#0c1010"
-    ]
+    ],
+    "btnBevel": [
+      "#cbcbd3",
+      "#3c3c3c"
+    ],
+    "btnBg": "#828286",
+    "btnBorder": "#3c3c3c",
+    "btnText": "#000000",
+    "labelText": "#dfdfe3",
+    "scope": "#7d92aa"
+  },
+  "impulse-tracker-2": {
+    "sideBg": "#000000"
   },
   "openmpt": {
     "font": "vga",
     "bevel": [
       "#ffffff",
       "#a0a0a0"
-    ]
+    ],
+    "inBevel": true
+  },
+  "furnace": {
+    "btnBg": "#163757",
+    "btnBorder": "#393941",
+    "scope": "#f2f2ff",
+    "sideBg": "#040404"
   },
   "famitracker": {
     "font": "vga",
@@ -3861,26 +4042,50 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
       "#808080"
     ]
   },
+  "sid-factory-ii": {
+    "btnBg": "#000000",
+    "btnBorder": "#404040",
+    "scope": "#ffffff",
+    "sideBg": "#404040"
+  },
   "hivelytracker": {
     "font": "topaz",
     "bevel": [
       "#8899bb",
       "#113355"
-    ]
+    ],
+    "btnBg": "#446688",
+    "btnBorder": "#113355",
+    "scope": "#aaccee",
+    "sideBg": "#000000"
   },
   "klystrack": {
     "font": "vga",
     "bevel": [
       "#87947f",
       "#000000"
-    ]
+    ],
+    "btnBg": "#90a7a0",
+    "btnBorder": "#000000",
+    "sideBg": "#000000"
+  },
+  "vortex-tracker-ii": {
+    "sideBg": "#fefffa"
   },
   "scream-tracker-3": {
     "font": "vga",
     "bevel": [
       "#bfa04d",
       "#90825b"
-    ]
+    ],
+    "labelText": "#f9dc8c",
+    "sideBg": "#001000",
+    "sideText": "#1f9c26"
+  },
+  "scream-tracker-2": {
+    "labelText": "#00a8a8",
+    "sideBg": "#000000",
+    "sideText": "#00a8a8"
   },
   "icetracker": {
     "font": "topaz",
@@ -3903,14 +4108,38 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
     "bevel": [
       "#494949",
       "#2c2c2c"
-    ]
+    ],
+    "btnBg": "#5b5b5b",
+    "btnBorder": "#1a1a1a",
+    "labelText": "#999999",
+    "sideBg": "#464646",
+    "sideText": "#ffffff"
+  },
+  "deflemask": {
+    "btnBg": "#393939",
+    "btnBorder": "#181818",
+    "btnText": "#e0e0e0",
+    "labelText": "#e0e0e0",
+    "scope": "#708882",
+    "sideBg": "#090909",
+    "sideText": "#e1e1e1"
   },
   "psycle": {
     "font": "vga",
     "bevel": [
       "#555555",
       "#292929"
-    ]
+    ],
+    "btnBg": "#555555",
+    "btnBorder": "#292929",
+    "labelText": "#cdcdcd",
+    "sideBg": "#444444",
+    "sideText": "#18bde7"
+  },
+  "cheesecutter": {
+    "labelText": "#588d43",
+    "sideBg": "#000000",
+    "sideText": "#9ad284"
   },
   "digital-mugician": {
     "font": "topaz",
@@ -3925,56 +4154,155 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
     "bevel": [
       "#c0c0c0",
       "#808080"
-    ]
+    ],
+    "btnBg": "#a0a0b0",
+    "btnBorder": "#808090",
+    "scope": "#008000",
+    "sideBg": "#000000",
+    "sideText": "#8080ff"
+  },
+  "sawteeth": {
+    "btnBg": "#163757",
+    "btnBorder": "#393941",
+    "flat": true,
+    "scope": "#f2f2ff",
+    "sideBg": "#a8a8a8",
+    "sideText": "#000000"
   },
   "velvet-studio": {
     "font": "vga",
     "bevel": [
       "#dbd2d2",
       "#100808"
-    ]
+    ],
+    "btnBg": "#756d6d"
   },
   "tcb-tracker": {
     "font": "atarist",
     "bevel": [
       "#a06060",
       "#602020"
-    ]
+    ],
+    "btnBg": "#804040"
   },
   "digital-tracker": {
     "font": "atarist",
     "bevel": [
       "#a2a2aa",
       "#414149"
-    ]
+    ],
+    "btnBevel": [
+      "#a2a2aa",
+      "#414149"
+    ],
+    "btnBg": "#717179",
+    "btnBorder": "#414149",
+    "btnText": "#c3c3c3",
+    "labelText": "#92929a",
+    "scope": "#618282",
+    "sideBg": "#143030",
+    "sideText": "#618282"
+  },
+  "jaytrax": {
+    "btnBg": "#e3e3e3",
+    "btnBorder": "#a0a0a0",
+    "btnText": "#000000",
+    "labelText": "#000000",
+    "sideBg": "#ffffff",
+    "sideText": "#000000"
+  },
+  "monotone": {
+    "flat": true,
+    "labelText": "#AAAAAA",
+    "sideBg": "#000000",
+    "sideText": "#00AA00"
+  },
+  "tfm-music-maker": {
+    "btnBg": "#2c2c2c",
+    "btnBorder": "#383838",
+    "flat": true,
+    "labelText": "#a0a0a0",
+    "scope": "#f59e0b",
+    "sideBg": "#222222",
+    "sideText": "#a0a0a0"
+  },
+  "nerdtracker-ii": {
+    "flat": true,
+    "sideBg": "#01047b",
+    "sideText": "#dae4fe"
   },
   "berotracker": {
     "font": "vga",
     "bevel": [
       "#ffffff",
       "#808080"
-    ]
+    ],
+    "btnBg": "#d4d0c8"
+  },
+  "composer-669": {
+    "labelText": "#007d75"
+  },
+  "multitracker": {
+    "labelText": "#55aaff",
+    "sideBg": "#000055",
+    "sideText": "#00aaff"
+  },
+  "farandole-composer": {
+    "labelText": "#00b2ff",
+    "sideBg": "#281059",
+    "sideText": "#3996df"
   },
   "polytracker": {
     "font": "vga",
     "bevel": [
       "#ffffff",
       "#515151"
-    ]
+    ],
+    "btnBg": "#c2c2c2",
+    "btnBorder": "#515151",
+    "btnText": "#000000",
+    "labelText": "#820000",
+    "scope": "#c24141",
+    "sideBg": "#000000",
+    "sideText": "#ffffff"
+  },
+  "ultra-tracker": {
+    "btnBg": "#0000aa",
+    "btnBorder": "#aa0000",
+    "btnText": "#ffffff",
+    "labelText": "#ffff55",
+    "sideBg": "#000000",
+    "sideText": "#55ffff"
   },
   "imago-orpheus": {
     "font": "vga",
     "bevel": [
       "#458ebe",
       "#24384d"
-    ]
+    ],
+    "btnBg": "#2c5d7d",
+    "btnBorder": "#24384d",
+    "btnText": "#cfd7df",
+    "labelText": "#24384d",
+    "sideBg": "#2c5d7d",
+    "sideText": "#cfd7df"
   },
   "digitrakker": {
     "font": "vga",
     "bevel": [
       "#557dbe",
       "#183051"
-    ]
+    ],
+    "btnBevel": [
+      "#557dbe",
+      "#183051"
+    ],
+    "btnBg": "#305579",
+    "btnBorder": "#183051",
+    "btnText": "#cbcbcb",
+    "labelText": "#f7cb00",
+    "sideBg": "#305579",
+    "sideText": "#cbcbcb"
   },
   "real-tracker": {
     "font": "vga",
@@ -3983,12 +4311,27 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
       "#545454"
     ]
   },
+  "disorder-tracker-2": {
+    "btnBg": "#0000c3",
+    "btnBorder": "#4151ff",
+    "btnText": "#ffffff",
+    "labelText": "#00c3c3",
+    "sideBg": "#000051",
+    "sideText": "#a2a2a2"
+  },
+  "fm-tracker": {
+    "labelText": "#ff0000",
+    "sideBg": "#000000",
+    "sideText": "#7d7d7d"
+  },
   "buzzic": {
     "font": "vga",
     "bevel": [
       "#ffffff",
       "#808080"
-    ]
+    ],
+    "btnBg": "#d4d0c8",
+    "btnBorder": "#404040"
   }
 };
 
