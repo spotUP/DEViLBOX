@@ -27,21 +27,6 @@
   letter-spacing: 0 !important;
 }
 
-/* The 8px size is for chrome only. Text the user types and reads at length keeps the app's
-   size: text fields (channel names are labels and stay 8px), and a dialog's body (its header, footer and buttons stay chrome). */
-[data-format-treatments~="panelBevel"] body *:not(
-  textarea,
-  [contenteditable="true"],
-  input:is(:not([type]), [type="text"], [type="search"], [type="email"], [type="url"], [type="password"]):not([data-channel-header] *),
-  :is([data-ui="modal"], [role="dialog"]) > :not([data-ui="modal-header"], [data-ui="modal-footer"], .bg-ft2-header) :not(button, button *)
-) {
-  font-size: 8px !important;
-}
-
-[data-format-treatments~="panelBevel"] body :is(h1, h2, [class~="text-lg"], [class~="text-xl"], [class~="text-2xl"], [class~="text-3xl"]) {
-  font-size: 16px !important;
-}
-
 [data-format-treatments~="panelBevel"] body :is([class^="shadow"], [class*=" shadow"]):not(:focus-visible) {
   box-shadow: none;
 }
