@@ -39,33 +39,45 @@ export function isGeneratedName(name: string): boolean {
 /** Files read per directory: the corpus is one directory per format (46k files), so a few each
  *  still reach every format while the scan stays inside the test timeout. */
 const PER_DIR = 3;
+/** Files in one top-level corpus directory with one extension that may add no new pick in a row
+ *  before the rest of that group is skipped. Opening a file is the cost (deep nsf / iff-smus /
+ *  ad-lib artist trees held 7460 candidates for ~310 picks); measured 2026-12-07 this opens ~1000
+ *  files and still reaches every format key the full walk reached. */
+const GROUP_MISSES = 3;
 
-function walk(dir: string, out: string[]): void {
+/** Depth first, files of a directory before its subdirectories, so files at the top of a format
+ *  directory (often the odd format sharing an extension, e.g. ad-lib/astaris.imf) are seen first. */
+function* walk(dir: string): Generator<string> {
+  const entries = readdirSync(dir, { withFileTypes: true }).sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0));
   let taken = 0;
-  for (const e of readdirSync(dir).sort()) {
-    const p = join(dir, e);
-    const st = statSync(p);
-    if (st.isDirectory()) walk(p, out);
-    else if (taken < PER_DIR && st.size > 64 && st.size <= MAX_BYTES) { out.push(p); taken++; }
+  for (const e of entries) {
+    if (taken >= PER_DIR || !e.isFile()) continue;
+    const p = join(dir, e.name);
+    const size = statSync(p).size;
+    if (size > 64 && size <= MAX_BYTES) { taken++; yield p; }
   }
+  for (const e of entries) if (e.isDirectory()) yield* walk(join(dir, e.name));
 }
 
 interface Pick { path: string; key: string; module: string; parseFn: string; bytes: Uint8Array }
 
 function pickCorpus(): Pick[] {
-  const files: string[] = [];
-  walk(ROOT, files);
   const perKey = new Map<string, number>();
+  const misses = new Map<string, number>();
   const picks: Pick[] = [];
   const nativeKeys = new Set(FORMAT_REGISTRY.filter((f) => f.nativeParser).map((f) => f.key));
-  for (const path of files) {
+  for (const path of walk(ROOT)) {
     const name = path.slice(path.lastIndexOf('/') + 1);
+    const dot = name.lastIndexOf('.');
+    const group = `${path.slice(ROOT.length + 1).split('/')[0]}|${dot >= 0 ? name.slice(dot + 1).toLowerCase() : ''}`;
+    const miss = misses.get(group) ?? 0;
+    if (miss >= GROUP_MISSES) continue;
     const bytes = new Uint8Array(readFileSync(path));
     let fmt;
-    try { fmt = detectFormatFromContent(name, bytes); } catch { continue; }
-    if (!fmt || !fmt.nativeParser || !nativeKeys.has(fmt.key)) continue;
-    const n = perKey.get(fmt.key) ?? 0;
-    if (n >= PER_FORMAT) continue;
+    try { fmt = detectFormatFromContent(name, bytes); } catch { fmt = null; }
+    const n = fmt ? perKey.get(fmt.key) ?? 0 : 0;
+    if (!fmt || !fmt.nativeParser || !nativeKeys.has(fmt.key) || n >= PER_FORMAT) { misses.set(group, miss + 1); continue; }
+    misses.set(group, 0);
     perKey.set(fmt.key, n + 1);
     picks.push({ path, key: fmt.key, module: fmt.nativeParser.module, parseFn: fmt.nativeParser.parseFn, bytes });
   }
