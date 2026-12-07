@@ -1064,6 +1064,8 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     // Where a 01/02 slide stood at the next row, in 1/128 semitone above curNote (curNote is a whole note; a slide cut
     // short by an EDxx delay or an odd span ends between notes). A no-note slide row goes on from there.
     let slideRem = 0;
+    /** A 03 slide a note cut short of its target: [note it reached, 03 value]. Furnace slides on from there to the new note. */
+    let portaLeft: [number, number] | null = null;
     let fdsGain = 0; // FDS mod sweep gain left by the last instrument with mod depth > 0 (see the note row)
     // Last $60 byte the driver holds: pulse sweep ($4001/$4005, $08 = off) or triangle linearCount (famistudio_tri_lin, $ff).
     let hwSweep = 0x08, hwLin = 0xff;
@@ -1190,12 +1192,12 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     const resetLoop = (m.compatFlags?.loopModality ?? 2) !== 2;
     const saveSt = () => ({ envMode, lenIdx, triLin, furVol, furRaw, baked, bake, slideOps, slVol, slStep, slFrame, curIns, fdsMac, furDuty, dutyMac,
       vibPos, vibFrame, arpPos, arpFrame, pendCut, curInsIdx, curNote, vibXY, slideEnv, envCarry, slideRem, ovr: ovr && { ...ovr }, arpXY, keyOff, noteArp, insArp, insArpAt,
-      fineRaw, pmAt, heldSlide, fdsGain, hwSweep, hwLin });
+      fineRaw, pmAt, heldSlide, portaLeft, fdsGain, hwSweep, hwLin });
     let p1St: ReturnType<typeof saveSt> | null = null;
     /** Restore a saveSt() state dF frames / dTk ticks / dT row times later. */
     const loadSt = (b: ReturnType<typeof saveSt>, dF: number, dTk: number, dT: number): void => {
       ({ envMode, lenIdx, triLin, furVol, furRaw, baked, slideOps, slVol, slStep, curIns, furDuty, vibPos, arpPos, curInsIdx, curNote, vibXY,
-        slideEnv, envCarry, slideRem, arpXY, keyOff, noteArp, insArp, fineRaw, heldSlide, fdsGain, hwSweep, hwLin } = b);
+        slideEnv, envCarry, slideRem, arpXY, keyOff, noteArp, insArp, fineRaw, heldSlide, portaLeft, fdsGain, hwSweep, hwLin } = b);
       slFrame = b.slFrame + dF; vibFrame = b.vibFrame + dTk; arpFrame = b.arpFrame + dTk; insArpAt = b.insArpAt + dF;
       pendCut = b.pendCut < 0 ? -1 : b.pendCut + dF;
       bake = b.bake && { ...b.bake, frame: b.bake.frame + dF };
@@ -1377,6 +1379,11 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
           if (hwHere) ops.push(0x5f, (envMode << 4) | (lenHere || (ch === NOISE_CH && envMode !== envMode0) ? 1 : 0), lenIdx << 3);
           if (slideFx) heldSlide = (slideFx === 0x01 || slideFx === 0x02) && slideVal > 0 ? [slideFx, slideVal] : null;
           else if (n > 0 && heldSlide && withHeld) [slideFx, slideVal] = heldSlide;
+          // A note with no slide effect while a 03 is still short of its target: Furnace keeps the porta and slides from the
+          // reached pitch to the new note (carve_your_own_path triangle pattern 1 rows 12-13: B-4 G-5 0308, then A-5).
+          const portaFrom = !slideFx && n > 0 && portaLeft ? portaLeft[0] : 0;
+          if (portaFrom) [slideFx, slideVal] = [0x03, portaLeft![1]];
+          if (n > 0 || slideFx) portaLeft = null;
           const src = n > 0 ? n : curNote;
           const rem = n > 0 ? 0 : slideRem; // a note sets the pitch to the note
           if (n > 0 || slideFx) slideRem = 0;
@@ -1655,7 +1662,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             // An override persists across notes and instrument changes in the engine: send it only when it changes.
             // The engine reads the row before its envelope update, so the frame an op lands on is the row frame plus the ED delay.
             const opFrame = seq[ri].frame + (delay > 0 ? Math.round(delay * perTick) : 0);
-            if (pid >= 0 && vibMerged.has(ri) && vibOn === slideEnv && slideEnv >= 0) { /* this vibrato runs inside the slide envelope */ }
+            if (vibMerged.has(ri) && vibOn === slideEnv && slideEnv >= 0) { /* this vibrato (or its stop) runs inside the slide envelope */ }
             else if (pid >= 0) { if (vibOn !== pid) { ovrBefore = ovr ? overrideValue(ovr, opFrame - ovr.at - 1) : envCarry; ops.push(0x49, { env: pid }); ovr = pidEnv.v && { ...pidEnv.v, at: opFrame, base: pidBase }; } vibOn = pid; }
             else if (vibOn !== -1) {
               // 0x4a only clears the override flag: the engine keeps reading the vibrato envelope (address and pointer stay)
@@ -1790,8 +1797,11 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             // FamiStudio step covers the same span in the same time (period-linear, so the curve differs on long slides).
             const linStep = (a: number, b: number, semi: number): number => 2 * Math.abs(pFrom(a) - pFrom(b)) / Math.max(1, Math.abs(b - a) / semi * perTick);
             if (slideFx === 0x03) {
-              if (n > 0 && curNote > 0 && n !== curNote && slideVal > 0) {
-                from = curNote; to = n; noAttack = true;
+              if (n > 0 && curNote > 0 && n !== (portaFrom || curNote) && slideVal > 0) {
+                from = portaFrom || curNote; to = n; noAttack = true;
+                // shortcut: only a whole-semitone reached pitch carries on (from is a note number); a fraction needs a units offset like slideRem.
+                const moved = slideVal * slideUnit * span(ri) * perFrame;
+                if (linear && moved < Math.abs(to - from) * 128 && moved % 128 === 0) portaLeft = [from + Math.sign(to - from) * moved / 128, slideVal];
                 // A porta note does not restart the instrument's arp macro (Furnace sends no note-on, the driver's 0x43 keeps the envelopes).
                 if (insArpWas && curInsIdx === insWas) { insArp = insArpWas; insArpAt = arpWas; }
                 mag = linear ? linStep(from, to, slideVal * slideUnit / 128) : 2 * slideVal * perFrame;
@@ -1883,8 +1893,11 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
                     // So does a 04xy that changes the running vibrato: the 0x50 fallback plays the target note under a vibrato
                     // envelope scaled for the start note (sweatsmile_bossfight pulse2 order 6 row 2: E164 under 0454, 0464 at
                     // row 10; +-7 periods around 380 for Furnace's +-5).
-                    const v = c.effects.find((e) => e.type === 0x04)?.value ?? 0;
-                    if (!vibOk || !(v >> 4) || !(v & 15) || c.effects.some((e) => arpSet(e) || e.type === 0xe5)) return false;
+                    // A 04 that stops the vibrato (no value byte = 0400, or depth 0) goes in too: vibAt adds nothing from its
+                    // row on (carve_your_own_path triangle order 17 row 37: 04 with no value 3 frames into 0302 under 0488; the
+                    // unclamped -1 ran as depth 15, 52 played 54).
+                    const v = Math.max(0, c.effects.find((e) => e.type === 0x04)?.value ?? 0);
+                    if (!vibOk || ((v & 15) && !(v >> 4)) || c.effects.some((e) => arpSet(e) || e.type === 0xe5)) return false;
                     lateVibs.push({ j, xy: v }); continue;
                   }
                   if (lateVibs.length) return false;
@@ -2010,8 +2023,11 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             // baseFreq by the speed and stops on the target; playback.cpp:2534-2547 runs it on the first tick). A 0x50 step is
             // capped at 127 half-periods, so play the target note (no attack for 03 / no-note E1/E2) instead of a slowed slide
             // (infinity_lp0 pulse2 frame 2379: 03 8F F-3 -> B-3, Furnace 229 on the row, 0x50 step 127 played 264).
-            const rowTick = !linear && !m.compatFlags?.noSlidesOnFirstTick && to !== from && mag > 127.5
-              && (slideFx === 0x03 ? slideVal : slideFx === 0xe1 || slideFx === 0xe2 ? (slideVal >> 4) * 4 : 0) >= Math.abs(pFrom(from) - pFrom(to));
+            // Linear pitch: the speed is x pitchSlideSpeed in 1/128 semitone (playback.cpp:2546; carve_your_own_path pulse2 03FF,
+            // Furnace 211 -> 317 on the row, step 127 played 274 first).
+            const portaSpeed = slideFx === 0x03 ? slideVal : slideFx === 0xe1 || slideFx === 0xe2 ? (slideVal >> 4) * 4 : 0;
+            const rowTick = !m.compatFlags?.noSlidesOnFirstTick && to !== from && mag > 127.5
+              && (linear ? portaSpeed * slideUnit >= Math.abs(to - from) * 128 : portaSpeed >= Math.abs(pFrom(from) - pFrom(to)));
             if (envTo) { /* sent as a pitch envelope above */ } else if (rowTick) {
               if (noAttack) tail.push(0x43);
               rowByte = to >= 13 && to <= 75 ? [to - 12] : [0x40, to];

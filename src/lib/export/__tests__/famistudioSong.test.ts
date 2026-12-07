@@ -493,6 +493,17 @@ describe('furnaceToFamistudio', () => {
     expect(at).toBeGreaterThanOrEqual(0);
     expect(song.music.includes(0x43)).toBe(true);
   });
+  it('slides on from the reached pitch when a plain note cuts a 03 short of its target (carve_your_own_path triangle pattern 1 rows 12-13)', () => {
+    // 0320 = 1 semitone per tick: A-4 to A-5 reaches D#5 in one row; the plain B-5 then slides from D#5, not from A-5 and not as a jump.
+    const cut = music({ 0: { 0: A4, 2: { note: 9, octave: 5, ...fx(0x03, 0x20) }, 3: { note: 11, octave: 5 } } });
+    const full = music({ 0: { 0: A4, 2: { note: 3, octave: 5, ...fx(0x03, 0x20) }, 3: { note: 11, octave: 5, ...fx(0x03, 0x20) } } });
+    expect(Array.from(cut.music)).toEqual(Array.from(full.music));
+  });
+  it('reads a bare 04 (no value) mid-slide as 0400, vibrato off (carve_your_own_path triangle order 17 row 37)', () => {
+    // The -1 value ran as 04FF inside the envelope (52 played 54); it must convert exactly like 0400.
+    const cells = (stop: number) => ({ 0: { 0: A4, 2: fx(0x04, 0x88), 4: { note: 1, octave: 5, ...fx(0x03, 0x10) }, 5: fx(0x04, stop) } });
+    expect(Array.from(music(cells(-1)).music)).toEqual(Array.from(music(cells(0)).music));
+  });
   it('cancels only the slide envelope steps an ED note delay lets play before the next row (NES 118)', () => {
     // turtle_byte pulse2 frame 403: ED01 attacks a frame late, so the engine offset was 216, not the envelope end 242.
     const song = (ed: boolean) => music({ 0: {
