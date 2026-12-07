@@ -1,0 +1,98 @@
+/*
+ * ProTracker 2.3 look (spike, owner 2026-12-07). Active only when a format theme
+ * carries the `panelBevel` treatment (src/stores/pt23Look.ts, flag `pt23LookEnabled`).
+ * Design: card "Amiga: ProTracker 2.3 (DEViLBOX layout)" in
+ * thoughts/shared/design/editor-palettes/index.html. Colours are theme tokens:
+ * panel = --color-bg-secondary, bevel light = --color-border-light, bevel dark = --color-border.
+ * Frames follow pt2-clone drawFramework1 (raised: light top+left, dark bottom+right;
+ * the top-right and bottom-left corner pixels stay panel colour) and drawFramework2 (sunken).
+ */
+/* Built from pt2-clone fontBMP, BSD-3: public/fonts/pt2-LICENSE.txt. */
+@font-face { font-family: 'PT2'; src: url('/fonts/pt2.ttf') format('truetype'); font-display: swap; }
+
+[data-format-treatments~="panelBevel"] {
+  --ft-raised: linear-gradient(var(--color-bg-secondary),var(--color-bg-secondary)) top right/1px 1px no-repeat, linear-gradient(var(--color-bg-secondary),var(--color-bg-secondary)) bottom left/1px 1px no-repeat, linear-gradient(var(--color-border-light),var(--color-border-light)) top left/100% 1px no-repeat, linear-gradient(var(--color-border-light),var(--color-border-light)) top left/1px 100% no-repeat, linear-gradient(var(--color-border),var(--color-border)) bottom right/100% 1px no-repeat, linear-gradient(var(--color-border),var(--color-border)) bottom right/1px 100% no-repeat, var(--color-bg-secondary);
+  --ft-sunken: linear-gradient(var(--color-bg-secondary),var(--color-bg-secondary)) top right/1px 1px no-repeat, linear-gradient(var(--color-bg-secondary),var(--color-bg-secondary)) bottom left/1px 1px no-repeat, linear-gradient(var(--color-border),var(--color-border)) top left/100% 1px no-repeat, linear-gradient(var(--color-border),var(--color-border)) top left/1px 100% no-repeat, linear-gradient(var(--color-border-light),var(--color-border-light)) bottom right/100% 1px no-repeat, linear-gradient(var(--color-border-light),var(--color-border-light)) bottom right/1px 100% no-repeat, var(--color-bg-secondary);
+  /* Arrow pixels from pt2-clone src/gfx/bmp/tracker.bmp (11x11 buttons at x=98 up, x=109 down): light shape, dark copy one pixel down-right. One box-shadow per pixel. */
+  --ft-arrow-up: 5px 2px 0 var(--color-border-light), 4px 3px 0 var(--color-border-light), 5px 3px 0 var(--color-border-light), 6px 3px 0 var(--color-border-light), 3px 4px 0 var(--color-border-light), 4px 4px 0 var(--color-border-light), 5px 4px 0 var(--color-border-light), 6px 4px 0 var(--color-border-light), 7px 4px 0 var(--color-border-light), 4px 5px 0 var(--color-border-light), 5px 5px 0 var(--color-border-light), 6px 5px 0 var(--color-border-light), 4px 6px 0 var(--color-border-light), 5px 6px 0 var(--color-border-light), 6px 6px 0 var(--color-border-light), 4px 7px 0 var(--color-border-light), 5px 7px 0 var(--color-border-light), 6px 7px 0 var(--color-border-light), 6px 3px 0 var(--color-border), 5px 4px 0 var(--color-border), 6px 4px 0 var(--color-border), 7px 4px 0 var(--color-border), 4px 5px 0 var(--color-border), 5px 5px 0 var(--color-border), 6px 5px 0 var(--color-border), 7px 5px 0 var(--color-border), 8px 5px 0 var(--color-border), 5px 6px 0 var(--color-border), 6px 6px 0 var(--color-border), 7px 6px 0 var(--color-border), 5px 7px 0 var(--color-border), 6px 7px 0 var(--color-border), 7px 7px 0 var(--color-border), 5px 8px 0 var(--color-border), 6px 8px 0 var(--color-border), 7px 8px 0 var(--color-border);
+  --ft-arrow-down: 4px 2px 0 var(--color-border-light), 5px 2px 0 var(--color-border-light), 6px 2px 0 var(--color-border-light), 4px 3px 0 var(--color-border-light), 5px 3px 0 var(--color-border-light), 6px 3px 0 var(--color-border-light), 4px 4px 0 var(--color-border-light), 5px 4px 0 var(--color-border-light), 6px 4px 0 var(--color-border-light), 3px 5px 0 var(--color-border-light), 4px 5px 0 var(--color-border-light), 5px 5px 0 var(--color-border-light), 6px 5px 0 var(--color-border-light), 7px 5px 0 var(--color-border-light), 4px 6px 0 var(--color-border-light), 5px 6px 0 var(--color-border-light), 6px 6px 0 var(--color-border-light), 5px 7px 0 var(--color-border-light), 5px 3px 0 var(--color-border), 6px 3px 0 var(--color-border), 7px 3px 0 var(--color-border), 5px 4px 0 var(--color-border), 6px 4px 0 var(--color-border), 7px 4px 0 var(--color-border), 5px 5px 0 var(--color-border), 6px 5px 0 var(--color-border), 7px 5px 0 var(--color-border), 4px 6px 0 var(--color-border), 5px 6px 0 var(--color-border), 6px 6px 0 var(--color-border), 7px 6px 0 var(--color-border), 8px 6px 0 var(--color-border), 5px 7px 0 var(--color-border), 6px 7px 0 var(--color-border), 7px 7px 0 var(--color-border), 6px 8px 0 var(--color-border);
+}
+
+[data-format-treatments~="panelBevel"] .ft2-toolbar {
+  background: var(--ft-raised);
+  border: 0;
+  text-transform: uppercase;
+  -webkit-font-smoothing: none;
+}
+
+[data-format-treatments~="panelBevel"] .ft2-btn,
+[data-format-treatments~="panelBevel"] .ft2-btn:hover:not(:disabled),
+[data-format-treatments~="panelBevel"] .ft2-numeric-value,
+[data-format-treatments~="panelBevel"] .ft2-arrow,
+[data-format-treatments~="panelBevel"] .ft2-arrow:hover {
+  background: var(--ft-raised);
+  border: 0;
+  border-radius: 0;
+  font-weight: 400;
+  transition: none;
+}
+
+[data-format-treatments~="panelBevel"] .ft2-btn,
+[data-format-treatments~="panelBevel"] .ft2-btn:hover:not(:disabled),
+[data-format-treatments~="panelBevel"] .ft2-numeric-label {
+  color: var(--color-text);
+  font-weight: 400;
+}
+
+/* Pressed and "on" buttons differ only by bevel, never by face colour. */
+[data-format-treatments~="panelBevel"] .ft2-btn:active:not(:disabled),
+[data-format-treatments~="panelBevel"] .ft2-btn-active,
+[data-format-treatments~="panelBevel"] .ft2-arrow:active {
+  background: var(--ft-sunken);
+  color: var(--color-text);
+}
+
+[data-format-treatments~="textShadow"] .ft2-btn,
+[data-format-treatments~="textShadow"] .ft2-numeric-label {
+  text-shadow: 1px 1px 0 var(--color-border);
+}
+
+[data-format-treatments~="panelBevel"] .ft2-numeric-value,
+[data-format-treatments~="panelBevel"] .ft2-numeric-max {
+  color: var(--ft-value-text, var(--color-text));
+}
+
+/* Two 11x11 buttons side by side, as on the ProTracker screen. */
+[data-format-treatments~="panelBevel"] .ft2-numeric-arrows {
+  flex-direction: row;
+  gap: 0;
+}
+
+[data-format-treatments~="panelBevel"] .ft2-arrow {
+  position: relative;
+  width: 11px;
+  height: 11px;
+}
+
+[data-format-treatments~="panelBevel"] .ft2-arrow-icon {
+  display: none;
+}
+
+[data-format-treatments~="panelBevel"] .ft2-arrow::before {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 1px;
+  height: 1px;
+  box-shadow: var(--ft-arrow-up);
+}
+
+[data-format-treatments~="panelBevel"] .ft2-arrow-down::before {
+  box-shadow: var(--ft-arrow-down);
+}
+
+/* Inset shadow, not border: header widths are computed by the grid. */
+[data-format-treatments~="panelBevel"] [data-channel-header] {
+  box-shadow: inset 1px 1px 0 var(--color-border-light), inset -1px -1px 0 var(--color-border);
+}

@@ -140,6 +140,8 @@ export function useSettingsDialog({ isOpen }: UseSettingsDialogOptions) {
   const formatThemeKey = useThemeStore((s) => (s.formatThemesEnabled ? activeFormatThemeKey(s.activeFormatKeys) : undefined));
   const keepMyThemeForFormat = useThemeStore((s) => formatThemeKey !== undefined && s.formatThemeOverrides.includes(formatThemeKey));
   const setFormatThemeOverride = useThemeStore((s) => s.setFormatThemeOverride);
+  const pt23LookEnabled = useThemeStore((s) => s.pt23LookEnabled);
+  const setPt23LookEnabled = useThemeStore((s) => s.setPt23LookEnabled);
 
   // ── Store: useSettingsStore ──────────────────────────────────────────────
   const welcomeJingleEnabled = useSettingsStore((s) => s.welcomeJingleEnabled);
@@ -374,7 +376,7 @@ export function useSettingsDialog({ isOpen }: UseSettingsDialogOptions) {
     // Theme store
     currentThemeId, setTheme, customThemeColors, copyThemeToCustom,
     hardcoreMode, setHardcoreMode, hardcoreSkinId, setHardcoreSkin, previousThemeId,
-    formatThemeKey, keepMyThemeForFormat, setFormatThemeOverride,
+    formatThemeKey, keepMyThemeForFormat, setFormatThemeOverride, pt23LookEnabled, setPt23LookEnabled,
     setCustomColor, resetCustomTheme,
     // Settings store
     welcomeJingleEnabled, setWelcomeJingleEnabled,

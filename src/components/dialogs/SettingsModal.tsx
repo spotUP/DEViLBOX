@@ -190,6 +190,11 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
                     </div>
                   )}
 
+                  <div className="flex items-center justify-between">
+                    <label className="text-ft2-text text-xs font-mono">ProTracker 2.3 look (spike):</label>
+                    <Toggle label="" value={s.pt23LookEnabled} onChange={s.setPt23LookEnabled} size="sm" />
+                  </div>
+
                   {/* Custom Theme Editor */}
                   {s.currentThemeId === 'custom' && s.customThemeColors && (
                     <div className="border border-ft2-border rounded p-2 space-y-2">

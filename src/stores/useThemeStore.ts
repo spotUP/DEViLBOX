@@ -9,6 +9,7 @@ import {
   isHardcoreThemeId,
 } from '@/lib/persistence/migrations/themeHardcoreV1';
 import { THEME_STORE_VERSION, migrateThemeStore } from '@/lib/persistence/migrations/themeFormatThemesV2';
+import { pt23LookRegistry } from './pt23Look';
 import { OPTIONAL_COLOR_VARS, resolveTheme, type FormatThemeLayers, type FormatThemeSelection } from './formatTheme';
 
 export interface ThemeColors {
@@ -356,6 +357,9 @@ interface ThemeStore {
   /** Format ids of the loaded song, most specific first. Runtime only. */
   activeFormatKeys: readonly string[] | null;
   setFormatThemesEnabled: (enabled: boolean) => void;
+  /** Spike: ProTracker 2.3 look (bevels, PT2 font) for ProTracker-family songs. Off by default. Needs `formatThemesEnabled`. */
+  pt23LookEnabled: boolean;
+  setPt23LookEnabled: (enabled: boolean) => void;
   setActiveFormat: (keys: readonly string[] | null) => void;
   /** Formats (lower-case registry keys) where the user keeps their own theme. Persisted. */
   formatThemeOverrides: readonly string[];
@@ -366,9 +370,9 @@ let appliedLayerVars: string[] = [];
 
 // Apply theme to CSS variables. `userTheme` is the user's pick; the format
 // theme (if any) is resolved here so every call site gets it.
-const applyTheme = (userTheme: Theme, selection: FormatThemeSelection = useThemeStore.getState()) => {
+const applyTheme = (userTheme: Theme, selection: FormatThemeSelection & { pt23LookEnabled?: boolean } = useThemeStore.getState()) => {
   const root = document.documentElement;
-  const theme = resolveTheme(userTheme, modernTheme, selection);
+  const theme = resolveTheme(userTheme, modernTheme, selection, pt23LookRegistry(selection.pt23LookEnabled));
   const { colors, layers } = theme;
 
   for (const [key, cssVar] of Object.entries(OPTIONAL_COLOR_VARS) as [keyof typeof OPTIONAL_COLOR_VARS, string][]) {
@@ -444,6 +448,7 @@ export const useThemeStore = create<ThemeStore>()(
       hardcoreSkinId: DEFAULT_HARDCORE_SKIN,
       previousThemeId: 'modern',
       formatThemesEnabled: true,
+      pt23LookEnabled: false,
       activeFormatKeys: null,
       formatThemeOverrides: [],
 
@@ -456,6 +461,11 @@ export const useThemeStore = create<ThemeStore>()(
 
       setFormatThemesEnabled: (enabled: boolean) => {
         set({ formatThemesEnabled: enabled });
+        applyTheme(findTheme(get().currentThemeId) || modernTheme, get());
+      },
+
+      setPt23LookEnabled: (enabled: boolean) => {
+        set({ pt23LookEnabled: enabled });
         applyTheme(findTheme(get().currentThemeId) || modernTheme, get());
       },
 
@@ -509,7 +519,7 @@ export const useThemeStore = create<ThemeStore>()(
 
       getCurrentTheme: () => {
         const state = get();
-        return resolveTheme(findTheme(state.currentThemeId) || modernTheme, modernTheme, state);
+        return resolveTheme(findTheme(state.currentThemeId) || modernTheme, modernTheme, state, pt23LookRegistry(state.pt23LookEnabled));
       },
 
       setCustomColor: (key: ThemeColorKey, value: string) => {
