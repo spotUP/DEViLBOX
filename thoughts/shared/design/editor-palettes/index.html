@@ -240,6 +240,15 @@
   .te.bevin .bar .f u { border:solid; border-width:var(--by) var(--bx); border-color:var(--bvd) var(--bvl) var(--bvl) var(--bvd); } /* sunken input field */
   .te.dkin .bar .f u { background:#000; color:var(--note); border:solid color-mix(in srgb, var(--ct) 40%, transparent); border-width:var(--by) var(--bx); padding:0 calc(var(--px) * 5); }
   .te.vec .bar .f u { background:transparent; box-shadow:inset 0 0 0 1px var(--glow); }
+  /* cb key = card has a chrome block in palettes.json. Directions per pt2-clone pt2_visuals.c: panels, bars and buttons raised (drawFramework1: light top/left), fields, scope boxes and the pattern frame sunken (drawFramework2); every face is the one panel colour */
+  .te.cb .side, .te.cb .sc { border-color:var(--bvl) var(--bvd) var(--bvd) var(--bvl); }
+  .te.cb .sc { grid-template-columns:repeat(4, 1fr); gap:8px; padding:4px 8px; } /* scopes sit in separate boxes with panel-grey gaps */
+  .te.cb .sc div { border:solid; border-width:var(--py) var(--px); border-color:var(--bvd) var(--bvl) var(--bvl) var(--bvd); box-sizing:border-box; }
+  .te.cb .hd { box-shadow:inset var(--px) var(--py) 0 var(--bvl), inset calc(-1 * var(--px)) calc(-1 * var(--py)) 0 var(--bvd); } /* inset shadow, not border: .hd column widths are computed from 100% */
+  .te.cb .bar b.on { background:var(--c); color:var(--ct); } /* no lighter "on" face: ProTracker buttons differ only by bevel */
+  .te.cb .bar .f u { background:var(--c); color:var(--ct); border:solid; border-width:var(--by) var(--bx); border-color:var(--bvd) var(--bvl) var(--bvl) var(--bvd); } /* number fields: panel colour, sunken */
+  .te.cb .side, .te.cb .side .l:not(.on):not(:hover) i { color:var(--ct); } /* side panel text is panel text (chrome block text), not the pattern note colour */
+  .grid.framed .r.hdr { box-shadow:inset 1px 1px 0 var(--fl), inset -1px -1px 0 var(--fd); }
   .te.vec, .te.vec *, .te.vec .bar b { text-shadow:0 0 1px currentColor, 0 0 4px color-mix(in srgb, currentColor 45%, transparent); } /* halo follows each stroke's own brightness */ /* .bar b listed so buttons glow too */
   .sw { display:flex; padding:6px 10px; gap:4px; }
   .sw i { width:18px; height:12px; border-radius:2px; border:1px solid #0006; }
@@ -1116,7 +1125,7 @@ var FAILED_NOTE = ' - failed capture: instrument editor only, not a colour refer
       ['Note', 'Instrument', 'Effect']],
   };
   // chrome block of palettes.json (per editor) -> the T keys this card already renders. frame: 'sunken' (default) or 'raised'.
-  const chromeKeys = c => { const up = [c.bevelLight, c.bevelDark], down = [c.bevelDark, c.bevelLight]; return Object.fromEntries(Object.entries({ chrome: c.panel, chromeText: c.text, shadow: c.textShadow, textShadow: !!c.textShadow, bevel: up, barBevel: up, panelBevel: c.frame === 'raised' ? up : down, font: c.font }).filter(([, v]) => v != null)); };
+  const chromeKeys = c => { const up = [c.bevelLight, c.bevelDark], down = [c.bevelDark, c.bevelLight]; return Object.fromEntries(Object.entries({ chrome: c.panel, chromeText: c.text, shadow: c.textShadow, textShadow: !!c.textShadow, bevel: up, barBevel: up, panelBevel: c.frame === 'raised' ? up : down, font: c.font, cb: true, head: c.panel, headText: c.text }).filter(([, v]) => v != null)); };
   const CHROME = Object.fromEntries(DATA.editors.filter(e => e.chrome).map(e => [e.editor, chromeKeys(e.chrome)]));
   for (const t00 of T) {
     const t0 = { ...t00, ...CHROME[t00.name.replace(/^Amiga: /, '')] };
@@ -1139,7 +1148,7 @@ var FAILED_NOTE = ' - failed capture: instrument editor only, not a colour refer
     }
     const sw = ['chrome','bg','cur','note','ins','vol','fx','numBeat'].map(k => `<i title="${k} ${t[k]}" style="background:${t[k]}"></i>`).join('');
     card.innerHTML = `<h3>${t.name}<span>${t.plat}</span></h3><div class="why">${t.draft ? '<b>Draft palette: not measured.</b> ' : ''}${t.why}</div>
-      <div class="te${am ? ' amiga' : ''}${t.dkin ? ' dkin' : ''}${t.font ? ' ' + t.font : ''}${t.screen === 'vector' ? ' vec' : ''}${t.bevel ? ' bevel' : ''}${t.flat ? ' flat' : ''}${t.device ? ' dev ' + t.device : ''}${t.strict ? ' strict' : ''}${t.inBevel ? ' bevin' : ''}${t.panelBevel ? ' pbev' : ''}${t.barBevel ? ' bbev' : ''}${t.panelGap ? ' pgap' : ''}${t.labelText ? ' lblc' : ''}${t.echo ? ' echo' : ''}${t.textShadow ? ' tsh' : ''}${t.btnBg ? ' btnc' : ''}${t.sideText ? ' sidet' : ''}" style="${t.btnBg ? `--btn:${t.btnBg};--btnB:${t.btnBorder};--btnT:${t.btnText||'inherit'};--bbl:${(t.btnBevel||t.bevel||[])[0]};--bbd:${(t.btnBevel||t.bevel||[])[1]};` : ''}${t.sideText ? `--sideT:${t.sideText};` : ''}${t.scope ? `--scope:${t.scope};` : ''}${t.sideBg ? `--side:${t.sideBg};` : ''}${t.shadow ? `--sh:${t.shadow};` : ''}${t.bevel ? `--bvl:${t.bevel[0]};--bvd:${t.bevel[1]};` : ''}${t.panelBevel ? `--pbl:${t.panelBevel[0]};--pbd:${t.panelBevel[1]};` : ''}${t.barBevel ? `--bbl2:${t.barBevel[0]};--bbd2:${t.barBevel[1]};` : ''}${t.panelGap ? `--pgc:${t.panelGap};` : ''}${t.labelText ? `--lbl:${t.labelText};` : ''}${t.listSel ? `--lsel:${t.listSel};--lselT:${t.listSelText || '#ffffff'};` : ''}--c:${t.chrome};--ct:${t.chromeText};--bg:${t.bg};--alt:${t.alt};--cur:${t.cur};--curT:${t.curText};--num:${t.num};--hi:${t.numBeat};--note:${t.note};--ins:${t.ins};--fx:${t.fx};--head:${t.head};--headT:${t.headText}">
+      <div class="te${am ? ' amiga' : ''}${t.dkin ? ' dkin' : ''}${t.font ? ' ' + t.font : ''}${t.screen === 'vector' ? ' vec' : ''}${t.bevel ? ' bevel' : ''}${t.flat ? ' flat' : ''}${t.device ? ' dev ' + t.device : ''}${t.strict ? ' strict' : ''}${t.inBevel ? ' bevin' : ''}${t.panelBevel ? ' pbev' : ''}${t.barBevel ? ' bbev' : ''}${t.cb ? ' cb' : ''}${t.panelGap ? ' pgap' : ''}${t.labelText ? ' lblc' : ''}${t.echo ? ' echo' : ''}${t.textShadow ? ' tsh' : ''}${t.btnBg ? ' btnc' : ''}${t.sideText ? ' sidet' : ''}" style="${t.btnBg ? `--btn:${t.btnBg};--btnB:${t.btnBorder};--btnT:${t.btnText||'inherit'};--bbl:${(t.btnBevel||t.bevel||[])[0]};--bbd:${(t.btnBevel||t.bevel||[])[1]};` : ''}${t.sideText ? `--sideT:${t.sideText};` : ''}${t.scope ? `--scope:${t.scope};` : ''}${t.sideBg ? `--side:${t.sideBg};` : ''}${t.shadow ? `--sh:${t.shadow};` : ''}${t.bevel ? `--bvl:${t.bevel[0]};--bvd:${t.bevel[1]};` : ''}${t.panelBevel ? `--pbl:${t.panelBevel[0]};--pbd:${t.panelBevel[1]};` : ''}${t.barBevel ? `--bbl2:${t.barBevel[0]};--bbd2:${t.barBevel[1]};` : ''}${t.panelGap ? `--pgc:${t.panelGap};` : ''}${t.labelText ? `--lbl:${t.labelText};` : ''}${t.listSel ? `--lsel:${t.listSel};--lselT:${t.listSelText || '#ffffff'};` : ''}--c:${t.chrome};--ct:${t.chromeText};--bg:${t.bg};--alt:${t.alt};--cur:${t.cur};--curT:${t.curText};--num:${t.num};--hi:${t.numBeat};--note:${t.note};--ins:${t.ins};--fx:${t.fx};--head:${t.head};--headT:${t.headText}">
       ${t.device ? '<i class="dv sh">L</i><i class="dv sh r">R</i>' : ''}<div class="bar">${B('DEViLBOX', 1)}${B('Tracker')}${SEP}${B('Load')}${B('Save')}${B('Undo')}${B('Redo')}${B('Settings')}${t.logo ? `<img class="plat" src="${LOGOS[t.logo] || t.logo}" alt="${t.plat.split(',')[0]} logo">` : ''}${am ? `<img class="check" src="${LOGOS['logos/amiga-checkmark.svg']}" alt="">` : ''}</div>
       <div class="bar sub">${B('Play Song')}${B('Play Pattern')}${SEP}${Fd('Position', '03')}${Fd('Pattern', '03')}${Fd('Length', '64')}${Fd('Song Length', '12')}${SEP}${Fd('Edit Step', '1')}${Fd('Speed', '06')}${Fd('BPM', '125')}${SEP}${Fd('Instrument', '01')}</div>
       <div class="sc">${scopes}</div>
@@ -1192,7 +1201,7 @@ function renderGrid(roles) {
   var grid = el('div', 'grid');
   grid.style.background = bg;
   var sep = roles.separator || 'transparent';
-  var head = el('div', 'r');
+  var head = el('div', 'r hdr');
   head.style.background = roles.channelHeaderBg || bg;
   head.style.color = roles.channelHeaderText || col('rowNumber');
   head.appendChild(el('span', 'rn', '  '));
@@ -1264,7 +1273,7 @@ function renderCard(e) {
     shot.appendChild(cap);
   } else { shot.appendChild(el('div', 'cap', 'No original screenshot: ' + (e.shotNote || ''))); }
   var g = renderGrid(e.roles), ch = e.chrome, px = (ch && ch.font) || { 'FastTracker 2': 'vga', 'Impulse Tracker 2': 'vga' }[e.editor]; if (px) g.className += ' px ' + px;
-  if (ch) { var up = ch.frame === 'raised'; g.className += ' framed'; g.style.setProperty('--fa', up ? ch.bevelLight : ch.bevelDark); g.style.setProperty('--fb', up ? ch.bevelDark : ch.bevelLight); g.style.setProperty('--fp', ch.panel); }
+  if (ch) { var up = ch.frame === 'raised'; g.className += ' framed'; g.style.setProperty('--fa', up ? ch.bevelLight : ch.bevelDark); g.style.setProperty('--fb', up ? ch.bevelDark : ch.bevelLight); g.style.setProperty('--fp', ch.panel); g.style.setProperty('--fl', ch.bevelLight); g.style.setProperty('--fd', ch.bevelDark); }
   pair.appendChild(shot); pair.appendChild(g);
   card.appendChild(pair);
   var absent = Object.keys(e.roles).filter(function (k) { return e.roles[k] === null; });
