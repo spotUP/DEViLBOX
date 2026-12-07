@@ -6,7 +6,11 @@
 .define FAMISTUDIO_CA65_RAM_SEGMENT  BSS
 .define FAMISTUDIO_CA65_CODE_SEGMENT CODE
 FAMISTUDIO_CFG_EXTERNAL          = 1
+.ifdef PAL
+FAMISTUDIO_CFG_PAL_SUPPORT       = 1   ; PAL-only engine: PAL note table, PAL tempo word (the player-*-pal builds)
+.else
 FAMISTUDIO_CFG_NTSC_SUPPORT      = 1
+.endif
 FAMISTUDIO_CFG_DPCM_SUPPORT      = 1
 FAMISTUDIO_USE_FAMITRACKER_TEMPO = 1
 FAMISTUDIO_USE_VOLUME_TRACK      = 1
@@ -46,7 +50,11 @@ FAMISTUDIO_EXP_FDS               = 1     ; -D FDS=1: disk program in RAM (fs-fds
 .include "famistudio_ca65.s"
 
 .segment "HEADER"
-.ifdef VRC6W
+.if .defined(VRC6W) && .defined(PAL)
+    .byte "NES", $1a, 4, 1, $80, $18, 0, 0, $07, 0, 1, 0, 0, 0 ; mapper 24, NES 2.0: 8 KB PRG RAM (byte 10 = 7), byte 12 = 1: PAL
+.elseif .defined(VRC6) && .defined(PAL)
+    .byte "NES", $1a, 2, 1, $80, $18, 0, 0, 0, 0, 1, 0, 0, 0   ; mapper 24, NES 2.0, byte 12 = 1: PAL
+.elseif .defined(VRC6W)
     .byte "NES", $1a, 4, 1, $80, $10, 0, 0, 0, 0, 0, 0, 0, 0   ; mapper 24, 64 KB PRG, 8 KB PRG RAM at $6000
 .elseif .defined(VRC6)
     .byte "NES", $1a, 2, 1, $80, $10, 0, 0, 0, 0, 0, 0, 0, 0   ; mapper 24
@@ -60,8 +68,12 @@ FAMISTUDIO_EXP_FDS               = 1     ; -D FDS=1: disk program in RAM (fs-fds
     .byte "NES", $1a, 2, 1, $30, $10, 0, 0, 0, 0, 0, 0, 0, 0   ; mapper 19 (Namco 163)
 .elseif .defined(FDS)
     ; no iNES header: fs-fds.cfg discards HEADER (the .fds disk packer is not written yet)
+.elseif .defined(FME7) && .defined(PAL)
+    .byte "NES", $1a, 4, 1, $50, $48, 0, 0, 0, 0, 1, 0, 0, 0   ; mapper 69, 64 KB PRG; NES 2.0, byte 12 = 1: PAL
 .elseif .defined(FME7)
     .byte "NES", $1a, 4, 1, $50, $40, 0, 0, 0, 0, 0, 0, 0, 0   ; mapper 69, 64 KB PRG
+.elseif .defined(PAL)
+    .byte "NES", $1a, 2, 1, $00, $08, 0, 0, 0, 0, 1, 0, 0, 0   ; NES 2.0 (byte 7 = $08), byte 12 = 1: PAL
 .else
     .byte "NES", $1a, 2, 1, $00, $00, 0, 0, 0, 0, 0, 0, 0, 0
 .endif
@@ -867,7 +879,11 @@ fs_draw:
     bne @notime
     inc fs_fc
     lda fs_fc
+    .ifdef PAL
+    cmp #50                     ; PAL: 50 frames a second
+    .else
     cmp #60
+    .endif
     bcc @notime
     lda #0
     sta fs_fc

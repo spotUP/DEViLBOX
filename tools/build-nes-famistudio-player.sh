@@ -23,8 +23,14 @@ ENG="$ROOT/third-party/famistudio"
 # $8000 + channel streams in banks 0-11 mapped at $A000 per channel; bankAddr = fs_chn_bank, prgOffset = 16 + $18000).
 # player-fds.bin (-D FDS=1, fs-fds.cfg: raw $6000-$DFFF disk program image, no iNES header, CHR not included; code $6000,
 # music after it (musicAddr = fs_music, musicCap = up to the vectors at $DFF6), DPCM $C000; prgOffset = file offset of $8000). src/lib/export/nes/fdsDisk.ts packs it with screen.chr into a .fds side.
-for V in "" vrc6 fme7 vrc6w mmc5 s5b vrc7 n163-1 n163-2 n163-4 n163-8 n163-1w n163-2w n163-4w n163-8w fds; do
+# player-pal.nes / player-fme7-pal.nes / player-vrc6-pal.nes / player-vrc6w-pal.nes (-D PAL=1): PAL-only engine (PAL note table, PAL tempo word), NES 2.0 header with
+# byte 12 = 1 (PAL), 50-frame clock second: for PAL 2A03 and VRC6 songs (Furnace clockSel=1), whose periods 1906..2047 do not fit NTSC.
+for V in "" pal fme7-pal vrc6-pal vrc6w-pal vrc6 fme7 vrc6w mmc5 s5b vrc7 n163-1 n163-2 n163-4 n163-8 n163-1w n163-2w n163-4w n163-8w fds; do
 CFG=fs.cfg; DEF=""; OUT="player"; EXT=nes
+if [ "$V" = pal ]; then DEF="-D PAL=1"; OUT="player-$V"; fi
+if [ "$V" = fme7-pal ]; then DEF="-D FME7=1 -D PAL=1"; OUT="player-$V"; CFG=fs-fme7.cfg; fi
+if [ "$V" = vrc6-pal ]; then DEF="-D VRC6=1 -D PAL=1"; OUT="player-$V"; fi
+if [ "$V" = vrc6w-pal ]; then DEF="-D VRC6=1 -D VRC6W=1 -D PAL=1"; OUT="player-$V"; CFG=fs-fme7.cfg; fi
 if [ "$V" = vrc6 ]; then DEF="-D VRC6=1"; OUT="player-$V"; fi
 if [ "$V" = fme7 ]; then DEF="-D FME7=1"; OUT="player-$V"; CFG=fs-fme7.cfg; fi
 if [ "$V" = mmc5 ]; then DEF="-D MMC5=1"; OUT="player-$V"; fi
@@ -42,7 +48,7 @@ lab = {}
 for line in open(sys.argv[1]):
     m = re.match(r'^al\s+([0-9A-Fa-f]+)\s+\.(\w+)', line)
     if m: lab[m.group(2)] = int(m.group(1), 16)
-fme7 = sys.argv[4] in ('fme7', 'vrc6w', 's5b')  # music at $6000, fs-fme7.cfg layout
+fme7 = sys.argv[4] in ('fme7', 'fme7-pal', 'vrc6w', 'vrc6w-pal', 's5b')  # music at $6000, fs-fme7.cfg layout
 fds = sys.argv[4] == 'fds'  # fs-fds.cfg: raw $6000 image, no header
 music = lab['fs_music'] if fds else 0x6000 if fme7 else 0x8000  # fds: music follows the code
 assert lab['fs_music'] == music and lab['fs_dpcm'] == 0xC000, lab

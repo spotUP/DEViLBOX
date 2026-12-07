@@ -49,7 +49,7 @@ describe('famistudio ROM', () => {
     expect(String.fromCharCode(...at(META.authorAddr))).toBe('X'.repeat(32));
     expect(rom[META.prgOffset + META.titleAddr - 0x8000 + 13]).toBe(0x20);
   });
-  it.each([['', 'fs.cfg'], ['vrc6', 'fs.cfg'], ['fme7', 'fs-fme7.cfg'], ['vrc6w', 'fs-fme7.cfg'], ...[1, 2, 4, 8].map((n) => [`n163-${n}w`, 'fs-n163w.cfg'])])('player%s.nes is built from the current sources (run tools/build-nes-famistudio-player.sh)', (v, cfg) => {
+  it.each([['', 'fs.cfg'], ['pal', 'fs.cfg'], ['fme7-pal', 'fs-fme7.cfg'], ['vrc6-pal', 'fs.cfg'], ['vrc6w-pal', 'fs-fme7.cfg'], ['vrc6', 'fs.cfg'], ['fme7', 'fs-fme7.cfg'], ['vrc6w', 'fs-fme7.cfg'], ...[1, 2, 4, 8].map((n) => [`n163-${n}w`, 'fs-n163w.cfg'])])('player%s.nes is built from the current sources (run tools/build-nes-famistudio-player.sh)', (v, cfg) => {
     const h = createHash('sha1');
     for (const f of [path.join(DIR, 'player.s'), path.join(DIR, cfg), path.join(ROOT, 'third-party/famistudio/famistudio_ca65.s'), path.join(ROOT, 'public/nes/screen.chr')]) h.update(readFileSync(f));
     const hex = h.digest('hex');
@@ -113,6 +113,8 @@ function nesModule(cells: Record<number, Record<number, Partial<Cell>>>, subsong
     samples: [],
   } as unknown as FurnaceModule;
 }
+
+const nesModuleHz50 = (m: FurnaceModule): FurnaceModule => ({ ...m, subsongs: m.subsongs.map((s) => ({ ...s, hz: 50 })) });
 
 const has = (bytes: Uint8Array, seq: number[]): boolean => {
   for (let i = 0; i + seq.length <= bytes.length; i++) if (seq.every((b, j) => bytes[i + j] === b)) return true;
@@ -267,7 +269,7 @@ describe('furnaceToFamistudio', () => {
     expect(has(music, encodeEnvelope(vib(445), 0, -1, 'pitch'))).toBe(true);
     expect(has(music, encodeEnvelope(vib(440), 0, -1, 'pitch'))).toBe(false);
   });
-  it('rounds a PAL song\'s periods on the PAL grid, then maps them to NTSC (turtle_byte, clockSel=1, A-4 = 436)', () => {
+  it('rounds a PAL song\'s periods on the PAL grid and keeps them in the PAL ROM (turtle_byte, clockSel=1, A-4 = 436)', () => {
     // Furnace PAL plays the integer period Pp = round(clockPal / (16 f)) - 1; the NTSC ROM sounds it at round((Pp + 1) * K) - 1.
     const PAL = 4433618.75 * 3 / 8, K = 1789773 / PAL;
     const furPal = (f: number): number => Math.round(PAL / (16 * f)) - 1, ntscOf = (pp: number): number => Math.round((pp + 1) * K) - 1;
@@ -288,9 +290,15 @@ describe('furnaceToFamistudio', () => {
     expect(vib(true)).not.toEqual(vib(false));
     const mod = nesModule({ 0: { 0: { ...A4, ...fx(0x04, 0x63) } } });
     Object.assign(mod, { tuning: 436, chipFlags: ['clockSel=1'] });
-    const music = furnaceToFamistudio(mod).music;
-    expect(has(music, encodeEnvelope(vib(true), 0, -1, 'pitch'))).toBe(true);
-    expect(has(music, encodeEnvelope(vib(false), 0, -1, 'pitch'))).toBe(false);
+    // A plain 2A03 PAL song now gets the PAL player: the ROM holds the PAL periods themselves, on 50 Hz frames.
+    const palRom = Array.from({ length: 32 }, (_, i) => {
+      const u = Math.trunc(((3 * Math.trunc(127 * Math.sin(2 * Math.PI * ((6 * (i + 1)) & 63) / 64)) * 15) >> 4) / 15);
+      return furPal(436 * 2 * 2 ** (u / 1536)) - furPal(436 * 2);
+    });
+    const song = furnaceToFamistudio(nesModuleHz50(mod));
+    expect(song.pal).toBe(true);
+    expect(has(song.music, encodeEnvelope(palRom, 0, -1, 'pitch'))).toBe(true);
+    expect(has(song.music, encodeEnvelope(vib(false), 0, -1, 'pitch'))).toBe(false);
   });
   it('steps a 56 Hz vibrato on the Furnace tick each 60 Hz frame shows, from the row\'s exact time (Famitune1 triangle one frame late)', () => {
     // Row 4 = tick 24 = 60 Hz time 25.71, fired on frame 26 (ph -0.29): tick 25 lands on frame 27 = envelope step 1, which

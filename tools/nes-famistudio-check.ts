@@ -77,7 +77,7 @@ function sounding(writes: Array<Array<[number, number]>>): { frames: number[]; f
 const FURNACE = '/Applications/Furnace.app/Contents/MacOS/furnace';
 
 /** Furnace's own render of the song as per-tick 2A03 writes: furnace -vgmout, VGM B4 (NES APU) commands binned by tick. */
-function furnaceTicks(furPath: string, _hz: number, ticks: number, ay?: Array<Array<[number, number]>>, fds?: Array<Array<[number, number]>>): Array<Array<[number, number]>> {
+function furnaceTicks(furPath: string, romHz: number, ticks: number, ay?: Array<Array<[number, number]>>, fds?: Array<Array<[number, number]>>): Array<Array<[number, number]>> {
   const dir = mkdtempSync(path.join(tmpdir(), 'nesfs-'));
   try {
     execFileSync('nice', ['-n', '19', FURNACE, '-console', '-nostatus', '-nocontrols', '-noreport', '-loglevel', 'error', '-loops', '0', '-vgmout', path.join(dir, 'r.vgm'), furPath], { timeout: 120000, stdio: 'ignore' });
@@ -91,7 +91,7 @@ function furnaceTicks(furPath: string, _hz: number, ticks: number, ay?: Array<Ar
     // Rate (0x92) and the VGM sample where the current play's first pass ends: runStreams (vgmOps.cpp:2100-2150) inserts a 0x93 mode 0x81
     // there for a loopable sample (loopStart..loopEnd). That is the sample looping, not a note start (nes.cpp and the ROM loop in place).
     const streamRate: number[] = [], passEnd: Array<number | undefined> = [];
-    const perTick = 44100 / 60; // bin by 60 Hz NES frame (the ROM's time base), not by Furnace tick: a 50/56 Hz song's ticks are not frames
+    const perTick = 44100 / romHz; // bin by NES frame (60 Hz, PAL player 50 Hz) (the ROM's time base), not by Furnace tick: a 50/56 Hz song's ticks are not frames
     while (i < b.length) {
       const c = b[i];
       if (c === 0x66) break;
@@ -392,7 +392,8 @@ for (const file of names) {
     const rom = fds ? buildFamistudioFds(prg, readFileSync(path.join(ROOT, 'public/nes/screen.chr'))) : prg;
     if (OUT) writeFileSync(path.join(OUT, `${name}.${fds ? 'fds' : 'nes'}`), rom);
     const refAy: Array<Array<[number, number]>> = [], refFds: Array<Array<[number, number]>> = [];
-    const refWrites = furnaceTicks(path.join(SONGS, `${file}.fur`), 60, MAX_FRAMES, refAy, refFds);
+    const romHz = song.pal ? 50 : 60; // PAL player (player-pal): 50 Hz frames, PAL periods
+    const refWrites = furnaceTicks(path.join(SONGS, `${file}.fur`), romHz, MAX_FRAMES, refAy, refFds);
     // Reference first: Furnace stops writing at song end (-loops 0); compare the whole song up to and including its last register write.
     // Frames after it are not held state: Furnace has stopped ticking (its volume macros write no more), while the ROM plays on.
     const sub = m.subsongs[0];
@@ -400,15 +401,15 @@ for (const file of names) {
     const spd = (sub.speedPattern?.length ? sub.speedPattern : [sub.speed1, sub.speed2 || sub.speed1]).reduce((x: number, y: number) => x + y, 0) / (sub.speedPattern?.length || 2);
     const vt = sub.virtualTempo > 0 && sub.virtualTempoD > 0 ? sub.virtualTempoD / sub.virtualTempo : 1;
     // An MMC5-first song has no 2A03 writes in the Furnace VGM: run the ROM for the song's estimated length instead (ROM-write report only).
-    const refEnd = refWrites.map((w, t) => w.length > 0 || !!refAy[t]?.length || !!refFds[t]?.length).lastIndexOf(true) + 1 || (m.systems[0] !== NES_SYSTEM ? Math.min(MAX_FRAMES, Math.ceil(sub.ordersLen * sub.patLen * spd * vt * 60 / hz)) : 0);
-    const rowOf = (t: number): string => { const r = Math.floor((t * hz / 60) / (spd * vt)); return `~order ${Math.floor(r / sub.patLen)} row ${r % sub.patLen}`; };
+    const refEnd = refWrites.map((w, t) => w.length > 0 || !!refAy[t]?.length || !!refFds[t]?.length).lastIndexOf(true) + 1 || (m.systems[0] !== NES_SYSTEM ? Math.min(MAX_FRAMES, Math.ceil(sub.ordersLen * sub.patLen * spd * vt * romHz / hz)) : 0);
+    const rowOf = (t: number): string => { const r = Math.floor((t * hz / romHz) / (spd * vt)); return `~order ${Math.floor(r / sub.patLen)} row ${r % sub.patLen}`; };
     const ref = apuStates(refWrites).slice(0, refEnd);
     const refD = dpcmFrames(refWrites).slice(0, refEnd);
     refDpcmBlocks.length = 0; // one song's blocks; refD already holds the sample hashes
     const lagGuess = Math.max(0, ...song.firstNoteFrames) + FIRST_NOTE_MARGIN;
     const ticks = refEnd + lagGuess + 60;
     if (fds) { console.log(`  [INFO] Furnace FDS reference: ${refFds.flat().length} writes in ${refFds.filter((w) => w?.length).length} frames, sounding ${fdsStates(refFds, refEnd).filter((f) => f[0]).length} of ${refEnd}`); checkFdsBios(); }
-    const run = mesen(rom, ticks, Math.ceil(ticks / 20) + 60, song.chip && EXP_RANGES[song.chip] ? [...APU_RANGES, ...EXP_RANGES[song.chip]!] : undefined, { tickAddress: fds ? meta.nmiAddr : nmiOf(rom, meta), region: 'Ntsc', fileName: fds ? 'p.fds' : undefined, ram: RAM_RANGE ? ramAddrs() : undefined }); // FDS: $DFFA is the boot stub (NMI 3), the music NMI is nmiAddr
+    const run = mesen(rom, ticks, Math.ceil(ticks / 20) + 60, song.chip && EXP_RANGES[song.chip] ? [...APU_RANGES, ...EXP_RANGES[song.chip]!] : undefined, { tickAddress: fds ? meta.nmiAddr : nmiOf(rom, meta), region: song.pal ? undefined : 'Ntsc', fileName: fds ? 'p.fds' : undefined, ram: RAM_RANGE ? ramAddrs() : undefined }); // FDS: $DFFA is the boot stub (NMI 3), the music NMI is nmiAddr
     const s = sounding(run.writes);
     // famistudio_init runs before the first NMI marker, so the harness drops its writes; replay the ones that set APU
     // state the frames depend on ($4015 = $0F, triangle $4008 = $80, noise length load $400F = 0; famistudio_ca65.s famistudio_init).
@@ -417,7 +418,8 @@ for (const file of names) {
     const gotD = dpcmFrames(run.writes, { addr: meta.dpcmAddr, data: song.dpcm });
     // Frame 0 = first frame any channel starts sounding (tone or DPCM start) on each side; the constant difference is the printed offset.
     const lag = firstOn(got, gotD) - firstOn(ref, refD);
-    const refClock = FURNACE_CLOCK[Number(/clockSel=(\d)/.exec(m.chipFlags?.[0] ?? '')?.[1] ?? 0)] ?? CPU_NTSC;
+    // PAL player: the ROM is on the reference's own clock (Mesen region from the NES 2.0 header), periods compare as written.
+    const refClock = song.pal ? CPU_NTSC : FURNACE_CLOCK[Number(/clockSel=(\d)/.exec(m.chipFlags?.[0] ?? '')?.[1] ?? 0)] ?? CPU_NTSC;
     const channels = lockstep(ref, got, refD, gotD, lag, refClock, rowOf);
     if (RAM_RANGE) for (let t = RAM_RANGE[0]; t <= RAM_RANGE[1]; t++) { // RAM at tick marker t+lag+1 = after ROM frame t+lag's update
       const r = run.ram[t + lag + 1] ?? [], s16 = (lo: number, hi: number): number => ((hi << 8 | lo) << 16) >> 16;

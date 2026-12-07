@@ -49,6 +49,7 @@ export interface FamistudioSong { /** Initial tempo accumulator (8.8; 0x600 = en
   banks?: Uint8Array[]; chnBank?: number[]
   /** Furnace A-4 tuning (Hz); buildFamistudioRom retunes the player's note table to it. */ tuning?: number
   /** Furnace 2A03 clock (clockSel): the note table rounds on its grid. */ clock?: number
+  /** PAL 2A03 song (clockSel=1, no expansion chip): built for the PAL player (player-pal, 50 Hz frames, PAL periods). */ pal?: boolean
   /** FDS song with linear pitch off: Furnace 0.6.8.3 truncates the FDS base frequency (int baseFreq = double calcBaseFreq). */ fdsTruncate?: boolean }
 
 class Lossy {
@@ -529,7 +530,7 @@ const PLAYER_MUSIC: Record<string, MusicArea> = {
 };
 /** The music area the song's player loads: the song data is assembled for its musicAddr. */
 const musicArea = (song: Pick<FamistudioSong, 'chip' | 'fme7' | 'n163Channels'>): MusicArea => {
-  const a = PLAYER_MUSIC[famistudioPlayerName(song)];
+  const a = PLAYER_MUSIC[famistudioPlayerName(song).replace(/-pal$/, '')] /* PAL builds: same linker config, same areas */;
   if (!a) throw new Error(`no FamiStudio player layout for ${famistudioPlayerName(song)}`);
   return a;
 };
@@ -732,9 +733,16 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
   const s = m.subsongs[subsong];
   // Period offsets (fine pitch, vibrato, pitch macro, slides) are taken against the note table buildFamistudioRom
   // retunes to the song's A-4, so they use the same tuning (one_sided_love, A-4 = 445: offsets were 1 off at 440).
-  const pulsePeriodRaw = (n: number): number => periodRawAt(n, m.tuning || 440);
   // PAL/Dendy songs round every period on their own clock's grid, then map to NTSC (see roundOnClock).
-  const clock = furnaceNesClock(m), rnd = (raw: number): number => roundOnClock(raw, clock);
+  const clock = furnaceNesClock(m);
+  // A PAL 2A03 or VRC6 song runs on the PAL player: the ROM writes Furnace's own PAL periods (1906..2047 fit; on NTSC they
+  // pass the 11-bit limit) and a frame is 1/50 s. shortcut: other expansion chips and Dendy songs stay on the NTSC players,
+  // add PAL builds of those players when such a song needs its low notes.
+  const palChip = chipOf(m), pal = clock === NES_CLOCKS[1] && (!palChip || palChip === 'vrc6');
+  const romHz = pal ? 50 : 60, stepDiv = FT_TEMPO * romHz / 60; // tempo step per ROM frame = 256 x tempo / stepDiv
+  const rndClock = pal ? NES_NTSC : clock; // PAL player: raw periods are already on the PAL clock, round once
+  const pulsePeriodRaw = (n: number): number => periodRawAt(n, m.tuning || 440) * (pal ? clock / NES_NTSC : 1);
+  const rnd = (raw: number): number => roundOnClock(raw, rndClock);
   const pulsePeriod = (n: number): number => Math.max(1, rnd(pulsePeriodRaw(n)) - 1);
   // Virtual tempo N/D advances the row counter N/D per engine tick: rows scale by D/N, effects and macros still run at hz.
   const vtScale = s.virtualTempo > 0 && s.virtualTempoD > 0 ? s.virtualTempoD / s.virtualTempo : 1;
@@ -771,7 +779,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
   const speeds = s.speedPattern?.length ? [...s.speedPattern] : s.speed2 !== s.speed1 ? [s.speed1, s.speed2] : [s.speed1];
   // FamiTracker tempo: frames per row = speed x 150 / tempo. Below the engine's 32 (slow tick rates such as 10 Hz),
   // multiply tempo and every speed by the same integer so frames per row stay exact.
-  const macroRate = (s.hz > 0 ? s.hz : 60) / 60;
+  const macroRate = (s.hz > 0 ? s.hz : 60) / romHz;
   const tempoBase = FT_TEMPO * (s.hz > 0 ? s.hz : 60) / 60 / vtScale;
   const cellAt = (ch: number, o: number, r: number): FurnacePatternCell | undefined => m.patterns.get(`${subsong}_${ch}_${s.orders[ch]?.[o]}`)?.rows[r];
   // Flow and speed effects (0B/0D/09/0F/FD/FE) are global in Furnace: they act from every channel, dropped expansion channels included.
@@ -806,7 +814,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     const vtFx = (o: number, r: number): void => { for (const e of rowFx(o, r)) { if (e.type === 0xfd && e.value > 0) vtN = e.value; if (e.type === 0xfe && e.value > 0) vtD = e.value; } };
     const grooves = m.grooves ?? [];
     vt0 = [vtN, vtD];
-    const perTick = 60 / (s.hz > 0 ? s.hz : 60) * vtScale;
+    const perTick = romHz / (s.hz > 0 ? s.hz : 60) * vtScale;
     for (let o = 0; o < endOrder; o++) {
       rowFrame.push([]); rowFrameT.push([]); rowSpeed.push([]); rowTk.push([]); rowVt.push([]);
       for (let r = 0; r < orderLen[o]; r++) {
@@ -835,7 +843,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
   // tempo are scaled by the smallest q that makes the step whole (speed bit 7 = paused: speed x q <= 127).
   const maxSpd = Math.ceil(Math.max(1, ...rowSpeed.flat()));
   const qMin = tempoBase < 32 ? Math.ceil(32 / tempoBase) : 1;
-  const stepFits = (q: number): boolean => 256 * tempoBase * q / 150 < (256 - maxSpd * q) * 256;
+  const stepFits = (q: number): boolean => 256 * tempoBase * q / stepDiv < (256 - maxSpd * q) * 256;
   let spdMul = qMin;
   for (let q = qMin; q * maxSpd <= 127 && stepFits(q); q++) {
     const st = 256 * tempoBase * q / 150;
@@ -871,7 +879,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     if (ok) { spdOut = out; spdMul = k; }
   }
   // The player's tempoAcc start (below) for a tick rate off 60 Hz without a virtual tempo: rows fire ties-down (rowFrameAt).
-  const halfDown = Math.abs((s.hz > 0 ? s.hz : 60) - 60) > 0.5 && s.virtualTempo === s.virtualTempoD && stepFits(spdMul) && tempoBase * spdMul >= 32;
+  const halfDown = Math.abs((s.hz > 0 ? s.hz : 60) - romHz) > 0.5 && s.virtualTempo === s.virtualTempoD && stepFits(spdMul) && tempoBase * spdMul >= 32;
   // Speed byte per row. A row under a mid-song FDxx/FExx tempo is rarely a whole count of tempo steps (Byte-Sized Bop:
   // 155/112 then FD68, 6 x 7 x 155 / 104 = 62.6), so each byte is the rounded running total less what was sent: every row
   // starts within a tempo step of its Furnace time and nothing drifts. Whole lengths give the same bytes as before.
@@ -883,8 +891,8 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
   // over both passes, then the driver's (row when acc >= speed x 256, acc -= that, acc += step per frame; start
   // residue as tempoAcc below), and give each row a byte that starts the next row on Furnace's frame.
   let spdByte2 = spdByte;
-  const stepRaw = 256 * tempoBase * spdMul / 150;
-  if (!spdOut && Math.abs((s.hz > 0 ? s.hz : 60) - 60) < 0.5 && Math.abs(stepRaw - Math.round(stepRaw)) < 1e-6 && new Set(rowVt.flat().map(String)).size > 1) {
+  const stepRaw = 256 * tempoBase * spdMul / stepDiv;
+  if (!spdOut && Math.abs((s.hz > 0 ? s.hz : 60) - romHz) < 0.5 && Math.abs(stepRaw - Math.round(stepRaw)) < 1e-6 && new Set(rowVt.flat().map(String)).size > 1) {
     const step = Math.round(stepRaw), rows: Array<[number, number]> = [];
     for (let o = 0; o < endOrder; o++) for (let r = 0; r < orderLen[o]; r++) rows.push([o, r]);
     const n1 = rows.length;
@@ -1012,7 +1020,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     return envKey.get(k)!;
   };
   const envFixups: Array<Array<[number, number]>> = [];
-  const perTick = 60 / (s.hz > 0 ? s.hz : 60);
+  const perTick = romHz / (s.hz > 0 ? s.hz : 60);
   const perFrame = 1 / perTick;
 
   // Channel streams. Fixups: [offset in stream, target offset in same stream].
@@ -1776,7 +1784,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             // Furnace's value `u` 1/128 semitones past `from` (toward `to`): a 2A03 period, or the FDS frequency (rises with pitch).
             // `v`: vibrato in 1/128 semitone; Furnace adds slide, fine pitch and vibrato in pitch units and rounds the period once.
             const furAt = (u: number, v = 0): number => fdsSlideCh ? pFrom(from) + fdsPitchOffset(from, to > from ? u : -u, m.tuning || 440)
-              : roundOnClock(pulsePeriodRaw(from) * 2 ** (-((to > from ? u : -u) + rem + v + fineRaw - 128) / 1536), clock) - 1;
+              : roundOnClock(pulsePeriodRaw(from) * 2 ** (-((to > from ? u : -u) + rem + v + fineRaw - 128) / 1536), rndClock) - 1;
             let from = src, to = src, mag = 0;
             // FamiStudio step = half-periods per frame. Linear pitch: Furnace moves `semi` semitones per tick, so the
             // FamiStudio step covers the same span in the same time (period-linear, so the curve differs on long slides).
@@ -1831,7 +1839,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             const totalUnits = nonLinSlide ? Infinity : slideFx === 0x01 ? ((limSl ? 97 : 120) - from) * 128
               : slideFx === 0x02 ? (from - (limSl ? 1 : -59)) * 128 : Math.abs(to - from) * 128;
             const [step, curveErr] = to !== from && mag > 0 && linear && mag <= 127.5
-              ? bestSlideStep({ rawFrom: pulsePeriodRaw(from), furAt, fromPeriod: pFrom(from), toPeriod: pFrom(to), unitsPerTick: units, totalUnits, dirUp: to > from, furPitch: fineRaw - 128, fsOffset: fineSent || 0, frames: Math.max(1, span(ri)), perTick, guess: mag, clock })
+              ? bestSlideStep({ rawFrom: pulsePeriodRaw(from), furAt, fromPeriod: pFrom(from), toPeriod: pFrom(to), unitsPerTick: units, totalUnits, dirUp: to > from, furPitch: fineRaw - 128, fsOffset: fineSent || 0, frames: Math.max(1, span(ri)), perTick, guess: mag, clock: rndClock })
               : [-Math.sign(pFrom(from) - pFrom(to)) * Math.max(1, Math.min(127, Math.round(mag))), 0];
             // Furnace slides pitch-linear; a FamiStudio 0x50 slide is period-linear with steps of at least half a period per
             // frame, so a long or slow slide overshoots or lags (turtle_byte pulse2 frame 403: 457 -> 469 played 429 -> 496).
@@ -1944,7 +1952,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
                 // held 02 40 were sent as a pitch ratio, under 1 period up there). shortcut: the 01 stop note (179) is taken
                 // as the period 0 clamp.
                 const o = nonLinSlide
-                  ? roundOnClock(raw, clock) - 1 - (fineRaw - 128) + (slideFx === 0x02 ? u : -u) - base
+                  ? roundOnClock(raw, rndClock) - 1 - (fineRaw - 128) + (slideFx === 0x02 ? u : -u) - base
                   : furAt(u, vibAt(tickAtFrame(f, macroRate, rowPh) + 1)) - base;
                 // Furnace clamps the period to 0..2047 (nes.cpp) and holds it there; the envelope ends on the clamped offset and
                 // its held last value plays the rest (Rise triangle frame 1152: 02xx 241 -> 2047; dropping the envelope here
@@ -2304,12 +2312,12 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
   w16(3 + hx, base + smpOff - 4);
   for (let c = 0; c < NCH; c++) w16(5 + hx + c * 2, streamAddr[c]);
   const hz = s.hz > 0 ? s.hz : 60;
-  if (Math.abs(hz - 60) > 0.5) lossy.add(`tick rate ${hz} Hz approximated with FamiTracker tempo`);
+  if (Math.abs(hz - romHz) > 0.5) lossy.add(`tick rate ${hz} Hz approximated with FamiTracker tempo`);
   // FamiTracker tempo: frames per row = speed x 150 / tempo, so virtual tempo N/D scales tempo by N/D (engine range 32..255).
   // The engine takes any 16-bit step; it only has to keep the 8-bit accumulator below 256 (speed x q - 1 + step / 256).
   const tempoRaw = tempoBase * spdMul;
-  const stepNtsc = Math.round(256 * tempoRaw / 150);
-  const tempo = stepFits(spdMul) ? Math.max(32, tempoRaw) : 150 * (256 - maxSpd * spdMul) - 1;
+  const stepNtsc = Math.round(256 * tempoRaw / stepDiv); // the ROM's step per frame (PAL player: the PAL word below)
+  const tempo = stepFits(spdMul) ? Math.max(32, tempoRaw) : stepDiv * (256 - maxSpd * spdMul) - 1;
   if (tempo !== tempoRaw) lossy.add(`virtual tempo ${s.virtualTempo}/${s.virtualTempoD} outside the FamiStudio tempo step range (clamped)`);
   w16(5 + hx + NCH * 2, Math.round(256 * tempo / (50 * 60 / 24)));
   w16(7 + hx + NCH * 2, Math.round(256 * tempo / (60 * 60 / 24)));
@@ -2322,7 +2330,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
   // half (Super cool and awesome samurai, 128 Hz speed 6: row 8 at 22.5 frames, Furnace frame 22, every channel one late).
   // shortcut: N != D off 60 Hz keeps 6 x 256; combine both phases if such a song shows up.
   const tempoAcc = halfDown ? 0x600 + (stepNtsc >> 1)
-    : tempo !== tempoRaw || Math.abs(hz - 60) > 0.5 ? 0x600
+    : tempo !== tempoRaw || Math.abs(hz - romHz) > 0.5 ? 0x600
     : 0x600 - 256 * spdMul + stepNtsc;
   insEnvs.forEach((ids, i) => ids.forEach((id, k) => w16(insOff + i * 8 + k * 2, envAddr[id])));
   expRecs.forEach((r, i) => {
@@ -2346,18 +2354,18 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     for (const [off, target] of fixups[c]) put(at + off, streamAddr[c] + target);
     for (const [off, id] of envFixups[c]) put(at + off, envAddr[id]);
   });
-  return { music, ...(banked ? { banks, chnBank } : {}), dpcm: Uint8Array.from(dpcm), sizes: { header: smpOff, samples: envOff - smpOff, envelopes: envEnd - envOff, streams: streams.map((st) => st.length) }, lossy: lossy.list(), pitchLossy, tempoAcc, channelsWithNotes, firstNotes, firstNoteFrames, tuning: m.tuning, clock, chip, n163Channels: n163Ch?.build, ...(fds && !linear ? { fdsTruncate: true } : {}) };
+  return { music, ...(banked ? { banks, chnBank } : {}), dpcm: Uint8Array.from(dpcm), sizes: { header: smpOff, samples: envOff - smpOff, envelopes: envEnd - envOff, streams: streams.map((st) => st.length) }, lossy: lossy.list(), pitchLossy, tempoAcc, channelsWithNotes, firstNotes, firstNoteFrames, tuning: m.tuning, clock, pal: pal || undefined, chip, n163Channels: n163Ch?.build, ...(fds && !linear ? { fdsTruncate: true } : {}) };
 }
 
 /** Player image for the song (public/nes/famistudio/<name>.nes / .json): VRC6 on mapper 24, MMC5 on mapper 5, one build per
  *  table chip (player-s5b, player-vrc7, player-n163-<1|2|4|8>, player-fds), music at $6000 on the 24 KB builds. */
-export const famistudioPlayerName = (song: Pick<FamistudioSong, 'chip' | 'fme7' | 'n163Channels'>): string => {
+export const famistudioPlayerName = (song: Pick<FamistudioSong, 'chip' | 'fme7' | 'n163Channels' | 'pal'>): string => {
   switch (song.chip) {
     case 'mmc5': return 'player-mmc5';
-    case 'vrc6': return song.fme7 ? 'player-vrc6w' : 'player-vrc6';
+    case 'vrc6': return (song.fme7 ? 'player-vrc6w' : 'player-vrc6') + (song.pal ? '-pal' : '');
     case 's5b': case 'vrc7': case 'fds': return `player-${song.chip}`;
     case 'n163': return `player-n163-${song.n163Channels ?? 8}${song.fme7 ? 'w' : ''}`;
-    default: return song.fme7 ? 'player-fme7' : 'player';
+    default: return (song.fme7 ? 'player-fme7' : 'player') + (song.pal ? '-pal' : '');
   }
 };
 
@@ -2412,7 +2420,7 @@ export function buildFamistudioRom(player: Uint8Array, meta: FamistudioMeta, son
   if (meta.taccAddr !== undefined && song.tempoAcc !== undefined) { rom[at(meta.taccAddr)] = song.tempoAcc & 0xff; rom[at(meta.taccAddr) + 1] = song.tempoAcc >> 8; }
   // Always rewrite: also saturates notes below A-1 at 2047 like Furnace (nes.cpp: if (freq>2047) freq=2047), where the
   // stock table's 12-bit periods wrap in $4003/$400B and sound high.
-  retuneNoteTable(rom, song.tuning || 440, song.clock ?? NES_NTSC);
+  retuneNoteTable(rom, song.tuning || 440, song.clock ?? NES_NTSC, !!song.pal);
   if (song.chip === 'fds') retuneFdsNoteTable(rom, song.tuning || 440, song.clock ?? NES_NTSC, !!song.fdsTruncate);
   return rom;
 }
@@ -2437,16 +2445,17 @@ function retuneFdsNoteTable(rom: Uint8Array, a4: number, clock: number, truncate
 }
 
 /** FamiStudio NTSC note table entry n (index 46 = A-4 at `a4` Hz), as NoteTables/famistudio_note_table_*.bin holds it. */
-const noteTablePeriod = (n: number, a4: number, clock = NES_NTSC): number => (n === 0 ? 0 : roundOnClock(periodRawAt(n, a4), clock) - 1);
+/** pal: the PAL player's table (NoteTables/famistudio_note_table_pal_*.bin), periods on the PAL clock itself. */
+export const noteTablePeriod = (n: number, a4: number, clock = NES_NTSC, pal = false): number => (n === 0 ? 0 : (pal ? Math.round(periodRawAt(n, a4) * clock / NES_NTSC) : roundOnClock(periodRawAt(n, a4), clock)) - 1);
 
 /** FamiStudio has no song tuning: the engine plays one A-440 table (97 LSBs, then 97 MSBs). Furnace's A-4 tuning
  *  (song.tuning, e.g. 433 or 392) moves every note, so rewrite that table in the ROM for the song's A-4. */
-function retuneNoteTable(rom: Uint8Array, a4: number, clock: number): void {
-  const N = 97;
-  const ref = Uint8Array.from({ length: 2 * N }, (_, i) => (i < N ? noteTablePeriod(i, 440) & 0xff : noteTablePeriod(i - N, 440) >> 8));
+function retuneNoteTable(rom: Uint8Array, a4: number, clock: number, pal: boolean): void {
+  const N = 97, stock = (i: number): number => (pal ? noteTablePeriod(i, 440, NES_CLOCKS[1], true) : noteTablePeriod(i, 440));
+  const ref = Uint8Array.from({ length: 2 * N }, (_, i) => (i < N ? stock(i) & 0xff : stock(i - N) >> 8));
   let at = -1;
   for (let i = 0; i + ref.length <= rom.length && at < 0; i++) if (ref.every((b, k) => rom[i + k] === b)) at = i;
   if (at < 0) throw new Error('FamiStudio note table not found in the player ROM: cannot apply the song tuning');
   // Furnace clamps the NES period to 11 bits; the APU drops bits above it.
-  for (let i = 0; i < N; i++) { const p = Math.min(0x7ff, noteTablePeriod(i, a4, clock)); rom[at + i] = p & 0xff; rom[at + N + i] = p >> 8; }
+  for (let i = 0; i < N; i++) { const p = Math.min(0x7ff, noteTablePeriod(i, a4, clock, pal)); rom[at + i] = p & 0xff; rom[at + N + i] = p >> 8; }
 }
