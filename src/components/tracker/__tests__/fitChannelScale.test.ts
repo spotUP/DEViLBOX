@@ -69,4 +69,15 @@ describe('fit off draws at the zoom slider scale', () => {
     const fitted = fitAndStretchChannelWidths(many, LEFT, 2000, true, 1.5);
     expect(fitted.scale).toBeCloseTo(2000 / (LEFT + 2400), 6);
   });
+
+  it('wholeScale (bitmap font) gives 1x or 2x only', () => {
+    const mins = [100, 100, 100, 100];
+    expect(fitAndStretchChannelWidths(mins, LEFT, LEFT * 2 + 800, true, 1, true).scale).toBe(2);
+    expect(fitAndStretchChannelWidths(mins, LEFT, LEFT * 2 + 799, true, 1, true).scale).toBe(1);
+    expect(fitAndStretchChannelWidths(mins, LEFT, 200, true, 1, true).scale).toBe(1); // no shrink below 1x
+    expect(fitAndStretchChannelWidths(mins, LEFT, 0, false, 1.3, true).scale).toBe(1);
+    expect(fitAndStretchChannelWidths(mins, LEFT, 0, false, 1.6, true).scale).toBe(2);
+    expect(fitAndStretchChannelWidths(mins, LEFT, 0, false, 4, true).scale).toBe(2);
+    expect(fitAndStretchChannelWidths(mins, LEFT, 0, false, 0.5, true).scale).toBe(1);
+  });
 });

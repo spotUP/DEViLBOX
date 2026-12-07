@@ -474,6 +474,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   const fitChannels = useSettingsStore(s => s.fitAllChannelsTracker) && !mobileCanvas;
   // With fit off the pattern is drawn at the zoom slider's scale; `fitScale` below is the scale in use either way.
   const manualScale = useUIStore(s => s.trackerZoom) / 100;
+  const wholeScale = useThemeStore(s => !!s.getCurrentTheme().layers?.font); // bitmap grid font: 1x/2x only
   // The main editor's published layout (new arrays only when it changes; scroll is followed further down).
   const mainScale = useUIStore(s => s.trackerScale);
   const [mainLayout, setMainLayout] = useState<{ offsets: number[]; widths: number[] } | null>(null);
@@ -519,6 +520,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
         availableWidth: dimensions.width,
         fit: fitChannels,
         manualScale: mobileCanvas ? 1 : manualScale,
+        wholeScale,
         gutter: LNW,
       });
     }
@@ -571,7 +573,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     // Fit first (shrink the whole pattern so every channel is on screen), then stretch.
     const fitted = mobileCanvas
       ? { scale: 1, leftEdge: LNW + globalLaneOffset, widths: minWidths }
-      : fitAndStretchChannelWidths(minWidths, LNW + globalLaneOffset, channelAreaWidth(dimensions.width, showAddChannel), fitChannels, manualScale);
+      : fitAndStretchChannelWidths(minWidths, LNW + globalLaneOffset, channelAreaWidth(dimensions.width, showAddChannel), fitChannels, manualScale, wholeScale);
     const widths = fitted.widths;
     const offsets: number[] = [];
     let currentX = fitted.leftEdge;
@@ -584,7 +586,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       totalChannelsWidth: currentX - Math.floor(LNW * fitted.scale),
       fitScale: fitted.scale,
     };
-  }, [pattern, columnVisibility, isFormatMode, formatColumns, formatChannels, mobileCanvas, CW, LNW, showAutomationLanes, globalLaneVisible, dimensions.width, fitChannels, manualScale, visibleMask, showAddChannel, alignToMainLayout, mainLayout, mainScale]);
+  }, [pattern, columnVisibility, isFormatMode, formatColumns, formatChannels, mobileCanvas, CW, LNW, showAutomationLanes, globalLaneVisible, dimensions.width, fitChannels, manualScale, wholeScale, visibleMask, showAddChannel, alignToMainLayout, mainLayout, mainScale]);
 
   // Row-number gutter and global lane at the fitted scale (canvas px). Everything
   // the worker draws is scaled by fitScale, so these are what the DOM must match.

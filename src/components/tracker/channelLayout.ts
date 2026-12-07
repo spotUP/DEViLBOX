@@ -178,6 +178,9 @@ export interface FittedChannelWidths {
  * them fit the canvas, then share any spare width out with stretchChannelWidths.
  * With fit off the pattern is drawn at `manualScale` (the zoom slider) instead.
  * Shrunk widths are floored so their sum never passes the canvas width.
+ * `wholeScale` (a bitmap grid font, e.g. the ProTracker 2.3 look): 1x or 2x only,
+ * a fraction would smear the 8px glyphs. Fit picks 2x when it fits, else 1x and
+ * the pattern scrolls; the zoom slider rounds to the nearer of the two.
  */
 export function fitAndStretchChannelWidths(
   minWidths: readonly number[],
@@ -185,9 +188,14 @@ export function fitAndStretchChannelWidths(
   availableWidth: number,
   fit: boolean,
   manualScale: number = 1,
+  wholeScale: boolean = false,
 ): FittedChannelWidths {
   // Fit on: the scale that fits. Fit off: the hand-set zoom (1 = the base font).
-  const scale = fit ? fitChannelScale(minWidths, leftEdge, availableWidth) : manualScale;
+  let scale = fit ? fitChannelScale(minWidths, leftEdge, availableWidth) : manualScale;
+  if (wholeScale) {
+    const twoFits = (leftEdge + minWidths.reduce((a, b) => a + b, 0)) * 2 <= availableWidth;
+    scale = fit ? (twoFits ? 2 : 1) : Math.min(2, Math.max(1, Math.round(scale)));
+  }
   const scaled = scale === 1 ? [...minWidths] : minWidths.map(w => Math.floor(w * scale));
   const edge = Math.floor(leftEdge * scale);
   return { scale, leftEdge: edge, widths: stretchChannelWidths(scaled, edge, availableWidth) };

@@ -58,10 +58,12 @@ export interface FormatChannelLayoutInput {
   fit?: boolean;
   /** Scale when fit is off (the zoom slider; 1 = base font). */
   manualScale?: number;
+  /** Bitmap grid font: whole-number scale only (fitAndStretchChannelWidths). */
+  wholeScale?: boolean;
 }
 
 export function formatChannelLayout(input: FormatChannelLayoutInput): FormatChannelLayout {
-  const { formatChannels, formatColumns, charWidth, leftEdge, gutter = 0, columnGap, channelPad, availableWidth, fit = false, manualScale = 1 } = input;
+  const { formatChannels, formatColumns, charWidth, leftEdge, gutter = 0, columnGap, channelPad, availableWidth, fit = false, manualScale = 1, wholeScale = false } = input;
   const widths: number[] = [];
   for (const channel of formatChannels) {
     if (channel.hidden) { widths.push(0); continue; }
@@ -69,7 +71,7 @@ export function formatChannelLayout(input: FormatChannelLayoutInput): FormatChan
     const contentWidth = cols.reduce((sum, col) => sum + col.charWidth * charWidth + columnGap, 0) - columnGap;
     widths.push(contentWidth + channelPad);
   }
-  const fitted = fitAndStretchChannelWidths(widths, leftEdge, availableWidth, fit, manualScale);
+  const fitted = fitAndStretchChannelWidths(widths, leftEdge, availableWidth, fit, manualScale, wholeScale);
   const offsets: number[] = [];
   let x = fitted.leftEdge;
   for (const w of fitted.widths) { offsets.push(x); x += w; }

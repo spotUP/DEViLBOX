@@ -145,6 +145,10 @@ export const ReadOnlyPatternCanvas: React.FC<ReadOnlyPatternCanvasProps> = React
   const fitDeck = useSettingsStore((s) => s.fitAllChannelsDeck);
   const fitDeckRef = useRef(fitDeck);
   fitDeckRef.current = fitDeck;
+  const wholeScale = useThemeStore((s) => !!s.getCurrentTheme().layers?.font); // bitmap grid font: 1x/2x only
+  const baseRowHeight = useThemeStore((s) => s.getCurrentTheme().layers?.font?.rowPx ?? BASE_ROW_HEIGHT); // as the worker draws it
+  const wholeScaleRef = useRef(wholeScale);
+  wholeScaleRef.current = wholeScale;
 
   const maskRef = useRef(channelMask);
   maskRef.current = channelMask;
@@ -160,7 +164,7 @@ export const ReadOnlyPatternCanvas: React.FC<ReadOnlyPatternCanvasProps> = React
     const contentWidth = (i: number) =>
       noteWidth + 4 + CHAR_WIDTH * 4 + 8 + 2 * effectCellWidth(CHAR_WIDTH, notationsRef.current[i]);
     const minWidths   = Array.from({ length: nc }, (_, i) => (isChannelVisible(maskRef.current, i) ? contentWidth(i) + 16 : 0));
-    const fitted      = fitAndStretchChannelWidths(minWidths, LINE_NUMBER_WIDTH, w, fitDeckRef.current);
+    const fitted      = fitAndStretchChannelWidths(minWidths, LINE_NUMBER_WIDTH, w, fitDeckRef.current, 1, wholeScaleRef.current);
     const offsets: number[] = [];
     let x = fitted.leftEdge;
     for (const cw of fitted.widths) { offsets.push(x); x += cw; }
@@ -250,7 +254,7 @@ export const ReadOnlyPatternCanvas: React.FC<ReadOnlyPatternCanvasProps> = React
     () => buildLayout(dimensions.width, numChannels),
     // fitDeck, the mask and the effect notations are read through refs inside buildLayout; they are dependencies here so a change relays out.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [buildLayout, dimensions.width, numChannels, fitDeck, maskKey, notationKey],
+    [buildLayout, dimensions.width, numChannels, fitDeck, wholeScale, maskKey, notationKey],
   );
 
   // The worker owns the canvas size: tell it the canvas at the fitted scale.
@@ -291,7 +295,7 @@ export const ReadOnlyPatternCanvas: React.FC<ReadOnlyPatternCanvasProps> = React
           <ChannelVUMeters
             channelOffsets={vuLayout.offsets}
             channelWidths={vuLayout.widths}
-            editRowBand={editRowBand(dimensions.height, BASE_ROW_HEIGHT * vuLayout.scale, dimensions.height, vuLayout.scale)}
+            editRowBand={editRowBand(dimensions.height, baseRowHeight * vuLayout.scale, dimensions.height, vuLayout.scale)}
             channelCount={numChannels}
             feed={vuFeed}
             scale={vuLayout.scale}
