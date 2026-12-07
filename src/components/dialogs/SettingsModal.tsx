@@ -180,7 +180,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
                   {/* Only with format themes on and a registry entry for the loaded song's format. */}
                   {s.formatThemeKey !== undefined && (
                     <div className="flex items-center justify-between">
-                      <label className="text-text-primary text-xs font-mono">Keep my theme for this format:</label>
+                      <label className="text-ft2-text text-xs font-mono">Keep my theme for this format:</label>
                       <Toggle
                         label=""
                         value={s.keepMyThemeForFormat}
