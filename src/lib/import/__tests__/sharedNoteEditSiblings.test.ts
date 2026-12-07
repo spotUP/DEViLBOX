@@ -67,7 +67,9 @@ describe.each(FILES)('shared note edit: $path', ({ path, parse, save }) => {
     expect(shared.length).toBeGreaterThan(0);
     // Group members are the same stored note.
     for (const g of shared) expect(new Set(g.map((n) => n.note)).size).toBe(1);
-    const group = shared.find((g) => g.every((n) => (n.col ?? 0) === 0 && n.note > 20 && n.note < 80))!;
+    // Only a cell that shows its note is editable: EMS byte 0xEE (table index 110) plays but has no grid pitch, and +2 is a command byte.
+    const shows = (n: (typeof nb)[number]) => getColumnField(song.patterns[n.pattern].channels[n.channel].rows[n.row], n.col ?? 0, 'note') === n.note;
+    const group = shared.find((g) => g.every((n) => (n.col ?? 0) === 0 && n.note > 20 && n.note < 80 && shows(n)))!;
     expect(group.length).toBeGreaterThanOrEqual(2);
     const pick = group[0];
 
