@@ -2576,24 +2576,32 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
   },
   "bugmon": {
     "card": {
-      "chrome": "#888888",
-      "chromeText": "#1c1c1c",
-      "bg": "#1c1c1c",
-      "alt": "#0a0a0a",
-      "beat": "#171717",
-      "cur": "#888888",
-      "curText": "#1c1c1c",
-      "note": "#3344ff",
-      "ins": "#3344ff",
-      "vol": "#3344ff",
-      "fx": "#3344ff",
-      "num": "#3344ff",
-      "numBeat": "#3344ff",
-      "head": "#555555",
-      "headText": "#bbbbbb"
+      "chrome": "#bb9977",
+      "chromeText": "#ffffff",
+      "bg": "#332200",
+      "alt": "#332200",
+      "beat": "#553311",
+      "cur": "#ffffff",
+      "curText": "#332200",
+      "note": "#ffffff",
+      "ins": "#ddccbb",
+      "vol": "#ffeecc",
+      "fx": "#ffffff",
+      "num": "#ddccbb",
+      "numBeat": "#ffffff",
+      "head": "#775522",
+      "headText": "#ffffff"
     },
     "structure": {
-      "font": "topaz"
+      "font": "topaz",
+      "bevel": [
+        "#ddccbb",
+        "#775522"
+      ],
+      "btnBg": "#bb9977",
+      "btnBorder": "#775522",
+      "btnText": "#ffffff",
+      "shadow": "#775522"
     },
     "formats": [
       "sidmon1.bugmon"
@@ -2601,24 +2609,31 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
   },
   "music-appetizer": {
     "card": {
-      "chrome": "#888888",
-      "chromeText": "#1c1c1c",
-      "bg": "#1c1c1c",
-      "alt": "#0a0a0a",
-      "beat": "#171717",
-      "cur": "#888888",
-      "curText": "#1c1c1c",
-      "note": "#3344ff",
-      "ins": "#3344ff",
-      "vol": "#3344ff",
-      "fx": "#3344ff",
-      "num": "#3344ff",
-      "numBeat": "#3344ff",
-      "head": "#555555",
-      "headText": "#bbbbbb"
+      "chrome": "#bbbbbb",
+      "chromeText": "#000000",
+      "bg": "#ffffff",
+      "alt": "#ffffff",
+      "beat": "#bbccee",
+      "cur": "#dd5577",
+      "curText": "#000000",
+      "note": "#000000",
+      "ins": "#0000dd",
+      "vol": "#007700",
+      "fx": "#bb00ff",
+      "num": "#000000",
+      "numBeat": "#dd5577",
+      "head": "#bbccee",
+      "headText": "#000000"
     },
     "structure": {
-      "font": "topaz"
+      "font": "topaz",
+      "bevel": [
+        "#ffffff",
+        "#000000"
+      ],
+      "btnBg": "#bbccee",
+      "btnBorder": "#000000",
+      "btnText": "#000000"
     },
     "formats": [
       "iffsmus.appetizer"
@@ -2626,21 +2641,21 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
   },
   "voices-8": {
     "card": {
-      "chrome": "#888888",
-      "chromeText": "#1c1c1c",
-      "bg": "#1c1c1c",
-      "alt": "#0a0a0a",
-      "beat": "#171717",
-      "cur": "#888888",
-      "curText": "#1c1c1c",
-      "note": "#3344ff",
-      "ins": "#3344ff",
-      "vol": "#3344ff",
-      "fx": "#3344ff",
-      "num": "#3344ff",
-      "numBeat": "#3344ff",
-      "head": "#555555",
-      "headText": "#bbbbbb"
+      "chrome": "#000000",
+      "chromeText": "#4488ff",
+      "bg": "#002222",
+      "alt": "#002222",
+      "beat": "#002222",
+      "cur": "#00aaaa",
+      "curText": "#002222",
+      "note": "#00aaaa",
+      "ins": "#00aaaa",
+      "vol": "#00aaaa",
+      "fx": "#00aaaa",
+      "num": "#00aaaa",
+      "numBeat": "#4488ff",
+      "head": "#000000",
+      "headText": "#4488ff"
     },
     "structure": {
       "font": "topaz"
@@ -2651,24 +2666,31 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
   },
   "tfmx-1-6-7-voice": {
     "card": {
-      "chrome": "#888888",
-      "chromeText": "#1c1c1c",
-      "bg": "#1c1c1c",
-      "alt": "#0a0a0a",
-      "beat": "#171717",
-      "cur": "#888888",
-      "curText": "#1c1c1c",
-      "note": "#3344ff",
-      "ins": "#3344ff",
-      "vol": "#3344ff",
-      "fx": "#3344ff",
-      "num": "#3344ff",
-      "numBeat": "#3344ff",
-      "head": "#555555",
-      "headText": "#bbbbbb"
+      "chrome": "#444444",
+      "chromeText": "#ffffff",
+      "bg": "#000000",
+      "alt": "#000000",
+      "beat": "#000000",
+      "cur": "#ff1111",
+      "curText": "#ffffff",
+      "note": "#00ff00",
+      "ins": "#00ff00",
+      "vol": "#ffffff",
+      "fx": "#ff8800",
+      "num": "#ffffff",
+      "numBeat": "#ffffff",
+      "head": "#ffffff",
+      "headText": "#2255dd"
     },
     "structure": {
-      "font": "topaz"
+      "font": "topaz",
+      "bevel": [
+        "#bbbbbb",
+        "#000000"
+      ],
+      "btnBg": "#ffffff",
+      "btnBorder": "#444444",
+      "btnText": "#2255dd"
     },
     "formats": [
       "uade_tfmx7v",
@@ -2677,67 +2699,81 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
   },
   "a-r-t-s-soundmonitor": {
     "card": {
-      "chrome": "#888888",
-      "chromeText": "#1c1c1c",
-      "bg": "#1c1c1c",
-      "alt": "#0a0a0a",
-      "beat": "#171717",
-      "cur": "#888888",
-      "curText": "#1c1c1c",
-      "note": "#3344ff",
-      "ins": "#3344ff",
-      "vol": "#3344ff",
-      "fx": "#3344ff",
-      "num": "#3344ff",
-      "numBeat": "#3344ff",
-      "head": "#555555",
-      "headText": "#bbbbbb"
+      "chrome": "#aa6622",
+      "chromeText": "#ffffff",
+      "bg": "#000000",
+      "alt": "#000000",
+      "beat": "#000000",
+      "cur": "#ffccaa",
+      "curText": "#000000",
+      "note": "#6666ff",
+      "ins": "#6666ff",
+      "vol": "#6666ff",
+      "fx": "#ffffff",
+      "num": "#6666ff",
+      "numBeat": "#6666ff",
+      "head": "#ffffff",
+      "headText": "#000000"
     },
     "structure": {
-      "font": "topaz"
+      "font": "topaz",
+      "bevel": [
+        "#ffccaa",
+        "#663311"
+      ],
+      "btnBg": "#aa6622",
+      "btnBorder": "#663311",
+      "btnText": "#ffffff"
     },
     "formats": []
   },
   "master-of-noise": {
     "card": {
-      "chrome": "#888888",
-      "chromeText": "#1c1c1c",
-      "bg": "#1c1c1c",
-      "alt": "#0a0a0a",
-      "beat": "#171717",
-      "cur": "#888888",
-      "curText": "#1c1c1c",
-      "note": "#3344ff",
-      "ins": "#3344ff",
-      "vol": "#3344ff",
-      "fx": "#3344ff",
-      "num": "#3344ff",
-      "numBeat": "#3344ff",
-      "head": "#555555",
-      "headText": "#bbbbbb"
+      "chrome": "#5555cc",
+      "chromeText": "#222266",
+      "bg": "#222266",
+      "alt": "#222266",
+      "beat": "#222266",
+      "cur": "#8888ff",
+      "curText": "#222266",
+      "note": "#ffffff",
+      "ins": "#8888ff",
+      "vol": "#8888ff",
+      "fx": "#ffffff",
+      "num": "#8888ff",
+      "numBeat": "#ffffff",
+      "head": "#5555cc",
+      "headText": "#222266"
     },
     "structure": {
-      "font": "topaz"
+      "font": "topaz",
+      "bevel": [
+        "#8888ff",
+        "#222266"
+      ],
+      "btnBg": "#5555cc",
+      "btnBorder": "#222266",
+      "btnText": "#222266"
     },
     "formats": []
   },
   "future-composer-bsi": {
     "card": {
-      "chrome": "#888888",
-      "chromeText": "#1c1c1c",
-      "bg": "#1c1c1c",
-      "alt": "#0a0a0a",
-      "beat": "#171717",
-      "cur": "#888888",
-      "curText": "#1c1c1c",
-      "note": "#3344ff",
-      "ins": "#3344ff",
-      "vol": "#3344ff",
-      "fx": "#3344ff",
-      "num": "#3344ff",
-      "numBeat": "#3344ff",
-      "head": "#555555",
-      "headText": "#bbbbbb"
+      "chrome": "#000000",
+      "chromeText": "#00cccc",
+      "bg": "#000000",
+      "alt": "#000000",
+      "beat": "#000000",
+      "cur": "#00eeee",
+      "curText": "#000000",
+      "note": "#00cccc",
+      "ins": "#00cccc",
+      "vol": "#00aaaa",
+      "fx": "#00cccc",
+      "num": "#008888",
+      "numBeat": "#00eeee",
+      "head": "#000000",
+      "headText": "#008888"
     },
     "structure": {
       "font": "topaz"
@@ -2748,21 +2784,21 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
   },
   "audiosculpture": {
     "card": {
-      "chrome": "#888888",
-      "chromeText": "#1c1c1c",
-      "bg": "#1c1c1c",
-      "alt": "#0a0a0a",
-      "beat": "#171717",
-      "cur": "#888888",
-      "curText": "#1c1c1c",
-      "note": "#3344ff",
-      "ins": "#3344ff",
-      "vol": "#3344ff",
-      "fx": "#3344ff",
-      "num": "#3344ff",
-      "numBeat": "#3344ff",
-      "head": "#555555",
-      "headText": "#bbbbbb"
+      "chrome": "#ffffff",
+      "chromeText": "#000000",
+      "bg": "#0055aa",
+      "alt": "#0055aa",
+      "beat": "#0055aa",
+      "cur": "#ff8800",
+      "curText": "#000000",
+      "note": "#ffffff",
+      "ins": "#ffffff",
+      "vol": "#ffffff",
+      "fx": "#ffffff",
+      "num": "#ffffff",
+      "numBeat": "#ff8800",
+      "head": "#ffffff",
+      "headText": "#000000"
     },
     "structure": {
       "font": "topaz"
@@ -2773,24 +2809,31 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
   },
   "sidmon-ii": {
     "card": {
-      "chrome": "#888888",
-      "chromeText": "#1c1c1c",
-      "bg": "#1c1c1c",
-      "alt": "#0a0a0a",
-      "beat": "#171717",
-      "cur": "#888888",
-      "curText": "#1c1c1c",
-      "note": "#3344ff",
-      "ins": "#3344ff",
-      "vol": "#3344ff",
-      "fx": "#3344ff",
-      "num": "#3344ff",
-      "numBeat": "#3344ff",
-      "head": "#555555",
-      "headText": "#bbbbbb"
+      "chrome": "#446688",
+      "chromeText": "#bbddff",
+      "bg": "#000000",
+      "alt": "#000000",
+      "beat": "#113355",
+      "cur": "#bbddff",
+      "curText": "#113355",
+      "note": "#bbddff",
+      "ins": "#88aacc",
+      "vol": "#88aacc",
+      "fx": "#bbddff",
+      "num": "#88aacc",
+      "numBeat": "#bbddff",
+      "head": "#557799",
+      "headText": "#bbddff"
     },
     "structure": {
-      "font": "topaz"
+      "font": "topaz",
+      "bevel": [
+        "#88aacc",
+        "#113355"
+      ],
+      "btnBg": "#446688",
+      "btnBorder": "#113355",
+      "btnText": "#bbddff"
     },
     "formats": [
       "sidmon2"
@@ -2798,24 +2841,31 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
   },
   "startrekker": {
     "card": {
-      "chrome": "#888888",
-      "chromeText": "#1c1c1c",
-      "bg": "#1c1c1c",
-      "alt": "#0a0a0a",
-      "beat": "#171717",
-      "cur": "#888888",
-      "curText": "#1c1c1c",
-      "note": "#3344ff",
-      "ins": "#3344ff",
-      "vol": "#3344ff",
-      "fx": "#3344ff",
-      "num": "#3344ff",
-      "numBeat": "#3344ff",
-      "head": "#555555",
-      "headText": "#bbbbbb"
+      "chrome": "#bb8866",
+      "chromeText": "#ddbb99",
+      "bg": "#000000",
+      "alt": "#000000",
+      "beat": "#000000",
+      "cur": "#ddbb99",
+      "curText": "#000000",
+      "note": "#99aa22",
+      "ins": "#99aa22",
+      "vol": "#99aa22",
+      "fx": "#99aa22",
+      "num": "#99aa22",
+      "numBeat": "#99aa22",
+      "head": "#bb8866",
+      "headText": "#000000"
     },
     "structure": {
-      "font": "topaz"
+      "font": "topaz",
+      "bevel": [
+        "#ddbb99",
+        "#885533"
+      ],
+      "btnBg": "#bb8866",
+      "btnBorder": "#885533",
+      "btnText": "#ddbb99"
     },
     "formats": [
       "mod.flt4",
@@ -2826,21 +2876,21 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
   },
   "syntracker": {
     "card": {
-      "chrome": "#888888",
-      "chromeText": "#1c1c1c",
-      "bg": "#1c1c1c",
-      "alt": "#0a0a0a",
-      "beat": "#171717",
-      "cur": "#888888",
-      "curText": "#1c1c1c",
-      "note": "#3344ff",
-      "ins": "#3344ff",
-      "vol": "#3344ff",
-      "fx": "#3344ff",
-      "num": "#3344ff",
-      "numBeat": "#3344ff",
-      "head": "#555555",
-      "headText": "#bbbbbb"
+      "chrome": "#000044",
+      "chromeText": "#1166ee",
+      "bg": "#000044",
+      "alt": "#000044",
+      "beat": "#000044",
+      "cur": "#0088ff",
+      "curText": "#000044",
+      "note": "#0088ff",
+      "ins": "#1166ee",
+      "vol": "#1166ee",
+      "fx": "#00bbff",
+      "num": "#1166ee",
+      "numBeat": "#00bbff",
+      "head": "#000044",
+      "headText": "#bb2244"
     },
     "structure": {
       "font": "topaz"
@@ -2851,24 +2901,31 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
   },
   "med": {
     "card": {
-      "chrome": "#888888",
-      "chromeText": "#1c1c1c",
-      "bg": "#1c1c1c",
-      "alt": "#0a0a0a",
-      "beat": "#171717",
-      "cur": "#888888",
-      "curText": "#1c1c1c",
-      "note": "#3344ff",
-      "ins": "#3344ff",
-      "vol": "#3344ff",
-      "fx": "#3344ff",
-      "num": "#3344ff",
-      "numBeat": "#3344ff",
-      "head": "#555555",
-      "headText": "#bbbbbb"
+      "chrome": "#9999aa",
+      "chromeText": "#000000",
+      "bg": "#000000",
+      "alt": "#000000",
+      "beat": "#000000",
+      "cur": "#555566",
+      "curText": "#cccccc",
+      "note": "#cccccc",
+      "ins": "#cccccc",
+      "vol": "#cccccc",
+      "fx": "#cccccc",
+      "num": "#cccccc",
+      "numBeat": "#cccccc",
+      "head": "#000000",
+      "headText": "#ff9999"
     },
     "structure": {
-      "font": "topaz"
+      "font": "topaz",
+      "bevel": [
+        "#cccccc",
+        "#555566"
+      ],
+      "btnBg": "#9999aa",
+      "btnBorder": "#555566",
+      "btnText": "#000000"
     },
     "formats": [
       "med.mmd0"
@@ -2876,21 +2933,21 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
   },
   "synthesis": {
     "card": {
-      "chrome": "#888888",
-      "chromeText": "#1c1c1c",
-      "bg": "#1c1c1c",
-      "alt": "#0a0a0a",
-      "beat": "#171717",
-      "cur": "#888888",
-      "curText": "#1c1c1c",
-      "note": "#3344ff",
-      "ins": "#3344ff",
-      "vol": "#3344ff",
-      "fx": "#3344ff",
-      "num": "#3344ff",
-      "numBeat": "#3344ff",
-      "head": "#555555",
-      "headText": "#bbbbbb"
+      "chrome": "#111144",
+      "chromeText": "#aaaaff",
+      "bg": "#111144",
+      "alt": "#111144",
+      "beat": "#222244",
+      "cur": "#aaaaff",
+      "curText": "#111144",
+      "note": "#aaaaff",
+      "ins": "#aaaaff",
+      "vol": "#aaaaff",
+      "fx": "#aaaaff",
+      "num": "#555588",
+      "numBeat": "#aaaaff",
+      "head": "#1c1c1c",
+      "headText": "#aaaaff"
     },
     "structure": {
       "font": "topaz"
@@ -2901,21 +2958,21 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
   },
   "delta-music-ii": {
     "card": {
-      "chrome": "#888888",
-      "chromeText": "#1c1c1c",
-      "bg": "#1c1c1c",
-      "alt": "#0a0a0a",
-      "beat": "#171717",
-      "cur": "#888888",
-      "curText": "#1c1c1c",
-      "note": "#3344ff",
-      "ins": "#3344ff",
-      "vol": "#3344ff",
-      "fx": "#3344ff",
-      "num": "#3344ff",
-      "numBeat": "#3344ff",
-      "head": "#555555",
-      "headText": "#bbbbbb"
+      "chrome": "#444488",
+      "chromeText": "#ffffff",
+      "bg": "#444488",
+      "alt": "#444488",
+      "beat": "#333377",
+      "cur": "#ffffff",
+      "curText": "#444488",
+      "note": "#ffffff",
+      "ins": "#ffffff",
+      "vol": "#ffffff",
+      "fx": "#ffffff",
+      "num": "#ffffff",
+      "numBeat": "#ffffff",
+      "head": "#1c1c1c",
+      "headText": "#ffffff"
     },
     "structure": {
       "font": "topaz"
@@ -2926,24 +2983,32 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
   },
   "sidmon-final-hard-disk-patched": {
     "card": {
-      "chrome": "#888888",
-      "chromeText": "#1c1c1c",
-      "bg": "#1c1c1c",
-      "alt": "#0a0a0a",
-      "beat": "#171717",
-      "cur": "#888888",
-      "curText": "#1c1c1c",
-      "note": "#3344ff",
-      "ins": "#3344ff",
-      "vol": "#3344ff",
-      "fx": "#3344ff",
-      "num": "#3344ff",
-      "numBeat": "#3344ff",
-      "head": "#555555",
-      "headText": "#bbbbbb"
+      "chrome": "#aaaabb",
+      "chromeText": "#eeeeff",
+      "bg": "#777788",
+      "alt": "#777788",
+      "beat": "#666677",
+      "cur": "#eeeeff",
+      "curText": "#666677",
+      "note": "#eeeeff",
+      "ins": "#ccccdd",
+      "vol": "#ccccdd",
+      "fx": "#eeeeff",
+      "num": "#ccccdd",
+      "numBeat": "#eeeeff",
+      "head": "#777788",
+      "headText": "#eeeeff"
     },
     "structure": {
-      "font": "topaz"
+      "font": "topaz",
+      "bevel": [
+        "#eeeeff",
+        "#666677"
+      ],
+      "btnBg": "#aaaabb",
+      "btnBorder": "#666677",
+      "btnText": "#eeeeff",
+      "shadow": "#666677"
     },
     "formats": []
   },
@@ -3033,24 +3098,32 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
   },
   "sidmon": {
     "card": {
-      "chrome": "#888888",
-      "chromeText": "#1c1c1c",
-      "bg": "#1c1c1c",
-      "alt": "#0a0a0a",
-      "beat": "#171717",
-      "cur": "#888888",
-      "curText": "#1c1c1c",
-      "note": "#3344ff",
-      "ins": "#3344ff",
-      "vol": "#3344ff",
-      "fx": "#3344ff",
-      "num": "#3344ff",
-      "numBeat": "#3344ff",
-      "head": "#555555",
-      "headText": "#bbbbbb"
+      "chrome": "#bbbbbb",
+      "chromeText": "#ffffff",
+      "bg": "#777777",
+      "alt": "#777777",
+      "beat": "#999999",
+      "cur": "#ffffff",
+      "curText": "#777777",
+      "note": "#ffffff",
+      "ins": "#dddddd",
+      "vol": "#dddddd",
+      "fx": "#ffffff",
+      "num": "#dddddd",
+      "numBeat": "#ffffff",
+      "head": "#777777",
+      "headText": "#ffffff"
     },
     "structure": {
-      "font": "topaz"
+      "font": "topaz",
+      "bevel": [
+        "#dddddd",
+        "#777777"
+      ],
+      "btnBg": "#bbbbbb",
+      "btnBorder": "#777777",
+      "btnText": "#ffffff",
+      "shadow": "#777777"
     },
     "formats": [
       "sidmon1"
@@ -3288,24 +3361,31 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
   },
   "digital-sound-studio": {
     "card": {
-      "chrome": "#888888",
-      "chromeText": "#1c1c1c",
-      "bg": "#1c1c1c",
-      "alt": "#0a0a0a",
-      "beat": "#171717",
-      "cur": "#888888",
-      "curText": "#1c1c1c",
-      "note": "#3344ff",
-      "ins": "#3344ff",
-      "vol": "#3344ff",
-      "fx": "#3344ff",
-      "num": "#3344ff",
-      "numBeat": "#3344ff",
-      "head": "#555555",
-      "headText": "#bbbbbb"
+      "chrome": "#bbaaaa",
+      "chromeText": "#000000",
+      "bg": "#000000",
+      "alt": "#000000",
+      "beat": "#776666",
+      "cur": "#ffdd00",
+      "curText": "#000000",
+      "note": "#00bbaa",
+      "ins": "#00aabb",
+      "vol": "#00bbaa",
+      "fx": "#ffdd00",
+      "num": "#00aabb",
+      "numBeat": "#ffdd00",
+      "head": "#776666",
+      "headText": "#ffeeee"
     },
     "structure": {
-      "font": "topaz"
+      "font": "topaz",
+      "bevel": [
+        "#ffeeee",
+        "#998888"
+      ],
+      "btnBg": "#bbaaaa",
+      "btnBorder": "#776666",
+      "btnText": "#000000"
     },
     "formats": [
       "digitalsoundstudio"
