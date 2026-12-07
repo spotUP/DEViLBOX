@@ -3,6 +3,8 @@
  * PatternEditorCanvas writes layout on every frame; TrackScopesStrip reads it.
  * Using a plain mutable object (not a store) to avoid re-render overhead.
  */
+import { ZOOM_MAX_PERCENT } from '@/lib/tracker/patternZoom';
+
 export interface ChannelLayout {
   offsets: number[];
   widths: number[];
@@ -193,7 +195,8 @@ export interface FittedChannelWidths {
  * whole steps k * cell.step (gridCellStep: font px per layout cell), so a glyph is
  * k font-pixels wide and never smeared. `cell.pad` (the channel padding inside each
  * minimum width) is not scaled. Fit picks the largest k that fits, else k = 1 and
- * the pattern scrolls; the zoom slider rounds to the nearest k.
+ * the pattern scrolls; the zoom slider rounds to the nearest k. Both stop at the
+ * largest k inside the slider's range (ZOOM_MAX_PERCENT).
  */
 export function fitAndStretchChannelWidths(
   minWidths: readonly number[],
@@ -210,8 +213,11 @@ export function fitAndStretchChannelWidths(
   const widthsAt = (s: number) => s === 1 ? [...minWidths] : minWidths.map(w => (w > pad ? Math.floor((w - pad) * s) + pad : Math.floor(w * s)));
   if (cell && cell.step > 0) {
     const fitsAt = (k: number) => Math.floor(leftEdge * k * cell.step) + widthsAt(k * cell.step).reduce((a, b) => a + b, 0) <= availableWidth;
-    let k = fit ? 1 : Math.max(1, Math.round(scale / cell.step));
-    if (fit) while (fitsAt(k + 1)) k++;
+    // No step past the zoom slider's range (8 px font: k <= 2). A fit result the slider cannot show (k = 3 read 200%)
+    // dropped to k = 2 when the slider was touched, and k = 3 is the 1x face in 3x3 blocks, not the redrawn 2x face.
+    const kMax = Math.max(1, Math.floor(ZOOM_MAX_PERCENT / 100 / cell.step));
+    let k = fit ? 1 : Math.min(kMax, Math.max(1, Math.round(scale / cell.step)));
+    if (fit) while (k < kMax && fitsAt(k + 1)) k++;
     scale = k * cell.step;
   }
   const scaled = widthsAt(scale);
