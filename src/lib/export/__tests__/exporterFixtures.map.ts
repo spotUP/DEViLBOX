@@ -43,6 +43,7 @@ export const LAYOUT_FIXTURES: Record<string, string> = {
   multiMediaSound: 'public/data/songs/multimedia-sound/bottle popper.mms',
   tme: 'public/data/songs/the-musical-enlightenment/64 conversion.tme',
   majortom: 'public/data/songs/major-tom/pseudofever.arp',
+  customMade: 'public/data/songs/custommade/cm.viking_child',
   infogrames: 'public/data/songs/infogrames/bob4e.dum',
   forgottenWorlds: 'public/data/songs/forgotten-worlds/forgotten worlds intro.fw',
   lme: 'public/data/songs/leggless-music-editor/the punisher gameover.lme',

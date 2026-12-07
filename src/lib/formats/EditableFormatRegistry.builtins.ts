@@ -238,6 +238,7 @@ const WITH_SYNTH: Record<string, SynthType[]> = {
 };
 for (const [id, types] of Object.entries(WITH_SYNTH)) setFormatInstruments(id, [...SAMPLED, ...types]);
 registerEditableFormat({ formatId: "majortom", label: "Major Tom", patternCodec: { kind: "fixed" }, exporter: { module: "MajorTomExporter", fn: "exportMajorTom", byLayout: true } });
+registerEditableFormat({ formatId: "customMade", label: "Custom Made", patternCodec: { kind: "fixed" }, exporter: { module: "CustomMadeExporter", fn: "exportCustomMade", byLayout: true } });
 registerEditableFormat({ formatId: "infogrames", label: "Infogrames", patternCodec: { kind: "fixed" }, exporter: { module: "InfogramesExporter", fn: "exportInfogrames", byLayout: true } });
 registerEditableFormat({ formatId: "forgottenWorlds", label: "Forgotten Worlds", patternCodec: { kind: "fixed" }, exporter: { module: "ForgottenWorldsExporter", fn: "exportForgottenWorlds", byLayout: true } });
 registerEditableFormat({ formatId: "lme", label: "Leggless Music Editor", patternCodec: { kind: "fixed" }, exporter: { module: "LMEExporter", fn: "exportLME", byLayout: true } });

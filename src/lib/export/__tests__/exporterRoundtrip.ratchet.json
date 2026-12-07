@@ -144,6 +144,14 @@
       "cells": 156532,
       "bytes": 156532
     },
+    "customMade": {
+      "exporter": "CustomMadeExporter.exportCustomMade",
+      "tier": "byte-exact",
+      "status": "byte-exact",
+      "matchPct": 1,
+      "cells": 9759,
+      "bytes": 9759
+    },
     "dariusZendeh": {
       "exporter": "DariusZendehExporter.exportDariusZendeh",
       "tier": "byte-exact",
