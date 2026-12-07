@@ -100,7 +100,13 @@ export function debouncedWasmEngineReexport(instrumentEdit = false): void {
             const { exportMusicLineFile } = await import('@/lib/export/MusicLineExporter');
             const { MusicLineEngine } = await import('@/engine/musicline/MusicLineEngine');
             if (!MusicLineEngine.hasInstance()) return;
-            const data = exportMusicLineFile(song);
+            // the track tables are edited in the format store; the replayer's song holds them as loaded
+            const fmt = useFormatStore.getState();
+            const data = exportMusicLineFile({
+              ...song,
+              channelTrackTables: fmt.channelTrackTables ?? song.channelTrackTables,
+              channelTrackTransposes: fmt.channelTrackTransposes ?? song.channelTrackTransposes,
+            });
             const engine = MusicLineEngine.getInstance();
             await engine.loadSong(data);
           } catch (err) {

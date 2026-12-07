@@ -8,7 +8,8 @@
  * Layout:
  *   Rows    = song positions (0..N)
  *   Columns = channels (Ch 1..numChannels)
- *   Cells   = pattern index at that channel x position (hex, 2 nibbles)
+ *   Cells   = pattern index at that channel x position (hex, 2 nibbles), then the position's
+ *             transpose in semitones (signed decimal, typed as -16..15; +00 = none)
  *
  * Block operations (via SongOrderMatrix):
  *   Ctrl/Cmd+C — copy selected rectangular region of track entries
@@ -44,6 +45,22 @@ function formatTrackEntry(val: number): string {
 
 const EMPTY_SENTINEL = 0xFFFF;
 
+/** A position's transpose as the track table shows it: sign and two decimal digits. */
+function formatTranspose(semitones: number): string {
+  return (semitones < 0 ? '-' : '+') + Math.abs(semitones).toString().padStart(2, '0');
+}
+
+/** Typed transpose text ("-7", "12") to semitones; null outside the -16..15 the file holds. */
+function parseTranspose(text: string): number | null {
+  const m = /^([+-]?)(\d{1,2})$/.exec(text.trim());
+  if (!m) return null;
+  const v = (m[1] === '-' ? -1 : 1) * parseInt(m[2], 10);
+  return v >= -16 && v <= 15 ? v : null;
+}
+
+// Block copy carries the transpose with its entry: bit 21 marks it, bits 16-20 hold transpose + 16.
+const packEntry = (entry: number, transpose: number): number => (entry & 0xFFFF) | ((transpose + 16) << 16) | (1 << 21);
+
 interface MusicLineTrackTableEditorProps {
   onSeek?: (position: number) => void;
 }
@@ -51,6 +68,8 @@ interface MusicLineTrackTableEditorProps {
 export const MusicLineTrackTableEditor: React.FC<MusicLineTrackTableEditorProps> = ({ onSeek }) => {
   const channelTrackTables = useFormatStore((state) => state.channelTrackTables);
   const setTrackEntry = useFormatStore((state) => state.setMusicLineTrackEntry);
+  const channelTrackTransposes = useFormatStore((state) => state.channelTrackTransposes);
+  const setTrackTranspose = useFormatStore((state) => state.setMusicLineTrackTranspose);
   const clearTrackEntry = useFormatStore((state) => state.clearMusicLineTrackEntry);
   const editPos = useTrackerStore((state) => state.currentPositionIndex);
   const isPlaying = useTransportStore((s) => s.isPlaying);
@@ -75,7 +94,10 @@ export const MusicLineTrackTableEditor: React.FC<MusicLineTrackTableEditorProps>
       const rows = [];
       for (let pos = 0; pos < maxPositions; pos++) {
         const patIdx = channelTrackTables[ch]?.[pos];
-        rows.push({ track: patIdx === undefined ? EMPTY_SENTINEL : patIdx });
+        rows.push({
+          track: patIdx === undefined ? EMPTY_SENTINEL : patIdx,
+          transpose: channelTrackTransposes?.[ch]?.[pos] ?? 0,
+        });
       }
       channels.push({
         label: `C${ch + 1}`,
@@ -85,24 +107,30 @@ export const MusicLineTrackTableEditor: React.FC<MusicLineTrackTableEditorProps>
           key: 'track', label: `C${ch + 1}`, charWidth: 3, type: 'hex' as const, hexDigits: 3,
           color: 'var(--color-text)', emptyColor: 'var(--color-text-muted)', emptyValue: EMPTY_SENTINEL,
           formatter: formatTrackEntry,
+        }, {
+          key: 'transpose', label: 'Transpose', charWidth: 3, type: 'hex' as const, hexDigits: 2,
+          color: 'var(--color-accent-highlight)', emptyColor: 'var(--color-text-muted)', emptyValue: 0,
+          formatter: formatTranspose, parseTyped: parseTranspose,
         }],
       });
     }
     return channels;
-  }, [channelTrackTables, numChannels, maxPositions]);
+  }, [channelTrackTables, channelTrackTransposes, numChannels, maxPositions]);
 
-  const handleCellChange = useCallback<OnCellChange>((channelIdx, rowIdx, _columnKey, value) => {
-    setTrackEntry(channelIdx, rowIdx, value & 0xFFFF);
+  const handleCellChange = useCallback<OnCellChange>((channelIdx, rowIdx, columnKey, value) => {
+    if (columnKey === 'transpose') setTrackTranspose(channelIdx, rowIdx, value);
+    else setTrackEntry(channelIdx, rowIdx, value & 0xFFFF);
     onSeek?.(rowIdx);
-  }, [setTrackEntry, onSeek]);
+  }, [setTrackEntry, setTrackTranspose, onSeek]);
 
   const getCellValue = useCallback((ch: number, pos: number) => {
-    return channelTrackTables?.[ch]?.[pos] ?? 0;
-  }, [channelTrackTables]);
+    return packEntry(channelTrackTables?.[ch]?.[pos] ?? 0, channelTrackTransposes?.[ch]?.[pos] ?? 0);
+  }, [channelTrackTables, channelTrackTransposes]);
 
   const setCellValue = useCallback((ch: number, pos: number, value: number) => {
     setTrackEntry(ch, pos, value & 0xFFFF);
-  }, [setTrackEntry]);
+    if (value & (1 << 21)) setTrackTranspose(ch, pos, ((value >> 16) & 0x1F) - 16);
+  }, [setTrackEntry, setTrackTranspose]);
 
   const clearCellValueCb = useCallback((ch: number, pos: number) => {
     clearTrackEntry(ch, pos);

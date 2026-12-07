@@ -1,4 +1,5 @@
 /** MusicLine export writes the loaded .ml back byte for byte; a note edit changes only its PART bytes. */
+import { useFormatStore } from '@/stores/useFormatStore';
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { parseMusicLineFile } from '@/lib/import/formats/MusicLineParser';
@@ -161,6 +162,30 @@ describe('MusicLine channels the play mode never plays', () => {
     expect(src.out.slice(4).some((d) => d.length > 0)).toBe(true); // channels 5-8 carry data
     expect([out.playMode, out.vol, out.n]).toEqual([src.playMode, src.vol, src.n]);
     expect(out.out.slice(4)).toEqual(src.out.slice(4));
+    // the rebuild writes each position's transpose (bits 4:0 of byte 1, 0x10 = none), not 0x10 everywhere
+    song.channelTrackTables!.slice(0, 4).forEach((t, c) => t.forEach((e, j) => {
+      if (!(e & 0x8000)) expect((out.out[c][2 * j + 1] & 0x1F) - 0x10).toBe(song.channelTrackTransposes![c][j]);
+    }));
+    expect(song.channelTrackTransposes!.slice(0, 4).some((t) => t.some((x) => x !== 0))).toBe(true);
+  });
+
+  it('the store transpose action writes the typed value, keeps the range and skips commands', () => {
+    const song = parseMusicLineFile(raw.slice(0))!;
+    useFormatStore.setState({ channelTrackTables: song.channelTrackTables!, channelTrackTransposes: null });
+    const st = useFormatStore.getState();
+    const [a, z] = song.channelTrackTables![0].flatMap((e, k) => (e & 0x8000 ? [] : [k]));
+    const cmd = song.channelTrackTables![0].findIndex((e) => e & 0x8000);
+    st.setMusicLineTrackTranspose(0, a, -16);
+    st.setMusicLineTrackTranspose(0, z, 15);
+    st.setMusicLineTrackTranspose(0, z, 16); // out of range: ignored
+    if (cmd >= 0) st.setMusicLineTrackTranspose(0, cmd, 5);
+    const trs = useFormatStore.getState().channelTrackTransposes!;
+    expect(trs.map((t) => t.length)).toEqual(song.channelTrackTables!.map((t) => t.length));
+    expect([trs[0][a], trs[0][z]]).toEqual([-16, 15]);
+    if (cmd >= 0) expect(trs[0][cmd]).toBe(0);
+    const back = parseMusicLineFile(exportMusicLineFile({ ...song, channelTrackTransposes: trs.map((t) => [...t]) }))!;
+    expect([back.channelTrackTransposes![0][a], back.channelTrackTransposes![0][z]]).toEqual([-16, 15]);
+    useFormatStore.setState({ channelTrackTables: null, channelTrackTransposes: null });
   });
 });
 

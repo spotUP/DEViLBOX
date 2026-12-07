@@ -222,15 +222,15 @@ function compressPart(raw: Uint8Array): Uint8Array {
  *
  * Play-part entry (2 bytes):
  *   byte0 = partNum & 0xFF
- *   byte1 = ((partNum >> 8) & 0x03) << 6 | 0x10   (high bits + no-transpose)
+ *   byte1 = ((partNum >> 8) & 0x03) << 6 | (transpose + 0x10)   (high bits + position transpose, 0x10 = none)
  * End command (2 bytes): [0x00, 0x60]   (CHNL_CMD_FLAG|CHNL_CMD_END = 0x20|0x40)
  */
-function buildChnlData(partNums: number[]): Uint8Array {
+function buildChnlData(partNums: number[], transposes: readonly number[] = []): Uint8Array {
   const w = new ByteWriter();
-  for (const pn of partNums) {
+  partNums.forEach((pn, j) => {
     w.writeU8(pn & 0xFF);
-    w.writeU8(((pn >> 8) & 0x03) << 6 | 0x10); // high bits[7:6] + no-transpose[4:0]=0x10
-  }
+    w.writeU8(((pn >> 8) & 0x03) << 6 | (((transposes[j] ?? 0) + 0x10) & 0x1F)); // high bits[7:6] + transpose[4:0], 0x10 = none
+  });
   w.writeU8(0x00); // END: byte0 = 0
   w.writeU8(0x60); // END: byte1 = 0x60 = CHNL_CMD_FLAG(0x20) | CHNL_CMD_END(0x40)
   return w.build();
@@ -615,7 +615,7 @@ export function exportMusicLineFile(song: TrackerSong): Uint8Array {
   }
 
   // Build chnl_Data bytes for each channel
-  const channelData = channelPartSeqs.map(seq => buildChnlData(seq));
+  const channelData = channelPartSeqs.map((seq, c) => buildChnlData(seq, song.channelTrackTransposes?.[c]));
 
   // A loaded song hides header channels its play mode never plays (MusicLineParser):
   // keep the source play mode, header count and those channels' bytes.

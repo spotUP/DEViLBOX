@@ -371,6 +371,8 @@ export interface FormatStore {
   deleteKlysSequenceEntry: (position: number) => void;
   /** Update a single pattern index in the MusicLine per-channel track table */
   setMusicLineTrackEntry: (channel: number, position: number, patternIndex: number) => void;
+  /** Set a MusicLine position's play-time transpose in semitones (the file holds -16..15; a command has none) */
+  setMusicLineTrackTranspose: (channel: number, position: number, semitones: number) => void;
   /** Clear a MusicLine track entry to empty (pattern 0, no command) */
   clearMusicLineTrackEntry: (channel: number, position: number) => void;
   /** Insert an empty entry at position for a single channel, shifting entries down. Last entry is lost. */
@@ -1306,6 +1308,16 @@ export const useFormatStore = create<FormatStore>()(
       if (position < 0 || position >= track.length) return;
       track[position] = patternIndex;
     }),
+    setMusicLineTrackTranspose: (channel, position, semitones) => set((state) => {
+      const track = state.channelTrackTables?.[channel];
+      if (!track || position < 0 || position >= track.length) return;
+      if (track[position] & 0x8000 || !Number.isInteger(semitones) || semitones < -16 || semitones > 15) return;
+      // a song made without the table gets one shaped like the track tables
+      state.channelTrackTransposes ??= state.channelTrackTables!.map((t) => Array<number>(t.length).fill(0));
+      const tr = state.channelTrackTransposes[channel] ??= Array<number>(track.length).fill(0);
+      while (tr.length < track.length) tr.push(0);
+      tr[position] = semitones;
+    }),
     clearMusicLineTrackEntry: (channel, position) => set((state) => {
       if (!state.channelTrackTables) return;
       if (channel < 0 || channel >= state.channelTrackTables.length) return;
@@ -2013,6 +2025,14 @@ export const useFormatStore = create<FormatStore>()(
 // Late-bound access for engine modules that must not import this store
 // statically. See `storeAccess` for why.
 registerFormatStore(useFormatStore);
+
+// A MusicLine track-table edit (part or transpose) reloads the playing engine with the edited module, the way a
+// grid edit does. A load or reset swaps the source bytes too and is not an edit.
+useFormatStore.subscribe((s, p) => {
+  if (!s.musiclineFileData || s.musiclineFileData !== p.musiclineFileData) return;
+  if (s.channelTrackTables === p.channelTrackTables && s.channelTrackTransposes === p.channelTrackTransposes) return;
+  void import('./useTrackerStore').then((m) => m.debouncedWasmEngineReexport()).catch(() => { /* store not ready */ });
+});
 
 // The theme store resolves the per-format editor theme from the loaded format.
 // The file name's FORMAT_REGISTRY key goes first: the palette sheet is keyed by it.
