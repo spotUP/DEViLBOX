@@ -6,6 +6,7 @@
  * and onROMLoaded is called with the raw combined Uint8Array.
  */
 
+import { Button } from '@components/ui/Button';
 import React, { useRef, useState, useCallback } from 'react';
 import { saveROM } from '@engine/mame/MAMEROMStore';
 
@@ -143,23 +144,9 @@ export const ROMUploadPrompt: React.FC<ROMUploadPromptProps> = ({
         </div>
       )}
 
-      <button
-        onClick={handleButtonClick}
-        disabled={status === 'loading'}
-        style={{
-          padding: '8px 20px',
-          background: status === 'loading' ? '#2a2a2a' : '#2d4a2d',
-          border: '1px solid ' + (status === 'loading' ? '#444' : '#4a7a4a'),
-          borderRadius: 4,
-          color: status === 'loading' ? '#666' : '#90c890',
-          cursor: status === 'loading' ? 'not-allowed' : 'pointer',
-          fontFamily: 'monospace',
-          fontSize: 13,
-          letterSpacing: '0.05em',
-        }}
-      >
+      <Button variant="primary" onClick={handleButtonClick} disabled={status === 'loading'}>
         {status === 'loading' ? 'Loading...' : 'Upload ROM File'}
-      </button>
+      </Button>
 
       <input
         ref={inputRef}

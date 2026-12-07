@@ -35,6 +35,7 @@
  *   +190 Loop (16 bytes: Start u16, Repeat u16, RepEnd u16, Length u16, LpStep u16, Wait u16, Delay u16, Turns u16)
  */
 
+import { Toggle } from '@components/controls/Toggle';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import type { InstrumentConfig } from '@typedefs/instrument';
 import { MusicLineEngine } from '@/engine/musicline/MusicLineEngine';
@@ -674,15 +675,11 @@ function FxModuleHeader({ mod, enabled, expanded, onToggleEnabled, onToggleExpan
       onClick={simple ? undefined : onToggleExpanded}
     >
       {/* Enable checkbox */}
-      <input
-        type="checkbox"
-        checked={enabled}
-        onChange={(e) => {
-          e.stopPropagation();
-          onToggleEnabled(e.target.checked);
-        }}
-        style={{ accentColor: mod.color, cursor: 'pointer', width: 14, height: 14 }}
-      />
+      <span onClick={(e) => e.stopPropagation()}>
+        <Toggle label={mod.name} value={enabled} onChange={(v) => {
+          onToggleEnabled(v);
+        }} size="sm" hideLabel />
+      </span>
 
       {/* Expand arrow (not for simple) */}
       {!simple && (

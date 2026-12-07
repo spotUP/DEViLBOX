@@ -6,6 +6,7 @@
  * Uncached instruments open Kontakt's GUI for manual first-time loading.
  */
 
+import { CustomSelect } from '@components/common/CustomSelect';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useKontaktStore } from '@stores/useKontaktStore';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
@@ -179,18 +180,7 @@ export const KontaktInstrumentBrowser: React.FC<KontaktInstrumentBrowserProps> =
             className="w-full pl-7 pr-2 py-1 bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary text-[11px] font-mono focus:outline-none focus:ring-1 focus:ring-accent-primary"
           />
         </div>
-        <select
-          value={vendorFilter || ''}
-          onChange={(e) => setVendorFilter(e.target.value || null)}
-          className="bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary text-[11px] font-mono px-2 py-1 focus:outline-none focus:ring-1 focus:ring-accent-primary"
-        >
-          <option value="">All Vendors</option>
-          {vendors.map((v) => (
-            <option key={v} value={v}>
-              {v}
-            </option>
-          ))}
-        </select>
+        <CustomSelect value={vendorFilter || ''} onChange={(v) => setVendorFilter(v || null)} options={[{ value: '', label: 'All Vendors' }, ...vendors.map((v) => ({ value: v, label: v }))]} />
       </div>
 
       {/* Instrument List */}

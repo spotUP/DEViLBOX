@@ -8,6 +8,8 @@
  * Tabs: Params | Amp Env | Filter Env | Steps | Info
  */
 
+import { CustomSelect } from '@components/common/CustomSelect';
+import { Toggle } from '@components/controls/Toggle';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import type { SawteethConfig, SawteethInstrumentConfig, SawteethEnvPoint, SawteethInsStep } from '@/types/instrument/exotic';
 import { Knob } from '@components/controls/Knob';
@@ -171,17 +173,7 @@ export const SawteethControls: React.FC<SawteethControlsProps> = ({
       {/* Instrument selector */}
       <div className="flex items-center gap-2 mb-1">
         <span className="text-text-muted">Inst:</span>
-        <select
-          className="bg-dark-bgSecondary text-text-primary border border-dark-border rounded px-2 py-0.5 text-xs"
-          value={selectedInst}
-          onChange={(e) => setSelectedInst(Number(e.target.value))}
-        >
-          {config.instruments.map((_, i) => (
-            <option key={i} value={i}>
-              {(config.instrumentNames[i] || `Instrument ${i + 1}`)}
-            </option>
-          ))}
-        </select>
+        <CustomSelect value={String(selectedInst)} onChange={(v) => setSelectedInst(Number(v))} options={config.instruments.map((_, i) => ({ value: String(i), label: config.instrumentNames[i] || `Instrument ${i + 1}` }))} />
       </div>
 
       {/* Tab bar */}
@@ -189,12 +181,9 @@ export const SawteethControls: React.FC<SawteethControlsProps> = ({
         {tabs.map(t => (
           <button
             key={t.key}
-            className={`px-2 py-1 rounded-t text-xs transition-colors ${
-              activeTab === t.key
-                ? 'text-text-primary border-b-2'
-                : 'text-text-muted hover:text-text-primary'
-            }`}
-            style={activeTab === t.key ? { borderBottomColor: accent } : undefined}
+            role="tab"
+            aria-selected={activeTab === t.key}
+            className={`px-2 py-1 rounded-t text-xs transition-colors border-b-2 ${activeTab === t.key ? 'border-accent-primary text-accent-primary bg-dark-bgSecondary' : 'border-transparent text-text-muted hover:text-text-primary'}`}
             onClick={() => setActiveTab(t.key)}
           >
             {t.label}
@@ -258,13 +247,7 @@ const ParamsPanel: React.FC<ParamsPanelProps> = ({ inst, setParam, knobColor, ac
     <div className="flex items-center gap-3 flex-wrap">
       <div className="flex flex-col items-center gap-1">
         <span className="text-text-muted text-[10px]">Mode</span>
-        <select
-          className="bg-dark-bgSecondary text-text-primary border border-dark-border rounded px-1 py-0.5 text-xs w-16"
-          value={inst.filterMode}
-          onChange={(e) => setParam(ST_PARAM.FILTER_MODE, Number(e.target.value))}
-        >
-          {FILTER_LABELS.map((l, i) => <option key={i} value={i}>{l}</option>)}
-        </select>
+        <CustomSelect value={String(inst.filterMode)} onChange={(v) => setParam(ST_PARAM.FILTER_MODE, Number(v))} options={FILTER_LABELS.map((l, i) => ({ value: String(i), label: l }))} />
       </div>
       <div className="flex flex-col items-center gap-1">
         <Knob
@@ -293,13 +276,7 @@ const ParamsPanel: React.FC<ParamsPanelProps> = ({ inst, setParam, knobColor, ac
     <div className="flex items-center gap-3">
       <div className="flex flex-col items-center gap-1">
         <span className="text-text-muted text-[10px]">Mode</span>
-        <select
-          className="bg-dark-bgSecondary text-text-primary border border-dark-border rounded px-1 py-0.5 text-xs w-16"
-          value={inst.clipMode}
-          onChange={(e) => setParam(ST_PARAM.CLIP_MODE, Number(e.target.value))}
-        >
-          {CLIP_LABELS.map((l, i) => <option key={i} value={i}>{l}</option>)}
-        </select>
+        <CustomSelect value={String(inst.clipMode)} onChange={(v) => setParam(ST_PARAM.CLIP_MODE, Number(v))} options={CLIP_LABELS.map((l, i) => ({ value: String(i), label: l }))} />
       </div>
     </div>
 
@@ -541,13 +518,7 @@ const StepsPanel: React.FC<StepsPanelProps> = ({ steps, loop, onChange, accent }
                 {i === loop ? `>${i}` : i}
               </td>
               <td className="px-1">
-                <select
-                  className="bg-dark-bgSecondary text-text-primary border border-dark-border rounded px-1 text-[10px] w-16"
-                  value={s.wForm}
-                  onChange={(e) => onChange(i, { ...s, wForm: Number(e.target.value) })}
-                >
-                  {WAVE_LABELS.map((l, wi) => <option key={wi} value={wi}>{l}</option>)}
-                </select>
+                <CustomSelect value={String(s.wForm)} onChange={(v) => onChange(i, { ...s, wForm: Number(v) })} options={WAVE_LABELS.map((l, wi) => ({ value: String(wi), label: l }))} />
               </td>
               <td className="px-1">
                 <input
@@ -559,12 +530,7 @@ const StepsPanel: React.FC<StepsPanelProps> = ({ steps, loop, onChange, accent }
                 />
               </td>
               <td className="px-1">
-                <input
-                  type="checkbox"
-                  checked={s.relative}
-                  onChange={(e) => onChange(i, { ...s, relative: e.target.checked })}
-                  className="accent-accent-primary"
-                />
+                <Toggle label="Relative" value={s.relative} onChange={(v) => onChange(i, { ...s, relative: v })} size="sm" hideLabel />
               </td>
             </tr>
           ))}

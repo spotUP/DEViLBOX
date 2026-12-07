@@ -7,6 +7,8 @@
  * Shows up to 128 FM instrument patches with per-operator TL/AR/DR/SR/RR/SL/MUL/DET/KS.
  */
 
+import { CustomSelect } from '@components/common/CustomSelect';
+import { Toggle } from '@components/controls/Toggle';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import type {
   FmplayerConfig,
@@ -120,15 +122,7 @@ export const EupminiControls: React.FC<EupminiControlsProps> = ({ config, onChan
       {/* Instrument selector */}
       <div className="flex items-center gap-2 mb-1">
         <span className="text-text-muted">FM Patch:</span>
-        <select
-          className="bg-dark-bgSecondary text-text-primary border border-dark-border rounded px-2 py-0.5 text-xs"
-          value={selectedInst}
-          onChange={(e) => setSelectedInst(Number(e.target.value))}
-        >
-          {config.fmChannels.map((_, i) => (
-            <option key={i} value={i}>Patch {i}</option>
-          ))}
-        </select>
+        <CustomSelect value={String(selectedInst)} onChange={(v) => setSelectedInst(Number(v))} options={config.fmChannels.map((_, i) => ({ value: String(i), label: `Patch ${i}` }))} />
       </div>
 
       {/* Channel params */}
@@ -136,13 +130,7 @@ export const EupminiControls: React.FC<EupminiControlsProps> = ({ config, onChan
       <div className="flex items-center gap-3 flex-wrap">
         <div className="flex flex-col items-center gap-1">
           <span className="text-text-muted text-[10px]">Algorithm</span>
-          <select
-            className="bg-dark-bgSecondary text-text-primary border border-dark-border rounded px-1 py-0.5 text-xs w-16"
-            value={inst.alg}
-            onChange={(e) => setChParam(selectedInst, FM_CH_PARAM.ALG, Number(e.target.value))}
-          >
-            {ALG_LABELS.map((l, i) => <option key={i} value={i}>{l}</option>)}
-          </select>
+          <CustomSelect value={String(inst.alg)} onChange={(v) => setChParam(selectedInst, FM_CH_PARAM.ALG, Number(v))} options={ALG_LABELS.map((l, i) => ({ value: String(i), label: l }))} />
         </div>
         <div className="flex flex-col items-center gap-1">
           <Knob value={inst.fb} min={0} max={7} step={1} size="sm" color={knob}
@@ -151,15 +139,11 @@ export const EupminiControls: React.FC<EupminiControlsProps> = ({ config, onChan
         </div>
         <div className="flex items-center gap-2 ml-4">
           <label className="flex items-center gap-1 text-[10px] text-text-muted">
-            <input type="checkbox" checked={inst.panL === 1}
-              onChange={(e) => setChParam(selectedInst, FM_CH_PARAM.PAN_L, e.target.checked ? 1 : 0)}
-              className="accent-accent-primary" />
+            <Toggle label="Pan Left" value={inst.panL === 1} onChange={(v) => setChParam(selectedInst, FM_CH_PARAM.PAN_L, v ? 1 : 0)} size="sm" hideLabel />
             L
           </label>
           <label className="flex items-center gap-1 text-[10px] text-text-muted">
-            <input type="checkbox" checked={inst.panR === 1}
-              onChange={(e) => setChParam(selectedInst, FM_CH_PARAM.PAN_R, e.target.checked ? 1 : 0)}
-              className="accent-accent-primary" />
+            <Toggle label="Pan Right" value={inst.panR === 1} onChange={(v) => setChParam(selectedInst, FM_CH_PARAM.PAN_R, v ? 1 : 0)} size="sm" hideLabel />
             R
           </label>
         </div>
@@ -186,23 +170,11 @@ export const EupminiControls: React.FC<EupminiControlsProps> = ({ config, onChan
               onChange={(v) => setSlotParam(selectedInst, si, FM_SLOT_PARAM.MUL, v)} />
             <div className="flex flex-col items-center gap-0.5">
               <span className="text-text-muted text-[10px]">DET</span>
-              <select
-                className="bg-dark-bgSecondary text-text-primary border border-dark-border rounded px-1 py-0.5 text-[10px] w-12"
-                value={slot.det}
-                onChange={(e) => setSlotParam(selectedInst, si, FM_SLOT_PARAM.DET, Number(e.target.value))}
-              >
-                {DET_LABELS.map((l, i) => <option key={i} value={i}>{l}</option>)}
-              </select>
+              <CustomSelect value={String(slot.det)} onChange={(v) => setSlotParam(selectedInst, si, FM_SLOT_PARAM.DET, Number(v))} options={DET_LABELS.map((l, i) => ({ value: String(i), label: l }))} />
             </div>
             <div className="flex flex-col items-center gap-0.5">
               <span className="text-text-muted text-[10px]">KS</span>
-              <select
-                className="bg-dark-bgSecondary text-text-primary border border-dark-border rounded px-1 py-0.5 text-[10px] w-10"
-                value={slot.ks}
-                onChange={(e) => setSlotParam(selectedInst, si, FM_SLOT_PARAM.KS, Number(e.target.value))}
-              >
-                {[0, 1, 2, 3].map(v => <option key={v} value={v}>{v}</option>)}
-              </select>
+              <CustomSelect value={String(slot.ks)} onChange={(v) => setSlotParam(selectedInst, si, FM_SLOT_PARAM.KS, Number(v))} options={['0', '1', '2', '3'].map(v => ({ value: v, label: v }))} />
             </div>
           </div>
         </div>

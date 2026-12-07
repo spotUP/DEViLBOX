@@ -6,6 +6,7 @@
  * - Export as NKS (.nksf) for Native Instruments hardware
  */
 
+import { Toggle } from '@components/controls/Toggle';
 import React, { useState } from 'react';
 import { usePresetStore, type PresetCategory } from '@stores/usePresetStore';
 import type { InstrumentConfig } from '@typedefs/instrument';
@@ -220,12 +221,7 @@ export const SavePresetDialog: React.FC<SavePresetDialogProps> = ({
           {/* NKS Export Option */}
           <div className="border-t border-dark-border pt-4">
             <label className="flex items-center gap-3 cursor-pointer group">
-              <input
-                type="checkbox"
-                checked={exportAsNKS}
-                onChange={(e) => setExportAsNKS(e.target.checked)}
-                className="w-4 h-4 rounded border-dark-border bg-dark-bg text-accent-primary focus:ring-accent-primary/50"
-              />
+              <Toggle label="Export as NKS" value={exportAsNKS} onChange={(v) => setExportAsNKS(v)} size="sm" hideLabel />
               <div>
                 <div className="text-sm text-text-primary group-hover:text-accent-primary transition-colors">
                   Also export as .nksf file

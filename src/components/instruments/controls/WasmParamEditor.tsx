@@ -9,6 +9,8 @@
  * for each, pushing changes to the WASM engine in real-time.
  */
 
+import { CustomSelect } from '@components/common/CustomSelect';
+import { Toggle } from '@components/controls/Toggle';
 import React, { useState, useEffect } from 'react';
 import { Knob } from '@components/controls/Knob';
 import { useInstrumentColors } from '@/hooks/useInstrumentColors';
@@ -104,17 +106,7 @@ export const WasmParamEditor: React.FC<WasmParamEditorProps> = ({
       {/* Instrument selector */}
       <div className="flex items-center gap-2 mb-1">
         <span className="text-text-muted">Inst:</span>
-        <select
-          className="bg-dark-bgSecondary text-text-primary border border-dark-border rounded px-2 py-0.5 text-xs"
-          value={selectedInst}
-          onChange={(e) => setSelectedInst(Number(e.target.value))}
-        >
-          {Array.from({ length: instrumentCount }, (_, i) => (
-            <option key={i} value={i}>
-              {instrumentNames?.[i] || `Instrument ${i}`}
-            </option>
-          ))}
-        </select>
+        <CustomSelect value={String(selectedInst)} onChange={(v) => setSelectedInst(Number(v))} options={Array.from({ length: instrumentCount }, (_, i) => ({ value: String(i), label: instrumentNames?.[i] || `Instrument ${i}` }))} />
       </div>
 
       {/* Parameters */}
@@ -153,15 +145,7 @@ const ParamControl: React.FC<ParamControlProps> = ({ descriptor, value, onChange
     return (
       <div className="flex items-center gap-2">
         <span className="text-text-muted text-[10px] w-24">{descriptor.label}</span>
-        <select
-          className="bg-dark-bgSecondary text-text-primary border border-dark-border rounded px-1 py-0.5 text-xs"
-          value={val}
-          onChange={(e) => onChange(Number(e.target.value))}
-        >
-          {descriptor.options.map(o => (
-            <option key={o.value} value={o.value}>{o.label}</option>
-          ))}
-        </select>
+        <CustomSelect value={String(val)} onChange={(v) => onChange(Number(v))} options={descriptor.options.map(o => ({ value: String(o.value), label: o.label }))} />
       </div>
     );
   }
@@ -169,12 +153,7 @@ const ParamControl: React.FC<ParamControlProps> = ({ descriptor, value, onChange
   if (descriptor.type === 'checkbox') {
     return (
       <label className="flex items-center gap-2 text-[10px] text-text-muted">
-        <input
-          type="checkbox"
-          checked={val !== 0}
-          onChange={(e) => onChange(e.target.checked ? 1 : 0)}
-          className="accent-accent-primary"
-        />
+        <Toggle label={descriptor.label} value={val !== 0} onChange={(v) => onChange(v ? 1 : 0)} size="sm" hideLabel />
         {descriptor.label}
       </label>
     );

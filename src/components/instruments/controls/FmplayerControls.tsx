@@ -8,6 +8,8 @@
  * Each FM tab shows: Algorithm, Feedback, Pan, + 4 operators (TL/AR/DR/SR/RR/SL/MUL/DET/KS)
  */
 
+import { CustomSelect } from '@components/common/CustomSelect';
+import { Toggle } from '@components/controls/Toggle';
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import type {
   FmplayerConfig,
@@ -155,10 +157,9 @@ export const FmplayerControls: React.FC<FmplayerControlsProps> = ({ config, onCh
           return (
             <button
               key={`${tab.type}-${tab.ch}`}
-              className={`px-2 py-1 rounded-t text-xs transition-colors ${
-                active ? 'text-text-primary border-b-2' : 'text-text-muted hover:text-text-primary'
-              }`}
-              style={active ? { borderBottomColor: accent } : undefined}
+              role="tab"
+            aria-selected={active}
+            className={`px-2 py-1 rounded-t text-xs transition-colors border-b-2 ${active ? 'border-accent-primary text-accent-primary bg-dark-bgSecondary' : 'border-transparent text-text-muted hover:text-text-primary'}`}
               onClick={() => setActiveTab(tab)}
             >
               {label}
@@ -221,13 +222,7 @@ const FmChannelPanel: React.FC<FmChannelPanelProps> = ({
     <div className="flex items-center gap-3 flex-wrap">
       <div className="flex flex-col items-center gap-1">
         <span className="text-text-muted text-[10px]">Algorithm</span>
-        <select
-          className="bg-dark-bgSecondary text-text-primary border border-dark-border rounded px-1 py-0.5 text-xs w-16"
-          value={channel.alg}
-          onChange={(e) => setChParam(ch, FM_CH_PARAM.ALG, Number(e.target.value))}
-        >
-          {ALG_LABELS.map((l, i) => <option key={i} value={i}>{l}</option>)}
-        </select>
+        <CustomSelect value={String(channel.alg)} onChange={(v) => setChParam(ch, FM_CH_PARAM.ALG, Number(v))} options={ALG_LABELS.map((l, i) => ({ value: String(i), label: l }))} />
       </div>
       <div className="flex flex-col items-center gap-1">
         <Knob value={channel.fb} min={0} max={7} step={1} size="sm" color={knobColor}
@@ -236,15 +231,11 @@ const FmChannelPanel: React.FC<FmChannelPanelProps> = ({
       </div>
       <div className="flex items-center gap-2 ml-4">
         <label className="flex items-center gap-1 text-[10px] text-text-muted">
-          <input type="checkbox" checked={channel.panL === 1}
-            onChange={(e) => setChParam(ch, FM_CH_PARAM.PAN_L, e.target.checked ? 1 : 0)}
-            className="accent-accent-primary" />
+          <Toggle label="Pan Left" value={channel.panL === 1} onChange={(v) => setChParam(ch, FM_CH_PARAM.PAN_L, v ? 1 : 0)} size="sm" hideLabel />
           L
         </label>
         <label className="flex items-center gap-1 text-[10px] text-text-muted">
-          <input type="checkbox" checked={channel.panR === 1}
-            onChange={(e) => setChParam(ch, FM_CH_PARAM.PAN_R, e.target.checked ? 1 : 0)}
-            className="accent-accent-primary" />
+          <Toggle label="Pan Right" value={channel.panR === 1} onChange={(v) => setChParam(ch, FM_CH_PARAM.PAN_R, v ? 1 : 0)} size="sm" hideLabel />
           R
         </label>
       </div>
@@ -319,23 +310,11 @@ const FmOperatorPanel: React.FC<FmOperatorPanelProps> = ({
       </div>
       <div className="flex flex-col items-center gap-0.5">
         <span className="text-text-muted text-[10px]">DET</span>
-        <select
-          className="bg-dark-bgSecondary text-text-primary border border-dark-border rounded px-1 py-0.5 text-[10px] w-12"
-          value={slot.det}
-          onChange={(e) => setParam(ch, slotIdx, FM_SLOT_PARAM.DET, Number(e.target.value))}
-        >
-          {DET_LABELS.map((l, i) => <option key={i} value={i}>{l}</option>)}
-        </select>
+        <CustomSelect value={String(slot.det)} onChange={(v) => setParam(ch, slotIdx, FM_SLOT_PARAM.DET, Number(v))} options={DET_LABELS.map((l, i) => ({ value: String(i), label: l }))} />
       </div>
       <div className="flex flex-col items-center gap-0.5">
         <span className="text-text-muted text-[10px]">KS</span>
-        <select
-          className="bg-dark-bgSecondary text-text-primary border border-dark-border rounded px-1 py-0.5 text-[10px] w-10"
-          value={slot.ks}
-          onChange={(e) => setParam(ch, slotIdx, FM_SLOT_PARAM.KS, Number(e.target.value))}
-        >
-          {[0, 1, 2, 3].map(v => <option key={v} value={v}>{v}</option>)}
-        </select>
+        <CustomSelect value={String(slot.ks)} onChange={(v) => setParam(ch, slotIdx, FM_SLOT_PARAM.KS, Number(v))} options={['0', '1', '2', '3'].map(v => ({ value: v, label: v }))} />
       </div>
     </div>
   </div>
@@ -369,15 +348,11 @@ const SsgChannelPanel: React.FC<SsgChannelPanelProps> = ({
       </div>
       <div className="flex items-center gap-2 ml-2">
         <label className="flex items-center gap-1 text-[10px] text-text-muted">
-          <input type="checkbox" checked={channel.toneEn === 1}
-            onChange={(e) => setParam(ch, SSG_PARAM.TONE_EN, e.target.checked ? 1 : 0)}
-            className="accent-accent-primary" />
+          <Toggle label="Tone" value={channel.toneEn === 1} onChange={(v) => setParam(ch, SSG_PARAM.TONE_EN, v ? 1 : 0)} size="sm" hideLabel />
           Tone
         </label>
         <label className="flex items-center gap-1 text-[10px] text-text-muted">
-          <input type="checkbox" checked={channel.noiseEn === 1}
-            onChange={(e) => setParam(ch, SSG_PARAM.NOISE_EN, e.target.checked ? 1 : 0)}
-            className="accent-accent-primary" />
+          <Toggle label="Noise" value={channel.noiseEn === 1} onChange={(v) => setParam(ch, SSG_PARAM.NOISE_EN, v ? 1 : 0)} size="sm" hideLabel />
           Noise
         </label>
       </div>

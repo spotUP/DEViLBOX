@@ -1,3 +1,4 @@
+import { Toggle } from '@components/controls/Toggle';
 import React, { useState, useRef, useEffect } from 'react';
 import type { SamConfig } from '@/types/instrument';
 import { Knob } from '@components/controls/Knob';
@@ -68,21 +69,11 @@ export const SAMControls: React.FC<SAMControlsProps> = ({
           </div>
           <div className="flex items-center gap-3">
             <label className="flex items-center gap-1.5 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={config.phonetic}
-                onChange={(e) => onChange({ phonetic: e.target.checked })}
-                className="w-3 h-3 rounded border-dark-borderLight bg-transparent"
-              />
+              <Toggle label="Phonetic" value={config.phonetic} onChange={(v) => onChange({ phonetic: v })} size="sm" hideLabel />
               <span className="text-[10px] text-text-muted uppercase font-bold">Phonetic</span>
             </label>
             <label className="flex items-center gap-1.5 cursor-pointer">
-              <input
-                type="checkbox"
-                checked={config.singmode}
-                onChange={(e) => onChange({ singmode: e.target.checked })}
-                className="w-3 h-3 rounded border-dark-borderLight bg-transparent"
-              />
+              <Toggle label="Sing" value={config.singmode} onChange={(v) => onChange({ singmode: v })} size="sm" hideLabel />
               <span className="text-[10px] text-text-muted uppercase font-bold" title="Adjusts pitch based on MIDI notes">Sing</span>
             </label>
           </div>

@@ -1,3 +1,4 @@
+import { Toggle } from '@components/controls/Toggle';
 import React, { useState, useRef, useEffect } from 'react';
 import type { V2SpeechConfig } from '@/types/instrument';
 import { Knob } from '@components/controls/Knob';
@@ -60,12 +61,7 @@ export const V2SpeechControls: React.FC<V2SpeechControlsProps> = ({
             <h3 className="font-bold text-amber-400 uppercase tracking-tight">V2 SPEECH TEXT</h3>
           </div>
           <label className="flex items-center gap-1.5 cursor-pointer">
-            <input
-              type="checkbox"
-              checked={config.singMode}
-              onChange={(e) => onChange({ singMode: e.target.checked })}
-              className="w-3 h-3 rounded border-dark-borderLight bg-transparent"
-            />
+            <Toggle label="Sing Mode" value={config.singMode} onChange={(v) => onChange({ singMode: v })} size="sm" hideLabel />
             <span className="text-[10px] text-text-muted uppercase font-bold" title="Enables MIDI note-to-pitch tracking">Sing Mode</span>
           </label>
         </div>

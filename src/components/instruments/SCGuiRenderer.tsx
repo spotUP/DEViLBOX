@@ -6,6 +6,7 @@
  * containing `s.sendMsg("n_set", ...)` fire `onParamChange(param, value)`.
  */
 
+import { Button } from '@components/ui/Button';
 import React, { useState, useCallback, useMemo, useRef } from 'react';
 import type { SCWidget, SCGuiParseResult, SCColor, SCButtonState, SCRoutinePattern } from '@engine/sc/scGuiParser';
 
@@ -323,21 +324,9 @@ const RoutinePatternView: React.FC<{
         ))}
       </div>
       {onGeneratePattern && (
-        <button
-          onClick={() => onGeneratePattern(routine)}
-          style={{
-            marginTop: 6,
-            padding: '3px 10px',
-            fontSize: 10,
-            background: 'rgba(80,160,255,0.15)',
-            color: 'rgb(80,160,255)',
-            border: '1px solid rgba(80,160,255,0.3)',
-            borderRadius: 3,
-            cursor: 'pointer',
-          }}
-        >
+        <Button variant="compact" onClick={() => onGeneratePattern(routine)} style={{ marginTop: 6 }}>
           Generate Tracker Pattern
-        </button>
+        </Button>
       )}
     </div>
   );

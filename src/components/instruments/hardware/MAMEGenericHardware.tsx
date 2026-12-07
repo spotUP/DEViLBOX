@@ -57,22 +57,16 @@ const KnobParam: React.FC<ParamRendererProps> = ({ p, value, color, onChange }) 
   />
 );
 
-const ToggleParam: React.FC<ParamRendererProps> = ({ p, value, color, onChange }) => {
+const ToggleParam: React.FC<ParamRendererProps> = ({ p, value, onChange }) => {
   const active = value > 0.5;
   return (
     <div className="flex flex-col items-center gap-1">
       <button
         onClick={() => onChange(p.key, active ? 0 : 1)}
-        className="rounded font-mono transition-all"
-        style={{
-          width: 56,
-          height: 22,
-          fontSize: 8,
-          background: active ? `${color}35` : 'rgba(255,255,255,0.04)',
-          border: `1px solid ${active ? color : 'rgba(255,255,255,0.12)'}`,
-          color: active ? color : 'rgba(255,255,255,0.35)',
-          boxShadow: active ? `0 0 6px ${color}30` : undefined,
-        }}
+        aria-pressed={active}
+        data-ui="button"
+        className={`rounded border font-mono transition-all ${active ? 'bg-accent-primary text-text-inverse border-accent-primary' : 'bg-dark-bgTertiary text-text-muted border-dark-borderLight'}`}
+        style={{ width: 56, height: 22, fontSize: 8 }}
       >
         {p.label}
       </button>
@@ -95,17 +89,10 @@ const SelectParam: React.FC<ParamRendererProps> = ({ p, value, color, onChange }
             <button
               key={opt.label}
               onClick={() => onChange(p.key, opt.value)}
-              className="rounded font-mono transition-all text-left"
-              style={{
-                width: 72,
-                height: 18,
-                fontSize: 7,
-                paddingLeft: 4,
-                background: active ? `${color}35` : 'rgba(255,255,255,0.04)',
-                border: `1px solid ${active ? color : 'rgba(255,255,255,0.1)'}`,
-                color: active ? color : 'rgba(255,255,255,0.35)',
-                boxShadow: active ? `0 0 4px ${color}25` : undefined,
-              }}
+              aria-pressed={active}
+              data-ui="button"
+              className={`rounded border font-mono transition-all text-left ${active ? 'bg-accent-primary text-text-inverse border-accent-primary' : 'bg-dark-bgTertiary text-text-muted border-dark-borderLight'}`}
+              style={{ width: 72, height: 18, fontSize: 7, paddingLeft: 4 }}
             >
               {opt.label}
             </button>

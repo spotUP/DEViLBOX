@@ -5,6 +5,7 @@
  * and auto-find button. Start/end are edited on the waveform.
  */
 
+import { Toggle } from '@components/controls/Toggle';
 import React from 'react';
 import { Repeat } from 'lucide-react';
 import type { LoopType } from '../../hooks/useSampleEditorState';
@@ -26,11 +27,8 @@ export const SampleLoopEditor: React.FC<SampleLoopEditorProps> = ({
   <div className="border-t border-dark-border pt-3">
     <div className="flex items-center gap-3 mb-2">
       <label className="flex items-center gap-2 cursor-pointer">
-        <input
-          type="checkbox"
-          checked={loopEnabled}
-          onChange={(e) => {
-            const enabled = e.target.checked;
+        <Toggle label="Loop" value={loopEnabled} onChange={(v) => {
+            const enabled = v;
             // When enabling the loop, if the loop region is still at the
             // defaults (0..1), set it to a visible region (25%..75%) so
             // the loop handles are obvious and draggable instead of being
@@ -40,10 +38,7 @@ export const SampleLoopEditor: React.FC<SampleLoopEditorProps> = ({
             } else {
               updateParam('loopEnabled', enabled);
             }
-            e.target.blur();
-          }}
-          className="w-4 h-4 rounded"
-        />
+          }} size="sm" hideLabel />
         <Repeat size={14} className="text-blue-400" />
         <span className="font-mono text-text-secondary text-xs">LOOP</span>
       </label>

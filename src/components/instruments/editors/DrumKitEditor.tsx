@@ -10,6 +10,7 @@
  * - Color-coded mappings
  */
 
+import { Toggle } from '@components/controls/Toggle';
 import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
 import type { InstrumentConfig, DrumKitConfig, DrumKitKeyMapping } from '@typedefs/instrument';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
@@ -229,12 +230,7 @@ export const DrumKitEditor: React.FC<DrumKitEditorProps> = ({ instrument, onUpda
           </label>
 
           <label className="flex items-center gap-2">
-            <input
-              type="checkbox"
-              checked={drumKit.noteCut}
-              onChange={(e) => handleUpdateSettings({ noteCut: e.target.checked })}
-              className="rounded"
-            />
+            <Toggle label="Note Cut" value={drumKit.noteCut} onChange={(v) => handleUpdateSettings({ noteCut: v })} size="sm" hideLabel />
             <span className="text-text-muted">Note Cut</span>
           </label>
         </div>

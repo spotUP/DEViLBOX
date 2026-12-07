@@ -1,3 +1,4 @@
+import { Toggle } from '@components/controls/Toggle';
 import React from 'react';
 import { SectionLabel } from '@components/instruments/shared';
 import { WAVEFORM_BITS, CONTROL_BITS, hex2 } from '@/lib/sid/sidConstants';
@@ -35,13 +36,8 @@ export const SIDWaveformSection: React.FC<Props> = ({
           const active = waveform[key];
           return (
             <button key={label} onClick={() => !readOnly && onChange({ [key]: !active })}
-              className="px-2.5 py-1 text-xs font-mono rounded transition-colors"
-              style={{
-                background: active ? accentColor : '#111',
-                color: active ? '#000' : '#666',
-                border: `1px solid ${active ? accentColor : 'var(--color-border-light)'}`,
-                opacity: readOnly ? 0.5 : 1,
-              }}>
+              aria-pressed={active} data-ui="button"
+              className={`px-2.5 py-1 text-xs font-mono rounded border transition-colors ${readOnly ? 'opacity-50' : ''} ${active ? 'bg-accent-primary text-text-inverse border-accent-primary' : 'bg-dark-bgTertiary text-text-muted border-dark-borderLight'}`}>
               {label}
             </button>
           );
@@ -49,9 +45,7 @@ export const SIDWaveformSection: React.FC<Props> = ({
       </div>
       <div className="flex items-center gap-2">
         <label className="flex items-center gap-1.5 cursor-pointer">
-          <input type="checkbox" checked={waveform.gate}
-            onChange={() => !readOnly && onChange({ gate: !waveform.gate })}
-            disabled={readOnly} style={{ accentColor }} />
+          <Toggle label="Gate" value={waveform.gate} onChange={() => !readOnly && onChange({ gate: !waveform.gate })} size="sm" hideLabel disabled={readOnly} />
           <span className="text-[10px] text-text-secondary">Gate on</span>
         </label>
         <span className="text-[9px] font-mono text-text-secondary ml-auto">${hex2(rawByte)}</span>
@@ -62,9 +56,7 @@ export const SIDWaveformSection: React.FC<Props> = ({
             const key = label.toLowerCase() as keyof SIDWaveform;
             return (
               <label key={label} className="flex items-center gap-1 cursor-pointer">
-                <input type="checkbox" checked={!!waveform[key]}
-                  onChange={() => !readOnly && onChange({ [key]: !waveform[key] })}
-                  disabled={readOnly} style={{ accentColor }} />
+                <Toggle label={name} value={!!waveform[key]} onChange={() => !readOnly && onChange({ [key]: !waveform[key] })} size="sm" hideLabel disabled={readOnly} />
                 <span className="text-[9px] text-text-secondary" title={name}>{label}</span>
               </label>
             );

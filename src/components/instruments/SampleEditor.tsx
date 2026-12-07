@@ -16,6 +16,7 @@
  * - Supports Sampler, Player, and GranularSynth instruments
  */
 
+import { Toggle } from '@components/controls/Toggle';
 import React, { useRef, useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Upload, Trash2, Music, Play, Square, AlertCircle,
@@ -1988,7 +1989,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
             {/* Reverse */}
             <div className="flex items-center gap-4">
               <label className="flex items-center gap-2 cursor-pointer">
-                <input type="checkbox" checked={reverse} onChange={(e) => { updateParam('reverse', e.target.checked); e.target.blur(); }} className="w-4 h-4 rounded" />
+                <Toggle label="Reverse" value={reverse} onChange={(v) => { updateParam('reverse', v); }} size="sm" hideLabel />
                 <span className="font-mono text-text-secondary text-xs">REVERSE</span>
               </label>
             </div>
@@ -2059,8 +2060,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
                   </div>
                 </div>
                 <label className="flex items-center gap-2 cursor-pointer">
-                  <input type="checkbox" checked={granular.reverse}
-                    onChange={(e) => { updateGranular('reverse', e.target.checked); e.target.blur(); }} className="w-4 h-4 rounded" />
+                  <Toggle label="Reverse Grains" value={granular.reverse} onChange={(v) => { updateGranular('reverse', v); }} size="sm" hideLabel />
                   <span className="font-mono text-text-secondary text-xs">REVERSE GRAINS</span>
                 </label>
               </div>

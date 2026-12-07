@@ -1,3 +1,4 @@
+import { Toggle } from '@components/controls/Toggle';
 import React, { useRef, useLayoutEffect, useState, useEffect, useCallback, memo } from 'react';
 import { Lightbulb } from 'lucide-react';
 import type { TB303Config } from '@typedefs/instrument';
@@ -467,7 +468,7 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
         <div style={style(145, 140, 65, 100)}>
           <Knob paramKey="cutoff" value={config.filter.cutoff} min={0} max={1} defaultValue={0.5} onChange={(v) => updateFilter('cutoff', v)} label="Cutoff" size="md" color="#ffcc00" formatValue={v => Math.round(CUTOFF_MIN * Math.pow(CUTOFF_MAX / CUTOFF_MIN, v)) + ' Hz'} />
           <label className="flex items-center gap-1 justify-center mt-1 cursor-pointer">
-            <input type="checkbox" checked={config.devilFish?.extendedCutoff || false} onChange={(e) => updateDevilFish('extendedCutoff', e.target.checked)} className="w-3 h-3 accent-yellow-500 rounded" />
+            <Toggle label="Wide Cutoff" value={config.devilFish?.extendedCutoff || false} onChange={(v) => updateDevilFish('extendedCutoff', v)} size="sm" hideLabel />
             <span className="text-[8px] text-text-secondary uppercase">Wide</span>
           </label>
         </div>
@@ -475,7 +476,7 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
         <div style={style(355, 140, 65, 100)}>
           <Knob paramKey="envMod" value={config.filterEnvelope.envMod} min={0} max={1} defaultValue={0.5} onChange={(v) => updateFilterEnvelope('envMod', v)} label="EnvMod" size="md" color="#ffcc00" formatValue={v => Math.round(v * 100) + '%'} />
           <label className="flex items-center gap-1 justify-center mt-1 cursor-pointer">
-            <input type="checkbox" checked={config.devilFish?.extendedEnvMod || false} onChange={(e) => updateDevilFish('extendedEnvMod', e.target.checked)} className="w-3 h-3 accent-yellow-500 rounded" />
+            <Toggle label="Wide Envelope Modulation" value={config.devilFish?.extendedEnvMod || false} onChange={(v) => updateDevilFish('extendedEnvMod', v)} size="sm" hideLabel />
             <span className="text-[8px] text-text-secondary uppercase">Wide</span>
           </label>
         </div>
@@ -546,7 +547,7 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
                   <CustomSelect value={String(config.devilFish?.filterSelect ?? 1)} onChange={(v) => updateDevilFish('filterSelect', parseInt(v))} className="bg-[#111] text-[10px] text-orange-400 border border-orange-900/30 rounded px-1 py-1 outline-none focus:border-orange-500" options={[{ value: '0', label: 'DiodeLadder' }, { value: '5', label: 'MissThang-20' }]} />
                 </div>
                 <label className="flex items-center gap-1 cursor-pointer flex-shrink-0">
-                  <input type="checkbox" checked={config.devilFish?.korgEnabled ?? false} onChange={(e) => updateDevilFish('korgEnabled', e.target.checked)} className="w-3 h-3 accent-orange-500 rounded" />
+                  <Toggle label="Korg Filter On" value={config.devilFish?.korgEnabled ?? false} onChange={(v) => updateDevilFish('korgEnabled', v)} size="sm" hideLabel />
                   <span className="text-[8px] text-orange-400/70 font-bold">KORG</span>
                 </label>
               </div>
@@ -572,7 +573,7 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
               {/* Enable toggle */}
               <label className="flex flex-col items-center gap-1 cursor-pointer flex-shrink-0">
                 <span className="text-[9px] font-bold text-purple-400/60 tracking-wider">ON</span>
-                <input type="checkbox" checked={config.lfo?.enabled ?? false} onChange={(e) => updateLfo({ enabled: e.target.checked })} className="w-4 h-4 accent-purple-500 rounded" />
+                <Toggle label="LFO On" value={config.lfo?.enabled ?? false} onChange={(v) => updateLfo({ enabled: v })} size="sm" hideLabel />
               </label>
               <div className="w-px h-14 bg-white/5 flex-shrink-0" />
               {/* Waveform buttons */}
@@ -603,7 +604,7 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
               <div className="flex items-center gap-3 flex-shrink-0">
                 <label className="flex flex-col items-center gap-1 cursor-pointer flex-shrink-0">
                   <span className="text-[9px] font-bold text-red-400/60 tracking-wider">DF</span>
-                  <input type="checkbox" checked={config.devilFish?.enabled ?? true} onChange={(e) => updateDevilFish('enabled', e.target.checked)} className="w-4 h-4 accent-red-500 rounded" />
+                  <Toggle label="Devil Fish On" value={config.devilFish?.enabled ?? true} onChange={(v) => updateDevilFish('enabled', v)} size="sm" hideLabel />
                 </label>
                 <div className="w-px h-14 bg-white/5 flex-shrink-0" />
                 <div style={{ width: '65px' }}><Knob paramKey="filterFmDepth" value={config.devilFish?.filterFmDepth ?? 0} min={0} max={1} defaultValue={0} onChange={(v) => updateDevilFish('filterFmDepth', v)} label="Filt FM" size="md" color="#ff3333" formatValue={v => Math.round(v * 100) + '%'} /></div>
@@ -638,15 +639,15 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
                 {/* Compact toggles/selects */}
                 <div className="flex flex-col gap-1.5 flex-shrink-0">
                   <label className="flex items-center gap-1 cursor-pointer">
-                    <input type="checkbox" checked={config.devilFish?.accentSweepEnabled ?? true} onChange={(e) => updateDevilFish('accentSweepEnabled', e.target.checked)} className="w-3 h-3 accent-red-500 rounded" />
+                    <Toggle label="Accent Sweep" value={config.devilFish?.accentSweepEnabled ?? true} onChange={(v) => updateDevilFish('accentSweepEnabled', v)} size="sm" hideLabel />
                     <span className="text-[8px] text-red-400/80 font-bold">Acc Sweep</span>
                   </label>
                   <label className="flex items-center gap-1 cursor-pointer">
-                    <input type="checkbox" checked={config.devilFish?.highResonance ?? false} onChange={(e) => updateDevilFish('highResonance', e.target.checked)} className="w-3 h-3 accent-red-500 rounded" />
+                    <Toggle label="High Resonance" value={config.devilFish?.highResonance ?? false} onChange={(v) => updateDevilFish('highResonance', v)} size="sm" hideLabel />
                     <span className="text-[8px] text-red-400/80 font-bold">Hi Reso</span>
                   </label>
                   <label className="flex items-center gap-1 cursor-pointer">
-                    <input type="checkbox" checked={config.tempoRelative ?? false} onChange={(e) => onChange({ tempoRelative: e.target.checked })} className="w-3 h-3 accent-red-500 rounded" />
+                    <Toggle label="Tempo Relative" value={config.tempoRelative ?? false} onChange={(v) => onChange({ tempoRelative: v })} size="sm" hideLabel />
                     <span className="text-[8px] text-red-400/80 font-bold">Tempo Rel</span>
                   </label>
                 </div>
@@ -706,7 +707,7 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
                   <div className="flex items-center gap-2">
                     <span className="text-[9px] font-bold text-green-400/60 tracking-wider">PHASER</span>
                     <label className="flex items-center gap-1 cursor-pointer ml-auto">
-                      <input type="checkbox" checked={config.phaser?.enabled ?? false} onChange={(e) => updatePhaser('enabled', e.target.checked)} className="w-3 h-3 accent-green-500 rounded" />
+                      <Toggle label="Phaser On" value={config.phaser?.enabled ?? false} onChange={(v) => updatePhaser('enabled', v)} size="sm" hideLabel />
                       <span className="text-[8px] text-text-secondary">On</span>
                     </label>
                   </div>

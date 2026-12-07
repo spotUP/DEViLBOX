@@ -168,17 +168,13 @@ export const DOMSynthPanel: React.FC<DOMSynthPanelProps> = ({ layout, config, on
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`flex-1 px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider transition-colors ${
+              role="tab"
+              aria-selected={activeTab === tab.id}
+              className={`flex-1 px-3 py-1.5 text-[10px] uppercase tracking-wider transition-colors border-b-2 ${
                 activeTab === tab.id
-                  ? 'text-text-primary'
-                  : 'text-text-muted hover:text-text-secondary'
+                  ? 'border-accent-primary text-accent-primary bg-dark-bgSecondary'
+                  : 'border-transparent text-text-muted hover:text-text-secondary'
               }`}
-              style={activeTab === tab.id ? {
-                background: `linear-gradient(180deg, ${enc.accent}15, transparent)`,
-                borderBottom: `2px solid ${enc.accent}`,
-              } : {
-                borderBottom: '2px solid transparent',
-              }}
             >
               {tab.label}
             </button>
@@ -356,17 +352,9 @@ const DOMSynthControl: React.FC<ControlProps> = ({ descriptor, value, onChange, 
         <div className="flex flex-col items-center gap-1">
           <button
             onClick={() => onChange(!active)}
-            className="w-14 py-1 text-[9px] font-bold uppercase tracking-wider rounded transition-colors"
-            style={active ? {
-              background: `${accent}25`,
-              color: accent,
-              border: `1px solid ${accent}50`,
-              boxShadow: `0 0 6px ${accent}20`,
-            } : {
-              background: 'rgba(255,255,255,0.04)',
-              color: 'var(--color-text-muted)',
-              border: '1px solid rgba(255,255,255,0.08)',
-            }}
+            aria-pressed={active}
+            data-ui="button"
+            className={`w-14 py-1 text-[9px] uppercase tracking-wider rounded border transition-colors ${active ? 'bg-accent-primary text-text-inverse border-accent-primary' : 'bg-dark-bgTertiary text-text-muted border-dark-borderLight'}`}
           >
             {active ? (descriptor.labels?.[1] ?? 'ON') : (descriptor.labels?.[0] ?? 'OFF')}
           </button>
@@ -400,19 +388,14 @@ const DOMSynthControl: React.FC<ControlProps> = ({ descriptor, value, onChange, 
       const numVal = (typeof value === 'number' ? value : 0) as 0 | 1 | 2;
       return (
         <div className="flex flex-col items-center gap-1">
-          <div className="flex gap-px rounded overflow-hidden" style={{ border: '1px solid rgba(255,255,255,0.08)' }}>
+          <div className="flex gap-px rounded overflow-hidden border border-dark-borderLight">
             {descriptor.labels.map((label: string, i: number) => (
               <button
                 key={i}
                 onClick={() => onChange(i)}
-                className="px-2 py-0.5 text-[8px] font-bold uppercase tracking-wider transition-colors"
-                style={numVal === i ? {
-                  background: `${accent}25`,
-                  color: accent,
-                } : {
-                  background: 'rgba(255,255,255,0.03)',
-                  color: 'var(--color-text-muted)',
-                }}
+                aria-pressed={numVal === i}
+                data-ui="button"
+                className={`px-2 py-0.5 text-[8px] uppercase tracking-wider transition-colors ${numVal === i ? 'bg-accent-primary text-text-inverse' : 'bg-dark-bgTertiary text-text-muted'}`}
               >
                 {label}
               </button>
