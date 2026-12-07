@@ -639,6 +639,9 @@ export interface TrackerSong {
   // When present, each channel uses its own pattern sequence instead of the global songPositions.
   // channelTrackTables[chIdx][posIdx] = patternIndex  (analogous to Furnace orders matrix)
   channelTrackTables?: number[][];
+  /** MusicLine: play-time transpose in semitones of each channelTrackTables entry (same shape, 0 on a command). One part
+   *  plays under several transposes, so this is per position, not a layout playTranspose(pattern). */
+  channelTrackTransposes?: number[][];
   // Per-channel ticks-per-row (overrides initialSpeed for each channel independently)
   channelSpeeds?: number[];
   // Per-channel groove speed (alternates with channelSpeeds each row; 0 = no groove)

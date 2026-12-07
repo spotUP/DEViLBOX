@@ -46,6 +46,11 @@ InStereo! 1.0 does the same with the position sound transpose (`UADEPatternLayou
 InStereo! 2.0 still shows instrument + sound transpose (remapped to the flat instrument list); instrument is a
 `positionBoundFields` field there, so an instrument edit keeps the stored byte.
 
+MusicLine Editor (2026-12-07): a part is one single-channel grid pattern, played from per-channel track tables under
+several transposes (13 of 29 parts in `harmonic disorder.ml`), so `playTranspose(pattern, row, channel)` cannot report
+it. The transpose travels with the track-table entry instead: `TrackerSong.channelTrackTransposes[channel][position]`
+(semitones). Code that needs the heard pitch adds that entry; the track table editor does not show it yet.
+
 Symptoms of the mistake:
 - The grid shows a different note from the native editor for the same file.
 - One stored track needs several grid patterns (one per transpose), so an edit in one position does not reach the

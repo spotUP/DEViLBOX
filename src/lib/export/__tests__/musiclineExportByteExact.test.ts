@@ -61,6 +61,34 @@ describe.each(FILES)('MusicLine export %s', (path) => {
     expect(back.channelTrackTables![0][j]).toBe(other);
   });
 
+  it('a position keeps its transpose when its part changes or the table shifts', () => {
+    const song = parseMusicLineFile(raw.slice(0))!;
+    const tables = song.channelTrackTables!, trs = song.channelTrackTransposes!;
+    // Both corpus songs play parts transposed; the table has one transpose per track entry.
+    expect(trs.map((t) => t.length)).toEqual(tables.map((t) => t.length));
+    const c = trs.findIndex((t) => t.some((v) => v !== 0));
+    expect(c).toBeGreaterThanOrEqual(0);
+    const j = trs[c].findIndex((v) => v !== 0);
+    const want = trs[c][j];
+    // change the part at a transposed position
+    const other = tables[c].find((v) => !(v & 0x8000) && v !== tables[c][j])!;
+    tables[c][j] = other;
+    let back = parseMusicLineFile(exportMusicLineFile(song))!;
+    expect(back.channelTrackTables![c][j]).toBe(other);
+    expect(back.channelTrackTransposes![c][j]).toBe(want);
+    // insert an empty position before it, the way the store does (last entry drops off both tables)
+    const before = [...trs[c]];
+    tables[c].splice(j, 0, 0); tables[c].length -= 1;
+    trs[c].splice(j, 0, 0); trs[c].length -= 1;
+    back = parseMusicLineFile(exportMusicLineFile(song))!;
+    const n = back.channelTrackTransposes![c].length;
+    expect(back.channelTrackTransposes![c][j]).toBe(0);
+    expect(back.channelTrackTransposes![c].slice(j + 1, n - 1)).toEqual(before.slice(j, n - 2));
+    // a typed transpose is written
+    trs[c][j] = -3;
+    expect(parseMusicLineFile(exportMusicLineFile(song))!.channelTrackTransposes![c][j]).toBe(-3);
+  });
+
   it('instrument volume and loop edits change only that INST and reload', () => {
     const song = parseMusicLineFile(raw.slice(0))!;
     const i = song.instruments.findIndex((x) => !x.metadata?.mlSynthConfig && (x.sample?.loopEnd ?? 0) > 8);

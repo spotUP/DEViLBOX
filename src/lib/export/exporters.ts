@@ -153,6 +153,7 @@ export function getNativeEngineMetaForExport(): Record<string, unknown> | null {
   if (state.furnaceSubsongs) result.furnaceSubsongs = state.furnaceSubsongs;
   if (state.furnaceActiveSubsong) result.furnaceActiveSubsong = state.furnaceActiveSubsong;
   if (state.channelTrackTables) result.channelTrackTables = state.channelTrackTables;
+  if (state.channelTrackTransposes) result.channelTrackTransposes = state.channelTrackTransposes;
   if (state.channelSpeeds) result.channelSpeeds = state.channelSpeeds;
   if (state.channelGrooves) result.channelGrooves = state.channelGrooves;
   if (state.uadeEditableFileName) result.uadeEditableFileName = state.uadeEditableFileName;

@@ -75,6 +75,7 @@ export function liveTrackerSong(overrides: Partial<TrackerSong> = {}): TrackerSo
     furnaceWavetables: fmt.furnaceWavetables ?? undefined,
     furnaceActiveSubsong: fmt.furnaceActiveSubsong ?? undefined,
     channelTrackTables: fmt.channelTrackTables ?? undefined,
+    channelTrackTransposes: fmt.channelTrackTransposes ?? undefined,
     channelSpeeds: fmt.channelSpeeds ?? undefined,
     channelGrooves: fmt.channelGrooves ?? undefined,
     sonixSidecarFiles: fmt.sonixSidecarFiles ?? undefined,

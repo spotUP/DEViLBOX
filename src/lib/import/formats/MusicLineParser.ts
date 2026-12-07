@@ -246,6 +246,7 @@ export function parseMusicLineFile(data: Uint8Array): TrackerSong | null {
   let numChannels = 4;
   let playMode = 0;
   const channelTrackTables: number[][] = [];  // [chIdx][posIdx] = partIdx
+  const channelTrackTransposes: number[][] = [];  // [chIdx][posIdx] = signed semitones (0 on a command)
   const channelSpeeds: number[] = [];          // ticks per row per channel (all same for now)
   const channelGrooves: number[] = [];         // groove speed per channel
 
@@ -349,6 +350,7 @@ export function parseMusicLineFile(data: Uint8Array): TrackerSong | null {
         if (storedBytes === 0 || t + storedBytes > len) {
           // Empty or missing channel — give it a default empty track table
           channelTrackTables.push([]);
+          channelTrackTransposes.push([]);
           channelSpeeds.push(speed);
           channelGrooves.push(groove);
           if (storedBytes > 0 && t + storedBytes <= len) t += storedBytes;
@@ -357,6 +359,7 @@ export function parseMusicLineFile(data: Uint8Array): TrackerSong | null {
 
         const trackTable = parseChnlData(data, t, storedBytes);
         channelTrackTables.push(trackTable.patternSeq);
+        channelTrackTransposes.push(trackTable.transposes);
         channelSpeeds.push(speed);
         channelGrooves.push(groove);
         t += storedBytes;
@@ -468,6 +471,7 @@ export function parseMusicLineFile(data: Uint8Array): TrackerSong | null {
   // writes them back from there byte for byte.
   numChannels = musicLinePlayedChannels(playMode, numChannels);
   channelTrackTables.length = Math.min(channelTrackTables.length, numChannels);
+  channelTrackTransposes.length = channelTrackTables.length;
   channelSpeeds.length = Math.min(channelSpeeds.length, numChannels);
   channelGrooves.length = Math.min(channelGrooves.length, numChannels);
 
@@ -538,6 +542,10 @@ export function parseMusicLineFile(data: Uint8Array): TrackerSong | null {
       mappedTrackTables[i] = Array(maxLen).fill(silentPatIdx);
     }
   }
+
+  // Position transposes, same shape as the mapped tables (an empty channel's silent fill has none).
+  const mappedTransposes: number[][] = mappedTrackTables.map((t, i) =>
+    channelTrackTransposes[i]?.length === t.length ? channelTrackTransposes[i] : Array<number>(t.length).fill(0));
 
   // Build channel 0's sequence as the global songPositions (for compatibility)
   const songPositions = mappedTrackTables.length > 0 ? mappedTrackTables[0] : [0];
@@ -622,6 +630,7 @@ export function parseMusicLineFile(data: Uint8Array): TrackerSong | null {
     initialBPM: ciaTempoBPM(tempo),
     linearPeriods: false,
     channelTrackTables: mappedTrackTables,
+    channelTrackTransposes: mappedTransposes,
     channelSpeeds,
     channelGrooves,
     musiclineMetadata: (infoTitle || infoAuthor || infoDate || infoDuration || infoText.some(t => t))
@@ -645,6 +654,7 @@ export function musicLinePlayedChannels(playMode: number, headerChannels: number
 
 interface ChnlDataResult {
   patternSeq: number[];  // Ordered list of pattern indices for this channel
+  transposes: number[];  // Same length: the entry's play-time transpose in semitones, 0 on a command
 }
 
 /**
@@ -662,6 +672,7 @@ interface ChnlDataResult {
  */
 function parseChnlData(data: Uint8Array, offset: number, byteCount: number): ChnlDataResult {
   const patternSeq: number[] = [];
+  const transposes: number[] = [];
   const end = offset + byteCount;
 
   for (let p = offset; p + 1 < end; p += 2) {
@@ -673,13 +684,16 @@ function parseChnlData(data: Uint8Array, offset: number, byteCount: number): Chn
       const cmdType = byte1 & CHNL_CMD_TYPE_MASK;
       if (cmdType === CHNL_CMD_END) {
         patternSeq.push(ML_TRACK_CMD_END);
+        transposes.push(0);
         break; // end of channel
       } else if (cmdType === CHNL_CMD_JUMP) {
         patternSeq.push(ML_TRACK_CMD_JUMP | (byte0 & 0xFF));
+        transposes.push(0);
         break; // jump terminates linear scan
       } else {
         // WAIT: byte0 = tick count
         patternSeq.push(ML_TRACK_CMD_WAIT | (byte0 & 0xFF));
+        transposes.push(0);
         // continue scanning — wait doesn't end the sequence
       }
     } else {
@@ -687,12 +701,14 @@ function parseChnlData(data: Uint8Array, offset: number, byteCount: number): Chn
       // Part index: byte0 is the low 8 bits; byte1 bits 7:6 are the high 2 bits
       const partHigh = (byte1 >> 6) & 0x03;
       const partIdx = (partHigh << 8) | byte0;
-      // Ignore transpose for song structure; it's applied at playback time
+      // The transpose is play-time (docs/FORMAT_TYPED_NOTE_GRID.md): it stays out of the part's cells and travels
+      // with the position, because one part plays under several transposes.
       patternSeq.push(partIdx);
+      transposes.push((byte1 & 0x1F) - 0x10);
     }
   }
 
-  return { patternSeq };
+  return { patternSeq, transposes };
 }
 
 // ── PART decompression ─────────────────────────────────────────────────────

@@ -259,6 +259,8 @@ export interface FormatStore {
   furnaceSubsongs: FurnaceSubsongPlayback[] | null;
   furnaceActiveSubsong: number;
   channelTrackTables: number[][] | null;
+  /** MusicLine position transposes, same shape as channelTrackTables; every table action keeps them aligned. */
+  channelTrackTransposes: number[][] | null;
   channelSpeeds: number[] | null;
   channelGrooves: number[] | null;
   musiclineMetadata: { title: string; author: string; date: string; duration: string; infoText: string[] } | null;
@@ -399,7 +401,7 @@ export interface FormatStore {
   setMaxTraxData: (data: MaxTraxData | null) => void;
   mutateMaxTraxScore: (scoreIndex: number, fn: (score: MaxTraxScore) => void) => void;
   mutateMaxTraxSample: (sampleIndex: number, mutation: MaxTraxSampleMutation) => void;
-  applyEditorMode: (song: { format?: string; linearPeriods?: boolean; furnaceNative?: FurnaceNativeData; furnaceSamples?: FurnaceModuleSample[]; furnaceWavetables?: FurnaceModuleWavetable[]; hivelyNative?: HivelyNativeData; hivelyFileData?: ArrayBuffer; klysNative?: KlysNativeData; klysFileData?: ArrayBuffer; musiclineFileData?: Uint8Array; c64SidFileData?: Uint8Array; jamCrackerFileData?: ArrayBuffer; futurePlayerFileData?: ArrayBuffer; preTrackerFileData?: ArrayBuffer; maFileData?: ArrayBuffer; hippelFileData?: ArrayBuffer; sonixFileData?: ArrayBuffer; sonixSidecarFiles?: Array<{ path: string; data: ArrayBuffer }>; pxtoneFileData?: ArrayBuffer; pxtoneEvents?: Int32Array; organyaFileData?: ArrayBuffer; eupFileData?: ArrayBuffer; eupFmBankData?: ArrayBuffer; eupPcmBankData?: ArrayBuffer; ixsFileData?: ArrayBuffer; psycleFileData?: ArrayBuffer; sc68FileData?: ArrayBuffer; sndhFileData?: ArrayBuffer; hippelStFileData?: ArrayBuffer; gmeFileData?: ArrayBuffer; s98FileData?: ArrayBuffer; asapFileData?: ArrayBuffer; ayFileData?: ArrayBuffer; qsfFileData?: ArrayBuffer; zxtuneFileData?: ArrayBuffer; gridEstimated?: boolean; gridUnmatchedReason?: string; pumaTrackerFileData?: ArrayBuffer; protracker4FileData?: ArrayBuffer; steveTurnerFileData?: ArrayBuffer; sidmon1WasmFileData?: ArrayBuffer; artOfNoiseFileData?: ArrayBuffer; cinter4FileData?: ArrayBuffer; bdFileData?: ArrayBuffer; sd2FileData?: ArrayBuffer; symphonieFileData?: ArrayBuffer; sawteethFileData?: ArrayBuffer; soundMonFileData?: ArrayBuffer; sonicArrangerFileData?: ArrayBuffer; robHubbardFileData?: ArrayBuffer; digMugFileData?: ArrayBuffer; davidWhittakerFileData?: ArrayBuffer; uadeEditableFileData?: ArrayBuffer; uadeEditableFileName?: string; sunTronicSongFileData?: ArrayBuffer; sunTronicCompanionPcm?: Array<{ name: string; data: ArrayBuffer | Uint8Array }>; sunTronicNative?: SunTronicNativeData; maxTraxFileData?: ArrayBuffer; maxTraxFileName?: string; nativeSamplePlayback?: boolean; adplugFileData?: ArrayBuffer; adplugFileName?: string; adplugTicksPerRow?: number; libopenmptFileData?: ArrayBuffer; hivelyMeta?: { stereoMode: number; mixGain: number; speedMultiplier: number; version: number }; furnaceSubsongs?: FurnaceSubsongPlayback[]; furnaceActiveSubsong?: number; channelTrackTables?: number[][]; channelSpeeds?: number[]; channelGrooves?: number[]; musiclineMetadata?: { title: string; author: string; date: string; duration: string; infoText: string[] }; goatTrackerData?: Uint8Array; tfmxNative?: TFMXNativeData; sf2StoreData?: SF2LoadPayload; cheeseCutterStoreData?: import('@/stores/useCheeseCutterStore').CheeseCutterLoadPayload }) => void;
+  applyEditorMode: (song: { format?: string; linearPeriods?: boolean; furnaceNative?: FurnaceNativeData; furnaceSamples?: FurnaceModuleSample[]; furnaceWavetables?: FurnaceModuleWavetable[]; hivelyNative?: HivelyNativeData; hivelyFileData?: ArrayBuffer; klysNative?: KlysNativeData; klysFileData?: ArrayBuffer; musiclineFileData?: Uint8Array; c64SidFileData?: Uint8Array; jamCrackerFileData?: ArrayBuffer; futurePlayerFileData?: ArrayBuffer; preTrackerFileData?: ArrayBuffer; maFileData?: ArrayBuffer; hippelFileData?: ArrayBuffer; sonixFileData?: ArrayBuffer; sonixSidecarFiles?: Array<{ path: string; data: ArrayBuffer }>; pxtoneFileData?: ArrayBuffer; pxtoneEvents?: Int32Array; organyaFileData?: ArrayBuffer; eupFileData?: ArrayBuffer; eupFmBankData?: ArrayBuffer; eupPcmBankData?: ArrayBuffer; ixsFileData?: ArrayBuffer; psycleFileData?: ArrayBuffer; sc68FileData?: ArrayBuffer; sndhFileData?: ArrayBuffer; hippelStFileData?: ArrayBuffer; gmeFileData?: ArrayBuffer; s98FileData?: ArrayBuffer; asapFileData?: ArrayBuffer; ayFileData?: ArrayBuffer; qsfFileData?: ArrayBuffer; zxtuneFileData?: ArrayBuffer; gridEstimated?: boolean; gridUnmatchedReason?: string; pumaTrackerFileData?: ArrayBuffer; protracker4FileData?: ArrayBuffer; steveTurnerFileData?: ArrayBuffer; sidmon1WasmFileData?: ArrayBuffer; artOfNoiseFileData?: ArrayBuffer; cinter4FileData?: ArrayBuffer; bdFileData?: ArrayBuffer; sd2FileData?: ArrayBuffer; symphonieFileData?: ArrayBuffer; sawteethFileData?: ArrayBuffer; soundMonFileData?: ArrayBuffer; sonicArrangerFileData?: ArrayBuffer; robHubbardFileData?: ArrayBuffer; digMugFileData?: ArrayBuffer; davidWhittakerFileData?: ArrayBuffer; uadeEditableFileData?: ArrayBuffer; uadeEditableFileName?: string; sunTronicSongFileData?: ArrayBuffer; sunTronicCompanionPcm?: Array<{ name: string; data: ArrayBuffer | Uint8Array }>; sunTronicNative?: SunTronicNativeData; maxTraxFileData?: ArrayBuffer; maxTraxFileName?: string; nativeSamplePlayback?: boolean; adplugFileData?: ArrayBuffer; adplugFileName?: string; adplugTicksPerRow?: number; libopenmptFileData?: ArrayBuffer; hivelyMeta?: { stereoMode: number; mixGain: number; speedMultiplier: number; version: number }; furnaceSubsongs?: FurnaceSubsongPlayback[]; furnaceActiveSubsong?: number; channelTrackTables?: number[][]; channelTrackTransposes?: number[][]; channelSpeeds?: number[]; channelGrooves?: number[]; musiclineMetadata?: { title: string; author: string; date: string; duration: string; infoText: string[] }; goatTrackerData?: Uint8Array; tfmxNative?: TFMXNativeData; sf2StoreData?: SF2LoadPayload; cheeseCutterStoreData?: import('@/stores/useCheeseCutterStore').CheeseCutterLoadPayload }) => void;
   setFurnaceActiveSubsong: (index: number) => void;
   setActivisionProSubsongs: (count: number) => void;
   /** The engine reports the subsong it plays; the start field follows, so play after stop resumes it. */
@@ -511,6 +513,7 @@ const clearNative = (state: any) => {
   state.furnaceSubsongs = null;
   state.furnaceActiveSubsong = 0;
   state.channelTrackTables = null;
+  state.channelTrackTransposes = null;
   state.channelSpeeds = null;
   state.channelGrooves = null;
   state.musiclineMetadata = null;
@@ -674,6 +677,12 @@ function applyWavesamplePlan(plan: (patterns: Pattern[], instruments: Instrument
   return removeIds.length;
 }
 
+/** Move a MusicLine channel's position transposes with its track table: insert drops the last entry, delete pads. */
+function shiftTrackTransposes(tr: number[] | undefined, position: number, insert: boolean): void {
+  if (!tr || position < 0 || position >= tr.length) return;
+  if (insert) { tr.splice(position, 0, 0); tr.length -= 1; } else { tr.splice(position, 1); tr.push(0); }
+}
+
 export const useFormatStore = create<FormatStore>()(
   immer((set, get) => ({
     editorMode: 'classic' as EditorMode,
@@ -823,6 +832,7 @@ export const useFormatStore = create<FormatStore>()(
     furnaceSubsongs: null,
     furnaceActiveSubsong: 0,
     channelTrackTables: null,
+    channelTrackTransposes: null,
     channelSpeeds: null,
     channelGrooves: null,
     musiclineMetadata: null,
@@ -1302,6 +1312,8 @@ export const useFormatStore = create<FormatStore>()(
       const track = state.channelTrackTables[channel];
       if (position < 0 || position >= track.length) return;
       track[position] = 0;
+      const tr = state.channelTrackTransposes?.[channel];
+      if (tr && position < tr.length) tr[position] = 0;
     }),
     insertMusicLineTrackEntry: (channel, position) => set((state) => {
       if (!state.channelTrackTables) return;
@@ -1311,6 +1323,7 @@ export const useFormatStore = create<FormatStore>()(
       // Insert empty entry (0) at position, shift down, drop last
       track.splice(position, 0, 0);
       track.length = track.length - 1;
+      shiftTrackTransposes(state.channelTrackTransposes?.[channel], position, true);
     }),
     deleteMusicLineTrackEntry: (channel, position) => set((state) => {
       if (!state.channelTrackTables) return;
@@ -1323,6 +1336,7 @@ export const useFormatStore = create<FormatStore>()(
       track.push(0);
       // Ensure length stays the same (immer draft safety)
       track.length = len;
+      shiftTrackTransposes(state.channelTrackTransposes?.[channel], position, false);
     }),
     insertMusicLineTrackEntryAllChannels: (position) => set((state) => {
       if (!state.channelTrackTables) return;
@@ -1331,6 +1345,7 @@ export const useFormatStore = create<FormatStore>()(
         track.splice(position, 0, 0);
         track.length = track.length - 1;
       }
+      for (const tr of state.channelTrackTransposes ?? []) shiftTrackTransposes(tr, position, true);
     }),
     deleteMusicLineTrackEntryAllChannels: (position) => set((state) => {
       if (!state.channelTrackTables) return;
@@ -1341,6 +1356,7 @@ export const useFormatStore = create<FormatStore>()(
         track.push(0);
         track.length = len;
       }
+      for (const tr of state.channelTrackTransposes ?? []) shiftTrackTransposes(tr, position, false);
     }),
     removeUnusedMusicLineParts: () => {
       const state = get();
@@ -1631,6 +1647,7 @@ export const useFormatStore = create<FormatStore>()(
           clearNative(state);
           state.musiclineFileData = song.musiclineFileData ?? null;
           state.channelTrackTables = song.channelTrackTables;
+          state.channelTrackTransposes = song.channelTrackTransposes ?? null;
           state.channelSpeeds = song.channelSpeeds ?? null;
           state.channelGrooves = song.channelGrooves ?? null;
           state.musiclineMetadata = song.musiclineMetadata ?? null;

@@ -67,6 +67,7 @@ export function useTrackerView() {
       initialSpeed: t.speed,
       initialBPM: t.bpm,
       channelTrackTables: f.channelTrackTables ?? undefined,
+      channelTrackTransposes: f.channelTrackTransposes ?? undefined,
       channelSpeeds: f.channelSpeeds ?? undefined,
       channelGrooves: f.channelGrooves ?? undefined,
       // source bytes: export patches the loaded file instead of rebuilding it

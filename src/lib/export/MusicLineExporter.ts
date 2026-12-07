@@ -383,14 +383,14 @@ function decompressSourcePart(data: Uint8Array, start: number, end: number): Uin
 interface SourceEdit { addr: number; size: number; bytes: Uint8Array; uncounted?: number }
 
 /** One chnl_Data entry for a track-table value (pattern index or ML_TRACK_CMD_*). */
-function encodeChnlEntry(v: number, patterns: Pattern[]): [number, number] {
+function encodeChnlEntry(v: number, patterns: Pattern[], transpose = 0): [number, number] {
   if (v & 0x8000) {
     const cmd = v & 0xFF00;
     // END 0x60, JUMP 0xA0, WAIT 0xE0: command type bits 7:6 + CHNL_CMD_FLAG 0x20
     return [v & 0xFF, cmd === 0x8000 ? 0x60 : cmd === 0x8100 ? 0xA0 : 0xE0];
   }
   const pn = v < patterns.length ? getPartNum(patterns[v]) : 0;
-  return [pn & 0xFF, (((pn >> 8) & 0x03) << 6) | 0x10];
+  return [pn & 0xFF, (((pn >> 8) & 0x03) << 6) | ((transpose + 0x10) & 0x1F)];
 }
 
 /** TUNE edits: tempo, speed, and per-channel track tables (unchanged entries keep their bytes, transpose included). */
@@ -413,11 +413,15 @@ function tuneEdits(song: TrackerSong, pristine: TrackerSong, src: Uint8Array): S
     let now = song.channelTrackTables?.[c] ?? was;
     // channel 0 order may only have been edited through the global order list
     if (c === 0 && sameSeq(now, was) && !sameSeq(song.songPositions, pristine.songPositions)) now = song.songPositions;
-    if (sameSeq(now, was) || len === 0) { chData.push(old); continue; }
+    // A position's transpose is its own field: it follows its entry through inserts and deletes (the store keeps the
+    // two tables aligned). A song without the table keeps each position's loaded transpose.
+    const wasTr = pristine.channelTrackTransposes?.[c] ?? [];
+    const tr = song.channelTrackTransposes?.[c] ?? wasTr;
+    if ((sameSeq(now, was) && sameSeq(tr, wasTr)) || len === 0) { chData.push(old); continue; }
     const out: number[] = [];
     now.forEach((v, j) => {
-      if (j < was.length && was[j] === v && 2 * j + 1 < old.length) out.push(old[2 * j], old[2 * j + 1]);
-      else out.push(...encodeChnlEntry(v, song.patterns));
+      if (j < was.length && was[j] === v && (tr[j] ?? 0) === (wasTr[j] ?? 0) && 2 * j + 1 < old.length) out.push(old[2 * j], old[2 * j + 1]);
+      else out.push(...encodeChnlEntry(v, song.patterns, tr[j] ?? 0));
     });
     if (!(now[now.length - 1] & 0x8000)) out.push(0x00, 0x60);
     chData.push(new Uint8Array(out));
