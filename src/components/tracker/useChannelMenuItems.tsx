@@ -183,7 +183,7 @@ export function useChannelMenuItems(
   const editorMode = useFormatStore(s => s.editorMode);
 
   const furnaceNative = useFormatStore(s => s.furnaceNative);
-  const gtSidCount = editorMode === 'goattracker'
+  const gtSidCount = automationFormatForEditorMode(editorMode) === 'gtultra'
     ? (useGTUltraStore?.getState?.()?.sidCount ?? 1) : 1;
 
   const registerParamMenuItems = useMemo((): MenuItemType[] => {

@@ -21,7 +21,7 @@ import { BG_MODES, getBgModeLabel } from './TrackerVisualBackground';
 import { getGroupedPresets } from '@/constants/systemPresets';
 import { useFormatStore } from '@/stores/useFormatStore';
 import { useSongCapabilities } from '@hooks/useSongCapabilities';
-import { trackerViewFits, editorOfMode } from '@lib/formats/songCapabilities';
+import { trackerViewFits, editorOfMode, hasOwnGridEditor } from '@lib/formats/songCapabilities';
 import { useTrackerStore } from '@/stores/useTrackerStore';
 import { SubsongSelector } from './SubsongSelector';
 import { Button } from '@components/ui/Button';
@@ -197,9 +197,10 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
       return `${f.name} · ${f.platform}`;
     }
     if (sourceFormat) return sourceFormat.toUpperCase();
-    const barLabel = editorOfMode(editorMode)?.barLabel;
-    if (barLabel) return barLabel;
-    if (editorMode === 'sc68') return scopeLabel ? `${scopeLabel.format} · ${scopeLabel.platform}` : null;
+    const editor = editorOfMode(editorMode);
+    if (editor?.barLabel) return editor.barLabel;
+    // A format editor with no grid is the scope view: its label names the player the tune runs.
+    if (editor && !hasOwnGridEditor(editorMode)) return scopeLabel ? `${scopeLabel.format} · ${scopeLabel.platform}` : null;
     return null;
   }, [sourceFormat, editorMode, scopeLabel, FORMAT_LABELS]);
 

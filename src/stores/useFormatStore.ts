@@ -43,7 +43,7 @@ import type { Pattern } from '@/types/tracker';
 import type { InstrumentConfig } from '@/types/instrument';
 import { applyWavesampleIdMap, planUnusedWavesampleRemoval, planEqualWavesampleMerge, type WavesampleCleanupPlan } from '@/engine/musicline/wavesampleCleanup';
 import { musicLineInstrumentBytes } from '@/lib/export/MusicLineExporter';
-import { gridOpensInScopeView } from '@/lib/tracker/gridOpensInScopeView';
+import { editorModeOfSong } from '@/lib/formats/editorModeOfSong';
 import { writeSnesChipFlags, type SnesChipFlags } from '@/lib/furnace/snesDsp';
 import { chipKeysFor } from '@engine/furnace-dispatch/chipKey';
 import { applyEditorCellEdit, type SeqCellWrite } from '@lib/import/furnaceEditorCells';
@@ -1481,7 +1481,7 @@ export const useFormatStore = create<FormatStore>()(
       useEditorStore.getState().setLinearPeriods(song.linearPeriods ?? false);
       // Clear automation capture data from previous song
       import('../engine/automation/AutomationCapture').then(m => m.getAutomationCapture().clear());
-      let newEditorMode: EditorMode = 'classic';
+      const newEditorMode: EditorMode = editorModeOfSong(song);
       set((state) => {
         state.c64SidFileData = song.c64SidFileData ?? null;
         state.c64MemPatches = (song as any).c64MemPatches ?? null;
@@ -1625,89 +1625,45 @@ export const useFormatStore = create<FormatStore>()(
         state.uadePassTicks = (song as any).uadePassTicks ?? null;
         state.davidWhittakerClock = (song as any).davidWhittakerClock ?? null;
         state.libopenmptFileData = (song as any).libopenmptFileData ?? null;
-        if (song.furnaceNative) {
-          newEditorMode = 'furnace';
-          state.editorMode = 'furnace';
-          clearNative(state);
-          state.furnaceNative = song.furnaceNative;
-          state.furnaceSamples = song.furnaceSamples ?? null;
-          state.furnaceWavetables = song.furnaceWavetables ?? null;
-          state.furnaceSubsongs = song.furnaceSubsongs ?? null;
-          state.furnaceActiveSubsong = song.furnaceActiveSubsong ?? 0;
-        } else if (song.hivelyNative) {
-          newEditorMode = 'hively';
-          state.editorMode = 'hively';
-          clearNative(state);
-          state.hivelyNative = song.hivelyNative;
-          state.hivelyFileData = song.hivelyFileData ?? null;
-          state.hivelyMeta = song.hivelyMeta ?? null;
-        } else if (song.sunTronicNative) {
-          // SunTronic V1.3 editable native path. sunTronicNative is produced
-          // ONLY by parseSunTronicV13File (SunTronicParser.ts) — the raw-rip /
-          // non-V1.3 paths never build it — so its presence already gates on
-          // V1.3, keeping non-V1.3 SunTronic modules play-only.
-          newEditorMode = 'suntronic';
-          state.editorMode = 'suntronic';
-          clearNative(state);
-          state.sunTronicNative = song.sunTronicNative;
-          state.sunTronicSongFileData = song.sunTronicSongFileData ?? null;
-          state.sunTronicCompanionPcm = song.sunTronicCompanionPcm ?? null;
-        } else if (song.klysNative) {
-          newEditorMode = 'klystrack';
-          state.editorMode = 'klystrack';
-          clearNative(state);
-          state.klysNative = song.klysNative;
-          state.klysInstrumentUndoStack = [];
-          state.klysInstrumentRedoStack = [];
-          state.klysFileData = song.klysFileData ?? null;
-        } else if (song.tfmxNative) {
-          newEditorMode = 'tfmx';
-          state.editorMode = 'tfmx';
-          clearNative(state);
-          state.tfmxNative = song.tfmxNative;
-          state.tfmxSelectedPattern = 0;
-        } else if (song.channelTrackTables) {
-          newEditorMode = 'musicline';
-          state.editorMode = 'musicline';
-          clearNative(state);
-          state.musiclineFileData = song.musiclineFileData ?? null;
-          state.channelTrackTables = song.channelTrackTables;
-          state.channelTrackTransposes = song.channelTrackTransposes ?? null;
-          state.channelSpeeds = song.channelSpeeds ?? null;
-          state.channelGrooves = song.channelGrooves ?? null;
-          state.musiclineMetadata = song.musiclineMetadata ?? null;
-        } else if (song.jamCrackerFileData) {
-          newEditorMode = 'jamcracker';
-          state.editorMode = 'jamcracker';
-          clearNative(state);
-        } else if (song.sf2StoreData) {
-          newEditorMode = 'sidfactory2';
-          state.editorMode = 'sidfactory2';
-          clearNative(state);
-        } else if (song.goatTrackerData) {
-          newEditorMode = 'goattracker';
-          state.editorMode = 'goattracker';
-          clearNative(state);
-        } else if (song.cheeseCutterStoreData) {
-          newEditorMode = 'cheesecutter';
-          state.editorMode = 'cheesecutter';
-          clearNative(state);
-        } else if (song.sc68FileData || song.sndhFileData || song.gmeFileData || song.s98FileData || song.asapFileData || song.ayFileData || song.qsfFileData || song.zxtuneFileData || gridOpensInScopeView(song)) {
-          // The engine runs the tune's own player program (SC68, SNDH, game music, S98, ASAP,
-          // AY, QSF): nothing to edit, so the scope view - the view every
-          // uneditable format uses (owner, 2026-10-05).
-          newEditorMode = 'sc68';
-          state.editorMode = 'sc68';
-          clearNative(state);
-        } else if ((song as any).maxTraxData) {
-          newEditorMode = 'maxtrax';
-          state.editorMode = 'maxtrax';
-          clearNative(state);
-        } else {
-          state.editorMode = 'classic';
-          // Like every native branch: a plain song leaves no native data from
-          // the previous one (a MOD after an AHX kept hivelyNative).
-          clearNative(state);
+        // Every mode clears the previous song's native data (a MOD after an AHX kept hivelyNative), then sets its own.
+        state.editorMode = newEditorMode;
+        clearNative(state);
+        switch (newEditorMode) {
+          case 'furnace':
+            state.furnaceNative = song.furnaceNative ?? null;
+            state.furnaceSamples = song.furnaceSamples ?? null;
+            state.furnaceWavetables = song.furnaceWavetables ?? null;
+            state.furnaceSubsongs = song.furnaceSubsongs ?? null;
+            state.furnaceActiveSubsong = song.furnaceActiveSubsong ?? 0;
+            break;
+          case 'hively':
+            state.hivelyNative = song.hivelyNative ?? null;
+            state.hivelyFileData = song.hivelyFileData ?? null;
+            state.hivelyMeta = song.hivelyMeta ?? null;
+            break;
+          case 'suntronic':
+            state.sunTronicNative = song.sunTronicNative ?? null;
+            state.sunTronicSongFileData = song.sunTronicSongFileData ?? null;
+            state.sunTronicCompanionPcm = song.sunTronicCompanionPcm ?? null;
+            break;
+          case 'klystrack':
+            state.klysNative = song.klysNative ?? null;
+            state.klysInstrumentUndoStack = [];
+            state.klysInstrumentRedoStack = [];
+            state.klysFileData = song.klysFileData ?? null;
+            break;
+          case 'tfmx':
+            state.tfmxNative = song.tfmxNative ?? null;
+            state.tfmxSelectedPattern = 0;
+            break;
+          case 'musicline':
+            state.musiclineFileData = song.musiclineFileData ?? null;
+            state.channelTrackTables = song.channelTrackTables ?? null;
+            state.channelTrackTransposes = song.channelTrackTransposes ?? null;
+            state.channelSpeeds = song.channelSpeeds ?? null;
+            state.channelGrooves = song.channelGrooves ?? null;
+            state.musiclineMetadata = song.musiclineMetadata ?? null;
+            break;
         }
       });
       // Ensure the tracker window is in tracker sub-view for all custom editor

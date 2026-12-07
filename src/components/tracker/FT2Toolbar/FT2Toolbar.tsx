@@ -172,7 +172,8 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
   const editorMode = useFormatStore((s) => s.editorMode);
   const gtPlaying = useGTUltraStore((s) => s.playing);
   const gtOrderData = useGTUltraStore((s) => s.orderData);
-  const isGT = editorMode === 'goattracker';
+  // An editor with its own transport (GoatTracker Ultra) plays from its own store.
+  const ownTransport = editorOfMode(editorMode)?.transport === 'own';
 
   const engine = getToneEngine();
   // A song is opening (openSong publishes it): the Load button waits.
@@ -312,7 +313,7 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
   const patternLength = pattern?.length || 64;
   // GT Ultra: compute song length from order data (entries until 0xFF terminator)
   let songLength = patternOrder.length;
-  if (isGT && gtOrderData[0]) {
+  if (ownTransport && gtOrderData[0]) {
     const od = gtOrderData[0];
     let len = 0;
     for (let i = 0; i < od.length; i++) {
@@ -459,7 +460,8 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
     // If already playing, either Stop (same mode) or SWITCH to pattern-loop (from
     // song mode) without stopping. See computePlayButtonAction.
     if (isPlaying) {
-      if (editorMode2 === 'jamcracker') {
+      // WASM singleton engines have no live song/pattern switch: stop directly, as Play Song does.
+      if (editorOfMode(editorMode2)?.transport === 'wasm') {
         getTrackerReplayer().stop();
         stop();
         engine.stop();
@@ -494,8 +496,8 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
   // Play Song doubles as the master Stop: it reads "Stop Song" and brakes
   // whenever anything is playing, including a pattern loop (Play Pattern never
   // stops, so the song button is the only stop control on the transport row).
-  const isPlayingSong = isGT ? gtPlaying : isPlaying;
-  const isPlayingPattern = isGT ? false : (isPlaying && isLooping);
+  const isPlayingSong = ownTransport ? gtPlaying : isPlaying;
+  const isPlayingPattern = ownTransport ? false : (isPlaying && isLooping);
 
   const stripCollapsed = useDubStore((s) => s.stripCollapsed);
 

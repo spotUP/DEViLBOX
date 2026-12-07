@@ -3,6 +3,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useFormatStore } from '@stores/useFormatStore';
 import { songCapabilities, type SongCapabilities } from '@/lib/formats/songCapabilities';
 import { FORMAT_LIMITS } from '@lib/formatCompatibility';
+import { editorModeOfSong, type EditorModeSongFields } from '@/lib/formats/editorModeOfSong';
 
 /**
  * Capabilities of the loaded song (plan 2026-12-06 format-relevant UI).
@@ -31,6 +32,11 @@ export function activeSongCapabilities(): SongCapabilities {
 }
 
 /** Capabilities of a song that is not the loaded one (a DJ deck's song): from its own format. */
-export function songCapabilitiesOf(song: { format?: string | null }): SongCapabilities {
-  return songCapabilities({ songFormat: song.format }, FORMAT_LIMITS);
+export function songCapabilitiesOf(
+  song: EditorModeSongFields & { format?: string | null; furnaceNative?: { chipIds?: readonly number[] } | null; c64SidFileData?: unknown },
+): SongCapabilities {
+  return songCapabilities({
+    songFormat: song.format, editorMode: editorModeOfSong(song),
+    hasRawSid: song.c64SidFileData != null, chipIds: song.furnaceNative?.chipIds,
+  }, FORMAT_LIMITS);
 }
