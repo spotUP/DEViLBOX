@@ -83,7 +83,9 @@ export interface ThemeColors {
   // Format-theme roles (see ./formatTheme.ts). Unset in every user theme: each
   // consumer falls back to the token it used before, so the look is unchanged.
   trackerRowHighlight2?: string;   // second row highlight; falls back to a lightened trackerRowHighlight
+  trackerCursorBg?: string;        // pattern-grid caret; falls back to accent
   trackerCursorText?: string;
+  trackerCursorRowText?: string;   // pattern-grid text on the current row; falls back to each cell's colour
   trackerNote?: string;            // pattern-grid note text; falls back to textSecondary
   trackerEffectParam?: string;
   trackerLineNumber?: string;      // falls back to textMuted

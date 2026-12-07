@@ -42,14 +42,14 @@ users (v1 had no UI for it). Per-format opt-out: Settings "keep my theme"
 | rowAltBg | trackerRowHighlight | rowHighlight | yes |
 | rowAltBg2 | trackerRowHighlight2 | rowSecondaryHighlight | yes |
 | cursorRowBg | trackerRowCurrent | rowCurrent | yes |
-| cursorRowText | currentRowText | none | yes |
-| cursorBg | trackerRowCursor | none | yes |
-| cursorText | trackerCursorText | none | yes |
+| cursorRowText | currentRowText, trackerCursorRowText | cursorRowText | yes |
+| cursorBg | trackerRowCursor, trackerCursorBg | cursorBg | yes |
+| cursorText | trackerCursorText | cursorText | yes |
 | note | cellNote, trackerNote | textNote | yes |
 | instrument | cellInstrument | textInstrument | yes |
 | volume | cellVolume | textVolume | yes |
 | effect | cellEffect | textEffect | yes |
-| effectParam | trackerEffectParam | none | yes |
+| effectParam | trackerEffectParam | textEffectParam | yes |
 | rowNumber | trackerLineNumber | lineNumber | yes |
 | rowNumberBeat | trackerLineNumberBeat | lineNumberHighlight | yes |
 | separator | trackerBorder | trackerBorder | yes |
@@ -58,11 +58,12 @@ users (v1 had no UI for it). Per-format opt-out: Settings "keep my theme"
 
 ## Not wired (remaining steps)
 
-1. Renderer slots: "none" rows above have no ThemeSnapshot field. The GL grid still
-   draws the cursor cell, cursor-row text and active-channel tint from `accent` /
-   `text` (same class as ledger row FC-TABLE-STILL-BROWN: renderer colours are apart
-   from DOM tokens). Add snapshot fields + shader uniforms for cursorBg, cursorText,
-   cursorRowText, effectParam.
+1. Renderer slots: cursorBg, cursorText, cursorRowText and effectParam now reach the
+   grid through optional ThemeSnapshot fields (unset = accent / the cell's own colour,
+   so a theme with no palette looks as before). GL renderer: all four. Canvas 2D
+   fallback: cursorBg and effectParam only (its caret is an outline and it has no
+   cursor-row text colour). Still on `accent`: the active-channel tint. Other "none"
+   rows above still have no snapshot field.
 2. `chrome` blocks (5 editors: panel, bevelLight, bevelDark, frame, text, textShadow,
    font) are not imported: the app has no bevel token, and recolouring panels alone
    breaks text contrast. Needs `layers.cssVars` consumers first.

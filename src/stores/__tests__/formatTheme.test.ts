@@ -22,6 +22,7 @@ const registry: FormatThemeRegistry = {
     full: { platform: 'handheld', roles: { note: '#cccccc', volume: null }, layers: { treatments: ['strict'] } },
     plain: { fallback: 'user', platform: 'handheld', roles: { note: '#cccccc' } },
     reset: { fallback: 'modern', roles: { note: '#cccccc' } },
+    caret: { roles: { cursorBg: '#dd0044', cursorText: '#010101', cursorRowText: '#020202', effectParam: '#3344ff' } },
   },
 };
 
@@ -89,6 +90,15 @@ describe('themeSnapshot', () => {
     expect(s.rowSecondaryHighlight).toBe('#000000');
     expect(snapToPalette('#f0f0f0', ['#000000', '#ffffff'])).toBe('#ffffff');
     expect(snapToPalette('#f0f0f0', undefined)).toBe('#f0f0f0');
+  });
+});
+
+describe('themeSnapshot cursor roles', () => {
+  it('leaves them unset for a plain theme so the grid keeps accent, and carries a palette that has them', () => {
+    const plain = themeSnapshot(user);
+    expect([plain.cursorBg, plain.cursorText, plain.cursorRowText, plain.textEffectParam]).toEqual([undefined, undefined, undefined, undefined]);
+    const s = themeSnapshot(resolveTheme(user, modern, on(['caret']), registry));
+    expect([s.cursorBg, s.cursorText, s.cursorRowText, s.textEffectParam]).toEqual(['#dd0044', '#010101', '#020202', '#3344ff']);
   });
 });
 

@@ -413,7 +413,14 @@ export class TrackerCanvas2DRenderer {
             ? furnaceEffectText(eff, effp)
             // SunTronic (0x40..0x4F) / SNX (0x60..0x62) / Sound Player (0x63..0x69) / Fred Editor (0x70..0x73) / Sound Master (0x74..0x78) private control effects
             : `${SUN_EFFECT_GLYPH[eff] ?? SNX_EFFECT_GLYPH[eff] ?? SPL_EFFECT_GLYPH[eff] ?? FRED_EFFECT_GLYPH[eff] ?? SM_EFFECT_GLYPH[eff] ?? AST_EFFECT_GLYPH[eff] ?? AVP_EFFECT_GLYPH[eff] ?? DW_EFFECT_GLYPH[eff] ?? TW_EFFECT_GLYPH[eff] ?? JX_EFFECT_GLYPH[eff] ?? BD_EFFECT_GLYPH[eff] ?? SF_EFFECT_GLYPH[eff] ?? RH_EFFECT_GLYPH[eff] ?? FP_EFFECT_GLYPH[eff] ?? MA_EFFECT_GLYPH[eff] ?? BTH_EFFECT_GLYPH[eff] ?? CS_EFFECT_GLYPH[eff] ?? EFFECT_CHARS_2D[eff] ?? '?'}${hex2(effp)}`;
-          ctx.fillText(effStr, effBaseX, y);
+          // Format-theme parameter colour: the two parameter digits draw apart from the command
+          if (theme.textEffectParam && !isPlayRow && (eff !== 0 || effp !== 0)) {
+            ctx.fillText(effStr.slice(0, -2), effBaseX, y);
+            ctx.fillStyle = theme.textEffectParam;
+            ctx.fillText(effStr.slice(-2), effBaseX + cw * (effStr.length - 2), y);
+          } else {
+            ctx.fillText(effStr, effBaseX, y);
+          }
         }
       }
 
@@ -469,17 +476,18 @@ export class TrackerCanvas2DRenderer {
       const { borderAlpha, fillAlpha, pad } = FIELD_OUTLINE_STYLE;
       const fx = fieldX - pad;
       const fw = Math.min(fieldW + pad * 2, W - fx);
-      ctx.fillStyle = theme.accent;
+      const cursorColor = theme.cursorBg ?? theme.accent;
+      ctx.fillStyle = cursorColor;
       ctx.globalAlpha = fillAlpha;
       ctx.fillRect(fx, curY, fw, rowH);
       ctx.globalAlpha = borderAlpha;
-      ctx.strokeStyle = theme.accent;
+      ctx.strokeStyle = cursorColor;
       ctx.lineWidth = 1;
       ctx.strokeRect(fx + 0.5, curY + 0.5, fw - 1, rowH - 1);
       ctx.globalAlpha = 1;
       // Clamp caret to canvas bounds (channel may be wider than viewport on mobile)
       const clampedW = Math.min(caretW, W - caretX - 2);
-      ctx.strokeStyle = theme.accent;
+      ctx.strokeStyle = cursorColor;
       ctx.lineWidth   = this.mobile ? 3 : 2;
       ctx.strokeRect(caretX + 1, curY + 1, clampedW, rowH - 2);
     }

@@ -283,6 +283,9 @@ export class TrackerGLRenderer {
     textInstrument:      [0,0,0,1] as [number,number,number,number],
     textVolume:          [0,0,0,1] as [number,number,number,number],
     textEffect:          [0,0,0,1] as [number,number,number,number],
+    textEffectParam:     [0,0,0,1] as [number,number,number,number],
+    cursorText:          null as [number,number,number,number] | null,
+    cursorRowText:       null as [number,number,number,number] | null,
     border:              [0,0,0,1] as [number,number,number,number],
     lineNumber:          [0,0,0,1] as [number,number,number,number],
     lineNumberHighlight: [0,0,0,1] as [number,number,number,number],
@@ -297,6 +300,13 @@ export class TrackerGLRenderer {
 
   // Reusable color tuple to avoid per-cell allocations
   private readonly tmpColor: [number, number, number, number] = [0, 0, 0, 1];
+  private readonly tmpColor2: [number, number, number, number] = [0, 0, 0, 1];
+  // Format-theme text overrides for this frame: current-row text colour, and the caret rect whose glyphs take cursorText
+  private rowText: [number, number, number, number] | null = null;
+  private caretX0 = 0;
+  private caretX1 = -1;
+  private caretY0 = 0;
+  private caretY1 = 0;
 
   constructor(canvas: OffscreenCanvas) {
     const gl = canvas.getContext('webgl2', {
@@ -458,7 +468,7 @@ export class TrackerGLRenderer {
       this.colors.rowSecondaryHighlight = parseColor(theme.rowSecondaryHighlight);
       this.colors.centerLine          = parseRgba(theme.accentGlow);
       this.colors.rowCurrent          = parseColor(theme.rowCurrent);
-      this.colors.cursor              = parseColor(theme.accent);
+      this.colors.cursor              = parseColor(theme.cursorBg ?? theme.accent);
       this.colors.cursorSecondary     = parseColor(theme.accentSecondary);
       this.colors.text                = parseColor(theme.textNote);
       this.colors.textMuted           = parseColor(theme.textMuted);
@@ -467,6 +477,9 @@ export class TrackerGLRenderer {
       this.colors.textInstrument      = parseColor(theme.textInstrument);
       this.colors.textVolume          = parseColor(theme.textVolume);
       this.colors.textEffect          = parseColor(theme.textEffect);
+      this.colors.textEffectParam     = parseColor(theme.textEffectParam ?? theme.textEffect);
+      this.colors.cursorText          = theme.cursorText ? parseColor(theme.cursorText) : null;
+      this.colors.cursorRowText       = theme.cursorRowText ? parseColor(theme.cursorRowText) : null;
       this.colors.border              = parseColor(theme.trackerBorder || theme.border);
       this.colors.lineNumber          = parseColor(theme.lineNumber);
       this.colors.lineNumberHighlight = parseColor(theme.lineNumberHighlight);
@@ -475,6 +488,8 @@ export class TrackerGLRenderer {
       this.colors.accent              = parseColor(theme.accent);
     }
     const colors = this.colors;
+    this.rowText = null;
+    this.caretX1 = -1; // no caret until the cursor rect is laid out
 
     // Current row
     const currentRow = isPlaying ? playRow : cursor.rowIndex;
@@ -689,6 +704,8 @@ export class TrackerGLRenderer {
 
       const caretX = cursorX + caretOffX;
       const caretY = centerLineTop;
+      this.caretX0 = caretX; this.caretX1 = caretX + caretW;
+      this.caretY0 = caretY; this.caretY1 = caretY + rowH;
       // Field outline: lights up the whole field the caret is in.
       const { borderAlpha, fillAlpha, pad } = FIELD_OUTLINE_STYLE;
       const [cr, cg, cb] = colors.cursor;
@@ -772,6 +789,7 @@ export class TrackerGLRenderer {
       const behind = isPlaying && !isGhostRow ? currentRow - i : -1;
       const glow = behind >= 0 && behind <= TRAIL_ROWS ? 1 - behind / TRAIL_ROWS : 0;
       const bold = behind === 0; // bold on the exact active row
+      this.rowText = i === currentRow && !isGhostRow ? colors.cursorRowText : null;
       let lineNumStr: string;
       if (ui.showBeatLabels) {
         const beat = Math.floor(rowNum / hlInterval) + 1;
@@ -944,6 +962,7 @@ export class TrackerGLRenderer {
             const hasEff = colEffTyp !== 0 || colEff !== 0;
             if (hasEff) {
               this.setTmpColor(lerpWhiteRGBA(colors.textEffect, glow), cellAlpha);
+              this.setTmpColor(lerpWhiteRGBA(colors.textEffectParam, glow), cellAlpha, this.tmpColor2);
               // Symphonie DSP effects: effTyp 0x50-0x54 → type letter + value
               let effStr: string;
               if (effectNotation === 'furnace') {
@@ -1010,7 +1029,9 @@ export class TrackerGLRenderer {
               } else {
                 effStr = (EFFECT_CHARS[colEffTyp] ?? '?') + HEX_TABLE[colEff & 0xFF];
               }
-              this.addGlyphString(effStr, px, gy, atlas, this.tmpColor, bold);
+              // Parameter digits: the last two, one for the OPL native effects
+              const paramDigits = effectNotation !== 'furnace' && colEffTyp >= 0x30 && colEffTyp <= 0x3F ? 1 : 2;
+              this.addGlyphString(effStr, px, gy, atlas, this.tmpColor, bold, this.tmpColor2, effStr.length - paramDigits);
             } else if (!ui.blankEmpty) {
               this.setTmpColor(lerpWhiteRGBA(colors.textMuted, 0), cellAlpha);
               this.addGlyphString(emptyEffectText(effectNotation), px, gy, atlas, this.tmpColor, false);
@@ -1074,6 +1095,8 @@ export class TrackerGLRenderer {
         }
       }
     }
+
+    this.rowText = null;
 
     // Flush final batches
     this.flushRects();
@@ -1140,11 +1163,12 @@ export class TrackerGLRenderer {
   }
 
   /** Set tmpColor to base color × alpha multiplier (avoids allocating new arrays) */
-  private setTmpColor(base: [number,number,number,number], alphaMul: number): void {
-    this.tmpColor[0] = base[0];
-    this.tmpColor[1] = base[1];
-    this.tmpColor[2] = base[2];
-    this.tmpColor[3] = base[3] * alphaMul;
+  private setTmpColor(base: [number,number,number,number], alphaMul: number, out = this.tmpColor): void {
+    const c = this.rowText ?? base; // current-row text colour of a format theme wins over the cell colour
+    out[0] = c[0];
+    out[1] = c[1];
+    out[2] = c[2];
+    out[3] = c[3] * alphaMul;
   }
 
   private addGlyphString(
@@ -1154,13 +1178,18 @@ export class TrackerGLRenderer {
     atlas: GlyphAtlas,
     color: [number,number,number,number],
     bold = false,
+    tailColor: [number,number,number,number] = color,
+    tailFrom = 0,
   ): void {
     let cx = x;
+    const caretText = y >= this.caretY0 && y < this.caretY1 ? this.colors.cursorText : null;
     for (let si = 0; si < str.length; si++) {
       const info = atlas.lookup.get(str[si]);
       if (info) {
-        this.addGlyph(cx, y, info, color);
-        if (bold) this.addGlyph(cx + 1, y, info, color); // fake bold: double-strike offset
+        const mid = cx + info.logicalWidth / 2;
+        const c = caretText && mid >= this.caretX0 && mid < this.caretX1 ? caretText : si >= tailFrom ? tailColor : color;
+        this.addGlyph(cx, y, info, c);
+        if (bold) this.addGlyph(cx + 1, y, info, c); // fake bold: double-strike offset
         cx += info.logicalWidth;
       } else {
         cx += atlas.glyphLogicalWidth;
