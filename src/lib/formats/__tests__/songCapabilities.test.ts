@@ -137,7 +137,8 @@ describe('typed effect gate shared by keyboard and mobile hex entry', () => {
     expect(refuseEffect(0x0c)).toBe(false);
     useFormatStore.setState({ activeFormatId: null });
     expect(refuseEffect(35)).toBe(false);
-  });
+  // The cold import of the input hook transforms the whole store graph: 22 to 30 s measured.
+  }, 120_000);
 });
 
 describe('limitCellEntry: typed cell values against the format limits', () => {

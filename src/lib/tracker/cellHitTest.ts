@@ -18,6 +18,7 @@
  * (charWidth*3+4) each, then optional acid flags and probability. In Furnace effect
  * notation an effect cell is 4 glyphs (two type digits, two value digits).
  */
+import { noteColGroupWidth } from './caretGeometry';
 import { effectCellWidth, effectTypeDigits, type EffectNotation } from './effectNotation';
 
 export type CellColumnType =
@@ -45,6 +46,8 @@ export interface CellHitInput {
   hasProb: boolean;
   /** PT3 ornament column present (one digit after probability). */
   hasOrn?: boolean;
+  /** Volume column shown (default true); hidden = the slot is gone and a click never lands on it. */
+  hasVolume?: boolean;
 }
 
 export interface CellHit {
@@ -59,8 +62,7 @@ export function resolveCellColumn(input: CellHitInput): CellHit {
   const CW = input.charWidth;
   const noteWidth = CW * 3 + 4;
   const instWidth = CW * 2;
-  const volWidth = CW * 2;
-  const NOTE_COL_GROUP_W = noteWidth + 4 + instWidth + 4 + volWidth + 4;
+  const NOTE_COL_GROUP_W = noteColGroupWidth(CW, input.hasVolume);
   const effWidth = effectCellWidth(CW, input.effectNotation);
   const typDigits = effectTypeDigits(input.effectNotation);
   const paramBase = noteWidth + 4; // where the instrument field starts in a group
@@ -81,7 +83,7 @@ export function resolveCellColumn(input: CellHitInput): CellHit {
     }
     const instStart = paramBase;
     const volStart = instStart + instWidth + 4;
-    if (xInGroup < volStart) {
+    if (xInGroup < volStart || input.hasVolume === false) {
       return { columnType: 'instrument', noteColumnIndex, digitIndex: nibbleOf(xInGroup - instStart, 2) };
     }
     return { columnType: 'volume', noteColumnIndex, digitIndex: nibbleOf(xInGroup - volStart, 2) };

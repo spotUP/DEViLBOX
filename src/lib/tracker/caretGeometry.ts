@@ -28,6 +28,13 @@ export interface CaretGeometryInput {
   hasAcid: boolean;
   /** Whether the probability column is shown (shifts the ornament column). */
   hasProb?: boolean;
+  /** Whether the volume column is shown (default true); a format without one drops the slot. */
+  hasVolume?: boolean;
+}
+
+/** Width of one note column group: note | instrument | volume, the volume slot dropped when hidden. */
+export function noteColGroupWidth(charWidth: number, hasVolume = true): number {
+  return charWidth * 3 + 4 + 4 + charWidth * 2 + 4 + (hasVolume ? charWidth * 2 + 4 : 0);
 }
 
 export interface CaretRect {
@@ -38,7 +45,7 @@ export interface CaretRect {
 export function computeCaretRect(input: CaretGeometryInput): CaretRect {
   const cw = input.charWidth;
   const noteWidth = cw * 3 + 4;
-  const NOTE_COL_GROUP_W = noteWidth + 4 + cw * 2 + 4 + cw * 2 + 4;
+  const NOTE_COL_GROUP_W = noteColGroupWidth(cw, input.hasVolume);
   const paramBase = noteWidth + 4;
 
   const noteCols = Math.max(1, input.noteCols);

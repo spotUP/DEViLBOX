@@ -16,6 +16,8 @@ import { channelLayout, notifyChannelLayout, fitAndStretchChannelWidths, channel
 import { resolveWasmPattern } from './wasmPatternHold';
 import { computeChannelFollowScroll, createChannelFollowGate } from '@/lib/tracker/followScroll';
 import { resolveCellColumn } from '@/lib/tracker/cellHitTest';
+import { noteColGroupWidth } from '@/lib/tracker/caretGeometry';
+import { effectiveColumnVisibility } from '@stores/useCursorStore';
 import { useEffectCellHover } from './useEffectCellHover';
 import { effectCellWidth } from '@/lib/tracker/effectNotation';
 import { resolveScrollRow, resolveFormatViewRow } from '@/lib/tracker/playbackNavigation';
@@ -553,6 +555,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
         const noteCols = channel?.channelMeta?.noteCols ?? 1;
         const extraNoteColWidth = (noteCols - 1) * (noteWidth + CW * 4 + 12);
         const paramWidth = CW * 4 + 8
+          - (columnVisibility.volume ? 0 : noteCols * (CW * 2 + 4))
           + effectWidth
           + extraNoteColWidth
           + (showAcid ? CW * 2 + 8 : 0)
@@ -757,7 +760,6 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     if (isCollapsed) return { rowIndex: Math.max(0, Math.min(rowIndex, pattern.length - 1)), channelIndex, columnType: 'note' };
 
     // Match the GL renderer's centering: content is centered within channel width
-    const noteWidth = CHAR_WIDTH * 3 + 4;
     const cell = pattern.channels[channelIndex]?.rows[0];
     const channel = pattern.channels[channelIndex];
     const hasAcid = cell?.flag1 !== undefined || cell?.flag2 !== undefined;
@@ -766,7 +768,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     const effectCols = channel?.channelMeta?.effectCols ?? 2;
     const totalNoteCols = channel?.channelMeta?.noteCols ?? 1;
     // For multi-note cols: each group = note+inst+vol+gaps
-    const NOTE_COL_GROUP_W = noteWidth + 4 + CHAR_WIDTH * 2 + 4 + CHAR_WIDTH * 2 + 4;
+    const hasVolume = effectiveColumnVisibility().volume;
+    const NOTE_COL_GROUP_W = noteColGroupWidth(CHAR_WIDTH, hasVolume);
     const effectNotation = channel?.channelMeta?.effectNotation;
     const chContentWidth = NOTE_COL_GROUP_W * totalNoteCols + effectCols * effectCellWidth(CHAR_WIDTH, effectNotation)
       + (hasAcid ? CHAR_WIDTH * 2 + 8 : 0) + (hasProb ? CHAR_WIDTH * 2 + 4 : 0)
@@ -786,6 +789,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       hasAcid,
       hasProb,
       hasOrn,
+      hasVolume,
     });
 
     return {
@@ -1385,9 +1389,10 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     const cursor = cursorRef.current;
     const mobileChannelIndex = cursor.channelIndex;
     
-    const columnOrder: CursorPosition['columnType'][] = [
+    const shownColumns = effectiveColumnVisibility();
+    const columnOrder: CursorPosition['columnType'][] = ([
       'note', 'instrument', 'volume', 'effTyp', 'effParam', 'effTyp2', 'effParam2'
-    ];
+    ] as const).filter((c) => (c !== 'volume' || shownColumns.volume) && ((c !== 'effTyp2' && c !== 'effParam2') || shownColumns.effect2));
     
     // Scan current channel for flag/prob columns
     const firstCell = pattern.channels[mobileChannelIndex]?.rows[0];
@@ -1418,9 +1423,10 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     const cursor = cursorRef.current;
     const mobileChannelIndex = cursor.channelIndex;
     
-    const columnOrder: CursorPosition['columnType'][] = [
+    const shownColumns = effectiveColumnVisibility();
+    const columnOrder: CursorPosition['columnType'][] = ([
       'note', 'instrument', 'volume', 'effTyp', 'effParam', 'effTyp2', 'effParam2'
-    ];
+    ] as const).filter((c) => (c !== 'volume' || shownColumns.volume) && ((c !== 'effTyp2' && c !== 'effParam2') || shownColumns.effect2));
     
     // Scan current channel for flag/prob columns
     const firstCell = pattern.channels[mobileChannelIndex]?.rows[0];
@@ -1611,7 +1617,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       useHex:             ui.useHexNumbers,
       blankEmpty:         ui.blankEmptyCells,
       showGhostPatterns:  isFormatMode ? false : settings.showGhostPatterns,
-      columnVisibility:   editor.columnVisibility,
+      columnVisibility:   effectiveColumnVisibility(),
       trackerVisualBg:    settings.trackerVisualBg,
       recordMode:         editor.recordMode,
       // From this render's fit scale, not the store copy: the store is published

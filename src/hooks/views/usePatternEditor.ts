@@ -35,6 +35,8 @@ import { useCollaborationStore, getCollabClient } from '@stores/useCollaboration
 import { useBDAnimations } from '@hooks/tracker/useBDAnimations';
 import type { CursorPosition, BlockSelection } from '@typedefs';
 import { effectCellWidth } from '@/lib/tracker/effectNotation';
+import { useSongCapabilities } from '@hooks/useSongCapabilities';
+import { formatColumnVisibility } from '@lib/formats/songCapabilities';
 
 // ─── Layout constants (must match PatternEditorCanvas) ───────────────────────
 const CHAR_WIDTH = 10;
@@ -77,7 +79,10 @@ export function usePatternEditor() {
 
   // ── EditorStore ───────────────────────────────────────────────────────────
   const showGhostPatterns = useSettingsStore((s) => s.showGhostPatterns);
-  const columnVisibility = useEditorStore((s) => s.columnVisibility);
+  // The user's toggles minus the columns the song's format lacks (songCapabilities).
+  const storedColumnVisibility = useEditorStore((s) => s.columnVisibility);
+  const caps = useSongCapabilities();
+  const columnVisibility = useMemo(() => formatColumnVisibility(storedColumnVisibility, caps), [storedColumnVisibility, caps]);
   const recordMode = useEditorStore((s) => s.recordMode);
 
   // ── Muted / solo arrays — separate useShallow to avoid infinite re-render ─
@@ -208,6 +213,7 @@ export function usePatternEditor() {
         // Extra note columns: each adds note(34) + inst(20) + vol(20) + gaps(12) = 86px
         const extraNoteColWidth = Math.round((noteCols - 1) * (noteWidth + CHAR_WIDTH * 4 + 12));
         const paramWidth = Math.round((CHAR_WIDTH * 4 + 8) * zoomFactor)
+          - (columnVisibility.volume ? 0 : Math.round(noteCols * (CHAR_WIDTH * 2 + 4) * zoomFactor))
           + effectWidth
           + (showAcid ? Math.round((CHAR_WIDTH * 2 + 8) * zoomFactor) : 0)
           + (showProb ? Math.round((CHAR_WIDTH * 2 + 4) * zoomFactor) : 0)

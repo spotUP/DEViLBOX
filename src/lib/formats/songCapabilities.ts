@@ -175,6 +175,21 @@ export function limitCellEntry(
   }
 }
 
+/**
+ * Column visibility with the columns the song's format lacks switched off. The stored user
+ * toggles stay untouched, so a toggle cannot bring back a column the format has no place for.
+ * Unrestricted song (no ui block / no limits) = `vis` unchanged.
+ */
+export function formatColumnVisibility<T extends { volume: boolean; effect2: boolean; pan: boolean }>(
+  vis: T, caps: Pick<SongCapabilities, 'ui' | 'limits'>,
+): T {
+  const noVolume = caps.limits?.volumeColumn === 'none';
+  const noEffect2 = caps.ui?.effectColumns !== undefined && caps.ui.effectColumns < 2;
+  const noPan = caps.limits?.supportsPanning === false;
+  if (!noVolume && !noEffect2 && !noPan) return vis;
+  return { ...vis, volume: vis.volume && !noVolume, effect2: vis.effect2 && !noEffect2, pan: vis.pan && !noPan };
+}
+
 /** Tracker sub-views a song can open: Matrix, Grid and Piano Roll edit a pattern grid, so a stream format keeps Tracker only. */
 export function trackerViewFits(caps: Pick<SongCapabilities, 'has'>, mode: string): boolean {
   return mode === 'tracker' || caps.has('pattern-grid');

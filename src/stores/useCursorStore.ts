@@ -23,12 +23,17 @@ import { useKeyboardStore } from './useKeyboardStore';
 // not create a runtime module cycle.
 import type { useTrackerStore as _TrackerStoreType } from './useTrackerStore';
 import type { useEditorStore as _EditorStoreType } from './useEditorStore';
+import type { Pattern } from '@typedefs';
+import type { ColumnVisibility } from '@typedefs/tracker';
+import { formatColumnVisibility, songCapabilities } from '@lib/formats/songCapabilities';
+import { FORMAT_LIMITS } from '@lib/formatCompatibility';
 import { stepRow } from '@/lib/tracker/cursorNavigation';
 import { stepChannel, visibleChannelMask } from '@/lib/tracker/visibleChannels';
 import { useSettingsStore } from './useSettingsStore';
 import {
   getTrackerStoreRef,
   getEditorStoreRef,
+  getFormatStoreRefOrNull,
   registerCursorStore,
 } from './storeAccess';
 
@@ -109,6 +114,60 @@ function getEditorState(): ReturnType<typeof _EditorStoreType.getState> {
 }
 
 /**
+ * Column visibility in effect: the user's toggles minus the columns the song's format lacks
+ * (songCapabilities). Cursor movement, layout and both renderers read this, never the raw toggles.
+ */
+export function effectiveColumnVisibility(): ColumnVisibility {
+  const vis = getEditorState().columnVisibility;
+  // Structural type, not typeof useFormatStore: that type refers back to this store.
+  const f = getFormatStoreRefOrNull()?.getState() as {
+    activeFormatId?: string | null; editorMode?: string | null; songFormat?: string | null;
+    c64SidFileData?: unknown; furnaceNative?: { chipIds?: readonly number[] } | null;
+  } | undefined;
+  if (!f) return vis;
+  return formatColumnVisibility(vis, songCapabilities({
+    activeFormatId: f.activeFormatId, editorMode: f.editorMode, songFormat: f.songFormat,
+    hasRawSid: f.c64SidFileData != null, chipIds: f.furnaceNative?.chipIds,
+  }, FORMAT_LIMITS));
+}
+
+type CursorPattern = Pattern;
+
+/** The columns the cursor can stand on in a channel, left to right. */
+function channelColumns(pattern: CursorPattern, channelIndex: number): ChannelColumn[] {
+  const vis = effectiveColumnVisibility();
+  const noteGroupCols: CursorPosition['columnType'][] = ['note'];
+  if (vis.instrument) noteGroupCols.push('instrument');
+  if (vis.volume) noteGroupCols.push('volume');
+  const totalNoteCols = pattern.channels[channelIndex]?.channelMeta?.noteCols ?? 1;
+  const cols: ChannelColumn[] = [];
+  for (let nc = 0; nc < totalNoteCols; nc++) {
+    for (const t of noteGroupCols) cols.push({ type: t, nci: nc });
+  }
+  if (vis.effect) { cols.push({ type: 'effTyp', nci: 0 }); cols.push({ type: 'effParam', nci: 0 }); }
+  if (vis.effect2) { cols.push({ type: 'effTyp2', nci: 0 }); cols.push({ type: 'effParam2', nci: 0 }); }
+  if (vis.cutoff) cols.push({ type: 'cutoff', nci: 0 });
+  if (vis.resonance) cols.push({ type: 'resonance', nci: 0 });
+  if (vis.envMod) cols.push({ type: 'envMod', nci: 0 });
+  if (vis.pan) cols.push({ type: 'pan', nci: 0 });
+  if (vis.flag1) cols.push({ type: 'flag1', nci: 0 });
+  if (vis.flag2) cols.push({ type: 'flag2', nci: 0 });
+  if (vis.probability) cols.push({ type: 'probability', nci: 0 });
+  if (pattern.channels[channelIndex]?.rows[0]?.ornament !== undefined) cols.push({ type: 'ornament', nci: 0 });
+  return cols;
+}
+
+/** A jump (click, MCP move_cursor) to a hidden volume, second-effect or pan column lands on the note instead. */
+function shownColumn(columnType: CursorPosition['columnType']): CursorPosition['columnType'] {
+  const vis = effectiveColumnVisibility();
+  const hidden = columnType === 'volume' ? !vis.volume
+    : columnType === 'effTyp2' || columnType === 'effParam2' ? !vis.effect2
+    : columnType === 'pan' ? !vis.pan : false;
+  return hidden ? 'note' : columnType;
+}
+
+
+/**
  * The channels the grid shows (visibleChannels.ts), without the cursor's own
  * reveal: what left/right, Tab and Shift+Tab step through.
  */
@@ -151,28 +210,7 @@ export const useCursorStore = create<CursorStore>()((set, get) => ({
       case 'left': {
         if (currentDigits > 0 && digitIndex > 0) { digitIndex--; break; }
 
-        const vis = getEditorState().columnVisibility;
-        // Build column order for a single note column group
-        const noteGroupCols: CursorPosition['columnType'][] = ['note'];
-        if (vis.instrument) noteGroupCols.push('instrument');
-        if (vis.volume) noteGroupCols.push('volume');
-
-        // Build full column list: [noteGroup * noteCols] + effects + flags
-        const totalNoteCols = getNoteCols(channelIndex);
-        const cols: Array<{ type: CursorPosition['columnType']; nci: number }> = [];
-        for (let nc = 0; nc < totalNoteCols; nc++) {
-          for (const t of noteGroupCols) cols.push({ type: t, nci: nc });
-        }
-        if (vis.effect) { cols.push({ type: 'effTyp', nci: 0 }); cols.push({ type: 'effParam', nci: 0 }); }
-        if (vis.effect2) { cols.push({ type: 'effTyp2', nci: 0 }); cols.push({ type: 'effParam2', nci: 0 }); }
-        if (vis.cutoff) cols.push({ type: 'cutoff', nci: 0 });
-        if (vis.resonance) cols.push({ type: 'resonance', nci: 0 });
-        if (vis.envMod) cols.push({ type: 'envMod', nci: 0 });
-        if (vis.pan) cols.push({ type: 'pan', nci: 0 });
-        if (vis.flag1) cols.push({ type: 'flag1', nci: 0 });
-        if (vis.flag2) cols.push({ type: 'flag2', nci: 0 });
-        if (vis.probability) cols.push({ type: 'probability', nci: 0 });
-        if (pattern.channels[channelIndex]?.rows[0]?.ornament !== undefined) cols.push({ type: 'ornament', nci: 0 });
+        const cols = channelColumns(pattern, channelIndex);
 
         let ci = cols.findIndex(c => c.type === columnType && c.nci === noteColumnIndex);
         if (ci === -1) ci = 0;
@@ -184,22 +222,7 @@ export const useCursorStore = create<CursorStore>()((set, get) => ({
         } else {
           // Wrap to previous channel
           channelIndex = stepChannel(shownChannels(), channelIndex, -1, numChannels);
-          // Build cols for new channel's last column
-          const prevNoteCols = getNoteCols(channelIndex);
-          const prevCols: Array<{ type: CursorPosition['columnType']; nci: number }> = [];
-          for (let nc = 0; nc < prevNoteCols; nc++) {
-            for (const t of noteGroupCols) prevCols.push({ type: t, nci: nc });
-          }
-          if (vis.effect) { prevCols.push({ type: 'effTyp', nci: 0 }); prevCols.push({ type: 'effParam', nci: 0 }); }
-          if (vis.effect2) { prevCols.push({ type: 'effTyp2', nci: 0 }); prevCols.push({ type: 'effParam2', nci: 0 }); }
-          if (vis.cutoff) prevCols.push({ type: 'cutoff', nci: 0 });
-          if (vis.resonance) prevCols.push({ type: 'resonance', nci: 0 });
-          if (vis.envMod) prevCols.push({ type: 'envMod', nci: 0 });
-          if (vis.pan) prevCols.push({ type: 'pan', nci: 0 });
-          if (vis.flag1) prevCols.push({ type: 'flag1', nci: 0 });
-          if (vis.flag2) prevCols.push({ type: 'flag2', nci: 0 });
-          if (vis.probability) prevCols.push({ type: 'probability', nci: 0 });
-        if (pattern.channels[channelIndex]?.rows[0]?.ornament !== undefined) prevCols.push({ type: 'ornament', nci: 0 });
+          const prevCols = channelColumns(pattern, channelIndex);
           const last = prevCols[prevCols.length - 1];
           columnType = last.type;
           noteColumnIndex = last.nci;
@@ -211,26 +234,7 @@ export const useCursorStore = create<CursorStore>()((set, get) => ({
       case 'right': {
         if (currentDigits > 0 && digitIndex < currentDigits - 1) { digitIndex++; break; }
 
-        const vis = getEditorState().columnVisibility;
-        const noteGroupCols: CursorPosition['columnType'][] = ['note'];
-        if (vis.instrument) noteGroupCols.push('instrument');
-        if (vis.volume) noteGroupCols.push('volume');
-
-        const totalNoteCols = getNoteCols(channelIndex);
-        const cols: Array<{ type: CursorPosition['columnType']; nci: number }> = [];
-        for (let nc = 0; nc < totalNoteCols; nc++) {
-          for (const t of noteGroupCols) cols.push({ type: t, nci: nc });
-        }
-        if (vis.effect) { cols.push({ type: 'effTyp', nci: 0 }); cols.push({ type: 'effParam', nci: 0 }); }
-        if (vis.effect2) { cols.push({ type: 'effTyp2', nci: 0 }); cols.push({ type: 'effParam2', nci: 0 }); }
-        if (vis.cutoff) cols.push({ type: 'cutoff', nci: 0 });
-        if (vis.resonance) cols.push({ type: 'resonance', nci: 0 });
-        if (vis.envMod) cols.push({ type: 'envMod', nci: 0 });
-        if (vis.pan) cols.push({ type: 'pan', nci: 0 });
-        if (vis.flag1) cols.push({ type: 'flag1', nci: 0 });
-        if (vis.flag2) cols.push({ type: 'flag2', nci: 0 });
-        if (vis.probability) cols.push({ type: 'probability', nci: 0 });
-        if (pattern.channels[channelIndex]?.rows[0]?.ornament !== undefined) cols.push({ type: 'ornament', nci: 0 });
+        const cols = channelColumns(pattern, channelIndex);
 
         const ci = cols.findIndex(c => c.type === columnType && c.nci === noteColumnIndex);
         if (ci === -1) {
@@ -388,7 +392,7 @@ export const useCursorStore = create<CursorStore>()((set, get) => ({
   },
 
   moveCursorToColumn: (columnType) => {
-    set({ cursor: { ...get().cursor, columnType, digitIndex: 0 } });
+    set({ cursor: { ...get().cursor, columnType: shownColumn(columnType), digitIndex: 0 } });
   },
 
   moveCursorToChannelAndColumn: (channel, columnType, noteColumnIndex, digitIndex) => {
@@ -397,35 +401,16 @@ export const useCursorStore = create<CursorStore>()((set, get) => ({
     if (channel >= 0 && channel < pattern.channels.length) {
       const maxNci = (pattern.channels[channel]?.channelMeta?.noteCols ?? 1) - 1;
       const nci = Math.min(noteColumnIndex ?? 0, maxNci);
-      set({ cursor: { ...get().cursor, channelIndex: channel, columnType, digitIndex: digitIndex ?? 0, noteColumnIndex: nci } });
+      set({ cursor: { ...get().cursor, channelIndex: channel, columnType: shownColumn(columnType), digitIndex: digitIndex ?? 0, noteColumnIndex: nci } });
     }
   },
 
   // Get the visible column list for a channel (used by IT Home/End double-press)
-  getColumnsForChannel: (channelIndex) => {
+  getColumnsForChannel: (channelIndex): ChannelColumn[] | null => {
     const ts = getTrackerState();
     const pattern = ts.patterns[ts.currentPatternIndex];
     if (!pattern || channelIndex < 0 || channelIndex >= pattern.channels.length) return null;
-    const vis = getEditorState().columnVisibility;
-    const noteGroupCols: CursorPosition['columnType'][] = ['note'];
-    if (vis.instrument) noteGroupCols.push('instrument');
-    if (vis.volume) noteGroupCols.push('volume');
-    const totalNoteCols = pattern.channels[channelIndex]?.channelMeta?.noteCols ?? 1;
-    const cols: Array<{ type: CursorPosition['columnType']; nci: number }> = [];
-    for (let nc = 0; nc < totalNoteCols; nc++) {
-      for (const t of noteGroupCols) cols.push({ type: t, nci: nc });
-    }
-    if (vis.effect) { cols.push({ type: 'effTyp', nci: 0 }); cols.push({ type: 'effParam', nci: 0 }); }
-    if (vis.effect2) { cols.push({ type: 'effTyp2', nci: 0 }); cols.push({ type: 'effParam2', nci: 0 }); }
-    if (vis.cutoff) cols.push({ type: 'cutoff', nci: 0 });
-    if (vis.resonance) cols.push({ type: 'resonance', nci: 0 });
-    if (vis.envMod) cols.push({ type: 'envMod', nci: 0 });
-    if (vis.pan) cols.push({ type: 'pan', nci: 0 });
-    if (vis.flag1) cols.push({ type: 'flag1', nci: 0 });
-    if (vis.flag2) cols.push({ type: 'flag2', nci: 0 });
-    if (vis.probability) cols.push({ type: 'probability', nci: 0 });
-        if (pattern.channels[channelIndex]?.rows[0]?.ornament !== undefined) cols.push({ type: 'ornament', nci: 0 });
-    return cols;
+    return channelColumns(pattern, channelIndex);
   },
 
   // --- Selection actions ---

@@ -107,6 +107,8 @@ export interface SelectionSnapshot {
 // ─── UI state ─────────────────────────────────────────────────────────────────
 
 export interface ColumnVisibility {
+  /** false = no volume slot (format without a volume column, or hidden by the user); undefined = shown. */
+  volume?: boolean;
   flag1: boolean;
   flag2: boolean;
   probability: boolean;

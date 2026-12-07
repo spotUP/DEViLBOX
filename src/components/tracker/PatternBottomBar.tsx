@@ -12,6 +12,8 @@ import type { ColumnVisibility } from '@typedefs/tracker';
 import { useUIStore } from '@stores/useUIStore';
 import { useSettingsStore } from '@stores/useSettingsStore';
 import { PatternZoomControl } from './PatternZoomControl';
+import { useSongCapabilities } from '@hooks/useSongCapabilities';
+import { formatColumnVisibility } from '@lib/formats/songCapabilities';
 import { TYPING_OCTAVE_HIGHEST, TYPING_OCTAVE_LOWEST } from '@/lib/tracker/noteValue';
 
 const COLUMN_TOGGLES: { key: keyof ColumnVisibility; label: string; title: string }[] = [
@@ -28,6 +30,8 @@ export const PatternBottomBar: React.FC = () => {
   const setEditStep = useEditorStore(s => s.setEditStep);
   const columnVisibility = useEditorStore(s => s.columnVisibility);
   const setColumnVisibility = useEditorStore(s => s.setColumnVisibility);
+  // Columns the song's format has no place for get no toggle.
+  const formatColumns: Partial<ColumnVisibility> = formatColumnVisibility({ volume: true, effect2: true, pan: true }, useSongCapabilities());
   const octave = useEditorStore(s => s.currentOctave);
   const setOctave = useEditorStore(s => s.setCurrentOctave);
   const recordMode = useEditorStore(s => s.recordMode);
@@ -98,7 +102,7 @@ export const PatternBottomBar: React.FC = () => {
       {/* Column Visibility Toggles */}
       <div className="flex items-center gap-0.5">
         <span className="text-[9px] font-mono text-ft2-textDim uppercase mr-1">Cols</span>
-        {COLUMN_TOGGLES.map(({ key, label, title }) => (
+        {COLUMN_TOGGLES.filter(({ key }) => formatColumns[key] !== false).map(({ key, label, title }) => (
           <button
             key={key}
             onClick={() => setColumnVisibility({ [key]: !columnVisibility[key] })}

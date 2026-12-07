@@ -29,7 +29,7 @@ import { FP_EFFECT_GLYPH } from '@/lib/import/formats/fpEffectGlyphs';
 import { MA_EFFECT_GLYPH } from '@/lib/import/formats/maEffectGlyphs';
 import { BTH_EFFECT_GLYPH } from '@/lib/import/formats/beathovenEffectGlyphs';
 import { CS_EFFECT_GLYPH } from '@/lib/import/formats/commandStreamEffectGlyphs';
-import { computeCaretRect, computeFieldRect, FIELD_OUTLINE_STYLE } from '@/lib/tracker/caretGeometry';
+import { computeCaretRect, computeFieldRect, FIELD_OUTLINE_STYLE, noteColGroupWidth } from '@/lib/tracker/caretGeometry';
 import { effectCellWidth, emptyEffectText, furnaceEffectText } from '@/lib/tracker/effectNotation';
 import { anySoloActive, isChannelDimmed } from '@/lib/tracker/channelDim';
 import { noteValueToPitch, pitchName } from '@/lib/tracker/noteValue';
@@ -483,6 +483,7 @@ export class TrackerGLRenderer {
     const noteWidth = CHAR_WIDTH * 3 + 4;
     const showAcid = ui.columnVisibility.flag1 || ui.columnVisibility.flag2;
     const showProb = ui.columnVisibility.probability;
+    const showVolume = ui.columnVisibility.volume !== false;
 
     // Visible rows
     const rowH = ui.rowHeight ?? 24;
@@ -657,7 +658,7 @@ export class TrackerGLRenderer {
         const cursorEffectCols = chData?.effectCols ?? 2;
         const cursorNotation = chData?.effectNotation;
         const cursorNoteCols = chData?.noteCols ?? 1;
-        const CURSOR_NOTE_COL_GROUP_W = noteWidth + 4 + CHAR_WIDTH * 2 + 4 + CHAR_WIDTH * 2 + 4;
+        const CURSOR_NOTE_COL_GROUP_W = noteColGroupWidth(CHAR_WIDTH, showVolume);
         const cursorContentWidth = CURSOR_NOTE_COL_GROUP_W * cursorNoteCols + cursorEffectCols * effectCellWidth(CHAR_WIDTH, cursorNotation)
           + (showAcid ? CHAR_WIDTH * 2 + 8 : 0) + (showProb ? CHAR_WIDTH * 2 + 4 : 0)
           + (chData?.rows[0]?.ornament !== undefined ? CHAR_WIDTH + 4 : 0);
@@ -676,6 +677,7 @@ export class TrackerGLRenderer {
           effectNotation: cursorNotation,
           hasAcid: hasAcidC,
           hasProb: showProb,
+          hasVolume: showVolume,
         };
         const rect = computeCaretRect(caretInput);
         caretOffX = rect.offX;
@@ -865,7 +867,7 @@ export class TrackerGLRenderer {
         } else {
           // FIXED-COLUMN PATH (note/inst/vol/eff) — supports multi-note columns
           const totalNoteCols = chData.noteCols ?? 1;
-          const NOTE_COL_GROUP_W = noteWidth + 4 + CHAR_WIDTH * 2 + 4 + CHAR_WIDTH * 2 + 4;
+          const NOTE_COL_GROUP_W = noteColGroupWidth(CHAR_WIDTH, showVolume);
           const chContentWidth = NOTE_COL_GROUP_W * totalNoteCols + effectCols * effCellW
             + (showAcid ? CHAR_WIDTH * 2 + 8 : 0) + (showProb ? CHAR_WIDTH * 2 + 4 : 0)
             + (chData.rows[0]?.ornament !== undefined ? CHAR_WIDTH + 4 : 0);
@@ -902,6 +904,7 @@ export class TrackerGLRenderer {
             }
             px += CHAR_WIDTH * 2 + 4;
 
+            if (!showVolume) continue;
             const vol = nc === 0 ? (cell.volume ?? 0)
               : (getColumnField(cell, nc, 'volume') ?? 0);
             if (nc > 0 && chData.noteColDelay === true) {

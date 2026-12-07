@@ -27,7 +27,7 @@ import { FP_EFFECT_GLYPH } from '@/lib/import/formats/fpEffectGlyphs';
 import { MA_EFFECT_GLYPH } from '@/lib/import/formats/maEffectGlyphs';
 import { BTH_EFFECT_GLYPH } from '@/lib/import/formats/beathovenEffectGlyphs';
 import { CS_EFFECT_GLYPH } from '@/lib/import/formats/commandStreamEffectGlyphs';
-import { computeCaretRect, computeFieldRect, FIELD_OUTLINE_STYLE } from '@/lib/tracker/caretGeometry';
+import { computeCaretRect, computeFieldRect, FIELD_OUTLINE_STYLE, noteColGroupWidth } from '@/lib/tracker/caretGeometry';
 import { emptyEffectText, furnaceEffectText } from '@/lib/tracker/effectNotation';
 import { anySoloActive, isChannelDimmed } from '@/lib/tracker/channelDim';
 import {
@@ -366,7 +366,8 @@ export class TrackerCanvas2DRenderer {
           // FIXED-COLUMN PATH (Note / Inst / Vol / Eff)
           // Render all note column groups
           const totalNoteCols = chan.noteCols ?? 1;
-          const NOTE_COL_GROUP_W = cw * 3 + 4 + 4 + cw * 2 + 4 + cw * 2 + 4; // note+inst+vol+gaps
+          const showVolume = ui.columnVisibility.volume !== false;
+          const NOTE_COL_GROUP_W = noteColGroupWidth(cw, showVolume); // note+inst+vol+gaps
           for (let nc = 0; nc < totalNoteCols; nc++) {
             const ncX = chanX + 2 + nc * NOTE_COL_GROUP_W;
             const isPreviewNc = nc === 0 && previewNote !== null;
@@ -391,6 +392,7 @@ export class TrackerCanvas2DRenderer {
             ctx.fillStyle = isPlayRow ? '#ffffff' : inst === 0 ? theme.textMuted : theme.textInstrument;
             ctx.fillText(inst === 0 ? '··' : hex2(inst), ncX + cw * 3 + 2, y);
 
+            if (!showVolume) continue;
             const vol = nc === 0 ? (cell?.volume ?? 0)
               : (cell ? getColumnField(cell, nc, 'volume') ?? 0 : 0);
             const showDelay = nc > 0 && chan.noteColDelay === true;
@@ -454,6 +456,7 @@ export class TrackerCanvas2DRenderer {
           effectCols: chan?.effectCols ?? 2,
           effectNotation: chan?.effectNotation,
           hasAcid,
+          hasVolume: ui.columnVisibility.volume !== false,
         };
         const rect = computeCaretRect(caretInput);
         caretX = chanX + 2 + rect.offX;
