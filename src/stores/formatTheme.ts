@@ -1,0 +1,234 @@
+/**
+ * Format themes — per-format editor looks layered on the theme store.
+ *
+ * Pure module (no DOM, no store import). A format theme is an OVERLAY on the
+ * user's theme: it names the roles it changes and the resolver fills the rest
+ * from the platform theme, then the user's theme, then Modern. The result is an
+ * ordinary `Theme`, so every consumer of `useThemeStore.getCurrentTheme()`,
+ * the CSS variables and the pattern renderer snapshot get it with no second
+ * system.
+ *
+ * The registry ships EMPTY (owner 2026-12-06: no mockup palettes in the app
+ * yet). Design and gap list:
+ * thoughts/shared/design/editor-palettes/app-theme-requirements.md
+ */
+
+import type { ThemeSnapshot } from '@engine/renderer/worker-types';
+import type { Theme, ThemeColors } from './useThemeStore';
+
+/** The 17 pattern-editor roles of thoughts/shared/design/editor-palettes/palettes.json (schema 3). */
+export type FormatThemeRole =
+  | 'rowBg' | 'rowAltBg' | 'rowAltBg2'
+  | 'cursorRowBg' | 'cursorRowText' | 'cursorBg' | 'cursorText'
+  | 'note' | 'instrument' | 'volume' | 'effect' | 'effectParam'
+  | 'rowNumber' | 'rowNumberBeat' | 'separator'
+  | 'channelHeaderBg' | 'channelHeaderText';
+
+type ColorKey = { [K in keyof ThemeColors]-?: string extends NonNullable<ThemeColors[K]> ? K : never }[keyof ThemeColors];
+
+/** Which theme tokens each palette role writes. */
+export const FORMAT_ROLE_TOKENS: Record<FormatThemeRole, readonly ColorKey[]> = {
+  rowBg: ['trackerRowEven', 'trackerRowOdd'],
+  rowAltBg: ['trackerRowHighlight'],
+  rowAltBg2: ['trackerRowHighlight2'],
+  cursorRowBg: ['trackerRowCurrent'],
+  cursorRowText: ['currentRowText'],
+  cursorBg: ['trackerRowCursor'],
+  cursorText: ['trackerCursorText'],
+  note: ['cellNote', 'trackerNote'],
+  instrument: ['cellInstrument'],
+  volume: ['cellVolume'],
+  effect: ['cellEffect'],
+  effectParam: ['trackerEffectParam'],
+  rowNumber: ['trackerLineNumber'],
+  rowNumberBeat: ['trackerLineNumberBeat'],
+  separator: ['trackerBorder'],
+  channelHeaderBg: ['trackerHeaderBg'],
+  channelHeaderText: ['trackerHeaderText'],
+};
+
+/** Handheld device case drawn around the editor (mockup `device` key). */
+export type FormatThemeDevice = 'dmg' | 'cgb' | 'gba' | 'wsw' | 'lynx' | 'pkm';
+
+/** Surface treatments the mockup uses beyond flat colours (its CSS classes). */
+export type FormatThemeTreatment =
+  | 'strict'      // fixed hardware palette: no blended or opacity shades
+  | 'flat'        // no bevels, no shadows
+  | 'bevel'       // raised buttons
+  | 'panelBevel'  // raised panels
+  | 'insetInput'  // sunken inputs
+  | 'darkInput'
+  | 'vector'      // vector screen: transparent fills, glowing strokes
+  | 'echo'        // half-bright glyph copy one pixel right
+  | 'textShadow'  // one pixel drop shadow on panel text
+  | 'lcdGhost'    // LCD ghosting on glyphs
+  | 'dotMatrix';  // pixel-grid overlay on the screen
+
+/** Everything a format theme carries that is not a colour token. */
+export interface FormatThemeLayers {
+  device?: FormatThemeDevice;
+  treatments?: readonly FormatThemeTreatment[];
+  /** Fixed hardware palette. Derived shades snap to the nearest entry. */
+  palette?: readonly string[];
+  /** Bitmap font: family name and its fixed cell height in pixels. */
+  font?: { family: string; cellPx: number; uppercase?: boolean };
+  /** Extra CSS custom properties (device case, lens, buttons, bevel, glow ...). Keys start with `--ft-`. */
+  cssVars?: Readonly<Record<`--ft-${string}`, string>>;
+}
+
+export interface FormatThemeDescriptor {
+  /** Key into `registry.platforms` for the shared platform look. */
+  platform?: string;
+  /** Where unset roles come from. Default 'platform' (then user theme, then Modern). */
+  fallback?: 'platform' | 'user' | 'modern';
+  roles?: Partial<Record<FormatThemeRole, string | null>>;
+  /** Direct token overrides for chrome and instrument editors (panels, text, accents, graphs, knobs). */
+  colors?: Partial<ThemeColors>;
+  layers?: FormatThemeLayers;
+}
+
+export interface FormatThemeRegistry {
+  /** Keyed by lower-case format id (`useFormatStore.activeFormatId`, else `songFormat`). */
+  formats: Record<string, FormatThemeDescriptor>;
+  platforms: Record<string, FormatThemeDescriptor>;
+}
+
+/** Empty on purpose: palette data lands with the import step, not here. */
+export const formatThemeRegistry: FormatThemeRegistry = { formats: {}, platforms: {} };
+
+export interface FormatThemeSelection {
+  formatThemesEnabled: boolean;
+  activeFormatKeys: readonly string[] | null;
+}
+
+function descriptorColors(d: FormatThemeDescriptor): Partial<ThemeColors> {
+  const out: Partial<ThemeColors> = {};
+  for (const [role, value] of Object.entries(d.roles ?? {}) as [FormatThemeRole, string | null | undefined][]) {
+    if (value == null) continue;
+    for (const token of FORMAT_ROLE_TOKENS[role]) out[token] = value;
+  }
+  for (const [key, value] of Object.entries(d.colors ?? {})) {
+    if (value != null) (out as Record<string, unknown>)[key] = value;
+  }
+  return out;
+}
+
+let memo: { user: Theme; modern: Theme; descriptor: FormatThemeDescriptor; platform: FormatThemeDescriptor | undefined; result: Theme } | null = null;
+
+/**
+ * Resolve the theme to show: format theme, platform theme, user theme, Modern.
+ * Returns `user` itself (same object) when format themes are off or the format
+ * has no entry, so the look is untouched.
+ */
+export function resolveTheme(
+  user: Theme,
+  modern: Theme,
+  selection: FormatThemeSelection,
+  registry: FormatThemeRegistry = formatThemeRegistry,
+): Theme {
+  if (!selection.formatThemesEnabled || !selection.activeFormatKeys) return user;
+  const key = selection.activeFormatKeys.find((k) => registry.formats[k.toLowerCase()]);
+  if (key === undefined) return user;
+  const descriptor = registry.formats[key.toLowerCase()];
+  const fallback = descriptor.fallback ?? 'platform';
+  const platform = fallback === 'platform' && descriptor.platform ? registry.platforms[descriptor.platform] : undefined;
+
+  // One-slot memo: consumers call getCurrentTheme() in selectors and need a stable object.
+  if (memo && memo.user === user && memo.modern === modern && memo.descriptor === descriptor && memo.platform === platform) {
+    return memo.result;
+  }
+  const base = fallback === 'modern' ? modern : user;
+  const result: Theme = {
+    ...base,
+    id: user.id,
+    name: user.name,
+    colors: { ...modern.colors, ...base.colors, ...(platform ? descriptorColors(platform) : {}), ...descriptorColors(descriptor) },
+    layers: { ...platform?.layers, ...descriptor.layers },
+  };
+  memo = { user, modern, descriptor, platform, result };
+  return result;
+}
+
+function rgb(hex: string): [number, number, number] {
+  const h = hex.replace('#', '');
+  return [parseInt(h.substring(0, 2), 16), parseInt(h.substring(2, 4), 16), parseInt(h.substring(4, 6), 16)];
+}
+
+/** Add a flat amount to each RGB channel of a hex color. */
+export function lightenHex(hex: string, add: number): string {
+  return `#${rgb(hex).map((c) => Math.min(255, c + add).toString(16).padStart(2, '0')).join('')}`;
+}
+
+/** Nearest palette entry by RGB distance; `color` itself when there is no palette. */
+export function snapToPalette(color: string, palette: readonly string[] | undefined): string {
+  if (!palette?.length || !color.startsWith('#')) return color;
+  const [r, g, b] = rgb(color);
+  let best = palette[0];
+  let bestDistance = Infinity;
+  for (const entry of palette) {
+    const [pr, pg, pb] = rgb(entry);
+    const distance = (r - pr) ** 2 + (g - pg) ** 2 + (b - pb) ** 2;
+    if (distance < bestDistance) { best = entry; bestDistance = distance; }
+  }
+  return best;
+}
+
+/** The colours the WebGL pattern renderer worker receives, from a resolved theme. */
+export function themeSnapshot(theme: Theme): ThemeSnapshot {
+  const c = theme.colors;
+  return {
+    accent:              c.accent,
+    accentSecondary:     c.accentSecondary,
+    accentGlow:          c.trackerCenterLine ?? c.accentGlow,
+    rowCurrent:          c.trackerRowCurrent,
+    bg:                  c.trackerRowEven,
+    rowNormal:           c.trackerRowOdd,
+    rowHighlight:        c.trackerRowHighlight,
+    rowSecondaryHighlight: c.trackerRowHighlight2 ?? snapToPalette(lightenHex(c.trackerRowHighlight, 20), theme.layers?.palette),
+    border:              c.border,
+    trackerBorder:       c.trackerBorder,
+    textNote:            c.trackerNote ?? c.textSecondary,
+    textNoteActive:      c.text,
+    textMuted:           c.cellEmpty,
+    textInstrument:      c.cellInstrument,
+    textVolume:          c.cellVolume,
+    textEffect:          c.cellEffect,
+    lineNumber:          c.trackerLineNumber ?? c.textMuted,
+    lineNumberHighlight: c.trackerLineNumberBeat ?? c.accentSecondary,
+    selection:           c.accentGlow,
+    bookmark:            c.warning,
+  };
+}
+
+/** Colours for canvas-drawn instrument views (envelopes, waves, tables, knobs). */
+export function instrumentGraphColors(theme: Theme): {
+  bg: string; line: string; fill: string; grid: string; knobBody: string; knobIndicator: string;
+} {
+  const c = theme.colors;
+  return {
+    bg: c.graphBg ?? c.bgTertiary,
+    line: c.graphLine ?? c.accent,
+    fill: c.graphFill ?? c.accentGlow,
+    grid: c.graphGrid ?? c.border,
+    knobBody: c.knobBody ?? c.bgSecondary,
+    knobIndicator: c.knobIndicator ?? c.accent,
+  };
+}
+
+/** Optional theme tokens and the CSS variable each one sets (removed when unset, so `var(--x, fallback)` works). */
+export const OPTIONAL_COLOR_VARS = {
+  trackerRowHighlight2: '--color-tracker-row-highlight-2',
+  trackerCursorText: '--color-tracker-cursor-text',
+  trackerNote: '--color-tracker-note',
+  trackerEffectParam: '--color-tracker-effect-param',
+  trackerLineNumber: '--color-tracker-line-number',
+  trackerLineNumberBeat: '--color-tracker-line-number-beat',
+  trackerHeaderBg: '--color-tracker-header-bg',
+  trackerHeaderText: '--color-tracker-header-text',
+  graphBg: '--color-graph-bg',
+  graphLine: '--color-graph-line',
+  graphFill: '--color-graph-fill',
+  graphGrid: '--color-graph-grid',
+  knobBody: '--color-knob-body',
+  knobIndicator: '--color-knob-indicator',
+} as const satisfies Partial<Record<ColorKey, string>>;

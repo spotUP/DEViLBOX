@@ -10,6 +10,7 @@ import {
   isHardcoreThemeId,
   migrateThemeStoreV1,
 } from '@/lib/persistence/migrations/themeHardcoreV1';
+import { OPTIONAL_COLOR_VARS, resolveTheme, type FormatThemeLayers, type FormatThemeSelection } from './formatTheme';
 
 export interface ThemeColors {
   // Background colors
@@ -79,16 +80,36 @@ export interface ThemeColors {
   knobStyle?: 'default' | 'metallic' | 'rubber' | 'vintage' | 'led';
   buttonRadius?: string;    // CSS border-radius (e.g., '2px', '8px', '50%')
   buttonStyle?: 'default' | 'raised' | 'flat' | 'beveled';
+
+  // Format-theme roles (see ./formatTheme.ts). Unset in every user theme: each
+  // consumer falls back to the token it used before, so the look is unchanged.
+  trackerRowHighlight2?: string;   // second row highlight; falls back to a lightened trackerRowHighlight
+  trackerCursorText?: string;
+  trackerNote?: string;            // pattern-grid note text; falls back to textSecondary
+  trackerEffectParam?: string;
+  trackerLineNumber?: string;      // falls back to textMuted
+  trackerLineNumberBeat?: string;  // falls back to accentSecondary
+  trackerHeaderBg?: string;
+  trackerHeaderText?: string;
+  // Instrument editors: canvas-drawn graphs (envelope, wave, table) and knobs
+  graphBg?: string;
+  graphLine?: string;
+  graphFill?: string;
+  graphGrid?: string;
+  knobBody?: string;
+  knobIndicator?: string;
 }
 
 export interface Theme {
   id: string;
   name: string;
   colors: ThemeColors;
+  /** Non-colour layers of a resolved format theme (device case, treatments, font, palette limit). */
+  layers?: FormatThemeLayers;
 }
 
 // DEViLBOX Modern Theme — Ableton-inspired, warm amber accent, spacious layout
-const modernTheme: Theme = {
+export const modernTheme: Theme = {
   id: 'modern',
   name: 'Modern',
   colors: {
@@ -325,12 +346,34 @@ interface ThemeStore {
   setCustomColor: (key: ThemeColorKey, value: string) => void;
   resetCustomTheme: () => void;
   copyThemeToCustom: (themeId: string) => void;
+
+  /** Feature flag for per-format editor themes. Off by default; no UI yet. */
+  formatThemesEnabled: boolean;
+  /** Format ids of the loaded song, most specific first. Runtime only. */
+  activeFormatKeys: readonly string[] | null;
+  setFormatThemesEnabled: (enabled: boolean) => void;
+  setActiveFormat: (keys: readonly string[] | null) => void;
 }
 
-// Apply theme to CSS variables
-const applyTheme = (theme: Theme) => {
+let appliedLayerVars: string[] = [];
+
+// Apply theme to CSS variables. `userTheme` is the user's pick; the format
+// theme (if any) is resolved here so every call site gets it.
+const applyTheme = (userTheme: Theme, selection: FormatThemeSelection = useThemeStore.getState()) => {
   const root = document.documentElement;
-  const { colors } = theme;
+  const theme = resolveTheme(userTheme, modernTheme, selection);
+  const { colors, layers } = theme;
+
+  for (const [key, cssVar] of Object.entries(OPTIONAL_COLOR_VARS) as [keyof typeof OPTIONAL_COLOR_VARS, string][]) {
+    const value = colors[key];
+    if (value) root.style.setProperty(cssVar, value); else root.style.removeProperty(cssVar);
+  }
+  // Format-theme layers: data attributes for CSS to key on, plus the layer's own variables.
+  if (layers?.device) root.setAttribute('data-format-device', layers.device); else root.removeAttribute('data-format-device');
+  if (layers?.treatments?.length) root.setAttribute('data-format-treatments', layers.treatments.join(' ')); else root.removeAttribute('data-format-treatments');
+  for (const name of appliedLayerVars) root.style.removeProperty(name);
+  appliedLayerVars = Object.keys(layers?.cssVars ?? {});
+  for (const [name, value] of Object.entries(layers?.cssVars ?? {})) root.style.setProperty(name, value);
 
   // Set data-theme attribute for theme-specific CSS
   root.setAttribute('data-theme', theme.id);
@@ -373,7 +416,7 @@ const applyTheme = (theme: Theme) => {
   const defaultSans = "'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Roboto', sans-serif";
   const defaultMono = "'JetBrains Mono', 'SF Mono', 'Fira Code', 'Consolas', monospace";
   root.style.setProperty('--theme-font-sans', colors.fontFamily || defaultSans);
-  root.style.setProperty('--theme-font-mono', colors.monoFontFamily || defaultMono);
+  root.style.setProperty('--theme-font-mono', layers?.font?.family || colors.monoFontFamily || defaultMono);
   root.style.setProperty('--theme-font-size', colors.fontSize || '12px');
 
   // Theme-specific control styles
@@ -393,6 +436,20 @@ export const useThemeStore = create<ThemeStore>()(
       hardcoreMode: false,
       hardcoreSkinId: DEFAULT_HARDCORE_SKIN,
       previousThemeId: 'modern',
+      formatThemesEnabled: false,
+      activeFormatKeys: null,
+
+      setFormatThemesEnabled: (enabled: boolean) => {
+        set({ formatThemesEnabled: enabled });
+        applyTheme(findTheme(get().currentThemeId) || modernTheme, get());
+      },
+
+      setActiveFormat: (keys: readonly string[] | null) => {
+        const next = keys?.length ? keys : null;
+        if ((next?.join('\n') ?? null) === (get().activeFormatKeys?.join('\n') ?? null)) return;
+        set({ activeFormatKeys: next });
+        if (get().formatThemesEnabled) applyTheme(findTheme(get().currentThemeId) || modernTheme, get());
+      },
 
       setHardcoreMode: (on: boolean) => {
         const { hardcoreSkinId, previousThemeId } = get();
@@ -436,8 +493,8 @@ export const useThemeStore = create<ThemeStore>()(
       },
 
       getCurrentTheme: () => {
-        const { currentThemeId } = get();
-        return findTheme(currentThemeId) || modernTheme;
+        const state = get();
+        return resolveTheme(findTheme(state.currentThemeId) || modernTheme, modernTheme, state);
       },
 
       setCustomColor: (key: ThemeColorKey, value: string) => {
@@ -489,8 +546,9 @@ export const useThemeStore = create<ThemeStore>()(
           if (!findTheme(state.currentThemeId)) state.currentThemeId = modernTheme.id;
           if (!findTheme(state.previousThemeId) || isHardcoreThemeId(state.previousThemeId)) state.previousThemeId = modernTheme.id;
           state.hardcoreMode = isHardcoreThemeId(state.currentThemeId);
+          state.activeFormatKeys = null; // runtime only: no song is loaded yet
           const theme = findTheme(state.currentThemeId) || modernTheme;
-          applyTheme(theme);
+          applyTheme(theme, state); // the store constant is not assigned yet during rehydration
         }
       },
     }

@@ -7,6 +7,7 @@
 
 import React, { useRef, useEffect, useLayoutEffect, useCallback, useState, useMemo } from 'react';
 import { useTrackerStore, useCursorStore, useTransportStore, useThemeStore, useEditorStore } from '@stores';
+import { themeSnapshot } from '@stores/formatTheme';
 import { useSongLoadStore } from '@stores/useSongLoadStore';
 import { useMixerStore } from '@stores/useMixerStore';
 import { useVoicePreviewStore } from '@stores/useVoicePreviewStore';
@@ -124,14 +125,6 @@ const CollapsedChannelHeader: React.FC<{
 const CHAR_WIDTH = FORMAT_CHAR_WIDTH;
 const LINE_NUMBER_WIDTH = FORMAT_GUTTER_WIDTH;
 
-/** Add a flat amount to each RGB channel of a hex color */
-function lightenHex(hex: string, add: number): string {
-  const h = hex.replace('#', '');
-  const r = Math.min(255, parseInt(h.substring(0, 2), 16) + add);
-  const g = Math.min(255, parseInt(h.substring(2, 4), 16) + add);
-  const b = Math.min(255, parseInt(h.substring(4, 6), 16) + add);
-  return `#${r.toString(16).padStart(2,'0')}${g.toString(16).padStart(2,'0')}${b.toString(16).padStart(2,'0')}`;
-}
 /** Width of the GLOBAL FX lane column rendered to the left of channel 1.
  *  Reserved when automation lanes are visible; pushes channels right by
  *  this much. Matches AUTOMATION_LANE_WIDTH so the column lines up
@@ -1500,6 +1493,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   // Theme — only needed for the 'ready' init message
   const currentThemeId = useThemeStore((state) => state.currentThemeId);
   const getCurrentTheme = useThemeStore((state) => state.getCurrentTheme);
+  const formatThemeKeys = useThemeStore((state) => (state.formatThemesEnabled ? state.activeFormatKeys : null));
 
   // Visual Parameter Editor state
   const [parameterEditorState, setParameterEditorState] = useState<{
@@ -1545,7 +1539,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   useEffect(() => {
     bridgeRef.current?.post({ type: 'theme', theme: snapshotTheme() });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [currentThemeId]);
+  }, [currentThemeId, formatThemeKeys]);
 
   // Center current channel on mobile
   useEffect(() => {
@@ -1607,31 +1601,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   }, [activeChannelIndex, isMobile, allChannelsFit, pattern, channelOffsets, channelWidths, totalChannelsWidth, dimensions.width]);
 
   // Snapshot helpers — produce serializable snapshots from stores for the worker
-  const snapshotTheme = useCallback((): ThemeSnapshot => {
-    const theme = getCurrentTheme();
-    return {
-      accent:              theme.colors.accent,
-      accentSecondary:     theme.colors.accentSecondary,
-      accentGlow:          theme.colors.trackerCenterLine ?? theme.colors.accentGlow,
-      rowCurrent:          theme.colors.trackerRowCurrent,
-      bg:                  theme.colors.trackerRowEven,
-      rowNormal:           theme.colors.trackerRowOdd,
-      rowHighlight:        theme.colors.trackerRowHighlight,
-      rowSecondaryHighlight: lightenHex(theme.colors.trackerRowHighlight, 20),
-      border:              theme.colors.border,
-      trackerBorder:       theme.colors.trackerBorder,
-      textNote:            theme.colors.textSecondary,
-      textNoteActive:      theme.colors.text,
-      textMuted:           theme.colors.cellEmpty,
-      textInstrument:      theme.colors.cellInstrument,
-      textVolume:          theme.colors.cellVolume,
-      textEffect:          theme.colors.cellEffect,
-      lineNumber:          theme.colors.textMuted,
-      lineNumberHighlight: theme.colors.accentSecondary,
-      selection:           theme.colors.accentGlow,
-      bookmark:            theme.colors.warning,
-    };
-  }, [getCurrentTheme]);
+  const snapshotTheme = useCallback((): ThemeSnapshot => themeSnapshot(getCurrentTheme()), [getCurrentTheme]);
 
   const snapshotUI = useCallback((): UIStateSnapshot => {
     const ui = useUIStore.getState();

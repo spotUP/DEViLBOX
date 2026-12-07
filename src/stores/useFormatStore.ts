@@ -32,6 +32,7 @@ import { subsongStartField, normalizeSubsongs, type NativeSubsongs } from '@/lib
 import { useCheeseCutterStore } from './useCheeseCutterStore';
 import { useEditorStore } from './useEditorStore';
 import { useUIStore } from './useUIStore';
+import { useThemeStore } from './useThemeStore';
 import { lockFormatId } from '../lib/formats/EditableFormatRegistry';
 import { applySunNoteEdit, reprojectSunGrid } from '../lib/import/formats/sunReproject';
 import { getTrackerStoreRef, getInstrumentStoreRef } from './storeAccess';
@@ -1994,3 +1995,8 @@ export const useFormatStore = create<FormatStore>()(
 // Late-bound access for engine modules that must not import this store
 // statically. See `storeAccess` for why.
 registerFormatStore(useFormatStore);
+
+// The theme store resolves the per-format editor theme from the loaded format.
+useFormatStore.subscribe((s) => {
+  useThemeStore.getState().setActiveFormat([s.activeFormatId, s.songFormat].filter((k): k is string => !!k));
+});

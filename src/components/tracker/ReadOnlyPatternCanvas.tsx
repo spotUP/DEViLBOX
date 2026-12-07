@@ -19,6 +19,7 @@ import type {
   ChannelLayoutSnapshot,
 } from '@engine/renderer/worker-types';
 import { useThemeStore } from '@stores';
+import { themeSnapshot } from '@stores/formatTheme';
 import { useSettingsStore } from '@stores/useSettingsStore';
 import { fitAndStretchChannelWidths } from './channelLayout';
 import { ChannelVUMeters, type ChannelMeterFeed } from './ChannelVUMeters';
@@ -28,14 +29,6 @@ import ReadOnlyWorkerFactory from '@/workers/readonly-pattern.worker.ts?worker';
 const LINE_NUMBER_WIDTH = 40;
 const CHAR_WIDTH = 10;
 
-/** Add a flat amount to each RGB channel of a hex color */
-function lightenHex(hex: string, add: number): string {
-  const h = hex.replace('#', '');
-  const r = Math.min(255, parseInt(h.substring(0, 2), 16) + add);
-  const g = Math.min(255, parseInt(h.substring(2, 4), 16) + add);
-  const b = Math.min(255, parseInt(h.substring(4, 6), 16) + add);
-  return `#${r.toString(16).padStart(2,'0')}${g.toString(16).padStart(2,'0')}${b.toString(16).padStart(2,'0')}`;
-}
 
 // Worker message types
 interface ReadOnlyInitMsg {
@@ -119,31 +112,7 @@ export const ReadOnlyPatternCanvas: React.FC<ReadOnlyPatternCanvasProps> = React
 
   // ── Snapshot helpers ─────────────────────────────────────────────────────
 
-  const snapshotTheme = useCallback((): ThemeSnapshot => {
-    const t = getCurrentTheme();
-    return {
-      accent:              t.colors.accent,
-      accentSecondary:     t.colors.accentSecondary,
-      accentGlow:          t.colors.trackerCenterLine ?? t.colors.accentGlow,
-      rowCurrent:          t.colors.trackerRowCurrent,
-      bg:                  t.colors.trackerRowEven,
-      rowNormal:           t.colors.trackerRowOdd,
-      rowHighlight:        t.colors.trackerRowHighlight,
-      rowSecondaryHighlight: lightenHex(t.colors.trackerRowHighlight, 20),
-      border:              t.colors.border,
-      trackerBorder:       t.colors.trackerBorder,
-      textNote:            t.colors.textSecondary,
-      textNoteActive:      t.colors.text,
-      textMuted:           t.colors.cellEmpty,
-      textInstrument:      t.colors.cellInstrument,
-      textVolume:          t.colors.cellVolume,
-      textEffect:          t.colors.cellEffect,
-      lineNumber:          t.colors.textMuted,
-      lineNumberHighlight: t.colors.accentSecondary,
-      selection:           t.colors.accentGlow,
-      bookmark:            t.colors.warning,
-    };
-  }, [getCurrentTheme]);
+  const snapshotTheme = useCallback((): ThemeSnapshot => themeSnapshot(getCurrentTheme()), [getCurrentTheme]);
 
   const snapshotPattern = useCallback((p: Pattern | null, nc: number, rn?: readonly number[]): PatternSnapshot | null => {
     if (!p) return null;
