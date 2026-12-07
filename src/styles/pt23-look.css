@@ -137,7 +137,7 @@
   box-shadow: inset 2px 2px 0 var(--color-border), inset -2px -2px 0 var(--color-border-light);
 }
 
-/* Side lists (positions, samples): pattern background, label colour, raised 2px frame, selected line = current row. */
+/* Side lists (positions, samples): pattern colours, raised 2px frame, selected line = current row. */
 [data-format-treatments~="panelBevel"] :is([data-order-list], :has(> .instrument-list-item)) {
   background: var(--color-tracker-row-even);
   box-shadow: inset 2px 2px 0 var(--color-border-light), inset -2px -2px 0 var(--color-border);
@@ -147,7 +147,7 @@
 [data-format-treatments~="panelBevel"] :is([data-order-list] [draggable], .instrument-list-item) :is(div, span) {
   background-color: transparent;
   border-color: transparent;
-  color: var(--color-text); /* label colour: blue stays inside the pattern grid (owner 2026-12-07) */
+  color: var(--color-cell-note); /* design-card blue #3344FF, pt2-clone PATTXT (owner 2026-12-07); all other chrome stays grey */
   text-shadow: none;
   font-weight: 400;
   transition: none;
@@ -167,4 +167,17 @@
 [data-format-treatments~="panelBevel"] .instrument-list-item button {
   padding-top: 0;
   padding-bottom: 0;
+}
+
+/* Toolbar rows 26px each, as on the card (2 x 26px): no padding or gap between rows. */
+[data-format-treatments~="panelBevel"] .ft2-toolbar {
+  padding-block: 0;
+  gap: 0;
+}
+
+[data-format-treatments~="panelBevel"] .ft2-toolbar > *,
+[data-format-treatments~="panelBevel"] .ft2-toolbar .ft2-section {
+  min-height: 26px;
+  height: 26px;
+  padding-block: 0;
 }
