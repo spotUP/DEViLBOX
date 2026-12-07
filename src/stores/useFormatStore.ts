@@ -260,6 +260,8 @@ export interface FormatStore {
   furnaceSubsongs: FurnaceSubsongPlayback[] | null;
   furnaceActiveSubsong: number;
   channelTrackTables: number[][] | null;
+  /** Read-only position lists of the loaded song (Future Composer, Fred Editor, Music Assembler); null: none. */
+  positionTable: import('@/types/tracker').PositionTable | null;
   /** MusicLine position transposes, same shape as channelTrackTables; every table action keeps them aligned. */
   channelTrackTransposes: number[][] | null;
   channelSpeeds: number[] | null;
@@ -516,6 +518,7 @@ const clearNative = (state: any) => {
   state.furnaceSubsongs = null;
   state.furnaceActiveSubsong = 0;
   state.channelTrackTables = null;
+  state.positionTable = null;
   state.channelTrackTransposes = null;
   state.channelSpeeds = null;
   state.channelGrooves = null;
@@ -835,6 +838,7 @@ export const useFormatStore = create<FormatStore>()(
     furnaceSubsongs: null,
     furnaceActiveSubsong: 0,
     channelTrackTables: null,
+    positionTable: null,
     channelTrackTransposes: null,
     channelSpeeds: null,
     channelGrooves: null,
@@ -1546,6 +1550,7 @@ export const useFormatStore = create<FormatStore>()(
             ? normalizeSubsongs('Gme', gmeTracks, (song as any).gmeTrack ?? 0)
             : null;
         state.fileSubsongs = (song as any).fileSubsongs ?? null;
+        state.positionTable = (song as { positionTable?: import('@/types/tracker').PositionTable }).positionTable ?? null;
         state.s98FileData = (song as any).s98FileData ?? null;
         state.stoneTrackerFileData = (song as any).stoneTrackerFileData ?? null;
         state.musicMakerFileData = (song as any).musicMakerFileData ?? null;

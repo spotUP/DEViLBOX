@@ -74,7 +74,7 @@ function commandEffectString(cmd: TFMXPatternCommand): string {
 function makeVoiceColumn(voiceIdx: number): ColumnDef {
   return {
     key: `v${voiceIdx}`,
-    label: `Voice ${voiceIdx}`,
+    label: `TRACK${voiceIdx + 1}`,
     charWidth: 7,
     type: 'hex' as const,
     color: '#e0a050',
@@ -222,7 +222,7 @@ export function tfmxTrackstepToChannels(native: TFMXNativeData): FormatChannel[]
     }
 
     channels.push({
-      label: `Voice ${v}`,
+      label: `TRACK${v + 1}`,
       patternLength: rows.length,
       rows,
       isPatternChannel: true,

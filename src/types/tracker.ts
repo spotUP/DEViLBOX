@@ -871,3 +871,14 @@ export interface KlysNativeInstrument {
   program: number[];  // 32 entries
 }
 
+
+/**
+ * Per-voice position lists as the original editor draws them (Future Composer, Fred Editor, Music Assembler):
+ * read-only, cell text ready to show. A parser fills it; SongPositionTable draws it.
+ */
+export interface PositionTable {
+  /** The grid's song positions are this table's rows, so the table follows playback. */
+  followsSongPosition?: boolean;
+  /** One list per voice: `rows[position][column]` is the text under `columns[column]`. */
+  voices: Array<{ label: string; columns: string[]; rows: string[][] }>;
+}

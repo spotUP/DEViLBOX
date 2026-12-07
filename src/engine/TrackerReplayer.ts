@@ -639,6 +639,8 @@ export interface TrackerSong {
   // When present, each channel uses its own pattern sequence instead of the global songPositions.
   // channelTrackTables[chIdx][posIdx] = patternIndex  (analogous to Furnace orders matrix)
   channelTrackTables?: number[][];
+  /** Read-only position lists of the original editor (Future Composer, Fred Editor, Music Assembler). */
+  positionTable?: import('@/types/tracker').PositionTable;
   /** MusicLine: play-time transpose in semitones of each channelTrackTables entry (same shape, 0 on a command). One part
    *  plays under several transposes, so this is per position, not a layout playTranspose(pattern). */
   channelTrackTransposes?: number[][];

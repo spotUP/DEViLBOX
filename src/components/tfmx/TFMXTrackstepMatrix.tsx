@@ -79,7 +79,7 @@ export const TFMXTrackstepMatrix: React.FC<TFMXTrackstepMatrixProps> = ({
         val === 0xFFFF ? '...' : `${(val & 0x100) ? '-' : '+'}${hex2(val & 0xFF)}`;
 
       channels.push({
-        label: `Voice ${v}`,
+        label: `TRACK${v + 1}`,
         patternLength: steps.length,
         rows,
         columns: [

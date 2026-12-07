@@ -15,6 +15,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useTrackerView } from '@hooks/views/useTrackerView';
 import { useModuleImport } from '@hooks/tracker/useModuleImport';
 import { SongLoadPanel } from './SongLoadPanel';
+import { SongPositionTable } from '@/components/shared/SongPositionTable';
 import { ImportDialogHost } from '@components/dialogs/ImportDialogHost';
 import { InterpolateDialog } from '@components/dialogs/InterpolateDialog';
 import { ValueOpsDialog, type ValueOpKind } from '@components/dialogs/ValueOpsDialog';
@@ -546,6 +547,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
                 ) : (
                   <div className="flex flex-1 min-h-0 min-w-0">
                   <div className="flex-1 min-w-0 min-h-0 flex flex-col">
+                  <SongPositionTable />
                   <TrackerEditorWithBg
                     trackerVisualBg={trackerVisualBg}
                     onAcidGenerator={() => {}}

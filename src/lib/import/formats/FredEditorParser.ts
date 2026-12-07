@@ -21,7 +21,7 @@ import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { Pattern, ChannelData } from '@/types';
 import type { InstrumentConfig, FredConfig, UADEChipRamInfo } from '@/types/instrument';
 import { createSamplerInstrument } from './AmigaUtils';
-import { decodeFredModule, fredSections, FRED_INSTRUMENT_SIZE } from './FredEditorModule';
+import { decodeFredModule, fredPatternIndex, fredSections, fredTrackListStart, FRED_INSTRUMENT_SIZE } from './FredEditorModule';
 import { FRED_ROWS_PER_PATTERN, fredCellEffectColumns, fredLineToCell, fredVoiceStates, walkFredSong } from './fredEditorGrid';
 
 // ── Utility: read big-endian values from a DataView ─────────────────────────
@@ -226,6 +226,21 @@ function fredConfigOf(sample: FESample): FredConfig {
   };
 }
 
+/** One voice's track list as text: a pattern number, `>NNN` for a jump to position NNN, `END` for the stop mark. */
+function fredTrackList(m: ReturnType<typeof decodeFredModule>, song: number, voice: number): string[][] {
+  const index = fredPatternIndex(m);
+  const three = (n: number): string => String(n).padStart(3, '0');
+  const rows: string[][] = [];
+  for (let e = fredTrackListStart(m, song, voice); e < m.trackWords.length; e++) {
+    const w = m.trackWords[e];
+    if (w === 0xffff) { rows.push(['END']); break; }
+    if (w & 0x8000) { rows.push(['>' + three((w & 0x7fff) >> 1)]); break; } // the list ends at its jump
+    const p = index.get(w);
+    rows.push([p === undefined ? '???' : three(p)]);
+  }
+  return rows;
+}
+
 /**
  * Parse a Fred Editor (.fred) file into a TrackerSong: the grid of subsong
  * `subsong` decoded from the module (see the file header), the instrument
@@ -346,6 +361,7 @@ export async function parseFredEditorFile(
     patterns,
     instruments,
     songPositions: patterns.map((_, i) => i),
+    positionTable: { voices: [0, 1, 2, 3].map((v) => ({ label: `Track ${v + 1}`, columns: ['Pattern'], rows: fredTrackList(module, song, v) })) },
     songLength: patterns.length,
     restartPosition: 0,
     numChannels: 4,

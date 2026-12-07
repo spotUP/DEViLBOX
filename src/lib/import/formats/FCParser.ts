@@ -37,6 +37,7 @@ function s8(v: number): number {
 }
 
 import { fcPeriodIdxToXM } from './FCNotes';
+import { positionHex } from '@/lib/tracker/positionTable';
 export { FC_PERIODS } from './FCNotes';
 
 // ── FC13 Built-in Waveform Data (from FlodJS FCPlayer.WAVES) ─────────────
@@ -1330,6 +1331,18 @@ export function parseFCFile(buffer: ArrayBuffer, filename: string, moduleBase = 
     patterns: trackerPatterns,
     instruments,
     songPositions: trackerPatterns.map((_, i) => i),
+    // FC 1.3 main screen: pattern, transpose and sound transpose per voice, then the replay speed of the step.
+    positionTable: {
+      followsSongPosition: true,
+      voices: [
+        ...[0, 1, 2, 3].map((v) => ({
+          label: `Voice ${v + 1}`,
+          columns: ['Pattern', 'Transpose', 'Sound Transpose'],
+          rows: sequences.slice(0, trackerPatterns.length).map((s) => [s.pat[v], s.transpose[v], s.offsetIns[v]].map((n) => positionHex(n))),
+        })),
+        { label: 'Replay Speed', columns: ['Speed'], rows: sequences.slice(0, trackerPatterns.length).map((s) => [positionHex(s.speed)]) },
+      ],
+    },
     songLength: trackerPatterns.length,
     restartPosition: 0,
     numChannels: 4,

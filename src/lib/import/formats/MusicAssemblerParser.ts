@@ -68,6 +68,7 @@ import { isMusicAssemblerModule, loadMaModule, MA_PAL_CLOCK } from './maModule';
 import { fileSubsongsField, type FileSubsongs } from '../fileSubsongs';
 import { walkMusicAssembler, type MaWalk } from './maWalk';
 import { buildMaGridFromWalk } from './maGrid';
+import { positionHex } from '@/lib/tracker/positionTable';
 
 /** PAL sample rate at Amiga C-3 (period 214): 3546895 / (2 × 214) ≈ 8287 Hz. */
 const PCM_BASE_RATE = Math.round(MA_PAL_CLOCK / (2 * 214)); // 8287 Hz
@@ -283,6 +284,14 @@ function parseMusicAssembler(bytes: Uint8Array, filename: string, precomputedWal
     instruments:     instrumentConfigs,
     songPositions,
     songLength:      songPositions.length,
+    // TRACK 1-4 position lists: pattern, then the two nibbles of the second byte (transpose, repeat).
+    positionTable: {
+      voices: primarySong.positionListOffsets.map((off, v) => ({
+        label: `TRACK ${v + 1}`,
+        columns: ['Pattern', 'Transpose', 'Repeat'],
+        rows: (m.positionLists.get(off) ?? []).map((p) => [positionHex(p.trackNumber), positionHex(p.transpose, 1), positionHex(p.repeatCounter >> 3, 1)]),
+      })),
+    },
     restartPosition: grid ? grid.layout.restartPosition : 0,
     numChannels:     4,
     initialSpeed:    walk ? walk.speed : (primarySong.startSpeed || 6),
