@@ -133,15 +133,14 @@ export const PinkTromboneControls: React.FC<PinkTromboneControlsProps> = ({
           </div>
           <div className="flex flex-wrap gap-1.5">
             {presetNames.map((name) => (
-              <button
+              <button aria-pressed={config.preset === name} data-ui="button"
                 key={name}
                 onClick={() => handlePresetChange(name)}
                 className={`px-2.5 py-1 rounded text-xs font-medium transition-all ${
                   config.preset === name
-                    ? 'text-black shadow-md'
+                    ? 'bg-accent-primary text-text-inverse shadow-md'
                     : 'bg-dark-bg/50 text-text-secondary hover:text-text-primary hover:bg-dark-bg'
                 }`}
-                style={config.preset === name ? { backgroundColor: accentColor } : undefined}
               >
                 {name}
               </button>

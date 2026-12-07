@@ -5,6 +5,7 @@
  * vibrato controls, and period shift. Changes sent to WASM engine in real-time.
  */
 
+import { Button } from '@components/ui/Button';
 import React, { useMemo, useCallback, useRef, useEffect } from 'react';
 import * as Tone from 'tone';
 import type { StartrekkerAMConfig } from '@typedefs/instrument/exotic';
@@ -174,13 +175,7 @@ export const StartrekkerAMControls: React.FC<StartrekkerAMControlsProps> = ({
             <Waves size={16} style={{ color: accentColor }} />
             <h3 className="font-bold" style={{ color: accentColor }}>WAVEFORM</h3>
           </div>
-          <button
-            onClick={playPreview}
-            className="px-3 py-1 rounded-full text-xs font-bold transition-all hover:scale-105"
-            style={{ backgroundColor: accentColor + '20', color: accentColor, border: `1px solid ${accentColor}40` }}
-          >
-            Preview
-          </button>
+          <Button size="sm" onClick={playPreview}>Preview</Button>
         </div>
 
         <div className="flex flex-col md:flex-row gap-3 items-center">
@@ -190,15 +185,8 @@ export const StartrekkerAMControls: React.FC<StartrekkerAMControlsProps> = ({
               <button
                 key={i}
                 onClick={() => updateParam('waveform', i)}
-                className="w-12 h-12 rounded-lg border transition-all flex flex-col items-center justify-center gap-0.5"
-                style={config.waveform === i ? {
-                  borderColor: accentColor,
-                  backgroundColor: accentColor + '15',
-                  boxShadow: `0 0 12px ${accentColor}30`,
-                } : {
-                  borderColor: 'rgba(255,255,255,0.1)',
-                  backgroundColor: 'rgba(0,0,0,0.2)',
-                }}
+                aria-pressed={config.waveform === i} data-ui="button"
+                className={`w-12 h-12 rounded-lg border transition-all flex flex-col items-center justify-center gap-0.5 ${config.waveform === i ? 'border-accent-primary bg-accent-primary/10' : 'border-dark-borderLight bg-dark-bg/20'}`}
               >
                 {i === 0 && <Waves size={14} color={config.waveform === i ? accentColor : '#555'} />}
                 {i === 1 && <Activity size={14} color={config.waveform === i ? accentColor : '#555'} />}

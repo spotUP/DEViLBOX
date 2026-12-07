@@ -1,3 +1,4 @@
+import { Toggle } from '@components/controls/Toggle';
 import React, { useState, useRef, useEffect } from 'react';
 import type { V2Config } from '@/types/instrument';
 import { Knob } from '@components/controls/Knob';
@@ -37,7 +38,7 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
   useEffect(() => { configRef.current = config; }, [config]);
 
   // Theme-aware styling
-  const { accent: accentColor, knob: knobColor, panelBg, panelStyle } = useInstrumentColors('#ffaa00', { knob: '#ffcc33' });
+  const { knob: knobColor, panelBg, panelStyle } = useInstrumentColors('#ffaa00', { knob: '#ffcc33' });
 
   // Helpers to update nested configs
   const updateOsc1 = (updates: Partial<typeof config.osc1>) => {
@@ -170,12 +171,7 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
           <div className="flex items-center gap-3">
             <label className="flex items-center gap-1 cursor-pointer">
               <span className="text-[10px] text-text-muted uppercase">Ring</span>
-              <input
-                type="checkbox"
-                checked={config.osc2.ringMod}
-                onChange={(e) => updateOsc2({ ringMod: e.target.checked })}
-                className="w-3 h-3 rounded border-dark-borderLight bg-transparent"
-              />
+              <Toggle label="Ring Modulation" value={config.osc2.ringMod} onChange={(v) => updateOsc2({ ringMod: v })} size="sm" hideLabel />
             </label>
             <CustomSelect
               value={String(config.osc2.mode)}
@@ -234,12 +230,7 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
           <div className="flex items-center gap-3">
             <label className="flex items-center gap-1 cursor-pointer">
               <span className="text-[10px] text-text-muted uppercase">Ring</span>
-              <input
-                type="checkbox"
-                checked={config.osc3.ringMod}
-                onChange={(e) => updateOsc3({ ringMod: e.target.checked })}
-                className="w-3 h-3 rounded border-dark-borderLight bg-transparent"
-              />
+              <Toggle label="Ring Modulation" value={config.osc3.ringMod} onChange={(v) => updateOsc3({ ringMod: v })} size="sm" hideLabel />
             </label>
             <CustomSelect
               value={String(config.osc3.mode)}
@@ -558,21 +549,11 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
           <div className="flex items-center gap-3 mb-2">
             <label className="flex items-center gap-1 cursor-pointer">
               <span className="text-[10px] text-text-muted uppercase">KeySync</span>
-              <input
-                type="checkbox"
-                checked={lfo2.keySync}
-                onChange={(e) => updateLFO2({ keySync: e.target.checked })}
-                className="w-3 h-3 rounded border-dark-borderLight bg-transparent"
-              />
+              <Toggle label="Key Sync" value={lfo2.keySync} onChange={(v) => updateLFO2({ keySync: v })} size="sm" hideLabel />
             </label>
             <label className="flex items-center gap-1 cursor-pointer">
               <span className="text-[10px] text-text-muted uppercase">Env</span>
-              <input
-                type="checkbox"
-                checked={lfo2.envMode}
-                onChange={(e) => updateLFO2({ envMode: e.target.checked })}
-                className="w-3 h-3 rounded border-dark-borderLight bg-transparent"
-              />
+              <Toggle label="Envelope Mode" value={lfo2.envMode} onChange={(v) => updateLFO2({ envMode: v })} size="sm" hideLabel />
             </label>
           </div>
 
@@ -783,21 +764,11 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
           <div className="flex items-center gap-3 mb-2">
             <label className="flex items-center gap-1 cursor-pointer">
               <span className="text-[10px] text-text-muted uppercase">Stereo Link</span>
-              <input
-                type="checkbox"
-                checked={comp.stereoLink}
-                onChange={(e) => updateCompressor({ stereoLink: e.target.checked })}
-                className="w-3 h-3 rounded border-dark-borderLight bg-transparent"
-              />
+              <Toggle label="Stereo Link" value={comp.stereoLink} onChange={(v) => updateCompressor({ stereoLink: v })} size="sm" hideLabel />
             </label>
             <label className="flex items-center gap-1 cursor-pointer">
               <span className="text-[10px] text-text-muted uppercase">AutoGain</span>
-              <input
-                type="checkbox"
-                checked={comp.autoGain}
-                onChange={(e) => updateCompressor({ autoGain: e.target.checked })}
-                className="w-3 h-3 rounded border-dark-borderLight bg-transparent"
-              />
+              <Toggle label="Auto Gain" value={comp.autoGain} onChange={(v) => updateCompressor({ autoGain: v })} size="sm" hideLabel />
             </label>
           </div>
           <div className="grid grid-cols-4 gap-3 items-center">
@@ -866,17 +837,16 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
           { id: 'fx' as V2Tab, label: 'FX', icon: Zap },
           { id: 'mod' as V2Tab, label: 'Modulation', icon: Activity },
         ].map((tab) => (
-          <button
+          <button role="tab" aria-selected={activeTab === tab.id}
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
             className={`
-              flex-1 py-3 text-xs font-bold uppercase tracking-wider transition-colors flex items-center justify-center gap-2
+              flex-1 py-3 text-xs uppercase tracking-wider transition-colors flex items-center justify-center gap-2
               ${activeTab === tab.id 
-                ? `bg-dark-bgTertiary border-b-2` 
+                ? `bg-dark-bgTertiary border-b-2 border-accent-primary text-accent-primary` 
                 : 'text-text-muted hover:text-text-secondary'
               }
             `}
-            style={activeTab === tab.id ? { color: accentColor, borderColor: accentColor } : undefined}
           >
             <tab.icon size={12} />
             <span className="hidden sm:inline">{tab.label}</span>

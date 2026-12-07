@@ -11,6 +11,7 @@
  *  - Waveform: visual display of PCM data (read-only)
  */
 
+import { Toggle } from '@components/controls/Toggle';
 import React, { useRef, useEffect, useCallback, useState } from 'react';
 import type { RonKlarenConfig } from '@/types/instrument/exotic';
 import { Knob } from '@components/controls/Knob';
@@ -87,13 +88,7 @@ export const RonKlarenControls: React.FC<RonKlarenControlsProps> = ({
         </div>
         <div className="flex items-center gap-3 mt-3">
           <label className="flex items-center gap-2 text-[10px] font-mono uppercase tracking-wider" style={{ color: accent }}>
-            <input
-              type="checkbox"
-              checked={config.phaseDirection}
-              onChange={(e) => upd('phaseDirection', e.target.checked)}
-              className="accent-current"
-              style={{ accentColor: accent }}
-            />
+            <Toggle label="Reverse Direction" value={config.phaseDirection} onChange={(v) => upd('phaseDirection', v)} size="sm" hideLabel />
             Reverse Direction
           </label>
           <span className="text-[10px] font-mono" style={{ color: 'var(--color-text-muted)' }}>

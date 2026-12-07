@@ -265,15 +265,14 @@ export const VitalControls: React.FC<VitalControlsProps> = ({
       {/* Tab bar */}
       <div className={`flex gap-1 px-4 py-2 ${tabBarBg} border-b border-dark-border`}>
         {TABS.map(tab => (
-          <button
+          <button role="tab" aria-selected={activeTab === tab.id}
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
-            className={`px-3 py-1.5 text-xs font-bold rounded transition-all ${
+            className={`px-3 py-1.5 text-xs rounded transition-all ${
               activeTab === tab.id
-                ? 'text-black'
+                ? 'bg-accent-primary text-text-inverse'
                 : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover'
             }`}
-            style={activeTab === tab.id ? { backgroundColor: accentColor } : {}}
           >
             {tab.label}
           </button>
@@ -405,7 +404,6 @@ export const VitalControls: React.FC<VitalControlsProps> = ({
                     paramByName={paramByName}
                     paramValues={paramValues}
                     setParam={setParam}
-                    accentColor={accentColor}
                   />
                   <h3 className="font-bold uppercase tracking-tight text-sm" style={{ color: accentColor }}>
                     {fx.label}
@@ -508,15 +506,14 @@ const LfoTabContent: React.FC<LfoTabContentProps> = ({
       {/* LFO sub-selector */}
       <div className="flex gap-1 mb-2">
         {[1, 2, 3, 4, 5, 6, 7, 8].map(n => (
-          <button
+          <button aria-pressed={activeLfo === n} data-ui="button"
             key={n}
             onClick={() => setActiveLfo(n)}
-            className={`px-2.5 py-1 text-xs font-bold rounded transition-all ${
+            className={`px-2.5 py-1 text-xs rounded transition-all ${
               activeLfo === n
-                ? 'text-black'
+                ? 'bg-accent-primary text-text-inverse'
                 : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover'
             }`}
-            style={activeLfo === n ? { backgroundColor: accentColor } : {}}
           >
             LFO {n}
           </button>
@@ -561,11 +558,10 @@ interface ToggleButtonProps {
   paramByName: Map<string, VSTBridgeParam>;
   paramValues: Map<number, number>;
   setParam: (id: number, value: number) => void;
-  accentColor: string;
 }
 
 const ToggleButton: React.FC<ToggleButtonProps> = ({
-  name, paramByName, paramValues, setParam, accentColor,
+  name, paramByName, paramValues, setParam,
 }) => {
   const p = paramByName.get(name);
   if (!p) return null;
@@ -573,12 +569,11 @@ const ToggleButton: React.FC<ToggleButtonProps> = ({
   const isOn = val > 0.5;
 
   return (
-    <button
+    <button aria-pressed={isOn} data-ui="button"
       onClick={() => setParam(p.id, isOn ? 0 : 1)}
-      className={`px-2 py-1 text-[10px] font-bold rounded transition-all ${
-        isOn ? 'text-black' : 'bg-dark-bgTertiary text-text-muted hover:bg-dark-bgHover'
+      className={`px-2 py-1 text-[10px] rounded transition-all ${
+        isOn ? 'bg-accent-primary text-text-inverse' : 'bg-dark-bgTertiary text-text-muted hover:bg-dark-bgHover'
       }`}
-      style={isOn ? { backgroundColor: accentColor } : {}}
     >
       {isOn ? 'ON' : 'OFF'}
     </button>

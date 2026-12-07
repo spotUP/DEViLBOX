@@ -1,3 +1,4 @@
+import { Toggle } from '@components/controls/Toggle';
 import React, { useRef, useEffect, useCallback } from 'react';
 import { resolveColor } from '@components/ui/controlColor';
 import type { DubSirenConfig } from '@/types/instrument';
@@ -113,8 +114,7 @@ export const DubSirenControls: React.FC<DubSirenControlsProps> = ({
           </div>
           <label className="flex items-center gap-2 cursor-pointer">
             <span className="text-[10px] text-text-muted">Enable</span>
-            <input type="checkbox" checked={config.lfo.enabled} onChange={(e) => updateLFO({ enabled: e.target.checked })}
-              className={`w-4 h-4 rounded border-2 bg-transparent cursor-pointer border-accent-primary checked:bg-accent-primary`} />
+            <Toggle label="Enable LFO" value={config.lfo.enabled} onChange={(v) => updateLFO({ enabled: v })} size="sm" hideLabel />
           </label>
         </div>
         <div className={`flex items-center gap-6 transition-opacity ${config.lfo.enabled ? 'opacity-100' : 'opacity-40 pointer-events-none'}`}>
@@ -133,8 +133,7 @@ export const DubSirenControls: React.FC<DubSirenControlsProps> = ({
           </div>
           <label className="flex items-center gap-2 cursor-pointer">
             <span className="text-[10px] text-text-muted">Enable</span>
-            <input type="checkbox" checked={config.delay.enabled} onChange={(e) => updateDelay({ enabled: e.target.checked })}
-              className={`w-4 h-4 rounded border-2 bg-transparent cursor-pointer border-accent-primary checked:bg-accent-primary`} />
+            <Toggle label="Enable Delay" value={config.delay.enabled} onChange={(v) => updateDelay({ enabled: v })} size="sm" hideLabel />
           </label>
         </div>
         <div className={`flex items-center gap-6 transition-opacity ${config.delay.enabled ? 'opacity-100' : 'opacity-40 pointer-events-none'}`}>
@@ -168,8 +167,7 @@ export const DubSirenControls: React.FC<DubSirenControlsProps> = ({
             </div>
             <label className="flex items-center gap-2 cursor-pointer">
               <span className="text-[10px] text-text-muted">Enable</span>
-              <input type="checkbox" checked={config.filter.enabled} onChange={(e) => updateFilter({ enabled: e.target.checked })}
-                className={`w-4 h-4 rounded border-2 bg-transparent cursor-pointer border-accent-primary checked:bg-accent-primary`} />
+              <Toggle label="Enable Filter" value={config.filter.enabled} onChange={(v) => updateFilter({ enabled: v })} size="sm" hideLabel />
             </label>
           </div>
           <div className={`flex flex-col gap-3 transition-opacity ${config.filter.enabled ? 'opacity-100' : 'opacity-40 pointer-events-none'}`}>
@@ -203,8 +201,7 @@ export const DubSirenControls: React.FC<DubSirenControlsProps> = ({
             </div>
             <label className="flex items-center gap-2 cursor-pointer">
               <span className="text-[10px] text-text-muted">Enable</span>
-              <input type="checkbox" checked={config.reverb.enabled} onChange={(e) => updateReverb({ enabled: e.target.checked })}
-                className={`w-4 h-4 rounded border-2 bg-transparent cursor-pointer border-accent-primary checked:bg-accent-primary`} />
+              <Toggle label="Enable Reverb" value={config.reverb.enabled} onChange={(v) => updateReverb({ enabled: v })} size="sm" hideLabel />
             </label>
           </div>
           <div className={`flex items-center gap-6 transition-opacity ${config.reverb.enabled ? 'opacity-100' : 'opacity-40 pointer-events-none'}`}>

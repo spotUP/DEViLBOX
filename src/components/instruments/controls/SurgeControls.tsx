@@ -193,15 +193,14 @@ export const SurgeControls: React.FC<SurgeControlsProps> = ({
         {/* Scene buttons */}
         <div className="flex gap-1">
           {(['A', 'B'] as Scene[]).map(scene => (
-            <button
+            <button aria-pressed={activeScene === scene} data-ui="button"
               key={scene}
               onClick={() => setActiveScene(scene)}
-              className={`px-3 py-1.5 text-xs font-bold rounded transition-all ${
+              className={`px-3 py-1.5 text-xs rounded transition-all ${
                 activeScene === scene
-                  ? 'text-black'
+                  ? 'bg-accent-primary text-text-inverse'
                   : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover'
               }`}
-              style={activeScene === scene ? { backgroundColor: accentColor } : {}}
             >
               Scene {scene}
             </button>
@@ -213,15 +212,14 @@ export const SurgeControls: React.FC<SurgeControlsProps> = ({
         {/* Tab buttons */}
         <div className="flex gap-1">
           {TABS.map(tab => (
-            <button
+            <button role="tab" aria-selected={activeTab === tab.id}
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
-              className={`px-3 py-1.5 text-xs font-bold rounded transition-all ${
+              className={`px-3 py-1.5 text-xs rounded transition-all ${
                 activeTab === tab.id
-                  ? 'text-black'
+                  ? 'bg-accent-primary text-text-inverse'
                   : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover'
               }`}
-              style={activeTab === tab.id ? { backgroundColor: accentColor } : {}}
             >
               {tab.label}
             </button>
@@ -431,15 +429,14 @@ const SurgeLfoTab: React.FC<SurgeLfoTabProps> = ({
     <>
       <div className="flex gap-1 flex-wrap mb-2">
         {lfoLabels.map((label, i) => (
-          <button
+          <button aria-pressed={activeLfo === i + 1} data-ui="button"
             key={label}
             onClick={() => setActiveLfo(i + 1)}
-            className={`px-2 py-1 text-[10px] font-bold rounded transition-all ${
+            className={`px-2 py-1 text-[10px] rounded transition-all ${
               activeLfo === i + 1
-                ? 'text-black'
+                ? 'bg-accent-primary text-text-inverse'
                 : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover'
             }`}
-            style={activeLfo === i + 1 ? { backgroundColor: accentColor } : {}}
           >
             {label}
           </button>

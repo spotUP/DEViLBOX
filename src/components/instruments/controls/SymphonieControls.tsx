@@ -8,6 +8,7 @@
  * the instrument metadata displayed in the UI.
  */
 
+import { Toggle } from '@components/controls/Toggle';
 import React, { useRef, useEffect, useCallback, useState } from 'react';
 import type { SymphonieConfig } from '@/types/instrument/exotic';
 import { Knob } from '@components/controls/Knob';
@@ -209,12 +210,7 @@ export const SymphonieControls: React.FC<SymphonieControlsProps> = ({
 
           <div className="flex items-center gap-3 mt-2">
             <label className="flex items-center gap-2 text-[11px] cursor-pointer" style={{ color: accent }}>
-              <input
-                type="checkbox"
-                checked={config.newLoopSystem}
-                onChange={(e) => upd('newLoopSystem', e.target.checked)}
-                className="rounded"
-              />
+              <Toggle label="New Loop System" value={config.newLoopSystem} onChange={(v) => upd('newLoopSystem', v)} size="sm" hideLabel />
               New Loop System
             </label>
           </div>
@@ -258,12 +254,7 @@ export const SymphonieControls: React.FC<SymphonieControlsProps> = ({
       <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
         <SectionLabel color={accent} label="DSP Processing" />
         <label className="flex items-center gap-2 text-[11px] cursor-pointer" style={{ color: accent }}>
-          <input
-            type="checkbox"
-            checked={config.noDsp}
-            onChange={(e) => upd('noDsp', e.target.checked)}
-            className="rounded"
-          />
+          <Toggle label="Bypass DSP" value={config.noDsp} onChange={(v) => upd('noDsp', v)} size="sm" hideLabel />
           Bypass DSP (no echo/delay)
         </label>
         <div className="text-[10px] text-text-muted mt-2">

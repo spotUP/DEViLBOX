@@ -109,15 +109,14 @@ export const DECtalkControls: React.FC<DECtalkControlsProps> = ({
           </div>
           <div className="flex flex-wrap gap-1.5">
             {DECTALK_VOICES.map((name, index) => (
-              <button
+              <button aria-pressed={config.voice === index} data-ui="button"
                 key={name}
                 onClick={() => pushConfig({ ...configRef.current, voice: index })}
                 className={`px-2.5 py-1 rounded text-xs font-medium transition-all ${
                   config.voice === index
-                    ? 'text-black shadow-md'
+                    ? 'bg-accent-primary text-text-inverse shadow-md'
                     : 'bg-dark-bg/50 text-text-secondary hover:text-text-primary hover:bg-dark-bg'
                 }`}
-                style={config.voice === index ? { backgroundColor: accentColor } : undefined}
               >
                 {name}
               </button>

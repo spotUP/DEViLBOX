@@ -153,15 +153,14 @@ export const GranularControls: React.FC<GranularControlsProps> = ({
         <div className="flex flex-col gap-3">
           <div className="flex gap-2">
             {(['lowpass', 'highpass', 'bandpass', 'notch'] as FilterType[]).map((type) => (
-              <button
+              <button aria-pressed={config.filter.type === type} data-ui="button"
                 key={type}
                 onClick={() => updateFilter({ type })}
-                className={`px-3 py-1 text-xs font-bold rounded border uppercase ${
+                className={`px-3 py-1 text-xs rounded border uppercase ${
                   config.filter.type === type
-                    ? 'bg-dark-bgSecondary'
+                    ? 'bg-dark-bgSecondary border-accent-primary text-accent-primary'
                     : 'bg-dark-bgSecondary border-dark-borderLight text-text-muted hover:border-dark-borderLight'
                 }`}
-                style={config.filter.type === type ? { borderColor: accentColor, color: accentColor } : undefined}
               >
                 {type.slice(0, 4)}
               </button>

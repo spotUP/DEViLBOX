@@ -7,6 +7,7 @@
  *   3. Scalar knobs for kick globals, filter, distortion, and per-oscillator params
  */
 
+import { Toggle } from '@components/controls/Toggle';
 import { Button } from '@components/ui/Button';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { GeonkickConfig } from '@/types/instrument/exotic';
@@ -617,16 +618,11 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, onCh
                 </div>
                 <label className="flex items-center gap-2 cursor-pointer">
                   <span className="text-[10px] text-text-muted">Enable</span>
-                  <input
-                    type="checkbox"
-                    checked={readPresetBool(preset, 'kick.filter.enabled', false)}
-                    onChange={(e) =>
-                      updatePresetValue('kick.filter.enabled', e.target.checked, (eng) =>
-                        eng.setFilterEnabled(e.target.checked),
+                  <Toggle label="Enable Filter" value={readPresetBool(preset, 'kick.filter.enabled', false)} onChange={(v) =>
+                      updatePresetValue('kick.filter.enabled', v, (eng) =>
+                        eng.setFilterEnabled(v),
                       )
-                    }
-                    className="w-3.5 h-3.5 rounded border-2 bg-transparent cursor-pointer accent-accent-primary"
-                  />
+                    } size="sm" hideLabel />
                 </label>
               </div>
               <div
@@ -695,16 +691,11 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, onCh
                 </div>
                 <label className="flex items-center gap-2 cursor-pointer">
                   <span className="text-[10px] text-text-muted">Enable</span>
-                  <input
-                    type="checkbox"
-                    checked={readPresetBool(preset, 'kick.distortion.enabled', false)}
-                    onChange={(e) =>
-                      updatePresetValue('kick.distortion.enabled', e.target.checked, (eng) =>
-                        eng.setDistortionEnabled(e.target.checked),
+                  <Toggle label="Enable Distortion" value={readPresetBool(preset, 'kick.distortion.enabled', false)} onChange={(v) =>
+                      updatePresetValue('kick.distortion.enabled', v, (eng) =>
+                        eng.setDistortionEnabled(v),
                       )
-                    }
-                    className="w-3.5 h-3.5 rounded border-2 bg-transparent cursor-pointer accent-accent-primary"
-                  />
+                    } size="sm" hideLabel />
                 </label>
               </div>
               <div
@@ -772,16 +763,11 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, onCh
                 </div>
                 <label className="flex items-center gap-2 cursor-pointer">
                   <span className="text-[10px] text-text-muted">Enable</span>
-                  <input
-                    type="checkbox"
-                    checked={readPresetBool(preset, `osc${selectedOsc}.enabled`, false)}
-                    onChange={(e) =>
-                      updatePresetValue(`osc${selectedOsc}.enabled`, e.target.checked, (eng) =>
-                        eng.enableOscillator(selectedOsc, e.target.checked),
+                  <Toggle label="Enable Oscillator" value={readPresetBool(preset, `osc${selectedOsc}.enabled`, false)} onChange={(v) =>
+                      updatePresetValue(`osc${selectedOsc}.enabled`, v, (eng) =>
+                        eng.enableOscillator(selectedOsc, v),
                       )
-                    }
-                    className="w-3.5 h-3.5 rounded border-2 bg-transparent cursor-pointer accent-accent-primary"
-                  />
+                    } size="sm" hideLabel />
                 </label>
               </div>
 
@@ -872,16 +858,11 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, onCh
                 <div className="flex flex-col items-center gap-1">
                   <span className="text-[10px] font-bold text-text-muted uppercase">FM</span>
                   <label className="flex items-center cursor-pointer">
-                    <input
-                      type="checkbox"
-                      checked={readPresetBool(preset, `osc${selectedOsc}.is_fm`, false)}
-                      onChange={(e) =>
-                        updatePresetValue(`osc${selectedOsc}.is_fm`, e.target.checked, (eng) =>
-                          eng.setOscillatorFm(selectedOsc, e.target.checked),
+                    <Toggle label="Frequency Modulation" value={readPresetBool(preset, `osc${selectedOsc}.is_fm`, false)} onChange={(v) =>
+                        updatePresetValue(`osc${selectedOsc}.is_fm`, v, (eng) =>
+                          eng.setOscillatorFm(selectedOsc, v),
                         )
-                      }
-                      className="w-4 h-4 rounded border-2 bg-transparent cursor-pointer accent-accent-primary"
-                    />
+                      } size="sm" hideLabel />
                   </label>
                 </div>
               </div>
@@ -895,16 +876,11 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, onCh
                 </div>
                 <label className="flex items-center gap-2 cursor-pointer">
                   <span className="text-[10px] text-text-muted">Enable</span>
-                  <input
-                    type="checkbox"
-                    checked={readPresetBool(preset, `osc${selectedOsc}.filter.enabled`, false)}
-                    onChange={(e) =>
-                      updatePresetValue(`osc${selectedOsc}.filter.enabled`, e.target.checked, (eng) =>
-                        eng.setOscillatorFilterEnabled(selectedOsc, e.target.checked),
+                  <Toggle label="Enable Oscillator Filter" value={readPresetBool(preset, `osc${selectedOsc}.filter.enabled`, false)} onChange={(v) =>
+                      updatePresetValue(`osc${selectedOsc}.filter.enabled`, v, (eng) =>
+                        eng.setOscillatorFilterEnabled(selectedOsc, v),
                       )
-                    }
-                    className="w-3.5 h-3.5 rounded border-2 bg-transparent cursor-pointer accent-accent-primary"
-                  />
+                    } size="sm" hideLabel />
                 </label>
               </div>
               <div

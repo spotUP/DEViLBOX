@@ -5,6 +5,7 @@
  * (knobs, selects, toggles) grouped by section. Supports operator tabs for FM synths.
  */
 
+import { Toggle } from '@components/controls/Toggle';
 import { Button } from '@components/ui/Button';
 import React, { useState, useCallback, useMemo, useRef, useEffect, useSyncExternalStore } from 'react';
 import { getChipSynthDef, type ChipParameterDef } from '@constants/chipParameters';
@@ -210,25 +211,7 @@ export const ChipSynthControls: React.FC<ChipSynthControlsProps> = ({
     if (param.type === 'toggle') {
       return (
         <div key={paramKey} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 4 }}>
-          <button
-            onClick={() => onParamChange(paramKey, currentValue ? 0 : 1)}
-            style={{
-              width: 48, height: 24, borderRadius: 12,
-              background: currentValue ? accentColor : ('#334155'),
-              border: `1px solid ${currentValue ? accentColor : panelBorder}`,
-              cursor: 'pointer', position: 'relative',
-              transition: 'background 0.2s',
-            }}
-          >
-            <div style={{
-              width: 18, height: 18, borderRadius: 9,
-              background: '#fff',
-              position: 'absolute', top: 2,
-              left: currentValue ? 27 : 3,
-              transition: 'left 0.2s',
-              boxShadow: currentValue ? `0 0 6px ${accentColor}` : 'none',
-            }} />
-          </button>
+          <Toggle label={param.label} value={!!currentValue} onChange={(v) => onParamChange(paramKey, v ? 1 : 0)} color={accentColor} hideLabel />
           <span style={{ fontSize: 10, color: mutedColor }}>{param.label}</span>
         </div>
       );

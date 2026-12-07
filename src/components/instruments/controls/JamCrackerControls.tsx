@@ -21,6 +21,7 @@
  * and Future Composer (each has a similar AM waveform + parameter model).
  */
 
+import { Toggle } from '@components/controls/Toggle';
 import React, { useRef, useEffect, useCallback, useState, useMemo } from 'react';
 import type { JamCrackerConfig } from '@/types/instrument';
 import { writeWaveformByte } from '@/lib/jamcracker/waveformDraw';
@@ -407,39 +408,29 @@ export const JamCrackerControls: React.FC<JamCrackerControlsProps> = ({
       <div className="flex items-center gap-4 text-[11px] font-mono">
         <span className="text-text-muted uppercase tracking-wider">Flags:</span>
         <label className="flex items-center gap-1.5 cursor-pointer text-text-primary select-none">
-          <input
-            type="checkbox"
-            checked={(config.flags & 0x01) !== 0}
-            onChange={(e) => {
+          <Toggle label="Loop" value={(config.flags & 0x01) !== 0} onChange={(v) => {
               const cur = configRef.current;
-              const newFlags = e.target.checked ? (cur.flags | 0x01) : (cur.flags & ~0x01);
+              const newFlags = v ? (cur.flags | 0x01) : (cur.flags & ~0x01);
               onChange({
                 ...cur,
                 flags: newFlags,
                 isAM: (newFlags & 0x02) !== 0,
                 hasLoop: (newFlags & 0x01) !== 0,
               });
-            }}
-            className="accent-accent-primary"
-          />
+            }} size="sm" hideLabel />
           Loop
         </label>
         <label className="flex items-center gap-1.5 cursor-pointer text-text-primary select-none">
-          <input
-            type="checkbox"
-            checked={(config.flags & 0x02) !== 0}
-            onChange={(e) => {
+          <Toggle label="AM Synth" value={(config.flags & 0x02) !== 0} onChange={(v) => {
               const cur = configRef.current;
-              const newFlags = e.target.checked ? (cur.flags | 0x02) : (cur.flags & ~0x02);
+              const newFlags = v ? (cur.flags | 0x02) : (cur.flags & ~0x02);
               onChange({
                 ...cur,
                 flags: newFlags,
                 isAM: (newFlags & 0x02) !== 0,
                 hasLoop: (newFlags & 0x01) !== 0,
               });
-            }}
-            className="accent-accent-primary"
-          />
+            }} size="sm" hideLabel />
           AM Synth
         </label>
         <span className="text-text-muted ml-auto">

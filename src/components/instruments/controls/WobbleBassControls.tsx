@@ -49,11 +49,10 @@ import { SectionLabel } from '@components/instruments/shared';
 const Toggle: React.FC<{ on: boolean; onToggle: () => void; label?: string }> = ({ on, onToggle, label }) => (
   <button
     onClick={onToggle}
-    className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide select-none"
-    style={{ color: on ? ACCENT : 'var(--color-text-muted)' }}
+    role="switch" aria-checked={on}
+    className={`flex items-center gap-1.5 text-[10px] uppercase tracking-wide select-none ${on ? 'text-accent-primary' : 'text-text-muted'}`}
   >
-    <span className="w-3 h-3 rounded-sm border flex items-center justify-center text-[8px]"
-      style={{ borderColor: on ? ACCENT : 'var(--color-border)', background: on ? ACCENT : 'transparent', color: on ? 'var(--color-text-inverse)' : 'var(--color-text-muted)' }}>
+    <span className={`w-3 h-3 rounded-sm border flex items-center justify-center text-[8px] ${on ? 'border-accent-primary bg-accent-primary text-text-inverse' : 'border-dark-border text-text-muted'}`}>
       {on ? '✓' : ''}
     </span>
     {label}
@@ -64,8 +63,8 @@ const BtnGroup: React.FC<{ items: readonly string[]; labels?: Record<string, str
   <div className="flex gap-px rounded overflow-hidden">
     {items.map(it => (
       <button key={it} onClick={() => onSelect(it)}
-        className="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide select-none transition-colors"
-        style={{ background: value === it ? ACCENT : 'var(--color-bg-tertiary)', color: value === it ? 'var(--color-text-inverse)' : 'var(--color-text-secondary)' }}>
+        aria-pressed={value === it} data-ui="button"
+        className={`px-2 py-0.5 text-[10px] uppercase tracking-wide select-none transition-colors ${value === it ? 'bg-accent-primary text-text-inverse' : 'bg-dark-bgTertiary text-text-secondary'}`}>
         {labels?.[it] ?? it}
       </button>
     ))}

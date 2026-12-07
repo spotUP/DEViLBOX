@@ -8,6 +8,7 @@
  *   3. SID Monitor — Live register display from the running SID emulation
  */
 
+import { Toggle } from '@components/controls/Toggle';
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import type { GTUltraConfig } from '@typedefs/instrument/exotic';
 import { PatternEditorCanvas } from '@/components/tracker/PatternEditorCanvas';
@@ -235,7 +236,7 @@ export const GTUltraControls: React.FC<GTUltraControlsProps> = ({
         </div>
         <div className="flex items-center gap-2">
           <label className="flex items-center gap-1.5 cursor-pointer">
-            <input type="checkbox" checked={gate} onChange={toggleGate} style={{ accentColor }} />
+            <Toggle label="Gate on" value={gate} onChange={toggleGate} size="sm" hideLabel />
             <span className="text-[10px] text-text-secondary">Gate on</span>
           </label>
           <span className="text-[9px] font-mono text-text-secondary ml-auto">${hex2(config.firstwave)}</span>
@@ -243,8 +244,7 @@ export const GTUltraControls: React.FC<GTUltraControlsProps> = ({
         <div className="flex gap-3 mt-2">
           {WAVEFORM_EXTRAS.map(({ bit, label, name }) => (
             <label key={bit} className="flex items-center gap-1 cursor-pointer">
-              <input type="checkbox" checked={!!(config.firstwave & (1 << bit))}
-                onChange={() => toggleWaveBit(bit)} style={{ accentColor }} />
+              <Toggle label={name} value={!!(config.firstwave & (1 << bit))} onChange={() => toggleWaveBit(bit)} size="sm" hideLabel />
               <span className="text-[9px] text-text-secondary" title={name}>{label}</span>
             </label>
           ))}
@@ -261,13 +261,11 @@ export const GTUltraControls: React.FC<GTUltraControlsProps> = ({
               onValueChange={(v) => onChange({ gatetimer: (configRef.current.gatetimer & 0xC0) | (v & 0x3F) })} />
             <div className="flex gap-4 ml-[84px]">
               <label className="flex items-center gap-1 cursor-pointer">
-                <input type="checkbox" checked={hardRestartEnabled}
-                  onChange={() => onChange({ gatetimer: configRef.current.gatetimer ^ 0x40 })} style={{ accentColor }} />
+                <Toggle label="Hard Restart" value={hardRestartEnabled} onChange={() => onChange({ gatetimer: configRef.current.gatetimer ^ 0x40 })} size="sm" hideLabel />
                 <span className="text-[9px] text-text-secondary">Hard Restart</span>
               </label>
               <label className="flex items-center gap-1 cursor-pointer">
-                <input type="checkbox" checked={hardRestartImmediate}
-                  onChange={() => onChange({ gatetimer: configRef.current.gatetimer ^ 0x80 })} style={{ accentColor }} />
+                <Toggle label="Immediate" value={hardRestartImmediate} onChange={() => onChange({ gatetimer: configRef.current.gatetimer ^ 0x80 })} size="sm" hideLabel />
                 <span className="text-[9px] text-text-secondary">Immediate</span>
               </label>
             </div>

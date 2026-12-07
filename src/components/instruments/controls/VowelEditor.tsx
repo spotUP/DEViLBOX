@@ -131,16 +131,8 @@ export const VowelEditor: React.FC<VowelEditorProps> = ({
                 </span>
                 <button
                   onClick={() => removeAt(i)}
-                  style={{
-                    display: 'flex', alignItems: 'center', justifyContent: 'center',
-                    width: 12, height: 12, borderRadius: 6,
-                    background: 'transparent',
-                    border: 'none', cursor: 'pointer',
-                    color: mutedColor,
-                    padding: 0,
-                  }}
-                  onMouseEnter={(e) => { e.currentTarget.style.color = '#ff4444'; }}
-                  onMouseLeave={(e) => { e.currentTarget.style.color = mutedColor; }}
+                  aria-label="Remove"
+                  className="flex items-center justify-center w-3 h-3 rounded-full p-0 text-text-muted hover:text-accent-error"
                 >
                   <X size={8} />
                 </button>

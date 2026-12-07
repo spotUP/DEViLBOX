@@ -1,3 +1,4 @@
+import { Toggle } from '@components/controls/Toggle';
 import React, { useState, useRef, useEffect } from 'react';
 import type { SpaceLaserConfig } from '@/types/instrument';
 import { Knob } from '@components/controls/Knob';
@@ -93,17 +94,16 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
           <span className="text-[10px] font-bold text-text-muted uppercase">Curve</span>
           <div className="flex gap-1">
             {['exponential', 'linear'].map((curve) => (
-              <button
+              <button aria-pressed={config.laser.sweepCurve === curve} data-ui="button"
                 key={curve}
                 onClick={() => updateLaser({ sweepCurve: curve as 'exponential' | 'linear' })}
                 className={`
-                  px-2 py-1 text-[10px] font-bold rounded border uppercase
+                  px-2 py-1 text-[10px] rounded border uppercase
                   ${config.laser.sweepCurve === curve
-                    ? `bg-dark-bgSecondary`
+                    ? `bg-dark-bgSecondary border-accent-primary text-accent-primary`
                     : 'bg-dark-bgSecondary border-dark-borderLight text-text-muted hover:border-dark-borderLight'
                   }
                 `}
-                style={config.laser.sweepCurve === curve ? { borderColor: accentColor, color: accentColor } : undefined}
               >
                 {curve.slice(0, 3)}
               </button>
@@ -135,17 +135,16 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
           <span className="text-[10px] font-bold text-text-muted uppercase">Type</span>
           <div className="flex gap-1">
             {['white', 'pink', 'brown'].map((type) => (
-              <button
+              <button aria-pressed={config.noise.type === type} data-ui="button"
                 key={type}
                 onClick={() => updateNoise({ type: type as 'white' | 'pink' | 'brown' })}
                 className={`
-                  px-2 py-1 text-[10px] font-bold rounded border uppercase
+                  px-2 py-1 text-[10px] rounded border uppercase
                   ${config.noise.type === type
-                    ? `bg-dark-bgSecondary`
+                    ? `bg-dark-bgSecondary border-accent-primary text-accent-primary`
                     : 'bg-dark-bgSecondary border-dark-borderLight text-text-muted hover:border-dark-borderLight'
                   }
                 `}
-                style={config.noise.type === type ? { borderColor: accentColor, color: accentColor } : undefined}
               >
                 {type[0]}
               </button>
@@ -225,17 +224,16 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
 
           <div className="flex gap-2">
             {['lowpass', 'highpass', 'bandpass', 'notch'].map((type) => (
-              <button
+              <button aria-pressed={config.filter.type === type} data-ui="button"
                 key={type}
                 onClick={() => updateFilter({ type: type as 'lowpass' | 'highpass' | 'bandpass' | 'notch' })}
                 className={`
-                  px-3 py-1 text-xs font-bold rounded border uppercase
+                  px-3 py-1 text-xs rounded border uppercase
                   ${config.filter.type === type
-                    ? `bg-dark-bgSecondary`
+                    ? `bg-dark-bgSecondary border-accent-primary text-accent-primary`
                     : 'bg-dark-bgSecondary border-dark-borderLight text-text-muted hover:border-dark-borderLight'
                   }
                 `}
-                style={config.filter.type === type ? { borderColor: accentColor, color: accentColor } : undefined}
               >
                 {type.slice(0, 4)}
               </button>
@@ -287,12 +285,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
         <div className="flex flex-wrap gap-2 mt-1.5 pt-1.5 border-t border-dark-border/20">
           <label className="flex items-center gap-2 cursor-pointer">
             <span className="text-xs text-text-muted">Enable</span>
-            <input
-              type="checkbox"
-              checked={config.delay.enabled}
-              onChange={(e) => updateDelay({ enabled: e.target.checked })}
-              className={`w-4 h-4 rounded border-2 bg-transparent cursor-pointer ${'border-green-500 checked:bg-green-500'}`}
-            />
+            <Toggle label="Enable Delay" value={config.delay.enabled} onChange={(v) => updateDelay({ enabled: v })} size="sm" hideLabel />
           </label>
         </div>
       </div>
@@ -327,12 +320,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
         <div className="flex flex-wrap gap-2 mt-1.5 pt-1.5 border-t border-dark-border/20">
           <label className="flex items-center gap-2 cursor-pointer">
             <span className="text-xs text-text-muted">Enable</span>
-            <input
-              type="checkbox"
-              checked={config.reverb.enabled}
-              onChange={(e) => updateReverb({ enabled: e.target.checked })}
-              className={`w-4 h-4 rounded border-2 bg-transparent cursor-pointer ${'border-green-500 checked:bg-green-500'}`}
-            />
+            <Toggle label="Enable Reverb" value={config.reverb.enabled} onChange={(v) => updateReverb({ enabled: v })} size="sm" hideLabel />
           </label>
         </div>
       </div>
@@ -343,42 +331,39 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
     <div className="flex flex-col h-full">
       {/* Tabs */}
       <div className="flex border-b border-dark-border bg-dark-bg">
-        <button
+        <button role="tab" aria-selected={activeTab === 'laser'}
           onClick={() => setActiveTab('laser')}
           className={`
-            flex-1 py-3 text-xs font-bold uppercase tracking-wider transition-colors
+            flex-1 py-3 text-xs uppercase tracking-wider transition-colors
             ${activeTab === 'laser' 
-              ? `bg-dark-bgTertiary border-b-2` 
+              ? `bg-dark-bgTertiary border-b-2 border-accent-primary text-accent-primary` 
               : 'text-text-muted hover:text-text-secondary'
             }
           `}
-          style={activeTab === 'laser' ? { color: accentColor, borderColor: accentColor } : undefined}
         >
           Laser & Noise
         </button>
-        <button
+        <button role="tab" aria-selected={activeTab === 'fm'}
           onClick={() => setActiveTab('fm')}
           className={`
-            flex-1 py-3 text-xs font-bold uppercase tracking-wider transition-colors
+            flex-1 py-3 text-xs uppercase tracking-wider transition-colors
             ${activeTab === 'fm' 
-              ? `bg-dark-bgTertiary border-b-2` 
+              ? `bg-dark-bgTertiary border-b-2 border-accent-primary text-accent-primary` 
               : 'text-text-muted hover:text-text-secondary'
             }
           `}
-          style={activeTab === 'fm' ? { color: accentColor, borderColor: accentColor } : undefined}
         >
           FM & Filter
         </button>
-        <button
+        <button role="tab" aria-selected={activeTab === 'fx'}
           onClick={() => setActiveTab('fx')}
           className={`
-            flex-1 py-3 text-xs font-bold uppercase tracking-wider transition-colors
+            flex-1 py-3 text-xs uppercase tracking-wider transition-colors
             ${activeTab === 'fx' 
-              ? `bg-dark-bgTertiary border-b-2` 
+              ? `bg-dark-bgTertiary border-b-2 border-accent-primary text-accent-primary` 
               : 'text-text-muted hover:text-text-secondary'
             }
           `}
-          style={activeTab === 'fx' ? { color: accentColor, borderColor: accentColor } : undefined}
         >
           Space FX
         </button>

@@ -1,3 +1,4 @@
+import { Toggle } from '@components/controls/Toggle';
 import React, { useState, useRef, useEffect } from 'react';
 import type { SynareConfig } from '@/types/instrument';
 import { Knob } from '@components/controls/Knob';
@@ -80,17 +81,16 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
             <span className="text-[10px] font-bold text-text-muted uppercase">Wave</span>
             <div className="flex gap-1">
               {['square', 'pulse'].map((type) => (
-                <button
+                <button aria-pressed={config.oscillator.type === type} data-ui="button"
                   key={type}
                   onClick={() => updateOsc({ type: type as 'square' | 'pulse' })}
                   className={`
-                    px-2 py-1 text-[10px] font-bold rounded border uppercase
+                    px-2 py-1 text-[10px] rounded border uppercase
                     ${config.oscillator.type === type
-                      ? `bg-dark-bgSecondary`
+                      ? `bg-dark-bgSecondary border-accent-primary text-accent-primary`
                       : 'bg-dark-bgSecondary border-dark-borderLight text-text-muted hover:border-dark-borderLight'
                     }
                   `}
-                  style={config.oscillator.type === type ? { borderColor: accentColor, color: accentColor } : undefined}
                 >
                   {type}
                 </button>
@@ -169,12 +169,7 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
           </div>
           <label className="flex items-center gap-2 cursor-pointer">
             <span className="text-xs text-text-muted">Enable</span>
-            <input
-              type="checkbox"
-              checked={config.noise.enabled}
-              onChange={(e) => updateNoise({ enabled: e.target.checked })}
-              className={`w-4 h-4 rounded border-2 bg-transparent cursor-pointer ${'border-yellow-500 checked:bg-yellow-500'}`}
-            />
+            <Toggle label="Enable Noise" value={config.noise.enabled} onChange={(v) => updateNoise({ enabled: v })} size="sm" hideLabel />
           </label>
         </div>
 
@@ -184,17 +179,16 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
             <span className="text-[10px] font-bold text-text-muted uppercase">Type</span>
             <div className="flex gap-1">
               {['white', 'pink'].map((type) => (
-                <button
+                <button aria-pressed={config.noise.type === type} data-ui="button"
                   key={type}
                   onClick={() => updateNoise({ type: type as 'white' | 'pink' })}
                   className={`
-                    px-2 py-1 text-[10px] font-bold rounded border uppercase
+                    px-2 py-1 text-[10px] rounded border uppercase
                     ${config.noise.type === type
-                      ? `bg-dark-bgSecondary`
+                      ? `bg-dark-bgSecondary border-accent-primary text-accent-primary`
                       : 'bg-dark-bgSecondary border-dark-borderLight text-text-muted hover:border-dark-borderLight'
                     }
                   `}
-                  style={config.noise.type === type ? { borderColor: accentColor, color: accentColor } : undefined}
                 >
                   {type}
                 </button>
@@ -231,12 +225,7 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
           </div>
           <label className="flex items-center gap-2 cursor-pointer">
             <span className="text-xs text-text-muted">Enable</span>
-            <input
-              type="checkbox"
-              checked={config.sweep.enabled}
-              onChange={(e) => updateSweep({ enabled: e.target.checked })}
-              className={`w-4 h-4 rounded border-2 bg-transparent cursor-pointer ${'border-yellow-500 checked:bg-yellow-500'}`}
-            />
+            <Toggle label="Enable Sweep" value={config.sweep.enabled} onChange={(v) => updateSweep({ enabled: v })} size="sm" hideLabel />
           </label>
         </div>
 
@@ -336,12 +325,7 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
           </div>
           <label className="flex items-center gap-2 cursor-pointer">
             <span className="text-xs text-text-muted">Enable</span>
-            <input
-              type="checkbox"
-              checked={config.lfo.enabled}
-              onChange={(e) => onChange({ lfo: { ...config.lfo, enabled: e.target.checked } })}
-              className={`w-4 h-4 rounded border-2 bg-transparent cursor-pointer ${'border-yellow-500 checked:bg-yellow-500'}`}
-            />
+            <Toggle label="Enable LFO" value={config.lfo.enabled} onChange={(v) => onChange({ lfo: { ...config.lfo, enabled: v } })} size="sm" hideLabel />
           </label>
         </div>
 
@@ -421,17 +405,16 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
       {/* Tabs */}
       <div className="flex border-b border-dark-border bg-dark-bg">
         {['main', 'mod'].map((tab) => (
-          <button
+          <button role="tab" aria-selected={activeTab === tab}
             key={tab}
             onClick={() => setActiveTab(tab as SynareTab)}
             className={`
-              flex-1 py-3 text-xs font-bold uppercase tracking-wider transition-colors
+              flex-1 py-3 text-xs uppercase tracking-wider transition-colors
               ${activeTab === tab 
-                ? `bg-dark-bgTertiary border-b-2` 
+                ? `bg-dark-bgTertiary border-b-2 border-accent-primary text-accent-primary` 
                 : 'text-text-muted hover:text-text-secondary'
               }
             `}
-            style={activeTab === tab ? { color: accentColor, borderColor: accentColor } : undefined}
           >
             {tab === 'main' ? 'Synth & Sweep' : 'Filter & LFO'}
           </button>

@@ -1924,12 +1924,8 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           customHeaderControls={
             <button
               onClick={() => setSidViewMode(m => m === 'original' ? 'unified' : 'original')}
-              className="px-2 py-0.5 text-[9px] font-bold rounded border transition-colors"
-              style={{
-                color: sidViewMode === 'unified' ? '#44ff88' : '#666',
-                borderColor: sidViewMode === 'unified' ? '#44ff88' : '#333',
-                background: sidViewMode === 'unified' ? '#44ff8815' : 'transparent',
-              }}
+              aria-pressed={sidViewMode === 'unified'} data-ui="button"
+              className={`px-2 py-0.5 text-[9px] rounded border transition-colors ${sidViewMode === 'unified' ? 'text-accent-success border-accent-success bg-accent-success/10' : 'text-text-muted border-dark-border'}`}
             >SID</button>
           }
         />

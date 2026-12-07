@@ -9,6 +9,7 @@
  * - renderSpecialParameters: Renders synth-specific parameters
  */
 
+import { Toggle } from '@components/controls/Toggle';
 import React from 'react';
 import type { InstrumentConfig } from '@typedefs/instrument';
 import {
@@ -177,10 +178,7 @@ export function renderAllSections(
           <span className="text-[10px] text-text-secondary">
             {instrument.pitchEnvelope?.enabled ? 'ON' : 'OFF'}
           </span>
-          <input type="checkbox"
-            checked={instrument.pitchEnvelope?.enabled || false}
-            onChange={(e) => updatePitchEnvelope('enabled', e.target.checked)}
-            className="w-3.5 h-3.5 rounded bg-dark-bgHover border-dark-borderLight text-orange-500 focus:ring-orange-500 focus:ring-offset-0" />
+          <Toggle label="Pitch Envelope" value={!!(instrument.pitchEnvelope?.enabled || false)} onChange={(v) => updatePitchEnvelope('enabled', v)} size="sm" hideLabel />
         </label>
       </div>
       <div className={`grid grid-cols-2 gap-3 ${!instrument.pitchEnvelope?.enabled ? 'opacity-40 pointer-events-none' : ''}`}>
@@ -465,12 +463,7 @@ function renderEnvelopeTab(
             <span className="text-xs text-text-secondary">
               {instrument.pitchEnvelope?.enabled ? 'ON' : 'OFF'}
             </span>
-            <input
-              type="checkbox"
-              checked={instrument.pitchEnvelope?.enabled || false}
-              onChange={(e) => updatePitchEnvelope('enabled', e.target.checked)}
-              className="w-4 h-4 rounded bg-dark-bgHover border-dark-borderLight text-orange-500 focus:ring-orange-500 focus:ring-offset-0"
-            />
+            <Toggle label="Pitch Envelope" value={!!(instrument.pitchEnvelope?.enabled || false)} onChange={(v) => updatePitchEnvelope('enabled', v)} size="sm" hideLabel />
           </label>
         </div>
 
@@ -858,7 +851,7 @@ export function renderSpecialParameters(
             <div className="flex items-center justify-between mb-2">
               <p className="text-[10px] font-mono text-text-muted">SUB OSC</p>
               <label className="flex items-center gap-2 cursor-pointer">
-                <input type="checkbox" checked={sub.enabled} onChange={(e) => onChange({ superSaw: { ...ssConfig, sub: { ...sub, enabled: e.target.checked } } })} className="w-3 h-3 rounded bg-dark-bgHover border-dark-borderLight" />
+                <Toggle label="Enable Sub Oscillator" value={sub.enabled} onChange={(v) => onChange({ superSaw: { ...ssConfig, sub: { ...sub, enabled: v } } })} size="sm" hideLabel />
                 <span className="text-[9px] text-text-secondary">ENABLE</span>
               </label>
             </div>
@@ -891,7 +884,7 @@ export function renderSpecialParameters(
             <div className="flex items-center justify-between mb-2">
               <p className="text-[10px] font-mono text-text-muted">PWM</p>
               <label className="flex items-center gap-2 cursor-pointer">
-                <input type="checkbox" checked={pwm.enabled} onChange={(e) => onChange({ superSaw: { ...ssConfig, pwm: { ...pwm, enabled: e.target.checked } } })} className="w-3 h-3 rounded bg-dark-bgHover border-dark-borderLight" />
+                <Toggle label="Enable Pulse Width Modulation" value={pwm.enabled} onChange={(v) => onChange({ superSaw: { ...ssConfig, pwm: { ...pwm, enabled: v } } })} size="sm" hideLabel />
                 <span className="text-[9px] text-text-secondary">ENABLE</span>
               </label>
             </div>
@@ -918,7 +911,7 @@ export function renderSpecialParameters(
             <div className="flex items-center justify-between mb-2">
               <p className="text-[10px] font-mono text-text-muted">PITCH ENV</p>
               <label className="flex items-center gap-2 cursor-pointer">
-                <input type="checkbox" checked={pEnv.enabled} onChange={(e) => onChange({ superSaw: { ...ssConfig, pitchEnvelope: { ...pEnv, enabled: e.target.checked } } })} className="w-3 h-3 rounded bg-dark-bgHover border-dark-borderLight" />
+                <Toggle label="Enable Pitch Envelope" value={pEnv.enabled} onChange={(v) => onChange({ superSaw: { ...ssConfig, pitchEnvelope: { ...pEnv, enabled: v } } })} size="sm" hideLabel />
                 <span className="text-[9px] text-text-secondary">ENABLE</span>
               </label>
             </div>
@@ -991,7 +984,7 @@ export function renderSpecialParameters(
           </div>
           <div className="flex gap-3 items-center pt-2 border-t border-dark-borderLight">
             <label className="flex items-center gap-2 cursor-pointer">
-              <input type="checkbox" checked={orgConfig.rotary.enabled} onChange={(e) => onChange({ organ: { ...orgConfig, rotary: { ...orgConfig.rotary, enabled: e.target.checked } } })} className="w-4 h-4 rounded bg-dark-bgHover border-dark-borderLight" />
+              <Toggle label="Rotary" value={orgConfig.rotary.enabled} onChange={(v) => onChange({ organ: { ...orgConfig, rotary: { ...orgConfig.rotary, enabled: v } } })} size="sm" hideLabel />
               <span className="text-xs text-text-secondary">ROTARY</span>
             </label>
             {orgConfig.rotary.enabled && (
