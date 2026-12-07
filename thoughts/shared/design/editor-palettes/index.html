@@ -255,7 +255,7 @@
   .te.cb .side { background:var(--bg); } /* owner 2026-12-07: list panels use the pattern background and the pattern text colours (.side default: note colour, row-number colour for the index) */
   /* chromeOf cards (ProTracker 2.3 in the DEViLBOX layout): buttons and number fields get the pt2-clone frame of .pts .bx (drawFramework1 raised / drawFramework2 sunken, top-right and bottom-left corner pixels stay panel colour) in place of mitred CSS borders; number values are PAL_GENTXT; the cursor is a box in the cursor colour on the edit row. */
   .te.ptl { --a:var(--bvl); --b:var(--bvd); }
-  .te.ptl .bar .f u { --a:var(--bvd); --b:var(--bvl); color:var(--curT); }
+  .te.ptl .bar .f u { color:var(--curT); }
   .te.ptl .bar b, .te.ptl .bar b.on, .te.ptl .bar .f u { border-color:transparent; background-origin:border-box; background:linear-gradient(var(--c),var(--c)) top right/var(--bx) var(--by) no-repeat, linear-gradient(var(--c),var(--c)) bottom left/var(--bx) var(--by) no-repeat, linear-gradient(var(--a),var(--a)) top left/100% var(--by) no-repeat, linear-gradient(var(--a),var(--a)) top left/var(--bx) 100% no-repeat, linear-gradient(var(--b),var(--b)) bottom right/100% var(--by) no-repeat, linear-gradient(var(--b),var(--b)) bottom right/var(--bx) 100% no-repeat, var(--c); background-origin:border-box; }
   .te.ptl .r.cur div:nth-child(2) { position:relative; }
   .te.ptl .r.cur div:nth-child(2)::after { content:''; position:absolute; left:calc(6px - var(--bx)); top:0; bottom:0; width:calc(3ch + 2 * var(--bx)); box-sizing:border-box; border:solid var(--cc); border-width:var(--by) var(--bx); }
