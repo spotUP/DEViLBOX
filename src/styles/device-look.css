@@ -24,6 +24,82 @@
   --ft-ab: #8e1f58; --ft-ab-text: #f3dbe6; --ft-ss: #73747c; --ft-ss-text: #f0f0ec;
 }
 
+[data-format-device="cgb"] {
+  --ft-lens: #17171b; --ft-ab: #2a2a30; --ft-ab-text: #e6e6ea; --ft-ss: #3a3a42; --ft-ss-text: #e6e6ea;
+}
+
+/* Landscape devices: wide case sides hold the direction pad (left) and A / B (right). */
+[data-format-device="wsw"] {
+  --ft-lens: #2b2d33; --ft-ab: #aab0ba; --ft-ab-text: #20242c; --ft-ss: #b9bec6; --ft-ss-text: #20242c; --ft-dp: #aab0ba;
+  --ft-cx: 76px; --ft-lt: 12px; --ft-lx: 14px; --ft-lb: 12px; --ft-rad: 6px; --ft-pitch: 1.5px; --ft-gap: .5px;
+}
+
+[data-format-device="lynx"] {
+  --ft-lens: #050506; --ft-ab: #e8601a; --ft-ab-text: #ffffff; --ft-ss: #34343a; --ft-ss-text: #f07820; --ft-dp: #3c3c44;
+  --ft-cx: 88px; --ft-lt: 12px; --ft-lx: 16px; --ft-lb: 12px; --ft-rad: 4px;
+}
+
+[data-format-device="gba"] {
+  --ft-lens: #111018; --ft-ab: #b4aee6; --ft-ab-text: #1c1840; --ft-ss: #352c7c; --ft-ss-text: #e8e8f2; --ft-dp: #b4aee6;
+  --ft-cx: 84px; --ft-lt: 14px; --ft-lx: 18px; --ft-lb: 14px; --ft-rad: 8px; --ft-pitch: 1.5px; --ft-gap: .5px;
+}
+
+[data-format-device="pkm"] {
+  --ft-lens: #1b1626; --ft-ab: #cdc2ea; --ft-ab-text: #2a1c48; --ft-ss: #4e3a78; --ft-ss-text: #e8e0f4; --ft-dp: #cdc2ea;
+  --ft-cx: 120px; --ft-lt: 16px; --ft-lx: 20px; --ft-lb: 16px; --ft-rad: 12px;
+}
+
+:is([data-format-device="wsw"], [data-format-device="lynx"], [data-format-device="gba"], [data-format-device="pkm"]) [data-tracker-case] {
+  position: relative;
+}
+
+:is([data-format-device="wsw"], [data-format-device="lynx"], [data-format-device="gba"], [data-format-device="pkm"]) [data-tracker-case]::before,
+:is([data-format-device="wsw"], [data-format-device="lynx"], [data-format-device="gba"], [data-format-device="pkm"]) [data-tracker-case]::after {
+  content: '';
+  position: absolute;
+  position-anchor: --ft-lens;
+  top: anchor(center);
+  width: 54px;
+  height: 54px;
+  translate: 0 -50%;
+  pointer-events: none;
+  filter: drop-shadow(0 1px 0 #0008);
+}
+
+/* Direction pad: a cross. */
+:is([data-format-device="lynx"], [data-format-device="gba"], [data-format-device="pkm"], [data-format-device="wsw"]) [data-tracker-case]::before {
+  right: anchor(left);
+  margin-right: calc((var(--ft-cx) - 54px) / 2);
+  border-radius: 3px;
+  background:
+    linear-gradient(var(--ft-dp) 0 0) center/100% 34% no-repeat,
+    linear-gradient(var(--ft-dp) 0 0) center/34% 100% no-repeat;
+}
+
+/* WonderSwan: two diamonds of four round buttons in place of the cross. */
+[data-format-device="wsw"] [data-tracker-case]::before {
+  height: 112px;
+  border-radius: 0;
+  background:
+    radial-gradient(circle at 27px 9px, var(--ft-dp) 7px, transparent 8px),
+    radial-gradient(circle at 9px 27px, var(--ft-dp) 7px, transparent 8px),
+    radial-gradient(circle at 45px 27px, var(--ft-dp) 7px, transparent 8px),
+    radial-gradient(circle at 27px 45px, var(--ft-dp) 7px, transparent 8px),
+    radial-gradient(circle at 27px 67px, var(--ft-dp) 7px, transparent 8px),
+    radial-gradient(circle at 9px 85px, var(--ft-dp) 7px, transparent 8px),
+    radial-gradient(circle at 45px 85px, var(--ft-dp) 7px, transparent 8px),
+    radial-gradient(circle at 27px 103px, var(--ft-dp) 7px, transparent 8px);
+}
+
+/* A (top right) and B (bottom left). */
+:is([data-format-device="wsw"], [data-format-device="lynx"], [data-format-device="gba"], [data-format-device="pkm"]) [data-tracker-case]::after {
+  left: anchor(right);
+  margin-left: calc((var(--ft-cx) - 54px) / 2);
+  background:
+    radial-gradient(circle at 41px 13px, var(--ft-ab) 12px, transparent 13px),
+    radial-gradient(circle at 13px 41px, var(--ft-ab) 12px, transparent 13px);
+}
+
 /* Bitmap font at its own cell size, unsmoothed. */
 [data-format-device] :is([data-navbar], .ft2-toolbar, :has(> [data-order-list])),
 [data-format-device] :is([data-navbar], .ft2-toolbar, :has(> [data-order-list])) :is(div, span, button, label, input) {

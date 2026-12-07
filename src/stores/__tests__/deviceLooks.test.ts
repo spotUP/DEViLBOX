@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { formatThemeRegistry, resolveTheme } from '../formatTheme';
+import { DEVICE_LOOKS } from '../deviceLooks';
 import { themes } from '../useThemeStore';
 
 describe('device looks', () => {
@@ -19,4 +20,9 @@ describe('device looks', () => {
     expect(on(['xm']).layers?.device).toBeUndefined();
     expect(on(['mod']).layers?.device).toBeUndefined();
   });
+});
+
+it('registers one look per device card', () => {
+  const devices = Object.values(DEVICE_LOOKS.platforms).map((platform) => platform.layers?.device);
+  expect(devices).toEqual(['dmg', 'cgb', 'wsw', 'lynx', 'gba', 'pkm']);
 });

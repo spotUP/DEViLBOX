@@ -59,5 +59,36 @@ export const DEVICE_LOOKS: FormatThemeRegistry = {
       note: '#0f380f', ins: '#306230', vol: '#306230', fx: '#0f380f', num: '#306230', numBeat: '#0f380f',
       head: '#306230', headText: '#9bbc0f',
     }),
+    // No loadable format maps to the cards below yet; the looks are registered so a format key can point at them.
+    'game-boy-color': look('cgb', {
+      chrome: '#6e5aa6', chromeText: '#f2eefc',
+      bg: '#1a1c22', alt: '#1a1c22', beat: '#272b35', cur: '#5a6cc0', curText: '#f4f6ea',
+      note: '#e2e6d4', ins: '#7fb8e0', vol: '#84c8a0', fx: '#e09080', num: '#737a86', numBeat: '#e2e6d4',
+      head: '#3c4a86', headText: '#eef0e2',
+    }),
+    wonderswan: look('wsw', {
+      chrome: '#e6e8ea', chromeText: '#2a4f9c',
+      bg: '#171c1a', alt: '#1d2321', beat: '#272f2c', cur: '#2a4f9c', curText: '#ffffff',
+      note: '#d6dccf', ins: '#8cb0e8', vol: '#9aa89e', fx: '#b8c8a0', num: '#5c6a62', numBeat: '#8cb0e8',
+      head: '#2a4f9c', headText: '#ffffff',
+    }),
+    lynx: look('lynx', {
+      chrome: '#1a1a1a', chromeText: '#f07820',
+      bg: '#0e0e10', alt: '#141416', beat: '#1d1d21', cur: '#e8601a', curText: '#ffffff',
+      note: '#eeeeee', ins: '#f0a030', vol: '#6a9ad0', fx: '#e8601a', num: '#5a5a60', numBeat: '#f0a030',
+      head: '#2a2a2e', headText: '#f07820',
+    }),
+    'game-boy-advance': look('gba', {
+      chrome: '#4b3f9e', chromeText: '#e8e8f2',
+      bg: '#14122a', alt: '#1a1836', beat: '#242046', cur: '#6a5ad0', curText: '#ffffff',
+      note: '#e4e2f6', ins: '#b0a4f0', vol: '#8090c8', fx: '#d070b8', num: '#5e5a90', numBeat: '#b0a4f0',
+      head: '#4b3f9e', headText: '#ffffff',
+    }),
+    'pokemon-mini': look('pkm', {
+      chrome: '#6a4c9c', chromeText: '#e8e0f4',
+      bg: '#161420', alt: '#1c1a28', beat: '#262334', cur: '#a8b890', curText: '#161420',
+      note: '#c8d4b4', ins: '#b49ce0', vol: '#8c9c7c', fx: '#d4c8ec', num: '#5c5674', numBeat: '#b49ce0',
+      head: '#3a2c58', headText: '#e8e0f4',
+    }),
   },
 };

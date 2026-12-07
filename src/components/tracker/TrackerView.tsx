@@ -438,7 +438,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
       <GTUltraView />
     </div>
   ) : (
-    <div className="flex-1 min-h-0 flex flex-col bg-dark-bg overflow-y-hidden">
+    <div className="flex-1 min-h-0 flex flex-col bg-dark-bg overflow-y-hidden" data-tracker-case="true">
       {/* Phone: the combined header + transport bar, and one button per panel
           that moved into a sheet. Both render nothing off a phone. */}
       {isPhone && (
