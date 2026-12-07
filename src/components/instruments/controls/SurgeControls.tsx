@@ -184,7 +184,7 @@ export const SurgeControls: React.FC<SurgeControlsProps> = ({
   }
 
 
-  const tabBarBg = 'bg-[#111]';
+  const tabBarBg = 'bg-dark-bg';
 
   return (
     <div className="synth-controls-flow flex flex-col gap-0 overflow-y-auto">

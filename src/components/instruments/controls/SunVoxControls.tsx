@@ -139,7 +139,7 @@ export const SunVoxControls: React.FC<SunVoxControlsProps> = ({
                 defaultValue={ctl.value}
                 label={ctl.name}
                 size="md"
-                color="#00d4aa"
+                tone="primary"
                 onChange={(v) => handleControlChange(idx, v)}
                 formatValue={(v) => {
                   // Integer-like range: show as integer

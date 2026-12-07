@@ -245,7 +245,7 @@ export const VitalControls: React.FC<VitalControlsProps> = ({
   }
 
 
-  const tabBarBg = 'bg-[#111]';
+  const tabBarBg = 'bg-dark-bg';
 
   return (
     <div className="flex flex-col gap-0 overflow-y-auto">

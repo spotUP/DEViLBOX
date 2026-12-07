@@ -16,10 +16,10 @@ export const GranularControls: React.FC<GranularControlsProps> = ({
   useEffect(() => { configRef.current = config; }, [config]);
 
   const { accent: accentColor, knob: knobColor, panelBg, panelStyle } = useInstrumentColors('#a78bfa');
-  const knobColor2 = '#8b5cf6';
-  const knobColor3 = '#7c3aed';
-  const knobColorEnv = '#c4b5fd';
-  const knobColorFilter = '#6d28d9';
+  const knobColor2 = knobColor;
+  const knobColor3 = knobColor;
+  const knobColorEnv = knobColor;
+  const knobColorFilter = knobColor;
 
   const update = useCallback((key: keyof GranularConfig, value: number | boolean | string) => {
     onChange({ [key]: value } as Partial<GranularConfig>);
@@ -159,7 +159,7 @@ export const GranularControls: React.FC<GranularControlsProps> = ({
                 className={`px-3 py-1 text-xs font-bold rounded border uppercase ${
                   config.filter.type === type
                     ? 'bg-dark-bgSecondary'
-                    : 'bg-[#1a1a1a] border-dark-borderLight text-text-muted hover:border-dark-borderLight'
+                    : 'bg-dark-bgSecondary border-dark-borderLight text-text-muted hover:border-dark-borderLight'
                 }`}
                 style={config.filter.type === type ? { borderColor: accentColor, color: accentColor } : undefined}
               >

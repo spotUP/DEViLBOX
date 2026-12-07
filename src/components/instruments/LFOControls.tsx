@@ -188,7 +188,7 @@ export const LFOControls: React.FC<LFOControlsProps> = ({
           step={0.1}
           onChange={(v) => updateLFO({ rate: v })}
           label="Rate"
-          color="#a855f7"
+          tone="secondary"
           formatValue={(v) => `${v.toFixed(1)}Hz`}
         />
         <Knob
@@ -197,7 +197,7 @@ export const LFOControls: React.FC<LFOControlsProps> = ({
           max={100}
           onChange={(v) => updateLFO({ filterAmount: v })}
           label="Filter"
-          color="#22d3ee"
+          tone="primary"
           formatValue={(v) => `${Math.round(v)}%`}
         />
         <Knob
@@ -206,7 +206,7 @@ export const LFOControls: React.FC<LFOControlsProps> = ({
           max={100}
           onChange={(v) => updateLFO({ pitchAmount: v })}
           label="Pitch"
-          color="#facc15"
+          tone="warning"
           formatValue={(v) => `${Math.round(v)}¢`}
         />
         <Knob
@@ -215,7 +215,7 @@ export const LFOControls: React.FC<LFOControlsProps> = ({
           max={100}
           onChange={(v) => updateLFO({ volumeAmount: v })}
           label="Volume"
-          color="#22c55e"
+          tone="success"
           formatValue={(v) => `${Math.round(v)}%`}
         />
       </div>
@@ -228,7 +228,7 @@ export const LFOControls: React.FC<LFOControlsProps> = ({
           max={360}
           onChange={(v) => updateLFO({ phase: v })}
           label="Phase"
-          color="#a855f7"
+          tone="secondary"
           formatValue={(v) => `${Math.round(v)}°`}
         />
         <div className="text-center">

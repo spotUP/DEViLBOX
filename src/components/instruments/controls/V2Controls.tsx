@@ -872,7 +872,7 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
             className={`
               flex-1 py-3 text-xs font-bold uppercase tracking-wider transition-colors flex items-center justify-center gap-2
               ${activeTab === tab.id 
-                ? `bg-[#252525] border-b-2` 
+                ? `bg-dark-bgTertiary border-b-2` 
                 : 'text-text-muted hover:text-text-secondary'
               }
             `}

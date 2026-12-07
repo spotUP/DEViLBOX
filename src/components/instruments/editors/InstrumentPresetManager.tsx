@@ -32,8 +32,8 @@ export const SpaceLaserHeader: React.FC<SynthHeaderProps> = ({
   instrument, handleChange, vizMode, onVizModeChange,
   isBaked, isBaking, onBake, onBakePro, onUnbake,
 }) => {
-  const accentColor = '#00ff00';
-  const headerBg = 'bg-gradient-to-r from-[#2a2a2a] to-[#1a1a1a] border-b-4 border-[#00ff00]';
+  const accentColor = 'var(--color-accent)';
+  const headerBg = 'bg-dark-bgSecondary border-b-4 border-accent-primary';
 
   return (
     <EditorHeader
@@ -93,8 +93,8 @@ export const V2Header: React.FC<SynthHeaderProps> = ({
   instrument, handleChange, vizMode, onVizModeChange,
   isBaked, isBaking, onBake, onBakePro, onUnbake,
 }) => {
-  const accentColor = '#ffaa00';
-  const headerBg = 'bg-gradient-to-r from-[#2a2a2a] to-[#1a1a1a] border-b-4 border-[#ffaa00]';
+  const accentColor = 'var(--color-accent)';
+  const headerBg = 'bg-dark-bgSecondary border-b-4 border-accent-primary';
 
   const handleEnableSpeech = () => {
     handleChange({ v2Speech: { ...DEFAULT_V2_SPEECH } });
@@ -168,8 +168,8 @@ export const DubSirenHeader: React.FC<SynthHeaderProps> = ({
   instrument, handleChange, vizMode, onVizModeChange,
   isBaked, isBaking, onBake, onBakePro, onUnbake,
 }) => {
-  const accentColor = '#ff4444';
-  const headerBg = 'bg-gradient-to-r from-[#2a2a2a] to-[#1a1a1a] border-b-4 border-[#ff4444]';
+  const accentColor = 'var(--color-accent)';
+  const headerBg = 'bg-dark-bgSecondary border-b-4 border-accent-primary';
 
   return (
     <EditorHeader
@@ -229,8 +229,8 @@ export const SynareHeader: React.FC<SynthHeaderProps> = ({
   instrument, handleChange, vizMode, onVizModeChange,
   isBaked, isBaking, onBake, onBakePro, onUnbake,
 }) => {
-  const accentColor = '#ffcc00';
-  const headerBg = 'bg-gradient-to-r from-[#2a2a2a] to-[#1a1a1a] border-b-4 border-[#ffcc00]';
+  const accentColor = 'var(--color-accent)';
+  const headerBg = 'bg-dark-bgSecondary border-b-4 border-accent-primary';
 
   return (
     <EditorHeader

@@ -170,7 +170,7 @@ export const ArpeggioEditor: React.FC<ArpeggioEditorProps> = ({
   const { min: speedMin, max: speedMax } = getSpeedRange();
 
   return (
-    <section className="bg-[#1a1a1a] rounded-xl p-4 border border-dark-border">
+    <section className="bg-dark-bgSecondary rounded-xl p-4 border border-dark-border">
       {/* Header */}
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
@@ -291,7 +291,7 @@ export const ArpeggioEditor: React.FC<ArpeggioEditorProps> = ({
               max={speedMax}
               step={config.speedUnit === 'division' ? 1 : undefined}
               onChange={(v) => updateConfig({ speed: v })}
-              color="#eab308"
+              tone="warning"
               formatValue={formatSpeed}
               size="sm"
             />

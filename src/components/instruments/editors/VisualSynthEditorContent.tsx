@@ -139,7 +139,7 @@ export function renderAllSections(
   if (instrument.oscillator && !isSampleBased) {
     smallSections.push(
       <div key="osc">
-        <SectionHeader color="#4a9eff" title="Oscillator" />
+        <SectionHeader tone="primary" title="Oscillator" />
         <div className="mb-2">
           <WaveformSelector
             value={instrument.oscillator.type as 'sine' | 'square' | 'sawtooth' | 'triangle' | 'pulse' | 'pwm'}
@@ -152,12 +152,12 @@ export function renderAllSections(
           <Knob
             value={instrument.oscillator.detune || 0} min={-100} max={100}
             onChange={(v) => updateOscillator('detune', v)}
-            label="Detune" color="#4a9eff" bipolar
+            label="Detune" tone="primary" bipolar
           />
           <Knob
             value={instrument.oscillator.octave || 0} min={-2} max={2}
             onChange={(v) => updateOscillator('octave', v)}
-            label="Octave" color="#4a9eff"
+            label="Octave" tone="primary"
             formatValue={(v) => v > 0 ? `+${v}` : v.toString()}
           />
         </div>
@@ -186,19 +186,19 @@ export function renderAllSections(
       <div className={`grid grid-cols-2 gap-3 ${!instrument.pitchEnvelope?.enabled ? 'opacity-40 pointer-events-none' : ''}`}>
         <Knob value={instrument.pitchEnvelope?.amount || 12} min={-48} max={48}
           onChange={(v) => updatePitchEnvelope('amount', v)}
-          label="Amt" color="#f97316" formatValue={(v) => `${v > 0 ? '+' : ''}${Math.round(v)}st`} />
+          label="Amt" tone="warning" formatValue={(v) => `${v > 0 ? '+' : ''}${Math.round(v)}st`} />
         <Knob value={instrument.pitchEnvelope?.attack || 0} min={0} max={2000}
           onChange={(v) => updatePitchEnvelope('attack', v)}
-          label="A" color="#f97316" formatValue={(v) => `${Math.round(v)}ms`} />
+          label="A" tone="warning" formatValue={(v) => `${Math.round(v)}ms`} />
         <Knob value={instrument.pitchEnvelope?.decay || 50} min={1} max={2000}
           onChange={(v) => updatePitchEnvelope('decay', v)}
-          label="D" color="#f97316" formatValue={(v) => `${Math.round(v)}ms`} />
+          label="D" tone="warning" formatValue={(v) => `${Math.round(v)}ms`} />
         <Knob value={instrument.pitchEnvelope?.sustain || 0} min={-100} max={100}
           onChange={(v) => updatePitchEnvelope('sustain', v)}
-          label="S" color="#f97316" formatValue={(v) => `${Math.round(v)}%`} />
+          label="S" tone="warning" formatValue={(v) => `${Math.round(v)}%`} />
         <Knob value={instrument.pitchEnvelope?.release || 100} min={1} max={5000}
           onChange={(v) => updatePitchEnvelope('release', v)}
-          label="R" color="#f97316" formatValue={(v) => `${Math.round(v)}ms`} />
+          label="R" tone="warning" formatValue={(v) => `${Math.round(v)}ms`} />
       </div>
     </div>
   );
@@ -206,14 +206,14 @@ export function renderAllSections(
   // Output sub-section
   smallSections.push(
     <div key="output">
-      <SectionHeader color="#a855f7" title="Output" />
+      <SectionHeader tone="secondary" title="Output" />
       <div className="grid grid-cols-2 gap-3">
         <Knob value={instrument.volume} min={-60} max={0}
           onChange={(v) => onChange({ volume: v })}
-          label="Volume" unit="dB" color="#a855f7" />
+          label="Volume" unit="dB" tone="secondary" />
         <Knob value={instrument.pan} min={-100} max={100}
           onChange={(v) => onChange({ pan: v })}
-          label="Pan" color="#a855f7" bipolar
+          label="Pan" tone="secondary" bipolar
           formatValue={(v) => v === 0 ? 'C' : v < 0 ? `L${Math.abs(v)}` : `R${v}`} />
       </div>
     </div>
@@ -221,7 +221,7 @@ export function renderAllSections(
 
   // Push the combined panel as one section
   sections.push(
-    <section key="controls" className="synth-all-section bg-[#1a1a1a] rounded-lg p-3 border border-dark-border space-y-4">
+    <section key="controls" className="synth-all-section bg-dark-bgSecondary rounded-lg p-3 border border-dark-border space-y-4">
       {smallSections}
     </section>
   );
@@ -231,10 +231,10 @@ export function renderAllSections(
   const hasFilter = !!instrument.filter;
   if (hasEnv || hasFilter) {
     sections.push(
-      <section key="env-filter" className="synth-all-section bg-[#1a1a1a] rounded-lg p-3 border border-dark-border space-y-4">
+      <section key="env-filter" className="synth-all-section bg-dark-bgSecondary rounded-lg p-3 border border-dark-border space-y-4">
         {hasEnv && instrument.envelope && (
           <div>
-            <SectionHeader color="#22c55e" title="Amp Envelope" />
+            <SectionHeader tone="success" title="Amp Envelope" />
             <EnvelopeVisualization
               mode="ms"
               attack={instrument.envelope.attack}
@@ -247,22 +247,22 @@ export function renderAllSections(
             <div className="flex gap-2 mt-2 justify-center">
               <Knob value={instrument.envelope.attack} min={1} max={2000}
                 onChange={(v) => updateEnvelope('attack', v)}
-                label="A" color="#22c55e" formatValue={(v) => `${Math.round(v)}ms`} />
+                label="A" tone="success" formatValue={(v) => `${Math.round(v)}ms`} />
               <Knob value={instrument.envelope.decay} min={1} max={2000}
                 onChange={(v) => updateEnvelope('decay', v)}
-                label="D" color="#22c55e" formatValue={(v) => `${Math.round(v)}ms`} />
+                label="D" tone="success" formatValue={(v) => `${Math.round(v)}ms`} />
               <Knob value={instrument.envelope.sustain} min={0} max={100}
                 onChange={(v) => updateEnvelope('sustain', v)}
-                label="S" color="#22c55e" formatValue={(v) => `${Math.round(v)}%`} />
+                label="S" tone="success" formatValue={(v) => `${Math.round(v)}%`} />
               <Knob value={instrument.envelope.release} min={1} max={5000}
                 onChange={(v) => updateEnvelope('release', v)}
-                label="R" color="#22c55e" formatValue={(v) => `${Math.round(v)}ms`} />
+                label="R" tone="success" formatValue={(v) => `${Math.round(v)}ms`} />
             </div>
           </div>
         )}
         {hasFilter && instrument.filter && (
           <div>
-            <SectionHeader color="#ff6b6b" title="Filter" />
+            <SectionHeader tone="error" title="Filter" />
             <div className="flex gap-1 mb-3">
               {['lowpass', 'highpass', 'bandpass', 'notch'].map((type) => (
                 <button key={type} onClick={() => updateFilter('type', type)}
@@ -284,11 +284,11 @@ export function renderAllSections(
             <div className="flex gap-2 mt-2 justify-center">
               <Knob value={instrument.filter.frequency} min={20} max={20000}
                 onChange={(v) => updateFilter('frequency', v)}
-                label="Cutoff" color="#ff6b6b"
+                label="Cutoff" tone="error"
                 formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
               <Knob value={instrument.filter.Q} min={0} max={100}
                 onChange={(v) => updateFilter('Q', v)}
-                label="Reso" color="#ff6b6b" formatValue={(v) => `${Math.round(v)}%`} />
+                label="Reso" tone="error" formatValue={(v) => `${Math.round(v)}%`} />
             </div>
           </div>
         )}
@@ -299,7 +299,7 @@ export function renderAllSections(
   // ── Modulation / LFO (has visualizer — full panel) ──
   if (!isSampleBased) {
     sections.push(
-      <section key="mod" className="synth-all-section bg-[#1a1a1a] rounded-lg p-3 border border-dark-border">
+      <section key="mod" className="synth-all-section bg-dark-bgSecondary rounded-lg p-3 border border-dark-border">
         <LFOControls instrument={instrument} onChange={onChange} />
       </section>
     );
@@ -309,7 +309,7 @@ export function renderAllSections(
   const specialContent = renderSpecialParameters(instrument, onChange);
   if (specialContent) {
     sections.push(
-      <section key="special" className="synth-all-section bg-[#1a1a1a] rounded-lg p-3 border border-dark-border">
+      <section key="special" className="synth-all-section bg-dark-bgSecondary rounded-lg p-3 border border-dark-border">
         {specialContent}
       </section>
     );
@@ -335,8 +335,8 @@ function renderOscillatorTab(
 
   return (
     <div className="synth-tab-section p-4">
-      <section className="bg-[#1a1a1a] rounded-xl p-4 border border-dark-border">
-        <SectionHeader color="#4a9eff" title="Oscillator" />
+      <section className="bg-dark-bgSecondary rounded-xl p-4 border border-dark-border">
+        <SectionHeader tone="primary" title="Oscillator" />
 
         {/* Waveform Selector */}
         <div className="mb-4">
@@ -357,7 +357,7 @@ function renderOscillatorTab(
             onChange={(v) => updateOscillator('detune', v)}
             label="Detune"
             unit=""
-            color="#4a9eff"
+            tone="primary"
             bipolar
           />
           <Knob
@@ -366,7 +366,7 @@ function renderOscillatorTab(
             max={2}
             onChange={(v) => updateOscillator('octave', v)}
             label="Octave"
-            color="#4a9eff"
+            tone="primary"
             formatValue={(v) => v > 0 ? `+${v}` : v.toString()}
           />
         </div>
@@ -388,8 +388,8 @@ function renderEnvelopeTab(
     <div className="synth-tab-section p-4 space-y-4">
       {/* Amplitude Envelope */}
       {instrument.envelope && (
-        <section className="bg-[#1a1a1a] rounded-xl p-4 border border-dark-border">
-          <SectionHeader color="#22c55e" title="Amplitude Envelope" />
+        <section className="bg-dark-bgSecondary rounded-xl p-4 border border-dark-border">
+          <SectionHeader tone="success" title="Amplitude Envelope" />
 
           <div className="flex gap-4">
             <div className="flex-1">
@@ -416,7 +416,7 @@ function renderEnvelopeTab(
                 onChange={(v) => updateEnvelope('attack', v)}
                 label="A"
                
-                color="#22c55e"
+                tone="success"
                 formatValue={(v) => `${Math.round(v)}ms`}
               />
               <Knob
@@ -426,7 +426,7 @@ function renderEnvelopeTab(
                 onChange={(v) => updateEnvelope('decay', v)}
                 label="D"
                
-                color="#22c55e"
+                tone="success"
                 formatValue={(v) => `${Math.round(v)}ms`}
               />
               <Knob
@@ -436,7 +436,7 @@ function renderEnvelopeTab(
                 onChange={(v) => updateEnvelope('sustain', v)}
                 label="S"
                
-                color="#22c55e"
+                tone="success"
                 formatValue={(v) => `${Math.round(v)}%`}
               />
               <Knob
@@ -446,7 +446,7 @@ function renderEnvelopeTab(
                 onChange={(v) => updateEnvelope('release', v)}
                 label="R"
                
-                color="#22c55e"
+                tone="success"
                 formatValue={(v) => `${Math.round(v)}ms`}
               />
             </div>
@@ -455,7 +455,7 @@ function renderEnvelopeTab(
       )}
 
       {/* Pitch Envelope Section */}
-      <section className="bg-[#1a1a1a] rounded-xl p-4 border border-dark-border">
+      <section className="bg-dark-bgSecondary rounded-xl p-4 border border-dark-border">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
             <div className="w-1 h-4 bg-orange-500 rounded-full" />
@@ -483,7 +483,7 @@ function renderEnvelopeTab(
             onChange={(v) => updatePitchEnvelope('amount', v)}
             label="Amt"
            
-            color="#f97316"
+            tone="warning"
             formatValue={(v) => `${v > 0 ? '+' : ''}${Math.round(v)}st`}
           />
           <Knob
@@ -493,7 +493,7 @@ function renderEnvelopeTab(
             onChange={(v) => updatePitchEnvelope('attack', v)}
             label="A"
            
-            color="#f97316"
+            tone="warning"
             formatValue={(v) => `${Math.round(v)}ms`}
           />
           <Knob
@@ -503,7 +503,7 @@ function renderEnvelopeTab(
             onChange={(v) => updatePitchEnvelope('decay', v)}
             label="D"
            
-            color="#f97316"
+            tone="warning"
             formatValue={(v) => `${Math.round(v)}ms`}
           />
           <Knob
@@ -513,7 +513,7 @@ function renderEnvelopeTab(
             onChange={(v) => updatePitchEnvelope('sustain', v)}
             label="S"
            
-            color="#f97316"
+            tone="warning"
             formatValue={(v) => `${Math.round(v)}%`}
           />
           <Knob
@@ -523,7 +523,7 @@ function renderEnvelopeTab(
             onChange={(v) => updatePitchEnvelope('release', v)}
             label="R"
            
-            color="#f97316"
+            tone="warning"
             formatValue={(v) => `${Math.round(v)}ms`}
           />
         </div>
@@ -544,8 +544,8 @@ function renderFilterTab(
 
   return (
     <div className="synth-tab-section p-4">
-      <section className="bg-[#1a1a1a] rounded-xl p-4 border border-dark-border">
-        <SectionHeader color="#ff6b6b" title="Filter" />
+      <section className="bg-dark-bgSecondary rounded-xl p-4 border border-dark-border">
+        <SectionHeader tone="error" title="Filter" />
 
         {/* Filter Type Buttons */}
         <div className="flex gap-1 mb-4">
@@ -589,7 +589,7 @@ function renderFilterTab(
               max={20000}
               onChange={(v) => updateFilter('frequency', v)}
               label="Cutoff"
-              color="#ff6b6b"
+              tone="error"
               formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`}
             />
             <Knob
@@ -598,7 +598,7 @@ function renderFilterTab(
               max={100}
               onChange={(v) => updateFilter('Q', v)}
               label="Reso"
-              color="#ff6b6b"
+              tone="error"
               formatValue={(v) => `${Math.round(v)}%`}
             />
           </div>
@@ -621,7 +621,7 @@ function renderModulationTab(
 
   return (
     <div className="synth-tab-section p-4">
-      <section className="bg-[#1a1a1a] rounded-xl p-4 border border-dark-border">
+      <section className="bg-dark-bgSecondary rounded-xl p-4 border border-dark-border">
         <LFOControls
           instrument={instrument}
           onChange={onChange}
@@ -641,8 +641,8 @@ function renderOutputTab(
 ): React.ReactNode {
   return (
     <div className="synth-tab-section p-4">
-      <section className="bg-[#1a1a1a] rounded-xl p-4 border border-dark-border">
-        <SectionHeader color="#a855f7" title="Output" />
+      <section className="bg-dark-bgSecondary rounded-xl p-4 border border-dark-border">
+        <SectionHeader tone="secondary" title="Output" />
 
         <div className="grid grid-cols-2 gap-3">
           <Knob
@@ -653,7 +653,7 @@ function renderOutputTab(
             label="Volume"
             unit="dB"
            
-            color="#a855f7"
+            tone="secondary"
           />
           <Knob
             value={instrument.pan}
@@ -661,7 +661,7 @@ function renderOutputTab(
             max={100}
             onChange={(v) => onChange({ pan: v })}
             label="Pan"
-            color="#a855f7"
+            tone="secondary"
             bipolar
             formatValue={(v) => v === 0 ? 'C' : v < 0 ? `L${Math.abs(v)}` : `R${v}`}
           />
@@ -709,12 +709,12 @@ export function renderSpecialParameters(
     // FM SYNTH
     case 'FMSynth':
       return (
-        <section className="bg-[#1a1a1a] rounded-xl p-4 border border-dark-border">
-          <SectionHeader color="#22d3ee" title="FM Synthesis" />
+        <section className="bg-dark-bgSecondary rounded-xl p-4 border border-dark-border">
+          <SectionHeader tone="primary" title="FM Synthesis" />
           <div className="grid grid-cols-2 gap-3">
-            <Knob value={params.modulationIndex ?? 10} min={0} max={100} onChange={(v) => updateParam('modulationIndex', v)} label="Mod Index" color="#22d3ee" formatValue={(v) => v.toFixed(1)} />
-            <Knob value={params.harmonicity ?? 3} min={0.1} max={20} step={0.1} onChange={(v) => updateParam('harmonicity', v)} label="Harmonicity" color="#22d3ee" formatValue={(v) => v.toFixed(2)} />
-            <Knob value={params.modulationEnvAmount ?? 50} min={0} max={100} onChange={(v) => updateParam('modulationEnvAmount', v)} label="Mod Env" color="#22d3ee" formatValue={(v) => `${Math.round(v)}%`} />
+            <Knob value={params.modulationIndex ?? 10} min={0} max={100} onChange={(v) => updateParam('modulationIndex', v)} label="Mod Index" tone="primary" formatValue={(v) => v.toFixed(1)} />
+            <Knob value={params.harmonicity ?? 3} min={0.1} max={20} step={0.1} onChange={(v) => updateParam('harmonicity', v)} label="Harmonicity" tone="primary" formatValue={(v) => v.toFixed(2)} />
+            <Knob value={params.modulationEnvAmount ?? 50} min={0} max={100} onChange={(v) => updateParam('modulationEnvAmount', v)} label="Mod Env" tone="primary" formatValue={(v) => `${Math.round(v)}%`} />
           </div>
         </section>
       );
@@ -722,11 +722,11 @@ export function renderSpecialParameters(
     // AM SYNTH
     case 'ToneAM':
       return (
-        <section className="bg-[#1a1a1a] rounded-xl p-4 border border-dark-border">
-          <SectionHeader color="#14b8a6" title="AM Synthesis" />
+        <section className="bg-dark-bgSecondary rounded-xl p-4 border border-dark-border">
+          <SectionHeader tone="primary" title="AM Synthesis" />
           <div className="grid grid-cols-2 gap-3">
-            <Knob value={params.harmonicity ?? 3} min={0.1} max={20} step={0.1} onChange={(v) => updateParam('harmonicity', v)} label="Harmonicity" color="#14b8a6" formatValue={(v) => v.toFixed(2)} />
-            <Knob value={params.modulationDepth ?? 50} min={0} max={100} onChange={(v) => updateParam('modulationDepth', v)} label="Depth" color="#14b8a6" formatValue={(v) => `${Math.round(v)}%`} />
+            <Knob value={params.harmonicity ?? 3} min={0.1} max={20} step={0.1} onChange={(v) => updateParam('harmonicity', v)} label="Harmonicity" tone="primary" formatValue={(v) => v.toFixed(2)} />
+            <Knob value={params.modulationDepth ?? 50} min={0} max={100} onChange={(v) => updateParam('modulationDepth', v)} label="Depth" tone="primary" formatValue={(v) => `${Math.round(v)}%`} />
           </div>
         </section>
       );
@@ -734,12 +734,12 @@ export function renderSpecialParameters(
     // PLUCK SYNTH
     case 'PluckSynth':
       return (
-        <section className="bg-[#1a1a1a] rounded-xl p-4 border border-dark-border">
-          <SectionHeader color="#f59e0b" title="Pluck Parameters" />
+        <section className="bg-dark-bgSecondary rounded-xl p-4 border border-dark-border">
+          <SectionHeader tone="warning" title="Pluck Parameters" />
           <div className="grid grid-cols-2 gap-3">
-            <Knob value={params.attackNoise ?? 1} min={0} max={10} step={0.1} onChange={(v) => updateParam('attackNoise', v)} label="Attack" color="#f59e0b" formatValue={(v) => v.toFixed(1)} />
-            <Knob value={params.dampening ?? 4000} min={100} max={10000} onChange={(v) => updateParam('dampening', v)} label="Dampening" color="#f59e0b" formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
-            <Knob value={params.resonance ?? 0.9} min={0.1} max={0.999} step={0.001} onChange={(v) => updateParam('resonance', v)} label="Resonance" color="#f59e0b" formatValue={(v) => v.toFixed(3)} />
+            <Knob value={params.attackNoise ?? 1} min={0} max={10} step={0.1} onChange={(v) => updateParam('attackNoise', v)} label="Attack" tone="warning" formatValue={(v) => v.toFixed(1)} />
+            <Knob value={params.dampening ?? 4000} min={100} max={10000} onChange={(v) => updateParam('dampening', v)} label="Dampening" tone="warning" formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
+            <Knob value={params.resonance ?? 0.9} min={0.1} max={0.999} step={0.001} onChange={(v) => updateParam('resonance', v)} label="Resonance" tone="warning" formatValue={(v) => v.toFixed(3)} />
           </div>
         </section>
       );
@@ -747,11 +747,11 @@ export function renderSpecialParameters(
     // MEMBRANE SYNTH
     case 'MembraneSynth':
       return (
-        <section className="bg-[#1a1a1a] rounded-xl p-4 border border-dark-border">
-          <SectionHeader color="#f97316" title="Membrane Parameters" />
+        <section className="bg-dark-bgSecondary rounded-xl p-4 border border-dark-border">
+          <SectionHeader tone="warning" title="Membrane Parameters" />
           <div className="grid grid-cols-2 gap-3">
-            <Knob value={params.pitchDecay ?? 0.05} min={0.001} max={1} step={0.001} onChange={(v) => updateParam('pitchDecay', v)} label="Pitch Decay" color="#f97316" formatValue={(v) => `${(v * 1000).toFixed(0)}ms`} />
-            <Knob value={params.octaves ?? 10} min={0.5} max={20} step={0.5} onChange={(v) => updateParam('octaves', v)} label="Octaves" color="#f97316" formatValue={(v) => v.toFixed(1)} />
+            <Knob value={params.pitchDecay ?? 0.05} min={0.001} max={1} step={0.001} onChange={(v) => updateParam('pitchDecay', v)} label="Pitch Decay" tone="warning" formatValue={(v) => `${(v * 1000).toFixed(0)}ms`} />
+            <Knob value={params.octaves ?? 10} min={0.5} max={20} step={0.5} onChange={(v) => updateParam('octaves', v)} label="Octaves" tone="warning" formatValue={(v) => v.toFixed(1)} />
           </div>
         </section>
       );
@@ -759,13 +759,13 @@ export function renderSpecialParameters(
     // METAL SYNTH
     case 'MetalSynth':
       return (
-        <section className="bg-[#1a1a1a] rounded-xl p-4 border border-dark-border">
-          <SectionHeader color="#ef4444" title="Metal Parameters" />
+        <section className="bg-dark-bgSecondary rounded-xl p-4 border border-dark-border">
+          <SectionHeader tone="error" title="Metal Parameters" />
           <div className="grid grid-cols-2 gap-3">
-            <Knob value={params.frequency ?? 200} min={50} max={1000} onChange={(v) => updateParam('frequency', v)} label="Frequency" color="#ef4444" formatValue={(v) => `${Math.round(v)}Hz`} />
-            <Knob value={params.harmonicity ?? 5.1} min={0.5} max={20} step={0.1} onChange={(v) => updateParam('harmonicity', v)} label="Harmonicity" color="#ef4444" formatValue={(v) => v.toFixed(1)} />
-            <Knob value={params.modulationIndex ?? 32} min={1} max={100} onChange={(v) => updateParam('modulationIndex', v)} label="Mod Index" color="#ef4444" formatValue={(v) => Math.round(v).toString()} />
-            <Knob value={params.resonance ?? 4000} min={100} max={8000} onChange={(v) => updateParam('resonance', v)} label="Resonance" color="#ef4444" formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
+            <Knob value={params.frequency ?? 200} min={50} max={1000} onChange={(v) => updateParam('frequency', v)} label="Frequency" tone="error" formatValue={(v) => `${Math.round(v)}Hz`} />
+            <Knob value={params.harmonicity ?? 5.1} min={0.5} max={20} step={0.1} onChange={(v) => updateParam('harmonicity', v)} label="Harmonicity" tone="error" formatValue={(v) => v.toFixed(1)} />
+            <Knob value={params.modulationIndex ?? 32} min={1} max={100} onChange={(v) => updateParam('modulationIndex', v)} label="Mod Index" tone="error" formatValue={(v) => Math.round(v).toString()} />
+            <Knob value={params.resonance ?? 4000} min={100} max={8000} onChange={(v) => updateParam('resonance', v)} label="Resonance" tone="error" formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
           </div>
         </section>
       );
@@ -773,8 +773,8 @@ export function renderSpecialParameters(
     // NOISE SYNTH
     case 'NoiseSynth':
       return (
-        <section className="bg-[#1a1a1a] rounded-xl p-4 border border-dark-border">
-          <SectionHeader color="#6b7280" title="Noise Type" />
+        <section className="bg-dark-bgSecondary rounded-xl p-4 border border-dark-border">
+          <SectionHeader tone="neutral" title="Noise Type" />
           <div className="flex gap-2">
             {['white', 'pink', 'brown'].map((type) => (
               <button
@@ -792,12 +792,12 @@ export function renderSpecialParameters(
     // DUO SYNTH
     case 'DuoSynth':
       return (
-        <section className="bg-[#1a1a1a] rounded-xl p-4 border border-dark-border">
-          <SectionHeader color="#8b5cf6" title="Duo Parameters" />
+        <section className="bg-dark-bgSecondary rounded-xl p-4 border border-dark-border">
+          <SectionHeader tone="secondary" title="Duo Parameters" />
           <div className="grid grid-cols-2 gap-3">
-            <Knob value={params.vibratoAmount ?? 0.5} min={0} max={1} step={0.01} onChange={(v) => updateParam('vibratoAmount', v)} label="Vibrato" color="#8b5cf6" formatValue={(v) => `${Math.round(v * 100)}%`} />
-            <Knob value={params.vibratoRate ?? 5} min={0.1} max={20} step={0.1} onChange={(v) => updateParam('vibratoRate', v)} label="Vib Rate" color="#8b5cf6" formatValue={(v) => `${v.toFixed(1)}Hz`} />
-            <Knob value={params.harmonicity ?? 1.5} min={0.5} max={4} step={0.1} onChange={(v) => updateParam('harmonicity', v)} label="Harmonicity" color="#8b5cf6" formatValue={(v) => v.toFixed(2)} />
+            <Knob value={params.vibratoAmount ?? 0.5} min={0} max={1} step={0.01} onChange={(v) => updateParam('vibratoAmount', v)} label="Vibrato" tone="secondary" formatValue={(v) => `${Math.round(v * 100)}%`} />
+            <Knob value={params.vibratoRate ?? 5} min={0.1} max={20} step={0.1} onChange={(v) => updateParam('vibratoRate', v)} label="Vib Rate" tone="secondary" formatValue={(v) => `${v.toFixed(1)}Hz`} />
+            <Knob value={params.harmonicity ?? 1.5} min={0.5} max={4} step={0.1} onChange={(v) => updateParam('harmonicity', v)} label="Harmonicity" tone="secondary" formatValue={(v) => v.toFixed(2)} />
           </div>
         </section>
       );
@@ -805,10 +805,10 @@ export function renderSpecialParameters(
     // MONO SYNTH
     case 'MonoSynth':
       return (
-        <section className="bg-[#1a1a1a] rounded-xl p-4 border border-dark-border">
-          <SectionHeader color="#ec4899" title="Mono Parameters" />
+        <section className="bg-dark-bgSecondary rounded-xl p-4 border border-dark-border">
+          <SectionHeader tone="secondary" title="Mono Parameters" />
           <div className="grid grid-cols-2 gap-3">
-            <Knob value={params.portamento ?? 0} min={0} max={1000} onChange={(v) => updateParam('portamento', v)} label="Glide" color="#ec4899" formatValue={(v) => `${Math.round(v)}ms`} />
+            <Knob value={params.portamento ?? 0} min={0} max={1000} onChange={(v) => updateParam('portamento', v)} label="Glide" tone="secondary" formatValue={(v) => `${Math.round(v)}ms`} />
           </div>
         </section>
       );
@@ -820,14 +820,14 @@ export function renderSpecialParameters(
       const pwm = ssConfig.pwm ?? { enabled: false, width: 50, modRate: 0.5, modDepth: 0 };
       const pEnv = ssConfig.pitchEnvelope ?? { enabled: false, amount: 0, attack: 0, decay: 100 };
       return (
-        <section className="bg-[#1a1a1a] rounded-xl p-4 border border-dark-border">
-          <SectionHeader color="#f43f5e" title="SuperSaw" />
+        <section className="bg-dark-bgSecondary rounded-xl p-4 border border-dark-border">
+          <SectionHeader tone="error" title="SuperSaw" />
           <div className="grid grid-cols-2 gap-3 mb-4">
-            <Knob value={ssConfig.voices} min={3} max={9} step={1} onChange={(v) => onChange({ superSaw: { ...ssConfig, voices: Math.round(v) } })} label="Voices" color="#f43f5e" formatValue={(v) => Math.round(v).toString()} />
-            <Knob value={ssConfig.detune} min={0} max={100} onChange={(v) => onChange({ superSaw: { ...ssConfig, detune: v } })} label="Detune" color="#f43f5e" formatValue={(v) => `${Math.round(v)}`} />
-            <Knob value={ssConfig.mix} min={0} max={100} onChange={(v) => onChange({ superSaw: { ...ssConfig, mix: v } })} label="Mix" color="#f43f5e" formatValue={(v) => `${Math.round(v)}%`} />
-            <Knob value={ssConfig.stereoSpread} min={0} max={100} onChange={(v) => onChange({ superSaw: { ...ssConfig, stereoSpread: v } })} label="Width" color="#f43f5e" formatValue={(v) => `${Math.round(v)}%`} />
-            <Knob value={ssConfig.analogDrift ?? 0} min={0} max={100} onChange={(v) => onChange({ superSaw: { ...ssConfig, analogDrift: v } })} label="Drift" color="#f43f5e" formatValue={(v) => `${Math.round(v)}%`} />
+            <Knob value={ssConfig.voices} min={3} max={9} step={1} onChange={(v) => onChange({ superSaw: { ...ssConfig, voices: Math.round(v) } })} label="Voices" tone="error" formatValue={(v) => Math.round(v).toString()} />
+            <Knob value={ssConfig.detune} min={0} max={100} onChange={(v) => onChange({ superSaw: { ...ssConfig, detune: v } })} label="Detune" tone="error" formatValue={(v) => `${Math.round(v)}`} />
+            <Knob value={ssConfig.mix} min={0} max={100} onChange={(v) => onChange({ superSaw: { ...ssConfig, mix: v } })} label="Mix" tone="error" formatValue={(v) => `${Math.round(v)}%`} />
+            <Knob value={ssConfig.stereoSpread} min={0} max={100} onChange={(v) => onChange({ superSaw: { ...ssConfig, stereoSpread: v } })} label="Width" tone="error" formatValue={(v) => `${Math.round(v)}%`} />
+            <Knob value={ssConfig.analogDrift ?? 0} min={0} max={100} onChange={(v) => onChange({ superSaw: { ...ssConfig, analogDrift: v } })} label="Drift" tone="error" formatValue={(v) => `${Math.round(v)}%`} />
           </div>
 
           <div className="pt-3 border-t border-dark-borderLight mb-3">
@@ -882,7 +882,7 @@ export function renderSpecialParameters(
                     options={[{ value: 'sine', label: 'Sine' }, { value: 'square', label: 'Square' }]}
                   />
                 </div>
-                <Knob value={sub.level} min={0} max={100} onChange={(v) => onChange({ superSaw: { ...ssConfig, sub: { ...sub, level: v } } })} label="Level" color="#f43f5e" formatValue={(v) => `${Math.round(v)}%`} />
+                <Knob value={sub.level} min={0} max={100} onChange={(v) => onChange({ superSaw: { ...ssConfig, sub: { ...sub, level: v } } })} label="Level" tone="error" formatValue={(v) => `${Math.round(v)}%`} />
               </div>
             )}
           </div>
@@ -897,9 +897,9 @@ export function renderSpecialParameters(
             </div>
             {pwm.enabled && (
               <div className="grid grid-cols-3 gap-2">
-                <Knob value={pwm.width} min={10} max={90} onChange={(v) => onChange({ superSaw: { ...ssConfig, pwm: { ...pwm, width: v } } })} label="Width" color="#f43f5e" formatValue={(v) => `${Math.round(v)}%`} />
-                <Knob value={pwm.modRate} min={0} max={10} onChange={(v) => onChange({ superSaw: { ...ssConfig, pwm: { ...pwm, modRate: v } } })} label="Rate" color="#f43f5e" formatValue={(v) => `${v.toFixed(2)}Hz`} />
-                <Knob value={pwm.modDepth} min={0} max={100} onChange={(v) => onChange({ superSaw: { ...ssConfig, pwm: { ...pwm, modDepth: v } } })} label="Depth" color="#f43f5e" formatValue={(v) => `${Math.round(v)}%`} />
+                <Knob value={pwm.width} min={10} max={90} onChange={(v) => onChange({ superSaw: { ...ssConfig, pwm: { ...pwm, width: v } } })} label="Width" tone="error" formatValue={(v) => `${Math.round(v)}%`} />
+                <Knob value={pwm.modRate} min={0} max={10} onChange={(v) => onChange({ superSaw: { ...ssConfig, pwm: { ...pwm, modRate: v } } })} label="Rate" tone="error" formatValue={(v) => `${v.toFixed(2)}Hz`} />
+                <Knob value={pwm.modDepth} min={0} max={100} onChange={(v) => onChange({ superSaw: { ...ssConfig, pwm: { ...pwm, modDepth: v } } })} label="Depth" tone="error" formatValue={(v) => `${Math.round(v)}%`} />
               </div>
             )}
           </div>
@@ -907,10 +907,10 @@ export function renderSpecialParameters(
           <div className="pt-3 border-t border-dark-borderLight mb-3">
             <p className="text-[10px] font-mono text-text-muted mb-2">FILTER</p>
             <div className="grid grid-cols-2 gap-3">
-              <Knob value={ssConfig.filter.cutoff} min={20} max={20000} onChange={(v) => onChange({ superSaw: { ...ssConfig, filter: { ...ssConfig.filter, cutoff: v } } })} label="Cutoff" color="#f43f5e" formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
-              <Knob value={ssConfig.filter.resonance} min={0} max={100} onChange={(v) => onChange({ superSaw: { ...ssConfig, filter: { ...ssConfig.filter, resonance: v } } })} label="Reso" color="#f43f5e" formatValue={(v) => `${Math.round(v)}%`} />
-              <Knob value={ssConfig.filter.envelopeAmount} min={-100} max={100} onChange={(v) => onChange({ superSaw: { ...ssConfig, filter: { ...ssConfig.filter, envelopeAmount: v } } })} label="Env Amt" color="#f43f5e" bipolar formatValue={(v) => `${Math.round(v)}%`} />
-              <Knob value={ssConfig.filter.keyTracking ?? 0} min={0} max={100} onChange={(v) => onChange({ superSaw: { ...ssConfig, filter: { ...ssConfig.filter, keyTracking: v } } })} label="Key Trk" color="#f43f5e" formatValue={(v) => `${Math.round(v)}%`} />
+              <Knob value={ssConfig.filter.cutoff} min={20} max={20000} onChange={(v) => onChange({ superSaw: { ...ssConfig, filter: { ...ssConfig.filter, cutoff: v } } })} label="Cutoff" tone="error" formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
+              <Knob value={ssConfig.filter.resonance} min={0} max={100} onChange={(v) => onChange({ superSaw: { ...ssConfig, filter: { ...ssConfig.filter, resonance: v } } })} label="Reso" tone="error" formatValue={(v) => `${Math.round(v)}%`} />
+              <Knob value={ssConfig.filter.envelopeAmount} min={-100} max={100} onChange={(v) => onChange({ superSaw: { ...ssConfig, filter: { ...ssConfig.filter, envelopeAmount: v } } })} label="Env Amt" tone="error" bipolar formatValue={(v) => `${Math.round(v)}%`} />
+              <Knob value={ssConfig.filter.keyTracking ?? 0} min={0} max={100} onChange={(v) => onChange({ superSaw: { ...ssConfig, filter: { ...ssConfig.filter, keyTracking: v } } })} label="Key Trk" tone="error" formatValue={(v) => `${Math.round(v)}%`} />
             </div>
           </div>
 
@@ -924,9 +924,9 @@ export function renderSpecialParameters(
             </div>
             {pEnv.enabled && (
               <div className="grid grid-cols-3 gap-2">
-                <Knob value={pEnv.amount} min={-24} max={24} onChange={(v) => onChange({ superSaw: { ...ssConfig, pitchEnvelope: { ...pEnv, amount: v } } })} label="Amount" color="#f43f5e" bipolar formatValue={(v) => `${v > 0 ? '+' : ''}${Math.round(v)}st`} />
-                <Knob value={pEnv.attack} min={0} max={2000} onChange={(v) => onChange({ superSaw: { ...ssConfig, pitchEnvelope: { ...pEnv, attack: v } } })} label="Attack" color="#f43f5e" formatValue={(v) => `${Math.round(v)}ms`} />
-                <Knob value={pEnv.decay} min={0} max={2000} onChange={(v) => onChange({ superSaw: { ...ssConfig, pitchEnvelope: { ...pEnv, decay: v } } })} label="Decay" color="#f43f5e" formatValue={(v) => `${Math.round(v)}ms`} />
+                <Knob value={pEnv.amount} min={-24} max={24} onChange={(v) => onChange({ superSaw: { ...ssConfig, pitchEnvelope: { ...pEnv, amount: v } } })} label="Amount" tone="error" bipolar formatValue={(v) => `${v > 0 ? '+' : ''}${Math.round(v)}st`} />
+                <Knob value={pEnv.attack} min={0} max={2000} onChange={(v) => onChange({ superSaw: { ...ssConfig, pitchEnvelope: { ...pEnv, attack: v } } })} label="Attack" tone="error" formatValue={(v) => `${Math.round(v)}ms`} />
+                <Knob value={pEnv.decay} min={0} max={2000} onChange={(v) => onChange({ superSaw: { ...ssConfig, pitchEnvelope: { ...pEnv, decay: v } } })} label="Decay" tone="error" formatValue={(v) => `${Math.round(v)}ms`} />
               </div>
             )}
           </div>
@@ -938,16 +938,16 @@ export function renderSpecialParameters(
     case 'PolySynth': {
       const psConfig = instrument.polySynth || DEFAULT_POLYSYNTH;
       return (
-        <section className="bg-[#1a1a1a] rounded-xl p-4 border border-dark-border">
-          <SectionHeader color="#06b6d4" title="PolySynth" />
+        <section className="bg-dark-bgSecondary rounded-xl p-4 border border-dark-border">
+          <SectionHeader tone="primary" title="PolySynth" />
           <div className="flex gap-2 mb-3">
             {(['Synth', 'FMSynth', 'ToneAM'] as const).map((type) => (
               <button key={type} onClick={() => onChange({ polySynth: { ...psConfig, voiceType: type } })} className={`flex-1 px-2 py-1.5 rounded font-bold text-xs transition-all ${psConfig.voiceType === type ? 'bg-accent-highlight/20 border border-accent-highlight text-accent-highlight' : 'bg-dark-bgTertiary border border-dark-borderLight text-text-secondary hover:border-dark-borderLight'}`}>{type}</button>
             ))}
           </div>
           <div className="grid grid-cols-2 gap-3 mb-3">
-            <Knob value={psConfig.voiceCount} min={1} max={16} onChange={(v) => onChange({ polySynth: { ...psConfig, voiceCount: Math.round(v) } })} label="Voices" color="#06b6d4" formatValue={(v) => Math.round(v).toString()} />
-            <Knob value={psConfig.portamento} min={0} max={1000} onChange={(v) => onChange({ polySynth: { ...psConfig, portamento: v } })} label="Portamento" color="#06b6d4" formatValue={(v) => `${Math.round(v)}ms`} />
+            <Knob value={psConfig.voiceCount} min={1} max={16} onChange={(v) => onChange({ polySynth: { ...psConfig, voiceCount: Math.round(v) } })} label="Voices" tone="primary" formatValue={(v) => Math.round(v).toString()} />
+            <Knob value={psConfig.portamento} min={0} max={1000} onChange={(v) => onChange({ polySynth: { ...psConfig, portamento: v } })} label="Portamento" tone="primary" formatValue={(v) => `${Math.round(v)}ms`} />
           </div>
           <div className="pt-3 border-t border-dark-borderLight">
             <p className="text-xs text-text-muted mb-2">VOICE STEAL MODE</p>
@@ -966,8 +966,8 @@ export function renderSpecialParameters(
       const orgConfig = instrument.organ || DEFAULT_ORGAN;
       const drawbarLabels = ["16'", "5⅓'", "8'", "4'", "2⅔'", "2'", "1⅗'", "1⅓'", "1'"];
       return (
-        <section className="bg-[#1a1a1a] rounded-xl p-4 border border-dark-border">
-          <SectionHeader color="#84cc16" title="Drawbars" />
+        <section className="bg-dark-bgSecondary rounded-xl p-4 border border-dark-border">
+          <SectionHeader tone="success" title="Drawbars" />
           <div className="flex justify-between gap-1 mb-3">
             {orgConfig.drawbars.map((value, i) => (
               <div key={i} className="flex flex-col items-center">
@@ -983,7 +983,7 @@ export function renderSpecialParameters(
                     onChange({ organ: { ...orgConfig, drawbars: newDrawbars } }); 
                   }}
                   label={drawbarLabels[i]}
-                  color="#84cc16"
+                  tone="success"
                   formatValue={(v) => `${Math.round(v)}`}
                 />
               </div>
@@ -1001,7 +1001,7 @@ export function renderSpecialParameters(
                 ))}
               </div>
             )}
-            <Knob value={orgConfig.keyClick} min={0} max={100} onChange={(v) => onChange({ organ: { ...orgConfig, keyClick: v } })} label="Click" color="#84cc16" formatValue={(v) => `${Math.round(v)}%`} />
+            <Knob value={orgConfig.keyClick} min={0} max={100} onChange={(v) => onChange({ organ: { ...orgConfig, keyClick: v } })} label="Click" tone="success" formatValue={(v) => `${Math.round(v)}%`} />
           </div>
         </section>
       );
@@ -1018,10 +1018,10 @@ export function renderSpecialParameters(
             const kick = dmConfig.kick || DEFAULT_DRUM_MACHINE.kick!;
             return (
               <div className="grid grid-cols-2 gap-3">
-                <Knob value={kick.pitch} min={30} max={100} onChange={(v) => onChange({ drumMachine: { ...dmConfig, kick: { ...kick, pitch: v } } })} label="Pitch" color="#ef4444" formatValue={(v) => `${Math.round(v)}Hz`} />
-                <Knob value={kick.decay} min={50} max={1000} onChange={(v) => onChange({ drumMachine: { ...dmConfig, kick: { ...kick, decay: v } } })} label="Decay" color="#ef4444" formatValue={(v) => `${Math.round(v)}ms`} />
-                <Knob value={kick.tone} min={0} max={100} onChange={(v) => onChange({ drumMachine: { ...dmConfig, kick: { ...kick, tone: v } } })} label="Tone" color="#ef4444" formatValue={(v) => `${Math.round(v)}%`} />
-                <Knob value={kick.drive} min={0} max={100} onChange={(v) => onChange({ drumMachine: { ...dmConfig, kick: { ...kick, drive: v } } })} label="Drive" color="#ef4444" formatValue={(v) => `${Math.round(v)}%`} />
+                <Knob value={kick.pitch} min={30} max={100} onChange={(v) => onChange({ drumMachine: { ...dmConfig, kick: { ...kick, pitch: v } } })} label="Pitch" tone="error" formatValue={(v) => `${Math.round(v)}Hz`} />
+                <Knob value={kick.decay} min={50} max={1000} onChange={(v) => onChange({ drumMachine: { ...dmConfig, kick: { ...kick, decay: v } } })} label="Decay" tone="error" formatValue={(v) => `${Math.round(v)}ms`} />
+                <Knob value={kick.tone} min={0} max={100} onChange={(v) => onChange({ drumMachine: { ...dmConfig, kick: { ...kick, tone: v } } })} label="Tone" tone="error" formatValue={(v) => `${Math.round(v)}%`} />
+                <Knob value={kick.drive} min={0} max={100} onChange={(v) => onChange({ drumMachine: { ...dmConfig, kick: { ...kick, drive: v } } })} label="Drive" tone="error" formatValue={(v) => `${Math.round(v)}%`} />
               </div>
             );
           }
@@ -1029,10 +1029,10 @@ export function renderSpecialParameters(
             const snare = dmConfig.snare || DEFAULT_DRUM_MACHINE.snare!;
             return (
               <div className="grid grid-cols-2 gap-3">
-                <Knob value={snare.pitch} min={100} max={400} onChange={(v) => onChange({ drumMachine: { ...dmConfig, snare: { ...snare, pitch: v } } })} label="Pitch" color="#f97316" formatValue={(v) => `${Math.round(v)}Hz`} />
-                <Knob value={snare.decay} min={50} max={500} onChange={(v) => onChange({ drumMachine: { ...dmConfig, snare: { ...snare, decay: v } } })} label="Decay" color="#f97316" formatValue={(v) => `${Math.round(v)}ms`} />
-                <Knob value={snare.tone} min={0} max={100} onChange={(v) => onChange({ drumMachine: { ...dmConfig, snare: { ...snare, tone: v } } })} label="Tone" color="#f97316" formatValue={(v) => `${Math.round(v)}%`} />
-                <Knob value={snare.snappy} min={0} max={100} onChange={(v) => onChange({ drumMachine: { ...dmConfig, snare: { ...snare, snappy: v } } })} label="Snappy" color="#f97316" formatValue={(v) => `${Math.round(v)}%`} />
+                <Knob value={snare.pitch} min={100} max={400} onChange={(v) => onChange({ drumMachine: { ...dmConfig, snare: { ...snare, pitch: v } } })} label="Pitch" tone="warning" formatValue={(v) => `${Math.round(v)}Hz`} />
+                <Knob value={snare.decay} min={50} max={500} onChange={(v) => onChange({ drumMachine: { ...dmConfig, snare: { ...snare, decay: v } } })} label="Decay" tone="warning" formatValue={(v) => `${Math.round(v)}ms`} />
+                <Knob value={snare.tone} min={0} max={100} onChange={(v) => onChange({ drumMachine: { ...dmConfig, snare: { ...snare, tone: v } } })} label="Tone" tone="warning" formatValue={(v) => `${Math.round(v)}%`} />
+                <Knob value={snare.snappy} min={0} max={100} onChange={(v) => onChange({ drumMachine: { ...dmConfig, snare: { ...snare, snappy: v } } })} label="Snappy" tone="warning" formatValue={(v) => `${Math.round(v)}%`} />
               </div>
             );
           }
@@ -1042,8 +1042,8 @@ export function renderSpecialParameters(
       };
 
       return (
-        <section className="bg-[#1a1a1a] rounded-xl p-4 border border-dark-border">
-          <SectionHeader color="#ef4444" title={`${drumType.toUpperCase()} Parameters`} />
+        <section className="bg-dark-bgSecondary rounded-xl p-4 border border-dark-border">
+          <SectionHeader tone="error" title={`${drumType.toUpperCase()} Parameters`} />
           {renderDrumParams()}
         </section>
       );
@@ -1053,20 +1053,20 @@ export function renderSpecialParameters(
     case 'ChipSynth': {
       const chipConfig = instrument.chipSynth || DEFAULT_CHIP_SYNTH;
       return (
-        <section className="bg-[#1a1a1a] rounded-xl p-4 border border-dark-border">
-          <SectionHeader color="#22d3ee" title="Chip Parameters" />
+        <section className="bg-dark-bgSecondary rounded-xl p-4 border border-dark-border">
+          <SectionHeader tone="primary" title="Chip Parameters" />
           <div className="flex gap-1 mb-3">
             {(['pulse1', 'pulse2', 'triangle', 'noise'] as const).map((ch) => (
               <button key={ch} onClick={() => onChange({ chipSynth: { ...chipConfig, channel: ch } })} className={`flex-1 px-2 py-1 rounded text-xs font-bold uppercase transition-all ${chipConfig.channel === ch ? 'bg-accent-highlight/20 text-accent-highlight ring-1 ring-accent-highlight' : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary'}`}>{ch.replace('pulse', 'P')}</button>
             ))}
           </div>
           <div className="grid grid-cols-2 gap-3">
-            <Knob value={chipConfig.bitDepth} min={2} max={16} onChange={(v) => onChange({ chipSynth: { ...chipConfig, bitDepth: Math.round(v) } })} label="Bits" color="#22d3ee" formatValue={(v) => `${Math.round(v)}`} />
+            <Knob value={chipConfig.bitDepth} min={2} max={16} onChange={(v) => onChange({ chipSynth: { ...chipConfig, bitDepth: Math.round(v) } })} label="Bits" tone="primary" formatValue={(v) => `${Math.round(v)}`} />
             {(chipConfig.channel === 'pulse1' || chipConfig.channel === 'pulse2') && (
-              <Knob value={chipConfig.pulse?.duty || 50} min={12.5} max={50} step={12.5} onChange={(v) => onChange({ chipSynth: { ...chipConfig, pulse: { duty: v as 12.5 | 25 | 50 } } })} label="Duty" color="#22d3ee" formatValue={(v) => `${v}%`} />
+              <Knob value={chipConfig.pulse?.duty || 50} min={12.5} max={50} step={12.5} onChange={(v) => onChange({ chipSynth: { ...chipConfig, pulse: { duty: v as 12.5 | 25 | 50 } } })} label="Duty" tone="primary" formatValue={(v) => `${v}%`} />
             )}
-            <Knob value={chipConfig.vibrato.speed} min={0} max={20} step={0.5} onChange={(v) => onChange({ chipSynth: { ...chipConfig, vibrato: { ...chipConfig.vibrato, speed: v } } })} label="Vib Spd" color="#22d3ee" formatValue={(v) => `${v.toFixed(1)}Hz`} />
-            <Knob value={chipConfig.vibrato.depth} min={0} max={100} onChange={(v) => onChange({ chipSynth: { ...chipConfig, vibrato: { ...chipConfig.vibrato, depth: v } } })} label="Vib Dep" color="#22d3ee" formatValue={(v) => `${Math.round(v)}%`} />
+            <Knob value={chipConfig.vibrato.speed} min={0} max={20} step={0.5} onChange={(v) => onChange({ chipSynth: { ...chipConfig, vibrato: { ...chipConfig.vibrato, speed: v } } })} label="Vib Spd" tone="primary" formatValue={(v) => `${v.toFixed(1)}Hz`} />
+            <Knob value={chipConfig.vibrato.depth} min={0} max={100} onChange={(v) => onChange({ chipSynth: { ...chipConfig, vibrato: { ...chipConfig.vibrato, depth: v } } })} label="Vib Dep" tone="primary" formatValue={(v) => `${Math.round(v)}%`} />
           </div>
         </section>
       );
@@ -1091,8 +1091,8 @@ export function renderSpecialParameters(
       const distTypes = ['soft', 'hard', 'fuzz', 'bitcrush'] as const;
       const vowelsWb: VowelType[] = ['A', 'E', 'I', 'O', 'U'];
       return (
-        <section className="bg-[#1a1a1a] rounded-xl p-4 border border-dark-border space-y-4">
-          <SectionHeader color="#d946ef" title="Wobble Bass" />
+        <section className="bg-dark-bgSecondary rounded-xl p-4 border border-dark-border space-y-4">
+          <SectionHeader tone="secondary" title="Wobble Bass" />
           {/* Mode selector */}
           <div className="flex gap-1">
             {modeOptions.map((mode) => (
@@ -1103,10 +1103,10 @@ export function renderSpecialParameters(
           <div className="pt-3 border-t border-dark-borderLight">
             <p className="text-xs text-text-muted mb-2">OSC 1 / OSC 2</p>
             <div className="grid grid-cols-2 gap-3">
-              <Knob value={wbConfig.osc1.level} min={0} max={100} onChange={(v) => onChange({ wobbleBass: { ...wbConfig, osc1: { ...wbConfig.osc1, level: v } } })} label="O1 Lv" color="#d946ef" formatValue={(v) => `${Math.round(v)}%`} />
-              <Knob value={wbConfig.osc1.detune} min={-100} max={100} bipolar onChange={(v) => onChange({ wobbleBass: { ...wbConfig, osc1: { ...wbConfig.osc1, detune: v } } })} label="O1 Det" color="#d946ef" formatValue={(v) => `${Math.round(v)}¢`} />
-              <Knob value={wbConfig.osc2.level} min={0} max={100} onChange={(v) => onChange({ wobbleBass: { ...wbConfig, osc2: { ...wbConfig.osc2, level: v } } })} label="O2 Lv" color="#c026d3" formatValue={(v) => `${Math.round(v)}%`} />
-              <Knob value={wbConfig.osc2.detune} min={-100} max={100} bipolar onChange={(v) => onChange({ wobbleBass: { ...wbConfig, osc2: { ...wbConfig.osc2, detune: v } } })} label="O2 Det" color="#c026d3" formatValue={(v) => `${Math.round(v)}¢`} />
+              <Knob value={wbConfig.osc1.level} min={0} max={100} onChange={(v) => onChange({ wobbleBass: { ...wbConfig, osc1: { ...wbConfig.osc1, level: v } } })} label="O1 Lv" tone="secondary" formatValue={(v) => `${Math.round(v)}%`} />
+              <Knob value={wbConfig.osc1.detune} min={-100} max={100} bipolar onChange={(v) => onChange({ wobbleBass: { ...wbConfig, osc1: { ...wbConfig.osc1, detune: v } } })} label="O1 Det" tone="secondary" formatValue={(v) => `${Math.round(v)}¢`} />
+              <Knob value={wbConfig.osc2.level} min={0} max={100} onChange={(v) => onChange({ wobbleBass: { ...wbConfig, osc2: { ...wbConfig.osc2, level: v } } })} label="O2 Lv" tone="secondary" formatValue={(v) => `${Math.round(v)}%`} />
+              <Knob value={wbConfig.osc2.detune} min={-100} max={100} bipolar onChange={(v) => onChange({ wobbleBass: { ...wbConfig, osc2: { ...wbConfig.osc2, detune: v } } })} label="O2 Det" tone="secondary" formatValue={(v) => `${Math.round(v)}¢`} />
             </div>
           </div>
           {/* Sub + Unison */}
@@ -1115,10 +1115,10 @@ export function renderSpecialParameters(
             <div className="grid grid-cols-2 gap-3">
               <button onClick={() => onChange({ wobbleBass: { ...wbConfig, sub: { ...wbConfig.sub, enabled: !wbConfig.sub.enabled } } })} className={`px-2 py-1.5 rounded text-xs font-bold transition-all ${wbConfig.sub.enabled ? 'bg-fuchsia-500/20 border border-fuchsia-500 text-fuchsia-400' : 'bg-dark-bgTertiary border border-dark-borderLight text-text-secondary'}`}>SUB</button>
               {wbConfig.sub.enabled && (
-                <Knob value={wbConfig.sub.level} min={0} max={100} onChange={(v) => onChange({ wobbleBass: { ...wbConfig, sub: { ...wbConfig.sub, level: v } } })} label="Sub Lv" color="#e879f9" formatValue={(v) => `${Math.round(v)}%`} />
+                <Knob value={wbConfig.sub.level} min={0} max={100} onChange={(v) => onChange({ wobbleBass: { ...wbConfig, sub: { ...wbConfig.sub, level: v } } })} label="Sub Lv" tone="secondary" formatValue={(v) => `${Math.round(v)}%`} />
               )}
-              <Knob value={wbConfig.unison.voices} min={1} max={16} onChange={(v) => onChange({ wobbleBass: { ...wbConfig, unison: { ...wbConfig.unison, voices: Math.round(v) } } })} label="Voices" color="#e879f9" formatValue={(v) => Math.round(v).toString()} />
-              <Knob value={wbConfig.unison.detune} min={0} max={100} onChange={(v) => onChange({ wobbleBass: { ...wbConfig, unison: { ...wbConfig.unison, detune: v } } })} label="Spread" color="#e879f9" formatValue={(v) => `${Math.round(v)}¢`} />
+              <Knob value={wbConfig.unison.voices} min={1} max={16} onChange={(v) => onChange({ wobbleBass: { ...wbConfig, unison: { ...wbConfig.unison, voices: Math.round(v) } } })} label="Voices" tone="secondary" formatValue={(v) => Math.round(v).toString()} />
+              <Knob value={wbConfig.unison.detune} min={0} max={100} onChange={(v) => onChange({ wobbleBass: { ...wbConfig, unison: { ...wbConfig.unison, detune: v } } })} label="Spread" tone="secondary" formatValue={(v) => `${Math.round(v)}¢`} />
             </div>
           </div>
           {/* FM */}
@@ -1127,9 +1127,9 @@ export function renderSpecialParameters(
             <div className="grid grid-cols-2 gap-3">
               <button onClick={() => onChange({ wobbleBass: { ...wbConfig, fm: { ...wbConfig.fm, enabled: !wbConfig.fm.enabled } } })} className={`px-2 py-1.5 rounded text-xs font-bold transition-all ${wbConfig.fm.enabled ? 'bg-fuchsia-500/20 border border-fuchsia-500 text-fuchsia-400' : 'bg-dark-bgTertiary border border-dark-borderLight text-text-secondary'}`}>FM</button>
               {wbConfig.fm.enabled && (<>
-                <Knob value={wbConfig.fm.amount} min={0} max={100} onChange={(v) => onChange({ wobbleBass: { ...wbConfig, fm: { ...wbConfig.fm, amount: v } } })} label="Amount" color="#f0abfc" formatValue={(v) => `${Math.round(v)}`} />
-                <Knob value={wbConfig.fm.ratio} min={0.5} max={8} step={0.5} onChange={(v) => onChange({ wobbleBass: { ...wbConfig, fm: { ...wbConfig.fm, ratio: v } } })} label="Ratio" color="#f0abfc" formatValue={(v) => `${v.toFixed(1)}`} />
-                <Knob value={wbConfig.fm.envelope} min={0} max={100} onChange={(v) => onChange({ wobbleBass: { ...wbConfig, fm: { ...wbConfig.fm, envelope: v } } })} label="FM Env" color="#f0abfc" formatValue={(v) => `${Math.round(v)}%`} />
+                <Knob value={wbConfig.fm.amount} min={0} max={100} onChange={(v) => onChange({ wobbleBass: { ...wbConfig, fm: { ...wbConfig.fm, amount: v } } })} label="Amount" tone="secondary" formatValue={(v) => `${Math.round(v)}`} />
+                <Knob value={wbConfig.fm.ratio} min={0.5} max={8} step={0.5} onChange={(v) => onChange({ wobbleBass: { ...wbConfig, fm: { ...wbConfig.fm, ratio: v } } })} label="Ratio" tone="secondary" formatValue={(v) => `${v.toFixed(1)}`} />
+                <Knob value={wbConfig.fm.envelope} min={0} max={100} onChange={(v) => onChange({ wobbleBass: { ...wbConfig, fm: { ...wbConfig.fm, envelope: v } } })} label="FM Env" tone="secondary" formatValue={(v) => `${Math.round(v)}%`} />
               </>)}
             </div>
           </div>
@@ -1137,10 +1137,10 @@ export function renderSpecialParameters(
           <div className="pt-3 border-t border-dark-borderLight">
             <p className="text-xs text-text-muted mb-2">FILTER</p>
             <div className="grid grid-cols-2 gap-3">
-              <Knob value={wbConfig.filter.cutoff} min={20} max={20000} onChange={(v) => onChange({ wobbleBass: { ...wbConfig, filter: { ...wbConfig.filter, cutoff: v } } })} label="Cutoff" color="#d946ef" formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
-              <Knob value={wbConfig.filter.resonance} min={0} max={100} onChange={(v) => onChange({ wobbleBass: { ...wbConfig, filter: { ...wbConfig.filter, resonance: v } } })} label="Reso" color="#d946ef" formatValue={(v) => `${Math.round(v)}%`} />
-              <Knob value={wbConfig.filter.drive} min={0} max={100} onChange={(v) => onChange({ wobbleBass: { ...wbConfig, filter: { ...wbConfig.filter, drive: v } } })} label="Drive" color="#d946ef" formatValue={(v) => `${Math.round(v)}%`} />
-              <Knob value={wbConfig.filterEnvelope.amount} min={-100} max={100} bipolar onChange={(v) => onChange({ wobbleBass: { ...wbConfig, filterEnvelope: { ...wbConfig.filterEnvelope, amount: v } } })} label="Env Amt" color="#d946ef" formatValue={(v) => `${Math.round(v)}%`} />
+              <Knob value={wbConfig.filter.cutoff} min={20} max={20000} onChange={(v) => onChange({ wobbleBass: { ...wbConfig, filter: { ...wbConfig.filter, cutoff: v } } })} label="Cutoff" tone="secondary" formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
+              <Knob value={wbConfig.filter.resonance} min={0} max={100} onChange={(v) => onChange({ wobbleBass: { ...wbConfig, filter: { ...wbConfig.filter, resonance: v } } })} label="Reso" tone="secondary" formatValue={(v) => `${Math.round(v)}%`} />
+              <Knob value={wbConfig.filter.drive} min={0} max={100} onChange={(v) => onChange({ wobbleBass: { ...wbConfig, filter: { ...wbConfig.filter, drive: v } } })} label="Drive" tone="secondary" formatValue={(v) => `${Math.round(v)}%`} />
+              <Knob value={wbConfig.filterEnvelope.amount} min={-100} max={100} bipolar onChange={(v) => onChange({ wobbleBass: { ...wbConfig, filterEnvelope: { ...wbConfig.filterEnvelope, amount: v } } })} label="Env Amt" tone="secondary" formatValue={(v) => `${Math.round(v)}%`} />
             </div>
           </div>
           {/* Wobble LFO */}
@@ -1151,9 +1151,9 @@ export function renderSpecialParameters(
                 <p className="text-[9px] text-text-muted mb-1">Sync</p>
                 <CustomSelect value={wbConfig.wobbleLFO.sync} onChange={(v) => onChange({ wobbleBass: { ...wbConfig, wobbleLFO: { ...wbConfig.wobbleLFO, sync: v as typeof wbConfig.wobbleLFO.sync } } })} className="bg-dark-bgTertiary text-text-primary text-xs px-2 py-1 rounded border border-dark-borderLight" options={syncOptions.map((opt) => ({ value: opt.value, label: opt.label }))} />
               </div>
-              <Knob value={wbConfig.wobbleLFO.amount} min={0} max={100} onChange={(v) => onChange({ wobbleBass: { ...wbConfig, wobbleLFO: { ...wbConfig.wobbleLFO, amount: v } } })} label="Filter" color="#ec4899" formatValue={(v) => `${Math.round(v)}%`} />
-              <Knob value={wbConfig.wobbleLFO.pitchAmount} min={0} max={100} onChange={(v) => onChange({ wobbleBass: { ...wbConfig, wobbleLFO: { ...wbConfig.wobbleLFO, pitchAmount: v } } })} label="Pitch" color="#ec4899" formatValue={(v) => `${Math.round(v)}¢`} />
-              <Knob value={wbConfig.wobbleLFO.fmAmount} min={0} max={100} onChange={(v) => onChange({ wobbleBass: { ...wbConfig, wobbleLFO: { ...wbConfig.wobbleLFO, fmAmount: v } } })} label="FM Mod" color="#ec4899" formatValue={(v) => `${Math.round(v)}%`} />
+              <Knob value={wbConfig.wobbleLFO.amount} min={0} max={100} onChange={(v) => onChange({ wobbleBass: { ...wbConfig, wobbleLFO: { ...wbConfig.wobbleLFO, amount: v } } })} label="Filter" tone="secondary" formatValue={(v) => `${Math.round(v)}%`} />
+              <Knob value={wbConfig.wobbleLFO.pitchAmount} min={0} max={100} onChange={(v) => onChange({ wobbleBass: { ...wbConfig, wobbleLFO: { ...wbConfig.wobbleLFO, pitchAmount: v } } })} label="Pitch" tone="secondary" formatValue={(v) => `${Math.round(v)}¢`} />
+              <Knob value={wbConfig.wobbleLFO.fmAmount} min={0} max={100} onChange={(v) => onChange({ wobbleBass: { ...wbConfig, wobbleLFO: { ...wbConfig.wobbleLFO, fmAmount: v } } })} label="FM Mod" tone="secondary" formatValue={(v) => `${Math.round(v)}%`} />
             </div>
           </div>
           {/* Distortion */}
@@ -1167,8 +1167,8 @@ export function renderSpecialParameters(
                     <button key={dt} onClick={() => onChange({ wobbleBass: { ...wbConfig, distortion: { ...wbConfig.distortion, type: dt } } })} className={`px-1.5 py-1 rounded text-[10px] font-bold uppercase transition-all ${wbConfig.distortion.type === dt ? 'bg-red-500/20 text-red-400' : 'bg-dark-bgTertiary text-text-muted'}`}>{dt}</button>
                   ))}
                 </div>
-                <Knob value={wbConfig.distortion.drive} min={0} max={100} onChange={(v) => onChange({ wobbleBass: { ...wbConfig, distortion: { ...wbConfig.distortion, drive: v } } })} label="Drive" color="#ef4444" formatValue={(v) => `${Math.round(v)}%`} />
-                <Knob value={wbConfig.distortion.tone} min={0} max={100} onChange={(v) => onChange({ wobbleBass: { ...wbConfig, distortion: { ...wbConfig.distortion, tone: v } } })} label="Tone" color="#ef4444" formatValue={(v) => `${Math.round(v)}%`} />
+                <Knob value={wbConfig.distortion.drive} min={0} max={100} onChange={(v) => onChange({ wobbleBass: { ...wbConfig, distortion: { ...wbConfig.distortion, drive: v } } })} label="Drive" tone="error" formatValue={(v) => `${Math.round(v)}%`} />
+                <Knob value={wbConfig.distortion.tone} min={0} max={100} onChange={(v) => onChange({ wobbleBass: { ...wbConfig, distortion: { ...wbConfig.distortion, tone: v } } })} label="Tone" tone="error" formatValue={(v) => `${Math.round(v)}%`} />
               </>)}
             </div>
           </div>
@@ -1183,8 +1183,8 @@ export function renderSpecialParameters(
                     <button key={v} onClick={() => onChange({ wobbleBass: { ...wbConfig, formant: { ...wbConfig.formant, vowel: v } } })} className={`px-2 py-1 rounded text-xs font-bold transition-all ${wbConfig.formant.vowel === v ? 'bg-orange-500/20 text-orange-400' : 'bg-dark-bgTertiary text-text-muted'}`}>{v}</button>
                   ))}
                 </div>
-                <Knob value={wbConfig.formant.morph} min={0} max={100} onChange={(v) => onChange({ wobbleBass: { ...wbConfig, formant: { ...wbConfig.formant, morph: v } } })} label="Morph" color="#f97316" formatValue={(v) => `${Math.round(v)}%`} />
-                <Knob value={wbConfig.formant.lfoAmount} min={0} max={100} onChange={(v) => onChange({ wobbleBass: { ...wbConfig, formant: { ...wbConfig.formant, lfoAmount: v } } })} label="LFO" color="#f97316" formatValue={(v) => `${Math.round(v)}%`} />
+                <Knob value={wbConfig.formant.morph} min={0} max={100} onChange={(v) => onChange({ wobbleBass: { ...wbConfig, formant: { ...wbConfig.formant, morph: v } } })} label="Morph" tone="warning" formatValue={(v) => `${Math.round(v)}%`} />
+                <Knob value={wbConfig.formant.lfoAmount} min={0} max={100} onChange={(v) => onChange({ wobbleBass: { ...wbConfig, formant: { ...wbConfig.formant, lfoAmount: v } } })} label="LFO" tone="warning" formatValue={(v) => `${Math.round(v)}%`} />
               </>)}
             </div>
           </div>
@@ -1195,8 +1195,8 @@ export function renderSpecialParameters(
     // BASIC SYNTH
     case 'Synth':
       return (
-        <section className="bg-[#1a1a1a] rounded-xl p-4 border border-dark-border">
-          <SectionHeader color="#a855f7" title="Basic Synth" />
+        <section className="bg-dark-bgSecondary rounded-xl p-4 border border-dark-border">
+          <SectionHeader tone="secondary" title="Basic Synth" />
           <div className="text-center py-4">
             <p className="text-text-secondary text-sm">Simple polyphonic synthesizer</p>
             <p className="text-text-muted text-xs mt-2">
@@ -1206,8 +1206,8 @@ export function renderSpecialParameters(
             </p>
           </div>
           <div className="grid gap-3 mt-4">
-            <Knob value={params.portamento ?? 0} min={0} max={1} step={0.01} onChange={(v) => updateParam('portamento', v)} label="Portamento" color="#a855f7" formatValue={(v) => `${(v * 1000).toFixed(0)}ms`} />
-            <Knob value={params.volume ?? 0} min={-24} max={6} step={0.5} onChange={(v) => updateParam('volume', v)} label="Volume" color="#a855f7" formatValue={(v) => `${v > 0 ? '+' : ''}${v.toFixed(1)}dB`} />
+            <Knob value={params.portamento ?? 0} min={0} max={1} step={0.01} onChange={(v) => updateParam('portamento', v)} label="Portamento" tone="secondary" formatValue={(v) => `${(v * 1000).toFixed(0)}ms`} />
+            <Knob value={params.volume ?? 0} min={-24} max={6} step={0.5} onChange={(v) => updateParam('volume', v)} label="Volume" tone="secondary" formatValue={(v) => `${v > 0 ? '+' : ''}${v.toFixed(1)}dB`} />
           </div>
         </section>
       );
@@ -1217,12 +1217,12 @@ export function renderSpecialParameters(
       const pwmConfig = instrument.pwmSynth || DEFAULT_PWM_SYNTH;
       const pwmWaveforms = ['sine', 'triangle', 'sawtooth'] as const;
       return (
-        <section className="bg-[#1a1a1a] rounded-xl p-4 border border-dark-border space-y-4">
-          <SectionHeader color="#e879f9" title="PWM Synthesis" />
+        <section className="bg-dark-bgSecondary rounded-xl p-4 border border-dark-border space-y-4">
+          <SectionHeader tone="secondary" title="PWM Synthesis" />
           <div className="grid grid-cols-2 gap-3">
-            <Knob value={pwmConfig.pulseWidth} min={5} max={95} onChange={(v) => onChange({ pwmSynth: { ...pwmConfig, pulseWidth: v } })} label="Width" color="#e879f9" formatValue={(v) => `${Math.round(v)}%`} />
-            <Knob value={pwmConfig.pwmDepth} min={0} max={100} onChange={(v) => onChange({ pwmSynth: { ...pwmConfig, pwmDepth: v } })} label="PWM Depth" color="#e879f9" formatValue={(v) => `${Math.round(v)}%`} />
-            <Knob value={pwmConfig.pwmRate} min={0.1} max={20} step={0.1} onChange={(v) => onChange({ pwmSynth: { ...pwmConfig, pwmRate: v } })} label="PWM Rate" color="#e879f9" formatValue={(v) => `${v.toFixed(1)}Hz`} />
+            <Knob value={pwmConfig.pulseWidth} min={5} max={95} onChange={(v) => onChange({ pwmSynth: { ...pwmConfig, pulseWidth: v } })} label="Width" tone="secondary" formatValue={(v) => `${Math.round(v)}%`} />
+            <Knob value={pwmConfig.pwmDepth} min={0} max={100} onChange={(v) => onChange({ pwmSynth: { ...pwmConfig, pwmDepth: v } })} label="PWM Depth" tone="secondary" formatValue={(v) => `${Math.round(v)}%`} />
+            <Knob value={pwmConfig.pwmRate} min={0.1} max={20} step={0.1} onChange={(v) => onChange({ pwmSynth: { ...pwmConfig, pwmRate: v } })} label="PWM Rate" tone="secondary" formatValue={(v) => `${v.toFixed(1)}Hz`} />
           </div>
           <div className="pt-3 border-t border-dark-borderLight">
             <p className="text-xs text-text-muted mb-2">PWM WAVEFORM</p>
@@ -1235,17 +1235,17 @@ export function renderSpecialParameters(
           <div className="pt-3 border-t border-dark-borderLight">
             <p className="text-xs text-text-muted mb-2">OSCILLATORS</p>
             <div className="grid grid-cols-2 gap-3">
-              <Knob value={pwmConfig.oscillators} min={1} max={3} onChange={(v) => onChange({ pwmSynth: { ...pwmConfig, oscillators: Math.round(v) } })} label="Count" color="#d946ef" formatValue={(v) => Math.round(v).toString()} />
-              <Knob value={pwmConfig.detune} min={0} max={50} onChange={(v) => onChange({ pwmSynth: { ...pwmConfig, detune: v } })} label="Detune" color="#d946ef" formatValue={(v) => `${Math.round(v)}¢`} />
+              <Knob value={pwmConfig.oscillators} min={1} max={3} onChange={(v) => onChange({ pwmSynth: { ...pwmConfig, oscillators: Math.round(v) } })} label="Count" tone="secondary" formatValue={(v) => Math.round(v).toString()} />
+              <Knob value={pwmConfig.detune} min={0} max={50} onChange={(v) => onChange({ pwmSynth: { ...pwmConfig, detune: v } })} label="Detune" tone="secondary" formatValue={(v) => `${Math.round(v)}¢`} />
             </div>
           </div>
           <div className="pt-3 border-t border-dark-borderLight">
             <p className="text-xs text-text-muted mb-2">FILTER</p>
             <div className="grid grid-cols-2 gap-3">
-              <Knob value={pwmConfig.filter.cutoff} min={20} max={20000} onChange={(v) => onChange({ pwmSynth: { ...pwmConfig, filter: { ...pwmConfig.filter, cutoff: v } } })} label="Cutoff" color="#c084fc" formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
-              <Knob value={pwmConfig.filter.resonance} min={0} max={100} onChange={(v) => onChange({ pwmSynth: { ...pwmConfig, filter: { ...pwmConfig.filter, resonance: v } } })} label="Reso" color="#c084fc" formatValue={(v) => `${Math.round(v)}%`} />
-              <Knob value={pwmConfig.filter.envelopeAmount} min={-100} max={100} bipolar onChange={(v) => onChange({ pwmSynth: { ...pwmConfig, filter: { ...pwmConfig.filter, envelopeAmount: v } } })} label="Env Amt" color="#c084fc" formatValue={(v) => `${Math.round(v)}%`} />
-              <Knob value={pwmConfig.filter.keyTracking} min={0} max={100} onChange={(v) => onChange({ pwmSynth: { ...pwmConfig, filter: { ...pwmConfig.filter, keyTracking: v } } })} label="Key Trk" color="#c084fc" formatValue={(v) => `${Math.round(v)}%`} />
+              <Knob value={pwmConfig.filter.cutoff} min={20} max={20000} onChange={(v) => onChange({ pwmSynth: { ...pwmConfig, filter: { ...pwmConfig.filter, cutoff: v } } })} label="Cutoff" tone="secondary" formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
+              <Knob value={pwmConfig.filter.resonance} min={0} max={100} onChange={(v) => onChange({ pwmSynth: { ...pwmConfig, filter: { ...pwmConfig.filter, resonance: v } } })} label="Reso" tone="secondary" formatValue={(v) => `${Math.round(v)}%`} />
+              <Knob value={pwmConfig.filter.envelopeAmount} min={-100} max={100} bipolar onChange={(v) => onChange({ pwmSynth: { ...pwmConfig, filter: { ...pwmConfig.filter, envelopeAmount: v } } })} label="Env Amt" tone="secondary" formatValue={(v) => `${Math.round(v)}%`} />
+              <Knob value={pwmConfig.filter.keyTracking} min={0} max={100} onChange={(v) => onChange({ pwmSynth: { ...pwmConfig, filter: { ...pwmConfig.filter, keyTracking: v } } })} label="Key Trk" tone="secondary" formatValue={(v) => `${Math.round(v)}%`} />
             </div>
           </div>
         </section>
@@ -1256,31 +1256,31 @@ export function renderSpecialParameters(
     case 'StringMachine': {
       const smConfig = instrument.stringMachine || DEFAULT_STRING_MACHINE;
       return (
-        <section className="bg-[#1a1a1a] rounded-xl p-4 border border-dark-border space-y-4">
-          <SectionHeader color="#22c55e" title="String Machine" />
+        <section className="bg-dark-bgSecondary rounded-xl p-4 border border-dark-border space-y-4">
+          <SectionHeader tone="success" title="String Machine" />
           <div>
             <p className="text-xs text-text-muted mb-2">SECTIONS</p>
             <div className="grid grid-cols-2 gap-3">
-              <Knob value={smConfig.sections.violin} min={0} max={100} onChange={(v) => onChange({ stringMachine: { ...smConfig, sections: { ...smConfig.sections, violin: v } } })} label="Violin" color="#4ade80" formatValue={(v) => `${Math.round(v)}%`} />
-              <Knob value={smConfig.sections.viola} min={0} max={100} onChange={(v) => onChange({ stringMachine: { ...smConfig, sections: { ...smConfig.sections, viola: v } } })} label="Viola" color="#22c55e" formatValue={(v) => `${Math.round(v)}%`} />
-              <Knob value={smConfig.sections.cello} min={0} max={100} onChange={(v) => onChange({ stringMachine: { ...smConfig, sections: { ...smConfig.sections, cello: v } } })} label="Cello" color="#16a34a" formatValue={(v) => `${Math.round(v)}%`} />
-              <Knob value={smConfig.sections.bass} min={0} max={100} onChange={(v) => onChange({ stringMachine: { ...smConfig, sections: { ...smConfig.sections, bass: v } } })} label="Bass" color="#15803d" formatValue={(v) => `${Math.round(v)}%`} />
+              <Knob value={smConfig.sections.violin} min={0} max={100} onChange={(v) => onChange({ stringMachine: { ...smConfig, sections: { ...smConfig.sections, violin: v } } })} label="Violin" tone="success" formatValue={(v) => `${Math.round(v)}%`} />
+              <Knob value={smConfig.sections.viola} min={0} max={100} onChange={(v) => onChange({ stringMachine: { ...smConfig, sections: { ...smConfig.sections, viola: v } } })} label="Viola" tone="success" formatValue={(v) => `${Math.round(v)}%`} />
+              <Knob value={smConfig.sections.cello} min={0} max={100} onChange={(v) => onChange({ stringMachine: { ...smConfig, sections: { ...smConfig.sections, cello: v } } })} label="Cello" tone="success" formatValue={(v) => `${Math.round(v)}%`} />
+              <Knob value={smConfig.sections.bass} min={0} max={100} onChange={(v) => onChange({ stringMachine: { ...smConfig, sections: { ...smConfig.sections, bass: v } } })} label="Bass" tone="success" formatValue={(v) => `${Math.round(v)}%`} />
             </div>
           </div>
           <div className="pt-3 border-t border-dark-borderLight">
             <p className="text-xs text-text-muted mb-2">ENSEMBLE</p>
             <div className="grid grid-cols-2 gap-3">
-              <Knob value={smConfig.ensemble.depth} min={0} max={100} onChange={(v) => onChange({ stringMachine: { ...smConfig, ensemble: { ...smConfig.ensemble, depth: v } } })} label="Depth" color="#34d399" formatValue={(v) => `${Math.round(v)}%`} />
-              <Knob value={smConfig.ensemble.rate} min={0.5} max={6} step={0.1} onChange={(v) => onChange({ stringMachine: { ...smConfig, ensemble: { ...smConfig.ensemble, rate: v } } })} label="Rate" color="#34d399" formatValue={(v) => `${v.toFixed(1)}Hz`} />
-              <Knob value={smConfig.ensemble.voices} min={2} max={6} onChange={(v) => onChange({ stringMachine: { ...smConfig, ensemble: { ...smConfig.ensemble, voices: Math.round(v) } } })} label="Voices" color="#34d399" formatValue={(v) => Math.round(v).toString()} />
+              <Knob value={smConfig.ensemble.depth} min={0} max={100} onChange={(v) => onChange({ stringMachine: { ...smConfig, ensemble: { ...smConfig.ensemble, depth: v } } })} label="Depth" tone="success" formatValue={(v) => `${Math.round(v)}%`} />
+              <Knob value={smConfig.ensemble.rate} min={0.5} max={6} step={0.1} onChange={(v) => onChange({ stringMachine: { ...smConfig, ensemble: { ...smConfig.ensemble, rate: v } } })} label="Rate" tone="success" formatValue={(v) => `${v.toFixed(1)}Hz`} />
+              <Knob value={smConfig.ensemble.voices} min={2} max={6} onChange={(v) => onChange({ stringMachine: { ...smConfig, ensemble: { ...smConfig.ensemble, voices: Math.round(v) } } })} label="Voices" tone="success" formatValue={(v) => Math.round(v).toString()} />
             </div>
           </div>
           <div className="pt-3 border-t border-dark-borderLight">
             <p className="text-xs text-text-muted mb-2">AMPLITUDE</p>
             <div className="grid grid-cols-2 gap-3">
-              <Knob value={smConfig.attack} min={10} max={2000} onChange={(v) => onChange({ stringMachine: { ...smConfig, attack: v } })} label="Attack" color="#6ee7b7" formatValue={(v) => `${Math.round(v)}ms`} />
-              <Knob value={smConfig.release} min={100} max={5000} onChange={(v) => onChange({ stringMachine: { ...smConfig, release: v } })} label="Release" color="#6ee7b7" formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}s` : `${Math.round(v)}ms`} />
-              <Knob value={smConfig.brightness} min={0} max={100} onChange={(v) => onChange({ stringMachine: { ...smConfig, brightness: v } })} label="Bright" color="#6ee7b7" formatValue={(v) => `${Math.round(v)}%`} />
+              <Knob value={smConfig.attack} min={10} max={2000} onChange={(v) => onChange({ stringMachine: { ...smConfig, attack: v } })} label="Attack" tone="success" formatValue={(v) => `${Math.round(v)}ms`} />
+              <Knob value={smConfig.release} min={100} max={5000} onChange={(v) => onChange({ stringMachine: { ...smConfig, release: v } })} label="Release" tone="success" formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}s` : `${Math.round(v)}ms`} />
+              <Knob value={smConfig.brightness} min={0} max={100} onChange={(v) => onChange({ stringMachine: { ...smConfig, brightness: v } })} label="Bright" tone="success" formatValue={(v) => `${Math.round(v)}%`} />
             </div>
           </div>
         </section>
@@ -1293,8 +1293,8 @@ export function renderSpecialParameters(
       const vowels: VowelType[] = ['A', 'E', 'I', 'O', 'U'];
       const morphModes = ['manual', 'lfo', 'envelope'] as const;
       return (
-        <section className="bg-[#1a1a1a] rounded-xl p-4 border border-dark-border space-y-4">
-          <SectionHeader color="#f97316" title="Formant Synthesis" />
+        <section className="bg-dark-bgSecondary rounded-xl p-4 border border-dark-border space-y-4">
+          <SectionHeader tone="warning" title="Formant Synthesis" />
           <div>
             <p className="text-xs text-text-muted mb-2">VOWEL</p>
             <div className="flex gap-1 mb-3">
@@ -1316,18 +1316,18 @@ export function renderSpecialParameters(
               ))}
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <Knob value={fmtConfig.vowelMorph.amount} min={0} max={100} onChange={(v) => onChange({ formantSynth: { ...fmtConfig, vowelMorph: { ...fmtConfig.vowelMorph, amount: v } } })} label="Amount" color="#fb923c" formatValue={(v) => `${Math.round(v)}%`} />
-              <Knob value={fmtConfig.vowelMorph.rate} min={0} max={5} step={0.1} onChange={(v) => onChange({ formantSynth: { ...fmtConfig, vowelMorph: { ...fmtConfig.vowelMorph, rate: v } } })} label="Rate" color="#fb923c" formatValue={(v) => `${v.toFixed(1)}Hz`} />
+              <Knob value={fmtConfig.vowelMorph.amount} min={0} max={100} onChange={(v) => onChange({ formantSynth: { ...fmtConfig, vowelMorph: { ...fmtConfig.vowelMorph, amount: v } } })} label="Amount" tone="warning" formatValue={(v) => `${Math.round(v)}%`} />
+              <Knob value={fmtConfig.vowelMorph.rate} min={0} max={5} step={0.1} onChange={(v) => onChange({ formantSynth: { ...fmtConfig, vowelMorph: { ...fmtConfig.vowelMorph, rate: v } } })} label="Rate" tone="warning" formatValue={(v) => `${v.toFixed(1)}Hz`} />
             </div>
           </div>
           <div className="pt-3 border-t border-dark-borderLight">
             <p className="text-xs text-text-muted mb-2">FORMANTS</p>
             <div className="grid grid-cols-2 gap-3">
-              <Knob value={fmtConfig.formants.f1} min={200} max={1200} onChange={(v) => onChange({ formantSynth: { ...fmtConfig, formants: { ...fmtConfig.formants, f1: v } } })} label="F1" color="#f97316" formatValue={(v) => `${Math.round(v)}Hz`} />
-              <Knob value={fmtConfig.formants.f2} min={500} max={3000} onChange={(v) => onChange({ formantSynth: { ...fmtConfig, formants: { ...fmtConfig.formants, f2: v } } })} label="F2" color="#f97316" formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
-              <Knob value={fmtConfig.formants.f3} min={1500} max={4000} onChange={(v) => onChange({ formantSynth: { ...fmtConfig, formants: { ...fmtConfig.formants, f3: v } } })} label="F3" color="#f97316" formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
-              <Knob value={fmtConfig.formants.bandwidth} min={50} max={200} onChange={(v) => onChange({ formantSynth: { ...fmtConfig, formants: { ...fmtConfig.formants, bandwidth: v } } })} label="BW" color="#f97316" formatValue={(v) => `${Math.round(v)}Hz`} />
-              <Knob value={fmtConfig.brightness} min={0} max={100} onChange={(v) => onChange({ formantSynth: { ...fmtConfig, brightness: v } })} label="Bright" color="#fb923c" formatValue={(v) => `${Math.round(v)}%`} />
+              <Knob value={fmtConfig.formants.f1} min={200} max={1200} onChange={(v) => onChange({ formantSynth: { ...fmtConfig, formants: { ...fmtConfig.formants, f1: v } } })} label="F1" tone="warning" formatValue={(v) => `${Math.round(v)}Hz`} />
+              <Knob value={fmtConfig.formants.f2} min={500} max={3000} onChange={(v) => onChange({ formantSynth: { ...fmtConfig, formants: { ...fmtConfig.formants, f2: v } } })} label="F2" tone="warning" formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
+              <Knob value={fmtConfig.formants.f3} min={1500} max={4000} onChange={(v) => onChange({ formantSynth: { ...fmtConfig, formants: { ...fmtConfig.formants, f3: v } } })} label="F3" tone="warning" formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
+              <Knob value={fmtConfig.formants.bandwidth} min={50} max={200} onChange={(v) => onChange({ formantSynth: { ...fmtConfig, formants: { ...fmtConfig.formants, bandwidth: v } } })} label="BW" tone="warning" formatValue={(v) => `${Math.round(v)}Hz`} />
+              <Knob value={fmtConfig.brightness} min={0} max={100} onChange={(v) => onChange({ formantSynth: { ...fmtConfig, brightness: v } })} label="Bright" tone="warning" formatValue={(v) => `${Math.round(v)}%`} />
             </div>
           </div>
         </section>
@@ -1339,10 +1339,10 @@ export function renderSpecialParameters(
       const wtConfig = instrument.wavetable || DEFAULT_WAVETABLE;
       const morphSources = ['none', 'lfo', 'envelope'] as const;
       return (
-        <section className="bg-[#1a1a1a] rounded-xl p-4 border border-dark-border space-y-4">
-          <SectionHeader color="#06b6d4" title="Wavetable" />
+        <section className="bg-dark-bgSecondary rounded-xl p-4 border border-dark-border space-y-4">
+          <SectionHeader tone="primary" title="Wavetable" />
           <div className="grid grid-cols-2 gap-3">
-            <Knob value={wtConfig.morphPosition} min={0} max={100} onChange={(v) => onChange({ wavetable: { ...wtConfig, morphPosition: v } })} label="Morph" color="#06b6d4" formatValue={(v) => `${Math.round(v)}%`} />
+            <Knob value={wtConfig.morphPosition} min={0} max={100} onChange={(v) => onChange({ wavetable: { ...wtConfig, morphPosition: v } })} label="Morph" tone="primary" formatValue={(v) => `${Math.round(v)}%`} />
           </div>
           <div className="pt-3 border-t border-dark-borderLight">
             <p className="text-xs text-text-muted mb-2">MORPH MODULATION</p>
@@ -1352,26 +1352,26 @@ export function renderSpecialParameters(
               ))}
             </div>
             <div className="grid grid-cols-2 gap-3">
-              <Knob value={wtConfig.morphModAmount} min={0} max={100} onChange={(v) => onChange({ wavetable: { ...wtConfig, morphModAmount: v } })} label="Mod Amt" color="#22d3ee" formatValue={(v) => `${Math.round(v)}%`} />
+              <Knob value={wtConfig.morphModAmount} min={0} max={100} onChange={(v) => onChange({ wavetable: { ...wtConfig, morphModAmount: v } })} label="Mod Amt" tone="primary" formatValue={(v) => `${Math.round(v)}%`} />
               {wtConfig.morphModSource === 'lfo' && (
-                <Knob value={wtConfig.morphLFORate} min={0.1} max={20} step={0.1} onChange={(v) => onChange({ wavetable: { ...wtConfig, morphLFORate: v } })} label="LFO Rate" color="#22d3ee" formatValue={(v) => `${v.toFixed(1)}Hz`} />
+                <Knob value={wtConfig.morphLFORate} min={0.1} max={20} step={0.1} onChange={(v) => onChange({ wavetable: { ...wtConfig, morphLFORate: v } })} label="LFO Rate" tone="primary" formatValue={(v) => `${v.toFixed(1)}Hz`} />
               )}
             </div>
           </div>
           <div className="pt-3 border-t border-dark-borderLight">
             <p className="text-xs text-text-muted mb-2">UNISON</p>
             <div className="grid grid-cols-2 gap-3">
-              <Knob value={wtConfig.unison.voices} min={1} max={8} onChange={(v) => onChange({ wavetable: { ...wtConfig, unison: { ...wtConfig.unison, voices: Math.round(v) } } })} label="Voices" color="#67e8f9" formatValue={(v) => Math.round(v).toString()} />
-              <Knob value={wtConfig.unison.detune} min={0} max={100} onChange={(v) => onChange({ wavetable: { ...wtConfig, unison: { ...wtConfig.unison, detune: v } } })} label="Detune" color="#67e8f9" formatValue={(v) => `${Math.round(v)}¢`} />
-              <Knob value={wtConfig.unison.stereoSpread} min={0} max={100} onChange={(v) => onChange({ wavetable: { ...wtConfig, unison: { ...wtConfig.unison, stereoSpread: v } } })} label="Spread" color="#67e8f9" formatValue={(v) => `${Math.round(v)}%`} />
+              <Knob value={wtConfig.unison.voices} min={1} max={8} onChange={(v) => onChange({ wavetable: { ...wtConfig, unison: { ...wtConfig.unison, voices: Math.round(v) } } })} label="Voices" tone="primary" formatValue={(v) => Math.round(v).toString()} />
+              <Knob value={wtConfig.unison.detune} min={0} max={100} onChange={(v) => onChange({ wavetable: { ...wtConfig, unison: { ...wtConfig.unison, detune: v } } })} label="Detune" tone="primary" formatValue={(v) => `${Math.round(v)}¢`} />
+              <Knob value={wtConfig.unison.stereoSpread} min={0} max={100} onChange={(v) => onChange({ wavetable: { ...wtConfig, unison: { ...wtConfig.unison, stereoSpread: v } } })} label="Spread" tone="primary" formatValue={(v) => `${Math.round(v)}%`} />
             </div>
           </div>
           <div className="pt-3 border-t border-dark-borderLight">
             <p className="text-xs text-text-muted mb-2">FILTER</p>
             <div className="grid grid-cols-2 gap-3">
-              <Knob value={wtConfig.filter.cutoff} min={20} max={20000} onChange={(v) => onChange({ wavetable: { ...wtConfig, filter: { ...wtConfig.filter, cutoff: v } } })} label="Cutoff" color="#0891b2" formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
-              <Knob value={wtConfig.filter.resonance} min={0} max={100} onChange={(v) => onChange({ wavetable: { ...wtConfig, filter: { ...wtConfig.filter, resonance: v } } })} label="Reso" color="#0891b2" formatValue={(v) => `${Math.round(v)}%`} />
-              <Knob value={wtConfig.filter.envelopeAmount} min={-100} max={100} bipolar onChange={(v) => onChange({ wavetable: { ...wtConfig, filter: { ...wtConfig.filter, envelopeAmount: v } } })} label="Env Amt" color="#0891b2" formatValue={(v) => `${Math.round(v)}%`} />
+              <Knob value={wtConfig.filter.cutoff} min={20} max={20000} onChange={(v) => onChange({ wavetable: { ...wtConfig, filter: { ...wtConfig.filter, cutoff: v } } })} label="Cutoff" tone="primary" formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
+              <Knob value={wtConfig.filter.resonance} min={0} max={100} onChange={(v) => onChange({ wavetable: { ...wtConfig, filter: { ...wtConfig.filter, resonance: v } } })} label="Reso" tone="primary" formatValue={(v) => `${Math.round(v)}%`} />
+              <Knob value={wtConfig.filter.envelopeAmount} min={-100} max={100} bipolar onChange={(v) => onChange({ wavetable: { ...wtConfig, filter: { ...wtConfig.filter, envelopeAmount: v } } })} label="Env Amt" tone="primary" formatValue={(v) => `${Math.round(v)}%`} />
             </div>
           </div>
         </section>
@@ -1382,45 +1382,45 @@ export function renderSpecialParameters(
     case 'GranularSynth': {
       const grConfig = instrument.granular || DEFAULT_GRANULAR;
       return (
-        <section className="bg-[#1a1a1a] rounded-xl p-4 border border-dark-border space-y-4">
-          <SectionHeader color="#a78bfa" title="Granular Synthesis" />
+        <section className="bg-dark-bgSecondary rounded-xl p-4 border border-dark-border space-y-4">
+          <SectionHeader tone="secondary" title="Granular Synthesis" />
           <div>
             <p className="text-xs text-text-muted mb-2">GRAIN</p>
             <div className="grid grid-cols-2 gap-3">
-              <Knob value={grConfig.grainSize} min={10} max={500} onChange={(v) => onChange({ granular: { ...grConfig, grainSize: v } })} label="Size" color="#a78bfa" formatValue={(v) => `${Math.round(v)}ms`} />
-              <Knob value={grConfig.grainOverlap} min={0} max={100} onChange={(v) => onChange({ granular: { ...grConfig, grainOverlap: v } })} label="Overlap" color="#a78bfa" formatValue={(v) => `${Math.round(v)}%`} />
-              <Knob value={grConfig.density} min={1} max={16} onChange={(v) => onChange({ granular: { ...grConfig, density: Math.round(v) } })} label="Density" color="#a78bfa" formatValue={(v) => Math.round(v).toString()} />
+              <Knob value={grConfig.grainSize} min={10} max={500} onChange={(v) => onChange({ granular: { ...grConfig, grainSize: v } })} label="Size" tone="secondary" formatValue={(v) => `${Math.round(v)}ms`} />
+              <Knob value={grConfig.grainOverlap} min={0} max={100} onChange={(v) => onChange({ granular: { ...grConfig, grainOverlap: v } })} label="Overlap" tone="secondary" formatValue={(v) => `${Math.round(v)}%`} />
+              <Knob value={grConfig.density} min={1} max={16} onChange={(v) => onChange({ granular: { ...grConfig, density: Math.round(v) } })} label="Density" tone="secondary" formatValue={(v) => Math.round(v).toString()} />
               <button onClick={() => onChange({ granular: { ...grConfig, reverse: !grConfig.reverse } })} className={`px-3 py-2 rounded text-xs font-bold transition-all ${grConfig.reverse ? 'bg-purple-500/20 border border-purple-500 text-purple-400' : 'bg-dark-bgTertiary border border-dark-borderLight text-text-secondary hover:border-dark-borderLight'}`}>REV</button>
             </div>
           </div>
           <div className="pt-3 border-t border-dark-borderLight">
             <p className="text-xs text-text-muted mb-2">PLAYBACK</p>
             <div className="grid grid-cols-2 gap-3">
-              <Knob value={grConfig.scanPosition} min={0} max={100} onChange={(v) => onChange({ granular: { ...grConfig, scanPosition: v } })} label="Position" color="#8b5cf6" formatValue={(v) => `${Math.round(v)}%`} />
-              <Knob value={grConfig.scanSpeed} min={-100} max={100} bipolar onChange={(v) => onChange({ granular: { ...grConfig, scanSpeed: v } })} label="Scan Spd" color="#8b5cf6" formatValue={(v) => `${Math.round(v)}%`} />
-              <Knob value={grConfig.playbackRate} min={0.25} max={4} step={0.01} onChange={(v) => onChange({ granular: { ...grConfig, playbackRate: v } })} label="Speed" color="#8b5cf6" formatValue={(v) => `${v.toFixed(2)}x`} />
-              <Knob value={grConfig.detune} min={-1200} max={1200} bipolar onChange={(v) => onChange({ granular: { ...grConfig, detune: v } })} label="Detune" color="#8b5cf6" formatValue={(v) => `${Math.round(v)}¢`} />
+              <Knob value={grConfig.scanPosition} min={0} max={100} onChange={(v) => onChange({ granular: { ...grConfig, scanPosition: v } })} label="Position" tone="secondary" formatValue={(v) => `${Math.round(v)}%`} />
+              <Knob value={grConfig.scanSpeed} min={-100} max={100} bipolar onChange={(v) => onChange({ granular: { ...grConfig, scanSpeed: v } })} label="Scan Spd" tone="secondary" formatValue={(v) => `${Math.round(v)}%`} />
+              <Knob value={grConfig.playbackRate} min={0.25} max={4} step={0.01} onChange={(v) => onChange({ granular: { ...grConfig, playbackRate: v } })} label="Speed" tone="secondary" formatValue={(v) => `${v.toFixed(2)}x`} />
+              <Knob value={grConfig.detune} min={-1200} max={1200} bipolar onChange={(v) => onChange({ granular: { ...grConfig, detune: v } })} label="Detune" tone="secondary" formatValue={(v) => `${Math.round(v)}¢`} />
             </div>
           </div>
           <div className="pt-3 border-t border-dark-borderLight">
             <p className="text-xs text-text-muted mb-2">RANDOM</p>
             <div className="grid grid-cols-2 gap-3">
-              <Knob value={grConfig.randomPitch} min={0} max={100} onChange={(v) => onChange({ granular: { ...grConfig, randomPitch: v } })} label="Rnd Pitch" color="#7c3aed" formatValue={(v) => `${Math.round(v)}%`} />
-              <Knob value={grConfig.randomPosition} min={0} max={100} onChange={(v) => onChange({ granular: { ...grConfig, randomPosition: v } })} label="Rnd Pos" color="#7c3aed" formatValue={(v) => `${Math.round(v)}%`} />
+              <Knob value={grConfig.randomPitch} min={0} max={100} onChange={(v) => onChange({ granular: { ...grConfig, randomPitch: v } })} label="Rnd Pitch" tone="secondary" formatValue={(v) => `${Math.round(v)}%`} />
+              <Knob value={grConfig.randomPosition} min={0} max={100} onChange={(v) => onChange({ granular: { ...grConfig, randomPosition: v } })} label="Rnd Pos" tone="secondary" formatValue={(v) => `${Math.round(v)}%`} />
             </div>
           </div>
           <div className="pt-3 border-t border-dark-borderLight">
             <p className="text-xs text-text-muted mb-2">GRAIN ENVELOPE</p>
             <div className="grid grid-cols-2 gap-3">
-              <Knob value={grConfig.envelope.attack} min={1} max={100} onChange={(v) => onChange({ granular: { ...grConfig, envelope: { ...grConfig.envelope, attack: v } } })} label="Attack" color="#c4b5fd" formatValue={(v) => `${Math.round(v)}ms`} />
-              <Knob value={grConfig.envelope.release} min={1} max={100} onChange={(v) => onChange({ granular: { ...grConfig, envelope: { ...grConfig.envelope, release: v } } })} label="Release" color="#c4b5fd" formatValue={(v) => `${Math.round(v)}ms`} />
+              <Knob value={grConfig.envelope.attack} min={1} max={100} onChange={(v) => onChange({ granular: { ...grConfig, envelope: { ...grConfig.envelope, attack: v } } })} label="Attack" tone="secondary" formatValue={(v) => `${Math.round(v)}ms`} />
+              <Knob value={grConfig.envelope.release} min={1} max={100} onChange={(v) => onChange({ granular: { ...grConfig, envelope: { ...grConfig.envelope, release: v } } })} label="Release" tone="secondary" formatValue={(v) => `${Math.round(v)}ms`} />
             </div>
           </div>
           <div className="pt-3 border-t border-dark-borderLight">
             <p className="text-xs text-text-muted mb-2">FILTER</p>
             <div className="grid grid-cols-2 gap-3">
-              <Knob value={grConfig.filter.cutoff} min={20} max={20000} onChange={(v) => onChange({ granular: { ...grConfig, filter: { ...grConfig.filter, cutoff: v } } })} label="Cutoff" color="#6d28d9" formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
-              <Knob value={grConfig.filter.resonance} min={0} max={100} onChange={(v) => onChange({ granular: { ...grConfig, filter: { ...grConfig.filter, resonance: v } } })} label="Reso" color="#6d28d9" formatValue={(v) => `${Math.round(v)}%`} />
+              <Knob value={grConfig.filter.cutoff} min={20} max={20000} onChange={(v) => onChange({ granular: { ...grConfig, filter: { ...grConfig.filter, cutoff: v } } })} label="Cutoff" tone="secondary" formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
+              <Knob value={grConfig.filter.resonance} min={0} max={100} onChange={(v) => onChange({ granular: { ...grConfig, filter: { ...grConfig.filter, resonance: v } } })} label="Reso" tone="secondary" formatValue={(v) => `${Math.round(v)}%`} />
             </div>
           </div>
         </section>

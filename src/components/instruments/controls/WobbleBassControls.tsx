@@ -18,9 +18,9 @@ function deepSet(obj: any, path: string[], value: any): any {
   return { ...obj, [path[0]]: deepSet(obj[path[0]] ?? {}, path.slice(1), value) };
 }
 
-const ACCENT = '#8b5cf6';
-const PANEL_BG = '#1a1a2e';
-const SECTION_BG = '#16162a';
+const ACCENT = 'var(--color-accent)';
+const PANEL_BG = 'var(--color-bg)';
+const SECTION_BG = 'var(--color-bg-secondary)';
 const MODES = ['classic', 'reese', 'fm', 'growl', 'hybrid'] as const;
 const WAVE_TYPES = ['sawtooth', 'square', 'triangle', 'sine'] as const;
 const WAVE_LABELS: Record<string, string> = { sawtooth: 'SAW', square: 'SQR', triangle: 'TRI', sine: 'SIN' };
@@ -43,16 +43,17 @@ const VOWELS = ['A', 'E', 'I', 'O', 'U'] as const;
 
 /* ── sub-components ──────────────────────────────────────── */
 
+import { resolveColor } from '@components/ui/controlColor';
 import { SectionLabel } from '@components/instruments/shared';
 
 const Toggle: React.FC<{ on: boolean; onToggle: () => void; label?: string }> = ({ on, onToggle, label }) => (
   <button
     onClick={onToggle}
     className="flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-wide select-none"
-    style={{ color: on ? ACCENT : '#555' }}
+    style={{ color: on ? ACCENT : 'var(--color-text-muted)' }}
   >
     <span className="w-3 h-3 rounded-sm border flex items-center justify-center text-[8px]"
-      style={{ borderColor: on ? ACCENT : '#444', background: on ? ACCENT : 'transparent', color: on ? '#fff' : '#444' }}>
+      style={{ borderColor: on ? ACCENT : 'var(--color-border)', background: on ? ACCENT : 'transparent', color: on ? 'var(--color-text-inverse)' : 'var(--color-text-muted)' }}>
       {on ? '✓' : ''}
     </span>
     {label}
@@ -64,7 +65,7 @@ const BtnGroup: React.FC<{ items: readonly string[]; labels?: Record<string, str
     {items.map(it => (
       <button key={it} onClick={() => onSelect(it)}
         className="px-2 py-0.5 text-[10px] font-semibold uppercase tracking-wide select-none transition-colors"
-        style={{ background: value === it ? ACCENT : '#2a2a40', color: value === it ? '#fff' : '#888' }}>
+        style={{ background: value === it ? ACCENT : 'var(--color-bg-tertiary)', color: value === it ? 'var(--color-text-inverse)' : 'var(--color-text-secondary)' }}>
         {labels?.[it] ?? it}
       </button>
     ))}
@@ -73,7 +74,7 @@ const BtnGroup: React.FC<{ items: readonly string[]; labels?: Record<string, str
 
 const Section: React.FC<{ label: string; controls?: React.ReactNode; children: React.ReactNode; className?: string }> = ({ label, controls, children, className }) => (
   <div className={`rounded-lg p-2.5 ${className ?? ''}`} style={{ background: SECTION_BG }}>
-    <SectionLabel label={label} color="#a1a1aa" />
+    <SectionLabel label={label} color="var(--color-text-secondary)" />
     <div className="flex flex-wrap items-start gap-2">{children}</div>
     {controls && <div className="flex flex-wrap items-center gap-2 mt-2">{controls}</div>}
   </div>
@@ -126,8 +127,8 @@ export const WobbleBassControls: React.FC<WobbleBassControlsProps> = ({ config, 
             instrumentId={instrumentId}
             width="auto"
             height={48}
-            color={ACCENT}
-            backgroundColor={SECTION_BG}
+            color={resolveColor(ACCENT)}
+            backgroundColor="transparent"
             lineWidth={1.5}
           />
         </div>
@@ -205,7 +206,7 @@ export const WobbleBassControls: React.FC<WobbleBassControlsProps> = ({ config, 
           <div className="flex items-end gap-1">
             <span className="text-[9px] text-zinc-500 uppercase">Sync</span>
             <CustomSelect value={config.wobbleLFO.sync} onChange={v => set(['wobbleLFO', 'sync'], v)}
-              className="text-[10px] rounded px-1 py-0.5 border-none outline-none" style={{ background: '#2a2a40', color: 'var(--color-text-secondary)' }}
+              className="text-[10px] rounded px-1 py-0.5 border-none outline-none" style={{ background: 'var(--color-bg-tertiary)', color: 'var(--color-text-secondary)' }}
               options={SYNC_VALUES.map(s => ({ value: s, label: s }))} />
           </div>
           <Toggle on={config.wobbleLFO.retrigger} onToggle={() => set(['wobbleLFO', 'retrigger'], !configRef.current.wobbleLFO.retrigger)} label="Retrig" />

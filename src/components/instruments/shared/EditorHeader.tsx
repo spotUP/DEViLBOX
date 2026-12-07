@@ -255,7 +255,7 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
   return (
     <>
       {/* Synth Info Header */}
-      <div className="synth-editor-header px-4 py-3 bg-[#1a1a1a]">
+      <div className="synth-editor-header px-4 py-3 bg-dark-bgSecondary">
         <div className="flex items-center gap-3">
           <div className={`p-2 rounded-lg bg-gradient-to-br from-gray-800 to-gray-900 ${synthInfo.color}`}>
             <SynthIconDisplay iconName={synthInfo.icon} size={20} />

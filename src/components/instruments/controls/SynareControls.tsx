@@ -31,7 +31,7 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
 
   // Background styles
   const mainBg = 'bg-dark-bg';
-  const headerBg = 'bg-gradient-to-r from-[#2a2a2a] to-[#1a1a1a] border-b-4 border-[#ffcc00]';
+  const headerBg = 'bg-dark-bgSecondary border-b-4 border-accent-primary';
 
   // Helpers
   const updateOsc = (updates: Partial<typeof config.oscillator>) => {
@@ -87,7 +87,7 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
                     px-2 py-1 text-[10px] font-bold rounded border uppercase
                     ${config.oscillator.type === type
                       ? `bg-dark-bgSecondary`
-                      : 'bg-[#1a1a1a] border-dark-borderLight text-text-muted hover:border-dark-borderLight'
+                      : 'bg-dark-bgSecondary border-dark-borderLight text-text-muted hover:border-dark-borderLight'
                     }
                   `}
                   style={config.oscillator.type === type ? { borderColor: accentColor, color: accentColor } : undefined}
@@ -191,7 +191,7 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
                     px-2 py-1 text-[10px] font-bold rounded border uppercase
                     ${config.noise.type === type
                       ? `bg-dark-bgSecondary`
-                      : 'bg-[#1a1a1a] border-dark-borderLight text-text-muted hover:border-dark-borderLight'
+                      : 'bg-dark-bgSecondary border-dark-borderLight text-text-muted hover:border-dark-borderLight'
                     }
                   `}
                   style={config.noise.type === type ? { borderColor: accentColor, color: accentColor } : undefined}
@@ -427,7 +427,7 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
             className={`
               flex-1 py-3 text-xs font-bold uppercase tracking-wider transition-colors
               ${activeTab === tab 
-                ? `bg-[#252525] border-b-2` 
+                ? `bg-dark-bgTertiary border-b-2` 
                 : 'text-text-muted hover:text-text-secondary'
               }
             `}

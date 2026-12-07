@@ -458,7 +458,7 @@ export const SampleEnhancerPanel: React.FC<SampleEnhancerPanelProps> = ({
             <div className="grid grid-cols-3 gap-2">
               <Knob label="DRIVE" value={drive} min={0} max={100} onChange={setDrive} size="sm" color="var(--color-accent)" />
               <Knob label="FREQ" value={freq} min={2000} max={10000} unit="Hz" onChange={setFreq} size="sm" color="var(--color-accent-secondary)" />
-              <Knob label="MIX" value={mix} min={0} max={100} unit="%" onChange={setMix} size="sm" color="#10b981" />
+              <Knob label="MIX" value={mix} min={0} max={100} unit="%" onChange={setMix} size="sm" tone="success" />
             </div>
             <Button variant="primary" size="sm" fullWidth onClick={() => handleProcess('exciter')} disabled={isProcessing || parentLoading || !!pendingResult} icon={<Wand2 size={12} />}>
               Apply Exciter

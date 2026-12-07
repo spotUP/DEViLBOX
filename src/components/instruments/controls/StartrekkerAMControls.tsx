@@ -279,9 +279,9 @@ export const StartrekkerAMControls: React.FC<StartrekkerAMControlsProps> = ({
 
         <div className="flex gap-3 items-center justify-center">
           <Knob value={config.vibFreqStep} min={0} max={500} onChange={(v) => updateParam('vibFreqStep', Math.round(v))}
-            label="Speed" color="#22c55e" formatValue={(v) => `${Math.round(v)}`} />
+            label="Speed" tone="success" formatValue={(v) => `${Math.round(v)}`} />
           <Knob value={Math.abs(config.vibAmplitude)} min={0} max={256} onChange={(v) => updateParam('vibAmplitude', Math.round(v) * (config.vibAmplitude < 0 ? -1 : 1))}
-            label="Depth" color="#22c55e" formatValue={(v) => `${Math.round(v)}`} />
+            label="Depth" tone="success" formatValue={(v) => `${Math.round(v)}`} />
         </div>
       </div>
     </div>

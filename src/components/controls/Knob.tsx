@@ -733,7 +733,7 @@ export const Knob: React.FC<KnobProps> = React.memo(({
           style={{
             fontSize,
             color: isActive ? color : undefined,
-            textShadow: isActive ? `0 0 4px ${color}80` : 'none',
+            textShadow: isActive ? `0 0 4px color-mix(in srgb, ${color} 50%, transparent)` : 'none',
           }}
         >
           {shownText}

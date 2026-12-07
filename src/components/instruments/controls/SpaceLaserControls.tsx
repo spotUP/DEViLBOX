@@ -100,7 +100,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
                   px-2 py-1 text-[10px] font-bold rounded border uppercase
                   ${config.laser.sweepCurve === curve
                     ? `bg-dark-bgSecondary`
-                    : 'bg-[#1a1a1a] border-dark-borderLight text-text-muted hover:border-dark-borderLight'
+                    : 'bg-dark-bgSecondary border-dark-borderLight text-text-muted hover:border-dark-borderLight'
                   }
                 `}
                 style={config.laser.sweepCurve === curve ? { borderColor: accentColor, color: accentColor } : undefined}
@@ -142,7 +142,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
                   px-2 py-1 text-[10px] font-bold rounded border uppercase
                   ${config.noise.type === type
                     ? `bg-dark-bgSecondary`
-                    : 'bg-[#1a1a1a] border-dark-borderLight text-text-muted hover:border-dark-borderLight'
+                    : 'bg-dark-bgSecondary border-dark-borderLight text-text-muted hover:border-dark-borderLight'
                   }
                 `}
                 style={config.noise.type === type ? { borderColor: accentColor, color: accentColor } : undefined}
@@ -232,7 +232,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
                   px-3 py-1 text-xs font-bold rounded border uppercase
                   ${config.filter.type === type
                     ? `bg-dark-bgSecondary`
-                    : 'bg-[#1a1a1a] border-dark-borderLight text-text-muted hover:border-dark-borderLight'
+                    : 'bg-dark-bgSecondary border-dark-borderLight text-text-muted hover:border-dark-borderLight'
                   }
                 `}
                 style={config.filter.type === type ? { borderColor: accentColor, color: accentColor } : undefined}
@@ -348,7 +348,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
           className={`
             flex-1 py-3 text-xs font-bold uppercase tracking-wider transition-colors
             ${activeTab === 'laser' 
-              ? `bg-[#252525] border-b-2` 
+              ? `bg-dark-bgTertiary border-b-2` 
               : 'text-text-muted hover:text-text-secondary'
             }
           `}
@@ -361,7 +361,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
           className={`
             flex-1 py-3 text-xs font-bold uppercase tracking-wider transition-colors
             ${activeTab === 'fm' 
-              ? `bg-[#252525] border-b-2` 
+              ? `bg-dark-bgTertiary border-b-2` 
               : 'text-text-muted hover:text-text-secondary'
             }
           `}
@@ -374,7 +374,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
           className={`
             flex-1 py-3 text-xs font-bold uppercase tracking-wider transition-colors
             ${activeTab === 'fx' 
-              ? `bg-[#252525] border-b-2` 
+              ? `bg-dark-bgTertiary border-b-2` 
               : 'text-text-muted hover:text-text-secondary'
             }
           `}

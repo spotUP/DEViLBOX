@@ -40,7 +40,7 @@ const OscGroup: React.FC<{
   const isOn = (merged[btnKey] ?? 1) > 0;
 
   return (
-    <div className={`p-2 rounded ${isOn ? 'bg-[#1a2a1a]' : 'bg-[#1a1a1a] opacity-50'}`}>
+    <div className={`p-2 rounded ${isOn ? 'bg-[#1a2a1a]' : 'bg-dark-bgSecondary opacity-50'}`}>
       <div className="flex items-center gap-2 mb-2">
         <button
           className={`px-2 py-0.5 rounded text-[10px] ${isOn ? 'bg-green-700 text-white' : 'bg-gray-700 text-text-muted'}`}

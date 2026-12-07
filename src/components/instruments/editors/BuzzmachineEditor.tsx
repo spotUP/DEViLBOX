@@ -141,8 +141,8 @@ export const BuzzmachineEditor: React.FC<BuzzmachineEditorProps> = ({
           preset list; this box duplicated it with a selector stuck on its
           placeholder). */}
       {/* Parameters */}
-      <section className="bg-[#1a1a1a] rounded-xl p-4 border border-dark-border">
-        <SectionHeader color="#8b5cf6" title={`${machineInfo.name} Parameters`} />
+      <section className="bg-dark-bgSecondary rounded-xl p-4 border border-dark-border">
+        <SectionHeader tone="secondary" title={`${machineInfo.name} Parameters`} />
         
         {machineInfo.parameters.length > 0 ? (
           <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-6">
@@ -181,7 +181,7 @@ export const BuzzmachineEditor: React.FC<BuzzmachineEditorProps> = ({
                     onChange={(v) => handleParameterChange(param.index, Math.round(v))}
                     label={param.name}
                     size="sm"
-                    color="#8b5cf6"
+                    tone="secondary"
                     formatValue={(v) => formatValue(param, v)}
                   />
                 </div>
