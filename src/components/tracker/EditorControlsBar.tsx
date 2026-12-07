@@ -21,7 +21,7 @@ import { BG_MODES, getBgModeLabel } from './TrackerVisualBackground';
 import { getGroupedPresets } from '@/constants/systemPresets';
 import { useFormatStore } from '@/stores/useFormatStore';
 import { useSongCapabilities } from '@hooks/useSongCapabilities';
-import { trackerViewFits } from '@lib/formats/songCapabilities';
+import { trackerViewFits, editorOfMode } from '@lib/formats/songCapabilities';
 import { useTrackerStore } from '@/stores/useTrackerStore';
 import { SubsongSelector } from './SubsongSelector';
 import { Button } from '@components/ui/Button';
@@ -197,13 +197,9 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
       return `${f.name} · ${f.platform}`;
     }
     if (sourceFormat) return sourceFormat.toUpperCase();
-    if (editorMode === 'hively') return 'HivelyTracker · Amiga';
-    if (editorMode === 'klystrack') return 'Klystrack · PC';
-    if (editorMode === 'musicline') return 'MusicLine · PC';
-    if (editorMode === 'goattracker') return 'GoatTracker · C64';
-    if (editorMode === 'jamcracker') return 'JamCracker · Amiga';
+    const barLabel = editorOfMode(editorMode)?.barLabel;
+    if (barLabel) return barLabel;
     if (editorMode === 'sc68') return scopeLabel ? `${scopeLabel.format} · ${scopeLabel.platform}` : null;
-    if (editorMode === 'tfmx') return 'TFMX · Amiga';
     return null;
   }, [sourceFormat, editorMode, scopeLabel, FORMAT_LABELS]);
 

@@ -9,6 +9,7 @@
  * └─────────────────────────────────────────────────────────────────────────┘
  */
 
+import { editorOfMode } from '@lib/formats/songCapabilities';
 import React, { useRef, useState, useCallback, useEffect } from 'react';
 import * as Tone from 'tone';
 import { Button } from '@components/ui/Button';
@@ -374,7 +375,8 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
 
     // GT Ultra: delegate to its own engine
     const editorMode = useFormatStore.getState().editorMode;
-    if (editorMode === 'goattracker') {
+    const editor = editorOfMode(editorMode);
+    if (editor?.transport === 'own') {
       await gtUltraTogglePlay();
       return;
     }
@@ -382,13 +384,13 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
     // If already playing (song OR pattern loop), Play Song acts as Stop.
     if (isPlaying) {
       // WASM singleton engines: stop directly (no live mode switch / scratch support)
-      if (editorMode === 'jamcracker' || editorMode === 'musicline') {
+      if (editor?.transport === 'wasm') {
         const wasmPos = useWasmPositionStore.getState();
         if (wasmPos.active) {
           setCurrentRow(wasmPos.row);
           useCursorStore.getState().cursor.rowIndex !== wasmPos.row &&
             useCursorStore.setState({ cursor: { ...useCursorStore.getState().cursor, rowIndex: wasmPos.row } });
-          if (editorMode === 'musicline' && wasmPos.songPos >= 0) {
+          if (editor?.wasmSongPosition && wasmPos.songPos >= 0) {
             setCurrentPosition(wasmPos.songPos, true);
           }
         }
@@ -411,7 +413,7 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
     // WASM singleton engines (MusicLine, JamCracker): skip engine.stop()+delay.
     // The stop() mute/unmute cycle interferes with WASM audio output routing.
     // The WASM engine handles its own init/load via startNativeEngines.
-    if (editorMode === 'musicline' || editorMode === 'jamcracker') {
+    if (editor?.transport === 'wasm') {
       await play();
       return;
     }
@@ -434,7 +436,7 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
 
     // GT Ultra: delegate to its own engine (pattern play = same as song play for GT)
     const editorMode2 = useFormatStore.getState().editorMode;
-    if (editorMode2 === 'goattracker') {
+    if (editorOfMode(editorMode2)?.transport === 'own') {
       const gtStore = useGTUltraStore.getState();
       const gtEngine = gtStore.engine;
       if (!gtEngine) return;

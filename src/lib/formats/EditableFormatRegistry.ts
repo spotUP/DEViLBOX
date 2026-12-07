@@ -28,6 +28,7 @@
  * the accessors below must also import the builtins barrel to populate the map.
  */
 
+import type { EditorMode } from '@typedefs/tracker';
 import type { TrackerSong } from '@engine/TrackerReplayer';
 import type { SynthType } from '@typedefs/instrument';
 
@@ -95,6 +96,8 @@ export interface EditableFormatDescriptor {
    * Undefined = unrestricted: every surface shows.
    */
   ui?: FormatUiCapabilities;
+  /** The dedicated editor that opens this format; absent = the classic pattern editor. */
+  editor?: FormatEditor;
   /** Display name for inert descriptors registered only for their `ui` block. */
   uiName?: string;
 }
@@ -163,6 +166,37 @@ export function setFormatInstruments(formatId: string, allowed: SynthType[]): vo
  * descriptor yet (Furnace, IT, S3M ...) gets an inert one: empty label, no
  * codec, no exporter, so capability derivation and export routing ignore it.
  */
+/** Which editor view and transport a format uses. Read by the tracker view, toolbar and controls bar. */
+export interface FormatEditor {
+  mode: EditorMode;
+  /** Editor name in the pop-out window title. */
+  label?: string;
+  /** "Name · Platform" shown in the editor controls bar. */
+  barLabel?: string;
+  /** 'own' = the editor's engine handles play; 'wasm' = singleton WASM engine, stopped directly. */
+  transport?: 'own' | 'wasm';
+  /** Stop copies the WASM engine's song position back to the editor. */
+  wasmSongPosition?: boolean;
+}
+
+const editorsByMode = new Map<string, FormatEditor>();
+
+/** Attach the editor block; creates an inert descriptor when the id has none (same as setFormatUi). */
+export function setFormatEditor(formatId: string, editor: FormatEditor): void {
+  let d = registry.get(formatId);
+  if (!d) {
+    d = { formatId, label: '' };
+    registry.set(formatId, d);
+  }
+  d.editor = editor;
+  editorsByMode.set(editor.mode, editor);
+}
+
+/** Editor block of an editor mode; undefined for 'classic'. */
+export function editorOfMode(mode: string | null | undefined): FormatEditor | undefined {
+  return mode ? editorsByMode.get(mode) : undefined;
+}
+
 export function setFormatUi(formatId: string, ui: FormatUiCapabilities, name?: string): void {
   let d = registry.get(formatId);
   if (!d) {

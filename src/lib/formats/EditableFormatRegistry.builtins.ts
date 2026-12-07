@@ -11,7 +11,7 @@
  * historical FormatCapabilities behavior.
  */
 
-import { registerEditableFormat, setFormatInstruments, setFormatUi } from './EditableFormatRegistry';
+import { registerEditableFormat, setFormatEditor, setFormatInstruments, setFormatUi } from './EditableFormatRegistry';
 import type { SynthType } from '@typedefs/instrument';
 
 registerEditableFormat({ formatId: "actionamics", label: "", newSong: { template: "templates/actionamics.ast", name: "Actionamics" }, patternCodec: { kind: "variable" }, exporter: { module: "ActionamicsExporter", fn: "exportActionamics", byLayout: true } });
@@ -266,5 +266,18 @@ setFormatUi("klystrack", { family: "synth-engine", usesSamples: true, macros: fa
 setFormatUi("tfmx", { family: "synth-engine", usesSamples: true, chipFamilies: ["pcm"], macros: false, wavetables: false, filter: "none" });
 setFormatUi("sc68", { family: "stream", hasPatternGrid: false, usesSamples: false, chipFamilies: ["psg"], macros: false, wavetables: false, filter: "none", timeMode: true }, "SC68");
 setFormatUi("musicLine", { family: "synth-engine", usesSamples: true, chipFamilies: ["pcm"], macros: false, filter: "none" });
+// Dedicated editors per format (labels are the ones the tracker view and controls bar show).
+setFormatEditor("goattracker", { mode: "goattracker", label: "GoatTracker", barLabel: "GoatTracker · C64", transport: "own" });
+setFormatEditor("hively", { mode: "hively", label: "AHX / Hively", barLabel: "HivelyTracker · Amiga" });
+setFormatEditor("klystrack", { mode: "klystrack", label: "Klystrack", barLabel: "Klystrack · PC" });
+setFormatEditor("jamCracker", { mode: "jamcracker", label: "JamCracker", barLabel: "JamCracker · Amiga", transport: "wasm" });
+setFormatEditor("sidfactory2", { mode: "sidfactory2", label: "SID Factory II" });
+setFormatEditor("cheesecutter", { mode: "cheesecutter", label: "CheeseCutter" });
+setFormatEditor("musicLine", { mode: "musicline", label: "MusicLine", barLabel: "MusicLine · PC", transport: "wasm", wasmSongPosition: true });
+setFormatEditor("furnace", { mode: "furnace", label: "Furnace" });
+setFormatEditor("tfmx", { mode: "tfmx", label: "TFMX", barLabel: "TFMX · Amiga" });
+setFormatEditor("maxTrax", { mode: "maxtrax", label: "MaxTrax" });
+setFormatEditor("sunTronic", { mode: "suntronic", label: "SunTronic" });
+setFormatEditor("sc68", { mode: "sc68" });
 // PC trackers write sample instruments only; out-of-family instruments stay editable, marked not exportable (answer 7).
 for (const id of ["xm", "it", "s3m"]) setFormatInstruments(id, SAMPLED);

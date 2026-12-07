@@ -10,6 +10,7 @@
  */
 import './EditableFormatRegistry.builtins';
 import { getEditableFormat, formatDisplayName, isSynthAllowed, type FormatUiCapabilities, type FormatFamily } from './EditableFormatRegistry';
+export { editorOfMode } from './EditableFormatRegistry';
 import type { FormatConstraints } from '@lib/formatCompatibility';
 import { furnaceChipFamilies } from './furnaceChipFamilies';
 import type { SynthType } from '@typedefs/instrument';

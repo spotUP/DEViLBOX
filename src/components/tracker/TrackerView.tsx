@@ -2,6 +2,8 @@
  * TrackerView - Main tracker container with pattern editor and controls
  */
 
+import type { ComponentType } from 'react';
+import { editorOfMode } from '@lib/formats/songCapabilities';
 import React, { useState, useEffect, useCallback } from 'react';
 import { PatternEditorCanvas } from './PatternEditorCanvas';
 import { useSettingsStore } from '@stores/useSettingsStore';
@@ -527,36 +529,17 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
             (() => {
               // Determine if this is a custom format editor that can be popped out
               const isCustomFormat = isCustomFormatEditor;
-              const formatLabels: Record<string, string> = {
-                goattracker: 'GoatTracker', hively: 'AHX / Hively', klystrack: 'Klystrack',
-                jamcracker: 'JamCracker', sidfactory2: 'SID Factory II', cheesecutter: 'CheeseCutter', musicline: 'MusicLine', furnace: 'Furnace', tfmx: 'TFMX', maxtrax: 'MaxTrax', suntronic: 'SunTronic',
+              const formatLabel = editorOfMode(editorMode)?.label;
+              const formatViews: Partial<Record<string, ComponentType>> = {
+                goattracker: GTUltraView, hively: HivelyView, klystrack: KlysView, jamcracker: JamCrackerView,
+                sidfactory2: SF2View, cheesecutter: CheeseCutterView, furnace: FurnaceView, tfmx: TFMXView,
+                maxtrax: MaxTraxView, suntronic: SunTronicView, sc68: Sc68Visualizer, musicline: MusicLineView,
               };
+              const FormatView = formatViews[editorMode];
 
               // Build the editor content
-              const editorContent = editorMode === 'goattracker' ? (
-                <GTUltraView />
-              ) : editorMode === 'hively' ? (
-                <HivelyView />
-              ) : editorMode === 'klystrack' ? (
-                <KlysView />
-              ) : editorMode === 'jamcracker' ? (
-                <JamCrackerView />
-              ) : editorMode === 'sidfactory2' ? (
-                <SF2View />
-              ) : editorMode === 'cheesecutter' ? (
-                <CheeseCutterView />
-              ) : editorMode === 'furnace' ? (
-                <FurnaceView />
-              ) : editorMode === 'tfmx' ? (
-                <TFMXView />
-              ) : editorMode === 'maxtrax' ? (
-                <MaxTraxView />
-              ) : editorMode === 'suntronic' ? (
-                <SunTronicView />
-              ) : editorMode === 'sc68' ? (
-                <Sc68Visualizer />
-              ) : editorMode === 'musicline' ? (
-                <MusicLineView />
+              const editorContent = FormatView ? (
+                <FormatView />
               ) : (
                 hasC64Sid ? (
                   <Sc68Visualizer />
@@ -585,13 +568,13 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
                     <PopOutWindow
                       isOpen={true}
                       onClose={() => setPatternEditorPoppedOut(false)}
-                      title={`DEViLBOX — ${formatLabels[editorMode] || editorMode} Editor`}
+                      title={`DEViLBOX — ${formatLabel || editorMode} Editor`}
                       width={1100}
                       height={700}
                     >
                       <div className="flex flex-col h-screen w-screen bg-dark-bg">
                         <div className="flex items-center gap-2 px-3 py-1 bg-dark-bgSecondary border-b border-dark-border shrink-0">
-                          <span className="text-xs font-bold text-accent-primary">{formatLabels[editorMode]}</span>
+                          <span className="text-xs font-bold text-accent-primary">{formatLabel}</span>
                           <span className="text-xs text-ft2-textDim">Pattern Editor — Popped Out</span>
                           <div className="flex-1" />
                           <button
@@ -613,7 +596,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
                     <div className="flex-1 flex items-center justify-center bg-dark-bg">
                       <div className="text-center">
                         <ExternalLink size={32} className="mx-auto mb-2 text-accent-primary opacity-50" />
-                        <p className="text-sm text-ft2-textDim">{formatLabels[editorMode]} Editor — Popped Out</p>
+                        <p className="text-sm text-ft2-textDim">{formatLabel} Editor — Popped Out</p>
                         <button
                           className="mt-2 px-3 py-1 text-xs bg-dark-bgSecondary hover:bg-dark-bgTertiary text-text-primary rounded border border-dark-border transition-colors"
                           onClick={() => setPatternEditorPoppedOut(false)}
