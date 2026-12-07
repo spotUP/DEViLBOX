@@ -1805,6 +1805,22 @@ export const FORMAT_REGISTRY: FormatDefinition[] = [
     },
   },
 
+  {
+    key: 'sidWizard',
+    label: 'SID-Wizard',
+    description: 'SID-Wizard C64 SID tracker work file (.swm)',
+    family: 'c64-chip',
+    matchMode: 'extension',
+    extRegex: /\.swm$/i,
+    nativeOnly: true,
+    customDispatch: true,
+    nativeParser: {
+      module: '@lib/import/formats/SIDWizardParser',
+      parseFn: 'parseSIDWizardFile',
+      detectFn: 'isSIDWizardFile',
+    },
+  },
+
   // ── Chip dump formats ─────────────────────────────────────────────────────
   {
     key: 'vgm',

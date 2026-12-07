@@ -645,6 +645,16 @@ export async function tryRouteFormat(
     throw new Error(`${originalFileName}: Not a valid CheeseCutter file (missing CC2 magic)`);
   }
 
+  // ── SID-Wizard (.swm) ─────────────────────────────────────────────────────
+  // C64 PRG with 'SWM1' after the load address; SID-Maker (wasm) makes the PSID.
+  if (matchesExt(filename, ['swm'])) {
+    const { isSIDWizardFile, parseSIDWizardFile } = await import('@lib/import/formats/SIDWizardParser');
+    if (isSIDWizardFile(buffer)) {
+      return parseSIDWizardFile(buffer, originalFileName);
+    }
+    throw new Error(`${originalFileName}: Not a valid SID-Wizard file (missing SWM1 magic)`);
+  }
+
   // ── SidMon 1.0 (.sid1) ───────────────────────────────────────────────────
   // .sid1 files may be SidMon 1.0 or Commodore 64 SID — try magic detection first.
   if (matchesExt(filename, ['sid1'])) {

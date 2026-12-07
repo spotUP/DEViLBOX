@@ -7,4 +7,8 @@ Subset vendored, files unmodified:
   sources/include/: player.asm altplayers.inc playadapter.inc packdepack.inc datawriter.inc commonsubs.inc
   reference-sid-exports/: bronkosaurus.sid euphoria.sid rain8580.sid  (from trunk/examples/sid-exports;
      SID-Wizard's own .sid exports of the matching public/data/songs/sid-wizard/*.swm, used as a byte oracle)
-Not yet vendored (needed by exporter.asm/player.asm assembly): sources/settings.cfg, other include/*.inc.
+  sources/: settings.cfg; sources/include/: keyhandler.inc menu.inc  (added 2026-12-07, same r398 export;
+     with these, exporter.asm assembles in full)
+Local addition (not upstream): build-sidmaker.sh - assembles sources/exporter.asm (SID-Maker) with 64tass
+  using the Makefile's SM-EXEC flags and writes it plus its label addresses as a C header for
+  sidwizard-wasm/ (which runs SID-Maker on the shared 6502 core to turn a .swm into a PSID).
