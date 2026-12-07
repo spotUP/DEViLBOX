@@ -374,6 +374,9 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
     run: async (s) => { const { exportActionamics } = await import('./ActionamicsExporter'); return exportActionamics(s); } },
   { id: 'activisionPro', matches: (s) => songIds(s).formatId === 'activisionPro',
     run: async (s) => { const { exportActivisionPro } = await import('./ActivisionProExporter'); return exportActivisionPro(s); } },
+  // MIDI Loriciel plays on the EaglePlayer and sets no layout: dispatch on the player id its module carries.
+  { id: 'midiLoriciel', matches: (s) => s.eaglePlayerId === 'MIDILoriciel' && !!(s.eaglePlayerFileData ?? s.uadeEditableFileData),
+    run: async (s) => { const { exportMIDILoriciel } = await import('./MIDILoricielExporter'); return exportMIDILoriciel(s); } },
   { id: 'musicMaker', matches: (s) => s.format === 'MusicMaker' && !!s.musicMakerFileData,
     run: async (s) => { const { exportMusicMaker } = await import('./MusicMakerExporter'); return exportMusicMaker(s); } },
   { id: 'tfmMusicMaker', matches: (s) => !!s.tfmFileData,
