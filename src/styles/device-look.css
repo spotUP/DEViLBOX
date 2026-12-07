@@ -290,6 +290,9 @@
 :is([data-format-device], [data-format-treatments~="panelBevel"]) [data-ui="pitch-scale"] {
   left: 2px !important;
   width: 30px !important;
+  /* The 30 px labels reach under the 44 px handle; without the component's z-10 the housing
+     (later in the DOM, no background) paints the handle over them. */
+  z-index: auto;
 }
 
 :is([data-format-device], [data-format-treatments~="panelBevel"]) :has(> [data-ui="pitch-handle"]) {
