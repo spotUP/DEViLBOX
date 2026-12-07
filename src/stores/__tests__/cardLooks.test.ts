@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { CARD_LOGOS, FORMAT_THEME_PALETTES } from '@/generated/formatThemePalettes';
+import { CARD_FALLBACKS, CARD_LOGOS, FORMAT_THEME_PALETTES } from '@/generated/formatThemePalettes';
 import { formatThemeRegistry, resolveTheme } from '../formatTheme';
 import { themes } from '../useThemeStore';
 
@@ -85,5 +85,19 @@ describe('card looks', () => {
     for (const slug of ['famicom', 'mega-drive', 'msx', 'zx-spectrum', 'commodore-64', 'atari-st', 'x68000', 'pc-98', 'wonderswan', 'lynx', 'game-boy-advance', 'pokemon-mini']) {
       expect(formatThemeRegistry.platforms[slug].layers?.logos?.length, slug).toBeGreaterThan(0);
     }
+  });
+
+  it('gives every card of the sheet a look, also the cards with no measured palette', () => {
+    for (const [slug, f] of Object.entries(CARD_FALLBACKS)) {
+      const look = formatThemeRegistry.platforms[slug];
+      expect(look, slug).toBeDefined(); // a hand card or a device look keeps its own
+      for (const key of f.formats) expect(formatThemeRegistry.platforms[formatThemeRegistry.formats[key]?.platform ?? ''], key).toBeDefined();
+    }
+    // A draft Amiga card: its own colours and Topaz, on the song's format key.
+    const theme = resolve(['deltamusic1']);
+    expect(theme.colors.bg).toBe(CARD_FALLBACKS['delta-music'].card.bg);
+    expect(theme.layers?.font?.url).toBe('/fonts/topaz-unicode-ks13.ttf');
+    // A measured palette or a hand card is never replaced by its fallback.
+    expect(resolve(['nsf']).colors.bg).toBe('#e9e1cb');
   });
 });

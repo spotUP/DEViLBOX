@@ -13,15 +13,15 @@
  * here (src/stores/pt23Look.ts). Black is `#1c1c1c` on cards that are not `rawBlack` in the
  * mock, as the mock draws them.
  */
-import { CARD_KEYS, CARD_LOGOS } from '@generated/formatThemePalettes';
+import { CARD_FALLBACKS, CARD_KEYS, CARD_LOGOS } from '@generated/formatThemePalettes';
 import { look, type DeviceCard } from './deviceLooks';
 import type { FormatThemeDescriptor, FormatThemeLayers, FormatThemeRegistry, FormatThemeTreatment } from './formatTheme';
 
-type CardFont = 'ps2p' | 'pet' | 'atari8' | 'atarist' | 'zx' | 'msx' | 'nec' | 'vga' | 'topaz';
+type CardFont = 'ps2p' | 'pet' | 'atari8' | 'atarist' | 'zx' | 'msx' | 'nec' | 'vga' | 'topaz' | 'unscii' | 'x68k' | 'pc98' | 'towns';
 type Pair = readonly [light: string, dark: string];
 
 /** The mock's structural keys of one card (mock names; `dkin` is `darkInput`). */
-interface CardStructure {
+export interface CardStructure {
   font?: CardFont;
   bevel?: Pair; btnBevel?: Pair;
   btnBg?: string; btnBorder?: string; btnText?: string;
@@ -51,6 +51,11 @@ const FONTS: Record<CardFont, LayerFont> = {
   nec: { family: "'NecApc3', monospace", cellPx: 8, rowPx: 12, url: '/fonts/nec-apc3.ttf' },
   vga: { family: "'IbmVga8x16', monospace", cellPx: 16, rowPx: 16, url: '/fonts/ibm-vga-8x16.ttf' },
   topaz: { family: "'TopazUnicode', monospace", cellPx: 16, rowPx: 16, url: '/fonts/topaz-unicode-ks13.ttf' },
+  unscii: { family: "'Unscii8', monospace", cellPx: 8, rowPx: 12, url: '/fonts/unscii-8.ttf' },
+  // shortcut: the X68000, PC-98 and FM Towns cards have no font file in public/fonts, `nec` stands in; give each its own entry when a licensed file lands.
+  get x68k() { return this.nec; },
+  get pc98() { return this.nec; },
+  get towns() { return this.nec; },
 };
 
 /** Card structure to theme layers: one treatment per CSS rule group in card-look.css. */
@@ -272,6 +277,12 @@ export function withCardLooks(base: FormatThemeRegistry): FormatThemeRegistry {
       layers: { ...palette.layers, ...layersOf(s) },
     };
   }
+  // Cards with no look so far (no measured palette, draft cards, platform cards without a hand card): the card as drawn.
+  const formats: Record<string, FormatThemeDescriptor> = { ...base.formats, ...PLATFORM_FORMATS };
+  for (const [slug, f] of Object.entries(CARD_FALLBACKS)) {
+    platforms[slug] ??= platform(f.card, f.structure);
+    for (const key of f.formats) formats[key] ??= { platform: slug };
+  }
   // Every look (editor, platform, device) carries its card's logos, by slug (generated from the cards).
   for (const [slug, logos] of Object.entries(CARD_LOGOS)) {
     const p = platforms[slug];
@@ -294,5 +305,5 @@ export function withCardLooks(base: FormatThemeRegistry): FormatThemeRegistry {
       },
     };
   }
-  return { formats: { ...base.formats, ...PLATFORM_FORMATS }, platforms };
+  return { formats, platforms };
 }
