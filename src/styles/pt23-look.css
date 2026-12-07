@@ -52,9 +52,24 @@
   color: var(--color-text);
 }
 
-[data-format-treatments~="textShadow"] .ft2-btn,
-[data-format-treatments~="textShadow"] .ft2-numeric-label {
+/* ProTracker text (owner 2026-12-07): headlines, button captions and values are dark with no
+   shadow (--color-text); fixed labels are the light grey over a 1px dark shadow
+   (--color-text-secondary). No white text anywhere. */
+[data-format-treatments~="panelBevel"] .ft2-numeric-label {
+  color: var(--color-text-secondary);
+}
+
+[data-format-treatments~="textShadow"] .ft2-numeric-label,
+[data-format-treatments~="textShadow"] .instrument-list-item,
+[data-format-treatments~="textShadow"] body :where([class*="text-text-secondary"], [class*="text-text-muted"], [class*="text-accent-"], [class*="text-ft2-textDim"], [class*="text-ft2-highlight"]) {
   text-shadow: 1px 1px 0 var(--color-border);
+}
+
+/* The shadow inherits: dark text inside a shadowed label drops it. */
+[data-format-treatments~="textShadow"] .ft2-btn,
+[data-format-treatments~="textShadow"] :is([data-order-list] [data-current], .instrument-list-item.bg-ft2-cursor),
+[data-format-treatments~="textShadow"] body :where([class*="text-text-primary"], [class*="text-text-inverse"]) {
+  text-shadow: none;
 }
 
 [data-format-treatments~="panelBevel"] .ft2-numeric-value,
@@ -126,7 +141,7 @@
 /* Design-system buttons and inputs: pt23-components.css owns them. */
 [data-format-treatments~="textShadow"] :is([data-navbar], .bg-ft2-header) {
   color: var(--color-text);
-  text-shadow: 1px 1px 0 var(--color-border);
+  text-shadow: none;
 }
 
 /* Pattern area: 2px frame over the canvas. Sunken in ProTracker; a card with its own pair (--ft-panel-light / -dark) raises it. */
@@ -165,7 +180,7 @@
 /* Sample list: label grey, no blue text (owner 2026-12-07). */
 [data-format-treatments~="panelBevel"] .instrument-list-item,
 [data-format-treatments~="panelBevel"] .instrument-list-item :is(div, span) {
-  color: var(--color-text);
+  color: var(--color-text-secondary);
 }
 
 [data-format-treatments~="panelBevel"] :is([data-order-list] [data-current], .instrument-list-item.bg-ft2-cursor) {
@@ -180,7 +195,7 @@
 /* Chips in the sample list: flat, a grey darker than the panel, label text on every row. */
 [data-format-treatments~="panelBevel"] .instrument-list-item :is(span.instrument-badge, .instrument-badge--role > span) {
   background-color: var(--color-border);
-  color: var(--color-text);
+  color: var(--color-text-secondary);
   box-shadow: none;
 }
 

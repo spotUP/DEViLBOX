@@ -108,8 +108,8 @@
   -webkit-font-smoothing: none;
 }
 
-/* Every button label is the light label colour with the dark drop shadow (pt2-clone tracker.bmp:
-   fixed labels are BBBBBB over 555555). Low specificity: list rows and danger buttons keep theirs. */
+/* Every button caption is dark with no shadow, as in ProTracker (owner 2026-12-07); only fixed
+   labels are BBBBBB over 555555. Low specificity: list rows and danger buttons keep theirs. */
 [data-format-treatments~="panelBevel"] body button:where(:not(.ft2-btn, .ft2-arrow)) {
   color: var(--color-text);
 }
@@ -117,10 +117,10 @@
 [data-format-treatments~="textShadow"] :is([data-ui="button"]:not(.ft2-btn), [role="tab"]),
 [data-format-treatments~="textShadow"] [data-ui="modal-header"] :is(h2, h3),
 [data-format-treatments~="textShadow"] body button:where(:not(.ft2-btn, .ft2-arrow)) {
-  text-shadow: 1px 1px 0 var(--color-border);
+  text-shadow: none;
 }
 
-/* A select trigger is a button: same label colour and drop shadow, also on hover (owner 2026-12-07). */
+/* A select trigger is a button: same caption colour, also on hover (owner 2026-12-07). */
 [data-format-treatments~="panelBevel"] :is([data-ui="select"], [data-ui="select"]:hover) {
   color: var(--color-text);
 }
@@ -140,7 +140,7 @@
 }
 
 [data-format-treatments~="textShadow"] :is([role="menuitem"], [data-ui="menu"] button) {
-  text-shadow: 1px 1px 0 var(--color-border);
+  text-shadow: none;
 }
 
 /* All surface colours are the one panel grey, so the hover/keyboard row needs its own mark. */
@@ -181,7 +181,8 @@
 }
 
 [data-format-treatments~="panelBevel"] :is(.knob-label, .toggle-label, .switch3way-label) {
-  color: var(--color-text);
+  color: var(--color-text-secondary);
+  text-shadow: 1px 1px 0 var(--color-border);
   font-weight: 400;
   letter-spacing: 0;
   -webkit-font-smoothing: none;
@@ -229,7 +230,7 @@
 }
 
 [data-format-treatments~="textShadow"] [data-ui="pitch-label"] {
-  color: var(--color-text);
+  color: var(--color-text-secondary);
   text-shadow: 1px 1px 0 var(--color-border);
 }
 
@@ -315,7 +316,7 @@
   background: var(--color-border) !important;
   border-color: transparent !important;
   box-shadow: none !important;
-  color: var(--color-text) !important;
+  color: var(--color-text-secondary) !important;
 }
 
 [data-format-treatments~="panelBevel"] [data-ui="pattern-minimap"] rect {
@@ -323,7 +324,7 @@
 }
 
 [data-format-treatments~="panelBevel"] [data-ui="pattern-minimap"] rect:last-child {
-  fill: var(--color-text); /* active row */
+  fill: var(--color-text-secondary); /* active row */
 }
 
 [data-format-treatments~="panelBevel"] .knob-body svg :is(path, line) {

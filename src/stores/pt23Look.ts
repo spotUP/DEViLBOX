@@ -43,7 +43,11 @@ function build(): FormatThemeRegistry {
           // accent), so accent text and fills take the label colour and text on them the value colour.
           accent: base.chrome?.text ?? undefined, accentSecondary: base.chrome?.text ?? undefined,
           accentHighlight: base.chrome?.text ?? undefined, textInverse: roles.cursorRowText ?? undefined,
-          textMuted: base.chrome?.text ?? undefined, // one label colour, as on the card
+          // ProTracker prints headlines, button captions and values dark; only fixed labels are the
+          // light grey with a drop shadow (owner 2026-12-07: "pt never use white text"). The generated
+          // palette puts the label colour on every text role, which washes the whole chrome out.
+          text: roles.cursorRowText ?? undefined,
+          textSecondary: base.chrome?.text ?? undefined, textMuted: base.chrome?.text ?? undefined,
           // Status colours would come from the user theme (red, orange, green); the look has label colour only.
           error: base.chrome?.text ?? undefined, success: base.chrome?.text ?? undefined, warning: base.chrome?.text ?? undefined,
           accentGlow: 'rgba(119, 0, 119, 0.5)', // selection: pt2-clone PAL_TEXTMARK #770077 (pt2_textedit.c)

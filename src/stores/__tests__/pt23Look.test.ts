@@ -33,4 +33,20 @@ describe('pt23LookRegistry', () => {
     expect(readFileSync('src/styles/pt23-components.css', 'utf8')).toMatch(/--ft-font-large:\s*'PT2Big'/);
     expect(readFileSync('src/index.css', 'utf8')).toContain('font-family: var(--ft-font-large, var(--theme-font-mono)) !important;');
   });
+
+  // Owner 2026-12-07: "pt never use white text". Headlines, captions and values are dark; labels light grey.
+  it.skipIf(!('chrome' in (formatThemeRegistry.platforms['protracker-2-3'] ?? {})))('has dark primary text, light grey labels and no near-white text role', () => {
+    const modern = themes.find((t) => t.id === 'modern')!;
+    const c = resolveTheme(modern, modern, { formatThemesEnabled: true, activeFormatKeys: ['mod'] }, pt23LookRegistry(true)).colors;
+    const luminance = (hex: string) => {
+      const n = parseInt(hex.slice(1), 16);
+      return (0.2126 * (n >> 16) + 0.7152 * ((n >> 8) & 255) + 0.0722 * (n & 255)) / 255;
+    };
+    expect(c.text).toBe('#000000');
+    expect(c.textSecondary).toBe('#bbbbbb');
+    expect(c.textMuted).toBe('#bbbbbb');
+    for (const role of [c.text, c.textSecondary, c.textMuted, c.textInverse, c.accent, c.accentSecondary, c.accentHighlight, c.error, c.success, c.warning]) {
+      expect(luminance(role), role).toBeLessThan(0.85);
+    }
+  });
 });
