@@ -35,6 +35,7 @@ interface ReadOnlyInitMsg {
   type: 'init';
   canvas: OffscreenCanvas;
   dpr: number;
+  scale: number;
   width: number;
   height: number;
   theme: ThemeSnapshot;
@@ -63,6 +64,7 @@ interface ReadOnlyResizeMsg {
   w: number;
   h: number;
   dpr: number;
+  scale: number;
 }
 
 type ReadOnlyWorkerMsg =
@@ -210,6 +212,7 @@ export const ReadOnlyPatternCanvas: React.FC<ReadOnlyPatternCanvasProps> = React
         type:       'init',
         canvas:     offscreen,
         dpr:        dpr * initLayout.scale,
+        scale:      initLayout.scale,
         width:      w / initLayout.scale,
         height:     h / initLayout.scale,
         theme:      snapshotTheme(),
@@ -261,7 +264,7 @@ export const ReadOnlyPatternCanvas: React.FC<ReadOnlyPatternCanvasProps> = React
   useEffect(() => {
     const dpr = window.devicePixelRatio || 1;
     const sc = layoutNow.scale;
-    bridgeRef.current?.post({ type: 'resize', w: dimensions.width / sc, h: dimensions.height / sc, dpr: dpr * sc });
+    bridgeRef.current?.post({ type: 'resize', w: dimensions.width / sc, h: dimensions.height / sc, dpr: dpr * sc, scale: sc });
   }, [dimensions.width, dimensions.height, layoutNow.scale]);
 
   // ── Forward pattern / layout changes ─────────────────────────────────────

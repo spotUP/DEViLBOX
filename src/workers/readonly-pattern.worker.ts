@@ -15,6 +15,7 @@ import type {
   ChannelLayoutSnapshot,
 } from '../engine/renderer/worker-types';
 import { createWorkerFrameLoop } from './workerFrameLoop';
+import { loadThemeFonts, themeAtScale } from './themeFont';
 
 // ─── Worker message types ─────────────────────────────────────────────────────
 
@@ -22,6 +23,7 @@ interface InitMsg {
   type: 'init';
   canvas: OffscreenCanvas;
   dpr: number;
+  scale: number;
   width: number;
   height: number;
   theme: ThemeSnapshot;
@@ -50,6 +52,7 @@ interface ResizeMsg {
   w: number;
   h: number;
   dpr: number;
+  scale: number;
 }
 
 type WorkerMsg = InitMsg | PatternMsg | PlaybackMsg | ResizeMsg;
@@ -88,6 +91,7 @@ const DEFAULT_THEME: ThemeSnapshot = {
 
 let theme: ThemeSnapshot = DEFAULT_THEME;
 let dirty = true;
+let scale = 1; // layout scale the grid is drawn at (fit all channels); picks the font face
 
 // ─── Message handler ──────────────────────────────────────────────────────────
 
@@ -102,6 +106,7 @@ self.onmessage = (e: MessageEvent<WorkerMsg>) => {
       currentRow = msg.currentRow;
       isPlaying  = msg.isPlaying;
       layout     = msg.layout;
+      scale      = msg.scale;
       try {
         renderer = new TrackerGLRenderer(msg.canvas);
         renderer.resize(msg.width, msg.height, msg.dpr);
@@ -110,14 +115,7 @@ self.onmessage = (e: MessageEvent<WorkerMsg>) => {
         return;
       }
       // Bitmap grid font: a worker cannot see document fonts (same as tracker-render.worker).
-      if (theme.font?.url) {
-        const name = theme.font.family.split(',')[0].replace(/['"]/g, '').trim();
-        new FontFace(name, `url(${theme.font.url})`).load().then((face) => {
-          self.fonts.add(face);
-          renderer?.refreshFont();
-          dirty = true;
-        }).catch(() => { /* keep the fallback font */ });
-      }
+      loadThemeFonts(theme, () => { renderer?.refreshFont(); dirty = true; });
       startRAF();
       (self as unknown as Worker).postMessage({ type: 'ready' });
       break;
@@ -134,6 +132,7 @@ self.onmessage = (e: MessageEvent<WorkerMsg>) => {
       break;
     case 'resize':
       renderer?.resize(msg.w, msg.h, msg.dpr);
+      scale = msg.scale;
       dirty = true;
       break;
   }
@@ -162,7 +161,7 @@ function renderFrame(): void {
     cursor:    { rowIndex: currentRow, channelIndex: 0, columnType: 'note', digitIndex: 0 },
     selection: null,
     playback:  { row: currentRow, smoothOffset: 0, patternIndex: 0, isPlaying },
-    theme,
+    theme: themeAtScale(theme, scale),
     ui: {
       useHex: true,
       blankEmpty: false,

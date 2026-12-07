@@ -30,6 +30,7 @@ import type {
   TrackerRenderInput,
 } from '../engine/renderer/worker-types';
 import { createWorkerFrameLoop } from './workerFrameLoop';
+import { loadThemeFonts, themeAtScale } from './themeFont';
 
 // Constants (must match PatternEditorCanvas.tsx)
 const ROW_HEIGHT   = 24;
@@ -268,34 +269,11 @@ function applyPendingResize(): void {
   renderer?.resize(width / scale, height / scale, dpr * scale, referenceHeight / scale);
 }
 
-const loadedFontUrls = new Set<string>();
-/** A worker cannot see the document's fonts: register the theme's grid font here, then redraw the glyphs. */
 function loadThemeFont(t: ThemeSnapshot | null): void {
-  for (const font of [t?.font, t?.font?.big]) {
-    const url = font?.url;
-    if (!font || !url || loadedFontUrls.has(url)) continue;
-    loadedFontUrls.add(url);
-    const name = font.family.split(',')[0].replace(/['"]/g, '').trim();
-    new FontFace(name, `url(${url})`).load().then((face) => {
-      self.fonts.add(face);
-      if (renderer && 'refreshFont' in renderer) renderer.refreshFont();
-      dirty = true;
-    }).catch(() => { loadedFontUrls.delete(url); });
-  }
-}
-
-let bigThemeOf: ThemeSnapshot | null = null;
-let bigTheme: ThemeSnapshot | null = null;
-/**
- * At an even glyph scale a bitmap font would draw each font pixel as a 2x2 block. A theme
- * with a redrawn face (font.big: same metrics, twice the pixels) draws that one instead,
- * so one font pixel stays one screen pixel. Odd scales keep the 1x face (whole blocks).
- */
-function drawTheme(t: ThemeSnapshot): ThemeSnapshot {
-  const big = t.font?.big;
-  if (!t.font || !big || Math.round(scale * t.font.sizePx / t.font.cellPx) % 2 !== 0) return t;
-  if (bigThemeOf !== t) { bigThemeOf = t; bigTheme = { ...t, font: { ...t.font, family: big.family } }; }
-  return bigTheme!;
+  loadThemeFonts(t, () => {
+    if (renderer && 'refreshFont' in renderer) renderer.refreshFont();
+    dirty = true;
+  });
 }
 
 function renderFrame(): void {
@@ -325,7 +303,7 @@ function renderFrame(): void {
     cursor,
     selection,
     playback: workerPlayback,
-    theme: drawTheme(theme),
+    theme: themeAtScale(theme, scale),
     ui: scaledUi(),
     layout: scaledLayout(),
     dragOver,
