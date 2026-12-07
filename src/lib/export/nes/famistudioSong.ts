@@ -1053,6 +1053,9 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     // Furnace 01xx/02xx is channel state (playback.cpp portaSpeed): it keeps sliding every new note until x00, another
     // slide effect, or the slide reaching its target (note 0 / 179, targetResetsSlides).
     let heldSlide: [number, number] | null = null;
+    // Where a 01/02 slide stood at the next row, in 1/128 semitone above curNote (curNote is a whole note; a slide cut
+    // short by an EDxx delay or an odd span ends between notes). A no-note slide row goes on from there.
+    let slideRem = 0;
     let fdsGain = 0; // FDS mod sweep gain left by the last instrument with mod depth > 0 (see the note row)
     // Last $60 byte the driver holds: pulse sweep ($4001/$4005, $08 = off) or triangle linearCount (famistudio_tri_lin, $ff).
     let hwSweep = 0x08, hwLin = 0xff;
@@ -1178,13 +1181,13 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     const pass1: Array<{ at: number; sig: string; post: string }> = [];
     const resetLoop = (m.compatFlags?.loopModality ?? 2) !== 2;
     const saveSt = () => ({ envMode, lenIdx, triLin, furVol, furRaw, baked, bake, slideOps, slVol, slStep, slFrame, curIns, fdsMac, furDuty, dutyMac,
-      vibPos, vibFrame, arpPos, arpFrame, pendCut, curInsIdx, curNote, vibXY, slideEnv, envCarry, ovr: ovr && { ...ovr }, arpXY, keyOff, noteArp, insArp, insArpAt,
+      vibPos, vibFrame, arpPos, arpFrame, pendCut, curInsIdx, curNote, vibXY, slideEnv, envCarry, slideRem, ovr: ovr && { ...ovr }, arpXY, keyOff, noteArp, insArp, insArpAt,
       fineRaw, pmAt, heldSlide, fdsGain, hwSweep, hwLin });
     let p1St: ReturnType<typeof saveSt> | null = null;
     /** Restore a saveSt() state dF frames / dTk ticks / dT row times later. */
     const loadSt = (b: ReturnType<typeof saveSt>, dF: number, dTk: number, dT: number): void => {
       ({ envMode, lenIdx, triLin, furVol, furRaw, baked, slideOps, slVol, slStep, curIns, furDuty, vibPos, arpPos, curInsIdx, curNote, vibXY,
-        slideEnv, envCarry, arpXY, keyOff, noteArp, insArp, fineRaw, heldSlide, fdsGain, hwSweep, hwLin } = b);
+        slideEnv, envCarry, slideRem, arpXY, keyOff, noteArp, insArp, fineRaw, heldSlide, fdsGain, hwSweep, hwLin } = b);
       slFrame = b.slFrame + dF; vibFrame = b.vibFrame + dTk; arpFrame = b.arpFrame + dTk; insArpAt = b.insArpAt + dF;
       pendCut = b.pendCut < 0 ? -1 : b.pendCut + dF;
       bake = b.bake && { ...b.bake, frame: b.bake.frame + dF };
@@ -1366,6 +1369,8 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
           if (slideFx) heldSlide = (slideFx === 0x01 || slideFx === 0x02) && slideVal > 0 ? [slideFx, slideVal] : null;
           else if (n > 0 && heldSlide && withHeld) [slideFx, slideVal] = heldSlide;
           const src = n > 0 ? n : curNote;
+          const rem = n > 0 ? 0 : slideRem; // a note sets the pitch to the note
+          if (n > 0 || slideFx) slideRem = 0;
           // Fine pitch (E5xx, 80 = centre): Furnace chan.pitch = xx - 0x80, in 1/128 semitone with linear pitch (calcFreq:
           // round(period at base + pitch) - 1), else raw period units subtracted; sent as the period offset from the note's table entry.
           if (tonal && (fineHere || (n > 0 && fineRaw !== 128) || fineSent !== 0)) { // fineSent NaN: loop target, offset unknown
@@ -1762,7 +1767,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             // Furnace's value `u` 1/128 semitones past `from` (toward `to`): a 2A03 period, or the FDS frequency (rises with pitch).
             // `v`: vibrato in 1/128 semitone; Furnace adds slide, fine pitch and vibrato in pitch units and rounds the period once.
             const furAt = (u: number, v = 0): number => fdsSlideCh ? pFrom(from) + fdsPitchOffset(from, to > from ? u : -u, m.tuning || 440)
-              : roundOnClock(pulsePeriodRaw(from) * 2 ** (-((to > from ? u : -u) + v + fineRaw - 128) / 1536), clock) - 1;
+              : roundOnClock(pulsePeriodRaw(from) * 2 ** (-((to > from ? u : -u) + rem + v + fineRaw - 128) / 1536), clock) - 1;
             let from = src, to = src, mag = 0;
             // FamiStudio step = half-periods per frame. Linear pitch: Furnace moves `semi` semitones per tick, so the
             // FamiStudio step covers the same span in the same time (period-linear, so the curve differs on long slides).
@@ -1934,6 +1939,10 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
                 // steps play before the next row (turtle_byte pulse2 frame 403: ED01 left the engine at 216, not the end 242).
                 const played = open ? d.length : Math.max(0, Math.min(d.length, Math.max(1, full) - Math.round(delay * perTick))); // open: trimmed to the target, all steps play
                 envCarry = start + d.slice(0, played).reduce((a, b) => a + b, 0); // shortcut: assumes the envelope plays out before the next 0x49 / attack
+                // The next no-note slide row starts where this one stood, not on the whole note `to` (turtle_byte pulse2 frame
+                // 403: 0220 under ED01 ran 11 of 12 ticks, the 0210 row after it jumped the missing 32 units).
+                if (linear && !fdsSlideCh && !open && played > 0 && (slideFx === 0x01 || slideFx === 0x02))
+                  slideRem = (to > from ? 1 : -1) * Math.min(totalUnits, units * (tickAtFrame(Math.min(played - 1, stopAt - 1), macroRate, rowPh) + 1)) + rem - (to - from) * 128;
                 ops.push(0x49, { env: slideEnv }); vibOn = slideEnv; ovr = null;
                 if (late) vibMerged.add(late.j);
                 if (noAttack) tail.push(0x43);

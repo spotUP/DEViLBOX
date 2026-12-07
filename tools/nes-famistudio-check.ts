@@ -6,7 +6,7 @@
 // that Firmware/disksys.rom holds the same bytes and never copies it (no BIOS bytes in the repo or the tool).
 // --s5b-fixture: no 2A03+5B .fur exists, so each song gets the in-memory AY chipType=2 fixture (s5bFixture.ts) added; results key "<name> +s5b-fixture".
 // Sunsoft 5B: ROM $C000 latch / $E000 data writes vs Furnace VGM 0xA0 (AY8910) writes, same per-frame lockstep (when the VGM has any).
-// Results: test-data/nes-famistudio-check.json (skips songs whose input hash matches a recorded verdict).
+// Results: test-data/nes-famistudio-check.json (skips songs whose input hash matches a recorded verdict; a recorded tool error is never skipped).
 // Lockstep: Furnace -vgmout vs Mesen2 APU writes, both binned per 60 Hz frame, whole song (to Furnace's song end), zero tolerance.
 // Per frame and channel the emulated APU state must be identical: pulse period/volume/duty/sweep, triangle period/linear counter,
 // noise period/mode/volume, DPCM start/rate/length/play. Frame 0 = first frame where any channel sounds (offset `lag` printed).
@@ -376,7 +376,7 @@ for (const file of names) {
   const name = S5B_FIXTURE ? `${file} +s5b-fixture` : N163_FIXTURE ? `${file} +n163-fixture` : file;
   const fur = readFileSync(path.join(SONGS, `${file}.fur`));
   const inputHash = createHash('sha1').update(fur).update(toolHash).digest('hex');
-  if (!only && !failedOnly && results[name]?.inputHash === inputHash) { console.log(`[SKIP] ${name}`); continue; }
+  if (!only && !failedOnly && results[name]?.inputHash === inputHash && !results[name].error) { console.log(`[SKIP] ${name}`); continue; }
   let v: Verdict;
   try {
     const parsed = await parseFurnaceSong(fur.buffer.slice(fur.byteOffset, fur.byteOffset + fur.length));
