@@ -77,3 +77,19 @@
 [data-format-treatments~="sideList"] :is([data-order-list] [draggable]:not([data-current]), .instrument-list-item:not(.bg-ft2-cursor)) {
   color: var(--ft-side-text, inherit);
 }
+
+/* Gap colour between the framed panels: the editor row (lists + pattern) and the scopes sit 4px apart on it. */
+[data-format-treatments~="panelGap"] :has(> [data-order-list]) {
+  gap: 4px;
+  padding: 4px;
+  background: var(--ft-panel-gap);
+}
+
+/* Selected and hovered list line in the editor's own colours. */
+[data-format-treatments~="listSel"] :is([data-order-list] :is([data-current], [draggable]:hover), .instrument-list-item:is(.bg-ft2-cursor, :hover)) {
+  background-color: var(--ft-list-sel);
+}
+[data-format-treatments~="listSel"] :is([data-order-list] :is([data-current], [draggable]:hover), .instrument-list-item:is(.bg-ft2-cursor, :hover)),
+[data-format-treatments~="listSel"] :is([data-order-list] :is([data-current], [draggable]:hover), .instrument-list-item:is(.bg-ft2-cursor, :hover)) :is(div, span) {
+  color: var(--ft-list-sel-text);
+}

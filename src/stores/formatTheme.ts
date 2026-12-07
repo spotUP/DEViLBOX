@@ -59,7 +59,10 @@ export type FormatThemeTreatment =
   | 'strict'      // fixed hardware palette: no blended or opacity shades
   | 'flat'        // no bevels, no shadows
   | 'bevel'       // raised buttons
-  | 'panelBevel'  // raised panels
+  | 'panelBevel'  // the whole ProTracker 2.3 look (src/styles/pt23-look.css); the mock's `panelBevel` key is `panelFrame` here
+  | 'panelFrame'  // 2px bevel frame on the pattern, the side lists and the scopes (--ft-panel-light / --ft-panel-dark)
+  | 'panelGap'    // gap colour between the framed panels (--ft-panel-gap)
+  | 'listSel'     // selected and hovered list line in the editor's own colours (--ft-list-sel, --ft-list-sel-text)
   | 'insetInput'  // sunken inputs
   | 'darkInput'
   | 'vector'      // vector screen: transparent fills, glowing strokes
@@ -284,6 +287,7 @@ export function themeSnapshot(theme: Theme): ThemeSnapshot {
     cursorOutline:       theme.layers?.treatments?.includes('cursorOutline'),
     lineNumber:          c.trackerLineNumber ?? c.textMuted,
     lineNumberHighlight: c.trackerLineNumberBeat ?? c.accentSecondary,
+    lineNumberBg:        theme.layers?.cssVars?.['--ft-num-bg'],
     selection:           c.accentGlow,
     bookmark:            c.warning,
   };

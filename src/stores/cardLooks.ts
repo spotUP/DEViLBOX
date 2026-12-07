@@ -13,6 +13,7 @@
  * here (src/stores/pt23Look.ts). Black is `#1c1c1c` on cards that are not `rawBlack` in the
  * mock, as the mock draws them.
  */
+import { CARD_KEYS, CARD_LOGOS } from '@generated/formatThemePalettes';
 import { look, type DeviceCard } from './deviceLooks';
 import type { FormatThemeDescriptor, FormatThemeLayers, FormatThemeRegistry, FormatThemeTreatment } from './formatTheme';
 
@@ -26,6 +27,7 @@ interface CardStructure {
   btnBg?: string; btnBorder?: string; btnText?: string;
   flat?: boolean; echo?: boolean; textShadow?: boolean; inBevel?: boolean; darkInput?: boolean;
   labelText?: string; scope?: string; sideBg?: string; sideText?: string;
+  panelBevel?: Pair; panelGap?: string;
 }
 
 type LayerFont = NonNullable<FormatThemeLayers['font']>;
@@ -82,6 +84,12 @@ function layersOf(s: CardStructure): FormatThemeLayers {
     if (s.sideText) cssVars['--ft-side-text'] = s.sideText;
   }
   if (s.scope) cssVars['--ft-scope-trace'] = s.scope;
+  if (s.panelBevel) {
+    treatments.push('panelFrame');
+    cssVars['--ft-panel-light'] = s.panelBevel[0];
+    cssVars['--ft-panel-dark'] = s.panelBevel[1];
+  }
+  if (s.panelGap) { treatments.push('panelGap'); cssVars['--ft-panel-gap'] = s.panelGap; }
   return { ...(treatments.length ? { treatments } : {}), ...(font ? { font } : {}), cssVars };
 }
 
@@ -136,7 +144,9 @@ const EDITOR_STRUCTURE: Record<string, CardStructure> = {
   'oktalyzer': { font: 'topaz', flat: true },
   'future-composer': { font: 'topaz' },
   'fred-editor': { font: 'topaz', btnBg: '#babba9', btnBorder: '#1c1c1c', sideBg: '#1c1c1c', sideText: '#bcbcb8' },
-  'sonic-arranger': { labelText: '#6cbcd4' },
+  'sonic-arranger': { labelText: '#6cbcd4', panelBevel: ['#040404','#c4ccec'] },
+  'music-assembler': { panelBevel: ['#d070f0','#7030a0'], panelGap: '#306080' },
+  'multimedia-sound': { panelBevel: ['#fcfcfc','#000000'] },
   'tfmx-editor': { btnBg: '#a8a8a8', btnBorder: '#242424' },
   'fasttracker-2': { btnBg: '#828286', btnBorder: '#3c3c3c', btnText: '#000000', btnBevel: ['#cbcbd3','#3c3c3c'], labelText: '#dfdfe3', scope: '#7d92aa' },
   'impulse-tracker-2': { font: 'vga', sideBg: '#000000' },
@@ -197,6 +207,28 @@ export function withCardLooks(base: FormatThemeRegistry): FormatThemeRegistry {
       forced: true, // the look wins over "keep my theme" (owner 2026-12-07)
       colors: { ...palette.colors, ...(s.font ? { fontFamily: FONTS[s.font].family } : {}) },
       layers: { ...palette.layers, ...layersOf(s) },
+    };
+  }
+  // Every look (editor, platform, device) carries its card's logos, by slug (generated from the cards).
+  for (const [slug, logos] of Object.entries(CARD_LOGOS)) {
+    const p = platforms[slug];
+    if (p) platforms[slug] = { ...p, layers: { ...p.layers, logos } };
+  }
+  // Canvas and list keys of the cards (generated: `numBg`, `listSel`, `listSelText`).
+  for (const [slug, k] of Object.entries(CARD_KEYS)) {
+    const p = platforms[slug];
+    if (!p) continue;
+    platforms[slug] = {
+      ...p,
+      layers: {
+        ...p.layers,
+        ...(k.listSel ? { treatments: [...(p.layers?.treatments ?? []), 'listSel' as const] } : {}),
+        cssVars: {
+          ...p.layers?.cssVars,
+          ...(k.numBg ? { '--ft-num-bg': k.numBg } : {}),
+          ...(k.listSel ? { '--ft-list-sel': k.listSel, '--ft-list-sel-text': k.listSelText ?? '#ffffff' } : {}),
+        },
+      },
     };
   }
   return { formats: { ...base.formats, ...PLATFORM_FORMATS }, platforms };

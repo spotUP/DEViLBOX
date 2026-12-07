@@ -289,6 +289,7 @@ export class TrackerGLRenderer {
     border:              [0,0,0,1] as [number,number,number,number],
     lineNumber:          [0,0,0,1] as [number,number,number,number],
     lineNumberHighlight: [0,0,0,1] as [number,number,number,number],
+    lineNumberBg:        null as [number,number,number,number] | null,
     selection:           [0,0,0,1] as [number,number,number,number],
     bookmark:            [0.961, 0.620, 0.044, 1.0] as [number,number,number,number],
     accent:              [0,0,0,1] as [number,number,number,number],
@@ -491,6 +492,7 @@ export class TrackerGLRenderer {
       this.colors.border              = parseColor(theme.trackerBorder || theme.border);
       this.colors.lineNumber          = parseColor(theme.lineNumber);
       this.colors.lineNumberHighlight = parseColor(theme.lineNumberHighlight);
+      this.colors.lineNumberBg        = theme.lineNumberBg ? parseColor(theme.lineNumberBg) : null;
       this.colors.selection           = parseRgba(theme.selection);
       this.colors.bookmark            = parseColor(theme.bookmark || '#f59e0b');
       this.colors.accent              = parseColor(theme.accent);
@@ -588,6 +590,9 @@ export class TrackerGLRenderer {
         const bgColor = isHL2 ? colors.rowSecondaryHighlight : isHL ? colors.rowHighlight : colors.rowNormal;
         const alpha = isGhostRow ? bgColor[3] * 0.35 : bgColor[3];
         this.addRect(0, y, width, rowH, [bgColor[0], bgColor[1], bgColor[2], alpha]);
+        // Row number column in the card's own colour, on every row but the current one.
+        const nb = colors.lineNumberBg;
+        if (nb && i !== currentRow) this.addRect(0, y, channelOffsets[0], rowH, [nb[0], nb[1], nb[2], isGhostRow ? 0.35 : 1]);
       }
     }
 

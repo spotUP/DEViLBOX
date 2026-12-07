@@ -36,6 +36,7 @@ export interface ThemeSnapshot {
   cursorOutline?: boolean;    // caret is an outline box with no fill
   lineNumber: string;
   lineNumberHighlight: string;
+  lineNumberBg?: string;      // row number column on every row but the current one; else the row colour
   selection: string;
   bookmark: string;
 }

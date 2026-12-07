@@ -123,7 +123,10 @@ export const TrackScopesStrip: React.FC<TrackScopesStripProps> = memo(({ channel
       // Format looks (ProTracker 2.3, device looks): the scopes take the pattern's row colour, one trace colour
       // and the pattern font. The bevel look also frames each box; a device screen has no frames.
       const scopeTrace = current.layers?.cssVars?.['--ft-scope-trace'];
-      const framed = !!scopeTrace && !!current.layers?.treatments?.includes('panelBevel');
+      const framed = !!current.layers?.treatments?.includes('panelFrame');
+      // A card's own frame pair is raised on every box; ProTracker (no pair) keeps its sunken boxes in a raised strip.
+      const frameLight = current.layers?.cssVars?.['--ft-panel-light'];
+      const frameDark = current.layers?.cssVars?.['--ft-panel-dark'];
       const flat = !!scopeTrace && !framed;
 
       ctx.fillStyle = flat ? theme.trackerRowEven : theme.bgSecondary;
@@ -174,9 +177,9 @@ export const TrackScopesStrip: React.FC<TrackScopesStripProps> = memo(({ channel
         ctx.fillStyle = scopeTrace ? theme.trackerRowEven : theme.bg;
         ctx.fillRect(x, y, w, h);
         if (framed) {
-          ctx.fillStyle = theme.border;
+          ctx.fillStyle = frameLight ?? theme.border;
           ctx.fillRect(x, y, w, 1); ctx.fillRect(x, y, 1, h);
-          ctx.fillStyle = theme.borderLight;
+          ctx.fillStyle = frameDark ?? theme.borderLight;
           ctx.fillRect(x, y + h - 1, w, 1); ctx.fillRect(x + w - 1, y, 1, h);
         }
 
@@ -221,9 +224,9 @@ export const TrackScopesStrip: React.FC<TrackScopesStripProps> = memo(({ channel
       if (flat) return true;
       if (framed) {
         // Outer 2px raised frame (card: scope strip), light top+left, dark bottom+right.
-        ctx.fillStyle = theme.borderLight;
+        ctx.fillStyle = frameLight ?? theme.borderLight;
         ctx.fillRect(0, 0, cw, 2); ctx.fillRect(0, 0, 2, ch);
-        ctx.fillStyle = theme.border;
+        ctx.fillStyle = frameDark ?? theme.border;
         ctx.fillRect(0, ch - 2, cw, 2); ctx.fillRect(cw - 2, 0, 2, ch);
         return true;
       }

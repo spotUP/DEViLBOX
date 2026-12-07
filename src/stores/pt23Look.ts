@@ -55,7 +55,7 @@ function build(): FormatThemeRegistry {
         },
         layers: {
           ...base.layers,
-          treatments: ['panelBevel', 'textShadow', 'cursorOutline'],
+          treatments: ['panelBevel', 'panelFrame', 'textShadow', 'cursorOutline'],
           font: { family: font, cellPx: 8, rowPx: 12, uppercase: true, url: '/fonts/pt2.ttf' },
           cssVars: {
             ...base.layers?.cssVars,

@@ -1,6 +1,6 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { FORMAT_THEME_PALETTES } from '@/generated/formatThemePalettes';
+import { CARD_LOGOS, FORMAT_THEME_PALETTES } from '@/generated/formatThemePalettes';
 import { formatThemeRegistry, resolveTheme } from '../formatTheme';
 import { themes } from '../useThemeStore';
 
@@ -31,10 +31,32 @@ describe('card looks', () => {
   });
 
   it('leaves the ProTracker palette alone and ships every font it names', () => {
-    expect(formatThemeRegistry.platforms['protracker-2-3']).toBe(FORMAT_THEME_PALETTES.platforms['protracker-2-3']);
+    // Only the card's logos are laid over it; colours stay the generated objects.
+    const pt = formatThemeRegistry.platforms['protracker-2-3'];
+    const generated = FORMAT_THEME_PALETTES.platforms['protracker-2-3'];
+    expect(pt.roles).toBe(generated.roles);
+    expect(pt.chrome).toBe(generated.chrome);
+    expect(pt.colors).toBe(generated.colors);
+    expect(pt.layers).toEqual({ ...generated.layers, logos: ['commodore-amiga.svg', 'amiga-checkmark.svg'] });
     for (const p of Object.values(formatThemeRegistry.platforms)) {
       const url = p.layers?.font?.url;
       if (url) expect(existsSync(`public${url}`), url).toBe(true);
+    }
+  });
+
+  it('gives console, device and Amiga looks the logos of their design cards, all served', () => {
+    expect(resolve(['nsf']).layers?.logos).toEqual(['famicom.svg']);
+    expect(resolve(['gbs']).layers?.logos).toEqual(['game-boy.svg']);
+    expect(resolve(['gbs']).layers?.device).toBe('dmg');
+    expect(resolve(['okt']).layers?.logos).toEqual(['commodore-amiga.svg', 'amiga-checkmark.svg']);
+    // Every look a card with a logo maps to carries it, and the file is in public/.
+    for (const [slug, logos] of Object.entries(CARD_LOGOS)) {
+      for (const logo of logos) expect(existsSync(`public/images/platform-logos/${logo}`), logo).toBe(true);
+      const look = formatThemeRegistry.platforms[slug];
+      if (look) expect(look.layers?.logos, slug).toEqual(logos);
+    }
+    for (const slug of ['famicom', 'mega-drive', 'msx', 'zx-spectrum', 'commodore-64', 'atari-st', 'x68000', 'pc-98', 'wonderswan', 'lynx', 'game-boy-advance', 'pokemon-mini']) {
+      expect(formatThemeRegistry.platforms[slug].layers?.logos?.length, slug).toBeGreaterThan(0);
     }
   });
 });

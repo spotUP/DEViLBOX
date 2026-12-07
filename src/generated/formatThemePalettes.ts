@@ -282,12 +282,6 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "bevelLight": "#bbbbbb",
         "bevelDark": "#555555",
         "text": "#bbbbbb"
-      },
-      "layers": {
-        "logos": [
-          "commodore-amiga.svg",
-          "amiga-checkmark.svg"
-        ]
       }
     },
     "fasttracker-2": {
@@ -558,12 +552,6 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "bevelLight": "#ccaa88",
         "bevelDark": "#553311",
         "text": "#000000"
-      },
-      "layers": {
-        "logos": [
-          "commodore-amiga.svg",
-          "amiga-checkmark.svg"
-        ]
       }
     },
     "noisetracker": {
@@ -587,12 +575,6 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "bevelLight": "#aaaaaa",
         "bevelDark": "#444444",
         "text": "#aaaaaa"
-      },
-      "layers": {
-        "logos": [
-          "commodore-amiga.svg",
-          "amiga-checkmark.svg"
-        ]
       }
     },
     "soundtracker-pro-ii": {
@@ -606,12 +588,6 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "separator": "#8F6E5E",
         "channelHeaderBg": "#AB8877",
         "channelHeaderText": "#010101"
-      },
-      "layers": {
-        "logos": [
-          "commodore-amiga.svg",
-          "amiga-checkmark.svg"
-        ]
       }
     },
     "icetracker": {
@@ -631,12 +607,6 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "bevelLight": "#ccddee",
         "bevelDark": "#556677",
         "text": "#000000"
-      },
-      "layers": {
-        "logos": [
-          "commodore-amiga.svg",
-          "amiga-checkmark.svg"
-        ]
       }
     },
     "renoise": {
@@ -754,12 +724,6 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "bevelLight": "#f8f8f8",
         "bevelDark": "#000000",
         "text": "#c8c8d0"
-      },
-      "layers": {
-        "logos": [
-          "commodore-amiga.svg",
-          "amiga-checkmark.svg"
-        ]
       }
     },
     "octamed": {
@@ -782,12 +746,6 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "bevelLight": "#cdcdcd",
         "bevelDark": "#646270",
         "text": "#000007"
-      },
-      "layers": {
-        "logos": [
-          "commodore-amiga.svg",
-          "amiga-checkmark.svg"
-        ]
       }
     },
     "oktalyzer": {
@@ -800,12 +758,6 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumber": "#bbbbcc",
         "channelHeaderBg": "#000000",
         "channelHeaderText": "#ffffff"
-      },
-      "layers": {
-        "logos": [
-          "commodore-amiga.svg",
-          "amiga-checkmark.svg"
-        ]
       }
     },
     "digibooster": {
@@ -821,12 +773,6 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "separator": "#333344",
         "channelHeaderBg": "#555566",
         "channelHeaderText": "#000000"
-      },
-      "layers": {
-        "logos": [
-          "commodore-amiga.svg",
-          "amiga-checkmark.svg"
-        ]
       }
     },
     "future-composer": {
@@ -841,12 +787,6 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumberBeat": "#858585",
         "separator": "#858585",
         "channelHeaderBg": "#858585"
-      },
-      "layers": {
-        "logos": [
-          "commodore-amiga.svg",
-          "amiga-checkmark.svg"
-        ]
       }
     },
     "soundmon": {
@@ -862,12 +802,6 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "separator": "#383838",
         "channelHeaderBg": "#444444",
         "channelHeaderText": "#EBEBEB"
-      },
-      "layers": {
-        "logos": [
-          "commodore-amiga.svg",
-          "amiga-checkmark.svg"
-        ]
       }
     },
     "fred-editor": {
@@ -881,12 +815,6 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumber": "#000000",
         "channelHeaderBg": "#bbbbaa",
         "channelHeaderText": "#000000"
-      },
-      "layers": {
-        "logos": [
-          "commodore-amiga.svg",
-          "amiga-checkmark.svg"
-        ]
       }
     },
     "sonic-arranger": {
@@ -904,12 +832,6 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "bevelLight": "#c4d4ec",
         "bevelDark": "#040404",
         "text": "#bdd2f0"
-      },
-      "layers": {
-        "logos": [
-          "commodore-amiga.svg",
-          "amiga-checkmark.svg"
-        ]
       }
     },
     "tfmx-editor": {
@@ -928,12 +850,6 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "bevelLight": "#acacac",
         "bevelDark": "#242424",
         "text": "#1c1c1c"
-      },
-      "layers": {
-        "logos": [
-          "commodore-amiga.svg",
-          "amiga-checkmark.svg"
-        ]
       }
     },
     "digital-mugician": {
@@ -946,12 +862,6 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "bevelLight": "#bbccdd",
         "bevelDark": "#112255",
         "text": "#bbccdd"
-      },
-      "layers": {
-        "logos": [
-          "commodore-amiga.svg",
-          "amiga-checkmark.svg"
-        ]
       }
     },
     "art-of-noise": {
@@ -965,12 +875,6 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "separator": "#505151",
         "channelHeaderBg": "#8E9297",
         "channelHeaderText": "#070707"
-      },
-      "layers": {
-        "logos": [
-          "commodore-amiga.svg",
-          "amiga-checkmark.svg"
-        ]
       }
     },
     "musicline-editor": {
@@ -991,12 +895,6 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "bevelLight": "#f0f8f4",
         "bevelDark": "#000400",
         "text": "#1c1c1c"
-      },
-      "layers": {
-        "logos": [
-          "commodore-amiga.svg",
-          "amiga-checkmark.svg"
-        ]
       }
     },
     "graoumf-tracker": {
@@ -1035,12 +933,6 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "bevelLight": "#d0d0d0",
         "bevelDark": "#303030",
         "text": "#1c1c1c"
-      },
-      "layers": {
-        "logos": [
-          "commodore-amiga.svg",
-          "amiga-checkmark.svg"
-        ]
       }
     },
     "music-assembler": {
@@ -1059,12 +951,6 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "bevelLight": "#f06060",
         "bevelDark": "#902020",
         "text": "#f0f6ff"
-      },
-      "layers": {
-        "logos": [
-          "commodore-amiga.svg",
-          "amiga-checkmark.svg"
-        ]
       }
     },
     "game-music-creator": {
@@ -1080,12 +966,6 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "separator": "#635242",
         "channelHeaderBg": "#efcebd",
         "channelHeaderText": "#735a4a"
-      },
-      "layers": {
-        "logos": [
-          "commodore-amiga.svg",
-          "amiga-checkmark.svg"
-        ]
       }
     },
     "face-the-music": {
@@ -1099,12 +979,6 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "separator": "#778888",
         "channelHeaderBg": "#778888",
         "channelHeaderText": "#ffffdd"
-      },
-      "layers": {
-        "logos": [
-          "commodore-amiga.svg",
-          "amiga-checkmark.svg"
-        ]
       }
     },
     "sawteeth": {
@@ -1203,12 +1077,6 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "separator": "#645F5D",
         "channelHeaderBg": "#FACCB8",
         "channelHeaderText": "#0A0909"
-      },
-      "layers": {
-        "logos": [
-          "commodore-amiga.svg",
-          "amiga-checkmark.svg"
-        ]
       }
     },
     "jaytrax": {
@@ -1258,12 +1126,6 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "separator": "#4A5CB9",
         "channelHeaderBg": "#949486",
         "channelHeaderText": "#5F5F5E"
-      },
-      "layers": {
-        "logos": [
-          "commodore-amiga.svg",
-          "amiga-checkmark.svg"
-        ]
       }
     },
     "tfm-music-maker": {
@@ -1527,12 +1389,6 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "separator": "#0055aa",
         "channelHeaderBg": "#ff8800",
         "channelHeaderText": "#000022"
-      },
-      "layers": {
-        "logos": [
-          "commodore-amiga.svg",
-          "amiga-checkmark.svg"
-        ]
       }
     },
     "multimedia-sound": {
@@ -1554,12 +1410,6 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "bevelLight": "#fcfcfc",
         "bevelDark": "#000000",
         "text": "#1c1c1c"
-      },
-      "layers": {
-        "logos": [
-          "commodore-amiga.svg",
-          "amiga-checkmark.svg"
-        ]
       }
     },
     "medley-sound": {
@@ -1573,12 +1423,6 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "separator": "#6195CA",
         "channelHeaderBg": "#FEFEFF",
         "channelHeaderText": "#0054AA"
-      },
-      "layers": {
-        "logos": [
-          "commodore-amiga.svg",
-          "amiga-checkmark.svg"
-        ]
       }
     },
     "buzzic": {
@@ -1602,4 +1446,459 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
       }
     }
   }
+};
+
+/** Canvas and list keys of the design cards (index.html `numBg`, `listSel`, `listSelText`), keyed by card slug. */
+export const CARD_KEYS: Readonly<Record<string, { readonly numBg?: string; readonly listSel?: string; readonly listSelText?: string }>> = {
+  "pc-engine": {
+    "numBg": "#c9cbcf"
+  },
+  "fasttracker-2": {
+    "numBg": "#000000"
+  },
+  "sid-factory-ii": {
+    "numBg": "#202020"
+  },
+  "scream-tracker-2": {
+    "numBg": "#000000"
+  },
+  "madtracker-2": {
+    "listSel": "#316ac5",
+    "listSelText": "#ffffff"
+  },
+  "digital-symphony": {
+    "numBg": "#1a1a1a"
+  },
+  "digital-tracker": {
+    "numBg": "#000000"
+  },
+  "jaytrax": {
+    "numBg": "#000044"
+  },
+  "tfm-music-maker": {
+    "numBg": "#1a1a1a"
+  },
+  "berotracker": {
+    "numBg": "#1e2c44"
+  },
+  "composer-669": {
+    "numBg": "#000000"
+  },
+  "multitracker": {
+    "numBg": "#000055"
+  },
+  "farandole-composer": {
+    "numBg": "#000000"
+  },
+  "polytracker": {
+    "numBg": "#c2c2c2"
+  },
+  "ultra-tracker": {
+    "numBg": "#000000"
+  },
+  "imago-orpheus": {
+    "numBg": "#2c5d7d"
+  },
+  "digitrakker": {
+    "numBg": "#000000"
+  },
+  "disorder-tracker-2": {
+    "numBg": "#000051"
+  },
+  "fm-tracker": {
+    "numBg": "#000000"
+  },
+  "sound-factory": {
+    "numBg": "#1a1a1a"
+  },
+  "axs": {
+    "numBg": "#1a1a1a"
+  },
+  "t0ast": {
+    "numBg": "#1a1a1a"
+  },
+  "easytrax": {
+    "numBg": "#1a1a1a"
+  }
+};
+
+/** Logos of the design cards (index.html `logo:`), keyed by card slug; files in public/images/platform-logos. */
+export const CARD_LOGOS: Readonly<Record<string, readonly string[]>> = {
+  "famicom": [
+    "famicom.svg"
+  ],
+  "mega-drive": [
+    "mega-drive.svg"
+  ],
+  "pc-engine": [
+    "pc-engine.svg"
+  ],
+  "super-famicom": [
+    "super-famicom.svg"
+  ],
+  "commodore-64": [
+    "commodore-64.svg"
+  ],
+  "game-boy": [
+    "game-boy.svg"
+  ],
+  "sega-mark-iii": [
+    "sega-mark-iii.svg"
+  ],
+  "neo-geo": [
+    "neo-geo.svg"
+  ],
+  "msx": [
+    "msx.svg"
+  ],
+  "zx-spectrum": [
+    "zx-spectrum.svg"
+  ],
+  "atari-2600": [
+    "atari-2600.svg"
+  ],
+  "atari-8-bit": [
+    "atari-8-bit.svg"
+  ],
+  "atari-st": [
+    "atari-st.svg"
+  ],
+  "protracker-2-3": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "protracker-2-3-devilbox-layout": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "ultimate-soundtracker": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "noisetracker": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "ahx": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "octamed": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "oktalyzer": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "future-composer": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "fred-editor": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "sonic-arranger": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "tfmx-editor": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "musicline-editor": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "symphonie-pro": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "music-assembler": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "multimedia-sound": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "vectrex": [
+    "vectrex.svg"
+  ],
+  "virtual-boy": [
+    "virtual-boy.svg"
+  ],
+  "wonderswan": [
+    "wonderswan.svg"
+  ],
+  "lynx": [
+    "lynx.svg"
+  ],
+  "game-boy-advance": [
+    "game-boy-advance.svg"
+  ],
+  "x68000": [
+    "x68000.svg"
+  ],
+  "pc-98": [
+    "pc-98.svg"
+  ],
+  "fm-towns": [
+    "fm-towns.svg"
+  ],
+  "vic-20": [
+    "vic-20.svg"
+  ],
+  "pv-1000": [
+    "pv-1000.svg"
+  ],
+  "sharp-x1": [
+    "sharp-x1.svg"
+  ],
+  "commodore-pet": [
+    "commodore-pet.svg"
+  ],
+  "pokemon-mini": [
+    "pokemon-mini.svg"
+  ],
+  "soundtracker-pro-ii": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "icetracker": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "bugmon": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "music-appetizer": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "voices-8": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "tfmx-1-6-7-voice": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "a-r-t-s-soundmonitor": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "master-of-noise": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "future-composer-bsi": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "audiosculpture": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "sidmon-ii": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "startrekker": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "syntracker": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "med": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "synthesis": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "delta-music-ii": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "sidmon-final-hard-disk-patched": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "digibooster": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "soundmon": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "sidmon": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "delta-music": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "sound-fx": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "jamcracker-pro": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "quadra-composer": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "instereo": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "digital-mugician": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "art-of-noise": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "pretracker": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "puma-tracker": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "digital-sound-studio": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "game-music-creator": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "face-the-music": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "chiptracker": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "music-maker-dire-cracks": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "stonetracker": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "sound-factory": [
+    "commodore-amiga.svg"
+  ],
+  "sound-control": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "actionamics-sound-tool": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "sound-master": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "zound-monitor": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "the-musical-enlightenment": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "time-tracker": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "fashion-tracker": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "leggless-music-editor": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "mark-ii-sound-system": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "ems-editeur-musical-sequentiel": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "medley-sound": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "tronic": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "synth-pack": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "professional-sound-artists": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "suntronic": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "beathoven-synthesizer": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "dynamic-synthesizer": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "synthdream": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "gluemon": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "speedy-system": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "sound-player": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "earache": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "a-pro-sys": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ],
+  "mcmd": [
+    "commodore-amiga.svg",
+    "amiga-checkmark.svg"
+  ]
 };

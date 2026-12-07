@@ -129,20 +129,22 @@
   text-shadow: 1px 1px 0 var(--color-border);
 }
 
-/* Pattern area: 2px sunken frame over the canvas. */
-[data-format-treatments~="panelBevel"] [data-pattern-editor]::after {
+/* Pattern area: 2px frame over the canvas. Sunken in ProTracker; a card with its own pair (--ft-panel-light / -dark) raises it. */
+[data-format-treatments~="panelFrame"] [data-pattern-editor]::after {
   content: '';
   position: absolute;
   inset: 0;
   z-index: 5;
   pointer-events: none;
-  box-shadow: inset 2px 2px 0 var(--color-border), inset -2px -2px 0 var(--color-border-light);
+  box-shadow: inset 2px 2px 0 var(--ft-panel-light, var(--color-border)), inset -2px -2px 0 var(--ft-panel-dark, var(--color-border-light));
 }
 
 /* Side lists (positions, samples): pattern colours, raised 2px frame, selected line = current row. */
 [data-format-treatments~="panelBevel"] :is([data-order-list], :has(> .instrument-list-item)) {
   background: var(--color-tracker-row-even);
-  box-shadow: inset 2px 2px 0 var(--color-border-light), inset -2px -2px 0 var(--color-border);
+}
+[data-format-treatments~="panelFrame"] :is([data-order-list], :has(> .instrument-list-item)) {
+  box-shadow: inset 2px 2px 0 var(--ft-panel-light, var(--color-border-light)), inset -2px -2px 0 var(--ft-panel-dark, var(--color-border));
 }
 
 [data-format-treatments~="panelBevel"] :is([data-order-list] [draggable], .instrument-list-item),
