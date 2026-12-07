@@ -96,3 +96,82 @@
 [data-format-treatments~="panelBevel"] [data-channel-header] {
   box-shadow: inset 1px 1px 0 var(--color-border-light), inset -1px -1px 0 var(--color-border);
 }
+
+/*
+ * The rest of the card (gap table: thoughts/shared/design/editor-palettes/pt23-app-gap.md).
+ * Everything below reads theme tokens only; src/stores/pt23Look.ts sets them.
+ */
+
+/* Bitmap font everywhere: no smoothing, upper case. */
+[data-format-treatments~="panelBevel"] {
+  -webkit-font-smoothing: none;
+  font-smooth: never;
+  text-transform: uppercase;
+}
+
+/* Bars and panels: raised frame. Inset shadow, so no layout moves. */
+[data-format-treatments~="panelBevel"] :is([data-navbar], .tb303-knob-panel, .bg-dark-bgSecondary, .bg-ft2-header):not(button, input, textarea, select, [data-channel-header]) {
+  box-shadow: inset 1px 1px 0 var(--color-border-light), inset -1px -1px 0 var(--color-border);
+}
+
+[data-format-treatments~="textShadow"] :is([data-navbar], .bg-ft2-header, button[data-ui="button"]) {
+  color: var(--color-text);
+  text-shadow: 1px 1px 0 var(--color-border);
+}
+
+/* Design-system buttons: panel face for every variant, state shown by the bevel. */
+[data-format-treatments~="panelBevel"] button[data-ui="button"] {
+  background: var(--ft-raised);
+  border-color: transparent;
+  border-radius: 0;
+  font-weight: 400;
+  transition: none;
+}
+
+[data-format-treatments~="panelBevel"] button[data-ui="button"]:active:not(:disabled) {
+  background: var(--ft-sunken);
+}
+
+/* Text fields: sunken, value in the number-field text colour. */
+[data-format-treatments~="panelBevel"] :is(input:not([type="checkbox"], [type="radio"], [type="range"]), textarea) {
+  background: var(--ft-sunken);
+  border-color: transparent;
+  border-radius: 0;
+  color: var(--ft-value-text, var(--color-text));
+  text-shadow: none;
+}
+
+/* Pattern area: 2px sunken frame over the canvas. */
+[data-format-treatments~="panelBevel"] [data-pattern-editor]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+  pointer-events: none;
+  box-shadow: inset 2px 2px 0 var(--color-border), inset -2px -2px 0 var(--color-border-light);
+}
+
+/* Side lists (positions, samples): pattern colours, raised 2px frame, selected line = current row. */
+[data-format-treatments~="panelBevel"] :is([data-order-list], :has(> .instrument-list-item)) {
+  background: var(--color-tracker-row-even);
+  box-shadow: inset 2px 2px 0 var(--color-border-light), inset -2px -2px 0 var(--color-border);
+}
+
+[data-format-treatments~="panelBevel"] :is([data-order-list] [draggable], .instrument-list-item),
+[data-format-treatments~="panelBevel"] :is([data-order-list] [draggable], .instrument-list-item) :is(div, span) {
+  background-color: transparent;
+  border-color: transparent;
+  color: var(--color-cell-note);
+  text-shadow: none;
+  font-weight: 400;
+  transition: none;
+}
+
+[data-format-treatments~="panelBevel"] :is([data-order-list] [data-current], .instrument-list-item.bg-ft2-cursor) {
+  background-color: var(--color-tracker-row-current);
+}
+
+[data-format-treatments~="panelBevel"] :is([data-order-list] [data-current], .instrument-list-item.bg-ft2-cursor),
+[data-format-treatments~="panelBevel"] :is([data-order-list] [data-current], .instrument-list-item.bg-ft2-cursor) :is(div, span) {
+  color: var(--ft-value-text, var(--color-text));
+}

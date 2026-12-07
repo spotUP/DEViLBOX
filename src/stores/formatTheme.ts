@@ -64,7 +64,8 @@ export type FormatThemeTreatment =
   | 'echo'        // half-bright glyph copy one pixel right
   | 'textShadow'  // one pixel drop shadow on panel text
   | 'lcdGhost'    // LCD ghosting on glyphs
-  | 'dotMatrix';  // pixel-grid overlay on the screen
+  | 'dotMatrix'   // pixel-grid overlay on the screen
+  | 'cursorOutline'; // pattern cursor cell is an outline box, no fill
 
 /** Everything a format theme carries that is not a colour token. */
 export interface FormatThemeLayers {
@@ -73,7 +74,8 @@ export interface FormatThemeLayers {
   /** Fixed hardware palette. Derived shades snap to the nearest entry. */
   palette?: readonly string[];
   /** Bitmap font: family name and its fixed cell height in pixels. */
-  font?: { family: string; cellPx: number; uppercase?: boolean };
+  /** `url`: font file for the pattern renderer worker, which cannot see document fonts. */
+  font?: { family: string; cellPx: number; uppercase?: boolean; url?: string };
   /** Extra CSS custom properties (device case, lens, buttons, bevel, glow ...). Keys start with `--ft-`. */
   cssVars?: Readonly<Record<`--ft-${string}`, string>>;
 }
@@ -262,6 +264,8 @@ export function themeSnapshot(theme: Theme): ThemeSnapshot {
     cursorText:          c.trackerCursorText,
     cursorRowText:       c.trackerCursorRowText,
     textEffectParam:     c.trackerEffectParam,
+    font:                theme.layers?.font && { family: theme.layers.font.family, sizePx: theme.layers.font.cellPx, url: theme.layers.font.url },
+    cursorOutline:       theme.layers?.treatments?.includes('cursorOutline'),
     lineNumber:          c.trackerLineNumber ?? c.textMuted,
     lineNumberHighlight: c.trackerLineNumberBeat ?? c.accentSecondary,
     selection:           c.accentGlow,

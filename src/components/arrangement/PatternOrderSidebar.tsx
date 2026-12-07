@@ -285,6 +285,7 @@ export const PatternOrderSidebar: React.FC = () => {
   return (
     <div
       ref={sidebarRef}
+      data-order-list
       className="flex flex-col bg-ft2-bg border-r border-dark-border h-full focus:outline-none"
       style={{ width: 56 }}
       tabIndex={0}
@@ -314,6 +315,7 @@ export const PatternOrderSidebar: React.FC = () => {
               onDragOver={(e) => handleDragOver(e, posIdx)}
               onDrop={(e) => handleDrop(e, posIdx)}
               onDragEnd={handleDragEnd}
+              data-current={isCurrent || undefined}
               className={`w-full font-mono text-center transition-colors relative select-none
                 ${isDragOver ? 'border-t-2 border-t-accent-primary border-b border-b-transparent' : 'border-b border-dark-border'}
                 ${isDragging ? 'opacity-30' : ''}

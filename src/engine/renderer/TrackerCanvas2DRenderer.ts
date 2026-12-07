@@ -150,7 +150,8 @@ export class TrackerCanvas2DRenderer {
     const activePatIdx = isPlaying ? playPatIdx : currentPatternIndex;
     const pattern = patterns[activePatIdx];
 
-    const { ctx, dpr, cw, lnw, font, colGap } = this;
+    const { ctx, dpr, cw, lnw, colGap } = this;
+    const font = theme.font ? `${theme.font.sizePx}px ${theme.font.family}` : this.font;
     const W = this.width;
     const H = this.height;
     // On mobile, enforce a larger minimum row height for finger-friendly targets
@@ -477,14 +478,16 @@ export class TrackerCanvas2DRenderer {
       const fx = fieldX - pad;
       const fw = Math.min(fieldW + pad * 2, W - fx);
       const cursorColor = theme.cursorBg ?? theme.accent;
-      ctx.fillStyle = cursorColor;
-      ctx.globalAlpha = fillAlpha;
-      ctx.fillRect(fx, curY, fw, rowH);
-      ctx.globalAlpha = borderAlpha;
-      ctx.strokeStyle = cursorColor;
-      ctx.lineWidth = 1;
-      ctx.strokeRect(fx + 0.5, curY + 0.5, fw - 1, rowH - 1);
-      ctx.globalAlpha = 1;
+      if (!theme.cursorOutline) {
+        ctx.fillStyle = cursorColor;
+        ctx.globalAlpha = fillAlpha;
+        ctx.fillRect(fx, curY, fw, rowH);
+        ctx.globalAlpha = borderAlpha;
+        ctx.strokeStyle = cursorColor;
+        ctx.lineWidth = 1;
+        ctx.strokeRect(fx + 0.5, curY + 0.5, fw - 1, rowH - 1);
+        ctx.globalAlpha = 1;
+      }
       // Clamp caret to canvas bounds (channel may be wider than viewport on mobile)
       const clampedW = Math.min(caretW, W - caretX - 2);
       ctx.strokeStyle = cursorColor;

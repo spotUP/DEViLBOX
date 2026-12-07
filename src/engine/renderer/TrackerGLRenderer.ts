@@ -426,7 +426,13 @@ export class TrackerGLRenderer {
     if (this.atlas) {
       gl.deleteTexture(this.atlas.texture);
     }
-    this.atlas = buildGlyphAtlas(gl, FONT_FAMILY, FONT_SIZE_PX, ROW_HEIGHT, this.dpr);
+    const font = this.cachedTheme?.font;
+    this.atlas = buildGlyphAtlas(gl, font?.family ?? FONT_FAMILY, font?.sizePx ?? FONT_SIZE_PX, ROW_HEIGHT, this.dpr);
+  }
+
+  /** Redraw the glyphs: a theme font that finished loading after the atlas was built. */
+  refreshFont(): void {
+    this.buildAtlas();
   }
 
   /**
@@ -461,7 +467,9 @@ export class TrackerGLRenderer {
 
     // Re-parse theme colors only when theme reference changes
     if (theme !== this.cachedTheme) {
+      const fontChanged = theme.font?.family !== this.cachedTheme?.font?.family || theme.font?.sizePx !== this.cachedTheme?.font?.sizePx;
       this.cachedTheme = theme;
+      if (fontChanged) this.buildAtlas();
       this.colors.bg                  = parseColor(theme.bg);
       this.colors.rowNormal           = parseColor(theme.rowNormal);
       this.colors.rowHighlight        = parseColor(theme.rowHighlight);
@@ -711,13 +719,22 @@ export class TrackerGLRenderer {
       const [cr, cg, cb] = colors.cursor;
       const fx = cursorX + fieldOffX - pad;
       const fw = fieldW + pad * 2;
-      this.addRect(fx, caretY, fw, rowH, [cr, cg, cb, fillAlpha]);
-      this.addRect(caretX, caretY, caretW, rowH, colors.cursor);
-      const border: [number, number, number, number] = [cr, cg, cb, borderAlpha];
-      this.addRect(fx, caretY, fw, 1, border);
-      this.addRect(fx, caretY + rowH - 1, fw, 1, border);
-      this.addRect(fx, caretY, 1, rowH, border);
-      this.addRect(fx + fw - 1, caretY, 1, rowH, border);
+      if (theme.cursorOutline) {
+        // Outline box around the caret cell only; the row text keeps its colour.
+        this.caretX1 = this.caretX0;
+        this.addRect(caretX - 1, caretY, caretW + 2, 1, colors.cursor);
+        this.addRect(caretX - 1, caretY + rowH - 1, caretW + 2, 1, colors.cursor);
+        this.addRect(caretX - 1, caretY, 1, rowH, colors.cursor);
+        this.addRect(caretX + caretW, caretY, 1, rowH, colors.cursor);
+      } else {
+        this.addRect(fx, caretY, fw, rowH, [cr, cg, cb, fillAlpha]);
+        this.addRect(caretX, caretY, caretW, rowH, colors.cursor);
+        const border: [number, number, number, number] = [cr, cg, cb, borderAlpha];
+        this.addRect(fx, caretY, fw, 1, border);
+        this.addRect(fx, caretY + rowH - 1, fw, 1, border);
+        this.addRect(fx, caretY, 1, rowH, border);
+        this.addRect(fx + fw - 1, caretY, 1, rowH, border);
+      }
     }
 
     // Channel separators and left stripes (full height)
@@ -788,7 +805,7 @@ export class TrackerGLRenderer {
       const TRAIL_ROWS = 3;
       const behind = isPlaying && !isGhostRow ? currentRow - i : -1;
       const glow = behind >= 0 && behind <= TRAIL_ROWS ? 1 - behind / TRAIL_ROWS : 0;
-      const bold = behind === 0; // bold on the exact active row
+      const bold = behind === 0 && !theme.font; // bold on the exact active row; a bitmap font has no bold
       this.rowText = i === currentRow && !isGhostRow ? colors.cursorRowText : null;
       let lineNumStr: string;
       if (ui.showBeatLabels) {

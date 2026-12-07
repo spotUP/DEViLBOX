@@ -118,7 +118,10 @@ export const TrackScopesStrip: React.FC<TrackScopesStripProps> = memo(({ channel
 
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-      const theme = useThemeStore.getState().getCurrentTheme().colors;
+      const current = useThemeStore.getState().getCurrentTheme();
+      const theme = current.colors;
+      // Format looks with framed scopes (ProTracker 2.3): one trace colour, pattern-black boxes, sunken frame.
+      const scopeTrace = current.layers?.cssVars?.['--ft-scope-trace'];
 
       ctx.fillStyle = theme.bgSecondary;
       ctx.fillRect(0, 0, cw, ch);
@@ -159,13 +162,19 @@ export const TrackScopesStrip: React.FC<TrackScopesStripProps> = memo(({ channel
 
         const y = 1;
         const h = ch - 2;
-        const chColor = patternChannels?.[i]?.color || theme.accent;
+        const chColor = scopeTrace ?? (patternChannels?.[i]?.color || theme.accent);
         const isMuted = mixState[i]?.muted ?? false;
         const color = isMuted ? theme.textMuted : chColor;
 
         // Scope cell background
-        ctx.fillStyle = theme.bg;
+        ctx.fillStyle = scopeTrace ? theme.trackerRowEven : theme.bg;
         ctx.fillRect(x, y, w, h);
+        if (scopeTrace) {
+          ctx.fillStyle = theme.border;
+          ctx.fillRect(x, y, w, 1); ctx.fillRect(x, y, 1, h);
+          ctx.fillStyle = theme.borderLight;
+          ctx.fillRect(x, y + h - 1, w, 1); ctx.fillRect(x + w - 1, y, 1, h);
+        }
 
         // Center line
         ctx.strokeStyle = theme.border;
@@ -196,11 +205,11 @@ export const TrackScopesStrip: React.FC<TrackScopesStripProps> = memo(({ channel
         const label = (useOsc && useOscilloscopeStore.getState().channelNames[i])
           || mixState[i]?.name
           || `${i + 1}`;
-        ctx.fillStyle = color;
-        ctx.font = '9px monospace';
+        ctx.fillStyle = scopeTrace ? (theme.trackerLineNumber ?? color) : color;
+        ctx.font = scopeTrace ? `8px ${theme.monoFontFamily ?? 'monospace'}` : '9px monospace';
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
-        ctx.globalAlpha = 0.5;
+        ctx.globalAlpha = scopeTrace ? 1 : 0.5;
         ctx.fillText(label, x + 3, y + 2);
         ctx.globalAlpha = 1;
       }

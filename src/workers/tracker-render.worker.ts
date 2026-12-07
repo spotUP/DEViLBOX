@@ -105,6 +105,7 @@ self.onmessage = (e: MessageEvent<TrackerWorkerMsg>) => {
       referenceHeight = msg.referenceHeight ?? msg.height;
       dpr     = msg.dpr;
       theme   = msg.theme;
+      loadThemeFont(theme);
       ui      = msg.uiState;
       patterns = msg.patterns;
       currentPatternIndex = msg.currentPatternIndex;
@@ -206,6 +207,7 @@ self.onmessage = (e: MessageEvent<TrackerWorkerMsg>) => {
 
     case 'theme':
       theme = msg.theme;
+      loadThemeFont(theme);
       dirty = true;
       break;
 
@@ -264,6 +266,20 @@ function applyPendingResize(): void {
   if (!pendingResize || tween.fadingOut) return;
   pendingResize = false;
   renderer?.resize(width / scale, height / scale, dpr * scale, referenceHeight / scale);
+}
+
+const loadedFontUrls = new Set<string>();
+/** A worker cannot see the document's fonts: register the theme's grid font here, then redraw the glyphs. */
+function loadThemeFont(t: ThemeSnapshot | null): void {
+  const font = t?.font;
+  if (!font?.url || loadedFontUrls.has(font.url)) return;
+  loadedFontUrls.add(font.url);
+  const name = font.family.split(',')[0].replace(/['"]/g, '').trim();
+  new FontFace(name, `url(${font.url})`).load().then((face) => {
+    self.fonts.add(face);
+    if (renderer && 'refreshFont' in renderer) renderer.refreshFont();
+    dirty = true;
+  }).catch(() => { loadedFontUrls.delete(font.url!); });
 }
 
 function renderFrame(): void {

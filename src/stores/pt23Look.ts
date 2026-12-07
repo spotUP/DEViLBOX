@@ -4,7 +4,9 @@
  * thoughts/shared/design/editor-palettes/index.html. This adds, on top of the
  * generated palette: one flat panel colour, pt2-clone bevels (CSS in
  * src/styles/pt23-look.css keyed on the `panelBevel` treatment), the PT2 font
- * and the scope trace colour. Behind `pt23LookEnabled` in useThemeStore.
+ * (chrome and pattern grid), the outline cursor cell and the scope trace colour.
+ * Behind `pt23LookEnabled` in useThemeStore. Gap table against the card:
+ * thoughts/shared/design/editor-palettes/pt23-app-gap.md.
  */
 import { formatThemeRegistry, type FormatThemeRegistry } from './formatTheme';
 
@@ -14,9 +16,10 @@ const SCOPE_TRACE = '#ffdd00';
 
 function build(): FormatThemeRegistry {
   const base = formatThemeRegistry.platforms[PLATFORM];
-  // Local shape: the generated `chrome` block may not be present in every checkout.
-  const panel = (base as { chrome?: { panel?: string } } | undefined)?.chrome?.panel;
+  const panel = base?.chrome?.panel;
   if (!base || !panel) return formatThemeRegistry;
+  const roles = base.roles ?? {};
+  const font = "'PT2', monospace";
   return {
     ...formatThemeRegistry,
     platforms: {
@@ -24,12 +27,32 @@ function build(): FormatThemeRegistry {
       [PLATFORM]: {
         ...base,
         // pt2-clone paints every face in the one panel colour; only the bevel separates parts.
-        colors: { ...base.colors, bg: panel, bgSecondary: panel, bgTertiary: panel, bgHover: panel, bgActive: panel, accent: SCOPE_TRACE, buttonRadius: '0' },
+        // The card has one row colour and one text colour in the pattern: roles the palette
+        // leaves unset would keep the user theme's beat rows, beat numbers and volume colour.
+        roles: {
+          ...roles,
+          rowAltBg: roles.rowBg, rowAltBg2: roles.rowBg,
+          rowNumberBeat: roles.rowNumber, volume: roles.note,
+          channelHeaderBg: panel, channelHeaderText: base.chrome?.text,
+        },
+        colors: {
+          ...base.colors,
+          bg: panel, bgSecondary: panel, bgTertiary: panel, bgHover: panel, bgActive: panel,
+          // The accent stays the palette's cursor colour; the user theme's other accents go with it.
+          accentSecondary: roles.cursorBg ?? undefined, accentHighlight: roles.cursorBg ?? undefined,
+          cellEmpty: roles.note ?? undefined,
+          trackerCenterLine: roles.cursorRowBg ?? undefined, // solid current row, no glow
+          fontFamily: font, buttonRadius: '0',
+        },
         layers: {
           ...base.layers,
-          treatments: ['panelBevel', 'textShadow'],
-          font: { family: "'PT2', monospace", cellPx: 8, uppercase: true },
-          cssVars: { ...base.layers?.cssVars, '--ft-value-text': base.roles?.cursorRowText ?? 'currentColor' },
+          treatments: ['panelBevel', 'textShadow', 'cursorOutline'],
+          font: { family: font, cellPx: 8, uppercase: true, url: '/fonts/pt2.ttf' },
+          cssVars: {
+            ...base.layers?.cssVars,
+            '--ft-value-text': roles.cursorRowText ?? 'currentColor',
+            '--ft-scope-trace': SCOPE_TRACE,
+          },
         },
       },
     },
