@@ -1,9 +1,19 @@
 {
-  "generated": "2026-11-28T03:16:23.120Z",
+  "generated": "2026-12-07T22:05:24.577Z",
   "perEntry": 6,
-  "registryTotal": 294,
-  "covered": 202,
+  "registryTotal": 298,
+  "covered": 207,
   "entries": [
+    {
+      "id": "8 Voices",
+      "label": "8 Voices",
+      "formatKey": null,
+      "files": [
+        "/data/songs/8 Voices/Demo-SongI"
+      ],
+      "total": 1,
+      "dir": "/data/songs/8 Voices"
+    },
     {
       "id": "actionamics",
       "label": "actionamics",
@@ -314,6 +324,17 @@
       "dir": "/data/songs/ahx"
     },
     {
+      "id": "amc",
+      "label": "amc",
+      "formatKey": "amComposer",
+      "files": [
+        "/data/songs/amc/krymini jingle 1.amc",
+        "/data/songs/amc/krymini title.amc"
+      ],
+      "total": 2,
+      "dir": "/data/songs/amc"
+    },
+    {
       "id": "amigaklang",
       "label": "amigaklang",
       "formatKey": "mod",
@@ -342,10 +363,50 @@
       "dir": "/data/songs/anders-oland"
     },
     {
-      "id": "aprosys-Petter A. Urkedal",
-      "label": "aprosys / Petter A. Urkedal",
+      "id": "appetizer",
+      "label": "appetizer",
+      "formatKey": null,
+      "files": [
+        "/data/songs/appetizer/Appetizer"
+      ],
+      "total": 1,
+      "dir": "/data/songs/appetizer"
+    },
+    {
+      "id": "appetizer-instrumente",
+      "label": "appetizer / instrumente",
+      "formatKey": null,
+      "subformat": "instrumente",
+      "files": [
+        "/data/songs/appetizer/instrumente/Block",
+        "/data/songs/appetizer/instrumente/Drums",
+        "/data/songs/appetizer/instrumente/Geigen",
+        "/data/songs/appetizer/instrumente/Klavier",
+        "/data/songs/appetizer/instrumente/Trompete"
+      ],
+      "total": 5,
+      "dir": "/data/songs/appetizer/instrumente"
+    },
+    {
+      "id": "appetizer-lieder",
+      "label": "appetizer / lieder",
+      "formatKey": null,
+      "subformat": "lieder",
+      "files": [
+        "/data/songs/appetizer/lieder/Bitte Lesen !",
+        "/data/songs/appetizer/lieder/Klassik SPINO.b)",
+        "/data/songs/appetizer/lieder/Klassik.song",
+        "/data/songs/appetizer/lieder/Klassik_A500!.song",
+        "/data/songs/appetizer/lieder/Pop.song",
+        "/data/songs/appetizer/lieder/Pop_A500!.song"
+      ],
+      "total": 6,
+      "dir": "/data/songs/appetizer/lieder"
+    },
+    {
+      "id": "aprosys",
+      "label": "aprosys",
       "formatKey": "aProSys",
-      "subformat": "Petter A. Urkedal",
       "files": [
         "/data/songs/aprosys/Petter A. Urkedal/action.aps",
         "/data/songs/aprosys/Petter A. Urkedal/actionfiltersound.aps",
@@ -480,6 +541,19 @@
       "dir": "/data/songs/bp-soundmon-2"
     },
     {
+      "id": "bugmon",
+      "label": "bugmon",
+      "formatKey": null,
+      "files": [
+        "/data/songs/bugmon/BOOM",
+        "/data/songs/bugmon/MIN F0RSTE",
+        "/data/songs/bugmon/SLETTER",
+        "/data/songs/bugmon/SOLDIER"
+      ],
+      "total": 4,
+      "dir": "/data/songs/bugmon"
+    },
+    {
       "id": "cheesecutter",
       "label": "cheesecutter",
       "formatKey": "cheesecutter",
@@ -581,10 +655,9 @@
       "dir": "/data/songs/dave-lowe/Dave Lowe"
     },
     {
-      "id": "dave-lowe-new-Dave Lowe",
-      "label": "dave-lowe-new / Dave Lowe",
+      "id": "dave-lowe-new",
+      "label": "dave-lowe-new",
       "formatKey": "amiga_formats_catchall",
-      "subformat": "Dave Lowe",
       "files": [
         "/data/songs/dave-lowe-new/Dave Lowe/balrog.dln",
         "/data/songs/dave-lowe-new/Dave Lowe/beneathasteelsky 01.dln",
@@ -783,12 +856,14 @@
     {
       "id": "dirk-bialluch",
       "label": "dirk-bialluch",
-      "formatKey": null,
+      "formatKey": "dirkBialluch",
       "files": [
-        "/data/songs/dirk-bialluch/tpu.timelock ingame"
+        "/data/songs/dirk-bialluch/Dirk Bialluch/tpu.timelock ingame",
+        "/data/songs/dirk-bialluch/Dirk Bialluch/tpu.timelock loader",
+        "/data/songs/dirk-bialluch/Dirk Bialluch/tpu.timelock title"
       ],
-      "total": 1,
-      "dir": "/data/songs/dirk-bialluch"
+      "total": 3,
+      "dir": "/data/songs/dirk-bialluch/Dirk Bialluch"
     },
     {
       "id": "disorder-tracker-2",
@@ -2321,9 +2396,21 @@
       "dir": "/data/songs/nsf/WAV Files"
     },
     {
+      "id": "octamed-mmd0",
+      "label": "octamed-mmd0",
+      "formatKey": "med",
+      "files": [
+        "/data/songs/octamed-mmd0/med.sadman",
+        "/data/songs/octamed-mmd0/universal monsters - dracula.mmd0",
+        "/data/songs/octamed-mmd0/universal monsters - title.mmd0"
+      ],
+      "total": 3,
+      "dir": "/data/songs/octamed-mmd0"
+    },
+    {
       "id": "octamed-mmdc-Ratt",
       "label": "octamed-mmdc / Ratt",
-      "formatKey": "med",
+      "formatKey": "mmdc",
       "subformat": "Ratt",
       "files": [
         "/data/songs/octamed-mmdc/Ratt/captain planet and the planeteers - 1.mmdc",
@@ -2393,10 +2480,9 @@
       "dir": "/data/songs/paul-summers"
     },
     {
-      "id": "peter-verswyvelen-Uncle Tom",
-      "label": "peter-verswyvelen / Uncle Tom",
+      "id": "peter-verswyvelen",
+      "label": "peter-verswyvelen",
       "formatKey": "peterVerswyvelenPacker",
-      "subformat": "Uncle Tom",
       "files": [
         "/data/songs/peter-verswyvelen/Uncle Tom/zarathrusta title.pvp",
         "/data/songs/peter-verswyvelen/Uncle Tom/ziriax end.pvp",
@@ -2520,9 +2606,10 @@
       "label": "pumatracker",
       "formatKey": "pumaTracker",
       "files": [
-        "/data/songs/pumatracker/liquid kids - lv1a.puma"
+        "/data/songs/pumatracker/liquid kids - lv1a.puma",
+        "/data/songs/pumatracker/st-castle.puma"
       ],
-      "total": 1,
+      "total": 2,
       "dir": "/data/songs/pumatracker"
     },
     {
@@ -3188,6 +3275,18 @@
       "dir": "/data/songs/sid-factory-2"
     },
     {
+      "id": "sid-wizard",
+      "label": "sid-wizard",
+      "formatKey": "sidWizard",
+      "files": [
+        "/data/songs/sid-wizard/bronkosaurus.swm",
+        "/data/songs/sid-wizard/euphoria.swm",
+        "/data/songs/sid-wizard/rain8580.swm"
+      ],
+      "total": 3,
+      "dir": "/data/songs/sid-wizard"
+    },
+    {
       "id": "sidmon-1-sidmon1",
       "label": "sidmon-1 / SidMon 1",
       "formatKey": "sidmon1",
@@ -3482,7 +3581,7 @@
     {
       "id": "sunvox",
       "label": "sunvox",
-      "formatKey": null,
+      "formatKey": "sunvox",
       "files": [
         "/data/songs/sunvox/last blow.sunvox"
       ],
@@ -3605,10 +3704,9 @@
       "dir": "/data/songs/the-musical-enlightenment"
     },
     {
-      "id": "thomas-hermann-Thomas Hermann",
-      "label": "thomas-hermann / Thomas Hermann",
+      "id": "thomas-hermann",
+      "label": "thomas-hermann",
       "formatKey": "thomasHermann",
-      "subformat": "Thomas Hermann",
       "files": [
         "/data/songs/thomas-hermann/Thomas Hermann/thm.blueangel69",
         "/data/songs/thomas-hermann/Thomas Hermann/thm.nightdawn"
@@ -3744,9 +3842,9 @@
     }
   ],
   "dirs": {
-    "/data/songs/actionamics": {
+    "/data/songs/8 Voices": {
       "siblings": [
-        "dynablaster.ast"
+        "Demo-SongI"
       ]
     },
     "/data/songs": {
@@ -3756,6 +3854,9 @@
         "modules.json"
       ],
       "subdirs": {
+        "8 Voices": [
+          "Demo-SongI"
+        ],
         "actionamics": [
           "dynablaster.ast"
         ],
@@ -3851,6 +3952,14 @@
           "primemover 07.hot",
           "primemover_01.hot",
           "primemover_09.hot"
+        ],
+        "appetizer": [
+          "Appetizer",
+          "Appetizer.info",
+          "Instrumente.info",
+          "Lieder.info",
+          "instrumente",
+          "lieder"
         ],
         "aprosys": [
           "Petter A. Urkedal",
@@ -3958,6 +4067,12 @@
         "bp-soundmon-3": [
           "antidust.bp3",
           "testmod.bp3"
+        ],
+        "bugmon": [
+          "BOOM",
+          "MIN F0RSTE",
+          "SLETTER",
+          "SOLDIER"
         ],
         "cheesecutter": [
           "abaddon-trouble.ct"
@@ -6173,6 +6288,7 @@
           "obj0983-1.pttune"
         ],
         "pmd": [
+          "ah01.m",
           "obj0176-1.pmd",
           "piece-ff-prelude.pmd"
         ],
@@ -6218,7 +6334,8 @@
           "nq_-_Ninja_Level_Completed__2013_.pt3"
         ],
         "pumatracker": [
-          "liquid kids - lv1a.puma"
+          "liquid kids - lv1a.puma",
+          "st-castle.puma"
         ],
         "quadra-composer": [
           "poison.emod",
@@ -6449,6 +6566,11 @@
         ],
         "sid-factory-2": [
           "Driver 11 Test - Filter.sf2"
+        ],
+        "sid-wizard": [
+          "bronkosaurus.swm",
+          "euphoria.swm",
+          "rain8580.swm"
         ],
         "sidmon-1": [
           "anarchy.sid1",
@@ -7105,6 +7227,11 @@
         "sfz",
         "tr505",
         "tr707"
+      ]
+    },
+    "/data/songs/actionamics": {
+      "siblings": [
+        "dynablaster.ast"
       ]
     },
     "/data/songs/activision-pro": {
@@ -16570,37 +16697,97 @@
         "primemover_09.hot"
       ]
     },
-    "/data/songs/aprosys/Petter A. Urkedal": {
+    "/data/songs/appetizer/instrumente": {
       "siblings": [
-        "action.aps",
-        "actionfiltersound.aps",
-        "cliffs.aps",
-        "cmolviolin.aps",
-        "dreams.aps",
-        "dreams2.aps",
-        "effects.aps",
-        "effects2.aps",
-        "futureinview!!!!!!.aps",
-        "lookingback.aps",
-        "lostinmol.aps",
-        "mercenary.aps",
-        "opportunity.aps",
-        "pixelgraphics.aps",
-        "ppy.aps",
-        "santymohl.aps",
-        "simplemelody.aps",
-        "simplemelody2.aps",
-        "slowevolution.aps",
-        "stairwalking.aps",
-        "test.aps",
-        "theme.aps",
-        "thenewworld.aps",
-        "therainoutside.aps",
-        "tragic.aps",
-        "triple.aps",
-        "tune0.aps",
-        "verysimpletune.aps"
-      ]
+        "Block",
+        "Drums",
+        "Drums.info",
+        "Geigen",
+        "Geigen.info",
+        "Klavier",
+        "Klavier.info",
+        "Trompete",
+        "Trompete.info"
+      ],
+      "parentInstruments": {
+        "dir": "instrumente",
+        "files": [
+          "Block",
+          "Drums",
+          "Drums.info",
+          "Geigen",
+          "Geigen.info",
+          "Klavier",
+          "Klavier.info",
+          "Trompete",
+          "Trompete.info"
+        ]
+      }
+    },
+    "/data/songs/appetizer": {
+      "siblings": [
+        "Appetizer",
+        "Appetizer.info",
+        "Instrumente.info",
+        "Lieder.info"
+      ],
+      "subdirs": {
+        "instrumente": [
+          "Block",
+          "Drums",
+          "Drums.info",
+          "Geigen",
+          "Geigen.info",
+          "Klavier",
+          "Klavier.info",
+          "Trompete",
+          "Trompete.info"
+        ],
+        "lieder": [
+          "Bitte Lesen !",
+          "Bitte Lesen !.info",
+          "Klassik SPINO.b)",
+          "Klassik SPINO.b).info",
+          "Klassik.song",
+          "Klassik.song.info",
+          "Klassik_A500!.song",
+          "Klassik_A500!.song.info",
+          "Pop.song",
+          "Pop.song.info",
+          "Pop_A500!.song",
+          "Pop_A500!.song.info"
+        ]
+      }
+    },
+    "/data/songs/appetizer/lieder": {
+      "siblings": [
+        "Bitte Lesen !",
+        "Bitte Lesen !.info",
+        "Klassik SPINO.b)",
+        "Klassik SPINO.b).info",
+        "Klassik.song",
+        "Klassik.song.info",
+        "Klassik_A500!.song",
+        "Klassik_A500!.song.info",
+        "Pop.song",
+        "Pop.song.info",
+        "Pop_A500!.song",
+        "Pop_A500!.song.info"
+      ],
+      "parentInstruments": {
+        "dir": "instrumente",
+        "files": [
+          "Block",
+          "Drums",
+          "Drums.info",
+          "Geigen",
+          "Geigen.info",
+          "Klavier",
+          "Klavier.info",
+          "Trompete",
+          "Trompete.info"
+        ]
+      }
     },
     "/data/songs/aprosys": {
       "siblings": [
@@ -16639,6 +16826,38 @@
           "verysimpletune.aps"
         ]
       }
+    },
+    "/data/songs/aprosys/Petter A. Urkedal": {
+      "siblings": [
+        "action.aps",
+        "actionfiltersound.aps",
+        "cliffs.aps",
+        "cmolviolin.aps",
+        "dreams.aps",
+        "dreams2.aps",
+        "effects.aps",
+        "effects2.aps",
+        "futureinview!!!!!!.aps",
+        "lookingback.aps",
+        "lostinmol.aps",
+        "mercenary.aps",
+        "opportunity.aps",
+        "pixelgraphics.aps",
+        "ppy.aps",
+        "santymohl.aps",
+        "simplemelody.aps",
+        "simplemelody2.aps",
+        "slowevolution.aps",
+        "stairwalking.aps",
+        "test.aps",
+        "theme.aps",
+        "thenewworld.aps",
+        "therainoutside.aps",
+        "tragic.aps",
+        "triple.aps",
+        "tune0.aps",
+        "verysimpletune.aps"
+      ]
     },
     "/data/songs/art-and-magic": {
       "siblings": [
@@ -16768,6 +16987,14 @@
       "siblings": [
         "antidust.bp3",
         "testmod.bp3"
+      ]
+    },
+    "/data/songs/bugmon": {
+      "siblings": [
+        "BOOM",
+        "MIN F0RSTE",
+        "SLETTER",
+        "SOLDIER"
       ]
     },
     "/data/songs/cheesecutter": {
@@ -16937,51 +17164,6 @@
         "turbooutrun.dl"
       ]
     },
-    "/data/songs/dave-lowe-new/Dave Lowe": {
-      "siblings": [
-        "balrog.dln",
-        "beneathasteelsky 01.dln",
-        "beneathasteelsky 02.dln",
-        "beneathasteelsky 03.dln",
-        "beneathasteelsky 04.dln",
-        "beneathasteelsky 05.dln",
-        "beneathasteelsky 06.dln",
-        "beneathasteelsky 07.dln",
-        "beneathasteelsky 08.dln",
-        "beneathasteelsky 09.dln",
-        "beneathasteelsky 10.dln",
-        "beneathasteelsky 11.dln",
-        "beneathasteelsky 12.dln",
-        "beneathasteelsky 13.dln",
-        "beneathasteelsky intro.dln",
-        "beneathasteelsky outro.dln",
-        "blanka.dln",
-        "cammy.dln",
-        "chunli.dln",
-        "deejay.dln",
-        "dhalsim.dln",
-        "e-honda.dln",
-        "feilong.dln",
-        "guile.dln",
-        "jingles.dln",
-        "ken.dln",
-        "king'squest6 1.dln",
-        "king'squest6 2.dln",
-        "king'squest6 3.dln",
-        "king'squest6 4.dln",
-        "king'squest6 5.dln",
-        "king'squest6 6.dln",
-        "king'squest6 7.dln",
-        "king'squest6 8.dln",
-        "king'squest6 title.dln",
-        "m-bison.dln",
-        "ryu.dln",
-        "sagat.dln",
-        "t-hawk.dln",
-        "vega.dln",
-        "zangief.dln"
-      ]
-    },
     "/data/songs/dave-lowe-new": {
       "siblings": [
         "m-bison.dln"
@@ -17031,6 +17213,51 @@
           "zangief.dln"
         ]
       }
+    },
+    "/data/songs/dave-lowe-new/Dave Lowe": {
+      "siblings": [
+        "balrog.dln",
+        "beneathasteelsky 01.dln",
+        "beneathasteelsky 02.dln",
+        "beneathasteelsky 03.dln",
+        "beneathasteelsky 04.dln",
+        "beneathasteelsky 05.dln",
+        "beneathasteelsky 06.dln",
+        "beneathasteelsky 07.dln",
+        "beneathasteelsky 08.dln",
+        "beneathasteelsky 09.dln",
+        "beneathasteelsky 10.dln",
+        "beneathasteelsky 11.dln",
+        "beneathasteelsky 12.dln",
+        "beneathasteelsky 13.dln",
+        "beneathasteelsky intro.dln",
+        "beneathasteelsky outro.dln",
+        "blanka.dln",
+        "cammy.dln",
+        "chunli.dln",
+        "deejay.dln",
+        "dhalsim.dln",
+        "e-honda.dln",
+        "feilong.dln",
+        "guile.dln",
+        "jingles.dln",
+        "ken.dln",
+        "king'squest6 1.dln",
+        "king'squest6 2.dln",
+        "king'squest6 3.dln",
+        "king'squest6 4.dln",
+        "king'squest6 5.dln",
+        "king'squest6 6.dln",
+        "king'squest6 7.dln",
+        "king'squest6 8.dln",
+        "king'squest6 title.dln",
+        "m-bison.dln",
+        "ryu.dln",
+        "sagat.dln",
+        "t-hawk.dln",
+        "vega.dln",
+        "zangief.dln"
+      ]
     },
     "/data/songs/david-hanney": {
       "siblings": [
@@ -21789,22 +22016,6 @@
         "snickle.mug2"
       ]
     },
-    "/data/songs/digital-sonix-and-chrome/David Hanlon": {
-      "siblings": [
-        "dragon'sbreath dbfx.dsc",
-        "dragon'sbreath demo 1.dsc",
-        "dragon'sbreath demo 2.dsc",
-        "dragon'sbreath drfx.dsc",
-        "dragon'sbreath enfx.dsc",
-        "dragon'sbreath fanfares.dsc",
-        "dragon'sbreath fyfx.dsc",
-        "dragon'sbreath ingame 1.dsc",
-        "dragon'sbreath ingame 2.dsc",
-        "dragon'sbreath spfx.dsc",
-        "dragon'sbreath start.dsc",
-        "dragon'sbreath title.dsc"
-      ]
-    },
     "/data/songs/digital-sonix-and-chrome": {
       "siblings": [
         "dragon'sbreath ingame 1.dsc",
@@ -21826,6 +22037,22 @@
           "dragon'sbreath title.dsc"
         ]
       }
+    },
+    "/data/songs/digital-sonix-and-chrome/David Hanlon": {
+      "siblings": [
+        "dragon'sbreath dbfx.dsc",
+        "dragon'sbreath demo 1.dsc",
+        "dragon'sbreath demo 2.dsc",
+        "dragon'sbreath drfx.dsc",
+        "dragon'sbreath enfx.dsc",
+        "dragon'sbreath fanfares.dsc",
+        "dragon'sbreath fyfx.dsc",
+        "dragon'sbreath ingame 1.dsc",
+        "dragon'sbreath ingame 2.dsc",
+        "dragon'sbreath spfx.dsc",
+        "dragon'sbreath start.dsc",
+        "dragon'sbreath title.dsc"
+      ]
     },
     "/data/songs/digital-sound-studio": {
       "siblings": [
@@ -21849,16 +22076,6 @@
         "essai_18.mod"
       ]
     },
-    "/data/songs/dirk-bialluch/Dirk Bialluch": {
-      "siblings": [
-        "smp.timelock ingame",
-        "smp.timelock loader",
-        "smp.timelock title",
-        "tpu.timelock ingame",
-        "tpu.timelock loader",
-        "tpu.timelock title"
-      ]
-    },
     "/data/songs/dirk-bialluch": {
       "siblings": [
         "tpu.timelock ingame"
@@ -21873,6 +22090,16 @@
           "tpu.timelock title"
         ]
       }
+    },
+    "/data/songs/dirk-bialluch/Dirk Bialluch": {
+      "siblings": [
+        "smp.timelock ingame",
+        "smp.timelock loader",
+        "smp.timelock title",
+        "tpu.timelock ingame",
+        "tpu.timelock loader",
+        "tpu.timelock title"
+      ]
     },
     "/data/songs/disorder-tracker-2": {
       "siblings": [
@@ -39746,12 +39973,6 @@
         "stormlord title.jt"
       ]
     },
-    "/data/songs/jesper-olsen/georg glaxo": {
-      "siblings": [
-        "JO.GeorgGlaxo title",
-        "WantedTeam.bin"
-      ]
-    },
     "/data/songs/jesper-olsen": {
       "siblings": [
         "WantedTeam.bin",
@@ -39765,6 +39986,12 @@
           "WantedTeam.bin"
         ]
       }
+    },
+    "/data/songs/jesper-olsen/georg glaxo": {
+      "siblings": [
+        "JO.GeorgGlaxo title",
+        "WantedTeam.bin"
+      ]
     },
     "/data/songs/karl-morton": {
       "siblings": [
@@ -40012,6 +40239,17 @@
         "harmonic disorder.ml"
       ]
     },
+    "/data/songs/musicmaker-v8": {
+      "siblings": [
+        "house2.mm8",
+        "roetzmegoem.mm8"
+      ],
+      "subdirs": {
+        "old": [
+          "- unknown"
+        ]
+      }
+    },
     "/data/songs/musicmaker-v8/old/- unknown": {
       "siblings": [
         "best of guitars.ip",
@@ -40034,17 +40272,6 @@
           "moveback.ip",
           "moveback.ip.n",
           "moveback.sdata"
-        ]
-      }
-    },
-    "/data/songs/musicmaker-v8": {
-      "siblings": [
-        "house2.mm8",
-        "roetzmegoem.mm8"
-      ],
-      "subdirs": {
-        "old": [
-          "- unknown"
         ]
       }
     },
@@ -82366,22 +82593,6 @@
         "everton_fc_-_jingles.snk"
       ]
     },
-    "/data/songs/peter-verswyvelen/Uncle Tom": {
-      "siblings": [
-        "zarathrusta title.pvp",
-        "ziriax end.pvp",
-        "ziriax ingame.pvp",
-        "ziriax jingle.pvp",
-        "ziriax level 1.pvp",
-        "ziriax level 2.pvp",
-        "ziriax level 3.pvp",
-        "ziriax level 4.pvp",
-        "ziriax level complete.pvp",
-        "ziriax level end.pvp",
-        "ziriax loader.pvp",
-        "ziriax title.pvp"
-      ]
-    },
     "/data/songs/peter-verswyvelen": {
       "siblings": [
         "zarathrusta title.pvp"
@@ -82400,6 +82611,34 @@
           "ziriax level end.pvp",
           "ziriax loader.pvp",
           "ziriax title.pvp"
+        ]
+      }
+    },
+    "/data/songs/peter-verswyvelen/Uncle Tom": {
+      "siblings": [
+        "zarathrusta title.pvp",
+        "ziriax end.pvp",
+        "ziriax ingame.pvp",
+        "ziriax jingle.pvp",
+        "ziriax level 1.pvp",
+        "ziriax level 2.pvp",
+        "ziriax level 3.pvp",
+        "ziriax level 4.pvp",
+        "ziriax level complete.pvp",
+        "ziriax level end.pvp",
+        "ziriax loader.pvp",
+        "ziriax title.pvp"
+      ]
+    },
+    "/data/songs/pierre-adane-packer": {
+      "siblings": [
+        "Ivanhoe_ivanhoe - bonus.pap",
+        "Ivanhoe_ivanhoe - hiscore.pap"
+      ],
+      "subdirs": {
+        "Pierre-Eric Loriaux": [
+          "Ivanhoe",
+          "Pang"
         ]
       }
     },
@@ -82468,18 +82707,6 @@
         "smp.set"
       ]
     },
-    "/data/songs/pierre-adane-packer": {
-      "siblings": [
-        "Ivanhoe_ivanhoe - bonus.pap",
-        "Ivanhoe_ivanhoe - hiscore.pap"
-      ],
-      "subdirs": {
-        "Pierre-Eric Loriaux": [
-          "Ivanhoe",
-          "Pang"
-        ]
-      }
-    },
     "/data/songs/piston-collage": {
       "siblings": [
         "obj1263-1.ptcop"
@@ -82492,6 +82719,7 @@
     },
     "/data/songs/pmd": {
       "siblings": [
+        "ah01.m",
         "obj0176-1.pmd",
         "piece-ff-prelude.pmd"
       ]
@@ -82675,7 +82903,8 @@
     },
     "/data/songs/pumatracker": {
       "siblings": [
-        "liquid kids - lv1a.puma"
+        "liquid kids - lv1a.puma",
+        "st-castle.puma"
       ]
     },
     "/data/songs/quadra-composer": {
@@ -82688,14 +82917,6 @@
       "siblings": [
         "SMP.DemoMusic",
         "qpa.DemoMusic"
-      ]
-    },
-    "/data/songs/quartet-psg/- unknown": {
-      "siblings": [
-        "flimbo's quest.sqt",
-        "horror zombies from crypt.sqt",
-        "time machine.sqt",
-        "warlock the avenger.sqt"
       ]
     },
     "/data/songs/quartet-psg": {
@@ -82711,6 +82932,14 @@
           "warlock the avenger.sqt"
         ]
       }
+    },
+    "/data/songs/quartet-psg/- unknown": {
+      "siblings": [
+        "flimbo's quest.sqt",
+        "horror zombies from crypt.sqt",
+        "time machine.sqt",
+        "warlock the avenger.sqt"
+      ]
     },
     "/data/songs/quartet-st/- unknown": {
       "siblings": [
@@ -85086,162 +85315,6 @@
         "odyssey.rtm"
       ]
     },
-    "/data/songs/richard-joseph/Richard Joseph": {
-      "siblings": [
-        "aquatic games.ins",
-        "aquatic games.sng",
-        "blob.ins",
-        "blob.sng",
-        "cannon fodder (intro).ins",
-        "cannon fodder (intro).sng",
-        "cannon fodder (loading).ins",
-        "cannon fodder (loading).sng",
-        "cannon fodder 2 (title).ins",
-        "cannon fodder 2 (title).sng",
-        "cannon fodder 2-desbase.ins",
-        "cannon fodder 2-desbase.sng",
-        "cannon fodder 2-icebase.ins",
-        "cannon fodder 2-icebase.sng",
-        "cannon fodder 2-intbase.ins",
-        "cannon fodder 2-intbase.sng",
-        "cannon fodder 2-junbase.ins",
-        "cannon fodder 2-junbase.sng",
-        "cannon fodder 2-morbase.ins",
-        "cannon fodder 2-morbase.sng",
-        "cannon fodder 2.ins",
-        "cannon fodder 2.sng",
-        "cannon fodder-ingame 1.ins",
-        "cannon fodder-ingame 1.sng",
-        "cannon fodder-ingame 2.ins",
-        "cannon fodder-ingame 2.sng",
-        "cannon fodder-ingame 3.ins",
-        "cannon fodder-ingame 3.sng",
-        "cannon fodder-ingame 4.ins",
-        "cannon fodder-ingame 4.sng",
-        "cannon fodder-ingame 5.ins",
-        "cannon fodder-ingame 5.sng",
-        "chaos engine 2 (1).ins",
-        "chaos engine 2 (1).sng",
-        "chaos engine 2 (2).ins",
-        "chaos engine 2 (2).sng",
-        "chaos engine 2 (3).ins",
-        "chaos engine 2 (3).sng",
-        "chaos engine 2 (4).ins",
-        "chaos engine 2 (4).sng",
-        "chaos engine 2 (5).ins",
-        "chaos engine 2 (5).sng",
-        "chaos engine 2 (6).ins",
-        "chaos engine 2 (6).sng",
-        "chaos engine 2 (7).ins",
-        "chaos engine 2 (7).sng",
-        "chaos engine demo.ins",
-        "chaos engine demo.sng",
-        "chaos engine finish.ins",
-        "chaos engine finish.sng",
-        "chaos engine title.ins",
-        "chaos engine title.sng",
-        "chaos engine-world 1.ins",
-        "chaos engine-world 1.sng",
-        "chaos engine-world 2.ins",
-        "chaos engine-world 2.sng",
-        "chaos engine-world 3.ins",
-        "chaos engine-world 3.sng",
-        "chaos engine-world 4.ins",
-        "chaos engine-world 4.sng",
-        "crazy football (ingame).ins",
-        "crazy football (ingame).sng",
-        "crazy football (locker).ins",
-        "crazy football (locker).sng",
-        "crazy football (title).ins",
-        "crazy football (title).sng",
-        "diggers.ins",
-        "diggers.sng",
-        "flightoftheamazonqueen01.ins",
-        "flightoftheamazonqueen01.sng",
-        "flightoftheamazonqueen02.ins",
-        "flightoftheamazonqueen02.sng",
-        "flightoftheamazonqueen03.ins",
-        "flightoftheamazonqueen03.sng",
-        "flightoftheamazonqueen04.ins",
-        "flightoftheamazonqueen04.sng",
-        "flightoftheamazonqueen05.ins",
-        "flightoftheamazonqueen05.sng",
-        "flightoftheamazonqueen06.ins",
-        "flightoftheamazonqueen06.sng",
-        "flightoftheamazonqueen07.ins",
-        "flightoftheamazonqueen07.sng",
-        "flightoftheamazonqueen08.ins",
-        "flightoftheamazonqueen08.sng",
-        "flightoftheamazonqueen09.ins",
-        "flightoftheamazonqueen09.sng",
-        "flightoftheamazonqueen10.ins",
-        "flightoftheamazonqueen10.sng",
-        "flightoftheamazonqueen11.ins",
-        "flightoftheamazonqueen11.sng",
-        "flightoftheamazonqueen12.ins",
-        "flightoftheamazonqueen12.sng",
-        "flightoftheamazonqueen13.ins",
-        "flightoftheamazonqueen13.sng",
-        "flightoftheamazonqueen14.ins",
-        "flightoftheamazonqueen14.sng",
-        "ingame 1.ins",
-        "ingame 1.sng",
-        "ingame 2.ins",
-        "ingame 2.sng",
-        "ingame 3.ins",
-        "ingame 3.sng",
-        "ingame 4.ins",
-        "ingame 4.sng",
-        "ingame 5.ins",
-        "ingame 5.sng",
-        "ingame 6.ins",
-        "ingame 6.sng",
-        "james pond 3.ins",
-        "james pond 3.sng",
-        "jamespond2aga-bath.ins",
-        "jamespond2aga-bath.sng",
-        "jamespond2aga-bonus.ins",
-        "jamespond2aga-bonus.sng",
-        "jamespond2aga-catlots.ins",
-        "jamespond2aga-catlots.sng",
-        "jamespond2aga-elguard.ins",
-        "jamespond2aga-elguard.sng",
-        "jamespond2aga-title.ins",
-        "jamespond2aga-title.sng",
-        "jamespond2aga-toys.ins",
-        "jamespond2aga-toys.sng",
-        "jamespond2aga-xmas.ins",
-        "jamespond2aga-xmas.sng",
-        "mr blobby-intro.ins",
-        "mr blobby-intro.sng",
-        "ruff'n'tumble-ending.ins",
-        "ruff'n'tumble-ending.sng",
-        "ruff'n'tumble-loader.ins",
-        "ruff'n'tumble-loader.sng",
-        "ruff'n'tumble-title.ins",
-        "ruff'n'tumble-title.sng",
-        "ruff'n'tumble-world 1.ins",
-        "ruff'n'tumble-world 1.sng",
-        "ruff'n'tumble-world 2.ins",
-        "ruff'n'tumble-world 2.sng",
-        "ruff'n'tumble-world 3.ins",
-        "ruff'n'tumble-world 3.sng",
-        "ruff'n'tumble-world 4.ins",
-        "ruff'n'tumble-world 4.sng",
-        "sensible golf-golfmus.ins",
-        "sensible golf-golfmus.sng",
-        "sensible golf-junbase.ins",
-        "sensible golf-junbase.sng",
-        "sensible golf-mmus.ins",
-        "sensible golf-mmus.sng",
-        "swos intro.ins",
-        "swos intro.sng",
-        "swos menu.ins",
-        "swos menu.sng",
-        "swos sfx.ins",
-        "swos sfx.sng"
-      ]
-    },
     "/data/songs/richard-joseph": {
       "siblings": [
         "bob4.ins",
@@ -85405,6 +85478,162 @@
           "swos sfx.sng"
         ]
       }
+    },
+    "/data/songs/richard-joseph/Richard Joseph": {
+      "siblings": [
+        "aquatic games.ins",
+        "aquatic games.sng",
+        "blob.ins",
+        "blob.sng",
+        "cannon fodder (intro).ins",
+        "cannon fodder (intro).sng",
+        "cannon fodder (loading).ins",
+        "cannon fodder (loading).sng",
+        "cannon fodder 2 (title).ins",
+        "cannon fodder 2 (title).sng",
+        "cannon fodder 2-desbase.ins",
+        "cannon fodder 2-desbase.sng",
+        "cannon fodder 2-icebase.ins",
+        "cannon fodder 2-icebase.sng",
+        "cannon fodder 2-intbase.ins",
+        "cannon fodder 2-intbase.sng",
+        "cannon fodder 2-junbase.ins",
+        "cannon fodder 2-junbase.sng",
+        "cannon fodder 2-morbase.ins",
+        "cannon fodder 2-morbase.sng",
+        "cannon fodder 2.ins",
+        "cannon fodder 2.sng",
+        "cannon fodder-ingame 1.ins",
+        "cannon fodder-ingame 1.sng",
+        "cannon fodder-ingame 2.ins",
+        "cannon fodder-ingame 2.sng",
+        "cannon fodder-ingame 3.ins",
+        "cannon fodder-ingame 3.sng",
+        "cannon fodder-ingame 4.ins",
+        "cannon fodder-ingame 4.sng",
+        "cannon fodder-ingame 5.ins",
+        "cannon fodder-ingame 5.sng",
+        "chaos engine 2 (1).ins",
+        "chaos engine 2 (1).sng",
+        "chaos engine 2 (2).ins",
+        "chaos engine 2 (2).sng",
+        "chaos engine 2 (3).ins",
+        "chaos engine 2 (3).sng",
+        "chaos engine 2 (4).ins",
+        "chaos engine 2 (4).sng",
+        "chaos engine 2 (5).ins",
+        "chaos engine 2 (5).sng",
+        "chaos engine 2 (6).ins",
+        "chaos engine 2 (6).sng",
+        "chaos engine 2 (7).ins",
+        "chaos engine 2 (7).sng",
+        "chaos engine demo.ins",
+        "chaos engine demo.sng",
+        "chaos engine finish.ins",
+        "chaos engine finish.sng",
+        "chaos engine title.ins",
+        "chaos engine title.sng",
+        "chaos engine-world 1.ins",
+        "chaos engine-world 1.sng",
+        "chaos engine-world 2.ins",
+        "chaos engine-world 2.sng",
+        "chaos engine-world 3.ins",
+        "chaos engine-world 3.sng",
+        "chaos engine-world 4.ins",
+        "chaos engine-world 4.sng",
+        "crazy football (ingame).ins",
+        "crazy football (ingame).sng",
+        "crazy football (locker).ins",
+        "crazy football (locker).sng",
+        "crazy football (title).ins",
+        "crazy football (title).sng",
+        "diggers.ins",
+        "diggers.sng",
+        "flightoftheamazonqueen01.ins",
+        "flightoftheamazonqueen01.sng",
+        "flightoftheamazonqueen02.ins",
+        "flightoftheamazonqueen02.sng",
+        "flightoftheamazonqueen03.ins",
+        "flightoftheamazonqueen03.sng",
+        "flightoftheamazonqueen04.ins",
+        "flightoftheamazonqueen04.sng",
+        "flightoftheamazonqueen05.ins",
+        "flightoftheamazonqueen05.sng",
+        "flightoftheamazonqueen06.ins",
+        "flightoftheamazonqueen06.sng",
+        "flightoftheamazonqueen07.ins",
+        "flightoftheamazonqueen07.sng",
+        "flightoftheamazonqueen08.ins",
+        "flightoftheamazonqueen08.sng",
+        "flightoftheamazonqueen09.ins",
+        "flightoftheamazonqueen09.sng",
+        "flightoftheamazonqueen10.ins",
+        "flightoftheamazonqueen10.sng",
+        "flightoftheamazonqueen11.ins",
+        "flightoftheamazonqueen11.sng",
+        "flightoftheamazonqueen12.ins",
+        "flightoftheamazonqueen12.sng",
+        "flightoftheamazonqueen13.ins",
+        "flightoftheamazonqueen13.sng",
+        "flightoftheamazonqueen14.ins",
+        "flightoftheamazonqueen14.sng",
+        "ingame 1.ins",
+        "ingame 1.sng",
+        "ingame 2.ins",
+        "ingame 2.sng",
+        "ingame 3.ins",
+        "ingame 3.sng",
+        "ingame 4.ins",
+        "ingame 4.sng",
+        "ingame 5.ins",
+        "ingame 5.sng",
+        "ingame 6.ins",
+        "ingame 6.sng",
+        "james pond 3.ins",
+        "james pond 3.sng",
+        "jamespond2aga-bath.ins",
+        "jamespond2aga-bath.sng",
+        "jamespond2aga-bonus.ins",
+        "jamespond2aga-bonus.sng",
+        "jamespond2aga-catlots.ins",
+        "jamespond2aga-catlots.sng",
+        "jamespond2aga-elguard.ins",
+        "jamespond2aga-elguard.sng",
+        "jamespond2aga-title.ins",
+        "jamespond2aga-title.sng",
+        "jamespond2aga-toys.ins",
+        "jamespond2aga-toys.sng",
+        "jamespond2aga-xmas.ins",
+        "jamespond2aga-xmas.sng",
+        "mr blobby-intro.ins",
+        "mr blobby-intro.sng",
+        "ruff'n'tumble-ending.ins",
+        "ruff'n'tumble-ending.sng",
+        "ruff'n'tumble-loader.ins",
+        "ruff'n'tumble-loader.sng",
+        "ruff'n'tumble-title.ins",
+        "ruff'n'tumble-title.sng",
+        "ruff'n'tumble-world 1.ins",
+        "ruff'n'tumble-world 1.sng",
+        "ruff'n'tumble-world 2.ins",
+        "ruff'n'tumble-world 2.sng",
+        "ruff'n'tumble-world 3.ins",
+        "ruff'n'tumble-world 3.sng",
+        "ruff'n'tumble-world 4.ins",
+        "ruff'n'tumble-world 4.sng",
+        "sensible golf-golfmus.ins",
+        "sensible golf-golfmus.sng",
+        "sensible golf-junbase.ins",
+        "sensible golf-junbase.sng",
+        "sensible golf-mmus.ins",
+        "sensible golf-mmus.sng",
+        "swos intro.ins",
+        "swos intro.sng",
+        "swos menu.ins",
+        "swos menu.sng",
+        "swos sfx.ins",
+        "swos sfx.sng"
+      ]
     },
     "/data/songs/riff-raff/EaglePlayers": {
       "siblings": [
@@ -85599,6 +85828,13 @@
     "/data/songs/sid-factory-2": {
       "siblings": [
         "Driver 11 Test - Filter.sf2"
+      ]
+    },
+    "/data/songs/sid-wizard": {
+      "siblings": [
+        "bronkosaurus.swm",
+        "euphoria.swm",
+        "rain8580.swm"
       ]
     },
     "/data/songs/sidmon-1": {
@@ -89290,14 +89526,6 @@
         "64_conversion.tme"
       ]
     },
-    "/data/songs/thomas-hermann/Thomas Hermann": {
-      "siblings": [
-        "smp.blueangel69",
-        "smp.nightdawn",
-        "thm.blueangel69",
-        "thm.nightdawn"
-      ]
-    },
     "/data/songs/thomas-hermann": {
       "siblings": [
         "thm.blueangel69"
@@ -89310,6 +89538,14 @@
           "thm.nightdawn"
         ]
       }
+    },
+    "/data/songs/thomas-hermann/Thomas Hermann": {
+      "siblings": [
+        "smp.blueangel69",
+        "smp.nightdawn",
+        "thm.blueangel69",
+        "thm.nightdawn"
+      ]
     },
     "/data/songs/tomy-tracker": {
       "siblings": [
@@ -90686,10 +90922,6 @@
     {
       "formatKey": "mikeDavies",
       "label": "Mike Davies"
-    },
-    {
-      "formatKey": "mmdc",
-      "label": "MMDC"
     },
     {
       "formatKey": "mo3",

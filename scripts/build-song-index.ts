@@ -49,6 +49,7 @@ interface DirListing {
   siblings: string[];
   subdirs?: Record<string, string[]>;
   parentSamples?: string[];
+  parentInstruments?: { dir: string; files: string[] };
 }
 
 interface Entry {
@@ -140,11 +141,21 @@ function listingFor(dir: string): string {
       parentSamples = readdirSync(up).filter((n) => !n.startsWith('.')).slice(0, MAX_LISTED);
     }
   } catch { /* no Samples directory beside it */ }
+  // Appetizer keeps 8SVX instruments in `instrumente/` beside the songs' `lieder/`.
+  let parentInstruments: { dir: string; files: string[] } | undefined;
+  try {
+    const up = join(dir, '..', 'instrumente');
+    if (statSync(up).isDirectory()) {
+      const files = readdirSync(up).filter((n) => !n.startsWith('.') && statSync(join(up, n)).isFile()).slice(0, MAX_LISTED);
+      if (files.length) parentInstruments = { dir: 'instrumente', files };
+    }
+  } catch { /* no instrumente directory beside it */ }
 
   dirs[key] = {
     siblings: siblings.slice(0, MAX_LISTED),
     ...(Object.keys(subdirs).length ? { subdirs } : {}),
     ...(parentSamples ? { parentSamples } : {}),
+    ...(parentInstruments ? { parentInstruments } : {}),
   };
   return key;
 }
@@ -241,16 +252,27 @@ for (const dirName of readdirSync(SONGS_ROOT).sort()) {
     continue;
   }
 
-  // A directory of directories: one group per machine, plus whatever sits
-  // loose alongside them.
-  for (const sub of subs) {
-    addRows(`${dirName} / ${sub}`, join(dir, sub), filesUnder(join(dir, sub)), sub);
-  }
   const loose = readdirSync(dir)
     .filter((n) => !n.startsWith('.') && !statSync(join(dir, n)).isDirectory())
     .filter((n) => { const d = n.lastIndexOf('.'); return !(d > 0 && SKIP_EXT.has(n.slice(d).toLowerCase())); })
     .sort()
     .map((n) => join(dir, n));
+
+  // One subfolder holding everything is not a machine split: keep the top
+  // folder's name as the row id so existing links (e.g. 'dirk-bialluch') hold.
+  // A loose copy of a file the subfolder also holds (dirk-bialluch's stray
+  // tpu.timelock ingame, missing its smp. companion) does not count.
+  const strays = subs.length === 1 ? new Set(readdirSync(join(dir, subs[0]))) : new Set<string>();
+  if (subs.length === 1 && withoutCompanions(dir, loose).every((f) => strays.has(basename(f)))) {
+    addRows(dirName, join(dir, subs[0]), filesUnder(join(dir, subs[0])));
+    continue;
+  }
+
+  // A directory of directories: one group per machine, plus whatever sits
+  // loose alongside them.
+  for (const sub of subs) {
+    addRows(`${dirName} / ${sub}`, join(dir, sub), filesUnder(join(dir, sub)), sub);
+  }
   addRows(dirName, dir, loose);
 }
 

@@ -982,6 +982,18 @@ export const WASM_ENGINES: NativeEngineDescriptor[] = [
     dynamicResolver: async () => (await import('@/engine/t0ast/T0astEngine')).T0astEngine as unknown as WASMSingletonStatic,
   },
   {
+    key: 'Voices8Replayer',
+    synthType: 'Voices8WasmSynth',
+    suppressNotes: true,
+    fileDataKey: 'voices8FileData',
+    loadMethod: 'loadTune',
+    supportsPause: false,
+    supportsResume: false,
+    needsDirectRouting: true,
+    staticRef: null,
+    dynamicResolver: async () => (await import('@/engine/voices8/Voices8Engine')).Voices8Engine as unknown as WASMSingletonStatic,
+  },
+  {
     key: 'BeRoTrackerReplayer',
     synthType: 'BeRoTrackerWasmSynth',
     suppressNotes: true,

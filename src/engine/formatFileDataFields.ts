@@ -102,6 +102,7 @@ export const FILE_DATA_FIELDS = [
   'kdmBankData',               // companion waves.kwv for KDM
   'pieceFileData',
   't0astFileData',
+  'voices8FileData',
   'jxsFileData',
   'beRoTrackerFileData',
   'axsFileData',

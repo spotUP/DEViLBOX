@@ -66,7 +66,7 @@ async function pickMainFile(files: File[]): Promise<File | undefined> {
   for (const f of files) {
     if (isCompanionOnly(f.name)) continue;
     try {
-      const head = new Uint8Array(await f.slice(0, 0x200).arrayBuffer());
+      const head = new Uint8Array(await f.slice(0, 0x1000).arrayBuffer()); // 8 Voices needs 0xD00
       if (isSupportedByHeader(head)) return f;
     } catch { /* unreadable candidate — skip */ }
   }

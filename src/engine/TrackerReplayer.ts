@@ -113,6 +113,7 @@ export type TrackerFormat =
   | 'KDM'   // Ken Silverman KDM (own WASM player)
   | 'PIECE' // Aquaplus P/ECE music driver (own WASM player)
   | 'T0AST' // The 0ok Amazing Synth Tracker (own WASM player)
+  | '8 Voices' // Shining 1989 Amiga 8-voice editor (own WASM player)
   | 'JXS'   // JayTrax (own WASM player)
   | 'BeRoTracker' // BeRoTracker .brt (own WASM player)
   | 'AXS' // AXS (AXSF) synth songs (own WASM player)
@@ -545,6 +546,7 @@ export interface TrackerSong {
   /** waves.kwv, the KDM instrument bank, loaded as a companion of the song. */
   kdmBankData?: ArrayBuffer;
   pieceFileData?: ArrayBuffer;
+  voices8FileData?: ArrayBuffer;
   t0astFileData?: ArrayBuffer;
   jxsFileData?: ArrayBuffer;
   beRoTrackerFileData?: ArrayBuffer;

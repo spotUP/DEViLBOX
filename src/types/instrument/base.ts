@@ -322,6 +322,7 @@ export type SynthType =
   | 'KdmWasmSynth'            // Ken Silverman KDM (WASM replayer)
   | 'PieceWasmSynth'          // Aquaplus P/ECE music driver (WASM replayer)
   | 'T0astWasmSynth'          // The 0ok Amazing Synth Tracker (WASM replayer)
+  | 'Voices8WasmSynth'        // 8 Voices, Shining 1989 (WASM replayer transcribed from the editor)
   | 'MonotoneWasmSynth'        // MONOTONE (WASM replayer)
   | 'ActivisionProWasmSynth'   // Activision Pro (WASM replayer)
   | 'FaceTheMusicWasmSynth'    // Face The Music (WASM replayer)

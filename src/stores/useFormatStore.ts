@@ -145,6 +145,7 @@ export interface FormatStore {
   kdmBankData: ArrayBuffer | null;
   pieceFileData: ArrayBuffer | null;
   t0astFileData: ArrayBuffer | null;
+  voices8FileData: ArrayBuffer | null;
   jxsFileData: ArrayBuffer | null;
   beRoTrackerFileData: ArrayBuffer | null;
   axsFileData: ArrayBuffer | null;
@@ -791,6 +792,7 @@ export const useFormatStore = create<FormatStore>()(
     kdmBankData: null,
     pieceFileData: null,
     t0astFileData: null,
+    voices8FileData: null,
     jxsFileData: null,
     beRoTrackerFileData: null,
     axsFileData: null,
@@ -1578,6 +1580,7 @@ export const useFormatStore = create<FormatStore>()(
         state.kdmBankData = (song as any).kdmBankData ?? null;
         state.pieceFileData = (song as any).pieceFileData ?? null;
         state.t0astFileData = (song as any).t0astFileData ?? null;
+        state.voices8FileData = (song as any).voices8FileData ?? null;
         state.jxsFileData = (song as any).jxsFileData ?? null;
         state.beRoTrackerFileData = (song as any).beRoTrackerFileData ?? null;
         state.axsFileData = (song as any).axsFileData ?? null;
@@ -1977,6 +1980,7 @@ export const useFormatStore = create<FormatStore>()(
       state.kdmBankData = null;
       state.pieceFileData = null;
       state.t0astFileData = null;
+      state.voices8FileData = null;
       state.jxsFileData = null;
       state.beRoTrackerFileData = null;
       state.axsFileData = null;
