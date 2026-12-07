@@ -151,6 +151,7 @@ const NavBarComponent: React.FC = () => {
             <span className="text-text-primary">DEViLBOX</span>
           </h1>
           <span
+            data-version-chip
             className="inline-flex items-center h-6 text-xs font-medium text-text-inverse bg-accent-primary px-2 rounded cursor-help"
             title={`${BUILD_HASH} • ${BUILD_DATE}`}
           >

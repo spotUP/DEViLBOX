@@ -115,6 +115,8 @@
   /* framed by pt23-components.css already */
   [data-ui], .panel, [role="tab"], [role="tooltip"], [data-context-menu], [data-anchored-popover],
   [class~="border"]:is([class~="border-dark-border"], [class~="border-dark-borderLight"]),
+  /* chips are flat (owner 2026-12-07) */
+  .instrument-badge,
   /* a panel inside a bevelled panel stays flat: one frame per panel */
   :is([data-navbar], .tb303-knob-panel, .bg-dark-bgSecondary, .bg-ft2-header, [data-ui="modal"], .panel) *
 ) {
@@ -147,10 +149,21 @@
 [data-format-treatments~="panelBevel"] :is([data-order-list] [draggable], .instrument-list-item) :is(div, span) {
   background-color: transparent;
   border-color: transparent;
-  color: var(--color-cell-note); /* design-card blue #3344FF, pt2-clone PATTXT (owner 2026-12-07); all other chrome stays grey */
   text-shadow: none;
   font-weight: 400;
   transition: none;
+}
+
+/* Position list: design-card blue #3344FF, pt2-clone PATTXT (owner 2026-12-07). */
+[data-format-treatments~="panelBevel"] [data-order-list] [draggable],
+[data-format-treatments~="panelBevel"] [data-order-list] [draggable] :is(div, span) {
+  color: var(--color-cell-note);
+}
+
+/* Sample list: label grey, no blue text (owner 2026-12-07). */
+[data-format-treatments~="panelBevel"] .instrument-list-item,
+[data-format-treatments~="panelBevel"] .instrument-list-item :is(div, span) {
+  color: var(--color-text);
 }
 
 [data-format-treatments~="panelBevel"] :is([data-order-list] [data-current], .instrument-list-item.bg-ft2-cursor) {
@@ -160,6 +173,19 @@
 [data-format-treatments~="panelBevel"] :is([data-order-list] [data-current], .instrument-list-item.bg-ft2-cursor),
 [data-format-treatments~="panelBevel"] :is([data-order-list] [data-current], .instrument-list-item.bg-ft2-cursor) :is(div, span) {
   color: var(--ft-value-text, var(--color-text));
+}
+
+/* Chips in the sample list: flat, a grey darker than the panel, label text on every row. */
+[data-format-treatments~="panelBevel"] .instrument-list-item :is(span.instrument-badge, .instrument-badge--role > span) {
+  background-color: var(--color-border);
+  color: var(--color-text);
+  box-shadow: none;
+}
+
+/* Version number in the navbar: plain shadowed text like the buttons beside it, no chip. */
+[data-format-treatments~="panelBevel"] [data-version-chip] {
+  background: none;
+  color: var(--color-text);
 }
 
 /* Sample list rows: no vertical padding, so a row is as tall as its text and buttons. */
