@@ -120,10 +120,13 @@ export const TrackScopesStrip: React.FC<TrackScopesStripProps> = memo(({ channel
 
       const current = useThemeStore.getState().getCurrentTheme();
       const theme = current.colors;
-      // Format looks with framed scopes (ProTracker 2.3): one trace colour, pattern-black boxes, sunken frame.
+      // Format looks (ProTracker 2.3, device looks): the scopes take the pattern's row colour, one trace colour
+      // and the pattern font. The bevel look also frames each box; a device screen has no frames.
       const scopeTrace = current.layers?.cssVars?.['--ft-scope-trace'];
+      const framed = !!scopeTrace && !!current.layers?.treatments?.includes('panelBevel');
+      const flat = !!scopeTrace && !framed;
 
-      ctx.fillStyle = theme.bgSecondary;
+      ctx.fillStyle = flat ? theme.trackerRowEven : theme.bgSecondary;
       ctx.fillRect(0, 0, cw, ch);
 
       const nc = numChRef.current;
@@ -161,24 +164,24 @@ export const TrackScopesStrip: React.FC<TrackScopesStripProps> = memo(({ channel
         if (w < 2 || x + w <= 0 || x >= cw) continue;
 
         // Under the bevel look the strip has a 2px outer frame: keep the boxes inside it.
-        const y = scopeTrace ? 2 : 1;
+        const y = framed ? 2 : 1;
         const h = ch - 2 * y;
         const chColor = scopeTrace ?? (patternChannels?.[i]?.color || theme.accent);
         const isMuted = mixState[i]?.muted ?? false;
-        const color = isMuted ? theme.textMuted : chColor;
+        const color = isMuted ? (flat ? (theme.trackerLineNumber ?? theme.textMuted) : theme.textMuted) : chColor;
 
         // Scope cell background
         ctx.fillStyle = scopeTrace ? theme.trackerRowEven : theme.bg;
         ctx.fillRect(x, y, w, h);
-        if (scopeTrace) {
+        if (framed) {
           ctx.fillStyle = theme.border;
           ctx.fillRect(x, y, w, 1); ctx.fillRect(x, y, 1, h);
           ctx.fillStyle = theme.borderLight;
           ctx.fillRect(x, y + h - 1, w, 1); ctx.fillRect(x + w - 1, y, 1, h);
         }
 
-        // Center line
-        ctx.strokeStyle = theme.border;
+        // Center line (flat look: the pattern's beat-row colour, the case border colour is not on the screen)
+        ctx.strokeStyle = flat ? theme.trackerRowHighlight : theme.border;
         ctx.lineWidth = 0.5;
         ctx.beginPath();
         ctx.moveTo(x, y + h / 2);
@@ -207,7 +210,7 @@ export const TrackScopesStrip: React.FC<TrackScopesStripProps> = memo(({ channel
           || mixState[i]?.name
           || `${i + 1}`;
         ctx.fillStyle = scopeTrace ? (theme.trackerLineNumber ?? color) : color;
-        ctx.font = scopeTrace ? `8px ${theme.monoFontFamily ?? 'monospace'}` : '9px monospace';
+        ctx.font = scopeTrace ? `${current.layers?.font?.cellPx ?? 8}px ${current.layers?.font?.family ?? theme.monoFontFamily ?? 'monospace'}` : '9px monospace';
         ctx.textAlign = 'left';
         ctx.textBaseline = 'top';
         ctx.globalAlpha = scopeTrace ? 1 : 0.5;
@@ -215,7 +218,8 @@ export const TrackScopesStrip: React.FC<TrackScopesStripProps> = memo(({ channel
         ctx.globalAlpha = 1;
       }
 
-      if (scopeTrace) {
+      if (flat) return true;
+      if (framed) {
         // Outer 2px raised frame (card: scope strip), light top+left, dark bottom+right.
         ctx.fillStyle = theme.borderLight;
         ctx.fillRect(0, 0, cw, 2); ctx.fillRect(0, 0, 2, ch);
@@ -271,7 +275,7 @@ export const TrackScopesStrip: React.FC<TrackScopesStripProps> = memo(({ channel
   }, []);
 
   return (
-    <div className="flex-shrink-0 border-b border-dark-border overflow-hidden" style={{ height: STRIP_HEIGHT }}>
+    <div data-track-scopes className="flex-shrink-0 border-b border-dark-border overflow-hidden" style={{ height: STRIP_HEIGHT }}>
       <canvas
         ref={canvasRef}
         onClick={handleClick}

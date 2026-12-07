@@ -43,6 +43,7 @@ function look(device: FormatThemeDevice, c: DeviceCard): FormatThemeDescriptor {
       device,
       treatments: c.strict ? ['strict', 'lcdGhost', 'dotMatrix'] : ['lcdGhost', 'dotMatrix'],
       font: { family: FONT, cellPx: 8, rowPx: 12, url: '/fonts/unscii-8.ttf' },
+      cssVars: { '--ft-scope-trace': c.note }, // channel scopes: trace in the pattern's note colour (TrackScopesStrip)
     },
   };
 }

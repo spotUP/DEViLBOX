@@ -259,3 +259,12 @@
   background: var(--color-tracker-row-current);
   color: var(--color-tracker-row-even);
 }
+
+/*
+ * Channel scopes strip (owner 2026-12-07): a second piece of screen on the case. The canvas
+ * paints the pattern's row colour (TrackScopesStrip, `--ft-scope-trace`); no case rule under it.
+ */
+[data-format-device] [data-track-scopes] {
+  background-color: var(--color-tracker-row-even);
+  border-color: transparent;
+}
