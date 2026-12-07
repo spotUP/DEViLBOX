@@ -2786,3 +2786,23 @@ button[class*="rounded"] {
     opacity: 1;
   }
 }
+
+/*
+ * Bitmap-font looks (ProTracker 2.3 = panelBevel, device looks): the grid font
+ * (--theme-font-mono, from the theme's layers.font) is drawn for an 8 px cell.
+ * Any other font-size (Tailwind text-[10px], text-xs, text-sm...) scales the
+ * outline so one font pixel covers a fraction of a screen pixel. Every text is
+ * pinned to the native cell, as hardcore.css does; weight, slant and tracking
+ * would smear or shift the pixels too.
+ */
+:is([data-format-treatments~="panelBevel"], [data-format-device]) body,
+:is([data-format-treatments~="panelBevel"], [data-format-device]) body * {
+  font-family: var(--theme-font-mono) !important;
+  font-size: 8px !important;
+  line-height: 12px !important;
+  font-weight: 400 !important;
+  font-style: normal !important;
+  letter-spacing: 0 !important;
+  -webkit-font-smoothing: none;
+  font-smooth: never;
+}
