@@ -19,7 +19,7 @@ import type {
   ChannelLayoutSnapshot,
 } from '@engine/renderer/worker-types';
 import { useThemeStore } from '@stores';
-import { themeSnapshot, gridCellStep, gridRowUnits } from '@stores/formatTheme';
+import { themeSnapshot, gridRowUnits } from '@stores/formatTheme';
 import { useSettingsStore } from '@stores/useSettingsStore';
 import { fitAndStretchChannelWidths } from './channelLayout';
 import { ChannelVUMeters, type ChannelMeterFeed } from './ChannelVUMeters';
@@ -153,10 +153,7 @@ export const ReadOnlyPatternCanvas: React.FC<ReadOnlyPatternCanvasProps> = React
   const fitDeck = useSettingsStore((s) => s.fitAllChannelsDeck);
   const fitDeckRef = useRef(fitDeck);
   fitDeckRef.current = fitDeck;
-  const cellStep = useThemeStore((s) => gridCellStep(s.getCurrentTheme().layers?.font)); // bitmap grid font: scale in whole cell steps
   const baseRowHeight = useThemeStore((s) => gridRowUnits(s.getCurrentTheme().layers?.font) ?? BASE_ROW_HEIGHT); // as the worker draws it
-  const cellStepRef = useRef(cellStep);
-  cellStepRef.current = cellStep;
 
   const maskRef = useRef(channelMask);
   maskRef.current = channelMask;
@@ -183,7 +180,7 @@ export const ReadOnlyPatternCanvas: React.FC<ReadOnlyPatternCanvasProps> = React
       noteWidth + 4 + (showVolumeRef.current ? CHAR_WIDTH * 4 + 8 : CHAR_WIDTH * 2 + 4)
       + (effColsRef.current[i] ?? 2) * effectCellWidth(CHAR_WIDTH, notationsRef.current[i]);
     const minWidths   = Array.from({ length: nc }, (_, i) => (isChannelVisible(maskRef.current, i) ? contentWidth(i) + 16 : 0));
-    const fitted      = fitAndStretchChannelWidths(minWidths, LINE_NUMBER_WIDTH, w, fitDeckRef.current, 1, cellStepRef.current ? { step: cellStepRef.current, pad: 16 } : undefined);
+    const fitted      = fitAndStretchChannelWidths(minWidths, LINE_NUMBER_WIDTH, w, fitDeckRef.current, 1);
     const offsets: number[] = [];
     let x = fitted.leftEdge;
     for (const cw of fitted.widths) { offsets.push(x); x += cw; }
@@ -275,7 +272,7 @@ export const ReadOnlyPatternCanvas: React.FC<ReadOnlyPatternCanvasProps> = React
     () => buildLayout(dimensions.width, numChannels),
     // fitDeck, the mask and the effect notations are read through refs inside buildLayout; they are dependencies here so a change relays out.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [buildLayout, dimensions.width, numChannels, fitDeck, cellStep, maskKey, notationKey, columnsKey],
+    [buildLayout, dimensions.width, numChannels, fitDeck, maskKey, notationKey, columnsKey],
   );
 
   // The worker owns the canvas size: tell it the canvas at the fitted scale.

@@ -3,8 +3,6 @@
  * PatternEditorCanvas writes layout on every frame; TrackScopesStrip reads it.
  * Using a plain mutable object (not a store) to avoid re-render overhead.
  */
-import { ZOOM_MAX_PERCENT } from '@/lib/tracker/patternZoom';
-
 export interface ChannelLayout {
   offsets: number[];
   widths: number[];
@@ -150,15 +148,6 @@ export const PATTERN_FONT_PX = 14;
 /** Padding inside an open channel's minimum width (desktop main grid). */
 export const CHANNEL_PAD = 60;
 /**
- * The same padding under a bitmap grid font (cellStep > 0, e.g. the ProTracker 2.3 look).
- * It is not scaled with the glyphs, so 40 lets a 4-channel MOD with 16 px glyphs
- * (964 px) fit the owner's 1018 px canvas (970 px beside the Add Channel column); 60 needed 1044.
- */
-export function channelPad(cellStep: number): number {
-  return cellStep > 0 ? 40 : CHANNEL_PAD;
-}
-
-/**
  * The scale (<= 1) at which every channel fits the canvas width. `widths` are
  * the channels' minimum widths and `leftEdge` the gutter before channel 0, both
  * at scale 1. Shrink only: channels that already fit return 1 (never enlarge).
@@ -191,12 +180,8 @@ export interface FittedChannelWidths {
  * them fit the canvas, then share any spare width out with stretchChannelWidths.
  * With fit off the pattern is drawn at `manualScale` (the zoom slider) instead.
  * Shrunk widths are floored so their sum never passes the canvas width.
- * `cell` (a bitmap grid font, e.g. the ProTracker 2.3 look): the scale moves in
- * whole steps k * cell.step (gridCellStep: font px per layout cell), so a glyph is
- * k font-pixels wide and never smeared. `cell.pad` (the channel padding inside each
- * minimum width) is not scaled. Fit picks the largest k that fits, else k = 1 and
- * the pattern scrolls; the zoom slider rounds to the nearest k. Both stop at the
- * largest k inside the slider's range (ZOOM_MAX_PERCENT).
+ * Bitmap-font looks scale freely too: fit and zoom are never snapped to whole
+ * glyph steps (that snap broke fit and the zoom slider, owner 2026-12-08).
  */
 export function fitAndStretchChannelWidths(
   minWidths: readonly number[],
@@ -204,23 +189,10 @@ export function fitAndStretchChannelWidths(
   availableWidth: number,
   fit: boolean,
   manualScale: number = 1,
-  cell?: { step: number; pad: number },
 ): FittedChannelWidths {
   // Fit on: the scale that fits. Fit off: the hand-set zoom (1 = the base font).
-  let scale = fit ? fitChannelScale(minWidths, leftEdge, availableWidth) : manualScale;
-  const pad = cell?.pad ?? 0;
-  // A hidden channel is width 0 and a narrow one may carry less than `pad`: those scale whole.
-  const widthsAt = (s: number) => s === 1 ? [...minWidths] : minWidths.map(w => (w > pad ? Math.floor((w - pad) * s) + pad : Math.floor(w * s)));
-  if (cell && cell.step > 0) {
-    const fitsAt = (k: number) => Math.floor(leftEdge * k * cell.step) + widthsAt(k * cell.step).reduce((a, b) => a + b, 0) <= availableWidth;
-    // No step past the zoom slider's range (8 px font: k <= 2). A fit result the slider cannot show (k = 3 read 200%)
-    // dropped to k = 2 when the slider was touched, and k = 3 is the 1x face in 3x3 blocks, not the redrawn 2x face.
-    const kMax = Math.max(1, Math.floor(ZOOM_MAX_PERCENT / 100 / cell.step));
-    let k = fit ? 1 : Math.min(kMax, Math.max(1, Math.round(scale / cell.step)));
-    if (fit) while (k < kMax && fitsAt(k + 1)) k++;
-    scale = k * cell.step;
-  }
-  const scaled = widthsAt(scale);
+  const scale = fit ? fitChannelScale(minWidths, leftEdge, availableWidth) : manualScale;
+  const scaled = scale === 1 ? [...minWidths] : minWidths.map(w => Math.floor(w * scale));
   const edge = Math.floor(leftEdge * scale);
   return { scale, leftEdge: edge, widths: stretchChannelWidths(scaled, edge, availableWidth) };
 }
