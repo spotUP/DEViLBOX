@@ -190,6 +190,7 @@ export interface FormatEditor {
 }
 
 const editorsByMode = new Map<string, FormatEditor>();
+const formatIdsByMode = new Map<string, string>();
 
 /** Attach the editor block; creates an inert descriptor when the id has none (same as setFormatUi). */
 export function setFormatEditor(formatId: string, editor: FormatEditor): void {
@@ -200,6 +201,18 @@ export function setFormatEditor(formatId: string, editor: FormatEditor): void {
   }
   d.editor = editor;
   editorsByMode.set(editor.mode, editor);
+  formatIdsByMode.set(editor.mode, formatId);
+}
+
+/** Registry format id whose editor opens in `mode` (setFormatEditor), undefined when none. */
+export function formatIdOfMode(mode: string | null | undefined): string | undefined {
+  return mode ? formatIdsByMode.get(mode) : undefined;
+}
+
+/** `mode` opens a format's own pattern editor view (stream formats such as SC68 have no grid to edit). */
+export function hasOwnGridEditor(mode: string | null | undefined): boolean {
+  const id = formatIdOfMode(mode);
+  return id !== undefined && registry.get(id)?.ui?.hasPatternGrid !== false;
 }
 
 /** Editor block of an editor mode; undefined for 'classic'. */

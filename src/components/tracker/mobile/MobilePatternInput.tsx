@@ -10,6 +10,7 @@ import { useEditorStore } from '@stores/useEditorStore';
 import { Piano, Delete, ChevronLeft, ChevronRight, Copy, Scissors, ChevronDown, ChevronUp } from 'lucide-react';
 import { haptics } from '@/utils/haptics';
 import { TYPING_OCTAVE_HIGHEST, TYPING_OCTAVE_LOWEST } from '@/lib/tracker/noteValue';
+import { useSongCapabilities } from '@/hooks/useSongCapabilities';
 
 interface MobilePatternInputProps {
   onNoteInput: (note: number) => void;
@@ -242,6 +243,7 @@ const PianoKeyboard: React.FC<PianoKeyboardProps> = ({
   onDelete,
   compactMode = false,
 }) => {
+  const hasNoteOff = useSongCapabilities().has('note-off');
   // Handle touch with pressure sensitivity (iOS 3D Touch / Force Touch)
   const handleKeyTouch = useCallback((semitone: number, _e: React.TouchEvent) => {
     if (mode === 'piano') {
@@ -309,14 +311,16 @@ const PianoKeyboard: React.FC<PianoKeyboardProps> = ({
           </div>
         )}
 
-        {/* Note-off and delete buttons */}
-        <button
-          onClick={onNoteOff}
-          className="flex-1 piano-utility-btn h-full"
-        >
-          <span className="font-mono text-sm">---</span>
-          <span className="text-[10px] text-text-muted">OFF</span>
-        </button>
+        {/* Note-off (formats that store one) and delete buttons */}
+        {hasNoteOff && (
+          <button
+            onClick={onNoteOff}
+            className="flex-1 piano-utility-btn h-full"
+          >
+            <span className="font-mono text-sm">---</span>
+            <span className="text-[10px] text-text-muted">OFF</span>
+          </button>
+        )}
 
         <button
           onClick={onDelete}

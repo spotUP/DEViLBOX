@@ -15,6 +15,7 @@
  */
 
 import React, { useRef, useEffect, useCallback, useState, useMemo } from 'react';
+import { activeSongCapabilities } from '@/hooks/useSongCapabilities';
 import { useTrackerStore } from '@stores/useTrackerStore';
 import { useTransportStore } from '@stores/useTransportStore';
 import { playheadRowNow } from '@engine/playheadRow';
@@ -476,7 +477,8 @@ export const PianoRollView: React.FC<PianoRollViewProps> = ({
       // Place note-off 1 step later (default length = 1 step)
       // Unless next row already has a note
       const nextRow = col + 1;
-      if (nextRow < patternLength) {
+      // Formats without a note-off (MOD, HVL/AHX) keep the note ringing.
+      if (nextRow < patternLength && activeSongCapabilities().has('note-off')) {
         const nextCell = pattern?.channels[ch]?.rows[nextRow];
         if (!nextCell?.note || nextCell.note === 0) {
           setCell(ch, nextRow, { note: 97 }); // note off

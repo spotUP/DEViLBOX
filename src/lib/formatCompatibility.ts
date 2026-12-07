@@ -36,6 +36,8 @@ export interface FormatConstraints {
   volumeRange?: [number, number];
   /** Lowest and highest cell note value the format stores (1 = C-0); absent = every note. */
   noteRange?: [number, number];
+  /** false = the format has no note-off (key-off) cell value; absent = it has one. */
+  noteOff?: false;
   /** Volume column: 'none' = the format has none, 'volume-only' = set volume only (no FT2 column commands); absent = full column. */
   volumeColumn?: 'none' | 'volume-only';
   /** Effect type (cell effTyp) whose parameter is a volume on volumeRange; absent = no such effect. */
@@ -94,6 +96,7 @@ export const FORMAT_LIMITS: Record<string, FormatConstraints> = {
   MOD: {
     volumeRange: [0, 64],
     noteRange: [13, 48], // ProTracker C-1..B-3
+    noteOff: false,
     volumeColumn: 'none',
     setVolumeEffect: 0x0c,
     name: 'MOD',
@@ -165,6 +168,8 @@ export const FORMAT_LIMITS: Record<string, FormatConstraints> = {
   },
   HVL: {
     name: 'HVL',
+    noteRange: [1, 60], // HivelyTracker C-0..B-4 (cell note = HVL note, hivelyStepToCell)
+    noteOff: false,
     maxChannels: 16,
     maxPatterns: 256,
     maxPatternLength: 64,
@@ -180,6 +185,8 @@ export const FORMAT_LIMITS: Record<string, FormatConstraints> = {
   },
   AHX: {
     name: 'AHX',
+    noteRange: [1, 60], // HivelyTracker C-0..B-4 (cell note = HVL note, hivelyStepToCell)
+    noteOff: false,
     maxChannels: 4,
     maxPatterns: 256,
     maxPatternLength: 64,

@@ -155,15 +155,25 @@ import { useEditorStore } from '@stores/useEditorStore';
 import { useCursorStore } from '@stores/useCursorStore';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { getToneEngine } from '@engine/ToneEngine';
+import { activeSongCapabilities } from '@/hooks/useSongCapabilities';
+import { notify } from '@stores/useNotificationStore';
 
 // Singleton registry - populated once with all available commands
 const globalRegistry = new CommandRegistry();
 let registryInitialized = false;
 
+/** Kill keys write note-offs: a format without one (MOD, HVL/AHX) refuses with the reason instead of clearing instruments. */
+function refuseNoteOff(): boolean {
+  const reason = activeSongCapabilities().reason('note-off');
+  if (reason) notify.warning(reason);
+  return reason !== null;
+}
+
 /**
  * Get the global command registry for use outside React hooks.
  * Used by MIDI button mapping to execute any registered command.
  */
+
 export function getGlobalRegistry(): CommandRegistry {
   return globalRegistry;
 }
@@ -717,6 +727,7 @@ function initializeRegistry() {
       return true;
     }, description: 'Kill sample' },
     { name: 'kill_to_end', contexts: ['pattern'], handler: () => {
+      if (refuseNoteOff()) return true;
       const { cursor } = useCursorStore.getState();
       const { patterns, currentPatternIndex, setCell } = useTrackerStore.getState();
       const pattern = patterns[currentPatternIndex];
@@ -727,6 +738,7 @@ function initializeRegistry() {
       return true;
     }, description: 'Kill notes to end of pattern' },
     { name: 'kill_to_start', contexts: ['pattern'], handler: () => {
+      if (refuseNoteOff()) return true;
       const { cursor } = useCursorStore.getState();
       const { setCell } = useTrackerStore.getState();
       for (let r = 0; r <= cursor.rowIndex; r++) {

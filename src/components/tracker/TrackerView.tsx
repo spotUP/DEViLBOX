@@ -3,7 +3,7 @@
  */
 
 import type { ComponentType } from 'react';
-import { editorOfMode } from '@lib/formats/songCapabilities';
+import { editorOfMode, hasOwnGridEditor } from '@lib/formats/songCapabilities';
 import React, { useState, useEffect, useCallback } from 'react';
 import { PatternEditorCanvas } from './PatternEditorCanvas';
 import { useSettingsStore } from '@stores/useSettingsStore';
@@ -115,16 +115,6 @@ const MinimapWrapper: React.FC = () => {
   );
 };
 
-/**
- * Formats with their own editor view, which can be popped out and which does
- * not take the phone channel window. One list, read by the render and by the
- * phone input hook.
- */
-const CUSTOM_FORMAT_EDITORS = [
-  'goattracker', 'hively', 'klystrack', 'jamcracker', 'sidfactory2',
-  'cheesecutter', 'musicline', 'furnace', 'tfmx', 'maxtrax', 'suntronic',
-] as const;
-
 /** Wrapper: renders PatternEditorCanvas (visual background now lives inside the grid) */
 const TrackerEditorWithBg: React.FC<{
   trackerVisualBg: boolean;
@@ -174,7 +164,8 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
     blockOps,
   } = useTrackerView();
 
-  const isCustomFormatEditor = (CUSTOM_FORMAT_EDITORS as readonly string[]).includes(editorMode);
+  // Formats with their own editor view (registry setFormatEditor), which can be popped out and do not take the phone channel window.
+  const isCustomFormatEditor = hasOwnGridEditor(editorMode);
 
   // Phone-only input surfaces: the three-state piano and the channel window.
   // The hook runs on every screen — hooks cannot be conditional — but nothing

@@ -9,14 +9,14 @@
  * new project (no format identity) is unrestricted.
  */
 import './EditableFormatRegistry.builtins';
-import { getEditableFormat, formatDisplayName, isSynthAllowed, type FormatUiCapabilities, type FormatFamily } from './EditableFormatRegistry';
-export { editorOfMode } from './EditableFormatRegistry';
+import { getEditableFormat, formatDisplayName, isSynthAllowed, formatIdOfMode, type FormatUiCapabilities, type FormatFamily } from './EditableFormatRegistry';
+export { editorOfMode, hasOwnGridEditor } from './EditableFormatRegistry';
 import type { FormatConstraints } from '@lib/formatCompatibility';
 import { furnaceChipFamilies } from './furnaceChipFamilies';
 import type { SynthType } from '@typedefs/instrument';
-import { isPitchedNote, noteValueName } from '@lib/tracker/noteValue';
+import { isPitchedNote, noteValueName, NOTE_HIGHEST } from '@lib/tracker/noteValue';
 
-export type SongCapability = 'fm' | 'sid-filter' | 'filter' | 'macros' | 'wavetables' | 'samples' | 'envelopes' | 'pattern-grid';
+export type SongCapability = 'fm' | 'sid-filter' | 'filter' | 'macros' | 'wavetables' | 'samples' | 'envelopes' | 'pattern-grid' | 'note-off';
 
 export interface SongCapabilityInput {
   activeFormatId?: string | null;
@@ -52,14 +52,10 @@ export interface SongCapabilities {
 const effectLetter = (effTyp: number): string => effTyp.toString(36).toUpperCase();
 
 const SONG_FORMAT_IDS: Record<string, string> = { MOD: 'mod', XM: 'xm', IT: 'it', S3M: 's3m', HVL: 'hively', AHX: 'hively' };
-const EDITOR_MODE_IDS: Record<string, string> = {
-  furnace: 'furnace', goattracker: 'goattracker', hively: 'hively', klystrack: 'klystrack',
-  tfmx: 'tfmx', sc68: 'sc68', musicline: 'musicLine', sidfactory2: 'sidfactory2', cheesecutter: 'cheesecutter',
-};
 
 const CAP_NAMES: Record<SongCapability, string> = {
   fm: 'FM operators', 'sid-filter': 'SID filter', filter: 'filter', macros: 'instrument macros',
-  wavetables: 'wavetables', samples: 'samples', envelopes: 'envelopes', 'pattern-grid': 'pattern grid',
+  wavetables: 'wavetables', samples: 'samples', envelopes: 'envelopes', 'pattern-grid': 'pattern grid', 'note-off': 'note-off',
 };
 
 function withUi(id: string | null | undefined): string | null {
@@ -69,7 +65,7 @@ function withUi(id: string | null | undefined): string | null {
 export function resolveCapabilityFormatId(input: SongCapabilityInput): string | null {
   return withUi(input.activeFormatId)
     ?? withUi(input.songFormat ? SONG_FORMAT_IDS[input.songFormat] : null)
-    ?? withUi(input.editorMode ? EDITOR_MODE_IDS[input.editorMode] : null)
+    ?? withUi(formatIdOfMode(input.editorMode))
     ?? (input.hasRawSid ? withUi('sid') : null);
 }
 
@@ -84,6 +80,7 @@ function present(ui: FormatUiCapabilities | null, limits: FormatConstraints | nu
     case 'samples': return ui.usesSamples !== false;
     case 'envelopes': return limits?.supportsEnvelopes !== false;
     case 'pattern-grid': return ui.hasPatternGrid !== false;
+    case 'note-off': return limits?.noteOff !== false;
   }
 }
 
@@ -160,6 +157,7 @@ export function limitCellEntry(
   if (!limits || value === 0) return { ok: true, value };
   switch (field) {
     case 'note': {
+      if (value > NOTE_HIGHEST && limits.noteOff === false) return { ok: false, reason: `${limits.name} has no note-off` };
       const r = limits.noteRange;
       if (!r || !isPitchedNote(value) || (value >= r[0] && value <= r[1])) return { ok: true, value };
       return { ok: false, reason: `${limits.name} notes run from ${noteValueName(r[0])} to ${noteValueName(r[1])}` };

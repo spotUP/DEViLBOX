@@ -15,6 +15,7 @@ import { useTrackerStore } from '@stores/useTrackerStore';
 import { hivelyStepToCell } from '@/lib/import/formats/HivelyParser';
 import type { HivelyNativeStep } from '@/types/tracker';
 import type { OnCellChange } from '@/components/shared/format-editor-types';
+import { limitedEntry } from '@/hooks/tracker/input/useEffectInput';
 
 /** The native step update a column value means (fx columns pack effect << 8 | parameter). */
 export function hivelyStepUpdate(columnKey: string, value: number): Partial<HivelyNativeStep> | null {
@@ -70,7 +71,11 @@ function pushHivelyTrackToEngine(trackIdx: number, rows?: readonly number[]): vo
 export function editHivelyCell(position: number, channelIdx: number, rowIdx: number, columnKey: string, value: number): void {
   const fmt = useFormatStore.getState();
   const native = fmt.hivelyNative;
-  const update = hivelyStepUpdate(columnKey, value);
+  // Format limits (note range, no note-off, instrument count), same gate as tracker keys. FX params stay raw: C 0x50-0xE0 is master volume.
+  const field = columnKey === 'note' ? 'note' : columnKey === 'instrument' ? 'instrument' : null;
+  const limited = field ? limitedEntry(field, value) : value;
+  if (limited === null) return;
+  const update = hivelyStepUpdate(columnKey, limited);
   const trackIdx = native?.positions[position]?.track[channelIdx];
   if (!native || !update || trackIdx === undefined || trackIdx < 0 || !native.tracks[trackIdx]?.steps[rowIdx]) return;
   fmt.setHivelyTrackStep(trackIdx, rowIdx, update);
