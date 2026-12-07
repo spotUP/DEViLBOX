@@ -1365,6 +1365,7 @@ famistudio_init:
     lda #$f8
     sta famistudio_chn_hw_len+0
     sta famistudio_chn_hw_len+1
+    sta famistudio_chn_hw_len+2
     sta famistudio_chn_hw_len+3
 
     lda #$0f ; Enable channels, stop DMC
@@ -2206,7 +2207,7 @@ famistudio_get_note_pitch_vrc6_saw:
 .endif ; idx = 3
 
 .if .blank(pulse_prev) || .blank(reg_sweep) || FAMISTUDIO_CFG_SFX_SUPPORT || (!FAMISTUDIO_CFG_SMOOTH_VIBRATO)
-    .if idx = 0 || idx = 1
+    .if idx < 3 ; triangle too: Furnace writes (len<<3)|hi to $400B (nes.cpp:414), default len $1f
         ora famistudio_chn_hw_len+idx ; DEViLBOX: Furnace 16xx length index (pulse_prev keeps the period MSB only)
     .endif
     sta reg_hi
