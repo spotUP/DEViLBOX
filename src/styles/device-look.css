@@ -234,3 +234,26 @@
   background: var(--color-tracker-row-highlight);
   color: var(--color-cell-note);
 }
+
+/* Up / down arrows: no rubber fill, only the printed outline and glyph (owner 2026-12-07). */
+[data-format-device] .ft2-toolbar .ft2-arrow::before {
+  content: none;
+}
+
+[data-format-device] .ft2-toolbar .ft2-arrow {
+  border-color: var(--color-border);
+}
+
+[data-format-device] .ft2-toolbar .ft2-arrow:active {
+  background: var(--color-border);
+}
+
+/*
+ * Menu entries: a strict look has one chrome colour, so the hover token equals the menu
+ * surface. The hover / keyboard row takes the screen's cursor row instead (owner 2026-12-07).
+ */
+[data-format-device][data-format-treatments~="strict"] [role="menuitem"]:is(:hover, [class~="bg-dark-bgHover"]):not([aria-disabled="true"]),
+[data-format-device][data-format-treatments~="strict"] [data-ui="menu"] button:hover:not(:disabled) {
+  background: var(--color-tracker-row-current);
+  color: var(--color-tracker-row-even);
+}
