@@ -56,7 +56,7 @@ function build(): FormatThemeRegistry {
         layers: {
           ...base.layers,
           treatments: ['panelBevel', 'panelFrame', 'textShadow', 'cursorOutline'],
-          font: { family: font, cellPx: 8, rowPx: 12, uppercase: true, url: '/fonts/pt2.ttf' },
+          font: { family: font, cellPx: 8, rowPx: 12, uppercase: true, url: '/fonts/pt2.ttf', big: { family: "'PT2Big', " + font, url: '/fonts/pt2-big.ttf' } },
           cssVars: {
             ...base.layers?.cssVars,
             '--ft-value-text': roles.cursorRowText ?? 'currentColor',

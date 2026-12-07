@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { existsSync, readFileSync } from 'node:fs';
 import { formatThemeRegistry, resolveTheme } from '../formatTheme';
 import { pt23LookRegistry } from '../pt23Look';
 import { themes } from '../useThemeStore';
@@ -21,5 +22,15 @@ describe('pt23LookRegistry', () => {
     const keep = { formatThemesEnabled: true, activeFormatKeys: ['mod'], formatThemeOverrides: ['mod'] };
     expect(resolveTheme(modern, modern, keep, pt23LookRegistry(true)).layers?.treatments).toContain('panelBevel');
     expect(resolveTheme(modern, modern, keep, pt23LookRegistry(false))).toBe(modern);
+  });
+
+  // Owner 2026-12-07: 16 px text is a redrawn face, not PT2 with every pixel doubled.
+  it('names a redrawn face for 2x text, shipped and used by the large-text rule', () => {
+    const modern = themes.find(t => t.id === 'modern') ?? themes[0];
+    const font = resolveTheme(modern, modern, { formatThemesEnabled: true, activeFormatKeys: ['mod'] }, pt23LookRegistry(true)).layers?.font;
+    expect(font?.big?.family).toMatch(/^'PT2Big'/);
+    expect(existsSync(`public${font?.big?.url}`)).toBe(true);
+    expect(readFileSync('src/styles/pt23-components.css', 'utf8')).toMatch(/--ft-font-large:\s*'PT2Big'/);
+    expect(readFileSync('src/index.css', 'utf8')).toContain('font-family: var(--ft-font-large, var(--theme-font-mono)) !important;');
   });
 });

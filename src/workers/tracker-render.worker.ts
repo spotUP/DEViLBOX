@@ -271,15 +271,31 @@ function applyPendingResize(): void {
 const loadedFontUrls = new Set<string>();
 /** A worker cannot see the document's fonts: register the theme's grid font here, then redraw the glyphs. */
 function loadThemeFont(t: ThemeSnapshot | null): void {
-  const font = t?.font;
-  if (!font?.url || loadedFontUrls.has(font.url)) return;
-  loadedFontUrls.add(font.url);
-  const name = font.family.split(',')[0].replace(/['"]/g, '').trim();
-  new FontFace(name, `url(${font.url})`).load().then((face) => {
-    self.fonts.add(face);
-    if (renderer && 'refreshFont' in renderer) renderer.refreshFont();
-    dirty = true;
-  }).catch(() => { loadedFontUrls.delete(font.url!); });
+  for (const font of [t?.font, t?.font?.big]) {
+    const url = font?.url;
+    if (!font || !url || loadedFontUrls.has(url)) continue;
+    loadedFontUrls.add(url);
+    const name = font.family.split(',')[0].replace(/['"]/g, '').trim();
+    new FontFace(name, `url(${url})`).load().then((face) => {
+      self.fonts.add(face);
+      if (renderer && 'refreshFont' in renderer) renderer.refreshFont();
+      dirty = true;
+    }).catch(() => { loadedFontUrls.delete(url); });
+  }
+}
+
+let bigThemeOf: ThemeSnapshot | null = null;
+let bigTheme: ThemeSnapshot | null = null;
+/**
+ * At pattern scale 2 a bitmap font would draw each font pixel as a 2x2 block. A theme
+ * with a redrawn face (font.big: same metrics, twice the pixels) draws that one instead,
+ * so one font pixel stays one screen pixel.
+ */
+function drawTheme(t: ThemeSnapshot): ThemeSnapshot {
+  const big = t.font?.big;
+  if (scale < 2 || !t.font || !big) return t;
+  if (bigThemeOf !== t) { bigThemeOf = t; bigTheme = { ...t, font: { ...t.font, family: big.family } }; }
+  return bigTheme!;
 }
 
 function renderFrame(): void {
@@ -309,7 +325,7 @@ function renderFrame(): void {
     cursor,
     selection,
     playback: workerPlayback,
-    theme,
+    theme: drawTheme(theme),
     ui: scaledUi(),
     layout: scaledLayout(),
     dragOver,

@@ -74,6 +74,7 @@ export type FormatThemeTreatment =
   | 'pixelFont' // the look's bitmap font at its native cell (size pin in index.css, src/stores/cardLooks.ts)
   | 'buttonFace' // buttons in the editor's own face, border and text colours
   | 'labelText' // field labels in the editor's label colour
+  | 'caseTrim'  // hardware case details behind the bars and on the screens (--ft-case-top / -front, --ft-screen-trim / -frame)
   | 'sideList'; // order and instrument lists in the editor's list colours
 
 /** Everything a format theme carries that is not a colour token. */
@@ -85,7 +86,8 @@ export interface FormatThemeLayers {
   /** Bitmap font: family name and its fixed cell height in pixels. */
   /** `url`: font file for the pattern renderer worker, which cannot see document fonts. */
   /** `rowPx`: pattern row height at scale 1; else the renderer's 24. */
-  font?: { family: string; cellPx: number; rowPx?: number; uppercase?: boolean; url?: string };
+  /** `big`: the same face redrawn at twice the resolution (em = 2 x cellPx font pixels), for text at 2x. */
+  font?: { family: string; cellPx: number; rowPx?: number; uppercase?: boolean; url?: string; big?: { family: string; url: string } };
   /** Extra CSS custom properties (device case, lens, buttons, bevel, glow ...). Keys start with `--ft-`. */
   cssVars?: Readonly<Record<`--ft-${string}`, string>>;
   /** Platform logos shown at the right end of the top bar, as in the design card (public/images/platform-logos). */
@@ -283,7 +285,7 @@ export function themeSnapshot(theme: Theme): ThemeSnapshot {
     cursorText:          c.trackerCursorText,
     cursorRowText:       c.trackerCursorRowText,
     textEffectParam:     c.trackerEffectParam,
-    font:                theme.layers?.font && { family: theme.layers.font.family, sizePx: theme.layers.font.cellPx, rowPx: theme.layers.font.rowPx, url: theme.layers.font.url },
+    font:                theme.layers?.font && { family: theme.layers.font.family, sizePx: theme.layers.font.cellPx, rowPx: theme.layers.font.rowPx, url: theme.layers.font.url, big: theme.layers.font.big },
     cursorOutline:       theme.layers?.treatments?.includes('cursorOutline'),
     lineNumber:          c.trackerLineNumber ?? c.textMuted,
     lineNumberHighlight: c.trackerLineNumberBeat ?? c.accentSecondary,

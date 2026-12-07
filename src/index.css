@@ -2811,7 +2811,8 @@ button[class*="rounded"] {
 /*
  * Large text (was 16 px or more: Tailwind text-base and up, text-[16px] and up)
  * is the same face at exactly 2x its cell, so every font pixel is 2x2 screen
- * pixels. Both bitmap fonts (pt2.ttf, unscii-8.ttf) have cellPx 8 / rowPx 12 in
+ * pixels; a look with a face redrawn for the 2x size names it in --ft-font-large
+ * (ProTracker 2.3: PT2Big, one font pixel = one screen pixel). Both bitmap fonts (pt2.ttf, unscii-8.ttf) have cellPx 8 / rowPx 12 in
  * their theme's layers.font; a look with another cell needs its own 2x here.
  * Children without a size class of their own follow the large parent, as they
  * would by inheritance. Sizes between 8 and 16 stay at 8.
@@ -2819,6 +2820,7 @@ button[class*="rounded"] {
  */
 :is([data-format-treatments~="panelBevel"], [data-format-treatments~="pixelFont"], [data-format-device]) body :is([class~="text-base"], [class~="text-lg"], [class~="text-xl"], [class~="text-2xl"], [class~="text-3xl"], [class~="text-4xl"], [class~="text-5xl"], [class~="text-6xl"], [class~="text-[16px]"], [class~="text-[18px]"], [class~="text-[20px]"], [class~="text-[22px]"], [class~="text-[27px]"], [class~="text-[28px]"]),
 :is([data-format-treatments~="panelBevel"], [data-format-treatments~="pixelFont"], [data-format-device]) body :is([class~="text-base"], [class~="text-lg"], [class~="text-xl"], [class~="text-2xl"], [class~="text-3xl"], [class~="text-4xl"], [class~="text-5xl"], [class~="text-6xl"], [class~="text-[16px]"], [class~="text-[18px]"], [class~="text-[20px]"], [class~="text-[22px]"], [class~="text-[27px]"], [class~="text-[28px]"]) :not([class~="text-xs"], [class~="text-sm"], [class~="text-tracker"], [class~="text-[6px]"], [class~="text-[7px]"], [class~="text-[8px]"], [class~="text-[9px]"], [class~="text-[10px]"], [class~="text-[11px]"], [class~="text-[12px]"], [class~="text-[13px]"], [class~="text-[14px]"]) {
+  font-family: var(--ft-font-large, var(--theme-font-mono)) !important;
   font-size: calc(2 * var(--ft-font-px, 8px)) !important;
   line-height: calc(2 * var(--ft-font-row, 12px)) !important;
 }
