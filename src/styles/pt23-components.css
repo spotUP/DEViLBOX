@@ -260,3 +260,24 @@
   scrollbar-color: auto;
   scrollbar-width: auto;
 }
+
+/* ── Hardcoded decorative colours (inline styles, SVG attributes): chrome greys under the look ── */
+
+[data-format-treatments~="panelBevel"] [data-ui="swatch"] {
+  background: var(--color-border) !important;
+  border-color: transparent !important;
+  box-shadow: none !important;
+  color: var(--color-text) !important;
+}
+
+[data-format-treatments~="panelBevel"] [data-ui="pattern-minimap"] rect {
+  fill: var(--color-border);
+}
+
+[data-format-treatments~="panelBevel"] [data-ui="pattern-minimap"] rect:last-child {
+  fill: var(--color-text); /* active row */
+}
+
+[data-format-treatments~="panelBevel"] .knob-body svg :is(path, line) {
+  stroke: var(--color-text) !important;
+}

@@ -138,7 +138,7 @@ export const DOMSynthPanel: React.FC<DOMSynthPanelProps> = ({ layout, config, on
         }}
       >
         <div
-          className="w-7 h-7 rounded-lg flex items-center justify-center text-[11px] font-black"
+          data-ui="swatch" className="w-7 h-7 rounded-lg flex items-center justify-center text-[11px] font-black"
           style={{
             background: `linear-gradient(135deg, ${enc.accent}40, ${enc.accent}20)`,
             border: `1px solid ${enc.accent}30`,
@@ -153,7 +153,7 @@ export const DOMSynthPanel: React.FC<DOMSynthPanelProps> = ({ layout, config, on
         </div>
         {/* LED */}
         <div
-          className="w-2 h-2 rounded-full flex-shrink-0"
+          data-ui="swatch" className="w-2 h-2 rounded-full flex-shrink-0"
           style={{
             backgroundColor: '#22ff44',
             boxShadow: '0 0 4px 1px rgba(34,255,68,0.5), 0 0 10px 3px rgba(34,255,68,0.15)',
@@ -237,7 +237,7 @@ const DOMSynthSection: React.FC<SectionProps> = ({ section, flexBasis, getValue,
       {/* Section header with glowing dot */}
       <div className="flex items-center gap-2 mb-3">
         <div
-          className="w-1.5 h-4 rounded-full"
+          data-ui="swatch" className="w-1.5 h-4 rounded-full"
           style={{ backgroundColor: accent, boxShadow: `0 0 8px ${accent}60` }}
         />
         <span className="text-[10px] font-black uppercase tracking-[0.15em] text-text-primary">

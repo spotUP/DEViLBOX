@@ -219,7 +219,7 @@ const GenericSynthKnobs: React.FC<{
             }}
           >
             <div
-              className="w-1.5 h-4 rounded-full"
+              data-ui="swatch" className="w-1.5 h-4 rounded-full"
               style={{ backgroundColor: s.accent, boxShadow: `0 0 8px ${s.accent}60` }}
             />
             <span className="text-[10px] font-black uppercase tracking-[0.15em] text-white/90">{s.label}</span>
@@ -352,7 +352,7 @@ const SectionHeader: React.FC<{
     style={{ height: `${SECTION_HEADER_HEIGHT}px` }}
   >
     {color && (
-      <span className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: color }} />
+      <span data-ui="swatch" className="w-2 h-2 rounded-full flex-shrink-0" style={{ backgroundColor: color }} />
     )}
     <span className="text-[10px] font-bold uppercase tracking-wider text-text-muted">{label}</span>
     {badge && (
@@ -502,7 +502,7 @@ export const InstrumentKnobPanel: React.FC = memo(() => {
         style={{ opacity: knobPanelCollapsed ? 1 : 0, transition: 'opacity 200ms ease', pointerEvents: knobPanelCollapsed ? 'auto' : 'none' }}
         onClick={toggleKnobPanelCollapsed}
       >
-        <span className="font-bold px-1 py-0.5 rounded text-[10px]"
+        <span data-ui="swatch" className="font-bold px-1 py-0.5 rounded text-[10px]"
           style={{ backgroundColor: getSynthColor(synthType), color: 'var(--color-text-inverse)' }}>
           {synthType}
         </span>
