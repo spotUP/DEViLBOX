@@ -460,8 +460,8 @@ export const FT2Toolbar: React.FC<FT2ToolbarProps> = React.memo(({
     // If already playing, either Stop (same mode) or SWITCH to pattern-loop (from
     // song mode) without stopping. See computePlayButtonAction.
     if (isPlaying) {
-      // WASM singleton engines have no live song/pattern switch: stop directly, as Play Song does.
-      if (editorOfMode(editorMode2)?.transport === 'wasm') {
+      // JamCracker has no live song/pattern switch: stop directly. MusicLine switches to pattern loop.
+      if (editorMode2 === 'jamcracker') {
         getTrackerReplayer().stop();
         stop();
         engine.stop();
