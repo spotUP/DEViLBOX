@@ -170,7 +170,7 @@ export const DJPitchSlider: React.FC<DJPitchSliderProps> = ({
       <div className="relative flex-1 min-h-0 w-full">
 
       {/* Scale marks — overlaps housing, ticks point at groove */}
-      <div className="absolute inset-y-0 z-10 pointer-events-none flex flex-col justify-between py-[4px]" style={{ left: 0, width: 18 }}>
+      <div data-ui="pitch-scale" className="absolute inset-y-0 z-10 pointer-events-none flex flex-col justify-between py-[4px]" style={{ left: 0, width: 18 }}>
         {['+16','','+8','','+4','','0','','-4','','-8','','-16'].map((label, i) => {
           const isMajor = label !== '';
           return (

@@ -280,10 +280,27 @@
   background: color-mix(in srgb, var(--ft-ab) 60%, #000) !important;
 }
 
+/* Pitch fader scale: the screen's 8 px bitmap font makes "+16" 24 px wide, which overflowed the
+   18 px scale column of the 52 px panel by 12 px. The panel widens so label + tick fit left of
+   the groove; the handle keeps its 44 px. Sizes are inline in the component, hence !important. */
+[data-format-device] [data-ui="pitch-slider"] {
+  width: 72px !important;
+}
+
+[data-format-device] [data-ui="pitch-scale"] {
+  left: 2px !important;
+  width: 30px !important;
+}
+
+[data-format-device] :has(> [data-ui="pitch-handle"]) {
+  left: 14px;
+  right: 14px;
+}
+
 /* Instrument panel handle: part of the screen, not a grey case button. Its left rule stays
-   visible, or it reads as one panel with the pitch fader and the fader looks off centre. */
-[data-format-device] :has(> [data-order-list]) > button {
-  background: var(--color-tracker-row-highlight);
+   visible, or it reads as one panel with the pitch fader and the fader looks off centre.
+   :not() lifts it over the side-panel rule above that makes every border transparent. */
+[data-format-device] :has(> [data-order-list]) > button:not([data-tracker-editor]) {
   color: var(--color-cell-note);
   border-left-color: color-mix(in srgb, var(--color-cell-note) 45%, transparent);
 }
