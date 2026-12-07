@@ -1049,7 +1049,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     const vibHold = new Set<number>(); // slide-stop rows a slide + vibrato envelope runs through (no 0x4a there)
     const vibMerged = new Set<number>(); // 04xy rows whose vibrato start is inside the running slide envelope (no 0x49 there)
     let pendCut = -1; // frame of a pending ECxx cut on this channel, -1 none
-    let curInsIdx = -1, curNote = 0, vibXY = 0, vibOn = -1, slideEnv = -1, envCarry = 0, ovr: { vals: number[]; loop: number; rel: boolean; at: number; base: number } | null = null, arpXY = 0, arpOn = -1, keyOff = false, noteArp: number[] | null = null, insArp: { vals: number[]; loop: number } | null = null, insArpAt = 0, fineRaw = 128, fineSent = 0, pmAt: { frame: number; ph: number } | null = null;
+    let curInsIdx = -1, curNote = 0, vibXY = 0, vibOn = -1, flatOn = false, slideEnv = -1, envCarry = 0, ovr: { vals: number[]; loop: number; rel: boolean; at: number; base: number } | null = null, arpXY = 0, arpOn = -1, keyOff = false, noteArp: number[] | null = null, insArp: { vals: number[]; loop: number } | null = null, insArpAt = 0, fineRaw = 128, fineSent = 0, pmAt: { frame: number; ph: number } | null = null;
     // Furnace 01xx/02xx is channel state (playback.cpp portaSpeed): it keeps sliding every new note until x00, another
     // slide effect, or the slide reaching its target (note 0 / 179, targetResetsSlides).
     let heldSlide: [number, number] | null = null;
@@ -1172,7 +1172,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
         slideOps, slLive ? slVol : null, slideOps.length ? slStep : null, lastIns, lastVol, empty,
         vibLive ? [vibPos, (vibXY & 15) > 0 ? seq[ri].tk - vibFrame : 0] : null, insLive ? curInsIdx : null, noteLive ? curNote : null,
         // slideEnv / envCarry stay out of this state: with them in, turtle_byte pulse2 instrument-9 arpeggios played a frame off (637, 9231).
-        vibXY, vibOn, arpXY, arpXY !== 0 ? (arpPos + seq[ri].tk - arpFrame) % 3 : null, arpOn, offLive ? keyOff : null, noteArp, fineRaw, fineSent, heldSlide, triLive ? triLin : null]);
+        vibXY, vibOn, flatOn, arpXY, arpXY !== 0 ? (arpPos + seq[ri].tk - arpFrame) % 3 : null, arpOn, offLive ? keyOff : null, noteArp, fineRaw, fineSent, heldSlide, triLive ? triLin : null]);
     };
     // Song loop: Furnace keeps the end-of-song state (fine pitch, arp, vibrato, slides, volume) at the loop target, while
     // the stream's 0x42 jump replays first-pass bytes. Each channel converts the loop pass with the end-of-song state;
@@ -1653,9 +1653,17 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
               // until the next attack, so `ovr` keeps running and a later no-attack 03xx takes its value at the slide frame
               // (Byte-Sized Bop pulse1 order 4 row 100: 0305 0400 slid +4..+7 high; pulse2 frame 3378: 0400 four frames before
               // the slide, the engine went on from +5 to -4).
-              if (vibOn === slideEnv) ovr = null;
-              ops.push(0x4a); vibOn = -1; lastIns = -1;
-            }
+              // So a 0400 on a row with no note needs a flat zero envelope: Furnace drops to the base period on that tick,
+              // 0x4a alone let the vibrato run on to the next row that replaced it (Famitune1 triangle order 4 row 7, 5 frames).
+              // The flat override sounds like no override, so vibOn goes back to -1 (slides and carries below key on that);
+              // flatOn remembers the engine still holds it, and the next note clears it.
+              if (n === 0 && vibOn !== slideEnv && envCarry === 0) {
+                ops.push(0x49, { env: envId(encodeEnvelope([0], -1, -1, 'pitch')) }); ovr = null; vibOn = -1; flatOn = true;
+              } else {
+                if (vibOn === slideEnv) ovr = null;
+                ops.push(0x4a); vibOn = -1; lastIns = -1; flatOn = false;
+              }
+            } else if (flatOn && n > 0) { ops.push(0x4a); lastIns = -1; flatOn = false; }
           }
           // Furnace's 01/02 set inPorta, and nes.cpp skips the instrument arp macro while it is set; the engine's instrument
           // arp keeps running, so hold a flat arp override until the next note (Rise order 35 row 48 pulse1 sounded an octave up).
@@ -1848,22 +1856,27 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             // An override after the slide has stopped (a later 01/02/03 row ends it, the envelope holds its last offset) still
             // rides on the start note, but the slide itself plays exact: take the envelope and mark only the override's span
             // lossy (Rise pulse2 order 36 row 5: 0204 then 0200, 0444 27 frames before the next note).
-            let lateOvr = -1, lateVib: { j: number; xy: number } | null = null;
+            let lateOvr = -1, lateVibs: Array<{ j: number; xy: number }> = [];
             const playsOut = (): boolean => {
-              lateOvr = -1; lateVib = null;
+              lateOvr = -1; lateVibs = [];
               for (let j = ri + 1; j < lim(ri); j++) {
                 const c = seq[j].cell;
                 if (!c) continue;
                 if (convertFurnaceNoteValue(c) > 0) return true;
-                if (c.effects.some((e) => e.type === 0x00 || e.type === 0x04 || e.type === 0xe5)) {
+                // A 00 with no value (or 0000) while no arpeggio runs changes nothing (sweatsmile_bossfight pulse2 order 13 row 19).
+                const arpSet = (e: { type: number; value: number }): boolean => e.type === 0x00 && (e.value > 0 || arpXY !== 0);
+                if (c.effects.some((e) => arpSet(e) || e.type === 0x04 || e.type === 0xe5)) {
                   if (seq[j].frame - seq[ri].frame < slideFrames(ri)) {
                     // A lone 04xy that starts the vibrato mid-slide goes into the slide envelope from its row on (Bop pulse1
                     // order 4 row 100: 0305 over 11 semitones, 0465 at row 114; the 0x50 fallback ran 33..61 cents flat).
+                    // So does a 04xy that changes the running vibrato: the 0x50 fallback plays the target note under a vibrato
+                    // envelope scaled for the start note (sweatsmile_bossfight pulse2 order 6 row 2: E164 under 0454, 0464 at
+                    // row 10; +-7 periods around 380 for Furnace's +-5).
                     const v = c.effects.find((e) => e.type === 0x04)?.value ?? 0;
-                    if (!vibOk || lateVib || (vibXY >> 4 && vibXY & 15) || !(v >> 4) || !(v & 15) || c.effects.some((e) => e.type === 0x00 || e.type === 0xe5)) return false;
-                    lateVib = { j, xy: v }; continue;
+                    if (!vibOk || !(v >> 4) || !(v & 15) || c.effects.some((e) => arpSet(e) || e.type === 0xe5)) return false;
+                    lateVibs.push({ j, xy: v }); continue;
                   }
-                  if (lateVib) return false;
+                  if (lateVibs.length) return false;
                   lateOvr = j; return true;
                 }
               }
@@ -1906,9 +1919,17 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
               const open = full === Infinity;
               let prev = envCarry, u = 0, clamped = false;
               // Vibrato units at slide tick t (1 on the row): the running 04xy, or one that starts at a later row (its tick 1).
-              const late = lateVib as { j: number; xy: number } | null, lateTk = late ? seq[late.j].tk - seq[ri].tk : 0;
-              const vibAt = (t: number): number => vibIn ? vibUnits(vibXY & 15, vibPos + (vibXY >> 4) * t)
-                : late && t > lateTk ? vibUnits(late.xy & 15, vibPos + (late.xy >> 4) * (t - lateTk)) : 0;
+              // vibratoPos runs on through a 04xy change (only a note resets it): each piece adds its rate times its ticks.
+              const vibAt = (t: number): number => {
+                let xy = vibIn ? vibXY : 0, pos = vibPos, at = 0;
+                for (const l of lateVibs) {
+                  const lt = seq[l.j].tk - seq[ri].tk;
+                  if (t <= lt) break;
+                  if (xy & 15) pos += (xy >> 4) * (lt - at);
+                  xy = l.xy; at = lt;
+                }
+                return xy & 15 ? vibUnits(xy & 15, pos + (xy >> 4) * (t - at)) : 0;
+              };
               for (let f = 0; f < Math.max(1, open ? OPEN_SLIDE_FRAMES : full); f++) {
                 u = Math.min(totalUnits, units * (tickAtFrame(Math.min(f, stopAt - 1), macroRate, rowPh) + 1));
                 // Non-linear: Furnace subtracts the E5xx fine pitch as raw period units (calcFreq), and a note above B-8 plays
@@ -1944,7 +1965,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
                 if (linear && !fdsSlideCh && !open && played > 0 && (slideFx === 0x01 || slideFx === 0x02))
                   slideRem = (to > from ? 1 : -1) * Math.min(totalUnits, units * (tickAtFrame(Math.min(played - 1, stopAt - 1), macroRate, rowPh) + 1)) + rem - (to - from) * 128;
                 ops.push(0x49, { env: slideEnv }); vibOn = slideEnv; ovr = null;
-                if (late) vibMerged.add(late.j);
+                for (const l of lateVibs) vibMerged.add(l.j);
                 if (noAttack) tail.push(0x43);
                 rowByte = from >= 13 && from <= 75 ? [from - 12] : [0x40, from];
                 envTo = to;

@@ -241,7 +241,8 @@ describe('furnaceToFamistudio', () => {
   const music = (cells: Record<number, Record<number, Partial<Cell>>>) => furnaceToFamistudio(nesModule(cells));
 
   it('maps 04 vibrato to a pitch envelope override and stops it with 0x4a', () => {
-    const song = music({ 0: { 0: { ...A4, ...fx(0x04, 0x44) }, 8: fx(0x04, 0) } });
+    // 0400 on a note row: 0x4a is enough. On a row with no note it needs a flat override (famistudioVibratoOffFlat.test.ts).
+    const song = music({ 0: { 0: { ...A4, ...fx(0x04, 0x44) }, 8: { ...A4, ...fx(0x04, 0) } } });
     expect(song.music.includes(0x49)).toBe(true);
     expect(song.music.includes(0x4a)).toBe(true);
     expect(song.lossy.some((l) => l.startsWith('effect 04'))).toBe(false);
