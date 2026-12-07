@@ -177,6 +177,19 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
                     </div>
                   )}
 
+                  {/* Only with format themes on and a registry entry for the loaded song's format. */}
+                  {s.formatThemeKey !== undefined && (
+                    <div className="flex items-center justify-between">
+                      <label className="text-text-primary text-xs font-mono">Keep my theme for this format:</label>
+                      <Toggle
+                        label=""
+                        value={s.keepMyThemeForFormat}
+                        onChange={(v) => s.setFormatThemeOverride(s.formatThemeKey!, v)}
+                        size="sm"
+                      />
+                    </div>
+                  )}
+
                   {/* Custom Theme Editor */}
                   {s.currentThemeId === 'custom' && s.customThemeColors && (
                     <div className="border border-ft2-border rounded p-2 space-y-2">

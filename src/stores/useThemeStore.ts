@@ -353,6 +353,9 @@ interface ThemeStore {
   activeFormatKeys: readonly string[] | null;
   setFormatThemesEnabled: (enabled: boolean) => void;
   setActiveFormat: (keys: readonly string[] | null) => void;
+  /** Formats (lower-case registry keys) where the user keeps their own theme. Persisted. */
+  formatThemeOverrides: readonly string[];
+  setFormatThemeOverride: (formatKey: string, keepMyTheme: boolean) => void;
 }
 
 let appliedLayerVars: string[] = [];
@@ -438,6 +441,14 @@ export const useThemeStore = create<ThemeStore>()(
       previousThemeId: 'modern',
       formatThemesEnabled: false,
       activeFormatKeys: null,
+      formatThemeOverrides: [],
+
+      setFormatThemeOverride: (formatKey: string, keepMyTheme: boolean) => {
+        const key = formatKey.toLowerCase();
+        const rest = get().formatThemeOverrides.filter((k) => k !== key);
+        set({ formatThemeOverrides: keepMyTheme ? [...rest, key] : rest });
+        applyTheme(findTheme(get().currentThemeId) || modernTheme, get());
+      },
 
       setFormatThemesEnabled: (enabled: boolean) => {
         set({ formatThemesEnabled: enabled });
@@ -547,6 +558,7 @@ export const useThemeStore = create<ThemeStore>()(
           if (!findTheme(state.previousThemeId) || isHardcoreThemeId(state.previousThemeId)) state.previousThemeId = modernTheme.id;
           state.hardcoreMode = isHardcoreThemeId(state.currentThemeId);
           state.activeFormatKeys = null; // runtime only: no song is loaded yet
+          if (!Array.isArray(state.formatThemeOverrides)) state.formatThemeOverrides = [];
           const theme = findTheme(state.currentThemeId) || modernTheme;
           applyTheme(theme, state); // the store constant is not assigned yet during rehydration
         }

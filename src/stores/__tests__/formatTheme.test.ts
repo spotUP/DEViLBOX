@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  resolveTheme, themeSnapshot, instrumentGraphColors, snapToPalette, formatThemeRegistry,
+  resolveTheme, activeFormatThemeKey, themeSnapshot, instrumentGraphColors, snapToPalette, formatThemeRegistry,
   type FormatThemeRegistry,
 } from '../formatTheme';
 import { modernTheme, type Theme, type ThemeColors } from '../useThemeStore';
@@ -47,6 +47,16 @@ describe('resolveTheme', () => {
     expect(t.colors.cellVolume).toBe('#111111');      // null role falls back to the user theme
     expect(t.colors.bg).toBe('#111111');
     expect(t.layers).toEqual({ device: 'dmg', palette: ['#000000', '#ffffff'], treatments: ['strict'] });
+  });
+
+  it('returns the user theme itself while the format is overridden, the format theme once cleared', () => {
+    const kept = { ...on(['nope', 'FULL']), formatThemeOverrides: ['full'] };
+    expect(resolveTheme(user, modern, kept, registry)).toBe(user);
+    expect(resolveTheme(user, modern, { ...kept, formatThemeOverrides: ['plain'] }, registry).colors.cellNote).toBe('#cccccc');
+    expect(resolveTheme(user, modern, { ...kept, formatThemeOverrides: [] }, registry).colors.cellNote).toBe('#cccccc');
+    expect(activeFormatThemeKey(['nope', 'FULL'], registry)).toBe('full');
+    expect(activeFormatThemeKey(['nope'], registry)).toBeUndefined();
+    expect(activeFormatThemeKey(null, registry)).toBeUndefined();
   });
 
   it('honours the fallback override', () => {

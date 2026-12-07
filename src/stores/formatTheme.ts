@@ -99,6 +99,16 @@ export const formatThemeRegistry: FormatThemeRegistry = { formats: {}, platforms
 export interface FormatThemeSelection {
   formatThemesEnabled: boolean;
   activeFormatKeys: readonly string[] | null;
+  /** Lower-case registry keys of formats where the user keeps their own theme. */
+  formatThemeOverrides?: readonly string[];
+}
+
+/** Registry key (lower case) of the loaded song's format theme, ignoring the flag and the user's override. */
+export function activeFormatThemeKey(
+  activeFormatKeys: readonly string[] | null,
+  registry: FormatThemeRegistry = formatThemeRegistry,
+): string | undefined {
+  return activeFormatKeys?.map((k) => k.toLowerCase()).find((k) => registry.formats[k]);
 }
 
 function descriptorColors(d: FormatThemeDescriptor): Partial<ThemeColors> {
@@ -117,8 +127,8 @@ let memo: { user: Theme; modern: Theme; descriptor: FormatThemeDescriptor; platf
 
 /**
  * Resolve the theme to show: format theme, platform theme, user theme, Modern.
- * Returns `user` itself (same object) when format themes are off or the format
- * has no entry, so the look is untouched.
+ * Returns `user` itself (same object) when format themes are off, the format
+ * has no entry, or the user keeps their own theme for it, so the look is untouched.
  */
 export function resolveTheme(
   user: Theme,
@@ -126,10 +136,10 @@ export function resolveTheme(
   selection: FormatThemeSelection,
   registry: FormatThemeRegistry = formatThemeRegistry,
 ): Theme {
-  if (!selection.formatThemesEnabled || !selection.activeFormatKeys) return user;
-  const key = selection.activeFormatKeys.find((k) => registry.formats[k.toLowerCase()]);
-  if (key === undefined) return user;
-  const descriptor = registry.formats[key.toLowerCase()];
+  if (!selection.formatThemesEnabled) return user;
+  const key = activeFormatThemeKey(selection.activeFormatKeys, registry);
+  if (key === undefined || selection.formatThemeOverrides?.includes(key)) return user;
+  const descriptor = registry.formats[key];
   const fallback = descriptor.fallback ?? 'platform';
   const platform = fallback === 'platform' && descriptor.platform ? registry.platforms[descriptor.platform] : undefined;
 
