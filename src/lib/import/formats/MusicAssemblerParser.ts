@@ -286,10 +286,12 @@ function parseMusicAssembler(bytes: Uint8Array, filename: string, precomputedWal
     songLength:      songPositions.length,
     // TRACK 1-4 position lists: pattern, then the two nibbles of the second byte (transpose, repeat).
     positionTable: {
+      title: `POSITIONS - TOTAL LENGTH ${Math.max(...primarySong.positionListOffsets.map((off) => m.positionLists.get(off)?.length ?? 0)).toString(16).toUpperCase().padStart(4, '0')}`,
       voices: primarySong.positionListOffsets.map((off, v) => ({
         label: `TRACK ${v + 1}`,
         columns: ['Pattern', 'Transpose', 'Repeat'],
-        rows: (m.positionLists.get(off) ?? []).map((p) => [positionHex(p.trackNumber), positionHex(p.transpose, 1), positionHex(p.repeatCounter >> 3, 1)]),
+        // The list's end mark closes it, as the editor draws it.
+        rows: [...(m.positionLists.get(off) ?? []).map((p) => [positionHex(p.trackNumber), positionHex(p.transpose, 1), positionHex(p.repeatCounter >> 3, 1)]), ['END', '', '']],
       })),
     },
     restartPosition: grid ? grid.layout.restartPosition : 0,

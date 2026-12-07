@@ -10,13 +10,14 @@ import type { HivelyNativeData } from '@/types/tracker';
 import { editHivelyPosition } from './hivelyEdit';
 import { SongOrderMatrix, MATRIX_COLLAPSED_HEIGHT } from '@/components/shared/SongOrderMatrix';
 import type { ColumnDef, FormatChannel, OnCellChange } from '@/components/shared/format-editor-types';
+import { headerChars } from '@/lib/tracker/caretGeometry';
 
 export const HIVELY_MATRIX_HEIGHT = 200;
 export const HIVELY_MATRIX_COLLAPSED_HEIGHT = MATRIX_COLLAPSED_HEIGHT;
 
 function makeTrackColumn(): ColumnDef {
   return {
-    key: 'track', label: 'Trk', charWidth: 2, type: 'hex', hexDigits: 2,
+    key: 'track', label: 'Track', headerChars: headerChars('Track'), charWidth: 2, type: 'hex', hexDigits: 2,
     color: '#e0e0e0', emptyColor: '#444', emptyValue: undefined,
     formatter: (v: number) => v.toString(16).toUpperCase().padStart(2, '0'),
   };
@@ -24,7 +25,7 @@ function makeTrackColumn(): ColumnDef {
 
 function makeTransposeColumn(): ColumnDef {
   return {
-    key: 'transpose', label: 'Tr', charWidth: 3, type: 'hex', hexDigits: 2,
+    key: 'transpose', label: 'Transpose', headerChars: headerChars('Transpose'), charWidth: 3, type: 'hex', hexDigits: 2,
     color: '#88ff88', emptyColor: '#808080', emptyValue: undefined,
     formatter: (v: number) => {
       const sign = v >= 0 ? '+' : '-';

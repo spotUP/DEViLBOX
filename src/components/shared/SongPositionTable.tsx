@@ -20,7 +20,7 @@ export const SongPositionTable: React.FC = () => {
   const channels = positionTableChannels(table);
   return (
     <SongOrderMatrix
-      label="POSITIONS"
+      label={table.title ?? 'POSITIONS'}
       height={collapsed ? MATRIX_COLLAPSED_HEIGHT : POSITION_TABLE_HEIGHT}
       formatColumns={channels[0]?.columns ?? []}
       formatChannels={channels}

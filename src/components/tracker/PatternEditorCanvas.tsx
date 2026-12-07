@@ -87,6 +87,14 @@ import { useSongAutoRoles } from '@/hooks/dub/useSongAutoRoles';
 import { setChannelRole } from '@/lib/dub/channelRole';
 
 /** Header of a collapsed channel: number plus mute, solo and expand. One copy for the pattern and format headers. */
+/** The source pattern under the cursor in one channel, as the original editor's header words it (Sonic Arranger "CP:0042"). */
+const SourcePatternLabel: React.FC<{ channel: number; prefix: string; digits: number }> = ({ channel, prefix, digits }) => {
+  const row = useCursorStore((s) => s.cursor.rowIndex);
+  const source = useTrackerStore((s) => s.patterns[s.currentPatternIndex]?.channels[channel]?.rows[row]?.sourcePattern);
+  if (source === undefined) return null;
+  return <span className="font-mono text-[10px] text-text-muted flex-shrink-0">{prefix}{String(source).padStart(digits, '0')}</span>;
+};
+
 const CollapsedChannelHeader: React.FC<{
   index: number;
   color?: string | null;
@@ -466,6 +474,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   const LINE_NUMBER_WIDTH = useThemeStore(s => formatGutterWidth(s.getCurrentTheme().layers?.rowNumber));
   // Gutter header as the original editor words it ("Pos", "STEP").
   const rowLabel = useSongCapabilities().ui?.rowLabel ?? 'ROW';
+  const sourcePatternLabel = useSongCapabilities().ui?.sourcePatternLabel;
   const LNW = mobileCanvas ? M_LINE_NUMBER_WIDTH : LINE_NUMBER_WIDTH;
 
   // True when the GLOBAL FX column should reserve space at the left edge of
@@ -3394,6 +3403,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                                     title={`Click to rename channel (Short: ${channel.shortName || (idx + 1)})`}
                                   />
                                 )}
+                                {sourcePatternLabel && <SourcePatternLabel channel={idx} {...sourcePatternLabel} />}
                                 <button
                                   onClick={cycleRole}
                                   className={`flex-shrink-0 font-mono text-[8px] leading-none px-0.5 py-0.5 rounded border transition-colors ${chipClass}`}
@@ -3592,6 +3602,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                               title={`Click to rename channel (Short: ${channel.shortName || (idx + 1)})`}
                             />
                           )}
+                          {sourcePatternLabel && <SourcePatternLabel channel={idx} {...sourcePatternLabel} />}
                           <div className="flex-shrink-0">
                             <ChannelVUMeter level={trigger.level} isActive={trigger.triggered} />
                           </div>

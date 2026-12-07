@@ -556,6 +556,8 @@ export interface TrackerSong {
   soundFactoryFileData?: ArrayBuffer;
   faceTheMusicFileData?: ArrayBuffer;  /** Original filename hint for UADE format detection */
   uadeEditableFileName?: string;
+  /** Editor-card key where neither the file name nor the stored bytes name the editor (BugMon, Appetizer, 8 Voices): first theme key. */
+  themeKey?: string;
   /** Raw MDX binary for mdxmini WASM playback (Sharp X68000 YM2151) */
   mdxminiFileData?: ArrayBuffer;
   /** Raw V2M binary for V2MEngine WASM playback (Farbrausch V2 Synthesizer Music) */

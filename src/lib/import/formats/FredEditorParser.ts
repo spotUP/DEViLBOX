@@ -322,7 +322,7 @@ export async function parseFredEditorFile(
     const channels: ChannelData[] = walk.voices.map((refs, ch) => {
       const rows = Array.from({ length }, (_, r) => {
         const ref = refs[first + r];
-        return fredLineToCell(ref ? module.patterns[ref.pattern].lines[ref.line] : undefined, states[ch][first + r]);
+        return { ...fredLineToCell(ref ? module.patterns[ref.pattern].lines[ref.line] : undefined, states[ch][first + r]), sourcePattern: ref?.pattern };
       });
       const effectCols = Math.max(...rows.map(fredCellEffectColumns));
       return {

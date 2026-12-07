@@ -864,6 +864,7 @@ export async function parseSonicArrangerFile(
           eff2:    0,
           ...(saPeriod ? { period: saPeriod } : {}),
           saArpTable: tl.arpeggioTable,
+          sourcePattern: Math.floor(rowBase / defaultRowsPerTrack),
           saEffect: tl.effect,
           saEffectArg: tl.effArg,
         });
@@ -871,7 +872,7 @@ export async function parseSonicArrangerFile(
 
       return {
         id:           `channel-${ch}`,
-        name:         `Channel ${ch + 1}`,
+        name:         `Voice ${ch + 1}`,
         muted:        false,
         solo:         false,
         collapsed:    false,

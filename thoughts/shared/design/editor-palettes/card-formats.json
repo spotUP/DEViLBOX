@@ -20,5 +20,8 @@
   "sunvox": ["sunvox"],
   "med": ["med.mmd0"],
   "game-boy-color": ["fur.chip6.cgb"],
-  "sharp-x1": ["s98.x1"]
+  "sharp-x1": ["s98.x1"],
+  "bugmon": ["sidmon1.bugmon"],
+  "music-appetizer": ["iffsmus.appetizer"],
+  "voices-8": ["mod.voices8"]
 }

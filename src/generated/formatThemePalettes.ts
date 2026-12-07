@@ -2421,7 +2421,9 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
     "structure": {
       "font": "topaz"
     },
-    "formats": []
+    "formats": [
+      "sidmon1.bugmon"
+    ]
   },
   "music-appetizer": {
     "card": {
@@ -2444,7 +2446,9 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
     "structure": {
       "font": "topaz"
     },
-    "formats": []
+    "formats": [
+      "iffsmus.appetizer"
+    ]
   },
   "voices-8": {
     "card": {
@@ -2467,7 +2471,9 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
     "structure": {
       "font": "topaz"
     },
-    "formats": []
+    "formats": [
+      "mod.voices8"
+    ]
   },
   "tfmx-1-6-7-voice": {
     "card": {

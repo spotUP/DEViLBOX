@@ -25,6 +25,7 @@ import { useTransportStore } from '@stores/useTransportStore';
 import { useWasmPositionStore } from '@/stores/useWasmPositionStore';
 import { SongOrderMatrix } from '@/components/shared/SongOrderMatrix';
 import type { ColumnDef, FormatChannel, OnCellChange } from '@/components/shared/format-editor-types';
+import { headerChars } from '@/lib/tracker/caretGeometry';
 import { ML_TRACK_CMD_FLAG, ML_TRACK_CMD_END, ML_TRACK_CMD_JUMP, ML_TRACK_CMD_WAIT } from '@/lib/import/formats/MusicLineParser';
 
 /**
@@ -82,7 +83,7 @@ export const MusicLineTrackTableEditor: React.FC<MusicLineTrackTableEditorProps>
     : 0;
 
   const formatColumns = useMemo<ColumnDef[]>(() => [{
-    key: 'track', label: 'Trk', charWidth: 3, type: 'hex' as const, hexDigits: 3,
+    key: 'track', label: 'Track', headerChars: headerChars('Track'), charWidth: 3, type: 'hex' as const, hexDigits: 3,
     color: 'var(--color-text)', emptyColor: 'var(--color-text-muted)', emptyValue: EMPTY_SENTINEL,
     formatter: formatTrackEntry,
   }], []);

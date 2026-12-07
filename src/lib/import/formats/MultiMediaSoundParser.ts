@@ -146,7 +146,7 @@ export function parseMultiMediaSoundFile(buffer: ArrayBuffer, filename: string):
     length: ROWS,
     channels: Array.from({ length: CHANNELS }, (_, ch) => ({
       id: `channel-${ch}`,
-      name: `Channel ${ch + 1}`,
+      name: 'On', // the editor heads each track with its On switch
       muted: false,
       solo: false,
       collapsed: false,

@@ -186,7 +186,8 @@ export function fredCellEffectColumns(cell: TrackerCell): number {
 }
 
 function cellsEqual(a: TrackerCell, b: TrackerCell): boolean {
-  const k = Object.keys({ ...a, ...b }) as (keyof TrackerCell)[];
+  // sourcePattern is display metadata (header label), not cell content.
+  const k = (Object.keys({ ...a, ...b }) as (keyof TrackerCell)[]).filter((key) => key !== 'sourcePattern');
   return k.every((key) => (a[key] ?? 0) === (b[key] ?? 0));
 }
 

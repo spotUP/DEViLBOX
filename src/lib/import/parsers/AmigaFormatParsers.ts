@@ -324,6 +324,7 @@ export async function tryRouteFormat(
         const { isSidMon1Format, parseSidMon1File } = await import('@lib/import/formats/SidMon1Parser');
         if (isSidMon1Format(buffer)) {
           const result = parseSidMon1File(buffer, originalFileName);
+          if (isBugMonSave(new Uint8Array(buffer))) result.themeKey = 'sidmon1.bugmon';
           // Inject UADE for 1:1 audio — SidMon1Synth doesn't emulate all instrument types
           (result as any).uadeEditableFileData = (result as any).uadeEditableFileData ?? buffer.slice(0);
           (result as any).uadeEditableFileName = originalFileName;
@@ -1546,8 +1547,10 @@ export async function tryRouteFormat(
   // IFF SMUS format: "FORM" + "SMUS" IFF structure. Binary SNX/TINY sub-formats
   // are handled by SonixMusicDriverParser when IffSmusParser does not detect IFF.
   const { isIffSmusFormat: isSmusMagic } = await import('@lib/import/formats/IffSmusParser');
-  // FORM....SMUS by magic too: Music Appetizer saves `.song` or no extension.
+  // FORM....SMUS by magic too: Appetizer saves `.song` or no extension.
   if (matchesExt(filename, ['smus', 'snx', 'tiny']) || isSmusMagic(buffer)) {
+    // A SMUS file without a Sonix extension is an Appetizer save: it gets the Music Appetizer card.
+    const appetizer = <T extends object>(s: T): T => matchesExt(filename, ['smus', 'snx', 'tiny']) ? s : { ...s, themeKey: 'iffsmus.appetizer' };
     if (prefs.iffSmus === 'native') {
       // Genuine Sonix modules (FORM/SMUS carrying an SNX1 synth chunk, plus binary
       // SNX/TINY) route to the Sonix WASM engine, which synthesizes instruments from
@@ -1557,7 +1560,7 @@ export async function tryRouteFormat(
       // to UADE — which cannot play them (ret=-1 → silence).
       try {
         const { isSonixFormat, parseSonixFile } = await import('@lib/import/formats/SonixMusicDriverParser');
-        if (isSonixFormat(buffer)) return await parseSonixFile(buffer, originalFileName, companionFiles);
+        if (isSonixFormat(buffer)) return appetizer(await parseSonixFile(buffer, originalFileName, companionFiles));
       } catch (err) {
         console.warn(`[SonixMusicDriverParser] Native parse failed for ${filename}, falling back:`, err);
       }
@@ -1570,7 +1573,7 @@ export async function tryRouteFormat(
           const hasAudio = smusResult.instruments.some(
             (inst: any) => inst.sample?.audioBuffer && inst.sample.audioBuffer.byteLength > 100,
           );
-          if (hasAudio) return smusResult;
+          if (hasAudio) return appetizer(smusResult);
           console.warn(`[IffSmusParser] All instruments silent (no .ss companions), falling back to UADE`);
         }
       } catch (err) {

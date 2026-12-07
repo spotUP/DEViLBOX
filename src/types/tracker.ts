@@ -117,6 +117,8 @@ export interface TrackerCell {
   // Sonic Arranger: per-row instrument arpeggio table selector
   // 0 = no instrument arp (use XM 0xy if present), 1-3 = SA arp table 0-2
   saArpTable?: number;
+  /** The source pattern this grid cell shows a line of (Sonic Arranger, Fred Editor): the header names it under the cursor. */
+  sourcePattern?: number;
 
   /** Jochen Hippel TFMX only: the sound-sequence transpose the decoder applied when this note started (negative = the sequence fixes the pitch). The shown note is the pitch played; this is what turns it back into the pattern note. Absent = 0. */
   hippelSeq?: number;
@@ -879,6 +881,8 @@ export interface KlysNativeInstrument {
 export interface PositionTable {
   /** The grid's song positions are this table's rows, so the table follows playback. */
   followsSongPosition?: boolean;
+  /** Panel title in place of POSITIONS (Music Assembler: with its TOTAL LENGTH line). */
+  title?: string;
   /** One list per voice: `rows[position][column]` is the text under `columns[column]`. */
   voices: Array<{ label: string; columns: string[]; rows: string[][] }>;
 }

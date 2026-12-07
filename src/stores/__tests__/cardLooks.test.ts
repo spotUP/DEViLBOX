@@ -124,6 +124,14 @@ describe('card looks', () => {
     expect(resolve(['eupmini']).colors.bg).toBe(cardBg('fm-towns'));
   });
 
+  it('reaches a card from the key the loader sets (TrackerSong.themeKey)', () => {
+    // No extension and converted bytes: AmigaFormatParsers names the editor, useFormatStore puts the key first.
+    const cardOf = (key: string) => formatThemeRegistry.formats[activeFormatThemeKey([key, 'mod']) ?? '']?.platform;
+    expect(cardOf('sidmon1.bugmon')).toBe('bugmon');
+    expect(cardOf('iffsmus.appetizer')).toBe('music-appetizer');
+    expect(cardOf('mod.voices8')).toBe('voices-8');
+  });
+
   it('reaches an editor card from the song file itself: header tag, tracker name, extension', () => {
     // The keys useFormatStore's theme subscription builds for a file: header key, `<key>.<extension>`, `<key>.<prefix>`, key.
     const keysOf = (path: string) => {

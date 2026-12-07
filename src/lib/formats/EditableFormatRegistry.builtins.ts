@@ -277,9 +277,9 @@ setFormatUi("oktalyzer", { family: "sample-tracker", volumeColumn: false, effect
 setFormatUi("multiMediaSound", { family: "sample-tracker", volumeColumn: false, effectColumns: 1 });
 setFormatUi("musicAssembler", { family: "synth-engine", volumeColumn: false, effectColumns: 1 });
 // Fred Editor keeps its command columns (channel effectCols); only the volume column goes.
-setFormatUi("fredEditor", { family: "synth-engine", volumeColumn: false, rowLabel: "Pos" });
+setFormatUi("fredEditor", { family: "synth-engine", volumeColumn: false, rowLabel: "Pos", sourcePatternLabel: { prefix: "Pattern ", digits: 3 } });
 // Sonic Arranger keeps every column (owner: volume stays); only the gutter header follows the editor.
-setFormatUi("sonicArranger", { family: "synth-engine", rowLabel: "Pos" });
+setFormatUi("sonicArranger", { family: "synth-engine", rowLabel: "Pos", sourcePatternLabel: { prefix: "CP:", digits: 4 } });
 // MED (MMD0) and OctaMED (MMD1 and later): note, instrument, one command. MEDParser never writes volume or effect 2.
 setFormatUi("med_mmd0", { family: "sample-tracker", volumeColumn: false, effectColumns: 1 });
 setFormatUi("med_mmd1", { family: "sample-tracker", volumeColumn: false, effectColumns: 1 });
