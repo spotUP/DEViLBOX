@@ -1299,8 +1299,8 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     "music-maker-dire-cracks": {
       "roles": {
         "rowBg": "#888888",
-        "cursorRowBg": "#0A0909",
-        "cursorRowText": "#888888",
+        "cursorRowBg": "#FACCB8",
+        "cursorRowText": "#0A0909",
         "note": "#0A0909",
         "instrument": "#0A0909",
         "effect": "#0A0909",
@@ -1311,8 +1311,8 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "channelHeaderText": "#0A0909",
         "rowAltBg": "#888888",
         "rowAltBg2": "#888888",
-        "cursorBg": "#0A0909",
-        "cursorText": "#888888",
+        "cursorBg": "#FACCB8",
+        "cursorText": "#0A0909",
         "volume": "#0A0909",
         "rowNumberBeat": "#0A0909"
       }
