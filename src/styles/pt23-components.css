@@ -23,9 +23,19 @@
    every size is a multiple of 8px. Headings take 16px. */
 [data-format-treatments~="panelBevel"] body * {
   font-family: 'PT2', monospace !important;
-  font-size: 8px !important;
   font-weight: 400 !important;
   letter-spacing: 0 !important;
+}
+
+/* The 8px size is for chrome only. Text the user types and reads at length keeps the app's
+   size: text fields (channel names are labels and stay 8px), and a dialog's body (its header, footer and buttons stay chrome). */
+[data-format-treatments~="panelBevel"] body *:not(
+  textarea,
+  [contenteditable="true"],
+  input:is(:not([type]), [type="text"], [type="search"], [type="email"], [type="url"], [type="password"]):not([data-channel-header] *),
+  :is([data-ui="modal"], [role="dialog"]) > :not([data-ui="modal-header"], [data-ui="modal-footer"], .bg-ft2-header) :not(button, button *)
+) {
+  font-size: 8px !important;
 }
 
 [data-format-treatments~="panelBevel"] body :is(h1, h2, [class~="text-lg"], [class~="text-xl"], [class~="text-2xl"], [class~="text-3xl"]) {
@@ -51,6 +61,7 @@
   [data-ui="button"]:not(.ft2-btn),
   [data-ui="select"],
   [data-ui="modal"],
+  [role="dialog"]:not([data-ui]), /* one-off dialogs outside <Modal> (Settings) */
   [data-ui="modal-header"],
   [data-ui="modal-footer"],
   [data-ui="modal-close"],
