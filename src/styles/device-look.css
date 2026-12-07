@@ -282,17 +282,17 @@
 
 /* Pitch fader scale: the screen's 8 px bitmap font makes "+16" 24 px wide, which overflowed the
    18 px scale column of the 52 px panel by 12 px. The panel widens so label + tick fit left of
-   the groove; the handle keeps its 44 px. Sizes are inline in the component, hence !important. */
-[data-format-device] [data-ui="pitch-slider"] {
+   the groove; the handle keeps its 44 px. The PT2.3 look (panelBevel) has the same 8 px labels. Sizes are inline in the component, hence !important. */
+:is([data-format-device], [data-format-treatments~="panelBevel"]) [data-ui="pitch-slider"] {
   width: 72px !important;
 }
 
-[data-format-device] [data-ui="pitch-scale"] {
+:is([data-format-device], [data-format-treatments~="panelBevel"]) [data-ui="pitch-scale"] {
   left: 2px !important;
   width: 30px !important;
 }
 
-[data-format-device] :has(> [data-ui="pitch-handle"]) {
+:is([data-format-device], [data-format-treatments~="panelBevel"]) :has(> [data-ui="pitch-handle"]) {
   left: 14px;
   right: 14px;
 }

@@ -2204,11 +2204,11 @@
 }
 
 /* FT2 Numeric Input Group */
+/* Stretch, no fixed height: the arrow column is exactly as tall as the value box in every look. */
 .ft2-numeric-group {
   display: flex;
-  align-items: center;
+  align-items: stretch;
   gap: 4px;
-  height: 24px;
 }
 
 .ft2-numeric-label {
@@ -2221,6 +2221,7 @@
   width: 70px;
   text-align: right;
   white-space: nowrap;
+  align-self: center;
 }
 
 .ft2-numeric-value {
@@ -2270,7 +2271,8 @@
 
 .ft2-arrow {
   width: 18px;
-  height: 11px;
+  flex: 1 1 0;
+  min-height: 0;
   display: flex;
   align-items: center;
   justify-content: center;

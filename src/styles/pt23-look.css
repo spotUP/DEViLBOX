@@ -62,7 +62,7 @@
   color: var(--ft-value-text, var(--color-text));
 }
 
-/* Two 11x11 buttons side by side, as on the ProTracker screen. */
+/* Two 11 px wide buttons side by side, as on the ProTracker screen; as tall as the value box. */
 [data-format-treatments~="panelBevel"] .ft2-numeric-arrows {
   flex-direction: row;
   gap: 0;
@@ -71,7 +71,7 @@
 [data-format-treatments~="panelBevel"] .ft2-arrow {
   position: relative;
   width: 11px;
-  height: 11px;
+  flex: none;
 }
 
 [data-format-treatments~="panelBevel"] .ft2-arrow-icon {
@@ -82,7 +82,7 @@
   content: '';
   position: absolute;
   left: 0;
-  top: 0;
+  top: calc(50% - 5px); /* 11 px glyph, centred in the taller button */
   width: 1px;
   height: 1px;
   box-shadow: var(--ft-arrow-up);
