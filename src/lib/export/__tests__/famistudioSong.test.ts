@@ -409,6 +409,21 @@ describe('furnaceToFamistudio', () => {
     Object.assign(mod, { instruments: [{ type: 34, macros: [am], amiga: { initSample: 0 } }] });
     expect(has(furnaceToFamistudio(mod).music, encodeEnvelope(d, -1, -1, 'pitch'))).toBe(true);
   });
+  it('runs the arp fine-pitch envelope on through a 03 porta note instead of restarting it (carve_your_own_path pulse2 frame 11785)', () => {
+    // A porta note has no attack (0x43), so Furnace does not restart the arp macro; a rebuilt envelope for the target note
+    // restarted at step 0 on the landing frame (159, Furnace 158). The target note's arp envelope must not be sent.
+    const fine = (X: number): number => Math.round(X * 2 ** (-32 / 1536)) - 1 - (Math.round(X) - 1);
+    const X = 1789772.727 / (16 * 440 * 2) * 2 ** (5 / 12), d = [fine(X / 2) - fine(X), 0]; // E-4, 5 semitones below A-4
+    expect(d[0]).not.toBe(0);
+    const song = (porta: boolean) => {
+      const mod = nesModule({ 0: { 0: { ...A4, instrument: 0, effects: [{ type: 0xe5, value: 0xa0 }] }, 4: { note: 4, octave: 4, ...(porta ? fx(0x03, 0xff) : {}) } } });
+      const am = { code: 1, type: 0, mode: 0, speed: 1, delay: 0, length: 2, loop: 255, release: 255, data: [12, 0] };
+      Object.assign(mod, { instruments: [{ type: 34, macros: [am], amiga: { initSample: 0 } }] });
+      return furnaceToFamistudio(mod).music;
+    };
+    expect(has(song(false), encodeEnvelope(d, -1, -1, 'pitch'))).toBe(true); // an attack restarts it
+    expect(has(song(true), encodeEnvelope(d, -1, -1, 'pitch'))).toBe(false);
+  });
   it('keeps the vibrato phase on a 03xx porta note (Furnace clears doNote on a keyed-on channel; one_sided_love frame 3730)', () => {
     // playback.cpp: 03xx with keyOn sets doNote=false, so "commit note on" (vibratoPos=0) is skipped. 4 rows x 6 ticks of 04:63
     // leave vibratoPos at 6 * 24 & 63 = 16; the override sent on the porta row starts there, not at 0.

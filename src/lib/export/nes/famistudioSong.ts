@@ -1384,6 +1384,8 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
           const portaFrom = !slideFx && n > 0 && portaLeft ? portaLeft[0] : 0;
           if (portaFrom) [slideFx, slideVal] = [0x03, portaLeft![1]];
           if (n > 0 || slideFx) portaLeft = null;
+          // A 03 to a new note: Furnace slides without a note-on, so the instrument macros run on from where they are.
+          const portaNote = slideFx === 0x03 && n > 0 && curNote > 0 && n !== (portaFrom || curNote) && slideVal > 0;
           const src = n > 0 ? n : curNote;
           const rem = n > 0 ? 0 : slideRem; // a note sets the pitch to the note
           if (n > 0 || slideFx) slideRem = 0;
@@ -1652,8 +1654,11 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             // per-step difference goes into a pitch envelope stepping with the arp envelope (same frames and loop; both
             // restart on the note attack, and a 00xy change restarts both with 0x4b + 0x49).
             // shortcut: under vibrato the arp steps keep the base note's offset (a pitch macro merges above), upgrade if a song shows it.
+            // A 03 porta note does not restart the arp (no attack, 0x43), so the envelope from the last attack runs on; rebuilding it
+            // restarted it at step 0 on the landing frame (carve_your_own_path pulse2 frame 11785: 159, Furnace 158).
+            // shortcut: the running envelope keeps the old note's step offsets; exact while the arp holds a zero step, upgrade if a song shows a looping one.
             const fp = fineRaw - 128;
-            const arpSteps = pid < 0 && linear && tonal && fp ? (arpXY !== 0 ? { vals: arp00(), loop: 0 } : n > 0 ? insArp : null) : null;
+            const arpSteps = pid < 0 && linear && tonal && fp ? (arpXY !== 0 ? { vals: arp00(), loop: 0 } : n > 0 && !portaNote ? insArp : null) : null;
             if (arpSteps && arpSteps.vals.some((v) => v !== 0)) {
               const sn = src || 46, fineAt = (k: number): number => rnd(pulsePeriodRaw(k) * 2 ** (-fp / 1536)) - 1 - pulsePeriod(k);
               const F = fineAt(sn), d = arpSteps.vals.map((v) => fineAt(Math.max(1, Math.min(96, sn + v))) - F);
@@ -1797,7 +1802,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             // FamiStudio step covers the same span in the same time (period-linear, so the curve differs on long slides).
             const linStep = (a: number, b: number, semi: number): number => 2 * Math.abs(pFrom(a) - pFrom(b)) / Math.max(1, Math.abs(b - a) / semi * perTick);
             if (slideFx === 0x03) {
-              if (n > 0 && curNote > 0 && n !== (portaFrom || curNote) && slideVal > 0) {
+              if (portaNote) {
                 from = portaFrom || curNote; to = n; noAttack = true;
                 // shortcut: only a whole-semitone reached pitch carries on (from is a note number); a fraction needs a units offset like slideRem.
                 const moved = slideVal * slideUnit * span(ri) * perFrame;
