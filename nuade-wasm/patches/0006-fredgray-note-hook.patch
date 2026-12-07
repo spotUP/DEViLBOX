@@ -1,0 +1,48 @@
+diff --color -ruN a/include/nuade/players/fredgray.h b/include/nuade/players/fredgray.h
+--- a/include/nuade/players/fredgray.h	2026-12-07 16:39:56
++++ b/include/nuade/players/fredgray.h	2026-12-07 16:39:56
+@@ -232,6 +232,10 @@
+     FgVoice voices[FG_VOICES];
+     FgSong song;
+     bool song_end_seen;
++    // Optional observer of the note tables, nullptr = off: called for every note byte the track routine reads, an empty
++    // step (byte 0) included, with the byte's image address. A tool walks a song with it to map the editable bytes.
++    void (*note_hook)(void* ctx, uint32_t voice, uint32_t at, uint8_t byte, const FgOp* op);
++    void* note_hook_ctx;
+ };
+ 
+ // The eagleplayer's Check2 plus the engine check: true only for a module this player can run.
+diff --color -ruN a/players/fredgray/fredgray.c b/players/fredgray/fredgray.c
+--- a/players/fredgray/fredgray.c	2026-12-07 16:39:56
++++ b/players/fredgray/fredgray.c	2026-12-07 16:39:57
+@@ -249,7 +249,11 @@
+ static void track(FgPlayer* p, const FgOp* op, uint16_t step) {
+     const FgFeatures* f = &p->layout.features;
+     FgVoice* v = &p->voices[op->voice];
+-    uint16_t note = fg_u8(&p->work, op->table + (uint32_t)(int32_t)(int16_t)step);
++    const uint32_t at = op->table + (uint32_t)(int32_t)(int16_t)step;
++    uint16_t note = fg_u8(&p->work, at);
++    if (p->note_hook != nullptr) {
++        p->note_hook(p->note_hook_ctx, op->voice, at, (uint8_t)note, op);
++    }
+     if (op->nibble) {
+         const uint8_t row = (uint8_t)(note & 0xf0);
+         note &= 0xf;
+@@ -479,7 +483,7 @@
+         voice_tick(p, i);
+     }
+     write_registers(p);
+-    for (uint32_t i = 0; i < FG_VOICES; i++) {
++    for (uint32_t i = 0; voices != nullptr && i < FG_VOICES; i++) {
+         nuade_paula_channel_sync(&p->voices[i].paula, i, voices);
+     }
+     FgTickResult result = { .looped = song_end && !p->song_end_seen };
+@@ -557,7 +561,7 @@
+         }
+         nuade_paula_channel_dma_on(&p->voices[i].paula);
+     }
+-    for (uint32_t i = 0; i < FG_VOICES; i++) {
++    for (uint32_t i = 0; voices != nullptr && i < FG_VOICES; i++) {
+         nuade_paula_channel_sync(&p->voices[i].paula, i, voices);
+     }
+     return true;

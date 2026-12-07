@@ -1,4 +1,4 @@
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 
 const ROOT = resolve(__dirname, '../../public/data/songs');
@@ -31,4 +31,10 @@ export function songFile(name: string): string {
   const hit = byName.get(name) ?? (existsSync(join(ROOT, name)) ? join(ROOT, name) : undefined);
   if (!hit) throw new Error(`song not found under public/data/songs: ${name}`);
   return hit;
+}
+
+/** The exact bytes of a bundled song. Node's readFileSync returns a view into a shared 64 KB
+ *  pool, so `readFileSync(p).buffer` carries other files' bytes; this copy's `.buffer` is the file. */
+export function songBytes(name: string): Uint8Array {
+  return new Uint8Array(readFileSync(songFile(name)));
 }

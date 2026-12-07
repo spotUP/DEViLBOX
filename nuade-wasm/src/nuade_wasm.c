@@ -24,6 +24,7 @@
 #include "nuade/players/seanconran.h"
 #include "nuade/players/bendaglishsid.h"
 #include "nuade/players/dariuszendeh.h"
+#include "nuade/players/fredgray.h"
 
 #define NW_MAX_VOICES 64
 #define NW_SNAPSHOT_MAX_VOICES 32
@@ -643,4 +644,48 @@ EMSCRIPTEN_KEEPALIVE int nw_dz_layout(const uint8_t *data, int len, int32_t *out
   }
   dz_destroy(p);
   return n;
+}
+
+/* Fred Gray: the note bytes a subsong reads, for the editable grid. The notes are not code operands: the track routine
+ * reads one byte per step from a table (fredgray.c track()), so the walk runs the replayer with its note hook and
+ * records every table byte read, empty steps (byte 0) included.
+ * out: [0] note mask, [1] 1 = bit 6 is a rest, [2] file offset of image address 0, [3] event count, then per event:
+ * tick, voice, image address, byte, 1 = high nibble is the vibrato row, the track's note offset.
+ * Stops at the song end, at maxTicks or when out is full. Returns the longs written, -1 when the module does not load. */
+typedef struct { int32_t *out; int cap, n, events; uint32_t tick; } NwFgWalk;
+
+static void nw_fg_note(void *ctx, uint32_t voice, uint32_t at, uint8_t byte, const FgOp *op) {
+  NwFgWalk *w = (NwFgWalk *)ctx;
+  if (w->n + 6 > w->cap) return;
+  int32_t *o = w->out + w->n;
+  o[0] = (int32_t)w->tick;
+  o[1] = (int32_t)voice;
+  o[2] = (int32_t)at;
+  o[3] = byte;
+  o[4] = op->nibble ? 1 : 0;
+  o[5] = (int32_t)(int16_t)op->offset;
+  w->n += 6;
+  w->events++;
+}
+
+EMSCRIPTEN_KEEPALIVE int nw_fg_walk(const uint8_t *data, int len, int subsong, int maxTicks, int32_t *out, int cap) {
+  if (!data || len <= 0 || !out || cap < 4) return -1;
+  FgPlayer *p = fg_create(data, (size_t)len);
+  if (!p) return -1;
+  NwFgWalk w = {out, cap, 4, 0, 0};
+  p->note_hook = nw_fg_note;
+  p->note_hook_ctx = &w;
+  if (!fg_start(p, subsong, NULL)) {
+    fg_destroy(p);
+    return -1;
+  }
+  for (w.tick = 0; (int)w.tick < maxTicks && w.n + 6 <= cap; w.tick++) {
+    if (fg_tick(p, NULL).looped) break;
+  }
+  out[0] = p->layout.features.note_mask;
+  out[1] = p->layout.features.has_rest ? 1 : 0;
+  out[2] = 0x20; /* fg_module.c FILE_CODE: the hunk data follows the hunk header and the code hunk's type and size */
+  out[3] = w.events;
+  fg_destroy(p);
+  return w.n;
 }

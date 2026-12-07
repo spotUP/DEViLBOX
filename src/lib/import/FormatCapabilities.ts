@@ -46,7 +46,7 @@ const EDITABLE_FORMAT_LABELS = new Set([
   //    with NO registered pattern codec yet (export/edit wired ad-hoc, not via
   //    the encoder registry) — genuine survivors until a codec descriptor lands ──
   'Richard Joseph', 'Mark Cooksey', 'Jeroen Tel', 'Sound Master',
-  'Jason Page', 'Jason Brooke', 'Laxity', 'Fred Gray',
+  'Jason Page', 'Jason Brooke', 'Laxity',
   'Jochen Hippel 7V', 'Special FX',
   'Time Tracker', 'Cinemaware', 'Fashion Tracker',
   'Tomy Tracker', 'Sean Conran', 'Thomas Hermann',
@@ -87,7 +87,7 @@ const NATIVE_EXPORTABLE_LABELS = new Set([
   // ── Compiled-68k / packed Amiga exportable via chip-RAM readback but with NO
   //    registered pattern codec yet (genuine survivors) ──
   'Richard Joseph', 'Mark Cooksey', 'Jeroen Tel', 'Sound Master',
-  'Jason Page', 'Jason Brooke', 'Laxity', 'Fred Gray',
+  'Jason Page', 'Jason Brooke', 'Laxity',
   'Jochen Hippel 7V', 'Special FX',
   'Time Tracker', 'Cinemaware', 'Fashion Tracker',
   'Tomy Tracker', 'Sean Conran', 'Thomas Hermann',

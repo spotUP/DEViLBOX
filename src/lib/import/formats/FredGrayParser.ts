@@ -1,29 +1,25 @@
 /**
- * FredGrayParser.ts — Fred Gray format detection and stub parser
+ * FredGrayParser.ts — Fred Gray detection and editable note grid.
  *
  * Detection (from eagleplayer.conf: FredGray  prefixes=gray):
  *   Magic: "FREDGRAY" (8 bytes) at byte offset 0x24 (36 decimal).
  *   Files are prefixed: gray.songname
  *
- * Minimum file size: 0x24 + 8 = 44 bytes.
+ * Grid: a Fred Gray module is a one-hunk executable whose track routines read one note byte per step from a table
+ * (nuade fredgray.c track()). nuade's replayer walks the first subsong that plays (nw_fg_walk) and reports every table
+ * byte it reads; each read is one cell, at the row of its tick. The cell holds the typed note (the byte; the low nibble
+ * when the high nibble is the vibrato row); the track's note offset and the song transpose are play time only. Saving
+ * writes each edited cell's byte back in place, so an unedited save is the loaded file.
  */
 
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
-import type { InstrumentConfig } from '@/types';
+import type { InstrumentConfig, Pattern, TrackerCell } from '@/types';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
-import { encodeMODCell, decodeMODCell } from '@/engine/uade/encoders/MODEncoder';
+import { fredGrayWalk, type FgWalk } from '@/engine/nuade/nuadeFredGrayWalk';
 
 const MAGIC_OFFSET = 0x24; // 36
 const MAGIC = 'FREDGRAY';
 const MIN_FILE_SIZE = MAGIC_OFFSET + MAGIC.length; // 44
-
-function u16BE(buf: Uint8Array, off: number): number {
-  return ((buf[off] << 8) | buf[off + 1]) >>> 0;
-}
-
-function u32BE(buf: Uint8Array, off: number): number {
-  return (((buf[off] << 24) | (buf[off + 1] << 16) | (buf[off + 2] << 8) | buf[off + 3]) >>> 0);
-}
 
 /**
  * Detect Fred Gray format.
@@ -50,130 +46,116 @@ export function isFredGrayFormat(
   return base.startsWith('gray.');
 }
 
-export function parseFredGrayFile(buffer: ArrayBuffer, filename: string): TrackerSong {
+const ROWS = 64;
+const MAX_SUBSONGS = 32;
+const NOTE_OFF = 97;
+const REST_BIT = 0x40;
+
+const emptyCell = (): TrackerCell => ({ note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0 });
+
+/** The typed note of a stored byte: 0 = no note, NOTE_OFF = a rest. */
+function noteOfByte(byte: number, nibble: boolean, w: FgWalk): number {
+  if (nibble) return byte & 0x0f;
+  if (byte === 0) return 0;
+  if (w.hasRest && (byte & REST_BIT)) return NOTE_OFF;
+  return byte;
+}
+
+/** The stored byte for a typed note, over the stored byte; null when the byte has no room for it. */
+function byteOfNote(note: number, stored: number, nibble: boolean, w: FgWalk): number | null {
+  if (nibble) return note >= 0 && note <= 0x0f ? (stored & 0xf0) | note : null;
+  if (note === 0) return 0;
+  if (note === NOTE_OFF) return w.hasRest ? REST_BIT : null;
+  if (note > 0xff || (w.hasRest && (note & REST_BIT))) return null;
+  return note;
+}
+
+export async function parseFredGrayFile(buffer: ArrayBuffer, filename: string): Promise<TrackerSong | null> {
   const buf = new Uint8Array(buffer);
   if (!isFredGrayFormat(buf, filename)) throw new Error('Not a Fred Gray module');
 
+  // The first subsong that reads notes (eco.gray subsong 0 is a stub that ends at once).
+  let walk: FgWalk | null = null;
+  for (let s = 0; s < MAX_SUBSONGS; s++) {
+    const w = await fredGrayWalk(buf, s);
+    if (!w) break;
+    if (w.events.length > 0) { walk = w; break; }
+  }
+  if (!walk) return null;
+  const w = walk;
+
+  // One row per tick at which any voice reads a note byte; a voice's first read at a tick is its cell.
+  const ticks = [...new Set(w.events.map((e) => e.tick))].sort((a, b) => a - b);
+  const rowOfTick = new Map(ticks.map((t, i) => [t, i]));
+  const numChannels = Math.max(...w.events.map((e) => e.voice)) + 1;
+  const numPatterns = Math.ceil(ticks.length / ROWS);
+  const cells = new Map<number, { at: number; nibble: boolean }>();
+  const key = (pat: number, row: number, ch: number) => (pat * ROWS + row) * numChannels + ch;
+  const patterns: Pattern[] = Array.from({ length: numPatterns }, (_, pat) => ({
+    id: `pattern-${pat}`,
+    name: `Pattern ${pat}`,
+    length: ROWS,
+    channels: Array.from({ length: numChannels }, (_, ch) => ({
+      id: `channel-${ch}`,
+      name: `Channel ${ch + 1}`,
+      muted: false,
+      solo: false,
+      collapsed: false,
+      volume: 100,
+      pan: ch === 0 || ch === 3 ? -50 : 50,
+      instrumentId: null,
+      color: null,
+      rows: Array.from({ length: ROWS }, emptyCell),
+    })),
+  }));
+  for (const e of w.events) {
+    const r = rowOfTick.get(e.tick)!;
+    const pat = Math.floor(r / ROWS), row = r % ROWS;
+    if (cells.has(key(pat, row, e.voice))) continue;
+    cells.set(key(pat, row, e.voice), { at: e.at, nibble: e.nibble });
+    patterns[pat].channels[e.voice].rows[row].note = noteOfByte(e.byte, e.nibble, w);
+  }
+
   const baseName = filename.split('/').pop() ?? filename;
   const moduleName = baseName.replace(/^gray\./i, '').replace(/\.gray$/i, '') || baseName;
-
-  // ── Header field extraction ─────────────────────────────────────────────
-  //
-  // The header before the FREDGRAY magic (offsets 0..0x23) contains metadata.
-  // Try to extract sample count and other useful fields.
-
-  const instruments: InstrumentConfig[] = [];
-  let sampleCount = 0;
-
-  try {
-    // Bytes 0..3 often contain a module size or offset pointer
-    // Bytes 4..7 may contain another pointer (song data)
-    // Scan after the magic for sample table-like structures
-    const postMagic = MAGIC_OFFSET + MAGIC.length; // offset 44
-
-    // Look for a sample table: entries with plausible length (u16/u32) and period values.
-    // Fred Gray uses 8-byte or 12-byte sample entries following the header.
-    if (buf.length > postMagic + 8) {
-      // Try 8-byte sample entry scan (offset, length as u16 pairs or u32)
-      let off = postMagic;
-      for (let i = 0; i < 32 && off + 8 <= buf.length; i++) {
-        const val0 = u32BE(buf, off);
-        const val1 = u32BE(buf, off + 4);
-
-        // A valid sample entry: first u32 is an offset (< file size),
-        // second u32 is length (> 0, < 256KB, reasonable for Amiga)
-        if (val0 < buf.length && val1 > 0 && val1 < 0x40000 && val1 % 2 === 0) {
-          sampleCount++;
-          off += 8;
-        } else {
-          break;
-        }
-      }
-
-      // Create instruments for found samples
-      for (let i = 0; i < sampleCount; i++) {
-        const sLen = u32BE(buf, postMagic + i * 8 + 4);
-        instruments.push({
-          id: i + 1,
-          name: `Sample ${i + 1} (${sLen} bytes)`,
-          type: 'synth' as const,
-          synthType: 'Synth' as const,
-          effects: [],
-          volume: 0,
-          pan: 0,
-        } as InstrumentConfig);
-      }
-    }
-
-    // If no sample table found, try extracting count from header fields
-    if (sampleCount === 0 && buf.length >= 8) {
-      // u16 at offset 0 or 2 might be number of samples/patterns
-      const candidate = u16BE(buf, 0);
-      if (candidate > 0 && candidate <= 64) {
-        sampleCount = candidate;
-        for (let i = 0; i < sampleCount; i++) {
-          instruments.push({
-            id: i + 1,
-            name: '',
-            type: 'synth' as const,
-            synthType: 'Synth' as const,
-            effects: [],
-            volume: 0,
-            pan: 0,
-          } as InstrumentConfig);
-        }
-      }
-    }
-  } catch {
-    // Binary scan failed — fall back to default
-  }
-
-  // Fallback: single placeholder
-  if (instruments.length === 0) {
-    instruments.push({
-      id: 1, name: '', type: 'synth' as const,
-      synthType: 'Synth' as const, effects: [], volume: 0, pan: 0,
-    } as InstrumentConfig);
-    sampleCount = 1;
-  }
-
-  const emptyRows = Array.from({ length: 64 }, () => ({
-    note: 0, instrument: 0, volume: 0, effTyp: 0, eff: 0, effTyp2: 0, eff2: 0,
-  }));
-
-  const pattern = {
-    id: 'pattern-0', name: 'Pattern 0', length: 64,
-    channels: Array.from({ length: 4 }, (_, ch) => ({
-      id: `channel-${ch}`, name: `Channel ${ch + 1}`, muted: false,
-      solo: false, collapsed: false, volume: 100,
-      pan: ch === 0 || ch === 3 ? -50 : 50,
-      instrumentId: null, color: null, rows: emptyRows,
-    })),
-    importMetadata: {
-      sourceFormat: 'MOD' as const, sourceFile: filename,
-      importedAt: new Date().toISOString(),
-      originalChannelCount: 4, originalPatternCount: 1,
-      originalInstrumentCount: sampleCount,
-    },
-  };
+  const instruments: InstrumentConfig[] = [{
+    id: 1, name: '', type: 'synth' as const, synthType: 'Synth' as const, effects: [], volume: 64, pan: 0,
+  } as InstrumentConfig];
+  const cellAt = (pat: number, row: number, ch: number) => cells.get(key(pat, row, ch));
 
   return {
-    name: `${moduleName} [Fred Gray]`, format: 'MOD' as TrackerFormat,
-    patterns: [pattern], instruments, songPositions: [0],
-    songLength: 1, restartPosition: 0, numChannels: 4,
-    initialSpeed: 6, initialBPM: 125, linearPeriods: false,
+    name: `${moduleName} [Fred Gray]`,
+    format: 'MOD' as TrackerFormat,
+    patterns,
+    instruments,
+    songPositions: patterns.map((_, i) => i),
+    songLength: numPatterns,
+    restartPosition: 0,
+    numChannels,
+    initialSpeed: 6,
+    initialBPM: 125,
+    linearPeriods: false,
     uadeEditableFileData: buffer.slice(0) as ArrayBuffer,
     uadeEditableFileName: filename,
     uadePatternLayout: {
       formatId: 'fredGray',
       patternDataFileOffset: 0,
-      bytesPerCell: 4,
-      rowsPerPattern: 64,
-      numChannels: 4,
-      numPatterns: 1,
+      bytesPerCell: 1,
+      rowsPerPattern: ROWS,
+      numChannels,
+      numPatterns,
       moduleSize: buffer.byteLength,
-      encodeCell: encodeMODCell,
-      decodeCell: decodeMODCell,
-    } as UADEPatternLayout,
+      getCellFileOffset: (pat, row, ch) => cellAt(pat, row, ch)?.at ?? -1,
+      encodeOverStored: true,
+      // shortcut: a note the byte has no room for keeps the stored byte; upgrade when the exporter reports refused notes.
+      encodeCell: (cell, stored, ch, pat, row) => {
+        const s = stored?.[0] ?? 0;
+        const nibble = ch !== undefined && pat !== undefined && row !== undefined ? cellAt(pat, row, ch)?.nibble ?? false : false;
+        return Uint8Array.of(byteOfNote(cell.note ?? 0, s, nibble, w) ?? s);
+      },
+      decodeCell: (bytes) => ({ ...emptyCell(), note: noteOfByte(bytes[0], false, w) }),
+      // A table byte is read at every step that replays it.
+      propagateSharedCells: true,
+    } satisfies UADEPatternLayout,
   };
 }

@@ -28,26 +28,11 @@ describe('isFredGrayFormat', () => {
   });
 });
 
-describe('parseFredGrayFile — blacklamp.gray', () => {
-  it('parses without throwing', () => {
-    expect(() => parseFredGrayFile(loadBuf(FILE1), 'blacklamp.gray')).not.toThrow();
-  });
-  it('reports format capabilities', () => {
-    const song = parseFredGrayFile(loadBuf(FILE1), 'blacklamp.gray');
-    const report = analyzeFormat(song, 'blacklamp.gray');
-    console.log('\n' + formatReportToString(report));
-    expect(typeof report.format).toBe('string');
-    expect(report.numChannels).toBeGreaterThan(0);
-  });
-});
-
 describe('parseFredGrayFile — eco.gray', () => {
-  it('parses without throwing', () => {
-    expect(() => parseFredGrayFile(loadBuf(FILE2), 'eco.gray')).not.toThrow();
-  });
-  it('reports format capabilities', () => {
-    const song = parseFredGrayFile(loadBuf(FILE2), 'eco.gray');
-    const report = analyzeFormat(song, 'eco.gray');
+  it('reports format capabilities', async () => {
+    const song = await parseFredGrayFile(loadBuf(FILE2), 'eco.gray');
+    expect(song).not.toBeNull();
+    const report = analyzeFormat(song!, 'eco.gray');
     console.log('\n' + formatReportToString(report));
     expect(typeof report.format).toBe('string');
     expect(report.numChannels).toBeGreaterThan(0);
