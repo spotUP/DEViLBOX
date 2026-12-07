@@ -17,7 +17,7 @@ import { CARD_FALLBACKS, CARD_KEYS, CARD_LOGOS, CARD_STRUCTURES } from '@generat
 import { look, type DeviceCard } from './deviceLooks';
 import type { FormatThemeDescriptor, FormatThemeLayers, FormatThemeRegistry, FormatThemeTreatment } from './formatTheme';
 
-type CardFont = 'ps2p' | 'pet' | 'atari8' | 'atarist' | 'zx' | 'msx' | 'nec' | 'vga' | 'topaz' | 'unscii' | 'x68k' | 'pc98' | 'towns' | 'mono';
+type CardFont = 'pt' | 'ps2p' | 'pet' | 'atari8' | 'atarist' | 'zx' | 'msx' | 'nec' | 'vga' | 'topaz' | 'unscii' | 'x68k' | 'pc98' | 'towns' | 'mono';
 type Pair = readonly [light: string, dark: string];
 
 /** The mock's structural keys of one card (mock names; `dkin` is `darkInput`). */
@@ -60,6 +60,7 @@ const MONO = 'ui-monospace, Menlo, monospace';
  * `nec` stands in for the X68000 card too: its own font (x68k-cgrom8.ttf) has no licence.
  */
 const FONTS: Record<Exclude<CardFont, 'mono'>, LayerFont> = {
+  pt: { family: "'PT2', monospace", cellPx: 8, rowPx: 12, url: '/fonts/pt2.ttf' }, // @font-face in pt23-look.css
   ps2p: { family: "'PressStart2P', monospace", cellPx: 8, rowPx: 12, url: '/fonts/pressstart2p.ttf' },
   pet: { family: "'X16Petscii', monospace", cellPx: 8, rowPx: 12, uppercase: true, url: '/fonts/x16-petscii.ttf' },
   atari8: { family: "'Atari8', monospace", cellPx: 8, rowPx: 12, url: '/fonts/atari8.ttf' },
@@ -145,6 +146,8 @@ function layersOf(s: CardStructure): FormatThemeLayers {
 function platform(c: DeviceCard, s: CardStructure): FormatThemeDescriptor {
   const base = look('dmg', c); // the device is dropped below: only roles, chrome and colours are reused
   const layers = layersOf(s);
+  // `strict` (fixed hardware palette): the colours come from look(); the treatment names it for the CSS.
+  if (c.strict) layers.treatments = ['strict', ...(layers.treatments ?? [])];
   return {
     ...base,
     forced: true,

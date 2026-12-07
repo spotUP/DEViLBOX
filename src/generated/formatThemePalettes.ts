@@ -1687,7 +1687,9 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
       "font": "unscii",
       "sideBg": "#22252d"
     },
-    "formats": []
+    "formats": [
+      "fur.chip6.cgb"
+    ]
   },
   "sega-mark-iii": {
     "card": {
@@ -2164,7 +2166,9 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
     "structure": {
       "font": "x68k"
     },
-    "formats": []
+    "formats": [
+      "s98.x1"
+    ]
   },
   "commodore-pet": {
     "card": {
@@ -3716,6 +3720,11 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
 /** Structure keys of the measured cards that come from the sheet (chrome frame, `grid`, `grad`), keyed by platform slug. */
 export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
   "ultimate-soundtracker": {
+    "font": "pt",
+    "bevel": [
+      "#ccaa88",
+      "#553311"
+    ],
     "barBevel": [
       "#ccaa88",
       "#553311"
@@ -3727,6 +3736,11 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
     ]
   },
   "noisetracker": {
+    "font": "pt",
+    "bevel": [
+      "#aaaaaa",
+      "#444444"
+    ],
     "barBevel": [
       "#aaaaaa",
       "#444444"
@@ -3740,10 +3754,20 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
   },
   "ahx": {
     "grid": "ahx",
+    "font": "topaz",
+    "bevel": [
+      "#f8f8f8",
+      "#000000"
+    ],
     "shadow": "#000000"
   },
   "octamed": {
-    "grid": "med"
+    "grid": "med",
+    "font": "topaz",
+    "bevel": [
+      "#cdcdcd",
+      "#646270"
+    ]
   },
   "oktalyzer": {
     "grid": "okt"
@@ -3768,24 +3792,101 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
     "grid": "fred"
   },
   "sonic-arranger": {
-    "grid": "sa"
+    "grid": "sa",
+    "font": "topaz",
+    "bevel": [
+      "#c4d4ec",
+      "#040404"
+    ]
   },
   "tfmx-editor": {
-    "grid": "tfmx"
+    "grid": "tfmx",
+    "font": "topaz",
+    "bevel": [
+      "#acacac",
+      "#242424"
+    ]
   },
   "musicline-editor": {
-    "grid": "ml"
+    "grid": "ml",
+    "font": "topaz",
+    "bevel": [
+      "#f0f8f4",
+      "#000400"
+    ]
   },
   "symphonie-pro": {
-    "grid": "sym"
+    "grid": "sym",
+    "font": "topaz",
+    "bevel": [
+      "#d0d0d0",
+      "#303030"
+    ]
   },
   "music-assembler": {
-    "grid": "ma"
+    "grid": "ma",
+    "font": "topaz",
+    "bevel": [
+      "#f06060",
+      "#902020"
+    ]
   },
   "multimedia-sound": {
-    "grid": "mms"
+    "grid": "mms",
+    "font": "topaz",
+    "bevel": [
+      "#fcfcfc",
+      "#000000"
+    ]
+  },
+  "fasttracker-2": {
+    "font": "vga",
+    "bevel": [
+      "#596169",
+      "#0c1010"
+    ]
+  },
+  "openmpt": {
+    "font": "vga",
+    "bevel": [
+      "#ffffff",
+      "#a0a0a0"
+    ]
+  },
+  "famitracker": {
+    "font": "vga",
+    "bevel": [
+      "#ffffff",
+      "#808080"
+    ]
+  },
+  "hivelytracker": {
+    "font": "topaz",
+    "bevel": [
+      "#8899bb",
+      "#113355"
+    ]
+  },
+  "klystrack": {
+    "font": "vga",
+    "bevel": [
+      "#87947f",
+      "#000000"
+    ]
+  },
+  "scream-tracker-3": {
+    "font": "vga",
+    "bevel": [
+      "#bfa04d",
+      "#90825b"
+    ]
   },
   "icetracker": {
+    "font": "topaz",
+    "bevel": [
+      "#ccddee",
+      "#556677"
+    ],
     "barBevel": [
       "#ccddee",
       "#556677"
@@ -3796,8 +3897,97 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
       "#ccddee"
     ]
   },
+  "renoise": {
+    "font": "vga",
+    "bevel": [
+      "#494949",
+      "#2c2c2c"
+    ]
+  },
+  "psycle": {
+    "font": "vga",
+    "bevel": [
+      "#555555",
+      "#292929"
+    ]
+  },
   "digital-mugician": {
+    "font": "topaz",
+    "bevel": [
+      "#bbccdd",
+      "#112255"
+    ],
     "shadow": "#001133"
+  },
+  "graoumf-tracker": {
+    "font": "atarist",
+    "bevel": [
+      "#c0c0c0",
+      "#808080"
+    ]
+  },
+  "velvet-studio": {
+    "font": "vga",
+    "bevel": [
+      "#dbd2d2",
+      "#100808"
+    ]
+  },
+  "tcb-tracker": {
+    "font": "atarist",
+    "bevel": [
+      "#a06060",
+      "#602020"
+    ]
+  },
+  "digital-tracker": {
+    "font": "atarist",
+    "bevel": [
+      "#a2a2aa",
+      "#414149"
+    ]
+  },
+  "berotracker": {
+    "font": "vga",
+    "bevel": [
+      "#ffffff",
+      "#808080"
+    ]
+  },
+  "polytracker": {
+    "font": "vga",
+    "bevel": [
+      "#ffffff",
+      "#515151"
+    ]
+  },
+  "imago-orpheus": {
+    "font": "vga",
+    "bevel": [
+      "#458ebe",
+      "#24384d"
+    ]
+  },
+  "digitrakker": {
+    "font": "vga",
+    "bevel": [
+      "#557dbe",
+      "#183051"
+    ]
+  },
+  "real-tracker": {
+    "font": "vga",
+    "bevel": [
+      "#dadada",
+      "#545454"
+    ]
+  },
+  "buzzic": {
+    "font": "vga",
+    "bevel": [
+      "#ffffff",
+      "#808080"
+    ]
   }
 };
 

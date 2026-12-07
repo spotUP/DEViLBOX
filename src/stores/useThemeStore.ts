@@ -9,10 +9,9 @@ import {
   isHardcoreThemeId,
 } from '@/lib/persistence/migrations/themeHardcoreV1';
 import { THEME_STORE_VERSION, migrateThemeStore } from '@/lib/persistence/migrations/themeFormatThemesV2';
-import { pt23LookRegistry } from './pt23Look';
 import { useUIStore } from './useUIStore';
 import type { MainView } from './uiViews';
-import { OPTIONAL_COLOR_VARS, resolveTheme, type FormatThemeLayers, type FormatThemeSelection } from './formatTheme';
+import { OPTIONAL_COLOR_VARS, pt23LookRegistry, resolveTheme, type FormatThemeLayers, type FormatThemeSelection } from './formatTheme';
 
 export interface ThemeColors {
   // Background colors

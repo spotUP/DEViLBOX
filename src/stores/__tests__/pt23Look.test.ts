@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
-import { formatThemeRegistry, resolveTheme } from '../formatTheme';
-import { pt23LookRegistry } from '../pt23Look';
+import { formatThemeRegistry, pt23LookRegistry, resolveTheme } from '../formatTheme';
 import { themes } from '../useThemeStore';
 
 describe('pt23LookRegistry', () => {

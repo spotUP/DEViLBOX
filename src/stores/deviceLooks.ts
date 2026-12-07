@@ -16,6 +16,8 @@ export interface DeviceCard {
   head: string; headText: string;
   /** Fixed hardware palette (mock class `strict`): one chrome colour, no derived shades. */
   strict?: boolean;
+  /** Order and instrument list background (mock `sideBg`). */
+  sideBg?: string;
 }
 
 const FONT = "'Unscii8', monospace";
@@ -41,9 +43,9 @@ export function look(device: FormatThemeDevice, c: DeviceCard): FormatThemeDescr
     },
     layers: {
       device,
-      treatments: c.strict ? ['strict', 'lcdGhost', 'dotMatrix'] : ['lcdGhost', 'dotMatrix'],
+      treatments: [...(c.strict ? ['strict' as const] : []), 'lcdGhost', 'dotMatrix', ...(c.sideBg ? ['sideList' as const] : [])],
       font: { family: FONT, cellPx: 8, rowPx: 12, url: '/fonts/unscii-8.ttf' },
-      cssVars: { '--ft-scope-trace': c.note }, // channel scopes: trace in the pattern's note colour (TrackScopesStrip)
+      cssVars: { '--ft-scope-trace': c.note, ...(c.sideBg ? { '--ft-side-bg': c.sideBg } : {}) }, // channel scopes: trace in the pattern's note colour (TrackScopesStrip)
     },
   };
 }
@@ -56,14 +58,14 @@ export const DEVICE_LOOKS: FormatThemeRegistry = {
   },
   platforms: {
     'game-boy': look('dmg', {
-      strict: true, chrome: '#c4c4bc', chromeText: '#8b1d5a',
+      strict: true, chrome: '#c4c4bc', chromeText: '#8b1d5a', sideBg: '#8bac0f',
       bg: '#9bbc0f', alt: '#9bbc0f', beat: '#8bac0f', cur: '#0f380f', curText: '#9bbc0f',
       note: '#0f380f', ins: '#306230', vol: '#306230', fx: '#0f380f', num: '#306230', numBeat: '#0f380f',
       head: '#306230', headText: '#9bbc0f',
     }),
     // No loadable format maps to the cards below yet; the looks are registered so a format key can point at them.
     'game-boy-color': look('cgb', {
-      chrome: '#6e5aa6', chromeText: '#f2eefc',
+      chrome: '#6e5aa6', chromeText: '#f2eefc', sideBg: '#22252d',
       bg: '#1a1c22', alt: '#1a1c22', beat: '#272b35', cur: '#5a6cc0', curText: '#f4f6ea',
       note: '#e2e6d4', ins: '#7fb8e0', vol: '#84c8a0', fx: '#e09080', num: '#737a86', numBeat: '#e2e6d4',
       head: '#3c4a86', headText: '#eef0e2',

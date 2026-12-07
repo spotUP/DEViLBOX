@@ -18,5 +18,7 @@
   "pretracker": ["amiga_formats_catchall.prt"],
   "delta-music-ii": ["deltamusic2"],
   "sunvox": ["sunvox"],
-  "med": ["med.mmd0"]
+  "med": ["med.mmd0"],
+  "game-boy-color": ["fur.chip6.cgb"],
+  "sharp-x1": ["s98.x1"]
 }

@@ -4,7 +4,7 @@ import { CARD_FALLBACKS, CARD_LOGOS, FORMAT_THEME_PALETTES } from '@/generated/f
 import { FurnaceDispatchPlatform } from '@/engine/furnace-dispatch/platforms';
 import { FORMAT_REGISTRY } from '@/lib/import/formatRegistryData';
 import { detectFormat } from '@/lib/import/formatFilenameMatcher';
-import { activeFormatThemeKey, formatThemeRegistry, headerThemeKeys, resolveTheme, themeSnapshot } from '../formatTheme';
+import { activeFormatThemeKey, formatThemeRegistry, furChipThemeKeys, headerThemeKeys, pt23LookRegistry, resolveTheme, themeSnapshot } from '../formatTheme';
 import { themes } from '../useThemeStore';
 import { FORMAT_CHAR_WIDTH, FORMAT_GUTTER_WIDTH, formatGutterWidth } from '@/components/tracker/formatChannelLayout';
 
@@ -55,7 +55,7 @@ describe('card looks', () => {
 
   it('lays the editor structure over the generated palette', () => {
     const theme = resolve(['xm']);
-    expect(theme.layers?.treatments).toEqual(['buttonFace', 'bevel', 'labelText']);
+    expect(theme.layers?.treatments).toEqual(['pixelFont', 'buttonFace', 'bevel', 'labelText']); // pixelFont: the chrome font (vga) of palettes.json
     expect(theme.layers?.cssVars).toMatchObject({ '--ft-btn-bg': '#828286', '--ft-bevel-light': '#cbcbd3', '--ft-scope-trace': '#7d92aa' });
     expect(formatThemeRegistry.platforms['fasttracker-2'].roles).toEqual(FORMAT_THEME_PALETTES.platforms['fasttracker-2'].roles);
   });
@@ -147,6 +147,29 @@ describe('card looks', () => {
     expect(cardOf('octamed-mmd1/funky nightmare.mmd1')).toBe('octamed'); // MMD1
     expect(cardOf('octamed-mmd0/med.sadman')).toBe('octamed'); // MMD1
     expect(cardOf('octamed-mmd3/bounty hunter - outro (remixed).mmd3')).toBe('octamed'); // MMD3
+    // Sharp X1: an S98 v3 log whose tag block says `system=` X1. The repo has no X1 log, so the tag is built
+    // here; the real PC-9801 log and the untagged v1 log must stay off the card.
+    const s98 = new Uint8Array(64);
+    new DataView(s98.buffer).setUint32(0x10, 32, true);
+    s98.set([...'[S98]system=SHARP X1 turbo\n'].map((c) => c.charCodeAt(0)), 32);
+    expect(formatThemeRegistry.formats[activeFormatThemeKey([...headerThemeKeys('s98', s98.buffer), 's98']) ?? '']?.platform).toBe('sharp-x1');
+    expect(cardOf('s98/hiouden 10.s98')).not.toBe('sharp-x1'); // system=PC-9801
+    expect(cardOf('s98/carat-01.s98')).not.toBe('sharp-x1'); // v1, no tag block
+    // Game Boy Color: a Furnace Game Boy chip flagged CGB. The repo's Game Boy songs are DMG (chipType 0 or
+    // unset) or AGB (3, spreadtro.fur) and keep the Game Boy card.
+    const gb = FurnaceDispatchPlatform.GB;
+    const furCard = (flags?: string) => formatThemeRegistry.formats[activeFormatThemeKey([...furChipThemeKeys(gb, flags), 'fur']) ?? '']?.platform;
+    expect(furCard('chipType=1\nnoAntiClick=false\n')).toBe('game-boy-color');
+    expect(furCard('chipType=2\n')).toBe('game-boy-color');
+    expect(furCard('chipType=0\n')).toBe('game-boy');
+    expect(furCard('chipType=3\n')).toBe('game-boy');
+    expect(furCard()).toBe('game-boy');
+    // The ProTracker 2.3 layout card: a real M.K. MOD lands on it with the look setting on (the default),
+    // and on the plain ProTracker 2.3 card with it off.
+    const modKeys = keysOf('mod/break the box.mod');
+    expect(formatThemeRegistry.platforms['protracker-2-3-devilbox-layout']?.layers?.treatments).toContain('panelBevel');
+    expect(pt23LookRegistry(true).formats[activeFormatThemeKey(modKeys, pt23LookRegistry(true)) ?? '']?.platform).toBe('protracker-2-3-devilbox-layout');
+    expect(cardOf('mod/break the box.mod')).toBe('protracker-2-3');
     // A MilkyTracker XM header (tracker name at 38); a plain M.K. MOD and a FastTracker XM keep their cards.
     const xm = new Uint8Array(80);
     xm.set([...'MilkyTracker        '].map((c) => c.charCodeAt(0)), 38);
@@ -192,6 +215,33 @@ describe('card looks', () => {
     expect(layers('noisetracker')?.cssVars?.['--ft-text-shadow']).toBe('#444444');
     // ProTracker 2.3 keeps its own frame (pt23Look.ts): a pair here would raise its sunken pattern.
     expect(resolve(['mod']).layers?.cssVars?.['--ft-panel-light']).toBeUndefined();
+  });
+
+  it('carries the chrome font and button bevel of a measured card, and hand keys still win', () => {
+    const p = (slug: string) => formatThemeRegistry.platforms[slug];
+    // Chrome `font` of palettes.json: pt, vga, atarist, and the three Topaz classes on one file.
+    expect(p('noisetracker').layers?.font?.url).toBe('/fonts/pt2.ttf');
+    expect(p('openmpt').layers?.font?.url).toBe('/fonts/ibm-vga-8x16.ttf');
+    expect(p('tcb-tracker').layers?.font?.url).toBe('/fonts/atarist.ttf');
+    for (const slug of ['ahx', 'octamed', 'sonic-arranger']) expect(p(slug).layers?.font?.url, slug).toBe('/fonts/topaz-unicode-ks13.ttf');
+    expect(p('noisetracker').colors?.fontFamily).toBe("'PT2', monospace");
+    // Chrome bevel pair: raised buttons, light first.
+    for (const slug of ['noisetracker', 'openmpt', 'renoise']) {
+      const chrome = FORMAT_THEME_PALETTES.platforms[slug].chrome;
+      expect(p(slug).layers?.treatments, slug).toContain('bevel');
+      expect(p(slug).layers?.cssVars?.['--ft-bevel-light'], slug).toBe(chrome?.bevelLight);
+      expect(p(slug).layers?.cssVars?.['--ft-bevel-dark'], slug).toBe(chrome?.bevelDark);
+    }
+    // A hand `btnBevel` (EDITOR_STRUCTURE) stays over the chrome pair.
+    expect(p('digitrakker').layers?.cssVars?.['--ft-bevel-light']).toBe('#557dbe');
+  });
+
+  it('names the fixed hardware palette of a card and the list colour of a device card', () => {
+    expect(formatThemeRegistry.platforms['vic-20'].layers?.treatments).toContain('strict');
+    for (const [slug, side] of [['game-boy', '#8bac0f'], ['game-boy-color', '#22252d']] as const) {
+      expect(formatThemeRegistry.platforms[slug].layers?.treatments, slug).toContain('sideList');
+      expect(formatThemeRegistry.platforms[slug].layers?.cssVars?.['--ft-side-bg'], slug).toBe(side);
+    }
   });
 
   it('carries grid and grad to the pattern renderer: row number format and text colour per row', () => {

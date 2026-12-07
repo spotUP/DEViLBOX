@@ -19,6 +19,7 @@ import type { Theme, ThemeColors } from './useThemeStore';
 import { FORMAT_THEME_PALETTES } from '@generated/formatThemePalettes';
 import { DEVICE_LOOKS } from './deviceLooks';
 import { withCardLooks } from './cardLooks';
+import { pt23LookFormats, withPt23Layout } from './pt23Look';
 
 /** The 17 pattern-editor roles of thoughts/shared/design/editor-palettes/palettes.json (schema 3). */
 export type FormatThemeRole =
@@ -122,10 +123,17 @@ export interface FormatThemeRegistry {
 }
 
 /** Keyed by lower-case FORMAT_REGISTRY key (file-name detection), one platform entry per original editor. */
-export const formatThemeRegistry: FormatThemeRegistry = withCardLooks({
+export const formatThemeRegistry: FormatThemeRegistry = withPt23Layout(withCardLooks({
   formats: { ...FORMAT_THEME_PALETTES.formats, ...DEVICE_LOOKS.formats },
   platforms: { ...FORMAT_THEME_PALETTES.platforms, ...DEVICE_LOOKS.platforms },
-});
+}));
+
+const pt23Registry = pt23LookFormats(formatThemeRegistry);
+/** Registry for `resolveTheme`: the plain one, or with ProTracker 2.3 songs on the layout card when `pt23LookEnabled` is on. */
+export function pt23LookRegistry(enabled: boolean | undefined): FormatThemeRegistry {
+  return enabled ? pt23Registry : formatThemeRegistry;
+}
+
 
 export interface FormatThemeSelection {
   formatThemesEnabled: boolean;
@@ -354,14 +362,28 @@ export function gridRowUnits(font: GridFont | undefined): number | undefined {
   return font?.rowPx === undefined ? undefined : font.rowPx / gridCellStep(font);
 }
 
+/** Theme keys of a Furnace song's first chip. A Game Boy chip flagged CGB (`chipType` 1 or 2) gets `.cgb` first. */
+export function furChipThemeKeys(chip: number | undefined, flags?: string): string[] {
+  if (chip === undefined) return [];
+  return [...(chip === 6 /* FurnaceDispatchPlatform.GB */ && /chipType=[12](\D|$)/.test(flags ?? '') ? ['fur.chip6.cgb'] : []), `fur.chip${chip}`];
+}
+
 /**
  * Theme keys read from the song file's own header, for a registry format several editors write.
  * MOD: the 4-byte tag at 1080 (`mod.flt4`, Startrekker). XM: the first word of the 20-byte tracker
  * name at 38 (`xm.milkytracker`). MED: the 4-byte id at 0, `med.mmd0` (MED card) or, for MMD1 and
  * later, the plain `med` key (OctaMED card) so a `.mmd0` file name cannot pull an OctaMED song to MED.
+ * S98: `s98.x1` when the tag block says `system=` Sharp X1 (the format also logs PC-88, PC-98 and MSX).
  * Same `<key>.<variant>` shape as the extension and prefix keys.
  */
 export function headerThemeKeys(key: string | undefined, bytes: ArrayBuffer | null | undefined): string[] {
+  // S98 v3 tag block (`[S98]` at the offset in header word 0x10): `system=` names the machine. v1 has a bare title there.
+  if (key === 's98' && bytes && bytes.byteLength >= 0x14) {
+    const tagAt = new DataView(bytes).getUint32(0x10, true);
+    if (!tagAt || tagAt >= bytes.byteLength) return [];
+    const tag = String.fromCharCode(...new Uint8Array(bytes, tagAt, Math.min(1024, bytes.byteLength - tagAt)));
+    return /^(\xef\xbb\xbf)?\[S98\]/.test(tag) && /(?:^|\])system=.*x1/im.test(tag) ? ['s98.x1'] : [];
+  }
   const at = key === 'mod' ? [1080, 4] : key === 'xm' ? [38, 20] : key === 'med' ? [0, 4] : undefined;
   if (!at || !bytes || bytes.byteLength < at[0] + at[1]) return [];
   const tag = String.fromCharCode(...new Uint8Array(bytes, at[0], at[1])).replace(/[^\x21-\x7e].*$/, '').toLowerCase();

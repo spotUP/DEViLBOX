@@ -8,13 +8,16 @@
  * Behind `pt23LookEnabled` in useThemeStore. Gap table against the card:
  * thoughts/shared/design/editor-palettes/pt23-app-gap.md.
  */
-import { formatThemeRegistry, type FormatThemeRegistry } from './formatTheme';
+import type { FormatThemeRegistry } from './formatTheme'; // type only: formatTheme imports this module
 
 const PLATFORM = 'protracker-2-3';
+/** The layout card's own platform, beside the plain ProTracker 2.3 card (slug of the card name). */
+export const PT23_LAYOUT = 'protracker-2-3-devilbox-layout';
 // shortcut: palettes.json layout.scopes.trace is not in the generated registry; emit it from tools/gen-format-themes.ts when the look leaves spike.
 const SCOPE_TRACE = '#ffdd00';
 
-function build(): FormatThemeRegistry {
+/** Registers the layout card's look as its own platform. No format points at it here: see `pt23LookFormats`. */
+export function withPt23Layout(formatThemeRegistry: FormatThemeRegistry): FormatThemeRegistry {
   const base = formatThemeRegistry.platforms[PLATFORM];
   const panel = base?.chrome?.panel;
   if (!base || !panel) return formatThemeRegistry;
@@ -24,7 +27,7 @@ function build(): FormatThemeRegistry {
     ...formatThemeRegistry,
     platforms: {
       ...formatThemeRegistry.platforms,
-      [PLATFORM]: {
+      [PT23_LAYOUT]: {
         ...base,
         forced: true, // the look has its own setting; "keep my theme" does not switch it off (owner 2026-12-07)
         // pt2-clone paints every face in the one panel colour; only the bevel separates parts.
@@ -73,9 +76,11 @@ function build(): FormatThemeRegistry {
   };
 }
 
-const pt23Registry = build();
-
-/** Registry for `resolveTheme`: the generated one, or with the ProTracker 2.3 look layered on when the spike flag is on. */
-export function pt23LookRegistry(enabled: boolean | undefined): FormatThemeRegistry {
-  return enabled ? pt23Registry : formatThemeRegistry;
+/** The registry with the flag on: every format of the ProTracker 2.3 card gets the layout card. */
+export function pt23LookFormats(registry: FormatThemeRegistry): FormatThemeRegistry {
+  if (!registry.platforms[PT23_LAYOUT]) return registry;
+  return {
+    ...registry,
+    formats: Object.fromEntries(Object.entries(registry.formats).map(([key, f]) => [key, f.platform === PLATFORM ? { ...f, platform: PT23_LAYOUT } : f])),
+  };
 }

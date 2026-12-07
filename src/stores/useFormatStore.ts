@@ -33,7 +33,7 @@ import { useCheeseCutterStore } from './useCheeseCutterStore';
 import { useEditorStore } from './useEditorStore';
 import { useUIStore } from './useUIStore';
 import { useThemeStore } from './useThemeStore';
-import { headerThemeKeys } from './formatTheme';
+import { furChipThemeKeys, headerThemeKeys } from './formatTheme';
 import { lockFormatId } from '../lib/formats/EditableFormatRegistry';
 import { detectFormat } from '../lib/import/formatFilenameMatcher';
 import { applySunNoteEdit, reprojectSunGrid } from '../lib/import/formats/sunReproject';
@@ -2048,11 +2048,10 @@ useFormatStore.subscribe((s) => {
   // The sound chip goes before the file keys: `fur` and `vgm` hold many systems (cardLooks PLATFORM_FORMATS).
   // A multi-chip song is keyed by its first chip. A VGM carries no chip list past its parser; its first
   // instrument's synth type names the chip (instruments are loaded before the editor mode and the file name).
-  const furChip = s.furnaceNative?.chipIds?.[0];
   const vgmSynth = themeKeyOf.keys.includes('vgm') ? (getInstrumentStoreRef().getState() as { instruments?: InstrumentConfig[] }).instruments?.[0]?.synthType : undefined;
-  const chipKeys = [furChip !== undefined && `fur.chip${furChip}`, vgmSynth && `vgm.${vgmSynth}`];
+  const chipKeys = [...furChipThemeKeys(s.furnaceNative?.chipIds?.[0], s.furnaceNative?.chipFlags?.[0]), vgmSynth && `vgm.${vgmSynth}`];
   // The file header names the editor where one format has several (MOD tag, XM tracker name, MED id).
   // MMD0-MMD2 play through UADE, MMD3 through libopenmpt (AmigaFormatParsers), so both carriers are read.
-  const headerKeys = headerThemeKeys(themeKeyOf.keys[2], s.libopenmptFileData ?? s.startrekkerAMFileData ?? s.uadeEditableFileData);
+  const headerKeys = headerThemeKeys(themeKeyOf.keys[2], s.libopenmptFileData ?? s.startrekkerAMFileData ?? s.uadeEditableFileData ?? s.s98FileData);
   useThemeStore.getState().setActiveFormat([...chipKeys, ...headerKeys, ...themeKeyOf.keys, s.activeFormatId, s.songFormat].filter((k): k is string => !!k));
 });
