@@ -34,6 +34,7 @@ import { useEditorStore } from './useEditorStore';
 import { useUIStore } from './useUIStore';
 import { useThemeStore } from './useThemeStore';
 import { lockFormatId } from '../lib/formats/EditableFormatRegistry';
+import { detectFormat } from '../lib/import/formatFilenameMatcher';
 import { applySunNoteEdit, reprojectSunGrid } from '../lib/import/formats/sunReproject';
 import { getTrackerStoreRef, getInstrumentStoreRef } from './storeAccess';
 import type { useInstrumentStore as _InstrumentStoreType } from './useInstrumentStore';
@@ -1997,6 +1998,11 @@ export const useFormatStore = create<FormatStore>()(
 registerFormatStore(useFormatStore);
 
 // The theme store resolves the per-format editor theme from the loaded format.
+// The file name's FORMAT_REGISTRY key goes first: the palette sheet is keyed by it.
+let themeKeyOf: { name: string | null; key: string | undefined } = { name: null, key: undefined };
 useFormatStore.subscribe((s) => {
-  useThemeStore.getState().setActiveFormat([s.activeFormatId, s.songFormat].filter((k): k is string => !!k));
+  if (themeKeyOf.name !== s.sourceFileName) {
+    themeKeyOf = { name: s.sourceFileName, key: s.sourceFileName ? detectFormat(s.sourceFileName)?.key : undefined };
+  }
+  useThemeStore.getState().setActiveFormat([themeKeyOf.key, s.activeFormatId, s.songFormat].filter((k): k is string => !!k));
 });

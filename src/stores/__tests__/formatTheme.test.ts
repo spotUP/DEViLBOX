@@ -26,9 +26,9 @@ const registry: FormatThemeRegistry = {
 };
 
 describe('resolveTheme', () => {
-  it('ships an empty registry and returns the user theme itself', () => {
-    expect(formatThemeRegistry).toEqual({ formats: {}, platforms: {} });
-    expect(resolveTheme(user, modern, on(['mod']))).toBe(user);
+  it('ships a registry whose formats all name a platform, and returns the user theme itself for an unknown format', () => {
+    for (const d of Object.values(formatThemeRegistry.formats)) expect(formatThemeRegistry.platforms[d.platform ?? '']).toBeDefined();
+    expect(resolveTheme(user, modern, on(['no-such-format']))).toBe(user);
   });
 
   it('returns the user theme itself when off, when no song is loaded, and for an unknown format', () => {

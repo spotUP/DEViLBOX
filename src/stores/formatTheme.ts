@@ -8,13 +8,15 @@
  * the CSS variables and the pattern renderer snapshot get it with no second
  * system.
  *
- * The registry ships EMPTY (owner 2026-12-06: no mockup palettes in the app
- * yet). Design and gap list:
+ * The registry data is generated from the mockup palette sheet by
+ * tools/gen-format-themes.ts (owner 2026-12-07: wire every palette). Mapping:
+ * thoughts/shared/design/editor-palettes/app-wiring.md. Design and gap list:
  * thoughts/shared/design/editor-palettes/app-theme-requirements.md
  */
 
 import type { ThemeSnapshot } from '@engine/renderer/worker-types';
 import type { Theme, ThemeColors } from './useThemeStore';
+import { FORMAT_THEME_PALETTES } from '@generated/formatThemePalettes';
 
 /** The 17 pattern-editor roles of thoughts/shared/design/editor-palettes/palettes.json (schema 3). */
 export type FormatThemeRole =
@@ -88,13 +90,13 @@ export interface FormatThemeDescriptor {
 }
 
 export interface FormatThemeRegistry {
-  /** Keyed by lower-case format id (`useFormatStore.activeFormatId`, else `songFormat`). */
+  /** Keyed by lower-case format id (FORMAT_REGISTRY key of the source file name, else `activeFormatId`, else `songFormat`). */
   formats: Record<string, FormatThemeDescriptor>;
   platforms: Record<string, FormatThemeDescriptor>;
 }
 
-/** Empty on purpose: palette data lands with the import step, not here. */
-export const formatThemeRegistry: FormatThemeRegistry = { formats: {}, platforms: {} };
+/** Keyed by lower-case FORMAT_REGISTRY key (file-name detection), one platform entry per original editor. */
+export const formatThemeRegistry: FormatThemeRegistry = FORMAT_THEME_PALETTES;
 
 export interface FormatThemeSelection {
   formatThemesEnabled: boolean;

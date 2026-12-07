@@ -6,10 +6,9 @@ import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import {
   DEFAULT_HARDCORE_SKIN,
-  THEME_STORE_VERSION,
   isHardcoreThemeId,
-  migrateThemeStoreV1,
 } from '@/lib/persistence/migrations/themeHardcoreV1';
+import { THEME_STORE_VERSION, migrateThemeStore } from '@/lib/persistence/migrations/themeFormatThemesV2';
 import { OPTIONAL_COLOR_VARS, resolveTheme, type FormatThemeLayers, type FormatThemeSelection } from './formatTheme';
 
 export interface ThemeColors {
@@ -347,7 +346,7 @@ interface ThemeStore {
   resetCustomTheme: () => void;
   copyThemeToCustom: (themeId: string) => void;
 
-  /** Feature flag for per-format editor themes. Off by default; no UI yet. */
+  /** Feature flag for per-format editor themes. On by default (owner 2026-12-07); per-format opt-out is `formatThemeOverrides`. */
   formatThemesEnabled: boolean;
   /** Format ids of the loaded song, most specific first. Runtime only. */
   activeFormatKeys: readonly string[] | null;
@@ -439,7 +438,7 @@ export const useThemeStore = create<ThemeStore>()(
       hardcoreMode: false,
       hardcoreSkinId: DEFAULT_HARDCORE_SKIN,
       previousThemeId: 'modern',
-      formatThemesEnabled: false,
+      formatThemesEnabled: true,
       activeFormatKeys: null,
       formatThemeOverrides: [],
 
@@ -545,7 +544,7 @@ export const useThemeStore = create<ThemeStore>()(
     {
       name: 'devilbox-theme',
       version: THEME_STORE_VERSION,
-      migrate: (persisted, version) => migrateThemeStoreV1(persisted, version) as ThemeStore,
+      migrate: (persisted, version) => migrateThemeStore(persisted, version) as ThemeStore,
       onRehydrateStorage: () => (state) => {
         // Rebuild themes list from persisted custom colors
         if (state?.customThemeColors) {
