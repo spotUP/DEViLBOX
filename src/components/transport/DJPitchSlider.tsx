@@ -144,16 +144,18 @@ export const DJPitchSlider: React.FC<DJPitchSliderProps> = ({
 
   return (
     <div
+      data-ui="pitch-slider"
       className={`flex flex-col items-center py-2 gap-1 select-none ${className}`}
       style={{ width: 52 }}
     >
       {/* Label */}
-      <span className="text-[9px] font-mono text-text-muted uppercase tracking-wider flex-shrink-0">
+      <span data-ui="pitch-label" className="text-[9px] font-mono text-text-muted uppercase tracking-wider flex-shrink-0">
         Pitch
       </span>
 
       {/* Value readout */}
       <span
+        data-ui="pitch-value"
         className={`text-[10px] font-mono font-bold text-center cursor-pointer flex-shrink-0 transition-colors ${
           atCenter ? 'text-text-muted' : 'text-accent-warning'
         }`}
@@ -191,6 +193,7 @@ export const DJPitchSlider: React.FC<DJPitchSliderProps> = ({
 
         {/* Track groove — thin vertical line down the center */}
         <div
+          data-ui="pitch-groove"
           className="absolute top-2 bottom-2 left-1/2 w-[3px] -translate-x-px pointer-events-none"
           style={{ background: 'rgba(0,0,0,0.75)' }}
         />
@@ -215,6 +218,7 @@ export const DJPitchSlider: React.FC<DJPitchSliderProps> = ({
         >
           {/* Handle body */}
           <div
+            data-ui="pitch-handle"
             className={`absolute inset-0 rounded-[2px] transition-colors duration-75 border ${
               isDragging ? 'border-accent-warning/50' : 'border-dark-border'
             }`}

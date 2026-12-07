@@ -142,9 +142,15 @@
 
 /* ── Menus ──────────────────────────────────────────────────────────────── */
 
+/* Each item is a raised button, stacked; hover inverts the bevel (owner 2026-12-07). */
 [data-format-treatments~="panelBevel"] :is([role="menuitem"], [data-ui="menu"] button) {
+  background: var(--ft-raised);
   color: var(--color-text);
   transition: none;
+}
+
+[data-format-treatments~="textShadow"] :is([role="menuitem"], [data-ui="menu"] button) {
+  text-shadow: 1px 1px 0 var(--color-border);
 }
 
 /* All surface colours are the one panel grey, so the hover/keyboard row needs its own mark. */
@@ -152,6 +158,7 @@
 [data-format-treatments~="panelBevel"] [data-ui="menu"] button:hover:not(:disabled) {
   background: var(--ft-sunken);
   color: var(--ft-value-text, var(--color-text));
+  text-shadow: none;
 }
 
 /* ── Text and number inputs: sunken box (pt2-clone drawFramework2), value colour ── */
@@ -203,6 +210,44 @@
   background: var(--ft-sunken);
   background-origin: border-box;
   border-color: transparent;
+}
+
+/* ── Pitch slider (DJPitchSlider): raised panel, sunken groove, raised handle. Handle and groove
+   colours are inline in the component, hence !important. ── */
+
+[data-format-treatments~="panelBevel"] [data-ui="pitch-slider"] {
+  background: var(--color-bg-secondary);
+  box-shadow: inset 1px 1px 0 var(--color-border-light), inset -1px -1px 0 var(--color-border);
+}
+
+[data-format-treatments~="panelBevel"] [data-ui="pitch-groove"] {
+  background: var(--ft-sunken) !important;
+}
+
+[data-format-treatments~="panelBevel"] [data-ui="pitch-handle"] {
+  background: var(--ft-raised) !important;
+  background-origin: border-box !important;
+  border-color: transparent;
+  border-radius: 0;
+  box-shadow: none !important;
+  transition: none;
+}
+
+/* Grip ribs: bevel dark, as the lines on a pt2-clone button face. */
+[data-format-treatments~="panelBevel"] [data-ui="pitch-handle"] > div {
+  background: var(--color-border) !important;
+}
+
+[data-format-treatments~="textShadow"] [data-ui="pitch-label"] {
+  color: var(--color-text);
+  text-shadow: 1px 1px 0 var(--color-border);
+}
+
+[data-format-treatments~="panelBevel"] [data-ui="pitch-value"] {
+  color: var(--ft-value-text, var(--color-text));
+  font-weight: 400;
+  text-shadow: none;
+  transition: none;
 }
 
 /* ── Toggle: raised when off, sunken when on. Colours are inline in Toggle.tsx, hence !important. ── */
