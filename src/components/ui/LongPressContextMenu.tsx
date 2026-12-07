@@ -89,6 +89,7 @@ export const LongPressContextMenu: React.FC<LongPressContextMenuProps> = ({
       {/* Context Menu */}
       <div
         ref={menuRef}
+        data-ui="menu"
         className="absolute bg-dark-bgSecondary rounded-lg shadow-2xl border border-dark-border min-w-[180px] animate-fade-in"
         style={{
           left: position.x,

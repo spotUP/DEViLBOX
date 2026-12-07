@@ -37,6 +37,7 @@ export const ToastNotification: React.FC = () => {
             ${colorMap[notification.type]}
           `}
           role="alert"
+          data-ui="toast"
           onMouseEnter={() => pauseDismiss(notification.id)}
           onMouseLeave={() => resumeDismiss(notification.id)}
           onFocus={() => pauseDismiss(notification.id)}

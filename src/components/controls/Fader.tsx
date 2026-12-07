@@ -267,6 +267,7 @@ export const Fader: React.FC<FaderProps> = React.memo(({
       )}
       <div
         ref={trackRef}
+        data-ui="fader-track"
         className={
           'relative rounded-sm bg-dark-bgTertiary border border-dark-border ' + (horizontal ? 'cursor-ew-resize' : 'cursor-ns-resize') +
           (disabled ? ' cursor-not-allowed' : ' hover:border-dark-borderLight')

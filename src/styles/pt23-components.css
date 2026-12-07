@@ -1,0 +1,240 @@
+/*
+ * ProTracker 2.3 look for the shared components (owner 2026-12-07: "for this to work all
+ * devilbox components needs the protracker makeover"). Same gate as pt23-look.css: every rule
+ * hangs off the `panelBevel` treatment, so with the flag off nothing here matches.
+ * Bevel recipes (--ft-raised / --ft-sunken) and the PT2 font come from pt23-look.css.
+ * Per-component table: thoughts/shared/design/editor-palettes/pt23-components.md.
+ * Hooks follow hardcore.css: data-ui attributes, role attributes and the existing
+ * .knob-* / .toggle-* / .switch3way-* classes.
+ * Frames paint under a transparent border (background-origin: border-box) so a component
+ * that already has a 1px border keeps its size.
+ */
+
+/* Square corners everywhere; no soft shadows or gradients. Box-shadow is cleared only on
+   Tailwind shadow classes: pt23-look.css draws its arrows and channel headers with box-shadow.
+   A focus ring is a box-shadow too, so focused elements are left alone. */
+[data-format-treatments~="panelBevel"] body *,
+[data-format-treatments~="panelBevel"] body *::before,
+[data-format-treatments~="panelBevel"] body *::after {
+  border-radius: 0 !important;
+}
+
+[data-format-treatments~="panelBevel"] body :is([class^="shadow"], [class*=" shadow"]):not(:focus-visible) {
+  box-shadow: none;
+}
+
+[data-format-treatments~="panelBevel"] body :is([class^="bg-gradient-"], [class*=" bg-gradient-"]) {
+  background-image: none;
+}
+
+[data-format-treatments~="panelBevel"] body [class*="backdrop-blur"] {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+/* ── Raised frames: buttons, select trigger, tabs, panels, popups ───────── */
+
+[data-format-treatments~="panelBevel"] :is(
+  [data-ui="button"]:not(.ft2-btn),
+  [data-ui="select"],
+  [data-ui="modal"],
+  [data-ui="modal-header"],
+  [data-ui="modal-footer"],
+  [data-ui="modal-close"],
+  [data-ui="toast"],
+  [data-ui="bottom-sheet"],
+  [data-ui="menu"],
+  [data-context-menu],
+  [data-anchored-popover],
+  [role="tab"],
+  [role="tooltip"],
+  .panel,
+  .btn-compact,
+  .context-menu-btn
+),
+[data-format-treatments~="panelBevel"] :is([data-ui="button"]:not(.ft2-btn), [data-ui="select"], [data-ui="modal-close"], [role="tab"]):hover,
+/* Generic panels and value boxes: a full 1px token border on a surface colour. */
+[data-format-treatments~="panelBevel"] body [class~="border"]:where([class~="border-dark-border"], [class~="border-dark-borderLight"]):where(:not(input, textarea, select, [data-ui="fader-track"])),
+/* Buttons built inline instead of through <Button>: any with a background or a full border. */
+[data-format-treatments~="panelBevel"] body button:where([class^="bg-"], [class*=" bg-"], [class~="border"]):where(:not(.toggle-switch, .switch3way-option, .ft2-arrow, .ft2-btn)) {
+  background: var(--ft-raised);
+  background-origin: border-box;
+  border-color: transparent;
+  box-shadow: none;
+  transition: none;
+}
+
+/* One text colour on every button face, as on the card. */
+[data-format-treatments~="panelBevel"] :is([data-ui="button"]:not(.ft2-btn), [data-ui="modal-close"], [role="tab"], .btn-compact, .context-menu-btn),
+[data-format-treatments~="panelBevel"] :is([data-ui="button"]:not(.ft2-btn), [data-ui="modal-close"], [role="tab"]):hover {
+  color: var(--color-text);
+}
+
+/* Pressed, selected and "on" differ only by bevel, as in pt23-look.css. */
+[data-format-treatments~="panelBevel"] :is([data-ui="button"]:not(.ft2-btn), [data-ui="select"], [data-ui="modal-close"], [role="tab"], .btn-compact, .context-menu-btn):active:not(:disabled),
+[data-format-treatments~="panelBevel"] :is([role="tab"][aria-selected="true"], button[aria-pressed="true"], button[aria-checked="true"]):not(.toggle-switch),
+[data-format-treatments~="panelBevel"] body button:is([class^="bg-"], [class*=" bg-"], [class~="border"]):not(.toggle-switch, .switch3way-option, .ft2-arrow):active:not(:disabled),
+/* An inline button with a tinted accent background (bg-accent-primary/20) is the app's "on" state. */
+[data-format-treatments~="panelBevel"] body button:is([class*=" bg-accent-primary/"], [class*=" bg-accent-highlight/"], [class*=" bg-accent-secondary/"], [class^="bg-accent-primary/"]):not(.toggle-switch, .switch3way-option) {
+  background: var(--ft-sunken);
+  background-origin: border-box;
+  border-color: transparent;
+}
+
+/* Button text: PT2 capitals, regular weight (repo rule: no bold button text). */
+[data-format-treatments~="panelBevel"] :is([data-ui="button"]:not(.ft2-btn), [data-ui="select"], [role="tab"], [role="menuitem"], [data-ui="menu"] button, .btn-compact, .context-menu-btn, .switch3way-option),
+[data-format-treatments~="panelBevel"] [data-ui="modal-header"] :is(h2, h3),
+[data-format-treatments~="panelBevel"] [data-ui="bottom-sheet"] h3,
+[data-format-treatments~="panelBevel"] body button:where(:not(.ft2-btn, .ft2-arrow)) {
+  font-family: 'PT2', monospace;
+  font-weight: 400;
+  letter-spacing: 0;
+  text-transform: uppercase;
+  -webkit-font-smoothing: none;
+}
+
+[data-format-treatments~="textShadow"] :is([data-ui="button"]:not(.ft2-btn), [role="tab"]),
+[data-format-treatments~="textShadow"] [data-ui="modal-header"] :is(h2, h3) {
+  text-shadow: 1px 1px 0 var(--color-border);
+}
+
+/* The card's value colour marks what stands out: values, the selected tab, the default action. */
+[data-format-treatments~="panelBevel"] :is([data-ui="select"], [data-ui="select"]:hover, [data-ui="button"]:not(.ft2-btn).btn-primary, [data-ui="button"]:not(.ft2-btn).btn-primary:hover, [role="tab"][aria-selected="true"]),
+[data-format-treatments~="panelBevel"] body button:is([class~="bg-accent-primary"], [class~="bg-accent-highlight"]) {
+  color: var(--ft-value-text, var(--color-text));
+}
+
+[data-format-treatments~="panelBevel"] [data-ui="button"]:not(.ft2-btn).btn-danger,
+[data-format-treatments~="panelBevel"] [data-ui="button"]:not(.ft2-btn).btn-danger:hover {
+  color: var(--color-error);
+}
+
+/* ── Menus ──────────────────────────────────────────────────────────────── */
+
+[data-format-treatments~="panelBevel"] :is([role="menuitem"], [data-ui="menu"] button) {
+  color: var(--color-text);
+  transition: none;
+}
+
+/* All surface colours are the one panel grey, so the hover/keyboard row needs its own mark. */
+[data-format-treatments~="panelBevel"] [role="menuitem"]:is(:hover, [class~="bg-dark-bgHover"]):not([aria-disabled="true"]),
+[data-format-treatments~="panelBevel"] [data-ui="menu"] button:hover:not(:disabled) {
+  background: var(--ft-sunken);
+  color: var(--ft-value-text, var(--color-text));
+}
+
+/* ── Text and number inputs: sunken box (pt2-clone drawFramework2), value colour ── */
+
+[data-format-treatments~="panelBevel"] body :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), textarea, select) {
+  background: var(--ft-sunken);
+  background-origin: border-box;
+  border-color: transparent;
+  box-shadow: none;
+  color: var(--ft-value-text, var(--color-text));
+  transition: none;
+}
+
+[data-format-treatments~="panelBevel"] body :is(input, textarea, select):focus-visible {
+  outline: 1px solid var(--color-accent);
+  outline-offset: 0;
+}
+
+/* ── Knob: flat disc, no glow, no transition (docs/CONTROL_PATTERNS.md perf invariant) ── */
+
+[data-format-treatments~="panelBevel"] .knob-body svg * {
+  filter: none !important;
+  stroke-linecap: butt;
+}
+
+[data-format-treatments~="panelBevel"] .knob-body svg circle {
+  fill: var(--color-bg-secondary);
+  stroke: var(--color-border);
+}
+
+[data-format-treatments~="panelBevel"] :is(.knob-label, .toggle-label, .switch3way-label) {
+  color: var(--color-text);
+  font-weight: 400;
+  letter-spacing: 0;
+  -webkit-font-smoothing: none;
+}
+
+[data-format-treatments~="panelBevel"] .knob-value {
+  color: var(--ft-value-text, var(--color-text));
+  font-weight: 400;
+  -webkit-font-smoothing: none;
+}
+
+/* ── Fader: sunken slot, flat fill ──────────────────────────────────────── */
+
+[data-format-treatments~="panelBevel"] [data-ui="fader-track"],
+[data-format-treatments~="panelBevel"] [data-ui="fader-track"]:hover {
+  background: var(--ft-sunken);
+  background-origin: border-box;
+  border-color: transparent;
+}
+
+/* ── Toggle: raised when off, sunken when on. Colours are inline in Toggle.tsx, hence !important. ── */
+
+[data-format-treatments~="panelBevel"] .toggle-switch {
+  background: var(--ft-raised) !important;
+  border: 0 !important;
+  padding: 4px; /* the 2px inline border is gone: keep the thumb travel */
+  transition: none;
+}
+
+[data-format-treatments~="panelBevel"] .toggle-switch.toggle-on {
+  background: var(--ft-sunken) !important;
+}
+
+[data-format-treatments~="panelBevel"] .toggle-thumb {
+  background-color: var(--color-text) !important;
+  box-shadow: none !important;
+  transition: none !important;
+}
+
+[data-format-treatments~="panelBevel"] .toggle-on .toggle-thumb {
+  background-color: var(--ft-value-text, var(--color-text)) !important;
+}
+
+/* ── Switch3Way: sunken slot, raised block over the active option ───────── */
+
+[data-format-treatments~="panelBevel"] .switch3way-track {
+  background: var(--ft-sunken);
+  border: 0;
+}
+
+[data-format-treatments~="panelBevel"] .switch3way-option {
+  transition: none;
+}
+
+[data-format-treatments~="panelBevel"] .switch3way-indicator {
+  box-shadow: none !important;
+  transition: none;
+}
+
+/* ── Scrollbars: sunken track, raised thumb, 11px like a ProTracker button ── */
+
+[data-format-treatments~="panelBevel"] ::-webkit-scrollbar {
+  width: 11px;
+  height: 11px;
+}
+
+[data-format-treatments~="panelBevel"] ::-webkit-scrollbar-track {
+  background: var(--ft-sunken);
+}
+
+[data-format-treatments~="panelBevel"] ::-webkit-scrollbar-thumb,
+[data-format-treatments~="panelBevel"] ::-webkit-scrollbar-thumb:hover {
+  background: var(--ft-raised);
+}
+
+[data-format-treatments~="panelBevel"] ::-webkit-scrollbar-corner {
+  background: var(--color-bg-secondary);
+}
+
+/* Chrome uses ::-webkit-scrollbar only while scrollbar-color/-width are unset;
+   .scrollbar-modern sets them, so reset here (hidden scrollbars stay hidden). */
+[data-format-treatments~="panelBevel"] *:not(.scrollbar-hidden) {
+  scrollbar-color: auto;
+  scrollbar-width: auto;
+}

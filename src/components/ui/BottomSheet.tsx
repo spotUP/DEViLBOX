@@ -197,6 +197,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
       {/* Bottom Sheet */}
       <div
         ref={sheetRef}
+        data-ui="bottom-sheet"
         className="absolute bottom-0 left-0 right-0 bg-dark-bgSecondary rounded-t-2xl shadow-2xl flex flex-col"
         style={{
           height: `${currentHeight}px`,
