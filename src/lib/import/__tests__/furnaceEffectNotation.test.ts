@@ -113,7 +113,7 @@ describe('Meaningful Connection (ES5506) in Furnace effect notation', { timeout:
       cursor: { rowIndex: row, channelIndex: ch, columnType: 'effTyp', digitIndex: 1, noteColumnIndex: 0 },
       selection: null,
       playback: { row: 0, smoothOffset: 0, patternIndex: 0, isPlaying: false },
-      theme: new Proxy({}, { get: () => '#000' }) as never,
+      theme: new Proxy({}, { get: (_, k) => (k === 'textEffectParam' ? undefined : '#000') }) as never, // no parameter colour: the effect draws as one string
       ui: { rowHeight: 20, rowHighlightInterval: 4, columnVisibility: {} } as never,
       layout: { offsets: pat.channels.map((_, i) => i * 400), widths: pat.channels.map(() => 400), totalWidth: pat.channels.length * 400 },
       dragOver: null,

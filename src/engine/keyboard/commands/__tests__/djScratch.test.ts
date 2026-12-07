@@ -50,6 +50,7 @@ vi.mock('@stores/useUIStore', () => {
     useUIStore: {
       getState: () => state,
       setState: (p: unknown) => Object.assign(state, p),
+      subscribe: () => () => undefined, // useThemeStore subscribes at module load
     },
   };
 });
