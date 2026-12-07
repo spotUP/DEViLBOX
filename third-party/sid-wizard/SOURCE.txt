@@ -1,0 +1,10 @@
+SID-Wizard (C64 music editor) by Hermit Software (Mihaly Horvath), with help from Soci/Singular.
+Licence: Public Domain (as declared on https://sourceforge.net/projects/sid-wizard/, checked 2026-12-07).
+Fetched 2026-12-07 from the official SVN, https://svn.code.sf.net/p/sid-wizard/code/trunk (repository revision 398).
+Subset vendored, files unmodified:
+  README.txt, compile.sh
+  sources/: SWM-spec.src SWMconvert.c exporter.asm editor.asm Makefile
+  sources/include/: player.asm altplayers.inc playadapter.inc packdepack.inc datawriter.inc commonsubs.inc
+  reference-sid-exports/: bronkosaurus.sid euphoria.sid rain8580.sid  (from trunk/examples/sid-exports;
+     SID-Wizard's own .sid exports of the matching public/data/songs/sid-wizard/*.swm, used as a byte oracle)
+Not yet vendored (needed by exporter.asm/player.asm assembly): sources/settings.cfg, other include/*.inc.
