@@ -10,6 +10,7 @@
  * so every channel is on screen.
  */
 import { fitAndStretchChannelWidths } from './channelLayout';
+import { columnChars } from '@/lib/tracker/caretGeometry';
 import type { ColumnDef, FormatChannel } from '@/components/shared/format-editor-types';
 import type { FormatThemeLayers } from '@/stores/formatTheme';
 
@@ -33,7 +34,7 @@ export function formatGutterWidth(rowNumber?: FormatThemeLayers['rowNumber']): n
  * its columns instead of a parent's full width, where the stretch would spread the columns across it.
  */
 export function formatGridWidth(columns: readonly ColumnDef[]): number {
-  const content = columns.reduce((sum, col) => sum + col.charWidth * FORMAT_CHAR_WIDTH + FORMAT_COLUMN_GAP, 0) - FORMAT_COLUMN_GAP;
+  const content = columns.reduce((sum, col) => sum + columnChars(col) * FORMAT_CHAR_WIDTH + FORMAT_COLUMN_GAP, 0) - FORMAT_COLUMN_GAP;
   return FORMAT_GUTTER_WIDTH + content + FORMAT_CHANNEL_PAD;
 }
 
@@ -78,7 +79,7 @@ export function formatChannelLayout(input: FormatChannelLayoutInput): FormatChan
   for (const channel of formatChannels) {
     if (channel.hidden) { widths.push(0); continue; }
     const cols = channel.columns ?? formatColumns;
-    const contentWidth = cols.reduce((sum, col) => sum + col.charWidth * charWidth + columnGap, 0) - columnGap;
+    const contentWidth = cols.reduce((sum, col) => sum + columnChars(col) * charWidth + columnGap, 0) - columnGap;
     widths.push(contentWidth + channelPad);
   }
   const fitted = fitAndStretchChannelWidths(widths, leftEdge, availableWidth, fit, manualScale, cellStep ? { step: cellStep, pad: channelPad } : undefined);

@@ -339,7 +339,7 @@ export function parseMEDFile(buffer: ArrayBuffer, filename: string): TrackerSong
 
       return {
         id: `channel-${ch}`,
-        name: `Track ${ch + 1}`,
+        name: isMMD1Plus ? `${ch}` : `Track ${ch + 1}`, // OctaMED numbers its tracks from 0
         muted: false,
         solo: false,
         collapsed: false,

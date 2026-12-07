@@ -23,6 +23,8 @@ export interface ColumnDef {
   label: string;
   /** Width in monospace characters (e.g. 3 for "C-4") */
   charWidth: number;
+  /** Column step in characters when the full-word header is wider than the data (caretGeometry headerChars). */
+  headerChars?: number;
   /** Text color when cell has a value */
   color: string;
   /** Text color when cell is empty */
@@ -185,6 +187,7 @@ function parseColorToRgba(css: string): [number, number, number, number] {
 export function toColumnSpec(col: ColumnDef): ColumnSpec {
   return {
     charWidth: col.charWidth,
+    headerChars: col.headerChars,
     type: col.type === 'note' ? 'note' : 'hex',
     hexDigits: col.hexDigits ?? 2,
     emptyValue: col.emptyValue ?? 0,

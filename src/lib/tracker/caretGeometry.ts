@@ -37,6 +37,19 @@ export function noteColGroupWidth(charWidth: number, hasVolume = true): number {
   return charWidth * 3 + 4 + 4 + charWidth * 2 + 4 + (hasVolume ? charWidth * 2 + 4 : 0);
 }
 
+/**
+ * Characters a data-driven column advances by: its data glyphs, or more when its header is a full word
+ * (`headerChars`). The one width source for layout, hit-test, header, caret offset and both renderers.
+ */
+export function columnChars(col: { charWidth: number; headerChars?: number }): number {
+  return Math.max(col.charWidth, col.headerChars ?? 0);
+}
+
+/** `headerChars` for a header label: the 9px uppercase header font is about 0.55 of a grid character cell. */
+export function headerChars(label: string): number {
+  return Math.ceil(label.length * 0.55);
+}
+
 export interface CaretRect {
   offX: number;
   width: number;

@@ -27,7 +27,7 @@ import { FP_EFFECT_GLYPH } from '@/lib/import/formats/fpEffectGlyphs';
 import { MA_EFFECT_GLYPH } from '@/lib/import/formats/maEffectGlyphs';
 import { BTH_EFFECT_GLYPH } from '@/lib/import/formats/beathovenEffectGlyphs';
 import { CS_EFFECT_GLYPH } from '@/lib/import/formats/commandStreamEffectGlyphs';
-import { computeCaretRect, computeFieldRect, FIELD_OUTLINE_STYLE, noteColGroupWidth } from '@/lib/tracker/caretGeometry';
+import { columnChars, computeCaretRect, computeFieldRect, FIELD_OUTLINE_STYLE, noteColGroupWidth } from '@/lib/tracker/caretGeometry';
 import { emptyEffectText, furnaceEffectText } from '@/lib/tracker/effectNotation';
 import { anySoloActive, isChannelDimmed } from '@/lib/tracker/channelDim';
 import {
@@ -361,7 +361,7 @@ export class TrackerCanvas2DRenderer {
               ctx.fillStyle = `rgba(${Math.round(r*255)},${Math.round(g*255)},${Math.round(b*255)},${a})`;
             }
             ctx.fillText(str, px, y);
-            px += col.charWidth * cw + colGap;
+            px += columnChars(col) * cw + colGap;
           }
         } else {
           // FIXED-COLUMN PATH (Note / Inst / Vol / Eff)
@@ -446,7 +446,7 @@ export class TrackerCanvas2DRenderer {
         // DATA-DRIVEN column caret — span the numeric column.
         let offX = 0;
         for (let ci = 0; ci < colIdx && ci < chColumns.length; ci++) {
-          offX += chColumns[ci].charWidth * cw + colGap;
+          offX += columnChars(chColumns[ci]) * cw + colGap;
         }
         caretX = chanX + 2 + offX;
         caretW = (chColumns[colIdx]?.charWidth ?? 1) * cw;

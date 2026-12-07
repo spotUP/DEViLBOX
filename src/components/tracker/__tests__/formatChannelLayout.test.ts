@@ -5,6 +5,7 @@
  */
 import { describe, it, expect } from 'vitest';
 import { formatChannelLayout } from '../formatChannelLayout';
+import { columnChars, headerChars } from '@/lib/tracker/caretGeometry';
 import type { ColumnDef, FormatChannel } from '@/components/shared/format-editor-types';
 
 const col = (charWidth: number): ColumnDef => ({ key: `c${charWidth}`, label: '', charWidth } as ColumnDef);
@@ -22,6 +23,13 @@ describe('formatChannelLayout', () => {
     const l = formatChannelLayout({ ...base, formatChannels: [ch(), ch([col(4)])], availableWidth: 400 });
     expect(l.totalChannelsWidth).toBe(400);
     expect(l.channelOffsets[1]).toBe(40 + l.channelWidths[0]);
+  });
+  it('a full-word header widens its column: Instrument over two hex digits', () => {
+    const wide = { ...col(2), headerChars: headerChars('Instrument') } as ColumnDef;
+    expect(columnChars(wide)).toBe(6);
+    expect(columnChars(col(9))).toBe(9);
+    const l = formatChannelLayout({ ...base, formatColumns: [col(3), wide], formatChannels: [ch()], availableWidth: 50 });
+    expect(l.channelWidths).toEqual([3 * 8 + 4 + 6 * 8 + 40]);
   });
   it('never shrinks columns: a narrow canvas keeps the content width', () => {
     const l = formatChannelLayout({ ...base, formatChannels: [ch()], availableWidth: 50 });

@@ -928,7 +928,7 @@ function _parseSymphonieProFile(bytes: Uint8Array, filename: string): TrackerSon
 
           channels.push({
             id:           `channel-${ch}`,
-            name:         `Channel ${ch + 1}`,
+            name:         ch.toString().padStart(3, '0'), // the editor heads channels by number
             muted:        false,
             solo:         false,
             collapsed:    false,
@@ -972,7 +972,7 @@ function _parseSymphonieProFile(bytes: Uint8Array, filename: string): TrackerSon
     }));
     const emptyChannels: ChannelData[] = Array.from({ length: numChannels }, (_, ch) => ({
       id:           `channel-${ch}`,
-      name:         `Channel ${ch + 1}`,
+      name:         ch.toString().padStart(3, '0'), // the editor heads channels by number
       muted:        false,
       solo:         false,
       collapsed:    false,

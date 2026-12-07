@@ -146,6 +146,8 @@ export interface UIStateSnapshot {
 
 export interface ColumnSpec {
   charWidth: number;
+  /** Column step in characters when the header is wider than the data (caretGeometry columnChars). */
+  headerChars?: number;
   type: 'note' | 'hex';
   hexDigits: number;
   emptyValue: number;

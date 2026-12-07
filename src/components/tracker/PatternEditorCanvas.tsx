@@ -17,7 +17,7 @@ import { channelLayout, notifyChannelLayout, fitAndStretchChannelWidths, channel
 import { resolveWasmPattern } from './wasmPatternHold';
 import { computeChannelFollowScroll, createChannelFollowGate } from '@/lib/tracker/followScroll';
 import { resolveCellColumn } from '@/lib/tracker/cellHitTest';
-import { noteColGroupWidth } from '@/lib/tracker/caretGeometry';
+import { columnChars, noteColGroupWidth } from '@/lib/tracker/caretGeometry';
 import { effectiveColumnVisibility } from '@stores/useCursorStore';
 import { useEffectCellHover } from './useEffectCellHover';
 import { effectCellWidth } from '@/lib/tracker/effectNotation';
@@ -25,6 +25,7 @@ import { resolveScrollRow, resolveFormatViewRow } from '@/lib/tracker/playbackNa
 import { recordModeBorderClass } from '@/lib/tracker/patternEditorChrome';
 import { isChannelVisible } from '@/lib/tracker/visibleChannels';
 import { useVisibleChannelMask } from '@/hooks/tracker/useVisibleChannelMask';
+import { useSongCapabilities } from '@/hooks/useSongCapabilities';
 import { AutomationLanes } from './AutomationLanes';
 import { GlobalLaneCurves } from './GlobalLaneCurves';
 import { GlobalLaneHeader } from './GlobalLaneHeader';
@@ -463,6 +464,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   const CW = mobileCanvas ? M_CHAR_WIDTH : CHAR_WIDTH;
   // The row-number gutter holds the digits the theme's row number format asks for (TFMX card: 4 hex digits).
   const LINE_NUMBER_WIDTH = useThemeStore(s => formatGutterWidth(s.getCurrentTheme().layers?.rowNumber));
+  // Gutter header as the original editor words it ("Pos", "STEP").
+  const rowLabel = useSongCapabilities().ui?.rowLabel ?? 'ROW';
   const LNW = mobileCanvas ? M_LINE_NUMBER_WIDTH : LINE_NUMBER_WIDTH;
 
   // True when the GLOBAL FX column should reserve space at the left edge of
@@ -926,7 +929,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       let colIdx = 0;
       let px = 0;
       for (let ci = 0; ci < chCols.length; ci++) {
-        const colW = chCols[ci].charWidth * CHAR_WIDTH + FORMAT_COL_GAP;
+        const colW = columnChars(chCols[ci]) * CHAR_WIDTH + FORMAT_COL_GAP;
         if (localX < px + colW) { colIdx = ci; break; }
         px += colW;
         if (ci === chCols.length - 1) colIdx = ci;
@@ -3313,7 +3316,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                   className="flex-shrink-0 border-r border-dark-border flex items-center justify-center text-text-muted text-xs font-medium"
                   style={{ width: lnwPx }}
                 >
-                  ROW
+                  {rowLabel}
                 </div>
                 <div
                   ref={headerScrollRef}
@@ -3491,7 +3494,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                         >
                           {chCols.map((col, ci) => {
                             const colLeft = px;
-                            const colWidth = (col.charWidth * CHAR_WIDTH + FORMAT_COL_GAP) * fitScale;
+                            const colWidth = (columnChars(col) * CHAR_WIDTH + FORMAT_COL_GAP) * fitScale;
                             px += colWidth;
                             return (
                               <span
@@ -3520,7 +3523,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
               {/* Row number column header */}
               <div className="flex-shrink-0 px-2 text-text-muted text-xs font-medium text-center border-r border-dark-border flex items-center justify-center"
                    style={{ width: lnwPx }}>
-                ROW
+                {rowLabel}
               </div>
 
               {/* Scrollable channel headers */}

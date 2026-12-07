@@ -12,6 +12,7 @@ import type { ColumnDef, FormatChannel, OnCellChange } from '@/components/shared
 import { useFormatStore } from '@stores';
 import type { TFMXNativeData } from '@/types/tfmxNative';
 import { tfmxTrackstepCellEdit } from './tfmxAdapter';
+import { headerChars } from '@/lib/tracker/caretGeometry';
 
 export const TFMX_MATRIX_HEIGHT = 200;
 export const TFMX_MATRIX_COLLAPSED_HEIGHT = MATRIX_COLLAPSED_HEIGHT;
@@ -49,11 +50,11 @@ export const TFMXTrackstepMatrix: React.FC<TFMXTrackstepMatrixProps> = ({
   const setTrackstepVoice = useFormatStore(s => s.setTFMXTrackstepVoice);
 
   const formatColumns = useMemo<ColumnDef[]>(() => [{
-    key: 'pat', label: 'Pat', charWidth: 2, type: 'hex' as const, hexDigits: 2,
+    key: 'pat', label: 'Pattern', headerChars: headerChars('Pattern'), charWidth: 2, type: 'hex' as const, hexDigits: 2,
     color: '#e0a050', emptyColor: '#505050', emptyValue: undefined,
     formatter: (v: number) => v === PAT_STOP ? '--' : v === PAT_HOLD ? 'HD' : v >= PAT_EFFE ? 'EF' : hex2(v),
   }, {
-    key: 'trans', label: 'Tr', charWidth: 3, type: 'hex' as const, hexDigits: 2,
+    key: 'trans', label: 'Transpose', headerChars: headerChars('Transpose'), charWidth: 3, type: 'hex' as const, hexDigits: 2,
     color: '#e0a050', emptyColor: '#505050', emptyValue: undefined,
     formatter: (v: number) => v === 0xFFFF ? '...' : `${(v & 0x100) ? '-' : '+'}${hex2(v & 0xFF)}`,
   }], []);
@@ -82,8 +83,8 @@ export const TFMXTrackstepMatrix: React.FC<TFMXTrackstepMatrixProps> = ({
         patternLength: steps.length,
         rows,
         columns: [
-          { key: 'pat', label: `V${v}`, charWidth: 2, type: 'hex' as const, hexDigits: 2, color: '#e0a050', emptyColor: '#505050', emptyValue: undefined, formatter: patFormatter },
-          { key: 'trans', label: 'Tr', charWidth: 3, type: 'hex' as const, hexDigits: 2, color: '#e0a050', emptyColor: '#505050', emptyValue: undefined, formatter: transFormatter },
+          { key: 'pat', label: 'Pattern', headerChars: headerChars('Pattern'), charWidth: 2, type: 'hex' as const, hexDigits: 2, color: '#e0a050', emptyColor: '#505050', emptyValue: undefined, formatter: patFormatter },
+          { key: 'trans', label: 'Transpose', headerChars: headerChars('Transpose'), charWidth: 3, type: 'hex' as const, hexDigits: 2, color: '#e0a050', emptyColor: '#505050', emptyValue: undefined, formatter: transFormatter },
         ],
       });
     }

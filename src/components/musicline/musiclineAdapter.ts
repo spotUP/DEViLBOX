@@ -12,6 +12,7 @@
 
 import type { ColumnDef, FormatCell, FormatChannel, OnCellChange } from '@/components/shared/format-editor-types';
 import type { Pattern } from '@/types/tracker';
+import { headerChars } from '@/lib/tracker/caretGeometry';
 import { MusicLineEngine } from '@/engine/musicline/MusicLineEngine';
 import { useTrackerStore } from '@stores';
 import { ML_TRACK_CMD_FLAG } from '@/lib/import/formats/MusicLineParser';
@@ -67,7 +68,8 @@ export const MUSICLINE_COLUMNS: ColumnDef[] = [
   },
   {
     key: 'instrument',
-    label: 'Ins',
+    label: 'Instrument',
+    headerChars: headerChars('Instrument'),
     charWidth: 2,
     type: 'hex',
     color: COL_COLORS.inst,
@@ -78,7 +80,8 @@ export const MUSICLINE_COLUMNS: ColumnDef[] = [
   },
   {
     key: 'fx0',
-    label: 'FX1',
+    label: 'Effect 1',
+    headerChars: headerChars('Effect 1'),
     charWidth: 3,
     type: 'hex',
     color: COL_COLORS.fx,
@@ -89,7 +92,8 @@ export const MUSICLINE_COLUMNS: ColumnDef[] = [
   },
   {
     key: 'fx1',
-    label: 'FX2',
+    label: 'Effect 2',
+    headerChars: headerChars('Effect 2'),
     charWidth: 3,
     type: 'hex',
     color: COL_COLORS.fx,
@@ -100,7 +104,8 @@ export const MUSICLINE_COLUMNS: ColumnDef[] = [
   },
   {
     key: 'fx2',
-    label: 'FX3',
+    label: 'Effect 3',
+    headerChars: headerChars('Effect 3'),
     charWidth: 3,
     type: 'hex',
     color: COL_COLORS.fx,
@@ -111,7 +116,8 @@ export const MUSICLINE_COLUMNS: ColumnDef[] = [
   },
   {
     key: 'fx3',
-    label: 'FX4',
+    label: 'Effect 4',
+    headerChars: headerChars('Effect 4'),
     charWidth: 3,
     type: 'hex',
     color: COL_COLORS.fx,
@@ -122,7 +128,8 @@ export const MUSICLINE_COLUMNS: ColumnDef[] = [
   },
   {
     key: 'fx4',
-    label: 'FX5',
+    label: 'Effect 5',
+    headerChars: headerChars('Effect 5'),
     charWidth: 3,
     type: 'hex',
     color: COL_COLORS.fx,

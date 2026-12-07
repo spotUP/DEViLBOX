@@ -1216,7 +1216,7 @@ export function parseFCFile(buffer: ArrayBuffer, filename: string, moduleBase = 
       length: 32,
       channels: channelRows.map((rows, ch) => ({
         id: `channel-${ch}`,
-        name: `Channel ${ch + 1}`,
+        name: seq.pat[ch].toString(16).toUpperCase().padStart(2, '0'), // the voice's pattern number at this position
         muted: false,
         solo: false,
         collapsed: false,

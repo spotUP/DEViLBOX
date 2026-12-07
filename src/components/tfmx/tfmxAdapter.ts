@@ -7,6 +7,7 @@
 
 import type { ColumnDef, FormatCell, FormatChannel } from '@/components/shared/format-editor-types';
 import type { TFMXNativeData, TFMXPatternCommand, TFMXTrackstepEntry } from '@/types/tfmxNative';
+import { headerChars } from '@/lib/tracker/caretGeometry';
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -132,7 +133,8 @@ export const TFMX_PATTERN_COLUMNS: ColumnDef[] = [
   },
   {
     key: 'macro',
-    label: 'Mac',
+    label: 'Macro',
+    headerChars: headerChars('Macro'),
     charWidth: 2,
     type: 'hex',
     color: '#60e060',
@@ -143,7 +145,8 @@ export const TFMX_PATTERN_COLUMNS: ColumnDef[] = [
   },
   {
     key: 'wait',
-    label: 'Wt',
+    label: 'Wait',
+    headerChars: headerChars('Wait'),
     charWidth: 2,
     type: 'hex',
     color: '#60c0e0',
@@ -154,7 +157,8 @@ export const TFMX_PATTERN_COLUMNS: ColumnDef[] = [
   },
   {
     key: 'detune',
-    label: 'Dt',
+    label: 'Detune',
+    headerChars: headerChars('Detune'),
     charWidth: 2,
     type: 'hex',
     color: '#c080e0',

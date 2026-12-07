@@ -268,7 +268,7 @@ setFormatUi("cheesecutter", { family: "sid", usesSamples: false, chipFamilies: [
 setFormatUi("sid", { family: "stream", hasPatternGrid: false, usesSamples: false, chipFamilies: ["sid"], macros: false, wavetables: false, filter: "sid", timeMode: true }, "SID file");
 setFormatUi("hively", { family: "synth-engine", usesSamples: false, chipFamilies: ["wavetable"], macros: false, filter: "generic", limits: "HVL" }, "HivelyTracker");
 setFormatUi("klystrack", { family: "synth-engine", usesSamples: true, macros: false, filter: "generic" }, "Klystrack");
-setFormatUi("tfmx", { family: "synth-engine", usesSamples: true, chipFamilies: ["pcm"], macros: false, wavetables: false, filter: "none" });
+setFormatUi("tfmx", { family: "synth-engine", usesSamples: true, chipFamilies: ["pcm"], macros: false, wavetables: false, filter: "none", rowLabel: "STEP" });
 setFormatUi("sc68", { family: "stream", hasPatternGrid: false, usesSamples: false, chipFamilies: ["psg"], macros: false, wavetables: false, filter: "none", timeMode: true }, "SC68");
 setFormatUi("musicLine", { family: "synth-engine", usesSamples: true, chipFamilies: ["pcm"], macros: false, filter: "none" });
 // Column set only (the original editor's row: note, sample, one command). Every feature stays unrestricted.
@@ -277,7 +277,12 @@ setFormatUi("oktalyzer", { family: "sample-tracker", volumeColumn: false, effect
 setFormatUi("multiMediaSound", { family: "sample-tracker", volumeColumn: false, effectColumns: 1 });
 setFormatUi("musicAssembler", { family: "synth-engine", volumeColumn: false, effectColumns: 1 });
 // Fred Editor keeps its command columns (channel effectCols); only the volume column goes.
-setFormatUi("fredEditor", { family: "synth-engine", volumeColumn: false });
+setFormatUi("fredEditor", { family: "synth-engine", volumeColumn: false, rowLabel: "Pos" });
+// Sonic Arranger keeps every column (owner: volume stays); only the gutter header follows the editor.
+setFormatUi("sonicArranger", { family: "synth-engine", rowLabel: "Pos" });
+// MED (MMD0) and OctaMED (MMD1 and later): note, instrument, one command. MEDParser never writes volume or effect 2.
+setFormatUi("med_mmd0", { family: "sample-tracker", volumeColumn: false, effectColumns: 1 });
+setFormatUi("med_mmd1", { family: "sample-tracker", volumeColumn: false, effectColumns: 1 });
 // Dedicated editors per format (labels are the ones the tracker view and controls bar show).
 setFormatEditor("goattracker", { mode: "goattracker", label: "GoatTracker", barLabel: "GoatTracker · C64", transport: "own" });
 setFormatEditor("hively", { mode: "hively", label: "AHX / Hively", barLabel: "HivelyTracker · Amiga" });

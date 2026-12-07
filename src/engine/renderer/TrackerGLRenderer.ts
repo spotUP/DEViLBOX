@@ -29,7 +29,7 @@ import { FP_EFFECT_GLYPH } from '@/lib/import/formats/fpEffectGlyphs';
 import { MA_EFFECT_GLYPH } from '@/lib/import/formats/maEffectGlyphs';
 import { BTH_EFFECT_GLYPH } from '@/lib/import/formats/beathovenEffectGlyphs';
 import { CS_EFFECT_GLYPH } from '@/lib/import/formats/commandStreamEffectGlyphs';
-import { computeCaretRect, computeFieldRect, FIELD_OUTLINE_STYLE, noteColGroupWidth } from '@/lib/tracker/caretGeometry';
+import { columnChars, computeCaretRect, computeFieldRect, FIELD_OUTLINE_STYLE, noteColGroupWidth } from '@/lib/tracker/caretGeometry';
 import { effectCellWidth, emptyEffectText, furnaceEffectText } from '@/lib/tracker/effectNotation';
 import { anySoloActive, isChannelDimmed } from '@/lib/tracker/channelDim';
 import { noteValueToPitch, pitchName } from '@/lib/tracker/noteValue';
@@ -681,10 +681,10 @@ export class TrackerGLRenderer {
 
       if (!isNaN(colIdx) && chColumns) {
         // DATA-DRIVEN CURSOR — format mode uses numeric column indices
-        const dataContentWidth = chColumns.reduce((s, c) => s + c.charWidth * CHAR_WIDTH + COL_GAP, 0) - COL_GAP;
+        const dataContentWidth = chColumns.reduce((s, c) => s + columnChars(c) * CHAR_WIDTH + COL_GAP, 0) - COL_GAP;
         cursorX = colX + Math.floor((chW - dataContentWidth) / 2);
         for (let ci = 0; ci < colIdx && ci < chColumns.length; ci++) {
-          caretOffX += chColumns[ci].charWidth * CHAR_WIDTH + COL_GAP;
+          caretOffX += columnChars(chColumns[ci]) * CHAR_WIDTH + COL_GAP;
         }
         caretW = (chColumns[colIdx]?.charWidth ?? 1) * CHAR_WIDTH;
         fieldOffX = caretOffX;
@@ -882,7 +882,7 @@ export class TrackerGLRenderer {
         if (ui.columns && cell.params) {
           // DATA-DRIVEN PATH — renders custom format columns
           const chColumns = chData.columnSpecs ?? ui.columns;
-          const dataContentWidth = chColumns.reduce((s, c) => s + c.charWidth * CHAR_WIDTH + COL_GAP, 0) - COL_GAP;
+          const dataContentWidth = chColumns.reduce((s, c) => s + columnChars(c) * CHAR_WIDTH + COL_GAP, 0) - COL_GAP;
           const x = colX + Math.floor((chW - dataContentWidth) / 2);
           let px = x;
           for (let ci = 0; ci < chColumns.length; ci++) {
@@ -915,7 +915,7 @@ export class TrackerGLRenderer {
             if (!isEmpty || !ui.blankEmpty) {
               this.addGlyphString(str, px, gy, atlas, this.tmpColor, !isEmpty && bold);
             }
-            px += col.charWidth * CHAR_WIDTH + COL_GAP;
+            px += columnChars(col) * CHAR_WIDTH + COL_GAP;
           }
         } else {
           // FIXED-COLUMN PATH (note/inst/vol/eff) — supports multi-note columns

@@ -4,6 +4,7 @@
 
 import type { ColumnDef, FormatCell, FormatChannel, OnCellChange } from '@/components/shared/format-editor-types';
 import type { HivelyNativeData } from '@/types/tracker';
+import { headerChars } from '@/lib/tracker/caretGeometry';
 import type { HivelyConfig } from '@/types/instrument';
 
 const NOTE_NAMES = ['C-', 'C#', 'D-', 'D#', 'E-', 'F-', 'F#', 'G-', 'G#', 'A-', 'A#', 'B-'];
@@ -41,7 +42,8 @@ export const HIVELY_COLUMNS: ColumnDef[] = [
   },
   {
     key: 'instrument',
-    label: 'Ins',
+    label: 'Instrument',
+    headerChars: headerChars('Instrument'),
     charWidth: 2,
     type: 'hex',
     color: '#60e060',
@@ -52,7 +54,8 @@ export const HIVELY_COLUMNS: ColumnDef[] = [
   },
   {
     key: 'fx1',
-    label: 'Fx1',
+    label: 'Command',
+    headerChars: headerChars('Command'),
     charWidth: 3,
     type: 'hex',
     color: '#ffaa55',
@@ -63,7 +66,8 @@ export const HIVELY_COLUMNS: ColumnDef[] = [
   },
   {
     key: 'fx2',
-    label: 'Fx2',
+    label: 'Command 2',
+    headerChars: headerChars('Command 2'),
     charWidth: 3,
     type: 'hex',
     color: '#55aaff',
@@ -111,9 +115,10 @@ export function hivelyToFormatChannels(
     }
 
     const patternLength = rows.length || 64;
+    // Headed by the track number, as the AHX editor does; the transpose stays next to it (the position list shows both).
     const label = trackIdx >= 0
-      ? `CH${(ch + 1).toString().padStart(2, '0')}:T${trackIdx.toString().padStart(3, '0')}${transpose ? (transpose > 0 ? `+${transpose}` : `${transpose}`) : ''}`
-      : `CH${(ch + 1).toString().padStart(2, '0')}`;
+      ? `${trackIdx.toString().padStart(3, '0')}${transpose ? (transpose > 0 ? ` +${transpose}` : ` ${transpose}`) : ''}`
+      : '---';
 
     result.push({ label, patternLength, rows, trackIndex: trackIdx >= 0 ? trackIdx : undefined, isPatternChannel: true });
   }

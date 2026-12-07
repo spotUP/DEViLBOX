@@ -125,6 +125,8 @@ export interface FormatUiCapabilities {
   effectColumns?: number;
   /** False when a row has no volume column (volume is an effect command); absent = shown. */
   volumeColumn?: boolean;
+  /** Header of the row-number gutter as the original editor words it ("Pos", "STEP"); absent = "ROW". */
+  rowLabel?: string;
   /** Key into formatCompatibility FORMAT_LIMITS (until plan P-L0 moves limits onto the descriptor). */
   limits?: string;
 }
