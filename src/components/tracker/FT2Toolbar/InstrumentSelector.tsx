@@ -112,13 +112,17 @@ export const InstrumentSelector: React.FC<InstrumentSelectorProps> = () => {
       <span className="ft2-numeric-label">Instr:</span>
 
       {/* Clickable value that opens dropdown */}
-      <button
-        className="ft2-numeric-value cursor-pointer hover:bg-dark-bgHover"
+      {/* Same element and classes as FT2NumericInput's value, so every look styles it like its siblings */}
+      <span
+        role="button"
+        tabIndex={0}
+        className="ft2-numeric-value ft2-numeric-value-clickable"
         onClick={() => setShowDropdown(!showDropdown)}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setShowDropdown(!showDropdown); } }}
         title="Select instrument"
       >
         {formatValue(currentInstrumentId ?? 0)}
-      </button>
+      </span>
 
       {/* Up/Down arrows */}
       <div className="ft2-numeric-arrows">
