@@ -101,18 +101,8 @@ async function importTrackerModuleUnloaded(
         duration_ms: result.subsongs[0]?.duration_ms ?? 0,
       } : null);
     });
-    const sidInfo = parseSIDHeader(new Uint8Array(buf));
-    useFormatStore.getState().setSidMetadata(sidInfo ? {
-      format: sidInfo.format, version: sidInfo.version,
-      title: sidInfo.title, author: sidInfo.author, copyright: sidInfo.copyright,
-      chipModel: sidInfo.chipModel, clockSpeed: sidInfo.clockSpeed,
-      subsongs: sidInfo.subsongs, defaultSubsong: sidInfo.defaultSubsong,
-      currentSubsong: options.subsong ?? sidInfo.defaultSubsong,
-      secondSID: sidInfo.secondSID, thirdSID: sidInfo.thirdSID,
-    } : null);
   } else {
     useFormatStore.getState().setSongDBInfo(null);
-    useFormatStore.getState().setSidMetadata(null);
   }
 
   // ONE parse per format: parseModuleToSong, the parser the DJ decks, the
@@ -130,6 +120,18 @@ async function importTrackerModuleUnloaded(
   throwIfSongLoadCancelled();
   setSongLoadPhase('parse');
   const song = await parseModuleToSong(file, options.subsong, options.uadeMetadata, options.midiOptions, options.companionFiles);
+  // The PSID the song plays, not the file opened: a SID-Wizard .swm becomes a PSID in the parser,
+  // and its SID badge / info dialog (Chip Model Override) must see that header.
+  const sidBytes = song.c64SidFileData ?? (buf ? new Uint8Array(buf) : null);
+  const sidInfo = sidBytes ? parseSIDHeader(sidBytes) : null;
+  useFormatStore.getState().setSidMetadata(sidInfo ? {
+    format: sidInfo.format, version: sidInfo.version,
+    title: sidInfo.title, author: sidInfo.author, copyright: sidInfo.copyright,
+    chipModel: sidInfo.chipModel, clockSpeed: sidInfo.clockSpeed,
+    subsongs: sidInfo.subsongs, defaultSubsong: sidInfo.defaultSubsong,
+    currentSubsong: options.subsong ?? sidInfo.defaultSubsong,
+    secondSID: sidInfo.secondSID, thirdSID: sidInfo.thirdSID,
+  } : null);
   // The song keeps the companions it was opened with (a parser that does not store them, KDM): a reparse of the edited module needs them.
   if (options.companionFiles?.size && !song.uadeCompanionFiles) song.uadeCompanionFiles = options.companionFiles;
   if (!song.patterns.length) {

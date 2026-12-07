@@ -6,6 +6,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 import { join } from 'path';
+import { parseSIDHeader, sidPlaybackModel } from '@/lib/sid/SIDHeaderParser';
 
 interface SIDWizardWasmModule {
   _malloc(n: number): number;
@@ -37,6 +38,11 @@ describe('SID-Wizard wasm .swm -> PSID', () => {
       expect(len).toBeGreaterThan(0);
       const out = m.HEAPU8.slice(m._swm_result_ptr(), m._swm_result_ptr() + len);
       expect(Buffer.from(out).equals(Buffer.from(read(`third-party/sid-wizard/reference-sid-exports/${name}.sid`)))).toBe(true);
+      // The header says 8580; the SID Settings Chip Model Override (live store setting) picks the model the engine plays.
+      const header = parseSIDHeader(out);
+      expect(header?.chipModel).toBe('8580');
+      expect(sidPlaybackModel(header, 'auto')).toBe('8580');
+      expect(sidPlaybackModel(header, '6581')).toBe('6581');
     });
   }
 });
