@@ -298,6 +298,12 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "effectParam": "#9ed2ff",
         "rowNumber": "#9ed2ff",
         "separator": "#285586"
+      },
+      "chrome": {
+        "panel": "#2c3034",
+        "bevelLight": "#596169",
+        "bevelDark": "#0c1010",
+        "text": "#dfdfe3"
       }
     },
     "impulse-tracker-2": {
@@ -338,6 +344,12 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "separator": "#a0a0a0",
         "channelHeaderBg": "#f0f0f0",
         "channelHeaderText": "#000000"
+      },
+      "chrome": {
+        "panel": "#f0f0f0",
+        "bevelLight": "#ffffff",
+        "bevelDark": "#a0a0a0",
+        "text": "#000000"
       }
     },
     "furnace": {
@@ -376,6 +388,12 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "separator": "#404040",
         "channelHeaderBg": "#f0f0f0",
         "channelHeaderText": "#202020"
+      },
+      "chrome": {
+        "panel": "#f0f0f0",
+        "bevelLight": "#ffffff",
+        "bevelDark": "#808080",
+        "text": "#202020"
       }
     },
     "goattracker-2": {
@@ -426,6 +444,12 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "separator": "#113355",
         "channelHeaderBg": "#113355",
         "channelHeaderText": "#ffffff"
+      },
+      "chrome": {
+        "panel": "#446688",
+        "bevelLight": "#8899bb",
+        "bevelDark": "#113355",
+        "text": "#ffffff"
       }
     },
     "klystrack": {
@@ -440,6 +464,12 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumber": "#a0c9d0",
         "rowNumberBeat": "#ffffff",
         "channelHeaderText": "#ffffff"
+      },
+      "chrome": {
+        "panel": "#647073",
+        "bevelLight": "#87947f",
+        "bevelDark": "#000000",
+        "text": "#ffffff"
       }
     },
     "vortex-tracker-ii": {
@@ -476,6 +506,12 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "separator": "#a69255",
         "channelHeaderBg": "#a69255",
         "channelHeaderText": "#514528"
+      },
+      "chrome": {
+        "panel": "#a69255",
+        "bevelLight": "#bfa04d",
+        "bevelDark": "#90825b",
+        "text": "#554720"
       }
     },
     "scream-tracker-2": {
@@ -588,6 +624,12 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "separator": "#0c0c0f",
         "channelHeaderBg": "#1d2024",
         "channelHeaderText": "#43bdff"
+      },
+      "chrome": {
+        "panel": "#464646",
+        "bevelLight": "#494949",
+        "bevelDark": "#2c2c2c",
+        "text": "#ffffff"
       }
     },
     "deflemask": {
@@ -620,6 +662,12 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "separator": "#292929",
         "channelHeaderBg": "#292929",
         "channelHeaderText": "#CACACA"
+      },
+      "chrome": {
+        "panel": "#292929",
+        "bevelLight": "#555555",
+        "bevelDark": "#292929",
+        "text": "#b4b4b4"
       }
     },
     "madtracker-2": {
@@ -670,6 +718,12 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "separator": "#cdcce0",
         "channelHeaderBg": "#9b8791",
         "channelHeaderText": "#ffffff"
+      },
+      "chrome": {
+        "panel": "#988a94",
+        "bevelLight": "#f8f8f8",
+        "bevelDark": "#000000",
+        "text": "#c8c8d0"
       }
     },
     "octamed": {
@@ -686,6 +740,12 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumber": "#cccccc",
         "channelHeaderBg": "#000000",
         "channelHeaderText": "#ffaaaa"
+      },
+      "chrome": {
+        "panel": "#9a98a3",
+        "bevelLight": "#cdcdcd",
+        "bevelDark": "#646270",
+        "text": "#000007"
       }
     },
     "oktalyzer": {
@@ -766,6 +826,12 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "effect": "#ccccee",
         "effectParam": "#ccccee",
         "rowNumber": "#ccccee"
+      },
+      "chrome": {
+        "panel": "#2a6376",
+        "bevelLight": "#c4d4ec",
+        "bevelDark": "#040404",
+        "text": "#bdd2f0"
       }
     },
     "tfmx-editor": {
@@ -778,12 +844,24 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumber": "#48b848",
         "channelHeaderBg": "#000000",
         "channelHeaderText": "#7a7a79"
+      },
+      "chrome": {
+        "panel": "#9c9c9c",
+        "bevelLight": "#acacac",
+        "bevelDark": "#242424",
+        "text": "#1c1c1c"
       }
     },
     "digital-mugician": {
       "roles": {
         "channelHeaderBg": "#506090",
         "channelHeaderText": "#f0f0f0"
+      },
+      "chrome": {
+        "panel": "#556699",
+        "bevelLight": "#bbccdd",
+        "bevelDark": "#112255",
+        "text": "#bbccdd"
       }
     },
     "art-of-noise": {
@@ -811,6 +889,12 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumber": "#000000",
         "channelHeaderBg": "#818f88",
         "channelHeaderText": "#f7f9f8"
+      },
+      "chrome": {
+        "panel": "#aaaaaa",
+        "bevelLight": "#f0f8f4",
+        "bevelDark": "#000400",
+        "text": "#1c1c1c"
       }
     },
     "graoumf-tracker": {
@@ -822,6 +906,12 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "note": "#8080ff",
         "rowNumber": "#8080ff",
         "separator": "#a0a0a0"
+      },
+      "chrome": {
+        "panel": "#a0a0a0",
+        "bevelLight": "#c0c0c0",
+        "bevelDark": "#808080",
+        "text": "#000000"
       }
     },
     "symphonie-pro": {
@@ -837,6 +927,12 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumber": "#1a1a1a",
         "channelHeaderBg": "#949494",
         "channelHeaderText": "#1a1a1a"
+      },
+      "chrome": {
+        "panel": "#959595",
+        "bevelLight": "#d0d0d0",
+        "bevelDark": "#303030",
+        "text": "#1c1c1c"
       }
     },
     "music-assembler": {
@@ -849,6 +945,12 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "effectParam": "#f0f6ff",
         "channelHeaderBg": "#a050c0",
         "channelHeaderText": "#100040"
+      },
+      "chrome": {
+        "panel": "#c74145",
+        "bevelLight": "#f06060",
+        "bevelDark": "#902020",
+        "text": "#f0f6ff"
       }
     },
     "game-music-creator": {
@@ -913,6 +1015,12 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumberBeat": "#e7e7e7",
         "channelHeaderBg": "#596559",
         "channelHeaderText": "#eff7ef"
+      },
+      "chrome": {
+        "panel": "#596559",
+        "bevelLight": "#dbd2d2",
+        "bevelDark": "#100808",
+        "text": "#eff7ef"
       }
     },
     "tcb-tracker": {
@@ -928,6 +1036,12 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "separator": "#884838",
         "channelHeaderBg": "#884838",
         "channelHeaderText": "#a86868"
+      },
+      "chrome": {
+        "panel": "#804040",
+        "bevelLight": "#a06060",
+        "bevelDark": "#602020",
+        "text": "#a06060"
       }
     },
     "digital-tracker": {
@@ -942,6 +1056,12 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumberBeat": "#416161",
         "channelHeaderBg": "#515151",
         "channelHeaderText": "#c3c3c3"
+      },
+      "chrome": {
+        "panel": "#717179",
+        "bevelLight": "#a2a2aa",
+        "bevelDark": "#414149",
+        "text": "#c3c3c3"
       }
     },
     "music-maker-dire-cracks": {
@@ -1048,6 +1168,12 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumberBeat": "#d2f3f7",
         "channelHeaderBg": "#1e2c44",
         "channelHeaderText": "#d2f3f7"
+      },
+      "chrome": {
+        "panel": "#d4d0c8",
+        "bevelLight": "#ffffff",
+        "bevelDark": "#808080",
+        "text": "#000000"
       }
     },
     "composer-669": {
@@ -1119,6 +1245,12 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumberBeat": "#828282",
         "channelHeaderBg": "#828282",
         "channelHeaderText": "#c2c2c2"
+      },
+      "chrome": {
+        "panel": "#c2c2c2",
+        "bevelLight": "#ffffff",
+        "bevelDark": "#515151",
+        "text": "#000000"
       }
     },
     "ultra-tracker": {
@@ -1157,6 +1289,12 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumberBeat": "#458ebe",
         "channelHeaderBg": "#24384d",
         "channelHeaderText": "#cfd7df"
+      },
+      "chrome": {
+        "panel": "#2c5d7d",
+        "bevelLight": "#458ebe",
+        "bevelDark": "#24384d",
+        "text": "#cfd7df"
       }
     },
     "digitrakker": {
@@ -1176,6 +1314,12 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "separator": "#557dbe",
         "channelHeaderBg": "#305579",
         "channelHeaderText": "#cbcbcb"
+      },
+      "chrome": {
+        "panel": "#305579",
+        "bevelLight": "#557dbe",
+        "bevelDark": "#183051",
+        "text": "#cbcbcb"
       }
     },
     "real-tracker": {
@@ -1190,6 +1334,12 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumberBeat": "#a8a8a8",
         "channelHeaderBg": "#00a8a8",
         "channelHeaderText": "#000000"
+      },
+      "chrome": {
+        "panel": "#a8a8a8",
+        "bevelLight": "#dadada",
+        "bevelDark": "#545454",
+        "text": "#514528"
       }
     },
     "disorder-tracker-2": {
@@ -1254,6 +1404,12 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "separator": "#3a3a3a",
         "channelHeaderBg": "#a4a4a4",
         "channelHeaderText": "#1c1c1c"
+      },
+      "chrome": {
+        "panel": "#acaaa9",
+        "bevelLight": "#fcfcfc",
+        "bevelDark": "#000000",
+        "text": "#1c1c1c"
       }
     },
     "medley-sound": {
@@ -1281,6 +1437,12 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumberBeat": "#000000",
         "channelHeaderBg": "#d4d0c8",
         "channelHeaderText": "#000000"
+      },
+      "chrome": {
+        "panel": "#d4d0c8",
+        "bevelLight": "#ffffff",
+        "bevelDark": "#808080",
+        "text": "#000000"
       }
     }
   }
