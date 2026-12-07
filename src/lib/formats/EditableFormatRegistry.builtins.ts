@@ -68,7 +68,7 @@ registerEditableFormat({ formatId: "digiBooster", label: "DigiBooster", patternC
 registerEditableFormat({ formatId: "digiBoosterPro", label: "DigiBooster Pro", newSong: { template: "templates/digiBoosterPro.dbm" }, patternCodec: { kind: "variable" }, exporter: { module: "DigiBoosterProExporter", fn: "exportDigiBoosterPro", byLayout: true } });
 registerEditableFormat({ formatId: "digitalMugician", label: "Digital Mugician", newSong: { template: "templates/digitalMugician.dmu" }, patternCodec: { kind: "fixed" }, exporter: { module: "DigitalMugicianExporter", fn: "exportDigitalMugician", byLayout: true } });
 registerEditableFormat({ formatId: "digitalSymphony", label: "Digital Symphony", newSong: { template: "templates/digitalSymphony.dsym" }, patternCodec: { kind: "variable" }, exporter: { module: "DigitalSymphonyExporter", fn: "exportDigitalSymphony", ext: "dsym", byLayout: true } });
-registerEditableFormat({ formatId: "digitalSonixChrome", label: "", newSong: { template: "templates/digitalSonixChrome.dsc", name: "Digital Sonix Chrome" }, patternCodec: { kind: "fixed" }, exporter: { module: "DigitalSonixChromeExporter", fn: "exportDigitalSonixChrome", ext: "dsc", byLayout: true } });
+registerEditableFormat({ formatId: "digitalSonixChrome", label: "Digital Sonix Chrome", newSong: { template: "templates/digitalSonixChrome.dsc", name: "Digital Sonix Chrome" }, patternCodec: { kind: "fixed" }, exporter: { module: "DigitalSonixChromeExporter", fn: "exportDigitalSonixChrome", ext: "dsc", byLayout: true } });
 registerEditableFormat({ formatId: "dmf", label: "", patternCodec: { kind: "variable" } });
 registerEditableFormat({ formatId: "dsm_dyn", label: "", newSong: { template: "templates/dsm_dyn.dsm", name: "DSIK Sound Module" }, patternCodec: { kind: "fixed" }, exporter: { module: "DSMDynExporter", fn: "exportDSMDyn", byLayout: true } });
 registerEditableFormat({ formatId: "dss", label: "Digital Sound Studio", patternCodec: { kind: "fixed" } });
@@ -92,7 +92,7 @@ registerEditableFormat({ formatId: "stoneTracker", label: "StoneTracker", patter
 registerEditableFormat({ formatId: "daveLowe", label: "Dave Lowe", patternCodec: { kind: "variable" }, exporter: { module: "DaveLoweExporter", fn: "exportDaveLowe", ext: "dl", byLayout: true } });
 registerEditableFormat({ formatId: "speedySystem", label: "", patternCodec: { kind: "variable" }, exporter: { module: "SpeedySystemExporter", fn: "exportSpeedySystem", ext: "ss", byLayout: true } });
 registerEditableFormat({ formatId: "jeroenTel", label: "Jeroen Tel", patternCodec: { kind: "fixed" }, exporter: { module: "JeroenTelExporter", fn: "exportJeroenTel", ext: "jt", byLayout: true } });
-registerEditableFormat({ formatId: "jochenHippelST", label: "", newSong: { template: "templates/jochenHippelST.hst", name: "Jochen Hippel ST" }, patternCodec: { kind: "fixed" }, exporter: { module: "JochenHippelSTExporter", fn: "exportJochenHippelST", byLayout: true } });
+registerEditableFormat({ formatId: "jochenHippelST", label: "Jochen Hippel ST", newSong: { template: "templates/jochenHippelST.hst", name: "Jochen Hippel ST" }, patternCodec: { kind: "fixed" }, exporter: { module: "JochenHippelSTExporter", fn: "exportJochenHippelST", byLayout: true } });
 registerEditableFormat({ formatId: "hivelyAHX", label: "HivelyTracker", patternCodec: { kind: "fixed" } });
 registerEditableFormat({ formatId: "hivelyHVL", label: "HivelyTracker", patternCodec: { kind: "variable" } });
 registerEditableFormat({ formatId: "ice", label: "IceTracker", patternCodec: { kind: "fixed" } });
@@ -270,6 +270,13 @@ setFormatUi("klystrack", { family: "synth-engine", usesSamples: true, macros: fa
 setFormatUi("tfmx", { family: "synth-engine", usesSamples: true, chipFamilies: ["pcm"], macros: false, wavetables: false, filter: "none" });
 setFormatUi("sc68", { family: "stream", hasPatternGrid: false, usesSamples: false, chipFamilies: ["psg"], macros: false, wavetables: false, filter: "none", timeMode: true }, "SC68");
 setFormatUi("musicLine", { family: "synth-engine", usesSamples: true, chipFamilies: ["pcm"], macros: false, filter: "none" });
+// Column set only (the original editor's row: note, sample, one command). Every feature stays unrestricted.
+// Not listed on purpose: Sonic Arranger, Future Composer and Symphonie Pro importers write the volume column.
+setFormatUi("oktalyzer", { family: "sample-tracker", volumeColumn: false, effectColumns: 1 });
+setFormatUi("multiMediaSound", { family: "sample-tracker", volumeColumn: false, effectColumns: 1 });
+setFormatUi("musicAssembler", { family: "synth-engine", volumeColumn: false, effectColumns: 1 });
+// Fred Editor keeps its command columns (channel effectCols); only the volume column goes.
+setFormatUi("fredEditor", { family: "synth-engine", volumeColumn: false });
 // Dedicated editors per format (labels are the ones the tracker view and controls bar show).
 setFormatEditor("goattracker", { mode: "goattracker", label: "GoatTracker", barLabel: "GoatTracker · C64", transport: "own" });
 setFormatEditor("hively", { mode: "hively", label: "AHX / Hively", barLabel: "HivelyTracker · Amiga" });
