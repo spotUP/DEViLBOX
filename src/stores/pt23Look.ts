@@ -47,6 +47,8 @@ function build(): FormatThemeRegistry {
           error: base.chrome?.text ?? undefined, success: base.chrome?.text ?? undefined, warning: base.chrome?.text ?? undefined,
           accentGlow: 'rgba(119, 0, 119, 0.5)', // selection: pt2-clone PAL_TEXTMARK #770077 (pt2_textedit.c)
           cellEmpty: roles.note ?? undefined,
+          // pt2-clone vuMeterColors (gfx/pt2_gfx_vumeter.c): green at the foot, yellow, red at the top.
+          vuMeter: '#00ee00', vuMeterRamp: ['#00ee00', '#ffff00', '#ff0000'],
           trackerCenterLine: roles.cursorRowBg ?? undefined, // solid current row, no glow
           fontFamily: font, buttonRadius: '0',
         },

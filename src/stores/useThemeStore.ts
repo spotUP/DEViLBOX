@@ -94,6 +94,7 @@ export interface ThemeColors {
   trackerHeaderBg?: string;
   trackerHeaderText?: string;
   vuMeter?: string;                // channel VU meters; falls back to green/yellow/red segments (fill style: accent)
+  vuMeterRamp?: [string, string, string]; // segment colours low/mid/high; wins over vuMeter for segments
   // Instrument editors: canvas-drawn graphs (envelope, wave, table) and knobs
   graphBg?: string;
   graphLine?: string;

@@ -218,6 +218,7 @@ export const ChannelVUMeters: React.FC<ChannelVUMetersProps> = memo(({ channelOf
       // Read theme accent color from store (avoids expensive getComputedStyle per frame)
       const themeColors = useThemeStore.getState().getCurrentTheme().colors;
       const vuColor = themeColors.vuMeter; // set only by a format palette
+      const vuRamp = themeColors.vuMeterRamp;
       const accentRaw = vuColor || themeColors.accent || '#22c55e';
       const [ar, ag, ab] = parseColor(accentRaw);
 
@@ -317,7 +318,9 @@ export const ChannelVUMeters: React.FC<ChannelVUMetersProps> = memo(({ channelOf
 
             // Determine color
             let color: string;
-            if (vuColor) {
+            if (vuRamp) {
+              color = vuRamp[ratio < 0.6 ? 0 : ratio < 0.85 ? 1 : 2];
+            } else if (vuColor) {
               color = vuColor;
             } else if (ratio < 0.6) {
               color = COLOR_GREEN;
