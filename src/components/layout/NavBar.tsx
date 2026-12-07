@@ -18,6 +18,7 @@ import { isElectron } from '@utils/electron';
 import { useNavBar } from '@hooks/views/useNavBar';
 import { VIEW_OPTIONS, switchView } from '@/constants/viewOptions';
 import { useUIStore } from '@stores';
+import { useThemeStore } from '@stores/useThemeStore';
 import { useTourStore } from '@stores/useTourStore';
 import { useProjectStore } from '@stores/useProjectStore';
 import { useTabsStore } from '@stores/useTabsStore';
@@ -31,6 +32,8 @@ import { CinterShrinklerReadout } from '@components/tracker/FT2Toolbar/CinterShr
 
 const NavBarComponent: React.FC = () => {
   const n = useNavBar();
+  // Platform logos from the design card (e.g. Amiga tick-mark), right end of the bar.
+  const platformLogos = useThemeStore((s) => s.getCurrentTheme().layers?.logos);
   const activeSongInfo = useActiveTabSongInfo(n.tabs.find((t) => t.id === n.activeTabId)?.name ?? '');
 
   const editorFullscreen = useUIStore((state) => state.editorFullscreen);
@@ -313,6 +316,9 @@ const NavBarComponent: React.FC = () => {
               )}
             </div>
           )}
+          {platformLogos?.map((logo) => (
+            <img key={logo} src={`/images/platform-logos/${logo}`} alt="" className="h-[1lh] w-auto" />
+          ))}
         </div>
       </nav>
 

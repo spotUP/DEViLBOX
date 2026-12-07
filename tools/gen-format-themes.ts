@@ -25,7 +25,18 @@ const extensionKey = (name: string) => {
   return hit.length === 1 ? `${hit[0].key.toLowerCase()}.${norm(name)}` : undefined;
 };
 
-const platforms: Record<string, { roles: Record<string, string>; chrome?: Chrome }> = {};
+// Platform logos come from the design cards (index.html): `logo:` per card, plus the
+// Amiga checkmark on every `hud:'amiga'` card. Card names drop their "Amiga: " prefix.
+const slugOf = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const cardLogos = new Map<string, string[]>();
+for (const line of readFileSync('thoughts/shared/design/editor-palettes/index.html', 'utf8').split('\n')) {
+  const name = line.match(/\{ ?name:'([^']+)'/)?.[1];
+  const logo = line.match(/logo:'logos\/([^']+)'/)?.[1];
+  if (!name || !logo) continue;
+  cardLogos.set(slugOf(name.replace(/^Amiga: /, '')), [logo, ...(/hud:'amiga'/.test(line) ? ['amiga-checkmark.svg'] : [])]);
+}
+
+const platforms: Record<string, { roles: Record<string, string>; chrome?: Chrome; layers?: { logos: string[] } }> = {};
 const formats: Record<string, { platform: string }> = {};
 const noRoles: string[] = [];
 const noFormat: string[] = [];
@@ -33,7 +44,7 @@ const noFormat: string[] = [];
 for (const e of sheet.editors) {
   const roles = Object.fromEntries(Object.entries(e.roles).filter((r): r is [string, string] => typeof r[1] === 'string'));
   if (!Object.keys(roles).length) { noRoles.push(`${e.editor} (${e.status})`); continue; }
-  const slug = e.editor.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const slug = slugOf(e.editor);
   const keys = e.formats.flatMap((name) => {
     const key = keyByLabel.get(norm(name)) ?? extensionKey(name);
     if (!key) noFormat.push(`${e.editor}: ${name}`);
@@ -41,7 +52,8 @@ for (const e of sheet.editors) {
   });
   if (!keys.length) continue;
   const { panel, bevelLight, bevelDark, text } = e.chrome ?? {};
-  platforms[slug] = { roles, ...(e.chrome ? { chrome: { panel, bevelLight, bevelDark, text } } : {}) };
+  const logos = cardLogos.get(slug);
+  platforms[slug] = { roles, ...(e.chrome ? { chrome: { panel, bevelLight, bevelDark, text } } : {}), ...(logos ? { layers: { logos } } : {}) };
   for (const key of keys) {
     if (formats[key]) throw new Error(`format ${key} claimed by ${formats[key].platform} and ${slug}`);
     formats[key] = { platform: slug };
