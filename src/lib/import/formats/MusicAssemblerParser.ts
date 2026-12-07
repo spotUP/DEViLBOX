@@ -210,7 +210,7 @@ function parseMusicAssembler(bytes: Uint8Array, filename: string, precomputedWal
       length: 64,
       channels: Array.from({ length: 4 }, (_, chIdx) => ({
         id: `channel-${chIdx}`,
-        name: `Channel ${chIdx + 1}`,
+        name: `Track ${chIdx + 1}`,
         muted: false, solo: false, collapsed: false,
         volume: 100,
         pan: chIdx === 0 || chIdx === 2 ? -50 : 50,

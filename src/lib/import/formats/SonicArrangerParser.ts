@@ -904,7 +904,7 @@ export async function parseSonicArrangerFile(
     builtPatterns.push({
       id: 'pattern-0', name: 'Pattern 0', length: 64,
       channels: Array.from({ length: 4 }, (_, ch) => ({
-        id: `channel-${ch}`, name: `Channel ${ch + 1}`,
+        id: `channel-${ch}`, name: `Voice ${ch + 1}`,
         muted: false, solo: false, collapsed: false,
         volume: 100, pan: PANNING[ch], instrumentId: null, color: null,
         rows: Array.from({ length: 64 }, (): TrackerCell => ({

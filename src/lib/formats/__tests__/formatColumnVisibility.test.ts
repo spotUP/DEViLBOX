@@ -22,6 +22,22 @@ describe('formatColumnVisibility', () => {
   it('a song with no format identity is unrestricted', () => {
     expect(visFor(null)).toBe(all);
   });
+  // Editor-palette cards (thoughts/shared/design/editor-palettes, LAY okt / mms / ma / fred): the grid shows the original editor's columns.
+  const visForId = (activeFormatId: string) => formatColumnVisibility(all, songCapabilities({ activeFormatId }, FORMAT_LIMITS));
+  it.each(['oktalyzer', 'multiMediaSound', 'musicAssembler'])('%s shows note, instrument and one effect column', (id) => {
+    expect(visForId(id)).toMatchObject({ note: true, instrument: true, volume: false, effect: true, effect2: false, pan: true });
+  });
+  it('Fred Editor drops the volume column and keeps its command columns', () => {
+    expect(visForId('fredEditor')).toMatchObject({ volume: false, effect: true, effect2: true });
+  });
+  it('a column-set entry restricts no feature', () => {
+    const caps = songCapabilities({ activeFormatId: 'oktalyzer' }, FORMAT_LIMITS);
+    for (const cap of ['fm', 'filter', 'macros', 'wavetables', 'samples', 'envelopes', 'pattern-grid'] as const) expect(caps.has(cap)).toBe(true);
+    expect(caps.effectFits(0x21)).toBe(true);
+  });
+  it('formats whose importer writes the volume column keep it', () => {
+    for (const id of ['sonicArranger', 'futureComposer', 'symphoniePro']) expect(visForId(id)).toBe(all);
+  });
   it('a user-hidden column stays hidden', () => {
     expect(formatColumnVisibility({ ...all, volume: false }, songCapabilities({ songFormat: 'XM' }, FORMAT_LIMITS)).volume).toBe(false);
   });

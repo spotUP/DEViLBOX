@@ -184,7 +184,7 @@ export function limitCellEntry(
 export function formatColumnVisibility<T extends { volume: boolean; effect2: boolean; pan: boolean }>(
   vis: T, caps: Pick<SongCapabilities, 'ui' | 'limits'>,
 ): T {
-  const noVolume = caps.limits?.volumeColumn === 'none';
+  const noVolume = caps.limits?.volumeColumn === 'none' || caps.ui?.volumeColumn === false;
   const noEffect2 = caps.ui?.effectColumns !== undefined && caps.ui.effectColumns < 2;
   const noPan = caps.limits?.supportsPanning === false;
   if (!noVolume && !noEffect2 && !noPan) return vis;

@@ -312,7 +312,7 @@ export async function parseFredEditorFile(
       const effectCols = Math.max(...rows.map(fredCellEffectColumns));
       return {
         id: `channel-${ch}`,
-        name: `Channel ${ch + 1}`,
+        name: `Track ${ch + 1}`,
         muted: false,
         solo: false,
         collapsed: false,

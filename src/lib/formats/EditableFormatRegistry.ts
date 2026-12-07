@@ -123,6 +123,8 @@ export interface FormatUiCapabilities {
   /** Most note / effect columns a channel can store; absent = the editor maximum. */
   noteColumns?: number;
   effectColumns?: number;
+  /** False when a row has no volume column (volume is an effect command); absent = shown. */
+  volumeColumn?: boolean;
   /** Key into formatCompatibility FORMAT_LIMITS (until plan P-L0 moves limits onto the descriptor). */
   limits?: string;
 }
