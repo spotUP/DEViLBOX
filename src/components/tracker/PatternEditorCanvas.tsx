@@ -25,7 +25,8 @@ import { resolveScrollRow, resolveFormatViewRow } from '@/lib/tracker/playbackNa
 import { recordModeBorderClass } from '@/lib/tracker/patternEditorChrome';
 import { isChannelVisible } from '@/lib/tracker/visibleChannels';
 import { useVisibleChannelMask } from '@/hooks/tracker/useVisibleChannelMask';
-import { useSongCapabilities } from '@/hooks/useSongCapabilities';
+import { useSongCapabilities, activeSongCapabilities } from '@/hooks/useSongCapabilities';
+import { formatEffectColumns } from '@/lib/formats/songCapabilities';
 import { AutomationLanes } from './AutomationLanes';
 import { GlobalLaneCurves } from './GlobalLaneCurves';
 import { GlobalLaneHeader } from './GlobalLaneHeader';
@@ -573,7 +574,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       } else if (isCollapsed) {
         minWidths.push(noteWidth + (mobileCanvas ? 64 : COLLAPSED_CHANNEL_PAD));
       } else {
-        const effectCols = channel?.channelMeta?.effectCols ?? 2;
+        const effectCols = formatEffectColumns(channel?.channelMeta?.effectCols, activeSongCapabilities().ui);
         const effectWidth = effectCols * effectCellWidth(CW, channel?.channelMeta?.effectNotation);
         const noteCols = channel?.channelMeta?.noteCols ?? 1;
         const extraNoteColWidth = (noteCols - 1) * (noteWidth + CW * 4 + 12);
@@ -788,7 +789,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     const hasAcid = cell?.flag1 !== undefined || cell?.flag2 !== undefined;
     const hasProb = cell?.probability !== undefined;
     const hasOrn = cell?.ornament !== undefined;
-    const effectCols = channel?.channelMeta?.effectCols ?? 2;
+    const effectCols = formatEffectColumns(channel?.channelMeta?.effectCols, activeSongCapabilities().ui);
     const totalNoteCols = channel?.channelMeta?.noteCols ?? 1;
     // For multi-note cols: each group = note+inst+vol+gaps
     const hasVolume = effectiveColumnVisibility().volume;
@@ -1684,7 +1685,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
           muted: ch.muted,
           solo: ch.solo,
           collapsed: ch.collapsed,
-          effectCols: ch.channelMeta?.effectCols ?? 2,
+          effectCols: formatEffectColumns(ch.channelMeta?.effectCols, activeSongCapabilities().ui),
           effectNotation: ch.channelMeta?.effectNotation,
           noteCols: ch.channelMeta?.noteCols,
           noteColDelay: ch.channelMeta?.noteColDelay,
@@ -2478,7 +2479,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
               channels: p.channels.map((ch): ChannelSnapshot => ({
                 id: ch.id, name: ch.name, color: ch.color ?? undefined,
                 muted: ch.muted, solo: ch.solo, collapsed: ch.collapsed,
-                effectCols: ch.channelMeta?.effectCols ?? 2,
+                effectCols: formatEffectColumns(ch.channelMeta?.effectCols, activeSongCapabilities().ui),
                 effectNotation: ch.channelMeta?.effectNotation,
                 noteCols: ch.channelMeta?.noteCols,
                 noteColDelay: ch.channelMeta?.noteColDelay,

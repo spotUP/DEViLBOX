@@ -20,3 +20,12 @@ export function useSongCapabilities(): SongCapabilities {
   // useMemo: caps carries closures; a stable object keeps memoised consumers from re-rendering.
   return useMemo(() => songCapabilities(input, FORMAT_LIMITS), [input]);
 }
+
+/** Capabilities of the loaded song outside React (stores, input handlers, MCP): same input as the hook. */
+export function activeSongCapabilities(): SongCapabilities {
+  const f = useFormatStore.getState();
+  return songCapabilities({
+    activeFormatId: f.activeFormatId, editorMode: f.editorMode, songFormat: f.songFormat,
+    hasRawSid: f.c64SidFileData != null, chipIds: f.furnaceNative?.chipIds,
+  }, FORMAT_LIMITS);
+}

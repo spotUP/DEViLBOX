@@ -176,6 +176,43 @@ export function limitCellEntry(
   }
 }
 
+/** Cell fields a write carries that the format limits cover, and the limitCellEntry check each uses. */
+const LIMITED_CELL_FIELDS = [
+  ['note', 'note'], ['instrument', 'instrument'], ['volume', 'volumeColumn'], ['eff', 'effectParam'], ['eff2', 'effectParam'],
+] as const;
+export type LimitedCellField = typeof LIMITED_CELL_FIELDS[number][0];
+type LimitedCellValues = Partial<Record<LimitedCellField | 'effTyp' | 'effTyp2', number>>;
+
+/**
+ * limitCellEntry over every limited field a cell write carries (paste, fill, interpolate, MCP, context menu):
+ * `patch` with clamped values and the refused fields left out, the refused field names and the first reason.
+ * `base` (the cell before the write) supplies the effect type when the write sets a parameter only.
+ */
+export function limitCellPatch<T extends LimitedCellValues>(
+  limits: FormatConstraints | null, patch: T, base: LimitedCellValues = {},
+): { patch: T; refused: LimitedCellField[]; reason: string | null } {
+  const out: T = { ...patch };
+  const refused: LimitedCellField[] = [];
+  let reason: string | null = null;
+  for (const [field, entry] of LIMITED_CELL_FIELDS) {
+    const value = patch[field];
+    if (typeof value !== 'number') continue;
+    const effTyp = field === 'eff' ? (patch.effTyp ?? base.effTyp) : field === 'eff2' ? (patch.effTyp2 ?? base.effTyp2) : undefined;
+    const r = limitCellEntry(limits, entry, value, effTyp);
+    if (r.ok) { (out as LimitedCellValues)[field] = r.value; continue; }
+    delete (out as LimitedCellValues)[field];
+    refused.push(field);
+    reason ??= r.reason;
+  }
+  return { patch: out, refused, reason };
+}
+
+/** Effect columns a channel draws: its imported count (default 2), capped at what the format stores (S3M: 1). */
+export function formatEffectColumns(metaCols: number | undefined, ui: SongCapabilities['ui']): number {
+  const n = metaCols ?? 2;
+  return ui?.effectColumns !== undefined ? Math.min(n, ui.effectColumns) : n;
+}
+
 /**
  * Column visibility with the columns the song's format lacks switched off. The stored user
  * toggles stay untouched, so a toggle cannot bring back a column the format has no place for.

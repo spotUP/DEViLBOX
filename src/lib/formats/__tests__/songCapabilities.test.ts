@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { songCapabilities, resolveCapabilityFormatId, trackerViewFits, limitCellEntry } from '../songCapabilities';
+import { songCapabilities, resolveCapabilityFormatId, trackerViewFits, limitCellEntry, limitCellPatch, formatEffectColumns } from '../songCapabilities';
 import { FORMAT_LIMITS } from '@lib/formatCompatibility';
 import type { FormatConstraints } from '@lib/formatCompatibility';
 
@@ -189,5 +189,28 @@ describe('limitedEntry: the gate keyboard and mobile entry share', () => {
     expect(limitedEntry('effectParam', 0x99, 0x0c)).toBe(0x40);
     useFormatStore.setState({ activeFormatId: null });
     expect(limitedEntry('note', -12)).toBe(-12);
+  });
+});
+
+describe('limitCellPatch: one limit path for every cell writer (store setCell, bulk-edit post-pass)', () => {
+  const { MOD } = FORMAT_LIMITS;
+
+  it('drops refused fields, clamps the rest, reads the effect type from the existing cell', () => {
+    const r = limitCellPatch(MOD, { volume: 0x30, instrument: 200, eff: 0x7f }, { effTyp: 0x0c });
+    expect(r.refused).toEqual(['volume']);
+    expect(r.reason).toBe('MOD has no volume column');
+    expect(r.patch).toEqual({ instrument: 31, eff: 0x40 });
+  });
+
+  it('passes everything through when the song has no limits', () => {
+    expect(limitCellPatch(null, { volume: 0xc8, instrument: 200 })).toEqual({ patch: { volume: 0xc8, instrument: 200 }, refused: [], reason: null });
+  });
+});
+
+describe('formatEffectColumns: drawn effect columns follow the format', () => {
+  it('caps the imported count at the format count, leaves unrestricted songs alone', () => {
+    expect(formatEffectColumns(2, { effectColumns: 1 } as never)).toBe(1);
+    expect(formatEffectColumns(undefined, null)).toBe(2);
+    expect(formatEffectColumns(4, { effectColumns: 8 } as never)).toBe(4);
   });
 });

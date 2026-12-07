@@ -22,20 +22,14 @@ import { effectNotationOf, furnaceEffectTypeAfterDigit } from '@lib/tracker/effe
 import { applyVolumeHighNibble, applyVolumeLowNibble } from '@lib/tracker/volumeColumnEdit';
 import { useFormatStore } from '@stores/useFormatStore';
 import { notify } from '@/stores/useNotificationStore';
-import { songCapabilities, limitCellEntry, type CellEntryField, type SongCapabilities } from '@/lib/formats/songCapabilities';
-import { FORMAT_LIMITS } from '@/lib/formatCompatibility';
+import { limitCellEntry, type CellEntryField } from '@/lib/formats/songCapabilities';
+import { activeSongCapabilities } from '@/hooks/useSongCapabilities';
 import { neoGeoDroppedEffectWarning } from '@/lib/export/neogeo/neoGeoChannelEffects';
 
 // One warning per dropped message (channel kind + effect) per session; entry is never blocked.
 const warnedDroppedEffects = new Set<string>();
 
-function activeCapabilities(): SongCapabilities {
-  const f = useFormatStore.getState();
-  return songCapabilities({
-    activeFormatId: f.activeFormatId, editorMode: f.editorMode, songFormat: f.songFormat,
-    hasRawSid: f.c64SidFileData != null, chipIds: f.furnaceNative?.chipIds,
-  }, FORMAT_LIMITS);
-}
+const activeCapabilities = activeSongCapabilities;
 
 /** Format effect gate for typed entry: same rule as the effect picker (songCapabilities.effectFits). Warns and returns true when refused.
  *  Furnace-notation entry is not gated: those cells hold Furnace codes, and Furnace has no effectTypes list. */

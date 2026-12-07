@@ -68,6 +68,8 @@ const useEditorStore = {
   get setState() { return getEditorStoreRef().setState as typeof _EditorStoreType.setState; },
 };
 import { useFormatStore } from './useFormatStore';
+import { activeSongCapabilities } from '@/hooks/useSongCapabilities';
+import { limitCellPatch, type LimitedCellField } from '@/lib/formats/songCapabilities';
 import { orderSubsongsOf } from '@/lib/tracker/orderWalk';
 import { useMixerStore } from './useMixerStore';
 import { useUIStore } from './useUIStore';
@@ -273,24 +275,42 @@ function cosoRefusesNote(cellUpdate: Partial<TrackerCell>): boolean {
  * A paste or transpose may land a note of one voice kind (say an FM voice) on a
  * channel of another (an ADPCM channel). After the operation's write, put back
  * every cell that now holds such a note and tell the user once, however many
- * cells that was. Cells of the operation that fit stay written.
+ * cells that was. Cells of the operation that fit stay written. Every changed
+ * cell also passes the format limits (limitCellPatch, the typed-entry check):
+ * values the format cannot store go back, ranged ones clamp.
  */
-function refuseWrongKindCells(patternIndex: number, before: Pattern): void {
+function refuseUnstorableCells(patternIndex: number, before: Pattern): void {
   const after = useTrackerStore.getState().patterns[patternIndex];
   if (!after) return;
   const refused: Array<{ ch: number; row: number }> = [];
   let firstError: string | null = null;
+  // Format limits (songCapabilities.limitCellEntry, same check as typed entry): refused values go back to the old cell, ranged ones clamp.
+  const limits = activeSongCapabilities().limits;
+  const limited: Array<{ ch: number; row: number; fix: Partial<Record<LimitedCellField, number>> }> = [];
+  let limitRefusedCount = 0;
+  let limitReason: string | null = null;
   after.channels.forEach((channel, ch) => {
     channel.rows.forEach((cell, row) => {
       const old = before.channels[ch]?.rows[row];
-      if (!old || (old.note === cell.note && old.instrument === cell.instrument)) return;
-      const error = noteVoiceKindError(ch, cell);
-      if (!error) return;
-      refused.push({ ch, row });
-      firstError ??= error;
+      if (!old || old === cell) return;
+      if (old.note !== cell.note || old.instrument !== cell.instrument) {
+        const error = noteVoiceKindError(ch, cell);
+        if (error) {
+          refused.push({ ch, row });
+          firstError ??= error;
+        }
+      }
+      const changed: Partial<Record<LimitedCellField, number>> = {};
+      for (const f of ['note', 'instrument', 'volume', 'eff', 'eff2'] as const) if (old[f] !== cell[f]) changed[f] = cell[f];
+      const lim = limitCellPatch(limits, { ...changed, effTyp: cell.effTyp, effTyp2: cell.effTyp2 });
+      const fix: Partial<Record<LimitedCellField, number>> = {};
+      for (const f of lim.refused) fix[f] = old[f];
+      for (const f of Object.keys(changed) as LimitedCellField[]) if (lim.patch[f] !== undefined && lim.patch[f] !== cell[f]) fix[f] = lim.patch[f];
+      if (Object.keys(fix).length) limited.push({ ch, row, fix });
+      if (lim.refused.length) { limitRefusedCount++; limitReason ??= lim.reason; }
     });
   });
-  if (!refused.length) return;
+  if (!refused.length && !limited.length) return;
   useTrackerStore.setState((state) => {
     for (const { ch, row } of refused) {
       const old = before.channels[ch].rows[row];
@@ -298,8 +318,10 @@ function refuseWrongKindCells(patternIndex: number, before: Pattern): void {
       cell.note = old.note;
       cell.instrument = old.instrument;
     }
+    for (const { ch, row, fix } of limited) Object.assign(state.patterns[patternIndex].channels[ch].rows[row], fix);
   });
-  notify.warning(`${firstError} ${refused.length} note${refused.length === 1 ? ' was' : 's were'} not written.`);
+  if (refused.length) notify.warning(`${firstError} ${refused.length} note${refused.length === 1 ? ' was' : 's were'} not written.`);
+  if (limitReason) notify.warning(`${limitReason}. ${limitRefusedCount} cell${limitRefusedCount === 1 ? ' was' : 's were'} not fully written.`);
 }
 
 /**
@@ -879,9 +901,14 @@ export const useTrackerStore = create<TrackerStore>()(
         }
       }),
 
-    setCell: (channelIndex, rowIndex, cellUpdate, targetPattern) => {
-      if (cosoRefusesNote(cellUpdate)) return;
+    setCell: (channelIndex, rowIndex, update, targetPattern) => {
+      if (cosoRefusesNote(update)) return;
       const patternIndex = targetPattern ?? get().currentPatternIndex;
+      // Format limits, same check as typed entry: refused fields are not written, ranged ones clamp.
+      const lim = limitCellPatch(activeSongCapabilities().limits, update, get().patterns[patternIndex]?.channels[channelIndex]?.rows[rowIndex]);
+      if (lim.reason) notify.warning(lim.reason);
+      const cellUpdate = lim.patch;
+      if (lim.refused.length && !Object.keys(cellUpdate).length) return;
       const kindError = noteVoiceKindError(channelIndex, cellUpdate, get().patterns[patternIndex]?.channels[channelIndex]?.rows[rowIndex]);
       if (kindError) { notify.warning(kindError); return; }
       const beforePattern = get().patterns[patternIndex];
@@ -1138,7 +1165,7 @@ export const useTrackerStore = create<TrackerStore>()(
         const cursor = useCursorStore.getState().cursor;
         pasteHelper(pattern, cursor, state.clipboard, useEditorStore.getState().pasteMask);
       });
-      refuseWrongKindCells(patternIndex, beforePattern);
+      refuseUnstorableCells(patternIndex, beforePattern);
       pushEditAction('PASTE', 'Paste', patternIndex, beforePattern, get().patterns[patternIndex]);
       syncBulkEdit(patternIndex, get().patterns[patternIndex], beforePattern);
     },
@@ -1156,7 +1183,7 @@ export const useTrackerStore = create<TrackerStore>()(
           useEditorStore.getState().pasteMask,
         );
       });
-      refuseWrongKindCells(patternIndex, beforePattern);
+      refuseUnstorableCells(patternIndex, beforePattern);
       pushEditAction('SWAP_SELECTION', 'Swap selection', patternIndex, beforePattern, get().patterns[patternIndex]);
       syncBulkEdit(patternIndex, get().patterns[patternIndex], beforePattern);
     },
@@ -1179,7 +1206,7 @@ export const useTrackerStore = create<TrackerStore>()(
       set((state) => {
         pasteHelper(state.patterns[state.currentPatternIndex], useCursorStore.getState().cursor, clip, useEditorStore.getState().pasteMask);
       });
-      refuseWrongKindCells(patternIndex, beforePattern);
+      refuseUnstorableCells(patternIndex, beforePattern);
       pushEditAction('PASTE', 'Paste OpenMPT clipboard', patternIndex, beforePattern, get().patterns[patternIndex]);
       syncBulkEdit(patternIndex, get().patterns[patternIndex], beforePattern);
       return true;
@@ -1191,6 +1218,7 @@ export const useTrackerStore = create<TrackerStore>()(
       const patternIndex = get().currentPatternIndex;
       const beforePattern = get().patterns[patternIndex];
       set((state) => { resampleRowsHelper(state.patterns[state.currentPatternIndex], selection, amount, mode); });
+      refuseUnstorableCells(patternIndex, beforePattern);
       pushEditAction('AMPLIFY', `${mode} rows`, patternIndex, beforePattern, get().patterns[patternIndex]);
       syncBulkEdit(patternIndex, get().patterns[patternIndex], beforePattern);
     },
@@ -1206,7 +1234,7 @@ export const useTrackerStore = create<TrackerStore>()(
         const clip = clipboardWithInstrument(state.clipboard, instrumentId);
         (mix ? pasteMixHelper : pasteHelper)(pattern, cursor, clip, useEditorStore.getState().pasteMask);
       });
-      refuseWrongKindCells(patternIndex, beforePattern);
+      refuseUnstorableCells(patternIndex, beforePattern);
       pushEditAction('PASTE', mix ? 'Paste with instrument (background)' : 'Paste with instrument', patternIndex, beforePattern, get().patterns[patternIndex]);
       syncBulkEdit(patternIndex, get().patterns[patternIndex], beforePattern);
     },
@@ -1222,7 +1250,7 @@ export const useTrackerStore = create<TrackerStore>()(
         const cursor = useCursorStore.getState().cursor;
         pasteMixHelper(pattern, cursor, state.clipboard, useEditorStore.getState().pasteMask);
       });
-      refuseWrongKindCells(patternIndex, beforePattern);
+      refuseUnstorableCells(patternIndex, beforePattern);
       pushEditAction('PASTE_MIX', 'Mix paste', patternIndex, beforePattern, get().patterns[patternIndex]);
       syncBulkEdit(patternIndex, get().patterns[patternIndex], beforePattern);
     },
@@ -1238,7 +1266,7 @@ export const useTrackerStore = create<TrackerStore>()(
         const cursor = useCursorStore.getState().cursor;
         pasteFloodHelper(pattern, cursor, state.clipboard, useEditorStore.getState().pasteMask);
       });
-      refuseWrongKindCells(patternIndex, beforePattern);
+      refuseUnstorableCells(patternIndex, beforePattern);
       pushEditAction('PASTE_FLOOD', 'Flood paste', patternIndex, beforePattern, get().patterns[patternIndex]);
       syncBulkEdit(patternIndex, get().patterns[patternIndex], beforePattern);
     },
@@ -1254,7 +1282,7 @@ export const useTrackerStore = create<TrackerStore>()(
         const cursor = useCursorStore.getState().cursor;
         pastePushForwardHelper(pattern, cursor, state.clipboard, useEditorStore.getState().pasteMask);
       });
-      refuseWrongKindCells(patternIndex, beforePattern);
+      refuseUnstorableCells(patternIndex, beforePattern);
       pushEditAction('PASTE_PUSH_FORWARD', 'Push-forward paste', patternIndex, beforePattern, get().patterns[patternIndex]);
       syncBulkEdit(patternIndex, get().patterns[patternIndex], beforePattern);
     },
@@ -1288,7 +1316,7 @@ export const useTrackerStore = create<TrackerStore>()(
         const p = state.patterns[state.currentPatternIndex];
         pasteTrackHelper(p, channelIndex, state.trackClipboard, useEditorStore.getState().pasteMask);
       });
-      refuseWrongKindCells(patternIndex, beforePattern);
+      refuseUnstorableCells(patternIndex, beforePattern);
       pushEditAction('PASTE_TRACK', 'Paste track', patternIndex, beforePattern, get().patterns[patternIndex]);
       syncBulkEdit(patternIndex, get().patterns[patternIndex], beforePattern);
     },
@@ -1320,6 +1348,7 @@ export const useTrackerStore = create<TrackerStore>()(
         const p = state.patterns[state.currentPatternIndex];
         pasteCommandsHelper(p, channelIndex, state.cmdsClipboard);
       });
+      refuseUnstorableCells(patternIndex, beforePattern);
       pushEditAction('PASTE_COMMANDS', 'Paste commands', patternIndex, beforePattern, get().patterns[patternIndex]);
       syncBulkEdit(patternIndex, get().patterns[patternIndex], beforePattern);
     },
@@ -1397,7 +1426,7 @@ export const useTrackerStore = create<TrackerStore>()(
       set((state) => {
         mutate(state.patterns[state.currentPatternIndex]);
       });
-      refuseWrongKindCells(patternIndex, beforePattern);
+      refuseUnstorableCells(patternIndex, beforePattern);
       pushEditAction('BULK_BLOCK_EDIT', label, patternIndex, beforePattern, get().patterns[patternIndex]);
       syncBulkEdit(patternIndex, get().patterns[patternIndex], beforePattern);
     },
@@ -1437,7 +1466,7 @@ export const useTrackerStore = create<TrackerStore>()(
           }
         });
       });
-      refuseWrongKindCells(patternIndex, beforePattern);
+      refuseUnstorableCells(patternIndex, beforePattern);
       pushEditAction('PASTE_PATTERN', 'Paste pattern', patternIndex, beforePattern, get().patterns[patternIndex]);
       syncBulkEdit(patternIndex, get().patterns[patternIndex], beforePattern);
     },
@@ -1462,7 +1491,7 @@ export const useTrackerStore = create<TrackerStore>()(
         const cursor = useCursorStore.getState().cursor;
         readMacroSlotHelper(pattern, cursor, macro, useEditorStore.getState().pasteMask, useEditorStore.getState().insertMode);
       });
-      refuseWrongKindCells(patternIndex, beforePattern);
+      refuseUnstorableCells(patternIndex, beforePattern);
       pushEditAction('READ_MACRO', 'Apply macro', patternIndex, beforePattern, get().patterns[patternIndex]);
       syncBulkEdit(patternIndex, get().patterns[patternIndex], beforePattern);
     },
@@ -1476,7 +1505,7 @@ export const useTrackerStore = create<TrackerStore>()(
         const { cursor, selection } = useCursorStore.getState();
         applyInstrumentToSelectionHelper(pattern, selection, cursor, instrumentId);
       });
-      refuseWrongKindCells(patternIndex, beforePattern);
+      refuseUnstorableCells(patternIndex, beforePattern);
       pushEditAction('EDIT_CELL', 'Apply instrument to selection', patternIndex, beforePattern, get().patterns[patternIndex]);
       syncBulkEdit(patternIndex, get().patterns[patternIndex], beforePattern);
     },
@@ -1493,7 +1522,7 @@ export const useTrackerStore = create<TrackerStore>()(
           : null;
         transposeSelectionHelper(pattern, selection, cursor, semitones, targetInstrumentId);
       });
-      refuseWrongKindCells(patternIndex, beforePattern);
+      refuseUnstorableCells(patternIndex, beforePattern);
       pushEditAction('TRANSPOSE', 'Transpose', patternIndex, beforePattern, get().patterns[patternIndex]);
       syncBulkEdit(patternIndex, get().patterns[patternIndex], beforePattern);
     },
@@ -1516,7 +1545,7 @@ export const useTrackerStore = create<TrackerStore>()(
         const { cursor } = useCursorStore.getState();
         transposeSelectionHelper(pattern, fullTrackSelection, cursor, semitones, null);
       });
-      refuseWrongKindCells(patternIndex, beforePattern);
+      refuseUnstorableCells(patternIndex, beforePattern);
       pushEditAction('TRANSPOSE', 'Transpose Track', patternIndex, beforePattern, get().patterns[patternIndex]);
       syncBulkEdit(patternIndex, get().patterns[patternIndex], beforePattern);
     },
@@ -1539,7 +1568,7 @@ export const useTrackerStore = create<TrackerStore>()(
         const { cursor } = useCursorStore.getState();
         transposeSelectionHelper(pattern, fullPatternSelection, cursor, semitones, null);
       });
-      refuseWrongKindCells(patternIndex, beforePattern);
+      refuseUnstorableCells(patternIndex, beforePattern);
       pushEditAction('TRANSPOSE', 'Transpose Pattern', patternIndex, beforePattern, get().patterns[patternIndex]);
       syncBulkEdit(patternIndex, get().patterns[patternIndex], beforePattern);
     },
@@ -1555,7 +1584,7 @@ export const useTrackerStore = create<TrackerStore>()(
       });
       // Scope song reaches every pattern. Immer keeps untouched patterns by reference.
       beforePatterns.forEach((before, i) => {
-        if (get().patterns[i] !== before) refuseWrongKindCells(i, before);
+        if (get().patterns[i] !== before) refuseUnstorableCells(i, before);
       });
       const changes: PatternChange[] = [];
       beforePatterns.forEach((before, i) => {
@@ -1581,6 +1610,7 @@ export const useTrackerStore = create<TrackerStore>()(
         if (!currentSel) return;
         interpolateSelectionHelper(state.patterns[state.currentPatternIndex], currentSel, column, startValue, endValue, curve);
       });
+      refuseUnstorableCells(patternIndex, beforePattern);
       pushEditAction('INTERPOLATE', 'Interpolate', patternIndex, beforePattern, get().patterns[patternIndex]);
       syncBulkEdit(patternIndex, get().patterns[patternIndex], beforePattern);
     },
@@ -1596,6 +1626,7 @@ export const useTrackerStore = create<TrackerStore>()(
         if (!currentSel) return;
         humanizeSelectionHelper(state.patterns[state.currentPatternIndex], currentSel, volumeVariation);
       });
+      refuseUnstorableCells(patternIndex, beforePattern);
       pushEditAction('HUMANIZE', 'Humanize', patternIndex, beforePattern, get().patterns[patternIndex]);
       syncBulkEdit(patternIndex, get().patterns[patternIndex], beforePattern);
     },
@@ -1611,6 +1642,7 @@ export const useTrackerStore = create<TrackerStore>()(
         if (!currentSel) return;
         strumSelectionHelper(state.patterns[state.currentPatternIndex], currentSel, tickDelay, direction);
       });
+      refuseUnstorableCells(patternIndex, beforePattern);
       pushEditAction('STRUM', 'Strum', patternIndex, beforePattern, get().patterns[patternIndex]);
       syncBulkEdit(patternIndex, get().patterns[patternIndex], beforePattern);
     },
@@ -1639,6 +1671,7 @@ export const useTrackerStore = create<TrackerStore>()(
         const { cursor, selection } = useCursorStore.getState();
         scaleVolumeHelper(pattern, scope, factor, selection, cursor);
       });
+      refuseUnstorableCells(patternIndex, beforePattern);
       pushEditAction('SCALE_VOLUME', 'Scale volume', patternIndex, beforePattern, get().patterns[patternIndex]);
       syncBulkEdit(patternIndex, get().patterns[patternIndex], beforePattern);
     },
@@ -1652,6 +1685,7 @@ export const useTrackerStore = create<TrackerStore>()(
         const { cursor, selection } = useCursorStore.getState();
         fadeVolumeHelper(pattern, scope, startVol, endVol, selection, cursor);
       });
+      refuseUnstorableCells(patternIndex, beforePattern);
       pushEditAction('FADE_VOLUME', 'Fade volume', patternIndex, beforePattern, get().patterns[patternIndex]);
       syncBulkEdit(patternIndex, get().patterns[patternIndex], beforePattern);
     },
@@ -1665,6 +1699,7 @@ export const useTrackerStore = create<TrackerStore>()(
       set((state) => {
         amplifySelectionHelper(state.patterns[state.currentPatternIndex], selection, factor);
       });
+      refuseUnstorableCells(currentPatternIndex, beforePattern);
       pushEditAction('AMPLIFY', 'Amplify selection', currentPatternIndex, beforePattern, get().patterns[currentPatternIndex]);
       syncBulkEdit(currentPatternIndex, get().patterns[currentPatternIndex], beforePattern);
     },
@@ -2070,6 +2105,7 @@ export const useTrackerStore = create<TrackerStore>()(
         else if (op.kind === 'transpose') transposeValuesHelper(pat, selection, column, op.amount, nibble);
         else randomizeValuesHelper(pat, selection, column, op.min, op.max, nibble, Math.random, op.setEffect ?? null);
       });
+      refuseUnstorableCells(currentPatternIndex, beforePattern);
       pushEditAction('AMPLIFY', `${op.kind} ${column}`, currentPatternIndex, beforePattern, get().patterns[currentPatternIndex]);
       syncBulkEdit(currentPatternIndex, get().patterns[currentPatternIndex], beforePattern);
     },
@@ -2128,7 +2164,7 @@ export const useTrackerStore = create<TrackerStore>()(
       const patternIndex = get().currentPatternIndex;
       const beforePattern = get().patterns[patternIndex];
       get().setOverlayChannelRows(channelIndex, rows);
-      if (beforePattern) refuseWrongKindCells(patternIndex, beforePattern);
+      if (beforePattern) refuseUnstorableCells(patternIndex, beforePattern);
     },
 
     setOverlayChannelRows: (channelIndex, rows) =>
@@ -2491,7 +2527,7 @@ export const useTrackerStore = create<TrackerStore>()(
         edit(state);
       });
       before.forEach((b, i) => {
-        if (get().patterns[i] !== b) refuseWrongKindCells(i, b);
+        if (get().patterns[i] !== b) refuseUnstorableCells(i, b);
       });
       const after = get().patterns;
       if (after.length < before.length) throw new Error('multiPatternEdit: an edit may not remove patterns');
