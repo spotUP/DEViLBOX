@@ -91,7 +91,7 @@ const DEFAULT_THEME: ThemeSnapshot = {
 
 let theme: ThemeSnapshot = DEFAULT_THEME;
 let dirty = true;
-let scale = 1; // layout scale the grid is drawn at (fit all channels); picks the font face
+let deviceScale = 1; // dpr times layout scale, as the main thread sends it; picks the font face
 
 // ─── Message handler ──────────────────────────────────────────────────────────
 
@@ -106,7 +106,7 @@ self.onmessage = (e: MessageEvent<WorkerMsg>) => {
       currentRow = msg.currentRow;
       isPlaying  = msg.isPlaying;
       layout     = msg.layout;
-      scale      = msg.scale;
+      deviceScale = msg.dpr;
       try {
         renderer = new TrackerGLRenderer(msg.canvas);
         renderer.resize(msg.width, msg.height, msg.dpr);
@@ -132,7 +132,7 @@ self.onmessage = (e: MessageEvent<WorkerMsg>) => {
       break;
     case 'resize':
       renderer?.resize(msg.w, msg.h, msg.dpr);
-      scale = msg.scale;
+      deviceScale = msg.dpr;
       dirty = true;
       break;
   }
@@ -161,7 +161,7 @@ function renderFrame(): void {
     cursor:    { rowIndex: currentRow, channelIndex: 0, columnType: 'note', digitIndex: 0 },
     selection: null,
     playback:  { row: currentRow, smoothOffset: 0, patternIndex: 0, isPlaying },
-    theme: themeAtScale(theme, scale),
+    theme: themeAtScale(theme, deviceScale),
     ui: {
       useHex: true,
       blankEmpty: false,

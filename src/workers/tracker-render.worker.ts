@@ -303,7 +303,7 @@ function renderFrame(): void {
     cursor,
     selection,
     playback: workerPlayback,
-    theme: themeAtScale(theme, scale),
+    theme: themeAtScale(theme, dpr * scale),
     ui: scaledUi(),
     layout: scaledLayout(),
     dragOver,

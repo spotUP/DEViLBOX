@@ -10,6 +10,9 @@ describe('themeAtScale', () => {
     expect(themeAtScale(theme, 1.6).font?.family).toBe(font.big.family);
     expect(themeAtScale(theme, 0.8)).toBe(theme);
   });
+  it('counts device pixels: layout scale 0.8 on a 2x screen is glyph scale 2', () => {
+    expect(themeAtScale(theme, 2 * 0.8).font?.family).toBe(font.big.family);
+  });
   it('leaves a theme without a big face alone', () => {
     const plain = { font: { ...font, big: undefined } } as ThemeSnapshot;
     expect(themeAtScale(plain, 1.6)).toBe(plain);
@@ -18,7 +21,7 @@ describe('themeAtScale', () => {
     const { readFileSync } = await import('node:fs');
     const { resolve } = await import('node:path');
     for (const worker of ['tracker-render.worker.ts', 'readonly-pattern.worker.ts']) {
-      expect(readFileSync(resolve(process.cwd(), 'src/workers', worker), 'utf8')).toMatch(/themeAtScale\(theme, /);
+      expect(readFileSync(resolve(process.cwd(), 'src/workers', worker), 'utf8')).toMatch(/themeAtScale\(theme, (dpr \* scale|deviceScale)\)/);
     }
   });
 });

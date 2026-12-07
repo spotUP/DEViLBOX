@@ -25,11 +25,12 @@ let bigTheme: ThemeSnapshot | null = null;
  * At an even glyph scale a bitmap font would draw each font pixel as a 2x2 block. A theme
  * with a redrawn face (font.big: same metrics, twice the pixels) draws that one instead,
  * so one font pixel stays one screen pixel. Odd scales keep the 1x face (whole blocks).
- * `scale`: the layout scale the grid is drawn at (glyph scale = scale * sizePx / cellPx).
+ * `deviceScale`: device pixels per CSS pixel the grid is drawn at, dpr times layout scale
+ * (glyph scale = deviceScale * sizePx / cellPx). Without dpr a retina screen drew the 1x face doubled.
  */
-export function themeAtScale(t: ThemeSnapshot, scale: number): ThemeSnapshot {
+export function themeAtScale(t: ThemeSnapshot, deviceScale: number): ThemeSnapshot {
   const big = t.font?.big;
-  if (!t.font || !big || Math.round(scale * t.font.sizePx / t.font.cellPx) % 2 !== 0) return t;
+  if (!t.font || !big || Math.round(deviceScale * t.font.sizePx / t.font.cellPx) % 2 !== 0) return t;
   if (bigThemeOf !== t) { bigThemeOf = t; bigTheme = { ...t, font: { ...t.font, family: big.family } }; }
   return bigTheme!;
 }
