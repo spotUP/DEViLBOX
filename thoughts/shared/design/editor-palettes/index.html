@@ -84,6 +84,11 @@
   .te .bar b.on { background:var(--ct); color:var(--c); }
   .te .bar .f { white-space:nowrap; }
   .te .bar .f u { text-decoration:none; background:var(--bg); color:var(--hi); padding:var(--py) calc(var(--px) * 6); }
+  .te .bar .f .ud { display:inline-block; position:relative; width:.7em; height:.9em; margin-left:3px; vertical-align:middle; } /* FT2NumericInput arrow pair */
+  .te .bar .f .ud::before, .te .bar .f .ud::after { content:''; position:absolute; left:0; right:0; height:42%; background:currentColor; }
+  .te .bar .f .ud::before { top:0; clip-path:polygon(50% 0, 100% 100%, 0 100%); }
+  .te .bar .f .ud::after { bottom:0; clip-path:polygon(0 0, 100% 0, 50% 100%); }
+  .te .bar b.mn i { display:inline-block; width:.9em; height:.7em; vertical-align:middle; background:linear-gradient(currentColor, currentColor) 0 0/100% 15% no-repeat, linear-gradient(currentColor, currentColor) 0 50%/100% 15% no-repeat, linear-gradient(currentColor, currentColor) 0 100%/100% 15% no-repeat; } /* FT2Toolbar menu button: three lines */
   .te .bar .sep { flex:0 0 var(--px); align-self:stretch; background:color-mix(in srgb, var(--ct) 30%, transparent); }
   .te .bar .end { margin-left:auto; }
   .te .sc { display:grid; grid-template-columns:repeat(4, round(down, calc((100% - 3 * var(--px)) / 4), var(--px))); gap:var(--py) var(--px); background:color-mix(in srgb, var(--bg) 70%, var(--c)); }
@@ -1058,6 +1063,8 @@ var FAILED_NOTE = ' - failed capture: instrument editor only, not a colour refer
   const B = (s, on) => `<b${on ? ' class="on"' : ''}>${s}</b>`;
   const Fd = (l, v) => `<span class="f">${l} <u>${v}</u></span>`;
   const SEP = '<i class="sep"></i>';
+  // FT2Toolbar number field (FT2NumericInput): "Label: value" then the up/down arrow pair. Rows and order: src/components/tracker/FT2Toolbar/FT2Toolbar.tsx.
+  const Fn = (l, v) => `<span class="f">${l}: <u>${v}</u><i class="ud"></i></span>`;
   const scopes = [0, 1, 2, 3].map(c => { let p = '';
     for (let x = 0; x <= 60; x++) { const y = c === 1 ? ((x >> 3) & 1 ? 5 : 15) : c === 2 ? 4 + (x * 2) % 12 : c === 3 ? 10 + ((x * 7919) % 13 - 6) * 0.8 : 10 + 6 * Math.sin(x / 4.5); p += `${x * 2},${y.toFixed(1)} `; }
     return `<div><span>${c + 1}</span><svg viewBox="0 0 120 20" preserveAspectRatio="none"><polyline points="${p}" fill="none" stroke="currentColor" vector-effect="non-scaling-stroke"/></svg></div>`; }).join('');
@@ -1185,7 +1192,8 @@ var FAILED_NOTE = ' - failed capture: instrument editor only, not a colour refer
     card.innerHTML = `<h3>${t.name}<span>${t.plat}</span></h3><div class="why">${t.draft ? '<b>Draft palette: not measured.</b> ' : ''}${t.why}</div>
       <div class="te${am ? ' amiga' : ''}${t.dkin ? ' dkin' : ''}${t.font ? ' ' + t.font : ''}${t.screen === 'vector' ? ' vec' : ''}${t.bevel ? ' bevel' : ''}${t.flat ? ' flat' : ''}${t.device ? ' dev ' + t.device : ''}${t.strict ? ' strict' : ''}${t.inBevel ? ' bevin' : ''}${t.panelBevel ? ' pbev' : ''}${t.barBevel ? ' bbev' : ''}${t.cb ? ' cb' : ''}${t.panelGap ? ' pgap' : ''}${t.labelText ? ' lblc' : ''}${t.echo ? ' echo' : ''}${t.textShadow ? ' tsh' : ''}${t.btnBg ? ' btnc' : ''}${t.sideText ? ' sidet' : ''}" style="${t.btnBg ? `--btn:${t.btnBg};--btnB:${t.btnBorder};--btnT:${t.btnText||'inherit'};--bbl:${(t.btnBevel||t.bevel||[])[0]};--bbd:${(t.btnBevel||t.bevel||[])[1]};` : ''}${t.sideText ? `--sideT:${t.sideText};` : ''}${t.scope ? `--scope:${t.scope};` : ''}${t.sideBg ? `--side:${t.sideBg};` : ''}${t.shadow ? `--sh:${t.shadow};` : ''}${t.bevel ? `--bvl:${t.bevel[0]};--bvd:${t.bevel[1]};` : ''}${t.panelBevel ? `--pbl:${t.panelBevel[0]};--pbd:${t.panelBevel[1]};` : ''}${t.barBevel ? `--bbl2:${t.barBevel[0]};--bbd2:${t.barBevel[1]};` : ''}${t.panelGap ? `--pgc:${t.panelGap};` : ''}${t.labelText ? `--lbl:${t.labelText};` : ''}${t.listSel ? `--lsel:${t.listSel};--lselT:${t.listSelText || '#ffffff'};` : ''}--c:${t.chrome};--ct:${t.chromeText};--bg:${t.bg};--alt:${t.alt};--cur:${t.cur};--curT:${t.curText};--num:${t.num};--hi:${t.numBeat};--note:${t.note};--ins:${t.ins};--fx:${t.fx};--head:${t.head};--headT:${t.headText}">
       ${t.device ? '<i class="dv sh">L</i><i class="dv sh r">R</i>' : ''}<div class="bar">${B('DEViLBOX', 1)}${B('Tracker')}${SEP}${B('Load')}${B('Save')}${B('Undo')}${B('Redo')}${B('Settings')}${t.logo ? `<img class="plat" src="${LOGOS[t.logo] || t.logo}" alt="${t.plat.split(',')[0]} logo">` : ''}${am ? `<img class="check" src="${LOGOS['logos/amiga-checkmark.svg']}" alt="">` : ''}</div>
-      <div class="bar sub">${B('Play Song')}${B('Play Pattern')}${SEP}${Fd('Position', '03')}${Fd('Pattern', '03')}${Fd('Length', '64')}${Fd('Song Length', '12')}${SEP}${Fd('Edit Step', '1')}${Fd('Speed', '06')}${Fd('BPM', '125')}${SEP}${Fd('Instrument', '01')}</div>
+      <div class="bar sub">${Fn('Position', '003')}${Fn('Pattern', '003')}${Fn('Length', '064')}${Fn('Edit Step', '001')}${Fn('Speed', '006')}${Fn('BPM', '125')}${B('Tap')}${Fn('Song Length', '012')}${Fn('Subsong', '001/004')}${Fn('Instrument', '01')}</div>
+      <div class="bar sub"><b class="mn" title="Menu"><i></i></b>${B('Play Song', 1)}${B('Play Pattern', 1)}${B('Load')}${B('Share')}${B('Send Changes Back')}${B('Copy Author Link')}${B('Save')}${B('Undo')}${B('Redo')}${B('Hardware')}</div>
       <div class="sc">${scopes}</div>
       <div class="bar sub">${B('Tracker', 1)}${B('Grid')}${B('Piano Roll')}${B('Matrix')}${SEP}${Fd('Channels', '4')}${SEP}${B('Edit')}${B('Record')}${B('Automation')}${B('Cleanup')}</div>
       <div class="main">${t.device ? '<i class="dv pad"></i><i class="dv ab"><s>B</s><s>A</s></i>' : ''}<div class="side"><div class="t">Pattern Order</div>${order}</div>
