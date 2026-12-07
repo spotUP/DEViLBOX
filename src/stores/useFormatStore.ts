@@ -33,7 +33,7 @@ import { useCheeseCutterStore } from './useCheeseCutterStore';
 import { useEditorStore } from './useEditorStore';
 import { useUIStore } from './useUIStore';
 import { useThemeStore } from './useThemeStore';
-import { furChipThemeKeys, headerThemeKeys } from './formatTheme';
+import { fileThemeKeys, furChipThemeKeys, headerThemeKeys, orderThemeKeys } from './formatTheme';
 import { lockFormatId } from '../lib/formats/EditableFormatRegistry';
 import { detectFormat } from '../lib/import/formatFilenameMatcher';
 import { applySunNoteEdit, reprojectSunGrid } from '../lib/import/formats/sunReproject';
@@ -2038,14 +2038,14 @@ useFormatStore.subscribe((s, p) => {
 // The theme store resolves the per-format editor theme from the loaded format.
 // The file name's FORMAT_REGISTRY key goes first: the palette sheet is keyed by it.
 // `<key>.<extension>` and `<key>.<prefix>` come before it: one registry format can hold two editors (hvl: HivelyTracker and AHX).
-let themeKeyOf: { name: string | null; keys: string[] } = { name: null, keys: [] };
+let themeKeyOf: { name: string | null; furnace: boolean; keys: string[] } = { name: null, furnace: false, keys: [] };
 useFormatStore.subscribe((s) => {
-  if (themeKeyOf.name !== s.sourceFileName) {
+  const furnace = !!s.furnaceNative;
+  if (themeKeyOf.name !== s.sourceFileName || themeKeyOf.furnace !== furnace) {
     const key = s.sourceFileName ? detectFormat(s.sourceFileName)?.key : undefined;
-    const parts = (s.sourceFileName?.split('/').pop() ?? '').split('.');
-    themeKeyOf = { name: s.sourceFileName, keys: key ? [`${key}.${parts[parts.length - 1]}`, `${key}.${parts[0]}`, key] : [] };
+    themeKeyOf = { name: s.sourceFileName, furnace, keys: fileThemeKeys(key, s.sourceFileName, furnace) };
   }
-  // The sound chip goes before the file keys: `fur` and `vgm` hold many systems (cardLooks PLATFORM_FORMATS).
+  // The sound chip goes before the file keys of `fur` and `vgm` only: they hold many systems (cardLooks PLATFORM_FORMATS, orderThemeKeys).
   // A multi-chip song is keyed by its first chip. A VGM carries no chip list past its parser; its first
   // instrument's synth type names the chip (instruments are loaded before the editor mode and the file name).
   const vgmSynth = themeKeyOf.keys.includes('vgm') ? (getInstrumentStoreRef().getState() as { instruments?: InstrumentConfig[] }).instruments?.[0]?.synthType : undefined;
@@ -2053,5 +2053,5 @@ useFormatStore.subscribe((s) => {
   // The file header names the editor where one format has several (MOD tag, XM tracker name, MED id).
   // MMD0-MMD2 play through UADE, MMD3 through libopenmpt (AmigaFormatParsers), so both carriers are read.
   const headerKeys = headerThemeKeys(themeKeyOf.keys[2], s.libopenmptFileData ?? s.startrekkerAMFileData ?? s.uadeEditableFileData ?? s.s98FileData);
-  useThemeStore.getState().setActiveFormat([...chipKeys, ...headerKeys, ...themeKeyOf.keys, s.activeFormatId, s.songFormat].filter((k): k is string => !!k));
+  useThemeStore.getState().setActiveFormat([...orderThemeKeys(chipKeys.filter((k): k is string => !!k), headerKeys, themeKeyOf.keys), s.activeFormatId, s.songFormat].filter((k): k is string => !!k));
 });

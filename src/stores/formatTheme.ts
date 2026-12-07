@@ -369,6 +369,31 @@ export function furChipThemeKeys(chip: number | undefined, flags?: string): stri
 }
 
 /**
+ * Theme keys of the song's file name: `<key>.<extension>`, `<key>.<first name part>`, then the registry key
+ * (one registry format can hold two editors, hvl: HivelyTracker and AHX). `key` is the name-only registry key.
+ * `.ftm` is Face the Music by name alone; a song the Furnace loader parsed is a FamiTracker module
+ * (the magic rule of FormatRegistry detectFormatFromContent, which the loader already applied).
+ */
+export function fileThemeKeys(key: string | undefined, fileName: string | null | undefined, furnaceLoaded: boolean): string[] {
+  if (!key || !fileName) return [];
+  const own = furnaceLoaded && key === 'faceTheMusic' ? 'famitracker' : key;
+  const parts = (fileName.split('/').pop() ?? '').split('.');
+  return [`${own}.${parts[parts.length - 1]}`, `${own}.${parts[0]}`, own];
+}
+
+/**
+ * Order of a song's theme keys (first registry hit wins). The editor that wrote the file goes before the
+ * sound chip: a FamiTracker module shows the FamiTracker card, not a chip card. Only the many-system
+ * containers (`fur`, `vgm`) and a song with no file key are keyed by chip first.
+ */
+export function orderThemeKeys(chipKeys: readonly string[], headerKeys: readonly string[], fileKeys: readonly string[]): string[] {
+  const own = fileKeys[fileKeys.length - 1]?.toLowerCase();
+  return own === undefined || own === 'fur' || own === 'vgm'
+    ? [...chipKeys, ...headerKeys, ...fileKeys]
+    : [...headerKeys, ...fileKeys, ...chipKeys];
+}
+
+/**
  * Theme keys read from the song file's own header, for a registry format several editors write.
  * MOD: the 4-byte tag at 1080 (`mod.flt4`, Startrekker). XM: the first word of the 20-byte tracker
  * name at 38 (`xm.milkytracker`). MED: the 4-byte id at 0, `med.mmd0` (MED card) or, for MMD1 and

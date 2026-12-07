@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   formatColumnColor,
   resolveTheme, activeFormatThemeKey, themeSnapshot, instrumentGraphColors, snapToPalette, formatThemeRegistry,
+  fileThemeKeys, orderThemeKeys, furChipThemeKeys,
   type FormatThemeRegistry,
 } from '../formatTheme';
 import { modernTheme, type Theme, type ThemeColors } from '../useThemeStore';
@@ -138,5 +139,36 @@ describe('format chrome', () => {
     expect(formatColumnColor(themed, { key: 'note', type: 'note' })).toBe('#aaccee');
     expect(formatColumnColor(themed, { key: 'instrument', type: 'hex' })).toBe('#00ff00');
     expect(formatColumnColor(user, { key: 'note', type: 'note' })).toBeUndefined();
+  });
+});
+
+describe('song theme keys: the editor that wrote the file beats the sound chip', () => {
+  const NES = furChipThemeKeys(8); // FurnaceDispatchPlatform.NES
+  const pick = (name: string, nameKey: string, furnaceLoaded: boolean) =>
+    formatThemeRegistry.formats[activeFormatThemeKey(orderThemeKeys(NES, [], fileThemeKeys(nameKey, name, furnaceLoaded)))!]?.platform;
+
+  it('a FamiTracker .ftm (Furnace loader) gets the FamiTracker card, not Face the Music', () => {
+    expect(pick('kremlantis_vrc7.ftm', 'faceTheMusic', true)).toBe('famitracker');
+    expect(pick('rock.ftm', 'faceTheMusic', false)).toBe('face-the-music');
+  });
+
+  it('.0cc and .dnm get the FamiTracker card even when a chip key has a card', () => {
+    const registry: FormatThemeRegistry = { ...formatThemeRegistry, formats: { ...formatThemeRegistry.formats, 'fur.chip8': { platform: 'famicom' } } };
+    for (const name of ['a.0cc', 'a.dnm', 'a.ftm']) {
+      const keys = orderThemeKeys(NES, [], fileThemeKeys(name.endsWith('.ftm') ? 'faceTheMusic' : 'famitracker', name, true));
+      expect(registry.formats[activeFormatThemeKey(keys, registry)!].platform).toBe('famitracker');
+    }
+  });
+
+  it('a Renoise .xrns gets the Renoise card with the colours the design card draws', () => {
+    expect(pick('song.xrns', 'xrns', false)).toBe('renoise');
+    // index.html Renoise card: bg, vol, fx, head.
+    expect(formatThemeRegistry.platforms.renoise.roles).toMatchObject({ rowBg: '#151515', volume: '#d4ce2a', effect: '#fd9715', channelHeaderBg: '#3d3d3d' });
+  });
+
+  it('fur and vgm stay keyed by chip first', () => {
+    expect(orderThemeKeys(['fur.chip8'], [], fileThemeKeys('fur', 'a.fur', true))[0]).toBe('fur.chip8');
+    expect(orderThemeKeys(['vgm.x'], [], fileThemeKeys('vgm', 'a.vgm', false))[0]).toBe('vgm.x');
+    expect(orderThemeKeys(['fur.chip8'], [], [])).toEqual(['fur.chip8']);
   });
 });

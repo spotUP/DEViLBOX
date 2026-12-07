@@ -613,19 +613,20 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     },
     "renoise": {
       "roles": {
-        "rowBg": "#0e0e12",
-        "rowAltBg": "#1d2024",
-        "cursorRowBg": "#383a40",
-        "cursorRowText": "#f6f6f6",
-        "note": "#adafb4",
-        "volume": "#8dbc93",
-        "effect": "#adab72",
-        "effectParam": "#adab72",
-        "rowNumber": "#85868b",
-        "rowNumberBeat": "#f6f6f6",
+        "rowBg": "#151515",
+        "rowAltBg": "#292929",
+        "cursorRowBg": "#282828",
+        "cursorRowText": "#ffffff",
+        "note": "#949494",
+        "instrument": "#949494",
+        "volume": "#d4ce2a",
+        "effect": "#fd9715",
+        "effectParam": "#fd9715",
+        "rowNumber": "#949494",
+        "rowNumberBeat": "#ffffff",
         "separator": "#0c0c0f",
-        "channelHeaderBg": "#1d2024",
-        "channelHeaderText": "#43bdff"
+        "channelHeaderBg": "#3d3d3d",
+        "channelHeaderText": "#d7d7d7"
       },
       "chrome": {
         "panel": "#464646",
