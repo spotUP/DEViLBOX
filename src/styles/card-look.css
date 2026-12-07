@@ -93,3 +93,27 @@
 [data-format-treatments~="listSel"] :is([data-order-list] :is([data-current], [draggable]:hover), .instrument-list-item:is(.bg-ft2-cursor, :hover)) :is(div, span) {
   color: var(--ft-list-sel-text);
 }
+
+/*
+ * Hardware case details of a console card (cardLooks.ts HARDWARE): the case surface behind the
+ * top bar and the toolbar, and a trim over the pattern and the scopes strip. Overlay only
+ * (as the Game Boy monitor in device-look.css): no layout moves and clicks pass through.
+ */
+[data-format-treatments~="caseTrim"] [data-navbar] {
+  background: var(--ft-case-top, none), var(--color-bg-secondary);
+}
+[data-format-treatments~="caseTrim"] .ft2-toolbar {
+  background: var(--ft-case-front, none), var(--color-bg-secondary);
+}
+[data-format-treatments~="caseTrim"] [data-track-scopes] {
+  position: relative;
+}
+[data-format-treatments~="caseTrim"] :is([data-tracker-editor], [data-track-scopes])::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  pointer-events: none;
+  background: var(--ft-screen-trim, none);
+  box-shadow: var(--ft-screen-frame, none);
+}

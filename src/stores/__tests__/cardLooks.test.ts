@@ -18,6 +18,19 @@ describe('card looks', () => {
     expect(theme.layers?.cssVars?.['--ft-font-px']).toBe('8px');
   });
 
+  it('gives the four console cards their hardware case details and button colours', () => {
+    for (const slug of ['mega-drive', 'neo-geo', 'zx-spectrum', 'atari-2600']) {
+      const layers = formatThemeRegistry.platforms[slug].layers;
+      expect(layers?.treatments, slug).toEqual(expect.arrayContaining(['pixelFont', 'buttonFace', 'bevel', 'caseTrim']));
+      expect(layers?.cssVars?.['--ft-case-top'], slug).toBeTruthy();
+      expect(layers?.cssVars?.['--ft-screen-frame'], slug).toBeTruthy();
+      expect(layers?.logos?.length, slug).toBeGreaterThan(0);
+    }
+    expect(resolve(['gym']).layers?.treatments).toContain('caseTrim');
+    expect(resolve(['ay']).layers?.cssVars?.['--ft-screen-frame']).toContain('#d70000');
+    expect(resolve(['gbs']).layers?.treatments).not.toContain('caseTrim');
+  });
+
   it('lays the editor structure over the generated palette', () => {
     const theme = resolve(['xm']);
     expect(theme.layers?.treatments).toEqual(['buttonFace', 'bevel', 'labelText']);

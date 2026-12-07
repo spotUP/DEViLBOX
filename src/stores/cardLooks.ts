@@ -28,6 +28,10 @@ interface CardStructure {
   flat?: boolean; echo?: boolean; textShadow?: boolean; inBevel?: boolean; darkInput?: boolean;
   labelText?: string; scope?: string; sideBg?: string; sideText?: string;
   panelBevel?: Pair; panelGap?: string;
+  /** Hardware case details (owner 2026-12-07): CSS background layers behind the top bar and the toolbar. */
+  caseTop?: string; caseFront?: string;
+  /** Hardware details on the screens (pattern, scopes): CSS background layers and inset box shadows of an overlay. */
+  screenTrim?: string; screenFrame?: string;
 }
 
 type LayerFont = NonNullable<FormatThemeLayers['font']>;
@@ -90,6 +94,13 @@ function layersOf(s: CardStructure): FormatThemeLayers {
     cssVars['--ft-panel-dark'] = s.panelBevel[1];
   }
   if (s.panelGap) { treatments.push('panelGap'); cssVars['--ft-panel-gap'] = s.panelGap; }
+  if (s.caseTop || s.caseFront || s.screenTrim || s.screenFrame) {
+    treatments.push('caseTrim');
+    if (s.caseTop) cssVars['--ft-case-top'] = s.caseTop;
+    if (s.caseFront) cssVars['--ft-case-front'] = s.caseFront;
+    if (s.screenTrim) cssVars['--ft-screen-trim'] = s.screenTrim;
+    if (s.screenFrame) cssVars['--ft-screen-frame'] = s.screenFrame;
+  }
   return { ...(treatments.length ? { treatments } : {}), ...(font ? { font } : {}), cssVars };
 }
 
@@ -105,15 +116,55 @@ function platform(c: DeviceCard, s: CardStructure): FormatThemeDescriptor {
   };
 }
 
+/**
+ * Hardware details of four consoles (owner 2026-12-07), the Game Boy treatment without a handheld case:
+ * case surface behind the bars, a trim on the screens, buttons in the machine's own button colours.
+ * Colours are the card's own plus the case plastics; card-look.css (`caseTrim`) only places them.
+ */
+const HARDWARE: Record<'megaDrive' | 'neoGeo' | 'zx' | 'vcs', CardStructure> = {
+  // Gloss black body, chrome line over the red stripe, black pad buttons.
+  megaDrive: {
+    font: 'ps2p', btnBg: '#1c1c20', btnBorder: '#4a4a52', btnText: '#ffffff', btnBevel: ['#55555e', '#000000'],
+    caseTop: 'linear-gradient(#e60012 0 0) 0 100%/100% 2px no-repeat, linear-gradient(#8a8a96 0 0) 0 calc(100% - 3px)/100% 1px no-repeat, linear-gradient(#2c2c30, #111111 45%)',
+    caseFront: 'repeating-linear-gradient(0deg, #ffffff0a 0 1px, transparent 1px 4px)',
+    screenFrame: 'inset 0 -2px 0 #e60012, inset 0 0 0 1px #8a8a96',
+  },
+  // Black console with gold trim; the four button colours (A red, B yellow, C green, D blue) as one strip.
+  neoGeo: {
+    font: 'ps2p', btnBg: '#1c1c1c', btnBorder: '#e2b43a', btnText: '#e2b43a', btnBevel: ['#e2b43a', '#8a6a1c'],
+    caseTop: 'linear-gradient(90deg, #d4262c 0 25%, #e2b43a 0 50%, #3aa85c 0 75%, #3a82d8 0) 0 100%/100% 2px no-repeat, linear-gradient(#36363c, #26262b 50%)',
+    caseFront: 'linear-gradient(#e2b43a 0 0) 0 100%/100% 1px no-repeat',
+    screenTrim: 'linear-gradient(90deg, #d4262c 0 25%, #e2b43a 0 50%, #3aa85c 0 75%, #3a82d8 0) 0 100%/100% 2px no-repeat',
+    screenFrame: 'inset 0 0 0 1px #e2b43a',
+  },
+  // Black case, the rainbow band across its right corner, grey rubber keys; the band again along the screens.
+  zx: {
+    font: 'zx', btnBg: '#6f7480', btnBorder: '#3c3f47', btnText: '#ffffff', btnBevel: ['#9a9fab', '#3c3f47'],
+    caseTop: 'linear-gradient(115deg, transparent 0 60px, #d70000 0 72px, #d7d700 0 84px, #00d700 0 96px, #00d7d7 0 108px, transparent 0) 100% 0/160px 100% no-repeat',
+    caseFront: 'linear-gradient(#d70000 0 25%, #d7d700 0 50%, #00d700 0 75%, #00d7d7 0) 0 100%/100% 4px no-repeat',
+    screenFrame: 'inset 0 -2px 0 #00d7d7, inset 0 -4px 0 #00d700, inset 0 -6px 0 #d7d700, inset 0 -8px 0 #d70000',
+  },
+  // Ribbed black top, woodgrain front, orange line of the switch panel, aluminium switches.
+  vcs: {
+    font: 'atari8', btnBg: '#b9bcc0', btnBorder: '#6c6f73', btnText: '#1c1c1c', btnBevel: ['#eceef0', '#6c6f73'],
+    caseTop: 'linear-gradient(#cf7a3a 0 0) 0 100%/100% 1px no-repeat, repeating-linear-gradient(#2a2a2a 0 2px, #101010 2px 4px)',
+    caseFront: 'repeating-linear-gradient(178deg, #3a2616 0 3px, #2a1c12 3px 5px, #4a2e18 5px 9px, #2a1c12 9px 11px)',
+    screenFrame: 'inset 0 0 0 3px #3a2616, inset 0 0 0 4px #cf7a3a',
+  },
+};
+
 const PLATFORM_CARDS: Record<string, FormatThemeDescriptor> = {
   'famicom': platform({ chrome: '#e9e1cb', chromeText: '#7b1a1f', bg: '#1c1514', alt: '#241a18', beat: '#2e1f1c', cur: '#9c1b22', curText: '#f5ecd4', note: '#f0e6cc', ins: '#d4a84a', vol: '#c86a5a', fx: '#e2c27a', num: '#8c6f62', numBeat: '#d4a84a', head: '#9c1b22', headText: '#f0e6cc' }, { font: 'ps2p' }),
   'super-famicom': platform({ chrome: '#c9c9cf', chromeText: '#3f3a52', bg: '#18171d', alt: '#1e1d25', beat: '#27252f', cur: '#d8283a', curText: '#ffffff', note: '#e4e4ea', ins: '#f2c12e', vol: '#2f7fd6', fx: '#33a852', num: '#6d6a80', numBeat: '#9b96b5', head: '#3f3a52', headText: '#e4e4ea' }, { font: 'ps2p' }),
-  'mega-drive': platform({ chrome: '#111111', chromeText: '#ffcc00', bg: '#0c0c10', alt: '#15151b', beat: '#22222c', cur: '#e60012', curText: '#ffffff', note: '#ffffff', ins: '#ffcc00', vol: '#4fb3ff', fx: '#ff4d5e', num: '#8a8a96', numBeat: '#ffcc00', head: '#e60012', headText: '#ffffff' }, { font: 'ps2p' }),
+  'mega-drive': platform({ chrome: '#111111', chromeText: '#ffcc00', bg: '#0c0c10', alt: '#15151b', beat: '#22222c', cur: '#e60012', curText: '#ffffff', note: '#ffffff', ins: '#ffcc00', vol: '#4fb3ff', fx: '#ff4d5e', num: '#8a8a96', numBeat: '#ffcc00', head: '#e60012', headText: '#ffffff' }, HARDWARE.megaDrive),
+  // No loadable format maps to Neo Geo or Atari 2600 yet; the looks are registered so a format key can point at them.
+  'neo-geo': platform({ chrome: '#26262b', chromeText: '#e2b43a', bg: '#1e1f27', alt: '#25262f', beat: '#2e2f3a', cur: '#d4262c', curText: '#ffffff', note: '#ececec', ins: '#e2b43a', vol: '#3a82d8', fx: '#3aa85c', num: '#7c7c8a', numBeat: '#e2b43a', head: '#2e2f3a', headText: '#e2b43a' }, HARDWARE.neoGeo),
+  'atari-2600': platform({ chrome: '#2a1c12', chromeText: '#d9a766', bg: '#120e0b', alt: '#19130f', beat: '#241b14', cur: '#a8602a', curText: '#fff2dc', note: '#eadcc6', ins: '#d9a766', vol: '#9aa0a6', fx: '#cf7a3a', num: '#6a5a4a', numBeat: '#d9a766', head: '#3a2616', headText: '#e6c08a' }, HARDWARE.vcs),
   'pc-engine': platform({ chrome: '#f2f2ef', chromeText: '#e2461d', bg: '#17181a', alt: '#1d1f22', beat: '#25282c', cur: '#e2461d', curText: '#ffffff', note: '#f2f2ef', ins: '#f39a3d', vol: '#8fa3b8', fx: '#f07450', num: '#3a3d42', numBeat: '#e2461d', head: '#3a3d42', headText: '#f2f2ef' }, { font: 'ps2p' }),
   'commodore-64': platform({ chrome: '#6c5eb5', chromeText: '#ffffff', bg: '#352879', alt: '#352879', beat: '#6c5eb5', cur: '#ffffff', curText: '#352879', note: '#ffffff', ins: '#b8c76f', vol: '#70a4b2', fx: '#9ad284', num: '#959595', numBeat: '#ffffff', head: '#6c5eb5', headText: '#ffffff' }, { font: 'pet' }),
   'atari-8-bit': platform({ chrome: '#494949', chromeText: '#9d9d9d', bg: '#1c1c1c', alt: '#1c1c1c', beat: '#494949', cur: '#945b18', curText: '#cc9350', note: '#9d9d9d', ins: '#cc9350', vol: '#9d9d9d', fx: '#9d9d9d', num: '#494949', numBeat: '#cc9350', head: '#494949', headText: '#9d9d9d' }, { font: 'atari8' }),
   'atari-st': platform({ chrome: '#496d92', chromeText: '#1c1c1c', bg: '#1c1c1c', alt: '#1c1c1c', beat: '#49496d', cur: '#dbdbff', curText: '#1c1c1c', note: '#ffffff', ins: '#6d9292', vol: '#6d9292', fx: '#dbdbff', num: '#6d9292', numBeat: '#dbdbff', head: '#496d92', headText: '#ffffff' }, { font: 'atarist' }),
-  'zx-spectrum': platform({ chrome: '#000000', chromeText: '#d7d7d7', bg: '#000000', alt: '#000000', beat: '#000000', cur: '#d70000', curText: '#ffffff', note: '#d7d7d7', ins: '#d7d700', vol: '#00d7d7', fx: '#00d700', num: '#0000ff', numBeat: '#ffff00', head: '#0000d7', headText: '#ffffff' }, { font: 'zx' }),
+  'zx-spectrum': platform({ chrome: '#000000', chromeText: '#d7d7d7', bg: '#000000', alt: '#000000', beat: '#000000', cur: '#d70000', curText: '#ffffff', note: '#d7d7d7', ins: '#d7d700', vol: '#00d7d7', fx: '#00d700', num: '#0000ff', numBeat: '#ffff00', head: '#0000d7', headText: '#ffffff' }, HARDWARE.zx),
   'msx': platform({ chrome: '#244992', chromeText: '#ffffff', bg: '#000024', alt: '#000024', beat: '#000049', cur: '#006d24', curText: '#ffffff', note: '#49dbff', ins: '#ffffff', vol: '#ffffff', fx: '#ffdb49', num: '#b6b6db', numBeat: '#dbdbff', head: '#244992', headText: '#ffffff' }, { font: 'msx', btnBg: '#496ddb', btnBorder: '#496d92', btnText: '#ffffff', scope: '#24ff49', sideBg: '#000024', sideText: '#b6b6db' }),
   'x68000': platform({ chrome: '#18183b', chromeText: '#8787ff', bg: '#000000', alt: '#000000', beat: '#101032', cur: '#a5a5ff', curText: '#000000', note: '#8787ff', ins: '#d2d2d2', vol: '#5353ad', fx: '#b2b2ba', num: '#5353ad', numBeat: '#8383fb', head: '#18183b', headText: '#8787ff' }, { font: 'nec', bevel: ['#292964','#0d0d21'], echo: true, scope: '#8787ff', sideBg: '#000000' }),
   'pc-98': platform({ chrome: '#d6d0bc', chromeText: '#a02424', bg: '#0c1410', alt: '#111a15', beat: '#19261f', cur: '#00c8c8', curText: '#1c1c1c', note: '#e0e0e0', ins: '#00e0e0', vol: '#e0e000', fx: '#e04040', num: '#4a6a58', numBeat: '#00e0e0', head: '#3a3a34', headText: '#e8e2cc' }, { font: 'nec' }),
