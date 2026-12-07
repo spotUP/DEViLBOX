@@ -1247,6 +1247,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
         const insOps: number[] = [];
         const tail: Array<number | { env: number }> = [];
         let delay = 0, noAttack = false, envTo = 0, landed = 0, pidSlideTo = 0, slide: number[] | null = null, rowByte: number[] | null = null;
+        const arpWas = insArpAt, insArpWas: { vals: number[]; loop: number } | null = insArp, insWas = curInsIdx;
         if (vrc6 && ch === 7 && o === 0 && r === 0) ops.push(0x55, 1); // saw volume shift: full (x4), so 0-15 spans the saw's 0-60
         if (ch === 0) {
           const sp = (pass2 ? spdByte2 : spdByte)[o][r];
@@ -1783,6 +1784,8 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             if (slideFx === 0x03) {
               if (n > 0 && curNote > 0 && n !== curNote && slideVal > 0) {
                 from = curNote; to = n; noAttack = true;
+                // A porta note does not restart the instrument's arp macro (Furnace sends no note-on, the driver's 0x43 keeps the envelopes).
+                if (insArpWas && curInsIdx === insWas) { insArp = insArpWas; insArpAt = arpWas; }
                 mag = linear ? linStep(from, to, slideVal * slideUnit / 128) : 2 * slideVal * perFrame;
               }
             } else if (slideFx === 0x01 || slideFx === 0x02) {
@@ -1889,8 +1892,12 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             // 0201 under 0465 ran up to 116 cents flat).
             // shortcut: under a pitch-macro / arpeggio override, an ED delay, an open-ended slide or a 00/04/E5 change before
             // the next note the slide stays a 0x50 (one vibrato start mid-slide excepted, see playsOut).
+            // An instrument arp macro that has played out to a held 0 adds nothing on a no-attack row, which does not restart it
+            // (carve_your_own_path pulse1 order 34 row 6: 0302 under arp macro [12, 0], 0488 19 frames later; the 0x50 fallback
+            // played 151 / 160 for Furnace's 150 / 159).
+            const arpRest = noAttack && !!insArp && insArp.loop < 0 && insArp.vals[insArp.vals.length - 1] === 0 && seq[ri].frame - insArpAt >= insArp.vals.length - 1;
             const vibOk = linear && tonal && !fdsSlideCh && !nonLinSlide && arpXY === 0
-              && !(delay > 0) && slideFrames(ri) !== Infinity && !insArp?.vals.some((v) => v !== 0)
+              && !(delay > 0) && slideFrames(ri) !== Infinity && (!insArp?.vals.some((v) => v !== 0) || arpRest)
               && !curIns?.macros.some((mc) => mc.code === MACRO_PITCH && mc.length > 0);
             const vibIn = vibOk && vibOn !== -1 && (vibXY >> 4) > 0 && (vibXY & 15) > 0;
             // The engine keeps one pitch offset: a relative slide envelope sent over an absolute vibrato envelope without an
