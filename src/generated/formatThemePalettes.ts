@@ -1710,7 +1710,10 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
     "structure": {
       "font": "ps2p"
     },
-    "formats": []
+    "formats": [
+      "fur.chip4",
+      "fur.chip5"
+    ]
   },
   "neo-geo": {
     "card": {
@@ -1875,7 +1878,8 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
       "headText": "#a8c8ff"
     },
     "structure": {
-      "font": "ps2p"
+      "font": "ps2p",
+      "vector": true
     },
     "formats": []
   },
@@ -1900,7 +1904,9 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
     "structure": {
       "font": "unscii"
     },
-    "formats": []
+    "formats": [
+      "fur.chip47"
+    ]
   },
   "wonderswan": {
     "card": {
@@ -1923,7 +1929,9 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
     "structure": {
       "font": "unscii"
     },
-    "formats": []
+    "formats": [
+      "fur.chip43"
+    ]
   },
   "lynx": {
     "card": {
@@ -1946,7 +1954,9 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
     "structure": {
       "font": "unscii"
     },
-    "formats": []
+    "formats": [
+      "fur.chip60"
+    ]
   },
   "game-boy-advance": {
     "card": {
@@ -1969,7 +1979,10 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
     "structure": {
       "font": "unscii"
     },
-    "formats": []
+    "formats": [
+      "fur.chip104",
+      "fur.chip105"
+    ]
   },
   "x68000": {
     "card": {
@@ -2045,7 +2058,9 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
     "structure": {
       "font": "towns"
     },
-    "formats": []
+    "formats": [
+      "eupmini"
+    ]
   },
   "vic-20": {
     "card": {
@@ -2074,7 +2089,9 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
       ],
       "sideBg": "#1a34ff"
     },
-    "formats": []
+    "formats": [
+      "fur.chip24"
+    ]
   },
   "commander-x16": {
     "card": {
@@ -2097,7 +2114,9 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
     "structure": {
       "font": "pet"
     },
-    "formats": []
+    "formats": [
+      "fur.chip62"
+    ]
   },
   "pv-1000": {
     "card": {
@@ -2120,7 +2139,9 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
     "structure": {
       "font": "ps2p"
     },
-    "formats": []
+    "formats": [
+      "fur.chip95"
+    ]
   },
   "sharp-x1": {
     "card": {
@@ -2167,7 +2188,9 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
       "font": "pet",
       "sideBg": "#000000"
     },
-    "formats": []
+    "formats": [
+      "fur.chip25"
+    ]
   },
   "pokemon-mini": {
     "card": {
@@ -2190,7 +2213,9 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
     "structure": {
       "font": "unscii"
     },
-    "formats": []
+    "formats": [
+      "fur.chip45"
+    ]
   },
   "milkytracker": {
     "card": {
@@ -2312,7 +2337,10 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
     "structure": {
       "font": "topaz"
     },
-    "formats": []
+    "formats": [
+      "uade_tfmx7v",
+      "uade_tfhd7v"
+    ]
   },
   "a-r-t-s-soundmonitor": {
     "card": {
@@ -2758,7 +2786,8 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
     },
     "structure": {
       "font": "topaz",
-      "flat": true
+      "flat": true,
+      "shadow": "#000022"
     },
     "formats": [
       "jamcracker"
@@ -2787,7 +2816,8 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
       "bevel": [
         "#ffeedd",
         "#555544"
-      ]
+      ],
+      "shadow": "#555544"
     },
     "formats": [
       "quadracomposer"
@@ -2816,7 +2846,8 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
       "bevel": [
         "#ffffff",
         "#334488"
-      ]
+      ],
+      "shadow": "#000000"
     },
     "formats": [
       "instereo2",
@@ -2872,7 +2903,8 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
       "labelText": "#a0a0a0",
       "scope": "#f59e0b",
       "sideBg": "#222222",
-      "sideText": "#a0a0a0"
+      "sideText": "#a0a0a0",
+      "font": "mono"
     },
     "formats": [
       "digitalsymphony"
@@ -2955,6 +2987,11 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
       "bevel": [
         "#aaaaaa",
         "#444444"
+      ],
+      "shadow": "#444444",
+      "panelBevel": [
+        "#444444",
+        "#aaaaaa"
       ]
     },
     "formats": [
@@ -2986,7 +3023,8 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
       "labelText": "#a0a0a0",
       "scope": "#f59e0b",
       "sideBg": "#222222",
-      "sideText": "#a0a0a0"
+      "sideText": "#a0a0a0",
+      "font": "mono"
     },
     "formats": [
       "soundfactory"
@@ -3192,7 +3230,8 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
       "bevel": [
         "#aaaaaa",
         "#000000"
-      ]
+      ],
+      "shadow": "#000000"
     },
     "formats": [
       "markii"
@@ -3499,7 +3538,8 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
       "labelText": "#a0a0a0",
       "scope": "#f59e0b",
       "sideBg": "#222222",
-      "sideText": "#a0a0a0"
+      "sideText": "#a0a0a0",
+      "font": "mono"
     },
     "formats": [
       "axs"
@@ -3530,7 +3570,8 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
       "labelText": "#a0a0a0",
       "scope": "#f59e0b",
       "sideBg": "#222222",
-      "sideText": "#a0a0a0"
+      "sideText": "#a0a0a0",
+      "font": "mono"
     },
     "formats": [
       "t0ast"
@@ -3561,7 +3602,8 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
       "labelText": "#a0a0a0",
       "scope": "#f59e0b",
       "sideBg": "#222222",
-      "sideText": "#a0a0a0"
+      "sideText": "#a0a0a0",
+      "font": "mono"
     },
     "formats": [
       "easytrax"
@@ -3590,7 +3632,8 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
       "bevel": [
         "#ffffff",
         "#999977"
-      ]
+      ],
+      "shadow": "#666644"
     },
     "formats": [
       "earache"

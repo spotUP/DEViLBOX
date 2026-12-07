@@ -9,9 +9,10 @@
  * entry pointing at it. Unmatched names are printed, not guessed.
  */
 import { copyFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { FurnaceDispatchPlatform } from '../src/engine/furnace-dispatch/platforms';
 import { FORMAT_REGISTRY } from '../src/lib/import/formatRegistryData';
 
-interface Chrome { panel?: string; bevelLight?: string; bevelDark?: string; text?: string }
+interface Chrome { panel?: string; bevelLight?: string; bevelDark?: string; text?: string; font?: string; frame?: 'raised' | 'sunken'; textShadow?: string }
 interface Editor { editor: string; formats: string[]; status: string; roles: Record<string, string | null>; chrome?: Chrome }
 const sheet = JSON.parse(readFileSync('thoughts/shared/design/editor-palettes/palettes.json', 'utf8')) as { schema: number; editors: Editor[] };
 if (sheet.schema !== 3) throw new Error(`palettes.json schema ${sheet.schema}, expected 3`);
@@ -96,7 +97,7 @@ for (const raw of cards) {
   const slug = slugOf(editorName);
   if (platforms[slug] || raw.chromeOf) continue; // chromeOf: the ProTracker 2.3 layout card, src/stores/pt23Look.ts
   const e = sheet.editors.find((x) => x.editor === editorName);
-  const ch = (e?.chrome ?? {}) as Chrome & { font?: string };
+  const ch: Chrome = e?.chrome ?? {};
   const merged: Record<string, unknown> = {
     ...(ch.panel ? { chrome: ch.panel } : {}), ...(ch.text ? { chromeText: ch.text } : {}), ...(ch.font ? { font: ch.font } : {}),
     ...(ch.bevelLight && ch.bevelDark ? { bevel: [ch.bevelLight, ch.bevelDark] } : {}),
@@ -112,7 +113,16 @@ for (const raw of cards) {
   };
   const missing = Object.entries(card).filter(([, v]) => v === undefined).map(([k]) => k);
   if (missing.length) throw new Error(`card ${raw.name}: no ${missing.join(', ')}`);
-  const structure = Object.fromEntries(Object.entries(STRUCTURE).flatMap(([from, to]) => (t[from] ? [[to, t[from]]] : [])));
+  const structure: Record<string, unknown> = {
+    ...Object.fromEntries(Object.entries(STRUCTURE).flatMap(([from, to]) => (t[from] ? [[to, t[from]]] : []))),
+    // No font key: the mock draws the card in its default face (`.te { font: 12px ui-monospace, Menlo, monospace }`).
+    ...(t.font ? {} : { font: 'mono' }),
+    ...(t.screen === 'vector' ? { vector: true } : {}),
+    // Text shadow colour: the card's `shadow`, else the chrome's `textShadow` (the mock's chromeKeys).
+    ...(t.shadow ?? ch.textShadow ? { shadow: t.shadow ?? ch.textShadow } : {}),
+    // Chrome `frame` (the mock's chromeKeys): a raised frame is light over dark, a sunken one dark over light.
+    ...(ch.frame && ch.bevelLight && ch.bevelDark ? { panelBevel: ch.frame === 'raised' ? [ch.bevelLight, ch.bevelDark] : [ch.bevelDark, ch.bevelLight] } : {}),
+  };
   // Format keys: the editor's format names; a card outside palettes.json is tried by its own name.
   const keys = (e?.formats ?? [editorName]).flatMap((name) => {
     const key = keyByLabel.get(norm(name)) ?? (e ? extensionKey(name) : undefined);
@@ -120,6 +130,24 @@ for (const raw of cards) {
     return key && !formats[key] && !Object.values(cardFallbacks).some((f) => f.formats.includes(key)) ? [key] : [];
   });
   cardFallbacks[slug] = { card, structure, formats: keys };
+}
+
+// Cards whose name is no registry label (platform cards, drafts) get their format keys from card-formats.json.
+// Every key is checked against its source: FORMAT_REGISTRY, or the Furnace system enum for `fur:<name>`.
+const registryKeys = new Set(FORMAT_REGISTRY.map((f) => f.key.toLowerCase()));
+const cardFormats = JSON.parse(readFileSync('thoughts/shared/design/editor-palettes/card-formats.json', 'utf8')) as Record<string, string[] | string>;
+for (const [slug, names] of Object.entries(cardFormats)) {
+  if (!Array.isArray(names)) continue; // the `_` note
+  const fallback = cardFallbacks[slug];
+  if (!fallback) throw new Error(`card-formats.json: ${slug} is no fallback card`);
+  for (const name of names) {
+    const chip = name.startsWith('fur:') ? (FurnaceDispatchPlatform as Record<string, number>)[name.slice(4)] : undefined;
+    const key = name.startsWith('fur:') ? `fur.chip${chip}` : name;
+    if (name.startsWith('fur:') ? chip === undefined : !registryKeys.has(key)) throw new Error(`card-formats.json: ${slug}: ${name} is no registry format and no Furnace system`);
+    const owner = formats[key]?.platform ?? Object.entries(cardFallbacks).find(([, f]) => f.formats.includes(key))?.[0];
+    if (owner) throw new Error(`card-formats.json: ${slug}: ${key} is claimed by ${owner}`);
+    fallback.formats.push(key);
+  }
 }
 
 const cardKeys: Record<string, Record<string, string>> = {};
@@ -152,6 +180,7 @@ export const CARD_LOGOS: Readonly<Record<string, readonly string[]>> = ${JSON.st
 
 console.log(`editors ${sheet.editors.length}: wired ${Object.keys(platforms).length}, no roles ${noRoles.length}; formats wired ${Object.keys(formats).length}, format names without a registry label ${noFormat.length}`);
 console.log(`fallback cards ${Object.keys(cardFallbacks).length}, with a format key ${Object.values(cardFallbacks).filter((f) => f.formats.length).length}`);
+console.log('FALLBACK CARDS WITHOUT A FORMAT KEY\n' + Object.entries(cardFallbacks).filter(([, f]) => !f.formats.length).map(([s]) => s).join(' '));
 console.log('FALLBACK KEY ALREADY CLAIMED\n' + claimed.join('\n'));
 console.log('NO ROLES\n' + noRoles.join('\n'));
 console.log('NO REGISTRY LABEL\n' + noFormat.join('\n'));

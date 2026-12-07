@@ -46,6 +46,16 @@
   box-shadow: none;
 }
 
+/* Vector screen (mock class `vec`): no button fills, every stroke and glyph glows in its own colour. */
+[data-format-treatments~="vector"] body {
+  text-shadow: 0 0 1px currentColor, 0 0 4px color-mix(in srgb, currentColor 45%, transparent);
+}
+[data-format-treatments~="vector"] :is(.ft2-btn, .ft2-arrow, [data-ui="button"]) {
+  background: transparent;
+  border-color: currentColor;
+  box-shadow: inset 0 0 2px color-mix(in srgb, currentColor 50%, transparent), 0 0 2px color-mix(in srgb, currentColor 50%, transparent);
+}
+
 /* Half-bright copy of every glyph one pixel to the right (X68000 text plane). */
 [data-format-treatments~="echo"] body {
   text-shadow: 1px 0 0 color-mix(in srgb, currentColor 50%, #000);

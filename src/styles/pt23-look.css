@@ -62,7 +62,7 @@
 [data-format-treatments~="textShadow"] .ft2-numeric-label,
 [data-format-treatments~="textShadow"] .instrument-list-item,
 [data-format-treatments~="textShadow"] body :where([class*="text-text-secondary"], [class*="text-text-muted"], [class*="text-accent-"], [class*="text-ft2-textDim"], [class*="text-ft2-highlight"]) {
-  text-shadow: 1px 1px 0 var(--color-border);
+  text-shadow: 1px 1px 0 var(--ft-text-shadow, var(--color-border)); /* a card may name its own shadow colour */
 }
 
 /* The shadow inherits: dark text inside a shadowed label drops it. */

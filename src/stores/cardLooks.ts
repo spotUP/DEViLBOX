@@ -17,7 +17,7 @@ import { CARD_FALLBACKS, CARD_KEYS, CARD_LOGOS } from '@generated/formatThemePal
 import { look, type DeviceCard } from './deviceLooks';
 import type { FormatThemeDescriptor, FormatThemeLayers, FormatThemeRegistry, FormatThemeTreatment } from './formatTheme';
 
-type CardFont = 'ps2p' | 'pet' | 'atari8' | 'atarist' | 'zx' | 'msx' | 'nec' | 'vga' | 'topaz' | 'unscii' | 'x68k' | 'pc98' | 'towns';
+type CardFont = 'ps2p' | 'pet' | 'atari8' | 'atarist' | 'zx' | 'msx' | 'nec' | 'vga' | 'topaz' | 'unscii' | 'x68k' | 'pc98' | 'towns' | 'mono';
 type Pair = readonly [light: string, dark: string];
 
 /** The mock's structural keys of one card (mock names; `dkin` is `darkInput`). */
@@ -28,6 +28,8 @@ export interface CardStructure {
   flat?: boolean; echo?: boolean; textShadow?: boolean; inBevel?: boolean; darkInput?: boolean;
   labelText?: string; scope?: string; sideBg?: string; sideText?: string;
   panelBevel?: Pair; panelGap?: string;
+  /** `shadow`: the text shadow colour (mock `shadow`, chrome `textShadow`). `vector`: the mock's `screen:'vector'`. */
+  shadow?: string; vector?: boolean;
   /** Hardware case details (owner 2026-12-07): CSS background layers behind the top bar and the toolbar. */
   caseTop?: string; caseFront?: string;
   /** Hardware details on the screens (pattern, scopes): CSS background layers and inset box shadows of an overlay. */
@@ -36,12 +38,15 @@ export interface CardStructure {
 
 type LayerFont = NonNullable<FormatThemeLayers['font']>;
 
+/** The mock's default face, for a card with no font key: no bitmap font, so no `pixelFont` and no grid font. */
+const MONO = 'ui-monospace, Menlo, monospace';
+
 /**
  * Bitmap fonts, each at the size where one font pixel is one screen pixel
  * (thoughts/shared/design/editor-palettes/fonts/FONT_SOURCES.md; licences beside the files in public/fonts).
  * `nec` stands in for the X68000 card too: its own font (x68k-cgrom8.ttf) has no licence.
  */
-const FONTS: Record<CardFont, LayerFont> = {
+const FONTS: Record<Exclude<CardFont, 'mono'>, LayerFont> = {
   ps2p: { family: "'PressStart2P', monospace", cellPx: 8, rowPx: 12, url: '/fonts/pressstart2p.ttf' },
   pet: { family: "'X16Petscii', monospace", cellPx: 8, rowPx: 12, uppercase: true, url: '/fonts/x16-petscii.ttf' },
   atari8: { family: "'Atari8', monospace", cellPx: 8, rowPx: 12, url: '/fonts/atari8.ttf' },
@@ -58,11 +63,14 @@ const FONTS: Record<CardFont, LayerFont> = {
   get towns() { return this.nec; },
 };
 
+/** The card's face as theme colours: the mock's default face is no bitmap font, it only names the families. */
+const fontColors = (s: CardStructure) => (s.font === 'mono' ? { fontFamily: MONO, monoFontFamily: MONO } : s.font ? { fontFamily: FONTS[s.font].family } : {});
+
 /** Card structure to theme layers: one treatment per CSS rule group in card-look.css. */
 function layersOf(s: CardStructure): FormatThemeLayers {
   const treatments: FormatThemeTreatment[] = [];
   const cssVars: Record<`--ft-${string}`, string> = {};
-  const font = s.font ? FONTS[s.font] : undefined;
+  const font = s.font && s.font !== 'mono' ? FONTS[s.font] : undefined;
   if (font) {
     treatments.push('pixelFont');
     cssVars['--ft-font-px'] = `${font.cellPx}px`;
@@ -83,7 +91,9 @@ function layersOf(s: CardStructure): FormatThemeLayers {
   }
   if (s.flat) treatments.push('flat');
   if (s.echo) treatments.push('echo');
-  if (s.textShadow) treatments.push('textShadow');
+  if (s.textShadow || s.shadow) treatments.push('textShadow');
+  if (s.shadow) cssVars['--ft-text-shadow'] = s.shadow;
+  if (s.vector) treatments.push('vector');
   if (s.inBevel) treatments.push('insetInput');
   if (s.darkInput) treatments.push('darkInput');
   if (s.labelText) { treatments.push('labelText'); cssVars['--ft-label-text'] = s.labelText; }
@@ -116,7 +126,7 @@ function platform(c: DeviceCard, s: CardStructure): FormatThemeDescriptor {
   return {
     ...base,
     forced: true,
-    colors: { ...base.colors, ...(s.font ? { fontFamily: FONTS[s.font].family } : {}) },
+    colors: { ...base.colors, ...fontColors(s) },
     layers: { ...layers, cssVars: { '--ft-scope-trace': c.note, ...layers.cssVars } },
   };
 }
@@ -273,7 +283,7 @@ export function withCardLooks(base: FormatThemeRegistry): FormatThemeRegistry {
     platforms[slug] = {
       ...palette,
       forced: true, // the look wins over "keep my theme" (owner 2026-12-07)
-      colors: { ...palette.colors, ...(s.font ? { fontFamily: FONTS[s.font].family } : {}) },
+      colors: { ...palette.colors, ...fontColors(s) },
       layers: { ...palette.layers, ...layersOf(s) },
     };
   }

@@ -1,0 +1,15 @@
+{
+  "_": "Card slug -> format keys, for cards whose name is no FORMAT_REGISTRY label. Input of tools/gen-format-themes.ts. A key is a FORMAT_REGISTRY key (lower case) or `fur:<FurnaceDispatchPlatform name>` (becomes `fur.chip<id>`, the key useFormatStore derives from a Furnace song's first chip). The generator rejects a key the registry or the enum does not hold. Game Boy is absent on purpose: deviceLooks.ts keys it by gbs, and a Game Boy .fur stays on the Furnace look (cardLooks.test.ts).",
+  "sega-mark-iii": ["fur:SMS", "fur:SMS_OPLL"],
+  "virtual-boy": ["fur:VBOY"],
+  "wonderswan": ["fur:SWAN"],
+  "lynx": ["fur:LYNX"],
+  "game-boy-advance": ["fur:GBA_DMA", "fur:GBA_MINMOD"],
+  "vic-20": ["fur:VIC20"],
+  "commander-x16": ["fur:VERA"],
+  "pv-1000": ["fur:PV1000"],
+  "commodore-pet": ["fur:PET"],
+  "pokemon-mini": ["fur:POKEMINI"],
+  "fm-towns": ["eupmini"],
+  "tfmx-1-6-7-voice": ["uade_tfmx7v", "uade_tfhd7v"]
+}

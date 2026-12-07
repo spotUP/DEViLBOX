@@ -1,6 +1,8 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { CARD_FALLBACKS, CARD_LOGOS, FORMAT_THEME_PALETTES } from '@/generated/formatThemePalettes';
+import { FurnaceDispatchPlatform } from '@/engine/furnace-dispatch/platforms';
+import { FORMAT_REGISTRY } from '@/lib/import/formatRegistryData';
 import { formatThemeRegistry, resolveTheme } from '../formatTheme';
 import { themes } from '../useThemeStore';
 
@@ -99,5 +101,43 @@ describe('card looks', () => {
     expect(theme.layers?.font?.url).toBe('/fonts/topaz-unicode-ks13.ttf');
     // A measured palette or a hand card is never replaced by its fallback.
     expect(resolve(['nsf']).colors.bg).toBe('#e9e1cb');
+  });
+
+  it('reaches songs through the card to format key map, with keys the app can produce', () => {
+    // card-formats.json: a Furnace system is keyed by its chip id, every other key is a registry format.
+    const chips = new Set(Object.values(FurnaceDispatchPlatform).map((id) => `fur.chip${id}`));
+    const registry = new Set(FORMAT_REGISTRY.map((f) => f.key.toLowerCase()));
+    for (const [slug, f] of Object.entries(CARD_FALLBACKS)) {
+      for (const key of f.formats) expect(chips.has(key) || registry.has(key), `${slug}: ${key}`).toBe(true);
+    }
+    // The chip key goes before the plain Furnace key, so a Virtual Boy song gets the Virtual Boy card.
+    const cardBg = (slug: string) => formatThemeRegistry.platforms[slug].colors?.bg;
+    expect(cardBg('virtual-boy')).not.toBe(resolve(['fur']).colors.bg);
+    expect(resolve([`fur.chip${FurnaceDispatchPlatform.VBOY}`, 'fur']).colors.bg).toBe(cardBg('virtual-boy'));
+    expect(resolve(['eupmini']).colors.bg).toBe(cardBg('fm-towns'));
+  });
+
+  it('carries the structure keys of a fallback card: vector screen, text shadow colour, chrome frame', () => {
+    const layers = (slug: string) => formatThemeRegistry.platforms[slug].layers;
+    expect(layers('vectrex')?.treatments).toContain('vector');
+    expect(layers('jamcracker-pro')?.treatments).toContain('textShadow');
+    expect(layers('jamcracker-pro')?.cssVars?.['--ft-text-shadow']).toBe('#000022');
+    // A sunken chrome frame: dark edge first.
+    const chip = CARD_FALLBACKS['chiptracker'].structure.panelBevel!;
+    expect(layers('chiptracker')?.treatments).toContain('panelFrame');
+    expect(layers('chiptracker')?.cssVars?.['--ft-panel-light']).toBe(chip[0]);
+    expect(layers('chiptracker')?.cssVars?.['--ft-panel-dark']).toBe(chip[1]);
+  });
+
+  it('gives a card with no font the default face of the mock, and no bitmap grid font', () => {
+    const mono = Object.entries(CARD_FALLBACKS).filter(([, f]) => f.structure.font === 'mono').map(([slug]) => slug);
+    expect(mono.sort()).toEqual(['axs', 'digital-symphony', 'easytrax', 'sound-factory', 't0ast']);
+    for (const slug of mono) {
+      const look = formatThemeRegistry.platforms[slug];
+      expect(look.layers?.font, slug).toBeUndefined();
+      expect(look.layers?.treatments ?? [], slug).not.toContain('pixelFont');
+      expect(look.colors?.monoFontFamily, slug).toContain('monospace');
+    }
+    for (const [slug, f] of Object.entries(CARD_FALLBACKS)) expect(f.structure.font, slug).toBeTruthy();
   });
 });
