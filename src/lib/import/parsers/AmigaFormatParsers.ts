@@ -316,15 +316,16 @@ export async function tryRouteFormat(
   // ── SidMon 1.0 / SidMon II (.smn/.sid — .sid disambiguated by magic) ──
   // .sid files: try SidMon1 magic → if no match, fall through to C64 SID handler
   // .smn files: try SidMon1 → SidMon2 (no C64 ambiguity)
-  if (matchesExt(filename, ['smn', 'sid'])) {
-    // Try SidMon1 magic first
+  const { isBugMonSave } = await import('@lib/import/formats/SidMon1Detect');
+  if (matchesExt(filename, ['smn', 'sid']) || isBugMonSave(new Uint8Array(buffer))) {
+    // Try SidMon1 magic first (also SidMon 1.0 / BugMon editor saves, any name)
     if (prefs.sidmon1 !== 'uade') {
       try {
         const { isSidMon1Format, parseSidMon1File } = await import('@lib/import/formats/SidMon1Parser');
         if (isSidMon1Format(buffer)) {
           const result = parseSidMon1File(buffer, originalFileName);
           // Inject UADE for 1:1 audio — SidMon1Synth doesn't emulate all instrument types
-          (result as any).uadeEditableFileData = buffer.slice(0);
+          (result as any).uadeEditableFileData = (result as any).uadeEditableFileData ?? buffer.slice(0);
           (result as any).uadeEditableFileName = originalFileName;
           return result;
         }
@@ -653,7 +654,7 @@ export async function tryRouteFormat(
         if (isSidMon1Format(buffer)) {
           const result = parseSidMon1File(buffer, originalFileName);
           // Inject UADE for 1:1 audio — SidMon1Synth doesn't emulate all instrument types
-          (result as any).uadeEditableFileData = buffer.slice(0);
+          (result as any).uadeEditableFileData = (result as any).uadeEditableFileData ?? buffer.slice(0);
           (result as any).uadeEditableFileName = originalFileName;
           return result;
         }
@@ -685,7 +686,7 @@ export async function tryRouteFormat(
         if (isSidMon1Format(buffer)) {
           const result = parseSidMon1File(buffer, originalFileName);
           // Inject UADE for 1:1 audio — SidMon1Synth doesn't emulate all instrument types
-          (result as any).uadeEditableFileData = buffer.slice(0);
+          (result as any).uadeEditableFileData = (result as any).uadeEditableFileData ?? buffer.slice(0);
           (result as any).uadeEditableFileName = originalFileName;
           return result;
         }
@@ -1534,7 +1535,9 @@ export async function tryRouteFormat(
   // ── IFF SMUS / Sonix Music Driver (.smus, .snx, .tiny) ───────────────────
   // IFF SMUS format: "FORM" + "SMUS" IFF structure. Binary SNX/TINY sub-formats
   // are handled by SonixMusicDriverParser when IffSmusParser does not detect IFF.
-  if (matchesExt(filename, ['smus', 'snx', 'tiny'])) {
+  const { isIffSmusFormat: isSmusMagic } = await import('@lib/import/formats/IffSmusParser');
+  // FORM....SMUS by magic too: Music Appetizer saves `.song` or no extension.
+  if (matchesExt(filename, ['smus', 'snx', 'tiny']) || isSmusMagic(buffer)) {
     if (prefs.iffSmus === 'native') {
       // Genuine Sonix modules (FORM/SMUS carrying an SNX1 synth chunk, plus binary
       // SNX/TINY) route to the Sonix WASM engine, which synthesizes instruments from

@@ -147,7 +147,7 @@ export function parseAmComposerFile(buffer: ArrayBuffer, filename: string): Trac
     const loopBytes = i < m.numInstruments ? 2 * u16(b, rec + 10) : 0;
     // A loop of one word or less is the player's "no loop".
     const loops = loopBytes > 2 && loopStart >= 0 && loopStart + loopBytes <= pcm.length;
-    return createSamplerInstrument(i + 1, `Sample ${i + 1}`, pcm, 64, 8287, loops ? loopStart : 0, loops ? loopStart + loopBytes : 0);
+    return createSamplerInstrument(i + 1, '', pcm, 64, 8287, loops ? loopStart : 0, loops ? loopStart + loopBytes : 0);
   });
 
   const moduleName = (filename.split('/').pop() ?? filename).replace(/^amc\./i, '').replace(/\.amc$/i, '');

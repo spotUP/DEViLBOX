@@ -59,6 +59,41 @@ function readString(buf: Uint8Array, off: number, len: number): string {
 }
 
 // ── SidMon 1.0 period table (for note mapping, verbatim from S1Player.js) ────
+import { isBugMonSave, BM_PAT_START } from './SidMon1Detect';
+
+// ── BugMon / SidMon 1.0 editor song save ─────────────────────────────────────
+// The SidMon 1.0 editor (and its BugMon derivative) saves songs as a raw
+// fixed-layout dump: ID at offset 0, u32 file length at 0x20, four 256-entry
+// voice track tables at 0x24, 64 instruments at 0x1824, 32 waveforms at
+// 0x2024, the 44-byte song header at 0x2424, wave lists at 0x2450, then
+// 32-row pattern slots of 0x100 bytes (8-byte rows, 5 used) from 0x2950.
+// There is no player stub, no offset header, no patternsPtr table and no
+// sample section. bugmonToRip repacks it into player-rip layout so the one
+// parser and the one WASM loader handle it unchanged.
+/** Returns a player-rip layout copy of a BugMon/SidMon editor save, or the input unchanged. */
+export function bugmonToRip(buffer: ArrayBuffer): ArrayBuffer {
+  const src = new Uint8Array(buffer);
+  if (!isBugMonSave(src)) return buffer;
+  const P = 52;                                   // 8-byte stub + 44-byte offset header
+  const slots = (src.length - BM_PAT_START) / 0x100;
+  const rowsBytes = slots * 32 * 5;
+  const ppBase = BM_PAT_START + rowsBytes;
+  const out = new Uint8Array(P + ppBase + slots * 4 + 4);
+  const dv = new DataView(out.buffer);
+  dv.setUint32(0, 0x41fa0000 | (P - 2));          // lea (P-2)(pc),a0 -> position = P
+  dv.setUint32(4, 0xd1e8ffd4);
+  // trackBase, voice 1-3 starts, instrBase, waveStart, waveEnd, waveLists, patStart, ppBase, sampleStart(1 = built-in)
+  [0x24, 0x624, 0xc24, 0x1224, 0x1824, 0x2024, 0x2424, 0x2450, BM_PAT_START, ppBase, 1]
+    .forEach((v, k) => dv.setUint32(8 + k * 4, v));
+  out.set(src.subarray(0, BM_PAT_START), P);
+  for (let r = 0; r < slots * 32; r++) {
+    out.set(src.subarray(BM_PAT_START + r * 8, BM_PAT_START + r * 8 + 5), P + BM_PAT_START + r * 5);
+  }
+  // Slot 0 holds real data (no dummy pattern), so pattern k starts at row k*32; entry 0 is skipped by the loaders.
+  for (let k = 1; k < slots; k++) dv.setUint32(P + ppBase + k * 4, k * 32 * 5);
+  return out.buffer;
+}
+
 // ── Format detection ──────────────────────────────────────────────────────────
 
 /**
@@ -66,6 +101,7 @@ function readString(buf: Uint8Array, off: number, len: number): string {
  * Scans for 0x41fa followed (eventually) by the SID-MON string.
  */
 export function isSidMon1Format(buffer: ArrayBuffer): boolean {
+  if (isBugMonSave(new Uint8Array(buffer))) return true;
   if (buffer.byteLength < 64) return false;
   const buf = new Uint8Array(buffer);
 
@@ -106,6 +142,7 @@ export function isSidMon1Format(buffer: ArrayBuffer): boolean {
  *                     Use UADEEngine.scanMemoryForMagic to find the actual base address.
  */
 export function parseSidMon1File(buffer: ArrayBuffer, filename: string, moduleBase = 0): TrackerSong {
+  buffer = bugmonToRip(buffer);
   const buf = new Uint8Array(buffer);
 
   // ── Locate position marker (same logic as S1Player loader) ────────────────

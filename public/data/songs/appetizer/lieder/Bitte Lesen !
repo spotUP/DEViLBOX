@@ -1,0 +1,8 @@
+
+Hinweise zu den Beispiel-Musikstücken in der "Lieder"-Schublade
+
+Für den Einsatz digitalisierter Instrumente benötigen Musikprogramme wie Music Appetizer eine relativ große Menge Arbeitsspeicher. Aufwendig Instrumentierte Musikstücke können daher auf einem normal ausgebauten Amiga 500 mit 512KByte RAM nicht mit allen Instrumenten abgespielt werden.
+
+Sie finden deshalb in der Schublade "Lieder" von jedem Beispiel-Musikstück zwei Versionen: Die Musikstücke "Pop_A500!.song" und "Klassik_A500!.song" sind so instrumentiert, daß sie auf dem Amiga 500 in seiner Grundversion abgespielt werden können. Das gilt jedoch nur dann, wenn wirklich der volle Arbeitsspeicher eines 512-KByte-Amiga für Music Appetizer zur Verfügung steht. Ziehen Sie also bitte vor dem Einschalten des Rechners gegebenenfalls angeschlossene externe Diskettenlaufwerke ab, schließen Sie auf dem Arbeitstisch alle Fenster, und lassen Sie keine Programme parallel zu Music Appetizer laufen.
+
+Wenn Sie diese Hinweise zum Einsparen von Speicherplatz nicht beachten oder die voll instrumentierten Versionen "Pop.song" und "Klassik.song" laden wollen, erscheint während des Ladens ein Kommunikationsfenster, das Sie darauf hinweist, daß der vorhandene Speicherplatz nicht zum Laden aller Instrumente ausreicht. Bestätigen Sie diese Meldung durch einen Klick ins "Okay"-Feld. Music-Appetizer wird versuchen, möglichst viele digitalisierte Instrumente zu laden. Alle nicht besetzten Stimmen werden dann von einem Standard-Instrument gespielt.

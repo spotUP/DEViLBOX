@@ -10,6 +10,7 @@
 
 import { isGoatTrackerSong } from './formats/GoatTrackerDetect';
 import { isSunTronicV13Format } from './formats/SunTronicV13';
+import { isBugMonSave } from './formats/SidMon1Detect';
 import { hasMonotoneSignature } from './formats/monotoneGrid';
 import { isPieceFormat } from './formats/PieceParser';
 import { FORMAT_REGISTRY, type FormatDefinition } from './formatRegistryData';
@@ -26,10 +27,14 @@ export { getFormatExtensions, isSupportedFormat, detectFormat } from './formatFi
  * Amiga rips like `newest_play`, `paradroid.final`). Reads only the header, so
  * it's cheap to run on the handful of files a name-based check rejected. Keep the
  * checks here unambiguous (strong magics only) so this never steals a drop from
- * another format. Currently: SunTronic V1.3 "Delirium" hunk executables.
+ * another format. Currently: SunTronic V1.3 "Delirium" hunk executables,
+ * SidMon 1.0 / BugMon editor song saves, IFF SMUS scores (FORM....SMUS).
  */
+const isIffSmusHeader = (b: Uint8Array): boolean =>
+  b.length >= 12 && String.fromCharCode(...b.subarray(0, 4)) === 'FORM' && String.fromCharCode(...b.subarray(8, 12)) === 'SMUS';
+
 export function isSupportedByHeader(bytes: Uint8Array): boolean {
-  return isSunTronicV13Format(bytes);
+  return isSunTronicV13Format(bytes) || isBugMonSave(bytes) || isIffSmusHeader(bytes);
 }
 
 /**

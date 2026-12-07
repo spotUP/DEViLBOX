@@ -491,6 +491,8 @@ export async function parseIffSmusFile(
       const entry = companionByBase.get(base)!;
       if (ext === '.instr') entry.instr = new Uint8Array(buf);
       else if (ext === '.ss') entry.ss = new Uint8Array(buf);
+      // Music Appetizer (and Sonix) name 8SVX instruments with no extension: instrumente/Geigen.
+      else if (ext === '' && !entry.instr) entry.instr = new Uint8Array(buf);
     }
   }
 
