@@ -450,7 +450,7 @@ export const useThemeStore = create<ThemeStore>()(
       hardcoreSkinId: DEFAULT_HARDCORE_SKIN,
       previousThemeId: 'modern',
       formatThemesEnabled: true,
-      pt23LookEnabled: false,
+      pt23LookEnabled: true,
       activeFormatKeys: null,
       formatThemeOverrides: [],
 

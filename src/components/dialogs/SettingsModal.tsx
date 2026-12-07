@@ -159,22 +159,24 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
                     />
                   </div>
 
-                  {/* Hardcore mode: original Amiga tracker looks. Off restores the theme above.
-                      Room for a later "Follow the song format" setting below the skin select. */}
-                  <div className="flex items-center justify-between">
-                    <label className="text-ft2-text text-xs font-mono">Hardcore mode:</label>
-                    <Toggle label="" value={s.hardcoreMode} onChange={s.setHardcoreMode} size="sm" />
-                  </div>
+                  {/* Hardcore mode is set aside for now (owner 2026-12-07): shown only while it is
+                      still on, so a user who has it on can turn it off. */}
                   {s.hardcoreMode && (
-                    <div className="flex items-center justify-between">
-                      <label className="text-ft2-text text-xs font-mono">Skin:</label>
-                      <CustomSelect
-                        value={s.hardcoreSkinId}
-                        onChange={(v) => s.setHardcoreSkin(v)}
-                        options={hardcoreThemes.map((skin) => ({ value: skin.id, label: skin.name }))}
-                        className="bg-ft2-bg border border-ft2-border text-ft2-text text-xs font-mono px-2 py-1"
-                      />
-                    </div>
+                    <>
+                      <div className="flex items-center justify-between">
+                        <label className="text-ft2-text text-xs font-mono">Hardcore mode:</label>
+                        <Toggle label="" value={s.hardcoreMode} onChange={s.setHardcoreMode} size="sm" />
+                      </div>
+                      <div className="flex items-center justify-between">
+                        <label className="text-ft2-text text-xs font-mono">Skin:</label>
+                        <CustomSelect
+                          value={s.hardcoreSkinId}
+                          onChange={(v) => s.setHardcoreSkin(v)}
+                          options={hardcoreThemes.map((skin) => ({ value: skin.id, label: skin.name }))}
+                          className="bg-ft2-bg border border-ft2-border text-ft2-text text-xs font-mono px-2 py-1"
+                        />
+                      </div>
+                    </>
                   )}
 
                   {/* Only with format themes on and a registry entry for the loaded song's format. */}
@@ -191,7 +193,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
                   )}
 
                   <div className="flex items-center justify-between">
-                    <label className="text-ft2-text text-xs font-mono">ProTracker 2.3 look (spike):</label>
+                    <label className="text-ft2-text text-xs font-mono">ProTracker 2.3 look:</label>
                     <Toggle label="" value={s.pt23LookEnabled} onChange={s.setPt23LookEnabled} size="sm" />
                   </div>
 
