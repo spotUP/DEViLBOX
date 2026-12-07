@@ -176,7 +176,7 @@ function apuStates(writes: Array<Array<[number, number]>>): ChState[][] {
 const FURNACE_CLOCK = [CPU_NTSC, 4433618.75 * 3 / 8, 4433618.75 * 2 / 5];
 
 interface FirstBad { frame: number; field: string; expected: string; got: string; row?: string }
-interface ChannelVerdict { ch: string; bad: number; first?: FirstBad; big?: number; bigFirst?: FirstBad; byField?: Record<string, number>; label?: 'driver limit' | 'converter bug'; why?: string }
+interface ChannelVerdict { ch: string; bad: number; /** frames whose reference pitch needs a period over 2047 on the NTSC ROM (PAL song): compared against the 2047 clamp */ range?: number; first?: FirstBad; big?: number; bigFirst?: FirstBad; byField?: Record<string, number>; label?: 'driver limit' | 'converter bug'; why?: string }
 const CH_NAMES = ['pulse1', 'pulse2', 'triangle', 'noise', 'dpcm'];
 // triangle `lin` is the counter's on/off (always 1 while the channel sounds): a held counter's value (control bit set) is inaudible; a finite one shows as sounding -> silent transitions.
 const FIELDS: Array<keyof NonNullable<ChState>> = ['period', 'vol', 'duty', 'sweep', 'lin', 'mode'];
@@ -246,6 +246,8 @@ function lockstep(ref: ChState[][], got: ChState[][], rd: DpcmFrame[], gd: DpcmF
       for (const f of FIELDS) {
         let x = a[f];
         if (f === 'period' && ch !== 3 && refClock !== CPU_NTSC) x = Math.round((a.period + 1) * CPU_NTSC / refClock) - 1; // PAL/Dendy reference, same frequency
+        // An NTSC 2A03 has no period over 2047: the ROM's nearest pitch is the clamp (PAL turtle_byte 1906 -> NTSC 2052).
+        if (f === 'period' && x > 2047) { v.range = (v.range ?? 0) + 1; x = 2047; }
         if (x !== b[f]) {
           note(t, f, fmt(a), fmt(b));
           // audible pitch error: >= 50 cents on a tone channel, any index change on noise (rounding by one period is a few cents)
@@ -484,5 +486,5 @@ for (const file of names) {
   for (const label of ['driver limit', 'converter bug'] as const) {
     for (const c of (v.channels ?? []).filter((x) => x.label === label)) console.log(`  [${label.toUpperCase()}] ${c.ch} bad=${c.bad} big=${c.big ?? 0}${c.byField ? ` fields=${JSON.stringify(c.byField)}` : ''}${c.bigFirst ? ` bigFirst: frame ${c.bigFirst.frame} ${c.bigFirst.row ?? ''} {${c.bigFirst.expected}} got{${c.bigFirst.got}}` : ''} first: frame ${c.first!.frame} ${c.first!.row ?? ''} field=${c.first!.field} expected{${c.first!.expected}} got{${c.first!.got}}${c.why ? ` (lossy: ${c.why})` : ''}`);
   }
-  console.log(`${v.pass ? '[OK]' : '[FAIL]'} ${name} frames=${v.ticks} sound=${v.sounding.join('/')} notes=${v.hasNotes.map((n) => (n ? 1 : 0)).join('')} song=${v.songBytes ?? '-'}B dpcm=${v.dpcmBytes ?? '-'}B lossy=${v.lossy?.length ?? '-'} lag=${v.lag ?? '-'} driverLimit=${(v.channels ?? []).filter((c) => c.label === 'driver limit').length} converterBug=${(v.channels ?? []).filter((c) => c.label === 'converter bug').length}${v.error ? ` error=${v.error}` : ''}`);
+  console.log(`${v.pass ? '[OK]' : '[FAIL]'} ${name} frames=${v.ticks} sound=${v.sounding.join('/')} notes=${v.hasNotes.map((n) => (n ? 1 : 0)).join('')} song=${v.songBytes ?? '-'}B dpcm=${v.dpcmBytes ?? '-'}B lossy=${v.lossy?.length ?? '-'} lag=${v.lag ?? '-'} ntscRange=${(v.channels ?? []).map((c) => c.range ?? 0).join('/')} driverLimit=${(v.channels ?? []).filter((c) => c.label === 'driver limit').length} converterBug=${(v.channels ?? []).filter((c) => c.label === 'converter bug').length}${v.error ? ` error=${v.error}` : ''}`);
 }
