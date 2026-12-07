@@ -8,6 +8,7 @@ import { parseEMSv6File, isEMSv6Format } from '@/lib/import/formats/EMSv6Parser'
 import { exportEmsV6 } from '@/lib/export/EmsV6Exporter';
 import { periodToNote } from '@/lib/amiga/periodNotes';
 import { setGridBaseline, baselineOf } from '@/lib/song/gridBaseline';
+import { soundedGridNote } from '@/engine/uade/soundedGridNote';
 
 const NAME = 'perception.ems';
 const raw = readFileSync(`public/data/songs/ems/${NAME}`);
@@ -76,6 +77,8 @@ describe('EMS v6 grid and export', () => {
     expect(n.note).toBe(0x32 - 35);
     expect(layout.playTranspose!(n.pattern, n.row, 0)).toBe(12);
     expect(layout.playTranspose!(n.pattern, n.row, 1)).toBe(0);
+    // The shared sounded-pitch reader adds it: no EMS branch needed.
+    expect(soundedGridNote(layout, 0x32 - 35, n.pattern, n.row, 0)).toBe(0x32 - 35 + 12);
     setGridBaseline(baselineOf(song.patterns));
     const same = await exportEmsV6(song);
     expect(same.warnings).toEqual([]);
@@ -84,6 +87,26 @@ describe('EMS v6 grid and export', () => {
     const edited = await exportEmsV6(song);
     expect(diffAt(edited.data, tp)).toEqual([0x242]);
     expect(edited.data[0x242]).toBe(0x34);
+  });
+
+  it('a track-list instrument shift (0xFCnn) stays out of the cell: typed instrument in the grid, nn in playInstrumentTranspose, byte-exact save', async () => {
+    // No EMS v6 file at hand uses 0xFCnn either: the same list word (0xFB03 at 0xBC) becomes 0xFC05.
+    const sh = new Uint8Array(bytes);
+    sh.set([0xfc, 0x05], 0xbc);
+    const plain = load();
+    const song = parseEMSv6File(sh.buffer.slice(0) as ArrayBuffer, NAME);
+    const layout = song.uadeVariableLayout!;
+    const n = layout.noteBytes!.find((x) => x.channel === 0 && x.offset === 0x242)!;
+    const typed = plain.patterns[n.pattern].channels[0].rows[n.row].instrument;
+    expect(typed).toBeGreaterThan(0);
+    expect(plain.uadeVariableLayout!.playInstrumentTranspose!(n.pattern, n.row, 0)).toBe(0);
+    expect(song.patterns[n.pattern].channels[0].rows[n.row].instrument).toBe(typed);
+    expect(layout.playInstrumentTranspose!(n.pattern, n.row, 0)).toBe(5);
+    expect(layout.playInstrumentTranspose!(n.pattern, n.row, 1)).toBe(0);
+    setGridBaseline(baselineOf(song.patterns));
+    const same = await exportEmsV6(song);
+    expect(same.warnings).toEqual([]);
+    expect(diffAt(same.data, sh)).toEqual([]);
   });
 
   it('refuses a note on a row no command played and a removed note, and keeps the module', async () => {
