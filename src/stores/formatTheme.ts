@@ -17,6 +17,7 @@
 import type { ThemeSnapshot } from '@engine/renderer/worker-types';
 import type { Theme, ThemeColors } from './useThemeStore';
 import { FORMAT_THEME_PALETTES } from '@generated/formatThemePalettes';
+import { DEVICE_LOOKS } from './deviceLooks';
 
 /** The 17 pattern-editor roles of thoughts/shared/design/editor-palettes/palettes.json (schema 3). */
 export type FormatThemeRole =
@@ -79,6 +80,8 @@ export interface FormatThemeLayers {
   font?: { family: string; cellPx: number; rowPx?: number; uppercase?: boolean; url?: string };
   /** Extra CSS custom properties (device case, lens, buttons, bevel, glow ...). Keys start with `--ft-`. */
   cssVars?: Readonly<Record<`--ft-${string}`, string>>;
+  /** Platform logos shown at the right end of the top bar, as in the design card (public/images/platform-logos). */
+  logos?: readonly string[];
 }
 
 export interface FormatThemeDescriptor {
@@ -103,7 +106,10 @@ export interface FormatThemeRegistry {
 }
 
 /** Keyed by lower-case FORMAT_REGISTRY key (file-name detection), one platform entry per original editor. */
-export const formatThemeRegistry: FormatThemeRegistry = FORMAT_THEME_PALETTES;
+export const formatThemeRegistry: FormatThemeRegistry = {
+  formats: { ...FORMAT_THEME_PALETTES.formats, ...DEVICE_LOOKS.formats },
+  platforms: { ...FORMAT_THEME_PALETTES.platforms, ...DEVICE_LOOKS.platforms },
+};
 
 export interface FormatThemeSelection {
   formatThemesEnabled: boolean;

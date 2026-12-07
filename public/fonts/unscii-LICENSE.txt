@@ -1,0 +1,9 @@
+Unscii (Viznut), https://github.com/viznut/unscii README.md, licensing section:
+
+Licensing: You can consider it Public Domain (or CC-0) except for the files
+derived from or containing parts of Roman Czyborra's Unifont project
+(unifont.hex, hex2bdf.pl, unscii-16-full.*) which fall under GPL. See
+https://savannah.gnu.org/projects/unifont/ for more.
+
+
+unscii-8.ttf is not one of the GPL-derived files listed above.

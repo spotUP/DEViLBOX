@@ -1,0 +1,160 @@
+/*
+ * Handheld device looks: case, lens, dot matrix and buttons of the device cards in
+ * thoughts/shared/design/editor-palettes/index.html (`.te.dev` rules). Keyed on the
+ * `data-format-device` attribute that applyTheme sets from the format theme's
+ * `layers.device` (src/stores/deviceLooks.ts). Colours here are the mock's own
+ * measured hardware colours; nothing outside this attribute is touched.
+ *
+ * The lens is the row that holds the position list, the pattern and the instrument list.
+ */
+@font-face { font-family: 'Unscii8'; src: url('/fonts/unscii-8.ttf') format('truetype'); font-display: swap; }
+
+[data-format-device] {
+  --ft-pitch: 2px; --ft-gap: 1px; --ft-cx: 10px; --ft-lt: 20px; --ft-lx: 26px; --ft-lb: 16px;
+  --ft-rad: 10px 10px 36px 10px;
+  --ft-lens-text: transparent; --ft-lens-label: ''; --ft-l1: transparent; --ft-l2: transparent;
+  --ft-dot: rgba(255, 255, 255, .05);
+  --ft-dp: var(--ft-ss);
+  --ft-ab-fill: radial-gradient(120% 90% at 30% 20%, color-mix(in srgb, var(--ft-ab) 78%, #fff), var(--ft-ab) 60%, color-mix(in srgb, var(--ft-ab) 70%, #000));
+}
+
+[data-format-device="dmg"] {
+  --ft-lens: #5f6068; --ft-lens-text: #c9c9d1; --ft-lens-label: 'DOT MATRIX WITH STEREO SOUND';
+  --ft-l1: #8e1f58; --ft-l2: #2b2f86; --ft-dot: rgba(202, 220, 159, .15);
+  --ft-ab: #8e1f58; --ft-ab-text: #f3dbe6; --ft-ss: #73747c; --ft-ss-text: #f0f0ec;
+}
+
+/* Bitmap font at its own cell size, unsmoothed. */
+[data-format-device] :is([data-navbar], .ft2-toolbar, :has(> [data-order-list])),
+[data-format-device] :is([data-navbar], .ft2-toolbar, :has(> [data-order-list])) :is(div, span, button, label, input) {
+  font-family: 'Unscii8', monospace;
+  font-size: 8px;
+  line-height: 12px;
+  font-weight: 400;
+  -webkit-font-smoothing: none;
+  font-smooth: never;
+}
+
+/* Lens: dark bezel around the screen. */
+[data-format-device] :has(> [data-order-list]) {
+  anchor-name: --ft-lens;
+  margin: 4px var(--ft-cx) 8px;
+  padding: var(--ft-lt) var(--ft-lx) var(--ft-lb);
+  background: var(--ft-lens);
+  border-radius: var(--ft-rad);
+  box-shadow: inset 0 1px 0 #fff3, inset 0 -1px 0 #0006;
+}
+
+/* Lens print: label between two pairs of stripes. */
+[data-format-device] :has(> [data-order-list])::before {
+  content: var(--ft-lens-label);
+  position: absolute;
+  left: 0; right: 0; top: 0;
+  height: var(--ft-lt);
+  font: 8px/var(--ft-lt) system-ui, sans-serif;
+  letter-spacing: 1px;
+  text-align: center;
+  color: var(--ft-lens-text);
+  pointer-events: none;
+  background:
+    linear-gradient(var(--ft-l1) 0 0) 0 8px/38% 1px no-repeat,
+    linear-gradient(var(--ft-l2) 0 0) 0 11px/38% 1px no-repeat,
+    linear-gradient(var(--ft-l1) 0 0) 100% 8px/38% 1px no-repeat,
+    linear-gradient(var(--ft-l2) 0 0) 100% 11px/38% 1px no-repeat;
+}
+
+/* Glass: pixel grid and inner shadow over the whole screen. */
+[data-format-device] :has(> [data-order-list])::after {
+  content: '';
+  position: absolute;
+  inset: var(--ft-lt) var(--ft-lx) var(--ft-lb);
+  z-index: 6;
+  pointer-events: none;
+  background:
+    repeating-linear-gradient(0deg, var(--ft-dot) 0 var(--ft-gap), transparent 0 var(--ft-pitch)),
+    repeating-linear-gradient(90deg, var(--ft-dot) 0 var(--ft-gap), transparent 0 var(--ft-pitch));
+  box-shadow: inset 0 0 0 1px #0007, inset 0 3px 8px #0008, inset 0 0 18px #0003;
+}
+
+/* Screen content: LCD ghosting on glyphs; side lists in the screen's own colours. */
+[data-format-device] :has(> [data-order-list]) > * {
+  text-shadow: 1px 1px 0 color-mix(in srgb, currentColor 28%, transparent), 0 0 1px color-mix(in srgb, currentColor 40%, transparent);
+}
+
+[data-format-device] :has(> [data-order-list]) > * {
+  background-color: var(--color-tracker-row-even);
+  border-color: transparent;
+}
+
+[data-format-device] :has(> [data-order-list]) :is(div, span, button, label) {
+  color: var(--color-cell-note);
+}
+
+[data-format-device] :has(> [data-order-list]) > :not([data-tracker-editor]),
+[data-format-device] :is([data-order-list], :has(> .instrument-list-item)) {
+  background-color: var(--color-tracker-row-highlight);
+  border-color: transparent;
+}
+
+[data-format-device] :is([data-order-list] [draggable], .instrument-list-item),
+[data-format-device] :is([data-order-list] [draggable], .instrument-list-item) :is(div, span) {
+  background-color: transparent;
+  border-color: transparent;
+  color: var(--color-cell-note);
+  transition: none;
+}
+
+[data-format-device] :is([data-order-list] [data-current], .instrument-list-item.bg-ft2-cursor) {
+  background-color: var(--color-tracker-row-current);
+}
+
+[data-format-device] :is([data-order-list] [data-current], .instrument-list-item.bg-ft2-cursor),
+[data-format-device] :is([data-order-list] [data-current], .instrument-list-item.bg-ft2-cursor) :is(div, span) {
+  color: var(--color-tracker-row-even);
+}
+
+/* Bars sit on the case with no fill or rule of their own. */
+[data-format-device] :is([data-navbar], .ft2-toolbar, .ft2-toolbar-row, .ft2-section) {
+  background: transparent;
+  border-color: transparent;
+}
+
+/* Top bar buttons: round A / B buttons. Toolbar buttons: Start / Select rubber. */
+[data-format-device] :is([data-navbar], .ft2-toolbar) button {
+  position: relative;
+  isolation: isolate;
+  background: none;
+  border-color: transparent;
+  box-shadow: none;
+  text-shadow: none;
+}
+
+[data-format-device] [data-navbar] button { color: var(--ft-ab-text); }
+[data-format-device] .ft2-toolbar button { color: var(--ft-ss-text); }
+
+[data-format-device] :is([data-navbar], .ft2-toolbar) button::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 999px;
+  background: var(--ft-ab-fill);
+  box-shadow: 0 1px 0 1px #0005, inset 0 -1px 1px #0005;
+}
+
+[data-format-device] .ft2-toolbar button::before {
+  transform: skewX(-18deg);
+  border-radius: 5px;
+  background: linear-gradient(color-mix(in srgb, var(--ft-ss) 85%, #fff), var(--ft-ss));
+}
+
+[data-format-device] :is([data-navbar], .ft2-toolbar) button:is(:active, .ft2-btn-active, [aria-pressed="true"])::before {
+  filter: brightness(.68);
+  box-shadow: inset 0 2px 3px #000a;
+}
+
+/* Instrument panel handle: part of the screen, not a grey case button. */
+[data-format-device] :has(> [data-order-list]) > button {
+  background: var(--color-tracker-row-highlight);
+  color: var(--color-cell-note);
+}
