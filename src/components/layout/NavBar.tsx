@@ -325,7 +325,8 @@ const NavBarComponent: React.FC = () => {
       {/* Tab Bar — hidden in DJ/VJ views and editor fullscreen */}
       {n.activeView !== 'dj' && n.activeView !== 'vj' && !editorFullscreen && <div className="flex items-center px-2 py-1 border-b border-dark-border bg-dark-bgTertiary">
         {/* Tabs */}
-        <div className="flex items-center gap-1 overflow-x-auto scrollbar-none">
+        {/* scrollbar-hidden: the active tab's -mb-px overflows by 1px, which drew a vertical scrollbar beside the tab */}
+        <div className="flex items-center gap-1 overflow-x-auto scrollbar-hidden">
           {n.tabs.map((tab) => (
             <button
               key={tab.id}
@@ -384,7 +385,7 @@ const NavBarComponent: React.FC = () => {
         {/* Add Tab Button */}
         <button
           onClick={handleAddTab}
-          className="flex-shrink-0 p-1.5 rounded hover:bg-dark-border/50 text-text-muted hover:text-text-primary transition-colors"
+          className="flex-shrink-0 ml-2 p-1.5 rounded hover:bg-dark-border/50 text-text-muted hover:text-text-primary transition-colors"
           title="New project tab"
         >
           <Plus size={16} />
