@@ -24,7 +24,7 @@ import { useSynthErrorStore } from '../../stores/useSynthErrorStore';
 import { closeStartDialog } from '../../lib/startup/startupSequence';
 import { getGlobalRegistry } from '../../hooks/useGlobalKeyboardHandler';
 import { getToneEngine } from '../../engine/ToneEngine';
-import { suppressFormatChecks, restoreFormatChecks, getActiveFormatLimits } from '../../lib/formatCompatibility';
+import { suppressFormatChecks, restoreFormatChecks, getActiveFormatLimits, channelCountIsFixed } from '../../lib/formatCompatibility';
 import { MAX_CHANNELS, MIN_CHANNELS } from '../../constants/trackerConstants';
 import * as Tone from 'tone';
 import { AudioDataBus } from '../../engine/vj/AudioDataBus';
@@ -276,6 +276,9 @@ export function setChannelCount(params: Record<string, unknown>): Record<string,
   const current = st.patterns[0]?.channels.length ?? 0;
   if (count < current) {
     return { error: `set_channel_count only adds channels: the song has ${current} channels and ${count} was asked. Leave unused channels empty.` };
+  }
+  if (count > current && channelCountIsFixed()) {
+    return { error: `This song's ${current} channels are the voices of its sound chip or replayer: none can be added.` };
   }
   const limits = getActiveFormatLimits();
   if (limits && count > limits.maxChannels) {

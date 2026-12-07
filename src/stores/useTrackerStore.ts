@@ -31,7 +31,7 @@ import { sendCellEditsToEngine, changedCells, type LiveCellEdit } from '@engine/
 import { useTransportStore } from './useTransportStore';
 import { idGenerator } from '../utils/idGenerator';
 import { DEFAULT_PATTERN_LENGTH, DEFAULT_NUM_CHANNELS, MAX_PATTERN_LENGTH, MAX_CHANNELS, MIN_CHANNELS, MIN_PATTERN_LENGTH } from '../constants/trackerConstants';
-import { checkFormatViolation, getActiveFormatLimits, isViolationConfirmed } from '@/lib/formatCompatibility';
+import { channelCountIsFixed, checkFormatViolation, getActiveFormatLimits, isViolationConfirmed } from '@/lib/formatCompatibility';
 import { SYSTEM_PRESETS, DivChanType } from '../constants/systemPresets';
 import { autoNameChannels as computeAutoNames } from '@/bridge/analysis/ChannelNaming';
 import { useInstrumentStore } from './useInstrumentStore';
@@ -1923,6 +1923,14 @@ export const useTrackerStore = create<TrackerStore>()(
     addChannel: () => {
       // Format compat: check channel count
       const currentChannels = get().patterns[0]?.channels.length ?? 0;
+      if (channelCountIsFixed()) {
+        if (typeof window !== 'undefined') {
+          import('@stores/useUIStore').then(({ useUIStore }) => {
+            useUIStore.getState().setStatusMessage('FIXED CHANNEL COUNT');
+          });
+        }
+        return;
+      }
       const limits = getActiveFormatLimits();
       if (limits && currentChannels >= limits.maxChannels && !isViolationConfirmed('channelCount')) {
         void checkFormatViolation('channelCount',
