@@ -37,6 +37,8 @@ export interface ThemeSnapshot {
   lineNumber: string;
   lineNumberHighlight: string;
   lineNumberBg?: string;      // row number column on every row but the current one; else the row colour
+  rowNumber?: 'hex2' | 'dec2' | 'dec3'; // row number format of a design card; else the user's hex/decimal setting
+  rowGrad?: readonly string[];         // text colour per row by distance from the current row: the middle entry sits on it, the ends repeat
   selection: string;
   bookmark: string;
 }

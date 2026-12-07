@@ -89,15 +89,28 @@ const tStart = html.findIndex((l) => /^\s*const T = \[/.test(l));
 const tEnd = html.findIndex((l, i) => i > tStart && /^\s*\];/.test(l));
 if (tStart < 0 || tEnd < 0) throw new Error('index.html: card array `const T = [` not found');
 const cards = new Function(`${html.slice(tStart, tEnd + 1).join('\n')}\nreturn T;`)() as Card[];
-const STRUCTURE = { font: 'font', bevel: 'bevel', btnBevel: 'btnBevel', btnBg: 'btnBg', btnBorder: 'btnBorder', btnText: 'btnText', flat: 'flat', echo: 'echo', inBevel: 'inBevel', dkin: 'darkInput', labelText: 'labelText', scope: 'scope', sideBg: 'sideBg', sideText: 'sideText', panelGap: 'panelGap' } as const;
+const STRUCTURE = { grid: 'grid', grad: 'grad', font: 'font', bevel: 'bevel', btnBevel: 'btnBevel', btnBg: 'btnBg', btnBorder: 'btnBorder', btnText: 'btnText', flat: 'flat', echo: 'echo', inBevel: 'inBevel', dkin: 'darkInput', labelText: 'labelText', scope: 'scope', sideBg: 'sideBg', sideText: 'sideText', panelGap: 'panelGap' } as const;
+/** Chrome `frame` (the mock's chromeKeys): bars raised, the pattern frame raised (light over dark) or sunken, and the `cb` rules. */
+const frameKeys = (ch: Chrome) => (ch.frame && ch.bevelLight && ch.bevelDark ? {
+  barBevel: [ch.bevelLight, ch.bevelDark], cb: true,
+  panelBevel: ch.frame === 'raised' ? [ch.bevelLight, ch.bevelDark] : [ch.bevelDark, ch.bevelLight],
+} : {});
+// Measured cards: the keys cardLooks.ts does not hold by hand (chrome frame and text shadow, `grid`, `grad`).
+const cardStructures: Record<string, Record<string, unknown>> = {};
 const cardFallbacks: Record<string, { card: Record<string, unknown>; structure: Record<string, unknown>; formats: string[] }> = {};
 const claimed: string[] = [];
 for (const raw of cards) {
   const editorName = raw.name.replace(/^Amiga: /, '');
   const slug = slugOf(editorName);
-  if (platforms[slug] || raw.chromeOf) continue; // chromeOf: the ProTracker 2.3 layout card, src/stores/pt23Look.ts
+  if (raw.chromeOf) continue; // the ProTracker 2.3 layout card, src/stores/pt23Look.ts
   const e = sheet.editors.find((x) => x.editor === editorName);
   const ch: Chrome = e?.chrome ?? {};
+  if (platforms[slug]) {
+    // ProTracker 2.3 has its own frame, bars and shadow (pt23Look.ts); a frame pair here would raise its sunken pattern.
+    const keys = { ...(raw.grid ? { grid: raw.grid } : {}), ...(raw.grad ? { grad: raw.grad } : {}), ...(slug === 'protracker-2-3' ? {} : { ...frameKeys(ch), ...(raw.shadow ?? ch.textShadow ? { shadow: raw.shadow ?? ch.textShadow } : {}) }) };
+    if (Object.keys(keys).length) cardStructures[slug] = keys;
+    continue;
+  }
   const merged: Record<string, unknown> = {
     ...(ch.panel ? { chrome: ch.panel } : {}), ...(ch.text ? { chromeText: ch.text } : {}), ...(ch.font ? { font: ch.font } : {}),
     ...(ch.bevelLight && ch.bevelDark ? { bevel: [ch.bevelLight, ch.bevelDark] } : {}),
@@ -120,8 +133,7 @@ for (const raw of cards) {
     ...(t.screen === 'vector' ? { vector: true } : {}),
     // Text shadow colour: the card's `shadow`, else the chrome's `textShadow` (the mock's chromeKeys).
     ...(t.shadow ?? ch.textShadow ? { shadow: t.shadow ?? ch.textShadow } : {}),
-    // Chrome `frame` (the mock's chromeKeys): a raised frame is light over dark, a sunken one dark over light.
-    ...(ch.frame && ch.bevelLight && ch.bevelDark ? { panelBevel: ch.frame === 'raised' ? [ch.bevelLight, ch.bevelDark] : [ch.bevelDark, ch.bevelLight] } : {}),
+    ...frameKeys(ch),
   };
   // Format keys: the editor's format names; a card outside palettes.json is tried by its own name.
   const keys = (e?.formats ?? [editorName]).flatMap((name) => {
@@ -173,6 +185,9 @@ export const CARD_KEYS: Readonly<Record<string, { readonly numBg?: string; reado
 
 /** Cards with no look from the palettes: their own colours, structure and format keys, as the mock draws them. */
 export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard; readonly structure: CardStructure; readonly formats: readonly string[] }>> = ${JSON.stringify(cardFallbacks, null, 2)};
+
+/** Structure keys of the measured cards that come from the sheet (chrome frame, \`grid\`, \`grad\`), keyed by platform slug. */
+export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = ${JSON.stringify(cardStructures, null, 2)};
 
 /** Logos of the design cards (index.html \`logo:\`), keyed by card slug; files in public/images/platform-logos. */
 export const CARD_LOGOS: Readonly<Record<string, readonly string[]>> = ${JSON.stringify(cardLogos, null, 2)};

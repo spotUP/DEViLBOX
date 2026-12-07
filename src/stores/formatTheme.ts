@@ -63,6 +63,8 @@ export type FormatThemeTreatment =
   | 'panelFrame'  // 2px bevel frame on the pattern, the side lists and the scopes (--ft-panel-light / --ft-panel-dark)
   | 'panelGap'    // gap colour between the framed panels (--ft-panel-gap)
   | 'listSel'     // selected and hovered list line in the editor's own colours (--ft-list-sel, --ft-list-sel-text)
+  | 'barBevel'    // 1px raised bevel on every bar (--ft-bar-light / --ft-bar-dark); the mock's `barBevel`
+  | 'chromeBlock' // the mock's `cb`: value fields and lit buttons on the panel colour, side lists on the pattern colours
   | 'insetInput'  // sunken inputs
   | 'darkInput'
   | 'vector'      // vector screen: transparent fills, glowing strokes
@@ -92,6 +94,10 @@ export interface FormatThemeLayers {
   cssVars?: Readonly<Record<`--ft-${string}`, string>>;
   /** Platform logos shown at the right end of the top bar, as in the design card (public/images/platform-logos). */
   logos?: readonly string[];
+  /** Row number format of the pattern grid (design card `grid`); else the user's hex/decimal setting. */
+  rowNumber?: 'hex2' | 'dec2' | 'dec3';
+  /** Pattern text colour per row by distance from the current row (design card `grad`). */
+  rowGrad?: readonly string[];
 }
 
 export interface FormatThemeDescriptor {
@@ -290,6 +296,8 @@ export function themeSnapshot(theme: Theme): ThemeSnapshot {
     lineNumber:          c.trackerLineNumber ?? c.textMuted,
     lineNumberHighlight: c.trackerLineNumberBeat ?? c.accentSecondary,
     lineNumberBg:        theme.layers?.cssVars?.['--ft-num-bg'],
+    rowNumber:           theme.layers?.rowNumber,
+    rowGrad:             theme.layers?.rowGrad,
     selection:           c.accentGlow,
     bookmark:            c.warning,
   };

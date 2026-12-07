@@ -2989,6 +2989,11 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
         "#444444"
       ],
       "shadow": "#444444",
+      "barBevel": [
+        "#aaaaaa",
+        "#444444"
+      ],
+      "cb": true,
       "panelBevel": [
         "#444444",
         "#aaaaaa"
@@ -3689,6 +3694,94 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
     "formats": [
       "mcmd"
     ]
+  }
+};
+
+/** Structure keys of the measured cards that come from the sheet (chrome frame, `grid`, `grad`), keyed by platform slug. */
+export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
+  "ultimate-soundtracker": {
+    "barBevel": [
+      "#ccaa88",
+      "#553311"
+    ],
+    "cb": true,
+    "panelBevel": [
+      "#553311",
+      "#ccaa88"
+    ]
+  },
+  "noisetracker": {
+    "barBevel": [
+      "#aaaaaa",
+      "#444444"
+    ],
+    "cb": true,
+    "panelBevel": [
+      "#444444",
+      "#aaaaaa"
+    ],
+    "shadow": "#444444"
+  },
+  "ahx": {
+    "grid": "ahx",
+    "shadow": "#000000"
+  },
+  "octamed": {
+    "grid": "med"
+  },
+  "oktalyzer": {
+    "grid": "okt"
+  },
+  "future-composer": {
+    "grid": "fc",
+    "grad": [
+      "#885599",
+      "#8866aa",
+      "#8877bb",
+      "#8888cc",
+      "#8899dd",
+      "#ccccee",
+      "#8899dd",
+      "#7799cc",
+      "#6699bb",
+      "#6688bb",
+      "#5577aa"
+    ]
+  },
+  "fred-editor": {
+    "grid": "fred"
+  },
+  "sonic-arranger": {
+    "grid": "sa"
+  },
+  "tfmx-editor": {
+    "grid": "tfmx"
+  },
+  "musicline-editor": {
+    "grid": "ml"
+  },
+  "symphonie-pro": {
+    "grid": "sym"
+  },
+  "music-assembler": {
+    "grid": "ma"
+  },
+  "multimedia-sound": {
+    "grid": "mms"
+  },
+  "icetracker": {
+    "barBevel": [
+      "#ccddee",
+      "#556677"
+    ],
+    "cb": true,
+    "panelBevel": [
+      "#556677",
+      "#ccddee"
+    ]
+  },
+  "digital-mugician": {
+    "shadow": "#001133"
   }
 };
 

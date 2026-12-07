@@ -145,9 +145,11 @@ const NOTE_NAMES = ['C-', 'C#', 'D-', 'D#', 'E-', 'F-', 'F#', 'G-', 'G#', 'A-', 
 // Pre-compute all 256 hex byte strings
 const HEX_TABLE: string[] = new Array(256);
 const DEC_TABLE: string[] = new Array(256);
+const DEC3_TABLE: string[] = new Array(256);
 for (let i = 0; i < 256; i++) {
   HEX_TABLE[i] = i.toString(16).toUpperCase().padStart(2, '0');
   DEC_TABLE[i] = i.toString(10).padStart(2, '0');
+  DEC3_TABLE[i] = i.toString(10).padStart(3, '0');
 }
 
 // Pre-compute single hex digit strings (0-F)
@@ -304,6 +306,7 @@ export class TrackerGLRenderer {
   private readonly tmpColor2: [number, number, number, number] = [0, 0, 0, 1];
   // Format-theme text overrides for this frame: current-row text colour, and the caret rect whose glyphs take cursorText
   private rowText: [number, number, number, number] | null = null;
+  private rowGrad: [number, number, number, number][] | null = null;
   private caretX0 = 0;
   private caretX1 = -1;
   private caretY0 = 0;
@@ -493,6 +496,7 @@ export class TrackerGLRenderer {
       this.colors.lineNumber          = parseColor(theme.lineNumber);
       this.colors.lineNumberHighlight = parseColor(theme.lineNumberHighlight);
       this.colors.lineNumberBg        = theme.lineNumberBg ? parseColor(theme.lineNumberBg) : null;
+      this.rowGrad                    = theme.rowGrad?.length ? theme.rowGrad.map(parseColor) : null;
       this.colors.selection           = parseRgba(theme.selection);
       this.colors.bookmark            = parseColor(theme.bookmark || '#f59e0b');
       this.colors.accent              = parseColor(theme.accent);
@@ -815,14 +819,18 @@ export class TrackerGLRenderer {
       const behind = isPlaying && !isGhostRow ? currentRow - i : -1;
       const glow = behind >= 0 && behind <= TRAIL_ROWS ? 1 - behind / TRAIL_ROWS : 0;
       const bold = behind === 0 && !theme.font; // bold on the exact active row; a bitmap font has no bold
-      this.rowText = i === currentRow && !isGhostRow ? colors.cursorRowText : null;
+      // Card `grad`: text colour by distance from the current row, the middle entry on it, clamped at both ends.
+      const grad = this.rowGrad;
+      this.rowText = i === currentRow && !isGhostRow ? colors.cursorRowText
+        : grad ? grad[Math.max(0, Math.min(grad.length - 1, i - currentRow + (grad.length >> 1)))] : null;
       let lineNumStr: string;
       if (ui.showBeatLabels) {
         const beat = Math.floor(rowNum / hlInterval) + 1;
         const tick = (rowNum % hlInterval) + 1;
         lineNumStr = `${beat}.${tick}`;
       } else {
-        lineNumStr = ui.useHex ? HEX_TABLE[rowNum & 0xFF] : DEC_TABLE[rowNum & 0xFF];
+        const numbers = theme.rowNumber ?? (ui.useHex ? 'hex2' : 'dec2');
+        lineNumStr = (numbers === 'hex2' ? HEX_TABLE : numbers === 'dec3' ? DEC3_TABLE : DEC_TABLE)[rowNum & 0xFF];
       }
       const lnColor = lerpWhiteRGBA(isHL ? colors.lineNumberHighlight : colors.lineNumber, glow);
       this.setTmpColor(lnColor, ghostAlpha);

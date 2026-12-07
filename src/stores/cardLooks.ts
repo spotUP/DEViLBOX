@@ -13,7 +13,7 @@
  * here (src/stores/pt23Look.ts). Black is `#1c1c1c` on cards that are not `rawBlack` in the
  * mock, as the mock draws them.
  */
-import { CARD_FALLBACKS, CARD_KEYS, CARD_LOGOS } from '@generated/formatThemePalettes';
+import { CARD_FALLBACKS, CARD_KEYS, CARD_LOGOS, CARD_STRUCTURES } from '@generated/formatThemePalettes';
 import { look, type DeviceCard } from './deviceLooks';
 import type { FormatThemeDescriptor, FormatThemeLayers, FormatThemeRegistry, FormatThemeTreatment } from './formatTheme';
 
@@ -28,6 +28,10 @@ export interface CardStructure {
   flat?: boolean; echo?: boolean; textShadow?: boolean; inBevel?: boolean; darkInput?: boolean;
   labelText?: string; scope?: string; sideBg?: string; sideText?: string;
   panelBevel?: Pair; panelGap?: string;
+  /** Chrome `frame` of palettes.json, as the mock's chromeKeys derives it: a raised bevel on every bar, and the `cb` block rules. */
+  barBevel?: Pair; cb?: boolean;
+  /** `grid`: the mock's pattern layout of the real editor (LAY); the app carries its row number format. `grad`: text colour per row around the current row. */
+  grid?: keyof typeof GRID_ROW_NUMBERS; grad?: readonly string[];
   /** `shadow`: the text shadow colour (mock `shadow`, chrome `textShadow`). `vector`: the mock's `screen:'vector'`. */
   shadow?: string; vector?: boolean;
   /** Hardware case details (owner 2026-12-07): CSS background layers behind the top bar and the toolbar. */
@@ -37,6 +41,15 @@ export interface CardStructure {
 }
 
 type LayerFont = NonNullable<FormatThemeLayers['font']>;
+
+/**
+ * Row numbers of the mock's pattern layouts (index.html `LAY`). Columns, headers and position tables of those
+ * layouts come from the format's own channel layout, not from the look.
+ * shortcut: TFMX numbers its steps with 4 hex digits; the row number column holds 3 glyphs, so 2 here.
+ */
+const GRID_ROW_NUMBERS = {
+  fc: 'dec2', ahx: 'dec2', med: 'dec3', okt: 'hex2', fred: 'dec3', sa: 'dec3', tfmx: 'hex2', ml: 'hex2', sym: 'dec3', ma: 'dec2', mms: 'dec2',
+} as const satisfies Record<string, NonNullable<FormatThemeLayers['rowNumber']>>;
 
 /** The mock's default face, for a card with no font key: no bitmap font, so no `pixelFont` and no grid font. */
 const MONO = 'ui-monospace, Menlo, monospace';
@@ -108,6 +121,12 @@ function layersOf(s: CardStructure): FormatThemeLayers {
     cssVars['--ft-panel-light'] = s.panelBevel[0];
     cssVars['--ft-panel-dark'] = s.panelBevel[1];
   }
+  if (s.barBevel) {
+    treatments.push('barBevel');
+    cssVars['--ft-bar-light'] = s.barBevel[0];
+    cssVars['--ft-bar-dark'] = s.barBevel[1];
+  }
+  if (s.cb) treatments.push('chromeBlock');
   if (s.panelGap) { treatments.push('panelGap'); cssVars['--ft-panel-gap'] = s.panelGap; }
   if (s.caseTop || s.caseFront || s.screenTrim || s.screenFrame) {
     treatments.push('caseTrim');
@@ -116,7 +135,10 @@ function layersOf(s: CardStructure): FormatThemeLayers {
     if (s.screenTrim) cssVars['--ft-screen-trim'] = s.screenTrim;
     if (s.screenFrame) cssVars['--ft-screen-frame'] = s.screenFrame;
   }
-  return { ...(treatments.length ? { treatments } : {}), ...(font ? { font } : {}), cssVars };
+  return {
+    ...(treatments.length ? { treatments } : {}), ...(font ? { font } : {}), cssVars,
+    ...(s.grid ? { rowNumber: GRID_ROW_NUMBERS[s.grid] } : {}), ...(s.grad ? { rowGrad: s.grad } : {}),
+  };
 }
 
 /** A platform card: the device card colours without a case, plus the card's own structure. */
@@ -277,7 +299,9 @@ const EDITOR_STRUCTURE: Record<string, CardStructure> = {
 /** The registry with the platform cards added and the editor cards' structure laid over their palettes. */
 export function withCardLooks(base: FormatThemeRegistry): FormatThemeRegistry {
   const platforms: Record<string, FormatThemeDescriptor> = { ...base.platforms, ...PLATFORM_CARDS };
-  for (const [slug, s] of Object.entries(EDITOR_STRUCTURE)) {
+  // Generated keys (chrome frame, grid, grad) under the hand keys of the same card.
+  for (const slug of new Set([...Object.keys(CARD_STRUCTURES), ...Object.keys(EDITOR_STRUCTURE)])) {
+    const s: CardStructure = { ...CARD_STRUCTURES[slug], ...EDITOR_STRUCTURE[slug] };
     const palette = base.platforms[slug];
     if (!palette) continue;
     platforms[slug] = {

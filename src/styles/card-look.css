@@ -61,6 +61,29 @@
   text-shadow: 1px 0 0 color-mix(in srgb, currentColor 50%, #000);
 }
 
+/* Chrome with a frame (mock class `bbev`): every bar is a raised 1px bevel. Inset shadow, so no layout moves. */
+[data-format-treatments~="barBevel"] :is([data-navbar], .ft2-toolbar) {
+  box-shadow: inset 1px 1px 0 var(--ft-bar-light), inset -1px -1px 0 var(--ft-bar-dark);
+}
+
+/*
+ * Chrome with a frame (mock class `cb`): value fields are sunken windows in the panel colour, a lit button keeps
+ * the panel face (the bevel alone shows its state), the side lists take the pattern's colours.
+ * Before `darkInput` and `sideList`: a card's own keys win.
+ */
+[data-format-treatments~="chromeBlock"] .ft2-numeric-value {
+  background: var(--color-bg-secondary);
+  box-shadow: inset 1px 1px 0 var(--ft-bar-dark), inset -1px -1px 0 var(--ft-bar-light);
+  border-radius: 0;
+}
+[data-format-treatments~="chromeBlock"] .ft2-btn.ft2-btn-active {
+  background: var(--color-bg-secondary);
+}
+[data-format-treatments~="chromeBlock"] :is([data-order-list], :has(> .instrument-list-item)) {
+  background: var(--color-tracker-row-even);
+  color: var(--color-cell-note);
+}
+
 /* Sunken value fields and inputs. */
 [data-format-treatments~="insetInput"] :is(.ft2-numeric-value, [data-ui="select"], input:not([type="checkbox"], [type="radio"], [type="range"])) {
   border-style: solid;

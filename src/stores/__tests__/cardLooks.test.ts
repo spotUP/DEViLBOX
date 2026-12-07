@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { CARD_FALLBACKS, CARD_LOGOS, FORMAT_THEME_PALETTES } from '@/generated/formatThemePalettes';
 import { FurnaceDispatchPlatform } from '@/engine/furnace-dispatch/platforms';
 import { FORMAT_REGISTRY } from '@/lib/import/formatRegistryData';
-import { formatThemeRegistry, resolveTheme } from '../formatTheme';
+import { formatThemeRegistry, resolveTheme, themeSnapshot } from '../formatTheme';
 import { themes } from '../useThemeStore';
 
 const modern = themes.find((t) => t.id === 'modern')!;
@@ -139,5 +139,28 @@ describe('card looks', () => {
       expect(look.colors?.monoFontFamily, slug).toContain('monospace');
     }
     for (const [slug, f] of Object.entries(CARD_FALLBACKS)) expect(f.structure.font, slug).toBeTruthy();
+  });
+
+  it('carries the chrome frame of a measured card: bars, value fields, pattern frame', () => {
+    const layers = (slug: string) => formatThemeRegistry.platforms[slug].layers;
+    for (const slug of ['ultimate-soundtracker', 'noisetracker', 'icetracker']) {
+      expect(layers(slug)?.treatments, slug).toEqual(expect.arrayContaining(['barBevel', 'chromeBlock', 'panelFrame']));
+      // Bars are raised (light first), the sunken pattern frame is the same pair turned round.
+      expect(layers(slug)?.cssVars?.['--ft-bar-light'], slug).toBe(FORMAT_THEME_PALETTES.platforms[slug].chrome?.bevelLight);
+      expect(layers(slug)?.cssVars?.['--ft-panel-light'], slug).toBe(layers(slug)?.cssVars?.['--ft-bar-dark']);
+    }
+    expect(layers('noisetracker')?.cssVars?.['--ft-text-shadow']).toBe('#444444');
+    // ProTracker 2.3 keeps its own frame (pt23Look.ts): a pair here would raise its sunken pattern.
+    expect(resolve(['mod']).layers?.cssVars?.['--ft-panel-light']).toBeUndefined();
+  });
+
+  it('carries grid and grad to the pattern renderer: row number format and text colour per row', () => {
+    const snapshot = (slug: string) => themeSnapshot(resolve([Object.entries(formatThemeRegistry.formats).find(([, f]) => f.platform === slug)![0]]));
+    expect(snapshot('octamed').rowNumber).toBe('dec3');
+    expect(snapshot('oktalyzer').rowNumber).toBe('hex2');
+    const fc = snapshot('future-composer');
+    expect(fc.rowNumber).toBe('dec2');
+    expect(fc.rowGrad).toHaveLength(11);
+    expect(snapshot('noisetracker').rowNumber).toBeUndefined();
   });
 });
