@@ -1,6 +1,6 @@
 /**
  * Handheld device looks (owner 2026-12-07): the device cards of
- * thoughts/shared/design/editor-palettes/index.html (inline `T` array, `device` key).
+ * thoughts/shared/design/editor-palettes/palettes.json (`cards` array, drawn by index.html, `device` key).
  * The cards are platform cards, not editor palettes, so tools/gen-format-themes.ts
  * (which reads palettes.json) does not emit them; this module is their registry part.
  * Case, lens, dot matrix and buttons: src/styles/device-look.css, keyed on the

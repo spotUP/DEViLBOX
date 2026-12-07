@@ -3,7 +3,8 @@
  *
  *   nice -n 19 npx tsx tools/gen-format-themes.ts
  *
- * Source of truth: thoughts/shared/design/editor-palettes/palettes.json (schema 3).
+ * Source of truth: thoughts/shared/design/editor-palettes/palettes.json (schema 3): `editors` (measured roles
+ * and chrome) and `cards` (the design cards). The drafts page index.html only draws that file.
  * Each editor with at least one measured role becomes a `platforms` entry; each
  * of its format names that matches a FORMAT_REGISTRY label becomes a `formats`
  * entry pointing at it. Unmatched names are printed, not guessed.
@@ -15,8 +16,11 @@ import { look, type DeviceCard } from '../src/stores/deviceLooks';
 
 interface Chrome { panel?: string; bevelLight?: string; bevelDark?: string; text?: string; font?: string; frame?: 'raised' | 'sunken'; textShadow?: string }
 interface Editor { editor: string; formats: string[]; status: string; roles: Record<string, string | null>; chrome?: Chrome }
-const sheet = JSON.parse(readFileSync('thoughts/shared/design/editor-palettes/palettes.json', 'utf8')) as { schema: number; editors: Editor[] };
+type Card = Record<string, unknown> & { name: string };
+// `cards`: the design cards the drafts page draws (index.html reads the same array through embed.py).
+const sheet = JSON.parse(readFileSync('thoughts/shared/design/editor-palettes/palettes.json', 'utf8')) as { schema: number; editors: Editor[]; cards: Card[] };
 if (sheet.schema !== 3) throw new Error(`palettes.json schema ${sheet.schema}, expected 3`);
+const cards = sheet.cards;
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 const keyByLabel = new Map(FORMAT_REGISTRY.map((f) => [norm(f.label), f.key.toLowerCase()]));
@@ -27,29 +31,21 @@ const extensionKey = (name: string) => {
   return hit.length === 1 ? `${hit[0].key.toLowerCase()}.${norm(name)}` : undefined;
 };
 
-// Platform logos come from the design cards (index.html): `logo:` per card, plus the
-// Amiga checkmark on every `hud:'amiga'` card. Card names drop their "Amiga: " prefix.
+// Platform logos come from the design cards: `logo` per card, plus the Amiga checkmark on every
+// `hud:'amiga'` card. Card names drop their "Amiga: " prefix.
 // Emitted as CARD_LOGOS for every card (editor, platform and device cards alike); the
 // registry lays them over its platforms by slug (src/stores/cardLooks.ts withCardLooks).
 const slugOf = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const cardSlug = (c: Card) => slugOf(c.name.replace(/^Amiga: /, ''));
 const cardLogos: Record<string, string[]> = {};
-for (const line of readFileSync('thoughts/shared/design/editor-palettes/index.html', 'utf8').split('\n')) {
-  const name = line.match(/\{ ?name:'([^']+)'/)?.[1];
-  const logo = line.match(/logo:'logos\/([^']+)'/)?.[1];
-  if (!name || !logo) continue;
-  cardLogos[slugOf(name.replace(/^Amiga: /, ''))] = [logo, ...(/hud:'amiga'/.test(line) ? ['amiga-checkmark.svg'] : [])];
+for (const c of cards) {
+  if (typeof c.logo !== 'string') continue;
+  cardLogos[cardSlug(c)] = [c.logo.replace(/^logos\//, ''), ...(c.hud === 'amiga' ? ['amiga-checkmark.svg'] : [])];
 }
-// Canvas and list keys the palettes do not carry: `numBg` (row number column), `listSel` / `listSelText`
-// (selected list line). A card spans several lines, so the card name carries down to its key lines.
-// Black is #1c1c1c on a card that is not `rawBlack`, as the mock draws it (cards with a palette are raw).
-const cardKeyLines: Record<string, string> = {};
-{
-  let slug = '';
-  for (const line of readFileSync('thoughts/shared/design/editor-palettes/index.html', 'utf8').split('\n')) {
-    const name = line.match(/\{ ?name:'([^']+)'/)?.[1];
-    if (name) slug = slugOf(name.replace(/^Amiga: /, ''));
-    if (slug && /(numBg|listSel|listSelText|rawBlack):/.test(line)) cardKeyLines[slug] = (cardKeyLines[slug] ?? '') + line;
-  }
+// A card with a button bevel also has a panel bevel pair, its own or its editor's chrome, so the page and the app draw the same buttons.
+for (const c of cards) {
+  const ch = sheet.editors.find((x) => x.editor === c.name.replace(/^Amiga: /, ''))?.chrome;
+  if (c.btnBevel && !c.bevel && !(ch?.bevelLight && ch.bevelDark)) throw new Error(`card ${c.name}: btnBevel without a bevel pair (card bevel or chrome bevelLight/bevelDark)`);
 }
 // The app serves the files the cards name.
 mkdirSync('public/images/platform-logos', { recursive: true });
@@ -84,13 +80,7 @@ for (const e of sheet.editors) {
 // measured role, a draft card, a platform card). The card's own colours and structure, as the mock draws
 // them: palettes.json `chrome` under the card's keys, black as #1c1c1c unless `rawBlack`.
 // src/stores/cardLooks.ts registers each one whose slug has no look yet.
-type Card = Record<string, unknown> & { name: string };
-const html = readFileSync('thoughts/shared/design/editor-palettes/index.html', 'utf8').split('\n');
-const tStart = html.findIndex((l) => /^\s*const T = \[/.test(l));
-const tEnd = html.findIndex((l, i) => i > tStart && /^\s*\];/.test(l));
-if (tStart < 0 || tEnd < 0) throw new Error('index.html: card array `const T = [` not found');
-const cards = new Function(`${html.slice(tStart, tEnd + 1).join('\n')}\nreturn T;`)() as Card[];
-const STRUCTURE = { grid: 'grid', grad: 'grad', font: 'font', bevel: 'bevel', btnBevel: 'btnBevel', btnBg: 'btnBg', btnBorder: 'btnBorder', btnText: 'btnText', flat: 'flat', echo: 'echo', inBevel: 'inBevel', dkin: 'darkInput', labelText: 'labelText', scope: 'scope', sideBg: 'sideBg', sideText: 'sideText', panelGap: 'panelGap' } as const;
+const STRUCTURE = { grid: 'grid', grad: 'grad', font: 'font', bevel: 'bevel', btnBevel: 'btnBevel', btnBg: 'btnBg', btnBorder: 'btnBorder', btnText: 'btnText', flat: 'flat', echo: 'echo', inBevel: 'inBevel', dkin: 'darkInput', labelText: 'labelText', scope: 'scope', sideBg: 'sideBg', sideText: 'sideText', panelGap: 'panelGap', panelBevel: 'panelBevel' } as const;
 /** Chrome `frame` (the mock's chromeKeys): bars raised, the pattern frame raised (light over dark) or sunken, and the `cb` rules. */
 const frameKeys = (ch: Chrome) => (ch.frame && ch.bevelLight && ch.bevelDark ? {
   barBevel: [ch.bevelLight, ch.bevelDark], cb: true,
@@ -98,7 +88,7 @@ const frameKeys = (ch: Chrome) => (ch.frame && ch.bevelLight && ch.bevelDark ? {
 } : {});
 /** Chrome font classes of the mock to the app's font keys (cardLooks FONTS): the three Topaz classes share one file. */
 const chromeFont = (f?: string) => (f?.startsWith('topaz') ? 'topaz' : f);
-// Measured cards: chrome font, bevel, frame and text shadow, `grid`, `grad`, and the card-only STRUCTURE keys (cardLooks.ts EDITOR_STRUCTURE overrides by hand).
+// Measured cards: chrome font, bevel, frame and text shadow, `grid`, `grad`, and the card-only STRUCTURE keys (cardLooks.ts EDITOR_STRUCTURE adds the non-colour ones by hand).
 const cardStructures: Record<string, Record<string, unknown>> = {};
 const cardFallbacks: Record<string, { card: Record<string, unknown>; structure: Record<string, unknown>; formats: string[] }> = {};
 const claimed: string[] = [];
@@ -116,8 +106,8 @@ for (const raw of cards) {
     const cardRoles = look('dmg', { ...raw, head, headText } as unknown as DeviceCard).roles ?? {};
     for (const [role, v] of Object.entries(cardRoles)) if (typeof v === 'string') platforms[slug].roles[role] ??= v;
     // ProTracker 2.3 has its own frame, bars and shadow (pt23Look.ts); a frame pair here would raise its sunken pattern.
-    const keys = { ...(raw.grid ? { grid: raw.grid } : {}), ...(raw.grad ? { grad: raw.grad } : {}), ...(slug === 'protracker-2-3' ? {} : { ...(ch.font ? { font: chromeFont(ch.font) } : {}), ...(ch.bevelLight && ch.bevelDark ? { bevel: [ch.bevelLight, ch.bevelDark] } : {}), ...frameKeys(ch), ...(raw.shadow ?? ch.textShadow ? { shadow: raw.shadow ?? ch.textShadow } : {}),
-      // Card-only keys (buttons, labels, side panel, scope); grid, grad, font and bevel come from above.
+    const keys = { ...(raw.grid ? { grid: raw.grid } : {}), ...(raw.grad ? { grad: raw.grad } : {}), ...(slug === 'protracker-2-3' ? {} : { ...(ch.font ? { font: chromeFont(ch.font) } : {}), ...(raw.bevel ? { bevel: raw.bevel } : ch.bevelLight && ch.bevelDark ? { bevel: [ch.bevelLight, ch.bevelDark] } : {}), ...frameKeys(ch), ...(raw.shadow ?? ch.textShadow ? { shadow: raw.shadow ?? ch.textShadow } : {}),
+      // Card-only keys (buttons, labels, side panel, scope); grid, grad, font and bevel come from above (the card's own bevel wins over its chrome pair, as the mock draws it).
       ...Object.fromEntries(Object.entries(STRUCTURE).flatMap(([from, to]) => (!['grid', 'grad', 'font', 'bevel'].includes(from) && raw[from] !== undefined ? [[to, raw[from]]] : []))) }) };
     if (Object.keys(keys).length) cardStructures[slug] = keys;
     continue;
@@ -179,13 +169,15 @@ for (const [slug, names] of Object.entries(cardFormats)) {
   }
 }
 
+// Canvas and list keys the roles do not carry: `numBg` (row number column), `listSel` / `listSelText`
+// (selected list line). Black is #1c1c1c on a card that is not `rawBlack`, as the mock draws it (cards with a palette are raw).
 const cardKeys: Record<string, Record<string, string>> = {};
-for (const [slug, text] of Object.entries(cardKeyLines)) {
-  const raw = /rawBlack:\s*true/.test(text) || slug in platforms;
+for (const c of cards) {
+  const slug = cardSlug(c), raw = c.rawBlack === true || slug in platforms;
   const keys: Record<string, string> = {};
   for (const key of ['numBg', 'listSel', 'listSelText']) {
-    const value = text.match(new RegExp(`\\b${key}:'(#[0-9a-fA-F]{3,8})'`))?.[1];
-    if (value) keys[key] = value === '#000000' && !raw ? '#1c1c1c' : value;
+    const value = c[key];
+    if (typeof value === 'string' && /^#[0-9a-fA-F]{3,8}$/.test(value)) keys[key] = value === '#000000' && !raw ? '#1c1c1c' : value;
   }
   if (Object.keys(keys).length) cardKeys[slug] = keys;
 }
@@ -197,7 +189,7 @@ import type { FormatThemeRegistry } from '@stores/formatTheme';
 
 export const FORMAT_THEME_PALETTES: FormatThemeRegistry = ${JSON.stringify({ formats, platforms }, null, 2)};
 
-/** Canvas and list keys of the design cards (index.html \`numBg\`, \`listSel\`, \`listSelText\`), keyed by card slug. */
+/** Canvas and list keys of the design cards (palettes.json cards \`numBg\`, \`listSel\`, \`listSelText\`), keyed by card slug. */
 export const CARD_KEYS: Readonly<Record<string, { readonly numBg?: string; readonly listSel?: string; readonly listSelText?: string }>> = ${JSON.stringify(cardKeys, null, 2)};
 
 /** Cards with no look from the palettes: their own colours, structure and format keys, as the mock draws them. */
@@ -206,7 +198,7 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
 /** Structure keys of the measured cards that come from the sheet (chrome frame, \`grid\`, \`grad\`), keyed by platform slug. */
 export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = ${JSON.stringify(cardStructures, null, 2)};
 
-/** Logos of the design cards (index.html \`logo:\`), keyed by card slug; files in public/images/platform-logos. */
+/** Logos of the design cards (palettes.json cards \`logo\`), keyed by card slug; files in public/images/platform-logos. */
 export const CARD_LOGOS: Readonly<Record<string, readonly string[]>> = ${JSON.stringify(cardLogos, null, 2)};
 `);
 

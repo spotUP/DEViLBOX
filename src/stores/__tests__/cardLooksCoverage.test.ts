@@ -1,5 +1,5 @@
 /**
- * Coverage of the design cards (thoughts/shared/design/editor-palettes/index.html, inline `T` array):
+ * Coverage of the design cards (thoughts/shared/design/editor-palettes/palettes.json `cards`, drawn by index.html):
  * every chrome and style key a card sets in the mock is carried by the look the app registers for it.
  * The cards are read as the mock reads them: the editor's palettes.json chrome under the card's own keys.
  * `grid` (pattern column layout) is not checked here: src/stores/__tests__/cardLooks.test.ts and the channel layout own it.
@@ -13,11 +13,8 @@ type Card = Record<string, unknown> & { name: string };
 interface Chrome { panel?: string; text?: string; textShadow?: string; bevelLight?: string; bevelDark?: string; font?: string; frame?: 'raised' | 'sunken' }
 
 const DIR = 'thoughts/shared/design/editor-palettes';
-const html = readFileSync(`${DIR}/index.html`, 'utf8').split('\n');
-const tStart = html.findIndex((l) => /^\s*const T = \[/.test(l));
-const tEnd = html.findIndex((l, i) => i > tStart && /^\s*\];/.test(l));
-const cards = new Function(`${html.slice(tStart, tEnd + 1).join('\n')}\nreturn T;`)() as Card[];
-const sheet = JSON.parse(readFileSync(`${DIR}/palettes.json`, 'utf8')) as { editors: { editor: string; chrome?: Chrome }[] };
+const sheet = JSON.parse(readFileSync(`${DIR}/palettes.json`, 'utf8')) as { editors: { editor: string; chrome?: Chrome }[]; cards: Card[] };
+const cards = sheet.cards;
 
 const slugOf = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 /** The mock's chromeKeys: the style keys a palettes.json chrome block gives its card. */
@@ -83,7 +80,8 @@ const checked = cards.filter((c) => !c.chromeOf && slugOf(c.name.replace(/^Amiga
 describe('design card coverage', () => {
   it('reads the whole card array', () => {
     expect(cards.length).toBeGreaterThan(140);
-    expect(checked.filter((c) => c.draft).length).toBeGreaterThan(40);
+    // Not a draft count: cards leave draft as they are measured (49 on 2026-12-07, 24 after df318de95b).
+    expect(checked.length).toBeGreaterThan(130);
   });
 
   it('carries every chrome and style key of every card', () => {

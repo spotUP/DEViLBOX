@@ -1301,10 +1301,10 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowBg": "#888888",
         "cursorRowBg": "#FACCB8",
         "cursorRowText": "#0A0909",
-        "note": "#0A0909",
-        "instrument": "#0A0909",
-        "effect": "#0A0909",
-        "effectParam": "#0A0909",
+        "note": "#FACCB8",
+        "instrument": "#FACCB8",
+        "effect": "#FACCB8",
+        "effectParam": "#FACCB8",
         "rowNumber": "#0A0909",
         "separator": "#645F5D",
         "channelHeaderBg": "#FACCB8",
@@ -1313,7 +1313,7 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowAltBg2": "#888888",
         "cursorBg": "#FACCB8",
         "cursorText": "#0A0909",
-        "volume": "#0A0909",
+        "volume": "#FACCB8",
         "rowNumberBeat": "#0A0909"
       }
     },
@@ -1769,7 +1769,7 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
   }
 };
 
-/** Canvas and list keys of the design cards (index.html `numBg`, `listSel`, `listSelText`), keyed by card slug. */
+/** Canvas and list keys of the design cards (palettes.json cards `numBg`, `listSel`, `listSelText`), keyed by card slug. */
 export const CARD_KEYS: Readonly<Record<string, { readonly numBg?: string; readonly listSel?: string; readonly listSelText?: string }>> = {
   "pc-engine": {
     "numBg": "#c9cbcf"
@@ -4188,7 +4188,7 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
       "#646270"
     ],
     "btnBg": "#9a9ca8",
-    "btnBorder": "#000000",
+    "btnBorder": "#1c1c1c",
     "darkInput": true
   },
   "oktalyzer": {
@@ -4214,8 +4214,8 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
   "fred-editor": {
     "grid": "fred",
     "btnBg": "#babba9",
-    "btnBorder": "#000000",
-    "sideBg": "#000000",
+    "btnBorder": "#1c1c1c",
+    "sideBg": "#1c1c1c",
     "sideText": "#bcbcb8"
   },
   "sonic-arranger": {
@@ -4225,7 +4225,11 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
       "#c4d4ec",
       "#040404"
     ],
-    "labelText": "#6cbcd4"
+    "labelText": "#6cbcd4",
+    "panelBevel": [
+      "#040404",
+      "#c4ccec"
+    ]
   },
   "tfmx-editor": {
     "grid": "tfmx",
@@ -4260,12 +4264,20 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
       "#f06060",
       "#902020"
     ],
-    "panelGap": "#306080"
+    "panelGap": "#306080",
+    "panelBevel": [
+      "#d070f0",
+      "#7030a0"
+    ]
   },
   "multimedia-sound": {
     "grid": "mms",
     "font": "topaz",
     "bevel": [
+      "#fcfcfc",
+      "#000000"
+    ],
+    "panelBevel": [
       "#fcfcfc",
       "#000000"
     ]
@@ -4352,10 +4364,14 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
   },
   "scream-tracker-2": {
     "labelText": "#00a8a8",
-    "sideBg": "#000000",
+    "sideBg": "#1c1c1c",
     "sideText": "#00a8a8"
   },
   "soundtracker-pro-ii": {
+    "bevel": [
+      "#ccaa99",
+      "#886655"
+    ],
     "shadow": "#886655",
     "btnBg": "#aa8877",
     "btnBorder": "#886655",
@@ -4420,12 +4436,20 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
     "sideText": "#9ad284"
   },
   "digibooster": {
+    "bevel": [
+      "#777788",
+      "#000000"
+    ],
     "shadow": "#000000",
     "btnBg": "#555566",
     "btnBorder": "#000000",
     "btnText": "#bbbbbb"
   },
   "soundmon": {
+    "bevel": [
+      "#dddddd",
+      "#333333"
+    ],
     "shadow": "#333333",
     "btnBg": "#444444",
     "btnBorder": "#333333",
@@ -4440,6 +4464,10 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
     "shadow": "#001133"
   },
   "art-of-noise": {
+    "bevel": [
+      "#cccccc",
+      "#555555"
+    ],
     "shadow": "#555555",
     "btnBg": "#aaaaaa",
     "btnBorder": "#555555",
@@ -4458,21 +4486,33 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
     "sideText": "#8080ff"
   },
   "game-music-creator": {
+    "bevel": [
+      "#e7c6b5",
+      "#ad8c73"
+    ],
     "shadow": "#ad8c73",
     "btnBg": "#efcebd",
     "btnBorder": "#ad8c73",
     "btnText": "#000000"
   },
   "face-the-music": {
+    "bevel": [
+      "#778888",
+      "#000000"
+    ],
     "shadow": "#000000",
     "btnBg": "#778888",
     "btnBorder": "#000000",
     "btnText": "#ffffdd"
   },
   "sawteeth": {
+    "bevel": [
+      "#ffffff",
+      "#989898"
+    ],
     "shadow": "#989898",
-    "btnBg": "#dedede",
-    "btnBorder": "#989898",
+    "btnBg": "#163757",
+    "btnBorder": "#393941",
     "btnText": "#000000",
     "flat": true,
     "scope": "#f2f2ff",
@@ -4514,6 +4554,10 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
     "sideText": "#618282"
   },
   "music-maker-dire-cracks": {
+    "bevel": [
+      "#d8b1a1",
+      "#504f4e"
+    ],
     "shadow": "#504f4e",
     "btnBg": "#888888",
     "btnBorder": "#504f4e",
@@ -4522,10 +4566,10 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
   "jaytrax": {
     "btnBg": "#e3e3e3",
     "btnBorder": "#a0a0a0",
-    "btnText": "#000000",
-    "labelText": "#000000",
+    "btnText": "#1c1c1c",
+    "labelText": "#1c1c1c",
     "sideBg": "#ffffff",
-    "sideText": "#000000"
+    "sideText": "#1c1c1c"
   },
   "monotone": {
     "flat": true,
@@ -4534,6 +4578,10 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
     "sideText": "#00AA00"
   },
   "stonetracker": {
+    "bevel": [
+      "#c8ccd3",
+      "#353941"
+    ],
     "shadow": "#353941",
     "btnBg": "#949484",
     "btnBorder": "#353941",
@@ -4585,10 +4633,10 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
     ],
     "btnBg": "#c2c2c2",
     "btnBorder": "#515151",
-    "btnText": "#000000",
+    "btnText": "#1c1c1c",
     "labelText": "#820000",
     "scope": "#c24141",
-    "sideBg": "#000000",
+    "sideBg": "#1c1c1c",
     "sideText": "#ffffff"
   },
   "ultra-tracker": {
@@ -4596,7 +4644,7 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
     "btnBorder": "#aa0000",
     "btnText": "#ffffff",
     "labelText": "#ffff55",
-    "sideBg": "#000000",
+    "sideBg": "#1c1c1c",
     "sideText": "#55ffff"
   },
   "imago-orpheus": {
@@ -4646,16 +4694,24 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
   },
   "fm-tracker": {
     "labelText": "#ff0000",
-    "sideBg": "#000000",
+    "sideBg": "#1c1c1c",
     "sideText": "#7d7d7d"
   },
   "sound-master": {
+    "bevel": [
+      "#ffffff",
+      "#000022"
+    ],
     "shadow": "#000022",
     "btnBg": "#0055aa",
     "btnBorder": "#000022",
     "btnText": "#ffffff"
   },
   "medley-sound": {
+    "bevel": [
+      "#ffffff",
+      "#000022"
+    ],
     "shadow": "#000022",
     "btnBg": "#0055aa",
     "btnBorder": "#000022",
@@ -4672,7 +4728,7 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
   }
 };
 
-/** Logos of the design cards (index.html `logo:`), keyed by card slug; files in public/images/platform-logos. */
+/** Logos of the design cards (palettes.json cards `logo`), keyed by card slug; files in public/images/platform-logos. */
 export const CARD_LOGOS: Readonly<Record<string, readonly string[]>> = {
   "famicom": [
     "famicom.svg"
