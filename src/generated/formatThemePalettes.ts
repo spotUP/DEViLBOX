@@ -117,6 +117,9 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     "cheesecutter": {
       "platform": "cheesecutter"
     },
+    "hvl.ahx": {
+      "platform": "ahx"
+    },
     "med": {
       "platform": "octamed"
     },
@@ -273,6 +276,12 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "effectParam": "#3344ff",
         "rowNumber": "#3344ff",
         "separator": "#bbbbbb"
+      },
+      "chrome": {
+        "panel": "#888888",
+        "bevelLight": "#bbbbbb",
+        "bevelDark": "#555555",
+        "text": "#bbbbbb"
       }
     },
     "fasttracker-2": {
@@ -501,6 +510,12 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "separator": "#aa8866",
         "channelHeaderBg": "#997755",
         "channelHeaderText": "#553311"
+      },
+      "chrome": {
+        "panel": "#997755",
+        "bevelLight": "#ccaa88",
+        "bevelDark": "#553311",
+        "text": "#000000"
       }
     },
     "noisetracker": {
@@ -518,6 +533,12 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "separator": "#777777",
         "channelHeaderBg": "#777777",
         "channelHeaderText": "#aaaaaa"
+      },
+      "chrome": {
+        "panel": "#777777",
+        "bevelLight": "#aaaaaa",
+        "bevelDark": "#444444",
+        "text": "#aaaaaa"
       }
     },
     "soundtracker-pro-ii": {
@@ -544,6 +565,12 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "separator": "#62738A",
         "channelHeaderBg": "#778899",
         "channelHeaderText": "#B3C4D4"
+      },
+      "chrome": {
+        "panel": "#8899aa",
+        "bevelLight": "#ccddee",
+        "bevelDark": "#556677",
+        "text": "#000000"
       }
     },
     "renoise": {
@@ -626,6 +653,23 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "separator": "#444444",
         "channelHeaderBg": "#000000",
         "channelHeaderText": "#fcfcfc"
+      }
+    },
+    "ahx": {
+      "roles": {
+        "rowBg": "#000000",
+        "cursorRowBg": "#595465",
+        "cursorRowText": "#ffffff",
+        "cursorBg": "#1080c0",
+        "cursorText": "#ffffff",
+        "note": "#cdcce0",
+        "instrument": "#cdcce0",
+        "effect": "#cdcce0",
+        "effectParam": "#cdcce0",
+        "rowNumber": "#cdcce0",
+        "separator": "#cdcce0",
+        "channelHeaderBg": "#9b8791",
+        "channelHeaderText": "#ffffff"
       }
     },
     "octamed": {

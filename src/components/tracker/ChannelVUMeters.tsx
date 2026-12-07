@@ -216,7 +216,9 @@ export const ChannelVUMeters: React.FC<ChannelVUMetersProps> = memo(({ channelOf
       const vuStyle = useSettingsStore.getState().vuMeterStyle;
 
       // Read theme accent color from store (avoids expensive getComputedStyle per frame)
-      const accentRaw = useThemeStore.getState().getCurrentTheme().colors.accent || '#22c55e';
+      const themeColors = useThemeStore.getState().getCurrentTheme().colors;
+      const vuColor = themeColors.vuMeter; // set only by a format palette
+      const accentRaw = vuColor || themeColors.accent || '#22c55e';
       const [ar, ag, ab] = parseColor(accentRaw);
 
       // Time-based decay factor: identical visual result regardless of frame rate
@@ -315,7 +317,9 @@ export const ChannelVUMeters: React.FC<ChannelVUMetersProps> = memo(({ channelOf
 
             // Determine color
             let color: string;
-            if (ratio < 0.6) {
+            if (vuColor) {
+              color = vuColor;
+            } else if (ratio < 0.6) {
               color = COLOR_GREEN;
             } else if (ratio < 0.85) {
               color = COLOR_YELLOW;

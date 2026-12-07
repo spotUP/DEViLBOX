@@ -7,6 +7,8 @@
 
 import type { ColumnSpec, PatternSnapshot, ChannelSnapshot, CellSnapshot } from '@engine/renderer/worker-types';
 import { resolveColor } from '@components/ui/controlColor';
+import { useThemeStore } from '@stores/useThemeStore';
+import { formatColumnColor } from '@stores/formatTheme';
 
 export type ColumnType = 'note' | 'hex' | 'ctrl';
 
@@ -186,7 +188,8 @@ export function toColumnSpec(col: ColumnDef): ColumnSpec {
     type: col.type === 'note' ? 'note' : 'hex',
     hexDigits: col.hexDigits ?? 2,
     emptyValue: col.emptyValue ?? 0,
-    color: parseColorToRgba(col.color),
+    // A format palette, when active, owns the column text colour (same roles as the standard grid).
+    color: parseColorToRgba(formatColumnColor(useThemeStore.getState().getCurrentTheme(), col) ?? col.color),
     emptyColor: parseColorToRgba(col.emptyColor),
   };
 }

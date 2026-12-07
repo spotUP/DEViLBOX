@@ -1544,6 +1544,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   // Notify worker when theme changes
   useEffect(() => {
     bridgeRef.current?.post({ type: 'theme', theme: snapshotTheme() });
+    if (isFormatMode) requestLayoutPost(); // format columns take their colours from the format palette
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [currentThemeId, formatThemeKeys]);
 
@@ -2498,7 +2499,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       if (playRow !== prevPlayRow || isPlaying !== prevPlaying) {
         prevPlayRow = playRow; prevPlaying = isPlaying; needsRender = true;
       }
-      if (themeStore !== prevThemeId) { prevThemeId = themeStore; cachedTheme = null; needsRender = true; }
+      if (themeStore !== prevThemeId) { prevThemeId = themeStore; cachedTheme = null; cachedUI = null; needsRender = true; }
       if (uiStore.useHexNumbers !== prevUIHex || uiStore.trackerZoom !== prevUIZoom || uiStore.trackerScale !== prevUIFit) {
         prevUIHex = uiStore.useHexNumbers; prevUIZoom = uiStore.trackerZoom; prevUIFit = uiStore.trackerScale;
         cachedUI = null; needsRender = true;

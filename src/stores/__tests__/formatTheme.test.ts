@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
+  formatColumnColor,
   resolveTheme, activeFormatThemeKey, themeSnapshot, instrumentGraphColors, snapToPalette, formatThemeRegistry,
   type FormatThemeRegistry,
 } from '../formatTheme';
@@ -106,5 +107,36 @@ describe('instrumentGraphColors', () => {
   it('falls back to existing tokens and takes format overrides', () => {
     expect(instrumentGraphColors(user).line).toBe('#111111');
     expect(instrumentGraphColors({ ...user, colors: { ...user.colors, graphLine: '#dddddd' } }).line).toBe('#dddddd');
+  });
+});
+
+describe('format chrome', () => {
+  const chromeRegistry: FormatThemeRegistry = {
+    platforms: {},
+    formats: {
+      bars: { roles: { channelHeaderBg: '#113355', channelHeaderText: '#ffffff', cursorBg: '#aaccee', cursorText: '#000000', note: '#aaccee', instrument: '#00ff00' } },
+      measured: { roles: { cursorBg: '#888888' }, chrome: { panel: '#888888', bevelLight: '#bbbbbb', bevelDark: '#555555', text: '#000000' } },
+    },
+  };
+
+  it('derives panel, text, accent and VU tokens from the palette', () => {
+    const c = resolveTheme(user, modern, on(['bars']), chromeRegistry).colors;
+    expect([c.bgSecondary, c.bg, c.text, c.accent, c.vuMeter, c.textInverse]).toEqual(['#113355', '#012345', '#ffffff', '#aaccee', '#aaccee', '#000000']);
+    const m = resolveTheme(user, modern, on(['measured']), chromeRegistry).colors;
+    expect([m.border, m.borderLight, m.vuMeter]).toEqual(['#555555', '#bbbbbb', '#888888']);
+    expect(m.accent).toBe(user.colors.accent); // a caret the colour of the panel is no accent
+  });
+
+  it('leaves chrome alone without a panel and text pair', () => {
+    const c = resolveTheme(user, modern, on(['caret']), registry).colors;
+    expect(c.bgSecondary).toBe(user.colors.bgSecondary);
+    expect(c.vuMeter).toBe('#dd0044');
+  });
+
+  it('gives format-editor columns the palette colour only while a palette is active', () => {
+    const themed = resolveTheme(user, modern, on(['bars']), chromeRegistry);
+    expect(formatColumnColor(themed, { key: 'note', type: 'note' })).toBe('#aaccee');
+    expect(formatColumnColor(themed, { key: 'instrument', type: 'hex' })).toBe('#00ff00');
+    expect(formatColumnColor(user, { key: 'note', type: 'note' })).toBeUndefined();
   });
 });

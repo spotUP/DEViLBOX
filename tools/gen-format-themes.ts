@@ -11,14 +11,21 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { FORMAT_REGISTRY } from '../src/lib/import/formatRegistryData';
 
-interface Editor { editor: string; formats: string[]; status: string; roles: Record<string, string | null> }
+interface Chrome { panel?: string; bevelLight?: string; bevelDark?: string; text?: string }
+interface Editor { editor: string; formats: string[]; status: string; roles: Record<string, string | null>; chrome?: Chrome }
 const sheet = JSON.parse(readFileSync('thoughts/shared/design/editor-palettes/palettes.json', 'utf8')) as { schema: number; editors: Editor[] };
 if (sheet.schema !== 3) throw new Error(`palettes.json schema ${sheet.schema}, expected 3`);
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
 const keyByLabel = new Map(FORMAT_REGISTRY.map((f) => [norm(f.label), f.key.toLowerCase()]));
 
-const platforms: Record<string, { roles: Record<string, string> }> = {};
+// A name that is no label but a file extension of one format: key `<format key>.<extension>` (AHX inside hvl).
+const extensionKey = (name: string) => {
+  const hit = FORMAT_REGISTRY.filter((f) => f.extRegex?.test(`x.${norm(name)}`));
+  return hit.length === 1 ? `${hit[0].key.toLowerCase()}.${norm(name)}` : undefined;
+};
+
+const platforms: Record<string, { roles: Record<string, string>; chrome?: Chrome }> = {};
 const formats: Record<string, { platform: string }> = {};
 const noRoles: string[] = [];
 const noFormat: string[] = [];
@@ -28,12 +35,13 @@ for (const e of sheet.editors) {
   if (!Object.keys(roles).length) { noRoles.push(`${e.editor} (${e.status})`); continue; }
   const slug = e.editor.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
   const keys = e.formats.flatMap((name) => {
-    const key = keyByLabel.get(norm(name));
+    const key = keyByLabel.get(norm(name)) ?? extensionKey(name);
     if (!key) noFormat.push(`${e.editor}: ${name}`);
     return key ? [key] : [];
   });
   if (!keys.length) continue;
-  platforms[slug] = { roles };
+  const { panel, bevelLight, bevelDark, text } = e.chrome ?? {};
+  platforms[slug] = { roles, ...(e.chrome ? { chrome: { panel, bevelLight, bevelDark, text } } : {}) };
   for (const key of keys) {
     if (formats[key]) throw new Error(`format ${key} claimed by ${formats[key].platform} and ${slug}`);
     formats[key] = { platform: slug };

@@ -92,6 +92,7 @@ export interface ThemeColors {
   trackerLineNumberBeat?: string;  // falls back to accentSecondary
   trackerHeaderBg?: string;
   trackerHeaderText?: string;
+  vuMeter?: string;                // channel VU meters; falls back to green/yellow/red segments (fill style: accent)
   // Instrument editors: canvas-drawn graphs (envelope, wave, table) and knobs
   graphBg?: string;
   graphLine?: string;
@@ -107,6 +108,8 @@ export interface Theme {
   colors: ThemeColors;
   /** Non-colour layers of a resolved format theme (device case, treatments, font, palette limit). */
   layers?: FormatThemeLayers;
+  /** Only the tokens the active format palette set. Unset in every user theme. */
+  formatColors?: Partial<ThemeColors>;
 }
 
 // DEViLBOX Modern Theme — Ableton-inspired, warm amber accent, spacious layout

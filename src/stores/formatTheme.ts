@@ -84,6 +84,8 @@ export interface FormatThemeDescriptor {
   /** Where unset roles come from. Default 'platform' (then user theme, then Modern). */
   fallback?: 'platform' | 'user' | 'modern';
   roles?: Partial<Record<FormatThemeRole, string | null>>;
+  /** Measured panel chrome of the original editor (palettes.json `chrome`). Unset: channelHeaderBg / channelHeaderText stand in. */
+  chrome?: { panel?: string; bevelLight?: string; bevelDark?: string; text?: string };
   /** Direct token overrides for chrome and instrument editors (panels, text, accents, graphs, knobs). */
   colors?: Partial<ThemeColors>;
   layers?: FormatThemeLayers;
@@ -119,10 +121,59 @@ function descriptorColors(d: FormatThemeDescriptor): Partial<ThemeColors> {
     if (value == null) continue;
     for (const token of FORMAT_ROLE_TOKENS[role]) out[token] = value;
   }
+  Object.assign(out, chromeColors(d));
   for (const [key, value] of Object.entries(d.colors ?? {})) {
     if (value != null) (out as Record<string, unknown>)[key] = value;
   }
   return out;
+}
+
+/**
+ * Chrome tokens (bars, panels, borders, text, accent, VU) from the palette, so
+ * every token-class component follows the format with no per-component code.
+ * Panel shades need both a panel and a text colour; without the pair the user's chrome stays.
+ */
+function chromeColors(d: FormatThemeDescriptor): Partial<ThemeColors> {
+  const out: Partial<ThemeColors> = {};
+  const hex = (v: string | null | undefined) => (v && /^#[0-9a-f]{6}$/i.test(v) ? v : undefined);
+  const snap = (v: string) => snapToPalette(v, d.layers?.palette);
+  const panel = hex(d.chrome?.panel) ?? hex(d.roles?.channelHeaderBg);
+  const text = hex(d.chrome?.text) ?? hex(d.roles?.channelHeaderText);
+  if (panel && text && panel.toLowerCase() !== text.toLowerCase()) {
+    out.bg = snap(lightenHex(panel, -16));
+    out.bgSecondary = panel;
+    out.bgTertiary = snap(lightenHex(panel, 12));
+    out.bgHover = snap(lightenHex(panel, 28));
+    out.bgActive = snap(lightenHex(panel, 40));
+    out.border = hex(d.chrome?.bevelDark) ?? snap(lightenHex(panel, -40));
+    out.borderLight = hex(d.chrome?.bevelLight) ?? snap(lightenHex(panel, 40));
+    out.panelShadow = out.border;
+    out.text = text;
+    out.textSecondary = text;
+    const [p, t] = [rgb(panel), rgb(text)];
+    out.textMuted = snap(`#${t.map((c, i) => Math.round((c * 2 + p[i]) / 3).toString(16).padStart(2, '0')).join('')}`);
+  }
+  const caret = hex(d.roles?.cursorBg);
+  if (caret) {
+    out.vuMeter = caret;
+    if (caret.toLowerCase() !== panel?.toLowerCase()) {
+      out.accent = caret;
+      out.accentGlow = `rgba(${rgb(caret).join(', ')}, 0.25)`;
+      const caretText = hex(d.roles?.cursorText);
+      if (caretText) out.textInverse = caretText;
+    }
+  }
+  return out;
+}
+
+/** Format-palette colour for a format-editor column; undefined when no format palette is active (the column keeps its own colour). */
+export function formatColumnColor(theme: Theme, column: { key: string; type: string }): string | undefined {
+  const f = theme.formatColors;
+  if (!f) return undefined;
+  if (column.type === 'note') return f.trackerNote;
+  if (/^ins/i.test(column.key)) return f.cellInstrument;
+  if (/^vol/i.test(column.key)) return f.cellVolume ?? f.cellEffect;
+  return f.cellEffect;
 }
 
 let memo: { user: Theme; modern: Theme; descriptor: FormatThemeDescriptor; platform: FormatThemeDescriptor | undefined; result: Theme } | null = null;
@@ -150,11 +201,13 @@ export function resolveTheme(
     return memo.result;
   }
   const base = fallback === 'modern' ? modern : user;
+  const formatColors = { ...(platform ? descriptorColors(platform) : {}), ...descriptorColors(descriptor) };
   const result: Theme = {
     ...base,
     id: user.id,
     name: user.name,
-    colors: { ...modern.colors, ...base.colors, ...(platform ? descriptorColors(platform) : {}), ...descriptorColors(descriptor) },
+    colors: { ...modern.colors, ...base.colors, ...formatColors },
+    formatColors,
     layers: { ...platform?.layers, ...descriptor.layers },
   };
   memo = { user, modern, descriptor, platform, result };
@@ -168,7 +221,7 @@ function rgb(hex: string): [number, number, number] {
 
 /** Add a flat amount to each RGB channel of a hex color. */
 export function lightenHex(hex: string, add: number): string {
-  return `#${rgb(hex).map((c) => Math.min(255, c + add).toString(16).padStart(2, '0')).join('')}`;
+  return `#${rgb(hex).map((c) => Math.max(0, Math.min(255, c + add)).toString(16).padStart(2, '0')).join('')}`;
 }
 
 /** Nearest palette entry by RGB distance; `color` itself when there is no palette. */

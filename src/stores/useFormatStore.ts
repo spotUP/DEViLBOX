@@ -1999,10 +1999,13 @@ registerFormatStore(useFormatStore);
 
 // The theme store resolves the per-format editor theme from the loaded format.
 // The file name's FORMAT_REGISTRY key goes first: the palette sheet is keyed by it.
-let themeKeyOf: { name: string | null; key: string | undefined } = { name: null, key: undefined };
+// `<key>.<extension>` and `<key>.<prefix>` come before it: one registry format can hold two editors (hvl: HivelyTracker and AHX).
+let themeKeyOf: { name: string | null; keys: string[] } = { name: null, keys: [] };
 useFormatStore.subscribe((s) => {
   if (themeKeyOf.name !== s.sourceFileName) {
-    themeKeyOf = { name: s.sourceFileName, key: s.sourceFileName ? detectFormat(s.sourceFileName)?.key : undefined };
+    const key = s.sourceFileName ? detectFormat(s.sourceFileName)?.key : undefined;
+    const parts = (s.sourceFileName?.split('/').pop() ?? '').split('.');
+    themeKeyOf = { name: s.sourceFileName, keys: key ? [`${key}.${parts[parts.length - 1]}`, `${key}.${parts[0]}`, key] : [] };
   }
-  useThemeStore.getState().setActiveFormat([themeKeyOf.key, s.activeFormatId, s.songFormat].filter((k): k is string => !!k));
+  useThemeStore.getState().setActiveFormat([...themeKeyOf.keys, s.activeFormatId, s.songFormat].filter((k): k is string => !!k));
 });
