@@ -198,12 +198,13 @@
 }
 
 /* Toolbar rows 26px each, as on the card (2 x 26px): no padding or gap between rows. */
+/* :not(.fixed): the toolbar's dialogs are its direct children; a 26px overlay puts the dialog at the top of the window. */
 [data-format-treatments~="panelBevel"] .ft2-toolbar {
   padding-block: 0;
   gap: 0;
 }
 
-[data-format-treatments~="panelBevel"] .ft2-toolbar > *,
+[data-format-treatments~="panelBevel"] .ft2-toolbar > :not(.fixed),
 [data-format-treatments~="panelBevel"] .ft2-toolbar .ft2-toolbar-row,
 [data-format-treatments~="panelBevel"] .ft2-toolbar .ft2-section {
   min-height: 26px;
