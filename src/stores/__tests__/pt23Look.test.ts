@@ -17,5 +17,9 @@ describe('pt23LookRegistry', () => {
     expect(mod.layers?.treatments).toContain('panelBevel');
     expect(mod.colors.bg).toBe(mod.colors.bgSecondary);
     expect(on(['xm']).layers?.treatments ?? []).not.toContain('panelBevel');
+    // "Keep my theme" for mod: the look still applies; with the look off the user theme stays.
+    const keep = { formatThemesEnabled: true, activeFormatKeys: ['mod'], formatThemeOverrides: ['mod'] };
+    expect(resolveTheme(modern, modern, keep, pt23LookRegistry(true)).layers?.treatments).toContain('panelBevel');
+    expect(resolveTheme(modern, modern, keep, pt23LookRegistry(false))).toBe(modern);
   });
 });

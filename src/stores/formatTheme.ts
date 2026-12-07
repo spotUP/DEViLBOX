@@ -92,6 +92,8 @@ export interface FormatThemeDescriptor {
   /** Direct token overrides for chrome and instrument editors (panels, text, accents, graphs, knobs). */
   colors?: Partial<ThemeColors>;
   layers?: FormatThemeLayers;
+  /** A look the user switched on by its own setting (ProTracker 2.3 look): wins over "keep my theme". */
+  forced?: boolean;
 }
 
 export interface FormatThemeRegistry {
@@ -194,8 +196,10 @@ export function resolveTheme(
 ): Theme {
   if (!selection.formatThemesEnabled) return user;
   const key = activeFormatThemeKey(selection.activeFormatKeys, registry);
-  if (key === undefined || selection.formatThemeOverrides?.includes(key)) return user;
+  if (key === undefined) return user;
   const descriptor = registry.formats[key];
+  const forced = descriptor.forced || (descriptor.platform !== undefined && registry.platforms[descriptor.platform]?.forced);
+  if (!forced && selection.formatThemeOverrides?.includes(key)) return user;
   const fallback = descriptor.fallback ?? 'platform';
   const platform = fallback === 'platform' && descriptor.platform ? registry.platforms[descriptor.platform] : undefined;
 
