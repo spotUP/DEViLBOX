@@ -32,6 +32,7 @@ Formats found with this bug on 2026-12-01 (all fixed to the typed note):
 | Sawteeth | part transpose | typed note |
 | PreTracker | position transpose | typed note |
 | PumaTracker | position noteTranspose | typed note |
+| EMS v6 (`EMSv6Parser.ts`, fixed 2026-12-07) | track-list transpose 0xFDnn | typed note |
 
 Known gaps (2026-12-02): PreTracker shares one grid pattern between positions with equal tracks and transposes; a track
 played under different transposes still shows in several patterns (save writes the track bytes, last edit wins).

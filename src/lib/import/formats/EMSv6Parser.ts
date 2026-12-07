@@ -10,7 +10,9 @@
  *
  * The grid is a reading of the player (a simulation, like SidMon II): sub-song 0, each channel's list walked once (repeats
  * followed, stopped at the loop or end), and a note, glide or tie lasting `track speed` rows (one row = one sequencer step).
- * A note cell sits on the first row of its event. Each representable note cell carries the file byte of the command that
+ * A note cell sits on the first row of its event and holds the typed note: the command's byte, without the track-list
+ * transpose (0xFDnn). The player adds that at play time; the layout reports it through `playTranspose`
+ * (docs/FORMAT_TYPED_NOTE_GRID.md). Each representable note cell carries the file byte of the command that
  * played it (`noteBytes`); the exporter moves that byte by the cell's change. Not editable: instruments, volumes, effects, the
  * length of an event, and the pitch of a note below grid note 1 (period table index < 36) or at table index 97 and up (a byte
  * that reads into the next fine-tune table: a very low note, the player has no note-off byte). Those play but have no grid
@@ -79,7 +81,7 @@ function commandLength(code: number): number {
 }
 
 /** `note` is the linear note (index - 35, maybe outside 1..96) the exporter moves the byte by; `shown` is the grid note, 0 when below the grid. */
-interface NoteEvent { rowStart: number; note: number; instrument: number; offset: number | null; shown: number }
+interface NoteEvent { rowStart: number; note: number; instrument: number; offset: number | null; shown: number; transpose: number }
 interface ChannelRead { events: NoteEvent[]; rows: number }
 
 function walkChannel(b: Uint8Array, listAbs: number, patternBase: number, patternCount: number): ChannelRead {
@@ -91,10 +93,11 @@ function walkChannel(b: Uint8Array, listAbs: number, patternBase: number, patter
   const push = (offset: number | null, noteByte: number | null): void => {
     const span = speed === 0 ? 256 : speed;
     if (noteByte !== null) {
-      const index = ((noteByte + transpose) & 0xff) & NOTE_MASK;
+      // Typed note: the player adds the list transpose at play time, the cell does not.
+      const index = noteByte & NOTE_MASK;
       const note = index + GRID_NOTE_OFFSET;
       const shown = index >= FIRST_INDEX && index < TABLE_NOTES ? note : 0;
-      events.push({ rowStart: rows, note, instrument: instrument + 1, offset, shown });
+      events.push({ rowStart: rows, note, instrument: instrument + 1, offset, shown, transpose: (transpose << 24) >> 24 });
     }
     rows += span;
   };
@@ -185,6 +188,7 @@ export function parseEMSv6File(buffer: ArrayBuffer, filename: string): TrackerSo
   const grid: TrackerCell[][][] = Array.from({ length: patternTotal }, () =>
     Array.from({ length: VOICES }, () => Array.from({ length: ROWS }, emptyCell)));
   const noteBytes: NonNullable<UADEVariablePatternLayout['noteBytes']> = [];
+  const transposes = new Map<string, number>();
   reads.forEach((r, ch) => {
     for (const e of r.events) {
       if (e.rowStart >= patternTotal * ROWS) continue;
@@ -192,6 +196,7 @@ export function parseEMSv6File(buffer: ArrayBuffer, filename: string): TrackerSo
       const cell = grid[pattern][ch][row];
       cell.note = e.shown;
       cell.instrument = e.instrument;
+      if (e.transpose !== 0) transposes.set(`${pattern}:${ch}:${row}`, e.transpose);
       if (e.offset !== null) noteBytes.push({ pattern, channel: ch, row, offset: e.offset, note: e.note });
     }
   });
@@ -263,6 +268,7 @@ export function parseEMSv6File(buffer: ArrayBuffer, filename: string): TrackerSo
     blockRows,
     noteBytes,
     propagateSharedCells: true,
+    playTranspose: (pattern, row, channel) => transposes.get(`${pattern}:${channel}:${row}`) ?? 0,
   };
 
   return {

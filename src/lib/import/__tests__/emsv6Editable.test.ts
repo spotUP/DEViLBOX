@@ -63,6 +63,29 @@ describe('EMS v6 grid and export', () => {
     expect(back.patterns[0].channels[0].rows[2].note).toBe(17);
   });
 
+  it('a track-list transpose (0xFDnn) stays out of the cell: typed note in the grid, nn in playTranspose, byte-exact save', async () => {
+    // No EMS v6 file at hand uses 0xFDnn, so voice 1's first list word of perception.ems (0xFB03 repeat at 0xBC) becomes 0xFD0C.
+    const tp = new Uint8Array(bytes);
+    expect([tp[0xbc], tp[0xbd]]).toEqual([0xfb, 0x03]);
+    tp.set([0xfd, 0x0c], 0xbc);
+    const loadTp = () => parseEMSv6File(tp.buffer.slice(0) as ArrayBuffer, NAME);
+    const song = loadTp();
+    const layout = song.uadeVariableLayout!;
+    const n = layout.noteBytes!.find((x) => x.channel === 0 && x.offset === 0x242)!;
+    expect(song.patterns[n.pattern].channels[0].rows[n.row].note).toBe(0x32 - 35);
+    expect(n.note).toBe(0x32 - 35);
+    expect(layout.playTranspose!(n.pattern, n.row, 0)).toBe(12);
+    expect(layout.playTranspose!(n.pattern, n.row, 1)).toBe(0);
+    setGridBaseline(baselineOf(song.patterns));
+    const same = await exportEmsV6(song);
+    expect(same.warnings).toEqual([]);
+    expect(diffAt(same.data, tp)).toEqual([]);
+    song.patterns[n.pattern].channels[0].rows[n.row].note = 17;
+    const edited = await exportEmsV6(song);
+    expect(diffAt(edited.data, tp)).toEqual([0x242]);
+    expect(edited.data[0x242]).toBe(0x34);
+  });
+
   it('refuses a note on a row no command played and a removed note, and keeps the module', async () => {
     const song = load();
     setGridBaseline(baselineOf(song.patterns));
