@@ -151,7 +151,7 @@ const NavBarComponent: React.FC = () => {
             <span className="text-text-primary">DEViLBOX</span>
           </h1>
           <span
-            className="text-xs font-medium text-text-inverse bg-accent-primary px-2 py-0.5 rounded cursor-help"
+            className="inline-flex items-center h-6 text-xs font-medium text-text-inverse bg-accent-primary px-2 rounded cursor-help"
             title={`${BUILD_HASH} • ${BUILD_DATE}`}
           >
             1.0.{BUILD_NUMBER}
@@ -160,7 +160,7 @@ const NavBarComponent: React.FC = () => {
           {!isElectron() && (
             <Button
               variant="primary"
-              size="sm"
+              size="sm" className="h-6"
               onClick={() => setShowDownloadModal(true)}
               icon={<Download size={14} />}
               iconPosition="left"
@@ -171,7 +171,7 @@ const NavBarComponent: React.FC = () => {
           )}
           <button
             onClick={() => openModal('tips', { initialTab: 'tips' })}
-            className="flex items-center gap-1.5 px-2.5 py-1 rounded bg-accent-warning/10 text-accent-warning hover:bg-accent-warning/20 transition-colors"
+            className="flex items-center gap-1.5 h-6 px-2.5 rounded bg-accent-warning/10 text-accent-warning hover:bg-accent-warning/20 transition-colors"
             title="Tip of the Day"
           >
             <Lightbulb size={14} />
@@ -180,7 +180,7 @@ const NavBarComponent: React.FC = () => {
           {!tourActive && (
             <button
               onClick={handleStartTour}
-              className="flex items-center gap-1.5 px-2.5 py-1 rounded bg-accent-primary/10 text-accent-primary hover:bg-accent-primary/20 transition-colors"
+              className="flex items-center gap-1.5 h-6 px-2.5 rounded bg-accent-primary/10 text-accent-primary hover:bg-accent-primary/20 transition-colors"
               title="Start guided tour (Ctrl+Shift+T)"
             >
               <Play size={14} />
@@ -196,23 +196,23 @@ const NavBarComponent: React.FC = () => {
         {dubDeckTransportActive && (<>
             <Button
               variant={isPlayingSong ? 'danger' : 'primary'}
-              size="sm"
+              size="sm" className="h-6"
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => ft2Actions.playSong?.()}
             >{isPlayingSong ? 'Stop Song' : 'Play Song'}</Button>
             <Button
               variant={isPlayingPattern ? 'danger' : 'primary'}
-              size="sm"
+              size="sm" className="h-6"
               onMouseDown={(e) => e.preventDefault()}
               onClick={() => ft2Actions.playPattern?.()}
             >{isPlayingPattern ? 'Stop Pattern' : 'Play Pattern'}</Button>
             <div className="w-px h-4 bg-dark-border mx-0.5 shrink-0" />
             {/* The App-level browser: always mounted, unlike the toolbar's, which is
                 hidden by the very fullscreen this row exists for. */}
-            <Button variant="ghost" size="sm" onClick={() => useUIStore.getState().setShowFileBrowser(true)}>Load</Button>
-            <Button variant="ghost" size="sm" onClick={() => ft2Actions.save?.()}>Save</Button>
-            <Button variant="ghost" size="sm" onClick={() => ft2Actions.undo?.()} disabled={!canUndo()}>Undo</Button>
-            <Button variant="ghost" size="sm" onClick={() => ft2Actions.redo?.()} disabled={!canRedo()}>Redo</Button>
+            <Button variant="ghost" size="sm" className="h-6" onClick={() => useUIStore.getState().setShowFileBrowser(true)}>Load</Button>
+            <Button variant="ghost" size="sm" className="h-6" onClick={() => ft2Actions.save?.()}>Save</Button>
+            <Button variant="ghost" size="sm" className="h-6" onClick={() => ft2Actions.undo?.()} disabled={!canUndo()}>Undo</Button>
+            <Button variant="ghost" size="sm" className="h-6" onClick={() => ft2Actions.redo?.()} disabled={!canRedo()}>Redo</Button>
           </>)}
         </div>
 
@@ -229,7 +229,7 @@ const NavBarComponent: React.FC = () => {
           {/* Settings */}
           <Button
             variant="ghost"
-            size="sm"
+            size="sm" className="h-6"
             onClick={() => setShowSettings(true)}
             icon={<Settings size={14} />}
             iconPosition="left"
@@ -244,7 +244,7 @@ const NavBarComponent: React.FC = () => {
           {/* Collab */}
           <button
             onClick={() => useUIStore.getState().openModal('collab')}
-            className={`flex items-center gap-1 px-2 py-1 text-[10px] font-medium rounded transition-colors ${
+            className={`flex items-center gap-1 h-6 px-2 text-[10px] font-medium rounded transition-colors ${
               n.collabStatus === 'connected'
                 ? 'bg-accent-primary/20 text-accent-primary'
                 : 'text-text-secondary hover:text-text-primary hover:bg-dark-bgHover'
@@ -260,12 +260,12 @@ const NavBarComponent: React.FC = () => {
 
           {/* Sign In / User Menu (far right, Web only) */}
           {!isElectron() && n.isServerAvailable && (
-            <div className="relative" data-user-menu>
+            <div className="relative flex" data-user-menu>
               {n.authUser ? (
                 <>
                   <button
                     onClick={() => setShowUserMenu(!showUserMenu)}
-                    className="flex items-center gap-2 px-2 py-1 rounded text-[10px] text-text-secondary hover:text-text-primary hover:bg-dark-bgHover transition-colors"
+                    className="flex items-center gap-2 h-6 px-2 rounded text-[10px] text-text-secondary hover:text-text-primary hover:bg-dark-bgHover transition-colors"
                     title={`Logged in as ${n.authUser.username}`}
                   >
                     <User size={14} className="text-accent-success" />
@@ -305,7 +305,7 @@ const NavBarComponent: React.FC = () => {
               ) : (
                 <Button
                   variant="ghost"
-                  size="sm"
+                  size="sm" className="h-6"
                   onClick={() => setShowAuthModal(true)}
                   icon={<User size={14} />}
                   iconPosition="left"

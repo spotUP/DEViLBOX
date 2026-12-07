@@ -182,7 +182,7 @@ export const ServerStatusBadges: React.FC = () => {
       {/* Collapsed badge — shows aggregate dot + count of issues */}
       <button
         onClick={() => setExpanded(!expanded)}
-        className={`flex items-center gap-1.5 px-2 py-1 rounded transition-colors ${
+        className={`flex items-center gap-1.5 h-6 px-2 rounded transition-colors ${
           allOk
             ? 'bg-accent-success/10 hover:bg-accent-success/20'
             : 'bg-accent-error/10 hover:bg-accent-error/20'

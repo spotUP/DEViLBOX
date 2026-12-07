@@ -207,6 +207,8 @@
 
 [data-format-device] [data-navbar] button { color: var(--ft-ab-text); }
 [data-format-device] .ft2-toolbar button { color: var(--ft-ss-text); }
+/* Icons printed on a button take its label colour: a muted token vanishes on the fill. */
+[data-format-device] :is([data-navbar], .ft2-toolbar) button svg { color: inherit; }
 
 [data-format-device] :is([data-navbar], .ft2-toolbar) button::before {
   content: '';
