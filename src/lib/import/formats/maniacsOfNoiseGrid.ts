@@ -160,6 +160,22 @@ export interface ManiacsOfNoisePlacement {
   slideNoteAt: number; slideNote: number; slideLengthAt: number; slideLength: number;
 }
 
+/** One play of a timed Note, Release or Rest item: the ticks it holds, for a note typed inside them. */
+export interface ManiacsOfNoiseHold {
+  voice: number; tick: number; dur: number;
+  /** File offset of the item (its command byte; the length byte follows). */
+  offset: number;
+  /** A Release or Rest (a note may replace it from its first tick). */
+  rest: boolean;
+  /** Ticks per length unit (the tempo) when the item was read. */
+  unit: number;
+  /** File offset of the pattern that holds the item. */
+  pattern: number;
+  transpose: number; tuning: number;
+  /** Grid instrument in force; `instrumentSet` = an Instrument command chose it. */
+  instrument: number; instrumentSet: boolean;
+}
+
 export interface ManiacsOfNoiseGrid {
   patterns: Pattern[];
   voices: number;
@@ -168,6 +184,9 @@ export interface ManiacsOfNoiseGrid {
   trackMap: number[][];
   blockRows: TrackerCell[][];
   placements: ManiacsOfNoisePlacement[];
+  holds: ManiacsOfNoiseHold[];
+  /** File offsets of the sequence words that name a pattern. */
+  patternWords: number[];
   ticks: number;
   module: ManiacsOfNoiseModule;
   /** Highest instrument number any voice selects, plus one. */
@@ -222,6 +241,7 @@ export function buildManiacsOfNoiseGrid(buf: Uint8Array, sourceFile: string, sub
   const blockRows: TrackerCell[][] = [];
   const addrs: number[] = [];
   const sizes: number[] = [];
+  const patternWords: number[] = [];
   const addBlock = (start: number, end: number): void => {
     if (blockIndex.has(start) || start < 0 || start >= buf.length || end <= start) return;
     blockIndex.set(start, blockRows.length);
@@ -237,7 +257,7 @@ export function buildManiacsOfNoiseGrid(buf: Uint8Array, sourceFile: string, sub
     for (let n = 0; n < COMMAND_GUARD && at + 1 < buf.length; n++) {
       const word = be16(buf, at);
       at += 2;
-      if (isPatternWord(word)) { const p = songAt(word); addBlock(p, patternEnd(buf, version, p)); continue; }
+      if (isPatternWord(word)) { const p = songAt(word); patternWords.push(at - 2); addBlock(p, patternEnd(buf, version, p)); continue; }
       const c = seqCommandOf(word);
       if (c === 'Stop' || c === 'Jump' || c === 'Unknown') break;
     }
@@ -255,6 +275,14 @@ export function buildManiacsOfNoiseGrid(buf: Uint8Array, sourceFile: string, sub
   let maxInstrument = 0;
   const timelines: TrackerCell[][] = [[], [], [], []];
   const placements: ManiacsOfNoisePlacement[] = [];
+  const holds: ManiacsOfNoiseHold[] = [];
+  // A hold is recorded only when its ticks are exactly length * tempo (no swing), so a split keeps the total.
+  const hold = (vi: number, v: Voice, tick: number, offset: number, rest: boolean, ins: number): void => {
+    if (v.ticksLeft > 0 && v.ticksLeft === u8(offset + 1) * tempo) holds.push({
+      voice: vi, tick, dur: v.ticksLeft, offset, rest, unit: tempo, pattern: v.patternStart, transpose: v.transpose, tuning: ins,
+      instrument: v.instrumentNumber + 1, instrumentSet: v.instrumentAt >= 0,
+    });
+  };
   const tuningOf = (addr: number): number => (addr < 0 ? 0 : be16(buf, addr + 2));
   const lengthTicks = (v: Voice, length: number): number => {
     const t = (length * tempo - (old ? 0 : v.swing)) & 0xffff;
@@ -322,6 +350,7 @@ export function buildManiacsOfNoiseGrid(buf: Uint8Array, sourceFile: string, sub
           const length = u8(at++);
           place(vi, v, tick, at0, ins);
           v.ticksLeft = lengthTicks(v, length);
+          hold(vi, v, tick, at0, false, ins);
           v.pattern = at;
           return true;
         }
@@ -349,6 +378,7 @@ export function buildManiacsOfNoiseGrid(buf: Uint8Array, sourceFile: string, sub
         }
         case 'Release': case 'Rest':
           v.ticksLeft = lengthTicks(v, u8(at++));
+          hold(vi, v, tick, at0, true, ins);
           v.pattern = at;
           return true;
         case 'Wait':
@@ -388,6 +418,8 @@ export function buildManiacsOfNoiseGrid(buf: Uint8Array, sourceFile: string, sub
     }
   }
   const ticks = Math.max(1, tick);
+  // The walk stops one tick into the loop: an item that runs past the grid's end is the loop's replay, not a hold to type in.
+  const held = holds.filter(h => h.tick + h.dur <= ticks);
 
   const R = MANIACS_OF_NOISE_ROWS_PER_PATTERN;
   const numPatterns = Math.ceil(ticks / R);
@@ -410,7 +442,7 @@ export function buildManiacsOfNoiseGrid(buf: Uint8Array, sourceFile: string, sub
     if (blockAt[pl.voice][p] === undefined && block >= 0) blockAt[pl.voice][p] = block;
   }
   const trackMap = patterns.map((_, p) => [0, 1, 2, 3].map(v => blockAt[v][p] ?? -1));
-  return { patterns, voices: VOICES, filePatternAddrs: addrs, filePatternSizes: sizes, trackMap, blockRows, placements, ticks, module: m, instrumentCount: maxInstrument };
+  return { patterns, voices: VOICES, filePatternAddrs: addrs, filePatternSizes: sizes, trackMap, blockRows, placements, holds: held, patternWords, ticks, module: m, instrumentCount: maxInstrument };
 }
 
 /** Subsongs the module holds (its subsongCount byte); 0 when it is not a Maniacs of Noise module. */
@@ -425,7 +457,9 @@ export interface ManiacsOfNoiseEditResult { data: Uint8Array; patched: number; w
 /**
  * Write the grid's note edits into the module. A changed note cell becomes the stored note byte whose period (with the
  * placement's transpose and instrument tuning) reads as that grid note, nearest to the current byte; the edit is made
- * in place, so an unedited export is byte-identical. Placements that play one byte must agree, else the byte is left
+ * in place, so an unedited export is byte-identical. A note typed inside a Note, Release or Rest item's ticks splits
+ * the item: the pattern is rewritten with the split (appended to the module when it grows, and the sequence words of this
+ * subsong repointed; the old pattern stays for other subsongs). Placements that play one byte must agree, else the byte is left
  * and a warning returned. Instrument, volume and slide columns are written to their command argument bytes; lengths are not.
  */
 export function applyManiacsOfNoiseGridEdits(source: Uint8Array, edited: Pattern[], subsong = 0): ManiacsOfNoiseEditResult {
@@ -488,11 +522,72 @@ export function applyManiacsOfNoiseGridEdits(source: Uint8Array, edited: Pattern
     if (w.bytes.size === 1) { out[offset] = [...w.bytes][0]; patched++; }
     else warnings.push(`stream byte ${offset}: cells that play it were edited to different notes; not written`);
   }
+  // A note typed inside an item's ticks: the item ends at the typed tick and the new note takes the rest.
+  const version = m.layout.version;
+  const withInstrument = base.placements.find(pl => pl.instrumentAt >= 0);
+  const instrumentCommand = withInstrument ? source[withInstrument.instrumentAt - 1] : -1;
+  const splits = new Map<number, { hold: ManiacsOfNoiseHold; adds: Map<number, { byte: number; instrument: number }> }>();
+  const refused = new Set<string>();
+  const split = (v: number, tick: number, cell: TrackerCell): boolean => {
+    const no = (why: string): boolean => { refused.add(why); return false; };
+    const h = base.holds.find(x => x.voice === v && tick >= x.tick && tick < x.tick + x.dur && (x.rest || tick > x.tick));
+    // shortcut: a tempo change inside the item's ticks is not seen (the new note would get the new tempo), upgrade when a song needs it.
+    const k = h ? (tick - h.tick) / h.unit : 0;
+    if (!h) return no('no note or rest holds the tick');
+    if (!Number.isInteger(k)) return no('the tick is between two length steps');
+    const ins = cell.instrument || h.instrument;
+    const other = ins !== h.instrument;
+    if (other && (instrumentCommand < 0 || !h.instrumentSet || ins > 256)) return no('the voice has no instrument command to switch back to');
+    const tuning = other ? be16(source, m.instruments + (ins - 1) * INSTRUMENT_BYTES + 2) : h.tuning;
+    let byte = -1;
+    for (let b = 0; b < 256 && byte < 0; b++) if (isNoteByte(version, b) && gridNote(source, m, b, h.transpose, tuning) === cell.note) byte = b;
+    if (byte < 0) return no('the note has no stored byte for this instrument');
+    const s = splits.get(h.offset) ?? { hold: h, adds: new Map() };
+    const add = { byte, instrument: other ? ins : 0 };
+    const prev = s.adds.get(k);
+    if (prev && (prev.byte !== add.byte || prev.instrument !== add.instrument)) return no('two plays of the item were typed differently');
+    s.adds.set(k, add);
+    splits.set(h.offset, s);
+    return true;
+  };
   let stray = 0;
   edited.forEach((pat, p) => pat.channels.forEach((chn, v) => chn.rows.forEach((cell, r) => {
     if (placed.has(`${v}:${p * R + r}`)) return;
-    if (!cellFieldsEqual(cell, base.patterns[p]?.channels[v]?.rows[r] ?? emptyCell())) stray++;
+    if (cellFieldsEqual(cell, base.patterns[p]?.channels[v]?.rows[r] ?? emptyCell())) return;
+    if ((cell.note ?? 0) > 0 && cellFieldsEqual({ ...cell, note: 0, instrument: 0 }, emptyCell()) && split(v, p * R + r, cell)) return;
+    stray++;
   })));
-  if (stray > 0) warnings.push(`${stray} edited cell(s) are not on a note; not written (the stream would change length)`);
-  return { data: out, patched, warnings };
+  if (stray > 0) warnings.push(`${stray} edited cell(s) are not on a note; not written${refused.size ? ` (${[...refused].join('; ')})` : ' (the stream would change length)'}`);
+  if (splits.size === 0) return { data: out, patched, warnings };
+  const tail: number[] = [];
+  for (const start of new Set([...splits.values()].map(s => s.hold.pattern))) {
+    const end = patternEnd(out, version, start);
+    const bytes: number[] = [];
+    let count = 0;
+    for (let i = start; i < end; i++) {
+      const s = splits.get(i);
+      if (!s) { bytes.push(out[i]); continue; }
+      const adds = [...s.adds].sort((a, b) => a[0] - b[0]);
+      if (adds[0][0] > 0) bytes.push(out[i], adds[0][0]);
+      adds.forEach(([k, add], j) => {
+        if (add.instrument) bytes.push(instrumentCommand, add.instrument - 1);
+        bytes.push(add.byte, (adds[j + 1]?.[0] ?? out[i + 1]) - k);
+        if (add.instrument) bytes.push(instrumentCommand, s.hold.instrument - 1);
+      });
+      count += adds.length;
+      i++;
+    }
+    if (bytes.length === end - start) { out.set(bytes, start); patched += count; continue; }
+    if ((out.length + tail.length) & 1) tail.push(0);
+    const word = out.length + tail.length - m.songs;
+    const words = base.patternWords.filter(at => m.songs + s16(be16(out, at)) === start);
+    if (word > 0x7fff || words.length === 0) { warnings.push(`pattern at ${start}: the split pattern cannot be reached by a sequence word; not written`); continue; }
+    for (const at of words) { out[at] = word >> 8; out[at + 1] = word & 0xff; }
+    tail.push(...bytes);
+    patched += count;
+  }
+  const data = new Uint8Array(out.length + tail.length);
+  data.set(out);
+  data.set(tail, out.length);
+  return { data, patched, warnings };
 }

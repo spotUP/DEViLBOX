@@ -175,6 +175,23 @@ export interface MedleyPlacement {
 /** A Volume, RandomTrack or Transpose command shown in an effect column: `offset` is its parameter byte, `slot` the effect column (0-based) of the cell at (voice, tick). */
 export interface MedleyEffect { voice: number; tick: number; offset: number; effTyp: number; slot: number; value: number }
 
+/**
+ * One play of a timed stream item (a note or a rest): the ticks it lasts and the state in force. A note typed on a later tick
+ * of it (or on the first tick of a rest) splits the item (applyMedleyGridEdits).
+ */
+export interface MedleyHold {
+  voice: number; tick: number;
+  /** Ticks the item lasts. */
+  dur: number;
+  /** File offset of the item's first byte. */
+  offset: number;
+  rest: boolean;
+  /** Song transpose + voice note offset in force. */
+  transpose: number;
+  /** Instrument in force. */
+  instrument: number;
+}
+
 export interface MedleyGrid {
   patterns: Pattern[];
   voices: number;
@@ -183,6 +200,7 @@ export interface MedleyGrid {
   trackMap: number[][];
   blockRows: TrackerCell[][];
   placements: MedleyPlacement[];
+  holds: MedleyHold[];
   effects: MedleyEffect[];
   ticks: number;
   /** Voices whose walk stopped at a RandomTrack command. */
@@ -238,6 +256,7 @@ export function buildMedleyGrid(buf: Uint8Array, sourceFile: string, subsong = 1
   };
 
   const placements: MedleyPlacement[] = [];
+  const holds: MedleyHold[] = [];
   const effects: MedleyEffect[] = [];
   const unsupported: number[] = [];
   const voiceTracks = [0, 1, 2, 3].map(v => buf[song + 0x10 + v]);
@@ -306,6 +325,7 @@ export function buildMedleyGrid(buf: Uint8Array, sourceFile: string, subsong = 1
             placements.push({ voice, tick, offset: pos, note, delta: note - op, instrument: state.inst, instrOffset: state.instAt });
           }
         }
+        holds.push({ voice, tick, dur, offset: pos, rest: op === 0, transpose: songTranspose + state.noteOffset, instrument: state.inst });
         tick += dur;
       }
       pos += 2;
@@ -358,8 +378,48 @@ export function buildMedleyGrid(buf: Uint8Array, sourceFile: string, subsong = 1
   }));
   return {
     patterns, voices: 4, filePatternAddrs: addrs, filePatternSizes: sizes,
-    trackMap: patterns.map(() => voiceTracks.map(t => t)), blockRows, placements, effects, ticks, unsupportedVoices: unsupported,
+    trackMap: patterns.map(() => voiceTracks.map(t => t)), blockRows, placements, holds, effects, ticks, unsupportedVoices: unsupported,
   };
+}
+
+/** The notes typed inside one stream item: `k` ticks after its first tick, the note byte, and an instrument when it is not the one in force. */
+interface MedleySplit { hold: MedleyHold; adds: Array<{ k: number; byte: number; instrument: number }> }
+
+/**
+ * Replaces each split item by [item cut to k ticks] [note, the rest]: the pieces last the item's ticks together, so the
+ * stream keeps its length in time and grows two bytes per typed note. A typed instrument that is not the one in force gets
+ * an Instrument command before the note and the one in force again behind it. The tie bit stays on the first piece (it ties
+ * the item to the one before). Every table pointer (the four header longs and each table entry, relative to its own
+ * address) is moved with the bytes behind a grown item.
+ */
+function growMedleyStreams(module: Uint8Array, tables: MedleyTables, splits: Map<number, MedleySplit>): Uint8Array {
+  const order = [...splits].sort((a, b) => a[0] - b[0]);
+  const grown: Array<{ at: number; by: number; ins: number[] }> = [];
+  for (const [at, { hold, adds }] of order) {
+    const op = module[at], arg = module[at + 1];
+    const ins: number[] = [];
+    adds.sort((a, b) => a.k - b.k);
+    if (adds[0].k > 0) ins.push(op, (arg & 0x80) | adds[0].k);
+    adds.forEach((a, i) => {
+      if (a.instrument) ins.push(0x80 | CMD_INSTRUMENT, a.instrument);
+      ins.push(a.byte, (adds[i + 1]?.k ?? hold.dur) - a.k);
+      if (a.instrument) ins.push(0x80 | CMD_INSTRUMENT, hold.instrument);
+    });
+    grown.push({ at, by: ins.length - 2, ins });
+  }
+  // an address behind a grown item moves by the growth of every such item
+  const moved = (x: number): number => grown.reduce((n, g) => (g.at < x ? n + g.by : n), x);
+  const pointers: number[] = [4, 8, 12, 16];
+  for (const base of [tables.song, tables.track, tables.instrument, tables.wave]) {
+    for (let i = 0; i <= module[base - 1]; i++) if (base + i * 4 + 4 <= module.length && u32(module, base + i * 4) !== 0) pointers.push(base + i * 4);
+  }
+  const bytes = Array.from(module);
+  for (const a of pointers) {
+    const rel = moved(a + u32(module, a)) - moved(a);
+    bytes[a] = (rel >>> 24) & 0xff; bytes[a + 1] = (rel >>> 16) & 0xff; bytes[a + 2] = (rel >>> 8) & 0xff; bytes[a + 3] = rel & 0xff;
+  }
+  for (const g of grown.reverse()) bytes.splice(g.at, 2, ...g.ins);
+  return new Uint8Array(bytes);
 }
 
 export interface MedleyEditResult { data: Uint8Array; patched: number; warnings: string[] }
@@ -367,6 +427,7 @@ export interface MedleyEditResult { data: Uint8Array; patched: number; warnings:
 /**
  * Write the grid's note edits into the module. Each changed cell becomes its stored note byte (grid note minus the transpose
  * in force there, 1..127) in place; cells that play the same byte must agree, else the byte is left and a warning returned.
+ * A note typed on a tick inside an item's duration (or on a rest) splits the item (growMedleyStreams); the module grows.
  */
 export function applyMedleyGridEdits(source: Uint8Array, edited: Pattern[], subsong = 1): MedleyEditResult {
   const base = buildMedleyGrid(source, '', subsong);
@@ -430,6 +491,39 @@ export function applyMedleyGridEdits(source: Uint8Array, edited: Pattern[], subs
     else warnings.push(`stream byte ${offset}: cells that play it were edited to different notes; not written`);
   }
   let stray = 0;
+  const splits = new Map<number, MedleySplit>();
+  // shortcut: RandomTrack reads a track entry relative to the table base (mdl_track_from_table_start), which a grown stream
+  // cannot keep beside the normal entry-relative reading; modules with that command get no split. Upgrade when one needs it.
+  const hasRandom = base.blockRows.some((rows) => rows.some((c) => ((c.period ?? 0) & 0x8f) === (0x80 | CMD_RANDOM)));
+  const instTranspose = (inst: number): number => { const r = tables ? medleyEntry(source, tables.instrument, inst) : 0; return r ? i8(source[r + 0x13]) : 0; };
+  // Returns a warning text, or null when the typed note is taken into `splits`.
+  const split = (v: number, tick: number, cell: TrackerCell): string | null => {
+    const hold = base.holds.find((h) => h.voice === v && h.tick <= tick && tick < h.tick + h.dur && (h.rest || tick > h.tick));
+    if (!hold || !tables) return 'no stream item lasts over this tick';
+    if (hasRandom) return 'the module uses RandomTrack, its streams cannot grow';
+    const inst = cell.instrument || hold.instrument;
+    const sounding = medleyEntry(source, tables.instrument, inst) ? medleySoundingForGridNote(source, tables, inst, cell.note) : null;
+    if (sounding === null || medleySoundingGridNote(source, tables, inst, sounding) !== cell.note) return `instrument ${inst} cannot play note ${cell.note}`;
+    const byte = (sounding - hold.transpose - instTranspose(inst)) & 0xff;
+    if (byte < 1 || byte > 0x7f) return `note ${cell.note} is outside the stored range`;
+    const add = { k: tick - hold.tick, byte, instrument: inst !== hold.instrument ? inst : 0 };
+    // the instrument in force is written back behind the note, so every play of the item must have the same one
+    if (add.instrument && base.holds.some((h) => h.offset === hold.offset && h.instrument !== hold.instrument)) return 'the item plays under several instruments, a typed instrument cannot be written';
+    const list = splits.get(hold.offset) ?? { hold, adds: [] };
+    const same = list.adds.find((a) => a.k === add.k);
+    if (same && (same.byte !== add.byte || same.instrument !== add.instrument)) return 'shares its stream item with an earlier edit (a track played more than once)';
+    if (!same) list.adds.push(add);
+    splits.set(hold.offset, list);
+    return null;
+  };
+  const typed = (v: number, tick: number, cell: TrackerCell, a: TrackerCell, b: TrackerCell): void => {
+    if (cellFieldsEqual(a, b)) return;
+    // a note (with or without an instrument) and nothing else: split the item that lasts over the tick
+    if ((cell.note ?? 0) > 0 && cell.note < 97 && cellFieldsEqual({ ...a, note: 0, instrument: 0 }, { ...b, note: 0, instrument: 0 })) {
+      const why = split(v, tick, cell);
+      if (why) warnings.push(`voice ${v + 1} tick ${tick}: ${why}; not written`);
+    } else stray++;
+  };
   edited.forEach((pat, p) => pat.channels.forEach((chn, v) => chn.rows.forEach((cell, r) => {
     const tick = p * MEDLEY_ROWS_PER_PATTERN + r;
     if (placed.has(`${v}:${tick}`)) return;
@@ -439,9 +533,9 @@ export function applyMedleyGridEdits(source: Uint8Array, edited: Pattern[], subs
       // the effect columns that hold a command are compared by the command edit above
       const a = { ...cell }, b = { ...was };
       for (const sl of masked) for (const k of EFFECT_SLOTS[sl]) { a[k] = 0; b[k] = 0; }
-      if (!cellFieldsEqual(a, b)) stray++;
-    } else if (!cellFieldsEqual(cell, was)) stray++;
+      typed(v, tick, cell, a, b);
+    } else typed(v, tick, cell, cell, was);
   })));
   if (stray > 0) warnings.push(`${stray} edited cell(s) are not on a note; not written (the stream would change length)`);
-  return { data: out, patched, warnings };
+  return { data: splits.size && tables ? growMedleyStreams(out, tables, splits) : out, patched: patched + splits.size, warnings };
 }

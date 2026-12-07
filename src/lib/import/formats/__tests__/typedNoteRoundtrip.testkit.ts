@@ -31,6 +31,8 @@ export interface TypedNoteCase {
   byteExact?: boolean;
   /** Type into the channel of the copied note: the format binds instrument families to channels (C67 PCM vs FM). */
   sameChannel?: boolean;
+  /** Cells the format can store a note on (Maniacs of Noise: lengths count in tempo steps); default every empty cell. */
+  typeable?: (song: TrackerSong, p: number, ch: number, r: number) => boolean;
   /** The product's linked edits for a typed cell (useTrackerStore applies them): grid cells that share its stored bytes. */
   /** Known product limit that fails the typed-note case (ledger row); runs as it.fails until fixed. */
   knownLimit?: string;
@@ -46,11 +48,11 @@ const rows = (s: TrackerSong): Grid => s.patterns.map((p) => p.channels.map((c) 
 
 const isEmpty = (x: TrackerCell): boolean => !x.note && !x.instrument && !x.volume && !x.effTyp && !x.eff && !x.effTyp2 && !x.eff2;
 
-function findCell(g: Grid, ok: (x: TrackerCell) => boolean, onlyCh?: number): { p: number; ch: number; r: number } | null {
+function findCell(g: Grid, ok: (x: TrackerCell, p: number, ch: number, r: number) => boolean, onlyCh?: number): { p: number; ch: number; r: number } | null {
   for (let p = 0; p < g.length; p++) {
     for (let ch = 0; ch < g[p].length; ch++) {
       if (onlyCh !== undefined && ch !== onlyCh) continue;
-      for (let r = 0; r < g[p][ch].length; r++) if (ok(g[p][ch][r])) return { p, ch, r };
+      for (let r = 0; r < g[p][ch].length; r++) if (ok(g[p][ch][r], p, ch, r)) return { p, ch, r };
     }
   }
   return null;
@@ -89,7 +91,7 @@ export function describeTypedNoteRoundtrip(c: TypedNoteCase): void {
       expect(used, 'song has a note with an instrument').not.toBeNull();
       const u = before[used!.p][used!.ch][used!.r];
       const typed = { note: u.note, instrument: u.instrument };
-      const t = findCell(before, isEmpty, c.sameChannel ? used!.ch : undefined);
+      const t = findCell(before, (x, p, ch, r) => isEmpty(x) && (c.typeable?.(song, p, ch, r) ?? true), c.sameChannel ? used!.ch : undefined);
       expect(t, 'song has an empty cell').not.toBeNull();
       const { p: tp, ch: tch, r: tr } = t!;
       const prior = structuredClone(song.patterns[tp]);

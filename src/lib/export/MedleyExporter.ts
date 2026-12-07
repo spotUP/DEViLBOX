@@ -1,6 +1,7 @@
 /**
  * MedleyExporter.ts - save a Medley song: the module it was loaded from with the grid's note edits written into the stored
- * note bytes of the track streams (medleyGrid.applyMedleyGridEdits). A note edit moves one byte in place, so an unedited
+ * note bytes of the track streams (medleyGrid.applyMedleyGridEdits). A note edit moves one byte in place and a note typed inside
+ * an item's duration splits that item (the module grows, the song keeps its length in ticks), so an unedited
  * export is byte-identical to the source. Edits a stream has no place for come back as warnings.
  */
 import type { TrackerSong } from '@/engine/TrackerReplayer';

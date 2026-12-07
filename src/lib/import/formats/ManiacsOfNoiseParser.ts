@@ -81,6 +81,10 @@ export function parseManiacsOfNoiseFile(buffer: ArrayBuffer, filename: string, t
         trackMap: grid.trackMap,
         blockRows: grid.blockRows,
         propagateSharedCells: true,
+        holds: grid.holds.map(h => ({
+          pattern: Math.floor(h.tick / R), channel: h.voice, row: h.tick % R, span: h.dur - 1, at: h.offset,
+          standalone: h.rest, transpose: h.transpose, soundTranspose: h.tuning, instrument: h.instrument,
+        })),
         noteBytes: grid.placements.map(pl => ({
           pattern: Math.floor(pl.tick / R), channel: pl.voice, row: pl.tick % R,
           offset: pl.offset, note: pl.note, base: pl.delta,

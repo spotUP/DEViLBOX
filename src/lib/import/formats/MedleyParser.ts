@@ -245,6 +245,12 @@ export async function parseMedleyFile(buffer: ArrayBuffer, filename: string, sub
         trackMap: grid.trackMap,
         blockRows: grid.blockRows,
         propagateSharedCells: true,
+        // One play of a timed stream item; a note typed inside it splits the item, so it shows at every play under the same
+        // transpose and instrument (sharedCellEdits; `soundTranspose` carries the instrument in force).
+        holds: grid.holds.map(h => ({
+          pattern: Math.floor(h.tick / MEDLEY_ROWS_PER_PATTERN), channel: h.voice, row: h.tick % MEDLEY_ROWS_PER_PATTERN,
+          span: h.dur - 1, at: h.offset, standalone: h.rest, transpose: h.transpose, soundTranspose: h.instrument, instrument: h.instrument,
+        })),
         noteBytes: grid.placements.map(pl => ({
           pattern: Math.floor(pl.tick / MEDLEY_ROWS_PER_PATTERN), channel: pl.voice,
           row: pl.tick % MEDLEY_ROWS_PER_PATTERN, offset: pl.offset, note: pl.note, base: pl.delta,
