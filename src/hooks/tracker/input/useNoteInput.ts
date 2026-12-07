@@ -21,6 +21,7 @@ import { isKeyHandled } from '@lib/tracker/keyHandledSentinel';
 import { windowHandlerWritesCells } from '@lib/tracker/formatModeKeyOwnership';
 import { planNoteEntry } from '@lib/tracker/formatEntryPlan';
 import { useFormatStore } from '@stores/useFormatStore';
+import { limitedEntry } from './useEffectInput';
 
 /** In a format editor mode the view's own handler writes cells (P14); this handler only jams. */
 const windowMayWrite = (): boolean => windowHandlerWritesCells(useFormatStore.getState().editorMode);
@@ -186,6 +187,8 @@ export const useNoteInput = (refs: TrackerInputRefs) => {
         console.warn(`Invalid note: ${note} octave ${octave}`);
         return;
       }
+
+      if (limitedEntry('note', xmNote) === null) return;
 
       const targetChannel = targetChannelOverride !== undefined
         ? targetChannelOverride

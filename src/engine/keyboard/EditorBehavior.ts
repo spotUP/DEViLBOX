@@ -105,8 +105,6 @@ export interface EditorBehavior {
   readonly recordQuantization: boolean;
 
   // ── Volume column ───────────────────────────────────────────────────────
-  /** Whether this scheme uses a volume column */
-  readonly volumeColumnEnabled: boolean;
 
   // ── Pattern operations ──────────────────────────────────────────────────
   /** Whether F3/F4/F5 are used for cut/copy/paste with scope modifiers
@@ -166,7 +164,6 @@ const ft2Behavior: EditorBehavior = {
   selectionModifier: 'alt',
   spaceBehavior: 'play-stop-or-edit',
   recordQuantization: true,
-  volumeColumnEnabled: true,
   fKeyCutCopyPaste: true,
   fKeyTranspose: true,
   primaryHighlight: 4,
@@ -208,7 +205,6 @@ const protrackerBehavior: EditorBehavior = {
   selectionModifier: 'shift',
   spaceBehavior: 'play-stop-or-edit',
   recordQuantization: false,
-  volumeColumnEnabled: false,
   fKeyCutCopyPaste: true,
   fKeyTranspose: false,
   primaryHighlight: 4,
@@ -250,7 +246,6 @@ const impulseTrackerBehavior: EditorBehavior = {
   selectionModifier: 'shift',
   spaceBehavior: 'toggle-edit',
   recordQuantization: false,
-  volumeColumnEnabled: true,
   fKeyCutCopyPaste: false,
   fKeyTranspose: false,
   primaryHighlight: 4,
@@ -292,7 +287,6 @@ const renoIseBehavior: EditorBehavior = {
   selectionModifier: 'shift',
   spaceBehavior: 'play-stop',
   recordQuantization: false,
-  volumeColumnEnabled: true,
   fKeyCutCopyPaste: false,
   fKeyTranspose: false,
   primaryHighlight: 4,
@@ -334,7 +328,6 @@ const openmptBehavior: EditorBehavior = {
   selectionModifier: 'shift',
   spaceBehavior: 'play-stop-or-edit',
   recordQuantization: true,
-  volumeColumnEnabled: true,
   fKeyCutCopyPaste: false,
   fKeyTranspose: false,
   primaryHighlight: 4,
@@ -376,7 +369,6 @@ const octamedBehavior: EditorBehavior = {
   selectionModifier: 'shift',
   spaceBehavior: 'play-stop-or-edit',
   recordQuantization: false,
-  volumeColumnEnabled: true,
   fKeyCutCopyPaste: false,
   fKeyTranspose: false,
   primaryHighlight: 4,

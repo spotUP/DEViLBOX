@@ -34,6 +34,12 @@ export interface FormatConstraints {
   speedRange: [number, number];
   /** Instrument / cell volume range; absent = the format has no fixed scale on record. */
   volumeRange?: [number, number];
+  /** Lowest and highest cell note value the format stores (1 = C-0); absent = every note. */
+  noteRange?: [number, number];
+  /** Volume column: 'none' = the format has none, 'volume-only' = set volume only (no FT2 column commands); absent = full column. */
+  volumeColumn?: 'none' | 'volume-only';
+  /** Effect type (cell effTyp) whose parameter is a volume on volumeRange; absent = no such effect. */
+  setVolumeEffect?: number;
   /** Chip type for format-specific effect mappings (e.g., 'c64', 'ay', 'opn') */
   chipType?: string;
 }
@@ -87,6 +93,9 @@ function makeFurnaceChipFormats(): Record<string, FormatConstraints> {
 export const FORMAT_LIMITS: Record<string, FormatConstraints> = {
   MOD: {
     volumeRange: [0, 64],
+    noteRange: [13, 48], // ProTracker C-1..B-3
+    volumeColumn: 'none',
+    setVolumeEffect: 0x0c,
     name: 'MOD',
     maxChannels: 8,
     maxPatterns: 64,
@@ -103,6 +112,8 @@ export const FORMAT_LIMITS: Record<string, FormatConstraints> = {
   },
   XM: {
     volumeRange: [0, 64],
+    noteRange: [1, 96],
+    setVolumeEffect: 0x0c,
     name: 'XM',
     maxChannels: 32,
     maxPatterns: 256,
@@ -119,6 +130,7 @@ export const FORMAT_LIMITS: Record<string, FormatConstraints> = {
   },
   IT: {
     volumeRange: [0, 64],
+    noteRange: [1, 96], // shortcut: IT stores C-0..B-9, the cell tops out at B-7
     name: 'IT',
     maxChannels: 64,
     maxPatterns: 200,
@@ -135,6 +147,8 @@ export const FORMAT_LIMITS: Record<string, FormatConstraints> = {
   },
   S3M: {
     volumeRange: [0, 64],
+    noteRange: [1, 96],
+    volumeColumn: 'volume-only',
     name: 'S3M',
     maxChannels: 32,
     maxPatterns: 100,

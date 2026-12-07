@@ -22,22 +22,36 @@ import { effectNotationOf, furnaceEffectTypeAfterDigit } from '@lib/tracker/effe
 import { applyVolumeHighNibble, applyVolumeLowNibble } from '@lib/tracker/volumeColumnEdit';
 import { useFormatStore } from '@stores/useFormatStore';
 import { notify } from '@/stores/useNotificationStore';
-import { songCapabilities } from '@/lib/formats/songCapabilities';
+import { songCapabilities, limitCellEntry, type CellEntryField, type SongCapabilities } from '@/lib/formats/songCapabilities';
+import { FORMAT_LIMITS } from '@/lib/formatCompatibility';
 import { neoGeoDroppedEffectWarning } from '@/lib/export/neogeo/neoGeoChannelEffects';
 
 // One warning per dropped message (channel kind + effect) per session; entry is never blocked.
 const warnedDroppedEffects = new Set<string>();
 
+function activeCapabilities(): SongCapabilities {
+  const f = useFormatStore.getState();
+  return songCapabilities({
+    activeFormatId: f.activeFormatId, editorMode: f.editorMode, songFormat: f.songFormat,
+    hasRawSid: f.c64SidFileData != null, chipIds: f.furnaceNative?.chipIds,
+  }, FORMAT_LIMITS);
+}
+
 /** Format effect gate for typed entry: same rule as the effect picker (songCapabilities.effectFits). Warns and returns true when refused.
  *  Furnace-notation entry is not gated: those cells hold Furnace codes, and Furnace has no effectTypes list. */
 export function refuseEffect(effTyp: number): boolean {
-  const f = useFormatStore.getState();
-  const reason = songCapabilities({
-    activeFormatId: f.activeFormatId, editorMode: f.editorMode, songFormat: f.songFormat,
-    hasRawSid: f.c64SidFileData != null, chipIds: f.furnaceNative?.chipIds,
-  }).effectReason(effTyp);
+  const reason = activeCapabilities().effectReason(effTyp);
   if (reason) notify.warning(reason);
   return reason !== null;
+}
+
+/** Format limit gate for typed cell values, keyboard and mobile (songCapabilities.limitCellEntry):
+ *  the value to store, clamped to the format's range, or null (with a warning) when the format cannot store it. */
+export function limitedEntry(field: CellEntryField, value: number, effTyp?: number): number | null {
+  const r = limitCellEntry(activeCapabilities().limits, field, value, effTyp);
+  if (r.ok) return r.value;
+  notify.warning(r.reason);
+  return null;
 }
 
 export const useEffectInput = (refs: TrackerInputRefs) => {
@@ -90,7 +104,7 @@ export const useEffectInput = (refs: TrackerInputRefs) => {
           newValue = (currentValue & 0xF0) | hexDigit;
         }
 
-        if (newValue > 128) newValue = 128;
+        newValue = limitedEntry('instrument', Math.min(128, newValue)) ?? newValue;
         setCell(cursorRef.current.channelIndex, cursorRef.current.rowIndex, { instrument: newValue });
         applyEntryAdvance(cursorRef.current.columnType, cursorRef.current.digitIndex);
         return true;
@@ -130,7 +144,8 @@ export const useEffectInput = (refs: TrackerInputRefs) => {
           const vol1Key = volKeyMap[keyLower];
           if (vol1Key !== undefined) {
             e.preventDefault();
-            const newValue = applyVolumeHighNibble(currentValue, vol1Key);
+            const newValue = limitedEntry('volumeColumn', applyVolumeHighNibble(currentValue, vol1Key));
+            if (newValue === null) return true;
             setCell(cursorRef.current.channelIndex, cursorRef.current.rowIndex, { volume: newValue });
             applyEntryAdvance(cursorRef.current.columnType, cursorRef.current.digitIndex);
             return true;
@@ -141,7 +156,8 @@ export const useEffectInput = (refs: TrackerInputRefs) => {
             const hexDigit = parseInt(key, 16);
             // FT2: the 2nd nibble replaces ONLY the value nibble and preserves
             // the existing high-nibble command class (never fabricates 0x1x).
-            const newValue = applyVolumeLowNibble(currentValue, hexDigit);
+            const newValue = limitedEntry('volumeColumn', applyVolumeLowNibble(currentValue, hexDigit));
+            if (newValue === null) return true;
             setCell(cursorRef.current.channelIndex, cursorRef.current.rowIndex, { volume: newValue });
             applyEntryAdvance(cursorRef.current.columnType, cursorRef.current.digitIndex);
             return true;
@@ -197,6 +213,7 @@ export const useEffectInput = (refs: TrackerInputRefs) => {
         }
 
         const effTyp = currentCell.effTyp || 0;
+        newValue = limitedEntry('effectParam', newValue, effTyp) ?? newValue;
         const effChar = effTyp < 10 ? effTyp.toString() : String.fromCharCode(55 + effTyp);
         const effectString = effChar + newValue.toString(16).padStart(2, '0').toUpperCase();
 
@@ -276,6 +293,7 @@ export const useEffectInput = (refs: TrackerInputRefs) => {
         }
 
         const effTyp2 = currentCell.effTyp2 || 0;
+        newValue = limitedEntry('effectParam', newValue, effTyp2) ?? newValue;
         const effChar = effTyp2 < 10 ? effTyp2.toString() : String.fromCharCode(55 + effTyp2);
         const effectString = effChar + newValue.toString(16).padStart(2, '0').toUpperCase();
 

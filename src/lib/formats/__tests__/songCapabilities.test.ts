@@ -1,10 +1,20 @@
 import { describe, it, expect } from 'vitest';
-import { songCapabilities, resolveCapabilityFormatId, trackerViewFits } from '../songCapabilities';
+import { songCapabilities, resolveCapabilityFormatId, trackerViewFits, limitCellEntry } from '../songCapabilities';
+import { FORMAT_LIMITS } from '@lib/formatCompatibility';
 import type { FormatConstraints } from '@lib/formatCompatibility';
 
 const LIMITS = { MOD: { supportsEnvelopes: false }, IT: { supportsEnvelopes: true } } as unknown as Record<string, FormatConstraints>;
 
 describe('songCapabilities', () => {
+  it('reports the family; only a stream song lacks the pattern grid the Clear menu action needs', () => {
+    expect(songCapabilities({}, LIMITS).family).toBeNull();
+    expect(songCapabilities({ activeFormatId: 'mod' }, LIMITS).family).toBe('sample-tracker');
+    expect(songCapabilities({ activeFormatId: 'mod' }, LIMITS).reason('pattern-grid')).toBeNull();
+    const sid = songCapabilities({ hasRawSid: true }, LIMITS);
+    expect(sid.family).toBe('stream');
+    expect(sid.reason('pattern-grid')).toBe('SID file songs have no pattern grid');
+  });
+
   it('leaves an empty project unrestricted', () => {
     const caps = songCapabilities({}, LIMITS);
     expect(caps.formatId).toBeNull();
@@ -127,5 +137,56 @@ describe('typed effect gate shared by keyboard and mobile hex entry', () => {
     expect(refuseEffect(0x0c)).toBe(false);
     useFormatStore.setState({ activeFormatId: null });
     expect(refuseEffect(35)).toBe(false);
+  });
+});
+
+describe('limitCellEntry: typed cell values against the format limits', () => {
+  const { MOD, XM, S3M } = FORMAT_LIMITS;
+
+  it('leaves a song with no limits unrestricted', () => {
+    expect(limitCellEntry(null, 'volumeColumn', 0xc8)).toEqual({ ok: true, value: 0xc8 });
+    expect(limitCellEntry(null, 'note', -12)).toEqual({ ok: true, value: -12 });
+  });
+
+  it('MOD refuses the volume column, XM takes its commands, S3M takes a volume only', () => {
+    expect(limitCellEntry(MOD, 'volumeColumn', 0x30)).toEqual({ ok: false, reason: 'MOD has no volume column' });
+    expect(limitCellEntry(MOD, 'volumeColumn', 0)).toEqual({ ok: true, value: 0 });
+    expect(limitCellEntry(XM, 'volumeColumn', 0xc8)).toEqual({ ok: true, value: 0xc8 });
+    expect(limitCellEntry(S3M, 'volumeColumn', 0x50)).toEqual({ ok: true, value: 0x50 });
+    expect(limitCellEntry(S3M, 'volumeColumn', 0xc8).ok).toBe(false);
+  });
+
+  it('MOD keeps notes inside C-1..B-3, XM refuses the octave below C-0, note-off passes', () => {
+    expect(limitCellEntry(MOD, 'note', 13)).toEqual({ ok: true, value: 13 });
+    expect(limitCellEntry(MOD, 'note', 48)).toEqual({ ok: true, value: 48 });
+    expect(limitCellEntry(MOD, 'note', 12)).toEqual({ ok: false, reason: 'MOD notes run from C-1 to B-3' });
+    expect(limitCellEntry(MOD, 'note', 49).ok).toBe(false);
+    expect(limitCellEntry(XM, 'note', 96).ok).toBe(true);
+    expect(limitCellEntry(XM, 'note', -1).ok).toBe(false);
+    expect(limitCellEntry(XM, 'note', 97)).toEqual({ ok: true, value: 97 });
+  });
+
+  it('clamps the set-volume effect parameter and the instrument number', () => {
+    expect(limitCellEntry(MOD, 'effectParam', 0x64, 0x0c)).toEqual({ ok: true, value: 0x40 });
+    expect(limitCellEntry(XM, 'effectParam', 0xff, 0x0c)).toEqual({ ok: true, value: 0x40 });
+    expect(limitCellEntry(XM, 'effectParam', 0xff, 0x0f)).toEqual({ ok: true, value: 0xff });
+    expect(limitCellEntry(S3M, 'effectParam', 0xff, 0x0c)).toEqual({ ok: true, value: 0xff });
+    expect(limitCellEntry(MOD, 'instrument', 0x40)).toEqual({ ok: true, value: 31 });
+    expect(limitCellEntry(XM, 'instrument', 0x40)).toEqual({ ok: true, value: 0x40 });
+  });
+});
+
+describe('limitedEntry: the gate keyboard and mobile entry share', () => {
+  it('refuses a MOD volume column value and clamps an XM set-volume parameter', async () => {
+    const { limitedEntry } = await import('@/hooks/tracker/input/useEffectInput');
+    const { useFormatStore } = await import('@stores/useFormatStore');
+    useFormatStore.setState({ activeFormatId: 'mod' });
+    expect(limitedEntry('volumeColumn', 0x30)).toBeNull();
+    expect(limitedEntry('note', 60)).toBeNull();
+    useFormatStore.setState({ activeFormatId: 'xm' });
+    expect(limitedEntry('volumeColumn', 0x30)).toBe(0x30);
+    expect(limitedEntry('effectParam', 0x99, 0x0c)).toBe(0x40);
+    useFormatStore.setState({ activeFormatId: null });
+    expect(limitedEntry('note', -12)).toBe(-12);
   });
 });

@@ -15,7 +15,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useTransportStore, useTrackerStore, useCursorStore, useInstrumentStore, useEditorStore } from '@stores';
 import { useOrientation } from '@/hooks/useOrientation';
 import { haptics } from '@/utils/haptics';
-import { refuseEffect } from '@/hooks/tracker/input/useEffectInput';
+import { refuseEffect, limitedEntry } from '@/hooks/tracker/input/useEffectInput';
 
 /** Piano input collapse states. */
 export type PianoState = 'full' | 'compact' | 'hidden';
@@ -117,6 +117,7 @@ export function useMobileTrackerInput(isCustomFormat: boolean): MobileTrackerInp
   const handleNoteInput = useCallback((note: number) => {
     haptics.medium();
     const { cursor } = useCursorStore.getState();
+    if (limitedEntry('note', note) === null) return;
     setCell(cursor.channelIndex, cursor.rowIndex, { note, instrument: currentInstrumentId ?? 1 });
     if (recordMode && editStep > 0) {
       const patternLength = patterns[currentPatternIndex]?.length ?? 64;
@@ -129,10 +130,14 @@ export function useMobileTrackerInput(isCustomFormat: boolean): MobileTrackerInp
     haptics.medium();
     const { channelIndex, rowIndex, columnType } = useCursorStore.getState().cursor;
     switch (columnType) {
-      case 'instrument': setCell(channelIndex, rowIndex, { instrument: value }); break;
-      case 'volume': setCell(channelIndex, rowIndex, { volume: value }); break;
+      case 'instrument': setCell(channelIndex, rowIndex, { instrument: limitedEntry('instrument', value) ?? value }); break;
+      case 'volume': { const v = limitedEntry('volumeColumn', value); if (v === null) return; setCell(channelIndex, rowIndex, { volume: v }); break; }
       case 'effTyp': if (refuseEffect(value)) return; setCell(channelIndex, rowIndex, { effTyp: value }); break;
-      case 'effParam': setCell(channelIndex, rowIndex, { eff: value }); break;
+      case 'effParam': {
+        const cell = useTrackerStore.getState().patterns[useTrackerStore.getState().currentPatternIndex]?.channels[channelIndex]?.rows[rowIndex];
+        setCell(channelIndex, rowIndex, { eff: limitedEntry('effectParam', value, cell?.effTyp ?? 0) ?? value });
+        break;
+      }
     }
     moveCursor('right');
     resetAutoCollapse();

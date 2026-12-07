@@ -9,10 +9,11 @@
  * new project (no format identity) is unrestricted.
  */
 import './EditableFormatRegistry.builtins';
-import { getEditableFormat, formatDisplayName, isSynthAllowed, type FormatUiCapabilities } from './EditableFormatRegistry';
+import { getEditableFormat, formatDisplayName, isSynthAllowed, type FormatUiCapabilities, type FormatFamily } from './EditableFormatRegistry';
 import type { FormatConstraints } from '@lib/formatCompatibility';
 import { furnaceChipFamilies } from './furnaceChipFamilies';
 import type { SynthType } from '@typedefs/instrument';
+import { isPitchedNote, noteValueName } from '@lib/tracker/noteValue';
 
 export type SongCapability = 'fm' | 'sid-filter' | 'filter' | 'macros' | 'wavetables' | 'samples' | 'envelopes' | 'pattern-grid';
 
@@ -31,6 +32,8 @@ export interface SongCapabilities {
   /** Resolved registry id, null = unrestricted. */
   formatId: string | null;
   formatName: string | null;
+  /** Format family of the song, null = unrestricted. */
+  family: FormatFamily | null;
   ui: FormatUiCapabilities | null;
   limits: FormatConstraints | null;
   has(cap: SongCapability): boolean;
@@ -95,7 +98,7 @@ export function songCapabilities(
   const limits = ui?.limits ? limitsTable[ui.limits] ?? null : null;
   const formatName = formatId ? formatDisplayName(formatId) : null;
   return {
-    formatId, formatName, ui, limits,
+    formatId, formatName, family: ui?.family ?? null, ui, limits,
     has: (cap) => present(ui, limits, cap),
     reason: (cap) => present(ui, limits, cap) ? null : `${formatName} songs have no ${CAP_NAMES[cap]}`,
     instrumentFits: (synthType) => isSynthAllowed(formatId, synthType),
@@ -140,6 +143,36 @@ export function clampToLimits(limits: FormatConstraints | null, kind: LimitedVal
   const range = rangeFor(limits, kind);
   if (!range) return value;
   return Math.min(range[1], Math.max(range[0], value));
+}
+
+/** Cell fields a typed entry checks against the format limits (plan §11.5 P-L3). */
+export type CellEntryField = 'note' | 'instrument' | 'volumeColumn' | 'effectParam';
+
+/**
+ * Format check for one typed cell value: the value to store (clamped where the format has a range)
+ * or the reason it cannot be stored. null limits = unrestricted. `effTyp` names the effect an
+ * 'effectParam' belongs to. Clearing (0) always passes.
+ */
+export function limitCellEntry(
+  limits: FormatConstraints | null, field: CellEntryField, value: number, effTyp = 0,
+): { ok: true; value: number } | { ok: false; reason: string } {
+  if (!limits || value === 0) return { ok: true, value };
+  switch (field) {
+    case 'note': {
+      const r = limits.noteRange;
+      if (!r || !isPitchedNote(value) || (value >= r[0] && value <= r[1])) return { ok: true, value };
+      return { ok: false, reason: `${limits.name} notes run from ${noteValueName(r[0])} to ${noteValueName(r[1])}` };
+    }
+    case 'instrument':
+      return { ok: true, value: Math.min(value, limits.maxInstruments) };
+    case 'volumeColumn':
+      if (limits.volumeColumn === 'none') return { ok: false, reason: `${limits.name} has no volume column` };
+      // 0x10-0x50 is set volume 0-64; everything above is an FT2 column command.
+      if (limits.volumeColumn === 'volume-only' && value > 0x50) return { ok: false, reason: `The ${limits.name} volume column stores a volume only` };
+      return { ok: true, value };
+    case 'effectParam':
+      return { ok: true, value: effTyp === limits.setVolumeEffect ? clampToLimits(limits, 'volume', value) : value };
+  }
 }
 
 /** Tracker sub-views a song can open: Matrix, Grid and Piano Roll edit a pattern grid, so a stream format keeps Tracker only. */
