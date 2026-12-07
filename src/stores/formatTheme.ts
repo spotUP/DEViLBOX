@@ -75,7 +75,8 @@ export interface FormatThemeLayers {
   palette?: readonly string[];
   /** Bitmap font: family name and its fixed cell height in pixels. */
   /** `url`: font file for the pattern renderer worker, which cannot see document fonts. */
-  font?: { family: string; cellPx: number; uppercase?: boolean; url?: string };
+  /** `rowPx`: pattern row height at scale 1; else the renderer's 24. */
+  font?: { family: string; cellPx: number; rowPx?: number; uppercase?: boolean; url?: string };
   /** Extra CSS custom properties (device case, lens, buttons, bevel, glow ...). Keys start with `--ft-`. */
   cssVars?: Readonly<Record<`--ft-${string}`, string>>;
 }
@@ -264,7 +265,7 @@ export function themeSnapshot(theme: Theme): ThemeSnapshot {
     cursorText:          c.trackerCursorText,
     cursorRowText:       c.trackerCursorRowText,
     textEffectParam:     c.trackerEffectParam,
-    font:                theme.layers?.font && { family: theme.layers.font.family, sizePx: theme.layers.font.cellPx, url: theme.layers.font.url },
+    font:                theme.layers?.font && { family: theme.layers.font.family, sizePx: theme.layers.font.cellPx, rowPx: theme.layers.font.rowPx, url: theme.layers.font.url },
     cursorOutline:       theme.layers?.treatments?.includes('cursorOutline'),
     lineNumber:          c.trackerLineNumber ?? c.textMuted,
     lineNumberHighlight: c.trackerLineNumberBeat ?? c.accentSecondary,

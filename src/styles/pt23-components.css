@@ -19,6 +19,19 @@
   border-radius: 0 !important;
 }
 
+/* One 8px bitmap font on the whole chrome, as on the card: the font has one pixel size, so
+   every size is a multiple of 8px. Headings take 16px. */
+[data-format-treatments~="panelBevel"] body * {
+  font-family: 'PT2', monospace !important;
+  font-size: 8px !important;
+  font-weight: 400 !important;
+  letter-spacing: 0 !important;
+}
+
+[data-format-treatments~="panelBevel"] body :is(h1, h2, [class~="text-lg"], [class~="text-xl"], [class~="text-2xl"], [class~="text-3xl"]) {
+  font-size: 16px !important;
+}
+
 [data-format-treatments~="panelBevel"] body :is([class^="shadow"], [class*=" shadow"]):not(:focus-visible) {
   box-shadow: none;
 }
@@ -44,6 +57,7 @@
   [data-ui="toast"],
   [data-ui="bottom-sheet"],
   [data-ui="menu"],
+  [data-ui="knob-popup"],
   [data-context-menu],
   [data-anchored-popover],
   [role="tab"],
@@ -93,15 +107,22 @@
   -webkit-font-smoothing: none;
 }
 
+/* Every button label is the light label colour with the dark drop shadow (pt2-clone tracker.bmp:
+   fixed labels are BBBBBB over 555555). Low specificity: list rows and danger buttons keep theirs. */
+[data-format-treatments~="panelBevel"] body button:where(:not(.ft2-btn, .ft2-arrow)) {
+  color: var(--color-text);
+}
+
 [data-format-treatments~="textShadow"] :is([data-ui="button"]:not(.ft2-btn), [role="tab"]),
-[data-format-treatments~="textShadow"] [data-ui="modal-header"] :is(h2, h3) {
+[data-format-treatments~="textShadow"] [data-ui="modal-header"] :is(h2, h3),
+[data-format-treatments~="textShadow"] body button:where(:not(.ft2-btn, .ft2-arrow)) {
   text-shadow: 1px 1px 0 var(--color-border);
 }
 
-/* The card's value colour marks what stands out: values, the selected tab, the default action. */
-[data-format-treatments~="panelBevel"] :is([data-ui="select"], [data-ui="select"]:hover, [data-ui="button"]:not(.ft2-btn).btn-primary, [data-ui="button"]:not(.ft2-btn).btn-primary:hover, [role="tab"][aria-selected="true"]),
-[data-format-treatments~="panelBevel"] body button:is([class~="bg-accent-primary"], [class~="bg-accent-highlight"]) {
+/* The value colour (pt2-clone draws dynamic values in black) marks select values only. */
+[data-format-treatments~="panelBevel"] :is([data-ui="select"], [data-ui="select"]:hover) {
   color: var(--ft-value-text, var(--color-text));
+  text-shadow: none;
 }
 
 [data-format-treatments~="panelBevel"] [data-ui="button"]:not(.ft2-btn).btn-danger,
@@ -131,6 +152,7 @@
   border-color: transparent;
   box-shadow: none;
   color: var(--ft-value-text, var(--color-text));
+  text-shadow: none;
   transition: none;
 }
 

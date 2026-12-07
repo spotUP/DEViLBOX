@@ -1623,7 +1623,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       recordMode:         editor.recordMode,
       // From this render's fit scale, not the store copy: the store is published
       // after commit, so the layout posted in the zoom commit would carry the old row height.
-      rowHeight:          Math.round(24 * fitScaleRef.current),
+      rowHeight:          Math.round((getCurrentTheme().layers?.font?.rowPx ?? 24) * fitScaleRef.current),
       rowHighlightInterval: ui.rowHighlightInterval,
       rowSecondaryHighlightInterval: ui.rowSecondaryHighlightInterval,
       showBeatLabels:     ui.showBeatLabels,

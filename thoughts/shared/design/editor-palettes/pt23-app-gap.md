@@ -61,15 +61,19 @@ styles and theme snapshot). "App after" is what the code now sets; rows marked
 
 ## Open gaps
 
-1. Chrome font sizes. The card is 8px PT2 on a 12px line everywhere. The app keeps its
-   own sizes (9 to 14px), so PT2 scales by non-integer factors and the pixels are
-   uneven. Needs a size pass per component or a root size override.
-2. Scope strip container. The card frames the whole strip 2px raised with a background
-   of 70% pattern background and 30% panel. Only the single boxes are framed.
-3. VU meters. The card draws none. The app's meters stay #dd0044 without a frame.
-4. Grid row height. Rows stay 24px (renderer constant); the card line is 12px.
-5. `readonly-pattern.worker` does not load the font; previews fall back to monospace.
-6. Canvas 2D fallback renderer keeps its 2px caret stroke.
+Closed 2026-12-07 (second pass): chrome font sizes (root rule, 8px everywhere, 16px headings),
+scope strip 2px frame, grid row height (font `rowPx` 12, at scale 1), `readonly-pattern.worker`
+font, Canvas 2D caret outline. The Accent row above is superseded: accent is now the label colour
+#bbbbbb, red stays on the pattern cursor only (pt2-clone source).
+
+Still open:
+
+1. Grid under the FIT setting: the canvas is scaled (0.717 on a 1400px window), so the 12px rows and
+   the 8px font are drawn smaller and not on whole pixels.
+2. VU meters. The card draws none.
+3. `selection` reads `accentGlow`, still derived from the cursor colour (red tint).
+4. `ReadOnlyPatternCanvas.tsx` edit-row band still uses the base row height.
+5. Structure the stylesheet cannot change: see `pt23-visual-diff.md`.
 
 ## Where it lives
 

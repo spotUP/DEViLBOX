@@ -745,6 +745,7 @@ export const Knob: React.FC<KnobProps> = React.memo(({
     {isDragging && createPortal(
       <div
         ref={tooltipTextRef}
+        data-ui="knob-popup"
         className="fixed pointer-events-none z-[99990] px-2 py-1 bg-black/90 border border-accent-primary rounded text-xs font-mono font-bold text-text-primary shadow-xl transform -translate-x-1/2 -translate-y-full"
         style={{
           left: (knobRef.current?.getBoundingClientRect().left || 0) + knobSize / 2,
@@ -763,6 +764,7 @@ export const Knob: React.FC<KnobProps> = React.memo(({
         onClick={() => setShowNumericInput(false)}
       >
         <div
+          data-ui="knob-popup"
           className="bg-dark-bgSecondary rounded-lg p-6 shadow-xl"
           onClick={(e) => e.stopPropagation()}
         >
@@ -810,6 +812,7 @@ export const Knob: React.FC<KnobProps> = React.memo(({
         onClick={() => setShowPresetMenu(false)}
       >
         <div
+          data-ui="knob-popup"
           className="absolute bg-dark-bgSecondary rounded-lg shadow-xl p-2 min-w-[120px]"
           style={{
             left: `${menuPosition.x}px`,

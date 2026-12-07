@@ -427,7 +427,7 @@ export class TrackerGLRenderer {
       gl.deleteTexture(this.atlas.texture);
     }
     const font = this.cachedTheme?.font;
-    this.atlas = buildGlyphAtlas(gl, font?.family ?? FONT_FAMILY, font?.sizePx ?? FONT_SIZE_PX, ROW_HEIGHT, this.dpr);
+    this.atlas = buildGlyphAtlas(gl, font?.family ?? FONT_FAMILY, font?.sizePx ?? FONT_SIZE_PX, font?.rowPx ?? ROW_HEIGHT, this.dpr);
   }
 
   /** Redraw the glyphs: a theme font that finished loading after the atlas was built. */
@@ -467,7 +467,7 @@ export class TrackerGLRenderer {
 
     // Re-parse theme colors only when theme reference changes
     if (theme !== this.cachedTheme) {
-      const fontChanged = theme.font?.family !== this.cachedTheme?.font?.family || theme.font?.sizePx !== this.cachedTheme?.font?.sizePx;
+      const fontChanged = theme.font?.family !== this.cachedTheme?.font?.family || theme.font?.sizePx !== this.cachedTheme?.font?.sizePx || theme.font?.rowPx !== this.cachedTheme?.font?.rowPx;
       this.cachedTheme = theme;
       if (fontChanged) this.buildAtlas();
       this.colors.bg                  = parseColor(theme.bg);

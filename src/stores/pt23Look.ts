@@ -38,8 +38,11 @@ function build(): FormatThemeRegistry {
         colors: {
           ...base.colors,
           bg: panel, bgSecondary: panel, bgTertiary: panel, bgHover: panel, bgActive: panel,
-          // The accent stays the palette's cursor colour; the user theme's other accents go with it.
-          accentSecondary: roles.cursorBg ?? undefined, accentHighlight: roles.cursorBg ?? undefined,
+          // pt2-clone has red on the pattern cursor only (the grid reads trackerCursorBg, not the
+          // accent), so accent text and fills take the label colour and text on them the value colour.
+          accent: base.chrome?.text ?? undefined, accentSecondary: base.chrome?.text ?? undefined,
+          accentHighlight: base.chrome?.text ?? undefined, textInverse: roles.cursorRowText ?? undefined,
+          textMuted: base.chrome?.text ?? undefined, // one label colour, as on the card
           cellEmpty: roles.note ?? undefined,
           trackerCenterLine: roles.cursorRowBg ?? undefined, // solid current row, no glow
           fontFamily: font, buttonRadius: '0',
@@ -47,7 +50,7 @@ function build(): FormatThemeRegistry {
         layers: {
           ...base.layers,
           treatments: ['panelBevel', 'textShadow', 'cursorOutline'],
-          font: { family: font, cellPx: 8, uppercase: true, url: '/fonts/pt2.ttf' },
+          font: { family: font, cellPx: 8, rowPx: 12, uppercase: true, url: '/fonts/pt2.ttf' },
           cssVars: {
             ...base.layers?.cssVars,
             '--ft-value-text': roles.cursorRowText ?? 'currentColor',

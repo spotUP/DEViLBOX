@@ -491,8 +491,14 @@ export class TrackerCanvas2DRenderer {
       // Clamp caret to canvas bounds (channel may be wider than viewport on mobile)
       const clampedW = Math.min(caretW, W - caretX - 2);
       ctx.strokeStyle = cursorColor;
-      ctx.lineWidth   = this.mobile ? 3 : 2;
-      ctx.strokeRect(caretX + 1, curY + 1, clampedW, rowH - 2);
+      if (theme.cursorOutline) {
+        // 1px box around the cell, as the GL renderer draws it.
+        ctx.lineWidth = 1;
+        ctx.strokeRect(caretX - 0.5, curY + 0.5, clampedW + 1, rowH - 1);
+      } else {
+        ctx.lineWidth   = this.mobile ? 3 : 2;
+        ctx.strokeRect(caretX + 1, curY + 1, clampedW, rowH - 2);
+      }
     }
 
     // ── Center line ─────────────────────────────────────────────────────────

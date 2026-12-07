@@ -371,8 +371,9 @@ function hitTest(
   const pattern = patterns[currentPatternIndex];
   if (!pattern) return null;
 
-  const centerLineTop = editRowTop(height, ROW_HEIGHT, referenceHeight);
-  const rowOffset = Math.floor((relY - centerLineTop) / ROW_HEIGHT);
+  const baseRowH = theme?.font?.rowPx ?? ROW_HEIGHT;
+  const centerLineTop = editRowTop(height, baseRowH, referenceHeight);
+  const rowOffset = Math.floor((relY - centerLineTop) / baseRowH);
   const row = (playback.isPlaying ? playback.row : cursor.rowIndex) + rowOffset;
   const rowIndex = Math.max(0, Math.min(row, pattern.length - 1));
 

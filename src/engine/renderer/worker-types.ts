@@ -32,7 +32,7 @@ export interface ThemeSnapshot {
   cursorText?: string;        // glyphs under the caret; else the cell's own colour
   cursorRowText?: string;     // all text on the current row; else each cell's own colour
   textEffectParam?: string;   // effect parameter digits; else textEffect
-  font?: { family: string; sizePx: number; url?: string }; // bitmap grid font; else the renderer's own
+  font?: { family: string; sizePx: number; rowPx?: number; url?: string }; // bitmap grid font; else the renderer's own
   cursorOutline?: boolean;    // caret is an outline box with no fill
   lineNumber: string;
   lineNumberHighlight: string;

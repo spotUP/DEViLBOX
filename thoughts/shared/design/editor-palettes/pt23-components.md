@@ -63,8 +63,10 @@ plus the bevel background, so a component with a 1px border keeps its size.
 
 ## Open
 
-- No eye check with the real flag on. Not seen at all: Modal, tabs, tooltip, toast, BottomSheet, menus, Knob, Fader, Toggle, Switch3Way, inputs, scrollbars (none were in the DOM under the start dialog).
+- Eye check with the real flag on done for the tracker view only (pt23-visual-diff.md). Not seen at all: Modal, tabs, tooltip, toast, BottomSheet, menus, Knob, Fader, Toggle, Switch3Way, inputs, scrollbars (none were in the DOM under the start dialog).
 - The two generic rules (bordered token elements, inline buttons) are heuristics. Expect wrong hits: a bordered wrapper that should stay flat, or a divider-only `border-b` element that is missed. Fix per case with a `data-ui` hook.
-- Knob popups (Knob.tsx about lines 748-830: value entry, context menu) have no hook; only the generic rules reach them.
+- Knob popups: closed 2026-12-07, `data-ui="knob-popup"` on both popups, raised frame rule in pt23-components.css. Not seen open by eye.
 - Components with inline `style` colours or raw hex (channel colours, hot cues, oscilloscope) keep their colours by design.
 - Firefox scrollbars: `scrollbar-color: auto` gives the system scrollbar, not the bevel one.
+- One owner per rule since 2026-12-07: pt23-look.css owns the toolbar (`.ft2-*`), bars, lists and the pattern frame; pt23-components.css owns design-system buttons, inputs, popups and the global font and radius rules.
+- The global font rule (`body *` 8px PT2 `!important`) also hits text with inline sizes and canvas-adjacent labels in every view; only the tracker view was looked at.

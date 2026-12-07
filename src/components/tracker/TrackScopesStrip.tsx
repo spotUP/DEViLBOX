@@ -160,8 +160,9 @@ export const TrackScopesStrip: React.FC<TrackScopesStripProps> = memo(({ channel
         const { x, w } = cells[i];
         if (w < 2 || x + w <= 0 || x >= cw) continue;
 
-        const y = 1;
-        const h = ch - 2;
+        // Under the bevel look the strip has a 2px outer frame: keep the boxes inside it.
+        const y = scopeTrace ? 2 : 1;
+        const h = ch - 2 * y;
         const chColor = scopeTrace ?? (patternChannels?.[i]?.color || theme.accent);
         const isMuted = mixState[i]?.muted ?? false;
         const color = isMuted ? theme.textMuted : chColor;
@@ -214,6 +215,14 @@ export const TrackScopesStrip: React.FC<TrackScopesStripProps> = memo(({ channel
         ctx.globalAlpha = 1;
       }
 
+      if (scopeTrace) {
+        // Outer 2px raised frame (card: scope strip), light top+left, dark bottom+right.
+        ctx.fillStyle = theme.borderLight;
+        ctx.fillRect(0, 0, cw, 2); ctx.fillRect(0, 0, 2, ch);
+        ctx.fillStyle = theme.border;
+        ctx.fillRect(0, ch - 2, cw, 2); ctx.fillRect(cw - 2, 0, 2, ch);
+        return true;
+      }
       // Bottom border
       ctx.strokeStyle = theme.border;
       ctx.lineWidth = 1;

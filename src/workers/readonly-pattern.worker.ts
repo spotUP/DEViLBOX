@@ -109,6 +109,15 @@ self.onmessage = (e: MessageEvent<WorkerMsg>) => {
         console.error('[ReadOnlyPatternWorker] WebGL2 init failed:', err);
         return;
       }
+      // Bitmap grid font: a worker cannot see document fonts (same as tracker-render.worker).
+      if (theme.font?.url) {
+        const name = theme.font.family.split(',')[0].replace(/['"]/g, '').trim();
+        new FontFace(name, `url(${theme.font.url})`).load().then((face) => {
+          self.fonts.add(face);
+          renderer?.refreshFont();
+          dirty = true;
+        }).catch(() => { /* keep the fallback font */ });
+      }
       startRAF();
       (self as unknown as Worker).postMessage({ type: 'ready' });
       break;
@@ -161,7 +170,7 @@ function renderFrame(): void {
       columnVisibility: { flag1: false, flag2: false, probability: false },
       trackerVisualBg: false,
       recordMode: false,
-      rowHeight: BASE_ROW_HEIGHT,
+      rowHeight: theme.font?.rowPx ?? BASE_ROW_HEIGHT,
       rowHighlightInterval: 4,
       rowSecondaryHighlightInterval: 16,
       showBeatLabels: false,
