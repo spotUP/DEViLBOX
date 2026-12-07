@@ -96,7 +96,7 @@ export const RonKlarenControls: React.FC<RonKlarenControlsProps> = ({
             />
             Reverse Direction
           </label>
-          <span className="text-[10px] font-mono" style={{ color: '#666' }}>
+          <span className="text-[10px] font-mono" style={{ color: 'var(--color-text-muted)' }}>
             {config.isSample ? '(Sample mode)' : '(Synthesis mode)'}
           </span>
         </div>
@@ -153,7 +153,7 @@ export const RonKlarenControls: React.FC<RonKlarenControlsProps> = ({
       <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
         <SectionLabel color={accent} label="Waveform Data (read-only)" />
         <WaveformLineCanvas data={waveData ?? []} width={480} height={96} color={accent} maxSamples={waveData?.length ?? 480} />
-        <div className="mt-2 text-[10px] font-mono" style={{ color: '#888' }}>
+        <div className="mt-2 text-[10px] font-mono" style={{ color: 'var(--color-text-secondary)' }}>
           {waveData && waveData.length > 0
             ? `${waveData.length} bytes (${config.phaseLengthInWords} words)`
             : 'No waveform data'}
@@ -172,14 +172,9 @@ export const RonKlarenControls: React.FC<RonKlarenControlsProps> = ({
     <div className="flex flex-col h-full">
       <div className="flex items-center border-b" style={{ borderColor: dim }}>
         {TABS.map(({ id, label }) => (
-          <button key={id}
+          <button role="tab" aria-selected={activeTab === id} key={id}
             onClick={() => setActiveTab(id)}
-            className="px-4 py-2 text-xs font-bold uppercase tracking-wider transition-colors"
-            style={{
-              color: activeTab === id ? accent : '#666',
-              borderBottom: activeTab === id ? `2px solid ${accent}` : '2px solid transparent',
-              background: activeTab === id ? '#001520' : 'transparent',
-            }}>
+            className={`px-4 py-2 text-xs uppercase tracking-wider transition-colors border-b-2 ${activeTab === id ? 'border-accent-primary text-accent-primary bg-dark-bgSecondary' : 'border-transparent text-text-muted'}`}>
             {label}
           </button>
         ))}
@@ -253,7 +248,7 @@ const AdsrVisual: React.FC<{
       width={320}
       height={48}
       className="w-full mt-2 rounded"
-      style={{ background: '#000a1a', border: `1px solid ${dimColor}` }}
+      style={{ background: 'var(--color-bg-tertiary)', border: `1px solid ${dimColor}` }}
     />
   );
 };

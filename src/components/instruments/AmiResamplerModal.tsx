@@ -467,7 +467,7 @@ export const AmiResamplerModal: React.FC<AmiResamplerModalProps> = ({
               <div
                 className="w-6 h-1.5 rounded-full mt-3"
                 style={{
-                  background: options.ledFilter ? '#ef4444' : '#330000',
+                  background: options.ledFilter ? '#ef4444' : 'var(--color-bg-tertiary)',
                   boxShadow: options.ledFilter ? '0 0 8px #ef4444' : 'none',
                   transition: 'all 0.2s',
                 }}

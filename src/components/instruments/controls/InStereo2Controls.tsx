@@ -219,7 +219,7 @@ export const InStereo2Controls: React.FC<InStereo2ControlsProps> = ({
           onChange={(v) => updateParam('egMode', parseInt(v))}
           options={EG_MODES.map((m) => ({ value: String(m.value), label: m.name }))}
           className="w-full text-xs font-mono border rounded px-2 py-1.5 mb-3"
-          style={{ background: '#0a0a0a', borderColor: dim, color: accent }}
+          style={{ background: 'var(--color-bg-tertiary)', borderColor: dim, color: accent }}
         />
 
         {config.egMode !== 0 && (
@@ -366,7 +366,7 @@ export const InStereo2Controls: React.FC<InStereo2ControlsProps> = ({
           {([0, 1, 2] as const).map((tIdx) => {
             const arp = config.arpeggios[tIdx];
             return (
-              <div key={tIdx} className="rounded border p-2" style={{ borderColor: dim, background: '#0a0a0a' }}>
+              <div key={tIdx} className="rounded border p-2" style={{ borderColor: dim, background: 'var(--color-bg-tertiary)' }}>
                 <div className="flex items-center gap-2 mb-2">
                   <span className="text-[10px] font-bold" style={{ color: accent }}>
                     Arp {tIdx + 1}
@@ -423,14 +423,9 @@ export const InStereo2Controls: React.FC<InStereo2ControlsProps> = ({
     <div className="flex flex-col h-full">
       <div className="flex border-b" style={{ borderColor: dim }}>
         {tabs.map(([id, label]) => (
-          <button key={id}
+          <button role="tab" aria-selected={activeTab === id} key={id}
             onClick={() => setActiveTab(id)}
-            className="px-4 py-2 text-xs font-bold uppercase tracking-wider transition-colors"
-            style={{
-              color: activeTab === id ? accent : '#666',
-              borderBottom: activeTab === id ? `2px solid ${accent}` : '2px solid transparent',
-              background: activeTab === id ? ('#140a00') : 'transparent',
-            }}>
+            className={`px-4 py-2 text-xs uppercase tracking-wider transition-colors border-b-2 ${activeTab === id ? 'border-accent-primary text-accent-primary bg-dark-bgSecondary' : 'border-transparent text-text-muted'}`}>
             {label}
           </button>
         ))}

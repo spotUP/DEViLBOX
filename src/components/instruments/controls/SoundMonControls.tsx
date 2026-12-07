@@ -55,6 +55,7 @@
  *   the ADSR sequence shape
  */
 
+import { Button } from '@components/ui/Button';
 import React, { useRef, useEffect, useCallback, useState, useMemo } from 'react';
 import type { SoundMonConfig, UADEChipRamInfo } from '@/types/instrument';
 import { Knob } from '@components/controls/Knob';
@@ -266,13 +267,9 @@ export const SoundMonControls: React.FC<SoundMonControlsProps> = ({
           {WAVE_DEFS.map((def, i) => {
             const active = config.waveType === i;
             return (
-              <button key={i}
+              <Button variant="compact" aria-pressed={!!active} key={i}
                 onClick={() => updWaveTypeWithChipRam(i)}
-                className="flex flex-col items-center gap-0.5 px-1 py-1.5 rounded transition-colors"
-                style={{
-                  background: active ? accent + '28' : '#0a0e14',
-                  border: `1px solid ${active ? accent : '#2a2a2a'}`,
-                }}>
+                className={`flex flex-col items-center gap-0.5 px-1 py-1.5 rounded transition-colors ${active ? 'bg-accent-primary text-text-inverse border-accent-primary' : ''}`}>
                 <WaveformThumbnail
                   type={def.type}
                   width={40} height={18}
@@ -280,10 +277,10 @@ export const SoundMonControls: React.FC<SoundMonControlsProps> = ({
                   style="line"
                 />
                 <span className="text-[9px] font-mono leading-tight"
-                  style={{ color: active ? accent : '#555' }}>
+                  style={{ color: active ? accent : 'var(--color-text-muted)' }}>
                   {def.name}
                 </span>
-              </button>
+              </Button>
             );
           })}
         </div>
@@ -670,7 +667,7 @@ export const SoundMonControls: React.FC<SoundMonControlsProps> = ({
                   const v = Number.isFinite(raw) ? Math.max(0, Math.min(pcmLen, raw)) : 0;
                   upd('loopStart', v);
                 }}
-                className="px-2 py-1 rounded border text-xs font-mono bg-[#0a0e14] text-text-primary"
+                className="px-2 py-1 rounded border text-xs font-mono bg-dark-bgTertiary text-text-primary"
                 style={{ borderColor: dim }}
               />
             </label>
@@ -690,7 +687,7 @@ export const SoundMonControls: React.FC<SoundMonControlsProps> = ({
                   const v = Number.isFinite(raw) ? Math.max(0, Math.min(maxLen, raw)) : 0;
                   upd('loopLength', v);
                 }}
-                className="px-2 py-1 rounded border text-xs font-mono bg-[#0a0e14] text-text-primary"
+                className="px-2 py-1 rounded border text-xs font-mono bg-dark-bgTertiary text-text-primary"
                 style={{ borderColor: dim }}
               />
             </label>
@@ -743,14 +740,9 @@ export const SoundMonControls: React.FC<SoundMonControlsProps> = ({
     <div className="flex flex-col h-full">
       <div className="flex border-b" style={{ borderColor: dim }}>
         {([['main', 'Parameters'], ['arpeggio', 'Arpeggio'], ['sample', 'Sample']] as const).map(([id, label]) => (
-          <button key={id}
+          <button role="tab" aria-selected={activeTab === id} key={id}
             onClick={() => setActiveTab(id)}
-            className="px-4 py-2 text-xs font-bold uppercase tracking-wider transition-colors"
-            style={{
-              color: activeTab === id ? accent : '#666',
-              borderBottom: activeTab === id ? `2px solid ${accent}` : '2px solid transparent',
-              background: activeTab === id ? ('#000e1a') : 'transparent',
-            }}>
+            className={`px-4 py-2 text-xs uppercase tracking-wider transition-colors border-b-2 ${activeTab === id ? 'border-accent-primary text-accent-primary bg-dark-bgSecondary' : 'border-transparent text-text-muted'}`}>
             {label}
           </button>
         ))}
@@ -761,9 +753,8 @@ export const SoundMonControls: React.FC<SoundMonControlsProps> = ({
       {uadeChipRam && (
         <div className="flex justify-end px-3 py-2 border-t border-opacity-30"
           style={{ borderColor: dim }}>
-          <button
+          <Button variant="compact"
             className="text-[10px] px-2 py-1 rounded opacity-70 hover:opacity-100 transition-colors"
-            style={{ background: 'rgba(80,120,40,0.3)', color: '#88cc44' }}
             onClick={() => void getEditor().exportModule(
               uadeChipRam.moduleBase,
               uadeChipRam.moduleSize,
@@ -771,7 +762,7 @@ export const SoundMonControls: React.FC<SoundMonControlsProps> = ({
             )}
           >
             Export .bp (Amiga)
-          </button>
+          </Button>
         </div>
       )}
     </div>

@@ -193,7 +193,7 @@ const SignedTableCanvas: React.FC<SignedTableCanvasProps> = ({
   return (
     <canvas
       ref={canvasRef}
-      className={`w-full rounded border border-dark-border bg-[#0a0e14] ${onEdit ? 'cursor-crosshair' : ''}`}
+      className={`w-full rounded border border-dark-border bg-dark-bgTertiary ${onEdit ? 'cursor-crosshair' : ''}`}
       style={{ height, touchAction: 'none' }}
       onPointerDown={onEdit ? onDown : undefined}
       onPointerMove={onEdit ? onMove : undefined}
@@ -263,7 +263,7 @@ const PreviewScope: React.FC<{ config: SunTronicConfig }> = ({ config }) => {
   return (
     <canvas
       ref={canvasRef}
-      className="w-full rounded border border-dark-border bg-[#0a0e14]"
+      className="w-full rounded border border-dark-border bg-dark-bgTertiary"
       style={{ height: 96 }}
     />
   );

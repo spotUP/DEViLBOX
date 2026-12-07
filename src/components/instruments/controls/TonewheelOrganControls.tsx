@@ -172,12 +172,12 @@ export const TonewheelOrganControls: React.FC<TonewheelOrganControlsProps> = ({
               <button
                 key={label}
                 onClick={() => setParam(P.PERCUSSION, i)}
-                className={`px-3 py-1.5 text-xs font-bold rounded transition-all ${
+                className={`px-3 py-1.5 text-xs rounded transition-all ${
                   Math.round(params[P.PERCUSSION]) === i
-                    ? 'text-black'
+                    ? 'bg-accent-primary text-text-inverse border-accent-primary'
                     : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover'
                 }`}
-                style={Math.round(params[P.PERCUSSION]) === i ? { backgroundColor: accentColor } : {}}
+                aria-pressed={Math.round(params[P.PERCUSSION]) === i} data-ui="button"
               >
                 {label}
               </button>
@@ -192,12 +192,12 @@ export const TonewheelOrganControls: React.FC<TonewheelOrganControlsProps> = ({
               <button
                 key={label}
                 onClick={() => setParam(P.PERC_FAST, i)}
-                className={`px-3 py-1.5 text-xs font-bold rounded transition-all ${
+                className={`px-3 py-1.5 text-xs rounded transition-all ${
                   Math.round(params[P.PERC_FAST]) === i
-                    ? 'text-black'
+                    ? 'bg-accent-primary text-text-inverse border-accent-primary'
                     : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover'
                 }`}
-                style={Math.round(params[P.PERC_FAST]) === i ? { backgroundColor: accentColor } : {}}
+                aria-pressed={Math.round(params[P.PERC_FAST]) === i} data-ui="button"
               >
                 {label}
               </button>
@@ -212,12 +212,12 @@ export const TonewheelOrganControls: React.FC<TonewheelOrganControlsProps> = ({
               <button
                 key={label}
                 onClick={() => setParam(P.PERC_SOFT, i)}
-                className={`px-3 py-1.5 text-xs font-bold rounded transition-all ${
+                className={`px-3 py-1.5 text-xs rounded transition-all ${
                   Math.round(params[P.PERC_SOFT]) === i
-                    ? 'text-black'
+                    ? 'bg-accent-primary text-text-inverse border-accent-primary'
                     : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover'
                 }`}
-                style={Math.round(params[P.PERC_SOFT]) === i ? { backgroundColor: accentColor } : {}}
+                aria-pressed={Math.round(params[P.PERC_SOFT]) === i} data-ui="button"
               >
                 {label}
               </button>
@@ -241,12 +241,12 @@ export const TonewheelOrganControls: React.FC<TonewheelOrganControlsProps> = ({
               <button
                 key={label}
                 onClick={() => setParam(P.VIBRATO_TYPE, i)}
-                className={`px-3 py-1.5 text-xs font-bold rounded transition-all ${
+                className={`px-3 py-1.5 text-xs rounded transition-all ${
                   Math.round(params[P.VIBRATO_TYPE]) === i
-                    ? 'text-black'
+                    ? 'bg-accent-primary text-text-inverse border-accent-primary'
                     : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover'
                 }`}
-                style={Math.round(params[P.VIBRATO_TYPE]) === i ? { backgroundColor: accentColor } : {}}
+                aria-pressed={Math.round(params[P.VIBRATO_TYPE]) === i} data-ui="button"
               >
                 {label}
               </button>

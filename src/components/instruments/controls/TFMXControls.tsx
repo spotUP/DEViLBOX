@@ -76,6 +76,7 @@
  *   [28..29] repLenWords  u16BE
  */
 
+import { Button } from '@components/ui/Button';
 import React, { useRef, useEffect, useCallback, useState } from 'react';
 import type { TFMXConfig, UADEChipRamInfo } from '@/types/instrument';
 import { useInstrumentColors } from '@/hooks/useInstrumentColors';
@@ -315,8 +316,6 @@ export const TFMXControls: React.FC<TFMXControlsProps> = ({ config, onChange, ua
   }, []);
 
   const { accent, dim, panelBg, panelStyle } = useInstrumentColors('#ff6644', { dim: '#331100' });
-  const accentDim = '#cc4422';
-  const panelBg2 = '#1a0800';
   const inputBg  = '#0e0500';
 
   const readonly = !onChange;
@@ -432,7 +431,7 @@ export const TFMXControls: React.FC<TFMXControlsProps> = ({ config, onChange, ua
         {uadeChipRam && (
           <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
             <SectionLabel color={accent} label="Export" />
-            <button
+            <Button variant="compact"
               onClick={() => {
                 void getEditor().exportModule(
                   uadeChipRam.moduleBase,
@@ -440,14 +439,9 @@ export const TFMXControls: React.FC<TFMXControlsProps> = ({ config, onChange, ua
                   'module.mdat',
                 );
               }}
-              className="text-[10px] font-bold uppercase tracking-wider px-3 py-1.5 rounded border transition-colors"
-              style={{
-                borderColor: accentDim,
-                color: accentDim,
-                background: 'transparent',
-              }}>
+              className="text-[10px] uppercase tracking-wider px-3 py-1.5 rounded border transition-colors">
               Export .mdat (Amiga)
-            </button>
+            </Button>
             <div className="mt-1 text-[9px] text-text-muted">
               Downloads the full mdat file with any chip RAM edits applied.
             </div>
@@ -501,7 +495,7 @@ export const TFMXControls: React.FC<TFMXControlsProps> = ({ config, onChange, ua
                     width: '52px',
                     background: inputBg,
                     borderColor: dim,
-                    color: val !== 0 ? accent : '#444',
+                    color: val !== 0 ? accent : 'var(--color-text-muted)',
                     cursor: readonly ? 'default' : undefined,
                   }}
                 />
@@ -519,17 +513,16 @@ export const TFMXControls: React.FC<TFMXControlsProps> = ({ config, onChange, ua
         <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
           <div className="flex items-center justify-between mb-2">
             <SectionLabel color={accent} label="Volume Envelope (bytes 5–63)" />
-            <button
+            <Button variant="compact"
               onClick={() => setShowVolHex((v) => !v)}
-              className="text-[9px] px-2 py-0.5 rounded border"
-              style={{ borderColor: dim, color: accentDim, background: 'transparent' }}>
+              className="text-[9px] px-2 py-0.5 rounded border">
               {showVolHex ? 'Hide' : 'Hex'}
-            </button>
+            </Button>
           </div>
 
           {showVolHex ? (
             <pre className="text-[9px] font-mono overflow-x-auto p-2 rounded"
-              style={{ background: '#080400', color: 'var(--color-text-muted)', border: `1px solid ${dim}` }}>
+              style={{ background: 'var(--color-bg)', color: 'var(--color-text-muted)', border: `1px solid ${dim}` }}>
               {hexPreview(config.volModSeqData.slice(5))}
             </pre>
           ) : (
@@ -632,17 +625,12 @@ export const TFMXControls: React.FC<TFMXControlsProps> = ({ config, onChange, ua
               <SectionLabel color={accent} label="Sound Modulation Sequences" />
               <div className="flex items-center gap-2 flex-wrap">
                 {Array.from({ length: seqCount }, (_, i) => (
-                  <button
+                  <Button variant="compact" aria-pressed={i === clampedSeq}
                     key={i}
                     onClick={() => setActiveSndSeq(i)}
-                    className="text-[9px] font-mono px-2 py-0.5 rounded border transition-colors"
-                    style={{
-                      borderColor: i === clampedSeq ? accent : dim,
-                      color:       i === clampedSeq ? panelBg2 : accentDim,
-                      background:  i === clampedSeq ? accent   : 'transparent',
-                    }}>
+                    className={`text-[9px] font-mono px-2 py-0.5 rounded border transition-colors ${i === clampedSeq ? 'bg-accent-primary text-text-inverse border-accent-primary' : ''}`}>
                     {i}
-                  </button>
+                  </Button>
                 ))}
               </div>
             </div>
@@ -651,17 +639,16 @@ export const TFMXControls: React.FC<TFMXControlsProps> = ({ config, onChange, ua
             <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
               <div className="flex items-center justify-between mb-2">
                 <SectionLabel color={accent} label={`SndModSeq #${clampedSeq}`} />
-                <button
+                <Button variant="compact"
                   onClick={() => setShowSndHex((v) => !v)}
-                  className="text-[9px] px-2 py-0.5 rounded border"
-                  style={{ borderColor: dim, color: accentDim, background: 'transparent' }}>
+                  className="text-[9px] px-2 py-0.5 rounded border">
                   {showSndHex ? 'Hide' : 'Hex'}
-                </button>
+                </Button>
               </div>
 
               {showSndHex ? (
                 <pre className="text-[9px] font-mono overflow-x-auto p-2 rounded"
-                  style={{ background: '#080400', color: 'var(--color-text-muted)', border: `1px solid ${dim}` }}>
+                  style={{ background: 'var(--color-bg)', color: 'var(--color-text-muted)', border: `1px solid ${dim}` }}>
                   {hexPreview(config.sndModSeqData.slice(clampedSeq * 64, clampedSeq * 64 + 64))}
                 </pre>
               ) : (
@@ -749,14 +736,9 @@ export const TFMXControls: React.FC<TFMXControlsProps> = ({ config, onChange, ua
     <div className="flex flex-col h-full">
       <div className="flex border-b" style={{ borderColor: dim }}>
         {TABS.map(({ id, label }) => (
-          <button key={id}
+          <button role="tab" aria-selected={activeTab === id} key={id}
             onClick={() => setActiveTab(id)}
-            className="px-4 py-2 text-xs font-bold uppercase tracking-wider transition-colors"
-            style={{
-              color:        activeTab === id ? accent : '#666',
-              borderBottom: activeTab === id ? `2px solid ${accent}` : '2px solid transparent',
-              background:   activeTab === id ? ('#1a0800') : 'transparent',
-            }}>
+            className={`px-4 py-2 text-xs uppercase tracking-wider transition-colors border-b-2 ${activeTab === id ? 'border-accent-primary text-accent-primary bg-dark-bgSecondary' : 'border-transparent text-text-muted'}`}>
             {label}
           </button>
         ))}

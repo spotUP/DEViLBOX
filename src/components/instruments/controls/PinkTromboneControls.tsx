@@ -1,3 +1,4 @@
+import { Button } from '@components/ui/Button';
 import React, { useRef, useEffect, useCallback } from 'react';
 import type { PinkTromboneConfig } from '@engine/pinktrombone/PinkTromboneSynth';
 import { PINK_TROMBONE_PRESETS } from '@engine/pinktrombone/PinkTromboneSynth';
@@ -91,16 +92,15 @@ export const PinkTromboneControls: React.FC<PinkTromboneControlsProps> = ({
               placeholder="Type text and press Speak..."
               className="flex-1 px-3 py-2 rounded bg-black/30 border border-white/10 text-sm text-text-primary placeholder-text-muted focus:outline-none focus:border-white/30"
             />
-            <button
+            <Button variant="compact"
               onClick={handleSpeak}
               disabled={!config.text?.trim()}
               className={`px-4 py-2 rounded text-xs font-bold uppercase tracking-wider transition-all ${
                 'text-black hover:brightness-110'
               }`}
-              style={{ backgroundColor: accentColor }}
             >
               Speak
-            </button>
+            </Button>
           </div>
           <div className="mt-2 flex items-center gap-3">
             <span className="text-[10px] text-text-muted uppercase w-8">Speed</span>

@@ -7,6 +7,7 @@
  * Enhanced with SequenceEditor (replaces SVG mini-charts + raw grids).
  */
 
+import { Button } from '@components/ui/Button';
 import React, { useRef, useEffect, useCallback, useState } from 'react';
 import type { DavidWhittakerConfig, UADEChipRamInfo } from '@/types/instrument';
 import { Knob } from '@components/controls/Knob';
@@ -112,7 +113,7 @@ export const DavidWhittakerControls: React.FC<DavidWhittakerControlsProps> = ({
                   if (!isNaN(val)) upd('relative', Math.max(256, Math.min(65535, val)));
                 }}
                 className="text-[11px] font-mono border rounded px-2 py-1"
-                style={{ width: '80px', background: '#060a0f', borderColor: dim, color: accent }}
+                style={{ width: '80px', background: 'var(--color-bg-tertiary)', borderColor: dim, color: accent }}
               />
               <span className="text-[10px] text-text-muted">
                 3579545 / value ≈ {approxHz} Hz
@@ -198,15 +199,10 @@ export const DavidWhittakerControls: React.FC<DavidWhittakerControlsProps> = ({
     <div className="flex flex-col h-full">
       <div className="flex border-b" style={{ borderColor: dim }}>
         {([['main', 'Parameters'], ['sequences', 'Sequences']] as const).map(([id, label]) => (
-          <button
+          <button role="tab" aria-selected={activeTab === id}
             key={id}
             onClick={() => setActiveTab(id)}
-            className="px-4 py-2 text-xs font-bold uppercase tracking-wider transition-colors"
-            style={{
-              color: activeTab === id ? accent : '#666',
-              borderBottom: activeTab === id ? `2px solid ${accent}` : '2px solid transparent',
-              background: activeTab === id ? ('#000e1a') : 'transparent',
-            }}
+            className={`px-4 py-2 text-xs uppercase tracking-wider transition-colors border-b-2 ${activeTab === id ? 'border-accent-primary text-accent-primary bg-dark-bgSecondary' : 'border-transparent text-text-muted'}`}
           >
             {label}
           </button>
@@ -217,9 +213,8 @@ export const DavidWhittakerControls: React.FC<DavidWhittakerControlsProps> = ({
       {uadeChipRam && (
         <div className="flex justify-end px-3 py-2 border-t border-opacity-30"
           style={{ borderColor: dim }}>
-          <button
+          <Button variant="compact"
             className="text-[10px] px-2 py-1 rounded opacity-70 hover:opacity-100 transition-colors"
-            style={{ background: 'rgba(60,40,100,0.4)', color: '#cc88ff' }}
             onClick={() => void getEditor().exportModule(
               uadeChipRam.moduleBase,
               uadeChipRam.moduleSize,
@@ -227,7 +222,7 @@ export const DavidWhittakerControls: React.FC<DavidWhittakerControlsProps> = ({
             )}
           >
             Export .dw (Amiga)
-          </button>
+          </Button>
         </div>
       )}
     </div>

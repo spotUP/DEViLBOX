@@ -17,6 +17,7 @@
  *   +5..: vseq data (variable)   — skip (variable-length sequence data)
  */
 
+import { Button } from '@components/ui/Button';
 import React, { useRef, useEffect, useCallback, useState, useMemo } from 'react';
 import type { HippelCoSoConfig, UADEChipRamInfo } from '@/types/instrument';
 import { Knob } from '@components/controls/Knob';
@@ -382,15 +383,10 @@ export const HippelCoSoControls: React.FC<HippelCoSoControlsProps> = ({
     <div className="flex flex-col h-full">
       <div className="flex items-center border-b" style={{ borderColor: dim }}>
         {([['main', 'Parameters'], ['sequences', 'Sequences']] as const).map(([id, label]) => (
-          <button
+          <button role="tab" aria-selected={activeTab === id}
             key={id}
             onClick={() => setActiveTab(id)}
-            className="px-4 py-2 text-xs font-bold uppercase tracking-wider transition-colors"
-            style={{
-              color: activeTab === id ? accent : '#666',
-              borderBottom: activeTab === id ? `2px solid ${accent}` : '2px solid transparent',
-              background: activeTab === id ? ('#000e1a') : 'transparent',
-            }}
+            className={`px-4 py-2 text-xs uppercase tracking-wider transition-colors border-b-2 ${activeTab === id ? 'border-accent-primary text-accent-primary bg-dark-bgSecondary' : 'border-transparent text-text-muted'}`}
           >
             {label}
           </button>
@@ -410,18 +406,12 @@ export const HippelCoSoControls: React.FC<HippelCoSoControlsProps> = ({
               fontFamily: 'inherit', textAlign: 'center',
             }}
           />
-          <button
+          <Button variant="compact"
             onClick={() => void handlePreview()}
-            title="Play a preview note using this instrument"
-            style={{
-              fontSize: '10px', padding: '4px 8px', cursor: 'pointer',
-              background: 'rgba(192,132,252,0.15)', color: '#c084fc',
-              border: '1px solid #c084fc', borderRadius: '3px',
-              fontFamily: 'inherit', whiteSpace: 'nowrap',
-            }}
+            title="Play a preview note using this instrument" style={{ fontSize: '10px', padding: '4px 8px', borderRadius: '3px', fontFamily: 'inherit', whiteSpace: 'nowrap' }}
           >
             &#9834; Preview
-          </button>
+          </Button>
           {instrumentId !== undefined && (
             <button
               onClick={() => {
@@ -456,9 +446,8 @@ export const HippelCoSoControls: React.FC<HippelCoSoControlsProps> = ({
                     .catch(console.error);
                 }
               }}
-              className="flex items-center gap-1 px-2 py-1 text-[10px] font-mono bg-dark-bgSecondary hover:bg-dark-bg border border-dark-border rounded transition-colors"
+              className="flex items-center gap-1 px-2 py-1 text-[10px] font-mono bg-dark-bgSecondary hover:bg-dark-bg border border-dark-border rounded transition-colors text-accent-primary"
               title="Export module with current edits"
-              style={{ color: accent }}
             >
               <Download size={10} />
               Export .hipc

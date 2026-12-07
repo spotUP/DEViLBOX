@@ -6,6 +6,7 @@
  * and ChipSynthControls for per-note vowel cycling in sing mode.
  */
 
+import { Button } from '@components/ui/Button';
 import React from 'react';
 import { useInstrumentColors } from '@/hooks/useInstrumentColors';
 import { X, Trash2, Repeat, Play } from 'lucide-react';
@@ -80,19 +81,9 @@ export const VowelEditor: React.FC<VowelEditorProps> = ({
         gap: 3,
       }}>
         {VOWELS.map(v => (
-          <button
+          <Button variant="compact"
             key={v.code}
-            onClick={() => addVowel(v.code)}
-            style={{
-              display: 'flex', flexDirection: 'column',
-              alignItems: 'center', justifyContent: 'center',
-              padding: '4px 2px',
-              borderRadius: 4,
-              border: `1px solid ${panelBorder}`,
-              background: '#0d1117',
-              cursor: 'pointer',
-              transition: 'all 0.1s',
-            }}
+            onClick={() => addVowel(v.code)} style={{ display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '4px 2px', borderRadius: 4, transition: 'all 0.1s' }}
             onMouseEnter={(e) => {
               e.currentTarget.style.background = `${color}22`;
               e.currentTarget.style.borderColor = `${color}66`;
@@ -108,7 +99,7 @@ export const VowelEditor: React.FC<VowelEditorProps> = ({
             <span style={{ fontSize: 7, color: mutedColor, textTransform: 'uppercase' }}>
               {v.example}
             </span>
-          </button>
+          </Button>
         ))}
       </div>
 
@@ -156,19 +147,8 @@ export const VowelEditor: React.FC<VowelEditorProps> = ({
               </div>
             ))}
           </div>
-          <button
-            onClick={clearAll}
-            style={{
-              display: 'flex', alignItems: 'center', justifyContent: 'center',
-              padding: '3px 6px',
-              borderRadius: 4,
-              background: 'transparent',
-              border: `1px solid ${panelBorder}`,
-              cursor: 'pointer',
-              color: mutedColor,
-              flexShrink: 0,
-              transition: 'all 0.1s',
-            }}
+          <Button variant="compact"
+            onClick={clearAll} style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', padding: '3px 6px', borderRadius: 4, flexShrink: 0, transition: 'all 0.1s' }}
             onMouseEnter={(e) => {
               e.currentTarget.style.color = '#ff4444';
               e.currentTarget.style.borderColor = '#ff444444';
@@ -180,7 +160,7 @@ export const VowelEditor: React.FC<VowelEditorProps> = ({
             title="Clear all"
           >
             <Trash2 size={10} />
-          </button>
+          </Button>
         </div>
       )}
 

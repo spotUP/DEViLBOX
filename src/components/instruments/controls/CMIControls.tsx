@@ -5,6 +5,7 @@
  * All of its state and callbacks come from that hook — zero duplication.
  */
 
+import { Button } from '@components/ui/Button';
 import React, { useCallback, useRef, useEffect } from 'react';
 import { Knob } from '@components/controls/Knob';
 import { ScrollLockContainer } from '@components/ui/ScrollLockContainer';
@@ -225,7 +226,7 @@ const CMIControls: React.FC<CMIControlsProps> = ({
       <div
         className="flex flex-col gap-2 p-3 rounded-lg select-none"
         style={{
-          backgroundColor: '#111111',
+          backgroundColor: 'var(--color-bg-tertiary)',
           border: `1px solid ${CMI_GREEN_DIM}`,
           boxShadow: `inset 0 0 30px rgba(0,0,0,0.5), 0 0 8px ${CMI_GREEN_GLOW}`,
           minHeight: 200,
@@ -256,8 +257,8 @@ const CMIControls: React.FC<CMIControlsProps> = ({
                     width: 6, height: 6, borderRadius: '50%',
                     backgroundColor: active
                       ? (releasing ? `rgba(34, 197, 94, ${brightness * 0.6})` : `rgba(34, 197, 94, ${brightness})`)
-                      : '#1a1a1a',
-                    border: `1px solid ${active ? CMI_GREEN_DIM : '#222'}`,
+                      : 'var(--color-bg-tertiary)',
+                    border: `1px solid ${active ? CMI_GREEN_DIM : 'var(--color-border)'}`,
                     boxShadow: active ? `0 0 ${Math.round(brightness * 4)}px ${CMI_GREEN}` : 'none',
                   }}
                 />
@@ -270,19 +271,14 @@ const CMIControls: React.FC<CMIControlsProps> = ({
         <div className="flex items-center gap-2 mb-2">
           <div className="flex gap-1.5 flex-1">
             {CMI_TAB_DEFS.map((tab) => (
-              <button
+              <Button variant="compact" aria-pressed={cmi.activeTab === tab.id}
                 key={tab.id}
                 onClick={() => cmi.setActiveTab(tab.id)}
-                className="px-3 py-1 text-xs font-mono transition-all rounded-sm"
-                style={{
-                  color: cmi.activeTab === tab.id ? '#000' : CMI_GREEN,
-                  backgroundColor: cmi.activeTab === tab.id ? CMI_GREEN : 'transparent',
-                  border: `1px solid ${cmi.activeTab === tab.id ? CMI_GREEN : CMI_GREEN_DIM}`,
-                }}
+                className={`px-3 py-1 text-xs font-mono transition-all rounded-sm ${cmi.activeTab === tab.id ? 'bg-accent-primary text-text-inverse border-accent-primary' : ''}`}
               >
                 <span className="opacity-60 mr-1">{tab.pageNum}</span>
                 {tab.label}
-              </button>
+              </Button>
             ))}
           </div>
           <CustomSelect
@@ -292,7 +288,7 @@ const CMIControls: React.FC<CMIControlsProps> = ({
             options={cmi.presets.map((p, i) => ({ value: String(i), label: p.name }))}
             className="text-[10px] font-mono px-2 py-1 rounded-sm"
             style={{
-              backgroundColor: '#0a0a0a',
+              backgroundColor: 'var(--color-bg-tertiary)',
               color: CMI_GREEN,
               border: `1px solid ${CMI_GREEN_DIM}`,
               outline: 'none',
@@ -324,13 +320,12 @@ const CMIControls: React.FC<CMIControlsProps> = ({
                 />
                 <WaveformCanvas waveform={cmi.customWaveform} width={VIS_W} height={WAVE_PREVIEW_H} />
                 <div className="flex items-center gap-2 mt-1">
-                  <button
+                  <Button variant="compact"
                     onClick={cmi.syncHarmonicsToEngine}
-                    className="px-3 py-1 text-[10px] font-mono font-bold rounded-sm transition-all"
-                    style={{ color: '#000', backgroundColor: CMI_GREEN, border: `1px solid ${CMI_GREEN}` }}
+                    className="px-3 py-1 text-[10px] font-mono rounded-sm transition-all"
                   >
                     APPLY TO ENGINE
-                  </button>
+                  </Button>
                   <span className="text-[9px] font-mono" style={{ color: CMI_GREEN_DIM }}>
                     {cmi.sampleLoaded ? `Loaded: ${cmi.sampleName}` : 'Draw harmonics then click Apply'}
                   </span>
@@ -339,18 +334,13 @@ const CMIControls: React.FC<CMIControlsProps> = ({
               <div className="flex flex-col gap-1 pt-1">
                 <div className="text-[9px] font-mono font-bold mb-1" style={{ color: CMI_GREEN_DIM }}>PRESETS</div>
                 {WAVE_NAMES.map((name, i) => (
-                  <button
+                  <Button variant="compact" aria-pressed={cmi.waveBank === i}
                     key={i}
                     onClick={() => cmi.selectWavePreset(i)}
-                    className="px-2 py-0.5 text-[10px] font-mono rounded-sm text-left transition-all"
-                    style={{
-                      color: cmi.waveBank === i ? '#000' : CMI_GREEN,
-                      backgroundColor: cmi.waveBank === i ? CMI_GREEN : 'transparent',
-                      border: `1px solid ${cmi.waveBank === i ? CMI_GREEN : CMI_GREEN_DIM}`,
-                    }}
+                    className={`px-2 py-0.5 text-[10px] font-mono rounded-sm text-left transition-all ${cmi.waveBank === i ? 'bg-accent-primary text-text-inverse border-accent-primary' : ''}`}
                   >
                     {name.toUpperCase()}
-                  </button>
+                  </Button>
                 ))}
               </div>
             </div>
@@ -410,7 +400,7 @@ const CMIControls: React.FC<CMIControlsProps> = ({
                     options={cmi.libraryCategories.map((cat, i) => ({ value: String(i), label: cat.toUpperCase() }))}
                     className="text-[10px] font-mono px-2 py-1 rounded-sm"
                     style={{
-                      color: CMI_GREEN, backgroundColor: '#0a0a0a',
+                      color: CMI_GREEN, backgroundColor: 'var(--color-bg-tertiary)',
                       border: `1px solid ${CMI_GREEN_DIM}`, width: 140,
                       outline: 'none',
                     }}
@@ -423,31 +413,24 @@ const CMIControls: React.FC<CMIControlsProps> = ({
                     options={cmi.librarySamples.map((s, i) => ({ value: String(i), label: s.name }))}
                     className="text-[10px] font-mono px-2 py-1 rounded-sm flex-1"
                     style={{
-                      color: CMI_GREEN, backgroundColor: '#0a0a0a',
+                      color: CMI_GREEN, backgroundColor: 'var(--color-bg-tertiary)',
                       border: `1px solid ${CMI_GREEN_DIM}`,
                       outline: 'none',
                     }}
                   />
                   {/* Prev/Next + Preview buttons */}
-                  <button onClick={cmi.prevLibrarySample} className="px-2 py-1 text-[10px] font-mono rounded-sm"
-                    style={{ color: CMI_GREEN, border: `1px solid ${CMI_GREEN_DIM}`, background: 'transparent' }}>
+                  <Button variant="compact" onClick={cmi.prevLibrarySample} className="px-2 py-1 text-[10px] font-mono rounded-sm">
                     PREV
-                  </button>
-                  <button onClick={cmi.nextLibrarySample} className="px-2 py-1 text-[10px] font-mono rounded-sm"
-                    style={{ color: CMI_GREEN, border: `1px solid ${CMI_GREEN_DIM}`, background: 'transparent' }}>
+                  </Button>
+                  <Button variant="compact" onClick={cmi.nextLibrarySample} className="px-2 py-1 text-[10px] font-mono rounded-sm">
                     NEXT
-                  </button>
-                  <button
+                  </Button>
+                  <Button variant="compact" aria-pressed={!!cmi.previewing}
                     onClick={() => cmi.previewing ? cmi.stopPreview() : cmi.previewLibrarySample()}
-                    className="px-2 py-1 text-[10px] font-mono rounded-sm"
-                    style={{
-                      color: cmi.previewing ? '#000' : CMI_GREEN_BRIGHT,
-                      backgroundColor: cmi.previewing ? CMI_GREEN_BRIGHT : 'transparent',
-                      border: `1px solid ${CMI_GREEN_BRIGHT}`,
-                    }}
+                    className={`px-2 py-1 text-[10px] font-mono rounded-sm ${cmi.previewing ? 'bg-accent-primary text-text-inverse border-accent-primary' : ''}`}
                   >
                     {cmi.previewing ? 'STOP' : 'PREVIEW'}
-                  </button>
+                  </Button>
                 </div>
                 {cmi.libraryLoading && (
                   <div className="text-[9px] font-mono" style={{ color: CMI_GREEN_BRIGHT }}>Loading...</div>

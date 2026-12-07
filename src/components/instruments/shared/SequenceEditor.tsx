@@ -549,9 +549,9 @@ export const SequenceEditor: React.FC<SequenceEditorProps> = ({
                   className="text-[10px] font-mono text-center border rounded py-0.5"
                   style={{
                     width: '36px',
-                    background:   '#060a0f',
-                    borderColor:  v !== 0 ? '#1a2a3a' : '#111',
-                    color:        v !== 0 ? '#7dd3fc' : '#444',
+                    background:   'var(--color-bg-tertiary)',
+                    borderColor:  v !== 0 ? 'var(--color-border)' : 'var(--color-border)',
+                    color:        v !== 0 ? '#7dd3fc' : 'var(--color-text-muted)',
                   }}
                 />
               </div>

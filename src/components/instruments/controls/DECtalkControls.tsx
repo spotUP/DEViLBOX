@@ -1,3 +1,4 @@
+import { Button } from '@components/ui/Button';
 import React, { useRef, useEffect, useCallback } from 'react';
 import type { DECtalkConfig } from '@engine/dectalk/DECtalkSynth';
 import { DECTALK_VOICES, DECtalkSynth } from '@engine/dectalk/DECtalkSynth';
@@ -89,14 +90,13 @@ export const DECtalkControls: React.FC<DECtalkControlsProps> = ({
               placeholder="Type text and press Speak..."
               className="flex-1 px-3 py-2 rounded bg-black/30 border border-white/10 text-sm text-text-primary placeholder-text-muted focus:outline-none focus:border-white/30 font-mono"
             />
-            <button
+            <Button variant="compact"
               onClick={handleSpeak}
               disabled={!config.text?.trim()}
-              className="px-4 py-2 rounded text-xs font-bold uppercase tracking-wider transition-all text-black hover:brightness-110"
-              style={{ backgroundColor: accentColor }}
+              className="px-4 py-2 rounded text-xs uppercase tracking-wider transition-all text-black hover:brightness-110"
             >
               Speak
-            </button>
+            </Button>
           </div>
         </div>
 

@@ -7,6 +7,7 @@
  *  - Modulation: vibrato, portamento, arpeggio tables (PatternEditorCanvas)
  */
 
+import { Button } from '@components/ui/Button';
 import React, { useRef, useEffect, useCallback, useState, useMemo } from 'react';
 import type { SonicArrangerConfig, UADEChipRamInfo } from '@/types/instrument';
 import type { ColumnDef, FormatChannel, FormatCell, OnCellChange } from '@/components/shared/format-editor-types';
@@ -412,7 +413,7 @@ export const SonicArrangerControls: React.FC<SonicArrangerControlsProps> = ({
             value={config.name ?? ''}
             onChange={(e) => updateParam('name', e.target.value)}
             className="flex-1 text-xs font-mono border rounded px-2 py-1"
-            style={{ background: '#0a0a0a', borderColor: dim, color: accent }}
+            style={{ background: 'var(--color-bg-tertiary)', borderColor: dim, color: accent }}
           />
         </div>
       </div>
@@ -441,7 +442,7 @@ export const SonicArrangerControls: React.FC<SonicArrangerControlsProps> = ({
           onChange={(v) => updateParam('effect', parseInt(v))}
           options={EFFECT_MODES.map((m) => ({ value: String(m.value), label: `${m.value}: ${m.name}` }))}
           className="w-full text-xs font-mono border rounded px-2 py-1.5 mt-3"
-          style={{ background: '#0a0a0a', borderColor: dim, color: accent }}
+          style={{ background: 'var(--color-bg-tertiary)', borderColor: dim, color: accent }}
         />
       </div>
       <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
@@ -456,7 +457,7 @@ export const SonicArrangerControls: React.FC<SonicArrangerControlsProps> = ({
                 onChange={(v) => updateParam('waveformNumber', parseInt(v) || 0)}
                 options={Array.from({ length: numWaveforms }, (_, i) => ({ value: String(i), label: String(i) }))}
                 className="text-[10px] font-mono border rounded px-1 py-0.5"
-                style={{ background: '#0a0a0a', borderColor: dim, color: accent }}
+                style={{ background: 'var(--color-bg-tertiary)', borderColor: dim, color: accent }}
               />
             ) : (
               <input
@@ -466,7 +467,7 @@ export const SonicArrangerControls: React.FC<SonicArrangerControlsProps> = ({
                 value={config.waveformNumber}
                 onChange={(e) => updateParam('waveformNumber', Math.max(0, Math.min(255, parseInt(e.target.value) || 0)))}
                 className="w-14 text-[10px] font-mono border rounded px-1 py-0.5"
-                style={{ background: '#0a0a0a', borderColor: dim, color: accent }}
+                style={{ background: 'var(--color-bg-tertiary)', borderColor: dim, color: accent }}
               />
             )}
           </div>
@@ -479,7 +480,7 @@ export const SonicArrangerControls: React.FC<SonicArrangerControlsProps> = ({
               value={config.waveformLength}
               onChange={(e) => updateParam('waveformLength', Math.max(0, Math.min(65535, parseInt(e.target.value) || 0)))}
               className="w-16 text-[10px] font-mono border rounded px-1 py-0.5"
-              style={{ background: '#0a0a0a', borderColor: dim, color: accent }}
+              style={{ background: 'var(--color-bg-tertiary)', borderColor: dim, color: accent }}
             />
             <span>words</span>
           </div>
@@ -515,7 +516,7 @@ export const SonicArrangerControls: React.FC<SonicArrangerControlsProps> = ({
             onChange={(v) => updateParam('adsrNumber', parseInt(v) || 0)}
             options={Array.from({ length: numAdsrTables }, (_, i) => ({ value: String(i), label: String(i) }))}
             className="text-[10px] font-mono border rounded px-1 py-0.5"
-            style={{ background: '#0a0a0a', borderColor: dim, color: accent }}
+            style={{ background: 'var(--color-bg-tertiary)', borderColor: dim, color: accent }}
           />
           <span className="text-[9px] text-text-muted">({numAdsrTables} available)</span>
         </div>
@@ -562,7 +563,7 @@ export const SonicArrangerControls: React.FC<SonicArrangerControlsProps> = ({
             onChange={(v) => updateParam('amfNumber', parseInt(v) || 0)}
             options={Array.from({ length: numAmfTables }, (_, i) => ({ value: String(i), label: String(i) }))}
             className="text-[10px] font-mono border rounded px-1 py-0.5"
-            style={{ background: '#0a0a0a', borderColor: dim, color: accent }}
+            style={{ background: 'var(--color-bg-tertiary)', borderColor: dim, color: accent }}
           />
           <span className="text-[9px] text-text-muted">({numAmfTables} available)</span>
         </div>
@@ -642,7 +643,7 @@ export const SonicArrangerControls: React.FC<SonicArrangerControlsProps> = ({
           {([0, 1, 2] as const).map((tIdx) => {
             const arp = config.arpeggios[tIdx];
             return (
-              <div key={tIdx} className="rounded border p-2" style={{ borderColor: dim, background: '#0a0a0a' }}>
+              <div key={tIdx} className="rounded border p-2" style={{ borderColor: dim, background: 'var(--color-bg-tertiary)' }}>
                 <div className="flex items-center gap-2 mb-2">
                   <span className="text-[10px] font-bold" style={{ color: accent }}>Arp {tIdx + 1}</span>
                   <div className="flex items-center gap-1">
@@ -720,14 +721,9 @@ export const SonicArrangerControls: React.FC<SonicArrangerControlsProps> = ({
     <div className="flex flex-col h-full">
       <div className="flex border-b" style={{ borderColor: dim }}>
         {tabs.map(([id, label]) => (
-          <button key={id}
+          <button role="tab" aria-selected={activeTab === id} key={id}
             onClick={() => setActiveTab(id)}
-            className="px-4 py-2 text-xs font-bold uppercase tracking-wider transition-colors"
-            style={{
-              color: activeTab === id ? accent : '#666',
-              borderBottom: activeTab === id ? `2px solid ${accent}` : '2px solid transparent',
-              background: activeTab === id ? ('#140a00') : 'transparent',
-            }}>
+            className={`px-4 py-2 text-xs uppercase tracking-wider transition-colors border-b-2 ${activeTab === id ? 'border-accent-primary text-accent-primary bg-dark-bgSecondary' : 'border-transparent text-text-muted'}`}>
             {label}
           </button>
         ))}
@@ -746,18 +742,12 @@ export const SonicArrangerControls: React.FC<SonicArrangerControlsProps> = ({
               fontFamily: 'inherit', textAlign: 'center',
             }}
           />
-          <button
+          <Button variant="compact"
             onClick={() => void handlePreview()}
-            title="Play a preview note using this instrument"
-            style={{
-              fontSize: '10px', padding: '4px 8px', cursor: 'pointer',
-              background: 'rgba(192,132,252,0.15)', color: '#c084fc',
-              border: '1px solid #c084fc', borderRadius: '3px',
-              fontFamily: 'inherit', whiteSpace: 'nowrap',
-            }}
+            title="Play a preview note using this instrument" style={{ fontSize: '10px', padding: '4px 8px', borderRadius: '3px', fontFamily: 'inherit', whiteSpace: 'nowrap' }}
           >
             &#9834; Preview
-          </button>
+          </Button>
           {instrumentId !== undefined && (
             <button
               onClick={() => {

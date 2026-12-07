@@ -5,6 +5,7 @@
  * vibrato), vol command table, wf command table, and waveform preview.
  */
 
+import { Button } from '@components/ui/Button';
 import React, { useRef, useEffect, useCallback, useState } from 'react';
 import type { OctaMEDConfig, UADEChipRamInfo } from '@/types/instrument';
 import { Knob } from '@components/controls/Knob';
@@ -187,7 +188,7 @@ export const OctaMEDControls: React.FC<OctaMEDControlsProps> = ({ config, onChan
               value={config.loopStart}
               onChange={(e) => upd('loopStart', Math.max(0, parseInt(e.target.value) || 0))}
               className="w-24 text-sm font-mono border rounded px-2 py-1"
-              style={{ background: '#001833', borderColor: dim, color: accent }}
+              style={{ background: 'var(--color-bg-tertiary)', borderColor: dim, color: accent }}
             />
           </div>
           <div className="flex flex-col gap-1">
@@ -201,7 +202,7 @@ export const OctaMEDControls: React.FC<OctaMEDControlsProps> = ({ config, onChan
               value={config.loopLen}
               onChange={(e) => upd('loopLen', Math.max(0, parseInt(e.target.value) || 0))}
               className="w-24 text-sm font-mono border rounded px-2 py-1"
-              style={{ background: '#001833', borderColor: dim, color: accent }}
+              style={{ background: 'var(--color-bg-tertiary)', borderColor: dim, color: accent }}
             />
           </div>
         </div>
@@ -371,38 +372,31 @@ export const OctaMEDControls: React.FC<OctaMEDControlsProps> = ({ config, onChan
       {/* Tab bar */}
       <div className="flex border-b items-center" style={{ borderColor: dim }}>
         {TAB_LABELS.map(([id, label]) => (
-          <button
+          <button role="tab" aria-selected={activeTab === id}
             key={id}
             onClick={() => setActiveTab(id)}
-            className="px-3 py-2 text-xs font-bold uppercase tracking-wider transition-colors"
-            style={{
-              color: activeTab === id ? accent : '#666',
-              borderBottom: activeTab === id ? `2px solid ${accent}` : '2px solid transparent',
-              background: activeTab === id ? ('#000e1a') : 'transparent',
-            }}
+            className={`px-3 py-2 text-xs uppercase tracking-wider transition-colors border-b-2 ${activeTab === id ? 'border-accent-primary text-accent-primary bg-dark-bgSecondary' : 'border-transparent text-text-muted'}`}
           >
             {label}
           </button>
         ))}
         <div className="ml-auto flex items-center gap-2 mr-2">
           {numChannels <= 4 && (
-            <button
+            <Button variant="compact"
               onClick={() => { void handleExportMod(); }}
               disabled={exportingMod}
-              className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider border rounded transition-colors"
-              style={{ color: exportingMod ? '#444' : accent, borderColor: dim, background: 'transparent', cursor: exportingMod ? 'wait' : 'pointer' }}
+              className="px-3 py-1.5 text-[10px] uppercase tracking-wider border rounded transition-colors" style={{ cursor: exportingMod ? 'wait' : 'pointer' }}
             >
               {exportingMod ? 'Exporting...' : 'Export .mod'}
-            </button>
+            </Button>
           )}
           {uadeChipRam && (
-            <button
+            <Button variant="compact"
               onClick={handleExport}
-              className="px-3 py-1.5 text-[10px] font-bold uppercase tracking-wider border rounded transition-colors"
-              style={{ color: accent, borderColor: dim, background: 'transparent' }}
+              className="px-3 py-1.5 text-[10px] uppercase tracking-wider border rounded transition-colors"
             >
               Export .med
-            </button>
+            </Button>
           )}
         </div>
       </div>

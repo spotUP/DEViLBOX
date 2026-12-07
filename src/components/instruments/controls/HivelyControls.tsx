@@ -6,6 +6,7 @@
  * filter modulation, hard cut, and performance list editor.
  */
 
+import { Button } from '@components/ui/Button';
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import type { HivelyConfig, HivelyPerfEntryConfig } from '@/types/instrument';
 import { Knob } from '@components/controls/Knob';
@@ -96,7 +97,7 @@ export const HivelyControls: React.FC<HivelyControlsProps> = ({
         className="text-xs font-mono text-center border rounded px-1 py-0.5"
         style={{
           width,
-          background: '#0a0f0c',
+          background: 'var(--color-bg-tertiary)',
           borderColor: dimColor,
           color: accentColor,
         }}
@@ -119,16 +120,11 @@ export const HivelyControls: React.FC<HivelyControlsProps> = ({
             <span className="text-[10px] text-text-secondary uppercase tracking-wide">Wave Length</span>
             <div className="flex gap-1">
               {WAVE_LENGTH_LABELS.map((label, i) => (
-                <button key={i}
+                <Button variant="compact" aria-pressed={config.waveLength === i} key={i}
                   onClick={() => updateParam('waveLength', i)}
-                  className="px-2 py-1 text-xs font-mono rounded transition-colors"
-                  style={{
-                    background: config.waveLength === i ? accentColor : '#111',
-                    color: config.waveLength === i ? '#000' : '#666',
-                    border: `1px solid ${config.waveLength === i ? accentColor : 'var(--color-border-light)'}`,
-                  }}>
+                  className={`px-2 py-1 text-xs font-mono rounded transition-colors ${config.waveLength === i ? 'bg-accent-primary text-text-inverse border-accent-primary' : ''}`}>
                   {label}
-                </button>
+                </Button>
               ))}
             </div>
           </div>
@@ -256,16 +252,11 @@ export const HivelyControls: React.FC<HivelyControlsProps> = ({
       <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
         <SectionLabel color={accentColor} label="Hard Cut" />
         <div className="flex items-center gap-4">
-          <button
+          <Button variant="compact" aria-pressed={!!config.hardCutRelease}
             onClick={() => updateParam('hardCutRelease', !config.hardCutRelease)}
-            className="px-3 py-1.5 text-xs font-mono rounded transition-colors"
-            style={{
-              background: config.hardCutRelease ? accentColor : '#111',
-              color: config.hardCutRelease ? '#000' : '#666',
-              border: `1px solid ${config.hardCutRelease ? accentColor : 'var(--color-border-light)'}`,
-            }}>
+            className={`px-3 py-1.5 text-xs font-mono rounded transition-colors ${config.hardCutRelease ? 'bg-accent-primary text-text-inverse border-accent-primary' : ''}`}>
             {config.hardCutRelease ? 'ON' : 'OFF'}
-          </button>
+          </Button>
           <Knob value={config.hardCutReleaseFrames} min={0} max={7} step={1}
             onChange={(v) => updateParam('hardCutReleaseFrames', Math.round(v))}
             label="Frames" color={knobColor}
@@ -298,20 +289,18 @@ export const HivelyControls: React.FC<HivelyControlsProps> = ({
           <NumberBox label="Length" value={entries.length}
             min={1} max={255} onChange={() => {}} />
           <div className="flex gap-1 ml-auto">
-            <button
+            <Button variant="compact"
               onClick={() => insertPerfRow(perfCursorY)}
               className="px-3 py-2 text-xs font-mono rounded border transition-colors hover:opacity-80 min-h-[36px]"
-              style={{ borderColor: dimColor, color: accentColor, background: 'var(--color-bg-secondary)' }}
               title="Insert row (Shift+Enter)">
               +Row
-            </button>
-            <button
+            </Button>
+            <Button variant="compact"
               onClick={() => deletePerfRow(perfCursorY)}
-              className="px-3 py-2 text-xs font-mono rounded border transition-colors hover:opacity-80 min-h-[36px]"
-              style={{ borderColor: dimColor, color: '#ff6666', background: 'var(--color-bg-secondary)' }}
+              className="px-3 py-2 text-xs font-mono rounded border transition-colors hover:opacity-80 min-h-[36px] text-accent-error"
               title="Delete row (Shift+Backspace)">
               -Row
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -347,14 +336,9 @@ export const HivelyControls: React.FC<HivelyControlsProps> = ({
       {/* Tab bar */}
       <div className="flex border-b" style={{ borderColor: dimColor }}>
         {([['main', 'Parameters'], ['perflist', 'Perf. List']] as const).map(([id, label]) => (
-          <button key={id}
+          <button role="tab" aria-selected={activeTab === id} key={id}
             onClick={() => setActiveTab(id)}
-            className="px-4 py-2 text-xs font-bold uppercase tracking-wider transition-colors"
-            style={{
-              color: activeTab === id ? accentColor : '#666',
-              borderBottom: activeTab === id ? `2px solid ${accentColor}` : '2px solid transparent',
-              background: activeTab === id ? ('#0a1a12') : 'transparent',
-            }}>
+            className={`px-4 py-2 text-xs uppercase tracking-wider transition-colors border-b-2 ${activeTab === id ? 'border-accent-primary text-accent-primary bg-dark-bgSecondary' : 'border-transparent text-text-muted'}`}>
             {label}
           </button>
         ))}

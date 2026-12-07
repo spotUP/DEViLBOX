@@ -73,11 +73,11 @@ export const DubSirenControls: React.FC<DubSirenControlsProps> = ({
             className={`
               w-9 h-9 rounded border transition-all flex items-center justify-center
               ${currentType === type
-                ? `bg-dark-bgSecondary`
+                ? 'bg-dark-bgSecondary border-accent-primary'
                 : 'bg-dark-bgTertiary border-dark-borderLight hover:border-dark-borderLight'
               }
             `}
-            style={currentType === type ? { borderColor: accentColor, boxShadow: `0 0 10px ${accentColor}40` } : undefined}
+            aria-pressed={currentType === type} data-ui="button"
             title={type}
           >
             {type === 'sine' && <Waves size={14} color={currentType === type ? accentColor : 'var(--color-text-muted)'} />}
@@ -176,15 +176,15 @@ export const DubSirenControls: React.FC<DubSirenControlsProps> = ({
             <div className="flex gap-1.5 flex-wrap">
               {['lowpass', 'highpass', 'bandpass', 'notch'].map((type) => (
                 <button key={type} onClick={() => updateFilter({ type: type as 'lowpass' | 'highpass' | 'bandpass' | 'notch' })}
-                  className={`px-2 py-0.5 text-[10px] font-bold rounded border uppercase ${config.filter.type === type ? 'bg-dark-bgSecondary' : 'bg-dark-bgTertiary border-dark-borderLight text-text-muted'}`}
-                  style={config.filter.type === type ? { borderColor: accentColor, color: accentColor } : undefined}>{type}</button>
+                  className={`px-2 py-0.5 text-[10px] rounded border uppercase ${config.filter.type === type ? 'bg-accent-primary text-text-inverse border-accent-primary' : 'bg-dark-bgTertiary border-dark-borderLight text-text-muted'}`}
+                  aria-pressed={config.filter.type === type} data-ui="button">{type}</button>
               ))}
             </div>
             <div className="flex gap-1.5">
               {([-12, -24, -48, -96] as const).map((roll) => (
                 <button key={roll} onClick={() => updateFilter({ rolloff: roll })}
-                  className={`px-2 py-0.5 text-[10px] font-bold rounded border ${config.filter.rolloff === roll ? 'bg-dark-bgSecondary' : 'bg-dark-bgTertiary border-dark-borderLight text-text-muted'}`}
-                  style={config.filter.rolloff === roll ? { borderColor: accentColor, color: accentColor } : undefined}>{roll}dB</button>
+                  className={`px-2 py-0.5 text-[10px] rounded border ${config.filter.rolloff === roll ? 'bg-accent-primary text-text-inverse border-accent-primary' : 'bg-dark-bgTertiary border-dark-borderLight text-text-muted'}`}
+                  aria-pressed={config.filter.rolloff === roll} data-ui="button">{roll}dB</button>
               ))}
             </div>
             <div className="flex items-center gap-4">

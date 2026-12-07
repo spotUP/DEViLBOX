@@ -10,6 +10,7 @@
  * column varies by driver version. Bytes 0-1 are commonly AD/SR.
  */
 
+import { Button } from '@components/ui/Button';
 import React, { useCallback, useRef, useEffect, useState } from 'react';
 import type { SF2Config } from '@/types/instrument/exotic';
 import { useSF2Store, type SF2TableDef } from '@/stores/useSF2Store';
@@ -132,13 +133,8 @@ export const SF2Controls: React.FC<Props> = ({ config, onChange }) => {
       {/* Tab bar */}
       <div className="flex border-b" style={{ borderColor: dimColor }}>
         {tabs.map(([id, label]) => (
-          <button key={id} onClick={() => setActiveTab(id)}
-            className="px-4 py-2 text-xs font-bold uppercase tracking-wider transition-colors"
-            style={{
-              color: activeTab === id ? accentColor : '#666',
-              borderBottom: activeTab === id ? `2px solid ${accentColor}` : '2px solid transparent',
-              background: activeTab === id ? '#0a1020' : 'transparent',
-            }}>
+          <button role="tab" aria-selected={activeTab === id} key={id} onClick={() => setActiveTab(id)}
+            className={`px-4 py-2 text-xs uppercase tracking-wider transition-colors border-b-2 ${activeTab === id ? 'border-accent-primary text-accent-primary bg-dark-bgSecondary' : 'border-transparent text-text-muted'}`}>
             {label}
           </button>
         ))}
@@ -233,9 +229,9 @@ export const SF2Controls: React.FC<Props> = ({ config, onChange }) => {
                       }}
                       className="w-7 px-0.5 py-0.5 text-center rounded text-[10px] font-mono focus:outline-none"
                       style={{
-                        background: '#060a0e',
+                        background: 'var(--color-bg-tertiary)',
                         border: `1px solid ${accentColor}33`,
-                        color: val > 0 ? accentColor : '#444',
+                        color: val > 0 ? accentColor : 'var(--color-text-muted)',
                       }}
                       maxLength={2}
                     />
@@ -300,18 +296,13 @@ const TablesTab: React.FC<{
       {/* Table selector */}
       <div className="flex gap-1 flex-wrap">
         {tableDefs.map((t, i) => (
-          <button key={i} onClick={() => setSelectedTable(i)}
-            className="px-2.5 py-1 text-[10px] rounded border transition-colors font-bold"
-            style={{
-              color: selectedTable === i ? accentColor : '#666',
-              borderColor: selectedTable === i ? accentColor + '66' : '#333',
-              background: selectedTable === i ? accentColor + '15' : 'transparent',
-            }}>
+          <Button variant="compact" aria-pressed={selectedTable === i} key={i} onClick={() => setSelectedTable(i)}
+            className={`px-2.5 py-1 text-[10px] rounded border transition-colors ${selectedTable === i ? 'bg-accent-primary text-text-inverse border-accent-primary' : ''}`}>
             {t.name}
             <span className="ml-1 text-[9px] opacity-60">
               {t.type === 0x80 ? 'INS' : t.type === 0x81 ? 'CMD' : ''}
             </span>
-          </button>
+          </Button>
         ))}
       </div>
 
@@ -361,7 +352,7 @@ const TablesTab: React.FC<{
                           }}
                           className="w-6 px-0.5 py-0 text-center bg-transparent border-none font-mono text-[10px] focus:outline-none focus:ring-1"
                           style={{
-                            color: val === 0 ? '#333' : accentColor,
+                            color: val === 0 ? 'var(--color-text-muted)' : accentColor,
                             ['--tw-ring-color' as string]: accentColor + '50',
                           }}
                           maxLength={2}
@@ -425,8 +416,8 @@ const SF2SIDMonitor: React.FC<{
                     </span>
                     <span className="text-[8px] px-1 rounded font-bold"
                       style={{
-                        background: gate ? accentColor + '30' : '#111',
-                        color: gate ? accentColor : '#444',
+                        background: gate ? accentColor + '30' : 'var(--color-bg-tertiary)',
+                        color: gate ? accentColor : 'var(--color-text-muted)',
                       }}>
                       {gate ? 'GATE' : 'off'}
                     </span>
@@ -438,7 +429,7 @@ const SF2SIDMonitor: React.FC<{
                       return (
                         <React.Fragment key={offset}>
                           <span className="text-text-secondary text-right">{label}</span>
-                          <span style={{ color: val > 0 ? accentColor : '#444' }}>{hex2(val)}</span>
+                          <span style={{ color: val > 0 ? accentColor : 'var(--color-text-muted)' }}>{hex2(val)}</span>
                         </React.Fragment>
                       );
                     })}
@@ -456,7 +447,7 @@ const SF2SIDMonitor: React.FC<{
                   return (
                     <React.Fragment key={offset}>
                       <span className="text-text-secondary text-right">{label}</span>
-                      <span style={{ color: val > 0 ? accentColor : '#444' }}>{hex2(val)}</span>
+                      <span style={{ color: val > 0 ? accentColor : 'var(--color-text-muted)' }}>{hex2(val)}</span>
                     </React.Fragment>
                   );
                 })}

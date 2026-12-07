@@ -8,6 +8,7 @@
  * Tabs: Waves | Instruments | Info
  */
 
+import { Button } from '@components/ui/Button';
 import React, { useState, useRef, useEffect, useCallback, useMemo } from 'react';
 import type { PreTrackerConfig, PreTrackerWaveConfig, PreTrackerInstConfig } from '@/types/instrument';
 import { Knob } from '@components/controls/Knob';
@@ -127,7 +128,7 @@ export const PreTrackerControls: React.FC<PreTrackerControlsProps> = ({
         className="text-xs font-mono text-center border rounded px-1 py-0.5"
         style={{
           width,
-          background: '#0f0a05',
+          background: 'var(--color-bg-tertiary)',
           borderColor: dimColor,
           color: accentColor,
         }}
@@ -150,16 +151,11 @@ export const PreTrackerControls: React.FC<PreTrackerControlsProps> = ({
         {/* Wave selector */}
         <div className="flex items-center gap-2 flex-wrap">
           {config.waves.map((_, i) => (
-            <button key={i}
+            <Button variant="compact" aria-pressed={selectedWave === i} key={i}
               onClick={() => setSelectedWave(i)}
-              className="px-2 py-1 text-xs font-mono rounded transition-colors"
-              style={{
-                background: selectedWave === i ? accentColor : '#111',
-                color: selectedWave === i ? '#000' : '#666',
-                border: `1px solid ${selectedWave === i ? accentColor : 'var(--color-border-light)'}`,
-              }}>
+              className={`px-2 py-1 text-xs font-mono rounded transition-colors ${selectedWave === i ? 'bg-accent-primary text-text-inverse border-accent-primary' : ''}`}>
               {config.waveNames[i] || `W${i}`}
-            </button>
+            </Button>
           ))}
         </div>
 
@@ -169,16 +165,11 @@ export const PreTrackerControls: React.FC<PreTrackerControlsProps> = ({
           <div className="flex items-center gap-3 flex-wrap">
             <div className="flex gap-1">
               {OSC_LABELS.map((label, i) => (
-                <button key={i}
+                <Button variant="compact" aria-pressed={wave.oscType === i} key={i}
                   onClick={() => updateWave('oscType', i)}
-                  className="px-2 py-1 text-xs font-mono rounded transition-colors"
-                  style={{
-                    background: wave.oscType === i ? accentColor : '#111',
-                    color: wave.oscType === i ? '#000' : '#666',
-                    border: `1px solid ${wave.oscType === i ? accentColor : 'var(--color-border-light)'}`,
-                  }}>
+                  className={`px-2 py-1 text-xs font-mono rounded transition-colors ${wave.oscType === i ? 'bg-accent-primary text-text-inverse border-accent-primary' : ''}`}>
                   {label}
-                </button>
+                </Button>
               ))}
             </div>
             <Knob value={wave.oscGain} min={0} max={255} step={1}
@@ -203,46 +194,26 @@ export const PreTrackerControls: React.FC<PreTrackerControlsProps> = ({
               formatValue={(v) => Math.round(v).toString()} />
           </div>
           <div className="flex items-center gap-3 mt-2">
-            <button
+            <Button variant="compact" aria-pressed={!!wave.boost}
               onClick={() => updateWave('boost', !wave.boost)}
-              className="px-2 py-1 text-xs font-mono rounded transition-colors"
-              style={{
-                background: wave.boost ? accentColor : '#111',
-                color: wave.boost ? '#000' : '#666',
-                border: `1px solid ${wave.boost ? accentColor : 'var(--color-border-light)'}`,
-              }}>
+              className={`px-2 py-1 text-xs font-mono rounded transition-colors ${wave.boost ? 'bg-accent-primary text-text-inverse border-accent-primary' : ''}`}>
               Boost
-            </button>
-            <button
+            </Button>
+            <Button variant="compact" aria-pressed={!!wave.pitchLinear}
               onClick={() => updateWave('pitchLinear', !wave.pitchLinear)}
-              className="px-2 py-1 text-xs font-mono rounded transition-colors"
-              style={{
-                background: wave.pitchLinear ? accentColor : '#111',
-                color: wave.pitchLinear ? '#000' : '#666',
-                border: `1px solid ${wave.pitchLinear ? accentColor : 'var(--color-border-light)'}`,
-              }}>
+              className={`px-2 py-1 text-xs font-mono rounded transition-colors ${wave.pitchLinear ? 'bg-accent-primary text-text-inverse border-accent-primary' : ''}`}>
               Lin.Pitch
-            </button>
-            <button
+            </Button>
+            <Button variant="compact" aria-pressed={!!wave.volFast}
               onClick={() => updateWave('volFast', !wave.volFast)}
-              className="px-2 py-1 text-xs font-mono rounded transition-colors"
-              style={{
-                background: wave.volFast ? accentColor : '#111',
-                color: wave.volFast ? '#000' : '#666',
-                border: `1px solid ${wave.volFast ? accentColor : 'var(--color-border-light)'}`,
-              }}>
+              className={`px-2 py-1 text-xs font-mono rounded transition-colors ${wave.volFast ? 'bg-accent-primary text-text-inverse border-accent-primary' : ''}`}>
               Fast Vol
-            </button>
-            <button
+            </Button>
+            <Button variant="compact" aria-pressed={!!wave.extraOctaves}
               onClick={() => updateWave('extraOctaves', !wave.extraOctaves)}
-              className="px-2 py-1 text-xs font-mono rounded transition-colors"
-              style={{
-                background: wave.extraOctaves ? accentColor : '#111',
-                color: wave.extraOctaves ? '#000' : '#666',
-                border: `1px solid ${wave.extraOctaves ? accentColor : 'var(--color-border-light)'}`,
-              }}>
+              className={`px-2 py-1 text-xs font-mono rounded transition-colors ${wave.extraOctaves ? 'bg-accent-primary text-text-inverse border-accent-primary' : ''}`}>
               +Oct
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -292,16 +263,11 @@ export const PreTrackerControls: React.FC<PreTrackerControlsProps> = ({
           <div className="flex items-center gap-3 flex-wrap">
             <div className="flex gap-1">
               {FLT_LABELS.map((label, i) => (
-                <button key={i}
+                <Button variant="compact" aria-pressed={wave.fltType === i} key={i}
                   onClick={() => updateWave('fltType', i)}
-                  className="px-2 py-1 text-xs font-mono rounded transition-colors"
-                  style={{
-                    background: wave.fltType === i ? accentColor : '#111',
-                    color: wave.fltType === i ? '#000' : '#666',
-                    border: `1px solid ${wave.fltType === i ? accentColor : 'var(--color-border-light)'}`,
-                  }}>
+                  className={`px-2 py-1 text-xs font-mono rounded transition-colors ${wave.fltType === i ? 'bg-accent-primary text-text-inverse border-accent-primary' : ''}`}>
                   {label}
-                </button>
+                </Button>
               ))}
             </div>
             <Knob value={wave.fltResonance} min={0} max={255} step={1}
@@ -376,16 +342,11 @@ export const PreTrackerControls: React.FC<PreTrackerControlsProps> = ({
             <NumberBox label="Chip RAM" value={wave.chipram} min={0} max={65535} onValueChange={(v) => updateWave('chipram', v)} width="56px" />
           </div>
           <div className="flex items-center gap-3 mt-2">
-            <button
+            <Button variant="compact" aria-pressed={!!wave.allow9xx}
               onClick={() => updateWave('allow9xx', wave.allow9xx ? 0 : 1)}
-              className="px-2 py-1 text-xs font-mono rounded transition-colors"
-              style={{
-                background: wave.allow9xx ? accentColor : '#111',
-                color: wave.allow9xx ? '#000' : '#666',
-                border: `1px solid ${wave.allow9xx ? accentColor : 'var(--color-border-light)'}`,
-              }}>
+              className={`px-2 py-1 text-xs font-mono rounded transition-colors ${wave.allow9xx ? 'bg-accent-primary text-text-inverse border-accent-primary' : ''}`}>
               9xx Offset
-            </button>
+            </Button>
           </div>
         </div>
 
@@ -430,16 +391,11 @@ export const PreTrackerControls: React.FC<PreTrackerControlsProps> = ({
         {/* Instrument selector */}
         <div className="flex items-center gap-2 flex-wrap">
           {config.instruments.map((_, i) => (
-            <button key={i}
+            <Button variant="compact" aria-pressed={selectedInst === i} key={i}
               onClick={() => setSelectedInst(i)}
-              className="px-2 py-1 text-xs font-mono rounded transition-colors"
-              style={{
-                background: selectedInst === i ? accentColor : '#111',
-                color: selectedInst === i ? '#000' : '#666',
-                border: `1px solid ${selectedInst === i ? accentColor : 'var(--color-border-light)'}`,
-              }}>
+              className={`px-2 py-1 text-xs font-mono rounded transition-colors ${selectedInst === i ? 'bg-accent-primary text-text-inverse border-accent-primary' : ''}`}>
               {config.instrumentNames[i] || `I${i + 1}`}
-            </button>
+            </Button>
           ))}
         </div>
 
@@ -543,16 +499,11 @@ export const PreTrackerControls: React.FC<PreTrackerControlsProps> = ({
         {/* Instrument selector */}
         <div className="flex items-center gap-2 flex-wrap">
           {config.instruments.map((_, i) => (
-            <button key={i}
+            <Button variant="compact" aria-pressed={selectedInst === i} key={i}
               onClick={() => setSelectedInst(i)}
-              className="px-2 py-1 text-xs font-mono rounded transition-colors"
-              style={{
-                background: selectedInst === i ? accentColor : '#111',
-                color: selectedInst === i ? '#000' : '#666',
-                border: `1px solid ${selectedInst === i ? accentColor : 'var(--color-border-light)'}`,
-              }}>
+              className={`px-2 py-1 text-xs font-mono rounded transition-colors ${selectedInst === i ? 'bg-accent-primary text-text-inverse border-accent-primary' : ''}`}>
               {config.instrumentNames[i] || `I${i + 1}`}
-            </button>
+            </Button>
           ))}
         </div>
 
@@ -626,20 +577,15 @@ export const PreTrackerControls: React.FC<PreTrackerControlsProps> = ({
           <SectionLabel color={accentColor} label="Subsong" />
           <div className="flex items-center gap-2 flex-wrap">
             {Array.from({ length: config.subsongCount }, (_, i) => (
-              <button key={i}
+              <Button variant="compact" key={i}
                 onClick={() => {
                   if (PreTrackerEngine.hasInstance()) {
                     PreTrackerEngine.getInstance().setSubsong(i);
                   }
                 }}
-                className="px-3 py-1.5 text-xs font-mono rounded transition-colors"
-                style={{
-                  background: '#111',
-                  color: accentColor,
-                  border: `1px solid ${accentColor}44`,
-                }}>
+                className="px-3 py-1.5 text-xs font-mono rounded transition-colors">
                 Subsong {i + 1}
-              </button>
+              </Button>
             ))}
           </div>
         </div>
@@ -684,14 +630,9 @@ export const PreTrackerControls: React.FC<PreTrackerControlsProps> = ({
       {/* Tab bar */}
       <div className="flex border-b" style={{ borderColor: dimColor }}>
         {([['waves', 'Waves'], ['instruments', 'Instruments'], ['instseq', 'Cmd Seq'], ['info', 'Info']] as const).map(([id, label]) => (
-          <button key={id}
+          <button role="tab" aria-selected={activeTab === id} key={id}
             onClick={() => setActiveTab(id)}
-            className="px-4 py-2 text-xs font-bold uppercase tracking-wider transition-colors"
-            style={{
-              color: activeTab === id ? accentColor : '#666',
-              borderBottom: activeTab === id ? `2px solid ${accentColor}` : '2px solid transparent',
-              background: activeTab === id ? '#1a0f05' : 'transparent',
-            }}>
+            className={`px-4 py-2 text-xs uppercase tracking-wider transition-colors border-b-2 ${activeTab === id ? 'border-accent-primary text-accent-primary bg-dark-bgSecondary' : 'border-transparent text-text-muted'}`}>
             {label}
           </button>
         ))}

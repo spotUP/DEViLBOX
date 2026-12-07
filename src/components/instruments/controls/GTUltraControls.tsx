@@ -226,12 +226,10 @@ export const GTUltraControls: React.FC<GTUltraControlsProps> = ({
           {WAVEFORM_BITS.map(({ bit, label }) => {
             const active = !!(config.firstwave & (1 << bit));
             return (
-              <button key={bit} onClick={() => toggleWaveBit(bit)}
-                className="px-2.5 py-1 text-xs font-mono rounded transition-colors"
-                style={{ background: active ? accentColor : '#111', color: active ? '#000' : '#666',
-                  border: `1px solid ${active ? accentColor : 'var(--color-border-light)'}` }}>
+              <Button variant="compact" aria-pressed={!!active} key={bit} onClick={() => toggleWaveBit(bit)}
+                className={`px-2.5 py-1 text-xs font-mono rounded transition-colors ${active ? 'bg-accent-primary text-text-inverse border-accent-primary' : ''}`}>
                 {label}
-              </button>
+              </Button>
             );
           })}
         </div>
@@ -315,13 +313,12 @@ export const GTUltraControls: React.FC<GTUltraControlsProps> = ({
         </div>
 
         <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
-          <button className="text-[10px] font-bold uppercase tracking-widest w-full text-left"
-            style={{ color: accentColor, opacity: 0.7 }} onClick={() => setShowEffectRef(!showEffectRef)}>
+          <button className="text-[10px] uppercase tracking-widest w-full text-left text-accent-primary" style={{ opacity: 0.7 }} onClick={() => setShowEffectRef(!showEffectRef)}>
             {showEffectRef ? '[-]' : '[+]'} Pattern Effects
           </button>
           {showEffectRef && (
             <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 mt-2 font-mono text-[9px]">
-              {EFFECT_REF.map((r) => <span key={r} style={{ color: '#999' }}>{r}</span>)}
+              {EFFECT_REF.map((r) => <span key={r} style={{ color: 'var(--color-text-secondary)' }}>{r}</span>)}
             </div>
           )}
         </div>
@@ -370,7 +367,7 @@ export const GTUltraControls: React.FC<GTUltraControlsProps> = ({
   const renderTablesTab = () => (
     <div className="flex flex-col h-full">
       {/* 4 tables side by side */}
-      <div className="flex flex-1 min-h-0 gap-px" style={{ background: '#111' }}>
+      <div className="flex flex-1 min-h-0 gap-px" style={{ background: 'var(--color-bg-tertiary)' }}>
         {TABLE_DEFS.map((td, i) => {
           const ptr = config[td.ptrKey] ?? 0;
           // During playback, follow live execution position; otherwise don't auto-scroll
@@ -379,7 +376,7 @@ export const GTUltraControls: React.FC<GTUltraControlsProps> = ({
           const currentRow = isPlaying && livePos > 0 ? livePos : 0;
           return (
             <div key={td.key} className="flex flex-col flex-1 min-w-0">
-              <div className="flex items-center gap-1 px-1 py-0.5" style={{ background: '#060a08' }}>
+              <div className="flex items-center gap-1 px-1 py-0.5" style={{ background: 'var(--color-bg-tertiary)' }}>
                 <span className="text-[9px] font-bold uppercase" style={{ color: td.color }}>{td.label}</span>
                 <span className="text-[8px] font-mono" style={{ color: td.color, opacity: 0.6 }}>
                   ${hex2(ptr)}{isPlaying && livePos > 0 ? ` @${hex2(livePos)}` : ''}
@@ -407,13 +404,13 @@ export const GTUltraControls: React.FC<GTUltraControlsProps> = ({
 
       {/* Command reference */}
       <div className="px-2 py-1 border-t" style={{ borderColor: dimColor }}>
-        <button className="text-[9px] font-mono w-full text-left" style={{ color: '#666' }}
+        <button className="text-[9px] font-mono w-full text-left text-text-muted"
           onClick={() => setShowTableRef(!showTableRef)}>
           {showTableRef ? '[-]' : '[+]'} Wave Table Commands
         </button>
         {showTableRef && (
           <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 mt-1 font-mono text-[8px]">
-            {WAVE_CMD_REF.map((r) => <span key={r} style={{ color: '#777' }}>{r}</span>)}
+            {WAVE_CMD_REF.map((r) => <span key={r} style={{ color: 'var(--color-text-secondary)' }}>{r}</span>)}
           </div>
         )}
       </div>
@@ -464,7 +461,7 @@ export const GTUltraControls: React.FC<GTUltraControlsProps> = ({
                           const reg = base + offset, val = sidRegisters[chipIdx]?.[reg] ?? 0;
                           return (<React.Fragment key={reg}>
                             <span className="text-text-secondary text-right">{label}</span>
-                            <span style={{ color: val > 0 ? accentColor : '#444' }}>{hex2(val)}</span>
+                            <span style={{ color: val > 0 ? accentColor : 'var(--color-text-muted)' }}>{hex2(val)}</span>
                           </React.Fragment>);
                         })}
                       </div>
@@ -478,7 +475,7 @@ export const GTUltraControls: React.FC<GTUltraControlsProps> = ({
                       const val = sidRegisters[chipIdx]?.[offset] ?? 0;
                       return (<React.Fragment key={offset}>
                         <span className="text-text-secondary text-right">{label}</span>
-                        <span style={{ color: val > 0 ? accentColor : '#444' }}>{hex2(val)}</span>
+                        <span style={{ color: val > 0 ? accentColor : 'var(--color-text-muted)' }}>{hex2(val)}</span>
                       </React.Fragment>);
                     })}
                   </div>
@@ -498,11 +495,8 @@ export const GTUltraControls: React.FC<GTUltraControlsProps> = ({
     <div className="flex flex-col h-full">
       <div className="flex border-b" style={{ borderColor: dimColor }}>
         {([['instrument', 'Instrument'], ['designer', 'Sound Designer'], ['tables', 'Tables'], ['monitor', 'SID Monitor']] as const).map(([id, label]) => (
-          <button key={id} onClick={() => setActiveTab(id)}
-            className="px-4 py-2 text-xs font-bold uppercase tracking-wider transition-colors"
-            style={{ color: activeTab === id ? accentColor : '#666',
-              borderBottom: activeTab === id ? `2px solid ${accentColor}` : '2px solid transparent',
-              background: activeTab === id ? ('#0a1a12') : 'transparent' }}>
+          <button role="tab" aria-selected={activeTab === id} key={id} onClick={() => setActiveTab(id)}
+            className={`px-4 py-2 text-xs uppercase tracking-wider transition-colors border-b-2 ${activeTab === id ? 'border-accent-primary text-accent-primary bg-dark-bgSecondary' : 'border-transparent text-text-muted'}`}>
             {label}
           </button>
         ))}

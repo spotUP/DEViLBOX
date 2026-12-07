@@ -40,6 +40,7 @@
  *   +23..+31 : (skipped)
  */
 
+import { Button } from '@components/ui/Button';
 import React, { useRef, useEffect, useCallback, useState, useMemo } from 'react';
 import type { SidMonConfig, UADEChipRamInfo } from '@/types/instrument';
 import { Knob } from '@components/controls/Knob';
@@ -167,18 +168,14 @@ export const SidMonControls: React.FC<SidMonControlsProps> = ({
           {WAVEFORMS.map((wf, i) => {
             const active = config.waveform === i;
             return (
-              <button key={i}
+              <Button variant="compact" aria-pressed={!!active} key={i}
                 onClick={() => upd('waveform', i as 0 | 1 | 2 | 3)}
-                className="flex flex-col items-center gap-0.5 px-1 py-1.5 rounded transition-colors"
-                style={{
-                  background: active ? accent + '28' : '#0a0012',
-                  border: `1px solid ${active ? accent : '#2a002a'}`,
-                }}>
+                className={`flex flex-col items-center gap-0.5 px-1 py-1.5 rounded transition-colors ${active ? 'bg-accent-primary text-text-inverse border-accent-primary' : ''}`}>
                 <WaveformThumbnail type={wf.type} width={56} height={22} color={active ? accent : '#555'} style="line" />
-                <span className="text-[9px] font-mono leading-tight" style={{ color: active ? accent : '#555' }}>
+                <span className="text-[9px] font-mono leading-tight" style={{ color: active ? accent : 'var(--color-text-muted)' }}>
                   {wf.name}
                 </span>
-              </button>
+              </Button>
             );
           })}
         </div>
@@ -250,16 +247,11 @@ export const SidMonControls: React.FC<SidMonControlsProps> = ({
         <SectionLabel color={accent} label="Filter Mode" />
         <div className="flex gap-2 mb-2">
           {FILTER_MODE_NAMES.map((name, i) => (
-            <button key={i}
+            <Button variant="compact" aria-pressed={config.filterMode === i} key={i}
               onClick={() => upd('filterMode', i)}
-              className="flex-1 py-1.5 text-xs font-mono rounded transition-colors"
-              style={{
-                background: config.filterMode === i ? accent : '#111',
-                color: config.filterMode === i ? '#000' : '#666',
-                border: `1px solid ${config.filterMode === i ? accent : 'var(--color-border-light)'}`,
-              }}>
+              className={`flex-1 py-1.5 text-xs font-mono rounded transition-colors ${config.filterMode === i ? 'bg-accent-primary text-text-inverse border-accent-primary' : ''}`}>
               {name}
-            </button>
+            </Button>
           ))}
         </div>
         <div className="flex gap-4">
@@ -383,9 +375,9 @@ export const SidMonControls: React.FC<SidMonControlsProps> = ({
           width={480}
           height={96}
           className="w-full rounded"
-          style={{ background: '#0a0012', border: `1px solid ${dim}`, imageRendering: 'pixelated' }}
+          style={{ background: 'var(--color-bg-tertiary)', border: `1px solid ${dim}`, imageRendering: 'pixelated' }}
         />
-        <div className="mt-2 text-[10px] font-mono" style={{ color: '#888' }}>
+        <div className="mt-2 text-[10px] font-mono" style={{ color: 'var(--color-text-secondary)' }}>
           {pcmLen > 0
             ? `${pcmLen.toLocaleString()} bytes (${(pcmLen / 1024).toFixed(2)} KB)`
             : 'No PCM data loaded'}
@@ -412,12 +404,12 @@ export const SidMonControls: React.FC<SidMonControlsProps> = ({
               }}
               className="px-2 py-1 text-xs font-mono rounded"
               style={{
-                background: '#0a0012',
+                background: 'var(--color-bg-tertiary)',
                 color: accent,
                 border: `1px solid ${dim}`,
               }}
             />
-            <span className="text-[9px] font-mono" style={{ color: '#666' }}>
+            <span className="text-[9px] font-mono" style={{ color: 'var(--color-text-muted)' }}>
               0 .. {pcmLen}
             </span>
           </label>
@@ -438,12 +430,12 @@ export const SidMonControls: React.FC<SidMonControlsProps> = ({
               }}
               className="px-2 py-1 text-xs font-mono rounded"
               style={{
-                background: '#0a0012',
+                background: 'var(--color-bg-tertiary)',
                 color: accent,
                 border: `1px solid ${dim}`,
               }}
             />
-            <span className="text-[9px] font-mono" style={{ color: '#666' }}>
+            <span className="text-[9px] font-mono" style={{ color: 'var(--color-text-muted)' }}>
               0 .. {pcmLen} (0 = no loop)
             </span>
           </label>
@@ -466,7 +458,7 @@ export const SidMonControls: React.FC<SidMonControlsProps> = ({
               return n > 0 ? `+${n}` : n.toString();
             }}
           />
-          <div className="text-[10px] font-mono" style={{ color: '#888' }}>
+          <div className="text-[10px] font-mono" style={{ color: 'var(--color-text-secondary)' }}>
             -8 .. +7 (signed nibble)
           </div>
         </div>
@@ -485,14 +477,9 @@ export const SidMonControls: React.FC<SidMonControlsProps> = ({
     <div className="flex flex-col h-full">
       <div className="flex items-center border-b" style={{ borderColor: dim }}>
         {TABS.map(({ id, label }) => (
-          <button key={id}
+          <button role="tab" aria-selected={activeTab === id} key={id}
             onClick={() => setActiveTab(id)}
-            className="px-4 py-2 text-xs font-bold uppercase tracking-wider transition-colors"
-            style={{
-              color: activeTab === id ? accent : '#666',
-              borderBottom: activeTab === id ? `2px solid ${accent}` : '2px solid transparent',
-              background: activeTab === id ? ('#1a0010') : 'transparent',
-            }}>
+            className={`px-4 py-2 text-xs uppercase tracking-wider transition-colors border-b-2 ${activeTab === id ? 'border-accent-primary text-accent-primary bg-dark-bgSecondary' : 'border-transparent text-text-muted'}`}>
             {label}
           </button>
         ))}

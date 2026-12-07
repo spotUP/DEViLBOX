@@ -9,6 +9,7 @@
  *  - PatternEditorCanvas: vertical tracker-style arpeggio table editor
  */
 
+import { Button } from '@components/ui/Button';
 import React, { useRef, useEffect, useCallback, useState, useMemo } from 'react';
 import type { DigMugConfig, UADEChipRamInfo } from '@/types/instrument';
 import { Knob } from '@components/controls/Knob';
@@ -180,7 +181,7 @@ export const DigMugControls: React.FC<DigMugControlsProps> = ({
                   onChange={(v) => updateWavetable(slot, parseInt(v))}
                   options={DM_WAVES.map((w, i) => ({ value: String(i), label: `${i}: ${w.name}` }))}
                   className="text-[9px] font-mono border rounded px-1 py-0.5"
-                  style={{ background: '#0a0f00', borderColor: dim, color: accent }}
+                  style={{ background: 'var(--color-bg)', borderColor: dim, color: accent }}
                 />
               </div>
             );
@@ -441,20 +442,19 @@ export const DigMugControls: React.FC<DigMugControlsProps> = ({
             <SectionLabel color={accent} label="Synth Waveform — click + drag to draw" />
             <div className="flex gap-1">
               {(['sine','triangle','square','saw','noise','clear'] as const).map((k) => (
-                <button
+                <Button variant="compact"
                   key={k}
                   onClick={() => applyWavePreset(k)}
                   className="text-[9px] font-mono px-1.5 py-0.5 rounded border uppercase"
-                  style={{ borderColor: dim, color: accent, background: 'rgba(40,80,20,0.2)' }}
                   title={`Fill waveform with ${k}`}
-                >{k}</button>
+                >{k}</Button>
               ))}
             </div>
           </div>
           <canvas
             ref={waveCanvasRef}
             className="w-full rounded border cursor-crosshair"
-            style={{ height: 140, borderColor: dim, background: '#0a0f00', touchAction: 'none' }}
+            style={{ height: 140, borderColor: dim, background: 'var(--color-bg)', touchAction: 'none' }}
             onPointerDown={handleWavePointerDown}
             onPointerMove={handleWavePointerMove}
             onPointerUp={handleWavePointerUp}
@@ -477,7 +477,7 @@ export const DigMugControls: React.FC<DigMugControlsProps> = ({
           <canvas
             ref={pcmCanvasRef}
             className="w-full rounded border"
-            style={{ height: 140, borderColor: dim, background: '#0a0f00' }}
+            style={{ height: 140, borderColor: dim, background: 'var(--color-bg)' }}
           />
           <div className="grid grid-cols-2 gap-3 mt-3">
             <label className="flex flex-col gap-1">
@@ -492,7 +492,7 @@ export const DigMugControls: React.FC<DigMugControlsProps> = ({
                 value={config.loopStart ?? 0}
                 onChange={(e) => updateLoopStart(parseInt(e.target.value || '0', 10))}
                 className="text-xs font-mono border rounded px-2 py-1"
-                style={{ background: '#0a0f00', borderColor: dim, color: accent }}
+                style={{ background: 'var(--color-bg)', borderColor: dim, color: accent }}
               />
             </label>
             <label className="flex flex-col gap-1">
@@ -507,7 +507,7 @@ export const DigMugControls: React.FC<DigMugControlsProps> = ({
                 value={config.loopLength ?? 0}
                 onChange={(e) => updateLoopLength(parseInt(e.target.value || '0', 10))}
                 className="text-xs font-mono border rounded px-2 py-1"
-                style={{ background: '#0a0f00', borderColor: dim, color: accent }}
+                style={{ background: 'var(--color-bg)', borderColor: dim, color: accent }}
               />
             </label>
           </div>
@@ -565,14 +565,9 @@ export const DigMugControls: React.FC<DigMugControlsProps> = ({
     <div className="flex flex-col h-full">
       <div className="flex border-b" style={{ borderColor: dim }}>
         {([['main', 'Parameters'], ['arpeggio', 'Arpeggio'], ['sample', 'Sample']] as const).map(([id, label]) => (
-          <button key={id}
+          <button role="tab" aria-selected={activeTab === id} key={id}
             onClick={() => setActiveTab(id)}
-            className="px-4 py-2 text-xs font-bold uppercase tracking-wider transition-colors"
-            style={{
-              color: activeTab === id ? accent : '#666',
-              borderBottom: activeTab === id ? `2px solid ${accent}` : '2px solid transparent',
-              background: activeTab === id ? ('#0a1400') : 'transparent',
-            }}>
+            className={`px-4 py-2 text-xs uppercase tracking-wider transition-colors border-b-2 ${activeTab === id ? 'border-accent-primary text-accent-primary bg-dark-bgSecondary' : 'border-transparent text-text-muted'}`}>
             {label}
           </button>
         ))}
@@ -583,13 +578,12 @@ export const DigMugControls: React.FC<DigMugControlsProps> = ({
       {uadeChipRam && (
         <div className="flex justify-end px-3 py-2 border-t border-opacity-30"
           style={{ borderColor: dim }}>
-          <button
+          <Button variant="compact"
             className="text-[10px] px-2 py-1 rounded opacity-70 hover:opacity-100 transition-colors"
-            style={{ background: 'rgba(40,80,20,0.3)', color: '#aaff44' }}
             onClick={() => void handleExport()}
           >
             Export .dm (Amiga)
-          </button>
+          </Button>
         </div>
       )}
     </div>

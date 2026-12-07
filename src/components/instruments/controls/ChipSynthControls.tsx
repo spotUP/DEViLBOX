@@ -5,6 +5,7 @@
  * (knobs, selects, toggles) grouped by section. Supports operator tabs for FM synths.
  */
 
+import { Button } from '@components/ui/Button';
 import React, { useState, useCallback, useMemo, useRef, useEffect, useSyncExternalStore } from 'react';
 import { getChipSynthDef, type ChipParameterDef } from '@constants/chipParameters';
 import { Knob } from '@components/controls/Knob';
@@ -57,7 +58,7 @@ const SpeechTextInput: React.FC<{
       }}
       placeholder={placeholder}
       style={{
-        background: '#0d1117',
+        background: 'var(--color-bg-tertiary)',
         color: accent,
         border: `1px solid ${border}`,
         borderRadius: 6,
@@ -290,45 +291,17 @@ export const ChipSynthControls: React.FC<ChipSynthControlsProps> = ({
             />
             {isSpeechText && (
               <>
-                <button
-                  onClick={handlePhonemeToggle}
-                  style={{
-                    padding: '8px 16px',
-                    borderRadius: 6,
-                    border: `1px solid ${showPhonemes ? '#ff6b00' : accentColor}44`,
-                    background: showPhonemes ? '#ff6b0020' : `${accentColor}18`,
-                    color: showPhonemes ? '#ff6b00' : accentColor,
-                    fontSize: 11,
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.05em',
-                    whiteSpace: 'nowrap',
-                    transition: 'all 0.15s',
-                  }}
+                <Button variant="compact" aria-pressed={!!showPhonemes} className={`${showPhonemes ? 'bg-accent-primary text-text-inverse border-accent-primary' : ''}`}
+                  onClick={handlePhonemeToggle} style={{ padding: '8px 16px', borderRadius: 6, fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.05em', whiteSpace: 'nowrap', transition: 'all 0.15s' }}
                   title={showPhonemes ? 'Show normal text mode' : 'Convert to phonemes'}
                 >
                   {showPhonemes ? '🔤 Text' : '🗣 Phonemes'}
-                </button>
-                <button
-                  onClick={() => onSpeak!(textValue)}
-                  style={{
-                    padding: '8px 16px',
-                    borderRadius: 6,
-                    border: `1px solid ${accentColor}44`,
-                    background: `${accentColor}18`,
-                    color: accentColor,
-                    fontSize: 11,
-                    fontWeight: 700,
-                    cursor: 'pointer',
-                    textTransform: 'uppercase',
-                    letterSpacing: '0.05em',
-                    whiteSpace: 'nowrap',
-                    transition: 'background 0.15s',
-                  }}
+                </Button>
+                <Button variant="compact"
+                  onClick={() => onSpeak!(textValue)} style={{ padding: '8px 16px', borderRadius: 6, fontSize: 11, textTransform: 'uppercase', letterSpacing: '0.05em', whiteSpace: 'nowrap', transition: 'background 0.15s' }}
                 >
                   ▶ Speak
-                </button>
+                </Button>
               </>
             )}
           </div>
@@ -372,7 +345,7 @@ export const ChipSynthControls: React.FC<ChipSynthControlsProps> = ({
             onChange={(v) => onParamChange(paramKey, Number(v))}
             options={selectOptions}
             style={{
-              background: '#1e293b',
+              background: 'var(--color-bg-tertiary)',
               color: textColor,
               border: `1px solid ${panelBorder}`,
               borderRadius: 6, padding: '4px 8px',
@@ -510,7 +483,7 @@ export const ChipSynthControls: React.FC<ChipSynthControlsProps> = ({
                 padding: '3px 8px',
                 borderRadius: 4,
                 border: `1px solid ${panelBorder}`,
-                background: '#1e293b',
+                background: 'var(--color-bg-tertiary)',
                 color: accentColor,
                 cursor: 'pointer',
               }}>
@@ -551,7 +524,7 @@ export const ChipSynthControls: React.FC<ChipSynthControlsProps> = ({
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4 }}>
             {Array.from({ length: chipDef.presetCount }, (_, i) => (
-              <button
+              <Button variant="compact" aria-pressed={parameters._program === i} className={`${parameters._program === i ? 'bg-accent-primary text-text-inverse border-accent-primary' : ''}`}
                 key={i}
                 onClick={() => {
                   onLoadPreset(i);
@@ -560,23 +533,10 @@ export const ChipSynthControls: React.FC<ChipSynthControlsProps> = ({
                   if (synthType === 'MAMETMS5220' && TMS5220_PRESET_PHONEMES[i] && onSpeak) {
                     onSpeak(TMS5220_PRESET_PHONEMES[i]);
                   }
-                }}
-                style={{
-                  padding: '4px 10px',
-                  borderRadius: 4,
-                  border: `1px solid ${parameters._program === i ? accentColor : panelBorder}`,
-                  background: parameters._program === i
-                    ? `${accentColor}22`
-                    : ('#1e293b'),
-                  color: parameters._program === i ? accentColor : textColor,
-                  fontSize: 11,
-                  cursor: 'pointer',
-                  fontWeight: parameters._program === i ? 600 : 400,
-                  transition: 'all 0.15s',
-                }}
+                }} style={{ padding: '4px 10px', borderRadius: 4, fontSize: 11, transition: 'all 0.15s' }}
               >
                 {chipDef.presetNames?.[i] ?? `Preset ${i + 1}`}
-              </button>
+              </Button>
             ))}
           </div>
         </div>
@@ -585,31 +545,15 @@ export const ChipSynthControls: React.FC<ChipSynthControlsProps> = ({
       {/* Operator tabs for FM synths */}
       {hasOperators && (
         <div style={{ display: 'flex', gap: 2, marginBottom: 8 }}>
-          <button
-            onClick={() => setActiveOpTab(0)}
-            style={{
-              padding: '4px 12px', borderRadius: '6px 6px 0 0',
-              border: `1px solid ${panelBorder}`,
-              borderBottom: activeOpTab === 0 ? `2px solid ${accentColor}` : `1px solid ${panelBorder}`,
-              background: activeOpTab === 0 ? bgColor : 'transparent',
-              color: activeOpTab === 0 ? accentColor : mutedColor,
-              fontSize: 11, fontWeight: 600, cursor: 'pointer',
-            }}
+          <button role="tab" aria-selected={activeOpTab === 0} className={`border-b-2 ${activeOpTab === 0 ? 'border-accent-primary text-accent-primary bg-dark-bgSecondary' : 'border-transparent text-text-muted'}`}
+            onClick={() => setActiveOpTab(0)} style={{ padding: '4px 12px', borderRadius: '6px 6px 0 0', fontSize: 11 }}
           >
             Global
           </button>
           {Array.from({ length: chipDef.operatorCount! }, (_, i) => (
-            <button
+            <button role="tab" aria-selected={activeOpTab === i + 1} className={`border-b-2 ${activeOpTab === i + 1 ? 'border-accent-primary text-accent-primary bg-dark-bgSecondary' : 'border-transparent text-text-muted'}`}
               key={i + 1}
-              onClick={() => setActiveOpTab(i + 1)}
-              style={{
-                padding: '4px 12px', borderRadius: '6px 6px 0 0',
-                border: `1px solid ${panelBorder}`,
-                borderBottom: activeOpTab === i + 1 ? `2px solid ${accentColor}` : `1px solid ${panelBorder}`,
-                background: activeOpTab === i + 1 ? bgColor : 'transparent',
-                color: activeOpTab === i + 1 ? accentColor : mutedColor,
-                fontSize: 11, fontWeight: 600, cursor: 'pointer',
-              }}
+              onClick={() => setActiveOpTab(i + 1)} style={{ padding: '4px 12px', borderRadius: '6px 6px 0 0', fontSize: 11 }}
             >
               Op {i + 1}
             </button>

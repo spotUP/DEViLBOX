@@ -986,7 +986,7 @@ export const SuperColliderEditor: React.FC<Props> = ({ config, onChange }) => {
 
       {/* Compiler output log — visible only on error */}
       {status.state === 'error' && (
-        <div className="shrink-0 border-t border-dark-border bg-[#0d1117] flex flex-col" style={{ maxHeight: 200 }}>
+        <div className="shrink-0 border-t border-dark-border bg-dark-bgTertiary flex flex-col" style={{ maxHeight: 200 }}>
           <div className="flex items-center justify-between px-3 py-1.5 border-b border-dark-border bg-dark-bgSecondary shrink-0">
             <span className="text-xs font-semibold text-accent-error uppercase tracking-wider">
               sclang output

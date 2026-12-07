@@ -3,6 +3,7 @@
  * Responsive full-width design that shows as many octaves as fit
  */
 
+import { Button } from '@components/ui/Button';
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import type { InstrumentConfig } from '@typedefs/instrument';
 import { ToneEngine } from '@engine/ToneEngine';
@@ -333,7 +334,7 @@ export const TestKeyboard: React.FC<TestKeyboardProps> = ({ instrument }) => {
                 const noteIdx = NOTE_NAMES.indexOf(key.label);
                 const colors = getKeyColors(noteIdx, false);
                 return (
-                  <button
+                  <Button variant="compact" aria-pressed={!!isActive}
                     key={key.note}
                     onContextMenu={(e) => e.preventDefault()}
                     onMouseDown={(e) => {
@@ -356,16 +357,7 @@ export const TestKeyboard: React.FC<TestKeyboardProps> = ({ instrument }) => {
                     onTouchEnd={() => {
                       releaseNote(key.note);
                     }}
-                    className={`
-                      relative border border-ft2-border rounded-b flex-1
-                      transition-colors duration-75 cursor-pointer select-none touch-none
-                      ${isOctaveStart && index > 0 ? 'border-l-2 border-l-gray-300' : ''}
-                    `}
-                    style={{
-                      height: keyHeight,
-                      backgroundColor: isActive ? colors.active : colors.base,
-                      boxShadow: isActive ? `0 4px 12px ${colors.shadow}` : undefined,
-                    }}
+                    className={`relative border border-ft2-border rounded-b flex-1 transition-colors duration-75 cursor-pointer select-none touch-none ${isOctaveStart && index > 0 ? 'border-l-2 border-l-gray-300' : ''} ${isActive ? 'bg-accent-primary text-text-inverse border-accent-primary' : ''}`} style={{ height: keyHeight, boxShadow: isActive ? `0 4px 12px ${colors.shadow}` : undefined }}
                     onMouseEnter={(e) => {
                       if (!activeNotes.has(key.note)) {
                         (e.currentTarget as HTMLButtonElement).style.backgroundColor = colors.hover;
@@ -393,7 +385,7 @@ export const TestKeyboard: React.FC<TestKeyboardProps> = ({ instrument }) => {
                         </div>
                       )}
                     </div>
-                  </button>
+                  </Button>
                 );
               })}
             </div>

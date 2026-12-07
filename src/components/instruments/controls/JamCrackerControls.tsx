@@ -362,7 +362,7 @@ export const JamCrackerControls: React.FC<JamCrackerControlsProps> = ({
           </div>
           <canvas
             ref={canvasRef}
-            className="w-full rounded border border-dark-border bg-[#0a0e14] cursor-crosshair"
+            className="w-full rounded border border-dark-border bg-dark-bgTertiary cursor-crosshair"
             style={{ height: 120, touchAction: 'none' }}
             onPointerDown={handlePointerDown}
             onPointerMove={handlePointerMove}

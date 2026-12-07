@@ -7,6 +7,7 @@
  *   3. Scalar knobs for kick globals, filter, distortion, and per-oscillator params
  */
 
+import { Button } from '@components/ui/Button';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { GeonkickConfig } from '@/types/instrument/exotic';
 import {
@@ -399,23 +400,18 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, onCh
           </div>
           <button
             onClick={() => setShowPresets(!showPresets)}
-            className="px-3 py-1 text-[10px] font-bold uppercase tracking-wider rounded border border-dark-borderLight text-text-muted hover:text-text-secondary"
+            className="px-3 py-1 text-[10px] uppercase tracking-wider rounded border border-dark-borderLight text-text-muted hover:text-text-secondary"
           >
             {showPresets ? 'Hide Presets' : 'Presets'}
           </button>
         </div>
-        <button
+        <Button variant="compact"
           onClick={audition}
           disabled={loading}
-          className="px-4 py-2 text-xs font-bold uppercase tracking-wider rounded border disabled:opacity-50"
-          style={{
-            background: `${accentColor}20`,
-            color: accentColor,
-            borderColor: `${accentColor}66`,
-          }}
+          className="px-4 py-2 text-xs uppercase tracking-wider rounded border disabled:opacity-50"
         >
           Audition
-        </button>
+        </Button>
       </div>
 
       {/* Collapsible preset browser */}
@@ -428,12 +424,12 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, onCh
                 <button
                   key={b.name}
                   onClick={() => setSelectedBundle(b.name)}
-                  className={`px-3 py-1 text-[11px] font-bold rounded border ${
+                  className={`px-3 py-1 text-[11px] rounded border ${
                     active
-                      ? 'border-accent-primary/40'
+                      ? 'bg-accent-primary text-text-inverse border-accent-primary'
                       : 'bg-dark-bgSecondary text-text-muted border-dark-borderLight hover:text-text-secondary'
                   }`}
-                  style={active ? { background: `${accentColor}20`, color: accentColor, borderColor: `${accentColor}66` } : undefined}
+                  aria-pressed={active} data-ui="button"
                 >
                   {b.name}
                   <span className="ml-1 text-[9px] opacity-60">{b.presets.length}</span>
@@ -453,10 +449,10 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, onCh
                       disabled={loading}
                       className={`px-2 py-1 text-left text-[11px] rounded border transition-colors ${
                         active
-                          ? 'border-accent-primary/40'
+                          ? 'bg-accent-primary text-text-inverse border-accent-primary'
                           : 'bg-dark-bgSecondary text-text-secondary border-dark-borderLight hover:border-dark-borderLight'
                       } disabled:opacity-50`}
-                      style={active ? { background: `${accentColor}20`, color: accentColor, borderColor: `${accentColor}66` } : undefined}
+                      aria-pressed={active} data-ui="button"
                     >
                       {entry.name}
                     </button>
@@ -478,10 +474,10 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, onCh
             <button
               key={tab}
               onClick={() => setActiveTab(tab)}
-              className={`flex-1 py-2 text-[11px] font-bold uppercase tracking-wider transition-colors ${
-                active ? 'border-b-2' : 'text-text-muted hover:text-text-secondary'
+              className={`flex-1 py-2 text-[11px] uppercase tracking-wider transition-colors ${
+                active ? 'border-b-2 border-accent-primary text-accent-primary bg-dark-bgSecondary' : 'text-text-muted hover:text-text-secondary'
               }`}
-              style={active ? { color: accentColor, borderColor: accentColor, background: '#252525' } : undefined}
+              role="tab" aria-selected={active}
             >
               {tab}
             </button>
@@ -497,19 +493,19 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, onCh
             <div className="flex gap-2 items-center">
               <button
                 onClick={() => setEnvGroup('kick')}
-                className={`px-3 py-1 text-[11px] font-bold rounded border ${
-                  envGroup === 'kick' ? '' : 'bg-dark-bgSecondary text-text-muted border-dark-borderLight'
+                className={`px-3 py-1 text-[11px] rounded border ${
+                  envGroup === 'kick' ? 'bg-accent-primary text-text-inverse border-accent-primary' : 'bg-dark-bgSecondary text-text-muted border-dark-borderLight'
                 }`}
-                style={envGroup === 'kick' ? { background: `${accentColor}20`, color: accentColor, borderColor: `${accentColor}66` } : undefined}
+                aria-pressed={envGroup === 'kick'} data-ui="button"
               >
                 Kick
               </button>
               <button
                 onClick={() => setEnvGroup('osc')}
-                className={`px-3 py-1 text-[11px] font-bold rounded border ${
-                  envGroup === 'osc' ? '' : 'bg-dark-bgSecondary text-text-muted border-dark-borderLight'
+                className={`px-3 py-1 text-[11px] rounded border ${
+                  envGroup === 'osc' ? 'bg-accent-primary text-text-inverse border-accent-primary' : 'bg-dark-bgSecondary text-text-muted border-dark-borderLight'
                 }`}
-                style={envGroup === 'osc' ? { background: `${accentColor}20`, color: accentColor, borderColor: `${accentColor}66` } : undefined}
+                aria-pressed={envGroup === 'osc'} data-ui="button"
               >
                 Oscillator
               </button>
@@ -521,10 +517,10 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, onCh
                     <button
                       key={i}
                       onClick={() => setSelectedOsc(i)}
-                      className={`w-6 h-6 text-[10px] font-bold rounded border ${
-                        selectedOsc === i ? '' : 'bg-dark-bgSecondary text-text-muted border-dark-borderLight'
+                      className={`w-6 h-6 text-[10px] rounded border ${
+                        selectedOsc === i ? 'bg-accent-primary text-text-inverse border-accent-primary' : 'bg-dark-bgSecondary text-text-muted border-dark-borderLight'
                       }`}
-                      style={selectedOsc === i ? { background: `${accentColor}20`, color: accentColor, borderColor: `${accentColor}66` } : undefined}
+                      aria-pressed={selectedOsc === i} data-ui="button"
                     >
                       {i}
                     </button>
@@ -541,10 +537,10 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, onCh
                   <button
                     key={env.label}
                     onClick={() => (envGroup === 'kick' ? setKickEnvIdx(idx) : setOscEnvIdx(idx))}
-                    className={`px-2 py-1 text-[10px] font-bold rounded border ${
-                      active ? '' : 'bg-dark-bgSecondary text-text-muted border-dark-borderLight'
+                    className={`px-2 py-1 text-[10px] rounded border ${
+                      active ? 'bg-accent-primary text-text-inverse border-accent-primary' : 'bg-dark-bgSecondary text-text-muted border-dark-borderLight'
                     }`}
-                    style={active ? { background: `${accentColor}20`, color: accentColor, borderColor: `${accentColor}66` } : undefined}
+                    aria-pressed={active} data-ui="button"
                   >
                     {env.label}
                   </button>
@@ -677,10 +673,10 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, onCh
                               e.setFilterType(numVal as GeonkickFilterType),
                             )
                           }
-                          className={`px-2 py-1 text-[10px] font-bold rounded border ${
-                            active ? '' : 'bg-dark-bgSecondary text-text-muted border-dark-borderLight'
+                          className={`px-2 py-1 text-[10px] rounded border ${
+                            active ? 'bg-accent-primary text-text-inverse border-accent-primary' : 'bg-dark-bgSecondary text-text-muted border-dark-borderLight'
                           }`}
-                          style={active ? { background: `${accentColor}20`, color: accentColor, borderColor: `${accentColor}66` } : undefined}
+                          aria-pressed={active} data-ui="button"
                         >
                           {label}
                         </button>
@@ -754,14 +750,12 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, onCh
                   <button
                     key={i}
                     onClick={() => setSelectedOsc(i)}
-                    className={`px-3 py-1 text-[11px] font-bold rounded border ${
-                      selectedOsc === i ? '' : 'bg-dark-bgSecondary border-dark-borderLight'
-                    }`}
-                    style={
+                    className={`px-3 py-1 text-[11px] rounded border ${
                       selectedOsc === i
-                        ? { background: `${accentColor}20`, color: accentColor, borderColor: `${accentColor}66` }
-                        : { color: oscEnabled ? '#9ca3af' : '#4b5563' }
-                    }
+                        ? 'bg-accent-primary text-text-inverse border-accent-primary'
+                        : `bg-dark-bgSecondary border-dark-borderLight ${oscEnabled ? 'text-text-secondary' : 'text-text-muted'}`
+                    }`}
+                    aria-pressed={selectedOsc === i} data-ui="button"
                   >
                     Osc {i}
                     {oscEnabled ? '' : ' (off)'}
@@ -862,10 +856,10 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, onCh
                               e.setOscillatorFunction(selectedOsc, numVal as GeonkickOscFunction),
                             )
                           }
-                          className={`px-2 py-1 text-[9px] font-bold rounded border ${
-                            active ? '' : 'bg-dark-bgSecondary text-text-muted border-dark-borderLight'
+                          className={`px-2 py-1 text-[9px] rounded border ${
+                            active ? 'bg-accent-primary text-text-inverse border-accent-primary' : 'bg-dark-bgSecondary text-text-muted border-dark-borderLight'
                           }`}
-                          style={active ? { background: `${accentColor}20`, color: accentColor, borderColor: `${accentColor}66` } : undefined}
+                          aria-pressed={active} data-ui="button"
                         >
                           {label}
                         </button>
@@ -960,10 +954,10 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, onCh
                               e.setOscillatorFilterType(selectedOsc, numVal as GeonkickFilterType),
                             )
                           }
-                          className={`px-2 py-1 text-[10px] font-bold rounded border ${
-                            active ? '' : 'bg-dark-bgSecondary text-text-muted border-dark-borderLight'
+                          className={`px-2 py-1 text-[10px] rounded border ${
+                            active ? 'bg-accent-primary text-text-inverse border-accent-primary' : 'bg-dark-bgSecondary text-text-muted border-dark-borderLight'
                           }`}
-                          style={active ? { background: `${accentColor}20`, color: accentColor, borderColor: `${accentColor}66` } : undefined}
+                          aria-pressed={active} data-ui="button"
                         >
                           {label}
                         </button>
