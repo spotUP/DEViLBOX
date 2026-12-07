@@ -9,7 +9,7 @@
 import type { FormatThemeDescriptor, FormatThemeDevice, FormatThemeRegistry } from './formatTheme';
 
 /** One card of the mock, with the mock's own key names. */
-interface DeviceCard {
+export interface DeviceCard {
   chrome: string; chromeText: string;
   bg: string; alt: string; beat: string; cur: string; curText: string;
   note: string; ins: string; vol: string; fx: string; num: string; numBeat: string;
@@ -20,7 +20,7 @@ interface DeviceCard {
 
 const FONT = "'Unscii8', monospace";
 
-function look(device: FormatThemeDevice, c: DeviceCard): FormatThemeDescriptor {
+export function look(device: FormatThemeDevice, c: DeviceCard): FormatThemeDescriptor {
   return {
     roles: {
       rowBg: c.bg, rowAltBg: c.beat, rowAltBg2: c.beat,

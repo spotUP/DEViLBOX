@@ -18,6 +18,7 @@ import type { ThemeSnapshot } from '@engine/renderer/worker-types';
 import type { Theme, ThemeColors } from './useThemeStore';
 import { FORMAT_THEME_PALETTES } from '@generated/formatThemePalettes';
 import { DEVICE_LOOKS } from './deviceLooks';
+import { withCardLooks } from './cardLooks';
 
 /** The 17 pattern-editor roles of thoughts/shared/design/editor-palettes/palettes.json (schema 3). */
 export type FormatThemeRole =
@@ -66,7 +67,11 @@ export type FormatThemeTreatment =
   | 'textShadow'  // one pixel drop shadow on panel text
   | 'lcdGhost'    // LCD ghosting on glyphs
   | 'dotMatrix'   // pixel-grid overlay on the screen
-  | 'cursorOutline'; // pattern cursor cell is an outline box, no fill
+  | 'cursorOutline' // pattern cursor cell is an outline box, no fill
+  | 'pixelFont' // the look's bitmap font at its native cell (size pin in index.css, src/stores/cardLooks.ts)
+  | 'buttonFace' // buttons in the editor's own face, border and text colours
+  | 'labelText' // field labels in the editor's label colour
+  | 'sideList'; // order and instrument lists in the editor's list colours
 
 /** Everything a format theme carries that is not a colour token. */
 export interface FormatThemeLayers {
@@ -106,10 +111,10 @@ export interface FormatThemeRegistry {
 }
 
 /** Keyed by lower-case FORMAT_REGISTRY key (file-name detection), one platform entry per original editor. */
-export const formatThemeRegistry: FormatThemeRegistry = {
+export const formatThemeRegistry: FormatThemeRegistry = withCardLooks({
   formats: { ...FORMAT_THEME_PALETTES.formats, ...DEVICE_LOOKS.formats },
   platforms: { ...FORMAT_THEME_PALETTES.platforms, ...DEVICE_LOOKS.platforms },
-};
+});
 
 export interface FormatThemeSelection {
   formatThemesEnabled: boolean;

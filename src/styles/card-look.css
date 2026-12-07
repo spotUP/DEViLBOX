@@ -1,0 +1,79 @@
+/*
+ * Structural treatments of the design cards (src/stores/cardLooks.ts): fonts, button
+ * faces and bevels, list colours, label colours and glyph treatments, as drawn in
+ * thoughts/shared/design/editor-palettes/index.html. Keyed on `data-format-treatments`
+ * (set by applyTheme); colours come from the look's `--ft-*` variables and theme tokens.
+ * The font size pin for `pixelFont` is with the other pixel-font rules in src/index.css.
+ * ProTracker 2.3 and the handheld devices have their own files.
+ */
+@font-face { font-family: 'PressStart2P'; src: url('/fonts/pressstart2p.ttf') format('truetype'); font-display: swap; }
+@font-face { font-family: 'X16Petscii'; src: url('/fonts/x16-petscii.ttf') format('truetype'); font-display: swap; }
+@font-face { font-family: 'Atari8'; src: url('/fonts/atari8.ttf') format('truetype'); font-display: swap; }
+@font-face { font-family: 'AtariST'; src: url('/fonts/atarist.ttf') format('truetype'); font-display: swap; }
+@font-face { font-family: 'ZXSpectrum'; src: url('/fonts/zxspectrum.ttf') format('truetype'); font-display: swap; }
+@font-face { font-family: 'MSX1'; src: url('/fonts/msx.woff2') format('woff2'); font-display: swap; }
+@font-face { font-family: 'NecApc3'; src: url('/fonts/nec-apc3.ttf') format('truetype'); font-display: swap; }
+@font-face { font-family: 'IbmVga8x16'; src: url('/fonts/ibm-vga-8x16.ttf') format('truetype'); font-display: swap; }
+@font-face { font-family: 'TopazUnicode'; src: url('/fonts/topaz-unicode-ks13.ttf') format('truetype'); font-display: swap; }
+
+/* Machines with one letter case (Commodore 64 screen codes). */
+[data-format-treatments~="pixelFont"] body {
+  text-transform: var(--ft-case, none);
+}
+
+/* Button face in the editor's own colours (mock class `btnc`: 2 px border). */
+[data-format-treatments~="buttonFace"] :is(.ft2-btn, .ft2-arrow, [data-ui="button"]) {
+  background: var(--ft-btn-bg, var(--color-bg-active));
+  color: var(--ft-btn-text, var(--color-text-secondary));
+  border: 2px solid var(--ft-btn-border, var(--color-border-light));
+  border-radius: 0;
+}
+
+/* Raised buttons: light on top and left, dark on bottom and right; pressed swaps them. */
+[data-format-treatments~="bevel"] :is(.ft2-btn, .ft2-arrow, [data-ui="button"]) {
+  border-style: solid;
+  border-color: var(--ft-bevel-light) var(--ft-bevel-dark) var(--ft-bevel-dark) var(--ft-bevel-light);
+  border-radius: 0;
+}
+[data-format-treatments~="bevel"] :is(.ft2-btn, .ft2-arrow, [data-ui="button"]):active:not(:disabled),
+[data-format-treatments~="bevel"] .ft2-btn.ft2-btn-active {
+  border-color: var(--ft-bevel-dark) var(--ft-bevel-light) var(--ft-bevel-light) var(--ft-bevel-dark);
+}
+
+/* No bevels, no shadows: the button is its text on the panel. */
+[data-format-treatments~="flat"] :is(.ft2-btn, .ft2-arrow, [data-ui="button"]) {
+  border-color: transparent;
+  box-shadow: none;
+}
+
+/* Half-bright copy of every glyph one pixel to the right (X68000 text plane). */
+[data-format-treatments~="echo"] body {
+  text-shadow: 1px 0 0 color-mix(in srgb, currentColor 50%, #000);
+}
+
+/* Sunken value fields and inputs. */
+[data-format-treatments~="insetInput"] :is(.ft2-numeric-value, [data-ui="select"], input:not([type="checkbox"], [type="radio"], [type="range"])) {
+  border-style: solid;
+  border-color: var(--color-border) var(--color-border-light) var(--color-border-light) var(--color-border);
+  border-radius: 0;
+}
+
+/* Value fields are black windows with the pattern's note colour. */
+[data-format-treatments~="darkInput"] .ft2-numeric-value {
+  background: #000;
+  color: var(--color-cell-note);
+  border-radius: 0;
+}
+
+[data-format-treatments~="labelText"] .ft2-numeric-label {
+  color: var(--ft-label-text);
+}
+
+/* Order list and instrument list in the editor's list colours; the selected row keeps the cursor colours. */
+[data-format-treatments~="sideList"] :is([data-order-list], :has(> .instrument-list-item)) {
+  background: var(--ft-side-bg, var(--color-bg-secondary));
+  color: var(--ft-side-text, inherit);
+}
+[data-format-treatments~="sideList"] :is([data-order-list] [draggable]:not([data-current]), .instrument-list-item:not(.bg-ft2-cursor)) {
+  color: var(--ft-side-text, inherit);
+}

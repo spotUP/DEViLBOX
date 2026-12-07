@@ -2793,13 +2793,14 @@ button[class*="rounded"] {
  * Any other font-size (Tailwind text-[10px], text-xs, text-sm...) scales the
  * outline so one font pixel covers a fraction of a screen pixel. Every text is
  * pinned to the native cell, as hardcore.css does; weight, slant and tracking
- * would smear or shift the pixels too.
+ * would smear or shift the pixels too. Card looks (pixelFont) name their own
+ * cell in --ft-font-px / --ft-font-row: some fonts are drawn for 16 px.
  */
-:is([data-format-treatments~="panelBevel"], [data-format-device]) body,
-:is([data-format-treatments~="panelBevel"], [data-format-device]) body * {
+:is([data-format-treatments~="panelBevel"], [data-format-treatments~="pixelFont"], [data-format-device]) body,
+:is([data-format-treatments~="panelBevel"], [data-format-treatments~="pixelFont"], [data-format-device]) body * {
   font-family: var(--theme-font-mono) !important;
-  font-size: 8px !important;
-  line-height: 12px !important;
+  font-size: var(--ft-font-px, 8px) !important;
+  line-height: var(--ft-font-row, 12px) !important;
   font-weight: 400 !important;
   font-style: normal !important;
   letter-spacing: 0 !important;
@@ -2816,8 +2817,8 @@ button[class*="rounded"] {
  * would by inheritance. Sizes between 8 and 16 stay at 8.
  * shortcut: a small-size wrapper inside large text does not pass 8px to its unclassed children; give those the class if it shows.
  */
-:is([data-format-treatments~="panelBevel"], [data-format-device]) body :is([class~="text-base"], [class~="text-lg"], [class~="text-xl"], [class~="text-2xl"], [class~="text-3xl"], [class~="text-4xl"], [class~="text-5xl"], [class~="text-6xl"], [class~="text-[16px]"], [class~="text-[18px]"], [class~="text-[20px]"], [class~="text-[22px]"], [class~="text-[27px]"], [class~="text-[28px]"]),
-:is([data-format-treatments~="panelBevel"], [data-format-device]) body :is([class~="text-base"], [class~="text-lg"], [class~="text-xl"], [class~="text-2xl"], [class~="text-3xl"], [class~="text-4xl"], [class~="text-5xl"], [class~="text-6xl"], [class~="text-[16px]"], [class~="text-[18px]"], [class~="text-[20px]"], [class~="text-[22px]"], [class~="text-[27px]"], [class~="text-[28px]"]) :not([class~="text-xs"], [class~="text-sm"], [class~="text-tracker"], [class~="text-[6px]"], [class~="text-[7px]"], [class~="text-[8px]"], [class~="text-[9px]"], [class~="text-[10px]"], [class~="text-[11px]"], [class~="text-[12px]"], [class~="text-[13px]"], [class~="text-[14px]"]) {
-  font-size: 16px !important;
-  line-height: 24px !important;
+:is([data-format-treatments~="panelBevel"], [data-format-treatments~="pixelFont"], [data-format-device]) body :is([class~="text-base"], [class~="text-lg"], [class~="text-xl"], [class~="text-2xl"], [class~="text-3xl"], [class~="text-4xl"], [class~="text-5xl"], [class~="text-6xl"], [class~="text-[16px]"], [class~="text-[18px]"], [class~="text-[20px]"], [class~="text-[22px]"], [class~="text-[27px]"], [class~="text-[28px]"]),
+:is([data-format-treatments~="panelBevel"], [data-format-treatments~="pixelFont"], [data-format-device]) body :is([class~="text-base"], [class~="text-lg"], [class~="text-xl"], [class~="text-2xl"], [class~="text-3xl"], [class~="text-4xl"], [class~="text-5xl"], [class~="text-6xl"], [class~="text-[16px]"], [class~="text-[18px]"], [class~="text-[20px]"], [class~="text-[22px]"], [class~="text-[27px]"], [class~="text-[28px]"]) :not([class~="text-xs"], [class~="text-sm"], [class~="text-tracker"], [class~="text-[6px]"], [class~="text-[7px]"], [class~="text-[8px]"], [class~="text-[9px]"], [class~="text-[10px]"], [class~="text-[11px]"], [class~="text-[12px]"], [class~="text-[13px]"], [class~="text-[14px]"]) {
+  font-size: calc(2 * var(--ft-font-px, 8px)) !important;
+  line-height: calc(2 * var(--ft-font-row, 12px)) !important;
 }
