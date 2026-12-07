@@ -8,6 +8,7 @@
  */
 
 import type React from 'react';
+import { useThemeStore } from '@stores/useThemeStore';
 
 /** Darken a hex color to ~20% brightness for dim backgrounds. */
 function hexToDim(hex: string): string {
@@ -42,10 +43,31 @@ export function useInstrumentColors(
   brandColor: string,
   opts?: { knob?: string; dim?: string },
 ): InstrumentColors {
+  // A format look (ProTracker 2.3, the design cards) owns every surface: the editor then takes
+  // the look's text and border colours and the panel tokens of src/styles/treatment-tokens.css
+  // instead of the instrument's brand colour. Callers append hex alpha, so these stay hex.
+  const look = useThemeStore((s) => {
+    const theme = s.getCurrentTheme();
+    return theme.layers?.treatments?.length ? `${theme.colors.text}|${theme.colors.border}` : '';
+  });
+  const panelBg = '';
+  if (look) {
+    const [text, border] = look.split('|');
+    return {
+      accent: text,
+      knob: text,
+      dim: border,
+      panelBg,
+      panelStyle: {
+        background: 'var(--ft-panel-bg, var(--color-bg-secondary))',
+        backgroundOrigin: 'border-box',
+        borderColor: 'var(--ft-panel-border, var(--color-border))',
+      },
+    };
+  }
   const accent = brandColor;
   const knob = (opts?.knob ?? brandColor);
   const dim = (opts?.dim ?? hexToDim(brandColor));
-  const panelBg = '';
   // A translucent wash of the accent, not the opaque `dim`: the editor's own
   // background shows through the module panels. Before April the panel class
   // was built at runtime (`bg-[${dim}]`), which Tailwind never generates, so the

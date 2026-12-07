@@ -45,56 +45,7 @@
   backdrop-filter: none;
 }
 
-/* ── Raised frames: buttons, select trigger, tabs, panels, popups ───────── */
-
-[data-format-treatments~="panelBevel"] :is(
-  [data-ui="button"]:not(.ft2-btn),
-  [data-ui="select"],
-  [data-ui="modal"],
-  [role="dialog"]:not([data-ui]), /* one-off dialogs outside <Modal> (Settings) */
-  [data-ui="modal-header"],
-  [data-ui="modal-footer"],
-  [data-ui="modal-close"],
-  [data-ui="toast"],
-  [data-ui="bottom-sheet"],
-  [data-ui="menu"],
-  [data-ui="knob-popup"],
-  [data-context-menu],
-  [data-anchored-popover],
-  [role="tab"],
-  [role="tooltip"],
-  .panel,
-  .btn-compact,
-  .context-menu-btn
-),
-[data-format-treatments~="panelBevel"] :is([data-ui="button"]:not(.ft2-btn), [data-ui="select"], [data-ui="modal-close"], [role="tab"]):hover,
-/* Generic panels and value boxes: a full 1px token border on a surface colour. */
-[data-format-treatments~="panelBevel"] body [class~="border"]:where([class~="border-dark-border"], [class~="border-dark-borderLight"]):where(:not(input, textarea, select, [data-ui="fader-track"])),
-/* Buttons built inline instead of through <Button>: any with a background or a full border. */
-[data-format-treatments~="panelBevel"] body button:where([class^="bg-"], [class*=" bg-"], [class~="border"]):where(:not(.toggle-switch, .switch3way-option, .ft2-arrow, .ft2-btn)) {
-  background: var(--ft-raised);
-  background-origin: border-box;
-  border-color: transparent;
-  box-shadow: none;
-  transition: none;
-}
-
-/* One text colour on every button face, as on the card. */
-[data-format-treatments~="panelBevel"] :is([data-ui="button"]:not(.ft2-btn), [data-ui="modal-close"], [role="tab"], .btn-compact, .context-menu-btn),
-[data-format-treatments~="panelBevel"] :is([data-ui="button"]:not(.ft2-btn), [data-ui="modal-close"], [role="tab"]):hover {
-  color: var(--color-text);
-}
-
-/* Pressed, selected and "on" differ only by bevel, as in pt23-look.css. */
-[data-format-treatments~="panelBevel"] :is([data-ui="button"]:not(.ft2-btn), [data-ui="select"], [data-ui="modal-close"], [role="tab"], .btn-compact, .context-menu-btn):active:not(:disabled),
-[data-format-treatments~="panelBevel"] :is([role="tab"][aria-selected="true"], button[aria-pressed="true"], button[aria-checked="true"]):not(.toggle-switch),
-[data-format-treatments~="panelBevel"] body button:is([class^="bg-"], [class*=" bg-"], [class~="border"]):not(.toggle-switch, .switch3way-option, .ft2-arrow):active:not(:disabled),
-/* An inline button with a tinted accent background (bg-accent-primary/20) is the app's "on" state. */
-[data-format-treatments~="panelBevel"] body button:is([class*=" bg-accent-primary/"], [class*=" bg-accent-highlight/"], [class*=" bg-accent-secondary/"], [class^="bg-accent-primary/"]):not(.toggle-switch, .switch3way-option) {
-  background: var(--ft-sunken);
-  background-origin: border-box;
-  border-color: transparent;
-}
+/* Faces of buttons, select trigger, tabs, panels, popups and inputs: treatment-tokens.css. */
 
 /* Button text: PT2 capitals, regular weight (repo rule: no bold button text). */
 [data-format-treatments~="panelBevel"] :is([data-ui="button"]:not(.ft2-btn), [data-ui="select"], [role="tab"], [role="menuitem"], [data-ui="menu"] button, .btn-compact, .context-menu-btn, .switch3way-option),
@@ -120,11 +71,6 @@
   text-shadow: none;
 }
 
-/* A select trigger is a button: same caption colour, also on hover (owner 2026-12-07). */
-[data-format-treatments~="panelBevel"] :is([data-ui="select"], [data-ui="select"]:hover) {
-  color: var(--color-text);
-}
-
 [data-format-treatments~="panelBevel"] [data-ui="button"]:not(.ft2-btn).btn-danger,
 [data-format-treatments~="panelBevel"] [data-ui="button"]:not(.ft2-btn).btn-danger:hover {
   color: var(--color-error);
@@ -134,7 +80,7 @@
 
 /* Each item is a raised button, stacked; hover inverts the bevel (owner 2026-12-07). */
 [data-format-treatments~="panelBevel"] :is([role="menuitem"], [data-ui="menu"] button) {
-  background: var(--ft-raised);
+  background: var(--ft-control-bg);
   color: var(--color-text);
   transition: none;
 }
@@ -146,22 +92,12 @@
 /* All surface colours are the one panel grey, so the hover/keyboard row needs its own mark. */
 [data-format-treatments~="panelBevel"] [role="menuitem"]:is(:hover, [class~="bg-dark-bgHover"]):not([aria-disabled="true"]),
 [data-format-treatments~="panelBevel"] [data-ui="menu"] button:hover:not(:disabled) {
-  background: var(--ft-sunken);
+  background: var(--ft-control-bg-active);
   color: var(--ft-value-text, var(--color-text));
   text-shadow: none;
 }
 
-/* ── Text and number inputs: sunken box (pt2-clone drawFramework2), value colour ── */
-
-[data-format-treatments~="panelBevel"] body :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), textarea, select) {
-  background: var(--ft-sunken);
-  background-origin: border-box;
-  border-color: transparent;
-  box-shadow: none;
-  color: var(--ft-value-text, var(--color-text));
-  text-shadow: none;
-  transition: none;
-}
+/* ── Text and number inputs (sunken box: treatment-tokens.css) ── */
 
 [data-format-treatments~="panelBevel"] body :is(input, textarea, select):focus-visible {
   outline: 1px solid var(--color-accent);
@@ -198,7 +134,7 @@
 
 [data-format-treatments~="panelBevel"] [data-ui="fader-track"],
 [data-format-treatments~="panelBevel"] [data-ui="fader-track"]:hover {
-  background: var(--ft-sunken);
+  background: var(--ft-control-bg-active);
   background-origin: border-box;
   border-color: transparent;
 }
@@ -212,11 +148,11 @@
 }
 
 [data-format-treatments~="panelBevel"] [data-ui="pitch-groove"] {
-  background: var(--ft-sunken) !important;
+  background: var(--ft-control-bg-active) !important;
 }
 
 [data-format-treatments~="panelBevel"] [data-ui="pitch-handle"] {
-  background: var(--ft-raised) !important;
+  background: var(--ft-control-bg) !important;
   background-origin: border-box !important;
   border-color: transparent;
   border-radius: 0;
@@ -244,14 +180,14 @@
 /* ── Toggle: raised when off, sunken when on. Colours are inline in Toggle.tsx, hence !important. ── */
 
 [data-format-treatments~="panelBevel"] .toggle-switch {
-  background: var(--ft-raised) !important;
+  background: var(--ft-control-bg) !important;
   border: 0 !important;
   padding: 4px; /* the 2px inline border is gone: keep the thumb travel */
   transition: none;
 }
 
 [data-format-treatments~="panelBevel"] .toggle-switch.toggle-on {
-  background: var(--ft-sunken) !important;
+  background: var(--ft-control-bg-active) !important;
 }
 
 [data-format-treatments~="panelBevel"] .toggle-thumb {
@@ -267,7 +203,7 @@
 /* ── Switch3Way: sunken slot, raised block over the active option ───────── */
 
 [data-format-treatments~="panelBevel"] .switch3way-track {
-  background: var(--ft-sunken);
+  background: var(--ft-control-bg-active);
   border: 0;
 }
 
@@ -288,12 +224,12 @@
 }
 
 [data-format-treatments~="panelBevel"] ::-webkit-scrollbar-track {
-  background: var(--ft-sunken);
+  background: var(--ft-control-bg-active);
 }
 
 [data-format-treatments~="panelBevel"] ::-webkit-scrollbar-thumb,
 [data-format-treatments~="panelBevel"] ::-webkit-scrollbar-thumb:hover {
-  background: var(--ft-raised);
+  background: var(--ft-control-bg);
   /* 1px clear edge: the thumb sits inside the groove's sunken frame instead of over it */
   border: 1px solid transparent;
   background-clip: padding-box;

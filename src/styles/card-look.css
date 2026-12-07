@@ -4,6 +4,8 @@
  * thoughts/shared/design/editor-palettes/index.html. Keyed on `data-format-treatments`
  * (set by applyTheme); colours come from the look's `--ft-*` variables and theme tokens.
  * The font size pin for `pixelFont` is with the other pixel-font rules in src/index.css.
+ * Colours of button faces, bevels and inputs are tokens in treatment-tokens.css; this file
+ * keeps the structure (border width and style, radius) and the parts outside those roles.
  * ProTracker 2.3 and the handheld devices have their own files.
  */
 @font-face { font-family: 'PressStart2P'; src: url('/fonts/pressstart2p.ttf') format('truetype'); font-display: swap; }
@@ -23,37 +25,20 @@
 
 /* Button face in the editor's own colours (mock class `btnc`: 2 px border). */
 [data-format-treatments~="buttonFace"] :is(.ft2-btn, .ft2-arrow, [data-ui="button"]) {
-  background: var(--ft-btn-bg, var(--color-bg-active));
-  color: var(--ft-btn-text, var(--color-text-secondary));
-  border: 2px solid var(--ft-btn-border, var(--color-border-light));
+  border-width: 2px;
+  border-style: solid;
   border-radius: 0;
 }
 
 /* Raised buttons: light on top and left, dark on bottom and right; pressed swaps them. */
 [data-format-treatments~="bevel"] :is(.ft2-btn, .ft2-arrow, [data-ui="button"]) {
   border-style: solid;
-  border-color: var(--ft-bevel-light) var(--ft-bevel-dark) var(--ft-bevel-dark) var(--ft-bevel-light);
   border-radius: 0;
-}
-[data-format-treatments~="bevel"] :is(.ft2-btn, .ft2-arrow, [data-ui="button"]):active:not(:disabled),
-[data-format-treatments~="bevel"] .ft2-btn.ft2-btn-active {
-  border-color: var(--ft-bevel-dark) var(--ft-bevel-light) var(--ft-bevel-light) var(--ft-bevel-dark);
-}
-
-/* No bevels, no shadows: the button is its text on the panel. */
-[data-format-treatments~="flat"] :is(.ft2-btn, .ft2-arrow, [data-ui="button"]) {
-  border-color: transparent;
-  box-shadow: none;
 }
 
 /* Vector screen (mock class `vec`): no button fills, every stroke and glyph glows in its own colour. */
 [data-format-treatments~="vector"] body {
   text-shadow: 0 0 1px currentColor, 0 0 4px color-mix(in srgb, currentColor 45%, transparent);
-}
-[data-format-treatments~="vector"] :is(.ft2-btn, .ft2-arrow, [data-ui="button"]) {
-  background: transparent;
-  border-color: currentColor;
-  box-shadow: inset 0 0 2px color-mix(in srgb, currentColor 50%, transparent), 0 0 2px color-mix(in srgb, currentColor 50%, transparent);
 }
 
 /* Half-bright copy of every glyph one pixel to the right (X68000 text plane). */
@@ -76,9 +61,6 @@
   box-shadow: inset 1px 1px 0 var(--ft-bar-dark), inset -1px -1px 0 var(--ft-bar-light);
   border-radius: 0;
 }
-[data-format-treatments~="chromeBlock"] .ft2-btn.ft2-btn-active {
-  background: var(--color-bg-secondary);
-}
 [data-format-treatments~="chromeBlock"] :is([data-order-list], :has(> .instrument-list-item)) {
   background: var(--color-tracker-row-even);
   color: var(--color-cell-note);
@@ -87,14 +69,13 @@
 /* Sunken value fields and inputs. */
 [data-format-treatments~="insetInput"] :is(.ft2-numeric-value, [data-ui="select"], input:not([type="checkbox"], [type="radio"], [type="range"])) {
   border-style: solid;
-  border-color: var(--color-border) var(--color-border-light) var(--color-border-light) var(--color-border);
   border-radius: 0;
 }
 
 /* Value fields are black windows with the pattern's note colour. */
 [data-format-treatments~="darkInput"] .ft2-numeric-value {
-  background: #000;
-  color: var(--color-cell-note);
+  background: var(--ft-input-bg);
+  color: var(--ft-input-text);
   border-radius: 0;
 }
 

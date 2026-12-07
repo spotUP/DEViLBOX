@@ -30,7 +30,7 @@
 [data-format-treatments~="panelBevel"] .ft2-numeric-value,
 [data-format-treatments~="panelBevel"] .ft2-arrow,
 [data-format-treatments~="panelBevel"] .ft2-arrow:hover {
-  background: var(--ft-raised);
+  background: var(--ft-control-bg);
   border: 0;
   border-radius: 0;
   font-weight: 400;
@@ -48,7 +48,7 @@
 [data-format-treatments~="panelBevel"] .ft2-btn:active:not(:disabled),
 [data-format-treatments~="panelBevel"] .ft2-btn-active,
 [data-format-treatments~="panelBevel"] .ft2-arrow:active {
-  background: var(--ft-sunken);
+  background: var(--ft-control-bg-active);
   color: var(--color-text);
 }
 

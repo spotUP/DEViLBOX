@@ -458,6 +458,7 @@ export const CategorizedSynthSelector: React.FC<CategorizedSynthSelectorProps> =
         <div className="flex flex-wrap gap-1.5">
           <button
             onClick={() => setSelectedCategory(null)}
+            aria-pressed={selectedCategory === null}
             className={`px-3 py-1 text-xs rounded-full border transition-all ${
               selectedCategory === null
                 ? 'bg-accent-primary text-dark-bg border-accent-primary'
@@ -472,6 +473,7 @@ export const CategorizedSynthSelector: React.FC<CategorizedSynthSelectorProps> =
               <button
                 key={cat.id}
                 onClick={() => setSelectedCategory(selectedCategory === cat.id ? null : cat.id)}
+                aria-pressed={selectedCategory === cat.id}
                 className={`px-3 py-1 text-xs rounded-full border transition-all ${
                   selectedCategory === cat.id
                     ? 'bg-accent-primary text-dark-bg border-accent-primary'
@@ -502,7 +504,7 @@ export const CategorizedSynthSelector: React.FC<CategorizedSynthSelectorProps> =
             onClick={() => setExpandedCategory(
               expandedCategory === category.id ? null : category.id
             )}
-            className="w-full flex items-center justify-between mb-3 group"
+            className="w-full flex items-center justify-between mb-3 group text-left"
           >
             <div>
               <h3 className="text-sm font-semibold text-text-primary">{category.name}</h3>

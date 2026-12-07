@@ -1,0 +1,190 @@
+/*
+ * Treatment tokens: the one place where a format look says what a control, a panel and an
+ * input look like (owner 2026-12-07: "dont we use tokens for our new themes? why do their
+ * components spread so much? make it consistent").
+ *
+ * Part 1 maps each treatment (data-format-treatments, set by applyTheme) to surface tokens.
+ * Part 2 is the only consumer: one selector list per role (control, pressed control, panel,
+ * input). A new look defines tokens in part 1; a new shared component joins a list in part 2.
+ * Nothing else lists components per look.
+ *
+ * A token has no default on :root on purpose: every consumer rule is gated on the treatments
+ * that define its token, so with no look active no rule here matches and the app keeps its
+ * own classes (.btn-primary, .btn-danger, ... differ per variant; one default cannot name them).
+ *
+ * Imported after pt23-look.css (source of --ft-raised / --ft-sunken) and before
+ * pt23-components.css and card-look.css, whose remaining rules refine single components.
+ */
+
+/* ── Part 1: tokens per treatment ───────────────────────────────────────── */
+
+/* ProTracker 2.3: raised grey faces, sunken when pressed, sunken value boxes. */
+[data-format-treatments~="panelBevel"] {
+  --ft-control-bg: var(--ft-raised);
+  --ft-control-bg-hover: var(--ft-raised);
+  --ft-control-bg-active: var(--ft-sunken);
+  --ft-control-text: var(--color-text);
+  --ft-control-text-active: var(--color-text);
+  --ft-control-border: transparent; /* the bevel is painted under the border box */
+  --ft-control-shadow: none;
+  --ft-panel-bg: var(--ft-raised);
+  --ft-panel-border: transparent;
+  --ft-input-bg: var(--ft-sunken);
+  --ft-input-text: var(--ft-value-text, var(--color-text));
+  --ft-input-border: transparent;
+}
+
+/* Button face in the editor's own colours (mock class `btnc`). */
+[data-format-treatments~="buttonFace"] {
+  --ft-control-bg: var(--ft-btn-bg, var(--color-bg-active));
+  --ft-control-text: var(--ft-btn-text, var(--color-text-secondary));
+  --ft-control-border: var(--ft-btn-border, var(--color-border-light));
+  /* Pressed and "on": the app's own active colours (index.css .ft2-btn-active). */
+  --ft-control-bg-active: var(--color-accent);
+  --ft-control-text-active: var(--color-text-inverse);
+}
+
+/* Chrome with a frame (mock class `cb`): a lit button keeps the panel face, the bevel alone shows its state. */
+[data-format-treatments~="chromeBlock"] {
+  --ft-control-bg-active: var(--color-bg-secondary);
+  --ft-control-text-active: var(--ft-btn-text, var(--color-text-secondary));
+}
+
+/* Raised buttons: light on top and left, dark on bottom and right; pressed swaps them. */
+[data-format-treatments~="bevel"] {
+  --ft-control-border: var(--ft-bevel-light) var(--ft-bevel-dark) var(--ft-bevel-dark) var(--ft-bevel-light);
+  --ft-control-border-active: var(--ft-bevel-dark) var(--ft-bevel-light) var(--ft-bevel-light) var(--ft-bevel-dark);
+}
+
+/* No bevels, no shadows: the button is its text on the panel. */
+[data-format-treatments~="flat"] {
+  --ft-control-border: transparent;
+  --ft-control-shadow: none;
+}
+
+/* Vector screen (mock class `vec`): no button fills, every stroke glows in its own colour. */
+[data-format-treatments~="vector"] {
+  --ft-control-bg: transparent;
+  --ft-control-border: currentColor;
+  --ft-control-shadow: inset 0 0 2px color-mix(in srgb, currentColor 50%, transparent), 0 0 2px color-mix(in srgb, currentColor 50%, transparent);
+}
+
+/* Sunken value fields and inputs. */
+[data-format-treatments~="insetInput"] {
+  --ft-input-border: var(--color-border) var(--color-border-light) var(--color-border-light) var(--color-border);
+}
+
+/* Value fields are black windows with the pattern's note colour. */
+[data-format-treatments~="darkInput"] {
+  --ft-input-bg: #000;
+  --ft-input-text: var(--color-cell-note);
+}
+
+/* ── Part 2: consumers ──────────────────────────────────────────────────── */
+
+/*
+ * Controls: toolbar buttons, <Button>, select trigger, modal close, tabs, compact and context
+ * menu buttons. One rule per property, because each property has its own set of treatments
+ * that define its token (an undefined token would compute to nothing and erase the app's value).
+ * Faces paint under the border box, so a control with a 1px border keeps its size.
+ */
+:is([data-format-treatments~="panelBevel"], [data-format-treatments~="buttonFace"], [data-format-treatments~="vector"]) :is(.ft2-btn, .ft2-arrow, [data-ui="button"], [data-ui="select"], [data-ui="modal-close"], [role="tab"], .btn-compact, .context-menu-btn) {
+  background: var(--ft-control-bg);
+  background-origin: border-box;
+  transition: none;
+}
+
+:is([data-format-treatments~="panelBevel"], [data-format-treatments~="buttonFace"]) :is(.ft2-btn, .ft2-arrow, [data-ui="button"], [data-ui="select"], [data-ui="modal-close"], [role="tab"], .btn-compact, .context-menu-btn) {
+  color: var(--ft-control-text);
+}
+
+:is([data-format-treatments~="panelBevel"], [data-format-treatments~="buttonFace"], [data-format-treatments~="bevel"], [data-format-treatments~="flat"], [data-format-treatments~="vector"]) :is(.ft2-btn, .ft2-arrow, [data-ui="button"], [data-ui="select"], [data-ui="modal-close"], [role="tab"], .btn-compact, .context-menu-btn) {
+  border-color: var(--ft-control-border);
+}
+
+:is([data-format-treatments~="panelBevel"], [data-format-treatments~="flat"], [data-format-treatments~="vector"]) :is(.ft2-btn, .ft2-arrow, [data-ui="button"], [data-ui="select"], [data-ui="modal-close"], [role="tab"], .btn-compact, .context-menu-btn) {
+  box-shadow: var(--ft-control-shadow);
+}
+
+/* Hover keeps the face where the look says so (the app's own :hover classes change it). */
+[data-format-treatments~="panelBevel"] :is(.ft2-btn, [data-ui="button"], [data-ui="select"], [data-ui="modal-close"], [role="tab"]):hover {
+  background: var(--ft-control-bg-hover);
+  background-origin: border-box;
+  color: var(--ft-control-text);
+}
+
+/* Pressed, selected and "on": one list, the face and the bevel each from their own token. */
+:is([data-format-treatments~="panelBevel"], [data-format-treatments~="buttonFace"], [data-format-treatments~="chromeBlock"]) :is(.ft2-btn, .ft2-arrow, [data-ui="button"], [data-ui="select"], [data-ui="modal-close"], [role="tab"], .btn-compact, .context-menu-btn):active:not(:disabled),
+:is([data-format-treatments~="panelBevel"], [data-format-treatments~="buttonFace"], [data-format-treatments~="chromeBlock"]) .ft2-btn.ft2-btn-active,
+:is([data-format-treatments~="panelBevel"], [data-format-treatments~="buttonFace"], [data-format-treatments~="chromeBlock"]) :is([role="tab"][aria-selected="true"], button[aria-pressed="true"], button[aria-checked="true"]):not(.toggle-switch) {
+  background: var(--ft-control-bg-active);
+  background-origin: border-box;
+  color: var(--ft-control-text-active);
+}
+
+[data-format-treatments~="bevel"] :is(.ft2-btn, .ft2-arrow, [data-ui="button"], [data-ui="select"], [data-ui="modal-close"], [role="tab"], .btn-compact, .context-menu-btn):active:not(:disabled),
+[data-format-treatments~="bevel"] .ft2-btn.ft2-btn-active,
+[data-format-treatments~="bevel"] :is([role="tab"][aria-selected="true"], button[aria-pressed="true"], button[aria-checked="true"]):not(.toggle-switch) {
+  border-color: var(--ft-control-border-active);
+}
+
+/*
+ * Buttons built inline instead of through <Button> (any with a background or a full border).
+ * shortcut: ProTracker only. In the other looks an inline button is often a list row or a chip
+ * whose "on" state is its own colour; widen the gate once those carry aria-pressed or move to <Button>.
+ */
+[data-format-treatments~="panelBevel"] body button:where([class^="bg-"], [class*=" bg-"], [class~="border"]):where(:not(.toggle-switch, .switch3way-option, .ft2-arrow, .ft2-btn)) {
+  background: var(--ft-control-bg);
+  background-origin: border-box;
+  border-color: var(--ft-control-border);
+  box-shadow: var(--ft-control-shadow);
+  transition: none;
+}
+
+[data-format-treatments~="panelBevel"] body button:is([class^="bg-"], [class*=" bg-"], [class~="border"]):not(.toggle-switch, .switch3way-option, .ft2-arrow):active:not(:disabled),
+/* An inline button with a tinted accent background (bg-accent-primary/20) is the app's "on" state. */
+[data-format-treatments~="panelBevel"] body button:is([class*=" bg-accent-primary/"], [class*=" bg-accent-highlight/"], [class*=" bg-accent-secondary/"], [class^="bg-accent-primary/"]):not(.toggle-switch, .switch3way-option) {
+  background: var(--ft-control-bg-active);
+  background-origin: border-box;
+}
+
+/*
+ * Panels: modal, one-off dialogs, popups, menus, tooltips, .panel, and any box with a full
+ * 1px token border on a surface colour.
+ */
+[data-format-treatments~="panelBevel"] :is(
+  [data-ui="modal"],
+  [role="dialog"]:not([data-ui]), /* one-off dialogs outside <Modal> (Settings) */
+  [data-ui="modal-header"],
+  [data-ui="modal-footer"],
+  [data-ui="toast"],
+  [data-ui="bottom-sheet"],
+  [data-ui="menu"],
+  [data-ui="knob-popup"],
+  [data-context-menu],
+  [data-anchored-popover],
+  [role="tooltip"],
+  .panel
+),
+[data-format-treatments~="panelBevel"] body [class~="border"]:where([class~="border-dark-border"], [class~="border-dark-borderLight"]):where(:not(input, textarea, select, button, [data-ui="fader-track"])) {
+  background: var(--ft-panel-bg);
+  background-origin: border-box;
+  border-color: var(--ft-panel-border);
+  box-shadow: none;
+  transition: none;
+}
+
+/* Inputs: text and number fields, textarea, native select. */
+:is([data-format-treatments~="panelBevel"], [data-format-treatments~="darkInput"]) body :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), textarea, select) {
+  background: var(--ft-input-bg);
+  background-origin: border-box;
+  color: var(--ft-input-text);
+  box-shadow: none;
+  text-shadow: none;
+  transition: none;
+}
+
+:is([data-format-treatments~="panelBevel"], [data-format-treatments~="insetInput"]) body :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), textarea, select),
+[data-format-treatments~="insetInput"] :is(.ft2-numeric-value, [data-ui="select"]) {
+  border-color: var(--ft-input-border);
+}
