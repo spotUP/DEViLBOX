@@ -69,6 +69,7 @@ import './OctaMEDEncoder';
 import './OktalyzerEncoder';
 import './PaulRobothamEncoder';
 import './MedleyEncoder';
+import './AmComposerEncoder';
 import './PaulShieldsEncoder';
 import './PaulSummersEncoder';
 import './ManiacsOfNoiseEncoder';

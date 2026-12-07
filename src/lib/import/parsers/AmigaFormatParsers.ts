@@ -2513,8 +2513,12 @@ export async function tryRouteFormat(
   // ── AM-Composer (AMC.* prefix) ───────────────────────────────────────────
   // eagleplayer.conf: AM-Composer  prefixes=amc
   if (matchesExt(filename, ['amc'])) {
-    const { parseUADEFile: parseUADE_amc } = await import('@lib/import/formats/UADEParser');
-    return parseUADE_amc(buffer, toUADEPrefixName(originalFileName, ['amc']), prefs.uade ?? 'enhanced', subsong, preScannedMeta);
+    // Native editable step grid over the note streams; UADE handles audio. A module the grid cannot hold falls back.
+    const amcCtx = { ...ctx, originalFileName: toUADEPrefixName(originalFileName, ['amc']) };
+    const { parseAmComposerFile } = await import('@lib/import/formats/AmComposerParser');
+    return withNativeThenUADE('amcomposer', amcCtx,
+      async (buf: Uint8Array | ArrayBuffer, name: string) => parseAmComposerFile(buf as ArrayBuffer, name),
+      'AmComposerParser', { injectUADE: true });
   }
 
   // ── Tier 3: Wanted Team Dave Lowe-derived formats ────────────────────────

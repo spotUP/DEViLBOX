@@ -24,6 +24,14 @@
       "cells": 111,
       "bytes": 111
     },
+    "amComposer": {
+      "exporter": "AmComposerExporter.exportAmComposer",
+      "tier": "byte-exact",
+      "status": "byte-exact",
+      "matchPct": 1,
+      "cells": 31038,
+      "bytes": 31038
+    },
     "amosMusicBank": {
       "exporter": "AMOSMusicBankExporter.exportAMOSMusicBank",
       "tier": "byte-exact",

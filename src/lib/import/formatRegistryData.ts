@@ -2618,6 +2618,17 @@ export const FORMAT_REGISTRY: FormatDefinition[] = [
 
   // ── SimpleAmigaStub formats (compiled 68k with chip RAM editing) ────────
   {
+    key: 'amComposer',
+    label: 'AM-Composer',
+    description: 'AM-Composer 1.2 — editable step grid over UADE playback (.amc / amc.* prefix)',
+    family: 'amiga-native',
+    matchMode: 'both',
+    extRegex: /\.amc$/i,
+    prefixes: ['amc.'],
+    nativeParser: { module: '@lib/import/formats/AmComposerParser', parseFn: 'parseAmComposerFile', detectFn: 'isAmComposerFormat' },
+    uadeFallback: true,
+  },
+  {
     key: 'artAndMagic',
     label: 'Art and Magic',
     description: 'Art and Magic — Amiga tracker (aam.* prefix)',
