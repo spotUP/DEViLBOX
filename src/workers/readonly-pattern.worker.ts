@@ -32,6 +32,8 @@ interface InitMsg {
   numChannels: number;
   isPlaying: boolean;
   layout: ChannelLayoutSnapshot;
+  /** False when the song's format has no volume column. */
+  showVolume: boolean;
 }
 
 interface PatternMsg {
@@ -39,6 +41,7 @@ interface PatternMsg {
   pattern: PatternSnapshot | null;
   numChannels: number;
   layout: ChannelLayoutSnapshot;
+  showVolume: boolean;
 }
 
 interface PlaybackMsg {
@@ -64,6 +67,7 @@ let renderer: TrackerGLRenderer | null = null;
 let pattern: PatternSnapshot | null = null;
 let currentRow = 0;
 let isPlaying = false;
+let showVolume = true;
 let layout: ChannelLayoutSnapshot = { offsets: [], widths: [], totalWidth: 0 };
 
 const DEFAULT_THEME: ThemeSnapshot = {
@@ -106,6 +110,7 @@ self.onmessage = (e: MessageEvent<WorkerMsg>) => {
       currentRow = msg.currentRow;
       isPlaying  = msg.isPlaying;
       layout     = msg.layout;
+      showVolume = msg.showVolume;
       deviceScale = msg.dpr;
       try {
         renderer = new TrackerGLRenderer(msg.canvas);
@@ -123,6 +128,7 @@ self.onmessage = (e: MessageEvent<WorkerMsg>) => {
     case 'pattern':
       pattern = msg.pattern;
       layout  = msg.layout;
+      showVolume = msg.showVolume;
       dirty = true;
       break;
     case 'playback':
@@ -166,7 +172,7 @@ function renderFrame(): void {
       useHex: true,
       blankEmpty: false,
       showGhostPatterns: false,
-      columnVisibility: { flag1: false, flag2: false, probability: false },
+      columnVisibility: { flag1: false, flag2: false, probability: false, volume: showVolume },
       trackerVisualBg: false,
       recordMode: false,
       rowHeight: theme.font?.rowPx ?? BASE_ROW_HEIGHT,

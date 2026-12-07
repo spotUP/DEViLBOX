@@ -24,6 +24,7 @@ import { useSettingsStore } from '@stores/useSettingsStore';
 import { fitAndStretchChannelWidths } from './channelLayout';
 import { ChannelVUMeters, type ChannelMeterFeed } from './ChannelVUMeters';
 import { BASE_ROW_HEIGHT, editRowBand } from '@/lib/tracker/editRowAnchor';
+import { formatColumnVisibility, formatEffectColumns, type SongCapabilities } from '@/lib/formats/songCapabilities';
 import ReadOnlyWorkerFactory from '@/workers/readonly-pattern.worker.ts?worker';
 
 const LINE_NUMBER_WIDTH = 40;
@@ -44,6 +45,7 @@ interface ReadOnlyInitMsg {
   numChannels: number;
   isPlaying: boolean;
   layout: ChannelLayoutSnapshot;
+  showVolume: boolean;
 }
 
 interface ReadOnlyPatternMsg {
@@ -51,6 +53,7 @@ interface ReadOnlyPatternMsg {
   pattern: PatternSnapshot | null;
   numChannels: number;
   layout: ChannelLayoutSnapshot;
+  showVolume: boolean;
 }
 
 interface ReadOnlyPlaybackMsg {
@@ -92,6 +95,8 @@ interface ReadOnlyPatternCanvasProps {
   vuFeed?: ChannelMeterFeed;
   /** Row number shown per row of `pattern` (a DJ deck's joined pattern, endlessPattern.ts); the row index when absent. */
   rowNumbers?: readonly number[];
+  /** Capabilities of the song drawn, from its own format (a DJ deck: songCapabilitiesOf). Columns the format lacks are not drawn; absent = every column. */
+  caps?: Pick<SongCapabilities, 'ui' | 'limits'>;
 }
 
 export const ReadOnlyPatternCanvas: React.FC<ReadOnlyPatternCanvasProps> = React.memo(({
@@ -103,6 +108,7 @@ export const ReadOnlyPatternCanvas: React.FC<ReadOnlyPatternCanvasProps> = React
   vuFeed,
   channelMask,
   rowNumbers,
+  caps,
 }) => {
   // Mutable ref — set imperatively when canvas is created in useEffect
   const canvasRef    = useRef<HTMLCanvasElement | null>(null);
@@ -124,7 +130,7 @@ export const ReadOnlyPatternCanvas: React.FC<ReadOnlyPatternCanvasProps> = React
       rowNumbers: rn ? [...rn] : undefined,
       channels: p.channels.slice(0, nc).map((ch): ChannelSnapshot => ({
         id:         ch.id,
-        effectCols: ch.channelMeta?.effectCols ?? 2,
+        effectCols: formatEffectColumns(ch.channelMeta?.effectCols, capsRef.current?.ui ?? null),
         effectNotation: ch.channelMeta?.effectNotation,
         color:      ch.color ?? undefined,
         rows: ch.rows.map((cell): CellSnapshot => ({
@@ -161,10 +167,21 @@ export const ReadOnlyPatternCanvas: React.FC<ReadOnlyPatternCanvasProps> = React
   notationsRef.current = pattern?.channels.map((ch) => ch.channelMeta?.effectNotation) ?? [];
   const notationKey = notationsRef.current.join(',');
 
+  // Columns the drawn song's format stores (volume, effect count per channel): read through a ref like the mask.
+  const capsRef = useRef(caps);
+  capsRef.current = caps;
+  const showVolume = !caps || formatColumnVisibility({ volume: true, effect2: true, pan: true }, caps).volume;
+  const effColsRef = useRef<readonly number[]>([]);
+  effColsRef.current = pattern?.channels.map((ch) => Math.min(2, formatEffectColumns(ch.channelMeta?.effectCols, caps?.ui ?? null))) ?? [];
+  const showVolumeRef = useRef(showVolume);
+  showVolumeRef.current = showVolume;
+  const columnsKey = `${showVolume}:${effColsRef.current.join(',')}`;
+
   const buildLayout = useCallback((w: number, nc: number): ChannelLayoutSnapshot & { scale: number } => {
     const noteWidth   = CHAR_WIDTH * 3 + 4;
     const contentWidth = (i: number) =>
-      noteWidth + 4 + CHAR_WIDTH * 4 + 8 + 2 * effectCellWidth(CHAR_WIDTH, notationsRef.current[i]);
+      noteWidth + 4 + (showVolumeRef.current ? CHAR_WIDTH * 4 + 8 : CHAR_WIDTH * 2 + 4)
+      + (effColsRef.current[i] ?? 2) * effectCellWidth(CHAR_WIDTH, notationsRef.current[i]);
     const minWidths   = Array.from({ length: nc }, (_, i) => (isChannelVisible(maskRef.current, i) ? contentWidth(i) + 16 : 0));
     const fitted      = fitAndStretchChannelWidths(minWidths, LINE_NUMBER_WIDTH, w, fitDeckRef.current, 1, cellStepRef.current ? { step: cellStepRef.current, pad: 16 } : undefined);
     const offsets: number[] = [];
@@ -221,6 +238,7 @@ export const ReadOnlyPatternCanvas: React.FC<ReadOnlyPatternCanvasProps> = React
         numChannels,
         isPlaying,
         layout:     toWorker(initLayout),
+        showVolume: showVolumeRef.current,
       },
       [offscreen],
     );
@@ -257,7 +275,7 @@ export const ReadOnlyPatternCanvas: React.FC<ReadOnlyPatternCanvasProps> = React
     () => buildLayout(dimensions.width, numChannels),
     // fitDeck, the mask and the effect notations are read through refs inside buildLayout; they are dependencies here so a change relays out.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [buildLayout, dimensions.width, numChannels, fitDeck, cellStep, maskKey, notationKey],
+    [buildLayout, dimensions.width, numChannels, fitDeck, cellStep, maskKey, notationKey, columnsKey],
   );
 
   // The worker owns the canvas size: tell it the canvas at the fitted scale.
@@ -275,8 +293,9 @@ export const ReadOnlyPatternCanvas: React.FC<ReadOnlyPatternCanvasProps> = React
       pattern:    snapshotPattern(pattern, numChannels, rowNumbers),
       numChannels,
       layout:     toWorker(layoutNow),
+      showVolume,
     });
-  }, [pattern, rowNumbers, numChannels, layoutNow, snapshotPattern, toWorker]);
+  }, [pattern, rowNumbers, numChannels, layoutNow, snapshotPattern, toWorker, showVolume]);
 
   // ── Forward playback state ────────────────────────────────────────────────
 

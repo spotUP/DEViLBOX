@@ -14,6 +14,8 @@ import { useTransportStore } from '@stores/useTransportStore';
 import { ReadOnlyPatternCanvas } from '@components/tracker/ReadOnlyPatternCanvas';
 import { Users, Lock } from 'lucide-react';
 import { effectCellWidth } from '@/lib/tracker/effectNotation';
+import { useSongCapabilities } from '@/hooks/useSongCapabilities';
+import { formatColumnVisibility, formatEffectColumns } from '@/lib/formats/songCapabilities';
 
 const LINE_NUMBER_WIDTH = 40;
 const CHAR_WIDTH = 10;
@@ -45,6 +47,10 @@ export const RemotePatternView: React.FC = () => {
   const patternLength = pattern?.length ?? 64;
   const songLength = patternOrder.length;
 
+  // The loaded song's format: columns it does not store are not drawn, in the header nor the grid.
+  const caps = useSongCapabilities();
+  const showVolume = formatColumnVisibility({ volume: true, effect2: true, pan: true }, caps).volume;
+
   // Match PatternEditorCanvas channel width formula exactly
   const { channelWidths, totalChannelsWidth } = useMemo(() => {
     if (!pattern) return { channelWidths: [] as number[], totalChannelsWidth: 0 };
@@ -60,9 +66,9 @@ export const RemotePatternView: React.FC = () => {
         widths.push(w);
         total += w;
       } else {
-        const effectCols = channel?.channelMeta?.effectCols ?? 2;
+        const effectCols = formatEffectColumns(channel?.channelMeta?.effectCols, caps.ui);
         const effectWidth = effectCols * effectCellWidth(CHAR_WIDTH, channel?.channelMeta?.effectNotation);
-        const paramWidth = CHAR_WIDTH * 4 + 8 + effectWidth
+        const paramWidth = (showVolume ? CHAR_WIDTH * 4 + 8 : CHAR_WIDTH * 2 + 4) + effectWidth
           + (showAcid ? CHAR_WIDTH * 2 + 8 : 0)
           + (showProb ? CHAR_WIDTH * 2 + 4 : 0);
         const w = noteWidth + paramWidth + 60;
@@ -71,7 +77,7 @@ export const RemotePatternView: React.FC = () => {
       }
     }
     return { channelWidths: widths, totalChannelsWidth: total };
-  }, [pattern, columnVisibility]);
+  }, [pattern, columnVisibility, caps.ui, showVolume]);
 
   if (!pattern) {
     return (
@@ -170,6 +176,7 @@ export const RemotePatternView: React.FC = () => {
           currentRow={currentRow}
           numChannels={numChannels}
           isPlaying={isPlaying}
+          caps={caps}
         />
       </div>
     </div>

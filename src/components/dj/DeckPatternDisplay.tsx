@@ -18,6 +18,7 @@ import { getDJEngine } from '@/engine/dj/DJEngine';
 import { getCachedSong, songHasNotes } from '@/engine/dj/DJSongCache';
 import { startScratch, setScratchVelocity, stopScratch } from '@/engine/dj/DJActions';
 import { ReadOnlyPatternCanvas } from '@/components/tracker/ReadOnlyPatternCanvas';
+import { songCapabilitiesOf } from '@/hooks/useSongCapabilities';
 import { DJOscilloscope } from '@/components/visualization/DJOscilloscope';
 import { heardDeckRow, type DeckRow } from '@/hooks/dj/heardDeckRow';
 import { clockNowMs } from '@/engine/audioLatency';
@@ -105,7 +106,7 @@ export const DeckPatternDisplay: React.FC<DeckPatternDisplayProps> = ({ deckId }
   }, [deckId, activePatternName]);
 
   const showUnused = useSettingsStore((st) => st.showUnusedChannels);
-  const { patternData, rowNumbers, currentStart, numChannels, channelMask } = useMemo(() => {
+  const { patternData, rowNumbers, currentStart, numChannels, channelMask, caps } = useMemo(() => {
     try {
       const engine = getDJEngine();
       const deck = engine.getDeck(deckId);
@@ -116,7 +117,7 @@ export const DeckPatternDisplay: React.FC<DeckPatternDisplayProps> = ({ deckId }
       // One rule for every deck: the pattern view only for a song with notes,
       // otherwise the oscilloscope (an RSID program parses to an empty song).
       if (!song || !song.songPositions || song.songPositions.length === 0 || !songHasNotes(song)) {
-        return { patternData: null, rowNumbers: undefined, currentStart: 0, numChannels: 4, channelMask: undefined };
+        return { patternData: null, rowNumbers: undefined, currentStart: 0, numChannels: 4, channelMask: undefined, caps: undefined };
       }
       // One long pattern: the current position's rows with its neighbours' joined above and below.
       const endless = buildEndlessPattern(song.patterns, song.songPositions, songPos, ENDLESS_MARGIN);
@@ -127,9 +128,11 @@ export const DeckPatternDisplay: React.FC<DeckPatternDisplayProps> = ({ deckId }
         numChannels: song.numChannels,
         // The same visible-channel list as the tracker, from every pattern of this deck's song.
         channelMask: visibleChannelMask(song.patterns, { showUnused }),
+        // The deck song's own format decides its columns, never the song loaded in the tracker.
+        caps: songCapabilitiesOf(song),
       };
     } catch {
-      return { patternData: null, rowNumbers: undefined, currentStart: 0, numChannels: 4, channelMask: undefined };
+      return { patternData: null, rowNumbers: undefined, currentStart: 0, numChannels: 4, channelMask: undefined, caps: undefined };
     }
     // songVersion: the deck took a song (DeckEngine.loadSong) with no other
     // store write the view would re-read on.
@@ -231,6 +234,7 @@ export const DeckPatternDisplay: React.FC<DeckPatternDisplayProps> = ({ deckId }
           vuFeed={vuFeed}
           channelMask={channelMask}
           rowNumbers={rowNumbers}
+          caps={caps}
         />
       ) : fileName ? (
         <DJOscilloscope />

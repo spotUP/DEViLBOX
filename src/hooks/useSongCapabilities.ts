@@ -29,3 +29,8 @@ export function activeSongCapabilities(): SongCapabilities {
     hasRawSid: f.c64SidFileData != null, chipIds: f.furnaceNative?.chipIds,
   }, FORMAT_LIMITS);
 }
+
+/** Capabilities of a song that is not the loaded one (a DJ deck's song): from its own format. */
+export function songCapabilitiesOf(song: { format?: string | null }): SongCapabilities {
+  return songCapabilities({ songFormat: song.format }, FORMAT_LIMITS);
+}

@@ -37,6 +37,8 @@ import { isChannelShapeKind } from '../../lib/dub/channelShape';
 import { testAllSynths, testToneSynths, testCustomSynths, testFurnaceSynths, testMAMESynths } from '../../utils/synthTester';
 import { parseNoteName } from '../../lib/tracker/noteValue';
 import { measureDjLayoutNow } from '@/lib/dj/djLayoutFit';
+import { activeSongCapabilities } from '@/hooks/useSongCapabilities';
+import { limitCellPatch } from '@/lib/formats/songCapabilities';
 
 // ─── Note Parsing ──────────────────────────────────────────────────────────────
 
@@ -122,6 +124,34 @@ function voiceKindError(patternIndex: number | undefined, channel: number, row: 
   );
 }
 
+/**
+ * What the song's format limits do to a cell write: the store's setCell runs the same
+ * limitCellPatch, so the reply names the refused fields and clamped values instead of a
+ * bare ok for a value that was never stored. Empty object = stored as sent.
+ */
+function cellLimitReport(channel: number, row: number, update: Record<string, unknown>): Record<string, unknown> {
+  const st = useTrackerStore.getState();
+  const existing = st.patterns[st.currentPatternIndex]?.channels[channel]?.rows[row];
+  const lim = limitCellPatch(activeSongCapabilities().limits, update as Record<string, number>, existing);
+  const clamped: Record<string, number> = {};
+  for (const [field, value] of Object.entries(lim.patch)) {
+    if (typeof update[field] === 'number' && update[field] !== value) clamped[field] = value;
+  }
+  const report: Record<string, unknown> = {};
+  if (lim.refused.length) report.refused = lim.refused;
+  if (Object.keys(clamped).length) report.clamped = clamped;
+  if (lim.reason) report.warning = lim.reason;
+  if (lim.refused.length && !Object.keys(lim.patch).length) report.written = false;
+  return report;
+}
+
+/** Bulk writers: one entry per cell the format limits changed, plus the first warning. */
+function limitedCellsReply(limited: Array<Record<string, unknown>>): Record<string, unknown> {
+  if (!limited.length) return {};
+  const warning = limited.find((l) => l.warning)?.warning;
+  return { limited, ...(warning ? { warning } : {}) };
+}
+
 export function setCell(params: Record<string, unknown>): Record<string, unknown> {
   const channel = params.channel as number;
   const row = params.row as number;
@@ -153,8 +183,9 @@ export function setCell(params: Record<string, unknown>): Record<string, unknown
   if (params.flag2 !== undefined) cellUpdate.flag2 = params.flag2;
   if (params.probability !== undefined) cellUpdate.probability = params.probability;
 
+  const report = cellLimitReport(channel, row, cellUpdate);
   useTrackerStore.getState().setCell(channel, row, cellUpdate);
-  return { ok: true };
+  return { ok: true, ...report };
 }
 
 export function setCells(params: Record<string, unknown>): Record<string, unknown> {
@@ -174,13 +205,15 @@ export function setCells(params: Record<string, unknown>): Record<string, unknow
   }
 
   let count = 0;
+  const limited: Array<Record<string, unknown>> = [];
   for (const cell of cells) {
-    const result = setCell({ ...cell, patternIndex: undefined });
+    const { ok: _ok, ...result } = setCell({ ...cell, patternIndex: undefined });
     if ('error' in result) return result;
+    if (Object.keys(result).length) limited.push({ channel: cell.channel, row: cell.row, ...result });
     count++;
   }
 
-  return { ok: true, count };
+  return { ok: true, count, ...limitedCellsReply(limited) };
 }
 
 export function clearCell(params: Record<string, unknown>): Record<string, unknown> {
@@ -1596,13 +1629,15 @@ export function fillRange(params: Record<string, unknown>): Record<string, unkno
   }
 
   let count = 0;
+  const limited: Array<Record<string, unknown>> = [];
   for (let r = startRow; r <= endRow; r += step) {
-    const result = setCell({ ...cellData, channel, row: r });
+    const { ok: _ok, ...result } = setCell({ ...cellData, channel, row: r });
     if ('error' in result) return result;
+    if (Object.keys(result).length) limited.push({ channel, row: r, ...result });
     count++;
   }
 
-  return { ok: true, count };
+  return { ok: true, count, ...limitedCellsReply(limited) };
 }
 
 /** Write a sequence of notes (e.g., arpeggio, scale) to consecutive rows */
