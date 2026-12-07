@@ -528,6 +528,7 @@ export const SCOPE_GRIDS: Record<string, string> = {
   uax: 'UAXParser: Unreal sound ripper, samples + one empty pattern (no song)',
   uade_fw: 'Generated UADE-only alias for the fw. prefix (formatRegistryData.ts uade_ list); the forgottenWorlds entry claims the same fw. prefix and .fw extension with its own native parser (DIRECT), so this key has no grid of its own',
   uade_cus: 'UADE cannot run the player, no oracle can exist (plan D2)',
+  sidWizard: "SIDWizardParser: the sidwizard wasm runs SID-Wizard's own SID-Maker and hands the PSID to SIDParser (register log, same as c64sid)",
 };
 
 /** Reconstructed grids, each with the plan unit that replaces it with a walk or a decode. */
@@ -716,6 +717,12 @@ export const DIRECT_GRIDS: readonly string[] = [
   'silmarils', 'forgottenWorlds', 'majortom',
   // Cinter4: decodeCinter4Music inverts the compiled per-tick note words and folds them to an editable grid (Cinter4Parser.ts), byte-exact round trip (cinter4Music.roundtrip.test.ts); corpus public/test-automatic.cinter4, public/back_in_space.cinter4. Playback stays on the WASM replayer until edited.
   'cinter4',
+  // SunVox: the SunVox library's own stored patterns (SunVoxEngine.getPatterns in songBranches.ts), song-mode SunVoxSynth plays.
+  'sunvox',
+  // AM-Composer: the stored per-voice note streams, one row per step (AmComposerParser.ts), written back by its exporter; no oracle yet.
+  'amComposer',
+  // Dirk Bialluch: the MPTN event streams read by the player's own event rules to one row per sequencer turn (DirkBialluchParser.ts); no oracle yet.
+  'dirkBialluch',
 ];
 
 export function gridProvenanceOf(key: string): GridProvenance | null {

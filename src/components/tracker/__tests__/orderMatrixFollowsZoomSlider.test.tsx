@@ -115,13 +115,19 @@ describe('the order matrix follows the zoom slider like the pattern grid', () =>
     await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
     act(() => runFrames(3));
 
+    // A bitmap grid font snaps the zoom to whole cell steps (fitAndStretchChannelWidths): 150% under an 8 px font draws at 1.6.
+    const { useThemeStore } = await import('@stores/useThemeStore');
+    const { gridCellStep } = await import('@stores/formatTheme');
+    const step = gridCellStep(useThemeStore.getState().getCurrentTheme().layers?.font);
+    const expectedScale = step ? Math.max(1, Math.round(1.5 / step)) * step : 1.5;
+    const lastLayoutOf = (b: number) => posted.filter((m) => m.bridge === b && m.type === 'layout').pop();
+    const gridLayout = lastLayoutOf(gridBridge!);
+    expect(gridLayout?.scale, 'grid scale').toBeCloseTo(expectedScale, 6);
     for (const b of bridges) {
-      const mine = posted.filter((m) => m.bridge === b);
-      const lastLayout = mine.filter((m) => m.type === 'layout').pop();
-      const scale = lastLayout?.scale;
-      const rowHeight = lastLayout?.uiState?.rowHeight;
-      expect(scale, `bridge ${b} scale`).toBe(1.5);
-      expect(rowHeight, `bridge ${b} row height`).toBe(36);
+      const lastLayout = lastLayoutOf(b);
+      expect(lastLayout?.scale, `bridge ${b} scale`).toBe(gridLayout?.scale);
+      expect(lastLayout?.uiState?.rowHeight, `bridge ${b} row height`).toBe(gridLayout?.uiState?.rowHeight);
     }
+    if (!step) expect(gridLayout?.uiState?.rowHeight).toBe(36);
   }, 60000);
 });

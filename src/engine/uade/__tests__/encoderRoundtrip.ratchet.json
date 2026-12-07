@@ -1,5 +1,13 @@
 {
   "results": {
+    "amComposer": {
+      "kind": "variable",
+      "method": "encode-pattern",
+      "status": "byte-exact",
+      "byteExact": true,
+      "matchPct": 1,
+      "cells": 4
+    },
     "ams": {
       "kind": "variable",
       "method": "encode-pattern",
@@ -80,6 +88,14 @@
       "matchPct": 1,
       "cells": 1033
     },
+    "dariusZendeh": {
+      "kind": "fixed",
+      "method": "decode-encode",
+      "status": "byte-exact",
+      "byteExact": true,
+      "matchPct": 1,
+      "cells": 13824
+    },
     "daveLowe": {
       "kind": "variable",
       "method": "encode-pattern",
@@ -144,6 +160,14 @@
       "matchPct": 1,
       "cells": 4096
     },
+    "dirkBialluch": {
+      "kind": "variable",
+      "method": "encode-pattern",
+      "status": "byte-exact",
+      "byteExact": true,
+      "matchPct": 1,
+      "cells": 1
+    },
     "earAche": {
       "kind": "fixed",
       "method": "decode-encode",
@@ -187,10 +211,10 @@
     "fredGray": {
       "kind": "fixed",
       "method": "decode-encode",
-      "status": "lossy",
-      "byteExact": false,
-      "matchPct": 0.2431,
-      "cells": 255
+      "status": "byte-exact",
+      "byteExact": true,
+      "matchPct": 1,
+      "cells": 16869
     },
     "futureComposer": {
       "kind": "fixed",
@@ -839,14 +863,6 @@
       "byteExact": true,
       "matchPct": 1,
       "cells": 1536
-    },
-    "dariusZendeh": {
-      "kind": "fixed",
-      "method": "decode-encode",
-      "status": "byte-exact",
-      "byteExact": true,
-      "matchPct": 1,
-      "cells": 13824
     }
   },
   "unexercisedRegistered": [

@@ -1,7 +1,7 @@
 {
  "version": 1,
  "instrument": {
-  "wasm": "7722143267ac",
+  "wasm": "5f6b735dd3c2",
   "known_good": {
    "song": "public/data/songs/bp-soundmon-3/antidust.bp3",
    "correlation": 0.9739032057230175,
@@ -15,41 +15,6 @@
   "ok": true
  },
  "rows": [
-  {
-   "correlation": 0.999553770999681,
-   "lagMs": -20,
-   "windowSecs": 1.52,
-   "uadeEndAt": 2.048,
-   "nuadeEndAt": 2.0398958333333335,
-   "peak": 0.12109375,
-   "rms": 0.026851066059914604,
-   "voices": 4,
-   "player": "ashleyhogg",
-   "uadeRms": 0.024524415228749548,
-   "swapMs": 62.836874999999964,
-   "format": "ashleyhogg",
-   "song": "public/data/songs/ashley-hogg/ash.nobby_the_aardvark",
-   "songPass": true,
-   "sha": "eefffc5488d86bdcea540196",
-   "ms": 139
-  },
-  {
-   "correlation": 0.999553770999681,
-   "lagMs": -20,
-   "windowSecs": 1.52,
-   "uadeEndAt": 2.048,
-   "nuadeEndAt": 2.0398958333333335,
-   "peak": 0.12109375,
-   "rms": 0.026851066059914604,
-   "voices": 4,
-   "player": "ashleyhogg",
-   "uadeRms": 0.024524415228749548,
-   "format": "ashleyhogg",
-   "song": "public/data/songs/ashley-hogg/ash.nobby the aardvark",
-   "songPass": true,
-   "sha": "eefffc5488d86bdcea540196",
-   "ms": 61
-  },
   {
    "correlation": 0.9918261225388616,
    "lagMs": -20,
@@ -4166,6 +4131,41 @@
    "songPass": true,
    "sha": "9b09649cf1087722143267ac",
    "ms": 53
+  },
+  {
+   "correlation": 0.999553770999681,
+   "lagMs": -20,
+   "windowSecs": 1.52,
+   "uadeEndAt": 2.048,
+   "nuadeEndAt": 2.0398958333333335,
+   "peak": 0.12109375,
+   "rms": 0.026851066059914604,
+   "voices": 4,
+   "player": "ashleyhogg",
+   "uadeRms": 0.024524415228749548,
+   "swapMs": 56.39404200000001,
+   "format": "ashleyhogg",
+   "song": "public/data/songs/ashley-hogg/ash.nobby_the_aardvark",
+   "songPass": true,
+   "sha": "eefffc5488d85f6b735dd3c2",
+   "ms": 102
+  },
+  {
+   "correlation": 0.999553770999681,
+   "lagMs": -20,
+   "windowSecs": 1.52,
+   "uadeEndAt": 2.048,
+   "nuadeEndAt": 2.0398958333333335,
+   "peak": 0.12109375,
+   "rms": 0.026851066059914604,
+   "voices": 4,
+   "player": "ashleyhogg",
+   "uadeRms": 0.024524415228749548,
+   "format": "ashleyhogg",
+   "song": "public/data/songs/ashley-hogg/ash.nobby the aardvark",
+   "songPass": true,
+   "sha": "eefffc5488d85f6b735dd3c2",
+   "ms": 41
   }
  ]
 }

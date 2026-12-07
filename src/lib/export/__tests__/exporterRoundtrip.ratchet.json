@@ -208,14 +208,6 @@
       "cells": 87852,
       "bytes": 87852
     },
-    "dirkBialluch": {
-      "exporter": "DirkBialluchExporter.exportDirkBialluch",
-      "tier": "byte-exact",
-      "status": "byte-exact",
-      "matchPct": 1,
-      "cells": 798,
-      "bytes": 798
-    },
     "digiBooster": {
       "exporter": "DIGI (DigiBoosterExporter)",
       "tier": "byte-exact",
@@ -255,6 +247,14 @@
       "matchPct": 1,
       "cells": 42892,
       "bytes": 42892
+    },
+    "dirkBialluch": {
+      "exporter": "DirkBialluchExporter.exportDirkBialluch",
+      "tier": "byte-exact",
+      "status": "byte-exact",
+      "matchPct": 1,
+      "cells": 798,
+      "bytes": 798
     },
     "dsm_dyn": {
       "exporter": "DSMDynExporter.exportDSMDyn",
@@ -359,6 +359,14 @@
       "matchPct": 1,
       "cells": 9704,
       "bytes": 9704
+    },
+    "fredGray": {
+      "exporter": "FredGrayExporter.exportFredGray",
+      "tier": "byte-exact",
+      "status": "byte-exact",
+      "matchPct": 1,
+      "cells": 6824,
+      "bytes": 6824
     },
     "futurePlayer": {
       "exporter": "FuturePlayerExporter.exportAsFuturePlayer",

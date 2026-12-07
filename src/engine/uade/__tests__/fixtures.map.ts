@@ -146,4 +146,6 @@ export const ENCODER_FIXTURES: EncoderFixture[] = [
   { formatId: "wallyBeben", fixture: "public/data/songs/wally-beben/wicked.wb", kind: "fixed" },
   { formatId: "xm", fixture: "public/data/songs/xm/flo boarding - level 1.xm", kind: "variable" },
   { formatId: "zoundMonitor", fixture: "public/data/songs/zoundmonitor/sonjavanveen.sng", kind: "fixed" },
+  { formatId: "amComposer", fixture: "public/data/songs/amc/krymini title.amc", kind: "variable" },
+  { formatId: "dirkBialluch", fixture: "public/data/songs/dirk-bialluch/tpu.timelock ingame", kind: "variable" },
 ];
