@@ -1,8 +1,8 @@
 # DRAFTS-R gap table (2026-12-08, measured from palettes.json + formatThemeRegistry)
 
 cards 149
-- done: 107
-- BLOCKED: owner-driven Amiga screenshot round: 33
+- done: 118
+- BLOCKED: owner-driven Amiga screenshot round: 22
 - OPEN: needs a loader key: 4
 - OPEN: better source wanted: 5
 
@@ -32,11 +32,11 @@ cards 149
 | Amiga: Future Composer | registered (palette, 14/17 measured); keys fc | - | done |
 | Amiga: Fred Editor | registered (palette, 13/17 measured); keys fred,uade_fredmon | - | done |
 | Amiga: Sonic Arranger | registered (palette, 13/17 measured); keys sonicarranger,sonicarrangersas,uade_sa_p,uade_sa_old | - | done |
-| Amiga: TFMX Editor | registered (palette, 13/17 measured); keys tfmx,uade_tfmxpro,uade_tfmx1_5,uade_tfhd1_5 +1 | low-confidence sample | BLOCKED: owner-driven Amiga screenshot round |
+| Amiga: TFMX Editor | registered (palette, 13/17 measured); keys tfmx,uade_tfmxpro,uade_tfmx1_5,uade_tfhd1_5 +1 | - | done |
 | Amiga: MusicLine Editor | registered (palette, 13/17 measured); keys musicline | - | done |
 | Amiga: Symphonie Pro | registered (palette, 13/17 measured); keys symphoniepro | - | done |
-| Amiga: Music Assembler | registered (palette, 13/17 measured); keys musicassembler | low-confidence sample | BLOCKED: owner-driven Amiga screenshot round |
-| Amiga: MultiMedia Sound | registered (palette, 14/17 measured); keys multimediasound | low-confidence sample | BLOCKED: owner-driven Amiga screenshot round |
+| Amiga: Music Assembler | registered (palette, 13/17 measured); keys musicassembler | - | done |
+| Amiga: MultiMedia Sound | registered (palette, 14/17 measured); keys multimediasound | - | done |
 | Vectrex | registered (card colours); keys fur.chip17.vectrex | - | done |
 | Virtual Boy | registered (card colours); keys fur.chip47 | - | done |
 | WonderSwan | registered (card colours); keys fur.chip43 | - | done |
@@ -65,7 +65,7 @@ cards 149
 | Scream Tracker 3 | registered (palette, 16/17 measured); keys s3m,stx | - | done |
 | Scream Tracker 2 | registered (palette, 15/17 measured); keys stm | - | done |
 | Amiga: SoundTracker Pro II | registered (palette, 9/17 measured); keys stp | low-confidence sample | BLOCKED: owner-driven Amiga screenshot round |
-| Amiga: IceTracker | registered (palette, 13/17 measured); keys icetracker | low-confidence sample | BLOCKED: owner-driven Amiga screenshot round |
+| Amiga: IceTracker | registered (palette, 13/17 measured); keys icetracker | - | done |
 | Amiga: BugMon | registered (card colours); keys sidmon1.bugmon | - | done |
 | Amiga: Music Appetizer | registered (card colours); keys iffsmus.appetizer | - | done |
 | Amiga: Voices-8 | registered (card colours); keys mod.voices8 | - | done |
@@ -73,13 +73,13 @@ cards 149
 | Amiga: A.R.T.S. Soundmonitor | registered (card colours); keys none | no format key reaches it | OPEN: needs a loader key |
 | Amiga: Master Of Noise | registered (card colours); keys none | no format key reaches it | OPEN: needs a loader key |
 | Amiga: Future Composer BSI | registered (card colours); keys uade_bfc,uade_bsi,uade_fc_bsi | - | done |
-| Amiga: AudioSculpture | registered (card colours); keys amiga_formats_catchall.adsc | draft: Colours measured by PIL histogram of the FS-UAE rig capture shots/audio-sculpture.png (exa | BLOCKED: owner-driven Amiga screenshot round |
+| Amiga: AudioSculpture | registered (card colours); keys amiga_formats_catchall.adsc | - | done |
 | Amiga: SidMon II | registered (card colours); keys sidmon2 | - | done |
 | Amiga: StarTrekker | registered (card colours); keys mod.flt4,mod.flt8,mod.exo4,mod.exo8 | - | done |
 | Amiga: Syntracker | registered (card colours); keys uade_synmod | - | done |
 | Amiga: MED | registered (card colours); keys med.mmd0 | - | done |
-| Amiga: Synthesis | registered (card colours); keys synthesis | draft: Colours measured by PIL histogram of the FS-UAE rig capture shots/synthesis.png (exact emu | BLOCKED: owner-driven Amiga screenshot round |
-| Amiga: Delta Music II | registered (card colours); keys deltamusic2 | draft: Colours measured by PIL histogram of the FS-UAE rig capture shots/delta-music-ii.png (exac | BLOCKED: owner-driven Amiga screenshot round |
+| Amiga: Synthesis | registered (card colours); keys synthesis | - | done |
+| Amiga: Delta Music II | registered (card colours); keys deltamusic2 | - | done |
 | Amiga: SidMon (final, hard disk patched) | registered (card colours); keys none | no format key reaches it | OPEN: needs a loader key |
 | Renoise | registered (palette, 14/17 measured); keys xrns | - | done |
 | DefleMask | registered (palette, 13/17 measured); keys dmf | - | done |
@@ -90,7 +90,7 @@ cards 149
 | CheeseCutter | registered (palette, 14/17 measured); keys cheesecutter | - | done |
 | SID-Wizard | registered (palette, 13/17 measured); keys sidwizard | - | done |
 | Amiga: DigiBooster | registered (palette, 11/17 measured); keys digi,digiboosterpro | - | done |
-| Amiga: SoundMon | registered (palette, 11/17 measured); keys soundmon | low-confidence sample | BLOCKED: owner-driven Amiga screenshot round |
+| Amiga: SoundMon | registered (palette, 11/17 measured); keys soundmon | - | done |
 | Amiga: SidMon | registered (card colours); keys sidmon1 | - | done |
 | Amiga: Delta Music | registered (card colours); keys deltamusic1 | - | done |
 | Amiga: Sound-FX | registered (card colours); keys soundfx | - | done |
@@ -98,20 +98,20 @@ cards 149
 | Amiga: Quadra Composer | registered (card colours); keys quadracomposer | - | done |
 | Amiga: InStereo! | registered (card colours); keys instereo2,instereo1,instereoambiguous,uade_ins | - | done |
 | Amiga: Digital Mugician | registered (palette, 13/17 measured); keys mugician | - | done |
-| Amiga: Art of Noise | registered (palette, 9/17 measured); keys artofnoise | low-confidence sample | BLOCKED: owner-driven Amiga screenshot round |
+| Amiga: Art of Noise | registered (palette, 9/17 measured); keys artofnoise | - | done |
 | Amiga: PreTracker | registered (card colours); keys amiga_formats_catchall.prt | low-confidence sample | BLOCKED: owner-driven Amiga screenshot round |
 | Digital Symphony | registered (card colours); keys digitalsymphony | - | done (owner 2026-12-08) |
 | Graoumf Tracker | registered (palette, 14/17 measured); keys graoumftracker2 | - | done |
 | Amiga: Puma Tracker | registered (card colours); keys pumatracker | - | done |
 | Amiga: Digital Sound Studio | registered (card colours); keys digitalsoundstudio | - | done |
 | Amiga: Game Music Creator | registered (palette, 11/17 measured); keys gamemusiccreator | - | done |
-| Amiga: Face the Music | registered (palette, 9/17 measured); keys facethemusic | draft: Chrome measured by PIL from shots/face-the-music.png (12-bit Amiga palette): flat panel #7 | BLOCKED: owner-driven Amiga screenshot round |
+| Amiga: Face the Music | registered (palette, 9/17 measured); keys facethemusic | - | done |
 | Sawteeth | registered (palette, 16/17 measured); keys sawteeth | - | done |
 | Amiga: ChipTracker | registered (card colours); keys kris,uade_chip,uade_cba | - | done |
 | Velvet Studio | registered (palette, 15/17 measured); keys ams | - | done |
 | TCB Tracker | registered (palette, 14/17 measured); keys tcbtracker | low-confidence sample | OPEN: better source wanted |
 | Digital Tracker | registered (palette, 13/17 measured); keys dtm | - | done |
-| Amiga: Music Maker (Dire Cracks) | registered (palette, 11/17 measured); keys musicmaker,musicmaker4v,musicmaker8v | low-confidence sample | BLOCKED: owner-driven Amiga screenshot round |
+| Amiga: Music Maker (Dire Cracks) | registered (palette, 11/17 measured); keys musicmaker,musicmaker4v,musicmaker8v | - | done |
 | JayTrax | registered (palette, 15/17 measured); keys jxs | - | done |
 | MONOTONE | registered (palette, 16/17 measured); keys monotone | - | done |
 | Amiga: StoneTracker | registered (palette, 10/17 measured); keys stonetracker | draft: Chrome measured by PIL from shots/stonetracker.png (200x160 thumbnail; Pouet screenshot, r | BLOCKED: owner-driven Amiga screenshot round |
@@ -171,5 +171,6 @@ cards 149
 
 - "done" means: registered, reachable by a format key, not flagged draft, confidence above low. It does not mean pixel-compared in a browser.
 - TFM Music Maker, Digital Symphony, AXS, T0AST, EasyTrax: owner 2026-12-08 accepted the Modern colours as final (no original look to match); confidence raised from low to medium on TFM.
+- 2026-12-08 owner capture round: TFMX Editor, Music Assembler, MultiMedia Sound, IceTracker, SoundMon, Art of Noise, Music Maker (Dire Cracks), AudioSculpture, Synthesis, Delta Music II and Face the Music re-measured from the owner FS-UAE captures (ImageMagick 12-bit histogram plus role crops); draft flags cleared, confidence raised from low to medium. Cursor colours for SoundMon, Music Maker, Delta Music II and Face the Music are not visible in the captures and use a measured inverse pair.
 - Game Boy Color: owner 2026-12-08 accepted the hand-picked LSDj-style look as final; draft flag cleared.
 - The older ledger figure "94 fallback cards, 67 copied palettes" is stale. The generator now reports 83 cards on card colours (mostly platform cards, by design) and 40 editors without roles.

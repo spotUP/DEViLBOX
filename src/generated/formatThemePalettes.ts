@@ -697,27 +697,27 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     "icetracker": {
       "roles": {
         "rowBg": "#778899",
-        "cursorRowBg": "#778899",
-        "cursorRowText": "#3A4B69",
-        "cursorBg": "#ffffff",
-        "cursorText": "#3A4B69",
-        "note": "#3A4B69",
-        "instrument": "#3A4B69",
-        "effect": "#3A4B69",
-        "effectParam": "#3A4B69",
-        "rowNumber": "#3A4B69",
-        "separator": "#62738A",
-        "channelHeaderBg": "#778899",
-        "channelHeaderText": "#B3C4D4",
         "rowAltBg": "#778899",
         "rowAltBg2": "#778899",
-        "volume": "#3A4B69",
-        "rowNumberBeat": "#3A4B69"
+        "cursorRowBg": "#445577",
+        "cursorRowText": "#000000",
+        "cursorBg": "#ffffff",
+        "cursorText": "#000000",
+        "note": "#445577",
+        "instrument": "#445577",
+        "volume": "#445577",
+        "effect": "#445577",
+        "effectParam": "#445577",
+        "rowNumber": "#445577",
+        "rowNumberBeat": "#445577",
+        "separator": "#445577",
+        "channelHeaderBg": "#778899",
+        "channelHeaderText": "#000000"
       },
       "chrome": {
         "panel": "#778899",
         "bevelLight": "#aabbcc",
-        "bevelDark": "#445566",
+        "bevelDark": "#445577",
         "text": "#000000"
       }
     },
@@ -975,22 +975,28 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     "soundmon": {
       "roles": {
         "rowBg": "#444444",
-        "cursorRowBg": "#D0D0D0",
-        "cursorRowText": "#444444",
-        "note": "#B7B70D",
-        "instrument": "#B7B70D",
-        "effect": "#B7B70D",
-        "effectParam": "#B7B70D",
-        "rowNumber": "#A2A2A2",
-        "separator": "#383838",
-        "channelHeaderBg": "#444444",
-        "channelHeaderText": "#EBEBEB",
         "rowAltBg": "#444444",
         "rowAltBg2": "#444444",
-        "cursorBg": "#D0D0D0",
+        "cursorRowBg": "#cccccc",
+        "cursorRowText": "#444444",
+        "cursorBg": "#cccccc",
         "cursorText": "#444444",
-        "volume": "#B7B70D",
-        "rowNumberBeat": "#A2A2A2"
+        "note": "#cccccc",
+        "instrument": "#cccccc",
+        "volume": "#cccccc",
+        "effect": "#cccccc",
+        "effectParam": "#cccccc",
+        "rowNumber": "#cccccc",
+        "rowNumberBeat": "#cccccc",
+        "separator": "#cccccc",
+        "channelHeaderBg": "#cccccc",
+        "channelHeaderText": "#444444"
+      },
+      "chrome": {
+        "panel": "#444444",
+        "bevelLight": "#cccccc",
+        "bevelDark": "#444444",
+        "text": "#cccccc"
       }
     },
     "fred-editor": {
@@ -1042,27 +1048,28 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     "tfmx-editor": {
       "roles": {
         "rowBg": "#000000",
-        "rowAltBg": "#171717",
-        "cursorRowBg": "#48b848",
-        "cursorRowText": "#000000",
-        "note": "#48b848",
-        "instrument": "#48b848",
-        "volume": "#48b848",
-        "effect": "#48b848",
-        "effectParam": "#48b848",
-        "rowNumber": "#48b848",
-        "rowNumberBeat": "#48b848",
-        "channelHeaderBg": "#9c9c9c",
-        "channelHeaderText": "#1c1c1c",
-        "rowAltBg2": "#171717",
-        "cursorBg": "#48b848",
-        "cursorText": "#000000"
+        "rowAltBg": "#000000",
+        "rowAltBg2": "#000000",
+        "cursorRowBg": "#000000",
+        "cursorRowText": "#00ff00",
+        "cursorBg": "#0055ee",
+        "cursorText": "#ff0000",
+        "note": "#00ff00",
+        "instrument": "#00ff00",
+        "volume": "#00ff00",
+        "effect": "#00ff00",
+        "effectParam": "#00ff00",
+        "rowNumber": "#00ff00",
+        "rowNumberBeat": "#00ff00",
+        "separator": "#777777",
+        "channelHeaderBg": "#444444",
+        "channelHeaderText": "#ffffff"
       },
       "chrome": {
-        "panel": "#9c9c9c",
-        "bevelLight": "#acacac",
-        "bevelDark": "#242424",
-        "text": "#1c1c1c"
+        "panel": "#444444",
+        "bevelLight": "#bbbbbb",
+        "bevelDark": "#000000",
+        "text": "#ffffff"
       }
     },
     "digital-mugician": {
@@ -1093,23 +1100,29 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     },
     "art-of-noise": {
       "roles": {
-        "rowBg": "#AEAEAE",
-        "note": "#070707",
-        "instrument": "#070707",
-        "effect": "#070707",
-        "effectParam": "#070707",
-        "rowNumber": "#070707",
-        "separator": "#505151",
-        "channelHeaderBg": "#8E9297",
-        "channelHeaderText": "#070707",
-        "rowAltBg": "#AEAEAE",
-        "rowAltBg2": "#AEAEAE",
-        "cursorRowBg": "#cccccc",
-        "cursorRowText": "#000000",
-        "cursorBg": "#cccccc",
-        "cursorText": "#000000",
-        "volume": "#070707",
-        "rowNumberBeat": "#070707"
+        "rowBg": "#bbbbcc",
+        "rowAltBg": "#bbbbcc",
+        "rowAltBg2": "#bbbbcc",
+        "cursorRowBg": "#ffffff",
+        "cursorRowText": "#7788bb",
+        "cursorBg": "#ffffff",
+        "cursorText": "#7788bb",
+        "note": "#000000",
+        "instrument": "#000000",
+        "volume": "#000000",
+        "effect": "#000000",
+        "effectParam": "#000000",
+        "rowNumber": "#000000",
+        "rowNumberBeat": "#000000",
+        "separator": "#000000",
+        "channelHeaderBg": "#7788bb",
+        "channelHeaderText": "#000000"
+      },
+      "chrome": {
+        "panel": "#bbbbcc",
+        "bevelLight": "#ffffff",
+        "bevelDark": "#000000",
+        "text": "#000000"
       }
     },
     "musicline-editor": {
@@ -1193,28 +1206,29 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     },
     "music-assembler": {
       "roles": {
-        "rowBg": "#306080",
-        "rowAltBg": "#436e8b",
-        "cursorRowBg": "#f0f6ff",
-        "cursorRowText": "#306080",
-        "note": "#f0f6ff",
-        "instrument": "#f0f6ff",
-        "volume": "#f0f6ff",
-        "effect": "#f0f6ff",
-        "effectParam": "#f0f6ff",
-        "rowNumber": "#a3bacc",
-        "rowNumberBeat": "#a3bacc",
-        "channelHeaderBg": "#a050c0",
-        "channelHeaderText": "#100040",
-        "rowAltBg2": "#436e8b",
-        "cursorBg": "#f0f6ff",
-        "cursorText": "#306080"
+        "rowBg": "#000000",
+        "rowAltBg": "#000000",
+        "rowAltBg2": "#000000",
+        "cursorRowBg": "#000000",
+        "cursorRowText": "#ffbb00",
+        "cursorBg": "#ffffff",
+        "cursorText": "#0088ee",
+        "note": "#ffbb00",
+        "instrument": "#ffbb00",
+        "volume": "#ffbb00",
+        "effect": "#ffbb00",
+        "effectParam": "#ffbb00",
+        "rowNumber": "#ffbb00",
+        "rowNumberBeat": "#ffbb00",
+        "separator": "#000000",
+        "channelHeaderBg": "#bb44cc",
+        "channelHeaderText": "#ffffff"
       },
       "chrome": {
-        "panel": "#c74145",
-        "bevelLight": "#f06060",
-        "bevelDark": "#902020",
-        "text": "#f0f6ff"
+        "panel": "#bb44cc",
+        "bevelLight": "#bb44cc",
+        "bevelDark": "#bb44cc",
+        "text": "#ffffff"
       }
     },
     "game-music-creator": {
@@ -1241,22 +1255,28 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     "face-the-music": {
       "roles": {
         "rowBg": "#000000",
+        "rowAltBg": "#000000",
+        "rowAltBg2": "#000000",
+        "cursorRowBg": "#778888",
+        "cursorRowText": "#000000",
+        "cursorBg": "#778888",
+        "cursorText": "#000000",
         "note": "#ffffdd",
         "instrument": "#ffffdd",
+        "volume": "#ffffdd",
         "effect": "#ffffdd",
         "effectParam": "#ffffdd",
         "rowNumber": "#ffffdd",
-        "separator": "#778888",
-        "channelHeaderBg": "#778888",
-        "channelHeaderText": "#ffffdd",
-        "rowAltBg": "#000000",
-        "rowAltBg2": "#000000",
-        "cursorRowBg": "#888888",
-        "cursorRowText": "#000000",
-        "cursorBg": "#888888",
-        "cursorText": "#000000",
-        "volume": "#ffffdd",
-        "rowNumberBeat": "#ffffdd"
+        "rowNumberBeat": "#ffffdd",
+        "separator": "#000000",
+        "channelHeaderBg": "#ffbb33",
+        "channelHeaderText": "#000000"
+      },
+      "chrome": {
+        "panel": "#778888",
+        "bevelLight": "#ffffdd",
+        "bevelDark": "#000000",
+        "text": "#ffffdd"
       }
     },
     "sawteeth": {
@@ -1361,22 +1381,28 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     "music-maker-dire-cracks": {
       "roles": {
         "rowBg": "#888888",
-        "cursorRowBg": "#FACCB8",
-        "cursorRowText": "#0A0909",
-        "note": "#FACCB8",
-        "instrument": "#FACCB8",
-        "effect": "#FACCB8",
-        "effectParam": "#FACCB8",
-        "rowNumber": "#0A0909",
-        "separator": "#645F5D",
-        "channelHeaderBg": "#FACCB8",
-        "channelHeaderText": "#0A0909",
         "rowAltBg": "#888888",
         "rowAltBg2": "#888888",
-        "cursorBg": "#FACCB8",
-        "cursorText": "#0A0909",
-        "volume": "#FACCB8",
-        "rowNumberBeat": "#0A0909"
+        "cursorRowBg": "#ffccbb",
+        "cursorRowText": "#000000",
+        "cursorBg": "#ffccbb",
+        "cursorText": "#000000",
+        "note": "#ffccbb",
+        "instrument": "#ffccbb",
+        "volume": "#ffccbb",
+        "effect": "#ffccbb",
+        "effectParam": "#ffccbb",
+        "rowNumber": "#ffccbb",
+        "rowNumberBeat": "#ffccbb",
+        "separator": "#ff8844",
+        "channelHeaderBg": "#888888",
+        "channelHeaderText": "#ffccbb"
+      },
+      "chrome": {
+        "panel": "#888888",
+        "bevelLight": "#ffccbb",
+        "bevelDark": "#000000",
+        "text": "#ffccbb"
       }
     },
     "jaytrax": {
@@ -1756,29 +1782,29 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     },
     "multimedia-sound": {
       "roles": {
-        "rowBg": "#a4a4a4",
-        "rowAltBg": "#959595",
-        "cursorRowBg": "#f8f8f8",
-        "cursorRowText": "#8898a8",
-        "note": "#1c1c1c",
-        "instrument": "#1c1c1c",
-        "volume": "#1c1c1c",
-        "effect": "#1c1c1c",
-        "effectParam": "#1c1c1c",
-        "rowNumber": "#1c1c1c",
-        "rowNumberBeat": "#1c1c1c",
-        "separator": "#3a3a3a",
-        "channelHeaderBg": "#6286b7",
-        "channelHeaderText": "#f3f7f9",
-        "rowAltBg2": "#959595",
-        "cursorBg": "#f8f8f8",
-        "cursorText": "#8898a8"
+        "rowBg": "#aaaaaa",
+        "rowAltBg": "#aaaaaa",
+        "rowAltBg2": "#aaaaaa",
+        "cursorRowBg": "#ffffff",
+        "cursorRowText": "#5588bb",
+        "cursorBg": "#ffffff",
+        "cursorText": "#5588bb",
+        "note": "#000000",
+        "instrument": "#000000",
+        "volume": "#000000",
+        "effect": "#000000",
+        "effectParam": "#000000",
+        "rowNumber": "#000000",
+        "rowNumberBeat": "#000000",
+        "separator": "#000000",
+        "channelHeaderBg": "#5588bb",
+        "channelHeaderText": "#000000"
       },
       "chrome": {
-        "panel": "#acaaa9",
-        "bevelLight": "#fcfcfc",
+        "panel": "#aaaaaa",
+        "bevelLight": "#ffffff",
         "bevelDark": "#000000",
-        "text": "#1c1c1c"
+        "text": "#000000"
       }
     },
     "medley-sound": {
@@ -2893,24 +2919,32 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
   },
   "audiosculpture": {
     "card": {
-      "chrome": "#ffffff",
-      "chromeText": "#000000",
-      "bg": "#0055aa",
-      "alt": "#0055aa",
-      "beat": "#0055aa",
-      "cur": "#ff8800",
-      "curText": "#000000",
-      "note": "#ffffff",
-      "ins": "#ffffff",
-      "vol": "#ffffff",
-      "fx": "#ffffff",
-      "num": "#ffffff",
-      "numBeat": "#ff8800",
-      "head": "#ffffff",
-      "headText": "#000000"
+      "chrome": "#cc7711",
+      "chromeText": "#ffbb55",
+      "bg": "#000000",
+      "alt": "#000000",
+      "beat": "#000000",
+      "cur": "#cc7711",
+      "curText": "#000033",
+      "note": "#00eedd",
+      "ins": "#00eedd",
+      "vol": "#00eedd",
+      "fx": "#00eedd",
+      "num": "#00eedd",
+      "numBeat": "#00eedd",
+      "head": "#cc7711",
+      "headText": "#000033"
     },
     "structure": {
-      "font": "topaz"
+      "font": "topaz",
+      "bevel": [
+        "#ffbb55",
+        "#993300"
+      ],
+      "btnBg": "#cc7711",
+      "btnBorder": "#993300",
+      "btnText": "#ffbb55",
+      "shadow": "#993300"
     },
     "formats": [
       "amiga_formats_catchall.adsc"
@@ -3042,24 +3076,27 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
   },
   "synthesis": {
     "card": {
-      "chrome": "#111144",
-      "chromeText": "#aaaaff",
-      "bg": "#111144",
-      "alt": "#111144",
-      "beat": "#222244",
-      "cur": "#aaaaff",
-      "curText": "#111144",
-      "note": "#aaaaff",
-      "ins": "#aaaaff",
-      "vol": "#aaaaff",
-      "fx": "#aaaaff",
-      "num": "#555588",
-      "numBeat": "#aaaaff",
+      "chrome": "#333366",
+      "chromeText": "#9999ee",
+      "bg": "#336644",
+      "alt": "#336644",
+      "beat": "#114411",
+      "cur": "#558866",
+      "curText": "#ddffdd",
+      "note": "#ddffdd",
+      "ins": "#ddffdd",
+      "vol": "#ddffdd",
+      "fx": "#ddffdd",
+      "num": "#ddffdd",
+      "numBeat": "#ddffdd",
       "head": "#1c1c1c",
-      "headText": "#aaaaff"
+      "headText": "#336644"
     },
     "structure": {
-      "font": "topaz"
+      "font": "topaz",
+      "btnBg": "#114411",
+      "btnBorder": "#ddffdd",
+      "btnText": "#ddffdd"
     },
     "formats": [
       "synthesis"
@@ -3067,24 +3104,32 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
   },
   "delta-music-ii": {
     "card": {
-      "chrome": "#444488",
-      "chromeText": "#ffffff",
-      "bg": "#444488",
-      "alt": "#444488",
-      "beat": "#333377",
+      "chrome": "#4455cc",
+      "chromeText": "#aabbff",
+      "bg": "#000000",
+      "alt": "#000000",
+      "beat": "#000000",
       "cur": "#ffffff",
-      "curText": "#444488",
+      "curText": "#000000",
       "note": "#ffffff",
       "ins": "#ffffff",
       "vol": "#ffffff",
       "fx": "#ffffff",
       "num": "#ffffff",
       "numBeat": "#ffffff",
-      "head": "#1c1c1c",
+      "head": "#4455cc",
       "headText": "#ffffff"
     },
     "structure": {
-      "font": "topaz"
+      "font": "topaz",
+      "bevel": [
+        "#aabbff",
+        "#112299"
+      ],
+      "btnBg": "#4455cc",
+      "btnBorder": "#112299",
+      "btnText": "#aabbff",
+      "shadow": "#112299"
     },
     "formats": [
       "deltamusic2"
@@ -4324,11 +4369,12 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
     "grid": "tfmx",
     "font": "topaz",
     "bevel": [
-      "#acacac",
-      "#242424"
+      "#bbbbbb",
+      "#000000"
     ],
-    "btnBg": "#a8a8a8",
-    "btnBorder": "#242424"
+    "btnBg": "#ffffff",
+    "btnBorder": "#bbbbbb",
+    "btnText": "#0055ee"
   },
   "musicline-editor": {
     "grid": "ml",
@@ -4350,24 +4396,30 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
     "grid": "ma",
     "font": "topaz",
     "bevel": [
-      "#f06060",
-      "#902020"
+      "#bb44cc",
+      "#bb44cc"
     ],
-    "panelGap": "#306080",
+    "btnBg": "#bb44cc",
+    "btnBorder": "#000000",
+    "btnText": "#ffffff",
+    "panelGap": "#000000",
     "panelBevel": [
-      "#d070f0",
-      "#7030a0"
+      "#bb44cc",
+      "#bb44cc"
     ]
   },
   "multimedia-sound": {
     "grid": "mms",
     "font": "topaz",
     "bevel": [
-      "#fcfcfc",
+      "#ffffff",
       "#000000"
     ],
+    "btnBg": "#aaaaaa",
+    "btnBorder": "#000000",
+    "btnText": "#000000",
     "panelBevel": [
-      "#fcfcfc",
+      "#ffffff",
       "#000000"
     ]
   },
@@ -4470,20 +4522,20 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
     "font": "topaz",
     "bevel": [
       "#aabbcc",
-      "#445566"
+      "#445577"
     ],
     "barBevel": [
       "#aabbcc",
-      "#445566"
+      "#445577"
     ],
     "cb": true,
     "panelBevel": [
-      "#445566",
+      "#445577",
       "#aabbcc"
     ],
-    "shadow": "#445566",
+    "shadow": "#445577",
     "btnBg": "#778899",
-    "btnBorder": "#445566",
+    "btnBorder": "#445577",
     "btnText": "#000000"
   },
   "renoise": {
@@ -4540,13 +4592,14 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
     "btnText": "#bbbbbb"
   },
   "soundmon": {
+    "font": "topaz",
     "bevel": [
-      "#dddddd",
-      "#333333"
+      "#cccccc",
+      "#444444"
     ],
-    "shadow": "#333333",
+    "shadow": "#444444",
     "btnBg": "#444444",
-    "btnBorder": "#333333",
+    "btnBorder": "#cccccc",
     "btnText": "#cccccc"
   },
   "digital-mugician": {
@@ -4558,13 +4611,14 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
     "shadow": "#001133"
   },
   "art-of-noise": {
+    "font": "topaz",
     "bevel": [
-      "#cccccc",
-      "#555555"
+      "#ffffff",
+      "#000000"
     ],
-    "shadow": "#555555",
-    "btnBg": "#aaaaaa",
-    "btnBorder": "#555555",
+    "shadow": "#000000",
+    "btnBg": "#bbbbcc",
+    "btnBorder": "#000000",
     "btnText": "#000000"
   },
   "graoumf-tracker": {
@@ -4590,14 +4644,15 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
     "btnText": "#000000"
   },
   "face-the-music": {
+    "font": "topaz",
     "bevel": [
-      "#778888",
+      "#ffffdd",
       "#000000"
     ],
     "shadow": "#000000",
     "btnBg": "#778888",
     "btnBorder": "#000000",
-    "btnText": "#ffffdd"
+    "btnText": "#000000"
   },
   "sawteeth": {
     "bevel": [
@@ -4648,14 +4703,15 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
     "sideText": "#618282"
   },
   "music-maker-dire-cracks": {
+    "font": "topaz",
     "bevel": [
-      "#d8b1a1",
-      "#504f4e"
+      "#ffccbb",
+      "#000000"
     ],
-    "shadow": "#504f4e",
-    "btnBg": "#888888",
-    "btnBorder": "#504f4e",
-    "btnText": "#0a0909"
+    "shadow": "#000000",
+    "btnBg": "#ffccbb",
+    "btnBorder": "#000000",
+    "btnText": "#000000"
   },
   "jaytrax": {
     "btnBg": "#e3e3e3",
