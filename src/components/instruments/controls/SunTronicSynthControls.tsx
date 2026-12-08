@@ -27,10 +27,26 @@ import { writeSignedByte } from '@/lib/suntronic/waveDraw';
 import { sunSynthTypeLabel } from '@/lib/suntronic/synthName';
 import { sunConfigToInstrument } from '@/lib/import/formats/SunTronicV13';
 import { renderSunSynthPreview } from '@/engine/suntronic/SunTronicVoiceRenderer';
+import { loadSunTronicTemplateConfig } from '@/engine/suntronic/sunTronicTemplate';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { Knob } from '@components/controls/Knob';
 
 import { Button } from '../../ui/Button';
+/**
+ * A SunTronicSynth made in an empty song has no decoded record: write the shipped template record
+ * (the one its voice already keys) into the instrument, so the full editor opens on it.
+ */
+export const SunTronicTemplateSeed: React.FC<{ onSeed: (cfg: SunTronicConfig) => void }> = ({ onSeed }) => {
+  const onSeedRef = useRef(onSeed);
+  onSeedRef.current = onSeed;
+  useEffect(() => {
+    let live = true;
+    loadSunTronicTemplateConfig().then((cfg) => { if (live) onSeedRef.current(cfg); }, () => { /* editor stays on this note */ });
+    return () => { live = false; };
+  }, []);
+  return <div className="p-2 text-[10px] font-mono text-text-muted">Loading SunTronic template instrument...</div>;
+};
+
 interface SunTronicSynthControlsProps {
   config: SunTronicConfig;
   onChange: (updates: Partial<SunTronicConfig>) => void;

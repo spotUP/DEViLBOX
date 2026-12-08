@@ -136,6 +136,9 @@ const SoundFactoryControls = lazy(() =>
 const SunTronicSynthControls = lazy(() =>
   import('@components/instruments/controls/SunTronicSynthControls').then(m => ({ default: m.SunTronicSynthControls }))
 );
+const SunTronicTemplateSeed = lazy(() =>
+  import('@components/instruments/controls/SunTronicSynthControls').then(m => ({ default: m.SunTronicTemplateSeed }))
+);
 const SoundMonControls = lazy(() =>
   import('@components/instruments/controls/SoundMonControls').then(m => ({ default: m.SoundMonControls }))
 );
@@ -460,8 +463,9 @@ export const SynthControlsRouter: React.FC<SynthControlsRouterProps> = ({ instru
       return <JamCrackerControls config={cfg} onChange={(u) => onUpdateLive('jamCracker', cfg, u)} />;
     }
 
-    if (synthType === 'SunTronicSynth' && instrument.sunTronic) {
+    if (synthType === 'SunTronicSynth') {
       const cfg = instrument.sunTronic;
+      if (!cfg) return <SunTronicTemplateSeed onSeed={(seed) => onUpdateLive('sunTronic', seed, {})} />;
       return <SunTronicSynthControls config={cfg} instrumentId={instrument.id} onChange={(u) => onUpdateLive('sunTronic', cfg, u)} />;
     }
 

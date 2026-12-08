@@ -25,6 +25,7 @@ import { resolveSunTronicConfig } from '@/lib/suntronic/config';
 import { getDevilboxAudioContext, audioNow, noteToMidi } from '@/utils/audio-context';
 import { SUN_PERIODS } from './SunTronicEffects';
 import { renderSunSynthPreview, sunConfigToInstrument } from './SunTronicVoiceRenderer';
+import { loadSunTronicTemplateConfig } from './sunTronicTemplate';
 
 /** Baked preview length (seconds) — long enough to hear the envelope evolve. */
 const PREVIEW_SECONDS = 1.5;
@@ -48,7 +49,7 @@ interface ActiveVoice {
 export class SunTronicSynth implements DevilboxSynth {
   readonly name = 'SunTronicSynth';
   readonly output: GainNode;
-  readonly ready = Promise.resolve();
+  readonly ready: Promise<void>;
 
   private ctx: AudioContext;
   private cfg: SunTronicConfig | null;
@@ -59,6 +60,11 @@ export class SunTronicSynth implements DevilboxSynth {
     this.output = this.ctx.createGain();
     this.output.gain.value = 1;
     this.cfg = resolveSunTronicConfig(config);
+    // Made in an empty song (no decoded record): key the shipped template record until the editor
+    // seeds the store with the same record and its updates arrive through applyConfig.
+    this.ready = this.cfg
+      ? Promise.resolve()
+      : loadSunTronicTemplateConfig().then((c) => { this.cfg ??= c; }, () => { /* stays silent */ });
   }
 
   /** Render the note's PCM buffer from the native engine at the note's pitch. */
