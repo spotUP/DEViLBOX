@@ -189,7 +189,7 @@ export const DECtalkControls: React.FC<DECtalkControlsProps> = ({
               'Open the pod bay doors.',
               'All your base are belong to us.',
             ].map((phrase) => (
-              <button
+              <button data-ui="button"
                 key={phrase}
                 onClick={() => {
                   onChange({ ...configRef.current, text: phrase });

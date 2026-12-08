@@ -1116,7 +1116,7 @@ const ToggleButton: React.FC<{
   value: boolean;
   onChange: (v: boolean) => void;
 }> = ({ label, value, onChange }) => (
-  <button
+  <button data-ui="button" aria-pressed={value}
     onClick={() => onChange(!value)}
     className={`text-[9px] font-mono px-1.5 py-0.5 rounded border transition-colors ${
       value
@@ -1182,7 +1182,7 @@ const GBPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceCo
 
           <div className="flex items-center gap-2">
             <span className="text-[10px] text-text-muted font-mono">Direction:</span>
-            <button
+            <button data-ui="button" aria-pressed={gb.envDir === 1}
               onClick={() => updateGB({ envDir: 1 })}
               className={`px-3 py-1 text-[10px] font-mono rounded border transition-colors ${
                 gb.envDir === 1
@@ -1556,7 +1556,7 @@ const WaveSynthPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Fu
           <Waves size={16} className="text-accent-highlight" />
           <h3 className="font-mono text-xs font-bold text-text-primary uppercase">Wave Synth</h3>
         </div>
-        <button
+        <button data-ui="button" aria-pressed={ws.enabled}
           onClick={() => updateWS({ enabled: !ws.enabled })}
           className={`text-[9px] font-mono px-2 py-0.5 rounded border transition-colors ${
             ws.enabled
@@ -1573,7 +1573,7 @@ const WaveSynthPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Fu
           {/* Single / Dual mode */}
           <div className="flex items-center gap-2">
             <span className="text-[10px] text-text-muted font-mono">Mode:</span>
-            <button
+            <button data-ui="button" aria-pressed={!isDual}
               onClick={() => updateWS({ effect: effectIndex })}
               className={`px-3 py-1 text-[10px] font-mono rounded border transition-colors ${
                 !isDual
@@ -1583,7 +1583,7 @@ const WaveSynthPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Fu
             >
               Single
             </button>
-            <button
+            <button data-ui="button" aria-pressed={isDual}
               onClick={() => updateWS({ effect: 128 + Math.min(effectIndex, WAVE_SYNTH_DUAL_EFFECTS.length - 1) })}
               className={`px-3 py-1 text-[10px] font-mono rounded border transition-colors ${
                 isDual
@@ -1637,7 +1637,7 @@ const WaveSynthPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Fu
 
           {/* Global / One-Shot */}
           <div className="flex gap-2 pt-2 border-t border-dark-border">
-            <button
+            <button data-ui="button" aria-pressed={ws.global}
               onClick={() => updateWS({ global: !ws.global })}
               className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
                 ws.global
@@ -1647,7 +1647,7 @@ const WaveSynthPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Fu
             >
               Global
             </button>
-            <button
+            <button data-ui="button" aria-pressed={ws.oneShot}
               onClick={() => updateWS({ oneShot: !ws.oneShot })}
               className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
                 ws.oneShot
@@ -1716,7 +1716,7 @@ const SID3Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Furnace
             { key: 'pulseOn', label: 'PULSE' },
             { key: 'noiseOn', label: 'NOISE' },
           ] as const).map(({ key, label }) => (
-            <button
+            <button data-ui="button" aria-pressed={sid3[key]}
               key={key}
               onClick={() => updateSID3({ [key]: !sid3[key] })}
               className={`px-3 py-1 text-[10px] font-mono rounded border transition-colors ${
@@ -1740,7 +1740,7 @@ const SID3Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Furnace
             { key: 'oneBitNoise', label: '1-BIT NOISE' },
             { key: 'doWavetable', label: 'WAVETABLE' },
           ] as const).map(({ key, label }) => (
-            <button
+            <button data-ui="button" aria-pressed={sid3[key]}
               key={key}
               onClick={() => updateSID3({ [key]: !sid3[key] })}
               className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
@@ -1828,7 +1828,7 @@ const SID3Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Furnace
                 <Volume2 size={16} className="text-accent-secondary" />
                 <h3 className="font-mono text-xs font-bold text-text-primary uppercase">Filter {idx + 1}</h3>
               </div>
-              <button
+              <button data-ui="button" aria-pressed={f.enabled}
                 onClick={() => updateFilter(idx, { enabled: !f.enabled })}
                 className={`text-[9px] font-mono px-2 py-0.5 rounded border transition-colors ${
                   f.enabled
@@ -1938,7 +1938,7 @@ const C64Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
             { key: 'pulseOn', label: 'PULSE', wfType: 'square',   active: c64.pulseOn, onColor: '#22d3ee', borderColor: 'border-accent-highlight/50',    textColor: 'text-accent-highlight',    bgColor: 'bg-accent-highlight/20' },
             { key: 'noiseOn', label: 'NOISE', wfType: 'noise',    active: c64.noiseOn, onColor: '#fb7185', borderColor: 'border-accent-error/50',    textColor: 'text-accent-error',    bgColor: 'bg-accent-error/20' },
           ] as const).map(({ key, label, wfType, active, onColor, borderColor, textColor, bgColor }) => (
-            <button
+            <button data-ui="button"
               key={key}
               onClick={() => updateC64({ [key]: !active })}
               className={`flex flex-col items-center gap-0.5 px-3 py-1.5 rounded border transition-colors ${
@@ -2026,7 +2026,7 @@ const C64Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
             >
               RING
             </button>
-            <button
+            <button data-ui="button" aria-pressed={c64.oscSync}
               onClick={() => updateC64({ oscSync: !c64.oscSync })}
               className={`flex-1 px-2 py-2 text-[10px] font-mono rounded border transition-colors ${
                 c64.oscSync
@@ -2049,7 +2049,7 @@ const C64Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
         </div>
 
         <div className="flex items-center gap-4">
-          <button
+          <button data-ui="button" aria-pressed={c64.toFilter}
             onClick={() => updateC64({ toFilter: !c64.toFilter })}
             className={`px-3 py-1 text-[10px] font-mono rounded border transition-colors ${
               c64.toFilter
@@ -2070,7 +2070,7 @@ const C64Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
                 size="sm" color="#c084fc" formatValue={(v) => String(Math.round(v))} />
 
               <div className="flex gap-1">
-                <button
+                <button data-ui="button" aria-pressed={c64.filterLP}
                   onClick={() => updateC64({ filterLP: !c64.filterLP })}
                   className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
                     c64.filterLP
@@ -2080,7 +2080,7 @@ const C64Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
                 >
                   LP
                 </button>
-                <button
+                <button data-ui="button" aria-pressed={c64.filterBP}
                   onClick={() => updateC64({ filterBP: !c64.filterBP })}
                   className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
                     c64.filterBP
@@ -2090,7 +2090,7 @@ const C64Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
                 >
                   BP
                 </button>
-                <button
+                <button data-ui="button" aria-pressed={c64.filterHP}
                   onClick={() => updateC64({ filterHP: !c64.filterHP })}
                   className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
                     c64.filterHP
@@ -2100,7 +2100,7 @@ const C64Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
                 >
                   HP
                 </button>
-                <button
+                <button data-ui="button" aria-pressed={c64.filterCh3Off}
                   onClick={() => updateC64({ filterCh3Off: !c64.filterCh3Off })}
                   className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
                     c64.filterCh3Off
@@ -2124,7 +2124,7 @@ const C64Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
           <h3 className="font-mono text-xs font-bold text-text-primary uppercase">Options</h3>
         </div>
         <div className="flex flex-wrap gap-2">
-          <button
+          <button data-ui="button" aria-pressed={c64.dutyIsAbs}
             onClick={() => updateC64({ dutyIsAbs: !c64.dutyIsAbs })}
             className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
               c64.dutyIsAbs
@@ -2134,7 +2134,7 @@ const C64Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
           >
             Absolute Duty
           </button>
-          <button
+          <button data-ui="button" aria-pressed={c64.filterIsAbs}
             onClick={() => updateC64({ filterIsAbs: !c64.filterIsAbs })}
             className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
               c64.filterIsAbs
@@ -2144,7 +2144,7 @@ const C64Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
           >
             Absolute Filter
           </button>
-          <button
+          <button data-ui="button" aria-pressed={c64.noTest}
             onClick={() => updateC64({ noTest: !c64.noTest })}
             className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
               c64.noTest
@@ -2154,7 +2154,7 @@ const C64Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
           >
             No Test Bit
           </button>
-          <button
+          <button data-ui="button" aria-pressed={c64.resetDuty}
             onClick={() => updateC64({ resetDuty: !c64.resetDuty })}
             className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
               c64.resetDuty
@@ -2164,7 +2164,7 @@ const C64Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
           >
             Reset Duty
           </button>
-          <button
+          <button data-ui="button" aria-pressed={c64.initFilter}
             onClick={() => updateC64({ initFilter: !c64.initFilter })}
             className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
               c64.initFilter
@@ -2303,7 +2303,7 @@ const PCMPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
       </div>
 
       <div className="mt-3 pt-3 border-t border-dark-border">
-        <button
+        <button data-ui="button" aria-pressed={pcm.loopEnabled}
           onClick={() => updatePCM({ loopEnabled: !pcm.loopEnabled })}
           className={`px-3 py-1 text-[10px] font-mono rounded border transition-colors ${
             pcm.loopEnabled
@@ -2727,7 +2727,7 @@ const MultiPCMPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Fur
           </div>
 
           <div className="flex flex-wrap gap-2 pt-2 border-t border-dark-border">
-            <button
+            <button data-ui="button" aria-pressed={mpcm.damp}
               onClick={() => updateMultiPCM({ damp: !mpcm.damp })}
               className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
                 mpcm.damp
@@ -2737,7 +2737,7 @@ const MultiPCMPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Fur
             >
               Damp
             </button>
-            <button
+            <button data-ui="button" aria-pressed={mpcm.pseudoReverb}
               onClick={() => updateMultiPCM({ pseudoReverb: !mpcm.pseudoReverb })}
               className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
                 mpcm.pseudoReverb
@@ -2747,7 +2747,7 @@ const MultiPCMPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Fur
             >
               Pseudo Reverb
             </button>
-            <button
+            <button data-ui="button" aria-pressed={mpcm.lfoReset}
               onClick={() => updateMultiPCM({ lfoReset: !mpcm.lfoReset })}
               className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
                 mpcm.lfoReset
@@ -2757,7 +2757,7 @@ const MultiPCMPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Fur
             >
               LFO Reset
             </button>
-            <button
+            <button data-ui="button" aria-pressed={mpcm.levelDirect}
               onClick={() => updateMultiPCM({ levelDirect: !mpcm.levelDirect })}
               className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
                 mpcm.levelDirect
@@ -2919,7 +2919,7 @@ const ES5506Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Furna
           </div>
 
           <div className="flex gap-2 pt-2 border-t border-dark-border">
-            <button
+            <button data-ui="button" aria-pressed={es.envelope.k1Slow}
               onClick={() => updateEnvelope({ k1Slow: !es.envelope.k1Slow })}
               className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
                 es.envelope.k1Slow
@@ -2929,7 +2929,7 @@ const ES5506Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Furna
             >
               K1 Slow
             </button>
-            <button
+            <button data-ui="button" aria-pressed={es.envelope.k2Slow}
               onClick={() => updateEnvelope({ k2Slow: !es.envelope.k2Slow })}
               className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
                 es.envelope.k2Slow

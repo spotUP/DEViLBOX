@@ -323,7 +323,7 @@ export const BeatSyncDialog: React.FC<BeatSyncDialogProps> = ({
       </div>
 
       <ModalFooter align="between">
-        <button
+        <button data-ui="button"
           onClick={handlePreview}
           disabled={!audioBuffer || isProcessing}
           className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-bold uppercase transition-colors border disabled:opacity-40 disabled:cursor-not-allowed bg-accent-highlight/10 text-accent-highlight border-accent-highlight/30 hover:bg-accent-highlight/20"

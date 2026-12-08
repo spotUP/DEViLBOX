@@ -117,7 +117,7 @@ export const ArpeggioPresetBrowser: React.FC<ArpeggioPresetBrowserProps> = ({
 
         {/* Era tabs */}
         <div className="flex items-center gap-1 px-4 py-2 border-b border-dark-border overflow-x-auto">
-          <button
+          <button data-ui="button" aria-pressed={selectedEra === null}
             onClick={() => setSelectedEra(null)}
             className={`
               px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap
@@ -133,7 +133,7 @@ export const ArpeggioPresetBrowser: React.FC<ArpeggioPresetBrowserProps> = ({
             const style = ERA_STYLES[era];
             const count = PRESETS_BY_ERA[era]?.length || 0;
             return (
-              <button
+              <button data-ui="button"
                 key={era}
                 onClick={() => setSelectedEra(era)}
                 className={`

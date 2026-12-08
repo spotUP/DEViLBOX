@@ -346,7 +346,7 @@ export const FredControls: React.FC<FredControlsProps> = ({ config, onChange, ua
       </div>
       {uadeChipRam && (
         <div className="flex justify-end px-3 py-1 border-b" style={{ borderColor: dim }}>
-          <button
+          <button data-ui="button"
             onClick={() => {
               const editor = getEditor();
               if (editor && uadeChipRam) {

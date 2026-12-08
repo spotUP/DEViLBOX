@@ -680,7 +680,7 @@ export const SamplePackBrowser: React.FC<SamplePackBrowserProps> = ({ onClose, m
             </div>
           )}
           <div className="flex items-center gap-2">
-            <button
+            <button data-ui="button" aria-pressed={embedded}
               onClick={() => audioFileInputRef.current?.click()}
               className={`flex items-center gap-2 px-3 py-1.5 border rounded transition-colors text-xs font-bold ${embedded ? 'bg-dark-bgTertiary border-dark-borderLight hover:border-accent-primary text-text-primary' : 'bg-ft2-bg border-ft2-border hover:border-ft2-highlight text-ft2-text'}`}
               title="Upload single audio file"
@@ -688,7 +688,7 @@ export const SamplePackBrowser: React.FC<SamplePackBrowserProps> = ({ onClose, m
               <FileAudio size={14} />
               AUDIO
             </button>
-            <button
+            <button data-ui="button" aria-pressed={embedded}
               onClick={() => zipInputRef.current?.click()}
               className={`flex items-center gap-2 px-3 py-1.5 border rounded transition-colors text-xs font-bold ${embedded ? 'bg-dark-bgTertiary border-dark-borderLight hover:border-accent-primary text-text-primary' : 'bg-ft2-bg border-ft2-border hover:border-ft2-highlight text-ft2-text'}`}
               title="Upload ZIP pack"
@@ -696,7 +696,7 @@ export const SamplePackBrowser: React.FC<SamplePackBrowserProps> = ({ onClose, m
               <Upload size={14} />
               ZIP
             </button>
-            <button
+            <button data-ui="button" aria-pressed={embedded}
               onClick={() => dirInputRef.current?.click()}
               className={`flex items-center gap-2 px-3 py-1.5 border rounded transition-colors text-xs font-bold ${embedded ? 'bg-dark-bgTertiary border-dark-borderLight hover:border-accent-primary text-text-primary' : 'bg-ft2-bg border-ft2-border hover:border-ft2-highlight text-ft2-text'}`}
               title="Upload Folder (supports Max for Live device folders)"
@@ -885,7 +885,7 @@ export const SamplePackBrowser: React.FC<SamplePackBrowserProps> = ({ onClose, m
                     if (sampleCount === 0) return null;
 
                     return (
-                      <button
+                      <button data-ui="button"
                         key={category}
                         onClick={() => {
                           setActiveCategory(category);
@@ -947,7 +947,7 @@ export const SamplePackBrowser: React.FC<SamplePackBrowserProps> = ({ onClose, m
                             `}
                           >
                             <div className="flex items-center gap-2">
-                              <button
+                              <button data-ui="button"
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   if (isCurrentlyPlaying) {
@@ -1026,13 +1026,13 @@ export const SamplePackBrowser: React.FC<SamplePackBrowserProps> = ({ onClose, m
             )}
           </div>
           <div className="flex gap-2">
-            <button
+            <button data-ui="button"
               onClick={onClose}
               className="px-4 py-2 bg-ft2-bg border border-ft2-border text-ft2-text hover:border-ft2-highlight rounded transition-colors"
             >
               Cancel
             </button>
-            <button
+            <button data-ui="button"
               onClick={isDrumpadMode ? handleLoadSampleDrumpad : handleLoadSamples}
               disabled={selectedSamples.size === 0}
               className="flex items-center gap-2 px-4 py-2 bg-ft2-cursor text-ft2-bg font-bold hover:bg-ft2-highlight rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed"

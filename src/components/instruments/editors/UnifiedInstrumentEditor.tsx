@@ -421,7 +421,7 @@ export const UnifiedInstrumentEditor: React.FC<UnifiedInstrumentEditorProps> = (
         isBaking={isBaking}
         customHeaderControls={
           hasHardwareGeneric ? (
-            <button
+            <button data-ui="button" aria-pressed={uiMode === 'hardware'}
               onClick={() => setUIMode(uiMode === 'simple' ? 'hardware' : 'simple')}
               className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
                 uiMode === 'hardware'

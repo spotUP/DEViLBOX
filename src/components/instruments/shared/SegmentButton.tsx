@@ -19,7 +19,7 @@ export const SegmentButton: React.FC<SegmentButtonProps> = React.memo(({
 }) => (
   <div className="flex gap-1 flex-wrap">
     {labels.map((label, i) => (
-      <button
+      <button data-ui="button"
         key={label}
         onClick={() => onChange(i)}
         className={`px-2.5 py-1 text-xs font-bold rounded transition-all ${

@@ -749,7 +749,7 @@ export const SonicArrangerControls: React.FC<SonicArrangerControlsProps> = ({
             &#9834; Preview
           </Button>
           {instrumentId !== undefined && (
-            <button
+            <button data-ui="button"
               onClick={() => {
                 const ok = findUsage();
                 if (!ok) console.warn('[SonicArranger] instrument is unused — nothing to seek to');
@@ -760,7 +760,7 @@ export const SonicArrangerControls: React.FC<SonicArrangerControlsProps> = ({
               ▶ Find Usage
             </button>
           )}
-          <button
+          <button data-ui="button" aria-pressed={showSamplePane}
             onClick={() => setShowSamplePane((v) => !v)}
             title={`${showSamplePane ? 'Hide' : 'Show'} sample browser`}
             className={`px-2 py-0.5 rounded text-[10px] font-mono border ${

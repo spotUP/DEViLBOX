@@ -103,25 +103,25 @@ export const ROMUploadPrompt: React.FC<ROMUploadPromptProps> = ({
         justifyContent: 'center',
         gap: 16,
         padding: '32px 24px',
-        background: '#1a1a1a',
-        border: '1px solid #333',
+        background: 'var(--color-bg-tertiary)',
+        border: '1px solid var(--color-border-light)',
         borderRadius: 6,
-        color: '#ccc',
+        color: 'var(--color-text-secondary)',
         fontFamily: 'monospace',
         fontSize: 13,
         textAlign: 'center',
         minWidth: 280,
       }}
     >
-      <div style={{ fontSize: 15, fontWeight: 600, color: '#e0e0e0' }}>
+      <div style={{ fontSize: 15, fontWeight: 600, color: 'var(--color-text)' }}>
         ROM Required: {chipName}
       </div>
 
-      <div style={{ color: '#888', lineHeight: 1.5, maxWidth: 360 }}>
+      <div style={{ color: 'var(--color-text-secondary)', lineHeight: 1.5, maxWidth: 360 }}>
         {romDescription}
       </div>
 
-      <div style={{ color: '#666', fontSize: 11 }}>
+      <div style={{ color: 'var(--color-text-muted)', fontSize: 11 }}>
         Upload a .zip (MAME format) or raw .bin file.
         <br />
         The ROM will be saved locally for future sessions.
@@ -130,9 +130,9 @@ export const ROMUploadPrompt: React.FC<ROMUploadPromptProps> = ({
       {status === 'error' && (
         <div
           style={{
-            color: '#e05050',
-            background: '#2a1010',
-            border: '1px solid #5a2020',
+            color: 'var(--color-error)',
+            background: 'var(--color-bg-tertiary)',
+            border: '1px solid var(--color-error)',
             borderRadius: 4,
             padding: '8px 12px',
             fontSize: 12,

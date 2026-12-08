@@ -116,7 +116,7 @@ export const HarmonicPanel: React.FC<HarmonicPanelProps> = ({
         <span className="text-[10px] font-mono font-bold text-text-primary uppercase">
           Additive / Harmonic
         </span>
-        <button
+        <button data-ui="button"
           onClick={clearHarmonics}
           title="Clear all harmonics"
           className="p-1 rounded text-text-muted hover:text-text-primary border border-dark-border"
@@ -142,7 +142,7 @@ export const HarmonicPanel: React.FC<HarmonicPanelProps> = ({
       <div className="flex flex-wrap items-center gap-1">
         <span className="text-[9px] font-mono text-text-muted uppercase mr-1">Presets:</span>
         {HARMONIC_PRESETS.map((preset) => (
-          <button
+          <button data-ui="button"
             key={preset.name}
             onClick={() => applyHarmonics(preset.values)}
             className="px-2 py-0.5 rounded text-[9px] font-mono bg-dark-bg text-text-muted hover:text-text-primary border border-dark-border hover:border-accent-highlight/50"

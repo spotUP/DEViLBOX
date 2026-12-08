@@ -161,7 +161,7 @@ export const PresetBrowser: React.FC<PresetBrowserProps> = ({
         <span className="text-[10px] font-mono font-bold text-text-primary uppercase">
           Preset Browser
         </span>
-        <button
+        <button data-ui="button"
           onClick={handleSaveCurrent}
           className="flex items-center gap-1 px-2 py-1 rounded text-[9px] font-mono bg-dark-bg text-text-muted hover:text-accent-highlight border border-dark-border hover:border-accent-highlight/50"
         >
@@ -174,7 +174,7 @@ export const PresetBrowser: React.FC<PresetBrowserProps> = ({
       <div className="flex items-center gap-2">
         <div className="flex items-center gap-0.5 bg-dark-bg border border-dark-border rounded p-0.5">
           {CATEGORIES.map((c) => (
-            <button
+            <button data-ui="button" aria-pressed={category === c.id}
               key={c.id}
               onClick={() => setCategory(c.id)}
               className={`px-2 py-0.5 rounded text-[9px] font-mono uppercase transition-colors ${
@@ -215,7 +215,7 @@ export const PresetBrowser: React.FC<PresetBrowserProps> = ({
         {category === 'songs' ? (
           <>
             {corpusMatches.slice(0, CORPUS_GRID_LIMIT).map((wave, i) => (
-              <button
+              <button data-ui="button"
                 key={`${i}-${wave.name}`}
                 onClick={() => handleLoadFactory(wave)}
                 title={`${wave.name} (${wave.chips.join(', ')})`}
@@ -247,7 +247,7 @@ export const PresetBrowser: React.FC<PresetBrowserProps> = ({
           <>
             {(filtered as UserPreset[]).map((preset) => (
               <div key={preset.id} className="relative group">
-                <button
+                <button data-ui="button"
                   onClick={() => handleLoadUser(preset)}
                   className="w-full flex flex-col items-center gap-0.5 p-1.5 rounded border border-dark-border bg-dark-bg hover:border-accent-highlight/50 transition-colors"
                 >
@@ -265,7 +265,7 @@ export const PresetBrowser: React.FC<PresetBrowserProps> = ({
                     {preset.len}×{preset.max + 1}
                   </span>
                 </button>
-                <button
+                <button data-ui="button"
                   onClick={() => handleDeleteUser(preset.id)}
                   title="Delete preset"
                   className="absolute top-0.5 right-0.5 p-0.5 bg-dark-bgSecondary text-text-muted hover:text-accent-error rounded opacity-0 group-hover:opacity-100"
@@ -282,7 +282,7 @@ export const PresetBrowser: React.FC<PresetBrowserProps> = ({
           </>
         ) : (
           (filtered as FurnaceWavetablePreset[]).map((preset) => (
-            <button
+            <button data-ui="button"
               key={preset.id}
               onClick={() => handleLoadFactory(preset)}
               className="flex flex-col items-center gap-0.5 p-1.5 rounded border border-dark-border bg-dark-bg hover:border-accent-highlight/50 transition-colors"

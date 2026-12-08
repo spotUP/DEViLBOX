@@ -51,7 +51,7 @@ export const ModuleShelf: React.FC<ModuleShelfProps> = ({ onAddModule, prefix })
   return (
     <div className="relative">
       {/* Trigger button */}
-      <button
+      <button data-ui="button"
         onClick={() => setIsOpen(!isOpen)}
         className="flex items-center gap-2 px-3 py-1.5 bg-accent-primary hover:bg-accent-secondary text-text-primary rounded text-sm font-bold transition-all shadow-md active:scale-95"
       >

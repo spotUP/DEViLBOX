@@ -178,7 +178,7 @@ export const PresetDropdown: React.FC<PresetDropdownProps> = ({
 
   return (
     <div className="relative" ref={dropdownRef}>
-      <button
+      <button data-ui="button"
         onClick={toggleOpen}
         className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-dark-bgSecondary border border-dark-border hover:border-text-muted transition-colors text-sm max-w-[200px]"
       >

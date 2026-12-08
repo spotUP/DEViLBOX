@@ -67,13 +67,13 @@ export const SfizzControls: React.FC<SfizzControlsProps> = ({ config, onChange, 
             <div className="text-[11px] font-mono text-accent-secondary truncate px-1">{loadedName}</div>
           )}
           <div className="flex gap-2">
-            <button
+            <button data-ui="button"
               onClick={() => fileInputRef.current?.click()}
               className="flex-1 px-3 py-1.5 text-xs font-bold rounded bg-accent-secondary/80 text-text-primary hover:bg-accent-secondary transition-colors"
             >
               Load .sfz
             </button>
-            <button
+            <button data-ui="button"
               onClick={() => folderInputRef.current?.click()}
               className="flex-1 px-3 py-1.5 text-xs font-bold rounded bg-accent-secondary/40 text-accent-secondary hover:bg-accent-secondary/60 transition-colors"
             >
@@ -95,10 +95,10 @@ export const SfizzControls: React.FC<SfizzControlsProps> = ({ config, onChange, 
       <div className="p-2 rounded-lg border bg-dark-bgTertiary border-accent-warning/20">
         <h3 className="font-bold uppercase tracking-tight text-sm mb-3 text-accent-warning">Output</h3>
         <div className="flex flex-wrap gap-4 justify-center">
-          <Knob label="Volume" value={merged.volume} min={0} max={1} defaultValue={0.8} onChange={(v) => updateParam('volume', v)} color="#a78bfa" />
-          <Knob label="Pan" value={merged.pan} min={-1} max={1} defaultValue={0} onChange={(v) => updateParam('pan', v)} color="#a78bfa" />
-          <Knob label="Polyphony" value={merged.polyphony} min={1} max={256} defaultValue={64} onChange={(v) => updateParam('polyphony', Math.round(v))} color="#a78bfa" />
-          <Knob label="Transpose" value={merged.transpose} min={-24} max={24} defaultValue={0} onChange={(v) => updateParam('transpose', Math.round(v))} color="#a78bfa" unit="st" />
+          <Knob label="Volume" value={merged.volume} min={0} max={1} defaultValue={0.8} onChange={(v) => updateParam('volume', v)} color="var(--color-accent-secondary)" />
+          <Knob label="Pan" value={merged.pan} min={-1} max={1} defaultValue={0} onChange={(v) => updateParam('pan', v)} color="var(--color-accent-secondary)" />
+          <Knob label="Polyphony" value={merged.polyphony} min={1} max={256} defaultValue={64} onChange={(v) => updateParam('polyphony', Math.round(v))} color="var(--color-accent-secondary)" />
+          <Knob label="Transpose" value={merged.transpose} min={-24} max={24} defaultValue={0} onChange={(v) => updateParam('transpose', Math.round(v))} color="var(--color-accent-secondary)" unit="st" />
         </div>
       </div>
 
@@ -106,11 +106,11 @@ export const SfizzControls: React.FC<SfizzControlsProps> = ({ config, onChange, 
       <div className="p-2 rounded-lg border bg-dark-bgTertiary border-accent-warning/20">
         <h3 className="font-bold uppercase tracking-tight text-sm mb-3 text-accent-warning">Performance</h3>
         <div className="flex flex-wrap gap-4 justify-center">
-          <Knob label="Mod Wheel" value={merged.modWheel} min={0} max={1} defaultValue={0} onChange={(v) => updateParam('modWheel', v)} color="#f472b6" />
-          <Knob label="Expression" value={merged.expression} min={0} max={1} defaultValue={1} onChange={(v) => updateParam('expression', v)} color="#f472b6" />
-          <Knob label="Pitch Bend" value={merged.pitchBend} min={-1} max={1} defaultValue={0} onChange={(v) => updateParam('pitchBend', v)} color="#f472b6" />
-          <Knob label="Reverb" value={merged.reverbSend} min={0} max={1} defaultValue={0.2} onChange={(v) => updateParam('reverbSend', v)} color="#818cf8" />
-          <Knob label="Chorus" value={merged.chorusSend} min={0} max={1} defaultValue={0} onChange={(v) => updateParam('chorusSend', v)} color="#818cf8" />
+          <Knob label="Mod Wheel" value={merged.modWheel} min={0} max={1} defaultValue={0} onChange={(v) => updateParam('modWheel', v)} color="var(--color-accent-secondary)" />
+          <Knob label="Expression" value={merged.expression} min={0} max={1} defaultValue={1} onChange={(v) => updateParam('expression', v)} color="var(--color-accent-secondary)" />
+          <Knob label="Pitch Bend" value={merged.pitchBend} min={-1} max={1} defaultValue={0} onChange={(v) => updateParam('pitchBend', v)} color="var(--color-accent-secondary)" />
+          <Knob label="Reverb" value={merged.reverbSend} min={0} max={1} defaultValue={0.2} onChange={(v) => updateParam('reverbSend', v)} color="var(--color-accent)" />
+          <Knob label="Chorus" value={merged.chorusSend} min={0} max={1} defaultValue={0} onChange={(v) => updateParam('chorusSend', v)} color="var(--color-accent)" />
         </div>
       </div>
 
@@ -118,12 +118,12 @@ export const SfizzControls: React.FC<SfizzControlsProps> = ({ config, onChange, 
       <div className="p-2 rounded-lg border bg-dark-bgTertiary border-accent-warning/20">
         <h3 className="font-bold uppercase tracking-tight text-sm mb-3 text-accent-warning">Engine</h3>
         <div className="flex flex-wrap items-center gap-4">
-          <Knob label="Preload" value={merged.preloadSize} min={1024} max={65536} defaultValue={8192} onChange={(v) => updateParam('preloadSize', Math.round(v))} color="#a78bfa" />
+          <Knob label="Preload" value={merged.preloadSize} min={1024} max={65536} defaultValue={8192} onChange={(v) => updateParam('preloadSize', Math.round(v))} color="var(--color-accent-secondary)" />
           <div className="flex flex-col items-center gap-1">
             <span className="text-[10px] text-text-muted">Oversampling</span>
             <div className="flex gap-1">
               {OVERSAMPLING_OPTIONS.map(({ label, value }) => (
-                <button key={label} onClick={() => updateParam('oversampling', value)}
+                <button data-ui="button" aria-pressed={merged.oversampling === value} key={label} onClick={() => updateParam('oversampling', value)}
                   className={`px-3 py-1.5 text-xs font-bold rounded transition-all ${merged.oversampling === value ? 'bg-accent-secondary text-text-primary' : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover'}`}>
                   {label}
                 </button>

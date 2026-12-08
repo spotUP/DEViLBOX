@@ -253,7 +253,7 @@ export const Cinter4Controls: React.FC<Cinter4ControlsProps> = ({ instrument }) 
           <div className="flex flex-col items-center gap-1">
             <div className="flex gap-1">
               {([3, 4] as const).map((v) => (
-                <button
+                <button data-ui="button" aria-pressed={params.version === v}
                   key={v}
                   onClick={() => handleMetaChange({ version: v })}
                   className={`px-2 py-1 rounded text-[10px] font-mono border ${

@@ -413,7 +413,7 @@ export const HippelCoSoControls: React.FC<HippelCoSoControlsProps> = ({
             &#9834; Preview
           </Button>
           {instrumentId !== undefined && (
-            <button
+            <button data-ui="button"
               onClick={() => {
                 const ok = findUsage();
                 if (!ok) {
@@ -426,7 +426,7 @@ export const HippelCoSoControls: React.FC<HippelCoSoControlsProps> = ({
               ▶ Find Usage
             </button>
           )}
-          <button
+          <button data-ui="button" aria-pressed={showSamplePane}
             onClick={() => setShowSamplePane((v) => !v)}
             title={`${showSamplePane ? 'Hide' : 'Show'} sample browser`}
             className={`px-2 py-1 text-[10px] font-mono border rounded transition-colors ${
@@ -438,7 +438,7 @@ export const HippelCoSoControls: React.FC<HippelCoSoControlsProps> = ({
             SMP
           </button>
           {uadeChipRam && (
-            <button
+            <button data-ui="button"
               onClick={() => {
                 const editor = getEditor();
                 if (editor && uadeChipRam) {

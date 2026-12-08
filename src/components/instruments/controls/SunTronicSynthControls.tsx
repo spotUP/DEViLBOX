@@ -284,7 +284,7 @@ const Section: React.FC<{ title: string; extra?: React.ReactNode; children: Reac
 const PresetRow: React.FC<{ onPick: (k: 'sine' | 'triangle' | 'square' | 'saw' | 'noise' | 'clear') => void }> = ({ onPick }) => (
   <div className="flex gap-1">
     {(['sine', 'triangle', 'square', 'saw', 'noise', 'clear'] as const).map((k) => (
-      <button
+      <button data-ui="button"
         key={k}
         onClick={() => onPick(k)}
         title={`Fill with ${k}`}
@@ -362,8 +362,8 @@ export const SunTronicSynthControls: React.FC<SunTronicSynthControlsProps> = ({ 
       <Section title="Volume Envelope" extra={
         <div className="flex items-center gap-2 text-[10px] font-mono text-text-muted">
           <span>loop {config.volEnvLoop}/{config.volEnvLen}</span>
-          <button className="px-1.5 rounded border border-dark-border hover:border-accent-primary/50 text-text-secondary" onClick={() => setLoop('volEnvLoop', config.volEnvLen, -1)}>-</button>
-          <button className="px-1.5 rounded border border-dark-border hover:border-accent-primary/50 text-text-secondary" onClick={() => setLoop('volEnvLoop', config.volEnvLen, +1)}>+</button>
+          <button data-ui="button" className="px-1.5 rounded border border-dark-border hover:border-accent-primary/50 text-text-secondary" onClick={() => setLoop('volEnvLoop', config.volEnvLen, -1)}>-</button>
+          <button data-ui="button" className="px-1.5 rounded border border-dark-border hover:border-accent-primary/50 text-text-secondary" onClick={() => setLoop('volEnvLoop', config.volEnvLen, +1)}>+</button>
         </div>
       }>
         <SignedTableCanvas
@@ -377,8 +377,8 @@ export const SunTronicSynthControls: React.FC<SunTronicSynthControlsProps> = ({ 
       <Section title="Arpeggio / Pitch Table" extra={
         <div className="flex items-center gap-2 text-[10px] font-mono text-text-muted">
           <span>loop {config.arpLoop}/{config.arpLen}</span>
-          <button className="px-1.5 rounded border border-dark-border hover:border-accent-primary/50 text-text-secondary" onClick={() => setLoop('arpLoop', config.arpLen, -1)}>-</button>
-          <button className="px-1.5 rounded border border-dark-border hover:border-accent-primary/50 text-text-secondary" onClick={() => setLoop('arpLoop', config.arpLen, +1)}>+</button>
+          <button data-ui="button" className="px-1.5 rounded border border-dark-border hover:border-accent-primary/50 text-text-secondary" onClick={() => setLoop('arpLoop', config.arpLen, -1)}>-</button>
+          <button data-ui="button" className="px-1.5 rounded border border-dark-border hover:border-accent-primary/50 text-text-secondary" onClick={() => setLoop('arpLoop', config.arpLen, +1)}>+</button>
         </div>
       }>
         <SignedTableCanvas

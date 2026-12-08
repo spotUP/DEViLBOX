@@ -38,7 +38,7 @@ export const FSMKickEditor: React.FC<GeneratorEditorProps> = ({ config, onChange
       <div className="p-4 space-y-4">
         {/* Pitch Section */}
         <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
-          <SectionHeader color="#ef4444" title="Pitch" />
+          <SectionHeader color="var(--color-error)" title="Pitch" />
           <div className="flex flex-wrap gap-3 items-end">
             <Knob
               value={startFreq}
@@ -46,7 +46,7 @@ export const FSMKickEditor: React.FC<GeneratorEditorProps> = ({ config, onChange
               max={240}
               onChange={(v) => updateParam(1, Math.round(v))}
               label="Start"
-              color="#ef4444"
+              color="var(--color-error)"
               formatValue={(v) => Math.round(v).toString()}
             />
             <Knob
@@ -55,7 +55,7 @@ export const FSMKickEditor: React.FC<GeneratorEditorProps> = ({ config, onChange
               max={240}
               onChange={(v) => updateParam(2, Math.round(v))}
               label="End"
-              color="#ef4444"
+              color="var(--color-error)"
               formatValue={(v) => Math.round(v).toString()}
             />
           </div>
@@ -63,7 +63,7 @@ export const FSMKickEditor: React.FC<GeneratorEditorProps> = ({ config, onChange
 
         {/* Envelope Section */}
         <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
-          <SectionHeader color="#f97316" title="Envelope" />
+          <SectionHeader color="var(--color-warning)" title="Envelope" />
           <div className="flex flex-wrap gap-3 items-end">
             <Knob
               value={toneDecTime}
@@ -71,7 +71,7 @@ export const FSMKickEditor: React.FC<GeneratorEditorProps> = ({ config, onChange
               max={240}
               onChange={(v) => updateParam(3, Math.round(v))}
               label="Tone Dec"
-              color="#f97316"
+              color="var(--color-warning)"
               formatValue={(v) => Math.round(v).toString()}
             />
             <Knob
@@ -80,7 +80,7 @@ export const FSMKickEditor: React.FC<GeneratorEditorProps> = ({ config, onChange
               max={240}
               onChange={(v) => updateParam(4, Math.round(v))}
               label="Tone Shape"
-              color="#f97316"
+              color="var(--color-warning)"
               formatValue={(v) => Math.round(v).toString()}
             />
             <Knob
@@ -89,7 +89,7 @@ export const FSMKickEditor: React.FC<GeneratorEditorProps> = ({ config, onChange
               max={240}
               onChange={(v) => updateParam(5, Math.round(v))}
               label="Amp Dec"
-              color="#f97316"
+              color="var(--color-warning)"
               formatValue={(v) => Math.round(v).toString()}
             />
           </div>
@@ -141,7 +141,7 @@ export const FSMKickXPEditor: React.FC<GeneratorEditorProps> = ({ config, onChan
       <div className="p-4 space-y-4">
         {/* Pitch Section */}
         <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
-          <SectionHeader color="#ef4444" title="Pitch" />
+          <SectionHeader color="var(--color-error)" title="Pitch" />
           <div className="flex flex-wrap gap-3 items-end">
             <Knob
               value={startFreq}
@@ -150,7 +150,7 @@ export const FSMKickXPEditor: React.FC<GeneratorEditorProps> = ({ config, onChan
               onChange={(v) => updateParam(1, Math.round(v))}
               label="Start"
               size="sm"
-              color="#ef4444"
+              color="var(--color-error)"
               formatValue={(v) => Math.round(v).toString()}
             />
             <Knob
@@ -160,7 +160,7 @@ export const FSMKickXPEditor: React.FC<GeneratorEditorProps> = ({ config, onChan
               onChange={(v) => updateParam(2, Math.round(v))}
               label="End"
               size="sm"
-              color="#ef4444"
+              color="var(--color-error)"
               formatValue={(v) => Math.round(v).toString()}
             />
             <Knob
@@ -170,7 +170,7 @@ export const FSMKickXPEditor: React.FC<GeneratorEditorProps> = ({ config, onChan
               onChange={(v) => updateParam(6, Math.round(v))}
               label="Dec Rate"
               size="sm"
-              color="#ef4444"
+              color="var(--color-error)"
               formatValue={(v) => Math.round(v).toString()}
             />
             <Knob
@@ -180,7 +180,7 @@ export const FSMKickXPEditor: React.FC<GeneratorEditorProps> = ({ config, onChan
               onChange={(v) => updateParam(7, Math.round(v))}
               label="Dec Shape"
               size="sm"
-              color="#ef4444"
+              color="var(--color-error)"
               formatValue={(v) => Math.round(v).toString()}
             />
           </div>
@@ -188,7 +188,7 @@ export const FSMKickXPEditor: React.FC<GeneratorEditorProps> = ({ config, onChan
 
         {/* Character Section */}
         <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
-          <SectionHeader color="#f97316" title="Character" />
+          <SectionHeader color="var(--color-warning)" title="Character" />
           <div className="flex flex-wrap gap-3 items-end">
             <Knob
               value={buzz}
@@ -197,7 +197,7 @@ export const FSMKickXPEditor: React.FC<GeneratorEditorProps> = ({ config, onChan
               onChange={(v) => updateParam(3, Math.round(v))}
               label="Buzz"
               size="sm"
-              color="#f97316"
+              color="var(--color-warning)"
               formatValue={(v) => `${Math.round(v)}%`}
             />
             <Knob
@@ -207,7 +207,7 @@ export const FSMKickXPEditor: React.FC<GeneratorEditorProps> = ({ config, onChan
               onChange={(v) => updateParam(4, Math.round(v))}
               label="Click"
               size="sm"
-              color="#f97316"
+              color="var(--color-warning)"
               formatValue={(v) => `${Math.round(v)}%`}
             />
             <Knob
@@ -217,7 +217,7 @@ export const FSMKickXPEditor: React.FC<GeneratorEditorProps> = ({ config, onChan
               onChange={(v) => updateParam(5, Math.round(v))}
               label="Punch"
               size="sm"
-              color="#f97316"
+              color="var(--color-warning)"
               formatValue={(v) => `${Math.round(v)}%`}
             />
             <Knob
@@ -227,7 +227,7 @@ export const FSMKickXPEditor: React.FC<GeneratorEditorProps> = ({ config, onChan
               onChange={(v) => updateParam(8, Math.round(v))}
               label="Buzz Dec"
               size="sm"
-              color="#f97316"
+              color="var(--color-warning)"
               formatValue={(v) => Math.round(v).toString()}
             />
             <Knob
@@ -237,7 +237,7 @@ export const FSMKickXPEditor: React.FC<GeneratorEditorProps> = ({ config, onChan
               onChange={(v) => updateParam(9, Math.round(v))}
               label="C+P Dec"
               size="sm"
-              color="#f97316"
+              color="var(--color-warning)"
               formatValue={(v) => Math.round(v).toString()}
             />
           </div>
@@ -245,7 +245,7 @@ export const FSMKickXPEditor: React.FC<GeneratorEditorProps> = ({ config, onChan
 
         {/* Amplitude Section */}
         <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
-          <SectionHeader color="#eab308" title="Amplitude" />
+          <SectionHeader color="var(--color-warning)" title="Amplitude" />
           <div className="flex flex-wrap gap-3 items-end">
             <Knob
               value={ampDecSlope}
@@ -253,7 +253,7 @@ export const FSMKickXPEditor: React.FC<GeneratorEditorProps> = ({ config, onChan
               max={240}
               onChange={(v) => updateParam(10, Math.round(v))}
               label="Dec Slope"
-              color="#eab308"
+              color="var(--color-warning)"
               formatValue={(v) => Math.round(v).toString()}
             />
             <Knob
@@ -262,7 +262,7 @@ export const FSMKickXPEditor: React.FC<GeneratorEditorProps> = ({ config, onChan
               max={240}
               onChange={(v) => updateParam(11, Math.round(v))}
               label="Dec Time"
-              color="#eab308"
+              color="var(--color-warning)"
               formatValue={(v) => Math.round(v).toString()}
             />
             <Knob
@@ -271,7 +271,7 @@ export const FSMKickXPEditor: React.FC<GeneratorEditorProps> = ({ config, onChan
               max={240}
               onChange={(v) => updateParam(12, Math.round(v))}
               label="Rel Slope"
-              color="#eab308"
+              color="var(--color-warning)"
               formatValue={(v) => Math.round(v).toString()}
             />
           </div>
@@ -318,7 +318,7 @@ export const OomekAggressorEditor: React.FC<GeneratorEditorProps> = ({ config, o
       <div className="p-4 space-y-4">
         {/* Oscillator */}
         <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
-          <SectionHeader color="#ef4444" title="Oscillator" />
+          <SectionHeader color="var(--color-error)" title="Oscillator" />
           <div className="flex gap-4 justify-center mb-4">
             <button
               onClick={() => updateParam(0, 0)}
@@ -352,7 +352,7 @@ export const OomekAggressorEditor: React.FC<GeneratorEditorProps> = ({ config, o
               max={0xC8}
               onChange={(v) => updateParam(6, Math.round(v))}
               label="Finetune"
-              color="#ef4444"
+              color="var(--color-error)"
               bipolar
               formatValue={(v) => `${Math.round(v - 100)}`}
             />
@@ -361,7 +361,7 @@ export const OomekAggressorEditor: React.FC<GeneratorEditorProps> = ({ config, o
 
         {/* Filter */}
         <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
-          <SectionHeader color="#f97316" title="Filter" />
+          <SectionHeader color="var(--color-warning)" title="Filter" />
           <div className="flex flex-wrap gap-3 items-end">
             <Knob
               value={cutoff}
@@ -369,7 +369,7 @@ export const OomekAggressorEditor: React.FC<GeneratorEditorProps> = ({ config, o
               max={0xF0}
               onChange={(v) => updateParam(1, Math.round(v))}
               label="Cutoff"
-              color="#f97316"
+              color="var(--color-warning)"
               formatValue={(v) => `${Math.round(v / 2.4)}%`}
             />
             <Knob
@@ -378,7 +378,7 @@ export const OomekAggressorEditor: React.FC<GeneratorEditorProps> = ({ config, o
               max={0x80}
               onChange={(v) => updateParam(2, Math.round(v))}
               label="Resonance"
-              color="#f97316"
+              color="var(--color-warning)"
               formatValue={(v) => `${Math.round(v / 1.28)}%`}
             />
             <Knob
@@ -387,7 +387,7 @@ export const OomekAggressorEditor: React.FC<GeneratorEditorProps> = ({ config, o
               max={0x80}
               onChange={(v) => updateParam(3, Math.round(v))}
               label="Env Mod"
-              color="#f97316"
+              color="var(--color-warning)"
               formatValue={(v) => `${Math.round(v / 1.28)}%`}
             />
           </div>
@@ -395,7 +395,7 @@ export const OomekAggressorEditor: React.FC<GeneratorEditorProps> = ({ config, o
 
         {/* Envelope & Accent */}
         <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
-          <SectionHeader color="#eab308" title="Envelope & Output" />
+          <SectionHeader color="var(--color-warning)" title="Envelope & Output" />
           <div className="flex flex-wrap gap-3 items-end">
             <Knob
               value={decay}
@@ -403,7 +403,7 @@ export const OomekAggressorEditor: React.FC<GeneratorEditorProps> = ({ config, o
               max={0x80}
               onChange={(v) => updateParam(4, Math.round(v))}
               label="Decay"
-              color="#eab308"
+              color="var(--color-warning)"
               formatValue={(v) => `${Math.round(v / 1.28)}%`}
             />
             <Knob
@@ -412,7 +412,7 @@ export const OomekAggressorEditor: React.FC<GeneratorEditorProps> = ({ config, o
               max={0x80}
               onChange={(v) => updateParam(5, Math.round(v))}
               label="Accent"
-              color="#eab308"
+              color="var(--color-warning)"
               formatValue={(v) => `${Math.round(v / 1.28)}%`}
             />
             <Knob
@@ -421,7 +421,7 @@ export const OomekAggressorEditor: React.FC<GeneratorEditorProps> = ({ config, o
               max={0xC8}
               onChange={(v) => updateParam(7, Math.round(v))}
               label="Volume"
-              color="#eab308"
+              color="var(--color-warning)"
               formatValue={(v) => `${Math.round(v / 2)}%`}
             />
           </div>

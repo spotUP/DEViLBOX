@@ -377,7 +377,7 @@ export const SampleEnhancerPanel: React.FC<SampleEnhancerPanelProps> = ({
       {pendingResult && !isProcessing && (
         <div className="px-4 pt-2 flex items-center gap-2">
           {/* Preview Before */}
-          <button
+          <button data-ui="button" aria-pressed={previewingWhat === 'before'}
             onClick={() => handlePreview('before')}
             className={`flex items-center gap-1 px-2 py-1 rounded border text-[10px] font-mono transition-all ${
               previewingWhat === 'before'

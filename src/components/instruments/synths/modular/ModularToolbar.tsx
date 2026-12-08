@@ -101,7 +101,7 @@ export const ModularToolbar: React.FC<ModularToolbarProps> = ({ config, onChange
         <span className="text-xs text-text-secondary">View:</span>
         <div className="flex gap-1 bg-dark-bgTertiary rounded p-0.5 border border-dark-border">
           {(['rack', 'canvas', 'matrix'] as ModularViewMode[]).map((mode) => (
-            <button
+            <button data-ui="button" aria-pressed={config.viewMode === mode}
               key={mode}
               onClick={() => handleViewModeChange(mode)}
               className={`

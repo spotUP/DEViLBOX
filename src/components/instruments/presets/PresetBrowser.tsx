@@ -93,7 +93,7 @@ export const PresetBrowser: React.FC<PresetBrowserProps> = ({ instrumentId, onCl
       <div className="flex items-center justify-between mb-3 pb-2 border-b border-ft2-border">
         <div className="text-ft2-highlight text-sm font-bold">FACTORY PRESETS</div>
         {onClose && (
-          <button
+          <button data-ui="button"
             onClick={onClose}
             className="px-3 py-1 text-xs border border-ft2-border bg-ft2-header
                      hover:border-ft2-highlight hover:text-ft2-highlight transition-colors font-bold"
@@ -124,7 +124,7 @@ export const PresetBrowser: React.FC<PresetBrowserProps> = ({ instrumentId, onCl
           const categoryColor = getCategoryColor(category);
 
           return (
-            <button
+            <button data-ui="button"
               key={category}
               onClick={() => setActiveCategory(category)}
               className={`

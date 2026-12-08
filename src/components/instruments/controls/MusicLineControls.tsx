@@ -468,7 +468,7 @@ export const MusicLineControls: React.FC<MusicLineControlsProps> = ({ instrument
           { label: 'Swap', handler: handleSwap, tip: 'Swap instrument with buffer' },
           { label: 'Cut', handler: handleCut, tip: 'Copy to buffer + reset' },
         ].map(({ label, handler, tip }) => (
-          <button
+          <button data-ui="button"
             key={label}
             onClick={handler}
             title={tip}

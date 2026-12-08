@@ -539,7 +539,7 @@ export const CategorizedSynthSelector: React.FC<CategorizedSynthSelectorProps> =
         <div className="text-center py-8 text-text-muted">
           <p className="text-sm">No synths found</p>
           <p className="text-xs mt-1">Try a different search term or category</p>
-          <button
+          <button data-ui="button"
             onClick={() => { setSearchQuery(''); setSelectedCategory(null); }}
             className="mt-3 px-4 py-1.5 text-xs bg-dark-bgSecondary border border-dark-border rounded-lg hover:border-text-muted"
           >

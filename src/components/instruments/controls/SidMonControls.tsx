@@ -484,7 +484,7 @@ export const SidMonControls: React.FC<SidMonControlsProps> = ({
           </button>
         ))}
         {uadeChipRam && (
-          <button
+          <button data-ui="button"
             onClick={() => {
               const editor = getEditor();
               if (editor && uadeChipRam) {

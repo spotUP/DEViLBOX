@@ -230,7 +230,7 @@ const WavesSection: React.FC<SectionProps> = ({ inst, color, edit }) => {
       <SectionLabel label="Waves" color={color} />
       <div className="grid grid-cols-8 gap-1">
         {Array.from({ length: JXS_WAVES }, (_, w) => (
-          <button
+          <button data-ui="button" aria-pressed={w === sel}
             key={w}
             type="button"
             aria-label={`Wave ${w + 1}`}

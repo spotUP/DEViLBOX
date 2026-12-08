@@ -553,7 +553,7 @@ export const MacroEditor: React.FC<MacroEditorProps> = ({
           </button>
 
           {/* Loop */}
-          <button
+          <button data-ui="button" aria-pressed={isSettingLoop}
             onClick={() => { setIsSettingLoop(!isSettingLoop); setIsSettingRelease(false); }}
             className={`p-1 rounded transition-colors ${
               isSettingLoop ? 'bg-accent-highlight text-text-inverse' : 'text-accent-highlight hover:bg-accent-highlight/20'
@@ -807,7 +807,7 @@ export const MacroListEditor: React.FC<MacroListEditorProps> = ({
       {/* Add macro — click-toggle dropdown */}
       {availableTypes.length > 0 && (
         <div className="relative">
-          <button
+          <button data-ui="button"
             onClick={() => setShowAddMenu(!showAddMenu)}
             className={`w-full py-1.5 border border-dashed rounded-lg text-xs font-mono flex items-center justify-center gap-2 transition-colors ${
               showAddMenu

@@ -107,7 +107,7 @@ export const MAMERSAVoiceMatrix: React.FC<MAMERSAVoiceMatrixProps> = ({
       {/* Grid of 16 voices */}
       <div className={`grid grid-cols-8 gap-1 p-2 rounded border ${panelBg}`} style={panelStyle}>
         {Array.from({ length: 16 }).map((_, i) => (
-          <button
+          <button data-ui="button" aria-pressed={selectedVoice === i}
             key={i}
             onClick={() => setSelectedVoice(i)}
             className={`
@@ -131,7 +131,7 @@ export const MAMERSAVoiceMatrix: React.FC<MAMERSAVoiceMatrixProps> = ({
       {/* Part Selection */}
       <div className="flex items-center gap-1 overflow-x-auto pb-1">
         {Array.from({ length: 10 }).map((_, i) => (
-          <button
+          <button data-ui="button" aria-pressed={selectedPart === i}
             key={i}
             onClick={() => setSelectedPart(i)}
             className={`

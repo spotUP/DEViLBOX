@@ -125,7 +125,7 @@ export const FuturePlayerControls: React.FC<FuturePlayerControlsProps> = ({
         {config.sampleSize > 0 && (
           <span className="text-text-muted">{config.sampleSize} bytes</span>
         )}
-        <button
+        <button data-ui="button" aria-pressed={showSamplePane}
           onClick={() => setShowSamplePane((v) => !v)}
           title={`${showSamplePane ? 'Hide' : 'Show'} sample browser`}
           className={`ml-auto px-2 py-0.5 rounded text-[10px] font-mono border ${

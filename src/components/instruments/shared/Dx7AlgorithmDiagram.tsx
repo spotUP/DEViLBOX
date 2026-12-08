@@ -12,13 +12,13 @@ const BW = 24;
 const BH = 16;
 const COL = 38;
 const ROW = 24;
-const C_CARRIER = '#f59e0b';
-const C_CARRIER_RING = '#fcd34d';
-const C_MOD = '#3b5b8a';
-const C_MOD_RING = '#60a5fa';
-const C_CONN = '#64748b';
-const C_FEEDBACK = '#f472b6';
-const C_OUTPUT = '#22c55e';
+const C_CARRIER = 'var(--color-warning)';
+const C_CARRIER_RING = 'var(--color-warning)';
+const C_MOD = 'var(--color-accent)';
+const C_MOD_RING = 'var(--color-accent)';
+const C_CONN = 'var(--color-text-muted)';
+const C_FEEDBACK = 'var(--color-accent-secondary)';
+const C_OUTPUT = 'var(--color-success)';
 
 export interface Dx7AlgorithmDiagramProps {
   /** Algorithm index 0..31 (displayed as 1..32). */
@@ -74,7 +74,7 @@ export const Dx7AlgorithmDiagram: React.FC<Dx7AlgorithmDiagramProps> = ({ algori
           return (
             <g key={p.opNum}>
               <rect x={cx - BW / 2} y={cy - BH / 2} width={BW} height={BH} rx={2} fill={carrier ? C_CARRIER : C_MOD} stroke={carrier ? C_CARRIER_RING : C_MOD_RING} strokeWidth={1} />
-              <text x={cx} y={cy + 4} textAnchor="middle" fontSize="9" fontFamily="monospace" fontWeight="bold" fill={carrier ? '#000' : '#e2e8f0'}>{p.opNum}</text>
+              <text x={cx} y={cy + 4} textAnchor="middle" fontSize="9" fontFamily="monospace" fontWeight="bold" fill={carrier ? 'var(--color-bg)' : 'var(--color-text)'}>{p.opNum}</text>
             </g>
           );
         })}

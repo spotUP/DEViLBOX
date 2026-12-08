@@ -132,7 +132,7 @@ export const InstrumentEditorPopout: React.FC = () => {
         </div>
 
         <div className="flex items-center gap-2">
-          <button
+          <button data-ui="button"
             onClick={() => setShowSaveDialog(true)}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-dark-bg hover:bg-dark-bgTertiary text-text-primary transition-colors text-sm border border-dark-border"
             title="Save as preset"
@@ -149,7 +149,7 @@ export const InstrumentEditorPopout: React.FC = () => {
           const TabIcon = tab.icon;
           const isActive = activeTab === tab.id;
           return (
-            <button
+            <button data-ui="button" aria-pressed={isActive}
               key={tab.id}
               onClick={() => (tab.id === 'effects' ? setShowFx(true) : setActiveTab(tab.id))}
               className={`

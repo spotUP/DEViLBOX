@@ -532,7 +532,7 @@ export const DeltaMusic2Controls: React.FC<DeltaMusic2ControlsProps> = ({
           </div>
           <div className="flex gap-1 mb-2">
             {(['sine', 'triangle', 'square', 'saw', 'noise', 'clear'] as const).map((k) => (
-              <button
+              <button data-ui="button"
                 key={k}
                 onClick={() => applyWavePreset(k)}
                 className="text-[9px] font-mono px-1.5 py-0.5 rounded border border-dark-border text-text-secondary hover:text-accent-primary hover:border-accent-primary/50 uppercase"

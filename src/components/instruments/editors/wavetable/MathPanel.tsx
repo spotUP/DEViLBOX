@@ -65,7 +65,7 @@ export const MathPanel: React.FC<MathPanelProps> = ({
             className="flex-1 bg-dark-bg border border-dark-border rounded px-2 py-1 text-[11px] font-mono text-text-primary focus:outline-none focus:border-accent-highlight/50"
             placeholder="sin(x*TAU)"
           />
-          <button
+          <button data-ui="button"
             onClick={() => applyExpression(expr)}
             title="Re-evaluate"
             className="p-1 rounded text-text-muted hover:text-accent-highlight border border-dark-border"
@@ -103,7 +103,7 @@ export const MathPanel: React.FC<MathPanelProps> = ({
         <span className="text-[9px] font-mono text-text-muted uppercase">Examples:</span>
         <div className="flex flex-wrap gap-1">
           {MATH_PRESETS.map((p) => (
-            <button
+            <button data-ui="button"
               key={p.name}
               onClick={() => loadPreset(p.expr)}
               title={p.expr}

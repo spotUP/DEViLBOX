@@ -276,7 +276,7 @@ export const WAMControls: React.FC<WAMControlsProps> = ({
                   placeholder="https://example.com/my-wam-plugin/index.js"
                   className="flex-1 bg-dark-bg border border-dark-border rounded px-3 py-1.5 text-sm text-text-primary focus:outline-none focus:border-accent-primary transition-colors"
                 />
-                <button
+                <button data-ui="button"
                   type="submit"
                   disabled={isLoading}
                   className="bg-accent-primary hover:bg-accent-primary/90 disabled:opacity-50 text-text-inverse px-4 py-1.5 rounded text-sm font-bold transition-all flex items-center gap-2"

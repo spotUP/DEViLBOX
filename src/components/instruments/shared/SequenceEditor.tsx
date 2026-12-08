@@ -415,7 +415,7 @@ export const SequenceEditor: React.FC<SequenceEditorProps> = ({
 
           {/* Loop */}
           {onLoopChange && (
-            <button
+            <button data-ui="button" aria-pressed={isSettingLoop}
               onClick={() => { setIsSettingLoop(!isSettingLoop); setIsSettingEnd(false); }}
               className={`p-1 rounded transition-colors ${
                 isSettingLoop ? 'bg-accent-primary text-text-primary' : 'text-accent-primary hover:bg-accent-primary/20'

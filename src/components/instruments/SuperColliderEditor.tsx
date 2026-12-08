@@ -715,7 +715,7 @@ export const SuperColliderEditor: React.FC<Props> = ({ config, onChange }) => {
       <div className="flex items-center justify-between px-3 py-2 bg-dark-bgSecondary border-b border-dark-border shrink-0">
         {/* Tab bar */}
         <div className="flex items-center gap-0.5">
-          <button
+          <button data-ui="button" aria-pressed={scTab === 'script'}
             onClick={() => setScTab('script')}
             className={`px-2.5 py-1 rounded text-xs font-semibold transition-colors ${
               scTab === 'script'
@@ -725,7 +725,7 @@ export const SuperColliderEditor: React.FC<Props> = ({ config, onChange }) => {
           >
             Script
           </button>
-          <button
+          <button data-ui="button" aria-pressed={scTab === 'controls'}
             onClick={() => setScTab('controls')}
             className={`px-2.5 py-1 rounded text-xs font-semibold transition-colors ${
               scTab === 'controls'
@@ -832,7 +832,7 @@ export const SuperColliderEditor: React.FC<Props> = ({ config, onChange }) => {
                 autoFocus
                 className="w-40 px-2 py-0.5 rounded text-xs bg-dark-bgTertiary border border-dark-border text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-primary/50 mr-2"
               />
-              <button
+              <button data-ui="button" aria-pressed={presetCategory === 'All'}
                 onClick={() => setPresetCategory('All')}
                 className={`px-2 py-0.5 rounded text-xs transition-colors ${
                   presetCategory === 'All' ? 'bg-accent-primary/20 text-accent-primary' : 'text-text-secondary hover:text-text-primary'
@@ -843,7 +843,7 @@ export const SuperColliderEditor: React.FC<Props> = ({ config, onChange }) => {
               {SC_PRESET_CATEGORIES.map(cat => {
                 const count = SC_PRESETS.filter(p => p.category === cat).length;
                 return (
-                  <button
+                  <button data-ui="button" aria-pressed={presetCategory === cat}
                     key={cat}
                     onClick={() => setPresetCategory(cat)}
                     className={`px-2 py-0.5 rounded text-xs transition-colors ${
@@ -911,7 +911,7 @@ export const SuperColliderEditor: React.FC<Props> = ({ config, onChange }) => {
                   <p className="text-xs text-text-muted leading-relaxed">
                     Compile to auto-extract params, or add manually.
                   </p>
-                  <button
+                  <button data-ui="button"
                     onClick={handleAddParam}
                     className="flex items-center gap-1.5 px-2.5 py-1.5 rounded text-xs text-text-secondary border border-dark-border hover:text-text-primary hover:border-text-muted transition-colors"
                   >
@@ -970,7 +970,7 @@ export const SuperColliderEditor: React.FC<Props> = ({ config, onChange }) => {
                       </div>
                     );
                   })}
-                  <button
+                  <button data-ui="button"
                     onClick={handleAddParam}
                     className="flex items-center justify-center gap-1.5 w-full py-1.5 rounded text-xs text-text-muted border border-dashed border-dark-border hover:text-text-secondary hover:border-text-muted transition-colors mt-1"
                   >

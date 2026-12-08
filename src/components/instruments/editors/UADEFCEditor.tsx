@@ -279,7 +279,7 @@ export function UADEFCEditor({ instrument }: Props) {
           </span>
         </div>
         <div className="flex items-center gap-2">
-          <button
+          <button data-ui="button"
             onClick={loadMacros}
             disabled={loading}
             className="flex items-center gap-1 px-2 py-1 text-[10px] font-mono bg-dark-bgSecondary hover:bg-dark-bg border border-dark-border rounded transition-colors disabled:opacity-50"
@@ -288,7 +288,7 @@ export function UADEFCEditor({ instrument }: Props) {
             <RefreshCcw size={10} className={loading ? 'animate-spin' : ''} />
             Reload
           </button>
-          <button
+          <button data-ui="button"
             onClick={handleExport}
             disabled={exporting}
             className="flex items-center gap-1 px-2 py-1 text-[10px] font-mono bg-dark-bgSecondary hover:bg-dark-bg border border-dark-border rounded transition-colors disabled:opacity-50"

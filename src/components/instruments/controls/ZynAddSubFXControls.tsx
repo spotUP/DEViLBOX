@@ -47,12 +47,12 @@ const VoiceControls: React.FC<VoiceControlsProps> = React.memo(({
           onChange={(v) => update(waveKey, v)} activeClass="bg-accent-success text-text-primary" />
       </div>
       <Knob label="Volume" value={merged[volKey] as number} min={0} max={1} defaultValue={0}
-        onChange={(v) => update(volKey, v)} color="#f43f5e" />
+        onChange={(v) => update(volKey, v)} color="var(--color-error)" />
       <Knob label="Detune" value={merged[detuneKey] as number} min={-1} max={1} defaultValue={0}
-        onChange={(v) => update(detuneKey, v)} color="#f43f5e" />
+        onChange={(v) => update(detuneKey, v)} color="var(--color-error)" />
       {octaveKey && (
         <Knob label="Octave" value={merged[octaveKey] as number} min={-4} max={4} defaultValue={0}
-          onChange={(v) => update(octaveKey, Math.round(v))} color="#f43f5e" />
+          onChange={(v) => update(octaveKey, Math.round(v))} color="var(--color-error)" />
       )}
     </div>
   </div>
@@ -111,13 +111,13 @@ export const ZynAddSubFXControls: React.FC<ZynAddSubFXControlsProps> = ({ config
             </div>
             <div className="flex flex-wrap gap-4 mb-3">
               <Knob label="Volume" value={merged.addVolume} min={0} max={1} defaultValue={0.8}
-                onChange={(v) => updateParam('addVolume', v)} color="#f43f5e" />
+                onChange={(v) => updateParam('addVolume', v)} color="var(--color-error)" />
               <Knob label="Pan" value={merged.addPanning} min={-1} max={1} defaultValue={0}
-                onChange={(v) => updateParam('addPanning', v)} color="#f43f5e" />
+                onChange={(v) => updateParam('addPanning', v)} color="var(--color-error)" />
               <Knob label="Detune" value={merged.addDetune} min={-1} max={1} defaultValue={0}
-                onChange={(v) => updateParam('addDetune', v)} color="#f43f5e" />
+                onChange={(v) => updateParam('addDetune', v)} color="var(--color-error)" />
               <Knob label="Octave" value={merged.addOctave} min={-4} max={4} defaultValue={0}
-                onChange={(v) => updateParam('addOctave', Math.round(v))} color="#f43f5e" />
+                onChange={(v) => updateParam('addOctave', Math.round(v))} color="var(--color-error)" />
             </div>
             <div className="flex flex-col gap-2">
               <VoiceControls index={0} waveKey="addVoice1Wave" volKey="addVoice1Volume"
@@ -149,21 +149,21 @@ export const ZynAddSubFXControls: React.FC<ZynAddSubFXControlsProps> = ({ config
           </div>
           <div className="flex flex-wrap gap-4 mb-3">
             <Knob label="Volume" value={merged.subVolume} min={0} max={1} defaultValue={0.8}
-              onChange={(v) => updateParam('subVolume', v)} color="#f43f5e" />
+              onChange={(v) => updateParam('subVolume', v)} color="var(--color-error)" />
             <Knob label="Pan" value={merged.subPanning} min={-1} max={1} defaultValue={0}
-              onChange={(v) => updateParam('subPanning', v)} color="#f43f5e" />
+              onChange={(v) => updateParam('subPanning', v)} color="var(--color-error)" />
             <Knob label="Octave" value={merged.subOctave} min={-4} max={4} defaultValue={0}
-              onChange={(v) => updateParam('subOctave', Math.round(v))} color="#f43f5e" />
+              onChange={(v) => updateParam('subOctave', Math.round(v))} color="var(--color-error)" />
             <Knob label="Detune" value={merged.subDetune} min={-1} max={1} defaultValue={0}
-              onChange={(v) => updateParam('subDetune', v)} color="#f43f5e" />
+              onChange={(v) => updateParam('subDetune', v)} color="var(--color-error)" />
           </div>
           <div className="flex flex-wrap gap-4 mb-3">
             <Knob label="Bandwidth" value={merged.subBandwidth} min={0} max={1} defaultValue={0.5}
-              onChange={(v) => updateParam('subBandwidth', v)} color="#f43f5e" />
+              onChange={(v) => updateParam('subBandwidth', v)} color="var(--color-error)" />
             <Knob label="BW Scale" value={merged.subBandwidthScale} min={0} max={1} defaultValue={0.5}
-              onChange={(v) => updateParam('subBandwidthScale', v)} color="#f43f5e" />
+              onChange={(v) => updateParam('subBandwidthScale', v)} color="var(--color-error)" />
             <Knob label="Harmonics" value={merged.subNumHarmonics} min={1} max={64} defaultValue={8}
-              onChange={(v) => updateParam('subNumHarmonics', Math.round(v))} color="#f43f5e" />
+              onChange={(v) => updateParam('subNumHarmonics', Math.round(v))} color="var(--color-error)" />
           </div>
           <div className="flex flex-col gap-1 mb-2">
             <span className="text-[10px] text-text-muted">Mag Type</span>
@@ -174,7 +174,7 @@ export const ZynAddSubFXControls: React.FC<ZynAddSubFXControlsProps> = ({ config
             {(['subHarmonic1', 'subHarmonic2', 'subHarmonic3', 'subHarmonic4', 'subHarmonic5', 'subHarmonic6'] as const).map((key, i) => (
               <Knob key={key} label={`H${i + 1}`} value={merged[key]} min={0} max={1}
                 defaultValue={DEFAULT_ZYNADDSUBFX[key] ?? 0}
-                onChange={(v) => updateParam(key, v)} color="#f43f5e" />
+                onChange={(v) => updateParam(key, v)} color="var(--color-error)" />
             ))}
           </div>
         </div>
@@ -196,19 +196,19 @@ export const ZynAddSubFXControls: React.FC<ZynAddSubFXControlsProps> = ({ config
           </div>
           <div className="flex flex-wrap gap-4 mb-3">
             <Knob label="Volume" value={merged.padVolume} min={0} max={1} defaultValue={0.8}
-              onChange={(v) => updateParam('padVolume', v)} color="#f43f5e" />
+              onChange={(v) => updateParam('padVolume', v)} color="var(--color-error)" />
             <Knob label="Pan" value={merged.padPanning} min={-1} max={1} defaultValue={0}
-              onChange={(v) => updateParam('padPanning', v)} color="#f43f5e" />
+              onChange={(v) => updateParam('padPanning', v)} color="var(--color-error)" />
             <Knob label="Octave" value={merged.padOctave} min={-4} max={4} defaultValue={0}
-              onChange={(v) => updateParam('padOctave', Math.round(v))} color="#f43f5e" />
+              onChange={(v) => updateParam('padOctave', Math.round(v))} color="var(--color-error)" />
             <Knob label="Detune" value={merged.padDetune} min={-1} max={1} defaultValue={0}
-              onChange={(v) => updateParam('padDetune', v)} color="#f43f5e" />
+              onChange={(v) => updateParam('padDetune', v)} color="var(--color-error)" />
           </div>
           <div className="flex flex-wrap gap-4 mb-3">
             <Knob label="Bandwidth" value={merged.padBandwidth} min={0} max={1} defaultValue={0.5}
-              onChange={(v) => updateParam('padBandwidth', v)} color="#f43f5e" />
+              onChange={(v) => updateParam('padBandwidth', v)} color="var(--color-error)" />
             <Knob label="BW Scale" value={merged.padBandwidthScale} min={0} max={1} defaultValue={0.5}
-              onChange={(v) => updateParam('padBandwidthScale', v)} color="#f43f5e" />
+              onChange={(v) => updateParam('padBandwidthScale', v)} color="var(--color-error)" />
           </div>
           <div className="flex flex-col gap-1">
             <span className="text-[10px] text-text-muted">Quality</span>
@@ -230,41 +230,41 @@ export const ZynAddSubFXControls: React.FC<ZynAddSubFXControlsProps> = ({ config
             </div>
             <div className="flex flex-wrap gap-4">
               <Knob label="Cutoff" value={merged.filterCutoff} min={0} max={1} defaultValue={0.8}
-                onChange={(v) => updateParam('filterCutoff', v)} color="#f43f5e" />
+                onChange={(v) => updateParam('filterCutoff', v)} color="var(--color-error)" />
               <Knob label="Reso" value={merged.filterResonance} min={0} max={1} defaultValue={0.2}
-                onChange={(v) => updateParam('filterResonance', v)} color="#f43f5e" />
+                onChange={(v) => updateParam('filterResonance', v)} color="var(--color-error)" />
               <Knob label="Env Amt" value={merged.filterEnvAmount} min={0} max={1} defaultValue={0}
-                onChange={(v) => updateParam('filterEnvAmount', v)} color="#f43f5e" />
+                onChange={(v) => updateParam('filterEnvAmount', v)} color="var(--color-error)" />
               <Knob label="Velocity" value={merged.filterVelocity} min={0} max={1} defaultValue={0.5}
-                onChange={(v) => updateParam('filterVelocity', v)} color="#f43f5e" />
+                onChange={(v) => updateParam('filterVelocity', v)} color="var(--color-error)" />
               <Knob label="Key Trk" value={merged.filterKeyTrack} min={0} max={1} defaultValue={0.5}
-                onChange={(v) => updateParam('filterKeyTrack', v)} color="#f43f5e" />
+                onChange={(v) => updateParam('filterKeyTrack', v)} color="var(--color-error)" />
             </div>
           </div>
           <div className="p-2 rounded-lg border bg-dark-bgTertiary border-accent-error/20">
             <h3 className="font-bold uppercase tracking-tight text-sm mb-3 text-accent-error">Filter Envelope</h3>
             <div className="flex flex-wrap gap-4 justify-center">
               <Knob label="Attack" value={merged.filterAttack} min={0} max={1} defaultValue={0.01}
-                onChange={(v) => updateParam('filterAttack', v)} color="#f43f5e" />
+                onChange={(v) => updateParam('filterAttack', v)} color="var(--color-error)" />
               <Knob label="Decay" value={merged.filterDecay} min={0} max={1} defaultValue={0.3}
-                onChange={(v) => updateParam('filterDecay', v)} color="#f43f5e" />
+                onChange={(v) => updateParam('filterDecay', v)} color="var(--color-error)" />
               <Knob label="Sustain" value={merged.filterSustain} min={0} max={1} defaultValue={0.7}
-                onChange={(v) => updateParam('filterSustain', v)} color="#f43f5e" />
+                onChange={(v) => updateParam('filterSustain', v)} color="var(--color-error)" />
               <Knob label="Release" value={merged.filterRelease} min={0} max={1} defaultValue={0.3}
-                onChange={(v) => updateParam('filterRelease', v)} color="#f43f5e" />
+                onChange={(v) => updateParam('filterRelease', v)} color="var(--color-error)" />
             </div>
           </div>
           <div className="p-2 rounded-lg border bg-dark-bgTertiary border-accent-error/20">
             <h3 className="font-bold uppercase tracking-tight text-sm mb-3 text-accent-error">Amp Envelope</h3>
             <div className="flex flex-wrap gap-4 justify-center">
               <Knob label="Attack" value={merged.ampAttack} min={0} max={1} defaultValue={0.01}
-                onChange={(v) => updateParam('ampAttack', v)} color="#f43f5e" />
+                onChange={(v) => updateParam('ampAttack', v)} color="var(--color-error)" />
               <Knob label="Decay" value={merged.ampDecay} min={0} max={1} defaultValue={0.1}
-                onChange={(v) => updateParam('ampDecay', v)} color="#f43f5e" />
+                onChange={(v) => updateParam('ampDecay', v)} color="var(--color-error)" />
               <Knob label="Sustain" value={merged.ampSustain} min={0} max={1} defaultValue={1.0}
-                onChange={(v) => updateParam('ampSustain', v)} color="#f43f5e" />
+                onChange={(v) => updateParam('ampSustain', v)} color="var(--color-error)" />
               <Knob label="Release" value={merged.ampRelease} min={0} max={1} defaultValue={0.2}
-                onChange={(v) => updateParam('ampRelease', v)} color="#f43f5e" />
+                onChange={(v) => updateParam('ampRelease', v)} color="var(--color-error)" />
             </div>
           </div>
         </div>
@@ -277,9 +277,9 @@ export const ZynAddSubFXControls: React.FC<ZynAddSubFXControlsProps> = ({ config
             <h3 className="font-bold uppercase tracking-tight text-sm mb-3 text-accent-error">Reverb</h3>
             <div className="flex flex-wrap gap-4 justify-center">
               <Knob label="Mix" value={merged.reverbWet} min={0} max={1} defaultValue={0}
-                onChange={(v) => updateParam('reverbWet', v)} color="#f43f5e" />
+                onChange={(v) => updateParam('reverbWet', v)} color="var(--color-error)" />
               <Knob label="Preset" value={merged.reverbSize} min={0} max={7} defaultValue={1}
-                onChange={(v) => updateParam('reverbSize', Math.round(v))} color="#f43f5e"
+                onChange={(v) => updateParam('reverbSize', Math.round(v))} color="var(--color-error)"
                 formatValue={(v) => `${Math.round(v)}`} />
             </div>
           </div>
@@ -287,10 +287,10 @@ export const ZynAddSubFXControls: React.FC<ZynAddSubFXControlsProps> = ({ config
             <h3 className="font-bold uppercase tracking-tight text-sm mb-3 text-accent-error">Chorus</h3>
             <div className="flex flex-wrap gap-4 justify-center">
               <Knob label="Type" value={merged.chorusWet} min={0} max={8} defaultValue={0}
-                onChange={(v) => updateParam('chorusWet', Math.round(v))} color="#f43f5e"
+                onChange={(v) => updateParam('chorusWet', Math.round(v))} color="var(--color-error)"
                 formatValue={(v) => `${Math.round(v)}`} />
               <Knob label="Preset" value={merged.chorusRate} min={0} max={7} defaultValue={0}
-                onChange={(v) => updateParam('chorusRate', Math.round(v))} color="#f43f5e"
+                onChange={(v) => updateParam('chorusRate', Math.round(v))} color="var(--color-error)"
                 formatValue={(v) => `${Math.round(v)}`} />
             </div>
           </div>
@@ -298,10 +298,10 @@ export const ZynAddSubFXControls: React.FC<ZynAddSubFXControlsProps> = ({ config
             <h3 className="font-bold uppercase tracking-tight text-sm mb-3 text-accent-error">Distortion</h3>
             <div className="flex flex-wrap items-start gap-4 justify-center">
               <Knob label="Type" value={merged.distortionWet} min={0} max={8} defaultValue={0}
-                onChange={(v) => updateParam('distortionWet', Math.round(v))} color="#f43f5e"
+                onChange={(v) => updateParam('distortionWet', Math.round(v))} color="var(--color-error)"
                 formatValue={(v) => `${Math.round(v)}`} />
               <Knob label="Preset" value={merged.distortionDrive} min={0} max={7} defaultValue={0}
-                onChange={(v) => updateParam('distortionDrive', Math.round(v))} color="#f43f5e"
+                onChange={(v) => updateParam('distortionDrive', Math.round(v))} color="var(--color-error)"
                 formatValue={(v) => `${Math.round(v)}`} />
             </div>
           </div>

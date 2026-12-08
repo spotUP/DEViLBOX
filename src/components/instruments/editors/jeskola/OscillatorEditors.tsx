@@ -36,7 +36,7 @@ export const JeskolaTrilokEditor: React.FC<GeneratorEditorProps> = ({ config, on
       <div className="p-4 space-y-4">
         {/* Bass Drum Section */}
         <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
-          <SectionHeader color="#ef4444" title="Bass Drum" />
+          <SectionHeader color="var(--color-error)" title="Bass Drum" />
           <div className="flex flex-wrap gap-3 items-end">
             <Knob
               value={bdTone}
@@ -44,7 +44,7 @@ export const JeskolaTrilokEditor: React.FC<GeneratorEditorProps> = ({ config, on
               max={127}
               onChange={(v) => updateParam(0, Math.round(v))}
               label="Tone"
-              color="#ef4444"
+              color="var(--color-error)"
               formatValue={(v) => Math.round(v).toString()}
             />
             <Knob
@@ -53,7 +53,7 @@ export const JeskolaTrilokEditor: React.FC<GeneratorEditorProps> = ({ config, on
               max={127}
               onChange={(v) => updateParam(1, Math.round(v))}
               label="Decay"
-              color="#ef4444"
+              color="var(--color-error)"
               formatValue={(v) => Math.round(v).toString()}
             />
             <Knob
@@ -62,7 +62,7 @@ export const JeskolaTrilokEditor: React.FC<GeneratorEditorProps> = ({ config, on
               max={254}
               onChange={(v) => updateParam(2, Math.round(v))}
               label="Volume"
-              color="#ef4444"
+              color="var(--color-error)"
               formatValue={(v) => `${Math.round(v / 2.54)}%`}
             />
           </div>
@@ -114,7 +114,7 @@ export const JeskolaNoiseEditor: React.FC<GeneratorEditorProps> = ({ config, onC
       <div className="p-4 space-y-4">
         {/* Envelope Section */}
         <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
-          <SectionHeader color="#6b7280" title="Envelope" />
+          <SectionHeader color="var(--color-text-muted)" title="Envelope" />
           <div className="flex flex-wrap gap-3 items-end">
             <Knob
               value={attack}
@@ -122,7 +122,7 @@ export const JeskolaNoiseEditor: React.FC<GeneratorEditorProps> = ({ config, onC
               max={65535}
               onChange={(v) => updateParam(0, Math.round(v))}
               label="Attack"
-              color="#6b7280"
+              color="var(--color-text-muted)"
               formatValue={(v) => `${Math.round(v)}ms`}
             />
             <Knob
@@ -131,7 +131,7 @@ export const JeskolaNoiseEditor: React.FC<GeneratorEditorProps> = ({ config, onC
               max={65535}
               onChange={(v) => updateParam(1, Math.round(v))}
               label="Sustain"
-              color="#6b7280"
+              color="var(--color-text-muted)"
               formatValue={(v) => `${Math.round(v)}ms`}
             />
             <Knob
@@ -140,7 +140,7 @@ export const JeskolaNoiseEditor: React.FC<GeneratorEditorProps> = ({ config, onC
               max={65535}
               onChange={(v) => updateParam(2, Math.round(v))}
               label="Release"
-              color="#6b7280"
+              color="var(--color-text-muted)"
               formatValue={(v) => `${Math.round(v)}ms`}
             />
           </div>
@@ -148,7 +148,7 @@ export const JeskolaNoiseEditor: React.FC<GeneratorEditorProps> = ({ config, onC
 
         {/* Tone Section */}
         <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
-          <SectionHeader color="#a855f7" title="Tone" />
+          <SectionHeader color="var(--color-accent-secondary)" title="Tone" />
           <div className="flex flex-wrap gap-3 items-end">
             <Knob
               value={color}
@@ -157,7 +157,7 @@ export const JeskolaNoiseEditor: React.FC<GeneratorEditorProps> = ({ config, onC
               onChange={(v) => updateParam(3, Math.round(v))}
               label="Color"
               size="lg"
-              color="#a855f7"
+              color="var(--color-accent-secondary)"
               formatValue={(v) => v < 0x555 ? 'Dark' : v < 0xAAA ? 'Mid' : 'Bright'}
             />
             <Knob
@@ -167,7 +167,7 @@ export const JeskolaNoiseEditor: React.FC<GeneratorEditorProps> = ({ config, onC
               onChange={(v) => updateParam(4, Math.round(v))}
               label="Volume"
               size="lg"
-              color="#a855f7"
+              color="var(--color-accent-secondary)"
               formatValue={(v) => `${Math.round(v / 2.54)}%`}
             />
           </div>
@@ -218,10 +218,10 @@ export const CyanPhaseDTMFEditor: React.FC<GeneratorEditorProps> = ({ config, on
       <div className="p-4 space-y-4">
         {/* Digit Selector */}
         <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
-          <SectionHeader color="#06b6d4" title="Digit" />
+          <SectionHeader color="var(--color-accent-highlight)" title="Digit" />
           <div className="grid grid-cols-4 gap-2">
             {digitLabels.map((label, idx) => (
-              <button
+              <button data-ui="button" aria-pressed={digit === idx}
                 key={idx}
                 onClick={() => updateParam(0, idx)}
                 className={`
@@ -240,7 +240,7 @@ export const CyanPhaseDTMFEditor: React.FC<GeneratorEditorProps> = ({ config, on
 
         {/* Output */}
         <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
-          <SectionHeader color="#3b82f6" title="Output" />
+          <SectionHeader color="var(--color-accent)" title="Output" />
           <div className="flex flex-wrap gap-3 items-end">
             <Knob
               value={length}
@@ -248,7 +248,7 @@ export const CyanPhaseDTMFEditor: React.FC<GeneratorEditorProps> = ({ config, on
               max={65535}
               onChange={(v) => updateWord(1, 2, Math.round(v))}
               label="Length"
-              color="#3b82f6"
+              color="var(--color-accent)"
               formatValue={(v) => `${Math.round(v)}ms`}
             />
             <Knob
@@ -257,7 +257,7 @@ export const CyanPhaseDTMFEditor: React.FC<GeneratorEditorProps> = ({ config, on
               max={255}
               onChange={(v) => updateParam(3, Math.round(v))}
               label="Volume"
-              color="#3b82f6"
+              color="var(--color-accent)"
               formatValue={(v) => `${Math.round(v / 2.55)}%`}
             />
           </div>
@@ -313,7 +313,7 @@ export const ElenzilFrequencyBombEditor: React.FC<GeneratorEditorProps> = ({ con
       <div className="p-4 space-y-4">
         {/* Frequency Section */}
         <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
-          <SectionHeader color="#f97316" title="Frequency Sweep" />
+          <SectionHeader color="var(--color-warning)" title="Frequency Sweep" />
           <div className="flex flex-wrap gap-3 items-end">
             <Knob
               value={startFreq}
@@ -321,7 +321,7 @@ export const ElenzilFrequencyBombEditor: React.FC<GeneratorEditorProps> = ({ con
               max={65534}
               onChange={(v) => updateWord(0, 1, Math.round(v))}
               label="Start"
-              color="#f97316"
+              color="var(--color-warning)"
               formatValue={(v) => `${Math.round(v)}Hz`}
             />
             <Knob
@@ -330,7 +330,7 @@ export const ElenzilFrequencyBombEditor: React.FC<GeneratorEditorProps> = ({ con
               max={65534}
               onChange={(v) => updateWord(2, 3, Math.round(v))}
               label="End"
-              color="#f97316"
+              color="var(--color-warning)"
               formatValue={(v) => `${Math.round(v)}Hz`}
             />
             <Knob
@@ -339,7 +339,7 @@ export const ElenzilFrequencyBombEditor: React.FC<GeneratorEditorProps> = ({ con
               max={65534}
               onChange={(v) => updateWord(4, 5, Math.round(v))}
               label={`Attack (${unitLabels[attackUnit] || 'ms'})`}
-              color="#f97316"
+              color="var(--color-warning)"
               formatValue={(v) => Math.round(v).toString()}
             />
           </div>
@@ -365,7 +365,7 @@ export const ElenzilFrequencyBombEditor: React.FC<GeneratorEditorProps> = ({ con
 
         {/* Waveform Section */}
         <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
-          <SectionHeader color="#ef4444" title="Waveform" />
+          <SectionHeader color="var(--color-error)" title="Waveform" />
           <div className="flex gap-2 mb-4">
             {waveLabels.map((label, idx) => (
               <button
@@ -390,7 +390,7 @@ export const ElenzilFrequencyBombEditor: React.FC<GeneratorEditorProps> = ({ con
               max={13}
               onChange={(v) => updateParam(9, Math.round(v))}
               label="Power"
-              color="#ef4444"
+              color="var(--color-error)"
               formatValue={(v) => Math.round(v).toString()}
             />
             <Knob
@@ -399,7 +399,7 @@ export const ElenzilFrequencyBombEditor: React.FC<GeneratorEditorProps> = ({ con
               max={0xF0}
               onChange={(v) => updateParam(7, Math.round(v))}
               label="Volume"
-              color="#ef4444"
+              color="var(--color-error)"
               formatValue={(v) => `${Math.round(v / 2.4)}%`}
             />
           </div>

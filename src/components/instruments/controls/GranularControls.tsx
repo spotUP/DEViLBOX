@@ -65,7 +65,7 @@ export const GranularControls: React.FC<GranularControlsProps> = ({
             label="Density" color={knobColor}
             formatValue={(v) => Math.round(v).toString()}
           />
-          <button
+          <button data-ui="button" aria-pressed={config.reverse}
             onClick={() => update('reverse', !config.reverse)}
             className={`px-3 py-2 rounded text-xs font-bold transition-all ${
               config.reverse

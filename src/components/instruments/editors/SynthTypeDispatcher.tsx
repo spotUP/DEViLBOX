@@ -878,7 +878,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
             <FurnaceLoadInstrumentButton synthType={instrument.synthType} instrumentId={instrument.id} />
             <FurnaceSaveInstrumentButtons instrumentId={instrument.id} />
             {hasFurnaceHardware ? (
-              <button
+              <button data-ui="button" aria-pressed={uiMode === 'hardware'}
                 onClick={() => setUIMode(uiMode === 'simple' ? 'hardware' : 'simple')}
                 className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
                   uiMode === 'hardware'
@@ -1010,7 +1010,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           showHelpButton={false}
           customHeaderControls={
             <div className="flex items-center gap-2">
-              <button
+              <button data-ui="button" aria-pressed={uiMode === 'hardware'}
                 className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
                   uiMode === 'hardware'
                     ? 'bg-accent-primary/20 text-accent-primary ring-1 ring-accent-primary/50'
@@ -1872,7 +1872,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onVizModeChange={setVizMode}
           customHeaderControls={
             <div className="flex items-center gap-2">
-              <button
+              <button data-ui="button" aria-pressed={uiMode === 'hardware'}
                 className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
                   uiMode === 'hardware'
                     ? 'bg-accent-primary/20 text-accent-primary ring-1 ring-accent-primary/50'
@@ -2522,7 +2522,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           hideVisualization={true}
           customHeaderControls={
             hasHardware ? (
-              <button
+              <button data-ui="button" aria-pressed={uiMode === 'hardware'}
                 onClick={() => setUIMode(uiMode === 'simple' ? 'hardware' : 'simple')}
                 className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
                   uiMode === 'hardware'
@@ -2755,7 +2755,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           isBaking={isBaking}
           customHeaderControls={
             hasHardware ? (
-              <button
+              <button data-ui="button" aria-pressed={uiMode === 'hardware'}
                 onClick={() => setUIMode(uiMode === 'simple' ? 'hardware' : 'simple')}
                 className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
                   uiMode === 'hardware'
@@ -2786,7 +2786,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
 
                 <div className="flex items-center gap-2">
                   {hasHardware && (
-                    <button
+                    <button data-ui="button" aria-pressed={uiMode === 'hardware'}
                       onClick={() => setUIMode(uiMode === 'simple' ? 'hardware' : 'simple')}
                       className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
                         uiMode === 'hardware'
@@ -3077,7 +3077,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           isBaking={isBaking}
           customHeaderControls={
             <div className="flex items-center gap-2">
-              <button
+              <button data-ui="button" aria-pressed={uiMode === 'hardware'}
                 className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
                   uiMode === 'hardware'
                     ? 'bg-accent-primary/20 text-accent-primary ring-1 ring-accent-primary/50'
@@ -3153,7 +3153,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           isBaking={isBaking}
           customHeaderControls={
             <div className="flex items-center gap-2">
-              <button
+              <button data-ui="button" aria-pressed={uiMode === 'hardware'}
                 className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
                   uiMode === 'hardware'
                     ? 'bg-accent-primary/20 text-accent-primary ring-1 ring-accent-primary/50'
@@ -3476,7 +3476,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <button
+                  <button data-ui="button" aria-pressed={vstUiMode === 'custom'}
                     onClick={() => setVstUiMode(vstUiMode === 'custom' ? 'generic' : 'custom')}
                     className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
                       vstUiMode === 'custom'
@@ -3565,7 +3565,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <button
+                  <button data-ui="button" aria-pressed={vstUiMode === 'custom'}
                     onClick={() => setVstUiMode(vstUiMode === 'custom' ? 'generic' : 'custom')}
                     className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
                       vstUiMode === 'custom'
@@ -3730,7 +3730,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           isBaking={isBaking}
           customHeaderControls={
             hasHW ? (
-              <button
+              <button data-ui="button" aria-pressed={uiMode === 'hardware'}
                 className={`flex items-center gap-1 px-2 py-1 rounded text-xs font-bold uppercase transition-colors ${
                   uiMode === 'hardware'
                     ? 'bg-accent-primary text-text-primary'

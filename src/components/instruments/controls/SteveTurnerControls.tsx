@@ -82,7 +82,7 @@ export const SteveTurnerControls: React.FC<SteveTurnerControlsProps> = ({
       {/* Tab bar */}
       <div className="flex gap-1 border-b border-dark-border pb-1">
         {tabs.map(t => (
-          <button
+          <button data-ui="button" aria-pressed={activeTab === t.key}
             key={t.key}
             className={`px-3 py-1 text-xs rounded-t transition-colors ${
               activeTab === t.key

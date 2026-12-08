@@ -425,7 +425,7 @@ export const DrumKitEditor: React.FC<DrumKitEditorProps> = ({ instrument, onUpda
               </div>
 
               {/* Test button */}
-              <button
+              <button data-ui="button"
                 onClick={() => handlePreviewNote(editingMapping.noteStart)}
                 className="w-full px-3 py-2 bg-accent-primary hover:bg-accent-primary/80 text-text-primary rounded transition-colors text-sm"
               >

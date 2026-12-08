@@ -93,10 +93,10 @@ export const ArpeggioVisualization: React.FC<ArpeggioVisualizationProps> = ({
           const isActive = isPlaying && currentStep === index;
 
           // Colors based on direction and effects
-          let fillColor = step.noteOffset >= 0 ? '#22c55e' : '#ef4444';
-          if (step.effect === 'accent') fillColor = '#f59e0b';
-          if (step.effect === 'slide') fillColor = '#3b82f6';
-          if (step.effect === 'skip') fillColor = '#6b7280';
+          let fillColor = step.noteOffset >= 0 ? 'var(--color-success)' : 'var(--color-error)';
+          if (step.effect === 'accent') fillColor = 'var(--color-warning)';
+          if (step.effect === 'slide') fillColor = 'var(--color-accent)';
+          if (step.effect === 'skip') fillColor = 'var(--color-bg-active)';
 
           // Opacity based on volume and active state
           const opacity = isActive ? 1 : 0.3 + volume * 0.5;
@@ -161,7 +161,7 @@ export const ArpeggioVisualization: React.FC<ArpeggioVisualizationProps> = ({
               x="4"
               y="12"
               fontSize="9"
-              fill="#818cf8"
+              fill="var(--color-accent)"
               className="uppercase"
             >
               <tspan>Ping-pong</tspan>
@@ -172,7 +172,7 @@ export const ArpeggioVisualization: React.FC<ArpeggioVisualizationProps> = ({
               x="4"
               y="12"
               fontSize="9"
-              fill="#f97316"
+              fill="var(--color-warning)"
               className="uppercase"
             >
               <tspan>One-shot</tspan>
@@ -183,7 +183,7 @@ export const ArpeggioVisualization: React.FC<ArpeggioVisualizationProps> = ({
               x="4"
               y="12"
               fontSize="9"
-              fill="#ec4899"
+              fill="var(--color-error)"
               className="uppercase"
             >
               <tspan>Random</tspan>

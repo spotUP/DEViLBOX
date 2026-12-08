@@ -44,7 +44,7 @@ const ADSRRow: React.FC<{
   onA: (v: number) => void; onD: (v: number) => void;
   onS: (v: number) => void; onR: (v: number) => void;
   color?: string;
-}> = ({ a, d, s, r, onA, onD, onS, onR, color = '#ef4444' }) => (
+}> = ({ a, d, s, r, onA, onD, onS, onR, color = 'var(--color-error)' }) => (
   <div className="grid grid-cols-4 gap-3">
     <Knob value={a} min={0} max={1} onChange={onA} label="Attack" color={color} />
     <Knob value={d} min={0} max={1} onChange={onD} label="Decay" color={color} />
@@ -81,7 +81,7 @@ export const SynthV1Controls: React.FC<SynthV1ControlsProps> = ({ config, onChan
             <span className="text-text-muted text-[10px] font-semibold">Osc A</span>
             <Knob value={merged[dcoK('Width1', page)] as number} min={0} max={1}
               onChange={(v) => update(dcoK('Width1', page), v)}
-              label="Width" color="#22c55e" />
+              label="Width" color="var(--color-success)" />
             <SelectControl
               label="Shape" value={merged[dcoK('Shape1', page)] as number}
               options={DCO_SHAPE_NAMES} onChange={(v) => update(dcoK('Shape1', page), v)}
@@ -92,7 +92,7 @@ export const SynthV1Controls: React.FC<SynthV1ControlsProps> = ({ config, onChan
             <span className="text-text-muted text-[10px] font-semibold">Osc B</span>
             <Knob value={merged[dcoK('Width2', page)] as number} min={0} max={1}
               onChange={(v) => update(dcoK('Width2', page), v)}
-              label="Width" color="#22c55e" />
+              label="Width" color="var(--color-success)" />
             <SelectControl
               label="Shape" value={merged[dcoK('Shape2', page)] as number}
               options={DCO_SHAPE_NAMES} onChange={(v) => update(dcoK('Shape2', page), v)}
@@ -102,13 +102,13 @@ export const SynthV1Controls: React.FC<SynthV1ControlsProps> = ({ config, onChan
         <div className="grid grid-cols-4 gap-3 mb-3">
           <Knob value={merged[dcoK('Tuning', page)] as number} min={-1} max={1}
             onChange={(v) => update(dcoK('Tuning', page), v)}
-            label="Tune" color="#eab308" bipolar />
+            label="Tune" color="var(--color-warning)" bipolar />
           <Knob value={merged[dcoK('Glide', page)] as number} min={0} max={1}
             onChange={(v) => update(dcoK('Glide', page), v)}
-            label="Glide" color="#3b82f6" />
+            label="Glide" color="var(--color-accent)" />
           <Knob value={merged[dcoK('Detune', page)] as number} min={0} max={1}
             onChange={(v) => update(dcoK('Detune', page), v)}
-            label="Detune" color="#eab308" />
+            label="Detune" color="var(--color-warning)" />
           <div className="flex flex-col gap-1">
             <label className="text-text-muted text-[10px]">Octave</label>
             <CustomSelect
@@ -122,16 +122,16 @@ export const SynthV1Controls: React.FC<SynthV1ControlsProps> = ({ config, onChan
         <div className="grid grid-cols-4 gap-3">
           <Knob value={merged[dcoK('Balance', page)] as number} min={-1} max={1}
             onChange={(v) => update(dcoK('Balance', page), v)}
-            label="Balance" color="#a855f7" bipolar />
+            label="Balance" color="var(--color-accent-secondary)" bipolar />
           <Knob value={merged[dcoK('RingMod', page)] as number} min={0} max={1}
             onChange={(v) => update(dcoK('RingMod', page), v)}
-            label="Ring Mod" color="#f97316" />
+            label="Ring Mod" color="var(--color-warning)" />
           <Knob value={merged[dcoK('Phase', page)] as number} min={0} max={1}
             onChange={(v) => update(dcoK('Phase', page), v)}
-            label="Phase" color="#6366f1" />
+            label="Phase" color="var(--color-accent)" />
           <Knob value={merged[dcoK('Panning', page)] as number} min={-1} max={1}
             onChange={(v) => update(dcoK('Panning', page), v)}
-            label="Pan" color="#14b8a6" bipolar />
+            label="Pan" color="var(--color-accent-highlight)" bipolar />
         </div>
         <div className="grid grid-cols-4 gap-3 mt-2">
           <div className="flex items-center gap-2">
@@ -150,16 +150,16 @@ export const SynthV1Controls: React.FC<SynthV1ControlsProps> = ({ config, onChan
         <div className="grid grid-cols-4 gap-3 mb-3">
           <Knob value={merged[dcfK('Cutoff', page)] as number} min={0} max={1}
             onChange={(v) => update(dcfK('Cutoff', page), v)}
-            label="Cutoff" color="#a855f7" />
+            label="Cutoff" color="var(--color-accent-secondary)" />
           <Knob value={merged[dcfK('Reso', page)] as number} min={0} max={1}
             onChange={(v) => update(dcfK('Reso', page), v)}
-            label="Reso" color="#a855f7" />
+            label="Reso" color="var(--color-accent-secondary)" />
           <Knob value={merged[dcfK('Envelope', page)] as number} min={0} max={1}
             onChange={(v) => update(dcfK('Envelope', page), v)}
-            label="Env Amt" color="#a855f7" />
+            label="Env Amt" color="var(--color-accent-secondary)" />
           <Knob value={merged[dcfK('KeyFollow', page)] as number} min={0} max={1}
             onChange={(v) => update(dcfK('KeyFollow', page), v)}
-            label="Key Follow" color="#a855f7" />
+            label="Key Follow" color="var(--color-accent-secondary)" />
         </div>
         <div className="grid grid-cols-4 gap-3 mb-3">
           <SelectControl
@@ -184,7 +184,7 @@ export const SynthV1Controls: React.FC<SynthV1ControlsProps> = ({ config, onChan
           s={merged[dcfK('Sustain', page)] as number} r={merged[dcfK('Release', page)] as number}
           onA={(v) => update(dcfK('Attack', page), v)} onD={(v) => update(dcfK('Decay', page), v)}
           onS={(v) => update(dcfK('Sustain', page), v)} onR={(v) => update(dcfK('Release', page), v)}
-          color="#a855f7"
+          color="var(--color-accent-secondary)"
         />
       </div>
 
@@ -194,20 +194,20 @@ export const SynthV1Controls: React.FC<SynthV1ControlsProps> = ({ config, onChan
         <div className="grid grid-cols-4 gap-3 mb-3">
           <Knob value={merged[dcaK('Volume', page)] as number} min={0} max={1}
             onChange={(v) => update(dcaK('Volume', page), v)}
-            label="Volume" color="#ef4444" />
+            label="Volume" color="var(--color-error)" />
           <Knob value={merged[pk('dco', 'Velocity', page)] as number} min={0} max={1}
             onChange={(v) => update(pk('dco', 'Velocity', page), v)}
-            label="DCO Vel" color="#ef4444" />
+            label="DCO Vel" color="var(--color-error)" />
           <Knob value={merged[pk('dca', 'Velocity', page)] as number} min={0} max={1}
             onChange={(v) => update(pk('dca', 'Velocity', page), v)}
-            label="DCA Vel" color="#ef4444" />
+            label="DCA Vel" color="var(--color-error)" />
         </div>
         <ADSRRow
           a={merged[dcaK('Attack', page)] as number} d={merged[dcaK('Decay', page)] as number}
           s={merged[dcaK('Sustain', page)] as number} r={merged[dcaK('Release', page)] as number}
           onA={(v) => update(dcaK('Attack', page), v)} onD={(v) => update(dcaK('Decay', page), v)}
           onS={(v) => update(dcaK('Sustain', page), v)} onR={(v) => update(dcaK('Release', page), v)}
-          color="#ef4444"
+          color="var(--color-error)"
         />
       </div>
 
@@ -217,10 +217,10 @@ export const SynthV1Controls: React.FC<SynthV1ControlsProps> = ({ config, onChan
         <div className="grid grid-cols-4 gap-3 mb-3">
           <Knob value={merged[lfoK('Rate', page)] as number} min={0} max={1}
             onChange={(v) => update(lfoK('Rate', page), v)}
-            label="Rate" color="#f59e0b" />
+            label="Rate" color="var(--color-warning)" />
           <Knob value={merged[lfoK('Width', page)] as number} min={0} max={1}
             onChange={(v) => update(lfoK('Width', page), v)}
-            label="Width" color="#f59e0b" />
+            label="Width" color="var(--color-warning)" />
           <SelectControl
             label="Shape" value={merged[lfoK('Shape', page)] as number}
             options={LFO_SHAPE_NAMES} onChange={(v) => update(lfoK('Shape', page), v)}
@@ -229,19 +229,19 @@ export const SynthV1Controls: React.FC<SynthV1ControlsProps> = ({ config, onChan
         <div className="grid grid-cols-5 gap-3">
           <Knob value={merged[lfoK('Pitch', page)] as number} min={0} max={1}
             onChange={(v) => update(lfoK('Pitch', page), v)}
-            label="Pitch" color="#f59e0b" />
+            label="Pitch" color="var(--color-warning)" />
           <Knob value={merged[lfoK('Cutoff', page)] as number} min={0} max={1}
             onChange={(v) => update(lfoK('Cutoff', page), v)}
-            label="Cutoff" color="#f59e0b" />
+            label="Cutoff" color="var(--color-warning)" />
           <Knob value={merged[lfoK('Reso', page)] as number} min={0} max={1}
             onChange={(v) => update(lfoK('Reso', page), v)}
-            label="Reso" color="#f59e0b" />
+            label="Reso" color="var(--color-warning)" />
           <Knob value={merged[lfoK('Panning', page)] as number} min={0} max={1}
             onChange={(v) => update(lfoK('Panning', page), v)}
-            label="Pan" color="#f59e0b" />
+            label="Pan" color="var(--color-warning)" />
           <Knob value={merged[lfoK('Volume', page)] as number} min={0} max={1}
             onChange={(v) => update(lfoK('Volume', page), v)}
-            label="Volume" color="#f59e0b" />
+            label="Volume" color="var(--color-warning)" />
         </div>
         <div className="flex items-center gap-2 mt-2">
           <label className="text-text-muted text-[10px]">Sync</label>
@@ -257,7 +257,7 @@ export const SynthV1Controls: React.FC<SynthV1ControlsProps> = ({ config, onChan
         <div className="grid grid-cols-1 gap-3">
           <Knob value={merged[pk('dcf', 'Velocity', page)] as number} min={0} max={1}
             onChange={(v) => update(pk('dcf', 'Velocity', page), v)}
-            label="DCF Velocity" color="#64748b" />
+            label="DCF Velocity" color="var(--color-text-muted)" />
         </div>
       </div>
     </div>
@@ -270,15 +270,15 @@ export const SynthV1Controls: React.FC<SynthV1ControlsProps> = ({ config, onChan
         <SectionHeader title="Chorus" />
         <div className="grid grid-cols-5 gap-3">
           <Knob value={merged.chorusWet} min={0} max={1}
-            onChange={(v) => update('chorusWet', v)} label="Wet" color="#06b6d4" />
+            onChange={(v) => update('chorusWet', v)} label="Wet" color="var(--color-accent-highlight)" />
           <Knob value={merged.chorusDelay} min={0} max={1}
-            onChange={(v) => update('chorusDelay', v)} label="Delay" color="#06b6d4" />
+            onChange={(v) => update('chorusDelay', v)} label="Delay" color="var(--color-accent-highlight)" />
           <Knob value={merged.chorusFeedback} min={-1} max={1}
-            onChange={(v) => update('chorusFeedback', v)} label="Feedback" color="#06b6d4" bipolar />
+            onChange={(v) => update('chorusFeedback', v)} label="Feedback" color="var(--color-accent-highlight)" bipolar />
           <Knob value={merged.chorusRate} min={0} max={1}
-            onChange={(v) => update('chorusRate', v)} label="Rate" color="#06b6d4" />
+            onChange={(v) => update('chorusRate', v)} label="Rate" color="var(--color-accent-highlight)" />
           <Knob value={merged.chorusMod} min={0} max={1}
-            onChange={(v) => update('chorusMod', v)} label="Mod" color="#06b6d4" />
+            onChange={(v) => update('chorusMod', v)} label="Mod" color="var(--color-accent-highlight)" />
         </div>
       </div>
 
@@ -287,13 +287,13 @@ export const SynthV1Controls: React.FC<SynthV1ControlsProps> = ({ config, onChan
         <SectionHeader title="Flanger" />
         <div className="grid grid-cols-4 gap-3">
           <Knob value={merged.flangerWet} min={0} max={1}
-            onChange={(v) => update('flangerWet', v)} label="Wet" color="#22c55e" />
+            onChange={(v) => update('flangerWet', v)} label="Wet" color="var(--color-success)" />
           <Knob value={merged.flangerDelay} min={0} max={1}
-            onChange={(v) => update('flangerDelay', v)} label="Delay" color="#22c55e" />
+            onChange={(v) => update('flangerDelay', v)} label="Delay" color="var(--color-success)" />
           <Knob value={merged.flangerFeedback} min={-1} max={1}
-            onChange={(v) => update('flangerFeedback', v)} label="Feedback" color="#22c55e" bipolar />
+            onChange={(v) => update('flangerFeedback', v)} label="Feedback" color="var(--color-success)" bipolar />
           <Knob value={merged.flangerDaft} min={0} max={1}
-            onChange={(v) => update('flangerDaft', v)} label="Daft" color="#22c55e" />
+            onChange={(v) => update('flangerDaft', v)} label="Daft" color="var(--color-success)" />
         </div>
       </div>
 
@@ -302,15 +302,15 @@ export const SynthV1Controls: React.FC<SynthV1ControlsProps> = ({ config, onChan
         <SectionHeader title="Phaser" />
         <div className="grid grid-cols-5 gap-3">
           <Knob value={merged.phaserWet} min={0} max={1}
-            onChange={(v) => update('phaserWet', v)} label="Wet" color="#d946ef" />
+            onChange={(v) => update('phaserWet', v)} label="Wet" color="var(--color-accent-secondary)" />
           <Knob value={merged.phaserRate} min={0} max={1}
-            onChange={(v) => update('phaserRate', v)} label="Rate" color="#d946ef" />
+            onChange={(v) => update('phaserRate', v)} label="Rate" color="var(--color-accent-secondary)" />
           <Knob value={merged.phaserFeedback} min={-1} max={1}
-            onChange={(v) => update('phaserFeedback', v)} label="Feedback" color="#d946ef" bipolar />
+            onChange={(v) => update('phaserFeedback', v)} label="Feedback" color="var(--color-accent-secondary)" bipolar />
           <Knob value={merged.phaserDepth} min={0} max={1}
-            onChange={(v) => update('phaserDepth', v)} label="Depth" color="#d946ef" />
+            onChange={(v) => update('phaserDepth', v)} label="Depth" color="var(--color-accent-secondary)" />
           <Knob value={merged.phaserDaft} min={0} max={1}
-            onChange={(v) => update('phaserDaft', v)} label="Daft" color="#d946ef" />
+            onChange={(v) => update('phaserDaft', v)} label="Daft" color="var(--color-accent-secondary)" />
         </div>
       </div>
 
@@ -319,13 +319,13 @@ export const SynthV1Controls: React.FC<SynthV1ControlsProps> = ({ config, onChan
         <SectionHeader title="Delay" />
         <div className="grid grid-cols-4 gap-3">
           <Knob value={merged.delayWet} min={0} max={1}
-            onChange={(v) => update('delayWet', v)} label="Wet" color="#f59e0b" />
+            onChange={(v) => update('delayWet', v)} label="Wet" color="var(--color-warning)" />
           <Knob value={merged.delayDelay} min={0} max={1}
-            onChange={(v) => update('delayDelay', v)} label="Time" color="#f59e0b" />
+            onChange={(v) => update('delayDelay', v)} label="Time" color="var(--color-warning)" />
           <Knob value={merged.delayFeedback} min={-1} max={1}
-            onChange={(v) => update('delayFeedback', v)} label="Feedback" color="#f59e0b" bipolar />
+            onChange={(v) => update('delayFeedback', v)} label="Feedback" color="var(--color-warning)" bipolar />
           <Knob value={merged.delayBpm} min={0} max={360}
-            onChange={(v) => update('delayBpm', v)} label="BPM Sync" color="#f59e0b" />
+            onChange={(v) => update('delayBpm', v)} label="BPM Sync" color="var(--color-warning)" />
         </div>
       </div>
 
@@ -334,9 +334,9 @@ export const SynthV1Controls: React.FC<SynthV1ControlsProps> = ({ config, onChan
         <SectionHeader title="Reverb" />
         <div className="grid grid-cols-4 gap-3">
           <Knob value={merged.reverbWet} min={0} max={1}
-            onChange={(v) => update('reverbWet', v)} label="Wet" color="#ef4444" />
+            onChange={(v) => update('reverbWet', v)} label="Wet" color="var(--color-error)" />
           <Knob value={merged.reverbRoom} min={0} max={1}
-            onChange={(v) => update('reverbRoom', v)} label="Room" color="#ef4444" />
+            onChange={(v) => update('reverbRoom', v)} label="Room" color="var(--color-error)" />
         </div>
       </div>
     </div>
@@ -353,7 +353,7 @@ export const SynthV1Controls: React.FC<SynthV1ControlsProps> = ({ config, onChan
       {/* Tabs */}
       <div className="flex border-b border-dark-border bg-dark-bg">
         {TABS.map((tab) => (
-          <button
+          <button data-ui="button" aria-pressed={activeTab === tab.id}
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
             className={`

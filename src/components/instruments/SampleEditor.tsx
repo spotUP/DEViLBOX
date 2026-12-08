@@ -1548,7 +1548,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
                 <Scissors size={11} />
                 Slicer
               </button>
-              <button
+              <button data-ui="button"
                 onClick={() => setShowBeatSync(true)}
                 className="flex items-center gap-1 px-2 py-1 rounded text-[10px] font-bold uppercase transition-colors bg-accent-highlight/10 text-accent-highlight border border-accent-highlight/30 hover:bg-accent-highlight/20"
               >
@@ -2586,20 +2586,20 @@ const SampleWaveformStudioModal: React.FC<{
         </div>
 
         <div className="flex items-center justify-end gap-2 px-4 py-2 border-t border-dark-border">
-          <button
+          <button data-ui="button"
             onClick={onClose}
             className="px-3 py-1.5 rounded text-[10px] font-mono font-bold uppercase bg-dark-bgSecondary text-text-muted hover:text-text-primary border border-dark-border"
           >
             Cancel
           </button>
-          <button
+          <button data-ui="button"
             onClick={() => handleCommit(true)}
             title="Edits already play live from the keyboard; this writes the current waveform immediately and keeps the studio open"
             className="px-3 py-1.5 rounded text-[10px] font-mono font-bold uppercase bg-dark-bgSecondary text-text-primary hover:bg-dark-bgHover border border-dark-border"
           >
             Apply Now
           </button>
-          <button
+          <button data-ui="button"
             onClick={() => handleCommit(false)}
             className="px-3 py-1.5 rounded text-[10px] font-mono font-bold uppercase bg-accent-highlight/20 text-accent-highlight hover:bg-accent-highlight/30 border border-accent-highlight/50"
           >

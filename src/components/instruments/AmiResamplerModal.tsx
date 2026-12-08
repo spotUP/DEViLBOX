@@ -375,7 +375,7 @@ export const AmiResamplerModal: React.FC<AmiResamplerModalProps> = ({
               </label>
               <div className="flex gap-1 flex-wrap">
                 {RATE_PRESETS.map(preset => (
-                  <button
+                  <button data-ui="button" aria-pressed={options.targetRate === preset.value}
                     key={preset.value}
                     onClick={() => updateOption('targetRate', preset.value)}
                     className={`px-2 py-1 text-[10px] font-mono font-bold rounded transition-colors cursor-pointer
@@ -432,7 +432,7 @@ export const AmiResamplerModal: React.FC<AmiResamplerModalProps> = ({
                 Amiga Model
               </label>
               <div className="flex gap-1">
-                <button
+                <button data-ui="button" aria-pressed={options.model === 'A500'}
                   onClick={() => updateOption('model', 'A500')}
                   className={`flex-1 px-3 py-1.5 text-[10px] font-mono font-bold rounded transition-colors cursor-pointer
                     ${options.model === 'A500'
@@ -442,7 +442,7 @@ export const AmiResamplerModal: React.FC<AmiResamplerModalProps> = ({
                 >
                   A500 (LP+HP)
                 </button>
-                <button
+                <button data-ui="button" aria-pressed={options.model === 'A1200'}
                   onClick={() => updateOption('model', 'A1200')}
                   className={`flex-1 px-3 py-1.5 text-[10px] font-mono font-bold rounded transition-colors cursor-pointer
                     ${options.model === 'A1200'

@@ -399,7 +399,7 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, onCh
               {config.name ?? 'default kick (no preset)'}
             </div>
           </div>
-          <button
+          <button data-ui="button"
             onClick={() => setShowPresets(!showPresets)}
             className="px-3 py-1 text-[10px] uppercase tracking-wider rounded border border-dark-borderLight text-text-muted hover:text-text-secondary"
           >

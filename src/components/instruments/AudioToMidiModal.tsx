@@ -697,7 +697,7 @@ export const AudioToMidiModal: React.FC<AudioToMidiModalProps> = ({
               Copy
             </button>
 
-            <button
+            <button data-ui="button"
               onClick={onClose}
               className="px-3 py-2 rounded text-[11px] font-mono text-text-muted border border-ft2-border hover:text-text-primary hover:border-ft2-border/80 transition-colors"
             >

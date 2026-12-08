@@ -577,7 +577,7 @@ export function MAMEMacroEditor({
                 {/* Preset dropdown */}
                 {presets.length > 0 && (
                   <div className="relative">
-                    <button
+                    <button data-ui="button"
                       onClick={() => setPresetMenuOpen(presetMenuOpen === type ? null : type)}
                       className="text-[9px] px-1.5 py-0.5 bg-dark-bgSecondary hover:bg-dark-border rounded flex items-center gap-0.5"
                     >

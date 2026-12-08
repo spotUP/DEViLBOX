@@ -127,7 +127,7 @@ export const MAMEGenericHardware: React.FC<MAMEGenericHardwareProps> = ({
     );
   }
 
-  const color = def.color || '#60a5fa';
+  const color = def.color || 'var(--color-accent)';
 
   // Group parameters
   const paramsByGroup = useMemo(() => {
@@ -145,15 +145,15 @@ export const MAMEGenericHardware: React.FC<MAMEGenericHardwareProps> = ({
     <div
       className="rounded-lg overflow-hidden shadow-2xl select-none"
       style={{
-        background: 'linear-gradient(180deg, #1a1a1a 0%, #0d0d0d 100%)',
-        border: '2px solid #2a2a2a',
+        background: 'linear-gradient(180deg, var(--color-bg-tertiary) 0%, var(--color-bg) 100%)',
+        border: '2px solid var(--color-border)',
       }}
     >
       {/* Header */}
       <div
         className="px-5 py-3 border-b"
         style={{
-          background: 'linear-gradient(90deg, #181818 0%, #222222 50%, #181818 100%)',
+          background: 'linear-gradient(90deg, var(--color-bg-tertiary) 0%, var(--color-bg-hover) 50%, var(--color-bg-tertiary) 100%)',
           borderColor: 'rgba(255,255,255,0.08)',
         }}
       >
@@ -162,7 +162,7 @@ export const MAMEGenericHardware: React.FC<MAMEGenericHardwareProps> = ({
             <div style={{ color: 'rgba(255,255,255,0.4)', fontSize: 7, letterSpacing: '0.3em', textTransform: 'uppercase' }}>
               MAME CHIP EMULATION
             </div>
-            <div style={{ color: '#e0e0e0', fontSize: 18, fontWeight: 900, letterSpacing: '0.05em' }}>
+            <div style={{ color: 'var(--color-text)', fontSize: 18, fontWeight: 900, letterSpacing: '0.05em' }}>
               {def.name}
             </div>
             <div style={{ color: 'rgba(255,255,255,0.3)', fontSize: 7, letterSpacing: '0.1em' }}>
@@ -172,7 +172,7 @@ export const MAMEGenericHardware: React.FC<MAMEGenericHardwareProps> = ({
           {/* Accent badge */}
           <div
             className="rounded px-2 py-1 font-mono"
-            style={{ background: `${color}18`, border: `1px solid ${color}40` }}
+            style={{ background: `color-mix(in srgb, ${color} 9%, transparent)`, border: `1px solid color-mix(in srgb, ${color} 25%, transparent)` }}
           >
             <div style={{ color, fontSize: 9, fontWeight: 700, letterSpacing: '0.1em' }}>
               {def.synthType}
@@ -186,7 +186,7 @@ export const MAMEGenericHardware: React.FC<MAMEGenericHardwareProps> = ({
         <div className="flex flex-wrap gap-5 items-start">
           {Array.from(paramsByGroup.entries()).map(([group, params]) => (
             <div key={group} style={{ minWidth: 70 }}>
-              <HWSectionLabel label={group} color={`${color}80`} />
+              <HWSectionLabel label={group} color={`color-mix(in srgb, ${color} 50%, transparent)`} />
               <div className="flex flex-wrap gap-3 items-start mt-1">
                 {params.map((p) => {
                   const value = parameters[p.key] ?? p.default;

@@ -501,7 +501,7 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
                         const isActive = activeTab === tab.id;
 
                         return (
-                          <button
+                          <button data-ui="button" aria-pressed={isActive}
                             key={tab.id}
                             // Effects opens the same full FX editor as Ctrl+Shift+F; closing it returns here (modalReturn).
                             onClick={() => (tab.id === 'effects' ? setShowFx(true) : setActiveTab(tab.id))}
@@ -522,7 +522,7 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
                   </div>
 
                   <div className="flex items-center gap-2">
-                    <button
+                    <button data-ui="button"
                       onClick={() => setShowSynthBrowser(true)}
                       className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-dark-bg hover:bg-dark-bgTertiary text-text-primary transition-colors text-sm border border-dark-border"
                       title="Change synth type"
@@ -530,7 +530,7 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
                       <Music2 size={14} />
                       Browse Synths
                     </button>
-                    <button
+                    <button data-ui="button"
                       onClick={() => useUIStore.getState().setShowNewInstrumentBrowser(true)}
                       className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-dark-bg hover:bg-dark-bgTertiary text-accent-success transition-colors text-sm border border-accent-success/30 hover:border-accent-success"
                       title="Add new instrument"
@@ -538,7 +538,7 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
                       <Plus size={14} />
                       Add Instrument
                     </button>
-                    <button
+                    <button data-ui="button"
                       onClick={() => setShowSaveDialog(true)}
                       className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-dark-bg hover:bg-dark-bgTertiary text-text-primary transition-colors text-sm border border-dark-border"
                       title="Save as preset"
@@ -546,7 +546,7 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
                       <Save size={14} />
                       Save
                     </button>
-                    <button
+                    <button data-ui="button"
                       onClick={handlePopOut}
                       className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-dark-bg hover:bg-dark-bgTertiary text-text-primary transition-colors text-sm border border-dark-border"
                       title="Pop out to separate window"
@@ -554,7 +554,7 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
                       <ExternalLink size={14} />
                       Pop Out
                     </button>
-                    <button
+                    <button data-ui="button"
                       onClick={handleClose}
                       className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-dark-bg hover:bg-dark-bgHover transition-colors text-text-muted hover:text-text-primary border border-dark-border"
                       title="Close (Escape)"
@@ -609,7 +609,7 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
               <div className="flex-1 flex flex-col">
                 <div className="flex items-center justify-between px-4 py-3 border-b border-dark-border bg-dark-bgSecondary">
                   <h2 className="text-lg font-semibold text-text-primary">Instrument Editor</h2>
-                  <button
+                  <button data-ui="button"
                     onClick={handleClose}
                     className="flex items-center gap-2 px-3 py-2 rounded-lg bg-dark-bg hover:bg-dark-bgHover transition-colors text-text-muted hover:text-text-primary border border-dark-border"
                     title="Close (Escape)"
@@ -623,7 +623,7 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
                     <Music2 size={48} className="mx-auto mb-4 opacity-50 text-text-muted" />
                     <p className="text-text-muted mb-2">No instrument selected</p>
                     <p className="text-text-muted text-sm mb-4">Select an instrument from the list or create a new one</p>
-                    <button
+                    <button data-ui="button"
                       onClick={handleStartCreate}
                       className="flex items-center gap-2 px-4 py-2 bg-accent-primary rounded-lg text-text-inverse hover:bg-accent-primary/80 transition-colors mx-auto"
                     >

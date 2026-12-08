@@ -390,7 +390,7 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
           </div>
           <div className="flex items-center gap-2">
             <div className="flex bg-ft2-bg rounded overflow-hidden border border-ft2-border">
-              <button
+              <button data-ui="button"
                 onClick={() => handleModeChange('factory')}
                 className={`px-3 py-1.5 text-[10px] font-black uppercase tracking-tighter transition-all ${
                   activeBrowseMode === 'factory' ? 'bg-ft2-cursor text-ft2-bg' : 'text-ft2-textDim hover:text-ft2-text'
@@ -402,7 +402,7 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
                   activeBrowseMode === 'user' ? 'bg-accent-warning text-text-inverse' : 'text-ft2-textDim hover:text-ft2-text'
                 }`}
               >User ({userPresets.length})</button>
-              <button
+              <button data-ui="button" aria-pressed={activeBrowseMode === 'library'}
                 onClick={() => handleModeChange('library')}
                 className={`px-3 py-1.5 text-[10px] font-black uppercase tracking-tighter transition-all flex items-center gap-1 ${
                   activeBrowseMode === 'library' ? 'bg-accent-primary text-text-inverse' : 'text-ft2-textDim hover:text-ft2-text'
@@ -420,13 +420,13 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
       {embedded && (
         <div className="flex items-center gap-2 px-4 py-2 bg-dark-bgSecondary border-b border-dark-border">
           <div className="flex bg-dark-bgTertiary rounded overflow-hidden border border-dark-border">
-            <button
+            <button data-ui="button" aria-pressed={activeBrowseMode === 'factory'}
               onClick={() => handleModeChange('factory')}
               className={`px-3 py-1 text-[10px] font-bold uppercase tracking-wide transition-all ${
                 activeBrowseMode === 'factory' ? 'bg-accent-primary text-text-inverse' : 'text-text-muted hover:text-text-primary'
               }`}
             >Factory</button>
-            <button
+            <button data-ui="button" aria-pressed={activeBrowseMode === 'user'}
               onClick={() => handleModeChange('user')}
               className={`px-3 py-1 text-[10px] font-bold uppercase tracking-wide transition-all ${
                 activeBrowseMode === 'user' ? 'bg-accent-primary text-text-inverse' : 'text-text-muted hover:text-text-primary'
@@ -460,7 +460,7 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
             factoryCategories.map((category) => {
               const isActive = activeCategory === category;
               return (
-                <button
+                <button data-ui="button"
                   key={category}
                   onClick={() => handleCategoryChange(category)}
                   className={`
@@ -497,14 +497,14 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
               })}
               {/* Import/Export buttons in tab bar for user mode */}
               <div className="ml-auto flex items-center gap-1">
-                <button
+                <button data-ui="button"
                   onClick={() => fileInputRef.current?.click()}
                   className="px-2 py-1.5 text-[10px] font-bold rounded bg-ft2-bg border border-ft2-border hover:border-ft2-highlight text-ft2-textDim hover:text-ft2-text transition-all flex items-center gap-1"
                   title="Import presets from JSON file"
                 >
                   <Upload size={10} /> Import
                 </button>
-                <button
+                <button data-ui="button"
                   onClick={() => nksfInputRef.current?.click()}
                   className="px-2 py-1.5 text-[10px] font-bold rounded bg-ft2-bg border border-ft2-border hover:border-ft2-highlight text-ft2-textDim hover:text-ft2-text transition-all flex items-center gap-1"
                   title="Import .nksf preset files"
@@ -517,14 +517,14 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
                 <Button size="sm" variant="ghost" icon={<FolderOpen size={10} />} onClick={() => presetFolderInputRef.current?.click()} title="Import a folder: an .sfz with its samples, or a bank of preset files">
                   Folder
                 </Button>
-                <button
+                <button data-ui="button"
                   onClick={handleExportJSON}
                   className="px-2 py-1.5 text-[10px] font-bold rounded bg-ft2-bg border border-ft2-border hover:border-ft2-highlight text-ft2-textDim hover:text-ft2-text transition-all flex items-center gap-1"
                   title="Export all user presets as JSON"
                 >
                   <Download size={10} /> Export
                 </button>
-                <button
+                <button data-ui="button"
                   onClick={() => exportAllPresetsAsNKSF('DEViLBOX User')}
                   className="px-2 py-1.5 text-[10px] font-bold rounded bg-ft2-bg border border-ft2-border hover:border-ft2-highlight text-ft2-textDim hover:text-ft2-text transition-all flex items-center gap-1"
                   title="Export all presets as .nksf files"
@@ -719,13 +719,13 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
           </div>
 
           <div className="flex gap-2 w-full sm:w-auto">
-            <button
+            <button data-ui="button"
               onClick={onClose}
               className="flex-1 sm:flex-none px-4 py-3 sm:py-2 bg-ft2-bg border border-ft2-border text-ft2-text hover:border-ft2-highlight rounded transition-colors font-bold text-xs uppercase"
             >
               Cancel
             </button>
-            <button
+            <button data-ui="button"
               onClick={() => {
                 if (activeBrowseMode === 'user' && selectedUserPresetId) {
                   const preset = userPresets.find(p => p.id === selectedUserPresetId);

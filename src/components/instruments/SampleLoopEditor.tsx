@@ -63,12 +63,12 @@ export const SampleLoopEditor: React.FC<SampleLoopEditorProps> = ({
               title="Ping-pong loop"
             >{'\u2194'}</button>
           </div>
-          <button
+          <button data-ui="button"
             onClick={doSnapLoopToZero}
             className="px-2 py-0.5 rounded text-[10px] font-mono text-accent-primary bg-accent-primary/10 border border-accent-primary/20 hover:bg-accent-primary/20 transition-colors ml-auto"
             title="Snap loop start and end to nearest zero crossings (eliminates click/pop at the seam)"
           >Snap 0</button>
-          <button
+          <button data-ui="button"
             onClick={doFindLoop}
             className="px-2 py-0.5 rounded text-[10px] font-mono text-accent-primary bg-accent-primary/10 border border-accent-primary/20 hover:bg-accent-primary/20 transition-colors"
             title="Auto-find best loop point"

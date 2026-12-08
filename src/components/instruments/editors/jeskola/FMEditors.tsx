@@ -41,7 +41,7 @@ export const MadBrain4FM2FEditor: React.FC<GeneratorEditorProps> = ({ config, on
       <div className="p-4 space-y-4">
         {/* Routing Section */}
         <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
-          <SectionHeader color="#8b5cf6" title="FM Routing" />
+          <SectionHeader color="var(--color-accent-secondary)" title="FM Routing" />
           <div className="flex justify-center">
             <Knob
               value={routing}
@@ -50,7 +50,7 @@ export const MadBrain4FM2FEditor: React.FC<GeneratorEditorProps> = ({ config, on
               onChange={(v) => updateParam(0, Math.round(v))}
               label="Algorithm"
               size="lg"
-              color="#8b5cf6"
+              color="var(--color-accent-secondary)"
               formatValue={(v) => `Alg ${Math.round(v)}`}
             />
           </div>
@@ -58,7 +58,7 @@ export const MadBrain4FM2FEditor: React.FC<GeneratorEditorProps> = ({ config, on
 
         {/* Oscillator 4 Section */}
         <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
-          <SectionHeader color="#6366f1" title="Oscillator 4" />
+          <SectionHeader color="var(--color-accent)" title="Oscillator 4" />
           <div className="mb-4">
             <span className="text-xs text-text-secondary mb-2 block">Waveform</span>
             <CustomSelect
@@ -78,7 +78,7 @@ export const MadBrain4FM2FEditor: React.FC<GeneratorEditorProps> = ({ config, on
               max={32}
               onChange={(v) => updateParam(2, Math.round(v))}
               label="Ratio"
-              color="#6366f1"
+              color="var(--color-accent)"
               formatValue={(v) => Math.round(v).toString()}
             />
             <Knob
@@ -87,7 +87,7 @@ export const MadBrain4FM2FEditor: React.FC<GeneratorEditorProps> = ({ config, on
               max={0xFE}
               onChange={(v) => updateParam(3, Math.round(v))}
               label="Fine"
-              color="#6366f1"
+              color="var(--color-accent)"
               bipolar
               formatValue={(v) => `${Math.round(v - 127)}`}
             />
@@ -97,7 +97,7 @@ export const MadBrain4FM2FEditor: React.FC<GeneratorEditorProps> = ({ config, on
               max={64}
               onChange={(v) => updateParam(4, Math.round(v))}
               label="Volume"
-              color="#6366f1"
+              color="var(--color-accent)"
               formatValue={(v) => `${Math.round(v / 0.64)}%`}
             />
           </div>
@@ -145,7 +145,7 @@ export const MadBrainDynamite6Editor: React.FC<GeneratorEditorProps> = ({ config
       <div className="p-4 space-y-4">
         {/* Pitch Section */}
         <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
-          <SectionHeader color="#eab308" title="Pitch" />
+          <SectionHeader color="var(--color-warning)" title="Pitch" />
           <div className="flex flex-wrap gap-3 items-end">
             <Knob
               value={coarse}
@@ -153,7 +153,7 @@ export const MadBrainDynamite6Editor: React.FC<GeneratorEditorProps> = ({ config
               max={0xFF}
               onChange={(v) => updateParam(0, Math.round(v))}
               label="Coarse"
-              color="#eab308"
+              color="var(--color-warning)"
               bipolar
               formatValue={(v) => `${Math.round(v - 128)}`}
             />
@@ -163,7 +163,7 @@ export const MadBrainDynamite6Editor: React.FC<GeneratorEditorProps> = ({ config
               max={0xFF}
               onChange={(v) => updateParam(1, Math.round(v))}
               label="Fine"
-              color="#eab308"
+              color="var(--color-warning)"
               bipolar
               formatValue={(v) => `${Math.round(v - 128)}`}
             />
@@ -172,7 +172,7 @@ export const MadBrainDynamite6Editor: React.FC<GeneratorEditorProps> = ({ config
 
         {/* Envelope Section */}
         <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
-          <SectionHeader color="#f97316" title="Envelope" />
+          <SectionHeader color="var(--color-warning)" title="Envelope" />
           <div className="flex flex-wrap gap-3 items-end">
             <Knob
               value={attack}
@@ -181,7 +181,7 @@ export const MadBrainDynamite6Editor: React.FC<GeneratorEditorProps> = ({ config
               onChange={(v) => updateParam(3, Math.round(v))}
               label="Attack"
               size="sm"
-              color="#f97316"
+              color="var(--color-warning)"
               formatValue={(v) => Math.round(v).toString()}
             />
             <Knob
@@ -191,7 +191,7 @@ export const MadBrainDynamite6Editor: React.FC<GeneratorEditorProps> = ({ config
               onChange={(v) => updateParam(4, Math.round(v))}
               label="Decay"
               size="sm"
-              color="#f97316"
+              color="var(--color-warning)"
               formatValue={(v) => Math.round(v).toString()}
             />
             <Knob
@@ -201,7 +201,7 @@ export const MadBrainDynamite6Editor: React.FC<GeneratorEditorProps> = ({ config
               onChange={(v) => updateParam(6, Math.round(v))}
               label="Release"
               size="sm"
-              color="#f97316"
+              color="var(--color-warning)"
               formatValue={(v) => Math.round(v).toString()}
             />
             <Knob
@@ -211,7 +211,7 @@ export const MadBrainDynamite6Editor: React.FC<GeneratorEditorProps> = ({ config
               onChange={(v) => updateParam(2, Math.round(v))}
               label="Amp"
               size="sm"
-              color="#f97316"
+              color="var(--color-warning)"
               formatValue={(v) => `${Math.round(v / 2.55)}%`}
             />
           </div>
@@ -219,7 +219,7 @@ export const MadBrainDynamite6Editor: React.FC<GeneratorEditorProps> = ({ config
 
         {/* Routing Section */}
         <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
-          <SectionHeader color="#f59e0b" title="Routing" />
+          <SectionHeader color="var(--color-warning)" title="Routing" />
           <div className="flex flex-wrap gap-1 justify-center">
             {routingLabels.map((label, idx) => (
               <button
@@ -288,7 +288,7 @@ export const MakkM3Editor: React.FC<GeneratorEditorProps> = ({ config, onChange 
       <div className="p-4 space-y-4">
         {/* Oscillator 1 */}
         <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
-          <SectionHeader color="#22c55e" title="Oscillator 1" />
+          <SectionHeader color="var(--color-success)" title="Oscillator 1" />
           <div className="flex gap-2 mb-3">
             {waveLabels.map((label, idx) => (
               <button
@@ -314,7 +314,7 @@ export const MakkM3Editor: React.FC<GeneratorEditorProps> = ({ config, onChange 
               onChange={(v) => updateParam(1, Math.round(v))}
               label="Pulse Width"
               size="sm"
-              color="#22c55e"
+              color="var(--color-success)"
               formatValue={(v) => `${Math.round(v / 1.27)}%`}
             />
           </div>
@@ -322,7 +322,7 @@ export const MakkM3Editor: React.FC<GeneratorEditorProps> = ({ config, onChange 
 
         {/* Oscillator 2 */}
         <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
-          <SectionHeader color="#14b8a6" title="Oscillator 2" />
+          <SectionHeader color="var(--color-accent-highlight)" title="Oscillator 2" />
           <div className="flex gap-2 mb-3">
             {waveLabels.map((label, idx) => (
               <button
@@ -348,7 +348,7 @@ export const MakkM3Editor: React.FC<GeneratorEditorProps> = ({ config, onChange 
               onChange={(v) => updateParam(3, Math.round(v))}
               label="Pulse Width"
               size="sm"
-              color="#14b8a6"
+              color="var(--color-accent-highlight)"
               formatValue={(v) => `${Math.round(v / 1.27)}%`}
             />
             <Knob
@@ -358,7 +358,7 @@ export const MakkM3Editor: React.FC<GeneratorEditorProps> = ({ config, onChange 
               onChange={(v) => updateParam(6, Math.round(v))}
               label="Semi"
               size="sm"
-              color="#14b8a6"
+              color="var(--color-accent-highlight)"
               bipolar
               formatValue={(v) => `${Math.round(v - 64)}`}
             />
@@ -369,7 +369,7 @@ export const MakkM3Editor: React.FC<GeneratorEditorProps> = ({ config, onChange 
               onChange={(v) => updateParam(7, Math.round(v))}
               label="Fine"
               size="sm"
-              color="#14b8a6"
+              color="var(--color-accent-highlight)"
               bipolar
               formatValue={(v) => `${Math.round(v - 64)}`}
             />
@@ -378,7 +378,7 @@ export const MakkM3Editor: React.FC<GeneratorEditorProps> = ({ config, onChange 
 
         {/* Mix + Sub */}
         <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
-          <SectionHeader color="#10b981" title="Mix & Sub" />
+          <SectionHeader color="var(--color-success)" title="Mix & Sub" />
           <div className="flex gap-1 mb-3 flex-wrap">
             {mixTypeLabels.map((label, idx) => (
               <button
@@ -404,7 +404,7 @@ export const MakkM3Editor: React.FC<GeneratorEditorProps> = ({ config, onChange 
               onChange={(v) => updateParam(4, Math.round(v))}
               label="Mix"
               size="sm"
-              color="#10b981"
+              color="var(--color-success)"
               formatValue={(v) => `${Math.round(v / 1.27)}%`}
             />
             <Knob
@@ -414,7 +414,7 @@ export const MakkM3Editor: React.FC<GeneratorEditorProps> = ({ config, onChange 
               onChange={(v) => updateParam(8, Math.round(v))}
               label="Glide"
               size="sm"
-              color="#10b981"
+              color="var(--color-success)"
               formatValue={(v) => Math.round(v).toString()}
             />
             <div className="flex flex-col items-center">
@@ -436,7 +436,7 @@ export const MakkM3Editor: React.FC<GeneratorEditorProps> = ({ config, onChange 
               onChange={(v) => updateParam(10, Math.round(v))}
               label="Sub Vol"
               size="sm"
-              color="#10b981"
+              color="var(--color-success)"
               formatValue={(v) => `${Math.round(v / 1.27)}%`}
             />
           </div>
@@ -523,8 +523,8 @@ export const MakkM4Editor: React.FC<GeneratorEditorProps> = ({ config, onChange 
         {/* Oscillators */}
         <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
           <div className="flex items-center justify-between mb-4">
-            <SectionHeader color="#8b5cf6" title="Oscillators" />
-            <button
+            <SectionHeader color="var(--color-accent-secondary)" title="Oscillators" />
+            <button data-ui="button"
               onClick={() => fileInputRef.current?.click()}
               className="flex items-center gap-1.5 px-2 py-1 bg-accent-primary/20 text-accent-primary border border-accent-primary/30 rounded text-[10px] font-bold uppercase hover:bg-accent-primary/30 transition-colors"
             >
@@ -549,7 +549,7 @@ export const MakkM4Editor: React.FC<GeneratorEditorProps> = ({ config, onChange 
                 max={127}
                 onChange={(v) => updateParam(0, Math.round(v))}
                 label="Wave Index"
-                color="#8b5cf6"
+                color="var(--color-accent-secondary)"
                 formatValue={(v) => `Index ${Math.round(v)}`}
               />
             </div>
@@ -561,7 +561,7 @@ export const MakkM4Editor: React.FC<GeneratorEditorProps> = ({ config, onChange 
                 max={127}
                 onChange={(v) => updateParam(1, Math.round(v))}
                 label="Wave Index"
-                color="#a855f7"
+                color="var(--color-accent-secondary)"
                 formatValue={(v) => `Index ${Math.round(v)}`}
               />
             </div>
@@ -574,7 +574,7 @@ export const MakkM4Editor: React.FC<GeneratorEditorProps> = ({ config, onChange 
               max={127}
               onChange={(v) => updateParam(2, Math.round(v))}
               label="Mix"
-              color="#8b5cf6"
+              color="var(--color-accent-secondary)"
               formatValue={(v) => `${Math.round(v / 1.27)}%`}
             />
             <Knob
@@ -583,7 +583,7 @@ export const MakkM4Editor: React.FC<GeneratorEditorProps> = ({ config, onChange 
               max={127}
               onChange={(v) => updateParam(3, Math.round(v))}
               label="Detune"
-              color="#8b5cf6"
+              color="var(--color-accent-secondary)"
               bipolar
               formatValue={(v) => `${Math.round(v - 64)}`}
             />
@@ -593,7 +593,7 @@ export const MakkM4Editor: React.FC<GeneratorEditorProps> = ({ config, onChange 
               max={127}
               onChange={(v) => updateParam(5, Math.round(v))}
               label="Glide"
-              color="#8b5cf6"
+              color="var(--color-accent-secondary)"
               formatValue={(v) => Math.round(v).toString()}
             />
           </div>
@@ -601,7 +601,7 @@ export const MakkM4Editor: React.FC<GeneratorEditorProps> = ({ config, onChange 
 
         {/* Filter */}
         <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
-          <SectionHeader color="#ec4899" title="Filter" />
+          <SectionHeader color="var(--color-error)" title="Filter" />
           <div className="flex flex-wrap gap-3 items-end">
             <Knob
               value={cutoff}
@@ -609,7 +609,7 @@ export const MakkM4Editor: React.FC<GeneratorEditorProps> = ({ config, onChange 
               max={255}
               onChange={(v) => updateParam(10, Math.round(v))}
               label="Cutoff"
-              color="#ec4899"
+              color="var(--color-error)"
               formatValue={(v) => `${Math.round(v / 2.55)}%`}
             />
             <Knob
@@ -618,7 +618,7 @@ export const MakkM4Editor: React.FC<GeneratorEditorProps> = ({ config, onChange 
               max={255}
               onChange={(v) => updateParam(11, Math.round(v))}
               label="Resonance"
-              color="#ec4899"
+              color="var(--color-error)"
               formatValue={(v) => `${Math.round(v / 2.55)}%`}
             />
           </div>

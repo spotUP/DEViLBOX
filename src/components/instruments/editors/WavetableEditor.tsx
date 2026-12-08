@@ -636,7 +636,7 @@ export const WavetableListEditor: React.FC<WavetableListEditorProps> = ({
         {wavetables.map((wave, index) => {
           const isSelected = selectedWave === index;
           return (
-            <button
+            <button data-ui="button" aria-pressed={isSelected}
               key={wave.id}
               onClick={() => setSelectedWave(index)}
               className={`flex flex-col items-center gap-0.5 px-2 py-1 rounded border transition-colors
@@ -664,7 +664,7 @@ export const WavetableListEditor: React.FC<WavetableListEditorProps> = ({
 
         {wavetables.length < maxWavetables && (
           <>
-            <button
+            <button data-ui="button"
               onClick={addWavetable}
               className="px-3 py-1.5 rounded border border-dashed border-dark-border text-text-muted hover:text-text-primary hover:border-accent text-[10px] font-mono flex items-center gap-1"
             >
@@ -672,7 +672,7 @@ export const WavetableListEditor: React.FC<WavetableListEditorProps> = ({
               Add
             </button>
             {selectedWave !== null && (
-              <button
+              <button data-ui="button"
                 onClick={() => duplicateWavetable(selectedWave)}
                 className="px-3 py-1.5 rounded border border-dashed border-dark-border text-text-muted hover:text-text-primary hover:border-accent-highlight text-[10px] font-mono flex items-center gap-1"
               >

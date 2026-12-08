@@ -19,7 +19,7 @@ const OKnob: React.FC<{
   color?: string;
   onChange: (value: number) => void;
   paramKey?: string;
-}> = ({ label, value, color = '#33ff66', onChange, paramKey }) => {
+}> = ({ label, value, color = 'var(--color-success)', onChange, paramKey }) => {
   const angle = -135 + value * 270;
   const indicatorRef = useKnobImperative<HTMLDivElement>({ paramKey });
 
@@ -49,7 +49,7 @@ const OKnob: React.FC<{
     <div className="flex flex-col items-center gap-0.5 w-14">
       <div
         className="w-9 h-9 rounded-full border-2 cursor-pointer relative"
-        style={{ borderColor: color, background: '#081a08' , touchAction: 'none' }}
+        style={{ borderColor: color, background: 'var(--color-bg-secondary)' , touchAction: 'none' }}
         onWheel={handleWheel}
         onPointerDown={handlePointerDown}
         title={`${label}: ${Math.round(value * 100)}%`}
@@ -66,9 +66,9 @@ const OKnob: React.FC<{
   );
 };
 
-const Section: React.FC<{ label: string; color?: string; children: React.ReactNode }> = ({ label, color = '#33ff66', children }) => (
+const Section: React.FC<{ label: string; color?: string; children: React.ReactNode }> = ({ label, color = 'var(--color-success)', children }) => (
   <div className="bg-dark-bg/30 rounded p-2">
-    <div className="text-[9px] font-bold uppercase tracking-[0.2em] mb-1.5 pb-0.5 border-b" style={{ color, borderColor: `${color}30` }}>{label}</div>
+    <div className="text-[9px] font-bold uppercase tracking-[0.2em] mb-1.5 pb-0.5 border-b" style={{ color, borderColor: `color-mix(in srgb, ${color} 19%, transparent)` }}>{label}</div>
     <div className="flex flex-wrap gap-1 justify-center">{children}</div>
   </div>
 );
@@ -78,59 +78,59 @@ export const OidosHardware: React.FC<OidosHardwareProps> = ({ parameters, onPara
   const set = (key: string) => (v: number) => onParamChange(key, v);
 
   return (
-    <div className="rounded-lg overflow-hidden shadow-2xl" style={{ background: 'linear-gradient(180deg, #061206 0%, #0a1f0a 50%, #061206 100%)', maxWidth: '580px' }}>
+    <div className="rounded-lg overflow-hidden shadow-2xl" style={{ background: 'linear-gradient(180deg, var(--color-bg) 0%, var(--color-bg-secondary) 50%, var(--color-bg) 100%)', maxWidth: '580px' }}>
       {/* Header */}
-      <div className="px-4 py-2 flex items-center justify-between" style={{ background: '#030a03', borderBottom: '2px solid #33ff6640' }}>
+      <div className="px-4 py-2 flex items-center justify-between" style={{ background: 'var(--color-bg)', borderBottom: '2px solid color-mix(in srgb, var(--color-success) 25%, transparent)' }}>
         <div className="text-[10px] text-accent-success/30 tracking-[0.3em] uppercase font-light">Additive</div>
-        <div className="text-xl font-black tracking-wider" style={{ color: '#33ff66' }}>OIDOS</div>
+        <div className="text-xl font-black tracking-wider" style={{ color: 'var(--color-success)' }}>OIDOS</div>
         <div className="text-[10px] text-accent-success/20 tracking-widest">4K SYNTH</div>
       </div>
 
       <div className="p-3 space-y-3">
         {/* Sound Generation */}
-        <Section label="GENERATION" color="#ff9933">
-          <OKnob label="SEED" value={p('seed')} color="#ff9933" onChange={set('seed')} />
-          <OKnob label="MODES" value={p('modes', 0.4)} color="#ff9933" onChange={set('modes')} />
-          <OKnob label="FAT" value={p('fat', 0.1)} color="#ff9933" onChange={set('fat')} />
-          <OKnob label="WIDTH" value={p('width', 0.34)} color="#ff9933" onChange={set('width')} />
+        <Section label="GENERATION" color="var(--color-warning)">
+          <OKnob label="SEED" value={p('seed')} color="var(--color-warning)" onChange={set('seed')} />
+          <OKnob label="MODES" value={p('modes', 0.4)} color="var(--color-warning)" onChange={set('modes')} />
+          <OKnob label="FAT" value={p('fat', 0.1)} color="var(--color-warning)" onChange={set('fat')} />
+          <OKnob label="WIDTH" value={p('width', 0.34)} color="var(--color-warning)" onChange={set('width')} />
         </Section>
 
         {/* Harmonics */}
-        <Section label="HARMONICS" color="#33ccff">
-          <OKnob label="OVERT" value={p('overtones', 0.27)} color="#33ccff" onChange={set('overtones')} />
-          <OKnob label="SHARP" value={p('sharpness', 0.9)} color="#33ccff" onChange={set('sharpness')} />
-          <OKnob label="HARM" value={p('harmonicity', 1.0)} color="#33ccff" onChange={set('harmonicity')} />
+        <Section label="HARMONICS" color="var(--color-accent-highlight)">
+          <OKnob label="OVERT" value={p('overtones', 0.27)} color="var(--color-accent-highlight)" onChange={set('overtones')} />
+          <OKnob label="SHARP" value={p('sharpness', 0.9)} color="var(--color-accent-highlight)" onChange={set('sharpness')} />
+          <OKnob label="HARM" value={p('harmonicity', 1.0)} color="var(--color-accent-highlight)" onChange={set('harmonicity')} />
         </Section>
 
         {/* Decay */}
-        <Section label="DECAY" color="#66ff99">
-          <OKnob label="LOW" value={p('decayLow', 1.0)} color="#66ff99" onChange={set('decayLow')} />
-          <OKnob label="HIGH" value={p('decayHigh', 1.0)} color="#66ff99" onChange={set('decayHigh')} />
+        <Section label="DECAY" color="var(--color-success)">
+          <OKnob label="LOW" value={p('decayLow', 1.0)} color="var(--color-success)" onChange={set('decayLow')} />
+          <OKnob label="HIGH" value={p('decayHigh', 1.0)} color="var(--color-success)" onChange={set('decayHigh')} />
         </Section>
 
         {/* Filters */}
         <div className="grid grid-cols-2 gap-3">
-          <Section label="LOW FILTER" color="#ff6633">
-            <OKnob label="CUT" value={p('filterLow', 0)} color="#ff6633" onChange={set('filterLow')} />
-            <OKnob label="SLOPE" value={p('filterSlopeLow', 0)} color="#ff6633" onChange={set('filterSlopeLow')} />
-            <OKnob label="SWEEP" value={p('filterSweepLow')} color="#ff6633" onChange={set('filterSweepLow')} />
+          <Section label="LOW FILTER" color="var(--color-warning)">
+            <OKnob label="CUT" value={p('filterLow', 0)} color="var(--color-warning)" onChange={set('filterLow')} />
+            <OKnob label="SLOPE" value={p('filterSlopeLow', 0)} color="var(--color-warning)" onChange={set('filterSlopeLow')} />
+            <OKnob label="SWEEP" value={p('filterSweepLow')} color="var(--color-warning)" onChange={set('filterSweepLow')} />
           </Section>
-          <Section label="HIGH FILTER" color="#cc66ff">
-            <OKnob label="CUT" value={p('filterHigh', 1.0)} color="#cc66ff" onChange={set('filterHigh')} />
-            <OKnob label="SLOPE" value={p('filterSlopeHigh', 0)} color="#cc66ff" onChange={set('filterSlopeHigh')} />
-            <OKnob label="SWEEP" value={p('filterSweepHigh')} color="#cc66ff" onChange={set('filterSweepHigh')} />
+          <Section label="HIGH FILTER" color="var(--color-accent-secondary)">
+            <OKnob label="CUT" value={p('filterHigh', 1.0)} color="var(--color-accent-secondary)" onChange={set('filterHigh')} />
+            <OKnob label="SLOPE" value={p('filterSlopeHigh', 0)} color="var(--color-accent-secondary)" onChange={set('filterSlopeHigh')} />
+            <OKnob label="SWEEP" value={p('filterSweepHigh')} color="var(--color-accent-secondary)" onChange={set('filterSweepHigh')} />
           </Section>
         </div>
 
         {/* Output */}
-        <Section label="OUTPUT" color="#ffcc33">
-          <OKnob label="GAIN" value={p('gain', 0.25)} color="#66ff99" onChange={set('gain')} />
-          <OKnob label="ATK" value={p('attack', 0.25)} color="#ffcc33" onChange={set('attack')} />
-          <OKnob label="REL" value={p('release')} color="#ffcc33" onChange={set('release')} />
+        <Section label="OUTPUT" color="var(--color-warning)">
+          <OKnob label="GAIN" value={p('gain', 0.25)} color="var(--color-success)" onChange={set('gain')} />
+          <OKnob label="ATK" value={p('attack', 0.25)} color="var(--color-warning)" onChange={set('attack')} />
+          <OKnob label="REL" value={p('release')} color="var(--color-warning)" onChange={set('release')} />
         </Section>
       </div>
 
-      <div className="px-4 py-1 text-center" style={{ background: '#030a03', borderTop: '1px solid #33ff6620' }}>
+      <div className="px-4 py-1 text-center" style={{ background: 'var(--color-bg)', borderTop: '1px solid color-mix(in srgb, var(--color-success) 13%, transparent)' }}>
         <div className="text-[8px] text-accent-success/20 tracking-[0.3em] uppercase">Oidos • Additive Synthesis • 4k/64k Intros</div>
       </div>
     </div>

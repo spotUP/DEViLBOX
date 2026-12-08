@@ -100,7 +100,7 @@ export const MAMEVFXVoiceMatrix: React.FC<MAMEVFXVoiceMatrixProps> = ({
       {/* Grid of 32 voices */}
       <div className={`grid grid-cols-8 gap-1 p-2 rounded border ${panelBg}`} style={panelStyle}>
         {Array.from({ length: 32 }).map((_, i) => (
-          <button
+          <button data-ui="button" aria-pressed={selectedVoice === i}
             key={i}
             onClick={() => setSelectedVoice(i)}
             className={`

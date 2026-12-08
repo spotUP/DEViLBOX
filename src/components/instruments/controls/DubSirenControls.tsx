@@ -142,7 +142,7 @@ export const DubSirenControls: React.FC<DubSirenControlsProps> = ({
           <Knob paramKey="siren.delay.wet" value={config.delay.wet} min={0} max={1} onChange={(v) => updateDelay({ wet: v })} label="Mix" color={knobColor} formatValue={(v) => `${Math.round(v * 100)}%`} />
           <div className="flex flex-col items-center gap-1">
             <span className="text-[10px] font-bold text-text-muted uppercase">Throw</span>
-            <button
+            <button data-ui="button"
               onMouseDown={() => handleThrow(true)} onMouseUp={() => handleThrow(false)} onMouseLeave={() => handleThrow(false)}
               onTouchStart={() => handleThrow(true)} onTouchEnd={() => handleThrow(false)}
               className={`w-10 h-10 rounded-full flex items-center justify-center transition-all active:scale-95

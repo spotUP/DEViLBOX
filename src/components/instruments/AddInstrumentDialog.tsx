@@ -161,7 +161,7 @@ export const AddInstrumentDialog: React.FC<AddInstrumentDialogProps> = ({
             </h3>
             <div className="flex bg-dark-bgSecondary rounded overflow-hidden border border-dark-border">
               {TABS.map(tab => (
-                <button
+                <button data-ui="button" aria-pressed={activeTab === tab.id}
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id)}
                   className={`flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wide transition-all ${

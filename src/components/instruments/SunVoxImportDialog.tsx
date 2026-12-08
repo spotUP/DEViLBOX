@@ -87,13 +87,13 @@ export const SunVoxImportDialog: React.FC<SunVoxImportDialogProps> = ({ onClose,
         )}
 
         <div className="flex gap-2 justify-end">
-          <button
+          <button data-ui="button"
             onClick={onClose}
             className="px-3 py-1 text-xs font-mono text-ft2-text border border-ft2-border hover:border-ft2-highlight transition-colors"
           >
             Cancel
           </button>
-          <button
+          <button data-ui="button"
             onClick={handleImport}
             disabled={pending === null}
             className="px-3 py-1 text-xs font-mono bg-ft2-highlight text-ft2-bg disabled:opacity-40 disabled:cursor-default"

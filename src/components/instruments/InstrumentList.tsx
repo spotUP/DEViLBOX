@@ -625,7 +625,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
       {showActionBar && (
         <div className="px-2 py-2 bg-ft2-header border-b border-ft2-border flex-shrink-0">
           <div className="grid grid-cols-2 gap-1">
-            <button
+            <button data-ui="button"
               onClick={handleAdd}
               className="flex flex-col items-center gap-0.5 px-1 py-1.5 bg-ft2-bg border border-ft2-border hover:border-ft2-highlight hover:text-ft2-highlight transition-colors text-ft2-text"
               title="Add new instrument"
@@ -634,7 +634,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
               <span className="text-[8px] font-bold">ADD</span>
             </button>
             {showEditButton && (
-              <button
+              <button data-ui="button"
                 onClick={() => onEditInstrument?.(currentInstrumentId!)}
                 className="flex flex-col items-center gap-0.5 px-1 py-1.5 bg-ft2-bg border border-ft2-border hover:border-ft2-highlight hover:text-ft2-highlight transition-colors text-ft2-text"
                 title="Edit current instrument"
@@ -1143,7 +1143,7 @@ const InstrumentRolePicker: React.FC<InstrumentRolePickerProps> = ({ current, ve
     return () => document.removeEventListener('pointerdown', handler);
   }, [onClose]);
   const chip = (active: boolean, onClick: () => void, name: string) => (
-    <button
+    <button data-ui="button" aria-pressed={active}
       key={name}
       onClick={onClick}
       className={`text-[9px] px-1.5 py-0.5 rounded font-mono font-bold border transition-colors ${
@@ -1163,7 +1163,7 @@ const InstrumentRolePicker: React.FC<InstrumentRolePickerProps> = ({ current, ve
     >
       <div className="flex items-center justify-between mb-1.5">
         <span className="text-[9px] text-text-muted font-mono uppercase px-1">What is it?</span>
-        <button onClick={onHear} className="text-[9px] px-1.5 py-0.5 rounded font-mono font-bold border border-accent-primary/40 text-accent-primary hover:bg-accent-primary/10 transition-colors" title="Play the instrument at the pitch the song uses">
+        <button data-ui="button" onClick={onHear} className="text-[9px] px-1.5 py-0.5 rounded font-mono font-bold border border-accent-primary/40 text-accent-primary hover:bg-accent-primary/10 transition-colors" title="Play the instrument at the pitch the song uses">
           Hear
         </button>
       </div>
@@ -1181,7 +1181,7 @@ const InstrumentRolePicker: React.FC<InstrumentRolePickerProps> = ({ current, ve
         </div>
       )}
       {current && (
-        <button
+        <button data-ui="button"
           onClick={() => onSelect(null)}
           className="mt-1.5 w-full text-[9px] px-1.5 py-0.5 rounded font-mono border border-dark-borderLight text-text-muted hover:text-accent-error hover:border-accent-error/40 transition-colors"
         >

@@ -319,7 +319,7 @@ export const JamCrackerControls: React.FC<JamCrackerControlsProps> = ({
               PCM ({config.sampleSize} bytes)
             </span>
           )}
-          <button
+          <button data-ui="button"
             onClick={seekToUsage}
             disabled={instrumentId === undefined}
             title="Find a song position where this instrument is used and seek the player there"
@@ -327,7 +327,7 @@ export const JamCrackerControls: React.FC<JamCrackerControlsProps> = ({
           >
             ▶ Find Usage
           </button>
-          <button
+          <button data-ui="button" aria-pressed={showSamplePane}
             onClick={() => setShowSamplePane((v) => !v)}
             title={`${showSamplePane ? 'Hide' : 'Show'} sample browser`}
             className={`px-2 py-0.5 rounded text-[10px] font-mono border ${
@@ -350,7 +350,7 @@ export const JamCrackerControls: React.FC<JamCrackerControlsProps> = ({
             </div>
             <div className="flex gap-1">
               {(['sine', 'triangle', 'square', 'saw', 'noise', 'clear'] as const).map((k) => (
-                <button
+                <button data-ui="button"
                   key={k}
                   onClick={() => applyPreset(k)}
                   className="text-[9px] font-mono px-1.5 py-0.5 rounded border border-dark-border text-text-secondary hover:text-accent-primary hover:border-accent-primary/50 uppercase"

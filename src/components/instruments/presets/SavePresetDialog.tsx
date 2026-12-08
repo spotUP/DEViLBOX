@@ -133,7 +133,7 @@ export const SavePresetDialog: React.FC<SavePresetDialogProps> = ({
             </label>
             <div className="flex flex-wrap gap-2">
               {CATEGORIES.map((cat) => (
-                <button
+                <button data-ui="button" aria-pressed={category === cat}
                   key={cat}
                   onClick={() => setCategory(cat)}
                   className={`
@@ -183,7 +183,7 @@ export const SavePresetDialog: React.FC<SavePresetDialogProps> = ({
                 .filter((t) => !tags.includes(t))
                 .slice(0, 8)
                 .map((tag) => (
-                  <button
+                  <button data-ui="button"
                     key={tag}
                     onClick={() => handleAddTag(tag)}
                     className="px-2 py-1 bg-dark-bg border border-dark-border rounded text-xs text-text-muted hover:text-text-primary hover:border-text-muted transition-colors"
@@ -208,7 +208,7 @@ export const SavePresetDialog: React.FC<SavePresetDialogProps> = ({
                 placeholder="Add custom tag..."
                 className="flex-1 px-3 py-1.5 bg-dark-bg border border-dark-border rounded-lg text-sm text-text-primary placeholder:text-text-muted/50 focus:outline-none focus:ring-1 focus:ring-accent-primary/50"
               />
-              <button
+              <button data-ui="button"
                 onClick={() => handleAddTag(customTag)}
                 disabled={!customTag || tags.includes(customTag)}
                 className="px-3 py-1.5 bg-dark-bg border border-dark-border rounded-lg text-sm text-text-secondary hover:text-text-primary disabled:opacity-50 disabled:cursor-not-allowed"

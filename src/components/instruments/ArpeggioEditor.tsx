@@ -183,7 +183,7 @@ export const ArpeggioEditor: React.FC<ArpeggioEditorProps> = ({
 
         <div className="flex items-center gap-2">
           {/* Advanced toggle */}
-          <button
+          <button data-ui="button" aria-pressed={showAdvanced}
             onClick={() => setShowAdvanced(!showAdvanced)}
             className={`
               p-1.5 rounded-lg transition-colors
@@ -323,7 +323,7 @@ export const ArpeggioEditor: React.FC<ArpeggioEditorProps> = ({
           <div className="text-[10px] text-text-muted uppercase mb-2">Mode</div>
           <div className="grid grid-cols-2 gap-1">
             {PLAYBACK_MODES.map((mode) => (
-              <button
+              <button data-ui="button" aria-pressed={config.mode === mode.value}
                 key={mode.value}
                 onClick={() => updateConfig({ mode: mode.value })}
                 className={`

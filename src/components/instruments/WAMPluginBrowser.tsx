@@ -56,7 +56,7 @@ export const WAMPluginBrowser: React.FC<WAMPluginBrowserProps> = ({
           className="flex-1 input text-xs"
         />
         <div className="flex gap-1">
-          <button
+          <button data-ui="button" aria-pressed={!activeType}
             onClick={() => setActiveType(undefined)}
             className={`px-2 py-1 text-xs rounded border transition-colors ${
               !activeType ? 'bg-accent-primary text-text-inverse border-accent-primary' : 'bg-dark-bgTertiary text-text-secondary border-dark-border'
@@ -64,7 +64,7 @@ export const WAMPluginBrowser: React.FC<WAMPluginBrowserProps> = ({
           >
             All
           </button>
-          <button
+          <button data-ui="button" aria-pressed={activeType === 'instrument'}
             onClick={() => setActiveType('instrument')}
             className={`px-2 py-1 text-xs rounded border transition-colors ${
               activeType === 'instrument' ? 'bg-accent-primary text-text-inverse border-accent-primary' : 'bg-dark-bgTertiary text-text-secondary border-dark-border'
@@ -72,7 +72,7 @@ export const WAMPluginBrowser: React.FC<WAMPluginBrowserProps> = ({
           >
             Synths
           </button>
-          <button
+          <button data-ui="button" aria-pressed={activeType === 'effect'}
             onClick={() => setActiveType('effect')}
             className={`px-2 py-1 text-xs rounded border transition-colors ${
               activeType === 'effect' ? 'bg-accent-primary text-text-inverse border-accent-primary' : 'bg-dark-bgTertiary text-text-secondary border-dark-border'
@@ -142,7 +142,7 @@ export const WAMPluginBrowser: React.FC<WAMPluginBrowserProps> = ({
         {customUrls.length > 0 && (
           <div className="mt-1 flex flex-wrap gap-1">
             {customUrls.map((url) => (
-              <button
+              <button data-ui="button"
                 key={url}
                 onClick={() => onSelectPlugin(url, 'Custom WAM')}
                 className="text-[9px] px-1.5 py-0.5 rounded bg-dark-bgTertiary text-text-muted border border-dark-border hover:text-text-primary truncate max-w-[200px]"

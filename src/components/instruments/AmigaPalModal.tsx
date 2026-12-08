@@ -498,13 +498,13 @@ export const AmigaPalModal: React.FC<AmigaPalModalProps> = ({
                   disabled={outputDirSameAsSource}
                   className="flex-1 bg-ft2-header px-2 py-1 border border-ft2-border font-bold text-ft2-text outline-none disabled:bg-ft2-bgSecondary disabled:text-ft2-textDim"
                 />
-                <button
+                <button data-ui="button"
                   className="bg-ft2-header px-2 py-1 border border-ft2-border hover:border-ft2-highlight transition-colors disabled:opacity-50"
                   disabled={outputDirSameAsSource}
                 >
                   <FolderOpen size={12} />
                 </button>
-                <button
+                <button data-ui="button"
                   className="bg-ft2-header px-2 py-1 border border-ft2-border hover:border-ft2-highlight transition-colors disabled:opacity-50"
                   disabled={outputDirSameAsSource}
                 >
@@ -513,7 +513,7 @@ export const AmigaPalModal: React.FC<AmigaPalModalProps> = ({
               </div>
 
               {/* Output dir same as source */}
-              <button
+              <button data-ui="button"
                 onClick={() => setOutputDirSameAsSource(!outputDirSameAsSource)}
                 className={`w-full flex items-center gap-2 px-2 py-1 border border-ft2-border font-bold transition-colors ${
                   outputDirSameAsSource ? 'bg-ft2-header text-ft2-text' : 'bg-ft2-bgSecondary text-ft2-textDim'
@@ -549,7 +549,7 @@ export const AmigaPalModal: React.FC<AmigaPalModalProps> = ({
                 <span className="bg-ft2-header px-2 py-1 border border-ft2-border font-bold whitespace-nowrap">
                   Protracker note
                 </span>
-                <button
+                <button data-ui="button"
                   onClick={handleSetAll}
                   className="bg-ft2-header px-2 py-1 border border-ft2-border font-bold hover:border-ft2-highlight hover:text-ft2-highlight transition-colors whitespace-nowrap"
                 >
@@ -581,7 +581,7 @@ export const AmigaPalModal: React.FC<AmigaPalModalProps> = ({
             {/* Right Column */}
             <div className="w-[200px] space-y-1">
               {/* Preview output */}
-              <button
+              <button data-ui="button"
                 onClick={() => setPreviewOutput(!previewOutput)}
                 className={`w-full flex items-center gap-2 px-2 py-1 border border-ft2-border text-xs font-bold ${
                   previewOutput ? 'bg-ft2-header' : 'bg-ft2-bgSecondary text-ft2-textDim'
@@ -596,7 +596,7 @@ export const AmigaPalModal: React.FC<AmigaPalModalProps> = ({
 
               {/* Truncate + WAV */}
               <div className="flex gap-1">
-                <button
+                <button data-ui="button"
                   onClick={() => setTruncateFilenames(!truncateFilenames)}
                   className={`flex-1 flex items-center gap-1 px-2 py-1 border border-ft2-border text-xs font-bold ${
                     truncateFilenames ? 'bg-ft2-header' : 'bg-ft2-bgSecondary text-ft2-textDim'
@@ -608,7 +608,7 @@ export const AmigaPalModal: React.FC<AmigaPalModalProps> = ({
                   </span>
                   Truncate
                 </button>
-                <button
+                <button data-ui="button"
                   onClick={() => setSaveWav(!saveWav)}
                   className={`flex-1 flex items-center gap-1 px-2 py-1 border border-ft2-border text-xs font-bold ${
                     saveWav ? 'bg-ft2-header' : 'bg-ft2-bgSecondary text-ft2-textDim'
@@ -624,7 +624,7 @@ export const AmigaPalModal: React.FC<AmigaPalModalProps> = ({
 
               {/* Save MOD + 128kb */}
               <div className="flex gap-1">
-                <button
+                <button data-ui="button"
                   onClick={() => setSaveMod(!saveMod)}
                   className={`flex-1 flex items-center gap-1 px-2 py-1 border border-ft2-border text-xs font-bold ${
                     saveMod ? 'bg-ft2-header' : 'bg-ft2-bgSecondary text-ft2-textDim'
@@ -636,7 +636,7 @@ export const AmigaPalModal: React.FC<AmigaPalModalProps> = ({
                   </span>
                   Save mod
                 </button>
-                <button
+                <button data-ui="button"
                   onClick={() => setUse128kb(!use128kb)}
                   disabled={!saveMod}
                   className={`flex-1 flex items-center gap-1 px-2 py-1 border border-ft2-border text-xs font-bold ${
@@ -670,13 +670,13 @@ export const AmigaPalModal: React.FC<AmigaPalModalProps> = ({
 
               {/* Load + Clear */}
               <div className="flex gap-1">
-                <button
+                <button data-ui="button"
                   onClick={handleLoadFiles}
                   className="flex-1 bg-ft2-header px-2 py-1 border border-ft2-border text-xs font-bold hover:border-ft2-highlight hover:text-ft2-highlight transition-colors flex items-center justify-center gap-1"
                 >
                   <FolderOpen size={12} /> Load
                 </button>
-                <button
+                <button data-ui="button"
                   onClick={handleClearAll}
                   className="flex-1 bg-ft2-header px-2 py-1 border border-ft2-border text-xs font-bold hover:border-ft2-highlight hover:text-ft2-highlight transition-colors flex items-center justify-center gap-1"
                 >
@@ -685,7 +685,7 @@ export const AmigaPalModal: React.FC<AmigaPalModalProps> = ({
               </div>
 
               {/* Convert */}
-              <button
+              <button data-ui="button"
                 onClick={handleConvertAll}
                 disabled={samples.length === 0}
                 className="w-full bg-ft2-header px-2 py-1 border border-ft2-border text-xs font-bold hover:border-ft2-highlight hover:text-ft2-highlight transition-colors disabled:opacity-50 flex items-center justify-center gap-1 mt-1"
@@ -737,7 +737,7 @@ export const AmigaPalModal: React.FC<AmigaPalModalProps> = ({
                       </div>
 
                       <div className="flex gap-1 pt-1">
-                        <button
+                        <button data-ui="button"
                           onClick={(e) => {
                             e.stopPropagation();
                             handleCopyLimiterToAll(index);
@@ -747,7 +747,7 @@ export const AmigaPalModal: React.FC<AmigaPalModalProps> = ({
                         >
                           <CopyLimiterIcon size={16} className="text-ft2-text" />
                         </button>
-                        <button
+                        <button data-ui="button"
                           onClick={(e) => {
                             e.stopPropagation();
                             handleCopyLoCutToAll(index);
@@ -757,7 +757,7 @@ export const AmigaPalModal: React.FC<AmigaPalModalProps> = ({
                         >
                           <CopyLoCutIcon size={16} className="text-ft2-text" />
                         </button>
-                        <button
+                        <button data-ui="button"
                           onClick={(e) => {
                             e.stopPropagation();
                             handleCopyHiCutToAll(index);
@@ -767,7 +767,7 @@ export const AmigaPalModal: React.FC<AmigaPalModalProps> = ({
                         >
                           <CopyHiCutIcon size={16} className="text-ft2-text" />
                         </button>
-                        <button
+                        <button data-ui="button"
                           onClick={(e) => {
                             e.stopPropagation();
                             handleCopyPTNoteToAll(index);
@@ -865,7 +865,7 @@ export const AmigaPalModal: React.FC<AmigaPalModalProps> = ({
                   <div className="flex gap-2 mt-6">
                     {/* Limiter Button */}
                     <div className="w-[150px]">
-                      <button
+                      <button data-ui="button"
                         onClick={(e) => {
                           e.stopPropagation();
                           setSamples((prev) =>
@@ -992,7 +992,7 @@ export const AmigaPalModal: React.FC<AmigaPalModalProps> = ({
                       />
 
                       <div className="flex gap-1">
-                        <button
+                        <button data-ui="button"
                           onClick={(e) => {
                             e.stopPropagation();
                             handleRemoveFile(index);
@@ -1001,7 +1001,7 @@ export const AmigaPalModal: React.FC<AmigaPalModalProps> = ({
                         >
                           <Trash2 size={12} className="mx-auto" />
                         </button>
-                        <button
+                        <button data-ui="button"
                           onClick={async (e) => {
                             e.stopPropagation();
                             try {
