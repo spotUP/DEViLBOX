@@ -17,6 +17,7 @@ import { SectionHeader, getParam, type VisualEffectEditorProps } from './shared'
 import { GUITARML_MODEL_REGISTRY } from '@constants/guitarMLRegistry';
 import type { NeuralModelInfo } from '@typedefs/pedalboard';
 import type { EffectPreset } from '@typedefs/instrument';
+import { Button } from '../../ui/Button';
 
 const ACCENT = 'var(--color-accent)'; // Purple for neural effects
 
@@ -107,26 +108,26 @@ export const NeuralEditor: React.FC<VisualEffectEditorProps> = ({
           <SectionHeader size="lg" color={ACCENT} title={model?.fullName ?? 'Neural Effect'} />
           {presets.length > 0 && (
             <div ref={presetsRef} className="relative inline-block">
-              <button data-ui="button"
+              <Button variant="default" size="sm"
                 onClick={() => setPresetsOpen(v => !v)}
                 className="px-2 py-0.5 text-[9px] uppercase rounded border transition-colors"
                 style={{ color: ACCENT, borderColor: `color-mix(in srgb, ${ACCENT} 38%, transparent)`, background: presetsOpen ? `color-mix(in srgb, ${ACCENT} 8%, transparent)` : 'transparent' }}
               >
                 Presets ▾
-              </button>
+              </Button>
               {presetsOpen && (
                 <div className="absolute top-full right-0 mt-1 w-44 bg-dark-bgSecondary border border-dark-border rounded-lg shadow-xl z-50 overflow-hidden">
                   <div className="px-3 py-1.5 text-[8px] text-text-muted font-bold uppercase tracking-wider bg-dark-bgTertiary">
                     Factory
                   </div>
                   {presets.map(p => (
-                    <button data-ui="button"
+                    <Button variant="default" size="sm"
                       key={p.name}
                       onClick={() => { onUpdateParameters?.(p.params); setPresetsOpen(false); }}
                       className="w-full text-left px-3 py-1.5 text-[11px] text-text-primary hover:bg-dark-bgHover transition-colors"
                     >
                       {p.name}
-                    </button>
+                    </Button>
                   ))}
                 </div>
               )}

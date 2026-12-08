@@ -46,6 +46,7 @@ import type { AvailableEffect } from '@constants/unifiedEffects';
 import { EffectBrowser } from './EffectBrowser';
 import { buildEffectConfigFromAvailable } from '@/lib/effects/buildEffectConfigFromAvailable';
 import { MASTER_FX_TARGET, fxChainActions, useFxChainEffects, type FxChainTarget } from './fxChainTarget';
+import { Button } from '../ui/Button';
 
 // User preset storage key
 const USER_MASTER_FX_PRESETS_KEY = 'master-fx-user-presets';
@@ -277,14 +278,14 @@ export const MasterEffectsModal: React.FC<MasterEffectsModalProps> = ({ isOpen, 
 
             {/* Presets Dropdown */}
             <div className="relative">
-              <button data-ui="button"
+              <Button variant="default" size="sm"
                 data-master-preset-toggle
                 onClick={() => setShowPresetMenu(!showPresetMenu)}
                 className="px-4 py-2 text-sm font-medium rounded-lg bg-dark-bgTertiary text-text-primary
                          hover:bg-dark-bgHover transition-colors flex items-center gap-2 max-w-[240px]"
               >
                 <span className="truncate">{`Presets: ${presetButtonLabel}`}</span> <ChevronDown size={14} className="shrink-0" />
-              </button>
+              </Button>
 
               {showPresetMenu && (
                 <MasterPresetMenu
@@ -303,13 +304,13 @@ export const MasterEffectsModal: React.FC<MasterEffectsModalProps> = ({ isOpen, 
             </div>
 
             {/* Save Preset Button */}
-            <button data-ui="button"
+            <Button variant="default" size="sm"
               onClick={() => setShowSaveDialog(true)}
               className="p-2 rounded-lg text-text-muted hover:text-accent-primary hover:bg-dark-bgHover transition-colors"
               title="Save current effects as preset"
             >
               <Save size={18} />
-            </button>
+            </Button>
           </div>
 
           {/* Performance Warning Indicator */}
@@ -323,7 +324,7 @@ export const MasterEffectsModal: React.FC<MasterEffectsModalProps> = ({ isOpen, 
           )}
 
           {/* Pop Out Button */}
-          {isMaster && <button data-ui="button"
+          {isMaster && <Button variant="default" size="sm"
             onClick={() => {
               const already = useUIStore.getState().masterEffectsPoppedOut;
               if (already) {
@@ -337,7 +338,7 @@ export const MasterEffectsModal: React.FC<MasterEffectsModalProps> = ({ isOpen, 
             title="Pop out to separate window"
           >
             <ExternalLink size={20} />
-          </button>}
+          </Button>}
 
         </ModalHeader>
 
@@ -358,18 +359,18 @@ export const MasterEffectsModal: React.FC<MasterEffectsModalProps> = ({ isOpen, 
                          placeholder-text-muted focus:outline-none focus:border-accent-primary"
                 autoFocus
               />
-              <button data-ui="button"
+              <Button variant="ghost" size="sm"
                 onClick={handleSavePreset}
                 className="px-4 py-2 text-sm font-medium rounded-lg bg-accent-primary text-text-primary hover:bg-accent-primary/80 transition-colors"
               >
                 Save
-              </button>
-              <button data-ui="button"
+              </Button>
+              <Button variant="default" size="sm"
                 onClick={() => setShowSaveDialog(false)}
                 className="px-4 py-2 text-sm font-medium rounded-lg bg-dark-bg text-text-muted hover:text-text-primary border border-dark-border hover:border-dark-borderLight transition-colors"
               >
                 Cancel
-              </button>
+              </Button>
             </div>
           </div>
         )}
@@ -551,7 +552,7 @@ export function SortableEffectItem({ effect, isSelected, onSelect, onToggle, onR
     >
       <div className="flex items-center gap-3">
         {/* Drag Handle */}
-        <button data-ui="button"
+        <Button variant="ghost" size="sm"
           {...attributes}
           {...listeners}
           className="cursor-grab active:cursor-grabbing p-1 opacity-30 hover:opacity-60 transition-opacity"
@@ -567,7 +568,7 @@ export function SortableEffectItem({ effect, isSelected, onSelect, onToggle, onR
             <circle cx="10" cy="8" r="1.5" />
             <circle cx="10" cy="12" r="1.5" />
           </svg>
-        </button>
+        </Button>
 
         {/* LED indicator */}
         <div
@@ -633,7 +634,7 @@ export function SortableEffectItem({ effect, isSelected, onSelect, onToggle, onR
           </div>
 
           {/* On/Off Toggle */}
-          <button data-ui="button"
+          <Button variant="default" size="sm"
             onClick={(e) => {
               e.stopPropagation();
               onToggle();
@@ -647,10 +648,10 @@ export function SortableEffectItem({ effect, isSelected, onSelect, onToggle, onR
               <path d="M18.36 6.64a9 9 0 1 1-12.73 0" />
               <line x1="12" y1="2" x2="12" y2="12" />
             </svg>
-          </button>
+          </Button>
 
           {/* Remove Button */}
-          <button data-ui="button"
+          <Button variant="default" size="sm"
             onClick={(e) => {
               e.stopPropagation();
               onRemove();
@@ -660,7 +661,7 @@ export function SortableEffectItem({ effect, isSelected, onSelect, onToggle, onR
             title="Remove effect"
           >
             <X size={14} />
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -703,7 +704,7 @@ export function SortableEffectItem({ effect, isSelected, onSelect, onToggle, onR
           >
             Apply to
           </span>
-          <button data-ui="button"
+          <Button variant="default" size="sm"
             onClick={(e) => { e.stopPropagation(); onChannelSelect(undefined); }}
             disabled={!isolationSupported}
             className={`px-1.5 py-0.5 text-[9px] font-bold rounded transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
@@ -714,8 +715,8 @@ export function SortableEffectItem({ effect, isSelected, onSelect, onToggle, onR
             style={allChannels ? { background: `color-mix(in srgb, ${enc.accent} 19%, transparent)`, borderColor: `color-mix(in srgb, ${enc.accent} 38%, transparent)` } : {}}
           >
             ALL
-          </button>
-          <button data-ui="button"
+          </Button>
+          <Button variant="default" size="sm"
             onClick={(e) => { e.stopPropagation(); onChannelRole(nonDrums ? undefined : 'nonDrums'); }}
             disabled={!isolationSupported}
             className={`px-1.5 py-0.5 text-[9px] font-bold rounded transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
@@ -727,7 +728,7 @@ export function SortableEffectItem({ effect, isSelected, onSelect, onToggle, onR
             title="Every channel except the drums, found for each song"
           >
             NO DRUMS
-          </button>
+          </Button>
           <span className="text-[9px] ml-auto" style={{ color: `color-mix(in srgb, ${enc.accent} 38%, transparent)` }}>
             {nonDrums
               ? 'All but drums (auto)'
@@ -743,7 +744,7 @@ export function SortableEffectItem({ effect, isSelected, onSelect, onToggle, onR
             const sel = effect.selectedChannels;
             const isOn = !Array.isArray(sel) || sel.includes(i);
             return (
-              <button data-ui="button"
+              <Button variant="ghost" size="sm"
                 key={i}
                 onClick={(e) => {
                   e.stopPropagation();
@@ -766,7 +767,7 @@ export function SortableEffectItem({ effect, isSelected, onSelect, onToggle, onR
                 title={`Channel ${i + 1}`}
               >
                 {i + 1}
-              </button>
+              </Button>
             );
           })}
         </div>

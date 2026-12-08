@@ -11,6 +11,7 @@ import { isEffectBpmSynced } from '@engine/bpmSync';
 import { getToneEngine } from '@engine/ToneEngine';
 import { useAudioStore } from '@stores/useAudioStore';
 import { SectionHeader, getParam, renderBpmSync, type VisualEffectEditorProps } from './shared';
+import { Button } from '../../ui/Button';
 
 // ============================================================================
 // BI-PHASE
@@ -36,7 +37,7 @@ export const BiPhaseEditor: React.FC<VisualEffectEditorProps> = ({
       <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
         <SectionHeader size="lg" tone="primary" title="Routing" />
         <div className="flex gap-2 justify-center mb-2">
-          <button data-ui="button"
+          <Button variant="default" size="sm"
             onClick={() => onUpdateParameter('routing', 0)}
             className={`px-4 py-1.5 text-xs font-medium rounded transition-colors ${
               Math.round(routing) === 0
@@ -45,8 +46,8 @@ export const BiPhaseEditor: React.FC<VisualEffectEditorProps> = ({
             }`}
           >
             Parallel
-          </button>
-          <button data-ui="button"
+          </Button>
+          <Button variant="default" size="sm"
             onClick={() => onUpdateParameter('routing', 1)}
             className={`px-4 py-1.5 text-xs font-medium rounded transition-colors ${
               Math.round(routing) === 1
@@ -55,7 +56,7 @@ export const BiPhaseEditor: React.FC<VisualEffectEditorProps> = ({
             }`}
           >
             Series
-          </button>
+          </Button>
         </div>
       </section>
       <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
@@ -264,7 +265,7 @@ export const VinylNoiseEditor: React.FC<VisualEffectEditorProps> = ({
         <div className="flex gap-2 mb-2">
           <span className="text-xs text-text-muted self-center w-16 shrink-0">RPM</span>
           {VINYL_RPM_PRESETS.map((p) => (
-            <button data-ui="button"
+            <Button variant="default" size="sm"
               key={p.rpm}
               onClick={() => onUpdateParameter('speed', p.speed)}
               className={[
@@ -275,7 +276,7 @@ export const VinylNoiseEditor: React.FC<VisualEffectEditorProps> = ({
               ].join(' ')}
             >
               {p.label}
-            </button>
+            </Button>
           ))}
         </div>
 
@@ -283,7 +284,7 @@ export const VinylNoiseEditor: React.FC<VisualEffectEditorProps> = ({
         <div className="flex gap-2 mb-4">
           <span className="text-xs text-text-muted self-center w-16 shrink-0">Condition</span>
           {VINYL_CONDITION_PRESETS.map((p) => (
-            <button data-ui="button"
+            <Button variant="default" size="sm"
               key={p.label}
               onClick={() => {
                 const allParams: Record<string, number> = {
@@ -314,7 +315,7 @@ export const VinylNoiseEditor: React.FC<VisualEffectEditorProps> = ({
               ].join(' ')}
             >
               {p.label}
-            </button>
+            </Button>
           ))}
         </div>
 
@@ -578,7 +579,7 @@ export const LeslieEditor: React.FC<VisualEffectEditorProps> = ({
         <SectionHeader size="lg" tone="primary" title="Speed" />
         <div className="grid grid-cols-3 gap-1 mb-3">
           {SPEED_LABELS.map((label, i) => (
-            <button data-ui="button"
+            <Button variant="default" size="sm"
               key={i}
               onClick={() => onUpdateParameter('speed', i === 0 ? 0.0 : i === 1 ? 0.5 : 1.0)}
               className={`px-2 py-1.5 text-xs font-medium rounded transition-colors ${
@@ -588,7 +589,7 @@ export const LeslieEditor: React.FC<VisualEffectEditorProps> = ({
               }`}
             >
               {label}
-            </button>
+            </Button>
           ))}
         </div>
         <div className="flex justify-center">

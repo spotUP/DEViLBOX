@@ -117,6 +117,7 @@ interface NeuralEffectEditorProps {
 }
 
 import { SectionHeader } from '@components/instruments/shared';
+import { Button } from '../ui/Button';
 
 /** Neural pedal enclosure shadow */
 const NEURAL_SHADOW = [
@@ -196,12 +197,12 @@ const NeuralEffectEditor: React.FC<NeuralEffectEditorProps> = ({
           </div>
         </div>
         {onClose && (
-          <button data-ui="button"
+          <Button variant="default" size="sm"
             onClick={onClose}
             className="p-2 rounded-lg text-text-muted hover:text-text-primary hover:bg-dark-bgHover transition-colors"
           >
             <X size={16} />
-          </button>
+          </Button>
         )}
       </div>
 

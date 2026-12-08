@@ -9,6 +9,7 @@ import { useEffectAnalyser } from '@hooks/useEffectAnalyser';
 import { EffectOscilloscope } from '../EffectVisualizer';
 import { Knob } from '@components/controls/Knob';
 import { SectionHeader, getParam, type VisualEffectEditorProps } from './shared';
+import { Button } from '../../ui/Button';
 
 const Section: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
@@ -316,10 +317,10 @@ export const CabinetSimEditor: React.FC<VisualEffectEditorProps> = ({ effect, on
         <SectionHeader size="lg" tone="primary" title="Cabinet" />
         <div className="grid grid-cols-4 gap-1.5 mb-4">
           {CAB_MODELS.map((label, i) => (
-            <button data-ui="button" key={i} onClick={() => onUpdateParameter('cabinet', i)}
+            <Button variant="default" size="sm" key={i} onClick={() => onUpdateParameter('cabinet', i)}
               className={`px-2 py-1.5 rounded-lg text-xs font-bold border transition-all ${
                 Math.round(cabinet) === i ? 'bg-accent-warning/70 border-accent-warning text-accent-warning' : 'bg-dark-bgTertiary border-dark-border text-text-muted hover:border-accent-warning'
-              }`}>{label}</button>
+              }`}>{label}</Button>
           ))}
         </div>
         <div className="flex justify-around items-end">

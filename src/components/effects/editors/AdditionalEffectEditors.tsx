@@ -11,6 +11,7 @@ import { EffectOscilloscope } from '../EffectVisualizer';
 import { Knob } from '@components/controls/Knob';
 import { isEffectBpmSynced } from '@engine/bpmSync';
 import { SectionHeader, getParam, renderBpmSync, type VisualEffectEditorProps } from './shared';
+import { Button } from '../../ui/Button';
 
 // ============================================================================
 // TAPE DEGRADATION — Lo-Fi tape wear simulation
@@ -253,7 +254,7 @@ export const GranularFreezeEditor: React.FC<VisualEffectEditorProps> = ({
       <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
         <SectionHeader size="lg" tone="primary" title="Freeze" />
         <div className="flex justify-center gap-4 items-center">
-          <button data-ui="button"
+          <Button variant="primary" size="sm"
             onClick={() => onUpdateParameter('freeze', isFrozen ? 0 : 1)}
             className={`px-8 py-3 text-sm font-bold rounded-lg transition-colors ${
               isFrozen
@@ -262,8 +263,8 @@ export const GranularFreezeEditor: React.FC<VisualEffectEditorProps> = ({
             }`}
           >
             {isFrozen ? 'FROZEN' : 'LIVE'}
-          </button>
-          <button data-ui="button"
+          </Button>
+          <Button variant="primary" size="sm"
             onClick={() => onUpdateParameter('thru', thru >= 0.5 ? 0 : 1)}
             className={`px-4 py-3 text-sm font-medium rounded-lg transition-colors ${
               thru >= 0.5
@@ -272,7 +273,7 @@ export const GranularFreezeEditor: React.FC<VisualEffectEditorProps> = ({
             }`}
           >
             Thru
-          </button>
+          </Button>
         </div>
       </section>
 

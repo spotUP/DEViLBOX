@@ -56,12 +56,12 @@ export const EffectBrowser: React.FC<EffectBrowserProps> = ({ onSelect }) => {
                      placeholder-text-muted focus:outline-none focus:border-accent-primary transition-colors`}
           />
           {searchQuery && (
-            <button data-ui="button"
+            <Button variant="ghost" size="sm"
               onClick={() => setSearchQuery('')}
               className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary transition-colors"
             >
               <X size={14} />
-            </button>
+            </Button>
           )}
         </div>
       </div>

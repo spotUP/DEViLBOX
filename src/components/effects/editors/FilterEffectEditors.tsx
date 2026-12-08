@@ -12,6 +12,7 @@ import { useTrackerStore } from '@stores/useTrackerStore';
 import { useShallow } from 'zustand/react/shallow';
 import { SectionHeader, getParam, type VisualEffectEditorProps } from './shared';
 import { CustomSelect } from '@components/common/CustomSelect';
+import { Button } from '../../ui/Button';
 
 // ============================================================================
 // AUTO FILTER
@@ -37,10 +38,10 @@ export const AutoFilterEditor: React.FC<VisualEffectEditorProps> = ({
         <SectionHeader size="lg" tone="primary" title="Auto Filter" />
         <div className="flex justify-center gap-2 mb-4">
           {WAVE_TYPES.map((w) => (
-            <button data-ui="button" key={w} onClick={() => onUpdateParameter('type', w)}
+            <Button variant="default" size="sm" key={w} onClick={() => onUpdateParameter('type', w)}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all capitalize ${
                 type === w ? 'bg-accent-warning/70 border-accent-warning text-accent-warning' : 'bg-dark-bgTertiary border-dark-border text-text-muted hover:border-accent-warning'
-              }`}>{w === 'sawtooth' ? 'saw' : w}</button>
+              }`}>{w === 'sawtooth' ? 'saw' : w}</Button>
           ))}
         </div>
         <div className="flex justify-around items-end">
@@ -302,18 +303,18 @@ export const FilterEditor: React.FC<VisualEffectEditorProps> = ({
         <SectionHeader size="lg" tone="primary" title="Filter" />
         <div className="grid grid-cols-4 gap-1.5 mb-3">
           {FILTER_TYPES.map((t) => (
-            <button data-ui="button" key={t} onClick={() => onUpdateParameter('type', t)}
+            <Button variant="default" size="sm" key={t} onClick={() => onUpdateParameter('type', t)}
               className={`px-2 py-1.5 rounded-lg text-xs font-bold border transition-all ${
                 type === t ? 'bg-accent-warning/70 border-accent-warning text-accent-warning' : 'bg-dark-bgTertiary border-dark-border text-text-muted hover:border-accent-warning'
-              }`}>{TYPE_SHORT[t] || t}</button>
+              }`}>{TYPE_SHORT[t] || t}</Button>
           ))}
         </div>
         <div className="flex justify-center gap-2 mb-4">
           {ROLLOFFS.map((r) => (
-            <button data-ui="button" key={r} onClick={() => onUpdateParameter('rolloff', r)}
+            <Button variant="default" size="sm" key={r} onClick={() => onUpdateParameter('rolloff', r)}
               className={`px-3 py-1 rounded-lg text-xs font-bold border transition-all ${
                 rolloff === r ? 'bg-accent-warning/70 border-accent-warning text-accent-warning' : 'bg-dark-bgTertiary border-dark-border text-text-muted hover:border-accent-warning'
-              }`}>{r}dB</button>
+              }`}>{r}dB</Button>
           ))}
         </div>
         <div className="flex justify-around items-end">
@@ -613,7 +614,7 @@ export const MoogFilterEditor: React.FC<VisualEffectEditorProps> = ({
         <SectionHeader size="lg" tone="primary" title="Model" />
         <div className="grid grid-cols-3 gap-1 mb-3">
           {MOOG_MODEL_NAMES.map((name, i) => (
-            <button data-ui="button"
+            <Button variant="default" size="sm"
               key={i}
               onClick={() => onUpdateParameter('model', i)}
               className={`px-2 py-1.5 text-xs font-medium rounded transition-colors ${
@@ -623,7 +624,7 @@ export const MoogFilterEditor: React.FC<VisualEffectEditorProps> = ({
               }`}
             >
               {name}
-            </button>
+            </Button>
           ))}
         </div>
         {Math.round(model) === 0 && (
@@ -631,7 +632,7 @@ export const MoogFilterEditor: React.FC<VisualEffectEditorProps> = ({
             <SectionHeader size="lg" tone="primary" title="Filter Mode (Hyperion)" />
             <div className="grid grid-cols-4 gap-1">
               {MOOG_MODE_NAMES.map((name, i) => (
-                <button data-ui="button"
+                <Button variant="default" size="sm"
                   key={i}
                   onClick={() => onUpdateParameter('filterMode', i)}
                   className={`px-2 py-1.5 text-xs font-medium rounded transition-colors ${
@@ -641,7 +642,7 @@ export const MoogFilterEditor: React.FC<VisualEffectEditorProps> = ({
                   }`}
                 >
                   {name}
-                </button>
+                </Button>
               ))}
             </div>
           </>

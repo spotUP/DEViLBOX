@@ -8,6 +8,7 @@ import { useEffectAnalyser } from '@hooks/useEffectAnalyser';
 import { EffectOscilloscope, EffectSpectrum, WaveshaperCurve } from '../EffectVisualizer';
 import { Knob } from '@components/controls/Knob';
 import { SectionHeader, getParam, type VisualEffectEditorProps } from './shared';
+import { Button } from '../../ui/Button';
 
 // ============================================================================
 // AUTO PANNER
@@ -32,10 +33,10 @@ export const AutoPannerEditor: React.FC<VisualEffectEditorProps> = ({
         <SectionHeader size="lg" tone="primary" title="Auto Panner" />
         <div className="flex justify-center gap-2 mb-4">
           {WAVE_TYPES.map((w) => (
-            <button data-ui="button" key={w} onClick={() => onUpdateParameter('type', w)}
+            <Button variant="default" size="sm" key={w} onClick={() => onUpdateParameter('type', w)}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all capitalize ${
                 type === w ? 'bg-accent-success/70 border-accent-success text-accent-success' : 'bg-dark-bgTertiary border-dark-border text-text-muted hover:border-accent-success'
-              }`}>{w === 'sawtooth' ? 'saw' : w}</button>
+              }`}>{w === 'sawtooth' ? 'saw' : w}</Button>
           ))}
         </div>
         <div className="flex justify-around items-end">
@@ -219,10 +220,10 @@ export const ChebyshevEditor: React.FC<VisualEffectEditorProps> = ({
         <SectionHeader size="lg" tone="primary" title="Chebyshev Waveshaper" />
         <div className="flex justify-center gap-2 mb-4">
           {OVERSAMPLE_OPTS.map((o) => (
-            <button data-ui="button" key={o} onClick={() => onUpdateParameter('oversample', o)}
+            <Button variant="default" size="sm" key={o} onClick={() => onUpdateParameter('oversample', o)}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all ${
                 oversample === o ? 'bg-accent-warning/70 border-accent-warning text-accent-warning' : 'bg-dark-bgTertiary border-dark-border text-text-muted hover:border-accent-warning'
-              }`}>{o === 'none' ? 'Off' : o}</button>
+              }`}>{o === 'none' ? 'Off' : o}</Button>
           ))}
         </div>
         <div className="flex justify-around items-end">

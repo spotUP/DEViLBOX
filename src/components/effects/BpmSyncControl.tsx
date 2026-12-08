@@ -13,6 +13,7 @@ import {
   type SyncDivision,
 } from '@engine/bpmSync';
 import { CustomSelect } from '@components/common/CustomSelect';
+import { Button } from '../ui/Button';
 
 interface BpmSyncControlProps {
   /** Current bpmSync value (0 or 1) */
@@ -51,7 +52,7 @@ export const BpmSyncControl: React.FC<BpmSyncControlProps> = ({
   return (
     <div className="flex items-center gap-2 mt-2">
       {/* SYNC toggle */}
-      <button data-ui="button"
+      <Button variant="default" size="sm"
         onClick={() => onToggleSync(!isOn)}
         className={`flex items-center gap-1 px-2.5 py-1 rounded text-xs font-bold uppercase tracking-wide transition-colors ${
           isOn
@@ -62,7 +63,7 @@ export const BpmSyncControl: React.FC<BpmSyncControlProps> = ({
       >
         <Clock size={12} />
         Sync
-      </button>
+      </Button>
 
       {isOn && (
         <>

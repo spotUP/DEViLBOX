@@ -8,6 +8,7 @@ import { EffectOscilloscope, WaveshaperCurve } from '../EffectVisualizer';
 import { Knob } from '@components/controls/Knob';
 import { isEffectBpmSynced } from '@engine/bpmSync';
 import { SectionHeader, getParam, renderBpmSync, type VisualEffectEditorProps } from './shared';
+import { Button } from '../../ui/Button';
 
 // ============================================================================
 // DISTORTION
@@ -32,10 +33,10 @@ export const DistortionEditor: React.FC<VisualEffectEditorProps> = ({
         <SectionHeader size="lg" tone="primary" title="Distortion" />
         <div className="flex justify-center gap-2 mb-4">
           {OVERSAMPLE_OPTS.map((o) => (
-            <button data-ui="button" key={o} onClick={() => onUpdateParameter('oversample', o)}
+            <Button variant="default" size="sm" key={o} onClick={() => onUpdateParameter('oversample', o)}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all ${
                 oversample === o ? 'bg-accent-error/70 border-accent-error text-accent-error' : 'bg-dark-bgTertiary border-dark-border text-text-muted hover:border-accent-error'
-              }`}>{o === 'none' ? 'Off' : o}</button>
+              }`}>{o === 'none' ? 'Off' : o}</Button>
           ))}
         </div>
         <div className="flex justify-around items-end">
@@ -334,10 +335,10 @@ export const TremoloEditor: React.FC<VisualEffectEditorProps> = ({
         <SectionHeader size="lg" tone="primary" title="Tremolo" />
         <div className="flex justify-center gap-2 mb-4">
           {WAVE_TYPES.map((w) => (
-            <button data-ui="button" key={w} onClick={() => onUpdateParameter('type', w)}
+            <Button variant="default" size="sm" key={w} onClick={() => onUpdateParameter('type', w)}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all capitalize ${
                 type === w ? 'bg-accent-warning/70 border-accent-warning text-accent-warning' : 'bg-dark-bgTertiary border-dark-border text-text-muted hover:border-accent-warning'
-              }`}>{w === 'sawtooth' ? 'saw' : w}</button>
+              }`}>{w === 'sawtooth' ? 'saw' : w}</Button>
           ))}
         </div>
         <div className="flex justify-around items-end">
@@ -397,10 +398,10 @@ export const VibratoEditor: React.FC<VisualEffectEditorProps> = ({
         <SectionHeader size="lg" tone="primary" title="Vibrato" />
         <div className="flex justify-center gap-2 mb-4">
           {WAVE_TYPES.map((w) => (
-            <button data-ui="button" key={w} onClick={() => onUpdateParameter('type', w)}
+            <Button variant="default" size="sm" key={w} onClick={() => onUpdateParameter('type', w)}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all capitalize ${
                 type === w ? 'bg-accent-primary/70 border-accent-primary text-accent-primary' : 'bg-dark-bgTertiary border-dark-border text-text-muted hover:border-accent-primary'
-              }`}>{w === 'sawtooth' ? 'saw' : w}</button>
+              }`}>{w === 'sawtooth' ? 'saw' : w}</Button>
           ))}
         </div>
         <div className="flex justify-around items-end">

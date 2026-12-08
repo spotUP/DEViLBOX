@@ -267,14 +267,14 @@ export const Fil4EqPanel: React.FC<Props> = ({ effect }) => {
           className="text-[10px] font-mono"
           title="Apply a genre EQ curve; the active one is shown while the bands still match it"
         />
-        <button data-ui="button"
+        <Button variant="default" size="sm"
           type="button"
           onClick={resetFlat}
           className="text-[9px] font-mono text-text-muted hover:text-accent-error transition-colors px-1.5 py-0.5 rounded border border-dark-borderLight hover:border-accent-error shrink-0"
           title="Reset all bands to flat (0 dB)"
         >
           Flat
-        </button>
+        </Button>
       </div>
 
       {/* Curve */}

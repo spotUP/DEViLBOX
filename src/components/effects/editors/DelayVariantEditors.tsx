@@ -10,6 +10,7 @@ import { isEffectBpmSynced } from '@engine/bpmSync';
 import { getToneEngine } from '@engine/ToneEngine';
 import { SectionHeader, getParam, renderBpmSync, type VisualEffectEditorProps } from './shared';
 import { RE_TAPE_ECHO_PRESETS, type RETapeEchoPreset } from '@constants/reTapeEchoPresets';
+import { Button } from '../../ui/Button';
 
 // ============================================================================
 // SPACEY DELAYER (WASM Multitap Delay)
@@ -82,7 +83,7 @@ export const SpaceyDelayerEditor: React.FC<VisualEffectEditorProps> = ({
       <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
         <SectionHeader size="lg" tone="secondary" title="Options" />
         <div className="flex gap-4">
-          <button data-ui="button"
+          <Button variant="default" size="sm"
             onClick={() => onUpdateParameter('multiTap', multiTap ? 0 : 1)}
             className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
               multiTap
@@ -91,8 +92,8 @@ export const SpaceyDelayerEditor: React.FC<VisualEffectEditorProps> = ({
             }`}
           >
             Multi-Tap {multiTap ? 'ON' : 'OFF'}
-          </button>
-          <button data-ui="button"
+          </Button>
+          <Button variant="default" size="sm"
             onClick={() => onUpdateParameter('tapeFilter', tapeFilter ? 0 : 1)}
             className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
               tapeFilter
@@ -101,7 +102,7 @@ export const SpaceyDelayerEditor: React.FC<VisualEffectEditorProps> = ({
             }`}
           >
             Tape Filter {tapeFilter ? 'ON' : 'OFF'}
-          </button>
+          </Button>
         </div>
       </section>
     </div>
@@ -151,7 +152,7 @@ export const RETapeEchoEditor: React.FC<VisualEffectEditorProps> = ({
         <SectionHeader size="lg" tone="primary" title="Presets" />
         <div className="flex flex-wrap gap-1">
           {RE_TAPE_ECHO_PRESETS.map((preset) => (
-            <button data-ui="button"
+            <Button variant="default" size="sm"
               key={preset.name}
               onClick={() => applyPreset(preset)}
               title={preset.description}
@@ -160,7 +161,7 @@ export const RETapeEchoEditor: React.FC<VisualEffectEditorProps> = ({
                 active:bg-accent-error active:text-text-primary"
             >
               {preset.name}
-            </button>
+            </Button>
           ))}
         </div>
       </section>
@@ -261,7 +262,7 @@ export const RETapeEchoEditor: React.FC<VisualEffectEditorProps> = ({
           <div className="text-xs text-text-secondary mb-2">Echo Mode</div>
           <div className="grid grid-cols-6 gap-1">
             {modeLabels.map((label, i) => (
-              <button data-ui="button"
+              <Button variant="danger" size="sm"
                 key={i}
                 onClick={() => onUpdateParameter('mode', i)}
                 className={`px-2 py-1.5 rounded text-xs font-medium transition-colors ${
@@ -271,12 +272,12 @@ export const RETapeEchoEditor: React.FC<VisualEffectEditorProps> = ({
                 }`}
               >
                 {label}
-              </button>
+              </Button>
             ))}
           </div>
         </div>
         <div className="flex gap-4">
-          <button data-ui="button"
+          <Button variant="danger" size="sm"
             onClick={() => onUpdateParameter('playheadFilter', playheadFilter ? 0 : 1)}
             className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
               playheadFilter
@@ -285,8 +286,8 @@ export const RETapeEchoEditor: React.FC<VisualEffectEditorProps> = ({
             }`}
           >
             Head EQ {playheadFilter ? 'ON' : 'OFF'}
-          </button>
-          <button data-ui="button"
+          </Button>
+          <Button variant="danger" size="sm"
             onClick={() => onUpdateParameter('inputBleed', inputBleed ? 0 : 1)}
             className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
               inputBleed
@@ -295,7 +296,7 @@ export const RETapeEchoEditor: React.FC<VisualEffectEditorProps> = ({
             }`}
           >
             Bleed {inputBleed ? 'ON' : 'OFF'}
-          </button>
+          </Button>
         </div>
       </section>
     </div>
@@ -472,7 +473,7 @@ export const ToneArmEditor: React.FC<VisualEffectEditorProps> = ({
         <SectionHeader size="lg" tone="secondary" title="Record Speed" />
         <div className="flex gap-2">
           {TONEARM_RPM_PRESETS.map((p) => (
-            <button data-ui="button"
+            <Button variant="default" size="sm"
               key={p.label}
               onClick={() => onUpdateParameter('rpm', p.value)}
               className={[
@@ -483,7 +484,7 @@ export const ToneArmEditor: React.FC<VisualEffectEditorProps> = ({
               ].join(' ')}
             >
               {p.label}
-            </button>
+            </Button>
           ))}
         </div>
       </section>
@@ -615,20 +616,20 @@ export const TumultEditor: React.FC<VisualEffectEditorProps> = ({
 
         <div className="flex gap-2 mb-3">
           {SOURCE_LABELS.map((label, i) => (
-            <button data-ui="button" key={label} onClick={() => set('sourceMode', i)}
+            <Button variant="ghost" size="sm" key={label} onClick={() => set('sourceMode', i)}
               className={`${btnBase} ${sourceMode === i ? btnActive : btnInactive}`}>
               {label}
-            </button>
+            </Button>
           ))}
         </div>
 
         {sourceMode === 1 && (
           <div className="flex gap-2">
             {NOISE_LABELS.map((label, i) => (
-              <button data-ui="button" key={label} onClick={() => set('noiseMode', i)}
+              <Button variant="ghost" size="sm" key={label} onClick={() => set('noiseMode', i)}
                 className={`${btnBase} ${noiseMode === i ? btnActive : btnInactive}`}>
                 {label}
-              </button>
+              </Button>
             ))}
           </div>
         )}
@@ -637,13 +638,13 @@ export const TumultEditor: React.FC<VisualEffectEditorProps> = ({
           <>
             <div className="flex gap-1.5 mb-2 flex-wrap">
               {TUMULT_CATEGORIES.map((cat) => (
-                <button data-ui="button" key={cat.label}
+                <Button variant="default" size="sm" key={cat.label}
                   onClick={() => set('sampleIndex', cat.start)}
                   className={`px-2 py-1 rounded text-xs font-bold border transition-all ${
                     activeCat?.label === cat.label ? btnActive : btnInactive
                   }`}>
                   {cat.label}
-                </button>
+                </Button>
               ))}
             </div>
             {activeCat && (
@@ -651,12 +652,12 @@ export const TumultEditor: React.FC<VisualEffectEditorProps> = ({
                 {Array.from({ length: activeCat.end - activeCat.start + 1 }, (_, i) => {
                   const idx = activeCat.start + i;
                   return (
-                    <button data-ui="button" key={idx} onClick={() => set('sampleIndex', idx)}
+                    <Button variant="default" size="sm" key={idx} onClick={() => set('sampleIndex', idx)}
                       className={`px-2 py-1 rounded text-xs border transition-all ${
                         sampleIndex === idx ? btnActive : btnInactive
                       }`}>
                       {TUMULT_SAMPLE_NAMES[idx]}
-                    </button>
+                    </Button>
                   );
                 })}
               </div>
@@ -681,12 +682,12 @@ export const TumultEditor: React.FC<VisualEffectEditorProps> = ({
             <span className="text-xs text-text-muted mb-1">Mode</span>
             <div className="flex gap-1.5">
               {BRANCH_LABELS.map((label, i) => (
-                <button data-ui="button" key={label} onClick={() => set('switchBranch', BRANCH_VALUES[i])}
+                <Button variant="default" size="sm" key={label} onClick={() => set('switchBranch', BRANCH_VALUES[i])}
                   className={`px-3 py-1 rounded text-xs font-bold border transition-all ${
                     switchBranch === BRANCH_VALUES[i] ? btnActive : btnInactive
                   }`}>
                   {label}
-                </button>
+                </Button>
               ))}
             </div>
           </div>
@@ -763,7 +764,7 @@ const TumultEQBand: React.FC<{
   <div className="flex-1 flex flex-col gap-2 min-w-[60px]">
     <div className="flex items-center justify-between">
       <span className="text-xs font-bold text-text-secondary">{label}</span>
-      <button data-ui="button"
+      <Button variant="default" size="sm"
         onClick={() => onSet(enableKey, enabled ? 0 : 1)}
         className={`w-4 h-4 rounded-sm border transition-all ${
           enabled ? 'bg-accent-secondary border-accent-secondary' : 'bg-dark-bgTertiary border-dark-border'
@@ -773,14 +774,14 @@ const TumultEQBand: React.FC<{
     {typeKey && typeLabels && (
       <div className="flex gap-1">
         {typeLabels.map((t, i) => (
-          <button data-ui="button" key={t} onClick={() => onSet(typeKey, i)}
+          <Button variant="default" size="sm" key={t} onClick={() => onSet(typeKey, i)}
             className={`flex-1 py-0.5 rounded text-[10px] border transition-all ${
               filterType === i
                 ? 'bg-accent-secondary/70 border-accent-secondary text-accent-secondary'
                 : 'bg-dark-bgTertiary border-dark-border text-text-muted'
             }`}>
             {t}
-          </button>
+          </Button>
         ))}
       </div>
     )}

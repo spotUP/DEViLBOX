@@ -16,6 +16,7 @@ import { VOCODER_EFFECT_PRESETS } from '@engine/effects/VocoderEffect';
 import type { CarrierType as StoreCarrierType } from '@/stores/useVocoderStore';
 import { useEffectAnalyser } from '@hooks/useEffectAnalyser';
 import { EffectOscilloscope } from '../EffectVisualizer';
+import { Button } from '../../ui/Button';
 
 // ============================================================================
 // VOCODER
@@ -88,7 +89,7 @@ export const VocoderEditor: React.FC<VisualEffectEditorProps> = ({
         <SectionHeader size="lg" tone="primary" title="Voice Preset" />
         <div className="grid grid-cols-4 gap-1 mb-3">
           {VOCODER_EFFECT_PRESETS.map((p) => (
-            <button data-ui="button"
+            <Button variant="default" size="sm"
               key={p.name}
               onClick={() => applyPreset(p.name)}
               className={`px-2 py-1.5 text-[11px] font-bold rounded transition-colors ${
@@ -98,14 +99,14 @@ export const VocoderEditor: React.FC<VisualEffectEditorProps> = ({
               }`}
             >
               {p.name}
-            </button>
+            </Button>
           ))}
         </div>
 
         <SectionHeader size="lg" tone="primary" title="Modulator Source" />
         <div className="grid grid-cols-2 gap-1">
           {SOURCE_LABELS.map((s) => (
-            <button data-ui="button"
+            <Button variant="default" size="sm"
               key={s.value}
               onClick={() => onUpdateParameter('source', s.value)}
               className={`px-2 py-1.5 text-xs font-medium rounded transition-colors ${
@@ -116,7 +117,7 @@ export const VocoderEditor: React.FC<VisualEffectEditorProps> = ({
               title={s.value === 'self' ? 'Chain audio modulates the carrier' : 'Microphone input modulates the carrier'}
             >
               {s.label}
-            </button>
+            </Button>
           ))}
         </div>
       </section>
@@ -126,7 +127,7 @@ export const VocoderEditor: React.FC<VisualEffectEditorProps> = ({
         <SectionHeader size="lg" tone="primary" title="Carrier" />
         <div className="grid grid-cols-4 gap-1 mb-3">
           {CARRIER_LABELS.map((name, i) => (
-            <button data-ui="button"
+            <Button variant="default" size="sm"
               key={name}
               onClick={() => tweak('carrierType', i)}
               className={`px-2 py-1.5 text-xs font-medium rounded transition-colors ${
@@ -136,7 +137,7 @@ export const VocoderEditor: React.FC<VisualEffectEditorProps> = ({
               }`}
             >
               {name}
-            </button>
+            </Button>
           ))}
         </div>
         <div className="flex justify-around items-end">
@@ -239,7 +240,7 @@ export const AutoTuneEditor: React.FC<VisualEffectEditorProps> = ({
         <SectionHeader size="lg" tone="primary" title="Key" />
         <div className="grid grid-cols-6 gap-1">
           {KEY_NAMES.map((name, i) => (
-            <button data-ui="button"
+            <Button variant="default" size="sm"
               key={name}
               onClick={() => onUpdateParameter('key', i)}
               className={`px-2 py-1.5 text-xs font-medium rounded transition-colors ${
@@ -249,7 +250,7 @@ export const AutoTuneEditor: React.FC<VisualEffectEditorProps> = ({
               }`}
             >
               {name}
-            </button>
+            </Button>
           ))}
         </div>
       </section>
@@ -259,7 +260,7 @@ export const AutoTuneEditor: React.FC<VisualEffectEditorProps> = ({
         <SectionHeader size="lg" tone="primary" title="Scale" />
         <div className="grid grid-cols-5 gap-1">
           {SCALE_OPTIONS.map((s) => (
-            <button data-ui="button"
+            <Button variant="default" size="sm"
               key={s}
               onClick={() => onUpdateParameter('scale', s)}
               className={`px-2 py-1.5 text-[11px] font-bold uppercase rounded transition-colors ${
@@ -269,7 +270,7 @@ export const AutoTuneEditor: React.FC<VisualEffectEditorProps> = ({
               }`}
             >
               {s}
-            </button>
+            </Button>
           ))}
         </div>
       </section>

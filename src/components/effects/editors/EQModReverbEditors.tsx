@@ -9,6 +9,7 @@ import { EQCurve, type EQBand } from '../EQCurve';
 import { EQSlider } from '../EQSlider';
 import { Knob } from '@components/controls/Knob';
 import { SectionHeader, getParam, renderBpmSync, type VisualEffectEditorProps } from './shared';
+import { Button } from '../../ui/Button';
 
 const Section: React.FC<{ children: React.ReactNode }> = ({ children }) => (
   <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
@@ -196,10 +197,10 @@ export const PhonoFilterEditor: React.FC<VisualEffectEditorProps> = ({ effect, o
         <SectionHeader size="lg" tone="primary" title="Phono Filter" />
         <div className="flex gap-2 mb-4 justify-center">
           {modes.map((label, idx) => (
-            <button data-ui="button" key={idx} onClick={() => onUpdateParameter('mode', idx)}
+            <Button variant="default" size="sm" key={idx} onClick={() => onUpdateParameter('mode', idx)}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all ${
                 mode === idx ? 'bg-accent-warning/70 border-accent-warning text-accent-warning' : 'bg-dark-bgTertiary border-dark-border text-text-muted hover:border-accent-warning'
-              }`}>{label}</button>
+              }`}>{label}</Button>
           ))}
         </div>
         <div className="flex justify-center">
@@ -310,7 +311,7 @@ export const ResonanceTamerEditor: React.FC<VisualEffectEditorProps> = ({ effect
         <SectionHeader size="lg" tone="secondary" title="Character" />
         <div className="flex gap-2">
           {(['transparent', 'warm', 'bright'] as const).map((c) => (
-            <button data-ui="button"
+            <Button variant="default" size="sm"
               key={c}
               onClick={() => onUpdateParameter('character', c)}
               className={`
@@ -327,7 +328,7 @@ export const ResonanceTamerEditor: React.FC<VisualEffectEditorProps> = ({ effect
               }
             >
               {c}
-            </button>
+            </Button>
           ))}
         </div>
       </Section>
@@ -547,10 +548,10 @@ export const PulsatorEditor: React.FC<VisualEffectEditorProps> = ({ effect, onUp
         <SectionHeader size="lg" tone="primary" title="Pulsator" />
         <div className="flex justify-center gap-2 mb-4">
           {WAVE_LABELS.map((label, i) => (
-            <button data-ui="button" key={i} onClick={() => onUpdateParameter('waveform', i)}
+            <Button variant="default" size="sm" key={i} onClick={() => onUpdateParameter('waveform', i)}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all ${
                 Math.round(waveform) === i ? 'bg-accent-secondary/70 border-accent-secondary text-accent-secondary' : 'bg-dark-bgTertiary border-dark-border text-text-muted hover:border-accent-secondary'
-              }`}>{label}</button>
+              }`}>{label}</Button>
           ))}
         </div>
         <div className="flex justify-around items-end">
@@ -594,10 +595,10 @@ export const RingModEditor: React.FC<VisualEffectEditorProps> = ({ effect, onUpd
         <SectionHeader size="lg" tone="primary" title="Ring Modulator" />
         <div className="flex justify-center gap-2 mb-4">
           {WAVE_LABELS.map((label, i) => (
-            <button data-ui="button" key={i} onClick={() => onUpdateParameter('waveform', i)}
+            <Button variant="default" size="sm" key={i} onClick={() => onUpdateParameter('waveform', i)}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all ${
                 Math.round(waveform) === i ? 'bg-accent-secondary/70 border-accent-secondary text-accent-secondary' : 'bg-dark-bgTertiary border-dark-border text-text-muted hover:border-accent-secondary'
-              }`}>{label}</button>
+              }`}>{label}</Button>
           ))}
         </div>
         <div className="flex justify-around items-end">
@@ -1019,7 +1020,7 @@ export const MashaEditor: React.FC<VisualEffectEditorProps> = ({ effect, onUpdat
       <Section>
         <SectionHeader size="lg" tone="primary" title="Masha" />
         <div className="flex justify-center mb-4">
-          <button data-ui="button"
+          <Button variant="danger" size="sm"
             onPointerDown={() => onUpdateParameter('active', 1)}
             onPointerUp={() => onUpdateParameter('active', 0)}
             onPointerLeave={() => { if (active >= 0.5) onUpdateParameter('active', 0); }}
@@ -1027,7 +1028,7 @@ export const MashaEditor: React.FC<VisualEffectEditorProps> = ({ effect, onUpdat
               active >= 0.5
                 ? 'bg-accent-error border-accent-error text-text-primary shadow-lg shadow-accent-error/40 animate-pulse'
                 : 'bg-dark-bgTertiary border-dark-border text-text-muted hover:border-accent-error'
-            }`}>{active >= 0.5 ? 'ACTIVE' : 'HOLD'}</button>
+            }`}>{active >= 0.5 ? 'ACTIVE' : 'HOLD'}</Button>
         </div>
         <div className="flex justify-around items-end">
           <Knob value={getParam(effect, 'time', 100)} min={1} max={500}

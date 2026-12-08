@@ -90,14 +90,14 @@ export const InstrumentEffectsPanel = forwardRef<InstrumentEffectsPanelHandle, I
               {effects.length} FX
             </span>
           </div>
-          <button data-ui="button"
+          <Button variant="ghost" size="sm"
             onClick={() => setShowBrowser(!showBrowser)}
             className="flex items-center gap-1 px-2 py-1 text-[10px] font-bold uppercase rounded
                      bg-accent-primary/10 text-accent-primary hover:bg-accent-primary/20 transition-colors"
           >
             <Plus size={11} />
             Add
-          </button>
+          </Button>
         </div>
       )}
 
@@ -114,20 +114,20 @@ export const InstrumentEffectsPanel = forwardRef<InstrumentEffectsPanelHandle, I
         {effects.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full text-text-muted">
             <div className="text-xs mb-2">No effects on this instrument</div>
-            <button data-ui="button"
+            <Button variant="default" size="sm"
               onClick={() => setShowBrowser(true)}
               className="px-3 py-1.5 text-xs rounded border border-dashed border-dark-border
                        hover:border-accent-primary hover:text-accent-primary transition-colors"
             >
               + Add Effect
-            </button>
+            </Button>
           </div>
         ) : (
           effects.map((effect) => {
             return (
               <div key={effect.id} className="relative group">
                 {/* Remove button (top-right corner) */}
-                <button data-ui="button"
+                <Button variant="default" size="sm"
                   onClick={() => handleRemove(effect.id)}
                   className="absolute top-2 right-2 z-10 p-1 rounded-lg
                            hover:bg-dark-bgHover text-accent-error"
@@ -135,10 +135,10 @@ export const InstrumentEffectsPanel = forwardRef<InstrumentEffectsPanelHandle, I
                   title="Remove effect"
                 >
                   <X size={14} />
-                </button>
+                </Button>
 
                 {/* Toggle button (top-right, next to remove) */}
-                <button data-ui="button"
+                <Button variant="default" size="sm"
                   onClick={() => handleToggle(effect.id)}
                   className={`absolute top-2 right-10 z-10 p-1 rounded-lg
                            hover:bg-dark-bgHover ${effect.enabled ? 'text-accent-success' : 'text-text-muted'}`}
@@ -149,7 +149,7 @@ export const InstrumentEffectsPanel = forwardRef<InstrumentEffectsPanelHandle, I
                     <path d="M18.36 6.64a9 9 0 1 1-12.73 0" />
                     <line x1="12" y1="2" x2="12" y2="12" />
                   </svg>
-                </button>
+                </Button>
 
                 {/* Visual Effect Editor (full pedal enclosure with knobs) */}
                 <div style={{ opacity: effect.enabled ? 1 : 0.45, transition: 'opacity 0.2s' }}>

@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Search, X } from 'lucide-react';
 import { MASTER_FX_PRESETS, type MasterFxPreset } from '@constants/fxPresets';
 import { groupMasterPresets, filterUserPresets } from './masterPresetSearch';
+import { Button } from '../ui/Button';
 
 export interface MasterPresetMenuProps<U extends { name: string }> {
   userPresets: readonly U[];
@@ -68,13 +69,13 @@ export function MasterPresetMenu<U extends { name: string }>({
             className="w-full pl-7 pr-7 py-1 bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary font-mono text-xs placeholder-text-muted focus:outline-none focus:ring-1 focus:ring-accent-primary"
           />
           {query && (
-            <button data-ui="button"
+            <Button variant="ghost" size="sm"
               onClick={() => setQuery('')}
               className="absolute right-2 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary"
               title="Clear search"
             >
               <X size={12} />
-            </button>
+            </Button>
           )}
         </div>
       </div>
@@ -108,13 +109,13 @@ export function MasterPresetMenu<U extends { name: string }>({
                   <span onClick={() => onLoadUserPreset(preset)} className={`text-sm flex-1 ${active ? 'text-accent-primary' : 'text-text-primary'}`}>
                     {preset.name}
                   </span>
-                  <button data-ui="button"
+                  <Button variant="ghost" size="sm"
                     onClick={(e) => { e.stopPropagation(); onDeleteUserPreset(preset.name); }}
                     className="text-text-muted hover:text-accent-error"
                     title="Delete preset"
                   >
                     <X size={12} />
-                  </button>
+                  </Button>
                 </div>
               );
             })}

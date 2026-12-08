@@ -15,6 +15,7 @@ import { getDefaultEffectParameters } from '@engine/InstrumentFactory';
 import { CHANNEL_FX_PRESETS, getPresetsByTag, type ChannelFxPreset, type FxPreset, type FxTag } from '@constants/fxPresets';
 import type { EffectConfig, AudioEffectType as EffectType } from '@typedefs/instrument';
 import { ChevronDown, X } from 'lucide-react';
+import { Button } from '../ui/Button';
 
 const MAX_INSERT_EFFECTS = 4;
 
@@ -161,17 +162,17 @@ export const ChannelInsertEffectsModal: React.FC<ChannelInsertEffectsModalProps>
                 MadProfessor/Dattorro preset can land on any channel in one
                 click. Capped at MAX_INSERT_EFFECTS effects (4 today). */}
             <div className="relative" ref={presetMenuRef}>
-              <button data-ui="button"
+              <Button variant="default" size="sm"
                 onClick={() => setShowPresetMenu(v => !v)}
                 className="flex items-center gap-1 px-2 py-0.5 text-[11px] font-mono rounded border border-dark-border text-text-muted hover:text-text-primary hover:border-accent-primary/40 transition-colors"
                 title="Load a factory preset chain to this channel"
               >
                 Presets <ChevronDown size={12} />
-              </button>
+              </Button>
               {showPresetMenu && (
                 <div className="absolute right-0 top-[120%] z-20 w-72 max-h-[60vh] overflow-y-auto bg-dark-bg border border-dark-border rounded shadow-2xl">
                   <div className="flex flex-wrap gap-1 p-2 border-b border-dark-border">
-                    <button data-ui="button"
+                    <Button variant="default" size="sm"
                       onClick={() => setPresetTagFilter(null)}
                       aria-pressed={presetTagFilter === null}
                       className={`px-1.5 py-0.5 text-[9px] font-mono rounded border ${
@@ -181,9 +182,9 @@ export const ChannelInsertEffectsModal: React.FC<ChannelInsertEffectsModalProps>
                       }`}
                     >
                       ALL
-                    </button>
+                    </Button>
                     {PRESET_FILTER_TAGS.map(tag => (
-                      <button data-ui="button"
+                      <Button variant="default" size="sm"
                         key={tag}
                         onClick={() => setPresetTagFilter(tag)}
                         aria-pressed={presetTagFilter === tag}
@@ -194,12 +195,12 @@ export const ChannelInsertEffectsModal: React.FC<ChannelInsertEffectsModalProps>
                         }`}
                       >
                         {tag}
-                      </button>
+                      </Button>
                     ))}
                   </div>
                   <div className="py-1">
                     {presetsForMenu.map(preset => (
-                      <button data-ui="button"
+                      <Button variant="default" size="sm"
                         key={preset.name}
                         onClick={() => handleLoadPreset(preset)}
                         className="w-full text-left px-3 py-1.5 text-xs hover:bg-dark-bgSecondary transition-colors"
@@ -207,7 +208,7 @@ export const ChannelInsertEffectsModal: React.FC<ChannelInsertEffectsModalProps>
                       >
                         <div className="font-medium text-text-primary">{preset.name}</div>
                         <div className="text-[10px] text-text-muted truncate">{preset.description}</div>
-                      </button>
+                      </Button>
                     ))}
                     {presetsForMenu.length === 0 && (
                       <div className="px-3 py-4 text-center text-text-muted text-[11px]">
@@ -250,7 +251,7 @@ export const ChannelInsertEffectsModal: React.FC<ChannelInsertEffectsModalProps>
                   }`}
                 >
                   <div className="flex items-center gap-2">
-                    <button data-ui="button"
+                    <Button variant="primary" size="sm"
                       onClick={(e) => { e.stopPropagation(); handleToggle(i); }}
                       className={`w-2.5 h-2.5 rounded-full flex-shrink-0 border ${
                         fx.enabled
@@ -260,14 +261,14 @@ export const ChannelInsertEffectsModal: React.FC<ChannelInsertEffectsModalProps>
                       title={fx.enabled ? 'Disable' : 'Enable'}
                     />
                     <span className="text-xs font-mono truncate flex-1">{fx.type}</span>
-                    <button data-ui="button"
+                    <Button variant="ghost" size="sm"
                       onClick={(e) => { e.stopPropagation(); handleRemove(i); }}
                       className="text-text-muted hover:text-accent-error text-xs"
                       title="Remove" aria-label="Remove effect"
                       style={{ opacity: i === selectedIndex && !showBrowser ? 1 : undefined }}
                     >
                       <X size={12} aria-hidden="true" />
-                    </button>
+                    </Button>
                   </div>
                   <div className="text-[10px] text-text-muted mt-0.5 pl-[18px]">
                     wet: {Math.round(fx.wet)}%
@@ -282,7 +283,7 @@ export const ChannelInsertEffectsModal: React.FC<ChannelInsertEffectsModalProps>
               )}
             </div>
             {/* Add button */}
-            <button data-ui="button"
+            <Button variant="default" size="sm"
               onClick={() => setShowBrowser(true)}
               aria-pressed={showBrowser}
               disabled={insertEffects.length >= MAX_INSERT_EFFECTS}
@@ -295,7 +296,7 @@ export const ChannelInsertEffectsModal: React.FC<ChannelInsertEffectsModalProps>
               }`}
             >
               + Add Effect ({AVAILABLE_EFFECTS.length} available)
-            </button>
+            </Button>
           </div>
 
           {/* Right column: parameter editor or effect browser */}
@@ -317,14 +318,14 @@ export const ChannelInsertEffectsModal: React.FC<ChannelInsertEffectsModalProps>
                     </div>
                     <div className="grid grid-cols-2 gap-1">
                       {effects.map(fx => (
-                        <button data-ui="button"
+                        <Button variant="default" size="sm"
                           key={fx.type}
                           onClick={() => handleAddEffect(fx)}
                           className="text-left px-2 py-1.5 text-xs font-mono rounded border border-dark-border text-text-muted hover:text-text-primary hover:bg-dark-bgSecondary hover:border-accent-primary/30 transition-colors"
                           title={fx.description}
                         >
                           {fx.label}
-                        </button>
+                        </Button>
                       ))}
                     </div>
                   </div>

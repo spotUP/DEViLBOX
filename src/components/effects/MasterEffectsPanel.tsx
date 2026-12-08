@@ -37,6 +37,7 @@ import { buildEffectConfigFromAvailable } from '@/lib/effects/buildEffectConfigF
 import { getDefaultEffectWet } from '@engine/factories/EffectFactory';
 import { effectiveBassLock } from '@engine/dj/bassLockDefaults';
 import { VisualEffectEditorWrapper } from './VisualEffectEditors';
+import { Button } from '../ui/Button';
 
 interface SortableVisualEffectProps {
   effect: EffectConfig;
@@ -100,7 +101,7 @@ function SortableVisualEffect({ effect, onToggle, onBassLockToggle, onRemove, on
       </div>
 
       {/* Remove button */}
-      <button data-ui="button"
+      <Button variant="default" size="sm"
         onClick={onRemove}
         className="absolute top-2 right-2 z-10 p-1 rounded-lg
                  hover:bg-dark-bgHover text-accent-error"
@@ -108,10 +109,10 @@ function SortableVisualEffect({ effect, onToggle, onBassLockToggle, onRemove, on
         title="Remove effect"
       >
         <X size={14} />
-      </button>
+      </Button>
 
       {/* Toggle button */}
-      <button data-ui="button"
+      <Button variant="default" size="sm"
         onClick={onToggle}
         className={`absolute top-2 right-10 z-10 p-1 rounded-lg
                  hover:bg-dark-bgHover ${effect.enabled ? 'text-accent-success' : 'text-text-muted'}`}
@@ -122,11 +123,11 @@ function SortableVisualEffect({ effect, onToggle, onBassLockToggle, onRemove, on
           <path d="M18.36 6.64a9 9 0 1 1-12.73 0" />
           <line x1="12" y1="2" x2="12" y2="12" />
         </svg>
-      </button>
+      </Button>
 
       {/* Bass-lock toggle — 150 Hz crossover protects the bassline from
           being smeared by reverb / delay / phaser. Always visible. */}
-      <button data-ui="button"
+      <Button variant="default" size="sm"
         onClick={onBassLockToggle}
         className="absolute top-2 right-[72px] z-10 px-1.5 py-0.5 rounded text-[9px] font-mono
                  hover:bg-dark-bgHover"
@@ -142,7 +143,7 @@ function SortableVisualEffect({ effect, onToggle, onBassLockToggle, onRemove, on
         }
       >
         BL
-      </button>
+      </Button>
 
       {/* Visual pedal enclosure */}
       <div style={{ opacity: effect.enabled ? 1 : 0.45, transition: 'opacity 0.2s' }}>
@@ -158,7 +159,7 @@ function SortableVisualEffect({ effect, onToggle, onBassLockToggle, onRemove, on
       <div className="mx-2 mb-2 mt-1 p-1.5 rounded-lg bg-dark-bg/60 border border-dark-border/40">
         <div className="flex items-center gap-1.5 mb-1.5">
           <span className="text-[10px] font-semibold text-text-muted uppercase tracking-wider">Route</span>
-          <button data-ui="button"
+          <Button variant="default" size="sm"
             onClick={selectAll}
             disabled={!isolationSupported}
             className={`px-1.5 py-0.5 text-[9px] font-bold rounded transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
@@ -168,7 +169,7 @@ function SortableVisualEffect({ effect, onToggle, onBassLockToggle, onRemove, on
             }`}
           >
             ALL
-          </button>
+          </Button>
           <span className="text-[9px] text-text-muted/60 ml-auto">
             {hasSelection && selected!.length === 0
               ? 'No channels'
@@ -181,7 +182,7 @@ function SortableVisualEffect({ effect, onToggle, onBassLockToggle, onRemove, on
           {Array.from({ length: numChannels }, (_, i) => {
             const isSelected = !hasSelection || (selected?.includes(i) ?? false);
             return (
-              <button data-ui="button"
+              <Button variant="default" size="sm"
                 key={i}
                 onClick={() => toggleChannel(i)}
                 disabled={!isolationSupported}
@@ -195,7 +196,7 @@ function SortableVisualEffect({ effect, onToggle, onBassLockToggle, onRemove, on
                 title={`Channel ${i + 1}`}
               >
                 {i + 1}
-              </button>
+              </Button>
             );
           })}
         </div>
@@ -494,7 +495,7 @@ export const MasterEffectsPanel = forwardRef<MasterEffectsPanelHandle, MasterEff
           <div className="flex items-center gap-2">
             {/* Presets Dropdown */}
             <div className="relative">
-              <button data-ui="button"
+              <Button variant="default" size="sm"
                 data-master-preset-toggle
                 onClick={() => setShowPresetMenu(!showPresetMenu)}
                 className={`px-3 py-1 text-xs font-medium rounded flex items-center gap-1 border transition-colors truncate max-w-[180px]
@@ -504,25 +505,25 @@ export const MasterEffectsPanel = forwardRef<MasterEffectsPanelHandle, MasterEff
                   }`}
               >
                 <span className="truncate">{`Presets: ${presetButtonLabel}`}</span> <ChevronDown size={12} className="shrink-0" />
-              </button>
+              </Button>
             </div>
 
             {/* Save Preset Button */}
-            <button data-ui="button"
+            <Button variant="default" size="sm"
               onClick={() => setShowSaveDialog(true)}
               className="p-1.5 rounded text-text-muted hover:text-accent-primary hover:bg-dark-bgHover transition-colors"
               title="Save current effects as preset"
             >
               <Save size={14} />
-            </button>
+            </Button>
 
-            <button data-ui="button"
+            <Button variant="ghost" size="sm"
               onClick={() => setShowAddMenu(!showAddMenu)}
               className="px-3 py-1 text-xs font-medium rounded bg-accent-primary/10 text-accent-primary
                        hover:bg-accent-primary/20 transition-colors"
             >
               + Add Effect
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -562,18 +563,18 @@ export const MasterEffectsPanel = forwardRef<MasterEffectsPanelHandle, MasterEff
                        placeholder-text-muted focus:outline-none focus:border-accent-primary"
               autoFocus
             />
-            <button data-ui="button"
+            <Button variant="ghost" size="sm"
               onClick={handleSavePreset}
               className="px-3 py-1.5 text-xs font-medium rounded bg-accent-primary text-text-primary hover:bg-accent-primary/80 transition-colors"
             >
               Save
-            </button>
-            <button data-ui="button"
+            </Button>
+            <Button variant="default" size="sm"
               onClick={() => setShowSaveDialog(false)}
               className="px-3 py-1.5 text-xs font-medium rounded bg-dark-bg text-text-muted hover:text-text-primary border border-dark-border hover:border-dark-borderLight transition-colors"
             >
               Cancel
-            </button>
+            </Button>
           </div>
         </div>
       )}
