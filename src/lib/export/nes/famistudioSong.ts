@@ -16,7 +16,6 @@ import type { FurnaceModule } from '../../import/formats/FurnaceSongParser';
 import type { FurnaceInstrument, FurnaceMacro } from '../../import/formats/furnace/FurnaceInstrumentParser';
 import type { FurnacePatternCell } from '../../import/formats/furnace/FurnacePatternParser';
 import { nesScreenText, nesScrollText, type NesScreenInfo } from './nesCartridge';
-import { convertFurnaceNoteValue } from '../../import/formats/furnace/FurnacePatternParser';
 import L_p from '../../../../public/nes/famistudio/player.json';
 import L_p_fme7 from '../../../../public/nes/famistudio/player-fme7.json';
 import L_p_vrc6 from '../../../../public/nes/famistudio/player-vrc6.json';
@@ -33,13 +32,21 @@ import L_p_n163_1w from '../../../../public/nes/famistudio/player-n163-1w.json';
 import L_p_n163_2w from '../../../../public/nes/famistudio/player-n163-2w.json';
 import L_p_n163_4w from '../../../../public/nes/famistudio/player-n163-4w.json';
 import L_p_n163_8w from '../../../../public/nes/famistudio/player-n163-8w.json';
+import { convertFurnaceNoteValue } from '../../import/formats/furnace/FurnacePatternParser';
+/** Furnace note value of a cell, -1 = no note. convertFurnaceNoteValue also returns -1 (and below) for a real note under
+ *  C-0 (old-format octave -1: turtle_byte pulse 2 order 20 row 48, B-(-1)), which read as an empty cell and dropped the
+ *  note, instrument and duty. Here such a note counts as a note at 0; the note byte itself uses the true value (below). */
+const noteVal = (c: FurnacePatternCell): number => {
+  const v = convertFurnaceNoteValue(c);
+  return v < 0 && c.note >= 0 && c.note <= 12 && !(c.note === 0 && c.octave === 0) ? 0 : v;
+};
 
 export interface FamistudioMeta { musicAddr: number; musicCap: number; dpcmAddr: number; dpcmCap: number; prgOffset: number; tickAddr: number; titleAddr: number; authorAddr: number; textLen: number; chipAddr: number; chipLen: number; scrollAddr: number; scrollLen: number; nsubAddr: number; nmiAddr: number; sourceHash: string; /** Initial FamiTracker tempo accumulator word (player.s fs_tacc). */ taccAddr?: number
   /** player-n163-<n>w: fs_chn_bank, 32 bytes = PRG bank of each channel stream ($ff = stream in the fixed $8000 window). */ bankAddr?: number }
 /** Frames (song start = 0) where the converter knows the pitch cannot match Furnace (a lossy slide), per channel. */
 /** Frames [from, to] on channel ch where the ROM cannot follow Furnace; `field` limits the excuse to that checker field (default: any). */
 export interface PitchLossySpan { ch: number; from: number; to: number; field?: 'vol' | 'sounding' }
-export interface FamistudioSong { /** Initial tempo accumulator (8.8; 0x600 = engine default). */ tempoAcc?: number; music: Uint8Array; dpcm: Uint8Array; lossy: string[]; pitchLossy: PitchLossySpan[]; channelsWithNotes: boolean[]; firstNotes: number[]; firstNoteFrames: number[];
+export interface FamistudioSong { /** Initial tempo accumulator (8.8; 0x600 = engine default). */ tempoAcc?: number; /** Start frame (ROM frames, unrounded) of each [order][row], first pass. */ rowFrames?: number[][]; music: Uint8Array; dpcm: Uint8Array; lossy: string[]; pitchLossy: PitchLossySpan[]; channelsWithNotes: boolean[]; firstNotes: number[]; firstNoteFrames: number[];
   /** Bytes of each music-area part: song header + instrument table, DPCM sample table, envelopes, and one entry per channel stream. */ sizes: { header: number; samples: number; envelopes: number; streams: number[] }
   /** Expansion chip whose channels follow the five 2A03 ones (undefined = 2A03 only). vrc6: mapper-24 player; mmc5: mapper-5
    *  player, MMC5 PCM dropped; s5b / vrc7 / n163 / fds: player-<chip>, song header carries the expansion instrument table. */ chip?: FamistudioChip
@@ -1130,7 +1137,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     /** Frames from row i to the next note on this channel (+600 when none follows in i's pass): the span a lossy row excuses. */
     const noteSpan = (i: number): { from: number; to: number } => {
       let j = i + 1;
-      while (j < lim(i) && !(seq[j].cell && convertFurnaceNoteValue(seq[j].cell!) >= 0)) j++;
+      while (j < lim(i) && !(seq[j].cell && noteVal(seq[j].cell!) >= 0)) j++;
       return { from: seq[i].frame, to: j < lim(i) ? seq[j].frame : seq[i].frame + 600 };
     };
     /** Frames until the next note or slide effect on this channel (how long a slide runs). */
@@ -1140,7 +1147,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     const slideEndRow = (i: number): number => {
       for (let j = i + 1; j < lim(i); j++) {
         const c = seq[j].cell;
-        if (c && (convertFurnaceNoteValue(c) >= 0 || c.effects.some((e) => SLIDE_FX.has(e.type)))) return j;
+        if (c && (noteVal(c) >= 0 || c.effects.some((e) => SLIDE_FX.has(e.type)))) return j;
       }
       return -1;
     };
@@ -1171,7 +1178,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     const vibSpan = (i: number, xy: number): number => {
       for (let j = i + 1; j < lim(i); j++) {
         const c = seq[j].cell;
-        if (c && (convertFurnaceNoteValue(c) >= 0 || c.effects.some((e) => e.type === 0x04 && Math.max(0, e.value) !== xy))) return Math.min(240, seq[j].frame - seq[i].frame);
+        if (c && (noteVal(c) >= 0 || c.effects.some((e) => e.type === 0x04 && Math.max(0, e.value) !== xy))) return Math.min(240, seq[j].frame - seq[i].frame);
       }
       return 240;
     };
@@ -1198,7 +1205,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
       return k >= e || nextOf(`u:${key}`, use)[i + 1] < k;
     };
     const hasFx = (c: FurnacePatternCell, ...t: number[]): boolean => c.effects.some((e) => t.includes(e.type));
-    const isNote = (c: FurnacePatternCell): boolean => { const v = convertFurnaceNoteValue(c); return v >= 0 && v < 253; };
+    const isNote = (c: FurnacePatternCell): boolean => { const v = noteVal(c); return v >= 0 && v < 253; };
     // The state after a row that can change later bytes or the driver's state (frames relative to the current row): two
     // rows with equal bytes and equal snapshots convert the rest of the pass alike. A field enters only while a later row
     // can read it; slFrame is the row frame after every row (relative 0), and first/hasNotes do not reach the stream.
@@ -1211,7 +1218,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
       // vibratoPos: read by every vibrato rebuild; a note zeroes it (not under continuousVibrato or a keyed-on 03xx).
       const vibLive = vibCh && liveAfter(ri, 'vib', (c) => notePorta(c) || hasFx(c, 0x00, 0x04) || (isNote(c) && !!m.compatFlags?.continuousVibrato), (c) => isNote(c) && !notePorta(c) && !m.compatFlags?.continuousVibrato);
       // keyOff: a later note clears a running 00xy after a note off; a note off sets it again, a note with no arp running clears it.
-      const offLive = noteLive || liveAfter(ri, `off${arpXY !== 0}`, (c) => (hasFx(c, 0x00) && !isNote(c)) || (isNote(c) && arpXY !== 0), (c) => { const v = convertFurnaceNoteValue(c); return v === 253 || v === 254 || (isNote(c) && arpXY === 0); });
+      const offLive = noteLive || liveAfter(ri, `off${arpXY !== 0}`, (c) => (hasFx(c, 0x00) && !isNote(c)) || (isNote(c) && arpXY !== 0), (c) => { const v = noteVal(c); return v === 253 || v === 254 || (isNote(c) && arpXY === 0); });
       // slVol: the 0Axy slide's start volume; a volume column replaces it first.
       const slLive = slideOps.length > 0 || liveAfter(ri, 'sl', (c) => hasFx(c, 0x0a), (c) => c.volume >= 0);
       // furVol: read by notes (instrument key, bake, volume byte); a volume column replaces it first.
@@ -1339,7 +1346,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             else if ((t === 0x15 || t === 0x16) && ch < DPCM_CH && ch !== 2) { hwHere = true; if (t === 0x15) envMode = v & 3; else { lenIdx = v & 0x1f; lenHere = true; } }
             else if (t === 0x12 && ((ch < DPCM_CH && ch !== 2) || (mmc5 && ch >= 5))) { ops.push(0x4f, v & 3); furDuty = fsDuty = v & 3; dutyMac = null; }
             else if (t === 0x0b || t === 0x0d || t === 0xfd || t === 0xfe) continue; // global, handled (or reported) in the row scans
-            else if (t === 0x20 && ch === DPCM_CH && convertFurnaceNoteValue(cell) >= 0 && convertFurnaceNoteValue(cell) < 253) continue; // 20xx with a note: rate of that note (dpcmNote)
+            else if (t === 0x20 && ch === DPCM_CH && noteVal(cell) >= 0 && noteVal(cell) < 253) continue; // 20xx with a note: rate of that note (dpcmNote)
             else if (t === 0x00 && ch !== DPCM_CH) { if (v !== arpXY || atLoop) fxChanged = true; arpXY = v; }
             else if (t === 0x04 && vibCh) { if (v !== vibXY || atLoop) fxChanged = true; vibXY = v; }
             else if (SLIDE_FX.has(t) && (tonal || (fdsSlideCh && t !== 0x01 && t !== 0x02))) { slideFx = t; slideVal = v; }
@@ -1369,8 +1376,8 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             }
             else lossy.add(`effect ${t.toString(16).toUpperCase().padStart(2, '0')}${ch === DPCM_CH ? ' on DPCM' : ch === NOISE_CH ? ' on noise' : ''}`);
           }
-          const nv = convertFurnaceNoteValue(cell);
-          let n = 0, nReal = 0; // nReal: the note before the C-1..B-8 clamp (0 = not clamped)
+          const nv = noteVal(cell);
+          let n = 0, nReal = NaN; // nReal: the note before the C-1..B-8 clamp (NaN = not clamped; 0 is a real clamped note)
           // Furnace clears a running 00xy arp when a note follows a note off or release (playback.cpp: keyOffAffectsArp is
           // true for NES and VRC6); a 00xy on the note's own row is applied after that and wins.
           const keyOnBefore = !keyOff && curNote > 0; // Furnace chan.keyOn before this row (note off / release clear it)
@@ -1389,7 +1396,9 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
               const b = dpcmNote(curIns, nv, fx20 ? Math.max(0, fx20.value) & 15 : -1);
               rowByte = b > 0 ? [b] : null;
             } else {
-              n = ch === NOISE_CH ? noiseNote(nv, properNoise) : nv - NOTE_OFFSET + (fds && ch === 5 ? FDS_NOTE_SHIFT : 0);
+              // A note under C-0 keeps its true value: Furnace plays it (period clamped to 2047, arp steps from it: B-(-1) + 12 =
+              // B-0, measured 1698), the driver has no index under 1, so it goes through the clamp below as lossy.
+              n = ch === NOISE_CH ? noiseNote(nv, properNoise) : Math.min(nv, convertFurnaceNoteValue(cell)) - NOTE_OFFSET + (fds && ch === 5 ? FDS_NOTE_SHIFT : 0);
               if (fds && ch === 5 && n > FDS_TOP_NOTE && n <= 96) lossy.add('FDS note above the 12-bit period range (table index 93)');
               // The driver plays note + arp step (famistudio_ca65.s, unchecked 8-bit add before the note table): a note past B-8
               // whose instrument arp (relative, no delay) brings every step back into the table is kept, not clamped first
@@ -1460,9 +1469,11 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             // The driver indexes its 97-entry note table with note + arp unchecked (famistudio_ca65.s "apply arpeggio"):
             // a step past C-1..B-8 reads the MSB table or beyond and plays a garbage high period, so such notes get an
             // override clamped to the table (entries below A-1 hold 2047, Furnace's saturated period).
-            const inTable = (v: number): number => Math.max(1, Math.min(96, n + target(v) - nv)) - n;
+            // A clamped note (nReal) keeps its own steps: B-(-1) sent as C-1 with arp +12 plays index 12, not 13 (turtle_byte pulse 2 order 20 row 48).
+            const nAt = Number.isNaN(nReal) ? n : nReal;
+            const inTable = (v: number): number => Math.max(1, Math.min(96, nAt + target(v) - nv)) - n;
             const outside = !!arpMac && ch !== NOISE_CH && arpMac.data.slice(0, arpMac.length).some((v) => inTable(v) !== target(v) - nv);
-            if (outside && arpMac.data.slice(0, arpMac.length).some((v) => n + target(v) - nv > 96)) lossy.add('arp step above B-8 (clamped)');
+            if (outside && arpMac.data.slice(0, arpMac.length).some((v) => nAt + target(v) - nv > 96)) lossy.add('arp step above B-8 (clamped)');
             // The override restarts at the note's attack, so it is resampled at the note's own sub-frame phase (like insArp below).
             const arpPh = notePhase(rowPhase(ri) + delay * perTick - Math.round(delay * perTick));
             // The instrument's own arp envelope is resampled at phase 0: a note starting off the frame grid (50 Hz song, ph != 0)
@@ -1493,7 +1504,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             // mark the rest of the note, up to the next note in this pass (Byte-Sized Bop pulse1 loop pass, 113 notes).
             if (lossy.takeAllBut(arpProbe, ARP_CUT)) {
               let j = ri + 1;
-              while (j < lim(ri) && !(seq[j].cell && convertFurnaceNoteValue(seq[j].cell!) >= 0)) j++;
+              while (j < lim(ri) && !(seq[j].cell && noteVal(seq[j].cell!) >= 0)) j++;
               pitchLossy.push({ ch, from: insArpAt + 240, to: j < lim(ri) ? seq[j].frame : insArpAt + 840 });
             }
           }
@@ -1616,7 +1627,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
               for (let j = ri + 1; j < lim(ri); j++) {
                 const c = seq[j].cell;
                 if (!c) continue;
-                if (convertFurnaceNoteValue(c) >= 0) return true;
+                if (noteVal(c) >= 0) return true;
                 if (c.effects.some((e) => [0x00, 0x01, 0x02, 0x03, 0x04, 0xe1, 0xe2, 0xe5].includes(e.type))) return false;
               }
               return true;
@@ -1968,7 +1979,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
               for (let j = ri + 1; j < lim(ri); j++) {
                 const c = seq[j].cell;
                 if (!c) continue;
-                if (convertFurnaceNoteValue(c) > 0) return true;
+                if (noteVal(c) > 0) return true;
                 // A 00 with no value (or 0000) while no arpeggio runs changes nothing (sweatsmile_bossfight pulse2 order 13 row 19).
                 const arpSet = (e: { type: number; value: number }): boolean => e.type === 0x00 && (e.value > 0 || arpXY !== 0);
                 if (c.effects.some((e) => arpSet(e) || e.type === 0x04 || e.type === 0xe5)) {
@@ -2037,7 +2048,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
                 const c = seq[j].cell;
                 if (!c) continue;
                 const sl = c.effects.filter((e) => SLIDE_FX.has(e.type));
-                if (convertFurnaceNoteValue(c) >= 0) break;
+                if (noteVal(c) >= 0) break;
                 if (!sl.length) continue;
                 if (sl.every((e) => e.type >= 0x01 && e.type <= 0x03 && e.value === 0) && slideFrames(j) !== Infinity) { stopAt = full; full += slideFrames(j); vibHold.add(j); }
                 break;
@@ -2057,7 +2068,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
                 return xy & 15 ? vibUnits(xy & 15, pos + (xy >> 4) * (t - at)) : 0;
               };
               // A no-note end row keeps the envelope running, so one more frame carries the end row's own frame (see endTk).
-              const endFrame = !open && stopAt === Infinity && !nonLinSlide && endTk !== Infinity && convertFurnaceNoteValue(seq[endRi].cell!) < 0 ? 1 : 0;
+              const endFrame = !open && stopAt === Infinity && !nonLinSlide && endTk !== Infinity && noteVal(seq[endRi].cell!) < 0 ? 1 : 0;
               for (let f = 0; f < Math.max(1, open ? OPEN_SLIDE_FRAMES : full + endFrame); f++) {
                 u = Math.min(totalUnits, units * Math.min(tickAtFrame(f, macroRate, rowPh) + 1, endTk));
                 // Non-linear: Furnace subtracts the E5xx fine pitch as raw period units (calcFreq), and a note above B-8 plays
@@ -2100,7 +2111,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
                 if (n > 0) hasNotes = true;
                 if (lateOvr >= 0) {
                   let j = lateOvr + 1;
-                  while (j < lim(ri) && !(seq[j].cell && convertFurnaceNoteValue(seq[j].cell!) >= 0)) j++;
+                  while (j < lim(ri) && !(seq[j].cell && noteVal(seq[j].cell!) >= 0)) j++;
                   pitchLossy.push({ ch, from: seq[lateOvr].frame, to: j < lim(ri) ? seq[j].frame : seq[lateOvr].frame + 600 });
                   lossy.add('vibrato / arpeggio after a slide stop rides on the slide start note');
                 }
@@ -2218,7 +2229,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
       const c = cellAt(5, o, r);
       if (!c) continue;
       if (c.instrument >= 0) ins = c.instrument;
-      const v = convertFurnaceNoteValue(c);
+      const v = noteVal(c);
       if (v === 253 || (v >= 0 && v < 253 && !c.effects.some((e) => e.type === 0x03))) { close(rowFrame[o][r]); if (v !== 253) { at = rowFrame[o][r]; atIns = ins; } }
     }
     close(Math.ceil(songEndT));
@@ -2475,7 +2486,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     for (const [off, target] of fixups[c]) put(at + off, streamAddr[c] + target);
     for (const [off, id] of envFixups[c]) put(at + off, envAddr[id]);
   });
-  return { music, ...(banked ? { banks, chnBank } : {}), dpcm: Uint8Array.from(dpcm), sizes: { header: smpOff, samples: envOff - smpOff, envelopes: envEnd - envOff, streams: streams.map((st) => st.length) }, lossy: lossy.list(), pitchLossy, tempoAcc, channelsWithNotes, firstNotes, firstNoteFrames, tuning: m.tuning, clock, pal: pal || undefined, chip, n163Channels: n163Ch?.build, ...(fds && !linear ? { fdsTruncate: true } : {}) };
+  return { music, ...(banked ? { banks, chnBank } : {}), dpcm: Uint8Array.from(dpcm), sizes: { header: smpOff, samples: envOff - smpOff, envelopes: envEnd - envOff, streams: streams.map((st) => st.length) }, lossy: lossy.list(), pitchLossy, tempoAcc, rowFrames: rowFrameT, channelsWithNotes, firstNotes, firstNoteFrames, tuning: m.tuning, clock, pal: pal || undefined, chip, n163Channels: n163Ch?.build, ...(fds && !linear ? { fdsTruncate: true } : {}) };
 }
 
 /** Player image for the song (public/nes/famistudio/<name>.nes / .json): VRC6 on mapper 24, MMC5 on mapper 5, one build per

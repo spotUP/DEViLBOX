@@ -408,7 +408,12 @@ for (const file of names) {
     const vt = sub.virtualTempo > 0 && sub.virtualTempoD > 0 ? sub.virtualTempoD / sub.virtualTempo : 1;
     // An MMC5-first song has no 2A03 writes in the Furnace VGM: run the ROM for the song's estimated length instead (ROM-write report only).
     const refEnd = refWrites.map((w, t) => w.length > 0 || !!refAy[t]?.length || !!refFds[t]?.length).lastIndexOf(true) + 1 || (m.systems[0] !== NES_SYSTEM ? Math.min(MAX_FRAMES, Math.ceil(sub.ordersLen * sub.patLen * spd * vt * romHz / hz)) : 0);
-    const rowOf = (t: number): string => { const r = Math.floor((t * hz / romHz) / (spd * vt)); return `~order ${Math.floor(r / sub.patLen)} row ${r % sub.patLen}`; };
+    // Exact row from the exporter's own row timing (speed / groove / virtual tempo changes); average-speed estimate only without it.
+    const rowOf = (t: number): string => {
+      const rf = song.rowFrames;
+      if (rf?.length) { let at = 'order 0 row 0'; for (let o = 0; o < rf.length; o++) for (let r = 0; r < rf[o].length; r++) if (rf[o][r] <= t) at = `order ${o} row ${r}`; return at; }
+      const r = Math.floor((t * hz / romHz) / (spd * vt)); return `~order ${Math.floor(r / sub.patLen)} row ${r % sub.patLen}`;
+    };
     const ref = apuStates(refWrites).slice(0, refEnd);
     const refD = dpcmFrames(refWrites).slice(0, refEnd);
     refDpcmBlocks.length = 0; // one song's blocks; refD already holds the sample hashes
