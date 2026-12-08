@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const pushToCloud = vi.fn(() => Promise.resolve());
 vi.mock('@/lib/cloudSync', () => ({ pushToCloud }));
+vi.mock('@/hooks/useCloudSync', () => ({ SYNC_KEYS: { MASTER_FX_PRESETS: 'master-fx-presets' } }));
 
 import {
   useMasterFxUserPresetStore,
@@ -48,5 +49,31 @@ describe('useMasterFxUserPresetStore', () => {
     expect(parseUserMasterFxPresets('{"name":"x"}')).toEqual([]);
     expect(parseUserMasterFxPresets('[null, {"name":1,"effects":[]}, {"name":"ok"}, {"name":"Keep","effects":[]}]'))
       .toEqual([{ name: 'Keep', effects: [] }]);
+  });
+
+  it('exports every preset and imports it back after deletion', () => {
+    const s = useMasterFxUserPresetStore.getState();
+    s.savePreset('Chip Metal', [fx], -2);
+    s.savePreset('B', [fx]);
+    const file = useMasterFxUserPresetStore.getState().exportPresets();
+    expect(JSON.parse(file).version).toBe(1);
+    useMasterFxUserPresetStore.getState().deletePreset('Chip Metal');
+    expect(useMasterFxUserPresetStore.getState().importPresets(file)).toBe(2);
+    expect(useMasterFxUserPresetStore.getState().presets.map((p) => p.name).sort()).toEqual(['B', 'Chip Metal']);
+  });
+
+  it('import replaces a same-name preset', () => {
+    useMasterFxUserPresetStore.getState().savePreset('A', [fx]);
+    const file = JSON.stringify({ version: 1, presets: [{ name: 'A', effects: [fx, fx] }] });
+    useMasterFxUserPresetStore.getState().importPresets(file);
+    expect(useMasterFxUserPresetStore.getState().presets.map((p) => [p.name, p.effects.length])).toEqual([['A', 2]]);
+  });
+
+  it('rejects a bad file without touching stored presets', () => {
+    useMasterFxUserPresetStore.getState().savePreset('A', [fx]);
+    for (const bad of ['{nope', '[]', '{"presets":[]}', '{"presets":[{"name":"x"}]}']) {
+      expect(useMasterFxUserPresetStore.getState().importPresets(bad)).toBeNull();
+    }
+    expect(useMasterFxUserPresetStore.getState().presets.map((p) => p.name)).toEqual(['A']);
   });
 });

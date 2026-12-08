@@ -35,6 +35,26 @@ export function parseUserMasterFxPresets(raw: string | null): UserMasterFxPreset
   }
 }
 
+export const MASTER_FX_PRESET_FILE_VERSION = 1;
+
+/** Serialises presets as the export file: { version, presets }. */
+export function serializeUserMasterFxPresets(presets: UserMasterFxPreset[]): string {
+  return JSON.stringify({ version: MASTER_FX_PRESET_FILE_VERSION, presets }, null, 2);
+}
+
+/** Parses an export file; null when it is not one (so a bad file never touches stored presets). */
+export function parseUserMasterFxPresetFile(text: string): UserMasterFxPreset[] | null {
+  try {
+    const parsed: unknown = JSON.parse(text);
+    const list = (parsed as { presets?: unknown } | null)?.presets;
+    if (!Array.isArray(list)) return null;
+    const valid = parseUserMasterFxPresets(JSON.stringify(list));
+    return valid.length === list.length && valid.length > 0 ? valid : null;
+  } catch {
+    return null;
+  }
+}
+
 function readStored(): UserMasterFxPreset[] {
   if (typeof localStorage === 'undefined') return [];
   return parseUserMasterFxPresets(localStorage.getItem(MASTER_FX_USER_PRESETS_KEY));
@@ -52,6 +72,10 @@ interface MasterFxUserPresetStore {
   /** Saves a copy of `effects` under `name`, replacing a preset of the same name. */
   savePreset: (name: string, effects: EffectConfig[], gainCompensationDb?: number) => void;
   deletePreset: (name: string) => void;
+  /** The export file text holding every user preset. */
+  exportPresets: () => string;
+  /** Merges an export file (same name replaces). Returns the count imported, or null for a bad file (nothing changed). */
+  importPresets: (text: string) => number | null;
   /** Re-reads localStorage after a write that bypassed the store (other tab, cloud merge). */
   reload: () => void;
 }
@@ -73,6 +97,14 @@ export const useMasterFxUserPresetStore = create<MasterFxUserPresetStore>()((set
       ]);
     },
     deletePreset: (name) => write(get().presets.filter((p) => p.name !== name)),
+    exportPresets: () => serializeUserMasterFxPresets(get().presets),
+    importPresets: (text) => {
+      const incoming = parseUserMasterFxPresetFile(text);
+      if (!incoming) return null;
+      const names = new Set(incoming.map((p) => p.name));
+      write([...get().presets.filter((p) => !names.has(p.name)), ...incoming]);
+      return incoming.length;
+    },
     reload: () => set({ presets: readStored() }),
   };
 });

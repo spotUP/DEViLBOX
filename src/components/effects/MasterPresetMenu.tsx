@@ -1,8 +1,11 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Search, X } from 'lucide-react';
+import { Download, Search, Upload, X } from 'lucide-react';
 import { MASTER_FX_PRESETS, type MasterFxPreset } from '@constants/fxPresets';
 import { groupMasterPresets, filterUserPresets } from './masterPresetSearch';
 import { Button } from '../ui/Button';
+import { notify } from '@stores/useNotificationStore';
+import { useMasterFxUserPresetStore } from '@stores/useMasterFxUserPresetStore';
+import { downloadBytes } from '@lib/export/Cinter4ModSave';
 
 export interface MasterPresetMenuProps<U extends { name: string }> {
   userPresets: readonly U[];
@@ -47,6 +50,17 @@ export function MasterPresetMenu<U extends { name: string }>({
   useEffect(() => {
     activeRowRef.current?.scrollIntoView?.({ block: 'center' });
   }, []);
+  const fileInputRef = useRef<HTMLInputElement>(null);
+  const exportPresets = () => {
+    const text = useMasterFxUserPresetStore.getState().exportPresets();
+    downloadBytes(new TextEncoder().encode(text), 'devilbox-master-fx-presets.json');
+    notify.success(`Exported ${useMasterFxUserPresetStore.getState().presets.length} presets`);
+  };
+  const importPresets = async (file: File) => {
+    const count = useMasterFxUserPresetStore.getState().importPresets(await file.text());
+    if (count === null) notify.error('Not a master FX preset file');
+    else notify.success(`Imported ${count} presets`);
+  };
   const setActiveRow = (active: boolean) => (active ? (el: HTMLElement | null) => { activeRowRef.current = el; } : undefined);
 
   return (
@@ -77,6 +91,25 @@ export function MasterPresetMenu<U extends { name: string }>({
               <X size={12} />
             </Button>
           )}
+        </div>
+        <div className="flex gap-2 mt-2">
+          <Button variant="ghost" size="sm" onClick={exportPresets} title="Save all user presets to a file">
+            <Download size={12} /> Export Presets
+          </Button>
+          <Button variant="ghost" size="sm" onClick={() => fileInputRef.current?.click()} title="Load presets from a file">
+            <Upload size={12} /> Import Presets
+          </Button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".json,application/json"
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              e.target.value = '';
+              if (f) void importPresets(f);
+            }}
+          />
         </div>
       </div>
 
