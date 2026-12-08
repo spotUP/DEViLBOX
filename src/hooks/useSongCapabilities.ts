@@ -4,6 +4,7 @@ import { useFormatStore } from '@stores/useFormatStore';
 import { songCapabilities, type SongCapabilities } from '@/lib/formats/songCapabilities';
 import { FORMAT_LIMITS } from '@lib/formatCompatibility';
 import { editorModeOfSong, type EditorModeSongFields } from '@/lib/formats/editorModeOfSong';
+import { notify } from '@stores/useNotificationStore';
 
 /**
  * Capabilities of the loaded song (plan 2026-12-06 format-relevant UI).
@@ -29,6 +30,16 @@ export function activeSongCapabilities(): SongCapabilities {
     activeFormatId: f.activeFormatId, editorMode: f.editorMode, songFormat: f.songFormat,
     hasRawSid: f.c64SidFileData != null, chipIds: f.furnaceNative?.chipIds,
   }, FORMAT_LIMITS);
+}
+
+/**
+ * Note-off keys (CapsLock / ` / kill keys) in a song whose format has no note-off (MOD, HVL/AHX): warn with the reason and
+ * return true, before any editor's write path, so every view refuses the same way whoever owns cell entry.
+ */
+export function refuseNoteOff(): boolean {
+  const reason = activeSongCapabilities().reason('note-off');
+  if (reason) notify.warning(reason);
+  return reason !== null;
 }
 
 /** Capabilities of a song that is not the loaded one (a DJ deck's song): from its own format. */

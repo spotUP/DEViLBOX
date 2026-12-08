@@ -155,19 +155,12 @@ import { useEditorStore } from '@stores/useEditorStore';
 import { useCursorStore } from '@stores/useCursorStore';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { getToneEngine } from '@engine/ToneEngine';
-import { activeSongCapabilities } from '@/hooks/useSongCapabilities';
-import { notify } from '@stores/useNotificationStore';
+import { refuseNoteOff } from '@/hooks/useSongCapabilities';
 
 // Singleton registry - populated once with all available commands
 const globalRegistry = new CommandRegistry();
 let registryInitialized = false;
 
-/** Kill keys write note-offs: a format without one (MOD, HVL/AHX) refuses with the reason instead of clearing instruments. */
-function refuseNoteOff(): boolean {
-  const reason = activeSongCapabilities().reason('note-off');
-  if (reason) notify.warning(reason);
-  return reason !== null;
-}
 
 /**
  * Get the global command registry for use outside React hooks.

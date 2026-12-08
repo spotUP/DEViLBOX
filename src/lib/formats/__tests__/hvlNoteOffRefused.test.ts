@@ -30,3 +30,37 @@ describe('a loaded .hvl refuses note-off entry', () => {
     expect(useTrackerStore.getState().patterns[0].channels[0].rows[0].note).toBe(before);
   });
 });
+
+/**
+ * Owner retest 2026-12-08 ("capslock still dont work for hively ... hively plays ahx and hively, wrong path?"):
+ * in the hively editor mode the canvas owns cell entry, so the live CapsLock went through useNoteInput, which
+ * swallowed it (windowMayWrite false) with no write and no reason. The real key handler must refuse with the reason.
+ */
+describe('CapsLock through the real key handler (useNoteInput) refuses in a hively song', () => {
+  for (const file of ['hivelytracker/hexplosion.hvl', 'ahx/amanda.ahx']) {
+    it(file, async () => {
+      const { renderHook } = await import('@testing-library/react');
+      const { useNoteInput } = await import('@/hooks/tracker/input/useNoteInput');
+      const { useEditorStore } = await import('@/stores/useEditorStore');
+      const { notify } = await import('@/stores/useNotificationStore');
+      const { vi } = await import('vitest');
+      const buf = readFileSync(resolve(__dirname, '../../../../public/data/songs', file));
+      const song = await parseModuleToSong(new File([buf], file.split('/')[1]));
+      useFormatStore.getState().applyEditorMode(song);
+      useTrackerStore.getState().loadPatterns(song.patterns);
+      expect(useFormatStore.getState().editorMode).toBe('hively');
+      useEditorStore.setState({ recordMode: true });
+      expect(useEditorStore.getState().activeBehavior.noteOff.noteOffKey).toBe('CapsLock');
+      const warn = vi.spyOn(notify, 'warning');
+      const cursorRef = { current: { channelIndex: 0, rowIndex: 0, noteColumnIndex: 0, columnType: 'note', digitIndex: 0 } };
+      const { result } = renderHook(() => useNoteInput({ cursorRef, selectionRef: { current: null } } as never));
+      const before = JSON.stringify(useTrackerStore.getState().patterns[0].channels[0].rows[0]);
+      const nativeBefore = JSON.stringify(useFormatStore.getState().hivelyNative?.tracks);
+      expect(result.current.handleKeyDown(new KeyboardEvent('keydown', { key: 'CapsLock', cancelable: true }))).toBe(true);
+      expect(warn).toHaveBeenCalledWith('HivelyTracker songs have no note-off');
+      expect(JSON.stringify(useTrackerStore.getState().patterns[0].channels[0].rows[0])).toBe(before);
+      expect(JSON.stringify(useFormatStore.getState().hivelyNative?.tracks)).toBe(nativeBefore);
+      warn.mockRestore();
+    });
+  }
+});

@@ -22,6 +22,7 @@ import { windowHandlerWritesCells } from '@lib/tracker/formatModeKeyOwnership';
 import { planNoteEntry } from '@lib/tracker/formatEntryPlan';
 import { useFormatStore } from '@stores/useFormatStore';
 import { limitedEntry } from './useEffectInput';
+import { refuseNoteOff } from '@/hooks/useSongCapabilities';
 
 /** In a format editor mode the view's own handler writes cells (P14); this handler only jams. */
 const windowMayWrite = (): boolean => windowHandlerWritesCells(useFormatStore.getState().editorMode);
@@ -293,7 +294,8 @@ export const useNoteInput = (refs: TrackerInputRefs) => {
           e.preventDefault();
           const targetRow = (recordMode && isPlaying) ? playbackRow : cursorRef.current.rowIndex;
           const nci = cursorRef.current.noteColumnIndex ?? 0;
-          if (recordMode && windowMayWrite()) {
+          // Refuse before the writer check: a canvas-owned view (Hively/AHX) swallowed the key here with no write and no reason.
+          if (recordMode && !refuseNoteOff() && windowMayWrite()) {
             setCell(cursorRef.current.channelIndex, targetRow, columnPatchAt(cursorRef.current.channelIndex, targetRow, nci, { note: XM_NOTE_OFF }));
             if (editStep > 0 && !isPlaying) {
               moveCursorToRow((cursorRef.current.rowIndex + editStep) % pattern.length);
@@ -307,7 +309,8 @@ export const useNoteInput = (refs: TrackerInputRefs) => {
           e.preventDefault();
           const targetRow = (recordMode && isPlaying) ? playbackRow : cursorRef.current.rowIndex;
           const nci = cursorRef.current.noteColumnIndex ?? 0;
-          if (recordMode && windowMayWrite()) {
+          // Refuse before the writer check: a canvas-owned view (Hively/AHX) swallowed the key here with no write and no reason.
+          if (recordMode && !refuseNoteOff() && windowMayWrite()) {
             setCell(cursorRef.current.channelIndex, targetRow, columnPatchAt(cursorRef.current.channelIndex, targetRow, nci, { note: XM_NOTE_CUT }));
             if (editStep > 0 && !isPlaying) {
               moveCursorToRow((cursorRef.current.rowIndex + editStep) % pattern.length);
@@ -321,7 +324,8 @@ export const useNoteInput = (refs: TrackerInputRefs) => {
           e.preventDefault();
           const targetRow = (recordMode && isPlaying) ? playbackRow : cursorRef.current.rowIndex;
           const nci = cursorRef.current.noteColumnIndex ?? 0;
-          if (recordMode && windowMayWrite()) {
+          // Refuse before the writer check: a canvas-owned view (Hively/AHX) swallowed the key here with no write and no reason.
+          if (recordMode && !refuseNoteOff() && windowMayWrite()) {
             setCell(cursorRef.current.channelIndex, targetRow, columnPatchAt(cursorRef.current.channelIndex, targetRow, nci, { note: XM_NOTE_FADE }));
             if (editStep > 0 && !isPlaying) {
               moveCursorToRow((cursorRef.current.rowIndex + editStep) % pattern.length);
