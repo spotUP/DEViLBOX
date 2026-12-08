@@ -227,7 +227,17 @@ export async function exportDigitalMugician(
   }
   // If no wavetable instruments, we still need one slot
   if (maxWaveIndex === 0) maxWaveIndex = wavetables.length;
-  const wavetableCount = maxWaveIndex; // number of 128-byte wavetable entries
+  // The instrument byte [2] the replayer reads is not a level but the index of a wave whose
+  // bytes are the volume envelope (level = (127 - byte) / 4). Each config volume gets a flat
+  // envelope wave after the instrument waves.
+  // shortcut: past 32 waves an index would hit the PCM range (>= 32); upgrade to sharing levels if a song needs that many.
+  const volumeWaveIndex = new Map<number, number>(); // volume 0-64 -> wave index
+  for (const inst of instruments) {
+    if (!inst.digMug) continue;
+    const level = Math.max(0, Math.min(64, inst.digMug.volume ?? 64));
+    if (!volumeWaveIndex.has(level)) volumeWaveIndex.set(level, maxWaveIndex + volumeWaveIndex.size);
+  }
+  const wavetableCount = maxWaveIndex + volumeWaveIndex.size; // number of 128-byte wavetable entries
   const wavetableBytes = wavetableCount * 128;
 
   const instrHeaderCount = pcmSamples.length; // 32-byte headers for PCM samples
@@ -372,7 +382,7 @@ export async function exportDigitalMugician(
       const waveLen = digMug.waveformData ? Math.min(digMug.waveformData.length, 128) : 128;
       def[1] = waveLen >> 1;
 
-      def[2] = Math.min(64, digMug.volume ?? 64); // volume
+      def[2] = volumeWaveIndex.get(Math.max(0, Math.min(64, digMug.volume ?? 64))) ?? 0; // volume envelope wave
       def[3] = 0; // volumeSpeed
       def[4] = 0; // arpeggio index (we simplify: point to 0)
 
@@ -503,6 +513,9 @@ export async function exportDigitalMugician(
     for (let i = 0; i < wavetables.length && i * 128 < wavetableBytes; i++) {
       wavetableBlock.set(wavetables[i], i * 128);
     }
+  }
+  for (const [level, idx] of volumeWaveIndex) {
+    wavetableBlock.fill(Math.max(-128, 127 - level * 4) & 0xFF, idx * 128, idx * 128 + 128);
   }
   output.set(wavetableBlock, pos);
   pos += wavetableBytes;

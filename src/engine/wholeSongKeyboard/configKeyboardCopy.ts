@@ -43,7 +43,7 @@ export function releaseOnKeyboardCopy(engine: { noteOff(time?: number): void }, 
   engine.noteOff(time);
 }
 
-function previewSong(inst: InstrumentConfig): TrackerSong {
+export function previewSong(inst: InstrumentConfig): TrackerSong {
   const rows = 64;
   const pattern: Pattern = {
     id: 'preview', name: 'Preview', length: rows,

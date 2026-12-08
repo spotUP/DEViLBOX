@@ -766,6 +766,8 @@ export const DEFAULT_DIGMUG: DigMugConfig = {
   arpSpeed: 0,
   vibSpeed: 0,
   vibDepth: 0,
+  // A 128-byte sawtooth (signed bytes) as wave 0: with no wave a new instrument had nothing to play.
+  waveformData: Uint8Array.from({ length: 128 }, (_, i) => i * 2 - 128),
 };
 
 export const DEFAULT_FC: FCConfig = {
