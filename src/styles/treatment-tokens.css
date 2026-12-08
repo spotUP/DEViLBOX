@@ -58,6 +58,17 @@
   --ft-control-border-active: var(--ft-bevel-dark) var(--ft-bevel-light) var(--ft-bevel-light) var(--ft-bevel-dark);
   --ft-divider-dark: var(--ft-bevel-dark);
   --ft-divider-light: var(--ft-bevel-light);
+  /* Sunken parts (value boxes, fields, fader and toggle slots): the same pair, swapped. */
+  --ft-input-border: var(--ft-bevel-dark) var(--ft-bevel-light) var(--ft-bevel-light) var(--ft-bevel-dark);
+  --ft-input-shadow: none;
+  --ft-raised-shadow: none;
+}
+
+/* Buttons carry a 2px border in a button-face look: sunken and raised parts with a 1px border
+   take the second bevel pixel as an inset shadow, so no layout moves. */
+[data-format-treatments~="bevel"][data-format-treatments~="buttonFace"] {
+  --ft-input-shadow: inset 1px 1px 0 var(--ft-bevel-dark), inset -1px -1px 0 var(--ft-bevel-light);
+  --ft-raised-shadow: inset 1px 1px 0 var(--ft-bevel-light), inset -1px -1px 0 var(--ft-bevel-dark);
 }
 
 /* No bevels, no shadows: the button is its text on the panel. */
@@ -191,6 +202,47 @@
 :is([data-format-treatments~="panelBevel"], [data-format-treatments~="insetInput"]) body :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), textarea, select),
 [data-format-treatments~="insetInput"] :is(.ft2-numeric-value, [data-ui="select"]) {
   border-color: var(--ft-input-border);
+}
+
+/*
+ * Bevel looks: every shared part that still drew the app's flat 1px border (owner 2026-12-08:
+ * "identify them by their thin borders"). Sunken: value boxes, fields, fader slot, toggle slot.
+ * Raised: pitch handle, toggle thumb, scrollbar thumb, inline buttons with a full border.
+ * Structure (square corners, border style) is in card-look.css. Toggle colours are inline in
+ * Toggle.tsx and hover classes recolour the border, hence !important; a focused field keeps its ring colour.
+ */
+[data-format-treatments~="bevel"] body :is(.ft2-numeric-value, [data-ui="fader-track"], .toggle-switch, input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), textarea, select):not(:focus) {
+  border-color: var(--ft-input-border) !important;
+}
+
+/* Value boxes only: a field can be borderless (inline rename), and a shadow would frame it. */
+[data-format-treatments~="bevel"] .ft2-numeric-value {
+  box-shadow: var(--ft-input-shadow);
+}
+
+[data-format-treatments~="bevel"] body :is([data-ui="pitch-handle"], .toggle-thumb, button[class~="border"]:not(.toggle-switch, .switch3way-option, .ft2-arrow, .ft2-btn, [data-ui])) {
+  border-color: var(--ft-control-border);
+}
+
+[data-format-treatments~="bevel"] body button[class~="border"]:not(.toggle-switch, .switch3way-option, .ft2-arrow, .ft2-btn, [data-ui]):is(:active:not(:disabled), [aria-pressed="true"], [aria-checked="true"]) {
+  border-color: var(--ft-control-border-active);
+}
+
+[data-format-treatments~="bevel"] [data-ui="pitch-handle"] {
+  background: var(--ft-control-bg, var(--color-bg-secondary)) !important;
+  box-shadow: var(--ft-raised-shadow) !important;
+}
+
+[data-format-treatments~="bevel"] .toggle-thumb {
+  background-color: var(--ft-control-bg, var(--color-bg-secondary)) !important;
+  box-shadow: none !important;
+}
+
+[data-format-treatments~="bevel"] ::-webkit-scrollbar-thumb {
+  background: var(--ft-control-bg, var(--color-bg-active));
+  border: 1px solid;
+  border-color: var(--ft-control-border);
+  border-radius: 0;
 }
 
 /*

@@ -38,6 +38,20 @@
   border-radius: 0;
 }
 
+/* A bevel look without a button face: <Button> and the select trigger have no border of their own to carry the bevel. */
+[data-format-treatments~="bevel"]:not([data-format-treatments~="buttonFace"]) :is([data-ui="button"], [data-ui="select"]) {
+  border-width: 1px;
+}
+
+/* The other shared parts of a bevel look: square, solid border (colours: treatment-tokens.css). */
+[data-format-treatments~="bevel"] body :is(.ft2-numeric-value, [data-ui="fader-track"], [data-ui="pitch-handle"], .toggle-switch, .toggle-thumb, input:not([type="checkbox"], [type="radio"], [type="range"]), textarea, select, button[class~="border"]:not(.switch3way-option, [data-ui])) {
+  border-style: solid;
+  border-radius: 0 !important;
+}
+[data-format-treatments~="bevel"] .toggle-thumb {
+  border-width: 1px;
+}
+
 /* Vector screen (mock class `vec`): no button fills, every stroke and glyph glows in its own colour. */
 [data-format-treatments~="vector"] body {
   text-shadow: 0 0 1px currentColor, 0 0 4px color-mix(in srgb, currentColor 45%, transparent);
