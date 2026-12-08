@@ -9,6 +9,7 @@ import { DEFAULT_CALF_MONO } from '@/engine/calf-mono/CalfMonoSynth';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { Knob } from '@components/controls/Knob';
 
+import { Button } from '../../ui/Button';
 interface CalfMonoControlsProps {
   config: CalfMonoConfig;
   onChange: (config: CalfMonoConfig) => void;
@@ -62,10 +63,10 @@ const Tog: React.FC<{
 }> = ({ label, value, onChange }) => (
   <div className="flex flex-col gap-1">
     <label className="text-text-muted text-[10px]">{label}</label>
-    <button
+    <Button variant="default" size="sm"
       className={`px-2 py-0.5 rounded text-[10px] ${value ? 'bg-accent-success text-text-primary' : 'bg-dark-bgHover text-text-muted'}`}
       onClick={() => onChange(value ? 0 : 1)}
-    >{value ? 'ON' : 'OFF'}</button>
+    >{value ? 'ON' : 'OFF'}</Button>
   </div>
 );
 

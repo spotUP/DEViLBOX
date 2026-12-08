@@ -528,18 +528,18 @@ export const ChipSynthControls: React.FC<ChipSynthControlsProps> = ({
       {/* Operator tabs for FM synths */}
       {hasOperators && (
         <div style={{ display: 'flex', gap: 2, marginBottom: 8 }}>
-          <button role="tab" aria-selected={activeOpTab === 0} className={`border-b-2 ${activeOpTab === 0 ? 'border-accent-primary text-accent-primary bg-dark-bgSecondary' : 'border-transparent text-text-muted'}`}
+          <Button variant="default" size="sm" role="tab" aria-selected={activeOpTab === 0} className={`border-b-2 ${activeOpTab === 0 ? 'border-accent-primary text-accent-primary bg-dark-bgSecondary' : 'border-transparent text-text-muted'}`}
             onClick={() => setActiveOpTab(0)} style={{ padding: '4px 12px', borderRadius: '6px 6px 0 0', fontSize: 11 }}
           >
             Global
-          </button>
+          </Button>
           {Array.from({ length: chipDef.operatorCount! }, (_, i) => (
-            <button role="tab" aria-selected={activeOpTab === i + 1} className={`border-b-2 ${activeOpTab === i + 1 ? 'border-accent-primary text-accent-primary bg-dark-bgSecondary' : 'border-transparent text-text-muted'}`}
+            <Button variant="default" size="sm" role="tab" aria-selected={activeOpTab === i + 1} className={`border-b-2 ${activeOpTab === i + 1 ? 'border-accent-primary text-accent-primary bg-dark-bgSecondary' : 'border-transparent text-text-muted'}`}
               key={i + 1}
               onClick={() => setActiveOpTab(i + 1)} style={{ padding: '4px 12px', borderRadius: '6px 6px 0 0', fontSize: 11 }}
             >
               Op {i + 1}
-            </button>
+            </Button>
           ))}
         </div>
       )}

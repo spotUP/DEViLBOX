@@ -9,6 +9,7 @@ import { getToneEngine } from '@engine/ToneEngine';
 import { FilterFrequencyResponse } from '@components/instruments/shared';
 import type { FilterType } from '@components/instruments/shared';
 
+import { Button } from '../../ui/Button';
 interface DubSirenControlsProps {
   config: DubSirenConfig;
   instrumentId: number;
@@ -68,7 +69,7 @@ export const DubSirenControls: React.FC<DubSirenControlsProps> = ({
       <div className="text-[10px] font-bold text-text-muted uppercase tracking-wide text-center">{label}</div>
       <div className="flex gap-1.5 justify-center">
         {['sine', 'square', 'sawtooth', 'triangle'].map((type) => (
-          <button
+          <Button variant="default" size="sm"
             key={type}
             onClick={() => onSelect(type as 'sine' | 'square' | 'sawtooth' | 'triangle')}
             className={`
@@ -85,7 +86,7 @@ export const DubSirenControls: React.FC<DubSirenControlsProps> = ({
             {type === 'square' && <div className="w-3.5 h-3.5 border-t-2 border-r-2 border-b-0 border-l-2" style={{ borderColor: currentType === type ? accentColor : 'var(--color-text-muted)' }} />}
             {type === 'sawtooth' && <Activity size={14} color={currentType === type ? accentColor : 'var(--color-text-muted)'} />}
             {type === 'triangle' && <div className="w-0 h-0 border-l-[5px] border-r-[5px] border-b-[8px] border-transparent border-b-current" style={{ color: currentType === type ? accentColor : 'var(--color-text-muted)' }} />}
-          </button>
+          </Button>
         ))}
       </div>
     </div>
@@ -142,7 +143,7 @@ export const DubSirenControls: React.FC<DubSirenControlsProps> = ({
           <Knob paramKey="siren.delay.wet" value={config.delay.wet} min={0} max={1} onChange={(v) => updateDelay({ wet: v })} label="Mix" color={knobColor} formatValue={(v) => `${Math.round(v * 100)}%`} />
           <div className="flex flex-col items-center gap-1">
             <span className="text-[10px] font-bold text-text-muted uppercase">Throw</span>
-            <button data-ui="button"
+            <Button variant="ghost" size="sm" data-ui="button"
               onMouseDown={() => handleThrow(true)} onMouseUp={() => handleThrow(false)} onMouseLeave={() => handleThrow(false)}
               onTouchStart={() => handleThrow(true)} onTouchEnd={() => handleThrow(false)}
               className={`w-10 h-10 rounded-full flex items-center justify-center transition-all active:scale-95
@@ -151,7 +152,7 @@ export const DubSirenControls: React.FC<DubSirenControlsProps> = ({
               title="Momentary Delay Throw (Dub Style)"
             >
               <Wind size={16} />
-            </button>
+            </Button>
           </div>
         </div>
       </div>
@@ -173,16 +174,16 @@ export const DubSirenControls: React.FC<DubSirenControlsProps> = ({
           <div className={`flex flex-col gap-3 transition-opacity ${config.filter.enabled ? 'opacity-100' : 'opacity-40 pointer-events-none'}`}>
             <div className="flex gap-1.5 flex-wrap">
               {['lowpass', 'highpass', 'bandpass', 'notch'].map((type) => (
-                <button key={type} onClick={() => updateFilter({ type: type as 'lowpass' | 'highpass' | 'bandpass' | 'notch' })}
+                <Button variant="default" size="sm" key={type} onClick={() => updateFilter({ type: type as 'lowpass' | 'highpass' | 'bandpass' | 'notch' })}
                   className={`px-2 py-0.5 text-[10px] rounded border uppercase ${config.filter.type === type ? 'bg-accent-primary text-text-inverse border-accent-primary' : 'bg-dark-bgTertiary border-dark-borderLight text-text-muted'}`}
-                  aria-pressed={config.filter.type === type} data-ui="button">{type}</button>
+                  aria-pressed={config.filter.type === type} data-ui="button">{type}</Button>
               ))}
             </div>
             <div className="flex gap-1.5">
               {([-12, -24, -48, -96] as const).map((roll) => (
-                <button key={roll} onClick={() => updateFilter({ rolloff: roll })}
+                <Button variant="default" size="sm" key={roll} onClick={() => updateFilter({ rolloff: roll })}
                   className={`px-2 py-0.5 text-[10px] rounded border ${config.filter.rolloff === roll ? 'bg-accent-primary text-text-inverse border-accent-primary' : 'bg-dark-bgTertiary border-dark-borderLight text-text-muted'}`}
-                  aria-pressed={config.filter.rolloff === roll} data-ui="button">{roll}dB</button>
+                  aria-pressed={config.filter.rolloff === roll} data-ui="button">{roll}dB</Button>
               ))}
             </div>
             <div className="flex items-center gap-4">

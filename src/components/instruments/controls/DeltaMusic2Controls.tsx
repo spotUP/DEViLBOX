@@ -532,14 +532,14 @@ export const DeltaMusic2Controls: React.FC<DeltaMusic2ControlsProps> = ({
           </div>
           <div className="flex gap-1 mb-2">
             {(['sine', 'triangle', 'square', 'saw', 'noise', 'clear'] as const).map((k) => (
-              <button data-ui="button"
+              <Button variant="default" size="sm" data-ui="button"
                 key={k}
                 onClick={() => applyWavePreset(k)}
                 className="text-[9px] font-mono px-1.5 py-0.5 rounded border border-dark-border text-text-secondary hover:text-accent-primary hover:border-accent-primary/50 uppercase"
                 title={`Fill waveform with ${k}`}
               >
                 {k}
-              </button>
+              </Button>
             ))}
           </div>
           <canvas
@@ -576,11 +576,11 @@ export const DeltaMusic2Controls: React.FC<DeltaMusic2ControlsProps> = ({
     <div className="flex flex-col h-full">
       <div className="flex border-b overflow-x-auto" style={{ borderColor: dim }}>
         {tabs.map(([id, label]) => (
-          <button role="tab" aria-selected={activeTab === id} key={id}
+          <Button variant="default" size="sm" role="tab" aria-selected={activeTab === id} key={id}
             onClick={() => setActiveTab(id)}
             className={`px-4 py-2 text-xs uppercase tracking-wider transition-colors whitespace-nowrap border-b-2 ${activeTab === id ? 'border-accent-primary text-accent-primary bg-dark-bgSecondary' : 'border-transparent text-text-muted'}`}>
             {label}
-          </button>
+          </Button>
         ))}
       </div>
 

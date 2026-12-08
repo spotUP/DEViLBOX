@@ -10,6 +10,7 @@ import { CustomSelect } from '@components/common/CustomSelect';
 import type { SynthPanelLayout, SectionDescriptor, ControlDescriptor } from '@/types/synthPanel';
 import { CurveCanvas, type ResolvedCurve } from '../curves/CurveCanvas';
 import { SELECT_WIDTH, TOGGLE_CELL, knobCellWidth, sectionFlexBasis } from './synthPanelSizing';
+import { Button } from '../../ui/Button';
 interface DOMSynthPanelProps {
   layout: SynthPanelLayout;
   config: Record<string, unknown>;
@@ -165,7 +166,7 @@ export const DOMSynthPanel: React.FC<DOMSynthPanelProps> = ({ layout, config, on
       {layout.tabs && layout.tabs.length > 1 && (
         <div className="flex gap-0 border-b" style={{ borderColor: enc.border }}>
           {layout.tabs.map((tab: { id: string; label: string; sections: SectionDescriptor[] }) => (
-            <button
+            <Button variant="default" size="sm"
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
               role="tab"
@@ -177,7 +178,7 @@ export const DOMSynthPanel: React.FC<DOMSynthPanelProps> = ({ layout, config, on
               }`}
             >
               {tab.label}
-            </button>
+            </Button>
           ))}
         </div>
       )}
@@ -350,14 +351,14 @@ const DOMSynthControl: React.FC<ControlProps> = ({ descriptor, value, onChange, 
       const active = Boolean(value);
       return (
         <div className="flex flex-col items-center gap-1">
-          <button
+          <Button variant="default" size="sm"
             onClick={() => onChange(!active)}
             aria-pressed={active}
             data-ui="button"
             className={`w-14 py-1 text-[9px] uppercase tracking-wider rounded border transition-colors ${active ? 'bg-accent-primary text-text-inverse border-accent-primary' : 'bg-dark-bgTertiary text-text-muted border-dark-borderLight'}`}
           >
             {active ? (descriptor.labels?.[1] ?? 'ON') : (descriptor.labels?.[0] ?? 'OFF')}
-          </button>
+          </Button>
           <div className="text-[8px] text-text-muted uppercase tracking-wider text-center leading-tight">{descriptor.label}</div>
         </div>
       );
@@ -381,7 +382,7 @@ const DOMSynthControl: React.FC<ControlProps> = ({ descriptor, value, onChange, 
         <div className="flex flex-col items-center gap-1">
           <div className="flex gap-px rounded overflow-hidden border border-dark-borderLight">
             {descriptor.labels.map((label: string, i: number) => (
-              <button
+              <Button variant="default" size="sm"
                 key={i}
                 onClick={() => onChange(i)}
                 aria-pressed={numVal === i}
@@ -389,7 +390,7 @@ const DOMSynthControl: React.FC<ControlProps> = ({ descriptor, value, onChange, 
                 className={`px-2 py-0.5 text-[8px] uppercase tracking-wider transition-colors ${numVal === i ? 'bg-accent-primary text-text-inverse' : 'bg-dark-bgTertiary text-text-muted'}`}
               >
                 {label}
-              </button>
+              </Button>
             ))}
           </div>
           <div className="text-[8px] text-text-muted uppercase tracking-wider">{descriptor.label}</div>

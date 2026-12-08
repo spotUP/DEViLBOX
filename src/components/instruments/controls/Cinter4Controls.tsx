@@ -30,6 +30,7 @@ import {
   type Cinter4InstrumentParams,
 } from '@/engine/cinter4/cinter4Instrument';
 
+import { Button } from '../../ui/Button';
 const PANEL_MIN_H = 150;
 const WAVE_H = 96;
 const WAVE_POINTS = 900;
@@ -253,7 +254,7 @@ export const Cinter4Controls: React.FC<Cinter4ControlsProps> = ({ instrument }) 
           <div className="flex flex-col items-center gap-1">
             <div className="flex gap-1">
               {([3, 4] as const).map((v) => (
-                <button data-ui="button" aria-pressed={params.version === v}
+                <Button variant="default" size="sm" data-ui="button" aria-pressed={params.version === v}
                   key={v}
                   onClick={() => handleMetaChange({ version: v })}
                   className={`px-2 py-1 rounded text-[10px] font-mono border ${
@@ -263,7 +264,7 @@ export const Cinter4Controls: React.FC<Cinter4ControlsProps> = ({ instrument }) 
                   }`}
                 >
                   v{v}
-                </button>
+                </Button>
               ))}
             </div>
             <span className="text-[9px] font-mono" style={{ color: dim }}>Version</span>

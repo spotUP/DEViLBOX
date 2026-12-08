@@ -617,11 +617,11 @@ export const DeltaMusic1Controls: React.FC<DeltaMusic1ControlsProps> = ({
     <div className="flex flex-col h-full">
       <div className="flex border-b overflow-x-auto" style={{ borderColor: dim }}>
         {tabs.map(([id, label]) => (
-          <button role="tab" aria-selected={activeTab === id} key={id}
+          <Button variant="default" size="sm" role="tab" aria-selected={activeTab === id} key={id}
             onClick={() => setActiveTab(id)}
             className={`px-4 py-2 text-xs uppercase tracking-wider transition-colors whitespace-nowrap border-b-2 ${activeTab === id ? 'border-accent-primary text-accent-primary bg-dark-bgSecondary' : 'border-transparent text-text-muted'}`}>
             {label}
-          </button>
+          </Button>
         ))}
       </div>
 

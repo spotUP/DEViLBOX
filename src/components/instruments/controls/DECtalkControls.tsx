@@ -110,7 +110,7 @@ export const DECtalkControls: React.FC<DECtalkControlsProps> = ({
           </div>
           <div className="flex flex-wrap gap-1.5">
             {DECTALK_VOICES.map((name, index) => (
-              <button aria-pressed={config.voice === index} data-ui="button"
+              <Button variant="default" size="sm" aria-pressed={config.voice === index} data-ui="button"
                 key={name}
                 onClick={() => pushConfig({ ...configRef.current, voice: index })}
                 className={`px-2.5 py-1 rounded text-xs font-medium transition-all ${
@@ -120,7 +120,7 @@ export const DECtalkControls: React.FC<DECtalkControlsProps> = ({
                 }`}
               >
                 {name}
-              </button>
+              </Button>
             ))}
           </div>
         </div>
@@ -169,7 +169,7 @@ export const DECtalkControls: React.FC<DECtalkControlsProps> = ({
               'Open the pod bay doors.',
               'All your base are belong to us.',
             ].map((phrase) => (
-              <button data-ui="button"
+              <Button variant="default" size="sm" data-ui="button"
                 key={phrase}
                 onClick={() => {
                   onChange({ ...configRef.current, text: phrase });
@@ -185,7 +185,7 @@ export const DECtalkControls: React.FC<DECtalkControlsProps> = ({
                 className="px-2 py-1 rounded text-[10px] bg-dark-bg/50 text-text-secondary hover:text-text-primary hover:bg-dark-bg transition-all"
               >
                 {phrase}
-              </button>
+              </Button>
             ))}
           </div>
         </div>
