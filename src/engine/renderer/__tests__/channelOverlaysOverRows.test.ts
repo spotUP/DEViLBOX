@@ -54,15 +54,15 @@ const pattern: PatternSnapshot = {
   channels: OFFSETS.map((_, i) => ({ id: `c${i}`, effectCols: 2, rows: Array.from({ length: 64 }, () => emptyCell) })),
 };
 
-function input(cursorChannel: number): TrackerRenderInput {
+function input(cursorChannel: number, ghostLook?: ThemeSnapshot): TrackerRenderInput {
   return {
-    patterns: [pattern], currentPatternIndex: 0, scrollX: 0,
-    cursor: { rowIndex: 32, channelIndex: cursorChannel, columnType: 'note', digitIndex: 0 },
+    patterns: ghostLook ? [pattern, { ...pattern, id: 'p1' }] : [pattern], currentPatternIndex: 0, scrollX: 0,
+    cursor: { rowIndex: ghostLook ? 0 : 32, channelIndex: cursorChannel, columnType: 'note', digitIndex: 0 },
     selection: null,
     playback: { row: 0, smoothOffset: 0, patternIndex: 0, isPlaying: false },
-    theme,
+    theme: ghostLook ?? theme,
     ui: {
-      useHex: true, blankEmpty: true, showGhostPatterns: false,
+      useHex: true, blankEmpty: true, showGhostPatterns: !!ghostLook,
       columnVisibility: { flag1: false, flag2: false, probability: false },
       trackerVisualBg: false, recordMode: false, rowHeight: 24,
       rowHighlightInterval: 4, rowSecondaryHighlightInterval: 16,
@@ -76,7 +76,7 @@ function input(cursorChannel: number): TrackerRenderInput {
 let rects: Rect[];
 beforeEach(() => { rects = []; });
 
-function renderFrame(cursorChannel: number): void {
+function renderFrame(cursorChannel: number, ghostLook?: ThemeSnapshot): void {
   const canvas = { getContext: () => stubGl(), width: 0, height: 0 } as unknown as OffscreenCanvas;
   const proto = TrackerGLRenderer.prototype as unknown as RectInternals;
   const real = proto.addRect;
@@ -87,7 +87,7 @@ function renderFrame(cursorChannel: number): void {
   try {
     const r = new TrackerGLRenderer(canvas);
     r.resize(WIDTH, HEIGHT, 1);
-    r.render(input(cursorChannel));
+    r.render(input(cursorChannel, ghostLook));
   } finally {
     proto.addRect = real;
   }
@@ -122,5 +122,47 @@ describe('gutter divider', () => {
     renderFrame(2);
     // Left edge of channel 0 (gutter / global lane border): full height, not cut off at the pattern's last row.
     expect(rects.some(r => r.x === OFFSETS[0] - 1 && r.w === 1 && r.y === 0 && r.h === HEIGHT)).toBe(true);
+  });
+});
+
+type Glyphs = { str: string; x: number; y: number; color: number[] };
+type GlyphInternals = { addGlyphString: (str: string, x: number, y: number, ...rest: unknown[]) => void };
+
+/** Row-number strings (x = 4) drawn in one frame, with the colour each was drawn in. */
+function lineNumbers(look: ThemeSnapshot): Glyphs[] {
+  const out: Glyphs[] = [];
+  const proto = TrackerGLRenderer.prototype as unknown as GlyphInternals;
+  const real = proto.addGlyphString;
+  proto.addGlyphString = function (str, x, y, ...rest) {
+    if (x === 4) out.push({ str, x, y, color: [...(rest[1] as number[])] });
+    return real.call(this, str, x, y, ...rest);
+  };
+  try { renderFrame(0, look); } finally { proto.addGlyphString = real; }
+  return out;
+}
+
+describe('ghost pattern rows under a bitmap-font look', () => {
+  // ProTracker 2.3: one blue text colour on black, drawn with a bitmap grid font.
+  const pt23: ThemeSnapshot = { ...theme, lineNumber: '#3344ff', lineNumberHighlight: '#3344ff',
+    font: { family: 'pt23', sizePx: 8, cellPx: 8 } };
+
+  it('draws the previous pattern rows dimmed above the current pattern', () => {
+    const nums = lineNumbers(pt23);
+    const cursorY = Math.min(...nums.filter(g => g.str === '00').map(g => g.y));
+    const ghost = nums.filter(g => g.y < cursorY);
+    expect(ghost.length).toBeGreaterThan(0);
+    expect(ghost.map(g => g.str)).toContain('3F'); // last row of the previous pattern
+    for (const g of ghost) expect(g.color[3]).toBeCloseTo(0.35);
+  });
+
+  it('keeps the current pattern rows at full colour', () => {
+    const nums = lineNumbers(pt23);
+    const cursorY = Math.min(...nums.filter(g => g.str === '00').map(g => g.y));
+    const current = nums.filter(g => g.y > cursorY);
+    expect(current.length).toBeGreaterThan(0);
+    for (const g of current) {
+      expect(g.color[3]).toBe(1);
+      expect(g.color.slice(0, 3).map(c => Math.round(c * 255))).toEqual([0x33, 0x44, 0xff]);
+    }
   });
 });

@@ -554,9 +554,8 @@ export class TrackerGLRenderer {
     const minSelRow = sel ? Math.min(sel.startRow, sel.endRow) : -1;
     const maxSelRow = sel ? Math.max(sel.startRow, sel.endRow) : -1;
 
-    // A bitmap-font look (ProTracker 2.3) shows the current pattern only: its one text colour
-    // at the ghost rows' 35% alpha read as dark text (#3344FF drawn as rgb(18,24,89)).
-    const showGhost = ui.showGhostPatterns && !theme.font;
+    // Every look draws ghost rows (bitmap-font looks included), dimmed by ghostAlpha below.
+    const showGhost = ui.showGhostPatterns;
 
     // Row backgrounds
     for (let i = vStart; i < visibleEnd; i++) {
