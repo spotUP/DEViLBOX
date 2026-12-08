@@ -8,6 +8,7 @@
 import { getDevilboxAudioContext } from '@/utils/audio-context';
 import { useOscilloscopeStore } from '@/stores/useOscilloscopeStore';
 import { useFormatStore } from '@/stores/useFormatStore';
+import { SAWTEETH_TEMPLATE_URL } from './sawteethTemplate';
 import {
   WASMSingletonBase,
   createWASMAssetsCache,
@@ -245,8 +246,10 @@ export class SawteethEngine extends WASMSingletonBase {
     const handle = await request();
     if (handle >= 0) return handle;
     // No tune in the replayer yet (typed key before the first play): load the
-    // open song's bytes without starting it, then ask again.
-    const bytes = useFormatStore.getState().sawteethFileData;
+    // open song's bytes without starting it, then ask again. No Sawteeth song
+    // open (instrument made in an empty song): the shipped template tune.
+    const bytes = useFormatStore.getState().sawteethFileData
+      ?? await fetch(SAWTEETH_TEMPLATE_URL).then(r => (r.ok ? r.arrayBuffer() : null)).catch(() => null);
     if (!bytes) return -1;
     this.workletNode.port.postMessage({ type: 'loadModule', moduleData: bytes.slice(0), previewOnly: true });
     return request();
