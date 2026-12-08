@@ -16,6 +16,7 @@ import { notify } from '@stores/useNotificationStore';
 import { useModalClose } from '@hooks/useDialogKeyboard';
 import { KKLightGuidePanel } from '@components/midi/KKLightGuidePanel';
 
+import { Button } from '../ui/Button';
 type WizardStep = 'intro' | 'pages' | 'export' | 'done';
 
 export const NKSSetupWizard: React.FC = () => {
@@ -86,9 +87,9 @@ export const NKSSetupWizard: React.FC = () => {
               <p className="text-[10px] text-text-muted">Native Kontrol Standard integration</p>
             </div>
           </div>
-          <button onClick={handleClose} className="text-text-muted hover:text-text-primary transition-colors p-1">
+          <Button variant="ghost" size="sm" onClick={handleClose} className="text-text-muted hover:text-text-primary transition-colors p-1">
             <X size={16} />
-          </button>
+          </Button>
         </div>
 
         {/* Step indicator */}
@@ -169,20 +170,20 @@ export const NKSSetupWizard: React.FC = () => {
                 </div>
               </div>
 
-              <button data-ui="button"
+              <Button variant="ghost" size="sm"
                 onClick={handleEnableKnobBar}
-                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-accent-warning hover:bg-accent-warning/80 text-text-primary text-sm font-semibold rounded-lg transition-colors"
+                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-accent-warning hover:bg-accent-warning/80 text-text-primary text-sm rounded-lg transition-colors"
               >
                 See Parameter Pages
                 <ChevronRight size={16} />
-              </button>
+              </Button>
 
-              <button
+              <Button variant="ghost" size="sm"
                 onClick={handleClose}
                 className="w-full text-center text-xs text-text-muted hover:text-text-secondary transition-colors py-1"
               >
                 Not now — I'll explore later
-              </button>
+              </Button>
             </>
           )}
 
@@ -210,18 +211,18 @@ export const NKSSetupWizard: React.FC = () => {
                   </p>
                   {(nksKnobTotalPages || 0) > 1 && (
                     <div className="flex items-center gap-1">
-                      <button data-ui="button"
+                      <Button variant="default" size="sm"
                         onClick={prevKnobPage}
                         className="px-2 py-0.5 text-[10px] bg-dark-bg border border-dark-border rounded hover:border-accent-warning/50 transition-colors"
                       >
                         Prev
-                      </button>
-                      <button data-ui="button"
+                      </Button>
+                      <Button variant="default" size="sm"
                         onClick={nextKnobPage}
                         className="px-2 py-0.5 text-[10px] bg-dark-bg border border-dark-border rounded hover:border-accent-warning/50 transition-colors"
                       >
                         Next
-                      </button>
+                      </Button>
                     </div>
                   )}
                 </div>
@@ -253,13 +254,13 @@ export const NKSSetupWizard: React.FC = () => {
                 </p>
               </div>
 
-              <button data-ui="button"
+              <Button variant="ghost" size="sm"
                 onClick={handleExportInfo}
-                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-accent-warning hover:bg-accent-warning/80 text-text-primary text-sm font-semibold rounded-lg transition-colors"
+                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-accent-warning hover:bg-accent-warning/80 text-text-primary text-sm rounded-lg transition-colors"
               >
                 Learn About Export
                 <ChevronRight size={16} />
-              </button>
+              </Button>
             </>
           )}
 
@@ -314,13 +315,13 @@ export const NKSSetupWizard: React.FC = () => {
                 </div>
               </div>
 
-              <button data-ui="button"
+              <Button variant="ghost" size="sm"
                 onClick={() => setStep('done')}
-                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-accent-warning hover:bg-accent-warning/80 text-text-primary text-sm font-semibold rounded-lg transition-colors"
+                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-accent-warning hover:bg-accent-warning/80 text-text-primary text-sm rounded-lg transition-colors"
               >
                 Got It
                 <ChevronRight size={16} />
-              </button>
+              </Button>
             </>
           )}
 
@@ -375,13 +376,13 @@ export const NKSSetupWizard: React.FC = () => {
                 <KKLightGuidePanel />
               </div>
 
-              <button data-ui="button"
+              <Button variant="ghost" size="sm"
                 onClick={handleFinish}
-                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-accent-success hover:bg-accent-success/80 text-text-primary text-sm font-semibold rounded-lg transition-colors"
+                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-accent-success hover:bg-accent-success/80 text-text-primary text-sm rounded-lg transition-colors"
               >
                 <Check size={16} />
                 Done
-              </button>
+              </Button>
             </>
           )}
         </div>

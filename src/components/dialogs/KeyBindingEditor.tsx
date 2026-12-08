@@ -10,6 +10,7 @@ import { KeyboardNormalizer } from '@engine/keyboard/KeyboardNormalizer';
 import { KEYBOARD_SCHEMES } from '@hooks/dialogs/useSettingsDialog';
 import { CustomSelect } from '@components/common/CustomSelect';
 
+import { Button } from '../ui/Button';
 /** Human-readable labels for command names */
 function formatCommandName(cmd: string): string {
   return cmd.replace(/_/g, ' ');
@@ -176,13 +177,13 @@ export const KeyBindingEditor: React.FC<KeyBindingEditorProps> = ({ platform }) 
           options={COPY_SOURCES.map((s) => ({ value: s.id, label: s.name }))}
           className="bg-ft2-bg border border-ft2-border text-ft2-text text-[10px] font-mono px-2 py-1 flex-1"
         />
-        <button
+        <Button variant="ghost" size="sm"
           onClick={handleCopyFrom}
           disabled={isCopying}
           className="px-2 py-1 bg-ft2-border text-ft2-text text-[10px] font-mono hover:text-ft2-highlight hover:bg-ft2-header transition-colors disabled:opacity-50"
         >
           {isCopying ? 'Copying...' : 'Apply'}
-        </button>
+        </Button>
       </div>
 
       {/* Search filter */}
@@ -227,19 +228,19 @@ export const KeyBindingEditor: React.FC<KeyBindingEditorProps> = ({ platform }) 
                   )}
                 </td>
                 <td className="px-2 py-1 text-right">
-                  <button
+                  <Button variant="ghost" size="sm"
                     onClick={() => setRebindingCommand(rebindingCommand === cmd ? null : cmd)}
                     className="px-1.5 py-0.5 bg-ft2-border text-ft2-text hover:text-ft2-highlight hover:bg-ft2-header transition-colors text-[9px]"
                   >
                     {rebindingCommand === cmd ? 'Cancel' : 'Rebind'}
-                  </button>
-                  <button
+                  </Button>
+                  <Button variant="ghost" size="sm"
                     onClick={() => removeCustomBinding(combo, platform)}
                     className="ml-1 px-1.5 py-0.5 bg-ft2-border text-ft2-text hover:text-accent-error hover:bg-ft2-header transition-colors text-[9px]"
                     title="Remove binding"
                   >
                     X
-                  </button>
+                  </Button>
                 </td>
               </tr>
             ))}

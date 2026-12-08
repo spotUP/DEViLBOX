@@ -15,6 +15,7 @@ import { FurnaceSongInfoEditor } from './FurnaceSongInfoEditor';
 import { furnaceModuleExportAvailable } from '@/lib/export/FurnaceModuleExporter';
 import { useModalClose } from '@hooks/useDialogKeyboard';
 
+import { Button } from '../ui/Button';
 interface Props {
   isOpen: boolean;
   onClose: () => void;
@@ -131,9 +132,9 @@ export const ModuleInfoModal: React.FC<Props> = ({ isOpen, onClose }) => {
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-2.5 border-b border-dark-border">
           <span className="text-sm font-bold text-text-primary">Module Info</span>
-          <button onClick={onClose} className="text-text-secondary hover:text-text-primary">
+          <Button variant="ghost" size="sm" onClick={onClose} className="text-text-secondary hover:text-text-primary">
             <X size={16} />
-          </button>
+          </Button>
         </div>
 
         {/* Content */}

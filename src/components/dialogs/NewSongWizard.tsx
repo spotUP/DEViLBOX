@@ -20,6 +20,7 @@ import { useModalClose } from '@hooks/useDialogKeyboard';
 import { useNewSongWizard, GROUPED_PRESETS, NEW_SONG_FORMATS } from '@hooks/dialogs/useNewSongWizard';
 import type { StartMode, WizardSelection } from '@hooks/dialogs/useNewSongWizard';
 
+import { Button } from '../ui/Button';
 export const NewSongWizard: React.FC = () => {
   const {
     isOpen,
@@ -57,12 +58,12 @@ export const NewSongWizard: React.FC = () => {
               Step {step} of {stepCount}
             </span>
           </div>
-          <button
+          <Button variant="ghost" size="sm"
             onClick={handleCancel}
             className="p-1 rounded hover:bg-dark-border text-text-muted hover:text-text-primary transition-colors"
           >
             <X size={16} />
-          </button>
+          </Button>
         </div>
 
         {/* Body */}
@@ -91,25 +92,25 @@ export const NewSongWizard: React.FC = () => {
 
         {/* Footer */}
         <div className="flex items-center justify-between px-5 py-3 border-t border-dark-border shrink-0">
-          <button
+          <Button variant="ghost" size="sm"
             onClick={handleCancel}
             className="text-xs text-text-muted hover:text-text-primary transition-colors px-3 py-1.5 rounded hover:bg-dark-border"
           >
             Cancel
-          </button>
+          </Button>
           <div className="flex gap-2">
             {step > 1 && (
-              <button
+              <Button variant="ghost" size="sm"
                 onClick={handleBack}
                 className="flex items-center gap-1.5 text-xs text-text-muted hover:text-text-primary transition-colors px-3 py-1.5 rounded hover:bg-dark-border"
               >
                 <ChevronLeft size={14} />
                 Back
-              </button>
+              </Button>
             )}
-            <button data-ui="button"
+            <Button variant="primary" size="sm"
               onClick={step === 3 ? handleFinish : handleNext}
-              className="flex items-center gap-1.5 text-xs bg-accent-primary text-text-inverse font-semibold px-4 py-1.5 rounded hover:bg-accent-primary/90 transition-colors"
+              className="flex items-center gap-1.5 text-xs bg-accent-primary text-text-inverse px-4 py-1.5 rounded hover:bg-accent-primary/90 transition-colors"
             >
               {nextLabel === 'Finish' ? (
                 <>
@@ -122,7 +123,7 @@ export const NewSongWizard: React.FC = () => {
                   <ChevronRight size={14} />
                 </>
               )}
-            </button>
+            </Button>
           </div>
         </div>
       </div>
@@ -142,7 +143,7 @@ const StepStart: React.FC<StepStartProps> = ({ startMode, onSelectMode }) => (
     <p className="text-sm text-text-muted">How do you want to start?</p>
 
     <div className="grid grid-cols-2 gap-4">
-      <button data-ui="button"
+      <Button variant="default" size="sm"
         onClick={() => onSelectMode('empty')}
         className={`flex flex-col items-center gap-3 p-6 rounded-lg border-2 transition-all ${
           startMode === 'empty'
@@ -157,9 +158,9 @@ const StepStart: React.FC<StepStartProps> = ({ startMode, onSelectMode }) => (
             4 blank channels, default BPM
           </div>
         </div>
-      </button>
+      </Button>
 
-      <button data-ui="button"
+      <Button variant="default" size="sm"
         onClick={() => onSelectMode('browse')}
         className={`flex flex-col items-center gap-3 p-6 rounded-lg border-2 transition-all ${
           startMode === 'browse'
@@ -174,7 +175,7 @@ const StepStart: React.FC<StepStartProps> = ({ startMode, onSelectMode }) => (
             A song in a tracker format, or hardware-specific channels
           </div>
         </div>
-      </button>
+      </Button>
     </div>
   </div>
 );
@@ -252,13 +253,13 @@ const StepPresetBrowser: React.FC<StepPresetBrowserProps> = ({
             <div>
               <div className={groupHeaderClass}>{FORMATS_GROUP_LABEL}</div>
               {filteredFormats.map((format) => (
-                <button
+                <Button variant="ghost" size="sm"
                   key={format.formatId}
                   onClick={() => onSelect({ kind: 'format', formatId: format.formatId })}
                   className={rowClass(selectedFormat?.formatId === format.formatId)}
                 >
                   {format.name}
-                </button>
+                </Button>
               ))}
             </div>
           )}
@@ -268,13 +269,13 @@ const StepPresetBrowser: React.FC<StepPresetBrowserProps> = ({
                 {group.label}
               </div>
               {group.presets.map((preset) => (
-                <button
+                <Button variant="ghost" size="sm"
                   key={preset.id}
                   onClick={() => onSelect({ kind: 'preset', presetId: preset.id })}
                   className={rowClass(selectedPresetId === preset.id)}
                 >
                   {preset.name}
-                </button>
+                </Button>
               ))}
             </div>
           ))}
@@ -389,7 +390,7 @@ const StepInstruments: React.FC<StepInstrumentsProps> = ({
     </p>
 
     <div className="grid grid-cols-2 gap-4">
-      <button data-ui="button"
+      <Button variant="default" size="sm"
         onClick={() => onToggle(true)}
         className={`flex flex-col items-start gap-2 p-4 rounded-lg border-2 transition-all ${
           withInstruments
@@ -404,9 +405,9 @@ const StepInstruments: React.FC<StepInstrumentsProps> = ({
         <span className="text-xs text-text-muted">
           Add {instruments.length} named instruments ready to use
         </span>
-      </button>
+      </Button>
 
-      <button data-ui="button"
+      <Button variant="default" size="sm"
         onClick={() => onToggle(false)}
         className={`flex flex-col items-start gap-2 p-4 rounded-lg border-2 transition-all ${
           !withInstruments
@@ -419,7 +420,7 @@ const StepInstruments: React.FC<StepInstrumentsProps> = ({
           <span className="text-sm font-semibold text-text-primary">Start Empty</span>
         </div>
         <span className="text-xs text-text-muted">No instruments — add your own</span>
-      </button>
+      </Button>
     </div>
 
     {withInstruments && instruments.length > 0 && (

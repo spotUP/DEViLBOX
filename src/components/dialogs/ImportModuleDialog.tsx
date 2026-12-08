@@ -614,7 +614,7 @@ export const ImportModuleDialog: React.FC<ImportModuleDialogProps> = ({
                             <span className="font-semibold">Missing companion file</span>
                             {' '}({comp.description})
                           </span>
-                          <button data-ui="button"
+                          <Button variant="ghost" size="sm"
                             type="button"
                             className="text-xs px-2 py-1 bg-accent-warning/20 border border-accent-warning/40 rounded hover:bg-accent-warning/30 transition-colors cursor-pointer"
                             onClick={() => {
@@ -625,7 +625,7 @@ export const ImportModuleDialog: React.FC<ImportModuleDialogProps> = ({
                             }}
                           >
                             Select companion file
-                          </button>
+                          </Button>
                         </>
                       );
                       return (
@@ -636,7 +636,7 @@ export const ImportModuleDialog: React.FC<ImportModuleDialogProps> = ({
                             {nativeFmt?.key === 'zoundMonitor' ? 'Samples/' : 'Instruments/'}
                           </span>
                           {' '}folder next to this module.
-                          <button data-ui="button"
+                          <Button variant="ghost" size="sm"
                             type="button"
                             className="ml-2 text-xs px-2 py-1 bg-accent-warning/20 border border-accent-warning/40 rounded hover:bg-accent-warning/30 transition-colors cursor-pointer"
                             onClick={() => {
@@ -647,7 +647,7 @@ export const ImportModuleDialog: React.FC<ImportModuleDialogProps> = ({
                             }}
                           >
                             Select {nativeFmt?.key === 'zoundMonitor' ? 'Samples' : 'Instruments'} Folder
-                          </button>
+                          </Button>
                         </span>
                       );
                     })()}

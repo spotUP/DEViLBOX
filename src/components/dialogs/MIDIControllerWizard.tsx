@@ -20,6 +20,7 @@ import {
 import { notify } from '@stores/useNotificationStore';
 import { useModalClose } from '@hooks/useDialogKeyboard';
 
+import { Button } from '../ui/Button';
 type WizardStep = 'detect' | 'select' | 'profile' | 'done';
 
 export const MIDIControllerWizard: React.FC = () => {
@@ -166,9 +167,9 @@ export const MIDIControllerWizard: React.FC = () => {
               <p className="text-[10px] text-text-muted">Connect and configure your controller</p>
             </div>
           </div>
-          <button onClick={handleClose} className="text-text-muted hover:text-text-primary transition-colors p-1">
+          <Button variant="ghost" size="sm" onClick={handleClose} className="text-text-muted hover:text-text-primary transition-colors p-1">
             <X size={16} />
-          </button>
+          </Button>
         </div>
 
         {/* Step indicator */}
@@ -228,10 +229,10 @@ export const MIDIControllerWizard: React.FC = () => {
                 </div>
               )}
 
-              <button data-ui="button"
+              <Button variant="default" size="sm"
                 onClick={handleInit}
                 disabled={initializing}
-                className={`w-full flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-lg transition-colors ${
+                className={`w-full flex items-center justify-center gap-2 px-4 py-2.5 text-sm rounded-lg transition-colors ${
                   initializing
                     ? 'bg-dark-bgSecondary text-text-muted cursor-wait'
                     : 'bg-accent-secondary hover:bg-accent-secondary/80 text-text-primary'
@@ -248,14 +249,14 @@ export const MIDIControllerWizard: React.FC = () => {
                     <ChevronRight size={16} />
                   </>
                 )}
-              </button>
+              </Button>
 
-              <button
+              <Button variant="ghost" size="sm"
                 onClick={handleClose}
                 className="w-full text-center text-xs text-text-muted hover:text-text-secondary transition-colors py-1"
               >
                 Not now — I'll set it up later in Settings
-              </button>
+              </Button>
             </>
           )}
 
@@ -280,7 +281,7 @@ export const MIDIControllerWizard: React.FC = () => {
               <div className="space-y-1.5">
                 <p className="text-[10px] font-semibold text-text-secondary uppercase tracking-wider">Input (knobs, pads, keys)</p>
                 {inputDevices.map(dev => (
-                  <button
+                  <Button variant="default" size="sm"
                     key={dev.id}
                     onClick={() => handleInputSelect(dev.id)}
                     className={`w-full flex items-center gap-3 px-3 py-2.5 rounded-lg border text-left transition-colors ${
@@ -306,7 +307,7 @@ export const MIDIControllerWizard: React.FC = () => {
                         TD-3
                       </span>
                     )}
-                  </button>
+                  </Button>
                 ))}
               </div>
 
@@ -315,7 +316,7 @@ export const MIDIControllerWizard: React.FC = () => {
                 <div className="space-y-1.5">
                   <p className="text-[10px] font-semibold text-text-secondary uppercase tracking-wider">Output (optional, for LEDs/displays)</p>
                   {outputDevices.map(dev => (
-                    <button
+                    <Button variant="default" size="sm"
                       key={dev.id}
                       onClick={() => setChosenOutputId(dev.id)}
                       className={`w-full flex items-center gap-3 px-3 py-2 rounded-lg border text-left transition-colors ${
@@ -326,15 +327,15 @@ export const MIDIControllerWizard: React.FC = () => {
                     >
                       <div className={`w-2 h-2 rounded-full ${chosenOutputId === dev.id ? 'bg-accent-secondary' : 'bg-dark-border'}`} />
                       <p className="text-xs truncate">{dev.name}</p>
-                    </button>
+                    </Button>
                   ))}
                 </div>
               )}
 
-              <button data-ui="button"
+              <Button variant="default" size="sm"
                 onClick={handleConfirmDevice}
                 disabled={!chosenInputId}
-                className={`w-full flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-lg transition-colors ${
+                className={`w-full flex items-center justify-center gap-2 px-4 py-2.5 text-sm rounded-lg transition-colors ${
                   chosenInputId
                     ? 'bg-accent-secondary hover:bg-accent-secondary/80 text-text-primary'
                     : 'bg-dark-bgSecondary text-text-muted cursor-not-allowed'
@@ -342,7 +343,7 @@ export const MIDIControllerWizard: React.FC = () => {
               >
                 Continue
                 <ChevronRight size={16} />
-              </button>
+              </Button>
             </>
           )}
 
@@ -392,7 +393,7 @@ export const MIDIControllerWizard: React.FC = () => {
                   <p className="text-[10px] font-semibold text-text-secondary uppercase tracking-wider">Choose a profile</p>
                   <div className="max-h-[180px] overflow-y-auto space-y-1">
                     {allProfiles.map((profile: ControllerProfile) => (
-                      <button
+                      <Button variant="default" size="sm"
                         key={profile.id}
                         onClick={() => {
                           setManualProfileId(profile.id);
@@ -411,10 +412,10 @@ export const MIDIControllerWizard: React.FC = () => {
                             {profile.pads.length > 0 ? ` • ${profile.pads.length} pads` : ''}
                           </p>
                         </div>
-                      </button>
+                      </Button>
                     ))}
                   </div>
-                  <button
+                  <Button variant="default" size="sm"
                     onClick={() => {
                       setManualProfileId(null);
                       setMatchedProfile(null);
@@ -426,17 +427,17 @@ export const MIDIControllerWizard: React.FC = () => {
                     }`}
                   >
                     <p className="text-xs font-medium">Generic (use MIDI Learn)</p>
-                  </button>
+                  </Button>
                 </div>
               )}
 
-              <button data-ui="button"
+              <Button variant="ghost" size="sm"
                 onClick={() => setStep('done')}
-                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-accent-secondary hover:bg-accent-secondary/80 text-text-primary text-sm font-semibold rounded-lg transition-colors"
+                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-accent-secondary hover:bg-accent-secondary/80 text-text-primary text-sm rounded-lg transition-colors"
               >
                 {matchedProfile ? 'Apply Profile & Finish' : 'Continue with Generic'}
                 <ChevronRight size={16} />
-              </button>
+              </Button>
             </>
           )}
 
@@ -486,13 +487,13 @@ export const MIDIControllerWizard: React.FC = () => {
                 </p>
               </div>
 
-              <button data-ui="button"
+              <Button variant="ghost" size="sm"
                 onClick={handleFinish}
-                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-accent-success hover:bg-accent-success/80 text-text-primary text-sm font-semibold rounded-lg transition-colors"
+                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-accent-success hover:bg-accent-success/80 text-text-primary text-sm rounded-lg transition-colors"
               >
                 <Check size={16} />
                 Done — Start Playing
-              </button>
+              </Button>
             </>
           )}
         </div>

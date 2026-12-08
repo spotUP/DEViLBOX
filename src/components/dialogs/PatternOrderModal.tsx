@@ -10,6 +10,7 @@ import { notify } from '@stores/useNotificationStore';
 import { Plus, Trash2, X } from 'lucide-react';
 import { MusicLineTrackTableEditor } from '@components/tracker/MusicLineTrackTableEditor';
 
+import { Button } from '../ui/Button';
 interface PatternOrderModalProps {
   onClose: () => void;
 }
@@ -122,34 +123,34 @@ export const PatternOrderModal: React.FC<PatternOrderModalProps> = ({ onClose })
               <span className="text-sm text-ft2-textDim">({patternOrder.length} positions)</span>
             )}
           </div>
-          <button
+          <Button variant="default" size="sm"
             onClick={onClose}
             className="p-1 rounded hover:bg-dark-bgHover transition-colors text-ft2-textDim hover:text-ft2-text"
             title="Close"
           >
             <X size={20} />
-          </button>
+          </Button>
         </div>
 
         {/* Controls — hidden for per-channel formats (read-only track tables) */}
         {!hasPerChannelTables && (
           <div className="px-4 py-3 border-b border-ft2-border flex items-center gap-2 bg-dark-bgTertiary">
-            <button data-ui="button"
+            <Button variant="default" size="sm"
               onClick={handleAddCurrent}
               className="px-3 py-2 text-sm bg-dark-bgActive hover:bg-dark-bgHover text-ft2-text border border-ft2-border rounded flex items-center gap-2 transition-colors"
               title="Add current pattern to order"
             >
               <Plus size={14} />
               Add Current Pattern
-            </button>
-            <button data-ui="button"
+            </Button>
+            <Button variant="default" size="sm"
               onClick={handleClearAll}
               className="px-3 py-2 text-sm bg-dark-bgActive hover:bg-dark-bgHover text-ft2-text border border-ft2-border rounded flex items-center gap-2 transition-colors"
               title="Clear all positions"
             >
               <Trash2 size={14} />
               Clear All
-            </button>
+            </Button>
             <div className="ml-auto text-xs text-ft2-textDim">
               Current Pattern: {currentPatternIndex.toString(16).padStart(2, '0').toUpperCase()}
             </div>
