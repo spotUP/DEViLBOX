@@ -17,7 +17,8 @@
  * and has no play-time transpose, so the typed-note rule (docs/FORMAT_TYPED_NOTE_GRID.md) holds with the constant
  * period mapping of periodNotes.ts. The effect of a step shows in the first effect column (amcEffectCell):
  * set period 3xx (xx = grid note of the period), slide 1xx up / 2xx down (xx = period delta per rate ticks),
- * set volume Cxx, arpeggio 0xy (semitones of the second and third periods over the first), filter E0x. Arguments the
+ * set volume Cxx, arpeggio 0xy (semitones of the second and third periods over the first; J00 when its periods are
+ * not whole semitones 0..15 up, e.g. period 0), filter E0x. Arguments the
  * cell cannot show (slide rate, ticks, start period, the arpeggio's other periods) stay in the loaded entry.
  */
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
@@ -139,6 +140,23 @@ export function amcCell(n: AmcNote): Pick<TrackerCell, 'note' | 'instrument' | '
 export const amcSemitones = (from: number, to: number): number =>
   from > 0 && to > 0 ? Math.max(0, Math.min(15, Math.round(12 * Math.log2(from / to)))) : 0;
 
+/** Grid effect type of an arpeggio the 0xy form cannot hold (IT's arpeggio letter J); the cell reads J00. */
+export const AMC_RAW_ARPEGGIO_EFFTYP = 0x13;
+
+/**
+ * The 0xy of an arpeggio, or null when 0xy would misstate it: the eight periods must cycle base, second, third, the
+ * base must be a period and the other two whole semitones (within 0.2) 0..15 above it, not all zero. Otherwise
+ * (krymini title voice 3: periods 0 and $41F9, which map to no note) the cell shows J00 and the entry stays as loaded.
+ */
+function arpeggioXY(a: Uint8Array): number | null {
+  const p = Array.from({ length: 8 }, (_, i) => u16(a, 1 + 2 * i));
+  if (!p[0] || p.some((x, i) => x !== p[i % 3])) return null;
+  const steps = [p[1], p[2]].map((x) => (x > 0 ? 12 * Math.log2(p[0] / x) : -1));
+  if (steps.some((n) => n < -0.2 || n > 15.2 || Math.abs(n - Math.round(n)) > 0.2)) return null;
+  const xy = (Math.round(steps[0]) << 4) | Math.round(steps[1]);
+  return xy || null;
+}
+
 /** What the grid's first effect column shows for an effect entry; the exporter keeps an entry whose cell still reads like this. */
 export function amcEffectCell(e: AmcEffect): Pick<TrackerCell, 'effTyp' | 'eff'> {
   const a = e.args;
@@ -150,10 +168,8 @@ export function amcEffectCell(e: AmcEffect): Pick<TrackerCell, 'effTyp' | 'eff'>
     }
     case AMC_EFFECT_SET_VOLUME: return { effTyp: 0x0c, eff: Math.min(64, u16(a, 1)) };
     case AMC_EFFECT_ARPEGGIO: {
-      // shortcut: an arpeggio whose periods are 0..15 semitones apart nowhere shows as an empty cell (krymini title,
-      // voice 3, holds period 0 and $41F9); it is kept but cannot be cleared from the grid. Upgrade: a second column.
-      const p = u16(a, 1);
-      return { effTyp: 0x00, eff: (amcSemitones(p, u16(a, 3)) << 4) | amcSemitones(p, u16(a, 5)) };
+      const xy = arpeggioXY(a);
+      return xy === null ? { effTyp: AMC_RAW_ARPEGGIO_EFFTYP, eff: 0 } : { effTyp: 0x00, eff: xy };
     }
     case AMC_EFFECT_FILTER: return { effTyp: 0x0e, eff: a[0] & 0x0f };
     default: return { effTyp: 0, eff: 0 };

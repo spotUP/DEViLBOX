@@ -13,7 +13,7 @@ import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { noteToPeriod, periodToGridNote } from '@/lib/amiga/periodNotes';
 import {
   AMC_INSTRUMENTS_OFFSET, AMC_INSTRUMENT_SIZE, AMC_ROWS_PER_PATTERN, AMC_STREAMS_OFFSET, AMC_VOICES, AMC_VOLUME_BASE,
-  AMC_EFFECT_ARPEGGIO, AMC_EFFECT_FILTER, AMC_EFFECT_SET_PERIOD, AMC_EFFECT_SET_VOLUME, AMC_EFFECT_SLIDE,
+  AMC_EFFECT_ARPEGGIO, AMC_EFFECT_FILTER, AMC_EFFECT_SET_PERIOD, AMC_EFFECT_SET_VOLUME, AMC_EFFECT_SLIDE, AMC_RAW_ARPEGGIO_EFFTYP,
   amcCell, amcEffectCell, readAmComposer, type AmcEffect, type AmcNote,
 } from '@/lib/import/formats/AmComposerParser';
 
@@ -30,6 +30,7 @@ const word = (v: number): number[] => [(v >> 8) & 0xff, v & 0xff];
 /** The command an effect cell asks for, or 0 when the cell holds no AM-Composer effect. */
 function cellCommand(effTyp: number, eff: number): number {
   if (effTyp === 0x00) return eff ? AMC_EFFECT_ARPEGGIO : 0;
+  if (effTyp === AMC_RAW_ARPEGGIO_EFFTYP) return AMC_EFFECT_ARPEGGIO;
   if (effTyp === 0x01 || effTyp === 0x02) return AMC_EFFECT_SLIDE;
   if (effTyp === 0x03) return AMC_EFFECT_SET_PERIOD;
   if (effTyp === 0x0c) return AMC_EFFECT_SET_VOLUME;
@@ -54,6 +55,8 @@ function effectArgs(command: number, effTyp: number, eff: number, e: AmcEffect |
     }
     case AMC_EFFECT_SET_VOLUME: return [a ? a[0] : 0, ...word(Math.min(64, eff))];
     case AMC_EFFECT_ARPEGGIO: {
+      // J00 has no periods of its own: only the loaded entry's can be kept.
+      if (effTyp === AMC_RAW_ARPEGGIO_EFFTYP) return a;
       const base = a ? (a[1] << 8) | a[2] : period;
       if (!base) return null;
       const three = [base, Math.round(base / 2 ** ((eff >> 4) / 12)), Math.round(base / 2 ** ((eff & 0x0f) / 12))];

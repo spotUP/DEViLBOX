@@ -114,4 +114,54 @@ describe('AM-Composer step grid', () => {
     const sample = new DataView(raw.buffer).getUint32(0x48);
     expect(Buffer.from(out.data.subarray(sample - 14)).equals(Buffer.from(raw.subarray(sample)))).toBe(true);
   });
+
+  it('shows every arpeggio, J00 for periods that map to no note, and a cleared one stays cleared', async () => {
+    for (const file of ['krymini jingle 1.amc', 'krymini title.amc']) {
+      const { raw, song } = load(file);
+      for (const [ch, list] of readAmComposer(raw)!.effects.entries()) {
+        for (const e of list) expect(cellAt(song, ch, e.step).effTyp || cellAt(song, ch, e.step).eff, `${file} voice ${ch + 1} step ${e.step}`).toBeTruthy();
+      }
+    }
+    const { raw, song } = load('krymini title.amc');
+    const before = readAmComposer(raw)!;
+    const arps = before.effects[2].filter((e) => e.command === 4);
+    // voice 3: periods $8F, 0, $41F9 (and $97, $71, $C0C6) are not whole semitones up from the base
+    expect(arps.map((e) => e.step)).toEqual([273, 275, 277, 279]);
+    for (const e of arps) expect(cellAt(song, 2, e.step)).toMatchObject({ effTyp: 0x13, eff: 0 });
+
+    Object.assign(cellAt(song, 2, 273), { effTyp: 0, eff: 0 });
+    Object.assign(cellAt(song, 2, 277), { effTyp: 0, eff: 0 });
+    const out = await exportAmComposer(song);
+    expect(out.warnings).toEqual([]);
+    expect(out.data.length).toBe(raw.length - 2 * 20);
+    const after = readAmComposer(out.data)!;
+    expect(after.notes).toEqual(before.notes);
+    expect(after.effects[2]).toEqual(before.effects[2].filter((e) => e.step !== 273 && e.step !== 277));
+    const reloaded = parseAmComposerFile(out.data.buffer.slice(0) as ArrayBuffer, 'x.amc')!;
+    expect(cellAt(reloaded, 2, 273)).toMatchObject({ effTyp: 0, eff: 0 });
+    expect(cellAt(reloaded, 2, 275)).toMatchObject({ effTyp: 0x13, eff: 0 });
+    expect(cellAt(reloaded, 2, 277)).toMatchObject({ effTyp: 0, eff: 0 });
+  });
+
+  it('writes a typed set period and filter effect, and the saved module loads them back', async () => {
+    const { raw, song } = load('krymini title.amc');
+    const before = readAmComposer(raw)!;
+    const taken = new Set(before.effects[0].map((e) => e.step));
+    const [a, b] = [10, 11].map((s) => { let x = s; while (taken.has(x)) x += 2; return x; });
+    const note = before.notes[0].map((n) => cellAt(song, 0, n.step).note).find((n) => n > 0 && noteToPeriod(n) > 0)!;
+    Object.assign(cellAt(song, 0, a), { effTyp: 0x03, eff: note });
+    Object.assign(cellAt(song, 0, b), { effTyp: 0x0e, eff: 0x01 });
+
+    const out = await exportAmComposer(song);
+    expect(out.warnings).toEqual([]);
+    expect(out.data.length).toBe(raw.length + (3 + 3) + (3 + 1));
+    const after = readAmComposer(out.data)!;
+    const p = noteToPeriod(note);
+    expect(after.effects[0].find((e) => e.step === a)).toEqual({ step: a, command: 1, args: Uint8Array.from([0, p >> 8, p & 0xff]) });
+    expect(after.effects[0].find((e) => e.step === b)).toEqual({ step: b, command: 7, args: Uint8Array.from([1]) });
+    expect(after.effects[0].length).toBe(before.effects[0].length + 2);
+    const reloaded = parseAmComposerFile(out.data.buffer.slice(0) as ArrayBuffer, 'x.amc')!;
+    expect(cellAt(reloaded, 0, a)).toMatchObject({ effTyp: 0x03, eff: note });
+    expect(cellAt(reloaded, 0, b)).toMatchObject({ effTyp: 0x0e, eff: 0x01 });
+  });
 });
