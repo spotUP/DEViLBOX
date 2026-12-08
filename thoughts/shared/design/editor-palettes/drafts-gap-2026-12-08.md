@@ -1,8 +1,8 @@
 # DRAFTS-R gap table (2026-12-08, measured from palettes.json + formatThemeRegistry)
 
 cards 149
-- done: 104
-- BLOCKED: owner-driven Amiga screenshot round: 36
+- done: 107
+- BLOCKED: owner-driven Amiga screenshot round: 33
 - OPEN: needs a loader key: 4
 - OPEN: better source wanted: 5
 
@@ -28,13 +28,13 @@ cards 149
 | Amiga: NoiseTracker | registered (palette, 16/17 measured); keys nst,uade_nt | - | done |
 | Amiga: AHX | registered (palette, 16/17 measured); keys hvl.ahx,uade_thx | - | done |
 | Amiga: OctaMED | registered (palette, 15/17 measured); keys med,mmdc | - | done |
-| Amiga: Oktalyzer | registered (palette, 13/17 measured); keys okt | low-confidence sample | BLOCKED: owner-driven Amiga screenshot round |
+| Amiga: Oktalyzer | registered (palette, 13/17 measured); keys okt | - | done |
 | Amiga: Future Composer | registered (palette, 14/17 measured); keys fc | - | done |
 | Amiga: Fred Editor | registered (palette, 13/17 measured); keys fred,uade_fredmon | - | done |
 | Amiga: Sonic Arranger | registered (palette, 13/17 measured); keys sonicarranger,sonicarrangersas,uade_sa_p,uade_sa_old | - | done |
 | Amiga: TFMX Editor | registered (palette, 13/17 measured); keys tfmx,uade_tfmxpro,uade_tfmx1_5,uade_tfhd1_5 +1 | low-confidence sample | BLOCKED: owner-driven Amiga screenshot round |
-| Amiga: MusicLine Editor | registered (palette, 13/17 measured); keys musicline | low-confidence sample | BLOCKED: owner-driven Amiga screenshot round |
-| Amiga: Symphonie Pro | registered (palette, 13/17 measured); keys symphoniepro | low-confidence sample | BLOCKED: owner-driven Amiga screenshot round |
+| Amiga: MusicLine Editor | registered (palette, 13/17 measured); keys musicline | - | done |
+| Amiga: Symphonie Pro | registered (palette, 13/17 measured); keys symphoniepro | - | done |
 | Amiga: Music Assembler | registered (palette, 13/17 measured); keys musicassembler | low-confidence sample | BLOCKED: owner-driven Amiga screenshot round |
 | Amiga: MultiMedia Sound | registered (palette, 14/17 measured); keys multimediasound | low-confidence sample | BLOCKED: owner-driven Amiga screenshot round |
 | Vectrex | registered (card colours); keys fur.chip17.vectrex | - | done |

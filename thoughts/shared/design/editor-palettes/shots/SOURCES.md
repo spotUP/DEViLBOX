@@ -129,3 +129,5 @@ Tried for all 22: Pouet API search by name and by broad terms (sound, music, tra
 Tried in addition for SidMon, Game Music Creator, Face the Music, Digital Sound Studio: WebSearch screenshot and YouTube queries (no image URL), Demozoo API (403), Aminet pages (no preview image), gvp-m.com DSS page (no images), discmaster.textfiles.com (text docs only).
 Dead: exotica.org.uk (browser check blocks fetches), Wayback CDX for exotica images (error page), happy-bose-fbab40.netlify.com/nostalgia (404).
 Untried leads: widerscreen.fi trackers article; cdm.link soft synths of the Amiga; archive.org Amiga Format / Amiga Computing 1989 scans (Game Music Creator); muzines.co.uk (Digital Sound Studio).
+
+oktalyzer.gif (2026-12-08): https://robotplanet.dk/amiga/oktalyzer/main_page.gif, Oktalyzer 1.57 emulator capture, 704x554 indexed GIF, 6 colours. Replaces the YouTube frame oktalyzer.jpg as the card shot (jpg kept).

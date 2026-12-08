@@ -912,22 +912,22 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     },
     "oktalyzer": {
       "roles": {
-        "rowBg": "#000020",
-        "rowAltBg": "#000020",
-        "cursorRowBg": "#b2b2be",
-        "cursorRowText": "#000020",
-        "note": "#b2b2be",
-        "instrument": "#b2b2be",
-        "volume": "#b2b2be",
-        "effect": "#b2b6c2",
-        "effectParam": "#b2b6c2",
-        "rowNumber": "#b2b2be",
-        "rowNumberBeat": "#b2b2be",
-        "channelHeaderBg": "#000020",
-        "channelHeaderText": "#ffffff",
-        "rowAltBg2": "#000020",
-        "cursorBg": "#b2b2be",
-        "cursorText": "#000020"
+        "rowBg": "#000000",
+        "rowAltBg": "#000000",
+        "cursorRowBg": "#ffffff",
+        "cursorRowText": "#000000",
+        "note": "#ffffff",
+        "instrument": "#ffffff",
+        "volume": "#ffffff",
+        "effect": "#ffffff",
+        "effectParam": "#ffffff",
+        "rowNumber": "#ffffff",
+        "rowNumberBeat": "#ffffff",
+        "channelHeaderBg": "#221144",
+        "channelHeaderText": "#44ccaa",
+        "rowAltBg2": "#000000",
+        "cursorBg": "#ffffff",
+        "cursorText": "#000000"
       }
     },
     "digibooster": {
@@ -1115,9 +1115,9 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     "musicline-editor": {
       "roles": {
         "rowBg": "#aaaaaa",
-        "rowAltBg": "#9c9c9c",
-        "cursorRowBg": "#506ea4",
-        "cursorRowText": "#1c1c1c",
+        "rowAltBg": "#aaaaaa",
+        "cursorRowBg": "#6688bb",
+        "cursorRowText": "#000000",
         "note": "#000000",
         "instrument": "#000000",
         "volume": "#000000",
@@ -1126,16 +1126,16 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowNumber": "#000000",
         "rowNumberBeat": "#000000",
         "channelHeaderBg": "#aaaaaa",
-        "channelHeaderText": "#f7f9f8",
-        "rowAltBg2": "#9c9c9c",
-        "cursorBg": "#506ea4",
-        "cursorText": "#1c1c1c"
+        "channelHeaderText": "#ffffff",
+        "rowAltBg2": "#aaaaaa",
+        "cursorBg": "#6688bb",
+        "cursorText": "#000000"
       },
       "chrome": {
         "panel": "#aaaaaa",
-        "bevelLight": "#f0f8f4",
-        "bevelDark": "#000400",
-        "text": "#1c1c1c"
+        "bevelLight": "#ffffff",
+        "bevelDark": "#000000",
+        "text": "#000000"
       }
     },
     "graoumf-tracker": {
@@ -1167,28 +1167,28 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     },
     "symphonie-pro": {
       "roles": {
-        "rowBg": "#949494",
-        "rowAltBg": "#878787",
+        "rowBg": "#aaaaaa",
+        "rowAltBg": "#aaaaaa",
         "cursorRowBg": "#da030a",
-        "cursorRowText": "#1a1a1a",
-        "note": "#1a1a1a",
-        "instrument": "#1a1a1a",
-        "volume": "#1a1a1a",
-        "effect": "#1a1a1a",
-        "effectParam": "#1a1a1a",
-        "rowNumber": "#1a1a1a",
-        "rowNumberBeat": "#1a1a1a",
-        "channelHeaderBg": "#949494",
-        "channelHeaderText": "#1a1a1a",
-        "rowAltBg2": "#878787",
+        "cursorRowText": "#000000",
+        "note": "#000000",
+        "instrument": "#000000",
+        "volume": "#000000",
+        "effect": "#000000",
+        "effectParam": "#000000",
+        "rowNumber": "#000000",
+        "rowNumberBeat": "#000000",
+        "channelHeaderBg": "#aaaaaa",
+        "channelHeaderText": "#000000",
+        "rowAltBg2": "#aaaaaa",
         "cursorBg": "#da030a",
-        "cursorText": "#1a1a1a"
+        "cursorText": "#000000"
       },
       "chrome": {
-        "panel": "#959595",
-        "bevelLight": "#d0d0d0",
-        "bevelDark": "#303030",
-        "text": "#1c1c1c"
+        "panel": "#aaaaaa",
+        "bevelLight": "#ffffff",
+        "bevelDark": "#000000",
+        "text": "#000000"
       }
     },
     "music-assembler": {
@@ -4334,16 +4334,16 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
     "grid": "ml",
     "font": "topaz",
     "bevel": [
-      "#f0f8f4",
-      "#000400"
+      "#ffffff",
+      "#000000"
     ]
   },
   "symphonie-pro": {
     "grid": "sym",
     "font": "topaz",
     "bevel": [
-      "#d0d0d0",
-      "#303030"
+      "#ffffff",
+      "#000000"
     ]
   },
   "music-assembler": {
