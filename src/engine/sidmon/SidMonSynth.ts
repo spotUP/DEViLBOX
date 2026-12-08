@@ -38,6 +38,7 @@ import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { SidMonEngine } from './SidMonEngine';
 import { Sd2Engine } from '../sidmon2/Sd2Engine';
 import { keyboardModuleOnNuade } from '@/engine/nuade/nuadeKeyboard';
+import { afterVoiceSetup } from '@/engine/wasm/afterVoiceSetup';
 
 /** A keyboard key (MIDI) to the replayer's note index: grid note = key - 11 (xmConversions), index = grid note - 12. */
 export const sd2NoteForKey = (key: number): number => key - 11 - 12;
@@ -76,7 +77,15 @@ export class SidMonSynth implements DevilboxSynth {
     await this.engine.ready();
   }
 
-  async setInstrument(config: SidMonConfig): Promise<void> {
+  /** The player setup in flight: a key pressed before it finishes plays once it does, not dropped (as FCSynth). */
+  private _setup: Promise<void> | null = null;
+
+  setInstrument(config: SidMonConfig): Promise<void> {
+    this._setup = this.loadInstrument(config);
+    return this._setup;
+  }
+
+  private async loadInstrument(config: SidMonConfig): Promise<void> {
     await this.engine.ready();
 
     if (this._playerHandle >= 0) {
@@ -123,7 +132,10 @@ export class SidMonSynth implements DevilboxSynth {
       });
       return;
     }
-    if (this._playerHandle < 0) return;
+    if (this._playerHandle < 0) {
+      afterVoiceSetup(this._setup, () => this._playerHandle >= 0, () => this.triggerAttack(note, time, velocity));
+      return;
+    }
 
     let midiNote: number;
     if (typeof note === 'string') {
@@ -148,7 +160,10 @@ export class SidMonSynth implements DevilboxSynth {
   triggerRelease(_note?: string | number, time?: number): void {
     if (this._disposed) return;
     if (this._songSlot > 0) { Sd2Engine.getInstance().noteOff(); return; }
-    if (this._playerHandle < 0) return;
+    if (this._playerHandle < 0) {
+      afterVoiceSetup(this._setup, () => this._playerHandle >= 0, () => this.triggerRelease(_note, time));
+      return;
+    }
     this.engine.sendMessage({ type: 'noteOff', handle: this._playerHandle, atTime: time });
   }
 
