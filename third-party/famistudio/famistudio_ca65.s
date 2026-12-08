@@ -2012,6 +2012,27 @@ famistudio_get_note_pitch:
     famistudio_get_note_pitch_macro 0, 0, famistudio_note_table_lsb, famistudio_note_table_msb
     rts
 
+; DEViLBOX: Furnace clamps the 2A03 pulse/triangle period to 0..2047 (nes.cpp:394-395); unclamped, a fine pitch on a 2047 note
+; wraps through the 3-bit high byte (Future_Re-ference pulse2 2047+6 -> period 5, silent). [in/out] famistudio_ptr1 = period.
+; A subroutine, not inline in famistudio_update_channel_sound: three inline copies pushed infinity.fur out of the FDS RAM.
+famistudio_clamp_2a03_period:
+    lda famistudio_ptr1+1
+    cmp #8
+    bcc @ok
+    asl a ; carry = sign: a negative period clamps to 0
+    lda #0
+    bcs @set
+    lda #7
+    sta famistudio_ptr1+1
+    lda #$ff
+    sta famistudio_ptr1+0
+    rts
+@set:
+    sta famistudio_ptr1+0
+    sta famistudio_ptr1+1
+@ok:
+    rts
+
 .if FAMISTUDIO_EXP_VRC6
 famistudio_get_note_pitch_vrc6_saw:
     famistudio_get_note_pitch_macro 0, 0, famistudio_saw_note_table_lsb, famistudio_saw_note_table_msb
@@ -2162,6 +2183,7 @@ famistudio_get_note_pitch_vrc6_saw:
     .endif
 
     .if idx < 3
+        jsr famistudio_clamp_2a03_period
         ; DEViLBOX: while a Furnace 13xy/14xy sweep or 19xx linear counter runs, a $4002/$4003 ($400A/$400B) rewrite
         ; cancels it; Furnace writes the period only when it changes (nes.cpp freqChanged) or on a sweep attack (prevFreq=-1).
         lda famistudio_chn_hold+idx
