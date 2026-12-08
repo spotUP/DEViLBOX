@@ -2253,7 +2253,11 @@ famistudio_get_note_pitch_vrc6_saw:
         .endif
         ora famistudio_env_value+env_offset+FAMISTUDIO_ENV_VOLUME_OFF
         tax
+        .if idx < 4 || (FAMISTUDIO_EXP_MMC5 && (idx = FAMISTUDIO_MMC5_CH0_IDX || idx = FAMISTUDIO_MMC5_CH1_IDX))
+        lda famistudio_volume_table_2a03, x ; DEViLBOX: nes.cpp / mmc5.cpp scale with the song's compat flags
+        .else
         lda famistudio_volume_table, x 
+        .endif
     .else
         lda famistudio_env_value+env_offset+FAMISTUDIO_ENV_VOLUME_OFF
     .endif
@@ -7783,6 +7787,33 @@ famistudio_volume_table:
     .byte $00, $00, $01, $02, $03, $04, $05, $06, $07, $08, $09, $0a, $0b, $0c, $0d, $0e
     .byte $00, $01, $02, $03, $04, $05, $06, $07, $08, $09, $0a, $0b, $0c, $0d, $0e, $0f
 
+
+; DEViLBOX: 2A03 + MMC5 pulse copy. Furnace nes.cpp / mmc5.cpp scale with VOL_SCALE_LINEAR_BROKEN (compat newVolumeScaling
+; off: max(0, a+b-15); ceilVolumeScaling: ceil), N163 / VRC6 always floor. buildFamistudioRom (famistudioSong.ts) rewrites
+; this copy to the song's scaling; it must follow famistudio_volume_table directly (found as the two stock tables in a row).
+; The FDS disk program has no 256 bytes to spare (infinity.fur): there the 2A03 shares the floor table and the exporter bakes.
+.if FAMISTUDIO_EXP_FDS
+famistudio_volume_table_2a03 = famistudio_volume_table
+.else
+famistudio_volume_table_2a03:
+    .byte $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00
+    .byte $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $00, $01
+    .byte $00, $00, $00, $00, $00, $00, $00, $00, $01, $01, $01, $01, $01, $01, $01, $02
+    .byte $00, $00, $00, $00, $00, $01, $01, $01, $01, $01, $02, $02, $02, $02, $02, $03
+    .byte $00, $00, $00, $00, $01, $01, $01, $01, $02, $02, $02, $02, $03, $03, $03, $04
+    .byte $00, $00, $00, $01, $01, $01, $02, $02, $02, $03, $03, $03, $04, $04, $04, $05
+    .byte $00, $00, $00, $01, $01, $02, $02, $02, $03, $03, $04, $04, $04, $05, $05, $06
+    .byte $00, $00, $00, $01, $01, $02, $02, $03, $03, $04, $04, $05, $05, $06, $06, $07
+    .byte $00, $00, $01, $01, $02, $02, $03, $03, $04, $04, $05, $05, $06, $06, $07, $08
+    .byte $00, $00, $01, $01, $02, $03, $03, $04, $04, $05, $06, $06, $07, $07, $08, $09
+    .byte $00, $00, $01, $02, $02, $03, $04, $04, $05, $06, $06, $07, $08, $08, $09, $0a
+    .byte $00, $00, $01, $02, $02, $03, $04, $05, $05, $06, $07, $08, $08, $09, $0a, $0b
+    .byte $00, $00, $01, $02, $03, $04, $04, $05, $06, $07, $08, $08, $09, $0a, $0b, $0c
+    .byte $00, $00, $01, $02, $03, $04, $05, $06, $06, $07, $08, $09, $0a, $0b, $0c, $0d
+    .byte $00, $00, $01, $02, $03, $04, $05, $06, $07, $08, $09, $0a, $0b, $0c, $0d, $0e
+    .byte $00, $01, $02, $03, $04, $05, $06, $07, $08, $09, $0a, $0b, $0c, $0d, $0e, $0f
+
+.endif
 .endif
 
 

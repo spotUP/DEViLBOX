@@ -58,7 +58,9 @@ export interface FamistudioSong { /** Initial tempo accumulator (8.8; 0x600 = en
   /** Furnace A-4 tuning (Hz); buildFamistudioRom retunes the player's note table to it. */ tuning?: number
   /** Furnace 2A03 clock (clockSel): the note table rounds on its grid. */ clock?: number
   /** PAL 2A03 song (clockSel=1, no expansion chip): built for the PAL player (player-pal, 50 Hz frames, PAL periods). */ pal?: boolean
-  /** FDS song with linear pitch off: Furnace 0.6.8.3 truncates the FDS base frequency (int baseFreq = double calcBaseFreq). */ fdsTruncate?: boolean }
+  /** FDS song with linear pitch off: Furnace 0.6.8.3 truncates the FDS base frequency (int baseFreq = double calcBaseFreq). */ fdsTruncate?: boolean
+  /** Song with Furnace's subtractive (newVolumeScaling off) or ceil volume scaling: buildFamistudioRom rewrites the player's
+   *  2A03 / MMC5 pulse volume table (famistudio_volume_table_2a03) to it. */ volScaling?: { newVolumeScaling: boolean; ceilVolumeScaling: boolean } }
 
 class Lossy {
   private counts = new Map<string, number>();
@@ -794,6 +796,14 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
   // the log / ceil compat scalings keep the baked-envelope path.
   const fdsChanOp = fds && m.compatFlags?.newVolumeScaling !== false && !m.compatFlags?.ceilVolumeScaling;
   const volMax = (ch: number): number => (vrc6 && ch === 7 ? 63 : fds && ch === 5 ? 32 : 15); // VRC6 saw 0-63, FDS 0-32
+  // Furnace scales channel volume x macro with the compat flags (VOL_SCALE_LINEAR_BROKEN) on 2A03 (nes.cpp), MMC5 pulses and FDS;
+  // N163 (n163.cpp) and VRC6 (vrc6.cpp) always floor. The 2A03 / MMC5 pulses read famistudio_volume_table_2a03, rewritten to the
+  // song's scaling (buildFamistudioRom); N163 / VRC6 pulses read the floor table. Other chips keep the default-flags-only rule.
+  const volTablePatch = m.compatFlags?.newVolumeScaling === false || !!m.compatFlags?.ceilVolumeScaling;
+  // The FDS player shares the floor table with the 2A03 (no room for the copy), so FDS songs keep baking the 2A03 channels.
+  const table2a03 = (ch: number): boolean => !fds && (ch < DPCM_CH || (mmc5 && (ch === 5 || ch === 6)));
+  const floorCh = (ch: number): boolean => (n163 || vrc6) && ch >= 5;
+  const volFlags = (ch: number): typeof m.compatFlags | undefined => (floorCh(ch) ? undefined : m.compatFlags);
   // Furnace volume (0-max) -> FamiStudio envelope units 0-15: the player ORs the envelope into the volume-track nibble, so a value past 15 indexes the next row.
   const volUnits = (max: number): ((v: number) => number) | undefined => (max === 63 ? (v) => Math.round(v / 4) : max === 32 ? (v) => Math.min(32, v) : undefined); // FDS: raw 0-32 envelope
   if (mmc5) lossy.add('MMC5 PCM channel (FamiStudio engine has no MMC5 PCM; dropped)');
@@ -1820,7 +1830,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
               // shortcut: assumes no note-off since the bake, upgrade if a released note takes a volume row.
               const at = seq[ri].frame - bake.frame, vals = bake.vals.length ? bake.vals : [15];
               const rest = bake.loop >= 0 && at >= bake.loop ? vals.slice(bake.loop, bake.release >= 0 ? bake.release : undefined) : vals.slice(Math.min(at, vals.length - 1));
-              const envAt = (v: number, L: number): number => (fds && ch === 5 ? fdsVol(v, L, m.compatFlags) : scaleVol(v, L, m.compatFlags)); // FDS: raw 0-32 volumes
+              const envAt = (v: number, L: number): number => (fds && ch === 5 ? fdsVol(v, L, m.compatFlags) : scaleVol(v, L, volFlags(ch))); // FDS: raw 0-32 volumes
               const romAt = (c: number, L: number): number => (fds && ch === 5 ? fdsTrackVol(c, envAt(bake!.vol, L)) : Math.floor((c * envAt(bake!.vol, L)) / 15));
               const furAt = (L: number): number => envAt(fds && ch === 5 ? furRaw : furVol, L);
               const err = (c: number): number => rest.reduce((a, L) => a + Math.abs(romAt(c, L) - furAt(L)), 0);
@@ -1840,7 +1850,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             } else if (stuckOk && n > 0 && volRun && !curIns?.macros.some((x) => x.code === MACRO_VOL && x.length > 0)) {
               const { vals, loop, release } = volRun, at = Math.max(0, seq[ri].frame - volRun.frame - 1); // the row runs before this tick's macro step
               // macroInt: a finished macro (no loop, no release hold) clears has, so the command sets outVol as usual
-              if (at < vals.length - 1 || loop >= 0 || release >= 0) stuck = scaleVol(volRun.vol, vals.length ? vals[at < vals.length ? at : loop >= 0 ? loop + ((at - loop) % (vals.length - loop)) : vals.length - 1] : 15, m.compatFlags);
+              if (at < vals.length - 1 || loop >= 0 || release >= 0) stuck = scaleVol(volRun.vol, vals.length ? vals[at < vals.length ? at : loop >= 0 ? loop + ((at - loop) % (vals.length - loop)) : vals.length - 1] : 15, volFlags(ch));
             } else if (!(baked && n === 0) && cell.volume !== lastVol) { ops.push(0x70 | furVol); lastVol = cell.volume; } }
           }
           if (volSlide !== null) {
@@ -1859,7 +1869,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             // The floored volume table (famistudio_ca65.s, floor(c * e / 15)) already plays Furnace's linear floor scaling from
             // channel volume + raw macro, so only the other scalings bake. A baked v caps later louder volume rows at v
             // (infinity order 6 row 60 pulse 2: G-3 v14 then v15 under macro 13 played 12, Furnace 13).
-            const tableExact = volMax(ch) === 15 && !(fds && ch === 5) && m.compatFlags?.newVolumeScaling !== false && !m.compatFlags?.ceilVolumeScaling;
+            const tableExact = volMax(ch) === 15 && !(fds && ch === 5) && (table2a03(ch) || floorCh(ch) || !volTablePatch);
             baked = ch !== DPCM_CH && ch !== 2 && !!volMac && !tableExact && (fds && ch === 5 ? !fdsChanOp && furRaw < 32 : furVol < 15) && !slideOps.length;
             if (fds && ch === 5 && !fdsChanOp && !volMac && furRaw < 32 && (furRaw > 28 || furRaw & 1)) lossy.add(FDS_VOL_LOSSY); // channel volume 14 * 2 = 28 is the top below raw 32
             const key0 = idx + (baked ? KEY_BAKE * (1 + (fds && ch === 5 ? furRaw : furVol)) : 0); // FDS: raw 0-32, scaled once in the 32 domain
@@ -2274,7 +2284,8 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     const bakedVol = (): number => {
       const fdsBake = fds && exp;
       const f = macroFrames(pick(MACRO_VOL)!, 'vol', lossy, fdsBake ? undefined : volStep, macroRate, m.version, ph);
-      return envId(encodeEnvelope(f.vals.map((v) => (fdsBake ? fdsVol(bake, v, m.compatFlags) : scaleVol(bake, v, m.compatFlags))), f.loop, f.release, 'vol'));
+      const flags = vrc6 && ins?.type === VRC6_SAW_INS ? undefined : m.compatFlags; // vrc6.cpp floors the saw whatever the compat flags
+      return envId(encodeEnvelope(f.vals.map((v) => (fdsBake ? fdsVol(bake, v, m.compatFlags) : scaleVol(bake, v, flags))), f.loop, f.release, 'vol'));
     };
     const vol = bake >= 0 ? bakedVol() : fds && exp && !pick(MACRO_VOL) ? envId(encodeEnvelope([32], -1, -1, 'vol')) : slot(MACRO_VOL, 'vol', volStep); // FDS: no macro = fds.cpp gain 32
     if (!exp) {
@@ -2502,7 +2513,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     for (const [off, target] of fixups[c]) put(at + off, streamAddr[c] + target);
     for (const [off, id] of envFixups[c]) put(at + off, envAddr[id]);
   });
-  return { music, ...(banked ? { banks, chnBank } : {}), dpcm: Uint8Array.from(dpcm), sizes: { header: smpOff, samples: envOff - smpOff, envelopes: envEnd - envOff, streams: streams.map((st) => st.length) }, lossy: lossy.list(), pitchLossy, tempoAcc, rowFrames: rowFrameT, channelsWithNotes, firstNotes, firstNoteFrames, tuning: m.tuning, clock, pal: pal || undefined, chip, n163Channels: n163Ch?.build, ...(fds && !linear ? { fdsTruncate: true } : {}) };
+  return { music, ...(banked ? { banks, chnBank } : {}), dpcm: Uint8Array.from(dpcm), sizes: { header: smpOff, samples: envOff - smpOff, envelopes: envEnd - envOff, streams: streams.map((st) => st.length) }, lossy: lossy.list(), pitchLossy, tempoAcc, rowFrames: rowFrameT, channelsWithNotes, firstNotes, firstNoteFrames, tuning: m.tuning, clock, pal: pal || undefined, chip, n163Channels: n163Ch?.build, ...(fds && !linear ? { fdsTruncate: true } : {}), ...(volTablePatch && !fds ? { volScaling: { newVolumeScaling: m.compatFlags?.newVolumeScaling !== false, ceilVolumeScaling: !!m.compatFlags?.ceilVolumeScaling } } : {}) };
 }
 
 /** Player image for the song (public/nes/famistudio/<name>.nes / .json): VRC6 on mapper 24, MMC5 on mapper 5, one build per
@@ -2569,8 +2580,20 @@ export function buildFamistudioRom(player: Uint8Array, meta: FamistudioMeta, son
   // Always rewrite: also saturates notes below A-1 at 2047 like Furnace (nes.cpp: if (freq>2047) freq=2047), where the
   // stock table's 12-bit periods wrap in $4003/$400B and sound high.
   retuneNoteTable(rom, song.tuning || 440, song.clock ?? NES_NTSC, !!song.pal);
+  if (song.volScaling) rescaleVolumeTable2a03(rom, song.volScaling);
   if (song.chip === 'fds') retuneFdsNoteTable(rom, song.tuning || 440, song.clock ?? NES_NTSC, !!song.fdsTruncate);
   return rom;
+}
+
+/** Rewrite famistudio_volume_table_2a03 (256 bytes, index channel volume << 4 | envelope, stock floor(c * e / 15)) to the song's
+ *  Furnace scaling (scaleVol). The player places it right after the floor famistudio_volume_table, so it is the second half of
+ *  the only run of two stock tables in a row. */
+function rescaleVolumeTable2a03(rom: Uint8Array, flags: NonNullable<FamistudioSong['volScaling']>): void {
+  const ref = Uint8Array.from({ length: 512 }, (_, i) => Math.floor((((i >> 4) & 15) * (i & 15)) / 15));
+  let at = -1;
+  for (let i = 0; i + ref.length <= rom.length && at < 0; i++) if (rom[i] === 0 && ref.every((b, k) => rom[i + k] === b)) at = i + 256;
+  if (at < 0) throw new Error('FamiStudio 2A03 volume table not found in the player ROM: cannot apply the song volume scaling');
+  for (let i = 0; i < 256; i++) rom[at + i] = scaleVol(i >> 4, i & 15, flags);
 }
 
 /** famistudio_fds_note_table entry n (index 70 = A-4 at `a4` Hz): FDS frequency register = f * 2^22 / clock. The stock
