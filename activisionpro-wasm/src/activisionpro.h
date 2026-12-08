@@ -26,6 +26,8 @@ size_t avp_render(AvpModule* module, float* interleaved_stereo, size_t frames);
 size_t avp_render_multi(AvpModule* module, float* ch0, float* ch1, float* ch2, float* ch3, size_t frames);
 
 bool avp_has_ended(const AvpModule* module);
+// Keyboard preview: sound instrument `instrument` at Amiga `period` on voice 0 (song parse paused); period 0 releases.
+int avp_key(AvpModule* module, int instrument, int period);
 
 // The replayer's own step counter (0-based) and the live track swap for edits.
 uint32_t avp_get_step(const AvpModule* module);

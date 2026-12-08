@@ -248,6 +248,10 @@ typedef struct AvpModule {
     // (speed variation lets some ticks wait). The grid row of the playhead.
     uint32_t step_count;
 
+    // Keyboard preview (avp_key): voice 0 sounds a held key while the song's track parse pauses.
+    bool key_mode;
+    bool key_fresh;
+
     // The raw file data for re-reading during identification
     const uint8_t* file_data;
     size_t file_size;
@@ -876,6 +880,12 @@ static bool avp_load_sample_data(AvpModule* m, AvpReader* r) {
             if (!m->samples[i].sample_data) return false;
             if (avp_reader_read_signed(r, m->samples[i].sample_data, length) != length)
                 return false;
+            // The header's word counts can run past the stored bytes (Amiga reads the next chip RAM); keep
+            // play and loop inside this sample's buffer.
+            AvpSample* s = &m->samples[i];
+            if (s->length > length / 2) s->length = (uint16_t)(length / 2);
+            if (s->loop_start > s->length) s->loop_start = s->length;
+            if (s->loop_start + s->loop_length > s->length) s->loop_length = (uint16_t)(s->length - s->loop_start);
         }
     }
 
@@ -982,6 +992,7 @@ static void avp_initialize_sound(AvpModule* m, int sub_song) {
     m->global_transpose = 0;
 
     m->has_ended = false;
+    m->key_mode = false;
     m->ended_channels = 0;
     m->step_count = 0;
 
@@ -1326,6 +1337,38 @@ static void avp_run_effects2(AvpModule* m, AvpVoiceInfo* vi) {
 // Parse next track position
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+// A new note of vi->instrument_number starts its sample on the channel (track events and the keyboard).
+static void avp_start_instrument(AvpModule* m, AvpVoiceInfo* vi, AvpChannel* ch) {
+    int inst_idx = vi->instrument_number;
+    if (inst_idx < 0) inst_idx = 0;
+    if (inst_idx >= m->num_instruments) inst_idx = 0;
+    AvpInstrument* instr = &m->instruments[inst_idx];
+
+    vi->instrument = instr;
+    vi->enabled_effects_flag = instr->enabled_effect_flags;
+    vi->stop_reset_effect_delay = instr->stop_reset_effect_delay;
+    vi->vibrato_delay = instr->vibrato_delay;
+    vi->transpose = instr->transpose;
+    vi->fine_tune = instr->fine_tune;
+    vi->sample_number = instr->sample_number;
+
+    if (!m->have_envelope)
+        vi->volume = instr->volume;
+
+    AvpSample* samp = &m->samples[vi->sample_number];
+
+    vi->sample_data = samp->sample_data;
+    vi->sample_length = samp->length;
+    vi->sample_loop_start = samp->loop_start;
+    vi->sample_loop_length = samp->loop_length;
+
+    avp_ch_set_amiga_period(ch, 126);
+    avp_ch_play_sample(ch, vi->sample_number, vi->sample_data, instr->sample_start_offset, vi->sample_length * 2U);
+
+    if (vi->sample_loop_length > 1)
+        avp_ch_set_loop(ch, vi->sample_loop_start * 2U, vi->sample_loop_length * 2U);
+}
+
 static void avp_parse_next_track_position(AvpModule* m, int channel, AvpVoiceInfo* vi, AvpChannel* ch) {
     (void)channel;
     if (vi->track_number == 0xfe) {
@@ -1476,36 +1519,7 @@ static void avp_parse_next_track_position(AvpModule* m, int channel, AvpVoiceInf
         vi->note_and_flag = 0;
     }
 
-    if ((vi->note_and_flag & 0x80) == 0) {
-        int inst_idx = vi->instrument_number;
-        if (inst_idx < 0) inst_idx = 0;
-        if (inst_idx >= m->num_instruments) inst_idx = 0;
-        AvpInstrument* instr = &m->instruments[inst_idx];
-
-        vi->instrument = instr;
-        vi->enabled_effects_flag = instr->enabled_effect_flags;
-        vi->stop_reset_effect_delay = instr->stop_reset_effect_delay;
-        vi->vibrato_delay = instr->vibrato_delay;
-        vi->transpose = instr->transpose;
-        vi->fine_tune = instr->fine_tune;
-        vi->sample_number = instr->sample_number;
-
-        if (!m->have_envelope)
-            vi->volume = instr->volume;
-
-        AvpSample* samp = &m->samples[vi->sample_number];
-
-        vi->sample_data = samp->sample_data;
-        vi->sample_length = samp->length;
-        vi->sample_loop_start = samp->loop_start;
-        vi->sample_loop_length = samp->loop_length;
-
-        avp_ch_set_amiga_period(ch, 126);
-        avp_ch_play_sample(ch, vi->sample_number, vi->sample_data, instr->sample_start_offset, vi->sample_length * 2U);
-
-        if (vi->sample_loop_length > 1)
-            avp_ch_set_loop(ch, vi->sample_loop_start * 2U, vi->sample_loop_length * 2U);
-    }
+    if ((vi->note_and_flag & 0x80) == 0) avp_start_instrument(m, vi, ch);
 
     vi->note = (uint8_t)(vi->note + m->global_transpose);
     vi->period = avp_get_period(vi->note, vi->transpose);
@@ -1525,7 +1539,10 @@ static void avp_parse_next_track_position(AvpModule* m, int channel, AvpVoiceInf
 // Play tick
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+static void avp_key_tick(AvpModule* m);
+
 static void avp_play_tick(AvpModule* m) {
+    if (m->key_mode) { avp_key_tick(m); return; }
     avp_do_master_volume_fade(m);
     avp_do_speed_variation2(m);
 
@@ -1889,4 +1906,51 @@ size_t avp_export(const AvpModule* module, uint8_t* out, size_t max_size) {
     if (max_size < total) return 0;
     memcpy(out, module->original_data, total);
     return total;
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// Keyboard preview
+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// One tick of a held key: voice 0 runs the instrument's own effects (envelope, vibrato, arpeggio) as a
+// note on a track does, the other voices stay silent.
+static void avp_key_tick(AvpModule* m) {
+    AvpVoiceInfo* vi = &m->voices[0];
+    AvpChannel* ch = &m->channels[0];
+    if (m->key_fresh) { avp_run_effects2(m, vi); m->key_fresh = false; }
+    else avp_run_effects1(m, vi);
+    avp_ch_set_amiga_period(ch, (uint32_t)(vi->period - vi->fine_tune));
+    int volume = m->have_envelope ? (vi->volume * m->master_volume) / 64
+                                  : (vi->track_volume * vi->volume * m->master_volume) / 4096;
+    avp_ch_set_amiga_volume(ch, (uint16_t)volume);
+}
+
+int avp_key(AvpModule* m, int instrument, int period) {
+    if (!m || m->num_instruments <= 0) return 0;
+    AvpChannel* ch = &m->channels[0];
+    if (period <= 0) {
+        if (m->key_mode) { ch->active = false; m->key_mode = false; }
+        return 0;
+    }
+    // The table note whose period is nearest the keyboard's Amiga period (856 = C-1).
+    int note = 0;
+    for (int i = 1; i < 85; i++)
+        if (abs((int)avp_periods[i] - period) < abs((int)avp_periods[note] - period)) note = i;
+    AvpVoiceInfo* vi = &m->voices[0];
+    if (instrument < 0 || instrument >= m->num_instruments) instrument = 0;
+    m->key_mode = true;
+    m->key_fresh = true;
+    m->master_volume = 64;
+    for (int i = 1; i < 4; i++) m->channels[i].active = false;
+    vi->instrument_number = (int8_t)instrument;
+    vi->note_and_flag = 0;
+    vi->mute = false;
+    vi->track_volume = 64;
+    vi->portamento_value = 0;
+    vi->tick_counter = 0;
+    vi->vibrato_depth = 0;
+    avp_start_instrument(m, vi, ch);
+    vi->note = (uint8_t)note;
+    vi->period = avp_get_period(vi->note, vi->transpose);
+    return vi->period;
 }
