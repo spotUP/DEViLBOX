@@ -1786,12 +1786,15 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
               const romAt = (c: number, L: number): number => (fds && ch === 5 ? fdsTrackVol(c, envAt(bake!.vol, L)) : Math.floor((c * envAt(bake!.vol, L)) / 15));
               const furAt = (L: number): number => envAt(fds && ch === 5 ? furRaw : furVol, L);
               const err = (c: number): number => rest.reduce((a, L) => a + Math.abs(romAt(c, L) - furAt(L)), 0);
+              const flips = (c: number): boolean => rest.some((L) => (romAt(c, L) === 0) !== (furAt(L) === 0));
+              // Least error among the c that keep every step's silence as Furnace has it; all c flip only at a true driver limit.
+              const worse = (k: number, c: number): boolean => flips(k) !== flips(c) ? flips(k) : err(k) >= err(c);
               let c = 0;
-              for (let k = 1; k <= 15; k++) if (err(k) < err(c)) c = k;
+              for (let k = 1; k <= 15; k++) if (!worse(k, c)) c = k;
               if (bake.held || rest.length > 1 || err(c) > 0) { lossy.add('volume column under a running baked volume macro'); pitchLossy.push({ ch, ...noteSpan(ri), field: 'vol' }); }
               // No c can reach a Furnace step that rounds to 0 next to one that does not (carve_your_own_path pulse 2 frame 10078:
               // volume 1 over envelope [11 10] wants [1 0]; floor(c * e / 15) needs c >= 2 and c <= 1), so the miss shows as silence.
-              if (rest.some((L) => (romAt(c, L) === 0) !== (furAt(L) === 0))) pitchLossy.push({ ch, ...noteSpan(ri), field: 'sounding' });
+              if (flips(c)) pitchLossy.push({ ch, ...noteSpan(ri), field: 'sounding' });
               if (c !== lastVol) { ops.push(0x70 | c); lastVol = c; } // lastVol stays under 15, so the next baked note sends 15 again
             } else if (ch === 2 && !curIns?.macros.some((x) => x.code === MACRO_VOL && x.length > 0)) {
               // nes.cpp DIV_CMD_VOLUME writes the triangle $4008 as linearCount whatever the volume; only a running vol macro
