@@ -38,7 +38,7 @@ export interface FamistudioMeta { musicAddr: number; musicCap: number; dpcmAddr:
   /** player-n163-<n>w: fs_chn_bank, 32 bytes = PRG bank of each channel stream ($ff = stream in the fixed $8000 window). */ bankAddr?: number }
 /** Frames (song start = 0) where the converter knows the pitch cannot match Furnace (a lossy slide), per channel. */
 /** Frames [from, to] on channel ch where the ROM cannot follow Furnace; `field` limits the excuse to that checker field (default: any). */
-export interface PitchLossySpan { ch: number; from: number; to: number; field?: 'vol' }
+export interface PitchLossySpan { ch: number; from: number; to: number; field?: 'vol' | 'sounding' }
 export interface FamistudioSong { /** Initial tempo accumulator (8.8; 0x600 = engine default). */ tempoAcc?: number; music: Uint8Array; dpcm: Uint8Array; lossy: string[]; pitchLossy: PitchLossySpan[]; channelsWithNotes: boolean[]; firstNotes: number[]; firstNoteFrames: number[];
   /** Bytes of each music-area part: song header + instrument table, DPCM sample table, envelopes, and one entry per channel stream. */ sizes: { header: number; samples: number; envelopes: number; streams: number[] }
   /** Expansion chip whose channels follow the five 2A03 ones (undefined = 2A03 only). vrc6: mapper-24 player; mmc5: mapper-5
@@ -1783,10 +1783,15 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
               const at = seq[ri].frame - bake.frame, vals = bake.vals.length ? bake.vals : [15];
               const rest = bake.loop >= 0 && at >= bake.loop ? vals.slice(bake.loop, bake.release >= 0 ? bake.release : undefined) : vals.slice(Math.min(at, vals.length - 1));
               const envAt = (v: number, L: number): number => (fds && ch === 5 ? fdsVol(v, L, m.compatFlags) : scaleVol(v, L, m.compatFlags)); // FDS: raw 0-32 volumes
-              const err = (c: number): number => rest.reduce((a, L) => a + Math.abs((fds && ch === 5 ? fdsTrackVol(c, envAt(bake!.vol, L)) : Math.floor((c * envAt(bake!.vol, L)) / 15)) - envAt(fds && ch === 5 ? furRaw : furVol, L)), 0);
+              const romAt = (c: number, L: number): number => (fds && ch === 5 ? fdsTrackVol(c, envAt(bake!.vol, L)) : Math.floor((c * envAt(bake!.vol, L)) / 15));
+              const furAt = (L: number): number => envAt(fds && ch === 5 ? furRaw : furVol, L);
+              const err = (c: number): number => rest.reduce((a, L) => a + Math.abs(romAt(c, L) - furAt(L)), 0);
               let c = 0;
               for (let k = 1; k <= 15; k++) if (err(k) < err(c)) c = k;
               if (bake.held || rest.length > 1 || err(c) > 0) { lossy.add('volume column under a running baked volume macro'); pitchLossy.push({ ch, ...noteSpan(ri), field: 'vol' }); }
+              // No c can reach a Furnace step that rounds to 0 next to one that does not (carve_your_own_path pulse 2 frame 10078:
+              // volume 1 over envelope [11 10] wants [1 0]; floor(c * e / 15) needs c >= 2 and c <= 1), so the miss shows as silence.
+              if (rest.some((L) => (romAt(c, L) === 0) !== (furAt(L) === 0))) pitchLossy.push({ ch, ...noteSpan(ri), field: 'sounding' });
               if (c !== lastVol) { ops.push(0x70 | c); lastVol = c; } // lastVol stays under 15, so the next baked note sends 15 again
             } else if (ch === 2 && !curIns?.macros.some((x) => x.code === MACRO_VOL && x.length > 0)) {
               // nes.cpp DIV_CMD_VOLUME writes the triangle $4008 as linearCount whatever the volume; only a running vol macro
