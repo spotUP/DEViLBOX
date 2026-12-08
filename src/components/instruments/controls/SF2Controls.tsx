@@ -129,10 +129,10 @@ export const SF2Controls: React.FC<Props> = ({ config, onChange }) => {
       {/* Tab bar */}
       <div className="flex border-b" style={{ borderColor: dimColor }}>
         {tabs.map(([id, label]) => (
-          <button role="tab" aria-selected={activeTab === id} key={id} onClick={() => setActiveTab(id)}
+          <Button variant="default" size="sm" role="tab" aria-selected={activeTab === id} key={id} onClick={() => setActiveTab(id)}
             className={`px-4 py-2 text-xs uppercase tracking-wider transition-colors border-b-2 ${activeTab === id ? 'border-accent-primary text-accent-primary bg-dark-bgSecondary' : 'border-transparent text-text-muted'}`}>
             {label}
-          </button>
+          </Button>
         ))}
         <div className="ml-auto flex items-center px-3 gap-2">
           <span className="text-[9px] text-text-secondary opacity-60">{driverVersion}</span>

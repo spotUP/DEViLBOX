@@ -477,14 +477,14 @@ export const SidMonControls: React.FC<SidMonControlsProps> = ({
     <div className="flex flex-col h-full">
       <div className="flex items-center border-b" style={{ borderColor: dim }}>
         {TABS.map(({ id, label }) => (
-          <button role="tab" aria-selected={activeTab === id} key={id}
+          <Button variant="default" size="sm" role="tab" aria-selected={activeTab === id} key={id}
             onClick={() => setActiveTab(id)}
             className={`px-4 py-2 text-xs uppercase tracking-wider transition-colors border-b-2 ${activeTab === id ? 'border-accent-primary text-accent-primary bg-dark-bgSecondary' : 'border-transparent text-text-muted'}`}>
             {label}
-          </button>
+          </Button>
         ))}
         {uadeChipRam && (
-          <button data-ui="button"
+          <Button variant="default" size="sm" data-ui="button"
             onClick={() => {
               const editor = getEditor();
               if (editor && uadeChipRam) {
@@ -497,7 +497,7 @@ export const SidMonControls: React.FC<SidMonControlsProps> = ({
           >
             <Download size={10} />
             Export .sm2 (Amiga)
-          </button>
+          </Button>
         )}
       </div>
       {activeTab === 'main'     && renderMain()}

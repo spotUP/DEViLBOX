@@ -9,6 +9,7 @@ import { Knob } from '@components/controls/Knob';
 import type { SfizzConfig } from '@/engine/sfizz/SfizzSynth';
 import { DEFAULT_SFIZZ } from '@/engine/sfizz/SfizzSynth';
 
+import { Button } from '../../ui/Button';
 interface SfizzControlsProps {
   config: SfizzConfig;
   onChange: (config: SfizzConfig) => void;
@@ -67,18 +68,18 @@ export const SfizzControls: React.FC<SfizzControlsProps> = ({ config, onChange, 
             <div className="text-[11px] font-mono text-accent-secondary truncate px-1">{loadedName}</div>
           )}
           <div className="flex gap-2">
-            <button data-ui="button"
+            <Button variant="ghost" size="sm" data-ui="button"
               onClick={() => fileInputRef.current?.click()}
-              className="flex-1 px-3 py-1.5 text-xs font-bold rounded bg-accent-secondary/80 text-text-primary hover:bg-accent-secondary transition-colors"
+              className="flex-1 px-3 py-1.5 text-xs rounded bg-accent-secondary/80 text-text-primary hover:bg-accent-secondary transition-colors"
             >
               Load .sfz
-            </button>
-            <button data-ui="button"
+            </Button>
+            <Button variant="ghost" size="sm" data-ui="button"
               onClick={() => folderInputRef.current?.click()}
-              className="flex-1 px-3 py-1.5 text-xs font-bold rounded bg-accent-secondary/40 text-accent-secondary hover:bg-accent-secondary/60 transition-colors"
+              className="flex-1 px-3 py-1.5 text-xs rounded bg-accent-secondary/40 text-accent-secondary hover:bg-accent-secondary/60 transition-colors"
             >
               Load Folder
-            </button>
+            </Button>
           </div>
           <div className="text-[9px] text-text-muted text-center">
             Drop .sfz + samples here
@@ -123,10 +124,10 @@ export const SfizzControls: React.FC<SfizzControlsProps> = ({ config, onChange, 
             <span className="text-[10px] text-text-muted">Oversampling</span>
             <div className="flex gap-1">
               {OVERSAMPLING_OPTIONS.map(({ label, value }) => (
-                <button data-ui="button" aria-pressed={merged.oversampling === value} key={label} onClick={() => updateParam('oversampling', value)}
-                  className={`px-3 py-1.5 text-xs font-bold rounded transition-all ${merged.oversampling === value ? 'bg-accent-secondary text-text-primary' : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover'}`}>
+                <Button variant="default" size="sm" data-ui="button" aria-pressed={merged.oversampling === value} key={label} onClick={() => updateParam('oversampling', value)}
+                  className={`px-3 py-1.5 text-xs rounded transition-all ${merged.oversampling === value ? 'bg-accent-secondary text-text-primary' : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover'}`}>
                   {label}
-                </button>
+                </Button>
               ))}
             </div>
           </div>

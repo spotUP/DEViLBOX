@@ -721,11 +721,11 @@ export const SonicArrangerControls: React.FC<SonicArrangerControlsProps> = ({
     <div className="flex flex-col h-full">
       <div className="flex border-b" style={{ borderColor: dim }}>
         {tabs.map(([id, label]) => (
-          <button role="tab" aria-selected={activeTab === id} key={id}
+          <Button variant="default" size="sm" role="tab" aria-selected={activeTab === id} key={id}
             onClick={() => setActiveTab(id)}
             className={`px-4 py-2 text-xs uppercase tracking-wider transition-colors border-b-2 ${activeTab === id ? 'border-accent-primary text-accent-primary bg-dark-bgSecondary' : 'border-transparent text-text-muted'}`}>
             {label}
-          </button>
+          </Button>
         ))}
         <div className="ml-auto mr-2 my-1 flex items-center gap-1">
           <input
@@ -749,7 +749,7 @@ export const SonicArrangerControls: React.FC<SonicArrangerControlsProps> = ({
             &#9834; Preview
           </Button>
           {instrumentId !== undefined && (
-            <button data-ui="button"
+            <Button variant="default" size="sm" data-ui="button"
               onClick={() => {
                 const ok = findUsage();
                 if (!ok) console.warn('[SonicArranger] instrument is unused — nothing to seek to');
@@ -758,9 +758,9 @@ export const SonicArrangerControls: React.FC<SonicArrangerControlsProps> = ({
               className="px-2 py-0.5 rounded text-[10px] font-mono bg-dark-bg text-accent-primary border border-dark-border hover:border-accent-primary/60 transition-colors"
             >
               ▶ Find Usage
-            </button>
+            </Button>
           )}
-          <button data-ui="button" aria-pressed={showSamplePane}
+          <Button variant="default" size="sm" data-ui="button" aria-pressed={showSamplePane}
             onClick={() => setShowSamplePane((v) => !v)}
             title={`${showSamplePane ? 'Hide' : 'Show'} sample browser`}
             className={`px-2 py-0.5 rounded text-[10px] font-mono border ${
@@ -770,7 +770,7 @@ export const SonicArrangerControls: React.FC<SonicArrangerControlsProps> = ({
             }`}
           >
             SMP
-          </button>
+          </Button>
         </div>
       </div>
       <div className="flex flex-1 min-h-0">

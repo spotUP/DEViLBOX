@@ -19,6 +19,7 @@ import { useInstrumentColors } from '@/hooks/useInstrumentColors';
 import { SectionLabel, WaveformLineCanvas } from '@components/instruments/shared';
 import { RonKlarenEngine } from '@/engine/ronklaren/RonKlarenEngine';
 
+import { Button } from '../../ui/Button';
 interface RonKlarenControlsProps {
   config: RonKlarenConfig;
   onChange: (updates: Partial<RonKlarenConfig>) => void;
@@ -167,11 +168,11 @@ export const RonKlarenControls: React.FC<RonKlarenControlsProps> = ({
     <div className="flex flex-col h-full">
       <div className="flex items-center border-b" style={{ borderColor: dim }}>
         {TABS.map(({ id, label }) => (
-          <button role="tab" aria-selected={activeTab === id} key={id}
+          <Button variant="default" size="sm" role="tab" aria-selected={activeTab === id} key={id}
             onClick={() => setActiveTab(id)}
             className={`px-4 py-2 text-xs uppercase tracking-wider transition-colors border-b-2 ${activeTab === id ? 'border-accent-primary text-accent-primary bg-dark-bgSecondary' : 'border-transparent text-text-muted'}`}>
             {label}
-          </button>
+          </Button>
         ))}
       </div>
       {activeTab === 'main'     && renderMain()}

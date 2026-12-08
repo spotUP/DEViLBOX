@@ -40,6 +40,7 @@ const LESLIE_LABELS = ['STOP', 'SLOW', 'FAST'];
 
 import { SegmentButton, DrawbarSlider } from '@components/instruments/shared';
 
+import { Button } from '../../ui/Button';
 // ============================================================================
 // DrawbarBank — a labeled row of 9 drawbar sliders
 // ============================================================================
@@ -96,13 +97,13 @@ export const SetBfreeControls: React.FC<SetBfreeControlsProps> = ({ config, onCh
 
       {/* ═══ PEDALS (collapsible) ═══ */}
       <div className="p-2 rounded-lg border bg-dark-bgTertiary border-accent-warning/20">
-        <button
+        <Button variant="ghost" size="sm"
           onClick={() => setShowPedals(!showPedals)}
-          className="font-bold uppercase tracking-tight text-sm text-accent-warning w-full text-left flex items-center gap-2"
+          className=" uppercase tracking-tight text-sm text-accent-warning w-full text-left flex items-center gap-2"
         >
           <span className={`transition-transform ${showPedals ? 'rotate-90' : ''}`}>&#9654;</span>
           Pedals
-        </button>
+        </Button>
         {showPedals && (
           <div className="flex justify-center gap-1 sm:gap-2 mt-4">
             {DRAWBAR_LABELS.map((label, i) => (
@@ -169,26 +170,26 @@ export const SetBfreeControls: React.FC<SetBfreeControlsProps> = ({ config, onCh
           />
           <div className="w-px h-8 bg-dark-bgHover" />
           <div className="flex gap-1">
-            <button
+            <Button variant="default" size="sm"
               onClick={() => updateParam('vibratoUpper', merged.vibratoUpper ? 0 : 1)}
-              className={`px-3 py-1.5 text-xs font-bold rounded transition-all ${
+              className={`px-3 py-1.5 text-xs rounded transition-all ${
                 merged.vibratoUpper
                   ? 'bg-accent-warning text-text-inverse'
                   : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover'
               }`}
             >
               UPPER
-            </button>
-            <button
+            </Button>
+            <Button variant="default" size="sm"
               onClick={() => updateParam('vibratoLower', merged.vibratoLower ? 0 : 1)}
-              className={`px-3 py-1.5 text-xs font-bold rounded transition-all ${
+              className={`px-3 py-1.5 text-xs rounded transition-all ${
                 merged.vibratoLower
                   ? 'bg-accent-warning text-text-inverse'
                   : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover'
               }`}
             >
               LOWER
-            </button>
+            </Button>
           </div>
           <Knob
             label="Freq"
@@ -213,16 +214,16 @@ export const SetBfreeControls: React.FC<SetBfreeControlsProps> = ({ config, onCh
             onChange={(v) => updateParam('leslieSpeed', v)}
           />
           <div className="w-px h-8 bg-dark-bgHover" />
-          <button
+          <Button variant="danger" size="sm"
             onClick={() => updateParam('leslieBrake', merged.leslieBrake ? 0 : 1)}
-            className={`px-3 py-1.5 text-xs font-bold rounded transition-all ${
+            className={`px-3 py-1.5 text-xs rounded transition-all ${
               merged.leslieBrake
                 ? 'bg-accent-error text-text-primary'
                 : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover'
             }`}
           >
             BRAKE
-          </button>
+          </Button>
         </div>
         <div className="flex flex-wrap gap-4 mt-3 justify-center">
           <Knob label="Horn Slow" value={merged.hornSlowRpm} min={5} max={200} defaultValue={40}
@@ -244,16 +245,16 @@ export const SetBfreeControls: React.FC<SetBfreeControlsProps> = ({ config, onCh
       <div className="p-2 rounded-lg border bg-dark-bgTertiary border-accent-warning/20">
         <h3 className="font-bold uppercase tracking-tight text-sm mb-3 text-accent-warning">Effects</h3>
         <div className="flex flex-wrap items-start gap-4 justify-center">
-          <button
+          <Button variant="danger" size="sm"
             onClick={() => updateParam('overdriveEnable', merged.overdriveEnable ? 0 : 1)}
-            className={`px-3 py-1.5 text-xs font-bold rounded transition-all ${
+            className={`px-3 py-1.5 text-xs rounded transition-all ${
               merged.overdriveEnable
                 ? 'bg-accent-error text-text-primary'
                 : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover'
             }`}
           >
             OVERDRIVE
-          </button>
+          </Button>
           <Knob label="OD Char" value={merged.overdriveCharacter} min={0} max={127} defaultValue={0}
             onChange={(v) => updateParam('overdriveCharacter', v)} color="var(--color-warning)" />
           <div className="w-px h-8 bg-dark-bgHover" />

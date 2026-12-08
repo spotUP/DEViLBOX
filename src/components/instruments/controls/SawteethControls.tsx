@@ -17,6 +17,7 @@ import { useInstrumentColors } from '@/hooks/useInstrumentColors';
 import { SectionLabel } from '@components/instruments/shared';
 import { SawteethEngine, ST_PARAM } from '@/engine/sawteeth/SawteethEngine';
 
+import { Button } from '../../ui/Button';
 interface SawteethControlsProps {
   config: SawteethConfig;
   onChange: (updates: Partial<SawteethConfig>) => void;
@@ -179,7 +180,7 @@ export const SawteethControls: React.FC<SawteethControlsProps> = ({
       {/* Tab bar */}
       <div className="flex gap-1 border-b border-dark-border pb-1">
         {tabs.map(t => (
-          <button
+          <Button variant="default" size="sm"
             key={t.key}
             role="tab"
             aria-selected={activeTab === t.key}
@@ -187,7 +188,7 @@ export const SawteethControls: React.FC<SawteethControlsProps> = ({
             onClick={() => setActiveTab(t.key)}
           >
             {t.label}
-          </button>
+          </Button>
         ))}
       </div>
 
