@@ -905,17 +905,35 @@ export const DEFAULT_FRED: FredConfig = {
   relative:      1024,
 };
 
+/** A 32-byte looped sawtooth (signed PCM stored as unsigned bytes): the default voice of the
+ *  Hippel formats, whose instruments only select waves from the song's sample bank. */
+const HIPPEL_DEFAULT_WAVE: number[] = Array.from({ length: 32 }, (_, i) => (i * 8 - 128) & 0xFF);
+
+/** Hippel TFMX sample header (30 bytes): name[18], start u32, length (words) u16,
+ *  repeat offset u32, repeat length (words) u16 - big-endian, as TFMX.cpp reads it. */
+function hippelTfmxDefaultHeader(): Uint8Array {
+  const h = new Uint8Array(30);
+  const words = HIPPEL_DEFAULT_WAVE.length >> 1;
+  h[23] = words;  // length
+  h[29] = words;  // repeat length: loop the whole wave
+  return h;
+}
+
 export const DEFAULT_TFMX: TFMXConfig = {
   sndSeqsCount:  1,
-  sndModSeqData: new Uint8Array(64),
-  volModSeqData: new Uint8Array(64),
-  sampleCount:   0,
-  sampleHeaders: new Uint8Array(0),
-  sampleData:    new Uint8Array(0),
+  // E2 00: set wave 0 (restarts the envelope), then transpose 0, E1: end
+  sndModSeqData: Uint8Array.from([0xE2, 0, 0, 0xE1, ...new Array(60).fill(0)]),
+  // header: envelope speed 1, sound sequence 0, no vibrato; then volume 48, E1: hold
+  volModSeqData: Uint8Array.from([1, 0, 0, 0, 0, 48, 0xE1, ...new Array(57).fill(0)]),
+  sampleCount:   1,
+  sampleHeaders: hippelTfmxDefaultHeader(),
+  sampleData:    Uint8Array.from(HIPPEL_DEFAULT_WAVE),
 };
 
 export const DEFAULT_HIPPEL_COSO: HippelCoSoConfig = {
-  fseq:     [0],
+  // E2 00: set wave 0, then transpose 0, E1: end (signed, as the editor shows sequence bytes)
+  fseq:     [-30, 0, 0, -31],
+  samples:  [{ index: 0, length: 32, loopStart: 0, repeatLength: 32, pcm: HIPPEL_DEFAULT_WAVE }],
   vseq:     [32, -31],
   volSpeed: 1,
   vibSpeed: 0,
