@@ -58,7 +58,14 @@ class Lossy {
   list(): string[] { return [...this.counts].map(([k, n]) => `${k}: ${n}`); }
   save(): Map<string, number> { return new Map(this.counts); }
   restore(saved: Map<string, number>): void { this.counts = saved; }
+  /** Adds every item of probe to this list except item; true when probe held item. */
+  takeAllBut(probe: Lossy, item: string): boolean {
+    for (const [k, n] of probe.counts) if (k !== item) this.add(k, n);
+    return probe.counts.has(item);
+  }
 }
+/** An arp macro cut at 240 frames is lossy only on the notes that play past the cut: they get a pitch span, not a song-wide item. */
+const ARP_CUT = 'arp macro longer than 240 frames (cut)';
 
 export type FamistudioChip = 'vrc6' | 'mmc5' | 's5b' | 'vrc7' | 'n163' | 'fds';
 /** Chips whose FamiStudio song header has the expansion instrument pointer (famistudio_ca65.s FAMISTUDIO_EXP_*: 16-byte records). */
@@ -803,6 +810,8 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
   const rowFrame: number[][] = [], rowFrameT: number[][] = [], rowSpeed: number[][] = [];
   // Per row, as Furnace counts it: ticks (speed entry) and virtual tempo [N, D] from that row on.
   const rowTk: number[][] = [], rowVt: number[][][] = [];
+  /** Furnace engine tick of each row: first pass, and the loop pass (orders loopOrder.. after the song end). */
+  const rowEngTk: number[][] = [], loopEngTk: number[][] = [];
   let songEndT = 0, vt0 = [1, 1];
   {
     let f = 0, cur = 0;
@@ -834,6 +843,27 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
       }
     }
     songEndT = f;
+    // The engine tick of every row, run the way playback.cpp nextTick counts it: each tick adds N to tempoAccum and takes D
+    // off per speed tick, but stops at the tick that starts a row, so the rest waits for the next tick (clamped to 1023).
+    // ceil(t + D / N) - 1 from the exact row time drifts from that by a tick (Byte-Sized Bop 155/112, loop pass order 10
+    // row 97: Furnace runs it on tick 5973, the closed form said 5974 and the vibrato ran a tick late, pulse1 147 for 145).
+    // loopModality 0/1: playSub zeroes the accumulator and plays the loop row on the end tick; 2 runs straight on.
+    {
+      let acc = 0, left = 1, k = 0, [vn, vd] = vt0;
+      const nextRow = (o: number, r: number, reset: boolean): number => {
+        for (;; k++) {
+          acc += vn;
+          let hit = false;
+          while (acc >= vd) { acc -= vd; if (--left <= 0) { hit = true; break; } }
+          if (reset && hit) acc = 0;
+          if (acc > 1023) acc = 1023;
+          if (hit) { left = rowTk[o][r]; [vn, vd] = rowVt[o][r]; return k++; }
+        }
+      };
+      const resetLoop = (m.compatFlags?.loopModality ?? 2) !== 2;
+      for (let o = 0; o < endOrder; o++) rowEngTk.push(rowTk[o].map((_, r) => nextRow(o, r, false)));
+      for (let o = 0; o < endOrder; o++) loopEngTk.push(o < loopOrder ? [] : rowTk[o].map((_, r) => nextRow(o, r, resetLoop && o === loopOrder && r === 0)));
+    }
     // shortcut: the loop pass reuses the first pass's row times; a tempo the loop row does not set again stays lossy.
     vtFx(loopOrder, 0);
     if (`${vtN}/${vtD}` !== loopVt) lossy.add('virtual tempo FDxx/FExx at the song end differs from the loop target (rows after the loop keep the first pass tempo)');
@@ -1079,18 +1109,17 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     // The FDS wave channel takes 04xy vibrato as a pitch envelope in frequency units (fdsPitchOffset); its slides and fine pitch are not converted yet.
     const vibCh = tonal || (fds && ch === 5);
     // tk: the Furnace engine tick that runs the row. Under a virtual tempo N/D the row counter steps N/D times per tick
-    // (playback.cpp tempoAccum), so the row runs on the first tick whose count passes its start: ceil(t / perTick + D / N) - 1,
+    // (playback.cpp tempoAccum), so the row runs on the first tick whose count passes its start (rowEngTk, run tick by tick),
     // not round(t) (Bop pulse1 order 1 rows 64 -> 72 are 34 ticks apart, round(t) says 35). Per-tick state (vibratoPos) counts tk.
     // Per-note macro / vibrato / slide phase: the row's exact time t past the frame it lands on. A row exactly half a frame
     // early (infinity 200/150 row 13.5 on frame 14) still holds its first tick on that frame: -0.5 made tickAtFrame read the
     // next tick. tk * perTick - frame instead put Byte-Sized Bop (155/112, rows at 4.335...) a whole frame late: pulse1 166 -> 688.
     const rowPhase = (i: number): number => Math.max(seq[i].t - seq[i].frame, -0.5 + 1e-6);
-    const rowTick = (t: number, o: number, r: number): number => Math.ceil(t / perTick + rowVt[o][r][1] / rowVt[o][r][0] - 1e-9) - 1;
     const seq: Array<{ cell?: FurnacePatternCell; frame: number; t: number; tk: number }> = [];
-    for (let o = 0; o < endOrder; o++) for (let r = 0; r < orderLen[o]; r++) seq.push({ cell: cellAt(ch, o, r), frame: rowFrameAt(rowFrameT[o][r], halfDown), t: rowFrameT[o][r], tk: rowTick(rowFrameT[o][r], o, r) });
+    for (let o = 0; o < endOrder; o++) for (let r = 0; r < orderLen[o]; r++) seq.push({ cell: cellAt(ch, o, r), frame: rowFrameAt(rowFrameT[o][r], halfDown), t: rowFrameT[o][r], tk: rowEngTk[o][r] });
     // The loop pass (orders loopOrder..end again, after the song end): rows played with the end-of-song state.
     const n1 = seq.length, loopRi = orderLen.slice(0, loopOrder).reduce((a, b) => a + b, 0);
-    for (let o = loopOrder; o < endOrder; o++) for (let r = 0; r < orderLen[o]; r++) { const t = rowFrameT[o][r] + songEndT - rowFrameT[loopOrder][0]; seq.push({ cell: cellAt(ch, o, r), frame: rowFrameAt(t, halfDown), t, tk: rowTick(t, o, r) }); }
+    for (let o = loopOrder; o < endOrder; o++) for (let r = 0; r < orderLen[o]; r++) { const t = rowFrameT[o][r] + songEndT - rowFrameT[loopOrder][0]; seq.push({ cell: cellAt(ch, o, r), frame: rowFrameAt(t, halfDown), t, tk: loopEngTk[o][r] }); }
     /** End of the pass row i belongs to: look-aheads stop there, as the first pass always did. */
     const lim = (i: number): number => (i < n1 ? n1 : seq.length);
     /** Frames until the next note or slide effect on this channel (how long a slide runs). */
@@ -1426,15 +1455,24 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             const pitchMac = ch === NOISE_CH ? curIns?.macros.find((x) => x.code === MACRO_PITCH && x.length > 0) : undefined;
             if (pitchMac && (pitchMac.mode & 1) === 1) lossy.add('relative pitch macro on noise (FamiStudio has no noise pitch envelope)');
             const noisePitch = pitchMac && (pitchMac.mode & 1) === 0 ? noiseArpPitchTicks(arpMac, pitchMac, m.version) : null;
+            const arpProbe = new Lossy();
+            if (arpMac) macroFrames(arpMac, 'arp', arpProbe, undefined, macroRate, m.version, arpPh);
             noteArp = noisePitch
               ? macroEnvelope({ code: MACRO_ARP, type: 0, mode: 0, delay: 0, speed: 1, release: -1, loop: noisePitch.loop, length: noisePitch.vals.length, data: noisePitch.vals.map((_, i) => i) },
-                'arp', lossy, (i) => noiseNote(target(noisePitch.vals[i][0]) + noisePitch.vals[i][1], properNoise) - n, macroRate, m.version, arpPh)
+                'arp', arpProbe, (i) => noiseNote(target(noisePitch.vals[i][0]) + noisePitch.vals[i][1], properNoise) - n, macroRate, m.version, arpPh)
               : !arpMac || (!fixed && !outside && ch !== NOISE_CH && !phaseDiffers) ? null
-              : macroEnvelope(arpMac, 'arp', lossy, ch === NOISE_CH ? (v) => noiseNote(target(v), properNoise) - n : inTable, macroRate, m.version, arpPh);
+              : macroEnvelope(arpMac, 'arp', arpProbe, ch === NOISE_CH ? (v) => noiseNote(target(v), properNoise) - n : inTable, macroRate, m.version, arpPh);
             // The steps the driver plays: the override above (phase 0), else the instrument copy at this note's start phase.
             // FDS too: the driver applies the arp to the note index before the FDS table, so vibrato offsets follow it.
             insArp = arpMac && vibCh ? macroFrames(arpMac, 'arp', new Lossy(), inTable, macroRate, m.version, noteArp ? 0 : arpPh) : null;
             insArpAt = seq[ri].frame + (delay > 0 ? Math.round(delay * perTick) : 0);
+            // The driver's arp envelope (instrument or note override) stops 240 frames into the note and holds its last step:
+            // mark the rest of the note, up to the next note in this pass (Byte-Sized Bop pulse1 loop pass, 113 notes).
+            if (lossy.takeAllBut(arpProbe, ARP_CUT)) {
+              let j = ri + 1;
+              while (j < lim(ri) && !(seq[j].cell && convertFurnaceNoteValue(seq[j].cell!) >= 0)) j++;
+              pitchLossy.push({ ch, from: insArpAt + 240, to: j < lim(ri) ? seq[j].frame : insArpAt + 840 });
+            }
           }
           // 00xy arp frames. Frame-exact: frame f plays step floor(f * ticksPerFrame) % 3, looped over the shortest frame count
           // that holds a whole number of 3-tick cycles (45 frames at 56 Hz); a rounded per-tick frame count drifts a step per cycle.
@@ -2154,7 +2192,10 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     const pick = (code: number): FurnaceMacro | undefined => ins?.macros.find((x) => x.code === code && x.length > 0);
     const slot = (code: number, kind: 'vol' | 'arp' | 'duty' | 'pitch', step?: (v: number) => number): number => {
       const mac = pick(code);
-      return envId(mac ? macroEnvelope(mac, kind, lossy, step, macroRate, m.version, ph) : DEFAULT_ENV[kind]);
+      // The arp cut is marked per note where the notes play (ARP_CUT).
+      const probe = new Lossy(), env = mac ? macroEnvelope(mac, kind, probe, step, macroRate, m.version, ph) : DEFAULT_ENV[kind];
+      lossy.takeAllBut(probe, ARP_CUT);
+      return envId(env);
     };
     const volStep = volUnits(ins?.type === VRC6_SAW_INS ? 63 : fds && exp ? 32 : 15);
     const bakedVol = (): number => {
