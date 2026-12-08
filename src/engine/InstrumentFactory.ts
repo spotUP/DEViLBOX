@@ -12,6 +12,7 @@ import type { InstrumentConfig, EffectConfig } from '@typedefs/instrument';
 import type { DevilboxSynth } from '@typedefs/synth';
 import {
   DEFAULT_SUPERCOLLIDER,
+  DEFAULT_DIGMUG, DEFAULT_FC, DEFAULT_TFMX, DEFAULT_HIPPEL_COSO, DEFAULT_DAVID_WHITTAKER, DEFAULT_SONIC_ARRANGER,
   DEFAULT_SUNVOX_SYNTH_PATCH,
 } from '@/types/instrument';
 import { DEFAULT_SUNVOX_PATCH_URL, isSunVoxSongPlayer } from './sunvox/sunvoxPatchConfig';
@@ -746,11 +747,10 @@ export class InstrumentFactory {
 
       case 'DigMugSynth': {
         const dmSynth = new DigMugSynth();
-        if (config.digMug) {
-          dmSynth.setInstrument(config.digMug).catch(err =>
+        // No song config (instrument created in an empty song): play the type's default voice
+        dmSynth.setInstrument(config.digMug ?? DEFAULT_DIGMUG).catch(err =>
             console.error('[InstrumentFactory] DigMug load failed:', err)
           );
-        }
         instrument = dmSynth;
         break;
       }
@@ -761,11 +761,10 @@ export class InstrumentFactory {
 
       case 'FCSynth': {
         const fcSynth = new FCSynth();
-        if (config.fc) {
-          fcSynth.setInstrument(config.fc).catch(err =>
+        // No song config (instrument created in an empty song): play the type's default voice
+        fcSynth.setInstrument(config.fc ?? DEFAULT_FC).catch(err =>
             console.error('[InstrumentFactory] FC load failed:', err)
           );
-        }
         instrument = fcSynth;
         break;
       }
@@ -777,11 +776,10 @@ export class InstrumentFactory {
         if (typeof macroIdx === 'number') tfmxSynth.setMacroIndex(macroIdx);
         const keySeq = config.metadata?.hippelKeySeq;
         if (typeof keySeq === 'number') tfmxSynth.setKeySeq(keySeq);
-        if (config.tfmx) {
-          tfmxSynth.setInstrument(config.tfmx).catch(err =>
+        // No song config (instrument created in an empty song): play the type's default voice
+        tfmxSynth.setInstrument(config.tfmx ?? DEFAULT_TFMX).catch(err =>
             console.error('[InstrumentFactory] TFMX load failed:', err)
           );
-        }
         instrument = tfmxSynth;
         break;
       }
@@ -833,11 +831,10 @@ export class InstrumentFactory {
 
       case 'HippelCoSoSynth': {
         const hcSynth = new HippelCoSoSynth();
-        if (config.hippelCoso) {
-          hcSynth.setInstrument(config.hippelCoso).catch(err =>
+        // No song config (instrument created in an empty song): play the type's default voice
+        hcSynth.setInstrument(config.hippelCoso ?? DEFAULT_HIPPEL_COSO).catch(err =>
             console.error('[InstrumentFactory] HippelCoSo load failed:', err)
           );
-        }
         instrument = hcSynth;
         break;
       }
@@ -913,11 +910,10 @@ export class InstrumentFactory {
 
       case 'DavidWhittakerSynth': {
         const dwSynth = new DavidWhittakerSynth();
-        if (config.davidWhittaker) {
-          dwSynth.setInstrument(config.davidWhittaker).catch(err =>
+        // No song config (instrument created in an empty song): play the type's default voice
+        dwSynth.setInstrument(config.davidWhittaker ?? DEFAULT_DAVID_WHITTAKER).catch(err =>
             console.error('[InstrumentFactory] DavidWhittaker load failed:', err)
           );
-        }
         instrument = dwSynth;
         break;
       }
@@ -925,11 +921,10 @@ export class InstrumentFactory {
       case 'SonicArrangerSynth': {
         const saSynth = new SonicArrangerSynth();
         saSynth.setInstrumentNumber(config.id ?? 0);
-        if (config.sonicArranger) {
-          saSynth.setInstrument(config.sonicArranger).catch(err =>
+        // No song config (instrument created in an empty song): play the type's default voice
+        saSynth.setInstrument(config.sonicArranger ?? DEFAULT_SONIC_ARRANGER).catch(err =>
             console.error('[InstrumentFactory] SonicArranger load failed:', err)
           );
-        }
         instrument = saSynth;
         break;
       }
