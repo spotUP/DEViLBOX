@@ -32,6 +32,7 @@ import type { EffectConfig } from '@typedefs/instrument';
 import { useAudioStore } from '@stores/useAudioStore';
 import { useShallow } from 'zustand/react/shallow';
 import { useTrackerStore } from '@stores/useTrackerStore';
+import { useChannelButtonLabels } from '@/hooks/dub/useChannelButtonLabels';
 import { useChannelIsolation } from '@hooks/useChannelIsolation';
 import { requestChannelRouting, usePendingChannelRouting } from '@/lib/masterFx/quantizedChannelRouting';
 import { MasterFxQuantizeSwitch } from './MasterFxQuantizeSwitch';
@@ -74,6 +75,7 @@ export const MasterEffectsModal: React.FC<MasterEffectsModalProps> = ({ isOpen, 
   const numChannels = useTrackerStore(s => s.patterns[s.currentPatternIndex]?.channels?.length ?? 16);
   const channelNames = useTrackerStore(useShallow(s =>
     s.patterns[s.currentPatternIndex]?.channels?.map((ch) => ch.name ?? '') ?? []));
+  const channelLabels = useChannelButtonLabels(numChannels);
   const { usable: isolationSupported, reason: isolationReason } = useChannelIsolation();
   // A channel pick waiting for its beat is shown at once; the routing follows.
   const pendingRouting = usePendingChannelRouting((s) => s.pending);
@@ -389,6 +391,7 @@ export const MasterEffectsModal: React.FC<MasterEffectsModalProps> = ({ isOpen, 
                         onKeyChange={(source) => chain.update(effect.id, { parameters: { ...effect.parameters, sidechainSource: source } })}
                         numChannels={numChannels}
                         channelNames={channelNames}
+                        channelLabels={channelLabels}
                         isolationSupported={isolationSupported}
                         isolationReason={isolationReason}
                         showChannelRouting={isMaster}
@@ -467,6 +470,8 @@ export interface SortableEffectItemProps {
   onKeyChange: (source: number) => void;
   numChannels: number;
   channelNames: string[];
+  /** Channel select button text ("1 Drums"); the number alone when omitted. */
+  channelLabels?: readonly string[];
   /** Whether the playing engine can take a channel out of the mix. */
   isolationSupported: boolean;
   /** Why not, shown beside the disabled channel buttons. */
@@ -475,7 +480,7 @@ export interface SortableEffectItemProps {
   showChannelRouting?: boolean;
 }
 
-export function SortableEffectItem({ effect, isSelected, onSelect, onToggle, onRemove, onWetChange, onChannelSelect, onChannelRole, onKeyChange, numChannels, channelNames, isolationSupported, isolationReason = null, showChannelRouting = true }: SortableEffectItemProps) {
+export function SortableEffectItem({ effect, isSelected, onSelect, onToggle, onRemove, onWetChange, onChannelSelect, onChannelRole, onKeyChange, numChannels, channelNames, channelLabels, isolationSupported, isolationReason = null, showChannelRouting = true }: SortableEffectItemProps) {
   const sidechainKeyed = EffectRegistry.get(effect.type)?.sidechainKeyed === true;
   const nonDrums = effect.channelRole === 'nonDrums';
   const allChannels = !nonDrums && !Array.isArray(effect.selectedChannels);
@@ -717,15 +722,15 @@ export function SortableEffectItem({ effect, isSelected, onSelect, onToggle, onR
                   }
                 }}
                 disabled={!isolationSupported}
-                className="w-5 h-5 text-[9px] font-bold rounded transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
+                className="h-5 px-1.5 whitespace-nowrap text-[9px] rounded transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                 style={{
                   background: isOn && Array.isArray(sel) ? `color-mix(in srgb, ${enc.accent} 19%, transparent)` : 'rgba(255,255,255,0.04)',
                   border: isOn && Array.isArray(sel) ? `1px solid color-mix(in srgb, ${enc.accent} 38%, transparent)` : '1px solid rgba(255,255,255,0.08)',
                   color: isOn ? (Array.isArray(sel) ? `${enc.accent}` : 'rgba(255,255,255,0.5)') : 'rgba(255,255,255,0.15)',
                 }}
-                title={`Channel ${i + 1}`}
+                title={`Channel ${channelLabels?.[i] ?? i + 1}`}
               >
-                {i + 1}
+                {channelLabels?.[i] ?? i + 1}
               </Button>
             );
           })}

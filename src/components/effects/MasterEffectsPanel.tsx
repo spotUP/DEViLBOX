@@ -23,6 +23,7 @@ import { CSS } from '@dnd-kit/utilities';
 import type { EffectConfig, AudioEffectType as EffectType } from '../../types/instrument';
 import { useAudioStore } from '@stores/useAudioStore';
 import { useTrackerStore } from '@stores/useTrackerStore';
+import { useChannelButtonLabels } from '@/hooks/dub/useChannelButtonLabels';
 import { useChannelIsolation } from '@hooks/useChannelIsolation';
 import { requestChannelRouting, usePendingChannelRouting } from '@/lib/masterFx/quantizedChannelRouting';
 import { MasterFxQuantizeSwitch } from './MasterFxQuantizeSwitch';
@@ -50,13 +51,15 @@ interface SortableVisualEffectProps {
   onWetChange: (wet: number) => void;
   onChannelSelect: (channels: number[] | undefined) => void;
   numChannels: number;
+  /** Channel select button text ("1 Drums"). */
+  channelLabels: readonly string[];
   /** Whether the playing engine can take a channel out of the mix */
   isolationSupported: boolean;
   /** Why not, shown beside the disabled channel buttons */
   isolationReason: string | null;
 }
 
-function SortableVisualEffect({ effect, onToggle, onBassLockToggle, onRemove, onUpdateParameter, onUpdateParameters, onWetChange, onChannelSelect, numChannels, isolationSupported, isolationReason }: SortableVisualEffectProps) {
+function SortableVisualEffect({ effect, onToggle, onBassLockToggle, onRemove, onUpdateParameter, onUpdateParameters, onWetChange, onChannelSelect, numChannels, channelLabels, isolationSupported, isolationReason }: SortableVisualEffectProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
     id: effect.id,
   });
@@ -187,16 +190,16 @@ function SortableVisualEffect({ effect, onToggle, onBassLockToggle, onRemove, on
                 key={i}
                 onClick={() => toggleChannel(i)}
                 disabled={!isolationSupported}
-                className={`w-5 h-5 text-[9px] font-bold rounded transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
+                className={`h-5 px-1.5 whitespace-nowrap text-[9px] rounded transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
                   isSelected && hasSelection
                     ? 'bg-accent-primary/30 text-accent-primary border border-accent-primary/50'
                     : isSelected
                       ? 'bg-dark-bgTertiary text-text-secondary border border-dark-border'
                       : 'bg-dark-bg text-text-muted/30 border border-dark-border/50'
                 }`}
-                title={`Channel ${i + 1}`}
+                title={`Channel ${channelLabels[i] ?? i + 1}`}
               >
-                {i + 1}
+                {channelLabels[i] ?? i + 1}
               </Button>
             );
           })}
@@ -220,7 +223,8 @@ export interface MasterEffectsPanelHandle {
 
 export const MasterEffectsPanel = forwardRef<MasterEffectsPanelHandle, MasterEffectsPanelProps>(({ hideHeader = false }, ref) => {
   const [showAddMenu, setShowAddMenu] = useState(false);
-  const rootRef = useRef<HTMLDivElement>(null);
+  // Held in state, not a ref: the effect browser anchors to it during render.
+  const [rootEl, setRootEl] = useState<HTMLDivElement | null>(null);
   const [showPresetMenu, setShowPresetMenu] = useState(false);
   const [showSaveDialog, setShowSaveDialog] = useState(false);
   const [presetName, setPresetName] = useState('');
@@ -239,6 +243,7 @@ export const MasterEffectsPanel = forwardRef<MasterEffectsPanelHandle, MasterEff
 
   // Channel count for channel selection UI
   const numChannels = useTrackerStore(s => s.patterns[s.currentPatternIndex]?.channels?.length ?? 16);
+  const channelLabels = useChannelButtonLabels(numChannels);
 
   // Per-channel isolation only available for multi-output worklet engines
   const { usable: isolationSupported, reason: isolationReason } = useChannelIsolation();
@@ -429,7 +434,7 @@ export const MasterEffectsPanel = forwardRef<MasterEffectsPanelHandle, MasterEff
   }, [updateMasterEffect]);
 
   return (
-    <div ref={rootRef} className={hideHeader ? "bg-dark-bg overflow-visible relative" : "bg-dark-bg border border-dark-border rounded-lg overflow-hidden"}>
+    <div ref={setRootEl} className={hideHeader ? "bg-dark-bg overflow-visible relative" : "bg-dark-bg border border-dark-border rounded-lg overflow-hidden"}>
       {/* Header */}
       {!hideHeader && (
         <div className="flex items-center justify-between px-4 py-3 bg-dark-bgSecondary border-b border-dark-border">
@@ -532,7 +537,7 @@ export const MasterEffectsPanel = forwardRef<MasterEffectsPanelHandle, MasterEff
         onClose={() => setShowAddMenu(false)}
         onSelect={handleAddEffect}
         targetLabel="Master"
-        anchor={rootRef.current}
+        anchor={rootEl}
       />
 
       {/* Signal Flow */}
@@ -581,6 +586,7 @@ export const MasterEffectsPanel = forwardRef<MasterEffectsPanelHandle, MasterEff
                   onWetChange={(wet) => handleWetChange(effect.id, wet)}
                   onChannelSelect={(channels) => handleChannelSelect(effect.id, channels)}
                   numChannels={numChannels}
+                  channelLabels={channelLabels}
                   isolationSupported={isolationSupported}
                   isolationReason={isolationReason}
                 />

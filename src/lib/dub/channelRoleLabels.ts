@@ -30,3 +30,16 @@ export function autoRoleLabel(role: string | null): string {
 export function channelRoleLabel(userRole: string | null | undefined, autoRole: string | null | undefined): string {
   return userRole ? (DUB_ROLE_OPTIONS.find(o => o.value === userRole)?.label ?? userRole) : autoRoleLabel(autoRole ?? null);
 }
+
+/**
+ * A channel select button's text: the channel number plus its role word
+ * ("1 Drums", "2 Bass"), or the number alone when the channel has no role
+ * (unclassified, empty or excluded).
+ */
+export function channelNumberAndRole(index: number, userRole: string | null | undefined, autoRole: string | null | undefined): string {
+  const role = toDeckRole(userRole || autoRole || 'empty');
+  if (role === 'empty') return `${index + 1}`;
+  const word = DUB_ROLE_OPTIONS.find(o => o.value === role)?.label
+    ?? (role === 'fx' ? 'Effects' : role.charAt(0).toUpperCase() + role.slice(1));
+  return `${index + 1} ${word}`;
+}
