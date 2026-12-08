@@ -33,6 +33,7 @@ import { GlobalLaneHeader } from './GlobalLaneHeader';
 import { AutomationParameterPicker } from '../automation/AutomationParameterPicker';
 import { MacroLanes } from './MacroLanes';
 import { useUIStore } from '@stores/useUIStore';
+import { useAutomationStore } from '@stores/useAutomationStore';
 import { editRowBand, editRowTop, editRowWindow } from '@/lib/tracker/editRowAnchor';
 import { usePatternEditor, AUTOMATION_LANE_WIDTH } from '@hooks/views/usePatternEditor';
 import { COLLAPSED_CHANNEL_PAD, laneReserveWidth } from '@hooks/views/automationLaneReserve';
@@ -486,12 +487,14 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   const onOffChannelHeader = !!formatUi?.onOffChannelHeader;
   const LNW = mobileCanvas ? M_LINE_NUMBER_WIDTH : LINE_NUMBER_WIDTH;
 
-  // True when the GLOBAL FX column should reserve space at the left edge of
-  // the channel area. Sits between the row-number gutter (LNW) and channel 0.
-  // Always visible when automation lanes are on so AutoDub global moves and
-  // bus-wide param curves have a fixed home.
+  // The GLOBAL lane (channelIndex -1) sits between the row-number gutter (LNW) and channel 0.
   // Song-pattern only: a separate editor (instrument step table, order list) has no song rows to automate.
-  const globalLaneVisible = showAutomationLanes && !hideAutoLanesProp && !separateEditor;
+  const globalLaneAllowed = showAutomationLanes && !hideAutoLanesProp && !separateEditor;
+  // Shown only once the song uses it, decided song-wide so the grid does not shift between patterns.
+  // Until then a "+" in the row-number corner cell adds the first global parameter.
+  // Curves only (song data): picking a parameter creates its curve, and Remove Lane deletes it.
+  const songHasGlobalLane = useAutomationStore(s => s.curves.some(c => c.channelIndex === -1));
+  const globalLaneVisible = globalLaneAllowed && songHasGlobalLane;
 
   // Channel Metrics: calculate numChannels, offsets, and widths once per pattern/theme change
   const fitChannels = useSettingsStore(s => s.fitAllChannelsTracker) && !mobileCanvas;
@@ -3333,10 +3336,13 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
               {/* Row 1: channel headers — full controls for pattern channels, label-only for synthetic */}
               <div className="flex h-[28px]">
                 <div
-                  className="flex-shrink-0 border-r border-dark-border flex items-center justify-center text-text-muted text-xs font-medium"
+                  className="flex-shrink-0 border-r border-dark-border flex items-center justify-center gap-0.5 text-text-muted text-xs font-medium"
                   style={{ width: lnwPx }}
                 >
                   {rowLabel}
+                  {globalLaneAllowed && !globalLaneVisible && (
+                    <AutomationParameterPicker inline channelIndex={-1} patternId={pattern?.id} buttonTitle="Add global automation lane" />
+                  )}
                 </div>
                 <div
                   ref={headerScrollRef}
@@ -3543,9 +3549,12 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
             <div className="flex-shrink-0 bg-dark-bgTertiary border-dark-border z-20 relative h-[28px]">
               <div className="flex h-full">
               {/* Row number column header */}
-              <div className="flex-shrink-0 px-2 text-text-muted text-xs font-medium text-center border-r border-dark-border flex items-center justify-center"
+              <div className="flex-shrink-0 px-2 text-text-muted text-xs font-medium text-center border-r border-dark-border flex items-center justify-center gap-0.5"
                    style={{ width: lnwPx }}>
                 {rowLabel}
+                {globalLaneAllowed && !globalLaneVisible && (
+                  <AutomationParameterPicker inline channelIndex={-1} patternId={pattern?.id} buttonTitle="Add global automation lane" />
+                )}
               </div>
 
               {/* Scrollable channel headers */}

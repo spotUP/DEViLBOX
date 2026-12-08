@@ -14,11 +14,11 @@ export interface GlobalLaneHeaderProps {
 
 export const GlobalLaneHeader: React.FC<GlobalLaneHeaderProps> = ({ width, patternId }) => (
   <div
-    className="flex-shrink-0 flex items-center justify-center gap-0.5 px-1 border-r border-accent-highlight/40 bg-accent-highlight/10"
+    className="flex-shrink-0 flex flex-nowrap items-center justify-center gap-0.5 px-1 overflow-hidden border-r border-accent-highlight/40 bg-accent-highlight/10"
     style={{ width }}
-    title="Global FX lane — bus-wide dub params + song-level BPM / master vol"
+    title="Global lane: bus-wide dub parameters, song tempo and master volume"
   >
-    <span className="text-[8px] font-mono font-bold text-accent-highlight uppercase tracking-wider">⬢ GLOBAL</span>
+    <span className="min-w-0 truncate whitespace-nowrap text-[8px] font-mono text-accent-highlight">Global</span>
     <AutomationParameterPicker inline channelIndex={-1} patternId={patternId} />
   </div>
 );

@@ -13,6 +13,8 @@ import { useClickOutside } from '@hooks/useClickOutside';
 export type AutomationParameterPickerProps = {
   channelIndex: number;
   patternId?: string;
+  /** Tooltip of the "+" button. */
+  buttonTitle?: string;
 } & (
   /** Floating above a channel's lane area. */
   | { inline?: false; left: number; width: number; top: number }
@@ -23,6 +25,8 @@ export type AutomationParameterPickerProps = {
    */
   | { inline: true }
 );
+
+const NO_PARAMS: string[] = [];
 
 export const AutomationParameterPicker: React.FC<AutomationParameterPickerProps> = (props) => {
   const { channelIndex, patternId } = props;
@@ -40,13 +44,21 @@ export const AutomationParameterPicker: React.FC<AutomationParameterPickerProps>
 
   const addActiveParameter = useAutomationStore(s => s.addActiveParameter);
   const removeActiveParameter = useAutomationStore(s => s.removeActiveParameter);
-  const getActiveParameters = useAutomationStore(s => s.getActiveParameters);
+  const removeCurve = useAutomationStore(s => s.removeCurve);
   const setShowLane = useAutomationStore(s => s.setShowLane);
   const addCurve = useAutomationStore(s => s.addCurve);
   const addPoint = useAutomationStore(s => s.addPoint);
   const getCurvesForPattern = useAutomationStore(s => s.getCurvesForPattern);
 
-  const activeParams = getActiveParameters(channelIndex);
+  // Subscribed, not read through a getter: the list must re-render when a pick lands.
+  const activeParams = useAutomationStore(s => s.channelLanes.get(channelIndex)?.activeParameters) ?? NO_PARAMS;
+  // A parameter that already has a curve in this pattern is active too: channelLanes is
+  // session state, the curves are the song, so after a reload the marks still match the lane.
+  const curves = useAutomationStore(s => s.curves);
+  const patternCurves = useMemo(
+    () => curves.filter(c => c.patternId === patternId && c.channelIndex === channelIndex),
+    [curves, patternId, channelIndex],
+  );
 
   // Close dropdown on outside click
   useClickOutside(dropdownRef, () => setIsOpen(false), { enabled: isOpen });
@@ -91,7 +103,7 @@ export const AutomationParameterPicker: React.FC<AutomationParameterPickerProps>
             setIsOpen(!isOpen);
           }}
           className={`${pillPadding} ${pillText} font-mono rounded border border-dark-border text-text-muted hover:text-text-secondary hover:border-dark-borderLight transition-colors`}
-          title="Add automation parameter"
+          title={props.buttonTitle ?? 'Add automation parameter'}
         >
           +
         </button>
@@ -110,13 +122,17 @@ export const AutomationParameterPicker: React.FC<AutomationParameterPickerProps>
                 {group.label}
               </div>
               {group.params.map((param) => {
-                const isActive = activeParams.includes(param.key);
+                const curve = patternCurves.find(c => c.parameter === param.key && c.points.length > 0);
+                const isActive = activeParams.includes(param.key) || !!curve;
                 return (
                   <button
                     key={param.key}
                     onClick={() => {
                       if (isActive) {
                         removeActiveParameter(channelIndex, param.key);
+                        // Un-picking a curve that holds only its seed point removes it; drawn
+                        // points stay (remove those from the lane's right-click menu).
+                        if (curve && curve.points.length <= 1) removeCurve(curve.id);
                       } else {
                         addActiveParameter(channelIndex, param.key);
                         setShowLane(channelIndex, true);
