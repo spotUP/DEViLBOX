@@ -172,7 +172,11 @@ export class JamCrackerEngine extends WASMSingletonBase {
     this.workletNode.connect(this.output);
   }
 
+  /** The instrument config whose one-instrument preview module the engine holds; any other load clears it. */
+  previewConfig: unknown = null;
+
   async loadTune(buffer: ArrayBuffer): Promise<JamCrackerTuneInfo> {
+    this.previewConfig = null;
     await this._initPromise;
     if (!this.workletNode) throw new Error('JamCrackerEngine not initialized');
     meterFeed.clearHeld();

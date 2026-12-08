@@ -703,14 +703,20 @@ export const DEFAULT_SF2: SF2Config = {
   columnCount: 0,
 };
 
+/** analogue_vibes.jam instrument 1 (looped AM voice, 384 bytes): a fresh JamCracker instrument sounds on its own. */
+const JC_DEFAULT_AM_WAVE = Uint8Array.from(atob(
+  'gISIjJCUmJygpKissLS4vMDEyMzQ1Njc4OTo7PD0+PwABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4fICEiIyQlJicoKSorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8AAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyorLC0uLzAxMjM0NTY3ODk6Ozw9Pj8AAQIDBAUGBwgJCgsMDQ4PEBESExQVNjc4OTo7PD0+PwABAgMEBQYHCAkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+), (c) => c.charCodeAt(0));
+
 export const DEFAULT_JAMCRACKER: JamCrackerConfig = {
   name: 'JC Instrument',
-  flags: 0,
+  flags: 0x03,
+  waveformData: JC_DEFAULT_AM_WAVE,
   phaseDelta: 0,
   volume: 64,
-  sampleSize: 0,
-  isAM: false,
-  hasLoop: false,
+  sampleSize: JC_DEFAULT_AM_WAVE.length,
+  isAM: true,
+  hasLoop: true,
 };
 
 export const DEFAULT_SOUNDMON: SoundMonConfig = {
@@ -809,14 +815,14 @@ export const DEFAULT_DELTAMUSIC2: DeltaMusic2Config = {
   // Wave 0, then 0xff jumps back to position 0.
   table: Uint8Array.from({ length: 48 }, (_, i) => (i === 0 || i === 2 ? 0 : 0xFF)),
   isSample: false,
+  // A 256-byte sawtooth (signed bytes) as wave 0.
+  waveformPCM: Array.from({ length: 256 }, (_, i) => i - 128),
 };
 
 export const DEFAULT_SONIC_ARRANGER: SonicArrangerConfig = {
   volume: 64,
   fineTuning: 0,
   waveformNumber: 0,
-  // A 256-byte sawtooth (signed bytes) as wave 0.
-  waveformPCM: Array.from({ length: 256 }, (_, i) => i - 128),
   waveformLength: 64,  // 64 words = 128 bytes (full buffer)
 
   portamentoSpeed: 0,

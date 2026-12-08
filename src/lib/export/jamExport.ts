@@ -79,6 +79,19 @@ function extractPCM8FromWAV(audioBuffer: ArrayBuffer): Int8Array {
 // ── Main export ─────────────────────────────────────────────────────────
 
 export function exportSongToJam(song: TrackerSong): JamExportResult {
+  const { bytes, warnings } = buildJamBytes(song);
+  const baseName = (song.name || 'untitled').replace(/[^a-zA-Z0-9_-]/g, '_');
+  return {
+    data: new Blob([bytes], { type: 'application/octet-stream' }),
+    filename: `${baseName}.jam`,
+    warnings,
+  };
+}
+
+/** The .jam file bytes for a song: the single .jam writer (export and the keyboard preview module). */
+export function buildJamBytes(
+  song: Pick<TrackerSong, 'instruments' | 'patterns' | 'songPositions'>,
+): { bytes: Uint8Array<ArrayBuffer>; warnings: string[] } {
   const warnings: string[] = [];
   const MAX_INSTRUMENTS = 255;
   const MAX_ORDERS = 256;
@@ -112,7 +125,8 @@ export function exportSongToJam(song: TrackerSong): JamExportResult {
 
     if (jcConfig?.isAM && jcConfig.waveformData) {
       instrFlags.push(jcConfig.flags ?? 0x02);
-      pcmBuffers.push(new Int8Array(jcConfig.waveformData.buffer));
+      const wave = jcConfig.waveformData;
+      pcmBuffers.push(new Int8Array(wave.buffer, wave.byteOffset, wave.byteLength));
     } else if (inst.sample?.audioBuffer) {
       try {
         const pcm = extractPCM8FromWAV(inst.sample.audioBuffer);
@@ -237,10 +251,5 @@ export function exportSongToJam(song: TrackerSong): JamExportResult {
     }
   }
 
-  const baseName = (song.name || 'untitled').replace(/[^a-zA-Z0-9_-]/g, '_');
-  return {
-    data: new Blob([output], { type: 'application/octet-stream' }),
-    filename: `${baseName}.jam`,
-    warnings,
-  };
+  return { bytes: output, warnings };
 }

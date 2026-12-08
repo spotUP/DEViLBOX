@@ -38,7 +38,8 @@ export function deepMerge<T extends object>(target: T, source: Partial<T>): T {
     const sourceVal = source[key];
     const targetVal = target[key];
     if (sourceVal !== undefined && sourceVal !== null) {
-      if (typeof sourceVal === 'object' && !Array.isArray(sourceVal) && typeof targetVal === 'object' && !Array.isArray(targetVal)) {
+      // Typed arrays (waveforms, sample data) are values, not records: merging would turn them into plain objects
+      if (typeof sourceVal === 'object' && !Array.isArray(sourceVal) && !ArrayBuffer.isView(sourceVal) && typeof targetVal === 'object' && !Array.isArray(targetVal) && !ArrayBuffer.isView(targetVal)) {
         result[key] = deepMerge(targetVal as T[keyof T] & object, sourceVal as Partial<T[keyof T] & object>) as T[keyof T];
       } else {
         result[key] = sourceVal as T[keyof T];
