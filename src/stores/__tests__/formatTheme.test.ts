@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import {
   formatColumnColor,
   resolveTheme, activeFormatThemeKey, themeSnapshot, instrumentGraphColors, snapToPalette, formatThemeRegistry,
-  fileThemeKeys, orderThemeKeys, furChipThemeKeys,
+  fileThemeKeys, orderThemeKeys, furChipThemeKeys, vuMeterLookScale,
   type FormatThemeRegistry,
 } from '../formatTheme';
 import { modernTheme, type Theme, type ThemeColors } from '../useThemeStore';
@@ -181,5 +181,15 @@ describe('furChipThemeKeys discriminators', () => {
   });
   it('the Vectrex key resolves to the Vectrex card', () => {
     expect(formatThemeRegistry.formats['fur.chip17.vectrex']?.platform).toBe('vectrex');
+  });
+});
+
+describe('vuMeterLookScale', () => {
+  it('keeps the modern look (no bitmap font, 24-unit row) at 1', () => {
+    expect(vuMeterLookScale(undefined)).toBe(1);
+    expect(vuMeterLookScale({ cellPx: 8 })).toBe(1);
+  });
+  it('scales a Topaz look (cellPx 8, rowPx 8 = 10-unit row) by 10/24', () => {
+    expect(vuMeterLookScale({ cellPx: 8, rowPx: 8 })).toBeCloseTo(10 / 24);
   });
 });

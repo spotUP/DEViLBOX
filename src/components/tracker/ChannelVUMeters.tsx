@@ -15,6 +15,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { getToneEngine } from '@engine/ToneEngine';
 import { useTransportStore } from '@stores/useTransportStore';
 import { useThemeStore } from '@stores/useThemeStore';
+import { vuMeterLookScale } from '@stores/formatTheme';
 import { liveScopeFrame } from '@stores/useOscilloscopeStore';
 import { channelMeterTarget, meterKilledByStop } from './waveformVuLevel';
 
@@ -208,9 +209,11 @@ export const ChannelVUMeters: React.FC<ChannelVUMetersProps> = memo(({ channelOf
       const sl = scrollLeftRef.current;
       const sc = scaleRef.current;
       const gutter = gutterRef.current ?? Math.floor(LINE_NUMBER_WIDTH * sc); // as the canvas draws the row numbers
-      const meterW = METER_WIDTH * sc;
-      const segH = SEGMENT_HEIGHT * sc;
-      const segGap = SEGMENT_GAP * sc;
+      const currentTheme = useThemeStore.getState().getCurrentTheme();
+      const msc = sc * vuMeterLookScale(currentTheme.layers?.font); // meter follows the look's row height
+      const meterW = METER_WIDTH * msc;
+      const segH = SEGMENT_HEIGHT * msc;
+      const segGap = SEGMENT_GAP * msc;
       const offsets = channelOffsetsRef.current;
       const widths = channelWidthsRef.current;
       const isPlaying = fed ? fed.playing : useTransportStore.getState().isPlaying;
@@ -223,7 +226,7 @@ export const ChannelVUMeters: React.FC<ChannelVUMetersProps> = memo(({ channelOf
       const vuStyle = useSettingsStore.getState().vuMeterStyle;
 
       // Read theme accent color from store (avoids expensive getComputedStyle per frame)
-      const themeColors = useThemeStore.getState().getCurrentTheme().colors;
+      const themeColors = currentTheme.colors;
       const vuColor = themeColors.vuMeter; // set only by a format palette
       const vuRamp = themeColors.vuMeterRamp;
       const accentRaw = vuColor || themeColors.accent || '#22c55e';
@@ -313,7 +316,7 @@ export const ChannelVUMeters: React.FC<ChannelVUMetersProps> = memo(({ channelOf
           // Segments style: LED-style bars
           // Apply scroll and swing
           const swingPos = swingEnabled && meter.level > 0.02
-            ? Math.sin(performance.now() * SWING_FREQ + i * SWING_PHASE_STEP) * SWING_RANGE * sc
+            ? Math.sin(performance.now() * SWING_FREQ + i * SWING_PHASE_STEP) * SWING_RANGE * msc
             : 0;
           const meterX = centerX - meterW / 2 - sl + swingPos;
 

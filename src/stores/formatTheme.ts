@@ -362,6 +362,17 @@ export function gridRowUnits(font: GridFont | undefined): number | undefined {
   return font?.rowPx === undefined ? undefined : font.rowPx / gridCellStep(font);
 }
 
+/** The renderer's row height in layout units when the look sets none (the modern look). */
+export const DEFAULT_GRID_ROW_UNITS = 24;
+
+/**
+ * Channel VU meter size factor for the look: the meter (28 x 208 units) is sized for the 24-unit row,
+ * so it follows the look's row height. Modern look = 1; Topaz (10-unit row) = 10/24.
+ */
+export function vuMeterLookScale(font: GridFont | undefined): number {
+  return (gridRowUnits(font) ?? DEFAULT_GRID_ROW_UNITS) / DEFAULT_GRID_ROW_UNITS;
+}
+
 /** Theme keys of a Furnace song's first chip. A Game Boy chip flagged CGB (`chipType` 1 or 2) gets `.cgb` first; an AY-3-8910 on the Vectrex clock (`clockSel=4`, 1.5 MHz) gets `.vectrex` first. */
 export function furChipThemeKeys(chip: number | undefined, flags?: string): string[] {
   if (chip === undefined) return [];
