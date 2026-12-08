@@ -9,3 +9,10 @@ open('index.html', 'w').write(h)
 for e in json.load(open('palettes.json'))['editors']:
     c = e.get('chrome')
     assert c is None or ({'panel', 'bevelLight', 'bevelDark'} <= set(c) and c.get('frame', 'sunken') in ('sunken', 'raised')), 'bad chrome block: ' + e['editor']
+# SHOT_FILES: every image in shots/ (cards may only show files listed here); rebuilt so new captures are never dropped.
+import os
+h = open('index.html').read()
+files = sorted(f for f in os.listdir('shots') if f.lower().endswith(('.png', '.jpg', '.jpeg', '.gif', '.webp')))
+h, n = re.subn(r'var SHOT_FILES = new Set\(\[.*?\]\);', lambda m: 'var SHOT_FILES = new Set(' + json.dumps(files) + ');', h, count=1)
+assert n == 1, 'SHOT_FILES line not found'
+open('index.html', 'w').write(h)
