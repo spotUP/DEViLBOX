@@ -19,7 +19,7 @@
 import type { FurnaceModule } from '../../import/formats/FurnaceSongParser';
 import type { FurnaceInstrument, FurnaceMacro } from '../../import/formats/furnace/FurnaceInstrumentParser';
 import { convertFurnaceNoteValue } from '../../import/formats/furnace/FurnacePatternParser';
-import { arpIsFixed, expandProcMacro } from '../nes/famistudioSong';
+import { arpFixedNote, arpIsFixed, expandProcMacro } from '../nes/famistudioSong';
 
 export interface MdsKeyOn { tick: number; ch: number; note: number }
 export interface MdsSong {
@@ -303,9 +303,16 @@ const MDS_FIRST_CARRIER = [3, 3, 3, 3, 2, 1, 1, 0];
 // Furnace operator effect index (12xx..15xx, 16xy x-1) to register-order operator (genesis.cpp orderedOps).
 const FM_ORDER = [0, 2, 1, 3];
 
-function fmVoice(ins: FurnaceInstrument | undefined, lossy: Lossy): number[] {
-  const fm = ins?.fm;
-  if (!fm || fm.operators.length < 4) { lossy.add('FM channel instrument without FM data (default voice)'); return [...Array<number>(24).fill(0), 0x7f, 0x7f, 0x7f, 0, 7, FM_TRANSPOSE]; }
+// Furnace instrument.h DivInstrumentFM(): the FM patch every instrument carries. An instrument without FM data (a PSG or sample
+// instrument, or a missing index: getIns falls back to nullIns) plays this patch on YM2612 channels (genesis.cpp commitState).
+const FURNACE_DEFAULT_FM = {
+  feedback: 4, algorithm: 0,
+  operators: [[42, 31, 8, 15, 3, 5, 5], [48, 31, 4, 11, 1, 1, 5], [18, 31, 10, 15, 4, 1, 0], [2, 31, 9, 15, 9, 1, 0]]
+    .map(([tl, ar, dr, sl, rr, mult, dt]) => ({ tl, ar, dr, sl, rr, mult, dt, d2r: 0, am: false, rs: 0, ssg: 0 })),
+};
+
+function fmVoice(ins: FurnaceInstrument | undefined): number[] {
+  const fm = ins?.fm && ins.fm.operators.length >= 4 ? ins.fm : FURNACE_DEFAULT_FM;
   const DT = [7, 6, 5, 0, 1, 2, 3, 4];
   const ops = fm.operators.slice(0, 4);
   const row = (f: (o: (typeof ops)[number]) => number) => ops.map(f);
@@ -399,14 +406,16 @@ export function pitchEnvelope(m: FurnaceMacro, lossy: Lossy, tickHz = NTSC_HZ): 
  * The driver steps it per sequence tick, Furnace per engine tick at s.hz, so `spt` (sequence ticks per Furnace tick, rate / s.hz) scales the holds.
  * shortcut: holds round per step on a running total that restarts at each loop pass, so a looped fractional arp drifts under 1 tick per pass.
  */
-export function arpTable(m: FurnaceMacro, lossy: Lossy, step = (v: number) => v, spt = 1): number[] | undefined {
-  if (m.data.slice(0, m.length).some(arpIsFixed)) { lossy.add('fixed arpeggio macro'); return undefined; }
+export function arpTable(m: FurnaceMacro, lossy: Lossy, step = (v: number) => v, spt = 1, fixed?: (note: number) => number): number[] | undefined {
+  // A fixed step pins a Furnace note whatever the note played; `16 tt` is relative to the note byte, so `fixed` maps the
+  // fixed note to the transpose for one note (a per-note table, written at its note-on).
+  if (!fixed && m.data.slice(0, m.length).some(arpIsFixed)) { lossy.add('fixed arpeggio macro'); return undefined; }
   const sp = Math.max(1, m.speed);
   const out: number[] = [];
   const loop = m.loop >= 0 && m.loop < m.length && m.loop !== 255 ? m.loop : -1;
   if (m.delay > 0) lossy.add('arpeggio macro delay (ignored)');
   const at = (i: number) => Math.round(i * sp * spt);
-  m.data.slice(0, m.length).forEach((v, i) => out.push(0x16, step((v << 2) >> 2) & 0xff, 0x81, Math.max(0, Math.min(255, at(i + 1) - at(i) - 1))));
+  m.data.slice(0, m.length).forEach((v, i) => out.push(0x16, (fixed && arpIsFixed(v) ? fixed(arpFixedNote(v)) : step((v << 2) >> 2)) & 0xff, 0x81, Math.max(0, Math.min(255, at(i + 1) - at(i) - 1))));
   const after = out.length / 2 + 1; // node position after the jump
   out.push(0x80, loop < 0 ? 0 : (loop * 2 - after) & 0xff);
   return out;
@@ -724,6 +733,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
   }
   const phaseOf = (t: number) => ({ f0: frameOfTick[Math.min(t, frameOfTick.length - 1)], k: furnaceTickOf(t, fpt) });
   const noiseArps = new Map<string, number>();
+  const hasFixedArp = (idx: number) => { const am = macro(m.instruments[idx], MACRO_ARP, m.version); return !!am && am.data.slice(0, am.length).some(arpIsFixed); };
   const insCache = new Map<string, { ins: number; peg: number; mtab: number }>();
   const envItems = new Map<string, number>();
   const mulItems = new Map<string, number>(); // FM voices with 16xy multipliers patched in, keyed on content
@@ -734,8 +744,9 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
       const ins = m.instruments[idx];
       const pm = macro(ins, MACRO_PITCH, m.version), am = macro(ins, MACRO_ARP, m.version);
       // Furnace runs macros once per engine tick at hz; virtual tempo only moves the row counter (playback.cpp tempoAccum), and the driver updates at hz, so envelopes go one step per tick.
-      const peg = pm && pitchEnvelope(pm, lossy), mt = am && arpTable(am, lossy, undefined, 1 / fpt);
-      v = { ins: item(kind === 'fm' ? fmVoice(ins, lossy) : psgEnvelope(ins, m.version, lossy)), peg: peg ? item(peg) : -1, mtab: mt ? tbItem(mt) : -1 };
+      // A fixed arp gets its real table per note-on (noteArp); this one only holds the slot (fixed steps at transpose 0).
+      const peg = pm && pitchEnvelope(pm, lossy), mt = am && arpTable(am, lossy, undefined, 1 / fpt, () => 0);
+      v = { ins: item(kind === 'fm' ? fmVoice(ins) : psgEnvelope(ins, m.version, lossy)), peg: peg ? item(peg) : -1, mtab: mt ? tbItem(mt) : -1 };
       insCache.set(key, v);
     }
     if (kind === 'fm' || !phase || items.length >= 224) return v; // shortcut: per-hit tables only without virtual tempo and while the 256-item table has room; upgrade by sharing tables across close phases
@@ -760,7 +771,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
       continue;
     }
     const kind = kinds[ch], op = opOf?.[ch] ?? 0, pcm2 = dual && ids[ch] === 0x0a, fm6 = ids[ch] === 5 || pcm2;
-    let envPh: HitPhase | undefined, trs = 0, kb = 0, ins = 0, vol = kind === 'fm' ? 127 : 15, pan = 0xc0, dtn = 0, noise = 3, sounding = false, any = false, tick = 0, slideEnd = 0, prevKey = -1, pegDirty = false, portaXx = 0, legato = 0;
+    let envPh: HitPhase | undefined, trs = 0, kb = 0, ins = 0, vol = kind === 'fm' ? 127 : 15, pan = 0xc0, dtn = 0, noise = 3, sounding = false, any = false, tick = 0, slideEnd = 0, prevKey = -1, pegDirty = false, portaXx = 0, legato = 0, arpBase = 0;
     // 01xx/02xx (linear pitch): rate in 1/128 semitone per Furnace tick, poff = offset after the last tick so far. Furnace keeps the slide
     // running across notes and note offs (playback.cpp 0x01/0x02 leave inPorta false; NOTE_ON resets baseFreq, the slide goes on), so each
     // key-on restarts the envelope from 0 and only 01 00 / 02 00 / 03xx stop it, holding the reached offset until the next note.
@@ -903,6 +914,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
       const am = macro(m.instruments[ins], MACRO_ARP, m.version);
       if (!am || insRef(kind, ins).mtab < 0) return undefined;
       if (am.loop >= 0 && am.loop < am.length && am.loop !== 255) { lossy.add('03xx under 04xy on a looping arp macro (arp overwrites the slide transpose)'); return undefined; }
+      if (am.data.slice(0, am.length).some(arpIsFixed)) { lossy.add('03xx under 04xy on a fixed arp macro'); return undefined; }
       const sp = Math.max(1, am.speed), at = (i: number) => Math.round((i * sp) / fpt), vals = am.data.slice(0, am.length).map((v) => (v << 2) >> 2);
       const arpAt = (j: number) => { let i = 0; while (i + 1 < vals.length && at(i + 1) <= j) i++; return vals[i]; };
       const out: number[] = [];
@@ -1026,7 +1038,8 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
       // `baked` makes the next note restate the table.
       const am0: FurnaceMacro | undefined = kind === 'noise' || baked ? undefined : macro(m.instruments[ins], MACRO_ARP, m.version);
       const arpHold: number | undefined = am0 && insRef(kind, ins).mtab >= 0 && !(am0.loop >= 0 && am0.loop < am0.length && am0.loop !== 255)
-        && tick - arpT0 >= Math.round(((am0.length - 1) * Math.max(1, am0.speed)) / fpt) ? (am0.data[am0.length - 1] << 2) >> 2 : undefined;
+        && tick - arpT0 >= Math.round(((am0.length - 1) * Math.max(1, am0.speed)) / fpt)
+        ? (arpIsFixed(am0.data[am0.length - 1]) ? arpFixedNote(am0.data[am0.length - 1]) - arpBase : (am0.data[am0.length - 1] << 2) >> 2) : undefined;
       // A slide still running at a chunk start keeps its envelope: E8 would restart it from the instrument's own one.
       const insCmd = (chunkStart = false) => {
         const r = insRef(kind, ins, envPh);
@@ -1298,17 +1311,23 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
             // slideCmd adds kb to every E4 it writes.
             if (kind === 'fm') {
               kb = n < 0 ? Math.max(-60, n) : Math.max(0, Math.min(119, n) - MAX_NOTE); n -= kb;
-              if (kb && (baked || insRef(kind, ins).mtab >= 0)) lossy.add('FM note outside C-0..A-7 under an arp macro (the table transpose replaces the key offset)');
+              if (kb && (baked || (insRef(kind, ins).mtab >= 0 && !hasFixedArp(ins)))) lossy.add('FM note outside C-0..A-7 under an arp macro (the table transpose replaces the key offset)');
               if (ci === loopChunk && i === firstNote) trsOut = NaN; // the loop pass enters with the song-end E4
             }
             if (n < 0 || n > MAX_NOTE) { lossy.add(`${kind.toUpperCase()} note out of range (clamped)`); n = Math.max(0, Math.min(MAX_NOTE, n)); }
             curKey = n + trs + kb;
             // Easy noise steps the PSG3 period linearly per semitone, so an arp step is a noiseKey per (note + step), not a
             // tone-table transpose. The table's `16 tt` writes t_trs (the E4 transpose), so tt is absolute and trs is unknown after.
-            const am = kind === 'noise' && noise & 2 ? macro(m.instruments[ins], MACRO_ARP, m.version) : undefined;
-            if (am && insRef(kind, ins).mtab >= 0) {
-              const nb = n, t = arpTable(am, lossy, (v) => noiseKey(m, nv + v, lossy) - nb, 1 / fpt);
-              if (t) { const k = t.join(','); if (!noiseArps.has(k)) noiseArps.set(k, tbItem(t)); cmds.push(0xeb, noiseArps.get(k)! + 1); trs = NaN; }
+            // A fixed arp step pins a Furnace note: per note-on, `16 tt` = the fixed key minus the note byte (FM: the kb offset is
+            // lost under any arp table, see above). Under a slur the running table keeps the old note's transpose.
+            const easyNoise = kind === 'noise' && !!(noise & 2), am = macro(m.instruments[ins], MACRO_ARP, m.version), fixedArp = hasFixedArp(ins);
+            if (am && (easyNoise || fixedArp) && insRef(kind, ins).mtab >= 0) {
+              const nb = n, key = (f: number) => (easyNoise ? noiseKey(m, f, lossy) : f) - nb;
+              if (slur && fixedArp) lossy.add('fixed arpeggio macro under a legato or 03xx note (keeps the previous note\'s table)');
+              // Relative steps keep the FM key offset kb here (the table is this note's own).
+              const t = slur && fixedArp ? undefined : arpTable(am, lossy, (v) => (easyNoise ? key(nv + v) : v + kb), 1 / fpt, key);
+              if (t) { const k = t.join(','); if (!noiseArps.has(k)) noiseArps.set(k, tbItem(t)); cmds.push(0xeb, noiseArps.get(k)! + 1); if (kind === 'noise') trs = NaN; baked = false; }
+              arpBase = nb;
             }
             if (kind === 'psg' && effDtn() !== dtnOut) { dtnOut = effDtn(); cmds.push(0xe6, dtnOut & 0xff); }
             const slide = (kind === 'psg' || kind === 'fm') && (Number.isNaN(shFrom) ? sounding && prevKey >= 0 : true) && portaXx > 0 && from !== nv * 128;

@@ -849,6 +849,35 @@ describe('a note held across an order boundary', () => {
   });
 });
 
+describe('FM channel instrument without FM data', () => {
+  it('plays the patch Furnace gives every instrument (DivInstrumentFM defaults, genesis.cpp commitState), not a silent voice', async () => {
+    // Register order +0,+4,+8,+C: DT/MUL, RS/AR, AM/DR, D2R, SL/RR, SSG-EG, TL, then FB/ALG (fb 4, alg 0).
+    const voice = [0x25, 0x21, 0x71, 0x71, 31, 31, 31, 31, 8, 4, 10, 9, 0, 0, 0, 0, 0xf3, 0xb1, 0xf4, 0xf9, 0, 0, 0, 0, 42, 48, 18, 2, 0x20];
+    for (const name of ['All Good Times.fur', 'Plok_Beach.fur']) {
+      const s = await convert(name);
+      expect(s.lossy.some((l) => l.includes('without FM data'))).toBe(false);
+      expect(Buffer.from(s.seq).toString('hex')).toContain(Buffer.from(voice).toString('hex'));
+    }
+  });
+});
+
+describe('fixed arpeggio macro', () => {
+  it('a fixed step writes the transpose from the note byte to the fixed note, a relative step stays relative', () => {
+    // Furnace fixed step: bit 30 set on a positive value (F52), relative steps are plain (3, -2).
+    const am = { code: 0, type: 0, mode: 0, length: 3, data: [0x40000000 | 52, 3, -2], speed: 1, delay: 0, loop: -1, release: -1 } as unknown as Parameters<typeof arpTable>[0];
+    const lossy = new Lossy();
+    expect(arpTable(am, lossy)).toBeUndefined();
+    expect(lossy.list()).toContain('fixed arpeggio macro: 1');
+    expect(arpTable(am, new Lossy(), undefined, 1, (f) => f - 40)).toEqual([0x16, 12, 0x81, 0, 0x16, 3, 0x81, 0, 0x16, 0xfe, 0x81, 0, 0x80, 0]);
+  });
+  it('songs with fixed arp drums on FM and PSG export them, no lossy entry', async () => {
+    for (const name of ['shiningcrystal_cave.fur', 'Plok_Beach.fur', 'darkstar.fur']) {
+      const s = await convert(name);
+      expect(s.lossy.filter((l) => l.includes('fixed arp'))).toEqual([]);
+    }
+  });
+});
+
 describe('PSG 04xy without linear pitch', () => {
   it('the vibrato offset is period units (Furnace calcFreq: base - pitch): the driver writes period - o on every key, and the_serenity_of_lonliness PSG2 04 41 is no longer dropped', async () => {
     const per = (k: number) => Math.round(3579545 / (27.5 * 2 ** ((k + 3) / 12)) / 64);

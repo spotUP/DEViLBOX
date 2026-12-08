@@ -127,7 +127,7 @@ const NOISE_TABLE = [6, 6, 6, 6, 6, 6, 6, 6, 6, 6, 5, 4, ...[0, 1, 2, 3, 4, 5, 6
 const ARP_FIXED = 0x40000000;
 export const arpIsFixed = (v: number): boolean => ((v & ARP_FIXED) !== 0) !== (v < 0);
 /** Fixed arp step -> flat note (calcArp: arp|0x40000000 when negative, arp&~0x40000000 when positive). */
-const arpFixedNote = (v: number): number => (v < 0 ? v | ARP_FIXED : v & ~ARP_FIXED);
+export const arpFixedNote = (v: number): number => (v < 0 ? v | ARP_FIXED : v & ~ARP_FIXED);
 /** FamiStudio noise note whose period index (15 - (note & 15), famistudio_ca65.s) equals Furnace's for note position
  *  ntPos (nes.cpp: properNoiseLayout 15 - (ntPos & 15), else noiseTable[ntPos]). */
 export const noiseNote = (ntPos: number, proper: boolean): number => 32 + (proper ? ntPos & 15 : 15 - (NOISE_TABLE[Math.max(0, ntPos)] ?? 15));
