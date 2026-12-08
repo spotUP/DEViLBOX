@@ -169,7 +169,7 @@ export const ChannelInsertEffectsModal: React.FC<ChannelInsertEffectsModalProps>
                 MadProfessor/Dattorro preset can land on any channel in one
                 click. Capped at MAX_INSERT_EFFECTS effects (4 today). */}
             <div className="relative" ref={presetMenuRef}>
-              <button
+              <button data-ui="button"
                 onClick={() => setShowPresetMenu(v => !v)}
                 className="flex items-center gap-1 px-2 py-0.5 text-[11px] font-mono rounded border border-dark-border text-text-muted hover:text-text-primary hover:border-accent-primary/40 transition-colors"
                 title="Load a factory preset chain to this channel"
@@ -179,7 +179,7 @@ export const ChannelInsertEffectsModal: React.FC<ChannelInsertEffectsModalProps>
               {showPresetMenu && (
                 <div className="absolute right-0 top-[120%] z-20 w-72 max-h-[60vh] overflow-y-auto bg-dark-bg border border-dark-border rounded shadow-2xl">
                   <div className="flex flex-wrap gap-1 p-2 border-b border-dark-border">
-                    <button
+                    <button data-ui="button"
                       onClick={() => setPresetTagFilter(null)}
                       className={`px-1.5 py-0.5 text-[9px] font-mono rounded border ${
                         presetTagFilter === null
@@ -190,7 +190,7 @@ export const ChannelInsertEffectsModal: React.FC<ChannelInsertEffectsModalProps>
                       ALL
                     </button>
                     {PRESET_FILTER_TAGS.map(tag => (
-                      <button
+                      <button data-ui="button"
                         key={tag}
                         onClick={() => setPresetTagFilter(tag)}
                         className={`px-1.5 py-0.5 text-[9px] font-mono rounded border ${
@@ -205,7 +205,7 @@ export const ChannelInsertEffectsModal: React.FC<ChannelInsertEffectsModalProps>
                   </div>
                   <div className="py-1">
                     {presetsForMenu.map(preset => (
-                      <button
+                      <button data-ui="button"
                         key={preset.name}
                         onClick={() => handleLoadPreset(preset)}
                         className="w-full text-left px-3 py-1.5 text-xs hover:bg-dark-bgSecondary transition-colors"
@@ -227,7 +227,7 @@ export const ChannelInsertEffectsModal: React.FC<ChannelInsertEffectsModalProps>
             <span className="text-[10px] text-text-muted">
               {insertEffects.length}/{MAX_INSERT_EFFECTS}
             </span>
-            <button onClick={onClose} className="text-text-muted hover:text-text-primary text-lg leading-none">
+            <button data-ui="button" onClick={onClose} className="text-text-muted hover:text-text-primary text-lg leading-none">
               ✕
             </button>
           </div>
@@ -239,7 +239,7 @@ export const ChannelInsertEffectsModal: React.FC<ChannelInsertEffectsModalProps>
           <div className="w-[200px] border-r border-dark-border flex flex-col">
             <div className="flex-1 overflow-y-auto">
               {insertEffects.map((fx, i) => (
-                <button
+                <button data-ui="button"
                   key={fx.id ?? `fx-${i}`}
                   onClick={() => { setSelectedIndex(i); setShowBrowser(false); }}
                   className={`w-full text-left px-3 py-2 border-b border-dark-border transition-colors ${
@@ -249,7 +249,7 @@ export const ChannelInsertEffectsModal: React.FC<ChannelInsertEffectsModalProps>
                   }`}
                 >
                   <div className="flex items-center gap-2">
-                    <button
+                    <button data-ui="button"
                       onClick={(e) => { e.stopPropagation(); handleToggle(i); }}
                       className={`w-2.5 h-2.5 rounded-full flex-shrink-0 border ${
                         fx.enabled
@@ -259,7 +259,7 @@ export const ChannelInsertEffectsModal: React.FC<ChannelInsertEffectsModalProps>
                       title={fx.enabled ? 'Disable' : 'Enable'}
                     />
                     <span className="text-xs font-mono truncate flex-1">{fx.type}</span>
-                    <button
+                    <button data-ui="button"
                       onClick={(e) => { e.stopPropagation(); handleRemove(i); }}
                       className="text-text-muted hover:text-accent-error text-xs"
                       title="Remove"
@@ -281,7 +281,7 @@ export const ChannelInsertEffectsModal: React.FC<ChannelInsertEffectsModalProps>
               )}
             </div>
             {/* Add button */}
-            <button
+            <button data-ui="button"
               onClick={() => setShowBrowser(true)}
               disabled={insertEffects.length >= MAX_INSERT_EFFECTS}
               className={`px-3 py-2 border-t border-dark-border text-xs font-mono transition-colors ${
@@ -315,7 +315,7 @@ export const ChannelInsertEffectsModal: React.FC<ChannelInsertEffectsModalProps>
                     </div>
                     <div className="grid grid-cols-2 gap-1">
                       {effects.map(fx => (
-                        <button
+                        <button data-ui="button"
                           key={fx.type}
                           onClick={() => handleAddEffect(fx)}
                           className="text-left px-2 py-1.5 text-xs font-mono rounded border border-dark-border text-text-muted hover:text-text-primary hover:bg-dark-bgSecondary hover:border-accent-primary/30 transition-colors"

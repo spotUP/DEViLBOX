@@ -115,7 +115,7 @@ export const EffectPedal: React.FC<EffectPedalProps> = ({
 
         <div className="flex items-center gap-1">
           {onModelSelect && (
-            <button
+            <button data-ui="button"
               onClick={onModelSelect}
               className="p-0.5 rounded transition-colors"
               style={{ color: `${colors.accent}70` }}
@@ -125,7 +125,7 @@ export const EffectPedal: React.FC<EffectPedalProps> = ({
               <Settings size={12} />
             </button>
           )}
-          <button
+          <button data-ui="button"
             onClick={onRemove}
             className="p-0.5 rounded transition-colors hover:opacity-100"
             style={{ color: '#ff555580' }}
@@ -218,7 +218,7 @@ export const EffectPedal: React.FC<EffectPedalProps> = ({
 
       {/* Stomp switch — big bypass button */}
       <div className="flex justify-center mt-2">
-        <button
+        <button data-ui="button"
           onClick={() => onToggle(!effect.enabled)}
           className="relative group transition-all duration-150 active:scale-95"
           style={{

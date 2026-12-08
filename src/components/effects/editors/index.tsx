@@ -39,6 +39,7 @@ import { NeuralEditor } from './NeuralEditor';
 import { ReBirthDistortionEditor, ReBirthDelayEditor, ReBirthCompressorEditor, ReBirthPatternFilterEditor } from './RebirthEffectEditors';
 import { GenericEffectEditor, WAMEffectEditor } from './WAMEffectEditor';
 import { EffectPresetSelector } from './EffectPresetSelector';
+import { Button } from '@components/ui/Button';
 
 // Zynthian-ported dynamics editors
 import {
@@ -248,149 +249,17 @@ interface VisualEffectEditorWrapperProps {
   onClose?: () => void;
 }
 
-/** Enclosure color mapping — background tint per effect type */
+/**
+ * The pedal enclosure every generic effect editor sits in. It takes the current
+ * look (panel surface, edge, accent) rather than a per-effect hue: these editors
+ * model no real device, so nothing about them is device artwork (EDTOK-ARTWORK-DECISION).
+ */
 // eslint-disable-next-line react-refresh/only-export-components
-export const ENCLOSURE_COLORS: Record<string, { bg: string; bgEnd: string; accent: string; border: string }> = {
-  Distortion:          { bg: '#2a1008', bgEnd: '#1a0a04', accent: '#ef4444', border: '#3a1a0a' },
-  Reverb:              { bg: '#0e0a20', bgEnd: '#080618', accent: '#6366f1', border: '#1a1430' },
-  JCReverb:            { bg: '#0e0a20', bgEnd: '#080618', accent: '#6366f1', border: '#1a1430' },
-  Delay:               { bg: '#081420', bgEnd: '#040e18', accent: '#3b82f6', border: '#0a1e30' },
-  FeedbackDelay:       { bg: '#081420', bgEnd: '#040e18', accent: '#3b82f6', border: '#0a1e30' },
-  PingPongDelay:       { bg: '#081420', bgEnd: '#040e18', accent: '#3b82f6', border: '#0a1e30' },
-  Chorus:              { bg: '#200a18', bgEnd: '#180614', accent: '#ec4899', border: '#301428' },
-  Phaser:              { bg: '#180a20', bgEnd: '#100618', accent: '#a855f7', border: '#281430' },
-  Tremolo:             { bg: '#201408', bgEnd: '#180e04', accent: '#f97316', border: '#301e0a' },
-  Vibrato:             { bg: '#081a18', bgEnd: '#041210', accent: '#14b8a6', border: '#0a2a28' },
-  Compressor:          { bg: '#081a0a', bgEnd: '#041204', accent: '#10b981', border: '#0a2a0e' },
-  EQ3:                 { bg: '#081420', bgEnd: '#040e18', accent: '#3b82f6', border: '#0a1e30' },
-  Filter:              { bg: '#201408', bgEnd: '#180e04', accent: '#f97316', border: '#301e0a' },
-  StereoWidener:       { bg: '#200a18', bgEnd: '#180614', accent: '#ec4899', border: '#301428' },
-  AutoFilter:          { bg: '#1a1808', bgEnd: '#121004', accent: '#eab308', border: '#2a280a' },
-  AutoPanner:          { bg: '#081a0a', bgEnd: '#041204', accent: '#22c55e', border: '#0a2a0e' },
-  AutoWah:             { bg: '#200a10', bgEnd: '#18060a', accent: '#f43f5e', border: '#301418' },
-  BitCrusher:          { bg: '#141a08', bgEnd: '#0e1204', accent: '#84cc16', border: '#1e2a0a' },
-  Chebyshev:           { bg: '#1a1508', bgEnd: '#120e04', accent: '#f59e0b', border: '#2a2008' },
-  FrequencyShifter:    { bg: '#081820', bgEnd: '#041018', accent: '#06b6d4', border: '#0a2830' },
-  PitchShift:          { bg: '#100a20', bgEnd: '#0a0618', accent: '#8b5cf6', border: '#1a1430' },
-  SpaceyDelayer:       { bg: '#100a20', bgEnd: '#0a0618', accent: '#8b5cf6', border: '#1a1430' },
-  SpaceEcho:           { bg: '#0e0a20', bgEnd: '#080618', accent: '#6366f1', border: '#1a1430' },
-  BiPhase:             { bg: '#180a20', bgEnd: '#100618', accent: '#a855f7', border: '#281430' },
-  DubFilter:           { bg: '#081a0a', bgEnd: '#041204', accent: '#22c55e', border: '#0a2a0e' },
-  TapeSaturation:      { bg: '#2a1008', bgEnd: '#1a0a04', accent: '#ef4444', border: '#3a1a0a' },
-  Tumult:              { bg: '#0d0a1a', bgEnd: '#080612', accent: '#7c3aed', border: '#1a1030' },
-  VinylNoise:          { bg: '#1a1008', bgEnd: '#120a04', accent: '#d97706', border: '#2a1a08' },
-  ToneArm:             { bg: '#0a1a04', bgEnd: '#061204', accent: '#a3e635', border: '#102a08' },
-  SidechainCompressor: { bg: '#081a10', bgEnd: '#04120a', accent: '#10b981', border: '#0a2a18' },
-  RETapeEcho:          { bg: '#2a0808', bgEnd: '#1a0404', accent: '#dc2626', border: '#3a1010' },
-  TapeEcho2:           { bg: '#2a1a08', bgEnd: '#1a1004', accent: '#d97706', border: '#3a2410' },
-  TapeSimulator:       { bg: '#1a1208', bgEnd: '#120e04', accent: '#b45309', border: '#2a1e08' },
-  TapeDelay:           { bg: '#1a1208', bgEnd: '#120e04', accent: '#d97706', border: '#2a1e08' },
-  MoogFilter:          { bg: '#1a1508', bgEnd: '#120e04', accent: '#f59e0b', border: '#2a2008' },
-  Vocoder:             { bg: '#1a0a22', bgEnd: '#100618', accent: '#a855f7', border: '#2a1430' },
-  AutoTune:            { bg: '#220a18', bgEnd: '#180614', accent: '#ec4899', border: '#321428' },
-  MVerb:               { bg: '#140a22', bgEnd: '#0c061a', accent: '#7c3aed', border: '#201432' },
-  MadProfessorPlate:   { bg: '#1a1405', bgEnd: '#120e02', accent: '#e0a800', border: '#2a2010' },
-  DattorroPlate:       { bg: '#081a14', bgEnd: '#04120a', accent: '#10b981', border: '#0a2a1e' },
-  Leslie:              { bg: '#201408', bgEnd: '#180e04', accent: '#f97316', border: '#301e0a' },
-  SpringReverb:        { bg: '#081a0a', bgEnd: '#041204', accent: '#059669', border: '#0a2a0e' },
-  // ── WASM effects — Dynamics ──
-  NoiseGate:           { bg: '#081a0a', bgEnd: '#041204', accent: '#10b981', border: '#0a2a0e' },
-  Limiter:             { bg: '#081a0a', bgEnd: '#041204', accent: '#10b981', border: '#0a2a0e' },
-  DeEsser:             { bg: '#081a0a', bgEnd: '#041204', accent: '#10b981', border: '#0a2a0e' },
-  MultibandComp:       { bg: '#081a0a', bgEnd: '#041204', accent: '#10b981', border: '#0a2a0e' },
-  TransientDesigner:   { bg: '#081a0a', bgEnd: '#041204', accent: '#10b981', border: '#0a2a0e' },
-  Expander:            { bg: '#081a0a', bgEnd: '#041204', accent: '#10b981', border: '#0a2a0e' },
-  MonoComp:            { bg: '#081a0a', bgEnd: '#041204', accent: '#10b981', border: '#0a2a0e' },
-  SidechainGate:       { bg: '#081a0a', bgEnd: '#041204', accent: '#10b981', border: '#0a2a0e' },
-  MultibandGate:       { bg: '#081a0a', bgEnd: '#041204', accent: '#10b981', border: '#0a2a0e' },
-  MultibandLimiter:    { bg: '#081a0a', bgEnd: '#041204', accent: '#10b981', border: '#0a2a0e' },
-  SidechainLimiter:    { bg: '#081a0a', bgEnd: '#041204', accent: '#10b981', border: '#0a2a0e' },
-  Clipper:             { bg: '#081a0a', bgEnd: '#041204', accent: '#10b981', border: '#0a2a0e' },
-  ReRebirthDistortion:   { bg: '#081a0a', bgEnd: '#041204', accent: '#10b981', border: '#0a2a0e' },
-  ReRebirthDelay:        { bg: '#081a0a', bgEnd: '#041204', accent: '#10b981', border: '#0a2a0e' },
-  ReRebirthCompressor:   { bg: '#081a0a', bgEnd: '#041204', accent: '#10b981', border: '#0a2a0e' },
-  ReRebirthPatternFilter: { bg: '#081a0a', bgEnd: '#041204', accent: '#10b981', border: '#0a2a0e' },
-  DynamicsProc:        { bg: '#081a0a', bgEnd: '#041204', accent: '#10b981', border: '#0a2a0e' },
-  X42Comp:             { bg: '#081a0a', bgEnd: '#041204', accent: '#10b981', border: '#0a2a0e' },
-  Ducka:               { bg: '#081a0a', bgEnd: '#041204', accent: '#10b981', border: '#0a2a0e' },
-  BeatBreather:        { bg: '#081a0a', bgEnd: '#041204', accent: '#10b981', border: '#0a2a0e' },
-  MultibandClipper:    { bg: '#081a0a', bgEnd: '#041204', accent: '#10b981', border: '#0a2a0e' },
-  MultibandDynamics:   { bg: '#081a0a', bgEnd: '#041204', accent: '#10b981', border: '#0a2a0e' },
-  MultibandExpander:   { bg: '#081a0a', bgEnd: '#041204', accent: '#10b981', border: '#0a2a0e' },
-  GOTTComp:            { bg: '#081a0a', bgEnd: '#041204', accent: '#10b981', border: '#0a2a0e' },
-  Maximizer:           { bg: '#081a0a', bgEnd: '#041204', accent: '#10b981', border: '#0a2a0e' },
-  AGC:                 { bg: '#081a0a', bgEnd: '#041204', accent: '#10b981', border: '#0a2a0e' },
-  Panda:               { bg: '#081a0a', bgEnd: '#041204', accent: '#10b981', border: '#0a2a0e' },
-  // ── WASM effects — Distortion ──
-  Overdrive:           { bg: '#2a1008', bgEnd: '#1a0a04', accent: '#ef4444', border: '#3a1a0a' },
-  CabinetSim:          { bg: '#2a1008', bgEnd: '#1a0a04', accent: '#ef4444', border: '#3a1a0a' },
-  TubeAmp:             { bg: '#2a1008', bgEnd: '#1a0a04', accent: '#ef4444', border: '#3a1a0a' },
-  Saturator:           { bg: '#2a1008', bgEnd: '#1a0a04', accent: '#ef4444', border: '#3a1a0a' },
-  Exciter:             { bg: '#2a1008', bgEnd: '#1a0a04', accent: '#f97316', border: '#3a1a0a' },
-  AutoSat:             { bg: '#2a1008', bgEnd: '#1a0a04', accent: '#ef4444', border: '#3a1a0a' },
-  Satma:               { bg: '#2a1008', bgEnd: '#1a0a04', accent: '#dc2626', border: '#3a1a0a' },
-  DistortionShaper:    { bg: '#2a1008', bgEnd: '#1a0a04', accent: '#ef4444', border: '#3a1a0a' },
-  Driva:               { bg: '#2a1008', bgEnd: '#1a0a04', accent: '#dc2626', border: '#3a1a0a' },
-  SwedishChainsaw:     { bg: '#2a0808', bgEnd: '#1a0404', accent: '#dc2626', border: '#3a1010' },
-  // ── WASM effects — Modulation ──
-  Flanger:             { bg: '#200a18', bgEnd: '#180614', accent: '#ec4899', border: '#301428' },
-  RingMod:             { bg: '#200a18', bgEnd: '#180614', accent: '#ec4899', border: '#301428' },
-  JunoChorus:          { bg: '#200a18', bgEnd: '#180614', accent: '#ec4899', border: '#301428' },
-  Pulsator:            { bg: '#200a18', bgEnd: '#180614', accent: '#ec4899', border: '#301428' },
-  MultiChorus:         { bg: '#200a18', bgEnd: '#180614', accent: '#ec4899', border: '#301428' },
-  CalfPhaser:          { bg: '#180a20', bgEnd: '#100618', accent: '#a855f7', border: '#281430' },
-  // ── WASM effects — Reverb & Delay ──
-  DragonflyPlate:      { bg: '#0e0a20', bgEnd: '#080618', accent: '#6366f1', border: '#1a1430' },
-  DragonflyHall:       { bg: '#0e0a20', bgEnd: '#080618', accent: '#6366f1', border: '#1a1430' },
-  DragonflyRoom:       { bg: '#0e0a20', bgEnd: '#080618', accent: '#6366f1', border: '#1a1430' },
-  ReverseDelay:        { bg: '#081420', bgEnd: '#040e18', accent: '#3b82f6', border: '#0a1e30' },
-  VintageDelay:        { bg: '#081420', bgEnd: '#040e18', accent: '#3b82f6', border: '#0a1e30' },
-  ArtisticDelay:       { bg: '#081420', bgEnd: '#040e18', accent: '#3b82f6', border: '#0a1e30' },
-  SlapbackDelay:       { bg: '#081420', bgEnd: '#040e18', accent: '#3b82f6', border: '#0a1e30' },
-  ZamDelay:            { bg: '#081420', bgEnd: '#040e18', accent: '#3b82f6', border: '#0a1e30' },
-  EarlyReflections:    { bg: '#0e0a20', bgEnd: '#080618', accent: '#6366f1', border: '#1a1430' },
-  Della:               { bg: '#081420', bgEnd: '#040e18', accent: '#3b82f6', border: '#0a1e30' },
-  Roomy:               { bg: '#0e0a20', bgEnd: '#080618', accent: '#6366f1', border: '#1a1430' },
-  // ── WASM effects — EQ & Filter ──
-  Fil4EQ:              { bg: '#081420', bgEnd: '#040e18', accent: '#3b82f6', border: '#0a1e30' },
-  ParametricEQ:        { bg: '#081420', bgEnd: '#040e18', accent: '#3b82f6', border: '#0a1e30' },
-  BassEnhancer:        { bg: '#201408', bgEnd: '#180e04', accent: '#f59e0b', border: '#301e0a' },
-  EQ5Band:             { bg: '#081420', bgEnd: '#040e18', accent: '#3b82f6', border: '#0a1e30' },
-  EQ8Band:             { bg: '#081420', bgEnd: '#040e18', accent: '#3b82f6', border: '#0a1e30' },
-  EQ12Band:            { bg: '#081420', bgEnd: '#040e18', accent: '#3b82f6', border: '#0a1e30' },
-  GEQ31:               { bg: '#081420', bgEnd: '#040e18', accent: '#3b82f6', border: '#0a1e30' },
-  ZamEQ2:              { bg: '#081420', bgEnd: '#040e18', accent: '#3b82f6', border: '#0a1e30' },
-  PhonoFilter:         { bg: '#201408', bgEnd: '#180e04', accent: '#f59e0b', border: '#301e0a' },
-  DynamicEQ:           { bg: '#081420', bgEnd: '#040e18', accent: '#3b82f6', border: '#0a1e30' },
-  Kuiza:               { bg: '#081420', bgEnd: '#040e18', accent: '#3b82f6', border: '#0a1e30' },
-  // ── WASM effects — Stereo & Spatial ──
-  HaasEnhancer:        { bg: '#200a18', bgEnd: '#180614', accent: '#ec4899', border: '#301428' },
-  MultiSpread:         { bg: '#200a18', bgEnd: '#180614', accent: '#ec4899', border: '#301428' },
-  MultibandEnhancer:   { bg: '#200a18', bgEnd: '#180614', accent: '#ec4899', border: '#301428' },
-  BinauralPanner:      { bg: '#200a18', bgEnd: '#180614', accent: '#ec4899', border: '#301428' },
-  Vihda:               { bg: '#200a18', bgEnd: '#180614', accent: '#ec4899', border: '#301428' },
-  // ── WASM effects — Creative / Lo-Fi ──
-  Masha:               { bg: '#0d0a1a', bgEnd: '#080612', accent: '#7c3aed', border: '#1a1030' },
-  Vinyl:               { bg: '#1a1008', bgEnd: '#120a04', accent: '#d97706', border: '#2a1a08' },
-  Bitta:               { bg: '#1a1008', bgEnd: '#120a04', accent: '#d97706', border: '#2a1a08' },
-  // Neural/GuitarML AI amp models
-  Neural:              { bg: '#1a0a22', bgEnd: '#100618', accent: '#a855f7', border: '#2a1430' },
-  // WAM 2.0 effects
-  WAMBigMuff:          { bg: '#2a1008', bgEnd: '#1a0a04', accent: '#ef4444', border: '#3a1a0a' },
-  WAMTS9:              { bg: '#201408', bgEnd: '#180e04', accent: '#f97316', border: '#301e0a' },
-  WAMDistoMachine:     { bg: '#2a1008', bgEnd: '#1a0a04', accent: '#dc2626', border: '#3a1a0a' },
-  WAMQuadraFuzz:       { bg: '#2a1008', bgEnd: '#1a0a04', accent: '#ef4444', border: '#3a1a0a' },
-  WAMVoxAmp:           { bg: '#201408', bgEnd: '#180e04', accent: '#f97316', border: '#301e0a' },
-  WAMStonePhaser:      { bg: '#180a20', bgEnd: '#100618', accent: '#a855f7', border: '#281430' },
-  WAMPingPongDelay:    { bg: '#081420', bgEnd: '#040e18', accent: '#3b82f6', border: '#0a1e30' },
-  WAMFaustDelay:       { bg: '#081420', bgEnd: '#040e18', accent: '#3b82f6', border: '#0a1e30' },
-  WAMPitchShifter:     { bg: '#100a20', bgEnd: '#0a0618', accent: '#8b5cf6', border: '#1a1430' },
-  WAMGraphicEQ:        { bg: '#081420', bgEnd: '#040e18', accent: '#3b82f6', border: '#0a1e30' },
-  WAMPedalboard:       { bg: '#081a18', bgEnd: '#041210', accent: '#14b8a6', border: '#0a2a28' },
-};
-
-// eslint-disable-next-line react-refresh/only-export-components
-export const DEFAULT_ENCLOSURE = { bg: '#181818', bgEnd: '#101010', accent: '#888', border: '#282828' };
+export const EFFECT_ENCLOSURE = {
+  bg: 'var(--ft-panel-bg, var(--color-bg-secondary))',
+  accent: 'var(--color-accent)',
+  border: 'var(--ft-panel-border, var(--color-border))',
+} as const;
 
 /** 3D pedal enclosure shadows */
 const ENCLOSURE_SHADOW = [
@@ -548,7 +417,7 @@ export const VisualEffectEditorWrapper: React.FC<VisualEffectEditorWrapperProps>
   };
 
   const effectType = effect.type ?? '';
-  const enc = ENCLOSURE_COLORS[effectType] || DEFAULT_ENCLOSURE;
+  const enc = EFFECT_ENCLOSURE;
   const icon = iconMap[effectType] || <Music size={18} className="text-text-primary" />;
   const isWAM = effectType.startsWith('WAM');
 
@@ -571,7 +440,8 @@ export const VisualEffectEditorWrapper: React.FC<VisualEffectEditorWrapperProps>
     <div
       className="synth-editor-container rounded-xl overflow-hidden select-none"
       style={{
-        background: `linear-gradient(170deg, ${enc.bg} 0%, ${enc.bgEnd} 100%)`,
+        background: enc.bg,
+        backgroundOrigin: 'border-box',
         border: `2px solid ${enc.border}`,
         boxShadow: ENCLOSURE_SHADOW,
       }}
@@ -588,9 +458,9 @@ export const VisualEffectEditorWrapper: React.FC<VisualEffectEditorWrapperProps>
           <div
             className="p-2 rounded-lg"
             style={{
-              background: `linear-gradient(135deg, ${enc.accent}40, ${enc.accent}20)`,
-              border: `1px solid ${enc.accent}30`,
-              boxShadow: `0 0 12px ${enc.accent}15`,
+              background: `linear-gradient(135deg, color-mix(in srgb, ${enc.accent} 25%, transparent), color-mix(in srgb, ${enc.accent} 13%, transparent))`,
+              border: `1px solid color-mix(in srgb, ${enc.accent} 19%, transparent)`,
+              boxShadow: `0 0 12px color-mix(in srgb, ${enc.accent} 8%, transparent)`,
             }}
           >
             {icon}
@@ -606,9 +476,9 @@ export const VisualEffectEditorWrapper: React.FC<VisualEffectEditorWrapperProps>
                   width: 7,
                   height: 7,
                   borderRadius: '50%',
-                  backgroundColor: effect.enabled ? '#22ff44' : '#1a2a1a',
+                  backgroundColor: effect.enabled ? 'var(--color-success)' : 'var(--color-bg-tertiary)',
                   boxShadow: effect.enabled
-                    ? '0 0 4px 1px rgba(34,255,68,0.5), 0 0 10px 3px rgba(34,255,68,0.15)'
+                    ? '0 0 4px 1px color-mix(in srgb, var(--color-success) 50%, transparent)'
                     : 'inset 0 1px 2px rgba(0,0,0,0.5)',
                   transition: 'all 0.3s ease',
                 }}
@@ -626,12 +496,9 @@ export const VisualEffectEditorWrapper: React.FC<VisualEffectEditorWrapperProps>
           </div>
         </div>
         {onClose && (
-          <button
-            onClick={onClose}
-            className="p-2 rounded-lg text-text-muted hover:text-text-primary hover:bg-white/5 transition-colors"
-          >
+          <Button variant="icon" size="icon" onClick={onClose} aria-label="Close">
             <X size={16} />
-          </button>
+          </Button>
         )}
       </div>
 

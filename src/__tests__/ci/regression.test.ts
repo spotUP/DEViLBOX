@@ -266,22 +266,11 @@ describe('Format parser registry', () => {
 // ─── 8. Visual effect editors ───────────────────────────────────────────────
 
 describe('Visual effect editor coverage', () => {
-  it('ENCLOSURE_COLORS has entries for common effect types', async () => {
-    const { ENCLOSURE_COLORS } = await import('../../components/effects/VisualEffectEditors');
-
-    const coreEffects = [
-      'Distortion', 'Reverb', 'Delay', 'Chorus', 'Phaser',
-      'Compressor', 'EQ3', 'Filter', 'BitCrusher', 'Tremolo',
-    ];
-
-    const missing: string[] = [];
-    for (const type of coreEffects) {
-      if (!ENCLOSURE_COLORS[type]) {
-        missing.push(type);
-      }
+  it('EFFECT_ENCLOSURE takes the current look (theme variables, no fixed hex)', async () => {
+    const { EFFECT_ENCLOSURE } = await import('../../components/effects/VisualEffectEditors');
+    for (const value of Object.values(EFFECT_ENCLOSURE)) {
+      expect(value).toMatch(/^var\(--/);
     }
-
-    expect(missing).toEqual([]);
   });
 });
 

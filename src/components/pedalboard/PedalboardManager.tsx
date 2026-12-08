@@ -36,7 +36,7 @@ export const PedalboardManager: React.FC<PedalboardManagerProps> = ({
   const [editingEffectIndex, setEditingEffectIndex] = useState<number | null>(null);
   const [showClearConfirm, setShowClearConfirm] = useState(false);
 
-  const accentColor = '#ffcc00';
+  const accentColor = 'var(--color-accent)';
   const bgColor = 'var(--color-bg-tertiary)';
   const panelBg = 'var(--color-bg-tertiary)';
   const borderColor = 'var(--color-border-light)';
@@ -216,7 +216,7 @@ export const PedalboardManager: React.FC<PedalboardManagerProps> = ({
             size="sm"
             onClick={handleTogglePedalboard}
             icon={<Power size={14} />}
-            className={pedalboard.enabled ? 'text-green-400 hover:text-green-300' : 'text-text-muted hover:text-text-secondary'}
+            className={pedalboard.enabled ? 'text-accent-success hover:text-accent-success/80' : 'text-text-muted hover:text-text-secondary'}
             aria-label={pedalboard.enabled ? 'Bypass pedalboard' : 'Enable pedalboard'}
             aria-pressed={pedalboard.enabled}
           >
@@ -230,7 +230,7 @@ export const PedalboardManager: React.FC<PedalboardManagerProps> = ({
               size="sm"
               onClick={handleClearAll}
               icon={<Trash2 size={14} />}
-              className="text-red-400 hover:text-red-300"
+              className="text-accent-error hover:text-accent-error/80"
               aria-label="Clear all effects from chain"
             >
               Clear All
@@ -243,7 +243,7 @@ export const PedalboardManager: React.FC<PedalboardManagerProps> = ({
             size="sm"
             onClick={handleAddEffect}
             icon={<Plus size={14} />}
-            className="text-blue-400 hover:text-blue-300"
+            className="text-accent-highlight hover:text-accent-highlight/80"
             aria-label="Add new effect to chain"
           >
             Add Effect
@@ -316,7 +316,7 @@ export const PedalboardManager: React.FC<PedalboardManagerProps> = ({
               <div key={effect.id} className="relative" role="listitem">
                 {/* Move Buttons */}
                 <div className="absolute -left-12 top-1/2 -translate-y-1/2 flex flex-col gap-1">
-                  <button
+                  <button data-ui="button"
                     onClick={() => handleMoveUp(index)}
                     disabled={index === 0}
                     className="p-1 rounded transition-colors disabled:opacity-30 disabled:cursor-not-allowed hover:bg-dark-bgHover"
@@ -326,7 +326,7 @@ export const PedalboardManager: React.FC<PedalboardManagerProps> = ({
                   >
                     <ArrowUp size={14} />
                   </button>
-                  <button
+                  <button data-ui="button"
                     onClick={() => handleMoveDown(index)}
                     disabled={index === pedalboard.chain.length - 1}
                     className="p-1 rounded transition-colors disabled:opacity-30 disabled:cursor-not-allowed hover:bg-dark-bgHover"

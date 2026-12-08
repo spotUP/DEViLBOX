@@ -35,7 +35,7 @@ function inferParamRange(_key: string, value: number): { min: number; max: numbe
 }
 
 /** Accent color for WASM effects */
-const WASM_ACCENT = '#10b981';
+const WASM_ACCENT = 'var(--color-accent)';
 
 export const GenericEffectEditor: React.FC<VisualEffectEditorProps> = ({
   effect,
@@ -52,7 +52,7 @@ export const GenericEffectEditor: React.FC<VisualEffectEditorProps> = ({
       <EffectOscilloscope pre={pre} post={post} color={WASM_ACCENT} />
       {/* Parameter knobs grid */}
       {params.length > 0 && (
-        <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
+        <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
           <SectionHeader size="lg" color={WASM_ACCENT} title={effect.type} />
           <div className="flex flex-wrap justify-around items-end gap-y-4">
             {params.map(([key, value]) => {
@@ -80,7 +80,7 @@ export const GenericEffectEditor: React.FC<VisualEffectEditorProps> = ({
         </section>
       )}
       {/* Mix knob */}
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
         <div className="flex justify-center">
           <Knob
             value={effect.wet}
@@ -89,7 +89,7 @@ export const GenericEffectEditor: React.FC<VisualEffectEditorProps> = ({
             onChange={onUpdateWet}
             label="Mix"
             size="lg"
-            color="#6b7280"
+            tone="neutral"
             formatValue={(v) => `${Math.round(v)}%`}
           />
         </div>
@@ -312,7 +312,7 @@ export const WAMEffectEditor: React.FC<VisualEffectEditorProps> = ({
       {/* Native WAM GUI */}
       <div
         ref={guiContainerRef}
-        className="bg-black rounded-lg border border-dark-border overflow-visible relative flex justify-center"
+        className="bg-dark-bgTertiary rounded-lg border border-dark-border overflow-visible relative flex justify-center"
         style={{ minHeight: hasGui ? 200 : 0, display: hasGui || isLoading ? 'flex' : 'none' }}
       />
       {isLoading && (
@@ -326,8 +326,8 @@ export const WAMEffectEditor: React.FC<VisualEffectEditorProps> = ({
         </div>
       )}
       {/* Mix knob */}
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#6b7280" title="Mix" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="neutral" title="Mix" />
         <div className="flex justify-center">
           <Knob
             value={effect.wet}
@@ -336,7 +336,7 @@ export const WAMEffectEditor: React.FC<VisualEffectEditorProps> = ({
             onChange={onUpdateWet}
             label="Mix"
             size="lg"
-            color="#6b7280"
+            tone="neutral"
             formatValue={(v) => `${Math.round(v)}%`}
           />
         </div>

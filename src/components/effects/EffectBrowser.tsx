@@ -11,6 +11,7 @@ import { getEffectsByGroup, type AvailableEffect } from '@constants/unifiedEffec
 import { Modal } from '@components/ui/Modal';
 import { ModalHeader } from '@components/ui/ModalHeader';
 import { Button } from '@components/ui/Button';
+import { CustomSelect } from '@components/common/CustomSelect';
 
 export interface EffectBrowserProps {
   onSelect: (effect: AvailableEffect) => void;
@@ -38,17 +39,12 @@ export const EffectBrowser: React.FC<EffectBrowserProps> = ({ onSelect }) => {
     <div className="flex flex-col min-h-0 h-full">
       <div className={`p-4 border-b border-dark-border bg-dark-bgSecondary space-y-2 shrink-0`}>
         <h3 className="text-sm font-bold text-text-primary">Effect Browser</h3>
-        <select
+        <CustomSelect
           value={selectedGroup}
-          onChange={(e) => setSelectedGroup(e.target.value)}
-          className="w-full py-1.5 px-2 text-xs bg-dark-bg border border-dark-border rounded-lg text-text-primary
-                   focus:outline-none focus:border-accent-primary transition-colors cursor-pointer"
-        >
-          <option value="all">All Categories</option>
-          {allGroupNames.map((g) => (
-            <option key={g} value={g}>{g}</option>
-          ))}
-        </select>
+          onChange={setSelectedGroup}
+          options={[{ value: 'all', label: 'All Categories' }, ...allGroupNames.map((g) => ({ value: g, label: g }))]}
+          className="w-full"
+        />
         <div className="relative">
           <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-text-muted" />
           <input
@@ -60,7 +56,7 @@ export const EffectBrowser: React.FC<EffectBrowserProps> = ({ onSelect }) => {
                      placeholder-text-muted focus:outline-none focus:border-accent-primary transition-colors`}
           />
           {searchQuery && (
-            <button
+            <button data-ui="button"
               onClick={() => setSearchQuery('')}
               className="absolute right-2.5 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary transition-colors"
             >

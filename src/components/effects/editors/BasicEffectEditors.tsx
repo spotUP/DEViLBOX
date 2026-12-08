@@ -26,15 +26,15 @@ export const DistortionEditor: React.FC<VisualEffectEditorProps> = ({
 
   return (
     <div className="space-y-4">
-      <EffectOscilloscope pre={pre} post={post} color="#ef4444" />
-      <WaveshaperCurve type="Distortion" drive={drive} color="#ef4444" height={100} />
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#ef4444" title="Distortion" />
+      <EffectOscilloscope pre={pre} post={post} color="var(--color-accent)" />
+      <WaveshaperCurve type="Distortion" drive={drive} color="var(--color-accent)" height={100} />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="primary" title="Distortion" />
         <div className="flex justify-center gap-2 mb-4">
           {OVERSAMPLE_OPTS.map((o) => (
-            <button key={o} onClick={() => onUpdateParameter('oversample', o)}
+            <button data-ui="button" key={o} onClick={() => onUpdateParameter('oversample', o)}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all ${
-                oversample === o ? 'bg-accent-error/70 border-accent-error text-accent-error' : 'bg-black/40 border-dark-border text-text-muted hover:border-accent-error'
+                oversample === o ? 'bg-accent-error/70 border-accent-error text-accent-error' : 'bg-dark-bgTertiary border-dark-border text-text-muted hover:border-accent-error'
               }`}>{o === 'none' ? 'Off' : o}</button>
           ))}
         </div>
@@ -46,7 +46,7 @@ export const DistortionEditor: React.FC<VisualEffectEditorProps> = ({
             onChange={(v) => onUpdateParameter('drive', v)}
             label="Drive"
             size="lg"
-            color="#ef4444"
+            tone="primary"
             formatValue={(v) => `${Math.round(v * 100)}%`}
           />
           <Knob
@@ -56,7 +56,7 @@ export const DistortionEditor: React.FC<VisualEffectEditorProps> = ({
             onChange={onUpdateWet}
             label="Mix"
             size="lg"
-            color="#f97316"
+            tone="primary"
             formatValue={(v) => `${Math.round(v)}%`}
           />
         </div>
@@ -80,9 +80,9 @@ export const ReverbEditor: React.FC<VisualEffectEditorProps> = ({
 
   return (
     <div className="space-y-4">
-      <EffectOscilloscope pre={pre} post={post} color="#6366f1" />
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#6366f1" title="Reverb" />
+      <EffectOscilloscope pre={pre} post={post} color="var(--color-accent)" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="primary" title="Reverb" />
         <div className="flex justify-around items-end">
           <Knob
             value={decay}
@@ -90,7 +90,7 @@ export const ReverbEditor: React.FC<VisualEffectEditorProps> = ({
             max={10}
             onChange={(v) => onUpdateParameter('decay', v)}
             label="Decay"
-            color="#6366f1"
+            tone="primary"
             formatValue={(v) => `${v.toFixed(1)}s`}
           />
           <Knob
@@ -99,7 +99,7 @@ export const ReverbEditor: React.FC<VisualEffectEditorProps> = ({
             max={0.5}
             onChange={(v) => onUpdateParameter('preDelay', v)}
             label="Pre-Delay"
-            color="#6366f1"
+            tone="primary"
             formatValue={(v) => `${Math.round(v * 1000)}ms`}
           />
           <Knob
@@ -108,7 +108,7 @@ export const ReverbEditor: React.FC<VisualEffectEditorProps> = ({
             max={100}
             onChange={onUpdateWet}
             label="Mix"
-            color="#8b5cf6"
+            tone="primary"
             formatValue={(v) => `${Math.round(v)}%`}
           />
         </div>
@@ -135,9 +135,9 @@ export const DelayEditor: React.FC<VisualEffectEditorProps> = ({
 
   return (
     <div className="space-y-4">
-      <EffectOscilloscope pre={pre} post={post} color="#3b82f6" />
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#3b82f6" title={isPingPong ? 'Ping Pong Delay' : 'Delay'} />
+      <EffectOscilloscope pre={pre} post={post} color="var(--color-accent)" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="primary" title={isPingPong ? 'Ping Pong Delay' : 'Delay'} />
         <div className="flex justify-around items-end">
           <div className={synced ? 'opacity-40 pointer-events-none' : ''}>
             <Knob
@@ -146,7 +146,7 @@ export const DelayEditor: React.FC<VisualEffectEditorProps> = ({
               max={1}
               onChange={(v) => onUpdateParameter('time', v)}
               label="Time"
-              color="#3b82f6"
+              tone="primary"
               formatValue={(v) => `${Math.round(v * 1000)}ms`}
             />
           </div>
@@ -156,7 +156,7 @@ export const DelayEditor: React.FC<VisualEffectEditorProps> = ({
             max={0.95}
             onChange={(v) => onUpdateParameter('feedback', v)}
             label="Feedback"
-            color="#3b82f6"
+            tone="primary"
             formatValue={(v) => `${Math.round(v * 100)}%`}
           />
           <Knob
@@ -165,7 +165,7 @@ export const DelayEditor: React.FC<VisualEffectEditorProps> = ({
             max={100}
             onChange={onUpdateWet}
             label="Mix"
-            color="#06b6d4"
+            tone="primary"
             formatValue={(v) => `${Math.round(v)}%`}
           />
         </div>
@@ -192,9 +192,9 @@ export const ChorusEditor: React.FC<VisualEffectEditorProps> = ({
 
   return (
     <div className="space-y-4">
-      <EffectOscilloscope pre={pre} post={post} color="#ec4899" />
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#ec4899" title="Chorus" />
+      <EffectOscilloscope pre={pre} post={post} color="var(--color-accent)" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="primary" title="Chorus" />
         <div className="flex justify-around items-end">
           <div className={synced ? 'opacity-40 pointer-events-none' : ''}>
             <Knob
@@ -204,7 +204,7 @@ export const ChorusEditor: React.FC<VisualEffectEditorProps> = ({
               onChange={(v) => onUpdateParameter('frequency', v)}
               label="Rate"
               size="sm"
-              color="#ec4899"
+              tone="primary"
               formatValue={(v) => `${v.toFixed(1)}Hz`}
             />
           </div>
@@ -215,7 +215,7 @@ export const ChorusEditor: React.FC<VisualEffectEditorProps> = ({
             onChange={(v) => onUpdateParameter('depth', v)}
             label="Depth"
             size="sm"
-            color="#ec4899"
+            tone="primary"
             formatValue={(v) => `${Math.round(v * 100)}%`}
           />
           <Knob
@@ -225,7 +225,7 @@ export const ChorusEditor: React.FC<VisualEffectEditorProps> = ({
             onChange={(v) => onUpdateParameter('delayTime', v)}
             label="Delay"
             size="sm"
-            color="#ec4899"
+            tone="primary"
             formatValue={(v) => `${v.toFixed(1)}ms`}
           />
           <Knob
@@ -235,7 +235,7 @@ export const ChorusEditor: React.FC<VisualEffectEditorProps> = ({
             onChange={onUpdateWet}
             label="Mix"
             size="sm"
-            color="#f472b6"
+            tone="secondary"
             formatValue={(v) => `${Math.round(v)}%`}
           />
         </div>
@@ -261,9 +261,9 @@ export const PhaserEditor: React.FC<VisualEffectEditorProps> = ({
 
   return (
     <div className="space-y-4">
-      <EffectOscilloscope pre={pre} post={post} color="#a855f7" />
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#a855f7" title="Phaser" />
+      <EffectOscilloscope pre={pre} post={post} color="var(--color-accent)" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="primary" title="Phaser" />
         <div className="flex justify-around items-end">
           <Knob
             value={frequency}
@@ -272,7 +272,7 @@ export const PhaserEditor: React.FC<VisualEffectEditorProps> = ({
             onChange={(v) => onUpdateParameter('frequency', v)}
             label="Rate"
             size="sm"
-            color="#a855f7"
+            tone="primary"
             formatValue={(v) => `${v.toFixed(1)}Hz`}
           />
           <Knob
@@ -282,7 +282,7 @@ export const PhaserEditor: React.FC<VisualEffectEditorProps> = ({
             onChange={(v) => onUpdateParameter('octaves', v)}
             label="Octaves"
             size="sm"
-            color="#a855f7"
+            tone="primary"
             formatValue={(v) => v.toFixed(1)}
           />
           <Knob
@@ -292,7 +292,7 @@ export const PhaserEditor: React.FC<VisualEffectEditorProps> = ({
             onChange={(v) => onUpdateParameter('baseFrequency', v)}
             label="Base Freq"
             size="sm"
-            color="#a855f7"
+            tone="primary"
             formatValue={(v) => `${Math.round(v)}Hz`}
           />
           <Knob
@@ -302,7 +302,7 @@ export const PhaserEditor: React.FC<VisualEffectEditorProps> = ({
             onChange={onUpdateWet}
             label="Mix"
             size="sm"
-            color="#c084fc"
+            tone="secondary"
             formatValue={(v) => `${Math.round(v)}%`}
           />
         </div>
@@ -329,14 +329,14 @@ export const TremoloEditor: React.FC<VisualEffectEditorProps> = ({
 
   return (
     <div className="space-y-4">
-      <EffectOscilloscope pre={pre} post={post} color="#f97316" />
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#f97316" title="Tremolo" />
+      <EffectOscilloscope pre={pre} post={post} color="var(--color-accent)" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="primary" title="Tremolo" />
         <div className="flex justify-center gap-2 mb-4">
           {WAVE_TYPES.map((w) => (
-            <button key={w} onClick={() => onUpdateParameter('type', w)}
+            <button data-ui="button" key={w} onClick={() => onUpdateParameter('type', w)}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all capitalize ${
-                type === w ? 'bg-accent-warning/70 border-accent-warning text-accent-warning' : 'bg-black/40 border-dark-border text-text-muted hover:border-accent-warning'
+                type === w ? 'bg-accent-warning/70 border-accent-warning text-accent-warning' : 'bg-dark-bgTertiary border-dark-border text-text-muted hover:border-accent-warning'
               }`}>{w === 'sawtooth' ? 'saw' : w}</button>
           ))}
         </div>
@@ -347,7 +347,7 @@ export const TremoloEditor: React.FC<VisualEffectEditorProps> = ({
             max={100}
             onChange={(v) => onUpdateParameter('frequency', v)}
             label="Rate"
-            color="#f97316"
+            tone="primary"
             formatValue={(v) => `${v.toFixed(1)}Hz`}
           />
           <Knob
@@ -356,7 +356,7 @@ export const TremoloEditor: React.FC<VisualEffectEditorProps> = ({
             max={1}
             onChange={(v) => onUpdateParameter('depth', v)}
             label="Depth"
-            color="#f97316"
+            tone="primary"
             formatValue={(v) => `${Math.round(v * 100)}%`}
           />
           <Knob
@@ -365,7 +365,7 @@ export const TremoloEditor: React.FC<VisualEffectEditorProps> = ({
             max={100}
             onChange={onUpdateWet}
             label="Mix"
-            color="#fb923c"
+            tone="secondary"
             formatValue={(v) => `${Math.round(v)}%`}
           />
         </div>
@@ -392,14 +392,14 @@ export const VibratoEditor: React.FC<VisualEffectEditorProps> = ({
 
   return (
     <div className="space-y-4">
-      <EffectOscilloscope pre={pre} post={post} color="#14b8a6" />
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#14b8a6" title="Vibrato" />
+      <EffectOscilloscope pre={pre} post={post} color="var(--color-accent)" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="primary" title="Vibrato" />
         <div className="flex justify-center gap-2 mb-4">
           {WAVE_TYPES.map((w) => (
-            <button key={w} onClick={() => onUpdateParameter('type', w)}
+            <button data-ui="button" key={w} onClick={() => onUpdateParameter('type', w)}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all capitalize ${
-                type === w ? 'bg-accent-primary/70 border-accent-primary text-accent-primary' : 'bg-black/40 border-dark-border text-text-muted hover:border-accent-primary'
+                type === w ? 'bg-accent-primary/70 border-accent-primary text-accent-primary' : 'bg-dark-bgTertiary border-dark-border text-text-muted hover:border-accent-primary'
               }`}>{w === 'sawtooth' ? 'saw' : w}</button>
           ))}
         </div>
@@ -410,7 +410,7 @@ export const VibratoEditor: React.FC<VisualEffectEditorProps> = ({
             max={100}
             onChange={(v) => onUpdateParameter('frequency', v)}
             label="Rate"
-            color="#14b8a6"
+            tone="primary"
             formatValue={(v) => `${v.toFixed(1)}Hz`}
           />
           <Knob
@@ -419,7 +419,7 @@ export const VibratoEditor: React.FC<VisualEffectEditorProps> = ({
             max={1}
             onChange={(v) => onUpdateParameter('depth', v)}
             label="Depth"
-            color="#14b8a6"
+            tone="primary"
             formatValue={(v) => `${Math.round(v * 100)}%`}
           />
           <Knob
@@ -428,7 +428,7 @@ export const VibratoEditor: React.FC<VisualEffectEditorProps> = ({
             max={100}
             onChange={onUpdateWet}
             label="Mix"
-            color="#2dd4bf"
+            tone="secondary"
             formatValue={(v) => `${Math.round(v)}%`}
           />
         </div>

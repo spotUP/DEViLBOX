@@ -51,7 +51,7 @@ export const BpmSyncControl: React.FC<BpmSyncControlProps> = ({
   return (
     <div className="flex items-center gap-2 mt-2">
       {/* SYNC toggle */}
-      <button
+      <button data-ui="button"
         onClick={() => onToggleSync(!isOn)}
         className={`flex items-center gap-1 px-2.5 py-1 rounded text-xs font-bold uppercase tracking-wide transition-colors ${
           isOn

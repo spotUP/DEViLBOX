@@ -18,7 +18,7 @@ import { GUITARML_MODEL_REGISTRY } from '@constants/guitarMLRegistry';
 import type { NeuralModelInfo } from '@typedefs/pedalboard';
 import type { EffectPreset } from '@typedefs/instrument';
 
-const ACCENT = '#a855f7'; // Purple for neural effects
+const ACCENT = 'var(--color-accent)'; // Purple for neural effects
 
 const NEURAL_PRESETS: Record<string, EffectPreset[]> = {
   PEDAL_OVERDRIVE: [
@@ -102,15 +102,15 @@ export const NeuralEditor: React.FC<VisualEffectEditorProps> = ({
       <EffectOscilloscope pre={pre} post={post} color={ACCENT} />
 
       {/* Model Info */}
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
         <div className="flex items-center justify-between mb-0">
           <SectionHeader size="lg" color={ACCENT} title={model?.fullName ?? 'Neural Effect'} />
           {presets.length > 0 && (
             <div ref={presetsRef} className="relative inline-block">
-              <button
+              <button data-ui="button"
                 onClick={() => setPresetsOpen(v => !v)}
-                className="px-2 py-0.5 text-[9px] uppercase font-bold rounded-full border transition-colors"
-                style={{ color: ACCENT, borderColor: `${ACCENT}60`, background: presetsOpen ? `${ACCENT}15` : 'transparent' }}
+                className="px-2 py-0.5 text-[9px] uppercase rounded border transition-colors"
+                style={{ color: ACCENT, borderColor: `color-mix(in srgb, ${ACCENT} 38%, transparent)`, background: presetsOpen ? `color-mix(in srgb, ${ACCENT} 8%, transparent)` : 'transparent' }}
               >
                 Presets ▾
               </button>
@@ -120,7 +120,7 @@ export const NeuralEditor: React.FC<VisualEffectEditorProps> = ({
                     Factory
                   </div>
                   {presets.map(p => (
-                    <button
+                    <button data-ui="button"
                       key={p.name}
                       onClick={() => { onUpdateParameters?.(p.params); setPresetsOpen(false); }}
                       className="w-full text-left px-3 py-1.5 text-[11px] text-text-primary hover:bg-dark-bgHover transition-colors"
@@ -137,15 +137,15 @@ export const NeuralEditor: React.FC<VisualEffectEditorProps> = ({
           <div className="flex items-center justify-center gap-2 mt-1 mb-3">
             <span className="text-[9px] uppercase font-bold px-2 py-0.5 rounded-full border"
               style={{
-                color: GAIN_COLORS[model.characteristics.gain] ?? '#a1a1aa',
-                borderColor: GAIN_COLORS[model.characteristics.gain] ?? '#a1a1aa',
+                color: GAIN_COLORS[model.characteristics.gain] ?? 'var(--color-text-secondary)',
+                borderColor: GAIN_COLORS[model.characteristics.gain] ?? 'var(--color-text-secondary)',
               }}>
               {model.characteristics.gain} gain
             </span>
             <span className="text-[9px] uppercase font-bold px-2 py-0.5 rounded-full border"
               style={{
-                color: TONE_COLORS[model.characteristics.tone] ?? '#a1a1aa',
-                borderColor: TONE_COLORS[model.characteristics.tone] ?? '#a1a1aa',
+                color: TONE_COLORS[model.characteristics.tone] ?? 'var(--color-text-secondary)',
+                borderColor: TONE_COLORS[model.characteristics.tone] ?? 'var(--color-text-secondary)',
               }}>
               {model.characteristics.tone}
             </span>
@@ -163,7 +163,7 @@ export const NeuralEditor: React.FC<VisualEffectEditorProps> = ({
 
       {/* Drive Section */}
       {driveParams.length > 0 && (
-        <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
+        <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
           <SectionHeader size="sm" color={ACCENT} title="Drive" />
           <div className="flex justify-around items-end">
             {driveParams.map(key => {
@@ -187,7 +187,7 @@ export const NeuralEditor: React.FC<VisualEffectEditorProps> = ({
 
       {/* EQ Section */}
       {eqParams.length > 0 && (
-        <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
+        <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
           <SectionHeader size="sm" color={ACCENT} title="Tone" />
           <div className="flex justify-around items-end flex-wrap gap-y-4">
             {eqParams.map(key => {
@@ -210,7 +210,7 @@ export const NeuralEditor: React.FC<VisualEffectEditorProps> = ({
       )}
 
       {/* Output + Mix Section */}
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
         <SectionHeader size="sm" color={ACCENT} title="Output" />
         <div className="flex justify-around items-end">
           {outputParams.map(key => {

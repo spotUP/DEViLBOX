@@ -95,8 +95,8 @@ export const ModelBrowser: React.FC<ModelBrowserProps> = ({
     onClose();
   };
 
-  const accentColor = '#ffcc00';
-  const bgColor = '#1e1e1e';
+  const accentColor = 'var(--color-accent)';
+  const bgColor = 'var(--color-bg-secondary)';
   const panelBg = 'var(--color-bg-tertiary)';
   const borderColor = 'var(--color-border-light)';
 
@@ -137,7 +137,7 @@ export const ModelBrowser: React.FC<ModelBrowserProps> = ({
               style={{
                 backgroundColor: panelBg,
                 borderColor,
-                color: '#fff',
+                color: 'var(--color-text)',
               }}
               aria-label="Search neural models"
             />
@@ -145,12 +145,12 @@ export const ModelBrowser: React.FC<ModelBrowserProps> = ({
 
           {/* Category Filter */}
           <div className="flex gap-2 flex-wrap" role="group" aria-label="Filter by category">
-            <button
+            <button data-ui="button"
               onClick={() => setSelectedCategory('all')}
               className="px-3 py-1 rounded text-xs font-medium transition-colors"
               style={{
                 backgroundColor: selectedCategory === 'all' ? accentColor : panelBg,
-                color: selectedCategory === 'all' ? '#000' : '#999',
+                color: selectedCategory === 'all' ? 'var(--color-text-inverse)' : 'var(--color-text-secondary)',
                 borderWidth: 1,
                 borderColor: selectedCategory === 'all' ? accentColor : borderColor,
               }}
@@ -160,13 +160,13 @@ export const ModelBrowser: React.FC<ModelBrowserProps> = ({
               All
             </button>
             {(Object.keys(CATEGORY_LABELS) as ModelCategory[]).map((category) => (
-              <button
+              <button data-ui="button"
                 key={category}
                 onClick={() => setSelectedCategory(category)}
                 className="px-3 py-1 rounded text-xs font-medium transition-colors flex items-center gap-1"
                 style={{
                   backgroundColor: selectedCategory === category ? accentColor : panelBg,
-                  color: selectedCategory === category ? '#000' : '#999',
+                  color: selectedCategory === category ? 'var(--color-text-inverse)' : 'var(--color-text-secondary)',
                   borderWidth: 1,
                   borderColor: selectedCategory === category ? accentColor : borderColor,
                 }}
@@ -209,14 +209,14 @@ export const ModelBrowser: React.FC<ModelBrowserProps> = ({
                       {categoryModels.map((model) => {
                         const isSelected = model.index === currentModelIndex;
                         return (
-                          <button
+                          <button data-ui="button"
                             key={model.index}
                             onClick={() => handleSelect(model)}
                             className="p-3 rounded border-2 transition-all text-left hover:scale-105"
                             style={{
-                              backgroundColor: isSelected ? `${accentColor}20` : panelBg,
+                              backgroundColor: isSelected ? `color-mix(in srgb, ${accentColor} 13%, transparent)` : panelBg,
                               borderColor: isSelected ? accentColor : borderColor,
-                              color: isSelected ? accentColor : '#999',
+                              color: isSelected ? accentColor : 'var(--color-text-secondary)',
                             }}
                             aria-label={`Select ${model.name} model`}
                             aria-pressed={isSelected}

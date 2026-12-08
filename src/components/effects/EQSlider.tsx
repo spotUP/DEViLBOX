@@ -17,7 +17,7 @@ interface EQSliderProps {
 }
 
 export const EQSlider: React.FC<EQSliderProps> = ({
-  value, min, max, onChange, label, color = '#3b82f6', height = 100, width = 28,
+  value, min, max, onChange, label, color = 'var(--color-accent)', height = 100, width = 28,
 }) => {
   const trackRef = useRef<HTMLDivElement>(null);
   const [dragging, setDragging] = useState(false);

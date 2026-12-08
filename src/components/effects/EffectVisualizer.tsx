@@ -1,5 +1,6 @@
 import React, { useRef, useEffect, useCallback } from 'react';
 import { useHiDpiCanvas, prepareHiDpiCanvas } from '@/hooks/useHiDpiCanvas';
+import { resolveColor } from '@components/ui/controlColor';
 
 // ---------------------------------------------------------------------------
 // Helper: computeRMS
@@ -64,11 +65,11 @@ export const EffectOscilloscope: React.FC<EffectOscilloscopeProps> = ({
     if (!ctx) return;
 
     // Background
-    ctx.fillStyle = '#0a0a0f';
+    ctx.fillStyle = resolveColor('var(--color-bg)');
     ctx.fillRect(0, 0, width, height);
 
     // Zero line
-    ctx.strokeStyle = 'var(--color-border-light)';
+    ctx.strokeStyle = resolveColor('var(--color-border-light)');
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(0, height / 2);
@@ -94,7 +95,7 @@ export const EffectOscilloscope: React.FC<EffectOscilloscopeProps> = ({
 
       const sliceWidth = width / maxSamples;
 
-      ctx.strokeStyle = strokeColor;
+      ctx.strokeStyle = resolveColor(strokeColor);
       ctx.lineWidth = lineWidth;
       ctx.beginPath();
 
@@ -167,7 +168,7 @@ export const EffectSpectrum: React.FC<EffectSpectrumProps> = ({
     if (!ctx) return;
 
     // Background
-    ctx.fillStyle = '#0a0a0f';
+    ctx.fillStyle = resolveColor('var(--color-bg)');
     ctx.fillRect(0, 0, width, height);
 
     const binCount = pre.length;
@@ -203,7 +204,7 @@ export const EffectSpectrum: React.FC<EffectSpectrumProps> = ({
     ctx.fill();
 
     // Draw post as colored line
-    ctx.strokeStyle = color;
+    ctx.strokeStyle = resolveColor(color);
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     for (let i = 1; i < binCount; i++) {
@@ -266,11 +267,11 @@ export const WaveshaperCurve: React.FC<WaveshaperCurveProps> = ({
     if (!ctx) return;
 
     // Background
-    ctx.fillStyle = '#0a0a0f';
+    ctx.fillStyle = resolveColor('var(--color-bg)');
     ctx.fillRect(0, 0, width, height);
 
     // Crosshairs
-    ctx.strokeStyle = 'var(--color-border-light)';
+    ctx.strokeStyle = resolveColor('var(--color-border-light)');
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(width / 2, 0);
@@ -285,7 +286,7 @@ export const WaveshaperCurve: React.FC<WaveshaperCurveProps> = ({
     // in steep regions (e.g. middle of tanh S-curve at high drive)
     const numPoints = width * 4;
 
-    ctx.strokeStyle = color;
+    ctx.strokeStyle = resolveColor(color);
     ctx.lineWidth = 2;
     ctx.lineJoin = 'round';
     ctx.lineCap = 'round';
@@ -380,7 +381,7 @@ export const GainReductionMeter: React.FC<GainReductionMeterProps> = ({
     if (!ctx) return;
 
     // Background
-    ctx.fillStyle = '#0a0a0f';
+    ctx.fillStyle = resolveColor('var(--color-bg)');
     ctx.fillRect(0, 0, width, height);
 
     const rmsPre = computeRMS(pre);
@@ -397,7 +398,7 @@ export const GainReductionMeter: React.FC<GainReductionMeterProps> = ({
     const barH = height - 24;
 
     // Background track
-    ctx.fillStyle = '#1a1a1f';
+    ctx.fillStyle = resolveColor('var(--color-bg-tertiary)');
     ctx.fillRect(levelBarX, 8, levelBarW, barH);
 
     const postDb = rmsPost > 0 ? 20 * Math.log10(rmsPost) : minDb;
@@ -417,7 +418,7 @@ export const GainReductionMeter: React.FC<GainReductionMeterProps> = ({
     const grBarW = width / 2 - 8;
 
     // Background track
-    ctx.fillStyle = '#1a1a1f';
+    ctx.fillStyle = resolveColor('var(--color-bg-tertiary)');
     ctx.fillRect(grBarX, 8, grBarW, barH);
 
     if (rmsPre > 0 && rmsPost > 0) {
@@ -439,7 +440,7 @@ export const GainReductionMeter: React.FC<GainReductionMeterProps> = ({
     }
 
     // Labels
-    ctx.fillStyle = '#666';
+    ctx.fillStyle = resolveColor('var(--color-text-muted)');
     ctx.font = '8px monospace';
     ctx.textAlign = 'left';
     ctx.fillText('LEVEL', levelBarX, height - 2);
@@ -492,7 +493,7 @@ export const MiniOutputMeter: React.FC<MiniOutputMeterProps> = ({
     if (!ctx) return;
 
     // Background
-    ctx.fillStyle = '#111';
+    ctx.fillStyle = resolveColor('var(--color-bg-tertiary)');
     ctx.fillRect(0, 0, W, H);
 
     if (grMode && pre && pre.length > 0) {
@@ -527,7 +528,7 @@ export const MiniOutputMeter: React.FC<MiniOutputMeterProps> = ({
     }
 
     // Peak tick at right edge
-    ctx.fillStyle = 'var(--color-border-light)';
+    ctx.fillStyle = resolveColor('var(--color-border-light)');
     ctx.fillRect(W - 2, 0, 2, H);
   });
 

@@ -11,7 +11,7 @@ interface Props {
   color?: string;
 }
 
-export const EffectPresetSelector: React.FC<Props> = ({ effect, onApply, onUpdateParameter, color = '#6366f1' }) => {
+export const EffectPresetSelector: React.FC<Props> = ({ effect, onApply, onUpdateParameter, color = 'var(--color-accent)' }) => {
   const [open, setOpen] = useState(false);
   const [showSave, setShowSave] = useState(false);
   const [saveName, setSaveName] = useState('');
@@ -89,10 +89,10 @@ export const EffectPresetSelector: React.FC<Props> = ({ effect, onApply, onUpdat
 
   return (
     <div ref={ref} className="relative inline-block">
-      <button
+      <button data-ui="button"
         onClick={() => setOpen(!open)}
-        className="px-2 py-0.5 text-[9px] uppercase font-bold rounded-full border transition-colors"
-        style={{ color, borderColor: `${color}60`, background: activePresetName ? `${color}20` : open ? `${color}15` : 'transparent' }}
+        className="px-2 py-0.5 text-[9px] uppercase rounded border transition-colors"
+        style={{ color, borderColor: `color-mix(in srgb, ${color} 38%, transparent)`, background: activePresetName ? `color-mix(in srgb, ${color} 13%, transparent)` : open ? `color-mix(in srgb, ${color} 8%, transparent)` : 'transparent' }}
       >
         {activePresetName ?? 'Presets'} ▾
       </button>
@@ -105,7 +105,7 @@ export const EffectPresetSelector: React.FC<Props> = ({ effect, onApply, onUpdat
                 Factory
               </div>
               {factoryPresets.map(p => (
-                <button key={p.name} onClick={() => { applyPreset(p.params); setOpen(false); }}
+                <button data-ui="button" key={p.name} onClick={() => { applyPreset(p.params); setOpen(false); }}
                   className={`w-full text-left px-3 py-1.5 text-[11px] transition-colors ${
                     p.name === activePresetName ? 'text-accent-primary bg-accent-primary/10 font-bold' : 'text-text-primary hover:bg-dark-bgHover'
                   }`}>
@@ -122,13 +122,13 @@ export const EffectPresetSelector: React.FC<Props> = ({ effect, onApply, onUpdat
               </div>
               {userPresets.map(p => (
                 <div key={p.name} className="flex items-center hover:bg-dark-bgHover group">
-                  <button onClick={() => { applyPreset(p.params); setOpen(false); }}
+                  <button data-ui="button" onClick={() => { applyPreset(p.params); setOpen(false); }}
                     className={`flex-1 text-left px-3 py-1.5 text-[11px] ${
                       p.name === activePresetName ? 'text-accent-primary font-bold' : 'text-text-primary'
                     }`}>
                     {p.name === activePresetName ? `● ${p.name}` : p.name}
                   </button>
-                  <button onClick={() => handleDelete(p.name)}
+                  <button data-ui="button" onClick={() => handleDelete(p.name)}
                     className="px-2 text-text-muted hover:text-accent-error">
                     <Trash2 size={10} />
                   </button>
@@ -144,15 +144,15 @@ export const EffectPresetSelector: React.FC<Props> = ({ effect, onApply, onUpdat
                   onKeyDown={e => e.key === 'Enter' && handleSave()}
                   placeholder="Preset name" autoFocus
                   className="flex-1 bg-dark-bg border border-dark-border rounded px-2 py-1 text-[10px] text-text-primary" />
-                <button onClick={handleSave} className="px-2 py-1 bg-accent-primary/20 text-accent-primary rounded text-[10px]">
+                <button data-ui="button" onClick={handleSave} className="px-2 py-1 bg-accent-primary/20 text-accent-primary rounded text-[10px]">
                   <Save size={10} />
                 </button>
-                <button onClick={() => setShowSave(false)} className="px-1 text-text-muted">
+                <button data-ui="button" onClick={() => setShowSave(false)} className="px-1 text-text-muted">
                   <X size={10} />
                 </button>
               </div>
             ) : (
-              <button onClick={() => setShowSave(true)}
+              <button data-ui="button" onClick={() => setShowSave(true)}
                 className="w-full text-left px-3 py-1.5 text-[10px] text-accent-primary hover:bg-dark-bgHover transition-colors flex items-center gap-1">
                 <Save size={10} /> Save Current
               </button>

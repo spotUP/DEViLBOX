@@ -8,6 +8,7 @@
  */
 
 import React, { useRef, useEffect, useMemo } from 'react';
+import { resolveColor } from '@components/ui/controlColor';
 import { useHiDpiCanvas, prepareHiDpiCanvas } from '@/hooks/useHiDpiCanvas';
 
 export type EQBandType = 'peaking' | 'lowShelf' | 'highShelf' | 'highpass' | 'lowpass';
@@ -115,7 +116,7 @@ function magnitudeResponse(
 
 export const EQCurve: React.FC<EQCurveProps> = ({
   bands,
-  color = '#3b82f6',
+  color = 'var(--color-accent)',
   width: widthProp = 300,
   height: heightProp = 120,
   dbRange = 18,
@@ -139,7 +140,7 @@ export const EQCurve: React.FC<EQCurveProps> = ({
     if (!ctx) return;
 
     // Background
-    ctx.fillStyle = '#0a0a0f';
+    ctx.fillStyle = resolveColor('var(--color-bg)');
     ctx.fillRect(0, 0, width, height);
 
     const freqMin = 20;
@@ -148,7 +149,7 @@ export const EQCurve: React.FC<EQCurveProps> = ({
     const logMax = Math.log10(freqMax);
 
     // Grid lines
-    ctx.strokeStyle = 'rgba(255,255,255,0.06)';
+    ctx.strokeStyle = resolveColor('var(--color-border)');
     ctx.lineWidth = 0.5;
 
     // Frequency grid (decades)
@@ -161,7 +162,7 @@ export const EQCurve: React.FC<EQCurveProps> = ({
     }
 
     // dB grid
-    ctx.strokeStyle = 'rgba(255,255,255,0.05)';
+    ctx.strokeStyle = resolveColor('var(--color-border)');
     for (let db = -dbRange; db <= dbRange; db += 6) {
       const y = ((dbRange - db) / (2 * dbRange)) * height;
       ctx.beginPath();
@@ -171,7 +172,7 @@ export const EQCurve: React.FC<EQCurveProps> = ({
     }
 
     // Zero line
-    ctx.strokeStyle = 'rgba(255,255,255,0.15)';
+    ctx.strokeStyle = resolveColor('var(--color-border-light)');
     ctx.lineWidth = 0.5;
     ctx.beginPath();
     ctx.moveTo(0, height / 2);
@@ -179,7 +180,7 @@ export const EQCurve: React.FC<EQCurveProps> = ({
     ctx.stroke();
 
     // Frequency labels
-    ctx.fillStyle = 'rgba(255,255,255,0.25)';
+    ctx.fillStyle = resolveColor('var(--color-text-muted)');
     ctx.font = '8px monospace';
     ctx.textAlign = 'center';
     for (const [f, label] of [[100, '100'], [1000, '1k'], [10000, '10k']] as const) {
@@ -217,9 +218,9 @@ export const EQCurve: React.FC<EQCurveProps> = ({
     ctx.closePath();
 
     const gradient = ctx.createLinearGradient(0, 0, 0, height);
-    gradient.addColorStop(0, color + '30');
-    gradient.addColorStop(0.5, color + '08');
-    gradient.addColorStop(1, color + '30');
+    gradient.addColorStop(0, resolveColor(color) + '30');
+    gradient.addColorStop(0.5, resolveColor(color) + '08');
+    gradient.addColorStop(1, resolveColor(color) + '30');
     ctx.fillStyle = gradient;
     ctx.fill();
 
@@ -229,12 +230,12 @@ export const EQCurve: React.FC<EQCurveProps> = ({
     for (let i = 1; i < points.length; i++) {
       ctx.lineTo(points[i][0], points[i][1]);
     }
-    ctx.strokeStyle = color;
+    ctx.strokeStyle = resolveColor(color);
     ctx.lineWidth = 1.5;
     ctx.stroke();
 
     // Draw band frequency markers
-    ctx.fillStyle = color + '80';
+    ctx.fillStyle = resolveColor(color) + '80';
     for (const band of bands) {
       if (band.gain === 0 && band.type === 'peaking') continue;
       const x = ((Math.log10(Math.max(freqMin, Math.min(freqMax, band.freq))) - logMin) / (logMax - logMin)) * width;

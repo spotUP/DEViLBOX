@@ -96,26 +96,26 @@ function SortableVisualEffect({ effect, onToggle, onBassLockToggle, onRemove, on
         style={{ background: 'rgba(255,255,255,0.03)' }}
         title="Drag to reorder"
       >
-        <div className="w-8 h-0.5 rounded bg-white/10" />
+        <div className="w-8 h-0.5 rounded bg-dark-bgHover" />
       </div>
 
       {/* Remove button */}
-      <button
+      <button data-ui="button"
         onClick={onRemove}
         className="absolute top-2 right-2 z-10 p-1 rounded-lg
-                 hover:bg-white/10"
-        style={{ color: '#ff5050' }}
+                 hover:bg-dark-bgHover text-accent-error"
+        
         title="Remove effect"
       >
         <X size={14} />
       </button>
 
       {/* Toggle button */}
-      <button
+      <button data-ui="button"
         onClick={onToggle}
-        className="absolute top-2 right-10 z-10 p-1 rounded-lg
-                 hover:bg-white/10"
-        style={{ color: effect.enabled ? '#10b981' : 'rgba(255,255,255,0.2)' }}
+        className={`absolute top-2 right-10 z-10 p-1 rounded-lg
+                 hover:bg-dark-bgHover ${effect.enabled ? 'text-accent-success' : 'text-text-muted'}`}
+        aria-pressed={effect.enabled}
         title={effect.enabled ? 'Disable' : 'Enable'}
       >
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
@@ -126,12 +126,12 @@ function SortableVisualEffect({ effect, onToggle, onBassLockToggle, onRemove, on
 
       {/* Bass-lock toggle — 150 Hz crossover protects the bassline from
           being smeared by reverb / delay / phaser. Always visible. */}
-      <button
+      <button data-ui="button"
         onClick={onBassLockToggle}
-        className="absolute top-2 right-[72px] z-10 px-1.5 py-0.5 rounded text-[9px] font-mono font-bold
-                 hover:bg-white/10"
+        className="absolute top-2 right-[72px] z-10 px-1.5 py-0.5 rounded text-[9px] font-mono
+                 hover:bg-dark-bgHover"
         style={{
-          color: effectiveBassLock(effect.type, effect.bassLock) ? '#f59e0b' : 'rgba(255,255,255,0.25)',
+          color: effectiveBassLock(effect.type, effect.bassLock) ? 'var(--color-warning)' : 'var(--color-text-muted)',
           border: '1px solid currentColor',
           lineHeight: 1,
         }}
@@ -158,7 +158,7 @@ function SortableVisualEffect({ effect, onToggle, onBassLockToggle, onRemove, on
       <div className="mx-2 mb-2 mt-1 p-1.5 rounded-lg bg-dark-bg/60 border border-dark-border/40">
         <div className="flex items-center gap-1.5 mb-1.5">
           <span className="text-[10px] font-semibold text-text-muted uppercase tracking-wider">Route</span>
-          <button
+          <button data-ui="button"
             onClick={selectAll}
             disabled={!isolationSupported}
             className={`px-1.5 py-0.5 text-[9px] font-bold rounded transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
@@ -181,7 +181,7 @@ function SortableVisualEffect({ effect, onToggle, onBassLockToggle, onRemove, on
           {Array.from({ length: numChannels }, (_, i) => {
             const isSelected = !hasSelection || (selected?.includes(i) ?? false);
             return (
-              <button
+              <button data-ui="button"
                 key={i}
                 onClick={() => toggleChannel(i)}
                 disabled={!isolationSupported}
@@ -494,7 +494,7 @@ export const MasterEffectsPanel = forwardRef<MasterEffectsPanelHandle, MasterEff
           <div className="flex items-center gap-2">
             {/* Presets Dropdown */}
             <div className="relative">
-              <button
+              <button data-ui="button"
                 data-master-preset-toggle
                 onClick={() => setShowPresetMenu(!showPresetMenu)}
                 className={`px-3 py-1 text-xs font-medium rounded flex items-center gap-1 border transition-colors truncate max-w-[180px]
@@ -508,7 +508,7 @@ export const MasterEffectsPanel = forwardRef<MasterEffectsPanelHandle, MasterEff
             </div>
 
             {/* Save Preset Button */}
-            <button
+            <button data-ui="button"
               onClick={() => setShowSaveDialog(true)}
               className="p-1.5 rounded text-text-muted hover:text-accent-primary hover:bg-dark-bgHover transition-colors"
               title="Save current effects as preset"
@@ -516,7 +516,7 @@ export const MasterEffectsPanel = forwardRef<MasterEffectsPanelHandle, MasterEff
               <Save size={14} />
             </button>
 
-            <button
+            <button data-ui="button"
               onClick={() => setShowAddMenu(!showAddMenu)}
               className="px-3 py-1 text-xs font-medium rounded bg-accent-primary/10 text-accent-primary
                        hover:bg-accent-primary/20 transition-colors"
@@ -562,13 +562,13 @@ export const MasterEffectsPanel = forwardRef<MasterEffectsPanelHandle, MasterEff
                        placeholder-text-muted focus:outline-none focus:border-accent-primary"
               autoFocus
             />
-            <button
+            <button data-ui="button"
               onClick={handleSavePreset}
               className="px-3 py-1.5 text-xs font-medium rounded bg-accent-primary text-text-primary hover:bg-accent-primary/80 transition-colors"
             >
               Save
             </button>
-            <button
+            <button data-ui="button"
               onClick={() => setShowSaveDialog(false)}
               className="px-3 py-1.5 text-xs font-medium rounded bg-dark-bg text-text-muted hover:text-text-primary border border-dark-border hover:border-dark-borderLight transition-colors"
             >

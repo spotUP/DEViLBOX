@@ -68,7 +68,7 @@ export function MasterPresetMenu<U extends { name: string }>({
             className="w-full pl-7 pr-7 py-1 bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary font-mono text-xs placeholder-text-muted focus:outline-none focus:ring-1 focus:ring-accent-primary"
           />
           {query && (
-            <button
+            <button data-ui="button"
               onClick={() => setQuery('')}
               className="absolute right-2 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary"
               title="Clear search"
@@ -81,7 +81,7 @@ export function MasterPresetMenu<U extends { name: string }>({
 
       <div className="overflow-y-auto scrollbar-modern">
         {onClear && !query && (
-          <button
+          <button data-ui="button"
             ref={setActiveRow(noFxActive)}
             onClick={onClear}
             className={`w-full px-3 py-2 text-left text-xs font-mono border-b border-dark-border transition-colors ${
@@ -108,7 +108,7 @@ export function MasterPresetMenu<U extends { name: string }>({
                   <span onClick={() => onLoadUserPreset(preset)} className={`text-sm flex-1 ${active ? 'text-accent-primary' : 'text-text-primary'}`}>
                     {preset.name}
                   </span>
-                  <button
+                  <button data-ui="button"
                     onClick={(e) => { e.stopPropagation(); onDeleteUserPreset(preset.name); }}
                     className="text-text-muted hover:text-accent-error"
                     title="Delete preset"

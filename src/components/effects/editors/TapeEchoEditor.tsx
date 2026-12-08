@@ -14,7 +14,7 @@ import { TAPE_ECHO_DEFAULTS, TAPE_ECHO_PARAMS, tapeEchoOptions, type TapeEchoPar
 import { TAPE_ECHO_CURVES, TAPE_ECHO_PRESETS } from '@constants/tapeEchoPresets';
 import { SectionHeader, type VisualEffectEditorProps } from './shared';
 
-const ACCENT = '#d97706';
+const ACCENT = 'var(--color-accent)';
 const percent = (v: number): string => `${Math.round(v)}%`;
 
 interface KnobSpec { key: TapeEchoParam; label: string; title: string; unit: 'percent' | 'milliseconds' | 'hertz' }
@@ -75,7 +75,7 @@ export const TapeEchoEditor: React.FC<VisualEffectEditorProps> = ({
   return (
     <div className="space-y-4">
       <EffectOscilloscope pre={pre} post={post} color={ACCENT} />
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
         <SectionHeader size="lg" color={ACCENT} title="Tape Profile" />
         <div className="flex flex-wrap gap-1">
           {TAPE_ECHO_PRESETS.map((preset) => (
@@ -86,7 +86,7 @@ export const TapeEchoEditor: React.FC<VisualEffectEditorProps> = ({
         </div>
       </section>
       {SECTIONS.map((section) => (
-        <section key={section.title} className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
+        <section key={section.title} className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
           <SectionHeader size="lg" color={ACCENT} title={section.title} />
           <div className="flex justify-around items-end">
             {section.knobs.map(({ key, label, title, unit }) => {

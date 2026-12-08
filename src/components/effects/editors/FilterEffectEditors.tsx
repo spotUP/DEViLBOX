@@ -32,14 +32,14 @@ export const AutoFilterEditor: React.FC<VisualEffectEditorProps> = ({
 
   return (
     <div className="space-y-4">
-      <EffectSpectrum pre={pre} post={post} color="#eab308" />
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#eab308" title="Auto Filter" />
+      <EffectSpectrum pre={pre} post={post} color="var(--color-accent)" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="primary" title="Auto Filter" />
         <div className="flex justify-center gap-2 mb-4">
           {WAVE_TYPES.map((w) => (
-            <button key={w} onClick={() => onUpdateParameter('type', w)}
+            <button data-ui="button" key={w} onClick={() => onUpdateParameter('type', w)}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all capitalize ${
-                type === w ? 'bg-accent-warning/70 border-accent-warning text-accent-warning' : 'bg-black/40 border-dark-border text-text-muted hover:border-accent-warning'
+                type === w ? 'bg-accent-warning/70 border-accent-warning text-accent-warning' : 'bg-dark-bgTertiary border-dark-border text-text-muted hover:border-accent-warning'
               }`}>{w === 'sawtooth' ? 'saw' : w}</button>
           ))}
         </div>
@@ -51,7 +51,7 @@ export const AutoFilterEditor: React.FC<VisualEffectEditorProps> = ({
             onChange={(v) => onUpdateParameter('frequency', v)}
             label="Rate"
             size="sm"
-            color="#eab308"
+            tone="primary"
             formatValue={(v) => `${v.toFixed(1)}Hz`}
           />
           <Knob
@@ -61,7 +61,7 @@ export const AutoFilterEditor: React.FC<VisualEffectEditorProps> = ({
             onChange={(v) => onUpdateParameter('baseFrequency', v)}
             label="Base Freq"
             size="sm"
-            color="#eab308"
+            tone="primary"
             formatValue={(v) => `${Math.round(v)}Hz`}
           />
           <Knob
@@ -71,7 +71,7 @@ export const AutoFilterEditor: React.FC<VisualEffectEditorProps> = ({
             onChange={(v) => onUpdateParameter('octaves', v)}
             label="Octaves"
             size="sm"
-            color="#eab308"
+            tone="primary"
             formatValue={(v) => v.toFixed(1)}
           />
           <Knob
@@ -81,7 +81,7 @@ export const AutoFilterEditor: React.FC<VisualEffectEditorProps> = ({
             onChange={onUpdateWet}
             label="Mix"
             size="sm"
-            color="#fbbf24"
+            tone="secondary"
             formatValue={(v) => `${Math.round(v)}%`}
           />
         </div>
@@ -108,10 +108,10 @@ export const CompressorEditor: React.FC<VisualEffectEditorProps> = ({
 
   return (
     <div className="space-y-4">
-      <EffectOscilloscope pre={pre} post={post} color="#10b981" />
+      <EffectOscilloscope pre={pre} post={post} color="var(--color-accent)" />
       <GainReductionMeter pre={pre} post={post} />
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#10b981" title="Compressor" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="primary" title="Compressor" />
         <div className="flex justify-around items-end">
           <Knob
             value={threshold}
@@ -120,7 +120,7 @@ export const CompressorEditor: React.FC<VisualEffectEditorProps> = ({
             onChange={(v) => onUpdateParameter('threshold', v)}
             label="Threshold"
             size="sm"
-            color="#10b981"
+            tone="primary"
             formatValue={(v) => `${Math.round(v)}dB`}
           />
           <Knob
@@ -130,7 +130,7 @@ export const CompressorEditor: React.FC<VisualEffectEditorProps> = ({
             onChange={(v) => onUpdateParameter('ratio', v)}
             label="Ratio"
             size="sm"
-            color="#10b981"
+            tone="primary"
             formatValue={(v) => `${v.toFixed(1)}:1`}
           />
           <Knob
@@ -140,7 +140,7 @@ export const CompressorEditor: React.FC<VisualEffectEditorProps> = ({
             onChange={(v) => onUpdateParameter('attack', v)}
             label="Attack"
             size="sm"
-            color="#10b981"
+            tone="primary"
             formatValue={(v) => `${Math.round(v * 1000)}ms`}
           />
           <Knob
@@ -150,7 +150,7 @@ export const CompressorEditor: React.FC<VisualEffectEditorProps> = ({
             onChange={(v) => onUpdateParameter('release', v)}
             label="Release"
             size="sm"
-            color="#10b981"
+            tone="primary"
             formatValue={(v) => `${Math.round(v * 1000)}ms`}
           />
           <Knob
@@ -160,12 +160,12 @@ export const CompressorEditor: React.FC<VisualEffectEditorProps> = ({
             onChange={(v) => onUpdateParameter('knee', v)}
             label="Knee"
             size="sm"
-            color="#10b981"
+            tone="primary"
             formatValue={(v) => `${Math.round(v)}dB`}
           />
         </div>
       </section>
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
         <div className="flex justify-center">
           <Knob
             value={effect.wet}
@@ -173,7 +173,7 @@ export const CompressorEditor: React.FC<VisualEffectEditorProps> = ({
             max={100}
             onChange={onUpdateWet}
             label="Mix"
-            color="#34d399"
+            tone="secondary"
             formatValue={(v) => `${Math.round(v)}%`}
           />
         </div>
@@ -200,9 +200,9 @@ export const EQ3Editor: React.FC<VisualEffectEditorProps> = ({
 
   return (
     <div className="space-y-4">
-      <EffectSpectrum pre={pre} post={post} color="#3b82f6" />
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#3b82f6" title="3-Band EQ" />
+      <EffectSpectrum pre={pre} post={post} color="var(--color-accent)" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="primary" title="3-Band EQ" />
         <div className="flex justify-around items-end">
           <Knob
             value={low}
@@ -210,7 +210,7 @@ export const EQ3Editor: React.FC<VisualEffectEditorProps> = ({
             max={20}
             onChange={(v) => onUpdateParameter('low', v)}
             label="Low"
-            color="#ef4444"
+            tone="primary"
             bipolar
             formatValue={(v) => `${v > 0 ? '+' : ''}${v.toFixed(1)}dB`}
           />
@@ -220,7 +220,7 @@ export const EQ3Editor: React.FC<VisualEffectEditorProps> = ({
             max={20}
             onChange={(v) => onUpdateParameter('mid', v)}
             label="Mid"
-            color="#eab308"
+            tone="primary"
             bipolar
             formatValue={(v) => `${v > 0 ? '+' : ''}${v.toFixed(1)}dB`}
           />
@@ -230,14 +230,14 @@ export const EQ3Editor: React.FC<VisualEffectEditorProps> = ({
             max={20}
             onChange={(v) => onUpdateParameter('high', v)}
             label="High"
-            color="#3b82f6"
+            tone="primary"
             bipolar
             formatValue={(v) => `${v > 0 ? '+' : ''}${v.toFixed(1)}dB`}
           />
         </div>
       </section>
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#6b7280" title="Crossover" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="neutral" title="Crossover" />
         <div className="flex justify-around items-end">
           <Knob
             value={lowFrequency}
@@ -246,7 +246,7 @@ export const EQ3Editor: React.FC<VisualEffectEditorProps> = ({
             onChange={(v) => onUpdateParameter('lowFrequency', v)}
             label="Low Freq"
             size="sm"
-            color="#6b7280"
+            tone="neutral"
             formatValue={(v) => `${Math.round(v)}Hz`}
           />
           <Knob
@@ -256,7 +256,7 @@ export const EQ3Editor: React.FC<VisualEffectEditorProps> = ({
             onChange={(v) => onUpdateParameter('highFrequency', v)}
             label="High Freq"
             size="sm"
-            color="#6b7280"
+            tone="neutral"
             formatValue={(v) => `${(v / 1000).toFixed(1)}kHz`}
           />
           <Knob
@@ -266,7 +266,7 @@ export const EQ3Editor: React.FC<VisualEffectEditorProps> = ({
             onChange={onUpdateWet}
             label="Mix"
             size="sm"
-            color="#9ca3af"
+            tone="neutral"
             formatValue={(v) => `${Math.round(v)}%`}
           />
         </div>
@@ -297,22 +297,22 @@ export const FilterEditor: React.FC<VisualEffectEditorProps> = ({
 
   return (
     <div className="space-y-4">
-      <EffectSpectrum pre={pre} post={post} color="#f97316" />
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#f97316" title="Filter" />
+      <EffectSpectrum pre={pre} post={post} color="var(--color-accent)" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="primary" title="Filter" />
         <div className="grid grid-cols-4 gap-1.5 mb-3">
           {FILTER_TYPES.map((t) => (
-            <button key={t} onClick={() => onUpdateParameter('type', t)}
+            <button data-ui="button" key={t} onClick={() => onUpdateParameter('type', t)}
               className={`px-2 py-1.5 rounded-lg text-xs font-bold border transition-all ${
-                type === t ? 'bg-accent-warning/70 border-accent-warning text-accent-warning' : 'bg-black/40 border-dark-border text-text-muted hover:border-accent-warning'
+                type === t ? 'bg-accent-warning/70 border-accent-warning text-accent-warning' : 'bg-dark-bgTertiary border-dark-border text-text-muted hover:border-accent-warning'
               }`}>{TYPE_SHORT[t] || t}</button>
           ))}
         </div>
         <div className="flex justify-center gap-2 mb-4">
           {ROLLOFFS.map((r) => (
-            <button key={r} onClick={() => onUpdateParameter('rolloff', r)}
+            <button data-ui="button" key={r} onClick={() => onUpdateParameter('rolloff', r)}
               className={`px-3 py-1 rounded-lg text-xs font-bold border transition-all ${
-                rolloff === r ? 'bg-accent-warning/70 border-accent-warning text-accent-warning' : 'bg-black/40 border-dark-border text-text-muted hover:border-accent-warning'
+                rolloff === r ? 'bg-accent-warning/70 border-accent-warning text-accent-warning' : 'bg-dark-bgTertiary border-dark-border text-text-muted hover:border-accent-warning'
               }`}>{r}dB</button>
           ))}
         </div>
@@ -323,7 +323,7 @@ export const FilterEditor: React.FC<VisualEffectEditorProps> = ({
             max={20000}
             onChange={(v) => onUpdateParameter('frequency', v)}
             label="Frequency"
-            color="#f97316"
+            tone="primary"
             formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}kHz` : `${Math.round(v)}Hz`}
           />
           <Knob
@@ -332,7 +332,7 @@ export const FilterEditor: React.FC<VisualEffectEditorProps> = ({
             max={100}
             onChange={(v) => onUpdateParameter('Q', v)}
             label="Q"
-            color="#f97316"
+            tone="primary"
             formatValue={(v) => v.toFixed(1)}
           />
           <Knob
@@ -341,13 +341,13 @@ export const FilterEditor: React.FC<VisualEffectEditorProps> = ({
             max={40}
             onChange={(v) => onUpdateParameter('gain', v)}
             label="Gain"
-            color="#f97316"
+            tone="primary"
             bipolar
             formatValue={(v) => `${v > 0 ? '+' : ''}${Math.round(v)}dB`}
           />
         </div>
       </section>
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
         <div className="flex justify-center">
           <Knob
             value={effect.wet}
@@ -355,7 +355,7 @@ export const FilterEditor: React.FC<VisualEffectEditorProps> = ({
             max={100}
             onChange={onUpdateWet}
             label="Mix"
-            color="#fb923c"
+            tone="secondary"
             formatValue={(v) => `${Math.round(v)}%`}
           />
         </div>
@@ -380,9 +380,9 @@ export const DubFilterEditor: React.FC<VisualEffectEditorProps> = ({
 
   return (
     <div className="space-y-4">
-      <EffectSpectrum pre={pre} post={post} color="#22c55e" />
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#22c55e" title="Dub Filter" />
+      <EffectSpectrum pre={pre} post={post} color="var(--color-accent)" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="primary" title="Dub Filter" />
         <div className="flex justify-around items-end">
           <Knob
             value={cutoff}
@@ -390,7 +390,7 @@ export const DubFilterEditor: React.FC<VisualEffectEditorProps> = ({
             max={10000}
             onChange={(v) => onUpdateParameter('cutoff', v)}
             label="Cutoff"
-            color="#22c55e"
+            tone="primary"
             formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}Hz`}
           />
           <Knob
@@ -399,7 +399,7 @@ export const DubFilterEditor: React.FC<VisualEffectEditorProps> = ({
             max={100}
             onChange={(v) => onUpdateParameter('resonance', v)}
             label="Resonance"
-            color="#22c55e"
+            tone="primary"
             formatValue={(v) => `${Math.round(v)}%`}
           />
           <Knob
@@ -408,12 +408,12 @@ export const DubFilterEditor: React.FC<VisualEffectEditorProps> = ({
             max={2}
             onChange={(v) => onUpdateParameter('gain', v)}
             label="Drive"
-            color="#22c55e"
+            tone="primary"
             formatValue={(v) => `${v.toFixed(2)}x`}
           />
         </div>
       </section>
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
         <div className="flex justify-center">
           <Knob
             value={effect.wet}
@@ -421,7 +421,7 @@ export const DubFilterEditor: React.FC<VisualEffectEditorProps> = ({
             max={100}
             onChange={onUpdateWet}
             label="Mix"
-            color="#4ade80"
+            tone="secondary"
             formatValue={(v) => `${Math.round(v)}%`}
           />
         </div>
@@ -458,10 +458,10 @@ export const SidechainCompressorEditor: React.FC<VisualEffectEditorProps> = ({
 
   return (
     <div className="space-y-4">
-      <EffectOscilloscope pre={pre} post={post} color="#10b981" />
+      <EffectOscilloscope pre={pre} post={post} color="var(--color-accent)" />
       <GainReductionMeter pre={pre} post={post} />
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#10b981" title="Compressor" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="primary" title="Compressor" />
         <div className="flex justify-around items-end">
           <Knob
             value={threshold}
@@ -469,7 +469,7 @@ export const SidechainCompressorEditor: React.FC<VisualEffectEditorProps> = ({
             max={0}
             onChange={(v) => onUpdateParameter('threshold', v)}
             label="Threshold"
-            color="#10b981"
+            tone="primary"
             formatValue={(v) => `${Math.round(v)}dB`}
           />
           <Knob
@@ -478,7 +478,7 @@ export const SidechainCompressorEditor: React.FC<VisualEffectEditorProps> = ({
             max={20}
             onChange={(v) => onUpdateParameter('ratio', v)}
             label="Ratio"
-            color="#10b981"
+            tone="primary"
             formatValue={(v) => `${v.toFixed(1)}:1`}
           />
           <Knob
@@ -487,20 +487,20 @@ export const SidechainCompressorEditor: React.FC<VisualEffectEditorProps> = ({
             max={40}
             onChange={(v) => onUpdateParameter('knee', v)}
             label="Knee"
-            color="#10b981"
+            tone="primary"
             formatValue={(v) => `${Math.round(v)}dB`}
           />
         </div>
       </section>
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#34d399" title="Envelope & Sidechain" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="secondary" title="Envelope & Sidechain" />
         <div className="mb-3">
           <label className="block text-xs text-text-muted mb-1.5">Sidechain Source</label>
           <CustomSelect
             value={String(Math.round(sidechainSource))}
             onChange={(v) => onUpdateParameter('sidechainSource', Number(v))}
             options={sidechainKeyOptions(channelCount, channelNames)}
-            className="w-full bg-black/60 border border-dark-border rounded-lg px-3 py-1.5 text-sm text-text-primary focus:border-accent-success focus:outline-none"
+            className="w-full bg-dark-bgTertiary border border-dark-border rounded-lg px-3 py-1.5 text-sm text-text-primary focus:border-accent-success focus:outline-none"
           />
         </div>
         <div className="flex justify-around items-end">
@@ -510,7 +510,7 @@ export const SidechainCompressorEditor: React.FC<VisualEffectEditorProps> = ({
             max={0.5}
             onChange={(v) => onUpdateParameter('attack', v)}
             label="Attack"
-            color="#34d399"
+            tone="secondary"
             formatValue={(v) => v >= 0.1 ? `${(v * 1000).toFixed(0)}ms` : `${(v * 1000).toFixed(1)}ms`}
           />
           <Knob
@@ -519,7 +519,7 @@ export const SidechainCompressorEditor: React.FC<VisualEffectEditorProps> = ({
             max={1}
             onChange={(v) => onUpdateParameter('release', v)}
             label="Release"
-            color="#34d399"
+            tone="secondary"
             formatValue={(v) => `${(v * 1000).toFixed(0)}ms`}
           />
           <Knob
@@ -528,13 +528,13 @@ export const SidechainCompressorEditor: React.FC<VisualEffectEditorProps> = ({
             max={100}
             onChange={(v) => onUpdateParameter('sidechainGain', v)}
             label="SC Gain"
-            color="#34d399"
+            tone="secondary"
             formatValue={(v) => `${Math.round(v)}%`}
           />
         </div>
       </section>
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#059669" title="SC Filter" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="primary" title="SC Filter" />
         <div className="flex justify-around items-end">
           <div className="flex flex-col items-center gap-1">
             <CustomSelect
@@ -545,7 +545,7 @@ export const SidechainCompressorEditor: React.FC<VisualEffectEditorProps> = ({
                 { value: 'highpass', label: 'High Pass' },
                 { value: 'bandpass', label: 'Band Pass' },
               ]}
-              className="w-24 bg-black/60 border border-dark-border rounded-lg px-2 py-1 text-[10px] text-text-primary"
+              className="w-24 bg-dark-bgTertiary border border-dark-border rounded-lg px-2 py-1 text-[10px] text-text-primary"
             />
             <span className="text-[8px] text-text-muted">Type</span>
           </div>
@@ -555,7 +555,7 @@ export const SidechainCompressorEditor: React.FC<VisualEffectEditorProps> = ({
             max={8000}
             onChange={(v) => onUpdateParameter('scFreq', v)}
             label="SC Freq"
-            color="#059669"
+            tone="primary"
             formatValue={(v) => v === 0 ? 'OFF' : v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)} Hz`}
           />
           <Knob
@@ -564,12 +564,12 @@ export const SidechainCompressorEditor: React.FC<VisualEffectEditorProps> = ({
             max={10}
             onChange={(v) => onUpdateParameter('scQ', v)}
             label="SC Q"
-            color="#059669"
+            tone="primary"
             formatValue={(v) => v.toFixed(1)}
           />
         </div>
       </section>
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
         <div className="flex justify-center">
           <Knob
             value={effect.wet}
@@ -577,7 +577,7 @@ export const SidechainCompressorEditor: React.FC<VisualEffectEditorProps> = ({
             max={100}
             onChange={onUpdateWet}
             label="Mix"
-            color="#6ee7b7"
+            tone="highlight"
             formatValue={(v) => `${Math.round(v)}%`}
           />
         </div>
@@ -607,13 +607,13 @@ export const MoogFilterEditor: React.FC<VisualEffectEditorProps> = ({
 
   return (
     <div className="space-y-4">
-      <EffectSpectrum pre={pre} post={post} color="#f59e0b" />
+      <EffectSpectrum pre={pre} post={post} color="var(--color-accent)" />
       {/* Model & Mode */}
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#f59e0b" title="Model" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="primary" title="Model" />
         <div className="grid grid-cols-3 gap-1 mb-3">
           {MOOG_MODEL_NAMES.map((name, i) => (
-            <button
+            <button data-ui="button"
               key={i}
               onClick={() => onUpdateParameter('model', i)}
               className={`px-2 py-1.5 text-xs font-medium rounded transition-colors ${
@@ -628,10 +628,10 @@ export const MoogFilterEditor: React.FC<VisualEffectEditorProps> = ({
         </div>
         {Math.round(model) === 0 && (
           <>
-            <SectionHeader size="lg" color="#f59e0b" title="Filter Mode (Hyperion)" />
+            <SectionHeader size="lg" tone="primary" title="Filter Mode (Hyperion)" />
             <div className="grid grid-cols-4 gap-1">
               {MOOG_MODE_NAMES.map((name, i) => (
-                <button
+                <button data-ui="button"
                   key={i}
                   onClick={() => onUpdateParameter('filterMode', i)}
                   className={`px-2 py-1.5 text-xs font-medium rounded transition-colors ${
@@ -648,8 +648,8 @@ export const MoogFilterEditor: React.FC<VisualEffectEditorProps> = ({
         )}
       </section>
       {/* Filter Controls */}
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#f59e0b" title="Filter" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="primary" title="Filter" />
         <div className="flex justify-around items-end">
           <Knob
             value={cutoff}
@@ -657,7 +657,7 @@ export const MoogFilterEditor: React.FC<VisualEffectEditorProps> = ({
             max={20000}
             onChange={(v) => onUpdateParameter('cutoff', v)}
             label="Cutoff"
-            color="#f59e0b"
+            tone="primary"
             formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}Hz`}
           />
           <Knob
@@ -666,7 +666,7 @@ export const MoogFilterEditor: React.FC<VisualEffectEditorProps> = ({
             max={100}
             onChange={(v) => onUpdateParameter('resonance', v)}
             label="Resonance"
-            color="#f59e0b"
+            tone="primary"
             formatValue={(v) => `${Math.round(v)}%`}
           />
           <Knob
@@ -675,13 +675,13 @@ export const MoogFilterEditor: React.FC<VisualEffectEditorProps> = ({
             max={4}
             onChange={(v) => onUpdateParameter('drive', v)}
             label="Drive"
-            color="#f59e0b"
+            tone="primary"
             formatValue={(v) => `${v.toFixed(1)}x`}
           />
         </div>
       </section>
       {/* Mix */}
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
         <div className="flex justify-center">
           <Knob
             value={effect.wet}
@@ -689,7 +689,7 @@ export const MoogFilterEditor: React.FC<VisualEffectEditorProps> = ({
             max={100}
             onChange={onUpdateWet}
             label="Mix"
-            color="#fbbf24"
+            tone="secondary"
             formatValue={(v) => `${Math.round(v)}%`}
           />
         </div>

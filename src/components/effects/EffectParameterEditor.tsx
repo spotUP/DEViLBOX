@@ -149,8 +149,8 @@ const NeuralEffectEditor: React.FC<NeuralEffectEditorProps> = ({
     <div
       className="synth-editor-container rounded-xl overflow-hidden select-none"
       style={{
-        background: 'linear-gradient(170deg, #1a0a20 0%, #100618 100%)',
-        border: '2px solid #281430',
+        background: 'var(--ft-panel-bg, var(--color-bg-secondary))',
+        border: '2px solid var(--ft-panel-border, var(--color-border))',
         boxShadow: NEURAL_SHADOW,
       }}
     >
@@ -159,16 +159,16 @@ const NeuralEffectEditor: React.FC<NeuralEffectEditorProps> = ({
         className="px-5 py-4 flex items-center justify-between"
         style={{
           background: 'linear-gradient(180deg, rgba(255,255,255,0.03) 0%, transparent 100%)',
-          borderBottom: '1px solid #281430',
+          borderBottom: '1px solid var(--ft-panel-border, var(--color-border))',
         }}
       >
         <div className="flex items-center gap-3">
           <div
             className="p-2 rounded-lg"
             style={{
-              background: 'linear-gradient(135deg, rgba(168,85,247,0.25), rgba(236,72,153,0.15))',
-              border: '1px solid rgba(168,85,247,0.2)',
-              boxShadow: '0 0 12px rgba(168,85,247,0.1)',
+              background: 'color-mix(in srgb, var(--color-accent-secondary) 25%, transparent)',
+              border: '1px solid color-mix(in srgb, var(--color-accent-secondary) 20%, transparent)',
+              boxShadow: '0 0 12px color-mix(in srgb, var(--color-accent-secondary) 10%, transparent)',
             }}
           >
             <Volume2 size={18} className="text-text-primary" />
@@ -182,9 +182,9 @@ const NeuralEffectEditor: React.FC<NeuralEffectEditorProps> = ({
                   width: 7,
                   height: 7,
                   borderRadius: '50%',
-                  backgroundColor: effect.enabled ? '#c084fc' : '#1a0a20',
+                  backgroundColor: effect.enabled ? 'var(--color-accent-secondary)' : 'var(--color-bg-tertiary)',
                   boxShadow: effect.enabled
-                    ? '0 0 4px 1px rgba(192,132,252,0.5), 0 0 10px 3px rgba(192,132,252,0.15)'
+                    ? '0 0 4px 1px color-mix(in srgb, var(--color-accent-secondary) 50%, transparent)'
                     : 'inset 0 1px 2px rgba(0,0,0,0.5)',
                   transition: 'all 0.3s ease',
                 }}
@@ -196,9 +196,9 @@ const NeuralEffectEditor: React.FC<NeuralEffectEditorProps> = ({
           </div>
         </div>
         {onClose && (
-          <button
+          <button data-ui="button"
             onClick={onClose}
-            className="p-2 rounded-lg text-text-muted hover:text-text-primary hover:bg-white/5 transition-colors"
+            className="p-2 rounded-lg text-text-muted hover:text-text-primary hover:bg-dark-bgHover transition-colors"
           >
             <X size={16} />
           </button>
@@ -208,12 +208,12 @@ const NeuralEffectEditor: React.FC<NeuralEffectEditorProps> = ({
       {/* Content */}
       <div className="p-4 space-y-4">
         {/* Dry / Wet waveform overlay */}
-        <EffectOscilloscope pre={pre} post={post} color="#a855f7" />
+        <EffectOscilloscope pre={pre} post={post} color="var(--color-accent)" />
 
         {/* Implemented Parameters */}
         {implementedParams.length > 0 && (
-          <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-            <SectionHeader size="lg" color="#a855f7" title="Parameters" />
+          <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+            <SectionHeader size="lg" tone="primary" title="Parameters" />
             <div className="flex flex-wrap justify-around gap-4">
               {implementedParams.map((param) => (
                 <Knob
@@ -224,7 +224,7 @@ const NeuralEffectEditor: React.FC<NeuralEffectEditorProps> = ({
                   onChange={(v) => onUpdateParameter(param.key, v)}
                   label={param.name}
                   size="sm"
-                  color="#a855f7"
+                  tone="primary"
                   formatValue={(v) => `${Math.round(v)}${param.unit}`}
                 />
               ))}
@@ -234,7 +234,7 @@ const NeuralEffectEditor: React.FC<NeuralEffectEditorProps> = ({
 
         {/* Unimplemented Parameters (show as disabled) */}
         {unimplementedParams.length > 0 && (
-          <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark opacity-50">
+          <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark opacity-50">
             <div className="flex items-center gap-2 mb-4">
               <AlertTriangle size={14} className="text-accent-warning" />
               <h3 className="text-[11px] font-black text-accent-warning/80 uppercase tracking-[0.15em]">
@@ -251,7 +251,7 @@ const NeuralEffectEditor: React.FC<NeuralEffectEditorProps> = ({
                   onChange={() => {}} // Disabled
                   label={param.name}
                   size="sm"
-                  color="#6b7280"
+                  tone="neutral"
                   formatValue={(v) => `${Math.round(v)}${param.unit}`}
                 />
               ))}
@@ -260,8 +260,8 @@ const NeuralEffectEditor: React.FC<NeuralEffectEditorProps> = ({
         )}
 
         {/* Mix */}
-        <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-          <SectionHeader size="lg" color="#ec4899" title="Output" />
+        <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+          <SectionHeader size="lg" tone="primary" title="Output" />
           <div className="flex justify-center">
             <Knob
               value={effect.wet}
@@ -270,14 +270,14 @@ const NeuralEffectEditor: React.FC<NeuralEffectEditorProps> = ({
               onChange={onUpdateWet}
               label="Mix"
               size="lg"
-              color="#ec4899"
+              tone="primary"
               formatValue={(v) => `${Math.round(v)}%`}
             />
           </div>
         </section>
 
         {/* Info */}
-        <div className="rounded-lg p-3 border border-dark-border bg-black/20">
+        <div className="rounded-lg p-3 border border-dark-border bg-dark-bgSecondary">
           <p className="text-[11px] text-text-muted leading-relaxed">
             Neural effects use machine learning models for authentic amp/pedal emulation.
             Changes are applied in real-time.

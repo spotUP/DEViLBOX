@@ -4,6 +4,7 @@
  */
 import React, { useRef, useEffect, useCallback, useState } from 'react';
 import { useHiDpiCanvas, prepareHiDpiCanvas } from '@/hooks/useHiDpiCanvas';
+import { resolveColor } from '@components/ui/controlColor';
 import type { Fil4EqEffect, Fil4Params } from '@/engine/effects/Fil4EqEffect';
 
 const W = 600, H = 160;
@@ -30,11 +31,11 @@ const GRID_DBS   = [-12, -6, 0, 6, 12];
 const COLOR_PASS  = '#4F8EF7';
 const COLOR_SHELF = '#A855F7';
 const COLOR_PARA  = '#F59E0B';
-const COLOR_CURVE = '#34D399';
-const COLOR_GRID  = 'rgba(255,255,255,0.08)';
-const COLOR_ZERO  = 'rgba(255,255,255,0.20)';
-const COLOR_TEXT  = 'rgba(255,255,255,0.35)';
-const COLOR_BG    = '#1a1a2e';
+const COLOR_CURVE = 'var(--color-accent)';
+const COLOR_GRID  = 'var(--color-border)';
+const COLOR_ZERO  = 'var(--color-border-light)';
+const COLOR_TEXT  = 'var(--color-text-muted)';
+const COLOR_BG    = 'var(--color-bg)';
 
 export type BandId = 'hp' | 'lp' | 'ls' | 'hs' | 'p0' | 'p1' | 'p2' | 'p3';
 
@@ -123,31 +124,31 @@ export const Fil4EqCurve: React.FC<Props> = ({ effect, width = W, height = H, on
     if (!ctx) return;
 
     ctx.clearRect(0, 0, width, height);
-    ctx.fillStyle = COLOR_BG;
+    ctx.fillStyle = resolveColor(COLOR_BG);
     ctx.fillRect(0, 0, width, height);
 
     ctx.font = '9px monospace';
     ctx.textAlign = 'center';
     for (const f of GRID_FREQS) {
       const x = freqToX(f, plotW);
-      ctx.strokeStyle = COLOR_GRID; ctx.lineWidth = 1;
+      ctx.strokeStyle = resolveColor(COLOR_GRID); ctx.lineWidth = 1;
       ctx.beginPath(); ctx.moveTo(x, PAD_T); ctx.lineTo(x, PAD_T + plotH); ctx.stroke();
-      ctx.fillStyle = COLOR_TEXT;
+      ctx.fillStyle = resolveColor(COLOR_TEXT);
       ctx.fillText(f >= 1000 ? `${f/1000}k` : `${f}`, x, height - 4);
     }
 
     ctx.textAlign = 'right';
     for (const db of GRID_DBS) {
       const y = dbToY(db, plotH);
-      ctx.strokeStyle = db === 0 ? COLOR_ZERO : COLOR_GRID;
+      ctx.strokeStyle = resolveColor(db === 0 ? COLOR_ZERO : COLOR_GRID);
       ctx.lineWidth = db === 0 ? 1.5 : 1;
       ctx.beginPath(); ctx.moveTo(PAD_L, y); ctx.lineTo(PAD_L + plotW, y); ctx.stroke();
-      ctx.fillStyle = COLOR_TEXT;
+      ctx.fillStyle = resolveColor(COLOR_TEXT);
       ctx.fillText(`${db}`, PAD_L - 4, y + 3);
     }
 
     if (magnitude && magnitude.length >= N_POINTS) {
-      ctx.strokeStyle = COLOR_CURVE; ctx.lineWidth = 2;
+      ctx.strokeStyle = resolveColor(COLOR_CURVE); ctx.lineWidth = 2;
       ctx.beginPath();
       for (let i = 0; i < N_POINTS; i++) {
         const f = FREQ_MIN * Math.pow(FREQ_MAX / FREQ_MIN, i / (N_POINTS - 1));

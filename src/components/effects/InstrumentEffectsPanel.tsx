@@ -90,7 +90,7 @@ export const InstrumentEffectsPanel = forwardRef<InstrumentEffectsPanelHandle, I
               {effects.length} FX
             </span>
           </div>
-          <button
+          <button data-ui="button"
             onClick={() => setShowBrowser(!showBrowser)}
             className="flex items-center gap-1 px-2 py-1 text-[10px] font-bold uppercase rounded
                      bg-accent-primary/10 text-accent-primary hover:bg-accent-primary/20 transition-colors"
@@ -114,7 +114,7 @@ export const InstrumentEffectsPanel = forwardRef<InstrumentEffectsPanelHandle, I
         {effects.length === 0 ? (
           <div className="flex flex-col items-center justify-center h-full text-text-muted">
             <div className="text-xs mb-2">No effects on this instrument</div>
-            <button
+            <button data-ui="button"
               onClick={() => setShowBrowser(true)}
               className="px-3 py-1.5 text-xs rounded border border-dashed border-dark-border
                        hover:border-accent-primary hover:text-accent-primary transition-colors"
@@ -127,22 +127,22 @@ export const InstrumentEffectsPanel = forwardRef<InstrumentEffectsPanelHandle, I
             return (
               <div key={effect.id} className="relative group">
                 {/* Remove button (top-right corner) */}
-                <button
+                <button data-ui="button"
                   onClick={() => handleRemove(effect.id)}
                   className="absolute top-2 right-2 z-10 p-1 rounded-lg
-                           hover:bg-white/10"
-                  style={{ color: '#ff5050' }}
+                           hover:bg-dark-bgHover text-accent-error"
+                  
                   title="Remove effect"
                 >
                   <X size={14} />
                 </button>
 
                 {/* Toggle button (top-right, next to remove) */}
-                <button
+                <button data-ui="button"
                   onClick={() => handleToggle(effect.id)}
-                  className="absolute top-2 right-10 z-10 p-1 rounded-lg
-                           hover:bg-white/10"
-                  style={{ color: effect.enabled ? '#10b981' : 'rgba(255,255,255,0.2)' }}
+                  className={`absolute top-2 right-10 z-10 p-1 rounded-lg
+                           hover:bg-dark-bgHover ${effect.enabled ? 'text-accent-success' : 'text-text-muted'}`}
+                  aria-pressed={effect.enabled}
                   title={effect.enabled ? 'Disable' : 'Enable'}
                 >
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">

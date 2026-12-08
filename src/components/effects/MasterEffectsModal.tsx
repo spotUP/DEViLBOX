@@ -38,7 +38,7 @@ import { EffectParameterEditor } from './EffectParameterEditor';
 import { sidechainKeyOptions } from './sidechainKeyOptions';
 import { MasterPresetMenu } from './MasterPresetMenu';
 import { matchMasterPresetName, masterPresetButtonLabel } from './masterPresetSearch';
-import { ENCLOSURE_COLORS, DEFAULT_ENCLOSURE } from './VisualEffectEditors';
+import { EFFECT_ENCLOSURE } from './VisualEffectEditors';
 import type { AvailableEffect } from '@constants/unifiedEffects';
 import { EffectBrowser } from './EffectBrowser';
 import { buildEffectConfigFromAvailable } from '@/lib/effects/buildEffectConfigFromAvailable';
@@ -279,7 +279,7 @@ export const MasterEffectsModal: React.FC<MasterEffectsModalProps> = ({ isOpen, 
 
             {/* Presets Dropdown */}
             <div className="relative">
-              <button
+              <button data-ui="button"
                 data-master-preset-toggle
                 onClick={() => setShowPresetMenu(!showPresetMenu)}
                 className="px-4 py-2 text-sm font-medium rounded-lg bg-dark-bgTertiary text-text-primary
@@ -305,7 +305,7 @@ export const MasterEffectsModal: React.FC<MasterEffectsModalProps> = ({ isOpen, 
             </div>
 
             {/* Save Preset Button */}
-            <button
+            <button data-ui="button"
               onClick={() => setShowSaveDialog(true)}
               className="p-2 rounded-lg text-text-muted hover:text-accent-primary hover:bg-dark-bgHover transition-colors"
               title="Save current effects as preset"
@@ -325,7 +325,7 @@ export const MasterEffectsModal: React.FC<MasterEffectsModalProps> = ({ isOpen, 
           )}
 
           {/* Pop Out Button */}
-          {isMaster && <button
+          {isMaster && <button data-ui="button"
             onClick={() => {
               const already = useUIStore.getState().masterEffectsPoppedOut;
               if (already) {
@@ -342,7 +342,7 @@ export const MasterEffectsModal: React.FC<MasterEffectsModalProps> = ({ isOpen, 
           </button>}
 
           {/* Close Button */}
-          <button
+          <button data-ui="button"
             onClick={onClose}
             className="p-2 rounded-lg hover:bg-dark-bgHover transition-colors text-text-muted hover:text-text-primary"
           >
@@ -367,13 +367,13 @@ export const MasterEffectsModal: React.FC<MasterEffectsModalProps> = ({ isOpen, 
                          placeholder-text-muted focus:outline-none focus:border-accent-primary"
                 autoFocus
               />
-              <button
+              <button data-ui="button"
                 onClick={handleSavePreset}
                 className="px-4 py-2 text-sm font-medium rounded-lg bg-accent-primary text-text-primary hover:bg-accent-primary/80 transition-colors"
               >
                 Save
               </button>
-              <button
+              <button data-ui="button"
                 onClick={() => setShowSaveDialog(false)}
                 className="px-4 py-2 text-sm font-medium rounded-lg bg-dark-bg text-text-muted hover:text-text-primary border border-dark-border hover:border-dark-borderLight transition-colors"
               >
@@ -534,21 +534,21 @@ export function SortableEffectItem({ effect, isSelected, onSelect, onToggle, onR
     id: effect.id,
   });
 
-  // Neural effects get a purple tint; standard effects use their type color
+  // Neural effects take the look's secondary accent; the rest take its primary accent
   const enc = effect.category === 'neural'
-    ? { bg: '#1a0a20', bgEnd: '#100618', accent: '#a855f7', border: '#281430' }
-    : (ENCLOSURE_COLORS[effect.type] || DEFAULT_ENCLOSURE);
+    ? { ...EFFECT_ENCLOSURE, accent: 'var(--color-accent-secondary)' }
+    : EFFECT_ENCLOSURE;
 
   const style: React.CSSProperties = {
     transform: CSS.Transform.toString(transform),
     transition,
     opacity: isDragging ? 0.5 : effect.enabled ? 1 : 0.55,
-    background: `linear-gradient(135deg, ${enc.bg} 0%, ${enc.bgEnd} 100%)`,
+    background: enc.bg,
     border: isSelected ? `2px solid ${enc.accent}` : `2px solid ${enc.border}`,
     boxShadow: isDragging
       ? `0 8px 24px rgba(0,0,0,0.5), 0 0 0 2px ${enc.accent}`
       : isSelected
-        ? `0 4px 12px rgba(0,0,0,0.4), 0 0 12px ${enc.accent}20`
+        ? `0 4px 12px rgba(0,0,0,0.4), 0 0 12px color-mix(in srgb, ${enc.accent} 13%, transparent)`
         : '0 2px 6px rgba(0,0,0,0.3), inset 0 1px 0 rgba(255,255,255,0.04)',
   };
 
@@ -561,7 +561,7 @@ export function SortableEffectItem({ effect, isSelected, onSelect, onToggle, onR
     >
       <div className="flex items-center gap-3">
         {/* Drag Handle */}
-        <button
+        <button data-ui="button"
           {...attributes}
           {...listeners}
           className="cursor-grab active:cursor-grabbing p-1 opacity-30 hover:opacity-60 transition-opacity"
@@ -585,9 +585,9 @@ export function SortableEffectItem({ effect, isSelected, onSelect, onToggle, onR
             width: 7,
             height: 7,
             borderRadius: '50%',
-            backgroundColor: effect.enabled ? '#10b981' : `${enc.bg}`,
+            backgroundColor: effect.enabled ? 'var(--color-success)' : `${enc.bg}`,
             boxShadow: effect.enabled
-              ? '0 0 4px 1px #10b98180, 0 0 10px 3px #10b98125'
+              ? '0 0 4px 1px color-mix(in srgb, var(--color-success) 50%, transparent)'
               : 'inset 0 1px 2px rgba(0,0,0,0.5)',
             transition: 'all 0.3s ease',
             flexShrink: 0,
@@ -597,15 +597,15 @@ export function SortableEffectItem({ effect, isSelected, onSelect, onToggle, onR
         {/* Effect Info */}
         <div className="flex-1 min-w-0">
           <div className="flex items-center gap-2">
-            <span className="font-black text-sm text-white/90 tracking-wide truncate">
+            <span className="font-black text-sm text-text-primary tracking-wide truncate">
               {effect.neuralModelName || effect.type}
             </span>
             {effect.category === 'neural' && (
               <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider"
                 style={{
-                  background: `${enc.accent}15`,
-                  border: `1px solid ${enc.accent}30`,
-                  color: `${enc.accent}cc`,
+                  background: `color-mix(in srgb, ${enc.accent} 8%, transparent)`,
+                  border: `1px solid color-mix(in srgb, ${enc.accent} 19%, transparent)`,
+                  color: `color-mix(in srgb, ${enc.accent} 80%, transparent)`,
                 }}
               >
                 <Cpu size={8} />
@@ -615,9 +615,9 @@ export function SortableEffectItem({ effect, isSelected, onSelect, onToggle, onR
             {effect.category === 'wam' && (
               <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider"
                 style={{
-                  background: `${enc.accent}15`,
-                  border: `1px solid ${enc.accent}30`,
-                  color: `${enc.accent}cc`,
+                  background: `color-mix(in srgb, ${enc.accent} 8%, transparent)`,
+                  border: `1px solid color-mix(in srgb, ${enc.accent} 19%, transparent)`,
+                  color: `color-mix(in srgb, ${enc.accent} 80%, transparent)`,
                 }}
               >
                 <Globe size={8} />
@@ -625,7 +625,7 @@ export function SortableEffectItem({ effect, isSelected, onSelect, onToggle, onR
               </span>
             )}
           </div>
-          <div className="text-[11px] mt-0.5" style={{ color: `${enc.accent}80` }}>
+          <div className="text-[11px] mt-0.5" style={{ color: `color-mix(in srgb, ${enc.accent} 50%, transparent)` }}>
             {effect.enabled ? 'Active' : 'Bypassed'} | Mix: {effect.wet}%
           </div>
         </div>
@@ -645,20 +645,20 @@ export function SortableEffectItem({ effect, isSelected, onSelect, onToggle, onR
                      [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-2.5 [&::-webkit-slider-thumb]:h-2.5
                      [&::-webkit-slider-thumb]:rounded-full"
             style={{
-              background: `linear-gradient(90deg, ${enc.accent}60 ${effect.wet}%, rgba(255,255,255,0.08) ${effect.wet}%)`,
+              background: `linear-gradient(90deg, color-mix(in srgb, ${enc.accent} 38%, transparent) ${effect.wet}%, rgba(255,255,255,0.08) ${effect.wet}%)`,
               // @ts-expect-error -- webkit slider thumb color via CSS variable
               '--thumb-color': enc.accent,
             }}
           />
 
           {/* On/Off Toggle */}
-          <button
+          <button data-ui="button"
             onClick={(e) => {
               e.stopPropagation();
               onToggle();
             }}
-            className="p-1.5 rounded-lg transition-colors hover:bg-white/5"
-            style={{ color: effect.enabled ? '#10b981' : 'rgba(255,255,255,0.2)' }}
+            className="p-1.5 rounded-lg transition-colors hover:bg-dark-bgHover"
+            style={{ color: effect.enabled ? 'var(--color-success)' : 'var(--color-text-muted)' }}
             title={effect.enabled ? 'Disable' : 'Enable'}
           >
             <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
@@ -668,13 +668,13 @@ export function SortableEffectItem({ effect, isSelected, onSelect, onToggle, onR
           </button>
 
           {/* Remove Button */}
-          <button
+          <button data-ui="button"
             onClick={(e) => {
               e.stopPropagation();
               onRemove();
             }}
-            className="p-1.5 rounded-lg transition-colors hover:bg-white/5"
-            style={{ color: 'rgba(255,80,80,0.4)' }}
+            className="p-1.5 rounded-lg transition-colors hover:bg-dark-bgHover"
+            style={{ color: 'color-mix(in srgb, var(--color-error) 40%, transparent)' }}
             title="Remove effect"
           >
             <X size={14} />
@@ -691,7 +691,7 @@ export function SortableEffectItem({ effect, isSelected, onSelect, onToggle, onR
         <div className="mt-2 pt-2 border-t flex items-center gap-2" style={{ borderColor: `${enc.border}` }}>
           <span
             className="text-[10px] font-semibold uppercase tracking-wider"
-            style={{ color: `${enc.accent}80` }}
+            style={{ color: `color-mix(in srgb, ${enc.accent} 50%, transparent)` }}
             title="The channel that triggers this effect: every hit on it ducks the channels below"
           >
             Key
@@ -716,37 +716,37 @@ export function SortableEffectItem({ effect, isSelected, onSelect, onToggle, onR
         <div className="flex items-center gap-1.5 mb-1.5">
           <span
             className="text-[10px] font-semibold uppercase tracking-wider"
-            style={{ color: `${enc.accent}80` }}
+            style={{ color: `color-mix(in srgb, ${enc.accent} 50%, transparent)` }}
             title="The channels this effect processes"
           >
             Apply to
           </span>
-          <button
+          <button data-ui="button"
             onClick={(e) => { e.stopPropagation(); onChannelSelect(undefined); }}
             disabled={!isolationSupported}
             className={`px-1.5 py-0.5 text-[9px] font-bold rounded transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
               allChannels
-                ? 'text-white/90 border'
-                : 'text-white/30 hover:text-white/50 border border-transparent'
+                ? 'text-text-primary border'
+                : 'text-text-muted hover:text-text-secondary border border-transparent'
             }`}
-            style={allChannels ? { background: `${enc.accent}30`, borderColor: `${enc.accent}60` } : {}}
+            style={allChannels ? { background: `color-mix(in srgb, ${enc.accent} 19%, transparent)`, borderColor: `color-mix(in srgb, ${enc.accent} 38%, transparent)` } : {}}
           >
             ALL
           </button>
-          <button
+          <button data-ui="button"
             onClick={(e) => { e.stopPropagation(); onChannelRole(nonDrums ? undefined : 'nonDrums'); }}
             disabled={!isolationSupported}
             className={`px-1.5 py-0.5 text-[9px] font-bold rounded transition-colors disabled:opacity-40 disabled:cursor-not-allowed ${
               nonDrums
-                ? 'text-white/90 border'
-                : 'text-white/30 hover:text-white/50 border border-transparent'
+                ? 'text-text-primary border'
+                : 'text-text-muted hover:text-text-secondary border border-transparent'
             }`}
-            style={nonDrums ? { background: `${enc.accent}30`, borderColor: `${enc.accent}60` } : {}}
+            style={nonDrums ? { background: `color-mix(in srgb, ${enc.accent} 19%, transparent)`, borderColor: `color-mix(in srgb, ${enc.accent} 38%, transparent)` } : {}}
             title="Every channel except the drums, found for each song"
           >
             NO DRUMS
           </button>
-          <span className="text-[9px] ml-auto" style={{ color: `${enc.accent}60` }}>
+          <span className="text-[9px] ml-auto" style={{ color: `color-mix(in srgb, ${enc.accent} 38%, transparent)` }}>
             {nonDrums
               ? 'All but drums (auto)'
               : Array.isArray(effect.selectedChannels) && effect.selectedChannels.length === 0
@@ -761,7 +761,7 @@ export function SortableEffectItem({ effect, isSelected, onSelect, onToggle, onR
             const sel = effect.selectedChannels;
             const isOn = !Array.isArray(sel) || sel.includes(i);
             return (
-              <button
+              <button data-ui="button"
                 key={i}
                 onClick={(e) => {
                   e.stopPropagation();
@@ -777,8 +777,8 @@ export function SortableEffectItem({ effect, isSelected, onSelect, onToggle, onR
                 disabled={!isolationSupported}
                 className="w-5 h-5 text-[9px] font-bold rounded transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                 style={{
-                  background: isOn && Array.isArray(sel) ? `${enc.accent}30` : 'rgba(255,255,255,0.04)',
-                  border: isOn && Array.isArray(sel) ? `1px solid ${enc.accent}60` : '1px solid rgba(255,255,255,0.08)',
+                  background: isOn && Array.isArray(sel) ? `color-mix(in srgb, ${enc.accent} 19%, transparent)` : 'rgba(255,255,255,0.04)',
+                  border: isOn && Array.isArray(sel) ? `1px solid color-mix(in srgb, ${enc.accent} 38%, transparent)` : '1px solid rgba(255,255,255,0.08)',
                   color: isOn ? (Array.isArray(sel) ? `${enc.accent}` : 'rgba(255,255,255,0.5)') : 'rgba(255,255,255,0.15)',
                 }}
                 title={`Channel ${i + 1}`}

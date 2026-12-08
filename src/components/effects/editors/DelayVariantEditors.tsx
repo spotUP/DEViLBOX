@@ -30,10 +30,10 @@ export const SpaceyDelayerEditor: React.FC<VisualEffectEditorProps> = ({
 
   return (
     <div className="space-y-4">
-      <EffectOscilloscope pre={pre} post={post} color="#8b5cf6" />
+      <EffectOscilloscope pre={pre} post={post} color="var(--color-accent)" />
       {/* Delay Controls */}
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#8b5cf6" title="Spacey Delayer" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="primary" title="Spacey Delayer" />
         <div className="flex justify-around items-end">
           <Knob
             value={firstTap}
@@ -44,7 +44,7 @@ export const SpaceyDelayerEditor: React.FC<VisualEffectEditorProps> = ({
               onUpdateParameter('firstTap', v);
             }}
             label="First Tap"
-            color="#8b5cf6"
+            tone="primary"
             formatValue={(v) => synced ? 'SYNC' : `${Math.round(v)}ms`}
           />
           <Knob
@@ -53,7 +53,7 @@ export const SpaceyDelayerEditor: React.FC<VisualEffectEditorProps> = ({
             max={1000}
             onChange={(v) => onUpdateParameter('tapSize', v)}
             label="Tap Size"
-            color="#a78bfa"
+            tone="secondary"
             formatValue={(v) => `${Math.round(v)}ms`}
           />
           <Knob
@@ -62,7 +62,7 @@ export const SpaceyDelayerEditor: React.FC<VisualEffectEditorProps> = ({
             max={95}
             onChange={(v) => onUpdateParameter('feedback', v)}
             label="Feedback"
-            color="#7c3aed"
+            tone="primary"
             formatValue={(v) => `${Math.round(v)}%`}
           />
           <Knob
@@ -71,7 +71,7 @@ export const SpaceyDelayerEditor: React.FC<VisualEffectEditorProps> = ({
             max={100}
             onChange={onUpdateWet}
             label="Mix"
-            color="#06b6d4"
+            tone="primary"
             formatValue={(v) => `${Math.round(v)}%`}
           />
         </div>
@@ -79,10 +79,10 @@ export const SpaceyDelayerEditor: React.FC<VisualEffectEditorProps> = ({
       </section>
 
       {/* Toggles */}
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#a78bfa" title="Options" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="secondary" title="Options" />
         <div className="flex gap-4">
-          <button
+          <button data-ui="button"
             onClick={() => onUpdateParameter('multiTap', multiTap ? 0 : 1)}
             className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
               multiTap
@@ -92,7 +92,7 @@ export const SpaceyDelayerEditor: React.FC<VisualEffectEditorProps> = ({
           >
             Multi-Tap {multiTap ? 'ON' : 'OFF'}
           </button>
-          <button
+          <button data-ui="button"
             onClick={() => onUpdateParameter('tapeFilter', tapeFilter ? 0 : 1)}
             className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
               tapeFilter
@@ -145,13 +145,13 @@ export const RETapeEchoEditor: React.FC<VisualEffectEditorProps> = ({
 
   return (
     <div className="space-y-4">
-      <EffectOscilloscope pre={pre} post={post} color="#dc2626" />
+      <EffectOscilloscope pre={pre} post={post} color="var(--color-accent)" />
       {/* Dub Presets */}
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#dc2626" title="Presets" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="primary" title="Presets" />
         <div className="flex flex-wrap gap-1">
           {RE_TAPE_ECHO_PRESETS.map((preset) => (
-            <button
+            <button data-ui="button"
               key={preset.name}
               onClick={() => applyPreset(preset)}
               title={preset.description}
@@ -165,8 +165,8 @@ export const RETapeEchoEditor: React.FC<VisualEffectEditorProps> = ({
         </div>
       </section>
       {/* Main Controls */}
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#dc2626" title="RE Tape Echo" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="primary" title="RE Tape Echo" />
         <div className="flex justify-around items-end">
           <Knob
             value={repeatRate * 100}
@@ -177,7 +177,7 @@ export const RETapeEchoEditor: React.FC<VisualEffectEditorProps> = ({
               onUpdateParameter('repeatRate', v / 100);
             }}
             label="Rate"
-            color="#dc2626"
+            tone="primary"
             formatValue={(v) => synced ? 'SYNC' : `${Math.round(v)}%`}
           />
           <Knob
@@ -186,7 +186,7 @@ export const RETapeEchoEditor: React.FC<VisualEffectEditorProps> = ({
             max={100}
             onChange={(v) => onUpdateParameter('intensity', v / 100)}
             label="Intensity"
-            color="#ef4444"
+            tone="primary"
             formatValue={(v) => `${Math.round(v)}%`}
           />
           <Knob
@@ -195,7 +195,7 @@ export const RETapeEchoEditor: React.FC<VisualEffectEditorProps> = ({
             max={100}
             onChange={(v) => onUpdateParameter('echoVolume', v / 100)}
             label="Echo Vol"
-            color="#f97316"
+            tone="primary"
             formatValue={(v) => `${Math.round(v)}%`}
           />
           <Knob
@@ -204,7 +204,7 @@ export const RETapeEchoEditor: React.FC<VisualEffectEditorProps> = ({
             max={100}
             onChange={onUpdateWet}
             label="Mix"
-            color="#06b6d4"
+            tone="primary"
             formatValue={(v) => `${Math.round(v)}%`}
           />
         </div>
@@ -212,8 +212,8 @@ export const RETapeEchoEditor: React.FC<VisualEffectEditorProps> = ({
       </section>
 
       {/* Tape Imperfections */}
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#f97316" title="Tape Character" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="primary" title="Tape Character" />
         <div className="flex justify-around items-end">
           <Knob
             value={wow * 100}
@@ -221,7 +221,7 @@ export const RETapeEchoEditor: React.FC<VisualEffectEditorProps> = ({
             max={100}
             onChange={(v) => onUpdateParameter('wow', v / 100)}
             label="Wow"
-            color="#f97316"
+            tone="primary"
             formatValue={(v) => `${Math.round(v)}%`}
           />
           <Knob
@@ -230,7 +230,7 @@ export const RETapeEchoEditor: React.FC<VisualEffectEditorProps> = ({
             max={100}
             onChange={(v) => onUpdateParameter('flutter', v / 100)}
             label="Flutter"
-            color="#fb923c"
+            tone="secondary"
             formatValue={(v) => `${Math.round(v)}%`}
           />
           <Knob
@@ -239,7 +239,7 @@ export const RETapeEchoEditor: React.FC<VisualEffectEditorProps> = ({
             max={100}
             onChange={(v) => onUpdateParameter('dirt', v / 100)}
             label="Dirt"
-            color="#ea580c"
+            tone="primary"
             formatValue={(v) => `${Math.round(v)}%`}
           />
           <Knob
@@ -248,20 +248,20 @@ export const RETapeEchoEditor: React.FC<VisualEffectEditorProps> = ({
             max={100}
             onChange={(v) => onUpdateParameter('loopAmount', v / 100)}
             label="Tape Loop"
-            color="#a16207"
+            tone="primary"
             formatValue={(v) => `${Math.round(v)}%`}
           />
         </div>
       </section>
 
       {/* Mode + Toggles */}
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#b91c1c" title="Mode & Options" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="primary" title="Mode & Options" />
         <div className="mb-3">
           <div className="text-xs text-text-secondary mb-2">Echo Mode</div>
           <div className="grid grid-cols-6 gap-1">
             {modeLabels.map((label, i) => (
-              <button
+              <button data-ui="button"
                 key={i}
                 onClick={() => onUpdateParameter('mode', i)}
                 className={`px-2 py-1.5 rounded text-xs font-medium transition-colors ${
@@ -276,7 +276,7 @@ export const RETapeEchoEditor: React.FC<VisualEffectEditorProps> = ({
           </div>
         </div>
         <div className="flex gap-4">
-          <button
+          <button data-ui="button"
             onClick={() => onUpdateParameter('playheadFilter', playheadFilter ? 0 : 1)}
             className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
               playheadFilter
@@ -286,7 +286,7 @@ export const RETapeEchoEditor: React.FC<VisualEffectEditorProps> = ({
           >
             Head EQ {playheadFilter ? 'ON' : 'OFF'}
           </button>
-          <button
+          <button data-ui="button"
             onClick={() => onUpdateParameter('inputBleed', inputBleed ? 0 : 1)}
             className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
               inputBleed
@@ -324,9 +324,9 @@ export const SpaceEchoEditor: React.FC<VisualEffectEditorProps> = ({
 
   return (
     <div className="space-y-4">
-      <EffectOscilloscope pre={pre} post={post} color="#6366f1" />
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#6366f1" title="Echo" />
+      <EffectOscilloscope pre={pre} post={post} color="var(--color-accent)" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="primary" title="Echo" />
         <div className="flex justify-around items-end">
           <Knob
             paramKey="echo.mode"
@@ -335,7 +335,7 @@ export const SpaceEchoEditor: React.FC<VisualEffectEditorProps> = ({
             max={12}
             onChange={(v) => onUpdateParameter('mode', Math.round(v))}
             label="Mode"
-            color="#6366f1"
+            tone="primary"
             formatValue={(v) => `${Math.round(v)}`}
           />
           <Knob
@@ -348,7 +348,7 @@ export const SpaceEchoEditor: React.FC<VisualEffectEditorProps> = ({
               onUpdateParameter('rate', v);
             }}
             label="Rate"
-            color="#6366f1"
+            tone="primary"
             formatValue={(v) => synced ? 'SYNC' : `${Math.round(v)}ms`}
           />
           <Knob
@@ -358,14 +358,14 @@ export const SpaceEchoEditor: React.FC<VisualEffectEditorProps> = ({
             max={1.2}
             onChange={(v) => onUpdateParameter('intensity', v)}
             label="Intensity"
-            color="#6366f1"
+            tone="primary"
             formatValue={(v) => `${(v * 100).toFixed(0)}%`}
           />
         </div>
         {renderBpmSync(effect, onUpdateParameter)}
       </section>
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#818cf8" title="Levels & EQ" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="secondary" title="Levels & EQ" />
         <div className="flex justify-around items-end">
           <Knob
             paramKey="echo.echoVolume"
@@ -374,7 +374,7 @@ export const SpaceEchoEditor: React.FC<VisualEffectEditorProps> = ({
             max={1}
             onChange={(v) => onUpdateParameter('echoVolume', v)}
             label="Echo Vol"
-            color="#818cf8"
+            tone="secondary"
             formatValue={(v) => `${(v * 100).toFixed(0)}%`}
           />
           <Knob
@@ -384,7 +384,7 @@ export const SpaceEchoEditor: React.FC<VisualEffectEditorProps> = ({
             max={1}
             onChange={(v) => onUpdateParameter('reverbVolume', v)}
             label="Reverb Vol"
-            color="#818cf8"
+            tone="secondary"
             formatValue={(v) => `${(v * 100).toFixed(0)}%`}
           />
           <Knob
@@ -393,7 +393,7 @@ export const SpaceEchoEditor: React.FC<VisualEffectEditorProps> = ({
             max={20}
             onChange={(v) => onUpdateParameter('bass', v)}
             label="Bass"
-            color="#818cf8"
+            tone="secondary"
             bipolar
             formatValue={(v) => `${v > 0 ? '+' : ''}${Math.round(v)}dB`}
           />
@@ -403,7 +403,7 @@ export const SpaceEchoEditor: React.FC<VisualEffectEditorProps> = ({
             max={20}
             onChange={(v) => onUpdateParameter('mid', v)}
             label="Mid"
-            color="#818cf8"
+            tone="secondary"
             bipolar
             formatValue={(v) => `${v > 0 ? '+' : ''}${Math.round(v)}dB`}
           />
@@ -413,13 +413,13 @@ export const SpaceEchoEditor: React.FC<VisualEffectEditorProps> = ({
             max={20}
             onChange={(v) => onUpdateParameter('treble', v)}
             label="Treble"
-            color="#818cf8"
+            tone="secondary"
             bipolar
             formatValue={(v) => `${v > 0 ? '+' : ''}${Math.round(v)}dB`}
           />
         </div>
       </section>
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
         <div className="flex justify-center">
           <Knob
             value={effect.wet}
@@ -427,7 +427,7 @@ export const SpaceEchoEditor: React.FC<VisualEffectEditorProps> = ({
             max={100}
             onChange={onUpdateWet}
             label="Mix"
-            color="#a5b4fc"
+            tone="highlight"
             formatValue={(v) => `${Math.round(v)}%`}
           />
         </div>
@@ -465,21 +465,21 @@ export const ToneArmEditor: React.FC<VisualEffectEditorProps> = ({
 
   return (
     <div className="flex flex-col items-center space-y-4 w-full">
-      <EffectOscilloscope pre={pre} post={post} color="#a3e635" />
+      <EffectOscilloscope pre={pre} post={post} color="var(--color-accent-secondary)" />
 
       {/* RPM selector */}
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark w-full">
-        <SectionHeader size="lg" color="#a3e635" title="Record Speed" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark w-full">
+        <SectionHeader size="lg" tone="secondary" title="Record Speed" />
         <div className="flex gap-2">
           {TONEARM_RPM_PRESETS.map((p) => (
-            <button
+            <button data-ui="button"
               key={p.label}
               onClick={() => onUpdateParameter('rpm', p.value)}
               className={[
                 'flex-1 py-1.5 rounded-lg text-xs font-mono font-bold border transition-all',
                 activeRpm === p.label
                   ? 'bg-accent-success/70 border-accent-success text-accent-success'
-                  : 'bg-black/40 border-dark-border text-text-muted hover:border-accent-success hover:text-accent-success',
+                  : 'bg-dark-bgTertiary border-dark-border text-text-muted hover:border-accent-success hover:text-accent-success',
               ].join(' ')}
             >
               {p.label}
@@ -489,31 +489,31 @@ export const ToneArmEditor: React.FC<VisualEffectEditorProps> = ({
       </section>
 
       {/* Cartridge */}
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark w-full">
-        <SectionHeader size="lg" color="#a3e635" title="Cartridge" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark w-full">
+        <SectionHeader size="lg" tone="secondary" title="Cartridge" />
         <div className="flex justify-center gap-8 items-end">
-          <Knob value={coil}    min={0} max={1} onChange={(v) => onUpdateParameter('coil',    Math.round(v * 100))} label="Coil"    color="#a3e635" formatValue={(v) => `${Math.round(v * 100)}%`} />
-          <Knob value={riaa}    min={0} max={1} onChange={(v) => onUpdateParameter('riaa',    Math.round(v * 100))} label="RIAA"    color="#84cc16" formatValue={(v) => `${Math.round(v * 100)}%`} />
-          <Knob value={stylus}  min={0} max={1} onChange={(v) => onUpdateParameter('stylus',  Math.round(v * 100))} label="Stylus"  color="#65a30d" formatValue={(v) => `${Math.round(v * 100)}%`} />
+          <Knob value={coil}    min={0} max={1} onChange={(v) => onUpdateParameter('coil',    Math.round(v * 100))} label="Coil"    tone="secondary" formatValue={(v) => `${Math.round(v * 100)}%`} />
+          <Knob value={riaa}    min={0} max={1} onChange={(v) => onUpdateParameter('riaa',    Math.round(v * 100))} label="RIAA"    tone="primary" formatValue={(v) => `${Math.round(v * 100)}%`} />
+          <Knob value={stylus}  min={0} max={1} onChange={(v) => onUpdateParameter('stylus',  Math.round(v * 100))} label="Stylus"  tone="primary" formatValue={(v) => `${Math.round(v * 100)}%`} />
         </div>
       </section>
 
       {/* Turntable mechanics */}
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark w-full">
-        <SectionHeader size="lg" color="#bef264" title="Turntable" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark w-full">
+        <SectionHeader size="lg" tone="highlight" title="Turntable" />
         <div className="flex justify-center gap-8 items-end">
-          <Knob value={wow}     min={0} max={1} onChange={(v) => onUpdateParameter('wow',     Math.round(v * 100))} label="Wow"     color="#bef264" formatValue={(v) => `${Math.round(v * 100)}%`} />
-          <Knob value={flutter} min={0} max={1} onChange={(v) => onUpdateParameter('flutter', Math.round(v * 100))} label="Flutter" color="#bef264" formatValue={(v) => `${Math.round(v * 100)}%`} />
+          <Knob value={wow}     min={0} max={1} onChange={(v) => onUpdateParameter('wow',     Math.round(v * 100))} label="Wow"     tone="highlight" formatValue={(v) => `${Math.round(v * 100)}%`} />
+          <Knob value={flutter} min={0} max={1} onChange={(v) => onUpdateParameter('flutter', Math.round(v * 100))} label="Flutter" tone="highlight" formatValue={(v) => `${Math.round(v * 100)}%`} />
         </div>
       </section>
 
       {/* Surface noise */}
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark w-full">
-        <SectionHeader size="lg" color="#d9f99d" title="Surface" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark w-full">
+        <SectionHeader size="lg" tone="highlight" title="Surface" />
         <div className="flex justify-center gap-8 items-end">
-          <Knob value={hiss}    min={0} max={1} onChange={(v) => onUpdateParameter('hiss',    Math.round(v * 100))} label="Hiss"    color="#d9f99d" formatValue={(v) => `${Math.round(v * 100)}%`} />
-          <Knob value={pops}    min={0} max={1} onChange={(v) => onUpdateParameter('pops',    Math.round(v * 100))} label="Pops"    color="#d9f99d" formatValue={(v) => `${Math.round(v * 100)}%`} />
-          <Knob value={effect.wet / 100} min={0} max={1} onChange={(v) => onUpdateWet(Math.round(v * 100))} label="Wet" color="#ecfccb" formatValue={(v) => `${Math.round(v * 100)}%`} />
+          <Knob value={hiss}    min={0} max={1} onChange={(v) => onUpdateParameter('hiss',    Math.round(v * 100))} label="Hiss"    tone="highlight" formatValue={(v) => `${Math.round(v * 100)}%`} />
+          <Knob value={pops}    min={0} max={1} onChange={(v) => onUpdateParameter('pops',    Math.round(v * 100))} label="Pops"    tone="highlight" formatValue={(v) => `${Math.round(v * 100)}%`} />
+          <Knob value={effect.wet / 100} min={0} max={1} onChange={(v) => onUpdateWet(Math.round(v * 100))} label="Wet" tone="highlight" formatValue={(v) => `${Math.round(v * 100)}%`} />
         </div>
       </section>
     </div>
@@ -604,18 +604,18 @@ export const TumultEditor: React.FC<VisualEffectEditorProps> = ({
 
   const btnBase     = 'flex-1 py-1.5 rounded-lg text-xs font-bold border transition-all';
   const btnActive   = 'bg-accent-secondary/70 border-accent-secondary text-accent-secondary';
-  const btnInactive = 'bg-black/40 border-dark-border text-text-muted hover:border-accent-secondary hover:text-accent-secondary';
+  const btnInactive = 'bg-dark-bgTertiary border-dark-border text-text-muted hover:border-accent-secondary hover:text-accent-secondary';
 
   return (
     <div className="space-y-4">
-      <EffectOscilloscope pre={pre} post={post} color="#7c3aed" />
+      <EffectOscilloscope pre={pre} post={post} color="var(--color-accent)" />
       {/* ── Section 1: Source ─────────────────────────────────────────────── */}
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#7c3aed" title="Source" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="primary" title="Source" />
 
         <div className="flex gap-2 mb-3">
           {SOURCE_LABELS.map((label, i) => (
-            <button key={label} onClick={() => set('sourceMode', i)}
+            <button data-ui="button" key={label} onClick={() => set('sourceMode', i)}
               className={`${btnBase} ${sourceMode === i ? btnActive : btnInactive}`}>
               {label}
             </button>
@@ -625,7 +625,7 @@ export const TumultEditor: React.FC<VisualEffectEditorProps> = ({
         {sourceMode === 1 && (
           <div className="flex gap-2">
             {NOISE_LABELS.map((label, i) => (
-              <button key={label} onClick={() => set('noiseMode', i)}
+              <button data-ui="button" key={label} onClick={() => set('noiseMode', i)}
                 className={`${btnBase} ${noiseMode === i ? btnActive : btnInactive}`}>
                 {label}
               </button>
@@ -637,7 +637,7 @@ export const TumultEditor: React.FC<VisualEffectEditorProps> = ({
           <>
             <div className="flex gap-1.5 mb-2 flex-wrap">
               {TUMULT_CATEGORIES.map((cat) => (
-                <button key={cat.label}
+                <button data-ui="button" key={cat.label}
                   onClick={() => set('sampleIndex', cat.start)}
                   className={`px-2 py-1 rounded text-xs font-bold border transition-all ${
                     activeCat?.label === cat.label ? btnActive : btnInactive
@@ -651,7 +651,7 @@ export const TumultEditor: React.FC<VisualEffectEditorProps> = ({
                 {Array.from({ length: activeCat.end - activeCat.start + 1 }, (_, i) => {
                   const idx = activeCat.start + i;
                   return (
-                    <button key={idx} onClick={() => set('sampleIndex', idx)}
+                    <button data-ui="button" key={idx} onClick={() => set('sampleIndex', idx)}
                       className={`px-2 py-1 rounded text-xs border transition-all ${
                         sampleIndex === idx ? btnActive : btnInactive
                       }`}>
@@ -666,8 +666,8 @@ export const TumultEditor: React.FC<VisualEffectEditorProps> = ({
       </section>
 
       {/* ── Section 2: Master Controls ────────────────────────────────────── */}
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#7c3aed" title="Controls" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="primary" title="Controls" />
 
         <div className="flex gap-6 items-start flex-wrap">
           <Knob label="Gain" value={p('noiseGain', -10.0)} min={-35} max={35}
@@ -681,7 +681,7 @@ export const TumultEditor: React.FC<VisualEffectEditorProps> = ({
             <span className="text-xs text-text-muted mb-1">Mode</span>
             <div className="flex gap-1.5">
               {BRANCH_LABELS.map((label, i) => (
-                <button key={label} onClick={() => set('switchBranch', BRANCH_VALUES[i])}
+                <button data-ui="button" key={label} onClick={() => set('switchBranch', BRANCH_VALUES[i])}
                   className={`px-3 py-1 rounded text-xs font-bold border transition-all ${
                     switchBranch === BRANCH_VALUES[i] ? btnActive : btnInactive
                   }`}>
@@ -718,8 +718,8 @@ export const TumultEditor: React.FC<VisualEffectEditorProps> = ({
       </section>
 
       {/* ── Section 3: 5-Band EQ ──────────────────────────────────────────── */}
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#7c3aed" title="EQ" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="primary" title="EQ" />
 
         <div className="flex gap-4 flex-wrap">
           <TumultEQBand label="HP" enableKey="hpEnable" freqKey="hpFreq" qKey="hpQ"
@@ -763,21 +763,21 @@ const TumultEQBand: React.FC<{
   <div className="flex-1 flex flex-col gap-2 min-w-[60px]">
     <div className="flex items-center justify-between">
       <span className="text-xs font-bold text-text-secondary">{label}</span>
-      <button
+      <button data-ui="button"
         onClick={() => onSet(enableKey, enabled ? 0 : 1)}
         className={`w-4 h-4 rounded-sm border transition-all ${
-          enabled ? 'bg-accent-secondary border-accent-secondary' : 'bg-black/40 border-dark-border'
+          enabled ? 'bg-accent-secondary border-accent-secondary' : 'bg-dark-bgTertiary border-dark-border'
         }`}
       />
     </div>
     {typeKey && typeLabels && (
       <div className="flex gap-1">
         {typeLabels.map((t, i) => (
-          <button key={t} onClick={() => onSet(typeKey, i)}
+          <button data-ui="button" key={t} onClick={() => onSet(typeKey, i)}
             className={`flex-1 py-0.5 rounded text-[10px] border transition-all ${
               filterType === i
                 ? 'bg-accent-secondary/70 border-accent-secondary text-accent-secondary'
-                : 'bg-black/40 border-dark-border text-text-muted'
+                : 'bg-dark-bgTertiary border-dark-border text-text-muted'
             }`}>
             {t}
           </button>

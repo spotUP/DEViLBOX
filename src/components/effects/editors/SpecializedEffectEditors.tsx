@@ -27,14 +27,14 @@ export const AutoPannerEditor: React.FC<VisualEffectEditorProps> = ({
 
   return (
     <div className="space-y-4">
-      <EffectOscilloscope pre={pre} post={post} color="#22c55e" />
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#22c55e" title="Auto Panner" />
+      <EffectOscilloscope pre={pre} post={post} color="var(--color-accent)" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="primary" title="Auto Panner" />
         <div className="flex justify-center gap-2 mb-4">
           {WAVE_TYPES.map((w) => (
-            <button key={w} onClick={() => onUpdateParameter('type', w)}
+            <button data-ui="button" key={w} onClick={() => onUpdateParameter('type', w)}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all capitalize ${
-                type === w ? 'bg-accent-success/70 border-accent-success text-accent-success' : 'bg-black/40 border-dark-border text-text-muted hover:border-accent-success'
+                type === w ? 'bg-accent-success/70 border-accent-success text-accent-success' : 'bg-dark-bgTertiary border-dark-border text-text-muted hover:border-accent-success'
               }`}>{w === 'sawtooth' ? 'saw' : w}</button>
           ))}
         </div>
@@ -45,7 +45,7 @@ export const AutoPannerEditor: React.FC<VisualEffectEditorProps> = ({
             max={20}
             onChange={(v) => onUpdateParameter('frequency', v)}
             label="Rate"
-            color="#22c55e"
+            tone="primary"
             formatValue={(v) => `${v.toFixed(1)}Hz`}
           />
           <Knob
@@ -54,7 +54,7 @@ export const AutoPannerEditor: React.FC<VisualEffectEditorProps> = ({
             max={1}
             onChange={(v) => onUpdateParameter('depth', v)}
             label="Depth"
-            color="#22c55e"
+            tone="primary"
             formatValue={(v) => `${Math.round(v * 100)}%`}
           />
           <Knob
@@ -63,7 +63,7 @@ export const AutoPannerEditor: React.FC<VisualEffectEditorProps> = ({
             max={100}
             onChange={onUpdateWet}
             label="Mix"
-            color="#4ade80"
+            tone="secondary"
             formatValue={(v) => `${Math.round(v)}%`}
           />
         </div>
@@ -89,9 +89,9 @@ export const AutoWahEditor: React.FC<VisualEffectEditorProps> = ({
 
   return (
     <div className="space-y-4">
-      <EffectSpectrum pre={pre} post={post} color="#f43f5e" />
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#f43f5e" title="Auto Wah" />
+      <EffectSpectrum pre={pre} post={post} color="var(--color-accent)" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="primary" title="Auto Wah" />
         <div className="flex justify-around items-end">
           <Knob
             value={baseFrequency}
@@ -100,7 +100,7 @@ export const AutoWahEditor: React.FC<VisualEffectEditorProps> = ({
             onChange={(v) => onUpdateParameter('baseFrequency', v)}
             label="Base Freq"
             size="sm"
-            color="#f43f5e"
+            tone="primary"
             formatValue={(v) => `${Math.round(v)}Hz`}
           />
           <Knob
@@ -110,7 +110,7 @@ export const AutoWahEditor: React.FC<VisualEffectEditorProps> = ({
             onChange={(v) => onUpdateParameter('octaves', v)}
             label="Octaves"
             size="sm"
-            color="#f43f5e"
+            tone="primary"
             formatValue={(v) => v.toFixed(1)}
           />
           <Knob
@@ -120,7 +120,7 @@ export const AutoWahEditor: React.FC<VisualEffectEditorProps> = ({
             onChange={(v) => onUpdateParameter('sensitivity', v)}
             label="Sens"
             size="sm"
-            color="#f43f5e"
+            tone="primary"
             formatValue={(v) => `${Math.round(v)}dB`}
           />
           <Knob
@@ -130,12 +130,12 @@ export const AutoWahEditor: React.FC<VisualEffectEditorProps> = ({
             onChange={(v) => onUpdateParameter('Q', v)}
             label="Q"
             size="sm"
-            color="#f43f5e"
+            tone="primary"
             formatValue={(v) => v.toFixed(1)}
           />
         </div>
       </section>
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
         <div className="flex justify-center">
           <Knob
             value={effect.wet}
@@ -143,7 +143,7 @@ export const AutoWahEditor: React.FC<VisualEffectEditorProps> = ({
             max={100}
             onChange={onUpdateWet}
             label="Mix"
-            color="#fb7185"
+            tone="secondary"
             formatValue={(v) => `${Math.round(v)}%`}
           />
         </div>
@@ -166,9 +166,9 @@ export const BitCrusherEditor: React.FC<VisualEffectEditorProps> = ({
 
   return (
     <div className="space-y-4">
-      <EffectOscilloscope pre={pre} post={post} color="#84cc16" />
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#84cc16" title="Bit Crusher" />
+      <EffectOscilloscope pre={pre} post={post} color="var(--color-accent)" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="primary" title="Bit Crusher" />
         <div className="flex justify-around items-end">
           <Knob
             value={bits}
@@ -177,7 +177,7 @@ export const BitCrusherEditor: React.FC<VisualEffectEditorProps> = ({
             onChange={(v) => onUpdateParameter('bits', Math.round(v))}
             label="Bits"
             size="lg"
-            color="#84cc16"
+            tone="primary"
             formatValue={(v) => `${Math.round(v)} bit`}
           />
           <Knob
@@ -187,7 +187,7 @@ export const BitCrusherEditor: React.FC<VisualEffectEditorProps> = ({
             onChange={onUpdateWet}
             label="Mix"
             size="lg"
-            color="#a3e635"
+            tone="secondary"
             formatValue={(v) => `${Math.round(v)}%`}
           />
         </div>
@@ -213,15 +213,15 @@ export const ChebyshevEditor: React.FC<VisualEffectEditorProps> = ({
 
   return (
     <div className="space-y-4">
-      <EffectOscilloscope pre={pre} post={post} color="#f59e0b" />
-      <WaveshaperCurve type="Chebyshev" order={order} color="#f59e0b" height={100} />
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#f59e0b" title="Chebyshev Waveshaper" />
+      <EffectOscilloscope pre={pre} post={post} color="var(--color-accent)" />
+      <WaveshaperCurve type="Chebyshev" order={order} color="var(--color-accent)" height={100} />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="primary" title="Chebyshev Waveshaper" />
         <div className="flex justify-center gap-2 mb-4">
           {OVERSAMPLE_OPTS.map((o) => (
-            <button key={o} onClick={() => onUpdateParameter('oversample', o)}
+            <button data-ui="button" key={o} onClick={() => onUpdateParameter('oversample', o)}
               className={`px-3 py-1.5 rounded-lg text-xs font-bold border transition-all ${
-                oversample === o ? 'bg-accent-warning/70 border-accent-warning text-accent-warning' : 'bg-black/40 border-dark-border text-text-muted hover:border-accent-warning'
+                oversample === o ? 'bg-accent-warning/70 border-accent-warning text-accent-warning' : 'bg-dark-bgTertiary border-dark-border text-text-muted hover:border-accent-warning'
               }`}>{o === 'none' ? 'Off' : o}</button>
           ))}
         </div>
@@ -233,7 +233,7 @@ export const ChebyshevEditor: React.FC<VisualEffectEditorProps> = ({
             onChange={(v) => onUpdateParameter('order', Math.round(v))}
             label="Order"
             size="lg"
-            color="#f59e0b"
+            tone="primary"
             formatValue={(v) => Math.round(v).toString()}
           />
           <Knob
@@ -243,7 +243,7 @@ export const ChebyshevEditor: React.FC<VisualEffectEditorProps> = ({
             onChange={onUpdateWet}
             label="Mix"
             size="lg"
-            color="#fbbf24"
+            tone="secondary"
             formatValue={(v) => `${Math.round(v)}%`}
           />
         </div>
@@ -266,9 +266,9 @@ export const FrequencyShifterEditor: React.FC<VisualEffectEditorProps> = ({
 
   return (
     <div className="space-y-4">
-      <EffectOscilloscope pre={pre} post={post} color="#06b6d4" />
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#06b6d4" title="Frequency Shifter" />
+      <EffectOscilloscope pre={pre} post={post} color="var(--color-accent)" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="primary" title="Frequency Shifter" />
         <div className="flex justify-around items-end">
           <Knob
             value={frequency}
@@ -277,7 +277,7 @@ export const FrequencyShifterEditor: React.FC<VisualEffectEditorProps> = ({
             onChange={(v) => onUpdateParameter('frequency', v)}
             label="Shift"
             size="lg"
-            color="#06b6d4"
+            tone="primary"
             bipolar
             formatValue={(v) => `${Math.round(v)}Hz`}
           />
@@ -288,7 +288,7 @@ export const FrequencyShifterEditor: React.FC<VisualEffectEditorProps> = ({
             onChange={onUpdateWet}
             label="Mix"
             size="lg"
-            color="#22d3ee"
+            tone="secondary"
             formatValue={(v) => `${Math.round(v)}%`}
           />
         </div>
@@ -313,9 +313,9 @@ export const PitchShiftEditor: React.FC<VisualEffectEditorProps> = ({
 
   return (
     <div className="space-y-4">
-      <EffectOscilloscope pre={pre} post={post} color="#8b5cf6" />
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#8b5cf6" title="Pitch Shift" />
+      <EffectOscilloscope pre={pre} post={post} color="var(--color-accent)" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="primary" title="Pitch Shift" />
         <div className="flex justify-around items-end">
           <Knob
             value={pitch}
@@ -323,7 +323,7 @@ export const PitchShiftEditor: React.FC<VisualEffectEditorProps> = ({
             max={12}
             onChange={(v) => onUpdateParameter('pitch', Math.round(v))}
             label="Pitch"
-            color="#8b5cf6"
+            tone="primary"
             bipolar
             formatValue={(v) => `${Math.round(v) > 0 ? '+' : ''}${Math.round(v)}st`}
           />
@@ -333,7 +333,7 @@ export const PitchShiftEditor: React.FC<VisualEffectEditorProps> = ({
             max={0.5}
             onChange={(v) => onUpdateParameter('windowSize', v)}
             label="Window"
-            color="#8b5cf6"
+            tone="primary"
             formatValue={(v) => `${Math.round(v * 1000)}ms`}
           />
           <Knob
@@ -342,12 +342,12 @@ export const PitchShiftEditor: React.FC<VisualEffectEditorProps> = ({
             max={0.95}
             onChange={(v) => onUpdateParameter('feedback', v)}
             label="Feedback"
-            color="#8b5cf6"
+            tone="primary"
             formatValue={(v) => `${Math.round(v * 100)}%`}
           />
         </div>
       </section>
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
         <div className="flex justify-center">
           <Knob
             value={effect.wet}
@@ -355,7 +355,7 @@ export const PitchShiftEditor: React.FC<VisualEffectEditorProps> = ({
             max={100}
             onChange={onUpdateWet}
             label="Mix"
-            color="#a78bfa"
+            tone="secondary"
             formatValue={(v) => `${Math.round(v)}%`}
           />
         </div>
@@ -378,9 +378,9 @@ export const JCReverbEditor: React.FC<VisualEffectEditorProps> = ({
 
   return (
     <div className="space-y-4">
-      <EffectOscilloscope pre={pre} post={post} color="#6366f1" />
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#6366f1" title="JC Reverb" />
+      <EffectOscilloscope pre={pre} post={post} color="var(--color-accent)" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="primary" title="JC Reverb" />
         <div className="flex justify-around items-end">
           <Knob
             value={roomSize}
@@ -389,7 +389,7 @@ export const JCReverbEditor: React.FC<VisualEffectEditorProps> = ({
             onChange={(v) => onUpdateParameter('roomSize', v)}
             label="Room Size"
             size="lg"
-            color="#6366f1"
+            tone="primary"
             formatValue={(v) => `${Math.round(v * 100)}%`}
           />
           <Knob
@@ -399,7 +399,7 @@ export const JCReverbEditor: React.FC<VisualEffectEditorProps> = ({
             onChange={onUpdateWet}
             label="Mix"
             size="lg"
-            color="#818cf8"
+            tone="secondary"
             formatValue={(v) => `${Math.round(v)}%`}
           />
         </div>
@@ -422,9 +422,9 @@ export const StereoWidenerEditor: React.FC<VisualEffectEditorProps> = ({
 
   return (
     <div className="space-y-4">
-      <EffectOscilloscope pre={pre} post={post} color="#ec4899" />
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#ec4899" title="Stereo Widener" />
+      <EffectOscilloscope pre={pre} post={post} color="var(--color-accent)" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="primary" title="Stereo Widener" />
         <div className="flex justify-around items-end">
           <Knob
             value={width}
@@ -433,7 +433,7 @@ export const StereoWidenerEditor: React.FC<VisualEffectEditorProps> = ({
             onChange={(v) => onUpdateParameter('width', v)}
             label="Width"
             size="lg"
-            color="#ec4899"
+            tone="primary"
             formatValue={(v) => `${Math.round(v * 100)}%`}
           />
           <Knob
@@ -443,7 +443,7 @@ export const StereoWidenerEditor: React.FC<VisualEffectEditorProps> = ({
             onChange={onUpdateWet}
             label="Mix"
             size="lg"
-            color="#f472b6"
+            tone="secondary"
             formatValue={(v) => `${Math.round(v)}%`}
           />
         </div>

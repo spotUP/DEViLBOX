@@ -32,11 +32,11 @@ export const BiPhaseEditor: React.FC<VisualEffectEditorProps> = ({
 
   return (
     <div className="space-y-4">
-      <EffectOscilloscope pre={pre} post={post} color="#a855f7" />
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#a855f7" title="Routing" />
+      <EffectOscilloscope pre={pre} post={post} color="var(--color-accent)" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="primary" title="Routing" />
         <div className="flex gap-2 justify-center mb-2">
-          <button
+          <button data-ui="button"
             onClick={() => onUpdateParameter('routing', 0)}
             className={`px-4 py-1.5 text-xs font-medium rounded transition-colors ${
               Math.round(routing) === 0
@@ -46,7 +46,7 @@ export const BiPhaseEditor: React.FC<VisualEffectEditorProps> = ({
           >
             Parallel
           </button>
-          <button
+          <button data-ui="button"
             onClick={() => onUpdateParameter('routing', 1)}
             className={`px-4 py-1.5 text-xs font-medium rounded transition-colors ${
               Math.round(routing) === 1
@@ -58,8 +58,8 @@ export const BiPhaseEditor: React.FC<VisualEffectEditorProps> = ({
           </button>
         </div>
       </section>
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#a855f7" title="Phase A" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="primary" title="Phase A" />
         <div className="flex justify-around items-end">
           <div className={synced ? 'opacity-40 pointer-events-none' : ''}>
             <Knob
@@ -69,7 +69,7 @@ export const BiPhaseEditor: React.FC<VisualEffectEditorProps> = ({
               max={10}
               onChange={(v) => onUpdateParameter('rateA', v)}
               label="Rate A"
-              color="#a855f7"
+              tone="primary"
               formatValue={(v) => `${v.toFixed(1)}Hz`}
             />
           </div>
@@ -79,14 +79,14 @@ export const BiPhaseEditor: React.FC<VisualEffectEditorProps> = ({
             max={1}
             onChange={(v) => onUpdateParameter('depthA', v)}
             label="Depth A"
-            color="#a855f7"
+            tone="primary"
             formatValue={(v) => `${(v * 100).toFixed(0)}%`}
           />
         </div>
         {renderBpmSync(effect, onUpdateParameter)}
       </section>
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#c084fc" title="Phase B" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="secondary" title="Phase B" />
         <div className="flex justify-around items-end">
           <Knob
             value={rateB}
@@ -94,7 +94,7 @@ export const BiPhaseEditor: React.FC<VisualEffectEditorProps> = ({
             max={10}
             onChange={(v) => onUpdateParameter('rateB', v)}
             label="Rate B"
-            color="#c084fc"
+            tone="secondary"
             formatValue={(v) => `${v.toFixed(1)}Hz`}
           />
           <Knob
@@ -103,12 +103,12 @@ export const BiPhaseEditor: React.FC<VisualEffectEditorProps> = ({
             max={1}
             onChange={(v) => onUpdateParameter('depthB', v)}
             label="Depth B"
-            color="#c084fc"
+            tone="secondary"
             formatValue={(v) => `${(v * 100).toFixed(0)}%`}
           />
         </div>
       </section>
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
         <div className="flex justify-around items-end">
           <Knob
             paramKey="biphase.feedback"
@@ -117,7 +117,7 @@ export const BiPhaseEditor: React.FC<VisualEffectEditorProps> = ({
             max={0.95}
             onChange={(v) => onUpdateParameter('feedback', v)}
             label="Feedback"
-            color="#a855f7"
+            tone="primary"
             formatValue={(v) => `${(v * 100).toFixed(0)}%`}
           />
           <Knob
@@ -126,7 +126,7 @@ export const BiPhaseEditor: React.FC<VisualEffectEditorProps> = ({
             max={100}
             onChange={onUpdateWet}
             label="Mix"
-            color="#d8b4fe"
+            tone="highlight"
             formatValue={(v) => `${Math.round(v)}%`}
           />
         </div>
@@ -150,10 +150,10 @@ export const TapeSaturationEditor: React.FC<VisualEffectEditorProps> = ({
 
   return (
     <div className="space-y-4">
-      <EffectOscilloscope pre={pre} post={post} color="#ef4444" />
-      <WaveshaperCurve type="TapeSaturation" drive={drive / 100} color="#ef4444" height={100} />
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#ef4444" title="Tape Saturation" />
+      <EffectOscilloscope pre={pre} post={post} color="var(--color-accent)" />
+      <WaveshaperCurve type="TapeSaturation" drive={drive / 100} color="var(--color-accent)" height={100} />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="primary" title="Tape Saturation" />
         <div className="flex justify-around items-end">
           <Knob
             value={drive}
@@ -161,7 +161,7 @@ export const TapeSaturationEditor: React.FC<VisualEffectEditorProps> = ({
             max={100}
             onChange={(v) => onUpdateParameter('drive', v)}
             label="Drive"
-            color="#ef4444"
+            tone="primary"
             formatValue={(v) => `${Math.round(v)}%`}
           />
           <Knob
@@ -170,12 +170,12 @@ export const TapeSaturationEditor: React.FC<VisualEffectEditorProps> = ({
             max={20000}
             onChange={(v) => onUpdateParameter('tone', v)}
             label="Tone"
-            color="#ef4444"
+            tone="primary"
             formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}Hz`}
           />
         </div>
       </section>
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
         <div className="flex justify-center">
           <Knob
             value={effect.wet}
@@ -183,7 +183,7 @@ export const TapeSaturationEditor: React.FC<VisualEffectEditorProps> = ({
             max={100}
             onChange={onUpdateWet}
             label="Mix"
-            color="#f87171"
+            tone="secondary"
             formatValue={(v) => `${Math.round(v)}%`}
           />
         </div>
@@ -255,23 +255,23 @@ export const VinylNoiseEditor: React.FC<VisualEffectEditorProps> = ({
 
   return (
     <div className="space-y-4">
-      <EffectOscilloscope pre={pre} post={post} color="#d97706" />
+      <EffectOscilloscope pre={pre} post={post} color="var(--color-accent)" />
       {/* ── Section 1: Noise ─────────────────────────────────────────────── */}
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#d97706" title="Noise" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="primary" title="Noise" />
 
         {/* RPM selector — sets rotation speed (LFO frequency) only */}
         <div className="flex gap-2 mb-2">
           <span className="text-xs text-text-muted self-center w-16 shrink-0">RPM</span>
           {VINYL_RPM_PRESETS.map((p) => (
-            <button
+            <button data-ui="button"
               key={p.rpm}
               onClick={() => onUpdateParameter('speed', p.speed)}
               className={[
                 'flex-1 py-1.5 rounded-lg text-xs font-mono font-bold border transition-all',
                 activeRpm === p.rpm
                   ? 'bg-accent-warning/70 border-accent-warning text-accent-warning'
-                  : 'bg-black/40 border-dark-border text-text-muted hover:border-accent-warning hover:text-accent-warning',
+                  : 'bg-dark-bgTertiary border-dark-border text-text-muted hover:border-accent-warning hover:text-accent-warning',
               ].join(' ')}
             >
               {p.label}
@@ -283,7 +283,7 @@ export const VinylNoiseEditor: React.FC<VisualEffectEditorProps> = ({
         <div className="flex gap-2 mb-4">
           <span className="text-xs text-text-muted self-center w-16 shrink-0">Condition</span>
           {VINYL_CONDITION_PRESETS.map((p) => (
-            <button
+            <button data-ui="button"
               key={p.label}
               onClick={() => {
                 const allParams: Record<string, number> = {
@@ -310,7 +310,7 @@ export const VinylNoiseEditor: React.FC<VisualEffectEditorProps> = ({
                 'flex-1 py-1.5 rounded-lg text-xs font-bold border transition-all',
                 activeCond === p.label
                   ? 'bg-accent-warning/70 border-accent-warning text-accent-warning'
-                  : 'bg-black/40 border-dark-border text-text-muted hover:border-accent-warning hover:text-accent-warning',
+                  : 'bg-dark-bgTertiary border-dark-border text-text-muted hover:border-accent-warning hover:text-accent-warning',
               ].join(' ')}
             >
               {p.label}
@@ -321,7 +321,7 @@ export const VinylNoiseEditor: React.FC<VisualEffectEditorProps> = ({
         {/* Individual noise volume controls */}
         <div className="flex gap-3">
           {/* Hiss section */}
-          <div className="flex-1 rounded-lg bg-black/20 border border-accent-warning/30 p-2">
+          <div className="flex-1 rounded-lg bg-dark-bgSecondary border border-accent-warning/30 p-2">
             <div className="text-xs font-mono text-accent-warning/80 mb-2 text-center tracking-widest uppercase">Hiss</div>
             <div className="flex justify-center">
               <Knob
@@ -330,14 +330,14 @@ export const VinylNoiseEditor: React.FC<VisualEffectEditorProps> = ({
                 max={100}
                 onChange={(v) => onUpdateParameter('hiss', v)}
                 label="Volume"
-                color="#d97706"
+                tone="primary"
                 formatValue={(v) => `${Math.round(v)}%`}
               />
             </div>
           </div>
 
           {/* Crackle section */}
-          <div className="flex-1 rounded-lg bg-black/20 border border-accent-warning/30 p-2">
+          <div className="flex-1 rounded-lg bg-dark-bgSecondary border border-accent-warning/30 p-2">
             <div className="text-xs font-mono text-accent-warning/80 mb-2 text-center tracking-widest uppercase">Crackle</div>
             <div className="flex justify-around">
               <Knob
@@ -346,7 +346,7 @@ export const VinylNoiseEditor: React.FC<VisualEffectEditorProps> = ({
                 max={100}
                 onChange={(v) => onUpdateParameter('dust', v)}
                 label="Volume"
-                color="#d97706"
+                tone="primary"
                 formatValue={(v) => `${Math.round(v)}%`}
               />
               <Knob
@@ -355,7 +355,7 @@ export const VinylNoiseEditor: React.FC<VisualEffectEditorProps> = ({
                 max={100}
                 onChange={(v) => onUpdateParameter('age', v)}
                 label="Warmth"
-                color="#b45309"
+                tone="primary"
                 formatValue={(v) => `${Math.round(v)}%`}
               />
             </div>
@@ -370,15 +370,15 @@ export const VinylNoiseEditor: React.FC<VisualEffectEditorProps> = ({
             max={100}
             onChange={(v) => onUpdateParameter('speed', v)}
             label="Flutter"
-            color="#92400e"
+            tone="primary"
             formatValue={(v) => `${Math.round(v)}%`}
           />
         </div>
       </section>
 
       {/* ── Section 2: Tone ──────────────────────────────────────────────── */}
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#ca8a04" title="Tone" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="primary" title="Tone" />
         <div className="flex justify-around items-end">
           <Knob
             value={riaa}
@@ -386,7 +386,7 @@ export const VinylNoiseEditor: React.FC<VisualEffectEditorProps> = ({
             max={100}
             onChange={(v) => onUpdateParameter('riaa', v)}
             label="RIAA"
-            color="#d97706"
+            tone="primary"
             formatValue={(v) => `${Math.round(v)}%`}
           />
           <Knob
@@ -395,7 +395,7 @@ export const VinylNoiseEditor: React.FC<VisualEffectEditorProps> = ({
             max={100}
             onChange={(v) => onUpdateParameter('stylusResonance', v)}
             label="Resonance"
-            color="#d97706"
+            tone="primary"
             formatValue={(v) => `${Math.round(v)}%`}
           />
           <Knob
@@ -404,15 +404,15 @@ export const VinylNoiseEditor: React.FC<VisualEffectEditorProps> = ({
             max={100}
             onChange={(v) => onUpdateParameter('wornStylus', v)}
             label="Worn"
-            color="#b45309"
+            tone="primary"
             formatValue={(v) => `${Math.round(v)}%`}
           />
         </div>
       </section>
 
       {/* ── Section 3: Distortion ────────────────────────────────────────── */}
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#b45309" title="Distortion" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="primary" title="Distortion" />
         <div className="flex justify-around items-end">
           <Knob
             value={pinch}
@@ -420,7 +420,7 @@ export const VinylNoiseEditor: React.FC<VisualEffectEditorProps> = ({
             max={100}
             onChange={(v) => onUpdateParameter('pinch', v)}
             label="Pinch"
-            color="#b45309"
+            tone="primary"
             formatValue={(v) => `${Math.round(v)}%`}
           />
           <Knob
@@ -429,15 +429,15 @@ export const VinylNoiseEditor: React.FC<VisualEffectEditorProps> = ({
             max={100}
             onChange={(v) => onUpdateParameter('innerGroove', v)}
             label="Inner"
-            color="#92400e"
+            tone="primary"
             formatValue={(v) => `${Math.round(v)}%`}
           />
         </div>
       </section>
 
       {/* ── Section 4: Time / Space ──────────────────────────────────────── */}
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#78350f" title="Time / Space" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="primary" title="Time / Space" />
         <div className="flex justify-around items-end">
           <Knob
             value={ghostEcho}
@@ -445,7 +445,7 @@ export const VinylNoiseEditor: React.FC<VisualEffectEditorProps> = ({
             max={100}
             onChange={(v) => onUpdateParameter('ghostEcho', v)}
             label="Echo"
-            color="#d97706"
+            tone="primary"
             formatValue={(v) => `${Math.round(v)}%`}
           />
           <Knob
@@ -454,7 +454,7 @@ export const VinylNoiseEditor: React.FC<VisualEffectEditorProps> = ({
             max={100}
             onChange={(v) => onUpdateParameter('dropout', v)}
             label="Dropout"
-            color="#d97706"
+            tone="primary"
             formatValue={(v) => `${Math.round(v)}%`}
           />
           <Knob
@@ -463,7 +463,7 @@ export const VinylNoiseEditor: React.FC<VisualEffectEditorProps> = ({
             max={100}
             onChange={(v) => onUpdateParameter('warp', v)}
             label="Warp"
-            color="#b45309"
+            tone="primary"
             formatValue={(v) => `${Math.round(v)}%`}
           />
           <Knob
@@ -472,15 +472,15 @@ export const VinylNoiseEditor: React.FC<VisualEffectEditorProps> = ({
             max={100}
             onChange={(v) => onUpdateParameter('eccentricity', v)}
             label="Eccent."
-            color="#92400e"
+            tone="primary"
             formatValue={(v) => `${Math.round(v)}%`}
           />
         </div>
       </section>
 
       {/* ── Section 5: Output ────────────────────────────────────────────── */}
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#d97706" title="Output" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="primary" title="Output" />
         <div className="flex justify-center">
           <Knob
             value={effect.wet}
@@ -488,7 +488,7 @@ export const VinylNoiseEditor: React.FC<VisualEffectEditorProps> = ({
             max={100}
             onChange={onUpdateWet}
             label="Mix"
-            color="#d97706"
+            tone="primary"
             formatValue={(v) => `${Math.round(v)}%`}
           />
         </div>
@@ -519,29 +519,29 @@ export const MVerbEditor: React.FC<VisualEffectEditorProps> = ({
 
   return (
     <div className="space-y-4">
-      <EffectOscilloscope pre={pre} post={post} color="#7c3aed" />
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#7c3aed" title="Reverb" />
+      <EffectOscilloscope pre={pre} post={post} color="var(--color-accent)" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="primary" title="Reverb" />
         <div className="flex justify-around items-end flex-wrap gap-y-4">
-          <Knob value={decay} min={0} max={1} onChange={(v) => onUpdateParameter('decay', v)} label="Decay" color="#7c3aed" formatValue={(v) => `${Math.round(v * 100)}%`} />
-          <Knob value={size} min={0} max={1} onChange={(v) => onUpdateParameter('size', v)} label="Size" color="#7c3aed" formatValue={(v) => `${Math.round(v * 100)}%`} />
-          <Knob value={damping} min={0} max={1} onChange={(v) => onUpdateParameter('damping', v)} label="Damp" color="#8b5cf6" formatValue={(v) => `${Math.round(v * 100)}%`} />
-          <Knob value={density} min={0} max={1} onChange={(v) => onUpdateParameter('density', v)} label="Density" color="#8b5cf6" formatValue={(v) => `${Math.round(v * 100)}%`} />
+          <Knob value={decay} min={0} max={1} onChange={(v) => onUpdateParameter('decay', v)} label="Decay" tone="primary" formatValue={(v) => `${Math.round(v * 100)}%`} />
+          <Knob value={size} min={0} max={1} onChange={(v) => onUpdateParameter('size', v)} label="Size" tone="primary" formatValue={(v) => `${Math.round(v * 100)}%`} />
+          <Knob value={damping} min={0} max={1} onChange={(v) => onUpdateParameter('damping', v)} label="Damp" tone="primary" formatValue={(v) => `${Math.round(v * 100)}%`} />
+          <Knob value={density} min={0} max={1} onChange={(v) => onUpdateParameter('density', v)} label="Density" tone="primary" formatValue={(v) => `${Math.round(v * 100)}%`} />
         </div>
       </section>
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#a78bfa" title="Character" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="secondary" title="Character" />
         <div className="flex justify-around items-end flex-wrap gap-y-4">
-          <Knob value={bandwidth} min={0} max={1} onChange={(v) => onUpdateParameter('bandwidth', v)} label="Bandwidth" color="#a78bfa" formatValue={(v) => `${Math.round(v * 100)}%`} />
-          <Knob value={predelay} min={0} max={1} onChange={(v) => onUpdateParameter('predelay', v)} label="Pre-Delay" color="#a78bfa" formatValue={(v) => `${Math.round(v * 100)}%`} />
-          <Knob value={earlyMix} min={0} max={1} onChange={(v) => onUpdateParameter('earlyMix', v)} label="Early Mix" color="#a78bfa" formatValue={(v) => `${Math.round(v * 100)}%`} />
+          <Knob value={bandwidth} min={0} max={1} onChange={(v) => onUpdateParameter('bandwidth', v)} label="Bandwidth" tone="secondary" formatValue={(v) => `${Math.round(v * 100)}%`} />
+          <Knob value={predelay} min={0} max={1} onChange={(v) => onUpdateParameter('predelay', v)} label="Pre-Delay" tone="secondary" formatValue={(v) => `${Math.round(v * 100)}%`} />
+          <Knob value={earlyMix} min={0} max={1} onChange={(v) => onUpdateParameter('earlyMix', v)} label="Early Mix" tone="secondary" formatValue={(v) => `${Math.round(v * 100)}%`} />
         </div>
       </section>
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
         <div className="flex justify-around items-end">
-          <Knob value={gain} min={0} max={1} onChange={(v) => onUpdateParameter('gain', v)} label="Gain" color="#c4b5fd" formatValue={(v) => `${Math.round(v * 100)}%`} />
-          <Knob value={mix} min={0} max={1} onChange={(v) => onUpdateParameter('mix', v)} label="Int. Mix" color="#c4b5fd" formatValue={(v) => `${Math.round(v * 100)}%`} />
-          <Knob value={effect.wet} min={0} max={100} onChange={onUpdateWet} label="Wet" color="#ddd6fe" formatValue={(v) => `${Math.round(v)}%`} />
+          <Knob value={gain} min={0} max={1} onChange={(v) => onUpdateParameter('gain', v)} label="Gain" tone="highlight" formatValue={(v) => `${Math.round(v * 100)}%`} />
+          <Knob value={mix} min={0} max={1} onChange={(v) => onUpdateParameter('mix', v)} label="Int. Mix" tone="highlight" formatValue={(v) => `${Math.round(v * 100)}%`} />
+          <Knob value={effect.wet} min={0} max={100} onChange={onUpdateWet} label="Wet" tone="highlight" formatValue={(v) => `${Math.round(v)}%`} />
         </div>
       </section>
     </div>
@@ -573,12 +573,12 @@ export const LeslieEditor: React.FC<VisualEffectEditorProps> = ({
 
   return (
     <div className="space-y-4">
-      <EffectOscilloscope pre={pre} post={post} color="#f97316" />
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#f97316" title="Speed" />
+      <EffectOscilloscope pre={pre} post={post} color="var(--color-accent)" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="primary" title="Speed" />
         <div className="grid grid-cols-3 gap-1 mb-3">
           {SPEED_LABELS.map((label, i) => (
-            <button
+            <button data-ui="button"
               key={i}
               onClick={() => onUpdateParameter('speed', i === 0 ? 0.0 : i === 1 ? 0.5 : 1.0)}
               className={`px-2 py-1.5 text-xs font-medium rounded transition-colors ${
@@ -592,23 +592,23 @@ export const LeslieEditor: React.FC<VisualEffectEditorProps> = ({
           ))}
         </div>
         <div className="flex justify-center">
-          <Knob value={acceleration} min={0} max={1} onChange={(v) => onUpdateParameter('acceleration', v)} label="Accel" color="#f97316" formatValue={(v) => `${Math.round(v * 100)}%`} />
+          <Knob value={acceleration} min={0} max={1} onChange={(v) => onUpdateParameter('acceleration', v)} label="Accel" tone="primary" formatValue={(v) => `${Math.round(v * 100)}%`} />
         </div>
       </section>
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#fb923c" title="Rotors" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="secondary" title="Rotors" />
         <div className="flex justify-around items-end flex-wrap gap-y-4">
-          <Knob value={hornRate} min={0.1} max={10} onChange={(v) => onUpdateParameter('hornRate', v)} label="Horn Hz" color="#fb923c" formatValue={(v) => `${v.toFixed(1)}`} />
-          <Knob value={hornDepth} min={0} max={1} onChange={(v) => onUpdateParameter('hornDepth', v)} label="Horn Dep" color="#fb923c" formatValue={(v) => `${Math.round(v * 100)}%`} />
-          <Knob value={drumRate} min={0.1} max={8} onChange={(v) => onUpdateParameter('drumRate', v)} label="Drum Hz" color="#fdba74" formatValue={(v) => `${v.toFixed(1)}`} />
-          <Knob value={drumDepth} min={0} max={1} onChange={(v) => onUpdateParameter('drumDepth', v)} label="Drum Dep" color="#fdba74" formatValue={(v) => `${Math.round(v * 100)}%`} />
+          <Knob value={hornRate} min={0.1} max={10} onChange={(v) => onUpdateParameter('hornRate', v)} label="Horn Hz" tone="secondary" formatValue={(v) => `${v.toFixed(1)}`} />
+          <Knob value={hornDepth} min={0} max={1} onChange={(v) => onUpdateParameter('hornDepth', v)} label="Horn Dep" tone="secondary" formatValue={(v) => `${Math.round(v * 100)}%`} />
+          <Knob value={drumRate} min={0.1} max={8} onChange={(v) => onUpdateParameter('drumRate', v)} label="Drum Hz" tone="highlight" formatValue={(v) => `${v.toFixed(1)}`} />
+          <Knob value={drumDepth} min={0} max={1} onChange={(v) => onUpdateParameter('drumDepth', v)} label="Drum Dep" tone="highlight" formatValue={(v) => `${Math.round(v * 100)}%`} />
         </div>
       </section>
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
         <div className="flex justify-around items-end">
-          <Knob value={doppler} min={0} max={1} onChange={(v) => onUpdateParameter('doppler', v)} label="Doppler" color="#fed7aa" formatValue={(v) => `${Math.round(v * 100)}%`} />
-          <Knob value={width} min={0} max={1} onChange={(v) => onUpdateParameter('width', v)} label="Width" color="#fed7aa" formatValue={(v) => `${Math.round(v * 100)}%`} />
-          <Knob value={effect.wet} min={0} max={100} onChange={onUpdateWet} label="Wet" color="#fef3c7" formatValue={(v) => `${Math.round(v)}%`} />
+          <Knob value={doppler} min={0} max={1} onChange={(v) => onUpdateParameter('doppler', v)} label="Doppler" tone="highlight" formatValue={(v) => `${Math.round(v * 100)}%`} />
+          <Knob value={width} min={0} max={1} onChange={(v) => onUpdateParameter('width', v)} label="Width" tone="highlight" formatValue={(v) => `${Math.round(v * 100)}%`} />
+          <Knob value={effect.wet} min={0} max={100} onChange={onUpdateWet} label="Wet" tone="highlight" formatValue={(v) => `${Math.round(v)}%`} />
         </div>
       </section>
     </div>
@@ -634,26 +634,26 @@ export const SpringReverbEditor: React.FC<VisualEffectEditorProps> = ({
 
   return (
     <div className="flex flex-col items-center space-y-4 w-full">
-      <EffectOscilloscope pre={pre} post={post} color="#059669" />
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark w-full">
-        <SectionHeader size="lg" color="#059669" title="Spring Tank" />
+      <EffectOscilloscope pre={pre} post={post} color="var(--color-accent)" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark w-full">
+        <SectionHeader size="lg" tone="primary" title="Spring Tank" />
         <div className="flex justify-center gap-8 items-end">
-          <Knob value={decay} min={0} max={1} onChange={(v) => onUpdateParameter('decay', v)} label="Decay" color="#059669" formatValue={(v) => `${Math.round(v * 100)}%`} />
-          <Knob value={damping} min={0} max={1} onChange={(v) => onUpdateParameter('damping', v)} label="Damp" color="#059669" formatValue={(v) => `${Math.round(v * 100)}%`} />
-          <Knob value={tension} min={0} max={1} onChange={(v) => onUpdateParameter('tension', v)} label="Tension" color="#10b981" formatValue={(v) => `${Math.round(v * 100)}%`} />
+          <Knob value={decay} min={0} max={1} onChange={(v) => onUpdateParameter('decay', v)} label="Decay" tone="primary" formatValue={(v) => `${Math.round(v * 100)}%`} />
+          <Knob value={damping} min={0} max={1} onChange={(v) => onUpdateParameter('damping', v)} label="Damp" tone="primary" formatValue={(v) => `${Math.round(v * 100)}%`} />
+          <Knob value={tension} min={0} max={1} onChange={(v) => onUpdateParameter('tension', v)} label="Tension" tone="primary" formatValue={(v) => `${Math.round(v * 100)}%`} />
         </div>
       </section>
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark w-full">
-        <SectionHeader size="lg" color="#34d399" title="Character" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark w-full">
+        <SectionHeader size="lg" tone="secondary" title="Character" />
         <div className="flex justify-center gap-8 items-end">
-          <Knob value={drip} min={0} max={1} onChange={(v) => onUpdateParameter('drip', v)} label="Drip" color="#34d399" formatValue={(v) => `${Math.round(v * 100)}%`} />
-          <Knob value={diffusion} min={0} max={1} onChange={(v) => onUpdateParameter('diffusion', v)} label="Diffusion" color="#34d399" formatValue={(v) => `${Math.round(v * 100)}%`} />
+          <Knob value={drip} min={0} max={1} onChange={(v) => onUpdateParameter('drip', v)} label="Drip" tone="secondary" formatValue={(v) => `${Math.round(v * 100)}%`} />
+          <Knob value={diffusion} min={0} max={1} onChange={(v) => onUpdateParameter('diffusion', v)} label="Diffusion" tone="secondary" formatValue={(v) => `${Math.round(v * 100)}%`} />
         </div>
       </section>
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark w-full">
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark w-full">
         <div className="flex justify-center gap-8 items-end">
-          <Knob value={springMix} min={0} max={1} onChange={(v) => onUpdateParameter('mix', v)} label="Int. Mix" color="#6ee7b7" formatValue={(v) => `${Math.round(v * 100)}%`} />
-          <Knob value={effect.wet} min={0} max={100} onChange={onUpdateWet} label="Wet" color="#a7f3d0" formatValue={(v) => `${Math.round(v)}%`} />
+          <Knob value={springMix} min={0} max={1} onChange={(v) => onUpdateParameter('mix', v)} label="Int. Mix" tone="highlight" formatValue={(v) => `${Math.round(v * 100)}%`} />
+          <Knob value={effect.wet} min={0} max={100} onChange={onUpdateWet} label="Wet" tone="highlight" formatValue={(v) => `${Math.round(v)}%`} />
         </div>
       </section>
     </div>
@@ -1008,23 +1008,23 @@ export const MadProfessorPlateEditor: React.FC<VisualEffectEditorProps> = ({
 
   return (
     <div className="space-y-4">
-      <EffectOscilloscope pre={pre} post={post} color="#e0a800" />
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#e0a800" title="Plate" />
+      <EffectOscilloscope pre={pre} post={post} color="var(--color-accent)" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="primary" title="Plate" />
         <div className="flex justify-around items-end flex-wrap gap-y-4">
-          <Knob value={decay}    min={0} max={1} onChange={(v) => onUpdateParameter('decay', v)}    label="Decay"   color="#e0a800" formatValue={(v) => `${Math.round(v * 100)}%`} />
-          <Knob value={size}     min={0} max={1} onChange={(v) => onUpdateParameter('size', v)}     label="Size"    color="#e0a800" formatValue={(v) => `${Math.round(v * 100)}%`} />
-          <Knob value={damping}  min={0} max={1} onChange={(v) => onUpdateParameter('damping', v)}  label="Damp"    color="#f0c040" formatValue={(v) => `${Math.round(v * 100)}%`} />
-          <Knob value={density}  min={0} max={1} onChange={(v) => onUpdateParameter('density', v)}  label="Density" color="#f0c040" formatValue={(v) => `${Math.round(v * 100)}%`} />
-          <Knob value={predelay} min={0} max={1} onChange={(v) => onUpdateParameter('predelay', v)} label="Pre-Dly" color="#f0c040" formatValue={(v) => `${Math.round(v * 250)}ms`} />
+          <Knob value={decay}    min={0} max={1} onChange={(v) => onUpdateParameter('decay', v)}    label="Decay"   tone="primary" formatValue={(v) => `${Math.round(v * 100)}%`} />
+          <Knob value={size}     min={0} max={1} onChange={(v) => onUpdateParameter('size', v)}     label="Size"    tone="primary" formatValue={(v) => `${Math.round(v * 100)}%`} />
+          <Knob value={damping}  min={0} max={1} onChange={(v) => onUpdateParameter('damping', v)}  label="Damp"    tone="primary" formatValue={(v) => `${Math.round(v * 100)}%`} />
+          <Knob value={density}  min={0} max={1} onChange={(v) => onUpdateParameter('density', v)}  label="Density" tone="primary" formatValue={(v) => `${Math.round(v * 100)}%`} />
+          <Knob value={predelay} min={0} max={1} onChange={(v) => onUpdateParameter('predelay', v)} label="Pre-Dly" tone="primary" formatValue={(v) => `${Math.round(v * 250)}ms`} />
         </div>
       </section>
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#b08000" title="Voicing (PCM-70)" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="primary" title="Voicing (PCM-70)" />
         <div className="flex justify-around items-end flex-wrap gap-y-4">
-          <Knob value={hpfHz} min={40}  max={800}   onChange={(v) => onUpdateParameter('hpfHz', v)} label="HPF In"  color="#b08000" formatValue={(v) => `${Math.round(v)}Hz`} />
-          <Knob value={lpfHz} min={1500} max={16000} onChange={(v) => onUpdateParameter('lpfHz', v)} label="LPF Out" color="#b08000" formatValue={(v) => `${Math.round(v / 100) / 10}kHz`} />
-          <Knob value={effect.wet} min={0} max={100} onChange={onUpdateWet} label="Wet" color="#ffd700" formatValue={(v) => `${Math.round(v)}%`} />
+          <Knob value={hpfHz} min={40}  max={800}   onChange={(v) => onUpdateParameter('hpfHz', v)} label="HPF In"  tone="primary" formatValue={(v) => `${Math.round(v)}Hz`} />
+          <Knob value={lpfHz} min={1500} max={16000} onChange={(v) => onUpdateParameter('lpfHz', v)} label="LPF Out" tone="primary" formatValue={(v) => `${Math.round(v / 100) / 10}kHz`} />
+          <Knob value={effect.wet} min={0} max={100} onChange={onUpdateWet} label="Wet" tone="primary" formatValue={(v) => `${Math.round(v)}%`} />
         </div>
       </section>
     </div>
@@ -1050,22 +1050,22 @@ export const DattorroPlateEditor: React.FC<VisualEffectEditorProps> = ({
 
   return (
     <div className="space-y-4">
-      <EffectOscilloscope pre={pre} post={post} color="#10b981" />
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#10b981" title="Tank" />
+      <EffectOscilloscope pre={pre} post={post} color="var(--color-accent)" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="primary" title="Tank" />
         <div className="flex justify-around items-end flex-wrap gap-y-4">
-          <Knob value={decay}    min={0} max={1} onChange={(v) => onUpdateParameter('decay', v)}    label="Decay"   color="#10b981" formatValue={(v) => `${Math.round(v * 100)}%`} />
-          <Knob value={damping}  min={0} max={1} onChange={(v) => onUpdateParameter('damping', v)}  label="Damp"    color="#34d399" formatValue={(v) => `${Math.round(v * 100)}%`} />
-          <Knob value={predelay} min={0} max={1} onChange={(v) => onUpdateParameter('predelay', v)} label="Pre-Dly" color="#34d399" formatValue={(v) => `${Math.round(v * 100)}ms`} />
+          <Knob value={decay}    min={0} max={1} onChange={(v) => onUpdateParameter('decay', v)}    label="Decay"   tone="primary" formatValue={(v) => `${Math.round(v * 100)}%`} />
+          <Knob value={damping}  min={0} max={1} onChange={(v) => onUpdateParameter('damping', v)}  label="Damp"    tone="secondary" formatValue={(v) => `${Math.round(v * 100)}%`} />
+          <Knob value={predelay} min={0} max={1} onChange={(v) => onUpdateParameter('predelay', v)} label="Pre-Dly" tone="secondary" formatValue={(v) => `${Math.round(v * 100)}ms`} />
         </div>
       </section>
-      <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
-        <SectionHeader size="lg" color="#059669" title="Diffusion" />
+      <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
+        <SectionHeader size="lg" tone="primary" title="Diffusion" />
         <div className="flex justify-around items-end flex-wrap gap-y-4">
-          <Knob value={inputDiffusion} min={0} max={1} onChange={(v) => onUpdateParameter('inputDiffusion', v)} label="Input Diff"  color="#059669" formatValue={(v) => `${Math.round(v * 100)}%`} />
-          <Knob value={decayDiffusion} min={0} max={1} onChange={(v) => onUpdateParameter('decayDiffusion', v)} label="Tank Diff"   color="#059669" formatValue={(v) => `${Math.round(v * 100)}%`} />
-          <Knob value={preFilter}      min={0} max={1} onChange={(v) => onUpdateParameter('preFilter', v)}      label="Pre-Filter"  color="#059669" formatValue={(v) => `${Math.round(v * 100)}%`} />
-          <Knob value={effect.wet} min={0} max={100} onChange={onUpdateWet} label="Wet" color="#6ee7b7" formatValue={(v) => `${Math.round(v)}%`} />
+          <Knob value={inputDiffusion} min={0} max={1} onChange={(v) => onUpdateParameter('inputDiffusion', v)} label="Input Diff"  tone="primary" formatValue={(v) => `${Math.round(v * 100)}%`} />
+          <Knob value={decayDiffusion} min={0} max={1} onChange={(v) => onUpdateParameter('decayDiffusion', v)} label="Tank Diff"   tone="primary" formatValue={(v) => `${Math.round(v * 100)}%`} />
+          <Knob value={preFilter}      min={0} max={1} onChange={(v) => onUpdateParameter('preFilter', v)}      label="Pre-Filter"  tone="primary" formatValue={(v) => `${Math.round(v * 100)}%`} />
+          <Knob value={effect.wet} min={0} max={100} onChange={onUpdateWet} label="Wet" tone="highlight" formatValue={(v) => `${Math.round(v)}%`} />
         </div>
       </section>
     </div>

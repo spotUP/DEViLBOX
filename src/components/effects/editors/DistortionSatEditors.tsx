@@ -11,7 +11,7 @@ import { Knob } from '@components/controls/Knob';
 import { SectionHeader, getParam, type VisualEffectEditorProps } from './shared';
 
 const Section: React.FC<{ children: React.ReactNode }> = ({ children }) => (
-  <section className="rounded-xl p-4 border border-dark-border bg-black/30 backdrop-blur-sm shadow-inner-dark">
+  <section className="rounded-xl p-4 border border-dark-border bg-dark-bgSecondary backdrop-blur-sm shadow-inner-dark">
     {children}
   </section>
 );
@@ -29,24 +29,24 @@ export const OverdriveEditor: React.FC<VisualEffectEditorProps> = ({ effect, onU
 
   return (
     <div className="space-y-4">
-      <EffectOscilloscope pre={pre} post={post} color="#dc2626" />
+      <EffectOscilloscope pre={pre} post={post} color="var(--color-accent)" />
       <Section>
-        <SectionHeader size="lg" color="#dc2626" title="Overdrive" />
+        <SectionHeader size="lg" tone="primary" title="Overdrive" />
         <div className="flex justify-around items-end">
           <Knob value={drive} min={0} max={100} onChange={(v) => onUpdateParameter('drive', v)}
-            label="Drive" color="#dc2626" formatValue={(v) => `${Math.round(v)}%`} />
+            label="Drive" tone="primary" formatValue={(v) => `${Math.round(v)}%`} />
           <Knob value={tone} min={0} max={100} onChange={(v) => onUpdateParameter('tone', v)}
-            label="Tone" color="#ef4444" formatValue={(v) => `${Math.round(v)}%`} />
+            label="Tone" tone="primary" formatValue={(v) => `${Math.round(v)}%`} />
           <Knob value={level} min={0} max={100} onChange={(v) => onUpdateParameter('level', v)}
-            label="Level" color="#f87171" formatValue={(v) => `${Math.round(v)}%`} />
+            label="Level" tone="secondary" formatValue={(v) => `${Math.round(v)}%`} />
           <Knob value={mix} min={0} max={100} onChange={(v) => onUpdateParameter('mix', v)}
-            label="Int. Mix" color="#fca5a5" formatValue={(v) => `${Math.round(v)}%`} />
+            label="Int. Mix" tone="highlight" formatValue={(v) => `${Math.round(v)}%`} />
         </div>
       </Section>
       <Section>
         <div className="flex justify-center">
           <Knob value={effect.wet} min={0} max={100} onChange={onUpdateWet}
-            label="Mix" color="#6b7280" formatValue={(v) => `${Math.round(v)}%`} />
+            label="Mix" tone="neutral" formatValue={(v) => `${Math.round(v)}%`} />
         </div>
       </Section>
     </div>
@@ -67,27 +67,27 @@ export const SaturatorEditor: React.FC<VisualEffectEditorProps> = ({ effect, onU
 
   return (
     <div className="space-y-4">
-      <EffectOscilloscope pre={pre} post={post} color="#ea580c" />
+      <EffectOscilloscope pre={pre} post={post} color="var(--color-accent)" />
       <Section>
-        <SectionHeader size="lg" color="#ea580c" title="Saturator" />
+        <SectionHeader size="lg" tone="primary" title="Saturator" />
         <div className="flex justify-around items-end">
           <Knob value={drive} min={0} max={1} onChange={(v) => onUpdateParameter('drive', v)}
-            label="Drive" color="#ea580c" formatValue={(v) => `${Math.round(v * 100)}%`} />
+            label="Drive" tone="primary" formatValue={(v) => `${Math.round(v * 100)}%`} />
           <Knob value={blend} min={0} max={1} onChange={(v) => onUpdateParameter('blend', v)}
-            label="Blend" color="#f97316" formatValue={(v) => `${Math.round(v * 100)}%`} />
+            label="Blend" tone="primary" formatValue={(v) => `${Math.round(v * 100)}%`} />
           <Knob value={mix} min={0} max={1} onChange={(v) => onUpdateParameter('mix', v)}
-            label="Int. Mix" color="#fb923c" formatValue={(v) => `${Math.round(v * 100)}%`} />
+            label="Int. Mix" tone="secondary" formatValue={(v) => `${Math.round(v * 100)}%`} />
         </div>
       </Section>
       <Section>
-        <SectionHeader size="lg" color="#fb923c" title="Tone" />
+        <SectionHeader size="lg" tone="secondary" title="Tone" />
         <div className="flex justify-around items-end">
           <Knob value={preFreq} min={200} max={20000} onChange={(v) => onUpdateParameter('preFreq', v)}
-            label="Pre LPF" color="#fb923c" formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
+            label="Pre LPF" tone="secondary" formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
           <Knob value={postFreq} min={200} max={20000} onChange={(v) => onUpdateParameter('postFreq', v)}
-            label="Post LPF" color="#fdba74" formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
+            label="Post LPF" tone="highlight" formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
           <Knob value={effect.wet} min={0} max={100} onChange={onUpdateWet}
-            label="Mix" color="#6b7280" formatValue={(v) => `${Math.round(v)}%`} />
+            label="Mix" tone="neutral" formatValue={(v) => `${Math.round(v)}%`} />
         </div>
       </Section>
     </div>
@@ -108,26 +108,26 @@ export const ExciterEditor: React.FC<VisualEffectEditorProps> = ({ effect, onUpd
 
   return (
     <div className="space-y-4">
-      <EffectOscilloscope pre={pre} post={post} color="#eab308" />
+      <EffectOscilloscope pre={pre} post={post} color="var(--color-accent)" />
       <Section>
-        <SectionHeader size="lg" color="#eab308" title="Exciter" />
+        <SectionHeader size="lg" tone="primary" title="Exciter" />
         <div className="flex justify-around items-end flex-wrap gap-y-4">
           <Knob value={frequency} min={500} max={12000} onChange={(v) => onUpdateParameter('frequency', v)}
-            label="Frequency" color="#eab308" formatValue={(v) => `${(v / 1000).toFixed(1)}k`} />
+            label="Frequency" tone="primary" formatValue={(v) => `${(v / 1000).toFixed(1)}k`} />
           <Knob value={amount} min={0} max={1} onChange={(v) => onUpdateParameter('amount', v)}
-            label="Amount" color="#facc15" formatValue={(v) => `${Math.round(v * 100)}%`} />
+            label="Amount" tone="secondary" formatValue={(v) => `${Math.round(v * 100)}%`} />
           <Knob value={blend} min={0} max={1} onChange={(v) => onUpdateParameter('blend', v)}
-            label="Blend" color="#fde047" formatValue={(v) => `${Math.round(v * 100)}%`} />
+            label="Blend" tone="highlight" formatValue={(v) => `${Math.round(v * 100)}%`} />
           <Knob value={ceil} min={2000} max={20000} onChange={(v) => onUpdateParameter('ceil', v)}
-            label="Ceiling" color="#fef08a" formatValue={(v) => `${(v / 1000).toFixed(1)}k`} />
+            label="Ceiling" tone="highlight" formatValue={(v) => `${(v / 1000).toFixed(1)}k`} />
           <Knob value={mix} min={0} max={1} onChange={(v) => onUpdateParameter('mix', v)}
-            label="Int. Mix" color="#fbbf24" formatValue={(v) => `${Math.round(v * 100)}%`} />
+            label="Int. Mix" tone="secondary" formatValue={(v) => `${Math.round(v * 100)}%`} />
         </div>
       </Section>
       <Section>
         <div className="flex justify-center">
           <Knob value={effect.wet} min={0} max={100} onChange={onUpdateWet}
-            label="Mix" color="#6b7280" formatValue={(v) => `${Math.round(v)}%`} />
+            label="Mix" tone="neutral" formatValue={(v) => `${Math.round(v)}%`} />
         </div>
       </Section>
     </div>
@@ -145,16 +145,16 @@ export const AutoSatEditor: React.FC<VisualEffectEditorProps> = ({ effect, onUpd
 
   return (
     <div className="space-y-4">
-      <EffectOscilloscope pre={pre} post={post} color="#b45309" />
+      <EffectOscilloscope pre={pre} post={post} color="var(--color-accent)" />
       <Section>
-        <SectionHeader size="lg" color="#b45309" title="Auto Saturation" />
+        <SectionHeader size="lg" tone="primary" title="Auto Saturation" />
         <div className="flex justify-around items-end">
           <Knob value={amount} min={0} max={1} onChange={(v) => onUpdateParameter('amount', v)}
-            label="Amount" color="#b45309" formatValue={(v) => `${Math.round(v * 100)}%`} />
+            label="Amount" tone="primary" formatValue={(v) => `${Math.round(v * 100)}%`} />
           <Knob value={mix} min={0} max={1} onChange={(v) => onUpdateParameter('mix', v)}
-            label="Int. Mix" color="#d97706" formatValue={(v) => `${Math.round(v * 100)}%`} />
+            label="Int. Mix" tone="primary" formatValue={(v) => `${Math.round(v * 100)}%`} />
           <Knob value={effect.wet} min={0} max={100} onChange={onUpdateWet}
-            label="Mix" color="#6b7280" formatValue={(v) => `${Math.round(v)}%`} />
+            label="Mix" tone="neutral" formatValue={(v) => `${Math.round(v)}%`} />
         </div>
       </Section>
     </div>
@@ -172,16 +172,16 @@ export const SatmaEditor: React.FC<VisualEffectEditorProps> = ({ effect, onUpdat
 
   return (
     <div className="space-y-4">
-      <EffectOscilloscope pre={pre} post={post} color="#92400e" />
+      <EffectOscilloscope pre={pre} post={post} color="var(--color-accent)" />
       <Section>
-        <SectionHeader size="lg" color="#92400e" title="Satma" />
+        <SectionHeader size="lg" tone="primary" title="Satma" />
         <div className="flex justify-around items-end">
           <Knob value={distortion} min={0} max={1} onChange={(v) => onUpdateParameter('distortion', v)}
-            label="Distortion" color="#92400e" formatValue={(v) => `${Math.round(v * 100)}%`} />
+            label="Distortion" tone="primary" formatValue={(v) => `${Math.round(v * 100)}%`} />
           <Knob value={tone} min={0} max={1} onChange={(v) => onUpdateParameter('tone', v)}
-            label="Tone" color="#b45309" formatValue={(v) => `${Math.round(v * 100)}%`} />
+            label="Tone" tone="primary" formatValue={(v) => `${Math.round(v * 100)}%`} />
           <Knob value={effect.wet} min={0} max={100} onChange={onUpdateWet}
-            label="Mix" color="#6b7280" formatValue={(v) => `${Math.round(v)}%`} />
+            label="Mix" tone="neutral" formatValue={(v) => `${Math.round(v)}%`} />
         </div>
       </Section>
     </div>
@@ -206,40 +206,40 @@ export const DistortionShaperEditor: React.FC<VisualEffectEditorProps> = ({ effe
 
   return (
     <div className="space-y-4">
-      <EffectOscilloscope pre={pre} post={post} color="#991b1b" />
+      <EffectOscilloscope pre={pre} post={post} color="var(--color-accent)" />
       <Section>
-        <SectionHeader size="lg" color="#991b1b" title="Gain" />
+        <SectionHeader size="lg" tone="primary" title="Gain" />
         <div className="flex justify-around items-end">
           <Knob value={inputGain} min={0} max={4} onChange={(v) => onUpdateParameter('inputGain', v)}
-            label="Input" color="#991b1b" formatValue={(v) => v.toFixed(2)} />
+            label="Input" tone="primary" formatValue={(v) => v.toFixed(2)} />
           <Knob value={outputGain} min={0} max={4} onChange={(v) => onUpdateParameter('outputGain', v)}
-            label="Output" color="#b91c1c" formatValue={(v) => v.toFixed(2)} />
+            label="Output" tone="primary" formatValue={(v) => v.toFixed(2)} />
           <Knob value={mix} min={0} max={1} onChange={(v) => onUpdateParameter('mix', v)}
-            label="Int. Mix" color="#dc2626" formatValue={(v) => `${Math.round(v * 100)}%`} />
+            label="Int. Mix" tone="primary" formatValue={(v) => `${Math.round(v * 100)}%`} />
         </div>
       </Section>
       <Section>
-        <SectionHeader size="lg" color="#dc2626" title="Curve Shape" />
+        <SectionHeader size="lg" tone="primary" title="Curve Shape" />
         <div className="flex justify-around items-end flex-wrap gap-y-4">
           <Knob value={point1x} min={-1} max={0} onChange={(v) => onUpdateParameter('point1x', v)}
-            label="P1 X" size="sm" color="#dc2626" formatValue={(v) => v.toFixed(2)} />
+            label="P1 X" size="sm" tone="primary" formatValue={(v) => v.toFixed(2)} />
           <Knob value={point1y} min={-1} max={0} onChange={(v) => onUpdateParameter('point1y', v)}
-            label="P1 Y" size="sm" color="#ef4444" formatValue={(v) => v.toFixed(2)} />
+            label="P1 Y" size="sm" tone="primary" formatValue={(v) => v.toFixed(2)} />
           <Knob value={point2x} min={0} max={1} onChange={(v) => onUpdateParameter('point2x', v)}
-            label="P2 X" size="sm" color="#dc2626" formatValue={(v) => v.toFixed(2)} />
+            label="P2 X" size="sm" tone="primary" formatValue={(v) => v.toFixed(2)} />
           <Knob value={point2y} min={0} max={1} onChange={(v) => onUpdateParameter('point2y', v)}
-            label="P2 Y" size="sm" color="#ef4444" formatValue={(v) => v.toFixed(2)} />
+            label="P2 Y" size="sm" tone="primary" formatValue={(v) => v.toFixed(2)} />
         </div>
       </Section>
       <Section>
-        <SectionHeader size="lg" color="#ef4444" title="Filters" />
+        <SectionHeader size="lg" tone="primary" title="Filters" />
         <div className="flex justify-around items-end">
           <Knob value={preLpf} min={200} max={20000} onChange={(v) => onUpdateParameter('preLpf', v)}
-            label="Pre LPF" color="#ef4444" formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
+            label="Pre LPF" tone="primary" formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
           <Knob value={postLpf} min={200} max={20000} onChange={(v) => onUpdateParameter('postLpf', v)}
-            label="Post LPF" color="#f87171" formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
+            label="Post LPF" tone="secondary" formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
           <Knob value={effect.wet} min={0} max={100} onChange={onUpdateWet}
-            label="Mix" color="#6b7280" formatValue={(v) => `${Math.round(v)}%`} />
+            label="Mix" tone="neutral" formatValue={(v) => `${Math.round(v)}%`} />
         </div>
       </Section>
     </div>
@@ -262,35 +262,35 @@ export const TubeAmpEditor: React.FC<VisualEffectEditorProps> = ({ effect, onUpd
 
   return (
     <div className="space-y-4">
-      <EffectOscilloscope pre={pre} post={post} color="#92400e" />
+      <EffectOscilloscope pre={pre} post={post} color="var(--color-accent)" />
       <Section>
-        <SectionHeader size="lg" color="#92400e" title="Preamp" />
+        <SectionHeader size="lg" tone="primary" title="Preamp" />
         <div className="flex justify-around items-end">
           <Knob value={drive} min={0} max={100} onChange={(v) => onUpdateParameter('drive', v)}
-            label="Drive" color="#92400e" formatValue={(v) => `${Math.round(v)}%`} />
+            label="Drive" tone="primary" formatValue={(v) => `${Math.round(v)}%`} />
           <Knob value={sag} min={0} max={100} onChange={(v) => onUpdateParameter('sag', v)}
-            label="Sag" color="#b45309" formatValue={(v) => `${Math.round(v)}%`} />
+            label="Sag" tone="primary" formatValue={(v) => `${Math.round(v)}%`} />
         </div>
       </Section>
       <Section>
-        <SectionHeader size="lg" color="#b45309" title="Tone Stack" />
+        <SectionHeader size="lg" tone="primary" title="Tone Stack" />
         <div className="flex justify-around items-end flex-wrap gap-y-4">
           <Knob value={bass} min={0} max={100} onChange={(v) => onUpdateParameter('bass', v)}
-            label="Bass" color="#78350f" formatValue={(v) => `${Math.round(v)}%`} />
+            label="Bass" tone="primary" formatValue={(v) => `${Math.round(v)}%`} />
           <Knob value={mid} min={0} max={100} onChange={(v) => onUpdateParameter('mid', v)}
-            label="Mid" color="#92400e" formatValue={(v) => `${Math.round(v)}%`} />
+            label="Mid" tone="primary" formatValue={(v) => `${Math.round(v)}%`} />
           <Knob value={treble} min={0} max={100} onChange={(v) => onUpdateParameter('treble', v)}
-            label="Treble" color="#b45309" formatValue={(v) => `${Math.round(v)}%`} />
+            label="Treble" tone="primary" formatValue={(v) => `${Math.round(v)}%`} />
           <Knob value={presence} min={0} max={100} onChange={(v) => onUpdateParameter('presence', v)}
-            label="Presence" color="#d97706" formatValue={(v) => `${Math.round(v)}%`} />
+            label="Presence" tone="primary" formatValue={(v) => `${Math.round(v)}%`} />
         </div>
       </Section>
       <Section>
         <div className="flex justify-around items-end">
           <Knob value={master} min={0} max={100} onChange={(v) => onUpdateParameter('master', v)}
-            label="Master" color="#fbbf24" formatValue={(v) => `${Math.round(v)}%`} />
+            label="Master" tone="secondary" formatValue={(v) => `${Math.round(v)}%`} />
           <Knob value={effect.wet} min={0} max={100} onChange={onUpdateWet}
-            label="Mix" color="#6b7280" formatValue={(v) => `${Math.round(v)}%`} />
+            label="Mix" tone="neutral" formatValue={(v) => `${Math.round(v)}%`} />
         </div>
       </Section>
     </div>
@@ -311,28 +311,28 @@ export const CabinetSimEditor: React.FC<VisualEffectEditorProps> = ({ effect, on
 
   return (
     <div className="space-y-4">
-      <EffectOscilloscope pre={pre} post={post} color="#78350f" />
+      <EffectOscilloscope pre={pre} post={post} color="var(--color-accent)" />
       <Section>
-        <SectionHeader size="lg" color="#78350f" title="Cabinet" />
+        <SectionHeader size="lg" tone="primary" title="Cabinet" />
         <div className="grid grid-cols-4 gap-1.5 mb-4">
           {CAB_MODELS.map((label, i) => (
-            <button key={i} onClick={() => onUpdateParameter('cabinet', i)}
+            <button data-ui="button" key={i} onClick={() => onUpdateParameter('cabinet', i)}
               className={`px-2 py-1.5 rounded-lg text-xs font-bold border transition-all ${
-                Math.round(cabinet) === i ? 'bg-accent-warning/70 border-accent-warning text-accent-warning' : 'bg-black/40 border-dark-border text-text-muted hover:border-accent-warning'
+                Math.round(cabinet) === i ? 'bg-accent-warning/70 border-accent-warning text-accent-warning' : 'bg-dark-bgTertiary border-dark-border text-text-muted hover:border-accent-warning'
               }`}>{label}</button>
           ))}
         </div>
         <div className="flex justify-around items-end">
           <Knob value={brightness} min={0} max={100} onChange={(v) => onUpdateParameter('brightness', v)}
-            label="Bright" color="#92400e" formatValue={(v) => `${Math.round(v)}%`} />
+            label="Bright" tone="primary" formatValue={(v) => `${Math.round(v)}%`} />
           <Knob value={mix} min={0} max={100} onChange={(v) => onUpdateParameter('mix', v)}
-            label="Int. Mix" color="#b45309" formatValue={(v) => `${Math.round(v)}%`} />
+            label="Int. Mix" tone="primary" formatValue={(v) => `${Math.round(v)}%`} />
         </div>
       </Section>
       <Section>
         <div className="flex justify-center">
           <Knob value={effect.wet} min={0} max={100} onChange={onUpdateWet}
-            label="Mix" color="#6b7280" formatValue={(v) => `${Math.round(v)}%`} />
+            label="Mix" tone="neutral" formatValue={(v) => `${Math.round(v)}%`} />
         </div>
       </Section>
     </div>
@@ -350,16 +350,16 @@ export const DrivaEditor: React.FC<VisualEffectEditorProps> = ({ effect, onUpdat
 
   return (
     <div className="space-y-4">
-      <EffectOscilloscope pre={pre} post={post} color="#c2410c" />
+      <EffectOscilloscope pre={pre} post={post} color="var(--color-accent)" />
       <Section>
-        <SectionHeader size="lg" color="#c2410c" title="Driva" />
+        <SectionHeader size="lg" tone="primary" title="Driva" />
         <div className="flex justify-around items-end">
           <Knob value={amount} min={0} max={1} onChange={(v) => onUpdateParameter('amount', v)}
-            label="Amount" color="#c2410c" formatValue={(v) => `${Math.round(v * 100)}%`} />
+            label="Amount" tone="primary" formatValue={(v) => `${Math.round(v * 100)}%`} />
           <Knob value={tone} min={-1} max={1} onChange={(v) => onUpdateParameter('tone', v)}
-            label="Tone" color="#ea580c" formatValue={(v) => v.toFixed(2)} />
+            label="Tone" tone="primary" formatValue={(v) => v.toFixed(2)} />
           <Knob value={effect.wet} min={0} max={100} onChange={onUpdateWet}
-            label="Mix" color="#6b7280" formatValue={(v) => `${Math.round(v)}%`} />
+            label="Mix" tone="neutral" formatValue={(v) => `${Math.round(v)}%`} />
         </div>
       </Section>
     </div>
@@ -378,18 +378,18 @@ export const BassEnhancerEditor: React.FC<VisualEffectEditorProps> = ({ effect, 
 
   return (
     <div className="space-y-4">
-      <EffectOscilloscope pre={pre} post={post} color="#7c2d12" />
+      <EffectOscilloscope pre={pre} post={post} color="var(--color-accent)" />
       <Section>
-        <SectionHeader size="lg" color="#7c2d12" title="Bass Enhancer" />
+        <SectionHeader size="lg" tone="primary" title="Bass Enhancer" />
         <div className="flex justify-around items-end">
           <Knob value={frequency} min={20} max={500} onChange={(v) => onUpdateParameter('frequency', v)}
-            label="Frequency" color="#7c2d12" formatValue={(v) => `${Math.round(v)} Hz`} />
+            label="Frequency" tone="primary" formatValue={(v) => `${Math.round(v)} Hz`} />
           <Knob value={amount} min={0} max={1} onChange={(v) => onUpdateParameter('amount', v)}
-            label="Amount" color="#9a3412" formatValue={(v) => `${Math.round(v * 100)}%`} />
+            label="Amount" tone="primary" formatValue={(v) => `${Math.round(v * 100)}%`} />
           <Knob value={drive} min={0} max={1} onChange={(v) => onUpdateParameter('drive', v)}
-            label="Drive" color="#c2410c" formatValue={(v) => `${Math.round(v * 100)}%`} />
+            label="Drive" tone="primary" formatValue={(v) => `${Math.round(v * 100)}%`} />
           <Knob value={effect.wet} min={0} max={100} onChange={onUpdateWet}
-            label="Mix" color="#6b7280" formatValue={(v) => `${Math.round(v)}%`} />
+            label="Mix" tone="neutral" formatValue={(v) => `${Math.round(v)}%`} />
         </div>
       </Section>
     </div>
@@ -412,40 +412,40 @@ export const SwedishChainsawEditor: React.FC<VisualEffectEditorProps> = ({ effec
 
   return (
     <div className="space-y-4">
-      <EffectOscilloscope pre={pre} post={post} color="#dc2626" />
+      <EffectOscilloscope pre={pre} post={post} color="var(--color-accent)" />
       <Section>
-        <SectionHeader size="lg" color="#dc2626" title="HM-2 Pedal" />
+        <SectionHeader size="lg" tone="primary" title="HM-2 Pedal" />
         <div className="flex justify-around items-end">
           <Knob value={pedalGain} min={0} max={100} onChange={(v) => onUpdateParameter('pedalGain', v)}
-            label="Gain" color="#dc2626" formatValue={(v) => `${Math.round(v)}%`} />
+            label="Gain" tone="primary" formatValue={(v) => `${Math.round(v)}%`} />
           <Knob value={tight} min={0} max={100} onChange={(v) => onUpdateParameter('tight', v > 50 ? 100 : 0)}
-            label="Tight" color="#b91c1c" formatValue={(v) => v > 50 ? 'ON' : 'OFF'} />
+            label="Tight" tone="primary" formatValue={(v) => v > 50 ? 'ON' : 'OFF'} />
         </div>
       </Section>
       <Section>
-        <SectionHeader size="lg" color="#92400e" title="Amplifier" />
+        <SectionHeader size="lg" tone="primary" title="Amplifier" />
         <div className="flex justify-around items-end">
           <Knob value={ampGain} min={0} max={100} onChange={(v) => onUpdateParameter('ampGain', v)}
-            label="Amp Gain" color="#92400e" formatValue={(v) => `${Math.round(v)}%`} />
+            label="Amp Gain" tone="primary" formatValue={(v) => `${Math.round(v)}%`} />
         </div>
       </Section>
       <Section>
-        <SectionHeader size="lg" color="#b45309" title="Tone Stack" />
+        <SectionHeader size="lg" tone="primary" title="Tone Stack" />
         <div className="flex justify-around items-end">
           <Knob value={bass} min={0} max={100} onChange={(v) => onUpdateParameter('bass', v)}
-            label="Bass" color="#78350f" formatValue={(v) => `${Math.round(v)}%`} />
+            label="Bass" tone="primary" formatValue={(v) => `${Math.round(v)}%`} />
           <Knob value={middle} min={0} max={100} onChange={(v) => onUpdateParameter('middle', v)}
-            label="Middle" color="#92400e" formatValue={(v) => `${Math.round(v)}%`} />
+            label="Middle" tone="primary" formatValue={(v) => `${Math.round(v)}%`} />
           <Knob value={treble} min={0} max={100} onChange={(v) => onUpdateParameter('treble', v)}
-            label="Treble" color="#b45309" formatValue={(v) => `${Math.round(v)}%`} />
+            label="Treble" tone="primary" formatValue={(v) => `${Math.round(v)}%`} />
         </div>
       </Section>
       <Section>
         <div className="flex justify-around items-end">
           <Knob value={volume} min={0} max={100} onChange={(v) => onUpdateParameter('volume', v)}
-            label="Volume" color="#fbbf24" formatValue={(v) => `${Math.round(v)}%`} />
+            label="Volume" tone="secondary" formatValue={(v) => `${Math.round(v)}%`} />
           <Knob value={effect.wet} min={0} max={100} onChange={onUpdateWet}
-            label="Mix" color="#6b7280" formatValue={(v) => `${Math.round(v)}%`} />
+            label="Mix" tone="neutral" formatValue={(v) => `${Math.round(v)}%`} />
         </div>
       </Section>
     </div>
