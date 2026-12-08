@@ -1,8 +1,7 @@
 # DRAFTS-R gap table (2026-12-08, measured from palettes.json + formatThemeRegistry)
 
 cards 149
-- done: 98
-- OPEN: no source found: 6
+- done: 104
 - BLOCKED: owner-driven Amiga screenshot round: 36
 - OPEN: needs a loader key: 4
 - OPEN: better source wanted: 5
@@ -15,7 +14,7 @@ cards 149
 | Super Famicom | registered (card colours); keys spc,fur.chip26 | - | done |
 | Commodore 64 | registered (card colours); keys c64sid,fur.chip11,fur.chip12,fur.chip112 | - | done |
 | Game Boy | registered (card colours); keys gbs,fur.chip6 | - | done |
-| Game Boy Color | registered (card colours); keys fur.chip6.cgb | draft: Hand-picked guess at an LSDj-style tracker on the CGB colour TFT, dark screen with light i | OPEN: no source found |
+| Game Boy Color | registered (card colours); keys fur.chip6.cgb | - | done (owner 2026-12-08) |
 | Sega Mark III | registered (card colours); keys fur.chip4,fur.chip5 | - | done |
 | Neo Geo | registered (card colours); keys fur.chip15,fur.chip16,fur.chip57,fur.chip58 +2 | - | done |
 | MSX | registered (card colours); keys kss,fur.chip14,fur.chip53,fur.chip72 | - | done |
@@ -101,7 +100,7 @@ cards 149
 | Amiga: Digital Mugician | registered (palette, 13/17 measured); keys mugician | - | done |
 | Amiga: Art of Noise | registered (palette, 9/17 measured); keys artofnoise | low-confidence sample | BLOCKED: owner-driven Amiga screenshot round |
 | Amiga: PreTracker | registered (card colours); keys amiga_formats_catchall.prt | low-confidence sample | BLOCKED: owner-driven Amiga screenshot round |
-| Digital Symphony | registered (card colours); keys digitalsymphony | colours are the Modern theme, no measured source | OPEN: no source found |
+| Digital Symphony | registered (card colours); keys digitalsymphony | - | done (owner 2026-12-08) |
 | Graoumf Tracker | registered (palette, 14/17 measured); keys graoumftracker2 | - | done |
 | Amiga: Puma Tracker | registered (card colours); keys pumatracker | - | done |
 | Amiga: Digital Sound Studio | registered (card colours); keys digitalsoundstudio | - | done |
@@ -116,7 +115,7 @@ cards 149
 | JayTrax | registered (palette, 15/17 measured); keys jxs | - | done |
 | MONOTONE | registered (palette, 16/17 measured); keys monotone | - | done |
 | Amiga: StoneTracker | registered (palette, 10/17 measured); keys stonetracker | draft: Chrome measured by PIL from shots/stonetracker.png (200x160 thumbnail; Pouet screenshot, r | BLOCKED: owner-driven Amiga screenshot round |
-| TFM Music Maker | registered (palette, 14/17 measured); keys tfmmusicmaker | colours are the Modern theme, no measured source | OPEN: no source found |
+| TFM Music Maker | registered (palette, 14/17 measured); keys tfmmusicmaker | - | done (owner 2026-12-08) |
 | NerdTracker II | registered (palette, 15/17 measured); keys ned | - | done |
 | BeRoTracker | registered (palette, 15/17 measured); keys berotracker | - | done |
 | Composer 669 | registered (palette, 13/17 measured); keys 669,composer667,cdfm67 | - | done |
@@ -152,9 +151,9 @@ cards 149
 | Amiga: Speedy System | registered (card colours); keys speedysystem | draft: Estimate taken from the Amiga: ProTracker 2.3 palette for the Amiga platform; this editor  | BLOCKED: owner-driven Amiga screenshot round |
 | Amiga: Sound Player | registered (card colours); keys soundplayer | draft: Estimate taken from the Amiga: ProTracker 2.3 palette for the Amiga platform; this editor  | BLOCKED: owner-driven Amiga screenshot round |
 | Buzzic | registered (palette, 13/17 measured); keys buz | low-confidence sample | OPEN: better source wanted |
-| AXS | registered (card colours); keys axs | colours are the Modern theme, no measured source | OPEN: no source found |
-| T0AST | registered (card colours); keys t0ast | colours are the Modern theme, no measured source | OPEN: no source found |
-| EasyTrax | registered (card colours); keys easytrax | colours are the Modern theme, no measured source | OPEN: no source found |
+| AXS | registered (card colours); keys axs | - | done (owner 2026-12-08) |
+| T0AST | registered (card colours); keys t0ast | - | done (owner 2026-12-08) |
+| EasyTrax | registered (card colours); keys easytrax | - | done (owner 2026-12-08) |
 | Amiga: EarAche | registered (card colours); keys earache | - | done |
 | Amiga: A-Pro-Sys | registered (card colours); keys aprosys | - | done |
 | Amiga: MCMD | registered (card colours); keys mcmd | draft: Estimate taken from the Amiga: ProTracker 2.3 palette for the Amiga platform; this editor  | BLOCKED: owner-driven Amiga screenshot round |
@@ -171,6 +170,6 @@ cards 149
 ## Notes
 
 - "done" means: registered, reachable by a format key, not flagged draft, confidence above low. It does not mean pixel-compared in a browser.
-- TFM Music Maker is marked measured/low in palettes.json but its role colours equal the Modern theme; the only reference shot is 300x300 with an empty pattern list.
-- Game Boy Color is a hand-picked LSDj-style look the owner shaped on 2026-12-07; it has no reference shot.
+- TFM Music Maker, Digital Symphony, AXS, T0AST, EasyTrax: owner 2026-12-08 accepted the Modern colours as final (no original look to match); confidence raised from low to medium on TFM.
+- Game Boy Color: owner 2026-12-08 accepted the hand-picked LSDj-style look as final; draft flag cleared.
 - The older ledger figure "94 fallback cards, 67 copied palettes" is stale. The generator now reports 83 cards on card colours (mostly platform cards, by design) and 40 editors without roles.
