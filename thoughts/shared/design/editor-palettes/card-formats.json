@@ -1,5 +1,5 @@
 {
-  "_": "Card slug -> format keys, for cards whose name is no FORMAT_REGISTRY label. Input of tools/gen-format-themes.ts. A key is a FORMAT_REGISTRY key (lower case), `<registry key>.<variant>` (file extension, file prefix, or header tag: MOD tag at 1080, first word of the XM tracker name, MED id at 0 (MMD0 only; MMD1+ keeps the OctaMED card); formatTheme.ts headerThemeKeys), or `fur:<FurnaceDispatchPlatform name>` (becomes `fur.chip<id>`, the key useFormatStore derives from a Furnace song's first chip). The generator rejects a key the registry or the enum does not hold. A key listed here wins over a key another card took from its format labels. Game Boy and Mega Drive are hand cards: deviceLooks.ts keys Game Boy by gbs and fur.chip6, cardLooks.ts keys Mega Drive by gym, fur.chip2 and fur.chip3.",
+  "_": "Card slug -> format keys, for cards whose name is no FORMAT_REGISTRY label. Input of tools/gen-format-themes.ts. A key is a FORMAT_REGISTRY key (lower case), `<registry key>.<variant>` (file extension, file prefix, or header tag: MOD tag at 1080, first word of the XM tracker name, MED id at 0 (MMD0 only; MMD1+ keeps the OctaMED card); formatTheme.ts headerThemeKeys), or `fur:<FurnaceDispatchPlatform name>` (becomes `fur.chip<id>`, the key useFormatStore derives from a Furnace song's first chip). The generator rejects a key the registry or the enum does not hold. A key listed here wins over a key another card took from its format labels. The platform cards also keep hand keys for their rip formats and compound systems: deviceLooks.ts keys Game Boy by gbs and fur.chip6; cardLooks.ts PLATFORM_FORMATS keys nsf, spc, gym, fur.chip2/3 (Mega Drive), hes, c64sid, sap, ym, sndh, ay, kss, mdx, pmd, s98 and the Neo Geo chips. This map adds the single-chip Furnace systems of the same machines.",
   "sega-mark-iii": ["fur:SMS", "fur:SMS_OPLL"],
   "virtual-boy": ["fur:VBOY"],
   "wonderswan": ["fur:SWAN"],
@@ -24,5 +24,16 @@
   "sharp-x1": ["s98.x1"],
   "bugmon": ["sidmon1.bugmon"],
   "music-appetizer": ["iffsmus.appetizer"],
-  "voices-8": ["mod.voices8"]
+  "voices-8": ["mod.voices8"],
+  "famicom": ["fur:NES", "fur:NES_VRC7", "fur:NES_FDS", "fur:FDS", "fur:MMC5", "fur:N163", "fur:VRC6", "fur:VRC7"],
+  "pc-engine": ["fur:PCE"],
+  "super-famicom": ["fur:SNES"],
+  "mega-drive": ["fur:YM2612", "fur:YM2612_EXT", "fur:YM2612_DUALPCM", "fur:YM2612_DUALPCM_EXT", "fur:YM2612_CSM"],
+  "commodore-64": ["fur:C64_6581", "fur:C64_8580", "fur:C64_PCM"],
+  "msx": ["fur:MSX2", "fur:SCC", "fur:SCC_PLUS"],
+  "zx-spectrum": ["fur:SFX_BEEPER", "fur:SFX_BEEPER_QUADTONE", "aystructured", "zxtune"],
+  "atari-8-bit": ["fur:POKEY", "asap-native"],
+  "x68000": ["fur:MSM6258"],
+  "future-composer-bsi": ["uade_bsi", "uade_fc_bsi"],
+  "pc-98": ["fur:YM2203", "fur:YM2203_EXT", "fur:YM2203_CSM", "fur:YM2608", "fur:YM2608_EXT", "fur:YM2608_CSM", "fmp"]
 }

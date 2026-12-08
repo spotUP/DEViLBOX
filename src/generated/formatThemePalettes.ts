@@ -44,7 +44,13 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     "peterverswyvelenpacker": {
       "platform": "protracker-2-3"
     },
+    "tomytracker": {
+      "platform": "protracker-2-3"
+    },
     "uade_tomy": {
+      "platform": "protracker-2-3"
+    },
+    "ntsp": {
       "platform": "protracker-2-3"
     },
     "uade_ntsp": {
@@ -95,6 +101,12 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     "stk": {
       "platform": "ultimate-soundtracker"
     },
+    "uade_st": {
+      "platform": "ultimate-soundtracker"
+    },
+    "nst": {
+      "platform": "noisetracker"
+    },
     "uade_nt": {
       "platform": "noisetracker"
     },
@@ -119,7 +131,13 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     "cheesecutter": {
       "platform": "cheesecutter"
     },
+    "sidwizard": {
+      "platform": "sid-wizard"
+    },
     "hvl.ahx": {
+      "platform": "ahx"
+    },
+    "uade_thx": {
       "platform": "ahx"
     },
     "med": {
@@ -146,13 +164,34 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     "fred": {
       "platform": "fred-editor"
     },
+    "uade_fredmon": {
+      "platform": "fred-editor"
+    },
     "sonicarranger": {
       "platform": "sonic-arranger"
     },
     "sonicarrangersas": {
       "platform": "sonic-arranger"
     },
+    "uade_sa_p": {
+      "platform": "sonic-arranger"
+    },
+    "uade_sa_old": {
+      "platform": "sonic-arranger"
+    },
     "tfmx": {
+      "platform": "tfmx-editor"
+    },
+    "uade_tfmxpro": {
+      "platform": "tfmx-editor"
+    },
+    "uade_tfmx1_5": {
+      "platform": "tfmx-editor"
+    },
+    "uade_tfhd1_5": {
+      "platform": "tfmx-editor"
+    },
+    "uade_tfhdpro": {
       "platform": "tfmx-editor"
     },
     "mugician": {
@@ -258,6 +297,9 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
       "platform": "multimedia-sound"
     },
     "medley": {
+      "platform": "medley-sound"
+    },
+    "uade_mso": {
       "platform": "medley-sound"
     },
     "buz": {
@@ -793,6 +835,26 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowAltBg2": "#000000",
         "cursorBg": "#352879",
         "cursorText": "#ffffff"
+      }
+    },
+    "sid-wizard": {
+      "roles": {
+        "rowBg": "#000000",
+        "rowAltBg": "#000000",
+        "cursorRowBg": "#444444",
+        "cursorRowText": "#000000",
+        "note": "#959595",
+        "instrument": "#70a4b2",
+        "volume": "#6c6c6c",
+        "effect": "#6c6c6c",
+        "effectParam": "#6c6c6c",
+        "rowNumber": "#444444",
+        "rowNumberBeat": "#6c6c6c",
+        "channelHeaderBg": "#000000",
+        "channelHeaderText": "#70a4b2",
+        "rowAltBg2": "#000000",
+        "cursorBg": "#444444",
+        "cursorText": "#000000"
       }
     },
     "ahx": {
@@ -1866,7 +1928,16 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
     "structure": {
       "font": "ps2p"
     },
-    "formats": []
+    "formats": [
+      "fur.chip8",
+      "fur.chip9",
+      "fur.chip10",
+      "fur.chip29",
+      "fur.chip30",
+      "fur.chip31",
+      "fur.chip27",
+      "fur.chip48"
+    ]
   },
   "mega-drive": {
     "card": {
@@ -1889,7 +1960,13 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
     "structure": {
       "font": "ps2p"
     },
-    "formats": []
+    "formats": [
+      "fur.chip20",
+      "fur.chip52",
+      "fur.chip80",
+      "fur.chip81",
+      "fur.chip89"
+    ]
   },
   "pc-engine": {
     "card": {
@@ -1912,7 +1989,9 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
     "structure": {
       "font": "ps2p"
     },
-    "formats": []
+    "formats": [
+      "fur.chip7"
+    ]
   },
   "super-famicom": {
     "card": {
@@ -1935,7 +2014,9 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
     "structure": {
       "font": "ps2p"
     },
-    "formats": []
+    "formats": [
+      "fur.chip26"
+    ]
   },
   "commodore-64": {
     "card": {
@@ -1958,7 +2039,11 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
     "structure": {
       "font": "pet"
     },
-    "formats": []
+    "formats": [
+      "fur.chip11",
+      "fur.chip12",
+      "fur.chip112"
+    ]
   },
   "game-boy": {
     "card": {
@@ -2086,7 +2171,11 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
       "sideBg": "#000024",
       "sideText": "#b6b6db"
     },
-    "formats": []
+    "formats": [
+      "fur.chip14",
+      "fur.chip53",
+      "fur.chip72"
+    ]
   },
   "zx-spectrum": {
     "card": {
@@ -2109,7 +2198,12 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
     "structure": {
       "font": "zx"
     },
-    "formats": []
+    "formats": [
+      "fur.chip50",
+      "fur.chip51",
+      "aystructured",
+      "zxtune"
+    ]
   },
   "atari-2600": {
     "card": {
@@ -2155,7 +2249,10 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
     "structure": {
       "font": "atari8"
     },
-    "formats": []
+    "formats": [
+      "fur.chip41",
+      "asap-native"
+    ]
   },
   "atari-st": {
     "card": {
@@ -2335,7 +2432,9 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
       "scope": "#8787ff",
       "sideBg": "#000000"
     },
-    "formats": []
+    "formats": [
+      "fur.chip75"
+    ]
   },
   "pc-98": {
     "card": {
@@ -2358,7 +2457,15 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
     "structure": {
       "font": "pc98"
     },
-    "formats": []
+    "formats": [
+      "fur.chip32",
+      "fur.chip33",
+      "fur.chip92",
+      "fur.chip34",
+      "fur.chip35",
+      "fur.chip93",
+      "fmp"
+    ]
   },
   "fm-towns": {
     "card": {
@@ -2779,7 +2886,9 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
       "font": "topaz"
     },
     "formats": [
-      "uade_bfc"
+      "uade_bfc",
+      "uade_bsi",
+      "uade_fc_bsi"
     ]
   },
   "audiosculpture": {
@@ -3070,32 +3179,6 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
     },
     "formats": []
   },
-  "sid-wizard": {
-    "card": {
-      "chrome": "#000000",
-      "chromeText": "#70a4b2",
-      "bg": "#000000",
-      "alt": "#000000",
-      "beat": "#000000",
-      "cur": "#444444",
-      "curText": "#000000",
-      "note": "#959595",
-      "ins": "#70a4b2",
-      "vol": "#6c6c6c",
-      "fx": "#6c6c6c",
-      "num": "#444444",
-      "numBeat": "#6c6c6c",
-      "head": "#000000",
-      "headText": "#70a4b2"
-    },
-    "structure": {
-      "font": "pet",
-      "labelText": "#70a4b2",
-      "sideBg": "#000000",
-      "sideText": "#9ad284"
-    },
-    "formats": []
-  },
   "sidmon": {
     "card": {
       "chrome": "#bbbbbb",
@@ -3270,6 +3353,7 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
     "formats": [
       "instereo2",
       "instereo1",
+      "instereoambiguous",
       "uade_ins"
     ]
   },
@@ -3435,7 +3519,9 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
       ]
     },
     "formats": [
-      "kris"
+      "kris",
+      "uade_chip",
+      "uade_cba"
     ]
   },
   "sound-factory": {
@@ -3674,7 +3760,8 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
       "shadow": "#000000"
     },
     "formats": [
-      "markii"
+      "markii",
+      "uade_mkiio"
     ]
   },
   "ems-editeur-musical-sequentiel": {
@@ -3800,6 +3887,7 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
       "font": "topaz"
     },
     "formats": [
+      "suntronic",
       "uade_sun"
     ]
   },
@@ -3825,7 +3913,8 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
       "font": "topaz"
     },
     "formats": [
-      "beathoven"
+      "beathoven",
+      "uade_bvs"
     ]
   },
   "dynamic-synthesizer": {
@@ -4432,6 +4521,11 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
   },
   "cheesecutter": {
     "labelText": "#588d43",
+    "sideBg": "#000000",
+    "sideText": "#9ad284"
+  },
+  "sid-wizard": {
+    "labelText": "#70a4b2",
     "sideBg": "#000000",
     "sideText": "#9ad284"
   },

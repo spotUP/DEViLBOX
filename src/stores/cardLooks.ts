@@ -253,6 +253,7 @@ const EDITOR_STRUCTURE: Record<string, CardStructure> = {
   deflemask: { font: 'vga' },
   'madtracker-2': { font: 'vga' },
   cheesecutter: { font: 'pet' },
+  'sid-wizard': { font: 'pet' },
   digibooster: { font: 'topaz' },
   soundmon: { font: 'topaz' },
   'art-of-noise': { font: 'topaz' },

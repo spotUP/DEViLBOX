@@ -23,12 +23,20 @@ if (sheet.schema !== 3) throw new Error(`palettes.json schema ${sheet.schema}, e
 const cards = sheet.cards;
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9]/g, '');
-const keyByLabel = new Map(FORMAT_REGISTRY.map((f) => [norm(f.label), f.key.toLowerCase()]));
+
 
 // A name that is no label but a file extension of one format: key `<format key>.<extension>` (AHX inside hvl).
 const extensionKey = (name: string) => {
   const hit = FORMAT_REGISTRY.filter((f) => f.extRegex?.test(`x.${norm(name)}`));
   return hit.length === 1 ? `${hit[0].key.toLowerCase()}.${norm(name)}` : undefined;
+};
+
+// A label can belong to several registry keys (the native parser and its UADE prefix twin): all of them get the look.
+const keysByLabel = new Map<string, string[]>();
+for (const f of FORMAT_REGISTRY) keysByLabel.set(norm(f.label), [...(keysByLabel.get(norm(f.label)) ?? []), f.key.toLowerCase()]);
+const keysOf = (name: string, extension = true): string[] => {
+  const ext = extension ? extensionKey(name) : undefined;
+  return keysByLabel.get(norm(name)) ?? (ext ? [ext] : []);
 };
 
 // Platform logos come from the design cards: `logo` per card, plus the Amiga checkmark on every
@@ -63,9 +71,9 @@ for (const e of sheet.editors) {
   if (!Object.keys(roles).length) { noRoles.push(`${e.editor} (${e.status})`); continue; }
   const slug = slugOf(e.editor);
   const keys = e.formats.flatMap((name) => {
-    const key = keyByLabel.get(norm(name)) ?? extensionKey(name);
-    if (!key) noFormat.push(`${e.editor}: ${name}`);
-    return key ? [key] : [];
+    const found = keysOf(name);
+    if (!found.length) noFormat.push(`${e.editor}: ${name}`);
+    return found;
   });
   if (!keys.length) continue;
   const { panel, bevelLight, bevelDark, text } = e.chrome ?? {};
@@ -137,10 +145,9 @@ for (const raw of cards) {
     ...frameKeys(ch),
   };
   // Format keys: the editor's format names; a card outside palettes.json is tried by its own name.
-  const keys = (e?.formats ?? [editorName]).flatMap((name) => {
-    const key = keyByLabel.get(norm(name)) ?? (e ? extensionKey(name) : undefined);
-    if (key && formats[key]) claimed.push(`${raw.name}: ${key} stays with ${formats[key].platform}`);
-    return key && !formats[key] && !Object.values(cardFallbacks).some((f) => f.formats.includes(key)) ? [key] : [];
+  const keys = (e?.formats ?? [editorName]).flatMap((name) => keysOf(name, !!e)).filter((key) => {
+    if (formats[key]) claimed.push(`${raw.name}: ${key} stays with ${formats[key].platform}`);
+    return !formats[key] && !Object.values(cardFallbacks).some((f) => f.formats.includes(key));
   });
   cardFallbacks[slug] = { card, structure, formats: keys };
 }
