@@ -16,6 +16,7 @@ import { useInstrumentColors } from '@/hooks/useInstrumentColors';
 import { SectionLabel } from '@components/instruments/shared';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { SymphonieEngine } from '@/engine/symphonie/SymphonieEngine';
+import { loadSymphonieTemplateInstrument, symphonieConfigFrom } from '@/engine/symphonie/symphonieTemplate';
 
 import { Button } from '../../ui/Button';
 // ── Instrument type labels ─────────────────────────────────────────────────
@@ -47,16 +48,37 @@ type SymphonieTab = 'general' | 'loop' | 'routing';
 
 // ── Props ───────────────────────────────────────────────────────────────────
 
-interface SymphonieControlsProps {
+/** A standalone instrument (no song loaded) starts as the template instrument: seed the store once. */
+export const SymphonieTemplateSeed: React.FC<{ onSeed: (cfg: SymphonieConfig) => void }> = ({ onSeed }) => {
+  const onSeedRef = useRef(onSeed);
+  onSeedRef.current = onSeed;
+  useEffect(() => {
+    let live = true;
+    loadSymphonieTemplateInstrument().then((inst) => { if (live) onSeedRef.current(symphonieConfigFrom(inst)); }, () => { /* editor stays on this note */ });
+    return () => { live = false; };
+  }, []);
+  return <div className="p-2 text-[10px] font-mono text-text-muted">Loading Symphonie template instrument...</div>;
+};
+
+export interface SymphonieControlsProps {
   config: SymphonieConfig;
   onChange: (updates: Partial<SymphonieConfig>) => void;
+  /** Engine instrument slot of the edited instrument (instrument id - 1). */
+  instrumentIndex: number;
 }
+
+/** Editor fields whose C setter (sym_set_instrument_param) takes the same unit, by C name. Loop fields use
+ *  other units there; they reach the engine on the next song load / next standalone key. */
+const LIVE_PARAM: Partial<Record<keyof SymphonieConfig, string>> = {
+  type: 'type', volume: 'volume', tune: 'tune', fineTune: 'finetune',
+};
 
 // ── Component ───────────────────────────────────────────────────────────────
 
 export const SymphonieControls: React.FC<SymphonieControlsProps> = ({
   config,
   onChange,
+  instrumentIndex,
 }) => {
   const [activeTab, setActiveTab] = useState<SymphonieTab>('general');
 
@@ -70,10 +92,11 @@ export const SymphonieControls: React.FC<SymphonieControlsProps> = ({
     onChange({ [key]: value } as Partial<SymphonieConfig>);
 
     // Push numeric values to the running WASM engine
-    if (typeof value === 'number' && SymphonieEngine.hasInstance()) {
-      SymphonieEngine.getInstance().setInstrumentParam(0, key, value);
+    const param = LIVE_PARAM[key];
+    if (param && typeof value === 'number' && SymphonieEngine.hasInstance()) {
+      SymphonieEngine.getInstance().setInstrumentParam(instrumentIndex, param, value);
     }
-  }, [onChange]);
+  }, [onChange, instrumentIndex]);
 
   // ── GENERAL TAB ──────────────────────────────────────────────────────────
 

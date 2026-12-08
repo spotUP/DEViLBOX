@@ -9,10 +9,14 @@
  */
 
 import type { DevilboxSynth } from '@/types/synth';
+import type { InstrumentConfig } from '@/types/instrument';
+import type { SymphonieConfig } from '@/types/instrument/exotic';
 import type { SymphoniePlaybackData } from './SymphoniePlaybackData';
-import { getDevilboxAudioContext } from '@/utils/audio-context';
+import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { keyOnWholeSongPlayer } from '../wholeSongKeyboard';
 import { SymphonieEngine } from './SymphonieEngine';
+import { useFormatStore } from '@/stores/useFormatStore';
+import { buildSymphoniePreviewSong, loadSymphonieTemplateInstrument } from './symphonieTemplate';
 
 export interface SymphonieLoadConfig {
   symphonie: SymphoniePlaybackData;
@@ -27,12 +31,23 @@ export class SymphonieSynth implements DevilboxSynth {
   private _disposed = false;
 
   private _ownsEngineConnection = false;
+  /** Instrument slot in the song (instrument id - 1): where a loaded song holds this instrument. */
+  private index: number;
+  private cfg: SymphonieConfig | undefined;
+  private keyId = 0;
 
-  constructor() {
+  constructor(config?: InstrumentConfig) {
     this.audioContext = getDevilboxAudioContext();
     this.output = this.audioContext.createGain();
+    this.index = Math.max(0, (config?.id ?? 1) - 1);
+    this.cfg = config?.symphonie;
 
     this.engine = SymphonieEngine.getInstance();
+  }
+
+  /** Editor live path (updateNativeSynthConfig): the next key plays the edited fields. */
+  updateConfig(config: InstrumentConfig | SymphonieConfig): void {
+    this.cfg = 'synthType' in config ? config.symphonie : config;
   }
 
   async load(config: SymphonieLoadConfig): Promise<void> {
@@ -60,14 +75,33 @@ export class SymphonieSynth implements DevilboxSynth {
     this.engine.stop();
   }
 
-  /** A key plays nothing: the whole-song player has no single-instrument voice, and must not start the song. */
-  triggerAttack(_note?: string | number, _time?: number, _velocity?: number): void {
+  /**
+   * With a Symphonie song loaded the key must not replace that song in the engine (notice only).
+   * Without one, the key loads a one-note song of the template instrument, with this instrument's
+   * edited fields over it, into the same WASM replayer and plays it.
+   */
+  triggerAttack(note?: string | number, _time?: number, _velocity?: number): void {
     if (this._disposed) return;
-    keyOnWholeSongPlayer('Symphonie');
+    if (useFormatStore.getState().symphonieFileData) {
+      keyOnWholeSongPlayer('Symphonie');
+      return;
+    }
+    const midi = noteToMidi(note ?? 'C4');
+    const key = ++this.keyId;
+    void loadSymphonieTemplateInstrument().then(async (inst) => {
+      if (this._disposed || key !== this.keyId) return;
+      this.engine = SymphonieEngine.getInstance();
+      await this.load({ symphonie: buildSymphoniePreviewSong({ ...inst, ...this.cfg }, this.index, midi - 36) });
+      if (!this._disposed && key === this.keyId) this.engine.play();
+    }).catch((err) => console.error('[SymphonieSynth] template preview failed:', err));
   }
 
-  /** A key-up never stops the song. */
-  triggerRelease(_note?: string | number, _time?: number): void {}
+  /** Key-up ends the preview; a loaded song is never stopped by a key. */
+  triggerRelease(_note?: string | number, _time?: number): void {
+    if (this._disposed || useFormatStore.getState().symphonieFileData) return;
+    this.keyId++;
+    if (SymphonieEngine.hasInstance()) this.engine.stop();
+  }
 
   set(param: string, value: number): void {
     switch (param) {

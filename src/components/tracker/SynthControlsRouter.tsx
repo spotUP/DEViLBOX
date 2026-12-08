@@ -196,6 +196,9 @@ const SteveTurnerControls = lazy(() =>
 const DavidWhittakerControls = lazy(() =>
   import('@components/instruments/controls/DavidWhittakerControls').then(m => ({ default: m.DavidWhittakerControls }))
 );
+const SymphonieTemplateSeed = lazy(() =>
+  import('@components/instruments/controls/SymphonieControls').then(m => ({ default: m.SymphonieTemplateSeed }))
+);
 const SymphonieControls = lazy(() =>
   import('@components/instruments/controls/SymphonieControls').then(m => ({ default: m.SymphonieControls }))
 );
@@ -553,8 +556,9 @@ export const SynthControlsRouter: React.FC<SynthControlsRouterProps> = ({ instru
       return <DavidWhittakerControls config={cfg} onChange={(u) => onUpdate({ davidWhittaker: { ...cfg, ...u } })} uadeChipRam={instrument.uadeChipRam} />;
     }
     if (synthType === 'SymphonieSynth') {
+      if (!instrument.symphonie) return <SymphonieTemplateSeed onSeed={(seed) => onUpdateLive('symphonie', seed, {})} />;
       const cfg = deepMerge(DEFAULT_SYMPHONIE, instrument.symphonie || {});
-      return <SymphonieControls config={cfg} onChange={(u) => onUpdateLive('symphonie', cfg, u)} />;
+      return <SymphonieControls config={cfg} instrumentIndex={instrument.id - 1} onChange={(u) => onUpdateLive('symphonie', cfg, u)} />;
     }
     if (synthType === 'FuturePlayerSynth') {
       const cfg = deepMerge(DEFAULT_FUTUREPLAYER, instrument.futurePlayer || {});

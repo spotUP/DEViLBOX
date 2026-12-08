@@ -799,9 +799,9 @@ export class InstrumentFactory {
       }
 
       case 'SymphonieSynth': {
-        // Symphonie Pro audio playback is handled by libopenmpt via libopenmptFileData.
-        // SymphonieSynth here is a stub for the instrument editor UI only.
-        const symphSynth = new SymphonieSynth();
+        // A loaded song plays through SymphonieEngine (NativeEngineRouting); with no song loaded a key
+        // plays this instrument from a one-note template song in the same engine.
+        const symphSynth = new SymphonieSynth(config);
         instrument = symphSynth;
         break;
       }

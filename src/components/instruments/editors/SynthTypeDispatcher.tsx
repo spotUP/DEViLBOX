@@ -203,6 +203,7 @@ const InStereo2Controls = lazy(() =>
   import('../controls/InStereo2Controls').then(m => ({ default: m.InStereo2Controls }))
 );
 const SymphonieControls = lazy(() => import('../controls/SymphonieControls').then(m => ({ default: m.SymphonieControls })));
+const SymphonieTemplateSeed = lazy(() => import('../controls/SymphonieControls').then(m => ({ default: m.SymphonieTemplateSeed })));
 const SuperColliderEditor = lazy(() => import('../SuperColliderEditor').then(m => ({ default: m.SuperColliderEditor })));
 const WobbleBassControls = lazy(() => import('../controls/WobbleBassControls').then(m => ({ default: m.WobbleBassControls })));
 const StartrekkerAMControls = lazy(() => import('../controls/StartrekkerAMControls').then(m => ({ default: m.StartrekkerAMControls })));
@@ -1567,10 +1568,15 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onVizModeChange={setVizMode}
         />
         <Suspense fallback={<LoadingControls />}>
-          <SymphonieControls
-            config={symphonieConfig}
-            onChange={handleSymphonieChange}
-          />
+          {instrument.symphonie ? (
+            <SymphonieControls
+              config={symphonieConfig}
+              instrumentIndex={instrument.id - 1}
+              onChange={handleSymphonieChange}
+            />
+          ) : (
+            <SymphonieTemplateSeed onSeed={handleSymphonieChange} />
+          )}
         </Suspense>
       </div>
     );
