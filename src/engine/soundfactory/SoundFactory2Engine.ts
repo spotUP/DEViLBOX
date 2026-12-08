@@ -119,6 +119,29 @@ export class SoundFactory2Engine extends WASMChannelOutputsEngine {
     const answered = this.beginModuleLoad();
     this.workletNode.port.postMessage({ type: 'loadModule', moduleData: buffer, rowStep });
     await answered;
+    this._hasModule = true;
+  }
+
+  private _hasModule = false;
+  private _keyModule: Promise<void> | null = null;
+  private _keyGen = 0;
+
+  /** Keyboard key on voice 0 (C sf_key; Amiga period, 856 = C-1). In an empty song the worklet
+   *  holds the shipped template module first: sf_key plays the module's own instrument, so an
+   *  instrument edit (setInstrumentParam) is heard on the next key. */
+  noteOn(instrument: number, period: number, _velocity: number): void {
+    const gen = ++this._keyGen;
+    const key = () => { if (gen === this._keyGen) this.workletNode?.port.postMessage({ type: 'noteOn', instrument, period }); };
+    if (this._hasModule) { key(); return; }
+    this._keyModule ??= fetch('/templates/soundFactory.psf')
+      .then((r) => { if (!r.ok) throw new Error(`SoundFactory2 template fetch failed: ${r.status}`); return r.arrayBuffer(); })
+      .then((b) => this.loadTune(b));
+    this._keyModule.then(key, (err) => { this._keyModule = null; console.error('[SoundFactory2Engine] key module', err); });
+  }
+
+  noteOff(): void {
+    this._keyGen++;
+    this.workletNode?.port.postMessage({ type: 'noteOff' });
   }
 
   /** Start-at-position: the next play() runs the sequencer silently to grid tick `tick` and plays from there. */

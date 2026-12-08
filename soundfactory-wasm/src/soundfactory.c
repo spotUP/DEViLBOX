@@ -251,6 +251,11 @@ struct SfModule {
     float tick_accumulator;
     float ticks_per_frame;
 
+    // Keyboard preview (sf_key): voice 0 sounds a held key while the song waits; its song state is kept aside.
+    bool key_mode;
+    SfInstrument* key_instr;
+    SfVoiceInfo key_saved_voice;
+    SfChannel key_saved_channel;
 };
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -545,7 +550,15 @@ static void sf_handle_fade(SfModule* m) {
 // NewNote
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
+static bool sf_start_note(SfModule* m, SfVoiceInfo* v, SfChannel* ch, SfInstrument* instr, uint8_t note, uint16_t orig_dur);
+
 static bool sf_new_note(SfModule* m, SfVoiceInfo* v, SfChannel* ch, SfInstrument* instr, uint8_t note) {
+    uint16_t orig_dur = sf_fetch_word(m, v);
+    return sf_start_note(m, v, ch, instr, note, orig_dur);
+}
+
+// The note start track events take; `orig_dur` is the duration word that follows the note opcode.
+static bool sf_start_note(SfModule* m, SfVoiceInfo* v, SfChannel* ch, SfInstrument* instr, uint8_t note, uint16_t orig_dur) {
     v->note = (uint8_t)((note + v->transpose) & 127);
 
     uint8_t flags = instr->effect_byte;
@@ -557,7 +570,6 @@ static bool sf_new_note(SfModule* m, SfVoiceInfo* v, SfChannel* ch, SfInstrument
 
     v->period = sf_calc_period(v, instr);
 
-    uint16_t orig_dur = sf_fetch_word(m, v);
     uint16_t dur = (uint16_t)(orig_dur & 0x7fff);
 
     if (dur == 0) {
@@ -1069,6 +1081,11 @@ static void sf_play_voice(SfModule* m, SfVoiceInfo* v, SfChannel* ch) {
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 static void sf_play_tick(SfModule* m) {
+    if (m->key_mode) {
+        // A held key: voice 0 runs its instrument's modulation (envelope, vibrato, phasing, filter), the song waits.
+        sf_modulator(m, &m->voices[0], &m->channels[0], m->key_instr);
+        return;
+    }
     m->play_tick = m->next_tick;
     m->next_tick++;
     sf_handle_fade(m);
@@ -1663,4 +1680,44 @@ size_t sf_export(const SfModule* module, uint8_t* out, size_t max_size) {
     if (max_size < total) return 0;
     memcpy(out, module->original_data, total);
     return total;
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// Keyboard preview
+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+int sf_key(SfModule* m, int instrument, int period) {
+    if (!m || m->num_playing_instruments == 0) return 0;
+    SfVoiceInfo* v = &m->voices[0];
+    SfChannel* ch = &m->channels[0];
+    if (period <= 0) {
+        if (m->key_mode) {
+            *v = m->key_saved_voice;
+            *ch = m->key_saved_channel;
+            m->key_mode = false;
+        }
+        return 0;
+    }
+    if (instrument < 0 || instrument >= m->num_playing_instruments) instrument = 0;
+    SfInstrument* instr = &m->playing_instruments[instrument];
+    if (!m->key_mode) {
+        m->key_saved_voice = *v;
+        m->key_saved_channel = *ch;
+    }
+    m->key_mode = true;
+    m->key_instr = instr;
+    for (int i = 1; i < 4; i++) m->channels[i].active = false;
+    // The note whose period on this instrument is nearest the keyboard's Amiga period (856 = C-1).
+    v->transpose = 0;
+    int best = 0, best_diff = 1 << 30;
+    for (int n = 0; n < 128; n++) {
+        v->note = (uint8_t)n;
+        int d = abs((int)sf_calc_period(v, instr) - period);
+        if (d < best_diff) { best_diff = d; best = n; }
+    }
+    v->fine_tune = 0;
+    v->volume = 0;
+    // The same start a note opcode takes, held for the longest duration (release at its half, ~5 minutes).
+    sf_start_note(m, v, ch, instr, (uint8_t)best, 0x7fff);
+    return v->period;
 }

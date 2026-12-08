@@ -58,13 +58,16 @@ class SoundFactory2Processor extends AudioWorkletProcessor {
         // Start-at-position: the sequencer runs silently to the asked tick (C sf_seek_tick), then plays on from it.
         if (this._seekTick > 0 && this.handle) this.module._sf_seek_tick(this.handle, this._seekTick);
         this._seekTick = 0;
-        this.playing = true; this._lastSongPos = -1; this._lastRow = -1; break;
+        this.playing = true; this.keyHeld = false; if (this.handle) this.module._sf_key(this.handle, 0, 0); this._lastSongPos = -1; this._lastRow = -1; break;
       case 'stop':
         this.playing = false;
         if (this.handle) this.module._sf_select_subsong(this.handle, 0);
         this.port.postMessage({ type: 'stopped' });
         break;
       case 'pause': this.playing = !this.playing; break;
+      // Keyboard preview: voice 0 sounds the instrument (C sf_key) and the song waits until noteOff.
+      case 'noteOn': if (this.handle) { this.module._sf_key(this.handle, data.instrument | 0, data.period | 0); this.keyHeld = true; } break;
+      case 'noteOff': if (this.handle) this.module._sf_key(this.handle, 0, 0); this.keyHeld = false; break;
       case 'setSubsong': if (this.handle) this.module._sf_select_subsong(this.handle, data.subsong); break;
       case 'setChannelMask': if (this.handle) this.module._sf_set_channel_mask(this.handle, data.mask); break;
       case 'setCell': {        if (this.handle && this.module._sf_set_cell) {          this.module._sf_set_cell(this.handle, data.index, data.row, data.channel, data.note, data.instrument, data.effect, data.effectArg);        }        break;      }      case 'setInstrumentParam': {        if (this.handle && this.module._sf_set_instrument_param_at_offset) {          var pLen = this.module.lengthBytesUTF8(data.param) + 1;          var pPtr = this.module._malloc(pLen);          this.module.stringToUTF8(data.param, pPtr, pLen);          this.module._sf_set_instrument_param_at_offset(this.handle, data.recordOffset, pPtr, data.value);          this.module._free(pPtr);        }        break;      }      case 'getInstrumentParam': {        if (this.handle && this.module._sf_get_instrument_param) {          var pLen = this.module.lengthBytesUTF8(data.param) + 1;          var pPtr = this.module._malloc(pLen);          this.module.stringToUTF8(data.param, pPtr, pLen);          var val = this.module._sf_get_instrument_param(this.handle, data.inst, pPtr);          this.module._free(pPtr);          this.port.postMessage({ type: 'instrumentParamValue', inst: data.inst, param: data.param, value: val });        }        break;      }      case 'dispose': this.cleanup(); break;
@@ -148,7 +151,7 @@ class SoundFactory2Processor extends AudioWorkletProcessor {
   }
 
   process(inputs, outputs) {
-    if (!this.initialized || !this.module || !this.handle || !this.playing) return true;
+    if (!this.initialized || !this.module || !this.handle || (!this.playing && !this.keyHeld)) return true;
     const output = outputs[0];
     if (!output || output.length < 2) return true;
     const outputL = output[0], outputR = output[1];

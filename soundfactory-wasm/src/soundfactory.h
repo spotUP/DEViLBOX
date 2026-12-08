@@ -24,6 +24,8 @@ size_t sf_render_multi(SfModule* module, float* ch0, float* ch1, float* ch2, flo
 
 bool sf_has_ended(const SfModule* module);
 int sf_get_play_tick(const SfModule* module);
+// Keyboard preview: sound instrument `instrument` at Amiga `period` on voice 0 (song paused); period 0 releases.
+int sf_key(SfModule* module, int instrument, int period);
 
 // Edit API
 int sf_get_instrument_count(const SfModule* module);

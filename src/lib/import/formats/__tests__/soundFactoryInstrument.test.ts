@@ -45,3 +45,15 @@ describe('Sound Factory goldrunner instruments', () => {
     });
   });
 });
+
+describe('Sound Factory blank template: instruments are audible on a key', () => {
+  it('gives every DefineInstrument record a non-zero sustain level (0 kept a key silent)', () => {
+    const t = new Uint8Array(readFileSync('public/templates/soundFactory.psf'));
+    // Record: 0x84, instrument number, record length word, then sample_length at +4; sustain level at +4+18.
+    const records = [0x114, 0x33a, 0x560];
+    records.forEach((r) => {
+      expect(t[r]).toBe(0x84);
+      expect(t[r + 4 + 18]).toBe(64);
+    });
+  });
+});
