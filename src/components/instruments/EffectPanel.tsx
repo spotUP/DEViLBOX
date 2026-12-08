@@ -8,6 +8,7 @@ import type { EffectConfig } from '@typedefs/instrument';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { Knob } from '@components/controls/Knob';
 
+import { Button } from '../ui/Button';
 interface EffectPanelProps {
   instrumentId: number;
   effect: EffectConfig;
@@ -366,13 +367,13 @@ export const EffectPanel: React.FC<EffectPanelProps> = ({ instrumentId, effect, 
           </div>
         </div>
         {onClose && (
-          <button data-ui="button"
+          <Button variant="ghost" size="sm" data-ui="button"
             onClick={onClose}
             className="px-2 py-1 text-xs border border-ft2-border bg-ft2-header
                      hover:border-ft2-highlight hover:text-ft2-highlight transition-colors"
           >
             CLOSE
-          </button>
+          </Button>
         )}
       </div>
 

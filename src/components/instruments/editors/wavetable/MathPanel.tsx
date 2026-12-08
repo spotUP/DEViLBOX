@@ -9,6 +9,7 @@ import React, { useCallback, useState } from 'react';
 import { Play, AlertTriangle } from 'lucide-react';
 import { evaluateWaveformExpression, MATH_PRESETS } from './waveformMath';
 
+import { Button } from '../../../ui/Button';
 interface MathPanelProps {
   expr: string;
   onExprChange: (expr: string) => void;
@@ -65,13 +66,13 @@ export const MathPanel: React.FC<MathPanelProps> = ({
             className="flex-1 bg-dark-bg border border-dark-border rounded px-2 py-1 text-[11px] font-mono text-text-primary focus:outline-none focus:border-accent-highlight/50"
             placeholder="sin(x*TAU)"
           />
-          <button data-ui="button"
+          <Button variant="default" size="sm" data-ui="button"
             onClick={() => applyExpression(expr)}
             title="Re-evaluate"
             className="p-1 rounded text-text-muted hover:text-accent-highlight border border-dark-border"
           >
             <Play size={12} />
-          </button>
+          </Button>
         </div>
         {error && (
           <div className="flex items-center gap-1 px-2 py-1 bg-accent-error/10 border border-accent-error/30 rounded">
@@ -103,14 +104,14 @@ export const MathPanel: React.FC<MathPanelProps> = ({
         <span className="text-[9px] font-mono text-text-muted uppercase">Examples:</span>
         <div className="flex flex-wrap gap-1">
           {MATH_PRESETS.map((p) => (
-            <button data-ui="button"
+            <Button variant="default" size="sm" data-ui="button"
               key={p.name}
               onClick={() => loadPreset(p.expr)}
               title={p.expr}
               className="px-2 py-0.5 rounded text-[9px] font-mono bg-dark-bg text-text-muted hover:text-text-primary border border-dark-border hover:border-accent-highlight/50"
             >
               {p.name}
-            </button>
+            </Button>
           ))}
         </div>
       </div>

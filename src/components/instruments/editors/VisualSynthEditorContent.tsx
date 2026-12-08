@@ -35,6 +35,7 @@ import type { SynthEditorTab } from '../shared/SynthEditorTabs';
 import { LiveFilterCurve } from '@components/visualization';
 import { EnvelopeVisualization, SectionHeader } from '@components/instruments/shared';
 
+import { Button } from '../../ui/Button';
 // Sample-based synth types
 const SAMPLE_SYNTH_TYPES = ['Sampler', 'Player', 'GranularSynth'];
 
@@ -263,13 +264,13 @@ export function renderAllSections(
             <SectionHeader tone="error" title="Filter" />
             <div className="flex gap-1 mb-3">
               {['lowpass', 'highpass', 'bandpass', 'notch'].map((type) => (
-                <button key={type} onClick={() => updateFilter('type', type)}
-                  className={`flex-1 px-1.5 py-1 text-[10px] font-bold rounded uppercase transition-all
+                <Button variant="default" size="sm" key={type} onClick={() => updateFilter('type', type)}
+                  className={`flex-1 px-1.5 py-1 text-[10px] rounded uppercase transition-all
                     ${instrument.filter?.type === type
                       ? 'bg-accent-error/20 text-accent-error ring-1 ring-accent-error'
                       : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary'}`}>
                   {type.replace('pass', '')}
-                </button>
+                </Button>
               ))}
             </div>
             <LiveFilterCurve
@@ -543,11 +544,11 @@ function renderFilterTab(
         {/* Filter Type Buttons */}
         <div className="flex gap-1 mb-4">
           {['lowpass', 'highpass', 'bandpass', 'notch'].map((type) => (
-            <button
+            <Button variant="default" size="sm"
               key={type}
               onClick={() => updateFilter('type', type)}
               className={`
-                flex-1 px-2 py-1.5 text-xs font-bold rounded uppercase transition-all
+                flex-1 px-2 py-1.5 text-xs rounded uppercase transition-all
                 ${instrument.filter?.type === type
                   ? 'bg-accent-error/20 text-accent-error ring-1 ring-accent-error'
                   : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary'
@@ -555,7 +556,7 @@ function renderFilterTab(
               `}
             >
               {type.replace('pass', '')}
-            </button>
+            </Button>
           ))}
         </div>
 
@@ -770,13 +771,13 @@ export function renderSpecialParameters(
           <SectionHeader tone="neutral" title="Noise Type" />
           <div className="flex gap-2">
             {['white', 'pink', 'brown'].map((type) => (
-              <button data-ui="button" aria-pressed={(params as Record<string, unknown>).noiseType === type || (!(params as Record<string, unknown>).noiseType && type === 'white')}
+              <Button variant="default" size="sm" data-ui="button" aria-pressed={(params as Record<string, unknown>).noiseType === type || (!(params as Record<string, unknown>).noiseType && type === 'white')}
                 key={type}
                 onClick={() => updateParam('noiseType', type)}
-                className={`flex-1 px-4 py-3 rounded-lg font-bold uppercase text-sm transition-all ${(params as Record<string, unknown>).noiseType === type || (!(params as Record<string, unknown>).noiseType && type === 'white') ? 'bg-dark-bgActive text-text-primary ring-2 ring-dark-borderLight' : 'bg-dark-bgTertiary text-text-muted hover:bg-dark-bgHover'}`}
+                className={`flex-1 px-4 py-3 rounded-lg uppercase text-sm transition-all ${(params as Record<string, unknown>).noiseType === type || (!(params as Record<string, unknown>).noiseType && type === 'white') ? 'bg-dark-bgActive text-text-primary ring-2 ring-dark-borderLight' : 'bg-dark-bgTertiary text-text-muted hover:bg-dark-bgHover'}`}
               >
                 {type}
-              </button>
+              </Button>
             ))}
           </div>
         </section>
@@ -935,7 +936,7 @@ export function renderSpecialParameters(
           <SectionHeader tone="primary" title="PolySynth" />
           <div className="flex gap-2 mb-3">
             {(['Synth', 'FMSynth', 'ToneAM'] as const).map((type) => (
-              <button data-ui="button" aria-pressed={psConfig.voiceType === type} key={type} onClick={() => onChange({ polySynth: { ...psConfig, voiceType: type } })} className={`flex-1 px-2 py-1.5 rounded font-bold text-xs transition-all ${psConfig.voiceType === type ? 'bg-accent-highlight/20 border border-accent-highlight text-accent-highlight' : 'bg-dark-bgTertiary border border-dark-borderLight text-text-secondary hover:border-dark-borderLight'}`}>{type}</button>
+              <Button variant="default" size="sm" data-ui="button" aria-pressed={psConfig.voiceType === type} key={type} onClick={() => onChange({ polySynth: { ...psConfig, voiceType: type } })} className={`flex-1 px-2 py-1.5 rounded text-xs transition-all ${psConfig.voiceType === type ? 'bg-accent-highlight/20 border border-accent-highlight text-accent-highlight' : 'bg-dark-bgTertiary border border-dark-borderLight text-text-secondary hover:border-dark-borderLight'}`}>{type}</Button>
             ))}
           </div>
           <div className="grid grid-cols-2 gap-3 mb-3">
@@ -946,7 +947,7 @@ export function renderSpecialParameters(
             <p className="text-xs text-text-muted mb-2">VOICE STEAL MODE</p>
             <div className="flex gap-2">
               {(['oldest', 'lowest', 'highest'] as const).map((mode) => (
-                <button data-ui="button" aria-pressed={psConfig.stealMode === mode} key={mode} onClick={() => onChange({ polySynth: { ...psConfig, stealMode: mode } })} className={`flex-1 px-2 py-1 rounded text-xs font-bold uppercase transition-all ${psConfig.stealMode === mode ? 'bg-accent-highlight/20 text-accent-highlight' : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary'}`}>{mode}</button>
+                <Button variant="default" size="sm" data-ui="button" aria-pressed={psConfig.stealMode === mode} key={mode} onClick={() => onChange({ polySynth: { ...psConfig, stealMode: mode } })} className={`flex-1 px-2 py-1 rounded text-xs uppercase transition-all ${psConfig.stealMode === mode ? 'bg-accent-highlight/20 text-accent-highlight' : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary'}`}>{mode}</Button>
               ))}
             </div>
           </div>
@@ -990,7 +991,7 @@ export function renderSpecialParameters(
             {orgConfig.rotary.enabled && (
               <div className="flex gap-1">
                 {(['slow', 'fast'] as const).map((speed) => (
-                  <button key={speed} onClick={() => onChange({ organ: { ...orgConfig, rotary: { ...orgConfig.rotary, speed } } })} className={`px-2 py-1 rounded text-xs font-bold uppercase transition-all ${orgConfig.rotary.speed === speed ? 'bg-accent-success/20 text-accent-success' : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary'}`}>{speed}</button>
+                  <Button variant="default" size="sm" key={speed} onClick={() => onChange({ organ: { ...orgConfig, rotary: { ...orgConfig.rotary, speed } } })} className={`px-2 py-1 rounded text-xs uppercase transition-all ${orgConfig.rotary.speed === speed ? 'bg-accent-success/20 text-accent-success' : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary'}`}>{speed}</Button>
                 ))}
               </div>
             )}
@@ -1050,7 +1051,7 @@ export function renderSpecialParameters(
           <SectionHeader tone="primary" title="Chip Parameters" />
           <div className="flex gap-1 mb-3">
             {(['pulse1', 'pulse2', 'triangle', 'noise'] as const).map((ch) => (
-              <button data-ui="button" aria-pressed={chipConfig.channel === ch} key={ch} onClick={() => onChange({ chipSynth: { ...chipConfig, channel: ch } })} className={`flex-1 px-2 py-1 rounded text-xs font-bold uppercase transition-all ${chipConfig.channel === ch ? 'bg-accent-highlight/20 text-accent-highlight ring-1 ring-accent-highlight' : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary'}`}>{ch.replace('pulse', 'P')}</button>
+              <Button variant="default" size="sm" data-ui="button" aria-pressed={chipConfig.channel === ch} key={ch} onClick={() => onChange({ chipSynth: { ...chipConfig, channel: ch } })} className={`flex-1 px-2 py-1 rounded text-xs uppercase transition-all ${chipConfig.channel === ch ? 'bg-accent-highlight/20 text-accent-highlight ring-1 ring-accent-highlight' : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary'}`}>{ch.replace('pulse', 'P')}</Button>
             ))}
           </div>
           <div className="grid grid-cols-2 gap-3">
@@ -1089,7 +1090,7 @@ export function renderSpecialParameters(
           {/* Mode selector */}
           <div className="flex gap-1">
             {modeOptions.map((mode) => (
-              <button data-ui="button" aria-pressed={wbConfig.mode === mode.value} key={mode.value} onClick={() => onChange({ wobbleBass: { ...wbConfig, mode: mode.value } })} className={`px-2 py-1 text-xs rounded transition-colors ${wbConfig.mode === mode.value ? 'bg-accent-secondary text-text-primary' : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover'}`}>{mode.label}</button>
+              <Button variant="default" size="sm" data-ui="button" aria-pressed={wbConfig.mode === mode.value} key={mode.value} onClick={() => onChange({ wobbleBass: { ...wbConfig, mode: mode.value } })} className={`px-2 py-1 text-xs rounded transition-colors ${wbConfig.mode === mode.value ? 'bg-accent-secondary text-text-primary' : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover'}`}>{mode.label}</Button>
             ))}
           </div>
           {/* Oscillators */}
@@ -1106,7 +1107,7 @@ export function renderSpecialParameters(
           <div className="pt-3 border-t border-dark-borderLight">
             <p className="text-xs text-text-muted mb-2">SUB / UNISON</p>
             <div className="grid grid-cols-2 gap-3">
-              <button data-ui="button" aria-pressed={wbConfig.sub.enabled} onClick={() => onChange({ wobbleBass: { ...wbConfig, sub: { ...wbConfig.sub, enabled: !wbConfig.sub.enabled } } })} className={`px-2 py-1.5 rounded text-xs font-bold transition-all ${wbConfig.sub.enabled ? 'bg-accent-secondary/20 border border-accent-secondary text-accent-secondary' : 'bg-dark-bgTertiary border border-dark-borderLight text-text-secondary'}`}>SUB</button>
+              <Button variant="default" size="sm" data-ui="button" aria-pressed={wbConfig.sub.enabled} onClick={() => onChange({ wobbleBass: { ...wbConfig, sub: { ...wbConfig.sub, enabled: !wbConfig.sub.enabled } } })} className={`px-2 py-1.5 rounded text-xs transition-all ${wbConfig.sub.enabled ? 'bg-accent-secondary/20 border border-accent-secondary text-accent-secondary' : 'bg-dark-bgTertiary border border-dark-borderLight text-text-secondary'}`}>SUB</Button>
               {wbConfig.sub.enabled && (
                 <Knob value={wbConfig.sub.level} min={0} max={100} onChange={(v) => onChange({ wobbleBass: { ...wbConfig, sub: { ...wbConfig.sub, level: v } } })} label="Sub Lv" tone="secondary" formatValue={(v) => `${Math.round(v)}%`} />
               )}
@@ -1118,7 +1119,7 @@ export function renderSpecialParameters(
           <div className="pt-3 border-t border-dark-borderLight">
             <p className="text-xs text-text-muted mb-2">FM</p>
             <div className="grid grid-cols-2 gap-3">
-              <button data-ui="button" aria-pressed={wbConfig.fm.enabled} onClick={() => onChange({ wobbleBass: { ...wbConfig, fm: { ...wbConfig.fm, enabled: !wbConfig.fm.enabled } } })} className={`px-2 py-1.5 rounded text-xs font-bold transition-all ${wbConfig.fm.enabled ? 'bg-accent-secondary/20 border border-accent-secondary text-accent-secondary' : 'bg-dark-bgTertiary border border-dark-borderLight text-text-secondary'}`}>FM</button>
+              <Button variant="default" size="sm" data-ui="button" aria-pressed={wbConfig.fm.enabled} onClick={() => onChange({ wobbleBass: { ...wbConfig, fm: { ...wbConfig.fm, enabled: !wbConfig.fm.enabled } } })} className={`px-2 py-1.5 rounded text-xs transition-all ${wbConfig.fm.enabled ? 'bg-accent-secondary/20 border border-accent-secondary text-accent-secondary' : 'bg-dark-bgTertiary border border-dark-borderLight text-text-secondary'}`}>FM</Button>
               {wbConfig.fm.enabled && (<>
                 <Knob value={wbConfig.fm.amount} min={0} max={100} onChange={(v) => onChange({ wobbleBass: { ...wbConfig, fm: { ...wbConfig.fm, amount: v } } })} label="Amount" tone="secondary" formatValue={(v) => `${Math.round(v)}`} />
                 <Knob value={wbConfig.fm.ratio} min={0.5} max={8} step={0.5} onChange={(v) => onChange({ wobbleBass: { ...wbConfig, fm: { ...wbConfig.fm, ratio: v } } })} label="Ratio" tone="secondary" formatValue={(v) => `${v.toFixed(1)}`} />
@@ -1153,11 +1154,11 @@ export function renderSpecialParameters(
           <div className="pt-3 border-t border-dark-borderLight">
             <p className="text-xs text-text-muted mb-2">DISTORTION</p>
             <div className="grid grid-cols-2 gap-3">
-              <button onClick={() => onChange({ wobbleBass: { ...wbConfig, distortion: { ...wbConfig.distortion, enabled: !wbConfig.distortion.enabled } } })} className={`px-2 py-1.5 rounded text-xs font-bold transition-all ${wbConfig.distortion.enabled ? 'bg-accent-error/20 border border-accent-error text-accent-error' : 'bg-dark-bgTertiary border border-dark-borderLight text-text-secondary'}`}>DIST</button>
+              <Button variant="default" size="sm" onClick={() => onChange({ wobbleBass: { ...wbConfig, distortion: { ...wbConfig.distortion, enabled: !wbConfig.distortion.enabled } } })} className={`px-2 py-1.5 rounded text-xs transition-all ${wbConfig.distortion.enabled ? 'bg-accent-error/20 border border-accent-error text-accent-error' : 'bg-dark-bgTertiary border border-dark-borderLight text-text-secondary'}`}>DIST</Button>
               {wbConfig.distortion.enabled && (<>
                 <div className="flex gap-1">
                   {distTypes.map((dt) => (
-                    <button key={dt} onClick={() => onChange({ wobbleBass: { ...wbConfig, distortion: { ...wbConfig.distortion, type: dt } } })} className={`px-1.5 py-1 rounded text-[10px] font-bold uppercase transition-all ${wbConfig.distortion.type === dt ? 'bg-accent-error/20 text-accent-error' : 'bg-dark-bgTertiary text-text-muted'}`}>{dt}</button>
+                    <Button variant="default" size="sm" key={dt} onClick={() => onChange({ wobbleBass: { ...wbConfig, distortion: { ...wbConfig.distortion, type: dt } } })} className={`px-1.5 py-1 rounded text-[10px] uppercase transition-all ${wbConfig.distortion.type === dt ? 'bg-accent-error/20 text-accent-error' : 'bg-dark-bgTertiary text-text-muted'}`}>{dt}</Button>
                   ))}
                 </div>
                 <Knob value={wbConfig.distortion.drive} min={0} max={100} onChange={(v) => onChange({ wobbleBass: { ...wbConfig, distortion: { ...wbConfig.distortion, drive: v } } })} label="Drive" tone="error" formatValue={(v) => `${Math.round(v)}%`} />
@@ -1169,11 +1170,11 @@ export function renderSpecialParameters(
           <div className="pt-3 border-t border-dark-borderLight">
             <p className="text-xs text-text-muted mb-2">FORMANT (GROWL)</p>
             <div className="grid grid-cols-2 gap-3">
-              <button onClick={() => onChange({ wobbleBass: { ...wbConfig, formant: { ...wbConfig.formant, enabled: !wbConfig.formant.enabled } } })} className={`px-2 py-1.5 rounded text-xs font-bold transition-all ${wbConfig.formant.enabled ? 'bg-accent-warning/20 border border-accent-warning text-accent-warning' : 'bg-dark-bgTertiary border border-dark-borderLight text-text-secondary'}`}>GROWL</button>
+              <Button variant="default" size="sm" onClick={() => onChange({ wobbleBass: { ...wbConfig, formant: { ...wbConfig.formant, enabled: !wbConfig.formant.enabled } } })} className={`px-2 py-1.5 rounded text-xs transition-all ${wbConfig.formant.enabled ? 'bg-accent-warning/20 border border-accent-warning text-accent-warning' : 'bg-dark-bgTertiary border border-dark-borderLight text-text-secondary'}`}>GROWL</Button>
               {wbConfig.formant.enabled && (<>
                 <div className="flex gap-1">
                   {vowelsWb.map((v) => (
-                    <button key={v} onClick={() => onChange({ wobbleBass: { ...wbConfig, formant: { ...wbConfig.formant, vowel: v } } })} className={`px-2 py-1 rounded text-xs font-bold transition-all ${wbConfig.formant.vowel === v ? 'bg-accent-warning/20 text-accent-warning' : 'bg-dark-bgTertiary text-text-muted'}`}>{v}</button>
+                    <Button variant="default" size="sm" key={v} onClick={() => onChange({ wobbleBass: { ...wbConfig, formant: { ...wbConfig.formant, vowel: v } } })} className={`px-2 py-1 rounded text-xs transition-all ${wbConfig.formant.vowel === v ? 'bg-accent-warning/20 text-accent-warning' : 'bg-dark-bgTertiary text-text-muted'}`}>{v}</Button>
                   ))}
                 </div>
                 <Knob value={wbConfig.formant.morph} min={0} max={100} onChange={(v) => onChange({ wobbleBass: { ...wbConfig, formant: { ...wbConfig.formant, morph: v } } })} label="Morph" tone="warning" formatValue={(v) => `${Math.round(v)}%`} />
@@ -1221,7 +1222,7 @@ export function renderSpecialParameters(
             <p className="text-xs text-text-muted mb-2">PWM WAVEFORM</p>
             <div className="flex gap-1 mb-3">
               {pwmWaveforms.map((wf) => (
-                <button data-ui="button" aria-pressed={pwmConfig.pwmWaveform === wf} key={wf} onClick={() => onChange({ pwmSynth: { ...pwmConfig, pwmWaveform: wf } })} className={`flex-1 px-2 py-1.5 rounded text-xs font-bold uppercase transition-all ${pwmConfig.pwmWaveform === wf ? 'bg-accent-secondary/20 border border-accent-secondary text-accent-secondary' : 'bg-dark-bgTertiary border border-dark-borderLight text-text-secondary hover:border-dark-borderLight'}`}>{wf}</button>
+                <Button variant="default" size="sm" data-ui="button" aria-pressed={pwmConfig.pwmWaveform === wf} key={wf} onClick={() => onChange({ pwmSynth: { ...pwmConfig, pwmWaveform: wf } })} className={`flex-1 px-2 py-1.5 rounded text-xs uppercase transition-all ${pwmConfig.pwmWaveform === wf ? 'bg-accent-secondary/20 border border-accent-secondary text-accent-secondary' : 'bg-dark-bgTertiary border border-dark-borderLight text-text-secondary hover:border-dark-borderLight'}`}>{wf}</Button>
               ))}
             </div>
           </div>
@@ -1292,7 +1293,7 @@ export function renderSpecialParameters(
             <p className="text-xs text-text-muted mb-2">VOWEL</p>
             <div className="flex gap-1 mb-3">
               {vowels.map((v) => (
-                <button key={v} onClick={() => onChange({ formantSynth: { ...fmtConfig, vowel: v, formants: { ...fmtConfig.formants, ...VOWEL_FORMANTS[v] } } })} className={`flex-1 px-3 py-2 rounded text-sm font-bold transition-all ${fmtConfig.vowel === v ? 'bg-accent-warning/20 border border-accent-warning text-accent-warning' : 'bg-dark-bgTertiary border border-dark-borderLight text-text-secondary hover:border-dark-borderLight'}`}>{v}</button>
+                <Button variant="default" size="sm" key={v} onClick={() => onChange({ formantSynth: { ...fmtConfig, vowel: v, formants: { ...fmtConfig.formants, ...VOWEL_FORMANTS[v] } } })} className={`flex-1 px-3 py-2 rounded text-sm transition-all ${fmtConfig.vowel === v ? 'bg-accent-warning/20 border border-accent-warning text-accent-warning' : 'bg-dark-bgTertiary border border-dark-borderLight text-text-secondary hover:border-dark-borderLight'}`}>{v}</Button>
               ))}
             </div>
           </div>
@@ -1300,12 +1301,12 @@ export function renderSpecialParameters(
             <p className="text-xs text-text-muted mb-2">VOWEL MORPH</p>
             <div className="flex gap-1 mb-2">
               {vowels.map((v) => (
-                <button key={v} onClick={() => onChange({ formantSynth: { ...fmtConfig, vowelMorph: { ...fmtConfig.vowelMorph, target: v } } })} className={`flex-1 px-2 py-1 rounded text-xs font-bold transition-all ${fmtConfig.vowelMorph.target === v ? 'bg-accent-warning/20 text-accent-warning ring-1 ring-accent-warning' : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary'}`}>→{v}</button>
+                <Button variant="default" size="sm" key={v} onClick={() => onChange({ formantSynth: { ...fmtConfig, vowelMorph: { ...fmtConfig.vowelMorph, target: v } } })} className={`flex-1 px-2 py-1 rounded text-xs transition-all ${fmtConfig.vowelMorph.target === v ? 'bg-accent-warning/20 text-accent-warning ring-1 ring-accent-warning' : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary'}`}>→{v}</Button>
               ))}
             </div>
             <div className="flex gap-1 mb-3">
               {morphModes.map((mode) => (
-                <button key={mode} onClick={() => onChange({ formantSynth: { ...fmtConfig, vowelMorph: { ...fmtConfig.vowelMorph, mode } } })} className={`flex-1 px-2 py-1 rounded text-xs font-bold uppercase transition-all ${fmtConfig.vowelMorph.mode === mode ? 'bg-accent-warning/20 text-accent-warning' : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary'}`}>{mode}</button>
+                <Button variant="default" size="sm" key={mode} onClick={() => onChange({ formantSynth: { ...fmtConfig, vowelMorph: { ...fmtConfig.vowelMorph, mode } } })} className={`flex-1 px-2 py-1 rounded text-xs uppercase transition-all ${fmtConfig.vowelMorph.mode === mode ? 'bg-accent-warning/20 text-accent-warning' : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary'}`}>{mode}</Button>
               ))}
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -1341,7 +1342,7 @@ export function renderSpecialParameters(
             <p className="text-xs text-text-muted mb-2">MORPH MODULATION</p>
             <div className="flex gap-1 mb-3">
               {morphSources.map((src) => (
-                <button data-ui="button" aria-pressed={wtConfig.morphModSource === src} key={src} onClick={() => onChange({ wavetable: { ...wtConfig, morphModSource: src } })} className={`flex-1 px-2 py-1.5 rounded text-xs font-bold uppercase transition-all ${wtConfig.morphModSource === src ? 'bg-accent-highlight/20 border border-accent-highlight text-accent-highlight' : 'bg-dark-bgTertiary border border-dark-borderLight text-text-secondary hover:border-dark-borderLight'}`}>{src}</button>
+                <Button variant="default" size="sm" data-ui="button" aria-pressed={wtConfig.morphModSource === src} key={src} onClick={() => onChange({ wavetable: { ...wtConfig, morphModSource: src } })} className={`flex-1 px-2 py-1.5 rounded text-xs uppercase transition-all ${wtConfig.morphModSource === src ? 'bg-accent-highlight/20 border border-accent-highlight text-accent-highlight' : 'bg-dark-bgTertiary border border-dark-borderLight text-text-secondary hover:border-dark-borderLight'}`}>{src}</Button>
               ))}
             </div>
             <div className="grid grid-cols-2 gap-3">
@@ -1383,7 +1384,7 @@ export function renderSpecialParameters(
               <Knob value={grConfig.grainSize} min={10} max={500} onChange={(v) => onChange({ granular: { ...grConfig, grainSize: v } })} label="Size" tone="secondary" formatValue={(v) => `${Math.round(v)}ms`} />
               <Knob value={grConfig.grainOverlap} min={0} max={100} onChange={(v) => onChange({ granular: { ...grConfig, grainOverlap: v } })} label="Overlap" tone="secondary" formatValue={(v) => `${Math.round(v)}%`} />
               <Knob value={grConfig.density} min={1} max={16} onChange={(v) => onChange({ granular: { ...grConfig, density: Math.round(v) } })} label="Density" tone="secondary" formatValue={(v) => Math.round(v).toString()} />
-              <button data-ui="button" aria-pressed={grConfig.reverse} onClick={() => onChange({ granular: { ...grConfig, reverse: !grConfig.reverse } })} className={`px-3 py-2 rounded text-xs font-bold transition-all ${grConfig.reverse ? 'bg-accent-secondary/20 border border-accent-secondary text-accent-secondary' : 'bg-dark-bgTertiary border border-dark-borderLight text-text-secondary hover:border-dark-borderLight'}`}>REV</button>
+              <Button variant="default" size="sm" data-ui="button" aria-pressed={grConfig.reverse} onClick={() => onChange({ granular: { ...grConfig, reverse: !grConfig.reverse } })} className={`px-3 py-2 rounded text-xs transition-all ${grConfig.reverse ? 'bg-accent-secondary/20 border border-accent-secondary text-accent-secondary' : 'bg-dark-bgTertiary border border-dark-borderLight text-text-secondary hover:border-dark-borderLight'}`}>REV</Button>
             </div>
           </div>
           <div className="pt-3 border-t border-dark-borderLight">

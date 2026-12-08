@@ -336,13 +336,13 @@ export const WavetableEditor: React.FC<WavetableEditorProps> = ({
         {headerBadge}
         <div className="flex items-center gap-1">
           {/* Import */}
-          <button
+          <Button variant="ghost" size="sm"
             onClick={() => fileInputRef.current?.click()}
             className="p-1 text-accent-highlight hover:bg-accent-highlight/20 rounded"
             title="Import .fuw, .dmw, .bin, .wav or .h wave"
           >
             <FileUp size={14} />
-          </button>
+          </Button>
           <input
             ref={fileInputRef}
             type="file"
@@ -350,60 +350,60 @@ export const WavetableEditor: React.FC<WavetableEditorProps> = ({
             onChange={handleImport}
             className="hidden"
           />
-          <button
+          <Button variant="ghost" size="sm"
             onClick={() => void saveWave('fuw')}
             className="px-1 text-[10px] font-mono text-accent-highlight hover:bg-accent-highlight/20 rounded"
             title="Save as Furnace wavetable (.fuw)"
           >
             Save .fuw
-          </button>
-          <button
+          </Button>
+          <Button variant="ghost" size="sm"
             onClick={() => void saveWave('dmw')}
             className="px-1 text-[10px] font-mono text-accent-highlight hover:bg-accent-highlight/20 rounded"
             title="Save as DefleMask wavetable (.dmw)"
           >
             Save .dmw
-          </button>
+          </Button>
           {/* Generator dropdown (Compact quick access) */}
           <div className="relative">
-            <button
+            <Button variant="ghost" size="sm"
               onClick={() => setShowGenerator(!showGenerator)}
               className="p-1 text-accent-warning hover:bg-accent-warning/20 rounded"
               title="Generate waveform"
             >
               <Wand2 size={14} />
-            </button>
+            </Button>
             {showGenerator && (
               <div className="absolute top-full right-0 mt-1 bg-dark-bg border border-dark-border rounded shadow-lg z-20 min-w-[120px]">
                 {(['sine', 'triangle', 'saw', 'square', 'pulse25', 'pulse12', 'noise'] as WaveformType[]).map(
                   (type) => (
-                    <button
+                    <Button variant="default" size="sm"
                       key={type}
                       onClick={() => applyWaveform(type)}
                       className="w-full px-3 py-1.5 text-left text-[10px] font-mono text-text-primary hover:bg-dark-bgSecondary capitalize"
                     >
                       {type}
-                    </button>
+                    </Button>
                   ),
                 )}
               </div>
             )}
           </div>
-          <button
+          <Button variant="ghost" size="sm"
             onClick={clearWavetable}
             className="p-1 text-text-muted hover:text-text-primary hover:bg-dark-border/50 rounded"
             title="Clear"
           >
             <Copy size={14} className="rotate-180" />
-          </button>
+          </Button>
           {onRemove && (
-            <button
+            <Button variant="ghost" size="sm"
               onClick={onRemove}
               className="p-1 text-accent-error hover:text-accent-error hover:bg-accent-error/20 rounded"
               title="Remove wavetable"
             >
               <Trash2 size={14} />
-            </button>
+            </Button>
           )}
         </div>
       </div>
@@ -448,21 +448,21 @@ export const WavetableEditor: React.FC<WavetableEditorProps> = ({
           <div className="flex items-center justify-between px-2 py-1.5 bg-dark-bg rounded border border-dark-border text-[9px] font-mono">
             <div className="flex items-center gap-2">
               <span className="text-text-muted">Length:</span>
-              <button
+              <Button variant="ghost" size="sm"
                 onClick={() => resizeWavetable(length - targetConfig.lenStep)}
                 className="text-text-muted hover:text-text-primary disabled:opacity-40"
                 disabled={targetConfig.lockedLen || length <= targetConfig.minLen}
               >
                 ÷
-              </button>
+              </Button>
               <span className="text-text-primary">{length}</span>
-              <button
+              <Button variant="ghost" size="sm"
                 onClick={() => resizeWavetable(length + targetConfig.lenStep)}
                 className="text-text-muted hover:text-text-primary disabled:opacity-40"
                 disabled={targetConfig.lockedLen || length >= targetConfig.maxLen}
               >
                 ×
-              </button>
+              </Button>
             </div>
             <div className="flex items-center gap-2">
               <span className="text-text-muted">Height:</span>
@@ -636,7 +636,7 @@ export const WavetableListEditor: React.FC<WavetableListEditorProps> = ({
         {wavetables.map((wave, index) => {
           const isSelected = selectedWave === index;
           return (
-            <button data-ui="button" aria-pressed={isSelected}
+            <Button variant="default" size="sm" data-ui="button" aria-pressed={isSelected}
               key={wave.id}
               onClick={() => setSelectedWave(index)}
               className={`flex flex-col items-center gap-0.5 px-2 py-1 rounded border transition-colors
@@ -658,27 +658,27 @@ export const WavetableListEditor: React.FC<WavetableListEditorProps> = ({
               >
                 Wave {wave.id}
               </span>
-            </button>
+            </Button>
           );
         })}
 
         {wavetables.length < maxWavetables && (
           <>
-            <button data-ui="button"
+            <Button variant="default" size="sm" data-ui="button"
               onClick={addWavetable}
               className="px-3 py-1.5 rounded border border-dashed border-dark-border text-text-muted hover:text-text-primary hover:border-accent text-[10px] font-mono flex items-center gap-1"
             >
               <Plus size={12} />
               Add
-            </button>
+            </Button>
             {selectedWave !== null && (
-              <button data-ui="button"
+              <Button variant="default" size="sm" data-ui="button"
                 onClick={() => duplicateWavetable(selectedWave)}
                 className="px-3 py-1.5 rounded border border-dashed border-dark-border text-text-muted hover:text-text-primary hover:border-accent-highlight text-[10px] font-mono flex items-center gap-1"
               >
                 <Copy size={12} />
                 Duplicate
-              </button>
+              </Button>
             )}
           </>
         )}
@@ -702,12 +702,12 @@ export const WavetableListEditor: React.FC<WavetableListEditorProps> = ({
         <div className="text-center py-8 text-text-muted text-sm">
           <Waves size={32} className="mx-auto mb-2 opacity-50" />
           <p>No wavetables</p>
-          <button
+          <Button variant="ghost" size="sm"
             onClick={addWavetable}
             className="mt-2 text-accent hover:underline text-xs"
           >
             Add your first wavetable
-          </button>
+          </Button>
         </div>
       )}
     </div>

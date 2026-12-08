@@ -16,6 +16,7 @@ import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { notify } from '@stores/useNotificationStore';
 import { useRegisterOpenModal } from '@components/ui/useRegisterOpenModal';
 
+import { Button } from '../ui/Button';
 // ---------------------------------------------------------------------------
 // Data: chip definitions grouped by family
 // ---------------------------------------------------------------------------
@@ -198,13 +199,13 @@ export const FurnacePresetBrowser: React.FC<FurnacePresetBrowserProps> = ({ onCl
               Furnace Chip Browser
             </h2>
           </div>
-          <button
+          <Button variant="default" size="sm"
             onClick={onClose}
             className="p-1 rounded text-text-muted hover:text-text-primary hover:bg-dark-bgHover transition-colors"
             title="Close (Esc)"
           >
             <X size={16} />
-          </button>
+          </Button>
         </div>
 
         {/* Body — sidebar + grid */}
@@ -212,7 +213,7 @@ export const FurnacePresetBrowser: React.FC<FurnacePresetBrowserProps> = ({ onCl
           {/* Family sidebar */}
           <div className="flex flex-col w-36 flex-shrink-0 border-r border-dark-border py-2">
             {FAMILY_ORDER.map((family) => (
-              <button
+              <Button variant="default" size="sm"
                 key={family}
                 onClick={() => setActiveFamily(family)}
                 className={`
@@ -227,7 +228,7 @@ export const FurnacePresetBrowser: React.FC<FurnacePresetBrowserProps> = ({ onCl
                 <span className="block text-[10px] text-text-muted font-normal mt-0.5">
                   {CHIP_FAMILIES[family].length} chips
                 </span>
-              </button>
+              </Button>
             ))}
           </div>
 
@@ -242,7 +243,7 @@ export const FurnacePresetBrowser: React.FC<FurnacePresetBrowserProps> = ({ onCl
             <div className="flex-1 overflow-y-auto p-3">
               <div className="grid grid-cols-2 gap-2">
                 {chips.map((chip) => (
-                  <button
+                  <Button variant="default" size="sm"
                     key={chip.id}
                     onClick={() => handleSelectChip(chip)}
                     className="
@@ -268,7 +269,7 @@ export const FurnacePresetBrowser: React.FC<FurnacePresetBrowserProps> = ({ onCl
                         </span>
                       ))}
                     </div>
-                  </button>
+                  </Button>
                 ))}
               </div>
             </div>

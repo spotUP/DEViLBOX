@@ -17,6 +17,7 @@ import {
 import { CHIP_TARGET_ORDER, CHIP_TARGETS, type ChipTargetId } from './chipTargets';
 import { CustomSelect } from '@components/common/CustomSelect';
 
+import { Button } from '../../../ui/Button';
 export type StudioMode = 'draw' | 'harmonic' | 'math' | 'presets';
 export type StudioLayout = 'compact' | 'studio';
 
@@ -55,7 +56,7 @@ const IconBtn: React.FC<{
   active?: boolean;
   children: React.ReactNode;
 }> = ({ onClick, title, active, children }) => (
-  <button data-ui="button" aria-pressed={active}
+  <Button variant="default" size="sm" data-ui="button" aria-pressed={active}
     onClick={onClick}
     title={title}
     className={`p-1.5 rounded transition-colors border ${
@@ -65,7 +66,7 @@ const IconBtn: React.FC<{
     }`}
   >
     {children}
-  </button>
+  </Button>
 );
 
 export const StudioToolbar: React.FC<StudioToolbarProps> = ({
@@ -93,10 +94,10 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
             const Icon = tab.icon;
             const isActive = mode === tab.id;
             return (
-              <button data-ui="button" aria-pressed={isActive}
+              <Button variant="ghost" size="sm" data-ui="button" aria-pressed={isActive}
                 key={tab.id}
                 onClick={() => onModeChange(tab.id)}
-                className={`flex items-center gap-1 px-2 py-1 rounded text-[10px] font-mono font-bold uppercase transition-colors ${
+                className={`flex items-center gap-1 px-2 py-1 rounded text-[10px] font-mono uppercase transition-colors ${
                   isActive
                     ? 'bg-accent-highlight/20 text-accent-highlight'
                     : 'text-text-muted hover:text-text-primary'
@@ -104,7 +105,7 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
               >
                 <Icon size={12} />
                 {tab.label}
-              </button>
+              </Button>
             );
           })}
         </div>
@@ -151,30 +152,30 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
       {/* A/B compare */}
       <div className="flex items-center gap-1">
         {!hasCompareBuffer ? (
-          <button data-ui="button"
+          <Button variant="default" size="sm" data-ui="button"
             onClick={onCaptureCompare}
             title="Capture current waveform as B (for A/B compare)"
-            className="px-2 py-1 rounded text-[10px] font-mono font-bold bg-dark-bgSecondary text-text-muted hover:text-text-primary border border-dark-border"
+            className="px-2 py-1 rounded text-[10px] font-mono bg-dark-bgSecondary text-text-muted hover:text-text-primary border border-dark-border"
           >
             A/B
-          </button>
+          </Button>
         ) : (
           <>
-            <button data-ui="button"
+            <Button variant="ghost" size="sm" data-ui="button"
               onClick={onSwapCompare}
               title="Swap A↔B"
-              className="flex items-center gap-1 px-2 py-1 rounded text-[10px] font-mono font-bold bg-accent-secondary/20 text-accent-secondary border border-accent-secondary/50"
+              className="flex items-center gap-1 px-2 py-1 rounded text-[10px] font-mono bg-accent-secondary/20 text-accent-secondary border border-accent-secondary/50"
             >
               <ArrowLeftRight size={12} />
               A↔B
-            </button>
-            <button data-ui="button"
+            </Button>
+            <Button variant="default" size="sm" data-ui="button"
               onClick={onClearCompare}
               title="Clear compare snapshot"
               className="p-1.5 rounded text-text-muted hover:text-accent-error border border-dark-border"
             >
               <X size={14} />
-            </button>
+            </Button>
           </>
         )}
       </div>

@@ -12,6 +12,7 @@ import React, { useCallback, useMemo } from 'react';
 import { HarmonicBarsCanvas } from '@components/instruments/shared';
 import { RotateCcw } from 'lucide-react';
 
+import { Button } from '../../../ui/Button';
 interface HarmonicPanelProps {
   harmonics: number[];
   onHarmonicsChange: (h: number[]) => void;
@@ -116,13 +117,13 @@ export const HarmonicPanel: React.FC<HarmonicPanelProps> = ({
         <span className="text-[10px] font-mono font-bold text-text-primary uppercase">
           Additive / Harmonic
         </span>
-        <button data-ui="button"
+        <Button variant="default" size="sm" data-ui="button"
           onClick={clearHarmonics}
           title="Clear all harmonics"
           className="p-1 rounded text-text-muted hover:text-text-primary border border-dark-border"
         >
           <RotateCcw size={12} />
-        </button>
+        </Button>
       </div>
 
       <div className="flex justify-center">
@@ -142,13 +143,13 @@ export const HarmonicPanel: React.FC<HarmonicPanelProps> = ({
       <div className="flex flex-wrap items-center gap-1">
         <span className="text-[9px] font-mono text-text-muted uppercase mr-1">Presets:</span>
         {HARMONIC_PRESETS.map((preset) => (
-          <button data-ui="button"
+          <Button variant="default" size="sm" data-ui="button"
             key={preset.name}
             onClick={() => applyHarmonics(preset.values)}
             className="px-2 py-0.5 rounded text-[9px] font-mono bg-dark-bg text-text-muted hover:text-text-primary border border-dark-border hover:border-accent-highlight/50"
           >
             {preset.name}
-          </button>
+          </Button>
         ))}
       </div>
 

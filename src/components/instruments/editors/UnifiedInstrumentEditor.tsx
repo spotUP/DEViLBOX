@@ -30,6 +30,7 @@ import { HardwareUIWrapper, hasHardwareUI } from '../hardware/HardwareUIWrapper'
 import { SynthTypeDispatcher, type EditorMode } from './SynthTypeDispatcher';
 import { getInstrumentLayout, getSynthLayout } from '@/constants/synthLayouts';
 
+import { Button } from '../../ui/Button';
 // ============================================================================
 // SYNTH TYPE CATEGORIZATION HELPERS
 // ============================================================================
@@ -421,7 +422,7 @@ export const UnifiedInstrumentEditor: React.FC<UnifiedInstrumentEditorProps> = (
         isBaking={isBaking}
         customHeaderControls={
           hasHardwareGeneric ? (
-            <button data-ui="button" aria-pressed={uiMode === 'hardware'}
+            <Button variant="default" size="sm" data-ui="button" aria-pressed={uiMode === 'hardware'}
               onClick={() => setUIMode(uiMode === 'simple' ? 'hardware' : 'simple')}
               className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
                 uiMode === 'hardware'
@@ -434,7 +435,7 @@ export const UnifiedInstrumentEditor: React.FC<UnifiedInstrumentEditorProps> = (
               <span className="text-[10px] font-bold uppercase">
                 {uiMode === 'hardware' ? 'Hardware UI' : 'Simple UI'}
               </span>
-            </button>
+            </Button>
           ) : undefined
         }
       />

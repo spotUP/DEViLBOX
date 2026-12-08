@@ -26,6 +26,7 @@ import { UADEChipEditor } from '@engine/uade/UADEChipEditor';
 import { UADEEngine } from '@engine/uade/UADEEngine';
 import { Download, AlertCircle, RefreshCcw, Music } from 'lucide-react';
 
+import { Button } from '../../ui/Button';
 interface Props {
   instrument: InstrumentConfig;
 }
@@ -279,7 +280,7 @@ export function UADEFCEditor({ instrument }: Props) {
           </span>
         </div>
         <div className="flex items-center gap-2">
-          <button data-ui="button"
+          <Button variant="default" size="sm" data-ui="button"
             onClick={loadMacros}
             disabled={loading}
             className="flex items-center gap-1 px-2 py-1 text-[10px] font-mono bg-dark-bgSecondary hover:bg-dark-bg border border-dark-border rounded transition-colors disabled:opacity-50"
@@ -287,8 +288,8 @@ export function UADEFCEditor({ instrument }: Props) {
           >
             <RefreshCcw size={10} className={loading ? 'animate-spin' : ''} />
             Reload
-          </button>
-          <button data-ui="button"
+          </Button>
+          <Button variant="default" size="sm" data-ui="button"
             onClick={handleExport}
             disabled={exporting}
             className="flex items-center gap-1 px-2 py-1 text-[10px] font-mono bg-dark-bgSecondary hover:bg-dark-bg border border-dark-border rounded transition-colors disabled:opacity-50"
@@ -296,7 +297,7 @@ export function UADEFCEditor({ instrument }: Props) {
           >
             <Download size={10} />
             Export
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -305,7 +306,7 @@ export function UADEFCEditor({ instrument }: Props) {
         <div className="flex items-center gap-2 px-3 py-2 bg-accent-error/20 border border-accent-error/50 rounded text-[11px] text-accent-error">
           <AlertCircle size={12} className="shrink-0" />
           <span className="font-mono">{error}</span>
-          <button onClick={() => setError(null)} className="ml-auto text-accent-error hover:text-accent-error text-xs">✕</button>
+          <Button variant="ghost" size="sm" onClick={() => setError(null)} className="ml-auto text-accent-error hover:text-accent-error text-xs">✕</Button>
         </div>
       )}
 
