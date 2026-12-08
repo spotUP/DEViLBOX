@@ -1,0 +1,55 @@
+import { describe, it, expect } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { holdEngineOutput, releaseEngineOutput, setEngineSongRouted } from '../wasm/engineKeyHold';
+
+/**
+ * A synth holding a replayer engine's output plus the song's direct routing summed the engine twice while a song
+ * played (Steve Turner offroad.jpo, 2026-12-08: rms 0.11 routed alone, 0.20-0.26 with the hold). The hold is cut while
+ * the song routes the engine and restored when the routing goes, so the engine reaches the master exactly once.
+ */
+class FakeNode {
+  readonly targets = new Set<unknown>();
+  connect(n: unknown): void { this.targets.add(n); }
+  disconnect(n: unknown): void { if (!this.targets.delete(n)) throw new Error('not connected'); }
+}
+const node = (): AudioNode & FakeNode => new FakeNode() as unknown as AudioNode & FakeNode;
+const gain = (): GainNode => new FakeNode() as unknown as GainNode;
+
+describe('engine key hold reaches the master once', () => {
+  it('empty song: the first synth holds the output, a second does not', () => {
+    const engine = node(); const a = gain(); const b = gain();
+    expect(holdEngineOutput(engine, a)).toBe(true);
+    expect(holdEngineOutput(engine, b)).toBe(false);
+    expect([...engine.targets]).toEqual([a]);
+    releaseEngineOutput(engine, a);
+    expect(engine.targets.size).toBe(0);
+  });
+
+  it('song routing cuts the hold and restores it on stop, either order', () => {
+    const engine = node(); const a = gain();
+    holdEngineOutput(engine, a);
+    setEngineSongRouted(engine, true);
+    expect(engine.targets.has(a)).toBe(false);
+    setEngineSongRouted(engine, false);
+    expect(engine.targets.has(a)).toBe(true);
+    releaseEngineOutput(engine, a);
+
+    const engine2 = node(); const c = gain();
+    setEngineSongRouted(engine2, true);
+    holdEngineOutput(engine2, c);
+    expect(engine2.targets.has(c)).toBe(false);
+    releaseEngineOutput(engine2, c);
+    setEngineSongRouted(engine2, false);
+    expect(engine2.targets.size).toBe(0);
+  });
+
+  it('NativeEngineRouting marks the dry routing, Steve Turner and Future Player hold through it', () => {
+    const routing = readFileSync(join(process.cwd(), 'src/engine/replayer/NativeEngineRouting.ts'), 'utf-8');
+    expect(routing).toContain('setEngineSongRouted(source, true)');
+    expect(routing).toContain('setEngineSongRouted(source, false)');
+    for (const f of ['src/engine/steveturner/SteveTurnerSynth.ts', 'src/engine/futureplayer/FuturePlayerSynth.ts']) {
+      expect(readFileSync(join(process.cwd(), f), 'utf-8')).toContain('holdEngineOutput(');
+    }
+  });
+});

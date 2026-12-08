@@ -5,6 +5,7 @@
  * preview works immediately without playing the song first.
  */
 
+import { holdEngineOutput, releaseEngineOutput } from '../wasm/engineKeyHold';
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { SteveTurnerEngine } from './SteveTurnerEngine';
@@ -44,18 +45,12 @@ export class SteveTurnerSynth implements DevilboxSynth {
   private instrumentIndex = 0;
   private config: SteveTurnerConfig | null = null;
 
-  // One engine for every instrument's synth: only the first takes its output (as FuturePlayerSynth).
-  private static _engineConnectedToSynth = false;
-  private _ownsEngineConnection = false;
 
   constructor() {
     const ctx = getDevilboxAudioContext();
     this.output = ctx.createGain();
-    if (!SteveTurnerSynth._engineConnectedToSynth) {
-      SteveTurnerEngine.getInstance().output.connect(this.output);
-      SteveTurnerSynth._engineConnectedToSynth = true;
-      this._ownsEngineConnection = true;
-    }
+    // One engine for every instrument's synth: the first holds its output while no song routes it (engineKeyHold).
+    holdEngineOutput(SteveTurnerEngine.getInstance().output, this.output);
 
     // Eagerly start engine init so it's ready when user presses a key
     ensureEngineLoaded().catch(() => {});
@@ -107,11 +102,7 @@ export class SteveTurnerSynth implements DevilboxSynth {
   }
 
   dispose(): void {
-    if (this._ownsEngineConnection && SteveTurnerEngine.hasInstance()) {
-      try { SteveTurnerEngine.getInstance().output.disconnect(this.output); } catch { /* already disconnected */ }
-      SteveTurnerSynth._engineConnectedToSynth = false;
-      this._ownsEngineConnection = false;
-    }
+    if (SteveTurnerEngine.hasInstance()) releaseEngineOutput(SteveTurnerEngine.getInstance().output, this.output);
     this.output.disconnect();
   }
 }

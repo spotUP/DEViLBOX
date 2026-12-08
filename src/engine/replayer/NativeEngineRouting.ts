@@ -9,6 +9,7 @@
  * C64 SID is instance-based (not singleton) and handled separately.
  */
 
+import { setEngineSongRouted } from '../wasm/engineKeyHold';
 import { gridStartFrame } from './gridStartFrame';
 import { silenceIsNotTheSongs } from './performerSilence';
 import * as Tone from 'tone';
@@ -219,6 +220,11 @@ function unregisterWholeMixDubSend(key: string): void {
     try { dry.disconnect(); } catch { /* already gone */ }
     _nativeDryGains.delete(key);
   }
+  const source = _nativeDrySources.get(key);
+  if (source) {
+    setEngineSongRouted(source, false);
+    _nativeDrySources.delete(key);
+  }
 }
 
 /**
@@ -230,12 +236,18 @@ function unregisterWholeMixDubSend(key: string): void {
  * stays on the engine output; only what goes to the master is dropped.
  */
 const _nativeDryGains = new Map<string, GainNode>();
+/** The engine output each dry gain hangs off: while routed, an instrument synth's key hold on it is cut (engineKeyHold). */
+const _nativeDrySources = new Map<string, GainNode>();
 function attachDryGain(key: string, source: GainNode): GainNode {
   const existing = _nativeDryGains.get(key);
   if (existing) { try { existing.disconnect(); } catch { /* ok */ } }
+  const previous = _nativeDrySources.get(key);
+  if (previous && previous !== source) setEngineSongRouted(previous, false);
   const dry = source.context.createGain();
   source.connect(dry);
   _nativeDryGains.set(key, dry);
+  _nativeDrySources.set(key, source);
+  setEngineSongRouted(source, true);
   return dry;
 }
 export function liveNativeDryGains(): GainNode[] {

@@ -6,6 +6,7 @@
  * triggerAttack without note → whole-song playback via fp_render
  */
 
+import { holdEngineOutput, releaseEngineOutput } from '../wasm/engineKeyHold';
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { FuturePlayerEngine } from './FuturePlayerEngine';
@@ -37,20 +38,14 @@ export class FuturePlayerSynth implements DevilboxSynth {
   private _instrumentPtr = 0;  // raw binary offset for this instrument
   private _standalone: FuturePlayerConfig | null = null;
 
-  private static _engineConnectedToSynth = false;
-  private _ownsEngineConnection = false;
-
   constructor() {
     this.audioContext = getDevilboxAudioContext();
     this.output = this.audioContext.createGain();
 
     this.engine = FuturePlayerEngine.getInstance();
 
-    if (!FuturePlayerSynth._engineConnectedToSynth) {
-      this.engine.output.connect(this.output);
-      FuturePlayerSynth._engineConnectedToSynth = true;
-      this._ownsEngineConnection = true;
-    }
+    // The first synth holds the engine output while no song routes it (engineKeyHold).
+    holdEngineOutput(this.engine.output, this.output);
   }
 
   triggerAttack(note?: string | number, time?: number, velocity?: number): void {
@@ -134,12 +129,6 @@ export class FuturePlayerSynth implements DevilboxSynth {
 
   dispose(): void {
     this._disposed = true;
-    if (this._ownsEngineConnection) {
-      try {
-        this.engine.output.disconnect(this.output);
-      } catch { /* may already be disconnected */ }
-      FuturePlayerSynth._engineConnectedToSynth = false;
-      this._ownsEngineConnection = false;
-    }
+    releaseEngineOutput(this.engine.output, this.output);
   }
 }

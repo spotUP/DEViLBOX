@@ -15,7 +15,7 @@ const src = (p: string): string => readFileSync(join(process.cwd(), p), 'utf-8')
 
 describe('standalone replayer keys reach the master', () => {
   it('Steve Turner: the synth takes the engine output, the engine no longer feeds the destination', () => {
-    expect(src('src/engine/steveturner/SteveTurnerSynth.ts')).toContain('SteveTurnerEngine.getInstance().output.connect(this.output)');
+    expect(src('src/engine/steveturner/SteveTurnerSynth.ts')).toContain('holdEngineOutput(SteveTurnerEngine.getInstance().output, this.output)');
     expect(src('src/engine/steveturner/SteveTurnerSynth.ts')).not.toContain('this.output.gain.value = 0');
     expect(src('src/engine/steveturner/SteveTurnerEngine.ts')).not.toContain('this.output.connect(this.audioContext.destination)');
   });
