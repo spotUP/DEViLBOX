@@ -469,9 +469,10 @@ export class TurntablePhysics {
 
     let slipmatCoupling: number;
     if (this._touching) {
-      // While hand is on record: weak kinetic slipmat friction.
-      // The DJ should barely feel the motor pull while actively scratching.
-      slipmatCoupling = SLIPMAT_KINETIC_COUPLING;
+      // The hand sets the record's speed; the slipmat slides under it. Any pull here
+      // blended the platter speed in, so a still hand let the record creep at ~4%
+      // ("it still scrolls but very slow", owner 2026-12-09).
+      slipmatCoupling = 0;
     } else if (this._inReleaseRamp) {
       // Post-release ramp: coupling increases as record settles onto platter
       const t = Math.min(1, this._releaseElapsed / RELEASE_RAMP_SEC);

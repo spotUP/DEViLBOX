@@ -143,3 +143,15 @@ describe('tracker wheel nudge', () => {
     }
   });
 });
+
+// Owner, 2026-12-09: holding the record still "still scroll but very slow".
+describe('hand holding the record', () => {
+  it('stops the record dead while the motor keeps spinning', () => {
+    const p = new TurntablePhysics();
+    rates(p, 60);
+    p.setTouching(true);
+    p.setHandVelocity(0);
+    const r = rates(p, 120);
+    expect(Math.abs(r[r.length - 1])).toBeLessThan(1e-4);
+  });
+});
