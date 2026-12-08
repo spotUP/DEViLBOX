@@ -22,9 +22,9 @@ export const FSMKickEditor: React.FC<GeneratorEditorProps> = ({ config, onChange
   return (
     <div className="synth-editor-container bg-dark-bg">
       {/* Header */}
-      <div className="synth-editor-header px-4 py-3 bg-[#1a1a1a]">
+      <div className="synth-editor-header px-4 py-3 bg-dark-bgTertiary">
         <div className="flex items-center gap-3">
-          <div className="p-2 rounded-lg bg-gradient-to-br from-red-600 to-orange-600">
+          <div className="p-2 rounded-lg bg-gradient-to-br from-accent-error to-accent-warning">
             <Drum size={20} className="text-text-primary" />
           </div>
           <div>
@@ -37,7 +37,7 @@ export const FSMKickEditor: React.FC<GeneratorEditorProps> = ({ config, onChange
       {/* Content */}
       <div className="p-4 space-y-4">
         {/* Pitch Section */}
-        <section className="bg-[#1a1a1a] rounded-xl p-4 border border-dark-border">
+        <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
           <SectionHeader color="#ef4444" title="Pitch" />
           <div className="flex flex-wrap gap-3 items-end">
             <Knob
@@ -62,7 +62,7 @@ export const FSMKickEditor: React.FC<GeneratorEditorProps> = ({ config, onChange
         </section>
 
         {/* Envelope Section */}
-        <section className="bg-[#1a1a1a] rounded-xl p-4 border border-dark-border">
+        <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
           <SectionHeader color="#f97316" title="Envelope" />
           <div className="flex flex-wrap gap-3 items-end">
             <Knob
@@ -125,9 +125,9 @@ export const FSMKickXPEditor: React.FC<GeneratorEditorProps> = ({ config, onChan
   return (
     <div className="synth-editor-container bg-dark-bg">
       {/* Header */}
-      <div className="synth-editor-header px-4 py-3 bg-[#1a1a1a]">
+      <div className="synth-editor-header px-4 py-3 bg-dark-bgTertiary">
         <div className="flex items-center gap-3">
-          <div className="p-2 rounded-lg bg-gradient-to-br from-red-600 to-pink-600">
+          <div className="p-2 rounded-lg bg-gradient-to-br from-accent-error to-accent-secondary">
             <Drum size={20} className="text-text-primary" />
           </div>
           <div>
@@ -140,7 +140,7 @@ export const FSMKickXPEditor: React.FC<GeneratorEditorProps> = ({ config, onChan
       {/* Content */}
       <div className="p-4 space-y-4">
         {/* Pitch Section */}
-        <section className="bg-[#1a1a1a] rounded-xl p-4 border border-dark-border">
+        <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
           <SectionHeader color="#ef4444" title="Pitch" />
           <div className="flex flex-wrap gap-3 items-end">
             <Knob
@@ -187,7 +187,7 @@ export const FSMKickXPEditor: React.FC<GeneratorEditorProps> = ({ config, onChan
         </section>
 
         {/* Character Section */}
-        <section className="bg-[#1a1a1a] rounded-xl p-4 border border-dark-border">
+        <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
           <SectionHeader color="#f97316" title="Character" />
           <div className="flex flex-wrap gap-3 items-end">
             <Knob
@@ -244,7 +244,7 @@ export const FSMKickXPEditor: React.FC<GeneratorEditorProps> = ({ config, onChan
         </section>
 
         {/* Amplitude Section */}
-        <section className="bg-[#1a1a1a] rounded-xl p-4 border border-dark-border">
+        <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
           <SectionHeader color="#eab308" title="Amplitude" />
           <div className="flex flex-wrap gap-3 items-end">
             <Knob
@@ -302,9 +302,9 @@ export const OomekAggressorEditor: React.FC<GeneratorEditorProps> = ({ config, o
   return (
     <div className="synth-editor-container bg-dark-bg">
       {/* Header */}
-      <div className="synth-editor-header px-4 py-3 bg-[#1a1a1a]">
+      <div className="synth-editor-header px-4 py-3 bg-dark-bgTertiary">
         <div className="flex items-center gap-3">
-          <div className="p-2 rounded-lg bg-gradient-to-br from-red-500 to-orange-500">
+          <div className="p-2 rounded-lg bg-gradient-to-br from-accent-error to-accent-warning">
             <Radio size={20} className="text-text-primary" />
           </div>
           <div>
@@ -317,7 +317,7 @@ export const OomekAggressorEditor: React.FC<GeneratorEditorProps> = ({ config, o
       {/* Content */}
       <div className="p-4 space-y-4">
         {/* Oscillator */}
-        <section className="bg-[#1a1a1a] rounded-xl p-4 border border-dark-border">
+        <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
           <SectionHeader color="#ef4444" title="Oscillator" />
           <div className="flex gap-4 justify-center mb-4">
             <button
@@ -325,7 +325,7 @@ export const OomekAggressorEditor: React.FC<GeneratorEditorProps> = ({ config, o
               className={`
                 flex-1 max-w-32 py-3 rounded-lg font-bold transition-all
                 ${oscType === 0
-                  ? 'bg-red-500/20 text-red-400 ring-2 ring-red-500'
+                  ? 'bg-accent-error/20 text-accent-error ring-2 ring-accent-error'
                   : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary'
                 }
               `}
@@ -337,7 +337,7 @@ export const OomekAggressorEditor: React.FC<GeneratorEditorProps> = ({ config, o
               className={`
                 flex-1 max-w-32 py-3 rounded-lg font-bold transition-all
                 ${oscType === 1
-                  ? 'bg-red-500/20 text-red-400 ring-2 ring-red-500'
+                  ? 'bg-accent-error/20 text-accent-error ring-2 ring-accent-error'
                   : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary'
                 }
               `}
@@ -360,7 +360,7 @@ export const OomekAggressorEditor: React.FC<GeneratorEditorProps> = ({ config, o
         </section>
 
         {/* Filter */}
-        <section className="bg-[#1a1a1a] rounded-xl p-4 border border-dark-border">
+        <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
           <SectionHeader color="#f97316" title="Filter" />
           <div className="flex flex-wrap gap-3 items-end">
             <Knob
@@ -394,7 +394,7 @@ export const OomekAggressorEditor: React.FC<GeneratorEditorProps> = ({ config, o
         </section>
 
         {/* Envelope & Accent */}
-        <section className="bg-[#1a1a1a] rounded-xl p-4 border border-dark-border">
+        <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
           <SectionHeader color="#eab308" title="Envelope & Output" />
           <div className="flex flex-wrap gap-3 items-end">
             <Knob

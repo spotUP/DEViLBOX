@@ -361,11 +361,11 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
   const getCategoryColor = (category: string) => {
     const colors: Record<string, string> = {
       Bass: 'text-blue-400', Leads: 'text-yellow-400', Pads: 'text-purple-400',
-      Drums: 'text-red-400', 'TR-808': 'text-red-500', 'TR-909': 'text-orange-400',
-      'TR-707': 'text-rose-400', 'TR-505': 'text-amber-400', Chip: 'text-accent-highlight',
-      Furnace: 'text-teal-400', FX: 'text-green-400', Dub: 'text-green-400',
+      Drums: 'text-accent-error', 'TR-808': 'text-accent-error', 'TR-909': 'text-accent-warning',
+      'TR-707': 'text-accent-error', 'TR-505': 'text-accent-warning', Chip: 'text-accent-highlight',
+      Furnace: 'text-accent-success', FX: 'text-accent-success', Dub: 'text-accent-success',
       DubSiren: 'text-red-500', SpaceLaser: 'text-green-500', V2: 'text-amber-500',
-      Sam: 'text-amber-500', Synare: 'text-yellow-500', Drumnibus: 'text-emerald-400',
+      Sam: 'text-accent-warning', Synare: 'text-accent-warning', Drumnibus: 'text-accent-success',
       Keys: 'text-amber-600', MAME: 'text-pink-400', Module: 'text-lime-400',
       // User categories
       Lead: 'text-yellow-400', Pad: 'text-purple-400', Drum: 'text-red-400',
@@ -399,7 +399,7 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
               <button
                 onClick={() => handleModeChange('user')}
                 className={`px-3 py-1.5 text-[10px] font-black uppercase tracking-tighter transition-all ${
-                  activeBrowseMode === 'user' ? 'bg-amber-500 text-black' : 'text-ft2-textDim hover:text-ft2-text'
+                  activeBrowseMode === 'user' ? 'bg-accent-warning text-text-inverse' : 'text-ft2-textDim hover:text-ft2-text'
                 }`}
               >User ({userPresets.length})</button>
               <button
@@ -486,8 +486,8 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
                     className={`
                       px-3 py-1.5 text-[10px] font-black rounded transition-all uppercase tracking-tighter
                       ${isActive
-                        ? 'bg-amber-500 text-black shadow-[0_0_15px_rgba(245,158,11,0.2)]'
-                        : `bg-ft2-bg border border-ft2-border hover:border-amber-500/50 ${getCategoryColor(category)}`
+                        ? 'bg-accent-warning text-text-inverse shadow-[0_0_15px_rgba(245,158,11,0.2)]'
+                        : `bg-ft2-bg border border-ft2-border hover:border-accent-warning/50 ${getCategoryColor(category)}`
                       }
                     `}
                   >
@@ -606,7 +606,7 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
                           {preset.synthType}
                         </span>
                         {preset.effects && preset.effects.length > 0 && (
-                          <span className={`text-[9px] px-1.5 font-bold rounded ${isSelected ? 'bg-ft2-bg/20 text-ft2-bg' : 'bg-green-600/20 text-green-400'}`}>
+                          <span className={`text-[9px] px-1.5 font-bold rounded ${isSelected ? 'bg-ft2-bg/20 text-ft2-bg' : 'bg-accent-success/20 text-accent-success'}`}>
                             {preset.effects.length} FX
                           </span>
                         )}
@@ -645,8 +645,8 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
                       className={`
                         p-3 rounded border-2 text-left transition-all group cursor-pointer relative
                         ${isSelected
-                          ? 'bg-amber-500 text-black border-amber-500 shadow-[0_0_20px_rgba(245,158,11,0.2)]'
-                          : 'bg-ft2-header border-ft2-border hover:border-amber-500/50 hover:bg-ft2-bg'
+                          ? 'bg-accent-warning text-text-inverse border-accent-warning shadow-[0_0_20px_rgba(245,158,11,0.2)]'
+                          : 'bg-ft2-header border-ft2-border hover:border-accent-warning/50 hover:bg-ft2-bg'
                         }
                       `}
                     >
@@ -654,7 +654,7 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
                       <button
                         onClick={(e) => handleDeleteUserPreset(e, preset.id)}
                         className={`absolute top-1 right-1 p-1 rounded opacity-0 group-hover:opacity-100 transition-opacity ${
-                          isSelected ? 'hover:bg-black/20 text-black/60' : 'hover:bg-red-500/20 text-red-400/60 hover:text-red-400'
+                          isSelected ? 'hover:bg-dark-bg/20 text-text-inverse/60' : 'hover:bg-accent-error/20 text-accent-error/60 hover:text-accent-error'
                         }`}
                         title="Delete preset"
                       >
@@ -662,16 +662,16 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
                       </button>
 
                       <div className="flex items-center gap-2 mb-1">
-                        <IconComponent size={14} className={isSelected ? 'text-black' : synthInfo.color} />
-                        <span className={`font-bold text-sm truncate ${isSelected ? 'text-black' : 'text-ft2-text'}`}>
+                        <IconComponent size={14} className={isSelected ? 'text-text-inverse' : synthInfo.color} />
+                        <span className={`font-bold text-sm truncate ${isSelected ? 'text-text-inverse' : 'text-ft2-text'}`}>
                           {preset.name}
                         </span>
                       </div>
                       <div className="flex items-center justify-between mb-1">
-                        <span className={`text-[10px] font-mono uppercase ${isSelected ? 'text-black/70' : 'text-ft2-textDim'}`}>
+                        <span className={`text-[10px] font-mono uppercase ${isSelected ? 'text-text-inverse/70' : 'text-ft2-textDim'}`}>
                           {preset.synthType}
                         </span>
-                        <span className={`text-[9px] px-1.5 font-bold rounded ${isSelected ? 'bg-black/10 text-black/70' : 'bg-amber-500/10 text-amber-400'}`}>
+                        <span className={`text-[9px] px-1.5 font-bold rounded ${isSelected ? 'bg-dark-bg/10 text-text-inverse/70' : 'bg-accent-warning/10 text-accent-warning'}`}>
                           {preset.category}
                         </span>
                       </div>
@@ -682,7 +682,7 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
                             <span
                               key={tag}
                               className={`text-[8px] px-1 rounded flex items-center gap-0.5 ${
-                                isSelected ? 'bg-black/10 text-black/60' : 'bg-ft2-bg text-ft2-textDim'
+                                isSelected ? 'bg-dark-bg/10 text-text-inverse/60' : 'bg-ft2-bg text-ft2-textDim'
                               }`}
                             >
                               <Tag size={7} />
@@ -711,9 +711,9 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
 
             {/* Jam Indicator - Hidden on mobile */}
             {selectedPreset && (
-              <div className="hidden sm:flex items-center gap-2 px-2 py-1 bg-amber-500/10 border border-amber-500/30 rounded animate-pulse-glow">
-                <Zap size={12} className="text-amber-400 fill-amber-400" />
-                <span className="text-[10px] font-black text-amber-400 uppercase tracking-widest">JAM ACTIVE</span>
+              <div className="hidden sm:flex items-center gap-2 px-2 py-1 bg-accent-warning/10 border border-accent-warning/30 rounded animate-pulse-glow">
+                <Zap size={12} className="text-accent-warning fill-accent-warning" />
+                <span className="text-[10px] font-black text-accent-warning uppercase tracking-widest">JAM ACTIVE</span>
               </div>
             )}
           </div>
@@ -783,7 +783,7 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
   }
 
   return createPortal(
-    <div className="fixed inset-0 z-[99990] flex items-center justify-center bg-black/90">
+    <div className="fixed inset-0 z-[99990] flex items-center justify-center bg-dark-bg/90">
       {innerContent}
     </div>,
     document.body

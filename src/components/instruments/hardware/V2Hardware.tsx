@@ -55,16 +55,16 @@ export const V2Hardware: React.FC<V2HardwareProps> = ({ parameters, onParamChang
     <div className="rounded-lg overflow-hidden shadow-2xl" style={{ background: 'linear-gradient(180deg, #0d0d1a 0%, #1a1a2e 50%, #0d0d1a 100%)', maxWidth: '680px' }}>
       {/* Header */}
       <div className="px-4 py-2 flex items-center justify-between" style={{ background: 'linear-gradient(90deg, #0a0a15 0%, #1a1a2e 50%, #0a0a15 100%)', borderBottom: '2px solid #33ccff40' }}>
-        <div className="text-[10px] text-cyan-600 tracking-[0.4em] uppercase font-light">farbrausch</div>
+        <div className="text-[10px] text-accent-highlight tracking-[0.4em] uppercase font-light">farbrausch</div>
         <div className="text-xl font-black tracking-wider" style={{ color: '#33ccff' }}>V2</div>
-        <div className="text-[10px] text-cyan-800 tracking-widest">SYNTHESIZER</div>
+        <div className="text-[10px] text-accent-highlight/30 tracking-widest">SYNTHESIZER</div>
       </div>
 
       <div className="p-3 space-y-3">
         {/* Oscillators Row */}
         <div className="grid grid-cols-3 gap-3">
           {([['OSC 1', 'osc1', '#33ccff'], ['OSC 2', 'osc2', '#ff6633'], ['OSC 3', 'osc3', '#cc66ff']] as const).map(([label, prefix, color]) => (
-            <div key={prefix} className="bg-black/30 rounded p-2">
+            <div key={prefix} className="bg-dark-bg/30 rounded p-2">
               <SectionLabel label={label} color={color} />
               <div className="flex flex-wrap gap-1 justify-center">
                 <V2Knob label="MODE" value={p(`${prefix}.mode`, prefix === 'osc1' ? 1 : 0)} min={0} max={7} color={color} onChange={set(`${prefix}.mode`)} />
@@ -79,7 +79,7 @@ export const V2Hardware: React.FC<V2HardwareProps> = ({ parameters, onParamChang
 
         {/* Filters + Routing Row */}
         <div className="grid grid-cols-3 gap-3">
-          <div className="bg-black/30 rounded p-2">
+          <div className="bg-dark-bg/30 rounded p-2">
             <SectionLabel label="FILTER 1" color="#ff6633" />
             <div className="flex gap-1 justify-center">
               <V2Knob label="MODE" value={p('filter1.mode', 1)} min={0} max={7} color="#ff6633" onChange={set('filter1.mode')} />
@@ -87,7 +87,7 @@ export const V2Hardware: React.FC<V2HardwareProps> = ({ parameters, onParamChang
               <V2Knob label="RES" value={p('filter1.resonance', 0)} color="#ff6633" onChange={set('filter1.resonance')} paramKey="v2.filter1Reso" />
             </div>
           </div>
-          <div className="bg-black/30 rounded p-2">
+          <div className="bg-dark-bg/30 rounded p-2">
             <SectionLabel label="FILTER 2" color="#33ccff" />
             <div className="flex gap-1 justify-center">
               <V2Knob label="MODE" value={p('filter2.mode', 0)} min={0} max={7} color="#33ccff" onChange={set('filter2.mode')} />
@@ -95,7 +95,7 @@ export const V2Hardware: React.FC<V2HardwareProps> = ({ parameters, onParamChang
               <V2Knob label="RES" value={p('filter2.resonance', 0)} color="#33ccff" onChange={set('filter2.resonance')} />
             </div>
           </div>
-          <div className="bg-black/30 rounded p-2">
+          <div className="bg-dark-bg/30 rounded p-2">
             <SectionLabel label="ROUTING" color="#cc66ff" />
             <div className="flex gap-1 justify-center">
               <V2Knob label="MODE" value={p('routing.mode', 0)} min={0} max={2} color="#cc66ff" onChange={set('routing.mode')} />
@@ -106,7 +106,7 @@ export const V2Hardware: React.FC<V2HardwareProps> = ({ parameters, onParamChang
 
         {/* Envelopes Row */}
         <div className="grid grid-cols-2 gap-3">
-          <div className="bg-black/30 rounded p-2">
+          <div className="bg-dark-bg/30 rounded p-2">
             <SectionLabel label="AMP ENV" color="#66ff99" />
             <div className="flex gap-1 justify-center">
               <V2Knob label="ATK" value={p('envelope.attack', 0)} color="#66ff99" onChange={set('envelope.attack')} paramKey="v2.envAttack" />
@@ -115,7 +115,7 @@ export const V2Hardware: React.FC<V2HardwareProps> = ({ parameters, onParamChang
               <V2Knob label="REL" value={p('envelope.release', 32)} color="#66ff99" onChange={set('envelope.release')} paramKey="v2.envRelease" />
             </div>
           </div>
-          <div className="bg-black/30 rounded p-2">
+          <div className="bg-dark-bg/30 rounded p-2">
             <SectionLabel label="MOD ENV" color="#ff9933" />
             <div className="flex gap-1 justify-center">
               <V2Knob label="ATK" value={p('envelope2.attack', 0)} color="#ff9933" onChange={set('envelope2.attack')} />
@@ -128,14 +128,14 @@ export const V2Hardware: React.FC<V2HardwareProps> = ({ parameters, onParamChang
 
         {/* LFO Row */}
         <div className="grid grid-cols-2 gap-3">
-          <div className="bg-black/30 rounded p-2">
+          <div className="bg-dark-bg/30 rounded p-2">
             <SectionLabel label="LFO 1" color="#ffcc33" />
             <div className="flex gap-1 justify-center">
               <V2Knob label="RATE" value={p('lfo1.rate', 64)} color="#ffcc33" onChange={set('lfo1.rate')} />
               <V2Knob label="DEPTH" value={p('lfo1.depth', 0)} color="#ffcc33" onChange={set('lfo1.depth')} />
             </div>
           </div>
-          <div className="bg-black/30 rounded p-2">
+          <div className="bg-dark-bg/30 rounded p-2">
             <SectionLabel label="LFO 2" color="#ff6699" />
             <div className="flex gap-1 justify-center">
               <V2Knob label="RATE" value={p('lfo2.rate', 64)} color="#ff6699" onChange={set('lfo2.rate')} />
@@ -147,7 +147,7 @@ export const V2Hardware: React.FC<V2HardwareProps> = ({ parameters, onParamChang
 
       {/* Footer */}
       <div className="px-4 py-1 text-center" style={{ background: '#0a0a15', borderTop: '1px solid #33ccff20' }}>
-        <div className="text-[8px] text-cyan-900 tracking-[0.3em] uppercase">farbrausch Synthesizer System • V2M Engine</div>
+        <div className="text-[8px] text-accent-highlight/20 tracking-[0.3em] uppercase">farbrausch Synthesizer System • V2M Engine</div>
       </div>
     </div>
   );

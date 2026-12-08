@@ -497,7 +497,7 @@ export const PT2Hardware: React.FC<PT2HardwareProps> = ({ instrument, onChange }
         </div>
       )}
       {error && (
-        <div className="text-red-400 text-sm mt-2 text-center">
+        <div className="text-accent-error text-sm mt-2 text-center">
           Failed to load PT2 hardware UI: {error}
         </div>
       )}

@@ -51,25 +51,25 @@ export const PresetBrowser: React.FC<PresetBrowserProps> = ({ instrumentId, onCl
   const getCategoryColor = (category: PresetCategory): string => {
     switch (category) {
       case 'Bass':
-        return 'text-blue-400 border-blue-500';
+        return 'text-accent-primary border-accent-primary';
       case 'Leads':
-        return 'text-yellow-400 border-yellow-500';
+        return 'text-accent-warning border-accent-warning';
       case 'Pads':
-        return 'text-purple-400 border-purple-500';
+        return 'text-accent-secondary border-accent-secondary';
       case 'Drums':
-        return 'text-red-400 border-red-500';
+        return 'text-accent-error border-accent-error';
       case 'FX':
-        return 'text-green-400 border-green-500';
+        return 'text-accent-success border-accent-success';
       case 'DubSiren':
-        return 'text-red-500 border-red-500';
+        return 'text-accent-error border-accent-error';
       case 'SpaceLaser':
-        return 'text-green-500 border-green-500';
+        return 'text-accent-success border-accent-success';
       case 'V2':
-        return 'text-amber-500 border-amber-500';
+        return 'text-accent-warning border-accent-warning';
       case 'Synare':
-        return 'text-yellow-500 border-yellow-500';
+        return 'text-accent-warning border-accent-warning';
       case 'Dub':
-        return 'text-green-400 border-green-400';
+        return 'text-accent-success border-accent-success';
       default:
         return 'text-ft2-highlight border-ft2-highlight';
     }
@@ -77,13 +77,13 @@ export const PresetBrowser: React.FC<PresetBrowserProps> = ({ instrumentId, onCl
 
   const getSynthTypeColor = (synthType: string): string => {
     if (synthType === 'TB303') return 'text-accent-highlight';
-    if (synthType === 'DubSiren') return 'text-red-500';
-    if (synthType === 'SpaceLaser') return 'text-green-500';
-    if (synthType === 'V2') return 'text-amber-500';
-    if (synthType === 'Synare') return 'text-yellow-500';
-    if (synthType.includes('Synth')) return 'text-yellow-300';
-    if (synthType.includes('Metal') || synthType.includes('Membrane')) return 'text-red-300';
-    if (synthType.includes('Noise')) return 'text-purple-300';
+    if (synthType === 'DubSiren') return 'text-accent-error';
+    if (synthType === 'SpaceLaser') return 'text-accent-success';
+    if (synthType === 'V2') return 'text-accent-warning';
+    if (synthType === 'Synare') return 'text-accent-warning';
+    if (synthType.includes('Synth')) return 'text-accent-warning';
+    if (synthType.includes('Metal') || synthType.includes('Membrane')) return 'text-accent-error';
+    if (synthType.includes('Noise')) return 'text-accent-secondary';
     return 'text-ft2-textDim';
   };
 
@@ -193,8 +193,8 @@ export const PresetBrowser: React.FC<PresetBrowserProps> = ({ instrumentId, onCl
                       className={`
                         px-1.5 py-0.5 text-[10px] font-bold rounded
                         ${hoveredPreset === preset.name
-                          ? 'bg-ft2-bg text-red-500'
-                          : 'bg-red-600 text-text-primary'}
+                          ? 'bg-ft2-bg text-accent-error'
+                          : 'bg-accent-error text-text-primary'}
                       `}
                     >
                       DF
@@ -210,7 +210,7 @@ export const PresetBrowser: React.FC<PresetBrowserProps> = ({ instrumentId, onCl
                       height="12"
                       viewBox="0 0 12 12"
                       fill="currentColor"
-                      className={hoveredPreset === preset.name ? 'text-ft2-bg' : 'text-green-400'}
+                      className={hoveredPreset === preset.name ? 'text-ft2-bg' : 'text-accent-success'}
                     >
                       <rect x="0" y="4" width="3" height="4" />
                       <rect x="4.5" y="2" width="3" height="8" />
@@ -219,7 +219,7 @@ export const PresetBrowser: React.FC<PresetBrowserProps> = ({ instrumentId, onCl
                     <span
                       className={`
                       text-xs font-mono
-                      ${hoveredPreset === preset.name ? 'text-ft2-bg' : 'text-green-400'}
+                      ${hoveredPreset === preset.name ? 'text-ft2-bg' : 'text-accent-success'}
                     `}
                     >
                       {preset.effects.length} FX

@@ -639,12 +639,12 @@ export const SamplePackBrowser: React.FC<SamplePackBrowserProps> = ({ onClose, m
   // Get category color
   const getCategoryColor = (category: SampleCategory) => {
     const colors: Partial<Record<SampleCategory, string>> = {
-      kicks: 'text-red-400',
-      snares: 'text-orange-400',
-      hihats: 'text-yellow-400',
-      claps: 'text-pink-400',
-      percussion: 'text-purple-400',
-      fx: 'text-green-400',
+      kicks: 'text-accent-error',
+      snares: 'text-accent-warning',
+      hihats: 'text-accent-warning',
+      claps: 'text-accent-secondary',
+      percussion: 'text-accent-secondary',
+      fx: 'text-accent-success',
     };
     return colors[category] || 'text-ft2-highlight';
   };
@@ -653,7 +653,7 @@ export const SamplePackBrowser: React.FC<SamplePackBrowserProps> = ({ onClose, m
       <div className={`${embedded ? 'h-full' : 'w-full h-full'} bg-ft2-bg flex flex-col overflow-hidden ${embedded ? '' : 'border-t-2 border-ft2-border'} relative`}>
         {/* Loading Overlay */}
         {(isUploading || isDecoding) && (
-          <div className="absolute inset-0 z-[99990] flex flex-col items-center justify-center bg-black/60 backdrop-blur-sm">
+          <div className="absolute inset-0 z-[99990] flex flex-col items-center justify-center bg-dark-bg/60 backdrop-blur-sm">
             <div className="p-6 bg-ft2-header border-2 border-ft2-highlight rounded-xl shadow-2xl flex flex-col items-center gap-4">
               <Package size={48} className="text-ft2-highlight animate-bounce" />
               <div className="text-center">
@@ -790,7 +790,7 @@ export const SamplePackBrowser: React.FC<SamplePackBrowserProps> = ({ onClose, m
                           <button
                             onClick={(e) => handleDeletePack(e, pack.id)}
                             className={`p-1 rounded opacity-0 group-hover:opacity-100 transition-opacity ${
-                              selectedPack?.id === pack.id ? 'hover:bg-ft2-bg/20 text-ft2-bg' : 'hover:bg-ft2-border text-red-400'
+                              selectedPack?.id === pack.id ? 'hover:bg-ft2-bg/20 text-ft2-bg' : 'hover:bg-ft2-border text-accent-error'
                             }`}
                           >
                             <Trash2 size={12} />
@@ -1019,9 +1019,9 @@ export const SamplePackBrowser: React.FC<SamplePackBrowserProps> = ({ onClose, m
 
             {/* Jam Indicator — instrument mode only */}
             {!isDrumpadMode && primarySample && (
-              <div className="flex items-center gap-2 px-2 py-1 bg-amber-500/10 border border-amber-500/30 rounded animate-pulse-glow">
-                <Zap size={12} className="text-amber-400 fill-amber-400" />
-                <span className="text-[10px] font-black text-amber-400 uppercase tracking-widest">JAM ACTIVE</span>
+              <div className="flex items-center gap-2 px-2 py-1 bg-accent-warning/10 border border-accent-warning/30 rounded animate-pulse-glow">
+                <Zap size={12} className="text-accent-warning fill-accent-warning" />
+                <span className="text-[10px] font-black text-accent-warning uppercase tracking-widest">JAM ACTIVE</span>
               </div>
             )}
           </div>

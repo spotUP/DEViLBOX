@@ -60,22 +60,22 @@ export const SfizzControls: React.FC<SfizzControlsProps> = ({ config, onChange, 
       onDrop={handleDrop}
     >
       {/* SFZ Loader */}
-      <div className={`p-2 rounded-lg border ${dragOver ? 'border-violet-400 bg-violet-500/10' : 'bg-[#1a1a1a] border-amber-900/30'} transition-colors`}>
-        <h3 className="font-bold uppercase tracking-tight text-sm mb-3 text-amber-500">SFZ Instrument</h3>
+      <div className={`p-2 rounded-lg border ${dragOver ? 'border-accent-secondary bg-accent-secondary/10' : 'bg-dark-bgTertiary border-accent-warning/20'} transition-colors`}>
+        <h3 className="font-bold uppercase tracking-tight text-sm mb-3 text-accent-warning">SFZ Instrument</h3>
         <div className="flex flex-col gap-2">
           {loadedName && (
-            <div className="text-[11px] font-mono text-violet-300 truncate px-1">{loadedName}</div>
+            <div className="text-[11px] font-mono text-accent-secondary truncate px-1">{loadedName}</div>
           )}
           <div className="flex gap-2">
             <button
               onClick={() => fileInputRef.current?.click()}
-              className="flex-1 px-3 py-1.5 text-xs font-bold rounded bg-violet-600/80 text-white hover:bg-violet-500 transition-colors"
+              className="flex-1 px-3 py-1.5 text-xs font-bold rounded bg-accent-secondary/80 text-text-primary hover:bg-accent-secondary transition-colors"
             >
               Load .sfz
             </button>
             <button
               onClick={() => folderInputRef.current?.click()}
-              className="flex-1 px-3 py-1.5 text-xs font-bold rounded bg-violet-600/40 text-violet-200 hover:bg-violet-500/60 transition-colors"
+              className="flex-1 px-3 py-1.5 text-xs font-bold rounded bg-accent-secondary/40 text-accent-secondary hover:bg-accent-secondary/60 transition-colors"
             >
               Load Folder
             </button>
@@ -92,8 +92,8 @@ export const SfizzControls: React.FC<SfizzControlsProps> = ({ config, onChange, 
       </div>
 
       {/* Output */}
-      <div className="p-2 rounded-lg border bg-[#1a1a1a] border-amber-900/30">
-        <h3 className="font-bold uppercase tracking-tight text-sm mb-3 text-amber-500">Output</h3>
+      <div className="p-2 rounded-lg border bg-dark-bgTertiary border-accent-warning/20">
+        <h3 className="font-bold uppercase tracking-tight text-sm mb-3 text-accent-warning">Output</h3>
         <div className="flex flex-wrap gap-4 justify-center">
           <Knob label="Volume" value={merged.volume} min={0} max={1} defaultValue={0.8} onChange={(v) => updateParam('volume', v)} color="#a78bfa" />
           <Knob label="Pan" value={merged.pan} min={-1} max={1} defaultValue={0} onChange={(v) => updateParam('pan', v)} color="#a78bfa" />
@@ -103,8 +103,8 @@ export const SfizzControls: React.FC<SfizzControlsProps> = ({ config, onChange, 
       </div>
 
       {/* Performance CCs */}
-      <div className="p-2 rounded-lg border bg-[#1a1a1a] border-amber-900/30">
-        <h3 className="font-bold uppercase tracking-tight text-sm mb-3 text-amber-500">Performance</h3>
+      <div className="p-2 rounded-lg border bg-dark-bgTertiary border-accent-warning/20">
+        <h3 className="font-bold uppercase tracking-tight text-sm mb-3 text-accent-warning">Performance</h3>
         <div className="flex flex-wrap gap-4 justify-center">
           <Knob label="Mod Wheel" value={merged.modWheel} min={0} max={1} defaultValue={0} onChange={(v) => updateParam('modWheel', v)} color="#f472b6" />
           <Knob label="Expression" value={merged.expression} min={0} max={1} defaultValue={1} onChange={(v) => updateParam('expression', v)} color="#f472b6" />
@@ -115,8 +115,8 @@ export const SfizzControls: React.FC<SfizzControlsProps> = ({ config, onChange, 
       </div>
 
       {/* Engine Settings */}
-      <div className="p-2 rounded-lg border bg-[#1a1a1a] border-amber-900/30">
-        <h3 className="font-bold uppercase tracking-tight text-sm mb-3 text-amber-500">Engine</h3>
+      <div className="p-2 rounded-lg border bg-dark-bgTertiary border-accent-warning/20">
+        <h3 className="font-bold uppercase tracking-tight text-sm mb-3 text-accent-warning">Engine</h3>
         <div className="flex flex-wrap items-center gap-4">
           <Knob label="Preload" value={merged.preloadSize} min={1024} max={65536} defaultValue={8192} onChange={(v) => updateParam('preloadSize', Math.round(v))} color="#a78bfa" />
           <div className="flex flex-col items-center gap-1">
@@ -124,7 +124,7 @@ export const SfizzControls: React.FC<SfizzControlsProps> = ({ config, onChange, 
             <div className="flex gap-1">
               {OVERSAMPLING_OPTIONS.map(({ label, value }) => (
                 <button key={label} onClick={() => updateParam('oversampling', value)}
-                  className={`px-3 py-1.5 text-xs font-bold rounded transition-all ${merged.oversampling === value ? 'bg-violet-500 text-white' : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover'}`}>
+                  className={`px-3 py-1.5 text-xs font-bold rounded transition-all ${merged.oversampling === value ? 'bg-accent-secondary text-text-primary' : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover'}`}>
                   {label}
                 </button>
               ))}

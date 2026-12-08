@@ -30,7 +30,7 @@ const ToggleButton: React.FC<{
   onChange: (v: number) => void;
 }> = ({ label, value, onChange }) => (
   <button
-    className={`px-2 py-0.5 rounded text-[10px] ${value > 0.5 ? 'bg-green-700 text-white' : 'bg-gray-700 text-text-muted'}`}
+    className={`px-2 py-0.5 rounded text-[10px] ${value > 0.5 ? 'bg-accent-success text-text-primary' : 'bg-dark-bgHover text-text-muted'}`}
     onClick={() => onChange(value > 0.5 ? 0 : 1)}
   >{label}: {value > 0.5 ? 'ON' : 'OFF'}</button>
 );
@@ -53,7 +53,7 @@ export const TalNoizeMakerControls: React.FC<TalNoizeMakerControlsProps> = ({ co
         <SectionHeader title="Oscillators" />
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {/* Osc 1 */}
-          <div className="p-2 rounded bg-[#1a2a1a]">
+          <div className="p-2 rounded bg-dark-bgHover">
             <span className="text-text-muted font-semibold text-[11px]">OSC 1</span>
             <div className="flex flex-wrap gap-2 mt-1 items-end">
               <Knob label="Volume" value={m.osc1Volume} min={0} max={1} color="#4ade80" onChange={(v) => update('osc1Volume', v)} />
@@ -67,7 +67,7 @@ export const TalNoizeMakerControls: React.FC<TalNoizeMakerControlsProps> = ({ co
           </div>
 
           {/* Osc 2 */}
-          <div className="p-2 rounded bg-[#1a2a1a]">
+          <div className="p-2 rounded bg-dark-bgHover">
             <span className="text-text-muted font-semibold text-[11px]">OSC 2</span>
             <div className="flex flex-wrap gap-2 mt-1 items-end">
               <Knob label="Volume" value={m.osc2Volume} min={0} max={1} color="#4ade80" onChange={(v) => update('osc2Volume', v)} />
@@ -110,7 +110,7 @@ export const TalNoizeMakerControls: React.FC<TalNoizeMakerControlsProps> = ({ co
         <SectionHeader title="Envelopes" />
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {/* Amp Envelope */}
-          <div className="p-2 rounded bg-[#1a1a2a]">
+          <div className="p-2 rounded bg-dark-bgHover">
             <span className="text-text-muted font-semibold text-[11px]">AMP</span>
             <div className="flex flex-wrap gap-2 mt-1 items-end">
               <Knob label="A" value={m.ampAttack} min={0} max={1} color="#ef4444" onChange={(v) => update('ampAttack', v)} />
@@ -122,7 +122,7 @@ export const TalNoizeMakerControls: React.FC<TalNoizeMakerControlsProps> = ({ co
           </div>
 
           {/* Filter Envelope */}
-          <div className="p-2 rounded bg-[#2a1a2a]">
+          <div className="p-2 rounded bg-dark-bgHover">
             <span className="text-text-muted font-semibold text-[11px]">FILTER</span>
             <div className="flex flex-wrap gap-2 mt-1 items-end">
               <Knob label="A" value={m.filterAttack} min={0} max={1} color="#a855f7" onChange={(v) => update('filterAttack', v)} />
@@ -135,7 +135,7 @@ export const TalNoizeMakerControls: React.FC<TalNoizeMakerControlsProps> = ({ co
         </div>
 
         {/* Free AD Envelope */}
-        <div className="p-2 rounded bg-[#2a1a1a] mt-3">
+        <div className="p-2 rounded bg-dark-bgHover mt-3">
           <span className="text-text-muted font-semibold text-[11px]">FREE AD</span>
           <div className="flex flex-wrap gap-2 mt-1 items-end">
             <Knob label="A" value={m.freeAdAttack} min={0} max={1} color="#f97316" onChange={(v) => update('freeAdAttack', v)} />
@@ -151,7 +151,7 @@ export const TalNoizeMakerControls: React.FC<TalNoizeMakerControlsProps> = ({ co
         <SectionHeader title="LFOs" />
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           {/* LFO 1 */}
-          <div className="p-2 rounded bg-[#1a2a2a]">
+          <div className="p-2 rounded bg-dark-bgHover">
             <span className="text-text-muted font-semibold text-[11px]">LFO 1</span>
             <div className="flex flex-wrap gap-2 mt-1 items-end">
               <Knob label="Rate" value={m.lfo1Rate} min={0} max={1} color="#22d3ee" onChange={(v) => update('lfo1Rate', v)} />
@@ -165,7 +165,7 @@ export const TalNoizeMakerControls: React.FC<TalNoizeMakerControlsProps> = ({ co
           </div>
 
           {/* LFO 2 */}
-          <div className="p-2 rounded bg-[#1a2a2a]">
+          <div className="p-2 rounded bg-dark-bgHover">
             <span className="text-text-muted font-semibold text-[11px]">LFO 2</span>
             <div className="flex flex-wrap gap-2 mt-1 items-end">
               <Knob label="Rate" value={m.lfo2Rate} min={0} max={1} color="#2dd4bf" onChange={(v) => update('lfo2Rate', v)} />
@@ -185,7 +185,7 @@ export const TalNoizeMakerControls: React.FC<TalNoizeMakerControlsProps> = ({ co
         <SectionHeader title="Effects" />
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
           {/* Chorus */}
-          <div className="p-2 rounded bg-[#1a1a2a]">
+          <div className="p-2 rounded bg-dark-bgHover">
             <span className="text-text-muted font-semibold text-[11px]">CHORUS</span>
             <div className="flex flex-wrap gap-2 mt-1 items-end">
               <ToggleButton label="Chorus 1" value={m.chorus1Enable} onChange={(v) => update('chorus1Enable', v)} />
@@ -194,7 +194,7 @@ export const TalNoizeMakerControls: React.FC<TalNoizeMakerControlsProps> = ({ co
           </div>
 
           {/* Reverb */}
-          <div className="p-2 rounded bg-[#1a1a2a]">
+          <div className="p-2 rounded bg-dark-bgHover">
             <span className="text-text-muted font-semibold text-[11px]">REVERB</span>
             <div className="flex flex-wrap gap-2 mt-1 items-end">
               <Knob label="Wet" value={m.reverbWet} min={0} max={1} color="#c084fc" onChange={(v) => update('reverbWet', v)} />
@@ -206,7 +206,7 @@ export const TalNoizeMakerControls: React.FC<TalNoizeMakerControlsProps> = ({ co
           </div>
 
           {/* Delay */}
-          <div className="p-2 rounded bg-[#1a1a2a]">
+          <div className="p-2 rounded bg-dark-bgHover">
             <span className="text-text-muted font-semibold text-[11px]">DELAY</span>
             <div className="flex flex-wrap gap-2 mt-1 items-end">
               <Knob label="Wet" value={m.delayWet} min={0} max={1} color="#fb923c" onChange={(v) => update('delayWet', v)} />

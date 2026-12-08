@@ -583,13 +583,13 @@ export const MpcResamplerModal: React.FC<MpcResamplerModalProps> = ({
                   <div key={preset.name} className="flex items-center gap-0.5">
                     <button
                       onClick={() => handleLoadPreset(preset)}
-                      className="px-2 py-0.5 text-[9px] font-mono rounded-l transition-colors bg-dark-bgTertiary text-text-secondary hover:bg-amber-500/20 hover:text-amber-400 border border-dark-border border-r-0"
+                      className="px-2 py-0.5 text-[9px] font-mono rounded-l transition-colors bg-dark-bgTertiary text-text-secondary hover:bg-accent-warning/20 hover:text-accent-warning border border-dark-border border-r-0"
                     >
                       {preset.name}
                     </button>
                     <button
                       onClick={() => handleDeletePreset(preset.name)}
-                      className="px-1.5 py-0.5 text-[9px] font-mono rounded-r transition-colors bg-dark-bgTertiary text-text-muted hover:bg-red-500/20 hover:text-red-400 border border-dark-border"
+                      className="px-1.5 py-0.5 text-[9px] font-mono rounded-r transition-colors bg-dark-bgTertiary text-text-muted hover:bg-accent-error/20 hover:text-accent-error border border-dark-border"
                       title="Delete preset"
                     >
                       ×
@@ -655,7 +655,7 @@ export const MpcResamplerModal: React.FC<MpcResamplerModalProps> = ({
                     }}
                     className={`px-2 py-1 text-[10px] font-mono font-bold rounded transition-colors cursor-pointer
                       ${options.targetRate === preset.value
-                        ? 'bg-amber-500 text-text-inverse'
+                        ? 'bg-accent-warning text-text-inverse'
                         : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover hover:text-text-primary border border-dark-border'
                       }`}
                   >
@@ -702,9 +702,9 @@ export const MpcResamplerModal: React.FC<MpcResamplerModalProps> = ({
                   max={100}
                   value={options.warmth * 100}
                   onChange={e => updateOption('warmth', parseInt(e.target.value) / 100)}
-                  className="flex-1 accent-amber-500"
+                  className="flex-1 accent-accent-warning"
                 />
-                <span className="font-mono text-xs text-amber-400 font-bold w-8 text-right">
+                <span className="font-mono text-xs text-accent-warning font-bold w-8 text-right">
                   {Math.round(options.warmth * 100)}%
                 </span>
               </div>
@@ -725,9 +725,9 @@ export const MpcResamplerModal: React.FC<MpcResamplerModalProps> = ({
                   step={2}
                   value={options.bitDepth}
                   onChange={e => updateOption('bitDepth', parseInt(e.target.value))}
-                  className="flex-1 accent-amber-500"
+                  className="flex-1 accent-accent-warning"
                 />
-                <span className="font-mono text-xs text-amber-400 font-bold w-10 text-right">
+                <span className="font-mono text-xs text-accent-warning font-bold w-10 text-right">
                   {options.bitDepth}-bit
                 </span>
               </div>
@@ -748,7 +748,7 @@ export const MpcResamplerModal: React.FC<MpcResamplerModalProps> = ({
                   onClick={() => applyModelPreset('MPC60')}
                   className={`px-2 py-1.5 text-[10px] font-mono font-bold rounded transition-colors cursor-pointer
                     ${options.model === 'MPC60'
-                      ? 'bg-amber-500 text-text-inverse'
+                      ? 'bg-accent-warning text-text-inverse'
                       : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover border border-dark-border'
                     }`}
                 >
@@ -758,7 +758,7 @@ export const MpcResamplerModal: React.FC<MpcResamplerModalProps> = ({
                   onClick={() => applyModelPreset('MPC3000')}
                   className={`px-2 py-1.5 text-[10px] font-mono font-bold rounded transition-colors cursor-pointer
                     ${options.model === 'MPC3000'
-                      ? 'bg-amber-500 text-text-inverse'
+                      ? 'bg-accent-warning text-text-inverse'
                       : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover border border-dark-border'
                     }`}
                 >
@@ -768,7 +768,7 @@ export const MpcResamplerModal: React.FC<MpcResamplerModalProps> = ({
                   onClick={() => applyModelPreset('SP1200')}
                   className={`px-2 py-1.5 text-[10px] font-mono font-bold rounded transition-colors cursor-pointer
                     ${options.model === 'SP1200'
-                      ? 'bg-amber-500 text-text-inverse'
+                      ? 'bg-accent-warning text-text-inverse'
                       : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover border border-dark-border'
                     }`}
                 >
@@ -778,7 +778,7 @@ export const MpcResamplerModal: React.FC<MpcResamplerModalProps> = ({
                   onClick={() => applyModelPreset('MPC2000XL')}
                   className={`px-2 py-1.5 text-[10px] font-mono font-bold rounded transition-colors cursor-pointer
                     ${options.model === 'MPC2000XL'
-                      ? 'bg-amber-500 text-text-inverse'
+                      ? 'bg-accent-warning text-text-inverse'
                       : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover border border-dark-border'
                     }`}
                 >

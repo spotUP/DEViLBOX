@@ -25,9 +25,9 @@ export const MadBrain4FM2FEditor: React.FC<GeneratorEditorProps> = ({ config, on
   return (
     <div className="synth-editor-container bg-dark-bg">
       {/* Header */}
-      <div className="synth-editor-header px-4 py-3 bg-[#1a1a1a]">
+      <div className="synth-editor-header px-4 py-3 bg-dark-bgTertiary">
         <div className="flex items-center gap-3">
-          <div className="p-2 rounded-lg bg-gradient-to-br from-purple-600 to-indigo-600">
+          <div className="p-2 rounded-lg bg-gradient-to-br from-accent-secondary to-accent-primary">
             <Cpu size={20} className="text-text-primary" />
           </div>
           <div>
@@ -40,7 +40,7 @@ export const MadBrain4FM2FEditor: React.FC<GeneratorEditorProps> = ({ config, on
       {/* Content */}
       <div className="p-4 space-y-4">
         {/* Routing Section */}
-        <section className="bg-[#1a1a1a] rounded-xl p-4 border border-dark-border">
+        <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
           <SectionHeader color="#8b5cf6" title="FM Routing" />
           <div className="flex justify-center">
             <Knob
@@ -57,7 +57,7 @@ export const MadBrain4FM2FEditor: React.FC<GeneratorEditorProps> = ({ config, on
         </section>
 
         {/* Oscillator 4 Section */}
-        <section className="bg-[#1a1a1a] rounded-xl p-4 border border-dark-border">
+        <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
           <SectionHeader color="#6366f1" title="Oscillator 4" />
           <div className="mb-4">
             <span className="text-xs text-text-secondary mb-2 block">Waveform</span>
@@ -129,9 +129,9 @@ export const MadBrainDynamite6Editor: React.FC<GeneratorEditorProps> = ({ config
   return (
     <div className="synth-editor-container bg-dark-bg">
       {/* Header */}
-      <div className="synth-editor-header px-4 py-3 bg-[#1a1a1a]">
+      <div className="synth-editor-header px-4 py-3 bg-dark-bgTertiary">
         <div className="flex items-center gap-3">
-          <div className="p-2 rounded-lg bg-gradient-to-br from-yellow-500 to-orange-600">
+          <div className="p-2 rounded-lg bg-gradient-to-br from-accent-warning to-accent-warning">
             <Zap size={20} className="text-text-primary" />
           </div>
           <div>
@@ -144,7 +144,7 @@ export const MadBrainDynamite6Editor: React.FC<GeneratorEditorProps> = ({ config
       {/* Content */}
       <div className="p-4 space-y-4">
         {/* Pitch Section */}
-        <section className="bg-[#1a1a1a] rounded-xl p-4 border border-dark-border">
+        <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
           <SectionHeader color="#eab308" title="Pitch" />
           <div className="flex flex-wrap gap-3 items-end">
             <Knob
@@ -171,7 +171,7 @@ export const MadBrainDynamite6Editor: React.FC<GeneratorEditorProps> = ({ config
         </section>
 
         {/* Envelope Section */}
-        <section className="bg-[#1a1a1a] rounded-xl p-4 border border-dark-border">
+        <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
           <SectionHeader color="#f97316" title="Envelope" />
           <div className="flex flex-wrap gap-3 items-end">
             <Knob
@@ -218,7 +218,7 @@ export const MadBrainDynamite6Editor: React.FC<GeneratorEditorProps> = ({ config
         </section>
 
         {/* Routing Section */}
-        <section className="bg-[#1a1a1a] rounded-xl p-4 border border-dark-border">
+        <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
           <SectionHeader color="#f59e0b" title="Routing" />
           <div className="flex flex-wrap gap-1 justify-center">
             {routingLabels.map((label, idx) => (
@@ -228,7 +228,7 @@ export const MadBrainDynamite6Editor: React.FC<GeneratorEditorProps> = ({ config
                 className={`
                   w-10 h-10 rounded-lg font-bold text-sm transition-all
                   ${routing === idx
-                    ? 'bg-amber-500/20 text-amber-400 ring-1 ring-amber-500'
+                    ? 'bg-accent-warning/20 text-accent-warning ring-1 ring-accent-warning'
                     : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary'
                   }
                 `}
@@ -272,9 +272,9 @@ export const MakkM3Editor: React.FC<GeneratorEditorProps> = ({ config, onChange 
   return (
     <div className="synth-editor-container bg-dark-bg">
       {/* Header */}
-      <div className="synth-editor-header px-4 py-3 bg-[#1a1a1a]">
+      <div className="synth-editor-header px-4 py-3 bg-dark-bgTertiary">
         <div className="flex items-center gap-3">
-          <div className="p-2 rounded-lg bg-gradient-to-br from-green-500 to-teal-600">
+          <div className="p-2 rounded-lg bg-gradient-to-br from-accent-success to-accent-success">
             <Music size={20} className="text-text-primary" />
           </div>
           <div>
@@ -287,7 +287,7 @@ export const MakkM3Editor: React.FC<GeneratorEditorProps> = ({ config, onChange 
       {/* Content */}
       <div className="p-4 space-y-4">
         {/* Oscillator 1 */}
-        <section className="bg-[#1a1a1a] rounded-xl p-4 border border-dark-border">
+        <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
           <SectionHeader color="#22c55e" title="Oscillator 1" />
           <div className="flex gap-2 mb-3">
             {waveLabels.map((label, idx) => (
@@ -297,7 +297,7 @@ export const MakkM3Editor: React.FC<GeneratorEditorProps> = ({ config, onChange 
                 className={`
                   flex-1 py-1.5 rounded text-xs font-bold transition-all
                   ${osc1Wave === idx
-                    ? 'bg-green-500/20 text-green-400 ring-1 ring-green-500'
+                    ? 'bg-accent-success/20 text-accent-success ring-1 ring-accent-success'
                     : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary'
                   }
                 `}
@@ -321,7 +321,7 @@ export const MakkM3Editor: React.FC<GeneratorEditorProps> = ({ config, onChange 
         </section>
 
         {/* Oscillator 2 */}
-        <section className="bg-[#1a1a1a] rounded-xl p-4 border border-dark-border">
+        <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
           <SectionHeader color="#14b8a6" title="Oscillator 2" />
           <div className="flex gap-2 mb-3">
             {waveLabels.map((label, idx) => (
@@ -331,7 +331,7 @@ export const MakkM3Editor: React.FC<GeneratorEditorProps> = ({ config, onChange 
                 className={`
                   flex-1 py-1.5 rounded text-xs font-bold transition-all
                   ${osc2Wave === idx
-                    ? 'bg-teal-500/20 text-teal-400 ring-1 ring-teal-500'
+                    ? 'bg-accent-success/20 text-accent-success ring-1 ring-accent-success'
                     : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary'
                   }
                 `}
@@ -377,7 +377,7 @@ export const MakkM3Editor: React.FC<GeneratorEditorProps> = ({ config, onChange 
         </section>
 
         {/* Mix + Sub */}
-        <section className="bg-[#1a1a1a] rounded-xl p-4 border border-dark-border">
+        <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
           <SectionHeader color="#10b981" title="Mix & Sub" />
           <div className="flex gap-1 mb-3 flex-wrap">
             {mixTypeLabels.map((label, idx) => (
@@ -387,7 +387,7 @@ export const MakkM3Editor: React.FC<GeneratorEditorProps> = ({ config, onChange 
                 className={`
                   px-2 py-1 rounded text-xs font-bold transition-all
                   ${mixType === idx
-                    ? 'bg-emerald-500/20 text-emerald-400 ring-1 ring-emerald-500'
+                    ? 'bg-accent-success/20 text-accent-success ring-1 ring-accent-success'
                     : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary'
                   }
                 `}
@@ -507,9 +507,9 @@ export const MakkM4Editor: React.FC<GeneratorEditorProps> = ({ config, onChange 
   return (
     <div className="synth-editor-container bg-dark-bg">
       {/* Header */}
-      <div className="synth-editor-header px-4 py-3 bg-[#1a1a1a]">
+      <div className="synth-editor-header px-4 py-3 bg-dark-bgTertiary">
         <div className="flex items-center gap-3">
-          <div className="p-2 rounded-lg bg-gradient-to-br from-indigo-500 to-purple-600">
+          <div className="p-2 rounded-lg bg-gradient-to-br from-accent-primary to-accent-secondary">
             <Layers size={20} className="text-text-primary" />
           </div>
           <div>
@@ -521,12 +521,12 @@ export const MakkM4Editor: React.FC<GeneratorEditorProps> = ({ config, onChange 
 
       <div className="p-4 space-y-4">
         {/* Oscillators */}
-        <section className="bg-[#1a1a1a] rounded-xl p-4 border border-dark-border">
+        <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
           <div className="flex items-center justify-between mb-4">
             <SectionHeader color="#8b5cf6" title="Oscillators" />
             <button
               onClick={() => fileInputRef.current?.click()}
-              className="flex items-center gap-1.5 px-2 py-1 bg-indigo-500/20 text-indigo-400 border border-indigo-500/30 rounded text-[10px] font-bold uppercase hover:bg-indigo-500/30 transition-colors"
+              className="flex items-center gap-1.5 px-2 py-1 bg-accent-primary/20 text-accent-primary border border-accent-primary/30 rounded text-[10px] font-bold uppercase hover:bg-accent-primary/30 transition-colors"
             >
               <FileUp size={12} />
               Import Wave
@@ -600,7 +600,7 @@ export const MakkM4Editor: React.FC<GeneratorEditorProps> = ({ config, onChange 
         </section>
 
         {/* Filter */}
-        <section className="bg-[#1a1a1a] rounded-xl p-4 border border-dark-border">
+        <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
           <SectionHeader color="#ec4899" title="Filter" />
           <div className="flex flex-wrap gap-3 items-end">
             <Knob

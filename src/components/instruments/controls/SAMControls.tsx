@@ -64,8 +64,8 @@ export const SAMControls: React.FC<SAMControlsProps> = ({
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
-            <MessageSquare size={16} className="text-amber-500" />
-            <h3 className="font-bold text-amber-400 uppercase tracking-tight">SAM TEXT</h3>
+            <MessageSquare size={16} className="text-accent-warning" />
+            <h3 className="font-bold text-accent-warning uppercase tracking-tight">SAM TEXT</h3>
           </div>
           <div className="flex items-center gap-3">
             <label className="flex items-center gap-1.5 cursor-pointer">
@@ -84,12 +84,12 @@ export const SAMControls: React.FC<SAMControlsProps> = ({
             type="text"
             value={config.text}
             onChange={(e) => handleTextChange(e.target.value)}
-            className="flex-1 bg-black/40 borderLight rounded-lg px-4 py-3 font-mono text-amber-500 focus:border-amber-500/50 outline-none"
+            className="flex-1 bg-dark-bg/40 borderLight rounded-lg px-4 py-3 font-mono text-accent-warning focus:border-accent-warning/50 outline-none"
             placeholder="COMMODORE SIXTY FOUR"
           />
           <button
             onClick={handleConvertToPhonemes}
-            className="px-4 py-2 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-500 hover:bg-amber-500/20 transition-all flex flex-col items-center justify-center min-w-[80px]"
+            className="px-4 py-2 rounded-lg bg-accent-warning/10 border border-accent-warning/20 text-accent-warning hover:bg-accent-warning/20 transition-all flex flex-col items-center justify-center min-w-[80px]"
             title="Convert plain text to SAM phonemes"
           >
             <Wand2 size={16} className="mb-1" />
@@ -114,12 +114,12 @@ export const SAMControls: React.FC<SAMControlsProps> = ({
         {/* XY Pad for Mouth/Throat */}
         <div className={`p-2 rounded-lg border ${panelBg} flex flex-col items-center`} style={panelStyle}>
           <div className="flex items-center gap-2 mb-2 w-full">
-            <Activity size={16} className="text-amber-500" />
-            <h3 className="font-bold text-amber-400 uppercase tracking-tight">VOCAL CHARACTER</h3>
+            <Activity size={16} className="text-accent-warning" />
+            <h3 className="font-bold text-accent-warning uppercase tracking-tight">VOCAL CHARACTER</h3>
           </div>
           
           <div
-            className="w-full max-w-[200px] aspect-square bg-black/60 rounded-lg borderLight relative cursor-crosshair overflow-hidden touch-none"
+            className="w-full max-w-[200px] aspect-square bg-dark-bg/60 rounded-lg borderLight relative cursor-crosshair overflow-hidden touch-none"
             data-prevent-scroll
             onMouseMove={(e) => {
               if (e.buttons === 1) {
@@ -156,13 +156,13 @@ export const SAMControls: React.FC<SAMControlsProps> = ({
           >
             {/* Grid lines */}
             <div className="absolute inset-0 flex items-center justify-center opacity-10 pointer-events-none">
-              <div className="w-full h-[1px] bg-amber-500" />
-              <div className="h-full w-[1px] bg-amber-500" />
+              <div className="w-full h-[1px] bg-accent-warning" />
+              <div className="h-full w-[1px] bg-accent-warning" />
             </div>
             
             {/* Point */}
             <div 
-              className="absolute w-3 h-3 bg-amber-500 rounded-full shadow-[0_0_10px_rgba(245,158,11,0.8)] -translate-x-1/2 translate-y-1/2"
+              className="absolute w-3 h-3 bg-accent-warning rounded-full shadow-[0_0_10px_rgba(245,158,11,0.8)] -translate-x-1/2 translate-y-1/2"
               style={{ 
                 left: `${(config.mouth / 255) * 100}%`, 
                 bottom: `${(config.throat / 255) * 100}%` 
@@ -177,11 +177,11 @@ export const SAMControls: React.FC<SAMControlsProps> = ({
           <div className="flex flex-wrap gap-4 mt-4">
             <div className="text-center">
               <div className="text-[10px] text-text-muted uppercase font-bold">Mouth</div>
-              <div className="text-xs text-amber-500 font-mono font-bold">{config.mouth}</div>
+              <div className="text-xs text-accent-warning font-mono font-bold">{config.mouth}</div>
             </div>
             <div className="text-center">
               <div className="text-[10px] text-text-muted uppercase font-bold">Throat</div>
-              <div className="text-xs text-amber-500 font-mono font-bold">{config.throat}</div>
+              <div className="text-xs text-accent-warning font-mono font-bold">{config.throat}</div>
             </div>
           </div>
         </div>
@@ -189,8 +189,8 @@ export const SAMControls: React.FC<SAMControlsProps> = ({
         {/* Knobs for Speed/Pitch */}
         <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
           <div className="flex items-center gap-2 mb-2">
-            <Zap size={16} className="text-amber-500" />
-            <h3 className="font-bold text-amber-400 uppercase tracking-tight">PERFORMANCE</h3>
+            <Zap size={16} className="text-accent-warning" />
+            <h3 className="font-bold text-accent-warning uppercase tracking-tight">PERFORMANCE</h3>
           </div>
           <div className="grid grid-cols-4 gap-3 items-center justify-center h-40">
             <Knob
@@ -217,20 +217,20 @@ export const SAMControls: React.FC<SAMControlsProps> = ({
       <div className={`rounded-xl border ${panelBg} overflow-hidden transition-all`} style={panelStyle}>
         <button 
           onClick={() => setShowPhonemes(!showPhonemes)}
-          className="w-full p-3 flex items-center justify-between hover:bg-white/5 transition-colors"
+          className="w-full p-3 flex items-center justify-between hover:bg-dark-bgHover transition-colors"
         >
           <div className="flex items-center gap-2">
-            <Book size={14} className="text-amber-500" />
+            <Book size={14} className="text-accent-warning" />
             <span className="text-[10px] font-bold text-text-secondary uppercase tracking-widest">Phoneme Reference</span>
           </div>
           {showPhonemes ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
         </button>
         
         {showPhonemes && (
-          <div className="p-4 grid grid-cols-2 sm:grid-cols-4 gap-2 border-t border-dark-border bg-black/20">
+          <div className="p-4 grid grid-cols-2 sm:grid-cols-4 gap-2 border-t border-dark-border bg-dark-bg/20">
             {PHONEMES.map(p => (
               <div key={p.code} className="flex flex-col p-1.5 rounded bg-dark-bgSecondary/50 border">
-                <span className="text-[10px] font-bold text-amber-500 font-mono">{p.code}</span>
+                <span className="text-[10px] font-bold text-accent-warning font-mono">{p.code}</span>
                 <span className="text-[8px] text-text-muted uppercase">{p.example}</span>
               </div>
             ))}
@@ -238,10 +238,10 @@ export const SAMControls: React.FC<SAMControlsProps> = ({
         )}
       </div>
 
-      <div className="bg-amber-500/5 border border-amber-500/10 rounded-lg p-3">
+      <div className="bg-accent-warning/5 border border-accent-warning/10 rounded-lg p-3">
         <div className="flex items-start gap-2">
-          <Zap size={14} className="text-amber-400 mt-0.5" />
-          <p className="text-[10px] text-amber-400/70 leading-relaxed uppercase">
+          <Zap size={14} className="text-accent-warning mt-0.5" />
+          <p className="text-[10px] text-accent-warning/70 leading-relaxed uppercase">
             SAM renders a new buffer on every change. Sing mode allows melodic playback via keyboard.
           </p>
         </div>

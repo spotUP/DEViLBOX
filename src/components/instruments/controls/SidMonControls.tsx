@@ -94,7 +94,7 @@ const ARP_COLUMN: ColumnDef[] = [
     label: 'ST',
     charWidth: 3,
     type: 'hex',
-    color: '#ff66aa',
+    color: 'var(--color-error)',
     emptyColor: 'var(--color-border-light)',
     emptyValue: 0,
     hexDigits: 2,

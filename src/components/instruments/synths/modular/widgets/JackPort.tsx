@@ -74,11 +74,11 @@ export const JackPort: React.FC<JackPortProps> = ({
         ref={portElementRef}
         className={`
           relative w-4 h-4 rounded-full cursor-pointer border-2 transition-all flex items-center justify-center
-          ${isWiringSource ? 'ring-2 ring-white ring-offset-1' : ''}
+          ${isWiringSource ? 'ring-2 ring-dark-borderLight ring-offset-1' : ''}
           ${isHovered ? 'scale-125 shadow-lg' : ''}
         `}
         style={{
-          backgroundColor: '#1f2937', // Dark inner background
+          backgroundColor: 'var(--color-bg-hover)', // Dark inner background
           borderColor: color,
           boxShadow: isWiringSource ? `0 0 8px ${color}` : (isConnected ? `0 0 4px ${color}80` : 'none'),
         }}
@@ -88,9 +88,9 @@ export const JackPort: React.FC<JackPortProps> = ({
       >
         {/* Inner hole */}
         <div 
-          className="w-1.5 h-1.5 rounded-full bg-black shadow-inner"
+          className="w-1.5 h-1.5 rounded-full bg-dark-bg shadow-inner"
           style={{
-            backgroundColor: isConnected ? color : '#000',
+            backgroundColor: isConnected ? color: 'var(--color-text-muted)',
             opacity: isConnected ? 0.8 : 0.5
           }}
         />

@@ -58,7 +58,7 @@ const CZ101Slider: React.FC<{
 
         {/* Slider cap (orange) */}
         <div
-          className="absolute w-5 h-2.5 rounded-sm bg-orange-500 border border-orange-700 shadow-md pointer-events-none z-20"
+          className="absolute w-5 h-2.5 rounded-sm bg-accent-warning border border-accent-warning shadow-md pointer-events-none z-20"
           style={{
             top: `${100 - value * 100}%`,
             transform: 'translateY(-50%)',
@@ -88,7 +88,7 @@ const CZ101Button: React.FC<{
 }> = ({ label, active = false, onClick, color = 'gray', small = false, fill = false }) => {
   const colorMap = {
     gray: active ? 'bg-dark-bgActive' : 'bg-dark-bgHover',
-    orange: active ? 'bg-orange-500' : 'bg-orange-600',
+    orange: active ? 'bg-accent-warning' : 'bg-accent-warning',
   };
 
   return (
@@ -141,22 +141,22 @@ export const CZ101Hardware: React.FC<CZ101HardwareProps> = ({
       }}
     >
       {/* Top Panel - Logo & Model */}
-      <div className="px-4 py-2 bg-gradient-to-r from-gray-900 to-gray-800 border-b-2 border-orange-600 flex items-center justify-between">
+      <div className="px-4 py-2 bg-gradient-to-r from-dark-bgSecondary to-dark-bgTertiary border-b-2 border-accent-warning flex items-center justify-between">
         <div className="flex items-center gap-3">
           <div className="text-text-primary font-black text-xl tracking-[0.3em]" style={{ fontFamily: 'sans-serif' }}>
             CASIO
           </div>
         </div>
         <div className="text-right">
-          <div className="text-orange-400 text-xs font-light tracking-[0.3em] uppercase">Phase Distortion</div>
+          <div className="text-accent-warning text-xs font-light tracking-[0.3em] uppercase">Phase Distortion</div>
           <div className="text-text-primary font-black text-3xl tracking-wide">CZ-101</div>
         </div>
       </div>
 
       <div className="p-4">
         {/* Display: the loaded preset */}
-        <div className="mb-4 bg-gradient-to-b from-gray-800 to-gray-900 p-2 rounded border border-dark-borderLight shadow-inner">
-          <div className="bg-amber-900/20 border border-amber-800 rounded p-2 min-h-[60px] font-mono text-xs text-amber-400">
+        <div className="mb-4 bg-gradient-to-b from-dark-bgTertiary to-dark-bgSecondary p-2 rounded border border-dark-borderLight shadow-inner">
+          <div className="bg-accent-warning/10 border border-accent-warning/30 rounded p-2 min-h-[60px] font-mono text-xs text-accent-warning">
             <div className="flex justify-between">
               <span>{ownPatch ? 'USER' : 'FACTORY'}</span>
               <span className="uppercase">{current.patch.name}</span>
@@ -166,19 +166,19 @@ export const CZ101Hardware: React.FC<CZ101HardwareProps> = ({
 
         {/* Preset picker: the Init factory patch, and the User patches imported from SysEx dumps */}
         <div className="mb-4">
-          <div className="text-[10px] font-bold text-orange-400 uppercase tracking-widest mb-2 text-center">Factory</div>
+          <div className="text-[10px] font-bold text-accent-warning uppercase tracking-widest mb-2 text-center">Factory</div>
           <div className="grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-1 mb-3">
             {CZ101_PRESET_BANK.map((entry, index) => (
               <CZ101Button key={entry.patch.name} label={(entry.patch.name ?? '').toUpperCase()} small fill active={!ownPatch && index === program} onClick={() => chooseFactory(index)} />
             ))}
           </div>
-          <div className="text-[10px] font-bold text-orange-400 uppercase tracking-widest mb-2 text-center">User</div>
+          <div className="text-[10px] font-bold text-accent-warning uppercase tracking-widest mb-2 text-center">User</div>
           <div
             data-sample-drop-zone
             onDragOver={(event) => { event.preventDefault(); setDragOver(true); }}
             onDragLeave={() => setDragOver(false)}
             onDrop={onDrop}
-            className={`rounded border border-dashed p-2 ${dragOver ? 'border-orange-400 bg-orange-500/10' : 'border-dark-borderLight'}`}
+            className={`rounded border border-dashed p-2 ${dragOver ? 'border-accent-warning bg-accent-warning/10' : 'border-dark-borderLight'}`}
           >
             {userPatches.length === 0 ? (
               <div className="text-[10px] text-text-secondary text-center mb-2">
@@ -203,7 +203,7 @@ export const CZ101Hardware: React.FC<CZ101HardwareProps> = ({
 
         {/* Sliders: offsets from the preset */}
         <div className="mb-4">
-          <div className="text-[10px] font-bold text-orange-400 uppercase tracking-widest mb-2 text-center">
+          <div className="text-[10px] font-bold text-accent-warning uppercase tracking-widest mb-2 text-center">
             Parameter Control
           </div>
           <div className="flex gap-3 justify-center items-end bg-dark-bgSecondary/30 rounded p-3">
@@ -225,7 +225,7 @@ export const CZ101Hardware: React.FC<CZ101HardwareProps> = ({
 
         {/* Waveform, window, ring modulation */}
         <div className="mb-3">
-          <div className="text-[10px] font-bold text-orange-400 uppercase tracking-widest mb-2 text-center">Waveform</div>
+          <div className="text-[10px] font-bold text-accent-warning uppercase tracking-widest mb-2 text-center">Waveform</div>
           <div className="grid grid-cols-4 gap-1">
             {WAVEFORM_BUTTONS.map((button) => (
               <CZ101Button key={button.value} label={button.label} small active={waveform === button.value} onClick={() => { onParamChange('waveform1', button.value); onParamChange('waveform2', button.value); }} />
@@ -233,7 +233,7 @@ export const CZ101Hardware: React.FC<CZ101HardwareProps> = ({
           </div>
         </div>
         <div className="mb-3">
-          <div className="text-[10px] font-bold text-orange-400 uppercase tracking-widest mb-2 text-center">Window</div>
+          <div className="text-[10px] font-bold text-accent-warning uppercase tracking-widest mb-2 text-center">Window</div>
           <div className="grid grid-cols-3 gap-1">
             {WINDOW_BUTTONS.map((label, value) => (
               <CZ101Button key={label} label={label} small active={windowValue === value} onClick={() => onParamChange('window', value)} />
@@ -245,7 +245,7 @@ export const CZ101Hardware: React.FC<CZ101HardwareProps> = ({
         </div>
       </div>
 
-      <div className="px-4 py-1 bg-black border-t border-dark-border">
+      <div className="px-4 py-1 bg-dark-bg border-t border-dark-border">
         <div className="text-[9px] text-text-muted text-center uppercase tracking-widest">
           Phase Distortion Synthesis - 8 Voices - 1984
         </div>

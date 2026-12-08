@@ -115,7 +115,7 @@ export const WobbleBassControls: React.FC<WobbleBassControlsProps> = ({ config, 
     <div className="flex flex-col gap-2 p-3 rounded-xl select-none" style={{ background: PANEL_BG, fontFamily: 'system-ui' }}>
       {/* ── MODE SELECTOR ─────────────────────────── */}
       <div className="flex items-center gap-3">
-        <span className="text-[11px] font-bold uppercase tracking-widest text-zinc-500">Mode</span>
+        <span className="text-[11px] font-bold uppercase tracking-widest text-text-muted">Mode</span>
         <BtnGroup items={MODES} value={config.mode} onSelect={v => handleModeChange(v)} />
       </div>
 
@@ -203,7 +203,7 @@ export const WobbleBassControls: React.FC<WobbleBassControlsProps> = ({ config, 
           <Toggle on={config.wobbleLFO.enabled} onToggle={() => set(['wobbleLFO', 'enabled'], !configRef.current.wobbleLFO.enabled)} label="On" />
           <BtnGroup items={LFO_SHAPES} labels={LFO_SHAPE_LABELS} value={config.wobbleLFO.shape} onSelect={v => set(['wobbleLFO', 'shape'], v)} />
           <div className="flex items-end gap-1">
-            <span className="text-[9px] text-zinc-500 uppercase">Sync</span>
+            <span className="text-[9px] text-text-muted uppercase">Sync</span>
             <CustomSelect value={config.wobbleLFO.sync} onChange={v => set(['wobbleLFO', 'sync'], v)}
               className="text-[10px] rounded px-1 py-0.5 border-none outline-none" style={{ background: 'var(--color-bg-tertiary)', color: 'var(--color-text-secondary)' }}
               options={SYNC_VALUES.map(s => ({ value: s, label: s }))} />

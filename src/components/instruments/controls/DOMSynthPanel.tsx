@@ -36,23 +36,23 @@ const SECTION_ACCENTS = [
 function getSynthEnclosure(synthName: string): EnclosureColors {
   const name = synthName.toLowerCase();
   if (name.includes('bass') || name.includes('wobble'))
-    return { bg: '#1a0a22', bgEnd: '#100618', accent: '#a855f7', border: '#2a1430' };
+    return { bg: '#1a0a22', bgEnd: '#100618', accent: '#a855f7', border: 'var(--color-border)' };
   if (name.includes('drum') || name.includes('808') || name.includes('membrane'))
-    return { bg: '#2a1008', bgEnd: '#1a0a04', accent: '#ef4444', border: '#3a1a0a' };
+    return { bg: '#2a1008', bgEnd: '#1a0a04', accent: '#ef4444', border: 'var(--color-warning)' };
   if (name.includes('fm') || name.includes('dx') || name.includes('dexed'))
-    return { bg: '#081420', bgEnd: '#040e18', accent: '#22d3ee', border: '#0a1e30' };
+    return { bg: '#081420', bgEnd: '#040e18', accent: '#22d3ee', border: 'var(--color-border)' };
   if (name.includes('pad') || name.includes('ambient') || name.includes('space'))
-    return { bg: '#0e0a20', bgEnd: '#080618', accent: '#6366f1', border: '#1a1430' };
+    return { bg: '#0e0a20', bgEnd: '#080618', accent: '#6366f1', border: 'var(--color-border)' };
   if (name.includes('lead') || name.includes('mono'))
-    return { bg: '#200a18', bgEnd: '#180614', accent: '#ec4899', border: '#301428' };
+    return { bg: '#200a18', bgEnd: '#180614', accent: '#ec4899', border: 'var(--color-border)' };
   if (name.includes('organ') || name.includes('piano') || name.includes('key'))
-    return { bg: '#081a0a', bgEnd: '#041204', accent: '#10b981', border: '#0a2a0e' };
+    return { bg: '#081a0a', bgEnd: '#041204', accent: '#10b981', border: 'var(--color-border)' };
   if (name.includes('pluck') || name.includes('string') || name.includes('guitar'))
-    return { bg: '#201408', bgEnd: '#180e04', accent: '#f59e0b', border: '#301e0a' };
+    return { bg: '#201408', bgEnd: '#180e04', accent: '#f59e0b', border: 'var(--color-border)' };
   if (name.includes('noise') || name.includes('metal'))
-    return { bg: '#141414', bgEnd: '#0a0a0a', accent: '#94a3b8', border: '#282828' };
+    return { bg: '#141414', bgEnd: '#0a0a0a', accent: '#94a3b8', border: 'var(--color-border)' };
   // Default — deep purple
-  return { bg: '#120a1a', bgEnd: '#0a0612', accent: '#8b5cf6', border: '#1e1430' };
+  return { bg: '#120a1a', bgEnd: '#0a0612', accent: '#8b5cf6', border: 'var(--color-border)' };
 }
 
 const ENCLOSURE_SHADOW = [
@@ -155,7 +155,7 @@ export const DOMSynthPanel: React.FC<DOMSynthPanelProps> = ({ layout, config, on
         <div
           data-ui="swatch" className="w-2 h-2 rounded-full flex-shrink-0"
           style={{
-            backgroundColor: '#22ff44',
+            backgroundColor: 'var(--color-success)',
             boxShadow: '0 0 4px 1px rgba(34,255,68,0.5), 0 0 10px 3px rgba(34,255,68,0.15)',
           }}
         />

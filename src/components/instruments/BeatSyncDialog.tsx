@@ -238,8 +238,8 @@ export const BeatSyncDialog: React.FC<BeatSyncDialogProps> = ({
                 className={
                   'px-2 py-1 rounded text-[11px] font-bold transition-colors border ' +
                   (!useCustomRows && targetRows === r
-                    ? 'bg-cyan-500 text-text-primary border-cyan-500'
-                    : 'bg-cyan-500/10 text-cyan-400 border-cyan-500/30 hover:bg-cyan-500/20')
+                    ? 'bg-accent-highlight text-text-primary border-accent-highlight'
+                    : 'bg-accent-highlight/10 text-accent-highlight border-accent-highlight/30 hover:bg-accent-highlight/20')
                 }
               >
                 {r}
@@ -250,8 +250,8 @@ export const BeatSyncDialog: React.FC<BeatSyncDialogProps> = ({
               className={
                 'px-2 py-1 rounded text-[11px] font-bold transition-colors border ' +
                 (useCustomRows
-                  ? 'bg-cyan-500 text-text-primary border-cyan-500'
-                  : 'bg-cyan-500/10 text-cyan-400 border-cyan-500/30 hover:bg-cyan-500/20')
+                  ? 'bg-accent-highlight text-text-primary border-accent-highlight'
+                  : 'bg-accent-highlight/10 text-accent-highlight border-accent-highlight/30 hover:bg-accent-highlight/20')
               }
             >
               Custom
@@ -304,7 +304,7 @@ export const BeatSyncDialog: React.FC<BeatSyncDialogProps> = ({
           </div>
           <div className="flex justify-between">
             <span className="text-text-muted">Target ({effectiveRows} rows)</span>
-            <span className="text-cyan-400">{formatMs(targetDurationMs)}</span>
+            <span className="text-accent-highlight">{formatMs(targetDurationMs)}</span>
           </div>
           <div className="border-t border-dark-border pt-1.5 flex justify-between">
             <span className="text-text-muted">Ratio</span>
@@ -326,7 +326,7 @@ export const BeatSyncDialog: React.FC<BeatSyncDialogProps> = ({
         <button
           onClick={handlePreview}
           disabled={!audioBuffer || isProcessing}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-bold uppercase transition-colors border disabled:opacity-40 disabled:cursor-not-allowed bg-cyan-500/10 text-cyan-400 border-cyan-500/30 hover:bg-cyan-500/20"
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-bold uppercase transition-colors border disabled:opacity-40 disabled:cursor-not-allowed bg-accent-highlight/10 text-accent-highlight border-accent-highlight/30 hover:bg-accent-highlight/20"
         >
           {isPreviewing ? <Square size={11} /> : <Play size={11} />}
           {isPreviewing ? 'Stop' : 'Preview'}

@@ -137,8 +137,8 @@ export const StartrekkerAMControls: React.FC<StartrekkerAMControlsProps> = ({
   useEffect(() => { configRef.current = config; }, [config]);
 
   const { accent: accentColor, knob: knobColor } = useInstrumentColors('#00cccc', { knob: '#00dddd' });
-  const sectionBorder = 'border-[#1a3a3a]';
-  const sectionBg = 'bg-[#0a1a1a]';
+  const sectionBorder = 'border-accent-highlight';
+  const sectionBg = 'bg-dark-bgSecondary';
 
   const updateParam = useCallback((key: keyof StartrekkerAMConfig, value: number) => {
     if (!configRef.current) return;
@@ -261,8 +261,8 @@ export const StartrekkerAMControls: React.FC<StartrekkerAMControlsProps> = ({
       {/* ── Vibrato Section ── */}
       <div className={`p-2 rounded-lg border ${sectionBg} ${sectionBorder}`}>
         <div className="flex items-center gap-2 mb-2">
-          <Waves size={16} style={{ color: '#22c55e' }} />
-          <h3 className="font-bold text-emerald-400">VIBRATO</h3>
+          <Waves size={16} style={{ color: 'var(--color-success)' }} />
+          <h3 className="font-bold text-accent-success">VIBRATO</h3>
         </div>
 
         <div className="flex gap-3 items-center justify-center">

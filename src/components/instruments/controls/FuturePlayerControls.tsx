@@ -119,7 +119,7 @@ export const FuturePlayerControls: React.FC<FuturePlayerControlsProps> = ({
       <div className="p-3 space-y-3 flex-1 min-w-0 overflow-y-auto">
       {/* Type badge */}
       <div className="flex items-center gap-2 text-xs">
-        <span className={`px-2 py-0.5 rounded ${'bg-orange-900/30 text-orange-300'}`}>
+        <span className={`px-2 py-0.5 rounded ${'bg-accent-warning/20 text-accent-warning'}`}>
           {config.isWavetable ? 'Wavetable' : 'PCM Sample'}
         </span>
         {config.sampleSize > 0 && (
@@ -146,7 +146,7 @@ export const FuturePlayerControls: React.FC<FuturePlayerControlsProps> = ({
             onClick={() => setActiveTab(t.id)}
             className={`px-3 py-1 text-xs rounded-t transition-colors ${
               activeTab === t.id
-                ? ('bg-orange-900/40 text-orange-300')
+                ? ('bg-accent-warning/25 text-accent-warning')
                 : 'text-text-muted hover:text-text-primary'
             }`}
           >
@@ -199,8 +199,8 @@ export const FuturePlayerControls: React.FC<FuturePlayerControlsProps> = ({
                   onClick={() => upd('sustainRate', config.sustainRate ^ 0x80)}
                   className={`px-2 py-1 text-xs rounded ${
                     config.sustainRate & 0x80
-                      ? 'bg-red-900/40 text-red-300'
-                      : ('bg-green-900/40 text-green-300')
+                      ? 'bg-accent-error/25 text-accent-error'
+                      : ('bg-accent-success/25 text-accent-success')
                   }`}
                 >
                   {config.sustainRate & 0x80 ? 'Down' : 'Up'}
@@ -238,7 +238,7 @@ export const FuturePlayerControls: React.FC<FuturePlayerControlsProps> = ({
               <div className="text-xs font-semibold text-text-secondary">Pitch Mod 1</div>
               <span className={`text-[9px] px-1.5 py-0.5 rounded ${
                 config.hasPitchMod1
-                  ? ('bg-green-900/40 text-green-300')
+                  ? ('bg-accent-success/25 text-accent-success')
                   : 'bg-dark-bgTertiary text-text-muted'
               }`}>
                 {config.hasPitchMod1 ? 'Active' : 'None'}
@@ -286,7 +286,7 @@ export const FuturePlayerControls: React.FC<FuturePlayerControlsProps> = ({
               <div className="text-xs font-semibold text-text-secondary">Pitch Mod 2</div>
               <span className={`text-[9px] px-1.5 py-0.5 rounded ${
                 config.hasPitchMod2
-                  ? ('bg-green-900/40 text-green-300')
+                  ? ('bg-accent-success/25 text-accent-success')
                   : 'bg-dark-bgTertiary text-text-muted'
               }`}>
                 {config.hasPitchMod2 ? 'Active' : 'None'}
@@ -339,7 +339,7 @@ export const FuturePlayerControls: React.FC<FuturePlayerControlsProps> = ({
               <div className="text-xs font-semibold text-text-secondary">Sample Mod 1</div>
               <span className={`text-[9px] px-1.5 py-0.5 rounded ${
                 config.hasSampleMod1
-                  ? ('bg-green-900/40 text-green-300')
+                  ? ('bg-accent-success/25 text-accent-success')
                   : 'bg-dark-bgTertiary text-text-muted'
               }`}>
                 {config.hasSampleMod1 ? 'Active' : 'None'}
@@ -374,7 +374,7 @@ export const FuturePlayerControls: React.FC<FuturePlayerControlsProps> = ({
               <div className="text-xs font-semibold text-text-secondary">Sample Mod 2</div>
               <span className={`text-[9px] px-1.5 py-0.5 rounded ${
                 config.hasSampleMod2
-                  ? ('bg-green-900/40 text-green-300')
+                  ? ('bg-accent-success/25 text-accent-success')
                   : 'bg-dark-bgTertiary text-text-muted'
               }`}>
                 {config.hasSampleMod2 ? 'Active' : 'None'}

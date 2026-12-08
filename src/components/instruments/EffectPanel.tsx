@@ -356,8 +356,8 @@ export const EffectPanel: React.FC<EffectPanelProps> = ({ instrumentId, effect, 
             px-2 py-0.5 text-xs font-bold border
             ${
               effect.enabled
-                ? 'border-green-500 text-green-300'
-                : 'border-red-500 text-red-300'
+                ? 'border-accent-success text-accent-success'
+                : 'border-accent-error text-accent-error'
             }
           `}
           >

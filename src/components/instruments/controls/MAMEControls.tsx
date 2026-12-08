@@ -108,7 +108,7 @@ export const MAMEControls: React.FC<MAMEControlsProps> = ({
             </p>
           </div>
         </div>
-        <div className={`flex items-center gap-2 px-2 py-1 rounded text-[10px] font-mono ${config.romsLoaded ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'}`}>
+        <div className={`flex items-center gap-2 px-2 py-1 rounded text-[10px] font-mono ${config.romsLoaded ? 'bg-accent-success/20 text-accent-success' : 'bg-accent-error/20 text-accent-error'}`}>
           <Database size={12} />
           {config.romsLoaded ? 'ROMS READY' : 'ROMS MISSING'}
         </div>
@@ -209,7 +209,7 @@ export const MAMEControls: React.FC<MAMEControlsProps> = ({
               color={knobColor}
             />
           </div>
-          <p className="text-[9px] text-text-muted italic p-2 rounded bg-black/20">
+          <p className="text-[9px] text-text-muted italic p-2 rounded bg-dark-bg/20">
             Note: You are directly editing the Ensoniq OTTO registers. Consult the ES5506 datasheet for mapping.
           </p>
         </div>
@@ -252,7 +252,7 @@ export const MAMEControls: React.FC<MAMEControlsProps> = ({
           <Activity size={16} />
           <span className="text-xs font-bold uppercase">Register Live View (HEX)</span>
         </div>
-        <div className="grid grid-cols-8 md:grid-cols-16 gap-1 p-2 bg-black/40 rounded border font-mono text-[9px]">
+        <div className="grid grid-cols-8 md:grid-cols-16 gap-1 p-2 bg-dark-bg/40 rounded border font-mono text-[9px]">
           {Array.from({ length: 32 }).map((_, i) => {
             const val = handle !== 0 ? engine.read(handle, i) : 0;
             return (

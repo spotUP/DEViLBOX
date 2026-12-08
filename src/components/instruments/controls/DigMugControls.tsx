@@ -67,7 +67,7 @@ const ARP_COLUMN: ColumnDef[] = [
     label: 'ST',
     charWidth: 3,
     type: 'hex',
-    color: '#aaff44',
+    color: 'var(--color-success)',
     emptyColor: 'var(--color-border-light)',
     emptyValue: 0,
     hexDigits: 2,

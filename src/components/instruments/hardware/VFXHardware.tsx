@@ -65,7 +65,7 @@ const VFXKnob: React.FC<{
       >
         {/* Knob body */}
         <div
-          className="absolute inset-0 rounded-full border-2 border-black shadow-lg"
+          className="absolute inset-0 rounded-full border-2 border-dark-border shadow-lg"
           style={{
             background: 'radial-gradient(circle at 30% 30%, #303030, #000000)',
           }}
@@ -101,7 +101,7 @@ const VFXButton: React.FC<{
   return (
     <button
       onClick={onClick}
-      className={`${small ? 'text-[8px] px-2 py-1' : 'text-[9px] px-3 py-1.5'} ${active ? 'bg-blue-600' : 'bg-dark-bgHover'} hover:brightness-110 text-text-primary font-bold rounded border border-dark-border shadow-md transition-all ${active ? 'shadow-lg' : ''}`}
+      className={`${small ? 'text-[8px] px-2 py-1' : 'text-[9px] px-3 py-1.5'} ${active ? 'bg-accent-primary' : 'bg-dark-bgHover'} hover:brightness-110 text-text-primary font-bold rounded border border-dark-border shadow-md transition-all ${active ? 'shadow-lg' : ''}`}
     >
       {label}
     </button>
@@ -124,26 +124,26 @@ export const VFXHardware: React.FC<VFXHardwareProps> = ({
       }}
     >
       {/* Top Panel - Logo & Display */}
-      <div className="px-6 py-3 bg-gradient-to-r from-blue-900 via-blue-800 to-blue-900 border-b-2 border-blue-700">
+      <div className="px-6 py-3 bg-gradient-to-r from-accent-primary/20 via-accent-primary/30 to-accent-primary/20 border-b-2 border-accent-primary">
         <div className="flex items-center justify-between mb-3">
           <div>
-            <div className="text-blue-200 text-[10px] font-light tracking-[0.5em] uppercase">Ensoniq</div>
+            <div className="text-accent-primary text-[10px] font-light tracking-[0.5em] uppercase">Ensoniq</div>
             <div className="text-text-primary font-black text-3xl tracking-wider">VFX</div>
-            <div className="text-blue-300 text-[9px] font-light tracking-[0.3em] uppercase">SD Music Synthesizer</div>
+            <div className="text-accent-primary text-[9px] font-light tracking-[0.3em] uppercase">SD Music Synthesizer</div>
           </div>
         </div>
 
         {/* LCD Display */}
-        <div className="bg-gradient-to-b from-blue-950 to-black border-2 border-blue-800 rounded p-3 shadow-inner">
-          <div className="font-mono text-blue-400 text-sm">
+        <div className="bg-gradient-to-b from-accent-primary/20 to-dark-bg border-2 border-accent-primary/30 rounded p-3 shadow-inner">
+          <div className="font-mono text-accent-primary text-sm">
             <div className="flex justify-between mb-1">
               <span>PROG: 042</span>
               <span>TRANSWAVES</span>
             </div>
-            <div className="text-xs text-blue-500 opacity-80">
+            <div className="text-xs text-accent-primary opacity-80">
               <span>Wave: Piano →  Strings</span>
             </div>
-            <div className="text-[10px] text-blue-600 mt-1">
+            <div className="text-[10px] text-accent-primary mt-1">
               <span>ENV1: ▁▃▅█▇▅▃▁</span>
               <span className="ml-4">ENV2: ▁▂▃▄▅▆▇█</span>
             </div>
@@ -152,10 +152,10 @@ export const VFXHardware: React.FC<VFXHardwareProps> = ({
       </div>
 
       {/* Main Control Panel */}
-      <div className="p-6 bg-gradient-to-b from-gray-900 to-black">
+      <div className="p-6 bg-gradient-to-b from-dark-bgSecondary to-dark-bg">
         {/* Oscillator Section */}
         <div className="mb-6">
-          <div className="text-xs font-bold text-blue-400 uppercase tracking-widest mb-3 pb-1 border-b border-dark-border">
+          <div className="text-xs font-bold text-accent-primary uppercase tracking-widest mb-3 pb-1 border-b border-dark-border">
             Oscillator / Wave
           </div>
           <div className="flex gap-5 justify-center">
@@ -194,7 +194,7 @@ export const VFXHardware: React.FC<VFXHardwareProps> = ({
 
         {/* Filter Section */}
         <div className="mb-6">
-          <div className="text-xs font-bold text-blue-400 uppercase tracking-widest mb-3 pb-1 border-b border-dark-border">
+          <div className="text-xs font-bold text-accent-primary uppercase tracking-widest mb-3 pb-1 border-b border-dark-border">
             Filter
           </div>
           <div className="flex gap-5 justify-center">
@@ -227,7 +227,7 @@ export const VFXHardware: React.FC<VFXHardwareProps> = ({
 
         {/* Envelope & Amp Section */}
         <div className="mb-6">
-          <div className="text-xs font-bold text-blue-400 uppercase tracking-widest mb-3 pb-1 border-b border-dark-border">
+          <div className="text-xs font-bold text-accent-primary uppercase tracking-widest mb-3 pb-1 border-b border-dark-border">
             Envelope / Amp
           </div>
           <div className="flex gap-5 justify-center">
@@ -266,7 +266,7 @@ export const VFXHardware: React.FC<VFXHardwareProps> = ({
 
         {/* Effects */}
         <div className="mb-4">
-          <div className="text-xs font-bold text-blue-400 uppercase tracking-widest mb-3 pb-1 border-b border-dark-border">
+          <div className="text-xs font-bold text-accent-primary uppercase tracking-widest mb-3 pb-1 border-b border-dark-border">
             Effects
           </div>
           <div className="flex gap-5 justify-center">
@@ -312,7 +312,7 @@ export const VFXHardware: React.FC<VFXHardwareProps> = ({
       </div>
 
       {/* Bottom Info */}
-      <div className="px-4 py-1 bg-black border-t border-dark-border">
+      <div className="px-4 py-1 bg-dark-bg border-t border-dark-border">
         <div className="text-[9px] text-text-muted text-center uppercase tracking-widest">
           Wavetable Synthesis • 21 Voices • 32 Oscillators • 1989
         </div>

@@ -161,7 +161,7 @@ export const BuzzmachineEditor: React.FC<BuzzmachineEditorProps> = ({
                       className={`
                         w-full py-2 px-2 rounded font-bold text-[10px] transition-all
                         ${currentValue === 1
-                          ? 'bg-green-600/20 text-green-400 ring-1 ring-green-500'
+                          ? 'bg-accent-success/20 text-accent-success ring-1 ring-accent-success'
                           : 'bg-dark-bgTertiary text-text-muted hover:bg-dark-bgHover'
                         }
                       `}
@@ -198,9 +198,9 @@ export const BuzzmachineEditor: React.FC<BuzzmachineEditorProps> = ({
       </section>
 
       {/* Help Text */}
-      <div className="bg-blue-900/10 rounded-xl p-4 border border-blue-900/30">
-        <p className="text-xs text-blue-300/80 leading-relaxed italic">
-          <span className="text-blue-400 font-bold not-italic">TIP:</span> {getHelpText()}
+      <div className="bg-accent-primary/5 rounded-xl p-4 border border-accent-primary/20">
+        <p className="text-xs text-accent-primary/80 leading-relaxed italic">
+          <span className="text-accent-primary font-bold not-italic">TIP:</span> {getHelpText()}
         </p>
       </div>
     </div>

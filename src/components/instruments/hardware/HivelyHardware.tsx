@@ -327,7 +327,7 @@ export const HivelyHardware: React.FC<HivelyHardwareProps> = ({ config, onChange
       {/* Canvas is 800×480 fixed — allow horizontal scroll on narrow panels */}
       <div
         ref={containerRef}
-        className="relative bg-black overflow-auto"
+        className="relative bg-dark-bg overflow-auto"
         style={{ maxWidth: '100%' }}
         onClick={() => canvasRef.current?.focus()}
         onMouseEnter={() => canvasRef.current?.focus()}
@@ -342,7 +342,7 @@ export const HivelyHardware: React.FC<HivelyHardwareProps> = ({ config, onChange
         )}
       </div>
       {error && (
-        <div className="text-red-400 text-sm mt-2 text-center self-center">
+        <div className="text-accent-error text-sm mt-2 text-center self-center">
           Failed to load hardware UI: {error}
         </div>
       )}

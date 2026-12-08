@@ -316,7 +316,7 @@ export const TFMXControls: React.FC<TFMXControlsProps> = ({ config, onChange, ua
   }, []);
 
   const { accent, dim, panelBg, panelStyle } = useInstrumentColors('#ff6644', { dim: '#331100' });
-  const inputBg  = '#0e0500';
+  const inputBg  = 'var(--color-bg-tertiary)';
 
   const readonly = !onChange;
 
@@ -503,7 +503,7 @@ export const TFMXControls: React.FC<TFMXControlsProps> = ({ config, onChange, ua
             ))}
           </div>
           {hdr.sndSeqNum >= config.sndSeqsCount && (
-            <div className="mt-2 text-[9px]" style={{ color: '#ff6644' }}>
+            <div className="mt-2 text-[9px]" style={{ color: 'var(--color-error)' }}>
               Warning: SndSeq #{hdr.sndSeqNum} is out of range (max {config.sndSeqsCount - 1})
             </div>
           )}

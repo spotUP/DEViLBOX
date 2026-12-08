@@ -15,7 +15,7 @@ interface SegmentButtonProps {
 }
 
 export const SegmentButton: React.FC<SegmentButtonProps> = React.memo(({
-  labels, value, onChange, activeClass = 'bg-amber-600 text-black',
+  labels, value, onChange, activeClass = 'bg-accent-warning text-text-inverse',
 }) => (
   <div className="flex gap-1 flex-wrap">
     {labels.map((label, i) => (

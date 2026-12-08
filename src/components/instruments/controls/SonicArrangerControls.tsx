@@ -66,7 +66,7 @@ const ARP_COLUMN: ColumnDef[] = [
     label: 'ST',
     charWidth: 2,
     type: 'hex',
-    color: '#ffcc66',
+    color: 'var(--color-warning)',
     emptyColor: '#334455',
     emptyValue: undefined,
     hexDigits: 2,
@@ -80,7 +80,7 @@ const ADSR_COLUMN: ColumnDef[] = [
     label: 'Vol',
     charWidth: 2,
     type: 'hex',
-    color: '#66ffaa',
+    color: 'var(--color-success)',
     emptyColor: '#334455',
     emptyValue: undefined,
     hexDigits: 2,
@@ -94,7 +94,7 @@ const AMF_COLUMN: ColumnDef[] = [
     label: 'Pit',
     charWidth: 2,
     type: 'hex',
-    color: '#ff88cc',
+    color: 'var(--color-accent-secondary)',
     emptyColor: '#334455',
     emptyValue: undefined,
     hexDigits: 2,
@@ -737,8 +737,8 @@ export const SonicArrangerControls: React.FC<SonicArrangerControlsProps> = ({
             title="MIDI note (0-95) for preview audition"
             style={{
               width: '40px', fontSize: '10px', padding: '3px 4px',
-              background: 'var(--color-bg)', color: '#c084fc',
-              border: '1px solid #c084fc', borderRadius: '3px',
+              background: 'var(--color-bg)', color: 'var(--color-accent-secondary)',
+              border: '1px solid var(--color-accent-secondary)', borderRadius: '3px',
               fontFamily: 'inherit', textAlign: 'center',
             }}
           />

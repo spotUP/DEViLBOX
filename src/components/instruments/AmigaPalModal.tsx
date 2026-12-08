@@ -468,7 +468,7 @@ export const AmigaPalModal: React.FC<AmigaPalModalProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[99990] flex items-center justify-center bg-black/90 p-4">
+    <div className="fixed inset-0 z-[99990] flex items-center justify-center bg-dark-bg/90 p-4">
       <div className="w-full max-w-[640px] max-h-full bg-ft2-bg flex flex-col overflow-hidden text-ft2-text font-mono text-xs border-2 border-ft2-border rounded shadow-2xl">
         {/* Title Bar */}
         <div className="flex items-center justify-between px-3 py-2 border-b-2 border-ft2-border bg-ft2-header">
@@ -573,7 +573,7 @@ export const AmigaPalModal: React.FC<AmigaPalModalProps> = ({
               {/* Status */}
               <div className="pt-1">
                 <strong className="text-ft2-textDim">
-                  STATUS: <span className="text-pink-400">{statusMessage}</span>
+                  STATUS: <span className="text-accent-secondary">{statusMessage}</span>
                 </strong>
               </div>
             </div>
@@ -713,7 +713,7 @@ export const AmigaPalModal: React.FC<AmigaPalModalProps> = ({
                 <div
                   key={sample.id}
                   className={`relative px-3 py-2 ${index % 2 === 1 ? 'bg-ft2-bgSecondary' : ''} ${
-                    isSelected ? 'outline outline-2 outline-orange-500 bg-ft2-header/30' : ''
+                    isSelected ? 'outline outline-2 outline-accent-warning bg-ft2-header/30' : ''
                   }`}
                   onClick={() => setSelectedIndex(index)}
                   style={{

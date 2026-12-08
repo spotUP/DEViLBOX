@@ -296,8 +296,8 @@ export const DeltaMusic2Controls: React.FC<DeltaMusic2ControlsProps> = ({
               const isLoop  = entry === 0xFF;
               const isWave  = entry < 0xFF;
 
-              let bg = '#0a0e14';
-              let textColor = '#555';
+              let bg = 'var(--color-bg)';
+              let textColor = 'var(--color-text-muted)';
 
               if (isWave) {
                 bg = accent + '1a';

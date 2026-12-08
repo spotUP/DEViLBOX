@@ -535,12 +535,12 @@ export const PreTrackerControls: React.FC<PreTrackerControlsProps> = ({
               style={{ borderColor: dimColor, color: 'var(--color-text-muted)' }}>
               {Object.entries(INST_CMD_NAMES).map(([code, name]) => (
                 <span key={code}>
-                  <span style={{ color: '#8cf' }}>{parseInt(code).toString(16).toUpperCase()}</span>
+                  <span style={{ color: 'var(--color-accent)' }}>{parseInt(code).toString(16).toUpperCase()}</span>
                   ={name}
                 </span>
               ))}
-              <span><span style={{ color: '#ff8' }}>S</span>=Stitch (chain)</span>
-              <span><span style={{ color: '#f88' }}>P</span>=Pin pitch</span>
+              <span><span style={{ color: 'var(--color-warning)' }}>S</span>=Stitch (chain)</span>
+              <span><span style={{ color: 'var(--color-error)' }}>P</span>=Pin pitch</span>
             </div>
           </>
         )}

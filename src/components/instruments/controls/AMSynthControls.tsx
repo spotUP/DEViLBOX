@@ -134,7 +134,7 @@ export const AMSynthControls: React.FC<AMSynthControlsProps> = ({ config, onChan
   }, [onChange]);
 
   const { knob: knobColor } = useInstrumentColors('#88ff88');
-  const headerColor = 'text-green-400';
+  const headerColor = 'text-accent-success';
 
   const merged = { ...DEFAULT_AMSYNTH, ...config };
 

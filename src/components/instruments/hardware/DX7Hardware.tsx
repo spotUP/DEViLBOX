@@ -49,7 +49,7 @@ const DX7Slider: React.FC<{
         />
 
         <div
-          className="absolute w-5 h-2.5 rounded-sm bg-green-500 border border-green-700 shadow-md pointer-events-none z-20"
+          className="absolute w-5 h-2.5 rounded-sm bg-accent-success border border-accent-success shadow-md pointer-events-none z-20"
           style={{
             top: `${100 - value * 100}%`,
             transform: 'translateY(-50%)',
@@ -76,7 +76,7 @@ const DX7Button: React.FC<{
 }> = ({ label, active = false, onClick, small = false, color = 'gray' }) => {
   const colorMap = {
     gray: active ? 'bg-dark-bgActive' : 'bg-dark-bgHover',
-    green: active ? 'bg-green-600' : 'bg-green-700',
+    green: active ? 'bg-accent-success' : 'bg-accent-success',
   };
 
   return (
@@ -105,7 +105,7 @@ export const DX7Hardware: React.FC<DX7HardwareProps> = ({
       }}
     >
       {/* Top Panel - Logo & LCD */}
-      <div className="px-6 py-3 bg-gradient-to-r from-gray-900 to-gray-800 border-b-2 border-dark-borderLight">
+      <div className="px-6 py-3 bg-gradient-to-r from-dark-bgSecondary to-dark-bgTertiary border-b-2 border-dark-borderLight">
         <div className="flex items-center justify-between mb-3">
           <div>
             <div className="text-text-secondary text-[10px] font-light tracking-[0.5em] uppercase">Yamaha</div>
@@ -115,17 +115,17 @@ export const DX7Hardware: React.FC<DX7HardwareProps> = ({
         </div>
 
         {/* LCD Display */}
-        <div className="bg-gradient-to-b from-green-950 to-black border-2 border-green-800 rounded p-3 shadow-inner">
-          <div className="font-mono text-green-400 text-sm">
+        <div className="bg-gradient-to-b from-accent-success/20 to-dark-bg border-2 border-accent-success/30 rounded p-3 shadow-inner">
+          <div className="font-mono text-accent-success text-sm">
             <div className="flex justify-between mb-1">
               <span>VOICE: 01</span>
               <span>E.PIANO 1</span>
             </div>
-            <div className="text-xs text-green-500 opacity-80 grid grid-cols-2 gap-2">
+            <div className="text-xs text-accent-success opacity-80 grid grid-cols-2 gap-2">
               <span>ALG: 05</span>
               <span>FBK: 7</span>
             </div>
-            <div className="text-[10px] text-green-600 mt-1 flex gap-4">
+            <div className="text-[10px] text-accent-success mt-1 flex gap-4">
               <span>OP1█ OP2█ OP3▓ OP4▓ OP5░ OP6░</span>
             </div>
           </div>
@@ -133,7 +133,7 @@ export const DX7Hardware: React.FC<DX7HardwareProps> = ({
       </div>
 
       {/* Main Control Panel */}
-      <div className="p-6 bg-gradient-to-b from-gray-400 to-gray-500">
+      <div className="p-6 bg-gradient-to-b from-dark-bgActive to-dark-bgActive">
         {/* Operator Sliders */}
         <div className="mb-6">
           <div className="text-xs font-bold text-text-muted uppercase tracking-widest mb-3 pb-1 border-b border-dark-borderLight">
@@ -216,21 +216,21 @@ export const DX7Hardware: React.FC<DX7HardwareProps> = ({
         {/* Algorithm Display */}
         <div className="mt-4 p-3 bg-dark-bgHover rounded border border-dark-border">
           <div className="text-[9px] text-text-secondary uppercase tracking-wide mb-2 text-center">Algorithm 5</div>
-          <div className="flex justify-center gap-2 text-[10px] font-mono text-green-400">
+          <div className="flex justify-center gap-2 text-[10px] font-mono text-accent-success">
             <div className="flex flex-col items-center gap-1">
-              <div className="w-6 h-6 border-2 border-green-400 rounded flex items-center justify-center">6</div>
-              <div className="h-4 w-0.5 bg-green-400"></div>
-              <div className="w-6 h-6 border-2 border-green-400 rounded flex items-center justify-center">5</div>
+              <div className="w-6 h-6 border-2 border-accent-success rounded flex items-center justify-center">6</div>
+              <div className="h-4 w-0.5 bg-accent-success"></div>
+              <div className="w-6 h-6 border-2 border-accent-success rounded flex items-center justify-center">5</div>
             </div>
             <div className="flex flex-col items-center gap-1">
-              <div className="w-6 h-6 border-2 border-green-400 rounded flex items-center justify-center">4</div>
-              <div className="h-4 w-0.5 bg-green-400"></div>
-              <div className="w-6 h-6 border-2 border-green-400 rounded flex items-center justify-center">3</div>
+              <div className="w-6 h-6 border-2 border-accent-success rounded flex items-center justify-center">4</div>
+              <div className="h-4 w-0.5 bg-accent-success"></div>
+              <div className="w-6 h-6 border-2 border-accent-success rounded flex items-center justify-center">3</div>
             </div>
             <div className="flex flex-col items-center gap-1">
-              <div className="w-6 h-6 border-2 border-green-400 rounded flex items-center justify-center">2</div>
-              <div className="h-4 w-0.5 bg-green-400"></div>
-              <div className="w-6 h-6 border-2 border-green-400 rounded flex items-center justify-center">1</div>
+              <div className="w-6 h-6 border-2 border-accent-success rounded flex items-center justify-center">2</div>
+              <div className="h-4 w-0.5 bg-accent-success"></div>
+              <div className="w-6 h-6 border-2 border-accent-success rounded flex items-center justify-center">1</div>
             </div>
           </div>
         </div>

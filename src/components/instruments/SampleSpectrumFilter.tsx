@@ -389,9 +389,9 @@ export const SampleSpectrumFilter: React.FC<SampleSpectrumFilterProps> = ({
   ];
 
   return (
-    <div className="mt-2 border border-blue-500/20 rounded bg-dark-bgTertiary/50">
+    <div className="mt-2 border border-accent-primary/20 rounded bg-dark-bgTertiary/50">
       {/* ── Preset bar ──────────────────────────────────────────── */}
-      <div className="flex items-center gap-2 px-3 py-2 border-b border-blue-500/10">
+      <div className="flex items-center gap-2 px-3 py-2 border-b border-accent-primary/10">
         <span className="text-[10px] font-bold uppercase text-text-muted mr-1">Preset:</span>
         {PRESETS.map(({ key, label }) => (
           <button
@@ -400,8 +400,8 @@ export const SampleSpectrumFilter: React.FC<SampleSpectrumFilterProps> = ({
             className={
               'px-2 py-0.5 rounded text-[10px] font-bold uppercase transition-colors ' +
               (preset === key
-                ? 'bg-blue-500 text-text-primary'
-                : 'bg-blue-500/10 text-blue-400 border border-blue-500/30 hover:bg-blue-500/20')
+                ? 'bg-accent-primary text-text-primary'
+                : 'bg-accent-primary/10 text-accent-primary border border-accent-primary/30 hover:bg-accent-primary/20')
             }
           >
             {label}
@@ -416,9 +416,9 @@ export const SampleSpectrumFilter: React.FC<SampleSpectrumFilterProps> = ({
             step={1}
             value={cutoff}
             onChange={handleCutoffChange}
-            className="w-32 accent-blue-500"
+            className="w-32 accent-accent-primary"
           />
-          <span className="text-[10px] font-mono text-blue-400 w-14 text-right">
+          <span className="text-[10px] font-mono text-accent-primary w-14 text-right">
             {cutoff >= 1000 ? `${(cutoff / 1000).toFixed(1)} kHz` : `${cutoff} Hz`}
           </span>
         </div>
@@ -438,7 +438,7 @@ export const SampleSpectrumFilter: React.FC<SampleSpectrumFilterProps> = ({
       />
 
       {/* ── Action bar ──────────────────────────────────────────── */}
-      <div className="flex items-center justify-between px-3 py-2 border-t border-blue-500/10">
+      <div className="flex items-center justify-between px-3 py-2 border-t border-accent-primary/10">
         <span className="text-[10px] text-text-muted">
           Click to add point &nbsp;·&nbsp; Drag to move &nbsp;·&nbsp; Right-click to delete
         </span>
@@ -451,7 +451,7 @@ export const SampleSpectrumFilter: React.FC<SampleSpectrumFilterProps> = ({
             size="sm"
             onClick={handlePreview}
             disabled={!audioBuffer}
-            className={isPreviewing ? 'text-blue-400' : ''}
+            className={isPreviewing ? 'text-accent-primary' : ''}
           >
             {isPreviewing ? 'Stop' : 'Preview'}
           </Button>

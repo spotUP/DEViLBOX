@@ -128,7 +128,7 @@ export const ArpeggioGrid: React.FC<ArpeggioGridProps> = ({
               p-1 transition-colors
               ${steps.length <= 1
                 ? 'text-text-muted cursor-not-allowed'
-                : 'text-text-muted hover:text-red-400'
+                : 'text-text-muted hover:text-accent-error'
               }
             `}
             title="Remove step"
@@ -142,7 +142,7 @@ export const ArpeggioGrid: React.FC<ArpeggioGridProps> = ({
               p-1 transition-colors
               ${steps.length >= maxSteps
                 ? 'text-text-muted cursor-not-allowed'
-                : 'text-text-muted hover:text-green-400'
+                : 'text-text-muted hover:text-accent-success'
               }
             `}
             title="Add step"

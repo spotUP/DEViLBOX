@@ -145,7 +145,7 @@ export const UnifiedSIDEditor: React.FC<Props> = ({ adapter }) => {
     if (tableDefs.length === 0) return null;
 
     return (
-      <div className="flex flex-1 min-h-0 gap-px" style={{ background: '#111' }}>
+      <div className="flex flex-1 min-h-0 gap-px" style={{ background: 'var(--color-bg-secondary)' }}>
         {tableDefs.map((td) => {
           const tbl = adapter.getTable(td.key);
           if (!tbl) return null;
@@ -164,7 +164,7 @@ export const UnifiedSIDEditor: React.FC<Props> = ({ adapter }) => {
 
           return (
             <div key={td.key} className="flex flex-col flex-1 min-w-0">
-              <div className="flex items-center gap-1 px-1 py-0.5" style={{ background: '#060a08' }}>
+              <div className="flex items-center gap-1 px-1 py-0.5" style={{ background: 'var(--color-bg)' }}>
                 <span className="text-[9px] font-bold uppercase" style={{ color: td.color }}>{td.label}</span>
                 <span className="text-[8px] font-mono" style={{ color: td.color, opacity: 0.6 }}>${hex2(ptr)}</span>
               </div>

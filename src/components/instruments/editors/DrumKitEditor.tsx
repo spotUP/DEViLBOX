@@ -290,7 +290,7 @@ export const DrumKitEditor: React.FC<DrumKitEditorProps> = ({ instrument, onUpda
                         </span>
                       )}
                       {mapping.volumeOffset !== 0 && (
-                        <span className="text-[10px] text-blue-400">
+                        <span className="text-[10px] text-accent-primary">
                           {mapping.volumeOffset > 0 ? '+' : ''}{mapping.volumeOffset}dB
                         </span>
                       )}

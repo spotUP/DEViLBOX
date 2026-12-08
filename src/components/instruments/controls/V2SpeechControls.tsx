@@ -57,8 +57,8 @@ export const V2SpeechControls: React.FC<V2SpeechControlsProps> = ({
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
-            <MessageSquare size={16} className="text-amber-500" />
-            <h3 className="font-bold text-amber-400 uppercase tracking-tight">V2 SPEECH TEXT</h3>
+            <MessageSquare size={16} className="text-accent-warning" />
+            <h3 className="font-bold text-accent-warning uppercase tracking-tight">V2 SPEECH TEXT</h3>
           </div>
           <label className="flex items-center gap-1.5 cursor-pointer">
             <Toggle label="Sing Mode" value={config.singMode} onChange={(v) => onChange({ singMode: v })} size="sm" hideLabel />
@@ -71,12 +71,12 @@ export const V2SpeechControls: React.FC<V2SpeechControlsProps> = ({
             type="text"
             value={config.text}
             onChange={(e) => onChange({ text: e.target.value })}
-            className="flex-1 bg-black/40 borderLight rounded-lg px-4 py-3 font-mono text-amber-500 focus:border-amber-500/50 outline-none"
+            className="flex-1 bg-dark-bg/40 borderLight rounded-lg px-4 py-3 font-mono text-accent-warning focus:border-accent-warning/50 outline-none"
             placeholder="HELLO WORLD"
           />
           <button
             onClick={handleConvertToPhonemes}
-            className="px-4 py-2 rounded-lg bg-amber-500/10 border border-amber-500/20 text-amber-500 hover:bg-amber-500/20 transition-all flex flex-col items-center justify-center min-w-[80px]"
+            className="px-4 py-2 rounded-lg bg-accent-warning/10 border border-accent-warning/20 text-accent-warning hover:bg-accent-warning/20 transition-all flex flex-col items-center justify-center min-w-[80px]"
             title="Convert plain text to phonemes"
           >
             <Wand2 size={16} className="mb-1" />
@@ -102,8 +102,8 @@ export const V2SpeechControls: React.FC<V2SpeechControlsProps> = ({
       {/* Voice Parameters */}
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center gap-2 mb-2">
-          <Activity size={16} className="text-amber-500" />
-          <h3 className="font-bold text-amber-400 uppercase tracking-tight">VOICE PARAMETERS</h3>
+          <Activity size={16} className="text-accent-warning" />
+          <h3 className="font-bold text-accent-warning uppercase tracking-tight">VOICE PARAMETERS</h3>
         </div>
 
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -138,20 +138,20 @@ export const V2SpeechControls: React.FC<V2SpeechControlsProps> = ({
       <div className={`rounded-xl border ${panelBg} overflow-hidden transition-all`} style={panelStyle}>
         <button
           onClick={() => setShowPhonemes(!showPhonemes)}
-          className="w-full p-3 flex items-center justify-between hover:bg-white/5 transition-colors"
+          className="w-full p-3 flex items-center justify-between hover:bg-dark-bgHover transition-colors"
         >
           <div className="flex items-center gap-2">
-            <Book size={14} className="text-amber-500" />
+            <Book size={14} className="text-accent-warning" />
             <span className="text-[10px] font-bold text-text-secondary uppercase tracking-widest">Phoneme Reference</span>
           </div>
           {showPhonemes ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
         </button>
 
         {showPhonemes && (
-          <div className="p-4 grid grid-cols-2 sm:grid-cols-4 gap-2 border-t border-dark-border bg-black/20">
+          <div className="p-4 grid grid-cols-2 sm:grid-cols-4 gap-2 border-t border-dark-border bg-dark-bg/20">
             {PHONEMES.map(p => (
               <div key={p.code} className="flex flex-col p-1.5 rounded bg-dark-bgSecondary/50 border">
-                <span className="text-[10px] font-bold text-amber-500 font-mono">{p.code}</span>
+                <span className="text-[10px] font-bold text-accent-warning font-mono">{p.code}</span>
                 <span className="text-[8px] text-text-muted uppercase">{p.example}</span>
               </div>
             ))}
@@ -159,10 +159,10 @@ export const V2SpeechControls: React.FC<V2SpeechControlsProps> = ({
         )}
       </div>
 
-      <div className="bg-amber-500/5 border border-amber-500/10 rounded-lg p-3">
+      <div className="bg-accent-warning/5 border border-accent-warning/10 rounded-lg p-3">
         <div className="flex items-start gap-2">
-          <Zap size={14} className="text-amber-400 mt-0.5" />
-          <p className="text-[10px] text-amber-400/70 leading-relaxed uppercase">
+          <Zap size={14} className="text-accent-warning mt-0.5" />
+          <p className="text-[10px] text-accent-warning/70 leading-relaxed uppercase">
             V2 Speech uses the SAM engine. Sing Mode tracks keyboard notes to change pitch. Formant shift adjusts voice character from male to female.
           </p>
         </div>

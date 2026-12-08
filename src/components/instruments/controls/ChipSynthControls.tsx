@@ -268,7 +268,7 @@ export const ChipSynthControls: React.FC<ChipSynthControlsProps> = ({
               value={textValue}
               placeholder={param.placeholder || (showPhonemes ? 'Phonemes: [HEH4LOW] [WERLD] ...' : 'Enter text to speak')}
               accent={accentColor}
-              border={showPhonemes ? '#ff6b00' : panelBorder}
+              border={showPhonemes ? 'var(--color-warning)' : panelBorder}
               onCommit={(text) => onTextChange?.(paramKey, text)}
               onSpeak={(text) => { if (isSpeechText) onSpeak?.(text); }}
             />

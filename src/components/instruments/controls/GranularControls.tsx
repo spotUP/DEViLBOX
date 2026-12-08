@@ -69,7 +69,7 @@ export const GranularControls: React.FC<GranularControlsProps> = ({
             onClick={() => update('reverse', !config.reverse)}
             className={`px-3 py-2 rounded text-xs font-bold transition-all ${
               config.reverse
-                ? 'bg-purple-500/20 border border-purple-500 text-purple-400'
+                ? 'bg-accent-secondary/20 border border-accent-secondary text-accent-secondary'
                 : 'bg-dark-bgTertiary borderLight text-text-secondary hover:border-dark-borderLight'
             }`}
           >

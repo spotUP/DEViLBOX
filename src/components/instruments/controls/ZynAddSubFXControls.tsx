@@ -44,7 +44,7 @@ const VoiceControls: React.FC<VoiceControlsProps> = React.memo(({
       <div className="flex flex-col items-center gap-1">
         <span className="text-[10px] text-text-muted">Wave</span>
         <SegmentButton labels={WAVE_LABELS} value={merged[waveKey] as number}
-          onChange={(v) => update(waveKey, v)} activeClass="bg-emerald-600 text-white" />
+          onChange={(v) => update(waveKey, v)} activeClass="bg-accent-success text-text-primary" />
       </div>
       <Knob label="Volume" value={merged[volKey] as number} min={0} max={1} defaultValue={0}
         onChange={(v) => update(volKey, v)} color="#f43f5e" />
@@ -85,7 +85,7 @@ export const ZynAddSubFXControls: React.FC<ZynAddSubFXControlsProps> = ({ config
             onClick={() => setActiveTab(i)}
             className={`px-3 py-1.5 text-xs font-bold rounded-t transition-all ${
               activeTab === i
-                ? 'bg-rose-600 text-white'
+                ? 'bg-accent-error text-text-primary'
                 : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover'
             }`}
           >
@@ -97,13 +97,13 @@ export const ZynAddSubFXControls: React.FC<ZynAddSubFXControlsProps> = ({ config
       {/* TAB: ADDsynth */}
       {activeTab === 0 && (
         <div className="flex flex-col gap-3">
-          <div className="p-2 rounded-lg border bg-[#1a1a1a] border-rose-900/30">
+          <div className="p-2 rounded-lg border bg-dark-bgTertiary border-accent-error/20">
             <div className="flex items-center gap-4 mb-3">
-              <h3 className="font-bold uppercase tracking-tight text-sm text-rose-400">ADDsynth</h3>
+              <h3 className="font-bold uppercase tracking-tight text-sm text-accent-error">ADDsynth</h3>
               <button
                 onClick={() => updateParam('addEnable', merged.addEnable ? 0 : 1)}
                 className={`px-3 py-1 text-xs font-bold rounded transition-all ${
-                  merged.addEnable ? 'bg-rose-500 text-white' : 'bg-dark-bgTertiary text-text-secondary'
+                  merged.addEnable ? 'bg-accent-error text-text-primary' : 'bg-dark-bgTertiary text-text-secondary'
                 }`}
               >
                 {merged.addEnable ? 'ON' : 'OFF'}
@@ -135,13 +135,13 @@ export const ZynAddSubFXControls: React.FC<ZynAddSubFXControlsProps> = ({ config
 
       {/* TAB: SUBsynth */}
       {activeTab === 1 && (
-        <div className="p-2 rounded-lg border bg-[#1a1a1a] border-rose-900/30">
+        <div className="p-2 rounded-lg border bg-dark-bgTertiary border-accent-error/20">
           <div className="flex items-center gap-4 mb-3">
-            <h3 className="font-bold uppercase tracking-tight text-sm text-rose-400">SUBsynth</h3>
+            <h3 className="font-bold uppercase tracking-tight text-sm text-accent-error">SUBsynth</h3>
             <button
               onClick={() => updateParam('subEnable', merged.subEnable ? 0 : 1)}
               className={`px-3 py-1 text-xs font-bold rounded transition-all ${
-                merged.subEnable ? 'bg-rose-500 text-white' : 'bg-dark-bgTertiary text-text-secondary'
+                merged.subEnable ? 'bg-accent-error text-text-primary' : 'bg-dark-bgTertiary text-text-secondary'
               }`}
             >
               {merged.subEnable ? 'ON' : 'OFF'}
@@ -182,13 +182,13 @@ export const ZynAddSubFXControls: React.FC<ZynAddSubFXControlsProps> = ({ config
 
       {/* TAB: PADsynth */}
       {activeTab === 2 && (
-        <div className="p-2 rounded-lg border bg-[#1a1a1a] border-rose-900/30">
+        <div className="p-2 rounded-lg border bg-dark-bgTertiary border-accent-error/20">
           <div className="flex items-center gap-4 mb-3">
-            <h3 className="font-bold uppercase tracking-tight text-sm text-rose-400">PADsynth</h3>
+            <h3 className="font-bold uppercase tracking-tight text-sm text-accent-error">PADsynth</h3>
             <button
               onClick={() => updateParam('padEnable', merged.padEnable ? 0 : 1)}
               className={`px-3 py-1 text-xs font-bold rounded transition-all ${
-                merged.padEnable ? 'bg-rose-500 text-white' : 'bg-dark-bgTertiary text-text-secondary'
+                merged.padEnable ? 'bg-accent-error text-text-primary' : 'bg-dark-bgTertiary text-text-secondary'
               }`}
             >
               {merged.padEnable ? 'ON' : 'OFF'}
@@ -221,12 +221,12 @@ export const ZynAddSubFXControls: React.FC<ZynAddSubFXControlsProps> = ({ config
       {/* TAB: Filter & Envelope */}
       {activeTab === 3 && (
         <div className="flex flex-col gap-3">
-          <div className="p-2 rounded-lg border bg-[#1a1a1a] border-rose-900/30">
-            <h3 className="font-bold uppercase tracking-tight text-sm mb-3 text-rose-400">Filter</h3>
+          <div className="p-2 rounded-lg border bg-dark-bgTertiary border-accent-error/20">
+            <h3 className="font-bold uppercase tracking-tight text-sm mb-3 text-accent-error">Filter</h3>
             <div className="flex flex-col gap-1 mb-3">
               <span className="text-[10px] text-text-muted">Type</span>
               <SegmentButton labels={FILTER_LABELS} value={merged.filterType}
-                onChange={(v) => updateParam('filterType', v)} activeClass="bg-sky-500 text-white" />
+                onChange={(v) => updateParam('filterType', v)} activeClass="bg-accent-primary text-text-primary" />
             </div>
             <div className="flex flex-wrap gap-4">
               <Knob label="Cutoff" value={merged.filterCutoff} min={0} max={1} defaultValue={0.8}
@@ -241,8 +241,8 @@ export const ZynAddSubFXControls: React.FC<ZynAddSubFXControlsProps> = ({ config
                 onChange={(v) => updateParam('filterKeyTrack', v)} color="#f43f5e" />
             </div>
           </div>
-          <div className="p-2 rounded-lg border bg-[#1a1a1a] border-rose-900/30">
-            <h3 className="font-bold uppercase tracking-tight text-sm mb-3 text-rose-400">Filter Envelope</h3>
+          <div className="p-2 rounded-lg border bg-dark-bgTertiary border-accent-error/20">
+            <h3 className="font-bold uppercase tracking-tight text-sm mb-3 text-accent-error">Filter Envelope</h3>
             <div className="flex flex-wrap gap-4 justify-center">
               <Knob label="Attack" value={merged.filterAttack} min={0} max={1} defaultValue={0.01}
                 onChange={(v) => updateParam('filterAttack', v)} color="#f43f5e" />
@@ -254,8 +254,8 @@ export const ZynAddSubFXControls: React.FC<ZynAddSubFXControlsProps> = ({ config
                 onChange={(v) => updateParam('filterRelease', v)} color="#f43f5e" />
             </div>
           </div>
-          <div className="p-2 rounded-lg border bg-[#1a1a1a] border-rose-900/30">
-            <h3 className="font-bold uppercase tracking-tight text-sm mb-3 text-rose-400">Amp Envelope</h3>
+          <div className="p-2 rounded-lg border bg-dark-bgTertiary border-accent-error/20">
+            <h3 className="font-bold uppercase tracking-tight text-sm mb-3 text-accent-error">Amp Envelope</h3>
             <div className="flex flex-wrap gap-4 justify-center">
               <Knob label="Attack" value={merged.ampAttack} min={0} max={1} defaultValue={0.01}
                 onChange={(v) => updateParam('ampAttack', v)} color="#f43f5e" />
@@ -273,8 +273,8 @@ export const ZynAddSubFXControls: React.FC<ZynAddSubFXControlsProps> = ({ config
       {/* TAB: Effects */}
       {activeTab === 4 && (
         <div className="flex flex-col gap-3">
-          <div className="p-2 rounded-lg border bg-[#1a1a1a] border-rose-900/30">
-            <h3 className="font-bold uppercase tracking-tight text-sm mb-3 text-rose-400">Reverb</h3>
+          <div className="p-2 rounded-lg border bg-dark-bgTertiary border-accent-error/20">
+            <h3 className="font-bold uppercase tracking-tight text-sm mb-3 text-accent-error">Reverb</h3>
             <div className="flex flex-wrap gap-4 justify-center">
               <Knob label="Mix" value={merged.reverbWet} min={0} max={1} defaultValue={0}
                 onChange={(v) => updateParam('reverbWet', v)} color="#f43f5e" />
@@ -283,8 +283,8 @@ export const ZynAddSubFXControls: React.FC<ZynAddSubFXControlsProps> = ({ config
                 formatValue={(v) => `${Math.round(v)}`} />
             </div>
           </div>
-          <div className="p-2 rounded-lg border bg-[#1a1a1a] border-rose-900/30">
-            <h3 className="font-bold uppercase tracking-tight text-sm mb-3 text-rose-400">Chorus</h3>
+          <div className="p-2 rounded-lg border bg-dark-bgTertiary border-accent-error/20">
+            <h3 className="font-bold uppercase tracking-tight text-sm mb-3 text-accent-error">Chorus</h3>
             <div className="flex flex-wrap gap-4 justify-center">
               <Knob label="Type" value={merged.chorusWet} min={0} max={8} defaultValue={0}
                 onChange={(v) => updateParam('chorusWet', Math.round(v))} color="#f43f5e"
@@ -294,8 +294,8 @@ export const ZynAddSubFXControls: React.FC<ZynAddSubFXControlsProps> = ({ config
                 formatValue={(v) => `${Math.round(v)}`} />
             </div>
           </div>
-          <div className="p-2 rounded-lg border bg-[#1a1a1a] border-rose-900/30">
-            <h3 className="font-bold uppercase tracking-tight text-sm mb-3 text-rose-400">Distortion</h3>
+          <div className="p-2 rounded-lg border bg-dark-bgTertiary border-accent-error/20">
+            <h3 className="font-bold uppercase tracking-tight text-sm mb-3 text-accent-error">Distortion</h3>
             <div className="flex flex-wrap items-start gap-4 justify-center">
               <Knob label="Type" value={merged.distortionWet} min={0} max={8} defaultValue={0}
                 onChange={(v) => updateParam('distortionWet', Math.round(v))} color="#f43f5e"

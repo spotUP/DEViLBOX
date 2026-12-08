@@ -56,8 +56,8 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
       {/* Laser Sweep Section */}
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center gap-2 mb-2">
-          <Zap size={16} className={'text-green-500'} />
-          <h3 className={`font-bold ${'text-green-400'}`}>LASER SWEEP</h3>
+          <Zap size={16} className={'text-accent-success'} />
+          <h3 className={`font-bold ${'text-accent-success'}`}>LASER SWEEP</h3>
         </div>
         
         <div className="grid grid-cols-3 gap-3">
@@ -115,8 +115,8 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
       {/* Noise Section */}
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center gap-2 mb-2">
-          <Wind size={16} className={'text-green-500'} />
-          <h3 className={`font-bold ${'text-green-400'}`}>NOISE GRIT</h3>
+          <Wind size={16} className={'text-accent-success'} />
+          <h3 className={`font-bold ${'text-accent-success'}`}>NOISE GRIT</h3>
         </div>
         
         <div className="flex gap-3">
@@ -160,8 +160,8 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
       {/* FM Section */}
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center gap-2 mb-2">
-          <Activity size={16} className={'text-green-500'} />
-          <h3 className={`font-bold ${'text-green-400'}`}>FM MODULATION</h3>
+          <Activity size={16} className={'text-accent-success'} />
+          <h3 className={`font-bold ${'text-accent-success'}`}>FM MODULATION</h3>
         </div>
         
         <div className="flex gap-3 items-center">
@@ -189,8 +189,8 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
       {/* Filter Section */}
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center gap-2 mb-2">
-          <Filter size={16} className={'text-green-500'} />
-          <h3 className={`font-bold ${'text-green-400'}`}>FILTER</h3>
+          <Filter size={16} className={'text-accent-success'} />
+          <h3 className={`font-bold ${'text-accent-success'}`}>FILTER</h3>
         </div>
 
         <div className="flex flex-col items-center gap-4">
@@ -249,8 +249,8 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
       {/* Delay Section */}
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center gap-2 mb-2">
-          <Repeat size={16} className={'text-green-500'} />
-          <h3 className={`font-bold ${'text-green-400'}`}>SPACE DELAY</h3>
+          <Repeat size={16} className={'text-accent-success'} />
+          <h3 className={`font-bold ${'text-accent-success'}`}>SPACE DELAY</h3>
         </div>
 
         <div className={`flex gap-3 transition-opacity ${config.delay.enabled ? 'opacity-100' : 'opacity-40 pointer-events-none'}`}>
@@ -293,8 +293,8 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
       {/* Reverb Section */}
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center gap-2 mb-2">
-          <Waves size={16} className={'text-green-500'} />
-          <h3 className={`font-bold ${'text-green-400'}`}>COSMIC REVERB</h3>
+          <Waves size={16} className={'text-accent-success'} />
+          <h3 className={`font-bold ${'text-accent-success'}`}>COSMIC REVERB</h3>
         </div>
 
         <div className={`flex gap-3 transition-opacity ${config.reverb.enabled ? 'opacity-100' : 'opacity-40 pointer-events-none'}`}>

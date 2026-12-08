@@ -133,7 +133,7 @@ export const ArpeggioVisualization: React.FC<ArpeggioVisualizationProps> = ({
                   y={centerY - 1}
                   width={`${barWidth * gate}%`}
                   height="2"
-                  fill="#fff"
+                  className="fill-text-primary"
                   opacity={isActive ? 1 : 0.5}
                   rx="1"
                 />
@@ -145,7 +145,7 @@ export const ArpeggioVisualization: React.FC<ArpeggioVisualizationProps> = ({
                 y={height - 4}
                 fontSize="8"
                 textAnchor="middle"
-                fill={isActive ? '#eab308' : '#6b7280'}
+                className={isActive ? 'fill-accent-warning' : 'fill-text-muted'}
                 fontFamily="monospace"
               >
                 {index}
@@ -195,13 +195,13 @@ export const ArpeggioVisualization: React.FC<ArpeggioVisualizationProps> = ({
       {/* Legend */}
       <div className="absolute bottom-1 right-1 flex items-center gap-2 text-[8px] text-text-muted">
         <span className="flex items-center gap-0.5">
-          <span className="w-2 h-2 bg-green-500 rounded-sm" /> +
+          <span className="w-2 h-2 bg-accent-success rounded-sm" /> +
         </span>
         <span className="flex items-center gap-0.5">
-          <span className="w-2 h-2 bg-red-500 rounded-sm" /> -
+          <span className="w-2 h-2 bg-accent-error rounded-sm" /> -
         </span>
         <span className="flex items-center gap-0.5">
-          <span className="w-2 h-2 bg-orange-500 rounded-sm" /> Acc
+          <span className="w-2 h-2 bg-accent-warning rounded-sm" /> Acc
         </span>
       </div>
     </div>

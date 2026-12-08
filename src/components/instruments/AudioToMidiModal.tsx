@@ -114,7 +114,7 @@ function notesToPattern(
     volume: 80,
     pan: 0,
     instrumentId,
-    color: '#22c55e',
+    color: 'var(--color-success)',
   };
 
   return {
@@ -198,9 +198,9 @@ const SettingSlider: React.FC<{
       step={step}
       value={value}
       onChange={(e) => onChange(parseFloat(e.target.value))}
-      className="flex-1 h-1 accent-emerald-400"
+      className="flex-1 h-1 accent-accent-success"
     />
-    <span className="text-emerald-400 text-[10px] font-mono w-12 text-right">
+    <span className="text-accent-success text-[10px] font-mono w-12 text-right">
       {format ? format(value) : value}
     </span>
   </div>
@@ -401,12 +401,12 @@ export const AudioToMidiModal: React.FC<AudioToMidiModalProps> = ({
     : `${Math.floor(durationSec / 60)}:${(durationSec % 60).toFixed(0).padStart(2, '0')}`;
 
   return (
-    <div className="fixed inset-0 z-[99990] flex items-center justify-center bg-black/70">
+    <div className="fixed inset-0 z-[99990] flex items-center justify-center bg-dark-bg/70">
       <div className="bg-dark-bg border border-ft2-border rounded-lg shadow-2xl w-[520px] max-h-[90vh] overflow-y-auto">
         {/* ─── Header ─────────────────────────────────────────────── */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-ft2-border bg-ft2-header">
           <div className="flex items-center gap-2">
-            <Music size={14} className="text-emerald-400" />
+            <Music size={14} className="text-accent-success" />
             <span className="text-sm font-bold font-mono text-text-primary uppercase">
               Audio → MIDI
             </span>
@@ -430,7 +430,7 @@ export const AudioToMidiModal: React.FC<AudioToMidiModalProps> = ({
                 className={
                   'flex items-center justify-center w-5 h-5 rounded transition-colors shrink-0 ' +
                   (isPlayingSample
-                    ? 'text-emerald-300 hover:text-red-400'
+                    ? 'text-accent-success hover:text-accent-error'
                     : 'text-text-muted hover:text-text-primary')
                 }
               >
@@ -523,7 +523,7 @@ export const AudioToMidiModal: React.FC<AudioToMidiModalProps> = ({
                         className={
                           'px-2 py-0.5 rounded text-[10px] font-mono border transition-colors ' +
                           (settings.rowsPerBeat === rpb
-                            ? 'bg-emerald-500/20 text-emerald-400 border-emerald-500/40'
+                            ? 'bg-accent-success/20 text-accent-success border-accent-success/40'
                             : 'text-text-muted border-ft2-border hover:text-text-primary hover:border-ft2-border/80')
                         }
                       >
@@ -543,7 +543,7 @@ export const AudioToMidiModal: React.FC<AudioToMidiModalProps> = ({
           {typeof navigator !== 'undefined' &&
             /iPhone|iPad|iPod/i.test(navigator.userAgent) &&
             /Safari/i.test(navigator.userAgent) && (
-              <div className="px-3 py-2 rounded border border-amber-500/30 bg-amber-500/10 text-[10px] font-mono text-amber-400">
+              <div className="px-3 py-2 rounded border border-accent-warning/30 bg-accent-warning/10 text-[10px] font-mono text-accent-warning">
                 ⚠ iOS Safari has known issues with this feature. Results may vary.
               </div>
             )}
@@ -559,14 +559,14 @@ export const AudioToMidiModal: React.FC<AudioToMidiModalProps> = ({
             <div className="space-y-1.5">
               <div className="flex items-center justify-between text-[10px] font-mono text-text-muted">
                 <span className="flex items-center gap-1.5">
-                  {isConverting && <Loader2 size={10} className="animate-spin text-emerald-400" />}
+                  {isConverting && <Loader2 size={10} className="animate-spin text-accent-success" />}
                   {progressLabel}
                 </span>
-                <span className="text-emerald-400">{progress}%</span>
+                <span className="text-accent-success">{progress}%</span>
               </div>
               <div className="h-1 bg-dark-bgSecondary rounded overflow-hidden">
                 <div
-                  className="h-full bg-emerald-500 transition-all duration-200"
+                  className="h-full bg-accent-success transition-all duration-200"
                   style={{ width: `${progress}%` }}
                 />
               </div>
@@ -580,7 +580,7 @@ export const AudioToMidiModal: React.FC<AudioToMidiModalProps> = ({
                 <span className="text-[10px] font-mono text-text-secondary uppercase font-bold">
                   Detected Notes
                 </span>
-                <span className="text-[10px] font-mono text-emerald-400">
+                <span className="text-[10px] font-mono text-accent-success">
                   {detectedNotes.length} note{detectedNotes.length !== 1 ? 's' : ''}
                 </span>
               </div>
@@ -600,7 +600,7 @@ export const AudioToMidiModal: React.FC<AudioToMidiModalProps> = ({
                         key={i}
                         className="flex items-center gap-3 text-[10px] font-mono text-text-secondary"
                       >
-                        <span className="text-emerald-400 w-8">
+                        <span className="text-accent-success w-8">
                           {noteName}{octave}
                         </span>
                         <span className="text-text-muted">
@@ -610,7 +610,7 @@ export const AudioToMidiModal: React.FC<AudioToMidiModalProps> = ({
                           {(note.durationSeconds * 1000).toFixed(0)}ms
                         </span>
                         <div
-                          className="h-1 bg-emerald-500/60 rounded ml-auto"
+                          className="h-1 bg-accent-success/60 rounded ml-auto"
                           style={{ width: `${Math.round(note.amplitude * 60)}px`, minWidth: '2px' }}
                         />
                       </div>
@@ -635,7 +635,7 @@ export const AudioToMidiModal: React.FC<AudioToMidiModalProps> = ({
                 'flex-1 flex items-center justify-center gap-2 py-2 rounded text-[11px] font-mono font-bold uppercase transition-colors ' +
                 (!audioBuffer || isConverting
                   ? 'opacity-40 cursor-not-allowed bg-dark-bgSecondary text-text-muted border border-ft2-border'
-                  : 'bg-emerald-500/20 text-emerald-400 border border-emerald-500/40 hover:bg-emerald-500/30')
+                  : 'bg-accent-success/20 text-accent-success border border-accent-success/40 hover:bg-accent-success/30')
               }
             >
               {isConverting ? (
@@ -660,7 +660,7 @@ export const AudioToMidiModal: React.FC<AudioToMidiModalProps> = ({
                 (!detectedNotes || detectedNotes.length === 0
                   ? 'opacity-40 cursor-not-allowed bg-dark-bgSecondary text-text-muted border border-ft2-border'
                   : isPreviewing
-                    ? 'bg-emerald-500/30 text-emerald-300 border border-emerald-500/60'
+                    ? 'bg-accent-success/30 text-accent-success border border-accent-success/60'
                     : 'bg-dark-bgSecondary text-text-secondary border border-ft2-border hover:text-text-primary hover:border-ft2-border/80')
               }
             >
@@ -675,7 +675,7 @@ export const AudioToMidiModal: React.FC<AudioToMidiModalProps> = ({
                 'flex-1 flex items-center justify-center gap-2 py-2 rounded text-[11px] font-mono font-bold uppercase transition-colors ' +
                 (!detectedNotes || detectedNotes.length === 0
                   ? 'opacity-40 cursor-not-allowed bg-dark-bgSecondary text-text-muted border border-ft2-border'
-                  : 'bg-emerald-600 text-text-primary border border-emerald-500 hover:bg-emerald-500')
+                  : 'bg-accent-success text-text-primary border border-accent-success hover:bg-accent-success')
               }
             >
               <Music size={12} />

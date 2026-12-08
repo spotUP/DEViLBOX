@@ -101,7 +101,7 @@ export const TB303Tabs: React.FC<TB303TabsProps> = ({
         >
           {tab.label}
           {tab.id === 'devilfish' && devilFishEnabled && (
-            <span className="ml-1 text-red-400">*</span>
+            <span className="ml-1 text-accent-error">*</span>
           )}
         </button>
       ))}

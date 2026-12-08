@@ -67,10 +67,10 @@ const makeTableCol = (color: string) => [
 ];
 
 const TABLE_DEFS = [
-  { key: 'wave' as const, label: 'Wave', color: '#60e060', ptrKey: 'wavePtr' as const, cols: makeTableCol('#60e060') },
-  { key: 'pulse' as const, label: 'Pulse', color: '#ff8866', ptrKey: 'pulsePtr' as const, cols: makeTableCol('#ff8866') },
-  { key: 'filter' as const, label: 'Filter', color: '#ffcc00', ptrKey: 'filterPtr' as const, cols: makeTableCol('#ffcc00') },
-  { key: 'speed' as const, label: 'Speed', color: '#6699ff', ptrKey: 'speedPtr' as const, cols: makeTableCol('#6699ff') },
+  { key: 'wave' as const, label: 'Wave', color: 'var(--color-success)', ptrKey: 'wavePtr' as const, cols: makeTableCol('#60e060') },
+  { key: 'pulse' as const, label: 'Pulse', color: 'var(--color-error)', ptrKey: 'pulsePtr' as const, cols: makeTableCol('#ff8866') },
+  { key: 'filter' as const, label: 'Filter', color: 'var(--color-warning)', ptrKey: 'filterPtr' as const, cols: makeTableCol('#ffcc00') },
+  { key: 'speed' as const, label: 'Speed', color: 'var(--color-accent)', ptrKey: 'speedPtr' as const, cols: makeTableCol('#6699ff') },
 ];
 
 const EFFECT_REF = [

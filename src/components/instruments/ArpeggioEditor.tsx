@@ -174,10 +174,10 @@ export const ArpeggioEditor: React.FC<ArpeggioEditorProps> = ({
       {/* Header */}
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
-          <div className="w-1 h-4 bg-yellow-500 rounded-full" />
+          <div className="w-1 h-4 bg-accent-warning rounded-full" />
           <h3 className="text-sm font-bold text-text-primary uppercase tracking-wide">Arpeggio</h3>
           {currentPresetName && (
-            <span className="text-[10px] text-yellow-500/70 ml-1">({currentPresetName})</span>
+            <span className="text-[10px] text-accent-warning/70 ml-1">({currentPresetName})</span>
           )}
         </div>
 
@@ -188,7 +188,7 @@ export const ArpeggioEditor: React.FC<ArpeggioEditorProps> = ({
             className={`
               p-1.5 rounded-lg transition-colors
               ${showAdvanced
-                ? 'bg-blue-500/20 text-blue-400'
+                ? 'bg-accent-primary/20 text-accent-primary'
                 : 'text-text-muted hover:text-text-secondary'
               }
             `}
@@ -203,7 +203,7 @@ export const ArpeggioEditor: React.FC<ArpeggioEditorProps> = ({
             className={`
               flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold uppercase transition-all
               ${config.enabled
-                ? 'bg-yellow-500/20 text-yellow-400 ring-1 ring-yellow-500'
+                ? 'bg-accent-warning/20 text-accent-warning ring-1 ring-accent-warning'
                 : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary'
               }
             `}
@@ -263,7 +263,7 @@ export const ArpeggioEditor: React.FC<ArpeggioEditorProps> = ({
             </button>
             <button
               onClick={handleRandomize}
-              className="p-1 text-text-muted hover:text-purple-400 transition-colors"
+              className="p-1 text-text-muted hover:text-accent-secondary transition-colors"
               title="Randomize pattern"
             >
               <Dice5 size={12} />
@@ -305,7 +305,7 @@ export const ArpeggioEditor: React.FC<ArpeggioEditorProps> = ({
                   className={`
                     px-2 py-0.5 rounded text-[9px] font-bold uppercase transition-colors
                     ${config.speedUnit === unit.value
-                      ? 'bg-yellow-500/20 text-yellow-400'
+                      ? 'bg-accent-warning/20 text-accent-warning'
                       : 'text-text-muted hover:text-text-secondary'
                     }
                   `}
@@ -330,7 +330,7 @@ export const ArpeggioEditor: React.FC<ArpeggioEditorProps> = ({
                   flex items-center gap-1 px-2 py-1.5 rounded text-[10px] font-medium
                   transition-colors
                   ${config.mode === mode.value
-                    ? 'bg-blue-500/20 text-blue-400'
+                    ? 'bg-accent-primary/20 text-accent-primary'
                     : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary'
                   }
                 `}
@@ -356,7 +356,7 @@ export const ArpeggioEditor: React.FC<ArpeggioEditorProps> = ({
                 max={100}
                 value={config.swing ?? 0}
                 onChange={(e) => updateConfig({ swing: parseInt(e.target.value, 10) })}
-                className="flex-1 h-1 bg-dark-bgHover rounded-lg appearance-none cursor-pointer accent-purple-500"
+                className="flex-1 h-1 bg-dark-bgHover rounded-lg appearance-none cursor-pointer accent-accent-secondary"
               />
               <span className="text-xs text-text-secondary w-12 text-right font-mono">
                 {config.swing ?? 0}%

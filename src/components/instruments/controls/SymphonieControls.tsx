@@ -93,7 +93,7 @@ export const SymphonieControls: React.FC<SymphonieControlsProps> = ({
               { value: '-4', label: 'Kill' },
               { value: '-8', label: 'Silent' },
             ]}
-            className="text-xs px-2 py-1 rounded bg-black/30 border border-white/10 outline-none"
+            className="text-xs px-2 py-1 rounded bg-dark-bg/30 border border-dark-borderLight/10 outline-none"
             style={{ color: accent }}
           />
           <span className="text-[10px] text-text-muted">{getTypeLabel(config.type)}</span>
@@ -170,7 +170,7 @@ export const SymphonieControls: React.FC<SymphonieControlsProps> = ({
           <SectionLabel color={accent} label="Loop Settings" />
 
           {/* Loop visual bar */}
-          <div className="relative h-6 rounded bg-black/40 mb-3 overflow-hidden">
+          <div className="relative h-6 rounded bg-dark-bg/40 mb-3 overflow-hidden">
             <div
               className="absolute h-full rounded opacity-40"
               style={{
@@ -241,7 +241,7 @@ export const SymphonieControls: React.FC<SymphonieControlsProps> = ({
               { value: '2', label: 'Stereo R' },
               { value: '3', label: 'Line Source' },
             ]}
-            className="text-xs px-2 py-1 rounded bg-black/30 border border-white/10 outline-none"
+            className="text-xs px-2 py-1 rounded bg-dark-bg/30 border border-dark-borderLight/10 outline-none"
             style={{ color: accent }}
           />
           <span className="text-[10px] text-text-muted">

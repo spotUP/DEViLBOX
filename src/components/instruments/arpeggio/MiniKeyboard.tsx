@@ -186,15 +186,15 @@ export const MiniKeyboard: React.FC<MiniKeyboardProps> = ({
       {/* Legend */}
       <div className="flex items-center justify-center gap-3 mt-1.5 text-[9px] text-text-muted">
         <span className="flex items-center gap-1">
-          <span className="w-2 h-2 rounded-sm bg-green-400" />
+          <span className="w-2 h-2 rounded-sm bg-accent-success" />
           Pattern
         </span>
         <span className="flex items-center gap-1">
-          <span className="w-2 h-2 rounded-sm bg-blue-400" />
+          <span className="w-2 h-2 rounded-sm bg-accent-primary" />
           Root
         </span>
         <span className="flex items-center gap-1">
-          <span className="w-2 h-2 rounded-sm bg-yellow-400" />
+          <span className="w-2 h-2 rounded-sm bg-accent-warning" />
           Playing
         </span>
       </div>

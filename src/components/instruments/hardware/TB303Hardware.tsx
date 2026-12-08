@@ -80,7 +80,7 @@ const TB303Knob: React.FC<{
         {/* Indicator line */}
         <div
           ref={indicatorRef}
-          className="absolute top-1 left-1/2 w-0.5 h-3 bg-black rounded-full -translate-x-1/2"
+          className="absolute top-1 left-1/2 w-0.5 h-3 bg-dark-bg rounded-full -translate-x-1/2"
           style={{
             transform: `translateX(-50%) rotate(${rotation}deg)`,
             transformOrigin: `50% ${size === 'large' ? '2.5rem' : size === 'medium' ? '1.75rem' : '1.25rem'}`,
@@ -107,8 +107,8 @@ const TB303Button: React.FC<{
 
   const colorMap = {
     gray: active ? 'bg-dark-bgActive' : 'bg-dark-bgHover',
-    orange: active ? 'bg-orange-500' : 'bg-orange-600',
-    red: active ? 'bg-red-500' : 'bg-red-600',
+    orange: active ? 'bg-accent-warning' : 'bg-accent-warning',
+    red: active ? 'bg-accent-error' : 'bg-accent-error',
   };
 
   return (
@@ -137,7 +137,7 @@ export const TB303Hardware: React.FC<TB303HardwareProps> = ({
       }}
     >
       {/* Top Panel - Logo */}
-      <div className="px-4 py-2 bg-gradient-to-r from-gray-800 to-gray-700 border-b-2 border-dark-border flex items-center justify-between">
+      <div className="px-4 py-2 bg-gradient-to-r from-dark-bgTertiary to-dark-bgHover border-b-2 border-dark-border flex items-center justify-between">
         <div className="flex items-center gap-4">
           <div className="text-text-primary font-black text-xl tracking-wider" style={{ fontFamily: 'monospace' }}>
             ROLAND

@@ -285,7 +285,7 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
   // CREATE MODE UI
   if (isCreating) {
     return (
-      <div className="fixed inset-0 z-[99990] flex items-center justify-center bg-black/90">
+      <div className="fixed inset-0 z-[99990] flex items-center justify-center bg-dark-bg/90">
         <div className="w-full h-full bg-dark-bg flex flex-col overflow-hidden">
           {/* Header */}
           <div className="flex items-center justify-between px-4 py-2 bg-dark-bgSecondary border-b border-dark-border shrink-0">
@@ -307,7 +307,7 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
             <div className="flex items-center gap-3">
               <button
                 onClick={handleClose}
-                className="flex items-center gap-1.5 px-4 py-2 bg-red-900/50 text-red-300 text-sm font-bold hover:bg-red-800/60 hover:text-red-200 transition-colors rounded border border-red-700"
+                className="flex items-center gap-1.5 px-4 py-2 bg-accent-error/30 text-accent-error text-sm font-bold hover:bg-accent-error/35 hover:text-accent-error transition-colors rounded border border-accent-error"
               >
                 <X size={14} />
                 Cancel
@@ -315,7 +315,7 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
               <button
                 onClick={handleSaveNew}
                 disabled={!instrumentName.trim()}
-                className="flex items-center gap-1.5 px-4 py-2 bg-green-600 text-text-primary text-sm font-bold hover:bg-green-500 transition-colors rounded disabled:opacity-50 disabled:cursor-not-allowed"
+                className="flex items-center gap-1.5 px-4 py-2 bg-accent-success text-text-primary text-sm font-bold hover:bg-accent-success transition-colors rounded disabled:opacity-50 disabled:cursor-not-allowed"
               >
                 <Check size={14} />
                 Add Instrument
@@ -411,7 +411,7 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
   ];
 
   return (
-    <div className="fixed inset-0 z-[99990] bg-black/90">
+    <div className="fixed inset-0 z-[99990] bg-dark-bg/90">
       <div className="bg-dark-bg w-full h-full flex flex-col overflow-hidden">
         <div className="flex h-full">
           {/* Left Sidebar: Instrument List (Collapsible) — hidden on mobile */}
@@ -532,7 +532,7 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
                     </button>
                     <button
                       onClick={() => useUIStore.getState().setShowNewInstrumentBrowser(true)}
-                      className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-dark-bg hover:bg-dark-bgTertiary text-green-400 transition-colors text-sm border border-green-800 hover:border-green-600"
+                      className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-dark-bg hover:bg-dark-bgTertiary text-accent-success transition-colors text-sm border border-accent-success/30 hover:border-accent-success"
                       title="Add new instrument"
                     >
                       <Plus size={14} />
@@ -578,7 +578,7 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
 
                 {/* Synth Browser Modal */}
                 {showSynthBrowser && (
-                  <div className="absolute inset-0 z-[99990] bg-black/80 flex items-center justify-center">
+                  <div className="absolute inset-0 z-[99990] bg-dark-bg/80 flex items-center justify-center">
                     <div className="bg-dark-bg border border-dark-border rounded-lg shadow-2xl w-[90%] max-w-4xl max-h-[85vh] flex flex-col">
                       <div className="flex items-center justify-between px-4 py-3 border-b border-dark-border">
                         <h3 className="text-lg font-semibold text-text-primary flex items-center gap-2">

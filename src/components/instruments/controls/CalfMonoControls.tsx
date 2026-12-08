@@ -64,7 +64,7 @@ const Tog: React.FC<{
   <div className="flex flex-col gap-1">
     <label className="text-text-muted text-[10px]">{label}</label>
     <button
-      className={`px-2 py-0.5 rounded text-[10px] ${value ? 'bg-green-700 text-white' : 'bg-gray-700 text-text-muted'}`}
+      className={`px-2 py-0.5 rounded text-[10px] ${value ? 'bg-accent-success text-text-primary' : 'bg-dark-bgHover text-text-muted'}`}
       onClick={() => onChange(value ? 0 : 1)}
     >{value ? 'ON' : 'OFF'}</button>
   </div>
@@ -101,24 +101,24 @@ export const CalfMonoControls: React.FC<CalfMonoControlsProps> = ({ config, onCh
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
           <Sel label="Osc1 Wave" value={m.o1Wave} options={WAVE_NAMES} onChange={(v) => update('o1Wave', v)} />
           <Sel label="Osc2 Wave" value={m.o2Wave} options={WAVE_NAMES} onChange={(v) => update('o2Wave', v)} />
-          {sl('o1Pw', 'PW 1', -1, 1, 0.01, 'accent-green-500')}
-          {sl('o2Pw', 'PW 2', -1, 1, 0.01, 'accent-green-500')}
+          {sl('o1Pw', 'PW 1', -1, 1, 0.01, 'accent-accent-success')}
+          {sl('o2Pw', 'PW 2', -1, 1, 0.01, 'accent-accent-success')}
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-2">
-          {sl('o1Xpose', 'Transpose 1', -24, 24, 1, 'accent-green-500', v => `${v} semi`)}
-          {sl('o2Xpose', 'Transpose 2', -24, 24, 1, 'accent-green-500', v => `${v} semi`)}
-          {sl('o1Stretch', 'Stretch', 1, 16, 1, 'accent-green-500')}
-          {sl('o1Window', 'Window', 0, 1, 0.01, 'accent-green-500')}
+          {sl('o1Xpose', 'Transpose 1', -24, 24, 1, 'accent-accent-success', v => `${v} semi`)}
+          {sl('o2Xpose', 'Transpose 2', -24, 24, 1, 'accent-accent-success', v => `${v} semi`)}
+          {sl('o1Stretch', 'Stretch', 1, 16, 1, 'accent-accent-success')}
+          {sl('o1Window', 'Window', 0, 1, 0.01, 'accent-accent-success')}
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-2">
-          {sl('o12Detune', 'Detune', 0, 100, 0.1, 'accent-green-500', v => `${v.toFixed(1)} ct`)}
-          {sl('scaleDetune', 'Scale Detune', 0, 1, 0.01, 'accent-green-500')}
-          {sl('o2Unison', 'Unison', 0, 1, 0.01, 'accent-green-500')}
-          {sl('o2UnisonFrq', 'Unison Freq', 0.01, 20, 0.01, 'accent-green-500', v => `${v.toFixed(2)} Hz`)}
+          {sl('o12Detune', 'Detune', 0, 100, 0.1, 'accent-accent-success', v => `${v.toFixed(1)} ct`)}
+          {sl('scaleDetune', 'Scale Detune', 0, 1, 0.01, 'accent-accent-success')}
+          {sl('o2Unison', 'Unison', 0, 1, 0.01, 'accent-accent-success')}
+          {sl('o2UnisonFrq', 'Unison Freq', 0.01, 20, 0.01, 'accent-accent-success', v => `${v.toFixed(2)} Hz`)}
         </div>
         <div className="grid grid-cols-2 gap-2 mt-2">
           <Sel label="Phase Mode" value={m.phaseMode} options={PHASE_NAMES} onChange={(v) => update('phaseMode', v)} />
-          {sl('o12Mix', 'Mix', 0, 1, 0.01, 'accent-green-500', v => `${Math.round(v * 100)}%`)}
+          {sl('o12Mix', 'Mix', 0, 1, 0.01, 'accent-accent-success', v => `${Math.round(v * 100)}%`)}
         </div>
       </Section>
 
@@ -126,27 +126,27 @@ export const CalfMonoControls: React.FC<CalfMonoControlsProps> = ({ config, onCh
       <Section title="Filter">
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
           <Sel label="Type" value={m.filter} options={FILTER_NAMES} onChange={(v) => update('filter', v)} />
-          {sl('cutoff', 'Cutoff', 10, 16000, 1, 'accent-purple-500', v => `${Math.round(v)} Hz`)}
-          {sl('res', 'Resonance', 0.7, 8, 0.01, 'accent-purple-500', v => v.toFixed(2))}
+          {sl('cutoff', 'Cutoff', 10, 16000, 1, 'accent-accent-secondary', v => `${Math.round(v)} Hz`)}
+          {sl('res', 'Resonance', 0.7, 8, 0.01, 'accent-accent-secondary', v => v.toFixed(2))}
         </div>
         <div className="grid grid-cols-2 gap-2 mt-2">
-          {sl('filterSep', 'Separation', -2400, 2400, 1, 'accent-purple-500', v => `${Math.round(v)} ct`)}
-          {sl('keyFollow', 'Key Follow', 0, 2, 0.01, 'accent-purple-500', v => v.toFixed(2))}
+          {sl('filterSep', 'Separation', -2400, 2400, 1, 'accent-accent-secondary', v => `${Math.round(v)} ct`)}
+          {sl('keyFollow', 'Key Follow', 0, 2, 0.01, 'accent-accent-secondary', v => v.toFixed(2))}
         </div>
       </Section>
 
       {/* Envelope 1 */}
       <Section title="Envelope 1">
         <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
-          {sl('adsrA', 'Attack', 1, 20000, 1, 'accent-red-500', v => `${Math.round(v)} ms`)}
-          {sl('adsrD', 'Decay', 10, 20000, 1, 'accent-red-500', v => `${Math.round(v)} ms`)}
-          {sl('adsrS', 'Sustain', 0, 1, 0.01, 'accent-red-500', v => `${Math.round(v * 100)}%`)}
-          {sl('adsrF', 'Fade', -10000, 10000, 1, 'accent-red-500', v => `${Math.round(v)} ms`)}
-          {sl('adsrR', 'Release', 10, 20000, 1, 'accent-red-500', v => `${Math.round(v)} ms`)}
+          {sl('adsrA', 'Attack', 1, 20000, 1, 'accent-accent-error', v => `${Math.round(v)} ms`)}
+          {sl('adsrD', 'Decay', 10, 20000, 1, 'accent-accent-error', v => `${Math.round(v)} ms`)}
+          {sl('adsrS', 'Sustain', 0, 1, 0.01, 'accent-accent-error', v => `${Math.round(v * 100)}%`)}
+          {sl('adsrF', 'Fade', -10000, 10000, 1, 'accent-accent-error', v => `${Math.round(v)} ms`)}
+          {sl('adsrR', 'Release', 10, 20000, 1, 'accent-accent-error', v => `${Math.round(v)} ms`)}
         </div>
         <div className="grid grid-cols-3 gap-2 mt-2">
-          {sl('env2cutoff', '→Cutoff', -10800, 10800, 1, 'accent-red-500', v => `${Math.round(v)} ct`)}
-          {sl('env2res', '→Resonance', 0, 1, 0.01, 'accent-red-500')}
+          {sl('env2cutoff', '→Cutoff', -10800, 10800, 1, 'accent-accent-error', v => `${Math.round(v)} ct`)}
+          {sl('env2res', '→Resonance', 0, 1, 0.01, 'accent-accent-error')}
           <Tog label="→Amp" value={m.env2amp} onChange={(v) => update('env2amp', v)} />
         </div>
       </Section>
@@ -154,15 +154,15 @@ export const CalfMonoControls: React.FC<CalfMonoControlsProps> = ({ config, onCh
       {/* Envelope 2 */}
       <Section title="Envelope 2">
         <div className="grid grid-cols-3 sm:grid-cols-5 gap-2">
-          {sl('adsr2A', 'Attack', 1, 20000, 1, 'accent-orange-500', v => `${Math.round(v)} ms`)}
-          {sl('adsr2D', 'Decay', 10, 20000, 1, 'accent-orange-500', v => `${Math.round(v)} ms`)}
-          {sl('adsr2S', 'Sustain', 0, 1, 0.01, 'accent-orange-500', v => `${Math.round(v * 100)}%`)}
-          {sl('adsr2F', 'Fade', -10000, 10000, 1, 'accent-orange-500', v => `${Math.round(v)} ms`)}
-          {sl('adsr2R', 'Release', 10, 20000, 1, 'accent-orange-500', v => `${Math.round(v)} ms`)}
+          {sl('adsr2A', 'Attack', 1, 20000, 1, 'accent-accent-warning', v => `${Math.round(v)} ms`)}
+          {sl('adsr2D', 'Decay', 10, 20000, 1, 'accent-accent-warning', v => `${Math.round(v)} ms`)}
+          {sl('adsr2S', 'Sustain', 0, 1, 0.01, 'accent-accent-warning', v => `${Math.round(v * 100)}%`)}
+          {sl('adsr2F', 'Fade', -10000, 10000, 1, 'accent-accent-warning', v => `${Math.round(v)} ms`)}
+          {sl('adsr2R', 'Release', 10, 20000, 1, 'accent-accent-warning', v => `${Math.round(v)} ms`)}
         </div>
         <div className="grid grid-cols-3 gap-2 mt-2">
-          {sl('adsr2Cutoff', '→Cutoff', -10800, 10800, 1, 'accent-orange-500', v => `${Math.round(v)} ct`)}
-          {sl('adsr2Res', '→Resonance', 0, 1, 0.01, 'accent-orange-500')}
+          {sl('adsr2Cutoff', '→Cutoff', -10800, 10800, 1, 'accent-accent-warning', v => `${Math.round(v)} ct`)}
+          {sl('adsr2Res', '→Resonance', 0, 1, 0.01, 'accent-accent-warning')}
           <Tog label="→Amp" value={m.adsr2Amp} onChange={(v) => update('adsr2Amp', v)} />
         </div>
       </Section>
@@ -170,23 +170,23 @@ export const CalfMonoControls: React.FC<CalfMonoControlsProps> = ({ config, onCh
       {/* LFO 1 */}
       <Section title="LFO 1">
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-          {sl('lfoRate', 'Rate', 0.01, 20, 0.01, 'accent-cyan-500', v => `${v.toFixed(2)} Hz`)}
-          {sl('lfoDelay', 'Delay', 0, 5, 0.01, 'accent-cyan-500', v => `${v.toFixed(2)} s`)}
+          {sl('lfoRate', 'Rate', 0.01, 20, 0.01, 'accent-accent-highlight', v => `${v.toFixed(2)} Hz`)}
+          {sl('lfoDelay', 'Delay', 0, 5, 0.01, 'accent-accent-highlight', v => `${v.toFixed(2)} s`)}
           <Sel label="Trigger" value={m.lfo1Trig} options={TRIG_NAMES} onChange={(v) => update('lfo1Trig', v)} />
         </div>
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 mt-2">
-          {sl('lfo2filter', '→Filter', -4800, 4800, 1, 'accent-cyan-500', v => `${Math.round(v)} ct`)}
-          {sl('lfo2pitch', '→Pitch', 0, 1200, 1, 'accent-cyan-500', v => `${Math.round(v)} ct`)}
-          {sl('lfo2pw', '→PW', 0, 1, 0.01, 'accent-cyan-500')}
-          {sl('mwhl2lfo', 'ModWheel', 0, 1, 0.01, 'accent-cyan-500')}
+          {sl('lfo2filter', '→Filter', -4800, 4800, 1, 'accent-accent-highlight', v => `${Math.round(v)} ct`)}
+          {sl('lfo2pitch', '→Pitch', 0, 1200, 1, 'accent-accent-highlight', v => `${Math.round(v)} ct`)}
+          {sl('lfo2pw', '→PW', 0, 1, 0.01, 'accent-accent-highlight')}
+          {sl('mwhl2lfo', 'ModWheel', 0, 1, 0.01, 'accent-accent-highlight')}
         </div>
       </Section>
 
       {/* LFO 2 */}
       <Section title="LFO 2">
         <div className="grid grid-cols-3 gap-2">
-          {sl('lfo2Rate', 'Rate', 0.01, 20, 0.01, 'accent-sky-500', v => `${v.toFixed(2)} Hz`)}
-          {sl('lfo2Delay', 'Delay', 0.1, 5, 0.01, 'accent-sky-500', v => `${v.toFixed(2)} s`)}
+          {sl('lfo2Rate', 'Rate', 0.01, 20, 0.01, 'accent-accent-primary', v => `${v.toFixed(2)} Hz`)}
+          {sl('lfo2Delay', 'Delay', 0.1, 5, 0.01, 'accent-accent-primary', v => `${v.toFixed(2)} s`)}
           <Sel label="Trigger" value={m.lfo2Trig} options={TRIG_NAMES} onChange={(v) => update('lfo2Trig', v)} />
         </div>
       </Section>
@@ -194,9 +194,9 @@ export const CalfMonoControls: React.FC<CalfMonoControlsProps> = ({ config, onCh
       {/* Velocity & Performance */}
       <Section title="Velocity & Performance">
         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
-          {sl('vel2filter', 'Vel→Filter', 0, 1, 0.01, 'accent-yellow-500')}
-          {sl('vel2amp', 'Vel→Amp', 0, 1, 0.01, 'accent-yellow-500')}
-          {sl('portamento', 'Portamento', 1, 2000, 1, 'accent-yellow-500', v => `${Math.round(v)} ms`)}
+          {sl('vel2filter', 'Vel→Filter', 0, 1, 0.01, 'accent-accent-warning')}
+          {sl('vel2amp', 'Vel→Amp', 0, 1, 0.01, 'accent-accent-warning')}
+          {sl('portamento', 'Portamento', 1, 2000, 1, 'accent-accent-warning', v => `${Math.round(v)} ms`)}
           <Sel label="Legato" value={m.legato} options={LEGATO_NAMES} onChange={(v) => update('legato', v)} />
         </div>
       </Section>
@@ -204,8 +204,8 @@ export const CalfMonoControls: React.FC<CalfMonoControlsProps> = ({ config, onCh
       {/* Master */}
       <Section title="Master">
         <div className="grid grid-cols-3 gap-2">
-          {sl('master', 'Volume', 0, 100, 0.1, 'accent-emerald-500')}
-          {sl('pbendRange', 'PBend Range', 0, 2400, 1, 'accent-emerald-500', v => `${Math.round(v)} ct`)}
+          {sl('master', 'Volume', 0, 100, 0.1, 'accent-accent-success')}
+          {sl('pbendRange', 'PBend Range', 0, 2400, 1, 'accent-accent-success', v => `${Math.round(v)} ct`)}
           <Sel label="MIDI Ch" value={m.midi} options={MIDI_CH_NAMES} onChange={(v) => update('midi', v)} />
         </div>
       </Section>

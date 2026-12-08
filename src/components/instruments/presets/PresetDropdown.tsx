@@ -124,7 +124,7 @@ export const PresetDropdown: React.FC<PresetDropdownProps> = ({
             {preset.name}
           </span>
           {preset.effects && preset.effects.length > 0 && (
-            <Tag size={10} className="text-green-400" />
+            <Tag size={10} className="text-accent-success" />
           )}
         </div>
         <div className="flex items-center justify-between text-[10px]">
@@ -132,7 +132,7 @@ export const PresetDropdown: React.FC<PresetDropdownProps> = ({
             {preset.synthType}
           </span>
           {preset.effects && preset.effects.length > 0 && (
-            <span className="text-green-500/70">+{preset.effects.length} FX</span>
+            <span className="text-accent-success/70">+{preset.effects.length} FX</span>
           )}
         </div>
       </button>

@@ -401,8 +401,8 @@ export const HippelCoSoControls: React.FC<HippelCoSoControlsProps> = ({
             title="MIDI note (0-95) for preview audition"
             style={{
               width: '40px', fontSize: '10px', padding: '3px 4px',
-              background: 'var(--color-bg)', color: '#c084fc',
-              border: '1px solid #c084fc', borderRadius: '3px',
+              background: 'var(--color-bg)', color: 'var(--color-accent-secondary)',
+              border: '1px solid var(--color-accent-secondary)', borderRadius: '3px',
               fontFamily: 'inherit', textAlign: 'center',
             }}
           />

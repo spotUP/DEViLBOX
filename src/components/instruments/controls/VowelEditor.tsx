@@ -89,7 +89,7 @@ export const VowelEditor: React.FC<VowelEditorProps> = ({
               e.currentTarget.style.borderColor = `${color}66`;
             }}
             onMouseLeave={(e) => {
-              e.currentTarget.style.background = '#0d1117';
+              e.currentTarget.style.background = '';
               e.currentTarget.style.borderColor = panelBorder;
             }}
           >
@@ -200,7 +200,7 @@ export const VowelEditor: React.FC<VowelEditorProps> = ({
         }}>
           <div style={{
             width: 16, height: 16, borderRadius: 8,
-            background: '#fff',
+            background: 'var(--color-bg-active)',
             position: 'absolute', top: 1,
             left: loopSingle ? 21 : 2,
             transition: 'left 0.2s',

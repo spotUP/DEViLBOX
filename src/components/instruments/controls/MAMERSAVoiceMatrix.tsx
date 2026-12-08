@@ -85,9 +85,9 @@ export const MAMERSAVoiceMatrix: React.FC<MAMERSAVoiceMatrixProps> = ({
             return (
               <label key={id} className={`
                 flex flex-col items-center justify-center p-2 rounded border border-dashed transition-all cursor-pointer
-                ${isLoaded ? 'bg-sky-500/10 border-sky-500/50' : 'bg-dark-bgSecondary/50 border-dark-border hover:border-text-muted'}
+                ${isLoaded ? 'bg-accent-primary/10 border-accent-primary/50' : 'bg-dark-bgSecondary/50 border-dark-border hover:border-text-muted'}
               `}>
-                <span className={`text-[9px] font-bold ${isLoaded ? 'text-sky-400' : 'text-text-muted'}`}>{id.toUpperCase()}</span>
+                <span className={`text-[9px] font-bold ${isLoaded ? 'text-accent-primary' : 'text-text-muted'}`}>{id.toUpperCase()}</span>
                 <span className="text-[8px] text-text-muted">{isLoaded ? 'READY' : 'UPLOAD'}</span>
                 <input type="file" className="hidden" onChange={(e) => handleRSARomUpload(e, id as 'ic5' | 'ic6' | 'ic7')} />
               </label>
@@ -113,7 +113,7 @@ export const MAMERSAVoiceMatrix: React.FC<MAMERSAVoiceMatrixProps> = ({
             className={`
               relative h-8 flex items-center justify-center rounded text-[10px] font-mono transition-all
               ${selectedVoice === i 
-                ? 'bg-sky-500 text-black font-bold border-sky-500 shadow-lg shadow-sky-500/20' 
+                ? 'bg-accent-primary text-text-inverse font-bold border-accent-primary shadow-lg shadow-accent-primary/20' 
                 : 'bg-dark-bgSecondary/50 text-text-muted hover:bg-dark-bgHover'}
               border border-transparent
             `}
@@ -121,7 +121,7 @@ export const MAMERSAVoiceMatrix: React.FC<MAMERSAVoiceMatrixProps> = ({
             V{i.toString().padStart(2, '0')}
             {voiceActivity[i] && (
               <span 
-                className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full animate-pulse bg-sky-400"
+                className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full animate-pulse bg-accent-primary"
               />
             )}
           </button>
@@ -137,7 +137,7 @@ export const MAMERSAVoiceMatrix: React.FC<MAMERSAVoiceMatrixProps> = ({
             className={`
               px-2 py-1 rounded text-[9px] font-bold uppercase transition-all
               ${selectedPart === i 
-                ? 'bg-sky-500/20 text-sky-400 border border-sky-500/30' 
+                ? 'bg-accent-primary/20 text-accent-primary border border-accent-primary/30' 
                 : 'bg-dark-bgSecondary text-text-muted hover:text-text-primary'}
             `}
           >
@@ -168,18 +168,18 @@ export const MAMERSAVoiceMatrix: React.FC<MAMERSAVoiceMatrixProps> = ({
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-           <div className="bg-black/20 p-2 rounded border border-dark-border space-y-1">
+           <div className="bg-dark-bg/20 p-2 rounded border border-dark-border space-y-1">
               <div className="text-[8px] text-text-muted uppercase font-bold tracking-tighter">Hardware Info (SA Engine)</div>
               <div className="flex justify-between text-[10px] font-mono">
                 <span className="text-text-muted">PITCH:</span>
-                <span className="text-sky-400">0x{(partParams[1] || 0).toString(16).toUpperCase().padStart(2, '0')}{(partParams[0] || 0).toString(16).toUpperCase().padStart(2, '0')}</span>
+                <span className="text-accent-primary">0x{(partParams[1] || 0).toString(16).toUpperCase().padStart(2, '0')}{(partParams[0] || 0).toString(16).toUpperCase().padStart(2, '0')}</span>
               </div>
               <div className="flex justify-between text-[10px] font-mono">
                 <span className="text-text-muted">WAVE:</span>
-                <span className="text-sky-400">HI: 0x{(partParams[3] || 0).toString(16).toUpperCase().padStart(2, '0')} | LP: 0x{(partParams[2] || 0).toString(16).toUpperCase().padStart(2, '0')}</span>
+                <span className="text-accent-primary">HI: 0x{(partParams[3] || 0).toString(16).toUpperCase().padStart(2, '0')} | LP: 0x{(partParams[2] || 0).toString(16).toUpperCase().padStart(2, '0')}</span>
               </div>
            </div>
-           <div className="bg-black/20 p-2 rounded border border-dark-border flex flex-col justify-center italic text-[9px] text-text-muted">
+           <div className="bg-dark-bg/20 p-2 rounded border border-dark-border flex flex-col justify-center italic text-[9px] text-text-muted">
               <div>• Structured Adaptive (SA) - Ultra-accurate 80s piano synthesis.</div>
               <div>• Each voice is composed of 10 "Parts" (harmonic components).</div>
            </div>

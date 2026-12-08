@@ -101,7 +101,7 @@ const D50Button: React.FC<{
   return (
     <button
       onClick={onClick}
-      className={`${small ? 'text-[8px] px-2 py-1' : 'text-[9px] px-3 py-1.5'} ${active ? 'bg-red-600' : 'bg-dark-bgHover'} hover:brightness-110 text-text-primary font-bold rounded border border-dark-border shadow-md transition-all ${active ? 'shadow-lg' : ''}`}
+      className={`${small ? 'text-[8px] px-2 py-1' : 'text-[9px] px-3 py-1.5'} ${active ? 'bg-accent-error' : 'bg-dark-bgHover'} hover:brightness-110 text-text-primary font-bold rounded border border-dark-border shadow-md transition-all ${active ? 'shadow-lg' : ''}`}
     >
       {label}
     </button>
@@ -124,7 +124,7 @@ export const D50Hardware: React.FC<D50HardwareProps> = ({
       }}
     >
       {/* Top Panel - Logo & LCD */}
-      <div className="px-6 py-3 bg-gradient-to-r from-gray-900 via-gray-800 to-gray-900 border-b-2 border-dark-borderLight">
+      <div className="px-6 py-3 bg-gradient-to-r from-dark-bgSecondary via-dark-bgTertiary to-dark-bgSecondary border-b-2 border-dark-borderLight">
         <div className="flex items-center justify-between mb-3">
           <div className="text-text-primary font-black text-2xl tracking-wider" style={{ fontFamily: 'monospace' }}>
             ROLAND
@@ -136,7 +136,7 @@ export const D50Hardware: React.FC<D50HardwareProps> = ({
         </div>
 
         {/* LCD Display */}
-        <div className="bg-gradient-to-b from-cyan-900 to-cyan-950 border-2 border-accent-highlight/30 rounded p-3 shadow-inner">
+        <div className="bg-gradient-to-b from-accent-highlight/20 to-accent-highlight/20 border-2 border-accent-highlight/30 rounded p-3 shadow-inner">
           <div className="font-mono text-accent-highlight text-sm">
             <div className="flex justify-between mb-1">
               <span>PATCH: 11</span>
@@ -151,7 +151,7 @@ export const D50Hardware: React.FC<D50HardwareProps> = ({
       </div>
 
       {/* Main Control Panel */}
-      <div className="p-6 bg-gradient-to-b from-gray-800 to-gray-900">
+      <div className="p-6 bg-gradient-to-b from-dark-bgTertiary to-dark-bgSecondary">
         {/* Tone Controls */}
         <div className="mb-6">
           <div className="text-xs font-bold text-accent-highlight uppercase tracking-widest mb-3 pb-1 border-b border-dark-borderLight">
@@ -264,7 +264,7 @@ export const D50Hardware: React.FC<D50HardwareProps> = ({
       </div>
 
       {/* Bottom Info */}
-      <div className="px-4 py-1 bg-black border-t border-dark-border">
+      <div className="px-4 py-1 bg-dark-bg border-t border-dark-border">
         <div className="text-[9px] text-text-muted text-center uppercase tracking-widest">
           LA Synthesis • 16 Voices • PCM + Analog • 1987
         </div>

@@ -119,7 +119,7 @@ const IconBtn: React.FC<{
         ? 'bg-accent-primary/30 text-accent-primary'
         : disabled
           ? 'text-text-muted opacity-30 cursor-not-allowed'
-          : 'hover:bg-white/10 text-text-secondary') +
+          : 'hover:bg-dark-bgActive text-text-secondary') +
       (className ? ' ' + className : '')
     }
   >
@@ -1529,7 +1529,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
       <div className="flex items-center justify-between">
         <h3 className="font-mono text-text-primary text-sm font-bold flex items-center gap-2">
           {isGranular
-            ? <Sparkles size={16} className="text-violet-400" />
+            ? <Sparkles size={16} className="text-accent-secondary" />
             : <Music size={16} className="text-accent-primary" />}
           {isGranular ? 'GRANULAR SAMPLE' : 'SAMPLE EDITOR'}
         </h3>
@@ -1541,8 +1541,8 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
                 className={
                   'flex items-center gap-1 px-2 py-1 rounded text-[10px] font-bold uppercase transition-colors ' +
                   (showBeatSlicer
-                    ? 'bg-violet-500 text-text-primary'
-                    : 'bg-violet-500/10 text-violet-400 border border-violet-500/30 hover:bg-violet-500/20')
+                    ? 'bg-accent-secondary text-text-primary'
+                    : 'bg-accent-secondary/10 text-accent-secondary border border-accent-secondary/30 hover:bg-accent-secondary/20')
                 }
               >
                 <Scissors size={11} />
@@ -1550,7 +1550,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
               </button>
               <button
                 onClick={() => setShowBeatSync(true)}
-                className="flex items-center gap-1 px-2 py-1 rounded text-[10px] font-bold uppercase transition-colors bg-cyan-500/10 text-cyan-400 border border-cyan-500/30 hover:bg-cyan-500/20"
+                className="flex items-center gap-1 px-2 py-1 rounded text-[10px] font-bold uppercase transition-colors bg-accent-highlight/10 text-accent-highlight border border-accent-highlight/30 hover:bg-accent-highlight/20"
               >
                 <Clock size={11} />
                 Beat Sync
@@ -1560,8 +1560,8 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
                 className={
                   'flex items-center gap-1 px-2 py-1 rounded text-[10px] font-bold uppercase transition-colors ' +
                   (showSpectrumFilter
-                    ? 'bg-blue-500 text-text-primary'
-                    : 'bg-blue-500/10 text-blue-400 border border-blue-500/30 hover:bg-blue-500/20')
+                    ? 'bg-accent-primary text-text-primary'
+                    : 'bg-accent-primary/10 text-accent-primary border border-accent-primary/30 hover:bg-accent-primary/20')
                 }
               >
                 <Filter size={11} />
@@ -1569,21 +1569,21 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
               </button>
               <button
                 onClick={() => setShowResampleModal(true)}
-                className="flex items-center gap-1 px-2 py-1 rounded text-[10px] font-bold uppercase transition-colors bg-orange-500/10 text-orange-400 border border-orange-500/30 hover:bg-orange-500/20"
+                className="flex items-center gap-1 px-2 py-1 rounded text-[10px] font-bold uppercase transition-colors bg-accent-warning/10 text-accent-warning border border-accent-warning/30 hover:bg-accent-warning/20"
               >
                 <RefreshCcw size={11} />
                 Resample
               </button>
               <button
                 onClick={() => setShowMpcResampleModal(true)}
-                className="flex items-center gap-1 px-2 py-1 rounded text-[10px] font-bold uppercase transition-colors bg-amber-500/10 text-amber-400 border border-amber-500/30 hover:bg-amber-500/20"
+                className="flex items-center gap-1 px-2 py-1 rounded text-[10px] font-bold uppercase transition-colors bg-accent-warning/10 text-accent-warning border border-accent-warning/30 hover:bg-accent-warning/20"
               >
                 <Zap size={11} />
                 MPC
               </button>
               <button
                 onClick={() => setShowAudioToMidiModal(true)}
-                className="flex items-center gap-1 px-2 py-1 rounded text-[10px] font-bold uppercase transition-colors bg-emerald-500/10 text-emerald-400 border border-emerald-500/30 hover:bg-emerald-500/20"
+                className="flex items-center gap-1 px-2 py-1 rounded text-[10px] font-bold uppercase transition-colors bg-accent-success/10 text-accent-success border border-accent-success/30 hover:bg-accent-success/20"
               >
                 <Music size={11} />
                 To MIDI
@@ -1593,8 +1593,8 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
                 className={
                   'flex items-center gap-1 px-2 py-1 rounded text-[10px] font-bold uppercase transition-colors ' +
                   (showStemSeparator
-                    ? 'bg-pink-500 text-text-primary'
-                    : 'bg-pink-500/10 text-pink-400 border border-pink-500/30 hover:bg-pink-500/20')
+                    ? 'bg-accent-secondary text-text-primary'
+                    : 'bg-accent-secondary/10 text-accent-secondary border border-accent-secondary/30 hover:bg-accent-secondary/20')
                 }
               >
                 <Layers size={11} />
@@ -1780,7 +1780,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
                 {' | '}{audioBuffer.length.toLocaleString()} samples
               </span>
               {hasSelection && (
-                <span className="text-blue-400">
+                <span className="text-accent-primary">
                   Sel: {formatSamples(selectionLength)} ({((selectionLength / audioBuffer.length) * 100).toFixed(1)}%)
                 </span>
               )}
@@ -1889,7 +1889,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
               <IconBtn onClick={doVolumeDown} title="Volume -3dB"><Volume1 size={13} /></IconBtn>
               <IconBtn onClick={doReverse} title="Reverse"><FlipHorizontal size={13} /></IconBtn>
               <IconBtn onClick={doNormalize} title="Normalize"><Maximize2 size={13} /></IconBtn>
-              <IconBtn onClick={() => setShowAmigaPal(true)} title="AmigaPal 8-bit (Perfect Amiga samples!)" className="text-amber-400 hover:text-amber-300"><Waves size={13} /></IconBtn>
+              <IconBtn onClick={() => setShowAmigaPal(true)} title="AmigaPal 8-bit (Perfect Amiga samples!)" className="text-accent-warning hover:text-accent-warning"><Waves size={13} /></IconBtn>
               <IconBtn onClick={doDcRemoval} title="DC Offset Removal"><Activity size={13} /></IconBtn>
             </div>
 
@@ -2009,28 +2009,28 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
             {/* ─── Granular controls ──────────────────────────────── */}
             {isGranular && granular && (
               <div className="border-t border-dark-border pt-3 space-y-3">
-                <h4 className="font-mono text-violet-400 text-xs font-bold flex items-center gap-2">
+                <h4 className="font-mono text-accent-secondary text-xs font-bold flex items-center gap-2">
                   <Sparkles size={12} />
                   GRANULAR
                 </h4>
                 <div className="grid grid-cols-3 gap-3">
                   <div>
                     <label className="block font-mono text-text-muted text-[10px] mb-1">
-                      {'GRAIN: '}<span className="text-violet-400">{granular.grainSize}ms</span>
+                      {'GRAIN: '}<span className="text-accent-secondary">{granular.grainSize}ms</span>
                     </label>
                     <input type="range" min="10" max="500" step="1" value={granular.grainSize}
                       onChange={(e) => updateGranular('grainSize', parseInt(e.target.value))} className="w-full" />
                   </div>
                   <div>
                     <label className="block font-mono text-text-muted text-[10px] mb-1">
-                      {'OVERLAP: '}<span className="text-violet-400">{granular.grainOverlap}%</span>
+                      {'OVERLAP: '}<span className="text-accent-secondary">{granular.grainOverlap}%</span>
                     </label>
                     <input type="range" min="0" max="100" step="1" value={granular.grainOverlap}
                       onChange={(e) => updateGranular('grainOverlap', parseInt(e.target.value))} className="w-full" />
                   </div>
                   <div>
                     <label className="block font-mono text-text-muted text-[10px] mb-1">
-                      {'DENSITY: '}<span className="text-violet-400">{granular.density}</span>
+                      {'DENSITY: '}<span className="text-accent-secondary">{granular.density}</span>
                     </label>
                     <input type="range" min="1" max="16" step="1" value={granular.density}
                       onChange={(e) => updateGranular('density', parseInt(e.target.value))} className="w-full" />
@@ -2039,21 +2039,21 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
                 <div className="grid grid-cols-3 gap-3">
                   <div>
                     <label className="block font-mono text-text-muted text-[10px] mb-1">
-                      {'SCAN: '}<span className="text-violet-400">{granular.scanPosition.toFixed(0)}%</span>
+                      {'SCAN: '}<span className="text-accent-secondary">{granular.scanPosition.toFixed(0)}%</span>
                     </label>
                     <input type="range" min="0" max="100" step="0.1" value={granular.scanPosition}
                       onChange={(e) => updateGranular('scanPosition', parseFloat(e.target.value))} className="w-full" />
                   </div>
                   <div>
                     <label className="block font-mono text-text-muted text-[10px] mb-1">
-                      {'SPEED: '}<span className="text-violet-400">{granular.scanSpeed}%</span>
+                      {'SPEED: '}<span className="text-accent-secondary">{granular.scanSpeed}%</span>
                     </label>
                     <input type="range" min="-100" max="100" step="1" value={granular.scanSpeed}
                       onChange={(e) => updateGranular('scanSpeed', parseInt(e.target.value))} className="w-full" />
                   </div>
                   <div>
                     <label className="block font-mono text-text-muted text-[10px] mb-1">
-                      {'PITCH RND: '}<span className="text-violet-400">{granular.randomPitch}%</span>
+                      {'PITCH RND: '}<span className="text-accent-secondary">{granular.randomPitch}%</span>
                     </label>
                     <input type="range" min="0" max="100" step="1" value={granular.randomPitch}
                       onChange={(e) => updateGranular('randomPitch', parseInt(e.target.value))} className="w-full" />

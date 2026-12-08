@@ -19,14 +19,14 @@ interface NumBoxProps {
   color?: string;
   /** Input border color */
   borderColor?: string;
-  /** Input background (default '#0a0a0a') */
+  /** Input background (default the theme background) */
   background?: string;
 }
 
 export const NumBox: React.FC<NumBoxProps> = ({
   label, value, min, max, onValueChange, hex, width = '48px',
   color = 'var(--color-text-secondary)', borderColor = 'var(--color-border)',
-  background = '#0a0a0a',
+  background = 'var(--color-bg)',
 }) => (
   <div className="flex items-center gap-1.5">
     <span className="text-[10px] text-text-secondary w-20 text-right whitespace-nowrap">{label}</span>

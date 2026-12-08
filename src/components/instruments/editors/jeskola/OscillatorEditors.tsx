@@ -20,9 +20,9 @@ export const JeskolaTrilokEditor: React.FC<GeneratorEditorProps> = ({ config, on
   return (
     <div className="synth-editor-container bg-dark-bg">
       {/* Header */}
-      <div className="synth-editor-header px-4 py-3 bg-[#1a1a1a]">
+      <div className="synth-editor-header px-4 py-3 bg-dark-bgTertiary">
         <div className="flex items-center gap-3">
-          <div className="p-2 rounded-lg bg-gradient-to-br from-orange-600 to-red-700">
+          <div className="p-2 rounded-lg bg-gradient-to-br from-accent-warning to-accent-error">
             <Drum size={20} className="text-text-primary" />
           </div>
           <div>
@@ -35,7 +35,7 @@ export const JeskolaTrilokEditor: React.FC<GeneratorEditorProps> = ({ config, on
       {/* Content */}
       <div className="p-4 space-y-4">
         {/* Bass Drum Section */}
-        <section className="bg-[#1a1a1a] rounded-xl p-4 border border-dark-border">
+        <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
           <SectionHeader color="#ef4444" title="Bass Drum" />
           <div className="flex flex-wrap gap-3 items-end">
             <Knob
@@ -98,9 +98,9 @@ export const JeskolaNoiseEditor: React.FC<GeneratorEditorProps> = ({ config, onC
   return (
     <div className="synth-editor-container bg-dark-bg">
       {/* Header */}
-      <div className="synth-editor-header px-4 py-3 bg-[#1a1a1a]">
+      <div className="synth-editor-header px-4 py-3 bg-dark-bgTertiary">
         <div className="flex items-center gap-3">
-          <div className="p-2 rounded-lg bg-gradient-to-br from-gray-500 to-gray-700">
+          <div className="p-2 rounded-lg bg-gradient-to-br from-dark-bgActive to-dark-bgHover">
             <AudioWaveform size={20} className="text-text-primary" />
           </div>
           <div>
@@ -113,7 +113,7 @@ export const JeskolaNoiseEditor: React.FC<GeneratorEditorProps> = ({ config, onC
       {/* Content */}
       <div className="p-4 space-y-4">
         {/* Envelope Section */}
-        <section className="bg-[#1a1a1a] rounded-xl p-4 border border-dark-border">
+        <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
           <SectionHeader color="#6b7280" title="Envelope" />
           <div className="flex flex-wrap gap-3 items-end">
             <Knob
@@ -147,7 +147,7 @@ export const JeskolaNoiseEditor: React.FC<GeneratorEditorProps> = ({ config, onC
         </section>
 
         {/* Tone Section */}
-        <section className="bg-[#1a1a1a] rounded-xl p-4 border border-dark-border">
+        <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
           <SectionHeader color="#a855f7" title="Tone" />
           <div className="flex flex-wrap gap-3 items-end">
             <Knob
@@ -202,9 +202,9 @@ export const CyanPhaseDTMFEditor: React.FC<GeneratorEditorProps> = ({ config, on
   return (
     <div className="synth-editor-container bg-dark-bg">
       {/* Header */}
-      <div className="synth-editor-header px-4 py-3 bg-[#1a1a1a]">
+      <div className="synth-editor-header px-4 py-3 bg-dark-bgTertiary">
         <div className="flex items-center gap-3">
-          <div className="p-2 rounded-lg bg-gradient-to-br from-cyan-500 to-blue-600">
+          <div className="p-2 rounded-lg bg-gradient-to-br from-accent-highlight to-accent-primary">
             <Phone size={20} className="text-text-primary" />
           </div>
           <div>
@@ -217,7 +217,7 @@ export const CyanPhaseDTMFEditor: React.FC<GeneratorEditorProps> = ({ config, on
       {/* Content */}
       <div className="p-4 space-y-4">
         {/* Digit Selector */}
-        <section className="bg-[#1a1a1a] rounded-xl p-4 border border-dark-border">
+        <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
           <SectionHeader color="#06b6d4" title="Digit" />
           <div className="grid grid-cols-4 gap-2">
             {digitLabels.map((label, idx) => (
@@ -239,7 +239,7 @@ export const CyanPhaseDTMFEditor: React.FC<GeneratorEditorProps> = ({ config, on
         </section>
 
         {/* Output */}
-        <section className="bg-[#1a1a1a] rounded-xl p-4 border border-dark-border">
+        <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
           <SectionHeader color="#3b82f6" title="Output" />
           <div className="flex flex-wrap gap-3 items-end">
             <Knob
@@ -297,9 +297,9 @@ export const ElenzilFrequencyBombEditor: React.FC<GeneratorEditorProps> = ({ con
   return (
     <div className="synth-editor-container bg-dark-bg">
       {/* Header */}
-      <div className="synth-editor-header px-4 py-3 bg-[#1a1a1a]">
+      <div className="synth-editor-header px-4 py-3 bg-dark-bgTertiary">
         <div className="flex items-center gap-3">
-          <div className="p-2 rounded-lg bg-gradient-to-br from-orange-500 to-red-600">
+          <div className="p-2 rounded-lg bg-gradient-to-br from-accent-warning to-accent-error">
             <Bomb size={20} className="text-text-primary" />
           </div>
           <div>
@@ -312,7 +312,7 @@ export const ElenzilFrequencyBombEditor: React.FC<GeneratorEditorProps> = ({ con
       {/* Content */}
       <div className="p-4 space-y-4">
         {/* Frequency Section */}
-        <section className="bg-[#1a1a1a] rounded-xl p-4 border border-dark-border">
+        <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
           <SectionHeader color="#f97316" title="Frequency Sweep" />
           <div className="flex flex-wrap gap-3 items-end">
             <Knob
@@ -352,7 +352,7 @@ export const ElenzilFrequencyBombEditor: React.FC<GeneratorEditorProps> = ({ con
                 className={`
                   px-3 py-1 text-xs rounded font-medium transition-all
                   ${attackUnit === unit
-                    ? 'bg-orange-500/20 text-orange-400 ring-1 ring-orange-500'
+                    ? 'bg-accent-warning/20 text-accent-warning ring-1 ring-accent-warning'
                     : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary'
                   }
                 `}
@@ -364,7 +364,7 @@ export const ElenzilFrequencyBombEditor: React.FC<GeneratorEditorProps> = ({ con
         </section>
 
         {/* Waveform Section */}
-        <section className="bg-[#1a1a1a] rounded-xl p-4 border border-dark-border">
+        <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
           <SectionHeader color="#ef4444" title="Waveform" />
           <div className="flex gap-2 mb-4">
             {waveLabels.map((label, idx) => (
@@ -374,7 +374,7 @@ export const ElenzilFrequencyBombEditor: React.FC<GeneratorEditorProps> = ({ con
                 className={`
                   flex-1 py-2 rounded-lg font-bold text-xs transition-all
                   ${wave === idx
-                    ? 'bg-red-500/20 text-red-400 ring-1 ring-red-500'
+                    ? 'bg-accent-error/20 text-accent-error ring-1 ring-accent-error'
                     : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary'
                   }
                 `}

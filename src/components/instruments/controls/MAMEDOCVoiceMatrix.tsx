@@ -71,7 +71,7 @@ export const MAMEDOCVoiceMatrix: React.FC<MAMEDOCVoiceMatrixProps> = ({
             className={`
               relative h-8 flex items-center justify-center rounded text-[10px] font-mono transition-all
               ${selectedOsc === i 
-                ? 'bg-amber-500 text-black font-bold border-amber-500 shadow-lg shadow-amber-500/20' 
+                ? 'bg-accent-warning text-text-inverse font-bold border-accent-warning shadow-lg shadow-accent-warning/20' 
                 : 'bg-dark-bgSecondary/50 text-text-muted hover:bg-dark-bgHover'}
               border border-transparent
             `}
@@ -79,7 +79,7 @@ export const MAMEDOCVoiceMatrix: React.FC<MAMEDOCVoiceMatrixProps> = ({
             {i.toString().padStart(2, '0')}
             {oscActivity[i] && (
               <span 
-                className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full animate-pulse bg-amber-400"
+                className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full animate-pulse bg-accent-warning"
               />
             )}
           </button>
@@ -97,7 +97,7 @@ export const MAMEDOCVoiceMatrix: React.FC<MAMEDOCVoiceMatrixProps> = ({
           </div>
           <div className="flex items-center gap-2">
             <span className="text-[9px] text-text-muted uppercase font-mono">Status:</span>
-            <span className={`text-[9px] font-bold font-mono ${oscActivity[selectedOsc] ? 'text-green-400' : 'text-red-400'}`}>
+            <span className={`text-[9px] font-bold font-mono ${oscActivity[selectedOsc] ? 'text-accent-success' : 'text-accent-error'}`}>
               {oscActivity[selectedOsc] ? 'RUNNING' : 'HALTED'}
             </span>
           </div>
@@ -113,18 +113,18 @@ export const MAMEDOCVoiceMatrix: React.FC<MAMEDOCVoiceMatrixProps> = ({
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-           <div className="bg-black/20 p-2 rounded border border-dark-border space-y-1">
+           <div className="bg-dark-bg/20 p-2 rounded border border-dark-border space-y-1">
               <div className="text-[8px] text-text-muted uppercase font-bold tracking-tighter">Register State (HEX)</div>
               <div className="flex justify-between text-[10px] font-mono">
                 <span className="text-text-muted">FREQ:</span>
-                <span className="text-amber-400">0x{(oscParams[0x20] || 0).toString(16).toUpperCase().padStart(2, '0')}{(oscParams[0x00] || 0).toString(16).toUpperCase().padStart(2, '0')}</span>
+                <span className="text-accent-warning">0x{(oscParams[0x20] || 0).toString(16).toUpperCase().padStart(2, '0')}{(oscParams[0x00] || 0).toString(16).toUpperCase().padStart(2, '0')}</span>
               </div>
               <div className="flex justify-between text-[10px] font-mono">
                 <span className="text-text-muted">WAVE:</span>
-                <span className="text-amber-400">PTR: 0x{(oscParams[0xC0] || 0).toString(16).toUpperCase().padStart(2, '0')} | SZ: 0x{(oscParams[0xA0] || 0).toString(16).toUpperCase().padStart(2, '0')}</span>
+                <span className="text-accent-warning">PTR: 0x{(oscParams[0xC0] || 0).toString(16).toUpperCase().padStart(2, '0')} | SZ: 0x{(oscParams[0xA0] || 0).toString(16).toUpperCase().padStart(2, '0')}</span>
               </div>
            </div>
-           <div className="bg-black/20 p-2 rounded border border-dark-border flex flex-col justify-center italic text-[9px] text-text-muted">
+           <div className="bg-dark-bg/20 p-2 rounded border border-dark-border flex flex-col justify-center italic text-[9px] text-text-muted">
               <div>• ES5503 (DOC) - Gritty 8-bit wavetable engine.</div>
               <div>• HALT bit must be cleared (0) for audio to play.</div>
            </div>

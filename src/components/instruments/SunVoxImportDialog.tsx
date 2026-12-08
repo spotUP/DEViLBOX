@@ -63,7 +63,7 @@ export const SunVoxImportDialog: React.FC<SunVoxImportDialogProps> = ({ onClose,
   useDialogKeyboard({ isOpen: true, onConfirm: handleImport, onCancel: onClose });
 
   return (
-    <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-[10050]" onClick={onClose}>
+    <div className="fixed inset-0 bg-dark-bg/80 flex items-center justify-center z-[10050]" onClick={onClose}>
       <div
         className="bg-ft2-bg border border-ft2-border p-4 rounded min-w-[340px] max-w-[500px] shadow-xl"
         onClick={e => e.stopPropagation()}
@@ -83,7 +83,7 @@ export const SunVoxImportDialog: React.FC<SunVoxImportDialogProps> = ({ onClose,
         )}
 
         {error && (
-          <p className="text-red-400 text-xs font-mono mb-2">{error}</p>
+          <p className="text-accent-error text-xs font-mono mb-2">{error}</p>
         )}
 
         <div className="flex gap-2 justify-end">

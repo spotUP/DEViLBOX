@@ -78,15 +78,15 @@ export const MAMEVFXVoiceMatrix: React.FC<MAMEVFXVoiceMatrixProps> = ({
       {/* SysEx / Bank Loader */}
       <div className={`p-3 rounded border ${panelBg} flex items-center justify-between`} style={panelStyle}>
         <div className="flex items-center gap-3">
-          <div className="p-2 bg-purple-500/20 rounded">
-            <FileUp className="text-purple-400" size={18} />
+          <div className="p-2 bg-accent-secondary/20 rounded">
+            <FileUp className="text-accent-secondary" size={18} />
           </div>
           <div>
             <h4 className="text-xs font-bold uppercase tracking-wider text-text-primary">SysEx Bank Loader</h4>
             <p className="text-[9px] text-text-muted">Import original .SYX patches</p>
           </div>
         </div>
-        <label className="cursor-pointer text-[10px] bg-purple-500/10 hover:bg-purple-500/20 text-purple-400 px-3 py-1.5 rounded border border-purple-500/30 transition-colors font-bold uppercase">
+        <label className="cursor-pointer text-[10px] bg-accent-secondary/10 hover:bg-accent-secondary/20 text-accent-secondary px-3 py-1.5 rounded border border-accent-secondary/30 transition-colors font-bold uppercase">
           Load .SYX
           <input type="file" className="hidden" accept=".syx" onChange={handleSysexUpload} />
         </label>
@@ -106,7 +106,7 @@ export const MAMEVFXVoiceMatrix: React.FC<MAMEVFXVoiceMatrixProps> = ({
             className={`
               relative h-8 flex items-center justify-center rounded text-[10px] font-mono transition-all
               ${selectedVoice === i 
-                ? 'bg-accent-primary text-black font-bold border-accent-primary shadow-lg shadow-accent-primary/20' 
+                ? 'bg-accent-primary text-text-inverse font-bold border-accent-primary shadow-lg shadow-accent-primary/20' 
                 : 'bg-dark-bgSecondary/50 text-text-muted hover:bg-dark-bgHover'}
               border border-transparent
             `}
@@ -133,7 +133,7 @@ export const MAMEVFXVoiceMatrix: React.FC<MAMEVFXVoiceMatrixProps> = ({
           </div>
           <div className="flex items-center gap-2">
             <span className="text-[9px] text-text-muted uppercase font-mono">Status:</span>
-            <span className={`text-[9px] font-bold font-mono ${voiceActivity[selectedVoice] ? 'text-green-400' : 'text-red-400'}`}>
+            <span className={`text-[9px] font-bold font-mono ${voiceActivity[selectedVoice] ? 'text-accent-success' : 'text-accent-error'}`}>
               {voiceActivity[selectedVoice] ? 'RUNNING' : 'STOPPED'}
             </span>
           </div>
@@ -151,7 +151,7 @@ export const MAMEVFXVoiceMatrix: React.FC<MAMEVFXVoiceMatrixProps> = ({
         </div>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-           <div className="bg-black/20 p-2 rounded border border-dark-border space-y-1">
+           <div className="bg-dark-bg/20 p-2 rounded border border-dark-border space-y-1">
               <div className="text-[8px] text-text-muted uppercase font-bold tracking-tighter">Wavetable Offset</div>
               <div className="flex justify-between text-[10px] font-mono">
                 <span className="text-text-muted">START:</span>

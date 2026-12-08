@@ -31,7 +31,7 @@ const ARP_COLUMN: ColumnDef[] = [
     label: 'ST',
     charWidth: 2,
     type: 'hex',
-    color: '#ffcc66',
+    color: 'var(--color-warning)',
     emptyColor: '#334455',
     emptyValue: undefined,
     hexDigits: 2,
@@ -165,15 +165,15 @@ export const InStereo2Controls: React.FC<InStereo2ControlsProps> = ({
 
   const adsrMarkers = useMemo(() => {
     const m: { pos: number; color: string; label?: string }[] = [];
-    if (config.sustainPoint > 0) m.push({ pos: config.sustainPoint, color: '#ffff00', label: 'S' });
-    if (config.adsrLength > 0) m.push({ pos: config.adsrLength, color: '#ff4444', label: 'L' });
-    if (config.adsrRepeat > 0) m.push({ pos: config.adsrRepeat, color: '#44ff44', label: 'R' });
+    if (config.sustainPoint > 0) m.push({ pos: config.sustainPoint, color: 'var(--color-warning)', label: 'S' });
+    if (config.adsrLength > 0) m.push({ pos: config.adsrLength, color: 'var(--color-error)', label: 'L' });
+    if (config.adsrRepeat > 0) m.push({ pos: config.adsrRepeat, color: 'var(--color-success)', label: 'R' });
     return m;
   }, [config.sustainPoint, config.adsrLength, config.adsrRepeat]);
 
   const egMarkers = useMemo(() => {
     const m: { pos: number; color: string; label?: string }[] = [];
-    if (config.egMode === 2 && config.egStartLen > 0) m.push({ pos: config.egStartLen, color: '#ff4444', label: 'L' });
+    if (config.egMode === 2 && config.egStartLen > 0) m.push({ pos: config.egStartLen, color: 'var(--color-error)', label: 'L' });
     return m;
   }, [config.egMode, config.egStartLen]);
 

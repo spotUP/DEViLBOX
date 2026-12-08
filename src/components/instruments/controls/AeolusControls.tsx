@@ -48,7 +48,7 @@ const PEDAL_STOPS: StopDef[] = [
 const StopToggle: React.FC<{ label: string; active: boolean; onChange: (on: boolean) => void }> = ({ label, active, onChange }) => (
   <button
     className={`px-3 py-1.5 rounded text-xs font-bold uppercase transition-all ${
-      active ? 'bg-amber-600 text-white shadow-lg shadow-amber-900/40' : 'bg-[#222] text-text-muted hover:text-text-secondary'
+      active ? 'bg-accent-warning text-text-primary shadow-lg shadow-accent-warning/25' : 'bg-dark-bgHover text-text-muted hover:text-text-secondary'
     }`}
     onClick={() => onChange(!active)}
   >
@@ -61,8 +61,8 @@ const StopBank: React.FC<{
   config: Required<AeolusConfig>;
   onUpdate: (key: keyof AeolusConfig, value: number) => void;
 }> = ({ title, stops, config, onUpdate }) => (
-  <div className="p-3 rounded-xl border bg-[#1a1a1a] border-amber-900/30">
-    <h3 className="font-bold uppercase tracking-tight text-sm mb-2 text-amber-500">{title}</h3>
+  <div className="p-3 rounded-xl border bg-dark-bgTertiary border-accent-warning/20">
+    <h3 className="font-bold uppercase tracking-tight text-sm mb-2 text-accent-warning">{title}</h3>
     <div className="flex flex-wrap gap-2">
       {stops.map(s => (
         <StopToggle key={s.key} label={s.label} active={config[s.key] === 1}
@@ -89,8 +89,8 @@ export const AeolusControls: React.FC<AeolusControlsProps> = ({ config, onChange
       <StopBank title="Pedal" stops={PEDAL_STOPS} config={merged} onUpdate={updateParam} />
 
       {/* Couplers */}
-      <div className="p-3 rounded-xl border bg-[#1a1a1a] border-amber-900/30">
-        <h3 className="font-bold uppercase tracking-tight text-sm mb-2 text-amber-500">Couplers</h3>
+      <div className="p-3 rounded-xl border bg-dark-bgTertiary border-accent-warning/20">
+        <h3 className="font-bold uppercase tracking-tight text-sm mb-2 text-accent-warning">Couplers</h3>
         <div className="flex flex-wrap gap-2">
           <StopToggle label="Swell→Great" active={merged.couplerSwellGreat === 1}
             onChange={(on) => updateParam('couplerSwellGreat', on ? 1 : 0)} />
@@ -104,8 +104,8 @@ export const AeolusControls: React.FC<AeolusControlsProps> = ({ config, onChange
       </div>
 
       {/* Tremulant */}
-      <div className="p-3 rounded-xl border bg-[#1a1a1a] border-amber-900/30">
-        <h3 className="font-bold uppercase tracking-tight text-sm mb-2 text-amber-500">Tremulant</h3>
+      <div className="p-3 rounded-xl border bg-dark-bgTertiary border-accent-warning/20">
+        <h3 className="font-bold uppercase tracking-tight text-sm mb-2 text-accent-warning">Tremulant</h3>
         <div className="flex flex-wrap gap-4 items-center justify-center">
           <StopToggle label="Enable" active={merged.tremulantOn === 1}
             onChange={(on) => updateParam('tremulantOn', on ? 1 : 0)} />
@@ -117,8 +117,8 @@ export const AeolusControls: React.FC<AeolusControlsProps> = ({ config, onChange
       </div>
 
       {/* Reverb */}
-      <div className="p-3 rounded-xl border bg-[#1a1a1a] border-amber-900/30">
-        <h3 className="font-bold uppercase tracking-tight text-sm mb-2 text-amber-500">Reverb</h3>
+      <div className="p-3 rounded-xl border bg-dark-bgTertiary border-accent-warning/20">
+        <h3 className="font-bold uppercase tracking-tight text-sm mb-2 text-accent-warning">Reverb</h3>
         <div className="flex flex-wrap gap-4 justify-center">
           <Knob label="Amount" value={merged.reverbAmount ?? 0.3} min={0} max={1} defaultValue={0.3}
             onChange={(v) => updateParam('reverbAmount', v)} color="#d4a017" />
@@ -128,8 +128,8 @@ export const AeolusControls: React.FC<AeolusControlsProps> = ({ config, onChange
       </div>
 
       {/* Master */}
-      <div className="p-3 rounded-xl border bg-[#1a1a1a] border-amber-900/30">
-        <h3 className="font-bold uppercase tracking-tight text-sm mb-2 text-amber-500">Master</h3>
+      <div className="p-3 rounded-xl border bg-dark-bgTertiary border-accent-warning/20">
+        <h3 className="font-bold uppercase tracking-tight text-sm mb-2 text-accent-warning">Master</h3>
         <div className="flex flex-wrap gap-4 justify-center">
           <Knob label="Volume" value={merged.volume ?? 0.8} min={0} max={1} defaultValue={0.8}
             onChange={(v) => updateParam('volume', v)} color="#d4a017" />

@@ -143,7 +143,7 @@ export const ModulePanel: React.FC<ModulePanelProps> = ({
   return (
     <div
       className={`
-        absolute flex flex-col bg-dark-bgSecondary rounded-sm border border-black/50 overflow-hidden
+        absolute flex flex-col bg-dark-bgSecondary rounded-sm border border-dark-border/50 overflow-hidden
         ${isSelected ? 'ring-2 ring-accent-primary' : ''}
         shadow-xl transition-shadow
         ${isDragging ? 'cursor-grabbing shadow-2xl scale-[1.02] z-[99990]' : 'cursor-default'}
@@ -154,20 +154,20 @@ export const ModulePanel: React.FC<ModulePanelProps> = ({
         top: module.position?.y || 0,
         width: isCollapsed ? '120px' : '180px',
         transformOrigin: 'top left',
-        background: 'linear-gradient(180deg, #2a2a2e 0%, #202024 100%)',
+        background: 'linear-gradient(180deg, var(--color-bg-hover) 0%, var(--color-bg-hover) 100%)',
         boxShadow: 'inset 1px 1px 0 rgba(255,255,255,0.1), inset -1px -1px 0 rgba(0,0,0,0.3), 0 4px 12px rgba(0,0,0,0.5)',
       }}
       onClick={handleClick}
     >
       {/* Faceplate Screw (Visual) */}
-      <div className="absolute top-1 left-1 w-1.5 h-1.5 rounded-full bg-stone-400 shadow-inner opacity-50 pointer-events-none" />
-      <div className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-stone-400 shadow-inner opacity-50 pointer-events-none" />
-      <div className="absolute bottom-1 left-1 w-1.5 h-1.5 rounded-full bg-stone-400 shadow-inner opacity-50 pointer-events-none" />
-      <div className="absolute bottom-1 right-1 w-1.5 h-1.5 rounded-full bg-stone-400 shadow-inner opacity-50 pointer-events-none" />
+      <div className="absolute top-1 left-1 w-1.5 h-1.5 rounded-full bg-dark-bgActive shadow-inner opacity-50 pointer-events-none" />
+      <div className="absolute top-1 right-1 w-1.5 h-1.5 rounded-full bg-dark-bgActive shadow-inner opacity-50 pointer-events-none" />
+      <div className="absolute bottom-1 left-1 w-1.5 h-1.5 rounded-full bg-dark-bgActive shadow-inner opacity-50 pointer-events-none" />
+      <div className="absolute bottom-1 right-1 w-1.5 h-1.5 rounded-full bg-dark-bgActive shadow-inner opacity-50 pointer-events-none" />
 
       {/* Header */}
       <div
-        className="flex items-center gap-2 px-2 py-1.5 border-b border-black/20 cursor-grab active:cursor-grabbing"
+        className="flex items-center gap-2 px-2 py-1.5 border-b border-dark-border/20 cursor-grab active:cursor-grabbing"
         style={{ 
           touchAction: 'none',
           backgroundColor: descriptor.color || '#374151',
@@ -175,11 +175,11 @@ export const ModulePanel: React.FC<ModulePanelProps> = ({
         }}
         onPointerDown={handlePointerDown}
       >
-        <GripVertical className="w-3 h-3 text-white/50 flex-shrink-0" />
+        <GripVertical className="w-3 h-3 text-text-primary/50 flex-shrink-0" />
 
         <button
           onClick={handleToggleCollapse}
-          className="p-0.5 hover:bg-black/20 rounded flex-shrink-0 text-white/70 hover:text-text-primary transition-colors"
+          className="p-0.5 hover:bg-dark-bg/20 rounded flex-shrink-0 text-text-primary/70 hover:text-text-primary transition-colors"
         >
           {isCollapsed ? (
             <ChevronRight className="w-3 h-3" />
@@ -194,7 +194,7 @@ export const ModulePanel: React.FC<ModulePanelProps> = ({
 
         <button
           onClick={handleDelete}
-          className="p-0.5 hover:bg-red-500/80 rounded text-white/50 hover:text-text-primary flex-shrink-0 transition-colors"
+          className="p-0.5 hover:bg-accent-error/80 rounded text-text-primary/50 hover:text-text-primary flex-shrink-0 transition-colors"
         >
           <X className="w-3 h-3" />
         </button>

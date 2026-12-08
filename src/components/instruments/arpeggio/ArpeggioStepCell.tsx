@@ -125,14 +125,14 @@ export const ArpeggioStepCell: React.FC<ArpeggioStepCellProps> = ({
       className={`
         grid grid-cols-[2rem_3rem_2rem_2rem_2rem] gap-px text-[10px] font-mono
         border-b border-dark-border cursor-pointer transition-colors
-        ${isActive ? 'bg-yellow-500/30' : isSelected ? 'bg-blue-500/20' : 'hover:bg-dark-bgTertiary/50'}
+        ${isActive ? 'bg-accent-warning/30' : isSelected ? 'bg-accent-primary/20' : 'hover:bg-dark-bgTertiary/50'}
       `}
     >
       {/* Step number */}
       <div
         className={`
           flex items-center justify-center py-1
-          ${isActive ? 'text-yellow-400 font-bold' : 'text-text-muted'}
+          ${isActive ? 'text-accent-warning font-bold' : 'text-text-muted'}
         `}
       >
         {String(stepIndex).padStart(2, '0')}
@@ -142,7 +142,7 @@ export const ArpeggioStepCell: React.FC<ArpeggioStepCellProps> = ({
       <div
         className={`
           flex items-center justify-center py-1 cursor-text
-          ${step.noteOffset > 0 ? 'text-green-400' : step.noteOffset < 0 ? 'text-red-400' : 'text-text-primary'}
+          ${step.noteOffset > 0 ? 'text-accent-success' : step.noteOffset < 0 ? 'text-accent-error' : 'text-text-primary'}
         `}
         onDoubleClick={() => handleDoubleClick('offset')}
         onWheel={(e) => adjustOffset(e.deltaY > 0 ? -1 : 1)}
@@ -169,7 +169,7 @@ export const ArpeggioStepCell: React.FC<ArpeggioStepCellProps> = ({
       <div
         className={`
           flex items-center justify-center py-1 cursor-text
-          ${step.volume !== undefined && step.volume < 100 ? 'text-purple-400' : 'text-text-muted'}
+          ${step.volume !== undefined && step.volume < 100 ? 'text-accent-secondary' : 'text-text-muted'}
         `}
         onDoubleClick={() => handleDoubleClick('volume')}
       >
@@ -215,9 +215,9 @@ export const ArpeggioStepCell: React.FC<ArpeggioStepCellProps> = ({
       <div
         className={`
           flex items-center justify-center py-1 cursor-pointer
-          ${step.effect === 'accent' ? 'text-orange-400' :
-            step.effect === 'slide' ? 'text-blue-400' :
-            step.effect === 'skip' ? 'text-red-400' : 'text-text-muted'}
+          ${step.effect === 'accent' ? 'text-accent-warning' :
+            step.effect === 'slide' ? 'text-accent-primary' :
+            step.effect === 'skip' ? 'text-accent-error' : 'text-text-muted'}
         `}
         onClick={(e) => {
           e.stopPropagation();

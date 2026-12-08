@@ -223,17 +223,17 @@ interface FxModuleDef {
 }
 
 const FX_MODULES: FxModuleDef[] = [
-  { name: 'ADSR Envelope', fxIndex: 0, register: 1, bit: 0, color: '#60e060' },
-  { name: 'Vibrato',       fxIndex: 1, register: 1, bit: 1, color: '#60a0ff' },
-  { name: 'Tremolo',       fxIndex: 2, register: 1, bit: 2, color: '#a060ff' },
-  { name: 'Arpeggio',      fxIndex: 3, register: 1, bit: 3, color: '#e0c040' },
-  { name: 'Loop',          fxIndex: 4, register: 1, bit: 4, color: '#ff8040' },
-  { name: 'Transform',     fxIndex: 5, register: 1, bit: 5, color: '#ff6090' },
-  { name: 'Phase',         fxIndex: 6, register: 2, bit: 0, color: '#40d0d0' },
-  { name: 'Mix',           fxIndex: 7, register: 2, bit: 1, color: '#d0a060' },
-  { name: 'Resonance',     fxIndex: 8, register: 2, bit: 2, color: '#e06060' },
-  { name: 'Filter',        fxIndex: 9, register: 2, bit: 3, color: '#60d080' },
-  { name: 'Hold Sustain',  fxIndex: 10, register: 2, bit: 4, color: '#a0a0c0' },
+  { name: 'ADSR Envelope', fxIndex: 0, register: 1, bit: 0, color: 'var(--color-success)' },
+  { name: 'Vibrato',       fxIndex: 1, register: 1, bit: 1, color: 'var(--color-accent)' },
+  { name: 'Tremolo',       fxIndex: 2, register: 1, bit: 2, color: 'var(--color-accent-secondary)' },
+  { name: 'Arpeggio',      fxIndex: 3, register: 1, bit: 3, color: 'var(--color-warning)' },
+  { name: 'Loop',          fxIndex: 4, register: 1, bit: 4, color: 'var(--color-warning)' },
+  { name: 'Transform',     fxIndex: 5, register: 1, bit: 5, color: 'var(--color-error)' },
+  { name: 'Phase',         fxIndex: 6, register: 2, bit: 0, color: 'var(--color-accent-highlight)' },
+  { name: 'Mix',           fxIndex: 7, register: 2, bit: 1, color: 'var(--color-warning)' },
+  { name: 'Resonance',     fxIndex: 8, register: 2, bit: 2, color: 'var(--color-error)' },
+  { name: 'Filter',        fxIndex: 9, register: 2, bit: 3, color: 'var(--color-success)' },
+  { name: 'Hold Sustain',  fxIndex: 10, register: 2, bit: 4, color: 'var(--color-text-secondary)' },
 ];
 
 // ── Dropdown option maps for cycle gadgets ────────────────────────────────────

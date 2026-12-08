@@ -393,7 +393,7 @@ export const SequenceEditor: React.FC<SequenceEditorProps> = ({
             {label}
           </span>
           <span className="text-[10px] text-text-muted font-mono">{data.length} steps</span>
-          <span className="text-[9px] text-blue-400/60 font-mono hidden sm:inline">shift+drag=line</span>
+          <span className="text-[9px] text-accent-primary/60 font-mono hidden sm:inline">shift+drag=line</span>
         </div>
 
         <div className="flex items-center gap-1">
@@ -418,7 +418,7 @@ export const SequenceEditor: React.FC<SequenceEditorProps> = ({
             <button
               onClick={() => { setIsSettingLoop(!isSettingLoop); setIsSettingEnd(false); }}
               className={`p-1 rounded transition-colors ${
-                isSettingLoop ? 'bg-blue-500 text-text-primary' : 'text-blue-400 hover:bg-blue-500/20'
+                isSettingLoop ? 'bg-accent-primary text-text-primary' : 'text-accent-primary hover:bg-accent-primary/20'
               }`}
               title={isSettingLoop ? 'Click canvas to set loop' : 'Set loop point'}>
               <Repeat size={12} />
@@ -430,7 +430,7 @@ export const SequenceEditor: React.FC<SequenceEditorProps> = ({
             <button
               onClick={() => { setIsSettingEnd(!isSettingEnd); setIsSettingLoop(false); }}
               className={`p-1 rounded transition-colors ${
-                isSettingEnd ? 'bg-red-500 text-text-primary' : 'text-red-400 hover:bg-red-500/20'
+                isSettingEnd ? 'bg-accent-error text-text-primary' : 'text-accent-error hover:bg-accent-error/20'
               }`}
               title={isSettingEnd ? 'Click canvas to set end' : 'Set end point'}>
               <Flag size={12} />
@@ -443,7 +443,7 @@ export const SequenceEditor: React.FC<SequenceEditorProps> = ({
               <button
                 onClick={() => setShowPresets(!showPresets)}
                 className={`p-1 rounded transition-colors ${
-                  showPresets ? 'bg-amber-500/30 text-amber-300' : 'text-amber-400 hover:bg-amber-500/20'
+                  showPresets ? 'bg-accent-warning/30 text-accent-warning' : 'text-accent-warning hover:bg-accent-warning/20'
                 }`}
                 title="Preset patterns">
                 <Zap size={12} />
@@ -514,7 +514,7 @@ export const SequenceEditor: React.FC<SequenceEditorProps> = ({
           {loop >= 0 ? (
             <button
               onClick={() => onLoopChange?.(-1)}
-              className="flex items-center gap-1 text-blue-400 hover:text-blue-300">
+              className="flex items-center gap-1 text-accent-primary hover:text-accent-primary">
               <Repeat size={9} /> Loop@{loop} <span className="text-text-muted ml-0.5">×</span>
             </button>
           ) : <span className="text-text-muted">No loop</span>}
@@ -522,13 +522,13 @@ export const SequenceEditor: React.FC<SequenceEditorProps> = ({
           {end >= 0 ? (
             <button
               onClick={() => onEndChange?.(-1)}
-              className="flex items-center gap-1 text-red-400 hover:text-red-300">
+              className="flex items-center gap-1 text-accent-error hover:text-accent-error">
               <Flag size={9} /> End@{end} <span className="text-text-muted ml-0.5">×</span>
             </button>
           ) : <span className="text-text-muted">No end</span>}
 
           {typeof playbackPosition === 'number' && (
-            <span className="text-yellow-400 ml-auto">▶ {playbackPosition}</span>
+            <span className="text-accent-warning ml-auto">▶ {playbackPosition}</span>
           )}
         </div>
       </div>

@@ -71,8 +71,8 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
       {/* Pitch & Tone Section */}
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center gap-2 mb-2">
-          <Speaker size={16} className={'text-yellow-500'} />
-          <h3 className={`font-bold ${'text-yellow-400'}`}>PITCH & TONE</h3>
+          <Speaker size={16} className={'text-accent-warning'} />
+          <h3 className={`font-bold ${'text-accent-warning'}`}>PITCH & TONE</h3>
         </div>
         
         <div className="flex flex-wrap gap-3 items-end">
@@ -164,8 +164,8 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
-            <Wind size={16} className={'text-yellow-500'} />
-            <h3 className={`font-bold ${'text-yellow-400'}`}>NOISE</h3>
+            <Wind size={16} className={'text-accent-warning'} />
+            <h3 className={`font-bold ${'text-accent-warning'}`}>NOISE</h3>
           </div>
           <label className="flex items-center gap-2 cursor-pointer">
             <span className="text-xs text-text-muted">Enable</span>
@@ -220,8 +220,8 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
-            <MoveDown size={16} className={'text-yellow-500'} />
-            <h3 className={`font-bold ${'text-yellow-400'}`}>PITCH SWEEP</h3>
+            <MoveDown size={16} className={'text-accent-warning'} />
+            <h3 className={`font-bold ${'text-accent-warning'}`}>PITCH SWEEP</h3>
           </div>
           <label className="flex items-center gap-2 cursor-pointer">
             <span className="text-xs text-text-muted">Enable</span>
@@ -260,8 +260,8 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
       {/* Filter Section */}
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center gap-2 mb-2">
-          <Activity size={16} className={'text-yellow-500'} />
-          <h3 className={`font-bold ${'text-yellow-400'}`}>FILTER</h3>
+          <Activity size={16} className={'text-accent-warning'} />
+          <h3 className={`font-bold ${'text-accent-warning'}`}>FILTER</h3>
         </div>
         
         <div className="flex flex-wrap gap-3 items-end">
@@ -320,8 +320,8 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
-            <Waves size={16} className={'text-yellow-500'} />
-            <h3 className={`font-bold ${'text-yellow-400'}`}>MODULATION</h3>
+            <Waves size={16} className={'text-accent-warning'} />
+            <h3 className={`font-bold ${'text-accent-warning'}`}>MODULATION</h3>
           </div>
           <label className="flex items-center gap-2 cursor-pointer">
             <span className="text-xs text-text-muted">Enable</span>
@@ -374,7 +374,7 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
               onTouchEnd={() => handleThrow(false)}
               className={`
                 w-12 h-12 rounded-full flex items-center justify-center transition-all active:scale-95
-                ${'bg-yellow-500/20 border-2 border-yellow-500 text-yellow-500'}
+                ${'bg-accent-warning/20 border-2 border-accent-warning text-accent-warning'}
                 hover:shadow-[0_0_15px_rgba(255,204,0,0.4)]
               `}
               title="Momentary Reverb Throw"
@@ -392,7 +392,7 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
       {/* Header */}
       <div className={`synth-editor-header px-4 py-3 ${headerBg}`}>
         <div className="flex items-center gap-3">
-          <div className="p-2 rounded-lg bg-gradient-to-br from-yellow-500 to-orange-700 shadow-lg text-black">
+          <div className="p-2 rounded-lg bg-gradient-to-br from-accent-warning to-accent-warning shadow-lg text-text-inverse">
             <Drum size={24} />
           </div>
           <div>

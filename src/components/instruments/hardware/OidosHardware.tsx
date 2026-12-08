@@ -61,13 +61,13 @@ const OKnob: React.FC<{
         />
       </div>
       <div className="text-[7px] font-bold uppercase tracking-wide text-center" style={{ color }}>{label}</div>
-      <div className="text-[7px] text-green-800 font-mono">{Math.round(value * 100)}%</div>
+      <div className="text-[7px] text-accent-success/30 font-mono">{Math.round(value * 100)}%</div>
     </div>
   );
 };
 
 const Section: React.FC<{ label: string; color?: string; children: React.ReactNode }> = ({ label, color = '#33ff66', children }) => (
-  <div className="bg-black/30 rounded p-2">
+  <div className="bg-dark-bg/30 rounded p-2">
     <div className="text-[9px] font-bold uppercase tracking-[0.2em] mb-1.5 pb-0.5 border-b" style={{ color, borderColor: `${color}30` }}>{label}</div>
     <div className="flex flex-wrap gap-1 justify-center">{children}</div>
   </div>
@@ -81,9 +81,9 @@ export const OidosHardware: React.FC<OidosHardwareProps> = ({ parameters, onPara
     <div className="rounded-lg overflow-hidden shadow-2xl" style={{ background: 'linear-gradient(180deg, #061206 0%, #0a1f0a 50%, #061206 100%)', maxWidth: '580px' }}>
       {/* Header */}
       <div className="px-4 py-2 flex items-center justify-between" style={{ background: '#030a03', borderBottom: '2px solid #33ff6640' }}>
-        <div className="text-[10px] text-green-800 tracking-[0.3em] uppercase font-light">Additive</div>
+        <div className="text-[10px] text-accent-success/30 tracking-[0.3em] uppercase font-light">Additive</div>
         <div className="text-xl font-black tracking-wider" style={{ color: '#33ff66' }}>OIDOS</div>
-        <div className="text-[10px] text-green-900 tracking-widest">4K SYNTH</div>
+        <div className="text-[10px] text-accent-success/20 tracking-widest">4K SYNTH</div>
       </div>
 
       <div className="p-3 space-y-3">
@@ -131,7 +131,7 @@ export const OidosHardware: React.FC<OidosHardwareProps> = ({ parameters, onPara
       </div>
 
       <div className="px-4 py-1 text-center" style={{ background: '#030a03', borderTop: '1px solid #33ff6620' }}>
-        <div className="text-[8px] text-green-900 tracking-[0.3em] uppercase">Oidos • Additive Synthesis • 4k/64k Intros</div>
+        <div className="text-[8px] text-accent-success/20 tracking-[0.3em] uppercase">Oidos • Additive Synthesis • 4k/64k Intros</div>
       </div>
     </div>
   );

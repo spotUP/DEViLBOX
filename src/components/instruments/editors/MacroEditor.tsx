@@ -671,7 +671,7 @@ export const MacroEditor: React.FC<MacroEditorProps> = ({
           ) : null}
 
           {typeof playbackPosition === 'number' && (
-            <span className="text-yellow-400 ml-auto">▶ {playbackPosition}</span>
+            <span className="text-accent-warning ml-auto">▶ {playbackPosition}</span>
           )}
         </div>
       </div>

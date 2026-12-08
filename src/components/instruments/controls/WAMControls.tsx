@@ -306,8 +306,8 @@ export const WAMControls: React.FC<WAMControlsProps> = ({
 
       {/* Plugin type info (effects plugin with tone generator) */}
       {pluginWarning && !error && (
-        <div className="bg-blue-500/10 border border-blue-500/30 rounded-lg px-4 py-2.5 flex items-center gap-3">
-          <AlertCircle size={14} className="text-blue-400 flex-shrink-0" />
+        <div className="bg-accent-primary/10 border border-accent-primary/30 rounded-lg px-4 py-2.5 flex items-center gap-3">
+          <AlertCircle size={14} className="text-accent-primary flex-shrink-0" />
           <p className="text-xs text-text-secondary">{pluginWarning}</p>
         </div>
       )}
@@ -337,7 +337,7 @@ export const WAMControls: React.FC<WAMControlsProps> = ({
         </div>
         <div
           ref={guiContainerRef}
-          className="flex-1 bg-black rounded-lg border border-dark-border overflow-x-hidden overflow-y-auto relative min-h-[300px]"
+          className="flex-1 bg-dark-bg rounded-lg border border-dark-border overflow-x-hidden overflow-y-auto relative min-h-[300px]"
         />
       </div>
 

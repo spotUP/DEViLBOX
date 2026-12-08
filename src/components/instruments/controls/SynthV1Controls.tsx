@@ -73,7 +73,7 @@ export const SynthV1Controls: React.FC<SynthV1ControlsProps> = ({ config, onChan
   const renderSynthPage = (page: 1 | 2) => (
     <div className="grid grid-cols-4 gap-2 p-2">
       {/* DCO — Oscillators */}
-      <div className="p-3 rounded bg-[#1a2a1a]">
+      <div className="p-3 rounded bg-dark-bgHover">
         <SectionHeader title={`DCO ${page} — Oscillators`} />
         <div className="grid grid-cols-2 gap-4 mb-3">
           {/* Oscillator 1 */}
@@ -137,7 +137,7 @@ export const SynthV1Controls: React.FC<SynthV1ControlsProps> = ({ config, onChan
           <div className="flex items-center gap-2">
             <label className="text-text-muted text-[10px]">Sync</label>
             <button
-              className={`px-2 py-0.5 rounded text-[10px] ${(merged[dcoK('Sync', page)] as number) > 0.5 ? 'bg-green-700 text-white' : 'bg-gray-700 text-text-muted'}`}
+              className={`px-2 py-0.5 rounded text-[10px] ${(merged[dcoK('Sync', page)] as number) > 0.5 ? 'bg-accent-success text-text-primary' : 'bg-dark-bgHover text-text-muted'}`}
               onClick={() => update(dcoK('Sync', page), (merged[dcoK('Sync', page)] as number) > 0.5 ? 0 : 1)}
             >{(merged[dcoK('Sync', page)] as number) > 0.5 ? 'ON' : 'OFF'}</button>
           </div>
@@ -145,7 +145,7 @@ export const SynthV1Controls: React.FC<SynthV1ControlsProps> = ({ config, onChan
       </div>
 
       {/* DCF — Filter */}
-      <div className="p-3 rounded bg-[#1a1a2a]">
+      <div className="p-3 rounded bg-dark-bgHover">
         <SectionHeader title={`DCF ${page} — Filter`} />
         <div className="grid grid-cols-4 gap-3 mb-3">
           <Knob value={merged[dcfK('Cutoff', page)] as number} min={0} max={1}
@@ -189,7 +189,7 @@ export const SynthV1Controls: React.FC<SynthV1ControlsProps> = ({ config, onChan
       </div>
 
       {/* DCA — Amplifier */}
-      <div className="p-3 rounded bg-[#2a1a1a]">
+      <div className="p-3 rounded bg-dark-bgHover">
         <SectionHeader title={`DCA ${page} — Amplifier`} />
         <div className="grid grid-cols-4 gap-3 mb-3">
           <Knob value={merged[dcaK('Volume', page)] as number} min={0} max={1}
@@ -212,7 +212,7 @@ export const SynthV1Controls: React.FC<SynthV1ControlsProps> = ({ config, onChan
       </div>
 
       {/* LFO */}
-      <div className="p-3 rounded bg-[#1a1a1a]">
+      <div className="p-3 rounded bg-dark-bgTertiary">
         <SectionHeader title={`LFO ${page}`} />
         <div className="grid grid-cols-4 gap-3 mb-3">
           <Knob value={merged[lfoK('Rate', page)] as number} min={0} max={1}
@@ -246,14 +246,14 @@ export const SynthV1Controls: React.FC<SynthV1ControlsProps> = ({ config, onChan
         <div className="flex items-center gap-2 mt-2">
           <label className="text-text-muted text-[10px]">Sync</label>
           <button
-            className={`px-2 py-0.5 rounded text-[10px] ${(merged[lfoK('Sync', page)] as number) > 0.5 ? 'bg-green-700 text-white' : 'bg-gray-700 text-text-muted'}`}
+            className={`px-2 py-0.5 rounded text-[10px] ${(merged[lfoK('Sync', page)] as number) > 0.5 ? 'bg-accent-success text-text-primary' : 'bg-dark-bgHover text-text-muted'}`}
             onClick={() => update(lfoK('Sync', page), (merged[lfoK('Sync', page)] as number) > 0.5 ? 0 : 1)}
           >{(merged[lfoK('Sync', page)] as number) > 0.5 ? 'ON' : 'OFF'}</button>
         </div>
       </div>
 
       {/* Filter Velocity */}
-      <div className="p-3 rounded bg-[#1a1a1a]">
+      <div className="p-3 rounded bg-dark-bgTertiary">
         <div className="grid grid-cols-1 gap-3">
           <Knob value={merged[pk('dcf', 'Velocity', page)] as number} min={0} max={1}
             onChange={(v) => update(pk('dcf', 'Velocity', page), v)}
@@ -266,7 +266,7 @@ export const SynthV1Controls: React.FC<SynthV1ControlsProps> = ({ config, onChan
   const renderEffects = () => (
     <div className="grid grid-cols-4 gap-2 p-2">
       {/* Chorus */}
-      <div className="p-3 rounded bg-[#1a1a2a]">
+      <div className="p-3 rounded bg-dark-bgHover">
         <SectionHeader title="Chorus" />
         <div className="grid grid-cols-5 gap-3">
           <Knob value={merged.chorusWet} min={0} max={1}
@@ -283,7 +283,7 @@ export const SynthV1Controls: React.FC<SynthV1ControlsProps> = ({ config, onChan
       </div>
 
       {/* Flanger */}
-      <div className="p-3 rounded bg-[#1a2a1a]">
+      <div className="p-3 rounded bg-dark-bgHover">
         <SectionHeader title="Flanger" />
         <div className="grid grid-cols-4 gap-3">
           <Knob value={merged.flangerWet} min={0} max={1}
@@ -298,7 +298,7 @@ export const SynthV1Controls: React.FC<SynthV1ControlsProps> = ({ config, onChan
       </div>
 
       {/* Phaser */}
-      <div className="p-3 rounded bg-[#2a1a2a]">
+      <div className="p-3 rounded bg-dark-bgHover">
         <SectionHeader title="Phaser" />
         <div className="grid grid-cols-5 gap-3">
           <Knob value={merged.phaserWet} min={0} max={1}
@@ -315,7 +315,7 @@ export const SynthV1Controls: React.FC<SynthV1ControlsProps> = ({ config, onChan
       </div>
 
       {/* Delay */}
-      <div className="p-3 rounded bg-[#1a1a1a]">
+      <div className="p-3 rounded bg-dark-bgTertiary">
         <SectionHeader title="Delay" />
         <div className="grid grid-cols-4 gap-3">
           <Knob value={merged.delayWet} min={0} max={1}
@@ -330,7 +330,7 @@ export const SynthV1Controls: React.FC<SynthV1ControlsProps> = ({ config, onChan
       </div>
 
       {/* Reverb */}
-      <div className="p-3 rounded bg-[#2a1a1a]">
+      <div className="p-3 rounded bg-dark-bgHover">
         <SectionHeader title="Reverb" />
         <div className="grid grid-cols-4 gap-3">
           <Knob value={merged.reverbWet} min={0} max={1}
@@ -359,7 +359,7 @@ export const SynthV1Controls: React.FC<SynthV1ControlsProps> = ({ config, onChan
             className={`
               flex-1 py-2.5 text-xs font-bold uppercase tracking-wider transition-colors
               ${activeTab === tab.id
-                ? 'bg-[#252525] text-cyan-400 border-b-2 border-cyan-400'
+                ? 'bg-dark-bgHover text-accent-highlight border-b-2 border-accent-highlight'
                 : 'text-text-muted hover:text-text-secondary'
               }
             `}

@@ -52,8 +52,8 @@ interface DrawbarBankProps {
 }
 
 const DrawbarBank: React.FC<DrawbarBankProps> = React.memo(({ title, keys, merged, update }) => (
-  <div className="p-2 rounded-lg border bg-[#1a1a1a] border-amber-900/30">
-    <h3 className="font-bold uppercase tracking-tight text-sm mb-2 text-amber-500">{title}</h3>
+  <div className="p-2 rounded-lg border bg-dark-bgTertiary border-accent-warning/20">
+    <h3 className="font-bold uppercase tracking-tight text-sm mb-2 text-accent-warning">{title}</h3>
     <div className="flex justify-center gap-1 sm:gap-2">
       {DRAWBAR_LABELS.map((label, i) => (
         <DrawbarSlider
@@ -95,10 +95,10 @@ export const SetBfreeControls: React.FC<SetBfreeControlsProps> = ({ config, onCh
       <DrawbarBank title="Lower Manual" keys={LOWER_KEYS} merged={merged} update={updateParam} />
 
       {/* ═══ PEDALS (collapsible) ═══ */}
-      <div className="p-2 rounded-lg border bg-[#1a1a1a] border-amber-900/30">
+      <div className="p-2 rounded-lg border bg-dark-bgTertiary border-accent-warning/20">
         <button
           onClick={() => setShowPedals(!showPedals)}
-          className="font-bold uppercase tracking-tight text-sm text-amber-500 w-full text-left flex items-center gap-2"
+          className="font-bold uppercase tracking-tight text-sm text-accent-warning w-full text-left flex items-center gap-2"
         >
           <span className={`transition-transform ${showPedals ? 'rotate-90' : ''}`}>&#9654;</span>
           Pedals
@@ -119,8 +119,8 @@ export const SetBfreeControls: React.FC<SetBfreeControlsProps> = ({ config, onCh
       </div>
 
       {/* ═══ PERCUSSION ═══ */}
-      <div className="p-2 rounded-lg border bg-[#1a1a1a] border-amber-900/30">
-        <h3 className="font-bold uppercase tracking-tight text-sm mb-3 text-amber-500">Percussion</h3>
+      <div className="p-2 rounded-lg border bg-dark-bgTertiary border-accent-warning/20">
+        <h3 className="font-bold uppercase tracking-tight text-sm mb-3 text-accent-warning">Percussion</h3>
         <div className="flex flex-wrap items-center gap-4">
           <SegmentButton
             labels={['OFF', 'ON']}
@@ -159,8 +159,8 @@ export const SetBfreeControls: React.FC<SetBfreeControlsProps> = ({ config, onCh
       </div>
 
       {/* ═══ VIBRATO / CHORUS ═══ */}
-      <div className="p-2 rounded-lg border bg-[#1a1a1a] border-amber-900/30">
-        <h3 className="font-bold uppercase tracking-tight text-sm mb-3 text-amber-500">Vibrato / Chorus</h3>
+      <div className="p-2 rounded-lg border bg-dark-bgTertiary border-accent-warning/20">
+        <h3 className="font-bold uppercase tracking-tight text-sm mb-3 text-accent-warning">Vibrato / Chorus</h3>
         <div className="flex flex-wrap items-start gap-4">
           <SegmentButton
             labels={VIBRATO_LABELS}
@@ -173,7 +173,7 @@ export const SetBfreeControls: React.FC<SetBfreeControlsProps> = ({ config, onCh
               onClick={() => updateParam('vibratoUpper', merged.vibratoUpper ? 0 : 1)}
               className={`px-3 py-1.5 text-xs font-bold rounded transition-all ${
                 merged.vibratoUpper
-                  ? 'bg-amber-600 text-black'
+                  ? 'bg-accent-warning text-text-inverse'
                   : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover'
               }`}
             >
@@ -183,7 +183,7 @@ export const SetBfreeControls: React.FC<SetBfreeControlsProps> = ({ config, onCh
               onClick={() => updateParam('vibratoLower', merged.vibratoLower ? 0 : 1)}
               className={`px-3 py-1.5 text-xs font-bold rounded transition-all ${
                 merged.vibratoLower
-                  ? 'bg-amber-600 text-black'
+                  ? 'bg-accent-warning text-text-inverse'
                   : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover'
               }`}
             >
@@ -204,8 +204,8 @@ export const SetBfreeControls: React.FC<SetBfreeControlsProps> = ({ config, onCh
       </div>
 
       {/* ═══ LESLIE SPEAKER ═══ */}
-      <div className="p-2 rounded-lg border bg-[#1a1a1a] border-amber-900/30">
-        <h3 className="font-bold uppercase tracking-tight text-sm mb-3 text-amber-500">Leslie Speaker</h3>
+      <div className="p-2 rounded-lg border bg-dark-bgTertiary border-accent-warning/20">
+        <h3 className="font-bold uppercase tracking-tight text-sm mb-3 text-accent-warning">Leslie Speaker</h3>
         <div className="flex flex-wrap items-start gap-4">
           <SegmentButton
             labels={LESLIE_LABELS}
@@ -217,7 +217,7 @@ export const SetBfreeControls: React.FC<SetBfreeControlsProps> = ({ config, onCh
             onClick={() => updateParam('leslieBrake', merged.leslieBrake ? 0 : 1)}
             className={`px-3 py-1.5 text-xs font-bold rounded transition-all ${
               merged.leslieBrake
-                ? 'bg-red-600 text-white'
+                ? 'bg-accent-error text-text-primary'
                 : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover'
             }`}
           >
@@ -241,14 +241,14 @@ export const SetBfreeControls: React.FC<SetBfreeControlsProps> = ({ config, onCh
       </div>
 
       {/* ═══ EFFECTS ═══ */}
-      <div className="p-2 rounded-lg border bg-[#1a1a1a] border-amber-900/30">
-        <h3 className="font-bold uppercase tracking-tight text-sm mb-3 text-amber-500">Effects</h3>
+      <div className="p-2 rounded-lg border bg-dark-bgTertiary border-accent-warning/20">
+        <h3 className="font-bold uppercase tracking-tight text-sm mb-3 text-accent-warning">Effects</h3>
         <div className="flex flex-wrap items-start gap-4 justify-center">
           <button
             onClick={() => updateParam('overdriveEnable', merged.overdriveEnable ? 0 : 1)}
             className={`px-3 py-1.5 text-xs font-bold rounded transition-all ${
               merged.overdriveEnable
-                ? 'bg-red-600 text-white'
+                ? 'bg-accent-error text-text-primary'
                 : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover'
             }`}
           >
@@ -265,8 +265,8 @@ export const SetBfreeControls: React.FC<SetBfreeControlsProps> = ({ config, onCh
       </div>
 
       {/* ═══ MASTER ═══ */}
-      <div className="p-2 rounded-lg border bg-[#1a1a1a] border-amber-900/30">
-        <h3 className="font-bold uppercase tracking-tight text-sm mb-3 text-amber-500">Master</h3>
+      <div className="p-2 rounded-lg border bg-dark-bgTertiary border-accent-warning/20">
+        <h3 className="font-bold uppercase tracking-tight text-sm mb-3 text-accent-warning">Master</h3>
         <div className="flex flex-wrap gap-4 justify-center">
           <Knob label="Volume" value={merged.volume} min={0} max={1} defaultValue={0.8}
             onChange={(v) => updateParam('volume', v)} color="#d4a017" />

@@ -80,7 +80,7 @@ const TR707Slider: React.FC<{
 
         {/* Slider cap */}
         <div
-          className={`absolute left-1/2 w-6 h-3 rounded-sm ${'bg-red-600'} border border-red-800 shadow-lg pointer-events-none`}
+          className={`absolute left-1/2 w-6 h-3 rounded-sm ${'bg-accent-error'} border border-accent-error/30 shadow-lg pointer-events-none`}
           style={{
             top: `${(1 - value) * 100}%`,
             transform: 'translate(-50%, -50%)',
@@ -190,13 +190,13 @@ export const TR707Hardware: React.FC<TR707HardwareProps> = ({
 
   return (
     <div
-      className={`rounded-lg overflow-hidden shadow-2xl ${'bg-gradient-to-b from-gray-400 via-gray-300 to-gray-400'}`}
+      className={`rounded-lg overflow-hidden shadow-2xl ${'bg-gradient-to-b from-dark-bgActive via-dark-bgActive to-dark-bgActive'}`}
       style={{
         background: 'linear-gradient(180deg, #d4d4d4 0%, #c0c0c0 50%, #a8a8a8 100%)',
       }}
     >
       {/* Top Panel - Logo & Brand */}
-      <div className="px-4 py-2 bg-gradient-to-r from-orange-600 to-orange-500 border-b-2 border-dark-borderLight flex items-center justify-between">
+      <div className="px-4 py-2 bg-gradient-to-r from-accent-warning to-accent-warning border-b-2 border-dark-borderLight flex items-center justify-between">
         <div className="flex items-center gap-4">
           <div className="text-text-primary font-black text-xl tracking-wider" style={{ fontFamily: 'monospace' }}>
             ROLAND
@@ -213,8 +213,8 @@ export const TR707Hardware: React.FC<TR707HardwareProps> = ({
         {/* Left Section - Memory/Pattern (Simplified) */}
         <div className="flex-shrink-0 w-48 space-y-3">
           {/* LCD Display Area */}
-          <div className="bg-gradient-to-b from-gray-700 to-gray-800 p-3 rounded border-2 border-dark-borderLight shadow-inner">
-            <div className="bg-green-900/30 border border-green-800 rounded p-2 min-h-[80px] font-mono text-xs text-green-400">
+          <div className="bg-gradient-to-b from-dark-bgHover to-dark-bgTertiary p-3 rounded border-2 border-dark-borderLight shadow-inner">
+            <div className="bg-accent-success/20 border border-accent-success/30 rounded p-2 min-h-[80px] font-mono text-xs text-accent-success">
               <div className="opacity-80">MEMORY PATTERN</div>
               <div className="mt-2 text-[10px]">PTN: 01</div>
               <div className="text-[10px]">KIT: Standard</div>
@@ -235,7 +235,7 @@ export const TR707Hardware: React.FC<TR707HardwareProps> = ({
 
           {/* Menu Buttons */}
           <div className="space-y-1">
-            <button className="w-full bg-orange-600 hover:bg-orange-500 text-text-primary text-xs font-bold py-2 rounded border border-orange-700">
+            <button className="w-full bg-accent-warning hover:bg-accent-warning text-text-primary text-xs font-bold py-2 rounded border border-accent-warning">
               EDIT
             </button>
             <button className="w-full bg-dark-bgHover hover:bg-dark-bgHover text-text-primary text-xs font-bold py-2 rounded border border-dark-borderLight">
@@ -281,7 +281,7 @@ export const TR707Hardware: React.FC<TR707HardwareProps> = ({
 
       {/* Bottom Section - Sequencer */}
       <div className="px-4 pb-3">
-        <div className="bg-gradient-to-b from-gray-600 to-gray-700 rounded p-2 border border-dark-borderLight">
+        <div className="bg-gradient-to-b from-dark-bgActive to-dark-bgHover rounded p-2 border border-dark-borderLight">
           <div className="grid grid-cols-16 gap-0.5 mb-2">
             {Array.from({ length: 16 }, (_, i) => (
               <div

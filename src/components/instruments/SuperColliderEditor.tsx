@@ -84,7 +84,7 @@ const errorLineField = StateField.define<DecorationSet>({
 const editorTheme = EditorView.theme({
   '&': {
     backgroundColor: 'var(--color-bg)',
-    color: '#d4d4d4',
+    color: 'var(--color-text)',
     height: '100%',
     fontFamily: "'JetBrains Mono', 'SF Mono', 'Fira Code', Consolas, monospace",
     fontSize: '13px',
@@ -101,7 +101,7 @@ const editorTheme = EditorView.theme({
   },
   '.cm-gutters': {
     backgroundColor: 'var(--color-bg-secondary)',
-    color: '#6e7681',
+    color: 'var(--color-text-muted)',
     border: 'none',
     borderRight: '1px solid var(--color-border)',
   },
@@ -115,10 +115,10 @@ const editorTheme = EditorView.theme({
     borderLeftColor: '#aeafad',
   },
   '.cm-selectionBackground': {
-    backgroundColor: '#264f78',
+    backgroundColor: 'var(--color-accent)',
   },
   '&.cm-focused .cm-selectionBackground': {
-    backgroundColor: '#264f78',
+    backgroundColor: 'var(--color-accent)',
   },
   '.cm-error-line': {
     backgroundColor: 'rgba(255, 70, 70, 0.13)',
@@ -789,7 +789,7 @@ export const SuperColliderEditor: React.FC<Props> = ({ config, onChange }) => {
           <button
             onClick={handleSaveAsNewInstrument}
             title="Save as new instrument in the tracker"
-            className="flex items-center gap-1 px-2 py-1 rounded text-xs text-lime-400 hover:text-lime-300 hover:bg-dark-bgTertiary transition-colors"
+            className="flex items-center gap-1 px-2 py-1 rounded text-xs text-accent-success hover:text-accent-success hover:bg-dark-bgTertiary transition-colors"
           >
             <Plus size={11} />
             Save as Instrument
@@ -1005,7 +1005,7 @@ export const SuperColliderEditor: React.FC<Props> = ({ config, onChange }) => {
           <pre
             ref={logRef}
             className="overflow-y-auto flex-1 px-3 py-2 text-xs font-mono leading-relaxed select-text"
-            style={{ color: '#e06c75', minHeight: 60 }}
+            style={{ color: 'var(--color-error)', minHeight: 60 }}
           >
             {status.rawOutput
               ? status.rawOutput

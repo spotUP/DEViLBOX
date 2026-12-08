@@ -106,18 +106,18 @@ export const RackStrip: React.FC<RackStripProps> = ({
       >
         {/* Drag handle */}
         <div {...attributes} {...listeners} className="cursor-grab active:cursor-grabbing">
-          <GripVertical className="w-4 h-4 text-white/70" />
+          <GripVertical className="w-4 h-4 text-text-primary/70" />
         </div>
 
         {/* Collapse toggle */}
         <button
           onClick={handleToggleCollapse}
-          className="p-0.5 hover:bg-black/20 rounded transition-colors"
+          className="p-0.5 hover:bg-dark-bg/20 rounded transition-colors"
         >
           {isCollapsed ? (
-            <ChevronRight className="w-4 h-4 text-white/70" />
+            <ChevronRight className="w-4 h-4 text-text-primary/70" />
           ) : (
-            <ChevronDown className="w-4 h-4 text-white/70" />
+            <ChevronDown className="w-4 h-4 text-text-primary/70" />
           )}
         </button>
 
@@ -139,7 +139,7 @@ export const RackStrip: React.FC<RackStripProps> = ({
         {/* Delete button */}
         <button
           onClick={handleDelete}
-          className="p-0.5 hover:bg-accent-error/20 rounded text-white/50 hover:text-accent-error transition-colors"
+          className="p-0.5 hover:bg-accent-error/20 rounded text-text-primary/50 hover:text-accent-error transition-colors"
         >
           <X className="w-4 h-4" />
         </button>

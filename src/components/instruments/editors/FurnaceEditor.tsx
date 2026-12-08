@@ -1550,17 +1550,17 @@ const WaveSynthPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Fu
   const effectNames = isDual ? WAVE_SYNTH_DUAL_EFFECTS : WAVE_SYNTH_SINGLE_EFFECTS;
 
   return (
-    <div className="bg-dark-bgSecondary p-4 rounded-lg border border-cyan-500/30 animate-in fade-in slide-in-from-top-2">
+    <div className="bg-dark-bgSecondary p-4 rounded-lg border border-accent-highlight/30 animate-in fade-in slide-in-from-top-2">
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
-          <Waves size={16} className="text-cyan-400" />
+          <Waves size={16} className="text-accent-highlight" />
           <h3 className="font-mono text-xs font-bold text-text-primary uppercase">Wave Synth</h3>
         </div>
         <button
           onClick={() => updateWS({ enabled: !ws.enabled })}
           className={`text-[9px] font-mono px-2 py-0.5 rounded border transition-colors ${
             ws.enabled
-              ? 'bg-cyan-600/20 border-cyan-500/50 text-cyan-400'
+              ? 'bg-accent-highlight/20 border-accent-highlight/50 text-accent-highlight'
               : 'bg-dark-bg border-dark-border text-text-muted'
           }`}
         >
@@ -1577,7 +1577,7 @@ const WaveSynthPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Fu
               onClick={() => updateWS({ effect: effectIndex })}
               className={`px-3 py-1 text-[10px] font-mono rounded border transition-colors ${
                 !isDual
-                  ? 'bg-cyan-600/20 border-cyan-500/50 text-cyan-400'
+                  ? 'bg-accent-highlight/20 border-accent-highlight/50 text-accent-highlight'
                   : 'bg-dark-bg border-dark-border text-text-muted hover:text-text-primary'
               }`}
             >
@@ -1587,7 +1587,7 @@ const WaveSynthPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Fu
               onClick={() => updateWS({ effect: 128 + Math.min(effectIndex, WAVE_SYNTH_DUAL_EFFECTS.length - 1) })}
               className={`px-3 py-1 text-[10px] font-mono rounded border transition-colors ${
                 isDual
-                  ? 'bg-cyan-600/20 border-cyan-500/50 text-cyan-400'
+                  ? 'bg-accent-highlight/20 border-accent-highlight/50 text-accent-highlight'
                   : 'bg-dark-bg border-dark-border text-text-muted hover:text-text-primary'
               }`}
             >
@@ -1641,7 +1641,7 @@ const WaveSynthPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Fu
               onClick={() => updateWS({ global: !ws.global })}
               className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
                 ws.global
-                  ? 'bg-cyan-600/20 border-cyan-500/50 text-cyan-400'
+                  ? 'bg-accent-highlight/20 border-accent-highlight/50 text-accent-highlight'
                   : 'bg-dark-bg border-dark-border text-text-muted'
               }`}
             >
@@ -1651,7 +1651,7 @@ const WaveSynthPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Fu
               onClick={() => updateWS({ oneShot: !ws.oneShot })}
               className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
                 ws.oneShot
-                  ? 'bg-cyan-600/20 border-cyan-500/50 text-cyan-400'
+                  ? 'bg-accent-highlight/20 border-accent-highlight/50 text-accent-highlight'
                   : 'bg-dark-bg border-dark-border text-text-muted'
               }`}
             >
@@ -1703,9 +1703,9 @@ const SID3Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Furnace
   return (
     <div className="space-y-4 animate-in fade-in slide-in-from-top-2">
       {/* Waveform & Modulation */}
-      <div className="bg-dark-bgSecondary p-4 rounded-lg border border-violet-500/30">
+      <div className="bg-dark-bgSecondary p-4 rounded-lg border border-accent-secondary/30">
         <div className="flex items-center gap-2 mb-4">
-          <Waves size={16} className="text-violet-400" />
+          <Waves size={16} className="text-accent-secondary" />
           <h3 className="font-mono text-xs font-bold text-text-primary uppercase">SID3 Waveform</h3>
         </div>
 
@@ -1721,7 +1721,7 @@ const SID3Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Furnace
               onClick={() => updateSID3({ [key]: !sid3[key] })}
               className={`px-3 py-1 text-[10px] font-mono rounded border transition-colors ${
                 sid3[key]
-                  ? 'bg-violet-600/20 border-violet-500/50 text-violet-400'
+                  ? 'bg-accent-secondary/20 border-accent-secondary/50 text-accent-secondary'
                   : 'bg-dark-bg border-dark-border text-text-muted hover:text-text-primary'
               }`}
             >
@@ -1745,7 +1745,7 @@ const SID3Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Furnace
               onClick={() => updateSID3({ [key]: !sid3[key] })}
               className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
                 sid3[key]
-                  ? 'bg-violet-600/20 border-violet-500/50 text-violet-400'
+                  ? 'bg-accent-secondary/20 border-accent-secondary/50 text-accent-secondary'
                   : 'bg-dark-bg border-dark-border text-text-muted'
               }`}
             >
@@ -1756,9 +1756,9 @@ const SID3Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Furnace
       </div>
 
       {/* ADSR + SR */}
-      <div className="bg-dark-bgSecondary p-4 rounded-lg border border-violet-500/30">
+      <div className="bg-dark-bgSecondary p-4 rounded-lg border border-accent-secondary/30">
         <div className="flex items-center gap-2 mb-4">
-          <Activity size={16} className="text-violet-400" />
+          <Activity size={16} className="text-accent-secondary" />
           <h3 className="font-mono text-xs font-bold text-text-primary uppercase">SID3 Envelope</h3>
         </div>
         <div className="flex flex-wrap justify-between gap-3">
@@ -1781,9 +1781,9 @@ const SID3Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Furnace
       </div>
 
       {/* Duty, Mix, Feedback, Phase */}
-      <div className="bg-dark-bgSecondary p-4 rounded-lg border border-violet-500/30">
+      <div className="bg-dark-bgSecondary p-4 rounded-lg border border-accent-secondary/30">
         <div className="flex items-center gap-2 mb-4">
-          <Settings size={16} className="text-violet-400" />
+          <Settings size={16} className="text-accent-secondary" />
           <h3 className="font-mono text-xs font-bold text-text-primary uppercase">SID3 Controls</h3>
         </div>
         <div className="flex flex-wrap gap-3 mb-3">
@@ -1822,17 +1822,17 @@ const SID3Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Furnace
       {sid3.filters.map((filt, idx) => {
         const f = { ...SID3_FILTER_DEFAULTS, ...filt };
         return (
-          <div key={idx} className="bg-dark-bgSecondary p-4 rounded-lg border border-violet-500/30">
+          <div key={idx} className="bg-dark-bgSecondary p-4 rounded-lg border border-accent-secondary/30">
             <div className="flex items-center justify-between mb-3">
               <div className="flex items-center gap-2">
-                <Volume2 size={16} className="text-violet-400" />
+                <Volume2 size={16} className="text-accent-secondary" />
                 <h3 className="font-mono text-xs font-bold text-text-primary uppercase">Filter {idx + 1}</h3>
               </div>
               <button
                 onClick={() => updateFilter(idx, { enabled: !f.enabled })}
                 className={`text-[9px] font-mono px-2 py-0.5 rounded border transition-colors ${
                   f.enabled
-                    ? 'bg-violet-600/20 border-violet-500/50 text-violet-400'
+                    ? 'bg-accent-secondary/20 border-accent-secondary/50 text-accent-secondary'
                     : 'bg-dark-bg border-dark-border text-text-muted'
                 }`}
               >
@@ -1871,17 +1871,17 @@ const SID3Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Furnace
 
 const OPLDrumPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceConfig>) => void }> = ({ config, onChange }) => {
   return (
-    <div className="bg-dark-bgSecondary p-4 rounded-lg border border-amber-500/30 animate-in fade-in slide-in-from-top-2">
+    <div className="bg-dark-bgSecondary p-4 rounded-lg border border-accent-warning/30 animate-in fade-in slide-in-from-top-2">
       <div className="flex items-center justify-between mb-4">
         <div className="flex items-center gap-2">
-          <Music size={16} className="text-amber-400" />
+          <Music size={16} className="text-accent-warning" />
           <h3 className="font-mono text-xs font-bold text-text-primary uppercase">OPL Drums</h3>
         </div>
         <button
           onClick={() => onChange({ fixedDrums: !config.fixedDrums })}
           className={`text-[9px] font-mono px-2 py-0.5 rounded border transition-colors ${
             config.fixedDrums
-              ? 'bg-amber-600/20 border-amber-500/50 text-amber-400'
+              ? 'bg-accent-warning/20 border-accent-warning/50 text-accent-warning'
               : 'bg-dark-bg border-dark-border text-text-muted'
           }`}
         >
@@ -1925,18 +1925,18 @@ const C64Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
   return (
     <div className="space-y-4 animate-in fade-in slide-in-from-top-2">
       {/* Waveform Selection */}
-      <div className="bg-dark-bgSecondary p-4 rounded-lg border border-violet-500/30">
+      <div className="bg-dark-bgSecondary p-4 rounded-lg border border-accent-secondary/30">
         <div className="flex items-center gap-2 mb-4">
-          <Waves size={16} className="text-violet-400" />
+          <Waves size={16} className="text-accent-secondary" />
           <h3 className="font-mono text-xs font-bold text-text-primary uppercase">Waveform</h3>
         </div>
 
         <div className="flex gap-2">
           {([
-            { key: 'triOn',   label: 'TRI',   wfType: 'triangle', active: c64.triOn,   onColor: '#34d399', borderColor: 'border-emerald-500/50', textColor: 'text-emerald-400', bgColor: 'bg-emerald-600/20' },
-            { key: 'sawOn',   label: 'SAW',   wfType: 'saw',      active: c64.sawOn,   onColor: '#fbbf24', borderColor: 'border-amber-500/50',   textColor: 'text-amber-400',   bgColor: 'bg-amber-600/20' },
+            { key: 'triOn',   label: 'TRI',   wfType: 'triangle', active: c64.triOn,   onColor: '#34d399', borderColor: 'border-accent-success/50', textColor: 'text-accent-success', bgColor: 'bg-accent-success/20' },
+            { key: 'sawOn',   label: 'SAW',   wfType: 'saw',      active: c64.sawOn,   onColor: '#fbbf24', borderColor: 'border-accent-warning/50',   textColor: 'text-accent-warning',   bgColor: 'bg-accent-warning/20' },
             { key: 'pulseOn', label: 'PULSE', wfType: 'square',   active: c64.pulseOn, onColor: '#22d3ee', borderColor: 'border-accent-highlight/50',    textColor: 'text-accent-highlight',    bgColor: 'bg-accent-highlight/20' },
-            { key: 'noiseOn', label: 'NOISE', wfType: 'noise',    active: c64.noiseOn, onColor: '#fb7185', borderColor: 'border-rose-500/50',    textColor: 'text-rose-400',    bgColor: 'bg-rose-600/20' },
+            { key: 'noiseOn', label: 'NOISE', wfType: 'noise',    active: c64.noiseOn, onColor: '#fb7185', borderColor: 'border-accent-error/50',    textColor: 'text-accent-error',    bgColor: 'bg-accent-error/20' },
           ] as const).map(({ key, label, wfType, active, onColor, borderColor, textColor, bgColor }) => (
             <button
               key={key}
@@ -1962,7 +1962,7 @@ const C64Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
       {/* ADSR Envelope */}
       <div className="bg-dark-bgSecondary p-4 rounded-lg border border-dark-border">
         <div className="flex items-center gap-2 mb-4">
-          <Activity size={16} className="text-amber-400" />
+          <Activity size={16} className="text-accent-warning" />
           <h3 className="font-mono text-xs font-bold text-text-primary uppercase">ADSR Envelope</h3>
         </div>
 
@@ -2012,7 +2012,7 @@ const C64Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
 
         <div className="bg-dark-bgSecondary p-4 rounded-lg border border-dark-border">
           <div className="flex items-center gap-2 mb-4">
-            <Zap size={16} className="text-rose-400" />
+            <Zap size={16} className="text-accent-error" />
             <h3 className="font-mono text-xs font-bold text-text-primary uppercase">Modulation</h3>
           </div>
           <div className="flex gap-2">
@@ -2020,7 +2020,7 @@ const C64Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
               onClick={() => updateC64({ ringMod: !c64.ringMod })}
               className={`flex-1 px-2 py-2 text-[10px] font-mono rounded border transition-colors ${
                 c64.ringMod
-                  ? 'bg-rose-600/20 border-rose-500/50 text-rose-400'
+                  ? 'bg-accent-error/20 border-accent-error/50 text-accent-error'
                   : 'bg-dark-bg border-dark-border text-text-muted'
               }`}
             >
@@ -2030,7 +2030,7 @@ const C64Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
               onClick={() => updateC64({ oscSync: !c64.oscSync })}
               className={`flex-1 px-2 py-2 text-[10px] font-mono rounded border transition-colors ${
                 c64.oscSync
-                  ? 'bg-violet-600/20 border-violet-500/50 text-violet-400'
+                  ? 'bg-accent-secondary/20 border-accent-secondary/50 text-accent-secondary'
                   : 'bg-dark-bg border-dark-border text-text-muted'
               }`}
             >
@@ -2044,7 +2044,7 @@ const C64Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
       {showFilter && (
       <div className="bg-dark-bgSecondary p-4 rounded-lg border border-dark-border">
         <div className="flex items-center gap-2 mb-4">
-          <Volume2 size={16} className="text-purple-400" />
+          <Volume2 size={16} className="text-accent-secondary" />
           <h3 className="font-mono text-xs font-bold text-text-primary uppercase">Filter</h3>
         </div>
 
@@ -2053,7 +2053,7 @@ const C64Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
             onClick={() => updateC64({ toFilter: !c64.toFilter })}
             className={`px-3 py-1 text-[10px] font-mono rounded border transition-colors ${
               c64.toFilter
-                ? 'bg-purple-600/20 border-purple-500/50 text-purple-400'
+                ? 'bg-accent-secondary/20 border-accent-secondary/50 text-accent-secondary'
                 : 'bg-dark-bg border-dark-border text-text-muted'
             }`}
           >
@@ -2074,7 +2074,7 @@ const C64Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
                   onClick={() => updateC64({ filterLP: !c64.filterLP })}
                   className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
                     c64.filterLP
-                      ? 'bg-purple-600/20 border-purple-500/50 text-purple-400'
+                      ? 'bg-accent-secondary/20 border-accent-secondary/50 text-accent-secondary'
                       : 'bg-dark-bg border-dark-border text-text-muted'
                   }`}
                 >
@@ -2084,7 +2084,7 @@ const C64Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
                   onClick={() => updateC64({ filterBP: !c64.filterBP })}
                   className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
                     c64.filterBP
-                      ? 'bg-purple-600/20 border-purple-500/50 text-purple-400'
+                      ? 'bg-accent-secondary/20 border-accent-secondary/50 text-accent-secondary'
                       : 'bg-dark-bg border-dark-border text-text-muted'
                   }`}
                 >
@@ -2094,7 +2094,7 @@ const C64Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
                   onClick={() => updateC64({ filterHP: !c64.filterHP })}
                   className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
                     c64.filterHP
-                      ? 'bg-purple-600/20 border-purple-500/50 text-purple-400'
+                      ? 'bg-accent-secondary/20 border-accent-secondary/50 text-accent-secondary'
                       : 'bg-dark-bg border-dark-border text-text-muted'
                   }`}
                 >
@@ -2104,7 +2104,7 @@ const C64Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
                   onClick={() => updateC64({ filterCh3Off: !c64.filterCh3Off })}
                   className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
                     c64.filterCh3Off
-                      ? 'bg-purple-600/20 border-purple-500/50 text-purple-400'
+                      ? 'bg-accent-secondary/20 border-accent-secondary/50 text-accent-secondary'
                       : 'bg-dark-bg border-dark-border text-text-muted'
                   }`}
                 >
@@ -2194,7 +2194,7 @@ const PSGPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
     <div className="grid grid-cols-1 md:grid-cols-3 gap-4 animate-in fade-in slide-in-from-top-2">
       <div className="bg-dark-bgSecondary p-4 rounded-lg border border-dark-border">
         <div className="flex items-center gap-2 mb-4">
-          <Music size={16} className="text-sky-400" />
+          <Music size={16} className="text-accent-primary" />
           <h3 className="font-mono text-xs font-bold text-text-primary uppercase">Pulse Control</h3>
         </div>
         <div className="flex flex-wrap gap-3">
@@ -2209,7 +2209,7 @@ const PSGPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
 
       <div className="bg-dark-bgSecondary p-4 rounded-lg border border-dark-border">
         <div className="flex items-center gap-2 mb-4">
-          <Activity size={16} className="text-rose-400" />
+          <Activity size={16} className="text-accent-error" />
           <h3 className="font-mono text-xs font-bold text-text-primary uppercase">Noise Mode</h3>
         </div>
         <div className="grid grid-cols-2 gap-2">
@@ -2217,8 +2217,8 @@ const PSGPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
             onClick={() => updatePSG({ noiseMode: 'white' })}
             className={`py-2 font-mono text-[10px] rounded border transition-colors ${
               psg.noiseMode === 'white'
-                ? 'bg-rose-600/20 border-rose-500/50 text-rose-400'
-                : 'bg-dark-bg border-dark-border text-text-muted hover:bg-rose-950/20'
+                ? 'bg-accent-error/20 border-accent-error/50 text-accent-error'
+                : 'bg-dark-bg border-dark-border text-text-muted hover:bg-accent-error/10'
             }`}
           >
             WHITE
@@ -2227,8 +2227,8 @@ const PSGPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
             onClick={() => updatePSG({ noiseMode: 'periodic' })}
             className={`py-2 font-mono text-[10px] rounded border transition-colors ${
               psg.noiseMode === 'periodic'
-                ? 'bg-rose-600/20 border-rose-500/50 text-rose-400'
-                : 'bg-dark-bg border-dark-border text-text-muted hover:bg-rose-950/20'
+                ? 'bg-accent-error/20 border-accent-error/50 text-accent-error'
+                : 'bg-dark-bg border-dark-border text-text-muted hover:bg-accent-error/10'
             }`}
           >
             PERIODIC
@@ -2238,7 +2238,7 @@ const PSGPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
 
       <div className="bg-dark-bgSecondary p-4 rounded-lg border border-dark-border">
         <div className="flex items-center gap-2 mb-4">
-          <Settings size={16} className="text-emerald-400" />
+          <Settings size={16} className="text-accent-success" />
           <h3 className="font-mono text-xs font-bold text-text-primary uppercase">Envelope</h3>
         </div>
         <div className="flex justify-between gap-2">
@@ -2275,7 +2275,7 @@ const PCMPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
   return (
     <div className="bg-dark-bgSecondary p-4 rounded-lg border border-dark-border animate-in fade-in slide-in-from-top-2">
       <div className="flex items-center gap-2 mb-4">
-        <Volume2 size={16} className="text-violet-400" />
+        <Volume2 size={16} className="text-accent-secondary" />
         <h3 className="font-mono text-xs font-bold text-text-primary uppercase">PCM Sample Properties</h3>
       </div>
       <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
@@ -2296,7 +2296,7 @@ const PCMPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
           <CustomSelect
             value={String(pcm.bitDepth)}
             onChange={(v) => updatePCM({ bitDepth: parseInt(v) })}
-            className="bg-dark-bg px-2 py-1 rounded border border-dark-border text-xs font-mono text-violet-400"
+            className="bg-dark-bg px-2 py-1 rounded border border-dark-border text-xs font-mono text-accent-secondary"
             options={bitDepths.map((d) => ({ value: String(d), label: `${d}-BIT` }))}
           />
         </div>
@@ -2307,7 +2307,7 @@ const PCMPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
           onClick={() => updatePCM({ loopEnabled: !pcm.loopEnabled })}
           className={`px-3 py-1 text-[10px] font-mono rounded border transition-colors ${
             pcm.loopEnabled
-              ? 'bg-violet-600/20 border-violet-500/50 text-violet-400'
+              ? 'bg-accent-secondary/20 border-accent-secondary/50 text-accent-secondary'
               : 'bg-dark-bg border-dark-border text-text-muted'
           }`}
         >
@@ -2333,9 +2333,9 @@ const AmigaPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Furnac
 
   return (
     <div className="space-y-4 animate-in fade-in slide-in-from-top-2">
-      <div className="bg-dark-bgSecondary p-4 rounded-lg border border-amber-500/30">
+      <div className="bg-dark-bgSecondary p-4 rounded-lg border border-accent-warning/30">
         <div className="flex items-center gap-2 mb-4">
-          <Music size={16} className="text-amber-400" />
+          <Music size={16} className="text-accent-warning" />
           <h3 className="font-mono text-xs font-bold text-text-primary uppercase">Amiga / Sample</h3>
         </div>
 
@@ -2356,7 +2356,7 @@ const AmigaPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Furnac
               onClick={() => updateAmiga({ useSample: !amiga.useSample })}
               className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
                 amiga.useSample
-                  ? 'bg-amber-600/20 border-amber-500/50 text-amber-400'
+                  ? 'bg-accent-warning/20 border-accent-warning/50 text-accent-warning'
                   : 'bg-dark-bg border-dark-border text-text-muted'
               }`}
             >
@@ -2366,7 +2366,7 @@ const AmigaPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Furnac
               onClick={() => updateAmiga({ useWave: !amiga.useWave })}
               className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
                 amiga.useWave
-                  ? 'bg-amber-600/20 border-amber-500/50 text-amber-400'
+                  ? 'bg-accent-warning/20 border-accent-warning/50 text-accent-warning'
                   : 'bg-dark-bg border-dark-border text-text-muted'
               }`}
             >
@@ -2376,7 +2376,7 @@ const AmigaPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Furnac
               onClick={() => updateAmiga({ useNoteMap: !amiga.useNoteMap })}
               className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
                 amiga.useNoteMap
-                  ? 'bg-amber-600/20 border-amber-500/50 text-amber-400'
+                  ? 'bg-accent-warning/20 border-accent-warning/50 text-accent-warning'
                   : 'bg-dark-bg border-dark-border text-text-muted'
               }`}
             >
@@ -2414,9 +2414,9 @@ const N163Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Furnace
 
   return (
     <div className="space-y-4 animate-in fade-in slide-in-from-top-2">
-      <div className="bg-dark-bgSecondary p-4 rounded-lg border border-teal-500/30">
+      <div className="bg-dark-bgSecondary p-4 rounded-lg border border-accent-success/30">
         <div className="flex items-center gap-2 mb-4">
-          <Waves size={16} className="text-teal-400" />
+          <Waves size={16} className="text-accent-success" />
           <h3 className="font-mono text-xs font-bold text-text-primary uppercase">N163 Wavetable</h3>
         </div>
 
@@ -2450,7 +2450,7 @@ const N163Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Furnace
               onClick={() => updateN163({ perChPos: !n163.perChPos })}
               className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
                 n163.perChPos
-                  ? 'bg-teal-600/20 border-teal-500/50 text-teal-400'
+                  ? 'bg-accent-success/20 border-accent-success/50 text-accent-success'
                   : 'bg-dark-bg border-dark-border text-text-muted'
               }`}
             >
@@ -2468,7 +2468,7 @@ const N163Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Furnace
                   const len = n163.chLen?.[ch] ?? 0;
                   return (
                     <div key={ch} className="flex flex-col items-center gap-1 p-1 rounded bg-dark-bg border border-dark-border">
-                      <span className="text-[8px] text-teal-400 font-mono">CH{ch + 1}</span>
+                      <span className="text-[8px] text-accent-success font-mono">CH{ch + 1}</span>
                       <input
                         type="number" value={pos} min={0} max={255}
                         onChange={(e) => {
@@ -2520,9 +2520,9 @@ const FDSPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
 
   return (
     <div className="space-y-4 animate-in fade-in slide-in-from-top-2">
-      <div className="bg-dark-bgSecondary p-4 rounded-lg border border-red-500/30">
+      <div className="bg-dark-bgSecondary p-4 rounded-lg border border-accent-error/30">
         <div className="flex items-center gap-2 mb-4">
-          <Activity size={16} className="text-red-400" />
+          <Activity size={16} className="text-accent-error" />
           <h3 className="font-mono text-xs font-bold text-text-primary uppercase">FDS Modulation</h3>
         </div>
 
@@ -2544,7 +2544,7 @@ const FDSPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
                 onClick={() => updateFDS({ initModTableWithFirstWave: !fds.initModTableWithFirstWave })}
                 className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
                   fds.initModTableWithFirstWave
-                    ? 'bg-red-600/20 border-red-500/50 text-red-400'
+                    ? 'bg-accent-error/20 border-accent-error/50 text-accent-error'
                     : 'bg-dark-bg border-dark-border text-text-muted'
                 }`}
               >
@@ -2554,7 +2554,7 @@ const FDSPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
                 onClick={() => updateFDS({ compat: !fds.compat })}
                 className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
                   fds.compat
-                    ? 'bg-red-600/20 border-red-500/50 text-red-400'
+                    ? 'bg-accent-error/20 border-accent-error/50 text-accent-error'
                     : 'bg-dark-bg border-dark-border text-text-muted'
                 }`}
               >
@@ -2575,7 +2575,7 @@ const FDSPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<FurnaceC
                     className="flex-1 flex flex-col-reverse"
                   >
                     <div
-                      className="bg-red-500/60 rounded-sm"
+                      className="bg-accent-error/60 rounded-sm"
                       style={{ height: `${normalized * 100}%` }}
                     />
                   </div>
@@ -2615,9 +2615,9 @@ const ESFMPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Furnace
 
   return (
     <div className="space-y-4 animate-in fade-in slide-in-from-top-2">
-      <div className="bg-dark-bgSecondary p-4 rounded-lg border border-orange-500/30">
+      <div className="bg-dark-bgSecondary p-4 rounded-lg border border-accent-warning/30">
         <div className="flex items-center gap-2 mb-4">
-          <Zap size={16} className="text-orange-400" />
+          <Zap size={16} className="text-accent-warning" />
           <h3 className="font-mono text-xs font-bold text-text-primary uppercase">ESFM Extensions</h3>
         </div>
 
@@ -2630,8 +2630,8 @@ const ESFMPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Furnace
           {esfm.operators.map((op, idx) => {
             const opData = { ...ESFM_OP_DEFAULTS, ...op };
             return (
-              <div key={idx} className="p-3 rounded border border-orange-500/20 bg-dark-bg/50">
-                <div className="font-mono text-[10px] font-bold text-orange-400 mb-2">OP{idx + 1} ESFM</div>
+              <div key={idx} className="p-3 rounded border border-accent-warning/20 bg-dark-bg/50">
+                <div className="font-mono text-[10px] font-bold text-accent-warning mb-2">OP{idx + 1} ESFM</div>
                 <div className="flex flex-wrap gap-3 mb-2">
                   <Knob label="DELAY" value={opData.delay} min={0} max={7}
                     onChange={(v) => updateESFMOp(idx, { delay: Math.round(v) })}
@@ -2686,9 +2686,9 @@ const MultiPCMPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Fur
 
   return (
     <div className="space-y-4 animate-in fade-in slide-in-from-top-2">
-      <div className="bg-dark-bgSecondary p-4 rounded-lg border border-pink-500/30">
+      <div className="bg-dark-bgSecondary p-4 rounded-lg border border-accent-secondary/30">
         <div className="flex items-center gap-2 mb-4">
-          <Activity size={16} className="text-pink-400" />
+          <Activity size={16} className="text-accent-secondary" />
           <h3 className="font-mono text-xs font-bold text-text-primary uppercase">MultiPCM Envelope</h3>
         </div>
 
@@ -2731,7 +2731,7 @@ const MultiPCMPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Fur
               onClick={() => updateMultiPCM({ damp: !mpcm.damp })}
               className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
                 mpcm.damp
-                  ? 'bg-pink-600/20 border-pink-500/50 text-pink-400'
+                  ? 'bg-accent-secondary/20 border-accent-secondary/50 text-accent-secondary'
                   : 'bg-dark-bg border-dark-border text-text-muted'
               }`}
             >
@@ -2741,7 +2741,7 @@ const MultiPCMPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Fur
               onClick={() => updateMultiPCM({ pseudoReverb: !mpcm.pseudoReverb })}
               className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
                 mpcm.pseudoReverb
-                  ? 'bg-pink-600/20 border-pink-500/50 text-pink-400'
+                  ? 'bg-accent-secondary/20 border-accent-secondary/50 text-accent-secondary'
                   : 'bg-dark-bg border-dark-border text-text-muted'
               }`}
             >
@@ -2751,7 +2751,7 @@ const MultiPCMPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Fur
               onClick={() => updateMultiPCM({ lfoReset: !mpcm.lfoReset })}
               className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
                 mpcm.lfoReset
-                  ? 'bg-pink-600/20 border-pink-500/50 text-pink-400'
+                  ? 'bg-accent-secondary/20 border-accent-secondary/50 text-accent-secondary'
                   : 'bg-dark-bg border-dark-border text-text-muted'
               }`}
             >
@@ -2761,7 +2761,7 @@ const MultiPCMPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Fur
               onClick={() => updateMultiPCM({ levelDirect: !mpcm.levelDirect })}
               className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
                 mpcm.levelDirect
-                  ? 'bg-pink-600/20 border-pink-500/50 text-pink-400'
+                  ? 'bg-accent-secondary/20 border-accent-secondary/50 text-accent-secondary'
                   : 'bg-dark-bg border-dark-border text-text-muted'
               }`}
             >
@@ -2789,9 +2789,9 @@ const SoundUnitPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Fu
 
   return (
     <div className="space-y-4 animate-in fade-in slide-in-from-top-2">
-      <div className="bg-dark-bgSecondary p-4 rounded-lg border border-lime-500/30">
+      <div className="bg-dark-bgSecondary p-4 rounded-lg border border-accent-success/30">
         <div className="flex items-center gap-2 mb-4">
-          <Cpu size={16} className="text-lime-400" />
+          <Cpu size={16} className="text-accent-success" />
           <h3 className="font-mono text-xs font-bold text-text-primary uppercase">Sound Unit</h3>
         </div>
 
@@ -2805,7 +2805,7 @@ const SoundUnitPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Fu
               onClick={() => updateSU({ switchRoles: !su.switchRoles })}
               className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
                 su.switchRoles
-                  ? 'bg-lime-600/20 border-lime-500/50 text-lime-400'
+                  ? 'bg-accent-success/20 border-accent-success/50 text-accent-success'
                   : 'bg-dark-bg border-dark-border text-text-muted'
               }`}
             >
@@ -2821,7 +2821,7 @@ const SoundUnitPanel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Fu
               <div className="max-h-32 overflow-y-auto">
                 {su.hwSeq.map((step, i) => (
                   <div key={i} className="flex gap-2 text-[9px] font-mono text-text-muted py-0.5">
-                    <span className="text-lime-400 w-6">{i}</span>
+                    <span className="text-accent-success w-6">{i}</span>
                     <span>cmd={step.cmd}</span>
                     <span>val={step.val}</span>
                     <span>bound={step.bound}</span>
@@ -2867,9 +2867,9 @@ const ES5506Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Furna
   return (
     <div className="space-y-4 animate-in fade-in slide-in-from-top-2">
       {/* Filter */}
-      <div className="bg-dark-bgSecondary p-4 rounded-lg border border-indigo-500/30">
+      <div className="bg-dark-bgSecondary p-4 rounded-lg border border-accent-primary/30">
         <div className="flex items-center gap-2 mb-4">
-          <Volume2 size={16} className="text-indigo-400" />
+          <Volume2 size={16} className="text-accent-primary" />
           <h3 className="font-mono text-xs font-bold text-text-primary uppercase">ES5506 Filter</h3>
         </div>
 
@@ -2893,9 +2893,9 @@ const ES5506Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Furna
       </div>
 
       {/* Envelope */}
-      <div className="bg-dark-bgSecondary p-4 rounded-lg border border-indigo-500/30">
+      <div className="bg-dark-bgSecondary p-4 rounded-lg border border-accent-primary/30">
         <div className="flex items-center gap-2 mb-4">
-          <Activity size={16} className="text-indigo-400" />
+          <Activity size={16} className="text-accent-primary" />
           <h3 className="font-mono text-xs font-bold text-text-primary uppercase">ES5506 Envelope</h3>
         </div>
 
@@ -2923,7 +2923,7 @@ const ES5506Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Furna
               onClick={() => updateEnvelope({ k1Slow: !es.envelope.k1Slow })}
               className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
                 es.envelope.k1Slow
-                  ? 'bg-indigo-600/20 border-indigo-500/50 text-indigo-400'
+                  ? 'bg-accent-primary/20 border-accent-primary/50 text-accent-primary'
                   : 'bg-dark-bg border-dark-border text-text-muted'
               }`}
             >
@@ -2933,7 +2933,7 @@ const ES5506Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Furna
               onClick={() => updateEnvelope({ k2Slow: !es.envelope.k2Slow })}
               className={`px-2 py-1 text-[9px] font-mono rounded border transition-colors ${
                 es.envelope.k2Slow
-                  ? 'bg-indigo-600/20 border-indigo-500/50 text-indigo-400'
+                  ? 'bg-accent-primary/20 border-accent-primary/50 text-accent-primary'
                   : 'bg-dark-bg border-dark-border text-text-muted'
               }`}
             >
@@ -2964,9 +2964,9 @@ const SID2Panel: React.FC<{ config: FurnaceConfig; onChange: (u: Partial<Furnace
 
   return (
     <div className="space-y-4 animate-in fade-in slide-in-from-top-2">
-      <div className="bg-dark-bgSecondary p-4 rounded-lg border border-fuchsia-500/30">
+      <div className="bg-dark-bgSecondary p-4 rounded-lg border border-accent-secondary/30">
         <div className="flex items-center gap-2 mb-4">
-          <Music size={16} className="text-fuchsia-400" />
+          <Music size={16} className="text-accent-secondary" />
           <h3 className="font-mono text-xs font-bold text-text-primary uppercase">SID2</h3>
         </div>
 

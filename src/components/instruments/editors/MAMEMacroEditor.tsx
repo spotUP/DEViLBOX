@@ -71,55 +71,55 @@ const MACRO_TYPE_INFO: Record<number, {
   [MacroType.VOLUME]: {
     label: 'Volume',
     min: 0, max: 127, signed: false,
-    color: '#00d4aa',
+    color: 'var(--color-success)',
     description: 'Volume envelope (0-127)',
   },
   [MacroType.ARPEGGIO]: {
     label: 'Arpeggio',
     min: -24, max: 24, signed: true,
-    color: '#ff6b6b',
+    color: 'var(--color-error)',
     description: 'Semitone offset (-24 to +24)',
   },
   [MacroType.DUTY]: {
     label: 'Duty/Wave',
     min: 0, max: 7, signed: false,
-    color: '#ffd93d',
+    color: 'var(--color-warning)',
     description: 'Duty cycle or wave mode',
   },
   [MacroType.WAVETABLE]: {
     label: 'Wavetable',
     min: 0, max: 63, signed: false,
-    color: '#6bcbff',
+    color: 'var(--color-accent)',
     description: 'Wavetable index select',
   },
   [MacroType.PITCH]: {
     label: 'Pitch',
     min: -128, max: 127, signed: true,
-    color: '#c56bff',
+    color: 'var(--color-accent-secondary)',
     description: 'Fine pitch offset (cents)',
   },
   [MacroType.PANNING]: {
     label: 'Panning',
     min: -127, max: 127, signed: true,
-    color: '#ff9f43',
+    color: 'var(--color-warning)',
     description: 'Left/Right panning',
   },
   [MacroType.PHASE_RESET]: {
     label: 'Phase Reset',
     min: 0, max: 1, signed: false,
-    color: '#ff6b9d',
+    color: 'var(--color-error)',
     description: 'Trigger phase reset (0/1)',
   },
   [MacroType.ALG]: {
     label: 'Algorithm',
     min: 0, max: 7, signed: false,
-    color: '#4ecdc4',
+    color: 'var(--color-accent-highlight)',
     description: 'FM algorithm select',
   },
   [MacroType.FB]: {
     label: 'Feedback',
     min: 0, max: 7, signed: false,
-    color: '#45b7d1',
+    color: 'var(--color-accent-highlight)',
     description: 'FM feedback amount',
   },
 };
@@ -381,7 +381,7 @@ function SingleMacroEditor({
           {label}
         </span>
         <div className="flex items-center gap-1">
-          <span className="text-[9px] text-slate-500">{length} steps</span>
+          <span className="text-[9px] text-text-muted">{length} steps</span>
           <button
             onClick={addStep}
             className="px-1 py-0.5 text-[9px] bg-dark-bgSecondary hover:bg-dark-border rounded"
@@ -394,17 +394,17 @@ function SingleMacroEditor({
           >-</button>
           <button
             onClick={setLoopPoint}
-            className="px-1 py-0.5 text-[9px] bg-green-900/50 hover:bg-green-800/50 rounded"
+            className="px-1 py-0.5 text-[9px] bg-accent-success/30 hover:bg-accent-success/30 rounded"
             title="Set loop point"
           >L</button>
           <button
             onClick={setReleasePoint}
-            className="px-1 py-0.5 text-[9px] bg-orange-900/50 hover:bg-orange-800/50 rounded"
+            className="px-1 py-0.5 text-[9px] bg-accent-warning/30 hover:bg-accent-warning/30 rounded"
             title="Set release point"
           >R</button>
           <button
             onClick={clearMacro}
-            className="px-1 py-0.5 text-[9px] bg-red-900/50 hover:bg-red-800/50 rounded"
+            className="px-1 py-0.5 text-[9px] bg-accent-error/30 hover:bg-accent-error/30 rounded"
             title="Clear"
           >
             <Trash2 size={10} />
@@ -535,11 +535,11 @@ export function MAMEMacroEditor({
       >
         <span
           className="text-xs font-semibold uppercase tracking-wider"
-          style={{ color: '#e2e8f0'}}
+          style={{ color: 'var(--color-text)'}}
         >
           Macros
         </span>
-        <span className="text-[10px] text-slate-500">
+        <span className="text-[10px] text-text-muted">
           {macros.filter(m => m.data.length > 1).length} active
         </span>
       </div>
@@ -565,11 +565,11 @@ export function MAMEMacroEditor({
                 <div className="flex items-center gap-1.5">
                   <div
                     className="w-2 h-2 rounded-full flex-shrink-0"
-                    style={{ backgroundColor: isActive ? info.color : '#444' }}
+                    style={{ backgroundColor: isActive ? info.color: 'var(--color-text-muted)' }}
                   />
                   <span
                     className="text-[10px] font-medium"
-                    style={{ color: '#e2e8f0'}}
+                    style={{ color: 'var(--color-text)'}}
                   >
                     {info.label}
                   </span>

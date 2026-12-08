@@ -112,13 +112,13 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
-            <Activity size={16} className="text-amber-500" />
-            <h3 className="font-bold text-amber-400 uppercase tracking-tight">OSCILLATOR 1</h3>
+            <Activity size={16} className="text-accent-warning" />
+            <h3 className="font-bold text-accent-warning uppercase tracking-tight">OSCILLATOR 1</h3>
           </div>
           <CustomSelect
             value={String(config.osc1.mode)}
             onChange={(v) => updateOsc1({ mode: parseInt(v) })}
-            className="bg-dark-bgSecondary borderLight text-xs text-amber-400 rounded px-2 py-1"
+            className="bg-dark-bgSecondary borderLight text-xs text-accent-warning rounded px-2 py-1"
             options={OSC_MODES.map((mode, i) => ({ value: String(i), label: mode }))}
           />
         </div>
@@ -165,8 +165,8 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
-            <Activity size={16} className="text-amber-500" />
-            <h3 className="font-bold text-amber-400 uppercase tracking-tight">OSCILLATOR 2</h3>
+            <Activity size={16} className="text-accent-warning" />
+            <h3 className="font-bold text-accent-warning uppercase tracking-tight">OSCILLATOR 2</h3>
           </div>
           <div className="flex items-center gap-3">
             <label className="flex items-center gap-1 cursor-pointer">
@@ -176,7 +176,7 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
             <CustomSelect
               value={String(config.osc2.mode)}
               onChange={(v) => updateOsc2({ mode: parseInt(v) })}
-              className="bg-dark-bgSecondary borderLight text-xs text-amber-400 rounded px-2 py-1"
+              className="bg-dark-bgSecondary borderLight text-xs text-accent-warning rounded px-2 py-1"
               options={OSC23_MODES.map((mode, i) => ({ value: String(i), label: mode }))}
             />
           </div>
@@ -224,8 +224,8 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
-            <Activity size={16} className="text-amber-500" />
-            <h3 className="font-bold text-amber-400 uppercase tracking-tight">OSCILLATOR 3</h3>
+            <Activity size={16} className="text-accent-warning" />
+            <h3 className="font-bold text-accent-warning uppercase tracking-tight">OSCILLATOR 3</h3>
           </div>
           <div className="flex items-center gap-3">
             <label className="flex items-center gap-1 cursor-pointer">
@@ -235,7 +235,7 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
             <CustomSelect
               value={String(config.osc3.mode)}
               onChange={(v) => updateOsc3({ mode: parseInt(v) })}
-              className="bg-dark-bgSecondary borderLight text-xs text-amber-400 rounded px-2 py-1"
+              className="bg-dark-bgSecondary borderLight text-xs text-accent-warning rounded px-2 py-1"
               options={OSC23_MODES.map((mode, i) => ({ value: String(i), label: mode }))}
             />
           </div>
@@ -286,8 +286,8 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
       {/* Filter 1 */}
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center gap-2 mb-2">
-          <Filter size={16} className="text-amber-500" />
-          <h3 className="font-bold text-amber-400 uppercase tracking-tight">VCF 1</h3>
+          <Filter size={16} className="text-accent-warning" />
+          <h3 className="font-bold text-accent-warning uppercase tracking-tight">VCF 1</h3>
         </div>
         <div className="grid grid-cols-4 gap-3 items-center">
           <Knob
@@ -324,7 +324,7 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
           <CustomSelect
             value={String(config.filter1.mode)}
             onChange={(v) => updateFilter1({ mode: parseInt(v) })}
-            className="bg-dark-bgSecondary borderLight text-xs text-amber-400 rounded px-2 py-1"
+            className="bg-dark-bgSecondary borderLight text-xs text-accent-warning rounded px-2 py-1"
             options={FILTER_MODES.map((mode, i) => ({ value: String(i), label: mode }))}
           />
         </div>
@@ -333,8 +333,8 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
       {/* Filter 2 */}
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center gap-2 mb-2">
-          <Filter size={16} className="text-amber-500" />
-          <h3 className="font-bold text-amber-400 uppercase tracking-tight">VCF 2</h3>
+          <Filter size={16} className="text-accent-warning" />
+          <h3 className="font-bold text-accent-warning uppercase tracking-tight">VCF 2</h3>
         </div>
         <div className="grid grid-cols-4 gap-3 items-center">
           <Knob
@@ -371,7 +371,7 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
           <CustomSelect
             value={String(config.filter2.mode)}
             onChange={(v) => updateFilter2({ mode: parseInt(v) })}
-            className="bg-dark-bgSecondary borderLight text-xs text-amber-400 rounded px-2 py-1"
+            className="bg-dark-bgSecondary borderLight text-xs text-accent-warning rounded px-2 py-1"
             options={FILTER_MODES.map((mode, i) => ({ value: String(i), label: mode }))}
           />
         </div>
@@ -381,13 +381,13 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">
-            <Zap size={16} className="text-amber-500" />
-            <h3 className="font-bold text-amber-400 uppercase tracking-tight">ROUTING</h3>
+            <Zap size={16} className="text-accent-warning" />
+            <h3 className="font-bold text-accent-warning uppercase tracking-tight">ROUTING</h3>
           </div>
           <CustomSelect
             value={String(config.routing.mode)}
             onChange={(v) => updateRouting({ mode: parseInt(v) })}
-            className="bg-dark-bgSecondary borderLight text-xs text-amber-400 rounded px-2 py-1"
+            className="bg-dark-bgSecondary borderLight text-xs text-accent-warning rounded px-2 py-1"
             options={ROUTING_MODES.map((mode, i) => ({ value: String(i), label: mode }))}
           />
         </div>
@@ -412,8 +412,8 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
       {/* Amp Env */}
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center gap-2 mb-2">
-          <Zap size={16} className="text-amber-500" />
-          <h3 className="font-bold text-amber-400 uppercase tracking-tight">AMP ENVELOPE (EG 1)</h3>
+          <Zap size={16} className="text-accent-warning" />
+          <h3 className="font-bold text-accent-warning uppercase tracking-tight">AMP ENVELOPE (EG 1)</h3>
         </div>
 
         <div className="grid grid-cols-4 gap-3 items-center">
@@ -467,8 +467,8 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
       {/* Env 2 */}
       <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
         <div className="flex items-center gap-2 mb-2">
-          <Zap size={16} className="text-amber-500" />
-          <h3 className="font-bold text-amber-400 uppercase tracking-tight">MOD ENVELOPE (EG 2)</h3>
+          <Zap size={16} className="text-accent-warning" />
+          <h3 className="font-bold text-accent-warning uppercase tracking-tight">MOD ENVELOPE (EG 2)</h3>
         </div>
 
         <div className="grid grid-cols-4 gap-3 items-center">
@@ -499,8 +499,8 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
       <div className="grid grid-cols-4 gap-2 p-2">
         <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
           <div className="flex items-center gap-2 mb-2">
-            <Activity size={16} className="text-amber-500" />
-            <h3 className="font-bold text-amber-400 uppercase tracking-tight">LFO 1</h3>
+            <Activity size={16} className="text-accent-warning" />
+            <h3 className="font-bold text-accent-warning uppercase tracking-tight">LFO 1</h3>
           </div>
 
           <div className="grid grid-cols-4 gap-3 items-center">
@@ -527,20 +527,20 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
         <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-2">
-              <Activity size={16} className="text-amber-500" />
-              <h3 className="font-bold text-amber-400 uppercase tracking-tight">LFO 2</h3>
+              <Activity size={16} className="text-accent-warning" />
+              <h3 className="font-bold text-accent-warning uppercase tracking-tight">LFO 2</h3>
             </div>
             <div className="flex items-center gap-3">
               <CustomSelect
                 value={String(lfo2.mode)}
                 onChange={(v) => updateLFO2({ mode: parseInt(v) })}
-                className="bg-dark-bgSecondary borderLight text-xs text-amber-400 rounded px-2 py-1"
+                className="bg-dark-bgSecondary borderLight text-xs text-accent-warning rounded px-2 py-1"
                 options={LFO_MODES.map((mode, i) => ({ value: String(i), label: mode }))}
               />
               <CustomSelect
                 value={String(lfo2.polarity)}
                 onChange={(v) => updateLFO2({ polarity: parseInt(v) })}
-                className="bg-dark-bgSecondary borderLight text-xs text-amber-400 rounded px-2 py-1"
+                className="bg-dark-bgSecondary borderLight text-xs text-accent-warning rounded px-2 py-1"
                 options={LFO_POLARITY.map((p, i) => ({ value: String(i), label: p }))}
               />
             </div>
@@ -599,13 +599,13 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
         <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-2">
-              <Zap size={16} className="text-amber-500" />
-              <h3 className="font-bold text-amber-400 uppercase tracking-tight">VOICE DISTORTION</h3>
+              <Zap size={16} className="text-accent-warning" />
+              <h3 className="font-bold text-accent-warning uppercase tracking-tight">VOICE DISTORTION</h3>
             </div>
             <CustomSelect
               value={String(vDist.mode)}
               onChange={(v) => updateVoiceDist({ mode: parseInt(v) })}
-              className="bg-dark-bgSecondary borderLight text-xs text-amber-400 rounded px-2 py-1"
+              className="bg-dark-bgSecondary borderLight text-xs text-accent-warning rounded px-2 py-1"
               options={DIST_MODES.map((mode, i) => ({ value: String(i), label: mode }))}
             />
           </div>
@@ -641,13 +641,13 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
         <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-2">
-              <Zap size={16} className="text-amber-500" />
-              <h3 className="font-bold text-amber-400 uppercase tracking-tight">CHANNEL DISTORTION</h3>
+              <Zap size={16} className="text-accent-warning" />
+              <h3 className="font-bold text-accent-warning uppercase tracking-tight">CHANNEL DISTORTION</h3>
             </div>
             <CustomSelect
               value={String(cDist.mode)}
               onChange={(v) => updateChanDist({ mode: parseInt(v) })}
-              className="bg-dark-bgSecondary borderLight text-xs text-amber-400 rounded px-2 py-1"
+              className="bg-dark-bgSecondary borderLight text-xs text-accent-warning rounded px-2 py-1"
               options={DIST_MODES.map((mode, i) => ({ value: String(i), label: mode }))}
             />
           </div>
@@ -682,8 +682,8 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
         {/* Chorus/Flanger */}
         <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
           <div className="flex items-center gap-2 mb-2">
-            <Activity size={16} className="text-amber-500" />
-            <h3 className="font-bold text-amber-400 uppercase tracking-tight">CHORUS / FLANGER</h3>
+            <Activity size={16} className="text-accent-warning" />
+            <h3 className="font-bold text-accent-warning uppercase tracking-tight">CHORUS / FLANGER</h3>
           </div>
           <div className="grid grid-cols-4 gap-3 items-center">
             <Knob
@@ -751,13 +751,13 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
         <div className={`p-2 rounded-lg border ${panelBg}`} style={panelStyle}>
           <div className="flex items-center justify-between mb-2">
             <div className="flex items-center gap-2">
-              <Zap size={16} className="text-amber-500" />
-              <h3 className="font-bold text-amber-400 uppercase tracking-tight">COMPRESSOR</h3>
+              <Zap size={16} className="text-accent-warning" />
+              <h3 className="font-bold text-accent-warning uppercase tracking-tight">COMPRESSOR</h3>
             </div>
             <CustomSelect
               value={String(comp.mode)}
               onChange={(v) => updateCompressor({ mode: parseInt(v) })}
-              className="bg-dark-bgSecondary borderLight text-xs text-amber-400 rounded px-2 py-1"
+              className="bg-dark-bgSecondary borderLight text-xs text-accent-warning rounded px-2 py-1"
               options={COMP_MODES.map((mode, i) => ({ value: String(i), label: mode }))}
             />
           </div>

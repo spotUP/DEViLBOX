@@ -96,7 +96,7 @@ export const SunVoxControls: React.FC<SunVoxControlsProps> = ({
 
   if (error) {
     return (
-      <div className="flex items-center justify-center p-8 text-red-400 text-sm font-mono">
+      <div className="flex items-center justify-center p-8 text-accent-error text-sm font-mono">
         Error: {error}
       </div>
     );

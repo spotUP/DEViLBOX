@@ -90,13 +90,13 @@ export const PinkTromboneControls: React.FC<PinkTromboneControlsProps> = ({
               onChange={(e) => onChange({ ...configRef.current, text: e.target.value })}
               onKeyDown={(e) => { if (e.key === 'Enter') handleSpeak(); }}
               placeholder="Type text and press Speak..."
-              className="flex-1 px-3 py-2 rounded bg-black/30 border border-white/10 text-sm text-text-primary placeholder-text-muted focus:outline-none focus:border-white/30"
+              className="flex-1 px-3 py-2 rounded bg-dark-bg/30 border border-dark-borderLight/10 text-sm text-text-primary placeholder-text-muted focus:outline-none focus:border-dark-borderLight/30"
             />
             <Button variant="compact"
               onClick={handleSpeak}
               disabled={!config.text?.trim()}
               className={`px-4 py-2 rounded text-xs font-bold uppercase tracking-wider transition-all ${
-                'text-black hover:brightness-110'
+                'text-text-inverse hover:brightness-110'
               }`}
             >
               Speak
@@ -109,7 +109,7 @@ export const PinkTromboneControls: React.FC<PinkTromboneControlsProps> = ({
               min={0} max={1} step={0.01}
               value={config.speed ?? 0.5}
               onChange={(e) => pushConfig({ ...configRef.current, speed: parseFloat(e.target.value) })}
-              className="flex-1 h-1 accent-pink-500"
+              className="flex-1 h-1 accent-accent-secondary"
             />
           </div>
           <div className="mt-1 flex items-center gap-3">
@@ -119,7 +119,7 @@ export const PinkTromboneControls: React.FC<PinkTromboneControlsProps> = ({
               min={0} max={1} step={0.01}
               value={config.speechPitch ?? 0.3}
               onChange={(e) => pushConfig({ ...configRef.current, speechPitch: parseFloat(e.target.value) })}
-              className="flex-1 h-1 accent-pink-500"
+              className="flex-1 h-1 accent-accent-secondary"
             />
           </div>
         </div>

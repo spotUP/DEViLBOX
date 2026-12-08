@@ -68,7 +68,7 @@ const TFKnob: React.FC<{
 };
 
 const Section: React.FC<{ label: string; color?: string; children: React.ReactNode }> = ({ label, color = '#ff9933', children }) => (
-  <div className="bg-black/30 rounded p-1.5">
+  <div className="bg-dark-bg/30 rounded p-1.5">
     <div className="text-[8px] font-bold uppercase tracking-[0.15em] mb-1 pb-0.5 border-b" style={{ color, borderColor: `${color}30` }}>{label}</div>
     <div className="flex flex-wrap gap-0.5 justify-center">{children}</div>
   </div>

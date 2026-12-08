@@ -219,7 +219,7 @@ export const OctaMEDControls: React.FC<OctaMEDControlsProps> = ({ config, onChan
         {/* Legend */}
         <div className="flex flex-wrap gap-3 mb-3 text-[10px] font-mono">
           <span style={{ color: accent }}>FF = loop at current volume</span>
-          <span style={{ color: '#ff4444' }}>FE = stop</span>
+          <span style={{ color: 'var(--color-error)' }}>FE = stop</span>
           <span style={{ color: 'var(--color-text-muted)' }}>00–40 = set volume (0–64)</span>
           <span style={{ color: 'var(--color-text-secondary)' }}>80–BF = wait N ticks</span>
         </div>
@@ -227,11 +227,11 @@ export const OctaMEDControls: React.FC<OctaMEDControlsProps> = ({ config, onChan
         <div className="grid gap-0.5" style={{ gridTemplateColumns: 'repeat(16, minmax(0, 1fr))' }}>
           {Array.from(config.voltbl).map((v, i) => {
             const cls = voltblCellClass(v);
-            let bg = '#111';
-            let color = '#555';
+            let bg = 'var(--color-bg)';
+            let color = 'var(--color-text-muted)';
             if (cls === 'loop')  { bg = '#001a1a'; color = accent; }
-            if (cls === 'stop')  { bg = '#1a0000'; color = '#ff4444'; }
-            if (cls === 'wait')  { bg = '#0a0a0a'; color = '#777'; }
+            if (cls === 'stop')  { bg = '#1a0000'; color = 'var(--color-error)'; }
+            if (cls === 'wait')  { bg = 'var(--color-bg-secondary)'; color = 'var(--color-text-secondary)'; }
             if (cls === 'vol' && v > 0) { bg = '#001022'; color = '#3399cc'; }
 
             return (
@@ -279,19 +279,19 @@ export const OctaMEDControls: React.FC<OctaMEDControlsProps> = ({ config, onChan
         {/* Legend */}
         <div className="flex flex-wrap gap-3 mb-3 text-[10px] font-mono">
           <span style={{ color: accent }}>FF = loop</span>
-          <span style={{ color: '#ff4444' }}>FE = stop</span>
-          <span style={{ color: '#44cc88' }}>00–09 = select waveform 0–9</span>
+          <span style={{ color: 'var(--color-error)' }}>FE = stop</span>
+          <span style={{ color: 'var(--color-success)' }}>00–09 = select waveform 0–9</span>
           <span style={{ color: 'var(--color-text-secondary)' }}>80–BF = wait N ticks</span>
         </div>
 
         <div className="grid gap-0.5" style={{ gridTemplateColumns: 'repeat(16, minmax(0, 1fr))' }}>
           {Array.from(config.wftbl).map((v, i) => {
             const cls = wftblCellClass(v);
-            let bg = '#111';
-            let color = '#555';
+            let bg = 'var(--color-bg)';
+            let color = 'var(--color-text-muted)';
             if (cls === 'loop')    { bg = '#001a1a'; color = accent; }
-            if (cls === 'stop')    { bg = '#1a0000'; color = '#ff4444'; }
-            if (cls === 'wait')    { bg = '#0a0a0a'; color = '#777'; }
+            if (cls === 'stop')    { bg = '#1a0000'; color = 'var(--color-error)'; }
+            if (cls === 'wait')    { bg = 'var(--color-bg-secondary)'; color = 'var(--color-text-secondary)'; }
             if (cls === 'wavesel') { bg = '#001a08'; color = '#44cc88'; }
 
             return (

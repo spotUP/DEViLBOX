@@ -368,7 +368,7 @@ export const WavetableEditor: React.FC<WavetableEditorProps> = ({
           <div className="relative">
             <button
               onClick={() => setShowGenerator(!showGenerator)}
-              className="p-1 text-amber-400 hover:bg-amber-500/20 rounded"
+              className="p-1 text-accent-warning hover:bg-accent-warning/20 rounded"
               title="Generate waveform"
             >
               <Wand2 size={14} />

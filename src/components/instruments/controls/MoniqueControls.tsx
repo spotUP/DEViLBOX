@@ -32,11 +32,11 @@ const OscPanel: React.FC<{
   const isSync = ((merged[syncKey] as number) ?? 0) > 0.5;
 
   return (
-    <div className="p-2 rounded bg-[#1a2a1a]">
+    <div className="p-2 rounded bg-dark-bgHover">
       <div className="flex items-center gap-2 mb-2">
         <span className="text-text-muted font-semibold text-[11px]">OSC {n}</span>
         <button
-          className={`px-2 py-0.5 rounded text-[10px] ${isSync ? 'bg-cyan-700 text-white' : 'bg-gray-700 text-text-muted'}`}
+          className={`px-2 py-0.5 rounded text-[10px] ${isSync ? 'bg-accent-highlight text-text-primary' : 'bg-dark-bgHover text-text-muted'}`}
           onClick={() => update(syncKey, isSync ? 0 : 1)}
         >{isSync ? 'SYNC' : 'FREE'}</button>
       </div>
@@ -69,7 +69,7 @@ const FilterPanel: React.FC<{
   const k = (s: string) => `${pre}${s}` as keyof MoniqueConfig;
 
   return (
-    <div className="p-2 rounded bg-[#1a1a2a]">
+    <div className="p-2 rounded bg-dark-bgHover">
       <div className="flex items-center gap-2 mb-2">
         <span className="text-text-muted font-semibold text-[11px]">FILTER {n}</span>
         <CustomSelect
@@ -113,7 +113,7 @@ const EnvPanel: React.FC<{
   const k = (s: string) => `${pre}${s}` as keyof MoniqueConfig;
 
   return (
-    <div className="p-2 rounded bg-[#1a1a1a]">
+    <div className="p-2 rounded bg-dark-bgTertiary">
       <span className="text-text-muted font-semibold text-[11px] mb-1 block">{label}</span>
       <div className="flex gap-2 flex-wrap items-end">
         <Knob value={(merged[k('Attack')] as number) ?? 0.05} min={0} max={1}
@@ -143,7 +143,7 @@ const LfoPanel: React.FC<{
   const k = (s: string) => `${pre}${s}` as keyof MoniqueConfig;
 
   return (
-    <div className="p-2 rounded bg-[#1a1a1a]">
+    <div className="p-2 rounded bg-dark-bgTertiary">
       <span className="text-text-muted font-semibold text-[11px] mb-1 block">{prefix.toUpperCase()} {n}</span>
       <div className="flex gap-2 items-end">
         <Knob value={(merged[k('Speed')] as number) ?? 4} min={0} max={16}
@@ -242,11 +242,11 @@ export const MoniqueControls: React.FC<MoniqueControlsProps> = ({ config, onChan
           <Knob value={merged.delayPan ?? 0} min={0} max={1}
             onChange={(v) => updateParam('delayPan', v)} label="Dly Pan" color="#0891b2" />
           <button
-            className={`px-2 py-1 rounded text-[10px] ${(merged.eqBypass ?? 1) > 0.5 ? 'bg-green-700 text-white' : 'bg-red-700 text-white'}`}
+            className={`px-2 py-1 rounded text-[10px] ${(merged.eqBypass ?? 1) > 0.5 ? 'bg-accent-success text-text-primary' : 'bg-accent-error text-text-primary'}`}
             onClick={() => updateParam('eqBypass', (merged.eqBypass ?? 1) > 0.5 ? 0 : 1)}
           >{(merged.eqBypass ?? 1) > 0.5 ? 'EQ ON' : 'EQ OFF'}</button>
           <button
-            className={`px-2 py-1 rounded text-[10px] ${(merged.effectBypass ?? 1) > 0.5 ? 'bg-green-700 text-white' : 'bg-red-700 text-white'}`}
+            className={`px-2 py-1 rounded text-[10px] ${(merged.effectBypass ?? 1) > 0.5 ? 'bg-accent-success text-text-primary' : 'bg-accent-error text-text-primary'}`}
             onClick={() => updateParam('effectBypass', (merged.effectBypass ?? 1) > 0.5 ? 0 : 1)}
           >{(merged.effectBypass ?? 1) > 0.5 ? 'FX ON' : 'FX OFF'}</button>
         </div>
@@ -265,7 +265,7 @@ export const MoniqueControls: React.FC<MoniqueControlsProps> = ({ config, onChan
           <Knob value={merged.noteOffset ?? 0} min={0} max={12}
             onChange={(v) => updateParam('noteOffset', Math.round(v))} label="Note" color="#a78bfa" />
           <button
-            className={`px-2 py-1 rounded text-[10px] ${(merged.sync ?? 1) > 0.5 ? 'bg-cyan-700 text-white' : 'bg-gray-700 text-text-muted'}`}
+            className={`px-2 py-1 rounded text-[10px] ${(merged.sync ?? 1) > 0.5 ? 'bg-accent-highlight text-text-primary' : 'bg-dark-bgHover text-text-muted'}`}
             onClick={() => updateParam('sync', (merged.sync ?? 1) > 0.5 ? 0 : 1)}
           >{(merged.sync ?? 1) > 0.5 ? 'SYNC ON' : 'SYNC OFF'}</button>
         </div>

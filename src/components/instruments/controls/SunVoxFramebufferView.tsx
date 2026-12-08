@@ -468,7 +468,7 @@ export const SunVoxFramebufferView: React.FC<SunVoxFramebufferViewProps> = ({
         </div>
       )}
       {error && (
-        <div className="text-red-400 text-sm mt-2 text-center">
+        <div className="text-accent-error text-sm mt-2 text-center">
           Failed to load SunVox UI: {error}
         </div>
       )}

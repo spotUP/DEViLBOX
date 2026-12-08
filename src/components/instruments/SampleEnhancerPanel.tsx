@@ -381,7 +381,7 @@ export const SampleEnhancerPanel: React.FC<SampleEnhancerPanelProps> = ({
             onClick={() => handlePreview('before')}
             className={`flex items-center gap-1 px-2 py-1 rounded border text-[10px] font-mono transition-all ${
               previewingWhat === 'before'
-                ? 'border-violet-500 bg-violet-900/20 text-violet-400'
+                ? 'border-accent-secondary bg-accent-secondary/10 text-accent-secondary'
                 : 'border-dark-borderLight bg-dark-bgTertiary text-text-muted hover:text-text-secondary'
             }`}
             title="Preview original"
@@ -395,7 +395,7 @@ export const SampleEnhancerPanel: React.FC<SampleEnhancerPanelProps> = ({
             onClick={() => handlePreview('after')}
             className={`flex items-center gap-1 px-2 py-1 rounded border text-[10px] font-mono transition-all ${
               previewingWhat === 'after'
-                ? 'border-emerald-500 bg-emerald-900/20 text-emerald-400'
+                ? 'border-accent-success bg-accent-success/10 text-accent-success'
                 : 'border-dark-borderLight bg-dark-bgTertiary text-text-muted hover:text-text-secondary'
             }`}
             title="Preview enhanced"
@@ -409,7 +409,7 @@ export const SampleEnhancerPanel: React.FC<SampleEnhancerPanelProps> = ({
           {/* Discard */}
           <button
             onClick={handleDiscard}
-            className="flex items-center gap-1 px-2 py-1 rounded border border-red-800 bg-red-900/10 text-red-400 hover:bg-red-900/30 text-[10px] font-mono transition-all"
+            className="flex items-center gap-1 px-2 py-1 rounded border border-accent-error/30 bg-accent-error/5 text-accent-error hover:bg-accent-error/20 text-[10px] font-mono transition-all"
             title="Discard — keep original"
           >
             <Undo2 size={10} />
@@ -419,7 +419,7 @@ export const SampleEnhancerPanel: React.FC<SampleEnhancerPanelProps> = ({
           {/* Apply */}
           <button
             onClick={handleApply}
-            className="flex items-center gap-1 px-2.5 py-1 rounded border border-emerald-600 bg-emerald-900/20 text-emerald-400 hover:bg-emerald-900/40 text-[10px] font-mono font-bold transition-all"
+            className="flex items-center gap-1 px-2.5 py-1 rounded border border-accent-success bg-accent-success/10 text-accent-success hover:bg-accent-success/25 text-[10px] font-mono font-bold transition-all"
             title="Apply — replace sample with enhanced version"
           >
             <Check size={10} />
@@ -430,10 +430,10 @@ export const SampleEnhancerPanel: React.FC<SampleEnhancerPanelProps> = ({
 
       {/* Tier 1: Neural Super-Res — shown first so it's always visible */}
       <div className="px-4 pt-3">
-        <div className="flex items-center gap-4 p-3 bg-violet-500/5 border border-violet-500/20 rounded-lg">
+        <div className="flex items-center gap-4 p-3 bg-accent-secondary/5 border border-accent-secondary/20 rounded-lg">
           <div className="flex items-center gap-2 shrink-0">
-            <Sparkles size={16} className="text-violet-400" />
-            <span className="text-[10px] font-bold text-violet-300 uppercase tracking-wider">Neural 8-bit Upscaler</span>
+            <Sparkles size={16} className="text-accent-secondary" />
+            <span className="text-[10px] font-bold text-accent-secondary uppercase tracking-wider">Neural 8-bit Upscaler</span>
           </div>
           <p className="text-[10px] text-text-muted leading-snug flex-1 hidden sm:block">
             Deep Learning — hallucinate missing high frequencies &amp; remove 8-bit noise.
@@ -452,7 +452,7 @@ export const SampleEnhancerPanel: React.FC<SampleEnhancerPanelProps> = ({
           {/* Exciter */}
           <div className="space-y-3">
             <div className="flex items-center gap-2">
-              <Zap size={14} className="text-yellow-400" />
+              <Zap size={14} className="text-accent-warning" />
               <span className="text-[10px] font-bold text-text-muted uppercase tracking-wider">Harmonic Exciter</span>
             </div>
             <div className="grid grid-cols-3 gap-2">
@@ -483,7 +483,7 @@ export const SampleEnhancerPanel: React.FC<SampleEnhancerPanelProps> = ({
           {/* Transient Punch */}
           <div className="space-y-3">
             <div className="flex items-center gap-2">
-              <Hammer size={14} className="text-orange-400" />
+              <Hammer size={14} className="text-accent-warning" />
               <span className="text-[10px] font-bold text-text-muted uppercase tracking-wider">Transient Punch</span>
             </div>
             <Knob label="PUNCH" value={punchAmount} min={0} max={100} onChange={setPunchAmount} size="sm" color="var(--color-accent)" />
@@ -495,7 +495,7 @@ export const SampleEnhancerPanel: React.FC<SampleEnhancerPanelProps> = ({
           {/* Pseudo Stereo */}
           <div className="space-y-3 pt-4 border-t border-dark-border/50">
             <div className="flex items-center gap-2">
-              <MoveHorizontal size={14} className="text-blue-400" />
+              <MoveHorizontal size={14} className="text-accent-primary" />
               <span className="text-[10px] font-bold text-text-muted uppercase tracking-wider">Pseudo Stereo</span>
             </div>
             <Knob label="WIDTH" value={stereoWidth} min={0} max={100} onChange={setStereoWidth} size="sm" color="var(--color-synth-pan)" />
@@ -509,7 +509,7 @@ export const SampleEnhancerPanel: React.FC<SampleEnhancerPanelProps> = ({
         <div className="space-y-6">
           <div className="space-y-3">
             <div className="flex items-center gap-2">
-              <Volume2 size={14} className="text-green-400" />
+              <Volume2 size={14} className="text-accent-success" />
               <span className="text-[10px] font-bold text-text-muted uppercase tracking-wider">Basic Editing</span>
             </div>
             

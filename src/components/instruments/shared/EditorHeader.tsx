@@ -257,7 +257,7 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
       {/* Synth Info Header */}
       <div className="synth-editor-header px-4 py-3 bg-dark-bgSecondary">
         <div className="flex items-center gap-3">
-          <div className={`p-2 rounded-lg bg-gradient-to-br from-gray-800 to-gray-900 ${synthInfo.color}`}>
+          <div className={`p-2 rounded-lg bg-gradient-to-br from-dark-bgTertiary to-dark-bgSecondary ${synthInfo.color}`}>
             <SynthIconDisplay iconName={synthInfo.icon} size={20} />
           </div>
           <div className="flex-1 min-w-0">
@@ -266,7 +266,7 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
               <CustomSelect
                 value={instrument.synthType}
                 onChange={(v) => handleSynthTypeChange(instrument, v as SynthType, onChange)}
-                className="px-2 py-1 text-sm font-medium bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary hover:border-dark-borderLight focus:border-blue-500 focus:outline-none cursor-pointer"
+                className="px-2 py-1 text-sm font-medium bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary hover:border-dark-borderLight focus:border-accent-primary focus:outline-none cursor-pointer"
                 title="Switch synth type"
                 options={SYNTH_CATEGORIES.map((category) => ({
                   label: category.name,
@@ -308,8 +308,8 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
               onClick={() => onChange({ monophonic: !instrument.monophonic })}
               className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
                 instrument.monophonic
-                  ? 'bg-orange-500/20 text-orange-400 ring-1 ring-orange-500/50'
-                  : 'bg-blue-500/20 text-blue-400 ring-1 ring-blue-500/50'
+                  ? 'bg-accent-warning/20 text-accent-warning ring-1 ring-accent-warning/50'
+                  : 'bg-accent-primary/20 text-accent-primary ring-1 ring-accent-primary/50'
               }`}
               title={instrument.monophonic ? 'Switch to Polyphonic' : 'Switch to Monophonic'}
             >
@@ -326,7 +326,7 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
                 disabled={isBaking}
                 className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
                   isBaked
-                    ? 'bg-amber-500/20 text-amber-400 ring-1 ring-amber-500/50 hover:bg-amber-500/30'
+                    ? 'bg-accent-warning/20 text-accent-warning ring-1 ring-accent-warning/50 hover:bg-accent-warning/30'
                     : 'bg-dark-bgTertiary text-text-secondary hover:text-text-primary hover:bg-dark-bgHover border border-dark-borderLight'
                 } ${isBaking ? 'opacity-50 cursor-not-allowed' : ''}`}
                 title={isBaked 
@@ -354,7 +354,7 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
                 className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 bg-dark-bgTertiary text-text-secondary hover:text-text-primary hover:bg-dark-bgHover border border-dark-borderLight ${isBaking ? 'opacity-50 cursor-not-allowed' : ''}`}
                 title="Pro Bake: Render every unique note used in the song for maximum accuracy"
               >
-                {isBaking ? <Loader2 size={14} className="animate-spin" /> : <Zap size={14} className="text-amber-400" />}
+                {isBaking ? <Loader2 size={14} className="animate-spin" /> : <Zap size={14} className="text-accent-warning" />}
                 <span className="text-[10px] font-bold uppercase tracking-tight">PRO</span>
               </button>
             )}
@@ -389,7 +389,7 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
                 onClick={onHelpToggle}
                 className={`p-1.5 rounded transition-all ${
                   showHelp
-                    ? 'bg-blue-500/20 text-blue-400 ring-1 ring-blue-500'
+                    ? 'bg-accent-primary/20 text-accent-primary ring-1 ring-accent-primary'
                     : 'bg-dark-bgTertiary text-text-secondary hover:text-text-primary hover:bg-dark-bgHover'
                 }`}
                 title="Show help"
@@ -403,12 +403,12 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
 
       {/* Help Panel (collapsible) */}
       {showHelp && synthHelp && (
-        <div className="px-4 py-3 bg-gradient-to-r from-blue-900/20 to-purple-900/20 border-b border-dark-border text-xs">
+        <div className="px-4 py-3 bg-gradient-to-r from-accent-primary/10 to-accent-secondary/10 border-b border-dark-border text-xs">
           <p className="text-text-secondary mb-2">{synthHelp.overview}</p>
           {synthHelp.tips.length > 0 && (
             <ul className="flex flex-wrap gap-2">
               {synthHelp.tips.slice(0, 3).map((tip, i) => (
-                <li key={i} className="text-text-secondary bg-black/30 px-2 py-1 rounded">
+                <li key={i} className="text-text-secondary bg-dark-bg/30 px-2 py-1 rounded">
                   {tip}
                 </li>
               ))}

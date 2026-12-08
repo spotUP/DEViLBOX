@@ -95,27 +95,27 @@ export const LFOControls: React.FC<LFOControlsProps> = ({
 
             {/* Pitch Amount */}
             <div className="flex items-center gap-1">
-              <Music size={12} className="text-yellow-400" />
+              <Music size={12} className="text-accent-warning" />
               <input
                 type="range"
                 min={0}
                 max={100}
                 value={lfo.pitchAmount}
                 onChange={(e) => updateLFO({ pitchAmount: parseInt(e.target.value) })}
-                className="w-12 h-1 accent-yellow-400"
+                className="w-12 h-1 accent-accent-warning"
               />
             </div>
 
             {/* Volume Amount */}
             <div className="flex items-center gap-1">
-              <Volume2 size={12} className="text-green-400" />
+              <Volume2 size={12} className="text-accent-success" />
               <input
                 type="range"
                 min={0}
                 max={100}
                 value={lfo.volumeAmount}
                 onChange={(e) => updateLFO({ volumeAmount: parseInt(e.target.value) })}
-                className="w-12 h-1 accent-green-400"
+                className="w-12 h-1 accent-accent-success"
               />
             </div>
           </>

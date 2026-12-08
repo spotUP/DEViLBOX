@@ -163,7 +163,7 @@ export const StudioToolbar: React.FC<StudioToolbarProps> = ({
             <button
               onClick={onSwapCompare}
               title="Swap A↔B"
-              className="flex items-center gap-1 px-2 py-1 rounded text-[10px] font-mono font-bold bg-violet-600/20 text-violet-400 border border-violet-500/50"
+              className="flex items-center gap-1 px-2 py-1 rounded text-[10px] font-mono font-bold bg-accent-secondary/20 text-accent-secondary border border-accent-secondary/50"
             >
               <ArrowLeftRight size={12} />
               A↔B

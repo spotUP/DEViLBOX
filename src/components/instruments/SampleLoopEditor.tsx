@@ -39,7 +39,7 @@ export const SampleLoopEditor: React.FC<SampleLoopEditorProps> = ({
               updateParam('loopEnabled', enabled);
             }
           }} size="sm" hideLabel />
-        <Repeat size={14} className="text-blue-400" />
+        <Repeat size={14} className="text-accent-primary" />
         <span className="font-mono text-text-secondary text-xs">LOOP</span>
       </label>
 
@@ -50,7 +50,7 @@ export const SampleLoopEditor: React.FC<SampleLoopEditorProps> = ({
               onClick={() => updateParam('loopType', 'forward')}
               className={
                 'px-2 py-0.5 rounded text-[10px] font-mono transition-colors ' +
-                (loopType === 'forward' || !loopType ? 'bg-blue-500/30 text-blue-400' : 'text-text-muted hover:bg-white/5')
+                (loopType === 'forward' || !loopType ? 'bg-accent-primary/30 text-accent-primary' : 'text-text-muted hover:bg-dark-bgHover')
               }
               title="Forward loop"
             >{'\u2192'}</button>
@@ -58,19 +58,19 @@ export const SampleLoopEditor: React.FC<SampleLoopEditorProps> = ({
               onClick={() => updateParam('loopType', 'pingpong')}
               className={
                 'px-2 py-0.5 rounded text-[10px] font-mono transition-colors ' +
-                (loopType === 'pingpong' ? 'bg-blue-500/30 text-blue-400' : 'text-text-muted hover:bg-white/5')
+                (loopType === 'pingpong' ? 'bg-accent-primary/30 text-accent-primary' : 'text-text-muted hover:bg-dark-bgHover')
               }
               title="Ping-pong loop"
             >{'\u2194'}</button>
           </div>
           <button
             onClick={doSnapLoopToZero}
-            className="px-2 py-0.5 rounded text-[10px] font-mono text-blue-300 bg-blue-500/10 border border-blue-500/20 hover:bg-blue-500/20 transition-colors ml-auto"
+            className="px-2 py-0.5 rounded text-[10px] font-mono text-accent-primary bg-accent-primary/10 border border-accent-primary/20 hover:bg-accent-primary/20 transition-colors ml-auto"
             title="Snap loop start and end to nearest zero crossings (eliminates click/pop at the seam)"
           >Snap 0</button>
           <button
             onClick={doFindLoop}
-            className="px-2 py-0.5 rounded text-[10px] font-mono text-blue-300 bg-blue-500/10 border border-blue-500/20 hover:bg-blue-500/20 transition-colors"
+            className="px-2 py-0.5 rounded text-[10px] font-mono text-accent-primary bg-accent-primary/10 border border-accent-primary/20 hover:bg-accent-primary/20 transition-colors"
             title="Auto-find best loop point"
           >Auto</button>
         </>

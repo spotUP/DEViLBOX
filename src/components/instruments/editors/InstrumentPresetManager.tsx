@@ -50,7 +50,7 @@ export const SpaceLaserHeader: React.FC<SynthHeaderProps> = ({
         <div className={`synth-editor-header px-4 py-3 ${headerBg}`}>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-gradient-to-br from-green-500 to-green-700 shadow-lg">
+              <div className="p-2 rounded-lg bg-gradient-to-br from-accent-success to-accent-success shadow-lg">
                 <Zap size={24} className="text-text-primary" />
               </div>
               <div>
@@ -115,7 +115,7 @@ export const V2Header: React.FC<SynthHeaderProps> = ({
         <div className={`synth-editor-header px-4 py-3 ${headerBg}`}>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-gradient-to-br from-amber-500 to-amber-700 shadow-lg">
+              <div className="p-2 rounded-lg bg-gradient-to-br from-accent-warning to-accent-warning shadow-lg">
                 <Box size={24} className="text-text-primary" />
               </div>
               <div>
@@ -128,7 +128,7 @@ export const V2Header: React.FC<SynthHeaderProps> = ({
               {/* Mode Toggle: Switch to Speech */}
               <button
                 onClick={handleEnableSpeech}
-                className="p-1.5 rounded transition-all flex items-center gap-1.5 px-2 bg-dark-bgTertiary text-text-muted hover:text-amber-400 hover:bg-amber-500/10 border border-dark-borderLight"
+                className="p-1.5 rounded transition-all flex items-center gap-1.5 px-2 bg-dark-bgTertiary text-text-muted hover:text-accent-warning hover:bg-accent-warning/10 border border-dark-borderLight"
                 title="Switch to Speech Mode"
               >
                 <Mic size={14} />
@@ -186,7 +186,7 @@ export const DubSirenHeader: React.FC<SynthHeaderProps> = ({
         <div className={`synth-editor-header px-4 py-3 ${headerBg}`}>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-gradient-to-br from-red-500 to-red-700 shadow-lg">
+              <div className="p-2 rounded-lg bg-gradient-to-br from-accent-error to-accent-error shadow-lg">
                 <Megaphone size={24} className="text-text-primary" />
               </div>
               <div>
@@ -247,7 +247,7 @@ export const SynareHeader: React.FC<SynthHeaderProps> = ({
         <div className={`synth-editor-header px-4 py-3 ${headerBg}`}>
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
-              <div className="p-2 rounded-lg bg-gradient-to-br from-yellow-500 to-orange-700 shadow-lg text-black">
+              <div className="p-2 rounded-lg bg-gradient-to-br from-accent-warning to-accent-warning shadow-lg text-text-inverse">
                 <Drum size={24} />
               </div>
               <div>

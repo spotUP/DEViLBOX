@@ -65,7 +65,7 @@ const FKnob: React.FC<{
 };
 
 const Section: React.FC<{ label: string; color?: string; children: React.ReactNode }> = ({ label, color = '#3366ff', children }) => (
-  <div className="bg-black/40 rounded p-2">
+  <div className="bg-dark-bg/40 rounded p-2">
     <div className="text-[9px] font-bold uppercase tracking-[0.2em] mb-1 pb-0.5 border-b" style={{ color, borderColor: `${color}40` }}>{label}</div>
     <div className="flex flex-wrap gap-1 justify-center">{children}</div>
   </div>
@@ -79,9 +79,9 @@ export const FalconHardware: React.FC<FalconHardwareProps> = ({ parameters, onPa
     <div className="rounded-lg overflow-hidden shadow-2xl" style={{ background: 'linear-gradient(180deg, #050510 0%, #0a0a25 50%, #050510 100%)', maxWidth: '600px' }}>
       {/* Header */}
       <div className="px-4 py-2 flex items-center justify-between" style={{ background: '#030308', borderBottom: '2px solid #3366ff40' }}>
-        <div className="text-[10px] text-blue-800 tracking-[0.3em] uppercase font-light">WaveSabre</div>
-        <div className="text-xl font-black tracking-wider text-blue-400">FALCON</div>
-        <div className="text-[10px] text-blue-900 tracking-widest">FM SYNTHESIS</div>
+        <div className="text-[10px] text-accent-primary/30 tracking-[0.3em] uppercase font-light">WaveSabre</div>
+        <div className="text-xl font-black tracking-wider text-accent-primary">FALCON</div>
+        <div className="text-[10px] text-accent-primary/20 tracking-widest">FM SYNTHESIS</div>
       </div>
 
       <div className="p-3 space-y-3">
@@ -137,7 +137,7 @@ export const FalconHardware: React.FC<FalconHardwareProps> = ({ parameters, onPa
       </div>
 
       <div className="px-4 py-1 text-center" style={{ background: '#030308', borderTop: '1px solid #3366ff20' }}>
-        <div className="text-[8px] text-blue-900 tracking-[0.3em] uppercase">WaveSabre Falcon • 2-Op FM Synthesis Engine</div>
+        <div className="text-[8px] text-accent-primary/20 tracking-[0.3em] uppercase">WaveSabre Falcon • 2-Op FM Synthesis Engine</div>
       </div>
     </div>
   );

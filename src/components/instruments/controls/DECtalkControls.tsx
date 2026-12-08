@@ -88,12 +88,12 @@ export const DECtalkControls: React.FC<DECtalkControlsProps> = ({
               onChange={(e) => onChange({ ...configRef.current, text: e.target.value })}
               onKeyDown={(e) => { if (e.key === 'Enter') handleSpeak(); }}
               placeholder="Type text and press Speak..."
-              className="flex-1 px-3 py-2 rounded bg-black/30 border border-white/10 text-sm text-text-primary placeholder-text-muted focus:outline-none focus:border-white/30 font-mono"
+              className="flex-1 px-3 py-2 rounded bg-dark-bg/30 border border-dark-borderLight/10 text-sm text-text-primary placeholder-text-muted focus:outline-none focus:border-dark-borderLight/30 font-mono"
             />
             <Button variant="compact"
               onClick={handleSpeak}
               disabled={!config.text?.trim()}
-              className="px-4 py-2 rounded text-xs uppercase tracking-wider transition-all text-black hover:brightness-110"
+              className="px-4 py-2 rounded text-xs uppercase tracking-wider transition-all text-text-inverse hover:brightness-110"
             >
               Speak
             </Button>

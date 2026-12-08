@@ -1013,7 +1013,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
               <button
                 className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
                   uiMode === 'hardware'
-                    ? 'bg-blue-500/20 text-blue-400 ring-1 ring-blue-500/50'
+                    ? 'bg-accent-primary/20 text-accent-primary ring-1 ring-accent-primary/50'
                     : 'bg-dark-bgTertiary text-text-secondary hover:text-text-primary hover:bg-dark-bgHover border border-dark-borderLight'
                 }`}
                 onClick={() => setUIMode(uiMode === 'simple' ? 'hardware' : 'simple')}
@@ -1875,7 +1875,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
               <button
                 className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
                   uiMode === 'hardware'
-                    ? 'bg-blue-500/20 text-blue-400 ring-1 ring-blue-500/50'
+                    ? 'bg-accent-primary/20 text-accent-primary ring-1 ring-accent-primary/50'
                     : 'bg-dark-bgTertiary text-text-secondary hover:text-text-primary hover:bg-dark-bgHover border border-dark-borderLight'
                 }`}
                 onClick={() => setUIMode(uiMode === 'simple' ? 'hardware' : 'simple')}
@@ -2141,7 +2141,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
               <div className={`synth-editor-header px-4 py-3 ${headerBg}`}>
                 <div className="flex items-center justify-between">
                   <div className="flex items-center gap-3">
-                    <div className="p-2 rounded-lg bg-gradient-to-br from-amber-500 to-amber-700 shadow-lg">
+                    <div className="p-2 rounded-lg bg-gradient-to-br from-accent-warning to-accent-warning shadow-lg">
                       <Mic size={24} className="text-text-primary" />
                     </div>
                     <div>
@@ -2154,7 +2154,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                     {/* Mode Toggle: Switch to Synth */}
                     <button
                       onClick={handleDisableSpeech}
-                      className="p-1.5 rounded transition-all flex items-center gap-1.5 px-2 bg-dark-bgTertiary text-text-muted hover:text-amber-400 hover:bg-amber-500/10 border border-dark-borderLight"
+                      className="p-1.5 rounded transition-all flex items-center gap-1.5 px-2 bg-dark-bgTertiary text-text-muted hover:text-accent-warning hover:bg-accent-warning/10 border border-dark-borderLight"
                       title="Switch to Synth Mode"
                     >
                       <Music size={14} />
@@ -2231,7 +2231,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
             <div className={`synth-editor-header px-4 py-3 ${headerBg}`}>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-lg bg-gradient-to-br from-amber-500 to-amber-700 shadow-lg text-text-primary">
+                  <div className="p-2 rounded-lg bg-gradient-to-br from-accent-warning to-accent-warning shadow-lg text-text-primary">
                     <MessageSquare size={24} />
                   </div>
                   <div>
@@ -2297,7 +2297,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
             <div className={`synth-editor-header px-4 py-3 ${headerBg}`}>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-lg bg-gradient-to-br from-pink-500 to-pink-700 shadow-lg text-text-primary">
+                  <div className="p-2 rounded-lg bg-gradient-to-br from-accent-secondary to-accent-secondary shadow-lg text-text-primary">
                     <Mic size={24} />
                   </div>
                   <div>
@@ -2363,7 +2363,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
             <div className={`synth-editor-header px-4 py-3 ${headerBg}`}>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-lg bg-gradient-to-br from-emerald-500 to-emerald-700 shadow-lg text-text-primary">
+                  <div className="p-2 rounded-lg bg-gradient-to-br from-accent-success to-accent-success shadow-lg text-text-primary">
                     <MessageSquare size={24} />
                   </div>
                   <div>
@@ -2613,7 +2613,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
               {chipCaps.hasWavetable && (
                 <div className="rounded-lg overflow-hidden border border-dark-border">
                   <div className="px-3 py-2 bg-dark-bgSecondary border-b border-dark-border">
-                    <span className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-text-secondary">
                       Wavetables
                     </span>
                   </div>
@@ -2775,12 +2775,12 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
             <div className={`synth-editor-header px-4 py-3 ${dexedHeaderBg}`}>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-lg bg-gradient-to-br from-amber-600 to-amber-800 shadow-lg">
+                  <div className="p-2 rounded-lg bg-gradient-to-br from-accent-warning to-accent-warning/30 shadow-lg">
                     <Music size={24} className="text-text-primary" />
                   </div>
                   <div>
                     <h2 className="text-xl font-black tracking-tight" style={{ color: dexedAccentColor }}>YAMAHA DX7</h2>
-                    <p className={`text-[10px] uppercase tracking-widest ${'text-amber-600/80'}`}>6-Operator FM Synthesis</p>
+                    <p className={`text-[10px] uppercase tracking-widest ${'text-accent-warning/80'}`}>6-Operator FM Synthesis</p>
                   </div>
                 </div>
 
@@ -2885,7 +2885,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   if (editorMode === 'toneAM') {
     const toneAMKnobColor = 'var(--color-accent-secondary)';
     const toneAMPanelBg = 'bg-dark-bgSecondary border-dark-border';
-    const toneAMAccentText = 'text-purple-400';
+    const toneAMAccentText = 'text-accent-secondary';
 
     const toneAMDefaultEnv = { attack: 10, decay: 200, sustain: 50, release: 1000 };
     const toneAMEnv = {
@@ -3080,7 +3080,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
               <button
                 className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
                   uiMode === 'hardware'
-                    ? 'bg-blue-500/20 text-blue-400 ring-1 ring-blue-500/50'
+                    ? 'bg-accent-primary/20 text-accent-primary ring-1 ring-accent-primary/50'
                     : 'bg-dark-bgTertiary text-text-secondary hover:text-text-primary hover:bg-dark-bgHover border border-dark-borderLight'
                 }`}
                 onClick={() => setUIMode(uiMode === 'simple' ? 'hardware' : 'simple')}
@@ -3156,7 +3156,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
               <button
                 className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
                   uiMode === 'hardware'
-                    ? 'bg-blue-500/20 text-blue-400 ring-1 ring-blue-500/50'
+                    ? 'bg-accent-primary/20 text-accent-primary ring-1 ring-accent-primary/50'
                     : 'bg-dark-bgTertiary text-text-secondary hover:text-text-primary hover:bg-dark-bgHover border border-dark-borderLight'
                 }`}
                 onClick={() => setUIMode(uiMode === 'simple' ? 'hardware' : 'simple')}
@@ -3286,7 +3286,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
             <div className={`synth-editor-header px-4 py-3 ${organHeaderBg}`}>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-lg bg-gradient-to-br from-amber-600 to-amber-800 shadow-lg">
+                  <div className="p-2 rounded-lg bg-gradient-to-br from-accent-warning to-accent-warning/30 shadow-lg">
                     <Music size={24} className="text-text-primary" />
                   </div>
                   <div>
@@ -3301,7 +3301,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                     onClick={() => setVstUiMode(vstUiMode === 'custom' ? 'generic' : 'custom')}
                     className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
                       vstUiMode === 'custom'
-                        ? 'bg-amber-500/20 text-amber-400 ring-1 ring-amber-500/50'
+                        ? 'bg-accent-warning/20 text-accent-warning ring-1 ring-accent-warning/50'
                         : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary border border-dark-borderLight'
                     }`}
                     title={vstUiMode === 'custom' ? 'Switch to Generic Controls' : 'Switch to Custom Controls'}
@@ -3376,7 +3376,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
             <div className={`synth-editor-header px-4 py-3 ${melodicaHeaderBg}`}>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-lg bg-gradient-to-br from-teal-500 to-teal-700 shadow-lg">
+                  <div className="p-2 rounded-lg bg-gradient-to-br from-accent-success to-accent-success shadow-lg">
                     <Music size={24} className="text-text-primary" />
                   </div>
                   <div>
@@ -3391,7 +3391,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                     onClick={() => setVstUiMode(vstUiMode === 'custom' ? 'generic' : 'custom')}
                     className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
                       vstUiMode === 'custom'
-                        ? 'bg-teal-500/20 text-teal-400 ring-1 ring-teal-500/50'
+                        ? 'bg-accent-success/20 text-accent-success ring-1 ring-accent-success/50'
                         : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary border border-dark-borderLight'
                     }`}
                     title={vstUiMode === 'custom' ? 'Switch to Generic Controls' : 'Switch to Custom Controls'}
@@ -3466,7 +3466,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
             <div className={`synth-editor-header px-4 py-3 ${vitalHeaderBg}`}>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-lg bg-gradient-to-br from-purple-500 to-purple-700 shadow-lg">
+                  <div className="p-2 rounded-lg bg-gradient-to-br from-accent-secondary to-accent-secondary shadow-lg">
                     <Music size={24} className="text-text-primary" />
                   </div>
                   <div>
@@ -3480,7 +3480,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                     onClick={() => setVstUiMode(vstUiMode === 'custom' ? 'generic' : 'custom')}
                     className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
                       vstUiMode === 'custom'
-                        ? 'bg-purple-500/20 text-purple-400 ring-1 ring-purple-500/50'
+                        ? 'bg-accent-secondary/20 text-accent-secondary ring-1 ring-accent-secondary/50'
                         : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary border border-dark-borderLight'
                     }`}
                     title={vstUiMode === 'custom' ? 'Switch to Generic Controls' : 'Switch to Custom Controls'}
@@ -3555,7 +3555,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
             <div className={`synth-editor-header px-4 py-3 ${odinHeaderBg}`}>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-lg bg-gradient-to-br from-blue-500 to-blue-700 shadow-lg">
+                  <div className="p-2 rounded-lg bg-gradient-to-br from-accent-primary to-accent-primary shadow-lg">
                     <Music size={24} className="text-text-primary" />
                   </div>
                   <div>
@@ -3569,7 +3569,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                     onClick={() => setVstUiMode(vstUiMode === 'custom' ? 'generic' : 'custom')}
                     className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
                       vstUiMode === 'custom'
-                        ? 'bg-blue-500/20 text-blue-400 ring-1 ring-blue-500/50'
+                        ? 'bg-accent-primary/20 text-accent-primary ring-1 ring-accent-primary/50'
                         : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary border border-dark-borderLight'
                     }`}
                     title={vstUiMode === 'custom' ? 'Switch to Generic Controls' : 'Switch to Custom Controls'}
@@ -3644,7 +3644,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
             <div className={`synth-editor-header px-4 py-3 ${surgeHeaderBg}`}>
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-3">
-                  <div className="p-2 rounded-lg bg-gradient-to-br from-orange-500 to-orange-700 shadow-lg">
+                  <div className="p-2 rounded-lg bg-gradient-to-br from-accent-warning to-accent-warning shadow-lg">
                     <Music size={24} className="text-text-primary" />
                   </div>
                   <div>
@@ -3658,7 +3658,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                     onClick={() => setVstUiMode(vstUiMode === 'custom' ? 'generic' : 'custom')}
                     className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
                       vstUiMode === 'custom'
-                        ? 'bg-orange-500/20 text-orange-400 ring-1 ring-orange-500/50'
+                        ? 'bg-accent-warning/20 text-accent-warning ring-1 ring-accent-warning/50'
                         : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary border border-dark-borderLight'
                     }`}
                     title={vstUiMode === 'custom' ? 'Switch to Generic Controls' : 'Switch to Custom Controls'}
@@ -3733,7 +3733,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
               <button
                 className={`flex items-center gap-1 px-2 py-1 rounded text-xs font-bold uppercase transition-colors ${
                   uiMode === 'hardware'
-                    ? 'bg-blue-600 text-text-primary'
+                    ? 'bg-accent-primary text-text-primary'
                     : 'bg-dark-bgHover text-text-secondary hover:bg-dark-bgHover'
                 }`}
                 onClick={() => setUIMode(uiMode === 'simple' ? 'hardware' : 'simple')}
@@ -3919,12 +3919,12 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           customHeader={
             <div className="synth-editor-header px-4 py-3 bg-dark-bgSecondary border-b border-dark-border">
               <div className="flex items-center gap-3">
-                <div className="p-2 rounded-lg bg-gradient-to-br from-purple-600 to-purple-800 shadow-lg text-text-primary">
+                <div className="p-2 rounded-lg bg-gradient-to-br from-accent-secondary to-accent-secondary/30 shadow-lg text-text-primary">
                   <Cpu size={20} />
                 </div>
                 <div>
-                  <h2 className="text-base font-bold tracking-wide text-purple-300">{displayName.toUpperCase()}</h2>
-                  <p className="text-[10px] uppercase tracking-widest text-purple-500">XRNS WASM Synth · {paramCount} parameters</p>
+                  <h2 className="text-base font-bold tracking-wide text-accent-secondary">{displayName.toUpperCase()}</h2>
+                  <p className="text-[10px] uppercase tracking-widest text-accent-secondary">XRNS WASM Synth · {paramCount} parameters</p>
                 </div>
               </div>
             </div>

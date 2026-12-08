@@ -84,7 +84,7 @@ export const MdaJX10Controls: React.FC<MdaJX10ControlsProps> = ({ config, onChan
                     step={0.001}
                     value={val}
                     onChange={(e) => updateParam(key, parseFloat(e.target.value))}
-                    className="w-full accent-blue-500 h-2"
+                    className="w-full accent-accent-primary h-2"
                   />
                   <span className="text-text-muted text-[10px]">{formatValue(key, val)}</span>
                 </div>

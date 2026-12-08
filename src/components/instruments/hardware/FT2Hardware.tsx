@@ -693,7 +693,7 @@ export const FT2Hardware: React.FC<FT2HardwareProps> = ({ instrument, onChange }
         </div>
       )}
       {error && (
-        <div className="text-red-400 text-sm mt-2 text-center">
+        <div className="text-accent-error text-sm mt-2 text-center">
           Failed to load FT2 hardware UI: {error}
         </div>
       )}

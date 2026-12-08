@@ -75,9 +75,9 @@ function ByteCell({ index, value, onChange, label, signed }: ByteCellProps) {
   }
 
   const cellBg = isEndMarker
-    ? 'bg-amber-900/40 border-amber-700/60'
+    ? 'bg-accent-warning/25 border-accent-warning/60'
     : isSpecial
-      ? 'bg-purple-900/40 border-purple-700/60'
+      ? 'bg-accent-secondary/25 border-accent-secondary/60'
       : 'bg-dark-bgSecondary border-dark-border hover:border-dark-border/80 hover:bg-dark-bg/80 cursor-pointer';
 
   return (
@@ -104,8 +104,8 @@ function ByteCell({ index, value, onChange, label, signed }: ByteCellProps) {
           />
         ) : (
           <span className={
-            isEndMarker ? 'text-amber-400' :
-            isSpecial   ? 'text-purple-300' :
+            isEndMarker ? 'text-accent-warning' :
+            isSpecial   ? 'text-accent-secondary' :
             'text-text-primary'
           }>
             {value.toString(16).toUpperCase().padStart(2, '0')}
@@ -240,7 +240,7 @@ export function UADEFCEditor({ instrument }: Props) {
   if (!chipRam || chipRam.sections['volMacros'] == null) {
     return (
       <div className="flex items-center gap-2 p-4 bg-dark-bgSecondary rounded-lg border border-dark-border text-text-muted text-xs">
-        <AlertCircle size={14} className="shrink-0 text-amber-400" />
+        <AlertCircle size={14} className="shrink-0 text-accent-warning" />
         <span>
           No chip RAM data available. This instrument was not loaded via the UADE native parser,
           or the FC module has not been played yet.
@@ -302,10 +302,10 @@ export function UADEFCEditor({ instrument }: Props) {
 
       {/* ── Error banner ── */}
       {error && (
-        <div className="flex items-center gap-2 px-3 py-2 bg-red-900/30 border border-red-700/50 rounded text-[11px] text-red-300">
+        <div className="flex items-center gap-2 px-3 py-2 bg-accent-error/20 border border-accent-error/50 rounded text-[11px] text-accent-error">
           <AlertCircle size={12} className="shrink-0" />
           <span className="font-mono">{error}</span>
-          <button onClick={() => setError(null)} className="ml-auto text-red-400 hover:text-red-200 text-xs">✕</button>
+          <button onClick={() => setError(null)} className="ml-auto text-accent-error hover:text-accent-error text-xs">✕</button>
         </div>
       )}
 
@@ -330,8 +330,8 @@ export function UADEFCEditor({ instrument }: Props) {
           <div className="text-[10px] text-text-muted font-mono py-2">No data</div>
         )}
         <div className="mt-2 flex flex-wrap gap-3 text-[9px] font-mono text-text-muted">
-          <span><span className="text-amber-400">E1</span> = end</span>
-          <span><span className="text-purple-300">E0..FF</span> = control</span>
+          <span><span className="text-accent-warning">E1</span> = end</span>
+          <span><span className="text-accent-secondary">E0..FF</span> = control</span>
           <span>col 0: speed · col 1: freq# · col 2-4: vibrato</span>
         </div>
       </div>
@@ -360,10 +360,10 @@ export function UADEFCEditor({ instrument }: Props) {
           <div className="text-[10px] text-text-muted font-mono py-2">No data</div>
         )}
         <div className="mt-2 flex flex-wrap gap-3 text-[9px] font-mono text-text-muted">
-          <span><span className="text-amber-400">E1</span> = end</span>
-          <span><span className="text-purple-300">E0</span> nn = loop</span>
-          <span><span className="text-purple-300">E2/E4</span> ww = wave</span>
-          <span><span className="text-purple-300">E3/E7-EA</span> = fx</span>
+          <span><span className="text-accent-warning">E1</span> = end</span>
+          <span><span className="text-accent-secondary">E0</span> nn = loop</span>
+          <span><span className="text-accent-secondary">E2/E4</span> ww = wave</span>
+          <span><span className="text-accent-secondary">E3/E7-EA</span> = fx</span>
           <span>other = pitch offset (signed)</span>
         </div>
       </div>
