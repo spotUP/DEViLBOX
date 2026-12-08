@@ -30,4 +30,16 @@ describe('FamiStudio export: DPCM initial DMC counter', () => {
     for (let i = 0; i + 1 < song.music.length; i++) if (song.music[i] === 0x52 && want.has(song.music[i + 1])) got.add(song.music[i + 1]);
     expect([...got].sort()).toEqual([...want].sort());
   });
+
+  // one_sided_love: DPCM order 0 row 0 = note off + 1801. Furnace (nes.cpp DIV_CMD_SAMPLE_MODE) restarts the DMC on one byte at
+  // $C000, rate 0, no loop, $4011 untouched, so the channel plays until the next note; the ROM dropped 18xx (start/play off).
+  it('exports 18xx as a 1-byte DMC start at the DPCM area', async () => {
+    const fur = readFileSync(path.resolve(import.meta.dirname, '../../../../../public/data/songs/furnace/nes/one_sided_love.fur'));
+    const m = await parseFurnaceSong(fur.buffer.slice(fur.byteOffset, fur.byteOffset + fur.length) as ArrayBuffer);
+    const song = furnaceToFamistudio(m, 0, 0x2000);
+    expect(song.lossy.some((l) => l.includes('effect 18'))).toBe(false);
+    const n = song.sizes.samples / 4;
+    const rows = Array.from({ length: n }, (_, i) => [...song.music.slice(song.sizes.header + i * 4, song.sizes.header + i * 4 + 4)]);
+    expect(rows).toContainEqual([0, 0, 0, 0x80]);
+  });
 });

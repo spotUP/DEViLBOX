@@ -1022,6 +1022,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
   // DPCM mappings (sample, pitch, loop, delta) by first use; note byte = 1 + index.
   const dpcmMap = new Map<string, number>();
   const dpcmList: Array<{ sample: number; pitch: number; delta: number }> = [];
+  const MODE_START = -2; // dpcmList sample id of the 18xx 1-byte DMC restart (not a song sample)
   let lastDpcmPitch = 0;
   // nes.cpp:516-527: with dpcmMode=false Furnace streams non-NES-type samples as 7-bit PCM through $4011 until an NES-type note switches it to DPCM.
   let pcmMode = /dpcmMode=false/.test(m.chipFlags?.[0] ?? '');
@@ -1357,7 +1358,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
           const atLoop = o === loopOrder && r === 0;
           if (atLoop) { fineSent = NaN; vibOn = -2; arpOn = -2; fsDuty = -1; } // -2 / -1: override state unknown, sent either way (the loop pass enters with the duty the song end left)
           let ovrBefore: number | null = null; // the engine's pitch offset before this row replaced the override
-          let lenHere = false, fxChanged = false, fineHere = false, slideFx = 0, slideVal = 0, volSlide: number | null = null, cutTicks = 0, retrig = 0;
+          let lenHere = false, fxChanged = false, fineHere = false, slideFx = 0, slideVal = 0, volSlide: number | null = null, cutTicks = 0, retrig = 0, modeStart = false;
           const envMode0 = envMode;
           let hwHere = false;
           for (const e of cell.effects) {
@@ -1395,6 +1396,9 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
               ops.push(0x60, hwLin = silent ? 0x80 : v & 0xff);
               triLin = silent ? v & 0xff : -1;
             }
+            // nes.cpp:740 DIV_CMD_SAMPLE_MODE: 18xx sets dpcmMode = xx and restarts the DMC on one byte at $C000, rate 0, no loop,
+            // $4011 untouched; the channel stays "playing" until the next note or note off (emitted below as a mapping, MODE_START).
+            else if (t === 0x18 && ch === DPCM_CH) { pcmMode = v === 0; modeStart = true; }
             else lossy.add(`effect ${t.toString(16).toUpperCase().padStart(2, '0')}${ch === DPCM_CH ? ' on DPCM' : ch === NOISE_CH ? ' on noise' : ''}`);
           }
           const nv = noteVal(cell);
@@ -1416,6 +1420,8 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
               const fx20 = cell.effects.find((e) => e.type === 0x20);
               const b = dpcmNote(curIns, nv, fx20 ? Math.max(0, fx20.value) & 15 : -1);
               rowByte = b > 0 ? [b] : null;
+              // shortcut: Furnace runs 18xx after the note's key-on (1-byte restart wins); kept as the note. Model it if a song needs it.
+              if (modeStart) lossy.add('18xx on a DPCM note row');
             } else {
               // A note under C-0 keeps its true value: Furnace plays it (period clamped to 2047, arp steps from it: B-(-1) + 12 =
               // B-0, measured 1698), the driver has no index under 1, so it goes through the clamp below as lossy.
@@ -1440,6 +1446,12 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
               rowByte = n >= 13 && n <= 75 ? [n - 12] : [0x40, n];
               if (ch === 2 && triLin >= 0 && !hasFx(cell, 0x19)) { ops.push(0x60, hwLin = triLin); triLin = -1; }
             }
+          }
+          // 18xx without a note (alone or after the row's note off, which Furnace dispatches before effects): the 1-byte $C000 start.
+          if (modeStart && ch === DPCM_CH && !(nv >= 0 && nv < 253)) {
+            const key = `${MODE_START}_0_-1`;
+            if (!dpcmMap.has(key) && dpcmList.length < 63) { dpcmMap.set(key, dpcmList.length); dpcmList.push({ sample: MODE_START, pitch: 0, delta: -1 }); }
+            if (dpcmMap.has(key)) rowByte = [1 + dpcmMap.get(key)!]; else lossy.add('DPCM mappings past 63');
           }
           // 0Cxx retrigger (playback.cpp:1304-1311 arms it, :2299-2307 fires DIV_CMD_NOTE_ON with DIV_NOTE_NULL on the row's
           // tick 0 and every xx ticks, :942-944 clears it at the next row): the held note's macros restart, its pitch stays.
@@ -2415,6 +2427,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
   const sampleAt = new Map<number, { off: number; len: number; loop: boolean }>();
   for (const { sample } of dpcmList) {
     if (sampleAt.has(sample)) continue;
+    if (sample === MODE_START) { sampleAt.set(sample, { off: 0, len: 1, loop: false }); continue; } // first byte of the DPCM area ($C000)
     const smp = m.samples[sample];
     let bytes: number[];
     if (smp.depth === 1) bytes = [...smp.data].slice(0, Math.ceil(smp.length / 8)).map((b) => b & 0xff);
