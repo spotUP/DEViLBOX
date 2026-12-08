@@ -290,6 +290,9 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     "fmtracker": {
       "platform": "fm-tracker"
     },
+    "soundfactory": {
+      "platform": "sound-factory"
+    },
     "soundmaster": {
       "platform": "sound-master"
     },
@@ -1775,6 +1778,33 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "rowAltBg2": "#000000",
         "cursorBg": "#003d7d",
         "cursorText": "#ffffff"
+      }
+    },
+    "sound-factory": {
+      "roles": {
+        "rowBg": "#335555",
+        "rowAltBg": "#335555",
+        "cursorRowBg": "#55aaaa",
+        "cursorRowText": "#002222",
+        "cursorBg": "#eeeeff",
+        "cursorText": "#002222",
+        "note": "#eeeeff",
+        "instrument": "#55aaaa",
+        "volume": "#eeeeff",
+        "effect": "#55aaaa",
+        "effectParam": "#eeeeff",
+        "rowNumber": "#55aaaa",
+        "rowNumberBeat": "#eeeeff",
+        "separator": "#55aaaa",
+        "channelHeaderBg": "#55aaaa",
+        "channelHeaderText": "#eeeeff",
+        "rowAltBg2": "#335555"
+      },
+      "chrome": {
+        "panel": "#335555",
+        "bevelLight": "#55aaaa",
+        "bevelDark": "#55aaaa",
+        "text": "#eeeeff"
       }
     },
     "sound-master": {
@@ -3584,43 +3614,6 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
       "uade_cba"
     ]
   },
-  "sound-factory": {
-    "card": {
-      "chrome": "#335555",
-      "chromeText": "#eeeeff",
-      "bg": "#335555",
-      "alt": "#335555",
-      "beat": "#335555",
-      "cur": "#55aaaa",
-      "curText": "#eeeeff",
-      "note": "#eeeeff",
-      "ins": "#eeeeff",
-      "vol": "#eeeeff",
-      "fx": "#eeeeff",
-      "num": "#55aaaa",
-      "numBeat": "#eeeeff",
-      "head": "#55aaaa",
-      "headText": "#eeeeff"
-    },
-    "structure": {
-      "bevel": [
-        "#55aaaa",
-        "#55aaaa"
-      ],
-      "btnBg": "#335555",
-      "btnBorder": "#55aaaa",
-      "btnText": "#eeeeff",
-      "flat": true,
-      "labelText": "#eeeeff",
-      "scope": "#eeeeff",
-      "sideBg": "#335555",
-      "sideText": "#eeeeff",
-      "font": "mono"
-    },
-    "formats": [
-      "soundfactory"
-    ]
-  },
   "sound-control": {
     "card": {
       "chrome": "#888888",
@@ -4874,6 +4867,20 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
     "labelText": "#ff0000",
     "sideBg": "#1c1c1c",
     "sideText": "#7d7d7d"
+  },
+  "sound-factory": {
+    "bevel": [
+      "#55aaaa",
+      "#55aaaa"
+    ],
+    "btnBg": "#335555",
+    "btnBorder": "#55aaaa",
+    "btnText": "#eeeeff",
+    "flat": true,
+    "labelText": "#eeeeff",
+    "scope": "#eeeeff",
+    "sideBg": "#335555",
+    "sideText": "#eeeeff"
   },
   "sound-master": {
     "bevel": [
