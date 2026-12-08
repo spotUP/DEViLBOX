@@ -37,6 +37,11 @@ describe('format replayer instruments in the synth-type picker', () => {
     expect(rows.filter((r) => r.created === 'UNSUPPORTED').map((r) => r.type)).toEqual([]);
   });
 
+  it('leaves out Kontakt, which plays only through the native bridge', () => {
+    expect(ALL_SYNTH_TYPES.includes('Kontakt')).toBe(false);
+    expect(getSynthInfo('Kontakt').name).not.toBe('Unknown');
+  });
+
   it('leaves out the song-only players (Sc68, Eupmini) but keeps their names for loaded songs', () => {
     const songOnly: SynthType[] = ['Sc68Synth', 'EupminiSynth'];
     expect(songOnly.filter((t) => ALL_SYNTH_TYPES.includes(t) || getCategoryForSynth(t))).toEqual([]);

@@ -11,8 +11,12 @@ import { SYNTH_CATEGORIES } from './categories';
  *  sequencer). A key on them cannot sound, so the picker leaves them out; a loaded song still shows them. */
 export const SONG_ONLY_SYNTH_TYPES: ReadonlySet<SynthType> = new Set<SynthType>(['Sc68Synth', 'EupminiSynth']);
 
+/** Kontakt plays only through the native bridge app, so the picker leaves it out (owner 2026-12-08);
+ *  an NKS preset load still creates one. */
+const BRIDGE_ONLY_SYNTH_TYPES: ReadonlySet<SynthType> = new Set<SynthType>(['Kontakt']);
+
 // Get all pickable synth types as a flat list (sorted A-Z by short name)
-export const ALL_SYNTH_TYPES: SynthType[] = (Object.keys(SYNTH_INFO) as SynthType[]).filter((t) => !SONG_ONLY_SYNTH_TYPES.has(t)).sort((a, b) =>
+export const ALL_SYNTH_TYPES: SynthType[] = (Object.keys(SYNTH_INFO) as SynthType[]).filter((t) => !SONG_ONLY_SYNTH_TYPES.has(t) && !BRIDGE_ONLY_SYNTH_TYPES.has(t)).sort((a, b) =>
   SYNTH_INFO[a].shortName.localeCompare(SYNTH_INFO[b].shortName)
 );
 
