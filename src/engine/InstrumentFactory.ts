@@ -879,7 +879,8 @@ export class InstrumentFactory {
       case 'HippelStSynth': {
         const hstSynth = new HippelStSynth();
         const idx = (config.metadata as { hippelStInstrument?: number } | undefined)?.hippelStInstrument;
-        if (typeof idx === 'number') hstSynth.setInstrumentIndex(idx);
+        // standalone instrument (no importer metadata): instrument N plays volume sequence N-1
+        hstSynth.setInstrumentIndex(typeof idx === 'number' ? idx : Math.max(0, config.id - 1));
         hstSynth.setInstrument().catch(err =>
           console.error('[InstrumentFactory] Hippel ST key player load failed:', err)
         );

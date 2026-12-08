@@ -465,6 +465,12 @@ export function buildInstrumentConfig(id: number, config?: DeepPartial<Instrumen
   return newInstrument;
 }
 
+/** Format config blocks of the WASM format synths: an edit to one is pushed to the running voice. */
+const WASM_FORMAT_CONFIG_KEYS = new Set([
+  'jamCracker', 'fc', 'soundMon', 'sidMon', 'digMug', 'deltaMusic1', 'deltaMusic2', 'fred', 'tfmx',
+  'sonicArranger', 'hippelCoso', 'robHubbard', 'davidWhittaker', 'octamed', 'sidmon1',
+]);
+
 export const useInstrumentStore = create<InstrumentStore>()(
   immer((set, get) => {
     // Batched set for continuous controls — audio engine updates happen
@@ -992,6 +998,14 @@ export const useInstrumentStore = create<InstrumentStore>()(
               'OctaMEDSynth', 'SidMon1Synth', 'MusicLineSynth', 'KlysSynth', 'JxsSynth',
             ];
             if (wasmSynthTypes.includes(updatedInstrument.synthType)) {
+              // A format-block edit (editor, MCP, undo) re-uploads that block to every running voice of this
+              // instrument; synths without updateConfig ignore it. shortcut: the editor's updateAmigaSynth also
+              // pushes, so an editor edit is uploaded twice; drop that push once every handleChange goes through here.
+              const upd = updates as Record<string, unknown>;
+              for (const key of Object.keys(upd)) {
+                const block = (updatedInstrument as unknown as Record<string, unknown>)[key];
+                if (WASM_FORMAT_CONFIG_KEYS.has(key) && block) engine.updateNativeSynthConfig(id, block);
+              }
               return; // Handled — WASM engine runs independently, no invalidation needed
             }
 
@@ -2229,9 +2243,13 @@ export const useInstrumentStore = create<InstrumentStore>()(
           inst.type = 'synth'; // Transformed to synth
           inst.synthType = synthType;
 
-          // Assign synth-specific config
-          const synthKey = synthType.toLowerCase() as keyof InstrumentConfig;
-          (inst[synthKey] as unknown) = config;
+          // Assign synth-specific config: the four nested-config types use camelCase keys;
+          // every other type's default is top-level oscillator/envelope (simple Tone.js voices)
+          const nestedKey = ({ TB303: 'tb303', PolySynth: 'polySynth', Wavetable: 'wavetable', ChipSynth: 'chipSynth' } as const)[
+            synthType as 'TB303' | 'PolySynth' | 'Wavetable' | 'ChipSynth'
+          ];
+          if (nestedKey) (inst[nestedKey] as unknown) = config;
+          else Object.assign(inst, config);
 
           // Update metadata
           if (!inst.metadata) {

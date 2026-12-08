@@ -14,12 +14,26 @@ import { useFormatStore } from '@/stores/useFormatStore';
 import { DavidWhittakerEngine } from './DavidWhittakerEngine';
 import { dwPeriodForKey } from './dwKeyNote';
 
+// Real DW module used as the sample bank when no David Whittaker song is loaded
+const TEMPLATE_URL = '/data/songs/david-whittaker/apb.dw';
+let standaloneImage: ArrayBuffer | null = null;
+let templateLoad: Promise<ArrayBuffer | null> | null = null;
+
+function templateImage(): Promise<ArrayBuffer | null> {
+  templateLoad ??= fetch(TEMPLATE_URL)
+    .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.arrayBuffer(); })
+    .then((b) => (standaloneImage = b))
+    .catch((err) => { templateLoad = null; console.error('[DavidWhittakerSynth] template load failed:', err); return null; });
+  return templateLoad;
+}
+
 export class DavidWhittakerSynth implements DevilboxSynth {
   private engine: DavidWhittakerEngine;
   readonly output: GainNode;
   readonly name = 'DavidWhittakerSynth';
   private sampleIndex = -1;
   private loadedFor: ArrayBuffer | null = null;
+  private config: DavidWhittakerConfig | null = null;
 
   // The engine is a singleton shared by every instrument's synth: only the first one
   // takes its output (as HippelCoSoSynth does), or each key would sound once per instrument.
@@ -42,14 +56,26 @@ export class DavidWhittakerSynth implements DevilboxSynth {
   set(_param: string, _value: number): void {}
 
   async setInstrument(config: DavidWhittakerConfig): Promise<void> {
-    this.sampleIndex = config.sampleIndex ?? -1;
+    // A song instrument names its sample; a standalone one plays sample 0 of the template
+    this.sampleIndex = config.sampleIndex ?? 0;
+    this.config = config;
     await this.engine.ready();
-    this.loadModule();
+    await this.loadModule();
   }
 
-  /** The loaded song's bytes become the engine's keyboard copy (once per song). */
-  private loadModule(): void {
-    const data = useFormatStore.getState().davidWhittakerFileData;
+  /** Live edit (store push): taken on the next key. */
+  updateConfig(config: DavidWhittakerConfig): void { this.config = config; }
+
+  /** The template is shared by every standalone DW instrument: each key sets its own sample volume first.
+   *  The replayer uses sample volume only in modules without envelopes (davidwhittaker.c ~2013). */
+  private applyConfig(): void {
+    if (this.config?.defaultVolume !== undefined && this.loadedFor === standaloneImage) this.engine.setInstrumentParam(this.sampleIndex, 'volume', this.config.defaultVolume);
+  }
+
+  /** The loaded song's bytes, else the template, become the engine's keyboard copy (once per image). */
+  private async loadModule(): Promise<void> {
+    const song = useFormatStore.getState().davidWhittakerFileData;
+    const data = song ?? await templateImage();
     if (!data || data === this.loadedFor) return;
     this.engine.previewLoad(data.slice(0));
     this.loadedFor = data;
@@ -57,9 +83,8 @@ export class DavidWhittakerSynth implements DevilboxSynth {
 
   triggerAttack(note?: string | number, time?: number, _velocity?: number): void {
     if (this.sampleIndex < 0 || note === undefined) return;
-    this.loadModule();
     const midi = typeof note === 'string' ? noteToMidi(note) : note;
-    this.engine.noteOn(this.sampleIndex, dwPeriodForKey(midi), time);
+    void this.loadModule().then(() => { this.applyConfig(); this.engine.noteOn(this.sampleIndex, dwPeriodForKey(midi), time); });
   }
   triggerRelease(_note?: string | number, time?: number): void { this.engine.noteOff(time); }
   releaseAll(): void { this.engine.noteOff(); }
