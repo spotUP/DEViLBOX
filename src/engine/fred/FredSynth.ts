@@ -63,7 +63,15 @@ export class FredSynth implements DevilboxSynth {
     await this.engine.ready();
   }
 
-  async setInstrument(config: FredConfig): Promise<void> {
+  /** The player setup in flight: a key pressed before it finishes plays once it does, not dropped. */
+  private _setup: Promise<void> | null = null;
+
+  setInstrument(config: FredConfig): Promise<void> {
+    this._setup = this.loadInstrument(config);
+    return this._setup;
+  }
+
+  private async loadInstrument(config: FredConfig): Promise<void> {
     await this.engine.ready();
 
     if (this._playerHandle >= 0) {
@@ -94,7 +102,11 @@ export class FredSynth implements DevilboxSynth {
   }
 
   triggerAttack(note?: string | number, time?: number, velocity?: number): void {
-    if (this._disposed || this._playerHandle < 0) return;
+    if (this._disposed) return;
+    if (this._playerHandle < 0) {
+      if (this._setup) void this._setup.then(() => { if (this._playerHandle >= 0) this.triggerAttack(note, undefined, velocity); });
+      return;
+    }
 
     let midiNote: number;
     if (typeof note === 'string') {
@@ -117,7 +129,12 @@ export class FredSynth implements DevilboxSynth {
   }
 
   triggerRelease(_note?: string | number, time?: number): void {
-    if (this._disposed || this._playerHandle < 0) return;
+    if (this._disposed) return;
+    if (this._playerHandle < 0) {
+      // Keeps order with a queued attack (see triggerAttack)
+      if (this._setup) void this._setup.then(() => { if (this._playerHandle >= 0) this.triggerRelease(); });
+      return;
+    }
     this.engine.sendMessage({ type: 'noteOff', handle: this._playerHandle, atTime: time });
   }
 

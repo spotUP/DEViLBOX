@@ -42,7 +42,15 @@ export class SidMon1Synth implements DevilboxSynth {
     await this.engine.ready();
   }
 
-  async setInstrument(config: SidMon1Config): Promise<void> {
+  /** The player setup in flight: a key pressed before it finishes plays once it does, not dropped. */
+  private _setup: Promise<void> | null = null;
+
+  setInstrument(config: SidMon1Config): Promise<void> {
+    this._setup = this.loadInstrument(config);
+    return this._setup;
+  }
+
+  private async loadInstrument(config: SidMon1Config): Promise<void> {
     await this.engine.ready();
 
     // Destroy old player if we have one
@@ -76,7 +84,11 @@ export class SidMon1Synth implements DevilboxSynth {
   }
 
   triggerAttack(note?: string | number, time?: number, velocity?: number): void {
-    if (this._disposed || this._playerHandle < 0) return;
+    if (this._disposed) return;
+    if (this._playerHandle < 0) {
+      if (this._setup) void this._setup.then(() => { if (this._playerHandle >= 0) this.triggerAttack(note, undefined, velocity); });
+      return;
+    }
 
     let midiNote: number;
     if (typeof note === 'string') {
@@ -99,7 +111,12 @@ export class SidMon1Synth implements DevilboxSynth {
   }
 
   triggerRelease(_note?: string | number, time?: number): void {
-    if (this._disposed || this._playerHandle < 0) return;
+    if (this._disposed) return;
+    if (this._playerHandle < 0) {
+      // Keeps order with a queued attack (see triggerAttack)
+      if (this._setup) void this._setup.then(() => { if (this._playerHandle >= 0) this.triggerRelease(); });
+      return;
+    }
     this.engine.sendMessage({ type: 'noteOff', handle: this._playerHandle, atTime: time });
   }
 

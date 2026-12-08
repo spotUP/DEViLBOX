@@ -688,7 +688,7 @@ export const DEFAULT_GTULTRA: GTUltraConfig = {
   sr: 0x00,            // Sustain=0, Release=0
   vibdelay: 0,
   gatetimer: 2,
-  firstwave: 0x41,     // Pulse + gate bit
+  firstwave: 0x21,     // Sawtooth + gate bit (pulse at pulse width 0 is silent with no pulse table)
   name: '',
   wavePtr: 0,
   pulsePtr: 0,
@@ -967,16 +967,16 @@ export const DEFAULT_HIPPEL_COSO: HippelCoSoConfig = {
 };
 
 export const DEFAULT_ROB_HUBBARD: RobHubbardConfig = {
-  sampleLen: 0,
-  loopOffset: -1,
+  sampleLen: 32,
+  loopOffset: 0,       // one looped single-cycle sawtooth, so a new voice is heard
   sampleVolume: 64,
-  relative: 256,
+  relative: 1024,      // 1024 = the note's own pitch
   divider: 0,
   vibratoIdx: 0,
   hiPos: 0,
   loPos: 0,
   vibTable: [],
-  sampleData: [],
+  sampleData: Array.from({ length: 32 }, (_, i) => i * 8 - 128),
 };
 
 export const DEFAULT_STEVE_TURNER: SteveTurnerConfig = {
@@ -1029,7 +1029,7 @@ export const DEFAULT_OCTAMED: OctaMEDConfig = {
   loopLen: 0,
   voltbl: new Uint8Array(128).fill(0xFF),   // single FF = loop at current volume
   wftbl: new Uint8Array(128).fill(0xFF),    // single FF = loop on waveform 0
-  waveforms: [new Int8Array(256)],          // one silent waveform
+  waveforms: [Int8Array.from({ length: 32 }, (_, i) => i * 8 - 128)],  // one single-cycle sawtooth
 };
 
 export const DEFAULT_DAVID_WHITTAKER: DavidWhittakerConfig = {

@@ -15,6 +15,7 @@ import { useAudioStore } from '../../stores/useAudioStore';
 import { useMixerStore } from '../../stores/useMixerStore';
 import type { SynthType } from '@typedefs/instrument';
 import { useInstrumentStore, synthRefusal, buildInstrumentConfig } from '../../stores/useInstrumentStore';
+import { applySynthTypeDefaults } from '../../stores/instrument/synthTypeDefaults';
 import { noteVoiceKindError } from '../../engine/furnace-dispatch/noteVoiceKindGuard';
 import { userSampleFromWavFile } from '../../engine/furnace-dispatch/userSampleWav';
 import { opnbFirstChannel, isOpnbChipType } from '../../engine/furnace-dispatch/opnbVoices';
@@ -1456,9 +1457,12 @@ export function createInstrument(params: Record<string, unknown>): Record<string
   const config = (params.config as Record<string, unknown>) ?? {};
   if (params.name && !config.name) config.name = params.name;
   if (params.synthType && !config.synthType) config.synthType = params.synthType;
-  const refusal = synthRefusal(buildInstrumentConfig(0, config).synthType);
+  const built = buildInstrumentConfig(0, config);
+  const refusal = synthRefusal(built.synthType);
   if (refusal) return { ok: false, error: refusal };
-  const id = useInstrumentStore.getState().createInstrument(config);
+  // Same construction as the UI picker (createTempInstrument): format blocks and first factory preset
+  if (config.synthType) applySynthTypeDefaults(built, built.synthType, false);
+  const id = useInstrumentStore.getState().createInstrument(built);
   return { ok: true, instrumentId: id };
 }
 

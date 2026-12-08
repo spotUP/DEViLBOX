@@ -28,6 +28,11 @@ import {
   DEFAULT_ROB_HUBBARD,
   DEFAULT_HIVELY,
   DEFAULT_GTULTRA,
+  DEFAULT_SOUNDMON,
+  DEFAULT_SIDMON,
+  DEFAULT_OCTAMED,
+  DEFAULT_JAMCRACKER,
+  DEFAULT_DAVID_WHITTAKER,
 } from '@typedefs/instrument';
 import type { InstrumentConfig, SynthType } from '@typedefs/instrument';
 import { DEFAULT_TUNEFISH } from '@typedefs/tunefishInstrument';
@@ -168,6 +173,11 @@ export function applySynthTypeDefaults(instrument: InstrumentConfig, pickedType:
   if (newType === 'GTUltraSynth' && !instrument.gtUltra) {
     instrument.gtUltra = { ...DEFAULT_GTULTRA };
   }
+  if (newType === 'SoundMonSynth' && !instrument.soundMon) instrument.soundMon = structuredClone(DEFAULT_SOUNDMON);
+  if (newType === 'SidMonSynth' && !instrument.sidMon) instrument.sidMon = structuredClone(DEFAULT_SIDMON);
+  if (newType === 'OctaMEDSynth' && !instrument.octamed) instrument.octamed = structuredClone(DEFAULT_OCTAMED);
+  if (newType === 'JamCrackerSynth' && !instrument.jamCracker) instrument.jamCracker = structuredClone(DEFAULT_JAMCRACKER);
+  if (newType === 'DavidWhittakerSynth' && !instrument.davidWhittaker) instrument.davidWhittaker = structuredClone(DEFAULT_DAVID_WHITTAKER);
 
   // Auto-apply first factory preset when synthType changes (unless this IS a preset load).
   // This ensures synths produce sound immediately (V2 needs patch data, MAME chips need _program).

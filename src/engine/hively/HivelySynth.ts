@@ -13,6 +13,8 @@ import type { DevilboxSynth } from '@/types/synth';
 import type { HivelyConfig } from '@/types/instrument';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { HivelyEngine } from './HivelyEngine';
+import { deepMerge } from '@/lib/migration';
+import { DEFAULT_HIVELY } from '@/types/instrument/defaults';
 
 /**
  * The replayer note a typed key plays. The key's grid note is MIDI - 11
@@ -121,14 +123,16 @@ export class HivelySynth implements DevilboxSynth {
    * instrument the whole song plays", 2026-09-30).
    */
   setPendingInstrument(config: HivelyConfig): void {
-    if (!this._instrumentMode && !this._setupPromise) this._pendingConfig = config;
+    if (!this._instrumentMode && !this._setupPromise) this._pendingConfig = deepMerge(DEFAULT_HIVELY, config);
   }
 
   /**
    * Set up this synth for standalone instrument playback.
    * Call this with a HivelyConfig to enable per-note triggering.
    */
-  async setInstrument(config: HivelyConfig): Promise<void> {
+  async setInstrument(partial: HivelyConfig): Promise<void> {
+    // A partial block (an edit to an instrument created without one) fills from the default voice
+    const config = deepMerge(DEFAULT_HIVELY, partial);
     this._pendingConfig = config;
     this._setupPromise = this._doSetInstrument(config);
     return this._setupPromise;

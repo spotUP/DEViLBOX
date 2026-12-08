@@ -6,6 +6,19 @@ import { SoundMonEngine } from './SoundMonEngine';
 import { noteToBpNote } from '@/lib/import/formats/SoundMonNotes';
 import { noteToMidi } from '@/utils/audio-context';
 import { keyboardModuleOnNuade } from '@/engine/nuade/nuadeKeyboard';
+import { useFormatStore } from '@/stores/useFormatStore';
+import { exportSongToSoundMon } from '@/lib/export/soundMonExport';
+import { deepMerge } from '@/lib/migration';
+import { DEFAULT_SOUNDMON } from '@/types/instrument/defaults';
+import type { TrackerSong } from '@/engine/TrackerReplayer';
+import type { useInstrumentStore as InstrumentStore } from '@/stores/useInstrumentStore';
+
+// Loaded lazily: the store module imports the engine, which creates this synth.
+let instrumentStore: typeof InstrumentStore | null = null;
+void import('@/stores/useInstrumentStore').then((m) => { instrumentStore = m.useInstrumentStore; });
+
+/** Keyboard module built for a standalone instrument, cached per config object (an edit makes a new one). */
+let standalone: { config: object; slot: number; bytes: Promise<ArrayBuffer> } | null = null;
 
 export class SoundMonSynth {
   private engine: SoundMonEngine;
@@ -72,8 +85,28 @@ export class SoundMonSynth {
     if (value === 0) return;
     const copy = keyboardModuleOnNuade('soundMonFileData');
     if (copy) this.engine.keyboardCopy(copy);
-    this.engine.previewNoteOn(this._slot, value, undefined, time);
+    const standaloneBytes = copy ? null : this.standaloneModule();
+    if (!standaloneBytes) { this.engine.previewNoteOn(this._slot, value, undefined, time); return; }
+    // keyboardCopy needs the worklet, which a fresh engine is still starting
+    void Promise.all([standaloneBytes, this.engine.ready()]).then(([bytes]) => {
+      this.engine.keyboardCopy(bytes);
+      this.engine.previewNoteOn(this._slot, value, undefined, time);
+    });
   }
+  /** With no SoundMon song in this replayer: a one-instrument module of this voice's config, for the preview voice. */
+  private standaloneModule(): Promise<ArrayBuffer> | null {
+    if (useFormatStore.getState().soundMonFileData || this._slot > 15) return null;
+    const inst = instrumentStore?.getState().instruments.find((i) => i.id === this._slot);
+    if (!inst || inst.synthType !== 'SoundMonSynth') return null;
+    const config = inst.soundMon ?? DEFAULT_SOUNDMON;
+    if (standalone?.config === config && standalone.slot === this._slot) return standalone.bytes;
+    const instruments = new Array(this._slot);
+    instruments[this._slot - 1] = { ...inst, soundMon: deepMerge(DEFAULT_SOUNDMON, config) };
+    const { data } = exportSongToSoundMon({ instruments, patterns: [], songPositions: [] } as unknown as TrackerSong);
+    standalone = { config, slot: this._slot, bytes: data.arrayBuffer() };
+    return standalone.bytes;
+  }
+
   triggerRelease(_note?: string | number, time?: number): void { this.engine.previewNoteOff(time); }
   dispose(): void {}
 }
