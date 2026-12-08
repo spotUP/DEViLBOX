@@ -1351,6 +1351,9 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             else if (t === 0xec && ch !== DPCM_CH) cutTicks = v;
             else if (t === 0xed && ch !== DPCM_CH) delay = v;
             else if (t === 0x0c && ch !== DPCM_CH) retrig = v;
+            // 11xx: nes.cpp:737 DIV_CMD_NES_DMC writes $4011 = xx & 0x7f at once, from any channel (chip-wide register).
+            // FamiStudio's delta-counter opcode $52 with bit 7 set writes it the same frame (famistudio_ca65.s @opcode_dmc_counter).
+            else if (t === 0x11) ops.push(0x52, 0x80 | (v & 0x7f));
             else if (t === 0x12 && vrc6 && (ch === 5 || ch === 6)) ops.push(0x4f, v & 7); // VRC6 duty 0-7
             // 13xy/14xy pulse sweep -> $4001/$4005 and 19xx triangle linear counter -> $4008: opcode $60 (engine DEViLBOX patch),
             // byte = Furnace's register value (nes.cpp DIV_CMD_NES_SWEEP: 13 = 0x88|xy, 14 = 0x80|xy, xy 0 = 0x08 off).

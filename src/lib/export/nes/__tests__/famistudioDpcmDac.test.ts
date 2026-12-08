@@ -16,4 +16,18 @@ describe('FamiStudio export: DPCM initial DMC counter', () => {
     const dac = Array.from({ length: n }, (_, i) => song.music[song.sizes.header + i * 4 + 3]);
     expect(dac).toEqual(new Array<number>(n).fill(0x80));
   });
+
+  // nes_feature_test: Furnace 11xx writes $4011 at once (nes.cpp DIV_CMD_NES_DMC); the ROM wrote nothing (frame 38: 64 vs none).
+  // The exporter sends FamiStudio's delta-counter opcode $52 with bit 7 set (write now) for every 11xx.
+  it('exports 11xx as delta-counter opcode $52 with bit 7 set', async () => {
+    const fur = readFileSync(path.resolve(import.meta.dirname, '../../../../../public/data/songs/furnace/nes/nes_feature_test.fur'));
+    const m = await parseFurnaceSong(fur.buffer.slice(fur.byteOffset, fur.byteOffset + fur.length) as ArrayBuffer);
+    const want = new Set<number>();
+    for (const p of m.patterns.values()) for (const r of p.rows) for (const e of r?.effects ?? []) if (e.type === 0x11) want.add(0x80 | (e.value & 0x7f));
+    expect(want.size).toBeGreaterThan(0);
+    const song = furnaceToFamistudio(m, 0, 0x2000);
+    const got = new Set<number>();
+    for (let i = 0; i + 1 < song.music.length; i++) if (song.music[i] === 0x52 && want.has(song.music[i + 1])) got.add(song.music[i + 1]);
+    expect([...got].sort()).toEqual([...want].sort());
+  });
 });
