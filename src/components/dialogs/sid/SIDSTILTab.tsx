@@ -6,6 +6,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { MessageSquare, ChevronLeft, ChevronRight, Music, User, FileText, Loader2 } from 'lucide-react';
 
+import { Button } from '../../ui/Button';
 interface SIDSTILTabProps {
   hvscPath: string | null;
   currentSubsong: number;
@@ -118,23 +119,23 @@ export const SIDSTILTab: React.FC<SIDSTILTabProps> = ({
       {/* Subtune navigation */}
       {totalSubsongs > 1 && (
         <div className="flex items-center gap-2 px-3 py-2 border-b border-dark-border">
-          <button
+          <Button variant="default" size="sm"
             onClick={goToPrev}
             disabled={viewSubsong <= 0}
             className="p-1 rounded hover:bg-dark-bgHover disabled:opacity-30 transition-colors"
           >
             <ChevronLeft className="w-4 h-4 text-text-muted" />
-          </button>
+          </Button>
           <span className="text-xs text-text-muted">
             Subtune {viewSubsong + 1} / {totalSubsongs}
           </span>
-          <button
+          <Button variant="default" size="sm"
             onClick={goToNext}
             disabled={viewSubsong >= totalSubsongs - 1}
             className="p-1 rounded hover:bg-dark-bgHover disabled:opacity-30 transition-colors"
           >
             <ChevronRight className="w-4 h-4 text-text-muted" />
-          </button>
+          </Button>
         </div>
       )}
 

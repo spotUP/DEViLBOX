@@ -10,6 +10,7 @@ import { RotateCcw } from 'lucide-react';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { getActiveC64SidEngine } from '@/engine/replayer/NativeEngineRouting';
 
+import { Button } from '../../ui/Button';
 interface SIDFilterTabProps {
   className?: string;
 }
@@ -175,7 +176,7 @@ export const SIDFilterTab: React.FC<SIDFilterTabProps> = ({ className }) => {
           <span className="text-[9px] font-mono text-text-muted italic">jsSID — visual only</span>
         )}
 
-        <button data-ui="button"
+        <Button variant="default" size="sm"
           onClick={handleReset}
           className="flex items-center gap-1 px-2 py-0.5 text-[10px] font-mono text-text-secondary
                      border border-dark-border rounded hover:bg-dark-bgHover
@@ -183,7 +184,7 @@ export const SIDFilterTab: React.FC<SIDFilterTabProps> = ({ className }) => {
         >
           <RotateCcw size={10} />
           Reset
-        </button>
+        </Button>
       </div>
 
       {/* Filter curve SVG preview */}

@@ -15,6 +15,7 @@ import { CustomSelect } from '@components/common/CustomSelect';
 import { getActiveDubBus } from '@/engine/dub/DubBus';
 import { getActiveC64SidEngine } from '@/engine/replayer/NativeEngineRouting';
 
+import { Button } from '../../ui/Button';
 interface SIDStereoTabProps {
   className?: string;
 }
@@ -144,13 +145,13 @@ export const SIDStereoTab: React.FC<SIDStereoTabProps> = ({ className }) => {
             <span className="text-[10px] font-mono text-text-secondary w-14 text-right tabular-nums">
               {formatPan(voice.pan)}
             </span>
-            <button
+            <Button variant="ghost" size="sm"
               onClick={() => updateVoicePan(i, 0)}
               className="text-text-muted hover:text-text-primary transition-colors p-0.5"
               title="Center"
             >
               <RotateCcw size={10} />
-            </button>
+            </Button>
           </div>
         ))}
       </div>
@@ -180,7 +181,7 @@ export const SIDStereoTab: React.FC<SIDStereoTabProps> = ({ className }) => {
           { label: 'Wide', preset: WIDE_PRESET },
           { label: 'Crossfeed', preset: CROSSFEED_PRESET },
         ].map(p => (
-          <button data-ui="button"
+          <Button variant="default" size="sm"
             key={p.label}
             onClick={() => applyPreset(p.preset)}
             className="px-2 py-0.5 text-[10px] font-mono text-text-secondary
@@ -188,7 +189,7 @@ export const SIDStereoTab: React.FC<SIDStereoTabProps> = ({ className }) => {
                        hover:text-text-primary transition-colors"
           >
             {p.label}
-          </button>
+          </Button>
         ))}
       </div>
     </div>

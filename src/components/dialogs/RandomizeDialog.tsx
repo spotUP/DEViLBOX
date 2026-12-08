@@ -12,6 +12,7 @@ import { midiToXMNote } from '@lib/xmConversions';
 import type { TrackerCell } from '@typedefs/tracker';
 import { CustomSelect } from '@components/common/CustomSelect';
 
+import { Button } from '../ui/Button';
 interface RandomizeDialogProps {
   channelIndex: number;
   onClose: () => void;
@@ -251,18 +252,18 @@ export const RandomizeDialog: React.FC<RandomizeDialogProps> = ({
             Randomizing will replace all existing data in this channel.
           </div>
           <div className="flex justify-end gap-2 px-4 py-3 border-t border-ft2-border">
-            <button data-ui="button"
+            <Button variant="default" size="sm"
               onClick={() => { setShowOverwriteConfirm(false); setPendingAction(null); }}
               className="px-4 py-2 bg-dark-bgActive hover:bg-dark-bgHover text-ft2-text border border-ft2-border rounded transition-colors"
             >
               Cancel
-            </button>
-            <button data-ui="button"
+            </Button>
+            <Button variant="ghost" size="sm"
               onClick={handleConfirmOverwrite}
               className="px-4 py-2 bg-accent-warning hover:bg-accent-warning/80 text-text-inverse rounded transition-colors font-medium"
             >
               Overwrite
-            </button>
+            </Button>
           </div>
         </div>
       </div>
@@ -286,13 +287,13 @@ export const RandomizeDialog: React.FC<RandomizeDialogProps> = ({
             <Dices size={18} className="text-accent-primary" />
             <h2 className="text-lg font-bold text-ft2-text">Randomize</h2>
           </div>
-          <button
+          <Button variant="default" size="sm"
             onClick={onClose}
             className="p-1 hover:bg-dark-bgHover rounded transition-colors text-ft2-textDim hover:text-ft2-text"
             title="Close"
           >
             <X size={18} />
-          </button>
+          </Button>
         </div>
 
         {/* Body */}
@@ -454,27 +455,27 @@ export const RandomizeDialog: React.FC<RandomizeDialogProps> = ({
 
         {/* Footer */}
         <div className="flex items-center justify-between px-4 py-3 border-t border-ft2-border bg-dark-bgTertiary">
-          <button data-ui="button"
+          <Button variant="default" size="sm"
             onClick={() => checkOverwriteAndDo('randomize')}
             className="flex items-center gap-2 px-3 py-2 bg-dark-bgActive hover:bg-dark-bgHover text-ft2-text border border-ft2-border rounded transition-colors"
           >
             <RefreshCw size={14} />
             Randomize
-          </button>
+          </Button>
 
           <div className="flex gap-2">
-            <button data-ui="button"
+            <Button variant="default" size="sm"
               onClick={onClose}
               className="px-4 py-2 bg-dark-bgActive hover:bg-dark-bgHover text-ft2-text border border-ft2-border rounded transition-colors"
             >
               Cancel
-            </button>
-            <button data-ui="button"
+            </Button>
+            <Button variant="primary" size="sm"
               onClick={() => checkOverwriteAndDo('apply')}
               className="px-4 py-2 bg-accent-primary hover:bg-accent-primary/80 text-text-primary rounded transition-colors font-medium"
             >
               Apply
-            </button>
+            </Button>
           </div>
         </div>
       </div>

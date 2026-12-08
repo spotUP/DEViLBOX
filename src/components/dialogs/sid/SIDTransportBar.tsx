@@ -12,6 +12,7 @@ import { useShallow } from 'zustand/react/shallow';
 import { useAudioStore } from '@stores/useAudioStore';
 import { Fader } from '@components/controls/Fader';
 
+import { Button } from '../../ui/Button';
 interface SIDTransportBarProps {
   className?: string;
 }
@@ -97,49 +98,49 @@ export const SIDTransportBar: React.FC<SIDTransportBarProps> = ({ className }) =
   return (
     <div className={`flex items-center gap-3 px-4 py-2 border-b border-dark-border/50 bg-dark-bgSecondary/30 ${className ?? ''}`}>
       {/* Subtune nav */}
-      <button
+      <Button variant="ghost" size="sm"
         onClick={handlePrevSub}
         className="p-1 text-text-muted hover:text-text-primary transition-colors"
         title="Previous subtune"
       >
         <SkipBack size={14} />
-      </button>
+      </Button>
 
       {/* Play / Pause */}
-      <button
+      <Button variant="ghost" size="sm"
         onClick={handlePlay}
         className="p-1 text-text-muted hover:text-text-primary transition-colors"
         title={playing ? 'Pause' : 'Play'}
       >
         {playing ? <Pause size={14} /> : <Play size={14} />}
-      </button>
+      </Button>
 
       {/* Stop */}
-      <button
+      <Button variant="ghost" size="sm"
         onClick={handleStop}
         className="p-1 text-text-muted hover:text-text-primary transition-colors"
         title="Stop"
       >
         <Square size={14} />
-      </button>
+      </Button>
 
       {/* Fast-forward (next subtune) */}
-      <button
+      <Button variant="ghost" size="sm"
         onClick={handleNextSub}
         className="p-1 text-text-muted hover:text-text-primary transition-colors"
         title="Next subtune"
       >
         <SkipForward size={14} />
-      </button>
+      </Button>
 
       {/* Loop */}
-      <button
+      <Button variant="ghost" size="sm"
         onClick={() => setLooping(!looping)}
         className={`p-1 transition-colors ${looping ? 'text-accent-primary' : 'text-text-muted hover:text-text-primary'}`}
         title="Loop"
       >
         <Repeat size={14} />
-      </button>
+      </Button>
 
       {/* Subtune counter */}
       <span className="text-xs font-mono text-text-muted whitespace-nowrap">

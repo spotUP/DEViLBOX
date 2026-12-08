@@ -32,6 +32,7 @@ import { PlaybackEnginesPanel } from '@components/dialogs/PlaybackEnginesPanel';
 import { SettingsSection, SettingsVisibleSectionsContext } from '@components/dialogs/SettingsSection';
 import { filterSettingsEntries, SETTINGS_SEARCH_INDEX } from '@/lib/settingsSearch';
 
+import { Button } from '../ui/Button';
 /** Normalize any CSS color to #RRGGBB for <input type="color"> */
 function normalizeToHex6(color: string | undefined): string {
   if (!color) return 'var(--color-bg)';
@@ -84,13 +85,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 bg-ft2-header border-b-2 border-ft2-border">
           <h2 className="text-ft2-highlight font-bold text-sm tracking-wide">SETTINGS</h2>
-          <button
+          <Button variant="ghost" size="sm"
             onClick={onClose}
             className="p-1 hover:bg-ft2-border transition-colors text-ft2-text hover:text-ft2-highlight focus:outline-none"
             aria-label="Close"
           >
             <X size={16} />
-          </button>
+          </Button>
         </div>
 
         {/* Search */}
@@ -106,13 +107,13 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
             className="w-full bg-ft2-bg border border-ft2-border text-ft2-text text-xs font-mono pl-6 pr-6 py-1 focus:outline-none focus:border-ft2-highlight"
           />
           {searching && (
-            <button
+            <Button variant="ghost" size="sm"
               onClick={() => setQuery('')}
               className="absolute right-6 top-1/2 -translate-y-1/2 text-ft2-textDim hover:text-ft2-highlight focus:outline-none"
               aria-label="Clear search"
             >
               <X size={12} />
-            </button>
+            </Button>
           )}
         </div>
 
@@ -120,17 +121,17 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
         {/* overflow-x-auto makes overflow-y auto too: nothing may reach past the row bottom (the old -mb-px did) */}
         <div className="flex border-b border-ft2-border bg-ft2-header/50 px-2 overflow-x-auto overflow-y-hidden scrollbar-ft2">
           {SETTINGS_TABS.map((tab) => (
-            <button
+            <Button variant="ghost" size="sm"
               key={tab.id}
               onClick={() => s.setActiveTab(tab.id)}
-              className={`px-3 py-2 text-[10px] font-mono font-bold tracking-wide transition-colors whitespace-nowrap ${
+              className={`px-3 py-2 text-[10px] font-mono tracking-wide transition-colors whitespace-nowrap ${
                 s.activeTab === tab.id
                   ? 'text-ft2-highlight border-b-2 border-ft2-highlight'
                   : 'text-ft2-textDim hover:text-ft2-text'
               }`}
             >
               {tab.label.toUpperCase()}
-            </button>
+            </Button>
           ))}
         </div>
 
@@ -205,20 +206,20 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
                         <span className="text-[9px] text-ft2-textDim font-mono">Copy colors from:</span>
                         <div className="flex gap-1 flex-wrap">
                           {themes.filter(t => t.id !== 'custom').map(t => (
-                            <button data-ui="button"
+                            <Button variant="ghost" size="sm"
                               key={t.id}
                               onClick={() => s.copyThemeToCustom(t.id)}
                               className="text-[8px] font-mono px-1.5 py-0.5 rounded border border-ft2-border text-ft2-textDim hover:border-ft2-text hover:text-ft2-text transition-colors"
                             >
                               {t.name}
-                            </button>
+                            </Button>
                           ))}
-                          <button data-ui="button"
+                          <Button variant="ghost" size="sm"
                             onClick={s.resetCustomTheme}
                             className="text-[8px] font-mono px-1.5 py-0.5 rounded border border-ft2-border text-ft2-textDim hover:border-accent-error hover:text-accent-error transition-colors"
                           >
                             Reset
-                          </button>
+                          </Button>
                         </div>
                       </div>
                       <div className="max-h-[200px] overflow-y-auto scrollbar-ft2 space-y-2">
@@ -385,7 +386,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
                     <label className="text-ft2-text text-xs font-mono">Algorithm:</label>
                     <div className="flex gap-1">
                       {(['pt2', 'modplug'] as const).map((m) => (
-                        <button data-ui="button"
+                        <Button variant="ghost" size="sm"
                           key={m}
                           onClick={() => s.setStereoMode(m)}
                           className={`text-[9px] font-mono px-2 py-0.5 rounded border transition-colors ${
@@ -395,7 +396,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
                           }`}
                         >
                           {m === 'pt2' ? 'PT2-Clone' : 'ModPlug'}
-                        </button>
+                        </Button>
                       ))}
                     </div>
                   </div>
@@ -500,10 +501,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
                     </div>
                     <div className="flex gap-1">
                       {(['trigger', 'realtime'] as const).map((m) => (
-                        <button data-ui="button" key={m} onClick={() => s.setVuMeterMode(m)}
+                        <Button variant="ghost" size="sm" key={m} onClick={() => s.setVuMeterMode(m)}
                           className={`text-[9px] font-mono px-2 py-0.5 rounded border transition-colors ${
                             s.vuMeterMode === m ? 'bg-ft2-cursor border-ft2-cursor text-text-inverse' : 'bg-transparent border-ft2-border text-ft2-textDim hover:border-ft2-text'
-                          }`}>{m === 'trigger' ? 'Trigger' : 'Realtime'}</button>
+                          }`}>{m === 'trigger' ? 'Trigger' : 'Realtime'}</Button>
                       ))}
                     </div>
                   </div>
@@ -512,10 +513,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
                     <label className="text-ft2-text text-xs font-mono">Style:</label>
                     <div className="flex gap-1">
                       {(['segments', 'fill'] as const).map((style) => (
-                        <button data-ui="button" key={style} onClick={() => s.setVuMeterStyle(style)}
+                        <Button variant="ghost" size="sm" key={style} onClick={() => s.setVuMeterStyle(style)}
                           className={`text-[9px] font-mono px-2 py-0.5 rounded border transition-colors ${
                             s.vuMeterStyle === style ? 'bg-ft2-cursor border-ft2-cursor text-text-inverse' : 'bg-transparent border-ft2-border text-ft2-textDim hover:border-ft2-text'
-                          }`}>{style === 'segments' ? 'Segments' : 'Fill'}</button>
+                          }`}>{style === 'segments' ? 'Segments' : 'Fill'}</Button>
                       ))}
                     </div>
                   </div>
@@ -663,10 +664,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
                     <div className="flex items-center justify-between">
                       <label className="text-ft2-text text-xs font-mono">Scheme:</label>
                       <div className="flex items-center gap-2">
-                        <button onClick={() => setShowShortcuts(true)}
+                        <Button variant="ghost" size="sm" onClick={() => setShowShortcuts(true)}
                           className="p-1.5 bg-ft2-bg border border-ft2-border text-ft2-text hover:text-ft2-highlight hover:border-ft2-highlight transition-colors" title="View keybindings">
                           <Keyboard size={14} />
-                        </button>
+                        </Button>
                         <CustomSelect value={s.activeScheme} onChange={(v) => s.setActiveScheme(v)}
                           options={KEYBOARD_SCHEMES.map((scheme) => ({ value: scheme.id, label: scheme.name }))}
                           className="bg-ft2-bg border border-ft2-border text-ft2-text text-[10px] font-mono px-2 py-1" />
@@ -790,38 +791,38 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
               <SettingsSection id="midi-tools">
                 <h3 className="text-ft2-highlight text-xs font-bold mb-3 tracking-wide">MIDI TOOLS</h3>
                 <div className="space-y-2">
-                  <button onClick={() => { onClose(); useUIStore.getState().openModal('midi-wizard'); }}
+                  <Button variant="ghost" size="sm" onClick={() => { onClose(); useUIStore.getState().openModal('midi-wizard'); }}
                     className="w-full flex items-center gap-2 px-3 py-2 bg-accent-secondary/10 border border-accent-secondary/30 rounded text-left hover:bg-accent-secondary/20 transition-colors">
                     <span className="text-accent-secondary text-xs">🎛</span>
                     <div className="flex-1">
                       <p className="text-xs text-ft2-highlight font-mono">Controller Setup Wizard</p>
                       <p className="text-[9px] text-ft2-textDim font-mono">Detect and configure MIDI controller</p>
                     </div>
-                  </button>
-                  <button onClick={() => { onClose(); useUIStore.getState().openModal('midi-mapper'); }}
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={() => { onClose(); useUIStore.getState().openModal('midi-mapper'); }}
                     className="w-full flex items-center gap-2 px-3 py-2 bg-accent-primary/10 border border-accent-primary/30 rounded text-left hover:bg-accent-primary/20 transition-colors">
                     <span className="text-accent-primary text-xs">🎚</span>
                     <div className="flex-1">
                       <p className="text-xs text-ft2-highlight font-mono">Controller Mapper</p>
                       <p className="text-[9px] text-ft2-textDim font-mono">Visual mapping editor for knobs, faders, buttons</p>
                     </div>
-                  </button>
-                  <button onClick={() => { onClose(); useUIStore.getState().openModal('nks-wizard'); }}
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={() => { onClose(); useUIStore.getState().openModal('nks-wizard'); }}
                     className="w-full flex items-center gap-2 px-3 py-2 bg-accent-warning/10 border border-accent-warning/30 rounded text-left hover:bg-accent-warning/20 transition-colors">
                     <span className="text-accent-warning text-xs">🎹</span>
                     <div className="flex-1">
                       <p className="text-xs text-ft2-highlight font-mono">NKS Performance Setup</p>
                       <p className="text-[9px] text-ft2-textDim font-mono">Parameter pages, hardware integration</p>
                     </div>
-                  </button>
-                  <button onClick={() => { onClose(); useUIStore.getState().openModal('nks-library'); }}
+                  </Button>
+                  <Button variant="ghost" size="sm" onClick={() => { onClose(); useUIStore.getState().openModal('nks-library'); }}
                     className="w-full flex items-center gap-2 px-3 py-2 bg-accent-secondary/10 border border-accent-secondary/30 rounded text-left hover:bg-accent-secondary/20 transition-colors">
                     <span className="text-accent-secondary text-xs">📚</span>
                     <div className="flex-1">
                       <p className="text-xs text-ft2-highlight font-mono">NKS Library Browser</p>
                       <p className="text-[9px] text-ft2-textDim font-mono">Browse Komplete Kontrol preset library</p>
                     </div>
-                  </button>
+                  </Button>
                 </div>
               </SettingsSection>
 
@@ -886,7 +887,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
 
                 {s.sidHardwareMode === 'webusb' && s.webusbSupported && (
                   <div className="pl-2 space-y-2 border-l border-ft2-border ml-1">
-                    <button
+                    <Button variant="ghost" size="sm"
                       onClick={async () => {
                         const { getSIDHardwareManager } = await import('@lib/sid/SIDHardwareManager');
                         const mgr = getSIDHardwareManager();
@@ -897,9 +898,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
                           if (ok) { const st = mgr.getStatus(); s.setWebusbDeviceName(st.deviceName); s.setWebusbFirmware(st.firmwareVersion ?? null); s.setWebusbChips(st.detectedChips ?? null); }
                         }
                       }}
-                      className={`px-3 py-1 text-[10px] font-mono font-bold border ${s.webusbConnected ? 'border-accent-error text-accent-error' : 'border-ft2-highlight text-ft2-highlight'}`}>
+                      className={`px-3 py-1 text-[10px] font-mono border ${s.webusbConnected ? 'border-accent-error text-accent-error' : 'border-ft2-highlight text-ft2-highlight'}`}>
                       {s.webusbConnected ? 'Disconnect' : 'Connect USB-SID-Pico'}
-                    </button>
+                    </Button>
                     {s.webusbConnected && s.webusbDeviceName && <span className="text-ft2-highlight text-[9px] font-mono">Connected: {s.webusbDeviceName}</span>}
                   </div>
                 )}
@@ -937,10 +938,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
               <SettingsSection id="modland">
                 <h3 className="text-ft2-highlight text-xs font-bold mb-2 tracking-wide">MODLAND INTEGRATION</h3>
                 <p className="text-ft2-textDim text-[9px] font-mono mb-2">Contribution modal for unknown modules. Clear dismissed files to re-enable.</p>
-                <button onClick={() => { useModlandContributionModal.getState().clearDismissedHashes(); alert('Cleared'); }}
+                <Button variant="ghost" size="sm" onClick={() => { useModlandContributionModal.getState().clearDismissedHashes(); alert('Cleared'); }}
                   className="px-3 py-1.5 bg-transparent border border-ft2-border text-ft2-text text-[10px] font-mono hover:bg-ft2-rowEven transition-colors">
                   CLEAR DISMISSED FILES
-                </button>
+                </Button>
               </SettingsSection>
 
               <SettingsSection id="workbench">
@@ -953,14 +954,14 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
               <SettingsSection id="danger-zone">
                 <h3 className="text-accent-error text-xs font-bold mb-2 tracking-wide">DANGER ZONE</h3>
                 <p className="text-ft2-textDim text-[9px] font-mono mb-2">Clear all state and reset to factory defaults. Your project will be lost if not exported.</p>
-                <button
+                <Button variant="ghost" size="sm"
                   onClick={() => {
                     if (!confirm('Clear all app state and reload?')) return;
                     s.handleClearState();
                   }}
                   className="px-3 py-1.5 bg-transparent border border-accent-error/60 text-accent-error text-[10px] font-mono hover:bg-accent-error/10 transition-colors">
                   CLEAR ALL STATE & RELOAD
-                </button>
+                </Button>
               </SettingsSection>
             </>
           )}
@@ -969,10 +970,10 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
 
         {/* Footer */}
         <div className="px-4 py-3 bg-ft2-header border-t-2 border-ft2-border flex justify-end">
-          <button onClick={onClose}
-            className="px-4 py-1.5 bg-ft2-cursor border border-ft2-cursor text-ft2-bg text-xs font-bold hover:bg-ft2-highlight hover:border-ft2-highlight transition-colors focus:outline-none">
+          <Button variant="ghost" size="sm" onClick={onClose}
+            className="px-4 py-1.5 bg-ft2-cursor border border-ft2-cursor text-ft2-bg text-xs hover:bg-ft2-highlight hover:border-ft2-highlight transition-colors focus:outline-none">
             CLOSE
-          </button>
+          </Button>
         </div>
       </div>
 

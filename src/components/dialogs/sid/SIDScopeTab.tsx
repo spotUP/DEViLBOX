@@ -13,6 +13,7 @@ import { useTransportStore } from '@stores';
 import { useVisualizationAnimation } from '@hooks/useVisualizationAnimation';
 import { getTrackerReplayer } from '@engine/TrackerReplayer';
 
+import { Button } from '../../ui/Button';
 /* ── Colours ── */
 const C_BG = '#0a0a1a';
 const C_GRID = '#1a1a3a';
@@ -298,17 +299,17 @@ export const SIDScopeTab: React.FC<SIDScopeTabProps> = ({ className }) => {
     <div className={`flex flex-col h-full ${className ?? ''}`}>
       {/* Toolbar */}
       <div className="flex items-center gap-2 px-2 py-1.5 border-b border-dark-border/50">
-        <button data-ui="button"
+        <Button variant="default" size="sm"
           onClick={() => setSplitView(!splitView)}
           className="flex items-center gap-1 px-2 py-0.5 text-[10px] font-mono text-text-secondary
                      border border-dark-border rounded hover:bg-dark-bgHover transition-colors"
         >
           <Layers size={12} />
           {splitView ? 'Split' : 'Combined'}
-        </button>
+        </Button>
 
         {[0, 1, 2].map(v => (
-          <button
+          <Button variant="default" size="sm"
             key={v}
             onClick={() => toggleMute(v)}
             className="flex items-center gap-1 px-1.5 py-0.5 text-[10px] font-mono
@@ -317,7 +318,7 @@ export const SIDScopeTab: React.FC<SIDScopeTabProps> = ({ className }) => {
           >
             {muted[v] ? <EyeOff size={10} /> : <Eye size={10} />}
             {VOICE_NAMES[v]}
-          </button>
+          </Button>
         ))}
 
         {!hasSignal && (

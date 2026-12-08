@@ -8,6 +8,7 @@ import { X, Plus, Search, Tag, Loader2 } from 'lucide-react';
 import { fetchAllTags, fetchFileTags, addTagToFile, removeTagFromFile, createTag } from '@/lib/sid/composerApi';
 import type { TagInfo } from '@/lib/sid/composerApi';
 
+import { Button } from '../../ui/Button';
 interface SIDTagsTabProps {
   className?: string;
   fileId: number | null;
@@ -105,10 +106,10 @@ export const SIDTagsTab: React.FC<SIDTagsTabProps> = ({ className, fileId }) => 
             {fileTags.map((tag) => (
               <span key={tag.id} className={`inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full border ${tagColor(tag.type)}`}>
                 {tag.name}
-                <button onClick={() => handleRemove(tag)} disabled={busy}
+                <Button variant="ghost" size="sm" onClick={() => handleRemove(tag)} disabled={busy}
                   className="hover:text-text-primary transition-colors disabled:opacity-40">
                   <X className="w-3 h-3" />
-                </button>
+                </Button>
               </span>
             ))}
           </div>
@@ -132,13 +133,13 @@ export const SIDTagsTab: React.FC<SIDTagsTabProps> = ({ className, fileId }) => 
               </p>
             )}
             {filtered.map((tag) => (
-              <button key={tag.id} onClick={() => handleAdd(tag)} disabled={busy}
+              <Button variant="ghost" size="sm" key={tag.id} onClick={() => handleAdd(tag)} disabled={busy}
                 className={`flex items-center gap-2 w-full text-left text-xs px-2 py-1 rounded border transition-colors
                   hover:brightness-125 disabled:opacity-40 ${tagColor(tag.type)}`}>
                 <Plus className="w-3 h-3 shrink-0" />
                 {tag.name}
                 {tag.count != null && <span className="ml-auto text-[10px] opacity-60">{tag.count}</span>}
-              </button>
+              </Button>
             ))}
           </div>
         </div>
@@ -153,11 +154,11 @@ export const SIDTagsTab: React.FC<SIDTagsTabProps> = ({ className, fileId }) => 
               placeholder="New tag name…"
               className="flex-1 text-sm bg-dark-bg border border-accent-primary/40 rounded px-2 py-1.5 text-text-primary placeholder:text-text-muted/40"
             />
-            <button data-ui="button" onClick={handleCreate} disabled={busy || !newName.trim()}
+            <Button variant="primary" size="sm" onClick={handleCreate} disabled={busy || !newName.trim()}
               className="flex items-center gap-1 text-xs px-3 py-1.5 rounded bg-accent-primary hover:bg-accent-primary/80 text-text-primary disabled:opacity-40 transition-colors">
               {busy ? <Loader2 className="w-3 h-3 animate-spin" /> : <Plus className="w-3 h-3" />}
               Create
-            </button>
+            </Button>
           </div>
         </div>
 
