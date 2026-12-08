@@ -50,19 +50,25 @@ async function moduleBase(key: object, baseline: Uint8Array, first: { offset: nu
   if (recorded < CHIP_RAM && await holds(port, recorded + first.offset, at)) { placed.set(key, recorded); return recorded; }
   const from = Math.max(0, first.offset - 16);
   const window = baseline.slice(from, Math.min(baseline.length, first.offset + first.bytes.length + 16));
+  const hit = await findOnceInChipRam(port, window);
+  if (hit === null) return null;
+  const base = hit - from;
+  placed.set(key, base);
+  return base;
+}
+
+/** The one chip RAM address holding `window`; null when it is nowhere or in two places (which one the player reads is unknown). */
+export async function findOnceInChipRam(port: ChipRamPort, window: Uint8Array): Promise<number | null> {
   const mem = await port.readMemory(0, CHIP_RAM);
   let hit = -1;
   for (let i = 0; i + window.length <= mem.length; i++) {
     let j = 0;
     while (j < window.length && mem[i + j] === window[j]) j++;
     if (j < window.length) continue;
-    if (hit >= 0) return null; // two images: which one the player reads is unknown
+    if (hit >= 0) return null;
     hit = i;
   }
-  if (hit < 0) return null;
-  const base = hit - from;
-  placed.set(key, base);
-  return base;
+  return hit < 0 ? null : hit;
 }
 
 /** The module as chip RAM last held it, per loaded module (the song's file data is stable across edits). */

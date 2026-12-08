@@ -11,6 +11,7 @@ import React, { useCallback, useMemo, useRef, useEffect } from 'react';
 import type { StartrekkerAMConfig } from '@typedefs/instrument/exotic';
 import { StartrekkerAMEngine } from '@/engine/startrekker-am/StartrekkerAMEngine';
 import { STAM_NT_OFFSETS } from '@/engine/startrekker-am/stamNtBlock';
+import { applyAMEditToSong } from '@/engine/startrekker-am/amLiveEdit';
 import { useFormatStore } from '@/stores/useFormatStore';
 import { Knob } from '@components/controls/Knob';
 import { CustomSelect } from '@components/common/CustomSelect';
@@ -86,6 +87,8 @@ export const StartrekkerAMControls: React.FC<StartrekkerAMControlsProps> = ({ co
       const v = key === 'waveform' ? value & 0x03 : value & 0xFFFF;
       StartrekkerAMEngine.getInstance().setNtParam(instrumentId, STAM_NT_OFFSETS[key], v);
     }
+    // The running song (UADE) reads the AM block from chip RAM; the song's companion carries it to the next play.
+    if (instrumentId) void applyAMEditToSong(instrumentId, updated);
     onChange?.(updated);
   }, [instrumentId, onChange]);
 
