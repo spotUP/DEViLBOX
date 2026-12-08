@@ -49,7 +49,6 @@ const SKIP_SYNTHS: SynthType[] = [
   'Buzzmachine', // Effects processor — needs audio input, produces no sound alone
   'C64SID',      // Audio handled by C64SIDEngine — InstrumentFactory returns null intentionally
   'SF2Synth',    // Audio handled by SF2Engine (C64 memory-mapped SID) — no per-instrument audio
-  'GTUltraSynth', // Audio handled by GT Ultra WASM engine — no per-instrument audio
 ];
 
 /** Instrument id the tester borrows in the engine; disposed again after each synth.

@@ -4881,8 +4881,11 @@ export class ToneEngine {
     console.warn(`[ToneEngine] disposeAllInstruments called, ${this.instruments.size} instruments`);
     console.trace('[ToneEngine] disposeAllInstruments caller');
 
-    // Cancel all pending release-restore timeouts to prevent them from
-    // firing on new instruments and restoring wrong volume values
+    // End every pending release fade now, then drop the timers so none fires on a new instrument.
+    // Only clearing them left a fade at 0 for good: the WASM engine singletons share one output
+    // GainNode with every instrument synth of that engine, so the next instance (a standalone
+    // SoundMon key after a page load) rendered into gain 0 until something else reopened it.
+    this.endReleaseFades();
     this.releaseRestoreTimeouts.forEach((timeout) => clearTimeout(timeout));
     this.releaseRestoreTimeouts.clear();
     this.releaseRestoreVolumeDb.clear();

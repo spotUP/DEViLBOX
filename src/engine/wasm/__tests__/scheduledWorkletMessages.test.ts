@@ -41,6 +41,7 @@ import { MusicLineSynth } from '../../musicline/MusicLineSynth';
 import { MusicLineEngine } from '../../musicline/MusicLineEngine';
 import { SunVoxModularSynth } from '../../sunvox-modular/SunVoxModularSynth';
 import { SunVoxEngine } from '../../sunvox/SunVoxEngine';
+import { useFormatStore } from '@/stores/useFormatStore';
 
 type Msg = { type: string; atTime?: number };
 
@@ -110,7 +111,7 @@ describe('scheduled worklet messages', () => {
 
   // One table, every adopted synth: triggerAttack(T1) / triggerRelease(T2) must put T1 / T2 on the message the engine
   // posts to its worklet, under the key the worklet layer reads (`atTime`; SunVox keeps its own `time`).
-  type Row = { name: string; make: () => { synth: { triggerAttack: (n: string, t: number, v: number) => void; triggerRelease: (n: string, t: number) => void }; posted: Array<Record<string, unknown>> }; key?: string };
+  type Row = { name: string; song?: Record<string, unknown>; make: () => { synth: { triggerAttack: (n: string, t: number, v: number) => void; triggerRelease: (n: string, t: number) => void }; posted: Array<Record<string, unknown>> }; key?: string };
 
   // An engine whose own methods run for real and whose worklet port records what it is sent.
   const realEngine = (proto: object, posted: Array<Record<string, unknown>>) => {
@@ -128,13 +129,16 @@ describe('scheduled worklet messages', () => {
       return { synth: synth as never, posted };
     },
   });
-  const engineRow = (name: string, Ctor: { prototype: object }, Eng: { prototype: object }, extra: Record<string, unknown>, key = 'atTime'): Row => ({
+  // `song`: format-store song data, so the key plays the song's keyboard copy, which keeps the key's time (a config
+  // copy built from an instrument plays when ready, without the time).
+  const engineRow = (name: string, Ctor: { prototype: object }, Eng: { prototype: object }, extra: Record<string, unknown>, key = 'atTime', song?: Record<string, unknown>, engineExtra: Record<string, unknown> = {}): Row => ({
     name,
     key,
+    song,
     make: () => {
       const posted: Array<Record<string, unknown>> = [];
       const synth = Object.create(Ctor.prototype) as Record<string, unknown>;
-      Object.assign(synth, { engine: realEngine(Eng.prototype, posted), _disposed: false, loadModule: () => {} }, extra);
+      Object.assign(synth, { engine: Object.assign(realEngine(Eng.prototype, posted), engineExtra), _disposed: false, loadModule: async () => {} }, extra);
       return { synth: synth as never, posted };
     },
   });
@@ -149,21 +153,23 @@ describe('scheduled worklet messages', () => {
     handleRow('TFMX', TFMXSynth),
     handleRow('RobHubbard', RobHubbardSynth),
     engineRow('DavidWhittaker', DavidWhittakerSynth, DavidWhittakerEngine, { sampleIndex: 1 }),
-    engineRow('DeltaMusic1', DeltaMusic1Synth, DeltaMusic1Engine, { instrumentIndex: 1 }),
-    engineRow('DeltaMusic2', DeltaMusic2Synth, DeltaMusic2Engine, { instrumentIndex: 1 }),
-    engineRow('DigMug', DigMugSynth, DigMugEngine, { sampleIndex: 1, fineTune: 0 }),
-    engineRow('InStereo1', InStereo1Synth, InStereo1Engine, { instrumentNumber: 1 }),
-    engineRow('InStereo2', InStereo2Synth, InStereo2Engine, { instrumentNumber: 1 }),
-    engineRow('SonicArranger', SonicArrangerSynth, SonicArrangerEngine, { instrumentNumber: 1 }),
-    engineRow('StartrekkerAM', StartrekkerAMSynth, StartrekkerAMEngine, { instrument: 1 }),
+    engineRow('DeltaMusic1', DeltaMusic1Synth, DeltaMusic1Engine, { instrumentIndex: 1 }, 'atTime', { deltaMusic1FileData: new ArrayBuffer(8) }),
+    engineRow('DeltaMusic2', DeltaMusic2Synth, DeltaMusic2Engine, { instrumentIndex: 1 }, 'atTime', { deltaMusic2FileData: new ArrayBuffer(8) }),
+    engineRow('DigMug', DigMugSynth, DigMugEngine, { sampleIndex: 1, fineTune: 0 }, 'atTime', { digMugFileData: new ArrayBuffer(8) }),
+    engineRow('InStereo1', InStereo1Synth, InStereo1Engine, { instrumentNumber: 1 }, 'atTime', { inStereo1FileData: new ArrayBuffer(8) }),
+    engineRow('InStereo2', InStereo2Synth, InStereo2Engine, { instrumentNumber: 1 }, 'atTime', { inStereo2FileData: new ArrayBuffer(8) }),
+    engineRow('SonicArranger', SonicArrangerSynth, SonicArrangerEngine, { instrumentNumber: 1 }, 'atTime', { sonicArrangerFileData: new ArrayBuffer(8) }),
+    engineRow('StartrekkerAM', StartrekkerAMSynth, StartrekkerAMEngine, { instrument: 1 }, 'atTime', { startrekkerAMFileData: new ArrayBuffer(8), startrekkerAMNtData: new ArrayBuffer(8) }),
     engineRow('FuturePlayer', FuturePlayerSynth, FuturePlayerEngine, { _instrumentPtr: 16 }),
     engineRow('JamCracker', JamCrackerSynth, JamCrackerEngine, { _instrumentIndex: 1 }),
     engineRow('SoundMon', SoundMonSynth, SoundMonEngine, { _slot: 1 }),
-    engineRow('MusicLine', MusicLineSynth, MusicLineEngine, { _instrument: { metadata: { mlInstIdx: 2 } } }),
+    engineRow('MusicLine', MusicLineSynth, MusicLineEngine, { _instrument: { metadata: { mlInstIdx: 2 } } }, 'atTime', undefined, { ensurePreview: async () => {} }),
     engineRow('SunVoxModular', SunVoxModularSynth, SunVoxEngine, { _handle: 1, _noteTargetSvId: 2 }, 'time'),
   ];
 
-  it.each(rows)('$name hands its scheduled time to the posted note messages', ({ make, key }) => {
+  // The release must also be posted after the attack: an attack that waits for a load, released at once, hangs.
+  it.each(rows)('$name hands its scheduled time to the posted note messages, release after attack', async ({ make, key, song }) => {
+    useFormatStore.setState(song ?? {});
     const { synth, posted } = make();
     if (key === 'time') {
       // SunVox posts through sendMessage on its own engine object
@@ -171,6 +177,8 @@ describe('scheduled worklet messages', () => {
     }
     synth.triggerAttack('C3', 12.5, 1);
     synth.triggerRelease('C3', 13.25);
+    await new Promise((r) => setTimeout(r, 0));
+    if (song) useFormatStore.setState(Object.fromEntries(Object.keys(song).map((k) => [k, null])));
     expect(posted.map((m) => m[key ?? 'atTime']).filter((t) => t !== undefined)).toEqual([12.5, 13.25]);
   });
 });

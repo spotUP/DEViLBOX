@@ -8,3 +8,13 @@ export function afterVoiceSetup(setup: Promise<void> | null, hasVoice: () => boo
   if (!setup) return;
   void setup.then(() => { if (hasVoice()) action(); });
 }
+
+/**
+ * A release must reach the engine after its attack. A synth whose attack waits for a promise (module
+ * load, preview copy) and whose release is sent at once otherwise sends note-off first and the note hangs.
+ * Pass the synth's last attack promise (null when the attack went out synchronously).
+ */
+export function releaseAfterAttack(attack: Promise<unknown> | null, release: () => void): void {
+  if (attack) void attack.then(release, release);
+  else release();
+}

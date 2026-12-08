@@ -3,6 +3,7 @@
  * Routes params via SoundMonEngine.setInstrumentParam() → WASM _sm_set_instrument_param()
  */
 import { SoundMonEngine } from './SoundMonEngine';
+import { releaseAfterAttack } from '@/engine/wasm/afterVoiceSetup';
 import { noteToBpNote } from '@/lib/import/formats/SoundMonNotes';
 import { noteToMidi } from '@/utils/audio-context';
 import { keyboardModuleOnNuade } from '@/engine/nuade/nuadeKeyboard';
@@ -110,8 +111,7 @@ export class SoundMonSynth {
   /** The standalone key still on its way to the engine: its release must be sent after it, or the note hangs. */
   private _attack: Promise<void> | null = null;
   triggerRelease(_note?: string | number, time?: number): void {
-    if (this._attack) void this._attack.then(() => this.engine.previewNoteOff(time));
-    else this.engine.previewNoteOff(time);
+    releaseAfterAttack(this._attack, () => this.engine.previewNoteOff(time));
   }
   dispose(): void {}
 }

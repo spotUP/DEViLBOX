@@ -16,6 +16,7 @@ import type { DevilboxSynth } from '@/types/synth';
 import type { InstrumentConfig } from '@/types/instrument';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { MusicLineEngine } from './MusicLineEngine';
+import { releaseAfterAttack } from '@/engine/wasm/afterVoiceSetup';
 
 export class MusicLineSynth implements DevilboxSynth {
   readonly name = 'MusicLineSynth';
@@ -24,6 +25,8 @@ export class MusicLineSynth implements DevilboxSynth {
   private engine: MusicLineEngine;
   private audioContext: AudioContext;
   private _disposed = false;
+  /** The last attack, still waiting for its song or preview load: its release goes after it. */
+  private _attack: Promise<void> | null = null;
 
   /** Last instrument passed to loadInstrument() */
   private _instrument: InstrumentConfig | null = null;
@@ -67,7 +70,7 @@ export class MusicLineSynth implements DevilboxSynth {
 
     if (mlSongData instanceof Uint8Array) {
       // Song playback mode: load and play the full .ml file
-      this.engine
+      this._attack = this.engine
         .loadSong(mlSongData)
         .then(() => this.engine.play())
         .catch((err) => console.error('[MusicLineSynth] loadSong failed:', err));
@@ -85,7 +88,7 @@ export class MusicLineSynth implements DevilboxSynth {
       }
 
       const vel = Math.round((velocity ?? 1) * 127);
-      void this.engine.ensurePreview().then(() => this.engine.previewNoteOn(instIdx, midiNote, vel, time));
+      this._attack = this.engine.ensurePreview().then(() => this.engine.previewNoteOn(instIdx, midiNote, vel, time));
     }
   }
 
@@ -97,11 +100,11 @@ export class MusicLineSynth implements DevilboxSynth {
 
     if (mlSongData instanceof Uint8Array) {
       // Song playback mode
-      this.engine.stop();
+      releaseAfterAttack(this._attack, () => this.engine.stop());
     } else {
       // Instrument preview mode
       const instIdx: number = inst?.metadata?.mlInstIdx ?? 0;
-      this.engine.previewNoteOff(instIdx, time);
+      releaseAfterAttack(this._attack, () => this.engine.previewNoteOff(instIdx, time));
     }
   }
 

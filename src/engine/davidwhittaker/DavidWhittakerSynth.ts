@@ -13,6 +13,7 @@ import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { useFormatStore } from '@/stores/useFormatStore';
 import { DavidWhittakerEngine } from './DavidWhittakerEngine';
 import { dwPeriodForKey } from './dwKeyNote';
+import { releaseAfterAttack } from '@/engine/wasm/afterVoiceSetup';
 
 // Real DW module used as the sample bank when no David Whittaker song is loaded
 const TEMPLATE_URL = '/data/songs/david-whittaker/apb.dw';
@@ -81,12 +82,15 @@ export class DavidWhittakerSynth implements DevilboxSynth {
     this.loadedFor = data;
   }
 
+  /** The pending attack; a release waits for it, so a quick key never posts note-off before note-on. */
+  private _attack: Promise<void> | null = null;
+
   triggerAttack(note?: string | number, time?: number, _velocity?: number): void {
     if (this.sampleIndex < 0 || note === undefined) return;
     const midi = typeof note === 'string' ? noteToMidi(note) : note;
-    void this.loadModule().then(() => { this.applyConfig(); this.engine.noteOn(this.sampleIndex, dwPeriodForKey(midi), time); });
+    this._attack = this.loadModule().then(() => { this.applyConfig(); this.engine.noteOn(this.sampleIndex, dwPeriodForKey(midi), time); });
   }
-  triggerRelease(_note?: string | number, time?: number): void { this.engine.noteOff(time); }
+  triggerRelease(_note?: string | number, time?: number): void { releaseAfterAttack(this._attack, () => this.engine.noteOff(time)); }
   releaseAll(): void { this.engine.noteOff(); }
   dispose(): void {
     if (!this._ownsEngineConnection) return;
