@@ -24,7 +24,7 @@
 /* Large (16px) text: the PT2 letters redrawn on a grid twice as fine, so a font pixel is one
    screen pixel there too (tools/pt2-font/build_pt2_big_font.py). Same em metrics as PT2. */
 @font-face { font-family: 'PT2Big'; src: url('/fonts/pt2-big.ttf') format('truetype'); font-display: swap; }
-[data-format-treatments~="panelBevel"] { --ft-font-large: 'PT2Big', 'PT2', monospace; }
+[data-format-treatments~="panelBevel"] { --ft-font-large: 'PT2Big', 'PT2', monospace; --ft-font-large-scale: 2; }
 
 [data-format-treatments~="panelBevel"] body * {
   font-family: 'PT2', monospace !important;

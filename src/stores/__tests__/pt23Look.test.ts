@@ -31,6 +31,9 @@ describe('pt23LookRegistry', () => {
     expect(existsSync(`public${font?.big?.url}`)).toBe(true);
     expect(readFileSync('src/styles/pt23-components.css', 'utf8')).toMatch(/--ft-font-large:\s*'PT2Big'/);
     expect(readFileSync('src/index.css', 'utf8')).toContain('font-family: var(--ft-font-large, var(--theme-font-mono)) !important;');
+    // Owner 2026-12-08: only a redrawn face is drawn 2x; other bitmap looks keep large text 1:1 at their cell.
+    expect(readFileSync('src/styles/pt23-components.css', 'utf8')).toMatch(/--ft-font-large-scale:\s*2/);
+    expect(readFileSync('src/index.css', 'utf8')).toContain('font-size: calc(var(--ft-font-large-scale, 1) * var(--ft-font-px, 8px)) !important;');
   });
 
   // Owner 2026-12-07: "pt never use white text". Headlines, captions and values are dark; labels light grey.
