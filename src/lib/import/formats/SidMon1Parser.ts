@@ -78,12 +78,16 @@ export function bugmonToRip(buffer: ArrayBuffer): ArrayBuffer {
   const slots = (src.length - BM_PAT_START) / 0x100;
   const rowsBytes = slots * 32 * 5;
   const ppBase = BM_PAT_START + rowsBytes;
-  const out = new Uint8Array(P + ppBase + slots * 4 + 4);
+  // The save carries no samples (the editor loads them from disk): an empty sample table
+  // (u32 0) after the patternsPtr table. sampleStart 1 would mean the drums built into a
+  // player binary, which this file has none of, and the WASM loader rejects it.
+  const sampleTable = ppBase + slots * 4 + 4;
+  const out = new Uint8Array(P + sampleTable + 4);
   const dv = new DataView(out.buffer);
   dv.setUint32(0, 0x41fa0000 | (P - 2));          // lea (P-2)(pc),a0 -> position = P
   dv.setUint32(4, 0xd1e8ffd4);
-  // trackBase, voice 1-3 starts, instrBase, waveStart, waveEnd, waveLists, patStart, ppBase, sampleStart(1 = built-in)
-  [0x24, 0x624, 0xc24, 0x1224, 0x1824, 0x2024, 0x2424, 0x2450, BM_PAT_START, ppBase, 1]
+  // trackBase, voice 1-3 starts, instrBase, waveStart, waveEnd, waveLists, patStart, ppBase, sampleStart
+  [0x24, 0x624, 0xc24, 0x1224, 0x1824, 0x2024, 0x2424, 0x2450, BM_PAT_START, ppBase, sampleTable]
     .forEach((v, k) => dv.setUint32(8 + k * 4, v));
   out.set(src.subarray(0, BM_PAT_START), P);
   for (let r = 0; r < slots * 32; r++) {
@@ -142,7 +146,9 @@ export function isSidMon1Format(buffer: ArrayBuffer): boolean {
  *                     Use UADEEngine.scanMemoryForMagic to find the actual base address.
  */
 export function parseSidMon1File(buffer: ArrayBuffer, filename: string, moduleBase = 0): TrackerSong {
-  buffer = bugmonToRip(buffer);
+  const rip = bugmonToRip(buffer);
+  const editorLabel = rip === buffer ? 'SidMon 1.0' : 'BugMon';
+  buffer = rip;
   const buf = new Uint8Array(buffer);
 
   // ── Locate position marker (same logic as S1Player loader) ────────────────
@@ -614,7 +620,7 @@ export function parseSidMon1File(buffer: ArrayBuffer, filename: string, moduleBa
   };
 
   return {
-    name: `${moduleName} [SidMon 1.0]`,
+    name: `${moduleName} [${editorLabel}]`,
     format: 'MOD' as TrackerFormat,
     patterns: trackerPatterns,
     instruments,
