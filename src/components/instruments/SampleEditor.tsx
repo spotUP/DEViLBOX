@@ -46,6 +46,8 @@ import { AudioToMidiModal } from './AudioToMidiModal';
 import { AmigaPalModal } from './AmigaPalModal';
 import { SampleStretchDialog } from './SampleStretchDialog';
 import { SampleSpeechDialog } from './SampleSpeechDialog';
+import { SampleEchoDialog } from './SampleEchoDialog';
+import { SampleAdditiveDialog } from './SampleAdditiveDialog';
 import { SampleValueDialog, type SampleValueKind } from './SampleValueDialog';
 import { BeatSyncDialog } from './BeatSyncDialog';
 import { BeatSlicerPanel } from './BeatSlicerPanel';
@@ -201,6 +203,8 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
   const [valueDialog, setValueDialog] = React.useState<SampleValueKind | null>(null);
   const [showStretch, setShowStretch] = React.useState(false);
   const [showSpeech, setShowSpeech] = React.useState(false);
+  const [showEcho, setShowEcho] = React.useState(false);
+  const [showAdditive, setShowAdditive] = React.useState(false);
 
   // ─── Persist callbacks for the state hook ────────────────────────
   const onPersistBuffer = useCallback(
@@ -357,6 +361,8 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
     doResample,
     doStretch,
     doSpeech,
+    doEcho,
+    doAdditive,
     doUndo,
     doRedo,
     doExportSample,
@@ -1878,6 +1884,8 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
               <Button variant="ghost" size="sm" onClick={() => setValueDialog('resample')} title="Resample to a new rate">Resample</Button>
               <Button variant="ghost" size="sm" onClick={() => setShowStretch(true)} title="Change speed, optionally keeping the pitch">Speed</Button>
               <Button variant="ghost" size="sm" onClick={() => setShowSpeech(true)} title="Replace the sample with typed text, spoken by SAM">Text to Speech</Button>
+              <Button variant="ghost" size="sm" onClick={() => setShowEcho(true)} disabled={!audioBuffer} title="Feedback echo into the selection or the whole sample">Echo</Button>
+              <Button variant="ghost" size="sm" onClick={() => setShowAdditive(true)} title="Replace the sample with an additive synth render (harmonics + envelope)">Additive Synth</Button>
             </div>
 
             <div className="w-px h-6 bg-dark-border mx-1" />
@@ -2127,6 +2135,18 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
         isOpen={showSpeech}
         onClose={() => setShowSpeech(false)}
         onApply={(text, opts) => { setShowSpeech(false); void doSpeech(text, opts); }}
+      />
+
+      <SampleEchoDialog
+        isOpen={showEcho}
+        onClose={() => setShowEcho(false)}
+        onApply={(delayMs, feedback) => { setShowEcho(false); void doEcho(delayMs, feedback); }}
+      />
+
+      <SampleAdditiveDialog
+        isOpen={showAdditive}
+        onClose={() => setShowAdditive(false)}
+        onApply={(opts) => { setShowAdditive(false); void doAdditive(opts); }}
       />
 
       <SampleStretchDialog

@@ -207,6 +207,24 @@ export class WaveformProcessor {
     return out;
   }
 
+  /**
+   * Audio Sculpture "Echo": feedback echo inside [start, end). Each sample gets the already-echoed
+   * sample `delayFrames` earlier times `feedback`, clamped; the sample length stays the same.
+   */
+  public static echo(buffer: AudioBuffer, start: number, end: number, delayFrames: number, feedback: number): AudioBuffer {
+    const { numberOfChannels: ch, length, sampleRate } = buffer;
+    const out = this.createBuffer(length, ch, sampleRate);
+    const d = Math.max(1, Math.round(delayFrames));
+    for (let c = 0; c < ch; c++) {
+      const o = out.getChannelData(c);
+      o.set(buffer.getChannelData(c));
+      for (let i = start + d; i < Math.min(end, length); i++) {
+        o[i] = Math.max(-1, Math.min(1, o[i] + o[i - d] * feedback));
+      }
+    }
+    return out;
+  }
+
   // ─── Selection operations ────────────────────────────────────────────
 
   /**

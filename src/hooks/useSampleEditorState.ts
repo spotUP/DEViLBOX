@@ -8,6 +8,7 @@
 import { useRef, useState, useCallback, useMemo } from 'react';
 import { renderSpeechSample, SAM_SAMPLE_RATE, type SpeechSampleOptions } from '@/engine/sam/renderSpeechSample';
 import { WaveformProcessor } from '../lib/audio/WaveformProcessor';
+import { renderAdditiveSample, ADDITIVE_SAMPLE_RATE, type AdditiveSampleOptions } from '../lib/audio/renderAdditiveSample';
 import { stretchKeepPitch } from '../lib/audio/stretchKeepPitch';
 import { notify } from '../stores/useNotificationStore';
 import { useSampleEditorUndo } from './useSampleEditorUndo';
@@ -134,6 +135,10 @@ export interface SampleEditorState {
   /** Change speed: length = 1 / (speedPercent / 100). keepPitch uses the Key Lock stretcher, else a resample. */
   doStretch: (speedPercent: number, keepPitch: boolean) => Promise<void>;
   doSpeech: (text: string, opts: SpeechSampleOptions) => Promise<void>;
+  /** Feedback echo on the selection (or the whole sample); length stays. */
+  doEcho: (delayMs: number, feedbackPercent: number) => Promise<void>;
+  /** Replace the sample with the additive envelope synth's render. */
+  doAdditive: (opts: AdditiveSampleOptions) => Promise<void>;
   doUndo: () => void;
   doRedo: () => void;
   doExportSample: (format: SampleExportFormat) => Promise<void>;
@@ -473,17 +478,35 @@ export function useSampleEditorState(opts: UseSampleEditorStateOptions): SampleE
   }, [audioBuffer, loopView, pushUndo, setAudioBuffer, onPersistBuffer, clearSelection, showAll]);
 
   /** Replace the sample with `text` spoken by SAM (Audio Sculpture's "Text to synthesize"). */
-  const doSpeech = useCallback(async (text: string, opts: SpeechSampleOptions) => {
-    const pcm = renderSpeechSample(text, opts);
-    if (!pcm) { notify.warning('Nothing to speak'); return; }
-    const result = new AudioBuffer({ length: pcm.length, numberOfChannels: 1, sampleRate: SAM_SAMPLE_RATE });
+  /** Replace the whole sample with generated mono PCM (speech, additive synth). */
+  const replaceWithPcm = useCallback(async (pcm: Float32Array, sampleRate: number, label: string) => {
+    const result = new AudioBuffer({ length: pcm.length, numberOfChannels: 1, sampleRate });
     result.getChannelData(0).set(pcm);
-    if (audioBuffer) pushUndo('Speech');
+    if (audioBuffer) pushUndo(label);
     setAudioBuffer(result);
-    await onPersistBuffer(result, 'Speech');
+    await onPersistBuffer(result, label);
     clearSelection();
     showAll();
   }, [audioBuffer, pushUndo, setAudioBuffer, onPersistBuffer, clearSelection, showAll]);
+
+  const doSpeech = useCallback(async (text: string, opts: SpeechSampleOptions) => {
+    const pcm = renderSpeechSample(text, opts);
+    if (!pcm) { notify.warning('Nothing to speak'); return; }
+    await replaceWithPcm(pcm, SAM_SAMPLE_RATE, 'Speech');
+  }, [replaceWithPcm]);
+
+  const doAdditive = useCallback(async (opts: AdditiveSampleOptions) => {
+    const pcm = renderAdditiveSample(opts);
+    if (!pcm) { notify.warning('Every harmonic is at 0'); return; }
+    await replaceWithPcm(pcm, ADDITIVE_SAMPLE_RATE, 'Additive Synth');
+  }, [replaceWithPcm]);
+
+  const doEcho = useCallback(async (delayMs: number, feedbackPercent: number) => {
+    if (!audioBuffer) return;
+    const delay = (delayMs * audioBuffer.sampleRate) / 1000;
+    const [start, end] = hasSelection ? [selectionStart, selectionEnd] : [0, audioBuffer.length];
+    await applyOperation('Echo', buf => WaveformProcessor.echo(buf, start, end, delay, feedbackPercent / 100));
+  }, [audioBuffer, hasSelection, selectionStart, selectionEnd, applyOperation]);
 
   const doExportSample = useCallback(async (format: SampleExportFormat) => {
     if (!audioBuffer) return;
@@ -577,7 +600,7 @@ export function useSampleEditorState(opts: UseSampleEditorStateOptions): SampleE
     doCut, doCopy, doPaste, doCrop, doDelete, doSilence,
     doFadeIn, doFadeOut, doVolumeUp, doVolumeDown,
     doReverse, doNormalize, doDcRemoval,
-    doPasteReplace, doPasteMix, doAmplify, doResize, doInsertSilence, doResample, doStretch, doSpeech,
+    doPasteReplace, doPasteMix, doAmplify, doResize, doInsertSilence, doResample, doStretch, doSpeech, doEcho, doAdditive,
     doUndo, doRedo, doExportSample, doFindLoop, doSnapLoopToZero,
     params, updateParam, updateParams: onUpdateParams,
   };

@@ -26,6 +26,9 @@ describe('WaveformProcessor Furnace sample ops', () => {
   it('pasteMix sums and clamps', () => {
     expect(arr(WaveformProcessor.pasteMix(make([0.5, 0.9]), 0, make([0.25, 0.5])))).toEqual([0.75, 1]);
   });
+  it('echo feeds back the delayed sample inside the range, length kept', () => {
+    expect(arr(WaveformProcessor.echo(make([1, 0, 0, 0, 0, 0.5]), 0, 5, 2, 0.5))).toEqual([1, 0, 0.5, 0, 0.25, 0.5]);
+  });
   it('resize truncates and pads', () => {
     expect(arr(WaveformProcessor.resize(make([0.1, 0.2, 0.3]), 2))).toEqual([0.1, 0.2]);
     expect(arr(WaveformProcessor.resize(make([0.1, 0.2]), 4))).toEqual([0.1, 0.2, 0, 0]);
