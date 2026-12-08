@@ -101,8 +101,9 @@ export function parseStartrekkerAMFile(
 
   // Parse NT instrument info if available
   const ntBuf = ntBuffer && ntBuffer.byteLength >= 24 ? new Uint8Array(ntBuffer) : null;
-  // The route's word (a lone .adsc, or a .as bank beside it) or the bank's own magic makes it Audio Sculpture.
-  const audioSculpture = audioSculptureBank === true || (!!ntBuf && String.fromCharCode(...ntBuf.slice(0, 16)) === AS_MAGIC);
+  // A present bank's header decides (Forni's m.mod.as says "ST1.2 ModuleINFO": StarTrekker AM, owner: label by
+  // content); only with no bank (a lone .adsc) does the route's word make it Audio Sculpture.
+  const audioSculpture = ntBuf ? String.fromCharCode(...ntBuf.slice(0, 16)) === AS_MAGIC : audioSculptureBank === true;
   // Every AM instrument of an Audio Sculpture song carries the variant, with or without an AM block in the bank.
   const amFields = (amConfig: StartrekkerAMConfig | null | undefined) => audioSculpture
     ? { startrekkerAM: { ...(amConfig ?? DEFAULT_STARTREKKER_AM), variant: 'audioSculpture' as const } }

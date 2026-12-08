@@ -29,14 +29,15 @@ describe('Forni m.mod + m.mod.as is one Audio Sculpture song', () => {
     expect(partnerlessFilesIn({ siblings: ['m.mod.as'] })).toContain('m.mod.as');
   });
 
-  it('routes the pair to the Audio Sculpture loader', async () => {
+  // The bank header says "ST1.2 ModuleINFO", so the song is labelled StarTrekker AM by content (owner decision).
+  it('routes the pair to the AM loader, labelled by the bank header', async () => {
     const bank = ab('m.mod.as');
     const song = await tryRouteFormat(ab('m.mod'), 'm.mod', 'm.mod', {} as FormatEnginePreferences, 0, undefined,
       new Map([['m.mod.as', bank]]));
-    expect(song?.name).toMatch(/\[Audio Sculpture\]$/);
+    expect(song?.name).toMatch(/\[StarTrekker AM\]$/);
     const am = song!.instruments.filter((i) => i.synthType === 'StartrekkerAMSynth');
     expect(am.length).toBeGreaterThan(0);
-    for (const inst of am) expect(getInstrumentSynthInfo(inst).name).toBe('Audio Sculpture');
+    for (const inst of am) expect(getInstrumentSynthInfo(inst).name).toBe('StarTrekker AM');
     expect((song as { uadeCompanionFiles?: Map<string, ArrayBuffer> }).uadeCompanionFiles?.has('m.mod.as')).toBe(true);
   });
 
