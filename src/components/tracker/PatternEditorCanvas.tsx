@@ -36,7 +36,7 @@ import { useUIStore } from '@stores/useUIStore';
 import { useAutomationStore } from '@stores/useAutomationStore';
 import { editRowBand, editRowTop, editRowWindow } from '@/lib/tracker/editRowAnchor';
 import { usePatternEditor, AUTOMATION_LANE_WIDTH } from '@hooks/views/usePatternEditor';
-import { COLLAPSED_CHANNEL_PAD, laneReserveWidth } from '@hooks/views/automationLaneReserve';
+import { COLLAPSED_CHANNEL_PAD, laneReserveWidth, laneChannelMask } from '@hooks/views/automationLaneReserve';
 import { ChannelVUMeter } from './ChannelVUMeter';
 import { ChannelVUMeters } from './ChannelVUMeters';
 import { ChannelColorPicker } from './ChannelColorPicker';
@@ -494,6 +494,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   // Until then a "+" in the row-number corner cell adds the first global parameter.
   // Curves only (song data): picking a parameter creates its curve, and Remove Lane deletes it.
   const songHasGlobalLane = useAutomationStore(s => s.curves.some(c => c.channelIndex === -1));
+  const laneMask = useAutomationStore(s => laneChannelMask(s, pattern?.id, pattern?.channels.length ?? 0));
   const globalLaneVisible = globalLaneAllowed && songHasGlobalLane;
 
   // Channel Metrics: calculate numChannels, offsets, and widths once per pattern/theme change
@@ -590,7 +591,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
           + (showAcid ? CW * 2 + 8 : 0)
           + (showProb ? CW * 2 + 4 : 0)
           + (channel?.rows[0]?.ornament !== undefined ? CW + 4 : 0);
-        minWidths.push(noteWidth + paramWidth + (mobileCanvas ? 96 : CHANNEL_PAD) + laneReserveWidth(showAutomationLanes, isCollapsed) + rowNumberRoom);
+        minWidths.push(noteWidth + paramWidth + (mobileCanvas ? 96 : CHANNEL_PAD) + laneReserveWidth(showAutomationLanes, isCollapsed, laneMask[ch] === '1') + rowNumberRoom);
       }
     }
 
@@ -613,7 +614,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       totalChannelsWidth: currentX - Math.floor(LNW * fitted.scale),
       fitScale: fitted.scale,
     };
-  }, [pattern, columnVisibility, isFormatMode, formatColumns, formatChannels, mobileCanvas, CW, LNW, perChannelRowNumbers, rowNumberDigits, showAutomationLanes, globalLaneVisible, dimensions.width, fitChannels, manualScale, visibleMask, showAddChannel, alignToMainLayout, mainLayout, mainScale]);
+  }, [pattern, columnVisibility, isFormatMode, formatColumns, formatChannels, mobileCanvas, CW, LNW, perChannelRowNumbers, rowNumberDigits, showAutomationLanes, laneMask, globalLaneVisible, dimensions.width, fitChannels, manualScale, visibleMask, showAddChannel, alignToMainLayout, mainLayout, mainScale]);
 
   // Row-number gutter and global lane at the fitted scale (canvas px). Everything
   // the worker draws is scaled by fitScale, so these are what the DOM must match.

@@ -20,7 +20,8 @@
  * showMacroLanes, useInstrumentStore.
  */
 
-import { AUTOMATION_LANE_WIDTH, COLLAPSED_CHANNEL_PAD, laneReserveWidth } from './automationLaneReserve';
+import { AUTOMATION_LANE_WIDTH, COLLAPSED_CHANNEL_PAD, laneReserveWidth, laneChannelMask } from './automationLaneReserve';
+import { useAutomationStore } from '@stores/useAutomationStore';
 import { CHANNEL_PAD } from '@components/tracker/channelLayout';
 import { useRef, useEffect, useMemo } from 'react';
 import { useShallow } from 'zustand/react/shallow';
@@ -103,6 +104,7 @@ export function usePatternEditor() {
   const trackerZoom = useUIStore((s) => s.trackerZoom);
   const trackWidthZoom = useUIStore((s) => s.trackWidthZoom);
   const showAutomationLanes = useUIStore((s) => s.showAutomationLanes);
+  const laneMask = useAutomationStore((s) => laneChannelMask(s, pattern?.id, pattern?.channels.length ?? 0));
   // Rows follow the scale the pattern is drawn at: the fit scale or the zoom (PatternEditorCanvas publishes it).
   const trackerScale = useUIStore((s) => s.trackerScale);
   const baseRowHeight = useThemeStore((s) => gridRowUnits(s.getCurrentTheme().layers?.font) ?? 24);
@@ -203,8 +205,8 @@ export function usePatternEditor() {
       const channel = pattern.channels[ch];
       const isCollapsed = channel?.collapsed;
       const noteCols = channel?.channelMeta?.noteCols ?? 1;
-      // Fixed lane slot per channel, whatever the lane count, so recording lanes never shifts the layout; collapsed channels hide their lanes
-      const autoLaneExtra = laneReserveWidth(showAutomationLanes, isCollapsed);
+      // Fixed lane slot per channel with a lane in use; collapsed channels hide their lanes
+      const autoLaneExtra = laneReserveWidth(showAutomationLanes, isCollapsed, laneMask[ch] === '1');
 
       if (isCollapsed) {
         const cw = noteWidth + Math.round(COLLAPSED_CHANNEL_PAD * zoomFactor) + autoLaneExtra;
@@ -235,7 +237,7 @@ export function usePatternEditor() {
       channelWidths: widths,
       totalChannelsWidth: currentX - LINE_NUMBER_WIDTH,
     };
-  }, [pattern, columnVisibility, showAutomationLanes, trackWidthZoom]);
+  }, [pattern, columnVisibility, showAutomationLanes, laneMask, trackWidthZoom]);
 
   // ─────────────────────────────────────────────────────────────────────────
 

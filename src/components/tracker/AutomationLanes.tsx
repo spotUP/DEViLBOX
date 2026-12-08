@@ -8,7 +8,7 @@ import { useAutomationStore, useInstrumentStore, useTrackerStore } from '@stores
 import type { AutomationCurve } from '@typedefs/automation';
 import { getSectionColor } from '@hooks/useChannelAutomationParams';
 import { getNKSParametersForSynth } from '@/midi/performance/synthParameterMaps';
-import { AUTOMATION_LANE_WIDTH } from '@hooks/views/automationLaneReserve';
+import { AUTOMATION_LANE_WIDTH, channelLaneParamLists } from '@hooks/views/automationLaneReserve';
 import type { SynthType } from '@typedefs/instrument';
 import { useLaneEditing } from './useLaneEditing';
 import { LaneCurvePaths } from './LaneCurvePaths';
@@ -146,28 +146,12 @@ export const AutomationLanes: React.FC<AutomationLanesProps> = React.memo(({
   // Resolve per-channel active parameters (multi-lane support)
   // Combines explicitly active params with any params that already have curve data
   const channelParameterData = useMemo(() => {
-    const result: string[][] = [];
-    const reserved: number[] = [];
-    for (let i = 0; i < channelCount; i++) {
-      const lane = channelLanes.get(i);
-      const explicit = lane?.activeParameters?.length
-        ? [...lane.activeParameters]
-        : lane?.activeParameter ? [lane.activeParameter] : [];
-      // Also include any params that have curves with data (even if not explicitly active)
-      const curvesForCh = allCurves.filter(
-        (c) => c.patternId === patternId && c.channelIndex === (i + chOff) && c.points.length > 0
-      );
-      const fromCurves = curvesForCh.map(c => c.parameter);
-      // Merge: explicit first, then any from curves not already in the list
-      const merged = [...explicit];
-      for (const p of fromCurves) {
-        if (!merged.includes(p)) merged.push(p);
-      }
-      result.push(merged.length > 0 ? merged : [parameter]);
-      reserved.push(merged.length);
-    }
-    return { lists: result, reserved };
-  }, [channelCount, channelLanes, parameter, allCurves, patternId]);
+    const merged = channelLaneParamLists(channelLanes, allCurves, patternId, channelCount, chOff);
+    return {
+      lists: merged.map(m => (m.length > 0 ? m : [parameter])),
+      reserved: merged.map(m => m.length),
+    };
+  }, [channelCount, channelLanes, parameter, allCurves, patternId, chOff]);
   const channelParameterLists = channelParameterData.lists;
   /** Lanes each channel actually reserves width for (0 when none in use);
    *  the same count PatternEditorCanvas feeds into automationLaneReserve. */

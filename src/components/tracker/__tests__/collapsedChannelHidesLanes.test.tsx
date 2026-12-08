@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach } from 'vitest';
 import { render } from '@testing-library/react';
 import { AutomationLanes } from '../AutomationLanes';
 import { useAutomationStore } from '@stores/useAutomationStore';
-import { AUTOMATION_LANE_WIDTH, laneReserveWidth } from '@hooks/views/automationLaneReserve';
+import { AUTOMATION_LANE_WIDTH, laneReserveWidth, laneChannelMask } from '@hooks/views/automationLaneReserve';
 import type { AutomationCurve } from '@typedefs/automation';
 
 const curve = (id: string, patternId: string): AutomationCurve => ({
@@ -28,10 +28,19 @@ describe('collapsed channel hides its automation lanes', () => {
     });
   });
 
-  it('reserves lane width only for expanded channels with lanes shown', () => {
-    expect(laneReserveWidth(true, false)).toBe(AUTOMATION_LANE_WIDTH);
-    expect(laneReserveWidth(true, true)).toBe(0);
-    expect(laneReserveWidth(false, false)).toBe(0);
+  it('reserves lane width only for expanded channels with lanes shown and in use', () => {
+    expect(laneReserveWidth(true, false, true)).toBe(AUTOMATION_LANE_WIDTH);
+    expect(laneReserveWidth(true, false, false)).toBe(0);
+    expect(laneReserveWidth(true, true, true)).toBe(0);
+    expect(laneReserveWidth(false, false, true)).toBe(0);
+  });
+
+  it('marks only channels with an active lane or curve points in this pattern', () => {
+    const state = {
+      channelLanes: new Map([[2, { activeParameter: 'volume' }]]),
+      curves: [curve('cur', 'cur'), { ...curve('other', 'prev'), channelIndex: 1 }],
+    };
+    expect(laneChannelMask(state, 'cur', 4)).toBe('1010');
   });
 
   it('draws current and ghost curves on an expanded channel', () => {
