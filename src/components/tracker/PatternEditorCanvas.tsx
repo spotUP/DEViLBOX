@@ -490,6 +490,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   // The GLOBAL lane (channelIndex -1) sits between the row-number gutter (LNW) and channel 0.
   // Song-pattern only: a separate editor (instrument step table, order list) has no song rows to automate.
   const globalLaneAllowed = showAutomationLanes && !hideAutoLanesProp && !separateEditor;
+  // Per-channel "+" automation picker in each channel header (same gate the lanes overlay uses).
+  const channelAutomationPickers = showAutomationLanes && !hideAutoLanesProp && !hideVUMeters;
   // Shown only once the song uses it, decided song-wide so the grid does not shift between patterns.
   // Until then a "+" in the row-number corner cell adds the first global parameter.
   // Curves only (song data): picking a parameter creates its curve, and Remove Lane deletes it.
@@ -3435,6 +3437,9 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                                 </div>
                               </div>
                               <div className="flex items-center gap-0.5 flex-shrink-0 ml-1">
+                                {channelAutomationPickers && (
+                                  <AutomationParameterPicker inline channelIndex={idx + formatChannelOffset} patternId={pattern?.id} buttonTitle="Add automation lane" />
+                                )}
                                 <ChannelContextMenu
                                   channelIndex={idx}
                                   channel={channel}
@@ -3634,6 +3639,9 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
 
                         {!isCollapsed && (
                           <div className="flex items-center gap-0.5 flex-shrink-0 ml-1">
+                          {channelAutomationPickers && (
+                            <AutomationParameterPicker inline channelIndex={idx + formatChannelOffset} patternId={pattern?.id} buttonTitle="Add automation lane" />
+                          )}
                           <ChannelContextMenu
                             channelIndex={idx}
                             channel={channel}
@@ -3771,17 +3779,9 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
           <>
             {showAutomationLanes && !hideAutoLanesProp && !hideVUMeters && (
               <>
-              {/* Per-channel automation parameter pickers */}
-              {pattern.channels.map((_, chIdx) => (
-                <AutomationParameterPicker
-                  key={`auto-picker-${chIdx}`}
-                  channelIndex={chIdx + formatChannelOffset}
-                  patternId={pattern.id}
-                  left={channelOffsets[chIdx] || 0}
-                  width={channelWidths[chIdx] || 80}
-                  top={-20}
-                />
-              ))}
+              {/* Per-channel automation pickers live in the channel header row
+                  (channelAutomationPickers); floated here at top -20 they sat
+                  hidden behind that row with a few pixels peeking out. */}
               {(() => {
                 // Use `>= 1` so 1-pattern songs still allocate prev/next space.
                 // The ghost wraps around to the same pattern; AutomationLanes
