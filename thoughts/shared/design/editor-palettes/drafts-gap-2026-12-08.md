@@ -1,8 +1,8 @@
 # DRAFTS-R gap table (2026-12-08, measured from palettes.json + formatThemeRegistry)
 
 cards 149
-- done: 124
-- BLOCKED: owner-driven Amiga screenshot round: 17
+- done: 125
+- BLOCKED: owner-driven Amiga screenshot round: 16
 - OPEN: needs a loader key: 4
 - OPEN: better source wanted: 5
 
@@ -128,7 +128,7 @@ cards 149
 | Real Tracker | registered (palette, 13/17 measured); keys rtm | low-confidence sample | OPEN: better source wanted |
 | Disorder Tracker 2 | registered (palette, 15/17 measured); keys plm | - | done |
 | FM Tracker | registered (palette, 13/17 measured); keys fmtracker | - | done |
-| Amiga: Sound Factory | registered (card colours); keys soundfactory | colours are the Modern theme, no measured source | BLOCKED: owner-driven Amiga screenshot round |
+| Amiga: Sound Factory | registered (card colours, chrome measured, 0/17 pattern roles); keys soundfactory; captures show the instrument editor only, pattern keys laid out from the four screen colours; not a ProTracker layout | - | done (owner shots 2026-12-08, shots/sound-factory-owner.png) |
 | Amiga: Sound Control | registered (card colours); keys soundcontrol | draft: Estimate taken from the Amiga: ProTracker 2.3 palette for the Amiga platform; this editor  | BLOCKED: owner-driven Amiga screenshot round |
 | Amiga: Actionamics Sound Tool | registered (card colours); keys actionamics | draft: Estimate taken from the Amiga: ProTracker 2.3 palette for the Amiga platform; this editor  | BLOCKED: owner-driven Amiga screenshot round |
 | Amiga: Sound Master | registered (palette, 12/17 measured); keys soundmaster | - | done |
@@ -176,3 +176,4 @@ cards 149
 - Game Boy Color: owner 2026-12-08 accepted the hand-picked LSDj-style look as final; draft flag cleared.
 - The older ledger figure "94 fallback cards, 67 copied palettes" is stale. The generator now reports 83 cards on card colours (mostly platform cards, by design) and 40 editors without roles.
 - 2026-12-08 fourth batch: StoneTracker 1.26 re-measured from three owner captures (main screen empty, right edge, demo song with position editor); 16 of 17 roles (no volume column). Sample based: the Samples panel on the main screen is the instrument view, no synth editor. Own layout, not ProTracker; not added to the ProTracker 2.3 layout table.
+- 2026-12-08 fifth batch: Sound Factory measured from two owner captures of its instrument editor (default square wave, sample loaded). Four-colour screen #335555, #eeeeff, #55aaaa, #002222, flat single-colour outlines; chrome block recorded. No pattern or song view in the captures: all 17 pattern roles stay empty and the card pattern keys are laid out from the same four colours. Not a ProTracker layout; nothing added to the ProTracker 2.3 layout table.

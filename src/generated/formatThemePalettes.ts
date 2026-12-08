@@ -1935,9 +1935,6 @@ export const CARD_KEYS: Readonly<Record<string, { readonly numBg?: string; reado
   "fm-tracker": {
     "numBg": "#000000"
   },
-  "sound-factory": {
-    "numBg": "#1a1a1a"
-  },
   "axs": {
     "numBg": "#1a1a1a"
   },
@@ -3589,30 +3586,35 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
   },
   "sound-factory": {
     "card": {
-      "chrome": "#2c2c2c",
-      "chromeText": "#f0f0f0",
-      "bg": "#1e1e1e",
-      "alt": "#222222",
-      "beat": "#282828",
-      "cur": "#2e2e2e",
-      "curText": "#ffffff",
-      "note": "#f0f0f0",
-      "ins": "#fbbf24",
-      "vol": "#22c55e",
-      "fx": "#f59e0b",
-      "num": "#a0a0a0",
-      "numBeat": "#f0f0f0",
-      "head": "#222222",
-      "headText": "#f0f0f0"
+      "chrome": "#335555",
+      "chromeText": "#eeeeff",
+      "bg": "#335555",
+      "alt": "#335555",
+      "beat": "#335555",
+      "cur": "#55aaaa",
+      "curText": "#eeeeff",
+      "note": "#eeeeff",
+      "ins": "#eeeeff",
+      "vol": "#eeeeff",
+      "fx": "#eeeeff",
+      "num": "#55aaaa",
+      "numBeat": "#eeeeff",
+      "head": "#55aaaa",
+      "headText": "#eeeeff"
     },
     "structure": {
-      "btnBg": "#2c2c2c",
-      "btnBorder": "#383838",
+      "bevel": [
+        "#55aaaa",
+        "#55aaaa"
+      ],
+      "btnBg": "#335555",
+      "btnBorder": "#55aaaa",
+      "btnText": "#eeeeff",
       "flat": true,
-      "labelText": "#a0a0a0",
-      "scope": "#f59e0b",
-      "sideBg": "#222222",
-      "sideText": "#a0a0a0",
+      "labelText": "#eeeeff",
+      "scope": "#eeeeff",
+      "sideBg": "#335555",
+      "sideText": "#eeeeff",
       "font": "mono"
     },
     "formats": [
