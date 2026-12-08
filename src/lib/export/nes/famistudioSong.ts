@@ -1689,8 +1689,10 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
                 const portaT = !arpF && !slideU ? portaU : undefined;
                 if (arpF || vibU.length || slideU || portaT) {
                   pid = mergedPitchPid(pm, arpF, (kn, u) => {
-                    const o = rnd(pulsePeriodRaw(kn) * 2 ** (-(u + fp) / 1536)) - 1 - pulsePeriod(kn) - F;
-                    return pulsePeriod(kn) + o > 2047 || pulsePeriod(kn) + o < 0 ? null : o;
+                    // Furnace clamps the period to 0..2047 (nes.cpp:394-395) and keeps summing; ending the envelope there held
+                    // the last in-range period (turtle_byte pulse2 frame 1629, order 4 row 63, guitarslide: 2003 for 2047).
+                    const P0 = pulsePeriod(kn), o = rnd(pulsePeriodRaw(kn) * 2 ** (-(u + fp) / 1536)) - 1 - P0 - F;
+                    return Math.max(0, Math.min(2047, P0 + o)) - P0;
                   }, src, slideU ?? portaT, portaT && cont);
                   if (slideU) pidSlideTo = slTo;
                   else if (portaT) { pidBase = cont?.prev ?? 0; pidSlideTo = n; noAttack = true; tail.push(0x43); }
