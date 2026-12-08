@@ -45,6 +45,7 @@ import { MpcResamplerModal } from './MpcResamplerModal';
 import { AudioToMidiModal } from './AudioToMidiModal';
 import { AmigaPalModal } from './AmigaPalModal';
 import { SampleStretchDialog } from './SampleStretchDialog';
+import { SampleSpeechDialog } from './SampleSpeechDialog';
 import { SampleValueDialog, type SampleValueKind } from './SampleValueDialog';
 import { BeatSyncDialog } from './BeatSyncDialog';
 import { BeatSlicerPanel } from './BeatSlicerPanel';
@@ -199,6 +200,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
   const [exportFormat, setExportFormat] = React.useState<SampleExportFormat>('wav');
   const [valueDialog, setValueDialog] = React.useState<SampleValueKind | null>(null);
   const [showStretch, setShowStretch] = React.useState(false);
+  const [showSpeech, setShowSpeech] = React.useState(false);
 
   // ─── Persist callbacks for the state hook ────────────────────────
   const onPersistBuffer = useCallback(
@@ -354,6 +356,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
     doInsertSilence,
     doResample,
     doStretch,
+    doSpeech,
     doUndo,
     doRedo,
     doExportSample,
@@ -1874,6 +1877,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
               <Button variant="ghost" size="sm" onClick={() => setValueDialog('amplify')} title="Amplify by a percentage">Amplify</Button>
               <Button variant="ghost" size="sm" onClick={() => setValueDialog('resample')} title="Resample to a new rate">Resample</Button>
               <Button variant="ghost" size="sm" onClick={() => setShowStretch(true)} title="Change speed, optionally keeping the pitch">Speed</Button>
+              <Button variant="ghost" size="sm" onClick={() => setShowSpeech(true)} title="Replace the sample with typed text, spoken by SAM">Text to Speech</Button>
             </div>
 
             <div className="w-px h-6 bg-dark-border mx-1" />
@@ -2117,6 +2121,12 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
           else if (kind === 'insertSilence') void doInsertSilence(value);
           else void doResample(value);
         }}
+      />
+
+      <SampleSpeechDialog
+        isOpen={showSpeech}
+        onClose={() => setShowSpeech(false)}
+        onApply={(text, opts) => { setShowSpeech(false); void doSpeech(text, opts); }}
       />
 
       <SampleStretchDialog

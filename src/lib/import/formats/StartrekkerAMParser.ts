@@ -20,6 +20,8 @@ import { periodToNote } from '@/lib/amiga/periodNotes';
 
 const NT_MAGIC_V12 = 'ST1.2 ModuleINFO';
 const NT_MAGIC_V13 = 'ST1.3 ModuleINFO';
+/** Audio Sculpture's `.as` bank: same 24-byte prefix and 120-byte instrument records. */
+const AS_MAGIC = 'AudioSculpture10';
 const AM_MAGIC = 0x414D;  // "AM"
 
 function r16(buf: Uint8Array, off: number): number {
@@ -64,7 +66,7 @@ export function isStartrekkerNT(data: ArrayBuffer | Uint8Array): boolean {
   const buf = data instanceof Uint8Array ? data : new Uint8Array(data);
   if (buf.length < 24) return false;
   const hdr = String.fromCharCode(...buf.slice(0, 16));
-  return hdr === NT_MAGIC_V12 || hdr === NT_MAGIC_V13;
+  return hdr === NT_MAGIC_V12 || hdr === NT_MAGIC_V13 || hdr === AS_MAGIC;
 }
 
 /**

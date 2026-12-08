@@ -6,6 +6,7 @@
  */
 
 import { useRef, useState, useCallback, useMemo } from 'react';
+import { renderSpeechSample, SAM_SAMPLE_RATE, type SpeechSampleOptions } from '@/engine/sam/renderSpeechSample';
 import { WaveformProcessor } from '../lib/audio/WaveformProcessor';
 import { stretchKeepPitch } from '../lib/audio/stretchKeepPitch';
 import { notify } from '../stores/useNotificationStore';
@@ -132,6 +133,7 @@ export interface SampleEditorState {
   doResample: (rate: number) => Promise<void>;
   /** Change speed: length = 1 / (speedPercent / 100). keepPitch uses the Key Lock stretcher, else a resample. */
   doStretch: (speedPercent: number, keepPitch: boolean) => Promise<void>;
+  doSpeech: (text: string, opts: SpeechSampleOptions) => Promise<void>;
   doUndo: () => void;
   doRedo: () => void;
   doExportSample: (format: SampleExportFormat) => Promise<void>;
@@ -470,6 +472,19 @@ export function useSampleEditorState(opts: UseSampleEditorStateOptions): SampleE
     }
   }, [audioBuffer, loopView, pushUndo, setAudioBuffer, onPersistBuffer, clearSelection, showAll]);
 
+  /** Replace the sample with `text` spoken by SAM (Audio Sculpture's "Text to synthesize"). */
+  const doSpeech = useCallback(async (text: string, opts: SpeechSampleOptions) => {
+    const pcm = renderSpeechSample(text, opts);
+    if (!pcm) { notify.warning('Nothing to speak'); return; }
+    const result = new AudioBuffer({ length: pcm.length, numberOfChannels: 1, sampleRate: SAM_SAMPLE_RATE });
+    result.getChannelData(0).set(pcm);
+    if (audioBuffer) pushUndo('Speech');
+    setAudioBuffer(result);
+    await onPersistBuffer(result, 'Speech');
+    clearSelection();
+    showAll();
+  }, [audioBuffer, pushUndo, setAudioBuffer, onPersistBuffer, clearSelection, showAll]);
+
   const doExportSample = useCallback(async (format: SampleExportFormat) => {
     if (!audioBuffer) return;
     const fmt = SAMPLE_EXPORT_FORMATS.find((f) => f.value === format) ?? SAMPLE_EXPORT_FORMATS[0];
@@ -562,7 +577,7 @@ export function useSampleEditorState(opts: UseSampleEditorStateOptions): SampleE
     doCut, doCopy, doPaste, doCrop, doDelete, doSilence,
     doFadeIn, doFadeOut, doVolumeUp, doVolumeDown,
     doReverse, doNormalize, doDcRemoval,
-    doPasteReplace, doPasteMix, doAmplify, doResize, doInsertSilence, doResample, doStretch,
+    doPasteReplace, doPasteMix, doAmplify, doResize, doInsertSilence, doResample, doStretch, doSpeech,
     doUndo, doRedo, doExportSample, doFindLoop, doSnapLoopToZero,
     params, updateParam, updateParams: onUpdateParams,
   };

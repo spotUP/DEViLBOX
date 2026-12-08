@@ -2447,8 +2447,19 @@ export async function tryRouteFormat(
     // beside it — see adscRoute.ts. Route by the companion the module came with.
     const { adscRouteFor } = await import('@lib/import/adscRoute');
     if (adscRouteFor(companionFiles?.keys() ?? []) === 'uade') {
-      const { parseUADEFile } = await import('@lib/import/formats/UADEParser');
-      return await parseUADEFile(buffer, originalFileName, prefs.uade ?? 'enhanced', subsong, preScannedMeta, companionFiles, uadeEngine);
+      // Audio Sculpture: the `.as` bank has the StarTrekker AM `.nt` layout (24-byte header, 120-byte blocks, "AM"
+      // magic), so the native parser gives the ProTracker grid and the AM synth instruments with their editor and
+      // keyboard voice. UADE (or nuade) still plays the pair, with the `.as` registered as a companion.
+      const { parseStartrekkerAMFile } = await import('@lib/import/formats/StartrekkerAMParser');
+      let asBuffer: ArrayBuffer | null = null;
+      for (const [key, val] of companionFiles ?? []) if (key.toLowerCase().endsWith('.as')) { asBuffer = val; break; }
+      const modAB = ArrayBuffer.isView(buffer)
+        ? (buffer as unknown as Uint8Array).buffer.slice((buffer as unknown as Uint8Array).byteOffset, (buffer as unknown as Uint8Array).byteOffset + (buffer as unknown as Uint8Array).byteLength) as ArrayBuffer
+        : buffer as ArrayBuffer;
+      const song = parseStartrekkerAMFile(modAB, originalFileName, asBuffer);
+      song.name = song.name.replace('[StarTrekker AM]', '[Audio Sculpture]');
+      if (companionFiles && companionFiles.size > 0) (song as { uadeCompanionFiles?: Map<string, ArrayBuffer> }).uadeCompanionFiles = companionFiles;
+      return song;
     }
     const { parseStartrekkerAMFile } = await import('@lib/import/formats/StartrekkerAMParser');
 
