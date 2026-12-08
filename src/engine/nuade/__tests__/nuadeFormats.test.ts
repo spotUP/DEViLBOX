@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { NUADE_FORMAT_LIST, NUADE_FORMATS, nuadeFormatsByPrefKey } from '../nuadeFormats';
 import { NUADE_NODE_VOICES } from '../nuadeProtocol';
 import { NuadeHeadless } from '../nuadeHeadless';
+import { bankForAsReplay } from '@/engine/startrekker-am/stamNtBlock';
 import preNuadeDefaults from './preNuadeDefaults.json';
 import { resolvedFormatEngines } from '../nuadeRouting';
 
@@ -109,6 +110,19 @@ describe('NS-4 nuade format table', () => {
     expect(noCorpus).toBe(10);
     expect(NUADE_FORMATS.amos!.followBy).toBe('orderRow');
     expect(NUADE_FORMATS.mmdc!.followBy).toBe('tick');
+  });
+
+  it('follows Audio Sculpture by order and row: the player reports them, a tick count read as row * speed wraps each pattern into order 0', async () => {
+    const dir = join(ROOT, 'public/data/songs/audio-sculpture/_unknown');
+    const nu = await NuadeHeadless.create(48000);
+    nu.addFile('turtle-ready.adsc.as', new Uint8Array(bankForAsReplay(new Uint8Array(readFileSync(join(dir, 'turtle-ready.adsc.as'))).buffer)));
+    nu.open(new Uint8Array(readFileSync(join(dir, 'turtle-ready.adsc'))), 'turtle-ready.adsc', 'audiosculpture');
+    nu.start(0);
+    for (let i = 0; i < 50 * 9.5; i++) nu.render(960); // 9.5 s at 50 Hz: speed 5 (F05), so order 1 row 30
+    const s = nu.snapshot(nu.position)!;
+    nu.close();
+    expect([s.order, s.row]).toEqual([1, 30]);
+    expect(NUADE_FORMATS.audiosculpture!.followBy).toBe('orderRow');
   });
 });
 
