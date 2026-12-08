@@ -2,6 +2,7 @@ import { useGTUltraStore } from '../../stores/useGTUltraStore';
 import type { GTUltraConfig } from '../../types/instrument/exotic';
 import type { DevilboxSynth } from '../../types/synth';
 import * as Tone from 'tone';
+import { startGTUltraEngine, pushGTUltraInstrument } from './startGTUltraEngine';
 
 const GT_NOTE_NAMES = ['C-', 'C#', 'D-', 'D#', 'E-', 'F-', 'F#', 'G-', 'G#', 'A-', 'A#', 'B-'];
 
@@ -56,21 +57,18 @@ export class GTUltraSynth implements DevilboxSynth {
   /** Push instrument parameters to the WASM engine. */
   setInstrument(config: GTUltraConfig): void {
     const engine = useGTUltraStore.getState().engine;
-    if (!engine) return;
-
-    const i = this._instrumentIndex;
-    engine.setInstrumentAD(i, config.ad);
-    engine.setInstrumentSR(i, config.sr);
-    engine.setInstrumentFirstwave(i, config.firstwave);
-    engine.setInstrumentTablePtr(i, 0, config.wavePtr);   // wave
-    engine.setInstrumentTablePtr(i, 1, config.pulsePtr);   // pulse
-    engine.setInstrumentTablePtr(i, 2, config.filterPtr);  // filter
-    engine.setInstrumentTablePtr(i, 3, config.speedPtr);   // speed
+    // No engine yet: bring-up pushes every GT Ultra instrument from the store
+    if (!engine) { void startGTUltraEngine(); return; }
+    pushGTUltraInstrument(engine, this._instrumentIndex, config);
   }
 
-  triggerAttack(note: string | number, time?: number, _velocity?: number): void {
+  triggerAttack(note: string | number, time?: number, velocity?: number): void {
     const engine = useGTUltraStore.getState().engine;
-    if (!engine) return;
+    if (!engine) {
+      // Standalone (no GoatTracker view open): start the engine, then play this key
+      void startGTUltraEngine().then((e) => { if (e) this.triggerAttack(note, undefined, velocity); });
+      return;
+    }
 
     const numChannels = MAX_CHANNELS_1SID;
     const channel = GTUltraSynth._channelAlloc % numChannels;

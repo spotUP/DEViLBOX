@@ -130,7 +130,12 @@ export class OctaMEDSynth implements DevilboxSynth {
   }
 
   triggerAttack(note?: string | number, time?: number, _velocity?: number): void {
-    if (this._disposed || this._playerHandle < 0) return;
+    if (this._disposed) return;
+    if (this._playerHandle < 0) {
+      // A cold key waits for the voice instead of being dropped (same as FredSynth)
+      if (this._initPromise) void this._initPromise.then(() => { if (this._playerHandle >= 0) this.triggerAttack(note, undefined, _velocity); });
+      return;
+    }
 
     let midiNote: number;
     if (typeof note === 'string') {
@@ -151,7 +156,12 @@ export class OctaMEDSynth implements DevilboxSynth {
   }
 
   triggerRelease(_note?: string | number, time?: number): void {
-    if (this._disposed || this._playerHandle < 0) return;
+    if (this._disposed) return;
+    if (this._playerHandle < 0) {
+      // Keeps order with a queued attack (see triggerAttack)
+      if (this._initPromise) void this._initPromise.then(() => { if (this._playerHandle >= 0) this.triggerRelease(); });
+      return;
+    }
     this.engine.sendMessage({
       type: 'noteOff',
       handle: this._playerHandle,

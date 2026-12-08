@@ -64,7 +64,9 @@ export class JamCrackerSynth implements DevilboxSynth {
       }
       // Convert MIDI note to JamCracker note (1-36): JC note 1 = C-1 = MIDI 24
       const jcNote = Math.max(1, Math.min(36, midiNote - 23));
-      const vol = Math.round((velocity ?? 0.8) * 64);
+      // The .jam instrument table has no volume, so the editor's Volume (0-64) scales the key here.
+      const instVolume = this.instrument()?.jamCracker?.volume ?? DEFAULT_JAMCRACKER.volume;
+      const vol = Math.round((velocity ?? 0.8) * instVolume);
       const preview = this.loadPreview();
       if (preview) {
         preview.then(() => this.engine.noteOn(0, jcNote, vol))
@@ -81,8 +83,8 @@ export class JamCrackerSynth implements DevilboxSynth {
   /** With no song loaded: loads the config's one-instrument module (once per config object) and resolves when it is ready. */
   private loadPreview(): Promise<unknown> | null {
     if (useFormatStore.getState().jamCrackerFileData) return null;
-    const inst = instrumentStore?.getState().instruments.find((i) => i.id === this._instrumentIndex + 1);
-    if (!inst || inst.synthType !== 'JamCrackerSynth') return null;
+    const inst = this.instrument();
+    if (!inst) return null;
     const config = inst.jamCracker ?? DEFAULT_JAMCRACKER;
     if (this.engine.previewConfig === config && previewReady) return previewReady;
     const { bytes } = buildJamBytes({
@@ -93,6 +95,11 @@ export class JamCrackerSynth implements DevilboxSynth {
     previewReady = this.engine.loadTune(bytes.buffer);
     this.engine.previewConfig = config;
     return previewReady;
+  }
+
+  private instrument() {
+    const inst = instrumentStore?.getState().instruments.find((i) => i.id === this._instrumentIndex + 1);
+    return inst?.synthType === 'JamCrackerSynth' ? inst : undefined;
   }
 
   triggerRelease(_note?: string | number, time?: number): void {

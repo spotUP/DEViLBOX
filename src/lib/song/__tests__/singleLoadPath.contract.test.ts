@@ -52,7 +52,7 @@ const ALLOWED: Record<string, string> = {
   'components/tfmx/TFMXView.tsx': 'partial: re-reads the loaded TFMX module\'s patterns after an edit',
   'engine/uade/UADEChipRAMPatternReader.ts': 'partial: live pattern read-back from the playing UADE engine',
   'engine/uade/UADEEngine.ts': 'partial: patterns reconstructed from the loaded UADE song',
-  'engine/gtultra/useGTUltraEngineInit.ts': 'partial: GoatTracker engine owns its song; mirrors its instruments',
+  'engine/gtultra/startGTUltraEngine.ts': 'partial: GoatTracker engine owns its song; mirrors its instruments',
   'lib/file/UnifiedFileLoader.ts': 'partial: DB303 pattern append is an edit of the loaded song, not a load (it adds one pattern after the existing ones, keeps instruments, metadata and the format)',
   'lib/song/songBranches.ts': 'partial: TD-3 pattern APPEND is an edit of the loaded song (replace mode goes through applySong)',
 };

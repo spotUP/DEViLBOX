@@ -213,9 +213,6 @@ export class JamCrackerEngine extends WASMSingletonBase {
 
   /** Trigger a single instrument for preview (0-based instrument index, 1-based note 1-36, velocity 0-64) */
   noteOn(instrument: number, note: number, velocity: number, atTime?: number): void {
-    // stopNativeEngines mutes this shared output on every transport stop and only a song start opens it again, so a
-    // standalone preview key (no song playing) must open it itself or it renders into a closed gain.
-    try { this.output.gain.cancelScheduledValues(0); this.output.gain.setValueAtTime(1, 0); } catch { /* best effort */ }
     this.workletNode?.port.postMessage({ type: 'noteOn', atTime, instrument, note, velocity });
   }
 

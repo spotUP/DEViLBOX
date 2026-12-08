@@ -400,8 +400,26 @@ export async function engineLoadArgs(
 function openEngineOutputGain(instance: { output?: unknown }): void {
   const output = (instance as { output?: { gain?: AudioParam } }).output;
   if (output?.gain) {
-    try { output.gain.setValueAtTime(1, 0); } catch { /* best effort */ }
+    try { output.gain.cancelScheduledValues(0); output.gain.setValueAtTime(1, 0); } catch { /* best effort */ }
   }
+}
+
+/** How long a stopping engine stays muted: the worklet takes the stop message well within this. */
+const STOP_FLUSH_S = 0.1;
+
+/**
+ * Mute a stopping engine's output so nothing leaks while the worklet takes the async stop, then open it again. The
+ * engine singletons are shared with their instrument synths: left closed, every instrument key of that engine (a
+ * standalone instrument in an empty song) rendered into gain 0 until the next song start.
+ */
+function muteOutputForStop(output: GainNode | undefined): void {
+  if (!output?.gain) return;
+  try {
+    const now = output.context.currentTime;
+    output.gain.cancelScheduledValues(0);
+    output.gain.setValueAtTime(0, now);
+    output.gain.setValueAtTime(1, now + STOP_FLUSH_S);
+  } catch { /* best effort */ }
 }
 
 /** Direct routing for engines without a synth in song.instruments (the master path, dub tap, isolation). */
@@ -1204,12 +1222,7 @@ export function stopNativeEngines(
             const inst = ref.getInstance();
             inst.stop();
             unregisterWholeMixDubSend(`native:${desc.synthType}`);
-            // Immediately mute the output gain to prevent audio leaking while
-            // the async stop message is processed by the worklet thread.
-            const output = (inst as unknown as { output?: { gain?: AudioParam } }).output;
-          if (output?.gain) {
-            try { output.gain.setValueAtTime(0, 0); } catch { /* best effort */ }
-          }
+            muteOutputForStop((inst as unknown as { output?: GainNode }).output);
         }
       } catch { /* ignored */ }
     }
@@ -1231,7 +1244,7 @@ export function stopNativeEngines(
     if (UE.hasInstance()) {
       const inst = UE.getInstance();
       inst.stop();
-      try { inst.output.gain.setValueAtTime(0, 0); } catch { /* best effort */ }
+      muteOutputForStop(inst.output);
     }
   }).catch(() => {}));
 
@@ -1366,7 +1379,7 @@ export function resumeNativeEngines(
           // Restore gain muted by stopNativeEngines
           const output = (inst as unknown as { output?: { gain?: AudioParam } }).output;
           if (output?.gain) {
-            try { output.gain.setValueAtTime(1, 0); } catch { /* best effort */ }
+            try { output.gain.cancelScheduledValues(0); output.gain.setValueAtTime(1, 0); } catch { /* best effort */ }
           }
           inst.play();
         }
@@ -1377,7 +1390,7 @@ export function resumeNativeEngines(
           const inst = cls.getInstance();
           const output = (inst as unknown as { output?: { gain?: AudioParam } }).output;
           if (output?.gain) {
-            try { output.gain.setValueAtTime(1, 0); } catch { /* best effort */ }
+            try { output.gain.cancelScheduledValues(0); output.gain.setValueAtTime(1, 0); } catch { /* best effort */ }
           }
           inst.play();
         }
