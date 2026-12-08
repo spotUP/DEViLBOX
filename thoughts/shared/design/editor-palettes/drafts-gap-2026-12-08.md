@@ -1,8 +1,8 @@
 # DRAFTS-R gap table (2026-12-08, measured from palettes.json + formatThemeRegistry)
 
 cards 149
-- done: 123
-- BLOCKED: owner-driven Amiga screenshot round: 18
+- done: 124
+- BLOCKED: owner-driven Amiga screenshot round: 17
 - OPEN: needs a loader key: 4
 - OPEN: better source wanted: 5
 
@@ -114,7 +114,7 @@ cards 149
 | Amiga: Music Maker (Dire Cracks) | registered (palette, 11/17 measured); keys musicmaker,musicmaker4v,musicmaker8v | - | done |
 | JayTrax | registered (palette, 15/17 measured); keys jxs | - | done |
 | MONOTONE | registered (palette, 16/17 measured); keys monotone | - | done |
-| Amiga: StoneTracker | registered (palette, 10/17 measured); keys stonetracker | draft: Chrome measured by PIL from shots/stonetracker.png (200x160 thumbnail; Pouet screenshot, r | BLOCKED: owner-driven Amiga screenshot round |
+| Amiga: StoneTracker | registered (palette, 16/17 measured); keys stonetracker; sample based, no synth editor; own layout (not ProTracker) | - | done (owner shots 2026-12-08, shots/stonetracker-owner.png) |
 | TFM Music Maker | registered (palette, 14/17 measured); keys tfmmusicmaker | - | done (owner 2026-12-08) |
 | NerdTracker II | registered (palette, 15/17 measured); keys ned | - | done |
 | BeRoTracker | registered (palette, 15/17 measured); keys berotracker | - | done |
@@ -175,3 +175,4 @@ cards 149
 - 2026-12-08 second batch: PreTracker re-measured from the owner capture of PreTracker v1.0 (PC tool; the instrument editor capture is version 1.0, old but similar layout); confidence low to medium. Future Composer (already done) re-measured from the three owner FS-UAE captures of V1.4: true black ground, row numbers #cccccc, info byte #5566cc, gradient tail #5599aa, #449999. SunTronic and MCMD: owner decision 2026-12-08, the shared Amiga family look (ProTracker 2.3 palette, Topaz) is final; no editor with a pattern view exists to measure.
 - Game Boy Color: owner 2026-12-08 accepted the hand-picked LSDj-style look as final; draft flag cleared.
 - The older ledger figure "94 fallback cards, 67 copied palettes" is stale. The generator now reports 83 cards on card colours (mostly platform cards, by design) and 40 editors without roles.
+- 2026-12-08 fourth batch: StoneTracker 1.26 re-measured from three owner captures (main screen empty, right edge, demo song with position editor); 16 of 17 roles (no volume column). Sample based: the Samples panel on the main screen is the instrument view, no synth editor. Own layout, not ProTracker; not added to the ProTracker 2.3 layout table.

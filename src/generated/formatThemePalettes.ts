@@ -1460,23 +1460,29 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     },
     "stonetracker": {
       "roles": {
-        "rowBg": "#001049",
-        "rowAltBg": "#111E5C",
-        "note": "#BBBCC8",
-        "instrument": "#BBBCC8",
-        "effect": "#BBBCC8",
-        "effectParam": "#BBBCC8",
-        "rowNumber": "#5F5F5E",
-        "separator": "#4A5CB9",
-        "channelHeaderBg": "#949486",
-        "channelHeaderText": "#5F5F5E",
-        "rowAltBg2": "#111E5C",
-        "cursorRowBg": "#888888",
-        "cursorRowText": "#000000",
-        "cursorBg": "#888888",
+        "rowBg": "#001166",
+        "rowAltBg": "#001166",
+        "rowAltBg2": "#001166",
+        "cursorRowBg": "#999988",
+        "cursorRowText": "#ffffff",
+        "cursorBg": "#ffaaaa",
         "cursorText": "#000000",
-        "volume": "#BBBCC8",
-        "rowNumberBeat": "#5F5F5E"
+        "note": "#7788ff",
+        "instrument": "#5566ff",
+        "effect": "#7788ff",
+        "effectParam": "#7788ff",
+        "rowNumber": "#7788ff",
+        "rowNumberBeat": "#7788ff",
+        "separator": "#999988",
+        "channelHeaderBg": "#999988",
+        "channelHeaderText": "#ffffff",
+        "volume": "#7788ff"
+      },
+      "chrome": {
+        "panel": "#999988",
+        "bevelLight": "#ffffff",
+        "bevelDark": "#000000",
+        "text": "#000000"
       }
     },
     "tfm-music-maker": {
@@ -4749,12 +4755,12 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
   },
   "stonetracker": {
     "bevel": [
-      "#c8ccd3",
-      "#353941"
+      "#ffffff",
+      "#000000"
     ],
-    "shadow": "#353941",
-    "btnBg": "#949484",
-    "btnBorder": "#353941",
+    "shadow": "#000000",
+    "btnBg": "#999988",
+    "btnBorder": "#000000",
     "btnText": "#000000"
   },
   "tfm-music-maker": {
