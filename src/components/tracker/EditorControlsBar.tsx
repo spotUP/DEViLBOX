@@ -258,6 +258,7 @@ export const EditorControlsBar: React.FC<EditorControlsBarProps> = React.memo(({
           <Cpu size={14} className="shrink-0 text-text-secondary" />
           <DropdownButton
             items={hwMenuItems}
+            dataUi="select"
             className="h-6 px-2 bg-dark-bgSecondary text-text-secondary text-[10px] font-mono border border-dark-border rounded cursor-pointer hover:text-text-primary hover:border-accent-highlight/50 transition-colors"
           >
             {hwButtonLabel} ▾

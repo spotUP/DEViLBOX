@@ -25,14 +25,14 @@
 }
 
 /* Button face in the editor's own colours (mock class `btnc`: 2 px border). */
-[data-format-treatments~="buttonFace"] :is(.ft2-btn, .ft2-arrow, [data-ui="button"]) {
+[data-format-treatments~="buttonFace"] :is(.ft2-btn, .ft2-arrow, [data-ui="button"], [data-ui="select"]) {
   border-width: 2px;
   border-style: solid;
   border-radius: 0;
 }
 
 /* Raised buttons: light on top and left, dark on bottom and right; pressed swaps them. */
-[data-format-treatments~="bevel"] :is(.ft2-btn, .ft2-arrow, [data-ui="button"]) {
+[data-format-treatments~="bevel"] :is(.ft2-btn, .ft2-arrow, [data-ui="button"], [data-ui="select"]) {
   border-style: solid;
   border-radius: 0;
 }

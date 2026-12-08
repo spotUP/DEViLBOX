@@ -129,6 +129,7 @@ export const PatternBottomBar: React.FC = () => {
             { id: 'flood', label: 'Flood fill', radio: true, checked: pasteMode === 'flood', onClick: () => setPasteMode('flood') },
             { id: 'insert', label: 'Insert rows', radio: true, checked: pasteMode === 'insert', onClick: () => setPasteMode('insert') },
           ] as MenuItemType[])}
+          dataUi="select"
           className="h-[18px] px-1.5 bg-dark-bgSecondary/50 text-ft2-textDim text-[9px] font-mono border border-dark-border rounded cursor-pointer hover:text-text-primary hover:border-accent-highlight/50 transition-colors"
         >
           {pasteMode === 'overwrite' ? 'Paste' : pasteMode === 'mix' ? 'Mix' : pasteMode === 'flood' ? 'Flood' : 'Insert'} ▾

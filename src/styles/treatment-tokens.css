@@ -32,6 +32,8 @@
   --ft-input-bg: var(--ft-sunken);
   --ft-input-text: var(--ft-value-text, var(--color-text));
   --ft-input-border: transparent;
+  --ft-divider-dark: var(--color-border);
+  --ft-divider-light: var(--color-border-light);
 }
 
 /* Button face in the editor's own colours (mock class `btnc`). */
@@ -54,6 +56,8 @@
 [data-format-treatments~="bevel"] {
   --ft-control-border: var(--ft-bevel-light) var(--ft-bevel-dark) var(--ft-bevel-dark) var(--ft-bevel-light);
   --ft-control-border-active: var(--ft-bevel-dark) var(--ft-bevel-light) var(--ft-bevel-light) var(--ft-bevel-dark);
+  --ft-divider-dark: var(--ft-bevel-dark);
+  --ft-divider-light: var(--ft-bevel-light);
 }
 
 /* No bevels, no shadows: the button is its text on the panel. */
@@ -187,4 +191,56 @@
 :is([data-format-treatments~="panelBevel"], [data-format-treatments~="insetInput"]) body :is(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"]), textarea, select),
 [data-format-treatments~="insetInput"] :is(.ft2-numeric-value, [data-ui="select"]) {
   border-color: var(--ft-input-border);
+}
+
+/*
+ * Dividers: an etched 2px groove in the bevel pair (dark, then light), the same line weight as
+ * the bevelled buttons (owner 2026-12-08: "dividers etc are too thin"). Covers .divider,
+ * .divider-vertical, 1px divider bars (w-px / h-px in a border colour) and side-border separators.
+ * Side-border separators keep their 1px border and add the light half as an inset shadow, so no
+ * layout moves; a surface (bg-*) keeps its panel frame.
+ */
+:is([data-format-treatments~="panelBevel"], [data-format-treatments~="bevel"]) .divider {
+  border-top: 1px solid var(--ft-divider-dark);
+  border-bottom: 1px solid var(--ft-divider-light);
+}
+
+:is([data-format-treatments~="panelBevel"], [data-format-treatments~="bevel"]) .divider-vertical {
+  border-left: 1px solid var(--ft-divider-dark);
+  border-right: 1px solid var(--ft-divider-light);
+}
+
+:is([data-format-treatments~="panelBevel"], [data-format-treatments~="bevel"]) [class~="w-px"]:is([class~="bg-dark-border"], [class~="bg-dark-borderLight"], [class~="bg-border"]):empty {
+  width: 2px;
+  background: linear-gradient(to right, var(--ft-divider-dark) 50%, var(--ft-divider-light) 50%);
+  opacity: 1;
+}
+
+:is([data-format-treatments~="panelBevel"], [data-format-treatments~="bevel"]) [class~="h-px"]:is([class~="bg-dark-border"], [class~="bg-dark-borderLight"], [class~="bg-border"]):empty {
+  height: 2px;
+  background: linear-gradient(var(--ft-divider-dark) 50%, var(--ft-divider-light) 50%);
+  opacity: 1;
+}
+
+:is([data-format-treatments~="panelBevel"], [data-format-treatments~="bevel"]) [class~="border-l"]:is([class~="border-dark-border"], [class~="border-dark-borderLight"]):not([class*="bg-"], button, input) {
+  border-left-color: var(--ft-divider-dark);
+  box-shadow: inset 1px 0 0 var(--ft-divider-light);
+}
+
+:is([data-format-treatments~="panelBevel"], [data-format-treatments~="bevel"]) [class~="border-r"]:is([class~="border-dark-border"], [class~="border-dark-borderLight"]):not([class*="bg-"], button, input) {
+  border-right-color: var(--ft-divider-light);
+  box-shadow: inset -1px 0 0 var(--ft-divider-dark);
+}
+
+/*
+ * Line icons in bitmap-font looks: one screen-aligned 1px stroke with no anti-aliasing, so an icon
+ * reads as pixel lines next to the bitmap font instead of a smooth scaled 2/24 stroke.
+ */
+:is([data-format-treatments~="panelBevel"], [data-format-treatments~="pixelFont"]) svg.lucide {
+  shape-rendering: crispEdges;
+}
+
+:is([data-format-treatments~="panelBevel"], [data-format-treatments~="pixelFont"]) svg.lucide > * {
+  vector-effect: non-scaling-stroke;
+  stroke-width: 1px;
 }
