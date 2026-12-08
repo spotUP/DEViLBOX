@@ -1,9 +1,9 @@
 # nuade - vendored upstream
 
 - Repository: https://github.com/emoon/nuade (Daniel Collin / emoon, MIT)
-- Pinned commit: b59fcd55567f891b25555c9cf67ce45efd4977c9
-- Pin date: 2026-11-27
-- Tarball sha256 (`gh api repos/emoon/nuade/tarball/<sha>`): 74f519252d48f719868b8a4f1f7b99d60deb44d5c24a024177ec4591392a441d
+- Pinned commit: 91123c587d34161de5ada7c24d390144d35dac46
+- Pin date: 2026-12-08
+- Tarball sha256 (`gh api repos/emoon/nuade/tarball/<sha>`): 3543e93f73dbb91d438d75e371562981401cd24ab84c87ed915bb3734296b967
 - DEViLBOX changes: none. Everything of ours lives in `nuade-wasm/` (shim, CMake, build script). A fix this tree needs goes
   upstream as a PR and, until merged, as `nuade-wasm/patches/NNNN-*.patch` applied by `nuade-wasm/build.sh`.
 - Bump: `third-party/nuade/update.sh <sha>` re-fetches, rewrites this file and lists the `players/<id>` directories that
@@ -17,3 +17,7 @@
   table; the router forces a player id, so they claim no file). Removed: none (symphonie was never a nuade player; upstream
   3a06efbac8 only notes it is left to libopenmpt). Patches: 0001/0003/0004/0005 apply unchanged; 0002 refreshed (medley.c
   tail moved). Measurements: PENDING (rebuild + nuade-compare, see thoughts/spot/todos.md NUADE-BUMP).
+- 2026-12-08 bump b59fcd555675 -> 91123c587d34 (19 commits: end-of-song fixes, memory safety, 68k translation fixes; 63 player
+  dirs). New player: sidmon1 (not wired in the format table). Patches 0001-0006 all still apply cleanly (none upstreamed).
+  Re-measured: the 37 rows that defaulted to UADE plus every table row of a changed player (80 ids), see
+  thoughts/spot/todos.md NUADE-DEFAULTS.

@@ -443,7 +443,7 @@ static uint8_t do_new_line(FredModule* m, int chan_idx) {
 
     // For channels that does not contain any notes, mark them as done immediately
     if (!m->has_notes[m->current_song * 4 + chanInfo->chan_num])
-        m->end_reached[chanInfo->chan_num] = true;
+        m->end_reached_mask |= 1 << chanInfo->chan_num;
 
     // Get the current track position
     uint16_t track_pos = chanInfo->track_position;
@@ -599,7 +599,7 @@ static uint8_t do_new_line(FredModule* m, int chan_idx) {
                     // A position list that never reaches a track leaves the channel silent.
                     if (steps >= FRED_POSITION_STEP_LIMIT || chanInfo->position >= FRED_POSITION_COUNT) {
                         chanInfo->track_duration = 0xffff;
-                        m->end_reached[chanInfo->chan_num] = true;
+                        m->end_reached_mask |= 1 << chanInfo->chan_num;
                         mix_mute(mc);
                         return 1;
                     }
@@ -610,7 +610,7 @@ static uint8_t do_new_line(FredModule* m, int chan_idx) {
                         m->current_tempo = m->start_tempos[m->current_song];
 
                         // Tell that the channel has ended
-                        m->end_reached[chanInfo->chan_num] = true;
+                        m->end_reached_mask |= 1 << chanInfo->chan_num;
                         continue;
                     }
 
@@ -621,7 +621,7 @@ static uint8_t do_new_line(FredModule* m, int chan_idx) {
 
                         // Do we jump back in the song
                         if (chanInfo->position < old_position)
-                            m->end_reached[chanInfo->chan_num] = true;
+                            m->end_reached_mask |= 1 << chanInfo->chan_num;
 
                         continue;
                     }
@@ -692,11 +692,9 @@ static void play_tick(FredModule* m) {
     }
 
     // Check if any channel wrapped (end detection)
-    for (int i = 0; i < 4; i++) {
-        if (m->end_reached[i]) {
-            m->loop_count++;
-            m->end_reached[i] = false;
-        }
+    if (m->end_reached_mask == 0xf) {
+        m->loop_count++;
+        m->end_reached_mask = 0;
     }
 }
 
@@ -710,9 +708,9 @@ static void initialize_sound(FredModule* m, int song_number) {
     m->current_song = song_number;
     m->current_tempo = m->start_tempos[song_number];
     m->loop_count = 0;
+    m->end_reached_mask = 0;
 
     for (int i = 0; i < 4; i++) {
-        m->end_reached[i] = false;
         m->last_note[i] = -1;
         m->last_instrument[i] = -1;
 
@@ -1523,7 +1521,7 @@ static uint8_t* convert_fred_final(const uint8_t* mod, size_t mod_len, size_t* o
         uint8_t test_inst = mod[inst_pos + 39]; // 4 + 2 + 33 = 39
 
         // The table ends where the first sample starts; an instrument that ends exactly there still belongs to it.
-        if (inst_pos + 64 > (size_t)min_sample_offset)
+        if (min_sample_offset < 0 || inst_pos + 64 > (size_t)min_sample_offset)
             break;
 
         if (test_inst != 0xFF) {
@@ -1821,14 +1819,14 @@ int fred_replace_module(FredModule* module, const uint8_t* data, size_t size) {
     for (int ch = 0; ch < 4; ch++) {
         FredChannelInfo* c = &module->channels[ch];
         FredMixChannel* mc = &module->mix_channels[ch];
-        int8_t idx = c->position_table ? c->position_table[c->position] : 0;
+        int8_t idx = (c->position_table && c->position < FRED_POSITION_COUNT) ? c->position_table[c->position] : 0;
         int track = idx < 0 ? 0 : idx;
         const uint8_t* old_t = module->tracks[track];
         int cur_tick
             = track_lines_before(old_t, module->track_sizes[track], c->track_position) * tempo - c->track_duration;
 
         c->position_table = next->positions[module->current_song][ch];
-        int8_t nidx = c->position_table[c->position];
+        int8_t nidx = c->position < FRED_POSITION_COUNT ? c->position_table[c->position] : 0;
         int ntrack = nidx < 0 ? 0 : nidx;
         c->track_table = next->tracks[ntrack];
         track_seek(c->track_table, next->track_sizes[ntrack], tempo, cur_tick, &c->track_position, &c->track_duration);

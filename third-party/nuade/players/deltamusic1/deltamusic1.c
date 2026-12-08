@@ -154,16 +154,16 @@ static void dm1_sound_table_handler(Dm1Module* m, int channel_number, Dm1Channel
         } else {
             channel->sound_table_counter++;
 
-            data *= 32;
+            uint32_t offset = (uint32_t)data * 32U;
 
             if (channel->retrigger_sound) {
-                ch_play_sample(channel, inst, data, inst->sample_length);
+                ch_play_sample(channel, inst, offset, inst->sample_length);
                 channel->retrigger_sound = false;
             } else {
-                ch_set_sample_data(channel, inst, data, inst->sample_length);
+                ch_set_sample_data(channel, inst, offset, inst->sample_length);
             }
 
-            ch_set_loop_with_data(channel, inst, data, inst->sample_length);
+            ch_set_loop_with_data(channel, inst, offset, inst->sample_length);
             break;
         }
     }
@@ -178,21 +178,19 @@ static void dm1_portamento_handler(Dm1ChannelInfo* channel, Dm1Instrument* inst)
         if (channel->period == 0)
             channel->period = (uint16_t)(dm1_period(channel->frequency_data) + channel->bend_rate_frequency);
         else {
-            uint16_t period = channel->period;
-            uint16_t wanted_period = (uint16_t)(dm1_period(channel->frequency_data) + channel->bend_rate_frequency);
+            int32_t period = channel->period;
+            int32_t wanted_period = (uint16_t)(dm1_period(channel->frequency_data) + channel->bend_rate_frequency);
 
             if (period > wanted_period) {
                 period -= inst->portamento;
                 if (period < wanted_period)
-                    channel->period = wanted_period;
-                else
-                    channel->period = period;
+                    period = wanted_period;
+                channel->period = (uint16_t)period;
             } else if (period < wanted_period) {
                 period += inst->portamento;
                 if (period > wanted_period)
-                    channel->period = wanted_period;
-                else
-                    channel->period = period;
+                    period = wanted_period;
+                channel->period = (uint16_t)period;
             }
         }
     }
@@ -464,7 +462,7 @@ static void dm1_calculate_frequency(Dm1Module* m, int channel_number, Dm1Channel
 
             if (channel->track_counter >= channel->track_length) {
                 channel->track_counter = 0;
-                m->end_reached[channel_number] = true;
+                m->end_reached_mask |= 1 << channel_number;
             }
 
             // A song made only of jumps would never leave this loop: give up after one pass over the track.
@@ -481,7 +479,7 @@ static void dm1_calculate_frequency(Dm1Module* m, int channel_number, Dm1Channel
                     channel->track_counter = 0;
 
                 if (channel->track_counter < old_track_counter)
-                    m->end_reached[channel_number] = true;
+                    m->end_reached_mask |= 1 << channel_number;
             }
 
             channel->transpose = new_track.transpose;
@@ -568,15 +566,10 @@ static void play_tick(Dm1Module* m) {
         dm1_calculate_frequency(m, i, &m->channels[i]);
 
     // Check for end reached on any channel
-    bool ended = false;
-    for (int i = 0; i < 4; i++) {
-        if (m->end_reached[i]) {
-            ended = true;
-            m->end_reached[i] = false;
-        }
-    }
-    if (ended)
+    if (m->end_reached_mask == 0xf) {
         m->loop_count++;
+        m->end_reached_mask = 0;
+    }
 }
 
 // Initialize sound
@@ -614,8 +607,7 @@ static bool initialize_sound(Dm1Module* m) {
     }
 
     m->loop_count = 0;
-    for (int i = 0; i < 4; i++)
-        m->end_reached[i] = false;
+    m->end_reached_mask = 0;
 
     for (int i = 0; i < 4; i++) {
         Dm1ChannelInfo* ch = &m->channels[i];
@@ -671,7 +663,9 @@ static bool dm1_load(Dm1Module* m, const uint8_t* data, size_t size) {
     reader_init(&reader, data, size);
 
     // Check mark
-    uint8_t mark[4];
+    if (size < 4)
+        return false;
+    uint8_t mark[4] = { 0 };
     reader_read(&reader, mark, 4);
     if (memcmp(mark, "ALL ", 4) != 0)
         return false;
@@ -690,6 +684,8 @@ static bool dm1_load(Dm1Module* m, const uint8_t* data, size_t size) {
     // Read the tracks
     for (int i = 0; i < 4; i++) {
         uint32_t length = track_lengths[i] / 2;
+        if (length > UINT16_MAX)
+            return false;
         m->tracks[i] = (Dm1Track*)calloc(length + 1, sizeof(Dm1Track));
         if (m->tracks[i] == nullptr)
             return false;
@@ -860,7 +856,7 @@ bool dm1_probe(const uint8_t* data, size_t size) {
     uint64_t total = DM1_HEADER_SIZE;
     for (int i = 0; i < DM1_CHANNELS; i++) {
         const uint32_t track_length = read_be32(data + 4 + i * 4);
-        if (track_length == 0 || (track_length & 1) != 0)
+        if (track_length == 0 || (track_length & 1) != 0 || track_length / 2 > UINT16_MAX)
             return false;
         total += track_length;
     }

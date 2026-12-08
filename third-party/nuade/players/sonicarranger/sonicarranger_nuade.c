@@ -95,7 +95,8 @@ static uint32_t sonicarranger_voice_info(void* user_data, NuadeVoiceInfo* out, u
 
 // The rows of the pattern a position asks for: the count it carries, else the subsong's; none outside the song.
 static uint32_t sonicarranger_rows(const SaModule* module, const NuadePosition* at) {
-    if ((int)at->order >= sa_get_num_positions(module)) {
+    const int count = sa_get_num_positions(module);
+    if (count <= 0 || at->order >= (uint32_t)count) {
         return 0;
     }
     return at->rows != 0 ? at->rows : (uint32_t)sa_track_rows(module);
@@ -143,8 +144,11 @@ static NuadePatternCell sonicarranger_cell(const void* ctx, uint32_t order, uint
 static uint32_t sonicarranger_tracker_cells(void* user_data, const NuadePosition* at, uint32_t channel, int32_t row_lo,
                                             int32_t row_hi, NuadePatternCell* out, uint32_t cap) {
     const SaModule* module = (const SaModule*)user_data;
-    return nuade_tracker_fill(at, SA_VOICES, sonicarranger_rows(module, at), channel, row_lo, row_hi, out, cap,
-                              sonicarranger_cell, module);
+    const uint32_t rows = sonicarranger_rows(module, at);
+    if (rows == 0) {
+        return 0;
+    }
+    return nuade_tracker_fill(at, SA_VOICES, rows, channel, row_lo, row_hi, out, cap, sonicarranger_cell, module);
 }
 
 static uint32_t sonicarranger_sample_count(void* user_data) {

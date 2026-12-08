@@ -1213,11 +1213,15 @@ static bool load_sample_info(DwModule* m, DwStream* stream) {
 // LoadSampleData
 
 static bool load_sample_data(DwModule* m, DwStream* stream) {
+    if (m->sample_data_offset < 0 || (size_t)m->sample_data_offset > stream->size)
+        return false;
     stream_seek(stream, (size_t)m->sample_data_offset);
 
     for (int i = 0; i < m->number_of_samples; i++) {
         DwSample* sample = &m->samples[i];
 
+        if (stream->size - stream->pos < 6)
+            return false;
         sample->length = stream_read_be32(stream);
 
         uint16_t frequency = stream_read_be16(stream);
@@ -1225,7 +1229,7 @@ static bool load_sample_data(DwModule* m, DwStream* stream) {
             frequency = 1; // Avoid division by zero
         sample->fine_tune_period = (uint16_t)(3579545U / frequency);
 
-        if (stream->pos + sample->length > stream->size)
+        if (sample->length > stream->size - stream->pos)
             return false;
 
         sample->data_size = sample->length;
@@ -1340,7 +1344,7 @@ static void initialize_sound(DwModule* m, int sub_song) {
 
     m->ended = false;
     m->loop_count = 0;
-    m->end_reached_count = 0;
+    m->end_reached_mask = 0;
 }
 
 // Paula channel helpers
@@ -1428,10 +1432,10 @@ static void handle_end_of_track_effect(DwModule* m, DwChannelInfo* ch) {
         ch->current_position = (uint16_t)(ch->restart_position + 1);
 
         // OnEndReached per channel
-        m->end_reached_count++;
-        if (m->end_reached_count >= (uint32_t)m->number_of_channels) {
-            if (m->end_reached_count % (uint32_t)m->number_of_channels == 0)
-                m->loop_count++;
+        m->end_reached_mask |= 1u << ch->channel_number;
+        if (m->end_reached_mask == (1u << m->number_of_channels) - 1u) {
+            m->loop_count++;
+            m->end_reached_mask = 0;
 
             m->playing_info.transpose = 0;
             m->playing_info.volume_fade_speed = 0;

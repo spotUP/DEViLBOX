@@ -294,16 +294,20 @@ static void dss_play_sample(DssVoiceInfo* v, DssChannel* c) {
 static void dss_do_portamento(DssVoiceInfo* v, DssChannel* c) {
     if (v->portamento_end_period != 0) {
         if (v->portamento_direction) {
-            v->pitch_period -= v->portamento_speed;
-            if (v->pitch_period <= v->portamento_end_period) {
+            int32_t period = (int32_t)v->pitch_period - (int32_t)v->portamento_speed;
+            if (period <= (int32_t)v->portamento_end_period) {
                 v->pitch_period = v->portamento_end_period;
                 v->portamento_end_period = 0;
+            } else {
+                v->pitch_period = (uint16_t)period;
             }
         } else {
-            v->pitch_period += v->portamento_speed;
-            if (v->pitch_period >= v->portamento_end_period) {
+            int32_t period = (int32_t)v->pitch_period + (int32_t)v->portamento_speed;
+            if (period >= (int32_t)v->portamento_end_period) {
                 v->pitch_period = v->portamento_end_period;
                 v->portamento_end_period = 0;
+            } else {
+                v->pitch_period = (uint16_t)period;
             }
         }
 
@@ -324,28 +328,30 @@ static void dss_eff_arpeggio(DssModule* m, DssVoiceInfo* v, DssChannel* c) {
         return;
     }
     int arp_offset = (arp == 1) ? (v->effect_arg & 0x0f) : (v->effect_arg >> 4);
-    (void)arp_offset;
-    // Find period in table and offset
+    uint16_t min_period = dss_period_limits[v->fine_tune][1];
     for (int i = 0; i < 48; i++) {
-        uint16_t p = dss_periods[v->fine_tune][i];
-        if (p == dss_period_limits[v->fine_tune][1] || p == v->pitch_period) {
-            dss_ch_set_period(c, p);
+        int idx = i + arp_offset;
+        uint16_t arped = idx < 48 ? dss_periods[v->fine_tune][idx] : min_period;
+        if (arped == min_period || dss_periods[v->fine_tune][i] == v->pitch_period) {
+            dss_ch_set_period(c, arped);
             break;
         }
     }
 }
 
 static void dss_eff_slide_up(DssModule* m, DssVoiceInfo* v, DssChannel* c) {
-    v->pitch_period -= v->effect_arg;
-    if (v->pitch_period < dss_period_limits[v->fine_tune][1])
-        v->pitch_period = dss_period_limits[v->fine_tune][1];
+    int32_t period = (int32_t)v->pitch_period - (int32_t)v->effect_arg;
+    if (period < (int32_t)dss_period_limits[v->fine_tune][1])
+        period = dss_period_limits[v->fine_tune][1];
+    v->pitch_period = (uint16_t)period;
     dss_apply_pitch_period(m, v, c);
 }
 
 static void dss_eff_slide_down(DssModule* m, DssVoiceInfo* v, DssChannel* c) {
-    v->pitch_period += v->effect_arg;
-    if (v->pitch_period > dss_period_limits[v->fine_tune][0])
-        v->pitch_period = dss_period_limits[v->fine_tune][0];
+    int32_t period = (int32_t)v->pitch_period + (int32_t)v->effect_arg;
+    if (period > (int32_t)dss_period_limits[v->fine_tune][0])
+        period = dss_period_limits[v->fine_tune][0];
+    v->pitch_period = (uint16_t)period;
     dss_apply_pitch_period(m, v, c);
 }
 
@@ -910,6 +916,7 @@ static void dss_initialize_sound(DssModule* m, int start_pos) {
 
     for (int i = 0; i < 4; i++) {
         memset(&m->voices[i], 0, sizeof(DssVoiceInfo));
+        m->voices[i].loop_row = -1;
         memset(&m->channels[i], 0, sizeof(DssChannel));
     }
 
@@ -1085,7 +1092,15 @@ DssVoiceState dss_voice_state(const DssModule* module, int channel) {
 }
 
 DssCell dss_pattern_cell(const DssModule* module, int position, int channel, int row) {
-    const DssTrackLine* line = &module->patterns[module->positions[position]].tracks[channel][row];
+    if (module == nullptr || position < 0 || position >= module->num_positions || channel < 0 || channel >= 4 || row < 0
+        || row >= 64) {
+        return (DssCell) { 0 };
+    }
+    const int pattern = module->positions[position];
+    if (pattern < 0 || pattern >= module->num_patterns) {
+        return (DssCell) { 0 };
+    }
+    const DssTrackLine* line = &module->patterns[pattern].tracks[channel][row];
     return (DssCell) {
         .period = line->period, .sample = line->sample, .effect = (uint8_t)line->effect, .effect_arg = line->effect_arg
     };

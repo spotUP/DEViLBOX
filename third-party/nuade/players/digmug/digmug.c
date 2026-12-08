@@ -429,7 +429,7 @@ static void initialize_sound(DmModule* m, int song_number) {
     int real_sub_song = m->sub_song_mapping[song_number];
     m->current_sub_song = &m->sub_songs[real_sub_song];
 
-    m->speed = m->current_sub_song->song_speed;
+    m->speed = m->current_sub_song->song_speed != 0 ? m->current_sub_song->song_speed : 1;
     m->current_speed
         = (uint16_t)(((m->current_sub_song->song_speed & 0x0f) << 4) | (m->current_sub_song->song_speed & 0x0f));
     m->new_pattern = true;
@@ -798,9 +798,12 @@ static void play_it(DmModule* m) {
     m->new_pattern = false;
     m->new_row = false;
 
-    m->speed--;
+    if (m->speed > 0)
+        m->speed--;
     if (m->speed == 0) {
         m->speed = (uint16_t)((m->current_speed) & 0x0f);
+        if (m->speed == 0)
+            m->speed = 1;
         change_speed(m, (uint16_t)(((m->current_speed & 0x0f) << 4) | ((m->current_speed & 0xf0) >> 4)));
 
         m->new_row = true;
@@ -1164,6 +1167,9 @@ static bool init_player(DmModule* m) {
             m->sub_song_mapping[idx++] = i;
     }
 
+    if (m->sub_song_count > 0)
+        m->current_sub_song = &m->sub_songs[m->sub_song_mapping[0]];
+
     return true;
 }
 
@@ -1340,8 +1346,13 @@ static bool init_playback_copies(DmModule* m) {
             return false;
         for (uint32_t i = 0; i < m->number_of_waveforms; i++) {
             m->play_waveforms[i] = (int8_t*)calloc(DM_WAVEFORM_SIZE, sizeof(int8_t));
-            if (!m->play_waveforms[i])
+            if (!m->play_waveforms[i]) {
+                for (uint32_t j = 0; j < i; j++)
+                    free(m->play_waveforms[j]);
+                free(m->play_waveforms);
+                m->play_waveforms = nullptr;
                 return false;
+            }
         }
     }
     if (m->number_of_instruments > 0)
@@ -1646,13 +1657,26 @@ DmVoiceState dm_voice_state(const DmModule* module, int channel) {
 
 DmPatternCell dm_pattern_cell(const DmModule* module, int position, int channel, int row) {
     DmPatternCell cell = { 0 };
-    if (module->current_sub_song == nullptr || position < 0 || position >= module->song_length)
+    if (module->current_sub_song == nullptr || module->tracks == nullptr || position < 0
+        || position >= module->song_length || channel < 0 || channel >= dm_channel_count(module) || row < 0
+        || row >= 64) {
         return cell;
+    }
     const DmSequence* sequence;
-    if (module->module_type == DM_TYPE_DIGITAL_MUGICIAN || channel < 3)
+    if (module->module_type == DM_TYPE_DIGITAL_MUGICIAN || channel < 3) {
+        if (module->current_sequence == nullptr || position >= (int)module->current_sequence_len) {
+            return cell;
+        }
         sequence = &module->current_sequence[channel * module->current_sequence_len + position];
-    else
+    } else {
+        if (module->current_sequence2 == nullptr || position >= (int)module->current_sequence2_len) {
+            return cell;
+        }
         sequence = &module->current_sequence2[(channel - 3) * module->current_sequence2_len + position];
+    }
+    if (sequence->track_number >= module->number_of_tracks) {
+        return cell;
+    }
     const DmTrackRow* r = &module->tracks[sequence->track_number].rows[row];
     return (DmPatternCell) {
         .note = r->note, .instrument = r->instrument, .effect = r->effect, .effect_arg = r->effect_param

@@ -729,7 +729,7 @@ static void update_effects(SaModule* m);
 static void update_voice_effect(SaModule* m, SaVoiceInfo* voice, SaChannel* channel);
 static SaPeriodInfo do_arpeggio(SaModule* m, SaVoiceInfo* voice, SaInstrument* instr);
 static void do_portamento(SaPeriodInfo* pi, SaVoiceInfo* voice);
-static void do_vibrato(SaPeriodInfo* pi, SaVoiceInfo* voice, SaInstrument* instr);
+static void do_vibrato(SaPeriodInfo* pi, SaVoiceInfo* voice);
 static void do_amf(SaModule* m, SaPeriodInfo* pi, SaVoiceInfo* voice, SaInstrument* instr);
 static void do_slide(SaModule* m, SaPeriodInfo* pi, SaVoiceInfo* voice);
 static void do_adsr(SaModule* m, SaVoiceInfo* voice, SaChannel* channel, SaInstrument* instr);
@@ -1002,7 +1002,7 @@ static void play_sample_instrument(SaModule* m, SaVoiceInfo* voice, SaChannel* c
         uint32_t loop_length = 0;
 
         if (instr->repeat_length == 0)
-            loop_length = instr->waveform_length;
+            loop_length = instr->waveform_length * 2U;
         else if (instr->repeat_length != 1) {
             play_length += instr->repeat_length;
 
@@ -1015,8 +1015,12 @@ static void play_sample_instrument(SaModule* m, SaVoiceInfo* voice, SaChannel* c
         if (play_length > data_len)
             play_length = data_len;
 
-        if ((loop_start + loop_length) > play_length)
+        if (loop_start >= play_length) {
+            loop_start = 0;
+            loop_length = 0;
+        } else if (loop_length > play_length - loop_start) {
             loop_length = play_length - loop_start;
+        }
 
         if (play_length > 0) {
             channel_play_sample(channel, data, play_length);
@@ -1144,7 +1148,7 @@ static void update_voice_effect(SaModule* m, SaVoiceInfo* voice, SaChannel* chan
 
     SaPeriodInfo pi = do_arpeggio(m, voice, instr);
     do_portamento(&pi, voice);
-    do_vibrato(&pi, voice, instr);
+    do_vibrato(&pi, voice);
     do_amf(m, &pi, voice, instr);
     do_slide(m, &pi, voice);
 
@@ -1243,16 +1247,16 @@ static void do_portamento(SaPeriodInfo* pi, SaVoiceInfo* voice) {
 
 // DoVibrato
 
-static void do_vibrato(SaPeriodInfo* pi, SaVoiceInfo* voice, SaInstrument* instr) {
+static void do_vibrato(SaPeriodInfo* pi, SaVoiceInfo* voice) {
     if (voice->vibrato_delay != 255) {
         if (voice->vibrato_delay == 0) {
             int8_t vib_val = s_vibrato[voice->vibrato_position];
-            uint16_t vib_level = instr->vibrato_level;
+            uint16_t vib_level = voice->vibrato_level;
 
             if (vib_val != 0 && vib_level != 0)
                 pi->period += (uint16_t)((vib_val * 4) / (int16_t)vib_level);
 
-            voice->vibrato_position = (uint16_t)((voice->vibrato_position + instr->vibrato_speed) & 0xff);
+            voice->vibrato_position = (uint16_t)((voice->vibrato_position + voice->vibrato_speed) & 0xff);
         } else
             voice->vibrato_delay--;
     }
@@ -2062,8 +2066,8 @@ SaCell sa_pattern_cell(const SaModule* module, int position, int channel, int ro
     if (position < 0 || position >= module->num_positions || channel < 0 || channel >= SA_VOICES || row < 0) {
         return (SaCell) { 0 };
     }
-    const int index = module->positions[position][channel].start_track_row + row;
-    if (index >= module->num_track_lines) {
+    const uint64_t index = (uint64_t)module->positions[position][channel].start_track_row + (uint64_t)row;
+    if (index >= (uint64_t)module->num_track_lines) {
         return (SaCell) { 0 };
     }
     const SaTrackLine* line = &module->track_lines[index];
@@ -2196,7 +2200,7 @@ bool sa_instrument_pcm(const SaModule* module, int inst, const int8_t** data, ui
     uint32_t start = 0;
     uint32_t loop = 0;
     if (in->repeat_length == 0) {
-        loop = in->waveform_length;
+        loop = in->waveform_length * 2U;
     } else if (in->repeat_length != 1) {
         play_length += in->repeat_length;
         start = in->waveform_length * 2U;
@@ -2207,8 +2211,12 @@ bool sa_instrument_pcm(const SaModule* module, int inst, const int8_t** data, ui
         play_length = module->sample_lengths[in->waveform_number];
     if (play_length == 0)
         return false;
-    if (start + loop > play_length)
-        loop = play_length > start ? play_length - start : 0;
+    if (loop == 0 || start >= play_length) {
+        start = 0;
+        loop = 0;
+    } else if (loop > play_length - start) {
+        loop = play_length - start;
+    }
     *data = module->sample_data[in->waveform_number];
     *length = play_length;
     *loop_start = start;

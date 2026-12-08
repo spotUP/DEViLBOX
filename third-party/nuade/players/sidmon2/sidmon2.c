@@ -283,6 +283,14 @@ static size_t sample_alloc_size(const Sd2Sample* smp) {
     return smp->length != 0 ? smp->length : 4;
 }
 
+static void free_partial_samples(Sd2Sample* samps, int count, Sd2SampleNegateInfo* negates) {
+    for (int j = 0; j < count; j++) {
+        free(samps[j].sample_data);
+    }
+    free(samps);
+    free(negates);
+}
+
 static bool load_samples(const uint8_t* data, size_t size, uint32_t sample_offset, uint16_t num_samples,
                          uint32_t info_offset, uint32_t info_length, Sd2Sample** out_samples,
                          Sd2SampleNegateInfo** out_negate) {
@@ -339,13 +347,21 @@ static bool load_samples(const uint8_t* data, size_t size, uint32_t sample_offse
     for (int i = 0; i < num_samples; i++) {
         if (samps[i].length == 0) {
             samps[i].sample_data = (int8_t*)calloc(4, 1);
+            if (samps[i].sample_data == nullptr) {
+                free_partial_samples(samps, i, negates);
+                return false;
+            }
             continue;
         }
         if (sdata_pos + samps[i].length > size) {
             // Truncate or fail
             uint32_t avail = (sdata_pos < size) ? (uint32_t)(size - sdata_pos) : 0;
             samps[i].sample_data = (int8_t*)calloc(samps[i].length, 1);
-            if (samps[i].sample_data != nullptr && avail > 0) {
+            if (samps[i].sample_data == nullptr) {
+                free_partial_samples(samps, i, negates);
+                return false;
+            }
+            if (avail > 0) {
                 memcpy(samps[i].sample_data, data + sdata_pos, avail);
             }
             sdata_pos += samps[i].length;
@@ -353,12 +369,7 @@ static bool load_samples(const uint8_t* data, size_t size, uint32_t sample_offse
         }
         samps[i].sample_data = (int8_t*)malloc(samps[i].length);
         if (samps[i].sample_data == nullptr) {
-            // cleanup
-            for (int j = 0; j < i; j++) {
-                free(samps[j].sample_data);
-            }
-            free(samps);
-            free(negates);
+            free_partial_samples(samps, i, negates);
             return false;
         }
         memcpy(samps[i].sample_data, data + sdata_pos, samps[i].length);
@@ -459,6 +470,14 @@ static bool sd2_parse(Sd2Module* mod, const uint8_t* data, size_t size) {
     if (!load_instruments(data, size, block_offsets[3], block_lengths[3], &mod->instruments, &mod->instrument_count)) {
         return false;
     }
+    mod->play_instruments
+        = (Sd2Instrument*)calloc(mod->instrument_count > 0 ? (size_t)mod->instrument_count : 1, sizeof(Sd2Instrument));
+    if (mod->play_instruments == nullptr) {
+        return false;
+    }
+    if (mod->instrument_count > 0) {
+        memcpy(mod->play_instruments, mod->instruments, (size_t)mod->instrument_count * sizeof(Sd2Instrument));
+    }
 
     // Load samples
     mod->sample_count = num_samples;
@@ -535,7 +554,7 @@ static void voice_render_mute(Sd2VoiceRender* vr) {
 // of the module and, past that, zeros.
 static Sd2Instrument* select_instrument(Sd2Module* mod, Sd2VoiceInfo* vi, uint8_t index) {
     if (index < mod->instrument_count) {
-        return &mod->instruments[index];
+        return &mod->play_instruments[index];
     }
     uint8_t raw[INSTRUMENT_SIZE] = { 0 };
     const uint64_t start = (uint64_t)mod->instruments_offset + (uint64_t)index * INSTRUMENT_SIZE;
@@ -586,6 +605,9 @@ static void reset_playback_samples(Sd2Module* mod) {
         memcpy(smp->play_data, smp->sample_data, sample_alloc_size(smp));
     }
     memcpy(mod->play_negate_info, mod->sample_negate_info, (size_t)mod->sample_count * sizeof(Sd2SampleNegateInfo));
+    if (mod->instrument_count > 0) {
+        memcpy(mod->play_instruments, mod->instruments, (size_t)mod->instrument_count * sizeof(Sd2Instrument));
+    }
 }
 
 static void init_sound(Sd2Module* mod) {
@@ -1317,6 +1339,7 @@ void sd2_destroy(Sd2Module* mod) {
     free(mod->image);
 
     free(mod->instruments);
+    free(mod->play_instruments);
 
     if (mod->samples != nullptr) {
         for (int i = 0; i < mod->sample_count; i++) {
@@ -1688,7 +1711,7 @@ void sd2_preview_note_on(Sd2Module* mod, int instrument, int note, int velocity)
     vi->current_effect_arg = 0;
 
     // Set instrument
-    vi->instrument = &mod->instruments[instrument];
+    vi->instrument = &mod->play_instruments[instrument];
     Sd2Instrument* inst = vi->instrument;
 
     // Look up sample from waveform list
@@ -1775,8 +1798,8 @@ uint32_t sd2_serialize(const Sd2Module* mod, uint8_t** out_data) {
     // Block 0-2: sequence data (position, noteTranspose, instrumentTranspose)
     uint32_t seq_block_len = pos_table_len; // same for all 3 passes
 
-    // Block 3: instruments (32 bytes each, instrument 0 excluded from file)
-    uint32_t instr_count = (uint32_t)(mod->instrument_count > 0 ? mod->instrument_count - 1 : 0);
+    // Block 3: instruments (32 bytes each)
+    uint32_t instr_count = (uint32_t)mod->instrument_count;
     uint32_t instr_block_len = instr_count * 32;
 
     // Block 4: waveform lists (16 bytes each)
@@ -1796,8 +1819,13 @@ uint32_t sd2_serialize(const Sd2Module* mod, uint8_t** out_data) {
 
     // Block 9: track data (re-encode all tracks)
     // First pass: compute track data sizes
-    uint32_t* track_sizes = (uint32_t*)calloc((uint32_t)mod->track_count, sizeof(uint32_t));
-    uint8_t** track_encoded = (uint8_t**)calloc((uint32_t)mod->track_count, sizeof(uint8_t*));
+    uint32_t* track_sizes = (uint32_t*)calloc(mod->track_count > 0 ? (size_t)mod->track_count : 1, sizeof(uint32_t));
+    uint8_t** track_encoded = (uint8_t**)calloc(mod->track_count > 0 ? (size_t)mod->track_count : 1, sizeof(uint8_t*));
+    if (track_sizes == nullptr || track_encoded == nullptr) {
+        free(track_sizes);
+        free(track_encoded);
+        return 0;
+    }
     // 64-bit: overlapping tracks in a damaged file can add up to more than 4 GiB.
     uint64_t tracks_total_len = 0;
 
@@ -1933,8 +1961,8 @@ uint32_t sd2_serialize(const Sd2Module* mod, uint8_t** out_data) {
         }
     }
 
-    // -- Block 3: instruments (32 bytes each, skip instrument 0) --
-    for (int i = 1; i < mod->instrument_count; i++) {
+    // -- Block 3: instruments (32 bytes each) --
+    for (int i = 0; i < mod->instrument_count; i++) {
         Sd2Instrument* inst = &mod->instruments[i];
         write_u8(buf, &p, inst->waveform_list_number);
         write_u8(buf, &p, inst->waveform_list_length);

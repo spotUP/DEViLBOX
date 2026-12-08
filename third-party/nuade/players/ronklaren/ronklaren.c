@@ -267,11 +267,12 @@ static bool find_sub_song_info(const uint8_t* buf, int buf_len, long module_leng
     if (index >= (buf_len - 3))
         return false;
 
-    uint32_t global_offset = (uint32_t)(((buf[index + 2] << 8) | buf[index + 3]) + index + 2);
+    int64_t global_off = (int64_t)(int16_t)((buf[index + 2] << 8) | buf[index + 3]) + index + 2;
     index += 4;
 
-    if (global_offset >= (uint32_t)module_length)
+    if (global_off < 0 || global_off >= module_length)
         return false;
+    uint32_t global_offset = (uint32_t)global_off;
 
     // Find where the sub-song is initialized
     for (; index < (buf_len - 12); index += 2) {
@@ -287,10 +288,12 @@ static bool find_sub_song_info(const uint8_t* buf, int buf_len, long module_leng
     if (index >= (buf_len - 12))
         return false;
 
-    *sub_song_offset
-        = global_offset + (uint32_t)((buf[index + 10] << 8) | buf[index + 11]) + AMIGA_EXECUTABLE_HUNK_SIZE;
-
-    return *sub_song_offset < (uint32_t)module_length;
+    uint64_t sub_off
+        = (uint64_t)global_offset + (uint32_t)((buf[index + 10] << 8) | buf[index + 11]) + AMIGA_EXECUTABLE_HUNK_SIZE;
+    if (sub_off >= (uint64_t)module_length)
+        return false;
+    *sub_song_offset = (uint32_t)sub_off;
+    return true;
 }
 
 static bool find_instrument_and_arpeggio_offsets(const uint8_t* buf, int buf_len, long module_length,
@@ -304,8 +307,11 @@ static bool find_instrument_and_arpeggio_offsets(const uint8_t* buf, int buf_len
             if (buf[index + 3] == 0x82) {
                 for (; index < (buf_len - 4); index += 2) {
                     if ((buf[index] == 0x49) && (buf[index + 1] == 0xfa)) {
-                        *instr_offset = (uint32_t)(((buf[index + 2] << 8) | buf[index + 3]) + index + 2)
-                                        + AMIGA_EXECUTABLE_HUNK_SIZE;
+                        int64_t off = (int64_t)(int16_t)((buf[index + 2] << 8) | buf[index + 3]) + index + 2
+                                      + AMIGA_EXECUTABLE_HUNK_SIZE;
+                        if (off < 0 || off >= module_length)
+                            return false;
+                        *instr_offset = (uint32_t)off;
                         break;
                     }
                 }
@@ -314,8 +320,11 @@ static bool find_instrument_and_arpeggio_offsets(const uint8_t* buf, int buf_len
             if (buf[index + 3] == 0x80) {
                 for (; index < (buf_len - 4); index += 2) {
                     if ((buf[index] == 0x49) && (buf[index + 1] == 0xfa)) {
-                        *arp_offset = (uint32_t)(((buf[index + 2] << 8) | buf[index + 3]) + index + 2)
+                        int64_t off = (int64_t)(int16_t)((buf[index + 2] << 8) | buf[index + 3]) + index + 2
                                       + AMIGA_EXECUTABLE_HUNK_SIZE;
+                        if (off < 0 || off >= module_length)
+                            return false;
+                        *arp_offset = (uint32_t)off;
                         break;
                     }
                 }
@@ -383,12 +392,12 @@ static uint32_t* load_sub_song_info(RkReader* r, int* num_sub_songs, uint32_t su
 
     for (int i = 0; i < count; i++) {
         for (int j = 0; j < 4; j++) {
-            offsets[i * 4 + j] = reader_read_b_u32(r) + AMIGA_EXECUTABLE_HUNK_SIZE;
-
-            if (offsets[i * 4 + j] >= module_length) {
+            uint64_t off = (uint64_t)reader_read_b_u32(r) + AMIGA_EXECUTABLE_HUNK_SIZE;
+            if (off >= module_length) {
                 *num_sub_songs = i;
                 return offsets;
             }
+            offsets[i * 4 + j] = (uint32_t)off;
         }
 
         if (reader_eof(r)) {
@@ -541,7 +550,9 @@ static bool load_tracks(RkModule* m, RkReader* r) {
             max_tracks += m->sub_songs[i].positions[j].track_count;
 
     // Collect unique offsets
-    int* unique_offsets = (int*)calloc(max_tracks, sizeof(int));
+    int* unique_offsets = (int*)calloc(max_tracks > 0 ? (size_t)max_tracks : 1, sizeof(int));
+    if (!unique_offsets)
+        return false;
     int unique_count = 0;
 
     for (int i = 0; i < m->num_sub_songs; i++) {
@@ -579,7 +590,11 @@ static bool load_tracks(RkModule* m, RkReader* r) {
         return false;
     }
 
-    int* track_lengths = (int*)calloc(unique_count, sizeof(int));
+    int* track_lengths = (int*)calloc(unique_count > 0 ? (size_t)unique_count : 1, sizeof(int));
+    if (!track_lengths) {
+        free(unique_offsets);
+        return false;
+    }
 
     for (int i = 0; i < unique_count; i++) {
         reader_seek(r, unique_offsets[i]);
@@ -722,7 +737,9 @@ static bool load_instruments(RkModule* m, RkReader* r, uint32_t instr_offset, in
 static bool load_vibratos(RkModule* m, RkReader* r) {
     // Collect unique vibrato offsets
     int max_entries = m->num_instruments;
-    int* unique_offsets = (int*)calloc(max_entries, sizeof(int));
+    int* unique_offsets = (int*)calloc(max_entries > 0 ? (size_t)max_entries : 1, sizeof(int));
+    if (!unique_offsets)
+        return false;
     int unique_count = 0;
 
     for (int i = 0; i < m->num_instruments; i++) {
@@ -761,10 +778,10 @@ static bool load_vibratos(RkModule* m, RkReader* r) {
     for (int i = 0; i < unique_count; i++) {
         reader_seek(r, unique_offsets[i]);
 
-        uint32_t table_offset = reader_read_b_u32(r) + AMIGA_EXECUTABLE_HUNK_SIZE;
+        uint64_t table_offset = (uint64_t)reader_read_b_u32(r) + AMIGA_EXECUTABLE_HUNK_SIZE;
         uint16_t length = reader_read_b_u16(r);
 
-        if (reader_eof(r)) {
+        if (reader_eof(r) || table_offset > r->size) {
             free(unique_offsets);
             return false;
         }
@@ -776,7 +793,7 @@ static bool load_vibratos(RkModule* m, RkReader* r) {
             return false;
         }
 
-        reader_seek(r, table_offset);
+        reader_seek(r, (size_t)table_offset);
 
         if (reader_read_signed(r, table, length * 2) != (size_t)(length * 2)) {
             free(table);
@@ -809,7 +826,9 @@ static bool load_vibratos(RkModule* m, RkReader* r) {
 static bool load_samples(RkModule* m, RkReader* r) {
     // Collect unique sample info offsets
     int max_entries = m->num_instruments;
-    int* unique_offsets = (int*)calloc(max_entries, sizeof(int));
+    int* unique_offsets = (int*)calloc(max_entries > 0 ? (size_t)max_entries : 1, sizeof(int));
+    if (!unique_offsets)
+        return false;
     int unique_count = 0;
 
     for (int i = 0; i < m->num_instruments; i++) {
@@ -872,7 +891,9 @@ static bool load_samples(RkModule* m, RkReader* r) {
 // Load sample data
 static bool load_sample_data(RkModule* m, RkReader* r) {
     int max_entries = m->num_samples;
-    int* unique_offsets = (int*)calloc(max_entries, sizeof(int));
+    int* unique_offsets = (int*)calloc(max_entries > 0 ? (size_t)max_entries : 1, sizeof(int));
+    if (!unique_offsets)
+        return false;
     int unique_count = 0;
 
     for (int i = 0; i < m->num_samples; i++) {
@@ -1032,20 +1053,20 @@ static void do_effect_phasing(RkVoiceInfo* vi, RkInstrument* instr, RkModule* m)
 
 static void do_effect_portamento(RkVoiceInfo* vi, RkChannel* ch) {
     if (vi->portamento_increment != 0) {
-        uint16_t period = vi->period;
+        int32_t period = vi->period;
 
-        if (period <= vi->portamento_end_period) {
+        if (period <= (int32_t)vi->portamento_end_period) {
             period += vi->portamento_increment;
-            if (period > vi->portamento_end_period)
+            if (period > (int32_t)vi->portamento_end_period)
                 period = vi->portamento_end_period;
         } else {
             period -= vi->portamento_increment;
-            if (period < vi->portamento_end_period)
+            if (period < (int32_t)vi->portamento_end_period)
                 period = vi->portamento_end_period;
         }
 
-        vi->period = period;
-        channel_set_amiga_period(ch, period);
+        vi->period = (uint16_t)period;
+        channel_set_amiga_period(ch, vi->period);
     }
 }
 
