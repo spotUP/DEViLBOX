@@ -113,6 +113,29 @@ export class FaceTheMusicEngine extends WASMChannelOutputsEngine {
     const answered = this.beginModuleLoad();
     this.workletNode.port.postMessage({ type: 'loadModule', moduleData: buffer });
     await answered;
+    this._hasModule = true;
+  }
+
+  private _hasModule = false;
+  private _keyModule: Promise<void> | null = null;
+  private _keyGen = 0;
+
+  /** Keyboard key on voice 0 (C ftm_key; Amiga period, 856 = C-1). In an empty song the worklet
+   *  holds the shipped template module first: ftm_key plays the module's own sample, so an
+   *  instrument edit (setInstrumentParam) is heard on the next key. */
+  noteOn(instrument: number, period: number, _velocity: number): void {
+    const gen = ++this._keyGen;
+    const key = () => { if (gen === this._keyGen) this.workletNode?.port.postMessage({ type: 'noteOn', instrument, period }); };
+    if (this._hasModule) { key(); return; }
+    this._keyModule ??= fetch('/templates/faceTheMusic.ftm')
+      .then((r) => { if (!r.ok) throw new Error(`FaceTheMusic template fetch failed: ${r.status}`); return r.arrayBuffer(); })
+      .then((b) => this.loadTune(b));
+    this._keyModule.then(key, (err) => { this._keyModule = null; console.error('[FaceTheMusicEngine] key module', err); });
+  }
+
+  noteOff(): void {
+    this._keyGen++;
+    this.workletNode?.port.postMessage({ type: 'noteOff' });
   }
 
   play(): void {

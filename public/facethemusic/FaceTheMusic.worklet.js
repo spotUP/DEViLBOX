@@ -45,13 +45,16 @@ class FaceTheMusicProcessor extends AudioWorkletProcessor {
         } catch (error) { this.port.postMessage({ type: 'error', message: error.message }); }
         break;
       }
-      case 'play': this.playing = true; if (this._outs && this.handle && this.module) this._outs.discardSeek((n) => this.module._ftm_render_multi(this.handle, this.chPtrs[0], this.chPtrs[1], this.chPtrs[2], this.chPtrs[3], n), this.bufferSize); break;
+      case 'play': this.playing = true; this.keyHeld = false; if (this.handle) this.module._ftm_key(this.handle, 0, 0); if (this._outs && this.handle && this.module) this._outs.discardSeek((n) => this.module._ftm_render_multi(this.handle, this.chPtrs[0], this.chPtrs[1], this.chPtrs[2], this.chPtrs[3], n), this.bufferSize); break;
       case 'stop':
         this.playing = false;
         if (this.handle) this.module._ftm_select_subsong(this.handle, 0);
         this.port.postMessage({ type: 'stopped' });
         break;
       case 'pause': this.playing = !this.playing; break;
+      // Keyboard preview: voice 0 sounds the sample (C ftm_key) and the song parse holds until noteOff.
+      case 'noteOn': if (this.handle) { this.module._ftm_key(this.handle, data.instrument | 0, data.period | 0); this.keyHeld = true; } break;
+      case 'noteOff': if (this.handle) this.module._ftm_key(this.handle, 0, 0); this.keyHeld = false; break;
       case 'setSubsong': if (this.handle) this.module._ftm_select_subsong(this.handle, data.subsong); break;
       case 'setChannelMask': if (this.handle) this.module._ftm_set_channel_mask(this.handle, data.mask); break;
       case 'setCell': {        if (this.handle && this.module._ftm_set_cell) {          this.module._ftm_set_cell(this.handle, data.channel, data.pattern * this.module._ftm_get_rows_per_measure(this.handle) + data.row, data.note, data.effect, data.arg);        }        break;      }      case 'setInstrumentParam': {        if (this.handle && this.module._ftm_set_instrument_param) {          var pLen = this.module.lengthBytesUTF8(data.param) + 1;          var pPtr = this.module._malloc(pLen);          this.module.stringToUTF8(data.param, pPtr, pLen);          this.module._ftm_set_instrument_param(this.handle, data.instrument, pPtr, data.value);          this.module._free(pPtr);        }        break;      }            case 'getInstrumentParam': {
@@ -148,7 +151,7 @@ class FaceTheMusicProcessor extends AudioWorkletProcessor {
   }
 
   process(inputs, outputs) {
-    if (!this.initialized || !this.module || !this.handle || !this.playing) return true;
+    if (!this.initialized || !this.module || !this.handle || (!this.playing && !this.keyHeld)) return true;
     const output = outputs[0];
     if (!output || output.length < 2) return true;
     const outputL = output[0], outputR = output[1];

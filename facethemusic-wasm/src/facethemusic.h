@@ -23,6 +23,8 @@ size_t ftm_render(FtmModule* module, float* interleaved_stereo, size_t frames);
 size_t ftm_render_multi(FtmModule* module, float* ch0, float* ch1, float* ch2, float* ch3, size_t frames);
 
 bool ftm_has_ended(const FtmModule* module);
+// Keyboard preview: sound sample `instrument` at Amiga `period` on voice 0 (song parse paused); period 0 releases.
+int ftm_key(FtmModule* module, int instrument, int period);
 
 // Edit API
 int ftm_get_instrument_count(const FtmModule* module);

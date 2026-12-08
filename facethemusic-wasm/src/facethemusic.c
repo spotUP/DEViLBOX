@@ -233,6 +233,9 @@ struct FtmModule {
 
     uint8_t visited[FTM_MAX_VISITED / 8];
 
+    // Keyboard preview (ftm_key): voice 0 sounds a held key while the song's row parse pauses.
+    bool key_mode;
+
 };
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -918,10 +921,9 @@ static void ftm_run_effects(FtmModule* m, FtmVoiceInfo* v) {
     ftm_run_lfo(m, v);
 }
 
-static void ftm_setup_hardware(FtmModule* m) {
-    for (int i = 0; i < 8; i++) {
+static void ftm_setup_voice_hardware(FtmModule* m, int i) {
         int chn = m->channel_mapping[i];
-        if (chn == -1) continue;
+        if (chn == -1) return;
 
         FtmVoiceInfo* v = &m->voices[i];
         FtmChannel* c = &m->channels[chn];
@@ -948,10 +950,19 @@ static void ftm_setup_hardware(FtmModule* m) {
         uint16_t vol = (uint16_t)((v->volume * m->playing_info.global_volume) / 64);
         ftm_ch_set_volume(c, vol);
         c->panning = ftm_pan_pos[i];
-    }
+}
+
+static void ftm_setup_hardware(FtmModule* m) {
+    for (int i = 0; i < 8; i++) ftm_setup_voice_hardware(m, i);
 }
 
 static void ftm_play_tick(FtmModule* m) {
+    if (m->key_mode) {
+        // A held key: voice 0 runs its own effects (volume down, pitch bend, SEL, LFO), the song waits.
+        ftm_run_effects(m, &m->voices[0]);
+        ftm_setup_voice_hardware(m, 0);
+        return;
+    }
     m->playing_info.speed_counter--;
     if (m->playing_info.speed_counter == 0) {
         m->playing_info.speed_counter = m->playing_info.speed;
@@ -1511,4 +1522,39 @@ size_t ftm_export(const FtmModule* module, uint8_t* out, size_t max_size) {
     if (max_size < total) return 0;
     memcpy(out, module->original_data, total);
     return total;
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// Keyboard preview
+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+int ftm_key(FtmModule* m, int instrument, int period) {
+    if (!m || m->num_samples == 0 || m->channel_mapping[0] == -1) return 0;
+    FtmChannel* c = &m->channels[m->channel_mapping[0]];
+    if (period <= 0) {
+        if (m->key_mode) { c->active = false; m->key_mode = false; }
+        return 0;
+    }
+    if (instrument < 0 || instrument >= (int)m->num_samples) instrument = 0;
+    // The table step whose period is nearest the keyboard's Amiga period (856 = C-1).
+    int idx = 0;
+    for (int i = 1; i < 272; i++)
+        if (abs((int)ftm_periods[i] - period) < abs((int)ftm_periods[idx] - period)) idx = i;
+    m->key_mode = true;
+    for (int i = 0; i < m->active_channel_count; i++) m->channels[i].active = false;
+    FtmVoiceInfo* v = &m->voices[0];
+    memset(&v->sel_state, 0, sizeof(v->sel_state));
+    v->sel_state.script_position = -1;
+    memset(v->lfos, 0, sizeof(v->lfos));
+    v->vol_down_speed = 0;
+    // The same start a track event "sample + full volume + note" takes.
+    FtmTrackLine tl = { .effect = FTM_TE_VOLUME9, .effect_arg = (uint16_t)(instrument + 1), .note = (uint8_t)(idx / 8 + 1) };
+    FtmTrack key_track = { .default_spacing = 0, .lines = &tl, .num_lines = 1 };
+    FtmTrack* song_track = v->track;
+    v->track = &key_track;
+    ftm_parse_track_effect(m, v, 0);
+    v->track = song_track;
+    v->note_index = (uint16_t)(idx * 2);
+    ftm_setup_voice_hardware(m, 0);
+    return ftm_periods[idx];
 }

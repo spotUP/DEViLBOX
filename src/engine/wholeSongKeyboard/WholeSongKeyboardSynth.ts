@@ -20,6 +20,7 @@ import { QuadraComposerEngine } from '@/engine/quadracomposer/QuadraComposerEngi
 import { SoundFxEngine } from '@/engine/soundfx/SoundFxEngine';
 import { MonotoneEngine } from '@/engine/monotone/MonotoneEngine';
 import { ActivisionProEngine } from '@/engine/activisionpro/ActivisionProEngine';
+import { FaceTheMusicEngine } from '@/engine/facethemusic/FaceTheMusicEngine';
 
 /** What a whole-song engine must offer for keyboard preview. */
 export interface WholeSongKeyboardEngine {
@@ -35,6 +36,7 @@ export const WHOLE_SONG_KEYBOARD_ENGINES: Readonly<Record<string, () => WholeSon
   SoundFxWasmSynth: () => SoundFxEngine.getInstance(),
   MonotoneWasmSynth: () => MonotoneEngine.getInstance(),
   ActivisionProWasmSynth: () => ActivisionProEngine.getInstance(),
+  FaceTheMusicWasmSynth: () => FaceTheMusicEngine.getInstance(),
 };
 
 export function hasWholeSongKeyboard(synthType: string | null | undefined): boolean {
