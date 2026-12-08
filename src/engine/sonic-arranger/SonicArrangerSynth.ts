@@ -3,6 +3,7 @@
  * Routes params via SonicArrangerEngine.setInstrumentParam() → WASM _sa_set_instrument_param()
  */
 
+import { holdEngineOutput, releaseEngineOutput } from '../wasm/engineKeyHold';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { useFormatStore } from '@/stores/useFormatStore';
 import { playOnKeyboardCopy, releaseOnKeyboardCopy } from '@/engine/wholeSongKeyboard/configKeyboardCopy';
@@ -20,18 +21,11 @@ export class SonicArrangerSynth {
   /** The instrument store id, for the config copy played when no Sonic Arranger song is loaded. */
   instrumentId = 0;
 
-  // One engine for every instrument's synth: only the first takes its output (as HippelCoSoSynth).
-  private static _engineConnectedToSynth = false;
-  private _ownsEngineConnection = false;
-
   constructor(_audioContext?: AudioContext) {
     this.engine = SonicArrangerEngine.getInstance();
     this.output = getDevilboxAudioContext().createGain();
-    if (!SonicArrangerSynth._engineConnectedToSynth) {
-      this.engine.output.connect(this.output);
-      SonicArrangerSynth._engineConnectedToSynth = true;
-      this._ownsEngineConnection = true;
-    }
+    // The first synth holds the engine output while no song routes it (engineKeyHold).
+    holdEngineOutput(this.engine.output, this.output);
   }
 
   /** The 1-based instrument number this synth plays (the grid's instrument). */
@@ -109,9 +103,6 @@ export class SonicArrangerSynth {
   triggerRelease(_note?: string | number, time?: number): void { releaseOnKeyboardCopy(this.engine, time); }
   releaseAll(): void { releaseOnKeyboardCopy(this.engine); }
   dispose(): void {
-    if (!this._ownsEngineConnection) return;
-    try { this.engine.output.disconnect(this.output); } catch { /* already disconnected */ }
-    SonicArrangerSynth._engineConnectedToSynth = false;
-    this._ownsEngineConnection = false;
+    releaseEngineOutput(this.engine.output, this.output);
   }
 }

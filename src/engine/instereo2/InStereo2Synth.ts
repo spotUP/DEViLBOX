@@ -5,6 +5,7 @@
  * arpeggio (instereo2.c: is2_preview_note), on a second copy of the module held by the engine's
  * worklet, so it sounds as the song plays it and never starts the song.
  */
+import { holdEngineOutput, releaseEngineOutput } from '../wasm/engineKeyHold';
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { useFormatStore } from '@/stores/useFormatStore';
@@ -22,18 +23,11 @@ export class InStereo2Synth implements DevilboxSynth {
   /** The instrument store id, for the config copy played when no InStereo! 2 song is loaded. */
   instrumentId = 0;
 
-  // One engine for every instrument's synth: only the first takes its output (as HippelCoSoSynth).
-  private static _engineConnectedToSynth = false;
-  private _ownsEngineConnection = false;
-
   constructor(_audioContext?: AudioContext) {
     this.engine = InStereo2Engine.getInstance();
     this.output = getDevilboxAudioContext().createGain();
-    if (!InStereo2Synth._engineConnectedToSynth) {
-      this.engine.output.connect(this.output);
-      InStereo2Synth._engineConnectedToSynth = true;
-      this._ownsEngineConnection = true;
-    }
+    // The first synth holds the engine output while no song routes it (engineKeyHold).
+    holdEngineOutput(this.engine.output, this.output);
   }
 
   async ready(): Promise<void> { return this.engine.ready(); }
@@ -66,9 +60,6 @@ export class InStereo2Synth implements DevilboxSynth {
   triggerRelease(_note?: string | number, time?: number): void { releaseOnKeyboardCopy(this.engine, time); }
   releaseAll(): void { releaseOnKeyboardCopy(this.engine); }
   dispose(): void {
-    if (!this._ownsEngineConnection) return;
-    try { this.engine.output.disconnect(this.output); } catch { /* already disconnected */ }
-    InStereo2Synth._engineConnectedToSynth = false;
-    this._ownsEngineConnection = false;
+    releaseEngineOutput(this.engine.output, this.output);
   }
 }

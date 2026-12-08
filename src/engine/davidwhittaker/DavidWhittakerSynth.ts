@@ -7,6 +7,7 @@
  * (the envelope and arpeggio the song pairs with it, the replayer's period maths and
  * mixer level) and never starts the song.
  */
+import { holdEngineOutput, releaseEngineOutput } from '../wasm/engineKeyHold';
 import type { DevilboxSynth } from '@/types/synth';
 import type { DavidWhittakerConfig } from '@/types/instrument';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
@@ -37,18 +38,12 @@ export class DavidWhittakerSynth implements DevilboxSynth {
   private config: DavidWhittakerConfig | null = null;
 
   // The engine is a singleton shared by every instrument's synth: only the first one
-  // takes its output (as HippelCoSoSynth does), or each key would sound once per instrument.
-  private static _engineConnectedToSynth = false;
-  private _ownsEngineConnection = false;
 
   constructor(_audioContext?: AudioContext) {
     this.engine = DavidWhittakerEngine.getInstance();
     this.output = getDevilboxAudioContext().createGain();
-    if (!DavidWhittakerSynth._engineConnectedToSynth) {
-      this.engine.output.connect(this.output);
-      DavidWhittakerSynth._engineConnectedToSynth = true;
-      this._ownsEngineConnection = true;
-    }
+    // The first synth holds the engine output while no song routes it (engineKeyHold).
+    holdEngineOutput(this.engine.output, this.output);
   }
 
   async ready(): Promise<void> { return this.engine.ready(); }
@@ -93,9 +88,6 @@ export class DavidWhittakerSynth implements DevilboxSynth {
   triggerRelease(_note?: string | number, time?: number): void { releaseAfterAttack(this._attack, () => this.engine.noteOff(time)); }
   releaseAll(): void { this.engine.noteOff(); }
   dispose(): void {
-    if (!this._ownsEngineConnection) return;
-    try { this.engine.output.disconnect(this.output); } catch { /* already disconnected */ }
-    DavidWhittakerSynth._engineConnectedToSynth = false;
-    this._ownsEngineConnection = false;
+    releaseEngineOutput(this.engine.output, this.output);
   }
 }

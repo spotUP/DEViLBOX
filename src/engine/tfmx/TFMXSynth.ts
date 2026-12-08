@@ -14,6 +14,7 @@
  *   [..]:                          sampleData
  */
 
+import { holdEngineOutput, releaseEngineOutput } from '../wasm/engineKeyHold';
 import type { DevilboxSynth } from '@/types/synth';
 import type { TFMXConfig } from '@/types/instrument';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
@@ -37,20 +38,14 @@ export class TFMXSynth implements DevilboxSynth {
   /** Hippel TFMX: the sequence transpose the decoder adds to a note this instrument starts (0 = none). */
   private _keySeq = 0;
 
-  private static _engineConnectedToSynth = false;
-  private _ownsEngineConnection = false;
-
   constructor() {
     this.audioContext = getDevilboxAudioContext();
     this.output = this.audioContext.createGain();
 
     this.engine = TFMXEngine.getInstance();
 
-    if (!TFMXSynth._engineConnectedToSynth) {
-      this.engine.output.connect(this.output);
-      TFMXSynth._engineConnectedToSynth = true;
-      this._ownsEngineConnection = true;
-    }
+    // The first synth holds the engine output while no song routes it (engineKeyHold).
+    holdEngineOutput(this.engine.output, this.output);
   }
 
   /** Hippel TFMX: the instrument's sound-sequence transpose at a note start (InstrumentMetadata.hippelKeySeq). */
@@ -191,13 +186,7 @@ export class TFMXSynth implements DevilboxSynth {
       this._playerHandle = -1;
     }
 
-    if (this._ownsEngineConnection) {
-      try {
-        this.engine.output.disconnect(this.output);
-      } catch { /* may already be disconnected */ }
-      TFMXSynth._engineConnectedToSynth = false;
-      this._ownsEngineConnection = false;
-    }
+    releaseEngineOutput(this.engine.output, this.output);
   }
 }
 

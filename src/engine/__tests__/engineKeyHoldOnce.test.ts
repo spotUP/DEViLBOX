@@ -44,12 +44,23 @@ describe('engine key hold reaches the master once', () => {
     expect(engine2.targets.size).toBe(0);
   });
 
-  it('NativeEngineRouting marks the dry routing, Steve Turner and Future Player hold through it', () => {
+  it('NativeEngineRouting marks the dry routing', () => {
     const routing = readFileSync(join(process.cwd(), 'src/engine/replayer/NativeEngineRouting.ts'), 'utf-8');
     expect(routing).toContain('setEngineSongRouted(source, true)');
     expect(routing).toContain('setEngineSongRouted(source, false)');
-    for (const f of ['src/engine/steveturner/SteveTurnerSynth.ts', 'src/engine/futureplayer/FuturePlayerSynth.ts']) {
-      expect(readFileSync(join(process.cwd(), f), 'utf-8')).toContain('holdEngineOutput(');
-    }
+  });
+
+  // Every synth holding an engine whose song NativeEngineRouting direct-routes (wasmEngineRegistry needsDirectRouting).
+  it.each([
+    'steveturner/SteveTurnerSynth', 'futureplayer/FuturePlayerSynth', 'jamcracker/JamCrackerSynth', 'tfmx/TFMXSynth',
+    'sonic-arranger/SonicArrangerSynth', 'deltamusic1/DeltaMusic1Synth', 'deltamusic2/DeltaMusic2Synth',
+    'digmug/DigMugSynth', 'instereo1/InStereo1Synth', 'instereo2/InStereo2Synth', 'jxs/JxsSynth',
+    'musicline/MusicLineSynth', 'maxtrax/MaxTraxSynth', 'davidwhittaker/DavidWhittakerSynth', 'klystrack/KlysSynth',
+    'pretracker/PreTrackerSynth',
+  ])('%s holds its engine through engineKeyHold', (name) => {
+    const src = readFileSync(join(process.cwd(), `src/engine/${name}.ts`), 'utf-8');
+    expect(src).toContain('holdEngineOutput(');
+    expect(src).toContain('releaseEngineOutput(');
+    expect(src).not.toContain('_engineConnectedToSynth');
   });
 });

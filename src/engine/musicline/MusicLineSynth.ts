@@ -12,6 +12,7 @@
  * passed via loadInstrument().
  */
 
+import { holdEngineOutput, releaseEngineOutput } from '../wasm/engineKeyHold';
 import type { DevilboxSynth } from '@/types/synth';
 import type { InstrumentConfig } from '@/types/instrument';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
@@ -37,8 +38,6 @@ export class MusicLineSynth implements DevilboxSynth {
    * into the Tone.js graph — additional instances share the same routing
    * and avoid duplicate connections that would multiply the volume.
    */
-  private static _engineConnectedToSynth = false;
-  private _ownsEngineConnection = false;
 
   constructor() {
     this.audioContext = getDevilboxAudioContext();
@@ -47,11 +46,8 @@ export class MusicLineSynth implements DevilboxSynth {
     this.engine = MusicLineEngine.getInstance();
 
     // Only the first live MusicLineSynth bridges engine → synth output.
-    if (!MusicLineSynth._engineConnectedToSynth) {
-      this.engine.output.connect(this.output);
-      MusicLineSynth._engineConnectedToSynth = true;
-      this._ownsEngineConnection = true;
-    }
+    // The first synth holds the engine output while no song routes it (engineKeyHold).
+    holdEngineOutput(this.engine.output, this.output);
   }
 
   /**
@@ -147,12 +143,6 @@ export class MusicLineSynth implements DevilboxSynth {
     // Only disconnect THIS synth's output from the engine — never call
     // engine.output.disconnect() which would sever the singleton's
     // connection to all other destinations.
-    if (this._ownsEngineConnection) {
-      try {
-        this.engine.output.disconnect(this.output);
-      } catch { /* may already be disconnected */ }
-      MusicLineSynth._engineConnectedToSynth = false;
-      this._ownsEngineConnection = false;
-    }
+    releaseEngineOutput(this.engine.output, this.output);
   }
 }

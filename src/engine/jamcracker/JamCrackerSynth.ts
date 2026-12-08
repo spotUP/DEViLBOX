@@ -10,6 +10,7 @@
  * jc_note_on plays it, so the synth sounds and takes edits without a song.
  */
 
+import { holdEngineOutput, releaseEngineOutput } from '../wasm/engineKeyHold';
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { JamCrackerEngine } from './JamCrackerEngine';
@@ -35,20 +36,14 @@ export class JamCrackerSynth implements DevilboxSynth {
   private _disposed = false;
   private _instrumentIndex = 0;  // 0-based instrument for preview
 
-  private static _engineConnectedToSynth = false;
-  private _ownsEngineConnection = false;
-
   constructor() {
     this.audioContext = getDevilboxAudioContext();
     this.output = this.audioContext.createGain();
 
     this.engine = JamCrackerEngine.getInstance();
 
-    if (!JamCrackerSynth._engineConnectedToSynth) {
-      this.engine.output.connect(this.output);
-      JamCrackerSynth._engineConnectedToSynth = true;
-      this._ownsEngineConnection = true;
-    }
+    // The first synth holds the engine output while no song routes it (engineKeyHold).
+    holdEngineOutput(this.engine.output, this.output);
   }
 
   triggerAttack(note?: string | number, time?: number, velocity?: number): void {
@@ -136,12 +131,6 @@ export class JamCrackerSynth implements DevilboxSynth {
 
   dispose(): void {
     this._disposed = true;
-    if (this._ownsEngineConnection) {
-      try {
-        this.engine.output.disconnect(this.output);
-      } catch { /* may already be disconnected */ }
-      JamCrackerSynth._engineConnectedToSynth = false;
-      this._ownsEngineConnection = false;
-    }
+    releaseEngineOutput(this.engine.output, this.output);
   }
 }

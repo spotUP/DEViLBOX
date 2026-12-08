@@ -4,6 +4,7 @@
  * A key previews the instrument on the engine's spare channel; the song is started and stopped by the transport only.
  */
 
+import { holdEngineOutput, releaseEngineOutput } from '../wasm/engineKeyHold';
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { KlysEngine } from './KlysEngine';
@@ -20,8 +21,6 @@ export class KlysSynth implements DevilboxSynth {
   private readonly instrumentId: number;
   private _disposed = false;
 
-  private static _engineConnectedToSynth = false;
-  private _ownsEngineConnection = false;
 
   /** @param instrumentId the InstrumentConfig id this synth stands for (instrument index = id - 1). */
   constructor(instrumentId: number) {
@@ -31,11 +30,8 @@ export class KlysSynth implements DevilboxSynth {
 
     this.engine = KlysEngine.getInstance();
 
-    if (!KlysSynth._engineConnectedToSynth) {
-      this.engine.output.connect(this.output);
-      KlysSynth._engineConnectedToSynth = true;
-      this._ownsEngineConnection = true;
-    }
+    // The first synth holds the engine output while no song routes it (engineKeyHold).
+    holdEngineOutput(this.engine.output, this.output);
   }
 
   /**
@@ -98,12 +94,6 @@ export class KlysSynth implements DevilboxSynth {
   dispose(): void {
     this._disposed = true;
 
-    if (this._ownsEngineConnection) {
-      try {
-        this.engine.output.disconnect(this.output);
-      } catch { /* may already be disconnected */ }
-      KlysSynth._engineConnectedToSynth = false;
-      this._ownsEngineConnection = false;
-    }
+    releaseEngineOutput(this.engine.output, this.output);
   }
 }

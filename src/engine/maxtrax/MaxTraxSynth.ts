@@ -5,6 +5,7 @@
  * The engine auto-starts after loadTune(), so triggerAttack is effectively a no-op.
  */
 
+import { holdEngineOutput, releaseEngineOutput } from '../wasm/engineKeyHold';
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext } from '@/utils/audio-context';
 import { keyOnWholeSongPlayer } from '../wholeSongKeyboard';
@@ -18,20 +19,14 @@ export class MaxTraxSynth implements DevilboxSynth {
   private audioContext: AudioContext;
   private _disposed = false;
 
-  private static _engineConnectedToSynth = false;
-  private _ownsEngineConnection = false;
-
   constructor() {
     this.audioContext = getDevilboxAudioContext();
     this.output = this.audioContext.createGain();
 
     this.engine = MaxTraxEngine.getInstance();
 
-    if (!MaxTraxSynth._engineConnectedToSynth) {
-      this.engine.output.connect(this.output);
-      MaxTraxSynth._engineConnectedToSynth = true;
-      this._ownsEngineConnection = true;
-    }
+    // The first synth holds the engine output while no song routes it (engineKeyHold).
+    holdEngineOutput(this.engine.output, this.output);
   }
 
   /** A key plays nothing: the whole-song player has no single-instrument voice, and must not start the song. */
@@ -72,12 +67,6 @@ export class MaxTraxSynth implements DevilboxSynth {
 
   dispose(): void {
     this._disposed = true;
-    if (this._ownsEngineConnection) {
-      try {
-        this.engine.output.disconnect(this.output);
-      } catch { /* may already be disconnected */ }
-      MaxTraxSynth._engineConnectedToSynth = false;
-      this._ownsEngineConnection = false;
-    }
+    releaseEngineOutput(this.engine.output, this.output);
   }
 }
