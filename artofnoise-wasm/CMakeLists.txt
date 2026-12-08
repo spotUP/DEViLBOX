@@ -28,7 +28,7 @@ if(EMSCRIPTEN)
 
     target_link_options(${OUTPUT_NAME} PRIVATE
         -sEXPORTED_FUNCTIONS=[${EXPORT_STR}]
-        -sEXPORTED_RUNTIME_METHODS=['ccall','cwrap','getValue','UTF8ToString']
+        -sEXPORTED_RUNTIME_METHODS=['ccall','cwrap','getValue','UTF8ToString','lengthBytesUTF8','stringToUTF8']
         -sALLOW_MEMORY_GROWTH=1
         -sINITIAL_MEMORY=16777216
         -sMODULARIZE=1 -sINCOMING_MODULE_JS_API=[wasmBinary,wasmMemory,ENVIRONMENT,arguments,canvas,dynamicLibraries,elementPointerLock,instantiateWasm,locateFile,monitorRunDependencies,noExitRuntime,noInitialRun,onAbort,onExit,onRuntimeInitialized,postRun,preInit,preRun,print,printErr,setStatus,statusMessage,stderr,stdin,stdout,thisProgram,wasm,websocket]
