@@ -15,6 +15,7 @@
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig } from '@/types';
 import type { StartrekkerAMConfig } from '@/types/instrument/exotic';
+import { DEFAULT_STARTREKKER_AM } from '@/types/instrument/defaults';
 import { createSamplerInstrument } from './AmigaUtils';
 import { periodToNote } from '@/lib/amiga/periodNotes';
 
@@ -100,7 +101,12 @@ export function parseStartrekkerAMFile(
 
   // Parse NT instrument info if available
   const ntBuf = ntBuffer && ntBuffer.byteLength >= 24 ? new Uint8Array(ntBuffer) : null;
-  const audioSculpture = !!ntBuf && (audioSculptureBank ?? String.fromCharCode(...ntBuf.slice(0, 16)) === AS_MAGIC);
+  // The route's word (a lone .adsc, or a .as bank beside it) or the bank's own magic makes it Audio Sculpture.
+  const audioSculpture = audioSculptureBank === true || (!!ntBuf && String.fromCharCode(...ntBuf.slice(0, 16)) === AS_MAGIC);
+  // Every AM instrument of an Audio Sculpture song carries the variant, with or without an AM block in the bank.
+  const amFields = (amConfig: StartrekkerAMConfig | null | undefined) => audioSculpture
+    ? { startrekkerAM: { ...(amConfig ?? DEFAULT_STARTREKKER_AM), variant: 'audioSculpture' as const } }
+    : amConfig ? { startrekkerAM: amConfig } : {};
 
   // Count patterns to find where sample data starts
   let maxPat = 0;
@@ -180,7 +186,7 @@ export function parseStartrekkerAMFile(
         effects: [],
         volume: 100,
         pan: 0,
-        ...(amConfig ? { startrekkerAM: audioSculpture ? { ...amConfig, variant: 'audioSculpture' as const } : amConfig } : {}),
+        ...amFields(amConfig),
       });
     } else {
       // PCM sample instrument — extract sample data and use the sample editor
@@ -220,6 +226,7 @@ export function parseStartrekkerAMFile(
       effects: [],
       volume: 100,
       pan: 0,
+      ...amFields(null),
     });
   }
 

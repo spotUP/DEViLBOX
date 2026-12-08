@@ -49,4 +49,16 @@ describe('Audio Sculpture .as bank through the StarTrekker AM parser', () => {
     expect(am.startrekkerAM?.variant).toBeUndefined();
     expect(getInstrumentSynthInfo(am).name).toBe('StarTrekker AM');
   });
+
+  // A lone .adsc (no bank) still shows as Audio Sculpture: the route says so, and every AM instrument (the
+  // no-bank ones and the Song Preview fallback included) carries the variant (owner: "it also says startrekker").
+  it('labels every AM instrument of turtle-ready Audio Sculpture, with and without its bank', () => {
+    for (const bank of [as, null]) {
+      const song = parseStartrekkerAMFile(mod, 'turtle-ready.adsc', bank, true);
+      expect(song.name).toMatch(/\[Audio Sculpture\]$/);
+      const am = song.instruments.filter((i) => i.synthType === 'StartrekkerAMSynth');
+      expect(am.length).toBeGreaterThan(0);
+      for (const inst of am) expect(getInstrumentSynthInfo(inst).name).toBe('Audio Sculpture');
+    }
+  });
 });
