@@ -8,6 +8,8 @@
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { useFormatStore } from '@/stores/useFormatStore';
+import { playOnKeyboardCopy } from '@/engine/wholeSongKeyboard/configKeyboardCopy';
+import { DEFAULT_INSTEREO2 } from '@/types/instrument/defaults';
 import { InStereo2Engine } from './InStereo2Engine';
 import { saNoteForKey } from '@/engine/sonic-arranger/saKeyNote';
 import { applyPresetToPreview } from '@/engine/wholeSongKeyboard/presetBankParams';
@@ -17,7 +19,8 @@ export class InStereo2Synth implements DevilboxSynth {
   readonly output: GainNode;
   readonly name = 'InStereo2Synth';
   private instrumentNumber = 0;
-  private loadedFor: ArrayBuffer | null = null;
+  /** The instrument store id, for the config copy played when no InStereo! 2 song is loaded. */
+  instrumentId = 0;
 
   // One engine for every instrument's synth: only the first takes its output (as HippelCoSoSynth).
   private static _engineConnectedToSynth = false;
@@ -40,23 +43,25 @@ export class InStereo2Synth implements DevilboxSynth {
   /** The replayer's own number for this synth instrument (1-63), from its config. */
   setInstrumentNumber(n: number): void { this.instrumentNumber = n; }
 
-  /** The loaded song's bytes become the engine's keyboard copy (once per song). */
-  private loadModule(): void {
-    const data = useFormatStore.getState().inStereo2FileData;
-    if (!data || data === this.loadedFor) return;
-    this.engine.previewLoad(data.slice(0));
-    this.loadedFor = data;
-  }
 
   private presetParams: Record<string, unknown> | null = null;
   /** A preset-bank instrument: its bank keys go onto the keyboard copy before each key. */
   setPresetParams(params: Record<string, unknown> | undefined): void { this.presetParams = params ?? null; }
 
   triggerAttack(note?: string | number, time?: number, _velocity?: number): void {
-    if (this.instrumentNumber <= 0 || note === undefined) return;
-    this.loadModule();
-    applyPresetToPreview(this.engine, this.instrumentNumber - 1, this.presetParams);
-    this.engine.noteOn(this.instrumentNumber, saNoteForKey(typeof note === 'string' ? noteToMidi(note) : note), time);
+    if (note === undefined) return;
+    const key = saNoteForKey(typeof note === 'string' ? noteToMidi(note) : note);
+    playOnKeyboardCopy({
+      engine: this.engine, songData: useFormatStore.getState().inStereo2FileData,
+      instrumentId: this.instrumentId, synthType: 'InStereo2Synth',
+      withConfig: (inst) => ({ ...inst, inStereo2: { ...DEFAULT_INSTEREO2, ...inst.inStereo2 } }),
+      exporter: () => import('@/lib/export/InStereo2Exporter').then((m) => m.exportInStereo2),
+    }, (fromConfig) => {
+      const n = fromConfig ? 1 : this.instrumentNumber;
+      if (n <= 0) return;
+      applyPresetToPreview(this.engine, n - 1, this.presetParams);
+      this.engine.noteOn(n, key, fromConfig ? undefined : time);
+    });
   }
   triggerRelease(_note?: string | number, time?: number): void { this.engine.noteOff(time); }
   releaseAll(): void { this.engine.noteOff(); }

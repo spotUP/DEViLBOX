@@ -8,6 +8,8 @@
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { useFormatStore } from '@/stores/useFormatStore';
+import { playOnKeyboardCopy } from '@/engine/wholeSongKeyboard/configKeyboardCopy';
+import { DEFAULT_DELTAMUSIC2 } from '@/types/instrument/defaults';
 import { DeltaMusic2Engine } from './DeltaMusic2Engine';
 import { dm2NoteForKey } from './dm2KeyNote';
 import { applyPresetToPreview } from '@/engine/wholeSongKeyboard/presetBankParams';
@@ -17,7 +19,8 @@ export class DeltaMusic2Synth implements DevilboxSynth {
   readonly output: GainNode;
   readonly name = 'DeltaMusic2Synth';
   private instrumentIndex = -1;
-  private loadedFor: ArrayBuffer | null = null;
+  /** The instrument store id, for the config copy played when no Delta Music 2 song is loaded. */
+  instrumentId = 0;
 
   // One engine for every instrument's synth: only the first takes its output (as HippelCoSoSynth).
   private static _engineConnectedToSynth = false;
@@ -40,23 +43,25 @@ export class DeltaMusic2Synth implements DevilboxSynth {
   /** The grid's instrument number (1-based); the replayer's index is one less. */
   setInstrumentNumber(n: number): void { this.instrumentIndex = n - 1; }
 
-  /** The loaded song's bytes become the engine's keyboard copy (once per song). */
-  private loadModule(): void {
-    const data = useFormatStore.getState().deltaMusic2FileData;
-    if (!data || data === this.loadedFor) return;
-    this.engine.previewLoad(data.slice(0));
-    this.loadedFor = data;
-  }
 
   private presetParams: Record<string, unknown> | null = null;
   /** A preset-bank instrument: its bank keys go onto the keyboard copy before each key. */
   setPresetParams(params: Record<string, unknown> | undefined): void { this.presetParams = params ?? null; }
 
   triggerAttack(note?: string | number, time?: number, _velocity?: number): void {
-    if (this.instrumentIndex < 0 || note === undefined) return;
-    this.loadModule();
-    applyPresetToPreview(this.engine, this.instrumentIndex, this.presetParams);
-    this.engine.noteOn(this.instrumentIndex, dm2NoteForKey(typeof note === 'string' ? noteToMidi(note) : note), time);
+    if (note === undefined) return;
+    const key = dm2NoteForKey(typeof note === 'string' ? noteToMidi(note) : note);
+    playOnKeyboardCopy({
+      engine: this.engine, songData: useFormatStore.getState().deltaMusic2FileData,
+      instrumentId: this.instrumentId, synthType: 'DeltaMusic2Synth',
+      withConfig: (inst) => ({ ...inst, deltaMusic2: { ...DEFAULT_DELTAMUSIC2, ...inst.deltaMusic2 } }),
+      exporter: () => import('@/lib/export/DeltaMusic2Exporter').then((m) => m.exportDeltaMusic2),
+    }, (fromConfig) => {
+      const n = fromConfig ? 0 : this.instrumentIndex;
+      if (n < 0) return;
+      applyPresetToPreview(this.engine, n, this.presetParams);
+      this.engine.noteOn(n, key, fromConfig ? undefined : time);
+    });
   }
   triggerRelease(_note?: string | number, time?: number): void { this.engine.noteOff(time); }
   releaseAll(): void { this.engine.noteOff(); }

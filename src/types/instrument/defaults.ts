@@ -842,7 +842,8 @@ export const DEFAULT_SONIC_ARRANGER: SonicArrangerConfig = {
     { length: 0, repeat: 0, values: new Array(14).fill(0) },
   ],
 
-  waveformData: new Array(128).fill(0),
+  // A sawtooth (signed bytes): an all-zero wave left a new instrument in an empty song silent.
+  waveformData: Array.from({ length: 128 }, (_, i) => i * 2 - 128),
   adsrTable: new Array(128).fill(255),  // flat max volume
   amfTable: new Array(128).fill(0),     // no pitch mod
   allWaveforms: [],
@@ -876,8 +877,9 @@ export const DEFAULT_INSTEREO2: InStereo2Config = {
   adsrTable: new Array(128).fill(255),   // flat max volume
   lfoTable: new Array(128).fill(0),      // no pitch mod
   egTable: new Array(128).fill(0),       // no EG
-  waveform1: new Array(256).fill(0),
-  waveform2: new Array(256).fill(0),
+  // A sawtooth (signed bytes): all-zero waves left a new instrument in an empty song silent.
+  waveform1: Array.from({ length: 256 }, (_, i) => i - 128),
+  waveform2: Array.from({ length: 256 }, (_, i) => i - 128),
   name: 'IS20 Synth',
 };
 

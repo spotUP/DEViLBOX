@@ -12,13 +12,16 @@ import { useFormatStore } from '@/stores/useFormatStore';
 import { DigMugEngine } from './DigMugEngine';
 import { dmNoteForKey } from './dmKeyNote';
 import { applyPresetToPreview } from '@/engine/wholeSongKeyboard/presetBankParams';
+import { playOnKeyboardCopy } from '@/engine/wholeSongKeyboard/configKeyboardCopy';
+import { DEFAULT_DIGMUG } from '@/types/instrument/defaults';
 
 export class DigMugSynth implements DevilboxSynth {
   private engine: DigMugEngine;
   readonly output: GainNode;
   readonly name = 'DigMugSynth';
   private sampleIndex = 0;
-  private loadedFor: ArrayBuffer | null = null;
+  /** The instrument store id, for the config copy played when no Digital Mugician song is loaded. */
+  instrumentId = 0;
 
   // One engine for every instrument's synth: only the first takes its output (as HippelCoSoSynth).
   private static _engineConnectedToSynth = false;
@@ -42,15 +45,6 @@ export class DigMugSynth implements DevilboxSynth {
   async setInstrument(config: DigMugConfig): Promise<void> {
     this.sampleIndex = config.sampleIndex ?? 0;
     await this.engine.ready();
-    this.loadModule();
-  }
-
-  /** The loaded song's bytes become the engine's keyboard copy (once per song). */
-  private loadModule(): void {
-    const data = useFormatStore.getState().digMugFileData;
-    if (!data || data === this.loadedFor) return;
-    this.engine.previewLoad(data.slice(0));
-    this.loadedFor = data;
   }
 
   private presetParams: Record<string, unknown> | null = null;
@@ -60,10 +54,19 @@ export class DigMugSynth implements DevilboxSynth {
   setInstrumentNumber(n: number): void { this.sampleIndex = n; }
 
   triggerAttack(note?: string | number, time?: number, _velocity?: number): void {
-    if (this.sampleIndex <= 0 || note === undefined) return;
-    this.loadModule();
-    applyPresetToPreview(this.engine, this.sampleIndex - 1, this.presetParams);
-    this.engine.noteOn(this.sampleIndex, dmNoteForKey(typeof note === 'string' ? noteToMidi(note) : note), time);
+    if (note === undefined) return;
+    const key = dmNoteForKey(typeof note === 'string' ? noteToMidi(note) : note);
+    playOnKeyboardCopy({
+      engine: this.engine, songData: useFormatStore.getState().digMugFileData,
+      instrumentId: this.instrumentId, synthType: 'DigMugSynth',
+      withConfig: (inst) => ({ ...inst, digMug: { ...DEFAULT_DIGMUG, ...inst.digMug } }),
+      exporter: () => import('@/lib/export/DigitalMugicianExporter').then((m) => m.exportDigitalMugician),
+    }, (fromConfig) => {
+      const n = fromConfig ? 1 : this.sampleIndex;
+      if (n <= 0) return;
+      applyPresetToPreview(this.engine, n - 1, this.presetParams);
+      this.engine.noteOn(n, key, fromConfig ? undefined : time);
+    });
   }
   triggerRelease(_note?: string | number, time?: number): void { this.engine.noteOff(time); }
   releaseAll(): void { this.engine.noteOff(); }

@@ -5,6 +5,8 @@
 
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { useFormatStore } from '@/stores/useFormatStore';
+import { playOnKeyboardCopy } from '@/engine/wholeSongKeyboard/configKeyboardCopy';
+import { DEFAULT_SONIC_ARRANGER } from '@/types/instrument/defaults';
 import { SonicArrangerEngine } from './SonicArrangerEngine';
 import { saNoteForKey } from './saKeyNote';
 import { applyPresetToPreview } from '@/engine/wholeSongKeyboard/presetBankParams';
@@ -15,7 +17,8 @@ export class SonicArrangerSynth {
   readonly name = 'SonicArrangerSynth';
 
   private instrumentNumber = 0;
-  private loadedFor: ArrayBuffer | null = null;
+  /** The instrument store id, for the config copy played when no Sonic Arranger song is loaded. */
+  instrumentId = 0;
 
   // One engine for every instrument's synth: only the first takes its output (as HippelCoSoSynth).
   private static _engineConnectedToSynth = false;
@@ -35,13 +38,6 @@ export class SonicArrangerSynth {
   setInstrumentNumber(n: number): void { this.instrumentNumber = n; }
   async ensureInitialized(): Promise<void> { await this.engine.ready(); }
 
-  /** The loaded song's bytes become the engine's keyboard copy (once per song). */
-  private loadModule(): void {
-    const data = useFormatStore.getState().sonicArrangerFileData;
-    if (!data || data === this.loadedFor) return;
-    this.engine.previewLoad(data.slice(0));
-    this.loadedFor = data;
-  }
 
   async ready(): Promise<void> {
     return this.engine.ready();
@@ -84,7 +80,6 @@ export class SonicArrangerSynth {
 
   async setInstrument(_instrumentData: unknown): Promise<void> {
     await this.engine.ready();
-    this.loadModule();
   }
 
   /**
@@ -97,10 +92,19 @@ export class SonicArrangerSynth {
   setPresetParams(params: Record<string, unknown> | undefined): void { this.presetParams = params ?? null; }
 
   triggerAttack(note?: string | number, time?: number, _velocity?: number): void {
-    if (this.instrumentNumber <= 0 || note === undefined) return;
-    this.loadModule();
-    applyPresetToPreview(this.engine, this.instrumentNumber - 1, this.presetParams);
-    this.engine.noteOn(this.instrumentNumber, saNoteForKey(typeof note === 'string' ? noteToMidi(note) : note), time);
+    if (note === undefined) return;
+    const key = saNoteForKey(typeof note === 'string' ? noteToMidi(note) : note);
+    playOnKeyboardCopy({
+      engine: this.engine, songData: useFormatStore.getState().sonicArrangerFileData,
+      instrumentId: this.instrumentId, synthType: 'SonicArrangerSynth',
+      withConfig: (inst) => ({ ...inst, sonicArranger: { ...DEFAULT_SONIC_ARRANGER, ...inst.sonicArranger } }),
+      exporter: () => import('@/lib/export/SonicArrangerExporter').then((m) => m.exportSonicArranger),
+    }, (fromConfig) => {
+      const n = fromConfig ? 1 : this.instrumentNumber;
+      if (n <= 0) return;
+      applyPresetToPreview(this.engine, n - 1, this.presetParams);
+      this.engine.noteOn(n, key, fromConfig ? undefined : time);
+    });
   }
   triggerRelease(_note?: string | number, time?: number): void { this.engine.noteOff(time); }
   releaseAll(): void { this.engine.noteOff(); }

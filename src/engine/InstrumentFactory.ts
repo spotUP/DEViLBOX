@@ -747,6 +747,7 @@ export class InstrumentFactory {
 
       case 'DigMugSynth': {
         const dmSynth = new DigMugSynth();
+        dmSynth.instrumentId = config.id ?? 0;
         // No song config (instrument created in an empty song): play the type's default voice
         dmSynth.setInstrument(config.digMug ?? DEFAULT_DIGMUG).catch(err =>
             console.error('[InstrumentFactory] DigMug load failed:', err)
@@ -920,6 +921,7 @@ export class InstrumentFactory {
 
       case 'SonicArrangerSynth': {
         const saSynth = new SonicArrangerSynth();
+        saSynth.instrumentId = config.id ?? 0;
         saSynth.setInstrumentNumber(config.id ?? 0);
         // No song config (instrument created in an empty song): play the type's default voice
         saSynth.setInstrument(config.sonicArranger ?? DEFAULT_SONIC_ARRANGER).catch(err =>
@@ -931,6 +933,7 @@ export class InstrumentFactory {
 
       case 'InStereo1Synth': {
         const is1Synth = new InStereo1Synth();
+        is1Synth.instrumentId = config.id ?? 0;
         is1Synth.setInstrumentNumber(config.id ?? 0);
         instrument = is1Synth;
         break;
@@ -938,6 +941,7 @@ export class InstrumentFactory {
 
       case 'InStereo2Synth': {
         const is2Synth = new InStereo2Synth();
+        is2Synth.instrumentId = config.id ?? 0;
         is2Synth.setInstrumentNumber(config.inStereo2?.instrumentNumber ?? 0);
         instrument = is2Synth;
         break;
@@ -945,6 +949,7 @@ export class InstrumentFactory {
 
       case 'DeltaMusic1Synth': {
         const dm1Synth = new DeltaMusic1Synth();
+        dm1Synth.instrumentId = config.id ?? 0;
         dm1Synth.setInstrumentNumber(config.id ?? 0);
         instrument = dm1Synth;
         break;
@@ -952,6 +957,7 @@ export class InstrumentFactory {
 
       case 'DeltaMusic2Synth': {
         const dm2Synth = new DeltaMusic2Synth();
+        dm2Synth.instrumentId = config.id ?? 0;
         dm2Synth.setInstrumentNumber(config.id ?? 0);
         instrument = dm2Synth;
         break;

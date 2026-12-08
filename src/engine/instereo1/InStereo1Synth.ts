@@ -8,6 +8,8 @@
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { useFormatStore } from '@/stores/useFormatStore';
+import { playOnKeyboardCopy } from '@/engine/wholeSongKeyboard/configKeyboardCopy';
+import { DEFAULT_INSTEREO2 } from '@/types/instrument/defaults';
 import { InStereo1Engine } from './InStereo1Engine';
 import { saNoteForKey } from '@/engine/sonic-arranger/saKeyNote';
 
@@ -16,7 +18,8 @@ export class InStereo1Synth implements DevilboxSynth {
   readonly output: GainNode;
   readonly name = 'InStereo1Synth';
   private instrumentNumber = 0;
-  private loadedFor: ArrayBuffer | null = null;
+  /** The instrument store id, for the config copy played when no InStereo! 1 song is loaded. */
+  instrumentId = 0;
 
   // One engine for every instrument's synth: only the first takes its output (as HippelCoSoSynth).
   private static _engineConnectedToSynth = false;
@@ -39,18 +42,20 @@ export class InStereo1Synth implements DevilboxSynth {
   /** The grid's instrument number: the replayer's own (1-based). */
   setInstrumentNumber(n: number): void { this.instrumentNumber = n; }
 
-  /** The loaded song's bytes become the engine's keyboard copy (once per song). */
-  private loadModule(): void {
-    const data = useFormatStore.getState().inStereo1FileData;
-    if (!data || data === this.loadedFor) return;
-    this.engine.previewLoad(data.slice(0));
-    this.loadedFor = data;
-  }
 
   triggerAttack(note?: string | number, time?: number, _velocity?: number): void {
-    if (this.instrumentNumber <= 0 || note === undefined) return;
-    this.loadModule();
-    this.engine.noteOn(this.instrumentNumber, saNoteForKey(typeof note === 'string' ? noteToMidi(note) : note), time);
+    if (note === undefined) return;
+    const key = saNoteForKey(typeof note === 'string' ? noteToMidi(note) : note);
+    playOnKeyboardCopy({
+      engine: this.engine, songData: useFormatStore.getState().inStereo1FileData,
+      instrumentId: this.instrumentId, synthType: 'InStereo1Synth',
+      withConfig: (inst) => ({ ...inst, inStereo1: { ...DEFAULT_INSTEREO2, ...inst.inStereo1 } }),
+      exporter: () => import('@/lib/export/InStereo1Exporter').then((m) => m.exportInStereo1),
+    }, (fromConfig) => {
+      const n = fromConfig ? 1 : this.instrumentNumber;
+      if (n <= 0) return;
+      this.engine.noteOn(n, key, fromConfig ? undefined : time);
+    });
   }
   triggerRelease(_note?: string | number, time?: number): void { this.engine.noteOff(time); }
   releaseAll(): void { this.engine.noteOff(); }
