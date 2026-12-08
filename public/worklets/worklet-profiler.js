@@ -77,6 +77,10 @@ if (!globalThis.__dbxWorkletProfiler) {
         noteWorst(name, 'constructor', Date.now() - t0);
         const port = this.port;
         if (!port) return;
+        // Another wrapper (scheduled-messages.js) may already own the port's handler: write through its
+        // accessor, not the native slot, or its routing is replaced and timed messages are applied on arrival.
+        const own = Object.getOwnPropertyDescriptor(port, 'onmessage');
+        const inner = own && own.set ? own : portOnMessage;
         let current = port.onmessage;
         const wrapped = new WeakMap();
         const wrap = (h) => {
@@ -87,7 +91,7 @@ if (!globalThis.__dbxWorkletProfiler) {
         Object.defineProperty(port, 'onmessage', {
           configurable: true,
           get: () => current,
-          set: (h) => { current = h; portOnMessage.set.call(port, wrap(h)); },
+          set: (h) => { current = h; inner.set.call(port, wrap(h)); },
         });
         if (typeof current === 'function') port.onmessage = current;
       }

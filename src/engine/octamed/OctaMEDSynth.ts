@@ -5,6 +5,7 @@
  * Uses the WASM engine for real-time synthesis.
  */
 
+import { afterVoiceSetup } from '../wasm/afterVoiceSetup';
 import type { DevilboxSynth } from '@/types/synth';
 import type { OctaMEDConfig } from '@/types/instrument';
 import { getDevilboxAudioContext } from '@/utils/audio-context';
@@ -133,7 +134,7 @@ export class OctaMEDSynth implements DevilboxSynth {
     if (this._disposed) return;
     if (this._playerHandle < 0) {
       // A cold key waits for the voice instead of being dropped (same as FredSynth)
-      if (this._initPromise) void this._initPromise.then(() => { if (this._playerHandle >= 0) this.triggerAttack(note, undefined, _velocity); });
+      afterVoiceSetup(this._initPromise, () => this._playerHandle >= 0, () => this.triggerAttack(note, time, _velocity));
       return;
     }
 
@@ -159,7 +160,7 @@ export class OctaMEDSynth implements DevilboxSynth {
     if (this._disposed) return;
     if (this._playerHandle < 0) {
       // Keeps order with a queued attack (see triggerAttack)
-      if (this._initPromise) void this._initPromise.then(() => { if (this._playerHandle >= 0) this.triggerRelease(); });
+      afterVoiceSetup(this._initPromise, () => this._playerHandle >= 0, () => this.triggerRelease(_note, time));
       return;
     }
     this.engine.sendMessage({

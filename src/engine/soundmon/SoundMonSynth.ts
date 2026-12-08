@@ -86,9 +86,9 @@ export class SoundMonSynth {
     const copy = keyboardModuleOnNuade('soundMonFileData');
     if (copy) this.engine.keyboardCopy(copy);
     const standaloneBytes = copy ? null : this.standaloneModule();
-    if (!standaloneBytes) { this.engine.previewNoteOn(this._slot, value, undefined, time); return; }
+    if (!standaloneBytes) { this._attack = null; this.engine.previewNoteOn(this._slot, value, undefined, time); return; }
     // keyboardCopy needs the worklet, which a fresh engine is still starting
-    void Promise.all([standaloneBytes, this.engine.ready()]).then(([bytes]) => {
+    this._attack = Promise.all([standaloneBytes, this.engine.ready()]).then(([bytes]) => {
       this.engine.keyboardCopy(bytes);
       this.engine.previewNoteOn(this._slot, value, undefined, time);
     });
@@ -107,6 +107,11 @@ export class SoundMonSynth {
     return standalone.bytes;
   }
 
-  triggerRelease(_note?: string | number, time?: number): void { this.engine.previewNoteOff(time); }
+  /** The standalone key still on its way to the engine: its release must be sent after it, or the note hangs. */
+  private _attack: Promise<void> | null = null;
+  triggerRelease(_note?: string | number, time?: number): void {
+    if (this._attack) void this._attack.then(() => this.engine.previewNoteOff(time));
+    else this.engine.previewNoteOff(time);
+  }
   dispose(): void {}
 }

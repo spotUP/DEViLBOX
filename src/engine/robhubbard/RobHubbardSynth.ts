@@ -19,6 +19,7 @@
  *   [19+vibratoLen..]      sample PCM (signed int8 as uint8)
  */
 
+import { afterVoiceSetup } from '../wasm/afterVoiceSetup';
 import type { DevilboxSynth } from '@/types/synth';
 import type { RobHubbardConfig } from '@/types/instrument';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
@@ -53,7 +54,15 @@ export class RobHubbardSynth implements DevilboxSynth {
     await this.engine.ready();
   }
 
-  async setInstrument(config: RobHubbardConfig): Promise<void> {
+  /** The running voice setup: a key pressed before the voice exists waits on it (afterVoiceSetup). */
+  private _setup: Promise<void> | null = null;
+
+  setInstrument(config: RobHubbardConfig): Promise<void> {
+    this._setup = this.loadInstrument(config);
+    return this._setup;
+  }
+
+  private async loadInstrument(config: RobHubbardConfig): Promise<void> {
     await this.engine.ready();
 
     // Destroy old player if we have one
@@ -87,7 +96,11 @@ export class RobHubbardSynth implements DevilboxSynth {
   }
 
   triggerAttack(note?: string | number, time?: number, velocity?: number): void {
-    if (this._disposed || this._playerHandle < 0) return;
+    if (this._disposed) return;
+    if (this._playerHandle < 0) {
+      afterVoiceSetup(this._setup, () => this._playerHandle >= 0, () => this.triggerAttack(note, time, velocity));
+      return;
+    }
 
     let midiNote: number;
     if (typeof note === 'string') {
@@ -114,7 +127,12 @@ export class RobHubbardSynth implements DevilboxSynth {
    * worklet scheduler holds it, so a held note with a duration is not cut at once.
    */
   triggerRelease(_note?: string | number, time?: number): void {
-    if (this._disposed || this._playerHandle < 0) return;
+    if (this._disposed) return;
+    if (this._playerHandle < 0) {
+      // Keeps order with a queued attack
+      afterVoiceSetup(this._setup, () => this._playerHandle >= 0, () => this.triggerRelease(_note, time));
+      return;
+    }
     this.engine.sendMessage({ type: 'noteOff', handle: this._playerHandle, atTime: time });
   }
 

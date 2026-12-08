@@ -29,6 +29,7 @@
  *   [37..38]  length        (uint16 LE, wave bytes)
  */
 
+import { afterVoiceSetup } from '../wasm/afterVoiceSetup';
 import type { DevilboxSynth } from '@/types/synth';
 import type { FredConfig } from '@/types/instrument';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
@@ -104,7 +105,7 @@ export class FredSynth implements DevilboxSynth {
   triggerAttack(note?: string | number, time?: number, velocity?: number): void {
     if (this._disposed) return;
     if (this._playerHandle < 0) {
-      if (this._setup) void this._setup.then(() => { if (this._playerHandle >= 0) this.triggerAttack(note, undefined, velocity); });
+      afterVoiceSetup(this._setup, () => this._playerHandle >= 0, () => this.triggerAttack(note, time, velocity));
       return;
     }
 
@@ -132,7 +133,7 @@ export class FredSynth implements DevilboxSynth {
     if (this._disposed) return;
     if (this._playerHandle < 0) {
       // Keeps order with a queued attack (see triggerAttack)
-      if (this._setup) void this._setup.then(() => { if (this._playerHandle >= 0) this.triggerRelease(); });
+      afterVoiceSetup(this._setup, () => this._playerHandle >= 0, () => this.triggerRelease(_note, time));
       return;
     }
     this.engine.sendMessage({ type: 'noteOff', handle: this._playerHandle, atTime: time });

@@ -1029,7 +1029,9 @@ export const DEFAULT_OCTAMED: OctaMEDConfig = {
   vibratoSpeed: 0,
   loopStart: 0,
   loopLen: 0,
-  voltbl: new Uint8Array(128).fill(0xFF),   // single FF = loop at current volume
+  // First command sets volume 64, then FF ends the table and holds it. A table that starts with FF holds
+  // the note-on volume, which the player sets to 0: the instrument is silent.
+  voltbl: (() => { const t = new Uint8Array(128).fill(0xFF); t[0] = 0x40; return t; })(),
   wftbl: new Uint8Array(128).fill(0xFF),    // single FF = loop on waveform 0
   waveforms: [Int8Array.from({ length: 32 }, (_, i) => i * 8 - 128)],  // one single-cycle sawtooth
 };

@@ -2784,10 +2784,14 @@ export class ToneEngine {
         break;
       }
 
+      // The shared SID engine makes the sound; this proxy plays a key on it (jam note), also with no song loaded.
+      case 'GTUltraSynth':
+        instrument = InstrumentFactory.createInstrument(config);
+        break;
+
       // Direct-routing WASM engines with no per-instrument audio
       case 'C64SID':
       case 'Sc68Synth':
-      case 'GTUltraSynth':
       case 'SF2Synth':
       case 'Kontakt':
       case 'AUPlugin':
