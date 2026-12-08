@@ -54,6 +54,4 @@ export function isWholeSongSynth(synthType: string | null | undefined): boolean 
 
 /** Picker replayer types whose WASM replayer has no note-on entry point yet: a key on them is silent,
  *  so creating one tells the user so (SILENT-VOICES G4, 2026-12-08). Remove a type once its C key routine lands. */
-export const KEYLESS_REPLAYER_SYNTH_TYPES: ReadonlySet<string> = new Set([
-  'BuzWasmSynth',
-]);
+export const KEYLESS_REPLAYER_SYNTH_TYPES: ReadonlySet<string> = new Set<string>([]);

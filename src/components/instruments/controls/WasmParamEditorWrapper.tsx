@@ -118,7 +118,10 @@ const ENGINE_MAP: Record<string, () => Promise<EngineAccessor>> = {
   },
   BuzWasmSynth: async () => {
     const { BuzEngine } = await import('@/engine/buz/BuzEngine');
-    return { getEngine: () => BuzEngine.hasInstance() ? getWorkletPort(BuzEngine.getInstance()) : null };
+    return {
+      getEngine: () => BuzEngine.hasInstance() ? getWorkletPort(BuzEngine.getInstance()) : null,
+      prepare: () => { BuzEngine.getInstance().ensureModule().catch((err) => console.error('[BuzEngine] template', err)); },
+    };
   },
   ArtOfNoiseSynth: async () => {
     const { ArtOfNoiseEngine } = await import('@/engine/artofnoise/ArtOfNoiseEngine');
