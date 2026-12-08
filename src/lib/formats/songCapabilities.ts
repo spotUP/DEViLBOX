@@ -63,8 +63,10 @@ function withUi(id: string | null | undefined): string | null {
 }
 
 export function resolveCapabilityFormatId(input: SongCapabilityInput): string | null {
+  // A native format (activeFormatId set) parses into a MOD-shaped song; its songFormat
+  // 'MOD' is the container, not the format, so it must not inherit MOD's limits.
   return withUi(input.activeFormatId)
-    ?? withUi(input.songFormat ? SONG_FORMAT_IDS[input.songFormat] : null)
+    ?? withUi(input.songFormat && !input.activeFormatId ? SONG_FORMAT_IDS[input.songFormat] : null)
     ?? withUi(formatIdOfMode(input.editorMode))
     ?? (input.hasRawSid ? withUi('sid') : null);
 }

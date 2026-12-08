@@ -35,6 +35,7 @@ describe('prepareModuleImport on a PC FM Tracker file', () => {
 
   it('still treats a real UADE-only extension as UADE-exclusive', async () => {
     const { isUADEExclusiveFile } = await import('../prepareModuleImport');
-    expect(isUADEExclusiveFile('x.tpu', new Uint8Array(128))).toBe(true);
+    // .tpu (Dirk Bialluch) got a native parser in c7d4864307; Custom (.cust) is compiled 68k, UADE only.
+    expect(isUADEExclusiveFile('x.cust', new Uint8Array(128))).toBe(true);
   });
 });
