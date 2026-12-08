@@ -254,7 +254,7 @@ export const DrumPadManager: React.FC<DrumPadManagerProps> = ({ onClose }) => {
                 max={2.0}
                 onChange={handleDrumpadMasterChange}
                 size="sm"
-                color="#ffffff"
+                color="var(--color-text)"
                 defaultValue={0.25}
                 formatValue={formatDrumpadMaster}
                 hideValue

@@ -263,7 +263,7 @@ export const DeckTrackOverview: React.FC<DeckTrackOverviewProps> = ({ deckId }) 
             style={{ width: `${analysisProgress}%` }}
           />
           <div className="absolute inset-0 flex items-center justify-center">
-            <span className="text-[10px] font-bold text-white/70 tracking-tighter uppercase">
+            <span className="text-[10px] font-bold text-text-secondary tracking-tighter uppercase">
               {analysisState} {analysisProgress}%
             </span>
           </div>

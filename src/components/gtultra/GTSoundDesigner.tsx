@@ -7,6 +7,7 @@
  */
 
 import React, { useState, useCallback, useMemo, useRef, useEffect } from 'react';
+import { resolveColor } from '@components/ui/controlColor';
 import { useGTUltraStore } from '@/stores/useGTUltraStore';
 import { useInstrumentColors } from '@/hooks/useInstrumentColors';
 import {
@@ -80,7 +81,7 @@ const DrawCanvas: React.FC<DrawCanvasProps> = ({ values, color, label, onDraw })
     ctx.clearRect(0, 0, w, h);
 
     // Background grid
-    ctx.strokeStyle = '#1a1a1a';
+    ctx.strokeStyle = resolveColor('var(--color-bg-secondary)');
     ctx.lineWidth = dpr;
     for (let i = 0; i <= 4; i++) {
       const y = (i / 4) * h;
@@ -111,7 +112,7 @@ const DrawCanvas: React.FC<DrawCanvasProps> = ({ values, color, label, onDraw })
     // Label
     if (label) {
       ctx.font = `${9 * dpr}px monospace`;
-      ctx.fillStyle = '#555';
+      ctx.fillStyle = resolveColor('var(--color-text-muted)');
       ctx.fillText(label, 4 * dpr, 10 * dpr);
     }
   }, [color, label]);
@@ -154,7 +155,7 @@ const DrawCanvas: React.FC<DrawCanvasProps> = ({ values, color, label, onDraw })
       ref={canvasRef}
       width={Math.round(280 * dpr)}
       height={Math.round(DRAW_H * dpr)}
-      style={{ width: '100%', height: DRAW_H, borderRadius: 4, background: '#060a08', border: '1px solid #1a1a1a', cursor: 'crosshair' }}
+      style={{ width: '100%', height: DRAW_H, borderRadius: 4, background: resolveColor('var(--color-bg)'), border: '1px solid #1a1a1a', cursor: 'crosshair' }}
       onPointerDown={handlePointerDown}
       onPointerMove={handlePointerMove}
       onPointerUp={handlePointerUp}
@@ -273,7 +274,7 @@ const ArpGrid: React.FC<{ color: string }> = ({ color }) => {
         {/* Header */}
         <div />
         {Array.from({ length: ARP_GRID_COLS }, (_, c) => (
-          <div key={c} style={{ textAlign: 'center', color: '#555', fontSize: 10 }}>{c + 1}</div>
+          <div key={c} style={{ textAlign: 'center', color: resolveColor('var(--color-text-muted)'), fontSize: 10 }}>{c + 1}</div>
         ))}
         {/* Grid rows (top = highest note) */}
         {Array.from({ length: ARP_GRID_ROWS }, (_, rowIdx) => {
@@ -282,7 +283,7 @@ const ArpGrid: React.FC<{ color: string }> = ({ color }) => {
           const isBlackKey = !noteName;
           return (
             <React.Fragment key={rowIdx}>
-              <div style={{ color: '#555', textAlign: 'right', paddingRight: 2, fontSize: 10, lineHeight: `${cellSize}px` }}>
+              <div style={{ color: resolveColor('var(--color-text-muted)'), textAlign: 'right', paddingRight: 2, fontSize: 10, lineHeight: `${cellSize}px` }}>
                 {noteName || '·'}{semitone % 12 === 0 ? Math.floor(semitone / 12) : ''}
               </div>
               {Array.from({ length: ARP_GRID_COLS }, (_, col) => (
@@ -291,8 +292,8 @@ const ArpGrid: React.FC<{ color: string }> = ({ color }) => {
                   onClick={() => toggleCell(col, semitone)}
                   style={{
                     width: cellSize, height: cellSize,
-                    background: steps[col][semitone] ? color : (isBlackKey ? '#0a0a0a' : '#111'),
-                    border: `1px solid ${steps[col][semitone] ? color : '#222'}`,
+                    background: steps[col][semitone] ? color : (isBlackKey ? resolveColor('var(--color-bg)') : resolveColor('var(--color-bg)')),
+                    border: `1px solid ${steps[col][semitone] ? color : resolveColor('var(--color-bg-tertiary)')}`,
                     borderRadius: 1,
                     cursor: 'pointer',
                   }}
@@ -469,7 +470,7 @@ export const GTSoundDesigner: React.FC = () => {
             className="px-3 py-1 text-sm font-bold rounded ml-auto"
             style={{
               background: isAuditioning ? '#ff4444' : accentColor,
-              color: '#000',
+              color: resolveColor('var(--color-bg)'),
             }}
           >
             {isAuditioning ? 'STOP' : '▶ PLAY'}
@@ -482,8 +483,8 @@ export const GTSoundDesigner: React.FC = () => {
             className="px-2 py-0.5 text-xs font-mono rounded"
             style={{
               background: activeCategory === 'all' ? accentColor : 'transparent',
-              color: activeCategory === 'all' ? '#000' : '#666',
-              border: `1px solid ${activeCategory === 'all' ? accentColor : '#333'}`,
+              color: activeCategory === 'all' ? resolveColor('var(--color-bg)') : resolveColor('var(--color-text-muted)'),
+              border: `1px solid ${activeCategory === 'all' ? accentColor : resolveColor('var(--color-border-light)')}`,
             }}
             onClick={() => setActiveCategory('all')}
           >All</button>
@@ -493,8 +494,8 @@ export const GTSoundDesigner: React.FC = () => {
               className="px-2 py-0.5 text-xs font-mono rounded"
               style={{
                 background: activeCategory === cat ? accentColor : 'transparent',
-                color: activeCategory === cat ? '#000' : '#666',
-                border: `1px solid ${activeCategory === cat ? accentColor : '#333'}`,
+                color: activeCategory === cat ? resolveColor('var(--color-bg)') : resolveColor('var(--color-text-muted)'),
+                border: `1px solid ${activeCategory === cat ? accentColor : resolveColor('var(--color-border-light)')}`,
               }}
               onClick={() => setActiveCategory(cat)}
             >{CATEGORY_LABELS[cat] || cat}</button>
@@ -509,7 +510,7 @@ export const GTSoundDesigner: React.FC = () => {
               onClick={() => applyPreset(preset)}
               className="flex-shrink-0 px-3 py-2 rounded text-left"
               style={{
-                background: '#111',
+                background: resolveColor('var(--color-bg)'),
                 border: '1px solid #333',
                 minWidth: 120,
               }}
@@ -530,7 +531,7 @@ export const GTSoundDesigner: React.FC = () => {
           {/* ADSR */}
           <div className={`rounded-lg border p-3 ${panelBg}`}>
             <SectionLabel label="ADSR Envelope" />
-            <div className="rounded px-1 mb-2" style={{ background: '#060a08' }}>
+            <div className="rounded px-1 mb-2" style={{ background: resolveColor('var(--color-bg)') }}>
               <svg viewBox="0 0 200 60" width="100%" height={60} preserveAspectRatio="none">
                 {envPath && <path d={envPath} fill="none" stroke={accentColor} strokeWidth={1.5} opacity={0.8} />}
               </svg>
@@ -567,9 +568,9 @@ export const GTSoundDesigner: React.FC = () => {
                   <button key={wf.bit} onClick={() => toggleWaveBit(wf.bit)}
                     className="px-2 py-1 text-sm font-mono rounded"
                     style={{
-                      background: active ? TABLE_COLORS.wave : '#111',
-                      color: active ? '#000' : '#555',
-                      border: `1px solid ${active ? TABLE_COLORS.wave : '#333'}`,
+                      background: active ? TABLE_COLORS.wave : resolveColor('var(--color-bg)'),
+                      color: active ? resolveColor('var(--color-bg)') : resolveColor('var(--color-text-muted)'),
+                      border: `1px solid ${active ? TABLE_COLORS.wave : resolveColor('var(--color-border-light)')}`,
                     }}>
                     {wf.shortName}
                   </button>
@@ -578,9 +579,9 @@ export const GTSoundDesigner: React.FC = () => {
               <button onClick={() => toggleWaveBit(0x01)}
                 className="px-2 py-1 text-sm font-mono rounded"
                 style={{
-                  background: gate ? TABLE_COLORS.wave + '40' : '#111',
-                  color: gate ? TABLE_COLORS.wave : '#555',
-                  border: `1px solid ${gate ? TABLE_COLORS.wave : '#333'}`,
+                  background: gate ? TABLE_COLORS.wave + '40' : resolveColor('var(--color-bg)'),
+                  color: gate ? TABLE_COLORS.wave : resolveColor('var(--color-text-muted)'),
+                  border: `1px solid ${gate ? TABLE_COLORS.wave : resolveColor('var(--color-border-light)')}`,
                 }}>
                 GATE
               </button>
@@ -591,10 +592,10 @@ export const GTSoundDesigner: React.FC = () => {
               <div className="flex flex-col gap-1">
                 {waveSteps.map((step, i) => (
                   <div key={i} className="flex items-center gap-2 px-2 py-1 rounded"
-                    style={{ background: '#0a0f0c', border: '1px solid #1a3328' }}>
-                    <span className="text-xs font-mono w-4" style={{ color: '#555' }}>{i + 1}</span>
+                    style={{ background: resolveColor('var(--color-bg)'), border: '1px solid #1a3328' }}>
+                    <span className="text-xs font-mono w-4" style={{ color: resolveColor('var(--color-text-muted)') }}>{i + 1}</span>
                     {step.isCommand ? (
-                      <span className="text-xs font-mono" style={{ color: '#888' }}>
+                      <span className="text-xs font-mono" style={{ color: resolveColor('var(--color-text-secondary)') }}>
                         {waveCommandLabel(step.cmdByte ?? 0)} ${(step.cmdParam ?? 0).toString(16).toUpperCase().padStart(2, '0')}
                       </span>
                     ) : (
@@ -616,7 +617,7 @@ export const GTSoundDesigner: React.FC = () => {
                       </>
                     )}
                     <button onClick={() => removeWaveStep(i)}
-                      className="ml-auto text-xs text-text-secondary hover:text-red-400"
+                      className="ml-auto text-xs text-text-secondary hover:text-accent-error"
                     >x</button>
                   </div>
                 ))}
@@ -697,7 +698,7 @@ export const GTSoundDesigner: React.FC = () => {
                   style={{
                     color: TABLE_COLORS.filter,
                     border: `1px solid ${TABLE_COLORS.filter}40`,
-                    background: '#111',
+                    background: resolveColor('var(--color-bg)'),
                   }}>
                   {mode}
                 </button>

@@ -170,7 +170,7 @@ const NavBarComponent: React.FC = () => {
               <span className="hidden sm:inline uppercase whitespace-nowrap">Desktop App</span>
             </Button>
           )}
-          <button
+          <button data-ui="button"
             onClick={() => openModal('tips', { initialTab: 'tips' })}
             className="flex items-center gap-1.5 h-6 px-2.5 rounded bg-accent-warning/10 text-accent-warning hover:bg-accent-warning/20 transition-colors"
             title="Tip of the Day"
@@ -179,7 +179,7 @@ const NavBarComponent: React.FC = () => {
             <span className="text-xs font-bold uppercase tracking-tight">Tips</span>
           </button>
           {!tourActive && (
-            <button
+            <button data-ui="button"
               onClick={handleStartTour}
               className="flex items-center gap-1.5 h-6 px-2.5 rounded bg-accent-primary/10 text-accent-primary hover:bg-accent-primary/20 transition-colors"
               title="Start guided tour (Ctrl+Shift+T)"
@@ -243,7 +243,7 @@ const NavBarComponent: React.FC = () => {
           {(n.activeView === 'dj' || n.activeView === 'vj') && <DJSetBrowser />}
 
           {/* Collab */}
-          <button
+          <button data-ui="button"
             onClick={() => useUIStore.getState().openModal('collab')}
             className={`flex items-center gap-1 h-6 px-2 text-[10px] font-medium rounded transition-colors ${
               n.collabStatus === 'connected'
@@ -329,7 +329,7 @@ const NavBarComponent: React.FC = () => {
         {/* scrollbar-hidden: the active tab's -mb-px overflows by 1px, which drew a vertical scrollbar beside the tab */}
         <div className="flex items-center gap-1 overflow-x-auto scrollbar-hidden">
           {n.tabs.map((tab) => (
-            <button
+            <button data-ui="button"
               key={tab.id}
               onClick={() => n.setActiveTab(tab.id)}
               title={n.activeTabId === tab.id ? activeSongInfo.tooltip || undefined : undefined}

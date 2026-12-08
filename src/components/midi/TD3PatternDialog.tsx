@@ -360,7 +360,7 @@ export const TD3PatternDialog: React.FC<TD3PatternDialogProps> = ({ isOpen, onCl
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[99990] animate-fade-in">
+    <div className="fixed inset-0 bg-dark-bg/60 flex items-center justify-center z-[99990] animate-fade-in">
       <div className="bg-dark-bgSecondary border border-dark-border rounded-lg shadow-xl w-[480px] max-h-[80vh] overflow-hidden animate-slide-in-up">
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-dark-border">
@@ -428,7 +428,7 @@ export const TD3PatternDialog: React.FC<TD3PatternDialogProps> = ({ isOpen, onCl
               </label>
               <div className="flex gap-1">
                 {GROUP_NAMES.map((name, idx) => (
-                  <button
+                  <button data-ui="button"
                     key={name}
                     onClick={() => setSelectedGroup(idx)}
                     className={`flex-1 py-2 rounded font-medium text-sm transition-colors
@@ -583,7 +583,7 @@ export const TD3PatternDialog: React.FC<TD3PatternDialogProps> = ({ isOpen, onCl
                   className="hidden"
                   onChange={handleFileImport}
                 />
-                <button
+                <button data-ui="button"
                   onClick={() => fileInputRef.current?.click()}
                   className="px-3 py-2 text-xs font-bold bg-dark-bg border border-dark-border text-text-secondary hover:text-text-primary rounded transition-colors flex items-center gap-2"
                 >
@@ -594,14 +594,14 @@ export const TD3PatternDialog: React.FC<TD3PatternDialogProps> = ({ isOpen, onCl
             )}
             {activeTab === 'export' && (
               <>
-                <button
+                <button data-ui="button"
                   onClick={handleExportFile}
                   className="px-3 py-2 text-xs font-bold bg-dark-bg border border-dark-border text-text-secondary hover:text-text-primary rounded transition-colors flex items-center gap-2"
                 >
                   <FileDown size={14} />
                   SAVE AS JSON
                 </button>
-                <button
+                <button data-ui="button"
                   onClick={handleExportSeq}
                   className="px-3 py-2 text-xs font-bold bg-dark-bg border border-dark-border text-text-secondary hover:text-text-primary rounded transition-colors flex items-center gap-2"
                 >
@@ -621,7 +621,7 @@ export const TD3PatternDialog: React.FC<TD3PatternDialogProps> = ({ isOpen, onCl
             </button>
 
             {activeTab === 'export' && (
-              <button
+              <button data-ui="button"
                 onClick={handleExport}
                 disabled={!selectedOutputId || isSending || !validation.valid}
                 className="px-4 py-2 text-sm font-medium bg-accent-primary text-text-inverse rounded hover:bg-accent-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 shadow-glow-sm"
@@ -641,7 +641,7 @@ export const TD3PatternDialog: React.FC<TD3PatternDialogProps> = ({ isOpen, onCl
             )}
 
             {activeTab === 'import' && !receivedPattern && (
-              <button
+              <button data-ui="button"
                 onClick={handleRequestPattern}
                 disabled={!selectedOutputId || !selectedInputId || isRequesting}
                 className="px-4 py-2 text-sm font-medium bg-accent-primary text-text-inverse rounded hover:bg-accent-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
@@ -661,7 +661,7 @@ export const TD3PatternDialog: React.FC<TD3PatternDialogProps> = ({ isOpen, onCl
             )}
 
             {activeTab === 'import' && receivedPattern && (
-              <button
+              <button data-ui="button"
                 onClick={handleImportIntoPattern}
                 className="px-4 py-2 text-sm font-medium bg-accent-success text-text-inverse rounded hover:bg-accent-success/90 transition-colors flex items-center gap-2 shadow-glow-sm"
               >

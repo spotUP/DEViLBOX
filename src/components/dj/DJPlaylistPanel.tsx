@@ -235,7 +235,7 @@ const SortableTrackRow: React.FC<SortableTrackRowProps> = React.memo(({
           : isAutoDJNext
             ? 'bg-accent-primary/20'
             : isHovered
-              ? 'bg-white/5'
+              ? 'bg-dark-bgHover'
               : '';
 
   return (
@@ -1470,7 +1470,7 @@ export const DJPlaylistPanel: React.FC<DJPlaylistPanelProps> = ({ onClose }) => 
         )}
 
         {!isCreating ? (
-          <button onClick={() => setIsCreating(true)}
+          <button data-ui="button" onClick={() => setIsCreating(true)}
             title="Create new playlist"
             className="px-2 py-1 text-[10px] font-mono text-text-secondary bg-dark-bgTertiary border border-dark-borderLight rounded hover:bg-dark-bgHover hover:text-text-primary transition-colors">
             New
@@ -1566,7 +1566,7 @@ export const DJPlaylistPanel: React.FC<DJPlaylistPanelProps> = ({ onClose }) => 
                   <span className="text-accent-success">{cachedCount}/{onlineCount} cached</span>
                   {uncachedCount === 0 && <span className="text-accent-success/80">Offline ready</span>}
                   {uncachedCount > 0 && (
-                    <button onClick={handlePrecache}
+                    <button data-ui="button" onClick={handlePrecache}
                       title="Download and cache all uncached tracks for offline playback"
                       className="flex items-center gap-1 px-2 py-0.5 rounded border border-dark-borderLight bg-dark-bgTertiary/20 text-text-secondary hover:bg-dark-bgHover transition-all">
                       Cache ({uncachedCount})
@@ -1576,13 +1576,13 @@ export const DJPlaylistPanel: React.FC<DJPlaylistPanelProps> = ({ onClose }) => 
               )}
               {badTrackCount > 0 && (
                 <>
-                  <button onClick={handleRetestBadTracks}
+                  <button data-ui="button" onClick={handleRetestBadTracks}
                     disabled={retestingBad}
                     title="Re-test all tracks marked as bad (clears bad flag and attempts reload)"
                     className="flex items-center gap-1 px-2 py-0.5 rounded border border-dark-borderLight bg-dark-bgTertiary/20 text-text-secondary hover:bg-dark-bgHover transition-all disabled:opacity-50 disabled:cursor-not-allowed ml-auto">
                     {retestingBad ? 'Testing...' : `Re-test Bad (${badTrackCount})`}
                   </button>
-                  <button
+                  <button data-ui="button"
                     onClick={() => activePlaylistId && useDJPlaylistStore.getState().clearAllBadFlags(activePlaylistId)}
                     title="Clear all bad marks without re-testing — tracks will be retried on next load"
                     className="flex items-center gap-1 px-2 py-0.5 rounded border border-dark-borderLight bg-dark-bgTertiary/20 text-text-secondary hover:bg-dark-bgHover transition-all">

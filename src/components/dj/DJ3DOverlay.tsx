@@ -90,8 +90,8 @@ const CameraButtons: React.FC<CameraButtonsProps> = ({ orbitRef }) => {
     c.update();
   }, [orbitRef]);
 
-  const pad = "w-10 h-10 flex items-center justify-center rounded bg-black/50 hover:bg-white/20 text-white/70 hover:text-text-primary text-[10px] leading-tight select-none cursor-grab active:cursor-grabbing border border-white/10 transition-colors touch-none";
-  const btn = "w-10 h-6 flex items-center justify-center rounded bg-black/50 hover:bg-white/20 text-white/70 hover:text-text-primary text-[10px] select-none cursor-pointer border border-white/10 transition-colors";
+  const pad = "w-10 h-10 flex items-center justify-center rounded bg-dark-bg/50 hover:bg-dark-bgActive text-text-secondary hover:text-text-primary text-[10px] leading-tight select-none cursor-grab active:cursor-grabbing border border-dark-borderLight transition-colors touch-none";
+  const btn = "w-10 h-6 flex items-center justify-center rounded bg-dark-bg/50 hover:bg-dark-bgActive text-text-secondary hover:text-text-primary text-[10px] select-none cursor-pointer border border-dark-borderLight transition-colors";
 
   return (
     <div
@@ -247,7 +247,7 @@ export const DJ3DOverlay: React.FC = () => {
           dpr={[1, 1.5]}
           frameloop="demand"
         >
-          <color attach="background" args={['#0a0a0a']} />
+          <color attach="background" args={['var(--color-bg)']} />
           <DemandInvalidator />
           <UnifiedDJScene
             orbitRef={orbitRef}

@@ -1135,7 +1135,7 @@ export const NibblesGame: React.FC<NibblesGameProps> = ({ height = 120, onExit }
         <div className="absolute inset-0 flex items-center justify-center bg-black/60 backdrop-blur-sm z-20">
           <div className="flex flex-col items-center gap-2 scale-75 md:scale-100">
             <h3 className="text-text-primary font-bold text-sm tracking-widest uppercase">NIBBLES</h3>
-            <button
+            <button data-ui="button"
               onClick={(e) => {
                 e.stopPropagation();
                 playStartSound();
@@ -1348,7 +1348,7 @@ export const NibblesGame: React.FC<NibblesGameProps> = ({ height = 120, onExit }
               className="bg-dark-bgTertiary border border-dark-border rounded px-2 py-1 text-text-primary text-[10px] font-mono focus:border-accent-primary focus:outline-none"
             />
             <div className="flex gap-2">
-              <button
+              <button data-ui="button"
                 onClick={(e) => {
                   e.stopPropagation();
                   handleNameSubmit();
@@ -1357,7 +1357,7 @@ export const NibblesGame: React.FC<NibblesGameProps> = ({ height = 120, onExit }
               >
                 Submit
               </button>
-              <button
+              <button data-ui="button"
                 onClick={(e) => {
                   e.stopPropagation();
                   setNameInput('');

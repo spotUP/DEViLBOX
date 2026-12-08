@@ -118,7 +118,7 @@ export const MIDILearnButton: React.FC<MIDILearnButtonProps> = ({
         </button>
         <button
           onClick={handleUnlink}
-          className={`${sizeClasses} flex items-center justify-center rounded bg-red-500/20 text-red-400 hover:bg-red-500/40 transition-colors`}
+          className={`${sizeClasses} flex items-center justify-center rounded bg-accent-error/20 text-accent-error hover:bg-accent-error/40 transition-colors`}
           title="Remove MIDI mapping"
         >
           <Unlink size={iconSize} />
@@ -133,7 +133,7 @@ export const MIDILearnButton: React.FC<MIDILearnButtonProps> = ({
       onClick={handleClick}
       className={`${sizeClasses} flex items-center justify-center rounded transition-colors ${className} ${
         isLearning
-          ? 'bg-amber-500/50 text-amber-200 animate-pulse'
+          ? 'bg-accent-warning/50 text-accent-warning animate-pulse'
           : 'bg-dark-bgHover/50 text-text-secondary hover:bg-dark-bgHover/50 hover:text-text-secondary'
       }`}
       title={isLearning ? 'Waiting for MIDI CC... Click to cancel' : `Click to learn MIDI CC for ${displayName}`}

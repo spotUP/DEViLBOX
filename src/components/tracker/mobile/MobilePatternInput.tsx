@@ -159,14 +159,14 @@ export const MobilePatternInput: React.FC<MobilePatternInputProps> = ({
         </div>
 
         <div className="flex items-center gap-1">
-          <button
+          <button data-ui="button"
             onClick={handleLongPressStart}
             className="p-1.5 rounded bg-dark-bgSecondary hover:bg-dark-bgHover transition-colors active:scale-90"
             aria-label="Show context menu"
           >
             <Copy size={14} className="text-text-muted" />
           </button>
-          <button
+          <button data-ui="button"
             onClick={onExpandToggle}
             className="p-1.5 rounded bg-dark-bgSecondary hover:bg-dark-bgHover transition-colors active:scale-90"
             aria-label="Collapse input"
@@ -418,7 +418,7 @@ const ContextMenu: React.FC<ContextMenuProps> = ({
 }) => {
   return (
     <div
-      className="fixed inset-0 z-[99990] bg-black/50 flex items-end"
+      className="fixed inset-0 z-[99990] bg-dark-bg/50 flex items-end"
       onClick={onClose}
     >
       <div

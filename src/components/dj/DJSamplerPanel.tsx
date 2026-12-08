@@ -228,14 +228,14 @@ export const DJSamplerPanel: React.FC<DJSamplerPanelProps> = ({ onClose }) => {
             {bankLoadedCount}/16
           </span>
           <DubBusPanel />
-          <button
+          <button data-ui="button"
             onClick={() => engineRef.current?.stopAll()}
             className="px-1.5 py-0.5 text-[9px] font-mono text-text-secondary hover:text-text-primary bg-dark-bgSecondary border border-dark-border rounded transition-colors"
             title="Stop all"
           >
             ■
           </button>
-          <button
+          <button data-ui="button"
             onClick={onClose}
             className="px-1.5 py-0.5 text-[9px] font-mono text-text-muted hover:text-text-primary bg-dark-bgSecondary border border-dark-border rounded transition-colors"
           >

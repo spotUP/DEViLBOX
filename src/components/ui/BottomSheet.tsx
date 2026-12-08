@@ -189,7 +189,7 @@ export const BottomSheet: React.FC<BottomSheetProps> = ({
     <div className="fixed inset-0 z-[99990]">
       {/* Backdrop */}
       <div
-        className="absolute inset-0 bg-black/50 transition-opacity"
+        className="absolute inset-0 bg-dark-bg/50 transition-opacity"
         onClick={dismissible ? onClose : undefined}
         style={{ opacity: isDragging ? 0.3 : 0.5 }}
       />

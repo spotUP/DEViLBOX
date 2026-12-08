@@ -254,7 +254,7 @@ export const VJPresetBrowser: React.FC<VJPresetBrowserProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div className="absolute inset-0 z-20 flex bg-black/80 backdrop-blur-sm">
+    <div className="absolute inset-0 z-20 flex bg-dark-bg/80 backdrop-blur-sm">
       {/* Sidebar: Categories */}
       <div className="w-48 flex-shrink-0 bg-dark-bg border-r border-dark-border flex flex-col overflow-hidden">
         <div className="p-3 border-b border-dark-border">

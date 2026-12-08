@@ -102,14 +102,14 @@ Time: ${new Date().toISOString()}
             <div className="mb-6 text-left">
               <div className="flex items-center justify-between mb-2">
                 <span className="text-xs font-bold text-text-muted uppercase tracking-wider select-none">Error Details</span>
-                <button 
+                <button data-ui="button" 
                   onClick={this.handleCopy}
                   className="flex items-center gap-1.5 px-2 py-1 text-[10px] bg-dark-bgTertiary hover:bg-dark-bgHover rounded transition-colors text-text-secondary select-none"
                 >
                   {this.state.copied ? (
                     <>
-                      <Check size={12} className="text-green-500" />
-                      <span className="text-green-500">Copied!</span>
+                      <Check size={12} className="text-accent-success" />
+                      <span className="text-accent-success">Copied!</span>
                     </>
                   ) : (
                     <>
@@ -119,20 +119,20 @@ Time: ${new Date().toISOString()}
                   )}
                 </button>
               </div>
-              <pre className="p-3 bg-bg rounded text-xs text-red-400 overflow-auto max-h-60 font-mono border border-red-900/30">
+              <pre className="p-3 bg-bg rounded text-xs text-accent-error overflow-auto max-h-60 font-mono border border-accent-error/30">
                 {this.state.error?.toString()}
                 {this.state.errorInfo?.componentStack}
               </pre>
             </div>
 
             <div className="flex gap-3 justify-center select-none">
-              <button
+              <button data-ui="button"
                 onClick={this.handleReset}
                 className="px-4 py-2 bg-dark-bgTertiary hover:bg-dark-bgHover rounded text-text-primary transition-colors"
               >
                 Try Again
               </button>
-              <button
+              <button data-ui="button"
                 onClick={this.handleReload}
                 className="px-4 py-2 bg-accent-primary hover:bg-accent-primary/80 rounded text-text-inverse transition-colors"
               >

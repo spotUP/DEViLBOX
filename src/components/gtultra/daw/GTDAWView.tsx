@@ -17,6 +17,7 @@
  */
 
 import React, { useCallback, useRef, useEffect, useState } from 'react';
+import { resolveColor } from '@components/ui/controlColor';
 import { useGTUltraStore } from '@/stores/useGTUltraStore';
 import { GTToolbar } from '../GTToolbar';
 import { DAW_CSS, DAW_CH_CSS } from './dawColors';
@@ -423,7 +424,7 @@ const DAWPianoRoll: React.FC = () => {
       const semitone = n % 12;
       const isBlack = BLACK_KEYS.includes(semitone);
 
-      ctx.fillStyle = isBlack ? '#0a0a0a' : '#141414';
+      ctx.fillStyle = isBlack ? resolveColor('var(--color-bg)') : resolveColor('var(--color-bg-secondary)');
       ctx.fillRect(0, y, PIANO_W, noteH);
 
       ctx.fillStyle = isBlack ? '#161620' : '#1a1a24';
@@ -442,7 +443,7 @@ const DAWPianoRoll: React.FC = () => {
     for (let row = 0; row < maxRows; row++) {
       const x = PIANO_W + row * cellW;
       const isBeat = row % 4 === 0;
-      ctx.fillStyle = isBeat ? '#2a2a3a' : '#1e1e28';
+      ctx.fillStyle = isBeat ? '#2a2a3a' : resolveColor('var(--color-bg-tertiary)');
       ctx.globalAlpha = isBeat ? 0.6 : 0.3;
       ctx.fillRect(x, 0, 1, gridH);
       ctx.globalAlpha = 1;

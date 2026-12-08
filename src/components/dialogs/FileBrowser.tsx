@@ -82,7 +82,7 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div {...typingTrap} className="fixed inset-0 bg-black/70 flex items-center justify-center z-[99990] focus:outline-none" onClick={onClose}>
+    <div {...typingTrap} className="fixed inset-0 bg-dark-bg/70 flex items-center justify-center z-[99990] focus:outline-none" onClick={onClose}>
       <div
         className="bg-dark-bgSecondary border border-dark-border rounded-lg shadow-xl w-full max-w-[90vw] md:max-w-[800px] h-[90vh] md:h-[600px] max-h-[80vh] flex flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
@@ -308,7 +308,7 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
                     <>
                       <p className="mb-4">No files found</p>
                       {!hasElectronFS() && !nav.hasServerFS && !nav.hasFilesystemAccess && (
-                        <button
+                        <button data-ui="button"
                           onClick={nav.handleRequestFilesystemAccess}
                           className="px-4 py-2 bg-accent-primary text-text-primary rounded hover:bg-dark-bgHover"
                         >
@@ -318,7 +318,7 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
                     </>
                   )}
                   {hasElectronFS() && !nav.electronDirectory && fileSource === 'demo' && (
-                    <button
+                    <button data-ui="button"
                       onClick={async () => {
                         if (window.electron?.fs) {
                           const dir = await window.electron.fs.openDirectory();
@@ -459,7 +459,7 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
             {fileSource === 'online' ? 'Close' : 'Cancel'}
           </button>
           {fileSource !== 'online' && (
-            <button
+            <button data-ui="button"
               onClick={mode === 'load' ? () => nav.handleLoad() : nav.handleSave}
               disabled={mode === 'load' && (!nav.selectedFile || nav.selectedFile.isDirectory)}
               className={`flex items-center gap-2 px-6 py-2 rounded font-medium ${
@@ -477,7 +477,7 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
 
       {/* Version History Modal */}
       {nav.showRevisions && (
-        <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-[60]">
+        <div className="fixed inset-0 bg-dark-bg/70 flex items-center justify-center z-[60]">
           <div className="bg-dark-bg border border-dark-border rounded-lg w-full max-w-[90vw] md:max-w-[400px] h-[500px] overflow-hidden max-h-[80vh] flex flex-col">
             {/* Header */}
             <div className="flex-shrink-0 flex items-center justify-between px-4 py-3 border-b border-dark-border">
@@ -526,7 +526,7 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
                           {new Date(rev.createdAt).toLocaleString()}
                         </div>
                       </div>
-                      <button
+                      <button data-ui="button"
                         onClick={() => nav.handleRestoreRevision(rev.revisionNumber)}
                         disabled={nav.revisionsLoading}
                         className="flex items-center gap-1 px-3 py-1.5 bg-accent-primary/20 text-accent-primary hover:bg-accent-primary/30 rounded text-sm font-medium disabled:opacity-50"

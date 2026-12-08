@@ -369,7 +369,7 @@ export const DJVocoderControl: React.FC = () => {
   return (
     <div className="relative flex items-center gap-1">
       {/* TALK button — always visible for performance */}
-      <button
+      <button data-ui="button"
         onPointerDown={handlePTTDown}
         onPointerUp={handlePTTUp}
         onPointerLeave={handlePTTUp}
@@ -386,7 +386,7 @@ export const DJVocoderControl: React.FC = () => {
       </button>
 
       {/* VOCODER toggle — always visible */}
-      <button
+      <button data-ui="button"
         onClick={handleToggle}
         className={`relative overflow-hidden px-3 py-1.5 rounded-md text-xs font-mono font-bold border transition-all
           ${isActive
@@ -405,7 +405,7 @@ export const DJVocoderControl: React.FC = () => {
       </button>
 
       {/* Settings button — opens dropdown with all vocoder settings */}
-      <button
+      <button data-ui="button"
         ref={gearRef}
         onClick={(e) => {
           e.stopPropagation();

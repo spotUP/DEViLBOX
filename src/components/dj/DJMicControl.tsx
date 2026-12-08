@@ -75,7 +75,7 @@ export const DJMicControl: React.FC = () => {
 
   return (
     <div className="flex items-center gap-2">
-      <button
+      <button data-ui="button"
         onClick={handleToggle}
         className={`
           px-2 py-1 rounded text-xs font-bold transition-all
@@ -103,7 +103,7 @@ export const DJMicControl: React.FC = () => {
       )}
 
       {micEnabled && (
-        <button
+        <button data-ui="button"
           onMouseDown={startToast}
           onMouseUp={stopToast}
           onMouseLeave={stopToast}

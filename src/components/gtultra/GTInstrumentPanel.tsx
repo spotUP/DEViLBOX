@@ -96,7 +96,7 @@ export const GTInstrumentPanel: React.FC<{ width: number; height: number }> = ({
   return (
     <div style={{
       width, height, overflow: 'auto', padding: 8, borderBottom: '1px solid var(--color-border)',
-      fontFamily: '"JetBrains Mono", monospace', fontSize: 11, background: '#0d0d0d', color: 'var(--color-text-secondary)',
+      fontFamily: '"JetBrains Mono", monospace', fontSize: 11, background: 'var(--color-bg)', color: 'var(--color-text-secondary)',
     }}>
       {/* Header */}
       <div style={{ display: 'flex', alignItems: 'center', marginBottom: 4 }}>

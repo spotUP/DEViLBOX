@@ -10,6 +10,7 @@
  */
 
 import React, { useRef, useCallback, useEffect } from 'react';
+import { resolveColor } from '@components/ui/controlColor';
 import { useVisualizationAnimation } from '@hooks/useVisualizationAnimation';
 import { getVisualizationData } from '@stores/useVisualizationStore';
 
@@ -51,7 +52,7 @@ export const NoteActivityDisplay: React.FC<NoteActivityDisplayProps> = ({
   octaveEnd = 6,
   width = 200,
   height = 32,
-  whiteKeyColor = '#f5f5f5',
+  whiteKeyColor = resolveColor('var(--color-text)'),
   blackKeyColor = 'var(--color-bg-tertiary)',
   activeColor = '#4ade80',
   backgroundColor = 'var(--color-bg)',
@@ -150,7 +151,7 @@ export const NoteActivityDisplay: React.FC<NoteActivityDisplayProps> = ({
         }
 
         // Key border
-        ctx.strokeStyle = 'var(--color-border-light)';
+        ctx.strokeStyle = resolveColor('var(--color-border-light)');
         ctx.lineWidth = 1;
         ctx.strokeRect(x + 0.5, 0.5, whiteKeyWidth - 1, height - 1);
 
@@ -192,7 +193,7 @@ export const NoteActivityDisplay: React.FC<NoteActivityDisplayProps> = ({
           }
 
           // Black key border
-          ctx.strokeStyle = 'var(--color-border)';
+          ctx.strokeStyle = resolveColor('var(--color-border)');
           ctx.lineWidth = 1;
           ctx.strokeRect(blackX, 0, blackKeyWidth, blackKeyHeight);
         }

@@ -85,7 +85,7 @@ const KeyboardModeToggle: React.FC = () => {
   const toggle = useFormatStore((s) => s.toggleMusicLineKeyboardMode);
 
   return (
-    <button
+    <button data-ui="button"
       className={`px-2 py-0.5 text-xs rounded border transition-colors ${
         mode === 'poly'
           ? 'bg-accent-primary/20 text-accent-primary border-accent-primary/40'

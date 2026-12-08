@@ -12,6 +12,7 @@
  */
 
 import React, { useRef, useEffect, useCallback, useState } from 'react';
+import { resolveColor } from '@components/ui/controlColor';
 import { useGTUltraStore } from '../../stores/useGTUltraStore';
 import { GTUltraTableStudioModal } from './GTUltraTableStudioModal';
 
@@ -100,23 +101,23 @@ export const GTTableEditor: React.FC<{ width: number; height: number }> = ({ wid
     canvas.height = contentHeight * dpr;
     ctx.scale(dpr, dpr);
 
-    ctx.fillStyle = '#0d0d0d';
+    ctx.fillStyle = resolveColor('var(--color-bg)');
     ctx.fillRect(0, 0, width, contentHeight);
 
     ctx.font = `11px "JetBrains Mono", monospace`;
     ctx.textBaseline = 'top';
 
     // Header
-    ctx.fillStyle = 'var(--color-bg-tertiary)';
+    ctx.fillStyle = resolveColor('var(--color-bg-tertiary)');
     ctx.fillRect(0, 0, width, headerHeight);
-    ctx.fillStyle = '#888';
+    ctx.fillStyle = resolveColor('var(--color-text-secondary)');
     ctx.fillText(' Index', 4, 2);
-    ctx.fillStyle = activeCol === 0 ? '#e0e0e0' : '#555';
+    ctx.fillStyle = activeCol === 0 ? resolveColor('var(--color-text)') : resolveColor('var(--color-text-muted)');
     ctx.fillText(TABLE_COLUMNS[activeTable][0], 40, 2);
-    ctx.fillStyle = activeCol === 1 ? '#e0e0e0' : '#555';
+    ctx.fillStyle = activeCol === 1 ? resolveColor('var(--color-text)') : resolveColor('var(--color-text-muted)');
     ctx.fillText(TABLE_COLUMNS[activeTable][1], 128, 2);
     if (activeTable === 'wave') {
-      ctx.fillStyle = '#444';
+      ctx.fillStyle = resolveColor('var(--color-border-light)');
       ctx.fillText('Info', 170, 2);
     }
 
@@ -142,7 +143,7 @@ export const GTTableEditor: React.FC<{ width: number; height: number }> = ({ wid
       }
 
       // Index
-      ctx.fillStyle = '#555';
+      ctx.fillStyle = resolveColor('var(--color-text-muted)');
       ctx.fillText(idx.toString(16).toUpperCase().padStart(2, '0'), 8, y + 1);
 
       // Left value
@@ -158,7 +159,7 @@ export const GTTableEditor: React.FC<{ width: number; height: number }> = ({ wid
       // Plain-language annotation per row
       const anno = (activeTable !== 'wave' || left !== 0) ? annotateEntry(activeTable, left, right) : '';
       if (anno) {
-        ctx.fillStyle = '#777';
+        ctx.fillStyle = resolveColor('var(--color-text-muted)');
         ctx.fillText(anno, 170, y + 1);
       }
 
@@ -316,8 +317,8 @@ export const GTTableEditor: React.FC<{ width: number; height: number }> = ({ wid
             onClick={() => { setActiveTable(t); setHexDigit(null); }}
             style={{
               flex: 1,
-              background: activeTable === t ? '#0d0d0d' : 'transparent',
-              color: activeTable === t ? TABLE_COLORS[t] : '#555',
+              background: activeTable === t ? resolveColor('var(--color-bg)') : 'transparent',
+              color: activeTable === t ? TABLE_COLORS[t] : resolveColor('var(--color-text-muted)'),
               border: 'none',
               borderBottom: activeTable === t ? `2px solid ${TABLE_COLORS[t]}` : '2px solid transparent',
               cursor: 'pointer',
@@ -369,7 +370,7 @@ export const GTTableEditor: React.FC<{ width: number; height: number }> = ({ wid
             position: 'absolute',
             left: Math.min(hoverInfo.x + 12, width - 90),
             top: Math.max(0, hoverInfo.y - 24),
-            background: '#1a1a1a',
+            background: resolveColor('var(--color-bg-secondary)'),
             border: '1px solid #333',
             borderRadius: 3,
             padding: '2px 6px',

@@ -12,6 +12,7 @@
  */
 
 import React, { useRef, useEffect, useCallback, useState } from 'react';
+import { resolveColor } from '@components/ui/controlColor';
 import { useGTUltraStore } from '../../stores/useGTUltraStore';
 
 const ROW_H = 16;
@@ -46,20 +47,20 @@ export const GTOrderList: React.FC<{
     canvas.height = height * dpr;
     ctx.scale(dpr, dpr);
 
-    ctx.fillStyle = '#0d0d0d';
+    ctx.fillStyle = resolveColor('var(--color-bg)');
     ctx.fillRect(0, 0, width, height);
 
     ctx.font = `12px "JetBrains Mono", monospace`;
     ctx.textBaseline = 'top';
 
     // Header
-    ctx.fillStyle = 'var(--color-bg-tertiary)';
+    ctx.fillStyle = resolveColor('var(--color-bg-tertiary)');
     ctx.fillRect(0, 0, width, HEADER_H - 2);
-    ctx.fillStyle = '#888';
+    ctx.fillStyle = resolveColor('var(--color-text-secondary)');
     ctx.fillText('Order', 4, 3);
     const colW = Math.floor((width - 30) / channelCount);
     for (let ch = 0; ch < channelCount; ch++) {
-      ctx.fillStyle = ch === channelCol ? '#e0e0e0' : '#555';
+      ctx.fillStyle = ch === channelCol ? resolveColor('var(--color-text)') : resolveColor('var(--color-text-muted)');
       ctx.fillText(`Channel ${ch + 1}`, 30 + ch * colW, 3);
     }
 
@@ -86,7 +87,7 @@ export const GTOrderList: React.FC<{
       }
 
       // Index
-      ctx.fillStyle = '#555';
+      ctx.fillStyle = resolveColor('var(--color-text-muted)');
       ctx.fillText(idx.toString(16).toUpperCase().padStart(2, '0'), 4, y + 2);
 
       // Values per channel

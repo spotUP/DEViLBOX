@@ -351,7 +351,7 @@ export const MIDILearnModal: React.FC<MIDILearnModalProps> = ({ isOpen, onClose 
   );
 
   return (
-    <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-[99990]">
+    <div className="fixed inset-0 bg-dark-bg/80 flex items-center justify-center z-[99990]">
       <div className="bg-dark-bg border border-dark-border rounded-lg w-[800px] max-h-[85vh] flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-dark-border">
@@ -369,7 +369,7 @@ export const MIDILearnModal: React.FC<MIDILearnModalProps> = ({ isOpen, onClose 
 
         {/* Learning Overlay */}
         {isLearning && learningTarget && (
-          <div className="absolute inset-0 bg-black/90 flex flex-col items-center justify-center z-10 rounded-lg">
+          <div className="absolute inset-0 bg-dark-bg/90 flex flex-col items-center justify-center z-10 rounded-lg">
             <Radio size={48} className="text-accent-primary animate-spin mb-4" />
             <p className="text-text-primary text-lg mb-2">
               Move a controller to map to:
@@ -391,7 +391,7 @@ export const MIDILearnModal: React.FC<MIDILearnModalProps> = ({ isOpen, onClose 
                     : `Last: CH${lastMessage.channel + 1} ${lastMessage.type}`}
               </p>
             )}
-            <button
+            <button data-ui="button"
               onClick={cancelLearning}
               className="px-4 py-2 bg-dark-bgSecondary hover:bg-dark-bgActive text-text-secondary rounded transition-colors"
             >
@@ -447,7 +447,7 @@ export const MIDILearnModal: React.FC<MIDILearnModalProps> = ({ isOpen, onClose 
                   <p className="text-text-secondary mb-4">
                     Enable MIDI to connect your controller
                   </p>
-                  <button
+                  <button data-ui="button"
                     onClick={enableMIDI}
                     className="px-6 py-2 bg-accent-primary hover:bg-accent-primary/80 text-text-primary rounded font-medium transition-colors"
                   >
@@ -518,7 +518,7 @@ export const MIDILearnModal: React.FC<MIDILearnModalProps> = ({ isOpen, onClose 
                         <h4 className="text-sm font-medium text-text-primary">
                           {selectedProfile.manufacturer} {selectedProfile.name}
                         </h4>
-                        <button
+                        <button data-ui="button"
                           onClick={applySuggestedMappings}
                           className="px-3 py-1.5 bg-accent-primary hover:bg-accent-primary/80 text-text-primary text-sm rounded transition-colors"
                         >
@@ -596,7 +596,7 @@ export const MIDILearnModal: React.FC<MIDILearnModalProps> = ({ isOpen, onClose 
                                   CC{mapping.ccNumber}
                                 </span>
                               )}
-                              <button
+                              <button data-ui="button"
                                 onClick={() =>
                                   startLearning({
                                     type: 'parameter',
@@ -611,7 +611,7 @@ export const MIDILearnModal: React.FC<MIDILearnModalProps> = ({ isOpen, onClose 
                                 className={`
                                   px-2 py-0.5 rounded text-xs transition-colors
                                   ${isCurrentlyLearning
-                                    ? 'bg-white/20'
+                                    ? 'bg-dark-bgActive'
                                     : 'bg-dark-bgActive hover:bg-accent-primary/20 text-text-muted hover:text-accent-primary'
                                   }
                                 `}
@@ -677,7 +677,7 @@ export const MIDILearnModal: React.FC<MIDILearnModalProps> = ({ isOpen, onClose 
                                   CC{mapping.ccNumber}
                                 </span>
                               )}
-                              <button
+                              <button data-ui="button"
                                 onClick={() =>
                                   startLearning({
                                     type: 'action',
@@ -690,7 +690,7 @@ export const MIDILearnModal: React.FC<MIDILearnModalProps> = ({ isOpen, onClose 
                                 className={`
                                   px-2 py-0.5 rounded text-xs transition-colors
                                   ${isCurrentlyLearning
-                                    ? 'bg-white/20'
+                                    ? 'bg-dark-bgActive'
                                     : 'bg-dark-bgActive hover:bg-accent-primary/20 text-text-muted hover:text-accent-primary'
                                   }
                                 `}
@@ -830,7 +830,7 @@ export const MIDILearnModal: React.FC<MIDILearnModalProps> = ({ isOpen, onClose 
                   Quick Setup
                 </h3>
                 <div className="space-y-2">
-                  <button
+                  <button data-ui="button"
                     onClick={applySuggestedMappings}
                     disabled={!selectedProfile}
                     className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-accent-primary hover:bg-accent-primary/80 disabled:bg-dark-bgSecondary disabled:text-text-muted text-text-primary rounded font-medium transition-colors"
@@ -838,7 +838,7 @@ export const MIDILearnModal: React.FC<MIDILearnModalProps> = ({ isOpen, onClose 
                     <Zap size={18} />
                     Apply Suggested Mappings
                   </button>
-                  <button
+                  <button data-ui="button"
                     onClick={clearAllMappings}
                     className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-dark-bgSecondary hover:bg-dark-bgActive text-text-secondary rounded transition-colors"
                   >
@@ -861,7 +861,7 @@ export const MIDILearnModal: React.FC<MIDILearnModalProps> = ({ isOpen, onClose 
                       Names will show when you turn the knobs.
                     </p>
                     <div className="space-y-2">
-                      <button
+                      <button data-ui="button"
                         onClick={syncDisplayNames}
                         disabled={displaySyncStatus === 'syncing' || mappings.length === 0}
                         className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-accent-primary hover:bg-accent-primary/80 disabled:bg-dark-bgTertiary disabled:text-text-muted text-text-primary rounded text-sm transition-colors"
@@ -869,7 +869,7 @@ export const MIDILearnModal: React.FC<MIDILearnModalProps> = ({ isOpen, onClose 
                         <Monitor size={16} />
                         {displaySyncStatus === 'syncing' ? 'Syncing...' : 'Sync Current Mappings'}
                       </button>
-                      <button
+                      <button data-ui="button"
                         onClick={applyDEViLBOXDisplayPreset}
                         disabled={displaySyncStatus === 'syncing'}
                         className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-dark-bgTertiary hover:bg-dark-bgActive text-text-secondary rounded text-sm transition-colors"
@@ -916,7 +916,7 @@ export const MIDILearnModal: React.FC<MIDILearnModalProps> = ({ isOpen, onClose 
           <div className="text-xs text-text-muted">
             {mappings.length} mapping{mappings.length !== 1 ? 's' : ''} active
           </div>
-          <button
+          <button data-ui="button"
             onClick={onClose}
             className="px-4 py-2 bg-dark-bgSecondary hover:bg-dark-bgActive text-text-secondary rounded transition-colors"
           >

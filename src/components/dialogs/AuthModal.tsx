@@ -68,7 +68,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
     <>
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-black/70 z-[99990]"
+        className="fixed inset-0 bg-dark-bg/70 z-[99990]"
         onClick={onClose}
       />
 
@@ -175,7 +175,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
           )}
 
           {/* Submit button */}
-          <button
+          <button data-ui="button"
             type="submit"
             disabled={isLoading || (mode === 'signup' && password !== confirmPassword)}
             className="w-full py-3 bg-accent-primary hover:bg-accent-primary/90 disabled:bg-accent-primary/50 disabled:cursor-not-allowed text-text-primary font-bold rounded transition-colors"

@@ -10,6 +10,7 @@
  */
 
 import React, { useRef, useEffect, useCallback, useState, useLayoutEffect } from 'react';
+import { resolveColor } from '@components/ui/controlColor';
 import { useVisualizationAnimation } from '@hooks/useVisualizationAnimation';
 import { getToneEngine } from '@engine/ToneEngine';
 
@@ -27,7 +28,7 @@ export const InstrumentLissajous: React.FC<InstrumentLissajousProps> = ({
   width = 200,
   height = 80,
   color = '#4ade80',
-  backgroundColor = '#000000',
+  backgroundColor = resolveColor('var(--color-bg)'),
   className = '',
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);

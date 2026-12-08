@@ -256,7 +256,7 @@ export const FT2NumericInput: React.FC<FT2NumericInputProps> = ({
                 textAlign: 'left',
                 background: value === preset.value ? 'var(--color-border-light)' : 'transparent',
                 border: 'none',
-                color: value === preset.value ? '#ef4444' : '#e0e0e0',
+                color: value === preset.value ? '#ef4444' : 'var(--color-text)',
                 cursor: 'pointer',
                 fontSize: '12px',
                 fontFamily: 'monospace',

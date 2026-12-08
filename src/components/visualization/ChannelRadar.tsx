@@ -3,6 +3,7 @@
  */
 
 import React, { useRef, useEffect, useState } from 'react';
+import { resolveColor } from '@components/ui/controlColor';
 import { getToneEngine } from '@engine/ToneEngine';
 import { useTrackerStore } from '@stores';
 import { useTransportStore } from '@stores/useTransportStore';
@@ -72,7 +73,7 @@ export const ChannelRadar: React.FC<ChannelRadarProps> = ({ height = 100 }) => {
 
       if (!mounted) return;
       
-      ctx.fillStyle = '#000';
+      ctx.fillStyle = resolveColor('var(--color-bg)');
       ctx.fillRect(0, 0, width, height);
 
       const engine = getToneEngine();
@@ -91,7 +92,7 @@ export const ChannelRadar: React.FC<ChannelRadarProps> = ({ height = 100 }) => {
         const radius = Math.min(cellWidth, cellHeight) / 2 - 5;
 
         // Background circles
-        ctx.strokeStyle = '#111';
+        ctx.strokeStyle = resolveColor('var(--color-bg)');
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.arc(centerX, centerY, radius, 0, Math.PI * 2);

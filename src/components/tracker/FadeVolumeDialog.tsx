@@ -38,7 +38,7 @@ export const FadeVolumeDialog: React.FC<FadeVolumeDialogProps> = ({
 
   return (
     <div
-      className="fixed inset-0 z-[99990] flex items-center justify-center bg-black/50"
+      className="fixed inset-0 z-[99990] flex items-center justify-center bg-dark-bg/50"
       onClick={onCancel}
     >
       <div
@@ -113,13 +113,13 @@ export const FadeVolumeDialog: React.FC<FadeVolumeDialogProps> = ({
         </div>
 
         <div className="flex justify-end gap-2 mt-6">
-          <button
+          <button data-ui="button"
             onClick={onCancel}
             className="px-4 py-2 text-sm font-medium text-text-secondary bg-dark-bgSecondary border border-dark-border rounded hover:bg-dark-bgHover transition-colors"
           >
             Cancel <span className="text-text-muted">(Esc)</span>
           </button>
-          <button
+          <button data-ui="button"
             onClick={handleConfirm}
             className="px-4 py-2 text-sm font-medium text-text-primary bg-accent-primary rounded hover:bg-accent-primary/80 transition-colors"
           >

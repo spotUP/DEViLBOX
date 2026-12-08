@@ -29,7 +29,7 @@ export const DeckQuickEQ: React.FC<DeckQuickEQProps> = ({ deckId }) => {
       {DJ_EQ_PRESETS.map((preset) => {
         const isActive = activePreset === preset.id;
         return (
-          <button
+          <button data-ui="button"
             key={preset.id}
             onClick={() => handleClick(preset.id)}
             title={preset.description}

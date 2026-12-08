@@ -2,6 +2,7 @@
  * SAMUI — Enhanced SAM controls with 4 preset dropdown
  */
 
+import { Toggle } from '@components/controls/Toggle';
 import React, { useCallback } from 'react';
 import type { InstrumentConfig } from '@typedefs/instrument';
 import { SAM_PRESETS } from '@constants/samPresets';
@@ -137,23 +138,11 @@ export const SAMUI: React.FC<SAMUIProps> = ({ config, onChange }) => {
       {/* Toggles */}
       <div className="flex gap-6">
         <label className="flex items-center gap-1 text-sm text-text-primary cursor-pointer">
-          <input
-            type="checkbox"
-            checked={sam?.phonetic || false}
-            onChange={(e) => onChange({ sam: { ...sam!, phonetic: e.target.checked } })}
-            className="w-4 h-4 rounded border-dark-borderLight bg-dark-bgTertiary 
-                       checked:bg-accent-primary focus:ring-1 focus:ring-accent-primary"
-          />
+          <Toggle label="Phonetic Mode" hideLabel size="sm" value={sam?.phonetic || false} onChange={(v) => onChange({ sam: { ...sam!, phonetic: v } })} />
           <span className="text-xs">Phonetic Mode</span>
         </label>
         <label className="flex items-center gap-1 text-sm text-text-primary cursor-pointer">
-          <input
-            type="checkbox"
-            checked={sam?.singmode || false}
-            onChange={(e) => onChange({ sam: { ...sam!, singmode: e.target.checked } })}
-            className="w-4 h-4 rounded border-dark-borderLight bg-dark-bgTertiary 
-                       checked:bg-accent-primary focus:ring-1 focus:ring-accent-primary"
-          />
+          <Toggle label="Sing Mode" hideLabel size="sm" value={sam?.singmode || false} onChange={(v) => onChange({ sam: { ...sam!, singmode: v } })} />
           <span className="text-xs">Sing Mode</span>
         </label>
       </div>

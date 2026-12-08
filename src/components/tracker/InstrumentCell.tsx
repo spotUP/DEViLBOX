@@ -25,7 +25,7 @@ export const InstrumentCell: React.FC<InstrumentCellProps> = React.memo(
         : value.toString(10).padStart(2, '0')
       : '..';
 
-    const colorClass = isEmpty ? 'text-text-muted' : 'text-amber-400';
+    const colorClass = isEmpty ? 'text-text-muted' : 'text-accent-warning';
 
     const cellStyle = {
       width: '28px',
@@ -51,7 +51,7 @@ export const InstrumentCell: React.FC<InstrumentCellProps> = React.memo(
                   : ''
               }
               style={{
-                color: i === digitIndex ? '#ffffff' : undefined
+                color: i === digitIndex ? 'var(--color-text)' : undefined
               }}
             >
               {char}
@@ -68,7 +68,7 @@ export const InstrumentCell: React.FC<InstrumentCellProps> = React.memo(
         }`}
         style={{
           ...cellStyle,
-          color: isActive ? '#ffffff' : undefined
+          color: isActive ? 'var(--color-text)' : undefined
         }}
       >
         {displayValue}

@@ -67,7 +67,7 @@ export const NKSSetupWizard: React.FC = () => {
   const steps: WizardStep[] = ['intro', 'pages', 'export', 'done'];
   const stepLabels = ['Intro', 'Pages', 'Export', 'Ready'];
 
-  const overlayClass = 'fixed inset-0 z-[99990] flex items-center justify-center bg-black/70 backdrop-blur-sm';
+  const overlayClass = 'fixed inset-0 z-[99990] flex items-center justify-center bg-dark-bg/70 backdrop-blur-sm';
   const panelClass = 'bg-dark-bg border border-dark-border rounded-xl shadow-2xl w-full max-w-[90vw] md:max-w-[480px] max-h-[85vh] overflow-hidden';
 
   const synthName = nksActiveSynthType || currentInstrument?.type || 'Synth';
@@ -169,7 +169,7 @@ export const NKSSetupWizard: React.FC = () => {
                 </div>
               </div>
 
-              <button
+              <button data-ui="button"
                 onClick={handleEnableKnobBar}
                 className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-accent-warning hover:bg-accent-warning/80 text-text-primary text-sm font-semibold rounded-lg transition-colors"
               >
@@ -210,13 +210,13 @@ export const NKSSetupWizard: React.FC = () => {
                   </p>
                   {(nksKnobTotalPages || 0) > 1 && (
                     <div className="flex items-center gap-1">
-                      <button
+                      <button data-ui="button"
                         onClick={prevKnobPage}
                         className="px-2 py-0.5 text-[10px] bg-dark-bg border border-dark-border rounded hover:border-accent-warning/50 transition-colors"
                       >
                         Prev
                       </button>
-                      <button
+                      <button data-ui="button"
                         onClick={nextKnobPage}
                         className="px-2 py-0.5 text-[10px] bg-dark-bg border border-dark-border rounded hover:border-accent-warning/50 transition-colors"
                       >
@@ -253,7 +253,7 @@ export const NKSSetupWizard: React.FC = () => {
                 </p>
               </div>
 
-              <button
+              <button data-ui="button"
                 onClick={handleExportInfo}
                 className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-accent-warning hover:bg-accent-warning/80 text-text-primary text-sm font-semibold rounded-lg transition-colors"
               >
@@ -314,7 +314,7 @@ export const NKSSetupWizard: React.FC = () => {
                 </div>
               </div>
 
-              <button
+              <button data-ui="button"
                 onClick={() => setStep('done')}
                 className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-accent-warning hover:bg-accent-warning/80 text-text-primary text-sm font-semibold rounded-lg transition-colors"
               >
@@ -375,7 +375,7 @@ export const NKSSetupWizard: React.FC = () => {
                 <KKLightGuidePanel />
               </div>
 
-              <button
+              <button data-ui="button"
                 onClick={handleFinish}
                 className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-accent-success hover:bg-accent-success/80 text-text-primary text-sm font-semibold rounded-lg transition-colors"
               >

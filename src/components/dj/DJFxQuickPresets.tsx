@@ -275,7 +275,7 @@ export const DJFxQuickPresets: React.FC = () => {
   return (
     <div ref={wrapperRef} className="relative">
       {/* Trigger button */}
-      <button
+      <button data-ui="button"
         ref={buttonRef}
         onClick={() => setIsOpen(!isOpen)}
         className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-mono border transition-all
@@ -328,7 +328,7 @@ export const DJFxQuickPresets: React.FC = () => {
             {/* Category tag pills — wrap rather than sideways-scroll so
                  all tags (esp. the dub sub-categories) are visible at once. */}
             <div className="px-2 pb-2 flex flex-wrap gap-1">
-              <button
+              <button data-ui="button"
                 onClick={() => setActiveTag(null)}
                 className={`shrink-0 px-2 py-0.5 text-[10px] font-mono rounded-full border transition-colors
                   ${!activeTag
@@ -339,7 +339,7 @@ export const DJFxQuickPresets: React.FC = () => {
                 All
               </button>
               {ALL_TAGS.map(tag => (
-                <button
+                <button data-ui="button"
                   key={tag}
                   onClick={() => setActiveTag(activeTag === tag ? null : tag)}
                   className={`shrink-0 px-2 py-0.5 text-[10px] font-mono rounded-full border transition-colors
@@ -448,7 +448,7 @@ export const DJFxQuickPresets: React.FC = () => {
                     </div>
                     <div className="flex flex-wrap gap-1">
                       {effects.map((effect) => (
-                        <button
+                        <button data-ui="button"
                           key={effect.type ?? `neural-${effect.neuralModelIndex}`}
                           onClick={() => handleAddEffect(effect)}
                           className="px-1.5 py-0.5 text-[10px] rounded border border-dark-borderLight

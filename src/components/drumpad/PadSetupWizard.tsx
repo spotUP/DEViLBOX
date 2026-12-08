@@ -352,8 +352,8 @@ const StepQuickConfig: React.FC<{ wizard: ReturnType<typeof usePadSetupWizard> }
             onClick={() => wizard.setPadColor(c.hex)}
             className={`w-6 h-6 rounded border-2 transition-all ${
               wizard.padColor === c.hex
-                ? 'border-white ring-1 ring-white/40'
-                : 'border-transparent hover:border-white/30'
+                ? 'border-dark-borderLight ring-1 ring-white/40'
+                : 'border-transparent hover:border-dark-borderLight'
             }`}
             style={{ backgroundColor: c.hex }}
             title={c.label}

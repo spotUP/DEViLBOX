@@ -21,7 +21,7 @@ export const MobilePanelBar: React.FC = () => {
   return (
     <div className="flex-shrink-0 flex items-stretch gap-1 px-1 py-1 overflow-x-auto bg-dark-bgSecondary border-b border-dark-border">
       {panels.map((panel) => (
-        <button
+        <button data-ui="button"
           key={panel.id}
           type="button"
           onClick={() => togglePanel(panel.id)}

@@ -17,7 +17,7 @@ import { getKKDawSurface } from '@/midi/kk/KKDawSurface';
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 
 const COLOR_OPTIONS: { value: LGColor; label: string; swatch: string }[] = [
-  { value: LGColor.Off,          label: 'Off',         swatch: '#111' },
+  { value: LGColor.Off,          label: 'Off',         swatch: 'var(--color-bg)' },
   { value: LGColor.DarkBlue,     label: 'Dark Blue',   swatch: '#003080' },
   { value: LGColor.Blue,         label: 'Blue',        swatch: '#2060ff' },
   { value: LGColor.Cyan,         label: 'Cyan',        swatch: '#00c8c8' },
@@ -29,7 +29,7 @@ const COLOR_OPTIONS: { value: LGColor; label: string; swatch: string }[] = [
   { value: LGColor.Pink,         label: 'Pink',        swatch: '#c03070' },
   { value: LGColor.Magenta,      label: 'Magenta',     swatch: '#a000a0' },
   { value: LGColor.Purple,       label: 'Purple',      swatch: '#6000c0' },
-  { value: LGColor.White,        label: 'White',       swatch: '#c0c0c0' },
+  { value: LGColor.White,        label: 'White',       swatch: 'var(--color-text)' },
   { value: LGColor.LightBlue,    label: 'Light Blue',  swatch: '#4090ff' },
   { value: LGColor.LightGreen,   label: 'Light Green', swatch: '#40d080' },
   { value: LGColor.LightOrange,  label: 'Light Orange',swatch: '#d08040' },
@@ -78,7 +78,7 @@ export const KKLightGuidePanel: React.FC = () => {
         <label className="text-[10px] font-mono text-text-muted uppercase tracking-widest block mb-1">Mode</label>
         <div className="flex gap-1 flex-wrap">
           {(['off', 'scale', 'chord', 'playing'] as LGMode[]).map(mode => (
-            <button
+            <button data-ui="button"
               key={mode}
               onClick={() => update({ mode })}
               className={`px-2 py-1 rounded text-[10px] font-mono capitalize transition-colors ${

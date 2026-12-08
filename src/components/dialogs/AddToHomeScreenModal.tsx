@@ -65,7 +65,7 @@ export const AddToHomeScreenModal: React.FC<AddToHomeScreenModalProps> = ({
     <>
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-black/70 z-[99990]"
+        className="fixed inset-0 bg-dark-bg/70 z-[99990]"
         onClick={onClose}
       />
 
@@ -144,7 +144,7 @@ export const AddToHomeScreenModal: React.FC<AddToHomeScreenModalProps> = ({
                 Install DEViLBOX as a standalone app for the best experience:
               </p>
 
-              <button
+              <button data-ui="button"
                 onClick={handleInstallClick}
                 className="w-full flex items-center justify-center gap-3 px-6 py-4 bg-accent-primary hover:bg-accent-primary/90 text-text-primary font-bold rounded-lg transition-colors"
               >
@@ -172,7 +172,7 @@ export const AddToHomeScreenModal: React.FC<AddToHomeScreenModalProps> = ({
 
         {/* Footer */}
         <div className="p-4 border-t border-dark-border bg-dark-bgSecondary">
-          <button
+          <button data-ui="button"
             onClick={onClose}
             className="w-full px-4 py-2 bg-dark-bgHover hover:bg-dark-border text-text-primary font-medium rounded transition-colors"
           >

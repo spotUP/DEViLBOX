@@ -125,7 +125,7 @@ export const HeadphoneSetupDialog: React.FC<HeadphoneSetupDialogProps> = ({ isOp
 
   return createPortal(
     <div
-      className="fixed inset-0 bg-black/60 flex items-center justify-center z-[999999]"
+      className="fixed inset-0 bg-dark-bg/60 flex items-center justify-center z-[999999]"
       onClick={onClose}
     >
       <div
@@ -195,7 +195,7 @@ export const HeadphoneSetupDialog: React.FC<HeadphoneSetupDialogProps> = ({ isOp
                   {error}
                 </div>
               )}
-              <button
+              <button data-ui="button"
                 onClick={handleGrantPermission}
                 className="w-full px-4 py-2.5 rounded-md bg-accent-primary text-text-inverse
                          hover:bg-accent-primary/80 transition-colors text-sm font-medium"
@@ -255,7 +255,7 @@ export const HeadphoneSetupDialog: React.FC<HeadphoneSetupDialogProps> = ({ isOp
                         )}
                       </div>
                       {supportsMultiOutput && (
-                        <button
+                        <button data-ui="button"
                           onClick={(e) => { e.stopPropagation(); void handleTestDevice(device.deviceId); }}
                           disabled={isTesting}
                           className={`px-2 py-1 text-[10px] font-mono rounded border transition-all flex-shrink-0
@@ -276,7 +276,7 @@ export const HeadphoneSetupDialog: React.FC<HeadphoneSetupDialogProps> = ({ isOp
                   No audio output devices found.
                 </div>
               )}
-              <button
+              <button data-ui="button"
                 onClick={handleConfirmDevice}
                 disabled={!selectedDeviceId}
                 className={`w-full px-4 py-2.5 rounded-md text-sm font-medium transition-colors
@@ -315,7 +315,7 @@ export const HeadphoneSetupDialog: React.FC<HeadphoneSetupDialogProps> = ({ isOp
                   </div>
                 </div>
               </div>
-              <button
+              <button data-ui="button"
                 onClick={handleDone}
                 className="w-full px-4 py-2.5 rounded-md bg-accent-primary text-text-inverse
                          hover:bg-accent-primary/80 transition-colors text-sm font-medium"

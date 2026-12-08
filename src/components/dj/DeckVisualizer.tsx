@@ -318,40 +318,40 @@ export const DeckVisualizer: React.FC<DeckVisualizerProps> = ({ deckId, resetKey
       {/* Navigation buttons — top-right, visible on hover */}
       {(isHovered || isFullscreen) && (
         <div className="absolute top-1 right-1 flex gap-0.5 z-10">
-          <button
-            className="p-0.5 rounded bg-black/50 hover:bg-black/80 text-white/60 hover:text-text-primary/90 transition-colors"
+          <button data-ui="button"
+            className="p-0.5 rounded bg-dark-bg/50 hover:bg-dark-bg/80 text-text-secondary hover:text-text-primary/90 transition-colors"
             onClick={goPrev}
             title="Previous visualizer"
           >
             <ChevronLeft size={12} />
           </button>
-          <button
-            className="p-0.5 rounded bg-black/50 hover:bg-black/80 text-white/60 hover:text-text-primary/90 transition-colors"
+          <button data-ui="button"
+            className="p-0.5 rounded bg-dark-bg/50 hover:bg-dark-bg/80 text-text-secondary hover:text-text-primary/90 transition-colors"
             onClick={goNext}
             title="Next visualizer"
           >
             <ChevronRight size={12} />
           </button>
-          <button
-            className="p-0.5 rounded bg-black/50 hover:bg-black/80 text-white/60 hover:text-text-primary/90 transition-colors"
+          <button data-ui="button"
+            className="p-0.5 rounded bg-dark-bg/50 hover:bg-dark-bg/80 text-text-secondary hover:text-text-primary/90 transition-colors"
             onClick={goRandom}
             title="Random visualizer"
           >
             <Shuffle size={12} />
           </button>
-          <button
+          <button data-ui="button"
             className={`p-0.5 rounded transition-colors ${
               slideshowActive
                 ? 'bg-accent-primary/20 text-accent-primary hover:bg-accent-primary/30'
-                : 'bg-black/50 hover:bg-black/80 text-white/60 hover:text-text-primary/90'
+                : 'bg-dark-bg/50 hover:bg-dark-bg/80 text-text-secondary hover:text-text-primary/90'
             }`}
             onClick={toggleSlideshow}
             title={slideshowActive ? 'Stop slideshow' : 'Random slideshow (15s)'}
           >
             {slideshowActive ? <Pause size={12} /> : <Play size={12} />}
           </button>
-          <button
-            className="p-0.5 rounded bg-black/50 hover:bg-black/80 text-white/60 hover:text-text-primary/90 transition-colors"
+          <button data-ui="button"
+            className="p-0.5 rounded bg-dark-bg/50 hover:bg-dark-bg/80 text-text-secondary hover:text-text-primary/90 transition-colors"
             onClick={toggleFullscreen}
             title={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
           >

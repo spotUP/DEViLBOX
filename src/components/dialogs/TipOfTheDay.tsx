@@ -117,7 +117,7 @@ export const TipOfTheDay: React.FC<TipOfTheDayProps> = ({ isOpen, onClose, initi
   const accentColor = getCurrentTheme().colors.accent;
 
   return (
-    <div className="fixed inset-0 bg-black/80 flex items-center justify-center z-[100] p-4 backdrop-blur-sm">
+    <div className="fixed inset-0 bg-dark-bg/80 flex items-center justify-center z-[100] p-4 backdrop-blur-sm">
       <div 
         role="dialog"
         aria-modal="true"
@@ -150,12 +150,12 @@ export const TipOfTheDay: React.FC<TipOfTheDayProps> = ({ isOpen, onClose, initi
         </div>
 
         {/* Tabs */}
-        <div className="flex border-b border-dark-border bg-black/20">
+        <div className="flex border-b border-dark-border bg-dark-bg/20">
           <button
             onClick={() => setActiveTab('tips')}
             className={`flex-1 py-3 text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-2
               ${activeTab === 'tips' 
-                ? `bg-white/5 border-b-2` 
+                ? `bg-dark-bgHover border-b-2` 
                 : 'text-text-muted hover:text-text-secondary'
               }
             `}
@@ -168,7 +168,7 @@ export const TipOfTheDay: React.FC<TipOfTheDayProps> = ({ isOpen, onClose, initi
             onClick={() => setActiveTab('changelog')}
             className={`flex-1 py-3 text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-2
               ${activeTab === 'changelog' 
-                ? `bg-white/5 border-b-2` 
+                ? `bg-dark-bgHover border-b-2` 
                 : 'text-text-muted hover:text-text-secondary'
               }
             `}
@@ -180,7 +180,7 @@ export const TipOfTheDay: React.FC<TipOfTheDayProps> = ({ isOpen, onClose, initi
         </div>
 
         {/* Content — fixed height so tabs don't cause dialog resize on iOS */}
-        <div className="h-[300px] overflow-y-auto scrollbar-modern bg-black/10">
+        <div className="h-[300px] overflow-y-auto scrollbar-modern bg-dark-bg/10">
           {activeTab === 'tips' ? (
             <div className="h-full p-8 flex flex-col items-center justify-center text-center space-y-6">
               <div
@@ -215,17 +215,17 @@ export const TipOfTheDay: React.FC<TipOfTheDayProps> = ({ isOpen, onClose, initi
         </div>
 
         {/* Navigation */}
-        <div className="px-6 py-4 flex items-center justify-between border-t border-dark-border bg-black/20">
+        <div className="px-6 py-4 flex items-center justify-between border-t border-dark-border bg-dark-bg/20">
           {activeTab === 'tips' ? (
             <div className="flex gap-2">
-              <button 
+              <button data-ui="button" 
                 onClick={handlePrev}
                 className="p-2 rounded-lg bg-dark-bgTertiary hover:bg-dark-bgHover text-text-primary transition-colors"
                 title="Previous Tip"
               >
                 <ChevronLeft size={20} />
               </button>
-              <button 
+              <button data-ui="button" 
                 onClick={handleNext}
                 className="p-2 rounded-lg bg-dark-bgTertiary hover:bg-dark-bgHover text-text-primary transition-colors"
                 title="Next Tip"
@@ -242,7 +242,7 @@ export const TipOfTheDay: React.FC<TipOfTheDayProps> = ({ isOpen, onClose, initi
         </div>
 
         {/* Footer Action */}
-        <div className="p-4 bg-black/40 flex flex-col items-center gap-3">
+        <div className="p-4 bg-dark-bg/40 flex flex-col items-center gap-3">
           <div className="flex items-center gap-2">
             <span className="text-xs text-text-secondary">Do not show this again</span>
             <Toggle
@@ -253,7 +253,7 @@ export const TipOfTheDay: React.FC<TipOfTheDayProps> = ({ isOpen, onClose, initi
               size="sm"
             />
           </div>
-          <button 
+          <button data-ui="button" 
             onClick={onClose}
             className="w-full py-3 rounded-lg font-bold text-sm transition-all uppercase tracking-widest bg-accent-primary text-dark-bg hover:opacity-90"
           >

@@ -34,9 +34,9 @@ export const VolumeCell: React.FC<VolumeCellProps> = React.memo(
     if (!isEmptyValue && value !== null) {
       const decoded = decodeVolumeColumn(value);
       if (decoded?.type === 'set' || (typeof value === 'number' && value >= 0x10 && value <= 0x50)) {
-        colorClass = 'text-emerald-400'; // Regular volume (0x10-0x50)
+        colorClass = 'text-accent-success'; // Regular volume (0x10-0x50)
       } else {
-        colorClass = 'text-yellow-400'; // Volume effect (0x60-0xFF)
+        colorClass = 'text-accent-warning'; // Volume effect (0x60-0xFF)
       }
     }
 
@@ -68,7 +68,7 @@ export const VolumeCell: React.FC<VolumeCellProps> = React.memo(
                   : ''
               }
               style={{
-                color: i === digitIndex ? '#ffffff' : undefined
+                color: i === digitIndex ? 'var(--color-text)' : undefined
               }}
             >
               {char}
@@ -85,7 +85,7 @@ export const VolumeCell: React.FC<VolumeCellProps> = React.memo(
         }`}
         style={{
           ...cellStyle,
-          color: isActive ? '#ffffff' : undefined
+          color: isActive ? 'var(--color-text)' : undefined
         }}
         title={tooltip || undefined}
       >

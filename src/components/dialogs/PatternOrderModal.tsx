@@ -101,7 +101,7 @@ export const PatternOrderModal: React.FC<PatternOrderModalProps> = ({ onClose })
 
   return (
     <div
-      className="fixed inset-0 bg-black/60 flex items-center justify-center z-[99990] p-4"
+      className="fixed inset-0 bg-dark-bg/60 flex items-center justify-center z-[99990] p-4"
       onClick={onClose}
     >
       <div
@@ -134,7 +134,7 @@ export const PatternOrderModal: React.FC<PatternOrderModalProps> = ({ onClose })
         {/* Controls — hidden for per-channel formats (read-only track tables) */}
         {!hasPerChannelTables && (
           <div className="px-4 py-3 border-b border-ft2-border flex items-center gap-2 bg-dark-bgTertiary">
-            <button
+            <button data-ui="button"
               onClick={handleAddCurrent}
               className="px-3 py-2 text-sm bg-dark-bgActive hover:bg-dark-bgHover text-ft2-text border border-ft2-border rounded flex items-center gap-2 transition-colors"
               title="Add current pattern to order"
@@ -142,7 +142,7 @@ export const PatternOrderModal: React.FC<PatternOrderModalProps> = ({ onClose })
               <Plus size={14} />
               Add Current Pattern
             </button>
-            <button
+            <button data-ui="button"
               onClick={handleClearAll}
               className="px-3 py-2 text-sm bg-dark-bgActive hover:bg-dark-bgHover text-ft2-text border border-ft2-border rounded flex items-center gap-2 transition-colors"
               title="Clear all positions"

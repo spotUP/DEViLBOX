@@ -60,7 +60,7 @@ const FADER_W = 14;
 
 // Color scheme for assignment types
 const COLORS = {
-  unassigned:   { bg: '#333', border: '#555', text: '#666' },
+  unassigned:   { bg: 'var(--color-border-light)', border: 'var(--color-text-muted)', text: 'var(--color-text-muted)' },
   param:        { bg: '#1a3a5c', border: '#3b82f6', text: '#93c5fd' },
   action:       { bg: '#1a4a2e', border: '#22c55e', text: '#86efac' },
   dub:          { bg: '#4a2c1a', border: '#f97316', text: '#fdba74' },
@@ -199,7 +199,7 @@ const FaderControl: React.FC<{
       <title>{tooltip}</title>
       {/* Fader track */}
       <rect x={x + FADER_W / 2 - 2} y={y} width={4} height={h} rx={2}
-        fill="#222" stroke="#444" strokeWidth={0.5} />
+        fill="var(--color-bg-tertiary)" stroke="var(--color-border-light)" strokeWidth={0.5} />
       {/* Fader knob */}
       <rect x={x} y={y + h * 0.3} width={FADER_W} height={20} rx={3}
         fill={color.bg} stroke={color.border} strokeWidth={1.5} />
@@ -280,10 +280,10 @@ export const ControllerLayoutView: React.FC<ControllerLayoutViewProps> = ({
     >
       {/* Background panel */}
       <rect x={0} y={0} width={svgWidth} height={svgHeight} rx={8}
-        fill="#1a1a1a" stroke="#333" strokeWidth={1} />
+        fill="var(--color-bg-secondary)" stroke="var(--color-border-light)" strokeWidth={1} />
 
       {/* Controller name */}
-      <text x={PAD} y={PAD - 3} fill="#666" fontSize={10} fontFamily="monospace">
+      <text x={PAD} y={PAD - 3} fill="var(--color-text-muted)" fontSize={10} fontFamily="monospace">
         {layout.manufacturer} {layout.name}
       </text>
 
@@ -360,8 +360,8 @@ function renderGroupBackgrounds(controls: ControlDescriptor[]): React.ReactNode 
     rects.push(
       <g key={`group-${group}`}>
         <rect x={x} y={y} width={w} height={h} rx={4}
-          fill="none" stroke="#2a2a2a" strokeWidth={1} strokeDasharray="4 2" />
-        <text x={x + 4} y={y - 2} fill="#444" fontSize={8} fontFamily="monospace">
+          fill="none" stroke="var(--color-border)" strokeWidth={1} strokeDasharray="4 2" />
+        <text x={x + 4} y={y - 2} fill="var(--color-border-light)" fontSize={8} fontFamily="monospace">
           {group}
         </text>
       </g>,

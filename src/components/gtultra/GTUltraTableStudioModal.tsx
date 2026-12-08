@@ -74,7 +74,7 @@ export const GTUltraTableStudioModal: React.FC<GTUltraTableStudioModalProps> = (
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-[9999] bg-black/70 flex items-center justify-center p-4">
+    <div className="fixed inset-0 z-[9999] bg-dark-bg/70 flex items-center justify-center p-4">
       <div className="bg-dark-bg border border-dark-border rounded-lg shadow-2xl w-full max-w-[1100px] max-h-[90vh] flex flex-col">
         <div className="flex items-center justify-between px-4 py-2 border-b border-dark-border">
           <div>
@@ -85,7 +85,7 @@ export const GTUltraTableStudioModal: React.FC<GTUltraTableStudioModalProps> = (
               Edits commit back to the chip via engine.setTableEntry on save.
             </p>
           </div>
-          <button
+          <button data-ui="button"
             onClick={onClose}
             title="Close"
             className="p-1.5 rounded text-text-muted hover:text-text-primary border border-dark-border"
@@ -103,13 +103,13 @@ export const GTUltraTableStudioModal: React.FC<GTUltraTableStudioModalProps> = (
         </div>
 
         <div className="flex items-center justify-end gap-2 px-4 py-2 border-t border-dark-border">
-          <button
+          <button data-ui="button"
             onClick={onClose}
             className="px-3 py-1.5 rounded text-[10px] font-mono font-bold uppercase bg-dark-bgSecondary text-text-muted hover:text-text-primary border border-dark-border"
           >
             Cancel
           </button>
-          <button
+          <button data-ui="button"
             onClick={handleCommit}
             className="px-3 py-1.5 rounded text-[10px] font-mono font-bold uppercase bg-accent-highlight/20 text-accent-highlight hover:bg-accent-highlight/30 border border-accent-highlight/50"
           >

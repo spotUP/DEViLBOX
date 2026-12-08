@@ -3341,7 +3341,7 @@ const DJPlaylistModalContent: React.FC<{ onClose: () => void }> = ({ onClose }) 
 
                   {/* Sort */}
                   <div ref={sortMenuRef} className="relative">
-                    <button
+                    <button data-ui="button"
                       onClick={() => setShowSortMenu(v => !v)}
                       className={`flex items-center gap-1 px-2 py-1 text-[10px] font-mono rounded border transition-colors ${
                         showSortMenu ? 'border-accent-primary text-accent-primary bg-accent-primary/10' : 'border-dark-borderLight text-text-muted hover:text-text-primary hover:bg-dark-bgHover'

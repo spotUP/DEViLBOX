@@ -27,7 +27,7 @@ export const DJAutoMixNowButton: React.FC = () => {
   }, []);
 
   return (
-    <button
+    <button data-ui="button"
       onClick={handleMixNow}
       disabled={disabled}
       className={`flex items-center gap-1.5 px-3 py-1.5 rounded-md text-xs font-mono font-bold border transition-all ${

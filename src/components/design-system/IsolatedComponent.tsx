@@ -37,38 +37,38 @@ export const IsolatedComponent: React.FC<Props> = ({ name }) => {
   const sidCount = useGTUltraStore((s) => s.sidCount);
 
   return (
-    <div ref={containerRef} style={{ width: '100%', height: 'var(--app-vh)', background: '#0d0d0d', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
-      <div style={{ padding: '4px 12px', background: '#1a1a24', borderBottom: '1px solid #2a2a3a', fontSize: 9, color: '#6b6b80', fontFamily: '"JetBrains Mono", monospace' }}>
+    <div ref={containerRef} style={{ width: '100%', height: 'var(--app-vh)', background: 'var(--color-bg)', display: 'flex', flexDirection: 'column', overflow: 'hidden' }}>
+      <div style={{ padding: '4px 12px', background: '#1a1a24', borderBottom: '1px solid #2a2a3a', fontSize: 9, color: 'var(--color-text-muted)', fontFamily: '"JetBrains Mono", monospace' }}>
         DOM: {name}
       </div>
       <div style={{ flex: 1, minHeight: 0, overflow: 'auto' }}>
-        <Suspense fallback={<div style={{ padding: 16, color: '#444' }}>Loading...</div>}>
+        <Suspense fallback={<div style={{ padding: 16, color: 'var(--color-border-light)' }}>Loading...</div>}>
           {name === 'toolbar' && <GTToolbar />}
           {name === 'instrument-panel' && <GTInstrumentPanel width={size.width} height={size.height - 30} />}
           {name === 'order-list' && <GTOrderList width={size.width} height={size.height - 30} channelCount={sidCount * 3} />}
           {name === 'table-editor' && <GTTableEditor width={size.width} height={size.height - 30} />}
           {name === 'pattern-grid' && (
-            <div style={{ padding: 16, color: '#6b6b80', fontFamily: 'monospace', fontSize: 11 }}>
+            <div style={{ padding: 16, color: 'var(--color-text-muted)', fontFamily: 'monospace', fontSize: 11 }}>
               Pattern Grid uses PatternEditorCanvas — load a GT Ultra .sng to see it in context.
             </div>
           )}
           {name === 'sid-monitor' && (
-            <div style={{ padding: 16, color: '#6b6b80', fontFamily: 'monospace', fontSize: 11 }}>
+            <div style={{ padding: 16, color: 'var(--color-text-muted)', fontFamily: 'monospace', fontSize: 11 }}>
               SID Monitor — available in GTUltraControls instrument tab. Load a .sng file.
             </div>
           )}
           {name === 'preset-browser' && (
-            <div style={{ padding: 16, color: '#6b6b80', fontFamily: 'monospace', fontSize: 11 }}>
+            <div style={{ padding: 16, color: 'var(--color-text-muted)', fontFamily: 'monospace', fontSize: 11 }}>
               Preset Browser — available in DAW mode bottom panel. Switch to DAW view.
             </div>
           )}
           {name === 'piano-roll' && (
-            <div style={{ padding: 16, color: '#6b6b80', fontFamily: 'monospace', fontSize: 11 }}>
+            <div style={{ padding: 16, color: 'var(--color-text-muted)', fontFamily: 'monospace', fontSize: 11 }}>
               Piano Roll — available in DAW mode. Load a GT Ultra .sng and switch to DAW view.
             </div>
           )}
           {name === 'mixer' && (
-            <div style={{ padding: 16, color: '#6b6b80', fontFamily: 'monospace', fontSize: 11 }}>
+            <div style={{ padding: 16, color: 'var(--color-text-muted)', fontFamily: 'monospace', fontSize: 11 }}>
               Mixer — available in DAW mode bottom panel or Mixer view.
             </div>
           )}

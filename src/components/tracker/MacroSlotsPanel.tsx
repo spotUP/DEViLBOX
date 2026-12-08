@@ -67,14 +67,14 @@ export const MacroSlotsPanel: React.FC = () => {
               </div>
 
               <div className="flex gap-1">
-                <button
+                <button data-ui="button"
                   onClick={() => writeMacroSlot(index)}
                   className="px-2 py-1 text-xs font-medium text-text-secondary bg-dark-bgTertiary border border-dark-borderLight rounded hover:bg-dark-bgHover transition-colors"
                   title={`Write current cell to slot ${index + 1} (Ctrl+Shift+${index + 1})`}
                 >
                   Write
                 </button>
-                <button
+                <button data-ui="button"
                   onClick={() => readMacroSlot(index)}
                   disabled={isEmpty}
                   className="px-2 py-1 text-xs font-medium text-text-primary bg-accent-primary rounded hover:bg-accent-primary/80 transition-colors disabled:opacity-30 disabled:cursor-not-allowed"

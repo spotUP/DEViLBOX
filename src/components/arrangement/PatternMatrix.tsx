@@ -730,7 +730,7 @@ export const PatternMatrix: React.FC = () => {
                     )}
                     {/* Pattern number overlay */}
                     <span className={`absolute inset-0 flex items-center justify-center text-[8px] font-mono pointer-events-none
-                      ${hasContent ? 'text-white/60' : 'text-white/20'}`}>
+                      ${hasContent ? 'text-text-secondary' : 'text-text-muted'}`}>
                       {String(patIdx).padStart(2, '0')}
                     </span>
                     {/* Selection highlight */}

@@ -110,14 +110,14 @@ const CollapsedChannelHeader: React.FC<{
       {(index + 1).toString().padStart(2, '0')}
     </span>
     <div className="flex items-center gap-0.5 flex-shrink-0">
-      <button
+      <button data-ui="button"
         onClick={onMute}
         className={`p-0.5 rounded transition-colors ${muted ? 'bg-accent-error/20 text-accent-error' : 'text-text-muted hover:text-text-primary hover:bg-dark-bgHover'}`}
         title={muted ? 'Unmute' : 'Mute'}
       >
         {muted ? <VolumeX size={12} /> : <Volume2 size={12} />}
       </button>
-      <button
+      <button data-ui="button"
         onClick={onSolo}
         className={`p-0.5 rounded transition-colors ${solo ? 'bg-accent-primary/20 text-accent-primary' : 'text-text-muted hover:text-text-primary hover:bg-dark-bgHover'}`}
         title={solo ? 'Unsolo' : 'Solo'}
@@ -3287,7 +3287,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
           </div>
 
           <div className="flex items-center justify-center gap-2 px-3 py-1 border-t border-dark-border">
-            <button
+            <button data-ui="button"
               onClick={() => toggleChannelMute(mobileChannelIndex)}
               className={`px-3 py-1 rounded text-xs font-medium transition-colors ${
                 mobileChannel?.muted ? 'bg-accent-error/20 text-accent-error' : 'text-text-muted hover:bg-dark-bgHover'
@@ -3295,7 +3295,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
             >
               {mobileChannel?.muted ? <VolumeX size={14} /> : <Volume2 size={14} />}
             </button>
-            <button
+            <button data-ui="button"
               onClick={() => toggleChannelSolo(mobileChannelIndex)}
               className={`px-3 py-1 rounded text-xs font-medium transition-colors ${
                 mobileChannel?.solo ? 'bg-accent-primary/20 text-accent-primary' : 'text-text-muted hover:bg-dark-bgHover'
@@ -3416,7 +3416,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                                     />
                                 )}
                                 {sourcePatternLabel && <SourcePatternLabel channel={idx} {...sourcePatternLabel} />}
-                                <button
+                                <button data-ui="button"
                                   onClick={cycleRole}
                                   className={`flex-shrink-0 font-mono text-[8px] leading-none px-0.5 py-0.5 rounded border transition-colors ${chipClass}`}
                                   title={userRole ? `Role: ${roleText} (locked) — click to cycle. AutoDub targets this channel as ${roleText}.` : `Role: auto (${roleText}) — click to lock`}
@@ -3439,7 +3439,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                                   currentColor={channel.color}
                                   onColorSelect={(color) => setChannelColor(idx, color)}
                                 />
-                                <button
+                                <button data-ui="button"
                                   onClick={() => toggleChannelMute(idx)}
                                   className={`p-1 rounded transition-colors ${
                                     channel.muted
@@ -3450,7 +3450,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                                 >
                                   {channel.muted ? <VolumeX size={12} /> : <Volume2 size={12} />}
                                 </button>
-                                <button
+                                <button data-ui="button"
                                   onClick={() => toggleChannelSolo(idx)}
                                   className={`p-1 rounded transition-colors ${
                                     channel.solo
@@ -3635,7 +3635,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                             currentColor={channel.color}
                             onColorSelect={(color) => setChannelColor(idx, color)}
                           />
-                          <button
+                          <button data-ui="button"
                             onClick={() => toggleChannelMute(idx)}
                             className={`p-1 rounded transition-colors ${
                               channel.muted
@@ -3646,7 +3646,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
                           >
                             {channel.muted ? <VolumeX size={12} /> : <Volume2 size={12} />}
                           </button>
-                          <button
+                          <button data-ui="button"
                             onClick={() => toggleChannelSolo(idx)}
                             className={`p-1 rounded transition-colors ${
                               channel.solo

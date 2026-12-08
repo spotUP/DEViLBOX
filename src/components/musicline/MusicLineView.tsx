@@ -44,7 +44,7 @@ export const MusicLineView: React.FC = () => {
           <span className="text-xs text-ft2-textDim ml-auto mr-2">
             {channelTrackTables?.length ?? 0} channels · {patternCount} parts
           </span>
-          <button
+          <button data-ui="button"
             className={`px-2 py-0.5 text-xs rounded border ${
               mlFormatData.followMode === 0
                 ? 'bg-dark-bgSecondary text-text-muted border-dark-border'
@@ -60,7 +60,7 @@ export const MusicLineView: React.FC = () => {
             [handleRemoveUnusedWavesamples, 'Remove Unused Wavesamples', 'Remove instruments no pattern cell references, and renumber the rest'],
             [handleMergeEqualWavesamples, 'Merge Equal Wavesamples', 'Merge instruments whose parameters and sample data are byte-equal, and renumber the rest'],
           ] as const).map(([onClick, label, title]) => (
-            <button
+            <button data-ui="button"
               key={label}
               className="px-2 py-0.5 text-xs bg-dark-bgSecondary hover:bg-dark-bgTertiary text-text-muted rounded border border-dark-border"
               onClick={onClick}

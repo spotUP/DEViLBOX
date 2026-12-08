@@ -3,6 +3,7 @@
  * Uses FT2 theme classes for visual consistency with the rest of DEViLBOX.
  */
 
+import { Toggle } from '@components/controls/Toggle';
 import React, { useCallback, useState, useEffect, useRef } from 'react';
 import { AnchoredPopover } from '../ui/AnchoredPopover';
 import { CustomSelect } from '@components/common/CustomSelect';
@@ -40,7 +41,7 @@ const ViewModeSwitch: React.FC = () => {
           key={id}
           onClick={() => handleSwitch(id)}
           className={`${BTN} ${viewMode === id
-            ? 'bg-indigo-600/30 text-indigo-300 border-indigo-500/50 font-bold'
+            ? 'bg-accent-highlight/30 text-accent-highlight border-accent-highlight/50 font-bold'
             : BTN_DEFAULT
           }`}
           title={id === 'daw' ? 'Switch to DAW mode (visual editor)' : id === 'studio' ? 'Switch to Studio mode (sound designer and table Waveform Studio)' : 'Switch to Pro mode (hex tracker)'}
@@ -122,7 +123,7 @@ export const GTToolbar: React.FC<{ width?: number; height?: number }> = () => {
   }, [engine, songName]);
 
   return (
-    <div className={`flex items-center gap-1.5 px-2 bg-ft2-header border-b border-ft2-border font-mono text-xs h-9 ${recordMode ? 'ring-1 ring-inset ring-red-500/60' : ''}`}>
+    <div className={`flex items-center gap-1.5 px-2 bg-ft2-header border-b border-ft2-border font-mono text-xs h-9 ${recordMode ? 'ring-1 ring-inset ring-accent-error/60' : ''}`}>
       {/* Controls scroll sideways when the column is narrow (instrument list open); the view switch stays pinned. */}
       <div className="flex flex-1 min-w-0 items-center gap-1.5 overflow-x-auto overflow-y-hidden [&>*]:flex-shrink-0">
       {/* GT-specific file ops */}
@@ -150,7 +151,7 @@ export const GTToolbar: React.FC<{ width?: number; height?: number }> = () => {
       {/* Record */}
       <button
         onClick={() => setRecordMode(!recordMode)}
-        className={`${BTN} border-transparent font-bold ${recordMode ? 'bg-red-500 text-text-primary' : 'bg-ft2-header text-ft2-textDim border-ft2-border'}`}
+        className={`${BTN} border-transparent font-bold ${recordMode ? 'bg-accent-error text-text-primary' : 'bg-ft2-header text-ft2-textDim border-ft2-border'}`}
         title={withKey('Record mode: typed notes and digits edit the pattern', 'Escape')}
       >
         Record
@@ -159,7 +160,7 @@ export const GTToolbar: React.FC<{ width?: number; height?: number }> = () => {
       {/* Jam */}
       <button
         onClick={() => setJamMode(!jamMode)}
-        className={`${BTN} ${jamMode ? 'bg-amber-600/30 text-amber-400 border-amber-500/50' : BTN_DEFAULT}`}
+        className={`${BTN} ${jamMode ? 'bg-accent-warning/30 text-accent-warning border-accent-warning/50' : BTN_DEFAULT}`}
         title="Jam mode: play notes on the keyboard without editing the pattern"
       >
         Jam
@@ -226,7 +227,7 @@ export const GTToolbar: React.FC<{ width?: number; height?: number }> = () => {
 
       {/* Follow */}
       <label className="flex items-center gap-1 cursor-pointer text-ft2-textDim" title="Follow playback">
-        <input type="checkbox" checked={followPlay} onChange={(e) => setFollowPlay(e.target.checked)} className="accent-emerald-500 w-3 h-3" />
+        <Toggle label="Follow" hideLabel size="sm" value={followPlay} onChange={(v) => setFollowPlay(v)} />
         Follow
       </label>
 
@@ -244,7 +245,7 @@ export const GTToolbar: React.FC<{ width?: number; height?: number }> = () => {
       <button
         onClick={() => setSidCount(sidCount === 1 ? 2 : 1)}
         title={sidCount === 1 ? 'Switch to dual SID (6ch)' : 'Switch to single SID (3ch)'}
-        className={`${BTN} ${sidCount === 2 ? 'bg-emerald-600/20 text-emerald-400 border-emerald-500/50 font-bold' : BTN_DEFAULT}`}
+        className={`${BTN} ${sidCount === 2 ? 'bg-accent-success/20 text-accent-success border-accent-success/50 font-bold' : BTN_DEFAULT}`}
       >
         {sidCount === 2 ? '2xSID' : '1xSID'}
       </button>

@@ -175,7 +175,7 @@ export const SIDFilterTab: React.FC<SIDFilterTabProps> = ({ className }) => {
           <span className="text-[9px] font-mono text-text-muted italic">jsSID — visual only</span>
         )}
 
-        <button
+        <button data-ui="button"
           onClick={handleReset}
           className="flex items-center gap-1 px-2 py-0.5 text-[10px] font-mono text-text-secondary
                      border border-dark-border rounded hover:bg-dark-bgHover
@@ -190,7 +190,7 @@ export const SIDFilterTab: React.FC<SIDFilterTabProps> = ({ className }) => {
       <svg
         viewBox={`0 0 ${SVG_W} ${SVG_H}`}
         className="w-full border border-dark-border rounded"
-        style={{ background: '#0d0d1a', maxHeight: 80 }}
+        style={{ background: 'var(--color-bg-secondary)', maxHeight: 80 }}
       >
         {/* Grid lines */}
         {[1, 2, 3].map(i => (

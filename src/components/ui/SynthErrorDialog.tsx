@@ -106,7 +106,7 @@ export const SynthErrorDialog: React.FC = () => {
             {activeError.stack && (
               <div>
                 <span className="text-text-secondary text-sm">Stack Trace:</span>
-                <pre className="mt-1 p-2 bg-black/50 rounded text-xs font-mono text-accent-error overflow-x-auto max-h-32 overflow-y-auto">
+                <pre className="mt-1 p-2 bg-dark-bg/50 rounded text-xs font-mono text-accent-error overflow-x-auto max-h-32 overflow-y-auto">
                   {activeError.stack}
                 </pre>
               </div>
@@ -115,7 +115,7 @@ export const SynthErrorDialog: React.FC = () => {
             {/* Full Debug String (for copy) */}
             <div>
               <span className="text-text-secondary text-sm">Full Debug Report:</span>
-              <pre className="mt-1 p-2 bg-black/50 rounded text-xs font-mono text-text-secondary overflow-x-auto max-h-40 overflow-y-auto whitespace-pre-wrap">
+              <pre className="mt-1 p-2 bg-dark-bg/50 rounded text-xs font-mono text-text-secondary overflow-x-auto max-h-40 overflow-y-auto whitespace-pre-wrap">
                 {getDebugString(activeError)}
               </pre>
             </div>
@@ -131,7 +131,7 @@ export const SynthErrorDialog: React.FC = () => {
 
       <ModalFooter>
         <div className="flex justify-between w-full">
-          <button
+          <button data-ui="button"
             onClick={handleCopy}
             className="flex items-center gap-2 px-4 py-2 bg-dark-bgSecondary hover:bg-dark-bgHover rounded transition-colors"
           >
@@ -148,7 +148,7 @@ export const SynthErrorDialog: React.FC = () => {
             )}
           </button>
 
-          <button
+          <button data-ui="button"
             onClick={handleDismiss}
             className="flex items-center gap-2 px-4 py-2 bg-accent-error hover:bg-accent-error/80 rounded transition-colors"
           >

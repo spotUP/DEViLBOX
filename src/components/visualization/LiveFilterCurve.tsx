@@ -10,6 +10,7 @@
  */
 
 import React, { useRef, useCallback, useLayoutEffect, useState, useEffect } from 'react';
+import { resolveColor } from '@components/ui/controlColor';
 import { getVisualizationData } from '@stores/useVisualizationStore';
 
 type FilterType = 'lowpass' | 'highpass' | 'bandpass' | 'notch';
@@ -226,11 +227,11 @@ export const LiveFilterCurve: React.FC<LiveFilterCurveProps> = ({
     modulatedCutoffRef.current = modCutoff;
 
     // Clear canvas
-    ctx.fillStyle = backgroundColor;
+    ctx.fillStyle = resolveColor(backgroundColor);
     ctx.fillRect(0, 0, logicalWidth, height);
 
     // Draw grid
-    ctx.strokeStyle = 'var(--color-border-light)';
+    ctx.strokeStyle = resolveColor('var(--color-border-light)');
     ctx.lineWidth = 1;
     ctx.setLineDash([2, 4]);
 
@@ -314,7 +315,7 @@ export const LiveFilterCurve: React.FC<LiveFilterCurveProps> = ({
     ctx.setLineDash([]);
 
     // Draw frequency labels
-    ctx.fillStyle = '#555';
+    ctx.fillStyle = resolveColor('var(--color-text-muted)');
     ctx.font = '8px monospace';
     ctx.textAlign = 'center';
 

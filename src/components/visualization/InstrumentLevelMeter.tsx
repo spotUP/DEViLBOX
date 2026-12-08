@@ -10,6 +10,7 @@
  */
 
 import React, { useRef, useCallback, useEffect } from 'react';
+import { resolveColor } from '@components/ui/controlColor';
 import { useVisualizationAnimation } from '@hooks/useVisualizationAnimation';
 import { getToneEngine } from '@engine/ToneEngine';
 import { useTransportStore } from '@stores/useTransportStore';
@@ -194,7 +195,7 @@ export const InstrumentLevelMeter: React.FC<InstrumentLevelMeterProps> = ({
           }
         } else {
           // Dim segment
-          ctx.fillStyle = 'var(--color-border-light)';
+          ctx.fillStyle = resolveColor('var(--color-border-light)');
           ctx.globalAlpha = 0.3;
           ctx.beginPath();
           ctx.roundRect(x, y, w, h, 1);

@@ -455,20 +455,20 @@ export const ProjectMCanvas = React.forwardRef<VJCanvasHandle, ProjectMCanvasPro
         {/* Fade-to-black overlay for smooth preset transitions */}
         <div
           ref={fadeRef}
-          className="absolute inset-0 bg-black pointer-events-none"
+          className="absolute inset-0 bg-dark-bg pointer-events-none"
           style={{ opacity: 0 }}
         />
         {!ready && !error && (
-          <div className="absolute inset-0 flex items-center justify-center bg-black">
-            <div className="text-white/60 font-mono text-sm">Loading projectM (WASM)...</div>
+          <div className="absolute inset-0 flex items-center justify-center bg-dark-bg">
+            <div className="text-text-secondary font-mono text-sm">Loading projectM (WASM)...</div>
           </div>
         )}
         {error && (
-          <div className="absolute inset-0 flex items-center justify-center bg-black">
+          <div className="absolute inset-0 flex items-center justify-center bg-dark-bg">
             <div className="text-accent-error/80 font-mono text-sm text-center px-8">
               <div>projectM failed to load</div>
-              <div className="text-xs mt-1 text-white/40">{error}</div>
-              <div className="text-xs mt-2 text-white/30">Falling back to Butterchurn is recommended</div>
+              <div className="text-xs mt-1 text-text-muted">{error}</div>
+              <div className="text-xs mt-2 text-text-muted">Falling back to Butterchurn is recommended</div>
             </div>
           </div>
         )}

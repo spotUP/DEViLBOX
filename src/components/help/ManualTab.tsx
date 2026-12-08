@@ -90,7 +90,7 @@ function renderDynamicShortcuts(schemeData: Record<string, string> | null, schem
   }
 
   const nodes: React.ReactNode[] = [
-    <div key="scheme-badge" className="text-xs font-mono text-ft2-textDim mb-3 bg-black/20 border border-ft2-border px-3 py-1.5 inline-block">
+    <div key="scheme-badge" className="text-xs font-mono text-ft2-textDim mb-3 bg-dark-bg/20 border border-ft2-border px-3 py-1.5 inline-block">
       Active scheme: <span className="text-ft2-highlight">{schemeName}</span>
       {' '}<span className="text-ft2-textDim">— shortcuts update automatically when you switch schemes</span>
     </div>,
@@ -148,7 +148,7 @@ function renderMarkdown(
       nodes.push(
         <pre
           key={nodes.length}
-          className="bg-black/40 border border-ft2-border p-3 my-2 overflow-x-auto text-sm font-mono text-ft2-text"
+          className="bg-dark-bg/40 border border-ft2-border p-3 my-2 overflow-x-auto text-sm font-mono text-ft2-text"
         >
           {lang && (
             <div className="text-ft2-textDim text-xs mb-1">{lang}</div>
@@ -317,7 +317,7 @@ function renderInline(text: string): React.ReactNode {
       parts.push(
         <code
           key={parts.length}
-          className="bg-black/30 px-1 py-0.5 text-ft2-highlight border border-ft2-border text-sm"
+          className="bg-dark-bg/30 px-1 py-0.5 text-ft2-highlight border border-ft2-border text-sm"
         >
           {match[4]}
         </code>
@@ -446,7 +446,7 @@ export const ManualTab: React.FC<ManualTabProps> = ({
           <div className="text-sm font-mono text-ft2-textDim mb-3">
             Manual not yet generated.
           </div>
-          <div className="text-xs font-mono text-ft2-text bg-black/30 border border-ft2-border px-4 py-2">
+          <div className="text-xs font-mono text-ft2-text bg-dark-bg/30 border border-ft2-border px-4 py-2">
             npx tsx docs/manual/build-app-manifest.ts
           </div>
         </div>

@@ -138,7 +138,7 @@ export const WaveformSelector: React.FC<WaveformSelectorProps> = ({
               <path
                 d={path}
                 fill="none"
-                stroke={isSelected ? color : '#666'}
+                stroke={isSelected ? color : 'var(--color-text-muted)'}
                 strokeWidth={isSelected ? 2 : 1.5}
                 strokeLinecap="round"
                 strokeLinejoin="round"

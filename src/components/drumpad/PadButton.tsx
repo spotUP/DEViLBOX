@@ -324,7 +324,7 @@ export const PadButton: React.FC<PadButtonProps> = ({
       )}
 
       {/* Pad number */}
-      <div className="absolute top-1 left-1 text-[10px] font-mono text-white/60">
+      <div className="absolute top-1 left-1 text-[10px] font-mono text-text-secondary">
         {useHex ? pad.id.toString(16).toUpperCase().padStart(2, '0') : pad.id}
       </div>
 
@@ -333,14 +333,14 @@ export const PadButton: React.FC<PadButtonProps> = ({
         <span 
           className="text-[28px] font-bold text-center truncate leading-tight"
           style={{ 
-            color: padStyle.textColor ?? '#f3f4f6',
+            color: padStyle.textColor ?? 'var(--color-text)',
           }}
         >
           {/* Show actual pad name, or "Empty" if no data */}
           {hasActualData ? pad.name : 'Empty'}
         </span>
         {pad.presetName && (
-          <span className="text-[27px] font-mono text-white/50 truncate max-w-full leading-none mt-0.5">
+          <span className="text-[27px] font-mono text-text-secondary truncate max-w-full leading-none mt-0.5">
             {pad.presetName}
           </span>
         )}
@@ -379,7 +379,7 @@ export const PadButton: React.FC<PadButtonProps> = ({
       {/* Empty state icon */}
       {!isLoaded && (
         <div className="absolute inset-0 flex items-center justify-center">
-          <div className="text-2xl text-white/20">+</div>
+          <div className="text-2xl text-text-muted">+</div>
         </div>
       )}
     </button>

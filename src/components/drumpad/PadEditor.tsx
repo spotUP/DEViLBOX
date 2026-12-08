@@ -8,6 +8,7 @@
  * embedded below — no duplicated ADSR / filter / oscillator controls.
  */
 
+import { Toggle } from '@components/controls/Toggle';
 import React, { useCallback, useEffect, useMemo, useState, Suspense, lazy } from 'react';
 import { useDrumPadStore } from '@/stores/useDrumPadStore';
 import type { DrumPad, OutputBus, VelocityCurve, SampleData } from '@/types/drumpad';
@@ -318,11 +319,7 @@ export const PadEditor: React.FC<PadEditorProps> = ({ padId, onClose, initialSho
             </div>
 
             <label className="flex items-center gap-2 text-xs font-mono text-text-secondary">
-              <input
-                type="checkbox"
-                checked={pad.reverse}
-                onChange={(e) => updatePad(pad.id, { reverse: e.target.checked })}
-              />
+              <Toggle label="Reverse" hideLabel size="sm" value={pad.reverse} onChange={(v) => updatePad(pad.id, { reverse: v })} />
               Reverse
             </label>
           </div>

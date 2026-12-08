@@ -31,7 +31,7 @@ interface ChannelManagerProps {
 
 // Record group colors
 const RECORD_GROUP_COLORS = {
-  0: '#6b7280', // gray - no group
+  0: 'var(--color-text-muted)', // gray - no group
   1: '#ef4444', // red - group 1
   2: '#3b82f6', // blue - group 2
 };
@@ -179,13 +179,13 @@ export const ChannelManager: React.FC<ChannelManagerProps> = ({ isOpen, onClose 
     '#3b82f6', // blue
     '#8b5cf6', // purple
     '#ec4899', // pink
-    '#6b7280', // gray
+    'var(--color-text-muted)', // gray
   ], []);
 
   if (!isOpen || !pattern) return null;
 
   return (
-    <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-[99990]">
+    <div className="fixed inset-0 bg-dark-bg/70 flex items-center justify-center z-[99990]">
       <div className="bg-dark-bg border border-dark-border rounded-lg shadow-2xl w-[600px] max-h-[80vh] flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 bg-dark-bgSecondary border-b border-dark-border">
@@ -340,7 +340,7 @@ export const ChannelManager: React.FC<ChannelManagerProps> = ({ isOpen, onClose 
                     <button
                       onClick={(e) => e.stopPropagation()}
                       className="w-5 h-5 rounded border border-dark-border"
-                      style={{ backgroundColor: channel.color || '#6b7280' }}
+                      style={{ backgroundColor: channel.color || 'var(--color-text-muted)' }}
                     >
                       <Palette size={12} className="opacity-0 group-hover:opacity-100 text-text-primary" />
                     </button>
@@ -361,7 +361,7 @@ export const ChannelManager: React.FC<ChannelManagerProps> = ({ isOpen, onClose 
                   </div>
 
                   {/* Mute/Solo indicators */}
-                  <button
+                  <button data-ui="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       toggleChannelMute(index);
@@ -373,7 +373,7 @@ export const ChannelManager: React.FC<ChannelManagerProps> = ({ isOpen, onClose 
                   >
                     {channel.muted ? <VolumeX size={14} /> : <Volume2 size={14} />}
                   </button>
-                  <button
+                  <button data-ui="button"
                     onClick={(e) => {
                       e.stopPropagation();
                       toggleChannelSolo(index);

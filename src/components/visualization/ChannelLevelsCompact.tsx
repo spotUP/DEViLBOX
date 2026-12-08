@@ -4,6 +4,7 @@
  */
 
 import React, { useEffect, useRef } from 'react';
+import { resolveColor } from '@components/ui/controlColor';
 import { useTrackerStore, useTransportStore, useSettingsStore } from '@stores';
 import { getToneEngine } from '@engine/ToneEngine';
 import { useShallow } from 'zustand/react/shallow';
@@ -90,7 +91,7 @@ export const ChannelLevelsCompact: React.FC<ChannelLevelsCompactProps> = ({
           canvas.height = height * dpr;
           ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-          const bgColor = '#0a0a0b';
+          const bgColor = resolveColor('var(--color-bg)');
           ctx.fillStyle = bgColor;
           ctx.fillRect(0, 0, actualWidth, height);
 
@@ -201,7 +202,7 @@ export const ChannelLevelsCompact: React.FC<ChannelLevelsCompactProps> = ({
       }
 
       // Draw
-      const bgColor = '#0a0a0b';
+      const bgColor = resolveColor('var(--color-bg)');
       ctx.fillStyle = bgColor;
       ctx.fillRect(0, 0, actualWidth, h);
 

@@ -172,10 +172,10 @@ export const StemSeparatorPanel: React.FC<StemSeparatorPanelProps> = ({
         ) : hasStems ? (
           <span className="text-accent-success">✓ Drums isolated</span>
         ) : (
-          <button
+          <button data-ui="button"
             onClick={handleSeparate}
             disabled={!suitable}
-            className="px-2 py-0.5 rounded bg-orange-500/10 text-orange-400 border border-orange-500/30 hover:bg-orange-500/20 disabled:opacity-30 disabled:cursor-not-allowed"
+            className="px-2 py-0.5 rounded bg-accent-warning/10 text-accent-warning border border-accent-warning/30 hover:bg-accent-warning/20 disabled:opacity-30 disabled:cursor-not-allowed"
             title={!suitable ? 'Sample too short for stem separation' : 'Isolate drums using AI'}
           >
             Isolate Drums
@@ -200,11 +200,11 @@ export const StemSeparatorPanel: React.FC<StemSeparatorPanelProps> = ({
         <div className="flex items-center gap-1">
           {/* Model selector — 4s or 6s */}
           {!hasStems && !isBusy && (
-            <button
+            <button data-ui="button"
               onClick={() => setSelectedModel(selectedModel === '4s' ? '6s' : '4s')}
               className={`px-1.5 py-1 rounded border text-[9px] font-bold font-mono tracking-wider transition-all ${
                 selectedModel === '6s'
-                  ? 'border-amber-500 bg-amber-900/20 text-amber-400'
+                  ? 'border-accent-warning bg-accent-warning/20 text-accent-warning'
                   : 'border-dark-borderLight bg-dark-bgTertiary text-text-muted hover:text-text-secondary'
               }`}
               title={
@@ -230,7 +230,7 @@ export const StemSeparatorPanel: React.FC<StemSeparatorPanelProps> = ({
           {onClose && (
             <button
               onClick={onClose}
-              className="p-1 rounded hover:bg-white/10 text-text-muted"
+              className="p-1 rounded hover:bg-dark-bgHover text-text-muted"
             >
               <X size={14} />
             </button>
@@ -279,7 +279,7 @@ export const StemSeparatorPanel: React.FC<StemSeparatorPanelProps> = ({
       {hasStems && (
         <div className="space-y-1">
           {stemNames.map((name) => {
-            const color = STEM_COLORS[name] || '#888';
+            const color = STEM_COLORS[name] || 'var(--color-text-secondary)';
             const label = STEM_LABELS[name] || name;
             const isPreviewing = previewingStem === name;
 
@@ -306,12 +306,12 @@ export const StemSeparatorPanel: React.FC<StemSeparatorPanelProps> = ({
                 {/* Actions */}
                 <div className="flex items-center gap-1">
                   {/* Preview */}
-                  <button
+                  <button data-ui="button"
                     onClick={() => handlePreview(name)}
                     className={`p-1 rounded transition-colors ${
                       isPreviewing
                         ? 'bg-accent-primary/20 text-accent-primary'
-                        : 'hover:bg-white/10 text-text-secondary'
+                        : 'hover:bg-dark-bgHover text-text-secondary'
                     }`}
                     title={isPreviewing ? 'Stop preview' : `Preview ${label}`}
                   >
@@ -322,7 +322,7 @@ export const StemSeparatorPanel: React.FC<StemSeparatorPanelProps> = ({
                   {onReplace && (
                     <button
                       onClick={() => handleReplace(name)}
-                      className="p-1 rounded hover:bg-white/10 text-text-secondary"
+                      className="p-1 rounded hover:bg-dark-bgHover text-text-secondary"
                       title={`Replace sample with ${label} stem`}
                     >
                       <Replace size={12} />
@@ -333,7 +333,7 @@ export const StemSeparatorPanel: React.FC<StemSeparatorPanelProps> = ({
                   {onExtract && (
                     <button
                       onClick={() => handleExtract(name)}
-                      className="p-1 rounded hover:bg-white/10 text-text-secondary"
+                      className="p-1 rounded hover:bg-dark-bgHover text-text-secondary"
                       title={`Extract ${label} as new instrument`}
                     >
                       <Download size={12} />

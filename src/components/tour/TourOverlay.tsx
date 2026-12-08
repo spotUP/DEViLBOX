@@ -124,7 +124,7 @@ const SubtitleText: React.FC<{ text: string }> = ({ text }) => {
   return (
     <p
       style={{
-        color: '#fff',
+        color: 'var(--color-text)',
         fontSize: 20,
         lineHeight: 1.5,
         fontFamily: "'JetBrains Mono', monospace",
@@ -197,14 +197,14 @@ export const TourOverlay: React.FC = () => {
           }}
         >
           {isPreRendering ? (
-            <div style={{ color: '#aaa', fontSize: 16 }}>
+            <div style={{ color: 'var(--color-text-secondary)', fontSize: 16 }}>
               <div style={{ marginBottom: 8 }}>
                 Preparing tour narration... {Math.round(preRenderProgress * 100)}%
               </div>
               <div
                 style={{
                   height: 3,
-                  background: '#333',
+                  background: 'var(--color-border-light)',
                   borderRadius: 2,
                   overflow: 'hidden',
                   maxWidth: 300,
@@ -242,7 +242,7 @@ export const TourOverlay: React.FC = () => {
         {/* Progress */}
         <span
           style={{
-            color: '#888',
+            color: 'var(--color-text-secondary)',
             fontSize: 12,
             fontFamily: 'monospace',
             minWidth: 60,
@@ -257,7 +257,7 @@ export const TourOverlay: React.FC = () => {
             flex: 1,
             maxWidth: 400,
             height: 3,
-            background: '#333',
+            background: 'var(--color-border-light)',
             borderRadius: 2,
             overflow: 'hidden',
           }}
@@ -302,7 +302,7 @@ const TourButton: React.FC<{
       background: 'rgba(255, 255, 255, 0.1)',
       border: '1px solid rgba(255, 255, 255, 0.2)',
       borderRadius: 4,
-      color: '#fff',
+      color: 'var(--color-text)',
       cursor: 'pointer',
       fontSize: 14,
       padding: '4px 12px',

@@ -66,7 +66,7 @@ export const ImportDBXDialog: React.FC<ImportDBXDialogProps> = ({
   if (!isOpen || !file) return null;
 
   return (
-    <div {...typingTrap} className="fixed inset-0 focus:outline-none bg-black/80 flex items-center justify-center z-[99990] animate-fade-in">
+    <div {...typingTrap} className="fixed inset-0 focus:outline-none bg-dark-bg/80 flex items-center justify-center z-[99990] animate-fade-in">
       <div className="bg-dark-bg border-2 border-accent-primary rounded-xl p-6 max-w-md w-full mx-4 animate-slide-in-up shadow-2xl">
 
         {/* Header */}

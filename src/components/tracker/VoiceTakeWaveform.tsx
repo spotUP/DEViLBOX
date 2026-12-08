@@ -9,6 +9,7 @@
  * marker count, so tests can see what the take holds.
  */
 import React, { useEffect, useMemo, useRef } from 'react';
+import { resolveColor } from '@components/ui/controlColor';
 import { drawSampleWaveform } from '@/utils/audio/drawSampleWaveform';
 
 export type WaveformMarkerKind = 'hit' | 'note' | 'grid' | 'snapped';
@@ -75,8 +76,8 @@ function drawMarkers(
 ): void {
   const x = (t: number) => (t / seconds) * width;
   const accent = themeColour('--color-accent', '#10b981');
-  const text = themeColour('--color-text', '#e5e7eb');
-  const muted = themeColour('--color-text-muted', '#6b7280');
+  const text = themeColour('--color-text', resolveColor('var(--color-text)'));
+  const muted = themeColour('--color-text-muted', resolveColor('var(--color-text-muted)'));
   const warning = themeColour('--color-accent-warning', '#f59e0b');
 
   // Past the pattern end: shaded, and a line where the pattern runs out.
@@ -196,11 +197,11 @@ export const VoiceTakeWaveform: React.FC<VoiceTakeWaveformProps> = ({
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
       ctx.setTransform(scale, 0, 0, scale, 0, 0);
-      ctx.fillStyle = themeColour('--color-bg', '#111');
+      ctx.fillStyle = themeColour('--color-bg', resolveColor('var(--color-bg)'));
       ctx.fillRect(0, 0, width, HEIGHT);
       if (!buffer) {
         if (seconds > 0) drawMarkers(ctx, width, HEIGHT, seconds, markers, rowSeconds, rowsPerBeat, playhead, spanSeconds);
-        ctx.fillStyle = themeColour('--color-text-muted', '#6b7280');
+        ctx.fillStyle = themeColour('--color-text-muted', resolveColor('var(--color-text-muted)'));
         ctx.globalAlpha = 1;
         ctx.font = LABEL_FONT;
         ctx.textAlign = 'center';

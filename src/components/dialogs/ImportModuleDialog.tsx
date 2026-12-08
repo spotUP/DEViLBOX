@@ -335,7 +335,7 @@ export const ImportModuleDialog: React.FC<ImportModuleDialogProps> = ({
   const displayedCompanions = activeCompanions;
 
   return (
-    <div {...typingTrap} className="fixed inset-0 focus:outline-none bg-black/60 flex items-center justify-center z-[99990]">
+    <div {...typingTrap} className="fixed inset-0 focus:outline-none bg-dark-bg/60 flex items-center justify-center z-[99990]">
       {/* Hidden input for companion file (step 2 of two-part loader) */}
       <input
         ref={companionInputRef}
@@ -614,7 +614,7 @@ export const ImportModuleDialog: React.FC<ImportModuleDialogProps> = ({
                             <span className="font-semibold">Missing companion file</span>
                             {' '}({comp.description})
                           </span>
-                          <button
+                          <button data-ui="button"
                             type="button"
                             className="text-xs px-2 py-1 bg-accent-warning/20 border border-accent-warning/40 rounded hover:bg-accent-warning/30 transition-colors cursor-pointer"
                             onClick={() => {
@@ -636,7 +636,7 @@ export const ImportModuleDialog: React.FC<ImportModuleDialogProps> = ({
                             {nativeFmt?.key === 'zoundMonitor' ? 'Samples/' : 'Instruments/'}
                           </span>
                           {' '}folder next to this module.
-                          <button
+                          <button data-ui="button"
                             type="button"
                             className="ml-2 text-xs px-2 py-1 bg-accent-warning/20 border border-accent-warning/40 rounded hover:bg-accent-warning/30 transition-colors cursor-pointer"
                             onClick={() => {

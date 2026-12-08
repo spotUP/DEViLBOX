@@ -36,7 +36,7 @@ const Switch3WayComponent = <T extends string>({
 }: Switch3WayProps<T>) => {
   const resolvedColor = resolveControlTone(tone, colorProp, '#00d4aa');
   const color = resolvedColor;
-  const inactiveColor = '#666';
+  const inactiveColor = 'var(--color-text-muted)';
 
   const currentIndex = options.indexOf(value);
   const position = currentIndex === -1 ? 1 : currentIndex; // Default to center

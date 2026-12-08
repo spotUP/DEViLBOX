@@ -138,7 +138,7 @@ export const DJFileBrowser: React.FC<DJFileBrowserProps> = ({ onClose }) => {
           File Browser
         </h3>
         <div className="flex items-center gap-2">
-          <button
+          <button data-ui="button"
             onClick={() => fileInputRef.current?.click()}
             disabled={loading}
             className="flex items-center gap-1.5 px-3 py-1.5 bg-dark-bgTertiary border border-dark-borderLight
@@ -174,7 +174,7 @@ export const DJFileBrowser: React.FC<DJFileBrowserProps> = ({ onClose }) => {
       {/* Sort buttons */}
       <div className="flex gap-1 text-[10px] font-mono">
         {(['name', 'bpm', 'format'] as const).map(key => (
-          <button
+          <button data-ui="button"
             key={key}
             onClick={() => setSortBy(key)}
             className={`px-2 py-0.5 rounded transition-colors ${
@@ -243,7 +243,7 @@ export const DJFileBrowser: React.FC<DJFileBrowserProps> = ({ onClose }) => {
                 </button>
 
                 {/* Load buttons */}
-                <button
+                <button data-ui="button"
                   onClick={() => loadToDeck(file, 'A')}
                   className="px-2 py-1 text-[10px] font-mono font-bold rounded
                              bg-dark-bgTertiary/30 text-text-secondary border border-dark-borderLight/50
@@ -252,7 +252,7 @@ export const DJFileBrowser: React.FC<DJFileBrowserProps> = ({ onClose }) => {
                 >
                   1
                 </button>
-                <button
+                <button data-ui="button"
                   onClick={() => loadToDeck(file, 'B')}
                   className="px-2 py-1 text-[10px] font-mono font-bold rounded
                              bg-dark-bgTertiary/30 text-text-secondary border border-dark-borderLight/50
@@ -262,7 +262,7 @@ export const DJFileBrowser: React.FC<DJFileBrowserProps> = ({ onClose }) => {
                   2
                 </button>
                 {useDJStore.getState().thirdDeckActive && (
-                  <button
+                  <button data-ui="button"
                     onClick={() => loadToDeck(file, 'C')}
                     className="px-2 py-1 text-[10px] font-mono font-bold rounded
                                bg-dark-bgTertiary/30 text-text-secondary border border-dark-borderLight/50

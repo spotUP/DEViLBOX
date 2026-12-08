@@ -103,7 +103,7 @@ export const PatternBottomBar: React.FC = () => {
       <div className="flex items-center gap-0.5">
         <span className="text-[9px] font-mono text-ft2-textDim uppercase mr-1">Cols</span>
         {COLUMN_TOGGLES.filter(({ key }) => formatColumns[key] !== false).map(({ key, label, title }) => (
-          <button
+          <button data-ui="button"
             key={key}
             onClick={() => setColumnVisibility({ [key]: !columnVisibility[key] })}
             className={`px-1 h-[18px] text-[9px] font-mono rounded transition-colors ${
@@ -141,7 +141,7 @@ export const PatternBottomBar: React.FC = () => {
             ['E', MASK_EFFECT],
             ['E2', MASK_EFFECT2],
           ] as const).map(([label, bit]) => (
-            <button
+            <button data-ui="button"
               key={label}
               className={`px-1 h-[18px] text-[9px] font-mono rounded transition-colors ${
                 pasteMask & (bit as number)

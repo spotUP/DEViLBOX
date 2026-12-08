@@ -32,7 +32,7 @@ export const StarRating: React.FC<{
                   ? 'text-accent-warning'
                   : isFilled
                     ? 'text-accent-warning'
-                    : 'text-white/40'
+                    : 'text-text-muted'
             }`}
             onMouseEnter={() => onRate && setHovered(star)}
             onMouseLeave={() => setHovered(0)}

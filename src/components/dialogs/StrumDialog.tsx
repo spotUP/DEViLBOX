@@ -82,7 +82,7 @@ export const StrumDialog: React.FC<StrumDialogProps> = ({ isOpen, onClose }) => 
         <div>
           <label className="block text-xs text-text-muted mb-1">Direction</label>
           <div className="grid grid-cols-2 gap-2">
-            <button
+            <button data-ui="button"
               onClick={() => setDirection('down')}
               className={`px-3 py-2 text-xs rounded border transition-colors ${
                 direction === 'down'
@@ -92,7 +92,7 @@ export const StrumDialog: React.FC<StrumDialogProps> = ({ isOpen, onClose }) => 
             >
               Down (left to right)
             </button>
-            <button
+            <button data-ui="button"
               onClick={() => setDirection('up')}
               className={`px-3 py-2 text-xs rounded border transition-colors ${
                 direction === 'up'

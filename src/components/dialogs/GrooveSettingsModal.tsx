@@ -2,6 +2,7 @@
  * GrooveSettingsModal - Comprehensive groove and swing settings
  */
 
+import { Toggle } from '@components/controls/Toggle';
 import React from 'react';
 import { X, Info } from 'lucide-react';
 import { useModalClose } from '@hooks/useDialogKeyboard';
@@ -27,7 +28,7 @@ export const GrooveSettingsModal: React.FC<GrooveSettingsModalProps> = ({ onClos
   } = useGrooveSettings();
 
   return (
-    <div className="fixed inset-0 bg-black/60 flex items-center justify-center z-[99990] p-4 backdrop-blur-sm">
+    <div className="fixed inset-0 bg-dark-bg/60 flex items-center justify-center z-[99990] p-4 backdrop-blur-sm">
       <div className="bg-ft2-bg border-2 border-ft2-border w-full max-w-2xl shadow-2xl flex flex-col max-h-[90vh]">
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 bg-ft2-header border-b-2 border-ft2-border">
@@ -99,12 +100,7 @@ export const GrooveSettingsModal: React.FC<GrooveSettingsModalProps> = ({ onClos
                 <h3 className="text-ft2-highlight text-xs font-bold tracking-wider uppercase">Global Intensity</h3>
                 <div className="flex items-center gap-2">
                   <label className="flex items-center gap-1.5 cursor-pointer group bg-dark-bgTertiary px-2 py-1 rounded border border-ft2-border hover:border-accent-primary transition-colors" title="Use authentic MPC 50-75% scale">
-                    <input 
-                      type="checkbox" 
-                      checked={useMpcScale} 
-                      onChange={(e) => setUseMpcScale(e.target.checked)}
-                      className="w-3 h-3 accent-accent-primary"
-                    />
+                    <Toggle label="MPC SCALE" hideLabel size="sm" value={useMpcScale} onChange={(v) => setUseMpcScale(v)} />
                     <span className="text-[10px] text-text-muted group-hover:text-text-secondary font-bold uppercase">MPC SCALE</span>
                   </label>
                 </div>
@@ -147,7 +143,7 @@ export const GrooveSettingsModal: React.FC<GrooveSettingsModalProps> = ({ onClos
               <h3 className="text-ft2-highlight text-xs font-bold tracking-wider uppercase">Swing Resolution</h3>
               <div className="grid grid-cols-3 gap-2">
                 {GROOVE_RESOLUTIONS.map(({ steps, label }) => (
-                  <button
+                  <button data-ui="button"
                     key={steps}
                     onClick={() => setGrooveSteps(steps)}
                     className={`px-2 py-2 text-[10px] font-mono border rounded transition-all ${
@@ -205,7 +201,7 @@ export const GrooveSettingsModal: React.FC<GrooveSettingsModalProps> = ({ onClos
             <Info size={12} className="text-ft2-highlight" />
             <span>Groove affects all patterns globally</span>
           </div>
-          <button
+          <button data-ui="button"
             onClick={onClose}
             className="px-6 py-1.5 bg-accent-primary border border-accent-primary text-text-primary text-xs font-bold hover:bg-accent-secondary hover:border-accent-secondary transition-all rounded shadow-glow-sm focus:outline-none uppercase tracking-widest"
           >

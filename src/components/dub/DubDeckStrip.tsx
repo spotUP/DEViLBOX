@@ -196,7 +196,7 @@ const GLOBAL_MOVES: Array<GlobalMove> = [
 // Map color tokens to button class fragments. Keeps Tailwind's JIT happy —
 // we can't build class names dynamically with string concatenation.
 // text-text-inverse = #1a1a1a (near-black). Only works on bright/light accent
-// backgrounds. For dark or semi-transparent accents use text-white instead.
+// backgrounds. For dark or semi-transparent accents use text-text-primary instead.
 /**
  * The move rows.
  *
@@ -1874,7 +1874,7 @@ export const DubDeckStrip: React.FC = () => {
         >
           {DUB_STYLES.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
         </select>
-        <button
+        <button data-ui="button"
           className="px-2 py-1 rounded border bg-dark-bgTertiary border-dark-border text-text-muted hover:text-accent-primary hover:border-accent-primary transition-colors disabled:opacity-40"
           onClick={auditionCurrentStyle}
           disabled={!busEnabled}
@@ -1914,7 +1914,7 @@ export const DubDeckStrip: React.FC = () => {
           A/B
         </button>
         {/* Auto Dub — direct toggle + gear for settings */}
-        <button
+        <button data-ui="button"
           className={`px-2.5 py-1 rounded border transition-colors text-xs font-mono ${
             autoDubEnabled
               ? 'bg-accent-primary/20 border-accent-primary text-accent-primary'
@@ -1943,7 +1943,7 @@ export const DubDeckStrip: React.FC = () => {
         >
           {autoDubEnabled ? '● AUTO DUB' : '○ AUTO DUB'}
         </button>
-        <button
+        <button data-ui="button"
           ref={autoDubSettingsBtnRef}
           className="px-1.5 py-1 rounded border bg-dark-bgTertiary border-dark-borderLight text-text-muted hover:text-accent-primary hover:border-accent-primary transition-colors text-xs disabled:opacity-40"
           onClick={() => setAutoDubSettingsOpen(v => !v)}
@@ -1951,7 +1951,7 @@ export const DubDeckStrip: React.FC = () => {
           title="Auto Dub settings — intensity and move blacklist"
         >⚙</button>
         {/* EQ mode — cycle Off → Sweeps → Improv → Both. Visible so user can find it. */}
-        <button
+        <button data-ui="button"
           className={`px-1.5 py-1 rounded border transition-colors text-[9px] font-mono disabled:opacity-40 ${
             autoDubEqMode !== 'off'
               ? 'border-accent-primary bg-accent-primary/10 text-accent-primary'
@@ -2229,8 +2229,8 @@ export const DubDeckStrip: React.FC = () => {
         />
         <DubBusPresetBar />
         </>
-        <button
-          className="px-2.5 py-1 rounded bg-accent-error text-white font-semibold hover:bg-accent-error/80 text-xs"
+        <button data-ui="button"
+          className="px-2.5 py-1 rounded bg-accent-error text-text-primary font-semibold hover:bg-accent-error/80 text-xs"
           onClick={() => { hideTooltip(); window.dispatchEvent(new Event('dub-panic')); }}
           title="Drain the bus + disarm recording"
         >
@@ -2524,7 +2524,7 @@ export const DubDeckStrip: React.FC = () => {
                 disabled={!busEnabled || liveSweepAmount === 0}
                 title="Sweep LFO rate"
               />
-              <button
+              <button data-ui="button"
                 className={`self-center px-1.5 py-0.5 rounded text-[10px] font-mono border transition-colors w-16 shrink-0 ${
                   dubBusSettings.sweepMode === 'phaser'
                     ? 'bg-accent-primary/20 border-accent-primary text-accent-primary'

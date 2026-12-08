@@ -57,8 +57,8 @@ function makeOrderColumn(chIdx: number): ColumnDef {
     charWidth: 9,
     type: 'hex',
     hexDigits: 2,
-    color: '#e0e0e0',
-    emptyColor: '#444',
+    color: 'var(--color-text)',
+    emptyColor: 'var(--color-border-light)',
     emptyValue: ORDER_PAST_END,  // 0x00 is pattern 0; only rows past the end are empty
     formatter: formatOrderVal,
   };
@@ -70,8 +70,8 @@ const ORDER_COLUMN: ColumnDef = {
   charWidth: 9,
   type: 'hex',
   hexDigits: 2,
-  color: '#e0e0e0',
-  emptyColor: '#444',
+  color: 'var(--color-text)',
+  emptyColor: 'var(--color-border-light)',
   emptyValue: ORDER_PAST_END,
   formatter: formatOrderVal,
 };

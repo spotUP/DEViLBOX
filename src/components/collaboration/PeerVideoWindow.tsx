@@ -114,7 +114,7 @@ export const PeerVideoWindow: React.FC = () => {
         borderRadius: 8,
         overflow: 'hidden',
         boxShadow: '0 4px 24px rgba(0,0,0,0.6), 0 0 0 1px rgba(168,85,247,0.3)',
-        background: '#0d0d14',
+        background: 'var(--color-bg)',
         userSelect: 'none',
       }}
     >
@@ -141,28 +141,28 @@ export const PeerVideoWindow: React.FC = () => {
         {/* Self-view toggle */}
         {hasLocalVideo && (
           <button onClick={() => setShowSelf(!showSelf)} style={iconBtnStyle} title={showSelf ? 'Hide self-view' : 'Show self-view'}>
-            <UserRound size={11} color={showSelf ? '#a855f7' : '#a3a3a3'} />
+            <UserRound size={11} color={showSelf ? '#a855f7' : 'var(--color-text-secondary)'} />
           </button>
         )}
 
         {/* Mic toggle */}
         <button onClick={toggleMic} style={iconBtnStyle} title={micMuted ? 'Unmute mic' : 'Mute mic'}>
-          {micMuted ? <MicOff size={11} color="#f87171" /> : <Mic size={11} color="#a3a3a3" />}
+          {micMuted ? <MicOff size={11} color="#f87171" /> : <Mic size={11} color="var(--color-text-secondary)" />}
         </button>
 
         {/* Camera toggle */}
         <button onClick={toggleCamera} style={iconBtnStyle} title={cameraMuted ? 'Enable camera' : 'Disable camera'}>
-          {cameraMuted ? <VideoOff size={11} color="#f87171" /> : <Video size={11} color="#a3a3a3" />}
+          {cameraMuted ? <VideoOff size={11} color="#f87171" /> : <Video size={11} color="var(--color-text-secondary)" />}
         </button>
 
         {/* Minimize */}
         <button onClick={() => setMinimized(!minimized)} style={iconBtnStyle} title={minimized ? 'Expand' : 'Minimize'}>
-          {minimized ? <Maximize2 size={11} color="#a3a3a3" /> : <Minimize2 size={11} color="#a3a3a3" />}
+          {minimized ? <Maximize2 size={11} color="var(--color-text-secondary)" /> : <Minimize2 size={11} color="var(--color-text-secondary)" />}
         </button>
 
         {/* Hide */}
         <button onClick={() => setHidden(true)} style={iconBtnStyle} title="Hide video window">
-          <X size={11} color="#a3a3a3" />
+          <X size={11} color="var(--color-text-secondary)" />
         </button>
       </div>
 
@@ -184,7 +184,7 @@ export const PeerVideoWindow: React.FC = () => {
               display: 'flex', alignItems: 'center', justifyContent: 'center',
               flexDirection: 'column', gap: 4,
             }}>
-              <VideoOff size={24} color="#555" />
+              <VideoOff size={24} color="var(--color-text-muted)" />
               <span style={{ fontSize: 10, color: 'var(--color-text-muted)', fontFamily: 'JetBrains Mono, monospace' }}>
                 Waiting for peer video...
               </span>

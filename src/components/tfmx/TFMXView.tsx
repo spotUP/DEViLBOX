@@ -208,7 +208,7 @@ export const TFMXView: React.FC<{ width?: number; height?: number }> = () => {
       }}>
         <span style={{ fontWeight: 'bold', color: '#e0a050', fontSize: '12px' }}>TFMX</span>
         <span style={{ color: 'var(--color-text-muted)' }}>|</span>
-        <span style={{ fontWeight: 'bold', color: '#c0c0c0', fontSize: '11px' }}>{native.songName}</span>
+        <span style={{ fontWeight: 'bold', color: 'var(--color-text)', fontSize: '11px' }}>{native.songName}</span>
         {validSubsongs.length > 1 && (
           <>
             <span style={{ color: 'var(--color-text-muted)' }}>|</span>
@@ -221,8 +221,8 @@ export const TFMXView: React.FC<{ width?: number; height?: number }> = () => {
         )}
         <span style={{ color: 'var(--color-text-muted)' }}>|</span>
         <span style={{ fontSize: '11px', color: 'var(--color-text-muted)', flex: 1 }}>{toolbarInfo}</span>
-        <button
-          className="px-2 py-0.5 text-xs bg-amber-800 hover:bg-amber-700 text-amber-100 rounded border border-amber-600"
+        <button data-ui="button"
+          className="px-2 py-0.5 text-xs bg-accent-warning/30 hover:bg-accent-warning text-accent-warning rounded border border-accent-warning"
           onClick={handleExport}
         >Export MDAT</button>
       </div>

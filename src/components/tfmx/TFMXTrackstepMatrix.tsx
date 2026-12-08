@@ -51,11 +51,11 @@ export const TFMXTrackstepMatrix: React.FC<TFMXTrackstepMatrixProps> = ({
 
   const formatColumns = useMemo<ColumnDef[]>(() => [{
     key: 'pat', label: 'Pattern', headerChars: headerChars('Pattern'), charWidth: 2, type: 'hex' as const, hexDigits: 2,
-    color: '#e0a050', emptyColor: '#505050', emptyValue: undefined,
+    color: '#e0a050', emptyColor: 'var(--color-text-muted)', emptyValue: undefined,
     formatter: (v: number) => v === PAT_STOP ? '--' : v === PAT_HOLD ? 'HD' : v >= PAT_EFFE ? 'EF' : hex2(v),
   }, {
     key: 'trans', label: 'Transpose', headerChars: headerChars('Transpose'), charWidth: 3, type: 'hex' as const, hexDigits: 2,
-    color: '#e0a050', emptyColor: '#505050', emptyValue: undefined,
+    color: '#e0a050', emptyColor: 'var(--color-text-muted)', emptyValue: undefined,
     formatter: (v: number) => v === 0xFFFF ? '...' : `${(v & 0x100) ? '-' : '+'}${hex2(v & 0xFF)}`,
   }], []);
 
@@ -83,8 +83,8 @@ export const TFMXTrackstepMatrix: React.FC<TFMXTrackstepMatrixProps> = ({
         patternLength: steps.length,
         rows,
         columns: [
-          { key: 'pat', label: 'Pattern', headerChars: headerChars('Pattern'), charWidth: 2, type: 'hex' as const, hexDigits: 2, color: '#e0a050', emptyColor: '#505050', emptyValue: undefined, formatter: patFormatter },
-          { key: 'trans', label: 'Transpose', headerChars: headerChars('Transpose'), charWidth: 3, type: 'hex' as const, hexDigits: 2, color: '#e0a050', emptyColor: '#505050', emptyValue: undefined, formatter: transFormatter },
+          { key: 'pat', label: 'Pattern', headerChars: headerChars('Pattern'), charWidth: 2, type: 'hex' as const, hexDigits: 2, color: '#e0a050', emptyColor: 'var(--color-text-muted)', emptyValue: undefined, formatter: patFormatter },
+          { key: 'trans', label: 'Transpose', headerChars: headerChars('Transpose'), charWidth: 3, type: 'hex' as const, hexDigits: 2, color: '#e0a050', emptyColor: 'var(--color-text-muted)', emptyValue: undefined, formatter: transFormatter },
         ],
       });
     }

@@ -234,7 +234,7 @@ export const DeckStemControls: React.FC<DeckStemControlsProps> = ({ deckId }) =>
     const isBusy = anyDeckSeparating;
     return (
       <div className="flex items-center gap-1 px-1 py-0.5">
-        <button
+        <button data-ui="button"
           onClick={handleSeparate}
           disabled={isBusy}
           title={isBusy ? 'Separation in progress on another deck' : 'Separate track into stems (drums, bass, vocals, other)'}
@@ -259,7 +259,7 @@ export const DeckStemControls: React.FC<DeckStemControlsProps> = ({ deckId }) =>
     <div className="flex flex-col gap-1 px-1 py-1">
       {/* Row 1: STEM toggle + per-stem channel strips */}
       <div className="flex gap-1.5 items-end">
-        <button
+        <button data-ui="button"
           onClick={handleToggleStemMode}
           title={stemMode ? 'Switch to full mix' : 'Switch to stem playback'}
           className={`

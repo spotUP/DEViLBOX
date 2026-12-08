@@ -22,7 +22,7 @@ export const NKSLibraryModal: React.FC = () => {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-stretch justify-stretch bg-black/70 backdrop-blur-sm">
+    <div className="fixed inset-0 z-50 flex items-stretch justify-stretch bg-dark-bg/70 backdrop-blur-sm">
       <div className="flex flex-col w-full h-full bg-dark-bg">
         <div className="flex items-center justify-between px-4 py-2 border-b border-dark-border bg-dark-bgSecondary flex-shrink-0">
           <span className="text-sm font-semibold text-text-primary tracking-wide">Preset Library Browser</span>

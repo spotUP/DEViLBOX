@@ -15,6 +15,7 @@
  */
 
 import React, { useRef, useEffect, useCallback, useState } from 'react';
+import { resolveColor } from '@components/ui/controlColor';
 import { useDJStore } from '@/stores/useDJStore';
 import { useDeckVisualizationData } from '@/hooks/dj/useDeckVisualizationData';
 import { useVisualizationAnimation } from '@hooks/useVisualizationAnimation';
@@ -86,7 +87,7 @@ const ScopeCanvas: React.FC<ScopeCanvasProps> = ({ deckId, channel, size, muted,
     const cs = getComputedStyle(canvas);
     const borderColor = cs.getPropertyValue('--color-border').trim() || '#581014';
     const successColor = cs.getPropertyValue('--color-success').trim() || '#10b981';
-    const mutedColor = cs.getPropertyValue('--color-text-muted').trim() || '#686060';
+    const mutedColor = cs.getPropertyValue('--color-text-muted').trim() || resolveColor('var(--color-text-muted)');
     const accentColor = cs.getPropertyValue('--color-accent').trim() || '#ef4444';
     // Amber highlight — used to mark fx-target channels in fx mode.
     // Matches the `accent-primary` token used elsewhere on the dub UI

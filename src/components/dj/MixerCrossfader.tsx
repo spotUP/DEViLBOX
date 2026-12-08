@@ -84,7 +84,7 @@ export const MixerCrossfader: React.FC = () => {
             smooth: 'Smooth — constant-power crossfade',
           };
           return (
-            <button
+            <button data-ui="button"
               key={key}
               onClick={() => handleCurveChange(key)}
               className={`

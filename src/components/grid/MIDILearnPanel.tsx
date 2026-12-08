@@ -114,7 +114,7 @@ export const MIDILearnPanel: React.FC<MIDILearnPanelProps> = ({ onClose }) => {
       {/* Connection Status */}
       <div className="flex items-center gap-3">
         {!isEnabled ? (
-          <button
+          <button data-ui="button"
             onClick={handleEnableMIDI}
             className="px-3 py-1.5 bg-accent-primary hover:bg-accent-primary/80 text-text-primary rounded text-xs font-medium transition-colors"
           >
@@ -122,7 +122,7 @@ export const MIDILearnPanel: React.FC<MIDILearnPanelProps> = ({ onClose }) => {
           </button>
         ) : (
           <>
-            <button
+            <button data-ui="button"
               onClick={disableMIDI}
               className="px-3 py-1.5 bg-dark-bgTertiary hover:bg-dark-bgActive text-text-secondary rounded text-xs transition-colors"
             >
@@ -193,7 +193,7 @@ export const MIDILearnPanel: React.FC<MIDILearnPanelProps> = ({ onClose }) => {
                     const isCurrentlyLearning = isLearning && learningParameter === param;
 
                     return (
-                      <button
+                      <button data-ui="button"
                         key={param}
                         onClick={() => {
                           if (isCurrentlyLearning) {

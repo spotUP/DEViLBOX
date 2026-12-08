@@ -31,7 +31,7 @@ export const FlagCell: React.FC<FlagCellProps> = ({ value, isActive }) => {
   } else if (value === 3) {
     // Mute (TT-303 extension)
     displayText = 'M';
-    valueClasses = 'text-yellow-400 bg-yellow-400/20';
+    valueClasses = 'text-accent-warning bg-accent-warning/20';
     title = 'Mute ON (TT-303: silent step)';
   } else if (value === 4) {
     // Hammer (TT-303 extension)

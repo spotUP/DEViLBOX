@@ -790,7 +790,7 @@ export const DJModlandBrowser: React.FC<DJModlandBrowserProps> = ({ onClose, var
                     >
                       <ListPlus size={12} />
                     </button>
-                    <button
+                    <button data-ui="button"
                       onClick={(e) => { e.stopPropagation(); loadToDeck(file, 'A'); }}
                       className={`px-2 py-1 text-[10px] font-mono font-bold rounded
                                  bg-dark-bgTertiary/30 text-text-secondary border border-dark-borderLight/50
@@ -800,7 +800,7 @@ export const DJModlandBrowser: React.FC<DJModlandBrowserProps> = ({ onClose, var
                     >
                       1
                     </button>
-                    <button
+                    <button data-ui="button"
                       onClick={(e) => { e.stopPropagation(); loadToDeck(file, 'B'); }}
                       className={`px-2 py-1 text-[10px] font-mono font-bold rounded
                                  bg-dark-bgTertiary/30 text-text-secondary border border-dark-borderLight/50
@@ -810,7 +810,7 @@ export const DJModlandBrowser: React.FC<DJModlandBrowserProps> = ({ onClose, var
                     >
                       2
                     </button>
-                    <button
+                    <button data-ui="button"
                       onClick={(e) => {
                         e.stopPropagation();
                         if (!thirdDeckActive) useDJStore.getState().setThirdDeckActive(true);
@@ -833,7 +833,7 @@ export const DJModlandBrowser: React.FC<DJModlandBrowserProps> = ({ onClose, var
 
             {/* Load more */}
             {hasMore && (
-              <button
+              <button data-ui="button"
                 onClick={loadMore}
                 disabled={loading}
                 className="mt-1 py-1.5 text-[10px] font-mono text-text-secondary bg-dark-bgTertiary

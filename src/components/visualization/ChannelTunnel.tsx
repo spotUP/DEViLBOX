@@ -3,6 +3,7 @@
  */
 
 import React, { useRef, useEffect, useState } from 'react';
+import { resolveColor } from '@components/ui/controlColor';
 import { getToneEngine } from '@engine/ToneEngine';
 import { useTrackerStore } from '@stores';
 import { useShallow } from 'zustand/react/shallow';
@@ -67,7 +68,7 @@ export const ChannelTunnel: React.FC<ChannelTunnelProps> = ({ height = 100 }) =>
         return;
       }
 
-      ctx.fillStyle = '#000';
+      ctx.fillStyle = resolveColor('var(--color-bg)');
       ctx.fillRect(0, 0, width, height);
 
       const engine = getToneEngine();

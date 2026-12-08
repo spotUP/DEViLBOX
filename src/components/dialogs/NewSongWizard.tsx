@@ -46,7 +46,7 @@ export const NewSongWizard: React.FC = () => {
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 bg-black/70 flex items-center justify-center z-[99990] p-4 backdrop-blur-sm">
+    <div className="fixed inset-0 bg-dark-bg/70 flex items-center justify-center z-[99990] p-4 backdrop-blur-sm">
       <div className="bg-dark-bgSecondary border border-dark-border rounded-lg shadow-2xl w-full max-w-2xl flex flex-col" style={{ height: 'min(92vh, 700px)' }}>
         {/* Header */}
         <div className="flex items-center justify-between px-5 py-4 border-b border-dark-border shrink-0">
@@ -107,9 +107,9 @@ export const NewSongWizard: React.FC = () => {
                 Back
               </button>
             )}
-            <button
+            <button data-ui="button"
               onClick={step === 3 ? handleFinish : handleNext}
-              className="flex items-center gap-1.5 text-xs bg-accent-primary text-black font-semibold px-4 py-1.5 rounded hover:bg-accent-primary/90 transition-colors"
+              className="flex items-center gap-1.5 text-xs bg-accent-primary text-text-inverse font-semibold px-4 py-1.5 rounded hover:bg-accent-primary/90 transition-colors"
             >
               {nextLabel === 'Finish' ? (
                 <>
@@ -142,7 +142,7 @@ const StepStart: React.FC<StepStartProps> = ({ startMode, onSelectMode }) => (
     <p className="text-sm text-text-muted">How do you want to start?</p>
 
     <div className="grid grid-cols-2 gap-4">
-      <button
+      <button data-ui="button"
         onClick={() => onSelectMode('empty')}
         className={`flex flex-col items-center gap-3 p-6 rounded-lg border-2 transition-all ${
           startMode === 'empty'
@@ -159,7 +159,7 @@ const StepStart: React.FC<StepStartProps> = ({ startMode, onSelectMode }) => (
         </div>
       </button>
 
-      <button
+      <button data-ui="button"
         onClick={() => onSelectMode('browse')}
         className={`flex flex-col items-center gap-3 p-6 rounded-lg border-2 transition-all ${
           startMode === 'browse'
@@ -389,7 +389,7 @@ const StepInstruments: React.FC<StepInstrumentsProps> = ({
     </p>
 
     <div className="grid grid-cols-2 gap-4">
-      <button
+      <button data-ui="button"
         onClick={() => onToggle(true)}
         className={`flex flex-col items-start gap-2 p-4 rounded-lg border-2 transition-all ${
           withInstruments
@@ -406,7 +406,7 @@ const StepInstruments: React.FC<StepInstrumentsProps> = ({
         </span>
       </button>
 
-      <button
+      <button data-ui="button"
         onClick={() => onToggle(false)}
         className={`flex flex-col items-start gap-2 p-4 rounded-lg border-2 transition-all ${
           !withInstruments

@@ -15,6 +15,7 @@
  */
 
 import React, { useRef, useEffect, useCallback, useState, useMemo } from 'react';
+import { resolveColor } from '@components/ui/controlColor';
 import { activeSongCapabilities } from '@/hooks/useSongCapabilities';
 import { useTrackerStore } from '@stores/useTrackerStore';
 import { useTransportStore } from '@stores/useTransportStore';
@@ -335,7 +336,7 @@ export const PianoRollView: React.FC<PianoRollViewProps> = ({
     // ── Piano keyboard (left column) ─────────────────────────────────────
 
     // Background
-    ctx.fillStyle = '#0a0a0a';
+    ctx.fillStyle = resolveColor('var(--color-bg)');
     ctx.fillRect(0, 0, PIANO_KEY_W, ch);
 
     for (let n = noteRange.max; n >= noteRange.min; n--) {
@@ -346,17 +347,17 @@ export const PianoRollView: React.FC<PianoRollViewProps> = ({
       const isC = n % 12 === 0;
 
       // Key background
-      ctx.fillStyle = black ? '#1a1a1a' : '#2a2a2a';
+      ctx.fillStyle = black ? resolveColor('var(--color-bg-secondary)') : resolveColor('var(--color-border)');
       ctx.fillRect(0, y, PIANO_KEY_W - 1, ROW_H - 1);
 
       // C notes get octave label
       if (isC) {
-        ctx.fillStyle = '#888';
+        ctx.fillStyle = resolveColor('var(--color-text-secondary)');
         ctx.font = 'bold 9px monospace';
         ctx.textBaseline = 'middle';
         ctx.fillText(`C${Math.floor(n / 12)}`, 4, y + ROW_H / 2);
       } else {
-        ctx.fillStyle = black ? '#555' : '#666';
+        ctx.fillStyle = black ? resolveColor('var(--color-text-muted)') : resolveColor('var(--color-text-muted)');
         ctx.font = '8px monospace';
         ctx.textBaseline = 'middle';
         ctx.fillText(NOTE_NAMES[n % 12], 4, y + ROW_H / 2);
@@ -364,7 +365,7 @@ export const PianoRollView: React.FC<PianoRollViewProps> = ({
 
       // Separator
       if (isC) {
-        ctx.strokeStyle = '#444';
+        ctx.strokeStyle = resolveColor('var(--color-border-light)');
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(0, y);
@@ -383,23 +384,23 @@ export const PianoRollView: React.FC<PianoRollViewProps> = ({
 
     // ── Top header (row numbers) ─────────────────────────────────────────
 
-    ctx.fillStyle = '#0d0d0d';
+    ctx.fillStyle = resolveColor('var(--color-bg)');
     ctx.fillRect(0, 0, cw, HEADER_H);
 
-    ctx.fillStyle = '#555';
+    ctx.fillStyle = resolveColor('var(--color-text-muted)');
     ctx.font = '8px monospace';
     ctx.textBaseline = 'middle';
     for (let col = 0; col < patternLength; col++) {
       const x = PIANO_KEY_W + col * COL_W + ox;
       if (x < PIANO_KEY_W - COL_W || x > cw) continue;
       if (col % 4 === 0) {
-        ctx.fillStyle = col % 16 === 0 ? '#888' : '#555';
+        ctx.fillStyle = col % 16 === 0 ? resolveColor('var(--color-text-secondary)') : resolveColor('var(--color-text-muted)');
         ctx.fillText(String(col).padStart(2, '0'), x + 2, HEADER_H / 2);
       }
     }
 
     // Header separator
-    ctx.strokeStyle = '#333';
+    ctx.strokeStyle = resolveColor('var(--color-border-light)');
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(0, HEADER_H);

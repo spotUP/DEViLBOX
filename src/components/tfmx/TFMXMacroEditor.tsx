@@ -47,6 +47,7 @@
  *    isolated note that Preview gives you.
  */
 
+import { Toggle } from '@components/controls/Toggle';
 import React, { useMemo, useState, useCallback } from 'react';
 import { useFormatStore } from '@stores';
 import { TFMX_MACRO_COMMANDS } from '@/types/tfmxNative';
@@ -697,12 +698,7 @@ export const TFMXMacroEditor: React.FC<Props> = ({ height = 360, initialMacroInd
                   }}
                   title="Push every edit to the running WASM after a 200ms debounce"
                 >
-                  <input
-                    type="checkbox"
-                    checked={autoReload}
-                    onChange={(e) => setAutoReload(e.target.checked)}
-                    style={{ margin: 0 }}
-                  />
+                  <Toggle label="auto-reload" hideLabel size="sm" value={autoReload} onChange={(v) => setAutoReload(v)} />
                   auto-reload
                 </label>
               </div>
@@ -755,7 +751,7 @@ export const TFMXMacroEditor: React.FC<Props> = ({ height = 360, initialMacroInd
                   style={{
                     width: '100px', fontSize: '11px', padding: '2px 4px',
                     fontFamily: 'inherit',
-                    background: 'var(--color-bg)', color: '#e0e0e0',
+                    background: 'var(--color-bg)', color: 'var(--color-text)',
                     border: '1px solid var(--color-border)', borderRadius: '2px',
                   }}
                 />

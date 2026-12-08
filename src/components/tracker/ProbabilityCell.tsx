@@ -22,12 +22,12 @@ export const ProbabilityCell: React.FC<ProbabilityCellProps> = React.memo(
     const colorClass = isEmpty
       ? 'text-text-muted/40'
       : clampedValue >= 75
-        ? 'text-emerald-400'     // High probability - green
+        ? 'text-accent-success'     // High probability - green
         : clampedValue >= 50
-          ? 'text-yellow-400'    // Medium probability - yellow
+          ? 'text-accent-warning'    // Medium probability - yellow
           : clampedValue >= 25
-            ? 'text-orange-400'  // Low probability - orange
-            : 'text-red-400';    // Very low - red
+            ? 'text-accent-warning'  // Low probability - orange
+            : 'text-accent-error';    // Very low - red
 
     const cellStyle = {
       width: '24px',
@@ -57,7 +57,7 @@ export const ProbabilityCell: React.FC<ProbabilityCellProps> = React.memo(
                   : ''
               }
               style={{
-                color: i === digitIndex ? '#ffffff' : undefined
+                color: i === digitIndex ? 'var(--color-text)' : undefined
               }}
             >
               {char}
@@ -74,7 +74,7 @@ export const ProbabilityCell: React.FC<ProbabilityCellProps> = React.memo(
         }`}
         style={{
           ...cellStyle,
-          color: isActive ? '#ffffff' : undefined
+          color: isActive ? 'var(--color-text)' : undefined
         }}
         title={isEmpty ? 'Probability (always)' : `${clampedValue}% chance to play`}
       >

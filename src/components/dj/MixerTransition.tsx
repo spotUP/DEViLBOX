@@ -80,7 +80,7 @@ export const MixerTransition: React.FC = () => {
   return (
     <div className="flex items-center justify-center gap-1.5 w-full">
       {/* Trans A→B */}
-      <button
+      <button data-ui="button"
         onClick={() => handleTransition('A', 'B')}
         disabled={automating && direction !== 'A→B'}
         className={`
@@ -100,7 +100,7 @@ export const MixerTransition: React.FC = () => {
       </button>
 
       {/* Quick cuts */}
-      <button
+      <button data-ui="button"
         onClick={() => handleQuickCut('A')}
         className="flex items-center gap-0.5 px-1.5 h-7 rounded text-[9px] font-bold
           bg-dark-bgTertiary text-text-muted border border-dark-border
@@ -112,7 +112,7 @@ export const MixerTransition: React.FC = () => {
 
       {/* Cancel */}
       {automating ? (
-        <button
+        <button data-ui="button"
           onClick={cancelCurrent}
           className="flex items-center gap-0.5 px-1.5 h-7 rounded text-[9px] font-bold
             bg-dark-bgTertiary/30 text-text-secondary border border-dark-borderLight/40
@@ -126,7 +126,7 @@ export const MixerTransition: React.FC = () => {
       )}
 
       {/* Quick cut B */}
-      <button
+      <button data-ui="button"
         onClick={() => handleQuickCut('B')}
         className="flex items-center gap-0.5 px-1.5 h-7 rounded text-[9px] font-bold
           bg-dark-bgTertiary text-text-muted border border-dark-border
@@ -137,7 +137,7 @@ export const MixerTransition: React.FC = () => {
       </button>
 
       {/* Trans B→A */}
-      <button
+      <button data-ui="button"
         onClick={() => handleTransition('B', 'A')}
         disabled={automating && direction !== 'B→A'}
         className={`

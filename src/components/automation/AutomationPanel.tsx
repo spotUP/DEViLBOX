@@ -96,18 +96,18 @@ export const AutomationPanel: React.FC = () => {
 
           {/* Controls: Record, Copy, Paste */}
           <div className="flex items-center gap-2">
-            <button
+            <button data-ui="button"
               onClick={() => setRecordMode(!recordMode)}
               className={`px-3 py-1.5 text-xs font-medium rounded-md border transition-all ${
                 recordMode
-                  ? 'bg-accent-error text-white border-accent-error shadow-glow-sm'
+                  ? 'bg-accent-error text-text-primary border-accent-error shadow-glow-sm'
                   : 'bg-dark-bgTertiary text-text-secondary border-dark-border hover:border-dark-borderLight'
               }`}
               title="Record automation from knob movements during playback"
             >
               {recordMode ? 'REC' : 'Rec'}
             </button>
-            <button
+            <button data-ui="button"
               onClick={() => {
                 if (!activeParam) return;
                 const curve = getAutomation(pattern.id, channelIndex, activeParam);
@@ -118,7 +118,7 @@ export const AutomationPanel: React.FC = () => {
             >
               Copy
             </button>
-            <button
+            <button data-ui="button"
               onClick={() => { if (activeParam) pasteCurve(pattern.id, channelIndex, activeParam); }}
               className="px-2.5 py-1.5 text-xs font-medium rounded-md bg-dark-bgTertiary text-text-secondary border border-dark-border hover:border-dark-borderLight transition-colors"
               title="Paste automation curve"
@@ -313,7 +313,7 @@ const RegisterParamsSection: React.FC<{ channelIndex: number; patternId: string;
             </div>
             <div className="flex gap-1 flex-wrap">
               {group.params.map((p) => (
-                <button
+                <button data-ui="button"
                   key={p.id}
                   onClick={() => ensureAutomationCurve(p.id)}
                   className="px-2 py-0.5 text-[10px] rounded border transition-all bg-dark-bgTertiary text-text-muted border-dark-border hover:border-dark-borderLight hover:text-text-secondary"

@@ -103,14 +103,14 @@ export const ModlandContributionModal: React.FC<ModlandContributionModalProps> =
 
       {/* Footer */}
       <div className="flex gap-2 px-5 py-3 border-t border-dark-border bg-dark-bgSecondary justify-end">
-        <button
+        <button data-ui="button"
           onClick={onDismiss}
           className="px-3 py-1.5 bg-dark-bgTertiary hover:bg-dark-bgHover text-text-muted hover:text-text-secondary rounded text-xs transition-colors"
           title="Don't show this message again for this file"
         >
           Don't Show Again
         </button>
-        <button
+        <button data-ui="button"
           onClick={onClose}
           className="px-3 py-1.5 bg-dark-bgHover hover:bg-dark-bgActive text-text-secondary hover:text-text-primary rounded text-xs transition-colors"
         >

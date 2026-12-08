@@ -67,7 +67,7 @@ const ViewSwitcher: React.FC<{ onClose: () => void }> = ({ onClose }) => {
       </h3>
       <div className="grid grid-cols-3 gap-2 mb-2">
         {MENU_VIEW_OPTIONS.map(({ id, label, icon }) => (
-          <button
+          <button data-ui="button"
             key={id}
             onClick={() => handleSwitch(id)}
             className={`
@@ -134,7 +134,7 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
   return (
     <>
       {/* Hamburger Button */}
-      <button
+      <button data-ui="button"
         onClick={() => setIsOpen(!isOpen)}
         className="fixed z-[99999] p-2 bg-dark-bgSecondary border border-dark-border rounded-lg shadow-lg hover:bg-dark-bgHover transition-colors"
         style={{
@@ -151,7 +151,7 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
         <>
           {/* Backdrop */}
           <div
-            className="fixed inset-0 bg-black/50 z-[99997]"
+            className="fixed inset-0 bg-dark-bg/50 z-[99997]"
             onClick={() => setIsOpen(false)}
           />
 
@@ -366,7 +366,7 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
                         </div>
                       </div>
                       {passkeySupported() && (
-                        <button
+                        <button data-ui="button"
                           onClick={() => {
                             setShowPasskeys(true);
                             setIsOpen(false);
@@ -377,7 +377,7 @@ export const MobileMenu: React.FC<MobileMenuProps> = ({
                           Passkeys
                         </button>
                       )}
-                      <button
+                      <button data-ui="button"
                         onClick={() => {
                           logout();
                           setIsOpen(false);

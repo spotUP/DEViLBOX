@@ -10,6 +10,7 @@
  * open. Emits no audio of its own until a pad with dubSend > 0 triggers.
  */
 
+import { Toggle } from '@components/controls/Toggle';
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { useDrumPadStore } from '@/stores/useDrumPadStore';
 import { useMixerStore } from '@/stores/useMixerStore';
@@ -187,7 +188,7 @@ export const DubBusPanel: React.FC<{ inline?: boolean }> = ({ inline = false }) 
                   internal delay lines. Rescues the set when a hold pad got
                   stuck or the echo feedback ran away. Also disables the bus
                   in the store so the UI reflects the kill. */}
-              <button
+              <button data-ui="button"
                 onClick={() => {
                   window.dispatchEvent(new Event('dub-panic'));
                 }}
@@ -196,7 +197,7 @@ export const DubBusPanel: React.FC<{ inline?: boolean }> = ({ inline = false }) 
               >
                 KILL
               </button>
-              <button
+              <button data-ui="button"
                 onClick={() => applySoundSystemToBank()}
                 className="px-2.5 py-1 text-xs font-mono bg-accent-primary/10 border border-accent-primary/50 text-accent-primary rounded hover:bg-accent-primary/20"
                 title="Enable bus + set send=40% on every non-empty pad in this bank (kicks get 20%)"
@@ -204,12 +205,7 @@ export const DubBusPanel: React.FC<{ inline?: boolean }> = ({ inline = false }) 
                 Apply Sound System
               </button>
               <label className="flex items-center gap-1 text-xs font-mono text-text-secondary cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={dubBus.enabled}
-                  onChange={(e) => patch({ enabled: e.target.checked })}
-                  className="accent-accent-primary"
-                />
+                <Toggle label="Enabled" hideLabel size="sm" value={dubBus.enabled} onChange={(v) => patch({ enabled: v })} />
                 Enabled
               </label>
             </div>
@@ -809,12 +805,7 @@ export const DubBusPanel: React.FC<{ inline?: boolean }> = ({ inline = false }) 
           {/* ── Post-echo tape saturation — degrading repeats ───────────── */}
           <Section title="Post-echo saturation">
           <label className="flex items-center gap-2 text-[11px] font-mono text-text-secondary cursor-pointer">
-            <input
-              type="checkbox"
-              checked={dubBus.postEchoSatEnabled}
-              onChange={(e) => patch({ postEchoSatEnabled: e.target.checked })}
-              className="accent-accent-primary"
-            />
+            <Toggle label="Enable post-echo saturation" hideLabel size="sm" value={dubBus.postEchoSatEnabled} onChange={(v) => patch({ postEchoSatEnabled: v })} />
             Enable post-echo saturation
           </label>
           <Slider
@@ -832,12 +823,7 @@ export const DubBusPanel: React.FC<{ inline?: boolean }> = ({ inline = false }) 
           {/* ── Ring modulator — metallic dub textures ─────────────────── */}
           <Section title="Ring modulator">
           <label className="flex items-center gap-2 text-[11px] font-mono text-text-secondary cursor-pointer">
-            <input
-              type="checkbox"
-              checked={dubBus.ringModEnabled}
-              onChange={(e) => patch({ ringModEnabled: e.target.checked })}
-              className="accent-accent-primary"
-            />
+            <Toggle label="Enable ring modulator" hideLabel size="sm" value={dubBus.ringModEnabled} onChange={(v) => patch({ ringModEnabled: v })} />
             Enable ring modulator
           </label>
           <Slider
@@ -875,12 +861,7 @@ export const DubBusPanel: React.FC<{ inline?: boolean }> = ({ inline = false }) 
           {/* ── Lo-fi / voltage starve — bitcrusher degradation ────────── */}
           <Section title="Lo-fi / voltage starve">
           <label className="flex items-center gap-2 text-[11px] font-mono text-text-secondary cursor-pointer">
-            <input
-              type="checkbox"
-              checked={dubBus.lofiEnabled}
-              onChange={(e) => patch({ lofiEnabled: e.target.checked })}
-              className="accent-accent-primary"
-            />
+            <Toggle label="Enable lo-fi" hideLabel size="sm" value={dubBus.lofiEnabled} onChange={(v) => patch({ lofiEnabled: v })} />
             Enable lo-fi
           </label>
           <Slider
@@ -898,12 +879,7 @@ export const DubBusPanel: React.FC<{ inline?: boolean }> = ({ inline = false }) 
           {/* ── Club simulation — convolution room sim ───────────────── */}
           <Section title="Club simulation">
           <label className="flex items-center gap-2 text-[11px] font-mono text-text-secondary cursor-pointer">
-            <input
-              type="checkbox"
-              checked={dubBus.clubSimEnabled}
-              onChange={(e) => patch({ clubSimEnabled: e.target.checked })}
-              className="accent-accent-primary"
-            />
+            <Toggle label="Enable club simulation" hideLabel size="sm" value={dubBus.clubSimEnabled} onChange={(v) => patch({ clubSimEnabled: v })} />
             Enable club simulation
           </label>
           <Choice
@@ -1036,7 +1012,7 @@ export const DubBusPanel: React.FC<{ inline?: boolean }> = ({ inline = false }) 
   // Popover mode (default): button that toggles a floating panel
   return (
     <div className="relative" ref={wrapperRef}>
-      <button
+      <button data-ui="button"
         onClick={() => setOpen((v) => !v)}
         title="Dub Bus — shared send FX for all pads"
         className={`px-2.5 py-1 text-xs font-mono flex items-center gap-1 rounded border transition-colors ${

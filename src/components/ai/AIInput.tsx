@@ -57,14 +57,14 @@ export const AIInput: React.FC<AIInputProps> = ({ onSend, onStop, isStreaming, d
         style={{ maxHeight: 96 }}
       />
       {isStreaming ? (
-        <button
+        <button data-ui="button"
           onClick={onStop}
-          className="px-3 py-1.5 bg-red-500/20 text-red-400 text-sm rounded hover:bg-red-500/30 transition-colors shrink-0"
+          className="px-3 py-1.5 bg-accent-error/20 text-accent-error text-sm rounded hover:bg-accent-error/30 transition-colors shrink-0"
         >
           Stop
         </button>
       ) : (
-        <button
+        <button data-ui="button"
           onClick={handleSend}
           disabled={!text.trim() || disabled}
           className="px-3 py-1.5 bg-accent/20 text-accent text-sm rounded hover:bg-accent/30 transition-colors disabled:opacity-30 shrink-0"

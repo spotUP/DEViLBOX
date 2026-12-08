@@ -50,7 +50,7 @@ export const CollaborationToolbar: React.FC = () => {
       {/* Room code */}
       <div className="flex items-center gap-1">
         <span className="text-xs text-text-muted">Room:</span>
-        <button
+        <button data-ui="button"
           onClick={handleCopyCode}
           className="flex items-center gap-1 px-2 py-0.5 rounded bg-dark-bgTertiary border border-dark-border hover:border-accent-primary/50 transition-colors group"
           title="Click to copy room code"
@@ -66,7 +66,7 @@ export const CollaborationToolbar: React.FC = () => {
       <div className="w-px h-4 bg-dark-border" />
 
       {/* Mic mute */}
-      <button
+      <button data-ui="button"
         onClick={toggleMic}
         className={`flex items-center gap-1.5 px-2 py-1 text-xs rounded transition-colors ${
           micMuted
@@ -80,7 +80,7 @@ export const CollaborationToolbar: React.FC = () => {
       </button>
 
       {/* Camera toggle */}
-      <button
+      <button data-ui="button"
         onClick={toggleCamera}
         className={`flex items-center gap-1.5 px-2 py-1 text-xs rounded transition-colors ${
           cameraMuted

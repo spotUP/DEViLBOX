@@ -215,7 +215,7 @@ export const FilterCurve: React.FC<FilterCurveProps> = ({
                 x={padding.left - 4}
                 y={dbToY(db) + 3}
                 textAnchor="end"
-                fill="#555"
+                fill="var(--color-text-muted)"
                 fontSize="8"
                 fontFamily="monospace"
               >
@@ -239,7 +239,7 @@ export const FilterCurve: React.FC<FilterCurveProps> = ({
                 x={freqToX(freq)}
                 y={height - padding.bottom + 12}
                 textAnchor="middle"
-                fill="#555"
+                fill="var(--color-text-muted)"
                 fontSize="8"
                 fontFamily="monospace"
               >

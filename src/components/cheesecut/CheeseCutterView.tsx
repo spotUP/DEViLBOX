@@ -121,7 +121,7 @@ export const CheeseCutterView: React.FC = () => {
           writeCount={hwWriteCount}
         />
         <span className="text-dark-border">|</span>
-        <button
+        <button data-ui="button"
           className="px-2 py-0.5 text-[10px] bg-dark-bgSecondary hover:bg-dark-bgTertiary text-text-secondary rounded border border-dark-border disabled:opacity-30"
           onClick={handlePrevPos}
           disabled={orderCursor <= 0}
@@ -131,7 +131,7 @@ export const CheeseCutterView: React.FC = () => {
         <span className="text-accent-primary font-bold text-[11px] min-w-[50px] text-center">
           {orderCursor + 1}/{maxOlLen}
         </span>
-        <button
+        <button data-ui="button"
           className="px-2 py-0.5 text-[10px] bg-dark-bgSecondary hover:bg-dark-bgTertiary text-text-secondary rounded border border-dark-border disabled:opacity-30"
           onClick={handleNextPos}
           disabled={orderCursor >= maxOlLen - 1}

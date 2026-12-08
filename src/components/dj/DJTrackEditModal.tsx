@@ -90,13 +90,13 @@ export const DJTrackEditModal: React.FC<DJTrackEditModalProps> = ({
         </label>
 
         <div className="flex justify-end gap-2 mt-2">
-          <button
+          <button data-ui="button"
             onClick={onClose}
             className="px-3 py-1.5 text-xs font-mono text-text-muted hover:text-text-primary bg-dark-bgTertiary border border-dark-borderLight rounded transition-colors"
           >
             Cancel
           </button>
-          <button
+          <button data-ui="button"
             onClick={handleSave}
             className="px-3 py-1.5 text-xs font-mono text-dark-bg bg-accent-primary hover:bg-accent-primary/80 rounded font-bold transition-colors"
           >

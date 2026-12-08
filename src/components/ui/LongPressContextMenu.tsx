@@ -84,7 +84,7 @@ export const LongPressContextMenu: React.FC<LongPressContextMenuProps> = ({
       onClick={onClose}
     >
       {/* Backdrop */}
-      <div className="absolute inset-0 bg-black/30" />
+      <div className="absolute inset-0 bg-dark-bg/30" />
 
       {/* Context Menu */}
       <div

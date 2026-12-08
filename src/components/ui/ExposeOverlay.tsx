@@ -110,11 +110,11 @@ export const ExposeOverlay: React.FC = () => {
                   boxShadow: isSelected ? `0 0 20px ${view.color}50` : 'none',
                 }}
               >
-                <span style={{ color: isActive ? '#000' : view.color }}>{view.icon}</span>
+                <span style={{ color: isActive ? 'var(--color-bg)' : view.color }}>{view.icon}</span>
               </div>
               <span
                 className="mt-2 text-sm font-medium"
-                style={{ color: isSelected ? view.color : '#fff' }}
+                style={{ color: isSelected ? view.color : 'var(--color-text)' }}
               >
                 {view.label}
               </span>

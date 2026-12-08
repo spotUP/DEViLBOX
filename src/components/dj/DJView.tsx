@@ -465,7 +465,7 @@ export const DJView: React.FC<DJViewProps> = ({ onShowDrumpads: _onShowDrumpads 
               className="px-3 py-1.5 rounded-md text-xs font-mono border transition-all cursor-pointer border-dark-borderLight bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover hover:text-text-primary"
               title="Select deck view mode"
             />
-            <button
+            <button data-ui="button"
               onClick={() => setThirdDeckActive(!thirdDeckActive)}
               className={`px-3 py-1.5 rounded-md text-xs font-mono border transition-all
                 ${thirdDeckActive
@@ -476,7 +476,7 @@ export const DJView: React.FC<DJViewProps> = ({ onShowDrumpads: _onShowDrumpads 
             >
               Deck C
             </button>
-            <button
+            <button data-ui="button"
               ref={autoDJBtnRef}
               onClick={() => setShowAutoDJ(!showAutoDJ)}
               className={`px-3 py-1.5 rounded-md text-xs font-mono border transition-all
@@ -492,7 +492,7 @@ export const DJView: React.FC<DJViewProps> = ({ onShowDrumpads: _onShowDrumpads 
             <AutoDubPanel busEnabled={dubBusEnabledDJ} />
             <DJVocoderControl />
             <DJRemoteControlButton />
-            <button
+            <button data-ui="button"
               onClick={() => setShowCrate(!showCrate)}
               className={`px-3 py-1.5 rounded-md text-xs font-mono font-bold border transition-all
                 ${showCrate
@@ -502,7 +502,7 @@ export const DJView: React.FC<DJViewProps> = ({ onShowDrumpads: _onShowDrumpads 
             >
               Crate
             </button>
-            <button
+            <button data-ui="button"
               onClick={() => setShowPlaylistModal(true)}
               className="flex items-center gap-2 px-3 py-1.5 rounded-md text-xs font-mono font-bold border transition-all
                 border-accent-primary bg-accent-primary/10 text-accent-primary hover:bg-accent-primary/20 max-w-[280px]"

@@ -42,7 +42,7 @@ const LogoAnimationComponent: React.FC<LogoAnimationProps> = ({
       .then(text => {
         // Modify SVG colors to use currentColor for dynamic updates
         let modifiedSvg = text;
-        modifiedSvg = modifiedSvg.replace(/stroke="#000"/g, 'stroke="currentColor"');
+        modifiedSvg = modifiedSvg.replace(/stroke="var(--color-bg)"/g, 'stroke="currentColor"');
         modifiedSvg = modifiedSvg.replace(/stroke-width="0"/g, 'stroke-width="0" fill="currentColor"');
         setSvgContent(modifiedSvg);
       })

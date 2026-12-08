@@ -63,8 +63,8 @@ export const JamCrackerView: React.FC = () => {
   ].filter(Boolean).join('  |  ');
 
   const toolbarSlot = (
-    <button
-      className="px-2 py-0.5 text-xs bg-green-800 hover:bg-green-700 text-green-100 rounded border border-green-600"
+    <button data-ui="button"
+      className="px-2 py-0.5 text-xs bg-accent-success/30 hover:bg-accent-success text-accent-success rounded border border-accent-success"
       onClick={handleExport}
     >
       Export .jam

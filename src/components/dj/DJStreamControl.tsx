@@ -121,14 +121,14 @@ export const DJStreamControl: React.FC = () => {
       {isLive ? (
         <button
           onClick={handleStop}
-          className={`flex items-center gap-2 px-3 py-1.5 rounded text-xs font-bold text-white animate-pulse ${info.color}`}
+          className={`flex items-center gap-2 px-3 py-1.5 rounded text-xs font-bold text-text-primary animate-pulse ${info.color}`}
           title="End live stream"
         >
           <span className="w-2 h-2 rounded-full bg-white" />
           LIVE {formatDuration(duration)}
         </button>
       ) : (
-        <button
+        <button data-ui="button"
           onClick={() => setShowSetup(!showSetup)}
           className="px-3 py-1.5 rounded text-xs font-bold bg-dark-bgTertiary hover:bg-dark-bgHover border border-dark-border text-text-secondary hover:text-text-primary transition-all"
           title="Go live on YouTube, Twitch, or custom RTMP"
@@ -149,7 +149,7 @@ export const DJStreamControl: React.FC = () => {
                 className={`
                   flex-1 px-2 py-1 rounded text-[10px] font-bold transition-colors
                   ${platform === p
-                    ? `${PLATFORM_INFO[p].color} text-white`
+                    ? `${PLATFORM_INFO[p].color} text-text-primary`
                     : 'bg-dark-bg text-text-muted hover:text-text-primary'
                   }
                 `}
@@ -172,7 +172,7 @@ export const DJStreamControl: React.FC = () => {
           <button
             onClick={handleGoLive}
             disabled={!streamKey.trim()}
-            className={`w-full px-3 py-1.5 disabled:opacity-40 text-white rounded text-xs font-bold transition-colors ${info.color}`}
+            className={`w-full px-3 py-1.5 disabled:opacity-40 text-text-primary rounded text-xs font-bold transition-colors ${info.color}`}
           >
             Go Live on {info.label}
           </button>

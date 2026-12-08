@@ -86,7 +86,7 @@ export const DJRemoteControlButton: React.FC = () => {
 
   return (
     <div style={{ position: 'relative' }}>
-      <button
+      <button data-ui="button"
         ref={buttonRef}
         onClick={handleToggle}
         className={`px-3 py-1.5 rounded-md text-xs font-mono font-bold border transition-all
@@ -133,7 +133,7 @@ export const DJRemoteControlButton: React.FC = () => {
               </div>
 
               {/* Copy URL button */}
-              <button
+              <button data-ui="button"
                 onClick={() => navigator.clipboard?.writeText(controllerURL)}
                 className="w-full px-3 py-1.5 rounded-md border border-dark-borderLight bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover text-[10px] transition-all mb-2"
               >

@@ -37,7 +37,7 @@ export const PresetCategoryFilter: React.FC<PresetCategoryFilterProps> = ({
         if (count === 0 && category.id !== 'all') return null;
 
         return (
-          <button
+          <button data-ui="button"
             key={category.id}
             onClick={() => onSelectCategory(category.id)}
             className={`

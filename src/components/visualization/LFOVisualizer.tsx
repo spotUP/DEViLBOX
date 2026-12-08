@@ -11,6 +11,7 @@
  */
 
 import React, { useRef, useCallback, useEffect, useState, useLayoutEffect } from 'react';
+import { resolveColor } from '@components/ui/controlColor';
 import { useVisualizationAnimation } from '@hooks/useVisualizationAnimation';
 import { useVisualizationStore } from '@stores/useVisualizationStore';
 
@@ -58,7 +59,7 @@ export const LFOVisualizer: React.FC<LFOVisualizerProps> = ({
   width = 120,
   height = 50,
   color = '#a855f7',
-  dotColor = '#ffffff',
+  dotColor = resolveColor('var(--color-text)'),
   backgroundColor = 'var(--color-bg-tertiary)',
   className = '',
   label = 'LFO',
@@ -181,7 +182,7 @@ export const LFOVisualizer: React.FC<LFOVisualizerProps> = ({
       ctx.stroke();
 
       // Labels
-      ctx.fillStyle = '#666';
+      ctx.fillStyle = resolveColor('var(--color-text-muted)');
       ctx.font = '9px monospace';
       ctx.textAlign = 'left';
       ctx.fillText(label, padding.left, height - 2);

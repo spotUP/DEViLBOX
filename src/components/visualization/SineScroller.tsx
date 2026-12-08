@@ -3,6 +3,7 @@
  */
 
 import React, { useRef, useEffect, useState } from 'react';
+import { resolveColor } from '@components/ui/controlColor';
 import { getToneEngine } from '@engine/ToneEngine';
 import { useTransportStore } from '@stores';
 
@@ -121,7 +122,7 @@ export const SineScroller: React.FC<SineScrollerProps> = ({
       smoothedAudioLevel += (audioLevel - smoothedAudioLevel) * 0.15;
 
       // Clear
-      ctx.fillStyle = '#0a0a0b';
+      ctx.fillStyle = resolveColor('var(--color-bg)');
       ctx.fillRect(0, 0, width, height);
 
       // Draw star field

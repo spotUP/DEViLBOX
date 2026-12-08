@@ -204,11 +204,11 @@ export const DeckPitchSlider: React.FC<DeckPitchSliderProps> = ({ deckId }) => {
         >
           {/* Grip lines */}
           <div className="absolute inset-x-1 top-1/2 -translate-y-1/2 flex flex-col gap-[2px]">
-            <div className="h-[1px] bg-black/30" />
-            <div className="h-[1px] bg-white/20" />
-            <div className="h-[1px] bg-black/30" />
-            <div className="h-[1px] bg-white/20" />
-            <div className="h-[1px] bg-black/30" />
+            <div className="h-[1px] bg-dark-bg/30" />
+            <div className="h-[1px] bg-dark-bgActive" />
+            <div className="h-[1px] bg-dark-bg/30" />
+            <div className="h-[1px] bg-dark-bgActive" />
+            <div className="h-[1px] bg-dark-bg/30" />
           </div>
         </div>
       </div>

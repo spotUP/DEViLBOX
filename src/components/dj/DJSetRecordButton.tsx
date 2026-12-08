@@ -128,7 +128,7 @@ export const DJSetRecordButton: React.FC = () => {
   };
 
   return (
-    <button
+    <button data-ui="button"
       onClick={handleToggle}
       disabled={saving || isPlayingSet}
       className={`

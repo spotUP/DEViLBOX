@@ -56,7 +56,7 @@ const DJStatusContent: React.FC = () => {
     <div className="flex items-center gap-4">
       {/* Deck 1 */}
       <span className="text-text-primary">
-        <span className="text-blue-400 font-semibold">D1</span>{' '}
+        <span className="text-accent-highlight font-semibold">D1</span>{' '}
         {deck1Playing ? (
           <span className="text-accent-success">PLAY</span>
         ) : (
@@ -69,7 +69,7 @@ const DJStatusContent: React.FC = () => {
         </span>
       )}
       <span className="text-text-primary tabular-nums">
-        <span className="text-blue-400">{deck1BPM.toFixed(1)}</span> BPM
+        <span className="text-accent-highlight">{deck1BPM.toFixed(1)}</span> BPM
       </span>
       {deck1Total > 0 && (
         <span className="text-text-muted tabular-nums">
@@ -90,7 +90,7 @@ const DJStatusContent: React.FC = () => {
 
       {/* Deck 2 */}
       <span className="text-text-primary">
-        <span className="text-red-400 font-semibold">D2</span>{' '}
+        <span className="text-accent-error font-semibold">D2</span>{' '}
         {deck2Playing ? (
           <span className="text-accent-success">PLAY</span>
         ) : (
@@ -103,7 +103,7 @@ const DJStatusContent: React.FC = () => {
         </span>
       )}
       <span className="text-text-primary tabular-nums">
-        <span className="text-red-400">{deck2BPM.toFixed(1)}</span> BPM
+        <span className="text-accent-error">{deck2BPM.toFixed(1)}</span> BPM
       </span>
       {deck2Total > 0 && (
         <span className="text-text-muted tabular-nums">

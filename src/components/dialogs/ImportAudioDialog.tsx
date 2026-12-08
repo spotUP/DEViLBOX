@@ -377,7 +377,7 @@ export const ImportAudioDialog: React.FC<ImportAudioDialogProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div {...typingTrap} className="fixed inset-0 focus:outline-none bg-black/60 flex items-center justify-center z-[99990]">
+    <div {...typingTrap} className="fixed inset-0 focus:outline-none bg-dark-bg/60 flex items-center justify-center z-[99990]">
       <div className="bg-dark-bgSecondary border border-dark-border rounded-lg shadow-xl w-full max-w-[90vw] md:max-w-[440px] max-h-[85vh] overflow-hidden flex flex-col">
 
         {/* Header */}
@@ -540,7 +540,7 @@ export const ImportAudioDialog: React.FC<ImportAudioDialogProps> = ({
                 />
                 <div>
                   <div className="flex items-center gap-1.5">
-                    <Layers size={14} className="text-pink-400" />
+                    <Layers size={14} className="text-accent-secondary" />
                     <p className="text-sm text-text-primary font-medium">Extract as stems</p>
                   </div>
                   <p className="text-xs text-text-muted mt-0.5">

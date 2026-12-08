@@ -129,7 +129,7 @@ export const HelpModal: React.FC<HelpModalProps> = ({ isOpen, onClose, initialTa
 
   return (
     <div
-      className="fixed inset-0 z-[99990] flex items-center justify-center bg-black bg-opacity-60"
+      className="fixed inset-0 z-[99990] flex items-center justify-center bg-dark-bg bg-opacity-60"
       onClick={onClose}
       onKeyDown={handleKeyDown}
     >

@@ -142,7 +142,7 @@ export const PatternOrderList: React.FC = React.memo(() => {
         </div>
 
         <div className="flex items-center gap-1 flex-shrink-0">
-          <button
+          <button data-ui="button"
             onClick={handleAddCurrent}
             className="px-2 py-1 text-xs bg-dark-bgActive hover:bg-dark-bgHover text-ft2-text border border-ft2-border rounded flex items-center gap-1 transition-colors whitespace-nowrap"
             title="Add current pattern to order"
@@ -165,7 +165,7 @@ export const PatternOrderList: React.FC = React.memo(() => {
           <Button variant="default" size="sm" onClick={() => placeCopyAtEnd(currentPositionIndex)} title="Place a copy of the selected position at the end">
             Copy To End
           </Button>
-          <button
+          <button data-ui="button"
             onClick={handleClearAll}
             className="px-2 py-1 text-xs bg-dark-bgActive hover:bg-dark-bgHover text-ft2-text border border-ft2-border rounded flex items-center gap-1 transition-colors whitespace-nowrap"
             title="Clear all positions"

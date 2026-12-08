@@ -74,7 +74,7 @@ export const DJCachePanel: React.FC<DJCachePanelProps> = ({ className }) => {
 
       {/* Clear button */}
       {stats.entryCount > 0 && (
-        <button
+        <button data-ui="button"
           onClick={handleClearCache}
           disabled={loading}
           className="flex items-center gap-1.5 px-2 py-1 text-[10px] font-mono rounded

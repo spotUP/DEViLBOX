@@ -68,39 +68,39 @@ export const AdvancedEditPanel: React.FC<AdvancedEditPanelProps> = ({
             </div>
 
             <div className="grid grid-cols-2 gap-2">
-              <button
+              <button data-ui="button"
                 onClick={() => onShowScaleVolume?.('block')}
                 disabled={!hasSelection}
                 className="px-3 py-1.5 text-xs bg-accent-primary hover:bg-accent-primary/80 text-text-primary rounded disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
               >
                 Scale Block
               </button>
-              <button
+              <button data-ui="button"
                 onClick={() => onShowFadeVolume?.('block')}
                 disabled={!hasSelection}
                 className="px-3 py-1.5 text-xs bg-accent-primary hover:bg-accent-primary/80 text-text-primary rounded disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
               >
                 Fade Block
               </button>
-              <button
+              <button data-ui="button"
                 onClick={() => onShowScaleVolume?.('track')}
                 className="px-3 py-1.5 text-xs bg-accent-primary hover:bg-accent-primary/80 text-text-primary rounded transition-colors"
               >
                 Scale Track
               </button>
-              <button
+              <button data-ui="button"
                 onClick={() => onShowFadeVolume?.('track')}
                 className="px-3 py-1.5 text-xs bg-accent-primary hover:bg-accent-primary/80 text-text-primary rounded transition-colors"
               >
                 Fade Track
               </button>
-              <button
+              <button data-ui="button"
                 onClick={() => onShowScaleVolume?.('pattern')}
                 className="px-3 py-1.5 text-xs bg-accent-primary hover:bg-accent-primary/80 text-text-primary rounded transition-colors"
               >
                 Scale Pattern
               </button>
-              <button
+              <button data-ui="button"
                 onClick={() => onShowFadeVolume?.('pattern')}
                 className="px-3 py-1.5 text-xs bg-accent-primary hover:bg-accent-primary/80 text-text-primary rounded transition-colors"
               >
@@ -130,7 +130,7 @@ export const AdvancedEditPanel: React.FC<AdvancedEditPanelProps> = ({
             </div>
 
             <div className="grid grid-cols-2 gap-2">
-              <button
+              <button data-ui="button"
                 onClick={onReverse}
                 disabled={!hasSelection}
                 className="px-3 py-1.5 text-xs bg-accent-warning hover:bg-accent-warning/80 text-text-primary rounded disabled:opacity-30 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1"
@@ -138,7 +138,7 @@ export const AdvancedEditPanel: React.FC<AdvancedEditPanelProps> = ({
                 <ArrowUpDown size={12} />
                 Reverse
               </button>
-              <button
+              <button data-ui="button"
                 onClick={onDuplicate}
                 disabled={!hasSelection}
                 className="px-3 py-1.5 text-xs bg-accent-warning hover:bg-accent-warning/80 text-text-primary rounded disabled:opacity-30 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1"
@@ -146,7 +146,7 @@ export const AdvancedEditPanel: React.FC<AdvancedEditPanelProps> = ({
                 <Copy size={12} />
                 Duplicate
               </button>
-              <button
+              <button data-ui="button"
                 onClick={onExpand}
                 disabled={!hasSelection}
                 className="px-3 py-1.5 text-xs bg-accent-warning hover:bg-accent-warning/80 text-text-primary rounded disabled:opacity-30 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1"
@@ -154,7 +154,7 @@ export const AdvancedEditPanel: React.FC<AdvancedEditPanelProps> = ({
                 <Maximize2 size={12} />
                 Expand 2x
               </button>
-              <button
+              <button data-ui="button"
                 onClick={onShrink}
                 disabled={!hasSelection}
                 className="px-3 py-1.5 text-xs bg-accent-warning hover:bg-accent-warning/80 text-text-primary rounded disabled:opacity-30 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1"
@@ -190,28 +190,28 @@ export const AdvancedEditPanel: React.FC<AdvancedEditPanelProps> = ({
                 />
               </div>
               <div className="grid grid-cols-4 gap-1">
-                <button
+                <button data-ui="button"
                   onClick={() => onMath?.('add', mathValue, mathColumn)}
                   disabled={!hasSelection}
                   className="px-2 py-1 text-xs bg-accent-primary hover:bg-accent-primary/80 text-text-primary rounded disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
                 >
                   +
                 </button>
-                <button
+                <button data-ui="button"
                   onClick={() => onMath?.('sub', mathValue, mathColumn)}
                   disabled={!hasSelection}
                   className="px-2 py-1 text-xs bg-accent-primary hover:bg-accent-primary/80 text-text-primary rounded disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
                 >
                   −
                 </button>
-                <button
+                <button data-ui="button"
                   onClick={() => onMath?.('mul', mathValue, mathColumn)}
                   disabled={!hasSelection}
                   className="px-2 py-1 text-xs bg-accent-primary hover:bg-accent-primary/80 text-text-primary rounded disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
                 >
                   ×
                 </button>
-                <button
+                <button data-ui="button"
                   onClick={() => onMath?.('div', mathValue, mathColumn)}
                   disabled={!hasSelection}
                   className="px-2 py-1 text-xs bg-accent-primary hover:bg-accent-primary/80 text-text-primary rounded disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
@@ -247,26 +247,26 @@ export const AdvancedEditPanel: React.FC<AdvancedEditPanelProps> = ({
             </div>
 
             <div className="grid grid-cols-2 gap-2">
-              <button
+              <button data-ui="button"
                 onClick={() => onShowRemapInstrument?.('block')}
                 disabled={!hasSelection}
                 className="px-3 py-1.5 text-xs bg-accent-secondary hover:bg-accent-secondary/80 text-text-primary rounded disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
               >
                 Remap Block
               </button>
-              <button
+              <button data-ui="button"
                 onClick={() => onShowRemapInstrument?.('track')}
                 className="px-3 py-1.5 text-xs bg-accent-secondary hover:bg-accent-secondary/80 text-text-primary rounded transition-colors"
               >
                 Remap Track
               </button>
-              <button
+              <button data-ui="button"
                 onClick={() => onShowRemapInstrument?.('pattern')}
                 className="px-3 py-1.5 text-xs bg-accent-secondary hover:bg-accent-secondary/80 text-text-primary rounded transition-colors"
               >
                 Remap Pattern
               </button>
-              <button
+              <button data-ui="button"
                 onClick={() => onShowRemapInstrument?.('song')}
                 className="px-3 py-1.5 text-xs bg-accent-secondary hover:bg-accent-secondary/80 text-text-primary rounded transition-colors"
               >
@@ -296,14 +296,14 @@ export const AdvancedEditPanel: React.FC<AdvancedEditPanelProps> = ({
             </div>
 
             <div className="grid grid-cols-2 gap-2">
-              <button
+              <button data-ui="button"
                 onClick={onExportPattern}
                 className="px-3 py-1.5 text-xs bg-accent-success hover:bg-accent-success/80 text-text-primary rounded flex items-center justify-center gap-1 transition-colors"
               >
                 <Download size={12} />
                 Pattern (.xp)
               </button>
-              <button
+              <button data-ui="button"
                 onClick={onExportTrack}
                 className="px-3 py-1.5 text-xs bg-accent-success hover:bg-accent-success/80 text-text-primary rounded flex items-center justify-center gap-1 transition-colors"
               >

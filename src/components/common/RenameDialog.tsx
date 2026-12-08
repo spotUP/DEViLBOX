@@ -53,7 +53,7 @@ export const RenameDialog: React.FC<RenameDialogProps> = ({
 
   return createPortal(
     <div
-      className="fixed inset-0 bg-black/50 flex items-center justify-center z-[60]"
+      className="fixed inset-0 bg-dark-bg/50 flex items-center justify-center z-[60]"
       onClick={onClose}
     >
       <div
@@ -90,7 +90,7 @@ export const RenameDialog: React.FC<RenameDialogProps> = ({
             >
               Cancel
             </button>
-            <button
+            <button data-ui="button"
               type="submit"
               disabled={!name.trim() || name === currentName}
               className="px-3 py-1.5 text-sm bg-accent-primary text-text-inverse rounded

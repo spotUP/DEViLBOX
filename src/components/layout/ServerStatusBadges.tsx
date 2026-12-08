@@ -180,7 +180,7 @@ export const ServerStatusBadges: React.FC = () => {
   return (
     <div className="relative" ref={dropdownRef}>
       {/* Collapsed badge — shows aggregate dot + count of issues */}
-      <button
+      <button data-ui="button"
         onClick={() => setExpanded(!expanded)}
         className={`flex items-center gap-1.5 h-6 px-2 rounded transition-colors ${
           allOk

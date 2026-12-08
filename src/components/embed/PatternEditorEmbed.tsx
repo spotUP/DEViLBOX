@@ -20,6 +20,7 @@
  */
 
 import { useEffect, useRef, useState, useCallback } from 'react';
+import { resolveColor } from '@components/ui/controlColor';
 import { useShallow } from 'zustand/react/shallow';
 import { PatternEditorCanvas } from '../tracker/PatternEditorCanvas';
 import { useTrackerStore, useTransportStore, useAudioStore } from '../../stores';
@@ -225,7 +226,7 @@ export function PatternEditorEmbed() {
     return (
       <div style={{
         height: 'var(--app-vh)', display: 'flex', alignItems: 'center', justifyContent: 'center',
-        background: '#0d0d0d', color: '#6b6b80', fontFamily: 'monospace',
+        background: resolveColor('var(--color-bg)'), color: resolveColor('var(--color-text-muted)'), fontFamily: 'monospace',
       }}>
         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
           <div style={{
@@ -241,12 +242,12 @@ export function PatternEditorEmbed() {
   }
 
   return (
-    <div style={{ height: 'var(--app-vh)', display: 'flex', flexDirection: 'column', background: '#0d0d0d', overflow: 'hidden' }}>
+    <div style={{ height: 'var(--app-vh)', display: 'flex', flexDirection: 'column', background: resolveColor('var(--color-bg)'), overflow: 'hidden' }}>
       {/* Compact transport bar */}
       <div style={{
         display: 'flex', alignItems: 'center', gap: 8, padding: '4px 8px',
         background: '#1a1a2e', borderBottom: '1px solid #2a2a3e', flexShrink: 0,
-        fontFamily: 'monospace', fontSize: 12, color: '#ccc',
+        fontFamily: 'monospace', fontSize: 12, color: resolveColor('var(--color-text)'),
       }}>
         <button
           onClick={async () => {
@@ -256,28 +257,28 @@ export function PatternEditorEmbed() {
           }}
           style={{
             padding: '2px 12px', background: isPlaying ? '#e74c3c' : '#2ecc71',
-            color: '#fff', border: 'none', borderRadius: 3, cursor: 'pointer',
+            color: resolveColor('var(--color-text)'), border: 'none', borderRadius: 3, cursor: 'pointer',
             fontFamily: 'monospace', fontSize: 12, fontWeight: 'bold',
           }}
         >
           {isPlaying ? '■ STOP' : '▶ PLAY'}
         </button>
-        <span style={{ color: '#888' }}>BPM:</span>
-        <span style={{ color: '#fff', minWidth: 30 }}>{bpm}</span>
-        <span style={{ color: '#888' }}>SPD:</span>
-        <span style={{ color: '#fff', minWidth: 20 }}>{speed}</span>
-        <span style={{ color: '#888' }}>POS:</span>
-        <span style={{ color: '#fff', minWidth: 20 }}>{String(currentPositionIndex).padStart(2, '0')}</span>
-        <span style={{ color: '#888' }}>ROW:</span>
-        <span style={{ color: '#fff', minWidth: 20 }}>{String(currentRow).padStart(2, '0')}</span>
+        <span style={{ color: resolveColor('var(--color-text-secondary)') }}>BPM:</span>
+        <span style={{ color: resolveColor('var(--color-text)'), minWidth: 30 }}>{bpm}</span>
+        <span style={{ color: resolveColor('var(--color-text-secondary)') }}>SPD:</span>
+        <span style={{ color: resolveColor('var(--color-text)'), minWidth: 20 }}>{speed}</span>
+        <span style={{ color: resolveColor('var(--color-text-secondary)') }}>POS:</span>
+        <span style={{ color: resolveColor('var(--color-text)'), minWidth: 20 }}>{String(currentPositionIndex).padStart(2, '0')}</span>
+        <span style={{ color: resolveColor('var(--color-text-secondary)') }}>ROW:</span>
+        <span style={{ color: resolveColor('var(--color-text)'), minWidth: 20 }}>{String(currentRow).padStart(2, '0')}</span>
         {loading && <span style={{ color: '#f1c40f' }}>Loading...</span>}
-        {loadedFile && <span style={{ color: '#888', marginLeft: 'auto', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{loadedFile}</span>}
+        {loadedFile && <span style={{ color: resolveColor('var(--color-text-secondary)'), marginLeft: 'auto', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{loadedFile}</span>}
         {!audioReady && (
           <button
             onClick={handleEnableAudio}
             style={{
               marginLeft: 'auto', padding: '2px 8px', background: '#e67e22',
-              color: '#fff', border: 'none', borderRadius: 3, cursor: 'pointer',
+              color: resolveColor('var(--color-text)'), border: 'none', borderRadius: 3, cursor: 'pointer',
               fontFamily: 'monospace', fontSize: 11,
             }}
           >

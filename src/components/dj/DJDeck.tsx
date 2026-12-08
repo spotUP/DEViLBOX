@@ -414,7 +414,7 @@ export const DJDeck: React.FC<DJDeckProps> = ({ deckId }) => {
     >
       {/* Drop overlay */}
       {isDragOver && (
-        <div className="absolute inset-0 z-10 bg-black/70 rounded-lg flex items-center justify-center pointer-events-none">
+        <div className="absolute inset-0 z-10 bg-dark-bg/70 rounded-lg flex items-center justify-center pointer-events-none">
           <div className={`text-lg font-mono font-bold ${deckColor}`}>
             Drop to load Deck {deckNum}
           </div>
@@ -423,7 +423,7 @@ export const DJDeck: React.FC<DJDeckProps> = ({ deckId }) => {
 
       {/* Loading overlay */}
       {isLoadingDrop && (
-        <div className="absolute inset-0 z-10 bg-black/70 rounded-lg flex items-center justify-center pointer-events-none">
+        <div className="absolute inset-0 z-10 bg-dark-bg/70 rounded-lg flex items-center justify-center pointer-events-none">
           <div className={`text-sm font-mono ${deckColor} animate-pulse`}>Loading...</div>
         </div>
       )}

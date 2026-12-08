@@ -56,7 +56,7 @@ export const SequenceMatrixEditor: React.FC<SequenceMatrixEditorProps> = ({
           cursor: 'pointer',
           paddingLeft: 8,
           fontSize: 11,
-          color: '#888',
+          color: 'var(--color-text-secondary)',
           background: 'var(--color-bg-secondary)',
         }}
         onClick={onToggleCollapse}
@@ -78,7 +78,7 @@ export const SequenceMatrixEditor: React.FC<SequenceMatrixEditorProps> = ({
             zIndex: 1,
             cursor: 'pointer',
             fontSize: 11,
-            color: '#888',
+            color: 'var(--color-text-secondary)',
             lineHeight: '20px',
           }}
           onClick={onToggleCollapse}

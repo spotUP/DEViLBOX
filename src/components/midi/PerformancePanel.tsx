@@ -74,7 +74,7 @@ export const PerformancePanel: React.FC = () => {
           {/* Page Navigation */}
           {nksKnobTotalPages > 1 && (
             <div className="flex items-center gap-2">
-              <button
+              <button data-ui="button"
                 onClick={prevKnobPage}
                 className="flex-1 px-2 py-1 bg-dark-bgSecondary hover:bg-dark-bgHover text-text-secondary rounded transition-colors text-xs"
               >
@@ -83,7 +83,7 @@ export const PerformancePanel: React.FC = () => {
               <div className="px-3 py-1 bg-dark-bgSecondary rounded text-text-primary text-xs font-mono">
                 {nksKnobPage + 1} / {nksKnobTotalPages}
               </div>
-              <button
+              <button data-ui="button"
                 onClick={nextKnobPage}
                 className="flex-1 px-2 py-1 bg-dark-bgSecondary hover:bg-dark-bgHover text-text-secondary rounded transition-colors text-xs"
               >
@@ -102,7 +102,7 @@ export const PerformancePanel: React.FC = () => {
       {hasAkaiDevice && (
         <div className="space-y-1.5 pt-2 border-t border-dark-border">
           <div className="text-[10px] font-medium text-text-muted uppercase">Display</div>
-          <button
+          <button data-ui="button"
             onClick={handleTestText}
             className="w-full px-3 py-1.5 bg-accent-primary/20 hover:bg-accent-primary/30 text-accent-primary rounded transition-colors text-xs"
           >

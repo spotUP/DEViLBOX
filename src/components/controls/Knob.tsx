@@ -746,7 +746,7 @@ export const Knob: React.FC<KnobProps> = React.memo(({
       <div
         ref={tooltipTextRef}
         data-ui="knob-popup"
-        className="fixed pointer-events-none z-[99990] px-2 py-1 bg-black/90 border border-accent-primary rounded text-xs font-mono font-bold text-text-primary shadow-xl transform -translate-x-1/2 -translate-y-full"
+        className="fixed pointer-events-none z-[99990] px-2 py-1 bg-dark-bg/90 border border-accent-primary rounded text-xs font-mono font-bold text-text-primary shadow-xl transform -translate-x-1/2 -translate-y-full"
         style={{
           left: (knobRef.current?.getBoundingClientRect().left || 0) + knobSize / 2,
           top: (knobRef.current?.getBoundingClientRect().top || 0) - 8,
@@ -760,7 +760,7 @@ export const Knob: React.FC<KnobProps> = React.memo(({
     {/* Mobile numeric input modal */}
     {showNumericInput && (
       <div
-        className="fixed inset-0 z-[99990] bg-black/50 flex items-center justify-center"
+        className="fixed inset-0 z-[99990] bg-dark-bg/50 flex items-center justify-center"
         onClick={() => setShowNumericInput(false)}
       >
         <div
@@ -788,13 +788,13 @@ export const Knob: React.FC<KnobProps> = React.memo(({
             }}
           />
           <div className="flex gap-2 mt-4">
-            <button
+            <button data-ui="button"
               onClick={() => handleNumericSubmit(parseFloat((document.querySelector('input[type="number"]') as HTMLInputElement)?.value || String(value)))}
               className="flex-1 py-2 bg-accent-primary text-text-inverse rounded-lg font-mono text-sm"
             >
               OK
             </button>
-            <button
+            <button data-ui="button"
               onClick={() => setShowNumericInput(false)}
               className="flex-1 py-2 bg-dark-bgTertiary text-text-secondary rounded-lg font-mono text-sm"
             >
@@ -808,7 +808,7 @@ export const Knob: React.FC<KnobProps> = React.memo(({
     {/* Mobile preset menu */}
     {showPresetMenu && (
       <div
-        className="fixed inset-0 z-[99990] bg-black/50"
+        className="fixed inset-0 z-[99990] bg-dark-bg/50"
         onClick={() => setShowPresetMenu(false)}
       >
         <div

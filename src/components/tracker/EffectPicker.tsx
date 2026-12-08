@@ -58,7 +58,7 @@ const pickedEffect = (eff: PickerEffect): [number, number] =>
 
 const EXTENDED_CATEGORY_COLORS: Record<ExtendedCategory, string> = {
   ...EFFECT_CATEGORY_COLORS,
-  chip: 'text-pink-400',
+  chip: 'text-accent-secondary',
 };
 
 export const EffectPicker: React.FC<EffectPickerProps> = ({ isOpen, position, onSelect, onClose, synthType, allowedEffects, effectFits }) => {
@@ -167,7 +167,7 @@ export const EffectPicker: React.FC<EffectPickerProps> = ({ isOpen, position, on
 
   return (
     <>
-      <div className="fixed inset-0 bg-black/40 z-[99990]" onClick={onClose} />
+      <div className="fixed inset-0 bg-dark-bg/40 z-[99990]" onClick={onClose} />
       <div
         ref={ref}
         className="bg-dark-bg border border-dark-border rounded-lg shadow-2xl w-[380px] max-h-[480px] flex flex-col z-[60]"
@@ -211,7 +211,7 @@ export const EffectPicker: React.FC<EffectPickerProps> = ({ isOpen, position, on
 
         {/* Category tabs */}
         <div className="flex flex-wrap gap-1 px-3 py-1.5 border-b border-dark-bgSecondary">
-          <button
+          <button data-ui="button"
             onClick={() => setSelectedCategory('all')}
             className={`px-2 py-0.5 text-[10px] rounded ${
               selectedCategory === 'all'
@@ -240,7 +240,7 @@ export const EffectPicker: React.FC<EffectPickerProps> = ({ isOpen, position, on
               onClick={() => setSelectedCategory('chip')}
               className={`px-2 py-0.5 text-[10px] rounded ${
                 selectedCategory === 'chip'
-                  ? 'bg-pink-700 text-text-primary'
+                  ? 'bg-accent-secondary text-text-primary'
                   : `${EXTENDED_CATEGORY_COLORS.chip} hover:opacity-80`
               }`}
             >
@@ -273,7 +273,7 @@ export const EffectPicker: React.FC<EffectPickerProps> = ({ isOpen, position, on
                   <div className="flex-1 min-w-0">
                     <div className="text-xs text-text-primary truncate">
                       {eff.name}
-                      {eff.isFurnace && <span className="ml-1 text-[9px] text-pink-400">(Chip)</span>}
+                      {eff.isFurnace && <span className="ml-1 text-[9px] text-accent-secondary">(Chip)</span>}
                     </div>
                     <div className="text-[10px] text-text-muted truncate">{eff.description}</div>
                   </div>

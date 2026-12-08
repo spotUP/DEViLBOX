@@ -86,7 +86,7 @@ const TabbedFxPane: React.FC<{
       {/* Tab bar */}
       <div className="flex gap-0.5 px-2 pt-1 pb-0 overflow-x-auto flex-shrink-0">
         {effects.map((fx, i) => (
-          <button
+          <button data-ui="button"
             key={fx.id}
             onClick={() => setSelectedIdx(i)}
             className={`px-2 py-0.5 text-[9px] font-bold uppercase rounded-t transition-colors whitespace-nowrap ${
@@ -156,7 +156,7 @@ const GenericSynthKnobs: React.FC<{
   const sections: { show: boolean; label: string; accent: string; bg: string; bgEnd: string; border: string; content: React.ReactNode }[] = [
     {
       show: hasOsc,
-      label: 'Oscillator', accent: '#22d3ee', bg: '#081420', bgEnd: '#040e18', border: '#0a1e30',
+      label: 'Oscillator', accent: '#22d3ee', bg: 'var(--color-bg-secondary)', bgEnd: 'var(--color-bg)', border: '#0a1e30',
       content: (
         <div className="flex items-end gap-3">
           <Knob paramKey={resolveParamKey(instrument.synthType, 'oscillator.detune')} value={osc?.detune ?? 0} min={-100} max={100} onChange={(v) => updateOsc('detune', v)} label="Detune" color="#22d3ee" size="sm" formatValue={(v) => `${Math.round(v)}¢`} />
@@ -165,7 +165,7 @@ const GenericSynthKnobs: React.FC<{
     },
     {
       show: hasEnv,
-      label: 'Envelope', accent: '#4ade80', bg: '#081a0a', bgEnd: '#041204', border: '#0a2a0e',
+      label: 'Envelope', accent: '#4ade80', bg: 'var(--color-bg)', bgEnd: 'var(--color-bg)', border: '#0a2a0e',
       content: (
         <div className="flex items-end gap-3">
           <Knob paramKey={resolveParamKey(instrument.synthType, 'envelope.attack')} value={env?.attack ?? 10} min={0} max={2000} onChange={(v) => updateEnv('attack', v)} label="Attack" color="#4ade80" size="sm" formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}s` : `${Math.round(v)}ms`} />
@@ -177,7 +177,7 @@ const GenericSynthKnobs: React.FC<{
     },
     {
       show: hasFilter,
-      label: 'Filter', accent: '#fb923c', bg: '#201408', bgEnd: '#180e04', border: '#301e0a',
+      label: 'Filter', accent: '#fb923c', bg: 'var(--color-bg-secondary)', bgEnd: 'var(--color-bg)', border: '#301e0a',
       content: (
         <div className="flex items-end gap-3">
           <Knob paramKey={resolveParamKey(instrument.synthType, 'filter.frequency')} value={filter?.frequency ?? 2000} min={20} max={20000} onChange={(v) => updateFilter('frequency', v)} label="Cutoff" color="#fb923c" size="sm" formatValue={(v) => v >= 1000 ? `${(v / 1000).toFixed(1)}k` : `${Math.round(v)}`} />
@@ -187,7 +187,7 @@ const GenericSynthKnobs: React.FC<{
     },
     {
       show: hasFilterEnv,
-      label: 'Filter Env', accent: '#c084fc', bg: '#1a0a22', bgEnd: '#100618', border: '#2a1430',
+      label: 'Filter Env', accent: '#c084fc', bg: '#1a0a22', bgEnd: 'var(--color-bg)', border: '#2a1430',
       content: (
         <div className="flex items-end gap-3">
           <Knob paramKey={resolveParamKey(instrument.synthType, 'filterEnvelope.octaves')} value={filterEnv?.octaves ?? 2} min={0} max={8} onChange={(v) => updateFilterEnv('octaves', v)} label="Amount" color="#c084fc" size="sm" formatValue={(v) => v.toFixed(1)} />
@@ -222,7 +222,7 @@ const GenericSynthKnobs: React.FC<{
               data-ui="swatch" className="w-1.5 h-4 rounded-full"
               style={{ backgroundColor: s.accent, boxShadow: `0 0 8px ${s.accent}60` }}
             />
-            <span className="text-[10px] font-black uppercase tracking-[0.15em] text-white/90">{s.label}</span>
+            <span className="text-[10px] font-black uppercase tracking-[0.15em] text-text-primary">{s.label}</span>
           </div>
           {/* Controls */}
           <div className="p-3">
@@ -319,7 +319,7 @@ SCParamSliders.displayName = 'SCParamSliders';
 
 // ─── Synth badge color ───────────────────────────────────────────────────────
 function getSynthColor(synthType: SynthType | undefined): string {
-  if (!synthType) return '#666';
+  if (!synthType) return 'var(--color-text-muted)';
   if (TB303_TYPES.includes(synthType)) return '#ff6600';
   if (SC_TYPES.includes(synthType)) return '#00cc66';
   if (synthType.startsWith('Furnace')) return '#ff4444';
@@ -334,7 +334,7 @@ function getSynthColor(synthType: SynthType | undefined): string {
     case 'PluckSynth': return '#f59e0b';
     case 'MetalSynth': return '#94a3b8';
     case 'MembraneSynth': return '#ef4444';
-    case 'NoiseSynth': return '#6b7280';
+    case 'NoiseSynth': return 'var(--color-text-muted)';
     case 'Sampler': case 'Player': return '#3b82f6';
     default: return '#8b5cf6';
   }
@@ -513,8 +513,8 @@ export const InstrumentKnobPanel: React.FC = memo(() => {
       {/* Action buttons — always pinned to top-right */}
       <div className="absolute top-1 right-1 z-[99990] flex items-center gap-1">
         {knobPanelCollapsed ? (
-          <button
-            className="p-2 text-text-secondary hover:text-text-primary bg-black/50 hover:bg-black/80 rounded-bl-lg"
+          <button data-ui="button"
+            className="p-2 text-text-secondary hover:text-text-primary bg-dark-bg/50 hover:bg-dark-bg/80 rounded-bl-lg"
             onClick={toggleKnobPanelCollapsed}
             title="Expand synth panel"
           >
@@ -522,15 +522,15 @@ export const InstrumentKnobPanel: React.FC = memo(() => {
           </button>
         ) : (
           <>
-            <button
-              className="p-1.5 text-text-muted hover:text-text-primary bg-black/40 hover:bg-black/70 rounded transition-colors"
+            <button data-ui="button"
+              className="p-1.5 text-text-muted hover:text-text-primary bg-dark-bg/40 hover:bg-dark-bg/70 rounded transition-colors"
               onClick={toggleKnobPanelCollapsed}
               title="Collapse synth panel"
             >
               <ChevronUp size={14} />
             </button>
-            <button
-              className="p-1.5 text-text-muted hover:text-accent-error bg-black/40 hover:bg-black/70 rounded transition-colors"
+            <button data-ui="button"
+              className="p-1.5 text-text-muted hover:text-accent-error bg-dark-bg/40 hover:bg-dark-bg/70 rounded transition-colors"
               onClick={() => useUIStore.getState().setKnobPanelCollapsed(true)}
               title="Close synth panel"
             >

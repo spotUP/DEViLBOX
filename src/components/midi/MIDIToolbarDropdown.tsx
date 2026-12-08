@@ -184,7 +184,7 @@ const MIDIToolbarDropdownComponent: React.FC<MIDIToolbarDropdownProps> = ({ inli
           )}
 
           {/* Retry button — on iOS, MIDI API may need a user gesture to activate */}
-          <button
+          <button data-ui="button"
             onClick={handleRetryInit}
             disabled={isInitializing}
             className="w-full mt-3 px-4 py-2.5 bg-accent-primary/20 border border-accent-primary/30 rounded-lg text-sm font-bold text-accent-primary hover:bg-accent-primary/30 transition-colors disabled:opacity-50"
@@ -235,7 +235,7 @@ const MIDIToolbarDropdownComponent: React.FC<MIDIToolbarDropdownProps> = ({ inli
           {/* Quick Actions */}
           <div className="px-4 py-2 border-b border-dark-border space-y-2">
             {/* MIDI Controller Setup */}
-            <button
+            <button data-ui="button"
               onClick={() => {
                 setIsOpen(false);
                 setShowLearnModal(true);
@@ -246,7 +246,7 @@ const MIDIToolbarDropdownComponent: React.FC<MIDIToolbarDropdownProps> = ({ inli
               MIDI Controller Setup...
             </button>
             {/* Visual Controller Mapper */}
-            <button
+            <button data-ui="button"
               onClick={() => {
                 setIsOpen(false);
                 useUIStore.getState().openModal('midi-mapper');
@@ -287,7 +287,7 @@ const MIDIToolbarDropdownComponent: React.FC<MIDIToolbarDropdownProps> = ({ inli
     <div className={inline ? "w-full" : "relative"}>
       {/* Toolbar Button (hidden in inline mode) */}
       {!inline && (
-        <button
+        <button data-ui="button"
           ref={buttonRef}
           data-midi-toggle
           onClick={() => setIsOpen(!isOpen)}

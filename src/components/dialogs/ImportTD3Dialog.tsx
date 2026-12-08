@@ -88,7 +88,7 @@ export const ImportTD3Dialog: React.FC<ImportTD3DialogProps> = ({
   if (!isOpen) return null;
 
   return (
-    <div {...typingTrap} className="fixed inset-0 focus:outline-none bg-black/60 flex items-center justify-center z-[99990]">
+    <div {...typingTrap} className="fixed inset-0 focus:outline-none bg-dark-bg/60 flex items-center justify-center z-[99990]">
       <div className="bg-dark-bgSecondary border border-dark-border rounded-lg shadow-xl w-full max-w-[90vw] md:max-w-[420px] max-h-[75vh] overflow-hidden flex flex-col">
 
         {/* Header */}

@@ -19,7 +19,7 @@ export const DeckQuantize: React.FC = () => {
   }, [qMode]);
 
   return (
-    <button
+    <button data-ui="button"
       onClick={handleCycle}
       className={`
         flex items-center justify-center h-10 px-2.5 rounded-lg

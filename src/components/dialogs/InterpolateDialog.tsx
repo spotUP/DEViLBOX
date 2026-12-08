@@ -142,7 +142,7 @@ export const InterpolateDialog: React.FC<InterpolateDialogProps> = ({ isOpen, on
           <label className="block text-xs text-text-muted mb-1">Curve</label>
           <div className="grid grid-cols-4 gap-1">
             {CURVE_OPTIONS.map(opt => (
-              <button
+              <button data-ui="button"
                 key={opt.value}
                 onClick={() => setCurve(opt.value)}
                 className={`px-2 py-1.5 text-xs rounded border transition-colors ${

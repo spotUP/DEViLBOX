@@ -180,7 +180,7 @@ export const SIDStereoTab: React.FC<SIDStereoTabProps> = ({ className }) => {
           { label: 'Wide', preset: WIDE_PRESET },
           { label: 'Crossfeed', preset: CROSSFEED_PRESET },
         ].map(p => (
-          <button
+          <button data-ui="button"
             key={p.label}
             onClick={() => applyPreset(p.preset)}
             className="px-2 py-0.5 text-[10px] font-mono text-text-secondary

@@ -28,7 +28,7 @@ export const LiveModeIndicator: React.FC<LiveModeIndicatorProps> = ({
 
   if (compact) {
     return (
-      <button
+      <button data-ui="button"
         onClick={toggleLiveMode}
         className={`
           px-2 py-1 rounded text-xs font-bold uppercase tracking-wider transition-all border
@@ -47,7 +47,7 @@ export const LiveModeIndicator: React.FC<LiveModeIndicatorProps> = ({
   return (
     <div className="flex items-center gap-2">
       {/* Mode toggle button */}
-      <button
+      <button data-ui="button"
         onClick={toggleLiveMode}
         className={`
           flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold

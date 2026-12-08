@@ -5,6 +5,7 @@
  */
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { resolveColor } from '@components/ui/controlColor';
 import { Music, Cpu } from 'lucide-react';
 
 interface SIDVisualsTabProps {
@@ -84,7 +85,7 @@ export const SIDVisualsTab: React.FC<SIDVisualsTabProps> = ({ className }) => {
 
     const render = () => {
       const { width, height } = canvas;
-      ctx.fillStyle = '#0a0a0f';
+      ctx.fillStyle = resolveColor('var(--color-bg)');
       ctx.fillRect(0, 0, width, height);
 
       // Draw horizontal note grid lines
@@ -185,7 +186,7 @@ export const SIDVisualsTab: React.FC<SIDVisualsTabProps> = ({ className }) => {
     <div className={`flex flex-col h-full ${className ?? ''}`}>
       {/* View toggle */}
       <div className="flex items-center gap-2 px-3 py-2 border-b border-dark-border">
-        <button
+        <button data-ui="button"
           onClick={() => setViewMode('pianoroll')}
           className={`flex items-center gap-1.5 px-2.5 py-1 text-xs rounded transition-colors ${
             viewMode === 'pianoroll'
@@ -196,7 +197,7 @@ export const SIDVisualsTab: React.FC<SIDVisualsTabProps> = ({ className }) => {
           <Music className="w-3.5 h-3.5" />
           Piano Roll
         </button>
-        <button
+        <button data-ui="button"
           onClick={() => setViewMode('memmap')}
           className={`flex items-center gap-1.5 px-2.5 py-1 text-xs rounded transition-colors ${
             viewMode === 'memmap'
@@ -227,7 +228,7 @@ export const SIDVisualsTab: React.FC<SIDVisualsTabProps> = ({ className }) => {
               return (
                 <div
                   key={region.label}
-                  className="absolute left-0 right-0 flex items-center px-2 border-b border-black/20 group cursor-default"
+                  className="absolute left-0 right-0 flex items-center px-2 border-b border-dark-border group cursor-default"
                   style={{
                     top,
                     height: Math.max(height, 14),

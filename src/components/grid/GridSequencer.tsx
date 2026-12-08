@@ -555,7 +555,7 @@ export const GridSequencer: React.FC<GridSequencerProps> = ({ channelIndex }) =>
             </span>
             <span className="flex items-center gap-1">
               <span className="w-3 h-3 rounded-sm bg-accent-primary ring-2 ring-accent-highlight ring-inset" />
-              <span className="w-3 h-3 rounded-sm bg-accent-primary ring-2 ring-pink-400 ring-inset" />
+              <span className="w-3 h-3 rounded-sm bg-accent-primary ring-2 ring-accent-secondary ring-inset" />
               Alt+click: octave
             </span>
             <span>Right-click: menu</span>

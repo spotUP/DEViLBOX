@@ -285,8 +285,8 @@ export const VJCanvas = React.forwardRef<VJCanvasHandle, VJCanvasProps>(
           style={{ imageRendering: 'auto' }}
         />
         {!ready && (
-          <div className="absolute inset-0 flex items-center justify-center bg-black">
-            <div className="text-white/60 font-mono text-sm">
+          <div className="absolute inset-0 flex items-center justify-center bg-dark-bg">
+            <div className="text-text-secondary font-mono text-sm">
               {loadFailed ? 'Butterchurn failed to load — using ISF/projectM' : 'Loading Milkdrop visualizer...'}
             </div>
           </div>
@@ -306,7 +306,7 @@ const PatternOverlayToggle: React.FC = () => {
     <button
       onClick={() => toggle(!enabled)}
       className={`p-2 rounded-full transition-colors text-text-primary ${
-        enabled ? 'bg-accent-secondary/50 hover:bg-accent-secondary/70' : 'bg-white/10 hover:bg-white/20'
+        enabled ? 'bg-accent-secondary/50 hover:bg-accent-secondary/70' : 'bg-dark-bgHover hover:bg-dark-bgActive'
       }`}
       title={enabled ? 'Hide pattern overlay' : 'Show pattern overlay'}
     >
@@ -323,7 +323,7 @@ const MaxHeadroomToggle: React.FC = () => {
     <button
       onClick={() => toggle(!enabled)}
       className={`p-2 rounded-full transition-colors text-text-primary ${
-        enabled ? 'bg-accent-primary/50 hover:bg-accent-primary/70' : 'bg-white/10 hover:bg-white/20'
+        enabled ? 'bg-accent-primary/50 hover:bg-accent-primary/70' : 'bg-dark-bgHover hover:bg-dark-bgActive'
       }`}
       title={enabled ? 'Disable Max Headroom mode' : 'Enable Max Headroom mode'}
     >
@@ -418,15 +418,15 @@ export const VJControls: React.FC<VJControlsProps> = ({
               <CustomSelect
                 value="vj"
                 onChange={(v) => switchView(v, 'vj')}
-                className="bg-white/10 text-white text-xs border border-white/20 rounded px-2 py-1 outline-none cursor-pointer"
+                className="bg-dark-bgHover text-text-primary text-xs border border-dark-borderLight rounded px-2 py-1 outline-none cursor-pointer"
                 title="Switch view"
                 options={VIEW_OPTIONS.map((v) => ({ value: v.value, label: v.label }))}
               />
-              <div className="text-white/90 text-sm font-mono truncate">
+              <div className="text-text-primary text-sm font-mono truncate">
                 {currentName}
               </div>
             </div>
-            <div className="text-white/50 text-xs font-mono">
+            <div className="text-text-secondary text-xs font-mono">
               {totalPresets > 0 ? `${currentIdx + 1} / ${totalPresets}` : '—'}
             </div>
           </div>
@@ -437,7 +437,7 @@ export const VJControls: React.FC<VJControlsProps> = ({
           <div className="flex items-center justify-center gap-3">
             <button
               onClick={onRandom}
-              className="p-2 rounded-full bg-white/10 hover:bg-white/20 text-text-primary transition-colors"
+              className="p-2 rounded-full bg-dark-bgHover hover:bg-dark-bgActive text-text-primary transition-colors"
               title="Random preset"
             >
               <Shuffle size={18} />
@@ -446,7 +446,7 @@ export const VJControls: React.FC<VJControlsProps> = ({
             <button
               onClick={onToggleAutoAdvance}
               className={`p-2 rounded-full transition-colors text-text-primary ${
-                autoAdvance ? 'bg-accent-success/50 hover:bg-accent-success/70' : 'bg-white/10 hover:bg-white/20'
+                autoAdvance ? 'bg-accent-success/50 hover:bg-accent-success/70' : 'bg-dark-bgHover hover:bg-dark-bgActive'
               }`}
               title={autoAdvance ? 'Pause auto-advance' : 'Resume auto-advance'}
             >
@@ -455,7 +455,7 @@ export const VJControls: React.FC<VJControlsProps> = ({
 
             <button
               onClick={onNext}
-              className="p-2 rounded-full bg-white/10 hover:bg-white/20 text-text-primary transition-colors"
+              className="p-2 rounded-full bg-dark-bgHover hover:bg-dark-bgActive text-text-primary transition-colors"
               title="Next preset"
             >
               <SkipForward size={18} />
@@ -465,7 +465,7 @@ export const VJControls: React.FC<VJControlsProps> = ({
               <button
                 onClick={onToggleBrowser}
                 className={`p-2 rounded-full transition-colors text-text-primary ${
-                  browserOpen ? 'bg-accent-primary/50 hover:bg-accent-primary/70' : 'bg-white/10 hover:bg-white/20'
+                  browserOpen ? 'bg-accent-primary/50 hover:bg-accent-primary/70' : 'bg-dark-bgHover hover:bg-dark-bgActive'
                 }`}
                 title="Browse presets"
               >
@@ -479,7 +479,7 @@ export const VJControls: React.FC<VJControlsProps> = ({
             {!isPopout && onPopOut && (
               <button
                 onClick={onPopOut}
-                className="p-2 rounded-full bg-white/10 hover:bg-white/20 text-text-primary transition-colors"
+                className="p-2 rounded-full bg-dark-bgHover hover:bg-dark-bgActive text-text-primary transition-colors"
                 title="Pop out to second screen"
               >
                 <ExternalLink size={18} />
@@ -489,7 +489,7 @@ export const VJControls: React.FC<VJControlsProps> = ({
             {onFullscreen && (
               <button
                 onClick={onFullscreen}
-                className="p-2 rounded-full bg-white/10 hover:bg-white/20 text-text-primary transition-colors"
+                className="p-2 rounded-full bg-dark-bgHover hover:bg-dark-bgActive text-text-primary transition-colors"
                 title={isFullscreen ? 'Exit fullscreen' : 'Fullscreen'}
               >
                 {isFullscreen ? <Minimize size={18} /> : <Maximize size={18} />}
@@ -857,7 +857,7 @@ export const VJView: React.FC<VJViewProps> = ({ isPopout = false }) => {
   }, [activeLayer, presetCount, pmPresetCount, switchToLayer]);
 
   return (
-    <div ref={containerRef} className="relative w-full h-full bg-black overflow-hidden">
+    <div ref={containerRef} className="relative w-full h-full bg-dark-bg overflow-hidden">
       {/* Milkdrop layer — crossfade via CSS opacity, render loop paused when fully hidden */}
       <div
         className="absolute inset-0 transition-opacity duration-700 ease-in-out"
@@ -875,7 +875,7 @@ export const VJView: React.FC<VJViewProps> = ({ isPopout = false }) => {
         className="absolute inset-0 transition-opacity duration-700 ease-in-out"
         style={{ opacity: activeLayer === 'projectm' ? 1 : 0, pointerEvents: activeLayer === 'projectm' ? 'auto' : 'none' }}
       >
-        <React.Suspense fallback={<div className="w-full h-full bg-black flex items-center justify-center"><span className="text-white/50 font-mono text-sm">Loading projectM...</span></div>}>
+        <React.Suspense fallback={<div className="w-full h-full bg-dark-bg flex items-center justify-center"><span className="text-text-secondary font-mono text-sm">Loading projectM...</span></div>}>
           <ProjectMCanvas
             ref={projectmHandleRef}
             onReady={handlePMReady}

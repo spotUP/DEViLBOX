@@ -150,7 +150,7 @@ export const USBSIDWizard: React.FC = () => {
 
   if (!isOpen) return null;
 
-  const overlayClass = 'fixed inset-0 z-[99990] flex items-center justify-center bg-black/70 backdrop-blur-sm';
+  const overlayClass = 'fixed inset-0 z-[99990] flex items-center justify-center bg-dark-bg/70 backdrop-blur-sm';
   const panelClass = 'bg-dark-bg border border-dark-border rounded-xl shadow-2xl w-full max-w-[90vw] md:max-w-[440px] max-h-[85vh] overflow-hidden';
 
   return (
@@ -223,7 +223,7 @@ export const USBSIDWizard: React.FC = () => {
                 </p>
               </div>
 
-              <button
+              <button data-ui="button"
                 onClick={() => setStep('connect')}
                 className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-accent-primary hover:bg-accent-primary/80 text-text-primary text-sm font-semibold rounded-lg transition-colors"
               >
@@ -308,7 +308,7 @@ export const USBSIDWizard: React.FC = () => {
               )}
 
               {connected ? (
-                <button
+                <button data-ui="button"
                   onClick={() => setStep('engine')}
                   className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-accent-success hover:bg-accent-success/80 text-text-primary text-sm font-semibold rounded-lg transition-colors"
                 >
@@ -316,7 +316,7 @@ export const USBSIDWizard: React.FC = () => {
                   <ChevronRight size={16} />
                 </button>
               ) : needsPairing ? (
-                <button
+                <button data-ui="button"
                   onClick={handleConnect}
                   disabled={connecting}
                   className={`w-full flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-lg transition-colors ${
@@ -327,7 +327,7 @@ export const USBSIDWizard: React.FC = () => {
                 >
                   {connecting ? (
                     <>
-                      <div className="w-4 h-4 border-2 border-white/30 border-t-white rounded-full animate-spin" />
+                      <div className="w-4 h-4 border-2 border-dark-borderLight border-t-white rounded-full animate-spin" />
                       Waiting for browser dialog...
                     </>
                   ) : (
@@ -384,7 +384,7 @@ export const USBSIDWizard: React.FC = () => {
                 )}
               </div>
 
-              <button
+              <button data-ui="button"
                 onClick={handleSetEngine}
                 className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-accent-primary hover:bg-accent-primary/80 text-text-primary text-sm font-semibold rounded-lg transition-colors"
               >
@@ -439,7 +439,7 @@ export const USBSIDWizard: React.FC = () => {
                 </p>
               </div>
 
-              <button
+              <button data-ui="button"
                 onClick={handleFinish}
                 className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-accent-success hover:bg-accent-success/80 text-text-primary text-sm font-semibold rounded-lg transition-colors"
               >

@@ -105,7 +105,7 @@ export const MixerCueSection: React.FC = () => {
         {/* PFL buttons */}
         <div className="flex gap-1 items-center">
           <Headphones size={10} className="text-text-muted flex-shrink-0" />
-          <button
+          <button data-ui="button"
             onClick={() => handlePFLToggle('A')}
             title={`Headphone cue Deck A — ${pflA ? 'disable' : 'enable'} pre-fader listen`}
             className={`
@@ -118,7 +118,7 @@ export const MixerCueSection: React.FC = () => {
           >
             A
           </button>
-          <button
+          <button data-ui="button"
             onClick={() => handlePFLToggle('B')}
             title={`Headphone cue Deck B — ${pflB ? 'disable' : 'enable'} pre-fader listen`}
             className={`
@@ -140,7 +140,7 @@ export const MixerCueSection: React.FC = () => {
               <div className="text-[8px] font-mono text-accent-success truncate max-w-full px-1" title={cueDeviceName || ''}>
                 {cueDeviceName || 'Headphones'}
               </div>
-              <button
+              <button data-ui="button"
                 onClick={() => setShowSetup(true)}
                 className="flex items-center gap-1 px-2 py-0.5 text-[8px] font-mono
                          text-text-muted hover:text-text-secondary border border-dark-borderLight
@@ -152,7 +152,7 @@ export const MixerCueSection: React.FC = () => {
               </button>
             </>
           ) : (
-            <button
+            <button data-ui="button"
               onClick={() => setShowSetup(true)}
               className="flex items-center gap-1.5 px-2 py-1 text-[9px] font-mono font-medium
                        text-accent-primary border border-accent-primary/40 bg-accent-primary/10

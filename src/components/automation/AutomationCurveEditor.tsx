@@ -4,7 +4,9 @@
  * tempo-synced LFOs, select+drag, and per-point curve editing.
  */
 
+import { Toggle } from '@components/controls/Toggle';
 import React, { useRef, useEffect, useState, useCallback } from 'react';
+import { resolveColor } from '@components/ui/controlColor';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { useAutomationStore } from '@stores';
 import type { AutomationCurve, AutomationParameter, AutomationShape, InterpolationType } from '@typedefs/automation';
@@ -81,11 +83,11 @@ export const AutomationCurveEditor: React.FC<AutomationCurveEditorProps> = ({
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    ctx.fillStyle = 'var(--color-bg-tertiary)';
+    ctx.fillStyle = resolveColor('var(--color-bg-tertiary)');
     ctx.fillRect(0, 0, width, height);
 
     // Draw grid
-    const gridColor = '#2a2a2a';
+    const gridColor = resolveColor('var(--color-border)');
     ctx.strokeStyle = gridColor;
     ctx.lineWidth = 1;
 
@@ -107,7 +109,7 @@ export const AutomationCurveEditor: React.FC<AutomationCurveEditorProps> = ({
       ctx.stroke();
     }
 
-    ctx.strokeStyle = '#3a3a3a';
+    ctx.strokeStyle = resolveColor('var(--color-border-light)');
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(0, height / 2);
@@ -564,7 +566,7 @@ export const AutomationCurveEditor: React.FC<AutomationCurveEditorProps> = ({
         />
 
         <label className="flex items-center gap-1 text-[10px] font-mono text-ft2-text">
-          <input type="checkbox" checked={snapToGrid} onChange={(e) => setSnapToGrid(e.target.checked)} className="w-3 h-3" />
+          <Toggle label="Snap" hideLabel size="sm" value={snapToGrid} onChange={(v) => setSnapToGrid(v)} />
           Snap
         </label>
 

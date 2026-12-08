@@ -10,6 +10,7 @@
  */
 
 import React, { useRef, useEffect, useCallback, useState, useLayoutEffect } from 'react';
+import { resolveColor } from '@components/ui/controlColor';
 import { useVisualizationAnimation } from '@hooks/useVisualizationAnimation';
 import { getToneEngine } from '@engine/ToneEngine';
 
@@ -102,7 +103,7 @@ export const InstrumentOscilloscope: React.FC<InstrumentOscilloscopeProps> = ({
     }
 
     // Draw center line
-    ctx.strokeStyle = 'var(--color-border-light)';
+    ctx.strokeStyle = resolveColor('var(--color-border-light)');
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(0, height / 2);

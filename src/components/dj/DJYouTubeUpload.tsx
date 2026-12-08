@@ -79,7 +79,7 @@ export const DJYouTubeUpload: React.FC<DJYouTubeUploadProps> = ({
           ) : !isAuthenticated ? (
             <div className="text-center space-y-3">
               <p className="text-xs text-text-muted">Connect your YouTube account to upload videos directly.</p>
-              <button
+              <button data-ui="button"
                 onClick={handleAuth}
                 className="px-4 py-2 bg-dark-bgActive hover:bg-dark-bgHover text-text-primary rounded text-sm font-bold transition-colors"
               >
@@ -167,7 +167,7 @@ export const DJYouTubeUpload: React.FC<DJYouTubeUploadProps> = ({
                       </p>
                     </div>
                   ) : (
-                    <button
+                    <button data-ui="button"
                       onClick={handleUpload}
                       className="w-full px-4 py-2 bg-dark-bgActive hover:bg-dark-bgHover text-text-primary rounded text-sm font-bold transition-colors"
                     >

@@ -62,7 +62,7 @@ export const MIDIKnobControlBar: React.FC = () => {
           const Icon = bank.icon;
           const isActive = knobBank === bank.id;
           return (
-            <button
+            <button data-ui="button"
               key={bank.id}
               onClick={() => setKnobBank(bank.id)}
               className={`

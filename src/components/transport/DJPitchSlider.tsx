@@ -224,8 +224,8 @@ export const DJPitchSlider: React.FC<DJPitchSliderProps> = ({
             }`}
             style={{
               background: isDragging
-                ? 'linear-gradient(to bottom, #2a2010 0%, #1a1408 50%, #221a0a 100%)'
-                : 'linear-gradient(to bottom, #1e1b1b 0%, #0e0b0b 50%, #191616 100%)',
+                ? 'linear-gradient(to bottom, #2a2010 0%, var(--color-bg) 50%, #221a0a 100%)'
+                : 'linear-gradient(to bottom, var(--color-bg-tertiary) 0%, var(--color-bg) 50%, var(--color-bg-secondary) 100%)',
               boxShadow: isDragging
                 ? 'inset 0 1px 0 rgba(251,191,36,0.15)'
                 : 'inset 0 1px 0 rgba(255,255,255,0.08)',

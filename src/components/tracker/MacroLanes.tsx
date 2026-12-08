@@ -195,7 +195,7 @@ export const MacroLanes: React.FC<MacroLanesProps> = React.memo(({
               }}
             >
               {/* Background track */}
-              <div className="absolute inset-y-0 left-[2px] right-[2px] bg-white/5 opacity-0 group-hover:opacity-100" />
+              <div className="absolute inset-y-0 left-[2px] right-[2px] bg-dark-bgHover opacity-0 group-hover:opacity-100" />
               
               <svg width={LANE_WIDTH} height={pattern.length * rowHeight}>
                 {linePath && (

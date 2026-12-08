@@ -26,7 +26,7 @@ export const ModuleInfoButton: React.FC = React.memo(() => {
     <>
       <div className="flex items-center gap-1">
         {format && (
-          <button
+          <button data-ui="button"
             onClick={() => setShowInfo(true)}
             className="h-6 px-1.5 text-[10px] text-accent-primary bg-accent-primary/20 border border-accent-primary/40 rounded hover:bg-accent-primary/30 transition-colors"
           >

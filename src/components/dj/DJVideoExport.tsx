@@ -106,7 +106,7 @@ export const DJVideoExport: React.FC = () => {
   return (
     <div className="relative">
       {isRecording ? (
-        <button
+        <button data-ui="button"
           onClick={handleStop}
           className="flex items-center gap-2 px-3 py-1.5 rounded text-xs font-bold bg-dark-bgActive hover:bg-dark-bgHover text-text-primary animate-pulse transition-all"
           title="Stop video recording"
@@ -115,7 +115,7 @@ export const DJVideoExport: React.FC = () => {
           {formatDuration(duration)} ({formatSize(fileSize)})
         </button>
       ) : (
-        <button
+        <button data-ui="button"
           onClick={() => setShowMenu(!showMenu)}
           className="px-3 py-1.5 rounded text-xs font-bold bg-dark-bgTertiary hover:bg-dark-bgHover border border-dark-border text-text-secondary hover:text-text-primary transition-all"
           title="Record video of DJ set"

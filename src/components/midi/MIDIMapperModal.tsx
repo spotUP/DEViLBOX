@@ -334,7 +334,7 @@ export const MIDIMapperModal: React.FC<MIDIMapperModalProps> = ({
           <span className="text-[10px] font-mono text-text-muted">Controller:</span>
           <div className="flex gap-1">
             {layoutEntries.map(entry => (
-              <button
+              <button data-ui="button"
                 key={entry.id}
                 className={`px-3 py-1 rounded text-[10px] font-mono transition-colors ${
                   entry.id === resolvedLayoutId

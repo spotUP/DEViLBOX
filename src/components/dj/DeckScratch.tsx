@@ -174,8 +174,8 @@ export const DeckScratch: React.FC<DeckScratchProps> = ({ deckId }) => {
                   : isWaiting
                     ? `${deckWaitBg} ${deckColor} animate-pulse`
                     : activePatternName !== null
-                      ? 'bg-transparent border-white/5 text-white/20 cursor-not-allowed'
-                      : 'bg-transparent border-white/10 text-white/40 hover:border-white/30 hover:text-text-primary/70'
+                      ? 'bg-transparent border-dark-borderLight text-text-muted cursor-not-allowed'
+                      : 'bg-transparent border-dark-borderLight text-text-muted hover:border-dark-borderLight hover:text-text-primary/70'
                 }
               `}
               title={pattern.name}
@@ -215,9 +215,9 @@ export const DeckScratch: React.FC<DeckScratchProps> = ({ deckId }) => {
       )}
 
       {/* Fader LFO acts on a DeckEngine channel: nothing to drive on the scratch-only Deck C */}
-      {!scratchOnly && <div className="h-px bg-white/10 flex-shrink-0" />}
+      {!scratchOnly && <div className="h-px bg-dark-bgHover flex-shrink-0" />}
       {!scratchOnly && <div className="flex items-center gap-1">
-        <span className="text-xs font-mono text-white/30 mr-0.5">Fader LFO</span>
+        <span className="text-xs font-mono text-text-muted mr-0.5">Fader LFO</span>
 
         {/* OFF button */}
         <button
@@ -226,7 +226,7 @@ export const DeckScratch: React.FC<DeckScratchProps> = ({ deckId }) => {
             px-2 py-0.5 rounded border font-mono text-xs tracking-wider transition-all
             ${!faderLFOActive
               ? `${deckActiveBg} ${deckColor}`
-              : 'bg-transparent border-white/10 text-white/40 hover:border-white/30 hover:text-text-primary/70'
+              : 'bg-transparent border-dark-borderLight text-text-muted hover:border-dark-borderLight hover:text-text-primary/70'
             }
           `}
         >
@@ -243,7 +243,7 @@ export const DeckScratch: React.FC<DeckScratchProps> = ({ deckId }) => {
                 px-2 py-0.5 rounded border font-mono text-xs tracking-wider transition-all
                 ${isActive
                   ? `${deckActiveBg} ${deckColor}`
-                  : 'bg-transparent border-white/10 text-white/40 hover:border-white/30 hover:text-text-primary/70'
+                  : 'bg-transparent border-dark-borderLight text-text-muted hover:border-dark-borderLight hover:text-text-primary/70'
                 }
               `}
               title={`Fader LFO ${division} note`}

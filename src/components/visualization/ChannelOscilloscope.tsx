@@ -180,7 +180,7 @@ export function ChannelOscilloscope({
   return (
     <div
       ref={containerRef}
-      className="rounded-md overflow-hidden border border-black/30"
+      className="rounded-md overflow-hidden border border-dark-border"
       style={{
         background: panelBg,
         width: width || '100%',

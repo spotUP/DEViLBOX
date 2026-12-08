@@ -89,7 +89,7 @@ export const ImportInstrumentDialog: React.FC<ImportInstrumentDialogProps> = ({
   const typeLabel = preview ? (SYNTH_LABELS[preview.synthType] ?? preview.synthType) : '';
 
   return (
-    <div {...typingTrap} className="fixed inset-0 focus:outline-none bg-black/80 flex items-center justify-center z-[99990] animate-fade-in">
+    <div {...typingTrap} className="fixed inset-0 focus:outline-none bg-dark-bg/80 flex items-center justify-center z-[99990] animate-fade-in">
       <div className="bg-dark-bg border-2 border-accent-primary rounded-xl p-6 max-w-sm w-full mx-4 animate-slide-in-up shadow-2xl">
 
         {/* Header */}

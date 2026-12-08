@@ -34,7 +34,7 @@ import { filterSettingsEntries, SETTINGS_SEARCH_INDEX } from '@/lib/settingsSear
 
 /** Normalize any CSS color to #RRGGBB for <input type="color"> */
 function normalizeToHex6(color: string | undefined): string {
-  if (!color) return '#000000';
+  if (!color) return 'var(--color-bg)';
   const s = color.trim();
   const rgbaMatch = s.match(/^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/);
   if (rgbaMatch) {
@@ -46,7 +46,7 @@ function normalizeToHex6(color: string | undefined): string {
   if (s.startsWith('#') && s.length === 9) return s.slice(0, 7);
   if (s.startsWith('#') && s.length === 4) return `#${s[1]}${s[1]}${s[2]}${s[2]}${s[3]}${s[3]}`;
   if (s.startsWith('#')) return s.slice(0, 7);
-  return '#000000';
+  return 'var(--color-bg)';
 }
 
 interface SettingsModalProps {
@@ -74,7 +74,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
   useModalClose({ isOpen: true, onClose });
 
   return (
-    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-[99990] p-4">
+    <div className="fixed inset-0 bg-dark-bg/50 flex items-center justify-center z-[99990] p-4">
       <div 
         role="dialog"
         aria-modal="true"
@@ -205,7 +205,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
                         <span className="text-[9px] text-ft2-textDim font-mono">Copy colors from:</span>
                         <div className="flex gap-1 flex-wrap">
                           {themes.filter(t => t.id !== 'custom').map(t => (
-                            <button
+                            <button data-ui="button"
                               key={t.id}
                               onClick={() => s.copyThemeToCustom(t.id)}
                               className="text-[8px] font-mono px-1.5 py-0.5 rounded border border-ft2-border text-ft2-textDim hover:border-ft2-text hover:text-ft2-text transition-colors"
@@ -213,7 +213,7 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
                               {t.name}
                             </button>
                           ))}
-                          <button
+                          <button data-ui="button"
                             onClick={s.resetCustomTheme}
                             className="text-[8px] font-mono px-1.5 py-0.5 rounded border border-ft2-border text-ft2-textDim hover:border-accent-error hover:text-accent-error transition-colors"
                           >
@@ -385,12 +385,12 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
                     <label className="text-ft2-text text-xs font-mono">Algorithm:</label>
                     <div className="flex gap-1">
                       {(['pt2', 'modplug'] as const).map((m) => (
-                        <button
+                        <button data-ui="button"
                           key={m}
                           onClick={() => s.setStereoMode(m)}
                           className={`text-[9px] font-mono px-2 py-0.5 rounded border transition-colors ${
                             s.stereoSeparationMode === m
-                              ? 'bg-ft2-cursor border-ft2-cursor text-black'
+                              ? 'bg-ft2-cursor border-ft2-cursor text-text-inverse'
                               : 'bg-transparent border-ft2-border text-ft2-textDim hover:border-ft2-text'
                           }`}
                         >
@@ -500,9 +500,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
                     </div>
                     <div className="flex gap-1">
                       {(['trigger', 'realtime'] as const).map((m) => (
-                        <button key={m} onClick={() => s.setVuMeterMode(m)}
+                        <button data-ui="button" key={m} onClick={() => s.setVuMeterMode(m)}
                           className={`text-[9px] font-mono px-2 py-0.5 rounded border transition-colors ${
-                            s.vuMeterMode === m ? 'bg-ft2-cursor border-ft2-cursor text-black' : 'bg-transparent border-ft2-border text-ft2-textDim hover:border-ft2-text'
+                            s.vuMeterMode === m ? 'bg-ft2-cursor border-ft2-cursor text-text-inverse' : 'bg-transparent border-ft2-border text-ft2-textDim hover:border-ft2-text'
                           }`}>{m === 'trigger' ? 'Trigger' : 'Realtime'}</button>
                       ))}
                     </div>
@@ -512,9 +512,9 @@ export const SettingsModal: React.FC<SettingsModalProps> = ({ onClose }) => {
                     <label className="text-ft2-text text-xs font-mono">Style:</label>
                     <div className="flex gap-1">
                       {(['segments', 'fill'] as const).map((style) => (
-                        <button key={style} onClick={() => s.setVuMeterStyle(style)}
+                        <button data-ui="button" key={style} onClick={() => s.setVuMeterStyle(style)}
                           className={`text-[9px] font-mono px-2 py-0.5 rounded border transition-colors ${
-                            s.vuMeterStyle === style ? 'bg-ft2-cursor border-ft2-cursor text-black' : 'bg-transparent border-ft2-border text-ft2-textDim hover:border-ft2-text'
+                            s.vuMeterStyle === style ? 'bg-ft2-cursor border-ft2-cursor text-text-inverse' : 'bg-transparent border-ft2-border text-ft2-textDim hover:border-ft2-text'
                           }`}>{style === 'segments' ? 'Segments' : 'Fill'}</button>
                       ))}
                     </div>

@@ -146,9 +146,9 @@ const NoteContextMenu: React.FC<NoteContextMenuProps> = ({
         {/* TT-303 Extensions */}
         <button
           onClick={() => { onToggleMute(); onClose(); }}
-          className={`w-full px-3 py-1.5 text-left text-xs hover:bg-dark-bgActive flex items-center gap-2 ${mute ? 'text-yellow-400' : 'text-text-secondary'}`}
+          className={`w-full px-3 py-1.5 text-left text-xs hover:bg-dark-bgActive flex items-center gap-2 ${mute ? 'text-accent-warning' : 'text-text-secondary'}`}
         >
-          <span className={`w-3 h-3 rounded-sm ${mute ? 'bg-yellow-400' : 'border border-text-muted'}`} />
+          <span className={`w-3 h-3 rounded-sm ${mute ? 'bg-accent-warning' : 'border border-text-muted'}`} />
           Mute {mute && '✓'}
         </button>
         <button
@@ -175,9 +175,9 @@ const NoteContextMenu: React.FC<NoteContextMenuProps> = ({
         </button>
         <button
           onClick={() => { onSetOctave(-1); onClose(); }}
-          className={`w-full px-3 py-1.5 text-left text-xs hover:bg-dark-bgActive flex items-center gap-2 ${octaveShift === -1 ? 'text-pink-400' : 'text-text-secondary'}`}
+          className={`w-full px-3 py-1.5 text-left text-xs hover:bg-dark-bgActive flex items-center gap-2 ${octaveShift === -1 ? 'text-accent-secondary' : 'text-text-secondary'}`}
         >
-          <span className={`w-3 h-3 rounded-sm ${octaveShift === -1 ? 'bg-accent-primary ring-2 ring-pink-400 ring-inset' : 'border border-text-muted'}`} />
+          <span className={`w-3 h-3 rounded-sm ${octaveShift === -1 ? 'bg-accent-primary ring-2 ring-accent-secondary ring-inset' : 'border border-text-muted'}`} />
           Oct- {octaveShift === -1 && '✓'}
         </button>
         <div className="border-t border-dark-border my-1" />
@@ -375,7 +375,7 @@ export const NoteGridCell: React.FC<NoteCellProps> = memo(({
     // Octave up: cyan/teal border
     if (octaveShift > 0) return 'ring-2 ring-accent-highlight ring-inset';
     // Octave down: pink/magenta border
-    return 'ring-2 ring-pink-400 ring-inset';
+    return 'ring-2 ring-accent-secondary ring-inset';
   };
 
   return (
@@ -434,13 +434,13 @@ export const NoteGridCell: React.FC<NoteCellProps> = memo(({
         )}
         {/* Slide indicator - diagonal line */}
         {isActive && slide && !mute && (
-          <span className="absolute inset-0 flex items-center justify-center text-white/90 text-xs font-bold z-10">
+          <span className="absolute inset-0 flex items-center justify-center text-text-primary text-xs font-bold z-10">
             ↗
           </span>
         )}
         {/* Mute indicator */}
         {isActive && mute && (
-          <span className="absolute inset-0 flex items-center justify-center text-yellow-400 text-xs font-bold z-10">
+          <span className="absolute inset-0 flex items-center justify-center text-accent-warning text-xs font-bold z-10">
             M
           </span>
         )}

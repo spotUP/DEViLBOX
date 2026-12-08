@@ -7,6 +7,7 @@
  */
 
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { resolveColor } from '@components/ui/controlColor';
 import { Layers, Eye, EyeOff } from 'lucide-react';
 import { useTransportStore } from '@stores';
 import { useVisualizationAnimation } from '@hooks/useVisualizationAnimation';
@@ -256,7 +257,7 @@ export const SIDScopeTab: React.FC<SIDScopeTabProps> = ({ className }) => {
         const cy = h / 2;
         const amp = h * 0.4;
 
-        ctx.strokeStyle = '#ffffff';
+        ctx.strokeStyle = resolveColor('var(--color-text)');
         ctx.lineWidth = 1;
         ctx.globalAlpha = 0.15;
         ctx.beginPath();
@@ -297,7 +298,7 @@ export const SIDScopeTab: React.FC<SIDScopeTabProps> = ({ className }) => {
     <div className={`flex flex-col h-full ${className ?? ''}`}>
       {/* Toolbar */}
       <div className="flex items-center gap-2 px-2 py-1.5 border-b border-dark-border/50">
-        <button
+        <button data-ui="button"
           onClick={() => setSplitView(!splitView)}
           className="flex items-center gap-1 px-2 py-0.5 text-[10px] font-mono text-text-secondary
                      border border-dark-border rounded hover:bg-dark-bgHover transition-colors"

@@ -190,7 +190,7 @@ export const DJSeratoBrowser: React.FC<DJSeratoBrowserProps> = ({ onClose, onLoa
         <div className="flex flex-col items-center justify-center py-6 text-text-muted">
           <Disc3 size={28} className="mb-3 opacity-40" />
           <p className="text-xs font-mono mb-3">Connect your Serato library</p>
-          <button
+          <button data-ui="button"
             onClick={handleBrowse}
             className="flex items-center gap-1.5 px-4 py-2 bg-dark-bgTertiary/30 border border-dark-borderLight/50
                        rounded text-text-secondary text-xs font-mono hover:bg-dark-bgHover transition-colors"
@@ -356,7 +356,7 @@ export const DJSeratoBrowser: React.FC<DJSeratoBrowserProps> = ({ onClose, onLoa
                 {/* Load to deck buttons */}
                 {onLoadTrackToDevice ? (
                   <>
-                    <button
+                    <button data-ui="button"
                       onClick={() => onLoadTrackToDevice(track, 'A')}
                       className="px-2 py-1 text-[10px] font-mono font-bold rounded
                                  bg-dark-bgTertiary/30 text-text-secondary border border-dark-borderLight/50
@@ -365,7 +365,7 @@ export const DJSeratoBrowser: React.FC<DJSeratoBrowserProps> = ({ onClose, onLoa
                     >
                       1
                     </button>
-                    <button
+                    <button data-ui="button"
                       onClick={() => onLoadTrackToDevice(track, 'B')}
                       className="px-2 py-1 text-[10px] font-mono font-bold rounded
                                  bg-dark-bgTertiary/30 text-text-secondary border border-dark-borderLight/50
@@ -375,7 +375,7 @@ export const DJSeratoBrowser: React.FC<DJSeratoBrowserProps> = ({ onClose, onLoa
                       2
                     </button>
                     {useDJStore.getState().thirdDeckActive && (
-                      <button
+                      <button data-ui="button"
                         onClick={() => onLoadTrackToDevice(track, 'C')}
                         className="px-2 py-1 text-[10px] font-mono font-bold rounded
                                    bg-dark-bgTertiary/30 text-text-secondary border border-dark-borderLight/50

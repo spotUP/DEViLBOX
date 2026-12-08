@@ -194,9 +194,9 @@ export const Modal: React.FC<ModalProps> = ({
 
   // Backdrop classes
   const backdropOpacityMap = {
-    light: 'bg-black/50',
-    medium: 'bg-black/60',
-    dark: 'bg-black/80',
+    light: 'bg-dark-bg/50',
+    medium: 'bg-dark-bg/60',
+    dark: 'bg-dark-bg/80',
   };
 
   const backdropClasses = `

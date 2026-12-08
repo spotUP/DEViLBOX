@@ -4,6 +4,7 @@
  */
 
 import React, { useRef, useEffect, useState, useCallback } from 'react';
+import { resolveColor } from '@components/ui/controlColor';
 import { CustomSelect } from '@components/common/CustomSelect';
 import type { AutomationCurve as AutomationCurveType, AutomationPoint } from '@typedefs/automation';
 
@@ -47,10 +48,10 @@ export const AutomationCurveCanvas: React.FC<AutomationCurveCanvasProps> = ({
   const curveColor1 = '#00d4aa';
   const curveColor2 = '#7c3aed';
   const pointGlow = 'rgba(0, 212, 170, 0.3)';
-  const gridColor = '#1a1a1d';
-  const gridColorMajor = '#252528';
-  const bgColor = '#0a0a0b';
-  const labelColor = '#606068';
+  const gridColor = resolveColor('var(--color-bg-secondary)');
+  const gridColorMajor = resolveColor('var(--color-border)');
+  const bgColor = resolveColor('var(--color-bg)');
+  const labelColor = resolveColor('var(--color-text-muted)');
 
   // Resize observer to track container width
   useEffect(() => {
@@ -219,7 +220,7 @@ export const AutomationCurveCanvas: React.FC<AutomationCurveCanvasProps> = ({
         ctx.fill();
 
         // White center
-        ctx.fillStyle = '#ffffff';
+        ctx.fillStyle = resolveColor('var(--color-text)');
         ctx.beginPath();
         ctx.arc(x, y, 2, 0, Math.PI * 2);
         ctx.fill();
@@ -573,73 +574,73 @@ export const AutomationCurveCanvas: React.FC<AutomationCurveCanvasProps> = ({
       {/* Toolbar */}
       <div className="flex gap-2 mb-3 flex-wrap">
         <div className="flex gap-1 flex-wrap">
-          <button
+          <button data-ui="button"
             onClick={() => applyPreset('rampUp')}
             className="px-2.5 py-1.5 text-xs font-medium rounded-md bg-dark-bgTertiary text-text-secondary border border-dark-border hover:border-dark-borderLight transition-colors"
           >
             Ramp Up
           </button>
-          <button
+          <button data-ui="button"
             onClick={() => applyPreset('rampDown')}
             className="px-2.5 py-1.5 text-xs font-medium rounded-md bg-dark-bgTertiary text-text-secondary border border-dark-border hover:border-dark-borderLight transition-colors"
           >
             Ramp Down
           </button>
-          <button
+          <button data-ui="button"
             onClick={() => applyPreset('triangle')}
             className="px-2.5 py-1.5 text-xs font-medium rounded-md bg-dark-bgTertiary text-text-secondary border border-dark-border hover:border-dark-borderLight transition-colors"
           >
             Triangle
           </button>
-          <button
+          <button data-ui="button"
             onClick={() => applyPreset('sine')}
             className="px-2.5 py-1.5 text-xs font-medium rounded-md bg-dark-bgTertiary text-text-secondary border border-dark-border hover:border-dark-borderLight transition-colors"
           >
             Sine
           </button>
-          <button
+          <button data-ui="button"
             onClick={() => applyPreset('random')}
             className="px-2.5 py-1.5 text-xs font-medium rounded-md bg-dark-bgTertiary text-text-secondary border border-dark-border hover:border-dark-borderLight transition-colors"
           >
             Random
           </button>
-          <button
+          <button data-ui="button"
             onClick={() => applyPreset('saw')}
             className="px-2.5 py-1.5 text-xs font-medium rounded-md bg-dark-bgTertiary text-text-secondary border border-dark-border hover:border-dark-borderLight transition-colors"
           >
             Saw
           </button>
-          <button
+          <button data-ui="button"
             onClick={() => applyPreset('reverseSaw')}
             className="px-2.5 py-1.5 text-xs font-medium rounded-md bg-dark-bgTertiary text-text-secondary border border-dark-border hover:border-dark-borderLight transition-colors"
           >
             Rev Saw
           </button>
-          <button
+          <button data-ui="button"
             onClick={() => applyPreset('square')}
             className="px-2.5 py-1.5 text-xs font-medium rounded-md bg-dark-bgTertiary text-text-secondary border border-dark-border hover:border-dark-borderLight transition-colors"
           >
             Square
           </button>
-          <button
+          <button data-ui="button"
             onClick={() => applyPreset('sine2x')}
             className="px-2.5 py-1.5 text-xs font-medium rounded-md bg-dark-bgTertiary text-text-secondary border border-dark-border hover:border-dark-borderLight transition-colors"
           >
             Sine 2x
           </button>
-          <button
+          <button data-ui="button"
             onClick={() => applyPreset('sine4x')}
             className="px-2.5 py-1.5 text-xs font-medium rounded-md bg-dark-bgTertiary text-text-secondary border border-dark-border hover:border-dark-borderLight transition-colors"
           >
             Sine 4x
           </button>
-          <button
+          <button data-ui="button"
             onClick={() => applyPreset('staircase4')}
             className="px-2.5 py-1.5 text-xs font-medium rounded-md bg-dark-bgTertiary text-text-secondary border border-dark-border hover:border-dark-borderLight transition-colors"
           >
             Steps 4
           </button>
-          <button
+          <button data-ui="button"
             onClick={() => applyPreset('staircase8')}
             className="px-2.5 py-1.5 text-xs font-medium rounded-md bg-dark-bgTertiary text-text-secondary border border-dark-border hover:border-dark-borderLight transition-colors"
           >
@@ -649,7 +650,7 @@ export const AutomationCurveCanvas: React.FC<AutomationCurveCanvasProps> = ({
 
         <div className="w-px bg-dark-border mx-1"></div>
 
-        <button
+        <button data-ui="button"
           onClick={clearCurve}
           className="px-3 py-1.5 text-xs font-medium rounded-md bg-dark-bgTertiary text-accent-error border border-dark-border hover:border-accent-error transition-colors"
         >
@@ -660,7 +661,7 @@ export const AutomationCurveCanvas: React.FC<AutomationCurveCanvasProps> = ({
 
         {/* Draw Mode */}
         <div className="flex gap-1">
-          <button
+          <button data-ui="button"
             onClick={() => setDrawMode('pencil')}
             className={`px-2.5 py-1.5 text-xs font-medium rounded-md border transition-colors ${
               drawMode === 'pencil'
@@ -670,7 +671,7 @@ export const AutomationCurveCanvas: React.FC<AutomationCurveCanvasProps> = ({
           >
             Draw
           </button>
-          <button
+          <button data-ui="button"
             onClick={() => setDrawMode('select')}
             className={`px-2.5 py-1.5 text-xs font-medium rounded-md border transition-colors ${
               drawMode === 'select'
@@ -685,7 +686,7 @@ export const AutomationCurveCanvas: React.FC<AutomationCurveCanvasProps> = ({
         <div className="w-px bg-dark-border mx-1"></div>
 
         {/* Snap Controls */}
-        <button
+        <button data-ui="button"
           onClick={() => setSnapEnabled(!snapEnabled)}
           className={`px-2.5 py-1.5 text-xs font-medium rounded-md border transition-colors ${
             snapEnabled
@@ -713,7 +714,7 @@ export const AutomationCurveCanvas: React.FC<AutomationCurveCanvasProps> = ({
           <>
             <div className="w-px bg-dark-border mx-1"></div>
             <span className="text-text-muted text-xs">{selectedPoints.size} sel</span>
-            <button
+            <button data-ui="button"
               onClick={deleteSelectedPoints}
               className="px-2.5 py-1.5 text-xs font-medium rounded-md bg-dark-bgTertiary text-accent-error border border-dark-border hover:border-accent-error transition-colors"
             >
@@ -745,7 +746,7 @@ export const AutomationCurveCanvas: React.FC<AutomationCurveCanvasProps> = ({
       {/* Interpolation Mode */}
       <div className="mt-3 flex gap-2 items-center">
         <span className="text-text-muted text-xs">Interpolation:</span>
-        <button
+        <button data-ui="button"
           onClick={() => onChange({ ...curve, interpolation: 'linear' })}
           className={`px-3 py-1.5 text-xs font-medium rounded-md border transition-colors ${
             curve.interpolation === 'linear'
@@ -755,7 +756,7 @@ export const AutomationCurveCanvas: React.FC<AutomationCurveCanvasProps> = ({
         >
           Linear
         </button>
-        <button
+        <button data-ui="button"
           onClick={() => onChange({ ...curve, interpolation: 'exponential' })}
           className={`px-3 py-1.5 text-xs font-medium rounded-md border transition-colors ${
             curve.interpolation === 'exponential'

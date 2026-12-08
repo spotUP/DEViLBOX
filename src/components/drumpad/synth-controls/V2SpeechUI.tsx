@@ -2,6 +2,7 @@
  * V2SpeechUI — Enhanced V2Speech controls with 2 preset dropdown
  */
 
+import { Toggle } from '@components/controls/Toggle';
 import React, { useCallback } from 'react';
 import type { InstrumentConfig } from '@typedefs/instrument';
 import { V2_SPEECH_PRESETS } from '@constants/v2FactoryPresets/speech';
@@ -115,13 +116,7 @@ export const V2SpeechUI: React.FC<V2SpeechUIProps> = ({ config, onChange }) => {
       {/* Sing Mode Toggle */}
       <div className="flex items-center gap-1">
         <label className="flex items-center gap-1 text-sm text-text-primary cursor-pointer">
-          <input
-            type="checkbox"
-            checked={v2?.singMode || false}
-            onChange={(e) => onChange({ v2Speech: { ...v2!, singMode: e.target.checked } })}
-            className="w-4 h-4 rounded border-dark-borderLight bg-dark-bgTertiary 
-                       checked:bg-accent-primary focus:ring-1 focus:ring-accent-primary"
-          />
+          <Toggle label="Sing Mode (musical phonemes)" hideLabel size="sm" value={v2?.singMode || false} onChange={(v) => onChange({ v2Speech: { ...v2!, singMode: v } })} />
           <span className="text-xs">Sing Mode (musical phonemes)</span>
         </label>
       </div>

@@ -70,7 +70,7 @@ export const MixerBroadcastRow: React.FC = () => {
   const [showBroadcast, setShowBroadcast] = useState(false);
   return (
     <div className="flex items-center justify-center gap-2 w-full pt-2 border-t border-dark-border flex-wrap" data-dj-band="broadcast" data-dj-budget={layout.budgets.broadcast}>
-      <button
+      <button data-ui="button"
         onClick={() => setShowBroadcast((v) => !v)}
         className={`px-2 py-0.5 text-xs font-mono rounded border transition-colors ${
           showBroadcast

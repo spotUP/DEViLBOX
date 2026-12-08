@@ -66,13 +66,13 @@ export const NanoExportDialog: React.FC<NanoExportDialogProps> = ({ onClose }) =
   };
 
   return (
-    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/80 backdrop-blur-sm p-4">
-      <div className="w-full max-w-2xl bg-[#1a1a1a] border-2 border-accent-warning/50 shadow-[0_0_30px_rgba(245,158,11,0.2)] rounded-xl overflow-hidden flex flex-col">
+    <div className="fixed inset-0 z-[100] flex items-center justify-center bg-dark-bg/80 backdrop-blur-sm p-4">
+      <div className="w-full max-w-2xl bg-[var(--color-bg-secondary)] border-2 border-accent-warning/50 shadow-[0_0_30px_rgba(245,158,11,0.2)] rounded-xl overflow-hidden flex flex-col">
         {/* Header */}
         <div className="px-6 py-4 bg-gradient-to-r from-accent-warning/40 to-transparent border-b border-accent-warning/30 flex items-center justify-between">
           <div className="flex items-center gap-3">
             <div className="p-2 bg-accent-warning rounded-lg">
-              <Zap size={20} className="text-black" />
+              <Zap size={20} className="text-text-inverse" />
             </div>
             <div>
               <h2 className="text-xl font-bold text-accent-warning tracking-tight">NANO EXPORTER</h2>
@@ -88,15 +88,15 @@ export const NanoExportDialog: React.FC<NanoExportDialogProps> = ({ onClose }) =
         <div className="p-6 space-y-6 overflow-y-auto">
           {/* Info Cards */}
           <div className="grid grid-cols-3 gap-4">
-            <div className="bg-black/40 border border-dark-border p-3 rounded-lg text-center">
+            <div className="bg-dark-bg/40 border border-dark-border p-3 rounded-lg text-center">
               <div className="text-[10px] text-text-muted uppercase font-bold mb-1">LZMA Size</div>
               <div className="text-lg font-mono text-text-primary">{stats.compressedBytes} <span className="text-xs text-text-muted">bytes</span></div>
             </div>
-            <div className="bg-black/40 border border-dark-border p-3 rounded-lg text-center">
+            <div className="bg-dark-bg/40 border border-dark-border p-3 rounded-lg text-center">
               <div className="text-[10px] text-text-muted uppercase font-bold mb-1">Raw / Ratio</div>
               <div className="text-lg font-mono text-text-primary">{stats.rawBytes}B <span className="text-xs text-accent-success">−{stats.ratio}%</span></div>
             </div>
-            <div className="bg-black/40 border border-dark-border p-3 rounded-lg text-center">
+            <div className="bg-dark-bg/40 border border-dark-border p-3 rounded-lg text-center">
               <div className="text-[10px] text-text-muted uppercase font-bold mb-1">Target</div>
               <div className={`text-lg font-mono ${stats.compressedBytes <= 4096 ? 'text-accent-success' : 'text-accent-warning'}`}>{stats.kb} KB</div>
             </div>
@@ -108,11 +108,11 @@ export const NanoExportDialog: React.FC<NanoExportDialogProps> = ({ onClose }) =
               <textarea
                 readOnly
                 value={base64Data}
-                className="w-full h-32 bg-black/60 border border-dark-border rounded-lg p-4 font-mono text-[10px] text-accent-warning/80 resize-none focus:outline-none focus:border-accent-warning/50"
+                className="w-full h-32 bg-dark-bg/60 border border-dark-border rounded-lg p-4 font-mono text-[10px] text-accent-warning/80 resize-none focus:outline-none focus:border-accent-warning/50"
               />
-              <button
+              <button data-ui="button"
                 onClick={handleCopy}
-                className="absolute top-2 right-2 p-2 bg-accent-warning text-black rounded-md hover:bg-accent-warning/80 transition-colors shadow-lg flex items-center gap-2"
+                className="absolute top-2 right-2 p-2 bg-accent-warning text-text-inverse rounded-md hover:bg-accent-warning/80 transition-colors shadow-lg flex items-center gap-2"
               >
                 {copied ? <Check size={14} /> : <Copy size={14} />}
                 <span className="text-[10px] font-bold uppercase">{copied ? 'Copied' : 'Copy'}</span>
@@ -133,17 +133,17 @@ export const NanoExportDialog: React.FC<NanoExportDialogProps> = ({ onClose }) =
         </div>
 
         {/* Footer */}
-        <div className="p-6 bg-black/20 border-t border-dark-border flex gap-3">
-          <button
+        <div className="p-6 bg-dark-bg/20 border-t border-dark-border flex gap-3">
+          <button data-ui="button"
             onClick={handleDownload}
             className="flex-1 py-3 bg-dark-bgActive hover:bg-dark-bgHover border border-dark-border rounded-lg font-bold text-xs text-text-primary transition-all flex items-center justify-center gap-2"
           >
             <Save size={16} />
             DOWNLOAD .NANO
           </button>
-          <button
+          <button data-ui="button"
             onClick={onClose}
-            className="flex-1 py-3 bg-accent-warning hover:bg-accent-warning/80 text-black rounded-lg font-bold text-xs transition-all"
+            className="flex-1 py-3 bg-accent-warning hover:bg-accent-warning/80 text-text-inverse rounded-lg font-bold text-xs transition-all"
           >
             DONE
           </button>

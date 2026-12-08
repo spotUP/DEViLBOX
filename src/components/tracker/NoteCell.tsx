@@ -50,7 +50,7 @@ export const NoteCell: React.FC<NoteCellProps> = React.memo(
           textAlign: 'left',
           overflow: 'hidden',
           whiteSpace: 'nowrap',
-          color: isActive ? '#ffffff' : undefined
+          color: isActive ? 'var(--color-text)' : undefined
         }}
       >
         {displayValue}

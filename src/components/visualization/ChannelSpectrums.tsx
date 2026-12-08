@@ -3,6 +3,7 @@
  */
 
 import React, { useRef, useEffect, useState, useCallback } from 'react';
+import { resolveColor } from '@components/ui/controlColor';
 import { getToneEngine } from '@engine/ToneEngine';
 import { useTrackerStore, useTransportStore } from '@stores';
 import { useShallow } from 'zustand/react/shallow';
@@ -75,7 +76,7 @@ export const ChannelSpectrums: React.FC<ChannelSpectrumsProps> = ({ height = 100
     const cellWidth = width / channelsPerRow;
     const cellHeight = height / rows;
 
-    ctx.fillStyle = '#0a0a0b';
+    ctx.fillStyle = resolveColor('var(--color-bg)');
     ctx.fillRect(0, 0, width, height);
 
     const engine = getToneEngine();
@@ -94,12 +95,12 @@ export const ChannelSpectrums: React.FC<ChannelSpectrumsProps> = ({ height = 100
       const y = row * cellHeight;
 
       // Draw cell border
-      ctx.strokeStyle = 'var(--color-border)';
+      ctx.strokeStyle = resolveColor('var(--color-border)');
       ctx.lineWidth = 1;
       ctx.strokeRect(x, y, cellWidth, cellHeight);
 
       // Draw channel number
-      ctx.fillStyle = '#555';
+      ctx.fillStyle = resolveColor('var(--color-text-muted)');
       ctx.font = '8px monospace';
       ctx.fillText(`CH${ch + 1}`, x + 4, y + 10);
 

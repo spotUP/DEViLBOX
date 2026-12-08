@@ -226,7 +226,7 @@ export const AutoDubPanel: React.FC<AutoDubPanelProps> = ({ busEnabled, open: op
           <span className="text-[9px] font-mono text-text-muted uppercase tracking-wider mb-0.5">EQ Mode</span>
           <div className="flex gap-1 flex-wrap">
             {(['off', 'collaborative', 'improv', 'both'] as const).map((mode) => (
-              <button
+              <button data-ui="button"
                 key={mode}
                 type="button"
                 onClick={() => setEqMode(mode)}
@@ -336,7 +336,7 @@ export const AutoDubPanel: React.FC<AutoDubPanelProps> = ({ busEnabled, open: op
   if (selfContained) {
     return (
       <>
-        <button
+        <button data-ui="button"
           ref={selfBtnRef}
           type="button"
           className={`px-3 py-1.5 rounded-md text-xs font-mono border transition-all ${

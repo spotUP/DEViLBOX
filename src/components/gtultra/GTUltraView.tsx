@@ -69,7 +69,7 @@ export const GTUltraView: React.FC<{ width?: number; height?: number }> = () => 
   // DAW mode renders the modern visual editor
   if (viewMode === 'daw') {
     return (
-      <Suspense fallback={<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: '100%', background: '#121218', color: '#6b6b80', fontFamily: 'monospace' }}>Loading DAW mode...</div>}>
+      <Suspense fallback={<div style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', width: '100%', height: '100%', background: 'var(--color-bg-secondary)', color: 'var(--color-text-muted)', fontFamily: 'monospace' }}>Loading DAW mode...</div>}>
         <GTDAWView />
       </Suspense>
     );
@@ -96,7 +96,7 @@ export const GTUltraView: React.FC<{ width?: number; height?: number }> = () => 
     <div ref={containerRef} style={{
       display: 'flex', flexDirection: 'column',
       width: '100%', height: '100%',
-      background: 'var(--color-tracker-row-even)', color: '#c0c0c0',
+      background: 'var(--color-tracker-row-even)', color: 'var(--color-text)',
       fontFamily: 'monospace',
     }}>
       {!editorFullscreen && (

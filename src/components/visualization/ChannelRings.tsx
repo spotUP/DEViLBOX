@@ -3,6 +3,7 @@
  */
 
 import React, { useRef, useEffect, useState } from 'react';
+import { resolveColor } from '@components/ui/controlColor';
 import { getToneEngine } from '@engine/ToneEngine';
 import { useTrackerStore } from '@stores';
 import { useShallow } from 'zustand/react/shallow';
@@ -67,7 +68,7 @@ export const ChannelRings: React.FC<ChannelRingsProps> = ({ height = 100 }) => {
         return;
       }
 
-      ctx.fillStyle = '#000';
+      ctx.fillStyle = resolveColor('var(--color-bg)');
       ctx.fillRect(0, 0, width, height);
 
       const engine = getToneEngine();
@@ -99,7 +100,7 @@ export const ChannelRings: React.FC<ChannelRingsProps> = ({ height = 100 }) => {
         const maxRadius = Math.min(cellWidth, cellHeight) / 2 - 10;
 
         // Draw channel number (subtle)
-        ctx.fillStyle = 'var(--color-border-light)';
+        ctx.fillStyle = resolveColor('var(--color-border-light)');
         ctx.font = '8px monospace';
         ctx.fillText((ch + 1).toString(), x + 4, y + 10);
 
@@ -126,7 +127,7 @@ export const ChannelRings: React.FC<ChannelRingsProps> = ({ height = 100 }) => {
         }
 
         // Animated crosshairs
-        ctx.strokeStyle = '#111';
+        ctx.strokeStyle = resolveColor('var(--color-bg)');
         ctx.lineWidth = 1;
         ctx.beginPath();
         ctx.moveTo(centerX - 5, centerY);

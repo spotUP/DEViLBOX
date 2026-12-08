@@ -3,6 +3,7 @@
  */
 
 import React, { useRef, useEffect, useState, useCallback } from 'react';
+import { resolveColor } from '@components/ui/controlColor';
 import { getToneEngine } from '@engine/ToneEngine';
 import { useVisualizationAnimation } from '@hooks/useVisualizationAnimation';
 import { useTransportStore } from '@stores';
@@ -89,7 +90,7 @@ export const CircularVU: React.FC<CircularVUProps> = ({ height = 100 }) => {
     }
 
     // Draw outer ring
-    ctx.strokeStyle = 'var(--color-border-light)';
+    ctx.strokeStyle = resolveColor('var(--color-border-light)');
     ctx.lineWidth = 2;
     ctx.beginPath();
     ctx.arc(centerX, centerY, maxRadius, 0, Math.PI * 2);

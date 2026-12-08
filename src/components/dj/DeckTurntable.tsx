@@ -7,6 +7,7 @@
  */
 
 import React, { useRef, useEffect, useCallback, useState } from 'react';
+import { resolveColor } from '@components/ui/controlColor';
 import { useDJStore } from '@/stores/useDJStore';
 import { useViewActive } from '@hooks/useFrameGate';
 import { platterPositionSec } from './DeckCssTurntable';
@@ -34,7 +35,7 @@ function snapshotColors(el: HTMLElement, deckId: string): DeckColorsExt {
     bgSecondary: cs.getPropertyValue('--color-bg-secondary').trim()  || '#7c1a1e',
     bgTertiary:  cs.getPropertyValue('--color-bg-tertiary').trim()   || '#8c2028',
     border:      cs.getPropertyValue('--color-border').trim()        || '#581014',
-    borderLight: cs.getPropertyValue('--color-border-light').trim()  || '#403535',
+    borderLight: cs.getPropertyValue('--color-border-light').trim()  || resolveColor('var(--color-border-light)'),
     deckAccent:  deckAccent(deckId),
     deckLabel:   deckLabelSurface(deckId),
   };

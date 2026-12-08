@@ -2,6 +2,7 @@
  * RandomizeDialog - General-purpose pattern randomizer with toggleable parameters
  */
 
+import { Toggle } from '@components/controls/Toggle';
 import React, { useState, useCallback } from 'react';
 import { Dices, AlertTriangle, RefreshCw, X } from 'lucide-react';
 import { useModalClose } from '@hooks/useDialogKeyboard';
@@ -234,7 +235,7 @@ export const RandomizeDialog: React.FC<RandomizeDialogProps> = ({
   if (showOverwriteConfirm) {
     return (
       <div
-        className="fixed inset-0 bg-black/60 flex items-center justify-center z-[99990] p-4"
+        className="fixed inset-0 bg-dark-bg/60 flex items-center justify-center z-[99990] p-4"
         onClick={() => { setShowOverwriteConfirm(false); setPendingAction(null); }}
       >
         <div
@@ -250,15 +251,15 @@ export const RandomizeDialog: React.FC<RandomizeDialogProps> = ({
             Randomizing will replace all existing data in this channel.
           </div>
           <div className="flex justify-end gap-2 px-4 py-3 border-t border-ft2-border">
-            <button
+            <button data-ui="button"
               onClick={() => { setShowOverwriteConfirm(false); setPendingAction(null); }}
               className="px-4 py-2 bg-dark-bgActive hover:bg-dark-bgHover text-ft2-text border border-ft2-border rounded transition-colors"
             >
               Cancel
             </button>
-            <button
+            <button data-ui="button"
               onClick={handleConfirmOverwrite}
-              className="px-4 py-2 bg-accent-warning hover:bg-accent-warning/80 text-black rounded transition-colors font-medium"
+              className="px-4 py-2 bg-accent-warning hover:bg-accent-warning/80 text-text-inverse rounded transition-colors font-medium"
             >
               Overwrite
             </button>
@@ -269,11 +270,10 @@ export const RandomizeDialog: React.FC<RandomizeDialogProps> = ({
   }
 
   const selectClass = "w-full px-3 py-1.5 bg-dark-bgTertiary text-ft2-text border border-ft2-border rounded focus:outline-none focus:ring-2 focus:ring-accent-primary text-sm";
-  const checkboxClass = "accent-accent-primary";
 
   return (
     <div
-      className="fixed inset-0 bg-black/60 flex items-center justify-center z-[99990] p-4"
+      className="fixed inset-0 bg-dark-bg/60 flex items-center justify-center z-[99990] p-4"
       onClick={onClose}
     >
       <div
@@ -327,7 +327,7 @@ export const RandomizeDialog: React.FC<RandomizeDialogProps> = ({
           <div className="space-y-2">
             {/* Note */}
             <div className="flex items-center gap-3 p-2 bg-dark-bgTertiary rounded">
-              <input type="checkbox" checked={noteEnabled} onChange={(e) => setNoteEnabled(e.target.checked)} className={checkboxClass} />
+              <Toggle label="Note" hideLabel size="sm" value={noteEnabled} onChange={(v) => setNoteEnabled(v)} />
               <span className="text-sm text-ft2-text w-16 shrink-0">Note</span>
               <div className="flex-1 flex gap-2">
                 <CustomSelect
@@ -349,7 +349,7 @@ export const RandomizeDialog: React.FC<RandomizeDialogProps> = ({
 
             {/* Octave */}
             <div className="flex items-center gap-3 p-2 bg-dark-bgTertiary rounded">
-              <input type="checkbox" checked={octaveEnabled} onChange={(e) => setOctaveEnabled(e.target.checked)} className={checkboxClass} />
+              <Toggle label="Octave" hideLabel size="sm" value={octaveEnabled} onChange={(v) => setOctaveEnabled(v)} />
               <span className="text-sm text-ft2-text w-16 shrink-0">Octave</span>
               <div className="flex-1 flex items-center gap-2 text-sm text-ft2-textDim">
                 <span>Min</span>
@@ -371,7 +371,7 @@ export const RandomizeDialog: React.FC<RandomizeDialogProps> = ({
 
             {/* Instrument */}
             <div className="flex items-center gap-3 p-2 bg-dark-bgTertiary rounded">
-              <input type="checkbox" checked={instrumentEnabled} onChange={(e) => setInstrumentEnabled(e.target.checked)} className={checkboxClass} />
+              <Toggle label="Instr" hideLabel size="sm" value={instrumentEnabled} onChange={(v) => setInstrumentEnabled(v)} />
               <span className="text-sm text-ft2-text w-16 shrink-0">Instr</span>
               <div className="flex-1 flex items-center gap-2 text-sm text-ft2-textDim">
                 <span>Min</span>
@@ -393,7 +393,7 @@ export const RandomizeDialog: React.FC<RandomizeDialogProps> = ({
 
             {/* Volume */}
             <div className="flex items-center gap-3 p-2 bg-dark-bgTertiary rounded">
-              <input type="checkbox" checked={volumeEnabled} onChange={(e) => setVolumeEnabled(e.target.checked)} className={checkboxClass} />
+              <Toggle label="Volume" hideLabel size="sm" value={volumeEnabled} onChange={(v) => setVolumeEnabled(v)} />
               <span className="text-sm text-ft2-text w-16 shrink-0">Volume</span>
               <div className="flex-1 flex items-center gap-2 text-sm text-ft2-textDim">
                 <span>Min</span>
@@ -415,7 +415,7 @@ export const RandomizeDialog: React.FC<RandomizeDialogProps> = ({
 
             {/* Accent */}
             <div className="flex items-center gap-3 p-2 bg-dark-bgTertiary rounded">
-              <input type="checkbox" checked={accentEnabled} onChange={(e) => setAccentEnabled(e.target.checked)} className={checkboxClass} />
+              <Toggle label="Accent" hideLabel size="sm" value={accentEnabled} onChange={(v) => setAccentEnabled(v)} />
               <span className="text-sm text-ft2-text w-16 shrink-0">Accent</span>
               <div className="flex-1 flex items-center gap-2">
                 <input
@@ -430,7 +430,7 @@ export const RandomizeDialog: React.FC<RandomizeDialogProps> = ({
 
             {/* Slide */}
             <div className="flex items-center gap-3 p-2 bg-dark-bgTertiary rounded">
-              <input type="checkbox" checked={slideEnabled} onChange={(e) => setSlideEnabled(e.target.checked)} className={checkboxClass} />
+              <Toggle label="Slide" hideLabel size="sm" value={slideEnabled} onChange={(v) => setSlideEnabled(v)} />
               <span className="text-sm text-ft2-text w-16 shrink-0">Slide</span>
               <div className="flex-1 flex items-center gap-2">
                 <input
@@ -445,7 +445,7 @@ export const RandomizeDialog: React.FC<RandomizeDialogProps> = ({
 
             {/* Effects */}
             <div className="flex items-center gap-3 p-2 bg-dark-bgTertiary rounded">
-              <input type="checkbox" checked={effectsEnabled} onChange={(e) => setEffectsEnabled(e.target.checked)} className={checkboxClass} />
+              <Toggle label="Effects" hideLabel size="sm" value={effectsEnabled} onChange={(v) => setEffectsEnabled(v)} />
               <span className="text-sm text-ft2-text w-16 shrink-0">Effects</span>
               <span className="text-xs text-ft2-textDim">Random from common types (arpeggio, vol slide, etc.)</span>
             </div>
@@ -454,7 +454,7 @@ export const RandomizeDialog: React.FC<RandomizeDialogProps> = ({
 
         {/* Footer */}
         <div className="flex items-center justify-between px-4 py-3 border-t border-ft2-border bg-dark-bgTertiary">
-          <button
+          <button data-ui="button"
             onClick={() => checkOverwriteAndDo('randomize')}
             className="flex items-center gap-2 px-3 py-2 bg-dark-bgActive hover:bg-dark-bgHover text-ft2-text border border-ft2-border rounded transition-colors"
           >
@@ -463,13 +463,13 @@ export const RandomizeDialog: React.FC<RandomizeDialogProps> = ({
           </button>
 
           <div className="flex gap-2">
-            <button
+            <button data-ui="button"
               onClick={onClose}
               className="px-4 py-2 bg-dark-bgActive hover:bg-dark-bgHover text-ft2-text border border-ft2-border rounded transition-colors"
             >
               Cancel
             </button>
-            <button
+            <button data-ui="button"
               onClick={() => checkOverwriteAndDo('apply')}
               className="px-4 py-2 bg-accent-primary hover:bg-accent-primary/80 text-text-primary rounded transition-colors font-medium"
             >

@@ -110,7 +110,7 @@ export const MpkStatusBar: React.FC = () => {
           const isActive = activeSlot === n;
           const prog = programs.get(id);
           return (
-            <button
+            <button data-ui="button"
               key={id}
               onClick={() => loadProgram(id)}
               title={prog ? prog.name : `Slot ${n}`}
@@ -158,7 +158,7 @@ export const MpkStatusBar: React.FC = () => {
       <div className="flex items-center gap-1 px-3 border-l border-dark-border">
         <span className="text-[10px] font-mono uppercase tracking-wider text-text-muted">Bank</span>
         {(['A', 'B'] as const).map((b) => (
-          <button
+          <button data-ui="button"
             key={b}
             onClick={() => setBank(b)}
             className={`min-w-[28px] px-2 py-1 text-[10px] font-mono font-bold rounded border transition-colors

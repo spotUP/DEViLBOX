@@ -10,6 +10,7 @@
  */
 
 import { deckAccent, deckLabelSurface } from '@lib/deckIdentity';
+import { resolveColor } from '@components/ui/controlColor';
 import React, { useRef, useEffect, useCallback, useState } from 'react';
 import { useDJStore } from '@/stores/useDJStore';
 import { platterPositionSec } from './DeckCssTurntable';
@@ -173,10 +174,10 @@ export const DeckVinylView: React.FC<DeckVinylViewProps> = ({ deckId, size = DEF
     const el = canvas.parentElement;
     const cs = el ? getComputedStyle(el) : null;
     const bgColor = cs?.getPropertyValue('--color-bg').trim() || '#6e1418';
-    const bgSecondary = cs?.getPropertyValue('--color-bg-secondary').trim() || '#131010';
-    const bgTertiary = cs?.getPropertyValue('--color-bg-tertiary').trim() || '#1d1818';
-    const borderColor = cs?.getPropertyValue('--color-border').trim() || '#2f2525';
-    const borderLight = cs?.getPropertyValue('--color-border-light').trim() || '#403535';
+    const bgSecondary = cs?.getPropertyValue('--color-bg-secondary').trim() || resolveColor('var(--color-bg)');
+    const bgTertiary = cs?.getPropertyValue('--color-bg-tertiary').trim() || resolveColor('var(--color-bg-secondary)');
+    const borderColor = cs?.getPropertyValue('--color-border').trim() || resolveColor('var(--color-border)');
+    const borderLight = cs?.getPropertyValue('--color-border-light').trim() || resolveColor('var(--color-border-light)');
 
     // Clear
     ctx.clearRect(0, 0, w, h);

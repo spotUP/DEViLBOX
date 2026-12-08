@@ -3,6 +3,7 @@
  */
 
 import React, { useRef, useEffect, useState } from 'react';
+import { resolveColor } from '@components/ui/controlColor';
 import { getToneEngine } from '@engine/ToneEngine';
 
 interface FrequencyBarsProps {
@@ -67,7 +68,7 @@ export const FrequencyBars: React.FC<FrequencyBarsProps> = ({ height = 100 }) =>
         return;
       }
 
-      ctx.fillStyle = '#0a0a0b';
+      ctx.fillStyle = resolveColor('var(--color-bg)');
       ctx.fillRect(0, 0, width, height);
 
       const engine = getToneEngine();

@@ -259,7 +259,7 @@ export const ModlandPanel: React.FC<ModlandPanelProps> = ({ isOpen, onLoadTracke
                   {modlandDownloading.has(file.full_path) ? (
                     <Loader2 size={14} className="animate-spin text-accent-success flex-shrink-0" />
                   ) : (
-                    <button
+                    <button data-ui="button"
                       onClick={() => handleModlandLoad(file)}
                       className="flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded
                                  bg-accent-success/30 text-accent-success border border-accent-success/50
@@ -275,7 +275,7 @@ export const ModlandPanel: React.FC<ModlandPanelProps> = ({ isOpen, onLoadTracke
               ))}
 
               {modlandHasMore && (
-                <button
+                <button data-ui="button"
                   onClick={modlandLoadMore}
                   disabled={modlandLoading}
                   className="mt-2 py-2 text-xs font-mono text-text-secondary bg-dark-bgTertiary
@@ -534,7 +534,7 @@ export const HVSCPanel: React.FC<HVSCPanelProps> = ({ isOpen, onLoadTrackerModul
                       hvscDownloading.has(entry.path) ? (
                         <Loader2 size={14} className="animate-spin text-accent-primary flex-shrink-0" />
                       ) : (
-                        <button
+                        <button data-ui="button"
                           onClick={(e) => {
                             e.stopPropagation();
                             handleHVSCLoad(entry);
@@ -622,7 +622,7 @@ export const HVSCPanel: React.FC<HVSCPanelProps> = ({ isOpen, onLoadTrackerModul
                       hvscDownloading.has(entry.path) ? (
                         <Loader2 size={14} className="animate-spin text-accent-primary flex-shrink-0" />
                       ) : (
-                        <button
+                        <button data-ui="button"
                           onClick={(e) => {
                             e.stopPropagation();
                             handleHVSCLoad(entry);
@@ -1071,7 +1071,7 @@ export const OnlinePanel: React.FC<OnlinePanelProps> = ({ isOpen, onLoadTrackerM
                     <Loader2 size={14} className="animate-spin text-accent-primary flex-shrink-0" />
                   ) : (
                     <>
-                      <button
+                      <button data-ui="button"
                         onClick={(e) => { e.stopPropagation(); handlePreview(item); }}
                         className={`p-1.5 rounded transition-all flex-shrink-0 ${
                           previewingKey === item.key
@@ -1082,7 +1082,7 @@ export const OnlinePanel: React.FC<OnlinePanelProps> = ({ isOpen, onLoadTrackerM
                       >
                         {previewingKey === item.key ? <Square size={14} /> : <Play size={14} />}
                       </button>
-                      <button
+                      <button data-ui="button"
                         onClick={() => handleLoad(item)}
                         className="flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded
                                    bg-accent-primary/10 text-accent-primary border border-accent-primary/30
@@ -1099,7 +1099,7 @@ export const OnlinePanel: React.FC<OnlinePanelProps> = ({ isOpen, onLoadTrackerM
               ))}
 
               {hasMore && (
-                <button
+                <button data-ui="button"
                   onClick={loadMore}
                   disabled={loading}
                   className="mt-2 py-2 text-xs font-mono text-text-secondary bg-dark-bgTertiary

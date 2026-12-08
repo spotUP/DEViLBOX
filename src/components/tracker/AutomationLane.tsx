@@ -5,6 +5,7 @@
  */
 
 import React, { useRef, useCallback, useState, useEffect, useMemo } from 'react';
+import { resolveColor } from '@components/ui/controlColor';
 import { useAutomationStore } from '@stores/useAutomationStore';
 import { useChannelAutomationParams } from '@hooks/useChannelAutomationParams';
 import type { AutomatableParamInfo } from '@hooks/useChannelAutomationParams';
@@ -185,7 +186,7 @@ export const AutomationLane: React.FC<AutomationLaneProps> = ({
     }
 
     if (!activeCurve || activeCurve.points.length === 0) {
-      ctx.fillStyle = cs.getPropertyValue('--color-text-muted').trim() || '#4a4a5e';
+      ctx.fillStyle = cs.getPropertyValue('--color-text-muted').trim() || resolveColor('var(--color-text-muted)');
       ctx.font = '10px system-ui';
       ctx.textAlign = 'center';
       ctx.fillText('Click to add points', width / 2, height / 2 + 4);

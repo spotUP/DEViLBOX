@@ -88,7 +88,7 @@ export const LinkSyncPanel: React.FC<LinkSyncPanelProps> = ({
         </div>
 
         {/* Enable Toggle */}
-        <button
+        <button data-ui="button"
           onClick={handleEnableToggle}
           className={`flex items-center gap-1.5 px-2 py-1 rounded text-xs font-bold transition-colors ${
             isEnabled
@@ -116,7 +116,7 @@ export const LinkSyncPanel: React.FC<LinkSyncPanelProps> = ({
             <div className="flex items-center gap-1.5">
               <div
                 className={`w-2 h-2 rounded-full ${
-                  linkState.isPlaying ? 'bg-green-500 animate-pulse' : 'bg-ft2-textDim'
+                  linkState.isPlaying ? 'bg-accent-success animate-pulse' : 'bg-ft2-textDim'
                 }`}
               />
               <span className="text-ft2-textDim">
@@ -168,12 +168,12 @@ export const LinkSyncPanel: React.FC<LinkSyncPanelProps> = ({
 
           {/* Transport Controls */}
           <div className="flex gap-2">
-            <button
+            <button data-ui="button"
               onClick={handlePlayToggle}
               className={`flex-1 flex items-center justify-center gap-2 px-3 py-2 rounded font-bold text-xs transition-colors ${
                 linkState.isPlaying
-                  ? 'bg-red-500 hover:bg-red-600 text-text-primary'
-                  : 'bg-green-500 hover:bg-green-600 text-text-primary'
+                  ? 'bg-accent-error hover:bg-accent-error text-text-primary'
+                  : 'bg-accent-success hover:bg-accent-success text-text-primary'
               }`}
             >
               {linkState.isPlaying ? (
@@ -189,7 +189,7 @@ export const LinkSyncPanel: React.FC<LinkSyncPanelProps> = ({
               )}
             </button>
 
-            <button
+            <button data-ui="button"
               onClick={handleBeatAlign}
               className="px-3 py-2 bg-ft2-header border border-ft2-border hover:border-ft2-highlight text-ft2-text rounded font-bold text-xs transition-colors"
               title="Align to beat boundary"
