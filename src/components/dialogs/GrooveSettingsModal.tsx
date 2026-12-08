@@ -8,6 +8,7 @@ import { X, Info } from 'lucide-react';
 import { useModalClose } from '@hooks/useDialogKeyboard';
 import { useGrooveSettings, GROOVE_TEMPLATES, GROOVE_CATEGORIES, GROOVE_RESOLUTIONS } from '@hooks/dialogs/useGrooveSettings';
 
+import { Button } from '../ui/Button';
 interface GrooveSettingsModalProps {
   onClose: () => void;
 }
@@ -35,12 +36,12 @@ export const GrooveSettingsModal: React.FC<GrooveSettingsModalProps> = ({ onClos
           <div className="flex items-center gap-2">
             <h2 className="text-ft2-highlight font-bold text-sm tracking-widest uppercase">Groove & Swing Settings</h2>
           </div>
-          <button
+          <Button variant="ghost" size="sm"
             onClick={onClose}
             className="p-1 hover:bg-ft2-border transition-colors text-ft2-text hover:text-ft2-highlight focus:outline-none"
           >
             <X size={18} />
-          </button>
+          </Button>
         </div>
 
         {/* Content */}
@@ -64,12 +65,12 @@ export const GrooveSettingsModal: React.FC<GrooveSettingsModalProps> = ({ onClos
                       </div>
                       <div className="grid grid-cols-1 gap-1 pt-1">
                         {grooves.map(groove => (
-                          <button
+                          <Button variant="default" size="sm"
                             key={groove.id}
                             onClick={() => setGrooveTemplate(groove.id)}
                             className={`w-full text-left px-3 py-2 text-xs font-mono transition-all rounded ${
                               groove.id === grooveTemplateId
-                                ? 'bg-accent-primary text-text-primary font-bold shadow-glow-sm'
+                                ? 'bg-accent-primary text-text-primary shadow-glow-sm'
                                 : 'text-text-secondary hover:bg-dark-bgHover hover:text-text-primary bg-dark-bgSecondary border border-transparent hover:border-ft2-border'
                             }`}
                           >
@@ -82,7 +83,7 @@ export const GrooveSettingsModal: React.FC<GrooveSettingsModalProps> = ({ onClos
                                 {groove.description}
                               </div>
                             )}
-                          </button>
+                          </Button>
                         ))}
                       </div>
                     </div>
@@ -143,18 +144,18 @@ export const GrooveSettingsModal: React.FC<GrooveSettingsModalProps> = ({ onClos
               <h3 className="text-ft2-highlight text-xs font-bold tracking-wider uppercase">Swing Resolution</h3>
               <div className="grid grid-cols-3 gap-2">
                 {GROOVE_RESOLUTIONS.map(({ steps, label }) => (
-                  <button data-ui="button"
+                  <Button variant="default" size="sm"
                     key={steps}
                     onClick={() => setGrooveSteps(steps)}
                     className={`px-2 py-2 text-[10px] font-mono border rounded transition-all ${
                       grooveSteps === steps
-                        ? 'bg-accent-primary border-accent-primary text-text-primary font-bold'
+                        ? 'bg-accent-primary border-accent-primary text-text-primary'
                         : 'bg-dark-bgTertiary border-ft2-border text-text-secondary hover:border-text-muted'
                     }`}
                   >
                     {label}
                     <div className="text-[8px] opacity-60">({steps} stp)</div>
-                  </button>
+                  </Button>
                 ))}
               </div>
               <p className="text-[10px] text-text-muted italic leading-relaxed">
@@ -201,12 +202,12 @@ export const GrooveSettingsModal: React.FC<GrooveSettingsModalProps> = ({ onClos
             <Info size={12} className="text-ft2-highlight" />
             <span>Groove affects all patterns globally</span>
           </div>
-          <button data-ui="button"
+          <Button variant="primary" size="sm"
             onClick={onClose}
-            className="px-6 py-1.5 bg-accent-primary border border-accent-primary text-text-primary text-xs font-bold hover:bg-accent-secondary hover:border-accent-secondary transition-all rounded shadow-glow-sm focus:outline-none uppercase tracking-widest"
+            className="px-6 py-1.5 bg-accent-primary border border-accent-primary text-text-primary text-xs hover:bg-accent-secondary hover:border-accent-secondary transition-all rounded shadow-glow-sm focus:outline-none uppercase tracking-widest"
           >
             Accept
-          </button>
+          </Button>
         </div>
       </div>
     </div>

@@ -45,6 +45,7 @@ interface ModlandPanelProps {
 }
 
 import { DownloadProgressBorder, useDownloadProgress } from './downloadProgress';
+import { Button } from '../ui/Button';
 const MODLAND_LIMIT = 50;
 
 export const ModlandPanel: React.FC<ModlandPanelProps> = ({ isOpen, onLoadTrackerModule, onClose }) => {
@@ -259,7 +260,7 @@ export const ModlandPanel: React.FC<ModlandPanelProps> = ({ isOpen, onLoadTracke
                   {modlandDownloading.has(file.full_path) ? (
                     <Loader2 size={14} className="animate-spin text-accent-success flex-shrink-0" />
                   ) : (
-                    <button data-ui="button"
+                    <Button variant="ghost" size="sm"
                       onClick={() => handleModlandLoad(file)}
                       className="flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded
                                  bg-accent-success/30 text-accent-success border border-accent-success/50
@@ -268,14 +269,14 @@ export const ModlandPanel: React.FC<ModlandPanelProps> = ({ isOpen, onLoadTracke
                     >
                       <Download size={12} />
                       Load
-                    </button>
+                    </Button>
                   )}
                   {modlandDownloading.has(file.full_path) && <DownloadProgressBorder progress={modlandProgress.progress[file.full_path]} />}
                 </div>
               ))}
 
               {modlandHasMore && (
-                <button data-ui="button"
+                <Button variant="default" size="sm"
                   onClick={modlandLoadMore}
                   disabled={modlandLoading}
                   className="mt-2 py-2 text-xs font-mono text-text-secondary bg-dark-bgTertiary
@@ -289,7 +290,7 @@ export const ModlandPanel: React.FC<ModlandPanelProps> = ({ isOpen, onLoadTracke
                   ) : (
                     'Load more results'
                   )}
-                </button>
+                </Button>
               )}
             </>
           )}
@@ -534,7 +535,7 @@ export const HVSCPanel: React.FC<HVSCPanelProps> = ({ isOpen, onLoadTrackerModul
                       hvscDownloading.has(entry.path) ? (
                         <Loader2 size={14} className="animate-spin text-accent-primary flex-shrink-0" />
                       ) : (
-                        <button data-ui="button"
+                        <Button variant="ghost" size="sm"
                           onClick={(e) => {
                             e.stopPropagation();
                             handleHVSCLoad(entry);
@@ -546,7 +547,7 @@ export const HVSCPanel: React.FC<HVSCPanelProps> = ({ isOpen, onLoadTrackerModul
                         >
                           <Download size={12} />
                           Load
-                        </button>
+                        </Button>
                       )
                     )}
                   </div>
@@ -622,7 +623,7 @@ export const HVSCPanel: React.FC<HVSCPanelProps> = ({ isOpen, onLoadTrackerModul
                       hvscDownloading.has(entry.path) ? (
                         <Loader2 size={14} className="animate-spin text-accent-primary flex-shrink-0" />
                       ) : (
-                        <button data-ui="button"
+                        <Button variant="ghost" size="sm"
                           onClick={(e) => {
                             e.stopPropagation();
                             handleHVSCLoad(entry);
@@ -634,7 +635,7 @@ export const HVSCPanel: React.FC<HVSCPanelProps> = ({ isOpen, onLoadTrackerModul
                         >
                           <Download size={12} />
                           Load
-                        </button>
+                        </Button>
                       )
                     )}
                   </div>
@@ -1071,7 +1072,7 @@ export const OnlinePanel: React.FC<OnlinePanelProps> = ({ isOpen, onLoadTrackerM
                     <Loader2 size={14} className="animate-spin text-accent-primary flex-shrink-0" />
                   ) : (
                     <>
-                      <button data-ui="button"
+                      <Button variant="ghost" size="sm"
                         onClick={(e) => { e.stopPropagation(); handlePreview(item); }}
                         className={`p-1.5 rounded transition-all flex-shrink-0 ${
                           previewingKey === item.key
@@ -1081,8 +1082,8 @@ export const OnlinePanel: React.FC<OnlinePanelProps> = ({ isOpen, onLoadTrackerM
                         title={previewingKey === item.key ? 'Stop preview' : 'Preview'}
                       >
                         {previewingKey === item.key ? <Square size={14} /> : <Play size={14} />}
-                      </button>
-                      <button data-ui="button"
+                      </Button>
+                      <Button variant="ghost" size="sm"
                         onClick={() => handleLoad(item)}
                         className="flex items-center gap-1 px-3 py-1.5 text-xs font-medium rounded
                                    bg-accent-primary/10 text-accent-primary border border-accent-primary/30
@@ -1091,7 +1092,7 @@ export const OnlinePanel: React.FC<OnlinePanelProps> = ({ isOpen, onLoadTrackerM
                       >
                         <Download size={12} />
                         Load
-                      </button>
+                      </Button>
                     </>
                   )}
                   {downloading.has(item.key) && <DownloadProgressBorder progress={downloadProgress.progress[item.key]} />}
@@ -1099,7 +1100,7 @@ export const OnlinePanel: React.FC<OnlinePanelProps> = ({ isOpen, onLoadTrackerM
               ))}
 
               {hasMore && (
-                <button data-ui="button"
+                <Button variant="default" size="sm"
                   onClick={loadMore}
                   disabled={loading}
                   className="mt-2 py-2 text-xs font-mono text-text-secondary bg-dark-bgTertiary
@@ -1113,7 +1114,7 @@ export const OnlinePanel: React.FC<OnlinePanelProps> = ({ isOpen, onLoadTrackerM
                   ) : (
                     'Load more results'
                   )}
-                </button>
+                </Button>
               )}
             </>
           )}

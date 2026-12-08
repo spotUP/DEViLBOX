@@ -79,13 +79,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
           <h2 className="font-bold text-lg text-text-primary">
             {mode === 'login' ? 'Login to DEViLBOX' : 'Create Account'}
           </h2>
-          <button
+          <Button variant="default" size="sm"
             onClick={onClose}
             className="p-1 hover:bg-dark-bgHover rounded transition-colors"
             aria-label="Close"
           >
             <X size={20} />
-          </button>
+          </Button>
         </div>
 
         {/* Content */}
@@ -175,13 +175,13 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
           )}
 
           {/* Submit button */}
-          <button data-ui="button"
+          <Button variant="primary" size="sm"
             type="submit"
             disabled={isLoading || (mode === 'signup' && password !== confirmPassword)}
-            className="w-full py-3 bg-accent-primary hover:bg-accent-primary/90 disabled:bg-accent-primary/50 disabled:cursor-not-allowed text-text-primary font-bold rounded transition-colors"
+            className="w-full py-3 bg-accent-primary hover:bg-accent-primary/90 disabled:bg-accent-primary/50 disabled:cursor-not-allowed text-text-primary rounded transition-colors"
           >
             {isLoading ? 'Please wait...' : mode === 'login' ? 'Login' : 'Create Account'}
-          </button>
+          </Button>
 
           {canUsePasskey && (
             <>
@@ -210,7 +210,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
 
           {/* Toggle mode */}
           <div className="text-center pt-2">
-            <button
+            <Button variant="ghost" size="sm"
               type="button"
               onClick={() => {
                 setMode(mode === 'login' ? 'signup' : 'login');
@@ -221,7 +221,7 @@ export const AuthModal: React.FC<AuthModalProps> = ({ isOpen, onClose, onSuccess
               {mode === 'login'
                 ? "Don't have an account? Sign up"
                 : 'Already have an account? Login'}
-            </button>
+            </Button>
           </div>
         </form>
       </div>

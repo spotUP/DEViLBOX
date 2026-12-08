@@ -92,13 +92,13 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
           <h2 className="text-lg font-bold text-text-primary">
             {pickMode ? 'Load Patch' : mode === 'load' ? 'Load Module' : 'Save Module'}
           </h2>
-          <button
+          <Button variant="ghost" size="sm"
             onClick={onClose}
             className="text-text-muted hover:text-text-primary"
             aria-label="Close"
           >
             <X size={18} />
-          </button>
+          </Button>
         </div>
 
         {/* Full current path, untruncated, selectable */}
@@ -107,27 +107,27 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
             data-testid="file-browser-path"
             className="flex-shrink-0 flex items-start gap-1.5 px-4 py-2 bg-dark-bgTertiary border-b border-dark-border text-[10px] font-mono text-text-muted select-text break-all"
           >
-            <button
+            <Button variant="ghost" size="sm"
               type="button"
               aria-label="Go to top folder"
               className="shrink-0 mt-px hover:text-accent-primary"
               onClick={() => nav.setCurrentPath(nav.currentPath.startsWith('/') ? '/' : '')}
             >
               <FolderOpen size={12} />
-            </button>
+            </Button>
             <span>
               {nav.currentPath.startsWith('/') && '/'}
               {nav.currentPath.split('/').filter(Boolean).map((part, i, parts) => {
                 const target = (nav.currentPath.startsWith('/') ? '/' : '') + parts.slice(0, i + 1).join('/');
                 return (
                   <span key={target}>
-                    <button
+                    <Button variant="ghost" size="sm"
                       type="button"
                       className="hover:text-accent-primary hover:underline"
                       onClick={() => nav.setCurrentPath(target)}
                     >
                       {part}
-                    </button>
+                    </Button>
                     {i < parts.length - 1 && '/'}
                   </span>
                 );
@@ -139,7 +139,7 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
         {/* View Mode Tabs */}
         <div className="flex-shrink-0 flex border-b border-dark-border bg-dark-bgTertiary">
           {/* Demo Files Tab */}
-          <button
+          <Button variant="default" size="sm"
             onClick={() => {
               setFileSource('demo');
               nav.setSelectedFile(null);
@@ -152,11 +152,11 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
           >
             <HardDrive size={14} />
             Demo Files
-          </button>
+          </Button>
 
           {/* Cloud Files Tab - only shown when logged in */}
           {!pickMode && nav.user && nav.isServerAvailable && (
-            <button
+            <Button variant="default" size="sm"
               onClick={() => {
                 setFileSource('cloud');
                 nav.setSelectedFile(null);
@@ -170,12 +170,12 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
             >
               <Cloud size={14} />
               My Files
-            </button>
+            </Button>
           )}
 
           {/* Online Tab — unified Modland + HVSC (only in load mode) */}
           {!pickMode && mode === 'load' && onLoadTrackerModule && (
-            <button
+            <Button variant="default" size="sm"
               onClick={() => {
                 setFileSource('online');
                 nav.setSelectedFile(null);
@@ -188,7 +188,7 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
             >
               <Globe size={14} />
               Online
-            </button>
+            </Button>
           )}
 
           {/* Spacer */}
@@ -209,22 +209,22 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
             </div>
           )}
           {!pickMode && mode === 'load' && (
-            <button
+            <Button variant="ghost" size="sm"
               onClick={nav.handleBrowseFiles}
               className="px-4 py-2 text-sm font-medium text-text-muted hover:text-text-primary transition-colors"
             >
               Browse Files...
-            </button>
+            </Button>
           )}
           
           {/* Open Folder button (when Web FS API available) */}
           {!pickMode && !hasElectronFS() && fileSource === 'demo' && (
-            <button
+            <Button variant="ghost" size="sm"
               onClick={nav.handleRequestFilesystemAccess}
               className="px-4 py-2 text-sm font-medium text-text-muted hover:text-text-primary transition-colors"
             >
               {nav.hasFilesystemAccess ? 'Filesystem' : 'Open Folder...'}
-            </button>
+            </Button>
           )}
         </div>
 
@@ -240,13 +240,13 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
               className="flex-1 bg-transparent text-text-primary text-sm placeholder:text-text-muted outline-none"
             />
             {nav.searchQuery && (
-              <button
+              <Button variant="ghost" size="sm"
                 onClick={() => nav.setSearchQuery('')}
                 className="text-text-muted hover:text-text-primary shrink-0"
                 aria-label="Clear search"
               >
                 <X size={14} />
-              </button>
+              </Button>
             )}
           </div>
         )}
@@ -285,12 +285,12 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
                   <p className="mb-4 text-sm text-center max-w-md">
                     Create a free account to save your songs to the cloud and access them from any device.
                   </p>
-                  <button
+                  <Button variant="ghost" size="sm"
                     onClick={() => setFileSource('demo')}
                     className="px-4 py-2 text-text-muted hover:text-text-primary"
                   >
                     View Demo Files Instead
-                  </button>
+                  </Button>
                 </div>
               ) : nav.files.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-16 text-text-muted">
@@ -308,17 +308,17 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
                     <>
                       <p className="mb-4">No files found</p>
                       {!hasElectronFS() && !nav.hasServerFS && !nav.hasFilesystemAccess && (
-                        <button data-ui="button"
+                        <Button variant="default" size="sm"
                           onClick={nav.handleRequestFilesystemAccess}
                           className="px-4 py-2 bg-accent-primary text-text-primary rounded hover:bg-dark-bgHover"
                         >
                           Open Folder
-                        </button>
+                        </Button>
                       )}
                     </>
                   )}
                   {hasElectronFS() && !nav.electronDirectory && fileSource === 'demo' && (
-                    <button data-ui="button"
+                    <Button variant="default" size="sm"
                       onClick={async () => {
                         if (window.electron?.fs) {
                           const dir = await window.electron.fs.openDirectory();
@@ -332,7 +332,7 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
                       className="px-4 py-2 bg-accent-primary text-text-primary rounded hover:bg-dark-bgHover"
                     >
                       Select Folder
-                    </button>
+                    </Button>
                   )}
                 </div>
               ) : (
@@ -409,7 +409,7 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
                       </div>
                       {/* Version history button for cloud files */}
                       {file.source === 'cloud' && file.cloudId && (
-                        <button
+                        <Button variant="ghost" size="sm"
                           onClick={(e) => {
                             e.stopPropagation();
                             nav.loadRevisions(file.cloudId!, file.name);
@@ -419,9 +419,9 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
                           aria-label="Version History"
                         >
                           <History size={14} />
-                        </button>
+                        </Button>
                       )}
-                      {!pickMode && <button
+                      {!pickMode && <Button variant="ghost" size="sm"
                         onClick={(e) => {
                           e.stopPropagation();
                           nav.handleDelete(file);
@@ -431,7 +431,7 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
                         aria-label="Delete"
                       >
                         <Trash2 size={14} />
-                      </button>}
+                      </Button>}
                     </div>
                   ))}
                 </div>
@@ -452,14 +452,14 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
             />
           )}
           <div className="flex-1" />
-          <button
+          <Button variant="ghost" size="sm"
             onClick={onClose}
             className="px-4 py-2 text-text-muted hover:text-text-primary"
           >
             {fileSource === 'online' ? 'Close' : 'Cancel'}
-          </button>
+          </Button>
           {fileSource !== 'online' && (
-            <button data-ui="button"
+            <Button variant="default" size="sm"
               onClick={mode === 'load' ? () => nav.handleLoad() : nav.handleSave}
               disabled={mode === 'load' && (!nav.selectedFile || nav.selectedFile.isDirectory)}
               className={`flex items-center gap-2 px-6 py-2 rounded font-medium ${
@@ -470,7 +470,7 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
             >
               {fileSource === 'cloud' && <Cloud size={16} />}
               {mode === 'load' ? 'Load' : (fileSource === 'cloud' ? 'Save to Cloud' : 'Save')}
-            </button>
+            </Button>
           )}
         </div>
       </div>
@@ -485,12 +485,12 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
                 <History size={18} className="text-accent-primary" />
                 <span className="font-semibold text-text-primary">Version History</span>
               </div>
-              <button
+              <Button variant="ghost" size="sm"
                 onClick={nav.closeRevisions}
                 className="text-text-muted hover:text-text-primary"
               >
                 <X size={18} />
-              </button>
+              </Button>
             </div>
 
             {/* File info */}
@@ -526,14 +526,14 @@ export const FileBrowser: React.FC<FileBrowserProps> = ({
                           {new Date(rev.createdAt).toLocaleString()}
                         </div>
                       </div>
-                      <button data-ui="button"
+                      <Button variant="ghost" size="sm"
                         onClick={() => nav.handleRestoreRevision(rev.revisionNumber)}
                         disabled={nav.revisionsLoading}
                         className="flex items-center gap-1 px-3 py-1.5 bg-accent-primary/20 text-accent-primary hover:bg-accent-primary/30 rounded text-sm font-medium disabled:opacity-50"
                       >
                         <RotateCcw size={14} />
                         Restore
-                      </button>
+                      </Button>
                     </div>
                   ))}
                 </div>

@@ -9,6 +9,7 @@ import React, { useState, useEffect } from 'react';
 import { X, Share, Plus, Square } from 'lucide-react';
 import { useModalClose } from '@hooks/useDialogKeyboard';
 
+import { Button } from '../ui/Button';
 interface AddToHomeScreenModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -74,13 +75,13 @@ export const AddToHomeScreenModal: React.FC<AddToHomeScreenModalProps> = ({
         {/* Header */}
         <div className="flex items-center justify-between p-4 border-b border-dark-border bg-dark-bgSecondary">
           <h2 className="font-bold text-lg text-text-primary">Add to Home Screen</h2>
-          <button
+          <Button variant="default" size="sm"
             onClick={onClose}
             className="p-1 hover:bg-dark-bgHover rounded transition-colors"
             aria-label="Close"
           >
             <X size={20} />
-          </button>
+          </Button>
         </div>
 
         {/* Content */}
@@ -144,13 +145,13 @@ export const AddToHomeScreenModal: React.FC<AddToHomeScreenModalProps> = ({
                 Install DEViLBOX as a standalone app for the best experience:
               </p>
 
-              <button data-ui="button"
+              <Button variant="primary" size="sm"
                 onClick={handleInstallClick}
-                className="w-full flex items-center justify-center gap-3 px-6 py-4 bg-accent-primary hover:bg-accent-primary/90 text-text-primary font-bold rounded-lg transition-colors"
+                className="w-full flex items-center justify-center gap-3 px-6 py-4 bg-accent-primary hover:bg-accent-primary/90 text-text-primary rounded-lg transition-colors"
               >
                 <Square size={20} />
                 Install DEViLBOX
-              </button>
+              </Button>
 
               <div className="bg-accent-highlight/10 border border-accent-highlight/30 rounded p-3 mt-4">
                 <p className="text-xs text-accent-highlight">
@@ -172,12 +173,12 @@ export const AddToHomeScreenModal: React.FC<AddToHomeScreenModalProps> = ({
 
         {/* Footer */}
         <div className="p-4 border-t border-dark-border bg-dark-bgSecondary">
-          <button data-ui="button"
+          <Button variant="default" size="sm"
             onClick={onClose}
             className="w-full px-4 py-2 bg-dark-bgHover hover:bg-dark-border text-text-primary font-medium rounded transition-colors"
           >
             Close
-          </button>
+          </Button>
         </div>
       </div>
     </>

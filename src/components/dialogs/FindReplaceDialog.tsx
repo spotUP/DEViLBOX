@@ -174,7 +174,7 @@ export const FindReplaceDialog: React.FC<FindReplaceDialogProps> = ({ isOpen, on
         {/* Search type */}
         <div className="flex gap-2">
           {(['note', 'instrument', 'effect'] as SearchType[]).map(type => (
-            <button data-ui="button"
+            <Button variant="default" size="sm"
               key={type}
               onClick={() => setSearchType(type)}
               className={`flex-1 px-3 py-2 text-xs rounded transition-colors ${
@@ -184,7 +184,7 @@ export const FindReplaceDialog: React.FC<FindReplaceDialogProps> = ({ isOpen, on
               }`}
             >
               {type.charAt(0).toUpperCase() + type.slice(1)}
-            </button>
+            </Button>
           ))}
         </div>
 

@@ -314,8 +314,8 @@ export const CleanupDialog: React.FC<CleanupDialogProps> = ({ isOpen, onClose })
               ) : (
                 <>
                   <div className="flex items-center gap-2 px-3 py-1">
-                    <button onClick={selectAllLoopTails} className="text-[10px] text-accent-primary hover:underline">Select all</button>
-                    <button onClick={deselectAllLoopTails} className="text-[10px] text-text-muted hover:underline">Deselect</button>
+                    <Button variant="ghost" size="sm" onClick={selectAllLoopTails} className="text-[10px] text-accent-primary hover:underline">Select all</Button>
+                    <Button variant="ghost" size="sm" onClick={deselectAllLoopTails} className="text-[10px] text-text-muted hover:underline">Deselect</Button>
                     <span className="text-[10px] text-text-muted ml-auto">
                       {formatBytes(report.loopTails.reduce((s, t) => s + t.tailBytes, 0))} reclaimable
                     </span>

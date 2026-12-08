@@ -10,6 +10,7 @@ import { MacroSlotsPanel } from '../tracker/MacroSlotsPanel';
 import { Sliders, Shuffle, Download, X, ArrowUpDown, Maximize2, Minimize2, Copy, Calculator, BookOpen } from 'lucide-react';
 import { CustomSelect } from '@components/common/CustomSelect';
 
+import { Button } from '../ui/Button';
 interface AdvancedEditModalProps {
   onClose: () => void;
   onShowScaleVolume?: (scope: 'block' | 'track' | 'pattern') => void;
@@ -64,26 +65,26 @@ export const AdvancedEditModal: React.FC<AdvancedEditModalProps> = ({
             <Sliders size={18} className="text-accent-primary" />
             <h2 className="text-lg font-bold text-ft2-text">FT2 Advanced Edit</h2>
           </div>
-          <button
+          <Button variant="default" size="sm"
             onClick={onClose}
             className="p-1 hover:bg-dark-bgHover rounded transition-colors text-ft2-textDim hover:text-ft2-text"
             title="Close"
           >
             <X size={20} />
-          </button>
+          </Button>
         </div>
 
         {/* Body */}
         <div className="flex-1 overflow-y-auto p-4 space-y-4 bg-dark-bg">
           {/* Volume Operations */}
           <div className="border border-ft2-border rounded">
-            <button
+            <Button variant="default" size="sm"
               onClick={() => toggleSection('volume')}
               className="w-full px-3 py-2 bg-dark-bgTertiary hover:bg-dark-bgHover text-left text-sm font-medium text-ft2-text flex items-center justify-between transition-colors"
             >
               <span>Volume Operations</span>
               <span>{expandedSection === 'volume' ? '▼' : '▶'}</span>
-            </button>
+            </Button>
             {expandedSection === 'volume' && (
               <div className="p-3 space-y-2 bg-dark-bgSecondary">
                 <div className="text-xs text-ft2-textDim mb-2">
@@ -91,44 +92,44 @@ export const AdvancedEditModal: React.FC<AdvancedEditModalProps> = ({
                 </div>
 
                 <div className="grid grid-cols-2 gap-2">
-                  <button data-ui="button"
+                  <Button variant="primary" size="sm"
                     onClick={() => onShowScaleVolume?.('block')}
                     disabled={!hasSelection}
                     className="px-3 py-1.5 text-xs bg-accent-primary hover:bg-accent-primary/80 text-text-primary rounded disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
                   >
                     Scale Block
-                  </button>
-                  <button data-ui="button"
+                  </Button>
+                  <Button variant="primary" size="sm"
                     onClick={() => onShowFadeVolume?.('block')}
                     disabled={!hasSelection}
                     className="px-3 py-1.5 text-xs bg-accent-primary hover:bg-accent-primary/80 text-text-primary rounded disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
                   >
                     Fade Block
-                  </button>
-                  <button data-ui="button"
+                  </Button>
+                  <Button variant="primary" size="sm"
                     onClick={() => onShowScaleVolume?.('track')}
                     className="px-3 py-1.5 text-xs bg-accent-primary hover:bg-accent-primary/80 text-text-primary rounded transition-colors"
                   >
                     Scale Track
-                  </button>
-                  <button data-ui="button"
+                  </Button>
+                  <Button variant="primary" size="sm"
                     onClick={() => onShowFadeVolume?.('track')}
                     className="px-3 py-1.5 text-xs bg-accent-primary hover:bg-accent-primary/80 text-text-primary rounded transition-colors"
                   >
                     Fade Track
-                  </button>
-                  <button data-ui="button"
+                  </Button>
+                  <Button variant="primary" size="sm"
                     onClick={() => onShowScaleVolume?.('pattern')}
                     className="px-3 py-1.5 text-xs bg-accent-primary hover:bg-accent-primary/80 text-text-primary rounded transition-colors"
                   >
                     Scale Pattern
-                  </button>
-                  <button data-ui="button"
+                  </Button>
+                  <Button variant="primary" size="sm"
                     onClick={() => onShowFadeVolume?.('pattern')}
                     className="px-3 py-1.5 text-xs bg-accent-primary hover:bg-accent-primary/80 text-text-primary rounded transition-colors"
                   >
                     Fade Pattern
-                  </button>
+                  </Button>
                 </div>
               </div>
             )}
@@ -136,7 +137,7 @@ export const AdvancedEditModal: React.FC<AdvancedEditModalProps> = ({
 
           {/* Block Operations */}
           <div className="border border-ft2-border rounded">
-            <button
+            <Button variant="default" size="sm"
               onClick={() => toggleSection('blockops')}
               className="w-full px-3 py-2 bg-dark-bgTertiary hover:bg-dark-bgHover text-left text-sm font-medium text-ft2-text flex items-center justify-between transition-colors"
             >
@@ -145,7 +146,7 @@ export const AdvancedEditModal: React.FC<AdvancedEditModalProps> = ({
                 Block Operations
               </span>
               <span>{expandedSection === 'blockops' ? '▼' : '▶'}</span>
-            </button>
+            </Button>
             {expandedSection === 'blockops' && (
               <div className="p-3 space-y-2 bg-dark-bgSecondary">
                 <div className="text-xs text-ft2-textDim mb-2">
@@ -153,38 +154,38 @@ export const AdvancedEditModal: React.FC<AdvancedEditModalProps> = ({
                 </div>
 
                 <div className="grid grid-cols-2 gap-2">
-                  <button data-ui="button"
+                  <Button variant="primary" size="sm"
                     onClick={onReverse}
                     disabled={!hasSelection}
                     className="px-3 py-1.5 text-xs bg-accent-primary hover:bg-accent-primary/80 text-text-primary rounded disabled:opacity-30 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1"
                   >
                     <ArrowUpDown size={12} />
                     Reverse
-                  </button>
-                  <button data-ui="button"
+                  </Button>
+                  <Button variant="primary" size="sm"
                     onClick={onDuplicate}
                     disabled={!hasSelection}
                     className="px-3 py-1.5 text-xs bg-accent-primary hover:bg-accent-primary/80 text-text-primary rounded disabled:opacity-30 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1"
                   >
                     <Copy size={12} />
                     Duplicate
-                  </button>
-                  <button data-ui="button"
+                  </Button>
+                  <Button variant="primary" size="sm"
                     onClick={onExpand}
                     disabled={!hasSelection}
                     className="px-3 py-1.5 text-xs bg-accent-primary hover:bg-accent-primary/80 text-text-primary rounded disabled:opacity-30 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1"
                   >
                     <Maximize2 size={12} />
                     Expand 2x
-                  </button>
-                  <button data-ui="button"
+                  </Button>
+                  <Button variant="primary" size="sm"
                     onClick={onShrink}
                     disabled={!hasSelection}
                     className="px-3 py-1.5 text-xs bg-accent-primary hover:bg-accent-primary/80 text-text-primary rounded disabled:opacity-30 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-1"
                   >
                     <Minimize2 size={12} />
                     Shrink 2x
-                  </button>
+                  </Button>
                 </div>
 
                 {/* Math Operations */}
@@ -213,34 +214,34 @@ export const AdvancedEditModal: React.FC<AdvancedEditModalProps> = ({
                     />
                   </div>
                   <div className="grid grid-cols-4 gap-1">
-                    <button data-ui="button"
+                    <Button variant="ghost" size="sm"
                       onClick={() => onMath?.('add', mathValue, mathColumn)}
                       disabled={!hasSelection}
                       className="px-2 py-1 text-xs bg-accent-success hover:bg-accent-success text-text-primary rounded disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
                     >
                       +
-                    </button>
-                    <button data-ui="button"
+                    </Button>
+                    <Button variant="ghost" size="sm"
                       onClick={() => onMath?.('sub', mathValue, mathColumn)}
                       disabled={!hasSelection}
                       className="px-2 py-1 text-xs bg-accent-success hover:bg-accent-success text-text-primary rounded disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
                     >
                       −
-                    </button>
-                    <button data-ui="button"
+                    </Button>
+                    <Button variant="ghost" size="sm"
                       onClick={() => onMath?.('mul', mathValue, mathColumn)}
                       disabled={!hasSelection}
                       className="px-2 py-1 text-xs bg-accent-success hover:bg-accent-success text-text-primary rounded disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
                     >
                       ×
-                    </button>
-                    <button data-ui="button"
+                    </Button>
+                    <Button variant="ghost" size="sm"
                       onClick={() => onMath?.('div', mathValue, mathColumn)}
                       disabled={!hasSelection}
                       className="px-2 py-1 text-xs bg-accent-success hover:bg-accent-success text-text-primary rounded disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
                     >
                       ÷
-                    </button>
+                    </Button>
                   </div>
                 </div>
 
@@ -253,7 +254,7 @@ export const AdvancedEditModal: React.FC<AdvancedEditModalProps> = ({
 
           {/* Instrument Remapping */}
           <div className="border border-ft2-border rounded">
-            <button
+            <Button variant="default" size="sm"
               onClick={() => toggleSection('remap')}
               className="w-full px-3 py-2 bg-dark-bgTertiary hover:bg-dark-bgHover text-left text-sm font-medium text-ft2-text flex items-center justify-between transition-colors"
             >
@@ -262,7 +263,7 @@ export const AdvancedEditModal: React.FC<AdvancedEditModalProps> = ({
                 Instrument Remap
               </span>
               <span>{expandedSection === 'remap' ? '▼' : '▶'}</span>
-            </button>
+            </Button>
             {expandedSection === 'remap' && (
               <div className="p-3 space-y-2 bg-dark-bgSecondary">
                 <div className="text-xs text-ft2-textDim mb-2">
@@ -270,31 +271,31 @@ export const AdvancedEditModal: React.FC<AdvancedEditModalProps> = ({
                 </div>
 
                 <div className="grid grid-cols-2 gap-2">
-                  <button data-ui="button"
+                  <Button variant="ghost" size="sm"
                     onClick={() => onShowRemapInstrument?.('block')}
                     disabled={!hasSelection}
                     className="px-3 py-1.5 text-xs bg-accent-secondary hover:bg-accent-secondary/80 text-text-primary rounded disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
                   >
                     Remap Block
-                  </button>
-                  <button data-ui="button"
+                  </Button>
+                  <Button variant="ghost" size="sm"
                     onClick={() => onShowRemapInstrument?.('track')}
                     className="px-3 py-1.5 text-xs bg-accent-secondary hover:bg-accent-secondary/80 text-text-primary rounded transition-colors"
                   >
                     Remap Track
-                  </button>
-                  <button data-ui="button"
+                  </Button>
+                  <Button variant="ghost" size="sm"
                     onClick={() => onShowRemapInstrument?.('pattern')}
                     className="px-3 py-1.5 text-xs bg-accent-secondary hover:bg-accent-secondary/80 text-text-primary rounded transition-colors"
                   >
                     Remap Pattern
-                  </button>
-                  <button data-ui="button"
+                  </Button>
+                  <Button variant="ghost" size="sm"
                     onClick={() => onShowRemapInstrument?.('song')}
                     className="px-3 py-1.5 text-xs bg-accent-secondary hover:bg-accent-secondary/80 text-text-primary rounded transition-colors"
                   >
                     Remap Song
-                  </button>
+                  </Button>
                 </div>
               </div>
             )}
@@ -302,7 +303,7 @@ export const AdvancedEditModal: React.FC<AdvancedEditModalProps> = ({
 
           {/* Export/Import */}
           <div className="border border-ft2-border rounded">
-            <button
+            <Button variant="default" size="sm"
               onClick={() => toggleSection('export')}
               className="w-full px-3 py-2 bg-dark-bgTertiary hover:bg-dark-bgHover text-left text-sm font-medium text-ft2-text flex items-center justify-between transition-colors"
             >
@@ -311,7 +312,7 @@ export const AdvancedEditModal: React.FC<AdvancedEditModalProps> = ({
                 Export/Import
               </span>
               <span>{expandedSection === 'export' ? '▼' : '▶'}</span>
-            </button>
+            </Button>
             {expandedSection === 'export' && (
               <div className="p-3 space-y-2 bg-dark-bgSecondary">
                 <div className="text-xs text-ft2-textDim mb-2">
@@ -319,20 +320,20 @@ export const AdvancedEditModal: React.FC<AdvancedEditModalProps> = ({
                 </div>
 
                 <div className="grid grid-cols-2 gap-2">
-                  <button data-ui="button"
+                  <Button variant="ghost" size="sm"
                     onClick={onExportPattern}
                     className="px-3 py-1.5 text-xs bg-accent-success hover:bg-accent-success/80 text-text-primary rounded flex items-center justify-center gap-1 transition-colors"
                   >
                     <Download size={12} />
                     Pattern (.xp)
-                  </button>
-                  <button data-ui="button"
+                  </Button>
+                  <Button variant="ghost" size="sm"
                     onClick={onExportTrack}
                     className="px-3 py-1.5 text-xs bg-accent-success hover:bg-accent-success/80 text-text-primary rounded flex items-center justify-center gap-1 transition-colors"
                   >
                     <Download size={12} />
                     Track (.xt)
-                  </button>
+                  </Button>
                 </div>
 
                 <div className="text-xs text-ft2-textDim mt-2">
@@ -344,7 +345,7 @@ export const AdvancedEditModal: React.FC<AdvancedEditModalProps> = ({
 
           {/* Help & Reference */}
           <div className="border border-ft2-border rounded">
-            <button
+            <Button variant="default" size="sm"
               onClick={() => toggleSection('help')}
               className="w-full px-3 py-2 bg-dark-bgTertiary hover:bg-dark-bgHover text-left text-sm font-medium text-ft2-text flex items-center justify-between transition-colors"
             >
@@ -353,7 +354,7 @@ export const AdvancedEditModal: React.FC<AdvancedEditModalProps> = ({
                 Help & Reference
               </span>
               <span>{expandedSection === 'help' ? '▼' : '▶'}</span>
-            </button>
+            </Button>
             {expandedSection === 'help' && (
               <div className="p-3 space-y-2 bg-dark-bgSecondary">
                 <div className="text-xs text-ft2-textDim mb-2">
@@ -361,7 +362,7 @@ export const AdvancedEditModal: React.FC<AdvancedEditModalProps> = ({
                 </div>
 
                 <div className="grid grid-cols-2 gap-2">
-                  <button data-ui="button"
+                  <Button variant="default" size="sm"
                     onClick={() => {
                       onClose();
                       const event = new KeyboardEvent('keydown', { key: '?' });
@@ -371,8 +372,8 @@ export const AdvancedEditModal: React.FC<AdvancedEditModalProps> = ({
                   >
                     <BookOpen size={12} />
                     Full Reference (?)
-                  </button>
-                  <button data-ui="button"
+                  </Button>
+                  <Button variant="ghost" size="sm"
                     onClick={() => {
                       onClose();
                       // Trigger Help Modal with Chip tab
@@ -383,7 +384,7 @@ export const AdvancedEditModal: React.FC<AdvancedEditModalProps> = ({
                   >
                     <Sliders size={12} />
                     Chip Reference
-                  </button>
+                  </Button>
                 </div>
               </div>
             )}
@@ -391,13 +392,13 @@ export const AdvancedEditModal: React.FC<AdvancedEditModalProps> = ({
 
           {/* Macro Slots */}
           <div className="border border-ft2-border rounded">
-            <button
+            <Button variant="default" size="sm"
               onClick={() => toggleSection('macros')}
               className="w-full px-3 py-2 bg-dark-bgTertiary hover:bg-dark-bgHover text-left text-sm font-medium text-ft2-text flex items-center justify-between transition-colors"
             >
               <span>Macro Slots</span>
               <span>{expandedSection === 'macros' ? '▼' : '▶'}</span>
-            </button>
+            </Button>
             {expandedSection === 'macros' && (
               <div className="p-3 bg-dark-bgSecondary">
                 <MacroSlotsPanel />
