@@ -438,8 +438,11 @@ export class TurntablePhysics {
     if (this._motorEnabled) {
       const motorError = this._targetOmega - this._motorPlatterOmega;
       const pGain = this._spinbackActive ? MOTOR_P_GAIN * SPINBACK_MOTOR_GAIN : MOTOR_P_GAIN;
+      // Quartz lock: the motor feeds forward the bearing drag at target speed, so the
+      // platter holds the target exactly. P-only settled ~5% slow ("slower than the
+      // actual tempo" after a nudge, 2026-12-09).
       const motorTorque = Math.max(-MOTOR_TORQUE_BASE, Math.min(MOTOR_TORQUE_BASE,
-        motorError * pGain * (this._I / I_BASELINE)
+        motorError * pGain * (this._I / I_BASELINE) + FRICTION_LINEAR * this._targetOmega
       ));
       // Motor platter has its own friction (bearing drag)
       const motorFriction = -FRICTION_LINEAR * this._motorPlatterOmega;
@@ -462,8 +465,7 @@ export class TurntablePhysics {
 
     // 1. Slipmat coupling — always active (record ↔ motor platter through felt)
     //    This is the KEY change: motor torque is indirect, through slipmat friction.
-    const slipError = this._motorPlatterOmega - this._omega;
-    const absSlipError = Math.abs(slipError);
+    const absSlipError = Math.abs(this._motorPlatterOmega - this._omega);
 
     let slipmatCoupling: number;
     if (this._touching) {
@@ -484,12 +486,16 @@ export class TurntablePhysics {
       slipmatCoupling = SLIPMAT_RELEASE_COUPLING;
     }
 
-    const slipmatTorque = slipError * slipmatCoupling * this._I;
-    torqueNet += slipmatTorque;
+    // Slipmat and hand pulls are integrated implicitly below (stiff couplings).
 
     // 2. Bearing/stylus friction on the RECORD (always opposes record motion)
     //    Electronic brake uses very high friction (motor actively decelerating)
-    const frictionMult = this._eBrakeActive ? 8.0 // ~0.5s stop from 33⅓
+    //    A record held by the (rigid) hand, or riding the quartz-locked motor platter,
+    //    has its drag carried by that driver; without this it settled below target and
+    //    a nudge eased back to a speed slower than the tempo.
+    const drivenRecord = (this._touching || this._motorEnabled) && !this._spinbackActive && !this._eBrakeActive;
+    const frictionMult = drivenRecord ? 0
+                       : this._eBrakeActive ? 8.0 // ~0.5s stop from 33⅓
                        : this._spinbackActive ? SPINBACK_FRICTION_MULT
                        : this._powerCutActive ? POWERCUT_FRICTION_MULT
                        : 1.0;
@@ -504,11 +510,7 @@ export class TurntablePhysics {
     }
 
     // 3. Hand coupling (when touching — strong grip on vinyl, dominates slipmat)
-    if (this._touching) {
-      const handError = this._handOmega - this._omega;
-      const handTorque = handError * HAND_COUPLING * this._I;
-      torqueNet += handTorque;
-    }
+    const handCoupling = this._touching ? HAND_COUPLING : 0;
 
     // 4. External impulse (consumed this tick)
     if (this._impulse !== 0) {
@@ -518,8 +520,12 @@ export class TurntablePhysics {
 
     // ── Semi-implicit Euler integration (RECORD) ────────
 
-    const alpha = torqueNet / this._I;
-    this._omega += alpha * clampedDt;
+    // Backward Euler on the slipmat + hand pulls: the new speed is a weighted mean of
+    // the record, platter and hand speeds, so it never overshoots past them. Explicit
+    // Euler with HAND_COUPLING * dt > 1 overshot below the tempo after a nudge.
+    this._omega = (this._omega + clampedDt * (
+      slipmatCoupling * this._motorPlatterOmega + handCoupling * this._handOmega + torqueNet / this._I
+    )) / (1 + clampedDt * (slipmatCoupling + handCoupling));
 
     // Clamp velocity to physical limits
     this._omega = Math.max(-MAX_RATE * OMEGA_33, Math.min(MAX_RATE * OMEGA_33, this._omega));
@@ -649,6 +655,17 @@ export class TurntablePhysics {
     // ~300 px/s drag ≈ normal speed (OMEGA_33)
     const pixelVelocity = deltaY / dt;
     return (pixelVelocity / 300) * OMEGA_33;
+  }
+
+  /**
+   * Hand speed for a scroll-wheel / trackpad nudge (pixel delta over dt).
+   * A forward nudge pushes the record along and never brakes it: the trackpad's
+   * decaying inertia tail (small deltas) would otherwise read as a slow forward
+   * drag and pull the record below the tempo after the push (owner, 2026-12-09).
+   */
+  static scrollNudgeToAngularVelocity(deltaY: number, dt: number): number {
+    const omega = TurntablePhysics.deltaToAngularVelocity(deltaY, dt);
+    return deltaY > 0 ? Math.max(omega, OMEGA_33) : omega;
   }
 
   /**

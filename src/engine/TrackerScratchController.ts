@@ -274,7 +274,7 @@ export class TrackerScratchController {
 
     // Normalize deltaMode (line=12px, page=400px)
     const normalizedDelta = deltaMode === 1 ? deltaY * 12 : deltaMode === 2 ? deltaY * 400 : deltaY;
-    const omega = TurntablePhysics.deltaToAngularVelocity(normalizedDelta, dt);
+    const omega = TurntablePhysics.scrollNudgeToAngularVelocity(normalizedDelta, dt);
 
     this.physics.setTouching(true);
     this.physics.setHandVelocity(omega);
@@ -775,10 +775,13 @@ export class TrackerScratchController {
         this.scratchRowOffset += rate * dt / rowDuration;
       }
 
-      // Exit when idle (no recent significant input) and not in a special mode
+      // Exit when idle (no recent significant input), not in a special mode, and the
+      // motor has brought the record back to tempo: exiting mid-recovery snapped the
+      // rate straight to 1.0 ("shoots away instantly" after a backward release, 2026-12-09).
       const idleMs = now - this.lastEventTime;
       if (
         idleMs > IDLE_TIMEOUT_MS &&
+        Math.abs(rate - 1) < 0.01 &&
         !this._pendingStop &&
         !this.physics.touching &&
         !this.physics.spinbackActive &&

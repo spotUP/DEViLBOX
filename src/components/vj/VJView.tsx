@@ -782,7 +782,7 @@ export const VJView: React.FC<VJViewProps> = ({ isPopout = false }) => {
       scratchLastScrollTimeRef.current = now;
 
       const normalizedDelta = e.deltaMode === 1 ? e.deltaY * 12 : e.deltaMode === 2 ? e.deltaY * 400 : e.deltaY;
-      const omega = TurntablePhysics.deltaToAngularVelocity(normalizedDelta, dt);
+      const omega = TurntablePhysics.scrollNudgeToAngularVelocity(normalizedDelta, dt);
       physics.setTouching(true);
       physics.setHandVelocity(omega);
 
