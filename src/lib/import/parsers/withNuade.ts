@@ -83,10 +83,13 @@ export interface NuadeChoiceContext {
 export async function applyNuadeChoice(song: TrackerSong, ctx: NuadeChoiceContext): Promise<TrackerSong> {
   const row = await nuadeRowFor(ctx.fileName, new Uint8Array(ctx.buffer), ctx.prefs, ctx.registryKey, ctx.probe);
   if (!row) return song;
-  playOnNuade(song, row.id, ctx.buffer, ctx.fileName, ctx.companions);
+  // The route's own companions win over the raw files: it may have prepared them for the player (an Audio Sculpture
+  // StarTrekker 1.2 bank padded to the 8336-byte layout ASREPLAY reads, AmigaFormatParsers bankForAsReplay).
+  const companions = song.uadeCompanionFiles ?? ctx.companions;
+  playOnNuade(song, row.id, ctx.buffer, ctx.fileName, companions);
   // The subsong control must show at import, not after the first play loads the engine: ask the player now.
   try {
-    const info = await nuadeVoiceCounter()(new Uint8Array(ctx.buffer), ctx.fileName, row.id, ctx.companions);
+    const info = await nuadeVoiceCounter()(new Uint8Array(ctx.buffer), ctx.fileName, row.id, companions);
     if (info && info.subsongs > 1) song.nuadeSubsongs = { count: info.subsongs, defaultSubsong: info.defaultSubsong };
   } catch { /* the engine reports its subsongs when it loads */ }
   return song;

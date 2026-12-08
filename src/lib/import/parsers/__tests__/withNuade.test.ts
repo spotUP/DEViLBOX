@@ -107,6 +107,18 @@ describe('NS-6 playOnNuade / applyNuadeChoice', () => {
     expect((await applyNuadeChoice(song(), { ...ctx, probe: async () => 1, prefs: { mmdc: 'nuade' } })).nuadeFileData).toBeUndefined();
   });
 
+  it('keeps the companions the route prepared (an Audio Sculpture bank padded for ASREPLAY), not the raw ones', async () => {
+    const raw = new Map([['m.mod.as', new ArrayBuffer(4104)]]);
+    const padded = new Map([['m.mod.as', new ArrayBuffer(8336)]]);
+    const routed = song();
+    routed.uadeCompanionFiles = padded;
+    const ctx = { registryKey: 'mmdc', buffer: new ArrayBuffer(8), fileName: 'cp.mmdc', companions: raw, probe: async () => 0 };
+    const out = await applyNuadeChoice(routed, { ...ctx, prefs: { mmdc: 'nuade' } });
+    expect(out.uadeCompanionFiles?.get('m.mod.as')?.byteLength).toBe(8336);
+    // A route that prepared none still hands nuade the file's companions.
+    expect((await applyNuadeChoice(song(), { ...ctx, prefs: { mmdc: 'nuade' } })).uadeCompanionFiles?.get('m.mod.as')?.byteLength).toBe(4104);
+  });
+
   it('tells two players that share an extension apart by their own probe (ems / emsv6)', async () => {
     const probe = async (id: string) => (id === 'emsv6' ? 0 : 1);
     const row = await nuadeRowFor('song.ems', new Uint8Array(4), { ems: 'nuade', emsv6: 'nuade' }, null, probe);
