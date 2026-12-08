@@ -71,3 +71,17 @@ describe('parseSonicArrangerFile — space taxi - title.sa', () => {
     expect(report.numChannels).toBeGreaterThan(0);
   });
 });
+
+describe('parseSonicArrangerFile position table (the editor Info line)', () => {
+  it('lists note transpose, sound transpose and pattern start per voice for every song position', async () => {
+    const song = await parseSonicArrangerFile(loadBuf(FILE1), 'mega end.sa');
+    const table = song.positionTable!;
+    expect(table.followsSongPosition).toBe(true);
+    expect(table.voices.map((v) => v.label)).toEqual(['Voice 1', 'Voice 2', 'Voice 3', 'Voice 4']);
+    for (const voice of table.voices) {
+      expect(voice.columns).toEqual(['Note Transpose', 'Sound Transpose', 'Start']);
+      expect(voice.rows).toHaveLength(song.songPositions.length);
+      for (const row of voice.rows) expect(row.join(' ')).toMatch(/^[0-9A-F]{2} [0-9A-F]{2} [0-9A-F]{4}$/);
+    }
+  });
+});

@@ -695,7 +695,7 @@ export function parseTFMXFile(
       length: maxRows,
       channels: channelRows.map((rows, ch) => ({
         id:           `channel-${ch}`,
-        name:         `Channel ${ch + 1}`,
+        name:         `Track ${ch + 1}`, // the editor heads its track step columns TRACK1-TRACK8
         muted:        false,
         solo:         false,
         collapsed:    false,
@@ -731,7 +731,7 @@ export function parseTFMXFile(
       length: 1,
       channels: Array.from({ length: NUM_CHANNELS }, (_, ch) => ({
         id:           `channel-${ch}`,
-        name:         `Channel ${ch + 1}`,
+        name:         `Track ${ch + 1}`, // the editor heads its track step columns TRACK1-TRACK8
         muted:        false,
         solo:         false,
         collapsed:    false,

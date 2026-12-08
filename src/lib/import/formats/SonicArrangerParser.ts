@@ -57,6 +57,7 @@ import type { UADEChipRamInfo, SonicArrangerConfig } from '@/types/instrument';
 import { DEFAULT_SONIC_ARRANGER } from '@/types/instrument';
 import type { UADEPatternLayout } from '@/engine/uade/UADEPatternEncoder';
 import { encodeSonicArrangerCell } from '@/engine/uade/encoders/SonicArrangerEncoder';
+import { positionHex } from '@/lib/tracker/positionTable';
 
 // -- Binary helpers -----------------------------------------------------------
 
@@ -1038,6 +1039,15 @@ export async function parseSonicArrangerFile(
     instruments,
     songPositions,
     songLength:      songPositions.length,
+    // The editor's Info line: note transpose, sound transpose and pattern start of each voice at the song position.
+    positionTable: {
+      followsSongPosition: true,
+      voices: [0, 1, 2, 3].map((v) => ({
+        label: `Voice ${v + 1}`,
+        columns: ['Note Transpose', 'Sound Transpose', 'Start'],
+        rows: songPositions.map((p) => { const e = positions[p]?.[v]; return e ? [positionHex(e.noteTranspose), positionHex(e.soundTranspose), positionHex(e.startTrackRow, 4)] : ['', '', '']; }),
+      })),
+    },
     restartPosition: restartPos,
     numChannels:     4,
     initialSpeed:    Math.max(1, song.startSpeed),
