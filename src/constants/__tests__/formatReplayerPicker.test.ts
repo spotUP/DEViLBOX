@@ -1,6 +1,8 @@
 /**
- * The 26 format-replayer instruments (*WasmSynth) are offered by the synth-type picker:
+ * The format-replayer instruments (*WasmSynth) that synthesise are offered by the synth-type picker:
  * SynthTypeSelector and EditInstrumentModal list ALL_SYNTH_TYPES, built from SYNTH_INFO.
+ * The plain-PCM ones (a sample with volume/finetune/loop and nothing else in the replayer's
+ * instrument struct) are not: a Sampler does the same. Their songs still import and play.
  */
 import { describe, it, expect } from 'vitest';
 import { ALL_SYNTH_TYPES, getCategoryForSynth } from '../synthCategories';
@@ -10,14 +12,16 @@ import { isWholeSongSynth } from '@/engine/wholeSongSynths';
 import { hasWholeSongKeyboard } from '@/engine/wholeSongKeyboard/WholeSongKeyboardSynth';
 
 const TYPES = [
-  'Actionamics', 'ActivisionPro', 'Axs', 'BeRoTracker', 'Buz', 'DavidWhittaker', 'Dss', 'FaceTheMusic',
-  'FutureComposer', 'Gmc', 'InStereo1', 'Jxs', 'Kdm', 'Monotone', 'Oktalyzer', 'Piece', 'QuadraComposer',
-  'RonKlaren', 'SoundControl', 'SoundFactory2', 'SoundFx', 'SoundMon', 'Synthesis', 'T0ast', 'Voices8', 'Voodoo',
+  'Actionamics', 'ActivisionPro', 'Axs', 'BeRoTracker', 'Buz', 'DavidWhittaker', 'FaceTheMusic',
+  'FutureComposer', 'InStereo1', 'Jxs', 'Monotone', 'Piece',
+  'RonKlaren', 'SoundControl', 'SoundFactory2', 'SoundMon', 'Synthesis', 'T0ast', 'Voodoo',
 ].map((t) => `${t}WasmSynth` as SynthType);
+const SAMPLE_ONLY = ['Dss', 'Gmc', 'Kdm', 'Oktalyzer', 'QuadraComposer', 'SoundFx', 'Voices8'].map((t) => `${t}WasmSynth` as SynthType);
 
 describe('format replayer instruments in the synth-type picker', () => {
-  it('lists all 26 types, each in a picker category', () => {
-    expect(TYPES).toHaveLength(26);
+  it('lists the 19 synthesising types, each in a picker category, and none of the plain-PCM ones', () => {
+    expect(TYPES).toHaveLength(19);
+    expect(SAMPLE_ONLY.filter((t) => ALL_SYNTH_TYPES.includes(t))).toEqual([]);
     expect(TYPES.filter((t) => !ALL_SYNTH_TYPES.includes(t))).toEqual([]);
     expect(TYPES.filter((t) => !getCategoryForSynth(t))).toEqual([]);
   });
