@@ -239,6 +239,9 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     "pumatracker": {
       "platform": "puma-tracker"
     },
+    "digitalsoundstudio": {
+      "platform": "digital-sound-studio"
+    },
     "musicassembler": {
       "platform": "music-assembler"
     },
@@ -1415,6 +1418,33 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "bevelLight": "#cccccc",
         "bevelDark": "#888888",
         "text": "#ffffff"
+      }
+    },
+    "digital-sound-studio": {
+      "roles": {
+        "rowBg": "#000000",
+        "rowAltBg": "#000000",
+        "cursorRowBg": "#bbaaaa",
+        "cursorRowText": "#776666",
+        "cursorBg": "#ddcccc",
+        "cursorText": "#998888",
+        "note": "#0088aa",
+        "instrument": "#0088aa",
+        "effect": "#0088aa",
+        "effectParam": "#0088aa",
+        "rowNumber": "#0088aa",
+        "rowNumberBeat": "#0088aa",
+        "separator": "#bbaaaa",
+        "channelHeaderBg": "#0088aa",
+        "channelHeaderText": "#000000",
+        "rowAltBg2": "#000000",
+        "volume": "#0088aa"
+      },
+      "chrome": {
+        "panel": "#bbaaaa",
+        "bevelLight": "#ffeeee",
+        "bevelDark": "#776666",
+        "text": "#776666"
       }
     },
     "music-assembler": {
@@ -3659,38 +3689,6 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
       "digitalsymphony"
     ]
   },
-  "digital-sound-studio": {
-    "card": {
-      "chrome": "#bbaaaa",
-      "chromeText": "#000000",
-      "bg": "#000000",
-      "alt": "#000000",
-      "beat": "#776666",
-      "cur": "#ffdd00",
-      "curText": "#000000",
-      "note": "#00bbaa",
-      "ins": "#00aabb",
-      "vol": "#00bbaa",
-      "fx": "#ffdd00",
-      "num": "#00aabb",
-      "numBeat": "#ffdd00",
-      "head": "#776666",
-      "headText": "#ffeeee"
-    },
-    "structure": {
-      "font": "topaz",
-      "bevel": [
-        "#ffeeee",
-        "#998888"
-      ],
-      "btnBg": "#bbaaaa",
-      "btnBorder": "#776666",
-      "btnText": "#000000"
-    },
-    "formats": [
-      "digitalsoundstudio"
-    ]
-  },
   "sound-control": {
     "card": {
       "chrome": "#888888",
@@ -4685,6 +4683,15 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
       "#cccccc",
       "#888888"
     ]
+  },
+  "digital-sound-studio": {
+    "bevel": [
+      "#ffeeee",
+      "#776666"
+    ],
+    "btnBg": "#bbaaaa",
+    "btnBorder": "#776666",
+    "btnText": "#000000"
   },
   "game-music-creator": {
     "bevel": [
