@@ -1127,6 +1127,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     const vibHold = new Set<number>(); // slide-stop rows a slide + vibrato envelope runs through (no 0x4a there)
     const vibMerged = new Set<number>(); // 04xy rows whose vibrato start is inside the running slide envelope (no 0x49 there)
     let pendCut = -1; // frame of a pending ECxx cut on this channel, -1 none
+    let dpcmHeld = 0; // DPCM: note byte of the last sample started (0Cxx restarts it), 0 after a note off
     let curInsIdx = -1, curNote = 0, vibXY = 0, vibOn = -1, flatOn = false, slideEnv = -1, envFine = 0, envFp = 0, envCarry = 0, ovr: { vals: number[]; loop: number; rel: boolean; at: number; base: number } | null = null, arpXY = 0, arpOn = -1, keyOff = false, noteArp: number[] | null = null, insArp: { vals: number[]; loop: number } | null = null, insArpAt = 0, fineRaw = 128, fineSent = 0, pmAt: { frame: number; ph: number } | null = null;
     // Furnace 01xx/02xx is channel state (playback.cpp portaSpeed): it keeps sliding every new note until x00, another
     // slide effect, or the slide reaching its target (note 0 / 179, targetResetsSlides).
@@ -1268,12 +1269,12 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     const pass1: Array<{ at: number; sig: string; post: string }> = [];
     const resetLoop = (m.compatFlags?.loopModality ?? 2) !== 2;
     const saveSt = () => ({ envMode, lenIdx, triLin, furVol, furRaw, baked, bake, slideOps, slVol, slStep, slFrame, curIns, fdsMac, furDuty, dutyMac,
-      vibPos, vibFrame, arpPos, arpFrame, pendCut, curInsIdx, curNote, vibXY, slideEnv, envFine, envFp, envCarry, slideRem, ovr: ovr && { ...ovr }, arpXY, keyOff, noteArp, insArp, insArpAt,
+      vibPos, vibFrame, arpPos, arpFrame, pendCut, dpcmHeld, curInsIdx, curNote, vibXY, slideEnv, envFine, envFp, envCarry, slideRem, ovr: ovr && { ...ovr }, arpXY, keyOff, noteArp, insArp, insArpAt,
       fineRaw, pmAt, heldSlide, portaLeft, fdsGain, hwSweep, hwLin, stuck, volRun });
     let p1St: ReturnType<typeof saveSt> | null = null;
     /** Restore a saveSt() state dF frames / dTk ticks / dT row times later. */
     const loadSt = (b: ReturnType<typeof saveSt>, dF: number, dTk: number, dT: number): void => {
-      ({ envMode, lenIdx, triLin, furVol, furRaw, baked, slideOps, slVol, slStep, curIns, furDuty, vibPos, arpPos, curInsIdx, curNote, vibXY,
+      ({ envMode, lenIdx, triLin, furVol, furRaw, baked, dpcmHeld, slideOps, slVol, slStep, curIns, furDuty, vibPos, arpPos, curInsIdx, curNote, vibXY,
         slideEnv, envFine, envFp, envCarry, slideRem, arpXY, keyOff, noteArp, insArp, fineRaw, heldSlide, portaLeft, fdsGain, hwSweep, hwLin, stuck } = b);
       volRun = b.volRun && { ...b.volRun, frame: b.volRun.frame + dF };
       slFrame = b.slFrame + dF; vibFrame = b.vibFrame + dTk; arpFrame = b.arpFrame + dTk; insArpAt = b.insArpAt + dF;
@@ -1383,9 +1384,9 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             // volSlide = Furnace chan.volSpeed (1/256 volume per tick, playback.cpp): 0Axy y wins over x; F3xx / F4xx are 64 times finer.
             else if (t === 0x0a && ch !== DPCM_CH && ch !== 2) volSlide = v & 15 ? -(v & 15) * 64 : (v >> 4) * 64;
             else if ((t === 0xf3 || t === 0xf4) && ch !== DPCM_CH && ch !== 2) volSlide = t === 0xf3 ? v : -v;
-            else if (t === 0xec && ch !== DPCM_CH) cutTicks = v;
+            else if (t === 0xec) cutTicks = v; // DPCM too: the engine cut stops the sample (famistudio_sample_stop on chn 4)
             else if (t === 0xed && ch !== DPCM_CH) delay = v;
-            else if (t === 0x0c && ch !== DPCM_CH) retrig = v;
+            else if (t === 0x0c) retrig = v;
             // 11xx: nes.cpp:737 DIV_CMD_NES_DMC writes $4011 = xx & 0x7f at once, from any channel (chip-wide register).
             // FamiStudio's delta-counter opcode $52 with bit 7 set writes it the same frame (famistudio_ca65.s @opcode_dmc_counter).
             else if (t === 0x11) ops.push(0x52, 0x80 | (v & 0x7f));
@@ -1417,8 +1418,9 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             if (keyOff && arpXY !== 0 && !cell.effects.some((e) => e.type === 0x00)) { arpXY = 0; fxChanged = true; }
             keyOff = false;
           }
-          if (nv === 253) rowByte = [0x00];
-          else if (nv === 254 || nv === 255) rowByte = ch === DPCM_CH ? [0x00] : [0x45];
+          if (nv === 253) { rowByte = [0x00]; dpcmHeld = 0; }
+          // DPCM release: nes.cpp NOTE_OFF_ENV / ENV_RELEASE only release macros; the sample keeps playing (only NOTE_OFF stops it).
+          else if (nv === 254 || nv === 255) { if (ch !== DPCM_CH) rowByte = [0x45]; }
           else if (nv >= 0) {
             hasNotes = true;
             if (first < 0) { first = nv; firstFrame = seq[ri].frame; }
@@ -1426,6 +1428,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
               const fx20 = cell.effects.find((e) => e.type === 0x20);
               const b = dpcmNote(curIns, nv, fx20 ? Math.max(0, fx20.value) & 15 : -1);
               rowByte = b > 0 ? [b] : null;
+              dpcmHeld = b > 0 ? b : 0;
               // shortcut: Furnace runs 18xx after the note's key-on (1-byte restart wins); kept as the note. Model it if a song needs it.
               if (modeStart) lossy.add('18xx on a DPCM note row');
             } else {
@@ -1467,6 +1470,12 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             n = curNote;
             rowByte = n >= 13 && n <= 75 ? [n - 12] : [0x40, n];
             if (seq[ri + 1] && retrig < seq[ri + 1].tk - seq[ri].tk) lossy.add('0Cxx retrigger faster than the row (repeats dropped)');
+          }
+          // DPCM: nes.cpp NOTE_ON with DIV_NOTE_NULL restarts the held sample ($4015 off, $4010/$4012/$4013, $4015 on); the
+          // driver's note byte does the same (famistudio_music_sample_play).
+          else if (retrig > 0 && nv < 0 && ch === DPCM_CH && dpcmHeld > 0) {
+            rowByte = [dpcmHeld];
+            if (seq[ri + 1] && retrig < seq[ri + 1].tk - seq[ri].tk) lossy.add('0Cxx retrigger faster than the row on DPCM (repeats dropped)');
           }
           // 15xx/16xx: opcode $5f (engine DEViLBOX patch) sets the channel's envMode (bits 4-5 of $4000/$400C) and length index
           // (bits 3-7 of $4003/$400F). Force bit = nes.cpp: 16xx sets prevFreq=-1 (:720), noise 15xx sets freqChanged (:709).
