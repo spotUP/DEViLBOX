@@ -5,12 +5,19 @@
  * sequencer reads (no reopen); the file's patterns are packed, so pokes are kept and
  * replayed after every reopen (stop / restart).
  */
+// Instrument field order of t0ast_set_instrument_param / t0ast_get_instrument_param.
+const T0AST_FIELDS = ['wave', 'link', 'linkAmount', 'level', 'startVol', 'volFactor', 'pitchFactor', 'attack', 'decay', 'sustain', 'release', 'sustainFlag'];
+
 class T0astProcessor extends AudioWorkletProcessor {
   constructor() {
     super();
     this.module = null;
     this.songBytes = null;
     this.pokes = [];
+    this.params = new Map(); // "inst:field" -> value, replayed after every reopen
+    this.keyHeld = false;
+    this.keyUsed = false;
+    this.keyInst = 0;
     this.open = false;
     this.initialized = false;
     this.initializing = false;
@@ -33,8 +40,13 @@ class T0astProcessor extends AudioWorkletProcessor {
         if (!this.module) break;
         this.songBytes = new Uint8Array(data.moduleData);
         this.pokes = [];
+        this.params = new Map();
         this.playing = false;
-        if (this.openSong()) this.port.postMessage({ type: 'moduleLoaded', channels: this.module._t0ast_channels(), durationMs: this.module._t0ast_duration_ms() });
+        if (this.openSong()) {
+          const channels = this.module._t0ast_channels();
+          this.port.postMessage({ type: 'moduleLoaded', channels, durationMs: this.module._t0ast_duration_ms() });
+          this.port.postMessage({ type: 'instrumentCount', count: channels });
+        }
         break;
       case 'poke': {
         // Live edit: offset into the decoded cells (6 bytes a cell). Kept for a reopen (the file is packed).
@@ -44,7 +56,38 @@ class T0astProcessor extends AudioWorkletProcessor {
         if (this.open) this.applyPoke(data.offset, bytes);
         break;
       }
-      case 'play': this.playing = true; this.lastPos = -1; if (this.ended) this.openSong(); break;
+      case 'play':
+        this.playing = true; this.lastPos = -1;
+        // A key swapped in a fresh, paused engine: reopen so the song starts from its top.
+        if (this.ended || this.keyUsed) { this.keyHeld = false; this.keyUsed = false; this.openSong(); }
+        break;
+      case 'noteOn':
+        // Keyboard voice: the song stays paused while a key is held.
+        if (!this.open) break;
+        this.playing = false;
+        this.keyInst = data.instrument;
+        this.keyHeld = this.module._t0ast_key(data.instrument, data.period) === 1;
+        if (this.keyHeld) this.keyUsed = true;
+        break;
+      case 'noteOff':
+        if (this.open) this.module._t0ast_key(this.keyInst, 0);
+        break;
+      case 'setInstrumentParam': {
+        const field = T0AST_FIELDS.indexOf(data.param);
+        if (field < 0 || !this.open) break;
+        this.params.set(data.instrument + ':' + field, data.value);
+        this.module._t0ast_set_instrument_param(data.instrument, field, data.value);
+        break;
+      }
+      case 'getInstrumentCount':
+        if (this.open) this.port.postMessage({ type: 'instrumentCount', count: this.module._t0ast_channels() });
+        break;
+      case 'getInstrumentParam': {
+        const field = T0AST_FIELDS.indexOf(data.param);
+        if (field < 0 || !this.open) break;
+        this.port.postMessage({ type: 'instrumentParamValue', inst: data.inst, param: data.param, value: this.module._t0ast_get_instrument_param(data.inst, field) });
+        break;
+      }
       case 'stop':
         this.playing = false;
         this.openSong();
@@ -67,6 +110,7 @@ class T0astProcessor extends AudioWorkletProcessor {
     if (!ok) { this.port.postMessage({ type: 'error', message: 't0ast_open: ' + m.UTF8ToString(m._t0ast_error()) }); return false; }
     this.open = true;
     for (const p of this.pokes) this.applyPoke(p.offset, p.bytes);
+    for (const [k, v] of this.params) { const [i, f] = k.split(':'); m._t0ast_set_instrument_param(+i, +f, v); }
     this.ended = false;
     this.lastPos = -1;
     return true;
@@ -135,7 +179,9 @@ class T0astProcessor extends AudioWorkletProcessor {
   }
 
   process(inputs, outputs) {
-    if (!this.initialized || !this.open || !this.playing) return true;
+    if (!this.initialized || !this.open) return true;
+    if (!this.playing && this.keyHeld && !this.module._t0ast_key_active()) this.keyHeld = false;
+    if (!this.playing && !this.keyHeld) return true;
     const output = outputs[0];
     if (!output || output.length < 2) return true;
     const outputL = output[0], outputR = output[1];
@@ -146,6 +192,7 @@ class T0astProcessor extends AudioWorkletProcessor {
       outputL[i] = this.outBuf[2 * i];
       outputR[i] = this.outBuf[2 * i + 1];
     }
+    if (!this.playing) return true; // key voice: no song position or end
     const pos = this.module._t0ast_position();
     // pos = order position * 64 + row.
     if (pos !== this.lastPos) { this.lastPos = pos; this.port.postMessage({ type: 'position', songPos: pos >> 6, row: pos & 63 }); }

@@ -422,6 +422,30 @@ export const WASM_FORMAT_DESCRIPTORS: Record<string, WasmFormatDescriptor> = {
     ],
   },
 
+  // T0AST (BeRo): field order and ranges of t0ast_set_instrument_param over struct Instrument.
+  // Envelope rates are per-sample steps (decay and release count down, so they are negative).
+  T0astWasmSynth: {
+    name: 'T0AST',
+    brandColor: '#66bbdd',
+    params: [
+      { key: 'wave', label: 'Waveform', min: 0, max: 6, type: 'select', section: 'Oscillator', options: [
+        { value: 0, label: 'Sine' }, { value: 1, label: 'Triangle' }, { value: 2, label: 'Square' },
+        { value: 3, label: 'Saw Up' }, { value: 4, label: 'Saw Down' }, { value: 5, label: 'Noise' },
+        { value: 6, label: 'TB-303' },
+      ] },
+      { key: 'level', label: 'Output Level', min: 0, max: 2, step: 0.01 },
+      { key: 'startVol', label: 'Start Volume', min: 0, max: 2, step: 0.01 },
+      { key: 'volFactor', label: 'Volume Factor', min: 0.99, max: 1.01, step: 0.0001 },
+      { key: 'pitchFactor', label: 'Pitch Factor', min: 0, max: 2, step: 0.0001 },
+      { key: 'link', label: 'Link Byte', min: 0, max: 255, section: 'Link' },
+      { key: 'linkAmount', label: 'Link Amount', min: 0, max: 4, step: 0.01 },
+      { key: 'attack', label: 'Attack', min: 0, max: 0.1, step: 0.0001, section: 'Envelope' },
+      { key: 'decay', label: 'Decay', min: -0.1, max: 0, step: 0.0001 },
+      { key: 'sustain', label: 'Sustain', min: 0, max: 1, step: 0.01 },
+      { key: 'release', label: 'Release', min: -0.1, max: 0, step: 0.0001 },
+      { key: 'sustainFlag', label: 'Hold Sustain', min: 0, max: 1, type: 'checkbox' },
+    ],
+  },
   SoundFactory2WasmSynth: {
     name: 'Sound Factory',
     brandColor: '#aacc66',

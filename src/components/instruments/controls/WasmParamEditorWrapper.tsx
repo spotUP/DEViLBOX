@@ -22,6 +22,8 @@ interface WasmParamEditorWrapperProps {
 // Map synthType to engine module + accessor
 type EngineAccessor = {
   getEngine: () => { workletPort: MessagePort | null } | null;
+  /** Load the format's template module when no song is loaded, so the editor has instruments. */
+  prepare?: () => void;
 };
 
 const noRequest = () => {};
@@ -58,6 +60,13 @@ const ENGINE_MAP: Record<string, () => Promise<EngineAccessor>> = {
   SynthesisWasmSynth: async () => {
     const { SynthesisEngine } = await import('@/engine/synthesis/SynthesisEngine');
     return { getEngine: () => SynthesisEngine.hasInstance() ? getWorkletPort(SynthesisEngine.getInstance()) : null };
+  },
+  T0astWasmSynth: async () => {
+    const { T0astEngine } = await import('@/engine/t0ast/T0astEngine');
+    return {
+      getEngine: () => T0astEngine.hasInstance() ? getWorkletPort(T0astEngine.getInstance()) : null,
+      prepare: () => { T0astEngine.getInstance().ensureModule().catch((err) => console.error('[T0astEngine] template', err)); },
+    };
   },
   SoundFactory2WasmSynth: async () => {
     const { SoundFactory2Engine } = await import('@/engine/soundfactory/SoundFactory2Engine');
@@ -135,6 +144,7 @@ export const WasmParamEditorWrapper: React.FC<WasmParamEditorWrapperProps> = ({
   // Listen for param value responses
   useEffect(() => {
     const check = () => {
+      if (!propCount) accessorRef.current?.prepare?.();
       const eng = accessorRef.current?.getEngine();
       if (!eng?.workletPort) return;
 
@@ -157,6 +167,8 @@ export const WasmParamEditorWrapper: React.FC<WasmParamEditorWrapperProps> = ({
       };
       listenerRef.current = handler;
       eng.workletPort.addEventListener('message', handler);
+      // The count may have been posted before this listener: ask again (worklets without it ignore it).
+      eng.workletPort.postMessage({ type: 'getInstrumentCount' });
     };
 
     // Retry a few times since engine may not be ready yet
@@ -164,7 +176,7 @@ export const WasmParamEditorWrapper: React.FC<WasmParamEditorWrapperProps> = ({
     const t1 = setTimeout(check, 500);
     const t2 = setTimeout(check, 2000);
     return () => { clearTimeout(t1); clearTimeout(t2); };
-  }, [synthType]);
+  }, [synthType, propCount]);
 
   const getParam = useCallback((inst: number, param: string): number | undefined => {
     return paramCache.get(`${inst}:${param}`);

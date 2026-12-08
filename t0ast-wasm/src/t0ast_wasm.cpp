@@ -46,20 +46,28 @@ std::unique_ptr<Open> g_open;
  * the frame Player::frame reads next, so Player::frame still does the output step unchanged. */
 const int PIECE = 128;
 int g_made = 0;  // frames of the current BLOCK already in Player::buf
+/* Key mode (t0ast_key): the song is paused, no ticks run, so only the keyed voice sounds and the
+ * output never runs out. Cleared by t0ast_key(-1) or a fresh t0ast_open. */
+bool g_key = false;
 
 void fill(Player& p) {
   if (p.at == BLOCK) {  // what Player::frame does at a BLOCK edge, minus the whole-block render
     p.at = 0;
     g_made = 0;
-    if (p.left <= 0) { std::fill(p.buf.begin(), p.buf.end(), 0.0f); g_made = BLOCK; }
-    p.left -= BLOCK;
+    if (!g_key) {
+      if (p.left <= 0) { std::fill(p.buf.begin(), p.buf.end(), 0.0f); g_made = BLOCK; }
+      p.left -= BLOCK;
+    }
   }
   if (p.at < g_made) return;
   Engine& e = *p.engine;
   TowardZero tz;
   const int end = g_made + PIECE < BLOCK ? g_made + PIECE : BLOCK;
   while (g_made < end) {
-    if (e.left_ == 0) e.tickStep();
+    if (e.left_ == 0) {
+      if (g_key) e.left_ = e.tickLen_;  // song paused: no row or effect ticks while a key plays
+      else e.tickStep();
+    }
     const int n = e.left_ < end - g_made ? e.left_ : end - g_made;
     for (int k = 0; k < n; ++k) e.sample(p.buf.data() + 2 * (g_made + k));
     e.left_ -= n;
@@ -94,6 +102,7 @@ EMSCRIPTEN_KEEPALIVE int t0ast_open(const uint8_t* data, int size, int rate) {
   o->player.reset(new Player{makeEngine(o->song, true), o->total});
   o->left = o->total;
   g_made = 0;
+  g_key = false;
   if (rate != RATE) {
     o->rs.reset(new Resampler(RATE, rate, pieceSource, o->player.get()));
     o->left = (long long)((unsigned long long)o->total * (unsigned long long)rate / RATE);
@@ -342,16 +351,109 @@ EMSCRIPTEN_KEEPALIVE int t0ast_render(float* out, int frames) {
   Open& o = *g_open;
   if ((int)g_pcm.size() < frames * 2) g_pcm.resize(frames * 2);
   int got = 0;
-  while (got < frames && o.left > 0) {
+  while (got < frames && (o.left > 0 || g_key)) {
     if (o.rs) o.rs->frame(&g_pcm[2 * got]);
     else pieceSource(o.player.get(), &g_pcm[2 * got]);
     ++got;
-    --o.left;
+    if (!g_key) --o.left;
   }
   for (int i = 0; i < got * 2; i++) out[i] = g_pcm[i] / 32768.0f;
   return got;
 }
 
 EMSCRIPTEN_KEEPALIVE void t0ast_close(void) { g_open.reset(); }
+
+/* Keyboard voice. An instrument is its channel, so instrument i plays on voice i.
+ * period > 0: note on at the Amiga period (856 = C-1, T0AST note 0; note 45 = A-4 440 Hz).
+ * The first key swaps in a fresh engine so the song's voices go quiet and the song stays
+ * paused while the key is held. period 0: key off (release). period < 0: leave key mode
+ * (the caller reopens the song to play it again). Returns 1 when the key started.
+ * noteOff must name the keyed instrument so the same chain is released. */
+EMSCRIPTEN_KEEPALIVE int t0ast_key(int inst, int period) {
+  if (!g_open || inst < 0 || inst >= g_open->song.channels) return 0;
+  Open& o = *g_open;
+  TowardZero tz;
+  if (period < 0) { g_key = false; return 0; }
+  // An instrument may only feed another voice (link without the output bit, an FM-style
+  // modulator); the song keys that chain together, so the key does too: inst, its link
+  // target, that target's link target, and so on (each voice once).
+  int chain[16], len = 0;
+  bool seen[16] = {};
+  for (int c = inst; c >= 0 && c < o.song.channels && !seen[c];) {
+    seen[c] = true;
+    chain[len++] = c;
+    const uint8_t b = o.song.ins[c].link;
+    c = b == 0xFF ? -1 : (b & 15);
+  }
+  if (period == 0) {
+    if (g_key) for (int k = 0; k < len; ++k) o.player->engine->keyOff(chain[k]);
+    return 0;
+  }
+  if (!g_key) {
+    delete o.player->engine;
+    o.player->engine = makeEngine(o.song, true);
+    o.player->at = BLOCK;
+    g_made = 0;
+    g_key = true;
+  }
+  Engine& e = *o.player->engine;
+  int n = (int)std::lround(12.0 * std::log2(856.0 / period));
+  if (n < 0) n = 0;
+  if (n > 127) n = 127;
+  for (int k = 0; k < len; ++k) {
+    const int c = chain[k];
+    Voice& v = e.voice_[c];
+    v.ins = o.song.ins[c];  // pick up editor changes made since the engine was built
+    v.wave = v.ins.wave;
+    e.noteOn(c, n);
+    e.setVolume(c, 64);
+  }
+  return 1;
+}
+
+EMSCRIPTEN_KEEPALIVE int t0ast_key_active(void) {
+  if (!g_open || !g_key) return 0;
+  const Engine& e = *g_open->player->engine;
+  for (int c = 0; c < g_open->song.channels; ++c)
+    if (e.voice_[c].envStage != 0) return 1;
+  return 0;
+}
+
+/* Instrument fields, by index: 0 wave, 1 link, 2 linkAmount, 3 level, 4 startVol, 5 volFactor,
+ * 6 pitchFactor, 7 attack, 8 decay, 9 sustain, 10 release, 11 sustainFlag. A write goes to the
+ * song (so the next key and a song reopen use it) and to the live voice. */
+static float* insFloat(Instrument& i, int field) {
+  switch (field) {
+    case 2: return &i.linkAmount; case 3: return &i.level; case 4: return &i.startVol;
+    case 5: return &i.volFactor; case 6: return &i.pitchFactor; case 7: return &i.attack;
+    case 8: return &i.decay; case 9: return &i.sustain; case 10: return &i.release;
+    default: return nullptr;
+  }
+}
+static void insSet(Instrument& i, int field, float value) {
+  if (field == 0) i.wave = uint8_t(int(value) & 0xFF);
+  else if (field == 1) i.link = uint8_t(int(value) & 0xFF);
+  else if (field == 11) i.sustainFlag = value != 0 ? 1 : 0;
+  else if (float* f = insFloat(i, field)) *f = value;
+}
+
+EMSCRIPTEN_KEEPALIVE int t0ast_set_instrument_param(int inst, int field, float value) {
+  if (!g_open || inst < 0 || inst >= g_open->song.channels || field < 0 || field > 11) return 0;
+  insSet(g_open->song.ins[inst], field, value);
+  Voice& v = g_open->player->engine->voice_[inst];
+  insSet(v.ins, field, value);
+  if (field == 0) v.wave = v.ins.wave;
+  return 1;
+}
+
+EMSCRIPTEN_KEEPALIVE float t0ast_get_instrument_param(int inst, int field) {
+  if (!g_open || inst < 0 || inst >= g_open->song.channels) return 0;
+  Instrument& i = g_open->song.ins[inst];
+  if (field == 0) return i.wave;
+  if (field == 1) return i.link;
+  if (field == 11) return i.sustainFlag;
+  float* f = insFloat(i, field);
+  return f ? *f : 0;
+}
 
 }
