@@ -101,6 +101,7 @@ struct MtModule {
     double phase;          // square-wave phase in cycles
     uint16_t out_freq;     // frequency being played this tick (SILENT = none)
     uint32_t out_div;
+    uint32_t key_div;      // keyboard preview divisor (0 = song plays); holds the song tick while set
 };
 
 static uint16_t rd16(const uint8_t* p) { return (uint16_t)(p[0] | (p[1] << 8)); }
@@ -443,13 +444,14 @@ size_t mt_render(MtModule* m, float* out, size_t frames) {
     if (!m || !out) return 0;
     const double spt = (double)m->sample_rate / PLAYER_HZ;   // samples per tick
     for (size_t i = 0; i < frames; i++) {
-        if (m->tick_frac <= 0) {
+        if (!m->key_div && m->tick_frac <= 0) {
             mt_tick(m);
             m->tick_frac += spt;
         }
+        const uint32_t div = m->key_div ? m->key_div : m->out_div;
         double v = 0;
-        if (m->out_div) {
-            double cps = (double)PIT_FREQ / m->out_div;       // cycles per second
+        if (div) {
+            double cps = (double)PIT_FREQ / div;              // cycles per second
             double dp = cps / m->sample_rate;
             double p1 = m->phase + dp;
             // integral of square over [phase, p1] = 2*(tri(p1)-tri(p0)) mapped to +/-1
@@ -462,9 +464,24 @@ size_t mt_render(MtModule* m, float* out, size_t frames) {
             if (avg > 1.0 || avg < -1.0) v = (avg > 0 ? 1 : -1) * OUTPUT_AMPLITUDE;
         }
         out[i] = (float)v;
-        m->tick_frac -= 1.0;
+        if (!m->key_div) m->tick_frac -= 1.0;
     }
     return frames;
+}
+
+// Keyboard preview: sound an Amiga period (856 = C-1, the shared ProTracker table) on the speaker
+// until mt_key(m, 0). Grid note = MONOTONE note + 9 (monotoneGrid.ts), so period 856 = MONOTONE note 4.
+int mt_key(MtModule* m, int period) {
+    if (!m) return 0;
+    if (period <= 0) { m->key_div = 0; return 0; }
+    long note = lround(4.0 + 12.0 * log2(856.0 / period));
+    if (note < 1) note = 1;
+    if (note > MAX_NOTE) note = MAX_NOTE;
+    const uint16_t hz = hz_at(m, note * IBN);
+    uint32_t div = hz ? PIT_FREQ / hz : 0;
+    if (div > 0xFFFF) div = 0xFFFF;
+    m->key_div = div ? div : 1;
+    return hz;
 }
 
 size_t mt_render_stereo(MtModule* m, float* lr, size_t frames) {

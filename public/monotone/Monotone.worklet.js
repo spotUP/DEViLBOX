@@ -59,6 +59,9 @@ class MonotoneProcessor extends AudioWorkletProcessor {
         this.port.postMessage({ type: 'stopped' });
         break;
       case 'pause': this.playing = !this.playing; break;
+      // Keyboard preview: the speaker sounds the key (C mt_key) and the song tick holds until noteOff.
+      case 'noteOn': if (this.handle) { this.module._mt_key(this.handle, data.period | 0); this.keyHeld = true; } break;
+      case 'noteOff': if (this.handle) this.module._mt_key(this.handle, 0); this.keyHeld = false; break;
       case 'setChannelMask': if (this.handle) this.module._mt_set_channel_mask(this.handle, data.mask); break;
       case 'setCell':
         // cell: the 16-bit MONOTONE cell word (note<<9 | effect<<6 | data)
@@ -139,7 +142,7 @@ class MonotoneProcessor extends AudioWorkletProcessor {
   }
 
   process(inputs, outputs) {
-    if (!this.initialized || !this.module || !this.handle || !this.playing) return true;
+    if (!this.initialized || !this.module || !this.handle || (!this.playing && !this.keyHeld)) return true;
     const output = outputs[0];
     if (!output || output.length < 2) return true;
     const outputL = output[0], outputR = output[1];

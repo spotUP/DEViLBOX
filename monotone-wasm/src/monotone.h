@@ -34,6 +34,9 @@ size_t mt_render(MtModule* m, float* mono, size_t frames);
 // Same signal duplicated to interleaved L/R.
 size_t mt_render_stereo(MtModule* m, float* interleaved_stereo, size_t frames);
 
+// Keyboard preview: Amiga period (856 = C-1) on the speaker, 0 = off. Returns the Hz played.
+int mt_key(MtModule* m, int period);
+
 bool mt_has_ended(const MtModule* m);
 
 // Playhead: order index and row of the row the player last read.

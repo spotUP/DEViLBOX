@@ -18,6 +18,7 @@ import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { midiToXMNote, xmNoteToPeriod } from '@/lib/xmConversions';
 import { QuadraComposerEngine } from '@/engine/quadracomposer/QuadraComposerEngine';
 import { SoundFxEngine } from '@/engine/soundfx/SoundFxEngine';
+import { MonotoneEngine } from '@/engine/monotone/MonotoneEngine';
 
 /** What a whole-song engine must offer for keyboard preview. */
 export interface WholeSongKeyboardEngine {
@@ -31,6 +32,7 @@ export interface WholeSongKeyboardEngine {
 export const WHOLE_SONG_KEYBOARD_ENGINES: Readonly<Record<string, () => WholeSongKeyboardEngine>> = {
   QuadraComposerWasmSynth: () => QuadraComposerEngine.getInstance(),
   SoundFxWasmSynth: () => SoundFxEngine.getInstance(),
+  MonotoneWasmSynth: () => MonotoneEngine.getInstance(),
 };
 
 export function hasWholeSongKeyboard(synthType: string | null | undefined): boolean {
