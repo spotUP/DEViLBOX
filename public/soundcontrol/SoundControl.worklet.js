@@ -54,7 +54,7 @@ class SoundControlProcessor extends AudioWorkletProcessor {
         } catch (error) { this.port.postMessage({ type: 'error', message: error.message }); }
         break;
       }
-      case 'play': this.playing = true; if (this._outs && this.handle && this.module) this._outs.discardSeek((n) => this.module._sc_render_multi(this.handle, this.chPtrs[0], this.chPtrs[1], this.chPtrs[2], this.chPtrs[3], n), this.bufferSize); break;
+      case 'play': this.playing = true; this.keyHeld = false; if (this.handle) this.module._sc_key(this.handle, 0, -1); if (this._outs && this.handle && this.module) this._outs.discardSeek((n) => this.module._sc_render_multi(this.handle, this.chPtrs[0], this.chPtrs[1], this.chPtrs[2], this.chPtrs[3], n), this.bufferSize); break;
       case 'stop':
         this.playing = false;
         if (this.handle) this.module._sc_select_subsong(this.handle, this.subsong || 0);
@@ -62,6 +62,10 @@ class SoundControlProcessor extends AudioWorkletProcessor {
         this.port.postMessage({ type: 'stopped' });
         break;
       case 'pause': this.playing = !this.playing; break;
+      // Keyboard preview: voice 0 plays the instrument (C sc_key) and the song holds; noteOff starts the
+      // envelope release and rendering goes on until the C side reports the key voice done.
+      case 'noteOn': if (this.handle) { this.keyHeld = this.module._sc_key(this.handle, data.instrument | 0, data.period | 0) !== 0; } break;
+      case 'noteOff': if (this.handle) this.module._sc_key(this.handle, 0, 0); break;
       case 'setSubsong': if (this.handle) this.module._sc_select_subsong(this.handle, data.subsong); break;
       case 'setChannelMask': this.channelMask = data.mask; if (this.handle) this.module._sc_set_channel_mask(this.handle, data.mask); break;
       case 'swapModule': this.swapModule(data.moduleData, data.subsong); break;
@@ -189,7 +193,9 @@ class SoundControlProcessor extends AudioWorkletProcessor {
   }
 
   process(inputs, outputs) {
-    if (!this.initialized || !this.module || !this.handle || !this.playing) return true;
+    if (!this.initialized || !this.module || !this.handle) return true;
+    if (!this.playing && this.keyHeld && !this.module._sc_key_active(this.handle)) this.keyHeld = false;
+    if (!this.playing && !this.keyHeld) return true;
     const output = outputs[0];
     if (!output || output.length < 2) return true;
     const outputL = output[0], outputR = output[1];

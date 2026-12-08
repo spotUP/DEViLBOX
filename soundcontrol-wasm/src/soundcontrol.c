@@ -301,6 +301,8 @@ struct ScModule {
     float tick_accumulator;
     float ticks_per_frame;
 
+    // Keyboard preview (sc_key): voice 0 sounds a held key while the song's track parse pauses.
+    bool key_mode;
 };
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -407,6 +409,11 @@ static void ch_set_sample(ScMixChannel* c, const int8_t* data, uint32_t offset, 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // Period table calculation
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// Sample transposes and sample commands can push a note past the 128-entry table; clamp like the nuade port.
+static uint16_t sc_period(const ScModule* m, uint16_t note) {
+    return m->periods[note < 128 ? note : 127];
+}
 
 static void calculate_period_table(ScModule* m) {
     m->periods = (uint16_t*)calloc(8 * 16, sizeof(uint16_t));
@@ -1065,7 +1072,7 @@ static void sc40_handle_sample_commands_voice(ScModule* m, ScVoiceInfo40_50* v, 
                         v->sample = s;
                         v->sample_length = s->length;
                         v->sample_transposed_note = (uint16_t)(v->transposed_note + s->note_transpose);
-                        v->period = m->periods[v->sample_transposed_note];
+                        v->period = sc_period(m, v->sample_transposed_note);
                         v->sample_data = s->sample_data;
                     }
                     break;
@@ -1116,7 +1123,7 @@ static void sc40_handle_sample_commands_voice(ScModule* m, ScVoiceInfo40_50* v, 
 
                 case SC_CMD_TRANSPOSE:
                     v->sample_transposed_note = (uint16_t)(v->sample_transposed_note + (int16_t)arg1);
-                    v->period = m->periods[v->sample_transposed_note];
+                    v->period = sc_period(m, v->sample_transposed_note);
                     ch_set_amiga_period(channel, v->period);
                     break;
 
@@ -1216,8 +1223,8 @@ static void sc40_handle_sample_commands(ScModule* m) {
         sc40_handle_sample_commands_voice(m, &m->voices_40_50[i], &m->channels[i]);
 }
 
-static void sc40_handle_envelope(ScModule* m) {
-    for (int i = 0; i < 4; i++) {
+static void sc40_handle_envelope(ScModule* m, int voices) {
+    for (int i = 0; i < voices; i++) {
         ScVoiceInfo40_50* v = &m->voices_40_50[i];
         ScMixChannel* channel = &m->channels[i];
 
@@ -1272,8 +1279,8 @@ static void sc40_handle_envelope(ScModule* m) {
     }
 }
 
-static void sc40_apply_hardware(ScModule* m) {
-    for (int i = 0; i < 4; i++) {
+static void sc40_apply_hardware(ScModule* m, int voices) {
+    for (int i = 0; i < voices; i++) {
         ScVoiceInfo40_50* v = &m->voices_40_50[i];
         ScMixChannel* channel = &m->channels[i];
 
@@ -1310,10 +1317,20 @@ static void sc40_process_counter(ScModule* m) {
 static void sc40_play(ScModule* m) {
     m->end_reached = false;
 
+    if (m->key_mode) {
+        // A held key: voice 0 runs its instrument's sample commands and envelope, the song waits.
+        ScVoiceInfo40_50* v = &m->voices_40_50[0];
+        sc40_handle_sample_commands_voice(m, v, &m->channels[0]);
+        sc40_handle_envelope(m, 1);
+        sc40_apply_hardware(m, 1);
+        if (v->envelope_command == SC_ENV_DONE) { m->channels[0].active = false; m->key_mode = false; }
+        return;
+    }
+
     sc40_process_counter(m);
     sc40_handle_sample_commands(m);
-    sc40_handle_envelope(m);
-    sc40_apply_hardware(m);
+    sc40_handle_envelope(m, 4);
+    sc40_apply_hardware(m, 4);
 }
 
 static void sc40_init_sound(ScModule* m, int song_number) {
@@ -1357,6 +1374,7 @@ static void play_tick(ScModule* m) {
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 static void initialize_sound(ScModule* m, int song_number) {
+    m->key_mode = false;
     if (m->is_3x)
         sc3x_init_sound(m, song_number);
     else
@@ -1729,4 +1747,46 @@ size_t sc_export(const ScModule* module, uint8_t* out, size_t max_size) {
     if (max_size < total) return 0;
     memcpy(out, module->original_data, total);
     return total;
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// Keyboard preview
+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+int sc_key(ScModule* m, int instrument, int period) {
+    if (!m || m->is_3x || m->module_data.num_instruments == 0) return 0;
+    ScVoiceInfo40_50* v = &m->voices_40_50[0];
+    if (period < 0) {
+        if (m->key_mode) { m->channels[0].active = false; m->key_mode = false; }
+        return 0;
+    }
+    if (period == 0) {
+        // Key up: the instrument's envelope goes to its release phase; key mode ends when it is done.
+        // An instrument with no release decrement would ring forever, so it stops at once.
+        if (!m->key_mode) return 0;
+        if (v->instrument_number < (uint16_t)m->module_data.num_instruments &&
+            m->module_data.instruments[v->instrument_number].envelope.release_decrement != 0)
+            v->start_envelope_release = true;
+        else { m->channels[0].active = false; m->key_mode = false; }
+        return 0;
+    }
+    if (instrument < 0 || instrument >= m->module_data.num_instruments) instrument = 0;
+    // The table note whose period is nearest the keyboard's Amiga period (856 = C-1).
+    int n = -1;
+    for (int i = 0; i < 128; i++) {
+        if (m->periods[i] == 0) continue;
+        if (n < 0 || abs((int)m->periods[i] - period) < abs((int)m->periods[n] - period)) n = i;
+    }
+    if (n < 0) return 0;
+    m->key_mode = true;
+    for (int i = 0; i < 4; i++) m->channels[i].active = false;
+    v->transpose = 0;
+    // The same start a track event "note + instrument + full volume" takes (12 notes per octave nibble).
+    sc40_setup_voice_info(m, v, (uint16_t)(((n / 12) << 4) | (n % 12)), (uint16_t)instrument, 64);
+    v->hw_sample_data = nullptr;
+    return m->periods[n];
+}
+
+int sc_key_active(const ScModule* m) {
+    return m && m->key_mode ? 1 : 0;
 }

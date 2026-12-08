@@ -34,6 +34,11 @@ float sc_get_instrument_param(const ScModule* module, int inst, const char* para
 void sc_set_instrument_param(ScModule* module, int inst, const char* param, float value);
 size_t sc_export(const ScModule* module, uint8_t* out, size_t max_size);
 
+// Keyboard preview on voice 0 (4.0/5.0 modules): plays the module's own instrument at the table note nearest
+// the Amiga period (856 = C-1) while the song pauses. period 0 starts the envelope release, period < 0 stops at once.
+int sc_key(ScModule* module, int instrument, int period);
+int sc_key_active(const ScModule* module);
+
 
 #ifdef __cplusplus
 }

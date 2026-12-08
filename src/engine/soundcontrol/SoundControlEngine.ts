@@ -117,6 +117,30 @@ export class SoundControlEngine extends WASMChannelOutputsEngine {
     const answered = this.beginModuleLoad();
     this.workletNode.port.postMessage({ type: 'loadModule', moduleData: buffer });
     await answered;
+    this._hasModule = true;
+  }
+
+  private _hasModule = false;
+  private _keyModule: Promise<void> | null = null;
+  private _keyGen = 0;
+
+  /** Keyboard key on voice 0 (C sc_key; Amiga period, 428 = C-2). In an empty song the worklet
+   *  holds the shipped 4.0/5.0 template module first: sc_key plays the module's own instrument and
+   *  envelope, so an instrument edit (setInstrumentParam) is heard on the next key. 3.x modules
+   *  have no instrument table and stay keyless. */
+  noteOn(instrument: number, period: number, _velocity: number): void {
+    const gen = ++this._keyGen;
+    const key = () => { if (gen === this._keyGen) this.workletNode?.port.postMessage({ type: 'noteOn', instrument, period }); };
+    if (this._hasModule) { key(); return; }
+    this._keyModule ??= fetch('/templates/soundControl.sc')
+      .then((r) => { if (!r.ok) throw new Error(`SoundControl template fetch failed: ${r.status}`); return r.arrayBuffer(); })
+      .then((b) => this.loadTune(b));
+    this._keyModule.then(key, (err) => { this._keyModule = null; console.error('[SoundControlEngine] key module', err); });
+  }
+
+  noteOff(): void {
+    this._keyGen++;
+    this.workletNode?.port.postMessage({ type: 'noteOff' });
   }
 
   play(): void {
