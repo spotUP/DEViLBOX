@@ -18,6 +18,7 @@ interface BakeableInstrument {
   triggerAttack?(note: string, time?: number): void;
   triggerRelease?(note?: string, time?: number): void;
   dispose?(): void;
+  output?: { context?: BaseAudioContext | { rawContext: unknown } };
 }
 
 export class SynthBaker {
@@ -67,6 +68,15 @@ export class SynthBaker {
     try {
       // 3. Create the real instrument instance in the offline context
       const instrument = InstrumentFactory.createInstrument(config) as BakeableInstrument;
+      // A synth the registry does not list (StarTrekker AM, the Amiga replayer synths) is only known to render
+      // offline once its output is seen to live there: the AM synth's output is on the live context, so its
+      // classifier bake played instrument 1's C-4 out loud at every load of an Audio Sculpture song.
+      const out = instrument.output?.context;
+      const outCtx = out && 'rawContext' in out ? out.rawContext : out;
+      if (outCtx && outCtx !== offlineContext && outCtx !== offlineToneContext.rawContext) {
+        instrument.dispose?.();
+        throw new Error(`${config.synthType} plays through its own live engine and cannot be rendered offline`);
+      }
 
       // Connect to offline destination - must use raw Web Audio connection if node is not a Tone object
       if (instrument.connect) {

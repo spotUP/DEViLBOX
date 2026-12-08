@@ -9,6 +9,12 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 
 const { createInstrument } = vi.hoisted(() => ({ createInstrument: vi.fn() }));
 vi.mock('@engine/InstrumentFactory', () => ({ InstrumentFactory: { createInstrument } }));
+vi.mock('tone', () => ({
+  getContext: () => ({}),
+  setContext: () => {},
+  Context: class { rawContext: unknown; constructor(c: unknown) { this.rawContext = c; } dispose() {} },
+}));
+vi.stubGlobal('OfflineAudioContext', class { startRendering() { return Promise.resolve({}); } });
 
 import { SynthBaker } from '../SynthBaker';
 import { SynthRegistry } from '@engine/registry/SynthRegistry';
@@ -41,5 +47,15 @@ describe('baking a synth to a sample', () => {
       await expect(SynthBaker.bakeToSample(config(t), 0.1)).rejects.toThrow();
     }
     expect(createInstrument).not.toHaveBeenCalled();
+  });
+
+  it('refuses an unregistered synth whose output lives on the live context, without playing its note', async () => {
+    const liveContext = { sampleRate: 48000 };
+    const triggerAttack = vi.fn();
+    const dispose = vi.fn();
+    createInstrument.mockReturnValue({ output: { context: liveContext }, triggerAttack, dispose });
+    await expect(SynthBaker.bakeToSample(config('StartrekkerAMSynth'), 0.1)).rejects.toThrow(/own live engine/);
+    expect(triggerAttack).not.toHaveBeenCalled();
+    expect(dispose).toHaveBeenCalled();
   });
 });
