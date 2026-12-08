@@ -110,7 +110,7 @@ const IconBtn: React.FC<{
   active?: boolean;
   className?: string;
 }> = ({ onClick, title, disabled, children, active, className }) => (
-  <button
+  <Button variant="default" size="sm"
     onClick={onClick}
     disabled={disabled}
     title={title}
@@ -125,7 +125,7 @@ const IconBtn: React.FC<{
     }
   >
     {children}
-  </button>
+  </Button>
 );
 
 // ─── Component ─────────────────────────────────────────────────────────
@@ -1537,10 +1537,10 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
         <div className="flex items-center gap-1.5">
           {audioBuffer && (
             <>
-              <button
+              <Button variant="ghost" size="sm"
                 onClick={() => setShowBeatSlicer(!showBeatSlicer)}
                 className={
-                  'flex items-center gap-1 px-2 py-1 rounded text-[10px] font-bold uppercase transition-colors ' +
+                  'flex items-center gap-1 px-2 py-1 rounded text-[10px] uppercase transition-colors ' +
                   (showBeatSlicer
                     ? 'bg-accent-secondary text-text-primary'
                     : 'bg-accent-secondary/10 text-accent-secondary border border-accent-secondary/30 hover:bg-accent-secondary/20')
@@ -1548,18 +1548,18 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
               >
                 <Scissors size={11} />
                 Slicer
-              </button>
-              <button data-ui="button"
+              </Button>
+              <Button variant="ghost" size="sm" data-ui="button"
                 onClick={() => setShowBeatSync(true)}
-                className="flex items-center gap-1 px-2 py-1 rounded text-[10px] font-bold uppercase transition-colors bg-accent-highlight/10 text-accent-highlight border border-accent-highlight/30 hover:bg-accent-highlight/20"
+                className="flex items-center gap-1 px-2 py-1 rounded text-[10px] uppercase transition-colors bg-accent-highlight/10 text-accent-highlight border border-accent-highlight/30 hover:bg-accent-highlight/20"
               >
                 <Clock size={11} />
                 Beat Sync
-              </button>
-              <button
+              </Button>
+              <Button variant="primary" size="sm"
                 onClick={() => setShowSpectrumFilter(!showSpectrumFilter)}
                 className={
-                  'flex items-center gap-1 px-2 py-1 rounded text-[10px] font-bold uppercase transition-colors ' +
+                  'flex items-center gap-1 px-2 py-1 rounded text-[10px] uppercase transition-colors ' +
                   (showSpectrumFilter
                     ? 'bg-accent-primary text-text-primary'
                     : 'bg-accent-primary/10 text-accent-primary border border-accent-primary/30 hover:bg-accent-primary/20')
@@ -1567,32 +1567,32 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
               >
                 <Filter size={11} />
                 Filter
-              </button>
-              <button
+              </Button>
+              <Button variant="ghost" size="sm"
                 onClick={() => setShowResampleModal(true)}
-                className="flex items-center gap-1 px-2 py-1 rounded text-[10px] font-bold uppercase transition-colors bg-accent-warning/10 text-accent-warning border border-accent-warning/30 hover:bg-accent-warning/20"
+                className="flex items-center gap-1 px-2 py-1 rounded text-[10px] uppercase transition-colors bg-accent-warning/10 text-accent-warning border border-accent-warning/30 hover:bg-accent-warning/20"
               >
                 <RefreshCcw size={11} />
                 Resample
-              </button>
-              <button
+              </Button>
+              <Button variant="ghost" size="sm"
                 onClick={() => setShowMpcResampleModal(true)}
-                className="flex items-center gap-1 px-2 py-1 rounded text-[10px] font-bold uppercase transition-colors bg-accent-warning/10 text-accent-warning border border-accent-warning/30 hover:bg-accent-warning/20"
+                className="flex items-center gap-1 px-2 py-1 rounded text-[10px] uppercase transition-colors bg-accent-warning/10 text-accent-warning border border-accent-warning/30 hover:bg-accent-warning/20"
               >
                 <Zap size={11} />
                 MPC
-              </button>
-              <button
+              </Button>
+              <Button variant="ghost" size="sm"
                 onClick={() => setShowAudioToMidiModal(true)}
-                className="flex items-center gap-1 px-2 py-1 rounded text-[10px] font-bold uppercase transition-colors bg-accent-success/10 text-accent-success border border-accent-success/30 hover:bg-accent-success/20"
+                className="flex items-center gap-1 px-2 py-1 rounded text-[10px] uppercase transition-colors bg-accent-success/10 text-accent-success border border-accent-success/30 hover:bg-accent-success/20"
               >
                 <Music size={11} />
                 To MIDI
-              </button>
-              <button
+              </Button>
+              <Button variant="ghost" size="sm"
                 onClick={() => setShowStemSeparator(!showStemSeparator)}
                 className={
-                  'flex items-center gap-1 px-2 py-1 rounded text-[10px] font-bold uppercase transition-colors ' +
+                  'flex items-center gap-1 px-2 py-1 rounded text-[10px] uppercase transition-colors ' +
                   (showStemSeparator
                     ? 'bg-accent-secondary text-text-primary'
                     : 'bg-accent-secondary/10 text-accent-secondary border border-accent-secondary/30 hover:bg-accent-secondary/20')
@@ -1600,11 +1600,11 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
               >
                 <Layers size={11} />
                 Stems
-              </button>
-              <button
+              </Button>
+              <Button variant="primary" size="sm"
                 onClick={() => setShowEnhancer(!showEnhancer)}
                 className={
-                  'flex items-center gap-1 px-2 py-1 rounded text-[10px] font-bold uppercase transition-colors ' +
+                  'flex items-center gap-1 px-2 py-1 rounded text-[10px] uppercase transition-colors ' +
                   (showEnhancer
                     ? 'bg-accent-primary text-text-inverse'
                     : 'bg-accent-primary/10 text-accent-primary border border-accent-primary/30 hover:bg-accent-primary/20')
@@ -1612,7 +1612,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
               >
                 <Wand2 size={11} />
                 Enhance
-              </button>
+              </Button>
             </>
           )}
           {sampleInfo && (
@@ -1714,7 +1714,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
           const right = (sl.endFrame / audioBuffer.length - viewStart) / span;
           if (!hitClass || right <= 0 || left >= 1) return null;
           return (
-            <button
+            <Button variant="ghost" size="sm"
               key={sl.id} type="button"
               className={`absolute bottom-1 px-1 rounded-sm text-[9px] font-mono text-text-inverse truncate ${sl.hitClass ? '' : 'opacity-50'}`}
               style={{ left: `calc(${Math.max(0, left) * 100}% + 6px)`, maxWidth: `${(Math.min(1, right) - Math.max(0, left)) * 100}%`, backgroundColor: HIT_CLASS_COLORS[hitClass] }}
@@ -1726,7 +1726,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
               }}
             >
               {hitClassLabel(hitClass)}
-            </button>
+            </Button>
           );
         })}
         {isLoading && (
@@ -2394,7 +2394,7 @@ const RecordButton: React.FC<{
             </div>
           ) : (
             devices.map((d) => (
-              <button
+              <Button variant="default" size="sm"
                 key={d.deviceId}
                 onClick={() => handleSelectDevice(d.deviceId)}
                 className={`w-full text-left px-3 py-1.5 text-[10px] font-mono hover:bg-dark-bgSecondary ${
@@ -2402,7 +2402,7 @@ const RecordButton: React.FC<{
                 }`}
               >
                 {d.label}
-              </button>
+              </Button>
             ))
           )}
         </div>
@@ -2426,7 +2426,7 @@ const RecordButton: React.FC<{
       {error && (
         <div className="absolute top-full left-0 mt-1 z-50 px-2 py-1 bg-accent-error/20 border border-accent-error/50 rounded text-[9px] font-mono text-accent-error max-w-[300px]">
           {error}
-          <button onClick={() => setError(null)} className="ml-2 underline">dismiss</button>
+          <Button variant="ghost" size="sm" onClick={() => setError(null)} className="ml-2 underline">dismiss</Button>
         </div>
       )}
 
@@ -2576,25 +2576,25 @@ const SampleWaveformStudioModal: React.FC<{
         </div>
 
         <div className="flex items-center justify-end gap-2 px-4 py-2 border-t border-dark-border">
-          <button data-ui="button"
+          <Button variant="default" size="sm" data-ui="button"
             onClick={onClose}
-            className="px-3 py-1.5 rounded text-[10px] font-mono font-bold uppercase bg-dark-bgSecondary text-text-muted hover:text-text-primary border border-dark-border"
+            className="px-3 py-1.5 rounded text-[10px] font-mono uppercase bg-dark-bgSecondary text-text-muted hover:text-text-primary border border-dark-border"
           >
             Cancel
-          </button>
-          <button data-ui="button"
+          </Button>
+          <Button variant="default" size="sm" data-ui="button"
             onClick={() => handleCommit(true)}
             title="Edits already play live from the keyboard; this writes the current waveform immediately and keeps the studio open"
-            className="px-3 py-1.5 rounded text-[10px] font-mono font-bold uppercase bg-dark-bgSecondary text-text-primary hover:bg-dark-bgHover border border-dark-border"
+            className="px-3 py-1.5 rounded text-[10px] font-mono uppercase bg-dark-bgSecondary text-text-primary hover:bg-dark-bgHover border border-dark-border"
           >
             Apply Now
-          </button>
-          <button data-ui="button"
+          </Button>
+          <Button variant="ghost" size="sm" data-ui="button"
             onClick={() => handleCommit(false)}
-            className="px-3 py-1.5 rounded text-[10px] font-mono font-bold uppercase bg-accent-highlight/20 text-accent-highlight hover:bg-accent-highlight/30 border border-accent-highlight/50"
+            className="px-3 py-1.5 rounded text-[10px] font-mono uppercase bg-accent-highlight/20 text-accent-highlight hover:bg-accent-highlight/30 border border-accent-highlight/50"
           >
             Save as sample
-          </button>
+          </Button>
         </div>
     </Modal>
   );

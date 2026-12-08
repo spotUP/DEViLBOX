@@ -37,6 +37,7 @@
 import React, { useRef, useEffect, useState, useCallback } from 'react';
 import { Repeat, Flag, Zap, Minus, Plus, RotateCcw } from 'lucide-react';
 
+import { Button } from '../../ui/Button';
 // ── Types ──────────────────────────────────────────────────────────────────────
 
 export interface SequencePreset {
@@ -400,61 +401,61 @@ export const SequenceEditor: React.FC<SequenceEditorProps> = ({
           {/* Step count */}
           {!fixedLength && (
             <>
-              <button onClick={removeStep}
+              <Button variant="ghost" size="sm" onClick={removeStep}
                 className="p-1 text-text-muted hover:text-text-primary hover:bg-dark-border/50 rounded"
                 title="Remove step">
                 <Minus size={12} />
-              </button>
-              <button onClick={addStep}
+              </Button>
+              <Button variant="ghost" size="sm" onClick={addStep}
                 className="p-1 text-text-muted hover:text-text-primary hover:bg-dark-border/50 rounded"
                 title="Add step">
                 <Plus size={12} />
-              </button>
+              </Button>
             </>
           )}
 
           {/* Loop */}
           {onLoopChange && (
-            <button data-ui="button" aria-pressed={isSettingLoop}
+            <Button variant="primary" size="sm" data-ui="button" aria-pressed={isSettingLoop}
               onClick={() => { setIsSettingLoop(!isSettingLoop); setIsSettingEnd(false); }}
               className={`p-1 rounded transition-colors ${
                 isSettingLoop ? 'bg-accent-primary text-text-primary' : 'text-accent-primary hover:bg-accent-primary/20'
               }`}
               title={isSettingLoop ? 'Click canvas to set loop' : 'Set loop point'}>
               <Repeat size={12} />
-            </button>
+            </Button>
           )}
 
           {/* End */}
           {onEndChange && (
-            <button
+            <Button variant="danger" size="sm"
               onClick={() => { setIsSettingEnd(!isSettingEnd); setIsSettingLoop(false); }}
               className={`p-1 rounded transition-colors ${
                 isSettingEnd ? 'bg-accent-error text-text-primary' : 'text-accent-error hover:bg-accent-error/20'
               }`}
               title={isSettingEnd ? 'Click canvas to set end' : 'Set end point'}>
               <Flag size={12} />
-            </button>
+            </Button>
           )}
 
           {/* Presets */}
           {presets.length > 0 && (
             <div className="relative">
-              <button
+              <Button variant="ghost" size="sm"
                 onClick={() => setShowPresets(!showPresets)}
                 className={`p-1 rounded transition-colors ${
                   showPresets ? 'bg-accent-warning/30 text-accent-warning' : 'text-accent-warning hover:bg-accent-warning/20'
                 }`}
                 title="Preset patterns">
                 <Zap size={12} />
-              </button>
+              </Button>
               {showPresets && (
                 <div className="absolute top-full right-0 mt-1 bg-dark-bg border border-dark-border rounded-lg shadow-xl z-30 min-w-[130px]">
                   <div className="px-2 py-1 text-[9px] text-text-muted font-mono uppercase border-b border-dark-border">
                     Patterns
                   </div>
                   {presets.map((preset, i) => (
-                    <button
+                    <Button variant="default" size="sm"
                       key={i}
                       onClick={() => {
                         onChange([...preset.data]);
@@ -466,7 +467,7 @@ export const SequenceEditor: React.FC<SequenceEditorProps> = ({
                     >
                       <span>{preset.name}</span>
                       <span className="text-text-muted text-[9px]">{preset.data.length}st</span>
-                    </button>
+                    </Button>
                   ))}
                 </div>
               )}
@@ -474,11 +475,11 @@ export const SequenceEditor: React.FC<SequenceEditorProps> = ({
           )}
 
           {/* Reset */}
-          <button onClick={resetAll}
+          <Button variant="ghost" size="sm" onClick={resetAll}
             className="p-1 text-text-muted hover:text-text-primary hover:bg-dark-border/50 rounded"
             title="Reset">
             <RotateCcw size={12} />
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -512,19 +513,19 @@ export const SequenceEditor: React.FC<SequenceEditorProps> = ({
         {/* Status bar */}
         <div className="absolute bottom-0 left-0 right-0 flex items-center gap-4 px-2 py-0.5 bg-dark-bg/80 text-[9px] font-mono">
           {loop >= 0 ? (
-            <button
+            <Button variant="ghost" size="sm"
               onClick={() => onLoopChange?.(-1)}
               className="flex items-center gap-1 text-accent-primary hover:text-accent-primary">
               <Repeat size={9} /> Loop@{loop} <span className="text-text-muted ml-0.5">×</span>
-            </button>
+            </Button>
           ) : <span className="text-text-muted">No loop</span>}
 
           {end >= 0 ? (
-            <button
+            <Button variant="ghost" size="sm"
               onClick={() => onEndChange?.(-1)}
               className="flex items-center gap-1 text-accent-error hover:text-accent-error">
               <Flag size={9} /> End@{end} <span className="text-text-muted ml-0.5">×</span>
-            </button>
+            </Button>
           ) : <span className="text-text-muted">No end</span>}
 
           {typeof playbackPosition === 'number' && (

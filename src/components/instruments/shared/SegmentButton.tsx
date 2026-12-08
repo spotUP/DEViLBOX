@@ -6,6 +6,7 @@
 
 import React from 'react';
 
+import { Button } from '../../ui/Button';
 interface SegmentButtonProps {
   labels: string[];
   value: number;
@@ -19,17 +20,17 @@ export const SegmentButton: React.FC<SegmentButtonProps> = React.memo(({
 }) => (
   <div className="flex gap-1 flex-wrap">
     {labels.map((label, i) => (
-      <button data-ui="button"
+      <Button variant="default" size="sm" data-ui="button"
         key={label}
         onClick={() => onChange(i)}
-        className={`px-2.5 py-1 text-xs font-bold rounded transition-all ${
+        className={`px-2.5 py-1 text-xs rounded transition-all ${
           Math.round(value) === i
             ? activeClass
             : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover'
         }`}
       >
         {label}
-      </button>
+      </Button>
     ))}
   </div>
 ));

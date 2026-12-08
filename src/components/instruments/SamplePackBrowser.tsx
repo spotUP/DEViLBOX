@@ -16,6 +16,7 @@ import type { InstrumentConfig } from '@typedefs/instrument';
 import type { SampleData } from '@typedefs/drumpad';
 import { Modal } from '@components/ui/Modal';
 
+import { Button } from '../ui/Button';
 /** Returns true if the sample URL is cached in sample-packs-v1, or if the
  *  Cache API is unavailable (assume cached to avoid false positives). */
 async function isSampleCached(url: string): Promise<boolean> {
@@ -680,37 +681,37 @@ export const SamplePackBrowser: React.FC<SamplePackBrowserProps> = ({ onClose, m
             </div>
           )}
           <div className="flex items-center gap-2">
-            <button data-ui="button" aria-pressed={embedded}
+            <Button variant="default" size="sm" data-ui="button" aria-pressed={embedded}
               onClick={() => audioFileInputRef.current?.click()}
-              className={`flex items-center gap-2 px-3 py-1.5 border rounded transition-colors text-xs font-bold ${embedded ? 'bg-dark-bgTertiary border-dark-borderLight hover:border-accent-primary text-text-primary' : 'bg-ft2-bg border-ft2-border hover:border-ft2-highlight text-ft2-text'}`}
+              className={`flex items-center gap-2 px-3 py-1.5 border rounded transition-colors text-xs ${embedded ? 'bg-dark-bgTertiary border-dark-borderLight hover:border-accent-primary text-text-primary' : 'bg-ft2-bg border-ft2-border hover:border-ft2-highlight text-ft2-text'}`}
               title="Upload single audio file"
             >
               <FileAudio size={14} />
               AUDIO
-            </button>
-            <button data-ui="button" aria-pressed={embedded}
+            </Button>
+            <Button variant="default" size="sm" data-ui="button" aria-pressed={embedded}
               onClick={() => zipInputRef.current?.click()}
-              className={`flex items-center gap-2 px-3 py-1.5 border rounded transition-colors text-xs font-bold ${embedded ? 'bg-dark-bgTertiary border-dark-borderLight hover:border-accent-primary text-text-primary' : 'bg-ft2-bg border-ft2-border hover:border-ft2-highlight text-ft2-text'}`}
+              className={`flex items-center gap-2 px-3 py-1.5 border rounded transition-colors text-xs ${embedded ? 'bg-dark-bgTertiary border-dark-borderLight hover:border-accent-primary text-text-primary' : 'bg-ft2-bg border-ft2-border hover:border-ft2-highlight text-ft2-text'}`}
               title="Upload ZIP pack"
             >
               <Upload size={14} />
               ZIP
-            </button>
-            <button data-ui="button" aria-pressed={embedded}
+            </Button>
+            <Button variant="default" size="sm" data-ui="button" aria-pressed={embedded}
               onClick={() => dirInputRef.current?.click()}
-              className={`flex items-center gap-2 px-3 py-1.5 border rounded transition-colors text-xs font-bold ${embedded ? 'bg-dark-bgTertiary border-dark-borderLight hover:border-accent-primary text-text-primary' : 'bg-ft2-bg border-ft2-border hover:border-ft2-highlight text-ft2-text'}`}
+              className={`flex items-center gap-2 px-3 py-1.5 border rounded transition-colors text-xs ${embedded ? 'bg-dark-bgTertiary border-dark-borderLight hover:border-accent-primary text-text-primary' : 'bg-ft2-bg border-ft2-border hover:border-ft2-highlight text-ft2-text'}`}
               title="Upload Folder (supports Max for Live device folders)"
             >
               <Folder size={14} />
               FOLDER / M4L
-            </button>
+            </Button>
             {!embedded && (
-              <button
+              <Button variant="ghost" size="sm"
                 onClick={onClose}
                 className="p-2 text-ft2-textDim hover:text-ft2-text hover:bg-ft2-border rounded transition-colors"
               >
                 <X size={20} />
-              </button>
+              </Button>
             )}
           </div>
 
@@ -746,7 +747,7 @@ export const SamplePackBrowser: React.FC<SamplePackBrowserProps> = ({ onClose, m
             </div>
             <div className="flex-1 overflow-y-auto p-2 scrollbar-ft2">
               {allPacks.map((pack: SamplePack) => (
-                <button
+                <Button variant="ghost" size="sm"
                   key={pack.id}
                   onClick={() => {
                     setSelectedPack(pack);
@@ -787,14 +788,14 @@ export const SamplePackBrowser: React.FC<SamplePackBrowserProps> = ({ onClose, m
                           {pack.name}
                         </div>
                         {pack.isUserUploaded && (
-                          <button
+                          <Button variant="ghost" size="sm"
                             onClick={(e) => handleDeletePack(e, pack.id)}
                             className={`p-1 rounded opacity-0 group-hover:opacity-100 transition-opacity ${
                               selectedPack?.id === pack.id ? 'hover:bg-ft2-bg/20 text-ft2-bg' : 'hover:bg-ft2-border text-accent-error'
                             }`}
                           >
                             <Trash2 size={12} />
-                          </button>
+                          </Button>
                         )}
                       </div>
                       <div
@@ -813,7 +814,7 @@ export const SamplePackBrowser: React.FC<SamplePackBrowserProps> = ({ onClose, m
                       </div>
                     </div>
                   </div>
-                </button>
+                </Button>
               ))}
             </div>
           </div>
@@ -885,7 +886,7 @@ export const SamplePackBrowser: React.FC<SamplePackBrowserProps> = ({ onClose, m
                     if (sampleCount === 0) return null;
 
                     return (
-                      <button data-ui="button"
+                      <Button variant="ghost" size="sm" data-ui="button"
                         key={category}
                         onClick={() => {
                           setActiveCategory(category);
@@ -893,7 +894,7 @@ export const SamplePackBrowser: React.FC<SamplePackBrowserProps> = ({ onClose, m
                           setLastSelectedIndex(null);
                         }}
                         className={`
-                          flex items-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded transition-colors whitespace-nowrap
+                          flex items-center gap-1.5 px-3 py-1.5 text-xs rounded transition-colors whitespace-nowrap
                           ${
                             isActive
                               ? 'bg-ft2-cursor text-ft2-bg'
@@ -908,7 +909,7 @@ export const SamplePackBrowser: React.FC<SamplePackBrowserProps> = ({ onClose, m
                         >
                           ({sampleCount})
                         </span>
-                      </button>
+                      </Button>
                     );
                   })}
                 </div>
@@ -947,7 +948,7 @@ export const SamplePackBrowser: React.FC<SamplePackBrowserProps> = ({ onClose, m
                             `}
                           >
                             <div className="flex items-center gap-2">
-                              <button data-ui="button"
+                              <Button variant="ghost" size="sm" data-ui="button"
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   if (isCurrentlyPlaying) {
@@ -976,7 +977,7 @@ export const SamplePackBrowser: React.FC<SamplePackBrowserProps> = ({ onClose, m
                                     className={isSelected ? 'text-ft2-bg' : 'text-ft2-text'}
                                   />
                                 )}
-                              </button>
+                              </Button>
                               <span
                                 className={`font-medium text-xs truncate ${
                                   isSelected ? 'text-ft2-bg' : 'text-ft2-text'
@@ -1026,20 +1027,20 @@ export const SamplePackBrowser: React.FC<SamplePackBrowserProps> = ({ onClose, m
             )}
           </div>
           <div className="flex gap-2">
-            <button data-ui="button"
+            <Button variant="ghost" size="sm" data-ui="button"
               onClick={onClose}
               className="px-4 py-2 bg-ft2-bg border border-ft2-border text-ft2-text hover:border-ft2-highlight rounded transition-colors"
             >
               Cancel
-            </button>
-            <button data-ui="button"
+            </Button>
+            <Button variant="ghost" size="sm" data-ui="button"
               onClick={isDrumpadMode ? handleLoadSampleDrumpad : handleLoadSamples}
               disabled={selectedSamples.size === 0}
-              className="flex items-center gap-2 px-4 py-2 bg-ft2-cursor text-ft2-bg font-bold hover:bg-ft2-highlight rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              className="flex items-center gap-2 px-4 py-2 bg-ft2-cursor text-ft2-bg hover:bg-ft2-highlight rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <Check size={16} />
               {isDrumpadMode ? 'Load Sample' : `Load ${selectedSamples.size > 1 ? `${selectedSamples.size} Samples` : 'Sample'}`}
-            </button>
+            </Button>
           </div>
         </div>
       </div>

@@ -394,18 +394,18 @@ export const SampleSpectrumFilter: React.FC<SampleSpectrumFilterProps> = ({
       <div className="flex items-center gap-2 px-3 py-2 border-b border-accent-primary/10">
         <span className="text-[10px] font-bold uppercase text-text-muted mr-1">Preset:</span>
         {PRESETS.map(({ key, label }) => (
-          <button
+          <Button variant="primary" size="sm"
             key={key}
             onClick={() => applyPreset(key)}
             className={
-              'px-2 py-0.5 rounded text-[10px] font-bold uppercase transition-colors ' +
+              'px-2 py-0.5 rounded text-[10px] uppercase transition-colors ' +
               (preset === key
                 ? 'bg-accent-primary text-text-primary'
                 : 'bg-accent-primary/10 text-accent-primary border border-accent-primary/30 hover:bg-accent-primary/20')
             }
           >
             {label}
-          </button>
+          </Button>
         ))}
         <div className="flex items-center gap-2 ml-4">
           <span className="text-[10px] text-text-muted">Cutoff:</span>

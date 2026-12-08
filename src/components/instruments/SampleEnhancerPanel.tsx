@@ -377,7 +377,7 @@ export const SampleEnhancerPanel: React.FC<SampleEnhancerPanelProps> = ({
       {pendingResult && !isProcessing && (
         <div className="px-4 pt-2 flex items-center gap-2">
           {/* Preview Before */}
-          <button data-ui="button" aria-pressed={previewingWhat === 'before'}
+          <Button variant="default" size="sm" data-ui="button" aria-pressed={previewingWhat === 'before'}
             onClick={() => handlePreview('before')}
             className={`flex items-center gap-1 px-2 py-1 rounded border text-[10px] font-mono transition-all ${
               previewingWhat === 'before'
@@ -388,10 +388,10 @@ export const SampleEnhancerPanel: React.FC<SampleEnhancerPanelProps> = ({
           >
             {previewingWhat === 'before' ? <Square size={10} /> : <Play size={10} />}
             Before
-          </button>
+          </Button>
 
           {/* Preview After */}
-          <button
+          <Button variant="default" size="sm"
             onClick={() => handlePreview('after')}
             className={`flex items-center gap-1 px-2 py-1 rounded border text-[10px] font-mono transition-all ${
               previewingWhat === 'after'
@@ -402,29 +402,29 @@ export const SampleEnhancerPanel: React.FC<SampleEnhancerPanelProps> = ({
           >
             {previewingWhat === 'after' ? <Square size={10} /> : <Play size={10} />}
             Enhanced
-          </button>
+          </Button>
 
           <div className="flex-1" />
 
           {/* Discard */}
-          <button
+          <Button variant="ghost" size="sm"
             onClick={handleDiscard}
             className="flex items-center gap-1 px-2 py-1 rounded border border-accent-error/30 bg-accent-error/5 text-accent-error hover:bg-accent-error/20 text-[10px] font-mono transition-all"
             title="Discard — keep original"
           >
             <Undo2 size={10} />
             Discard
-          </button>
+          </Button>
 
           {/* Apply */}
-          <button
+          <Button variant="ghost" size="sm"
             onClick={handleApply}
-            className="flex items-center gap-1 px-2.5 py-1 rounded border border-accent-success bg-accent-success/10 text-accent-success hover:bg-accent-success/25 text-[10px] font-mono font-bold transition-all"
+            className="flex items-center gap-1 px-2.5 py-1 rounded border border-accent-success bg-accent-success/10 text-accent-success hover:bg-accent-success/25 text-[10px] font-mono transition-all"
             title="Apply — replace sample with enhanced version"
           >
             <Check size={10} />
             Apply
-          </button>
+          </Button>
         </div>
       )}
 

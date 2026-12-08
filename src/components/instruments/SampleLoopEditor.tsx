@@ -10,6 +10,7 @@ import React from 'react';
 import { Repeat } from 'lucide-react';
 import type { LoopType } from '../../hooks/useSampleEditorState';
 
+import { Button } from '../ui/Button';
 interface SampleLoopEditorProps {
   loopEnabled: boolean;
   loopStart: number;
@@ -46,33 +47,33 @@ export const SampleLoopEditor: React.FC<SampleLoopEditorProps> = ({
       {loopEnabled && (
         <>
           <div className="flex items-center gap-0.5 bg-dark-bgSecondary rounded border border-dark-border p-0.5 ml-2">
-            <button
+            <Button variant="default" size="sm"
               onClick={() => updateParam('loopType', 'forward')}
               className={
                 'px-2 py-0.5 rounded text-[10px] font-mono transition-colors ' +
                 (loopType === 'forward' || !loopType ? 'bg-accent-primary/30 text-accent-primary' : 'text-text-muted hover:bg-dark-bgHover')
               }
               title="Forward loop"
-            >{'\u2192'}</button>
-            <button
+            >{'\u2192'}</Button>
+            <Button variant="default" size="sm"
               onClick={() => updateParam('loopType', 'pingpong')}
               className={
                 'px-2 py-0.5 rounded text-[10px] font-mono transition-colors ' +
                 (loopType === 'pingpong' ? 'bg-accent-primary/30 text-accent-primary' : 'text-text-muted hover:bg-dark-bgHover')
               }
               title="Ping-pong loop"
-            >{'\u2194'}</button>
+            >{'\u2194'}</Button>
           </div>
-          <button data-ui="button"
+          <Button variant="ghost" size="sm" data-ui="button"
             onClick={doSnapLoopToZero}
             className="px-2 py-0.5 rounded text-[10px] font-mono text-accent-primary bg-accent-primary/10 border border-accent-primary/20 hover:bg-accent-primary/20 transition-colors ml-auto"
             title="Snap loop start and end to nearest zero crossings (eliminates click/pop at the seam)"
-          >Snap 0</button>
-          <button data-ui="button"
+          >Snap 0</Button>
+          <Button variant="ghost" size="sm" data-ui="button"
             onClick={doFindLoop}
             className="px-2 py-0.5 rounded text-[10px] font-mono text-accent-primary bg-accent-primary/10 border border-accent-primary/20 hover:bg-accent-primary/20 transition-colors"
             title="Auto-find best loop point"
-          >Auto</button>
+          >Auto</Button>
         </>
       )}
     </div>

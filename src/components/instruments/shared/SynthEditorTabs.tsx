@@ -6,6 +6,7 @@
 import React, { useCallback } from 'react';
 import { useMIDIStore } from '../../../stores/useMIDIStore';
 
+import { Button } from '../../ui/Button';
 export type SynthEditorTab = 'oscillator' | 'envelope' | 'filter' | 'modulation' | 'output' | 'special';
 
 interface TabDefinition {
@@ -49,14 +50,14 @@ export const SynthEditorTabs: React.FC<SynthEditorTabsProps> = ({
   return (
     <div className="synth-editor-tabs">
       {visibleTabs.map((tab) => (
-        <button
+        <Button variant="ghost" size="sm"
           key={tab.id}
           onClick={() => handleTabChange(tab.id)}
           className={`synth-editor-tab ${activeTab === tab.id ? 'active' : ''}`}
           title={tab.label}
         >
           {showFullLabels ? tab.label : tab.shortLabel}
-        </button>
+        </Button>
       ))}
     </div>
   );
@@ -91,7 +92,7 @@ export const TB303Tabs: React.FC<TB303TabsProps> = ({
   return (
     <div className="synth-editor-tabs">
       {TB303_TABS.map((tab) => (
-        <button
+        <Button variant="ghost" size="sm"
           key={tab.id}
           onClick={() => handleTabChange(tab.id)}
           className={`synth-editor-tab ${activeTab === tab.id ? 'active' : ''} ${
@@ -103,7 +104,7 @@ export const TB303Tabs: React.FC<TB303TabsProps> = ({
           {tab.id === 'devilfish' && devilFishEnabled && (
             <span className="ml-1 text-accent-error">*</span>
           )}
-        </button>
+        </Button>
       ))}
     </div>
   );

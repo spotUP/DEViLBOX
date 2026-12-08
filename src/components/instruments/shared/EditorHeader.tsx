@@ -47,6 +47,7 @@ import {
   DEFAULT_SYNARE,
 } from '@/types/instrument';
 
+import { Button } from '../../ui/Button';
 export type VizMode = 'oscilloscope' | 'spectrum' | 'spectrogram' | 'lissajous';
 
 export interface EditorHeaderProps {
@@ -288,7 +289,7 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
             {customHeaderControls}
 
             {/* Live Mode Toggle */}
-            <button
+            <Button variant="default" size="sm"
               onClick={() => onChange({ isLive: !instrument.isLive })}
               className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
                 instrument.isLive
@@ -301,10 +302,10 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
               <span className="text-[10px] font-bold uppercase tracking-tight">
                 {instrument.isLive ? 'LIVE' : 'STD'}
               </span>
-            </button>
+            </Button>
 
             {/* Polyphony Toggle */}
-            <button
+            <Button variant="ghost" size="sm"
               onClick={() => onChange({ monophonic: !instrument.monophonic })}
               className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
                 instrument.monophonic
@@ -317,11 +318,11 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
               <span className="text-[10px] font-bold uppercase tracking-tight">
                 {instrument.monophonic ? 'Mono' : 'Poly'}
               </span>
-            </button>
+            </Button>
 
             {/* Precalc/Bake Button */}
             {(onBake || onUnbake) && !isSampleType(instrument.synthType) && (
-              <button
+              <Button variant="default" size="sm"
                 onClick={isBaked ? onUnbake : onBake}
                 disabled={isBaking}
                 className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
@@ -343,12 +344,12 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
                 <span className="text-[10px] font-bold uppercase tracking-tight">
                   {isBaking ? 'BAKING' : isBaked ? 'UNBAKE' : 'BAKE'}
                 </span>
-              </button>
+              </Button>
             )}
 
             {/* Pro Bake Button */}
             {!isBaked && onBakePro && !isSampleType(instrument.synthType) && (
-              <button data-ui="button"
+              <Button variant="default" size="sm" data-ui="button"
                 onClick={onBakePro}
                 disabled={isBaking}
                 className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 bg-dark-bgTertiary text-text-secondary hover:text-text-primary hover:bg-dark-bgHover border border-dark-borderLight ${isBaking ? 'opacity-50 cursor-not-allowed' : ''}`}
@@ -356,12 +357,12 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
               >
                 {isBaking ? <Loader2 size={14} className="animate-spin" /> : <Zap size={14} className="text-accent-warning" />}
                 <span className="text-[10px] font-bold uppercase tracking-tight">PRO</span>
-              </button>
+              </Button>
             )}
 
             {/* Download Baked Sample Button */}
             {isBaked && instrument.sample?.url && (
-              <button data-ui="button"
+              <Button variant="default" size="sm" data-ui="button"
                 onClick={() => {
                   const link = document.createElement('a');
                   link.href = instrument.sample!.url;
@@ -375,7 +376,7 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
               >
                 <Download size={14} />
                 <span className="text-[10px] font-bold uppercase tracking-tight">WAV</span>
-              </button>
+              </Button>
             )}
 
             <PresetDropdown
@@ -385,7 +386,7 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
               onChange={onChange}
             />
             {showHelpButton && onHelpToggle && (
-              <button data-ui="button" aria-pressed={showHelp}
+              <Button variant="default" size="sm" data-ui="button" aria-pressed={showHelp}
                 onClick={onHelpToggle}
                 className={`p-1.5 rounded transition-all ${
                   showHelp
@@ -395,7 +396,7 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
                 title="Show help"
               >
                 <HelpCircle size={16} />
-              </button>
+              </Button>
             )}
           </div>
         </div>
@@ -456,7 +457,7 @@ export const VisualizationRow: React.FC<VisualizationRowProps> = ({
     <div className="synth-editor-viz-header">
       {/* Visualization Mode Toggle */}
       <div className="flex bg-dark-bgSecondary rounded p-0.5">
-        <button data-ui="button"
+        <Button variant="default" size="sm" data-ui="button"
           onClick={() => onVizModeChange('oscilloscope')}
           className={`px-2 py-1 text-xs font-medium rounded transition-all ${
             vizMode === 'oscilloscope'
@@ -467,8 +468,8 @@ export const VisualizationRow: React.FC<VisualizationRowProps> = ({
         >
           <Activity size={12} className="inline mr-1" />
           Scope
-        </button>
-        <button data-ui="button"
+        </Button>
+        <Button variant="default" size="sm" data-ui="button"
           onClick={() => onVizModeChange('spectrum')}
           className={`px-2 py-1 text-xs font-medium rounded transition-all ${
             vizMode === 'spectrum'
@@ -479,8 +480,8 @@ export const VisualizationRow: React.FC<VisualizationRowProps> = ({
         >
           <BarChart2 size={12} className="inline mr-1" />
           FFT
-        </button>
-        <button data-ui="button"
+        </Button>
+        <Button variant="default" size="sm" data-ui="button"
           onClick={() => onVizModeChange('spectrogram')}
           className={`px-2 py-1 text-xs font-medium rounded transition-all ${
             vizMode === 'spectrogram'
@@ -491,8 +492,8 @@ export const VisualizationRow: React.FC<VisualizationRowProps> = ({
         >
           <Layers size={12} className="inline mr-1" />
           Gram
-        </button>
-        <button data-ui="button"
+        </Button>
+        <Button variant="default" size="sm" data-ui="button"
           onClick={() => onVizModeChange('lissajous')}
           className={`px-2 py-1 text-xs font-medium rounded transition-all ${
             vizMode === 'lissajous'
@@ -503,7 +504,7 @@ export const VisualizationRow: React.FC<VisualizationRowProps> = ({
         >
           <Radio size={12} className="inline mr-1" />
           X/Y
-        </button>
+        </Button>
       </div>
 
       {/* Visualization Display */}

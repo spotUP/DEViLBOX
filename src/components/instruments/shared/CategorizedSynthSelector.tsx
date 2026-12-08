@@ -34,6 +34,7 @@ import * as LucideIcons from 'lucide-react';
 import { Check, ChevronRight, Search, X } from 'lucide-react';
 import { ToneEngine } from '@engine/ToneEngine';
 
+import { Button } from '../../ui/Button';
 interface CategorizedSynthSelectorProps {
   /** Callback when synth type is selected */
   onSelect?: (synthType: SynthType) => void;
@@ -375,12 +376,12 @@ export const CategorizedSynthSelector: React.FC<CategorizedSynthSelectorProps> =
             className="w-full pl-8 pr-8 py-1.5 text-sm bg-dark-bgSecondary border border-dark-border rounded-lg text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-primary"
           />
           {searchQuery && (
-            <button
+            <Button variant="ghost" size="sm"
               onClick={() => setSearchQuery('')}
               className="absolute right-2 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary"
             >
               <X size={14} />
-            </button>
+            </Button>
           )}
         </div>
 
@@ -391,7 +392,7 @@ export const CategorizedSynthSelector: React.FC<CategorizedSynthSelectorProps> =
             const IconComponent = getIcon(synth.icon);
 
             return (
-              <button
+              <Button variant="default" size="sm"
                 key={synth.name}
                 data-synth-type={synth.type}
                 onClick={() => handleSelectSynth(synth.type)}
@@ -410,7 +411,7 @@ export const CategorizedSynthSelector: React.FC<CategorizedSynthSelectorProps> =
                 <span className={`text-sm truncate ${isSelected ? 'text-accent-primary' : 'text-text-secondary'}`}>
                   {synth.shortName}
                 </span>
-              </button>
+              </Button>
             );
           })}
         </div>
@@ -445,18 +446,18 @@ export const CategorizedSynthSelector: React.FC<CategorizedSynthSelectorProps> =
             className="w-full pl-10 pr-10 py-2 text-sm bg-dark-bgSecondary border border-dark-border rounded-lg text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-primary"
           />
           {searchQuery && (
-            <button
+            <Button variant="ghost" size="sm"
               onClick={() => setSearchQuery('')}
               className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary"
             >
               <X size={16} />
-            </button>
+            </Button>
           )}
         </div>
 
         {/* Category filter tabs */}
         <div className="flex flex-wrap gap-1.5">
-          <button
+          <Button variant="default" size="sm"
             onClick={() => setSelectedCategory(null)}
             aria-pressed={selectedCategory === null}
             className={`px-3 py-1 text-xs rounded-full border transition-all ${
@@ -466,11 +467,11 @@ export const CategorizedSynthSelector: React.FC<CategorizedSynthSelectorProps> =
             }`}
           >
             All ({SYNTH_CATEGORIES.reduce((sum, cat) => sum + cat.synths.filter(s => s?.icon).length, 0)})
-          </button>
+          </Button>
           {SYNTH_CATEGORIES.map(cat => {
             const count = cat.synths.filter(s => s?.icon).length;
             return (
-              <button
+              <Button variant="default" size="sm"
                 key={cat.id}
                 onClick={() => setSelectedCategory(selectedCategory === cat.id ? null : cat.id)}
                 aria-pressed={selectedCategory === cat.id}
@@ -481,7 +482,7 @@ export const CategorizedSynthSelector: React.FC<CategorizedSynthSelectorProps> =
                 }`}
               >
                 {cat.name} ({count})
-              </button>
+              </Button>
             );
           })}
         </div>
@@ -500,7 +501,7 @@ export const CategorizedSynthSelector: React.FC<CategorizedSynthSelectorProps> =
       {filteredCategories.map((category) => (
         <div key={category.id}>
           {/* Category Header */}
-          <button
+          <Button variant="ghost" size="sm"
             onClick={() => setExpandedCategory(
               expandedCategory === category.id ? null : category.id
             )}
@@ -520,7 +521,7 @@ export const CategorizedSynthSelector: React.FC<CategorizedSynthSelectorProps> =
                 `}
               />
             </div>
-          </button>
+          </Button>
 
           {/* Category Synths */}
           {(expandedCategory === category.id || expandedCategory === null) && (
@@ -539,12 +540,12 @@ export const CategorizedSynthSelector: React.FC<CategorizedSynthSelectorProps> =
         <div className="text-center py-8 text-text-muted">
           <p className="text-sm">No synths found</p>
           <p className="text-xs mt-1">Try a different search term or category</p>
-          <button data-ui="button"
+          <Button variant="default" size="sm" data-ui="button"
             onClick={() => { setSearchQuery(''); setSelectedCategory(null); }}
             className="mt-3 px-4 py-1.5 text-xs bg-dark-bgSecondary border border-dark-border rounded-lg hover:border-text-muted"
           >
             Clear filters
-          </button>
+          </Button>
         </div>
       )}
 
