@@ -2871,7 +2871,16 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       // moment that engine stops driving, or a stopped song would keep
       // showing the last pattern it happened to reach.
       if (!wasmPos.active) wasmPatternRef.current = null;
-      if (wasmPos.active) {
+      // A scratch pauses the WASM engines, so their position freezes; the
+      // scratch clock is the play head while it runs, whatever engine plays.
+      const scratch = getTrackerScratchController();
+      const scratchState = scratch.isActive && useEditorStore.getState().followPlayback
+        ? scratch.getScratchDisplayState(rowHeightRef.current) : null;
+      if (scratchState) {
+        currentRow = scratchState.row;
+        activePatternIdx = scratchState.pattern;
+        smoothOffset = scratchState.smoothOffset;
+      } else if (wasmPos.active) {
         currentRow = wasmPos.row;
         // Row and pattern come from the SAME clock — see wasmPatternHold.ts.
         const resolved = resolveWasmPattern({
@@ -2887,35 +2896,24 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
         // Follow ON: ride the play head. Follow OFF (scroll-lock): currentRow
         // stays on the edit cursor (init above) so the view freezes while the
         // song plays and rows can be repositioned/edited live (FT2).
-        // Check if scratch is active — use scratch position instead of replayer
-        const scratch = getTrackerScratchController();
-        if (scratch.isActive) {
-          const scratchState = scratch.getScratchDisplayState(rowHeightRef.current);
-          if (scratchState) {
-            currentRow = scratchState.row;
-            activePatternIdx = scratchState.pattern;
-            smoothOffset = scratchState.smoothOffset;
+        const replayer  = getTrackerReplayer();
+        const audioTime = heardContextTime(Tone.getContext().rawContext as AudioContext);
+        const audioState = replayer.getStateAtTime(audioTime);
+
+        if (audioState) {
+          currentRow       = audioState.row;
+          activePatternIdx = audioState.pattern;
+          songPosition     = audioState.position;
+
+          // Compute smooth offset for worker rendering
+          if (getEffectiveSmoothScrolling() && audioState.duration > 0) {
+            const progress = Math.min(Math.max(
+              (audioTime - audioState.time) / audioState.duration, 0), 1);
+            smoothOffset = progress * rowHeightRef.current;
           }
         } else {
-          const replayer  = getTrackerReplayer();
-          const audioTime = heardContextTime(Tone.getContext().rawContext as AudioContext);
-          const audioState = replayer.getStateAtTime(audioTime);
-
-          if (audioState) {
-            currentRow       = audioState.row;
-            activePatternIdx = audioState.pattern;
-            songPosition     = audioState.position;
-
-            // Compute smooth offset for worker rendering
-            if (getEffectiveSmoothScrolling() && audioState.duration > 0) {
-              const progress = Math.min(Math.max(
-                (audioTime - audioState.time) / audioState.duration, 0), 1);
-              smoothOffset = progress * rowHeightRef.current;
-            }
-          } else {
-            // UADE / opaque playback: replayer has no state, use transport store row
-            currentRow = transportState.currentRow;
-          }
+          // UADE / opaque playback: replayer has no state, use transport store row
+          currentRow = transportState.currentRow;
         }
       }
 
