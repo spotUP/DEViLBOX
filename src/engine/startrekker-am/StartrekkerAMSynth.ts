@@ -23,8 +23,11 @@ import type { useInstrumentStore as InstrumentStore } from '@/stores/useInstrume
 let instrumentStore: typeof InstrumentStore | null = null;
 void import('@/stores/useInstrumentStore').then((m) => { instrumentStore = m.useInstrumentStore; });
 
-/** What the worklet's keyboard copy holds now, shared by every synth on the one engine. */
-let previewSource: unknown = null;
+/** What each engine's worklet keyboard copy holds now, shared by every synth on that engine. Per engine: a new
+ *  engine (context swap, dispose) starts with an empty copy, so the same config must be sent to it again. */
+const previewSource = new WeakMap<StartrekkerAMEngine, unknown>();
+/** Per engine, bumped by every key and release: a key waiting for the engine to load must not start after its release. */
+const keyGen = new WeakMap<StartrekkerAMEngine, number>();
 
 export class StartrekkerAMSynth implements DevilboxSynth {
   readonly name = 'StartrekkerAMSynth';
@@ -62,31 +65,45 @@ export class StartrekkerAMSynth implements DevilboxSynth {
   private loadPreview(): number {
     const config = this.amConfig();
     if (config) {
-      if (previewSource !== config) {
+      if (previewSource.get(this.engine) !== config) {
         const { mod, nt } = buildAMPreviewModule({ ...DEFAULT_STARTREKKER_AM, ...config });
         this.engine.previewLoad(mod.buffer as ArrayBuffer, nt.buffer as ArrayBuffer);
-        previewSource = config;
+        previewSource.set(this.engine, config);
       }
       return 1;
     }
     // shortcut: a song PCM instrument previews from the loaded song's module (instrument store not ready, or not AM)
     const { startrekkerAMFileData: mod, startrekkerAMNtData: nt } = useFormatStore.getState();
     if (!mod || !nt) return 0;
-    if (previewSource !== mod) {
+    if (previewSource.get(this.engine) !== mod) {
       this.engine.previewLoad(mod.slice(0), nt.slice(0));
-      previewSource = mod;
+      previewSource.set(this.engine, mod);
     }
     return this.instrument;
   }
 
   triggerAttack(note?: string | number, time?: number, _velocity?: number): void {
     if (this.instrument <= 0 || note === undefined) return;
+    const gen = this.bumpKey();
+    if (!this.engine.getWorkletNode()) {
+      // The engine's worklet is still loading (first key after the synth is made): a message now would be dropped,
+      // so the key plays once it is ready (its start time is then past), unless released or replaced meanwhile.
+      void this.engine.ready().then(() => {
+        if (keyGen.get(this.engine) === gen && this.engine.getWorkletNode()) this.triggerAttack(note);
+      });
+      return;
+    }
     const instr = this.loadPreview();
     const period = stPeriodForKey(typeof note === 'string' ? noteToMidi(note) : note);
     if (instr > 0 && period > 0) this.engine.noteOn(instr, period, time);
   }
-  triggerRelease(_note?: string | number, time?: number): void { this.engine.noteOff(time); }
-  releaseAll(): void { this.engine.noteOff(); }
+  triggerRelease(_note?: string | number, time?: number): void { this.bumpKey(); this.engine.noteOff(time); }
+  releaseAll(): void { this.bumpKey(); this.engine.noteOff(); }
+  private bumpKey(): number {
+    const gen = (keyGen.get(this.engine) ?? 0) + 1;
+    keyGen.set(this.engine, gen);
+    return gen;
+  }
   set(_param: string, _value: number): void {}
   dispose(): void {
     if (!this._ownsEngineConnection) return;

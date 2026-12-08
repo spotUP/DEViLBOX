@@ -288,6 +288,11 @@ export abstract class WASMSingletonBase {
     return this.audioContext;
   }
 
+  /** The worklet node, null until the WASM loads and createNode runs (a message posted before then is lost). */
+  getWorkletNode(): AudioWorkletNode | null {
+    return this.workletNode;
+  }
+
   dispose(): void {
     this._disposed = true;
     try { this.workletNode?.port.postMessage({ type: 'dispose' }); } catch { /* port closed */ }
@@ -378,10 +383,6 @@ export abstract class WASMChannelOutputsEngine extends WASMSingletonBase {
   /** Called by a subclass that replaces its node: the new one is not ready until it reports. */
   protected markNodeNotReady(): void {
     this._nodeReady = false;
-  }
-
-  getWorkletNode(): AudioWorkletNode | null {
-    return this.workletNode;
   }
 
   isAvailable(): boolean {
