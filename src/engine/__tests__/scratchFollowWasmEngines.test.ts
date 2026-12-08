@@ -12,7 +12,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 vi.mock('../TrackerReplayer', () => ({ getTrackerReplayer: () => null }));
-vi.mock('../ToneEngine', () => ({ getToneEngine: () => ({}) }));
+vi.mock('../ToneEngine', () => ({ getToneEngine: () => ({ setScratchLiveGate: () => {} }) }));
 vi.mock('../dj/DeckScratchBuffer', () => ({ DeckScratchBuffer: class {}, TRACKER_SCRATCH_BUFFER_ID: 'x' }));
 import { TrackerScratchController } from '../TrackerScratchController';
 import { useWasmPositionStore } from '@/stores/useWasmPositionStore';

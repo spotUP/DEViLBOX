@@ -10,7 +10,7 @@ import { getEffectiveSmoothScrolling } from '@stores/effectiveSmoothScrolling';
 import { TrackerScratchController } from '../TrackerScratchController';
 
 vi.mock('../TrackerReplayer', () => ({ getTrackerReplayer: () => null }));
-vi.mock('../ToneEngine', () => ({ getToneEngine: () => ({}) }));
+vi.mock('../ToneEngine', () => ({ getToneEngine: () => ({ setScratchLiveGate: () => {} }) }));
 vi.mock('../dj/DeckScratchBuffer', () => ({ DeckScratchBuffer: class {}, TRACKER_SCRATCH_BUFFER_ID: 'x' }));
 
 function fakeReplayer() {

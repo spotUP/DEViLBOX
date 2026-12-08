@@ -11,7 +11,7 @@
 import { describe, it, expect, vi } from 'vitest';
 
 vi.mock('../TrackerReplayer', () => ({ getTrackerReplayer: () => null }));
-vi.mock('../ToneEngine', () => ({ getToneEngine: () => ({}) }));
+vi.mock('../ToneEngine', () => ({ getToneEngine: () => ({ setScratchLiveGate: () => {} }) }));
 vi.mock('../dj/DeckScratchBuffer', () => ({ DeckScratchBuffer: class {}, TRACKER_SCRATCH_BUFFER_ID: 'x' }));
 // Static import: the module graph's cold transform (~50 s under load) must not count against a test's timeout.
 import { TrackerScratchController } from '../TrackerScratchController';

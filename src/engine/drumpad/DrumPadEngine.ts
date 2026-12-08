@@ -122,7 +122,7 @@ export class DrumPadEngine {
       // still enabled — audibly more reverb, mid-performance, from a window
       // resize. The bus now decides for itself; see
       // DubBus.registerMasterInsertPoint.
-      const insertSource = getNativeAudioNode(tone.masterEffectsInput as any);
+      const insertSource = getNativeAudioNode(tone.masterChainInput as any);
       const insertDest = getNativeAudioNode(tone.blepInput as any);
       if (insertSource && insertDest) {
         this.dubBus.registerMasterInsertPoint(insertSource, insertDest);

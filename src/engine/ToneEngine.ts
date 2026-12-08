@@ -294,6 +294,10 @@ export class ToneEngine {
   private _synthPitchRate = 1;
   public masterEffectsInput: Tone.Gain; // Merge point for master effects (both paths feed in here)
   public blepInput: Tone.Gain; // BLEP insertion point — isolates BLEP routing from effects chain rebuilds
+  /** Live-song gate: masterEffectsInput -> scratchLiveGate -> masterChainInput. Closed while a tracker scratch holds the record. */
+  private scratchLiveGate: Tone.Gain;
+  /** Master FX chain input, after the scratch gate. Scratch playback and live mic/line input join here. */
+  public masterChainInput: Tone.Gain;
   // Safety limiter — prevents channel summing from exceeding 0 dBFS at destination.
   // 16 channels at unity gain can peak at ±16.0 (~+24 dB), destroying WAV exports
   // and screen recordings. This near-brickwall compressor catches those peaks.
@@ -571,6 +575,8 @@ export class ToneEngine {
 
     // Master effects merge point — both tracker and synth audio meet here
     this.masterEffectsInput = new Tone.Gain(1);
+    this.scratchLiveGate = new Tone.Gain(1);
+    this.masterChainInput = new Tone.Gain(1);
 
     // BLEP insertion point — sits between effects chain end and safetyLimiter.
     // This node is never disconnected by rebuildMasterEffects, so BLEP routing stays stable.
@@ -600,8 +606,12 @@ export class ToneEngine {
     // Default routing (with safety limiter to prevent clipping from channel summing):
     //   masterInput → masterEffectsInput → blepInput → [BLEP?] → safetyLimiter → exportTap → masterChannel
     //   synthBus ──→ masterEffectsInput → blepInput → [BLEP?] → safetyLimiter → exportTap → masterChannel
+    // The master FX chain hangs off masterChainInput; every song source still merges at
+    // masterEffectsInput, so one gate between them silences the whole song during a scratch.
     this.masterInput.connect(this.masterEffectsInput);
-    this.masterEffectsInput.connect(this.blepInput);
+    this.masterEffectsInput.connect(this.scratchLiveGate);
+    this.scratchLiveGate.connect(this.masterChainInput);
+    this.masterChainInput.connect(this.blepInput);
     // blepInput → safetyLimiter is handled by reconnectBlepChain (via BlepManager)
     this.blepInput.connect(this.safetyLimiter);
     // Static tail: safetyLimiter → exportTap → masterChannel (never rebuilt)
@@ -5517,6 +5527,8 @@ export class ToneEngine {
     this.synthBusPitchShift.dispose();
     this.synthBus.dispose();
     this.masterEffectsInput.dispose();
+    this.scratchLiveGate.dispose();
+    this.masterChainInput.dispose();
     this.blepInput.dispose();
     this.safetyLimiter.dispose();
     this.safetyLimiterMakeupCancel.dispose();
@@ -5583,7 +5595,8 @@ export class ToneEngine {
   private get _masterFxCtx(): MasterEffectsContext {
     const self = this;
     const ctx = {
-      masterEffectsInput: this.masterEffectsInput,
+      // The chain is built from the post-gate node: masterEffectsInput (song merge) -> scratch gate -> here.
+      masterEffectsInput: this.masterChainInput,
       blepInput: this.blepInput,
       masterEffectConfigs: this.masterEffectConfigs,
       masterEffectAnalysers: this.masterEffectAnalysers,
@@ -5773,6 +5786,23 @@ export class ToneEngine {
   public getEngineChannelLevels(numChannels: number): number[] | null { return _getRealtimeChannelLevels(this.channelMeter, numChannels); }
   /** Update realtime per-channel levels from WASM engines */
   public updateRealtimeChannelLevels(levels: number[]): void { _updateRealtimeChannelLevels(this.channelMeter, levels); }
+  /**
+   * Open or close the live-song gate (tracker scratch). Closed, nothing that merges at
+   * masterEffectsInput reaches the master; scratch playback and live input join after it.
+   */
+  setScratchLiveGate(open: boolean, rampSec = 0.005): void {
+    const g = this.scratchLiveGate.gain;
+    const now = Tone.getContext().rawContext.currentTime;
+    g.cancelScheduledValues(now);
+    g.setValueAtTime(g.value, now);
+    g.linearRampToValueAtTime(open ? 1 : 0, now + rampSec);
+  }
+
+  /** Where scratch playback joins the master: after the live-song gate, before the master FX. */
+  getScratchPlaybackInput(): Tone.Gain {
+    return this.masterChainInput;
+  }
+
   /** Get the master level (0-1) from masterEffectsInput where all audio converges */
   public getMasterLevel(): number { return this.masterMeter.getValue() as number; }
   /** Get the synthBus level (0-1) for WASM engines that bypass per-channel routing */

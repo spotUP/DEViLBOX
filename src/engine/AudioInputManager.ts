@@ -171,8 +171,8 @@ class AudioInputManager {
     try {
       const { getToneEngine } = await import('./ToneEngine');
       const engine = getToneEngine();
-      // Route mic → master effects input (same path as synth audio)
-      this.inputGain.connect(engine.masterEffectsInput.input as unknown as AudioNode);
+      // Route mic → master chain input, after the scratch gate: live input stays audible while a scratch holds the song
+      this.inputGain.connect(engine.masterChainInput.input as unknown as AudioNode);
       // Create a destination node after the master channel to capture processed audio
       this.effectsDestination = this.audioContext.createMediaStreamDestination();
       // Tap the master channel output for recording
@@ -192,7 +192,7 @@ class AudioInputManager {
     try {
       const { getToneEngine } = await import('./ToneEngine');
       const engine = getToneEngine();
-      this.inputGain.disconnect(engine.masterEffectsInput.input as unknown as AudioNode);
+      this.inputGain.disconnect(engine.masterChainInput.input as unknown as AudioNode);
       if (this.effectsDestination) {
         try { engine.masterChannel.disconnect(this.effectsDestination); } catch { /* ok */ }
         this.effectsDestination = null;

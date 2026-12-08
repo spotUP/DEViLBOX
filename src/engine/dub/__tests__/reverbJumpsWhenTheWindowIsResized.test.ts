@@ -136,9 +136,9 @@ describe('the mix does not suddenly get more reverb when the window is resized',
 
   it('is reached from engine bootstrap, not from a mounted view', () => {
     expect(ENGINE).toContain('this.dubBus.registerMasterInsertPoint(');
-    // The endpoints are ToneEngine's master merge point and its BLEP insert,
-    // which is what makes BASS/MID/WIDTH shape the whole mix.
-    expect(ENGINE).toContain('getNativeAudioNode(tone.masterEffectsInput as any)');
+    // The endpoints are ToneEngine's master chain input (the song merge point after
+    // the scratch gate) and its BLEP insert, which is what makes BASS/MID/WIDTH shape the whole mix.
+    expect(ENGINE).toContain('getNativeAudioNode(tone.masterChainInput as any)');
     expect(ENGINE).toContain('getNativeAudioNode(tone.blepInput as any)');
   });
 });

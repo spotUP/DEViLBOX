@@ -34,6 +34,26 @@ import { resolveWasmPattern } from '@/components/tracker/wasmPatternHold';
 import { heardContextTime } from './audioLatency';
 import { SCRATCH_PATTERNS, scratchEffectSlot, type ScratchPattern, type ScratchFrame } from './dj/DJScratchEngine';
 import { TurntablePhysics } from './turntable/TurntablePhysics';
+import { runningEngineStartSeams } from './replayer/NativeEngineRouting';
+
+/**
+ * Where the song resumes after a scratch: start row plus the rows the record moved, carried
+ * across pattern boundaries (both directions) through the order list, wrapping at its ends.
+ */
+export function scratchReleasePosition(
+  startSongPos: number, startRow: number, offsetRows: number,
+  patternLengthAt: (songPos: number) => number, songLength: number,
+): { songPos: number; row: number } {
+  let songPos = startSongPos;
+  let row = startRow + Math.floor(offsetRows);
+  for (let guard = 0; guard < 4096; guard++) {
+    const len = patternLengthAt(songPos);
+    if (row < 0) { songPos = (songPos - 1 + songLength) % songLength; row += patternLengthAt(songPos); }
+    else if (row >= len) { row -= len; songPos = (songPos + 1) % songLength; }
+    else break;
+  }
+  return { songPos, row };
+}
 
 // ─── Tuning constants ────────────────────────────────────────────────────────
 
@@ -97,8 +117,6 @@ export class TrackerScratchController {
   /** Whether acceleration smoothing is enabled (setting — affects impulse scaling) */
   private _accelerationEnabled = true;
 
-  /** The replayer's original masterGain value before scratch started */
-  private originalGainValue = 1;
 
 
 
@@ -117,6 +135,8 @@ export class TrackerScratchController {
   // ── Scratch display position tracking ──────────────────────────────────
   /** Row when scratch started */
   private scratchStartRow = 0;
+  /** Song (order) position when scratch started */
+  private scratchStartSongPos = 0;
   /** Pattern index when scratch started */
   private scratchStartPattern = 0;
   /** Fractional row offset accumulated during scratch (can go negative) */
@@ -180,31 +200,28 @@ export class TrackerScratchController {
     this.scratchBuffer = new DeckScratchBuffer(ctx, TRACKER_SCRATCH_BUFFER_ID);
     await this.scratchBuffer.init();
 
-    // Wire: tap ToneEngine buses into capture, and wire playback into masterInput
+    // Wire: the tape records the whole song at its merge point, and plays back after the
+    // live-song gate, so a held record replaces the song instead of sitting on top of it.
     const engine = getToneEngine();
 
-    const masterInput = getNativeAudioNode(engine.masterInput as unknown as Record<string, unknown>);
-    const synthBus    = getNativeAudioNode(engine.synthBus    as unknown as Record<string, unknown>);
+    const songMerge = getNativeAudioNode(engine.masterEffectsInput as unknown as Record<string, unknown>);
+    const playbackDest = getNativeAudioNode(engine.getScratchPlaybackInput() as unknown as Record<string, unknown>);
 
     const captureInput = this.scratchBuffer.captureInput;
-    if (masterInput && synthBus && captureInput) {
-      // Tap 1: ToneEngine masterInput → captureNode
-      //   Captures: MOD/XM/IT/S3M (masterGain→separationNode→masterInput)
-      //             + UADE/Hively/native WASM engines (nativeEngine→separationNode→masterInput)
-      masterInput.connect(captureInput);
-      // Tap 2: ToneEngine synthBus → captureNode
-      //   Captures: Furnace chips, C64 SID, DB303, and all other ToneEngine synths
-      //             (these bypass masterInput and flow through synthBus directly)
-      synthBus.connect(captureInput);
-      // Inject: playbackNode → playbackGain → masterInput (scratch audio playback)
-      this.scratchBuffer.playbackGain.connect(masterInput);
+    if (songMerge && playbackDest && captureInput) {
+      // Tap: masterEffectsInput -> captureNode. Every song source merges there (sequencer,
+      // native WASM engines, synth bus, channel strips, channel-routed FX slots, send returns),
+      // before the master FX, which then apply once, after the gate.
+      songMerge.connect(captureInput);
+      // Inject: playbackNode -> playbackGain -> masterChainInput (after the live gate)
+      this.scratchBuffer.playbackGain.connect(playbackDest);
       this.scratchBufferReady = true;
       // Reset immediately — no previous song audio should be in the buffer yet
       this.scratchBuffer.resetCapture();
       console.log('[TrackerScratch] Scratch buffer wired successfully');
     } else {
       console.warn('[TrackerScratch] Could not get native audio nodes; scratch disabled',
-        { masterInput: !!masterInput, synthBus: !!synthBus });
+        { songMerge: !!songMerge, playbackDest: !!playbackDest });
     }
   }
 
@@ -557,8 +574,8 @@ export class TrackerScratchController {
     useTransportStore.getState().stop();
     getToneEngine().stop();
 
-    // Restore gain AFTER stop so future playback isn't muted
-    replayer.getFullOutput().gain.value = this.originalGainValue;
+    // Reopen the live gate AFTER stop so future playback isn't muted
+    getToneEngine().setScratchLiveGate(true);
 
     // Reset physics to normal state
     this.physics.reset();
@@ -576,7 +593,6 @@ export class TrackerScratchController {
     // the replayer's row then feeds the engine position the pattern view
     // follows. Leaving scratch restores this, never a blanket `false`.
     this._priorSuppressNotes = replayer.isSuppressNotes;
-    this.originalGainValue = 1;
     this.lastEventTime = performance.now();
 
     console.log('[TrackerScratch] Entering scratch mode');
@@ -591,14 +607,17 @@ export class TrackerScratchController {
       : replayer.getStateAtTime(heardContextTime(Tone.getContext().rawContext as AudioContext));
     if (wasmPos.active) {
       this.scratchStartRow = wasmPos.row;
+      this.scratchStartSongPos = wasmPos.songPos;
       this.scratchStartPattern = resolveWasmPattern({
         songPos: wasmPos.songPos, patternOrder: tracker.patternOrder, held: null, fallback: tracker.currentPatternIndex,
       }).pattern;
     } else if (audioState) {
       this.scratchStartRow = audioState.row;
+      this.scratchStartSongPos = audioState.position;
       this.scratchStartPattern = audioState.pattern;
     } else {
       this.scratchStartRow = useTransportStore.getState().currentRow;
+      this.scratchStartSongPos = tracker.currentPositionIndex;
       this.scratchStartPattern = tracker.currentPatternIndex;
     }
     this.scratchRowOffset = 0;
@@ -617,13 +636,8 @@ export class TrackerScratchController {
 
     // Initialize scratch buffer if needed
     if (!this.scratchBufferReady) {
-      // Mute replayer immediately so normal playback doesn't continue during buffer init.
-      // Without this, the first scratch sounds like normal playback (silent scratch).
-      const now = Tone.getContext().rawContext.currentTime;
-      const gainParam = replayer.getFullOutput().gain;
-      this.originalGainValue = gainParam.value || 1;
-      gainParam.cancelScheduledValues(now);
-      gainParam.setValueAtTime(0, now);
+      // Close the live gate immediately so normal playback doesn't continue during buffer init.
+      getToneEngine().setScratchLiveGate(false);
       replayer.pauseNativeEnginesForScratch();
       replayer.setSuppressNotes(true);
 
@@ -636,7 +650,7 @@ export class TrackerScratchController {
       }).catch((err) => {
         console.error('[TrackerScratch] Failed to init scratch buffer:', err);
         // Restore audio on failure
-        gainParam.setValueAtTime(this.originalGainValue, Tone.getContext().rawContext.currentTime);
+        getToneEngine().setScratchLiveGate(true);
         replayer.resumeNativeEnginesAfterScratch();
         replayer.setSuppressNotes(this._priorSuppressNotes);
       });
@@ -664,13 +678,10 @@ export class TrackerScratchController {
     this.scratchBuffer.startScratch(rate);
     this.scratchBuffer.snapScratchRate(rate);
 
-    // NOW mute the full tracker output — covers internal sequencer AND native WASM
-    // engines (libopenmpt, UADE, etc.) that bypass masterGain and connect directly
-    // to the separation node. masterGain alone would leave native engines audible.
-    const now = Tone.getContext().rawContext.currentTime;
-    const gainParam = replayer.getFullOutput().gain;
-    gainParam.cancelScheduledValues(now);
-    gainParam.setValueAtTime(0, now);
+    // NOW close the live-song gate: everything that merges at masterEffectsInput (sequencer,
+    // native WASM engines, synth bus, channel strips, routed FX slots, send returns) goes
+    // silent; only the tape, joined after the gate, is heard.
+    getToneEngine().setScratchLiveGate(false);
 
     // Pause ALL native WASM engines (JamCracker, Hively, UADE, FC, SunVox, etc.)
     // These run independently in worklets and keep playing even with gain at zero.
@@ -697,6 +708,11 @@ export class TrackerScratchController {
         this.scratchBuffer.silenceAndStop();
         this.scratchBuffer.unfreezeCapture();
       }
+      // The gate must never stay closed: the next Play would be silent.
+      getToneEngine().setScratchLiveGate(true);
+      replayer.setTempoMultiplier(1.0);
+      replayer.setPitchMultiplier(1.0);
+      replayer.setSuppressNotes(this._priorSuppressNotes);
       return;
     }
 
@@ -707,6 +723,20 @@ export class TrackerScratchController {
     // At 0.001x tempo, nextScheduleTime is far in the future.
     // Resync snaps it to now. Then restore normal tempo so the
     // next scheduler tick processes at the right speed.
+    // Land the song where the record was let go: the tape moved the play head by
+    // scratchRowOffset rows while the live song stood still.
+    const target = scratchReleasePosition(
+      this.scratchStartSongPos, this.scratchStartRow, this.scratchRowOffset,
+      (pos) => {
+        const t = useTrackerStore.getState();
+        return t.patterns[t.patternOrder[pos]]?.length || 64;
+      },
+      useTrackerStore.getState().patternOrder.length || 1,
+    );
+    if (target.songPos !== this.scratchStartSongPos || target.row !== this.scratchStartRow) {
+      // An engine that cannot seek keeps playing from where it was paused (seekTo warns).
+      if (runningEngineStartSeams().withoutStartAt.length === 0) replayer.seekTo(target.songPos, target.row);
+    }
     replayer.resyncSchedulerToNow();
     replayer.setTempoMultiplier(1.0);
     replayer.setPitchMultiplier(1.0);
@@ -718,9 +748,8 @@ export class TrackerScratchController {
     // replayer fire the song's notes itself on top of the engine.
     replayer.setSuppressNotes(this._priorSuppressNotes);
 
-    // Crossfade — scratch buffer out, live tracker in.
-    // Restore the full output gain (covers all formats, including native WASM engines).
-    replayer.getFullOutput().gain.value = this.originalGainValue;
+    // Crossfade — scratch buffer out, live song in (the gate ramps up over the same time).
+    getToneEngine().setScratchLiveGate(true, fadeSec);
 
     // Resume ALL native WASM engines (were paused when entering scratch mode)
     replayer.resumeNativeEnginesAfterScratch();
