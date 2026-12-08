@@ -230,7 +230,7 @@ const WavesSection: React.FC<SectionProps> = ({ inst, color, edit }) => {
       <SectionLabel label="Waves" color={color} />
       <div className="grid grid-cols-8 gap-1">
         {Array.from({ length: JXS_WAVES }, (_, w) => (
-          <button data-ui="button" aria-pressed={w === sel}
+          <Button variant="default" size="sm" data-ui="button" aria-pressed={w === sel}
             key={w}
             type="button"
             aria-label={`Wave ${w + 1}`}
@@ -239,7 +239,7 @@ const WavesSection: React.FC<SectionProps> = ({ inst, color, edit }) => {
           >
             <WaveformLineCanvas data={toInt8(waveOf(inst, w))} width={64} height={28} color={color} />
             <div className="text-[9px] font-mono text-text-muted">{w + 1}</div>
-          </button>
+          </Button>
         ))}
       </div>
       <div className="text-[10px] text-text-secondary">Wave {sel + 1}. Draw with the pointer.</div>

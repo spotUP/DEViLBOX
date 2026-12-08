@@ -372,13 +372,13 @@ export const OctaMEDControls: React.FC<OctaMEDControlsProps> = ({ config, onChan
       {/* Tab bar */}
       <div className="flex border-b items-center" style={{ borderColor: dim }}>
         {TAB_LABELS.map(([id, label]) => (
-          <button role="tab" aria-selected={activeTab === id}
+          <Button variant="default" size="sm" role="tab" aria-selected={activeTab === id}
             key={id}
             onClick={() => setActiveTab(id)}
             className={`px-3 py-2 text-xs uppercase tracking-wider transition-colors border-b-2 ${activeTab === id ? 'border-accent-primary text-accent-primary bg-dark-bgSecondary' : 'border-transparent text-text-muted'}`}
           >
             {label}
-          </button>
+          </Button>
         ))}
         <div className="ml-auto flex items-center gap-2 mr-2">
           {numChannels <= 4 && (

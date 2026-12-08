@@ -630,11 +630,11 @@ export const PreTrackerControls: React.FC<PreTrackerControlsProps> = ({
       {/* Tab bar */}
       <div className="flex border-b" style={{ borderColor: dimColor }}>
         {([['waves', 'Waves'], ['instruments', 'Instruments'], ['instseq', 'Cmd Seq'], ['info', 'Info']] as const).map(([id, label]) => (
-          <button role="tab" aria-selected={activeTab === id} key={id}
+          <Button variant="default" size="sm" role="tab" aria-selected={activeTab === id} key={id}
             onClick={() => setActiveTab(id)}
             className={`px-4 py-2 text-xs uppercase tracking-wider transition-colors border-b-2 ${activeTab === id ? 'border-accent-primary text-accent-primary bg-dark-bgSecondary' : 'border-transparent text-text-muted'}`}>
             {label}
-          </button>
+          </Button>
         ))}
       </div>
 

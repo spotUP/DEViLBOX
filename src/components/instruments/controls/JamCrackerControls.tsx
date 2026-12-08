@@ -30,6 +30,7 @@ import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { useTrackerStore } from '@stores';
 import { SampleBrowserPane } from '@components/instruments/shared';
 
+import { Button } from '../../ui/Button';
 interface JamCrackerControlsProps {
   config: JamCrackerConfig;
   onChange: (updates: Partial<JamCrackerConfig>) => void;
@@ -319,15 +320,15 @@ export const JamCrackerControls: React.FC<JamCrackerControlsProps> = ({
               PCM ({config.sampleSize} bytes)
             </span>
           )}
-          <button data-ui="button"
+          <Button variant="default" size="sm" data-ui="button"
             onClick={seekToUsage}
             disabled={instrumentId === undefined}
             title="Find a song position where this instrument is used and seek the player there"
             className="px-2 py-0.5 rounded text-[10px] font-mono border bg-dark-bg text-accent-secondary border-dark-border hover:text-accent-primary hover:border-accent-primary/50 disabled:opacity-40 disabled:cursor-not-allowed"
           >
             ▶ Find Usage
-          </button>
-          <button data-ui="button" aria-pressed={showSamplePane}
+          </Button>
+          <Button variant="default" size="sm" data-ui="button" aria-pressed={showSamplePane}
             onClick={() => setShowSamplePane((v) => !v)}
             title={`${showSamplePane ? 'Hide' : 'Show'} sample browser`}
             className={`px-2 py-0.5 rounded text-[10px] font-mono border ${
@@ -337,7 +338,7 @@ export const JamCrackerControls: React.FC<JamCrackerControlsProps> = ({
             }`}
           >
             SMP
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -350,14 +351,14 @@ export const JamCrackerControls: React.FC<JamCrackerControlsProps> = ({
             </div>
             <div className="flex gap-1">
               {(['sine', 'triangle', 'square', 'saw', 'noise', 'clear'] as const).map((k) => (
-                <button data-ui="button"
+                <Button variant="default" size="sm" data-ui="button"
                   key={k}
                   onClick={() => applyPreset(k)}
                   className="text-[9px] font-mono px-1.5 py-0.5 rounded border border-dark-border text-text-secondary hover:text-accent-primary hover:border-accent-primary/50 uppercase"
                   title={`Fill waveform with ${k}`}
                 >
                   {k}
-                </button>
+                </Button>
               ))}
             </div>
           </div>

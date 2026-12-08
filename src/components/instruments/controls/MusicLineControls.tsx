@@ -45,6 +45,7 @@ import { MusicLineArpeggioEditor } from '@/components/musicline/MusicLineArpeggi
 import { SectionLabel } from '@components/instruments/shared';
 import { CustomSelect } from '@components/common/CustomSelect';
 
+import { Button } from '../../ui/Button';
 // ── Constants ──────────────────────────────────────────────────────────────────
 
 const PAL_C3_RATE = 8287;
@@ -468,7 +469,7 @@ export const MusicLineControls: React.FC<MusicLineControlsProps> = ({ instrument
           { label: 'Swap', handler: handleSwap, tip: 'Swap instrument with buffer' },
           { label: 'Cut', handler: handleCut, tip: 'Copy to buffer + reset' },
         ].map(({ label, handler, tip }) => (
-          <button data-ui="button"
+          <Button variant="default" size="sm" data-ui="button"
             key={label}
             onClick={handler}
             title={tip}
@@ -481,7 +482,7 @@ export const MusicLineControls: React.FC<MusicLineControlsProps> = ({ instrument
             style={{ padding: '4px 10px', letterSpacing: 0.5 }}
           >
             {label}
-          </button>
+          </Button>
         ))}
       </div>
 

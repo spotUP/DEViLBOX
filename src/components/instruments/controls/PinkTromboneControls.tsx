@@ -121,7 +121,7 @@ export const PinkTromboneControls: React.FC<PinkTromboneControlsProps> = ({
           </div>
           <div className="flex flex-wrap gap-1.5">
             {presetNames.map((name) => (
-              <button aria-pressed={config.preset === name} data-ui="button"
+              <Button variant="default" size="sm" aria-pressed={config.preset === name} data-ui="button"
                 key={name}
                 onClick={() => handlePresetChange(name)}
                 className={`px-2.5 py-1 rounded text-xs font-medium transition-all ${
@@ -131,7 +131,7 @@ export const PinkTromboneControls: React.FC<PinkTromboneControlsProps> = ({
                 }`}
               >
                 {name}
-              </button>
+              </Button>
             ))}
           </div>
         </div>

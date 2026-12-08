@@ -9,6 +9,7 @@ import { DEFAULT_RAFFO, RAFFO_PARAM_NAMES } from '@/engine/raffo/RaffoSynth';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { Knob } from '@components/controls/Knob';
 
+import { Button } from '../../ui/Button';
 interface RaffoSynthControlsProps {
   config: Partial<RaffoSynthConfig>;
   onChange: (updates: Partial<RaffoSynthConfig>) => void;
@@ -43,10 +44,10 @@ const OscGroup: React.FC<{
   return (
     <div className={`p-2 rounded ${isOn ? 'bg-dark-bgHover' : 'bg-dark-bgSecondary opacity-50'}`}>
       <div className="flex items-center gap-2 mb-2">
-        <button
+        <Button variant="default" size="sm"
           className={`px-2 py-0.5 rounded text-[10px] ${isOn ? 'bg-accent-success text-text-primary' : 'bg-dark-bgHover text-text-muted'}`}
           onClick={() => update(btnKey, isOn ? 0 : 1)}
-        >{isOn ? 'ON' : 'OFF'}</button>
+        >{isOn ? 'ON' : 'OFF'}</Button>
         <span className="text-text-muted font-semibold">OSC {idx + 1}</span>
       </div>
       <div className="grid grid-cols-3 gap-2">

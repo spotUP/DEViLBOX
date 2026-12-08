@@ -18,6 +18,7 @@ import { useInstrumentColors } from '@/hooks/useInstrumentColors';
 import { SectionLabel, WaveformLineCanvas, BarChart } from '@components/instruments/shared';
 import { InStereo2Engine } from '@/engine/instereo2/InStereo2Engine';
 
+import { Button } from '../../ui/Button';
 // ── Arpeggio adapter ────────────────────────────────────────────────────────
 
 /** Display a signed byte (-128..127) as unsigned hex (00-FF). */
@@ -423,11 +424,11 @@ export const InStereo2Controls: React.FC<InStereo2ControlsProps> = ({
     <div className="flex flex-col h-full">
       <div className="flex border-b" style={{ borderColor: dim }}>
         {tabs.map(([id, label]) => (
-          <button role="tab" aria-selected={activeTab === id} key={id}
+          <Button variant="default" size="sm" role="tab" aria-selected={activeTab === id} key={id}
             onClick={() => setActiveTab(id)}
             className={`px-4 py-2 text-xs uppercase tracking-wider transition-colors border-b-2 ${activeTab === id ? 'border-accent-primary text-accent-primary bg-dark-bgSecondary' : 'border-transparent text-text-muted'}`}>
             {label}
-          </button>
+          </Button>
         ))}
       </div>
       {activeTab === 'synthesis'  && renderSynthesis()}
