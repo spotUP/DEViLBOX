@@ -10,6 +10,7 @@ import {
   getActionTypeColor,
 } from '@stores/useHistoryStore';
 import { useTrackerStore } from '@stores/useTrackerStore';
+import { Button } from '../ui/Button';
 
 interface UndoHistoryPanelProps {
   isOpen: boolean;
@@ -49,7 +50,7 @@ export const UndoHistoryPanel: React.FC<UndoHistoryPanelProps> = ({ isOpen, onCl
           <span className="text-xs font-semibold text-text-primary">History</span>
         </div>
         <div className="flex items-center gap-1">
-          <button
+          <Button variant="default" size="sm"
             onClick={() => undoEdit()}
             disabled={undoStack.length === 0}
             className="p-1 rounded hover:bg-dark-bgSecondary disabled:opacity-30 transition-colors"
@@ -57,8 +58,8 @@ export const UndoHistoryPanel: React.FC<UndoHistoryPanelProps> = ({ isOpen, onCl
             aria-label="Undo"
           >
             <Undo2 size={12} className="text-text-secondary" />
-          </button>
-          <button
+          </Button>
+          <Button variant="default" size="sm"
             onClick={() => redoEdit()}
             disabled={redoStack.length === 0}
             className="p-1 rounded hover:bg-dark-bgSecondary disabled:opacity-30 transition-colors"
@@ -66,14 +67,14 @@ export const UndoHistoryPanel: React.FC<UndoHistoryPanelProps> = ({ isOpen, onCl
             aria-label="Redo"
           >
             <Redo2 size={12} className="text-text-secondary" />
-          </button>
-          <button
+          </Button>
+          <Button variant="default" size="sm"
             onClick={onClose}
             className="p-1 rounded hover:bg-dark-bgSecondary text-text-muted hover:text-text-secondary transition-colors text-xs"
             aria-label="Close history panel"
           >
             x
-          </button>
+          </Button>
         </div>
       </div>
 

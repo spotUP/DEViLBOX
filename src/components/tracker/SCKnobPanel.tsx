@@ -8,6 +8,7 @@ import React, { useCallback, memo, useState } from 'react';
 import { useInstrumentStore, useUIStore } from '@stores';
 import { useShallow } from 'zustand/react/shallow';
 import { ChevronDown, ChevronUp, ChevronLeft, ChevronRight } from 'lucide-react';
+import { Button } from '../ui/Button';
 
 export const SCKnobPanel: React.FC = memo(() => {
   const { instruments, updateInstrumentRealtime } = useInstrumentStore(
@@ -81,32 +82,32 @@ export const SCKnobPanel: React.FC = memo(() => {
 
         {!scCollapsed && totalPages > 1 && (
           <div className="flex items-center gap-1">
-            <button
+            <Button variant="ghost" size="sm"
               className="text-text-secondary hover:text-text-primary disabled:opacity-30 p-0.5"
               onClick={() => setParamPage(Math.max(0, paramPage - 1))}
               disabled={paramPage === 0}
             >
               <ChevronLeft size={14} />
-            </button>
+            </Button>
             <span className="text-xs text-text-muted">
               {paramPage + 1}/{totalPages}
             </span>
-            <button
+            <Button variant="ghost" size="sm"
               className="text-text-secondary hover:text-text-primary disabled:opacity-30 p-0.5"
               onClick={() => setParamPage(Math.min(totalPages - 1, paramPage + 1))}
               disabled={paramPage >= totalPages - 1}
             >
               <ChevronRight size={14} />
-            </button>
+            </Button>
           </div>
         )}
 
-        <button
+        <Button variant="ghost" size="sm"
           className="text-text-secondary hover:text-text-primary p-0.5"
           onClick={toggleSCCollapsed}
         >
           {scCollapsed ? <ChevronDown size={14} /> : <ChevronUp size={14} />}
-        </button>
+        </Button>
       </div>
 
       {/* Param sliders row */}

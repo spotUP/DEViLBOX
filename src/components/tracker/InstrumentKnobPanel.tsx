@@ -86,7 +86,7 @@ const TabbedFxPane: React.FC<{
       {/* Tab bar */}
       <div className="flex gap-0.5 px-2 pt-1 pb-0 overflow-x-auto flex-shrink-0">
         {effects.map((fx, i) => (
-          <button data-ui="button"
+          <Button variant="default" size="sm"
             key={fx.id}
             onClick={() => setSelectedIdx(i)}
             className={`px-2 py-0.5 text-[9px] font-bold uppercase rounded-t transition-colors whitespace-nowrap ${
@@ -96,7 +96,7 @@ const TabbedFxPane: React.FC<{
             }`}
           >
             {fx.type}
-          </button>
+          </Button>
         ))}
       </div>
       {/* Content */}
@@ -280,15 +280,15 @@ const SCParamSliders: React.FC<{
         <div className="flex-1" />
         {totalPages > 1 && (
           <div className="flex items-center gap-1">
-            <button className="text-text-secondary hover:text-text-primary disabled:opacity-30 p-0.5"
+            <Button variant="ghost" size="sm" className="text-text-secondary hover:text-text-primary disabled:opacity-30 p-0.5"
               onClick={() => setParamPage(Math.max(0, paramPage - 1))} disabled={paramPage === 0}>
               <ChevronLeft size={12} />
-            </button>
+            </Button>
             <span className="text-[10px] text-text-muted">{paramPage + 1}/{totalPages}</span>
-            <button className="text-text-secondary hover:text-text-primary disabled:opacity-30 p-0.5"
+            <Button variant="ghost" size="sm" className="text-text-secondary hover:text-text-primary disabled:opacity-30 p-0.5"
               onClick={() => setParamPage(Math.min(totalPages - 1, paramPage + 1))} disabled={paramPage >= totalPages - 1}>
               <ChevronRight size={12} />
-            </button>
+            </Button>
           </div>
         )}
       </div>
@@ -513,29 +513,29 @@ export const InstrumentKnobPanel: React.FC = memo(() => {
       {/* Action buttons — always pinned to top-right */}
       <div className="absolute top-1 right-1 z-[99990] flex items-center gap-1">
         {knobPanelCollapsed ? (
-          <button data-ui="button"
+          <Button variant="default" size="sm"
             className="p-2 text-text-secondary hover:text-text-primary bg-dark-bg/50 hover:bg-dark-bg/80 rounded-bl-lg"
             onClick={toggleKnobPanelCollapsed}
             title="Expand synth panel"
           >
             <ChevronDown size={16} />
-          </button>
+          </Button>
         ) : (
           <>
-            <button data-ui="button"
+            <Button variant="default" size="sm"
               className="p-1.5 text-text-muted hover:text-text-primary bg-dark-bg/40 hover:bg-dark-bg/70 rounded transition-colors"
               onClick={toggleKnobPanelCollapsed}
               title="Collapse synth panel"
             >
               <ChevronUp size={14} />
-            </button>
-            <button data-ui="button"
+            </Button>
+            <Button variant="default" size="sm"
               className="p-1.5 text-text-muted hover:text-accent-error bg-dark-bg/40 hover:bg-dark-bg/70 rounded transition-colors"
               onClick={() => useUIStore.getState().setKnobPanelCollapsed(true)}
               title="Close synth panel"
             >
               <X size={14} />
-            </button>
+            </Button>
           </>
         )}
       </div>

@@ -117,7 +117,7 @@ export const PatternOrderList: React.FC = React.memo(() => {
   if (!isExpanded) {
     return (
       <div className="bg-ft2-header border-b border-ft2-border">
-        <button
+        <Button variant="default" size="sm"
           onClick={() => setIsExpanded(true)}
           className="w-full px-3 py-2 flex items-center justify-between text-sm font-medium text-ft2-textDim hover:text-ft2-text hover:bg-dark-bgTertiary transition-colors"
         >
@@ -126,7 +126,7 @@ export const PatternOrderList: React.FC = React.memo(() => {
             Pattern Order ({patternOrder.length} positions)
           </span>
           <ChevronDown size={14} />
-        </button>
+        </Button>
       </div>
     );
   }
@@ -142,14 +142,14 @@ export const PatternOrderList: React.FC = React.memo(() => {
         </div>
 
         <div className="flex items-center gap-1 flex-shrink-0">
-          <button data-ui="button"
+          <Button variant="default" size="sm"
             onClick={handleAddCurrent}
             className="px-2 py-1 text-xs bg-dark-bgActive hover:bg-dark-bgHover text-ft2-text border border-ft2-border rounded flex items-center gap-1 transition-colors whitespace-nowrap"
             title="Add current pattern to order"
           >
             <Plus size={12} />
             Add
-          </button>
+          </Button>
           <Button variant="default" size="sm" onClick={() => handleMove(-1)} title="Move the selected position up">
             Move Up
           </Button>
@@ -165,21 +165,21 @@ export const PatternOrderList: React.FC = React.memo(() => {
           <Button variant="default" size="sm" onClick={() => placeCopyAtEnd(currentPositionIndex)} title="Place a copy of the selected position at the end">
             Copy To End
           </Button>
-          <button data-ui="button"
+          <Button variant="default" size="sm"
             onClick={handleClearAll}
             className="px-2 py-1 text-xs bg-dark-bgActive hover:bg-dark-bgHover text-ft2-text border border-ft2-border rounded flex items-center gap-1 transition-colors whitespace-nowrap"
             title="Clear all positions"
           >
             <Trash2 size={12} />
             Clear
-          </button>
-          <button
+          </Button>
+          <Button variant="ghost" size="sm"
             onClick={() => setIsExpanded(false)}
             className="p-1 text-ft2-textDim hover:text-ft2-text transition-colors flex-shrink-0"
             title="Collapse pattern order list"
           >
             <ChevronUp size={14} />
-          </button>
+          </Button>
         </div>
       </div>
 

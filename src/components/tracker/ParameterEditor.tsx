@@ -450,7 +450,7 @@ export const ParameterEditor: React.FC<ParameterEditorProps> = ({
           <div className="flex items-center gap-1 mr-4">
             <span className="text-xs text-text-secondary mr-1">Mode:</span>
             {(['overwrite', 'fill_blanks', 'add', 'scale'] as EditMode[]).map((mode) => (
-              <button data-ui="button"
+              <Button variant="primary" size="sm"
                 key={mode}
                 onClick={() => setEditMode(mode)}
                 className={`px-2 py-1 text-xs rounded ${
@@ -460,18 +460,18 @@ export const ParameterEditor: React.FC<ParameterEditorProps> = ({
                 }`}
               >
                 {mode === 'fill_blanks' ? 'Fill Empty' : mode.charAt(0).toUpperCase() + mode.slice(1)}
-              </button>
+              </Button>
             ))}
           </div>
 
           {/* Pattern generators */}
           <div className="flex items-center gap-1 border-l border-dark-border pl-4">
             <span className="text-xs text-text-secondary mr-1">Generate:</span>
-            <button data-ui="button" onClick={() => generatePattern('ramp_up')} className="px-2 py-1 text-xs bg-dark-bg hover:bg-dark-bgSecondary rounded" title="Ramp Up">↗</button>
-            <button data-ui="button" onClick={() => generatePattern('ramp_down')} className="px-2 py-1 text-xs bg-dark-bg hover:bg-dark-bgSecondary rounded" title="Ramp Down">↘</button>
-            <button data-ui="button" onClick={() => generatePattern('triangle')} className="px-2 py-1 text-xs bg-dark-bg hover:bg-dark-bgSecondary rounded" title="Triangle">∧</button>
-            <button data-ui="button" onClick={() => generatePattern('sine')} className="px-2 py-1 text-xs bg-dark-bg hover:bg-dark-bgSecondary rounded" title="Sine">∿</button>
-            <button data-ui="button" onClick={() => generatePattern('random')} className="px-2 py-1 text-xs bg-dark-bg hover:bg-dark-bgSecondary rounded" title="Random">?</button>
+            <Button variant="default" size="sm" onClick={() => generatePattern('ramp_up')} className="px-2 py-1 text-xs bg-dark-bg hover:bg-dark-bgSecondary rounded" title="Ramp Up">↗</Button>
+            <Button variant="default" size="sm" onClick={() => generatePattern('ramp_down')} className="px-2 py-1 text-xs bg-dark-bg hover:bg-dark-bgSecondary rounded" title="Ramp Down">↘</Button>
+            <Button variant="default" size="sm" onClick={() => generatePattern('triangle')} className="px-2 py-1 text-xs bg-dark-bg hover:bg-dark-bgSecondary rounded" title="Triangle">∧</Button>
+            <Button variant="default" size="sm" onClick={() => generatePattern('sine')} className="px-2 py-1 text-xs bg-dark-bg hover:bg-dark-bgSecondary rounded" title="Sine">∿</Button>
+            <Button variant="default" size="sm" onClick={() => generatePattern('random')} className="px-2 py-1 text-xs bg-dark-bg hover:bg-dark-bgSecondary rounded" title="Random">?</Button>
           </div>
 
           {/* Tools */}

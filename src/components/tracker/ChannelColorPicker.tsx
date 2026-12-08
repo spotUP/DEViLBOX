@@ -7,6 +7,7 @@ import React, { useState, useRef, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { Palette, X } from 'lucide-react';
 import { CHANNEL_COLORS } from '@typedefs';
+import { Button } from '../ui/Button';
 
 interface ChannelColorPickerProps {
   currentColor: string | null;
@@ -94,7 +95,7 @@ export const ChannelColorPicker: React.FC<ChannelColorPickerProps> = ({
       <div className="text-xs text-text-muted mb-2 px-1">Channel Color</div>
       <div className="grid grid-cols-4 gap-1">
         {CHANNEL_COLORS.map((color, idx) => (
-          <button
+          <Button variant="default" size="sm"
             key={idx}
             type="button"
             onClick={(e) => handleColorClick(color, e)}
@@ -111,7 +112,7 @@ export const ChannelColorPicker: React.FC<ChannelColorPickerProps> = ({
             {color === null && (
               <X size={14} className="text-text-muted" />
             )}
-          </button>
+          </Button>
         ))}
       </div>
     </div>

@@ -10,6 +10,7 @@ import { Cpu, Info } from 'lucide-react';
 import { switchSubsong } from '@/lib/tracker/subsongSwitch';
 import { SIDInfoModal } from '@components/dialogs/SIDInfoModal';
 import { CustomSelect } from '@components/common/CustomSelect';
+import { Button } from '../ui/Button';
 
 export const SIDSubsongSelector: React.FC = React.memo(() => {
   const sidMetadata = useFormatStore((state) => state.sidMetadata);
@@ -38,13 +39,13 @@ export const SIDSubsongSelector: React.FC = React.memo(() => {
             className="text-[10px] bg-dark-bgSecondary border border-accent-primary/40 rounded px-1.5 py-0.5 text-text-primary min-w-[80px]"
           />
         )}
-        <button
+        <Button variant="ghost" size="sm"
           onClick={() => setShowInfo(true)}
           className="p-0.5 text-accent-primary/60 hover:text-accent-primary transition-colors rounded"
           title="SID file info"
         >
           <Info size={13} />
-        </button>
+        </Button>
       </div>
       {showInfo && <SIDInfoModal onClose={() => setShowInfo(false)} />}
     </>

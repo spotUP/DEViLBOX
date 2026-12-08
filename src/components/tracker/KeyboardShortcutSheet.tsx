@@ -12,6 +12,7 @@ import { X } from 'lucide-react';
 import { useKeyboardStore } from '../../stores/useKeyboardStore';
 import { normalizeUrl } from '@/utils/urlUtils';
 import { useRegisterOpenModal } from '@components/ui/useRegisterOpenModal';
+import { Button } from '../ui/Button';
 
 interface ShortcutEntry {
   keys: string;
@@ -155,12 +156,12 @@ export const KeyboardShortcutSheet: React.FC<KeyboardShortcutSheetProps> = ({ is
               autoFocus
               aria-label="Filter keyboard shortcuts"
             />
-            <button
+            <Button variant="ghost" size="sm"
               onClick={onClose}
               className="text-text-secondary hover:text-text-primary transition-colors"
             >
               <X size={18} />
-            </button>
+            </Button>
           </div>
         </div>
 

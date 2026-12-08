@@ -80,6 +80,7 @@ import { PatternMatrix } from '@components/arrangement/PatternMatrix';
 import { startRowPreviewPrefetch } from '@engine/rowPreview/rowPreviewPrefetch';
 import { Modal } from '@components/ui/Modal';
 import { ModalHeader } from '@components/ui/ModalHeader';
+import { Button } from '../ui/Button';
 
 interface TrackerViewProps {
   onShowExport?: () => void;
@@ -570,14 +571,14 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
                           <span className="text-xs font-bold text-accent-primary">{formatLabel}</span>
                           <span className="text-xs text-ft2-textDim">Pattern Editor — Popped Out</span>
                           <div className="flex-1" />
-                          <button data-ui="button"
+                          <Button variant="default" size="sm"
                             className="flex items-center gap-1 px-2 py-0.5 text-xs bg-dark-bg hover:bg-dark-bgTertiary text-text-muted hover:text-text-primary rounded border border-dark-border transition-colors"
                             onClick={() => setPatternEditorPoppedOut(false)}
                             title="Restore to main window"
                           >
                             <Undo2 size={12} />
                             Restore
-                          </button>
+                          </Button>
                         </div>
                         <div className="flex-1 min-h-0">
                           {editorContent}
@@ -590,12 +591,12 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
                       <div className="text-center">
                         <ExternalLink size={32} className="mx-auto mb-2 text-accent-primary opacity-50" />
                         <p className="text-sm text-ft2-textDim">{formatLabel} Editor — Popped Out</p>
-                        <button data-ui="button"
+                        <Button variant="default" size="sm"
                           className="mt-2 px-3 py-1 text-xs bg-dark-bgSecondary hover:bg-dark-bgTertiary text-text-primary rounded border border-dark-border transition-colors"
                           onClick={() => setPatternEditorPoppedOut(false)}
                         >
                           Restore
-                        </button>
+                        </Button>
                       </div>
                     </div>
                   </>
@@ -608,21 +609,21 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
                   <div className="relative flex-1 min-h-0 flex flex-col">
                     {editorContent}
                     <div className="absolute bottom-1 right-1 z-[99990] flex gap-1">
-                      <button data-ui="button"
+                      <Button variant="default" size="sm"
                         className="p-1 rounded bg-dark-bg/80 hover:bg-dark-bgTertiary text-text-muted hover:text-accent-primary border border-dark-border/50 transition-colors"
                         onClick={toggleEditorFullscreen}
                         title={editorFullscreen ? 'Exit fullscreen (Esc)' : 'Fullscreen editor'}
                       >
                         {editorFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
-                      </button>
+                      </Button>
                       {!editorFullscreen && (
-                        <button data-ui="button"
+                        <Button variant="default" size="sm"
                           className="p-1 rounded bg-dark-bg/80 hover:bg-dark-bgTertiary text-text-muted hover:text-accent-primary border border-dark-border/50 transition-colors"
                           onClick={() => setPatternEditorPoppedOut(true)}
                           title="Pop out editor to separate window"
                         >
                           <ExternalLink size={14} />
-                        </button>
+                        </Button>
                       )}
                     </div>
                   </div>
@@ -634,13 +635,13 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
                 <div className="relative flex-1 min-h-0 flex flex-col">
                   {editorContent}
                   <div className="absolute bottom-1 right-1 z-[99990]">
-                    <button data-ui="button"
+                    <Button variant="default" size="sm"
                       className="p-1 rounded bg-dark-bg/80 hover:bg-dark-bgTertiary text-text-muted hover:text-accent-primary border border-dark-border/50 transition-colors"
                       onClick={toggleEditorFullscreen}
                       title={editorFullscreen ? 'Exit fullscreen (Esc)' : 'Fullscreen editor'}
                     >
                       {editorFullscreen ? <Minimize2 size={14} /> : <Maximize2 size={14} />}
-                    </button>
+                    </Button>
                   </div>
                 </div>
               );
@@ -700,7 +701,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
 
         {/* Instrument Panel Toggle Button - Flex item 3 */}
         {isWide && (
-          <button
+          <Button variant="default" size="sm"
             onClick={() => setShowInstrumentPanel(!showInstrumentPanel)}
             className={`
               flex-shrink-0 w-6 flex items-center justify-center
@@ -711,7 +712,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
             title={showInstrumentPanel ? 'Hide Instruments' : 'Show Instruments'}
           >
             <Music2 size={14} className={showInstrumentPanel ? '' : 'rotate-180'} />
-          </button>
+          </Button>
         )}
 
         {/* Instrument List Panel - Flex item 3 - Collapsed in fullscreen */}
@@ -888,13 +889,13 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
             </div>
             {/* Footer — Cancel / OK */}
             <div className="flex items-center justify-end gap-2 px-6 py-3 border-t border-dark-border bg-dark-bgSecondary">
-              <button data-ui="button"
+              <Button variant="default" size="sm"
                 onClick={() => setShowAutomation(false)}
                 className="px-4 py-1.5 text-xs font-medium rounded-md bg-dark-bgTertiary text-text-secondary border border-dark-border hover:border-dark-borderLight transition-colors"
               >
                 Cancel
-              </button>
-              <button data-ui="button"
+              </Button>
+              <Button variant="default" size="sm"
                 onClick={() => {
                   const hasCurves = useAutomationStore.getState().curves.some(c => c.points.length > 0);
                   if (hasCurves) {
@@ -906,7 +907,7 @@ export const TrackerView: React.FC<TrackerViewProps> = ({
                 className="px-4 py-1.5 text-xs font-medium rounded-md bg-accent-primary text-text-inverse border border-accent-primary hover:bg-accent-primary/80 transition-colors"
               >
                 OK
-              </button>
+              </Button>
             </div>
       </Modal>
 

@@ -237,7 +237,7 @@ export const ChannelManager: React.FC<ChannelManagerProps> = ({ isOpen, onClose 
           <div className="w-px h-6 bg-border opacity-50" />
           <span className="text-xs text-text-secondary">Record Group:</span>
           {([0, 1, 2] as const).map((group) => (
-            <button
+            <Button variant="default" size="sm"
               key={group}
               onClick={() => setRecordGroup(group)}
               disabled={selectedChannels.size === 0}
@@ -250,7 +250,7 @@ export const ChannelManager: React.FC<ChannelManagerProps> = ({ isOpen, onClose 
               }}
             >
               {group || '-'}
-            </button>
+            </Button>
           ))}
         </div>
 
@@ -337,17 +337,17 @@ export const ChannelManager: React.FC<ChannelManagerProps> = ({ isOpen, onClose 
 
                   {/* Channel color */}
                   <div className="relative group">
-                    <button
+                    <Button variant="default" size="sm"
                       onClick={(e) => e.stopPropagation()}
                       className="w-5 h-5 rounded border border-dark-border"
                       style={{ backgroundColor: channel.color || 'var(--color-text-muted)' }}
                     >
                       <Palette size={12} className="opacity-0 group-hover:opacity-100 text-text-primary" />
-                    </button>
+                    </Button>
                     {/* Color picker dropdown */}
                     <div className="absolute right-0 top-full mt-1 hidden group-hover:flex flex-wrap gap-1 p-2 bg-dark-bg border border-dark-border rounded shadow-lg z-10 w-24">
                       {colorPresets.map((color) => (
-                        <button
+                        <Button variant="default" size="sm"
                           key={color}
                           onClick={(e) => {
                             e.stopPropagation();
@@ -361,7 +361,7 @@ export const ChannelManager: React.FC<ChannelManagerProps> = ({ isOpen, onClose 
                   </div>
 
                   {/* Mute/Solo indicators */}
-                  <button data-ui="button"
+                  <Button variant="default" size="sm"
                     onClick={(e) => {
                       e.stopPropagation();
                       toggleChannelMute(index);
@@ -372,8 +372,8 @@ export const ChannelManager: React.FC<ChannelManagerProps> = ({ isOpen, onClose 
                     title={channel.muted ? 'Unmute' : 'Mute'}
                   >
                     {channel.muted ? <VolumeX size={14} /> : <Volume2 size={14} />}
-                  </button>
-                  <button data-ui="button"
+                  </Button>
+                  <Button variant="default" size="sm"
                     onClick={(e) => {
                       e.stopPropagation();
                       toggleChannelSolo(index);
@@ -384,7 +384,7 @@ export const ChannelManager: React.FC<ChannelManagerProps> = ({ isOpen, onClose 
                     title={channel.solo ? 'Unsolo' : 'Solo'}
                   >
                     <Headphones size={14} />
-                  </button>
+                  </Button>
                 </div>
               );
             })}

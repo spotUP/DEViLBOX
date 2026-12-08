@@ -6,6 +6,7 @@
 
 import React, { useCallback, useRef } from 'react';
 import { useUIStore } from '@stores';
+import { Button } from '../ui/Button';
 
 export const LayoutPresetsBar: React.FC = () => {
   const layoutPresets = useUIStore(s => s.layoutPresets);
@@ -49,7 +50,7 @@ export const LayoutPresetsBar: React.FC = () => {
         const isActive = activeLayoutPreset === slot;
         const isEmpty = !preset;
         return (
-          <button
+          <Button variant="default" size="sm"
             key={slot}
             onClick={(e) => handleClick(slot, e)}
             onPointerDown={() => handlePointerDown(slot)}
@@ -65,7 +66,7 @@ export const LayoutPresetsBar: React.FC = () => {
             title={preset ? `${preset.name} — click to load, ⌘+click to overwrite` : `Empty — click to save current layout`}
           >
             {slot + 1}
-          </button>
+          </Button>
         );
       })}
     </div>

@@ -12,6 +12,7 @@ import { useTransportStore } from '@/stores/useTransportStore';
 import { useTrackerStore } from '@/stores/useTrackerStore';
 import { useFormatStore } from '@/stores/useFormatStore';
 import { getToneEngine } from '@engine/ToneEngine';
+import { Button } from '../ui/Button';
 
 type VizMode = 'waveform' | 'spectrum' | 'vectorscope' | 'bars';
 const VIZ_MODES: VizMode[] = ['waveform', 'spectrum', 'vectorscope', 'bars'];
@@ -229,12 +230,12 @@ export const Sc68Visualizer: React.FC = () => {
         {composer && <span className="text-xs truncate" style={{ color: YM_AMBER }}>{composer}</span>}
         <div className="flex-1" />
         <span className="text-xs" style={{ color: YM_CYAN }}>{formatInfo.format}</span>
-        <button
+        <Button variant="ghost" size="sm"
           onClick={cycleMode}
           className="text-xs px-2 py-0.5 text-text-secondary hover:text-text-primary transition-colors"
         >
           {VIZ_LABELS[mode]}
-        </button>
+        </Button>
       </div>
       {/* Canvas */}
       <div className="flex-1 min-h-0 relative cursor-pointer" onClick={cycleMode}>

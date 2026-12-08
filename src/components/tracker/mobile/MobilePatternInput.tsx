@@ -11,6 +11,7 @@ import { Piano, Delete, ChevronLeft, ChevronRight, Copy, Scissors, ChevronDown, 
 import { haptics } from '@/utils/haptics';
 import { TYPING_OCTAVE_HIGHEST, TYPING_OCTAVE_LOWEST } from '@/lib/tracker/noteValue';
 import { useSongCapabilities } from '@/hooks/useSongCapabilities';
+import { Button } from '../../ui/Button';
 
 interface MobilePatternInputProps {
   onNoteInput: (note: number) => void;
@@ -114,12 +115,12 @@ export const MobilePatternInput: React.FC<MobilePatternInputProps> = ({
     return (
       <div className="mobile-pattern-input" style={{ paddingBottom: 'calc(56px + env(safe-area-inset-bottom, 0px))' }}>
         {/* Thin expand handle — tap to go full */}
-        <button
+        <Button variant="default" size="sm"
           onClick={onExpandToggle}
           className="w-full flex items-center justify-center py-0.5 bg-dark-bgTertiary border-t border-dark-border active:bg-dark-bgHover"
         >
           <ChevronUp size={12} className="text-text-muted" />
-        </button>
+        </Button>
         {/* Piano keys only — no octave bar, no mode bar */}
         <div className="px-1 pb-1 bg-dark-bgSecondary">
           <PianoKeyboard
@@ -159,20 +160,20 @@ export const MobilePatternInput: React.FC<MobilePatternInputProps> = ({
         </div>
 
         <div className="flex items-center gap-1">
-          <button data-ui="button"
+          <Button variant="default" size="sm"
             onClick={handleLongPressStart}
             className="p-1.5 rounded bg-dark-bgSecondary hover:bg-dark-bgHover transition-colors active:scale-90"
             aria-label="Show context menu"
           >
             <Copy size={14} className="text-text-muted" />
-          </button>
-          <button data-ui="button"
+          </Button>
+          <Button variant="default" size="sm"
             onClick={onExpandToggle}
             className="p-1.5 rounded bg-dark-bgSecondary hover:bg-dark-bgHover transition-colors active:scale-90"
             aria-label="Collapse input"
           >
             <ChevronDown size={14} className="text-text-muted" />
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -271,34 +272,34 @@ const PianoKeyboard: React.FC<PianoKeyboardProps> = ({
         {mode === 'piano' ? (
           /* Octave controls for note mode */
           <div className="flex items-center gap-1 bg-dark-bgTertiary rounded-lg p-1 h-full">
-            <button
+            <Button variant="ghost" size="sm"
               onClick={onOctaveDown}
               disabled={currentOctave === 0}
               className="piano-octave-btn h-full"
               aria-label="Octave down"
             >
               <ChevronLeft size={18} />
-            </button>
+            </Button>
             <div className="px-3 py-1 min-w-[48px] text-center flex flex-col justify-center">
               <span className="text-[10px] text-text-muted font-mono leading-none mb-1">OCT</span>
               <div className="text-lg font-bold text-accent-primary font-mono leading-none">
                 {currentOctave}
               </div>
             </div>
-            <button
+            <Button variant="ghost" size="sm"
               onClick={onOctaveUp}
               disabled={currentOctave === 7}
               className="piano-octave-btn h-full"
               aria-label="Octave up"
             >
               <ChevronRight size={18} />
-            </button>
+            </Button>
           </div>
         ) : (
           /* Extra hex buttons C-F for hex mode */
           <div className="flex items-center gap-1 bg-dark-bgTertiary rounded-lg p-1 h-full">
             {HEX_EXTRA.map(({ label, value }) => (
-              <button
+              <Button variant="ghost" size="sm"
                 key={label}
                 onClick={() => onHexPress(value)}
                 onTouchStart={() => onHexPress(value)}
@@ -306,29 +307,29 @@ const PianoKeyboard: React.FC<PianoKeyboardProps> = ({
                 aria-label={`Hex ${label}`}
               >
                 <span className="text-base font-bold font-mono text-accent-secondary">{label}</span>
-              </button>
+              </Button>
             ))}
           </div>
         )}
 
         {/* Note-off (formats that store one) and delete buttons */}
         {hasNoteOff && (
-          <button
+          <Button variant="ghost" size="sm"
             onClick={onNoteOff}
             className="flex-1 piano-utility-btn h-full"
           >
             <span className="font-mono text-sm">---</span>
             <span className="text-[10px] text-text-muted">OFF</span>
-          </button>
+          </Button>
         )}
 
-        <button
+        <Button variant="ghost" size="sm"
           onClick={onDelete}
           className="flex-1 piano-utility-btn h-full"
         >
           <Delete size={18} />
           <span className="text-[10px] text-text-muted">DEL</span>
-        </button>
+        </Button>
       </div>}
 
       {/* Piano keys - always 12 keys in standard piano layout */}
@@ -343,7 +344,7 @@ const PianoKeyboard: React.FC<PianoKeyboardProps> = ({
             const octave = mode === 'hex' ? '' : currentOctave;
 
             return (
-              <button
+              <Button variant="ghost" size="sm"
                 key={semitone}
                 onTouchStart={(e) => handleKeyTouch(semitone, e)}
                 onClick={() => handleKeyClick(semitone)}
@@ -354,7 +355,7 @@ const PianoKeyboard: React.FC<PianoKeyboardProps> = ({
                   {label}
                   <span className="text-[10px] opacity-60">{octave}</span>
                 </span>
-              </button>
+              </Button>
             );
           })}
         </div>
@@ -374,7 +375,7 @@ const PianoKeyboard: React.FC<PianoKeyboardProps> = ({
             const octave = mode === 'hex' ? '' : currentOctave;
 
             return (
-              <button
+              <Button variant="ghost" size="sm"
                 key={semitone}
                 onTouchStart={(e) => handleKeyTouch(semitone, e)}
                 onClick={() => handleKeyClick(semitone)}
@@ -391,7 +392,7 @@ const PianoKeyboard: React.FC<PianoKeyboardProps> = ({
                   {label}
                   <span className="text-[10px] opacity-60">{octave}</span>
                 </span>
-              </button>
+              </Button>
             );
           })}
         </div>
@@ -431,29 +432,29 @@ const ContextMenu: React.FC<ContextMenuProps> = ({
           </div>
 
           {onCopy && (
-            <button onClick={onCopy} className="context-menu-btn">
+            <Button variant="ghost" size="sm" onClick={onCopy} className="context-menu-btn">
               <Copy size={18} />
               <span>Copy</span>
-            </button>
+            </Button>
           )}
 
           {onCut && (
-            <button onClick={onCut} className="context-menu-btn">
+            <Button variant="ghost" size="sm" onClick={onCut} className="context-menu-btn">
               <Scissors size={18} />
               <span>Cut</span>
-            </button>
+            </Button>
           )}
 
           {onPaste && (
-            <button onClick={onPaste} className="context-menu-btn">
+            <Button variant="ghost" size="sm" onClick={onPaste} className="context-menu-btn">
               <Copy size={18} className="rotate-180" />
               <span>Paste</span>
-            </button>
+            </Button>
           )}
 
-          <button onClick={onClose} className="context-menu-btn context-menu-btn-cancel">
+          <Button variant="ghost" size="sm" onClick={onClose} className="context-menu-btn context-menu-btn-cancel">
             Cancel
-          </button>
+          </Button>
         </div>
       </div>
     </div>

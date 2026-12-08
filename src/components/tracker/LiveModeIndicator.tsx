@@ -6,6 +6,7 @@
 import React from 'react';
 import { Radio, Edit3, Clock } from 'lucide-react';
 import { useLiveModeStore } from '@stores/useLiveModeStore';
+import { Button } from '../ui/Button';
 
 interface LiveModeIndicatorProps {
   showCountdown?: boolean;
@@ -28,7 +29,7 @@ export const LiveModeIndicator: React.FC<LiveModeIndicatorProps> = ({
 
   if (compact) {
     return (
-      <button data-ui="button"
+      <Button variant="default" size="sm"
         onClick={toggleLiveMode}
         className={`
           px-2 py-1 rounded text-xs font-bold uppercase tracking-wider transition-all border
@@ -40,14 +41,14 @@ export const LiveModeIndicator: React.FC<LiveModeIndicatorProps> = ({
         title={`Switch to ${isLiveMode ? 'Edit' : 'Live'} Mode (L)`}
       >
         {isLiveMode ? 'LIVE' : 'EDIT'}
-      </button>
+      </Button>
     );
   }
 
   return (
     <div className="flex items-center gap-2">
       {/* Mode toggle button */}
-      <button data-ui="button"
+      <Button variant="default" size="sm"
         onClick={toggleLiveMode}
         className={`
           flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-sm font-semibold
@@ -70,7 +71,7 @@ export const LiveModeIndicator: React.FC<LiveModeIndicatorProps> = ({
             <span>EDIT</span>
           </>
         )}
-      </button>
+      </Button>
 
       {/* Pending pattern indicator */}
       {isLiveMode && hasPending && showCountdown && showQueueCountdown && (
@@ -90,7 +91,7 @@ export const LiveModeToggle: React.FC<{ className?: string }> = ({ className = '
   const { isLiveMode, toggleLiveMode } = useLiveModeStore();
 
   return (
-    <button
+    <Button variant="danger" size="sm"
       onClick={toggleLiveMode}
       className={`
         relative w-12 h-6 rounded-full transition-colors duration-200
@@ -105,6 +106,6 @@ export const LiveModeToggle: React.FC<{ className?: string }> = ({ className = '
           ${isLiveMode ? 'bg-white translate-x-7' : 'bg-ft2-text translate-x-1'}
         `}
       />
-    </button>
+    </Button>
   );
 };

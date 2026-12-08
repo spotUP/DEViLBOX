@@ -7,6 +7,7 @@ import React, { useState } from 'react';
 import { useTrackerStore , useFormatStore } from '@stores';
 import { Info } from 'lucide-react';
 import { ModuleInfoModal } from '@components/dialogs/ModuleInfoModal';
+import { Button } from '../ui/Button';
 
 export const ModuleInfoButton: React.FC = React.memo(() => {
   const sidMetadata = useFormatStore((s) => s.sidMetadata);
@@ -26,20 +27,20 @@ export const ModuleInfoButton: React.FC = React.memo(() => {
     <>
       <div className="flex items-center gap-1">
         {format && (
-          <button data-ui="button"
+          <Button variant="default" size="sm"
             onClick={() => setShowInfo(true)}
             className="h-6 px-1.5 text-[10px] text-accent-primary bg-accent-primary/20 border border-accent-primary/40 rounded hover:bg-accent-primary/30 transition-colors"
           >
             {format}
-          </button>
+          </Button>
         )}
-        <button
+        <Button variant="ghost" size="sm"
           onClick={() => setShowInfo(true)}
           className="text-text-secondary hover:text-accent-primary transition-colors p-0.5"
           title="Module Info"
         >
           <Info size={14} />
-        </button>
+        </Button>
       </div>
       <ModuleInfoModal isOpen={showInfo} onClose={() => setShowInfo(false)} />
     </>

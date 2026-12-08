@@ -12,6 +12,7 @@ import { haptics } from '@/utils/haptics';
 import { useShallow } from 'zustand/react/shallow';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { instrumentDisplayName } from '@/lib/instruments/instrumentDisplayName';
+import { Button } from '../../ui/Button';
 
 interface MobileTransportBarProps {
   /** Channel index for portrait mode navigation */
@@ -33,23 +34,23 @@ const MiniStepper: React.FC<{
   disabled?: { min?: boolean; max?: boolean };
 }> = ({ value, onIncrement, onDecrement, disabled }) => (
   <div className="flex items-center">
-    <button
+    <Button variant="default" size="sm"
       onClick={() => { haptics.selection(); onDecrement(); }}
       disabled={disabled?.min}
       className="w-7 h-7 flex items-center justify-center rounded-l bg-dark-bgTertiary text-text-secondary disabled:opacity-30 active:bg-dark-bgHover active:scale-95 text-sm font-bold transition-transform"
     >
       −
-    </button>
+    </Button>
     <span className="text-[11px] font-mono font-bold text-accent-primary min-w-[28px] text-center bg-dark-bg/50 h-7 flex items-center justify-center">
       {value}
     </span>
-    <button
+    <Button variant="default" size="sm"
       onClick={() => { haptics.selection(); onIncrement(); }}
       disabled={disabled?.max}
       className="w-7 h-7 flex items-center justify-center rounded-r bg-dark-bgTertiary text-text-secondary disabled:opacity-30 active:bg-dark-bgHover active:scale-95 text-sm font-bold transition-transform"
     >
       +
-    </button>
+    </Button>
   </div>
 );
 
@@ -94,45 +95,45 @@ export const MobileTransportBar: React.FC<MobileTransportBarProps> = ({
       recordMode ? 'bg-accent-error/10 border-accent-error/30' : 'bg-dark-bgSecondary border-dark-border'
     }`}>
       {/* Record */}
-      <button
+      <Button variant="danger" size="sm"
         onClick={handleRecord}
         className={`w-8 h-8 flex items-center justify-center rounded-full flex-shrink-0 transition-all active:scale-90 ${
           recordMode ? 'bg-accent-error text-text-primary shadow-lg shadow-accent-error/30' : 'bg-dark-bgTertiary text-text-muted'
         }`}
       >
         <Circle size={14} fill={recordMode ? 'currentColor' : 'none'} />
-      </button>
+      </Button>
 
       {/* Play/Stop */}
-      <button
+      <Button variant="primary" size="sm"
         onClick={handlePlay}
         className={`w-8 h-8 flex items-center justify-center rounded flex-shrink-0 transition-all active:scale-90 ${
           isPlaying ? 'bg-accent-primary text-text-inverse' : 'bg-dark-bgTertiary text-text-primary'
         }`}
       >
         {isPlaying ? <Square size={14} /> : <Play size={14} />}
-      </button>
+      </Button>
 
       {/* Channel nav (portrait, non-format) */}
       {showChannelNav && (
         <div className="flex items-center flex-shrink-0">
-          <button
+          <Button variant="ghost" size="sm"
             onClick={onChannelPrev}
             disabled={mobileChannel === 0}
             className="w-6 h-8 flex items-center justify-center text-text-secondary disabled:opacity-30 active:scale-90 transition-transform"
           >
             <ChevronLeft size={16} />
-          </button>
+          </Button>
           <span className="text-[10px] font-mono text-accent-primary min-w-[20px] text-center font-bold">
             {mobileChannel + 1}
           </span>
-          <button
+          <Button variant="ghost" size="sm"
             onClick={onChannelNext}
             disabled={mobileChannel >= maxChannels - 1}
             className="w-6 h-8 flex items-center justify-center text-text-secondary disabled:opacity-30 active:scale-90 transition-transform"
           >
             <ChevronRight size={16} />
-          </button>
+          </Button>
         </div>
       )}
 

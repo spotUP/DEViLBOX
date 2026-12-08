@@ -11,6 +11,7 @@ import { useChannelAutomationParams } from '@hooks/useChannelAutomationParams';
 import type { AutomatableParamInfo } from '@hooks/useChannelAutomationParams';
 import { ChevronDown, ChevronUp, Trash2 } from 'lucide-react';
 import { MOVE_COLOR } from '@/engine/dub/moveColors';
+import { Button } from '../ui/Button';
 
 // Tailwind bg-* class → concrete CSS variable name.
 // MOVE_COLOR values are 'bg-accent-primary', 'bg-text-primary', etc.
@@ -243,7 +244,7 @@ export const AutomationLane: React.FC<AutomationLaneProps> = ({
   if (compact && !isExpanded) {
     return (
       <div className="flex items-center gap-1 px-2 py-1 bg-dark-bgSecondary border-t border-dark-border">
-        <button
+        <Button variant="ghost" size="sm"
           onClick={() => setIsExpanded(true)}
           className="flex items-center gap-1 text-[10px] text-text-muted hover:text-text-primary"
         >
@@ -252,7 +253,7 @@ export const AutomationLane: React.FC<AutomationLaneProps> = ({
           {activeCurve && activeCurve.points.length > 0 && (
             <span className="w-2 h-2 rounded-full" style={{ backgroundColor: resolvedColor }} />
           )}
-        </button>
+        </Button>
       </div>
     );
   }
@@ -263,31 +264,31 @@ export const AutomationLane: React.FC<AutomationLaneProps> = ({
       <div className="flex items-center justify-between px-2 py-1 border-b border-dark-border/50">
         <div className="flex items-center gap-2">
           {compact && (
-            <button
+            <Button variant="ghost" size="sm"
               onClick={() => setIsExpanded(false)}
               className="p-0.5 text-text-muted hover:text-text-primary"
             >
               <ChevronUp size={12} />
-            </button>
+            </Button>
           )}
 
           {/* Parameter selector */}
           <div className="relative">
-            <button
+            <Button variant="ghost" size="sm"
               onClick={() => setShowParamMenu(!showParamMenu)}
               className="flex items-center gap-1 px-2 py-0.5 rounded text-xs font-medium transition-colors"
               style={{ color: resolvedColor, backgroundColor: `${resolvedColor}20` }}
             >
               {resolvedLabel}
               <ChevronDown size={10} />
-            </button>
+            </Button>
 
             {showParamMenu && (
               <div className="absolute top-full left-0 mt-1 bg-dark-bgTertiary border border-dark-border rounded shadow-lg z-10 max-h-64 overflow-y-auto">
                 {params.map((param) => {
                   const hasCurve = curves.some((c) => c.parameter === param.key);
                   return (
-                    <button
+                    <Button variant="default" size="sm"
                       key={param.key}
                       onClick={() => {
                         setActiveParamKey(param.key);
@@ -306,7 +307,7 @@ export const AutomationLane: React.FC<AutomationLaneProps> = ({
                       {hasCurve && (
                         <span className="ml-auto text-[10px] text-text-muted">has data</span>
                       )}
-                    </button>
+                    </Button>
                   );
                 })}
               </div>
@@ -316,13 +317,13 @@ export const AutomationLane: React.FC<AutomationLaneProps> = ({
 
         <div className="flex items-center gap-1">
           {activeCurve && activeCurve.points.length > 0 && (
-            <button
+            <Button variant="ghost" size="sm"
               onClick={handleClear}
               className="p-1 text-text-muted hover:text-accent-error transition-colors"
               title="Clear automation"
             >
               <Trash2 size={12} />
-            </button>
+            </Button>
           )}
         </div>
       </div>

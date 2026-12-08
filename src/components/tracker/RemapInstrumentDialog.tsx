@@ -6,6 +6,7 @@
 
 import React, { useState } from 'react';
 import { useRegisterOpenModal } from '@components/ui/useRegisterOpenModal';
+import { Button } from '../ui/Button';
 
 interface RemapInstrumentDialogProps {
   scope: 'block' | 'track' | 'pattern' | 'song';
@@ -106,19 +107,19 @@ export const RemapInstrumentDialog: React.FC<RemapInstrumentDialogProps> = ({
         </div>
 
         <div className="flex justify-end gap-2 mt-6">
-          <button data-ui="button"
+          <Button variant="default" size="sm"
             onClick={onCancel}
             className="px-4 py-2 text-sm font-medium text-text-secondary bg-dark-bgSecondary border border-dark-border rounded hover:bg-dark-bgHover transition-colors"
           >
             Cancel <span className="text-text-muted">(Esc)</span>
-          </button>
-          <button data-ui="button"
+          </Button>
+          <Button variant="ghost" size="sm"
             onClick={handleConfirm}
             disabled={source === dest}
             className="px-4 py-2 text-sm font-medium text-text-primary bg-accent-primary rounded hover:bg-accent-primary/80 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
           >
             Remap <span className="opacity-75">(Enter)</span>
-          </button>
+          </Button>
         </div>
       </div>
     </div>
