@@ -189,7 +189,8 @@ const fmt = (x: ChState | undefined): string => (x ? FIELDS.map((f) => `${f}=${x
  *  after the start for a sample loop point, nes.cpp:487-493; FamiStudio repeats the whole sample). */
 /** `dac` = last $4011 (DMC counter) value written this frame: Furnace writes it only for a note-map delta / effect, the ROM must match. */
 type DpcmFrame = { start: boolean; rate: number; len: number; play: boolean; pcm?: boolean; loop?: boolean; sig?: string; loopSig?: string; dac?: number };
-type DpcmMem = { addr: number; data: Uint8Array };
+/** `banks`: FME-7 builds, the PRG bank of each 8 KB slice of `data`; a $401B pseudo write (FME-7 command 11 = $C000 bank) picks the slice. */
+type DpcmMem = { addr: number; data: Uint8Array; banks?: number[] };
 const refDpcmBlocks: DpcmMem[] = [];
 const dpcmSig = (mem: DpcmMem | undefined, addr: number, len: number): string => {
   if (!mem) return 'no-mem';
@@ -198,11 +199,11 @@ const dpcmSig = (mem: DpcmMem | undefined, addr: number, len: number): string =>
 };
 /** `mem`: the ROM's fixed DPCM area; without it, $401A pseudo writes select a Furnace VGM 0xC2 block. */
 function dpcmFrames(writes: Array<Array<[number, number]>>, mem?: DpcmMem): DpcmFrame[] {
-  let rate = 0, len = 0, play = false, loaded = false, pcm = false, addr = 0, loop = false, cur = mem;
+  let rate = 0, len = 0, play = false, loaded = false, pcm = false, addr = 0, loop = false, cur = mem?.banks ? { addr: mem.addr, data: mem.data.subarray(0, 0x2000) } : mem;
   return writes.map((tick) => {
     let start = false, sig: string | undefined, dac: number | undefined;
     // $4015 bit 4 with no sample length ever written is the init enable, not a sample start.
-    for (const [a, v] of tick) { if (a === 0x4011) dac = v & 0x7f; else if (a === 0x4010) { rate = v & 15; loop = (v & 0x40) !== 0; } else if (a === 0x4012) addr = v; else if (a === 0x4013) { len = v; loaded = true; pcm = false; } else if (a === 0x4015) { play = (v & 16) !== 0 && loaded; if (play) { start = true; sig = dpcmSig(cur, addr, len); } } else if (a === 0x4018) { start = true; pcm = true; } else if (a === 0x401a && !mem) cur = refDpcmBlocks[v]; }
+    for (const [a, v] of tick) { if (a === 0x4011) dac = v & 0x7f; else if (a === 0x4010) { rate = v & 15; loop = (v & 0x40) !== 0; } else if (a === 0x4012) addr = v; else if (a === 0x4013) { len = v; loaded = true; pcm = false; } else if (a === 0x4015) { play = (v & 16) !== 0 && loaded; if (play) { start = true; sig = dpcmSig(cur, addr, len); } } else if (a === 0x4018) { start = true; pcm = true; } else if (a === 0x401a && !mem) cur = refDpcmBlocks[v]; else if (a === 0x401b && mem?.banks) { const k = mem.banks.indexOf(v); cur = { addr: mem.addr, data: mem.data.subarray(k * 0x2000, (k + 1) * 0x2000) }; } }
     return { start, rate, len, play, pcm, loop, sig, loopSig: start && loop ? dpcmSig(cur, addr, len) : undefined, dac };
   });
 }
@@ -420,13 +421,18 @@ for (const file of names) {
     const lagGuess = Math.max(0, ...song.firstNoteFrames) + FIRST_NOTE_MARGIN;
     const ticks = refEnd + lagGuess + 60;
     if (fds) { console.log(`  [INFO] Furnace FDS reference: ${refFds.flat().length} writes in ${refFds.filter((w) => w?.length).length} frames, sounding ${fdsStates(refFds, refEnd).filter((f) => f[0]).length} of ${refEnd}`); checkFdsBios(); }
-    const run = mesen(rom, ticks, Math.ceil(ticks / 20) + 60, song.chip && EXP_RANGES[song.chip] ? [...APU_RANGES, ...EXP_RANGES[song.chip]!] : undefined, { tickAddress: fds ? meta.nmiAddr : nmiOf(rom, meta), region: song.pal ? undefined : 'Ntsc', fileName: fds ? 'p.fds' : undefined, ram: RAM_RANGE ? ramAddrs() : undefined }); // FDS: $DFFA is the boot stub (NMI 3), the music NMI is nmiAddr
+    const bankRanges: Array<[number, number]> = meta.dpcmBanks ? [[0x8000, 0x8000], [0xa000, 0xa000]] : []; // FME-7 command + value: DPCM bank at $C000
+    const run = mesen(rom, ticks, Math.ceil(ticks / 20) + 60, (song.chip && EXP_RANGES[song.chip]) || bankRanges.length ? [...APU_RANGES, ...(song.chip ? EXP_RANGES[song.chip] ?? [] : []), ...bankRanges] : undefined, { tickAddress: fds ? meta.nmiAddr : nmiOf(rom, meta), region: song.pal ? undefined : 'Ntsc', fileName: fds ? 'p.fds' : undefined, ram: RAM_RANGE ? ramAddrs() : undefined }); // FDS: $DFFA is the boot stub (NMI 3), the music NMI is nmiAddr
+    if (meta.dpcmBanks) { // FME-7 writes -> $401B pseudo write (bank at $C000), the rest of the checker sees APU writes only
+      let cmd = -1;
+      run.writes = run.writes.map((tick) => tick.flatMap(([a, v]): Array<[number, number]> => (a === 0x8000 ? ((cmd = v), []) : a === 0xa000 ? (cmd === 11 ? [[0x401b, v]] : []) : [[a, v]])));
+    }
     const s = sounding(run.writes);
     // famistudio_init runs before the first NMI marker, so the harness drops its writes; replay the ones that set APU
     // state the frames depend on ($4015 = $0F, triangle $4008 = $80, noise length load $400F = 0; famistudio_ca65.s famistudio_init).
     const gotWrites = [[[0x4015, 0x0f], [0x4001, 0x08], [0x4005, 0x08], [0x4008, 0x80], [0x400f, 0x00], ...(run.writes[0] ?? [])] as Array<[number, number]>, ...run.writes.slice(1)];
     const got = apuStates(gotWrites);
-    const gotD = dpcmFrames(run.writes, { addr: meta.dpcmAddr, data: song.dpcm });
+    const gotD = dpcmFrames(run.writes, { addr: meta.dpcmAddr, data: song.dpcm, banks: meta.dpcmBanks });
     // Frame 0 = first frame any channel starts sounding (tone or DPCM start) on each side; the constant difference is the printed offset.
     const lag = firstOn(got, gotD) - firstOn(ref, refD);
     // PAL player: the ROM is on the reference's own clock (Mesen region from the NES 2.0 header), periods compare as written.

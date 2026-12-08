@@ -21,7 +21,7 @@ describe('FamiStudio export: Sunsoft 5B (synthetic fixture)', () => {
     const base = r16(mu, 1) - headerLen;
     const expAt = r16(mu, 3) - base;
     expect((expAt - headerLen) % 8).toBe(0); // 2A03 records (8 bytes) sit between the header and the expansion table
-    expect(r16(mu, 5)).toBe(base + song.sizes.header - 4); // sample table pointer moved to bytes 5-6
+    expect(r16(mu, 5)).toBe(base + song.sizes.header - 5); // sample table pointer moved to bytes 5-6 (FME-7 base: 5-byte banked sample entries)
     expect(r16(mu, 7)).toBe(base + song.sizes.header + song.sizes.samples + song.sizes.envelopes); // stream 0 at bytes 7-8
     const recs = (song.sizes.header - expAt) / 16; // one record per instrument key (volume bake, tick phase copies)
     expect(Number.isInteger(recs) && recs >= 1 && recs <= 32).toBe(true);

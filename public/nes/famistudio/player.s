@@ -44,6 +44,9 @@ FAMISTUDIO_EXP_N163_CHN_CNT      = N163
 .ifdef N163W
 FAMISTUDIO_MUSIC_BANK_CALLBACK   = 1     ; -D N163W=1 (player-n163-<n>w.nes, fs-n163w.cfg): channel streams in 8 KB banks at $A000
 .endif
+.ifdef FME7
+FAMISTUDIO_USE_DPCM_BANKSWITCHING = 1   ; -D FME7=1: 5-byte sample entries, byte 4 = PRG bank at $C000 (fs_fme7tab; dpcmBanks in player-*.json)
+.endif
 .ifdef FDS
 FAMISTUDIO_EXP_FDS               = 1     ; -D FDS=1: disk program in RAM (fs-fds.cfg, player-fds.bin), 2A03 + FDS wave channel
 .endif
@@ -70,9 +73,9 @@ FAMISTUDIO_EXP_FDS               = 1     ; -D FDS=1: disk program in RAM (fs-fds
 .elseif .defined(FDS)
     ; no iNES header: fs-fds.cfg discards HEADER (the .fds disk packer is not written yet)
 .elseif .defined(FME7) && .defined(PAL)
-    .byte "NES", $1a, 4, 1, $50, $48, 0, 0, 0, 0, 1, 0, 0, 0   ; mapper 69, 64 KB PRG; NES 2.0, byte 12 = 1: PAL
+    .byte "NES", $1a, 8, 1, $50, $48, 0, 0, 0, 0, 1, 0, 0, 0   ; mapper 69, 128 KB PRG (DPCM banks); NES 2.0, byte 12 = 1: PAL
 .elseif .defined(FME7)
-    .byte "NES", $1a, 4, 1, $50, $40, 0, 0, 0, 0, 0, 0, 0, 0   ; mapper 69, 64 KB PRG
+    .byte "NES", $1a, 8, 1, $50, $40, 0, 0, 0, 0, 0, 0, 0, 0   ; mapper 69, 128 KB PRG (DPCM banks)
 .elseif .defined(PAL)
     .byte "NES", $1a, 2, 1, $00, $08, 0, 0, 0, 0, 1, 0, 0, 0   ; NES 2.0 (byte 7 = $08), byte 12 = 1: PAL
 .else
@@ -1030,11 +1033,21 @@ famistudio_music_bank_callback: ; engine hook (famistudio_advance_channel, X = c
 .endif
 
 .ifdef FME7
-; FME-7 commands 0-13: CHR 1 KB banks 0-7; PRG bank 3 (ROM, bit 6 clear) at $6000, 4 at $8000, 5 at $A000 = 24 KB of music
-; at $6000-$BFFF; bank 6 at $C000 = DPCM; $E000 is fixed to bank 7. Mirroring 1 = horizontal like the NROM header; IRQ off.
-; With that order a CPU address in $6000-$FFFF sits at file offset 16 + address (fs-fme7.cfg, banks 0-2 are filler).
+; FME-7 commands 0-13: CHR 1 KB banks 0-7; PRG bank 11 (ROM, bit 6 clear) at $6000, 12 at $8000, 13 at $A000 = 24 KB of music
+; at $6000-$BFFF; bank 14 at $C000 = DPCM; $E000 is fixed to bank 15. Mirroring 1 = horizontal like the NROM header; IRQ off.
+; 128 KB PRG (fs-fme7.cfg, ld65 -D __FILL__=0x16000): banks 0-10 are DPCM banks, so a CPU address in $6000-$FFFF sits at
+; file offset 16 + $10000 + address.
 .segment "CODE"
-fs_fme7tab: .byte 0, 1, 2, 3, 4, 5, 6, 7, 3, 4, 5, 6, 1, 0
+fs_fme7tab: .byte 0, 1, 2, 3, 4, 5, 6, 7, 11, 12, 13, 14, 1, 0
+; DPCM bank switching: a = the sample's 8 KB PRG bank (14, then banks 0-10), FME-7 command 11 = PRG bank at $C000.
+; Runs inside famistudio_update (NMI); nothing outside the NMI writes the FME-7 command register after reset. Keeps x and y.
+famistudio_dpcm_bank_callback:
+    pha
+    lda #11
+    sta $8000
+    pla
+    sta $a000
+    rts
 .endif
 
 .segment "CHARS"

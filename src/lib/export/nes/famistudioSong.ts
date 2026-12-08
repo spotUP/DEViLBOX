@@ -42,7 +42,8 @@ const noteVal = (c: FurnacePatternCell): number => {
 };
 
 export interface FamistudioMeta { musicAddr: number; musicCap: number; dpcmAddr: number; dpcmCap: number; prgOffset: number; tickAddr: number; titleAddr: number; authorAddr: number; textLen: number; chipAddr: number; chipLen: number; scrollAddr: number; scrollLen: number; nsubAddr: number; nmiAddr: number; sourceHash: string; /** Initial FamiTracker tempo accumulator word (player.s fs_tacc). */ taccAddr?: number
-  /** player-n163-<n>w: fs_chn_bank, 32 bytes = PRG bank of each channel stream ($ff = stream in the fixed $8000 window). */ bankAddr?: number }
+  /** player-n163-<n>w: fs_chn_bank, 32 bytes = PRG bank of each channel stream ($ff = stream in the fixed $8000 window). */ bankAddr?: number
+  /** -D FME7=1 builds (FAMISTUDIO_USE_DPCM_BANKSWITCHING): PRG bank of each 8 KB DPCM bank, mapped at $C000 per sample; sample entries are 5 bytes. */ dpcmBanks?: number[] }
 /** Frames (song start = 0) where the converter knows the pitch cannot match Furnace (a lossy slide), per channel. */
 /** Frames [from, to] on channel ch where the ROM cannot follow Furnace; `field` limits the excuse to that checker field (default: any). */
 export interface PitchLossySpan { ch: number; from: number; to: number; field?: 'vol' | 'sounding' }
@@ -534,7 +535,7 @@ export function fdsWaveSynthFrames(ws: FurnaceWaveSynth, wave: (n: number) => nu
 /** Music area (musicAddr / musicCap) of each player build, read from its public/nes/famistudio/<name>.json. */
 /** fs-n163w.cfg: PRG banks 0-11 hold channel streams, mapped at $A000 one channel at a time (player.s N163W). */
 const N163_STREAM_BANKS = 12;
-type MusicArea = Pick<FamistudioMeta, 'musicAddr' | 'musicCap' | 'dpcmAddr'>;
+type MusicArea = Pick<FamistudioMeta, 'musicAddr' | 'musicCap' | 'dpcmAddr' | 'dpcmBanks'>;
 /** Bytes the song data may use: player-fds lets music run on through the DPCM area ($C000 up) when the song has no DPCM;
  *  every other build ends its music area at or before dpcmAddr, so this is musicCap there. */
 const musicRoom = (a: MusicArea, dpcmBytes: number): number => (dpcmBytes ? Math.min(a.musicCap, a.dpcmAddr - a.musicAddr) : a.musicCap);
@@ -584,6 +585,7 @@ export function withEmpty2A03(m: FurnaceModule): FurnaceModule {
   };
 }
 
+const DPCM_DROPPED = 'DPCM samples past the 8 KB area (dropped)';
 export function furnaceToFamistudio(mIn: FurnaceModule, subsong = 0, dpcmCap = 0x2000): FamistudioSong {
   const m = withEmpty2A03(mIn);
   // The loop pass (end-of-song state at the loop target) is tried first in each music area and kept on as many channels
@@ -595,10 +597,11 @@ export function furnaceToFamistudio(mIn: FurnaceModule, subsong = 0, dpcmCap = 0
   // Per-note arp override at the note's own phase for instruments that lost their phase copies: kept only when the song still fits the first music area.
   let phaseArp = false;
   let banked = false; // N163 wide build: channel streams go to 8 KB banks
+  let dpcmBanks: readonly number[] = []; // target build's DPCM banks (FME-7 builds): 5-byte sample entries, samples past 8 KB in further banks
   const conv = (cuts: boolean, held: boolean, b: number, loop: number): FamistudioSong => {
     for (;;) {
       const stat: PhaseStat = { over: false, uses: new Map(), copies: new Map() };
-      const song = convert(m, subsong, dpcmCap, cuts, held, b, loop, noPhase, stat, phaseArp, banked);
+      const song = convert(m, subsong, dpcmCap, cuts, held, b, loop, noPhase, stat, phaseArp, banked, dpcmBanks);
       const multi = [...stat.copies].filter(([, c]) => c.size > 1).sort((x, y) => (stat.uses.get(x[0]) ?? 0) - (stat.uses.get(y[0]) ?? 0));
       if (!stat.over || !multi.length) {
         if (noPhase.size) song.lossy.push(`macro start phase copies dropped for ${noPhase.size} instruments (256-instrument cap)`);
@@ -614,6 +617,7 @@ export function furnaceToFamistudio(mIn: FurnaceModule, subsong = 0, dpcmCap = 0
     const first = musicArea({ chip, n163Channels }), wide = musicArea({ chip, fme7: true, n163Channels });
     let base = first.musicAddr;
     banked = false;
+    dpcmBanks = first.dpcmBanks ?? [];
     let song = conv(true, true, base, Infinity);
     let cap = musicRoom(first, song.dpcm.length); // shortcut: a song with DPCM never gives the DPCM area to music, drop samples first when a song needs it
     // No loop pass on any channel is the smallest the loop pass can make it: when that is still over the cap, no k fits,
@@ -629,11 +633,13 @@ export function furnaceToFamistudio(mIn: FurnaceModule, subsong = 0, dpcmCap = 0
       song = conv(true, true, base, k);
       if (k > 0 && song.music.length <= cap) song.lossy.push(`song loop pass kept on channels 1-${k} of ${n} only (music area full): the others replay first-pass phases after the loop`);
     }
-    const toWide = song.music.length > cap && wide !== first;
+    // DPCM past the first build's 8 KB also moves to the wide build when that one switches DPCM banks (player-fme7).
+    const toWide = (song.music.length > cap || (!!wide.dpcmBanks && song.lossy.some((l) => l.startsWith(DPCM_DROPPED)))) && wide !== first;
     if (toWide) { // shortcut: wide builds exist for 2A03, VRC6 and N163 (banked) only; other chips drop to fit; add a player-<chip>w build when a song needs more
       base = wide.musicAddr;
       cap = musicRoom(wide, song.dpcm.length);
       banked = chip === 'n163';
+      dpcmBanks = wide.dpcmBanks ?? [];
       song = conv(true, true, base, Infinity);
     }
     for (const [cuts, held] of [[true, true], [false, true], [true, false], [false, false]]) {
@@ -755,7 +761,7 @@ export function bestSlideStep(o: { rawFrom: number; fromPeriod: number; toPeriod
   return [sign * best, bestCost];
 }
 
-function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: boolean, withHeld: boolean, base: number, loopChannels: number, noPhase: Set<number> = new Set(), stat?: PhaseStat, withPhaseArp = true, banked = false): FamistudioSong {
+function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: boolean, withHeld: boolean, base: number, loopChannels: number, noPhase: Set<number> = new Set(), stat?: PhaseStat, withPhaseArp = true, banked = false, dpcmBanks: readonly number[] = []): FamistudioSong {
   const lossy = new Lossy();
   const pitchLossy: PitchLossySpan[] = [];
   const s = m.subsongs[subsong];
@@ -2441,7 +2447,9 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     // Pad to 16n+1 with 0xAA, as Furnace sample.cpp initInternal (lengthDPCM = 1 + roundup16(bytes), memset 0xaa): $4013 = len >> 4 plays the pad.
     while (bytes.length % 16 !== 1) bytes.push(0xaa);
     while (dpcm.length % 64) dpcm.push(0x55);
-    if (dpcm.length + bytes.length > dpcmCap) { lossy.add('DPCM samples past the 8 KB area (dropped)'); sampleAt.set(sample, { off: -1, len: 0, loop: false }); continue; }
+    // Bank-switching builds: a sample never crosses an 8 KB bank (the DMC reads it through the one $C000 window).
+    if (dpcmBanks.length && Math.floor(dpcm.length / dpcmCap) !== Math.floor((dpcm.length + bytes.length - 1) / dpcmCap)) while (dpcm.length % dpcmCap) dpcm.push(0x55);
+    if (dpcm.length + bytes.length > dpcmCap * Math.max(1, dpcmBanks.length)) { lossy.add(DPCM_DROPPED); sampleAt.set(sample, { off: -1, len: 0, loop: false }); continue; }
     // Loop bit only for a loopable sample, as Furnace isLoopable(): loop on and 0 <= loopStart < loopEnd <= length.
     sampleAt.set(sample, { off: dpcm.length, len: bytes.length, loop: smp.loop && smp.loopStart >= 0 && smp.loopStart < smp.loopEnd && smp.loopEnd <= smp.length });
     dpcm.push(...bytes);
@@ -2454,7 +2462,8 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
   const insOff = headerLen;
   const expOff = insOff + insEnvs.length * 8;
   const smpOff = expOff + expRecs.length * 16;
-  const envOff = smpOff + dpcmList.length * 4;
+  const smpLen = dpcmBanks.length ? 5 : 4; // FAMISTUDIO_USE_DPCM_BANKSWITCHING: byte 4 = PRG bank
+  const envOff = smpOff + dpcmList.length * smpLen;
   // Envelopes are addressed by start pointer and read relative to it (loop/release bytes are offsets from the start),
   // so one may start inside another or on another's tail when the bytes match: pack them as a common superstring.
   const envAddr: number[] = new Array(envs.length);
@@ -2493,7 +2502,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
   music[0] = 1;
   w16(1, base + insOff);
   if (expTable) w16(3, base + expOff);
-  w16(3 + hx, base + smpOff - 4);
+  w16(3 + hx, base + smpOff - smpLen);
   for (let c = 0; c < NCH; c++) w16(5 + hx + c * 2, streamAddr[c]);
   const hz = s.hz > 0 ? s.hz : 60;
   if (Math.abs(hz - romHz) > 0.5) lossy.add(`tick rate ${hz} Hz approximated with FamiTracker tempo`);
@@ -2528,7 +2537,8 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     const smpLoop = at.loop ? 1 : 0;
     // Byte 3 = initial DMC counter; $80 (bit 7) tells the player to leave $4011 alone: Furnace writes it only for a note-map delta,
     // a forced 64 on every start jumped the DAC (Byte-Sized Bop: 388 $4011 writes the reference never makes).
-    music.set([at.off < 0 ? 0 : at.off >> 6, at.off < 0 ? 0 : (at.len - 1) >> 4, d.pitch | (smpLoop << 6), d.delta < 0 ? 0x80 : d.delta], smpOff + i * 4);
+    const off = Math.max(0, at.off);
+    music.set([at.off < 0 ? 0 : (off % dpcmCap) >> 6, at.off < 0 ? 0 : (at.len - 1) >> 4, d.pitch | (smpLoop << 6), d.delta < 0 ? 0x80 : d.delta, ...(dpcmBanks.length ? [dpcmBanks[Math.floor(off / dpcmCap)]] : [])], smpOff + i * smpLen);
   });
   music.set(envBlob, envOff);
   streams.forEach((st, c) => {
@@ -2588,7 +2598,8 @@ export function buildFamistudioRom(player: Uint8Array, meta: FamistudioMeta, son
   if (musicArea(song).musicAddr !== meta.musicAddr) throw new Error(`song assembled for another player than musicAddr ${meta.musicAddr}`);
   const room = musicRoom(meta, song.dpcm.length);
   if (song.music.length > room) throw new Error(`song data ${song.music.length} bytes > ${room}`);
-  if (song.dpcm.length > meta.dpcmCap) throw new Error(`DPCM ${song.dpcm.length} bytes > ${meta.dpcmCap}`);
+  const dpcmBanks = meta.dpcmBanks ?? [];
+  if (song.dpcm.length > meta.dpcmCap * Math.max(1, dpcmBanks.length)) throw new Error(`DPCM ${song.dpcm.length} bytes > ${meta.dpcmCap} x ${Math.max(1, dpcmBanks.length)} banks`);
   const rom = new Uint8Array(player); // copy: Buffer.slice() is a view, retuneNoteTable would write into the caller's player
   rom.set(song.music, meta.prgOffset + meta.musicAddr - 0x8000);
   if (song.banks?.length || song.chnBank) {
@@ -2596,7 +2607,9 @@ export function buildFamistudioRom(player: Uint8Array, meta: FamistudioMeta, son
     song.banks!.forEach((b, k) => rom.set(b, 16 + k * 0x2000)); // PRG bank k = file offset 16 + k x 8 KB (fs-n163w.cfg)
     rom.set(song.chnBank!, meta.prgOffset + meta.bankAddr - 0x8000);
   }
-  rom.set(song.dpcm, meta.prgOffset + meta.dpcmAddr - 0x8000);
+  if (song.dpcm.length <= meta.dpcmCap) rom.set(song.dpcm, meta.prgOffset + meta.dpcmAddr - 0x8000);
+  // Banked DPCM: 8 KB bank k goes to PRG bank dpcmBanks[k] (file offset of bank b = 16-byte iNES header + b x 8 KB).
+  else for (let k = 0; k * meta.dpcmCap < song.dpcm.length; k++) rom.set(song.dpcm.subarray(k * meta.dpcmCap, (k + 1) * meta.dpcmCap), 16 + dpcmBanks[k] * 0x2000);
   if (text.title) rom.set(famistudioText(text.title, meta.textLen), meta.prgOffset + meta.titleAddr - 0x8000);
   if (text.author) rom.set(famistudioText(text.author, meta.textLen), meta.prgOffset + meta.authorAddr - 0x8000);
   const at = (a: number) => meta.prgOffset + a - 0x8000;
