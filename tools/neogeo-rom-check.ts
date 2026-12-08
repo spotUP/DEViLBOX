@@ -30,11 +30,11 @@ const MVS_CLK = 8_000_000;
 const SONGS: { name: string; fur?: string; compose?: string }[] = [
   // Only YM2610 (0xa5/0xa6) modules: a YM2610B (0x9e) song has 6 FM channels, the Neo Geo 4, and furtool refuses it.
   ...['ironwing', 'afterburn-run'].map((n) => ({ name: n, fur: path.join(ROOT, `public/data/songs/devilbox/${n}.fur`) })),
-  ...['gumbirds-title', 'gumbirds-arena', 'gumbirds-game-over', 'gumbirds-round-clear', 'neogeo-fx-tempo'].map((n) => ({ name: n, compose: n })),
+  ...['gumbirds-title', 'gumbirds-arena', 'gumbirds-game-over', 'gumbirds-round-clear', 'neogeo-fx-tempo', 'neogeo-kit'].map((n) => ({ name: n, compose: n })),
 ];
 
-interface Verdict { inputHash: string; pass: boolean; seconds: number; stage?: string; error?: string; commands?: string[]; mameStarts?: number; furnaceStarts?: number; keyOnMatch?: number; keyOnWithin150ms?: number; pitchMatch?: number; volMatch?: number; byChannel?: Record<string, string>; lint?: string[] }
-type Start = { t: number; ch: string; hz: number };
+interface Verdict { inputHash: string; pass: boolean; seconds: number; stage?: string; error?: string; commands?: string[]; mameStarts?: number; furnaceStarts?: number; keyOnMatch?: number; keyOnWithin150ms?: number; pitchMatch?: number; volMatch?: number; sampleMatch?: number; byChannel?: Record<string, string>; lint?: string[] }
+type Start = { t: number; ch: string; hz: number; smp?: number }; // smp = ADPCM start address (sample identity)
 type W = { t: number; port: number; reg: number; val: number };
 
 const args = process.argv.slice(2);
@@ -59,7 +59,7 @@ function starts(w: W[], clk: number): Start[] {
   const pend: { s: Start; ch: string }[] = [];
   const settle = (t: number) => { for (let i = pend.length - 1; i >= 0; i--) if (t - pend[i].s.t > 0.05) { pend[i].s.hz = hzOf[pend[i].ch](); pend.splice(i, 1); } };
   const on = (t: number, ch: string) => { const s = { t, ch, hz: hzOf[ch]?.() ?? 0 }; out.push(s); if (hzOf[ch]) pend.push({ s, ch }); };
-  const latchA: Record<number, number> = {};
+  const aAddr: number[] = [], bAddr = [0, 0];
   const fmCh = (port: number, reg: number) => (reg & 3) === 0 || (reg & 3) === 3 ? undefined : `F${port * 2 + (reg & 3)}`;
   for (const x of w) {
     settle(x.t);
@@ -74,13 +74,15 @@ function starts(w: W[], clk: number): Start[] {
     else if (port === 0 && reg >= 8 && reg <= 10) { const k = `S${reg - 7}`; const v = val & 0x1f ? (val & 0x10 ? 15 : val & 0xf) : 0; if (v && !vol[k]) on(t, k); vol[k] = v; }
     else if (port === 0 && reg === 0x19) dn = (dn & 0xff00) | val;
     else if (port === 0 && reg === 0x1a) dn = (dn & 0xff) | (val << 8);
-    else if (port === 0 && reg === 0x10 && val & 0x80) on(t, 'B');
-    else if (port === 1 && reg === 0x00 && !(val & 0x80)) for (let b = 0; b < 6; b++) if (val & (1 << b)) out.push({ t, ch: `A${b + 1}`, hz: 0 });
+    else if (port === 0 && (reg === 0x12 || reg === 0x13)) bAddr[reg - 0x12] = val;
+    else if (port === 0 && reg === 0x10 && val & 0x80) { on(t, 'B'); out.at(-1)!.smp = (bAddr[1] << 8) | bAddr[0]; }
+    else if (port === 1 && reg >= 0x10 && reg <= 0x1d && (reg & 7) < 6) { const b = reg & 7; aAddr[b] = reg & 8 ? ((aAddr[b] ?? 0) & 0xff) | (val << 8) : ((aAddr[b] ?? 0) & 0xff00) | val; }
+    else if (port === 1 && reg === 0x00 && !(val & 0x80)) for (let b = 0; b < 6; b++) if (val & (1 << b)) out.push({ t, ch: `A${b + 1}`, hz: 0, smp: aAddr[b] ?? 0 });
   }
   settle(1e9);
   out.sort((p, q) => p.t - q.t);
   const t0 = out[0]?.t ?? 0; lastT0 = t0;
-  return out.map(({ t, ch, hz }) => ({ t: t - t0, ch, hz }));
+  return out.map(({ t, ch, hz, smp }) => ({ t: t - t0, ch, hz, smp }));
 }
 
 /** Volume-register level per channel, relative to t0: FM = carrier TLs (0x40-0x4f; carriers by the algorithm in 0xb0-0xb2),
@@ -115,6 +117,23 @@ function volScore(want: Record<string, Lv[]>, got: Record<string, Lv[]>, end: nu
     const b = (by[ch] ??= [0, 0]); b[1]++; if (ok) b[0]++; else miss.push(`${e.t.toFixed(3)} ${ch} want [${e.v}] got ${seen.map((x) => `[${x.v}]`).join(' ') || 'none'}`);
   }
   return { by, miss };
+}
+
+/** ADPCM sample identity: the two streams lay samples out at different addresses, so a matched key-on pair counts when its
+ * (Furnace address, MAME address) fits one one-to-one mapping per channel, built greedily from the most frequent pairings.
+ * A kit collapsed to one sample maps several Furnace addresses to one MAME address and scores the extra ones as misses. */
+function sampleScore(hit: [Start, Start][]) {
+  const by: Record<string, [number, number]> = {}, miss: [Start, Start][] = [];
+  let ok = 0;
+  for (const c of new Set(hit.map(([w]) => w.ch))) {
+    const h = hit.filter(([w]) => w.ch === c), n = new Map<string, number>();
+    for (const [w, g] of h) n.set(`${w.smp} ${g.smp}`, (n.get(`${w.smp} ${g.smp}`) ?? 0) + 1);
+    const fw = new Set<string>(), bw = new Set<string>(), good = new Set<string>();
+    for (const [k] of [...n].sort((a, b) => b[1] - a[1])) { const [f, m] = k.split(' '); if (!fw.has(f) && !bw.has(m)) { fw.add(f); bw.add(m); good.add(k); } }
+    const g = h.filter(([w, m]) => good.has(`${w.smp} ${m.smp}`)).length;
+    by[c] = [g, h.length]; ok += g; miss.push(...h.filter(([w, m]) => !good.has(`${w.smp} ${m.smp}`)));
+  }
+  return { by, miss, ok, total: hit.length };
 }
 
 function readTap(file: string): { w: W[]; cmds: string[] } {
@@ -275,8 +294,11 @@ for (const song of SONGS) {
     const perW = (x: W[], t0: number, ch: string, t: number) => x.filter((e) => e.port === 0 && e.reg >> 1 === Number(ch[1]) - 1 && e.reg < 6 && e.t - t0 > t - 0.1 && e.t - t0 < t + 0.1).map((e) => `${((e.t - t0) * 1000).toFixed(0)}:${e.reg}=${e.val}`).join(' ');
     if (detail) for (const [w, g] of tone) if (!ok(w, g!)) console.log(`  ${w.t.toFixed(3)} ${w.ch} want ${w.hz.toFixed(1)} got ${g!.hz.toFixed(1)} Hz${w.ch.startsWith('S') ? ` furnace [${perW(vgm.w, wantT0, w.ch, w.t)}] mame [${perW(tap.w, gotT0, w.ch, w.t)}]` : ''}`);
     const pct = (a: number, b: number) => (b ? Math.round((a / b) * 10000) / 100 : 0);
+    const smp = sampleScore(hit.filter(([w]) => w.smp !== undefined) as [Start, Start][]);
+    if (detail) for (const [w, g] of smp.miss) console.log(`  SAMPLE ${w.t.toFixed(3)} ${w.ch} furnace ${w.smp!.toString(16)} mame ${g.smp!.toString(16)}`);
     const chs = [...new Set(want.map((w) => w.ch))].sort();
-    v.byChannel = Object.fromEntries(chs.map((c) => { const p = pairs.filter(([w]) => w.ch === c); const h = p.filter(([, g]) => g); return [c, `${h.length}/${p.length} key-on, ${h.filter(([w, g]) => w.hz > 0 && ok(w, g!)).length}/${h.filter(([w]) => w.hz > 0).length} pitch, ${vs.by[c]?.[0] ?? 0}/${vs.by[c]?.[1] ?? 0} vol`]; }));
+    v.byChannel = Object.fromEntries(chs.map((c) => { const p = pairs.filter(([w]) => w.ch === c); const h = p.filter(([, g]) => g); return [c, `${h.length}/${p.length} key-on, ${h.filter(([w, g]) => w.hz > 0 && ok(w, g!)).length}/${h.filter(([w]) => w.hz > 0).length} pitch, ${vs.by[c]?.[0] ?? 0}/${vs.by[c]?.[1] ?? 0} vol${smp.by[c] ? `, ${smp.by[c][0]}/${smp.by[c][1]} sample` : ''}`]; }));
+    if (smp.total) v.sampleMatch = pct(smp.ok, smp.total);
     const vt = Object.values(vs.by).reduce((a, b) => [a[0] + b[0], a[1] + b[1]], [0, 0]); v.volMatch = pct(vt[0], vt[1]);
     Object.assign(v, { furnaceStarts: want.length, keyOnMatch: pct(hit.length, want.length), keyOnWithin150ms: pct(loose, want.length), pitchMatch: pct(tone.filter(([w, g]) => ok(w, g!)).length, tone.length) });
     v.stage = undefined;

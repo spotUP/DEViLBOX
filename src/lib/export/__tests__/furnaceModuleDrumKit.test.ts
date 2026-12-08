@@ -135,4 +135,15 @@ describe('Neo Geo export: a drum kit becomes one instrument per sample (furtool 
       rmSync(dir, { recursive: true, force: true });
     }
   });
+
+  it('the neogeo-kit rom-check song (ADPCM-B kit, kick/snare/hat) plays three samples after expansion', async () => {
+    const { default: neoGeoKit } = await import('../../../../tools/neogeo-compose/songs/neogeo-kit');
+    const out = expandNeoGeoDrumKits(neoGeoKit(resolve(__dirname, '../../../..')).build());
+    const byId = new Map(out.instruments.map((i) => [i.id, i]));
+    const played = out.patterns[0].channels[NEO.B].rows.filter((c) => c.note > 0 && c.note < 97).map((c) => byId.get(c.instrument)!);
+    // beat C-2 D-2 C#2 D-2 C-2 C-2 C#2 D-2 = kick hat snare hat kick kick snare hat
+    expect(played.map((i) => i.furnace!.userSample!.name)).toEqual(['Slice 1', 'Slice 3', 'Slice 2', 'Slice 3', 'Slice 1', 'Slice 1', 'Slice 2', 'Slice 3']);
+    expect(new Set(played.map((i) => i.furnace!.userSample!.data)).size).toBe(3);
+    expect(out.instruments.every((i) => !i.furnace?.amiga?.useNoteMap)).toBe(true);
+  });
 });
