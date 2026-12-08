@@ -1069,6 +1069,10 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     const out: number[] = [];
     const fx: Array<[number, number]> = [];
     // 2A03 hardware volume state (nes.cpp): 15xx envMode, 16xx length index, volume column = envelope period in envelope modes.
+    // brokenOutVol (nes.cpp): a volume command under a running vol macro leaves outVol alone, and a note-on without a vol macro
+    // keeps it, so the channel plays the old macro output (oby1_ingame pulse 2 order 21 row 0: vol 5 plays 8). stuck = that output.
+    const stuckOk = m.compatFlags?.brokenOutVol === true && (ch === 0 || ch === 1 || ch === 3);
+    let stuck = -1, volRun: { vol: number; vals: number[]; loop: number; release: number; frame: number } | null = null;
     let envMode = 3, lenIdx = 0x1f, triLin = -1, furVol = 15, furRaw = volMax(ch), baked = false, lastSpd = -1;
     let bake: { vol: number; vals: number[]; held: boolean; loop: number; release: number; frame: number } | null = null; // the baked note's channel volume and volume macro frames
     let slideOps: number[] = [];
@@ -1230,12 +1234,13 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     const resetLoop = (m.compatFlags?.loopModality ?? 2) !== 2;
     const saveSt = () => ({ envMode, lenIdx, triLin, furVol, furRaw, baked, bake, slideOps, slVol, slStep, slFrame, curIns, fdsMac, furDuty, dutyMac,
       vibPos, vibFrame, arpPos, arpFrame, pendCut, curInsIdx, curNote, vibXY, slideEnv, envCarry, slideRem, ovr: ovr && { ...ovr }, arpXY, keyOff, noteArp, insArp, insArpAt,
-      fineRaw, pmAt, heldSlide, portaLeft, fdsGain, hwSweep, hwLin });
+      fineRaw, pmAt, heldSlide, portaLeft, fdsGain, hwSweep, hwLin, stuck, volRun });
     let p1St: ReturnType<typeof saveSt> | null = null;
     /** Restore a saveSt() state dF frames / dTk ticks / dT row times later. */
     const loadSt = (b: ReturnType<typeof saveSt>, dF: number, dTk: number, dT: number): void => {
       ({ envMode, lenIdx, triLin, furVol, furRaw, baked, slideOps, slVol, slStep, curIns, furDuty, vibPos, arpPos, curInsIdx, curNote, vibXY,
-        slideEnv, envCarry, slideRem, arpXY, keyOff, noteArp, insArp, fineRaw, heldSlide, portaLeft, fdsGain, hwSweep, hwLin } = b);
+        slideEnv, envCarry, slideRem, arpXY, keyOff, noteArp, insArp, fineRaw, heldSlide, portaLeft, fdsGain, hwSweep, hwLin, stuck } = b);
+      volRun = b.volRun && { ...b.volRun, frame: b.volRun.frame + dF };
       slFrame = b.slFrame + dF; vibFrame = b.vibFrame + dTk; arpFrame = b.arpFrame + dTk; insArpAt = b.insArpAt + dF;
       pendCut = b.pendCut < 0 ? -1 : b.pendCut + dF;
       bake = b.bake && { ...b.bake, frame: b.bake.frame + dF };
@@ -1422,8 +1427,10 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
           const portaFrom = !slideFx && n > 0 && portaLeft ? portaLeft[0] : 0;
           if (portaFrom) [slideFx, slideVal] = [0x03, portaLeft![1]];
           if (n > 0 || slideFx) portaLeft = null;
-          // A 03 to a new note: Furnace slides without a note-on, so the instrument macros run on from where they are.
+          // A 03 to a new note: Furnace slides without a note-on, so the instrument macros run on from where they are, unless
+          // resetMacroOnPorta restarts them (oby1_ingame pulse2 order 10 row 30: duty macro back at step 0), then the slide attacks.
           const portaNote = slideFx === 0x03 && n > 0 && curNote > 0 && n !== (portaFrom || curNote) && slideVal > 0;
+          const macRst = portaNote && m.compatFlags?.resetMacroOnPorta === true;
           const src = n > 0 ? n : curNote;
           const rem = n > 0 ? 0 : slideRem; // a note sets the pitch to the note
           if (n > 0 || slideFx) slideRem = 0;
@@ -1612,7 +1619,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             // envelope to the frequency register, so convert per note as vibrato does (fdsPitchOffset). The raw instrument
             // envelope played infinity's Lead E-5 at 1557 for 1553 (table 1545, macro +12 units = +8 register steps).
             // shortcut: under 04xy the vibrato still replaces the macro (lossy note above) and E5xx is not added; merge when a song shows it.
-            const porta = slideFx === 0x03 && n > 0 && curNote > 0 && n !== curNote && slideVal > 0 && pmAt;
+            const porta = slideFx === 0x03 && n > 0 && curNote > 0 && n !== curNote && slideVal > 0 && pmAt && !macRst;
             const cont = porta && pmAt ? { f0: seq[ri].frame - pmAt.frame, ph: pmAt.ph, prev: ovr ? overrideValue(ovr, seq[ri].frame + (delay > 0 ? Math.round(delay * perTick) : 0) - ovr.at - 1) : 0 } : undefined;
             // A 03 porta under the macro rides in the same envelope: the driver plays the target note without attack and the
             // envelope adds the 1/128-semitone distance still to go (Furnace calcFreq rounds slide + macro once). A 0x50 step
@@ -1706,7 +1713,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             // restarted it at step 0 on the landing frame (carve_your_own_path pulse2 frame 11785: 159, Furnace 158).
             // shortcut: the running envelope keeps the old note's step offsets; exact while the arp holds a zero step, upgrade if a song shows a looping one.
             const fp = fineRaw - 128;
-            const arpSteps = pid < 0 && linear && tonal && fp ? (arpXY !== 0 ? { vals: arp00(), loop: 0 } : n > 0 && !portaNote ? insArp : null) : null;
+            const arpSteps = pid < 0 && linear && tonal && fp ? (arpXY !== 0 ? { vals: arp00(), loop: 0 } : n > 0 && (!portaNote || macRst) ? insArp : null) : null;
             if (arpSteps && arpSteps.vals.some((v) => v !== 0)) {
               const sn = src || 46, fineAt = (k: number): number => rnd(pulsePeriodRaw(k) * 2 ** (-fp / 1536)) - 1 - pulsePeriod(k);
               const F = fineAt(sn), d = arpSteps.vals.map((v) => fineAt(Math.max(1, Math.min(96, sn + v))) - F);
@@ -1766,7 +1773,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
           if (cell.volume >= 0) {
             if (ch === DPCM_CH) lossy.add('volume column on DPCM');
             else if (fdsChanOp && ch === 5) { slVol = cell.volume; furRaw = Math.min(32, cell.volume); furVol = 15; if (lastVol !== 15) { ops.push(0x7f); lastVol = 15; } } // $61 below
-            else { slVol = cell.volume; furRaw = cell.volume; furVol = fds && ch === 5 ? (cell.volume >= 32 ? 15 : Math.min(14, Math.round(cell.volume / 2))) /* FDS 0-32: 15 plays the raw envelope */ : Math.min(15, volMax(ch) > 15 ? Math.round(cell.volume / (volMax(ch) === 63 ? 4 : 2)) : cell.volume); /* VRC6 saw volume is 0-63 */ if (baked && n === 0 && bake) {
+            else { if (cell.volume !== furRaw) stuck = -1; /* nes.cpp DIV_CMD_VOLUME is a no-op at the same volume */ slVol = cell.volume; furRaw = cell.volume; furVol = fds && ch === 5 ? (cell.volume >= 32 ? 15 : Math.min(14, Math.round(cell.volume / 2))) /* FDS 0-32: 15 plays the raw envelope */ : Math.min(15, volMax(ch) > 15 ? Math.round(cell.volume / (volMax(ch) === 63 ? 4 : 2)) : cell.volume); /* VRC6 saw volume is 0-63 */ if (baked && n === 0 && bake) {
               // The envelope holds bake x macro; Furnace now plays v x macro. Send the FamiStudio channel volume c (table =
               // floor(c * e / 15)) with the least error over the macro frames still to play (after a finished macro: v x L only,
               // L = its last value). Matching L alone while the macro runs silenced a decay to 0 (Future_Re-ference pulse 2).
@@ -1784,6 +1791,10 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             } else if (ch === 2 && !curIns?.macros.some((x) => x.code === MACRO_VOL && x.length > 0)) {
               // nes.cpp DIV_CMD_VOLUME writes the triangle $4008 as linearCount whatever the volume; only a running vol macro
               // (tick: outVol 0 -> $4008 = 0) mutes it. FamiStudio mutes the triangle at volume 0 (nes_feature_test order 2 row 1).
+            } else if (stuckOk && n > 0 && volRun && !curIns?.macros.some((x) => x.code === MACRO_VOL && x.length > 0)) {
+              const { vals, loop, release } = volRun, at = Math.max(0, seq[ri].frame - volRun.frame - 1); // the row runs before this tick's macro step
+              // macroInt: a finished macro (no loop, no release hold) clears has, so the command sets outVol as usual
+              if (at < vals.length - 1 || loop >= 0 || release >= 0) stuck = scaleVol(volRun.vol, vals.length ? vals[at < vals.length ? at : loop >= 0 ? loop + ((at - loop) % (vals.length - loop)) : vals.length - 1] : 15, m.compatFlags);
             } else if (!(baked && n === 0) && cell.volume !== lastVol) { ops.push(0x70 | furVol); lastVol = cell.volume; } }
           }
           if (volSlide !== null) {
@@ -1809,6 +1820,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             // The loop pass gets phase copies like the first pass; it rejoins first-pass bytes only when the loop shifts the song tick phase by a whole frame (else the replay plays first-pass phases).
             const key = pass2 ? phaseKey(key0, idx, (seq[ri].t + delay * perTick) - Math.round(seq[ri].t + delay * perTick)) : phaseKey(key0, idx, seq[ri].t + delay * perTick - seq[ri].frame - Math.round(delay * perTick));
             if (baked) { const f = macroFrames(curIns!.macros.find((x) => x.code === MACRO_VOL && x.length > 0)!, 'vol', lossy, fds && ch === 5 ? undefined : volUnits(volMax(ch)), macroRate, m.version, keyPhase(key)); bake = { vol: fds && ch === 5 ? furRaw : furVol, vals: f.vals, held: f.loop >= 0 || f.release >= 0, loop: f.loop, release: f.release, frame: seq[ri].frame }; }
+            if (stuckOk) { if (volMac) { stuck = -1; volRun = baked ? bake : { vol: furVol, ...macroFrames(curIns!.macros.find((x) => x.code === MACRO_VOL && x.length > 0)!, 'vol', lossy, volUnits(volMax(ch)), macroRate, m.version, keyPhase(key)), frame: seq[ri].frame }; } else volRun = null; }
             if (key !== lastIns) { insOps.push(...insOp(expTable && ch >= CHANNELS ? expInsNo(key) : insNo(key))); lastIns = key; }
             if ((ch < DPCM_CH && ch !== 2) || (mmc5 && ch >= 5)) {
               const dm = curIns?.macros.find((x) => x.code === MACRO_DUTY && x.length > 0);
@@ -1821,8 +1833,8 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
               if (dm) { const f = macroFrames(dm, 'duty', lossy); dutyMac = { vals: f.vals, loop: f.loop, t: seq[ri].t }; }
               else { dutyMac = null; if (furDuty !== fsDuty) { ops.push(0x4f, furDuty); fsDuty = furDuty; } }
             }
-            const fsVol = baked ? 15 : furVol;
-            if (baked ? lastVol !== 15 : lastVol !== -1 && lastVol !== furVol) { ops.push(0x70 | fsVol); lastVol = fsVol; }
+            const fsVol = baked ? 15 : stuck >= 0 ? stuck : furVol;
+            if (baked ? lastVol !== 15 : lastVol !== -1 && lastVol !== fsVol) { ops.push(0x70 | fsVol); lastVol = fsVol; }
           }
           if (fdsChanOp && ch === 5 && (n > 0 || cell.volume >= 0)) {
             // $61 sets the player's FDS channel volume C (famistudio_ca65.s @chan_scale: floor(C * G / 32)). Send it only when
@@ -1851,12 +1863,12 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             const linStep = (a: number, b: number, semi: number): number => 2 * Math.abs(pFrom(a) - pFrom(b)) / Math.max(1, Math.abs(b - a) / semi * perTick);
             if (slideFx === 0x03) {
               if (portaNote) {
-                from = portaFrom || curNote; to = n; noAttack = true;
+                from = portaFrom || curNote; to = n; noAttack = !macRst;
                 // shortcut: only a whole-semitone reached pitch carries on (from is a note number); a fraction needs a units offset like slideRem.
                 const moved = slideVal * slideUnit * span(ri) * perFrame;
                 if (linear && moved < Math.abs(to - from) * 128 && moved % 128 === 0) portaLeft = [from + Math.sign(to - from) * moved / 128, slideVal];
                 // A porta note does not restart the instrument's arp macro (Furnace sends no note-on, the driver's 0x43 keeps the envelopes).
-                if (insArpWas && curInsIdx === insWas) { insArp = insArpWas; insArpAt = arpWas; }
+                if (!macRst && insArpWas && curInsIdx === insWas) { insArp = insArpWas; insArpAt = arpWas; }
                 mag = linear ? linStep(from, to, slideVal * slideUnit / 128) : 2 * slideVal * perFrame;
               }
             } else if (slideFx === 0x01 || slideFx === 0x02) {
