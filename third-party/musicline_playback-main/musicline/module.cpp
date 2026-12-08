@@ -1230,8 +1230,8 @@ void MLModule::PlayMusic(void) {
         // The offset is a known artifact of not being able to replicate the ASM
         // InitPlay loop without causing a DMA phase shift (see module.cpp InitTune
         // comment for details).
-        if (m_nPlayTune >= 2) {
-            m_nPlayTune--;
+        if (m_nPlayTune >= 2 || m_bSequencerOff) {
+            if (m_nPlayTune >= 2) m_nPlayTune--;
             if (!m_dryRun)
                 PlaySongEffects();
             return;

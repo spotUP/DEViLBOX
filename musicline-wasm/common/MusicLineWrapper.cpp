@@ -260,6 +260,9 @@ int ml_preview_load(uint8_t* data, int len) {
     s_preview = new MlineBackend();
     bool ok = s_preview->load(data, static_cast<size_t>(len));
     if (ok) {
+        // The preview backend auditions keyed notes only: the loaded tune must not play
+        // under them (it masked instrument edits, ledger PICKER-SYNTHS).
+        s_preview->get_module()->m_bSequencerOff = true;
         // Warm up: render a few frames to initialize channel state.
         // This ensures ml_preview_note_on can safely call CheckInst().
         float warmup[128];

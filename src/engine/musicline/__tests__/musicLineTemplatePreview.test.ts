@@ -65,6 +65,9 @@ describe('MusicLine standalone template', () => {
     const after = keyRms(m, 0);
     console.log(`[musicline] rms vol${vol}=${before.toFixed(4)} edited=${after.toFixed(4)}`);
     expect(before).toBeGreaterThan(0.001);
-    expect(Math.abs(before - after)).toBeGreaterThan(before * 0.2);
+    expect(after).toBeLessThan(before * 0.3);
+    // Volume 0 silences the key: the preview backend must not play the loaded tune under it.
+    m._ml_write_inst_u16(0, volOff, 0);
+    expect(keyRms(m, 0)).toBeLessThan(0.001);
   });
 });

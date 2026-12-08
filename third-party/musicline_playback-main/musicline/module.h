@@ -191,6 +191,8 @@ class MLModule {
     // Play Pattern loop (DEViLBOX): every channel's tune position stays in m_PatLoopStart..m_PatLoopEnd; -1 = off
     s32 m_PatLoopStart = -1;
     s32 m_PatLoopEnd = -1;
+    // Instrument preview (DEViLBOX): no tune sequencing, only effects/ADSR of keyed notes
+    bool m_bSequencerOff = false;
 
     s32 m_nNote;
     s32 m_nInst;
