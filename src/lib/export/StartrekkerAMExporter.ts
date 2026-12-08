@@ -18,7 +18,8 @@
  */
 
 import type { TrackerSong } from '@/engine/TrackerReplayer';
-import type { StartrekkerAMConfig } from '@/types/instrument/exotic';
+import { NT_FULL_SIZE, writeAMBlock, writeNTHeader } from '@/engine/startrekker-am/stamNtBlock';
+import { DEFAULT_STARTREKKER_AM } from '@/types/instrument/defaults';
 import { encodeStartrekkerAMCell } from '@/engine/uade/encoders/StartrekkerAMEncoder';
 
 // ── Constants ───────────────────────────────────────────────────────────────
@@ -29,10 +30,6 @@ const ROWS_PER_PAT    = 64;
 const BYTES_PER_CELL  = 4;
 const PATTERN_SIZE    = ROWS_PER_PAT * NUM_CHANNELS * BYTES_PER_CELL; // 1024
 
-const NT_MAGIC       = 'ST1.2 ModuleINFO';
-const NT_HEADER_SIZE = 24;  // 16-byte magic + 8-byte padding
-const NT_INSTR_SIZE  = 120;
-const AM_MAGIC       = 0x414D; // "AM"
 
 // ── Result type ─────────────────────────────────────────────────────────────
 
@@ -52,10 +49,6 @@ function writeU16BE(view: DataView, off: number, val: number): void {
   view.setUint16(off, val, false);
 }
 
-function writeS16BE(view: DataView, off: number, val: number): void {
-  view.setInt16(off, val, false);
-}
-
 function writeStr(buf: Uint8Array, off: number, str: string, len: number): void {
   for (let i = 0; i < len; i++) {
     buf[off + i] = i < str.length ? str.charCodeAt(i) & 0xFF : 0;
@@ -71,45 +64,19 @@ function sanitizeName(name: string): string {
 
 // ── Build NT file ───────────────────────────────────────────────────────────
 
-function buildNTFile(song: TrackerSong): Uint8Array {
-  // NT file: header (24 bytes) + 31 instruments × 120 bytes = 3744 bytes total
-  const ntSize = NT_HEADER_SIZE + MAX_INSTRUMENTS * NT_INSTR_SIZE;
-  const nt = new Uint8Array(ntSize);
-  const ntView = new DataView(nt.buffer);
-
-  // Write magic header
-  writeStr(nt, 0, NT_MAGIC, 16);
-  // Bytes 16-23: padding (zeros)
-
-  // Write instrument blocks
-  for (let i = 0; i < MAX_INSTRUMENTS; i++) {
-    const base = NT_HEADER_SIZE + i * NT_INSTR_SIZE;
-    const inst = i < song.instruments.length ? song.instruments[i] : undefined;
-    const amCfg = inst?.startrekkerAM as StartrekkerAMConfig | undefined;
-
-    if (amCfg) {
-      // AM synthesis instrument
-      writeU16BE(ntView, base, AM_MAGIC);             // "AM" magic
-      // Bytes 2-5: reserved/padding
-      writeU16BE(ntView, base + 6, amCfg.basePeriod);
-      writeS16BE(ntView, base + 8, amCfg.attackTarget);
-      writeS16BE(ntView, base + 10, amCfg.attackRate);
-      writeS16BE(ntView, base + 12, amCfg.attack2Target);
-      writeS16BE(ntView, base + 14, amCfg.attack2Rate);
-      writeS16BE(ntView, base + 16, amCfg.decayTarget);
-      writeS16BE(ntView, base + 18, amCfg.decayRate);
-      writeU16BE(ntView, base + 20, amCfg.sustainCount);
-      // Bytes 22-23: reserved
-      writeS16BE(ntView, base + 24, amCfg.releaseRate);
-      writeU16BE(ntView, base + 26, amCfg.waveform & 0x03);
-      writeU16BE(ntView, base + 28, amCfg.vibFreqStep);
-      writeS16BE(ntView, base + 30, amCfg.vibAmplitude);
-      // Bytes 32-33: reserved
-      writeU16BE(ntView, base + 34, amCfg.periodShift);
+export function buildNTFile(song: TrackerSong): Uint8Array {
+  // The song's own .nt is the base (keeps the words no editor field covers); an AM instrument's
+  // block is rewritten from its config. song.instruments[i] is MOD instrument i+1, at 24 + (i+1)*120.
+  const src = song.startrekkerAMNtData ? new Uint8Array(song.startrekkerAMNtData) : null;
+  const nt = new Uint8Array(Math.max(NT_FULL_SIZE, src?.length ?? 0));
+  if (src) nt.set(src);
+  else writeNTHeader(nt);
+  for (let i = 0; i < Math.min(MAX_INSTRUMENTS, song.instruments.length); i++) {
+    const inst = song.instruments[i];
+    if (inst.synthType === 'StartrekkerAMSynth') {
+      writeAMBlock(nt, i + 1, { ...DEFAULT_STARTREKKER_AM, ...inst.startrekkerAM });
     }
-    // Non-AM instruments: leave as zeros (no AM magic = PCM sample)
   }
-
   return nt;
 }
 

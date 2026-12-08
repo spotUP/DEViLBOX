@@ -46,8 +46,9 @@ function parseNTInstrument(ntBuf: Uint8Array, instrIndex: number): StartrekkerAM
     decayRate: rs16(ntBuf, base + 18),
     sustainCount: r16(ntBuf, base + 20),
     releaseRate: rs16(ntBuf, base + 24),
-    vibFreqStep: r16(ntBuf, base + 28),
+    vibFreqStep: rs16(ntBuf, base + 28),
     vibAmplitude: rs16(ntBuf, base + 30),
+    vibSpeed: r16(ntBuf, base + 32),
     periodShift: r16(ntBuf, base + 34),
   };
 }

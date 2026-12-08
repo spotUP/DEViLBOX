@@ -19,6 +19,7 @@ import {
   DEFAULT_UPROUGH_SOFTSYNTH,
   DEFAULT_HIVELY,
   DEFAULT_PRETRACKER,
+  DEFAULT_STARTREKKER_AM,
   DEFAULT_SAWTEETH,
   DEFAULT_FMPLAYER,
   DEFAULT_GTULTRA,
@@ -2058,8 +2059,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
         <div className="flex-1 min-h-0 overflow-y-auto">
           <Suspense fallback={<LoadingControls />}>
             <StartrekkerAMControls
-              config={instrument.startrekkerAM ?? null}
-              instrumentName={instrument.name}
+              config={{ ...DEFAULT_STARTREKKER_AM, ...instrument.startrekkerAM }}
               instrumentId={instrument.id}
               onChange={(am) => handleChange({ startrekkerAM: am })}
             />

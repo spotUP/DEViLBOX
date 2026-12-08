@@ -1,277 +1,158 @@
 /**
- * StartrekkerAMControls.tsx — Editable StarTrekker AM synthesis parameters
+ * StartrekkerAMControls.tsx - the StarTrekker AM synthesis editor.
  *
- * Visual synth editor with knobs for the 5-phase ADSR envelope, waveform selector,
- * vibrato controls, and period shift. Changes sent to WASM engine in real-time.
+ * Every parameter word of the instrument's .nt block (startrekker_am.c mt_amhandler / mt_playvoice)
+ * has a control. An edit updates the instrument config: the keyboard voice rebuilds its
+ * one-instrument module from it, export writes it, and a native StarTrekker song playing now gets
+ * the word through setNtParam. Works for a StarTrekker song's instrument and for one made on its own.
  */
 
-import { Button } from '@components/ui/Button';
-import React, { useMemo, useCallback, useRef, useEffect } from 'react';
-import * as Tone from 'tone';
+import React, { useCallback, useMemo, useRef, useEffect } from 'react';
 import type { StartrekkerAMConfig } from '@typedefs/instrument/exotic';
 import { StartrekkerAMEngine } from '@/engine/startrekker-am/StartrekkerAMEngine';
+import { STAM_NT_OFFSETS } from '@/engine/startrekker-am/stamNtBlock';
+import { useFormatStore } from '@/stores/useFormatStore';
 import { Knob } from '@components/controls/Knob';
+import { CustomSelect } from '@components/common/CustomSelect';
 import { useInstrumentColors } from '@/hooks/useInstrumentColors';
-import { Waves, Activity, Zap, Radio } from 'lucide-react';
+import { Waves, Activity, Radio } from 'lucide-react';
 
-interface StartrekkerAMControlsProps {
-  config: StartrekkerAMConfig | null;
-  instrumentName: string;
+export interface StartrekkerAMControlsProps {
+  config: StartrekkerAMConfig;
   instrumentId?: number;
   onChange?: (config: StartrekkerAMConfig) => void;
 }
 
-const WAVEFORM_NAMES = ['Sine', 'Sawtooth', 'Square', 'Noise'];
+const WAVEFORM_OPTIONS = ['Sine', 'Sawtooth', 'Square', 'Noise'].map((label, i) => ({ value: String(i), label }));
 
-// NT byte offsets for each parameter
-const NT_OFFSETS: Record<keyof StartrekkerAMConfig, number> = {
-  waveform: 26, basePeriod: 6,
-  attackTarget: 8, attackRate: 10,
-  attack2Target: 12, attack2Rate: 14,
-  decayTarget: 16, decayRate: 18,
-  sustainCount: 20, releaseRate: 24,
-  vibFreqStep: 28, vibAmplitude: 30,
-  periodShift: 34,
-};
+/** Amplitude per 50 Hz tick as the replayer's envelope moves it (volume = amplitude / 4, 0..64). */
+export function simulateAMEnvelope(c: StartrekkerAMConfig, heldTicks: number): number[] {
+  const out: number[] = [];
+  let ampl = c.basePeriod;
+  const toward = (target: number, rate: number): boolean => {
+    const step = Math.abs(rate);
+    if (step === 0) return true;
+    if (ampl < target) ampl = Math.min(target, ampl + step);
+    else ampl = Math.max(target, ampl - step);
+    return ampl === target;
+  };
+  const phases: [number, number][] = [
+    [c.attackTarget, c.attackRate], [c.attack2Target, c.attack2Rate], [c.decayTarget, c.decayRate],
+  ];
+  for (const [target, rate] of phases) {
+    for (let t = 0; t < 512; t++) { out.push(ampl); if (toward(target, rate)) break; }
+  }
+  for (let t = 0; t < Math.max(c.sustainCount, heldTicks); t++) out.push(ampl);
+  const rel = Math.abs(c.releaseRate);
+  for (let t = 0; t < 512 && ampl > 0 && rel > 0; t++) { out.push(ampl); ampl = Math.max(0, ampl - rel); }
+  out.push(Math.max(0, ampl));
+  return out;
+}
 
-function EnvelopeViz({ config, accentColor }: { config: StartrekkerAMConfig; accentColor: string }) {
+const EnvelopeView: React.FC<{ config: StartrekkerAMConfig; color: string }> = ({ config, color }) => {
   const path = useMemo(() => {
-    const w = 320, h = 72, maxAmpl = 256;
-    const norm = (v: number) => Math.max(0, Math.min(1, (v + maxAmpl) / (maxAmpl * 2)));
-    const startY = norm(Math.min(config.basePeriod, maxAmpl));
-    const atkY = norm(config.attackTarget);
-    const atk2Y = norm(config.attack2Target);
-    const decY = norm(config.decayTarget);
-    const atkRate = Math.max(1, Math.abs(config.attackRate));
-    const atk2Rate = Math.max(1, Math.abs(config.attack2Rate));
-    const decRate = Math.max(1, Math.abs(config.decayRate));
-    const susLen = Math.max(1, config.sustainCount);
-    const relRate = Math.max(1, Math.abs(config.releaseRate));
-    const totalTime = (Math.abs(config.attackTarget - config.basePeriod) / atkRate)
-      + (Math.abs(config.attack2Target - config.attackTarget) / atk2Rate)
-      + (Math.abs(config.decayTarget - config.attack2Target) / decRate)
-      + susLen + (Math.abs(config.decayTarget) / relRate);
-    const scale = totalTime > 0 ? w / totalTime : w / 5;
-    let x = 0;
-    const pts: string[] = [];
-    const toY = (v: number) => h - v * (h - 4) - 2;
-    pts.push(`M 0 ${toY(startY).toFixed(1)}`);
-    x += (Math.abs(config.attackTarget - config.basePeriod) / atkRate) * scale;
-    pts.push(`L ${Math.min(x, w).toFixed(1)} ${toY(atkY).toFixed(1)}`);
-    x += (Math.abs(config.attack2Target - config.attackTarget) / atk2Rate) * scale;
-    pts.push(`L ${Math.min(x, w).toFixed(1)} ${toY(atk2Y).toFixed(1)}`);
-    x += (Math.abs(config.decayTarget - config.attack2Target) / decRate) * scale;
-    pts.push(`L ${Math.min(x, w).toFixed(1)} ${toY(decY).toFixed(1)}`);
-    x += susLen * scale;
-    pts.push(`L ${Math.min(x, w).toFixed(1)} ${toY(decY).toFixed(1)}`);
-    x += (config.decayTarget > 0 ? Math.abs(config.decayTarget) / relRate : 10) * scale;
-    pts.push(`L ${Math.min(x, w).toFixed(1)} ${toY(0).toFixed(1)}`);
-    return pts.join(' ');
+    const pts = simulateAMEnvelope(config, 8);
+    const w = 600, h = 120;
+    const xs = w / Math.max(1, pts.length - 1);
+    const y = (a: number) => h - 4 - (Math.max(0, Math.min(256, a)) / 256) * (h - 8);
+    return pts.map((a, i) => `${i === 0 ? 'M' : 'L'} ${(i * xs).toFixed(1)} ${y(a).toFixed(1)}`).join(' ');
   }, [config]);
-
-  // Fill path (same shape closed to bottom)
-  const fillPath = path + ` L 320 72 L 0 72 Z`;
-
   return (
-    <svg viewBox="0 0 320 72" className="w-full h-20 rounded-lg overflow-hidden">
-      <defs>
-        <linearGradient id="envGrad" x1="0" y1="0" x2="0" y2="1">
-          <stop offset="0%" stopColor={accentColor} stopOpacity="0.3" />
-          <stop offset="100%" stopColor={accentColor} stopOpacity="0.02" />
-        </linearGradient>
-      </defs>
-      <rect width="320" height="72" fill="rgba(0,0,0,0.4)" />
-      {/* Grid */}
-      <line x1="0" y1="36" x2="320" y2="36" stroke="rgba(255,255,255,0.06)" />
-      <line x1="0" y1="18" x2="320" y2="18" stroke="rgba(255,255,255,0.03)" />
-      <line x1="0" y1="54" x2="320" y2="54" stroke="rgba(255,255,255,0.03)" />
-      {/* Envelope fill */}
-      <path d={fillPath} fill="url(#envGrad)" />
-      {/* Envelope line */}
-      <path d={path} fill="none" stroke={accentColor} strokeWidth="2.5" strokeLinejoin="round" />
-      {/* Phase labels */}
-      {['ATK', 'ATK2', 'DEC', 'SUS', 'REL'].map((label, i) => (
-        <text key={label} x={16 + i * 62} y="68" fill="rgba(255,255,255,0.25)" fontSize="8" fontFamily="monospace">{label}</text>
-      ))}
+    <svg viewBox="0 0 600 120" preserveAspectRatio="none" className="w-full h-32 rounded bg-dark-bg border border-dark-border">
+      <path d={`${path} L 600 120 L 0 120 Z`} fill={color} fillOpacity={0.12} />
+      <path d={path} fill="none" stroke={color} strokeWidth={2} strokeLinejoin="round" />
     </svg>
   );
-}
+};
 
-function useAMPreview(config: StartrekkerAMConfig | null) {
-  const oscRef = useRef<Tone.Oscillator | null>(null);
-  const envRef = useRef<Tone.AmplitudeEnvelope | null>(null);
-  return useCallback(async () => {
-    if (!config) return;
-    await Tone.start();
-    if (oscRef.current) { try { oscRef.current.stop(); oscRef.current.dispose(); } catch { /* */ } }
-    if (envRef.current) { try { envRef.current.dispose(); } catch { /* */ } }
-    const wfTypes: OscillatorType[] = ['sine', 'sawtooth', 'square', 'square'];
-    const wf = wfTypes[config.waveform] ?? 'sine';
-    const osc = new Tone.Oscillator(262, wf).toDestination();
-    const env = new Tone.AmplitudeEnvelope({
-      attack: Math.max(0.01, config.attackRate > 0 ? 0.05 : 0.01),
-      decay: Math.max(0.05, config.decayRate > 0 ? 0.2 : 0.05),
-      sustain: config.sustainCount > 0 ? 0.5 : 0.3,
-      release: Math.max(0.05, config.releaseRate > 0 ? 0.3 : 0.1),
-    }).toDestination();
-    osc.connect(env);
-    oscRef.current = osc;
-    envRef.current = env;
-    osc.start();
-    env.triggerAttackRelease(0.5);
-    setTimeout(() => {
-      try { osc.stop(); osc.dispose(); env.dispose(); } catch { /* */ }
-      if (oscRef.current === osc) oscRef.current = null;
-      if (envRef.current === env) envRef.current = null;
-    }, 1000);
-  }, [config]);
-}
+const Section: React.FC<{ title: string; icon: React.ReactNode; children: React.ReactNode }> = ({ title, icon, children }) => (
+  <div className="p-3 rounded border border-dark-borderLight bg-dark-bgSecondary flex flex-col gap-3">
+    <div className="flex items-center gap-2 text-[10px] font-mono text-text-secondary">{icon}<span>{title}</span></div>
+    {children}
+  </div>
+);
 
-export const StartrekkerAMControls: React.FC<StartrekkerAMControlsProps> = ({
-  config,
-  instrumentName,
-  instrumentId,
-  onChange,
-}) => {
+export const StartrekkerAMControls: React.FC<StartrekkerAMControlsProps> = ({ config, instrumentId, onChange }) => {
   const configRef = useRef(config);
   useEffect(() => { configRef.current = config; }, [config]);
-
-  const { accent: accentColor, knob: knobColor } = useInstrumentColors('#00cccc', { knob: '#00dddd' });
-  const sectionBorder = 'border-accent-highlight';
-  const sectionBg = 'bg-dark-bgSecondary';
+  const { accent, knob } = useInstrumentColors('#00cccc', { knob: '#00dddd' });
 
   const updateParam = useCallback((key: keyof StartrekkerAMConfig, value: number) => {
-    if (!configRef.current) return;
     const updated = { ...configRef.current, [key]: value };
-    if (instrumentId && StartrekkerAMEngine.hasInstance()) {
-      const offset = NT_OFFSETS[key];
-      if (offset !== undefined) {
-        const wasmVal = key === 'waveform' ? (value & 0x03) : (value & 0xFFFF);
-        StartrekkerAMEngine.getInstance().setNtParam(instrumentId, offset, wasmVal);
-      }
+    configRef.current = updated;
+    // A native StarTrekker song playing now takes the word at once (MOD instruments 1-31 only).
+    if (instrumentId && instrumentId <= 31 && useFormatStore.getState().startrekkerAMNtData
+        && StartrekkerAMEngine.hasInstance()) {
+      const v = key === 'waveform' ? value & 0x03 : value & 0xFFFF;
+      StartrekkerAMEngine.getInstance().setNtParam(instrumentId, STAM_NT_OFFSETS[key], v);
     }
-    if (onChange) onChange(updated);
+    onChange?.(updated);
   }, [instrumentId, onChange]);
 
-  const playPreview = useAMPreview(config);
-
-  if (!config) {
-    return (
-      <div className="flex flex-col items-center justify-center p-8 text-text-muted gap-3">
-        <Radio size={32} className="opacity-30" />
-        <div className="text-lg font-bold">{instrumentName}</div>
-        <div className="text-sm opacity-60">PCM sample instrument</div>
-        <div className="text-xs opacity-40">AM parameters are stored in the .nt companion file</div>
-      </div>
-    );
-  }
+  const k = (key: keyof StartrekkerAMConfig, label: string, min: number, max: number, title: string) => (
+    <Knob
+      value={config[key] ?? 0} min={min} max={max} step={1} bipolar={min < 0}
+      onChange={(v) => updateParam(key, Math.round(v))}
+      label={label} title={title} color={knob} formatValue={(v) => `${Math.round(v)}`}
+    />
+  );
 
   return (
-    <div className="grid grid-cols-4 gap-2 p-2">
-      {/* ── Waveform Section ── */}
-      <div className={`p-2 rounded-lg border ${sectionBg} ${sectionBorder}`}>
-        <div className="flex items-center justify-between mb-2">
-          <div className="flex items-center gap-2">
-            <Waves size={16} style={{ color: accentColor }} />
-            <h3 className="font-bold" style={{ color: accentColor }}>WAVEFORM</h3>
-          </div>
-          <Button size="sm" onClick={playPreview}>Preview</Button>
-        </div>
-
-        <div className="flex flex-col md:flex-row gap-3 items-center">
-          {/* Waveform selector */}
-          <div className="flex gap-2">
-            {WAVEFORM_NAMES.map((name, i) => (
-              <Button variant="default" size="sm"
-                key={i}
-                onClick={() => updateParam('waveform', i)}
-                aria-pressed={config.waveform === i} data-ui="button"
-                className={`w-12 h-12 rounded-lg border transition-all flex flex-col items-center justify-center gap-0.5 ${config.waveform === i ? 'border-accent-primary bg-accent-primary/10' : 'border-dark-borderLight bg-dark-bg/20'}`}
-              >
-                {i === 0 && <Waves size={14} color={config.waveform === i ? accentColor : '#555'} />}
-                {i === 1 && <Activity size={14} color={config.waveform === i ? accentColor : '#555'} />}
-                {i === 2 && <div className="w-3.5 h-3.5 border-t-2 border-r-2 border-b-0 border-l-2" style={{ borderColor: config.waveform === i ? accentColor : '#555' }} />}
-                {i === 3 && <Zap size={14} color={config.waveform === i ? accentColor : '#555'} />}
-                <span className="text-[8px] uppercase" style={{ color: config.waveform === i ? accentColor : '#555' }}>{name}</span>
-              </Button>
-            ))}
-          </div>
-
-          <Knob value={config.periodShift} min={0} max={15} onChange={(v) => updateParam('periodShift', Math.round(v))}
-            label="Shift" color={knobColor} formatValue={(v) => `${Math.round(v)}`} />
-          <Knob value={config.basePeriod} min={0} max={512} onChange={(v) => updateParam('basePeriod', Math.round(v))}
-            label="Base Amp" color={knobColor} formatValue={(v) => `${Math.round(v)}`} />
-        </div>
-      </div>
-
-      {/* ── Envelope Section ── */}
-      <div className={`p-2 rounded-lg border ${sectionBg} ${sectionBorder}`}>
-        <div className="flex items-center gap-2 mb-3">
-          <Activity size={16} style={{ color: accentColor }} />
-          <h3 className="font-bold" style={{ color: accentColor }}>ENVELOPE</h3>
-          <span className="text-[10px] text-text-muted ml-auto">5-Phase ADSR</span>
-        </div>
-
-        <EnvelopeViz config={config} accentColor={accentColor} />
-
-        <div className="grid grid-cols-5 gap-3 mt-4">
-          {/* Attack 1 */}
+    <div className="flex flex-col gap-3 p-3">
+      <Section title="Amplitude Envelope (per 50 Hz tick, volume = amplitude / 4)" icon={<Activity size={14} />}>
+        <EnvelopeView config={config} color={accent} />
+        <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
           <div className="flex flex-col items-center gap-2">
-            <span className="text-[9px] font-bold uppercase tracking-wider" style={{ color: accentColor }}>Attack 1</span>
-            <Knob value={config.attackTarget} min={-256} max={256} onChange={(v) => updateParam('attackTarget', Math.round(v))}
-              label="Target" color={knobColor} formatValue={(v) => `${Math.round(v)}`} />
-            <Knob value={config.attackRate} min={0} max={128} onChange={(v) => updateParam('attackRate', Math.round(v))}
-              label="Rate" color={knobColor} formatValue={(v) => `${Math.round(v)}`} />
+            <span className="text-[10px] font-mono text-text-muted">Start</span>
+            {k('basePeriod', 'Start Level', 0, 256, 'Amplitude at note start (.nt word 6)')}
           </div>
-
-          {/* Attack 2 */}
           <div className="flex flex-col items-center gap-2">
-            <span className="text-[9px] font-bold uppercase tracking-wider" style={{ color: accentColor }}>Attack 2</span>
-            <Knob value={config.attack2Target} min={-256} max={256} onChange={(v) => updateParam('attack2Target', Math.round(v))}
-              label="Target" color={knobColor} formatValue={(v) => `${Math.round(v)}`} />
-            <Knob value={config.attack2Rate} min={0} max={128} onChange={(v) => updateParam('attack2Rate', Math.round(v))}
-              label="Rate" color={knobColor} formatValue={(v) => `${Math.round(v)}`} />
+            <span className="text-[10px] font-mono text-text-muted">Attack 1</span>
+            {k('attackTarget', 'Target', -256, 256, 'Level the first attack moves to (.nt word 8)')}
+            {k('attackRate', 'Rate', 0, 256, 'Amplitude change per tick (.nt word 10)')}
           </div>
-
-          {/* Decay */}
           <div className="flex flex-col items-center gap-2">
-            <span className="text-[9px] font-bold uppercase tracking-wider" style={{ color: accentColor }}>Decay</span>
-            <Knob value={config.decayTarget} min={-256} max={256} onChange={(v) => updateParam('decayTarget', Math.round(v))}
-              label="Target" color={knobColor} formatValue={(v) => `${Math.round(v)}`} />
-            <Knob value={config.decayRate} min={0} max={128} onChange={(v) => updateParam('decayRate', Math.round(v))}
-              label="Rate" color={knobColor} formatValue={(v) => `${Math.round(v)}`} />
+            <span className="text-[10px] font-mono text-text-muted">Attack 2</span>
+            {k('attack2Target', 'Target', -256, 256, 'Level the second attack moves to (.nt word 12)')}
+            {k('attack2Rate', 'Rate', 0, 256, 'Amplitude change per tick (.nt word 14)')}
           </div>
-
-          {/* Sustain */}
           <div className="flex flex-col items-center gap-2">
-            <span className="text-[9px] font-bold uppercase tracking-wider" style={{ color: accentColor }}>Sustain</span>
-            <Knob value={config.sustainCount} min={0} max={999} onChange={(v) => updateParam('sustainCount', Math.round(v))}
-              label="Length" color={knobColor} formatValue={(v) => `${Math.round(v)}`} />
+            <span className="text-[10px] font-mono text-text-muted">Decay and Sustain</span>
+            {k('decayTarget', 'Sustain Level', -256, 256, 'Level the decay moves to and holds (.nt word 16)')}
+            {k('decayRate', 'Decay Rate', 0, 256, 'Amplitude change per tick (.nt word 18)')}
+            {k('sustainCount', 'Sustain Ticks', 0, 999, 'Ticks the level holds; a held key holds longer (.nt word 20)')}
           </div>
-
-          {/* Release */}
           <div className="flex flex-col items-center gap-2">
-            <span className="text-[9px] font-bold uppercase tracking-wider" style={{ color: accentColor }}>Release</span>
-            <Knob value={config.releaseRate} min={0} max={128} onChange={(v) => updateParam('releaseRate', Math.round(v))}
-              label="Rate" color={knobColor} formatValue={(v) => `${Math.round(v)}`} />
+            <span className="text-[10px] font-mono text-text-muted">Release</span>
+            {k('releaseRate', 'Release Rate', 0, 256, 'Amplitude fall per tick after sustain; the voice stops at 0 (.nt word 24)')}
           </div>
         </div>
-      </div>
+      </Section>
 
-      {/* ── Vibrato Section ── */}
-      <div className={`p-2 rounded-lg border ${sectionBg} ${sectionBorder}`}>
-        <div className="flex items-center gap-2 mb-2">
-          <Waves size={16} style={{ color: 'var(--color-success)' }} />
-          <h3 className="font-bold text-accent-success">VIBRATO</h3>
-        </div>
-
-        <div className="flex gap-3 items-center justify-center">
-          <Knob value={config.vibFreqStep} min={0} max={500} onChange={(v) => updateParam('vibFreqStep', Math.round(v))}
-            label="Speed" tone="success" formatValue={(v) => `${Math.round(v)}`} />
-          <Knob value={Math.abs(config.vibAmplitude)} min={0} max={256} onChange={(v) => updateParam('vibAmplitude', Math.round(v) * (config.vibAmplitude < 0 ? -1 : 1))}
-            label="Depth" tone="success" formatValue={(v) => `${Math.round(v)}`} />
-        </div>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <Section title="Oscillator" icon={<Waves size={14} />}>
+          <div className="flex items-end gap-4">
+            <div className="flex flex-col gap-1">
+              <label className="text-[10px] font-mono text-text-muted">Waveform</label>
+              <CustomSelect
+                value={String(config.waveform & 3)}
+                onChange={(v) => updateParam('waveform', parseInt(v, 10))}
+                options={WAVEFORM_OPTIONS}
+                className="bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary font-mono text-xs px-2 py-1"
+              />
+            </div>
+            {k('periodShift', 'Octave Down', 0, 15, 'Period shifted left by this many bits: each step is one octave lower (.nt word 34)')}
+            {k('vibFreqStep', 'Pitch Drift', -256, 256, 'Added to the period every tick: positive falls, negative rises (.nt word 28)')}
+          </div>
+        </Section>
+        <Section title="Vibrato" icon={<Radio size={14} />}>
+          <div className="flex items-end gap-4">
+            {k('vibAmplitude', 'Depth', -256, 256, 'Vibrato period swing; negative inverts the phase (.nt word 30)')}
+            {k('vibSpeed', 'Speed', 0, 360, 'Vibrato phase step per tick; 360 is one cycle per tick (.nt word 32)')}
+          </div>
+        </Section>
       </div>
     </div>
   );
 };
+

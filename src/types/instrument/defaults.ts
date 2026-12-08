@@ -100,6 +100,7 @@ import type {
   SF2Config,
   RonKlarenConfig,
   PreTrackerConfig,
+  StartrekkerAMConfig,
   SawteethConfig,
   FmplayerConfig,
 } from './exotic';
@@ -380,7 +381,7 @@ export interface InstrumentConfig {
   // SunVox WASM patch
   sunvox?: SunVoxConfig;
   // StarTrekker AM synthesis (from NT companion file)
-  startrekkerAM?: import('./exotic').StartrekkerAMConfig;
+  startrekkerAM?: StartrekkerAMConfig;
   // Demoscene 4k/64k intro synths
   tunefish?: import('../tunefishInstrument').TunefishInstrumentConfig;
   oidos?: import('../oidosInstrument').OidosInstrumentConfig;
@@ -641,6 +642,19 @@ export const DEFAULT_HIVELY: HivelyConfig = {
     speed: 1,
     entries: [{ note: 0, waveform: 2, fixed: false, fx: [0, 0], fxParam: [0, 0] }],
   },
+};
+
+/** A plain StarTrekker AM voice (sawtooth, as amsyntdemo's instrument 1): a new instrument sounds at once. */
+export const DEFAULT_STARTREKKER_AM: StartrekkerAMConfig = {
+  waveform: 1,
+  basePeriod: 256,
+  attackTarget: 256, attackRate: 1,
+  attack2Target: 256, attack2Rate: 1,
+  decayTarget: 156, decayRate: 12,
+  sustainCount: 0,
+  releaseRate: 12,
+  vibFreqStep: 0, vibAmplitude: 0, vibSpeed: 0,
+  periodShift: 2,
 };
 
 export const DEFAULT_PRETRACKER: PreTrackerConfig = {

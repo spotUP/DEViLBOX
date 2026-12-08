@@ -598,8 +598,9 @@ export interface StartrekkerAMConfig {
   decayRate: number;        // NT[18]: phase 3 rate (signed 16-bit)
   sustainCount: number;     // NT[20]: sustain duration in ticks
   releaseRate: number;      // NT[24]: release rate (signed 16-bit)
-  vibFreqStep: number;      // NT[28]: vibrato frequency step
+  vibFreqStep: number;      // NT[28]: per-tick period add, signed (pitch drift)
   vibAmplitude: number;     // NT[30]: vibrato amplitude (signed 16-bit)
+  vibSpeed?: number;        // NT[32]: vibrato speed (phase += 2*value per tick, wraps at 720)
   periodShift: number;      // NT[34]: period left-shift amount (0-15)
 }
 
