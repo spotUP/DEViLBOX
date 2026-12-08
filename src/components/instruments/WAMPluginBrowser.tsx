@@ -7,6 +7,7 @@
 import React, { useState } from 'react';
 import { useWAMPluginBrowser } from '@/hooks/useWAMPluginBrowser';
 
+import { Button } from '../ui/Button';
 interface WAMPluginBrowserProps {
   onSelectPlugin: (url: string, name: string) => void;
   onClose?: () => void;
@@ -42,7 +43,7 @@ export const WAMPluginBrowser: React.FC<WAMPluginBrowserProps> = ({
           <span className="text-text-muted text-xs">({totalCount})</span>
         </div>
         {onClose && (
-          <button onClick={onClose} className="text-text-muted hover:text-text-primary text-sm">x</button>
+          <Button variant="ghost" size="sm" onClick={onClose} className="text-text-muted hover:text-text-primary text-sm">x</Button>
         )}
       </div>
 
@@ -56,30 +57,30 @@ export const WAMPluginBrowser: React.FC<WAMPluginBrowserProps> = ({
           className="flex-1 input text-xs"
         />
         <div className="flex gap-1">
-          <button data-ui="button" aria-pressed={!activeType}
+          <Button variant="default" size="sm" data-ui="button" aria-pressed={!activeType}
             onClick={() => setActiveType(undefined)}
             className={`px-2 py-1 text-xs rounded border transition-colors ${
               !activeType ? 'bg-accent-primary text-text-inverse border-accent-primary' : 'bg-dark-bgTertiary text-text-secondary border-dark-border'
             }`}
           >
             All
-          </button>
-          <button data-ui="button" aria-pressed={activeType === 'instrument'}
+          </Button>
+          <Button variant="default" size="sm" data-ui="button" aria-pressed={activeType === 'instrument'}
             onClick={() => setActiveType('instrument')}
             className={`px-2 py-1 text-xs rounded border transition-colors ${
               activeType === 'instrument' ? 'bg-accent-primary text-text-inverse border-accent-primary' : 'bg-dark-bgTertiary text-text-secondary border-dark-border'
             }`}
           >
             Synths
-          </button>
-          <button data-ui="button" aria-pressed={activeType === 'effect'}
+          </Button>
+          <Button variant="default" size="sm" data-ui="button" aria-pressed={activeType === 'effect'}
             onClick={() => setActiveType('effect')}
             className={`px-2 py-1 text-xs rounded border transition-colors ${
               activeType === 'effect' ? 'bg-accent-primary text-text-inverse border-accent-primary' : 'bg-dark-bgTertiary text-text-secondary border-dark-border'
             }`}
           >
             Effects
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -91,7 +92,7 @@ export const WAMPluginBrowser: React.FC<WAMPluginBrowserProps> = ({
               {group.category}
             </div>
             {group.plugins.map((plugin) => (
-              <button
+              <Button variant="default" size="sm"
                 key={plugin.url}
                 onClick={() => onSelectPlugin(plugin.url, plugin.name)}
                 className="w-full text-left px-3 py-2 flex items-center gap-2 hover:bg-dark-bgHover border-b border-dark-border transition-colors"
@@ -105,7 +106,7 @@ export const WAMPluginBrowser: React.FC<WAMPluginBrowserProps> = ({
                   <div className="text-text-muted text-[10px] truncate">{plugin.description}</div>
                 </div>
                 <span className="text-text-muted text-[9px] flex-shrink-0">{plugin.type}</span>
-              </button>
+              </Button>
             ))}
           </div>
         ))}
@@ -126,7 +127,7 @@ export const WAMPluginBrowser: React.FC<WAMPluginBrowserProps> = ({
             placeholder="https://example.com/plugin/index.js"
             className="flex-1 input text-xs"
           />
-          <button
+          <Button variant="ghost" size="sm"
             onClick={() => {
               if (customUrl.trim()) {
                 onSelectPlugin(customUrl.trim(), 'Custom WAM');
@@ -137,12 +138,12 @@ export const WAMPluginBrowser: React.FC<WAMPluginBrowserProps> = ({
             className="btn btn-sm text-xs"
           >
             Load
-          </button>
+          </Button>
         </div>
         {customUrls.length > 0 && (
           <div className="mt-1 flex flex-wrap gap-1">
             {customUrls.map((url) => (
-              <button data-ui="button"
+              <Button variant="default" size="sm" data-ui="button"
                 key={url}
                 onClick={() => onSelectPlugin(url, 'Custom WAM')}
                 className="text-[9px] px-1.5 py-0.5 rounded bg-dark-bgTertiary text-text-muted border border-dark-border hover:text-text-primary truncate max-w-[200px]"
@@ -155,7 +156,7 @@ export const WAMPluginBrowser: React.FC<WAMPluginBrowserProps> = ({
                 >
                   x
                 </span>
-              </button>
+              </Button>
             ))}
           </div>
         )}

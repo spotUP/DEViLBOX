@@ -4,6 +4,7 @@ import { SectionLabel } from '@components/instruments/shared';
 import { WAVEFORM_BITS, CONTROL_BITS, hex2 } from '@/lib/sid/sidConstants';
 import type { SIDWaveform } from './SIDInstrumentAdapter';
 
+import { Button } from '../../ui/Button';
 interface Props {
   waveform: SIDWaveform;
   onChange: (wf: Partial<SIDWaveform>) => void;
@@ -35,11 +36,11 @@ export const SIDWaveformSection: React.FC<Props> = ({
           const key = wfKeyMap[label];
           const active = waveform[key];
           return (
-            <button key={label} onClick={() => !readOnly && onChange({ [key]: !active })}
+            <Button variant="default" size="sm" key={label} onClick={() => !readOnly && onChange({ [key]: !active })}
               aria-pressed={active} data-ui="button"
               className={`px-2.5 py-1 text-xs font-mono rounded border transition-colors ${readOnly ? 'opacity-50' : ''} ${active ? 'bg-accent-primary text-text-inverse border-accent-primary' : 'bg-dark-bgTertiary text-text-muted border-dark-borderLight'}`}>
               {label}
-            </button>
+            </Button>
           );
         })}
       </div>

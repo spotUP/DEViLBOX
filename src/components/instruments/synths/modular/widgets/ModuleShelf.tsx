@@ -9,6 +9,7 @@ import { Plus, ChevronDown } from 'lucide-react';
 import type { ModuleCategory, ModuleDescriptor } from '../../../../../types/modular';
 import { ModuleRegistry } from '../../../../../engine/modular/ModuleRegistry';
 
+import { Button } from '../../../../ui/Button';
 interface ModuleShelfProps {
   onAddModule: (descriptorId: string) => void;
   prefix?: string;
@@ -51,14 +52,14 @@ export const ModuleShelf: React.FC<ModuleShelfProps> = ({ onAddModule, prefix })
   return (
     <div className="relative">
       {/* Trigger button */}
-      <button data-ui="button"
+      <Button variant="primary" size="sm" data-ui="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-2 px-3 py-1.5 bg-accent-primary hover:bg-accent-secondary text-text-primary rounded text-sm font-bold transition-all shadow-md active:scale-95"
+        className="flex items-center gap-2 px-3 py-1.5 bg-accent-primary hover:bg-accent-secondary text-text-primary rounded text-sm transition-all shadow-md active:scale-95"
       >
         <Plus className="w-4 h-4" />
         Add Module
         <ChevronDown className={`w-4 h-4 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
-      </button>
+      </Button>
 
       {/* Dropdown menu */}
       {isOpen && (
@@ -77,7 +78,7 @@ export const ModuleShelf: React.FC<ModuleShelfProps> = ({ onAddModule, prefix })
                 {/* Module list */}
                 <div className="py-1">
                   {modules.map((module) => (
-                    <button
+                    <Button variant="default" size="sm"
                       key={module.id}
                       onClick={() => handleAddModule(module.id)}
                       className="w-full px-4 py-2 text-left hover:bg-dark-bgHover transition-colors text-sm group"
@@ -90,7 +91,7 @@ export const ModuleShelf: React.FC<ModuleShelfProps> = ({ onAddModule, prefix })
                         />
                         <span className="text-text-primary group-hover:text-accent-primary transition-colors">{module.name}</span>
                       </div>
-                    </button>
+                    </Button>
                   ))}
                 </div>
               </div>

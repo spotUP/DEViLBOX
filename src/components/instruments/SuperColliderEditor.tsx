@@ -16,6 +16,7 @@ import { getToneEngine } from '@engine/ToneEngine';
 import { API_URL } from '@lib/apiBase';
 import { Knob } from '@components/controls/Knob';
 
+import { Button } from '../ui/Button';
 // ---------------------------------------------------------------------------
 // Types
 // ---------------------------------------------------------------------------
@@ -623,7 +624,7 @@ export const SuperColliderEditor: React.FC<Props> = ({ config, onChange }) => {
       {group.items.length > 0 && (
         <div className="grid gap-1.5 mb-2" style={{ gridTemplateColumns: 'repeat(auto-fill, minmax(180px, 1fr))' }}>
           {group.items.map((preset, i) => (
-      <button
+      <Button variant="default" size="sm"
         key={`${preset.category}-${preset.name}-${i}`}
         onClick={() => handleLoadPreset(preset)}
         className="text-left px-3 py-2 rounded border border-dark-border hover:border-accent-primary/40 hover:bg-dark-bgTertiary transition-colors group"
@@ -644,7 +645,7 @@ export const SuperColliderEditor: React.FC<Props> = ({ config, onChange }) => {
             ))}
           </div>
         )}
-      </button>
+      </Button>
           ))}
         </div>
       )}
@@ -694,13 +695,13 @@ export const SuperColliderEditor: React.FC<Props> = ({ config, onChange }) => {
           <span className="flex items-center gap-1.5 text-xs text-accent-error min-w-0">
             <AlertCircle size={12} className="shrink-0" />
             <span className="truncate select-text cursor-text" title={errorText}>{errorText}</span>
-            <button
+            <Button variant="ghost" size="sm"
               onClick={() => { void navigator.clipboard.writeText(copyText); }}
               className="shrink-0 ml-0.5 text-accent-error hover:opacity-70 transition-opacity"
               title="Copy error to clipboard"
             >
               <Copy size={11} />
-            </button>
+            </Button>
           </span>
         );
       }
@@ -716,26 +717,26 @@ export const SuperColliderEditor: React.FC<Props> = ({ config, onChange }) => {
       <div className="flex items-center justify-between px-3 py-2 bg-dark-bgSecondary border-b border-dark-border shrink-0">
         {/* Tab bar */}
         <div className="flex items-center gap-0.5">
-          <button data-ui="button" aria-pressed={scTab === 'script'}
+          <Button variant="ghost" size="sm" data-ui="button" aria-pressed={scTab === 'script'}
             onClick={() => setScTab('script')}
-            className={`px-2.5 py-1 rounded text-xs font-semibold transition-colors ${
+            className={`px-2.5 py-1 rounded text-xs transition-colors ${
               scTab === 'script'
                 ? 'bg-accent-primary/15 text-accent-primary'
                 : 'text-text-muted hover:text-text-secondary'
             }`}
           >
             Script
-          </button>
-          <button data-ui="button" aria-pressed={scTab === 'controls'}
+          </Button>
+          <Button variant="ghost" size="sm" data-ui="button" aria-pressed={scTab === 'controls'}
             onClick={() => setScTab('controls')}
-            className={`px-2.5 py-1 rounded text-xs font-semibold transition-colors ${
+            className={`px-2.5 py-1 rounded text-xs transition-colors ${
               scTab === 'controls'
                 ? 'bg-accent-primary/15 text-accent-primary'
                 : 'text-text-muted hover:text-text-secondary'
             }`}
           >
             Controls
-          </button>
+          </Button>
         </div>
         <div className="flex items-center gap-2">
           {config.synthDefName && (
@@ -743,7 +744,7 @@ export const SuperColliderEditor: React.FC<Props> = ({ config, onChange }) => {
               \{config.synthDefName}
             </span>
           )}
-          <button
+          <Button variant="default" size="sm"
             onClick={() => { void handleCompile(); }}
             disabled={status.state === 'compiling'}
             title="Compile & reload SynthDef (Cmd+Enter)"
@@ -756,8 +757,8 @@ export const SuperColliderEditor: React.FC<Props> = ({ config, onChange }) => {
           >
             <RefreshCw size={11} className={status.state === 'compiling' ? 'animate-spin' : ''} />
             Reload
-          </button>
-          <button
+          </Button>
+          <Button variant="default" size="sm"
             onClick={() => setShowPresets(p => !p)}
             title="Browse community SynthDef presets"
             className={[
@@ -770,31 +771,31 @@ export const SuperColliderEditor: React.FC<Props> = ({ config, onChange }) => {
             <BookOpen size={11} />
             Presets
             <ChevronDown size={9} />
-          </button>
-          <button
+          </Button>
+          <Button variant="default" size="sm"
             onClick={() => { importInputRef.current?.click(); }}
             title="Import .scpreset"
             className="flex items-center gap-1 px-2 py-1 rounded text-xs text-text-secondary hover:text-text-primary hover:bg-dark-bgTertiary transition-colors"
           >
             <Upload size={11} />
             Import
-          </button>
-          <button
+          </Button>
+          <Button variant="default" size="sm"
             onClick={handleExport}
             title="Export .scpreset"
             className="flex items-center gap-1 px-2 py-1 rounded text-xs text-text-secondary hover:text-text-primary hover:bg-dark-bgTertiary transition-colors"
           >
             <Download size={11} />
             Export
-          </button>
-          <button
+          </Button>
+          <Button variant="default" size="sm"
             onClick={handleSaveAsNewInstrument}
             title="Save as new instrument in the tracker"
             className="flex items-center gap-1 px-2 py-1 rounded text-xs text-accent-success hover:text-accent-success hover:bg-dark-bgTertiary transition-colors"
           >
             <Plus size={11} />
             Save as Instrument
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -833,18 +834,18 @@ export const SuperColliderEditor: React.FC<Props> = ({ config, onChange }) => {
                 autoFocus
                 className="w-40 px-2 py-0.5 rounded text-xs bg-dark-bgTertiary border border-dark-border text-text-primary placeholder:text-text-muted focus:outline-none focus:border-accent-primary/50 mr-2"
               />
-              <button data-ui="button" aria-pressed={presetCategory === 'All'}
+              <Button variant="ghost" size="sm" data-ui="button" aria-pressed={presetCategory === 'All'}
                 onClick={() => setPresetCategory('All')}
                 className={`px-2 py-0.5 rounded text-xs transition-colors ${
                   presetCategory === 'All' ? 'bg-accent-primary/20 text-accent-primary' : 'text-text-secondary hover:text-text-primary'
                 }`}
               >
                 All ({SC_PRESETS.length})
-              </button>
+              </Button>
               {SC_PRESET_CATEGORIES.map(cat => {
                 const count = SC_PRESETS.filter(p => p.category === cat).length;
                 return (
-                  <button data-ui="button" aria-pressed={presetCategory === cat}
+                  <Button variant="ghost" size="sm" data-ui="button" aria-pressed={presetCategory === cat}
                     key={cat}
                     onClick={() => setPresetCategory(cat)}
                     className={`px-2 py-0.5 rounded text-xs transition-colors ${
@@ -852,7 +853,7 @@ export const SuperColliderEditor: React.FC<Props> = ({ config, onChange }) => {
                     }`}
                   >
                     {cat} ({count})
-                  </button>
+                  </Button>
                 );
               })}
             </div>
@@ -912,13 +913,13 @@ export const SuperColliderEditor: React.FC<Props> = ({ config, onChange }) => {
                   <p className="text-xs text-text-muted leading-relaxed">
                     Compile to auto-extract params, or add manually.
                   </p>
-                  <button data-ui="button"
+                  <Button variant="default" size="sm" data-ui="button"
                     onClick={handleAddParam}
                     className="flex items-center gap-1.5 px-2.5 py-1.5 rounded text-xs text-text-secondary border border-dark-border hover:text-text-primary hover:border-text-muted transition-colors"
                   >
                     <Plus size={11} />
                     Add param
-                  </button>
+                  </Button>
                 </div>
               ) : (
                 <div className="flex flex-col p-3 gap-4">
@@ -933,13 +934,13 @@ export const SuperColliderEditor: React.FC<Props> = ({ config, onChange }) => {
                           <span className="text-xs text-text-muted font-mono shrink-0">
                             {Number(param.value.toPrecision(3))}
                           </span>
-                          <button
+                          <Button variant="ghost" size="sm"
                             onClick={() => handleRemoveParam(param.name)}
                             className="shrink-0 ml-1 text-text-muted hover:text-accent-error transition-colors"
                             title={`Remove ${param.name}`}
                           >
                             <X size={10} />
-                          </button>
+                          </Button>
                         </div>
                         <Knob value={param.value} min={param.min} max={param.max} step={step} onChange={(v) => handleParamChange(param.name, v)} size="sm" hideValue />
                         <div className="flex items-center gap-1 mt-0.5">
@@ -962,13 +963,13 @@ export const SuperColliderEditor: React.FC<Props> = ({ config, onChange }) => {
                       </div>
                     );
                   })}
-                  <button data-ui="button"
+                  <Button variant="default" size="sm" data-ui="button"
                     onClick={handleAddParam}
                     className="flex items-center justify-center gap-1.5 w-full py-1.5 rounded text-xs text-text-muted border border-dashed border-dark-border hover:text-text-secondary hover:border-text-muted transition-colors mt-1"
                   >
                     <Plus size={11} />
                     Add param
-                  </button>
+                  </Button>
                 </div>
               )}
             </div>
@@ -984,14 +985,14 @@ export const SuperColliderEditor: React.FC<Props> = ({ config, onChange }) => {
               sclang output
             </span>
             {status.rawOutput && (
-              <button
+              <Button variant="ghost" size="sm"
                 onClick={() => { void navigator.clipboard.writeText(status.rawOutput ?? ''); }}
                 className="flex items-center gap-1 text-xs text-text-muted hover:text-text-secondary transition-colors"
                 title="Copy to clipboard"
               >
                 <Copy size={10} />
                 Copy
-              </button>
+              </Button>
             )}
           </div>
           <pre
@@ -1011,7 +1012,7 @@ export const SuperColliderEditor: React.FC<Props> = ({ config, onChange }) => {
         <div className="flex-1 min-w-0 overflow-hidden">
           {renderStatus()}
         </div>
-        <button
+        <Button variant="default" size="sm"
           onClick={() => { void handleCompile(); }}
           disabled={status.state === 'compiling'}
           title="Compile & load SynthDef (Cmd+Enter)"
@@ -1027,7 +1028,7 @@ export const SuperColliderEditor: React.FC<Props> = ({ config, onChange }) => {
             : <Play size={12} />
           }
           Compile &amp; Load
-        </button>
+        </Button>
       </div>
 
       {/* Hidden file input for import */}

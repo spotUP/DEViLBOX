@@ -11,6 +11,7 @@ import { ModuleShelf } from './widgets/ModuleShelf';
 import { MODULAR_PRESETS } from '../../../../constants/modularPresets';
 import { CustomSelect } from '@components/common/CustomSelect';
 
+import { Button } from '../../../ui/Button';
 interface ModularToolbarProps {
   config: ModularPatchConfig;
   onChange: (config: ModularPatchConfig) => void;
@@ -101,20 +102,20 @@ export const ModularToolbar: React.FC<ModularToolbarProps> = ({ config, onChange
         <span className="text-xs text-text-secondary">View:</span>
         <div className="flex gap-1 bg-dark-bgTertiary rounded p-0.5 border border-dark-border">
           {(['rack', 'canvas', 'matrix'] as ModularViewMode[]).map((mode) => (
-            <button data-ui="button" aria-pressed={config.viewMode === mode}
+            <Button variant="default" size="sm" data-ui="button" aria-pressed={config.viewMode === mode}
               key={mode}
               onClick={() => handleViewModeChange(mode)}
               className={`
                 px-3 py-1 text-xs rounded transition-colors capitalize
                 ${
                   config.viewMode === mode
-                    ? 'bg-accent-primary text-text-primary font-bold'
+                    ? 'bg-accent-primary text-text-primary'
                     : 'text-text-secondary hover:text-text-primary hover:bg-dark-bgHover'
                 }
               `}
             >
               {mode}
-            </button>
+            </Button>
           ))}
         </div>
       </div>
@@ -122,14 +123,14 @@ export const ModularToolbar: React.FC<ModularToolbarProps> = ({ config, onChange
       <div className="flex-1" />
 
       {/* Clear patch */}
-      <button
+      <Button variant="default" size="sm"
         onClick={handleClearPatch}
         className="flex items-center gap-1 px-2 py-1 hover:bg-dark-bgHover rounded text-sm text-text-secondary hover:text-accent-error transition-colors"
         title="Clear patch"
       >
         <Trash2 className="w-4 h-4" />
         Clear
-      </button>
+      </Button>
     </div>
   );
 };

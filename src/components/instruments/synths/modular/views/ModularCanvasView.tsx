@@ -19,6 +19,7 @@ import { usePortPositions } from '../hooks/usePortPositions';
 import { useModularState } from '../hooks/useModularState';
 import { ZoomIn, ZoomOut, Maximize, RotateCcw } from 'lucide-react';
 
+import { Button } from '../../../../ui/Button';
 interface ModularCanvasViewProps {
   config: ModularPatchConfig;
   onChange: (config: ModularPatchConfig) => void;
@@ -480,39 +481,39 @@ export const ModularCanvasView: React.FC<ModularCanvasViewProps> = ({ config, on
           {Math.round(cameraState.zoom * 100)}%
         </div>
         
-        <button
+        <Button variant="default" size="sm"
           onClick={handleZoomOut}
           className="p-1.5 hover:bg-dark-bgHover rounded text-text-secondary hover:text-text-primary transition-colors"
           title="Zoom Out"
         >
           <ZoomOut size={16} />
-        </button>
+        </Button>
         
-        <button
+        <Button variant="default" size="sm"
           onClick={handleZoomIn}
           className="p-1.5 hover:bg-dark-bgHover rounded text-text-secondary hover:text-text-primary transition-colors"
           title="Zoom In"
         >
           <ZoomIn size={16} />
-        </button>
+        </Button>
         
         <div className="w-px h-4 bg-dark-border mx-1" />
         
-        <button
+        <Button variant="default" size="sm"
           onClick={handleFitToView}
           className="p-1.5 hover:bg-dark-bgHover rounded text-text-secondary hover:text-text-primary transition-colors"
           title="Fit All Modules (F)"
         >
           <Maximize size={16} />
-        </button>
+        </Button>
 
-        <button
+        <Button variant="default" size="sm"
           onClick={handleResetView}
           className="p-1.5 hover:bg-dark-bgHover rounded text-text-secondary hover:text-text-primary transition-colors"
           title="Reset View (0)"
         >
           <RotateCcw size={16} />
-        </button>
+        </Button>
       </div>
     </div>
   );

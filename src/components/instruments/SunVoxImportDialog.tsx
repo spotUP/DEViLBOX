@@ -8,6 +8,7 @@ import { sunvoxPatchConfigFromFile } from '@/engine/sunvox/sunvoxPatchConfig';
 import { PatchLoadButton } from '@components/instruments/controls/PatchLoadButton';
 import { useDialogKeyboard } from '@hooks/useDialogKeyboard';
 
+import { Button } from '../ui/Button';
 interface SunVoxImportDialogProps {
   onClose: () => void;
   /** Called with the instrument name and SunVoxConfig; caller creates the instrument. */
@@ -87,19 +88,19 @@ export const SunVoxImportDialog: React.FC<SunVoxImportDialogProps> = ({ onClose,
         )}
 
         <div className="flex gap-2 justify-end">
-          <button data-ui="button"
+          <Button variant="ghost" size="sm" data-ui="button"
             onClick={onClose}
             className="px-3 py-1 text-xs font-mono text-ft2-text border border-ft2-border hover:border-ft2-highlight transition-colors"
           >
             Cancel
-          </button>
-          <button data-ui="button"
+          </Button>
+          <Button variant="ghost" size="sm" data-ui="button"
             onClick={handleImport}
             disabled={pending === null}
             className="px-3 py-1 text-xs font-mono bg-ft2-highlight text-ft2-bg disabled:opacity-40 disabled:cursor-default"
           >
             Import
-          </button>
+          </Button>
         </div>
       </div>
     </div>

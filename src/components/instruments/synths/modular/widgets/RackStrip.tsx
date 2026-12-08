@@ -16,6 +16,7 @@ import { JackPort } from './JackPort';
 import { Knob } from '../../../../controls/Knob';
 import { ModuleScopeCanvas } from './ModuleScopeCanvas';
 
+import { Button } from '../../../../ui/Button';
 interface RackStripProps {
   module: ModularModuleInstance;
   isSelected?: boolean;
@@ -110,7 +111,7 @@ export const RackStrip: React.FC<RackStripProps> = ({
         </div>
 
         {/* Collapse toggle */}
-        <button
+        <Button variant="default" size="sm"
           onClick={handleToggleCollapse}
           className="p-0.5 hover:bg-dark-bg/20 rounded transition-colors"
         >
@@ -119,7 +120,7 @@ export const RackStrip: React.FC<RackStripProps> = ({
           ) : (
             <ChevronDown className="w-4 h-4 text-text-primary/70" />
           )}
-        </button>
+        </Button>
 
         {/* Module name */}
         <span className="flex-1 text-xs font-bold text-text-primary uppercase tracking-wider truncate drop-shadow-md">
@@ -137,12 +138,12 @@ export const RackStrip: React.FC<RackStripProps> = ({
         )}
 
         {/* Delete button */}
-        <button
+        <Button variant="ghost" size="sm"
           onClick={handleDelete}
           className="p-0.5 hover:bg-accent-error/20 rounded text-text-primary/50 hover:text-accent-error transition-colors"
         >
           <X className="w-4 h-4" />
-        </button>
+        </Button>
       </div>
 
       {/* Body (collapsible) */}

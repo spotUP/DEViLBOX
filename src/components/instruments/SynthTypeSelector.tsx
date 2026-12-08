@@ -12,6 +12,7 @@ import { useInstrumentStore } from '../../stores';
 import { SYNTH_INFO, ALL_SYNTH_TYPES, getSynthInfo, catalogKeyMatches } from '@constants/synthCategories';
 import { getDefaultSonixParams, readSonixSynthParams } from '@engine/sonix/sonixInstrument';
 
+import { Button } from '../ui/Button';
 interface SynthTypeSelectorProps {
   instrument: InstrumentConfig;
 }
@@ -69,12 +70,12 @@ export const SynthTypeSelector: React.FC<SynthTypeSelectorProps> = ({ instrument
           className="w-full pl-9 pr-8 py-2 bg-dark-bgSecondary border border-dark-border rounded-lg text-sm text-text-primary placeholder-text-muted focus:border-accent-primary focus:outline-none"
         />
         {searchQuery && (
-          <button
+          <Button variant="ghost" size="sm"
             onClick={() => setSearchQuery('')}
             className="absolute right-3 top-1/2 -translate-y-1/2 text-text-muted hover:text-text-primary"
           >
             <X size={14} />
-          </button>
+          </Button>
         )}
       </div>
 
@@ -106,12 +107,12 @@ export const SynthTypeSelector: React.FC<SynthTypeSelectorProps> = ({ instrument
       {filteredSynths.length === 0 && (
         <div className="text-center py-8 text-text-muted">
           <p>No synths match "{searchQuery}"</p>
-          <button
+          <Button variant="ghost" size="sm"
             onClick={() => setSearchQuery('')}
             className="mt-2 text-accent-primary hover:underline text-sm"
           >
             Clear search
-          </button>
+          </Button>
         </div>
       )}
     </div>
@@ -154,7 +155,7 @@ const SynthGridItem: React.FC<{
 }> = ({ synthType, isActive, onSelect, disabledReason }) => {
   const synth = SYNTH_INFO[synthType];
   return (
-    <button
+    <Button variant="default" size="sm"
       onClick={() => onSelect(synthType)}
       disabled={disabledReason !== ''}
       title={disabledReason || undefined}
@@ -176,6 +177,6 @@ const SynthGridItem: React.FC<{
       <div className={`text-[10px] leading-tight ${isActive ? 'text-accent-primary/80' : 'text-text-muted'}`}>
         {synth.bestFor.slice(0, 2).join(', ')}
       </div>
-    </button>
+    </Button>
   );
 };
