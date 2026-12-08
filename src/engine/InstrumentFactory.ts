@@ -993,6 +993,7 @@ export class InstrumentFactory {
         }[config.synthType];
         const voice = new Voice();
         voice.setInstrumentNumber(config.id ?? 0);
+        voice.instrumentId = config.id ?? 0;
         voice.setPresetParams(config.parameters);
         instrument = voice;
         break;

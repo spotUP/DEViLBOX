@@ -30,6 +30,13 @@ export interface KeyboardCopy {
   exporter: () => Promise<ConfigExporter>;
 }
 
+/** Preset-bank synth types (InstrumentFactory) and the format voice that plays them: a bank instrument
+ *  made in an empty song is that voice's instrument too. */
+const BANK_PRESET_VOICE_TYPE: Readonly<Partial<Record<string, SynthType>>> = {
+  DeltaMusic1WasmSynth: 'DeltaMusic1Synth', DeltaMusic2WasmSynth: 'DeltaMusic2Synth', DigMugWasmSynth: 'DigMugSynth',
+  InStereo2WasmSynth: 'InStereo2Synth', SonicArrangerWasmSynth: 'SonicArrangerSynth',
+};
+
 /** What each engine's keyboard copy holds now: the song's bytes or the instrument config object. */
 const held = new WeakMap<object, unknown>();
 const building = new WeakMap<InstrumentConfig, Promise<ArrayBuffer | null>>();
@@ -73,22 +80,22 @@ async function buildFromConfig(k: KeyboardCopy, inst: InstrumentConfig): Promise
 }
 
 /**
- * Loads the keyboard copy, then calls `play(fromConfig)`: false = the song's copy (play the song's own
- * instrument number), true = the config copy (play its instrument 1). A copy still being built plays
- * when ready (the key's start time is then dropped).
+ * Loads the keyboard copy, then calls `play(fromConfig, inst)`: false = the song's copy (play the song's own
+ * instrument number), true = the config copy (play its instrument 1). `inst` is the store instrument as it
+ * is now (its edited parameters). A copy still being built plays when ready (the key's start time is then dropped).
  */
-export function playOnKeyboardCopy(k: KeyboardCopy, play: (fromConfig: boolean) => void): void {
+export function playOnKeyboardCopy(k: KeyboardCopy, play: (fromConfig: boolean, inst?: InstrumentConfig) => void): void {
+  const inst = instrumentStore?.getState().instruments.find((i) => i.id === k.instrumentId);
   if (k.songData) {
     if (held.get(k.engine) !== k.songData) {
       k.engine.previewLoad(k.songData.slice(0));
       held.set(k.engine, k.songData);
     }
-    play(false);
+    play(false, inst);
     return;
   }
-  const inst = instrumentStore?.getState().instruments.find((i) => i.id === k.instrumentId);
-  if (!inst || inst.synthType !== k.synthType) return;
-  if (held.get(k.engine) === inst) { play(true); return; }
+  if (!inst || (inst.synthType !== k.synthType && BANK_PRESET_VOICE_TYPE[inst.synthType] !== k.synthType)) return;
+  if (held.get(k.engine) === inst) { play(true, inst); return; }
   const gen = (keyGen.get(k.engine) ?? 0) + 1;
   keyGen.set(k.engine, gen);
   let pending = building.get(inst);
@@ -99,6 +106,6 @@ export function playOnKeyboardCopy(k: KeyboardCopy, play: (fromConfig: boolean) 
       k.engine.previewLoad(buffer.slice(0));
       held.set(k.engine, inst);
     }
-    if (keyGen.get(k.engine) === gen) play(true);
+    if (keyGen.get(k.engine) === gen) play(true, inst);
   });
 }

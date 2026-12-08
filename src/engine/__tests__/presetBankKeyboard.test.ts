@@ -15,7 +15,7 @@ function fakeEngine(engine: string) {
   return {
     output: { connect: () => {}, disconnect: () => {} },
     ready: () => Promise.resolve(),
-    previewLoad: () => {},
+    previewLoad: () => posts.push({ engine, msg: ['previewLoad'] }),
     setInstrumentParam: (...a: unknown[]) => posts.push({ engine, msg: ['song', ...a] }),
     previewSetInstrumentParam: (...a: unknown[]) => posts.push({ engine, msg: ['preview', ...a] }),
     noteOn: (instrument: number) => posts.push({ engine, msg: ['noteOn', instrument] }),
@@ -27,38 +27,50 @@ vi.mock('@/engine/deltamusic2/DeltaMusic2Engine', () => { const e = fakeEngine('
 vi.mock('@/engine/digmug/DigMugEngine', () => { const e = fakeEngine('dmu'); return { DigMugEngine: { getInstance: () => e } }; });
 vi.mock('@/engine/instereo2/InStereo2Engine', () => { const e = fakeEngine('is2'); return { InStereo2Engine: { getInstance: () => e } }; });
 vi.mock('@/engine/sonic-arranger/SonicArrangerEngine', () => { const e = fakeEngine('sa'); return { SonicArrangerEngine: { getInstance: () => e } }; });
+// An empty song: no module of any format loaded; the store holds the picker instrument.
+const store = { instruments: [] as InstrumentConfig[] };
+vi.mock('@/stores/useFormatStore', () => ({ useFormatStore: { getState: () => ({}) } }));
+vi.mock('@/stores/useInstrumentStore', () => ({ useInstrumentStore: { getState: () => store } }));
 vi.mock('@/utils/audio-context', async (orig) => ({
   ...(await orig<typeof import('@/utils/audio-context')>()),
   getDevilboxAudioContext: () => ({ createGain: () => ({ gain: { value: 1 }, connect: () => {}, disconnect: () => {} }) }),
 }));
 
-// Grid instrument 3 is replayer index 2 in every one of these engines' set_instrument_param().
+// The config copy's instrument is set_instrument_param() index 0; noteOn counts it 0- or 1-based per engine.
 const TYPES = [
-  { synthType: 'DeltaMusic1WasmSynth', tag: 'dm1' },
-  { synthType: 'DeltaMusic2WasmSynth', tag: 'dm2' },
-  { synthType: 'DigMugWasmSynth', tag: 'dmu' },
-  { synthType: 'InStereo2WasmSynth', tag: 'is2' },
-  { synthType: 'SonicArrangerWasmSynth', tag: 'sa' },
+  { synthType: 'DeltaMusic1WasmSynth', tag: 'dm1', noteIndex: 0 },
+  { synthType: 'DeltaMusic2WasmSynth', tag: 'dm2', noteIndex: 0 },
+  { synthType: 'DigMugWasmSynth', tag: 'dmu', noteIndex: 1 },
+  { synthType: 'InStereo2WasmSynth', tag: 'is2', noteIndex: 1 },
+  { synthType: 'SonicArrangerWasmSynth', tag: 'sa', noteIndex: 1 },
 ] as const;
 
-describe('preset-bank instruments play from the keyboard', { timeout: 20000 }, () => {
-  it.each(TYPES)('$synthType: factory builds the format synth; the key writes the preset onto the keyboard copy, then plays', ({ synthType, tag }) => {
+describe('preset-bank instruments play from the keyboard in an empty song', { timeout: 20000 }, () => {
+  it.each(TYPES)('$synthType: the key loads the format exporter\'s one-instrument copy, writes the preset onto it, plays; an edit is heard on the next key', async ({ synthType, tag, noteIndex }) => {
     const config = {
       id: 3, name: 'bank', type: 'synth', synthType,
       parameters: { volume: 40, vibratoDepth: 2, presetCategory: 'Lead' },
       effects: [], volume: -6, pan: 0,
     } as unknown as InstrumentConfig;
+    store.instruments = [config];
     const synth = InstrumentFactory.createInstrument(config) as unknown as { triggerAttack(n: string): void; triggerRelease(): void } | null;
     expect(synth).not.toBeNull();
+    const msgs = () => posts.filter((p) => p.engine === tag).map((p) => p.msg);
     posts.length = 0;
-    synth!.triggerAttack('C3');
+    await vi.waitFor(() => { synth!.triggerAttack('C3'); expect(msgs().some((m) => m[0] === 'noteOn')).toBe(true); });
     synth!.triggerRelease();
-    const msgs = posts.filter((p) => p.engine === tag).map((p) => p.msg);
-    expect(msgs).toHaveLength(4);
-    expect(msgs[0]).toEqual(['preview', 2, 'volume', 40]);
-    expect(msgs[1]).toEqual(['preview', 2, 'vibratoDepth', 2]);
-    expect(msgs[2][0]).toBe('noteOn');
-    expect(msgs[3]).toEqual(['noteOff']);
-    expect(msgs.some((m) => m[0] === 'song')).toBe(false);
+    const first = msgs().filter((m) => m[0] !== 'noteOff');
+    // The config copy holds the instrument as its first (index 0) instrument.
+    expect(first.slice(-3)).toEqual([['preview', 0, 'volume', 40], ['preview', 0, 'vibratoDepth', 2], ['noteOn', noteIndex]]);
+    expect(first.some((m) => m[0] === 'previewLoad')).toBe(true);
+    expect(msgs().some((m) => m[0] === 'song')).toBe(false);
+
+    // The editor replaces the instrument's parameters: the next key plays the edit.
+    store.instruments = [{ ...config, parameters: { volume: 10, vibratoDepth: 2 } } as unknown as InstrumentConfig];
+    posts.length = 0;
+    await vi.waitFor(() => { synth!.triggerAttack('C3'); expect(msgs().some((m) => m[0] === 'noteOn')).toBe(true); });
+    synth!.triggerRelease();
+    expect(msgs()).toContainEqual(['preview', 0, 'volume', 10]);
+    expect(msgs()).not.toContainEqual(['preview', 0, 'volume', 40]);
   });
 });

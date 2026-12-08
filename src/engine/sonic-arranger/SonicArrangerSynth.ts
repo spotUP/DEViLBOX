@@ -9,7 +9,7 @@ import { playOnKeyboardCopy, releaseOnKeyboardCopy } from '@/engine/wholeSongKey
 import { DEFAULT_SONIC_ARRANGER } from '@/types/instrument/defaults';
 import { SonicArrangerEngine } from './SonicArrangerEngine';
 import { saNoteForKey } from './saKeyNote';
-import { applyPresetToPreview } from '@/engine/wholeSongKeyboard/presetBankParams';
+import { applyPresetToPreview, livePresetParams } from '@/engine/wholeSongKeyboard/presetBankParams';
 
 export class SonicArrangerSynth {
   private engine: SonicArrangerEngine;
@@ -99,10 +99,10 @@ export class SonicArrangerSynth {
       instrumentId: this.instrumentId, synthType: 'SonicArrangerSynth',
       withConfig: (inst) => ({ ...inst, sonicArranger: { ...DEFAULT_SONIC_ARRANGER, ...inst.sonicArranger } }),
       exporter: () => import('@/lib/export/SonicArrangerExporter').then((m) => m.exportSonicArranger),
-    }, (fromConfig) => {
+    }, (fromConfig, inst) => {
       const n = fromConfig ? 1 : this.instrumentNumber;
       if (n <= 0) return;
-      applyPresetToPreview(this.engine, n - 1, this.presetParams);
+      applyPresetToPreview(this.engine, n - 1, livePresetParams(this.presetParams, inst));
       this.engine.noteOn(n, key, fromConfig ? undefined : time);
     });
   }

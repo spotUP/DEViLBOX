@@ -12,7 +12,7 @@ import { playOnKeyboardCopy, releaseOnKeyboardCopy } from '@/engine/wholeSongKey
 import { DEFAULT_DELTAMUSIC2 } from '@/types/instrument/defaults';
 import { DeltaMusic2Engine } from './DeltaMusic2Engine';
 import { dm2NoteForKey } from './dm2KeyNote';
-import { applyPresetToPreview } from '@/engine/wholeSongKeyboard/presetBankParams';
+import { applyPresetToPreview, livePresetParams } from '@/engine/wholeSongKeyboard/presetBankParams';
 
 export class DeltaMusic2Synth implements DevilboxSynth {
   private engine: DeltaMusic2Engine;
@@ -56,10 +56,10 @@ export class DeltaMusic2Synth implements DevilboxSynth {
       instrumentId: this.instrumentId, synthType: 'DeltaMusic2Synth',
       withConfig: (inst) => ({ ...inst, deltaMusic2: { ...DEFAULT_DELTAMUSIC2, ...inst.deltaMusic2 } }),
       exporter: () => import('@/lib/export/DeltaMusic2Exporter').then((m) => m.exportDeltaMusic2),
-    }, (fromConfig) => {
+    }, (fromConfig, inst) => {
       const n = fromConfig ? 0 : this.instrumentIndex;
       if (n < 0) return;
-      applyPresetToPreview(this.engine, n, this.presetParams);
+      applyPresetToPreview(this.engine, n, livePresetParams(this.presetParams, inst));
       this.engine.noteOn(n, key, fromConfig ? undefined : time);
     });
   }

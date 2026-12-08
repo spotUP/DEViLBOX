@@ -11,7 +11,7 @@ import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { useFormatStore } from '@/stores/useFormatStore';
 import { DigMugEngine } from './DigMugEngine';
 import { dmNoteForKey } from './dmKeyNote';
-import { applyPresetToPreview } from '@/engine/wholeSongKeyboard/presetBankParams';
+import { applyPresetToPreview, livePresetParams } from '@/engine/wholeSongKeyboard/presetBankParams';
 import { playOnKeyboardCopy, releaseOnKeyboardCopy } from '@/engine/wholeSongKeyboard/configKeyboardCopy';
 import { DEFAULT_DIGMUG } from '@/types/instrument/defaults';
 
@@ -61,10 +61,10 @@ export class DigMugSynth implements DevilboxSynth {
       instrumentId: this.instrumentId, synthType: 'DigMugSynth',
       withConfig: (inst) => ({ ...inst, digMug: { ...DEFAULT_DIGMUG, ...inst.digMug } }),
       exporter: () => import('@/lib/export/DigitalMugicianExporter').then((m) => m.exportDigitalMugician),
-    }, (fromConfig) => {
+    }, (fromConfig, inst) => {
       const n = fromConfig ? 1 : this.sampleIndex;
       if (n <= 0) return;
-      applyPresetToPreview(this.engine, n - 1, this.presetParams);
+      applyPresetToPreview(this.engine, n - 1, livePresetParams(this.presetParams, inst));
       this.engine.noteOn(n, key, fromConfig ? undefined : time);
     });
   }
