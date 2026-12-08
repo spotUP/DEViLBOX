@@ -11,6 +11,26 @@ import { useSettingsStore } from './useSettingsStore';
 import { clampZoomPercent, ZOOM_DEFAULT_PERCENT } from '@/lib/tracker/patternZoom';
 import { markInstrumentEditorOpenStart } from '@/lib/perf/instrumentEditorOpenMarks';
 
+/** The fit-all-channels setting from before the pattern view went fullscreen; null while not fullscreen. */
+let fitBeforeFullscreen: boolean | null = null;
+
+/**
+ * Fullscreen pattern view fits every channel to the width: entering it turns
+ * fit all channels on (the existing fit path recomputes on resize, channel
+ * count and song load); leaving it restores the setting the user had, so the
+ * manual zoom (trackerZoom, never touched by fit) comes back as it was.
+ */
+function onEditorFullscreenChange(next: boolean): void {
+  const settings = useSettingsStore.getState();
+  if (next && fitBeforeFullscreen === null) {
+    fitBeforeFullscreen = settings.fitAllChannelsTracker;
+    settings.setFitAllChannelsTracker(true);
+  } else if (!next && fitBeforeFullscreen !== null) {
+    settings.setFitAllChannelsTracker(fitBeforeFullscreen);
+    fitBeforeFullscreen = null;
+  }
+}
+
 /** DJ view debug frame: exact CSS size of the DJ root, optionally CSS-zoomed so a large frame fits the window. */
 export interface DjLayoutFrame {
   width: number;
@@ -301,7 +321,7 @@ interface UIStore {
 
 export const useUIStore = create<UIStore>()(
   persist(
-    immer((set) => ({
+    immer((set, get) => ({
       // Initial state
       visiblePanels: ['tracker', 'oscilloscope', 'pattern-list'],
       trackerZoom: 100,
@@ -480,15 +500,19 @@ export const useUIStore = create<UIStore>()(
           state.showPatterns = !state.showPatterns;
         }),
 
-      toggleEditorFullscreen: () =>
+      toggleEditorFullscreen: () => {
+        onEditorFullscreenChange(!get().editorFullscreen);
         set((state) => {
           state.editorFullscreen = !state.editorFullscreen;
-        }),
+        });
+      },
 
-      setEditorFullscreen: (v: boolean) =>
+      setEditorFullscreen: (v: boolean) => {
+        onEditorFullscreenChange(v);
         set((state) => {
           state.editorFullscreen = v;
-        }),
+        });
+      },
 
       toggleAutomationLanes: () =>
         set((state) => {
@@ -860,7 +884,9 @@ export const useUIStore = create<UIStore>()(
           state.activeLayoutPreset = slot;
         }),
 
-      loadLayoutPreset: (slot) =>
+      loadLayoutPreset: (slot) => {
+        const loaded = get().layoutPresets[slot];
+        if (loaded) onEditorFullscreenChange(loaded.editorFullscreen);
         set((state) => {
           const preset = state.layoutPresets[slot];
           if (!preset) return;
@@ -871,7 +897,8 @@ export const useUIStore = create<UIStore>()(
           state.editorFullscreen = preset.editorFullscreen;
           state.trackerViewMode = preset.trackerViewMode;
           state.activeLayoutPreset = slot;
-        }),
+        });
+      },
 
       // Non-editable song dialog actions
       openNonEditableDialog: () =>
