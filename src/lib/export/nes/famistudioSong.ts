@@ -1092,7 +1092,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     const vibHold = new Set<number>(); // slide-stop rows a slide + vibrato envelope runs through (no 0x4a there)
     const vibMerged = new Set<number>(); // 04xy rows whose vibrato start is inside the running slide envelope (no 0x49 there)
     let pendCut = -1; // frame of a pending ECxx cut on this channel, -1 none
-    let curInsIdx = -1, curNote = 0, vibXY = 0, vibOn = -1, flatOn = false, slideEnv = -1, envCarry = 0, ovr: { vals: number[]; loop: number; rel: boolean; at: number; base: number } | null = null, arpXY = 0, arpOn = -1, keyOff = false, noteArp: number[] | null = null, insArp: { vals: number[]; loop: number } | null = null, insArpAt = 0, fineRaw = 128, fineSent = 0, pmAt: { frame: number; ph: number } | null = null;
+    let curInsIdx = -1, curNote = 0, vibXY = 0, vibOn = -1, flatOn = false, slideEnv = -1, envFine = 0, envFp = 0, envCarry = 0, ovr: { vals: number[]; loop: number; rel: boolean; at: number; base: number } | null = null, arpXY = 0, arpOn = -1, keyOff = false, noteArp: number[] | null = null, insArp: { vals: number[]; loop: number } | null = null, insArpAt = 0, fineRaw = 128, fineSent = 0, pmAt: { frame: number; ph: number } | null = null;
     // Furnace 01xx/02xx is channel state (playback.cpp portaSpeed): it keeps sliding every new note until x00, another
     // slide effect, or the slide reaching its target (note 0 / 179, targetResetsSlides).
     let heldSlide: [number, number] | null = null;
@@ -1233,13 +1233,13 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     const pass1: Array<{ at: number; sig: string; post: string }> = [];
     const resetLoop = (m.compatFlags?.loopModality ?? 2) !== 2;
     const saveSt = () => ({ envMode, lenIdx, triLin, furVol, furRaw, baked, bake, slideOps, slVol, slStep, slFrame, curIns, fdsMac, furDuty, dutyMac,
-      vibPos, vibFrame, arpPos, arpFrame, pendCut, curInsIdx, curNote, vibXY, slideEnv, envCarry, slideRem, ovr: ovr && { ...ovr }, arpXY, keyOff, noteArp, insArp, insArpAt,
+      vibPos, vibFrame, arpPos, arpFrame, pendCut, curInsIdx, curNote, vibXY, slideEnv, envFine, envFp, envCarry, slideRem, ovr: ovr && { ...ovr }, arpXY, keyOff, noteArp, insArp, insArpAt,
       fineRaw, pmAt, heldSlide, portaLeft, fdsGain, hwSweep, hwLin, stuck, volRun });
     let p1St: ReturnType<typeof saveSt> | null = null;
     /** Restore a saveSt() state dF frames / dTk ticks / dT row times later. */
     const loadSt = (b: ReturnType<typeof saveSt>, dF: number, dTk: number, dT: number): void => {
       ({ envMode, lenIdx, triLin, furVol, furRaw, baked, slideOps, slVol, slStep, curIns, furDuty, vibPos, arpPos, curInsIdx, curNote, vibXY,
-        slideEnv, envCarry, slideRem, arpXY, keyOff, noteArp, insArp, fineRaw, heldSlide, portaLeft, fdsGain, hwSweep, hwLin, stuck } = b);
+        slideEnv, envFine, envFp, envCarry, slideRem, arpXY, keyOff, noteArp, insArp, fineRaw, heldSlide, portaLeft, fdsGain, hwSweep, hwLin, stuck } = b);
       volRun = b.volRun && { ...b.volRun, frame: b.volRun.frame + dF };
       slFrame = b.slFrame + dF; vibFrame = b.vibFrame + dTk; arpFrame = b.arpFrame + dTk; insArpAt = b.insArpAt + dF;
       pendCut = b.pendCut < 0 ? -1 : b.pendCut + dF;
@@ -1438,7 +1438,13 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
           // round(period at base + pitch) - 1), else raw period units subtracted; sent as the period offset from the note's table entry.
           if (tonal && (fineHere || (n > 0 && fineRaw !== 128) || fineSent !== 0)) { // fineSent NaN: loop target, offset unknown
             const fp = fineRaw - 128, sn = src || 46;
-            const fine = clamp8(linear ? rnd(pulsePeriodRaw(sn) * 2 ** (-fp / 1536)) - 1 - pulsePeriod(sn) : -fp);
+            const fineOf = (f: number): number => clamp8(linear ? rnd(pulsePeriodRaw(sn) * 2 ** (-f / 1536)) - 1 - pulsePeriod(sn) : -f);
+            // A running slide envelope's steps are absolute periods less the fine offset sent when it was built (envelope
+            // `base`), so only a fine change moves it, by that change at the reached pitch: re-sending the fine for the
+            // reached note on a later no-note row moved the rest of the slide (oby1_ingame pulse1 order 4 row 3: E590, 0280
+            // from note 24, fine -7 for note 23 played 863 for Furnace's 864; carve_your_own_path pulse2 frame 11788: a
+            // chained slide built on fine -2 got the start note's -1).
+            const fine = n === 0 && !slideFx && vibOn >= 0 && vibOn === slideEnv ? clamp8(envFine + fineOf(fp) - fineOf(envFp)) : fineOf(fp);
             if (fine !== fineSent) { ops.push(0x4e, fine & 0xff); fineSent = fine; }
           }
           // Arpeggio: effect 00xy wins; else a per-note override of the instrument arp macro when FamiStudio's relative
@@ -2001,7 +2007,13 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             // A slide that lands on its curve still goes into the envelope under a running vibrato: a 0x50 slide plays the target
             // note under the vibrato envelope built for the start note, whose period offsets are scaled for that note's period
             // (Byte-Sized Bop pulse1 order 2 row 5: E1C2 under 0465 from F-4, 145 for Furnace's 144 around G-4).
-            if ((curveMiss || (vibIn && to !== from && mag > 0)) && (n > 0 || noAttack) && (vibOn === -1 || vibOn === slideEnv || vibIn) && playsOut() && !(vibIn && lateOvr >= 0)) {
+            // A non-looping override that has played out to a held 0 adds nothing any more, so the slide envelope can replace it
+            // (oby1_ingame pulse1 order 5 row 50: 0280 twelve frames after a [3, 0] override; the 0x50 fallback at step 127
+            // played 1008 -> 2024 for Furnace's 1191 -> 2047).
+            const ovrDone = !vibIn && vibOn !== -1 && vibOn !== slideEnv && !!ovr && ovr.loop < 0 && seq[ri].frame - ovr.at - 1 >= ovr.vals.length - 1
+              && overrideValue(ovr, seq[ri].frame - ovr.at - 1) === 0;
+            if ((curveMiss || (vibIn && to !== from && mag > 0)) && (n > 0 || noAttack) && (vibOn === -1 || vibOn === slideEnv || vibIn || ovrDone) && playsOut() && !(vibIn && lateOvr >= 0)) {
+              if (ovrDone) envCarry = 0;
               // The envelope starts at the attack, so it runs at the note's own phase: an EDxx delay moves the attack by a
               // fractional frame (turtle_byte pulse2 frame 351, 50 Hz ED01: row phase -0.4 + delay 1.2 = attack phase -0.2).
               const rowPh = notePhase(rowPhase(ri) + delay * perTick - Math.round(delay * perTick)), raw = pulsePeriodRaw(nonLinSlide && nReal && from === n ? nReal : from), base = pFrom(from) + (fineSent || 0), d: number[] = [];
@@ -2079,7 +2091,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
                 for (const l of lateVibs) vibMerged.add(l.j);
                 if (noAttack) tail.push(0x43);
                 rowByte = from >= 13 && from <= 75 ? [from - 12] : [0x40, from];
-                envTo = to;
+                envTo = to; envFine = fineSent || 0; envFp = fineRaw - 128;
                 if (n > 0) hasNotes = true;
                 if (lateOvr >= 0) {
                   let j = lateOvr + 1;
