@@ -39,6 +39,8 @@ import { TurntablePhysics } from './turntable/TurntablePhysics';
 
 /** How long after last input before checking if we can exit scratch mode (ms) */
 const IDLE_TIMEOUT_MS = 300; // 300ms — responsive exit without being too aggressive
+/** A pointer grab with no move for this long is a still hand: the record stops under it. */
+const GRAB_STILL_MS = 50;
 
 /** Minimum number of touch points for "grab" mode on trackpad (3 fingers on Mac) */
 const GRAB_TOUCH_COUNT = 3;
@@ -104,6 +106,8 @@ export class TrackerScratchController {
   private grabLastY = 0;
   /** Previous touch timestamp for velocity calculation (grab mode) */
   private grabLastTime = 0;
+  /** Hand on the record via pointer drag (not MIDI jog, which sends its own velocity). */
+  private pointerGrab = false;
 
   /** Last scroll event timestamp for dt calculation (scroll/wheel mode) */
   private _lastScrollTime = 0;
@@ -340,6 +344,7 @@ export class TrackerScratchController {
     this.lastEventTime = timestamp;
     this.grabLastY = clientY;
     this.grabLastTime = timestamp;
+    this.pointerGrab = true;
 
     // Tell physics: hand on platter
     this.physics.setTouching(true);
@@ -381,6 +386,7 @@ export class TrackerScratchController {
     if (!this.physics.touching) return;
 
     this.lastEventTime = _timestamp;
+    this.pointerGrab = false;
     this.physics.setTouching(false);
     // Motor re-engages automatically via physics (hand release → motor pulls to target ω)
   }
@@ -761,6 +767,12 @@ export class TrackerScratchController {
 
       const dt = (now - this.lastTickTime) / 1000; // seconds
       this.lastTickTime = now;
+
+      // Pointer events stop when the hand stops, so the last drag speed would persist:
+      // a still hand holds the record still (owner, 2026-12-09).
+      if (this.pointerGrab && this.physics.touching && now - this.grabLastTime > GRAB_STILL_MS) {
+        this.physics.setHandVelocity(0);
+      }
 
       // Tick physics
       const rate = this.physics.tick(dt);
