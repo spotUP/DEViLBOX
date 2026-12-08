@@ -19,6 +19,7 @@ import { ScrollLockContainer } from '@components/ui/ScrollLockContainer';
 import { Knob } from '@components/controls/Knob';
 import { resolveParamKey } from '@components/controls/resolveParamKey';
 import { SynthControlsRouter } from './SynthControlsRouter';
+import { getInstrumentSynthInfo } from '@constants/synthCategories';
 import { useSongCapabilities } from '@hooks/useSongCapabilities';
 import type { TB303Config, EffectConfig, InstrumentConfig, SynthType } from '@typedefs/instrument';
 import type { InstrumentEffectsPanelHandle } from '@components/effects/InstrumentEffectsPanel';
@@ -147,7 +148,7 @@ const GenericSynthKnobs: React.FC<{
   if (!hasOsc && !hasEnv && !hasFilter) {
     return (
       <div className="flex items-center justify-center h-full text-text-muted text-xs">
-        No editable parameters for {instrument.synthType}
+        No editable parameters for {getInstrumentSynthInfo(instrument).name}
       </div>
     );
   }
@@ -504,7 +505,7 @@ export const InstrumentKnobPanel: React.FC = memo(() => {
       >
         <span data-ui="swatch" className="font-bold px-1 py-0.5 rounded text-[10px]"
           style={{ backgroundColor: getSynthColor(synthType), color: 'var(--color-text-inverse)' }}>
-          {synthType}
+          {getInstrumentSynthInfo(targetInstrument).name}
         </span>
         <span className="text-text-muted">#{instNum}</span>
         <span className="text-text-secondary">{targetInstrument.name}</span>
@@ -553,7 +554,7 @@ export const InstrumentKnobPanel: React.FC = memo(() => {
         <div className="flex overflow-hidden">
           {/* Synth controls — takes more space */}
           <div className="flex-[2] min-w-0 flex flex-col">
-            <SectionHeader label={synthType === 'TB303' ? 'TB-303' : (synthType || 'Synth')} color={getSynthColor(synthType)} />
+            <SectionHeader label={synthType === 'TB303' ? 'TB-303' : (targetInstrument ? getInstrumentSynthInfo(targetInstrument).name : 'Synth')} color={getSynthColor(synthType)} />
             <div className={isTB303Height ? 'flex-1 min-h-0 overflow-auto' : ''}>
               {isTB303 && targetInstrument.tb303 ? (
                 <ScrollLockContainer className="w-full">
