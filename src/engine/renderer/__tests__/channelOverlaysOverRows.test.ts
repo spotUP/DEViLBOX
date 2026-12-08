@@ -116,3 +116,11 @@ describe('channel overlays over the main rows', () => {
     for (const { i } of stripes) expect(i).toBeGreaterThan(lastRow);
   });
 });
+
+describe('gutter divider', () => {
+  it('draws the leftmost channel divider down to the bottom of the grid', () => {
+    renderFrame(2);
+    // Left edge of channel 0 (gutter / global lane border): full height, not cut off at the pattern's last row.
+    expect(rects.some(r => r.x === OFFSETS[0] - 1 && r.w === 1 && r.y === 0 && r.h === HEIGHT)).toBe(true);
+  });
+});

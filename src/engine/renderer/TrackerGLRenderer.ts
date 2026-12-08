@@ -750,7 +750,9 @@ export class TrackerGLRenderer {
       }
     }
 
-    // Channel separators and left stripes (full height)
+    // Channel separators and left stripes (full height). The gutter (row numbers + global lane) ends at
+    // channelOffsets[0] and does not scroll, so its divider is fixed there, full height like the rest.
+    if (channelOffsets[0] > 0) this.addRect(channelOffsets[0] - 1, 0, 1, height, colors.border);
     for (let ch = 0; ch < numChannels; ch++) {
       const colX = channelOffsets[ch] - scrollX;
       const chW  = channelWidths[ch];

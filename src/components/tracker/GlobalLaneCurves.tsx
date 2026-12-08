@@ -93,8 +93,8 @@ export const GlobalLaneCurves: React.FC<Props> = ({
         // The whole lane area sits on top of the canvas grid; a faint
         // background tint matches the header so the reserved slot is
         // visible even when no curves exist.
+        // No border: the grid renderer draws the lane's right edge as the full-height gutter divider.
         background: 'color-mix(in srgb, var(--color-accent-highlight) 4%, transparent)',
-        borderRight: '1px solid color-mix(in srgb, var(--color-accent-highlight) 30%, transparent)',
       }}
     >
       <svg
