@@ -6,6 +6,7 @@
 import React from 'react';
 import type { EffectConfig } from '@typedefs/instrument';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
+import { Knob } from '@components/controls/Knob';
 
 interface EffectPanelProps {
   instrumentId: number;
@@ -395,22 +396,7 @@ export const EffectPanel: React.FC<EffectPanelProps> = ({ instrumentId, effect, 
                 </div>
 
                 {/* Slider */}
-                <input
-                  type="range"
-                  min={param.min}
-                  max={param.max}
-                  step={param.step}
-                  value={value}
-                  onChange={(e) => handleParameterChange(param.key, Number(e.target.value))}
-                  className="w-full h-2 bg-ft2-header rounded-lg appearance-none cursor-pointer
-                           border border-ft2-border
-                           [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4
-                           [&::-webkit-slider-thumb]:rounded-sm [&::-webkit-slider-thumb]:bg-ft2-highlight
-                           [&::-webkit-slider-thumb]:border [&::-webkit-slider-thumb]:border-ft2-border
-                           [&::-moz-range-thumb]:w-4 [&::-moz-range-thumb]:h-4
-                           [&::-moz-range-thumb]:rounded-sm [&::-moz-range-thumb]:bg-ft2-highlight
-                           [&::-moz-range-thumb]:border [&::-moz-range-thumb]:border-ft2-border"
-                />
+                <Knob value={value} min={param.min} max={param.max} step={param.step} onChange={(v) => handleParameterChange(param.key, v)} size="sm" hideValue />
 
                 {/* Range indicators */}
                 <div className="flex items-center justify-between text-xs text-ft2-textDim font-mono">
@@ -430,24 +416,9 @@ export const EffectPanel: React.FC<EffectPanelProps> = ({ instrumentId, effect, 
             <label className="text-xs font-bold text-ft2-highlight">WET / DRY MIX</label>
             <span className="text-xs text-ft2-highlight font-mono">{effect.wet}%</span>
           </div>
-          <input
-            type="range"
-            min="0"
-            max="100"
-            step="1"
-            value={effect.wet}
-            onChange={(e) =>
-              updateEffect(instrumentId, effect.id, { wet: Number(e.target.value) })
-            }
-            className="w-full h-2 bg-ft2-header rounded-lg appearance-none cursor-pointer
-                     border border-ft2-border
-                     [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-4 [&::-webkit-slider-thumb]:h-4
-                     [&::-webkit-slider-thumb]:rounded-sm [&::-webkit-slider-thumb]:bg-ft2-cursor
-                     [&::-webkit-slider-thumb]:border [&::-webkit-slider-thumb]:border-ft2-highlight
-                     [&::-moz-range-thumb]:w-4 [&::-moz-range-thumb]:h-4
-                     [&::-moz-range-thumb]:rounded-sm [&::-moz-range-thumb]:bg-ft2-cursor
-                     [&::-moz-range-thumb]:border [&::-moz-range-thumb]:border-ft2-highlight"
-          />
+          <Knob value={effect.wet} min={0} max={100} step={1} onChange={(v) =>
+              updateEffect(instrumentId, effect.id, { wet: v })
+            } size="sm" hideValue />
           <div className="flex items-center justify-between text-xs text-ft2-textDim font-mono">
             <span>0% (DRY)</span>
             <span>100% (WET)</span>

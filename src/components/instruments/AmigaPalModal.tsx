@@ -18,6 +18,7 @@ import { useUIStore } from '@stores';
 import { applyAmigaPalPipeline } from '@utils/audio/SampleProcessing';
 import type { ProcessedResult } from '@utils/audio/SampleProcessing';
 import { useDialogKeyboard } from '@hooks/useDialogKeyboard';
+import { Knob } from '@components/controls/Knob';
 
 // ProTracker notes (C-1 to B-3, 36 notes total)
 const PT_NOTES = [
@@ -560,14 +561,7 @@ export const AmigaPalModal: React.FC<AmigaPalModalProps> = ({
               {/* Playback volume */}
               <div className="flex items-center gap-2 pt-1">
                 <span className="text-ft2-textDim">Playback volume</span>
-                <input
-                  type="range"
-                  min="0"
-                  max="100"
-                  value={playbackVolume}
-                  onChange={(e) => setPlaybackVolume(Number(e.target.value))}
-                  className="flex-1"
-                />
+                <Knob value={playbackVolume} min={0} max={100} step={1} onChange={setPlaybackVolume} size="sm" hideValue />
               </div>
 
               {/* Status */}
@@ -816,13 +810,8 @@ export const AmigaPalModal: React.FC<AmigaPalModalProps> = ({
                       {/* Filter Sliders */}
                       <div className="flex gap-4 mt-2 w-full">
                         <div className="flex-1">
-                          <input
-                            type="range"
-                            min="40"
-                            max="20000"
-                            value={sample.loCutHz}
-                            onChange={(e) => {
-                              const newVal = Number(e.target.value);
+                          <Knob value={sample.loCutHz} min={40} max={20000} step={1} onChange={(v) => {
+                              const newVal = v;
                               setSamples((prev) =>
                                 prev.map((s, i) => (i === index ? { ...s, loCutHz: newVal } : s))
                               );
@@ -831,19 +820,11 @@ export const AmigaPalModal: React.FC<AmigaPalModalProps> = ({
                               if (filterCanvas) {
                                 drawFilterOverlays(filterCanvas, newVal, sample.hiCutHz);
                               }
-                            }}
-                            className="w-full"
-                            style={{ accentColor: '#fff' }}
-                          />
+                            }} size="sm" hideValue />
                         </div>
                         <div className="flex-1">
-                          <input
-                            type="range"
-                            min="40"
-                            max="20000"
-                            value={sample.hiCutHz}
-                            onChange={(e) => {
-                              const newVal = Number(e.target.value);
+                          <Knob value={sample.hiCutHz} min={40} max={20000} step={1} onChange={(v) => {
+                              const newVal = v;
                               setSamples((prev) =>
                                 prev.map((s, i) => (i === index ? { ...s, hiCutHz: newVal } : s))
                               );
@@ -852,10 +833,7 @@ export const AmigaPalModal: React.FC<AmigaPalModalProps> = ({
                               if (filterCanvas) {
                                 drawFilterOverlays(filterCanvas, sample.loCutHz, newVal);
                               }
-                            }}
-                            className="w-full"
-                            style={{ accentColor: '#fff' }}
-                          />
+                            }} size="sm" hideValue />
                         </div>
                       </div>
                     </div>
@@ -933,41 +911,27 @@ export const AmigaPalModal: React.FC<AmigaPalModalProps> = ({
                       <div className="flex gap-4">
                         <div className="flex items-center gap-2 text-xs flex-1">
                           <span className="whitespace-nowrap">Thrsh: {sample.limiterThresh}</span>
-                          <input
-                            type="range"
-                            min="-60"
-                            max="0"
-                            value={sample.limiterThresh}
-                            onChange={(e) => {
-                              const newVal = Number(e.target.value);
+                          <Knob value={sample.limiterThresh} min={-60} max={0} step={1} onChange={(v) => {
+                              const newVal = v;
                               setSamples((prev) =>
                                 prev.map((s, i) =>
                                   i === index ? { ...s, limiterThresh: newVal } : s
                                 )
                               );
-                            }}
-                            className="flex-1"
-                          />
+                            }} size="sm" hideValue />
                         </div>
                         <div className="flex items-center gap-2 text-xs flex-1">
                           <span className="whitespace-nowrap">
                             Gn: {Math.round(sample.limiterMakeup / 4)}
                           </span>
-                          <input
-                            type="range"
-                            min="0"
-                            max="400"
-                            value={sample.limiterMakeup}
-                            onChange={(e) => {
-                              const newVal = Number(e.target.value);
+                          <Knob value={sample.limiterMakeup} min={0} max={400} step={1} onChange={(v) => {
+                              const newVal = v;
                               setSamples((prev) =>
                                 prev.map((s, i) =>
                                   i === index ? { ...s, limiterMakeup: newVal } : s
                                 )
                               );
-                            }}
-                            className="flex-1"
-                          />
+                            }} size="sm" hideValue />
                         </div>
                       </div>
                     </div>

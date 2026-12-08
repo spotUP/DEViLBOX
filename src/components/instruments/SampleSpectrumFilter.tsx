@@ -16,6 +16,7 @@ import {
   computeSpectrum,
   filterAudioBuffer,
 } from '@/lib/audio/SpectralFilter';
+import { Knob } from '@components/controls/Knob';
 
 // ---------------------------------------------------------------------------
 // Constants
@@ -326,8 +327,7 @@ export const SampleSpectrumFilter: React.FC<SampleSpectrumFilterProps> = ({
     setPoints(getPresetPoints(p, cutoff));
   }, [cutoff]);
 
-  const handleCutoffChange = useCallback((e: React.ChangeEvent<HTMLInputElement>) => {
-    const hz = Number(e.target.value);
+  const handleCutoffChange = useCallback((hz: number) => {
     setCutoff(hz);
     if (preset !== 'custom') {
       setPoints(getPresetPoints(preset, hz));
@@ -409,15 +409,7 @@ export const SampleSpectrumFilter: React.FC<SampleSpectrumFilterProps> = ({
         ))}
         <div className="flex items-center gap-2 ml-4">
           <span className="text-[10px] text-text-muted">Cutoff:</span>
-          <input
-            type="range"
-            min={MIN_FREQ}
-            max={MAX_FREQ}
-            step={1}
-            value={cutoff}
-            onChange={handleCutoffChange}
-            className="w-32 accent-accent-primary"
-          />
+          <Knob value={cutoff} min={MIN_FREQ} max={MAX_FREQ} step={1} onChange={handleCutoffChange} size="sm" hideValue />
           <span className="text-[10px] font-mono text-accent-primary w-14 text-right">
             {cutoff >= 1000 ? `${(cutoff / 1000).toFixed(1)} kHz` : `${cutoff} Hz`}
           </span>

@@ -6,6 +6,7 @@
 import React, { useRef, useEffect, useCallback } from 'react';
 import type { MdaJX10Config } from '@/engine/mda-jx10/MdaJX10Synth';
 import { DEFAULT_MDA_JX10, JX10_PARAM_NAMES } from '@/engine/mda-jx10/MdaJX10Synth';
+import { Knob } from '@components/controls/Knob';
 
 interface MdaJX10ControlsProps {
   config: Partial<MdaJX10Config>;
@@ -77,15 +78,7 @@ export const MdaJX10Controls: React.FC<MdaJX10ControlsProps> = ({ config, onChan
                   <label className="text-text-muted truncate" title={JX10_PARAM_NAMES[idx]}>
                     {JX10_PARAM_NAMES[idx]}
                   </label>
-                  <input
-                    type="range"
-                    min={0}
-                    max={1}
-                    step={0.001}
-                    value={val}
-                    onChange={(e) => updateParam(key, parseFloat(e.target.value))}
-                    className="w-full accent-accent-primary h-2"
-                  />
+                  <Knob value={val} min={0} max={1} step={0.001} onChange={(v) => updateParam(key, v)} size="sm" hideValue />
                   <span className="text-text-muted text-[10px]">{formatValue(key, val)}</span>
                 </div>
               );

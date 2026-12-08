@@ -19,6 +19,7 @@ import { Trash2, Volume2, Sliders, Music } from 'lucide-react';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { getToneEngine } from '@engine/ToneEngine';
 import * as Tone from 'tone';
+import { Knob } from '@components/controls/Knob';
 
 interface DrumKitEditorProps {
   instrument: InstrumentConfig;
@@ -331,14 +332,7 @@ export const DrumKitEditor: React.FC<DrumKitEditorProps> = ({ instrument, onUpda
               <div>
                 <label className="text-xs text-text-muted mb-1 block">Pitch Offset (semitones)</label>
                 <div className="flex items-center gap-2">
-                  <input
-                    type="range"
-                    min="-48"
-                    max="48"
-                    value={editingMapping.pitchOffset}
-                    onChange={(e) => handleUpdateMapping(editingMapping.id, { pitchOffset: parseInt(e.target.value) })}
-                    className="flex-1"
-                  />
+                  <Knob value={editingMapping.pitchOffset} min={-48} max={48} step={1} onChange={(v) => handleUpdateMapping(editingMapping.id, { pitchOffset: Math.round(v) })} size="sm" hideValue />
                   <input
                     type="number"
                     min="-48"
@@ -354,14 +348,7 @@ export const DrumKitEditor: React.FC<DrumKitEditorProps> = ({ instrument, onUpda
               <div>
                 <label className="text-xs text-text-muted mb-1 block">Fine Tune (cents)</label>
                 <div className="flex items-center gap-2">
-                  <input
-                    type="range"
-                    min="-100"
-                    max="100"
-                    value={editingMapping.fineTune}
-                    onChange={(e) => handleUpdateMapping(editingMapping.id, { fineTune: parseInt(e.target.value) })}
-                    className="flex-1"
-                  />
+                  <Knob value={editingMapping.fineTune} min={-100} max={100} step={1} onChange={(v) => handleUpdateMapping(editingMapping.id, { fineTune: Math.round(v) })} size="sm" hideValue />
                   <input
                     type="number"
                     min="-100"
@@ -377,15 +364,7 @@ export const DrumKitEditor: React.FC<DrumKitEditorProps> = ({ instrument, onUpda
               <div>
                 <label className="text-xs text-text-muted mb-1 block">Volume Offset (dB)</label>
                 <div className="flex items-center gap-2">
-                  <input
-                    type="range"
-                    min="-12"
-                    max="12"
-                    step="0.5"
-                    value={editingMapping.volumeOffset}
-                    onChange={(e) => handleUpdateMapping(editingMapping.id, { volumeOffset: parseFloat(e.target.value) })}
-                    className="flex-1"
-                  />
+                  <Knob value={editingMapping.volumeOffset} min={-12} max={12} step={0.5} onChange={(v) => handleUpdateMapping(editingMapping.id, { volumeOffset: v })} size="sm" hideValue />
                   <input
                     type="number"
                     min="-12"
@@ -402,14 +381,7 @@ export const DrumKitEditor: React.FC<DrumKitEditorProps> = ({ instrument, onUpda
               <div>
                 <label className="text-xs text-text-muted mb-1 block">Pan Offset</label>
                 <div className="flex items-center gap-2">
-                  <input
-                    type="range"
-                    min="-100"
-                    max="100"
-                    value={editingMapping.panOffset}
-                    onChange={(e) => handleUpdateMapping(editingMapping.id, { panOffset: parseInt(e.target.value) })}
-                    className="flex-1"
-                  />
+                  <Knob value={editingMapping.panOffset} min={-100} max={100} step={1} onChange={(v) => handleUpdateMapping(editingMapping.id, { panOffset: Math.round(v) })} size="sm" hideValue />
                   <input
                     type="number"
                     min="-100"

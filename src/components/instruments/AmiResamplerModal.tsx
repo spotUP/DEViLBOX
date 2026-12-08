@@ -18,6 +18,7 @@ import { notify } from '../../stores/useNotificationStore';
 import { Button } from '../ui/Button';
 import { Toggle } from '../controls/Toggle';
 import { useDialogKeyboard } from '@hooks/useDialogKeyboard';
+import { Knob } from '@components/controls/Knob';
 
 // ============================================================================
 // Types
@@ -407,14 +408,7 @@ export const AmiResamplerModal: React.FC<AmiResamplerModalProps> = ({
                 Sample &amp; Hold
               </label>
               <div className="flex items-center gap-3">
-                <input
-                  type="range"
-                  min={1}
-                  max={16}
-                  value={options.snh}
-                  onChange={e => updateOption('snh', parseInt(e.target.value))}
-                  className="flex-1 accent-accent-secondary"
-                />
+                <Knob value={options.snh} min={1} max={16} step={1} onChange={(v) => updateOption('snh', Math.round(v))} size="sm" hideValue />
                 <span className="font-mono text-xs text-accent-secondary font-bold w-6 text-right">
                   {options.snh}
                 </span>

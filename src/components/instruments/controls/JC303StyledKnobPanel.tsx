@@ -695,9 +695,7 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
                   </div>
                   <div className="flex items-center gap-2">
                     <span className="text-[9px] text-text-secondary flex-shrink-0 w-8">Mix</span>
-                    <input type="range" min={0} max={1} step={0.01} value={config.chorus?.mix ?? 0.5}
-                      onChange={(e) => updateChorus({ mix: parseFloat(e.target.value) })}
-                      className="flex-1 h-1.5 accent-accent-success cursor-pointer" style={{ minWidth: '80px' }} />
+                    <Knob value={config.chorus?.mix ?? 0.5} min={0} max={1} step={0.01} onChange={(v) => updateChorus({ mix: v })} paramKey="chorusMix" size="sm" hideValue />
                     <span className="text-[10px] text-text-secondary w-8 text-right tabular-nums">{Math.round((config.chorus?.mix ?? 0.5) * 100)}%</span>
                   </div>
                 </div>
@@ -719,9 +717,7 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
                   ] as const).map(s => (
                     <div key={s.key} className="flex items-center gap-2">
                       <span className="text-[9px] text-text-secondary w-14 flex-shrink-0">{s.label}</span>
-                      <input type="range" min={s.min} max={s.max} step={s.step} value={s.value}
-                        onChange={(e) => updatePhaser(s.key as string, parseFloat(e.target.value))}
-                        className="flex-1 h-1.5 accent-accent-success cursor-pointer" />
+                      <Knob value={s.value} min={s.min} max={s.max} step={s.step} onChange={(v) => updatePhaser(s.key as string, v)} paramKey={`phaser${s.key === 'depth' ? 'Width' : s.key[0].toUpperCase() + s.key.slice(1)}`} size="sm" hideValue />
                       <span className="text-[10px] text-text-secondary w-10 text-right tabular-nums">{s.fmt(s.value)}</span>
                     </div>
                   ))}
@@ -741,12 +737,10 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
                   ] as const).map(s => (
                     <div key={s.key} className="flex items-center gap-2">
                       <span className="text-[9px] text-text-secondary w-14 flex-shrink-0">{s.label}</span>
-                      <input type="range" min={s.min} max={s.max} step={s.step} value={s.value}
-                        onChange={(e) => {
-                          const raw = parseFloat(e.target.value);
+                      <Knob value={s.value} min={s.min} max={s.max} step={s.step} onChange={(v) => {
+                          const raw = v;
                           updateDelay(s.key as string, 'convert' in s ? (s as { convert: (v: number) => number }).convert(raw) : raw);
-                        }}
-                        className="flex-1 h-1.5 accent-accent-success cursor-pointer" />
+                        }} paramKey={`delay${s.key === 'stereo' ? 'Spread' : s.key[0].toUpperCase() + s.key.slice(1)}`} size="sm" hideValue />
                       <span className="text-[10px] text-text-secondary w-14 text-right tabular-nums">{s.fmt(s.value)}</span>
                     </div>
                   ))}
@@ -762,9 +756,7 @@ export const JC303StyledKnobPanel: React.FC<JC303StyledKnobPanelProps> = memo(({
                   ] as const).map(s => (
                     <div key={s.key} className="flex items-center gap-2">
                       <span className="text-[9px] text-text-secondary w-14 flex-shrink-0">{s.label}</span>
-                      <input type="range" min={s.min} max={s.max} step={s.step} value={s.value}
-                        onChange={(e) => updateOverdrive(s.key as string, parseFloat(e.target.value))}
-                        className="flex-1 h-1.5 accent-accent-success cursor-pointer" />
+                      <Knob value={s.value} min={s.min} max={s.max} step={s.step} onChange={(v) => updateOverdrive(s.key as string, v)} size="sm" hideValue />
                       <span className="text-[10px] text-text-secondary w-10 text-right tabular-nums">{s.fmt(s.value)}</span>
                     </div>
                   ))}

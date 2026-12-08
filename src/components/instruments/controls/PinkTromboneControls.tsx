@@ -104,23 +104,11 @@ export const PinkTromboneControls: React.FC<PinkTromboneControlsProps> = ({
           </div>
           <div className="mt-2 flex items-center gap-3">
             <span className="text-[10px] text-text-muted uppercase w-8">Speed</span>
-            <input
-              type="range"
-              min={0} max={1} step={0.01}
-              value={config.speed ?? 0.5}
-              onChange={(e) => pushConfig({ ...configRef.current, speed: parseFloat(e.target.value) })}
-              className="flex-1 h-1 accent-accent-secondary"
-            />
+            <Knob value={config.speed ?? 0.5} min={0} max={1} step={0.01} onChange={(v) => pushConfig({ ...configRef.current, speed: v })} size="sm" hideValue />
           </div>
           <div className="mt-1 flex items-center gap-3">
             <span className="text-[10px] text-text-muted uppercase w-8">Pitch</span>
-            <input
-              type="range"
-              min={0} max={1} step={0.01}
-              value={config.speechPitch ?? 0.3}
-              onChange={(e) => pushConfig({ ...configRef.current, speechPitch: parseFloat(e.target.value) })}
-              className="flex-1 h-1 accent-accent-secondary"
-            />
+            <Knob value={config.speechPitch ?? 0.3} min={0} max={1} step={0.01} onChange={(v) => pushConfig({ ...configRef.current, speechPitch: v })} size="sm" hideValue />
           </div>
         </div>
 

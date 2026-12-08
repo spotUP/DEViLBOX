@@ -18,6 +18,7 @@ import { Button } from '../ui/Button';
 import { Toggle } from '../controls/Toggle';
 import { Modal } from '@components/ui/Modal';
 import { ModalHeader } from '@components/ui/ModalHeader';
+import { Knob } from '@components/controls/Knob';
 
 // ============================================================================
 // Types
@@ -696,14 +697,7 @@ export const MpcResamplerModal: React.FC<MpcResamplerModalProps> = ({
                 Warmth
               </label>
               <div className="flex items-center gap-3">
-                <input
-                  type="range"
-                  min={0}
-                  max={100}
-                  value={options.warmth * 100}
-                  onChange={e => updateOption('warmth', parseInt(e.target.value) / 100)}
-                  className="flex-1 accent-accent-warning"
-                />
+                <Knob value={options.warmth * 100} min={0} max={100} step={1} onChange={(v) => updateOption('warmth', Math.round(v) / 100)} size="sm" hideValue />
                 <span className="font-mono text-xs text-accent-warning font-bold w-8 text-right">
                   {Math.round(options.warmth * 100)}%
                 </span>
@@ -718,15 +712,7 @@ export const MpcResamplerModal: React.FC<MpcResamplerModalProps> = ({
                 Bit Depth
               </label>
               <div className="flex items-center gap-3">
-                <input
-                  type="range"
-                  min={8}
-                  max={16}
-                  step={2}
-                  value={options.bitDepth}
-                  onChange={e => updateOption('bitDepth', parseInt(e.target.value))}
-                  className="flex-1 accent-accent-warning"
-                />
+                <Knob value={options.bitDepth} min={8} max={16} step={2} onChange={(v) => updateOption('bitDepth', Math.round(v))} size="sm" hideValue />
                 <span className="font-mono text-xs text-accent-warning font-bold w-10 text-right">
                   {options.bitDepth}-bit
                 </span>

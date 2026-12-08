@@ -266,15 +266,7 @@ export const ModulePanel: React.FC<ModulePanelProps> = ({
                   <span className="text-[9px] text-text-secondary w-16 truncate" title={ctl.name}>
                     {ctl.name}
                   </span>
-                  <input
-                    type="range"
-                    min={ctl.min}
-                    max={ctl.max}
-                    value={module.parameters[ctl.paramKey] ?? ctl.value}
-                    onChange={(e) => onParameterChange(module.id, ctl.paramKey, parseInt(e.target.value, 10))}
-                    className="flex-1 h-0.5 accent-accent-primary cursor-pointer"
-                    style={{ minWidth: 0 }}
-                  />
+                  <Knob value={module.parameters[ctl.paramKey] ?? ctl.value} min={ctl.min} max={ctl.max} step={1} onChange={(v) => onParameterChange(module.id, ctl.paramKey, Math.round(v))} size="sm" hideValue />
                   <span className="text-[9px] text-text-muted w-8 text-right tabular-nums">
                     {module.parameters[ctl.paramKey] ?? ctl.value}
                   </span>

@@ -32,6 +32,7 @@ type GTTab = 'instrument' | 'designer' | 'tables' | 'monitor';
 // ── Constants ──
 
 import { ATTACK_MS, DECAY_MS } from '@/lib/gtultra/GTVisualMapping';
+import { Knob } from '@components/controls/Knob';
 const RELEASE_MS = DECAY_MS;
 
 const SID_VOICE_REGS = [
@@ -176,9 +177,7 @@ export const GTUltraControls: React.FC<GTUltraControlsProps> = ({
   }) => (
     <div className="flex flex-col items-center gap-0.5" style={{ width: 36 }}>
       <span className="text-[9px] font-mono" style={{ color: accentColor }}>{value.toString(16).toUpperCase()}</span>
-      <input type="range" min={0} max={15} step={1} value={value}
-        onChange={(e) => onValueChange(parseInt(e.target.value))}
-        style={{ writingMode: 'vertical-lr' as React.CSSProperties['writingMode'], direction: 'rtl', width: 20, height: 64, accentColor }} />
+      <Knob value={value} min={0} max={15} step={1} onChange={(v) => onValueChange(Math.round(v))} size="sm" hideValue />
       <span className="text-[9px] font-bold text-text-secondary">{label}</span>
       <span className="text-[8px] text-text-secondary font-mono">
         {timeMs >= 1000 ? `${(timeMs / 1000).toFixed(1)}s` : `${timeMs}ms`}
@@ -280,16 +279,12 @@ export const GTUltraControls: React.FC<GTUltraControlsProps> = ({
           <div className="flex flex-col gap-1">
             <div className="flex items-center gap-2">
               <span className="text-[10px] text-text-secondary w-12 text-right">Min</span>
-              <input type="range" min={0} max={15} value={panMin}
-                onChange={(e) => onChange({ pan: (parseInt(e.target.value) << 4) | panMax } as Partial<GTUltraConfig>)}
-                style={{ flex: 1, accentColor }} />
+              <Knob value={panMin} min={0} max={15} step={1} onChange={(v) => onChange({ pan: (Math.round(v) << 4) | panMax } as Partial<GTUltraConfig>)} size="sm" hideValue />
               <span className="text-[9px] font-mono w-4" style={{ color: accentColor }}>{panMin.toString(16).toUpperCase()}</span>
             </div>
             <div className="flex items-center gap-2">
               <span className="text-[10px] text-text-secondary w-12 text-right">Max</span>
-              <input type="range" min={0} max={15} value={panMax}
-                onChange={(e) => onChange({ pan: (panMin << 4) | parseInt(e.target.value) } as Partial<GTUltraConfig>)}
-                style={{ flex: 1, accentColor }} />
+              <Knob value={panMax} min={0} max={15} step={1} onChange={(v) => onChange({ pan: (panMin << 4) | Math.round(v) } as Partial<GTUltraConfig>)} size="sm" hideValue />
               <span className="text-[9px] font-mono w-4" style={{ color: accentColor }}>{panMax.toString(16).toUpperCase()}</span>
             </div>
             <div className="text-[8px] text-text-secondary opacity-60 ml-14">0=Left 8=Center F=Right</div>

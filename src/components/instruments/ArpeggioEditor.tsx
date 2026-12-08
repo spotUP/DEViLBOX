@@ -350,14 +350,7 @@ export const ArpeggioEditor: React.FC<ArpeggioEditorProps> = ({
           <div>
             <div className="text-[10px] text-text-muted uppercase mb-2">Swing</div>
             <div className="flex items-center gap-3">
-              <input
-                type="range"
-                min={0}
-                max={100}
-                value={config.swing ?? 0}
-                onChange={(e) => updateConfig({ swing: parseInt(e.target.value, 10) })}
-                className="flex-1 h-1 bg-dark-bgHover rounded-lg appearance-none cursor-pointer accent-accent-secondary"
-              />
+              <Knob value={config.swing ?? 0} min={0} max={100} step={1} onChange={(v) => updateConfig({ swing: Math.round(v) })} size="sm" hideValue />
               <span className="text-xs text-text-secondary w-12 text-right font-mono">
                 {config.swing ?? 0}%
               </span>

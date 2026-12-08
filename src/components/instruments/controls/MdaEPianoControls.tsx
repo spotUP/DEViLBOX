@@ -6,6 +6,7 @@
 import React, { useRef, useEffect, useCallback } from 'react';
 import type { MdaEPianoConfig } from '@/engine/mda-epiano/MdaEPianoSynth';
 import { DEFAULT_MDA_EPIANO, EPIANO_PARAM_NAMES } from '@/engine/mda-epiano/MdaEPianoSynth';
+import { Knob } from '@components/controls/Knob';
 
 interface MdaEPianoControlsProps {
   config: Partial<MdaEPianoConfig>;
@@ -133,14 +134,6 @@ const ParamSlider: React.FC<{
       <span className="text-ft2-textDim">{label}</span>
       <span className="text-ft2-text font-mono">{displayValue}</span>
     </div>
-    <input
-      type="range"
-      min={0}
-      max={1}
-      step={0.001}
-      value={value}
-      onChange={(e) => onChange(parseFloat(e.target.value))}
-      className="w-full h-2 bg-ft2-bg rounded appearance-none cursor-pointer accent-ft2-highlight"
-    />
+    <Knob value={value} min={0} max={1} step={0.001} onChange={onChange} size="sm" hideValue />
   </div>
 );

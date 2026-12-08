@@ -68,55 +68,26 @@ export const LFOControls: React.FC<LFOControlsProps> = ({
             {/* Rate */}
             <div className="flex items-center gap-1">
               <span className="text-[10px] text-text-muted">Rate</span>
-              <input
-                type="range"
-                min={0.1}
-                max={20}
-                step={0.1}
-                value={lfo.rate}
-                onChange={(e) => updateLFO({ rate: parseFloat(e.target.value) })}
-                className="w-16 h-1 accent-accent-primary"
-              />
+              <Knob value={lfo.rate} min={0.1} max={20} step={0.1} onChange={(v) => updateLFO({ rate: v })} size="sm" hideValue />
               <span className="text-[10px] text-text-secondary w-8">{lfo.rate.toFixed(1)}Hz</span>
             </div>
 
             {/* Filter Amount */}
             <div className="flex items-center gap-1">
               <Filter size={12} className="text-accent-highlight" />
-              <input
-                type="range"
-                min={0}
-                max={100}
-                value={lfo.filterAmount}
-                onChange={(e) => updateLFO({ filterAmount: parseInt(e.target.value) })}
-                className="w-12 h-1 accent-accent-highlight"
-              />
+              <Knob value={lfo.filterAmount} min={0} max={100} step={1} onChange={(v) => updateLFO({ filterAmount: Math.round(v) })} size="sm" hideValue />
             </div>
 
             {/* Pitch Amount */}
             <div className="flex items-center gap-1">
               <Music size={12} className="text-accent-warning" />
-              <input
-                type="range"
-                min={0}
-                max={100}
-                value={lfo.pitchAmount}
-                onChange={(e) => updateLFO({ pitchAmount: parseInt(e.target.value) })}
-                className="w-12 h-1 accent-accent-warning"
-              />
+              <Knob value={lfo.pitchAmount} min={0} max={100} step={1} onChange={(v) => updateLFO({ pitchAmount: Math.round(v) })} size="sm" hideValue />
             </div>
 
             {/* Volume Amount */}
             <div className="flex items-center gap-1">
               <Volume2 size={12} className="text-accent-success" />
-              <input
-                type="range"
-                min={0}
-                max={100}
-                value={lfo.volumeAmount}
-                onChange={(e) => updateLFO({ volumeAmount: parseInt(e.target.value) })}
-                className="w-12 h-1 accent-accent-success"
-              />
+              <Knob value={lfo.volumeAmount} min={0} max={100} step={1} onChange={(v) => updateLFO({ volumeAmount: Math.round(v) })} size="sm" hideValue />
             </div>
           </>
         )}

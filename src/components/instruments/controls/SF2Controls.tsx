@@ -17,6 +17,7 @@ import { useSF2Store, type SF2TableDef } from '@/stores/useSF2Store';
 import { EnvelopeVisualization, SectionLabel } from '@components/instruments/shared';
 import { useInstrumentColors } from '@/hooks/useInstrumentColors';
 import { ATTACK_MS, DECAY_MS, RELEASE_MS, timeLabel, hex2 } from '@/lib/sid/sidConstants';
+import { Knob } from '@components/controls/Knob';
 
 type SF2Tab = 'instrument' | 'tables' | 'monitor';
 
@@ -49,12 +50,7 @@ const AdsrSlider = ({ label, value, timeMs, accentColor, onChange }: {
     <span className="text-[9px] font-mono" style={{ color: accentColor }}>
       {value.toString(16).toUpperCase()}
     </span>
-    <input type="range" min={0} max={15} step={1} value={value}
-      onChange={(e) => onChange(parseInt(e.target.value))}
-      style={{
-        writingMode: 'vertical-lr' as React.CSSProperties['writingMode'],
-        direction: 'rtl', width: 20, height: 64, accentColor,
-      }} />
+    <Knob value={value} min={0} max={15} step={1} onChange={(v) => onChange(Math.round(v))} size="sm" hideValue />
     <span className="text-[9px] font-bold text-text-secondary">{label}</span>
     <span className="text-[8px] text-text-secondary font-mono">{timeLabel(timeMs)}</span>
   </div>

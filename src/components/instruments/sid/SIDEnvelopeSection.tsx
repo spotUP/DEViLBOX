@@ -2,6 +2,7 @@ import React from 'react';
 import { EnvelopeVisualization, SectionLabel } from '@components/instruments/shared';
 import { ATTACK_MS, DECAY_MS, RELEASE_MS, timeLabel } from '@/lib/sid/sidConstants';
 import type { SIDADSR } from './SIDInstrumentAdapter';
+import { Knob } from '@components/controls/Knob';
 
 interface Props {
   adsr: SIDADSR;
@@ -20,14 +21,7 @@ const AdsrSlider = ({ label, value, timeMs, accentColor, onChange, readOnly }: {
     <span className="text-[9px] font-mono" style={{ color: accentColor }}>
       {value.toString(16).toUpperCase()}
     </span>
-    <input type="range" min={0} max={15} step={1} value={value}
-      onChange={(e) => onChange(parseInt(e.target.value))}
-      disabled={readOnly}
-      style={{
-        writingMode: 'vertical-lr' as React.CSSProperties['writingMode'],
-        direction: 'rtl', width: 20, height: 64, accentColor,
-        opacity: readOnly ? 0.5 : 1,
-      }} />
+    <Knob value={value} min={0} max={15} step={1} onChange={(v) => onChange(Math.round(v))} disabled={readOnly} size="sm" hideValue />
     <span className="text-[9px] font-bold text-text-secondary">{label}</span>
     <span className="text-[8px] text-text-secondary font-mono">{timeLabel(timeMs)}</span>
   </div>

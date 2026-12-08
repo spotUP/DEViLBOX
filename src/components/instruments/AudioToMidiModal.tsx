@@ -23,6 +23,7 @@ import { useTrackerStore } from '../../stores/useTrackerStore';
 import { useTransportStore } from '../../stores/useTransportStore';
 import { notify } from '../../stores/useNotificationStore';
 import { useDialogKeyboard } from '@hooks/useDialogKeyboard';
+import { Knob } from '@components/controls/Knob';
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 
@@ -191,15 +192,7 @@ const SettingSlider: React.FC<{
 }> = ({ label, value, min, max, step, format, onChange }) => (
   <div className="flex items-center gap-3">
     <span className="text-text-muted text-[10px] font-mono w-28 shrink-0">{label}</span>
-    <input
-      type="range"
-      min={min}
-      max={max}
-      step={step}
-      value={value}
-      onChange={(e) => onChange(parseFloat(e.target.value))}
-      className="flex-1 h-1 accent-accent-success"
-    />
+    <Knob value={value} min={min} max={max} step={step} onChange={onChange} size="sm" hideValue />
     <span className="text-accent-success text-[10px] font-mono w-12 text-right">
       {format ? format(value) : value}
     </span>

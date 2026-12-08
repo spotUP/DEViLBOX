@@ -5,6 +5,7 @@ import { DECTALK_VOICES, DECtalkSynth } from '@engine/dectalk/DECtalkSynth';
 import { useInstrumentColors } from '@/hooks/useInstrumentColors';
 import { ScrollLockContainer } from '@components/ui/ScrollLockContainer';
 import { getToneEngine } from '@engine/ToneEngine';
+import { Knob } from '@components/controls/Knob';
 
 interface DECtalkControlsProps {
   config: DECtalkConfig;
@@ -134,38 +135,17 @@ export const DECtalkControls: React.FC<DECtalkControlsProps> = ({
           <div className="space-y-2">
             <div className="flex items-center gap-3">
               <span className="text-[10px] text-text-muted uppercase w-12">Rate</span>
-              <input
-                type="range"
-                min={75} max={600} step={5}
-                value={config.rate ?? 200}
-                onChange={(e) => pushConfig({ ...configRef.current, rate: parseInt(e.target.value) })}
-                className="flex-1 h-1"
-                style={{ accentColor }}
-              />
+              <Knob value={config.rate ?? 200} min={75} max={600} step={5} onChange={(v) => pushConfig({ ...configRef.current, rate: Math.round(v) })} size="sm" hideValue />
               <span className="text-[10px] text-text-muted w-10 text-right font-mono">{config.rate ?? 200}</span>
             </div>
             <div className="flex items-center gap-3">
               <span className="text-[10px] text-text-muted uppercase w-12">Pitch</span>
-              <input
-                type="range"
-                min={0} max={1} step={0.01}
-                value={config.pitch ?? 0.5}
-                onChange={(e) => pushConfig({ ...configRef.current, pitch: parseFloat(e.target.value) })}
-                className="flex-1 h-1"
-                style={{ accentColor }}
-              />
+              <Knob value={config.pitch ?? 0.5} min={0} max={1} step={0.01} onChange={(v) => pushConfig({ ...configRef.current, pitch: v })} size="sm" hideValue />
               <span className="text-[10px] text-text-muted w-10 text-right font-mono">{(config.pitch ?? 0.5).toFixed(2)}</span>
             </div>
             <div className="flex items-center gap-3">
               <span className="text-[10px] text-text-muted uppercase w-12">Volume</span>
-              <input
-                type="range"
-                min={0} max={1} step={0.01}
-                value={config.volume ?? 0.8}
-                onChange={(e) => pushConfig({ ...configRef.current, volume: parseFloat(e.target.value) })}
-                className="flex-1 h-1"
-                style={{ accentColor }}
-              />
+              <Knob value={config.volume ?? 0.8} min={0} max={1} step={0.01} onChange={(v) => pushConfig({ ...configRef.current, volume: v })} size="sm" hideValue />
               <span className="text-[10px] text-text-muted w-10 text-right font-mono">{(config.volume ?? 0.8).toFixed(2)}</span>
             </div>
           </div>

@@ -15,6 +15,7 @@ import type { ModularPatchConfig, ModularConnection } from '../../../../../types
 import { ModuleRegistry } from '../../../../../engine/modular/ModuleRegistry';
 import { getSunVoxControlMeta } from '../../../../../engine/sunvox-modular/graphToConfig';
 import { CustomSelect } from '@components/common/CustomSelect';
+import { Knob } from '@components/controls/Knob';
 
 interface ModularMatrixViewProps {
   config: ModularPatchConfig;
@@ -190,19 +191,9 @@ export const ModularMatrixView: React.FC<ModularMatrixViewProps> = ({ config, on
                           />
                           {/* Amount slider for CV connections */}
                           {(input.signal === 'cv' || output.signal === 'cv') && connection && (
-                            <input
-                              type="range"
-                              min="0"
-                              max="1"
-                              step="0.01"
-                              value={connection.amount}
-                              onChange={(e) => {
-                                e.stopPropagation();
-                                handleAmountChange(connection, parseFloat(e.target.value));
-                              }}
-                              onClick={(e) => e.stopPropagation()}
-                              className="w-12 h-1 accent-accent-primary"
-                            />
+                            <span onClick={(e) => e.stopPropagation()} onPointerDown={(e) => e.stopPropagation()}>
+                              <Knob value={connection.amount} min={0} max={1} step={0.01} onChange={(v) => handleAmountChange(connection, v)} size="xs" hideValue />
+                            </span>
                           )}
                         </div>
                       )}
@@ -269,15 +260,7 @@ export const ModularMatrixView: React.FC<ModularMatrixViewProps> = ({ config, on
                       <span className="text-[10px] text-text-muted w-20 truncate shrink-0" title={param.name}>
                         {param.name}
                       </span>
-                      <input
-                        type="range"
-                        min={param.min}
-                        max={param.max}
-                        step={(param.max - param.min) > 100 ? 1 : (param.max - param.min) / 100}
-                        value={val}
-                        onChange={(e) => handleParameterChange(selectedModule.id, param.id, parseFloat(e.target.value))}
-                        className="flex-1 h-1 accent-accent-primary cursor-pointer"
-                      />
+                      <Knob value={val} min={param.min} max={param.max} step={(param.max - param.min) > 100 ? 1 : (param.max - param.min) / 100} onChange={(v) => handleParameterChange(selectedModule.id, param.id, v)} size="sm" hideValue />
                       <span className="text-[10px] text-text-muted w-10 text-right font-mono shrink-0">
                         {Number.isInteger(val) ? val : val.toFixed(1)}
                       </span>

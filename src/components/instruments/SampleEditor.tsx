@@ -74,6 +74,7 @@ import { useInstrumentPlaybackState } from '../../hooks/useInstrumentPlaybackSta
 import { getInstrumentLastAttack, getInstrumentLastAttackRate, isInstrumentReleased } from '@/engine/instrumentPlaybackTracker';
 import { Modal } from '@components/ui/Modal';
 import { ModalHeader } from '@components/ui/ModalHeader';
+import { Knob } from '@components/controls/Knob';
 
 // ─── Props & types ─────────────────────────────────────────────────────
 
@@ -1976,12 +1977,7 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
                   <label className="block font-mono text-text-muted text-xs mb-1">
                     {'PLAYBACK: '}<span className="text-accent-primary">{playbackRate.toFixed(2)}x</span>
                   </label>
-                  <input
-                    type="range" min="0.25" max="4" step="0.01"
-                    value={playbackRate}
-                    onChange={(e) => updateParam('playbackRate', parseFloat(e.target.value))}
-                    className="w-full"
-                  />
+                  <Knob value={playbackRate} min={0.25} max={4} step={0.01} onChange={(v) => updateParam('playbackRate', v)} size="sm" hideValue />
                 </div>
               </div>
             )}
@@ -2018,22 +2014,19 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
                     <label className="block font-mono text-text-muted text-[10px] mb-1">
                       {'GRAIN: '}<span className="text-accent-secondary">{granular.grainSize}ms</span>
                     </label>
-                    <input type="range" min="10" max="500" step="1" value={granular.grainSize}
-                      onChange={(e) => updateGranular('grainSize', parseInt(e.target.value))} className="w-full" />
+                    <Knob value={granular.grainSize} min={10} max={500} step={1} onChange={(v) => updateGranular('grainSize', Math.round(v))} size="sm" hideValue />
                   </div>
                   <div>
                     <label className="block font-mono text-text-muted text-[10px] mb-1">
                       {'OVERLAP: '}<span className="text-accent-secondary">{granular.grainOverlap}%</span>
                     </label>
-                    <input type="range" min="0" max="100" step="1" value={granular.grainOverlap}
-                      onChange={(e) => updateGranular('grainOverlap', parseInt(e.target.value))} className="w-full" />
+                    <Knob value={granular.grainOverlap} min={0} max={100} step={1} onChange={(v) => updateGranular('grainOverlap', Math.round(v))} size="sm" hideValue />
                   </div>
                   <div>
                     <label className="block font-mono text-text-muted text-[10px] mb-1">
                       {'DENSITY: '}<span className="text-accent-secondary">{granular.density}</span>
                     </label>
-                    <input type="range" min="1" max="16" step="1" value={granular.density}
-                      onChange={(e) => updateGranular('density', parseInt(e.target.value))} className="w-full" />
+                    <Knob value={granular.density} min={1} max={16} step={1} onChange={(v) => updateGranular('density', Math.round(v))} size="sm" hideValue />
                   </div>
                 </div>
                 <div className="grid grid-cols-3 gap-3">
@@ -2041,22 +2034,19 @@ export const SampleEditor: React.FC<SampleEditorProps> = ({ instrument, onChange
                     <label className="block font-mono text-text-muted text-[10px] mb-1">
                       {'SCAN: '}<span className="text-accent-secondary">{granular.scanPosition.toFixed(0)}%</span>
                     </label>
-                    <input type="range" min="0" max="100" step="0.1" value={granular.scanPosition}
-                      onChange={(e) => updateGranular('scanPosition', parseFloat(e.target.value))} className="w-full" />
+                    <Knob value={granular.scanPosition} min={0} max={100} step={0.1} onChange={(v) => updateGranular('scanPosition', v)} size="sm" hideValue />
                   </div>
                   <div>
                     <label className="block font-mono text-text-muted text-[10px] mb-1">
                       {'SPEED: '}<span className="text-accent-secondary">{granular.scanSpeed}%</span>
                     </label>
-                    <input type="range" min="-100" max="100" step="1" value={granular.scanSpeed}
-                      onChange={(e) => updateGranular('scanSpeed', parseInt(e.target.value))} className="w-full" />
+                    <Knob value={granular.scanSpeed} min={-100} max={100} step={1} onChange={(v) => updateGranular('scanSpeed', Math.round(v))} size="sm" hideValue />
                   </div>
                   <div>
                     <label className="block font-mono text-text-muted text-[10px] mb-1">
                       {'PITCH RND: '}<span className="text-accent-secondary">{granular.randomPitch}%</span>
                     </label>
-                    <input type="range" min="0" max="100" step="1" value={granular.randomPitch}
-                      onChange={(e) => updateGranular('randomPitch', parseInt(e.target.value))} className="w-full" />
+                    <Knob value={granular.randomPitch} min={0} max={100} step={1} onChange={(v) => updateGranular('randomPitch', Math.round(v))} size="sm" hideValue />
                   </div>
                 </div>
                 <label className="flex items-center gap-2 cursor-pointer">

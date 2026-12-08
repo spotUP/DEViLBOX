@@ -14,6 +14,7 @@ import { groupPresets, type PresetGroup } from '@lib/presets/presetGroups';
 import { getToneEngine } from '@engine/ToneEngine';
 
 import { API_URL } from '@lib/apiBase';
+import { Knob } from '@components/controls/Knob';
 
 // ---------------------------------------------------------------------------
 // Types
@@ -940,16 +941,7 @@ export const SuperColliderEditor: React.FC<Props> = ({ config, onChange }) => {
                             <X size={10} />
                           </button>
                         </div>
-                        <input
-                          type="range"
-                          min={param.min}
-                          max={param.max}
-                          step={step}
-                          value={param.value}
-                          onChange={(e) => handleParamChange(param.name, Number(e.target.value))}
-                          className="w-full h-1.5 appearance-none rounded cursor-pointer"
-                          style={{ accentColor: 'var(--color-accent, #7c3aed)' }}
-                        />
+                        <Knob value={param.value} min={param.min} max={param.max} step={step} onChange={(v) => handleParamChange(param.name, v)} size="sm" hideValue />
                         <div className="flex items-center gap-1 mt-0.5">
                           <input
                             type="number"

@@ -5,6 +5,7 @@ import { Globe, RefreshCw, AlertCircle, Sliders, ChevronDown } from 'lucide-reac
 import { CustomSelect } from '@components/common/CustomSelect';
 import type { InstrumentConfig, WAMConfig } from '@typedefs/instrument';
 import { WAM_SYNTH_PLUGINS, type WAMPluginEntry } from '@constants/wamPlugins';
+import { Knob } from '@components/controls/Knob';
 
 interface WAMControlsProps {
   instrument: InstrumentConfig;
@@ -367,15 +368,7 @@ export const WAMControls: React.FC<WAMControlsProps> = ({
                   <label className="text-xs text-text-secondary w-32 truncate" title={info.label || id}>
                     {info.label || id}
                   </label>
-                  <input
-                    type="range"
-                    min={min}
-                    max={max}
-                    step={step}
-                    value={value}
-                    onChange={(e) => handleParamChange(id, parseFloat(e.target.value))}
-                    className="flex-1 accent-accent-primary h-1.5"
-                  />
+                  <Knob value={value} min={min} max={max} step={step} onChange={(v) => handleParamChange(id, v)} size="sm" hideValue />
                   <span className="text-[10px] text-text-muted w-12 text-right font-mono">
                     {value.toFixed(2)}
                   </span>
