@@ -166,6 +166,7 @@ const Cinter4Controls = lazy(() => import('../controls/Cinter4Controls').then(m 
 import { CZ101PatchBrowser } from '../controls/CZ101PatchBrowser';
 import { FurnaceLoadInstrumentButton } from '../controls/FurnaceLoadInstrumentButton';
 import { FurnaceSaveInstrumentButtons } from '../controls/FurnaceSaveInstrumentButtons';
+import { Button } from '../../ui/Button';
 const KlysControls = lazy(() => import('../controls/KlysControls').then(m => ({ default: m.KlysControls })));
 const SonixControls = lazy(() => import('../controls/SonixControls').then(m => ({ default: m.SonixControls })));
 const GTUltraControls = lazy(() => import('../controls/GTUltraControls').then(m => ({ default: m.GTUltraControls })));
@@ -878,7 +879,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
             <FurnaceLoadInstrumentButton synthType={instrument.synthType} instrumentId={instrument.id} />
             <FurnaceSaveInstrumentButtons instrumentId={instrument.id} />
             {hasFurnaceHardware ? (
-              <button data-ui="button" aria-pressed={uiMode === 'hardware'}
+              <Button variant="default" size="sm" data-ui="button" aria-pressed={uiMode === 'hardware'}
                 onClick={() => setUIMode(uiMode === 'simple' ? 'hardware' : 'simple')}
                 className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
                   uiMode === 'hardware'
@@ -891,7 +892,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                 <span className="text-[10px] font-bold uppercase">
                   {uiMode === 'hardware' ? 'Hardware UI' : 'Simple UI'}
                 </span>
-              </button>
+              </Button>
             ) : null}
             </>
           }
@@ -1010,7 +1011,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           showHelpButton={false}
           customHeaderControls={
             <div className="flex items-center gap-2">
-              <button data-ui="button" aria-pressed={uiMode === 'hardware'}
+              <Button variant="default" size="sm" data-ui="button" aria-pressed={uiMode === 'hardware'}
                 className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
                   uiMode === 'hardware'
                     ? 'bg-accent-primary/20 text-accent-primary ring-1 ring-accent-primary/50'
@@ -1023,7 +1024,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                 <span className="text-[10px] font-bold uppercase tracking-tight">
                   {uiMode === 'hardware' ? 'HW' : 'SIMPLE'}
                 </span>
-              </button>
+              </Button>
             </div>
           }
         />
@@ -1872,7 +1873,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           onVizModeChange={setVizMode}
           customHeaderControls={
             <div className="flex items-center gap-2">
-              <button data-ui="button" aria-pressed={uiMode === 'hardware'}
+              <Button variant="default" size="sm" data-ui="button" aria-pressed={uiMode === 'hardware'}
                 className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
                   uiMode === 'hardware'
                     ? 'bg-accent-primary/20 text-accent-primary ring-1 ring-accent-primary/50'
@@ -1885,7 +1886,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                 <span className="text-[10px] font-bold uppercase tracking-tight">
                   {uiMode === 'hardware' ? 'HW' : 'SIMPLE'}
                 </span>
-              </button>
+              </Button>
             </div>
           }
         />
@@ -1922,11 +1923,11 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           vizMode={vizMode}
           onVizModeChange={setVizMode}
           customHeaderControls={
-            <button
+            <Button variant="default" size="sm"
               onClick={() => setSidViewMode(m => m === 'original' ? 'unified' : 'original')}
               aria-pressed={sidViewMode === 'unified'} data-ui="button"
               className={`px-2 py-0.5 text-[9px] rounded border transition-colors ${sidViewMode === 'unified' ? 'text-accent-success border-accent-success bg-accent-success/10' : 'text-text-muted border-dark-border'}`}
-            >SID</button>
+            >SID</Button>
           }
         />
         <Suspense fallback={<LoadingControls />}>
@@ -2152,16 +2153,16 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
 
                   <div className="flex items-center gap-2">
                     {/* Mode Toggle: Switch to Synth */}
-                    <button
+                    <Button variant="default" size="sm"
                       onClick={handleDisableSpeech}
                       className="p-1.5 rounded transition-all flex items-center gap-1.5 px-2 bg-dark-bgTertiary text-text-muted hover:text-accent-warning hover:bg-accent-warning/10 border border-dark-borderLight"
                       title="Switch to Synth Mode"
                     >
                       <Music size={14} />
                       <span className="text-[10px] font-bold uppercase">Synth</span>
-                    </button>
+                    </Button>
 
-                    <button
+                    <Button variant="default" size="sm"
                       onClick={() => handleChange({ isLive: !instrument.isLive })}
                       className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
                         instrument.isLive
@@ -2171,7 +2172,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                     >
                       <Radio size={14} />
                       <span className="text-[10px] font-bold uppercase">LIVE</span>
-                    </button>
+                    </Button>
 
                     <PresetDropdown
                       synthType={instrument.synthType}
@@ -2241,7 +2242,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <button
+                  <Button variant="default" size="sm"
                     onClick={() => handleChange({ isLive: !instrument.isLive })}
                     className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
                       instrument.isLive
@@ -2251,7 +2252,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                   >
                     <Radio size={14} />
                     <span className="text-[10px] font-bold uppercase">LIVE</span>
-                  </button>
+                  </Button>
 
                   <PresetDropdown
                     synthType={instrument.synthType}
@@ -2307,7 +2308,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <button
+                  <Button variant="default" size="sm"
                     onClick={() => handleChange({ isLive: !instrument.isLive })}
                     className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
                       instrument.isLive
@@ -2317,7 +2318,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                   >
                     <Radio size={14} />
                     <span className="text-[10px] font-bold uppercase">LIVE</span>
-                  </button>
+                  </Button>
 
                   <PresetDropdown
                     synthType={instrument.synthType}
@@ -2373,7 +2374,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <button
+                  <Button variant="default" size="sm"
                     onClick={() => handleChange({ isLive: !instrument.isLive })}
                     className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
                       instrument.isLive
@@ -2383,7 +2384,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                   >
                     <Radio size={14} />
                     <span className="text-[10px] font-bold uppercase">LIVE</span>
-                  </button>
+                  </Button>
 
                   <PresetDropdown
                     synthType={instrument.synthType}
@@ -2522,7 +2523,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           hideVisualization={true}
           customHeaderControls={
             hasHardware ? (
-              <button data-ui="button" aria-pressed={uiMode === 'hardware'}
+              <Button variant="default" size="sm" data-ui="button" aria-pressed={uiMode === 'hardware'}
                 onClick={() => setUIMode(uiMode === 'simple' ? 'hardware' : 'simple')}
                 className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
                   uiMode === 'hardware'
@@ -2535,7 +2536,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                 <span className="text-[10px] font-bold uppercase">
                   {uiMode === 'hardware' ? 'Hardware UI' : 'Simple UI'}
                 </span>
-              </button>
+              </Button>
             ) : undefined
           }
         />
@@ -2755,7 +2756,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           isBaking={isBaking}
           customHeaderControls={
             hasHardware ? (
-              <button data-ui="button" aria-pressed={uiMode === 'hardware'}
+              <Button variant="default" size="sm" data-ui="button" aria-pressed={uiMode === 'hardware'}
                 onClick={() => setUIMode(uiMode === 'simple' ? 'hardware' : 'simple')}
                 className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
                   uiMode === 'hardware'
@@ -2768,7 +2769,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                 <span className="text-[10px] font-bold uppercase">
                   {uiMode === 'hardware' ? 'Hardware UI' : 'Simple UI'}
                 </span>
-              </button>
+              </Button>
             ) : undefined
           }
           customHeader={
@@ -2786,7 +2787,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
 
                 <div className="flex items-center gap-2">
                   {hasHardware && (
-                    <button data-ui="button" aria-pressed={uiMode === 'hardware'}
+                    <Button variant="default" size="sm" data-ui="button" aria-pressed={uiMode === 'hardware'}
                       onClick={() => setUIMode(uiMode === 'simple' ? 'hardware' : 'simple')}
                       className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
                         uiMode === 'hardware'
@@ -2797,10 +2798,10 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                     >
                       {uiMode === 'hardware' ? <Cpu size={14} /> : <Monitor size={14} />}
                       <span className="text-[10px] font-bold uppercase">{uiMode === 'hardware' ? 'Simple' : 'Hardware'}</span>
-                    </button>
+                    </Button>
                   )}
 
-                  <button
+                  <Button variant="default" size="sm"
                     onClick={() => handleChange({ isLive: !instrument.isLive })}
                     className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
                       instrument.isLive
@@ -2810,7 +2811,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                   >
                     <Radio size={14} />
                     <span className="text-[10px] font-bold uppercase">LIVE</span>
-                  </button>
+                  </Button>
 
                   <PresetDropdown
                     synthType={instrument.synthType}
@@ -3077,7 +3078,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           isBaking={isBaking}
           customHeaderControls={
             <div className="flex items-center gap-2">
-              <button data-ui="button" aria-pressed={uiMode === 'hardware'}
+              <Button variant="default" size="sm" data-ui="button" aria-pressed={uiMode === 'hardware'}
                 className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
                   uiMode === 'hardware'
                     ? 'bg-accent-primary/20 text-accent-primary ring-1 ring-accent-primary/50'
@@ -3090,7 +3091,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                 <span className="text-[10px] font-bold uppercase tracking-tight">
                   {uiMode === 'hardware' ? 'HW' : 'SIMPLE'}
                 </span>
-              </button>
+              </Button>
             </div>
           }
         />
@@ -3153,7 +3154,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           isBaking={isBaking}
           customHeaderControls={
             <div className="flex items-center gap-2">
-              <button data-ui="button" aria-pressed={uiMode === 'hardware'}
+              <Button variant="default" size="sm" data-ui="button" aria-pressed={uiMode === 'hardware'}
                 className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
                   uiMode === 'hardware'
                     ? 'bg-accent-primary/20 text-accent-primary ring-1 ring-accent-primary/50'
@@ -3166,7 +3167,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                 <span className="text-[10px] font-bold uppercase tracking-tight">
                   {uiMode === 'hardware' ? 'HW' : 'SIMPLE'}
                 </span>
-              </button>
+              </Button>
             </div>
           }
         />
@@ -3297,7 +3298,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
 
                 <div className="flex items-center gap-2">
                   {/* Native/Visual UI Toggle */}
-                  <button
+                  <Button variant="default" size="sm"
                     onClick={() => setVstUiMode(vstUiMode === 'custom' ? 'generic' : 'custom')}
                     className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
                       vstUiMode === 'custom'
@@ -3310,9 +3311,9 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                     <span className="text-[10px] font-bold uppercase">
                       {vstUiMode === 'custom' ? 'Custom' : 'Generic'}
                     </span>
-                  </button>
+                  </Button>
 
-                  <button
+                  <Button variant="default" size="sm"
                     onClick={() => handleChange({ isLive: !instrument.isLive })}
                     className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
                       instrument.isLive
@@ -3322,7 +3323,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                   >
                     <Radio size={14} />
                     <span className="text-[10px] font-bold uppercase">LIVE</span>
-                  </button>
+                  </Button>
 
                   <PresetDropdown
                     synthType={instrument.synthType}
@@ -3387,7 +3388,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
 
                 <div className="flex items-center gap-2">
                   {/* Native/Visual UI Toggle */}
-                  <button
+                  <Button variant="default" size="sm"
                     onClick={() => setVstUiMode(vstUiMode === 'custom' ? 'generic' : 'custom')}
                     className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
                       vstUiMode === 'custom'
@@ -3400,9 +3401,9 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                     <span className="text-[10px] font-bold uppercase">
                       {vstUiMode === 'custom' ? 'Custom' : 'Generic'}
                     </span>
-                  </button>
+                  </Button>
 
-                  <button
+                  <Button variant="default" size="sm"
                     onClick={() => handleChange({ isLive: !instrument.isLive })}
                     className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
                       instrument.isLive
@@ -3412,7 +3413,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                   >
                     <Radio size={14} />
                     <span className="text-[10px] font-bold uppercase">LIVE</span>
-                  </button>
+                  </Button>
 
                   <PresetDropdown
                     synthType={instrument.synthType}
@@ -3476,7 +3477,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <button data-ui="button" aria-pressed={vstUiMode === 'custom'}
+                  <Button variant="default" size="sm" data-ui="button" aria-pressed={vstUiMode === 'custom'}
                     onClick={() => setVstUiMode(vstUiMode === 'custom' ? 'generic' : 'custom')}
                     className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
                       vstUiMode === 'custom'
@@ -3489,9 +3490,9 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                     <span className="text-[10px] font-bold uppercase">
                       {vstUiMode === 'custom' ? 'Custom' : 'Generic'}
                     </span>
-                  </button>
+                  </Button>
 
-                  <button
+                  <Button variant="default" size="sm"
                     onClick={() => handleChange({ isLive: !instrument.isLive })}
                     className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
                       instrument.isLive
@@ -3501,7 +3502,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                   >
                     <Radio size={14} />
                     <span className="text-[10px] font-bold uppercase">LIVE</span>
-                  </button>
+                  </Button>
 
                   <PresetDropdown
                     synthType={instrument.synthType}
@@ -3565,7 +3566,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <button data-ui="button" aria-pressed={vstUiMode === 'custom'}
+                  <Button variant="default" size="sm" data-ui="button" aria-pressed={vstUiMode === 'custom'}
                     onClick={() => setVstUiMode(vstUiMode === 'custom' ? 'generic' : 'custom')}
                     className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
                       vstUiMode === 'custom'
@@ -3578,9 +3579,9 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                     <span className="text-[10px] font-bold uppercase">
                       {vstUiMode === 'custom' ? 'Custom' : 'Generic'}
                     </span>
-                  </button>
+                  </Button>
 
-                  <button
+                  <Button variant="default" size="sm"
                     onClick={() => handleChange({ isLive: !instrument.isLive })}
                     className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
                       instrument.isLive
@@ -3590,7 +3591,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                   >
                     <Radio size={14} />
                     <span className="text-[10px] font-bold uppercase">LIVE</span>
-                  </button>
+                  </Button>
 
                   <PresetDropdown
                     synthType={instrument.synthType}
@@ -3654,7 +3655,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                 </div>
 
                 <div className="flex items-center gap-2">
-                  <button
+                  <Button variant="default" size="sm"
                     onClick={() => setVstUiMode(vstUiMode === 'custom' ? 'generic' : 'custom')}
                     className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
                       vstUiMode === 'custom'
@@ -3667,9 +3668,9 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                     <span className="text-[10px] font-bold uppercase">
                       {vstUiMode === 'custom' ? 'Custom' : 'Generic'}
                     </span>
-                  </button>
+                  </Button>
 
-                  <button
+                  <Button variant="default" size="sm"
                     onClick={() => handleChange({ isLive: !instrument.isLive })}
                     className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
                       instrument.isLive
@@ -3679,7 +3680,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                   >
                     <Radio size={14} />
                     <span className="text-[10px] font-bold uppercase">LIVE</span>
-                  </button>
+                  </Button>
 
                   <PresetDropdown
                     synthType={instrument.synthType}
@@ -3730,8 +3731,8 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           isBaking={isBaking}
           customHeaderControls={
             hasHW ? (
-              <button data-ui="button" aria-pressed={uiMode === 'hardware'}
-                className={`flex items-center gap-1 px-2 py-1 rounded text-xs font-bold uppercase transition-colors ${
+              <Button variant="default" size="sm" data-ui="button" aria-pressed={uiMode === 'hardware'}
+                className={`flex items-center gap-1 px-2 py-1 rounded text-xs uppercase transition-colors ${
                   uiMode === 'hardware'
                     ? 'bg-accent-primary text-text-primary'
                     : 'bg-dark-bgHover text-text-secondary hover:bg-dark-bgHover'
@@ -3743,7 +3744,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
                 <span className="hidden sm:inline">
                   {uiMode === 'hardware' ? 'Hardware UI' : 'Simple UI'}
                 </span>
-              </button>
+              </Button>
             ) : undefined
           }
         />

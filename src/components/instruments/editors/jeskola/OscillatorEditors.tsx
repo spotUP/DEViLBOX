@@ -4,6 +4,7 @@ import { Drum, AudioWaveform, Phone, Bomb } from 'lucide-react';
 import { SectionHeader, useBuzzmachineParam } from './shared';
 import type { GeneratorEditorProps } from './shared';
 
+import { Button } from '../../../ui/Button';
 // ============================================================================
 // JESKOLA TRILOK - 3-Voice Drum Machine
 // ============================================================================
@@ -221,11 +222,11 @@ export const CyanPhaseDTMFEditor: React.FC<GeneratorEditorProps> = ({ config, on
           <SectionHeader color="var(--color-accent-highlight)" title="Digit" />
           <div className="grid grid-cols-4 gap-2">
             {digitLabels.map((label, idx) => (
-              <button data-ui="button" aria-pressed={digit === idx}
+              <Button variant="default" size="sm" data-ui="button" aria-pressed={digit === idx}
                 key={idx}
                 onClick={() => updateParam(0, idx)}
                 className={`
-                  py-3 rounded-lg font-bold text-lg transition-all
+                  py-3 rounded-lg text-lg transition-all
                   ${digit === idx
                     ? 'bg-accent-highlight/20 text-accent-highlight ring-2 ring-accent-highlight'
                     : 'bg-dark-bgTertiary text-text-secondary hover:text-text-secondary hover:bg-dark-bgHover'
@@ -233,7 +234,7 @@ export const CyanPhaseDTMFEditor: React.FC<GeneratorEditorProps> = ({ config, on
                 `}
               >
                 {label}
-              </button>
+              </Button>
             ))}
           </div>
         </section>
@@ -346,7 +347,7 @@ export const ElenzilFrequencyBombEditor: React.FC<GeneratorEditorProps> = ({ con
           {/* Unit Selector */}
           <div className="flex justify-center mt-4 gap-1">
             {[1, 2, 3, 4].map((unit) => (
-              <button
+              <Button variant="default" size="sm"
                 key={unit}
                 onClick={() => updateParam(6, unit)}
                 className={`
@@ -358,7 +359,7 @@ export const ElenzilFrequencyBombEditor: React.FC<GeneratorEditorProps> = ({ con
                 `}
               >
                 {unitLabels[unit]}
-              </button>
+              </Button>
             ))}
           </div>
         </section>
@@ -368,11 +369,11 @@ export const ElenzilFrequencyBombEditor: React.FC<GeneratorEditorProps> = ({ con
           <SectionHeader color="var(--color-error)" title="Waveform" />
           <div className="flex gap-2 mb-4">
             {waveLabels.map((label, idx) => (
-              <button
+              <Button variant="default" size="sm"
                 key={idx}
                 onClick={() => updateParam(8, idx)}
                 className={`
-                  flex-1 py-2 rounded-lg font-bold text-xs transition-all
+                  flex-1 py-2 rounded-lg text-xs transition-all
                   ${wave === idx
                     ? 'bg-accent-error/20 text-accent-error ring-1 ring-accent-error'
                     : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary'
@@ -380,7 +381,7 @@ export const ElenzilFrequencyBombEditor: React.FC<GeneratorEditorProps> = ({ con
                 `}
               >
                 {label}
-              </button>
+              </Button>
             ))}
           </div>
           <div className="flex flex-wrap gap-3 items-end">

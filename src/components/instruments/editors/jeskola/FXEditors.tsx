@@ -4,6 +4,7 @@ import { Waves, Zap } from 'lucide-react';
 import { SectionHeader, useBuzzmachineParam } from './shared';
 import type { GeneratorEditorProps } from './shared';
 
+import { Button } from '../../../ui/Button';
 // ============================================================================
 // JESKOLA DELAY - Mono Delay
 // ============================================================================
@@ -48,7 +49,7 @@ export const JeskolaDelayEditor: React.FC<GeneratorEditorProps> = ({ config, onC
           </div>
           <div className="flex justify-center mt-4 gap-1">
             {unitLabels.map((label, idx) => (
-              <button data-ui="button" aria-pressed={lengthUnit === idx} key={idx} onClick={() => updateParam(3, idx)} className={`px-2 py-1 text-xs rounded font-medium transition-all ${lengthUnit === idx ? 'bg-accent-primary/20 text-accent-primary ring-1 ring-accent-primary' : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary'}`}>{label}</button>
+              <Button variant="default" size="sm" data-ui="button" aria-pressed={lengthUnit === idx} key={idx} onClick={() => updateParam(3, idx)} className={`px-2 py-1 text-xs rounded font-medium transition-all ${lengthUnit === idx ? 'bg-accent-primary/20 text-accent-primary ring-1 ring-accent-primary' : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary'}`}>{label}</Button>
             ))}
           </div>
         </section>
@@ -57,7 +58,7 @@ export const JeskolaDelayEditor: React.FC<GeneratorEditorProps> = ({ config, onC
           <div className="flex flex-wrap gap-3 items-end">
             <div className="flex flex-col items-center gap-2">
               <span className="text-xs text-text-secondary">Dry Thru</span>
-              <button data-ui="button" aria-pressed={dryThru === 1} onClick={() => updateParam(0, dryThru === 1 ? 0 : 1)} className={`px-4 py-2 rounded-lg font-bold text-sm transition-all ${dryThru === 1 ? 'bg-accent-highlight/20 text-accent-highlight ring-1 ring-accent-highlight' : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary'}`}>{dryThru === 1 ? 'ON' : 'OFF'}</button>
+              <Button variant="default" size="sm" data-ui="button" aria-pressed={dryThru === 1} onClick={() => updateParam(0, dryThru === 1 ? 0 : 1)} className={`px-4 py-2 rounded-lg text-sm transition-all ${dryThru === 1 ? 'bg-accent-highlight/20 text-accent-highlight ring-1 ring-accent-highlight' : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary'}`}>{dryThru === 1 ? 'ON' : 'OFF'}</Button>
             </div>
             <Knob value={feedback} min={0} max={128} onChange={(v) => updateParam(4, Math.round(v))} label="Feedback" color="var(--color-accent-highlight)" formatValue={(v) => `${Math.round((v / 128) * 100)}%`} />
             <Knob value={wetOut} min={0} max={128} onChange={(v) => updateParam(5, Math.round(v))} label="Wet" color="var(--color-accent-highlight)" formatValue={(v) => `${Math.round((v / 128) * 100)}%`} />
@@ -114,7 +115,7 @@ export const JeskolaCrossDelayEditor: React.FC<GeneratorEditorProps> = ({ config
           </div>
           <div className="flex justify-center mt-4 gap-1">
             {unitLabels.map((label, idx) => (
-              <button data-ui="button" aria-pressed={lengthUnit === idx} key={idx} onClick={() => updateParam(5, idx)} className={`px-2 py-1 text-xs rounded font-medium transition-all ${lengthUnit === idx ? 'bg-accent-secondary/20 text-accent-secondary ring-1 ring-accent-secondary' : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary'}`}>{label}</button>
+              <Button variant="default" size="sm" data-ui="button" aria-pressed={lengthUnit === idx} key={idx} onClick={() => updateParam(5, idx)} className={`px-2 py-1 text-xs rounded font-medium transition-all ${lengthUnit === idx ? 'bg-accent-secondary/20 text-accent-secondary ring-1 ring-accent-secondary' : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary'}`}>{label}</Button>
             ))}
           </div>
         </section>
@@ -123,7 +124,7 @@ export const JeskolaCrossDelayEditor: React.FC<GeneratorEditorProps> = ({ config
           <div className="flex flex-wrap gap-3 items-end">
             <div className="flex flex-col items-center gap-2">
               <span className="text-xs text-text-secondary">Dry Thru</span>
-              <button data-ui="button" aria-pressed={dryThru === 1} onClick={() => updateParam(0, dryThru === 1 ? 0 : 1)} className={`px-4 py-2 rounded-lg font-bold text-sm transition-all ${dryThru === 1 ? 'bg-accent-secondary/20 text-accent-secondary ring-1 ring-accent-secondary' : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary'}`}>{dryThru === 1 ? 'ON' : 'OFF'}</button>
+              <Button variant="default" size="sm" data-ui="button" aria-pressed={dryThru === 1} onClick={() => updateParam(0, dryThru === 1 ? 0 : 1)} className={`px-4 py-2 rounded-lg text-sm transition-all ${dryThru === 1 ? 'bg-accent-secondary/20 text-accent-secondary ring-1 ring-accent-secondary' : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary'}`}>{dryThru === 1 ? 'ON' : 'OFF'}</Button>
             </div>
             <Knob value={feedback} min={0} max={128} onChange={(v) => updateParam(6, Math.round(v))} label="Feedback" color="var(--color-accent-secondary)" formatValue={(v) => `${Math.round((v / 128) * 100)}%`} />
             <Knob value={wetOut} min={0} max={128} onChange={(v) => updateParam(7, Math.round(v))} label="Wet" color="var(--color-accent-secondary)" formatValue={(v) => `${Math.round((v / 128) * 100)}%`} />

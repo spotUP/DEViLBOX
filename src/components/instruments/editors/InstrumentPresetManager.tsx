@@ -12,6 +12,7 @@ import { EditorHeader, type VizMode } from '../shared/EditorHeader';
 import { PresetDropdown } from '../presets/PresetDropdown';
 import { Box, Drum, Megaphone, Zap, Radio, Mic } from 'lucide-react';
 
+import { Button } from '../../ui/Button';
 export interface SynthHeaderProps {
   instrument: InstrumentConfig;
   handleChange: (updates: Partial<InstrumentConfig>) => void;
@@ -60,7 +61,7 @@ export const SpaceLaserHeader: React.FC<SynthHeaderProps> = ({
             </div>
             
             <div className="flex items-center gap-2">
-              <button
+              <Button variant="default" size="sm"
                 onClick={() => handleChange({ isLive: !instrument.isLive })}
                 className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
                   instrument.isLive
@@ -70,7 +71,7 @@ export const SpaceLaserHeader: React.FC<SynthHeaderProps> = ({
               >
                 <Radio size={14} />
                 <span className="text-[10px] font-bold uppercase">LIVE</span>
-              </button>
+              </Button>
 
               <PresetDropdown
                 synthType={instrument.synthType}
@@ -126,16 +127,16 @@ export const V2Header: React.FC<SynthHeaderProps> = ({
 
             <div className="flex items-center gap-2">
               {/* Mode Toggle: Switch to Speech */}
-              <button
+              <Button variant="default" size="sm"
                 onClick={handleEnableSpeech}
                 className="p-1.5 rounded transition-all flex items-center gap-1.5 px-2 bg-dark-bgTertiary text-text-muted hover:text-accent-warning hover:bg-accent-warning/10 border border-dark-borderLight"
                 title="Switch to Speech Mode"
               >
                 <Mic size={14} />
                 <span className="text-[10px] font-bold uppercase">Speech</span>
-              </button>
+              </Button>
 
-              <button
+              <Button variant="default" size="sm"
                 onClick={() => handleChange({ isLive: !instrument.isLive })}
                 className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
                   instrument.isLive
@@ -145,7 +146,7 @@ export const V2Header: React.FC<SynthHeaderProps> = ({
               >
                 <Radio size={14} />
                 <span className="text-[10px] font-bold uppercase">LIVE</span>
-              </button>
+              </Button>
 
               <PresetDropdown
                 synthType={instrument.synthType}
@@ -196,7 +197,7 @@ export const DubSirenHeader: React.FC<SynthHeaderProps> = ({
             </div>
 
             <div className="flex items-center gap-2">
-              <button
+              <Button variant="default" size="sm"
                 onClick={() => handleChange({ isLive: !instrument.isLive })}
                 className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
                   instrument.isLive
@@ -206,7 +207,7 @@ export const DubSirenHeader: React.FC<SynthHeaderProps> = ({
               >
                 <Radio size={14} />
                 <span className="text-[10px] font-bold uppercase">LIVE</span>
-              </button>
+              </Button>
 
               <PresetDropdown
                 synthType={instrument.synthType}
@@ -257,7 +258,7 @@ export const SynareHeader: React.FC<SynthHeaderProps> = ({
             </div>
 
             <div className="flex items-center gap-2">
-              <button
+              <Button variant="default" size="sm"
                 onClick={() => handleChange({ isLive: !instrument.isLive })}
                 className={`p-1.5 rounded transition-all flex items-center gap-1.5 px-2 ${
                   instrument.isLive
@@ -267,7 +268,7 @@ export const SynareHeader: React.FC<SynthHeaderProps> = ({
               >
                 <Radio size={14} />
                 <span className="text-[10px] font-bold uppercase">LIVE</span>
-              </button>
+              </Button>
 
               <PresetDropdown
                 synthType={instrument.synthType}

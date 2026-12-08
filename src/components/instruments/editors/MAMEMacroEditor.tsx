@@ -22,6 +22,7 @@ import { getToneEngine } from '@engine/ToneEngine';
 import { MacroType } from '@engine/mame/MAMEMacroTypes';
 import { useInstrumentColors } from '@/hooks/useInstrumentColors';
 
+import { Button } from '../../ui/Button';
 // ============================================================================
 // TYPES
 // ============================================================================
@@ -382,33 +383,33 @@ function SingleMacroEditor({
         </span>
         <div className="flex items-center gap-1">
           <span className="text-[9px] text-text-muted">{length} steps</span>
-          <button
+          <Button variant="default" size="sm"
             onClick={addStep}
             className="px-1 py-0.5 text-[9px] bg-dark-bgSecondary hover:bg-dark-border rounded"
             title="Add step"
-          >+</button>
-          <button
+          >+</Button>
+          <Button variant="default" size="sm"
             onClick={removeStep}
             className="px-1 py-0.5 text-[9px] bg-dark-bgSecondary hover:bg-dark-border rounded"
             title="Remove step"
-          >-</button>
-          <button
+          >-</Button>
+          <Button variant="ghost" size="sm"
             onClick={setLoopPoint}
             className="px-1 py-0.5 text-[9px] bg-accent-success/30 hover:bg-accent-success/30 rounded"
             title="Set loop point"
-          >L</button>
-          <button
+          >L</Button>
+          <Button variant="ghost" size="sm"
             onClick={setReleasePoint}
             className="px-1 py-0.5 text-[9px] bg-accent-warning/30 hover:bg-accent-warning/30 rounded"
             title="Set release point"
-          >R</button>
-          <button
+          >R</Button>
+          <Button variant="ghost" size="sm"
             onClick={clearMacro}
             className="px-1 py-0.5 text-[9px] bg-accent-error/30 hover:bg-accent-error/30 rounded"
             title="Clear"
           >
             <Trash2 size={10} />
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -577,23 +578,23 @@ export function MAMEMacroEditor({
                 {/* Preset dropdown */}
                 {presets.length > 0 && (
                   <div className="relative">
-                    <button data-ui="button"
+                    <Button variant="default" size="sm" data-ui="button"
                       onClick={() => setPresetMenuOpen(presetMenuOpen === type ? null : type)}
                       className="text-[9px] px-1.5 py-0.5 bg-dark-bgSecondary hover:bg-dark-border rounded flex items-center gap-0.5"
                     >
                       Presets
                       <ChevronDown size={8} />
-                    </button>
+                    </Button>
                     {presetMenuOpen === type && (
                       <div className="absolute top-full right-0 mt-1 bg-dark-bg border border-dark-border rounded shadow-lg z-10 min-w-[120px]">
                         {presets.map(key => (
-                          <button
+                          <Button variant="default" size="sm"
                             key={key}
                             onClick={() => applyPreset(type, key)}
                             className="block w-full text-left px-3 py-1.5 text-[10px] hover:bg-dark-bgSecondary"
                           >
                             {MACRO_PRESETS[key].name}
-                          </button>
+                          </Button>
                         ))}
                       </div>
                     )}

@@ -19,6 +19,7 @@ import { RotateCcw, Plus, Minus, Repeat, Flag, Zap } from 'lucide-react';
 import { resolveColor } from '@components/ui/controlColor';
 import { macroCode, type MacroRange } from '@/lib/furnace/chipMacroProfiles';
 
+import { Button } from '../../ui/Button';
 // ── Types ──────────────────────────────────────────────────────────────────────
 
 interface MacroEditorProps {
@@ -541,41 +542,41 @@ export const MacroEditor: React.FC<MacroEditorProps> = ({
           </label>}
 
           {/* Step count */}
-          <button onClick={removeStep}
+          <Button variant="ghost" size="sm" onClick={removeStep}
             className="p-1 text-text-muted hover:text-text-primary hover:bg-dark-border/50 rounded"
             title="Remove step">
             <Minus size={12} />
-          </button>
-          <button onClick={addStep}
+          </Button>
+          <Button variant="ghost" size="sm" onClick={addStep}
             className="p-1 text-text-muted hover:text-text-primary hover:bg-dark-border/50 rounded"
             title="Add step">
             <Plus size={12} />
-          </button>
+          </Button>
 
           {/* Loop */}
-          <button data-ui="button" aria-pressed={isSettingLoop}
+          <Button variant="ghost" size="sm" data-ui="button" aria-pressed={isSettingLoop}
             onClick={() => { setIsSettingLoop(!isSettingLoop); setIsSettingRelease(false); }}
             className={`p-1 rounded transition-colors ${
               isSettingLoop ? 'bg-accent-highlight text-text-inverse' : 'text-accent-highlight hover:bg-accent-highlight/20'
             }`}
             title={isSettingLoop ? 'Click canvas to set loop point' : 'Set loop point'}>
             <Repeat size={12} />
-          </button>
+          </Button>
 
           {/* Release */}
-          {allowRelease && <button
+          {allowRelease && <Button variant="danger" size="sm"
             onClick={() => { setIsSettingRelease(!isSettingRelease); setIsSettingLoop(false); }}
             className={`p-1 rounded transition-colors ${
               isSettingRelease ? 'bg-accent-error text-text-inverse' : 'text-accent-error hover:bg-accent-error/20'
             }`}
             title={isSettingRelease ? 'Click canvas to set release point' : 'Set release point'}>
             <Flag size={12} />
-          </button>}
+          </Button>}
 
           {/* Preset patterns */}
           {presets.length > 0 && (
             <div className="relative">
-              <button
+              <Button variant="ghost" size="sm"
                 onClick={() => setShowPresets(!showPresets)}
                 className={`p-1 rounded transition-colors ${
                   showPresets
@@ -584,20 +585,20 @@ export const MacroEditor: React.FC<MacroEditorProps> = ({
                 }`}
                 title="Preset patterns">
                 <Zap size={12} />
-              </button>
+              </Button>
               {showPresets && (
                 <div className="absolute top-full right-0 mt-1 bg-dark-bg border border-dark-border rounded-lg shadow-xl z-30 min-w-[130px]">
                   <div className="px-2 py-1 text-[9px] text-text-muted font-mono uppercase border-b border-dark-border">
                     Patterns
                   </div>
                   {presets.map((preset, i) => (
-                    <button
+                    <Button variant="default" size="sm"
                       key={i}
                       onClick={() => applyPreset(preset)}
                       className="w-full px-3 py-1.5 text-left text-[10px] font-mono text-text-primary hover:bg-dark-bgSecondary flex items-center justify-between gap-4">
                       <span>{preset.name}</span>
                       <span className="text-text-muted text-[9px]">{preset.data.length}st</span>
-                    </button>
+                    </Button>
                   ))}
                 </div>
               )}
@@ -605,11 +606,11 @@ export const MacroEditor: React.FC<MacroEditorProps> = ({
           )}
 
           {/* Reset */}
-          <button onClick={resetMacro}
+          <Button variant="ghost" size="sm" onClick={resetMacro}
             className="p-1 text-text-muted hover:text-text-primary hover:bg-dark-border/50 rounded"
             title="Reset macro">
             <RotateCcw size={12} />
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -649,23 +650,23 @@ export const MacroEditor: React.FC<MacroEditorProps> = ({
         {/* Bottom info bar */}
         <div className="absolute bottom-0 left-0 right-0 flex items-center gap-4 px-2 py-0.5 bg-dark-bg/80 text-[9px] font-mono">
           {macro.loop >= 0 ? (
-            <button
+            <Button variant="ghost" size="sm"
               onClick={() => onChange({ ...macro, loop: -1 })}
               className="flex items-center gap-1 text-accent-highlight hover:text-accent-highlight/80">
               <Repeat size={9} /> Loop@{macro.loop}
               <span className="text-text-muted ml-0.5">×</span>
-            </button>
+            </Button>
           ) : (
             <span className="text-text-muted">No loop</span>
           )}
 
           {macro.release >= 0 ? (
-            <button
+            <Button variant="ghost" size="sm"
               onClick={() => onChange({ ...macro, release: -1 })}
               className="flex items-center gap-1 text-accent-error hover:text-accent-error/80">
               <Flag size={9} /> Release@{macro.release}
               <span className="text-text-muted ml-0.5">×</span>
-            </button>
+            </Button>
           ) : allowRelease ? (
             <span className="text-text-muted">No release</span>
           ) : null}
@@ -775,13 +776,13 @@ export const MacroListEditor: React.FC<MacroListEditorProps> = ({
                   <span className="text-[9px] text-accent-warning">▶ {playbackPositions[macroCode(macro)]}</span>
                 )}
               </div>
-              <button
+              <Button variant="ghost" size="sm"
                 onClick={() => removeMacro(index)}
                 className="text-accent-error hover:text-text-primary text-xs px-1 hover:bg-accent-error/10 rounded"
                 aria-label="Remove macro"
               >
                 ×
-              </button>
+              </Button>
             </div>
 
             {/* Always-visible editor */}
@@ -807,7 +808,7 @@ export const MacroListEditor: React.FC<MacroListEditorProps> = ({
       {/* Add macro — click-toggle dropdown */}
       {availableTypes.length > 0 && (
         <div className="relative">
-          <button data-ui="button"
+          <Button variant="default" size="sm" data-ui="button"
             onClick={() => setShowAddMenu(!showAddMenu)}
             className={`w-full py-1.5 border border-dashed rounded-lg text-xs font-mono flex items-center justify-center gap-2 transition-colors ${
               showAddMenu
@@ -817,11 +818,11 @@ export const MacroListEditor: React.FC<MacroListEditorProps> = ({
           >
             <Plus size={14} />
             Add Macro
-          </button>
+          </Button>
           {showAddMenu && (
             <div className="absolute top-full left-0 right-0 mt-1 bg-dark-bg border border-dark-border rounded-lg shadow-xl z-10 max-h-52 overflow-y-auto">
               {availableTypes.map(({ type, name }) => (
-                <button
+                <Button variant="default" size="sm"
                   key={type}
                   onClick={() => addMacro(type)}
                   className="w-full px-3 py-2 text-left text-xs font-mono text-text-primary hover:bg-dark-bgSecondary flex items-center gap-2"
@@ -831,7 +832,7 @@ export const MacroListEditor: React.FC<MacroListEditorProps> = ({
                     style={{ backgroundColor: getMacroColor(type) }}
                   />
                   {name}
-                </button>
+                </Button>
               ))}
             </div>
           )}

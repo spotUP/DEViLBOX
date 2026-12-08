@@ -5,6 +5,7 @@ import { SectionHeader, useBuzzmachineParam } from './shared';
 import type { GeneratorEditorProps } from './shared';
 import { CustomSelect } from '@components/common/CustomSelect';
 
+import { Button } from '../../../ui/Button';
 // ============================================================================
 // MADBRAIN 4FM2F - 4-Operator FM Synthesizer
 // ============================================================================
@@ -222,11 +223,11 @@ export const MadBrainDynamite6Editor: React.FC<GeneratorEditorProps> = ({ config
           <SectionHeader color="var(--color-warning)" title="Routing" />
           <div className="flex flex-wrap gap-1 justify-center">
             {routingLabels.map((label, idx) => (
-              <button
+              <Button variant="default" size="sm"
                 key={idx}
                 onClick={() => updateParam(5, idx)}
                 className={`
-                  w-10 h-10 rounded-lg font-bold text-sm transition-all
+                  w-10 h-10 rounded-lg text-sm transition-all
                   ${routing === idx
                     ? 'bg-accent-warning/20 text-accent-warning ring-1 ring-accent-warning'
                     : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary'
@@ -234,7 +235,7 @@ export const MadBrainDynamite6Editor: React.FC<GeneratorEditorProps> = ({ config
                 `}
               >
                 {label}
-              </button>
+              </Button>
             ))}
           </div>
         </section>
@@ -291,11 +292,11 @@ export const MakkM3Editor: React.FC<GeneratorEditorProps> = ({ config, onChange 
           <SectionHeader color="var(--color-success)" title="Oscillator 1" />
           <div className="flex gap-2 mb-3">
             {waveLabels.map((label, idx) => (
-              <button
+              <Button variant="default" size="sm"
                 key={idx}
                 onClick={() => updateParam(0, idx)}
                 className={`
-                  flex-1 py-1.5 rounded text-xs font-bold transition-all
+                  flex-1 py-1.5 rounded text-xs transition-all
                   ${osc1Wave === idx
                     ? 'bg-accent-success/20 text-accent-success ring-1 ring-accent-success'
                     : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary'
@@ -303,7 +304,7 @@ export const MakkM3Editor: React.FC<GeneratorEditorProps> = ({ config, onChange 
                 `}
               >
                 {label}
-              </button>
+              </Button>
             ))}
           </div>
           <div className="flex justify-center">
@@ -325,11 +326,11 @@ export const MakkM3Editor: React.FC<GeneratorEditorProps> = ({ config, onChange 
           <SectionHeader color="var(--color-accent-highlight)" title="Oscillator 2" />
           <div className="flex gap-2 mb-3">
             {waveLabels.map((label, idx) => (
-              <button
+              <Button variant="default" size="sm"
                 key={idx}
                 onClick={() => updateParam(2, idx)}
                 className={`
-                  flex-1 py-1.5 rounded text-xs font-bold transition-all
+                  flex-1 py-1.5 rounded text-xs transition-all
                   ${osc2Wave === idx
                     ? 'bg-accent-success/20 text-accent-success ring-1 ring-accent-success'
                     : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary'
@@ -337,7 +338,7 @@ export const MakkM3Editor: React.FC<GeneratorEditorProps> = ({ config, onChange 
                 `}
               >
                 {label}
-              </button>
+              </Button>
             ))}
           </div>
           <div className="flex flex-wrap gap-3 items-end">
@@ -381,11 +382,11 @@ export const MakkM3Editor: React.FC<GeneratorEditorProps> = ({ config, onChange 
           <SectionHeader color="var(--color-success)" title="Mix & Sub" />
           <div className="flex gap-1 mb-3 flex-wrap">
             {mixTypeLabels.map((label, idx) => (
-              <button
+              <Button variant="default" size="sm"
                 key={idx}
                 onClick={() => updateParam(5, idx)}
                 className={`
-                  px-2 py-1 rounded text-xs font-bold transition-all
+                  px-2 py-1 rounded text-xs transition-all
                   ${mixType === idx
                     ? 'bg-accent-success/20 text-accent-success ring-1 ring-accent-success'
                     : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary'
@@ -393,7 +394,7 @@ export const MakkM3Editor: React.FC<GeneratorEditorProps> = ({ config, onChange 
                 `}
               >
                 {label}
-              </button>
+              </Button>
             ))}
           </div>
           <div className="flex flex-wrap gap-3 items-end">
@@ -524,13 +525,13 @@ export const MakkM4Editor: React.FC<GeneratorEditorProps> = ({ config, onChange 
         <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
           <div className="flex items-center justify-between mb-4">
             <SectionHeader color="var(--color-accent-secondary)" title="Oscillators" />
-            <button data-ui="button"
+            <Button variant="ghost" size="sm" data-ui="button"
               onClick={() => fileInputRef.current?.click()}
-              className="flex items-center gap-1.5 px-2 py-1 bg-accent-primary/20 text-accent-primary border border-accent-primary/30 rounded text-[10px] font-bold uppercase hover:bg-accent-primary/30 transition-colors"
+              className="flex items-center gap-1.5 px-2 py-1 bg-accent-primary/20 text-accent-primary border border-accent-primary/30 rounded text-[10px] uppercase hover:bg-accent-primary/30 transition-colors"
             >
               <FileUp size={12} />
               Import Wave
-            </button>
+            </Button>
             <input
               ref={fileInputRef}
               type="file"

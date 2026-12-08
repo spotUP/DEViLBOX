@@ -4,6 +4,7 @@ import { Drum, Radio } from 'lucide-react';
 import { SectionHeader, useBuzzmachineParam } from './shared';
 import type { GeneratorEditorProps } from './shared';
 
+import { Button } from '../../../ui/Button';
 // ============================================================================
 // FSM KICK - Simple Kick Drum
 // ============================================================================
@@ -320,10 +321,10 @@ export const OomekAggressorEditor: React.FC<GeneratorEditorProps> = ({ config, o
         <section className="bg-dark-bgTertiary rounded-xl p-4 border border-dark-border">
           <SectionHeader color="var(--color-error)" title="Oscillator" />
           <div className="flex gap-4 justify-center mb-4">
-            <button
+            <Button variant="default" size="sm"
               onClick={() => updateParam(0, 0)}
               className={`
-                flex-1 max-w-32 py-3 rounded-lg font-bold transition-all
+                flex-1 max-w-32 py-3 rounded-lg transition-all
                 ${oscType === 0
                   ? 'bg-accent-error/20 text-accent-error ring-2 ring-accent-error'
                   : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary'
@@ -331,11 +332,11 @@ export const OomekAggressorEditor: React.FC<GeneratorEditorProps> = ({ config, o
               `}
             >
               SAW
-            </button>
-            <button
+            </Button>
+            <Button variant="default" size="sm"
               onClick={() => updateParam(0, 1)}
               className={`
-                flex-1 max-w-32 py-3 rounded-lg font-bold transition-all
+                flex-1 max-w-32 py-3 rounded-lg transition-all
                 ${oscType === 1
                   ? 'bg-accent-error/20 text-accent-error ring-2 ring-accent-error'
                   : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary'
@@ -343,7 +344,7 @@ export const OomekAggressorEditor: React.FC<GeneratorEditorProps> = ({ config, o
               `}
             >
               SQUARE
-            </button>
+            </Button>
           </div>
           <div className="flex justify-center">
             <Knob

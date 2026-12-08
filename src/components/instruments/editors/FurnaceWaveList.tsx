@@ -22,10 +22,10 @@ export const FurnaceWaveList: React.FC = () => {
       </div>
       <div className="flex flex-wrap gap-1">
         {waves.map((_, i) => (
-          <button data-ui="button" aria-pressed={i === at} key={i} onClick={() => setSel(i)}
+          <Button variant="default" size="sm" data-ui="button" aria-pressed={i === at} key={i} onClick={() => setSel(i)}
             className={`px-2 text-[10px] font-mono rounded border ${i === at ? 'border-accent-primary text-accent-primary' : 'border-dark-borderLight text-text-secondary'}`}>
             {i.toString(16).toUpperCase().padStart(2, '0')}
-          </button>
+          </Button>
         ))}
       </div>
     </div>
