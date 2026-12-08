@@ -13,6 +13,8 @@ import { execFileSync } from 'node:child_process';
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir, tmpdir } from 'node:os';
 import path from 'node:path';
+import { parseFurnaceSong } from '../src/lib/import/formats/FurnaceSongParser';
+import { furnaceSongEndSeconds } from '../src/lib/import/formats/furnace/furnaceSongLength';
 
 const ROOT = path.resolve(import.meta.dirname, '..');
 const RESULTS = path.join(ROOT, 'test-data/neogeo-rom-check.json');
@@ -247,9 +249,14 @@ for (const song of SONGS) {
     run(FURNACE, ['-console', '-nostatus', '-nocontrols', '-noreport', '-loglevel', 'error', '-loops', '0', '-vgmout', path.join(dir, 'f.vgm'), fur!], { timeout: 120000 });
     const vgm = readVgm(path.join(dir, 'f.vgm'));
     // Furnace ends the render after the first tick of the loop-back row, so the key-ons it writes at the very end are the
-    // song restarting; a song without 0B stops in nullsound (lint: will not loop), so those are not part of the song
+    // song restarting. A song without 0B stops in nullsound (NSS_END), but Furnace's automatic trailing render wraps it to
+    // order 0 and plays on: compare only up to the song end measured from the .fur pattern data. Times here are relative
+    // to the first key-on, so the window is song end minus the start of the first-note row.
     const all = starts(vgm.w, vgm.clk), wantT0 = lastT0;
-    const end = Math.min(SECONDS - 2, vgm.end - wantT0 - 1e-6);
+    const furBuf = readFileSync(fur!);
+    const timing = furnaceSongEndSeconds(await parseFurnaceSong(furBuf.buffer.slice(furBuf.byteOffset, furBuf.byteOffset + furBuf.length)));
+    const songEnd = timing && timing.end - timing.firstNote - 1e-3; // 1 ms: the restart key-on lands on the song-end tick
+    const end = Math.min(SECONDS - 2, songEnd ?? vgm.end - wantT0 - 1e-6);
     const want = all.filter((e) => e.t < end);
     // count MAME in the same window: MAME runs to SECONDS - 1 and keeps looping past the end of the Furnace render
     const gotIn = got.filter((g) => g.t < end); v.mameStarts = gotIn.length;
@@ -285,7 +292,7 @@ for (const song of SONGS) {
       console.log(`  TIMING all ${ms(hit)}`);
       for (const c of [...new Set(hit.map(([w]) => w.ch))].sort()) console.log(`  TIMING ${c} ${ms(hit.filter(([w]) => w.ch === c))}`);
     }
-    const vs = volScore(levels(vgm.w, wantT0), levels(tap.w, gotT0), Math.min(SECONDS - 2, vgm.end - wantT0));
+    const vs = volScore(levels(vgm.w, wantT0), levels(tap.w, gotT0), Math.min(SECONDS - 2, songEnd ?? vgm.end - wantT0));
     if (detail) for (const m of vs.miss) console.log(`  VOLMISS ${m}`);
     const tone = hit.filter(([w]) => w.hz > 0);
     const cents = (a: Start, b: Start) => Math.round(1200 * Math.log2(b.hz / a.hz));
