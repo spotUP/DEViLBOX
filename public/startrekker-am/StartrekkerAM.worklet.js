@@ -117,27 +117,32 @@ class StartrekkerAMProcessor extends AudioWorkletProcessor {
      */
     async _previewNoteOn(instr, period) {
         if (!this._createFn || !this._pvMod || !this._pvNt) return;
-        const mod = this._pvMod.slice();
+        let mod = this._pvMod.slice();
+        let maxPat = 0;
+        for (let i = 0; i < 128; i++) if (mod[0x3B8 + i] > maxPat) maxPat = mod[0x3B8 + i];
+        if (maxPat === 0) {
+            // A one-pattern module (every AM instrument's preview module) gets an empty pattern 1 before its
+            // samples: looping the note's own pattern replayed the key every 64 rows (7.68 s) forever.
+            const end = 0x43C + 1024;
+            const grown = new Uint8Array(mod.length + 1024);
+            grown.set(mod.subarray(0, end));
+            grown.set(mod.subarray(end), end + 1024);
+            mod = grown;
+        }
         const order0 = mod[0x3B8];
         const pat = 0x43C + order0 * 1024;
         mod.fill(0, pat, pat + 1024);
         mod[pat] = (instr & 0xF0) | ((period >> 8) & 0x0F);
         mod[pat + 1] = period & 0xFF;
         mod[pat + 2] = (instr & 0x0F) << 4;
-        // The song is the note's pattern, then an emptied pattern repeated: a held key is not retriggered
-        // when the 64 rows end. (Without a second pattern in the module it is that one pattern.)
-        let maxPat = 0;
-        for (let i = 0; i < 128; i++) if (mod[0x3B8 + i] > maxPat) maxPat = mod[0x3B8 + i];
-        if (maxPat >= 1) {
-            const other = order0 === 0 ? 1 : 0;
-            const opat = 0x43C + other * 1024;
-            mod.fill(0, opat, opat + 1024);
-            mod[0x3B8 + 1] = other;
-            mod[0x3B6] = 2;
-            mod[0x3B7] = 1;                  // the restart position: the empty pattern
-        } else {
-            mod[0x3B6] = 1;
-        }
+        // The song is the note's pattern, then an emptied pattern repeated: the key plays once and a held
+        // key is not retriggered when the 64 rows end.
+        const other = order0 === 0 ? 1 : 0;
+        const opat = 0x43C + other * 1024;
+        mod.fill(0, opat, opat + 1024);
+        mod[0x3B8 + 1] = other;
+        mod[0x3B6] = 2;
+        mod[0x3B7] = 1;                      // the restart position: the empty pattern
         if (!this._pvWasm) {
             this._pvWasm = await this._createFn({ ...this._config });
             this._pvPtr = this._pvWasm._malloc(this._FRAMES * 2 * 4);
