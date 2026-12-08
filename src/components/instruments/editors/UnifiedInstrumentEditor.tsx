@@ -107,7 +107,7 @@ function isDigMugType(synthType: SynthType): boolean {
 
 /** Check if synth type is Future Composer */
 function isFCType(synthType: SynthType): boolean {
-  return synthType === 'FCSynth';
+  return synthType === 'FCSynth' || synthType === 'FutureComposerWasmSynth';
 }
 
 /** Check if synth type is Delta Music 1.0 */
@@ -207,7 +207,6 @@ export function getEditorMode(
   if (synthType === 'EupminiSynth') return 'eupmini';
   // Phase 2 — WASM replayer formats with string-param instrument editors
   if (synthType === 'ActivisionProWasmSynth') return 'wasm-param';
-  if (synthType === 'FutureComposerWasmSynth') return 'wasm-param';
   if (synthType === 'ActionamicsWasmSynth') return 'wasm-param';
   if (synthType === 'SoundMonWasmSynth') return 'wasm-param';
   if (synthType === 'SoundControlWasmSynth') return 'wasm-param';

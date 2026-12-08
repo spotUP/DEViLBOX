@@ -2098,7 +2098,7 @@ export class ToneEngine {
       'SoundMonSynth', 'SidMonSynth', 'SidMon1Synth',
       'DigMugSynth', 'JxsSynth', 'DeltaMusic1Synth', 'DeltaMusic2Synth',
       'DeltaMusic1WasmSynth', 'DeltaMusic2WasmSynth', 'DigMugWasmSynth', 'InStereo2WasmSynth', 'SonicArrangerWasmSynth',
-      'InStereo1WasmSynth', 'JxsWasmSynth', 'DavidWhittakerWasmSynth',
+      'InStereo1WasmSynth', 'JxsWasmSynth', 'DavidWhittakerWasmSynth', 'FutureComposerWasmSynth',
       'FCSynth', 'TFMXSynth', 'MusicLineSynth', 'SymphonieSynth', 'SunVoxSynth',
       'FredSynth', 'HippelCoSoSynth', 'RobHubbardSynth', 'SteveTurnerSynth', 'HippelStSynth', 'MedleySynth', 'StartrekkerAMSynth',
       'OctaMEDSynth', 'DavidWhittakerSynth', 'SunTronicSynth',
@@ -2745,6 +2745,7 @@ export class ToneEngine {
       case 'InStereo1WasmSynth':
       case 'JxsWasmSynth':
       case 'DavidWhittakerWasmSynth':
+      case 'FutureComposerWasmSynth':
       case 'ActionamicsWasmSynth':
       case 'SoundMonWasmSynth':
       // SunTronic V1.3 native wavetable voice (pure-JS render, no WASM pool)

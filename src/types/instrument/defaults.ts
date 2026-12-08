@@ -774,7 +774,8 @@ export const DEFAULT_DIGMUG: DigMugConfig = {
 
 export const DEFAULT_FC: FCConfig = {
   waveNumber: 0,
-  synthTable: Array.from({ length: 16 }, () => ({ waveNum: 0, transposition: 0, effect: 0 })),
+  // Step 0 must be E2 (effect 1): E4-only macros never start the channel, so the voice is silent.
+  synthTable: Array.from({ length: 16 }, (_, i) => ({ waveNum: 0, transposition: 0, effect: i === 0 ? 1 : 0 })),
   synthSpeed: 1,
   atkLength: 4,
   atkVolume: 64,

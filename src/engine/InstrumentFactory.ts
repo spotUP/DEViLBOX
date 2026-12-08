@@ -775,6 +775,7 @@ export class InstrumentFactory {
         instrument = new JxsSynth(config.id);
         break;
 
+      case 'FutureComposerWasmSynth': // picker replayer type: the FC keyboard voice (the replayer has no note routine)
       case 'FCSynth': {
         const fcSynth = new FCSynth();
         // No song config (instrument created in an empty song): play the type's default voice
