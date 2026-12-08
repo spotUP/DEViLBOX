@@ -275,6 +275,11 @@ const EDITOR_STRUCTURE: Record<string, CardStructure> = {
   'fm-tracker': { font: 'vga' },
   'sound-master': { font: 'topaz' },
   'medley-sound': { font: 'topaz' },
+  'sound-fx': { font: 'topaz' },
+  'jamcracker-pro': { font: 'topaz' },
+  'digital-sound-studio': { font: 'topaz' },
+  'zound-monitor': { font: 'topaz' },
+  'the-musical-enlightenment': { font: 'topaz' },
 };
 
 /** The registry with the platform cards added and the editor cards' structure laid over their palettes. */
