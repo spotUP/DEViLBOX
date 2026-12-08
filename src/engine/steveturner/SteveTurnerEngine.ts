@@ -29,9 +29,7 @@ export class SteveTurnerEngine extends WASMSingletonBase {
 
   private constructor() {
     super();
-    // Connect to destination for note preview (startNativeEngines will
-    // reconnect through stereo separation during song playback)
-    this.output.connect(this.audioContext.destination);
+    // No destination connect: keys reach the master through SteveTurnerSynth's output, a song through startNativeEngines.
     this.initialize(SteveTurnerEngine.cache);
   }
 

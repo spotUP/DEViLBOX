@@ -17,7 +17,10 @@ vi.mock('@/utils/audio-context', () => ({
   noteToMidi: () => 48,
 }));
 vi.mock('@/stores/useFormatStore', () => ({
-  useFormatStore: { getState: () => ({ nuadePlayerId: 'medley', nuadeFileName: 'combat.mso' }) },
+  useFormatStore: {
+    getState: () => ({ nuadePlayerId: 'medley', nuadeFileName: 'combat.mso', nuadeFileData: new ArrayBuffer(8) }),
+    subscribe: () => () => {},
+  },
 }));
 vi.mock('@/engine/nuade/nuadeKeyboard', () => ({ keyboardModuleOnNuade: () => new ArrayBuffer(8) }));
 vi.mock('@/lib/import/formats/medleyGrid', () => ({
@@ -30,6 +33,7 @@ vi.mock('@/engine/nuade/NuadeEngine', () => ({
       keyLoad: async () => { log.push('keyLoad'); },
       keyOn: (i: number, s: number) => { log.push(`keyOn ${i} ${s}`); },
       keyOff: () => { log.push('keyOff'); },
+      output: { connect: () => {}, disconnect: () => {} },
     }),
   },
 }));

@@ -44,10 +44,18 @@ export class SteveTurnerSynth implements DevilboxSynth {
   private instrumentIndex = 0;
   private config: SteveTurnerConfig | null = null;
 
+  // One engine for every instrument's synth: only the first takes its output (as FuturePlayerSynth).
+  private static _engineConnectedToSynth = false;
+  private _ownsEngineConnection = false;
+
   constructor() {
     const ctx = getDevilboxAudioContext();
     this.output = ctx.createGain();
-    this.output.gain.value = 0;
+    if (!SteveTurnerSynth._engineConnectedToSynth) {
+      SteveTurnerEngine.getInstance().output.connect(this.output);
+      SteveTurnerSynth._engineConnectedToSynth = true;
+      this._ownsEngineConnection = true;
+    }
 
     // Eagerly start engine init so it's ready when user presses a key
     ensureEngineLoaded().catch(() => {});
@@ -99,6 +107,11 @@ export class SteveTurnerSynth implements DevilboxSynth {
   }
 
   dispose(): void {
+    if (this._ownsEngineConnection && SteveTurnerEngine.hasInstance()) {
+      try { SteveTurnerEngine.getInstance().output.disconnect(this.output); } catch { /* already disconnected */ }
+      SteveTurnerSynth._engineConnectedToSynth = false;
+      this._ownsEngineConnection = false;
+    }
     this.output.disconnect();
   }
 }

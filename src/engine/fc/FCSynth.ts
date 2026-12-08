@@ -8,6 +8,7 @@ import type { DevilboxSynth } from '@/types/synth';
 import type { FCConfig } from '@/types/instrument';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { FCEngine } from './FCEngine';
+import { afterVoiceSetup } from '../wasm/afterVoiceSetup';
 import { encodeFCFreqMacro, encodeFCVolEnvelope } from '@/engine/uade/chipRamEncoders';
 import { fcMacroReach, fcModuleTables, fcTableWave, type FCModuleTables } from '@/lib/import/formats/FCParser';
 import { useFormatStore } from '@/stores/useFormatStore';
@@ -41,7 +42,15 @@ export class FCSynth implements DevilboxSynth {
     await this.engine.ready();
   }
 
-  async setInstrument(config: FCConfig): Promise<void> {
+  /** The player setup in flight: a key pressed before it finishes plays once it does, not dropped (as FredSynth). */
+  private _setup: Promise<void> | null = null;
+
+  setInstrument(config: FCConfig): Promise<void> {
+    this._setup = this.loadInstrument(config);
+    return this._setup;
+  }
+
+  private async loadInstrument(config: FCConfig): Promise<void> {
     await this.engine.ready();
 
     // Destroy old player if we have one
@@ -75,7 +84,11 @@ export class FCSynth implements DevilboxSynth {
   }
 
   triggerAttack(note?: string | number, time?: number, velocity?: number): void {
-    if (this._disposed || this._playerHandle < 0) return;
+    if (this._disposed) return;
+    if (this._playerHandle < 0) {
+      afterVoiceSetup(this._setup, () => this._playerHandle >= 0, () => this.triggerAttack(note, time, velocity));
+      return;
+    }
 
     let midiNote: number;
     if (typeof note === 'string') {
@@ -98,7 +111,12 @@ export class FCSynth implements DevilboxSynth {
   }
 
   triggerRelease(_note?: string | number, time?: number): void {
-    if (this._disposed || this._playerHandle < 0) return;
+    if (this._disposed) return;
+    if (this._playerHandle < 0) {
+      // Keeps order with a queued attack (see triggerAttack)
+      afterVoiceSetup(this._setup, () => this._playerHandle >= 0, () => this.triggerRelease(_note, time));
+      return;
+    }
     this.engine.sendMessage({ type: 'noteOff', handle: this._playerHandle, atTime: time });
   }
 

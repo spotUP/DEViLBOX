@@ -6,8 +6,9 @@
  * nw_key_*): the replayer's own instrument command, note start, pitch pick, envelope and modulators
  * run, with no track stepping. One key at a time (voice 0).
  *
- * The key is mixed into NuadeEngine's own output, so this synth's output stays unconnected to it:
- * routing the engine output here as well would play the song twice.
+ * The key is mixed into NuadeEngine's own output. With a nuade song loaded, playback routes that output to the master,
+ * so this synth's output stays unconnected to it (routing it here as well would play the song twice). With no nuade
+ * song (an instrument made in an empty song) nothing else routes it, so one MedleySynth takes the engine output.
  */
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
@@ -27,8 +28,26 @@ export class MedleySynth implements DevilboxSynth {
   private _disposed = false;
   private _instrument = 1;
 
+  /** The MedleySynth that holds the engine output (standalone only), so two instruments do not sum it twice. */
+  private static _outputOwner: MedleySynth | null = null;
+  private readonly _unsubscribe: () => void;
+
   constructor() {
     this.output = getDevilboxAudioContext().createGain();
+    this.syncEngineOutput();
+    this._unsubscribe = useFormatStore.subscribe((s, prev) => { if (s.nuadeFileData !== prev.nuadeFileData) this.syncEngineOutput(); });
+  }
+
+  /** Take the engine output while no nuade song is loaded; let it go the moment one is. */
+  private syncEngineOutput(): void {
+    const standalone = !this._disposed && !useFormatStore.getState().nuadeFileData;
+    if (standalone && MedleySynth._outputOwner === null) {
+      NuadeEngine.getInstance().output.connect(this.output);
+      MedleySynth._outputOwner = this;
+    } else if (!standalone && MedleySynth._outputOwner === this) {
+      try { NuadeEngine.getInstance().output.disconnect(this.output); } catch { /* already disconnected */ }
+      MedleySynth._outputOwner = null;
+    }
   }
 
   /** The instrument's number in the song's instrument table (the stream's Instrument command value). */
@@ -113,5 +132,7 @@ export class MedleySynth implements DevilboxSynth {
     this.clearReleaseTimer();
     if (!this._disposed) NuadeEngine.getInstance().keyOff();
     this._disposed = true;
+    this._unsubscribe();
+    this.syncEngineOutput();
   }
 }
