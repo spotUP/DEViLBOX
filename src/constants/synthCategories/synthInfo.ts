@@ -12,6 +12,7 @@ import { mameSynthEntries } from './mameSynths';
 import { pluginSynthEntries } from './pluginSynths';
 import { fxSynthEntries } from './fxSynths';
 import { amigaSynthEntries } from './amigaSynths';
+import { formatReplayerSynthEntries } from './formatReplayerSynths';
 
 export const SYNTH_INFO: Record<string, SynthInfo> = {
   ...classicSynthEntries,
@@ -23,4 +24,5 @@ export const SYNTH_INFO: Record<string, SynthInfo> = {
   ...pluginSynthEntries,
   ...fxSynthEntries,
   ...amigaSynthEntries,
+  ...formatReplayerSynthEntries,
 };
