@@ -424,7 +424,7 @@ const STOP_FLUSH_S = 0.1;
  * engine singletons are shared with their instrument synths: left closed, every instrument key of that engine (a
  * standalone instrument in an empty song) rendered into gain 0 until the next song start.
  */
-function muteOutputForStop(output: GainNode | undefined): void {
+export function muteOutputForStop(output: GainNode | undefined): void {
   if (!output?.gain) return;
   try {
     const now = output.context.currentTime;
@@ -432,7 +432,18 @@ function muteOutputForStop(output: GainNode | undefined): void {
     output.gain.setValueAtTime(0, now);
     output.gain.setValueAtTime(1, now + STOP_FLUSH_S);
   } catch { /* best effort */ }
+  // The scheduled reopen alone is not enough: an output nothing pulls through the flush window (a song load releases
+  // the key hold) kept gain 0 in Chrome once pulled again (JamCracker key after a fresh page load, 2026-12-08). Reopen
+  // from here too, unless a later stop muted it again.
+  const gen = (stopMuteGen.get(output) ?? 0) + 1;
+  stopMuteGen.set(output, gen);
+  setTimeout(() => {
+    if (stopMuteGen.get(output) !== gen) return;
+    try { output.gain.cancelScheduledValues(0); output.gain.setValueAtTime(1, output.context.currentTime); } catch { /* best effort */ }
+  }, STOP_FLUSH_S * 1000);
 }
+/** Per output, the latest stop mute: an older mute's reopen timer must not cut a newer flush short. */
+const stopMuteGen = new WeakMap<GainNode, number>();
 
 /** Direct routing for engines without a synth in song.instruments (the master path, dub tap, isolation). */
 function openEngineRouting(
