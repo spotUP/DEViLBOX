@@ -99,6 +99,46 @@
   color: var(--ft-label-text);
 }
 
+/*
+ * Bevel looks, order list left of the pattern (owner 2026-12-08: "the sequence editor ... looks
+ * modern still"): raised header and add button, sunken list well, no hairlines between rows, the
+ * current row a solid bar in the "on" colours instead of a tint. Before `sideList` and `listSel`:
+ * a card's own list colours win.
+ */
+[data-format-treatments~="bevel"] [data-order-list] > :is(div:first-child, button) {
+  border: 1px solid;
+  border-color: var(--ft-control-border);
+  border-radius: 0;
+  background: var(--ft-control-bg, var(--color-bg-active));
+  box-shadow: var(--ft-raised-shadow);
+  transition: none;
+}
+[data-format-treatments~="bevel"] [data-order-list] > button:active {
+  border-color: var(--ft-control-border-active);
+  box-shadow: var(--ft-input-shadow);
+}
+[data-format-treatments~="bevel"] [data-order-list] > :has(> [draggable]) {
+  border: 1px solid;
+  border-color: var(--ft-input-border);
+  box-shadow: var(--ft-input-shadow);
+}
+[data-format-treatments~="bevel"] [data-order-list] [draggable] {
+  border-bottom-color: transparent;
+  transition: none;
+}
+[data-format-treatments~="bevel"] [data-order-list] [data-current] {
+  background-color: var(--color-accent);
+}
+[data-format-treatments~="bevel"] [data-order-list] [data-current],
+[data-format-treatments~="bevel"] [data-order-list] [data-current] div {
+  color: var(--color-text-inverse);
+}
+/* Play marker: a steady bar that stays visible on the solid row. */
+[data-format-treatments~="bevel"] [data-order-list] [data-current] > [class~="absolute"] {
+  background-color: var(--color-text-inverse);
+  animation: none;
+}
+
 /* Order list and instrument list in the editor's list colours; the selected row keeps the cursor colours. */
 [data-format-treatments~="sideList"] :is([data-order-list], :has(> .instrument-list-item)) {
   background: var(--ft-side-bg, var(--color-bg-secondary));
