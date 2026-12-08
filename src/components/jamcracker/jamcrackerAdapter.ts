@@ -3,6 +3,7 @@
  */
 
 import type { ColumnDef, FormatCell, FormatChannel } from '@/components/shared/format-editor-types';
+import { headerChars } from '@/lib/tracker/caretGeometry';
 
 // --- Types -------------------------------------------------------------------
 
@@ -61,7 +62,7 @@ export const JAMCRACKER_COLUMNS: ColumnDef[] = [
   },
   {
     key: 'instrument',
-    label: 'Ins',
+    label: 'Instrument', headerChars: headerChars('Instrument'),
     charWidth: 2,
     type: 'hex',
     color: '#60e060',
@@ -83,7 +84,7 @@ export const JAMCRACKER_COLUMNS: ColumnDef[] = [
   },
   {
     key: 'arpeggio',
-    label: 'Arp',
+    label: 'Arpeggio', headerChars: headerChars('Arpeggio'),
     charWidth: 2,
     type: 'hex',
     color: '#55aaff',
@@ -105,7 +106,7 @@ export const JAMCRACKER_COLUMNS: ColumnDef[] = [
   },
   {
     key: 'volume',
-    label: 'Vol',
+    label: 'Volume', headerChars: headerChars('Volume'),
     charWidth: 2,
     type: 'hex',
     color: '#66ccff',

@@ -3,6 +3,7 @@
  */
 
 import type { ColumnDef, FormatCell, FormatChannel } from '@/components/shared/format-editor-types';
+import { headerChars } from '@/lib/tracker/caretGeometry';
 
 export const GT_NOTE_NAMES = ['C-', 'C#', 'D-', 'D#', 'E-', 'F-', 'F#', 'G-', 'G#', 'A-', 'A#', 'B-'];
 
@@ -60,7 +61,7 @@ export const GTU_COLUMNS: ColumnDef[] = [
   },
   {
     key: 'instrument',
-    label: 'Ins',
+    label: 'Instrument', headerChars: headerChars('Instrument'),
     charWidth: 2,
     type: 'hex',
     color: GT_COLORS.wave,
@@ -71,7 +72,7 @@ export const GTU_COLUMNS: ColumnDef[] = [
   },
   {
     key: 'command',
-    label: 'Cmd',
+    label: 'Command', headerChars: headerChars('Command'),
     charWidth: 2,
     type: 'hex',
     color: GT_COLORS.filter,

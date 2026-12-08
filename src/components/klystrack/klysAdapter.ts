@@ -4,6 +4,7 @@
 
 import type { ColumnDef, FormatCell, FormatChannel } from '@/components/shared/format-editor-types';
 import type { KlysNativeData } from '@/types/tracker';
+import { headerChars } from '@/lib/tracker/caretGeometry';
 
 // Helper formatters
 function noteToString(note: number): string {
@@ -44,7 +45,7 @@ export const KLYS_COLUMNS: ColumnDef[] = [
   },
   {
     key: 'instrument',
-    label: 'Ins',
+    label: 'Instrument', headerChars: headerChars('Instrument'),
     charWidth: 2,
     type: 'hex',
     color: '#60e060',
@@ -66,7 +67,7 @@ export const KLYS_COLUMNS: ColumnDef[] = [
   },
   {
     key: 'volume',
-    label: 'Vol',
+    label: 'Volume', headerChars: headerChars('Volume'),
     charWidth: 2,
     type: 'hex',
     color: '#55aaff',
@@ -77,7 +78,7 @@ export const KLYS_COLUMNS: ColumnDef[] = [
   },
   {
     key: 'command',
-    label: 'Cmd',
+    label: 'Command', headerChars: headerChars('Command'),
     charWidth: 4,
     type: 'hex',
     color: '#ffaa55',

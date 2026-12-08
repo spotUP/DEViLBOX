@@ -11,6 +11,7 @@ import { SongOrderMatrix } from '@/components/shared/SongOrderMatrix';
 import type { ColumnDef, FormatChannel, OnCellChange } from '@/components/shared/format-editor-types';
 import { useVisibleChannelMask } from '@/hooks/tracker/useVisibleChannelMask';
 import { isChannelVisible } from '@/lib/tracker/visibleChannels';
+import { headerChars } from '@/lib/tracker/caretGeometry';
 
 export const FURNACE_ORDER_MATRIX_HEIGHT = 200;
 export const FURNACE_ORDER_MATRIX_COLLAPSED_HEIGHT = 28;
@@ -56,7 +57,7 @@ export const FurnaceOrderEditor: React.FC<Props> = ({
 
   // One shared column def (all channels use the same 2-digit hex column)
   const formatColumns = useMemo<ColumnDef[]>(() => {
-    return [{ key: 'order', label: 'Val', charWidth: 2, type: 'hex', hexDigits: 2, color: '#e0e0e0', emptyColor: '#444', emptyValue: undefined, formatter: formatHex2 }];
+    return [{ key: 'order', label: 'Value', headerChars: headerChars('Value'), charWidth: 2, type: 'hex', hexDigits: 2, color: '#e0e0e0', emptyColor: '#444', emptyValue: undefined, formatter: formatHex2 }];
   }, []);
 
   // Build FormatChannel[] — one channel per Furnace channel

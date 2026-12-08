@@ -4,8 +4,8 @@
  * thoughts/shared/design/editor-palettes/palettes.json (`cards` array, drawn by index.html).
  *
  * Two kinds of card live here:
- *  - platform cards (Famicom, Commodore 64, Atari ST ...): not in palettes.json, so
- *    tools/gen-format-themes.ts does not emit them. They reuse the device card builder.
+ *  - platform cards (Famicom, Commodore 64, Atari ST ...): colours and fonts from palettes.json
+ *    (generated CARD_FALLBACKS), built with the device card builder; four get a hardware case here.
  *  - editor cards: colours come from the generated registry; this module only adds the
  *    layers (font, treatments, CSS variables) the generator does not carry.
  *
@@ -193,21 +193,12 @@ const HARDWARE: Record<'megaDrive' | 'neoGeo' | 'zx' | 'vcs', CardStructure> = {
   },
 };
 
-const PLATFORM_CARDS: Record<string, FormatThemeDescriptor> = {
-  'famicom': platform({ chrome: '#e9e1cb', chromeText: '#7b1a1f', bg: '#1c1514', alt: '#241a18', beat: '#2e1f1c', cur: '#9c1b22', curText: '#f5ecd4', note: '#f0e6cc', ins: '#d4a84a', vol: '#c86a5a', fx: '#e2c27a', num: '#8c6f62', numBeat: '#d4a84a', head: '#9c1b22', headText: '#f0e6cc' }, { font: 'ps2p' }),
-  'super-famicom': platform({ chrome: '#c9c9cf', chromeText: '#3f3a52', bg: '#18171d', alt: '#1e1d25', beat: '#27252f', cur: '#d8283a', curText: '#ffffff', note: '#e4e4ea', ins: '#f2c12e', vol: '#2f7fd6', fx: '#33a852', num: '#6d6a80', numBeat: '#9b96b5', head: '#3f3a52', headText: '#e4e4ea' }, { font: 'ps2p' }),
-  'mega-drive': platform({ chrome: '#111111', chromeText: '#ffcc00', bg: '#0c0c10', alt: '#15151b', beat: '#22222c', cur: '#e60012', curText: '#ffffff', note: '#ffffff', ins: '#ffcc00', vol: '#4fb3ff', fx: '#ff4d5e', num: '#8a8a96', numBeat: '#ffcc00', head: '#e60012', headText: '#ffffff' }, HARDWARE.megaDrive),
-  // No loadable format maps to Neo Geo or Atari 2600 yet; the looks are registered so a format key can point at them.
-  'neo-geo': platform({ chrome: '#26262b', chromeText: '#e2b43a', bg: '#1e1f27', alt: '#25262f', beat: '#2e2f3a', cur: '#d4262c', curText: '#ffffff', note: '#ececec', ins: '#e2b43a', vol: '#3a82d8', fx: '#3aa85c', num: '#7c7c8a', numBeat: '#e2b43a', head: '#2e2f3a', headText: '#e2b43a' }, HARDWARE.neoGeo),
-  'atari-2600': platform({ chrome: '#2a1c12', chromeText: '#d9a766', bg: '#120e0b', alt: '#19130f', beat: '#241b14', cur: '#a8602a', curText: '#fff2dc', note: '#eadcc6', ins: '#d9a766', vol: '#9aa0a6', fx: '#cf7a3a', num: '#6a5a4a', numBeat: '#d9a766', head: '#3a2616', headText: '#e6c08a' }, HARDWARE.vcs),
-  'pc-engine': platform({ chrome: '#f2f2ef', chromeText: '#e2461d', bg: '#17181a', alt: '#1d1f22', beat: '#25282c', cur: '#e2461d', curText: '#ffffff', note: '#f2f2ef', ins: '#f39a3d', vol: '#8fa3b8', fx: '#f07450', num: '#3a3d42', numBeat: '#e2461d', head: '#3a3d42', headText: '#f2f2ef' }, { font: 'ps2p' }),
-  'commodore-64': platform({ chrome: '#6c5eb5', chromeText: '#ffffff', bg: '#352879', alt: '#352879', beat: '#6c5eb5', cur: '#ffffff', curText: '#352879', note: '#ffffff', ins: '#b8c76f', vol: '#70a4b2', fx: '#9ad284', num: '#959595', numBeat: '#ffffff', head: '#6c5eb5', headText: '#ffffff' }, { font: 'pet' }),
-  'atari-8-bit': platform({ chrome: '#494949', chromeText: '#9d9d9d', bg: '#1c1c1c', alt: '#1c1c1c', beat: '#494949', cur: '#945b18', curText: '#cc9350', note: '#9d9d9d', ins: '#cc9350', vol: '#9d9d9d', fx: '#9d9d9d', num: '#494949', numBeat: '#cc9350', head: '#494949', headText: '#9d9d9d' }, { font: 'atari8' }),
-  'atari-st': platform({ chrome: '#496d92', chromeText: '#1c1c1c', bg: '#1c1c1c', alt: '#1c1c1c', beat: '#49496d', cur: '#dbdbff', curText: '#1c1c1c', note: '#ffffff', ins: '#6d9292', vol: '#6d9292', fx: '#dbdbff', num: '#6d9292', numBeat: '#dbdbff', head: '#496d92', headText: '#ffffff' }, { font: 'atarist' }),
-  'zx-spectrum': platform({ chrome: '#000000', chromeText: '#d7d7d7', bg: '#000000', alt: '#000000', beat: '#000000', cur: '#d70000', curText: '#ffffff', note: '#d7d7d7', ins: '#d7d700', vol: '#00d7d7', fx: '#00d700', num: '#0000ff', numBeat: '#ffff00', head: '#0000d7', headText: '#ffffff' }, HARDWARE.zx),
-  'msx': platform({ chrome: '#244992', chromeText: '#ffffff', bg: '#000024', alt: '#000024', beat: '#000049', cur: '#006d24', curText: '#ffffff', note: '#49dbff', ins: '#ffffff', vol: '#ffffff', fx: '#ffdb49', num: '#b6b6db', numBeat: '#dbdbff', head: '#244992', headText: '#ffffff' }, { font: 'msx', btnBg: '#496ddb', btnBorder: '#496d92', btnText: '#ffffff', scope: '#24ff49', sideBg: '#000024', sideText: '#b6b6db' }),
-  'x68000': platform({ chrome: '#18183b', chromeText: '#8787ff', bg: '#000000', alt: '#000000', beat: '#101032', cur: '#a5a5ff', curText: '#000000', note: '#8787ff', ins: '#d2d2d2', vol: '#5353ad', fx: '#b2b2ba', num: '#5353ad', numBeat: '#8383fb', head: '#18183b', headText: '#8787ff' }, { font: 'nec', bevel: ['#292964','#0d0d21'], echo: true, scope: '#8787ff', sideBg: '#000000' }),
-  'pc-98': platform({ chrome: '#d6d0bc', chromeText: '#a02424', bg: '#0c1410', alt: '#111a15', beat: '#19261f', cur: '#00c8c8', curText: '#1c1c1c', note: '#e0e0e0', ins: '#00e0e0', vol: '#e0e000', fx: '#e04040', num: '#4a6a58', numBeat: '#00e0e0', head: '#3a3a34', headText: '#e8e2cc' }, { font: 'nec' }),
+/** Hardware case structure laid over four platform cards; the cards' own colours and fonts come from palettes.json (CARD_FALLBACKS). */
+const PLATFORM_HARDWARE: Record<string, CardStructure> = {
+  'mega-drive': HARDWARE.megaDrive,
+  'neo-geo': HARDWARE.neoGeo, // no loadable format maps to Neo Geo or Atari 2600 yet; the looks are registered so a format key can point at them
+  'atari-2600': HARDWARE.vcs,
+  'zx-spectrum': HARDWARE.zx,
 };
 
 /**
@@ -285,7 +276,7 @@ const EDITOR_STRUCTURE: Record<string, CardStructure> = {
 
 /** The registry with the platform cards added and the editor cards' structure laid over their palettes. */
 export function withCardLooks(base: FormatThemeRegistry): FormatThemeRegistry {
-  const platforms: Record<string, FormatThemeDescriptor> = { ...base.platforms, ...PLATFORM_CARDS };
+  const platforms: Record<string, FormatThemeDescriptor> = { ...base.platforms };
   // Generated keys (chrome frame, grid, grad) under the hand keys of the same card.
   for (const slug of new Set([...Object.keys(CARD_STRUCTURES), ...Object.keys(EDITOR_STRUCTURE)])) {
     const s: CardStructure = { ...CARD_STRUCTURES[slug], ...EDITOR_STRUCTURE[slug] };
@@ -301,7 +292,7 @@ export function withCardLooks(base: FormatThemeRegistry): FormatThemeRegistry {
   // Cards with no look so far (no measured palette, draft cards, platform cards without a hand card): the card as drawn.
   const formats: Record<string, FormatThemeDescriptor> = { ...base.formats, ...PLATFORM_FORMATS };
   for (const [slug, f] of Object.entries(CARD_FALLBACKS)) {
-    platforms[slug] ??= platform(f.card, f.structure);
+    platforms[slug] ??= platform(f.card, { ...f.structure, ...PLATFORM_HARDWARE[slug] });
     for (const key of f.formats) formats[key] ??= { platform: slug };
   }
   // Every look (editor, platform, device) carries its card's logos, by slug (generated from the cards).

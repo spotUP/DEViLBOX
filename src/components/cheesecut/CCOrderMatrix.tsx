@@ -11,6 +11,7 @@ import React, { useMemo } from 'react';
 import { SongOrderMatrix } from '@/components/shared/SongOrderMatrix';
 import type { ColumnDef, FormatChannel } from '@/components/shared/format-editor-types';
 import type { CCTrackListEntry } from '@/stores/useCheeseCutterStore';
+import { headerChars } from '@/lib/tracker/caretGeometry';
 
 export const CC_ORDER_MATRIX_W = 240;
 
@@ -23,7 +24,7 @@ export const CC_ORDER_COLUMNS: ColumnDef[] = [
     formatter: (v) => (v < 0 ? '..' : hex2(v)),
   },
   {
-    key: 'transpose', label: 'Trn', charWidth: 3, type: 'hex', hexDigits: 2,
+    key: 'transpose', label: 'Transpose', headerChars: headerChars('Transpose'), charWidth: 3, type: 'hex', hexDigits: 2,
     color: '#ffcc00', emptyColor: '#444', emptyValue: 0,
     formatter: (v) => (v === 0 ? '...' : `${v > 0 ? '+' : ''}${v}`),
   },

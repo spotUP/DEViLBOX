@@ -5,6 +5,7 @@
 import type { ColumnDef, FormatCell, FormatChannel, OnCellChange } from '@/components/shared/format-editor-types';
 import type { PreTrackerInstPattern } from '@/engine/pretracker/PreTrackerEngine';
 import { PreTrackerEngine } from '@/engine/pretracker/PreTrackerEngine';
+import { headerChars } from '@/lib/tracker/caretGeometry';
 
 const NOTE_NAMES = ['C-', 'C#', 'D-', 'D#', 'E-', 'F-', 'F#', 'G-', 'G#', 'A-', 'A#', 'B-'];
 
@@ -53,7 +54,7 @@ export const PRETRACKER_INSTSEQ_COLUMNS: ColumnDef[] = [
   },
   {
     key: 'cmd',
-    label: 'Cmd',
+    label: 'Command', headerChars: headerChars('Command'),
     charWidth: 1,
     type: 'hex',
     color: '#88ccff',
@@ -64,7 +65,7 @@ export const PRETRACKER_INSTSEQ_COLUMNS: ColumnDef[] = [
   },
   {
     key: 'cmdData',
-    label: 'Val',
+    label: 'Value', headerChars: headerChars('Value'),
     charWidth: 2,
     type: 'hex',
     color: '#88ccff',

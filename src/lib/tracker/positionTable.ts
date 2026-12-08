@@ -21,7 +21,7 @@ export function positionTableChannels(table: PositionTable): FormatChannel[] {
       const width = Math.max(1, ...voice.rows.map((row) => (row[c] ?? '').length));
       return {
         key: `c${c}`, label, headerChars: headerChars(label), charWidth: width, type: 'hex' as const,
-        color: '#e0e0e0', emptyColor: '#444', emptyValue: undefined, // the shared matrix column colours (SunTronicPositionEditor)
+        color: 'var(--color-text)', emptyColor: 'var(--color-border-light)', emptyValue: undefined, // theme tokens, resolved by toColumnSpec as the format adapters do
         formatter: (r: number) => (voice.rows[r]?.[c] ?? '').padEnd(width),
       };
     }),

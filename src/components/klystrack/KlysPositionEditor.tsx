@@ -12,6 +12,7 @@ import { useUIStore } from '@stores/useUIStore';
 import type { ColumnDef, FormatChannel, OnCellChange } from '@/components/shared/format-editor-types';
 import { klysSequenceSteps, klysStepIndexAt } from './klysAdapter';
 import { klysSequenceChange } from './klysEdit';
+import { headerChars } from '@/lib/tracker/caretGeometry';
 
 export const KLYS_MATRIX_HEIGHT = 200;
 
@@ -20,7 +21,7 @@ export const KLYS_MATRIX_HEIGHT = 200;
 function makePatternColumn(): ColumnDef {
   return {
     key: 'pattern',
-    label: 'Pat',
+    label: 'Pattern', headerChars: headerChars('Pattern'),
     charWidth: 3,
     type: 'hex',
     hexDigits: 3,

@@ -10,6 +10,7 @@ import React, { useCallback, useMemo } from 'react';
 import { SongOrderMatrix } from '@/components/shared/SongOrderMatrix';
 import type { ColumnDef, FormatChannel, OnCellChange } from '@/components/shared/format-editor-types';
 import { useSF2Store, type SF2OrderList } from '@/stores/useSF2Store';
+import { headerChars } from '@/lib/tracker/caretGeometry';
 
 export const SF2_ORDER_MATRIX_W = 280;
 const NO_TRANSPOSE = 0xA0;
@@ -40,7 +41,7 @@ export const SF2_ORDER_COLUMNS: ColumnDef[] = [
     formatter: (v) => (v < 0 ? '..' : hex2(v)),
   },
   {
-    key: 'transpose', label: 'Trn', charWidth: 3, type: 'hex', hexDigits: 2,
+    key: 'transpose', label: 'Transpose', headerChars: headerChars('Transpose'), charWidth: 3, type: 'hex', hexDigits: 2,
     color: '#ffcc00', emptyColor: '#444', emptyValue: NO_TRANSPOSE, // only a real transposition lights up
     formatter: sf2TransposeToString,
     parseTyped: sf2TransposeFromString,
