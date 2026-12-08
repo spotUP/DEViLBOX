@@ -176,7 +176,7 @@ function apuStates(writes: Array<Array<[number, number]>>): ChState[][] {
 const FURNACE_CLOCK = [CPU_NTSC, 4433618.75 * 3 / 8, 4433618.75 * 2 / 5];
 
 interface FirstBad { frame: number; field: string; expected: string; got: string; row?: string }
-interface ChannelVerdict { ch: string; bad: number; /** frames whose reference pitch needs a period over 2047 on the NTSC ROM (PAL song): compared against the 2047 clamp */ range?: number; first?: FirstBad; big?: number; bigFirst?: FirstBad; byField?: Record<string, number>; label?: 'driver limit' | 'converter bug'; why?: string }
+interface ChannelVerdict { ch: string; bad: number; /** frames whose reference pitch needs a period over 2047 on the NTSC ROM (PAL song): compared against the 2047 clamp */ range?: number; first?: FirstBad; big?: number; bigFirst?: FirstBad; byField?: Record<string, number>; label?: 'driver limit' | 'converter bug'; why?: string; /** bad frames no lossy entry or span excuses */ unexcused?: number; /** every bad frame (dropped after labelling) */ all?: FirstBad[] }
 const CH_NAMES = ['pulse1', 'pulse2', 'triangle', 'noise', 'dpcm'];
 // triangle `lin` is the counter's on/off (always 1 while the channel sounds): a held counter's value (control bit set) is inaudible; a finite one shows as sounding -> silent transitions.
 const FIELDS: Array<keyof NonNullable<ChState>> = ['period', 'vol', 'duty', 'sweep', 'lin', 'mode'];
@@ -226,7 +226,7 @@ function lockstep(ref: ChState[][], got: ChState[][], rd: DpcmFrame[], gd: DpcmF
   const n = ref.length;
   for (let ch = 0; ch < 5; ch++) {
     const v: ChannelVerdict = { ch: CH_NAMES[ch], bad: 0 };
-    const note = (t: number, field: string, expected: string, g: string): void => { v.bad++; (v.byField ??= {})[field] = (v.byField[field] ?? 0) + 1; v.first ??= { frame: t, field, expected, got: g, row: rowOf(t) }; };
+    const note = (t: number, field: string, expected: string, g: string): void => { v.bad++; (v.byField ??= {})[field] = (v.byField[field] ?? 0) + 1; (v.all ??= []).push({ frame: t, field, expected, got: g }); v.first ??= { frame: t, field, expected, got: g, row: rowOf(t) }; };
     for (let t = 0; t < n; t++) {
       if (t + lag < 0) continue;
       if (ch === 4) {
@@ -261,11 +261,13 @@ function lockstep(ref: ChState[][], got: ChState[][], rd: DpcmFrame[], gd: DpcmF
   return out;
 }
 
-/** "driver limit" when the exporter's own lossy record explains the first bad field; otherwise "converter bug". */
-function labelChannels(chs: ChannelVerdict[], song: { lossy: string[]; pitchLossy: PitchLossySpan[] }): void {
+/** "driver limit" when the exporter's own lossy record explains every bad frame; otherwise "converter bug", `first` = the first
+ *  unexcused frame. Entries the exporter records with a frame span (note outside range, slide curve, volume under a baked macro)
+ *  excuse only their span (pitchLossy), never the whole song. */
+function labelChannels(chs: ChannelVerdict[], song: { lossy: string[]; pitchLossy: PitchLossySpan[] }, rowOf: (t: number) => string): void {
   // expansion-chip / subsong notes describe other channels, never an APU-channel mismatch
   // An entry naming a channel ("effect 11 on DPCM", "... on noise", "DPCM ...") excuses that channel only.
-  const has = (re: RegExp, i: number): string | undefined => song.lossy.find((l) => !/^(expansion chip|other subsongs)/.test(l) && re.test(l)
+  const has = (re: RegExp, i: number): string | undefined => song.lossy.find((l) => !/^(expansion chip|other subsongs|note outside FamiStudio range|pitch slide curve not reachable|volume column under a running baked)/.test(l) && re.test(l)
     && (/ on DPCM|^DPCM/.test(l) ? i === 4 : / on noise/.test(l) ? i === 3 : /^effect 19/.test(l) ? i === 2 : true));
   const byField: Record<string, RegExp> = {
     // Each field is excused only by entries that change that field (Furnace NES 12xx duty, 13xy/14xy sweep, 19xx triangle linear counter, 11xx/18xx DPCM).
@@ -273,13 +275,15 @@ function labelChannels(chs: ChannelVerdict[], song: { lossy: string[]; pitchLoss
     vol: /volume|vol macro|envelope|tempo|tick rate/i, noise: /noise/i, env: /envelope/i, duty: /duty|start phase|effect 12/i, sweep: /sweep|effect 1[34]/i, lin: /volume|vol macro|note cut|tempo|tick rate|effect 19/i, mode: /noise/i,
     start: /DPCM|tempo|tick rate/i, rate: /DPCM/i, length: /DPCM/i, sample: /DPCM/i, loop: /DPCM/i, play: /DPCM|tempo|tick rate/i,
   };
+  const excuse = (f: FirstBad, i: number): string | undefined =>
+    song.pitchLossy.some((sp) => sp.ch === i && (sp.field === undefined || sp.field === f.field) && f.frame >= sp.from - 1 && f.frame <= sp.to + 1) ? 'pitchLossy span' : has(byField[f.field] ?? /$^/, i);
   chs.forEach((c, i) => {
+    const all = c.all ?? [];
+    delete c.all;
     if (!c.first) return;
-    const f = c.first;
-    const span = song.pitchLossy.some((sp) => sp.ch === i && f.frame >= sp.from - 1 && f.frame <= sp.to + 1);
-    const hit = span ? 'pitchLossy span' : has(byField[f.field] ?? /$^/, i);
-    c.label = hit ? 'driver limit' : 'converter bug';
-    if (hit) c.why = hit;
+    const open = all.filter((f) => !excuse(f, i));
+    c.label = open.length ? 'converter bug' : 'driver limit';
+    if (open.length) { c.unexcused = open.length; c.first = { ...open[0], row: rowOf(open[0].frame) }; } else c.why = excuse(c.first, i);
   });
 }
 
@@ -318,7 +322,7 @@ function chipLockstep<T extends object>(names: string[], fields: ReadonlyArray<k
       const a = ref[t][c], b = got[t + lag]?.[c] ?? null;
       if (!a && !b) continue;
       const field = !a || !b ? 'sounding' : fields.find((k) => a[k] !== b[k]);
-      if (field) { v.bad++; (v.byField ??= {})[field] = (v.byField[field] ?? 0) + 1; v.first ??= { frame: t, field, expected: f(a), got: f(b), row: rowOf(t) }; }
+      if (field) { v.bad++; (v.byField ??= {})[field] = (v.byField[field] ?? 0) + 1; (v.all ??= []).push({ frame: t, field, expected: f(a), got: f(b) }); v.first ??= { frame: t, field, expected: f(a), got: f(b), row: rowOf(t) }; }
     }
     return v;
   });
@@ -437,7 +441,7 @@ for (const file of names) {
       if (refFds.some((w) => w?.length)) channels.push(...chipLockstep(['FDS'], FDS_FIELDS, rf, gf, lag, rowOf));
       else console.log('  [INFO] Furnace VGM has no FDS writes: FDS not compared');
     }
-    labelChannels(channels, song);
+    labelChannels(channels, song, rowOf);
     const vrc6 = song.chip === 'vrc6';
     if (vrc6 || song.chip === 'mmc5') {
       // No Furnace reference exists for VRC6 / MMC5 (-vgmout has neither): report what the ROM writes per expansion channel (Mesen bus writes).
@@ -486,7 +490,7 @@ for (const file of names) {
   results[name] = v;
   writeResults(results);
   for (const label of ['driver limit', 'converter bug'] as const) {
-    for (const c of (v.channels ?? []).filter((x) => x.label === label)) console.log(`  [${label.toUpperCase()}] ${c.ch} bad=${c.bad} big=${c.big ?? 0}${c.byField ? ` fields=${JSON.stringify(c.byField)}` : ''}${c.bigFirst ? ` bigFirst: frame ${c.bigFirst.frame} ${c.bigFirst.row ?? ''} {${c.bigFirst.expected}} got{${c.bigFirst.got}}` : ''} first: frame ${c.first!.frame} ${c.first!.row ?? ''} field=${c.first!.field} expected{${c.first!.expected}} got{${c.first!.got}}${c.why ? ` (lossy: ${c.why})` : ''}`);
+    for (const c of (v.channels ?? []).filter((x) => x.label === label)) console.log(`  [${label.toUpperCase()}] ${c.ch} bad=${c.bad}${c.unexcused ? ` unexcused=${c.unexcused}` : ''} big=${c.big ?? 0}${c.byField ? ` fields=${JSON.stringify(c.byField)}` : ''}${c.bigFirst ? ` bigFirst: frame ${c.bigFirst.frame} ${c.bigFirst.row ?? ''} {${c.bigFirst.expected}} got{${c.bigFirst.got}}` : ''} first: frame ${c.first!.frame} ${c.first!.row ?? ''} field=${c.first!.field} expected{${c.first!.expected}} got{${c.first!.got}}${c.why ? ` (lossy: ${c.why})` : ''}`);
   }
   console.log(`${v.pass ? '[OK]' : '[FAIL]'} ${name} frames=${v.ticks} sound=${v.sounding.join('/')} notes=${v.hasNotes.map((n) => (n ? 1 : 0)).join('')} song=${v.songBytes ?? '-'}B dpcm=${v.dpcmBytes ?? '-'}B lossy=${v.lossy?.length ?? '-'} lag=${v.lag ?? '-'} ntscRange=${(v.channels ?? []).map((c) => c.range ?? 0).join('/')} driverLimit=${(v.channels ?? []).filter((c) => c.label === 'driver limit').length} converterBug=${(v.channels ?? []).filter((c) => c.label === 'converter bug').length}${v.error ? ` error=${v.error}` : ''}`);
 }

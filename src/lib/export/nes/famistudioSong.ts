@@ -37,7 +37,8 @@ import L_p_n163_8w from '../../../../public/nes/famistudio/player-n163-8w.json';
 export interface FamistudioMeta { musicAddr: number; musicCap: number; dpcmAddr: number; dpcmCap: number; prgOffset: number; tickAddr: number; titleAddr: number; authorAddr: number; textLen: number; chipAddr: number; chipLen: number; scrollAddr: number; scrollLen: number; nsubAddr: number; nmiAddr: number; sourceHash: string; /** Initial FamiTracker tempo accumulator word (player.s fs_tacc). */ taccAddr?: number
   /** player-n163-<n>w: fs_chn_bank, 32 bytes = PRG bank of each channel stream ($ff = stream in the fixed $8000 window). */ bankAddr?: number }
 /** Frames (song start = 0) where the converter knows the pitch cannot match Furnace (a lossy slide), per channel. */
-export interface PitchLossySpan { ch: number; from: number; to: number }
+/** Frames [from, to] on channel ch where the ROM cannot follow Furnace; `field` limits the excuse to that checker field (default: any). */
+export interface PitchLossySpan { ch: number; from: number; to: number; field?: 'vol' }
 export interface FamistudioSong { /** Initial tempo accumulator (8.8; 0x600 = engine default). */ tempoAcc?: number; music: Uint8Array; dpcm: Uint8Array; lossy: string[]; pitchLossy: PitchLossySpan[]; channelsWithNotes: boolean[]; firstNotes: number[]; firstNoteFrames: number[];
   /** Bytes of each music-area part: song header + instrument table, DPCM sample table, envelopes, and one entry per channel stream. */ sizes: { header: number; samples: number; envelopes: number; streams: number[] }
   /** Expansion chip whose channels follow the five 2A03 ones (undefined = 2A03 only). vrc6: mapper-24 player; mmc5: mapper-5
@@ -1122,6 +1123,12 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     for (let o = loopOrder; o < endOrder; o++) for (let r = 0; r < orderLen[o]; r++) { const t = rowFrameT[o][r] + songEndT - rowFrameT[loopOrder][0]; seq.push({ cell: cellAt(ch, o, r), frame: rowFrameAt(t, halfDown), t, tk: loopEngTk[o][r] }); }
     /** End of the pass row i belongs to: look-aheads stop there, as the first pass always did. */
     const lim = (i: number): number => (i < n1 ? n1 : seq.length);
+    /** Frames from row i to the next note on this channel (+600 when none follows in i's pass): the span a lossy row excuses. */
+    const noteSpan = (i: number): { from: number; to: number } => {
+      let j = i + 1;
+      while (j < lim(i) && !(seq[j].cell && convertFurnaceNoteValue(seq[j].cell!) >= 0)) j++;
+      return { from: seq[i].frame, to: j < lim(i) ? seq[j].frame : seq[i].frame + 600 };
+    };
     /** Frames until the next note or slide effect on this channel (how long a slide runs). */
     const span = (i: number): number => Math.min(240, slideFrames(i));
     /** Frames until the next note or slide effect on this channel, uncapped; Infinity when none follows in this pass. */
@@ -1382,7 +1389,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
               const arpIn = curIns?.macros.find((x) => x.code === MACRO_ARP && x.length > 0);
               const arpLands = ch !== NOISE_CH && n > 96 && n <= 255 && !!arpIn && arpIn.delay === 0
                 && arpIn.data.slice(0, arpIn.length).every((v) => !arpIsFixed(v) && n + v >= 1 && n + v <= 96);
-              if ((n < 1 || n > 96) && !arpLands) { lossy.add('note outside FamiStudio range C-1..B-8 (clamped)'); nReal = n; n = Math.max(1, Math.min(96, n)); }
+              if ((n < 1 || n > 96) && !arpLands) { lossy.add('note outside FamiStudio range C-1..B-8 (clamped)'); pitchLossy.push({ ch, ...noteSpan(ri) }); nReal = n; n = Math.max(1, Math.min(96, n)); }
               // fds.cpp:252-255 writes $4084 = (depth ? 0x80 : 0) | 0x40 | depth: depth 0 keeps the sweep gain the last deeper
               // instrument set (puNES core, default fdsCore 0, never clocks envelopes: no $408A write) and the mod unit runs on
               // speed; the player halts the mod at depth 0, so hand it the held gain with the 0x58 depth override (kept on attack).
@@ -1772,7 +1779,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
               const err = (c: number): number => rest.reduce((a, L) => a + Math.abs((fds && ch === 5 ? fdsTrackVol(c, envAt(bake!.vol, L)) : Math.floor((c * envAt(bake!.vol, L)) / 15)) - envAt(fds && ch === 5 ? furRaw : furVol, L)), 0);
               let c = 0;
               for (let k = 1; k <= 15; k++) if (err(k) < err(c)) c = k;
-              if (bake.held || rest.length > 1 || err(c) > 0) lossy.add('volume column under a running baked volume macro');
+              if (bake.held || rest.length > 1 || err(c) > 0) { lossy.add('volume column under a running baked volume macro'); pitchLossy.push({ ch, ...noteSpan(ri), field: 'vol' }); }
               if (c !== lastVol) { ops.push(0x70 | c); lastVol = c; } // lastVol stays under 15, so the next baked note sends 15 again
             } else if (ch === 2 && !curIns?.macros.some((x) => x.code === MACRO_VOL && x.length > 0)) {
               // nes.cpp DIV_CMD_VOLUME writes the triangle $4008 as linearCount whatever the volume; only a running vol macro
@@ -1880,9 +1887,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             }
             // A lossy slide is off until the next note on this channel.
             const markPitchLossy = (): void => {
-              let j = ri + 1;
-              while (j < lim(ri) && !(seq[j].cell && convertFurnaceNoteValue(seq[j].cell!) >= 0)) j++;
-              pitchLossy.push({ ch, from: seq[ri].frame, to: j < lim(ri) ? seq[j].frame : seq[ri].frame + 600 });
+              pitchLossy.push({ ch, ...noteSpan(ri) });
             };
             // Linear pitch: units per tick and whether Furnace stops at the target (03, E1/E2) or slides on (01/02).
             // Non-linear pitch: 01/02 move the period by the raw value per tick (playback.cpp scales by pitchSlideSpeed only
