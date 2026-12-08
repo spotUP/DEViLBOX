@@ -99,7 +99,7 @@ const FDS_NOTE_SHIFT = 24;
 const FDS_TOP_NOTE = 93;
 /** Furnace vibrato offset in 1/128 semitone at sine position `phase` for depth y: vibTable = (short)(127 sin) truncates;
  *  pitch = ((depth * vibTable * vibratoFine(15)) >> 4) / 15, C division truncates. */
-const vibUnits = (y: number, phase: number): number => Math.trunc(((y * Math.trunc(127 * Math.sin(2 * Math.PI * (phase & 63) / 64)) * 15) >> 4) / 15);
+const vibUnits = (y: number, phase: number, fine = 15): number => Math.trunc(((y * Math.trunc(127 * Math.sin(2 * Math.PI * (phase & 63) / 64)) * fine) >> 4) / 15);
 /** FDS frequency offset (driver pitch-envelope units, positive = higher) for `u` 1/128 semitone on FDS table index `idx`.
  *  Furnace rounds f * 2^(u / 1536) on the unrounded note frequency (The East order 2 row 15, C-5 = 1226.24 under 0408:
  *  1251 1262 1251 1226 1202 1192 1202, measured with --dump); FamiStudio adds the envelope to the table entry. */
@@ -1515,7 +1515,6 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
               }
               const len = Math.max(2, Math.min(240, Math.round(k * cyc)));
               const len1 = Math.max(2, Math.min(240, Math.round(cyc)));
-              const amp = linear ? pulsePeriod(src || 46) * (2 ** ((vibXY & 15) / 192) - 1) : y;
               // Linear pitch: Furnace offsets the pitch by (round(127 sin) * depth) >> 4 in 1/128 semitone and rounds the
               // unrounded period (measured on Sky Sanctuary: a depth-1 vibrato dips a period only above ~2 units), so offsets
               // are taken against the fractional base period, not the table's rounded one.
@@ -1544,7 +1543,9 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
                 const phase = vibPos + x * (tickAtFrame(i, macroRate, rowPh) + 1);
                 // shortcut: FDS takes the linear-pitch formula even when the song has linear pitch off; upgrade if such a song shows up.
                 if (!tonal) { vibU[i] = vibUnits(y, phase); return fdsPitchOffset(kn, vibU[i], m.tuning || 440); }
-                if (!linear) return Math.round(-amp * Math.sin(2 * Math.PI * phase / 64));
+                // Non-linear: calcFreq subtracts chan.pitch (fine + vibrato) straight from the period, and the engine sets
+                // vibratoFine to 4 without linear pitch (engine.cpp reset): depth F swings +-31 (Future_Re-ference pulse2 8083, 04FF).
+                if (!linear) return -vibUnits(y, phase, 4);
                 const u = vibUnits(y, phase);
                 vibU[i] = u;
                 return rnd(X * 2 ** (-(u + fp) / 1536)) - 1 - P - F;
