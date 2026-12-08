@@ -1,5 +1,5 @@
 {
-  "generated": "2026-12-07T22:05:24.577Z",
+  "generated": "2026-12-08T20:06:59.885Z",
   "perEntry": 6,
   "registryTotal": 298,
   "covered": 207,
@@ -3979,10 +3979,11 @@
           "ash.nobby_the_aardvark"
         ],
         "audio-sculpture": [
-          "audiosculpture_smallest.adsc",
-          "m.mod",
-          "turtle-ready.adsc",
-          "turtle-ready.adsc.as"
+          "Beathoven",
+          "Darren Ithell",
+          "Forni",
+          "_unknown",
+          "audiosculpture_smallest.adsc"
         ],
         "ay-amadeus": [
           "aztec theme.amad"
@@ -16877,12 +16878,55 @@
         "ash.nobby_the_aardvark"
       ]
     },
+    "/data/songs/audio-sculpture/Beathoven": {
+      "siblings": [
+        "popelich-brutalo.adsc",
+        "popelich-brutalo.adsc.as"
+      ]
+    },
     "/data/songs/audio-sculpture": {
       "siblings": [
-        "audiosculpture_smallest.adsc",
+        "audiosculpture_smallest.adsc"
+      ],
+      "subdirs": {
+        "Beathoven": [
+          "popelich-brutalo.adsc",
+          "popelich-brutalo.adsc.as"
+        ],
+        "Darren Ithell": [
+          "daisy.adsc",
+          "daisy.adsc.as"
+        ],
+        "Forni": [
+          "m.mod",
+          "m.mod.as"
+        ],
+        "_unknown": [
+          "turtle-ready.adsc",
+          "turtle-ready.adsc.as",
+          "turtle-title.adsc",
+          "turtle-title.adsc.as"
+        ]
+      }
+    },
+    "/data/songs/audio-sculpture/Darren Ithell": {
+      "siblings": [
+        "daisy.adsc",
+        "daisy.adsc.as"
+      ]
+    },
+    "/data/songs/audio-sculpture/Forni": {
+      "siblings": [
         "m.mod",
+        "m.mod.as"
+      ]
+    },
+    "/data/songs/audio-sculpture/_unknown": {
+      "siblings": [
         "turtle-ready.adsc",
-        "turtle-ready.adsc.as"
+        "turtle-ready.adsc.as",
+        "turtle-title.adsc",
+        "turtle-title.adsc.as"
       ]
     },
     "/data/songs/ay-amadeus": {
