@@ -8,6 +8,7 @@
 import React, { useEffect, useState, useCallback } from 'react';
 import { Settings2, X, Unlink } from 'lucide-react';
 import { getCCMapManager, type GeneralCCMapping } from '../../midi/CCMapManager';
+import { Button } from '../ui/Button';
 
 interface MIDILearnButtonProps {
   instrumentId: number;
@@ -109,27 +110,27 @@ export const MIDILearnButton: React.FC<MIDILearnButtonProps> = ({
   if (mapping && !isLearning) {
     return (
       <div className={`inline-flex items-center gap-0.5 ${className}`}>
-        <button
+        <Button variant="ghost" size="sm"
           onClick={handleClick}
           className={`${sizeClasses} flex items-center justify-center rounded text-xs font-mono bg-accent-highlight/30 text-accent-highlight hover:bg-accent-highlight/50 transition-colors`}
           title={`CC ${mapping.ccNumber} mapped to ${displayName}. Click to remap.`}
         >
           {mapping.ccNumber}
-        </button>
-        <button
+        </Button>
+        <Button variant="ghost" size="sm"
           onClick={handleUnlink}
           className={`${sizeClasses} flex items-center justify-center rounded bg-accent-error/20 text-accent-error hover:bg-accent-error/40 transition-colors`}
           title="Remove MIDI mapping"
         >
           <Unlink size={iconSize} />
-        </button>
+        </Button>
       </div>
     );
   }
 
   // Learning mode or no mapping
   return (
-    <button
+    <Button variant="ghost" size="sm"
       onClick={handleClick}
       className={`${sizeClasses} flex items-center justify-center rounded transition-colors ${className} ${
         isLearning
@@ -139,7 +140,7 @@ export const MIDILearnButton: React.FC<MIDILearnButtonProps> = ({
       title={isLearning ? 'Waiting for MIDI CC... Click to cancel' : `Click to learn MIDI CC for ${displayName}`}
     >
       {isLearning ? <X size={iconSize} /> : <Settings2 size={iconSize} />}
-    </button>
+    </Button>
   );
 };
 

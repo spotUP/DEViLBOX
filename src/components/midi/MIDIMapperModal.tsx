@@ -334,7 +334,7 @@ export const MIDIMapperModal: React.FC<MIDIMapperModalProps> = ({
           <span className="text-[10px] font-mono text-text-muted">Controller:</span>
           <div className="flex gap-1">
             {layoutEntries.map(entry => (
-              <button data-ui="button"
+              <Button variant="default" size="sm"
                 key={entry.id}
                 className={`px-3 py-1 rounded text-[10px] font-mono transition-colors ${
                   entry.id === resolvedLayoutId
@@ -344,7 +344,7 @@ export const MIDIMapperModal: React.FC<MIDIMapperModalProps> = ({
                 onClick={() => setSelectedLayoutId(entry.id)}
               >
                 {entry.label}
-              </button>
+              </Button>
             ))}
           </div>
         </div>
@@ -362,7 +362,7 @@ export const MIDIMapperModal: React.FC<MIDIMapperModalProps> = ({
         {hasLayerB && (
           <div className="flex justify-center gap-1 pb-2">
             {(['A', 'B'] as const).map((l) => (
-              <button
+              <Button variant="default" size="sm"
                 key={l}
                 className={
                   'px-3 py-1 rounded border text-[10px] font-mono transition-colors ' +
@@ -374,7 +374,7 @@ export const MIDIMapperModal: React.FC<MIDIMapperModalProps> = ({
                 title={`Show the controls this device sends on Layer ${l}. The LAYER ${l} button on the hardware selects it there.`}
               >
                 Layer {l}
-              </button>
+              </Button>
             ))}
           </div>
         )}

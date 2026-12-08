@@ -10,6 +10,7 @@
 import React, { useState, useMemo, useCallback, useRef, useEffect } from 'react';
 import type { ControlDescriptor } from '@/midi/controllerLayouts';
 import type { ControlAssignment } from '@/stores/useMIDIPresetStore';
+import { Button } from '../ui/Button';
 
 // ============================================================================
 // ASSIGNABLE TARGETS
@@ -282,7 +283,7 @@ export const MIDIAssignPopover: React.FC<MIDIAssignPopoverProps> = ({
       {/* Tabs */}
       <div className="flex border-b border-dark-border">
         {tabs.map((tab) => (
-          <button
+          <Button variant="default" size="sm"
             key={tab.key}
             onClick={() => setActiveTab(tab.key)}
             className={`flex-1 px-2 py-1.5 text-[10px] font-mono transition-colors
@@ -291,7 +292,7 @@ export const MIDIAssignPopover: React.FC<MIDIAssignPopoverProps> = ({
                 : 'text-text-muted hover:text-text-secondary'}`}
           >
             {tab.label}
-          </button>
+          </Button>
         ))}
       </div>
 
@@ -310,7 +311,7 @@ export const MIDIAssignPopover: React.FC<MIDIAssignPopoverProps> = ({
             {targets.map((target) => {
               const isCurrentTarget = currentAssignment?.target === target.target;
               return (
-                <button
+                <Button variant="default" size="sm"
                   key={target.target}
                   onClick={() => handleSelect(target)}
                   className={`w-full px-3 py-1.5 text-left text-xs font-mono transition-colors flex items-center gap-2
@@ -320,7 +321,7 @@ export const MIDIAssignPopover: React.FC<MIDIAssignPopoverProps> = ({
                 >
                   <span className="flex-1 truncate">{target.label}</span>
                   <span className="text-text-muted text-[9px] shrink-0">{target.target}</span>
-                </button>
+                </Button>
               );
             })}
           </div>
@@ -330,12 +331,12 @@ export const MIDIAssignPopover: React.FC<MIDIAssignPopoverProps> = ({
       {/* Footer — clear button */}
       {currentAssignment && (
         <div className="px-2 py-1.5 border-t border-dark-border">
-          <button
+          <Button variant="ghost" size="sm"
             onClick={onClear}
             className="w-full px-2 py-1 text-[10px] font-mono text-accent-error hover:bg-accent-error/10 rounded transition-colors"
           >
             Clear Assignment
-          </button>
+          </Button>
         </div>
       )}
     </div>

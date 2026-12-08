@@ -12,6 +12,7 @@ import { Cable, CircleDot, AlertCircle, Loader2, Settings2, Smartphone, Sliders 
 import { getBluetoothMIDIInfo } from '../../midi/BluetoothMIDIManager';
 import { useClickOutside } from '@hooks/useClickOutside';
 import { useUIStore } from '@/stores/useUIStore';
+import { Button } from '../ui/Button';
 
 interface MIDIToolbarDropdownProps {
   inline?: boolean; // If true, always shows expanded without button (for mobile menu)
@@ -184,13 +185,13 @@ const MIDIToolbarDropdownComponent: React.FC<MIDIToolbarDropdownProps> = ({ inli
           )}
 
           {/* Retry button — on iOS, MIDI API may need a user gesture to activate */}
-          <button data-ui="button"
+          <Button variant="default" size="sm"
             onClick={handleRetryInit}
             disabled={isInitializing}
             className="w-full mt-3 px-4 py-2.5 bg-accent-primary/20 border border-accent-primary/30 rounded-lg text-sm font-bold text-accent-primary hover:bg-accent-primary/30 transition-colors disabled:opacity-50"
           >
             {isInitializing ? 'Checking...' : 'Retry MIDI Detection'}
-          </button>
+          </Button>
         </div>
       ) : isSupported === null ? (
         <div className="px-4 py-6 text-center">
@@ -235,7 +236,7 @@ const MIDIToolbarDropdownComponent: React.FC<MIDIToolbarDropdownProps> = ({ inli
           {/* Quick Actions */}
           <div className="px-4 py-2 border-b border-dark-border space-y-2">
             {/* MIDI Controller Setup */}
-            <button data-ui="button"
+            <Button variant="default" size="sm"
               onClick={() => {
                 setIsOpen(false);
                 setShowLearnModal(true);
@@ -244,9 +245,9 @@ const MIDIToolbarDropdownComponent: React.FC<MIDIToolbarDropdownProps> = ({ inli
             >
               <Settings2 size={14} />
               MIDI Controller Setup...
-            </button>
+            </Button>
             {/* Visual Controller Mapper */}
-            <button data-ui="button"
+            <Button variant="default" size="sm"
               onClick={() => {
                 setIsOpen(false);
                 useUIStore.getState().openModal('midi-mapper');
@@ -255,7 +256,7 @@ const MIDIToolbarDropdownComponent: React.FC<MIDIToolbarDropdownProps> = ({ inli
             >
               <Sliders size={14} />
               Controller Mapper...
-            </button>
+            </Button>
           </div>
 
           {/* NKS Panel */}

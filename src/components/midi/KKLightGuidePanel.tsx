@@ -13,6 +13,7 @@ import {
   DEFAULT_LG_CONFIG,
 } from '@/midi/kk/KKLightGuide';
 import { getKKDawSurface } from '@/midi/kk/KKDawSurface';
+import { Button } from '../ui/Button';
 
 const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
 
@@ -78,7 +79,7 @@ export const KKLightGuidePanel: React.FC = () => {
         <label className="text-[10px] font-mono text-text-muted uppercase tracking-widest block mb-1">Mode</label>
         <div className="flex gap-1 flex-wrap">
           {(['off', 'scale', 'chord', 'playing'] as LGMode[]).map(mode => (
-            <button data-ui="button"
+            <Button variant="default" size="sm"
               key={mode}
               onClick={() => update({ mode })}
               className={`px-2 py-1 rounded text-[10px] font-mono capitalize transition-colors ${
@@ -88,7 +89,7 @@ export const KKLightGuidePanel: React.FC = () => {
               }`}
             >
               {mode}
-            </button>
+            </Button>
           ))}
         </div>
       </div>
@@ -156,7 +157,7 @@ export const KKLightGuidePanel: React.FC = () => {
 const ColorPicker: React.FC<{ value: LGColor; onChange: (v: LGColor) => void }> = ({ value, onChange }) => (
   <div className="flex flex-wrap gap-1">
     {COLOR_OPTIONS.map(opt => (
-      <button
+      <Button variant="ghost" size="sm"
         key={opt.value}
         title={opt.label}
         onClick={() => onChange(opt.value)}

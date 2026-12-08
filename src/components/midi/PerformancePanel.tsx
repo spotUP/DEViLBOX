@@ -11,6 +11,7 @@
 import React from 'react';
 import { useMIDIStore } from '@/stores/useMIDIStore';
 import { sendMPKLCDDisplay } from '@/midi/performance/AkaiMIDIProtocol';
+import { Button } from '../ui/Button';
 
 export const PerformancePanel: React.FC = () => {
   const nksKnobAssignments = useMIDIStore((s) => s.nksKnobAssignments);
@@ -74,21 +75,21 @@ export const PerformancePanel: React.FC = () => {
           {/* Page Navigation */}
           {nksKnobTotalPages > 1 && (
             <div className="flex items-center gap-2">
-              <button data-ui="button"
+              <Button variant="default" size="sm"
                 onClick={prevKnobPage}
                 className="flex-1 px-2 py-1 bg-dark-bgSecondary hover:bg-dark-bgHover text-text-secondary rounded transition-colors text-xs"
               >
                 Prev
-              </button>
+              </Button>
               <div className="px-3 py-1 bg-dark-bgSecondary rounded text-text-primary text-xs font-mono">
                 {nksKnobPage + 1} / {nksKnobTotalPages}
               </div>
-              <button data-ui="button"
+              <Button variant="default" size="sm"
                 onClick={nextKnobPage}
                 className="flex-1 px-2 py-1 bg-dark-bgSecondary hover:bg-dark-bgHover text-text-secondary rounded transition-colors text-xs"
               >
                 Next
-              </button>
+              </Button>
             </div>
           )}
         </div>
@@ -102,12 +103,12 @@ export const PerformancePanel: React.FC = () => {
       {hasAkaiDevice && (
         <div className="space-y-1.5 pt-2 border-t border-dark-border">
           <div className="text-[10px] font-medium text-text-muted uppercase">Display</div>
-          <button data-ui="button"
+          <Button variant="ghost" size="sm"
             onClick={handleTestText}
             className="w-full px-3 py-1.5 bg-accent-primary/20 hover:bg-accent-primary/30 text-accent-primary rounded transition-colors text-xs"
           >
             Test Display
-          </button>
+          </Button>
           <div className="text-[9px] text-text-muted">
             MK3 pad LEDs are hardware-only (not MIDI controllable)
           </div>

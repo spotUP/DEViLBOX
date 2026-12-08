@@ -49,7 +49,7 @@ const ProductTile = React.memo(({
   fallbackLabel: string;
   capitalize?: boolean;
 }) => (
-  <button
+  <Button variant="default" size="sm"
     className={[
       'w-full flex items-center gap-2 px-2 py-1.5 text-left rounded transition-colors text-[11px] font-medium border',
       selected
@@ -79,7 +79,7 @@ const ProductTile = React.memo(({
         <div className="text-[9px] text-text-muted">{presetCount} presets</div>
       )}
     </div>
-  </button>
+  </Button>
 ));
 
 const LibraryRow = React.memo(({
@@ -396,7 +396,7 @@ export const NKSLibraryBrowser: React.FC<NKSLibraryBrowserProps> = ({ onLoadPres
           <div className="flex-1 overflow-y-auto scrollbar-thin p-1 space-y-2">
             <div className="space-y-0.5">
               <div className="px-1 py-1 text-[9px] font-mono uppercase tracking-widest text-text-muted">NKS Products</div>
-              <button
+              <Button variant="default" size="sm"
                 className={[
                   'w-full text-left px-2 py-1 rounded text-[11px] font-medium transition-colors',
                   !selectedProduct && !selectedDevilboxSynth
@@ -406,7 +406,7 @@ export const NKSLibraryBrowser: React.FC<NKSLibraryBrowserProps> = ({ onLoadPres
                 onClick={() => handleSelectNKSProduct(null)}
               >
                 All Products
-              </button>
+              </Button>
               {productsLoading && (
                 <div className="text-[10px] text-text-muted text-center py-2">Loading…</div>
               )}

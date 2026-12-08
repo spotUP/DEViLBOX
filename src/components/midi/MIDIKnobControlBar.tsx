@@ -3,6 +3,7 @@ import { useMIDIStore } from '@/stores/useMIDIStore';
 import { KNOB_BANKS, type KnobAssignment } from '@/midi/knobBanks';
 import type { KnobBankMode } from '@/midi/types';
 import { Disc, Activity, Settings, Sliders, Waves, ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Filter } from 'lucide-react';
+import { Button } from '../ui/Button';
 
 export const MIDIKnobControlBar: React.FC = () => {
   const {
@@ -41,14 +42,14 @@ export const MIDIKnobControlBar: React.FC = () => {
             <span className="w-2 h-2 rounded-full bg-accent-success animate-pulse-brief"></span>
             <span className="font-bold uppercase">{deviceName}</span>
           </div>
-          <button
+          <Button variant="ghost" size="sm"
             onClick={() => setShowKnobBar(true)}
             className="flex items-center gap-1 px-2 py-1 text-[10px] text-text-muted hover:text-accent-primary transition-colors"
             title="Expand MIDI controls"
           >
             <ChevronUp size={12} />
             Show Controls
-          </button>
+          </Button>
         </div>
       )}
       
@@ -62,7 +63,7 @@ export const MIDIKnobControlBar: React.FC = () => {
           const Icon = bank.icon;
           const isActive = knobBank === bank.id;
           return (
-            <button data-ui="button"
+            <Button variant="primary" size="sm"
               key={bank.id}
               onClick={() => setKnobBank(bank.id)}
               className={`
@@ -75,7 +76,7 @@ export const MIDIKnobControlBar: React.FC = () => {
             >
               <Icon size={12} />
               {bank.label}
-            </button>
+            </Button>
           );
         })}
             <div className="ml-auto flex items-center gap-2">
@@ -83,13 +84,13 @@ export const MIDIKnobControlBar: React.FC = () => {
                 <span className="w-2 h-2 rounded-full bg-accent-success animate-pulse-brief"></span>
                 {deviceName.toUpperCase()}
               </div>
-              <button
+              <Button variant="ghost" size="sm"
                 onClick={() => setShowKnobBar(false)}
                 className="p-1 text-text-muted hover:text-accent-primary transition-colors"
                 title="Collapse MIDI controls"
               >
                 <ChevronDown size={14} />
-              </button>
+              </Button>
             </div>
           </div>
 
@@ -97,13 +98,13 @@ export const MIDIKnobControlBar: React.FC = () => {
           <div className="flex items-center gap-2">
             {/* Page nav (left) */}
             {hasNKS2 && nksKnobTotalPages > 1 && (
-              <button
+              <Button variant="ghost" size="sm"
                 onClick={() => prevKnobPage()}
                 className="p-1 text-text-muted hover:text-accent-primary transition-colors"
                 title="Previous knob page"
               >
                 <ChevronLeft size={14} />
-              </button>
+              </Button>
             )}
 
             {/* Knobs */}
@@ -130,13 +131,13 @@ export const MIDIKnobControlBar: React.FC = () => {
                 <span className="text-[9px] text-text-muted font-mono whitespace-nowrap">
                   {nksKnobPage + 1}/{nksKnobTotalPages}
                 </span>
-                <button
+                <Button variant="ghost" size="sm"
                   onClick={() => nextKnobPage()}
                   className="p-1 text-text-muted hover:text-accent-primary transition-colors"
                   title="Next knob page"
                 >
                   <ChevronRight size={14} />
-                </button>
+                </Button>
               </div>
             )}
           </div>

@@ -25,6 +25,7 @@ import type { TD3PatternData, MIDIMessage } from '../../midi/types';
 import type { TrackerCell } from '@typedefs/tracker';
 import * as FileSaver from 'file-saver';
 import { exportTD3PatternToSeq } from '../../lib/export/TD3PatternExporter';
+import { Button } from '../ui/Button';
 
 interface TD3PatternDialogProps {
   isOpen: boolean;
@@ -365,17 +366,17 @@ export const TD3PatternDialog: React.FC<TD3PatternDialogProps> = ({ isOpen, onCl
         {/* Header */}
         <div className="flex items-center justify-between px-4 py-3 border-b border-dark-border">
           <h2 className="text-lg font-bold text-text-primary">TD-3 Pattern Transfer</h2>
-          <button
+          <Button variant="default" size="sm"
             onClick={onClose}
             className="p-1 rounded hover:bg-dark-bgHover text-text-muted hover:text-text-primary transition-colors"
           >
             <X size={18} />
-          </button>
+          </Button>
         </div>
 
         {/* Tabs */}
         <div className="flex border-b border-dark-border">
-          <button
+          <Button variant="default" size="sm"
             onClick={() => setActiveTab('export')}
             className={`flex-1 px-4 py-2 text-sm font-medium transition-colors flex items-center justify-center gap-2
               ${activeTab === 'export'
@@ -385,8 +386,8 @@ export const TD3PatternDialog: React.FC<TD3PatternDialogProps> = ({ isOpen, onCl
           >
             <Upload size={14} />
             Export
-          </button>
-          <button
+          </Button>
+          <Button variant="default" size="sm"
             onClick={() => setActiveTab('import')}
             className={`flex-1 px-4 py-2 text-sm font-medium transition-colors flex items-center justify-center gap-2
               ${activeTab === 'import'
@@ -396,7 +397,7 @@ export const TD3PatternDialog: React.FC<TD3PatternDialogProps> = ({ isOpen, onCl
           >
             <Download size={14} />
             Import
-          </button>
+          </Button>
         </div>
 
         {/* Content */}
@@ -428,7 +429,7 @@ export const TD3PatternDialog: React.FC<TD3PatternDialogProps> = ({ isOpen, onCl
               </label>
               <div className="flex gap-1">
                 {GROUP_NAMES.map((name, idx) => (
-                  <button data-ui="button"
+                  <Button variant="primary" size="sm"
                     key={name}
                     onClick={() => setSelectedGroup(idx)}
                     className={`flex-1 py-2 rounded font-medium text-sm transition-colors
@@ -438,7 +439,7 @@ export const TD3PatternDialog: React.FC<TD3PatternDialogProps> = ({ isOpen, onCl
                       }`}
                   >
                     {name}
-                  </button>
+                  </Button>
                 ))}
               </div>
             </div>
@@ -583,45 +584,45 @@ export const TD3PatternDialog: React.FC<TD3PatternDialogProps> = ({ isOpen, onCl
                   className="hidden"
                   onChange={handleFileImport}
                 />
-                <button data-ui="button"
+                <Button variant="default" size="sm"
                   onClick={() => fileInputRef.current?.click()}
                   className="px-3 py-2 text-xs font-bold bg-dark-bg border border-dark-border text-text-secondary hover:text-text-primary rounded transition-colors flex items-center gap-2"
                 >
                   <FileUp size={14} />
                   LOAD FILE
-                </button>
+                </Button>
               </>
             )}
             {activeTab === 'export' && (
               <>
-                <button data-ui="button"
+                <Button variant="default" size="sm"
                   onClick={handleExportFile}
                   className="px-3 py-2 text-xs font-bold bg-dark-bg border border-dark-border text-text-secondary hover:text-text-primary rounded transition-colors flex items-center gap-2"
                 >
                   <FileDown size={14} />
                   SAVE AS JSON
-                </button>
-                <button data-ui="button"
+                </Button>
+                <Button variant="default" size="sm"
                   onClick={handleExportSeq}
                   className="px-3 py-2 text-xs font-bold bg-dark-bg border border-dark-border text-text-secondary hover:text-text-primary rounded transition-colors flex items-center gap-2"
                 >
                   <FileDown size={14} />
                   SAVE AS .SEQ
-                </button>
+                </Button>
               </>
             )}
           </div>
 
           <div className="flex gap-2">
-            <button
+            <Button variant="ghost" size="sm"
               onClick={onClose}
               className="px-4 py-2 text-sm font-medium text-text-secondary hover:text-text-primary transition-colors"
             >
               Close
-            </button>
+            </Button>
 
             {activeTab === 'export' && (
-              <button data-ui="button"
+              <Button variant="ghost" size="sm"
                 onClick={handleExport}
                 disabled={!selectedOutputId || isSending || !validation.valid}
                 className="px-4 py-2 text-sm font-medium bg-accent-primary text-text-inverse rounded hover:bg-accent-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 shadow-glow-sm"
@@ -637,11 +638,11 @@ export const TD3PatternDialog: React.FC<TD3PatternDialogProps> = ({ isOpen, onCl
                     Send to TD-3
                   </>
                 )}
-              </button>
+              </Button>
             )}
 
             {activeTab === 'import' && !receivedPattern && (
-              <button data-ui="button"
+              <Button variant="ghost" size="sm"
                 onClick={handleRequestPattern}
                 disabled={!selectedOutputId || !selectedInputId || isRequesting}
                 className="px-4 py-2 text-sm font-medium bg-accent-primary text-text-inverse rounded hover:bg-accent-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
@@ -657,17 +658,17 @@ export const TD3PatternDialog: React.FC<TD3PatternDialogProps> = ({ isOpen, onCl
                     Request from TD-3
                   </>
                 )}
-              </button>
+              </Button>
             )}
 
             {activeTab === 'import' && receivedPattern && (
-              <button data-ui="button"
+              <Button variant="ghost" size="sm"
                 onClick={handleImportIntoPattern}
                 className="px-4 py-2 text-sm font-medium bg-accent-success text-text-inverse rounded hover:bg-accent-success/90 transition-colors flex items-center gap-2 shadow-glow-sm"
               >
                 <Check size={14} />
                 Insert into Pattern
-              </button>
+              </Button>
             )}
           </div>
         </div>

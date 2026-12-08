@@ -39,6 +39,7 @@ import {
   Monitor,
 } from 'lucide-react';
 import { CustomSelect } from '@components/common/CustomSelect';
+import { Button } from '../ui/Button';
 
 interface MIDILearnModalProps {
   isOpen: boolean;
@@ -359,12 +360,12 @@ export const MIDILearnModal: React.FC<MIDILearnModalProps> = ({ isOpen, onClose 
             <Cable size={20} />
             MIDI Controller Setup
           </h2>
-          <button
+          <Button variant="ghost" size="sm"
             onClick={onClose}
             className="text-text-muted hover:text-text-primary transition-colors"
           >
             <X size={20} />
-          </button>
+          </Button>
         </div>
 
         {/* Learning Overlay */}
@@ -391,12 +392,12 @@ export const MIDILearnModal: React.FC<MIDILearnModalProps> = ({ isOpen, onClose 
                     : `Last: CH${lastMessage.channel + 1} ${lastMessage.type}`}
               </p>
             )}
-            <button data-ui="button"
+            <Button variant="default" size="sm"
               onClick={cancelLearning}
               className="px-4 py-2 bg-dark-bgSecondary hover:bg-dark-bgActive text-text-secondary rounded transition-colors"
             >
               Cancel
-            </button>
+            </Button>
           </div>
         )}
 
@@ -409,7 +410,7 @@ export const MIDILearnModal: React.FC<MIDILearnModalProps> = ({ isOpen, onClose 
             { id: 'mappings' as TabId, label: 'Mappings', icon: Zap },
             { id: 'settings' as TabId, label: 'Settings', icon: Settings },
           ].map((tab) => (
-            <button
+            <Button variant="default" size="sm"
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
               className={`
@@ -422,7 +423,7 @@ export const MIDILearnModal: React.FC<MIDILearnModalProps> = ({ isOpen, onClose 
             >
               <tab.icon size={16} />
               {tab.label}
-            </button>
+            </Button>
           ))}
         </div>
 
@@ -447,12 +448,12 @@ export const MIDILearnModal: React.FC<MIDILearnModalProps> = ({ isOpen, onClose 
                   <p className="text-text-secondary mb-4">
                     Enable MIDI to connect your controller
                   </p>
-                  <button data-ui="button"
+                  <Button variant="ghost" size="sm"
                     onClick={enableMIDI}
                     className="px-6 py-2 bg-accent-primary hover:bg-accent-primary/80 text-text-primary rounded font-medium transition-colors"
                   >
                     Enable MIDI
-                  </button>
+                  </Button>
                 </div>
               ) : devices.length === 0 ? (
                 <div className="text-center py-8">
@@ -518,12 +519,12 @@ export const MIDILearnModal: React.FC<MIDILearnModalProps> = ({ isOpen, onClose 
                         <h4 className="text-sm font-medium text-text-primary">
                           {selectedProfile.manufacturer} {selectedProfile.name}
                         </h4>
-                        <button data-ui="button"
+                        <Button variant="ghost" size="sm"
                           onClick={applySuggestedMappings}
                           className="px-3 py-1.5 bg-accent-primary hover:bg-accent-primary/80 text-text-primary text-sm rounded transition-colors"
                         >
                           Apply Suggested Mappings
-                        </button>
+                        </Button>
                       </div>
                       <div className="grid grid-cols-2 gap-4 text-sm">
                         <div>
@@ -553,7 +554,7 @@ export const MIDILearnModal: React.FC<MIDILearnModalProps> = ({ isOpen, onClose 
             <div className="space-y-3">
               {Object.entries(parameterCategories).map(([category, params]) => (
                 <div key={category} className="bg-dark-bgSecondary rounded overflow-hidden">
-                  <button
+                  <Button variant="default" size="sm"
                     onClick={() => toggleCategory(category)}
                     className="w-full flex items-center justify-between px-3 py-2 hover:bg-dark-bgActive transition-colors"
                   >
@@ -563,7 +564,7 @@ export const MIDILearnModal: React.FC<MIDILearnModalProps> = ({ isOpen, onClose 
                     ) : (
                       <ChevronRight size={16} className="text-text-muted" />
                     )}
-                  </button>
+                  </Button>
                   {expandedCategories.has(category) && (
                     <div className="px-3 pb-3 grid grid-cols-2 gap-2">
                       {params.map((param) => {
@@ -596,7 +597,7 @@ export const MIDILearnModal: React.FC<MIDILearnModalProps> = ({ isOpen, onClose 
                                   CC{mapping.ccNumber}
                                 </span>
                               )}
-                              <button data-ui="button"
+                              <Button variant="default" size="sm"
                                 onClick={() =>
                                   startLearning({
                                     type: 'parameter',
@@ -617,7 +618,7 @@ export const MIDILearnModal: React.FC<MIDILearnModalProps> = ({ isOpen, onClose 
                                 `}
                               >
                                 {isCurrentlyLearning ? 'Learning...' : 'Learn'}
-                              </button>
+                              </Button>
                             </div>
                           </div>
                         );
@@ -634,7 +635,7 @@ export const MIDILearnModal: React.FC<MIDILearnModalProps> = ({ isOpen, onClose 
             <div className="space-y-3">
               {Object.entries(actionCategories).map(([category, actions]) => (
                 <div key={category} className="bg-dark-bgSecondary rounded overflow-hidden">
-                  <button
+                  <Button variant="default" size="sm"
                     onClick={() => toggleCategory(category)}
                     className="w-full flex items-center justify-between px-3 py-2 hover:bg-dark-bgActive transition-colors"
                   >
@@ -644,7 +645,7 @@ export const MIDILearnModal: React.FC<MIDILearnModalProps> = ({ isOpen, onClose 
                     ) : (
                       <ChevronRight size={16} className="text-text-muted" />
                     )}
-                  </button>
+                  </Button>
                   {expandedCategories.has(category) && (
                     <div className="px-3 pb-3 grid grid-cols-2 gap-2">
                       {actions.map((action) => {
@@ -677,7 +678,7 @@ export const MIDILearnModal: React.FC<MIDILearnModalProps> = ({ isOpen, onClose 
                                   CC{mapping.ccNumber}
                                 </span>
                               )}
-                              <button data-ui="button"
+                              <Button variant="default" size="sm"
                                 onClick={() =>
                                   startLearning({
                                     type: 'action',
@@ -696,7 +697,7 @@ export const MIDILearnModal: React.FC<MIDILearnModalProps> = ({ isOpen, onClose 
                                 `}
                               >
                                 {isCurrentlyLearning ? 'Learning...' : 'Learn'}
-                              </button>
+                              </Button>
                             </div>
                           </div>
                         );
@@ -722,13 +723,13 @@ export const MIDILearnModal: React.FC<MIDILearnModalProps> = ({ isOpen, onClose 
               ) : (
                 <>
                   <div className="flex justify-end">
-                    <button
+                    <Button variant="ghost" size="sm"
                       onClick={clearAllMappings}
                       className="flex items-center gap-1 text-sm text-accent-error hover:underline"
                     >
                       <Trash2 size={14} />
                       Clear All
-                    </button>
+                    </Button>
                   </div>
                   <div className="space-y-2">
                     {mappings.map((mapping) => (
@@ -753,12 +754,12 @@ export const MIDILearnModal: React.FC<MIDILearnModalProps> = ({ isOpen, onClose 
                               {mapping.min} - {mapping.max} ({mapping.curve})
                             </div>
                           </div>
-                          <button
+                          <Button variant="ghost" size="sm"
                             onClick={() => removeMapping(mapping.id)}
                             className="text-accent-error hover:text-accent-error/80 transition-colors"
                           >
                             <Trash2 size={16} />
-                          </button>
+                          </Button>
                         </div>
                       </div>
                     ))}
@@ -830,21 +831,21 @@ export const MIDILearnModal: React.FC<MIDILearnModalProps> = ({ isOpen, onClose 
                   Quick Setup
                 </h3>
                 <div className="space-y-2">
-                  <button data-ui="button"
+                  <Button variant="default" size="sm"
                     onClick={applySuggestedMappings}
                     disabled={!selectedProfile}
                     className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-accent-primary hover:bg-accent-primary/80 disabled:bg-dark-bgSecondary disabled:text-text-muted text-text-primary rounded font-medium transition-colors"
                   >
                     <Zap size={18} />
                     Apply Suggested Mappings
-                  </button>
-                  <button data-ui="button"
+                  </Button>
+                  <Button variant="default" size="sm"
                     onClick={clearAllMappings}
                     className="w-full flex items-center justify-center gap-2 px-4 py-3 bg-dark-bgSecondary hover:bg-dark-bgActive text-text-secondary rounded transition-colors"
                   >
                     <Trash2 size={18} />
                     Clear All Mappings
-                  </button>
+                  </Button>
                 </div>
               </div>
 
@@ -861,22 +862,22 @@ export const MIDILearnModal: React.FC<MIDILearnModalProps> = ({ isOpen, onClose 
                       Names will show when you turn the knobs.
                     </p>
                     <div className="space-y-2">
-                      <button data-ui="button"
+                      <Button variant="default" size="sm"
                         onClick={syncDisplayNames}
                         disabled={displaySyncStatus === 'syncing' || mappings.length === 0}
                         className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-accent-primary hover:bg-accent-primary/80 disabled:bg-dark-bgTertiary disabled:text-text-muted text-text-primary rounded text-sm transition-colors"
                       >
                         <Monitor size={16} />
                         {displaySyncStatus === 'syncing' ? 'Syncing...' : 'Sync Current Mappings'}
-                      </button>
-                      <button data-ui="button"
+                      </Button>
+                      <Button variant="default" size="sm"
                         onClick={applyDEViLBOXDisplayPreset}
                         disabled={displaySyncStatus === 'syncing'}
                         className="w-full flex items-center justify-center gap-2 px-4 py-2 bg-dark-bgTertiary hover:bg-dark-bgActive text-text-secondary rounded text-sm transition-colors"
                       >
                         <Zap size={16} />
                         Apply DEViLBOX Preset (TB-303)
-                      </button>
+                      </Button>
                     </div>
                     {displaySyncStatus === 'success' && (
                       <p className="text-accent-success text-xs flex items-center gap-1">
@@ -916,12 +917,12 @@ export const MIDILearnModal: React.FC<MIDILearnModalProps> = ({ isOpen, onClose 
           <div className="text-xs text-text-muted">
             {mappings.length} mapping{mappings.length !== 1 ? 's' : ''} active
           </div>
-          <button data-ui="button"
+          <Button variant="default" size="sm"
             onClick={onClose}
             className="px-4 py-2 bg-dark-bgSecondary hover:bg-dark-bgActive text-text-secondary rounded transition-colors"
           >
             Close
-          </button>
+          </Button>
         </div>
       </div>
     </div>
