@@ -30,6 +30,7 @@ import { renderSunSynthPreview } from '@/engine/suntronic/SunTronicVoiceRenderer
 import { CustomSelect } from '@components/common/CustomSelect';
 import { Knob } from '@components/controls/Knob';
 
+import { Button } from '../../ui/Button';
 interface SunTronicSynthControlsProps {
   config: SunTronicConfig;
   onChange: (updates: Partial<SunTronicConfig>) => void;
@@ -284,14 +285,14 @@ const Section: React.FC<{ title: string; extra?: React.ReactNode; children: Reac
 const PresetRow: React.FC<{ onPick: (k: 'sine' | 'triangle' | 'square' | 'saw' | 'noise' | 'clear') => void }> = ({ onPick }) => (
   <div className="flex gap-1">
     {(['sine', 'triangle', 'square', 'saw', 'noise', 'clear'] as const).map((k) => (
-      <button data-ui="button"
+      <Button variant="default" size="sm" data-ui="button"
         key={k}
         onClick={() => onPick(k)}
         title={`Fill with ${k}`}
         className="text-[9px] font-mono px-1.5 py-0.5 rounded border border-dark-border text-text-secondary hover:text-accent-primary hover:border-accent-primary/50 uppercase"
       >
         {k}
-      </button>
+      </Button>
     ))}
   </div>
 );
@@ -362,8 +363,8 @@ export const SunTronicSynthControls: React.FC<SunTronicSynthControlsProps> = ({ 
       <Section title="Volume Envelope" extra={
         <div className="flex items-center gap-2 text-[10px] font-mono text-text-muted">
           <span>loop {config.volEnvLoop}/{config.volEnvLen}</span>
-          <button data-ui="button" className="px-1.5 rounded border border-dark-border hover:border-accent-primary/50 text-text-secondary" onClick={() => setLoop('volEnvLoop', config.volEnvLen, -1)}>-</button>
-          <button data-ui="button" className="px-1.5 rounded border border-dark-border hover:border-accent-primary/50 text-text-secondary" onClick={() => setLoop('volEnvLoop', config.volEnvLen, +1)}>+</button>
+          <Button variant="default" size="sm" data-ui="button" className="px-1.5 rounded border border-dark-border hover:border-accent-primary/50 text-text-secondary" onClick={() => setLoop('volEnvLoop', config.volEnvLen, -1)}>-</Button>
+          <Button variant="default" size="sm" data-ui="button" className="px-1.5 rounded border border-dark-border hover:border-accent-primary/50 text-text-secondary" onClick={() => setLoop('volEnvLoop', config.volEnvLen, +1)}>+</Button>
         </div>
       }>
         <SignedTableCanvas
@@ -377,8 +378,8 @@ export const SunTronicSynthControls: React.FC<SunTronicSynthControlsProps> = ({ 
       <Section title="Arpeggio / Pitch Table" extra={
         <div className="flex items-center gap-2 text-[10px] font-mono text-text-muted">
           <span>loop {config.arpLoop}/{config.arpLen}</span>
-          <button data-ui="button" className="px-1.5 rounded border border-dark-border hover:border-accent-primary/50 text-text-secondary" onClick={() => setLoop('arpLoop', config.arpLen, -1)}>-</button>
-          <button data-ui="button" className="px-1.5 rounded border border-dark-border hover:border-accent-primary/50 text-text-secondary" onClick={() => setLoop('arpLoop', config.arpLen, +1)}>+</button>
+          <Button variant="default" size="sm" data-ui="button" className="px-1.5 rounded border border-dark-border hover:border-accent-primary/50 text-text-secondary" onClick={() => setLoop('arpLoop', config.arpLen, -1)}>-</Button>
+          <Button variant="default" size="sm" data-ui="button" className="px-1.5 rounded border border-dark-border hover:border-accent-primary/50 text-text-secondary" onClick={() => setLoop('arpLoop', config.arpLen, +1)}>+</Button>
         </div>
       }>
         <SignedTableCanvas

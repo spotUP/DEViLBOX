@@ -10,6 +10,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { SteveTurnerConfig } from '@typedefs/instrument/exotic';
 import { Knob } from '@components/controls/Knob';
 
+import { Button } from '../../ui/Button';
 type STTab = 'envelope' | 'vibrato' | 'misc';
 
 /** Maps SteveTurnerConfig property names to WASM ST_PARAM_* IDs */
@@ -82,7 +83,7 @@ export const SteveTurnerControls: React.FC<SteveTurnerControlsProps> = ({
       {/* Tab bar */}
       <div className="flex gap-1 border-b border-dark-border pb-1">
         {tabs.map(t => (
-          <button data-ui="button" aria-pressed={activeTab === t.key}
+          <Button variant="default" size="sm" data-ui="button" aria-pressed={activeTab === t.key}
             key={t.key}
             className={`px-3 py-1 text-xs rounded-t transition-colors ${
               activeTab === t.key
@@ -92,7 +93,7 @@ export const SteveTurnerControls: React.FC<SteveTurnerControlsProps> = ({
             onClick={() => setActiveTab(t.key)}
           >
             {t.label}
-          </button>
+          </Button>
         ))}
         {instrumentIndex !== undefined && (
           <span className="ml-auto text-xs text-text-muted self-center">

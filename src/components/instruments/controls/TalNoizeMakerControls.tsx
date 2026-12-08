@@ -10,6 +10,7 @@ import { SelectControl } from '@components/instruments/shared';
 import type { TalNoizeMakerConfig } from '@/engine/tal-noizemaker/TalNoizeMakerSynth';
 import { DEFAULT_TAL_NOIZEMAKER } from '@/engine/tal-noizemaker/TalNoizeMakerSynth';
 
+import { Button } from '../../ui/Button';
 interface TalNoizeMakerControlsProps {
   config: Partial<TalNoizeMakerConfig>;
   onChange: (updates: Partial<TalNoizeMakerConfig>) => void;
@@ -29,10 +30,10 @@ const ToggleButton: React.FC<{
   label: string; value: number;
   onChange: (v: number) => void;
 }> = ({ label, value, onChange }) => (
-  <button
+  <Button variant="default" size="sm"
     className={`px-2 py-0.5 rounded text-[10px] ${value > 0.5 ? 'bg-accent-success text-text-primary' : 'bg-dark-bgHover text-text-muted'}`}
     onClick={() => onChange(value > 0.5 ? 0 : 1)}
-  >{label}: {value > 0.5 ? 'ON' : 'OFF'}</button>
+  >{label}: {value > 0.5 ? 'ON' : 'OFF'}</Button>
 );
 
 

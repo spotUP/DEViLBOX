@@ -17,6 +17,7 @@ import {
   LFO_SHAPE_NAMES,
 } from '@/engine/synthv1/SynthV1Synth';
 
+import { Button } from '../../ui/Button';
 interface SynthV1ControlsProps {
   config: SynthV1Config;
   onChange: (config: SynthV1Config) => void;
@@ -136,10 +137,10 @@ export const SynthV1Controls: React.FC<SynthV1ControlsProps> = ({ config, onChan
         <div className="grid grid-cols-4 gap-3 mt-2">
           <div className="flex items-center gap-2">
             <label className="text-text-muted text-[10px]">Sync</label>
-            <button
+            <Button variant="default" size="sm"
               className={`px-2 py-0.5 rounded text-[10px] ${(merged[dcoK('Sync', page)] as number) > 0.5 ? 'bg-accent-success text-text-primary' : 'bg-dark-bgHover text-text-muted'}`}
               onClick={() => update(dcoK('Sync', page), (merged[dcoK('Sync', page)] as number) > 0.5 ? 0 : 1)}
-            >{(merged[dcoK('Sync', page)] as number) > 0.5 ? 'ON' : 'OFF'}</button>
+            >{(merged[dcoK('Sync', page)] as number) > 0.5 ? 'ON' : 'OFF'}</Button>
           </div>
         </div>
       </div>
@@ -245,10 +246,10 @@ export const SynthV1Controls: React.FC<SynthV1ControlsProps> = ({ config, onChan
         </div>
         <div className="flex items-center gap-2 mt-2">
           <label className="text-text-muted text-[10px]">Sync</label>
-          <button
+          <Button variant="default" size="sm"
             className={`px-2 py-0.5 rounded text-[10px] ${(merged[lfoK('Sync', page)] as number) > 0.5 ? 'bg-accent-success text-text-primary' : 'bg-dark-bgHover text-text-muted'}`}
             onClick={() => update(lfoK('Sync', page), (merged[lfoK('Sync', page)] as number) > 0.5 ? 0 : 1)}
-          >{(merged[lfoK('Sync', page)] as number) > 0.5 ? 'ON' : 'OFF'}</button>
+          >{(merged[lfoK('Sync', page)] as number) > 0.5 ? 'ON' : 'OFF'}</Button>
         </div>
       </div>
 
@@ -353,11 +354,11 @@ export const SynthV1Controls: React.FC<SynthV1ControlsProps> = ({ config, onChan
       {/* Tabs */}
       <div className="flex border-b border-dark-border bg-dark-bg">
         {TABS.map((tab) => (
-          <button data-ui="button" aria-pressed={activeTab === tab.id}
+          <Button variant="default" size="sm" data-ui="button" aria-pressed={activeTab === tab.id}
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
             className={`
-              flex-1 py-2.5 text-xs font-bold uppercase tracking-wider transition-colors
+              flex-1 py-2.5 text-xs uppercase tracking-wider transition-colors
               ${activeTab === tab.id
                 ? 'bg-dark-bgHover text-accent-highlight border-b-2 border-accent-highlight'
                 : 'text-text-muted hover:text-text-secondary'
@@ -365,7 +366,7 @@ export const SynthV1Controls: React.FC<SynthV1ControlsProps> = ({ config, onChan
             `}
           >
             {tab.label}
-          </button>
+          </Button>
         ))}
       </div>
 

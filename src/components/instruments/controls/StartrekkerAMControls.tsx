@@ -182,7 +182,7 @@ export const StartrekkerAMControls: React.FC<StartrekkerAMControlsProps> = ({
           {/* Waveform selector */}
           <div className="flex gap-2">
             {WAVEFORM_NAMES.map((name, i) => (
-              <button
+              <Button variant="default" size="sm"
                 key={i}
                 onClick={() => updateParam('waveform', i)}
                 aria-pressed={config.waveform === i} data-ui="button"
@@ -193,7 +193,7 @@ export const StartrekkerAMControls: React.FC<StartrekkerAMControlsProps> = ({
                 {i === 2 && <div className="w-3.5 h-3.5 border-t-2 border-r-2 border-b-0 border-l-2" style={{ borderColor: config.waveform === i ? accentColor : '#555' }} />}
                 {i === 3 && <Zap size={14} color={config.waveform === i ? accentColor : '#555'} />}
                 <span className="text-[8px] uppercase" style={{ color: config.waveform === i ? accentColor : '#555' }}>{name}</span>
-              </button>
+              </Button>
             ))}
           </div>
 

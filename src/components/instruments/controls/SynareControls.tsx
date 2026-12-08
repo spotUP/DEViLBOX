@@ -8,6 +8,7 @@ import { useInstrumentColors } from '@/hooks/useInstrumentColors';
 import { FilterFrequencyResponse } from '@components/instruments/shared';
 import { getToneEngine } from '@engine/ToneEngine';
 
+import { Button } from '../../ui/Button';
 interface SynareControlsProps {
   config: SynareConfig;
   instrumentId: number;
@@ -81,7 +82,7 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
             <span className="text-[10px] font-bold text-text-muted uppercase">Wave</span>
             <div className="flex gap-1">
               {['square', 'pulse'].map((type) => (
-                <button aria-pressed={config.oscillator.type === type} data-ui="button"
+                <Button variant="default" size="sm" aria-pressed={config.oscillator.type === type} data-ui="button"
                   key={type}
                   onClick={() => updateOsc({ type: type as 'square' | 'pulse' })}
                   className={`
@@ -93,7 +94,7 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
                   `}
                 >
                   {type}
-                </button>
+                </Button>
               ))}
             </div>
           </div>
@@ -179,7 +180,7 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
             <span className="text-[10px] font-bold text-text-muted uppercase">Type</span>
             <div className="flex gap-1">
               {['white', 'pink'].map((type) => (
-                <button aria-pressed={config.noise.type === type} data-ui="button"
+                <Button variant="default" size="sm" aria-pressed={config.noise.type === type} data-ui="button"
                   key={type}
                   onClick={() => updateNoise({ type: type as 'white' | 'pink' })}
                   className={`
@@ -191,7 +192,7 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
                   `}
                 >
                   {type}
-                </button>
+                </Button>
               ))}
             </div>
           </div>
@@ -366,7 +367,7 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
           {/* Momentary Throw Button */}
           <div className="flex flex-col items-center gap-2">
             <span className="text-[10px] font-bold text-text-muted uppercase">Throw</span>
-            <button
+            <Button variant="ghost" size="sm"
               onMouseDown={() => handleThrow(true)}
               onMouseUp={() => handleThrow(false)}
               onMouseLeave={() => handleThrow(false)}
@@ -380,7 +381,7 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
               title="Momentary Reverb Throw"
             >
               <Wind size={20} />
-            </button>
+            </Button>
           </div>
         </div>
       </div>
@@ -405,7 +406,7 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
       {/* Tabs */}
       <div className="flex border-b border-dark-border bg-dark-bg">
         {['main', 'mod'].map((tab) => (
-          <button role="tab" aria-selected={activeTab === tab}
+          <Button variant="default" size="sm" role="tab" aria-selected={activeTab === tab}
             key={tab}
             onClick={() => setActiveTab(tab as SynareTab)}
             className={`
@@ -417,7 +418,7 @@ export const SynareControls: React.FC<SynareControlsProps> = ({
             `}
           >
             {tab === 'main' ? 'Synth & Sweep' : 'Filter & LFO'}
-          </button>
+          </Button>
         ))}
       </div>
 

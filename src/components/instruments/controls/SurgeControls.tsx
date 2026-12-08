@@ -18,6 +18,7 @@ import type { VSTBridgeSynth } from '@engine/vstbridge/VSTBridgeSynth';
 import type { VSTBridgeParam } from '@engine/vstbridge/synth-registry';
 import { VSTBridgePanel } from './VSTBridgePanel';
 
+import { Button } from '../../ui/Button';
 type SurgeTab = 'osc' | 'filter' | 'env' | 'lfo' | 'fx' | 'global' | 'other';
 type Scene = 'A' | 'B';
 
@@ -193,7 +194,7 @@ export const SurgeControls: React.FC<SurgeControlsProps> = ({
         {/* Scene buttons */}
         <div className="flex gap-1">
           {(['A', 'B'] as Scene[]).map(scene => (
-            <button aria-pressed={activeScene === scene} data-ui="button"
+            <Button variant="default" size="sm" aria-pressed={activeScene === scene} data-ui="button"
               key={scene}
               onClick={() => setActiveScene(scene)}
               className={`px-3 py-1.5 text-xs rounded transition-all ${
@@ -203,7 +204,7 @@ export const SurgeControls: React.FC<SurgeControlsProps> = ({
               }`}
             >
               Scene {scene}
-            </button>
+            </Button>
           ))}
         </div>
 
@@ -212,7 +213,7 @@ export const SurgeControls: React.FC<SurgeControlsProps> = ({
         {/* Tab buttons */}
         <div className="flex gap-1">
           {TABS.map(tab => (
-            <button role="tab" aria-selected={activeTab === tab.id}
+            <Button variant="default" size="sm" role="tab" aria-selected={activeTab === tab.id}
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
               className={`px-3 py-1.5 text-xs rounded transition-all ${
@@ -222,7 +223,7 @@ export const SurgeControls: React.FC<SurgeControlsProps> = ({
               }`}
             >
               {tab.label}
-            </button>
+            </Button>
           ))}
         </div>
       </div>
@@ -429,7 +430,7 @@ const SurgeLfoTab: React.FC<SurgeLfoTabProps> = ({
     <>
       <div className="flex gap-1 flex-wrap mb-2">
         {lfoLabels.map((label, i) => (
-          <button aria-pressed={activeLfo === i + 1} data-ui="button"
+          <Button variant="default" size="sm" aria-pressed={activeLfo === i + 1} data-ui="button"
             key={label}
             onClick={() => setActiveLfo(i + 1)}
             className={`px-2 py-1 text-[10px] rounded transition-all ${
@@ -439,7 +440,7 @@ const SurgeLfoTab: React.FC<SurgeLfoTabProps> = ({
             }`}
           >
             {label}
-          </button>
+          </Button>
         ))}
       </div>
 

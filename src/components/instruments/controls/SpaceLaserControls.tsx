@@ -6,6 +6,7 @@ import { Zap, Activity, Filter, Repeat, Waves, Wind } from 'lucide-react';
 import { useInstrumentColors } from '@/hooks/useInstrumentColors';
 import { FilterFrequencyResponse } from '@components/instruments/shared';
 
+import { Button } from '../../ui/Button';
 interface SpaceLaserControlsProps {
   config: SpaceLaserConfig;
   onChange: (updates: Partial<SpaceLaserConfig>) => void;
@@ -94,7 +95,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
           <span className="text-[10px] font-bold text-text-muted uppercase">Curve</span>
           <div className="flex gap-1">
             {['exponential', 'linear'].map((curve) => (
-              <button aria-pressed={config.laser.sweepCurve === curve} data-ui="button"
+              <Button variant="default" size="sm" aria-pressed={config.laser.sweepCurve === curve} data-ui="button"
                 key={curve}
                 onClick={() => updateLaser({ sweepCurve: curve as 'exponential' | 'linear' })}
                 className={`
@@ -106,7 +107,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
                 `}
               >
                 {curve.slice(0, 3)}
-              </button>
+              </Button>
             ))}
           </div>
         </div>
@@ -135,7 +136,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
           <span className="text-[10px] font-bold text-text-muted uppercase">Type</span>
           <div className="flex gap-1">
             {['white', 'pink', 'brown'].map((type) => (
-              <button aria-pressed={config.noise.type === type} data-ui="button"
+              <Button variant="default" size="sm" aria-pressed={config.noise.type === type} data-ui="button"
                 key={type}
                 onClick={() => updateNoise({ type: type as 'white' | 'pink' | 'brown' })}
                 className={`
@@ -147,7 +148,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
                 `}
               >
                 {type[0]}
-              </button>
+              </Button>
             ))}
           </div>
         </div>
@@ -224,7 +225,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
 
           <div className="flex gap-2">
             {['lowpass', 'highpass', 'bandpass', 'notch'].map((type) => (
-              <button aria-pressed={config.filter.type === type} data-ui="button"
+              <Button variant="default" size="sm" aria-pressed={config.filter.type === type} data-ui="button"
                 key={type}
                 onClick={() => updateFilter({ type: type as 'lowpass' | 'highpass' | 'bandpass' | 'notch' })}
                 className={`
@@ -236,7 +237,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
                 `}
               >
                 {type.slice(0, 4)}
-              </button>
+              </Button>
             ))}
           </div>
         </div>
@@ -331,7 +332,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
     <div className="flex flex-col h-full">
       {/* Tabs */}
       <div className="flex border-b border-dark-border bg-dark-bg">
-        <button role="tab" aria-selected={activeTab === 'laser'}
+        <Button variant="default" size="sm" role="tab" aria-selected={activeTab === 'laser'}
           onClick={() => setActiveTab('laser')}
           className={`
             flex-1 py-3 text-xs uppercase tracking-wider transition-colors
@@ -342,8 +343,8 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
           `}
         >
           Laser & Noise
-        </button>
-        <button role="tab" aria-selected={activeTab === 'fm'}
+        </Button>
+        <Button variant="default" size="sm" role="tab" aria-selected={activeTab === 'fm'}
           onClick={() => setActiveTab('fm')}
           className={`
             flex-1 py-3 text-xs uppercase tracking-wider transition-colors
@@ -354,8 +355,8 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
           `}
         >
           FM & Filter
-        </button>
-        <button role="tab" aria-selected={activeTab === 'fx'}
+        </Button>
+        <Button variant="default" size="sm" role="tab" aria-selected={activeTab === 'fx'}
           onClick={() => setActiveTab('fx')}
           className={`
             flex-1 py-3 text-xs uppercase tracking-wider transition-colors
@@ -366,7 +367,7 @@ export const SpaceLaserControls: React.FC<SpaceLaserControlsProps> = ({
           `}
         >
           Space FX
-        </button>
+        </Button>
       </div>
 
       {/* Content */}
