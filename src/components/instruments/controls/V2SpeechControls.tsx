@@ -9,6 +9,7 @@ import SamJs from '@engine/sam/samjs';
 import { VowelEditor } from './VowelEditor';
 import { ScrollLockContainer } from '@components/ui/ScrollLockContainer';
 
+import { Button } from '../../ui/Button';
 interface V2SpeechControlsProps {
   config: V2SpeechConfig;
   onChange: (updates: Partial<V2SpeechConfig>) => void;
@@ -74,14 +75,14 @@ export const V2SpeechControls: React.FC<V2SpeechControlsProps> = ({
             className="flex-1 bg-dark-bg/40 borderLight rounded-lg px-4 py-3 font-mono text-accent-warning focus:border-accent-warning/50 outline-none"
             placeholder="HELLO WORLD"
           />
-          <button
+          <Button variant="ghost" size="sm"
             onClick={handleConvertToPhonemes}
             className="px-4 py-2 rounded-lg bg-accent-warning/10 border border-accent-warning/20 text-accent-warning hover:bg-accent-warning/20 transition-all flex flex-col items-center justify-center min-w-[80px]"
             title="Convert plain text to phonemes"
           >
             <Wand2 size={16} className="mb-1" />
             <span className="text-[8px] font-black uppercase tracking-tighter">Convert</span>
-          </button>
+          </Button>
         </div>
         <p className="text-[10px] text-text-muted mt-2 uppercase">
           Type plain text and click Convert, or enter phonemes directly (e.g., DHAX KWIHK BRAUN FAHKS)
@@ -136,7 +137,7 @@ export const V2SpeechControls: React.FC<V2SpeechControlsProps> = ({
 
       {/* Phoneme Cheat Sheet */}
       <div className={`rounded-xl border ${panelBg} overflow-hidden transition-all`} style={panelStyle}>
-        <button
+        <Button variant="default" size="sm"
           onClick={() => setShowPhonemes(!showPhonemes)}
           className="w-full p-3 flex items-center justify-between hover:bg-dark-bgHover transition-colors"
         >
@@ -145,7 +146,7 @@ export const V2SpeechControls: React.FC<V2SpeechControlsProps> = ({
             <span className="text-[10px] font-bold text-text-secondary uppercase tracking-widest">Phoneme Reference</span>
           </div>
           {showPhonemes ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
-        </button>
+        </Button>
 
         {showPhonemes && (
           <div className="p-4 grid grid-cols-2 sm:grid-cols-4 gap-2 border-t border-dark-border bg-dark-bg/20">

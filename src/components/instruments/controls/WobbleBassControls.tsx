@@ -46,8 +46,9 @@ const VOWELS = ['A', 'E', 'I', 'O', 'U'] as const;
 import { resolveColor } from '@components/ui/controlColor';
 import { SectionLabel } from '@components/instruments/shared';
 
+import { Button } from '../../ui/Button';
 const Toggle: React.FC<{ on: boolean; onToggle: () => void; label?: string }> = ({ on, onToggle, label }) => (
-  <button
+  <Button variant="ghost" size="sm"
     onClick={onToggle}
     role="switch" aria-checked={on}
     className={`flex items-center gap-1.5 text-[10px] uppercase tracking-wide select-none ${on ? 'text-accent-primary' : 'text-text-muted'}`}
@@ -56,17 +57,17 @@ const Toggle: React.FC<{ on: boolean; onToggle: () => void; label?: string }> = 
       {on ? '✓' : ''}
     </span>
     {label}
-  </button>
+  </Button>
 );
 
 const BtnGroup: React.FC<{ items: readonly string[]; labels?: Record<string, string>; value: string; onSelect: (v: string) => void }> = ({ items, labels, value, onSelect }) => (
   <div className="flex gap-px rounded overflow-hidden">
     {items.map(it => (
-      <button key={it} onClick={() => onSelect(it)}
+      <Button variant="default" size="sm" key={it} onClick={() => onSelect(it)}
         aria-pressed={value === it} data-ui="button"
         className={`px-2 py-0.5 text-[10px] uppercase tracking-wide select-none transition-colors ${value === it ? 'bg-accent-primary text-text-inverse' : 'bg-dark-bgTertiary text-text-secondary'}`}>
         {labels?.[it] ?? it}
-      </button>
+      </Button>
     ))}
   </div>
 );

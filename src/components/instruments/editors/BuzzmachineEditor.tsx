@@ -15,6 +15,7 @@ import {
 import { Knob } from '@components/controls/Knob';
 import { SectionHeader } from '@components/instruments/shared';
 
+import { Button } from '../../ui/Button';
 interface BuzzmachineEditorProps {
   config: InstrumentConfig;
   onChange: (updates: Partial<InstrumentConfig>) => void;
@@ -156,10 +157,10 @@ export const BuzzmachineEditor: React.FC<BuzzmachineEditorProps> = ({
                     <span className="text-[10px] font-bold text-text-secondary uppercase tracking-wider text-center h-8 flex items-center">
                       {param.name}
                     </span>
-                    <button
+                    <Button variant="default" size="sm"
                       onClick={() => handleParameterChange(param.index, currentValue === 0 ? 1 : 0)}
                       className={`
-                        w-full py-2 px-2 rounded font-bold text-[10px] transition-all
+                        w-full py-2 px-2 rounded text-[10px] transition-all
                         ${currentValue === 1
                           ? 'bg-accent-success/20 text-accent-success ring-1 ring-accent-success'
                           : 'bg-dark-bgTertiary text-text-muted hover:bg-dark-bgHover'
@@ -167,7 +168,7 @@ export const BuzzmachineEditor: React.FC<BuzzmachineEditorProps> = ({
                       `}
                     >
                       {currentValue === 1 ? 'ON' : 'OFF'}
-                    </button>
+                    </Button>
                   </div>
                 );
               }

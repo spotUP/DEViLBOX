@@ -7,6 +7,7 @@ import type { InstrumentConfig, WAMConfig } from '@typedefs/instrument';
 import { WAM_SYNTH_PLUGINS, type WAMPluginEntry } from '@constants/wamPlugins';
 import { Knob } from '@components/controls/Knob';
 
+import { Button } from '../../ui/Button';
 interface WAMControlsProps {
   instrument: InstrumentConfig;
   onChange: (updates: Partial<InstrumentConfig>) => void;
@@ -277,13 +278,13 @@ export const WAMControls: React.FC<WAMControlsProps> = ({
                   placeholder="https://example.com/my-wam-plugin/index.js"
                   className="flex-1 bg-dark-bg border border-dark-border rounded px-3 py-1.5 text-sm text-text-primary focus:outline-none focus:border-accent-primary transition-colors"
                 />
-                <button data-ui="button"
+                <Button variant="primary" size="sm" data-ui="button"
                   type="submit"
                   disabled={isLoading}
-                  className="bg-accent-primary hover:bg-accent-primary/90 disabled:opacity-50 text-text-inverse px-4 py-1.5 rounded text-sm font-bold transition-all flex items-center gap-2"
+                  className="bg-accent-primary hover:bg-accent-primary/90 disabled:opacity-50 text-text-inverse px-4 py-1.5 rounded text-sm transition-all flex items-center gap-2"
                 >
                   {isLoading ? <RefreshCw size={14} className="animate-spin" /> : 'LOAD'}
-                </button>
+                </Button>
               </form>
               <p className="text-[10px] text-text-muted italic">
                 Enter any WAM 2.0 module URL. Browse more at{' '}
@@ -329,12 +330,12 @@ export const WAMControls: React.FC<WAMControlsProps> = ({
       >
         <div className="flex items-center justify-between mb-2">
           <span className="text-xs font-bold text-text-muted uppercase">Plugin Interface</span>
-          <button
+          <Button variant="ghost" size="sm"
             onClick={() => engine.invalidateInstrument(instrument.id)}
             className="text-[10px] text-text-muted hover:text-text-primary flex items-center gap-1"
           >
             <RefreshCw size={10} /> Reload
-          </button>
+          </Button>
         </div>
         <div
           ref={guiContainerRef}
@@ -350,12 +351,12 @@ export const WAMControls: React.FC<WAMControlsProps> = ({
               <Sliders size={12} />
               Plugin Parameters
             </span>
-            <button
+            <Button variant="ghost" size="sm"
               onClick={() => engine.invalidateInstrument(instrument.id)}
               className="text-[10px] text-text-muted hover:text-text-primary flex items-center gap-1"
             >
               <RefreshCw size={10} /> Reload
-            </button>
+            </Button>
           </div>
           <div className="flex-1 overflow-auto space-y-1.5 p-3 bg-dark-bg rounded-lg border border-dark-border">
             {Object.entries(fallbackParams).map(([id, info]) => {

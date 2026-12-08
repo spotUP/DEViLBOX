@@ -17,6 +17,7 @@ import type { InstrumentConfig } from '@typedefs/instrument';
 import type { VSTBridgeSynth } from '@engine/vstbridge/VSTBridgeSynth';
 import { VSTBridgePanel } from './VSTBridgePanel';
 
+import { Button } from '../../ui/Button';
 // Parameter IDs matching TonewheelOrganSynth.cpp
 const P = {
   DRAWBAR_16:    0,
@@ -169,7 +170,7 @@ export const TonewheelOrganControls: React.FC<TonewheelOrganControlsProps> = ({
           {/* Percussion Mode: OFF / 2ND / 3RD */}
           <div className="flex gap-1">
             {PERC_LABELS.map((label, i) => (
-              <button
+              <Button variant="default" size="sm"
                 key={label}
                 onClick={() => setParam(P.PERCUSSION, i)}
                 className={`px-3 py-1.5 text-xs rounded transition-all ${
@@ -180,7 +181,7 @@ export const TonewheelOrganControls: React.FC<TonewheelOrganControlsProps> = ({
                 aria-pressed={Math.round(params[P.PERCUSSION]) === i} data-ui="button"
               >
                 {label}
-              </button>
+              </Button>
             ))}
           </div>
 
@@ -189,7 +190,7 @@ export const TonewheelOrganControls: React.FC<TonewheelOrganControlsProps> = ({
           {/* Fast / Slow toggle */}
           <div className="flex gap-1">
             {['SLOW', 'FAST'].map((label, i) => (
-              <button
+              <Button variant="default" size="sm"
                 key={label}
                 onClick={() => setParam(P.PERC_FAST, i)}
                 className={`px-3 py-1.5 text-xs rounded transition-all ${
@@ -200,7 +201,7 @@ export const TonewheelOrganControls: React.FC<TonewheelOrganControlsProps> = ({
                 aria-pressed={Math.round(params[P.PERC_FAST]) === i} data-ui="button"
               >
                 {label}
-              </button>
+              </Button>
             ))}
           </div>
 
@@ -209,7 +210,7 @@ export const TonewheelOrganControls: React.FC<TonewheelOrganControlsProps> = ({
           {/* Soft / Normal toggle */}
           <div className="flex gap-1">
             {['NORM', 'SOFT'].map((label, i) => (
-              <button
+              <Button variant="default" size="sm"
                 key={label}
                 onClick={() => setParam(P.PERC_SOFT, i)}
                 className={`px-3 py-1.5 text-xs rounded transition-all ${
@@ -220,7 +221,7 @@ export const TonewheelOrganControls: React.FC<TonewheelOrganControlsProps> = ({
                 aria-pressed={Math.round(params[P.PERC_SOFT]) === i} data-ui="button"
               >
                 {label}
-              </button>
+              </Button>
             ))}
           </div>
         </div>
@@ -238,7 +239,7 @@ export const TonewheelOrganControls: React.FC<TonewheelOrganControlsProps> = ({
           {/* V/C selector buttons */}
           <div className="flex gap-1">
             {VIBRATO_LABELS.map((label, i) => (
-              <button
+              <Button variant="default" size="sm"
                 key={label}
                 onClick={() => setParam(P.VIBRATO_TYPE, i)}
                 className={`px-3 py-1.5 text-xs rounded transition-all ${
@@ -249,7 +250,7 @@ export const TonewheelOrganControls: React.FC<TonewheelOrganControlsProps> = ({
                 aria-pressed={Math.round(params[P.VIBRATO_TYPE]) === i} data-ui="button"
               >
                 {label}
-              </button>
+              </Button>
             ))}
           </div>
 

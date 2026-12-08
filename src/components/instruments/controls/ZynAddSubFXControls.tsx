@@ -21,6 +21,7 @@ const TAB_NAMES = ['ADDsynth', 'SUBsynth', 'PADsynth', 'Filter/Env', 'Effects'] 
 
 import { SegmentButton } from '@components/instruments/shared';
 
+import { Button } from '../../ui/Button';
 // ============================================================================
 // VoiceControls — a single additive voice
 // ============================================================================
@@ -80,17 +81,17 @@ export const ZynAddSubFXControls: React.FC<ZynAddSubFXControlsProps> = ({ config
       {/* Tab Bar */}
       <div className="flex gap-1 border-b border-dark-borderLight pb-1">
         {TAB_NAMES.map((name, i) => (
-          <button
+          <Button variant="danger" size="sm"
             key={name}
             onClick={() => setActiveTab(i)}
-            className={`px-3 py-1.5 text-xs font-bold rounded-t transition-all ${
+            className={`px-3 py-1.5 text-xs rounded-t transition-all ${
               activeTab === i
                 ? 'bg-accent-error text-text-primary'
                 : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover'
             }`}
           >
             {name}
-          </button>
+          </Button>
         ))}
       </div>
 
@@ -100,14 +101,14 @@ export const ZynAddSubFXControls: React.FC<ZynAddSubFXControlsProps> = ({ config
           <div className="p-2 rounded-lg border bg-dark-bgTertiary border-accent-error/20">
             <div className="flex items-center gap-4 mb-3">
               <h3 className="font-bold uppercase tracking-tight text-sm text-accent-error">ADDsynth</h3>
-              <button
+              <Button variant="danger" size="sm"
                 onClick={() => updateParam('addEnable', merged.addEnable ? 0 : 1)}
-                className={`px-3 py-1 text-xs font-bold rounded transition-all ${
+                className={`px-3 py-1 text-xs rounded transition-all ${
                   merged.addEnable ? 'bg-accent-error text-text-primary' : 'bg-dark-bgTertiary text-text-secondary'
                 }`}
               >
                 {merged.addEnable ? 'ON' : 'OFF'}
-              </button>
+              </Button>
             </div>
             <div className="flex flex-wrap gap-4 mb-3">
               <Knob label="Volume" value={merged.addVolume} min={0} max={1} defaultValue={0.8}
@@ -138,14 +139,14 @@ export const ZynAddSubFXControls: React.FC<ZynAddSubFXControlsProps> = ({ config
         <div className="p-2 rounded-lg border bg-dark-bgTertiary border-accent-error/20">
           <div className="flex items-center gap-4 mb-3">
             <h3 className="font-bold uppercase tracking-tight text-sm text-accent-error">SUBsynth</h3>
-            <button
+            <Button variant="danger" size="sm"
               onClick={() => updateParam('subEnable', merged.subEnable ? 0 : 1)}
-              className={`px-3 py-1 text-xs font-bold rounded transition-all ${
+              className={`px-3 py-1 text-xs rounded transition-all ${
                 merged.subEnable ? 'bg-accent-error text-text-primary' : 'bg-dark-bgTertiary text-text-secondary'
               }`}
             >
               {merged.subEnable ? 'ON' : 'OFF'}
-            </button>
+            </Button>
           </div>
           <div className="flex flex-wrap gap-4 mb-3">
             <Knob label="Volume" value={merged.subVolume} min={0} max={1} defaultValue={0.8}
@@ -185,14 +186,14 @@ export const ZynAddSubFXControls: React.FC<ZynAddSubFXControlsProps> = ({ config
         <div className="p-2 rounded-lg border bg-dark-bgTertiary border-accent-error/20">
           <div className="flex items-center gap-4 mb-3">
             <h3 className="font-bold uppercase tracking-tight text-sm text-accent-error">PADsynth</h3>
-            <button
+            <Button variant="danger" size="sm"
               onClick={() => updateParam('padEnable', merged.padEnable ? 0 : 1)}
-              className={`px-3 py-1 text-xs font-bold rounded transition-all ${
+              className={`px-3 py-1 text-xs rounded transition-all ${
                 merged.padEnable ? 'bg-accent-error text-text-primary' : 'bg-dark-bgTertiary text-text-secondary'
               }`}
             >
               {merged.padEnable ? 'ON' : 'OFF'}
-            </button>
+            </Button>
           </div>
           <div className="flex flex-wrap gap-4 mb-3">
             <Knob label="Volume" value={merged.padVolume} min={0} max={1} defaultValue={0.8}

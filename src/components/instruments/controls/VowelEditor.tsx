@@ -129,13 +129,13 @@ export const VowelEditor: React.FC<VowelEditorProps> = ({
                 <span style={{ fontSize: 9, fontWeight: 700, color, fontFamily: 'Monaco, Menlo, monospace' }}>
                   {code}
                 </span>
-                <button
+                <Button variant="ghost" size="sm"
                   onClick={() => removeAt(i)}
                   aria-label="Remove"
                   className="flex items-center justify-center w-3 h-3 rounded-full p-0 text-text-muted hover:text-accent-error"
                 >
                   <X size={8} />
-                </button>
+                </Button>
               </div>
             ))}
           </div>

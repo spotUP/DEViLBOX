@@ -7,6 +7,7 @@ import { CustomSelect } from '@components/common/CustomSelect';
 import { useInstrumentColors } from '@/hooks/useInstrumentColors';
 import { FilterFrequencyResponse, EnvelopeVisualization } from '@components/instruments/shared';
 
+import { Button } from '../../ui/Button';
 // Maps FILTER_MODES index ('Off','Low','Band','High','Notch','All','MoogL','MoogH')
 // to a biquad approximation. null = filter bypassed (Off), no curve drawn.
 const V2_FILTER_MAP: Array<{ type: 'lowpass' | 'highpass' | 'bandpass' | 'notch'; poles: 2 | 4 } | null> = [
@@ -837,7 +838,7 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
           { id: 'fx' as V2Tab, label: 'FX', icon: Zap },
           { id: 'mod' as V2Tab, label: 'Modulation', icon: Activity },
         ].map((tab) => (
-          <button role="tab" aria-selected={activeTab === tab.id}
+          <Button variant="default" size="sm" role="tab" aria-selected={activeTab === tab.id}
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
             className={`
@@ -850,7 +851,7 @@ export const V2Controls: React.FC<V2ControlsProps> = ({
           >
             <tab.icon size={12} />
             <span className="hidden sm:inline">{tab.label}</span>
-          </button>
+          </Button>
         ))}
       </div>
 

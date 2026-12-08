@@ -25,6 +25,7 @@ import {
   loadVitalPresetBytes, vitalPresetControlValues,
 } from '@engine/vstbridge/vitalPreset';
 
+import { Button } from '../../ui/Button';
 type VitalTab = 'osc' | 'filter' | 'env' | 'lfo' | 'fx' | 'master' | 'other';
 
 const PRESET_GROUPS: SelectOptionGroup[] = Array.from(
@@ -265,7 +266,7 @@ export const VitalControls: React.FC<VitalControlsProps> = ({
       {/* Tab bar */}
       <div className={`flex gap-1 px-4 py-2 ${tabBarBg} border-b border-dark-border`}>
         {TABS.map(tab => (
-          <button role="tab" aria-selected={activeTab === tab.id}
+          <Button variant="default" size="sm" role="tab" aria-selected={activeTab === tab.id}
             key={tab.id}
             onClick={() => setActiveTab(tab.id)}
             className={`px-3 py-1.5 text-xs rounded transition-all ${
@@ -275,7 +276,7 @@ export const VitalControls: React.FC<VitalControlsProps> = ({
             }`}
           >
             {tab.label}
-          </button>
+          </Button>
         ))}
       </div>
 
@@ -506,7 +507,7 @@ const LfoTabContent: React.FC<LfoTabContentProps> = ({
       {/* LFO sub-selector */}
       <div className="flex gap-1 mb-2">
         {[1, 2, 3, 4, 5, 6, 7, 8].map(n => (
-          <button aria-pressed={activeLfo === n} data-ui="button"
+          <Button variant="default" size="sm" aria-pressed={activeLfo === n} data-ui="button"
             key={n}
             onClick={() => setActiveLfo(n)}
             className={`px-2.5 py-1 text-xs rounded transition-all ${
@@ -516,7 +517,7 @@ const LfoTabContent: React.FC<LfoTabContentProps> = ({
             }`}
           >
             LFO {n}
-          </button>
+          </Button>
         ))}
       </div>
 
@@ -569,14 +570,14 @@ const ToggleButton: React.FC<ToggleButtonProps> = ({
   const isOn = val > 0.5;
 
   return (
-    <button aria-pressed={isOn} data-ui="button"
+    <Button variant="default" size="sm" aria-pressed={isOn} data-ui="button"
       onClick={() => setParam(p.id, isOn ? 0 : 1)}
       className={`px-2 py-1 text-[10px] rounded transition-all ${
         isOn ? 'bg-accent-primary text-text-inverse' : 'bg-dark-bgTertiary text-text-muted hover:bg-dark-bgHover'
       }`}
     >
       {isOn ? 'ON' : 'OFF'}
-    </button>
+    </Button>
   );
 };
 
