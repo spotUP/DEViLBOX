@@ -4,6 +4,9 @@
  */
 
 import { CustomSelect } from '@components/common/CustomSelect';
+import { Knob } from '@components/controls/Knob';
+import { Modal } from '@components/ui/Modal';
+import { ModalHeader } from '@components/ui/ModalHeader';
 import { EffectRegistry } from '@engine/registry/EffectRegistry';
 import React, { useState, useCallback, useMemo, useEffect, useRef, useLayoutEffect } from 'react';
 import { X, Settings, Volume2, ChevronDown, Save, Sliders, Cpu, Globe, AlertTriangle, ExternalLink } from 'lucide-react';
@@ -233,12 +236,6 @@ export const MasterEffectsModal: React.FC<MasterEffectsModalProps> = ({ isOpen, 
     chain.update(effectId, { wet });
   };
 
-  const handleBackdropClick = (e: React.MouseEvent) => {
-    if (e.target === e.currentTarget) {
-      onClose();
-    }
-  };
-
   const userPresets = getUserPresets();
 
   // Derive activePresetName from the current effects chain via fingerprinting
@@ -259,22 +256,23 @@ export const MasterEffectsModal: React.FC<MasterEffectsModalProps> = ({ isOpen, 
   if (!isOpen) return null;
 
   return (
-    <div
-      className="fixed inset-0 z-[99990] flex items-center justify-center bg-black/80"
-      onClick={handleBackdropClick}
+    <Modal
+      isOpen={isOpen}
+      onClose={onClose}
+      size="fullscreen"
+      backdropOpacity="dark"
+      animation="scale"
+      closeOnEnter={false}
+      closeOnEscape={!showSaveDialog}
+      className="max-w-[1400px] max-h-[90vh] rounded-xl overflow-hidden"
     >
-      <div className="bg-dark-bg border border-dark-border rounded-xl shadow-2xl w-[95vw] h-[90vh] max-w-[1400px] flex flex-col overflow-hidden animate-scale-in">
-        {/* Modal Header */}
-        <div className="flex items-center justify-between px-6 py-4 border-b border-dark-border bg-dark-bgSecondary">
+        <ModalHeader
+          title={title}
+          subtitle={`${masterEffects.length} FX`}
+          icon={<Settings size={20} />}
+          onClose={onClose}
+        >
           <div className="flex items-center gap-4">
-            <div className="flex items-center gap-3">
-              <Settings size={20} className="text-accent-primary" />
-              <h2 className="text-lg font-bold text-text-primary">{title}</h2>
-              <span className="text-xs text-text-muted px-2 py-1 bg-dark-bg rounded">
-                {masterEffects.length} FX
-              </span>
-            </div>
-
             {isMaster && <MasterFxQuantizeSwitch />}
 
             {/* Presets Dropdown */}
@@ -341,14 +339,7 @@ export const MasterEffectsModal: React.FC<MasterEffectsModalProps> = ({ isOpen, 
             <ExternalLink size={20} />
           </button>}
 
-          {/* Close Button */}
-          <button data-ui="button"
-            onClick={onClose}
-            className="p-2 rounded-lg hover:bg-dark-bgHover transition-colors text-text-muted hover:text-text-primary"
-          >
-            <X size={24} />
-          </button>
-        </div>
+        </ModalHeader>
 
         {/* Save Preset Dialog */}
         {showSaveDialog && (
@@ -497,8 +488,7 @@ export const MasterEffectsModal: React.FC<MasterEffectsModalProps> = ({ isOpen, 
             <EffectBrowser onSelect={handleAddEffect} />
           </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 };
 
@@ -632,24 +622,15 @@ export function SortableEffectItem({ effect, isSelected, onSelect, onToggle, onR
 
         {/* Controls */}
         <div className="flex items-center gap-1.5">
-          {/* Wet/Dry slider */}
-          <input
-            type="range"
-            min="0"
-            max="100"
-            value={effect.wet}
-            onChange={(e) => onWetChange(Number(e.target.value))}
-            onPointerDown={(e) => e.stopPropagation()}
-            onClick={(e) => e.stopPropagation()}
-            className="w-16 h-1 rounded-lg appearance-none cursor-pointer
-                     [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:w-2.5 [&::-webkit-slider-thumb]:h-2.5
-                     [&::-webkit-slider-thumb]:rounded-full"
-            style={{
-              background: `linear-gradient(90deg, color-mix(in srgb, ${enc.accent} 38%, transparent) ${effect.wet}%, rgba(255,255,255,0.08) ${effect.wet}%)`,
-              // @ts-expect-error -- webkit slider thumb color via CSS variable
-              '--thumb-color': enc.accent,
-            }}
-          />
+          {/* Wet/Dry knob; pointer events stay here so they do not start a drag */}
+          <div onPointerDown={(e) => e.stopPropagation()} onClick={(e) => e.stopPropagation()}>
+            <Knob
+              value={effect.wet} min={0} max={100} step={1}
+              onChange={onWetChange}
+              size="xs" color={enc.accent} hideValue
+              title={`Mix: ${effect.wet}%`}
+            />
+          </div>
 
           {/* On/Off Toggle */}
           <button data-ui="button"
@@ -657,6 +638,7 @@ export function SortableEffectItem({ effect, isSelected, onSelect, onToggle, onR
               e.stopPropagation();
               onToggle();
             }}
+            aria-pressed={effect.enabled}
             className="p-1.5 rounded-lg transition-colors hover:bg-dark-bgHover"
             style={{ color: effect.enabled ? 'var(--color-success)' : 'var(--color-text-muted)' }}
             title={effect.enabled ? 'Disable' : 'Enable'}

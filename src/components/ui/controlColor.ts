@@ -47,7 +47,8 @@ if (typeof MutationObserver !== 'undefined' && typeof document !== 'undefined') 
 }
 
 /**
- * A colour as hex, resolving `var(--name)` against the document.
+ * A colour resolved against the document: `var(--name)` becomes the variable's
+ * raw value (hex, `rgb()` or `hsl()`; use `withAlpha` to tint it, never a hex suffix).
  *
  * Returns the input unchanged when it is already hex, and a neutral grey when
  * a variable cannot be read — in a test environment, say, where there is no
@@ -69,15 +70,51 @@ export function resolveColor(color: string): string {
   return hex;
 }
 
-/** Hex to its three channels. Accepts `#abc` and `#aabbcc`. */
-function channels(hex: string): [number, number, number] {
-  const h = hex.replace('#', '');
-  const full = h.length === 3 ? h.split('').map((c) => c + c).join('') : h;
+/** HSL (degrees, percent, percent) to RGB channels 0..255. */
+function hslToRgb(h: number, s: number, l: number): [number, number, number] {
+  const sat = s / 100;
+  const lig = l / 100;
+  const k = (n: number) => (n + h / 30) % 12;
+  const a = sat * Math.min(lig, 1 - lig);
+  const f = (n: number) => lig - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1));
+  return [Math.round(f(0) * 255), Math.round(f(8) * 255), Math.round(f(4) * 255)];
+}
+
+/**
+ * A colour to its three channels. Accepts `#abc`, `#abcd`, `#aabbcc`,
+ * `#aabbccdd`, `rgb()`/`rgba()` and `hsl()`/`hsla()` in comma or space syntax,
+ * because a theme variable may hold any of them. Existing alpha is dropped.
+ */
+function channels(color: string): [number, number, number] {
+  const fn = /^(rgba?|hsla?)\((.*)\)$/i.exec(color.trim());
+  if (fn) {
+    const parts = fn[2].split('/')[0].split(/[\s,]+/).filter(Boolean).slice(0, 3);
+    const num = (v: string | undefined, scale: number) =>
+      v === undefined ? 0 : v.endsWith('%') ? (parseFloat(v) / 100) * scale : parseFloat(v) || 0;
+    if (fn[1].toLowerCase().startsWith('hsl')) {
+      return hslToRgb(parseFloat(parts[0] ?? '0') || 0, num(parts[1], 100), num(parts[2], 100));
+    }
+    return [num(parts[0], 255), num(parts[1], 255), num(parts[2], 255)].map(Math.round) as [number, number, number];
+  }
+  const h = color.trim().replace('#', '');
+  const full = h.length === 3 || h.length === 4 ? h.split('').map((c) => c + c).join('') : h;
   return [
     parseInt(full.substring(0, 2), 16) || 0,
     parseInt(full.substring(2, 4), 16) || 0,
     parseInt(full.substring(4, 6), 16) || 0,
   ];
+}
+
+/**
+ * A colour at the given opacity (0..1), as `rgba()`.
+ *
+ * The one way to tint a colour: appending hex digits (`color + '80'`) only
+ * works while the theme value happens to be six-digit hex, and silently
+ * breaks for `rgb()`, `hsl()` or `#abc`.
+ */
+export function withAlpha(color: string, alpha: number): string {
+  const [r, g, b] = channels(resolveColor(color));
+  return `rgba(${r},${g},${b},${alpha})`;
 }
 
 /**

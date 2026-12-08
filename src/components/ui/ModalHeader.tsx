@@ -13,6 +13,8 @@ interface ModalHeaderProps {
   theme?: 'modern' | 'retro';
   showCloseButton?: boolean;
   className?: string;
+  /** Header actions (toolbars, switches), shown between the title and the close button. */
+  children?: React.ReactNode;
 }
 
 export const ModalHeader: React.FC<ModalHeaderProps> = ({
@@ -23,6 +25,7 @@ export const ModalHeader: React.FC<ModalHeaderProps> = ({
   theme = 'modern',
   showCloseButton = true,
   className = '',
+  children,
 }) => {
   // Theme-based classes
   const themeClasses = theme === 'retro'
@@ -54,6 +57,7 @@ export const ModalHeader: React.FC<ModalHeaderProps> = ({
           )}
         </div>
       </div>
+      {children && <div className="flex flex-1 items-center justify-between gap-4 mx-4">{children}</div>}
       {showCloseButton && onClose && (
         <button
           onClick={onClose}

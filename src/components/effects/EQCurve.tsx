@@ -8,7 +8,7 @@
  */
 
 import React, { useRef, useEffect, useMemo } from 'react';
-import { resolveColor } from '@components/ui/controlColor';
+import { resolveColor, withAlpha } from '@components/ui/controlColor';
 import { useHiDpiCanvas, prepareHiDpiCanvas } from '@/hooks/useHiDpiCanvas';
 
 export type EQBandType = 'peaking' | 'lowShelf' | 'highShelf' | 'highpass' | 'lowpass';
@@ -218,9 +218,9 @@ export const EQCurve: React.FC<EQCurveProps> = ({
     ctx.closePath();
 
     const gradient = ctx.createLinearGradient(0, 0, 0, height);
-    gradient.addColorStop(0, resolveColor(color) + '30');
-    gradient.addColorStop(0.5, resolveColor(color) + '08');
-    gradient.addColorStop(1, resolveColor(color) + '30');
+    gradient.addColorStop(0, withAlpha(color, 0x30 / 255));
+    gradient.addColorStop(0.5, withAlpha(color, 0x08 / 255));
+    gradient.addColorStop(1, withAlpha(color, 0x30 / 255));
     ctx.fillStyle = gradient;
     ctx.fill();
 
@@ -235,7 +235,7 @@ export const EQCurve: React.FC<EQCurveProps> = ({
     ctx.stroke();
 
     // Draw band frequency markers
-    ctx.fillStyle = resolveColor(color) + '80';
+    ctx.fillStyle = withAlpha(color, 0x80 / 255);
     for (const band of bands) {
       if (band.gain === 0 && band.type === 'peaking') continue;
       const x = ((Math.log10(Math.max(freqMin, Math.min(freqMax, band.freq))) - logMin) / (logMax - logMin)) * width;

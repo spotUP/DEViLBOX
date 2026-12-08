@@ -7,6 +7,7 @@ import { Fil4EqCurve, type BandId } from './Fil4EqCurve';
 import { Button } from '@components/ui/Button';
 import type { Fil4EqEffect } from '@/engine/effects/Fil4EqEffect';
 import { Fader } from '@components/controls/Fader';
+import { Knob } from '@components/controls/Knob';
 import { useDrumPadStore } from '@/stores/useDrumPadStore';
 import { computeGenreBaseline } from '@engine/dub/AutoEQ';
 import { useTrackerAnalysisStore } from '@/stores/useTrackerAnalysisStore';
@@ -43,12 +44,6 @@ function stateFromEffect(effect: Fil4EqEffect): PanelState {
   };
 }
 
-// ── Log-scale helpers for frequency sliders ──────────────────────────────────
-const freqToSlider = (hz: number, min: number, max: number) =>
-  (Math.log(Math.max(hz, min) / min) / Math.log(max / min)) * 100;
-const sliderToFreq = (v: number, min: number, max: number) =>
-  Math.round(min * Math.pow(max / min, v / 100));
-
 // ── Value formatters ──────────────────────────────────────────────────────────
 const fmtHz = (v: number) =>
   v >= 1000 ? `${(v / 1000).toFixed(v >= 10000 ? 0 : 1)}k` : `${Math.round(v)}`;
@@ -56,8 +51,8 @@ const fmtDb = (v: number) => `${v >= 0 ? '+' : ''}${v.toFixed(1)}`;
 const fmtQ  = (v: number) => v.toFixed(2);
 const fmtBw = (v: number) => `${v.toFixed(2)}`;
 
-// ── EqFader — compact labeled slider ─────────────────────────────────────────
-interface FaderProps {
+// ── EqKnob — compact labeled knob ────────────────────────────────────────────
+interface EqKnobProps {
   label: string;
   value: number;
   min: number;
@@ -65,37 +60,14 @@ interface FaderProps {
   step?: number;
   onChange: (v: number) => void;
   fmt?: (v: number) => string;
-  logScale?: boolean;
 }
 
-const EqFader: React.FC<FaderProps> = ({
-  label, value, min, max, step = 0.01, onChange, fmt, logScale,
-}) => {
-  const sliderVal = logScale ? freqToSlider(value, min, max) : value;
-  return (
-    <div className="flex flex-col gap-0 w-full">
-      <div className="flex items-center justify-between px-0.5">
-        <span className="text-[8px] font-mono text-text-muted leading-tight">{label}</span>
-        <span className="text-[8px] font-mono text-text-secondary tabular-nums leading-tight">
-          {fmt ? fmt(value) : value.toFixed(2)}
-        </span>
-      </div>
-      <input
-        type="range"
-        min={logScale ? 0 : min}
-        max={logScale ? 100 : max}
-        step={logScale ? 0.2 : step}
-        value={sliderVal}
-        onChange={e => {
-          const raw = Number(e.target.value);
-          onChange(logScale ? sliderToFreq(raw, min, max) : raw);
-        }}
-        className="w-full accent-accent-primary cursor-pointer"
-        style={{ height: '14px' }}
-      />
-    </div>
-  );
-};
+const EqKnob: React.FC<EqKnobProps> = ({ label, value, min, max, step = 0.01, onChange, fmt }) => (
+  <div className="flex justify-center w-full">
+    <Knob label={label} value={value} min={min} max={max} step={step}
+      onChange={onChange} formatValue={fmt} size="xs" tone="primary" />
+  </div>
+);
 
 // ─────────────────────────────────────────────────────────────────────────────
 
@@ -216,6 +188,8 @@ export const Fil4EqPanel: React.FC<Props> = ({ effect }) => {
     });
   }, [effect]);
 
+  const setAutoEqStrength = useCallback((v: number) => setDubBus({ autoEqStrength: v }), [setDubBus]);
+
   const setGain = useCallback((v: number) => {
     setState(s => { effect.setMasterGain(v); return { ...s, masterGain: v }; });
   }, [effect]);
@@ -313,12 +287,11 @@ export const Fil4EqPanel: React.FC<Props> = ({ effect }) => {
       {/* Master gain strip */}
       <div className="flex items-center gap-2 px-1">
         <span className="text-[9px] font-mono text-text-muted w-8 shrink-0">Gain</span>
-        <input
-          type="range" min={0} max={2} step={0.01}
-          value={state.masterGain}
-          onChange={e => setGain(Number(e.target.value))}
-          className="flex-1 accent-accent-primary cursor-pointer"
-          style={{ height: '14px' }}
+        <Knob
+          value={state.masterGain} min={0} max={2} step={0.01}
+          onChange={setGain}
+          size="xs" tone="primary" hideValue
+          title="Master gain"
         />
         <span className="text-[9px] font-mono text-text-secondary w-12 text-right tabular-nums shrink-0">
           {(20 * Math.log10(Math.max(state.masterGain, 0.001))).toFixed(1)} dB
@@ -343,14 +316,15 @@ export const Fil4EqPanel: React.FC<Props> = ({ effect }) => {
           <span className="text-text-muted shrink-0" title={autoEqStatus.title}>
             {autoEqStatus.text}
           </span>
-          <input
-            type="range" min={0} max={1} step={0.01}
-            value={dubBus.autoEqStrength ?? 0.85}
-            onChange={e => setDubBus({ autoEqStrength: Number(e.target.value) })}
-            className="flex-1 accent-accent-highlight cursor-pointer"
-            style={{ height: '12px' }}
+          <Knob
+            value={dubBus.autoEqStrength ?? 0.85} min={0} max={1} step={0.01}
+            onChange={setAutoEqStrength}
+            size="xs" tone="highlight" hideValue
             title={`Auto EQ strength: ${Math.round((dubBus.autoEqStrength ?? 0.85) * 100)}%`}
           />
+          <span className="text-text-secondary tabular-nums shrink-0">
+            {Math.round((dubBus.autoEqStrength ?? 0.85) * 100)}%
+          </span>
         </div>
       )}
       </div>
@@ -361,7 +335,7 @@ export const Fil4EqPanel: React.FC<Props> = ({ effect }) => {
         {/* HP — no gain fader, just freq label + Q slider + toggle */}
         {col('HP', <>
           <span className="text-[8px] font-mono text-text-muted text-center block">{fmtHz(state.hp.freq)}</span>
-          <EqFader label="Q" value={state.hp.q} min={0.1} max={4} step={0.01}
+          <EqKnob label="Q" value={state.hp.q} min={0.1} max={4} step={0.01}
             onChange={v => setHP({ q: v })} fmt={fmtQ} />
           {toggle(state.hp.enabled, () => setHP({ enabled: !state.hp.enabled }))}
         </>)}
@@ -381,7 +355,7 @@ export const Fil4EqPanel: React.FC<Props> = ({ effect }) => {
             />
           </div>
           {toggle(state.ls.enabled, () => setLS({ enabled: !state.ls.enabled }))}
-          <EqFader label="Q" value={state.ls.q} min={0.1} max={2} step={0.01}
+          <EqKnob label="Q" value={state.ls.q} min={0.1} max={2} step={0.01}
             onChange={v => setLS({ q: v })} fmt={fmtQ} />
         </>)}
 
@@ -399,7 +373,7 @@ export const Fil4EqPanel: React.FC<Props> = ({ effect }) => {
             />
           </div>
           {toggle(state.p[i].enabled, () => setP(i, { enabled: !state.p[i].enabled }))}
-          <EqFader label="BW" value={state.p[i].bw} min={0.05} max={4} step={0.05}
+          <EqKnob label="BW" value={state.p[i].bw} min={0.05} max={4} step={0.05}
             onChange={v => setP(i, { bw: v })} fmt={fmtBw} />
         </>))}
 
@@ -418,14 +392,14 @@ export const Fil4EqPanel: React.FC<Props> = ({ effect }) => {
             />
           </div>
           {toggle(state.hs.enabled, () => setHS({ enabled: !state.hs.enabled }))}
-          <EqFader label="Q" value={state.hs.q} min={0.1} max={2} step={0.01}
+          <EqKnob label="Q" value={state.hs.q} min={0.1} max={2} step={0.01}
             onChange={v => setHS({ q: v })} fmt={fmtQ} />
         </>)}
 
         {/* LP — no gain fader, just freq label + Q slider + toggle */}
         {col('LP', <>
           <span className="text-[8px] font-mono text-text-muted text-center block">{fmtHz(state.lp.freq)}</span>
-          <EqFader label="Q" value={state.lp.q} min={0.1} max={4} step={0.01}
+          <EqKnob label="Q" value={state.lp.q} min={0.1} max={4} step={0.01}
             onChange={v => setLP({ q: v })} fmt={fmtQ} />
           {toggle(state.lp.enabled, () => setLP({ enabled: !state.lp.enabled }))}
         </>)}

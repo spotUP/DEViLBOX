@@ -7,7 +7,8 @@
 
 import React, { useState, useRef, useEffect, useCallback } from 'react';
 import { useMixerStore } from '@stores/useMixerStore';
-import { useModalClose } from '@hooks/useDialogKeyboard';
+import { Modal } from '@components/ui/Modal';
+import { ModalHeader } from '@components/ui/ModalHeader';
 import { EffectParameterEditor } from './EffectParameterEditor';
 import { AVAILABLE_EFFECTS, getEffectsByGroup, type AvailableEffect } from '@constants/unifiedEffects';
 import { getDefaultEffectParameters } from '@engine/InstrumentFactory';
@@ -62,7 +63,6 @@ export const ChannelInsertEffectsModal: React.FC<ChannelInsertEffectsModalProps>
   const effectsRef = useRef(insertEffects);
   useEffect(() => { effectsRef.current = insertEffects; }, [insertEffects]);
 
-  useModalClose({ isOpen, onClose, enableEnter: false });
 
   useEffect(() => {
     if (selectedIndex >= insertEffects.length && insertEffects.length > 0) {
@@ -153,17 +153,9 @@ export const ChannelInsertEffectsModal: React.FC<ChannelInsertEffectsModalProps>
   if (!isOpen) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60" onClick={onClose}>
-      <div
-        className="bg-dark-bg border border-dark-border rounded-lg shadow-xl max-w-3xl w-full max-h-[80vh] overflow-hidden"
-        onClick={e => e.stopPropagation()}
-      >
-        {/* Header */}
-        <div className="flex items-center justify-between px-4 py-2 border-b border-dark-border">
-          <span className="text-sm font-medium text-text-primary">
-            Channel {channelIndex + 1} — Insert Effects
-          </span>
-          <div className="flex items-center gap-2">
+    <Modal isOpen={isOpen} onClose={onClose} size="xl" closeOnEnter={false} className="rounded-lg max-h-[80vh]">
+        <ModalHeader title={`Channel ${channelIndex + 1} — Insert Effects`} onClose={onClose}>
+          <div className="flex flex-1 items-center justify-end gap-2">
             {/* Preset selector — surfaces the same FX_PRESETS that Master /
                 Instrument panels use, so a "Dub Chamber" chain or a new
                 MadProfessor/Dattorro preset can land on any channel in one
@@ -181,6 +173,7 @@ export const ChannelInsertEffectsModal: React.FC<ChannelInsertEffectsModalProps>
                   <div className="flex flex-wrap gap-1 p-2 border-b border-dark-border">
                     <button data-ui="button"
                       onClick={() => setPresetTagFilter(null)}
+                      aria-pressed={presetTagFilter === null}
                       className={`px-1.5 py-0.5 text-[9px] font-mono rounded border ${
                         presetTagFilter === null
                           ? 'bg-accent-primary/20 text-accent-primary border-accent-primary/40'
@@ -193,6 +186,7 @@ export const ChannelInsertEffectsModal: React.FC<ChannelInsertEffectsModalProps>
                       <button data-ui="button"
                         key={tag}
                         onClick={() => setPresetTagFilter(tag)}
+                        aria-pressed={presetTagFilter === tag}
                         className={`px-1.5 py-0.5 text-[9px] font-mono rounded border ${
                           presetTagFilter === tag
                             ? 'bg-accent-primary/20 text-accent-primary border-accent-primary/40'
@@ -227,11 +221,8 @@ export const ChannelInsertEffectsModal: React.FC<ChannelInsertEffectsModalProps>
             <span className="text-[10px] text-text-muted">
               {insertEffects.length}/{MAX_INSERT_EFFECTS}
             </span>
-            <button data-ui="button" onClick={onClose} className="text-text-muted hover:text-text-primary text-lg leading-none">
-              ✕
-            </button>
           </div>
-        </div>
+        </ModalHeader>
 
         {/* Body — two columns */}
         <div className="flex" style={{ height: '60vh' }}>
@@ -242,6 +233,7 @@ export const ChannelInsertEffectsModal: React.FC<ChannelInsertEffectsModalProps>
                 <button data-ui="button"
                   key={fx.id ?? `fx-${i}`}
                   onClick={() => { setSelectedIndex(i); setShowBrowser(false); }}
+                  aria-pressed={i === selectedIndex && !showBrowser}
                   className={`w-full text-left px-3 py-2 border-b border-dark-border transition-colors ${
                     i === selectedIndex && !showBrowser
                       ? 'bg-accent-primary/10 text-text-primary'
@@ -283,6 +275,7 @@ export const ChannelInsertEffectsModal: React.FC<ChannelInsertEffectsModalProps>
             {/* Add button */}
             <button data-ui="button"
               onClick={() => setShowBrowser(true)}
+              aria-pressed={showBrowser}
               disabled={insertEffects.length >= MAX_INSERT_EFFECTS}
               className={`px-3 py-2 border-t border-dark-border text-xs font-mono transition-colors ${
                 insertEffects.length >= MAX_INSERT_EFFECTS
@@ -354,7 +347,6 @@ export const ChannelInsertEffectsModal: React.FC<ChannelInsertEffectsModalProps>
             )}
           </div>
         </div>
-      </div>
-    </div>
+    </Modal>
   );
 };

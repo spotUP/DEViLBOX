@@ -15,7 +15,7 @@ import { useDJStore } from '@/stores/useDJStore';
 import { useShallow } from 'zustand/react/shallow';
 import * as DJActions from '@/engine/dj/DJActions';
 import { fire as fireDubMove } from '@/engine/dub/DubRouter';
-import { calmControlStyle, resolveColor } from '@components/ui/controlColor';
+import { calmControlStyle, resolveColor, withAlpha } from '@components/ui/controlColor';
 import { Scissors, VolumeX, Send, TrendingUp, Sparkles } from 'lucide-react';
 
 interface DeckStemControlsProps {
@@ -99,12 +99,12 @@ const MiniFader: React.FC<{
       {/* Track background */}
       <div
         className="absolute inset-x-0 bottom-0 top-0 rounded-full"
-        style={{ backgroundColor: `${color}15`, border: `1px solid ${color}33` }}
+        style={{ backgroundColor: withAlpha(color, 0x15 / 255), border: `1px solid ${withAlpha(color, 0x33 / 255)}` }}
       />
       {/* Fill */}
       <div
         className="absolute inset-x-0 bottom-0 rounded-full"
-        style={{ height: `${pct}%`, backgroundColor: `${color}66` }}
+        style={{ height: `${pct}%`, backgroundColor: withAlpha(color, 0x66 / 255) }}
       />
       {/* Thumb line */}
       <div
@@ -280,7 +280,7 @@ export const DeckStemControls: React.FC<DeckStemControlsProps> = ({ deckId }) =>
           const isSolo = stemSolos[name] ?? false;
           const volume = stemVolumes[name] ?? 1.0;
           const isDubSend = stemDubSends[name] ?? false;
-          // Resolved to hex because MiniFader derives its tints by appending alpha digits.
+          // MiniFader derives its tints from this through withAlpha.
           const color = resolveColor('var(--color-text-secondary)');
           const mute = calmControlStyle(isMuted);
           const solo = calmControlStyle(isSolo);
