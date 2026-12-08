@@ -448,6 +448,18 @@ export const WASM_FORMAT_DESCRIPTORS: Record<string, WasmFormatDescriptor> = {
   },
   // AXS (Luigi Auriemma's AXS synth): each key is the instrument MIDI controller number that
   // axs_set_instrument_param drives (0..127, same path as the song's controller commands).
+  // BeRoTracker (IT-like): keys are brt_set_instrument_param numbers on the song's instrument
+  // (sample-mode songs: the sample). Filter values 0..127; 128 turns the instrument filter off.
+  BeRoTrackerWasmSynth: {
+    name: 'BeRoTracker',
+    brandColor: '#4488cc',
+    params: [
+      { key: '0', label: 'Volume', min: 0, max: 128, section: 'Instrument' },
+      { key: '1', label: 'Fadeout', min: 0, max: 1024 },
+      { key: '2', label: 'Filter Cutoff', min: 0, max: 128, section: 'Filter' },
+      { key: '3', label: 'Filter Resonance', min: 0, max: 128 },
+    ],
+  },
   AxsWasmSynth: {
     name: 'AXS',
     brandColor: '#cc8844',

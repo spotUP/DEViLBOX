@@ -20,6 +20,8 @@ class BeRoTrackerProcessor extends AudioWorkletProcessor {
     this.lastHeapBuffer = null;
     this.lastPos = -1;
     this.ended = false;
+    this.params = new Map(); // "ins:param" -> value, replayed after every reopen
+    this.keyUsed = false;
     this.port.onmessage = (event) => { this.handleMessage(event.data); };
   }
 
@@ -33,6 +35,7 @@ class BeRoTrackerProcessor extends AudioWorkletProcessor {
         if (!this.module) break;
         this.songBytes = new Uint8Array(data.moduleData);
         this.pokes = [];
+        this.params = new Map();
         this.playing = false;
         if (this.openSong()) this.port.postMessage({ type: 'moduleLoaded', channels: this.module._brt_channels(), durationMs: this.module._brt_duration_ms() });
         break;
@@ -44,7 +47,32 @@ class BeRoTrackerProcessor extends AudioWorkletProcessor {
         if (this.open) this.applyPoke(data.pattern, data.offset, bytes);
         break;
       }
-      case 'play': this.playing = true; this.lastPos = -1; if (this.ended) this.openSong(); break;
+      case 'play':
+        this.playing = true; this.lastPos = -1;
+        // A key froze the sequencer: reopen so the song starts from its top.
+        if (this.ended || this.keyUsed) { this.keyUsed = false; this.openSong(); }
+        break;
+      case 'noteOn':
+        // Keyboard voice (brt_key, 1-based instrument, cell note): the first key freezes the song.
+        if (!this.open) break;
+        if (this.module._brt_key(data.instrument + 1, data.note, data.velocity ?? 64) === 1) { this.keyUsed = true; this.playing = true; }
+        break;
+      case 'noteOff':
+        if (this.open && this.keyUsed) this.module._brt_key(0, 0, 0);
+        break;
+      case 'setInstrumentParam':
+        // inst 0-based; param 0 Volume, 1 Fadeout, 2 Filter Cutoff, 3 Filter Resonance.
+        if (!this.open) break;
+        this.params.set(data.instrument + ':' + data.param, data.value);
+        this.module._brt_set_instrument_param(data.instrument + 1, +data.param, data.value);
+        break;
+      case 'getInstrumentCount':
+        if (this.open) this.port.postMessage({ type: 'instrumentCount', count: this.module._brt_instrument_count() });
+        break;
+      case 'getInstrumentParam':
+        if (!this.open) break;
+        this.port.postMessage({ type: 'instrumentParamValue', inst: data.inst, param: data.param, value: this.module._brt_get_instrument_param(data.inst + 1, +data.param) });
+        break;
       case 'stop':
         this.playing = false;
         this.openSong();
@@ -67,6 +95,7 @@ class BeRoTrackerProcessor extends AudioWorkletProcessor {
     if (!ok) { this.port.postMessage({ type: 'error', message: 'brt_open: ' + m.UTF8ToString(m._brt_error()) }); return false; }
     this.open = true;
     for (const p of this.pokes) this.applyPoke(p.pattern, p.offset, p.bytes);
+    for (const [k, v] of this.params) { const [i, c] = k.split(':'); m._brt_set_instrument_param(+i + 1, +c, v); }
     this.ended = false;
     this.lastPos = -1;
     return true;
@@ -149,7 +178,7 @@ class BeRoTrackerProcessor extends AudioWorkletProcessor {
     const pos = this.module._brt_position();
     // pos = order position << 16 | row.
     if (pos !== this.lastPos) { this.lastPos = pos; this.port.postMessage({ type: 'position', songPos: pos >>> 16, row: pos & 0xffff }); }
-    if (got < n) { this.playing = false; this.ended = true; this.port.postMessage({ type: 'songEnd' }); }
+    if (got < n && !this.keyUsed) { this.playing = false; this.ended = true; this.port.postMessage({ type: 'songEnd' }); }
     return true;
   }
 }

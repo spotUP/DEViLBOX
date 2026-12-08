@@ -103,6 +103,37 @@ export class BeRoTrackerEngine extends WASMChannelOutputsEngine {
     await this._initPromise;
     if (!this.workletNode) throw new Error('BeRoTrackerEngine not initialized');
     this.workletNode.port.postMessage({ type: 'loadModule', moduleData: buffer });
+    this._hasModule = true;
+  }
+
+  private _hasModule = false;
+  private _keyModule: Promise<void> | null = null;
+  private _keyGen = 0;
+
+  /** With no song loaded, load the shipped template (BeRo's "Wonderful Dream Landscapes", a real
+   *  song) so the keyboard voice and the instrument editor have instruments to use. */
+  ensureModule(): Promise<void> {
+    if (this._hasModule) return Promise.resolve();
+    this._keyModule ??= fetch('/templates/berotracker.brt')
+      .then((r) => { if (!r.ok) throw new Error(`BeRoTracker template fetch failed: ${r.status}`); return r.arrayBuffer(); })
+      .then((b) => this.loadTune(b))
+      .catch((err: unknown) => { this._keyModule = null; throw err; });
+    return this._keyModule;
+  }
+
+  /** Keyboard key (C brt_key on pattern channel 0, the song's own row routine). Amiga period 856 =
+   *  XM C-1 = cell note 13, the grid's own note numbering. The first key freezes the song; an
+   *  instrument edit (setInstrumentParam) is heard on the next key. Velocity 0..64 = volume column. */
+  noteOn(instrument: number, period: number, velocity: number): void {
+    const gen = ++this._keyGen;
+    const note = Math.max(1, Math.min(120, 13 + Math.round(12 * Math.log2(856 / Math.max(1, period)))));
+    const key = () => { if (gen === this._keyGen) this.workletNode?.port.postMessage({ type: 'noteOn', instrument, note, velocity }); };
+    this.ensureModule().then(key, (err) => console.error('[BeRoTrackerEngine] key module', err));
+  }
+
+  noteOff(): void {
+    this._keyGen++;
+    this.workletNode?.port.postMessage({ type: 'noteOff' });
   }
 
   /** Live edit: write bytes into one pattern's decoded cells, byte offset (channel * rows + row) * cellSize + field (note, ins, volcmd, vol, pan, filter, fx u16, param u16; cellSize from brt_cell_size, 10); heard when that row is next played. */

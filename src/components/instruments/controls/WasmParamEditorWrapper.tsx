@@ -75,6 +75,13 @@ const ENGINE_MAP: Record<string, () => Promise<EngineAccessor>> = {
       prepare: () => { AxsEngine.getInstance().ensureModule().catch((err) => console.error('[AxsEngine] template', err)); },
     };
   },
+  BeRoTrackerWasmSynth: async () => {
+    const { BeRoTrackerEngine } = await import('@/engine/berotracker/BeRoTrackerEngine');
+    return {
+      getEngine: () => BeRoTrackerEngine.hasInstance() ? getWorkletPort(BeRoTrackerEngine.getInstance()) : null,
+      prepare: () => { BeRoTrackerEngine.getInstance().ensureModule().catch((err) => console.error('[BeRoTrackerEngine] template', err)); },
+    };
+  },
   SoundFactory2WasmSynth: async () => {
     const { SoundFactory2Engine } = await import('@/engine/soundfactory/SoundFactory2Engine');
     return { getEngine: () => SoundFactory2Engine.hasInstance() ? getWorkletPort(SoundFactory2Engine.getInstance()) : null };

@@ -33,6 +33,7 @@ struct Open {
   std::unique_ptr<Player> player;
   std::unique_ptr<Resampler> rs;           // null when the context runs at the engine's 44100 Hz
   long long left = 0;                      // output frames still to come
+  bool key = false;                        // keyboard voice: sequencer frozen, output never ends
 };
 std::unique_ptr<Open> g_open;
 
@@ -145,6 +146,97 @@ EMSCRIPTEN_KEEPALIVE int brt_render(float* out, int frames) {
   }
   for (int i = 0; i < got * 2; i++) out[i] = g_pcm[i] / 32768.0f;
   return got;
+}
+
+/* Keyboard voice on pattern channel 0, through the song's own row routine (Engine::rowWork: NNA,
+ * instrument trigger, startNote). The first key freezes the sequencer (the tick counter is pushed
+ * far below speed, so no row is read again) and cuts the song's voices; output then never ends.
+ * ins 1-based (Song::ins / Song::smp index), note = cell note 1..120 (grid note, 49 = C-4);
+ * note <= 0 releases the key (a note-off row, then a cut when the voice would never fade). */
+static void keyRelease(Engine& e, Voice& v) {
+  e.keyOff(v);
+  const bool fades = v.ins && (v.ins->fadeout != 0 || v.envOn[0]);
+  if (!fades) e.noteCut(v, false);
+}
+EMSCRIPTEN_KEEPALIVE int brt_key(int ins, int note, int vel) {
+  if (!g_open || g_open->song->channels < 1) return 0;
+  Open& o = *g_open;
+  Engine& e = *o.engine;
+  if (!o.key) {
+    o.key = true;
+    o.left = 1LL << 62;
+    o.player->done = false;
+    e.ended = false;
+    e.tick = -(1 << 30);  // runTick reads a row only when tick reaches speed
+    e.patDelayCnt = 0;
+    e.tempoChans.clear();
+    for (auto& v : e.ch) { v.row = Cell(); e.noteCut(v, true); }
+    for (auto& v : e.pool) e.noteCut(v, true);
+  }
+  Voice& c = e.ch[0];
+  if (note <= 0) {
+    keyRelease(e, c);
+    for (auto& v : e.pool) if (v.owner == 0) keyRelease(e, v);
+    return 1;
+  }
+  // An empty slot (a new song's instrument 1 on a template whose slot 1 is unused) plays the lowest present one.
+  auto present = [&](int k) { return k >= 1 && k <= 255 && (o.song->ins[k].present || o.song->smp[k].present); };
+  if (!present(ins)) {
+    ins = 0;
+    for (int k = 1; k < 256 && !ins; ++k) if (present(k)) ins = k;
+    if (!ins) return 0;
+  }
+  for (auto& v : e.pool) if (v.owner == 0) e.noteCut(v, true);
+  c.disabled = false;
+  c.muted = false;
+  c.row = Cell();
+  c.row.note = uint8_t(note > 120 ? 120 : note);
+  c.row.ins = uint8_t(ins);
+  c.row.volcmd = 1;
+  c.row.vol = uint8_t(vel < 0 ? 0 : vel > 64 ? 64 : vel);
+  e.rowWork(c, false);
+  c.row = Cell();  // later ticks run no effect for the key
+  return 1;
+}
+EMSCRIPTEN_KEEPALIVE int brt_key_active(void) { return g_open && g_open->key ? 1 : 0; }
+/* Highest 1-based instrument (or sample, in sample mode) slot that is present. */
+EMSCRIPTEN_KEEPALIVE int brt_instrument_count(void) {
+  if (!g_open) return 0;
+  int n = 0;
+  for (int k = 1; k < 256; ++k) if (g_open->song->ins[k].present || g_open->song->smp[k].present) n = k;
+  return n;
+}
+
+/* Instrument parameters (ins 1-based), read at the next trigger: 0 Volume (instrument global
+ * volume 0..128, the sample's 0..64 in sample mode), 1 Fadeout (0..1024), 2 Filter Cutoff and
+ * 3 Filter Resonance (0..127; 128 = off, the instrument's 0x80 enable bit clear). */
+EMSCRIPTEN_KEEPALIVE int brt_set_instrument_param(int ins, int param, int value) {
+  if (!g_open || ins < 1 || ins > 255) return 0;
+  Instrument& I = g_open->song->ins[ins];
+  Sample& S = g_open->song->smp[ins];
+  if (param == 0 && !I.present && S.present) { S.gv = (value < 0 ? 0 : value > 128 ? 128 : value) / 2; return 1; }
+  if (!I.present) return 0;
+  switch (param) {
+    case 0: I.gv = value < 0 ? 0 : value > 128 ? 128 : value; return 1;
+    case 1: I.fadeout = value < 0 ? 0 : value > 1024 ? 1024 : value; return 1;
+    case 2: I.ifc = value < 0 || value > 127 ? 0 : uint8_t(0x80 | value); return 1;
+    case 3: I.ifr = value < 0 || value > 127 ? 0 : uint8_t(0x80 | value); return 1;
+    default: return 0;
+  }
+}
+EMSCRIPTEN_KEEPALIVE int brt_get_instrument_param(int ins, int param) {
+  if (!g_open || ins < 1 || ins > 255) return -1;
+  const Instrument& I = g_open->song->ins[ins];
+  const Sample& S = g_open->song->smp[ins];
+  if (param == 0 && !I.present && S.present) return S.gv * 2;
+  if (!I.present) return -1;
+  switch (param) {
+    case 0: return I.gv;
+    case 1: return I.fadeout;
+    case 2: return I.ifc & 0x80 ? I.ifc & 127 : 128;
+    case 3: return I.ifr & 0x80 ? I.ifr & 127 : 128;
+    default: return -1;
+  }
 }
 
 EMSCRIPTEN_KEEPALIVE void brt_close(void) { g_open.reset(); }
