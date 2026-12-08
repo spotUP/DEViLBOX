@@ -4823,6 +4823,9 @@ export class ToneEngine {
    * Internal helper to dispose an instrument by its internal Map key
    */
   private disposeInstrumentByKey(key: number): void {
+    // End this key's pending release fade before the key is reused: a release on the next instrument at
+    // this key cancels the timer without running it, which left a shared WASM engine output at gain 0.
+    this.releaseRestores.get(key)?.();
     const instrument = this.instruments.get(key);
     if (instrument) {
       // Remove from maps IMMEDIATELY so future triggers don't find it
