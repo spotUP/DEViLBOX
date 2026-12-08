@@ -470,7 +470,7 @@ export const SynthControlsRouter: React.FC<SynthControlsRouterProps> = ({ instru
       const cfg = deepMerge(DEFAULT_SOUNDMON, instrument.soundMon || {});
       return <SoundMonControls config={cfg} onChange={(u) => onUpdateLive('soundMon', cfg, u)} uadeChipRam={instrument.uadeChipRam} />;
     }
-    if (synthType === 'SidMonSynth') {
+    if (synthType === 'SidMonSynth' || synthType === 'SidMon2Synth') {
       const cfg = deepMerge(DEFAULT_SIDMON, instrument.sidMon || {});
       return <SidMonControls config={cfg} onChange={(u) => onUpdateLive('sidMon', cfg, u)} uadeChipRam={instrument.uadeChipRam} />;
     }

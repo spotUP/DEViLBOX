@@ -26,6 +26,7 @@ import { PreTrackerSynth } from './pretracker/PreTrackerSynth';
 import { SoundMonSynth } from './soundmon/SoundMonSynth';
 import { SunTronicSynth } from './suntronic/SunTronicSynth';
 import { SidMonSynth } from './sidmon/SidMonSynth';
+import { MusicLineSynth } from './musicline/MusicLineSynth';
 import { DigMugSynth } from './digmug/DigMugSynth';
 import { JxsSynth } from './jxs/JxsSynth';
 import { FCSynth } from './fc/FCSynth';
@@ -735,6 +736,9 @@ export class InstrumentFactory {
         break;
       }
 
+      // SidMon2Synth (picker entry) is the same SidMon II voice; the whole-song Sd2Engine only
+      // plays loaded .sd2 songs, so a standalone SidMon 2 instrument keys this per-note synth.
+      case 'SidMon2Synth':
       case 'SidMonSynth': {
         const sidSynth = new SidMonSynth();
         sidSynth.setSongSlot(config.sidMon?.songSlot ?? 0);
@@ -744,6 +748,13 @@ export class InstrumentFactory {
           );
         }
         instrument = sidSynth;
+        break;
+      }
+
+      case 'MusicLineSynth': {
+        const mlSynth = new MusicLineSynth();
+        mlSynth.loadInstrument(config);
+        instrument = mlSynth;
         break;
       }
 

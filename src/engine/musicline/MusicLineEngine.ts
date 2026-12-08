@@ -8,6 +8,8 @@
 
 import { getDevilboxAudioContext } from '@/utils/audio-context';
 import { useOscilloscopeStore } from '@stores/useOscilloscopeStore';
+import { useFormatStore } from '@stores/useFormatStore';
+import { MUSICLINE_TEMPLATE_URL } from './musicLineTemplate';
 import {
   WASMSingletonBase,
   createWASMAssetsCache,
@@ -221,6 +223,32 @@ export class MusicLineEngine extends WASMSingletonBase {
       { type: 'preview-load', buffer },
       [buffer]
     );
+  }
+
+  private _previewSource: Uint8Array | string | null = null;
+  private _previewPromise: Promise<void> | null = null;
+
+  /**
+   * Keep the preview backend loaded: the open MusicLine song, else the shipped template song, so
+   * a standalone instrument (no MusicLine song open) has instruments to key and edit. Reloads only
+   * when the source changes.
+   */
+  ensurePreview(): Promise<void> {
+    const song = useFormatStore.getState().musiclineFileData;
+    const source: Uint8Array | string = song ?? MUSICLINE_TEMPLATE_URL;
+    if (source === this._previewSource && this._previewPromise) return this._previewPromise;
+    this._previewSource = source;
+    this._previewPromise = (async () => {
+      const bytes = typeof source === 'string'
+        ? new Uint8Array(await (await fetch(source)).arrayBuffer())
+        : source;
+      await this.loadPreview(bytes);
+    })().catch((err) => {
+      this._previewSource = null;
+      this._previewPromise = null;
+      console.error('[MusicLineEngine] preview load failed:', err);
+    });
+    return this._previewPromise;
   }
 
   play(): void {

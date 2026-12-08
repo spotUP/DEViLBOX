@@ -92,7 +92,7 @@ function isSoundMonType(synthType: SynthType): boolean {
 
 /** Check if synth type is SidMon II */
 function isSidMonType(synthType: SynthType): boolean {
-  return synthType === 'SidMonSynth';
+  return synthType === 'SidMonSynth' || synthType === 'SidMon2Synth';
 }
 
 /** Check if synth type is Ron Klaren */

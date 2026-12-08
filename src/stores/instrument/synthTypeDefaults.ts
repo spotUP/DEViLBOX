@@ -174,7 +174,7 @@ export function applySynthTypeDefaults(instrument: InstrumentConfig, pickedType:
     instrument.gtUltra = { ...DEFAULT_GTULTRA };
   }
   if (newType === 'SoundMonSynth' && !instrument.soundMon) instrument.soundMon = structuredClone(DEFAULT_SOUNDMON);
-  if (newType === 'SidMonSynth' && !instrument.sidMon) instrument.sidMon = structuredClone(DEFAULT_SIDMON);
+  if ((newType === 'SidMonSynth' || newType === 'SidMon2Synth') && !instrument.sidMon) instrument.sidMon = structuredClone(DEFAULT_SIDMON);
   if (newType === 'OctaMEDSynth' && !instrument.octamed) instrument.octamed = structuredClone(DEFAULT_OCTAMED);
   if (newType === 'JamCrackerSynth' && !instrument.jamCracker) instrument.jamCracker = structuredClone(DEFAULT_JAMCRACKER);
   if (newType === 'DavidWhittakerSynth' && !instrument.davidWhittaker) instrument.davidWhittaker = structuredClone(DEFAULT_DAVID_WHITTAKER);

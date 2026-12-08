@@ -85,7 +85,7 @@ export class MusicLineSynth implements DevilboxSynth {
       }
 
       const vel = Math.round((velocity ?? 1) * 127);
-      this.engine.previewNoteOn(instIdx, midiNote, vel, time);
+      void this.engine.ensurePreview().then(() => this.engine.previewNoteOn(instIdx, midiNote, vel, time));
     }
   }
 

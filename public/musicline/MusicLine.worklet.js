@@ -207,7 +207,7 @@ class MusicLineProcessor extends AudioWorkletProcessor {
         break;
       }
 
-      // Instrument parameter access
+      // Instrument parameter access (offsets arrive in .mli file layout, see _structOff)
       case 'read-inst-all': {
         if (!this.wasm) break;
         const { instIdx, offsets, sizes } = data;
@@ -215,9 +215,9 @@ class MusicLineProcessor extends AudioWorkletProcessor {
         for (const [name, off] of Object.entries(offsets)) {
           const sz = sizes && sizes[name] === 2 ? 2 : 1;
           if (sz === 2) {
-            result[name] = this.wasm._ml_read_inst_u16(instIdx, off);
+            result[name] = this.wasm._ml_read_inst_u16(instIdx, this._structOff(off));
           } else {
-            result[name] = this.wasm._ml_read_inst_u8(instIdx, off);
+            result[name] = this.wasm._ml_read_inst_u8(instIdx, this._structOff(off));
           }
         }
         this.port.postMessage({ type: 'inst-all', instIdx, data: result });
@@ -242,8 +242,8 @@ class MusicLineProcessor extends AudioWorkletProcessor {
       case 'write-inst-field': {
         if (!this.wasm) break;
         const { instIdx: wi, offset: wo, size: ws, value: wv } = data;
-        if (ws === 1) this.wasm._ml_write_inst_u8(wi, wo, wv);
-        else if (ws === 2) this.wasm._ml_write_inst_u16(wi, wo, wv);
+        if (ws === 1) this.wasm._ml_write_inst_u8(wi, this._structOff(wo), wv);
+        else if (ws === 2) this.wasm._ml_write_inst_u16(wi, this._structOff(wo), wv);
         break;
       }
 
@@ -273,8 +273,8 @@ class MusicLineProcessor extends AudioWorkletProcessor {
         };
         var mp = ML_PARAMS[data.param];
         if (mp) {
-          if (mp[1] === 1) this.wasm._ml_write_inst_u8(data.instrument, mp[0], data.value);
-          else this.wasm._ml_write_inst_u16(data.instrument, mp[0], data.value);
+          if (mp[1] === 1) this.wasm._ml_write_inst_u8(data.instrument, this._structOff(mp[0]), data.value);
+          else this.wasm._ml_write_inst_u16(data.instrument, this._structOff(mp[0]), data.value);
         }
         break;
       }
@@ -348,6 +348,14 @@ class MusicLineProcessor extends AudioWorkletProcessor {
   // WASM initialization — mirrors Hively.worklet.js exactly
   // --------------------------------------------------------------------------
 
+  /** .mli file-layout offset -> Inst struct offset. 58..61 = Volume/Transpose/SlideSpeed,
+   *  64+ = Env..Loop, contiguous in both layouts (musicLineTemplatePreview.test.ts asserts it). */
+  _structOff(off) {
+    if (off >= 64) return this._instEnvOff + (off - 64);
+    if (off >= 58 && off < 62) return this._instVolOff + (off - 58);
+    return off;
+  }
+
   async initWasm(wasmBinary, jsCode) {
     try {
       // Polyfill browser globals that Emscripten expects in a non-window context
@@ -413,6 +421,15 @@ class MusicLineProcessor extends AudioWorkletProcessor {
       this._previewFrames = maxSrcFrames;
       this._songWin = new Float32Array(maxSrcFrames * 2);
       this._previewWin = new Float32Array(maxSrcFrames * 2);
+
+      // The editor and setInstrumentParam speak .mli file-layout offsets (Volume 58, Env 64...);
+      // ml_read/write_inst address the in-memory Inst struct, laid out differently. Map once here.
+      const offPtr = this.wasm._malloc(128 * 4);
+      this.wasm._ml_dump_inst_offsets(offPtr);
+      const offs = new Int32Array(this.wasm.HEAPU8.buffer, offPtr, 16);
+      this._instVolOff = offs[6];
+      this._instEnvOff = offs[14];
+      this.wasm._free(offPtr);
 
       this.initialized = true;
       this.port.postMessage({ type: 'ready' });

@@ -338,12 +338,7 @@ export const MusicLineControls: React.FC<MusicLineControlsProps> = ({ instrument
     for (const key of Object.keys(ALL_OFFSETS)) defaults[key] = 0;
 
     (async () => {
-      if (!MusicLineEngine.hasInstance()) {
-        setFields(defaults);
-        fieldsRef.current = defaults;
-        setLoading(false);
-        return;
-      }
+      // Create the engine when needed: a standalone instrument (no song open) edits the template song.
       const engine = MusicLineEngine.getInstance();
 
       // Timeout after 2s — don't hang forever if worklet doesn't respond
@@ -357,6 +352,7 @@ export const MusicLineControls: React.FC<MusicLineControlsProps> = ({ instrument
 
       try {
         await engine.ready();
+        await engine.ensurePreview();
         const data = await engine.readInstAll(mlInstIdx, ALL_OFFSETS, SIZES);
         clearTimeout(timeout);
         if (cancelled) return;
