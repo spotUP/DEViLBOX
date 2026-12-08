@@ -182,6 +182,9 @@ export class FuturePlayerEngine extends WASMSingletonBase {
     this.workletNode.connect(this.output);
   }
 
+  /** The buffer last given to loadTune (detached once sent): who owns the engine's module. */
+  loadedImage: ArrayBuffer | null = null;
+
   /** Load the module and start on `subsong` (0-based) - the tune the song's grid shows. */
   async loadTune(buffer: ArrayBuffer, subsong = 0): Promise<FuturePlayerTuneInfo> {
     await this._initPromise;
@@ -191,6 +194,7 @@ export class FuturePlayerEngine extends WASMSingletonBase {
     // the importer's grid layout of the tune, from the same walk (the buffer is transferred below)
     const walk = walkFuturePlayer(fpCodeSection(new Uint8Array(buffer)), subsong);
     this._tune = subsong;
+    this.loadedImage = buffer;
     this._layoutOfTune = walk ? fpLayout(walk) : null;
     this._layout = this._layoutOfTune;
 

@@ -528,21 +528,36 @@ EXPORT uint32_t fp_wasm_get_module_size(void) {
     return module_size;
 }
 
+/* Live-edit addresses are code-section offsets, as every pointer in the module and the importer's detailPtr /
+ * fpInstrPtr are; a file with an AmigaDOS hunk header has its code section 32 bytes into module_copy. */
+static uint8_t* code_at(uint32_t addr, uint32_t* left) {
+    const uint8_t* base;
+    uint32_t size;
+    if (!module_copy || fp_get_module_data(&base, &size) != 0 || addr >= size) return NULL;
+    *left = size - addr;
+    return module_copy + (base - module_copy) + addr;
+}
+
 EXPORT int fp_wasm_read_byte(uint32_t addr) {
-    if (!module_copy || addr >= module_size) return -1;
-    return module_copy[addr];
+    uint32_t left;
+    uint8_t* p = code_at(addr, &left);
+    return p ? *p : -1;
 }
 
 EXPORT int fp_wasm_write_byte(uint32_t addr, int value) {
-    if (!module_copy || addr >= module_size) return -1;
-    module_copy[addr] = (uint8_t)(value & 0xFF);
+    uint32_t left;
+    uint8_t* p = code_at(addr, &left);
+    if (!p) return -1;
+    *p = (uint8_t)(value & 0xFF);
     return 0;
 }
 
 /* Bulk byte write — fewer cwrap roundtrips for blocks of params */
 EXPORT int fp_wasm_write_bytes(uint32_t addr, const uint8_t* data, uint32_t length) {
-    if (!module_copy || addr >= module_size) return -1;
-    if (addr + length > module_size) length = module_size - addr;
-    memcpy(module_copy + addr, data, length);
+    uint32_t left;
+    uint8_t* p = code_at(addr, &left);
+    if (!p) return -1;
+    if (length > left) length = left;
+    memcpy(p, data, length);
     return (int)length;
 }

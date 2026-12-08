@@ -9,18 +9,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type { SteveTurnerConfig } from '@typedefs/instrument/exotic';
 import { Knob } from '@components/controls/Knob';
+import { ST_PARAM_IDS as PARAM_IDS } from '@/engine/steveturner/stParams';
 
 import { Button } from '../../ui/Button';
 type STTab = 'envelope' | 'vibrato' | 'misc';
 
-/** Maps SteveTurnerConfig property names to WASM ST_PARAM_* IDs */
-const PARAM_IDS: Record<keyof SteveTurnerConfig, number> = {
-  priority: 0, sampleIdx: 1, initDelay: 2,
-  env1Duration: 3, env1Delta: 4, env2Duration: 5, env2Delta: 6,
-  pitchShift: 7, oscCount: 8, oscDelta: 9, oscLoop: 10,
-  decayDelta: 11, numVibrato: 12, vibratoDelay: 13,
-  vibratoSpeed: 14, vibratoMaxDepth: 15, chain: 16,
-};
 
 interface SteveTurnerControlsProps {
   config: SteveTurnerConfig;

@@ -8,6 +8,16 @@
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { SteveTurnerEngine } from './SteveTurnerEngine';
+import type { SteveTurnerConfig } from '@/types/instrument/exotic';
+import { ST_PARAM_IDS, ST_TEMPLATE_URL } from './stParams';
+
+let templateLoad: Promise<ArrayBuffer | null> | null = null;
+function templateImage(): Promise<ArrayBuffer | null> {
+  templateLoad ??= fetch(ST_TEMPLATE_URL)
+    .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.arrayBuffer(); })
+    .catch((err) => { templateLoad = null; console.error('[SteveTurnerSynth] template load failed:', err); return null; });
+  return templateLoad;
+}
 
 // Shared engine init — runs once across all SteveTurnerSynth instances
 let engineInitPromise: Promise<void> | null = null;
@@ -32,6 +42,7 @@ export class SteveTurnerSynth implements DevilboxSynth {
   readonly name = 'SteveTurnerSynth';
   readonly output: GainNode;
   private instrumentIndex = 0;
+  private config: SteveTurnerConfig | null = null;
 
   constructor() {
     const ctx = getDevilboxAudioContext();
@@ -45,6 +56,10 @@ export class SteveTurnerSynth implements DevilboxSynth {
   async ensureInitialized(): Promise<void> {
     await ensureEngineLoaded();
   }
+
+  /** The instrument's own parameters: with no song loaded they are written into the template's slot 0 per key. */
+  setConfig(config: SteveTurnerConfig | undefined): void { this.config = config ?? null; }
+  updateConfig(config: SteveTurnerConfig): void { this.config = config; }
 
   setInstrumentIndex(index: number): void {
     this.instrumentIndex = index;
@@ -63,9 +78,13 @@ export class SteveTurnerSynth implements DevilboxSynth {
     ensureEngineLoaded().then(async engine => {
       // No song running: the replayer needs the module to play the instrument (the song stays paused).
       const { useFormatStore } = await import('@/stores/useFormatStore');
-      const module = useFormatStore.getState().steveTurnerFileData;
-      if (module) await engine.loadPreviewModule(module as ArrayBuffer);
-      engine.noteOn(this.instrumentIndex, stNote, vel, time);
+      const song = useFormatStore.getState().steveTurnerFileData as ArrayBuffer | null;
+      const module = song ?? await templateImage();
+      if (module) await engine.loadPreviewModule(module);
+      if (song || !this.config) { engine.noteOn(this.instrumentIndex, stNote, vel, time); return; }
+      // Standalone: the template is shared by every standalone instrument, so each key writes its own parameters
+      for (const [key, id] of Object.entries(ST_PARAM_IDS) as Array<[keyof SteveTurnerConfig, number]>) engine.setInstrumentParam(0, id, this.config[key]);
+      engine.noteOn(0, stNote, vel, time);
     }).catch(() => {});
   }
 

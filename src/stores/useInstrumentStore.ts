@@ -468,7 +468,7 @@ export function buildInstrumentConfig(id: number, config?: DeepPartial<Instrumen
 /** Format config blocks of the WASM format synths: an edit to one is pushed to the running voice. */
 const WASM_FORMAT_CONFIG_KEYS = new Set([
   'jamCracker', 'fc', 'soundMon', 'sidMon', 'digMug', 'deltaMusic1', 'deltaMusic2', 'fred', 'tfmx',
-  'sonicArranger', 'hippelCoso', 'hippelSt', 'robHubbard', 'davidWhittaker', 'octamed', 'sidmon1',
+  'sonicArranger', 'hippelCoso', 'hippelSt', 'robHubbard', 'davidWhittaker', 'octamed', 'sidmon1', 'futurePlayer', 'steveTurner',
 ]);
 
 export const useInstrumentStore = create<InstrumentStore>()(
@@ -995,7 +995,7 @@ export const useInstrumentStore = create<InstrumentStore>()(
               'JamCrackerSynth', 'MaxTraxSynth', 'FCSynth', 'SoundMonSynth', 'SidMonSynth',
               'DigMugSynth', 'DeltaMusic1Synth', 'DeltaMusic2Synth', 'FredSynth', 'TFMXSynth',
               'SonicArrangerSynth', 'HippelCoSoSynth', 'RobHubbardSynth', 'HippelStSynth', 'DavidWhittakerSynth',
-              'OctaMEDSynth', 'SidMon1Synth', 'MusicLineSynth', 'KlysSynth', 'JxsSynth',
+              'OctaMEDSynth', 'SidMon1Synth', 'MusicLineSynth', 'KlysSynth', 'JxsSynth', 'FuturePlayerSynth', 'SteveTurnerSynth',
             ];
             if (wasmSynthTypes.includes(updatedInstrument.synthType)) {
               // A format-block edit (editor, MCP, undo) re-uploads that block to every running voice of this

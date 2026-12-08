@@ -10,6 +10,22 @@ import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { FuturePlayerEngine } from './FuturePlayerEngine';
 import { fpKeyIndexForMidi } from '@/lib/import/formats/fpGrid';
+import { useFormatStore } from '@/stores/useFormatStore';
+import { fpDetailBytes } from '@/lib/futureplayer/detailOffsets';
+import type { FuturePlayerConfig } from '@/types/instrument/exotic';
+import { FP_TEMPLATE_URL, fpTemplateInstrument, type FpTemplateInstrument } from './fpTemplate';
+
+// Shipped module whose first instrument is the voice of a standalone Future Player instrument
+let templateLoad: Promise<{ image: ArrayBuffer; inst: FpTemplateInstrument } | null> | null = null;
+
+function template(): Promise<{ image: ArrayBuffer; inst: FpTemplateInstrument } | null> {
+  templateLoad ??= fetch(FP_TEMPLATE_URL)
+    .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.arrayBuffer(); })
+    .then((image) => { const inst = fpTemplateInstrument(image); return inst ? { image, inst } : null; })
+    .catch((err) => { templateLoad = null; console.error('[FuturePlayerSynth] template load failed:', err); return null; });
+  return templateLoad;
+}
+let standaloneCopy: ArrayBuffer | null = null;
 
 export class FuturePlayerSynth implements DevilboxSynth {
   readonly name = 'FuturePlayerSynth';
@@ -19,6 +35,7 @@ export class FuturePlayerSynth implements DevilboxSynth {
   private audioContext: AudioContext;
   private _disposed = false;
   private _instrumentPtr = 0;  // raw binary offset for this instrument
+  private _standalone: FuturePlayerConfig | null = null;
 
   private static _engineConnectedToSynth = false;
   private _ownsEngineConnection = false;
@@ -39,7 +56,10 @@ export class FuturePlayerSynth implements DevilboxSynth {
   triggerAttack(note?: string | number, time?: number, velocity?: number): void {
     if (this._disposed) return;
 
-    if (note !== undefined && this._instrumentPtr > 0) {
+    if (note !== undefined && this._instrumentPtr === 0 && this._standalone) {
+      const midi = typeof note === 'string' ? noteToMidi(note) : note;
+      void this.standaloneKey(midi, Math.round((velocity ?? 0.8) * 127), time);
+    } else if (note !== undefined && this._instrumentPtr > 0) {
       // Per-note instrument preview
       let midiNote: number;
       if (typeof note === 'string') {
@@ -57,6 +77,24 @@ export class FuturePlayerSynth implements DevilboxSynth {
       // song (owner: "when I play it it plays the song").
       this.engine.play();
     }
+  }
+
+  /** Standalone instrument (no song pointer): play the template's instrument with this config's detail bytes. */
+  setStandaloneConfig(config: FuturePlayerConfig): void { this._standalone = config; }
+  updateConfig(config: FuturePlayerConfig): void { if (this._standalone) this._standalone = config; }
+
+  private async standaloneKey(midi: number, vol: number, time?: number): Promise<void> {
+    // A loaded Future Player song owns the engine; without a pointer into it the key stays silent
+    if (useFormatStore.getState().futurePlayerFileData) return;
+    const t = await template();
+    if (!t || !this._standalone || this._disposed) return;
+    if (!standaloneCopy || this.engine.loadedImage !== standaloneCopy) {
+      standaloneCopy = t.image.slice(0);
+      await this.engine.loadTune(standaloneCopy, 0); // the worklet loads without playing
+    }
+    // The template is shared by every standalone instrument: each key writes its own detail bytes first
+    for (const [addr, v] of fpDetailBytes(t.inst.detailPtr, this._standalone)) this.engine.writeByte(addr, v);
+    this.engine.noteOn(t.inst.instrPtr, fpKeyIndexForMidi(midi), vol, time);
   }
 
   triggerRelease(_note?: string | number, time?: number): void {

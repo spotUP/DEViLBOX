@@ -11,7 +11,7 @@ import * as Tone from 'tone';
 import type { InstrumentConfig, EffectConfig } from '@typedefs/instrument';
 import type { DevilboxSynth } from '@typedefs/synth';
 import {
-  DEFAULT_SUPERCOLLIDER,
+  DEFAULT_SUPERCOLLIDER, DEFAULT_FUTUREPLAYER, DEFAULT_STEVE_TURNER,
   DEFAULT_DIGMUG, DEFAULT_FC, DEFAULT_TFMX, DEFAULT_HIPPEL_COSO, DEFAULT_DAVID_WHITTAKER, DEFAULT_SONIC_ARRANGER,
   DEFAULT_SUNVOX_SYNTH_PATCH,
 } from '@/types/instrument';
@@ -708,6 +708,8 @@ export class InstrumentFactory {
         const fpPtr = config.metadata?.fpInstrPtr;
         if (typeof fpPtr === 'number' && fpPtr > 0) {
           fpSynth.set('instrumentPtr', fpPtr);
+        } else {
+          fpSynth.setStandaloneConfig(config.futurePlayer ?? DEFAULT_FUTUREPLAYER);
         }
         instrument = fpSynth;
         break;
@@ -844,6 +846,7 @@ export class InstrumentFactory {
         const stSynth = new SteveTurnerSynth();
         // Set 0-based instrument index for note preview
         stSynth.setInstrumentIndex((config.id ?? 1) - 1);
+        stSynth.setConfig(config.steveTurner ?? DEFAULT_STEVE_TURNER);
         instrument = stSynth;
         break;
       }

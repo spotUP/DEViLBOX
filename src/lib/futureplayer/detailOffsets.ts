@@ -40,3 +40,15 @@ export const FP_NEGATE_OFFSET = {
   pitchMod1Negate: 0x21,
   pitchMod2Negate: 0x29,
 } as const;
+
+/** Every detail-struct byte a config sets, as [absolute address, byte]. */
+export function fpDetailBytes(detailPtr: number, config: FuturePlayerConfig): Array<[number, number]> {
+  const out: Array<[number, number]> = [];
+  for (const [key, offset] of Object.entries(FP_DETAIL_OFFSET) as Array<[keyof FuturePlayerConfig, number]>) {
+    const v = config[key];
+    if (typeof v === 'number') out.push([detailPtr + offset, v & 0xFF]);
+  }
+  out.push([detailPtr + FP_NEGATE_OFFSET.pitchMod1Negate, config.pitchMod1Negate ? 1 : 0]);
+  out.push([detailPtr + FP_NEGATE_OFFSET.pitchMod2Negate, config.pitchMod2Negate ? 1 : 0]);
+  return out;
+}
