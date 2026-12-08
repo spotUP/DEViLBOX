@@ -1,6 +1,6 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { CARD_FALLBACKS, CARD_LOGOS, FORMAT_THEME_PALETTES } from '@/generated/formatThemePalettes';
+import { CARD_FALLBACKS, CARD_LOGOS, CARD_STRUCTURES, FORMAT_THEME_PALETTES } from '@/generated/formatThemePalettes';
 import { FurnaceDispatchPlatform } from '@/engine/furnace-dispatch/platforms';
 import { FORMAT_REGISTRY } from '@/lib/import/formatRegistryData';
 import { detectFormat } from '@/lib/import/formatFilenameMatcher';
@@ -102,8 +102,8 @@ describe('card looks', () => {
       for (const key of f.formats) expect(formatThemeRegistry.platforms[formatThemeRegistry.formats[key]?.platform ?? ''], key).toBeDefined();
     }
     // A draft Amiga card: its own colours and Topaz, on the song's format key.
-    const theme = resolve(['deltamusic1']);
-    expect(theme.colors.bg).toBe(CARD_FALLBACKS['delta-music'].card.bg);
+    const theme = resolve(['deltamusic2']);
+    expect(theme.colors.bg).toBe(CARD_FALLBACKS['delta-music-ii'].card.chrome);
     expect(theme.layers?.font?.url).toBe('/fonts/topaz-unicode-ks13.ttf');
     // A measured palette or a hand card is never replaced by its fallback.
     expect(resolve(['nsf']).colors.bg).toBe('#e9e1cb');
@@ -147,7 +147,7 @@ describe('card looks', () => {
     const cardOf = (path: string) => formatThemeRegistry.formats[activeFormatThemeKey(keysOf(path)) ?? '']?.platform;
     expect(cardOf('startrekker-flt8/gidion graveland.mod')).toBe('startrekker'); // FLT8
     expect(cardOf('startrekker-am/amsyntdemo.mod')).toBe('startrekker'); // EXO4
-    expect(cardOf('audio-sculpture/turtle-ready.adsc')).toBe('audiosculpture');
+    expect(cardOf('audio-sculpture/_unknown/turtle-ready.adsc')).toBe('audiosculpture');
     expect(cardOf('pretracker/the little things.prt')).toBe('pretracker');
     expect(cardOf('delta-music-2/anthrox_intro.dm2')).toBe('delta-music-ii');
     expect(cardOf('sunvox/last blow.sunvox')).toBe('sunvox');
@@ -196,7 +196,7 @@ describe('card looks', () => {
     expect(layers('jamcracker-pro')?.treatments).toContain('textShadow');
     expect(layers('jamcracker-pro')?.cssVars?.['--ft-text-shadow']).toBe('#000022');
     // A sunken chrome frame: dark edge first.
-    const chip = CARD_FALLBACKS['chiptracker'].structure.panelBevel!;
+    const chip = CARD_STRUCTURES['chiptracker'].panelBevel!;
     expect(layers('chiptracker')?.treatments).toContain('panelFrame');
     expect(layers('chiptracker')?.cssVars?.['--ft-panel-light']).toBe(chip[0]);
     expect(layers('chiptracker')?.cssVars?.['--ft-panel-dark']).toBe(chip[1]);
@@ -204,7 +204,7 @@ describe('card looks', () => {
 
   it('gives a card with no font the default face of the mock, and no bitmap grid font', () => {
     const mono = Object.entries(CARD_FALLBACKS).filter(([, f]) => f.structure.font === 'mono').map(([slug]) => slug);
-    expect(mono.sort()).toEqual(['axs', 'digital-symphony', 'easytrax', 'sound-factory', 't0ast']);
+    expect(mono.sort()).toEqual(['axs', 'digital-symphony', 'easytrax', 't0ast']);
     for (const slug of mono) {
       const look = formatThemeRegistry.platforms[slug];
       expect(look.layers?.font, slug).toBeUndefined();
