@@ -16,7 +16,8 @@ import { useFormatStore } from '@/stores/useFormatStore';
 import { Knob } from '@components/controls/Knob';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { useInstrumentColors } from '@/hooks/useInstrumentColors';
-import { Waves, Activity, Radio } from 'lucide-react';
+import { Waves, Activity, Radio, FileCode } from 'lucide-react';
+import { Button } from '@components/ui/Button';
 
 export interface StartrekkerAMControlsProps {
   config: StartrekkerAMConfig;
@@ -92,6 +93,21 @@ export const StartrekkerAMControls: React.FC<StartrekkerAMControlsProps> = ({ co
     onChange?.(updated);
   }, [instrumentId, onChange]);
 
+  const setMacroText = useCallback((macroText: string) => {
+    const updated = { ...configRef.current, macroText };
+    configRef.current = updated;
+    onChange?.(updated);
+  }, [onChange]);
+  const macroFileRef = useRef<HTMLInputElement>(null);
+  const saveMacros = () => {
+    const url = URL.createObjectURL(new Blob([config.macroText ?? ''], { type: 'text/plain' }));
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `macros-${instrumentId ?? 0}.txt`;
+    a.click();
+    setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  };
+
   const k = (key: StamNumericKey, label: string, min: number, max: number, title: string) => (
     <Knob
       value={config[key] ?? 0} min={min} max={max} step={1} bipolar={min < 0}
@@ -155,6 +171,20 @@ export const StartrekkerAMControls: React.FC<StartrekkerAMControlsProps> = ({ co
           </div>
         </Section>
       </div>
+
+      <Section title="Macros (editor notes only: kept with the project, never written to the song or played)" icon={<FileCode size={14} />}>
+        <textarea
+          value={config.macroText ?? ''} onChange={(e) => setMacroText(e.target.value)} spellCheck={false} rows={8}
+          placeholder="Macro script, for example DUALPERIOD lines"
+          className="w-full px-2 py-1 bg-dark-bgTertiary border border-dark-borderLight rounded text-text-primary font-mono text-xs focus:outline-none focus:ring-1 focus:ring-accent-primary"
+        />
+        <div className="flex gap-2 mt-2">
+          <Button variant="ghost" size="sm" onClick={() => macroFileRef.current?.click()} title="Load macro text from a file">Load</Button>
+          <Button variant="ghost" size="sm" onClick={saveMacros} title="Save the macro text to a file">Save</Button>
+          <input ref={macroFileRef} type="file" accept=".txt,text/plain" className="hidden"
+            onChange={(e) => { const f = e.target.files?.[0]; if (f) void f.text().then(setMacroText); e.target.value = ''; }} />
+        </div>
+      </Section>
     </div>
   );
 };

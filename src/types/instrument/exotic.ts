@@ -604,6 +604,8 @@ export interface StartrekkerAMConfig {
   periodShift: number;      // NT[34]: period left-shift amount (0-15)
   /** The bank was Audio Sculpture's `.as` (same layout and engine): shown as Audio Sculpture, not StarTrekker AM. */
   variant?: 'audioSculpture';
+  /** Audio Sculpture macro editor text: editor-time notes only, never written to the song or played. */
+  macroText?: string;
 }
 
 /**

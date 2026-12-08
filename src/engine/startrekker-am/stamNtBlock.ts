@@ -16,7 +16,7 @@ export const NT_FULL_SIZE = NT_HEADER_SIZE + 32 * NT_INSTR_SIZE;
 
 /** Byte offset of each parameter in an instrument block, as mt_amhandler / mt_playvoice read it. */
 /** The numeric parameter words of a block (every config key but the variant flag). */
-export type StamNumericKey = Exclude<keyof StartrekkerAMConfig, 'variant'>;
+export type StamNumericKey = Exclude<keyof StartrekkerAMConfig, 'variant' | 'macroText'>;
 
 export const STAM_NT_OFFSETS: Record<StamNumericKey, number> = {
   basePeriod: 6,
