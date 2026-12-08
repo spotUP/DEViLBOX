@@ -7,7 +7,7 @@
 
 import React, { useCallback, useEffect, useRef, useState, Suspense, type ComponentType } from 'react';
 import { lazyNoSuspend } from '@/lib/perf/lazyNoSuspend';
-import { useGTUltraStore } from '@stores/useGTUltraStore';
+import { pushGTUltraInstrument } from '@stores/useGTUltraStore';
 import { trackInstrumentEditorControlsLoad } from '@/lib/perf/instrumentEditorOpenMarks';
 import type { InstrumentConfig, EffectConfig, ReBirth303Config, ReBirth808Config, ReBirth909Config } from '@typedefs/instrument';
 import { DEFAULT_TB303 } from '@typedefs/instrument';
@@ -185,6 +185,7 @@ const TFMXControls = lazy(() => import('../controls/TFMXControls').then(m => ({ 
 const TFMXMacroEditor = lazy(() => import('../../tfmx/TFMXMacroEditor').then(m => ({ default: m.TFMXMacroEditor })));
 const OctaMEDControls = lazy(() => import('../controls/OctaMEDControls').then(m => ({ default: m.OctaMEDControls })));
 const SidMon1Controls = lazy(() => import('../controls/SidMon1Controls').then(m => ({ default: m.SidMon1Controls })));
+const HippelStControls = lazy(() => import('../controls/HippelStControls').then(m => ({ default: m.HippelStControls })));
 const HippelCoSoControls = lazy(() => import('../controls/HippelCoSoControls').then(m => ({ default: m.HippelCoSoControls })));
 const RobHubbardControls = lazy(() => import('../controls/RobHubbardControls').then(m => ({ default: m.RobHubbardControls })));
 const SteveTurnerControls = lazy(() => import('../controls/SteveTurnerControls').then(m => ({ default: m.SteveTurnerControls })));
@@ -229,7 +230,7 @@ const WavetableListEditor = lazy(() => import('./WavetableEditor').then(m => ({ 
 
 
 // Types
-export type EditorMode = 'generic' | 'layout' | 'tb303' | 'furnace' | 'buzzmachine' | 'sample' | 'dubsiren' | 'spacelaser' | 'granular' | 'v2' | 'sam' | 'pinktrombone' | 'dectalk' | 'synare' | 'rebirth303' | 'rebirth808' | 'rebirth909' | 'geonkick' | 'mame' | 'mamechip' | 'dexed' | 'obxd' | 'mdaEPiano' | 'mdaJX10' | 'mdaDX10' | 'toneAM' | 'raffo' | 'calfMono' | 'setbfree' | 'synthv1' | 'moniqueSynth' | 'vl1Synth' | 'talNoizeMaker' | 'aeolus' | 'fluidsynth' | 'sfizz' | 'zynaddsubfx' | 'wam' | 'tonewheelOrgan' | 'melodica' | 'vital' | 'odin2' | 'surge' | 'vstbridge' | 'harmonicsynth' | 'uproughsoftsynth' | 'modular' | 'sunvox-modular' | 'hively' | 'gtultra' | 'jamcracker' | 'sidfactory2' | 'soundmon' | 'medley' | 'sidmon' | 'digmug' | 'fc' | 'deltamusic1' | 'deltamusic2' | 'fred' | 'tfmx' | 'octamed' | 'sidmon1' | 'hippelcoso' | 'robhubbard' | 'steveturner' | 'davidwhittaker' | 'sonic-arranger' | 'jxs' | 'instereo2' | 'musicline' | 'supercollider' | 'wobblebass' | 'startrekker-am' | 'futureplayer' | 'symphonie' | 'xrns-synth' | 'sunvox-synth' | 'opl3' | 'ronklaren' | 'cheesecutter' | 'pretracker' | 'sawteeth' | 'fmplayer' | 'eupmini' | 'cinter4' | 'klystrack' | 'sonix' | 'wasm-param' | 'wasm-info';
+export type EditorMode = 'generic' | 'layout' | 'tb303' | 'furnace' | 'buzzmachine' | 'sample' | 'dubsiren' | 'spacelaser' | 'granular' | 'v2' | 'sam' | 'pinktrombone' | 'dectalk' | 'synare' | 'rebirth303' | 'rebirth808' | 'rebirth909' | 'geonkick' | 'mame' | 'mamechip' | 'dexed' | 'obxd' | 'mdaEPiano' | 'mdaJX10' | 'mdaDX10' | 'toneAM' | 'raffo' | 'calfMono' | 'setbfree' | 'synthv1' | 'moniqueSynth' | 'vl1Synth' | 'talNoizeMaker' | 'aeolus' | 'fluidsynth' | 'sfizz' | 'zynaddsubfx' | 'wam' | 'tonewheelOrgan' | 'melodica' | 'vital' | 'odin2' | 'surge' | 'vstbridge' | 'harmonicsynth' | 'uproughsoftsynth' | 'modular' | 'sunvox-modular' | 'hively' | 'gtultra' | 'jamcracker' | 'sidfactory2' | 'soundmon' | 'medley' | 'sidmon' | 'digmug' | 'fc' | 'deltamusic1' | 'deltamusic2' | 'fred' | 'tfmx' | 'octamed' | 'sidmon1' | 'hippelcoso' | 'hippelst' | 'robhubbard' | 'steveturner' | 'davidwhittaker' | 'sonic-arranger' | 'jxs' | 'instereo2' | 'musicline' | 'supercollider' | 'wobblebass' | 'startrekker-am' | 'futureplayer' | 'symphonie' | 'xrns-synth' | 'sunvox-synth' | 'opl3' | 'ronklaren' | 'cheesecutter' | 'pretracker' | 'sawteeth' | 'fmplayer' | 'eupmini' | 'cinter4' | 'klystrack' | 'sonix' | 'wasm-param' | 'wasm-info';
 
 export interface SynthTypeDispatcherProps {
   editorMode: EditorMode;
@@ -358,20 +359,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
     const newConfig = { ...current, ...updates };
     handleChange({ gtUltra: newConfig });
 
-    // Push to WASM engine
-    const engine = useGTUltraStore.getState().engine;
-    if (engine) {
-      const idx = instrument.id;
-      if ('ad' in updates) engine.setInstrumentAD(idx, newConfig.ad);
-      if ('sr' in updates) engine.setInstrumentSR(idx, newConfig.sr);
-      if ('firstwave' in updates) engine.setInstrumentFirstwave(idx, newConfig.firstwave);
-      if ('vibdelay' in updates) engine.setInstrumentVibdelay(idx, newConfig.vibdelay);
-      if ('gatetimer' in updates) engine.setInstrumentGatetimer(idx, newConfig.gatetimer);
-      if ('wavePtr' in updates) engine.setInstrumentTablePtr(idx, 0, newConfig.wavePtr);
-      if ('pulsePtr' in updates) engine.setInstrumentTablePtr(idx, 1, newConfig.pulsePtr);
-      if ('filterPtr' in updates) engine.setInstrumentTablePtr(idx, 2, newConfig.filterPtr);
-      if ('speedPtr' in updates) engine.setInstrumentTablePtr(idx, 3, newConfig.speedPtr);
-    }
+    pushGTUltraInstrument(instrument.id, newConfig, updates);
   }, [instrument.gtUltra, instrument.id, handleChange]);
 
   // Handle JamCracker config updates
@@ -1912,6 +1900,24 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   }
 
   // ============================================================================
+  // HIPPEL ST EDITOR (volume + sound sequence in the playback image; CoSo layout)
+  // ============================================================================
+  if (editorMode === 'hippelst') {
+    return (
+      <div className="synth-editor-container bg-dark-bg">
+        <EditorHeader
+          instrument={instrument}
+          onChange={handleChange}
+          vizMode={vizMode}
+          onVizModeChange={setVizMode}
+        />
+        <Suspense fallback={<LoadingControls />}>
+          <HippelStControls instrument={instrument} onChange={handleChange} />
+        </Suspense>
+      </div>
+    );
+  }
+
   // GTULTRA (GoatTracker Ultra / C64 SID) EDITOR
   // ============================================================================
   if (editorMode === 'gtultra') {

@@ -13,6 +13,7 @@
 import { create } from 'zustand';
 import type { GTUltraEngine } from '../engine/gtultra/GTUltraEngine';
 import type { InstrumentConfig } from '../types/instrument/defaults';
+import type { GTUltraConfig } from '../types/instrument/exotic';
 
 // --- GoatTracker data structures ---
 
@@ -602,3 +603,18 @@ export const useGTUltraStore = create<GTUltraState>()((set, get) => ({
     return configs;
   },
 }));
+
+/** Push the changed fields of a GTUltra instrument to the running engine (editor edits; the store write is the caller's). */
+export function pushGTUltraInstrument(id: number, config: GTUltraConfig, updates: Partial<GTUltraConfig>): void {
+  const engine = useGTUltraStore.getState().engine;
+  if (!engine) return;
+  if ('ad' in updates) engine.setInstrumentAD(id, config.ad);
+  if ('sr' in updates) engine.setInstrumentSR(id, config.sr);
+  if ('firstwave' in updates) engine.setInstrumentFirstwave(id, config.firstwave);
+  if ('vibdelay' in updates) engine.setInstrumentVibdelay(id, config.vibdelay);
+  if ('gatetimer' in updates) engine.setInstrumentGatetimer(id, config.gatetimer);
+  if ('wavePtr' in updates) engine.setInstrumentTablePtr(id, 0, config.wavePtr);
+  if ('pulsePtr' in updates) engine.setInstrumentTablePtr(id, 1, config.pulsePtr);
+  if ('filterPtr' in updates) engine.setInstrumentTablePtr(id, 2, config.filterPtr);
+  if ('speedPtr' in updates) engine.setInstrumentTablePtr(id, 3, config.speedPtr);
+}

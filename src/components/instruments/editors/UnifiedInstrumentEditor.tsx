@@ -274,6 +274,7 @@ export function getEditorMode(
   if (synthType === 'OctaMEDSynth') return 'octamed';
   if (synthType === 'SidMon1Synth') return 'sidmon1';
   if (synthType === 'HippelCoSoSynth') return 'hippelcoso';
+  if (synthType === 'HippelStSynth') return 'hippelst';
   if (synthType === 'RobHubbardSynth') return 'robhubbard';
   if (synthType === 'SteveTurnerSynth') return 'steveturner';
   if (synthType === 'DavidWhittakerSynth') return 'davidwhittaker';

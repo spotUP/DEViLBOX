@@ -33,7 +33,7 @@ import { TFMXSynth } from './tfmx/TFMXSynth';
 import { FredSynth } from './fred/FredSynth';
 import { HippelCoSoSynth } from './hippelcoso/HippelCoSoSynth';
 import { RobHubbardSynth } from './robhubbard/RobHubbardSynth';
-import { HippelStSynth } from './hippelst/HippelStSynth';
+import { HippelStSynth, hippelStInstrumentIndex } from './hippelst/HippelStSynth';
 import { MedleySynth } from './medley/MedleySynth';
 import { SteveTurnerSynth } from './steveturner/SteveTurnerSynth';
 import { StartrekkerAMSynth } from './startrekker-am/StartrekkerAMSynth';
@@ -878,10 +878,8 @@ export class InstrumentFactory {
       }
       case 'HippelStSynth': {
         const hstSynth = new HippelStSynth();
-        const idx = (config.metadata as { hippelStInstrument?: number } | undefined)?.hippelStInstrument;
-        // standalone instrument (no importer metadata): instrument N plays volume sequence N-1
-        hstSynth.setInstrumentIndex(typeof idx === 'number' ? idx : Math.max(0, config.id - 1));
-        hstSynth.setInstrument().catch(err =>
+        hstSynth.setInstrumentIndex(hippelStInstrumentIndex(config));
+        hstSynth.setInstrument(config.hippelSt).catch(err =>
           console.error('[InstrumentFactory] Hippel ST key player load failed:', err)
         );
         instrument = hstSynth;

@@ -366,6 +366,8 @@ export interface InstrumentConfig {
   fred?: FredConfig;
   tfmx?: TFMXConfig;
   hippelCoso?: HippelCoSoConfig;
+  /** Hippel Atari ST instrument edits: written into the playback image's volume/sound sequence (JochenHippelSTInstrument.ts). */
+  hippelSt?: Pick<HippelCoSoConfig, 'fseq' | 'vseq' | 'volSpeed' | 'vibSpeed' | 'vibDepth' | 'vibDelay'>;
   robHubbard?: RobHubbardConfig;
   steveTurner?: SteveTurnerConfig;
   sidmon1?: SidMon1Config;

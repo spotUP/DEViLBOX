@@ -18,7 +18,7 @@ import {
   DEFAULT_DELTAMUSIC1, DEFAULT_DELTAMUSIC2, DEFAULT_FRED, DEFAULT_TFMX,
   DEFAULT_OCTAMED, DEFAULT_SIDMON1, DEFAULT_HIPPEL_COSO, DEFAULT_ROB_HUBBARD, DEFAULT_STEVE_TURNER,
   DEFAULT_DAVID_WHITTAKER, DEFAULT_SONIC_ARRANGER, DEFAULT_INSTEREO1, DEFAULT_INSTEREO2, DEFAULT_WOBBLE_BASS, DEFAULT_SYMPHONIE,
-  DEFAULT_FUTUREPLAYER,
+  DEFAULT_FUTUREPLAYER, DEFAULT_GTULTRA,
   DEFAULT_FURNACE, DEFAULT_MAME_VFX, DEFAULT_MAME_DOC,
 } from '@typedefs/instrument';
 import { DEFAULT_MDA_EPIANO } from '@engine/mda-epiano/MdaEPianoSynth';
@@ -37,6 +37,7 @@ import { DEFAULT_FLUIDSYNTH } from '@engine/fluidsynth/FluidSynthSynth';
 import { DEFAULT_SFIZZ } from '@engine/sfizz/SfizzSynth';
 import { DEFAULT_ZYNADDSUBFX } from '@engine/zynaddsubfx/ZynAddSubFXSynth';
 import { deepMerge } from '@lib/migration';
+import { pushGTUltraInstrument } from '@stores/useGTUltraStore';
 import { isMAMEChipType } from '@constants/chipParameters';
 import { SYNTH_REGISTRY } from '@engine/vstbridge/synth-registry';
 import { getInstrumentLayout } from '@/constants/synthLayouts';
@@ -173,6 +174,12 @@ const OctaMEDControls = lazy(() =>
 );
 const SidMon1Controls = lazy(() =>
   import('@components/instruments/controls/SidMon1Controls').then(m => ({ default: m.SidMon1Controls }))
+);
+const HippelStControls = lazy(() =>
+  import('@components/instruments/controls/HippelStControls').then(m => ({ default: m.HippelStControls }))
+);
+const GTUltraUnifiedControls = lazy(() =>
+  import('@components/instruments/controls/GTUltraUnifiedControls').then(m => ({ default: m.GTUltraUnifiedControls }))
 );
 const HippelCoSoControls = lazy(() =>
   import('@components/instruments/controls/HippelCoSoControls').then(m => ({ default: m.HippelCoSoControls }))
@@ -517,6 +524,17 @@ export const SynthControlsRouter: React.FC<SynthControlsRouterProps> = ({ instru
     if (synthType === 'HippelCoSoSynth') {
       const cfg = deepMerge(DEFAULT_HIPPEL_COSO, instrument.hippelCoso || {});
       return <HippelCoSoControls config={cfg} onChange={(u) => onUpdateLive('hippelCoso', cfg, u)} uadeChipRam={instrument.uadeChipRam} />;
+    }
+    if (synthType === 'HippelStSynth') {
+      return <HippelStControls instrument={instrument} onChange={onUpdate} />;
+    }
+    if (synthType === 'GTUltraSynth') {
+      const cfg = deepMerge(DEFAULT_GTULTRA, instrument.gtUltra || {});
+      return <GTUltraUnifiedControls config={cfg} onChange={(u) => {
+        const next = { ...cfg, ...u };
+        onUpdate({ gtUltra: next });
+        pushGTUltraInstrument(instrument.id, next, u);
+      }} />;
     }
     if (synthType === 'RobHubbardSynth') {
       const cfg = deepMerge(DEFAULT_ROB_HUBBARD, instrument.robHubbard || {});

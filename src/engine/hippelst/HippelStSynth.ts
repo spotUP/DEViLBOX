@@ -10,19 +10,26 @@ import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { useFormatStore } from '@/stores/useFormatStore';
 import { HippelStEngine } from './HippelStEngine';
 import { hippelStNoteForKey } from './hippelStKeyNote';
+import { writeHstInstrument, type HippelStInstrumentConfig } from '@/lib/import/formats/JochenHippelSTInstrument';
 
 // Real Hippel ST module used as the instrument bank when no Hippel ST song is loaded.
 const STANDALONE_MODULE_URL = '/data/songs/hippel-st/crown%20england.hst';
 let standaloneLoad: Promise<ArrayBuffer | null> | null = null;
 
 /** The loaded song's image, else the standalone template (fetched once). */
-function keyboardImage(): Promise<ArrayBuffer | null> {
+export function keyboardImage(): Promise<ArrayBuffer | null> {
   const song = useFormatStore.getState().hippelStFileData;
   if (song) return Promise.resolve(song);
   standaloneLoad ??= fetch(STANDALONE_MODULE_URL)
     .then((r) => { if (!r.ok) throw new Error(`HTTP ${r.status}`); return r.arrayBuffer(); })
     .catch((err) => { standaloneLoad = null; console.error('[HippelStSynth] standalone module load failed:', err); return null; });
   return standaloneLoad;
+}
+
+/** Volume sequence (0-based) an instrument plays: the importer's, else instrument N plays sequence N-1 (standalone). */
+export function hippelStInstrumentIndex(config: { id: number; metadata?: unknown }): number {
+  const idx = (config.metadata as { hippelStInstrument?: number } | undefined)?.hippelStInstrument;
+  return typeof idx === 'number' ? idx : Math.max(0, config.id - 1);
 }
 
 export class HippelStSynth implements DevilboxSynth {
@@ -34,6 +41,8 @@ export class HippelStSynth implements DevilboxSynth {
   private _instrument = 0;
   private static _engineConnected = false;
   private _ownsConnection = false;
+  /** The image with this instrument's edits (instrument.hippelSt) written in; null = play the image unedited. */
+  private _edited: { base: ArrayBuffer; config: HippelStInstrumentConfig; image: ArrayBuffer | null } | null = null;
 
   constructor() {
     this.output = getDevilboxAudioContext().createGain();
@@ -50,17 +59,35 @@ export class HippelStSynth implements DevilboxSynth {
 
   async ensureInitialized(): Promise<void> { await this.engine.ready(); }
 
-  async setInstrument(_config?: unknown): Promise<void> {
+  async setInstrument(config?: HippelStInstrumentConfig): Promise<void> {
+    if (config) this.updateConfig(config);
     await this.engine.ready();
-    const image = await keyboardImage();
+    const image = await this.image();
     if (image) await this.engine.keyLoad(image);
+  }
+
+  /** The instrument editor's edit (instrument.hippelSt): the next key plays the image with it written in. */
+  updateConfig(config: HippelStInstrumentConfig): void {
+    this._edited = { base: new ArrayBuffer(0), config, image: null };
+  }
+
+  /** The keyboard image with this instrument's edits; rebuilt only when the base image or the edit changes, so keyLoad sees the same buffer. */
+  private async image(): Promise<ArrayBuffer | null> {
+    const base = await keyboardImage();
+    const e = this._edited;
+    if (!base || !e) return base;
+    if (e.base !== base || !e.image) {
+      e.base = base;
+      e.image = writeHstInstrument(base, this._instrument, e.config) ?? base;
+    }
+    return e.image;
   }
 
   triggerAttack(note?: string | number, time?: number, _velocity?: number): void {
     if (this._disposed) return;
     const midi = typeof note === 'string' ? noteToMidi(note) : (note ?? 48);
     // keyLoad is a no-op for an image the keyboard player already holds
-    void keyboardImage().then(async (image) => {
+    void this.image().then(async (image) => {
       if (!image || this._disposed) return;
       await this.engine.keyLoad(image);
       if (!this._disposed) this.engine.keyNote(this._instrument, hippelStNoteForKey(midi), time);

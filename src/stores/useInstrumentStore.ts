@@ -468,7 +468,7 @@ export function buildInstrumentConfig(id: number, config?: DeepPartial<Instrumen
 /** Format config blocks of the WASM format synths: an edit to one is pushed to the running voice. */
 const WASM_FORMAT_CONFIG_KEYS = new Set([
   'jamCracker', 'fc', 'soundMon', 'sidMon', 'digMug', 'deltaMusic1', 'deltaMusic2', 'fred', 'tfmx',
-  'sonicArranger', 'hippelCoso', 'robHubbard', 'davidWhittaker', 'octamed', 'sidmon1',
+  'sonicArranger', 'hippelCoso', 'hippelSt', 'robHubbard', 'davidWhittaker', 'octamed', 'sidmon1',
 ]);
 
 export const useInstrumentStore = create<InstrumentStore>()(
