@@ -209,6 +209,7 @@ export function getEditorMode(
   if (synthType === 'ActivisionProWasmSynth') return 'wasm-param';
   if (synthType === 'FutureComposerWasmSynth') return 'wasm-param';
   if (synthType === 'ActionamicsWasmSynth') return 'wasm-param';
+  if (synthType === 'SoundMonWasmSynth') return 'wasm-param';
   if (synthType === 'SoundControlWasmSynth') return 'wasm-param';
   if (synthType === 'FaceTheMusicWasmSynth') return 'wasm-param';
   if (synthType === 'QuadraComposerWasmSynth') return 'wasm-param';

@@ -8,17 +8,23 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { WasmParamEditor, WASM_FORMAT_DESCRIPTORS } from './WasmParamEditor';
 import type { SynthType } from '@/types/instrument/base';
+import type { InstrumentConfig } from '@/types/instrument';
 
 interface WasmParamEditorWrapperProps {
   synthType: SynthType;
   instrumentCount?: number;
   instrumentNames?: string[];
+  /** The edited instrument: a bank preset (no song loaded) owns its keys in `parameters`. */
+  instrument?: InstrumentConfig;
+  onChange?: (updates: Partial<InstrumentConfig>) => void;
 }
 
 // Map synthType to engine module + accessor
 type EngineAccessor = {
   getEngine: () => { workletPort: MessagePort | null } | null;
 };
+
+const noRequest = () => {};
 
 const ENGINE_MAP: Record<string, () => Promise<EngineAccessor>> = {
   ActivisionProWasmSynth: async () => {
@@ -106,6 +112,8 @@ export const WasmParamEditorWrapper: React.FC<WasmParamEditorWrapperProps> = ({
   synthType,
   instrumentCount: propCount,
   instrumentNames,
+  instrument,
+  onChange,
 }) => {
   const descriptor = WASM_FORMAT_DESCRIPTORS[synthType];
   const [paramCache, setParamCache] = useState<Map<string, number>>(new Map());
@@ -182,6 +190,19 @@ export const WasmParamEditorWrapper: React.FC<WasmParamEditorWrapperProps> = ({
     }
   }, [descriptor]);
 
+  // A bank preset carries the replayer's own keys in instrument.parameters: with no song in the engine
+  // the editor reads and writes those (the store), and the format's keyboard voice applies them on a key.
+  const storeParams = instrument?.parameters as Record<string, unknown> | undefined;
+  const ownsParams = !!onChange && !!descriptor && !!storeParams
+    && descriptor.params.some((p) => typeof storeParams[p.key] === 'number');
+  const getStoreParam = useCallback((_inst: number, param: string): number | undefined => {
+    const v = storeParams?.[param];
+    return typeof v === 'number' ? v : undefined;
+  }, [storeParams]);
+  const setStoreParam = useCallback((_inst: number, param: string, value: number) => {
+    onChange?.({ parameters: { ...storeParams, [param]: value } });
+  }, [onChange, storeParams]);
+
   if (!descriptor) {
     return <div className="p-4 text-text-muted text-sm">No editor available for {synthType}</div>;
   }
@@ -197,11 +218,11 @@ export const WasmParamEditorWrapper: React.FC<WasmParamEditorWrapperProps> = ({
   return (
     <WasmParamEditor
       descriptor={descriptor}
-      instrumentCount={instrumentCount}
-      getParam={getParam}
-      setParam={setParam}
-      requestAllParams={requestAllParams}
-      instrumentNames={instrumentNames}
+      instrumentCount={ownsParams ? 1 : instrumentCount}
+      getParam={ownsParams ? getStoreParam : getParam}
+      setParam={ownsParams ? setStoreParam : setParam}
+      requestAllParams={ownsParams ? noRequest : requestAllParams}
+      instrumentNames={ownsParams ? [instrument?.name ?? ''] : instrumentNames}
     />
   );
 };

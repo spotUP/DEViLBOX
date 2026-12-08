@@ -1724,6 +1724,8 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
         <Suspense fallback={<LoadingControls />}>
           <WasmParamEditorWrapper
             synthType={instrument.synthType}
+            instrument={instrument}
+            onChange={handleChange}
           />
         </Suspense>
         {instrument.metadata?.soundFactoryInstrument && (

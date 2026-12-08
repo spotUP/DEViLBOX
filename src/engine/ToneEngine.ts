@@ -2740,6 +2740,8 @@ export class ToneEngine {
       case 'DigMugWasmSynth':
       case 'InStereo2WasmSynth':
       case 'SonicArrangerWasmSynth':
+      case 'ActionamicsWasmSynth':
+      case 'SoundMonWasmSynth':
       // SunTronic V1.3 native wavetable voice (pure-JS render, no WASM pool)
       case 'SunTronicSynth':
       // SunVox WASM patch player / modular editor

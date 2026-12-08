@@ -24,6 +24,7 @@ import { JamCrackerSynth } from './jamcracker/JamCrackerSynth';
 import { MaxTraxSynth } from './maxtrax/MaxTraxSynth';
 import { PreTrackerSynth } from './pretracker/PreTrackerSynth';
 import { SoundMonSynth } from './soundmon/SoundMonSynth';
+import { ActionamicsSynth } from './actionamics/ActionamicsSynth';
 import { SunTronicSynth } from './suntronic/SunTronicSynth';
 import { SidMonSynth } from './sidmon/SidMonSynth';
 import { MusicLineSynth } from './musicline/MusicLineSynth';
@@ -994,6 +995,17 @@ export class InstrumentFactory {
         voice.setInstrumentNumber(config.id ?? 0);
         voice.setPresetParams(config.parameters);
         instrument = voice;
+        break;
+      }
+
+      // Bank presets of formats whose keyboard voice reads the preset keys from the store itself.
+      case 'ActionamicsWasmSynth':
+        instrument = new ActionamicsSynth(config);
+        break;
+      case 'SoundMonWasmSynth': {
+        const smVoice = new SoundMonSynth();
+        smVoice.setSlot(config.id);
+        instrument = smVoice;
         break;
       }
 

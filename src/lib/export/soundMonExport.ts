@@ -370,7 +370,8 @@ export function exportSongToSoundMon(song: TrackerSong): SoundMonExportResult {
 
     const smConfig = (inst as unknown as Record<string, unknown>).soundMon as SoundMonConfig | undefined;
 
-    if (smConfig && inst.synthType === 'SoundMonSynth') {
+    // A bank preset (SoundMonWasmSynth) is a wavetable synth too: every SOUND_MON_PRESETS entry has isSynth 1.
+    if (smConfig && (inst.synthType === 'SoundMonSynth' || inst.synthType === 'SoundMonWasmSynth')) {
       // Synth instrument — add waveform table to pool
       const tableIdx = synthTables.length;
 

@@ -11,6 +11,7 @@ import { useFormatStore } from '@/stores/useFormatStore';
 import { exportSongToSoundMon } from '@/lib/export/soundMonExport';
 import { deepMerge } from '@/lib/migration';
 import { DEFAULT_SOUNDMON } from '@/types/instrument/defaults';
+import { applyPresetToPreview } from '../wholeSongKeyboard/presetBankParams';
 import type { TrackerSong } from '@/engine/TrackerReplayer';
 import type { useInstrumentStore as InstrumentStore } from '@/stores/useInstrumentStore';
 
@@ -72,6 +73,13 @@ export class SoundMonSynth {
   /** Which instrument of the loaded module this voice plays (1-based). */
   setSlot(slot: number): void { this._slot = slot; }
 
+  /** Bank preset keys: the store copy wins, so an editor write is heard on the next key. */
+  private presetParams(): Record<string, unknown> | null {
+    const inst = instrumentStore?.getState().instruments.find((i) => i.id === this._slot);
+    if (!inst || inst.synthType !== 'SoundMonWasmSynth') return null;
+    return (inst.parameters as Record<string, unknown> | undefined) ?? null;
+  }
+
   /**
    * A typed key plays this instrument on the replayer's own preview voice
    * (soundmon.c sm_preview_note_on): the same note start, envelope, LFO, EG and
@@ -91,6 +99,9 @@ export class SoundMonSynth {
     // keyboardCopy needs the worklet, which a fresh engine is still starting
     this._attack = Promise.all([standaloneBytes, this.engine.ready()]).then(([bytes]) => {
       this.engine.keyboardCopy(bytes);
+      // A bank preset (SoundMonWasmSynth) carries sm_set_instrument_param keys: put them on the copy's instrument.
+      applyPresetToPreview({ previewSetInstrumentParam: (i, p, v) => this.engine.setInstrumentParam(i, p, v) },
+        this._slot - 1, this.presetParams());
       this.engine.previewNoteOn(this._slot, value, undefined, time);
     });
   }
@@ -98,7 +109,7 @@ export class SoundMonSynth {
   private standaloneModule(): Promise<ArrayBuffer> | null {
     if (useFormatStore.getState().soundMonFileData || this._slot > 15) return null;
     const inst = instrumentStore?.getState().instruments.find((i) => i.id === this._slot);
-    if (!inst || inst.synthType !== 'SoundMonSynth') return null;
+    if (!inst || (inst.synthType !== 'SoundMonSynth' && inst.synthType !== 'SoundMonWasmSynth')) return null;
     const config = inst.soundMon ?? DEFAULT_SOUNDMON;
     if (standalone?.config === config && standalone.slot === this._slot) return standalone.bytes;
     const instruments = new Array(this._slot);

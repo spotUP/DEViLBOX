@@ -455,6 +455,33 @@ static void act_ch_set_loop_with_data(ActChannel* ch, uint32_t start, uint32_t l
     ch->pending_loop_length = length;
 }
 
+// Amiga SetSample/SetLoop semantics: a sample or loop queued while a sample plays takes over when the
+// current sample (or loop pass) ends. Without this a sample-number-list switch after the note start was
+// never heard and a one-shot sample went silent.
+static bool act_ch_take_pending(ActChannel* ch, uint32_t* new_pos) {
+    if (!ch->has_pending_sample && !ch->has_pending_loop) return false;
+    uint32_t overshoot = *new_pos - ch->sample_length;
+    if (ch->has_pending_sample) {
+        ch->sample_data = ch->pending_sample_data;
+        ch->sample_offset = ch->pending_sample_offset;
+        ch->sample_length = ch->pending_sample_offset + ch->pending_sample_length;
+        ch->has_pending_sample = false;
+    }
+    if (ch->has_pending_loop) {
+        ch->loop_start = ch->pending_loop_start;
+        ch->loop_length = ch->pending_loop_length;
+        ch->has_pending_loop = false;
+    }
+    if (ch->sample_data == nullptr || ch->sample_length <= ch->sample_offset) {
+        ch->active = false;
+        *new_pos = ch->sample_offset;
+        return true;
+    }
+    uint32_t span = ch->sample_length - ch->sample_offset;
+    *new_pos = ch->sample_offset + (overshoot % span);
+    return true;
+}
+
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // Loading
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -1645,7 +1672,9 @@ size_t act_render(ActModule* module, float* interleaved_stereo, size_t frames) {
             uint32_t new_pos = (uint32_t)(c->position_fp >> SAMPLE_FRAC_BITS);
 
             if (new_pos >= c->sample_length) {
-                if (c->loop_length > 0) {
+                if (act_ch_take_pending(c, &new_pos)) {
+                    c->position_fp = (uint64_t)new_pos << SAMPLE_FRAC_BITS;
+                } else if (c->loop_length > 0) {
                     while (new_pos >= c->sample_length) {
                         uint32_t overshoot = new_pos - c->sample_length;
                         new_pos = c->loop_start + overshoot;
@@ -1710,7 +1739,9 @@ size_t act_render_multi(ActModule* module, float* ch0, float* ch1, float* ch2, f
             uint32_t new_pos = (uint32_t)(c->position_fp >> SAMPLE_FRAC_BITS);
 
             if (new_pos >= c->sample_length) {
-                if (c->loop_length > 0) {
+                if (act_ch_take_pending(c, &new_pos)) {
+                    c->position_fp = (uint64_t)new_pos << SAMPLE_FRAC_BITS;
+                } else if (c->loop_length > 0) {
                     while (new_pos >= c->sample_length) {
                         uint32_t overshoot = new_pos - c->sample_length;
                         new_pos = c->loop_start + overshoot;

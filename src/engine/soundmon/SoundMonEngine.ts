@@ -16,7 +16,7 @@ import {
 } from '@engine/wasm/WASMSingletonBase';
 
 /** SoundMon Emscripten output needs extended script-replaces + chained-HEAP style. */
-function soundmonTransform(code: string): string {
+export function soundmonTransform(code: string): string {
   return code
     .replace(/import\.meta\.url/g, "'.'")
     .replace(/export\s+default\s+\w+;?/g, '')
