@@ -23,6 +23,21 @@ export function getSynthInfo(synthType: SynthType): SynthInfo {
   return SYNTH_INFO[synthType] ?? UNKNOWN_SYNTH_INFO;
 }
 
+/** An Audio Sculpture AM instrument: the StarTrekker AM engine and editor, under its own name. */
+const AUDIO_SCULPTURE_INFO: Pick<SynthInfo, 'name' | 'shortName' | 'description' | 'bestFor'> = {
+  name: 'Audio Sculpture',
+  shortName: 'ADSC',
+  description: 'Audio Sculpture AM synthesis (the StarTrekker AM engine): 4 waveforms with envelopes, vibrato and period shifting',
+  bestFor: ['Amiga', 'AM synthesis', 'Audio Sculpture'],
+};
+
+/** The synth info an instrument is shown with: its synthType's, or its variant's (Audio Sculpture on the StarTrekker AM engine). */
+export function getInstrumentSynthInfo(instrument: Pick<InstrumentConfig, 'synthType' | 'startrekkerAM'>): SynthInfo {
+  const info = getSynthInfo(instrument.synthType);
+  return instrument.synthType === 'StartrekkerAMSynth' && instrument.startrekkerAM?.variant === 'audioSculpture'
+    ? { ...info, ...AUDIO_SCULPTURE_INFO } : info;
+}
+
 /**
  * The instrument fields a pick from the synth catalog sets. Most catalog keys are
  * the engine synthType itself; a variant key (WaveSabreSlaughter) names its engine

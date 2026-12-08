@@ -7,7 +7,7 @@
 
 import React, { useState, useCallback, useEffect } from 'react';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
-import { getSynthInfo } from '@constants/synthCategories';
+import { getSynthInfo, getInstrumentSynthInfo } from '@constants/synthCategories';
 import { UnifiedInstrumentEditor } from './editors';
 import { TestKeyboard } from './shared';
 import { InstrumentEffectsModal } from '@components/effects/InstrumentEffectsModal';
@@ -64,7 +64,7 @@ export const InstrumentEditorPopout: React.FC = () => {
   }, [currentIndex, sortedInstruments, setCurrentInstrument]);
 
   const synthInfo = currentInstrument?.synthType
-    ? getSynthInfo(currentInstrument.synthType)
+    ? getInstrumentSynthInfo(currentInstrument)
     : getSynthInfo('Sampler');
 
   const tabs = [

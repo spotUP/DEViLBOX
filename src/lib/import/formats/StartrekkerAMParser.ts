@@ -98,6 +98,7 @@ export function parseStartrekkerAMFile(
 
   // Parse NT instrument info if available
   const ntBuf = ntBuffer && ntBuffer.byteLength >= 24 ? new Uint8Array(ntBuffer) : null;
+  const audioSculpture = !!ntBuf && String.fromCharCode(...ntBuf.slice(0, 16)) === AS_MAGIC;
 
   // Count patterns to find where sample data starts
   let maxPat = 0;
@@ -177,7 +178,7 @@ export function parseStartrekkerAMFile(
         effects: [],
         volume: 100,
         pan: 0,
-        ...(amConfig ? { startrekkerAM: amConfig } : {}),
+        ...(amConfig ? { startrekkerAM: audioSculpture ? { ...amConfig, variant: 'audioSculpture' as const } : amConfig } : {}),
       });
     } else {
       // PCM sample instrument — extract sample data and use the sample editor
@@ -302,7 +303,7 @@ export function parseStartrekkerAMFile(
   if (songPositions.length === 0) songPositions.push(0);
 
   const song: TrackerSong = {
-    name: `${title} [StarTrekker AM]`,
+    name: `${title} [${audioSculpture ? 'Audio Sculpture' : 'StarTrekker AM'}]`,
     format: 'MOD' as TrackerFormat,
     patterns,
     instruments,

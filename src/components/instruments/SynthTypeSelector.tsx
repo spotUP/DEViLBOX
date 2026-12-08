@@ -9,7 +9,7 @@ import * as LucideIcons from 'lucide-react';
 import { Search, X } from 'lucide-react';
 import type { InstrumentConfig, SynthType } from '../../types/instrument';
 import { useInstrumentStore } from '../../stores';
-import { SYNTH_INFO, ALL_SYNTH_TYPES, getSynthInfo, catalogKeyMatches } from '@constants/synthCategories';
+import { SYNTH_INFO, ALL_SYNTH_TYPES, getInstrumentSynthInfo, catalogKeyMatches } from '@constants/synthCategories';
 import { getDefaultSonixParams, readSonixSynthParams } from '@engine/sonix/sonixInstrument';
 
 import { Button } from '../ui/Button';
@@ -129,7 +129,7 @@ const SynthIcon: React.FC<{ iconName: string; size: number; className?: string }
 const CurrentSynthDisplay: React.FC<{
   instrument: InstrumentConfig;
 }> = ({ instrument }) => {
-  const info = getSynthInfo(instrument.synthType);
+  const info = getInstrumentSynthInfo(instrument);
   return (
     <div className="mb-4 p-3 bg-dark-bgSecondary rounded-lg border border-dark-border">
       <div className="flex items-center gap-3">

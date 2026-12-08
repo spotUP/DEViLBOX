@@ -9,7 +9,7 @@ import { useUIStore } from '@stores/useUIStore';
 import { useShallow } from 'zustand/react/shallow';
 import { useInstrumentTypeStore } from '@stores/useInstrumentTypeStore';
 import { instrumentTypeLabel, instrumentTypeColor } from '@/bridge/analysis/AudioSetInstrumentMap';
-import { getSynthInfo } from '@constants/synthCategories';
+import { getInstrumentSynthInfo } from '@constants/synthCategories';
 import * as LucideIcons from 'lucide-react';
 import { useClickOutside } from '@hooks/useClickOutside';
 import { instrumentDisplayName } from '@/lib/instruments/instrumentDisplayName';
@@ -154,7 +154,7 @@ export const InstrumentSelector: React.FC<InstrumentSelectorProps> = () => {
       {showDropdown && (
         <div className="absolute top-full left-0 mt-1 w-56 max-h-64 overflow-y-auto bg-dark-bgTertiary border border-dark-border rounded shadow-xl z-[99990] scrollbar-modern">
           {sortedInstruments.map((instrument) => {
-            const info = getSynthInfo(instrument.synthType);
+            const info = getInstrumentSynthInfo(instrument);
             const IconComponent = getIcon(info.icon);
             const isSelected = instrument.id === currentInstrumentId;
 

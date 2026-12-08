@@ -2457,7 +2457,6 @@ export async function tryRouteFormat(
         ? (buffer as unknown as Uint8Array).buffer.slice((buffer as unknown as Uint8Array).byteOffset, (buffer as unknown as Uint8Array).byteOffset + (buffer as unknown as Uint8Array).byteLength) as ArrayBuffer
         : buffer as ArrayBuffer;
       const song = parseStartrekkerAMFile(modAB, originalFileName, asBuffer);
-      song.name = song.name.replace('[StarTrekker AM]', '[Audio Sculpture]');
       if (companionFiles && companionFiles.size > 0) (song as { uadeCompanionFiles?: Map<string, ArrayBuffer> }).uadeCompanionFiles = companionFiles;
       return song;
     }

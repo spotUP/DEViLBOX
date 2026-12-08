@@ -15,7 +15,7 @@ import * as LucideIcons from 'lucide-react';
 import { Activity, BarChart2, HelpCircle, Layers, User, Radio, Flame, History, Loader2, Download, Zap } from 'lucide-react';
 import { VisualizerFrame } from '@components/visualization/VisualizerFrame';
 import { CustomSelect } from '@components/common/CustomSelect';
-import { getSynthInfo, SYNTH_CATEGORIES } from '@constants/synthCategories';
+import { getSynthInfo, getInstrumentSynthInfo, SYNTH_CATEGORIES } from '@constants/synthCategories';
 import { getSynthHelp } from '@constants/synthHelp';
 import { ToneEngine } from '@engine/ToneEngine';
 import { PresetDropdown } from '../presets/PresetDropdown';
@@ -223,7 +223,7 @@ export const EditorHeader: React.FC<EditorHeaderProps> = ({
   isBaking,
 }) => {
   const synthLock = useAllowedSynthTypes();
-  const synthInfo = getSynthInfo(instrument.synthType);
+  const synthInfo = getInstrumentSynthInfo(instrument);
   const synthHelp = getSynthHelp(instrument.synthType);
   // One mark for both header paths: editors with their own header still show it.
   const notExportable = synthLock.isAllowed(instrument.synthType) ? null : (

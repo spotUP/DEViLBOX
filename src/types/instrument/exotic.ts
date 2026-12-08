@@ -602,6 +602,8 @@ export interface StartrekkerAMConfig {
   vibAmplitude: number;     // NT[30]: vibrato amplitude (signed 16-bit)
   vibSpeed?: number;        // NT[32]: vibrato speed (phase += 2*value per tick, wraps at 720)
   periodShift: number;      // NT[34]: period left-shift amount (0-15)
+  /** The bank was Audio Sculpture's `.as` (same layout and engine): shown as Audio Sculpture, not StarTrekker AM. */
+  variant?: 'audioSculpture';
 }
 
 /**

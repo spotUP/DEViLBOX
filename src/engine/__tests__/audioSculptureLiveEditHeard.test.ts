@@ -17,7 +17,7 @@ import { writeAMBlock } from '@/engine/startrekker-am/stamNtBlock';
 import { writeAMBlockToChipRam } from '@/engine/startrekker-am/amLiveEdit';
 import { DEFAULT_STARTREKKER_AM } from '@/types/instrument/defaults';
 
-const dir = resolve(__dirname, '../../../public/data/songs/audio-sculpture');
+const dir = resolve(__dirname, '../../../public/data/songs/audio-sculpture/_unknown');
 const file = (f: string): Uint8Array => new Uint8Array(readFileSync(resolve(dir, f)));
 const adsc = file('turtle-ready.adsc');
 const bank = file('turtle-ready.adsc.as');

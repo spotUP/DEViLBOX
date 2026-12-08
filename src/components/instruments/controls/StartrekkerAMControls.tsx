@@ -10,7 +10,7 @@
 import React, { useCallback, useMemo, useRef, useEffect } from 'react';
 import type { StartrekkerAMConfig } from '@typedefs/instrument/exotic';
 import { StartrekkerAMEngine } from '@/engine/startrekker-am/StartrekkerAMEngine';
-import { STAM_NT_OFFSETS } from '@/engine/startrekker-am/stamNtBlock';
+import { STAM_NT_OFFSETS, type StamNumericKey } from '@/engine/startrekker-am/stamNtBlock';
 import { applyAMEditToSong } from '@/engine/startrekker-am/amLiveEdit';
 import { useFormatStore } from '@/stores/useFormatStore';
 import { Knob } from '@components/controls/Knob';
@@ -78,7 +78,7 @@ export const StartrekkerAMControls: React.FC<StartrekkerAMControlsProps> = ({ co
   useEffect(() => { configRef.current = config; }, [config]);
   const { accent, knob } = useInstrumentColors('#00cccc', { knob: '#00dddd' });
 
-  const updateParam = useCallback((key: keyof StartrekkerAMConfig, value: number) => {
+  const updateParam = useCallback((key: StamNumericKey, value: number) => {
     const updated = { ...configRef.current, [key]: value };
     configRef.current = updated;
     // A native StarTrekker song playing now takes the word at once (MOD instruments 1-31 only).
@@ -92,7 +92,7 @@ export const StartrekkerAMControls: React.FC<StartrekkerAMControlsProps> = ({ co
     onChange?.(updated);
   }, [instrumentId, onChange]);
 
-  const k = (key: keyof StartrekkerAMConfig, label: string, min: number, max: number, title: string) => (
+  const k = (key: StamNumericKey, label: string, min: number, max: number, title: string) => (
     <Knob
       value={config[key] ?? 0} min={min} max={max} step={1} bipolar={min < 0}
       onChange={(v) => updateParam(key, Math.round(v))}

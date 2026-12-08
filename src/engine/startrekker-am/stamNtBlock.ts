@@ -15,7 +15,10 @@ export const AM_MAGIC = 0x414D; // "AM"
 export const NT_FULL_SIZE = NT_HEADER_SIZE + 32 * NT_INSTR_SIZE;
 
 /** Byte offset of each parameter in an instrument block, as mt_amhandler / mt_playvoice read it. */
-export const STAM_NT_OFFSETS: Record<keyof StartrekkerAMConfig, number> = {
+/** The numeric parameter words of a block (every config key but the variant flag). */
+export type StamNumericKey = Exclude<keyof StartrekkerAMConfig, 'variant'>;
+
+export const STAM_NT_OFFSETS: Record<StamNumericKey, number> = {
   basePeriod: 6,
   attackTarget: 8, attackRate: 10,
   attack2Target: 12, attack2Rate: 14,
@@ -34,7 +37,7 @@ export function writeAMBlock(nt: Uint8Array, instr: number, config: StartrekkerA
   const view = new DataView(nt.buffer, nt.byteOffset, nt.byteLength);
   const base = ntBlockOffset(instr);
   view.setUint16(base, AM_MAGIC);
-  for (const key of Object.keys(STAM_NT_OFFSETS) as (keyof StartrekkerAMConfig)[]) {
+  for (const key of Object.keys(STAM_NT_OFFSETS) as StamNumericKey[]) {
     let v = config[key] ?? 0;
     if (key === 'waveform') v &= 0x03;
     view.setUint16(base + STAM_NT_OFFSETS[key], v & 0xFFFF);

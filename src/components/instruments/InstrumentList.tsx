@@ -9,7 +9,7 @@ import { namesContainArt } from '@/lib/instruments/asciiArtNames';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { useUIStore } from '@stores/useUIStore';
 import { useShallow } from 'zustand/react/shallow';
-import { getSynthInfo } from '@constants/synthCategories';
+import { getSynthInfo, getInstrumentSynthInfo } from '@constants/synthCategories';
 import { getSynthBadge } from '@constants/channelTypeCompat';
 import { instrumentGridTemplate } from './instrumentListColumns';
 
@@ -668,7 +668,7 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
           // The slot number the pattern cells name - not the list position:
           // a song with empty slots keeps its gaps (micro15.mod: 13, 16, 18).
           const displayNum = instrument.id;
-          const synthInfo = getSynthInfo(instrument.synthType);
+          const synthInfo = getInstrumentSynthInfo(instrument);
           const isSelected = instrument.id === currentInstrumentId;
           const IconComponent = getIcon(synthInfo?.icon || 'Music2');
 

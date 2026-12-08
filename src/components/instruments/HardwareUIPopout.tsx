@@ -8,7 +8,7 @@
 
 import React, { useEffect } from 'react';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
-import { getSynthInfo } from '@constants/synthCategories';
+import { getInstrumentSynthInfo } from '@constants/synthCategories';
 import { HardwareUIWrapper, hasHardwareUI } from './hardware/HardwareUIWrapper';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { SynthType } from '@typedefs/instrument';
@@ -41,7 +41,7 @@ export const HardwareUIPopout: React.FC = () => {
   // Update window title when instrument changes
   useEffect(() => {
     if (currentInstrument) {
-      const info = getSynthInfo(currentInstrument.synthType);
+      const info = getInstrumentSynthInfo(currentInstrument);
       document.title = `${info.shortName} — ${instrumentDisplayName(currentInstrument)}`;
     }
   }, [currentInstrument?.id, currentInstrument?.name, currentInstrument?.synthType]);
@@ -54,7 +54,7 @@ export const HardwareUIPopout: React.FC = () => {
     );
   }
 
-  const synthInfo = getSynthInfo(currentInstrument.synthType);
+  const synthInfo = getInstrumentSynthInfo(currentInstrument);
   const params = (currentInstrument.parameters ?? {}) as Record<string, number>;
 
   return (

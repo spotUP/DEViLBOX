@@ -13,7 +13,7 @@
 import React, { useState, useCallback, useEffect } from 'react';
 import { useInstrumentStore, buildInstrumentConfig } from '@stores/useInstrumentStore';
 import { applySynthTypeDefaults } from '@stores/instrument/synthTypeDefaults';
-import { SYNTH_INFO, ALL_SYNTH_TYPES, getSynthInfo } from '@constants/synthCategories';
+import { SYNTH_INFO, ALL_SYNTH_TYPES, getSynthInfo, getInstrumentSynthInfo } from '@constants/synthCategories';
 import { UnifiedInstrumentEditor } from './editors';
 import { TestKeyboard, CategorizedSynthSelector } from './shared';
 import { hasBuiltInInput, hasHardwareUI } from './hardware/HardwareUIWrapper';
@@ -280,7 +280,7 @@ export const EditInstrumentModal: React.FC<EditInstrumentModalProps> = ({
 
   // Get current instrument info
   const instrument = isCreating ? tempInstrument : currentInstrument;
-  const synthInfo = instrument?.synthType ? getSynthInfo(instrument.synthType) : getSynthInfo('Sampler');
+  const synthInfo = instrument?.synthType ? getInstrumentSynthInfo(instrument) : getSynthInfo('Sampler');
   // Icon rendered via SynthIconDisplay sub-component (module scope)
 
   // CREATE MODE UI
