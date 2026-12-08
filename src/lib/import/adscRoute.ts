@@ -10,20 +10,18 @@
  * (`ret=-1`) — measured 2026-09-22 with popelich-brutalo.adsc + .adsc.as
  * through the MCP `load_file` path, companion present, none registered.
  *
- * The companion the module CAME WITH decides the route.
+ * The companion the module CAME WITH decides the route. `.adsc` is Audio
+ * Sculpture's own extension; only a `.nt` bank makes it StarTrekker AM. A
+ * lone `.adsc` (single-file pick or drop, a folder whose bank is missing) is
+ * Audio Sculpture: it read as StarTrekker AM before (owner, 2026-12-08).
  */
 export type AdscRoute = 'startrekker' | 'uade';
 
 export function adscRouteFor(companionKeys: Iterable<string>): AdscRoute {
-  let hasNt = false;
-  let hasAs = false;
   for (const key of companionKeys) {
-    const base = (key.split('/').pop() ?? key).toLowerCase();
-    if (base.endsWith('.nt')) hasNt = true;
-    if (base.endsWith('.as')) hasAs = true;
+    if ((key.split('/').pop() ?? key).toLowerCase().endsWith('.nt')) return 'startrekker';
   }
-  if (hasAs && !hasNt) return 'uade';
-  return 'startrekker';
+  return 'uade';
 }
 
 /**

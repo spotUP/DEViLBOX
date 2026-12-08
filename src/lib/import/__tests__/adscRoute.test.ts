@@ -11,7 +11,8 @@ describe('adscRouteFor', () => {
     expect(adscRouteFor(['tune.nt', 'other.as'])).toBe('startrekker');
   });
 
-  it('defaults to StarTrekker when nothing says otherwise', () => {
-    expect(adscRouteFor([])).toBe('startrekker');
+  it('treats a lone .adsc as Audio Sculpture: only a .nt makes it StarTrekker', () => {
+    expect(adscRouteFor([])).toBe('uade');
+    expect(adscRouteFor(['readme.txt'])).toBe('uade');
   });
 });
