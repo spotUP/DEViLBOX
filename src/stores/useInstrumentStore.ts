@@ -153,10 +153,10 @@ function triggerWasmReexport(): void {
  */
 export function synthRefusal(synthType: SynthType): string | null {
   const f = getFormatStoreRefOrNull()?.getState() as
-    { activeFormatId?: string | null; editorMode?: string | null; songFormat?: string | null; c64SidFileData?: unknown } | undefined;
+    { activeFormatId?: string | null; editorMode?: string | null; songFormat?: string | null; songSourceFormat?: string | null; c64SidFileData?: unknown } | undefined;
   // Same resolution as useSongCapabilities, so the store refuses what the picker greys out.
   const formatId = resolveCapabilityFormatId({
-    activeFormatId: f?.activeFormatId, editorMode: f?.editorMode, songFormat: f?.songFormat,
+    activeFormatId: f?.activeFormatId, editorMode: f?.editorMode, songFormat: f?.songFormat, sourceFormat: f?.songSourceFormat,
     hasRawSid: f?.c64SidFileData != null,
   });
   if (isSynthAllowed(formatId, synthType)) return null;

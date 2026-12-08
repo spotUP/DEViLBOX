@@ -121,12 +121,12 @@ export function effectiveColumnVisibility(): ColumnVisibility {
   const vis = getEditorState().columnVisibility;
   // Structural type, not typeof useFormatStore: that type refers back to this store.
   const f = getFormatStoreRefOrNull()?.getState() as {
-    activeFormatId?: string | null; editorMode?: string | null; songFormat?: string | null;
+    activeFormatId?: string | null; editorMode?: string | null; songFormat?: string | null; songSourceFormat?: string | null;
     c64SidFileData?: unknown; furnaceNative?: { chipIds?: readonly number[] } | null;
   } | undefined;
   if (!f) return vis;
   return formatColumnVisibility(vis, songCapabilities({
-    activeFormatId: f.activeFormatId, editorMode: f.editorMode, songFormat: f.songFormat,
+    activeFormatId: f.activeFormatId, editorMode: f.editorMode, songFormat: f.songFormat, sourceFormat: f.songSourceFormat,
     hasRawSid: f.c64SidFileData != null, chipIds: f.furnaceNative?.chipIds,
   }, FORMAT_LIMITS));
 }

@@ -29,6 +29,14 @@ describe('songCapabilities', () => {
     expect(songCapabilities({ activeFormatId: 'jamCracker' }, LIMITS).formatId).toBeNull();
   });
 
+  it('gives MOD limits only to a real MOD, not to a native format in a MOD container', () => {
+    expect(resolveCapabilityFormatId({ songFormat: 'MOD', editorMode: 'classic', sourceFormat: 'MOD' })).toBe('mod');
+    expect(resolveCapabilityFormatId({ songFormat: 'MOD', editorMode: 'classic' })).toBe('mod');
+    // DSMI AMF and MaxTrax parse to songFormat 'MOD' but export their own format (EDIT48).
+    expect(resolveCapabilityFormatId({ songFormat: 'MOD', editorMode: 'classic', sourceFormat: 'AMF_DSMI' })).not.toBe('mod');
+    expect(resolveCapabilityFormatId({ songFormat: 'MOD', editorMode: 'maxtrax', sourceFormat: 'MOD' })).not.toBe('mod');
+  });
+
   it('strips FM, filter, macros and envelopes from a MOD song', () => {
     const caps = songCapabilities({ activeFormatId: 'mod' }, LIMITS);
     expect(caps.ui?.family).toBe('sample-tracker');

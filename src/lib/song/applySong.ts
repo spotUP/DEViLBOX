@@ -216,7 +216,7 @@ export async function applySong(song: SongToApply, source: SongSource): Promise<
 
   const format = useFormatStore.getState();
   format.setOriginalModuleData(song.originalModuleData);
-  format.applyEditorMode(song.engine);
+  format.applyEditorMode({ ...song.engine, sourceFormat: song.patterns[0]?.importMetadata?.sourceFormat as string | undefined });
   // The keyboard maps like the song's own tracker (K12): ProTracker's octave for Amiga-period songs.
   useEditorStore.getState().setCurrentOctave(typingOctaveFor(liveSongFormat()));
   // GoatTracker's engine holds its own song: the GTUltra store is filled from

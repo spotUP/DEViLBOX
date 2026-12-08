@@ -23,6 +23,8 @@ export interface SongCapabilityInput {
   editorMode?: string | null;
   /** TrackerSong.format ('MOD', 'XM', 'IT', 'S3M', 'HVL' ...). */
   songFormat?: string | null;
+  /** patterns[0].importMetadata.sourceFormat: the file's own format when songFormat is only its container. */
+  sourceFormat?: string | null;
   /** Raw PSID/RSID loaded (c64SidFileData present). */
   hasRawSid?: boolean;
   /** furnaceNative.chipIds: derives the chip families of a format whose descriptor leaves them per song. */
@@ -63,11 +65,15 @@ function withUi(id: string | null | undefined): string | null {
 }
 
 export function resolveCapabilityFormatId(input: SongCapabilityInput): string | null {
-  // A native format (activeFormatId set) parses into a MOD-shaped song; its songFormat
-  // 'MOD' is the container, not the format, so it must not inherit MOD's limits.
+  // A native format parses into a MOD-shaped song; its songFormat 'MOD' is the container, not
+  // the format, so it must not inherit MOD's limits. Native = activeFormatId set, a native editor
+  // mode (MaxTrax), or a sourceFormat that names another format (DSMI AMF).
+  const native = !!input.activeFormatId
+    || (!!input.editorMode && input.editorMode !== 'classic')
+    || (!!input.sourceFormat && input.sourceFormat !== input.songFormat);
   return withUi(input.activeFormatId)
-    ?? withUi(input.songFormat && !input.activeFormatId ? SONG_FORMAT_IDS[input.songFormat] : null)
     ?? withUi(formatIdOfMode(input.editorMode))
+    ?? withUi(input.songFormat && !native ? SONG_FORMAT_IDS[input.songFormat] : null)
     ?? (input.hasRawSid ? withUi('sid') : null);
 }
 

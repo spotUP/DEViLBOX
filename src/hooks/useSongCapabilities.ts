@@ -16,6 +16,7 @@ export function useSongCapabilities(): SongCapabilities {
     activeFormatId: s.activeFormatId,
     editorMode: s.editorMode,
     songFormat: s.songFormat,
+    sourceFormat: s.songSourceFormat,
     hasRawSid: s.c64SidFileData !== null,
     chipIds: s.furnaceNative?.chipIds ?? null,
   })));
@@ -27,7 +28,7 @@ export function useSongCapabilities(): SongCapabilities {
 export function activeSongCapabilities(): SongCapabilities {
   const f = useFormatStore.getState();
   return songCapabilities({
-    activeFormatId: f.activeFormatId, editorMode: f.editorMode, songFormat: f.songFormat,
+    activeFormatId: f.activeFormatId, editorMode: f.editorMode, songFormat: f.songFormat, sourceFormat: f.songSourceFormat,
     hasRawSid: f.c64SidFileData != null, chipIds: f.furnaceNative?.chipIds,
   }, FORMAT_LIMITS);
 }
