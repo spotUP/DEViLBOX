@@ -8,7 +8,7 @@
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { useFormatStore } from '@/stores/useFormatStore';
-import { playOnKeyboardCopy } from '@/engine/wholeSongKeyboard/configKeyboardCopy';
+import { playOnKeyboardCopy, releaseOnKeyboardCopy } from '@/engine/wholeSongKeyboard/configKeyboardCopy';
 import { DEFAULT_DELTAMUSIC1 } from '@/types/instrument/defaults';
 import { DeltaMusic1Engine } from './DeltaMusic1Engine';
 import { dm1NoteForKey } from './dm1KeyNote';
@@ -63,8 +63,8 @@ export class DeltaMusic1Synth implements DevilboxSynth {
       this.engine.noteOn(n, key, fromConfig ? undefined : time);
     });
   }
-  triggerRelease(_note?: string | number, time?: number): void { this.engine.noteOff(time); }
-  releaseAll(): void { this.engine.noteOff(); }
+  triggerRelease(_note?: string | number, time?: number): void { releaseOnKeyboardCopy(this.engine, time); }
+  releaseAll(): void { releaseOnKeyboardCopy(this.engine); }
   dispose(): void {
     if (!this._ownsEngineConnection) return;
     try { this.engine.output.disconnect(this.output); } catch { /* already disconnected */ }

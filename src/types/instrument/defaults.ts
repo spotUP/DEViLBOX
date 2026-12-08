@@ -795,14 +795,19 @@ export const DEFAULT_DELTAMUSIC1: DeltaMusic1Config = {
   tableDelay: 0,
   arpeggio: new Array(8).fill(0),
   isSample: false,
-  table: null,
+  // Wave 0 held (no 0xff end marker): a table of null left a new instrument in an empty song silent.
+  table: new Array(48).fill(0),
+  // One 32-byte sawtooth (signed bytes) as wave 0.
+  sampleData: Array.from({ length: 32 }, (_, i) => i * 8 - 128),
 };
 
 export const DEFAULT_DELTAMUSIC2: DeltaMusic2Config = {
-  volTable: Array.from({ length: 5 }, () => ({ speed: 0, level: 0, sustain: 0 })),
+  // Full volume (0..255) at every stage: all-zero levels left a new instrument in an empty song silent.
+  volTable: Array.from({ length: 5 }, () => ({ speed: 64, level: 255, sustain: 0 })),
   vibTable: Array.from({ length: 5 }, () => ({ speed: 0, delay: 0, sustain: 0 })),
   pitchBend: 0,
-  table: new Uint8Array(48).fill(0xFF),
+  // Wave 0, then 0xff jumps back to position 0.
+  table: Uint8Array.from({ length: 48 }, (_, i) => (i === 0 || i === 2 ? 0 : 0xFF)),
   isSample: false,
 };
 
@@ -810,6 +815,8 @@ export const DEFAULT_SONIC_ARRANGER: SonicArrangerConfig = {
   volume: 64,
   fineTuning: 0,
   waveformNumber: 0,
+  // A 256-byte sawtooth (signed bytes) as wave 0.
+  waveformPCM: Array.from({ length: 256 }, (_, i) => i - 128),
   waveformLength: 64,  // 64 words = 128 bytes (full buffer)
 
   portamentoSpeed: 0,

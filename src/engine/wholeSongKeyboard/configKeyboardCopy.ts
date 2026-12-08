@@ -19,7 +19,7 @@ export type ConfigExporter = (song: TrackerSong) => Promise<{ data: Blob | Uint8
 
 export interface KeyboardCopy {
   /** The engine whose keyboard copy this is (one copy per engine, shared by its synths). */
-  engine: { previewLoad(buffer: ArrayBuffer): void };
+  engine: { previewLoad(buffer: ArrayBuffer): void; noteOff(time?: number): void };
   /** The loaded song's module of this format, when one is loaded. */
   songData: ArrayBuffer | null | undefined;
   /** The instrument store id of the synth's instrument. */
@@ -33,6 +33,15 @@ export interface KeyboardCopy {
 /** What each engine's keyboard copy holds now: the song's bytes or the instrument config object. */
 const held = new WeakMap<object, unknown>();
 const building = new WeakMap<InstrumentConfig, Promise<ArrayBuffer | null>>();
+/** Per engine, bumped by every key and every release: a key whose copy is still being built when its
+ *  release (or a newer key) arrives must not start late and hold forever. */
+const keyGen = new WeakMap<object, number>();
+
+/** Releases the engine's key, and drops a key still waiting for its config copy. */
+export function releaseOnKeyboardCopy(engine: { noteOff(time?: number): void }, time?: number): void {
+  keyGen.set(engine, (keyGen.get(engine) ?? 0) + 1);
+  engine.noteOff(time);
+}
 
 function previewSong(inst: InstrumentConfig): TrackerSong {
   const rows = 64;
@@ -80,6 +89,8 @@ export function playOnKeyboardCopy(k: KeyboardCopy, play: (fromConfig: boolean) 
   const inst = instrumentStore?.getState().instruments.find((i) => i.id === k.instrumentId);
   if (!inst || inst.synthType !== k.synthType) return;
   if (held.get(k.engine) === inst) { play(true); return; }
+  const gen = (keyGen.get(k.engine) ?? 0) + 1;
+  keyGen.set(k.engine, gen);
   let pending = building.get(inst);
   if (!pending) { pending = buildFromConfig(k, inst); building.set(inst, pending); }
   void pending.then((buffer) => {
@@ -88,6 +99,6 @@ export function playOnKeyboardCopy(k: KeyboardCopy, play: (fromConfig: boolean) 
       k.engine.previewLoad(buffer.slice(0));
       held.set(k.engine, inst);
     }
-    play(true);
+    if (keyGen.get(k.engine) === gen) play(true);
   });
 }

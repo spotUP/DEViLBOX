@@ -145,9 +145,10 @@ export async function exportDeltaMusic1(
         if (entry < 0x80 && entry > maxWaveIdx) maxWaveIdx = entry;
       }
       const neededBytes = (maxWaveIdx + 1) * 32;
-      // Create silent waveform data (we can't reconstruct the originals without source)
-      sampleBytes = new Uint8Array(neededBytes);
-      sampleLenWords = Math.ceil(neededBytes / 2);
+      // The wave pool the parser kept (or a default's), else silence (no source to rebuild from)
+      sampleBytes = new Uint8Array(Math.max(neededBytes, dm1Cfg.sampleData?.length ?? 0));
+      dm1Cfg.sampleData?.forEach((b, j) => { sampleBytes[j] = b & 0xff; });
+      sampleLenWords = Math.ceil(sampleBytes.length / 2);
       if (sampleLenWords === 0) sampleLenWords = 16; // minimum
       if (sampleBytes.length === 0) sampleBytes = new Uint8Array(sampleLenWords * 2);
       repeatStartWords = 0;

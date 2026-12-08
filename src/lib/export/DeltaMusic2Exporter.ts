@@ -388,9 +388,9 @@ export async function exportDeltaMusic2(
     const dm2 = inst?.deltaMusic2;
     if (!dm2 || dm2.isSample) continue;
 
-    // If this synth instrument has sample data, use it as the waveform
-    if (inst?.sample?.audioBuffer) {
-      const pcm = extractPCMFromWav(inst.sample.audioBuffer);
+    // If this synth instrument has sample data (or its config's waveform PCM), use it as the waveform
+    if (inst?.sample?.audioBuffer || dm2.waveformPCM) {
+      const pcm = inst?.sample?.audioBuffer ? extractPCMFromWav(inst.sample.audioBuffer) : Int8Array.from(dm2.waveformPCM!);
       if (pcm) {
         // The table lists waveform indices; the first non-0xFF entry is the initial waveform
         for (let t = 0; t < 48; t++) {
