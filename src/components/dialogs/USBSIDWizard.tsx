@@ -15,6 +15,7 @@ import { SID_ENGINES } from '@engine/deepsid/DeepSIDEngineManager';
 import { notify } from '@stores/useNotificationStore';
 import { useModalClose } from '@hooks/useDialogKeyboard';
 
+import { Button } from '../ui/Button';
 type WizardStep = 'detect' | 'connect' | 'engine' | 'done';
 
 export const USBSIDWizard: React.FC = () => {
@@ -167,9 +168,9 @@ export const USBSIDWizard: React.FC = () => {
               <p className="text-[10px] text-text-muted">Real SID chip hardware output</p>
             </div>
           </div>
-          <button onClick={handleClose} className="text-text-muted hover:text-text-primary transition-colors p-1">
+          <Button variant="ghost" size="sm" onClick={handleClose} className="text-text-muted hover:text-text-primary transition-colors p-1">
             <X size={16} />
-          </button>
+          </Button>
         </div>
 
         {/* Step indicator */}
@@ -223,20 +224,20 @@ export const USBSIDWizard: React.FC = () => {
                 </p>
               </div>
 
-              <button data-ui="button"
+              <Button variant="primary" size="sm"
                 onClick={() => setStep('connect')}
-                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-accent-primary hover:bg-accent-primary/80 text-text-primary text-sm font-semibold rounded-lg transition-colors"
+                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-accent-primary hover:bg-accent-primary/80 text-text-primary text-sm rounded-lg transition-colors"
               >
                 Set Up Hardware Output
                 <ChevronRight size={16} />
-              </button>
+              </Button>
 
-              <button
+              <Button variant="ghost" size="sm"
                 onClick={handleClose}
                 className="w-full text-center text-xs text-text-muted hover:text-text-secondary transition-colors py-1"
               >
                 Not now — I'll set it up later in Settings
-              </button>
+              </Button>
             </>
           )}
 
@@ -308,18 +309,18 @@ export const USBSIDWizard: React.FC = () => {
               )}
 
               {connected ? (
-                <button data-ui="button"
+                <Button variant="ghost" size="sm"
                   onClick={() => setStep('engine')}
-                  className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-accent-success hover:bg-accent-success/80 text-text-primary text-sm font-semibold rounded-lg transition-colors"
+                  className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-accent-success hover:bg-accent-success/80 text-text-primary text-sm rounded-lg transition-colors"
                 >
                   Continue
                   <ChevronRight size={16} />
-                </button>
+                </Button>
               ) : needsPairing ? (
-                <button data-ui="button"
+                <Button variant="default" size="sm"
                   onClick={handleConnect}
                   disabled={connecting}
-                  className={`w-full flex items-center justify-center gap-2 px-4 py-2.5 text-sm font-semibold rounded-lg transition-colors ${
+                  className={`w-full flex items-center justify-center gap-2 px-4 py-2.5 text-sm rounded-lg transition-colors ${
                     connecting
                       ? 'bg-dark-bgSecondary text-text-muted cursor-wait'
                       : 'bg-accent-primary hover:bg-accent-primary/80 text-text-primary'
@@ -336,7 +337,7 @@ export const USBSIDWizard: React.FC = () => {
                       Pair USB-SID-Pico
                     </>
                   )}
-                </button>
+                </Button>
               ) : null}
             </>
           )}
@@ -384,13 +385,13 @@ export const USBSIDWizard: React.FC = () => {
                 )}
               </div>
 
-              <button data-ui="button"
+              <Button variant="primary" size="sm"
                 onClick={handleSetEngine}
-                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-accent-primary hover:bg-accent-primary/80 text-text-primary text-sm font-semibold rounded-lg transition-colors"
+                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-accent-primary hover:bg-accent-primary/80 text-text-primary text-sm rounded-lg transition-colors"
               >
                 {sidEngine === 'jssid' ? 'Continue' : 'Switch to jsSID & Continue'}
                 <ChevronRight size={16} />
-              </button>
+              </Button>
             </>
           )}
 
@@ -439,13 +440,13 @@ export const USBSIDWizard: React.FC = () => {
                 </p>
               </div>
 
-              <button data-ui="button"
+              <Button variant="ghost" size="sm"
                 onClick={handleFinish}
-                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-accent-success hover:bg-accent-success/80 text-text-primary text-sm font-semibold rounded-lg transition-colors"
+                className="w-full flex items-center justify-center gap-2 px-4 py-2.5 bg-accent-success hover:bg-accent-success/80 text-text-primary text-sm rounded-lg transition-colors"
               >
                 <Check size={16} />
                 Done — Start Playing
-              </button>
+              </Button>
             </>
           )}
         </div>

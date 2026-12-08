@@ -8,6 +8,7 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { resolveColor } from '@components/ui/controlColor';
 import { Music, Cpu } from 'lucide-react';
 
+import { Button } from '../../ui/Button';
 interface SIDVisualsTabProps {
   className?: string;
 }
@@ -186,7 +187,7 @@ export const SIDVisualsTab: React.FC<SIDVisualsTabProps> = ({ className }) => {
     <div className={`flex flex-col h-full ${className ?? ''}`}>
       {/* View toggle */}
       <div className="flex items-center gap-2 px-3 py-2 border-b border-dark-border">
-        <button data-ui="button"
+        <Button variant="ghost" size="sm"
           onClick={() => setViewMode('pianoroll')}
           className={`flex items-center gap-1.5 px-2.5 py-1 text-xs rounded transition-colors ${
             viewMode === 'pianoroll'
@@ -196,8 +197,8 @@ export const SIDVisualsTab: React.FC<SIDVisualsTabProps> = ({ className }) => {
         >
           <Music className="w-3.5 h-3.5" />
           Piano Roll
-        </button>
-        <button data-ui="button"
+        </Button>
+        <Button variant="ghost" size="sm"
           onClick={() => setViewMode('memmap')}
           className={`flex items-center gap-1.5 px-2.5 py-1 text-xs rounded transition-colors ${
             viewMode === 'memmap'
@@ -207,7 +208,7 @@ export const SIDVisualsTab: React.FC<SIDVisualsTabProps> = ({ className }) => {
         >
           <Cpu className="w-3.5 h-3.5" />
           Memory Map
-        </button>
+        </Button>
       </div>
 
       {/* Piano Roll View */}

@@ -100,9 +100,9 @@ export const SIDInfoModal: React.FC<SIDInfoModalProps> = ({ onClose }) => {
               {sidMetadata.format}v{sidMetadata.version}
             </span>
           </div>
-          <button onClick={onClose} className="p-1.5 text-text-muted hover:text-text-primary rounded-lg hover:bg-dark-bgHover transition-colors">
+          <Button variant="default" size="sm" onClick={onClose} className="p-1.5 text-text-muted hover:text-text-primary rounded-lg hover:bg-dark-bgHover transition-colors">
             <X size={18} />
-          </button>
+          </Button>
         </div>
 
         {/* ═══ Transport Bar ═══ */}
@@ -111,7 +111,7 @@ export const SIDInfoModal: React.FC<SIDInfoModalProps> = ({ onClose }) => {
         {/* ═══ Tab Bar ═══ */}
         <div className="flex border-b border-dark-border/50 bg-dark-bgSecondary/30 overflow-x-auto shrink-0">
           {SID_TABS.map(tab => (
-            <button
+            <Button variant="ghost" size="sm"
               key={tab.id}
               onClick={() => setActiveTab(tab.id)}
               className={`px-3 py-2 text-xs whitespace-nowrap border-b-2 transition-colors ${
@@ -121,7 +121,7 @@ export const SIDInfoModal: React.FC<SIDInfoModalProps> = ({ onClose }) => {
               }`}
             >
               {tab.label}
-            </button>
+            </Button>
           ))}
         </div>
 
@@ -486,7 +486,7 @@ export const SIDInfoModal: React.FC<SIDInfoModalProps> = ({ onClose }) => {
               </h4>
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-0.5">
                 {displayTunes.map((tune) => (
-                  <button
+                  <Button variant="ghost" size="sm"
                     key={tune.id}
                     onClick={() => handleLoadTune(tune)}
                     disabled={loadingTuneId !== null}
@@ -501,17 +501,17 @@ export const SIDInfoModal: React.FC<SIDInfoModalProps> = ({ onClose }) => {
                     {tune.player && (
                       <span className="text-text-muted/60 shrink-0 text-[10px]">{tune.player}</span>
                     )}
-                  </button>
+                  </Button>
                 ))}
               </div>
               {tunes.length > 10 && (
-                <button
+                <Button variant="ghost" size="sm"
                   onClick={() => setShowAllTunes(!showAllTunes)}
                   className="flex items-center gap-1 mt-2 text-xs text-accent-primary hover:text-accent-primary transition-colors"
                 >
                   {showAllTunes ? <ChevronUp className="w-3 h-3" /> : <ChevronDown className="w-3 h-3" />}
                   {showAllTunes ? 'Show less' : `Show all ${tunes.length} tunes`}
-                </button>
+                </Button>
               )}
             </div>
           )}

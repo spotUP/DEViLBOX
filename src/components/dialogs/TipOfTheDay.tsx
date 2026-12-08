@@ -7,6 +7,7 @@ import { Toggle } from '@components/controls/Toggle';
 import { useSettingsStore } from '@stores/useSettingsStore';
 import { useModalClose } from '@hooks/useDialogKeyboard';
 
+import { Button } from '../ui/Button';
 const SEEN_VERSION_KEY = 'devilbox-seen-version';
 
 interface TipOfTheDayProps {
@@ -141,19 +142,19 @@ export const TipOfTheDay: React.FC<TipOfTheDayProps> = ({ isOpen, onClose, initi
               <p className="text-[10px] text-text-muted uppercase tracking-widest">DEViLBOX v{CURRENT_VERSION}</p>
             </div>
           </div>
-          <button 
+          <Button variant="ghost" size="sm" 
             onClick={onClose}
             className="text-text-muted hover:text-text-primary transition-colors p-1"
           >
             <X size={20} />
-          </button>
+          </Button>
         </div>
 
         {/* Tabs */}
         <div className="flex border-b border-dark-border bg-dark-bg/20">
-          <button
+          <Button variant="default" size="sm"
             onClick={() => setActiveTab('tips')}
-            className={`flex-1 py-3 text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-2
+            className={`flex-1 py-3 text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2
               ${activeTab === 'tips' 
                 ? `bg-dark-bgHover border-b-2` 
                 : 'text-text-muted hover:text-text-secondary'
@@ -163,10 +164,10 @@ export const TipOfTheDay: React.FC<TipOfTheDayProps> = ({ isOpen, onClose, initi
           >
             <Lightbulb size={14} />
             Tips
-          </button>
-          <button
+          </Button>
+          <Button variant="default" size="sm"
             onClick={() => setActiveTab('changelog')}
-            className={`flex-1 py-3 text-xs font-bold uppercase tracking-wider transition-all flex items-center justify-center gap-2
+            className={`flex-1 py-3 text-xs uppercase tracking-wider transition-all flex items-center justify-center gap-2
               ${activeTab === 'changelog' 
                 ? `bg-dark-bgHover border-b-2` 
                 : 'text-text-muted hover:text-text-secondary'
@@ -176,7 +177,7 @@ export const TipOfTheDay: React.FC<TipOfTheDayProps> = ({ isOpen, onClose, initi
           >
             <History size={14} />
             Changelog
-          </button>
+          </Button>
         </div>
 
         {/* Content — fixed height so tabs don't cause dialog resize on iOS */}
@@ -218,20 +219,20 @@ export const TipOfTheDay: React.FC<TipOfTheDayProps> = ({ isOpen, onClose, initi
         <div className="px-6 py-4 flex items-center justify-between border-t border-dark-border bg-dark-bg/20">
           {activeTab === 'tips' ? (
             <div className="flex gap-2">
-              <button data-ui="button" 
+              <Button variant="default" size="sm" 
                 onClick={handlePrev}
                 className="p-2 rounded-lg bg-dark-bgTertiary hover:bg-dark-bgHover text-text-primary transition-colors"
                 title="Previous Tip"
               >
                 <ChevronLeft size={20} />
-              </button>
-              <button data-ui="button" 
+              </Button>
+              <Button variant="default" size="sm" 
                 onClick={handleNext}
                 className="p-2 rounded-lg bg-dark-bgTertiary hover:bg-dark-bgHover text-text-primary transition-colors"
                 title="Next Tip"
               >
                 <ChevronRight size={20} />
-              </button>
+              </Button>
             </div>
           ) : (
             <div className="flex items-center gap-2 text-text-muted italic text-xs">
@@ -253,12 +254,12 @@ export const TipOfTheDay: React.FC<TipOfTheDayProps> = ({ isOpen, onClose, initi
               size="sm"
             />
           </div>
-          <button data-ui="button" 
+          <Button variant="primary" size="sm" 
             onClick={onClose}
-            className="w-full py-3 rounded-lg font-bold text-sm transition-all uppercase tracking-widest bg-accent-primary text-dark-bg hover:opacity-90"
+            className="w-full py-3 rounded-lg text-sm transition-all uppercase tracking-widest bg-accent-primary text-dark-bg hover:opacity-90"
           >
             Start Jamming!
-          </button>
+          </Button>
         </div>
       </div>
     </div>
