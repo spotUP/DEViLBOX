@@ -114,6 +114,9 @@ Gaps that remain (stand-in kept):
 - Game Boy, Game Boy Advance, Virtual Boy, Lynx, WonderSwan, Pokemon Mini: no system font; `unscii` (8x8) stands in. No freely licensed Game Boy pixel font was found ("Early GameBoy" has no stated licence).
 - Atari 2600: no character ROM; `atari8` stands in.
 - PC-98: `nec-apc3` stands in (no free PC-98 ROM font found).
+- FM Towns: no stand-in since 2026-12-08, the app ships fmtowns.ttf (public/fonts, `towns` in cardLooks.ts FONTS).
+- Sharp X1: shares the X68000 class, so `nec-apc3` stands in; no X1 character ROM font with a stated licence was found in the repo or in the int10h pack.
+- X68000: x68k-cgrom8.ttf stays out of the app; the vampirefrog/x68kfonts repo states no licence for the conversion.
 - X68000 and Sharp X1: `x68k-cgrom8.ttf` has no licence. MMDSP look needs the X68000 CGROM; still a gap until a licensed conversion exists.
 
 ## Font gap pass (2026-12-06, PALETTE-FONT-GAPS)

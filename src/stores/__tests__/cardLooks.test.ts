@@ -122,6 +122,8 @@ describe('card looks', () => {
     expect(cardBg('virtual-boy')).not.toBe(resolve(['fur']).colors.bg);
     expect(resolve([`fur.chip${FurnaceDispatchPlatform.VBOY}`, 'fur']).colors.bg).toBe(cardBg('virtual-boy'));
     expect(resolve(['eupmini']).colors.bg).toBe(cardBg('fm-towns'));
+    // FM Towns draws in its own face, not the NEC stand-in.
+    expect(resolve(['eupmini']).layers?.font?.url).toBe('/fonts/fmtowns.ttf');
   });
 
   it('reaches a card from the key the loader sets (TrackerSong.themeKey)', () => {

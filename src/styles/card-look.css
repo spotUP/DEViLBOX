@@ -15,6 +15,7 @@
 @font-face { font-family: 'ZXSpectrum'; src: url('/fonts/zxspectrum.ttf') format('truetype'); font-display: swap; }
 @font-face { font-family: 'MSX1'; src: url('/fonts/msx.woff2') format('woff2'); font-display: swap; }
 @font-face { font-family: 'NecApc3'; src: url('/fonts/nec-apc3.ttf') format('truetype'); font-display: swap; }
+@font-face { font-family: 'FMTowns'; src: url('/fonts/fmtowns.ttf') format('truetype'); font-display: swap; }
 @font-face { font-family: 'IbmVga8x16'; src: url('/fonts/ibm-vga-8x16.ttf') format('truetype'); font-display: swap; }
 @font-face { font-family: 'TopazUnicode'; src: url('/fonts/topaz-unicode-ks13.ttf') format('truetype'); font-display: swap; }
 /* Large text in every face here uses PT2Big (cardLooks.ts PT2_BIG_FONT). */

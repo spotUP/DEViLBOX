@@ -57,7 +57,7 @@ const MONO = 'ui-monospace, Menlo, monospace';
 /**
  * Bitmap fonts, each at the size where one font pixel is one screen pixel
  * (thoughts/shared/design/editor-palettes/fonts/FONT_SOURCES.md; licences beside the files in public/fonts).
- * `nec` stands in for the X68000 card too: its own font (x68k-cgrom8.ttf) has no licence.
+ * `nec` stands in for the X68000 and Sharp X1 cards too: their font (x68k-cgrom8.ttf) has no licence.
  */
 const FONTS: Record<Exclude<CardFont, 'mono'>, LayerFont> = {
   pt: { family: "'PT2', monospace", cellPx: 8, rowPx: 12, url: '/fonts/pt2.ttf', big: PT2_BIG_FONT }, // @font-face in pt23-components.css
@@ -71,10 +71,11 @@ const FONTS: Record<Exclude<CardFont, 'mono'>, LayerFont> = {
   vga: { family: "'IbmVga8x16', monospace", cellPx: 16, rowPx: 16, url: '/fonts/ibm-vga-8x16.ttf', big: PT2_BIG_FONT },
   topaz: { family: "'TopazUnicode', monospace", cellPx: 16, rowPx: 16, url: '/fonts/topaz-unicode-ks13.ttf', big: PT2_BIG_FONT },
   unscii: { family: "'Unscii8', monospace", cellPx: 8, rowPx: 12, url: '/fonts/unscii-8.ttf', big: PT2_BIG_FONT },
-  // shortcut: the X68000, PC-98 and FM Towns cards have no font file in public/fonts, `nec` stands in; give each its own entry when a licensed file lands.
+  // FM Towns: the int10h FMTowns 8x8 face (CC BY-SA 4.0, int10h-LICENSE.txt), same metrics as `nec`.
+  towns: { family: "'FMTowns', monospace", cellPx: 8, rowPx: 12, url: '/fonts/fmtowns.ttf', big: PT2_BIG_FONT },
+  // shortcut: the X68000 (and Sharp X1, same class) and PC-98 cards have no licensed font file, `nec` stands in; give each its own entry when a licensed file lands.
   get x68k() { return this.nec; },
   get pc98() { return this.nec; },
-  get towns() { return this.nec; },
 };
 
 /** The card's face as theme colours: the mock's default face is no bitmap font, it only names the families. */
