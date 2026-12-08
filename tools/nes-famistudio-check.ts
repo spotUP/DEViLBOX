@@ -382,7 +382,7 @@ for (const file of names) {
   const name = S5B_FIXTURE ? `${file} +s5b-fixture` : N163_FIXTURE ? `${file} +n163-fixture` : file;
   const fur = readFileSync(path.join(SONGS, `${file}.fur`));
   const inputHash = createHash('sha1').update(fur).update(toolHash).digest('hex');
-  if (!only && !failedOnly && results[name]?.inputHash === inputHash && !results[name].error) { console.log(`[SKIP] ${name}`); continue; }
+  if (!OUT && !only && !failedOnly && results[name]?.inputHash === inputHash && !results[name].error) { console.log(`[SKIP] ${name}`); continue; }
   let v: Verdict;
   try {
     const parsed = await parseFurnaceSong(fur.buffer.slice(fur.byteOffset, fur.byteOffset + fur.length));
