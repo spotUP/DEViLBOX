@@ -14,7 +14,7 @@ import { AVAILABLE_EFFECTS, getEffectsByGroup, type AvailableEffect } from '@con
 import { getDefaultEffectParameters } from '@engine/InstrumentFactory';
 import { CHANNEL_FX_PRESETS, getPresetsByTag, type ChannelFxPreset, type FxPreset, type FxTag } from '@constants/fxPresets';
 import type { EffectConfig, AudioEffectType as EffectType } from '@typedefs/instrument';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, X } from 'lucide-react';
 
 const MAX_INSERT_EFFECTS = 4;
 
@@ -263,10 +263,10 @@ export const ChannelInsertEffectsModal: React.FC<ChannelInsertEffectsModalProps>
                     <button data-ui="button"
                       onClick={(e) => { e.stopPropagation(); handleRemove(i); }}
                       className="text-text-muted hover:text-accent-error text-xs"
-                      title="Remove"
+                      title="Remove" aria-label="Remove effect"
                       style={{ opacity: i === selectedIndex && !showBrowser ? 1 : undefined }}
                     >
-                      ✕
+                      <X size={12} aria-hidden="true" />
                     </button>
                   </div>
                   <div className="text-[10px] text-text-muted mt-0.5 pl-[18px]">
