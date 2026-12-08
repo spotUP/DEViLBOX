@@ -201,9 +201,12 @@ const dpcmSig = (mem: DpcmMem | undefined, addr: number, len: number): string =>
 function dpcmFrames(writes: Array<Array<[number, number]>>, mem?: DpcmMem): DpcmFrame[] {
   let rate = 0, len = 0, play = false, loaded = false, pcm = false, addr = 0, loop = false, cur = mem?.banks ? { addr: mem.addr, data: mem.data.subarray(0, 0x2000) } : mem;
   return writes.map((tick) => {
-    let start = false, sig: string | undefined, dac: number | undefined;
+    let start = false, sig: string | undefined, dac: number | undefined, sAddr = 0, sLen = 0;
     // $4015 bit 4 with no sample length ever written is the init enable, not a sample start.
-    for (const [a, v] of tick) { if (a === 0x4011) dac = v & 0x7f; else if (a === 0x4010) { rate = v & 15; loop = (v & 0x40) !== 0; } else if (a === 0x4012) addr = v; else if (a === 0x4013) { len = v; loaded = true; pcm = false; } else if (a === 0x4015) { play = (v & 16) !== 0 && loaded; if (play) { start = true; sig = dpcmSig(cur, addr, len); } } else if (a === 0x4018) { start = true; pcm = true; } else if (a === 0x401a && !mem) cur = refDpcmBlocks[v]; else if (a === 0x401b && mem?.banks) { const k = mem.banks.indexOf(v); cur = { addr: mem.addr, data: mem.data.subarray(k * 0x2000, (k + 1) * 0x2000) }; } }
+    for (const [a, v] of tick) { if (a === 0x4011) dac = v & 0x7f; else if (a === 0x4010) { rate = v & 15; loop = (v & 0x40) !== 0; } else if (a === 0x4012) addr = v; else if (a === 0x4013) { len = v; loaded = true; pcm = false; } else if (a === 0x4015) { play = (v & 16) !== 0 && loaded; if (play) { start = true; sAddr = addr; sLen = len; } } else if (a === 0x4018) { start = true; pcm = true; } else if (a === 0x401a && !mem) cur = refDpcmBlocks[v]; else if (a === 0x401b && mem?.banks) { const k = mem.banks.indexOf(v); cur = { addr: mem.addr, data: mem.data.subarray(k * 0x2000, (k + 1) * 0x2000) }; } }
+    // Hash after the whole tick: Furnace emits the bank switch (0xffff0004 -> VGM 0xC2 block) after the $4015 start it belongs to,
+    // but its DMC reads dpcmMem through dpcmBank at fetch time, so the start plays from the new bank (Future_Re-ference frame 2853).
+    if (start && !pcm) sig = dpcmSig(cur, sAddr, sLen);
     return { start, rate, len, play, pcm, loop, sig, loopSig: start && loop ? dpcmSig(cur, addr, len) : undefined, dac };
   });
 }
@@ -219,6 +222,12 @@ function firstOn(st: ChState[][], d: DpcmFrame[]): number {
   const tone = [[null], [null], [{} as ChState]] as ChState[][];
   const len0 = dpcmFrames([[[0x4013, 0], [0x4015, 0x1f]], [], []]), pcm = dpcmFrames([[[0x4018, 1]], [], []]);
   if (firstOn(tone, len0) !== 2 || firstOn(tone, pcm) !== 0) throw new Error('firstOn self-check failed');
+  // a bank block later in the same tick as the start is the bank the start plays from
+  const blocks = refDpcmBlocks.length;
+  refDpcmBlocks.push({ addr: 0xc000, data: Buffer.from([1, 1]) }, { addr: 0xc000, data: Buffer.from([2, 2]) });
+  const late = dpcmFrames([[[0x401a, blocks]], [[0x4012, 0], [0x4013, 0], [0x4015, 0x1f], [0x401a, blocks + 1]]]);
+  refDpcmBlocks.length = blocks;
+  if (late[1].sig !== dpcmSig({ addr: 0xc000, data: Buffer.from([2, 2]) }, 0, 0)) throw new Error('same-tick DPCM bank self-check failed');
 }
 
 /** Exact per-frame compare, the ROM shifted by `lag` frames. Pulse/triangle/noise: silent-vs-sounding or any field differing is bad.

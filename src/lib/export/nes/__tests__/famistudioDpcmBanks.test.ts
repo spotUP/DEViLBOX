@@ -35,5 +35,13 @@ describe('FamiStudio export: DPCM past 8 KB on the FME-7 bank-switching build', 
       const slice = song.dpcm.subarray(k * 0x2000, (k + 1) * 0x2000);
       expect(Array.from(rom.subarray(at, at + slice.length))).toEqual(Array.from(slice));
     }
+    // Each entry's bank byte selects the slice that holds its bytes: $4012/$4013 (offset, length) read inside that 8 KB slice
+    // (Future_Re-ference samples 0 and 7 share $C000 in different banks; frame 2853 plays sample 7 from bank 0).
+    for (let i = 0; i < song.sizes.samples / 5; i++) {
+      const e = song.sizes.header + i * 5, off = song.music[e] * 64, len = song.music[e + 1] * 16 + 1, k = banks.indexOf(song.music[e + 4]);
+      expect(off + len).toBeLessThanOrEqual(0x2000);
+      const at = 16 + song.music[e + 4] * 0x2000 + off;
+      expect(Array.from(rom.subarray(at, at + len))).toEqual(Array.from(song.dpcm.subarray(k * 0x2000 + off, k * 0x2000 + off + len)));
+    }
   });
 });
