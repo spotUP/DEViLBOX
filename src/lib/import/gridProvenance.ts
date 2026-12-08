@@ -719,7 +719,7 @@ export const DIRECT_GRIDS: readonly string[] = [
   'cinter4',
   // SunVox: the SunVox library's own stored patterns (SunVoxEngine.getPatterns in songBranches.ts), song-mode SunVoxSynth plays.
   'sunvox',
-  // AM-Composer: the stored per-voice note streams, one row per step (AmComposerParser.ts), written back by its exporter; no oracle yet.
+  // AM-Composer: the stored per-voice note and effect streams, one row per step (AmComposerParser.ts), written back by its exporter; no oracle yet.
   'amComposer',
   // Dirk Bialluch: the MPTN event streams read by the player's own event rules to one row per sequencer turn (DirkBialluchParser.ts); no oracle yet.
   'dirkBialluch',

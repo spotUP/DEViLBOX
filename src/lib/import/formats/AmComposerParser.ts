@@ -7,12 +7,18 @@
  *   0x48 instruments, 16 bytes each: sample offset (long), length in words, loop offset (long), loop length in words,
  *        4 unused bytes. The instrument table ends where the first note stream starts.
  *   Note stream entry: {step word, instrument byte, volume byte, period word}, sorted by step, closed by
- *   {steps, $FFFF}.
+ *   {steps, $FFFF}. Effect stream entry: {step word, command byte, arguments}, sorted and closed the same way:
+ *   1 set period {unused byte, period word}, 2 slide {rate byte, delta word, ticks word, start period word},
+ *   3 set volume {unused byte, volume word}, 4 arpeggio {ticks byte, 8 period words}, 7 filter {byte}; any other
+ *   command has no arguments. The effect streams follow the note streams.
  *
  * Grid: one row per step (the player advances a step every fourth tick), 64 rows per pattern. A cell shows the entry
  * of its step: the note of the period, the instrument byte, the volume byte. AM-Composer stores periods, not notes,
  * and has no play-time transpose, so the typed-note rule (docs/FORMAT_TYPED_NOTE_GRID.md) holds with the constant
- * period mapping of periodNotes.ts. Effect streams are not shown; the exporter passes them through.
+ * period mapping of periodNotes.ts. The effect of a step shows in the first effect column (amcEffectCell):
+ * set period 3xx (xx = grid note of the period), slide 1xx up / 2xx down (xx = period delta per rate ticks),
+ * set volume Cxx, arpeggio 0xy (semitones of the second and third periods over the first), filter E0x. Arguments the
+ * cell cannot show (slide rate, ticks, start period, the arpeggio's other periods) stay in the loaded entry.
  */
 import type { TrackerSong, TrackerFormat } from '@/engine/TrackerReplayer';
 import type { InstrumentConfig, Pattern, TrackerCell } from '@/types';
@@ -33,6 +39,16 @@ export const AMC_VOICES = 4;
 export const AMC_VOLUME_BASE = 0x10;
 
 export interface AmcNote { step: number; instrument: number; volume: number; period: number; }
+/** An effect stream entry; `args` are the bytes after the command byte. */
+export interface AmcEffect { step: number; command: number; args: Uint8Array; }
+
+export const AMC_EFFECT_SET_PERIOD = 1;
+export const AMC_EFFECT_SLIDE = 2;
+export const AMC_EFFECT_SET_VOLUME = 3;
+export const AMC_EFFECT_ARPEGGIO = 4;
+export const AMC_EFFECT_FILTER = 7;
+/** Argument bytes per command (amcomposer.c run_effect); any other command has none. */
+export const AMC_EFFECT_ARGS: Record<number, number> = { 1: 3, 2: 7, 3: 3, 4: 17, 7: 1 };
 
 export interface AmcModule {
   steps: number;
@@ -41,6 +57,10 @@ export interface AmcModule {
   /** Byte length of each note stream, terminator included. */
   noteSizes: number[];
   notes: AmcNote[][];
+  /** File offset and byte length (terminator included) of each voice's effect stream. */
+  effectOffsets: number[];
+  effectSizes: number[];
+  effects: AmcEffect[][];
   numInstruments: number;
 }
 
@@ -57,7 +77,7 @@ export function isAmComposerFormat(buffer: ArrayBuffer | Uint8Array): boolean {
 /**
  * Read the note streams. Null when the module is not one the grid can hold losslessly: a stream that is not
  * strictly rising by step (the grid has one cell per step), has no terminator, or note streams that are not laid out
- * back to back in voice order (the exporter rewrites them as one region).
+ * back to back in voice order with the effect streams behind them (the exporter rewrites them as one region).
  */
 export function readAmComposer(b: Uint8Array): AmcModule | null {
   if (!isAmComposerFormat(b)) return null;
@@ -84,12 +104,60 @@ export function readAmComposer(b: Uint8Array): AmcModule | null {
     notes.push(list);
     noteSizes.push(at - noteOffsets[v]);
   }
-  return { steps, noteOffsets, noteSizes, notes, numInstruments: tableBytes / AMC_INSTRUMENT_SIZE };
+  const effectOffsets = Array.from({ length: AMC_VOICES }, (_, v) => u32(b, AMC_STREAMS_OFFSET + 4 * (AMC_VOICES + v)));
+  const effects: AmcEffect[][] = [];
+  const effectSizes: number[] = [];
+  let end = noteOffsets[AMC_VOICES - 1] + noteSizes[AMC_VOICES - 1];
+  for (let v = 0; v < AMC_VOICES; v++) {
+    let at = effectOffsets[v];
+    if (at !== end) return null;
+    const list: AmcEffect[] = [];
+    let last = -1;
+    for (;;) {
+      if (at + 4 > b.length) return null;
+      const step = u16(b, at);
+      if (step === steps && u16(b, at + 2) === 0xffff) { at += 4; break; }
+      const n = AMC_EFFECT_ARGS[b[at + 2]] ?? 0;
+      if (step <= last || step >= steps || at + 3 + n > b.length) return null;
+      list.push({ step, command: b[at + 2], args: b.slice(at + 3, at + 3 + n) });
+      last = step;
+      at += 3 + n;
+    }
+    effects.push(list);
+    effectSizes.push(at - effectOffsets[v]);
+    end = at;
+  }
+  return { steps, noteOffsets, noteSizes, notes, effectOffsets, effectSizes, effects, numInstruments: tableBytes / AMC_INSTRUMENT_SIZE };
 }
 
 /** What the grid shows for a note entry; the exporter keeps an entry whose cell still reads like this. */
 export function amcCell(n: AmcNote): Pick<TrackerCell, 'note' | 'instrument' | 'volume'> {
   return { note: periodToGridNote(n.period), instrument: n.instrument, volume: AMC_VOLUME_BASE + Math.min(64, n.volume) };
+}
+
+/** Semitones from period `from` up to period `to`, 0..15. */
+export const amcSemitones = (from: number, to: number): number =>
+  from > 0 && to > 0 ? Math.max(0, Math.min(15, Math.round(12 * Math.log2(from / to)))) : 0;
+
+/** What the grid's first effect column shows for an effect entry; the exporter keeps an entry whose cell still reads like this. */
+export function amcEffectCell(e: AmcEffect): Pick<TrackerCell, 'effTyp' | 'eff'> {
+  const a = e.args;
+  switch (e.command) {
+    case AMC_EFFECT_SET_PERIOD: return { effTyp: 0x03, eff: Math.min(0xff, periodToGridNote(u16(a, 1))) };
+    case AMC_EFFECT_SLIDE: {
+      const delta = (u16(a, 1) << 16) >> 16; // the player subtracts it from the period: positive slides up
+      return { effTyp: delta >= 0 ? 0x01 : 0x02, eff: Math.min(0xff, Math.abs(delta)) };
+    }
+    case AMC_EFFECT_SET_VOLUME: return { effTyp: 0x0c, eff: Math.min(64, u16(a, 1)) };
+    case AMC_EFFECT_ARPEGGIO: {
+      // shortcut: an arpeggio whose periods are 0..15 semitones apart nowhere shows as an empty cell (krymini title,
+      // voice 3, holds period 0 and $41F9); it is kept but cannot be cleared from the grid. Upgrade: a second column.
+      const p = u16(a, 1);
+      return { effTyp: 0x00, eff: (amcSemitones(p, u16(a, 3)) << 4) | amcSemitones(p, u16(a, 5)) };
+    }
+    case AMC_EFFECT_FILTER: return { effTyp: 0x0e, eff: a[0] & 0x0f };
+    default: return { effTyp: 0, eff: 0 };
+  }
 }
 
 /** Load an AM-Composer module as an editable step grid over UADE playback. Null when the grid cannot hold it. */
@@ -119,6 +187,11 @@ export function parseAmComposerFile(buffer: ArrayBuffer, filename: string): Trac
   m.notes.forEach((list, ch) => {
     for (const n of list) {
       Object.assign(patterns[Math.floor(n.step / AMC_ROWS_PER_PATTERN)].channels[ch].rows[n.step % AMC_ROWS_PER_PATTERN], amcCell(n));
+    }
+  });
+  m.effects.forEach((list, ch) => {
+    for (const e of list) {
+      Object.assign(patterns[Math.floor(e.step / AMC_ROWS_PER_PATTERN)].channels[ch].rows[e.step % AMC_ROWS_PER_PATTERN], amcEffectCell(e));
     }
   });
 

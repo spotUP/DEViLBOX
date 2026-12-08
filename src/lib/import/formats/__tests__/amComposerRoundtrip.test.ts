@@ -1,7 +1,8 @@
 /**
  * AM-Composer (.amc): the grid is one row per step of the four note streams (AmComposerParser.ts).
  * Unedited export is byte-identical; an edited note rewrites its period; a typed note adds an entry and moves every
- * offset behind the note streams; a cleared note removes its entry.
+ * offset behind the note streams; a cleared note removes its entry. Effect streams show in the first effect column
+ * and an edited, typed or cleared effect survives export + reload.
  * Fixtures: public/data/songs/amc (real modules). Unverified by ear.
  */
 import { describe, it, expect } from 'vitest';
@@ -74,5 +75,43 @@ describe('AM-Composer step grid', () => {
     expect(u32(out.data, 0x4e)).toBe(u32(raw, 0x4e));
     const sample = u32(raw, 0x48);
     expect(Buffer.from(out.data.subarray(sample + 6)).equals(Buffer.from(raw.subarray(sample)))).toBe(true);
+  });
+
+  it('shows the effect streams and writes an edited, a typed and a cleared effect', async () => {
+    const { raw, song } = load('krymini title.amc');
+    const before = readAmComposer(raw)!;
+    const [slide, arp] = [before.effects[2][0], before.effects[1][0]];
+    expect(slide.command).toBe(2);
+    expect(arp.command).toBe(4);
+    // slide delta $0020 up, arpeggio $11D/$D6/$B4 = +5/+8 semitones
+    expect(cellAt(song, 2, slide.step)).toMatchObject({ effTyp: 0x01, eff: 0x20 });
+    expect(cellAt(song, 1, arp.step)).toMatchObject({ effTyp: 0x00, eff: 0x58 });
+    const empty = slide.step + 1;
+    expect(cellAt(song, 2, empty)).toMatchObject({ effTyp: 0, eff: 0 });
+
+    Object.assign(cellAt(song, 2, slide.step), { effTyp: 0x02, eff: 0x10 });
+    Object.assign(cellAt(song, 2, empty), { effTyp: 0x0c, eff: 0x20 });
+    Object.assign(cellAt(song, 1, arp.step), { effTyp: 0, eff: 0 });
+
+    const out = await exportAmComposer(song);
+    expect(out.warnings).toEqual([]);
+    expect(out.data.length).toBe(raw.length + 6 - 20); // volume entry added, arpeggio entry removed
+    const after = readAmComposer(out.data)!;
+    expect(after.notes).toEqual(before.notes);
+    expect([after.effects[0], after.effects[3]]).toEqual([before.effects[0], before.effects[3]]);
+    expect(after.effects[1]).toEqual(before.effects[1].slice(1));
+    const edited = after.effects[2].find((e) => e.step === slide.step)!;
+    // delta -16, the hidden rate, ticks and start period kept
+    expect(Array.from(edited.args)).toEqual([slide.args[0], 0xff, 0xf0, ...slide.args.slice(3)]);
+    expect(after.effects[2].find((e) => e.step === empty)).toEqual({ step: empty, command: 3, args: Uint8Array.from([0, 0, 0x20]) });
+    expect(after.effects[2].length).toBe(before.effects[2].length + 1);
+
+    const reloaded = parseAmComposerFile(out.data.buffer.slice(0) as ArrayBuffer, 'x.amc')!;
+    expect(cellAt(reloaded, 2, slide.step)).toMatchObject({ effTyp: 0x02, eff: 0x10 });
+    expect(cellAt(reloaded, 2, empty)).toMatchObject({ effTyp: 0x0c, eff: 0x20 });
+    expect(cellAt(reloaded, 1, arp.step)).toMatchObject({ effTyp: 0, eff: 0 });
+    // the samples behind the streams moved with them
+    const sample = new DataView(raw.buffer).getUint32(0x48);
+    expect(Buffer.from(out.data.subarray(sample - 14)).equals(Buffer.from(raw.subarray(sample)))).toBe(true);
   });
 });
