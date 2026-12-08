@@ -28,7 +28,7 @@ import { CCOrderMatrix } from './CCOrderMatrix';
 const TOOLBAR_H = 36;
 
 export const CheeseCutterView: React.FC = () => {
-  const { channels, currentRow, currentOrderPos, isPlaying, handleCellChange } = useCheeseCutterFormatData();
+  const { channels, ghostChannels, currentRow, currentOrderPos, isPlaying, handleCellChange } = useCheeseCutterFormatData();
   const handleCursorChange = useCallback((cursor: { channelIndex: number; rowIndex: number; columnIndex: number }) => {
     useCheeseCutterStore.getState().setCursor({
       channel: cursor.channelIndex,
@@ -158,6 +158,7 @@ export const CheeseCutterView: React.FC = () => {
             <PatternEditorCanvas
               formatColumns={CC_COLUMNS}
               formatChannels={channels}
+              formatGhostChannels={ghostChannels}
               formatCurrentRow={currentRow}
               formatIsPlaying={isPlaying}
               onFormatCellChange={handleCellChange}

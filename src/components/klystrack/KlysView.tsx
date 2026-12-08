@@ -18,7 +18,8 @@ import { useTransportStore } from '@stores/useTransportStore';
 import { PatternEditorCanvas } from '@/components/tracker/PatternEditorCanvas';
 import { FormatInfoBar } from '@/components/shared/FormatInfoBar';
 import { KlysPositionEditor } from './KlysPositionEditor';
-import { klysToFormatChannels, klysSequenceSteps, klysWindowAt, KLYS_COLUMNS } from './klysAdapter';
+import { klysToFormatChannels, klysSequenceSteps, klysStepIndexAt, klysWindowAt, KLYS_COLUMNS } from './klysAdapter';
+import { adjacentFormatPositions } from '@/components/shared/format-editor-types';
 import { klysCellChangeFor } from './klysEdit';
 import { useKlysSongData } from '@/hooks/useKlysSongData';
 
@@ -35,6 +36,14 @@ export const KlysView: React.FC = () => {
   const channels = useMemo(
     () => (nativeData ? klysToFormatChannels(nativeData, { start, length }) : []),
     [nativeData, start, length],
+  );
+  // Ghost rows: the sequence steps before and after this one.
+  const ghostChannels = useMemo(
+    () => (nativeData
+      ? adjacentFormatPositions(klysStepIndexAt(steps, start), steps.length,
+        (i) => klysToFormatChannels(nativeData, klysWindowAt(nativeData, steps, steps[i])))
+      : undefined),
+    [nativeData, steps, start],
   );
   const handleCellChange = useMemo(() => klysCellChangeFor({ start, length }), [start, length]);
 
@@ -82,6 +91,7 @@ export const KlysView: React.FC = () => {
           <PatternEditorCanvas
             formatColumns={KLYS_COLUMNS}
             formatChannels={channels}
+            formatGhostChannels={ghostChannels}
             formatCurrentRow={songRow - start}
             formatIsPlaying={isPlaying}
             onFormatCellChange={handleCellChange}

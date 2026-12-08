@@ -11,10 +11,13 @@ import { useCheeseCutterStore } from '@/stores/useCheeseCutterStore';
 import { useTransportStore } from '@/stores/useTransportStore';
 import { useTrackerStore } from '@/stores/useTrackerStore';
 import { cheeseCutterToFormatChannels } from './cheeseCutterAdapter';
+import { adjacentFormatPositions, type FormatGhostChannels } from '@/components/shared/format-editor-types';
 import type { FormatChannel } from '@/components/shared/format-editor-types';
 
 export interface CheeseCutterFormatData {
   channels: FormatChannel[];
+  /** Previous/next order position, for ghost rows. */
+  ghostChannels?: FormatGhostChannels;
   currentRow: number;
   /** The order position the pattern editor shows: the playing one while playing, else the order cursor. */
   currentOrderPos: number;
@@ -81,6 +84,11 @@ export function useCheeseCutterFormatData(): CheeseCutterFormatData {
     () => cheeseCutterToFormatChannels(sequences, trackLists, currentOrderPos),
     [sequences, trackLists, currentOrderPos],
   );
+  const ghostChannels = useMemo(
+    () => adjacentFormatPositions(currentOrderPos, Math.max(0, ...trackLists.map((tl) => tl.length)),
+      (p) => cheeseCutterToFormatChannels(sequences, trackLists, p)),
+    [sequences, trackLists, currentOrderPos],
+  );
 
   const handleCellChange = useCallback(
     (channelIdx: number, rowIdx: number, columnKey: string, value: number) => {
@@ -104,5 +112,5 @@ export function useCheeseCutterFormatData(): CheeseCutterFormatData {
     [currentOrderPos],
   );
 
-  return { channels, currentRow: displayRow, currentOrderPos, isPlaying, handleCellChange };
+  return { channels, ghostChannels, currentRow: displayRow, currentOrderPos, isPlaying, handleCellChange };
 }

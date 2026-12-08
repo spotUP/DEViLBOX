@@ -247,3 +247,40 @@ export function formatChannelsToSnapshot(
     channels: channelSnapshots,
   };
 }
+
+/** The song positions before and after the one a format pattern view shows, drawn as dimmed read-only ghost rows. */
+export interface FormatGhostChannels {
+  prev: FormatChannel[];
+  next: FormatChannel[];
+}
+
+/**
+ * Prev/next position channels from the view's own per-position builder, wrapping like the classic ghost rows
+ * (before the first position is the last, after the last is the first). Undefined for an empty song.
+ */
+export function adjacentFormatPositions(
+  pos: number,
+  count: number,
+  build: (pos: number) => FormatChannel[],
+): FormatGhostChannels | undefined {
+  if (count < 1) return undefined;
+  return { prev: build((pos - 1 + count) % count), next: build((pos + 1) % count) };
+}
+
+/**
+ * Worker patterns for a format view: the shown position at index 0, then next, then prev, so the renderer's ghost
+ * lookup (index + 1, and index - 1 wrapping to the last pattern) finds them.
+ */
+export function formatPatternSnapshots(
+  channels: FormatChannel[],
+  columns: ColumnDef[],
+  ghosts?: FormatGhostChannels,
+): PatternSnapshot[] {
+  const current = formatChannelsToSnapshot(channels, columns);
+  if (!ghosts) return [current];
+  return [
+    current,
+    formatChannelsToSnapshot(ghosts.next, columns, 'fmt-next'),
+    formatChannelsToSnapshot(ghosts.prev, columns, 'fmt-prev'),
+  ];
+}

@@ -79,7 +79,7 @@ import TrackerWorkerFactory from '@/workers/tracker-render.worker.ts?worker';
 import type { ColumnDef, FormatChannel, OnCellChange } from '@/components/shared/format-editor-types';
 import { attachFormatKeyboard, formatKeyOwnedBy, POSITION_MATRIX_ATTR, type FormatKeyHost, type FormatCursor } from './formatKeyboard';
 import { formatChannelLayout, formatGutterWidth, FORMAT_CHAR_WIDTH, FORMAT_GUTTER_WIDTH, FORMAT_COLUMN_GAP, FORMAT_CHANNEL_PAD } from './formatChannelLayout';
-import { toColumnSpec, formatChannelsToSnapshot, pasteFormatRows } from '@/components/shared/format-editor-types';
+import { toColumnSpec, formatPatternSnapshots, pasteFormatRows, type FormatGhostChannels } from '@/components/shared/format-editor-types';
 import { transposeFormatNote } from './formatTranspose';
 import { TrackerCanvas2DRenderer } from '@engine/renderer/TrackerCanvas2DRenderer';
 import { TrackerVisualBackground } from './TrackerVisualBackground';
@@ -167,6 +167,8 @@ interface PatternEditorCanvasProps {
   // ── Format mode ──────────────────────────────────────────────────────────
   formatColumns?: ColumnDef[];
   formatChannels?: FormatChannel[];
+  /** Previous/next song position (adjacentFormatPositions), drawn as read-only ghost rows when the ghost setting is on. */
+  formatGhostChannels?: FormatGhostChannels;
   formatCurrentRow?: number;
   formatIsPlaying?: boolean;
   /** The format rows are SONG POSITIONS (an order/position matrix): while playing, the view rides
@@ -207,6 +209,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   onSwipeDown: _onSwipeDown, // Reserved - currently allows native scroll
   formatColumns,
   formatChannels,
+  formatGhostChannels,
   formatCurrentRow,
   formatIsPlaying,
   formatRowsArePositions = false,
@@ -227,6 +230,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   const { isMobile } = useResponsiveSafe();
 
   const isFormatMode = !!formatColumns;
+  const hasFormatGhosts = !!formatGhostChannels;
 
   // Refs for format mode values consumed by the RAF loop (must not cause re-subscribes)
   const isFormatModeRef     = useRef(isFormatMode);
@@ -276,7 +280,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
   const onFormatCellChangeRef = useRef(onFormatCellChange);
   onFormatCellChangeRef.current = onFormatCellChange;
   if (isFormatMode && formatColumns && formatChannels) {
-    formatPatternSnapshotRef.current = [formatChannelsToSnapshot(formatChannels, formatColumns)];
+    formatPatternSnapshotRef.current = formatPatternSnapshots(formatChannels, formatColumns, formatGhostChannels);
   }
   // Mutable ref — set imperatively in useEffect to avoid StrictMode double-transferControlToOffscreen
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -1639,7 +1643,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
     const base: UIStateSnapshot = {
       useHex:             ui.useHexNumbers,
       blankEmpty:         ui.blankEmptyCells,
-      showGhostPatterns:  isFormatMode ? false : settings.showGhostPatterns,
+      // A format view has prev/next rows only when it passes the adjacent positions.
+      showGhostPatterns:  settings.showGhostPatterns && (!isFormatMode || hasFormatGhosts),
       columnVisibility:   effectiveColumnVisibility(),
       trackerVisualBg:    settings.trackerVisualBg,
       recordMode:         editor.recordMode,
@@ -1662,7 +1667,7 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
       base.partTints = songPartTints(tracker.patterns, tracker.patternOrder ?? [], useInstrumentStore.getState().instruments);
     }
     return base;
-  }, [isFormatMode, formatColumns, perChannelRowNumbers]);
+  }, [isFormatMode, hasFormatGhosts, formatColumns, perChannelRowNumbers]);
 
   // Per-pattern snapshot cache for worker bridge path
   const workerPatternCacheRef = useRef(new Map<unknown, PatternSnapshot>());
@@ -1725,8 +1730,8 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
 
   const snapshotFormatPatterns = useCallback((): PatternSnapshot[] => {
     if (!formatColumns || !formatChannels) return [];
-    return [formatChannelsToSnapshot(formatChannels, formatColumns)];
-  }, [formatColumns, formatChannels]);
+    return formatPatternSnapshots(formatChannels, formatColumns, formatGhostChannels);
+  }, [formatColumns, formatChannels, formatGhostChannels]);
 
   const snapshotLayout = useCallback((): ChannelLayoutSnapshot => ({
     offsets: channelOffsets,
@@ -2291,7 +2296,6 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
 
     // Subscribe to settings store
     const unsubSettings = useSettingsStore.subscribe((s, prev) => {
-      if (isFormatModeRef.current) return;
       if (s.trackerVisualBg !== prev.trackerVisualBg || s.showGhostPatterns !== prev.showGhostPatterns || s.showPartColors !== prev.showPartColors) {
         requestLayoutPost();
       }

@@ -16,6 +16,7 @@ import { useTrackerStore, useFormatStore, useUIStore } from '@stores';
 import { useTransportStore } from '@stores/useTransportStore';
 import { PatternEditorCanvas } from '@/components/tracker/PatternEditorCanvas';
 import { HIVELY_COLUMNS, hivelyToFormatChannels } from './hivelyAdapter';
+import { adjacentFormatPositions } from '@/components/shared/format-editor-types';
 import { hivelyCellChangeFor } from './hivelyEdit';
 import { HivelyPositionEditor, HIVELY_MATRIX_HEIGHT, HIVELY_MATRIX_COLLAPSED_HEIGHT } from './HivelyPositionEditor';
 
@@ -76,6 +77,7 @@ export const HivelyView: React.FC<{ width?: number; height?: number }> = () => {
   ].join('  |  ');
 
   const channels = hivelyToFormatChannels(nativeData, activePosition);
+  const ghostChannels = adjacentFormatPositions(activePosition, nativeData.positions.length, (p) => hivelyToFormatChannels(nativeData, p));
 
   return (
     <div
@@ -129,6 +131,7 @@ export const HivelyView: React.FC<{ width?: number; height?: number }> = () => {
         <PatternEditorCanvas
           formatColumns={HIVELY_COLUMNS}
           formatChannels={channels}
+          formatGhostChannels={ghostChannels}
           formatCurrentRow={currentRow}
           formatIsPlaying={isPlaying}
           onFormatCellChange={hivelyCellChangeFor(activePosition)}

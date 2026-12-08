@@ -9,10 +9,13 @@
 import { useCallback, useMemo } from 'react';
 import { useSF2Store } from '@/stores/useSF2Store';
 import { sf2ToFormatChannels } from './sf2Adapter';
+import { adjacentFormatPositions, type FormatGhostChannels } from '@/components/shared/format-editor-types';
 import type { FormatChannel } from '@/components/shared/format-editor-types';
 
 export interface SF2FormatData {
   channels: FormatChannel[];
+  /** Previous/next order position, for ghost rows. */
+  ghostChannels?: FormatGhostChannels;
   currentRow: number;
   /** The order position the pattern editor shows: the playing one while playing, else the order cursor. */
   currentOrderPos: number;
@@ -41,6 +44,11 @@ export function useSF2FormatData(): SF2FormatData {
     () => sf2ToFormatChannels(trackCount, orderLists, sequences, currentOrderPos, notationMode),
     [trackCount, orderLists, sequences, currentOrderPos, notationMode],
   );
+  const ghostChannels = useMemo(
+    () => adjacentFormatPositions(currentOrderPos, Math.max(0, ...orderLists.map((ol) => ol.entries.length)),
+      (p) => sf2ToFormatChannels(trackCount, orderLists, sequences, p, notationMode)),
+    [trackCount, orderLists, sequences, currentOrderPos, notationMode],
+  );
 
   const handleCellChange = useCallback(
     (channelIdx: number, rowIdx: number, columnKey: string, value: number) => {
@@ -62,5 +70,5 @@ export function useSF2FormatData(): SF2FormatData {
     [currentOrderPos],
   );
 
-  return { channels, currentRow: displayRow, currentOrderPos, isPlaying: playing, trackCount, handleCellChange };
+  return { channels, ghostChannels, currentRow: displayRow, currentOrderPos, isPlaying: playing, trackCount, handleCellChange };
 }

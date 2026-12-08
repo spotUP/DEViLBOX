@@ -28,7 +28,7 @@ import { SIDHardwareToggle } from '@/components/common/SIDHardwareToggle';
 const TOOLBAR_H = 36;
 
 export const SF2View: React.FC = () => {
-  const { channels, currentRow, currentOrderPos, isPlaying, handleCellChange } = useSF2FormatData();
+  const { channels, ghostChannels, currentRow, currentOrderPos, isPlaying, handleCellChange } = useSF2FormatData();
   const handleCursorChange = useCallback((cursor: { channelIndex: number; rowIndex: number; columnIndex: number }) => {
     useSF2Store.getState().setCursor({
       channel: cursor.channelIndex,
@@ -193,6 +193,7 @@ export const SF2View: React.FC = () => {
             <PatternEditorCanvas
               formatColumns={SF2_COLUMNS}
               formatChannels={channels}
+              formatGhostChannels={ghostChannels}
               formatCurrentRow={currentRow}
               formatIsPlaying={isPlaying}
               onFormatCellChange={handleCellChange}
