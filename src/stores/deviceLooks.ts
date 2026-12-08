@@ -21,9 +21,13 @@ export interface DeviceCard {
 }
 
 const FONT = "'Unscii8', monospace";
-/** `big`: Unscii redrawn at 2x (tools/bitmap-font/build_big_faces.py; @font-face in device-look.css). */
+/**
+ * Large text face for every bitmap face without a real hand-made big font (owner 2026-12-08):
+ * PT2Big (tools/pt2-font/build_pt2_big_font.py; @font-face in pt23-components.css). The one place that picks it.
+ */
+export const PT2_BIG_FONT: NonNullable<NonNullable<FormatThemeLayers['font']>['big']> = { family: "'PT2Big', monospace", url: '/fonts/pt2-big.ttf' };
 const DEVICE_FONT: NonNullable<FormatThemeLayers['font']> = {
-  family: FONT, cellPx: 8, rowPx: 12, url: '/fonts/unscii-8.ttf', big: { family: "'Unscii8Big', " + FONT, url: '/fonts/unscii-big.ttf' },
+  family: FONT, cellPx: 8, rowPx: 12, url: '/fonts/unscii-8.ttf', big: PT2_BIG_FONT,
 };
 
 /** Large text in the look's redrawn face at 2x (src/index.css large-text rule): one font pixel stays one screen pixel. */

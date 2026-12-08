@@ -270,7 +270,7 @@ describe('card looks', () => {
   });
 
   // Owner decision 2026-12-08: every bitmap look draws large text in a redrawn 2x face, never the cell face scaled.
-  it('gives every bitmap look a redrawn large face at 2x', () => {
+  it('gives every bitmap look PT2Big as its large face at 2x', () => {
     const css = ['card-look', 'device-look', 'pt23-components'].map((f) => readFileSync(`src/styles/${f}.css`, 'utf8')).join('\n');
     const looks = { ...formatThemeRegistry.platforms, ...formatThemeRegistry.formats };
     let n = 0;
@@ -279,6 +279,7 @@ describe('card looks', () => {
       if (!font?.url) continue; // no bitmap face (mono)
       n++;
       expect(font.big, key).toBeTruthy();
+      expect(font.big!.family, `${key} big face is PT2Big (no real big font)`).toMatch(/^'PT2Big'/);
       const vars = d.layers?.cssVars;
       if (vars?.['--ft-font-large'] === undefined) { // the PT2.3 look sets them in pt23-components.css
         expect(css, key).toContain(`--ft-font-large: ${font.big!.family}; --ft-font-large-scale: 2;`);
