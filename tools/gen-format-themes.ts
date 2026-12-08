@@ -15,7 +15,7 @@ import { FORMAT_REGISTRY } from '../src/lib/import/formatRegistryData';
 import { look, type DeviceCard } from '../src/stores/deviceLooks';
 
 interface Chrome { panel?: string; bevelLight?: string; bevelDark?: string; text?: string; font?: string; frame?: 'raised' | 'sunken'; textShadow?: string }
-interface Editor { editor: string; formats: string[]; status: string; roles: Record<string, string | null>; chrome?: Chrome }
+interface Editor { editor: string; formats: string[]; status: string; draftOnly?: boolean; roles: Record<string, string | null>; chrome?: Chrome }
 type Card = Record<string, unknown> & { name: string };
 // `cards`: the design cards the drafts page draws (index.html reads the same array through embed.py).
 const sheet = JSON.parse(readFileSync('thoughts/shared/design/editor-palettes/palettes.json', 'utf8')) as { schema: number; editors: Editor[]; cards: Card[] };
@@ -68,7 +68,8 @@ const noFormat: string[] = [];
 
 for (const e of sheet.editors) {
   const roles = Object.fromEntries(Object.entries(e.roles).filter((r): r is [string, string] => typeof r[1] === 'string'));
-  if (!Object.keys(roles).length) { noRoles.push(`${e.editor} (${e.status})`); continue; }
+  // draftOnly (owner 2026-12-08): roles guessed without a pattern-view shot show on the drafts page only, never as an app theme.
+  if (!Object.keys(roles).length || e.draftOnly) { noRoles.push(`${e.editor} (${e.status})`); continue; }
   const slug = slugOf(e.editor);
   const keys = e.formats.flatMap((name) => {
     const found = keysOf(name);

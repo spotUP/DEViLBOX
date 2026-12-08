@@ -161,12 +161,6 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     "soundmon": {
       "platform": "soundmon"
     },
-    "sidmon1": {
-      "platform": "sidmon"
-    },
-    "sidmon2": {
-      "platform": "sidmon"
-    },
     "deltamusic1": {
       "platform": "delta-music"
     },
@@ -244,9 +238,6 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     },
     "pumatracker": {
       "platform": "puma-tracker"
-    },
-    "digitalsoundstudio": {
-      "platform": "digital-sound-studio"
     },
     "musicassembler": {
       "platform": "music-assembler"
@@ -353,12 +344,6 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     "multimediasound": {
       "platform": "multimedia-sound"
     },
-    "markii": {
-      "platform": "mark-ii-sound-system"
-    },
-    "uade_mkiio": {
-      "platform": "mark-ii-sound-system"
-    },
     "medley": {
       "platform": "medley-sound"
     },
@@ -370,9 +355,6 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     },
     "earache": {
       "platform": "earache"
-    },
-    "aprosys": {
-      "platform": "a-pro-sys"
     }
   },
   "platforms": {
@@ -1080,27 +1062,6 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "text": "#cccccc"
       }
     },
-    "sidmon": {
-      "roles": {
-        "rowBg": "#bbbbbb",
-        "rowAltBg": "#bbbbbb",
-        "cursorRowBg": "#777777",
-        "cursorRowText": "#ffffff",
-        "cursorBg": "#ffffff",
-        "cursorText": "#777777",
-        "note": "#ffffff",
-        "instrument": "#ffffff",
-        "volume": "#ffffff",
-        "effect": "#ffffff",
-        "effectParam": "#ffffff",
-        "rowNumber": "#777777",
-        "rowNumberBeat": "#ffffff",
-        "separator": "#777777",
-        "channelHeaderBg": "#bbbbbb",
-        "channelHeaderText": "#777777",
-        "rowAltBg2": "#999999"
-      }
-    },
     "delta-music": {
       "roles": {
         "rowBg": "#888888",
@@ -1454,27 +1415,6 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "bevelLight": "#cccccc",
         "bevelDark": "#888888",
         "text": "#ffffff"
-      }
-    },
-    "digital-sound-studio": {
-      "roles": {
-        "rowBg": "#000000",
-        "rowAltBg": "#000000",
-        "cursorRowBg": "#776666",
-        "cursorRowText": "#ffeeee",
-        "cursorBg": "#ffbb00",
-        "cursorText": "#000000",
-        "note": "#00aabb",
-        "instrument": "#00aabb",
-        "volume": "#00aabb",
-        "effect": "#ffbb00",
-        "effectParam": "#ffbb00",
-        "rowNumber": "#bbaaaa",
-        "rowNumberBeat": "#ffeeee",
-        "separator": "#776666",
-        "channelHeaderBg": "#776666",
-        "channelHeaderText": "#ffeeee",
-        "rowAltBg2": "#776666"
       }
     },
     "music-assembler": {
@@ -2182,33 +2122,6 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "text": "#000000"
       }
     },
-    "mark-ii-sound-system": {
-      "roles": {
-        "rowBg": "#777777",
-        "rowAltBg": "#777777",
-        "cursorRowBg": "#aaaaaa",
-        "cursorRowText": "#000000",
-        "cursorBg": "#ffffff",
-        "cursorText": "#000000",
-        "note": "#ffffff",
-        "instrument": "#ffffff",
-        "volume": "#ffffff",
-        "effect": "#ffffff",
-        "effectParam": "#ffffff",
-        "rowNumber": "#aaaaaa",
-        "rowNumberBeat": "#ffffff",
-        "separator": "#000000",
-        "channelHeaderBg": "#777777",
-        "channelHeaderText": "#ffffff",
-        "rowAltBg2": "#777777"
-      },
-      "chrome": {
-        "panel": "#777777",
-        "bevelLight": "#aaaaaa",
-        "bevelDark": "#000000",
-        "text": "#ffffff"
-      }
-    },
     "medley-sound": {
       "roles": {
         "rowBg": "#0054AA",
@@ -2281,27 +2194,6 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
         "bevelLight": "#ffffff",
         "bevelDark": "#999977",
         "text": "#666644"
-      }
-    },
-    "a-pro-sys": {
-      "roles": {
-        "rowBg": "#0055aa",
-        "rowAltBg": "#0055aa",
-        "cursorRowBg": "#ff8800",
-        "cursorRowText": "#000022",
-        "cursorBg": "#ffffff",
-        "cursorText": "#0055aa",
-        "note": "#ffffff",
-        "instrument": "#ff8800",
-        "volume": "#ffffff",
-        "effect": "#ff8800",
-        "effectParam": "#ffffff",
-        "rowNumber": "#ff8800",
-        "rowNumberBeat": "#ffffff",
-        "separator": "#000022",
-        "channelHeaderBg": "#0055aa",
-        "channelHeaderText": "#000022",
-        "rowAltBg2": "#0055aa"
       }
     }
   }
@@ -3425,7 +3317,9 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
       "btnBorder": "#113355",
       "btnText": "#bbddff"
     },
-    "formats": []
+    "formats": [
+      "sidmon2"
+    ]
   },
   "startrekker": {
     "card": {
@@ -3667,6 +3561,39 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
     },
     "formats": []
   },
+  "sidmon": {
+    "card": {
+      "chrome": "#bbbbbb",
+      "chromeText": "#ffffff",
+      "bg": "#777777",
+      "alt": "#777777",
+      "beat": "#999999",
+      "cur": "#ffffff",
+      "curText": "#777777",
+      "note": "#ffffff",
+      "ins": "#dddddd",
+      "vol": "#dddddd",
+      "fx": "#ffffff",
+      "num": "#dddddd",
+      "numBeat": "#ffffff",
+      "head": "#777777",
+      "headText": "#ffffff"
+    },
+    "structure": {
+      "font": "topaz",
+      "bevel": [
+        "#dddddd",
+        "#777777"
+      ],
+      "btnBg": "#bbbbbb",
+      "btnBorder": "#777777",
+      "btnText": "#ffffff",
+      "shadow": "#777777"
+    },
+    "formats": [
+      "sidmon1"
+    ]
+  },
   "pretracker": {
     "card": {
       "chrome": "#93625f",
@@ -3730,6 +3657,38 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
     },
     "formats": [
       "digitalsymphony"
+    ]
+  },
+  "digital-sound-studio": {
+    "card": {
+      "chrome": "#bbaaaa",
+      "chromeText": "#000000",
+      "bg": "#000000",
+      "alt": "#000000",
+      "beat": "#776666",
+      "cur": "#ffdd00",
+      "curText": "#000000",
+      "note": "#00bbaa",
+      "ins": "#00aabb",
+      "vol": "#00bbaa",
+      "fx": "#ffdd00",
+      "num": "#00aabb",
+      "numBeat": "#ffdd00",
+      "head": "#776666",
+      "headText": "#ffeeee"
+    },
+    "structure": {
+      "font": "topaz",
+      "bevel": [
+        "#ffeeee",
+        "#998888"
+      ],
+      "btnBg": "#bbaaaa",
+      "btnBorder": "#776666",
+      "btnText": "#000000"
+    },
+    "formats": [
+      "digitalsoundstudio"
     ]
   },
   "sound-control": {
@@ -3855,6 +3814,37 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
     },
     "formats": [
       "lme"
+    ]
+  },
+  "mark-ii-sound-system": {
+    "card": {
+      "chrome": "#777777",
+      "chromeText": "#ffffff",
+      "bg": "#777777",
+      "alt": "#777777",
+      "beat": "#777777",
+      "cur": "#888888",
+      "curText": "#1c1c1c",
+      "note": "#3344ff",
+      "ins": "#3344ff",
+      "vol": "#3344ff",
+      "fx": "#3344ff",
+      "num": "#3344ff",
+      "numBeat": "#3344ff",
+      "head": "#555555",
+      "headText": "#ffffff"
+    },
+    "structure": {
+      "font": "topaz",
+      "bevel": [
+        "#aaaaaa",
+        "#000000"
+      ],
+      "shadow": "#000000"
+    },
+    "formats": [
+      "markii",
+      "uade_mkiio"
     ]
   },
   "ems-editeur-musical-sequentiel": {
@@ -4231,6 +4221,32 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
       "easytrax"
     ]
   },
+  "a-pro-sys": {
+    "card": {
+      "chrome": "#0055aa",
+      "chromeText": "#ffffff",
+      "bg": "#0055aa",
+      "alt": "#0055aa",
+      "beat": "#0055aa",
+      "cur": "#888888",
+      "curText": "#1c1c1c",
+      "note": "#3344ff",
+      "ins": "#3344ff",
+      "vol": "#3344ff",
+      "fx": "#3344ff",
+      "num": "#3344ff",
+      "numBeat": "#3344ff",
+      "head": "#0055aa",
+      "headText": "#000022"
+    },
+    "structure": {
+      "font": "topaz",
+      "flat": true
+    },
+    "formats": [
+      "aprosys"
+    ]
+  },
   "mcmd": {
     "card": {
       "chrome": "#888888",
@@ -4602,16 +4618,6 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
     "btnBorder": "#cccccc",
     "btnText": "#cccccc"
   },
-  "sidmon": {
-    "bevel": [
-      "#dddddd",
-      "#777777"
-    ],
-    "shadow": "#777777",
-    "btnBg": "#bbbbbb",
-    "btnBorder": "#777777",
-    "btnText": "#ffffff"
-  },
   "delta-music": {
     "font": "topaz",
     "bevel": [
@@ -4679,15 +4685,6 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
       "#cccccc",
       "#888888"
     ]
-  },
-  "digital-sound-studio": {
-    "bevel": [
-      "#ffeeee",
-      "#998888"
-    ],
-    "btnBg": "#bbaaaa",
-    "btnBorder": "#776666",
-    "btnText": "#000000"
   },
   "game-music-creator": {
     "bevel": [
@@ -4950,14 +4947,6 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
   "the-musical-enlightenment": {
     "flat": true
   },
-  "mark-ii-sound-system": {
-    "font": "topaz",
-    "bevel": [
-      "#aaaaaa",
-      "#000000"
-    ],
-    "shadow": "#000000"
-  },
   "medley-sound": {
     "bevel": [
       "#ffffff",
@@ -4984,9 +4973,6 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
       "#999977"
     ],
     "shadow": "#666644"
-  },
-  "a-pro-sys": {
-    "flat": true
   }
 };
 
