@@ -46,7 +46,7 @@ export const HIVELY_COLUMNS: ColumnDef[] = [
     headerChars: headerChars('Instrument'),
     charWidth: 2,
     type: 'hex',
-    color: '#60e060',
+    color: 'var(--color-cell-instrument)',
     emptyColor: 'var(--color-border-light)',
     emptyValue: 0,
     hexDigits: 2,
@@ -58,7 +58,7 @@ export const HIVELY_COLUMNS: ColumnDef[] = [
     headerChars: headerChars('Command'),
     charWidth: 3,
     type: 'hex',
-    color: '#ffaa55',
+    color: 'var(--color-cell-effect)',
     emptyColor: 'var(--color-border-light)',
     emptyValue: 0,
     hexDigits: 3,
@@ -70,7 +70,7 @@ export const HIVELY_COLUMNS: ColumnDef[] = [
     headerChars: headerChars('Command 2'),
     charWidth: 3,
     type: 'hex',
-    color: '#55aaff',
+    color: 'var(--color-accent-secondary)',
     emptyColor: 'var(--color-border-light)',
     emptyValue: 0,
     hexDigits: 3,
@@ -137,7 +137,7 @@ const WAVE_NAMES = ['Tri', 'Saw', 'Sqr', 'Nse', 'FTr', 'FSw', 'FSq', 'FNs'];
 
 /**
  * Column definitions for the Hively performance list editor.
- * Colors match the classic HivelyTracker blue/white Amiga palette.
+ * Colours come from the theme's tracker-cell variables.
  */
 export const HIVELY_PERFLIST_COLUMNS: ColumnDef[] = [
   {
@@ -145,8 +145,8 @@ export const HIVELY_PERFLIST_COLUMNS: ColumnDef[] = [
     label: 'Note',
     charWidth: 3,
     type: 'note',
-    color: '#ffffff',       // White — primary data
-    emptyColor: '#334455',  // Dark blue-gray — empty
+    color: 'var(--color-cell-note)',
+    emptyColor: 'var(--color-cell-empty)',
     emptyValue: 0,
     formatter: (val: number) => noteToString(val, 0),
     noteBase: 1,
@@ -158,8 +158,8 @@ export const HIVELY_PERFLIST_COLUMNS: ColumnDef[] = [
     headerChars: headerChars('Fixed'),
     charWidth: 1,
     type: 'hex',
-    color: '#ffcc00',       // Bright yellow — fixed/lock flag
-    emptyColor: '#334455',
+    color: 'var(--color-cell-accent)',
+    emptyColor: 'var(--color-cell-empty)',
     emptyValue: 0,
     hexDigits: 1,
     formatter: (val: number) => val ? '*' : '·',
@@ -170,8 +170,8 @@ export const HIVELY_PERFLIST_COLUMNS: ColumnDef[] = [
     headerChars: headerChars('Waveform'),
     charWidth: 3,
     type: 'hex',
-    color: '#66ccff',       // Light blue — waveform
-    emptyColor: '#334455',
+    color: 'var(--color-cell-instrument)',
+    emptyColor: 'var(--color-cell-empty)',
     emptyValue: 0,
     hexDigits: 1,
     formatter: (val: number) => WAVE_NAMES[val & 7] ?? hex1(val),
@@ -182,8 +182,8 @@ export const HIVELY_PERFLIST_COLUMNS: ColumnDef[] = [
     headerChars: headerChars('Effect 1'),
     charWidth: 1,
     type: 'hex',
-    color: '#ffaa44',       // Orange — effect 1
-    emptyColor: '#334455',
+    color: 'var(--color-cell-effect)',
+    emptyColor: 'var(--color-cell-empty)',
     emptyValue: 0,
     hexDigits: 1,
     formatter: hex1,
@@ -194,8 +194,8 @@ export const HIVELY_PERFLIST_COLUMNS: ColumnDef[] = [
     headerChars: headerChars('Parameter 1'),
     charWidth: 2,
     type: 'hex',
-    color: '#ffaa44',       // Orange — effect 1 param
-    emptyColor: '#334455',
+    color: 'var(--color-cell-effect)',
+    emptyColor: 'var(--color-cell-empty)',
     emptyValue: 0,
     hexDigits: 2,
     formatter: hex2,
@@ -206,8 +206,8 @@ export const HIVELY_PERFLIST_COLUMNS: ColumnDef[] = [
     headerChars: headerChars('Effect 2'),
     charWidth: 1,
     type: 'hex',
-    color: '#bb88ff',       // Purple — effect 2
-    emptyColor: '#334455',
+    color: 'var(--color-accent-secondary)',
+    emptyColor: 'var(--color-cell-empty)',
     emptyValue: 0,
     hexDigits: 1,
     formatter: hex1,
@@ -218,8 +218,8 @@ export const HIVELY_PERFLIST_COLUMNS: ColumnDef[] = [
     headerChars: headerChars('Parameter 2'),
     charWidth: 2,
     type: 'hex',
-    color: '#bb88ff',       // Purple — effect 2 param
-    emptyColor: '#334455',
+    color: 'var(--color-accent-secondary)',
+    emptyColor: 'var(--color-cell-empty)',
     emptyValue: 0,
     hexDigits: 2,
     formatter: hex2,
