@@ -42,7 +42,7 @@ Path values:
 | RobHubbardSynth, GTUltraSynth, SoundMonSynth, OctaMEDSynth | - | failing; FIX-10A-3 owns |
 | SidMonIISynth | - | failing |
 | SymphonieSynth | none (stub; libopenmpt plays the song) | not done |
-| SunTronicSynth | own voice from config.sunTronic only; empty config silent | not done |
+| SunTronicSynth | template (mule.src synth 0), new 2026-12-08 | sunTronicTemplatePreview.test.ts: rms 0.4430 -> 0.1073 (volEnv/4) |
 | UADEEditableSynth / UADESynth | none unless config.uade is set | not done |
 | DigMugSynth | own voice (WASM) | not measured |
 | MaxTraxSynth | none | not done (needs C note entry + rebuild) |
@@ -65,6 +65,16 @@ ZxtuneSynth, Kontakt, AUPlugin.
 Path for all of these: none. Of these, the instrument picker shows EupminiSynth, Kontakt, MusicLineSynth,
 Sc68Synth and SidMon2Synth (amigaSynths.ts, pluginSynths.ts); those five are the first to fix or hide.
 SidMon2Synth routing is unverified.
+
+PICKER-SYNTHS status (2026-12-08, browser on localhost:5174/?quiet):
+- SidMon2Synth: fixed, commit 2f77bec3e9. ToneEngine had no case and nulled it. Key C4 rmsAvg 0.3065;
+  sidMon.sustain 8 -> 2 gives 0.0023. The first key after the engine is created is silent (worklet not ready).
+- MusicLineSynth: plays standalone from the template song (factory case from 4256ad2e24), key C4 rmsAvg 0.027-0.128.
+  Edit NOT heard in the browser: writeInstField(0, 58, 2, v) for v 64 / 4 / 1 gives 0.128 / 0.112 / 0.118.
+  The headless test (musicLineTemplatePreview.test.ts) does hear it. Open: trace the worklet write vs the preview instance.
+- Sc68Synth, EupminiSynth: hidden from the picker, commit 68f97a041c. Neither WASM has a note entry.
+  A loaded song still shows and plays them.
+- Kontakt: not on the default branch. Keys go to KontaktBridge (native bridge + Kontakt app). Owner check only.
 
 Lazy-registered (not default): MAME*, Helm, OBXf, Odin2, Surge, Vital, Sorcer, Melodica, TonewheelOrgan,
 OscBass, CrushBass, SonarPing, RadioRiser, SubSwell, Wavetable. ReRebirth808/909 are builtin.
