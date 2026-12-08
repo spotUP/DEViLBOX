@@ -68,4 +68,21 @@ describe('Ron Klaren key voice', () => {
     expect(releaseRms).toBeLessThan(1e-3);
     expect(editedRms).toBeLessThan(keyRms * 0.5);
   });
+
+  it('the picker default instrument (index 0, the empty slot) sounds on a key', async () => {
+    const m = await loadModule();
+    const data = new Uint8Array(readFileSync(TEMPLATE));
+    const dp = m._malloc(data.length);
+    m.HEAPU8.set(data, dp);
+    const h = m._rk_create(dp, data.length, 44100);
+    const frames = 8192;
+    const buf = m._malloc(frames * 8);
+    // WholeSongKeyboardSynth sends instrumentIndex 0 for a new instrument; slot 0 is empty,
+    // so the key plays the lowest filled slot (slot 1 of the template, a one-shot sample: measure
+    // the first block).
+    expect(m._rk_key(h, 0, 428)).toBe(1);
+    const keyRms = rms(m, h, buf, frames);
+    console.log(`[ronklaren key] picker default key=${keyRms.toFixed(5)}`);
+    expect(keyRms).toBeGreaterThan(0.005);
+  });
 });

@@ -1943,6 +1943,11 @@ void rk_set_instrument_param(RkModule* module, int inst, const char* param, floa
     if (strcmp(param, "phasePosition") == 0)        { in->phase_position = v8; return; }
 }
 
+static bool rk_instrument_empty(const RkInstrument* in) {
+    for (int i = 0; i < 4; i++) if (in->adsr[i].point) return false;
+    return true;
+}
+
 int rk_key(RkModule* module, int instrument, int period) {
     if (!module || module->num_instruments <= 0) return 0;
     RkVoiceInfo* vi = &module->voices[0];
@@ -1967,6 +1972,11 @@ int rk_key(RkModule* module, int instrument, int period) {
         if (abs((int)rk_periods[i] - period) < abs((int)rk_periods[note] - period)) note = i;
     if (instrument < 0) instrument = 0;
     if (instrument >= module->num_instruments) instrument = module->num_instruments - 1;
+    // An empty slot (all envelope points 0, slot 0 of every real song, the one a new instrument
+    // picks) plays the lowest filled one, so a new song's instrument sounds.
+    if (rk_instrument_empty(&module->instruments[instrument]))
+        for (int i = 0; i < module->num_instruments; i++)
+            if (!rk_instrument_empty(&module->instruments[i])) { instrument = i; break; }
 
     // A one-note track (SetInstrument, note, wait 1) parsed by the song's own track routine.
     module->key_track[0] = RK_EFFECT_SET_INSTRUMENT;
