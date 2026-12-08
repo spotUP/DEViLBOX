@@ -232,30 +232,30 @@ export const BeatSyncDialog: React.FC<BeatSyncDialogProps> = ({
           <span className="text-[10px] font-bold uppercase text-text-muted tracking-wider">Target Rows</span>
           <div className="flex flex-wrap gap-1">
             {ROW_PRESETS.map((r) => (
-              <button
+              <Button variant="ghost" size="sm"
                 key={r}
                 onClick={() => { setTargetRows(r); setUseCustomRows(false); }}
                 className={
-                  'px-2 py-1 rounded text-[11px] font-bold transition-colors border ' +
+                  'px-2 py-1 rounded text-[11px] transition-colors border ' +
                   (!useCustomRows && targetRows === r
                     ? 'bg-accent-highlight text-text-primary border-accent-highlight'
                     : 'bg-accent-highlight/10 text-accent-highlight border-accent-highlight/30 hover:bg-accent-highlight/20')
                 }
               >
                 {r}
-              </button>
+              </Button>
             ))}
-            <button
+            <Button variant="ghost" size="sm"
               onClick={() => setUseCustomRows(true)}
               className={
-                'px-2 py-1 rounded text-[11px] font-bold transition-colors border ' +
+                'px-2 py-1 rounded text-[11px] transition-colors border ' +
                 (useCustomRows
                   ? 'bg-accent-highlight text-text-primary border-accent-highlight'
                   : 'bg-accent-highlight/10 text-accent-highlight border-accent-highlight/30 hover:bg-accent-highlight/20')
               }
             >
               Custom
-            </button>
+            </Button>
           </div>
           {useCustomRows && (
             <input
@@ -275,18 +275,18 @@ export const BeatSyncDialog: React.FC<BeatSyncDialogProps> = ({
           <span className="text-[10px] font-bold uppercase text-text-muted tracking-wider">Method</span>
           <div className="flex gap-2">
             {(['resample', 'timestretch'] as const).map((m) => (
-              <button
+              <Button variant="default" size="sm"
                 key={m}
                 onClick={() => setMethod(m)}
                 className={
-                  'flex-1 py-1.5 rounded text-[11px] font-bold uppercase tracking-wider transition-colors border ' +
+                  'flex-1 py-1.5 rounded text-[11px] uppercase tracking-wider transition-colors border ' +
                   (method === m
                     ? 'bg-accent-primary text-text-primary border-accent-primary'
                     : 'bg-dark-bgTertiary text-text-secondary border-dark-border hover:border-accent-primary/50')
                 }
               >
                 {m === 'resample' ? 'Resample' : 'Time-Stretch'}
-              </button>
+              </Button>
             ))}
           </div>
           <p className="text-[10px] text-text-muted">
@@ -323,14 +323,14 @@ export const BeatSyncDialog: React.FC<BeatSyncDialogProps> = ({
       </div>
 
       <ModalFooter align="between">
-        <button data-ui="button"
+        <Button variant="ghost" size="sm" data-ui="button"
           onClick={handlePreview}
           disabled={!audioBuffer || isProcessing}
-          className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs font-bold uppercase transition-colors border disabled:opacity-40 disabled:cursor-not-allowed bg-accent-highlight/10 text-accent-highlight border-accent-highlight/30 hover:bg-accent-highlight/20"
+          className="flex items-center gap-1.5 px-3 py-1.5 rounded text-xs uppercase transition-colors border disabled:opacity-40 disabled:cursor-not-allowed bg-accent-highlight/10 text-accent-highlight border-accent-highlight/30 hover:bg-accent-highlight/20"
         >
           {isPreviewing ? <Square size={11} /> : <Play size={11} />}
           {isPreviewing ? 'Stop' : 'Preview'}
-        </button>
+        </Button>
         <div className="flex gap-2">
           <Button variant="ghost" size="sm" onClick={() => { stopPreview(); onClose(); }}>
             Cancel

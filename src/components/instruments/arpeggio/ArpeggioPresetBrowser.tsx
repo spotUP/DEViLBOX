@@ -15,6 +15,7 @@ import type { ArpeggioConfig } from '@typedefs/instrument';
 import { Modal } from '@components/ui/Modal';
 import { ModalHeader } from '@components/ui/ModalHeader';
 
+import { Button } from '../../ui/Button';
 interface ArpeggioPresetBrowserProps {
   isOpen: boolean;
   onClose: () => void;
@@ -117,7 +118,7 @@ export const ArpeggioPresetBrowser: React.FC<ArpeggioPresetBrowserProps> = ({
 
         {/* Era tabs */}
         <div className="flex items-center gap-1 px-4 py-2 border-b border-dark-border overflow-x-auto">
-          <button data-ui="button" aria-pressed={selectedEra === null}
+          <Button variant="default" size="sm" data-ui="button" aria-pressed={selectedEra === null}
             onClick={() => setSelectedEra(null)}
             className={`
               px-3 py-1.5 rounded-md text-xs font-medium transition-colors whitespace-nowrap
@@ -128,12 +129,12 @@ export const ArpeggioPresetBrowser: React.FC<ArpeggioPresetBrowserProps> = ({
             `}
           >
             All ({ALL_PRESETS.length})
-          </button>
+          </Button>
           {ERAS.map((era) => {
             const style = ERA_STYLES[era];
             const count = PRESETS_BY_ERA[era]?.length || 0;
             return (
-              <button data-ui="button"
+              <Button variant="default" size="sm" data-ui="button"
                 key={era}
                 onClick={() => setSelectedEra(era)}
                 className={`
@@ -147,7 +148,7 @@ export const ArpeggioPresetBrowser: React.FC<ArpeggioPresetBrowserProps> = ({
               >
                 {style.icon}
                 {era} ({count})
-              </button>
+              </Button>
             );
           })}
         </div>
@@ -174,7 +175,7 @@ export const ArpeggioPresetBrowser: React.FC<ArpeggioPresetBrowserProps> = ({
                   const isSelected = preset.id === currentPresetId;
 
                   return (
-                    <button
+                    <Button variant="default" size="sm"
                       key={preset.id}
                       onClick={() => handleSelectPreset(preset)}
                       onMouseEnter={() => setHoveredPreset(preset)}
@@ -237,7 +238,7 @@ export const ArpeggioPresetBrowser: React.FC<ArpeggioPresetBrowserProps> = ({
                           />
                         ))}
                       </div>
-                    </button>
+                    </Button>
                   );
                 })}
               </div>

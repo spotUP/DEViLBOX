@@ -436,7 +436,7 @@ export const BeatSlicerPanel: React.FC<BeatSlicerPanelProps> = ({ slicer, audioB
                         const hitClass = event ? breakAnalysis?.slices[event.slice]?.hitClass : undefined;
                         const locked = lockedKeys.has(`${bar}:${step}`);
                         return (
-                          <button
+                          <Button variant="default" size="sm"
                             key={step} type="button" disabled={!event}
                             aria-label={`Bar ${bar + 1} step ${step + 1}${hitClass ? ` ${hitClass}` : ''}${locked ? ' locked' : ''}`}
                             onClick={() => event && toggleLock(event)}

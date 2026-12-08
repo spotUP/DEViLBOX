@@ -8,6 +8,7 @@ import { Knob } from '@components/controls/Knob';
 import type { AeolusConfig } from '@/engine/aeolus/AeolusSynth';
 import { DEFAULT_AEOLUS } from '@/engine/aeolus/AeolusSynth';
 
+import { Button } from '../../ui/Button';
 interface AeolusControlsProps {
   config: AeolusConfig;
   onChange: (config: AeolusConfig) => void;
@@ -46,14 +47,14 @@ const PEDAL_STOPS: StopDef[] = [
 ];
 
 const StopToggle: React.FC<{ label: string; active: boolean; onChange: (on: boolean) => void }> = ({ label, active, onChange }) => (
-  <button
-    className={`px-3 py-1.5 rounded text-xs font-bold uppercase transition-all ${
+  <Button variant="default" size="sm"
+    className={`px-3 py-1.5 rounded text-xs uppercase transition-all ${
       active ? 'bg-accent-warning text-text-primary shadow-lg shadow-accent-warning/25' : 'bg-dark-bgHover text-text-muted hover:text-text-secondary'
     }`}
     onClick={() => onChange(!active)}
   >
     {label}
-  </button>
+  </Button>
 );
 
 const StopBank: React.FC<{

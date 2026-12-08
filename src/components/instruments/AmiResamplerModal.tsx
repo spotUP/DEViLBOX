@@ -376,17 +376,17 @@ export const AmiResamplerModal: React.FC<AmiResamplerModalProps> = ({
               </label>
               <div className="flex gap-1 flex-wrap">
                 {RATE_PRESETS.map(preset => (
-                  <button data-ui="button" aria-pressed={options.targetRate === preset.value}
+                  <Button variant="default" size="sm" data-ui="button" aria-pressed={options.targetRate === preset.value}
                     key={preset.value}
                     onClick={() => updateOption('targetRate', preset.value)}
-                    className={`px-2 py-1 text-[10px] font-mono font-bold rounded transition-colors cursor-pointer
+                    className={`px-2 py-1 text-[10px] font-mono rounded transition-colors cursor-pointer
                       ${options.targetRate === preset.value
                         ? 'bg-accent-secondary text-text-inverse'
                         : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover hover:text-text-primary border border-dark-border'
                       }`}
                   >
                     {preset.label}
-                  </button>
+                  </Button>
                 ))}
               </div>
               <div className="flex items-center gap-2 mt-2">
@@ -426,26 +426,26 @@ export const AmiResamplerModal: React.FC<AmiResamplerModalProps> = ({
                 Amiga Model
               </label>
               <div className="flex gap-1">
-                <button data-ui="button" aria-pressed={options.model === 'A500'}
+                <Button variant="default" size="sm" data-ui="button" aria-pressed={options.model === 'A500'}
                   onClick={() => updateOption('model', 'A500')}
-                  className={`flex-1 px-3 py-1.5 text-[10px] font-mono font-bold rounded transition-colors cursor-pointer
+                  className={`flex-1 px-3 py-1.5 text-[10px] font-mono rounded transition-colors cursor-pointer
                     ${options.model === 'A500'
                       ? 'bg-accent-secondary text-text-inverse'
                       : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover border border-dark-border'
                     }`}
                 >
                   A500 (LP+HP)
-                </button>
-                <button data-ui="button" aria-pressed={options.model === 'A1200'}
+                </Button>
+                <Button variant="default" size="sm" data-ui="button" aria-pressed={options.model === 'A1200'}
                   onClick={() => updateOption('model', 'A1200')}
-                  className={`flex-1 px-3 py-1.5 text-[10px] font-mono font-bold rounded transition-colors cursor-pointer
+                  className={`flex-1 px-3 py-1.5 text-[10px] font-mono rounded transition-colors cursor-pointer
                     ${options.model === 'A1200'
                       ? 'bg-accent-secondary text-text-inverse'
                       : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover border border-dark-border'
                     }`}
                 >
                   A1200 (HP)
-                </button>
+                </Button>
               </div>
             </div>
 

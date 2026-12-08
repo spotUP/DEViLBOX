@@ -24,6 +24,7 @@ import { setPendingPresetData } from '@lib/pendingPresetData';
 import type { InstrumentConfig, SynthType } from '@typedefs/instrument';
 import { Modal } from '@components/ui/Modal';
 
+import { Button } from '../ui/Button';
 type AddTab = 'synth' | 'preset' | 'sample' | 'library' | 'au';
 
 interface AddInstrumentDialogProps {
@@ -161,10 +162,10 @@ export const AddInstrumentDialog: React.FC<AddInstrumentDialogProps> = ({
             </h3>
             <div className="flex bg-dark-bgSecondary rounded overflow-hidden border border-dark-border">
               {TABS.map(tab => (
-                <button data-ui="button" aria-pressed={activeTab === tab.id}
+                <Button variant="default" size="sm" data-ui="button" aria-pressed={activeTab === tab.id}
                   key={tab.id}
                   onClick={() => setActiveTab(tab.id)}
-                  className={`flex items-center gap-1.5 px-3 py-1.5 text-[11px] font-bold uppercase tracking-wide transition-all ${
+                  className={`flex items-center gap-1.5 px-3 py-1.5 text-[11px] uppercase tracking-wide transition-all ${
                     activeTab === tab.id
                       ? 'bg-accent-primary text-text-inverse'
                       : 'text-text-muted hover:text-text-primary hover:bg-dark-bgHover'
@@ -172,16 +173,16 @@ export const AddInstrumentDialog: React.FC<AddInstrumentDialogProps> = ({
                 >
                   {tab.icon}
                   {tab.label}
-                </button>
+                </Button>
               ))}
             </div>
           </div>
-          <button
+          <Button variant="default" size="sm"
             onClick={onClose}
             className="p-1.5 rounded hover:bg-dark-bgHover text-text-muted hover:text-text-primary transition-colors"
           >
             <X size={18} />
-          </button>
+          </Button>
         </div>
 
         {/* Tab content */}

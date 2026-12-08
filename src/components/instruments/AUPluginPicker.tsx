@@ -158,7 +158,7 @@ cmake .. && make`}
         {plugins.map((plugin) => {
           const isActive = pluginName === plugin.name;
           return (
-            <button
+            <Button variant="default" size="sm"
               key={plugin.name}
               type="button"
               onClick={() => handleSelectPlugin(plugin.name)}
@@ -183,7 +183,7 @@ cmake .. && make`}
                   </span>
                 )}
               </div>
-            </button>
+            </Button>
           );
         })}
       </div>

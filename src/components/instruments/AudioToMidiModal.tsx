@@ -25,6 +25,7 @@ import { notify } from '../../stores/useNotificationStore';
 import { useDialogKeyboard } from '@hooks/useDialogKeyboard';
 import { Knob } from '@components/controls/Knob';
 
+import { Button } from '../ui/Button';
 // ─── Constants ───────────────────────────────────────────────────────────────
 
 
@@ -405,19 +406,19 @@ export const AudioToMidiModal: React.FC<AudioToMidiModalProps> = ({
             </span>
             <span className="text-[10px] text-text-muted font-mono">basic-pitch</span>
           </div>
-          <button
+          <Button variant="ghost" size="sm"
             onClick={onClose}
             className="text-text-muted hover:text-text-primary transition-colors"
           >
             <X size={16} />
-          </button>
+          </Button>
         </div>
 
         <div className="p-4 space-y-4">
           {/* ─── Audio Info ───────────────────────────────────────── */}
           {audioBuffer ? (
             <div className="flex items-center gap-3 px-3 py-2 bg-dark-bgSecondary rounded border border-ft2-border/50">
-              <button
+              <Button variant="ghost" size="sm"
                 onClick={handlePlaySample}
                 title={isPlayingSample ? 'Stop' : 'Play sample'}
                 className={
@@ -428,7 +429,7 @@ export const AudioToMidiModal: React.FC<AudioToMidiModalProps> = ({
                 }
               >
                 {isPlayingSample ? <Square size={10} /> : <Play size={10} />}
-              </button>
+              </Button>
               <span className="text-[10px] font-mono text-text-secondary">
                 {audioBuffer.sampleRate} Hz · {audioBuffer.numberOfChannels}ch ·{' '}
                 {durationStr}
@@ -445,13 +446,13 @@ export const AudioToMidiModal: React.FC<AudioToMidiModalProps> = ({
 
           {/* ─── Settings ─────────────────────────────────────────── */}
           <div className="border border-ft2-border/50 rounded">
-            <button
+            <Button variant="ghost" size="sm"
               className="w-full flex items-center justify-between px-3 py-2 text-[10px] font-mono text-text-secondary hover:text-text-primary transition-colors"
               onClick={() => setShowSettings((v) => !v)}
             >
               <span className="uppercase font-bold">Detection Settings</span>
               {showSettings ? <ChevronUp size={12} /> : <ChevronDown size={12} />}
-            </button>
+            </Button>
 
             {showSettings && (
               <div className="px-3 pb-3 space-y-2.5 border-t border-ft2-border/50">
@@ -510,7 +511,7 @@ export const AudioToMidiModal: React.FC<AudioToMidiModalProps> = ({
                   </span>
                   <div className="flex gap-1">
                     {[4, 8, 16].map((rpb) => (
-                      <button
+                      <Button variant="ghost" size="sm"
                         key={rpb}
                         onClick={() => updateSetting('rowsPerBeat', rpb)}
                         className={
@@ -521,7 +522,7 @@ export const AudioToMidiModal: React.FC<AudioToMidiModalProps> = ({
                         }
                       >
                         {rpb === 4 ? '1/4' : rpb === 8 ? '1/8' : '1/16'}
-                      </button>
+                      </Button>
                     ))}
                   </div>
                   <span className="ml-auto text-[10px] font-mono text-text-muted">
@@ -621,11 +622,11 @@ export const AudioToMidiModal: React.FC<AudioToMidiModalProps> = ({
 
           {/* ─── Action Buttons ───────────────────────────────────── */}
           <div className="flex gap-2 pt-1">
-            <button
+            <Button variant="default" size="sm"
               onClick={handleConvert}
               disabled={!audioBuffer || isConverting}
               className={
-                'flex-1 flex items-center justify-center gap-2 py-2 rounded text-[11px] font-mono font-bold uppercase transition-colors ' +
+                'flex-1 flex items-center justify-center gap-2 py-2 rounded text-[11px] font-mono uppercase transition-colors ' +
                 (!audioBuffer || isConverting
                   ? 'opacity-40 cursor-not-allowed bg-dark-bgSecondary text-text-muted border border-ft2-border'
                   : 'bg-accent-success/20 text-accent-success border border-accent-success/40 hover:bg-accent-success/30')
@@ -642,14 +643,14 @@ export const AudioToMidiModal: React.FC<AudioToMidiModalProps> = ({
                   Convert
                 </>
               )}
-            </button>
+            </Button>
 
-            <button
+            <Button variant="default" size="sm"
               onClick={handlePreview}
               disabled={!detectedNotes || detectedNotes.length === 0}
               title={isPreviewing ? 'Stop preview' : 'Preview detected notes with a synth'}
               className={
-                'flex items-center justify-center gap-1.5 px-3 py-2 rounded text-[11px] font-mono font-bold uppercase transition-colors ' +
+                'flex items-center justify-center gap-1.5 px-3 py-2 rounded text-[11px] font-mono uppercase transition-colors ' +
                 (!detectedNotes || detectedNotes.length === 0
                   ? 'opacity-40 cursor-not-allowed bg-dark-bgSecondary text-text-muted border border-ft2-border'
                   : isPreviewing
@@ -659,13 +660,13 @@ export const AudioToMidiModal: React.FC<AudioToMidiModalProps> = ({
             >
               {isPreviewing ? <Square size={12} /> : <Play size={12} />}
               {isPreviewing ? 'Stop' : 'Preview'}
-            </button>
+            </Button>
 
-            <button
+            <Button variant="default" size="sm"
               onClick={handleInsert}
               disabled={!detectedNotes || detectedNotes.length === 0}
               className={
-                'flex-1 flex items-center justify-center gap-2 py-2 rounded text-[11px] font-mono font-bold uppercase transition-colors ' +
+                'flex-1 flex items-center justify-center gap-2 py-2 rounded text-[11px] font-mono uppercase transition-colors ' +
                 (!detectedNotes || detectedNotes.length === 0
                   ? 'opacity-40 cursor-not-allowed bg-dark-bgSecondary text-text-muted border border-ft2-border'
                   : 'bg-accent-success text-text-primary border border-accent-success hover:bg-accent-success')
@@ -673,14 +674,14 @@ export const AudioToMidiModal: React.FC<AudioToMidiModalProps> = ({
             >
               <Music size={12} />
               Insert into Tracker
-            </button>
+            </Button>
 
-            <button
+            <Button variant="default" size="sm"
               onClick={handleCopyNotes}
               disabled={!detectedNotes || detectedNotes.length === 0}
               title="Copy notes to clipboard — paste anywhere in the tracker with Ctrl+V"
               className={
-                'flex items-center justify-center gap-1.5 px-3 py-2 rounded text-[11px] font-mono font-bold uppercase transition-colors ' +
+                'flex items-center justify-center gap-1.5 px-3 py-2 rounded text-[11px] font-mono uppercase transition-colors ' +
                 (!detectedNotes || detectedNotes.length === 0
                   ? 'opacity-40 cursor-not-allowed bg-dark-bgSecondary text-text-muted border border-ft2-border'
                   : 'bg-dark-bgSecondary text-text-secondary border border-ft2-border hover:text-text-primary hover:border-ft2-border/80')
@@ -688,14 +689,14 @@ export const AudioToMidiModal: React.FC<AudioToMidiModalProps> = ({
             >
               <Copy size={12} />
               Copy
-            </button>
+            </Button>
 
-            <button data-ui="button"
+            <Button variant="ghost" size="sm" data-ui="button"
               onClick={onClose}
               className="px-3 py-2 rounded text-[11px] font-mono text-text-muted border border-ft2-border hover:text-text-primary hover:border-ft2-border/80 transition-colors"
             >
               <Square size={12} />
-            </button>
+            </Button>
           </div>
         </div>
       </div>

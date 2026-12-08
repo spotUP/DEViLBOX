@@ -32,6 +32,7 @@ import { ArpeggioVisualization } from './arpeggio/ArpeggioVisualization';
 import { MiniKeyboard } from './arpeggio/MiniKeyboard';
 import type { ArpeggioConfig, ArpeggioStep, ArpeggioMode, ArpeggioSpeedUnit } from '@typedefs/instrument';
 
+import { Button } from '../ui/Button';
 interface ArpeggioEditorProps {
   config: ArpeggioConfig;
   onChange: (config: ArpeggioConfig) => void;
@@ -183,7 +184,7 @@ export const ArpeggioEditor: React.FC<ArpeggioEditorProps> = ({
 
         <div className="flex items-center gap-2">
           {/* Advanced toggle */}
-          <button data-ui="button" aria-pressed={showAdvanced}
+          <Button variant="ghost" size="sm" data-ui="button" aria-pressed={showAdvanced}
             onClick={() => setShowAdvanced(!showAdvanced)}
             className={`
               p-1.5 rounded-lg transition-colors
@@ -195,13 +196,13 @@ export const ArpeggioEditor: React.FC<ArpeggioEditorProps> = ({
             title="Advanced options"
           >
             <Settings2 size={14} />
-          </button>
+          </Button>
 
           {/* Enable Toggle */}
-          <button
+          <Button variant="default" size="sm"
             onClick={() => updateConfig({ enabled: !config.enabled })}
             className={`
-              flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-bold uppercase transition-all
+              flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs uppercase transition-all
               ${config.enabled
                 ? 'bg-accent-warning/20 text-accent-warning ring-1 ring-accent-warning'
                 : 'bg-dark-bgTertiary text-text-muted hover:text-text-secondary'
@@ -210,13 +211,13 @@ export const ArpeggioEditor: React.FC<ArpeggioEditorProps> = ({
           >
             <Zap size={12} className={config.enabled ? 'animate-pulse' : ''} />
             {config.enabled ? 'ON' : 'OFF'}
-          </button>
+          </Button>
         </div>
       </div>
 
       {/* Preset Selector */}
       <div className="mb-4">
-        <button
+        <Button variant="default" size="sm"
           onClick={() => setShowPresetBrowser(true)}
           className="w-full flex items-center justify-between px-3 py-2 bg-dark-bgTertiary rounded-lg text-sm text-text-primary hover:bg-dark-bgHover transition-colors"
         >
@@ -227,7 +228,7 @@ export const ArpeggioEditor: React.FC<ArpeggioEditorProps> = ({
             </span>
           </div>
           <ChevronDown size={16} className="text-text-muted" />
-        </button>
+        </Button>
       </div>
 
       {/* Visualization */}
@@ -246,28 +247,28 @@ export const ArpeggioEditor: React.FC<ArpeggioEditorProps> = ({
         <div className="flex items-center justify-between mb-2">
           <span className="text-[10px] text-text-muted uppercase">Pattern Steps</span>
           <div className="flex items-center gap-1">
-            <button
+            <Button variant="ghost" size="sm"
               onClick={handleCopySteps}
               className="p-1 text-text-muted hover:text-text-secondary transition-colors"
               title="Copy pattern"
             >
               <Copy size={12} />
-            </button>
-            <button
+            </Button>
+            <Button variant="ghost" size="sm"
               onClick={handlePasteSteps}
               disabled={!copiedSteps}
               className={`p-1 transition-colors ${copiedSteps ? 'text-text-muted hover:text-text-secondary' : 'text-text-muted'}`}
               title="Paste pattern"
             >
               <Clipboard size={12} />
-            </button>
-            <button
+            </Button>
+            <Button variant="ghost" size="sm"
               onClick={handleRandomize}
               className="p-1 text-text-muted hover:text-accent-secondary transition-colors"
               title="Randomize pattern"
             >
               <Dice5 size={12} />
-            </button>
+            </Button>
           </div>
         </div>
         <ArpeggioGrid
@@ -299,11 +300,11 @@ export const ArpeggioEditor: React.FC<ArpeggioEditorProps> = ({
             {/* Speed unit selector */}
             <div className="flex flex-col gap-0.5">
               {SPEED_UNITS.map((unit) => (
-                <button
+                <Button variant="ghost" size="sm"
                   key={unit.value}
                   onClick={() => updateConfig({ speedUnit: unit.value, speed: speedMin })}
                   className={`
-                    px-2 py-0.5 rounded text-[9px] font-bold uppercase transition-colors
+                    px-2 py-0.5 rounded text-[9px] uppercase transition-colors
                     ${config.speedUnit === unit.value
                       ? 'bg-accent-warning/20 text-accent-warning'
                       : 'text-text-muted hover:text-text-secondary'
@@ -312,7 +313,7 @@ export const ArpeggioEditor: React.FC<ArpeggioEditorProps> = ({
                   title={unit.description}
                 >
                   {unit.label}
-                </button>
+                </Button>
               ))}
             </div>
           </div>
@@ -323,7 +324,7 @@ export const ArpeggioEditor: React.FC<ArpeggioEditorProps> = ({
           <div className="text-[10px] text-text-muted uppercase mb-2">Mode</div>
           <div className="grid grid-cols-2 gap-1">
             {PLAYBACK_MODES.map((mode) => (
-              <button data-ui="button" aria-pressed={config.mode === mode.value}
+              <Button variant="default" size="sm" data-ui="button" aria-pressed={config.mode === mode.value}
                 key={mode.value}
                 onClick={() => updateConfig({ mode: mode.value })}
                 className={`
@@ -337,7 +338,7 @@ export const ArpeggioEditor: React.FC<ArpeggioEditorProps> = ({
               >
                 {mode.icon}
                 {mode.label}
-              </button>
+              </Button>
             ))}
           </div>
         </div>
