@@ -53,3 +53,17 @@ describe('Synthesis pattern codec', () => {
     expect(sawNote, 'fixture has at least one note cell').toBe(true);
   });
 });
+
+describe('Synthesis blank template: instrument 0 is audible on a key', () => {
+  it('has volume 64 and a 32-byte sine cycle (volume 0 kept a key silent)', () => {
+    const t = new Uint8Array(readFileSync('public/templates/synthesis.syn'));
+    // Instrument record at 0xCC: waveform, synthesis flag, waveform length word, repeat word, volume.
+    expect(t[0xcc + 1]).toBe(1);
+    expect((t[0xcc + 2] << 8) | t[0xcc + 3]).toBe(32);
+    expect(t[0xcc + 6]).toBe(64);
+    // Waveform 0 at 0x204: one 32-byte cycle with a positive and a negative peak.
+    const wave = Int8Array.from(t.subarray(0x204, 0x204 + 32), (b) => (b << 24) >> 24);
+    expect(Math.max(...wave)).toBeGreaterThan(100);
+    expect(Math.min(...wave)).toBeLessThan(-100);
+  });
+});

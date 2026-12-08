@@ -23,6 +23,7 @@ import { ActivisionProEngine } from '@/engine/activisionpro/ActivisionProEngine'
 import { FaceTheMusicEngine } from '@/engine/facethemusic/FaceTheMusicEngine';
 import { SoundControlEngine } from '@/engine/soundcontrol/SoundControlEngine';
 import { SoundFactory2Engine } from '@/engine/soundfactory/SoundFactory2Engine';
+import { SynthesisEngine } from '@/engine/synthesis/SynthesisEngine';
 
 /** What a whole-song engine must offer for keyboard preview. */
 export interface WholeSongKeyboardEngine {
@@ -41,6 +42,7 @@ export const WHOLE_SONG_KEYBOARD_ENGINES: Readonly<Record<string, () => WholeSon
   FaceTheMusicWasmSynth: () => FaceTheMusicEngine.getInstance(),
   SoundControlWasmSynth: () => SoundControlEngine.getInstance(),
   SoundFactory2WasmSynth: () => SoundFactory2Engine.getInstance(),
+  SynthesisWasmSynth: () => SynthesisEngine.getInstance(),
 };
 
 export function hasWholeSongKeyboard(synthType: string | null | undefined): boolean {

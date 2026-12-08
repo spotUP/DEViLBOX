@@ -26,6 +26,8 @@ size_t syn_render(SynModule* module, float* interleaved_stereo, size_t frames);
 size_t syn_render_multi(SynModule* module, float* ch0, float* ch1, float* ch2, float* ch3, size_t frames);
 
 bool syn_has_ended(const SynModule* module);
+// Keyboard preview: sound 0-based `instrument` at Amiga `period` on voice 0 (song paused); period 0 releases.
+int syn_key(SynModule* module, int instrument, int period);
 
 // Edit API
 int syn_get_instrument_count(const SynModule* module);

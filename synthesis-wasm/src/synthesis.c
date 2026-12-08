@@ -273,6 +273,11 @@ struct SynModule {
     // visited positions for end detection
     uint8_t visited[SYN_MAX_VISITED / 8];
 
+    // Keyboard preview (syn_key): voice 0 sounds an instrument, the song waits; song voice 0 kept aside.
+    bool key_active;
+    SynVoiceInfo key_saved_voice;
+    SynChannel key_saved_channel;
+
 };
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -1494,6 +1499,11 @@ static void do_effects_and_synths(SynModule* m) {
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 static void play_tick(SynModule* m) {
+    if (m->key_active) {
+        do_effects(m, &m->voices[0], &m->channels[0]);
+        return;
+    }
+
     m->playing_info.speed_counter++;
 
     if (m->playing_info.speed_counter >= m->playing_info.current_speed)
@@ -1533,7 +1543,7 @@ size_t syn_render(SynModule* module, float* interleaved_stereo, size_t frames) {
         for (int ch = 0; ch < 4; ch++) {
             SynChannel* c = &module->channels[ch];
 
-            if (!c->active || c->muted || c->period == 0 || c->sample_data == nullptr)
+            if (!c->active || c->muted || c->period == 0 || c->sample_data == nullptr || (module->key_active && ch != 0))
                 continue;
 
             double step = AMIGA_CLOCK / ((double)c->period * (double)module->sample_rate);
@@ -1603,7 +1613,7 @@ size_t syn_render_multi(SynModule* module, float* ch0, float* ch1, float* ch2, f
             SynChannel* c = &module->channels[ch];
             float sample = 0.0f;
 
-            if (!c->active || c->muted || c->period == 0 || c->sample_data == nullptr) {
+            if (!c->active || c->muted || c->period == 0 || c->sample_data == nullptr || (module->key_active && ch != 0)) {
                 if (ch_out[ch]) ch_out[ch][f] = 0.0f;
                 continue;
             }
@@ -1730,6 +1740,47 @@ void syn_destroy(SynModule* module) {
 
     if (module->original_data) free(module->original_data);
     free(module);
+}
+
+int syn_key(SynModule* module, int instrument, int period) {
+    if (!module) return -1;
+    SynVoiceInfo* v = &module->voices[0];
+    SynChannel* ch = &module->channels[0];
+
+    if (period <= 0) {
+        if (module->key_active) {
+            *v = module->key_saved_voice;
+            *ch = module->key_saved_channel;
+            module->key_active = false;
+        }
+        return 0;
+    }
+    if (instrument < 0 || instrument >= module->num_instruments) return -1;
+
+    if (!module->key_active) {
+        module->key_saved_voice = *v;
+        module->key_saved_channel = *ch;
+        module->key_active = true;
+    }
+
+    // Nearest replayer note to the keyboard's Amiga period (856 = C-1 = note 49).
+    int best = 1;
+    for (int n = 1; n < (int)(sizeof(syn_periods) / sizeof(syn_periods[0])); n++) {
+        if (abs((int)syn_periods[n] - period) < abs((int)syn_periods[best] - period)) best = n;
+    }
+
+    // A note row on voice 0, started by play_row like the song does; no position transpose.
+    v->note = (uint8_t)best;
+    v->instrument = (uint8_t)(instrument + 1);
+    v->arpeggio = 0;
+    v->effect = SYN_EFFECT_NONE;
+    v->effect_arg = 0;
+    v->new_volume = 0;
+    v->note_transpose = 0;
+    v->sound_transpose = 0;
+    v->previous_transposed_note = v->transposed_note = (uint8_t)best;
+    play_row(module, v, ch);
+    return best;
 }
 
 int syn_subsong_count(const SynModule* module) {
