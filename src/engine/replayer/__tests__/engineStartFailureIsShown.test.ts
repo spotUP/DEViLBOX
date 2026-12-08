@@ -20,7 +20,7 @@ const fakeEngine = (() => {
     output: { context, gain, connect() {}, disconnect() {} },
     ready: async () => {},
     loadTune: async () => { if (failure.err) throw failure.err; },
-    play: vi.fn(), stop: vi.fn(), pause: vi.fn(), setGrid: vi.fn(), onPositionUpdate: () => () => {},
+    play: vi.fn(), stop: vi.fn(), pause: vi.fn(), setGrid: vi.fn(), setPatternLoop: vi.fn(), onPositionUpdate: () => () => {},
   };
 })();
 

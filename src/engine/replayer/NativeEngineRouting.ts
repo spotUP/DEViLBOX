@@ -901,7 +901,7 @@ export async function startNativeEngines(
           const detector = new SilenceDetector(instance.output.context);
           detector.start(instance.output, instance.output, () => {
             void onNativeSongSilence(desc.key, instance, detector);
-          }, silenceIsNotTheSongs);
+          }, silenceIsNotTheSongs, (instance as { getWorkletNode?(): AudioWorkletNode | null }).getWorkletNode?.());
           activeSilenceDetectors.set(desc.synthType, detector);
         }
       } else {

@@ -9,6 +9,8 @@
  * that loop infinitely and have no song-end signal.
  */
 
+import { dubOutputBaseOf } from '@/engine/tone/dubOutputBase';
+
 const SILENCE_THRESHOLD = 0.0005;  // RMS below this = silence
 const SILENCE_DURATION_S = 5;      // seconds of silence before triggering
 const FADE_DURATION_S = 2;         // fade-out length
@@ -25,6 +27,9 @@ export class SilenceDetector {
   private isSilencedUpstream: (() => boolean) | null = null;
   private gainNode: GainNode | null = null;
   private source: AudioNode | null = null;
+  /** Worklet whose isolation outputs (1 .. dub base - 1) are tapped too. */
+  private isolationNode: AudioNode | null = null;
+  private isolationOutputs: number[] = [];
   /** The output's gain before the fade, for resume(). */
   private gainBeforeFade = 1;
   private sampleRate: number;
@@ -46,7 +51,13 @@ export class SilenceDetector {
    * That is not the song ending: a mute-all stopped `fireworks ii.fred`
    * (`silence detected - stopping`, unmute stayed at 0; 2026-10-04).
    */
-  start(source: AudioNode, gainNode: GainNode, onSilence: () => void, isSilencedUpstream?: () => boolean): void {
+  /**
+   * `isolationNode`: the engine's worklet. Channels routed to a per-channel
+   * effect slot leave the main output for outputs 1 .. dub base - 1, so the
+   * main output alone goes silent while the song plays (amsyntdemo.mod with
+   * a channel-routed master FX preset stopped after 7 s, 2026-12-09).
+   */
+  start(source: AudioNode, gainNode: GainNode, onSilence: () => void, isSilencedUpstream?: () => boolean, isolationNode?: AudioNode | null): void {
     this.stop();
     this.source = source;
     this.gainNode = gainNode;
@@ -58,6 +69,15 @@ export class SilenceDetector {
 
     // Tap the source (analyser doesn't produce output, just monitors)
     source.connect(this.analyser);
+    this.isolationNode = isolationNode ?? null;
+    this.isolationOutputs = [];
+    if (isolationNode) {
+      const last = Math.min(dubOutputBaseOf(isolationNode), isolationNode.numberOfOutputs);
+      for (let i = 1; i < last; i++) {
+        isolationNode.connect(this.analyser, i);
+        this.isolationOutputs.push(i);
+      }
+    }
 
     this.intervalId = setInterval(() => this.poll(), POLL_INTERVAL_MS);
   }
@@ -71,6 +91,10 @@ export class SilenceDetector {
     // (source -> analyser) is held by the source, which keeps every
     // detector's analyser alive for as long as the engine output lives.
     try { this.source?.disconnect(this.analyser); } catch { /* not connected */ }
+    for (const i of this.isolationOutputs) {
+      try { this.isolationNode?.disconnect(this.analyser, i); } catch { /* not connected */ }
+    }
+    this.isolationOutputs = [];
     try { this.analyser.disconnect(); } catch { /* already disconnected */ }
     this.silentSamples = 0;
     this.triggered = false;
@@ -144,7 +168,7 @@ export class SilenceDetector {
     const now = gainNode.context.currentTime;
     gainNode.gain.cancelScheduledValues(now);
     gainNode.gain.setValueAtTime(this.gainBeforeFade, now);
-    this.start(source, gainNode, onSilence, this.isSilencedUpstream ?? undefined);
+    this.start(source, gainNode, onSilence, this.isSilencedUpstream ?? undefined, this.isolationNode);
     this.hasSeenAudio = true;
   }
 
@@ -153,5 +177,6 @@ export class SilenceDetector {
     this.onSilence = null;  // Prevent pending setTimeout callbacks from firing
     this.gainNode = null;
     this.source = null;
+    this.isolationNode = null;
   }
 }
