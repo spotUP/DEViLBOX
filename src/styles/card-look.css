@@ -17,6 +17,16 @@
 @font-face { font-family: 'NecApc3'; src: url('/fonts/nec-apc3.ttf') format('truetype'); font-display: swap; }
 @font-face { font-family: 'IbmVga8x16'; src: url('/fonts/ibm-vga-8x16.ttf') format('truetype'); font-display: swap; }
 @font-face { font-family: 'TopazUnicode'; src: url('/fonts/topaz-unicode-ks13.ttf') format('truetype'); font-display: swap; }
+/* Large faces: each font above redrawn at 2x (tools/bitmap-font/build_big_faces.py); cardLooks.ts sets --ft-font-large. */
+@font-face { font-family: 'PS2PBig'; src: url('/fonts/ps2p-big.ttf') format('truetype'); font-display: swap; }
+@font-face { font-family: 'X16PetsciiBig'; src: url('/fonts/pet-big.ttf') format('truetype'); font-display: swap; }
+@font-face { font-family: 'Atari8Big'; src: url('/fonts/atari8-big.ttf') format('truetype'); font-display: swap; }
+@font-face { font-family: 'AtariSTBig'; src: url('/fonts/atarist-big.ttf') format('truetype'); font-display: swap; }
+@font-face { font-family: 'ZXSpectrumBig'; src: url('/fonts/zx-big.ttf') format('truetype'); font-display: swap; }
+@font-face { font-family: 'MSX1Big'; src: url('/fonts/msx-big.ttf') format('truetype'); font-display: swap; }
+@font-face { font-family: 'NecApc3Big'; src: url('/fonts/nec-big.ttf') format('truetype'); font-display: swap; }
+@font-face { font-family: 'IbmVga8x16Big'; src: url('/fonts/vga-big.ttf') format('truetype'); font-display: swap; }
+@font-face { font-family: 'TopazUnicodeBig'; src: url('/fonts/topaz-big.ttf') format('truetype'); font-display: swap; }
 
 /* Machines with one letter case (Commodore 64 screen codes). */
 [data-format-treatments~="pixelFont"] body {

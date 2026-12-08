@@ -8,6 +8,7 @@
  * The lens is the row that holds the position list, the pattern and the instrument list.
  */
 @font-face { font-family: 'Unscii8'; src: url('/fonts/unscii-8.ttf') format('truetype'); font-display: swap; }
+@font-face { font-family: 'Unscii8Big'; src: url('/fonts/unscii-big.ttf') format('truetype'); font-display: swap; } /* 2x face, deviceLooks.ts */
 
 [data-format-device] {
   --ft-pitch: 2px; --ft-gap: 1px; --ft-cx: 10px; --ft-lt: 20px; --ft-lx: 26px; --ft-lb: 16px;

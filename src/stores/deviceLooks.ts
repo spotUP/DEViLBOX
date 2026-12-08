@@ -6,7 +6,7 @@
  * Case, lens, dot matrix and buttons: src/styles/device-look.css, keyed on the
  * `data-format-device` attribute that applyTheme sets from `layers.device`.
  */
-import type { FormatThemeDescriptor, FormatThemeDevice, FormatThemeRegistry } from './formatTheme';
+import type { FormatThemeDescriptor, FormatThemeDevice, FormatThemeLayers, FormatThemeRegistry } from './formatTheme';
 
 /** One card of the mock, with the mock's own key names. */
 export interface DeviceCard {
@@ -21,6 +21,14 @@ export interface DeviceCard {
 }
 
 const FONT = "'Unscii8', monospace";
+/** `big`: Unscii redrawn at 2x (tools/bitmap-font/build_big_faces.py; @font-face in device-look.css). */
+const DEVICE_FONT: NonNullable<FormatThemeLayers['font']> = {
+  family: FONT, cellPx: 8, rowPx: 12, url: '/fonts/unscii-8.ttf', big: { family: "'Unscii8Big', " + FONT, url: '/fonts/unscii-big.ttf' },
+};
+
+/** Large text in the look's redrawn face at 2x (src/index.css large-text rule): one font pixel stays one screen pixel. */
+export const largeFontVars = (font: NonNullable<FormatThemeLayers['font']>): Record<`--ft-${string}`, string> =>
+  (font.big ? { '--ft-font-large': font.big.family, '--ft-font-large-scale': '2' } : {});
 
 export function look(device: FormatThemeDevice, c: DeviceCard): FormatThemeDescriptor {
   return {
@@ -44,8 +52,8 @@ export function look(device: FormatThemeDevice, c: DeviceCard): FormatThemeDescr
     layers: {
       device,
       treatments: [...(c.strict ? ['strict' as const] : []), 'lcdGhost', 'dotMatrix', ...(c.sideBg ? ['sideList' as const] : [])],
-      font: { family: FONT, cellPx: 8, rowPx: 12, url: '/fonts/unscii-8.ttf' },
-      cssVars: { '--ft-scope-trace': c.note, ...(c.sideBg ? { '--ft-side-bg': c.sideBg } : {}) }, // channel scopes: trace in the pattern's note colour (TrackScopesStrip)
+      font: DEVICE_FONT,
+      cssVars: { ...largeFontVars(DEVICE_FONT), '--ft-scope-trace': c.note, ...(c.sideBg ? { '--ft-side-bg': c.sideBg } : {}) }, // channel scopes: trace in the pattern's note colour (TrackScopesStrip)
     },
   };
 }

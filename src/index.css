@@ -2814,9 +2814,10 @@ button[class*="rounded"] {
  * Large text (was 16 px or more: Tailwind text-base and up, text-[16px] and up)
  * is drawn 2x only in a look that names a face redrawn for the 2x size in
  * --ft-font-large plus --ft-font-large-scale: 2 (ProTracker 2.3: PT2Big, one
- * font pixel = one screen pixel). Every other bitmap look keeps large text at
- * its native cell (scale 1): scaling the cell face would make each font pixel
- * 2x2 screen pixels, bigger than the body text's (owner 2026-12-08).
+ * font pixel = one screen pixel; the other bitmap looks: their faces redrawn by
+ * tools/bitmap-font/build_big_faces.py, set in cardLooks.ts / deviceLooks.ts).
+ * A look without one keeps large text at its native cell (scale 1): scaling
+ * the cell face would make each font pixel 2x2 screen pixels (owner 2026-12-08).
  * Children without a size class of their own follow the large parent, as they
  * would by inheritance. Sizes between 8 and 16 stay at 8.
  * shortcut: a small-size wrapper inside large text does not pass 8px to its unclassed children; give those the class if it shows.

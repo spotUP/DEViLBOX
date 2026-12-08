@@ -37,3 +37,5 @@ The following components are in the public domain:
 | ISO charset (PXLfont)                     | `charset`    | public domain |
 | Keyboard tables                           | `keymap`     | public domain |
 | Machine Language Monitor                  | `monitor`    | public domain |
+
+Derived: pet-big.ttf, the same glyphs redrawn at 2x by tools/bitmap-font/build_big_faces.py (DEViLBOX), under this same licence.

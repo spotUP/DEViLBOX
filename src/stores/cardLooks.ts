@@ -14,7 +14,7 @@
  * mock, as the mock draws them.
  */
 import { CARD_FALLBACKS, CARD_KEYS, CARD_LOGOS, CARD_STRUCTURES } from '@generated/formatThemePalettes';
-import { look, type DeviceCard } from './deviceLooks';
+import { largeFontVars, look, type DeviceCard } from './deviceLooks';
 import type { FormatThemeDescriptor, FormatThemeLayers, FormatThemeRegistry, FormatThemeTreatment } from './formatTheme';
 
 type CardFont = 'pt' | 'ps2p' | 'pet' | 'atari8' | 'atarist' | 'zx' | 'msx' | 'nec' | 'vga' | 'topaz' | 'unscii' | 'x68k' | 'pc98' | 'towns' | 'mono';
@@ -59,18 +59,20 @@ const MONO = 'ui-monospace, Menlo, monospace';
  * (thoughts/shared/design/editor-palettes/fonts/FONT_SOURCES.md; licences beside the files in public/fonts).
  * `nec` stands in for the X68000 card too: its own font (x68k-cgrom8.ttf) has no licence.
  */
+/** `big`: the face redrawn at 2x (tools/bitmap-font/build_big_faces.py; @font-face in card-look.css) for large text. */
+const big = (name: string, file: string, cell: string) => ({ family: `'${name}', '${cell}', monospace`, url: `/fonts/${file}-big.ttf` });
 const FONTS: Record<Exclude<CardFont, 'mono'>, LayerFont> = {
-  pt: { family: "'PT2', monospace", cellPx: 8, rowPx: 12, url: '/fonts/pt2.ttf' }, // @font-face in pt23-look.css
-  ps2p: { family: "'PressStart2P', monospace", cellPx: 8, rowPx: 12, url: '/fonts/pressstart2p.ttf' },
-  pet: { family: "'X16Petscii', monospace", cellPx: 8, rowPx: 12, uppercase: true, url: '/fonts/x16-petscii.ttf' },
-  atari8: { family: "'Atari8', monospace", cellPx: 8, rowPx: 12, url: '/fonts/atari8.ttf' },
-  atarist: { family: "'AtariST', monospace", cellPx: 16, rowPx: 16, url: '/fonts/atarist.ttf' },
-  zx: { family: "'ZXSpectrum', monospace", cellPx: 16, rowPx: 16, url: '/fonts/zxspectrum.ttf' },
-  msx: { family: "'MSX1', monospace", cellPx: 8, rowPx: 12, url: '/fonts/msx.woff2' },
-  nec: { family: "'NecApc3', monospace", cellPx: 8, rowPx: 12, url: '/fonts/nec-apc3.ttf' },
-  vga: { family: "'IbmVga8x16', monospace", cellPx: 16, rowPx: 16, url: '/fonts/ibm-vga-8x16.ttf' },
-  topaz: { family: "'TopazUnicode', monospace", cellPx: 16, rowPx: 16, url: '/fonts/topaz-unicode-ks13.ttf' },
-  unscii: { family: "'Unscii8', monospace", cellPx: 8, rowPx: 12, url: '/fonts/unscii-8.ttf' },
+  pt: { family: "'PT2', monospace", cellPx: 8, rowPx: 12, url: '/fonts/pt2.ttf', big: { family: "'PT2Big', 'PT2', monospace", url: '/fonts/pt2-big.ttf' } }, // @font-face in pt23-look.css, pt23-components.css
+  ps2p: { family: "'PressStart2P', monospace", cellPx: 8, rowPx: 12, url: '/fonts/pressstart2p.ttf', big: big('PS2PBig', 'ps2p', 'PressStart2P') },
+  pet: { family: "'X16Petscii', monospace", cellPx: 8, rowPx: 12, uppercase: true, url: '/fonts/x16-petscii.ttf', big: big('X16PetsciiBig', 'pet', 'X16Petscii') },
+  atari8: { family: "'Atari8', monospace", cellPx: 8, rowPx: 12, url: '/fonts/atari8.ttf', big: big('Atari8Big', 'atari8', 'Atari8') },
+  atarist: { family: "'AtariST', monospace", cellPx: 16, rowPx: 16, url: '/fonts/atarist.ttf', big: big('AtariSTBig', 'atarist', 'AtariST') },
+  zx: { family: "'ZXSpectrum', monospace", cellPx: 16, rowPx: 16, url: '/fonts/zxspectrum.ttf', big: big('ZXSpectrumBig', 'zx', 'ZXSpectrum') },
+  msx: { family: "'MSX1', monospace", cellPx: 8, rowPx: 12, url: '/fonts/msx.woff2', big: big('MSX1Big', 'msx', 'MSX1') },
+  nec: { family: "'NecApc3', monospace", cellPx: 8, rowPx: 12, url: '/fonts/nec-apc3.ttf', big: big('NecApc3Big', 'nec', 'NecApc3') },
+  vga: { family: "'IbmVga8x16', monospace", cellPx: 16, rowPx: 16, url: '/fonts/ibm-vga-8x16.ttf', big: big('IbmVga8x16Big', 'vga', 'IbmVga8x16') },
+  topaz: { family: "'TopazUnicode', monospace", cellPx: 16, rowPx: 16, url: '/fonts/topaz-unicode-ks13.ttf', big: big('TopazUnicodeBig', 'topaz', 'TopazUnicode') },
+  unscii: { family: "'Unscii8', monospace", cellPx: 8, rowPx: 12, url: '/fonts/unscii-8.ttf', big: big('Unscii8Big', 'unscii', 'Unscii8') },
   // shortcut: the X68000, PC-98 and FM Towns cards have no font file in public/fonts, `nec` stands in; give each its own entry when a licensed file lands.
   get x68k() { return this.nec; },
   get pc98() { return this.nec; },
@@ -90,6 +92,7 @@ function layersOf(s: CardStructure): FormatThemeLayers {
     cssVars['--ft-font-px'] = `${font.cellPx}px`;
     cssVars['--ft-font-row'] = `${font.rowPx ?? font.cellPx}px`;
     if (font.uppercase) cssVars['--ft-case'] = 'uppercase';
+    Object.assign(cssVars, largeFontVars(font));
   }
   if (s.btnBg || s.btnBorder || s.btnText) {
     treatments.push('buttonFace');

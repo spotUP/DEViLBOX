@@ -7,3 +7,5 @@ https://savannah.gnu.org/projects/unifont/ for more.
 
 
 unscii-8.ttf is not one of the GPL-derived files listed above.
+
+Derived: unscii-big.ttf, the same glyphs redrawn at 2x by tools/bitmap-font/build_big_faces.py (DEViLBOX), under this same licence.
