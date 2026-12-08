@@ -15,20 +15,8 @@ import { AVAILABLE_EFFECTS, type AvailableEffect } from '@/constants/unifiedEffe
 import { buildEffectConfigFromAvailable } from '@/lib/effects/buildEffectConfigFromAvailable';
 import { useAudioStore } from '@/stores/useAudioStore';
 import { useAuthStore } from '@/stores/useAuthStore';
-import { pushToCloud } from '@/lib/cloudSync';
-import { SYNC_KEYS } from '@/hooks/useCloudSync';
+import { useMasterFxUserPresetStore, type UserMasterFxPreset } from '@/stores/useMasterFxUserPresetStore';
 import type { EffectConfig, AudioEffectType } from '@typedefs/instrument';
-
-// ── User preset types ────────────────────────────────────────────────────────
-
-interface UserMasterFxPreset {
-  name: string;
-  effects: EffectConfig[];
-  /** The make-up gain the chain was saved with, dB (absent in presets saved before 2026-10-08: none). */
-  gainCompensationDb?: number;
-}
-
-const USER_PRESETS_KEY = 'master-fx-user-presets';
 
 // ── Category order (DJ first for DJ view) ────────────────────────────────────
 
@@ -120,30 +108,8 @@ export const DJFxQuickPresets: React.FC = () => {
 
   // ── Local user presets ───────────────────────────────────────────────────
 
-  const getUserPresets = useCallback((): UserMasterFxPreset[] => {
-    try {
-      const stored = localStorage.getItem(USER_PRESETS_KEY);
-      if (!stored) return [];
-      const parsed = JSON.parse(stored);
-      if (!Array.isArray(parsed)) return [];
-      return parsed.filter(
-        (p: unknown): p is UserMasterFxPreset =>
-          p !== null &&
-          typeof p === 'object' &&
-          typeof (p as UserMasterFxPreset).name === 'string' &&
-          Array.isArray((p as UserMasterFxPreset).effects),
-      );
-    } catch {
-      return [];
-    }
-  }, []);
-
-  const [userPresets, setUserPresets] = useState<UserMasterFxPreset[]>(getUserPresets);
-
-  // Refresh user presets when dropdown opens (picks up saves from MasterEffectsPanel)
-  useEffect(() => {
-    if (isOpen) setUserPresets(getUserPresets());
-  }, [isOpen, getUserPresets]);
+  const userPresets = useMasterFxUserPresetStore((s) => s.presets);
+  const deletePreset = useMasterFxUserPresetStore((s) => s.deletePreset);
 
   // ── Active preset detection (driven by the live master FX chain) ────────
   // Derived rather than stored: the button must reflect whatever preset is
@@ -172,12 +138,6 @@ export const DJFxQuickPresets: React.FC = () => {
     }
     return null;
   }, [masterEffects, userPresets]);
-
-  // ── Server sync helper (uses centralized cloudSync) ─────────────────────
-
-  const syncToServer = useCallback((presets: UserMasterFxPreset[]) => {
-    pushToCloud(SYNC_KEYS.MASTER_FX_PRESETS, presets).catch((err) => console.warn('FX preset cloud sync failed:', err));
-  }, []);
 
   // ── Apply preset with beat-synced crossfade ──────────────────────────────
 
@@ -216,15 +176,11 @@ export const DJFxQuickPresets: React.FC = () => {
   );
 
   const deleteUserPreset = useCallback(
-    async (name: string, e: React.MouseEvent) => {
+    (name: string, e: React.MouseEvent) => {
       e.stopPropagation();
-      const updated = getUserPresets().filter((p) => p.name !== name);
-      localStorage.setItem(USER_PRESETS_KEY, JSON.stringify(updated));
-      setUserPresets(updated);
-      // Sync to server
-      await syncToServer(updated);
+      deletePreset(name);
     },
-    [getUserPresets, syncToServer],
+    [deletePreset],
   );
 
   const clearPresets = useCallback(() => {

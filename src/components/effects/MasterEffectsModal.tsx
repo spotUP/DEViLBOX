@@ -40,6 +40,7 @@ import { useClickOutside } from '@hooks/useClickOutside';
 import { EffectParameterEditor } from './EffectParameterEditor';
 import { sidechainKeyOptions } from './sidechainKeyOptions';
 import { MasterPresetMenu } from './MasterPresetMenu';
+import { useMasterFxUserPresetStore, type UserMasterFxPreset } from '@stores/useMasterFxUserPresetStore';
 import { matchMasterPresetName, masterPresetButtonLabel } from './masterPresetSearch';
 import { EFFECT_ENCLOSURE } from './VisualEffectEditors';
 import type { AvailableEffect } from '@constants/unifiedEffects';
@@ -47,16 +48,6 @@ import { EffectBrowser } from './EffectBrowser';
 import { buildEffectConfigFromAvailable } from '@/lib/effects/buildEffectConfigFromAvailable';
 import { MASTER_FX_TARGET, fxChainActions, useFxChainEffects, type FxChainTarget } from './fxChainTarget';
 import { Button } from '../ui/Button';
-
-// User preset storage key
-const USER_MASTER_FX_PRESETS_KEY = 'master-fx-user-presets';
-
-interface UserMasterFxPreset {
-  name: string;
-  effects: EffectConfig[];
-  /** The make-up gain the chain was saved with, dB (absent in presets saved before 2026-10-08: none). */
-  gainCompensationDb?: number;
-}
 
 // AVAILABLE_EFFECTS now imported from unifiedEffects.ts (60 total: 23 Tone.js + 37 Neural)
 
@@ -123,43 +114,19 @@ export const MasterEffectsModal: React.FC<MasterEffectsModalProps> = ({ isOpen, 
     })
   );
 
-  // Get user presets from localStorage with validation
-  const getUserPresets = useCallback((): UserMasterFxPreset[] => {
-    try {
-      const stored = localStorage.getItem(USER_MASTER_FX_PRESETS_KEY);
-      if (!stored) return [];
-
-      const parsed = JSON.parse(stored);
-      // Validate structure: must be array of objects with name and effects
-      if (!Array.isArray(parsed)) return [];
-
-      return parsed.filter(
-        (p): p is UserMasterFxPreset =>
-          p !== null &&
-          typeof p === 'object' &&
-          typeof p.name === 'string' &&
-          Array.isArray(p.effects)
-      );
-    } catch {
-      return [];
-    }
-  }, []);
+  const userPresets = useMasterFxUserPresetStore((s) => s.presets);
+  const savePreset = useMasterFxUserPresetStore((s) => s.savePreset);
+  const handleDeleteUserPreset = useMasterFxUserPresetStore((s) => s.deletePreset);
 
   // Save current settings as user preset
   const handleSavePreset = useCallback(() => {
     if (!presetName.trim()) return;
 
-    const userPresets = getUserPresets();
-    userPresets.push({
-      name: presetName.trim(),
-      gainCompensationDb: useAudioStore.getState().presetGainCompensationDb,
-      effects: masterEffects.map(fx => ({ ...fx })),
-    });
-    localStorage.setItem(USER_MASTER_FX_PRESETS_KEY, JSON.stringify(userPresets));
+    savePreset(presetName, masterEffects, useAudioStore.getState().presetGainCompensationDb);
 
     setPresetName('');
     setShowSaveDialog(false);
-  }, [presetName, masterEffects, getUserPresets]);
+  }, [presetName, masterEffects, savePreset]);
 
   // Load a factory preset — the menu stays open so the owner can audition presets.
   const handleLoadPreset = useCallback((preset: MasterFxPreset) => {
@@ -183,12 +150,6 @@ export const MasterEffectsModal: React.FC<MasterEffectsModalProps> = ({ isOpen, 
   const handleClearEffects = useCallback(() => {
     chain.setAll([], 0);
   }, [chain.setAll]);
-
-  // Delete user preset
-  const handleDeleteUserPreset = useCallback((name: string) => {
-    const userPresets = getUserPresets().filter(p => p.name !== name);
-    localStorage.setItem(USER_MASTER_FX_PRESETS_KEY, JSON.stringify(userPresets));
-  }, [getUserPresets]);
 
   // Count neural effects for performance warning
   const neuralEffectCount = masterEffects.filter(fx => fx.category === 'neural').length;
@@ -236,8 +197,6 @@ export const MasterEffectsModal: React.FC<MasterEffectsModalProps> = ({ isOpen, 
   const handleWetChange = (effectId: string, wet: number) => {
     chain.update(effectId, { wet });
   };
-
-  const userPresets = getUserPresets();
 
   // Derive activePresetName from the current effects chain via fingerprinting
   // (shared with MasterEffectsPanel — see masterPresetSearch.ts).

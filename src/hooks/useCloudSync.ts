@@ -12,6 +12,7 @@ import { useEffect, useRef } from 'react';
 import { useAuthStore } from '@/stores/useAuthStore';
 import { pushToCloud, pullFromCloud } from '@/lib/cloudSync';
 import { usePresetStore } from '@/stores/usePresetStore';
+import { useMasterFxUserPresetStore, MASTER_FX_USER_PRESETS_KEY } from '@/stores/useMasterFxUserPresetStore';
 import type { UserPreset } from '@/stores/usePresetStore';
 import { useDJPlaylistStore, publishSharedPlaylists } from '@/stores/useDJPlaylistStore';
 import type { DJPlaylist } from '@/stores/useDJPlaylistStore';
@@ -134,8 +135,8 @@ export function useCloudSync(): void {
           }
         }
 
-        // ── 2. Master FX presets (already synced via DJFxQuickPresets, just ensure) ─
-        const localMasterFx = readLS('master-fx-user-presets');
+        // ── 2. Master FX presets (saves push from useMasterFxUserPresetStore; this merges at login) ─
+        const localMasterFx = readLS(MASTER_FX_USER_PRESETS_KEY);
         if (localMasterFx && Array.isArray(localMasterFx) && localMasterFx.length > 0) {
           const remote = await pullFromCloud(SYNC_KEYS.MASTER_FX_PRESETS);
           if (!remote?.data) {
@@ -149,7 +150,8 @@ export function useCloudSync(): void {
                 merged.push(local);
               }
             }
-            writeLS('master-fx-user-presets', merged);
+            writeLS(MASTER_FX_USER_PRESETS_KEY, merged);
+            useMasterFxUserPresetStore.getState().reload();
             await pushToCloud(SYNC_KEYS.MASTER_FX_PRESETS, merged);
           }
         }

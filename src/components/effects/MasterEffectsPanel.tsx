@@ -30,6 +30,7 @@ import { Settings, Volume2, X, ChevronDown, Save } from 'lucide-react';
 import { MASTER_FX_PRESETS, type MasterFxPreset } from '@constants/fxPresets';
 import { useClickOutside } from '@hooks/useClickOutside';
 import { MasterPresetMenu } from './MasterPresetMenu';
+import { useMasterFxUserPresetStore, type UserMasterFxPreset } from '@stores/useMasterFxUserPresetStore';
 import { matchMasterPresetName, masterPresetButtonLabel } from './masterPresetSearch';
 import type { AvailableEffect } from '@constants/unifiedEffects';
 import { EffectBrowserModal } from './EffectBrowser';
@@ -217,16 +218,6 @@ export interface MasterEffectsPanelHandle {
   togglePresetMenu: () => void;
 }
 
-// User preset storage key
-const USER_MASTER_FX_PRESETS_KEY = 'master-fx-user-presets';
-
-interface UserMasterFxPreset {
-  name: string;
-  effects: EffectConfig[];
-  /** The make-up gain the chain was saved with, dB (absent in presets saved before 2026-10-08: none). */
-  gainCompensationDb?: number;
-}
-
 export const MasterEffectsPanel = forwardRef<MasterEffectsPanelHandle, MasterEffectsPanelProps>(({ hideHeader = false }, ref) => {
   const [showAddMenu, setShowAddMenu] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -289,53 +280,19 @@ export const MasterEffectsPanel = forwardRef<MasterEffectsPanelHandle, MasterEff
     }
   }, [flushStoreUpdates]);
 
-  // Get user presets from localStorage with validation
-  const getUserPresets = useCallback((): UserMasterFxPreset[] => {
-    try {
-      const stored = localStorage.getItem(USER_MASTER_FX_PRESETS_KEY);
-      if (!stored) return [];
-
-      const parsed = JSON.parse(stored);
-      // Validate structure: must be array of objects with name and effects
-      if (!Array.isArray(parsed)) return [];
-
-      return parsed.filter(
-        (p): p is UserMasterFxPreset =>
-          p !== null &&
-          typeof p === 'object' &&
-          typeof p.name === 'string' &&
-          Array.isArray(p.effects)
-      );
-    } catch {
-      return [];
-    }
-  }, []);
-
-  // Sync user presets to server (uses centralized cloudSync)
-  const syncPresetsToServer = useCallback((presets: UserMasterFxPreset[]) => {
-    import('@/lib/cloudSync').then(({ pushToCloud }) => {
-      import('@/hooks/useCloudSync').then(({ SYNC_KEYS }) => {
-        pushToCloud(SYNC_KEYS.MASTER_FX_PRESETS, presets).catch((err) => console.warn('FX preset cloud sync failed:', err));
-      });
-    });
-  }, []);
+  const userPresets = useMasterFxUserPresetStore((s) => s.presets);
+  const savePreset = useMasterFxUserPresetStore((s) => s.savePreset);
+  const handleDeleteUserPreset = useMasterFxUserPresetStore((s) => s.deletePreset);
 
   // Save current settings as user preset
   const handleSavePreset = useCallback(() => {
     if (!presetName.trim()) return;
 
-    const userPresets = getUserPresets();
-    userPresets.push({
-      name: presetName.trim(),
-      gainCompensationDb: useAudioStore.getState().presetGainCompensationDb,
-      effects: masterEffects.map(fx => ({ ...fx })), // Clone the effects
-    });
-    localStorage.setItem(USER_MASTER_FX_PRESETS_KEY, JSON.stringify(userPresets));
-    syncPresetsToServer(userPresets);
+    savePreset(presetName, masterEffects, useAudioStore.getState().presetGainCompensationDb);
 
     setPresetName('');
     setShowSaveDialog(false);
-  }, [presetName, masterEffects, getUserPresets, syncPresetsToServer]);
+  }, [presetName, masterEffects, savePreset]);
 
   // Load a factory preset — the menu stays open so the owner can audition presets.
   const handleLoadPreset = useCallback((preset: MasterFxPreset) => {
@@ -359,15 +316,6 @@ export const MasterEffectsPanel = forwardRef<MasterEffectsPanelHandle, MasterEff
   const handleClearEffects = useCallback(() => {
     setMasterEffects([], 0);
   }, [setMasterEffects]);
-
-  // Delete user preset
-  const handleDeleteUserPreset = useCallback((name: string) => {
-    const userPresets = getUserPresets().filter(p => p.name !== name);
-    localStorage.setItem(USER_MASTER_FX_PRESETS_KEY, JSON.stringify(userPresets));
-    syncPresetsToServer(userPresets);
-  }, [getUserPresets, syncPresetsToServer]);
-
-  const userPresets = getUserPresets();
 
   // Derive activePresetName from the current effects chain via fingerprinting
   // (survives reloads, manual edits, cloud sync — matches DJFxQuickPresets pattern).

@@ -71,22 +71,6 @@ export function setupCloudSyncSubscribers(): void {
     });
   });
 
-  // ── Master FX user presets ──────────────────────────────────────────────
-
-  // Watch for localStorage changes (from MasterEffectsPanel save/delete)
-  // We use a storage event listener since the master FX presets are managed
-  // via direct localStorage, not zustand.
-  if (typeof window !== 'undefined') {
-    window.addEventListener('storage', (e) => {
-      if (e.key === 'master-fx-user-presets' && e.newValue) {
-        try {
-          const data = JSON.parse(e.newValue);
-          debouncedPush(SYNC_KEYS.MASTER_FX_PRESETS, data);
-        } catch { /* ignore parse errors */ }
-      }
-    });
-  }
-
   // ── Drum pads ───────────────────────────────────────────────────────────
 
   if (typeof window !== 'undefined') {

@@ -46,7 +46,8 @@ import { GENERATORS, type GeneratorType } from '@utils/patternGenerators';
 import type { ChannelData } from '@typedefs/tracker';
 import { useChannelAutomationParams } from '@hooks/useChannelAutomationParams';
 import { CHANNEL_COLORS } from '@typedefs/tracker';
-import { MASTER_FX_PRESETS } from '@constants/fxPresets';
+import { MASTER_FX_PRESETS, type MasterFxPreset } from '@constants/fxPresets';
+import { useMasterFxUserPresetStore } from '@stores/useMasterFxUserPresetStore';
 import { notify } from '@stores/useNotificationStore';
 import { useFormatStore } from '@stores/useFormatStore';
 import { useGTUltraStore } from '@stores/useGTUltraStore';
@@ -138,9 +139,10 @@ export function useChannelMenuItems(
   })));
   const setChannelDubSend = useMixerStore((s) => s.setChannelDubSend);
 
-  const handleApplyChannelFxPreset = useCallback((presetName: string) => {
-    const preset = MASTER_FX_PRESETS.find(p => p.name === presetName);
-    if (!preset || !channel?.instrumentId) return;
+  const userFxPresets = useMasterFxUserPresetStore((s) => s.presets);
+
+  const handleApplyChannelFxPreset = useCallback((preset: Pick<MasterFxPreset, 'name' | 'effects'>) => {
+    if (!channel?.instrumentId) return;
 
     const effects = preset.effects.map((fx, index) => ({
       ...fx,
@@ -584,16 +586,25 @@ export function useChannelMenuItems(
             categories[cat].push(preset);
           });
 
-          // Convert to menu items
-          return Object.keys(categories).sort().map(category => ({
+          // Convert to menu items, the owner's saved presets first
+          const userGroup: MenuItemType[] = userFxPresets.length === 0 ? [] : [{
+            id: 'fx-cat-user-presets',
+            label: 'User Presets',
+            submenu: userFxPresets.map(preset => ({
+              id: `fx-user-preset-${preset.name.replace(/\s+/g, '-')}`,
+              label: preset.name,
+              onClick: () => handleApplyChannelFxPreset(preset),
+            })),
+          }];
+          return [...userGroup, ...Object.keys(categories).sort().map(category => ({
             id: `fx-cat-${category.toLowerCase()}`,
             label: category,
             submenu: categories[category].map(preset => ({
               id: `fx-preset-${preset.name.replace(/\s+/g, '-')}`,
               label: preset.name,
-              onClick: () => handleApplyChannelFxPreset(preset.name),
+              onClick: () => handleApplyChannelFxPreset(preset),
             }))
-          }));
+          }))];
         })(),
       },
       { type: 'divider' },
@@ -873,6 +884,7 @@ export function useChannelMenuItems(
     setActiveParameter,
     removeCurve,
     handleApplyChannelFxPreset,
+    userFxPresets,
     automationParams,
     registerParamMenuItems,
     setChannelDubSend,
