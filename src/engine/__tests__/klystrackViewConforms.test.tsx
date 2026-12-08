@@ -65,6 +65,7 @@ import { useFormatStore } from '@stores/useFormatStore';
 import { useTrackerStore } from '@stores/useTrackerStore';
 import { useTransportStore } from '@stores/useTransportStore';
 import { useOscilloscopeStore } from '@stores/useOscilloscopeStore';
+import { useUIStore } from '@stores/useUIStore';
 
 const SONG = 'public/data/songs/klystrack/Ocean Loader III.kt';
 
@@ -111,13 +112,13 @@ describe('the klystrack view', () => {
     expect(native.sequences.some((s) => s.entries.length > 1), 'the engine song data reached the store').toBe(true);
     expect(native.instruments[0]?.fm, 'one builder: instruments carry their FM block').toBeTruthy();
 
-    // No per-view transport, export or instrument surface; exactly one order matrix, never collapsed by the view.
+    // No per-view transport, export or instrument surface; exactly one order matrix, expanded, collapse via the shared UI-store flag.
     const buttons = [...view.container.querySelectorAll('button')].map((b) => b.textContent ?? '');
     expect(buttons.filter((t) => /play|stop|export|inst/i.test(t)), `view buttons: ${buttons.join(', ')}`).toEqual([]);
     expect(view.container.textContent ?? '').not.toMatch(/collapsed/i);
     expect(captured.matrixMounted, 'exactly one order matrix').toBe(1);
     expect(captured.matrix!.collapsed ?? false).toBe(false);
-    expect(captured.matrix!.onToggleCollapse, 'collapse is not owned by the view').toBeUndefined();
+    expect(captured.matrix!.onToggleCollapse, 'collapse is the shared UI-store toggle, not view state').toBe(useUIStore.getState().toggleOrderMatrixCollapsed);
     expect(captured.gridMounted, 'one pattern grid').toBe(1);
     expect(captured.grid[captured.grid.length - 1].hideVUMeters ?? false, 'the grid keeps its channel VU meters').toBe(false);
 

@@ -27,8 +27,8 @@ function makeChannelColumn(name: string): ColumnDef {
     charWidth: 2,
     type: 'hex',
     hexDigits: 2,
-    color: '#e0e0e0',
-    emptyColor: '#444',
+    color: 'var(--color-text)',
+    emptyColor: 'var(--color-border-light)',
     emptyValue: undefined, // All values meaningful (0x00 = pattern 0)
     formatter: formatHex2,
   };
@@ -57,7 +57,7 @@ export const FurnaceOrderEditor: React.FC<Props> = ({
 
   // One shared column def (all channels use the same 2-digit hex column)
   const formatColumns = useMemo<ColumnDef[]>(() => {
-    return [{ key: 'order', label: 'Value', headerChars: headerChars('Value'), charWidth: 2, type: 'hex', hexDigits: 2, color: '#e0e0e0', emptyColor: '#444', emptyValue: undefined, formatter: formatHex2 }];
+    return [{ key: 'order', label: 'Value', headerChars: headerChars('Value'), charWidth: 2, type: 'hex', hexDigits: 2, color: 'var(--color-text)', emptyColor: 'var(--color-border-light)', emptyValue: undefined, formatter: formatHex2 }];
   }, []);
 
   // Build FormatChannel[] — one channel per Furnace channel

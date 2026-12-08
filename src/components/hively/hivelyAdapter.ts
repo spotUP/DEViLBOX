@@ -154,7 +154,8 @@ export const HIVELY_PERFLIST_COLUMNS: ColumnDef[] = [
   },
   {
     key: 'fixed',
-    label: 'F',
+    label: 'Fixed',
+    headerChars: headerChars('Fixed'),
     charWidth: 1,
     type: 'hex',
     color: '#ffcc00',       // Bright yellow — fixed/lock flag
@@ -165,7 +166,8 @@ export const HIVELY_PERFLIST_COLUMNS: ColumnDef[] = [
   },
   {
     key: 'waveform',
-    label: 'Wav',
+    label: 'Waveform',
+    headerChars: headerChars('Waveform'),
     charWidth: 3,
     type: 'hex',
     color: '#66ccff',       // Light blue — waveform
@@ -176,7 +178,8 @@ export const HIVELY_PERFLIST_COLUMNS: ColumnDef[] = [
   },
   {
     key: 'fx1',
-    label: 'Fx1',
+    label: 'Effect 1',
+    headerChars: headerChars('Effect 1'),
     charWidth: 1,
     type: 'hex',
     color: '#ffaa44',       // Orange — effect 1
@@ -187,7 +190,8 @@ export const HIVELY_PERFLIST_COLUMNS: ColumnDef[] = [
   },
   {
     key: 'fxParam1',
-    label: 'P1',
+    label: 'Parameter 1',
+    headerChars: headerChars('Parameter 1'),
     charWidth: 2,
     type: 'hex',
     color: '#ffaa44',       // Orange — effect 1 param
@@ -198,7 +202,8 @@ export const HIVELY_PERFLIST_COLUMNS: ColumnDef[] = [
   },
   {
     key: 'fx2',
-    label: 'Fx2',
+    label: 'Effect 2',
+    headerChars: headerChars('Effect 2'),
     charWidth: 1,
     type: 'hex',
     color: '#bb88ff',       // Purple — effect 2
@@ -209,7 +214,8 @@ export const HIVELY_PERFLIST_COLUMNS: ColumnDef[] = [
   },
   {
     key: 'fxParam2',
-    label: 'P2',
+    label: 'Parameter 2',
+    headerChars: headerChars('Parameter 2'),
     charWidth: 2,
     type: 'hex',
     color: '#bb88ff',       // Purple — effect 2 param
