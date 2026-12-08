@@ -1208,7 +1208,7 @@ export class ToneEngine {
       'MusicLineSynth', 'JamCrackerSynth', 'MaxTraxSynth', 'PreTrackerSynth', 'FuturePlayerSynth',
       'TFMXSynth', 'FCSynth', 'C64SID',
       // WASM player-pool synths — each has a fixed-size pool, must dedup
-      'SoundMonSynth', 'SidMonSynth', 'SidMon1Synth', 'DigMugSynth', 'JxsSynth',
+      'SoundMonSynth', 'SidMonSynth', 'SidMon2Synth', 'SidMon1Synth', 'DigMugSynth', 'JxsSynth',
       'FredSynth', 'OctaMEDSynth',
       'HippelCoSoSynth', 'RobHubbardSynth', 'SteveTurnerSynth', 'HippelStSynth', 'MedleySynth',
       'DavidWhittakerSynth', 'SonicArrangerSynth',
@@ -1388,7 +1388,7 @@ export class ToneEngine {
   public async ensureWASMSynthsReady(configs: InstrumentConfig[], usage?: ReadonlyMap<number, ReadonlySet<number>>): Promise<void> {
     const wasmConfigs = configs.filter((c) => 
       ['TB303', 'Buzz3o3', 'V2', 'V2Speech', 'Sam', 'DECtalk', 'PinkTrombone', 'Synare', 'DubSiren', 'SpaceLaser', 'Furnace', 'HivelySynth', 'UADESynth', 'UADEEditableSynth', 'SymphonieSynth', 'MusicLineSynth',
-       'SoundMonSynth', 'SidMonSynth', 'DigMugSynth', 'JxsSynth', 'FCSynth', 'FredSynth', 'TFMXSynth',
+       'SoundMonSynth', 'SidMonSynth', 'SidMon2Synth', 'DigMugSynth', 'JxsSynth', 'FCSynth', 'FredSynth', 'TFMXSynth',
        'OctaMEDSynth', 'SidMon1Synth', 'HippelCoSoSynth', 'RobHubbardSynth', 'SteveTurnerSynth', 'HippelStSynth', 'MedleySynth', 'DavidWhittakerSynth',
        'SonicArrangerSynth', 'InStereo2Synth', 'InStereo1Synth', 'DeltaMusic1Synth', 'DeltaMusic2Synth',
        'StartrekkerAMSynth', 'SunVoxSynth', 'JamCrackerSynth', 'MaxTraxSynth', 'PreTrackerSynth', 'FuturePlayerSynth',
@@ -1403,7 +1403,7 @@ export class ToneEngine {
     const seenNativePlayers = new Set<string>();
     const deduped = wasmConfigs.filter(c => {
       if (c.synthType === 'HivelySynth' || c.synthType === 'UADESynth' || c.synthType === 'UADEEditableSynth' || c.synthType === 'SymphonieSynth' || c.synthType === 'MusicLineSynth' || c.synthType === 'JamCrackerSynth' || c.synthType === 'MaxTraxSynth' || c.synthType === 'PreTrackerSynth' || c.synthType === 'FuturePlayerSynth' || c.synthType === 'TFMXSynth' || c.synthType === 'FCSynth' || c.synthType === 'C64SID'
-        || c.synthType === 'SoundMonSynth' || c.synthType === 'SidMonSynth' || c.synthType === 'SidMon1Synth' || c.synthType === 'DigMugSynth' || c.synthType === 'JxsSynth'
+        || c.synthType === 'SoundMonSynth' || c.synthType === 'SidMonSynth' || c.synthType === 'SidMon2Synth' || c.synthType === 'SidMon1Synth' || c.synthType === 'DigMugSynth' || c.synthType === 'JxsSynth'
         || c.synthType === 'FredSynth' || c.synthType === 'OctaMEDSynth'
         || c.synthType === 'HippelCoSoSynth' || c.synthType === 'RobHubbardSynth' || c.synthType === 'SteveTurnerSynth' || c.synthType === 'HippelStSynth' || c.synthType === 'MedleySynth'
         || c.synthType === 'DavidWhittakerSynth' || c.synthType === 'SonicArrangerSynth'
@@ -2095,7 +2095,7 @@ export class ToneEngine {
       'TB303', 'Buzz3o3', 'V2', 'V2Speech', 'Sam', 'DECtalk', 'PinkTrombone', 'DubSiren', 'SpaceLaser', 'Synare', 'WAM',
       'TR808', 'TR909',
       'SonicArrangerSynth', 'InStereo2Synth', 'InStereo1Synth', 'JamCrackerSynth', 'MaxTraxSynth', 'PreTrackerSynth', 'FuturePlayerSynth',
-      'SoundMonSynth', 'SidMonSynth', 'SidMon1Synth',
+      'SoundMonSynth', 'SidMonSynth', 'SidMon2Synth', 'SidMon1Synth',
       'DigMugSynth', 'JxsSynth', 'DeltaMusic1Synth', 'DeltaMusic2Synth',
       'DeltaMusic1WasmSynth', 'DeltaMusic2WasmSynth', 'DigMugWasmSynth', 'InStereo2WasmSynth', 'SonicArrangerWasmSynth',
       'InStereo1WasmSynth', 'JxsWasmSynth', 'DavidWhittakerWasmSynth', 'FutureComposerWasmSynth',
@@ -2716,6 +2716,7 @@ export class ToneEngine {
       // UADE format-specific synths (per-note WASM synthesis)
       case 'SoundMonSynth':
       case 'SidMonSynth':
+      case 'SidMon2Synth':
       case 'DigMugSynth':
       case 'JxsSynth':
       case 'FCSynth':
