@@ -734,6 +734,7 @@ class FurnaceDispatchProcessor extends AudioWorkletProcessor {
       // ── Sequencer messages ──────────────────────────────
       case 'seqLoadSong': {
         if (!this.wasm) break;
+        this._noteStarts = null; // meter note-start counts restart per song
         // Reset sequencer state before loading (avoids stale dispatch handle crashes)
         this.sequencerActive = false;
         this.wasm.seqLoadSong(data.numChannels, data.patLen, data.ordersLen);
@@ -1030,6 +1031,8 @@ class FurnaceDispatchProcessor extends AudioWorkletProcessor {
         seqGetDivider: this.module._furnace_seq_get_divider,
         seqSetMute: this.module._furnace_seq_set_mute,
         seqTick: this.module._furnace_seq_tick,
+        seqGetKeyHit: this.module._furnace_seq_get_key_hit,
+        seqGetChanLevel: this.module._furnace_seq_get_chan_level,
         seqSetExtClock: this.module._furnace_seq_set_ext_clock,
         seqExtRow: this.module._furnace_seq_ext_row,
         seqGetOrder: this.module._furnace_seq_get_order,
@@ -1424,6 +1427,11 @@ class FurnaceDispatchProcessor extends AudioWorkletProcessor {
         if (this.sequencerActive && this.wasm.seqIsPlaying && this.wasm.seqIsPlaying()) {
           try {
             const pos = this.wasm.seqTick();
+            // Channel meters: count note starts (keyHit clears at each tick's start).
+            if (this.wasm.seqGetKeyHit) {
+              const ns = this._noteStarts || (this._noteStarts = new Array(64).fill(0));
+              for (let c = 0; c < ns.length; c++) if (this.wasm.seqGetKeyHit(c)) ns[c]++;
+            }
             // FF (stop song) or the last loop stopped the sequencer: the transport must stop too.
             if (!this.wasm.seqIsPlaying()) this.port.postMessage({ type: 'seqEnded' });
             this._lastSeqOrder = (pos >> 16) & 0xFFFF;
@@ -1471,6 +1479,12 @@ class FurnaceDispatchProcessor extends AudioWorkletProcessor {
           } catch { /* skip bad chip */ }
         }
         this.tickAccumulator -= this.samplesPerTick;
+      }
+      // ~47 Hz channel meter report: per-channel volume while a note holds, plus note-start counts.
+      if (this.sequencerActive && this._noteStarts && this.wasm.seqGetChanLevel && (this._meterBlocks = (this._meterBlocks || 0) + 1) % 8 === 0) {
+        const levels = new Array(this._noteStarts.length);
+        for (let c = 0; c < levels.length; c++) levels[c] = this.wasm.seqGetChanLevel(c);
+        this.port.postMessage({ type: 'chLevels', levels, noteStarts: this._noteStarts.slice(), audioTime: currentTime });
       }
       if (this._regCapture) {
         this._regCapture.samples += numSamples;

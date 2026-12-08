@@ -27,6 +27,10 @@ import type { RegisterWrite } from '@lib/export/VGMExporter';
 import { STAND_INS } from './synthPlatforms';
 import { chipKeysFor, chipKeyPlatform } from './chipKey';
 import { connectKeepalive } from '@engine/audio/workletKeepalive';
+import { ChannelMeterFeed } from '@engine/tone/channelMeterFeed';
+
+/** Channel meters for sequencer playback (note starts + held-note volume from the worklet). */
+const meterFeed = new ChannelMeterFeed();
 
 /** Sample depth formats (matching Furnace DivSampleDepth enum) */
 export const SampleDepth = {
@@ -1217,7 +1221,12 @@ export class FurnaceDispatchEngine implements IsolationCapableEngine {
         }
         break;
 
+      case 'chLevels':
+        meterFeed.reportFromWorklet(data as { levels: number[]; noteStarts: number[]; audioTime: number }, this._nativeCtx);
+        break;
+
       case 'seqEnded':
+        meterFeed.clearHeld();
         for (const cb of this._seqEndedCallbacks) cb();
         break;
 
@@ -2156,6 +2165,7 @@ export class FurnaceDispatchEngine implements IsolationCapableEngine {
   /** Stop sequencer playback */
   seqStop(): void {
     this.workletNode?.port.postMessage({ type: 'seqStop' });
+    meterFeed.clearHeld();
   }
 
   /** Seek to position without starting playback */

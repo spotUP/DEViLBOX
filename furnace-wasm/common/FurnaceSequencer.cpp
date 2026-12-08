@@ -2346,4 +2346,14 @@ bool furnace_seq_get_key_hit(int channel) {
   return g_seq.keyHit[channel];
 }
 
+// Channel meter level: the channel's volume over its maximum while a note is held, 0 otherwise.
+EMSCRIPTEN_KEEPALIVE
+float furnace_seq_get_chan_level(int channel) {
+  if (channel < 0 || channel >= g_seq.numChannels) return 0.0f;
+  const auto& ch = g_seq.chan[channel];
+  if (!ch.keyOn || ch.volMax <= 0) return 0.0f;
+  float v = (float)ch.volume / (float)ch.volMax;
+  return v < 0.0f ? 0.0f : (v > 1.0f ? 1.0f : v);
+}
+
 } // extern "C"
