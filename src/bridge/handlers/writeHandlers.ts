@@ -365,6 +365,12 @@ export function setSpeed(params: Record<string, unknown>): Record<string, unknow
 export async function play(params: Record<string, unknown> = {}): Promise<Record<string, unknown>> {
   const mode = (params.mode as string) || 'song';
   const store = useTransportStore.getState();
+  // A live song <-> pattern switch forces a warm reload so the playback effect sets or clears the loop
+  // range, as the toolbar's Play Pattern does.
+  if (store.isPlaying && (mode === 'pattern') !== store.isLooping) {
+    const { getTrackerReplayer } = await import('../../engine/TrackerReplayer');
+    getTrackerReplayer().forceReloadOnce = true;
+  }
 
   if (mode === 'song') {
     // Song mode: disable looping so playback advances through all patterns

@@ -1253,7 +1253,7 @@ export class TrackerReplayer {
     if (this.song?.davidWhittakerClock && DavidWhittakerEngine.hasInstance()) {
       DavidWhittakerEngine.getInstance().setPatternLoop({ start: startPos, end: endPos });   // the worklet wraps on the render position (its reports never reach enforcePatternLoopOnEngine)
     }
-    setNativePatternLoop({ start: startPos, end: endPos });   // registry WASM replayers (FC, MusicLine) loop inside the replayer
+    setNativePatternLoop({ start: startPos, end: endPos }, this.song ?? undefined);   // registry WASM replayers (FC, MusicLine, Nuade) loop inside the replayer
     if (this.slipEnabled) {
       this.slipSongPos = this.songPos;
       this.slipPattPos = this.pattPos;

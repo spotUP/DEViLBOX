@@ -143,6 +143,22 @@ describe('NE-2 Nuade.worklet.js', () => {
     expect(pos[0]!.frame).toBeLessThan(2000);
   });
 
+  it('a loop range wraps the render sample-exact: after the first pass every position stays inside the range', async () => {
+    await load(rig);
+    await rig.send({ type: 'setLoopFrames', loop: { startFrame: 48000, endFrame: 72000 } });
+    await rig.send({ type: 'play' });
+    rig.posted.length = 0;
+    run(rig, 1500);
+    const pos = rig.posted.filter((m) => m.type === 'position') as (WorkletMsg & { frame: number })[];
+    const firstWrap = pos.findIndex((p, i) => i > 0 && p.frame < pos[i - 1]!.frame);
+    expect(firstWrap).toBeGreaterThan(0);
+    const after = pos.slice(firstWrap);
+    expect(after.filter((p, i) => i > 0 && p.frame < after[i - 1]!.frame).length).toBeGreaterThan(1);
+    expect(after.every((p) => p.frame >= 48000 && p.frame < 72000 + 128)).toBe(true);
+    await rig.send({ type: 'setLoopFrames', loop: null });
+    await rig.send({ type: 'stop' });
+  });
+
   describe('row clip (the row preview plays through the same output code)', () => {
     /** Two voices: voice 0 a constant 0.25 on both sides of the mix, voice 1 a constant 0.5; `fadeFrames` 0 keeps it exact. */
     const clip = (frames: number) => ({

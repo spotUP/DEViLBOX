@@ -32,6 +32,8 @@ export type NuadeIn =
   /** The edited module while it plays: opened, sought to the frame already played, played on. */
   | { type: 'swapModule'; bytes: ArrayBuffer }
   | { type: 'seek'; frame: number }
+  /** Play Pattern: output frames [startFrame, endFrame) repeat gaplessly; null clears it. */
+  | { type: 'setLoopFrames'; loop: { startFrame: number; endFrame: number } | null }
   /** A grid row rendered by the row-preview worker, played out of the engine's own output while the song is stopped. */
   | { type: 'playRowClip'; clip: RowClip }
   /** The app setting, 0-100 (%); the worklet hands it to nw_set_separation as 0..1. */
@@ -82,7 +84,7 @@ export type NuadeOut =
 /** Every message type the worklet handles itself (the isolation / dub kinds go through channel-outputs.js). */
 export const NUADE_IN_MESSAGES = [
   'init', 'loadModule', 'play', 'stop', 'pause', 'setSubsong', 'setMuteMask',
-  'swapModule', 'seek', 'playRowClip', 'setStereoSeparation', 'requestState', 'cellWrite', 'instrumentWrite',
+  'swapModule', 'seek', 'setLoopFrames', 'playRowClip', 'setStereoSeparation', 'requestState', 'cellWrite', 'instrumentWrite',
   'keyLoad', 'keyOn', 'keyOff',
 ] as const satisfies readonly NuadeIn['type'][];
 

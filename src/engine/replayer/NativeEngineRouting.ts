@@ -301,17 +301,19 @@ export function seekNativeEngineToMs(key: string, ms: number): boolean {
 
 /** The Play Pattern loop the engines play inside (null = song mode); kept so an engine started later gets it too. */
 let _patternLoop: PatternLoopRange | null = null;
+let _patternLoopSong: TrackerSong | undefined;
 
 /**
  * Play Pattern: set (or clear, null) the song-position loop on every running registry engine that loops in its
  * replayer (descriptor setPatternLoop). startNativeEngines applies it again after each load, before play().
  */
-export function setNativePatternLoop(range: PatternLoopRange | null): void {
+export function setNativePatternLoop(range: PatternLoopRange | null, song?: TrackerSong): void {
   _patternLoop = range;
+  _patternLoopSong = song;
   for (const key of _runningEngineKeys) {
     const apply = WASM_ENGINES.find((d) => d.key === key)?.setPatternLoop;
     if (!apply) continue;
-    void runningEngineInstance(key).then((i) => { if (i) apply(i as WASMSingletonEngine, _patternLoop); });
+    void runningEngineInstance(key).then((i) => { if (i) apply(i as WASMSingletonEngine, _patternLoop, _patternLoopSong); });
   }
 }
 
@@ -640,11 +642,32 @@ async function nativeRowRequest(song: TrackerSong, songPos: number, row: number)
  * has no row preview or the song never reaches the row.
  */
 export async function rowStartFrame(song: TrackerSong, songPos: number, row: number): Promise<number | null> {
+  return (await rowSpan(song, songPos, row))?.startFrame ?? null;
+}
+
+/** The output frames grid row (`songPos`, `row`) plays: its first frame and length (rowStartFrame's search). */
+async function rowSpan(song: TrackerSong, songPos: number, row: number): Promise<{ startFrame: number; frames: number } | null> {
   const prepared = await nativeRowRequest(song, songPos, row);
   if (!prepared) return null;
   const { getRowPreviewClient } = await import('@engine/rowPreview/rowPreviewClient');
   const result = await getRowPreviewClient().request(prepared.request);
-  return result.kind === 'clip' ? result.clip.startFrame : null;
+  return result.kind === 'clip' ? { startFrame: result.clip.startFrame, frames: result.clip.frames } : null;
+}
+
+/**
+ * A Play Pattern range as output frames of the song: [first frame of position `start`, first frame of `end + 1`), or
+ * the end of the last row of `end` when the song does not go on past it. Null when the song never reaches the range.
+ */
+export async function patternLoopFrames(song: TrackerSong, range: PatternLoopRange): Promise<{ startFrame: number; endFrame: number } | null> {
+  const startFrame = await rowStartFrame(song, range.start, 0);
+  if (startFrame === null) return null;
+  let endFrame = range.end + 1 < song.songPositions.length ? await rowStartFrame(song, range.end + 1, 0) : null;
+  if (endFrame === null || endFrame <= startFrame) {
+    const rows = song.patterns[song.songPositions[range.end]]?.length ?? 1;
+    const last = await rowSpan(song, range.end, rows - 1);
+    endFrame = last ? last.startFrame + last.frames : null;
+  }
+  return endFrame !== null && endFrame > startFrame ? { startFrame, endFrame } : null;
 }
 
 /** Where the transport starts: the replayer's song position (order index) and pattern row. */
@@ -735,7 +758,7 @@ export async function startNativeEngines(
       startedEngineKeys.add(desc.key);
       _runningEngineKeys.add(desc.key);
 
-      desc.setPatternLoop?.(instance, _patternLoop);   // a fresh load starts without the Play Pattern loop
+      desc.setPatternLoop?.(instance, _patternLoop, song);   // a fresh load starts without the Play Pattern loop
 
       if (!muted) {
         openEngineOutputGain(instance);

@@ -52,6 +52,11 @@ class NuadeProcessor extends AudioWorkletProcessor {
     this.quanta = 0;
     // The edited module being caught up to the playing position (see swap / stepNext), null when none.
     this.next = null;
+    // Play Pattern loop (setLoopFrames): frames [startFrame, endFrame) of the playing song repeat. A second copy of the
+    // module (the next song, as for an edit) is rendered forward to startFrame ahead of time and takes over sample for
+    // sample at endFrame (stepLoop / process). `ready`: that copy stands at startFrame.
+    this.loop = null;
+    this.moduleBytes = null; // the module as playing now (load / swap), what the loop copy opens
     // Measured cost of rendering forward without output, ms per frame (starts at 1 ms per second of song).
     this.catchUpMsPerFrame = 1 / 48000;
     this._outs = globalThis.DevilboxChannelOutputs ? new globalThis.DevilboxChannelOutputs() : null;
@@ -107,6 +112,13 @@ class NuadeProcessor extends AudioWorkletProcessor {
         if (this.clip) this.clip.drop();
         this.port.postMessage({ type: 'subsongStarted', index: this.startSubsong(data.index | 0) });
         break;
+      case 'setLoopFrames': {
+        const l = data.loop;
+        this.loop = l && l.endFrame > l.startFrame && l.startFrame >= 0
+          ? { startFrame: Math.floor(l.startFrame), endFrame: Math.floor(l.endFrame), opened: false, ready: false } : null;
+        if (!this.next && this.module) this.module._nw_next_close(); // a loop copy of an earlier range
+        break;
+      }
       case 'seek':
         if (this.module && this.loaded) this.module._nw_seek(Math.max(0, Number(data.frame) || 0));
         break;
@@ -226,6 +238,8 @@ class NuadeProcessor extends AudioWorkletProcessor {
       this.loaded = false;
       this.playing = false;
       this.next = null; // nw_close drops the next song too
+      this.loop = null;   // and the loop copy; the host sends the range again after a load
+      this.moduleBytes = new Uint8Array(data.bytes);
       this.songEndSent = false;
       this.lastRowKey = '';
       m._nw_close();
@@ -284,6 +298,8 @@ class NuadeProcessor extends AudioWorkletProcessor {
     if (!m || !this.loaded || !bytes) return;
     try {
       const data = new Uint8Array(bytes);
+      this.moduleBytes = data;
+      if (this.loop) this.loop.opened = this.loop.ready = false; // nw_next_open below replaces the loop copy
       const ptr = this.writeBytes(data, false);
       const name = this.cstr(this.fileName || 'song');
       const id = this.cstr(m.UTF8ToString(m._nw_player_id())); // the same player; the companions stay in the file table
@@ -302,7 +318,7 @@ class NuadeProcessor extends AudioWorkletProcessor {
   /** One slice of the next song's catch-up; hands over when it stands at the playing song's frame. */
   stepNext() {
     const m = this.module, next = this.next;
-    if (!next) return;
+    if (!next) { this.stepLoop(); return; }
     const target = m._nw_position();
     const before = m._nw_next_position();
     const frames = Math.max(CATCH_UP_MIN_FRAMES, Math.min(CATCH_UP_MAX_FRAMES,
@@ -322,6 +338,37 @@ class NuadeProcessor extends AudioWorkletProcessor {
       this.appliedMask = -1;
       this.port.postMessage({ type: 'swapDone', ms: Date.now() - next.t0 });
     }
+  }
+
+  /** One slice of rendering the loop copy forward to the loop start (the next song while no edit uses it). */
+  stepLoop() {
+    const m = this.module, L = this.loop;
+    if (!L || L.ready || !this.moduleBytes) return;
+    if (!L.opened) {
+      const ptr = this.writeBytes(this.moduleBytes, false);
+      const name = this.cstr(this.fileName || 'song');
+      const id = this.cstr(m.UTF8ToString(m._nw_player_id()));
+      const r = m._nw_next_open(ptr, this.moduleBytes.length, name, id, this.subsong);
+      m._free(ptr); m._free(name); m._free(id);
+      if (r !== 0) { this.loop = null; this.port.postMessage({ type: 'error', message: 'loop copy open failed (' + r + ')' }); return; }
+      L.opened = true;
+    }
+    const before = m._nw_next_position();
+    const frames = Math.max(CATCH_UP_MIN_FRAMES, Math.min(CATCH_UP_MAX_FRAMES,
+      Math.floor(CATCH_UP_MS_PER_QUANTUM / this.catchUpMsPerFrame)));
+    const at = m._nw_next_advance(L.startFrame, frames);
+    if (at === L.startFrame) L.ready = true;
+    else if (at <= before) { m._nw_next_close(); this.loop = null; } // the song ends before the loop start
+  }
+
+  /** The loop copy becomes the playing song (at startFrame); a fresh copy is prepared for the next pass. */
+  commitLoop() {
+    const m = this.module;
+    m._nw_next_commit();
+    this.voices = Math.min(m._nw_voice_count(), MAX_VOICES);
+    this.appliedMask = -1;
+    this.songEndSent = false;
+    this.loop.opened = this.loop.ready = false;
   }
 
   writeCell(data) {
@@ -536,7 +583,22 @@ class NuadeProcessor extends AudioWorkletProcessor {
     // A voice in an isolation slot leaves the main mix like a muted one.
     const mask = (o && o.isolatedMask ? this.userMask & ~o.isolatedMask : this.userMask) >>> 0;
     if (mask !== this.appliedMask) { m._nw_set_mute_mask(mask | 0); this.appliedMask = mask; }
-    const rendered = m._nw_render(this.outPtr, this.voicePtr, n, QUANTUM);
+    let rendered;
+    const L = this.loop;
+    const pos = L && L.ready && !this.next ? m._nw_position() : -1;
+    if (pos >= 0 && (pos < L.startFrame || pos >= L.endFrame)) {
+      this.commitLoop(); // outside the range (Play Pattern while the song plays elsewhere): jump in now
+      rendered = m._nw_render(this.outPtr, this.voicePtr, n, QUANTUM);
+    } else if (pos >= 0 && pos + n > L.endFrame) {
+      // The loop end falls inside this quantum: render up to it, hand over, render the rest from the loop start.
+      const k = L.endFrame - pos;
+      const a = m._nw_render(this.outPtr, this.voicePtr, k, QUANTUM);
+      this.commitLoop();
+      if (mask !== this.appliedMask) { m._nw_set_mute_mask(mask | 0); this.appliedMask = mask; }
+      rendered = a + m._nw_render(this.outPtr + a * 8, this.voicePtr + a * 4, n - a, QUANTUM);
+    } else {
+      rendered = m._nw_render(this.outPtr, this.voicePtr, n, QUANTUM);
+    }
     const voices = this.voiceBufs.slice(0, this.voices).map((b) => b.subarray(0, rendered));
     m._nw_pans(this.panPtr, this.voices);
     const pans = new Float32Array(m.HEAPU8.buffer, this.panPtr, Math.max(1, this.voices));

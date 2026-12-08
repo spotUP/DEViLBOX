@@ -56,7 +56,9 @@ export function playPattern(): boolean {
   const playing = replayer.isPlaying() || store.isPlaying;
 
   if (playing) {
-    // Already playing — restart current pattern from row 0 with looping
+    // Already playing — restart current pattern from row 0 with looping. A switch from the song
+    // forces a warm reload so the playback effect sets the loop range (as the toolbar's Play Pattern does).
+    if (!store.isLooping) replayer.forceReloadOnce = true;
     store.setIsLooping(true);
     replayer.forcePosition(startPos, 0);
     return true;

@@ -282,6 +282,21 @@ export class NuadeEngine extends WASMChannelOutputsEngine implements SubsongPlay
     this.post({ type: 'playRowClip', clip }, clipTransferables(clip));
   }
 
+  private loopGeneration = 0;
+
+  /**
+   * Play Pattern: the worklet repeats song positions `range.start`..`range.end` gaplessly (setLoopFrames), null clears
+   * it. The range reaches the worklet as output frames, found with the row-preview search (patternLoopFrames).
+   */
+  setPatternLoop(range: { start: number; end: number } | null, song?: import('@engine/TrackerReplayer').TrackerSong): void {
+    const gen = ++this.loopGeneration;
+    if (!range || !song) { this.post({ type: 'setLoopFrames', loop: null }); return; }
+    void import('@engine/replayer/NativeEngineRouting')
+      .then(({ patternLoopFrames }) => patternLoopFrames(song, range))
+      .then((loop) => { if (gen === this.loopGeneration) this.post({ type: 'setLoopFrames', loop }); })
+      .catch((e: unknown) => console.warn('[NuadeEngine] Play Pattern loop range not found:', e));
+  }
+
   /** Move playback to an output frame (restart and silent render up to it). */
   seek(frame: number): void { this.post({ type: 'seek', frame }); }
 

@@ -122,7 +122,7 @@ export interface NativeEngineDescriptor {
    * clears it. NativeEngineRouting.setNativePatternLoop sends it to the playing engine and again after every load.
    * Absent: Play Pattern on this engine plays the song on (the loop guard in TrackerReplayer only seeks libopenmpt).
    */
-  setPatternLoop?: (instance: WASMSingletonEngine, range: PatternLoopRange | null) => void;
+  setPatternLoop?: (instance: WASMSingletonEngine, range: PatternLoopRange | null, song?: TrackerSong) => void;
 }
 
 /** Song positions a Play Pattern loop keeps playing, both inclusive. */
@@ -607,6 +607,7 @@ export const WASM_ENGINES: NativeEngineDescriptor[] = [
     // The player reports its order and row (or tick count); the grid it maps onto is this song's.
     onStarted: (instance, song) => (instance as unknown as import('@/engine/nuade/NuadeEngine').NuadeEngine).setGrid(song as never),
     startAt: (instance, frame) => (instance as unknown as import('@/engine/nuade/NuadeEngine').NuadeEngine).seek(frame),
+    setPatternLoop: (instance, range, song) => (instance as unknown as import('@/engine/nuade/NuadeEngine').NuadeEngine).setPatternLoop(range, song),
   },
   {
     // MusicMaker V8 (.sdata + .ip, Amiga): a worklet replayer built from the
