@@ -18,7 +18,7 @@ export const QRCode: React.FC<QRCodeProps> = ({ url, size = 200 }) => {
     QRCodeLib.toCanvas(canvasRef.current, url, {
       width: size,
       margin: 2,
-      color: { dark: 'var(--color-bg)', light: 'var(--color-text)' },
+      color: { dark: '#000000', light: '#ffffff' },
       errorCorrectionLevel: 'L',
     }).catch((err: Error) => console.error('[QRCode]', err));
   }, [url, size]);
@@ -28,7 +28,7 @@ export const QRCode: React.FC<QRCodeProps> = ({ url, size = 200 }) => {
       ref={canvasRef}
       width={size}
       height={size}
-      style={{ borderRadius: 8, background: 'var(--color-text)' }}
+      style={{ borderRadius: 8, background: '#fff' }}
     />
   );
 };
