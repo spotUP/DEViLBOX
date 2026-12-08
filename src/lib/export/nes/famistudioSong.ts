@@ -1884,7 +1884,10 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
                 const dir = slideFx === 0x01 ? 1 : -1;
                 if (linear) {
                   const semi = slideVal * slideUnit / 128;
-                  to = Math.max(1, Math.min(96, src + dir * Math.round(semi * span(ri) * perFrame)));
+                  // A slide that moves under half a semitone before the next note still needs a target past `src` to play
+                  // (oby1_ingame pulse2 order 4 row 2: 0.37 semitone, rounded to `src` and dropped; Furnace 424 -> 433).
+                  // slideRem carries the difference to the reached pitch, as for any rounded target.
+                  to = Math.max(1, Math.min(96, src + dir * Math.max(1, Math.round(semi * span(ri) * perFrame))));
                   // Furnace note = FamiStudio note + 59; the slide stops at note 0 (down) or 179 (up), or with limitSlides at
                   // getPortaFloor = 60 (NES keeps the DivDispatch default) and 156 (playback.cpp 0x01/0x02): FamiStudio 1 / 97.
                   const lim = m.compatFlags?.limitSlides === true;
