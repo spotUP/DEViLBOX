@@ -7,8 +7,12 @@ import type { SynthInfo, SynthCategory } from './types';
 import { SYNTH_INFO } from './synthInfo';
 import { SYNTH_CATEGORIES } from './categories';
 
-// Get all synth types as a flat list (sorted A-Z by short name)
-export const ALL_SYNTH_TYPES: SynthType[] = (Object.keys(SYNTH_INFO) as SynthType[]).sort((a, b) =>
+/** Whole-song players with no note entry in their WASM (sc68: a 68000 song driver; eupmini: the EUP
+ *  sequencer). A key on them cannot sound, so the picker leaves them out; a loaded song still shows them. */
+export const SONG_ONLY_SYNTH_TYPES: ReadonlySet<SynthType> = new Set<SynthType>(['Sc68Synth', 'EupminiSynth']);
+
+// Get all pickable synth types as a flat list (sorted A-Z by short name)
+export const ALL_SYNTH_TYPES: SynthType[] = (Object.keys(SYNTH_INFO) as SynthType[]).filter((t) => !SONG_ONLY_SYNTH_TYPES.has(t)).sort((a, b) =>
   SYNTH_INFO[a].shortName.localeCompare(SYNTH_INFO[b].shortName)
 );
 

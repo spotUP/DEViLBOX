@@ -5,7 +5,7 @@
  * instrument struct) are not: a Sampler does the same. Their songs still import and play.
  */
 import { describe, it, expect } from 'vitest';
-import { ALL_SYNTH_TYPES, getCategoryForSynth } from '../synthCategories';
+import { ALL_SYNTH_TYPES, getCategoryForSynth, getSynthInfo } from '../synthCategories';
 import type { SynthType } from '@typedefs/instrument';
 import { getEditorMode } from '@components/instruments/editors/UnifiedInstrumentEditor';
 import { isWholeSongSynth } from '@/engine/wholeSongSynths';
@@ -35,5 +35,11 @@ describe('format replayer instruments in the synth-type picker', () => {
     }));
     console.log(JSON.stringify(rows));
     expect(rows.filter((r) => r.created === 'UNSUPPORTED').map((r) => r.type)).toEqual([]);
+  });
+
+  it('leaves out the song-only players (Sc68, Eupmini) but keeps their names for loaded songs', () => {
+    const songOnly: SynthType[] = ['Sc68Synth', 'EupminiSynth'];
+    expect(songOnly.filter((t) => ALL_SYNTH_TYPES.includes(t) || getCategoryForSynth(t))).toEqual([]);
+    expect(songOnly.map((t) => getSynthInfo(t).name).filter((n) => n === 'Unknown')).toEqual([]);
   });
 });
