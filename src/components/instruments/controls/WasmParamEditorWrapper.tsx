@@ -68,6 +68,13 @@ const ENGINE_MAP: Record<string, () => Promise<EngineAccessor>> = {
       prepare: () => { T0astEngine.getInstance().ensureModule().catch((err) => console.error('[T0astEngine] template', err)); },
     };
   },
+  AxsWasmSynth: async () => {
+    const { AxsEngine } = await import('@/engine/axs/AxsEngine');
+    return {
+      getEngine: () => AxsEngine.hasInstance() ? getWorkletPort(AxsEngine.getInstance()) : null,
+      prepare: () => { AxsEngine.getInstance().ensureModule().catch((err) => console.error('[AxsEngine] template', err)); },
+    };
+  },
   SoundFactory2WasmSynth: async () => {
     const { SoundFactory2Engine } = await import('@/engine/soundfactory/SoundFactory2Engine');
     return { getEngine: () => SoundFactory2Engine.hasInstance() ? getWorkletPort(SoundFactory2Engine.getInstance()) : null };
