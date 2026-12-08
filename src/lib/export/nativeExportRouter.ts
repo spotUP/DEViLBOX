@@ -428,9 +428,18 @@ const NATIVE_EXPORTERS: NativeExporterEntry[] = [
     run: async (s, baseName) => { const { exportPSM } = await import('./PSMExporter'); return exportPSM(s, baseName); } },
   { id: 'openMpt', matches: (s) => ['XM', 'IT', 'S3M'].includes(songIds(s).format) && !s.furnaceNative
       && (!songIds(s).layoutFormatId || songIds(s).layoutFormatId === songIds(s).format.toLowerCase()),
-    run: async (s) => {
-      const { exportWithOpenMPT } = await import('./OpenMPTExporter');
+    run: async (s, baseName) => {
       const format = songIds(s).format.toLowerCase() as 'xm' | 'it' | 's3m';
+      // The soundlib module that holds the loaded song is its document (as LibopenmptEngine plays it): unedited = the
+      // loaded bytes, edited = that module saved. Rebuilding from the stores would drop instruments and header fields.
+      const source = s.libopenmptFileData ?? (await import('@stores/useFormatStore')).useFormatStore.getState().libopenmptFileData;
+      const bridge = await import('@engine/libopenmpt/OpenMPTEditBridge');
+      if (source && bridge.ownsSongData(source) && bridge.getFormat() === format) {
+        await bridge.syncSongStructure(s);
+        const data = bridge.hasEdits() || bridge.isDirty() ? await bridge.serialize() : source;
+        if (data) return { data, filename: `${baseName}.${format}`, warnings: [] };
+      }
+      const { exportWithOpenMPT } = await import('./OpenMPTExporter');
       return exportWithOpenMPT(s.patterns, s.instruments, s.songPositions, { format, moduleName: s.name, initialBPM: s.initialBPM, initialSpeed: s.initialSpeed, songFormat: s.format });
     } },
   // MODParser tags its layout 'mod'; any other layout on a 'MOD' song names a different format.

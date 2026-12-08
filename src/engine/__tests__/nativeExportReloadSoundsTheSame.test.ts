@@ -355,6 +355,8 @@ const EXPECTED_NO_RIG: string[] = [
   'euphony/Mondschein/Mondschein.eup',
   // Byte-exact since the layout-patch export; UADE refuses both, so only bytes and grid are held.
   'composer-667/speed fighter.667', 'soundtracker-pro-ii/noname.stp', 'protracker-iff/rew_vibr.ptm',
+  // Byte-exact since export saves the loaded soundlib module (unedited: its bytes); UADE refuses all three.
+  'xm/flo boarding - level 1.xm', 'impulse-tracker/absm chain mod.it', 's3m/andante.s3m',
 ];
 /**
  * Files UADE takes but plays as noise, so its stream says nothing about the song: the .sog is the
@@ -536,11 +538,8 @@ const withoutPitch = (t: Trace): Trace => Object.assign(t.map((v) => v.filter((e
  */
 const KNOWN: Record<string, Partial<Record<'unedited' | 'edited', string>>> = {
   'suntronic|smooth': { unedited: 'G16-sunSmooth: the score has no notes, the song parses to a stub and the router exports a MOD of it', edited: 'G16-sunSmooth: no note to edit' },
-  xm: { unedited: 'the router found no exporter for it (no entry of NATIVE_EXPORTERS or the registry\'s layout exporters matches); an exporter file exists but is not routed', edited: 'the router found no exporter for it (no entry of NATIVE_EXPORTERS or the registry\'s layout exporters matches); an exporter file exists but is not routed' },
-  mod: { unedited: 'the router found no exporter for it (no entry of NATIVE_EXPORTERS or the registry\'s layout exporters matches); an exporter file exists but is not routed' },
-  fur: { unedited: 'the router found no exporter for it (no entry of NATIVE_EXPORTERS or the registry\'s layout exporters matches); an exporter file exists but is not routed', edited: 'the router found no exporter for it (no entry of NATIVE_EXPORTERS or the registry\'s layout exporters matches); an exporter file exists but is not routed' },
-  it: { unedited: 'the router found no exporter for it (no entry of NATIVE_EXPORTERS or the registry\'s layout exporters matches); an exporter file exists but is not routed', edited: 'the router found no exporter for it (no entry of NATIVE_EXPORTERS or the registry\'s layout exporters matches); an exporter file exists but is not routed' },
-  s3m: { unedited: 'the router found no exporter for it (no entry of NATIVE_EXPORTERS or the registry\'s layout exporters matches); an exporter file exists but is not routed', edited: 'the router found no exporter for it (no entry of NATIVE_EXPORTERS or the registry\'s layout exporters matches); an exporter file exists but is not routed' },
+  mod: { unedited: 'the mod route rebuilds the file with the ProTracker writer (exportSongToMOD), not the loaded bytes: break the box.mod differs first at byte 20, sample 1 name loses its leading spaces' },
+  fur: { unedited: 'the fixture (nails_PV1000.fur) is not a Neo Geo song: furNoWriter has no module writer for it and, with no original bytes reachable here, the router returns null', edited: 'the fixture (nails_PV1000.fur) is not a Neo Geo song: furNoWriter has no module writer for it and, with no original bytes reachable here, the router returns null' },
 };
 
 /** Run `body`; for a known defect it must still fail (a fixed one is reported so its row is removed). */

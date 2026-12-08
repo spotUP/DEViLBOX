@@ -68,6 +68,17 @@ async function getModule(): Promise<WasmModule> {
   if (loadPromise) return loadPromise;
 
   loadPromise = (async () => {
+    // Node (vitest, CLI tools) has no <script> loading: read the glue and the wasm from public/openmpt on disk.
+    // Same test as digMugEditWasm.ts: vitest clears process.versions, so check its flag too.
+    if (import.meta.env.VITEST || (typeof process !== 'undefined' && !!process.versions?.node && typeof document === 'undefined')) {
+      const { readFile } = await import(/* @vite-ignore */ 'node:fs/promises');
+      const dir = `${process.cwd()}/public/openmpt/`;
+      const [js, wasm] = await Promise.all([readFile(`${dir}OpenMPTSoundlib.js`, 'utf8'), readFile(`${dir}OpenMPTSoundlib.wasm`)]);
+      const nodeFactory = new Function(`${js}\nreturn createOpenMPTSoundlib;`)() as (cfg: object) => Promise<WasmModule>;
+      wasmInstance = await nodeFactory({ wasmBinary: wasm });
+      return wasmInstance;
+    }
+
     // The Emscripten JS glue uses IIFE / CommonJS — inject via <script> tag
     // so `createOpenMPTSoundlib` lands on globalThis.
     const scriptUrl = '/openmpt/OpenMPTSoundlib.js';
