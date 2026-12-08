@@ -62,3 +62,26 @@ export function buildAMPreviewModule(config: StartrekkerAMConfig): { mod: Uint8A
   writeAMBlock(nt, 1, config);
   return { mod, nt };
 }
+
+/** Macro area of an Audio Sculpture / StarTrekker 1.3 bank: 16 slots of 272 bytes from 4000 (ASREPLAY mt_startmacro). */
+export const AS_MACRO_OFFSET = 4000;
+export const AS_MACRO_SIZE = 272;
+export const AS_MACRO_COUNT = 16;
+/** Size of a full bank as Audio Sculpture and StarTrekker 1.3 save it (slot 15 runs past the end). */
+export const AS_BANK_SIZE = 8336;
+const AS_MACRO_EMPTY = 0xABCD;
+
+/**
+ * The bank as ASREPLAY (UADE's player for every AM .mod) must see it. A StarTrekker 1.2 .nt is 4104 bytes with no macro
+ * area: its bytes from 4000 are leftover editor memory, so effect E (filter in StarTrekker, start-macro in ASREPLAY) ran a
+ * garbage macro and the song went silent and ended (Forni/m.mod at 2.4 s). A shorter bank keeps its 31 instrument blocks
+ * and gets an empty macro area, so E is a no-op; a full bank (Audio Sculpture, ST1.3) comes back untouched.
+ */
+export function bankForAsReplay(bank: ArrayBuffer): ArrayBuffer {
+  if (bank.byteLength >= AS_BANK_SIZE) return bank;
+  const out = new Uint8Array(AS_BANK_SIZE);
+  out.set(new Uint8Array(bank, 0, Math.min(bank.byteLength, AS_MACRO_OFFSET)));
+  const view = new DataView(out.buffer);
+  for (let k = 0; k < AS_MACRO_COUNT; k++) view.setUint16(AS_MACRO_OFFSET + k * AS_MACRO_SIZE, AS_MACRO_EMPTY);
+  return out.buffer;
+}

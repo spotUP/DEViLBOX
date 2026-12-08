@@ -139,7 +139,10 @@ export async function tryRouteFormat(
         ? (buffer as unknown as Uint8Array).buffer.slice((buffer as unknown as Uint8Array).byteOffset, (buffer as unknown as Uint8Array).byteOffset + (buffer as unknown as Uint8Array).byteLength) as ArrayBuffer
         : buffer as ArrayBuffer;
       const song = parseStartrekkerAMFile(modAB, originalFileName, ntBuffer, /\.as$/i.test(bankKey));
-      if (companionFiles && companionFiles.size > 0) (song as { uadeCompanionFiles?: Map<string, ArrayBuffer> }).uadeCompanionFiles = companionFiles;
+      // UADE plays every AM .mod on ASREPLAY: a StarTrekker 1.2 bank needs the empty macro area (bankForAsReplay).
+      const { bankForAsReplay } = await import('@/engine/startrekker-am/stamNtBlock');
+      if (companionFiles && companionFiles.size > 0) (song as { uadeCompanionFiles?: Map<string, ArrayBuffer> }).uadeCompanionFiles =
+        new Map([...companionFiles].map(([k, v]) => [k, k === bankKey ? bankForAsReplay(v) : v]));
       return song;
     }
   }
@@ -2457,7 +2460,9 @@ export async function tryRouteFormat(
         ? (buffer as unknown as Uint8Array).buffer.slice((buffer as unknown as Uint8Array).byteOffset, (buffer as unknown as Uint8Array).byteOffset + (buffer as unknown as Uint8Array).byteLength) as ArrayBuffer
         : buffer as ArrayBuffer;
       const song = parseStartrekkerAMFile(modAB, originalFileName, asBuffer, true);
-      if (companionFiles && companionFiles.size > 0) (song as { uadeCompanionFiles?: Map<string, ArrayBuffer> }).uadeCompanionFiles = companionFiles;
+      const { bankForAsReplay } = await import('@/engine/startrekker-am/stamNtBlock');
+      if (companionFiles && companionFiles.size > 0) (song as { uadeCompanionFiles?: Map<string, ArrayBuffer> }).uadeCompanionFiles =
+        new Map([...companionFiles].map(([k, v]) => [k, v === asBuffer ? bankForAsReplay(v) : v]));
       return song;
     }
     const { parseStartrekkerAMFile } = await import('@lib/import/formats/StartrekkerAMParser');
