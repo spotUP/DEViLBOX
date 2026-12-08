@@ -23,6 +23,10 @@ const VU_EVERY = 16; // quanta between vu messages: about 23 Hz at 48 kHz
 const CATCH_UP_MS_PER_QUANTUM = 0.75;
 const CATCH_UP_MIN_FRAMES = 1024;
 const CATCH_UP_MAX_FRAMES = 4 * 48000;
+// The Play Pattern loop copy may take up to this long per quantum when the loop end would come before it stands at the
+// loop start (stepLoop): it is re-rendered from the song start every pass, so a short loop far into a long song needs
+// more than CATCH_UP_MS_PER_QUANTUM. Past this the quantum would overrun and the wrap comes late instead.
+const LOOP_DEADLINE_MS_PER_QUANTUM = 2;
 const now = () => (globalThis.performance && typeof globalThis.performance.now === 'function' ? globalThis.performance.now() : Date.now());
 
 class NuadeProcessor extends AudioWorkletProcessor {
@@ -354,9 +358,20 @@ class NuadeProcessor extends AudioWorkletProcessor {
       L.opened = true;
     }
     const before = m._nw_next_position();
-    const frames = Math.max(CATCH_UP_MIN_FRAMES, Math.min(CATCH_UP_MAX_FRAMES,
+    let frames = Math.max(CATCH_UP_MIN_FRAMES, Math.min(CATCH_UP_MAX_FRAMES,
       Math.floor(CATCH_UP_MS_PER_QUANTUM / this.catchUpMsPerFrame)));
+    const pos = this.playing ? m._nw_position() : -1;
+    if (pos >= L.startFrame && pos < L.endFrame) {
+      // Pace to the deadline: stand at the loop start by the quantum that crosses the loop end.
+      const quantaLeft = Math.max(1, Math.floor((L.endFrame - pos) / QUANTUM));
+      const need = Math.ceil((L.startFrame - before) / quantaLeft);
+      frames = Math.max(frames, Math.min(need, Math.floor(LOOP_DEADLINE_MS_PER_QUANTUM / this.catchUpMsPerFrame)));
+    }
+    const t = now();
     const at = m._nw_next_advance(L.startFrame, frames);
+    const ms = now() - t, done = Math.abs(at - before);
+    L.ms = (L.ms || 0) + ms; L.frames = (L.frames || 0) + done;
+    if (L.ms >= 5 && L.frames > 0) { this.catchUpMsPerFrame = L.ms / L.frames; L.ms = L.frames = 0; }
     if (at === L.startFrame) L.ready = true;
     else if (at <= before) { m._nw_next_close(); this.loop = null; } // the song ends before the loop start
   }

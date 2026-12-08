@@ -2,7 +2,7 @@
  * NE-2 / NE-7 (worklet side): the real public/nuade/Nuade.worklet.js + Nuade.wasm through the headless worklet harness.
  * Render loop, per-voice buffers to the channel outputs, mute mask, pause, stop rewind.
  */
-import { describe, it, expect, beforeAll } from 'vitest';
+import { describe, it, expect, beforeAll, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadSharedWorkletScripts, startWorklet, songBuffer, stereoOutputs, ROOT, type WorkletMsg, type WorkletProc } from '../../__tests__/workletHarness';
@@ -158,6 +158,24 @@ describe('NE-2 Nuade.worklet.js', () => {
     await rig.send({ type: 'setLoopFrames', loop: null });
     await rig.send({ type: 'stop' });
   });
+
+  it('a short loop far into the song wraps on time on the first pass (the loop copy paces to the loop end)', async () => {
+    // 1 s at 5 min: the copy renders 300 s from the song start in 375 quanta, more than the plain catch-up slice.
+    const startFrame = 300 * 48000, endFrame = startFrame + 48000;
+    await load(rig);
+    await rig.send({ type: 'seek', frame: startFrame });
+    await rig.send({ type: 'setLoopFrames', loop: { startFrame, endFrame } });
+    await rig.send({ type: 'play' });
+    rig.posted.length = 0;
+    const clock = vi.spyOn(performance, 'now').mockReturnValue(0); // the nominal render rate, whatever this machine does
+    try { run(rig, 500); } finally { clock.mockRestore(); }
+    const pos = rig.posted.filter((m) => m.type === 'position') as (WorkletMsg & { frame: number })[];
+    const wrap = pos.findIndex((p, i) => i > 0 && p.frame < pos[i - 1]!.frame);
+    expect(wrap).toBeGreaterThan(0);
+    expect(pos[wrap - 1]!.frame).toBeLessThanOrEqual(endFrame); // the wrap comes at the loop end, not after it
+    await rig.send({ type: 'setLoopFrames', loop: null });
+    await rig.send({ type: 'stop' });
+  }, 60000);
 
   describe('row clip (the row preview plays through the same output code)', () => {
     /** Two voices: voice 0 a constant 0.25 on both sides of the mix, voice 1 a constant 0.5; `fadeFrames` 0 keeps it exact. */
