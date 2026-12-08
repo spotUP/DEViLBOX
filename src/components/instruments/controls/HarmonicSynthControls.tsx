@@ -14,6 +14,7 @@ import { useInstrumentColors } from '@/hooks/useInstrumentColors';
 import { CustomSelect } from '@components/common/CustomSelect';
 import { FilterFrequencyResponse, EnvelopeVisualization, HarmonicBarsCanvas } from '@components/instruments/shared';
 
+import { Button } from '../../ui/Button';
 interface HarmonicSynthControlsProps {
   config: HarmonicSynthConfig;
   instrumentId: number;
@@ -105,13 +106,13 @@ export const HarmonicSynthControls: React.FC<HarmonicSynthControlsProps> = ({
           <span className="font-mono text-[10px] font-bold text-text-primary tracking-wider">HARMONICS</span>
           <div className="flex items-center gap-1">
             {Object.keys(SPECTRAL_PRESETS).map((name) => (
-              <button data-ui="button"
+              <Button variant="ghost" size="sm" data-ui="button"
                 key={name}
                 onClick={() => onChange({ harmonics: [...SPECTRAL_PRESETS[name]] })}
                 className="px-2 py-0.5 text-[9px] font-mono rounded border hover:border-accent text-text-muted hover:text-text-primary transition-colors"
               >
                 {name}
-              </button>
+              </Button>
             ))}
           </div>
         </div>

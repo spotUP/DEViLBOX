@@ -49,6 +49,7 @@ import { UADEEngine } from '@/engine/uade/UADEEngine';
 import { FredEngine } from '@/engine/fred/FredEngine';
 import { Download } from 'lucide-react';
 
+import { Button } from '../../ui/Button';
 interface FredControlsProps {
   config: FredConfig;
   onChange: (updates: Partial<FredConfig>) => void;
@@ -337,16 +338,16 @@ export const FredControls: React.FC<FredControlsProps> = ({ config, onChange, ua
     <div className="flex flex-col h-full">
       <div className="flex border-b" style={{ borderColor: dim }}>
         {TABS.map(({ id, label }) => (
-          <button role="tab" aria-selected={activeTab === id} key={id}
+          <Button variant="default" size="sm" role="tab" aria-selected={activeTab === id} key={id}
             onClick={() => setActiveTab(id)}
             className={`px-4 py-2 text-xs uppercase tracking-wider transition-colors border-b-2 ${activeTab === id ? 'border-accent-primary text-accent-primary bg-dark-bgSecondary' : 'border-transparent text-text-muted'}`}>
             {label}
-          </button>
+          </Button>
         ))}
       </div>
       {uadeChipRam && (
         <div className="flex justify-end px-3 py-1 border-b" style={{ borderColor: dim }}>
-          <button data-ui="button"
+          <Button variant="default" size="sm" data-ui="button"
             onClick={() => {
               const editor = getEditor();
               if (editor && uadeChipRam) {
@@ -359,7 +360,7 @@ export const FredControls: React.FC<FredControlsProps> = ({ config, onChange, ua
           >
             <Download size={10} />
             Export .fred (Amiga)
-          </button>
+          </Button>
         </div>
       )}
       {activeTab === 'envelope' && renderEnvelope()}

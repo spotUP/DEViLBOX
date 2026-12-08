@@ -27,6 +27,7 @@ import {
   SSG_PARAM,
 } from '@/engine/fmplayer/FmplayerEngine';
 
+import { Button } from '../../ui/Button';
 interface FmplayerControlsProps {
   config: FmplayerConfig;
   onChange: (updates: Partial<FmplayerConfig>) => void;
@@ -155,7 +156,7 @@ export const FmplayerControls: React.FC<FmplayerControlsProps> = ({ config, onCh
         {allTabs.map(({ label, tab }) => {
           const active = activeTab.type === tab.type && activeTab.ch === tab.ch;
           return (
-            <button
+            <Button variant="default" size="sm"
               key={`${tab.type}-${tab.ch}`}
               role="tab"
             aria-selected={active}
@@ -163,7 +164,7 @@ export const FmplayerControls: React.FC<FmplayerControlsProps> = ({ config, onCh
               onClick={() => setActiveTab(tab)}
             >
               {label}
-            </button>
+            </Button>
           );
         })}
       </div>

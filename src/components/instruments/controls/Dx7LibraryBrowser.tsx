@@ -7,6 +7,7 @@
 import React, { useMemo, useState } from 'react';
 import { filterDX7Library, flattenDX7Matches, type DX7LibraryManifest } from '../../../engine/dx7/dx7Library';
 
+import { Button } from '../../ui/Button';
 interface Dx7LibraryBrowserProps {
   library: DX7LibraryManifest;
   /** The library voice that is loaded now, if the voice came from the library. */
@@ -49,7 +50,7 @@ export const Dx7LibraryBrowser: React.FC<Dx7LibraryBrowserProps> = ({ library, c
             const on = current?.file === bank.file && current.index === index;
             const detail = [bank.name, bank.collection, bank.author].filter(Boolean).join(' / ');
             return (
-              <button
+              <Button variant="ghost" size="sm"
                 key={`${bank.file}:${index}`}
                 type="button"
                 role="option"
@@ -60,7 +61,7 @@ export const Dx7LibraryBrowser: React.FC<Dx7LibraryBrowserProps> = ({ library, c
               >
                 {name}
                 <span className="ml-2 text-text-muted">{detail}</span>
-              </button>
+              </Button>
             );
           })}
         </div>

@@ -399,12 +399,12 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, onCh
               {config.name ?? 'default kick (no preset)'}
             </div>
           </div>
-          <button data-ui="button"
+          <Button variant="default" size="sm" data-ui="button"
             onClick={() => setShowPresets(!showPresets)}
             className="px-3 py-1 text-[10px] uppercase tracking-wider rounded border border-dark-borderLight text-text-muted hover:text-text-secondary"
           >
             {showPresets ? 'Hide Presets' : 'Presets'}
-          </button>
+          </Button>
         </div>
         <Button variant="compact"
           onClick={audition}
@@ -422,7 +422,7 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, onCh
             {manifest.bundles.map((b) => {
               const active = b.name === selectedBundle;
               return (
-                <button
+                <Button variant="default" size="sm"
                   key={b.name}
                   onClick={() => setSelectedBundle(b.name)}
                   className={`px-3 py-1 text-[11px] rounded border ${
@@ -434,7 +434,7 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, onCh
                 >
                   {b.name}
                   <span className="ml-1 text-[9px] opacity-60">{b.presets.length}</span>
-                </button>
+                </Button>
               );
             })}
           </div>
@@ -444,7 +444,7 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, onCh
                 {currentBundle.presets.map((entry) => {
                   const active = currentPresetFile === entry.file;
                   return (
-                    <button
+                    <Button variant="default" size="sm"
                       key={entry.file}
                       onClick={() => loadPreset(entry)}
                       disabled={loading}
@@ -456,7 +456,7 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, onCh
                       aria-pressed={active} data-ui="button"
                     >
                       {entry.name}
-                    </button>
+                    </Button>
                   );
                 })}
               </div>
@@ -472,7 +472,7 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, onCh
         {(['envelope', 'kick', 'oscillator'] as const).map((tab) => {
           const active = activeTab === tab;
           return (
-            <button
+            <Button variant="default" size="sm"
               key={tab}
               onClick={() => setActiveTab(tab)}
               className={`flex-1 py-2 text-[11px] uppercase tracking-wider transition-colors ${
@@ -481,7 +481,7 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, onCh
               role="tab" aria-selected={active}
             >
               {tab}
-            </button>
+            </Button>
           );
         })}
       </div>
@@ -492,7 +492,7 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, onCh
           <div className="p-3 flex flex-col gap-3">
             {/* Envelope group selector */}
             <div className="flex gap-2 items-center">
-              <button
+              <Button variant="default" size="sm"
                 onClick={() => setEnvGroup('kick')}
                 className={`px-3 py-1 text-[11px] rounded border ${
                   envGroup === 'kick' ? 'bg-accent-primary text-text-inverse border-accent-primary' : 'bg-dark-bgSecondary text-text-muted border-dark-borderLight'
@@ -500,8 +500,8 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, onCh
                 aria-pressed={envGroup === 'kick'} data-ui="button"
               >
                 Kick
-              </button>
-              <button
+              </Button>
+              <Button variant="default" size="sm"
                 onClick={() => setEnvGroup('osc')}
                 className={`px-3 py-1 text-[11px] rounded border ${
                   envGroup === 'osc' ? 'bg-accent-primary text-text-inverse border-accent-primary' : 'bg-dark-bgSecondary text-text-muted border-dark-borderLight'
@@ -509,13 +509,13 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, onCh
                 aria-pressed={envGroup === 'osc'} data-ui="button"
               >
                 Oscillator
-              </button>
+              </Button>
 
               {/* Osc index selector when in osc mode */}
               {envGroup === 'osc' && (
                 <div className="flex gap-1 ml-2">
                   {Array.from({ length: 9 }, (_, i) => (
-                    <button
+                    <Button variant="default" size="sm"
                       key={i}
                       onClick={() => setSelectedOsc(i)}
                       className={`w-6 h-6 text-[10px] rounded border ${
@@ -524,7 +524,7 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, onCh
                       aria-pressed={selectedOsc === i} data-ui="button"
                     >
                       {i}
-                    </button>
+                    </Button>
                   ))}
                 </div>
               )}
@@ -535,7 +535,7 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, onCh
               {(envGroup === 'kick' ? KICK_ENVELOPES : OSC_ENVELOPES).map((env, idx) => {
                 const active = envGroup === 'kick' ? kickEnvIdx === idx : oscEnvIdx === idx;
                 return (
-                  <button
+                  <Button variant="default" size="sm"
                     key={env.label}
                     onClick={() => (envGroup === 'kick' ? setKickEnvIdx(idx) : setOscEnvIdx(idx))}
                     className={`px-2 py-1 text-[10px] rounded border ${
@@ -544,7 +544,7 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, onCh
                     aria-pressed={active} data-ui="button"
                   >
                     {env.label}
-                  </button>
+                  </Button>
                 );
               })}
             </div>
@@ -662,7 +662,7 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, onCh
                       const numVal = Number(val);
                       const active = readPresetNumber(preset, 'kick.filter.type', 0) === numVal;
                       return (
-                        <button
+                        <Button variant="default" size="sm"
                           key={val}
                           onClick={() =>
                             updatePresetValue('kick.filter.type', numVal, (e) =>
@@ -675,7 +675,7 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, onCh
                           aria-pressed={active} data-ui="button"
                         >
                           {label}
-                        </button>
+                        </Button>
                       );
                     })}
                   </div>
@@ -738,7 +738,7 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, onCh
               {Array.from({ length: 9 }, (_, i) => {
                 const oscEnabled = readPresetBool(preset, `osc${i}.enabled`, false);
                 return (
-                  <button
+                  <Button variant="default" size="sm"
                     key={i}
                     onClick={() => setSelectedOsc(i)}
                     className={`px-3 py-1 text-[11px] rounded border ${
@@ -750,7 +750,7 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, onCh
                   >
                     Osc {i}
                     {oscEnabled ? '' : ' (off)'}
-                  </button>
+                  </Button>
                 );
               })}
             </div>
@@ -835,7 +835,7 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, onCh
                       const active =
                         readPresetNumber(preset, `osc${selectedOsc}.function`, 0) === numVal;
                       return (
-                        <button
+                        <Button variant="default" size="sm"
                           key={val}
                           onClick={() =>
                             updatePresetValue(`osc${selectedOsc}.function`, numVal, (e) =>
@@ -848,7 +848,7 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, onCh
                           aria-pressed={active} data-ui="button"
                         >
                           {label}
-                        </button>
+                        </Button>
                       );
                     })}
                   </div>
@@ -923,7 +923,7 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, onCh
                       const active =
                         readPresetNumber(preset, `osc${selectedOsc}.filter.type`, 0) === numVal;
                       return (
-                        <button
+                        <Button variant="default" size="sm"
                           key={val}
                           onClick={() =>
                             updatePresetValue(`osc${selectedOsc}.filter.type`, numVal, (e) =>
@@ -936,7 +936,7 @@ export const GeonkickControls: React.FC<GeonkickControlsProps> = ({ config, onCh
                           aria-pressed={active} data-ui="button"
                         >
                           {label}
-                        </button>
+                        </Button>
                       );
                     })}
                   </div>

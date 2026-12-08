@@ -383,13 +383,13 @@ export const HippelCoSoControls: React.FC<HippelCoSoControlsProps> = ({
     <div className="flex flex-col h-full">
       <div className="flex items-center border-b" style={{ borderColor: dim }}>
         {([['main', 'Parameters'], ['sequences', 'Sequences']] as const).map(([id, label]) => (
-          <button role="tab" aria-selected={activeTab === id}
+          <Button variant="default" size="sm" role="tab" aria-selected={activeTab === id}
             key={id}
             onClick={() => setActiveTab(id)}
             className={`px-4 py-2 text-xs uppercase tracking-wider transition-colors border-b-2 ${activeTab === id ? 'border-accent-primary text-accent-primary bg-dark-bgSecondary' : 'border-transparent text-text-muted'}`}
           >
             {label}
-          </button>
+          </Button>
         ))}
         <div className="ml-auto flex items-center gap-1 mr-2">
           <input
@@ -413,7 +413,7 @@ export const HippelCoSoControls: React.FC<HippelCoSoControlsProps> = ({
             &#9834; Preview
           </Button>
           {instrumentId !== undefined && (
-            <button data-ui="button"
+            <Button variant="default" size="sm" data-ui="button"
               onClick={() => {
                 const ok = findUsage();
                 if (!ok) {
@@ -424,9 +424,9 @@ export const HippelCoSoControls: React.FC<HippelCoSoControlsProps> = ({
               className="px-2 py-1 text-[10px] font-mono bg-dark-bg hover:bg-dark-bgSecondary border border-dark-border rounded text-accent-primary hover:border-accent-primary/60 transition-colors"
             >
               ▶ Find Usage
-            </button>
+            </Button>
           )}
-          <button data-ui="button" aria-pressed={showSamplePane}
+          <Button variant="default" size="sm" data-ui="button" aria-pressed={showSamplePane}
             onClick={() => setShowSamplePane((v) => !v)}
             title={`${showSamplePane ? 'Hide' : 'Show'} sample browser`}
             className={`px-2 py-1 text-[10px] font-mono border rounded transition-colors ${
@@ -436,9 +436,9 @@ export const HippelCoSoControls: React.FC<HippelCoSoControlsProps> = ({
             }`}
           >
             SMP
-          </button>
+          </Button>
           {uadeChipRam && (
-            <button data-ui="button"
+            <Button variant="default" size="sm" data-ui="button"
               onClick={() => {
                 const editor = getEditor();
                 if (editor && uadeChipRam) {
@@ -451,7 +451,7 @@ export const HippelCoSoControls: React.FC<HippelCoSoControlsProps> = ({
             >
               <Download size={10} />
               Export .hipc
-            </button>
+            </Button>
           )}
         </div>
       </div>

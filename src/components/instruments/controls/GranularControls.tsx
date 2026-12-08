@@ -3,6 +3,7 @@ import type { GranularConfig, FilterType } from '@/types/instrument';
 import { Knob } from '@components/controls/Knob';
 import { useInstrumentColors } from '@/hooks/useInstrumentColors';
 
+import { Button } from '../../ui/Button';
 interface GranularControlsProps {
   config: GranularConfig;
   onChange: (updates: Partial<GranularConfig>) => void;
@@ -65,16 +66,16 @@ export const GranularControls: React.FC<GranularControlsProps> = ({
             label="Density" color={knobColor}
             formatValue={(v) => Math.round(v).toString()}
           />
-          <button data-ui="button" aria-pressed={config.reverse}
+          <Button variant="default" size="sm" data-ui="button" aria-pressed={config.reverse}
             onClick={() => update('reverse', !config.reverse)}
-            className={`px-3 py-2 rounded text-xs font-bold transition-all ${
+            className={`px-3 py-2 rounded text-xs transition-all ${
               config.reverse
                 ? 'bg-accent-secondary/20 border border-accent-secondary text-accent-secondary'
                 : 'bg-dark-bgTertiary borderLight text-text-secondary hover:border-dark-borderLight'
             }`}
           >
             REV
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -153,7 +154,7 @@ export const GranularControls: React.FC<GranularControlsProps> = ({
         <div className="flex flex-col gap-3">
           <div className="flex gap-2">
             {(['lowpass', 'highpass', 'bandpass', 'notch'] as FilterType[]).map((type) => (
-              <button aria-pressed={config.filter.type === type} data-ui="button"
+              <Button variant="default" size="sm" aria-pressed={config.filter.type === type} data-ui="button"
                 key={type}
                 onClick={() => updateFilter({ type })}
                 className={`px-3 py-1 text-xs rounded border uppercase ${
@@ -163,7 +164,7 @@ export const GranularControls: React.FC<GranularControlsProps> = ({
                 }`}
               >
                 {type.slice(0, 4)}
-              </button>
+              </Button>
             ))}
           </div>
           <div className="flex flex-wrap items-end gap-4">

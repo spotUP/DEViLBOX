@@ -29,6 +29,7 @@ import { useInstrumentStore } from '@stores/useInstrumentStore';
 import { FP_DETAIL_OFFSET, FP_NEGATE_OFFSET } from '@/lib/futureplayer/detailOffsets';
 import { CustomSelect } from '@components/common/CustomSelect';
 
+import { Button } from '../../ui/Button';
 // ── Tab type ────────────────────────────────────────────────────────────────
 
 type FPTab = 'envelope' | 'pitchMod' | 'sampleMod';
@@ -125,7 +126,7 @@ export const FuturePlayerControls: React.FC<FuturePlayerControlsProps> = ({
         {config.sampleSize > 0 && (
           <span className="text-text-muted">{config.sampleSize} bytes</span>
         )}
-        <button data-ui="button" aria-pressed={showSamplePane}
+        <Button variant="default" size="sm" data-ui="button" aria-pressed={showSamplePane}
           onClick={() => setShowSamplePane((v) => !v)}
           title={`${showSamplePane ? 'Hide' : 'Show'} sample browser`}
           className={`ml-auto px-2 py-0.5 rounded text-[10px] font-mono border ${
@@ -135,13 +136,13 @@ export const FuturePlayerControls: React.FC<FuturePlayerControlsProps> = ({
           }`}
         >
           SMP
-        </button>
+        </Button>
       </div>
 
       {/* Tab bar */}
       <div className="flex gap-1 border-b border-dark-border pb-1">
         {tabs.map(t => (
-          <button
+          <Button variant="ghost" size="sm"
             key={t.id}
             onClick={() => setActiveTab(t.id)}
             className={`px-3 py-1 text-xs rounded-t transition-colors ${
@@ -151,7 +152,7 @@ export const FuturePlayerControls: React.FC<FuturePlayerControlsProps> = ({
             }`}
           >
             {t.label}
-          </button>
+          </Button>
         ))}
       </div>
 
@@ -195,7 +196,7 @@ export const FuturePlayerControls: React.FC<FuturePlayerControlsProps> = ({
                 onChange={(v) => upd('releaseRate', v)} color={knob} />
               <div className="flex flex-col items-center">
                 <div className="text-[9px] text-text-muted mb-1">Sus Dir</div>
-                <button
+                <Button variant="ghost" size="sm"
                   onClick={() => upd('sustainRate', config.sustainRate ^ 0x80)}
                   className={`px-2 py-1 text-xs rounded ${
                     config.sustainRate & 0x80
@@ -204,7 +205,7 @@ export const FuturePlayerControls: React.FC<FuturePlayerControlsProps> = ({
                   }`}
                 >
                   {config.sustainRate & 0x80 ? 'Down' : 'Up'}
-                </button>
+                </Button>
               </div>
             </div>
           </div>
@@ -265,7 +266,7 @@ export const FuturePlayerControls: React.FC<FuturePlayerControlsProps> = ({
                 </div>
                 <div className="flex flex-col items-center">
                   <div className="text-[9px] text-text-muted mb-1">Negate</div>
-                  <button
+                  <Button variant="ghost" size="sm"
                     onClick={() => upd('pitchMod1Negate', !config.pitchMod1Negate)}
                     className={`px-2 py-1 text-xs rounded ${
                       config.pitchMod1Negate
@@ -274,7 +275,7 @@ export const FuturePlayerControls: React.FC<FuturePlayerControlsProps> = ({
                     }`}
                   >
                     {config.pitchMod1Negate ? 'Yes' : 'No'}
-                  </button>
+                  </Button>
                 </div>
               </div>
             )}
@@ -313,7 +314,7 @@ export const FuturePlayerControls: React.FC<FuturePlayerControlsProps> = ({
                 </div>
                 <div className="flex flex-col items-center">
                   <div className="text-[9px] text-text-muted mb-1">Negate</div>
-                  <button
+                  <Button variant="ghost" size="sm"
                     onClick={() => upd('pitchMod2Negate', !config.pitchMod2Negate)}
                     className={`px-2 py-1 text-xs rounded ${
                       config.pitchMod2Negate
@@ -322,7 +323,7 @@ export const FuturePlayerControls: React.FC<FuturePlayerControlsProps> = ({
                     }`}
                   >
                     {config.pitchMod2Negate ? 'Yes' : 'No'}
-                  </button>
+                  </Button>
                 </div>
               </div>
             )}

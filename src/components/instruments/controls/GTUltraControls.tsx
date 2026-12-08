@@ -306,9 +306,9 @@ export const GTUltraControls: React.FC<GTUltraControlsProps> = ({
         </div>
 
         <div className={`rounded-lg border p-3 ${panelBg}`} style={panelStyle}>
-          <button className="text-[10px] uppercase tracking-widest w-full text-left text-accent-primary" style={{ opacity: 0.7 }} onClick={() => setShowEffectRef(!showEffectRef)}>
+          <Button variant="ghost" size="sm" className="text-[10px] uppercase tracking-widest w-full text-left text-accent-primary" style={{ opacity: 0.7 }} onClick={() => setShowEffectRef(!showEffectRef)}>
             {showEffectRef ? '[-]' : '[+]'} Pattern Effects
-          </button>
+          </Button>
           {showEffectRef && (
             <div className="grid grid-cols-2 gap-x-4 gap-y-0.5 mt-2 font-mono text-[9px]">
               {EFFECT_REF.map((r) => <span key={r} style={{ color: 'var(--color-text-secondary)' }}>{r}</span>)}
@@ -397,10 +397,10 @@ export const GTUltraControls: React.FC<GTUltraControlsProps> = ({
 
       {/* Command reference */}
       <div className="px-2 py-1 border-t" style={{ borderColor: dimColor }}>
-        <button className="text-[9px] font-mono w-full text-left text-text-muted"
+        <Button variant="ghost" size="sm" className="text-[9px] font-mono w-full text-left text-text-muted"
           onClick={() => setShowTableRef(!showTableRef)}>
           {showTableRef ? '[-]' : '[+]'} Wave Table Commands
-        </button>
+        </Button>
         {showTableRef && (
           <div className="grid grid-cols-2 gap-x-3 gap-y-0.5 mt-1 font-mono text-[8px]">
             {WAVE_CMD_REF.map((r) => <span key={r} style={{ color: 'var(--color-text-secondary)' }}>{r}</span>)}
@@ -488,10 +488,10 @@ export const GTUltraControls: React.FC<GTUltraControlsProps> = ({
     <div className="flex flex-col h-full">
       <div className="flex border-b" style={{ borderColor: dimColor }}>
         {([['instrument', 'Instrument'], ['designer', 'Sound Designer'], ['tables', 'Tables'], ['monitor', 'SID Monitor']] as const).map(([id, label]) => (
-          <button role="tab" aria-selected={activeTab === id} key={id} onClick={() => setActiveTab(id)}
+          <Button variant="default" size="sm" role="tab" aria-selected={activeTab === id} key={id} onClick={() => setActiveTab(id)}
             className={`px-4 py-2 text-xs uppercase tracking-wider transition-colors border-b-2 ${activeTab === id ? 'border-accent-primary text-accent-primary bg-dark-bgSecondary' : 'border-transparent text-text-muted'}`}>
             {label}
-          </button>
+          </Button>
         ))}
       </div>
       {activeTab === 'instrument' && renderInstrumentTab()}
