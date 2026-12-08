@@ -219,7 +219,7 @@ export const Fil4EqPanel: React.FC<Props> = ({ effect }) => {
   );
 
   const col = (label: string, content: React.ReactNode) => (
-    <div className="flex flex-col items-stretch gap-1 px-2 py-1 border-r border-dark-border last:border-0 min-w-[88px]">
+    <div key={label} className="flex flex-col items-stretch gap-1 px-2 py-1 border-r border-dark-border last:border-0 min-w-[88px]">
       <span className="text-[9px] font-mono text-text-secondary font-bold text-center">{label}</span>
       {content}
     </div>

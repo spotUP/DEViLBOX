@@ -230,11 +230,20 @@ export const ChannelInsertEffectsModal: React.FC<ChannelInsertEffectsModalProps>
           <div className="w-[200px] border-r border-dark-border flex flex-col">
             <div className="flex-1 overflow-y-auto">
               {insertEffects.map((fx, i) => (
-                <button data-ui="button"
+                // div, not button: it holds the enable and remove buttons, and buttons cannot nest
+                <div
+                  role="button"
+                  tabIndex={0}
                   key={fx.id ?? `fx-${i}`}
                   onClick={() => { setSelectedIndex(i); setShowBrowser(false); }}
+                  onKeyDown={(e) => {
+                    if (e.target !== e.currentTarget || (e.key !== 'Enter' && e.key !== ' ')) return;
+                    e.preventDefault();
+                    setSelectedIndex(i);
+                    setShowBrowser(false);
+                  }}
                   aria-pressed={i === selectedIndex && !showBrowser}
-                  className={`w-full text-left px-3 py-2 border-b border-dark-border transition-colors ${
+                  className={`w-full text-left cursor-pointer px-3 py-2 border-b border-dark-border transition-colors ${
                     i === selectedIndex && !showBrowser
                       ? 'bg-accent-primary/10 text-text-primary'
                       : 'text-text-muted hover:bg-dark-bgSecondary'
@@ -263,7 +272,7 @@ export const ChannelInsertEffectsModal: React.FC<ChannelInsertEffectsModalProps>
                   <div className="text-[10px] text-text-muted mt-0.5 pl-[18px]">
                     wet: {Math.round(fx.wet)}%
                   </div>
-                </button>
+                </div>
               ))}
               {insertEffects.length === 0 && !showBrowser && (
                 <div className="px-3 py-4 text-text-muted text-xs text-center">
