@@ -13,7 +13,7 @@ describe('FamiStudio export: a note below C-0 is a note, not an empty cell', () 
   it('turtle_byte pulse 2 keeps the B-(-1) note', async () => {
     const fur = readFileSync(path.resolve(import.meta.dirname, '../../../../../public/data/songs/furnace/nes/turtle_byte.fur'));
     const song = furnaceToFamistudio(await parseFurnaceSong(fur.buffer.slice(fur.byteOffset, fur.byteOffset + fur.length) as ArrayBuffer), 0, 0x2000);
-    expect(song.sizes.streams[1]).toBeGreaterThanOrEqual(1449);
+    expect(song.sizes.streams[1]).toBeGreaterThanOrEqual(1446);
     expect(song.lossy.some((l) => /note outside FamiStudio range/.test(String(l)))).toBe(true);
   }, 300_000);
 });

@@ -375,6 +375,17 @@ export function overrideValue(env: { vals: number[]; loop: number; rel: boolean;
   return sum;
 }
 
+/** The rest of a frame arp envelope from step k on (k = frames since its attack), as an envelope of its own: a loop
+ * rotates so step 0 is step k; no loop holds the last step. */
+export function arpFrom(a: { vals: number[]; loop: number }, k: number): { vals: number[]; loop: number } {
+  const L = a.vals.length;
+  if (k <= 0 || !L) return a;
+  if (k < L) return a.loop < 0 ? { vals: a.vals.slice(k), loop: -1 } : a.loop >= k ? { vals: a.vals.slice(k), loop: a.loop - k } : { vals: [...a.vals.slice(k), ...a.vals.slice(a.loop, k)], loop: 0 };
+  if (a.loop < 0) return { vals: [a.vals[L - 1]], loop: -1 };
+  const i = a.loop + ((k - a.loop) % (L - a.loop));
+  return { vals: [...a.vals.slice(i), ...a.vals.slice(a.loop, i)], loop: 0 };
+}
+
 export function mergeVibratoPitch(vib: number[], mac: { vals: number[]; loop: number; relative: boolean }, lossy: { add(s: string): void }, vibShort?: number[]): { deltas: number[]; loop: number } {
   let len = mac.vals.length;
   // A held tail (ADSR sustain, trailing zero increments) repeats already: end the macro part where it stops moving.
@@ -1527,7 +1538,11 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
           // The driver agrees: a 0x43 no-attack note leaves the pitch envelope running (only an attack or 0x49 restarts it).
           if (n > 0 && m.compatFlags?.resetArpPhaseOnNewNote) arpPos = 0;
           if (n > 0 && !m.compatFlags?.continuousVibrato && !(keyOnBefore && slideFx === 0x03 && slideVal > 0)) vibPos = 0;
-          if (vibCh && (fxChanged || n > 0)) {
+          // An E5xx on a no-note row under a running instrument arp moves every arp step's fine offset (turtle_byte pulse2
+          // order 12 row 1, E578 under arp [0 4 7 12]: 169, Furnace 168): rebuild the arp-step pitch envelope at the arp's phase.
+          const fineUnderArp = n === 0 && fineHere && arpXY === 0 && !!insArp && !slideFx && (slideEnv < 0 || vibOn !== slideEnv)
+            && !((vibXY >> 4) && (vibXY & 15)) && !curIns?.macros.some((mc) => mc.code === MACRO_PITCH && mc.length > 0);
+          if (vibCh && (fxChanged || n > 0 || fineUnderArp)) {
             // Speed is exact (a snapped speed changes the vibrato rate audibly); identical rounded envelopes share one id.
             const x = vibXY >> 4, y = vibXY & 15;
             let pidBase = 0, pid = -1, vib: number[] | null = null, vibU: number[] = [], vibLen1 = 0, pidEnv: { v: { vals: number[]; loop: number; rel: boolean } | null } = { v: null }; // holder: set inside pitchPid, so TS must not narrow it to null
@@ -1735,7 +1750,8 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             // restarted it at step 0 on the landing frame (carve_your_own_path pulse2 frame 11785: 159, Furnace 158).
             // shortcut: the running envelope keeps the old note's step offsets; exact while the arp holds a zero step, upgrade if a song shows a looping one.
             const fp = fineRaw - 128;
-            const arpSteps = pid < 0 && linear && tonal && fp ? (arpXY !== 0 ? { vals: arp00(), loop: 0 } : n > 0 && (!portaNote || macRst) ? insArp : null) : null;
+            const arpSteps = pid < 0 && linear && tonal && (fp || fineUnderArp)
+              ? (arpXY !== 0 ? { vals: arp00(), loop: 0 } : n > 0 && (!portaNote || macRst) ? insArp : n === 0 && fineUnderArp ? arpFrom(insArp!, seq[ri].frame + (delay > 0 ? Math.round(delay * perTick) : 0) - insArpAt) : null) : null;
             if (arpSteps && arpSteps.vals.some((v) => v !== 0)) {
               const sn = src || 46, fineAt = (k: number): number => rnd(pulsePeriodRaw(k) * 2 ** (-fp / 1536)) - 1 - pulsePeriod(k);
               const F = fineAt(sn), d = arpSteps.vals.map((v) => fineAt(Math.max(1, Math.min(96, sn + v))) - F);
