@@ -259,13 +259,26 @@ describe('furnaceToMds', () => {
       expect([...s.seq.subarray(0, 8)]).toEqual([0x10, 0x01, 0x1f, 0x00, 0x00, 0x03, 0x00, 0x02]);
       expect([...s.seq.subarray(8, 12)]).toEqual([0, 0, 0, 8]); // pcm_tab at sdtop+8
       expect(s.seq.length % 2).toBe(0);
-      const want = s.keyOns.map((k) => ({ ...k, note: k.ch === 9 && k.note + 60 > 153 ? 119 : Math.max(0, Math.min(0xdf - 0x82, k.note)) })) // noise above 153: snNoLowPeriods period 1 = key 119 via E4 transpose
+      const want = s.keyOns.map((k) => ({ ...k, note: k.ch === 9 && k.note + 60 > 153 ? 119 : k.ch < 6 ? Math.max(-60, Math.min(119, k.note)) : Math.max(0, Math.min(0xdf - 0x82, k.note)) })) // noise above 153: snNoLowPeriods period 1 = key 119 via E4 transpose
         .map((k) => key({ ch: k.ch, tick: k.tick, n: k.note })).sort();
       const got = decode(s.seq).map(key).sort();
       expect(want.length).toBeGreaterThan(50);
       expect(got).toEqual(want);
     });
   }
+
+  // Furnace CONVERT_FNUM_BLOCK: above A-7 block 7 with the F-number doubled per octave, below C-0 block 0 with it halved.
+  // The note byte stops at A-7 (0xdf), so the exporter carries the rest on E4 and the driver (mds_get_fm_pitch) shifts the F-number.
+  it('FM keys outside C-0..A-7 keep their key: RaveOfDoom above A-7, MegadriveOverdrive below C-0', async () => {
+    for (const [name, outside] of [['RaveOfDoom.fur', (n: number) => n > 93], ['MegadriveOverdrive.fur', (n: number) => n < 0]] as const) {
+      const s = await convert(name);
+      const want = s.keyOns.filter((k) => k.ch < 6).map((k) => key({ ch: k.ch, tick: k.tick, n: k.note })).sort();
+      const got = decode(s.seq).filter((k) => k.ch < 6).map(key).sort();
+      expect(s.keyOns.some((k) => k.ch < 6 && outside(k.note))).toBe(true);
+      expect(got).toEqual(want);
+      expect(s.lossy.some((l) => l.includes('FM note'))).toBe(false);
+    }
+  });
 
   it('Fancy_Promenard: PSG1 and PSG2 keys write the period Furnace writes, PSG volume is the raw attenuation', async () => {
     const s = await convert('Fancy_Promenard.fur');

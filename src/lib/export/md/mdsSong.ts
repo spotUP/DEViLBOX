@@ -760,7 +760,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
       continue;
     }
     const kind = kinds[ch], op = opOf?.[ch] ?? 0, pcm2 = dual && ids[ch] === 0x0a, fm6 = ids[ch] === 5 || pcm2;
-    let envPh: HitPhase | undefined, trs = 0, ins = 0, vol = kind === 'fm' ? 127 : 15, pan = 0xc0, dtn = 0, noise = 3, sounding = false, any = false, tick = 0, slideEnd = 0, prevKey = -1, pegDirty = false, portaXx = 0, legato = 0;
+    let envPh: HitPhase | undefined, trs = 0, kb = 0, ins = 0, vol = kind === 'fm' ? 127 : 15, pan = 0xc0, dtn = 0, noise = 3, sounding = false, any = false, tick = 0, slideEnd = 0, prevKey = -1, pegDirty = false, portaXx = 0, legato = 0;
     // 01xx/02xx (linear pitch): rate in 1/128 semitone per Furnace tick, poff = offset after the last tick so far. Furnace keeps the slide
     // running across notes and note offs (playback.cpp 0x01/0x02 leave inPorta false; NOTE_ON resets baseFreq, the slide goes on), so each
     // key-on restarts the envelope from 0 and only 01 00 / 02 00 / 03xx stop it, holding the reached offset until the next note.
@@ -886,7 +886,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
     };
     const setPm = () => { const p = vDepth && insRef(kind, ins).peg >= 0 ? macro(m.instruments[ins], MACRO_PITCH, m.version) : undefined; rEnd ||= !!pm && !p; pm = p; };
     const slideCmd = (t: number): number[] => {
-      const f = fTick(t), so = slideOff(f), off = so + rampOff(f) + (pm ? macroStep(pm, f - pmF0).v : 0), o = slidePitch(off, t), tr = Math.floor((o + 128) / 256), d = o - 256 * tr, out: number[] = [];
+      const f = fTick(t), so = slideOff(f), off = so + rampOff(f) + (pm ? macroStep(pm, f - pmF0).v : 0), o = slidePitch(off, t), st = Math.floor((o + 128) / 256), tr = kb + st, d = o - 256 * st, out: number[] = [];
       if (!so) sA = 0;
       rEnd = false;
       if (baked) trsOut = tr;
@@ -1041,7 +1041,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
         }
         // An arp table's `16 tt` steps write t_trs and EB 00 leaves the last one in force (Solar_Man FM5 47.3 s: an octave up after
         // an 0/12 arp instrument), so an instrument without one restates the transpose; a chunk head can follow any table.
-        const tr = r.mtab < 0 && (chunkStart || mtabOn) ? [0xe4, (kind === 'noise' ? (Number.isNaN(trs) ? (trs = 0) : trs) : trsOut || 0) & 0xff] : [];
+        const tr = r.mtab < 0 && (chunkStart || mtabOn) ? [0xe4, (kind === 'noise' ? (Number.isNaN(trs) ? (trs = 0) : trs) : Number.isNaN(trsOut) ? kb : trsOut) & 0xff] : [];
         mtabOn = r.mtab >= 0;
         // EA on a dummy id sets the noise mode: an OP2-OP4 track leaves the LFO to OP1's channel 2 track.
         const lfo = songLfo && kind === 'fm' && op <= 1 ? [0xea, lfoOf(ins)] : [];
@@ -1247,7 +1247,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
         else if (pChanged && sounding && (prate || poff) && !rOn) cmds.push(...pslideCmd());
         // 01xx/02xx on a held note slides on from the pitch it has now; 0100/0200 holds that pitch.
         if (!isNote && nChanged && sounding && curNv >= 0 && (nrate || npPath.length)) cmds.push(...nslideCmd(npNow(fTick(tick + delay)), fTick(tick + delay)));
-        if (!isNote && sounding && (sA || trsOut || rOn || pm || rEnd)) cmds.push(...slideCmd(tick + delay));
+        if (!isNote && sounding && (sA || trsOut !== kb || rOn || pm || rEnd)) cmds.push(...slideCmd(tick + delay));
         // 04xy without a note retunes the vibrato whatever the key state, also before the first note: Furnace runs vibrato per tick on
         // every channel, and a loop back into this chunk replays it on a release tail (FM4 newer_song_lol o2 r2, 10.83 s and 96.0 s).
         if (!isNote && vChanged) { cmds.push(...(vDepth ? vibCmd(tick + delay) : sounding && (prate || poff) ? pslideCmd() : [0xe8, insRef(kind, ins).peg + 1])); pegDirty = true; }
@@ -1293,8 +1293,16 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
             // Keys above the note-byte range go through track transpose (E4). shortcut: trs state is linear, not re-set at the loop point.
             if (kind === 'noise' && !(n - trs >= 0 && n - trs <= MAX_NOTE)) { trs = n > MAX_NOTE ? n - MAX_NOTE : 0; cmds.push(0xe4, trs); }
             n -= trs;
+            // FM keys past the note-byte range ride on E4 as kb, as Furnace CONVERT_FNUM_BLOCK: above A-7 (to B-9) the driver holds
+            // block 7 and doubles the F-number per octave, clamped to 2047; below C-0 (to C-5 down) it holds block 0 and halves it.
+            // slideCmd adds kb to every E4 it writes.
+            if (kind === 'fm') {
+              kb = n < 0 ? Math.max(-60, n) : Math.max(0, Math.min(119, n) - MAX_NOTE); n -= kb;
+              if (kb && (baked || insRef(kind, ins).mtab >= 0)) lossy.add('FM note outside C-0..A-7 under an arp macro (the table transpose replaces the key offset)');
+              if (ci === loopChunk && i === firstNote) trsOut = NaN; // the loop pass enters with the song-end E4
+            }
             if (n < 0 || n > MAX_NOTE) { lossy.add(`${kind.toUpperCase()} note out of range (clamped)`); n = Math.max(0, Math.min(MAX_NOTE, n)); }
-            curKey = n + trs;
+            curKey = n + trs + kb;
             // Easy noise steps the PSG3 period linearly per semitone, so an arp step is a noiseKey per (note + step), not a
             // tone-table transpose. The table's `16 tt` writes t_trs (the E4 transpose), so tt is absolute and trs is unknown after.
             const am = kind === 'noise' && noise & 2 ? macro(m.instruments[ins], MACRO_ARP, m.version) : undefined;
@@ -1331,7 +1339,7 @@ export function furnaceToMds(m: FurnaceModule, subsong = 0): MdsSong {
             else if (prate) { if (!rOn && (pChanged || pInit || !pegDirty || pLimit() !== pLimWas)) cmds.push(...pslideCmd()); }
             else if (nrate) cmds.push(...nslideCmd(nv, fNow));
             else if (pegDirty) cmds.push(0xe8, insRef(kind, ins).peg + 1);
-            if (trsOut || sA || rOn || pm || rEnd || (kind === 'fm' && dtnOut !== effDtn())) cmds.push(...slideCmd(tick + delay));
+            if (trsOut !== kb || sA || rOn || pm || rEnd || (kind === 'fm' && dtnOut !== effDtn())) cmds.push(...slideCmd(tick + delay));
             pegDirty = slide || prate !== 0 || nrate !== 0; portaXx = 0;
             if (!slur) { arpT0 = tick + delay; if (baked && insRef(kind, ins).mtab >= 0) cmds.push(0xeb, insRef(kind, ins).mtab + 1); baked = false; }
             if (vDepth) {
