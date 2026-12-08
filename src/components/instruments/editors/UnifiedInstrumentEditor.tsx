@@ -132,7 +132,7 @@ function isTFMXType(synthType: SynthType): boolean {
 
 /** Check if synth type is Sonic Arranger */
 function isJxsType(synthType: SynthType): boolean {
-  return synthType === 'JxsSynth';
+  return synthType === 'JxsSynth' || synthType === 'JxsWasmSynth';
 }
 function isSonicArrangerType(synthType: SynthType): boolean {
   return synthType === 'SonicArrangerSynth';
@@ -145,7 +145,7 @@ function isOPL3Type(synthType: SynthType): boolean {
 
 /** Check if synth type is InStereo! 2.0 or 1.0 */
 function isInStereo2Type(synthType: SynthType): boolean {
-  return synthType === 'InStereo2Synth' || synthType === 'InStereo1Synth';
+  return synthType === 'InStereo2Synth' || synthType === 'InStereo1Synth' || synthType === 'InStereo1WasmSynth';
 }
 
 /**
@@ -278,7 +278,7 @@ export function getEditorMode(
   if (synthType === 'HippelStSynth') return 'hippelst';
   if (synthType === 'RobHubbardSynth') return 'robhubbard';
   if (synthType === 'SteveTurnerSynth') return 'steveturner';
-  if (synthType === 'DavidWhittakerSynth') return 'davidwhittaker';
+  if (synthType === 'DavidWhittakerSynth' || synthType === 'DavidWhittakerWasmSynth') return 'davidwhittaker';
   if (synthType === 'FuturePlayerSynth') return 'futureplayer';
   if (synthType === 'SymphonieSynth') return 'symphonie';
   if (synthType === 'HarmonicSynth') return 'harmonicsynth';

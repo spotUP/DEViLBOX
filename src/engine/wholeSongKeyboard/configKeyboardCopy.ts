@@ -30,11 +30,11 @@ export interface KeyboardCopy {
   exporter: () => Promise<ConfigExporter>;
 }
 
-/** Preset-bank synth types (InstrumentFactory) and the format voice that plays them: a bank instrument
- *  made in an empty song is that voice's instrument too. */
+/** Preset-bank and picker replayer synth types (InstrumentFactory) and the format voice that plays them: such an
+ *  instrument made in an empty song is that voice's instrument too. */
 const BANK_PRESET_VOICE_TYPE: Readonly<Partial<Record<string, SynthType>>> = {
   DeltaMusic1WasmSynth: 'DeltaMusic1Synth', DeltaMusic2WasmSynth: 'DeltaMusic2Synth', DigMugWasmSynth: 'DigMugSynth',
-  InStereo2WasmSynth: 'InStereo2Synth', SonicArrangerWasmSynth: 'SonicArrangerSynth',
+  InStereo2WasmSynth: 'InStereo2Synth', SonicArrangerWasmSynth: 'SonicArrangerSynth', InStereo1WasmSynth: 'InStereo1Synth',
 };
 
 /** What each engine's keyboard copy holds now: the song's bytes or the instrument config object. */
@@ -68,7 +68,8 @@ export function previewSong(inst: InstrumentConfig): TrackerSong {
 
 async function buildFromConfig(k: KeyboardCopy, inst: InstrumentConfig): Promise<ArrayBuffer | null> {
   try {
-    const out = await (await k.exporter())(previewSong(k.withConfig(inst)));
+    // The copy is the voice's own instrument: a mapped type (BANK_PRESET_VOICE_TYPE) exports as the voice type.
+    const out = await (await k.exporter())(previewSong({ ...k.withConfig(inst), synthType: k.synthType }));
     const d = out.data;
     if (d instanceof Blob) return d.arrayBuffer();
     if (d instanceof ArrayBuffer) return d;

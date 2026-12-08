@@ -1232,10 +1232,11 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   // ============================================================================
   if (editorMode === 'instereo2') {
     // IS10 reuses IS20 config shape, stored on inStereo1 key
-    const isConfig = instrument.synthType === 'InStereo1Synth'
+    const isIS1 = instrument.synthType === 'InStereo1Synth' || instrument.synthType === 'InStereo1WasmSynth';
+    const isConfig = isIS1
       ? deepMerge(DEFAULT_INSTEREO1, instrument.inStereo1 || {})
       : deepMerge(DEFAULT_INSTEREO2, instrument.inStereo2 || {});
-    const configKey = instrument.synthType === 'InStereo1Synth' ? 'inStereo1' : 'inStereo2';
+    const configKey = isIS1 ? 'inStereo1' : 'inStereo2';
     return (
       <div className="synth-editor-container bg-dark-bg">
         <EditorHeader

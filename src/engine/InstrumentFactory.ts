@@ -771,6 +771,7 @@ export class InstrumentFactory {
       }
 
       case 'JxsSynth':
+      case 'JxsWasmSynth': // picker replayer type: the format's keyboard voice
         instrument = new JxsSynth(config.id);
         break;
 
@@ -923,7 +924,8 @@ export class InstrumentFactory {
         break;
       }
 
-      case 'DavidWhittakerSynth': {
+      case 'DavidWhittakerSynth':
+      case 'DavidWhittakerWasmSynth': { // picker replayer type: the format's keyboard voice
         const dwSynth = new DavidWhittakerSynth();
         // No song config (instrument created in an empty song): play the type's default voice
         dwSynth.setInstrument(config.davidWhittaker ?? DEFAULT_DAVID_WHITTAKER).catch(err =>
@@ -945,7 +947,8 @@ export class InstrumentFactory {
         break;
       }
 
-      case 'InStereo1Synth': {
+      case 'InStereo1Synth':
+      case 'InStereo1WasmSynth': { // picker replayer type: the format's keyboard voice
         const is1Synth = new InStereo1Synth();
         is1Synth.instrumentId = config.id ?? 0;
         is1Synth.setInstrumentNumber(config.id ?? 0);
