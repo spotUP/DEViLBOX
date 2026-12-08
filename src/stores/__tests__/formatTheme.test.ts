@@ -102,6 +102,11 @@ describe('themeSnapshot cursor roles', () => {
     const s = themeSnapshot(resolveTheme(user, modern, on(['caret']), registry));
     expect([s.cursorBg, s.cursorText, s.cursorRowText, s.textEffectParam]).toEqual(['#dd0044', '#010101', '#020202', '#3344ff']);
   });
+  it('draws the edit-row band in the palette cursor-row colour, not the user theme glow', () => {
+    const reg: FormatThemeRegistry = { platforms: {}, formats: { bar: { roles: { cursorRowBg: '#1a4d80' } } } };
+    const base: Theme = { ...modern, colors: { ...modern.colors, trackerCenterLine: 'rgba(255, 255, 255, 0.06)' } };
+    expect(themeSnapshot(resolveTheme(base, base, on(['bar']), reg)).accentGlow).toBe('#1a4d80');
+  });
 });
 
 describe('instrumentGraphColors', () => {
