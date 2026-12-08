@@ -4,6 +4,7 @@
  */
 
 import React, { useRef, useCallback, useEffect, useState, useId } from 'react';
+import { PIXEL_KNOB_SIZE, installPixelKnobStrips, pixelKnobFrame } from './pixelKnobFrames';
 import { resolveControlTone, type ControlTone } from '@components/ui/controlColor';
 import { createPortal } from 'react-dom';
 import { haptics } from '@/utils/haptics';
@@ -224,6 +225,8 @@ export const Knob: React.FC<KnobProps> = React.memo(({
   // SVG arc calculations
   const radius = (knobSize - stroke * 2) / 2;
   const center = knobSize / 2;
+  // Whole screen pixels per painted pixel, so the filmstrip stays crisp.
+  const pixelScale = Math.floor(knobSize / PIXEL_KNOB_SIZE);
 
   const polarToCartesian = (angle: number) => {
     // Guard against NaN to prevent SVG rendering errors
@@ -559,6 +562,8 @@ export const Knob: React.FC<KnobProps> = React.memo(({
       if (valueTextRef.current) valueTextRef.current.textContent = text;
       if (tooltipTextRef.current) tooltipTextRef.current.textContent = text;
       knobRef.current?.setAttribute('aria-valuetext', text);
+      // Bevel looks: step the painted filmstrip (card-look.css reads --knob-frame).
+      knobRef.current?.style.setProperty('--knob-frame', String(pixelKnobFrame(safe)));
       const rot = safe * 270 - 135;
       const rad = ((rot - 90) * Math.PI) / 180;
       const cos = Math.cos(rad);
@@ -584,6 +589,7 @@ export const Knob: React.FC<KnobProps> = React.memo(({
       }
     };
     updateDomRef.current = update;
+    if (knobRef.current) installPixelKnobStrips(knobRef.current.ownerDocument);
 
     let subscribe = imperativeSubscribe;
     if (!subscribe && paramKey) {
@@ -627,7 +633,10 @@ export const Knob: React.FC<KnobProps> = React.memo(({
           width: knobSize,
           height: knobSize,
           touchAction: 'none', // CRITICAL: Prevents scroll on mobile
-        }}
+          '--knob-frame': pixelKnobFrame(displayNorm),
+          '--knob-px': `${pixelScale}px`,
+          '--knob-pointer': color,
+        } as React.CSSProperties}
         onPointerDown={handlePointerDown}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
@@ -723,6 +732,20 @@ export const Knob: React.FC<KnobProps> = React.memo(({
             </linearGradient>
           </defs>
         </svg>
+        {/* Painted filmstrip, shown in place of the SVG by the bevel looks (card-look.css):
+            one layer per palette ink, each a mask of the strip filled with its token colour. */}
+        <span
+          className="knob-pixel"
+          aria-hidden="true"
+          style={{
+            width: pixelScale * PIXEL_KNOB_SIZE,
+            height: pixelScale * PIXEL_KNOB_SIZE,
+            left: Math.floor((knobSize - pixelScale * PIXEL_KNOB_SIZE) / 2),
+            top: Math.floor((knobSize - pixelScale * PIXEL_KNOB_SIZE) / 2),
+          }}
+        >
+          <i /><i /><i /><i />
+        </span>
       </div>
 
       {/* Value display */}

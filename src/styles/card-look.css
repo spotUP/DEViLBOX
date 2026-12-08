@@ -187,3 +187,46 @@
   background: var(--ft-screen-trim, none);
   box-shadow: var(--ft-screen-frame, none);
 }
+
+/*
+ * Painted knob (controls/Knob.tsx, controls/pixelKnobFrames.ts) in the looks that bevel their
+ * parts: the smooth SVG knob gives way to a filmstrip of hand-painted pixel frames. Each of
+ * the four layers is one palette ink: a mask of the whole strip (--knob-strip-*, frames
+ * stacked top to bottom) filled with a token colour, moved up by whole frames (--knob-frame)
+ * at a whole-pixel scale (--knob-px). Nothing rotates, and there is no filter and no
+ * transition (docs/CONTROL_PATTERNS.md knob perf invariant).
+ */
+.knob-pixel {
+  display: none;
+}
+[data-format-treatments~="bevel"] .knob-body svg {
+  visibility: hidden;
+}
+[data-format-treatments~="bevel"] .knob-pixel {
+  display: block;
+  position: absolute;
+  pointer-events: none;
+}
+[data-format-treatments~="bevel"] .knob-pixel > i {
+  position: absolute;
+  inset: 0;
+  mask-repeat: no-repeat;
+  mask-size: 100% 3100%; /* 31 frames */
+  mask-position: 0 calc(var(--knob-frame, 0) * var(--knob-px, 2px) * -15);
+}
+[data-format-treatments~="bevel"] .knob-pixel > i:nth-child(1) {
+  background: var(--ft-bevel-light, var(--color-border-light));
+  mask-image: var(--knob-strip-l);
+}
+[data-format-treatments~="bevel"] .knob-pixel > i:nth-child(2) {
+  background: var(--ft-bevel-dark, var(--color-border));
+  mask-image: var(--knob-strip-d);
+}
+[data-format-treatments~="bevel"] .knob-pixel > i:nth-child(3) {
+  background: var(--ft-control-bg, var(--color-bg-secondary));
+  mask-image: var(--knob-strip-f);
+}
+[data-format-treatments~="bevel"] .knob-pixel > i:nth-child(4) {
+  background: var(--knob-pointer, var(--color-accent));
+  mask-image: var(--knob-strip-p);
+}
