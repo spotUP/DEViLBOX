@@ -23,6 +23,21 @@ describe('pt23LookRegistry', () => {
     expect(resolveTheme(modern, modern, keep, pt23LookRegistry(false))).toBe(modern);
   });
 
+  // Owner 2026-12-08: SoundTracker Pro II is a ProTracker derivative: same layout, its own measured colours.
+  it.skipIf(!('chrome' in (formatThemeRegistry.platforms['soundtracker-pro-ii'] ?? {})))('gives SoundTracker Pro II the layout in its own colours', () => {
+    const modern = themes.find((t) => t.id === 'modern')!;
+    const look = (keys: string[], enabled: boolean) => resolveTheme(modern, modern, { formatThemesEnabled: true, activeFormatKeys: keys }, pt23LookRegistry(enabled));
+    const stp = look(['stp'], true);
+    const panel = formatThemeRegistry.platforms['soundtracker-pro-ii'].chrome?.panel;
+    expect(stp.layers?.treatments).toContain('panelBevel');
+    expect(stp.layers?.font?.family).toMatch(/^'PT2'/);
+    expect(stp.colors.bg).toBe(panel);
+    expect(stp.layers?.cssVars?.['--ft-font-px']).toBe('8px'); // PT2 cell, not the Topaz card's
+    expect(stp.colors.bg).not.toBe(look(['mod'], true).colors.bg);
+    expect(stp.colors.textInverse).not.toBe(stp.colors.accent); // text on an accent fill stays readable
+    expect(look(['stp'], false).layers?.treatments ?? []).not.toContain('panelBevel');
+  });
+
   // Owner 2026-12-07: 16 px text is a redrawn face, not PT2 with every pixel doubled.
   it('names a redrawn face for 2x text, shipped and used by the large-text rule', () => {
     const modern = themes.find(t => t.id === 'modern') ?? themes[0];

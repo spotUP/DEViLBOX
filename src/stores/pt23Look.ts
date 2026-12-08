@@ -8,26 +8,36 @@
  * Behind `pt23LookEnabled` in useThemeStore. Gap table against the card:
  * thoughts/shared/design/editor-palettes/pt23-app-gap.md.
  */
-import type { FormatThemeRegistry } from './formatTheme'; // type only: formatTheme imports this module
+import type { FormatThemeDescriptor, FormatThemeRegistry } from './formatTheme'; // type only: formatTheme imports this module
 
 const PLATFORM = 'protracker-2-3';
 /** The layout card's own platform, beside the plain ProTracker 2.3 card (slug of the card name). */
 export const PT23_LAYOUT = 'protracker-2-3-devilbox-layout';
+/**
+ * ProTracker derivatives that take the same layout in their own measured colours (owner 2026-12-08:
+ * "it's a protracker derivative so use the protracker ui with these colors"). Base platform -> layout platform.
+ */
+const LAYOUTS: Record<string, string> = { [PLATFORM]: PT23_LAYOUT, 'soundtracker-pro-ii': 'soundtracker-pro-ii-devilbox-layout' };
 // shortcut: palettes.json layout.scopes.trace is not in the generated registry; emit it from tools/gen-format-themes.ts when the look leaves spike.
-const SCOPE_TRACE = '#ffdd00';
+// A derivative with no measured scope draws the trace in its pattern text colour.
+const SCOPE_TRACE: Record<string, string> = { [PLATFORM]: '#ffdd00' };
 
-/** Registers the layout card's look as its own platform. No format points at it here: see `pt23LookFormats`. */
+/** Registers each layout look as its own platform. No format points at them here: see `pt23LookFormats`. */
 export function withPt23Layout(formatThemeRegistry: FormatThemeRegistry): FormatThemeRegistry {
-  const base = formatThemeRegistry.platforms[PLATFORM];
+  const platforms = { ...formatThemeRegistry.platforms };
+  for (const [platform, layout] of Object.entries(LAYOUTS)) {
+    const look = layoutLook(formatThemeRegistry.platforms[platform], SCOPE_TRACE[platform]);
+    if (look) platforms[layout] = look;
+  }
+  return { ...formatThemeRegistry, platforms };
+}
+
+function layoutLook(base: FormatThemeDescriptor | undefined, scopeTrace: string | undefined): FormatThemeDescriptor | undefined {
   const panel = base?.chrome?.panel;
-  if (!base || !panel) return formatThemeRegistry;
+  if (!base || !panel) return undefined;
   const roles = base.roles ?? {};
   const font = "'PT2', monospace";
   return {
-    ...formatThemeRegistry,
-    platforms: {
-      ...formatThemeRegistry.platforms,
-      [PT23_LAYOUT]: {
         ...base,
         forced: true, // the look has its own setting; "keep my theme" does not switch it off (owner 2026-12-07)
         // pt2-clone paints every face in the one panel colour; only the bevel separates parts.
@@ -45,7 +55,9 @@ export function withPt23Layout(formatThemeRegistry: FormatThemeRegistry): Format
           // pt2-clone has red on the pattern cursor only (the grid reads trackerCursorBg, not the
           // accent), so accent text and fills take the label colour and text on them the value colour.
           accent: base.chrome?.text ?? undefined, accentSecondary: base.chrome?.text ?? undefined,
-          accentHighlight: base.chrome?.text ?? undefined, textInverse: roles.cursorRowText ?? undefined,
+          accentHighlight: base.chrome?.text ?? undefined,
+          // Text on an accent fill: the value colour; inverse video (panel colour) where labels and values share one colour.
+          textInverse: (roles.cursorRowText === base.chrome?.text ? panel : roles.cursorRowText) ?? undefined,
           // ProTracker prints headlines, button captions and values dark; only fixed labels are the
           // light grey with a drop shadow (owner 2026-12-07: "pt never use white text"). The generated
           // palette puts the label colour on every text role, which washes the whole chrome out.
@@ -66,21 +78,24 @@ export function withPt23Layout(formatThemeRegistry: FormatThemeRegistry): Format
           font: { family: font, cellPx: 8, rowPx: 12, uppercase: true, url: '/fonts/pt2.ttf', big: { family: "'PT2Big', " + font, url: '/fonts/pt2-big.ttf' } },
           cssVars: {
             ...base.layers?.cssVars,
+            // The layout names its own face: a derivative's card font size (Topaz at 16 px) must not carry over to PT2.
+            '--ft-font-px': '8px', '--ft-font-row': '12px', '--ft-font-large': "'PT2Big', " + font, '--ft-font-large-scale': '2',
             '--ft-value-text': roles.cursorRowText ?? 'currentColor',
-            '--ft-scope-trace': SCOPE_TRACE,
+            '--ft-scope-trace': scopeTrace ?? roles.note ?? 'currentColor',
             '--ft-waveform-bg': roles.rowBg ?? '#000000', // pt2-clone draws the sample on the pattern black, not the panel
           },
         },
-      },
-    },
   };
 }
 
-/** The registry with the flag on: every format of the ProTracker 2.3 card gets the layout card. */
+/** The registry with the flag on: every format of the ProTracker 2.3 card (and of each derivative) gets its layout card. */
 export function pt23LookFormats(registry: FormatThemeRegistry): FormatThemeRegistry {
   if (!registry.platforms[PT23_LAYOUT]) return registry;
   return {
     ...registry,
-    formats: Object.fromEntries(Object.entries(registry.formats).map(([key, f]) => [key, f.platform === PLATFORM ? { ...f, platform: PT23_LAYOUT } : f])),
+    formats: Object.fromEntries(Object.entries(registry.formats).map(([key, f]) => {
+      const layout = f.platform ? LAYOUTS[f.platform] : undefined;
+      return [key, layout && registry.platforms[layout] ? { ...f, platform: layout } : f];
+    })),
   };
 }

@@ -1,8 +1,8 @@
 # DRAFTS-R gap table (2026-12-08, measured from palettes.json + formatThemeRegistry)
 
 cards 149
-- done: 121
-- BLOCKED: owner-driven Amiga screenshot round: 19
+- done: 123
+- BLOCKED: owner-driven Amiga screenshot round: 18
 - OPEN: needs a loader key: 4
 - OPEN: better source wanted: 5
 
@@ -64,7 +64,7 @@ cards 149
 | Vortex Tracker II | registered (palette, 16/17 measured); keys pt3 | - | done |
 | Scream Tracker 3 | registered (palette, 16/17 measured); keys s3m,stx | - | done |
 | Scream Tracker 2 | registered (palette, 15/17 measured); keys stm | - | done |
-| Amiga: SoundTracker Pro II | registered (palette, 9/17 measured); keys stp | low-confidence sample | BLOCKED: owner-driven Amiga screenshot round |
+| Amiga: SoundTracker Pro II | registered (palette, 17/17 measured); keys stp; ProTracker 2.3 layout look in these colours when that look is on | - | done (owner shot 2026-12-08, shots/soundtracker-pro-ii-owner.png) |
 | Amiga: IceTracker | registered (palette, 13/17 measured); keys icetracker | - | done |
 | Amiga: BugMon | registered (card colours); keys sidmon1.bugmon | - | done |
 | Amiga: Music Appetizer | registered (card colours); keys iffsmus.appetizer | - | done |

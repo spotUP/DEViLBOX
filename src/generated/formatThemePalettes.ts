@@ -675,23 +675,29 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     },
     "soundtracker-pro-ii": {
       "roles": {
-        "rowBg": "#010101",
-        "note": "#AB8877",
-        "instrument": "#AB8877",
-        "effect": "#AB8877",
-        "effectParam": "#AB8877",
-        "rowNumber": "#AB8877",
-        "separator": "#8F6E5E",
-        "channelHeaderBg": "#AB8877",
-        "channelHeaderText": "#010101",
-        "rowAltBg": "#010101",
-        "rowAltBg2": "#010101",
+        "rowBg": "#000000",
+        "rowAltBg": "#000000",
+        "rowAltBg2": "#000000",
         "cursorRowBg": "#aa8877",
         "cursorRowText": "#000000",
-        "cursorBg": "#aa8877",
+        "cursorBg": "#ccddee",
         "cursorText": "#000000",
-        "volume": "#AB8877",
-        "rowNumberBeat": "#AB8877"
+        "note": "#449933",
+        "instrument": "#449933",
+        "volume": "#449933",
+        "effect": "#449933",
+        "effectParam": "#449933",
+        "rowNumber": "#449933",
+        "rowNumberBeat": "#449933",
+        "separator": "#aa8877",
+        "channelHeaderBg": "#aa8877",
+        "channelHeaderText": "#000000"
+      },
+      "chrome": {
+        "panel": "#aa8877",
+        "bevelLight": "#ccaa99",
+        "bevelDark": "#886655",
+        "text": "#000000"
       }
     },
     "icetracker": {

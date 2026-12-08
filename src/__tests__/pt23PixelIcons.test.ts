@@ -32,13 +32,13 @@ describe('ProTracker 2.3 pixel icons', () => {
 
   it('leaves every other theme alone: each rule hangs off the look gate, which only the look sets', () => {
     for (const r of rules) expect(r.startsWith(PIXEL_ICON_GATE)).toBe(true);
-    // Platforms a song can resolve to: with the look on, ProTracker songs sit on the one platform that sets the gate.
+    // Platforms a song can resolve to: with the look on, ProTracker songs (and derivatives, in their own colours) sit on the layout platforms that set the gate.
     const gated = (on: boolean): string[] => {
       const registry = pt23LookRegistry(on);
       const reachable = new Set(Object.values(registry.formats).flatMap((f) => (f.platform ? [f.platform] : [])));
       return [...reachable].filter((p) => registry.platforms[p]?.layers?.treatments?.includes('panelBevel'));
     };
-    expect(gated(true)).toEqual(['protracker-2-3-devilbox-layout']);
+    expect(gated(true)).toEqual(['protracker-2-3-devilbox-layout', 'soundtracker-pro-ii-devilbox-layout']);
     expect(gated(false)).toEqual([]);
   });
 });
