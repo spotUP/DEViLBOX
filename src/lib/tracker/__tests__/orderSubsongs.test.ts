@@ -11,7 +11,7 @@ import { loadCorpusSong } from '@/bridge/analysis/__tests__/classifierCorpus';
 import { useFormatStore } from '@stores/useFormatStore';
 
 const BOOKWORM = 'src/__tests__/fixtures/classifier-corpus/bookworm-skaven.it';
-const M_MOD = 'public/data/songs/audio-sculpture/m.mod';
+const M_MOD = 'public/data/songs/audio-sculpture/Forni/m.mod';
 
 describe('order-list subsongs', () => {
   afterEach(() => useFormatStore.setState({ orderSubsongs: null }));

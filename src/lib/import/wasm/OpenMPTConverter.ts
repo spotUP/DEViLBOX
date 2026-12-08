@@ -13,6 +13,7 @@ import type { InstrumentConfig, SampleConfig } from '@/types/instrument';
 import { createWavFile, arrayBufferToBase64 } from '../InstrumentConverter';
 import * as osl from './OpenMPTSoundlib';
 import { flowRules, rowToBcd } from '@/lib/tracker/flowRules';
+import { remapPositionJumps } from '@/lib/import/formats/orderMarkers';
 
 /** Map OpenMPT type string → TrackerFormat */
 function mapFormat(type: string): TrackerFormat {
@@ -380,8 +381,13 @@ async function parseLoaded(buffer: ArrayBuffer, filename: string): Promise<Track
 
     // Get order list
     const orderList = await osl.getOrderList();
-    // Filter out invalid patterns (0xFE = skip, 0xFF = end)
-    const validOrders = orderList.filter(p => p < 254);
+    // Filter out invalid patterns (0xFE = skip, 0xFF = end); Bxx targets move with the dropped slots below.
+    const validOrders: number[] = [];
+    const slotToPosition: number[] = [];
+    for (const p of orderList) {
+      slotToPosition.push(validOrders.length);
+      if (p < 254) validOrders.push(p);
+    }
 
     // Get all patterns
     const patterns: Pattern[] = [];
@@ -469,6 +475,8 @@ async function parseLoaded(buffer: ArrayBuffer, filename: string): Promise<Track
         },
       } as InstrumentConfig);
     }
+
+    remapPositionJumps(patterns, { orders: validOrders, slotToPosition });
 
     // The song's format rides on its first pattern (TrackerSong.format is not
     // kept by the stores): playback, saves and exports read it from there.
