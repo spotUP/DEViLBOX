@@ -103,6 +103,37 @@ export class AxsEngine extends WASMChannelOutputsEngine {
     await this._initPromise;
     if (!this.workletNode) throw new Error('AxsEngine not initialized');
     this.workletNode.port.postMessage({ type: 'loadModule', moduleData: buffer });
+    this._hasModule = true;
+  }
+
+  private _hasModule = false;
+  private _keyModule: Promise<void> | null = null;
+  private _keyGen = 0;
+
+  /** With no song loaded, load the shipped template (Luigi Auriemma's 4 patterns test, all seven
+   *  instruments audible) so the keyboard voice and the instrument editor have instruments to use. */
+  ensureModule(): Promise<void> {
+    if (this._hasModule) return Promise.resolve();
+    this._keyModule ??= fetch('/templates/axs.axs')
+      .then((r) => { if (!r.ok) throw new Error(`AXS template fetch failed: ${r.status}`); return r.arrayBuffer(); })
+      .then((b) => this.loadTune(b))
+      .catch((err: unknown) => { this._keyModule = null; throw err; });
+    return this._keyModule;
+  }
+
+  /** Keyboard key (C axs_key on key track 15). Amiga period 856 = XM C-1 (note 13) = MIDI 24, the
+   *  grid's own mapping (MIDI = tracker note + 11). The first key stops the song; an instrument edit
+   *  (setInstrumentParam, a MIDI controller) is heard on the next key. */
+  noteOn(instrument: number, period: number, velocity: number): void {
+    const gen = ++this._keyGen;
+    const note = 24 + Math.round(12 * Math.log2(856 / Math.max(1, period)));
+    const key = () => { if (gen === this._keyGen) this.workletNode?.port.postMessage({ type: 'noteOn', instrument, note, velocity }); };
+    this.ensureModule().then(key, (err) => console.error('[AxsEngine] key module', err));
+  }
+
+  noteOff(): void {
+    this._keyGen++;
+    this.workletNode?.port.postMessage({ type: 'noteOff' });
   }
 
   /** Live edit (gridCellEdits): one grid cell (pattern = block, channel = track); the WASM

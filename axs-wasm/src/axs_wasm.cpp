@@ -22,6 +22,7 @@ struct Open {
   std::vector<int16_t> posAt = std::vector<int16_t>(1024), rowAt = std::vector<int16_t>(1024);  // song p / r after each buffered frame
   int have = 0, at = 0;
   bool ended = false;
+  bool key = false;  // keyboard voice: sequencer stopped, output never ends
   float prevL = 0, prevR = 0;
   ~Open() { axs::destroy(song); }
 };
@@ -79,7 +80,9 @@ EMSCRIPTEN_KEEPALIVE int axs_render(float* out, int frames) {
       if (o.ended) break;
       int n = 0;
       for (const int cap = (int)o.in.size() / 2; n < cap && !o.ended; n++) {
-        if (!axs::render(o.song, o.in.data() + 2 * n, 1, o.ended)) break;
+        bool e = false;
+        if (!axs::render(o.song, o.in.data() + 2 * n, 1, e)) break;
+        if (e && !o.key) o.ended = true;
         o.posAt[n] = (int16_t)o.song->p; o.rowAt[n] = (int16_t)o.song->r;
       }
       o.have = n; o.at = 0;
@@ -150,6 +153,43 @@ EMSCRIPTEN_KEEPALIVE int axs_set_grid_cell(int block, int track, int row, int no
   if (volume >= 0x10 && volume <= 0x4f) { if (volume != 0x10 + (old.vel >> 1)) v = (volume - 0x10) << 1; }
   else if (n > 0 && n != 0xff && old.vel == 0) v = 127;  // a new note without a volume plays full
   return axs_set_cell(block, track, row, n, v, effTyp & 0xff, eff & 0xff);
+}
+
+
+/* Keyboard voice on the key track (15). The first key stops the sequencer and releases the song's
+ * notes; the engine then only sounds keys. note 0..127 MIDI, < 0 releases the held key; inst -1
+ * leaves key mode (the song stays stopped until reopened). An instrument without key follow takes
+ * its pitch from controller 44, so the key sets that first. */
+EMSCRIPTEN_KEEPALIVE int axs_key(int inst, int note, int vel) {
+  if (!g_open) return 0;
+  Open& o = *g_open;
+  axs::Song& s = *o.song;
+  if (inst < 0) { o.key = false; return 1; }
+  if (inst > 6) return 0;
+  if (!o.key) {
+    o.key = true; o.ended = false; o.end = 1LL << 62;
+    s.playing = false;
+    for (int t = 0; t < 16; t++) axs::noteOff(s, t);
+  }
+  if (note < 0) { axs::noteOff(s, 15); return 1; }
+  note = axs::clampi(note, 0, 126);
+  if (s.inst[inst].raw[34] < 64) axs::control(s, inst, 44, note);
+  axs::play(s, 15, inst, note + 1, axs::clampi(vel, 1, 127));
+  return 1;
+}
+EMSCRIPTEN_KEEPALIVE int axs_key_active(void) { return g_open && g_open->key ? 1 : 0; }
+EMSCRIPTEN_KEEPALIVE int axs_instrument_count(void) { return g_open ? 7 : 0; }
+
+/* Instrument parameters are the instrument's own MIDI controllers (0..127 each), through the same
+ * controller path the song's commands use, so derived setup values and sounding voices follow. */
+EMSCRIPTEN_KEEPALIVE int axs_set_instrument_param(int inst, int ctl, int value) {
+  if (!g_open || inst < 0 || inst > 6 || ctl < 0 || ctl > 127) return 0;
+  axs::control(*g_open->song, inst, ctl, axs::clampi(value, 0, 127));
+  return 1;
+}
+EMSCRIPTEN_KEEPALIVE int axs_get_instrument_param(int inst, int ctl) {
+  if (!g_open || inst < 0 || inst > 6 || ctl < 0 || ctl > 127) return -1;
+  return g_open->song->inst[inst].raw[ctl];
 }
 
 }

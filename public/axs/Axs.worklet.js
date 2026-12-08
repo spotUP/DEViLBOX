@@ -18,6 +18,8 @@ class AxsProcessor extends AudioWorkletProcessor {
     this.lastPos = -1;
     this.ended = false;
     this.edits = [];
+    this.params = new Map(); // "inst:controller" -> value, replayed after every reopen
+    this.keyUsed = false;
     this.port.onmessage = (event) => { this.handleMessage(event.data); };
   }
 
@@ -31,6 +33,7 @@ class AxsProcessor extends AudioWorkletProcessor {
         if (!this.module) break;
         this.songBytes = new Uint8Array(data.moduleData);
         this.edits = [];
+        this.params = new Map();
         this.playing = false;
         if (this.openSong()) this.port.postMessage({ type: 'moduleLoaded', durationMs: this.module._axs_duration_ms() });
         break;
@@ -41,7 +44,34 @@ class AxsProcessor extends AudioWorkletProcessor {
         this.edits.push(data);
         break;
       }
-      case 'play': this.playing = true; this.lastPos = -1; if (this.ended) this.openSong(); break;
+      case 'play':
+        this.playing = true; this.lastPos = -1;
+        // A key stopped the sequencer: reopen so the song starts from its top.
+        if (this.ended || this.keyUsed) { this.keyUsed = false; this.openSong(); }
+        break;
+      case 'noteOn':
+        // Keyboard voice (axs_key): the first key stops the song; render runs so the key sounds.
+        if (!this.open) break;
+        this.keyInst = data.instrument;
+        if (this.module._axs_key(data.instrument, data.note, data.velocity ?? 127) === 1) { this.keyUsed = true; this.playing = true; }
+        break;
+      case 'noteOff':
+        if (this.open && this.keyUsed) this.module._axs_key(this.keyInst ?? 0, -1, 0);
+        break;
+      case 'setInstrumentParam': {
+        // param is the instrument's MIDI controller number (0..127).
+        if (!this.open) break;
+        this.params.set(data.instrument + ':' + data.param, data.value);
+        this.module._axs_set_instrument_param(data.instrument, +data.param, data.value);
+        break;
+      }
+      case 'getInstrumentCount':
+        if (this.open) this.port.postMessage({ type: 'instrumentCount', count: this.module._axs_instrument_count() });
+        break;
+      case 'getInstrumentParam':
+        if (!this.open) break;
+        this.port.postMessage({ type: 'instrumentParamValue', inst: data.inst, param: data.param, value: this.module._axs_get_instrument_param(data.inst, +data.param) });
+        break;
       case 'stop':
         this.playing = false;
         this.openSong();
@@ -63,6 +93,7 @@ class AxsProcessor extends AudioWorkletProcessor {
     m._free(ptr);
     if (!ok) { this.port.postMessage({ type: 'error', message: 'axs_open: ' + m.UTF8ToString(m._axs_error()) }); return false; }
     for (const e of this.edits) m._axs_set_grid_cell(e.pattern, e.channel, e.row, e.note, e.instrument, e.effTyp, e.eff, e.volume);
+    for (const [k, v] of this.params) { const [i, c] = k.split(':'); m._axs_set_instrument_param(+i, +c, v); }
     this.open = true;
     this.ended = false;
     this.lastPos = -1;
@@ -139,7 +170,7 @@ class AxsProcessor extends AudioWorkletProcessor {
     const position = this.module._axs_position(), row = this.module._axs_row();
     const key = position * 256 + row;
     if (key !== this.lastPos) { this.lastPos = key; this.port.postMessage({ type: 'position', position, row }); }
-    if (got < n) { this.playing = false; this.ended = true; this.port.postMessage({ type: 'songEnd' }); }
+    if (got < n && !this.keyUsed) { this.playing = false; this.ended = true; this.port.postMessage({ type: 'songEnd' }); }
     return true;
   }
 }
