@@ -99,6 +99,15 @@ describe('Activision Pro export rewrites the tracks from the grid', () => {
   });
 });
 
+describe('Activision Pro blank template: instrument 0 is audible', () => {
+  it('points instrument 0 at a non-zero envelope (envelope 0 is all zeros, so a key on instrument 0 was silent)', () => {
+    const src = new Uint8Array(readFileSync(join(process.cwd(), 'public/templates/activisionPro.avp')));
+    const m = decodeActivisionProModule(src)!;
+    expect(m.info.instrumentFormatVersion).toBe(1); // version 1 record: byte 0 sample, byte 1 envelope
+    expect(src[m.info.instrumentsOffset + 1]).not.toBe(0);
+  });
+});
+
 describe('Activision Pro blank template: notes on every voice survive the native export', () => {
   // exportNativeSong imports the store graph lazily; under vitest the first cold
   // transform of that graph takes about a minute. Load it here so the test times

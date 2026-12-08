@@ -133,6 +133,7 @@ typedef struct AvpVoiceInfo {
 
     uint8_t enabled_effects_flag;
     bool stop_reset_effect;
+    bool no_track; // position list ran to "fe" with no track (blank song): voice stays silent until the next reset
     uint8_t stop_reset_effect_delay;
 
     AvpEnvelope* envelope;
@@ -974,6 +975,8 @@ static void avp_initialize_voice_info(AvpModule* m) {
         vi->vibrato_counter = 0;
 
         avp_parse_next_position(m, vi, false);
+        // A position list that starts with "fe" has no track at all (blank song voice).
+        vi->no_track = vi->track_number >= m->num_tracks;
     }
 }
 
@@ -1370,7 +1373,6 @@ static void avp_start_instrument(AvpModule* m, AvpVoiceInfo* vi, AvpChannel* ch)
 }
 
 static void avp_parse_next_track_position(AvpModule* m, int channel, AvpVoiceInfo* vi, AvpChannel* ch) {
-    (void)channel;
     if (vi->track_number == 0xfe) {
         avp_stop_and_reset(m);
     }
@@ -1391,6 +1393,16 @@ static void avp_parse_next_track_position(AvpModule* m, int channel, AvpVoiceInf
             if (m->ended_channels == 0x0f)
                 m->has_ended = true;
         }
+    }
+
+    // The C# original indexes tracks[] with a bounds check: a position list that holds only "fe"
+    // (a blank song) throws there and the player stops. Stop the voice here.
+    if (vi->track_number >= m->num_tracks) {
+        m->ended_channels |= (1 << channel);
+        if (m->ended_channels == 0x0f)
+            m->has_ended = true;
+        vi->no_track = true;
+        return;
     }
 
     uint8_t* track = m->tracks[vi->track_number];
@@ -1552,13 +1564,15 @@ static void avp_play_tick(AvpModule* m) {
         AvpVoiceInfo* vi = &m->voices[i];
         AvpChannel* ch = &m->channels[i];
 
+        if (vi->no_track) continue;
+
         if (m->speed_variation_counter == 0) {
             vi->speed_counter--;
             vi->speed_counter2++;
 
             if (vi->speed_counter == 0) {
                 avp_parse_next_track_position(m, i, vi, ch);
-                avp_run_effects2(m, vi);
+                if (!vi->no_track) avp_run_effects2(m, vi);
                 continue;
             }
         }
