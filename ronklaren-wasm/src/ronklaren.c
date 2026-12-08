@@ -305,6 +305,11 @@ typedef struct RkModule {
 
     // Static arpeggio table for default
     int8_t default_arpeggio[12];
+
+    // Keyboard voice (rk_key): the first key freezes the song; voice 0 then plays key_track.
+    bool key_active;
+    bool key_held;
+    uint8_t key_track[4];
 } RkModule;
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -1396,7 +1401,7 @@ static void parse_track_data(RkVoiceInfo* vi, RkModule* m) {
 // Process voice
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
-static void process_voice(RkVoiceInfo* vi, RkModule* m) {
+static void apply_hardware(RkVoiceInfo* vi, RkModule* m) {
     RkChannel* ch = &m->channels[vi->channel_number];
 
     if (vi->set_hardware) {
@@ -1407,6 +1412,10 @@ static void process_voice(RkVoiceInfo* vi, RkModule* m) {
 
         vi->set_hardware = false;
     }
+}
+
+static void process_voice(RkVoiceInfo* vi, RkModule* m) {
+    apply_hardware(vi, m);
 
     if (vi->wait_counter == 0)
         parse_track_data(vi, m);
@@ -1480,6 +1489,8 @@ static void initialize_sound(RkModule* m, int song_number) {
     m->setup_new_sub_song = true;
     m->sub_song_number = (uint16_t)(song_number + 1);
     m->has_ended = false;
+    m->key_active = false;
+    m->key_held = false;
 
     for (int i = 0; i < 4; i++) {
         m->end_reached[i] = false;
@@ -1498,6 +1509,15 @@ static void initialize_sound(RkModule* m, int song_number) {
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 static void play_tick(RkModule* m) {
+    if (m->key_active) {
+        // Keyboard voice: the held note runs the song's per-tick effects (ADSR, vibrato, arpeggio,
+        // phasing) without reading further track data.
+        if (m->key_held) {
+            apply_hardware(&m->voices[0], m);
+            effect_handler(&m->voices[0], m);
+        }
+        return;
+    }
     if (m->setup_new_sub_song)
         switch_sub_song(m);
     else {
@@ -1921,6 +1941,50 @@ void rk_set_instrument_param(RkModule* module, int inst, const char* param, floa
     if (strcmp(param, "phaseValue") == 0)           { in->phase_value = sv8; return; }
     if (strcmp(param, "phaseDirection") == 0)       { in->phase_direction = value != 0.0f; return; }
     if (strcmp(param, "phasePosition") == 0)        { in->phase_position = v8; return; }
+}
+
+int rk_key(RkModule* module, int instrument, int period) {
+    if (!module || module->num_instruments <= 0) return 0;
+    RkVoiceInfo* vi = &module->voices[0];
+
+    if (period <= 0) {
+        // Ron Klaren has no note-off: a song note sounds until the next one, so a release cuts.
+        if (!module->key_active) return 0;
+        module->key_held = false;
+        channel_mute(&module->channels[0]);
+        return 1;
+    }
+
+    if (!module->key_active) {
+        for (int i = 0; i < 4; i++) channel_mute(&module->channels[i]);
+        module->key_active = true;
+        module->has_ended = false;
+    }
+
+    // Nearest entry of the period table: the note byte a track would hold.
+    int note = 0;
+    for (int i = 1; i < 70; i++)
+        if (abs((int)rk_periods[i] - period) < abs((int)rk_periods[note] - period)) note = i;
+    if (instrument < 0) instrument = 0;
+    if (instrument >= module->num_instruments) instrument = module->num_instruments - 1;
+
+    // A one-note track (SetInstrument, note, wait 1) parsed by the song's own track routine.
+    module->key_track[0] = RK_EFFECT_SET_INSTRUMENT;
+    module->key_track[1] = (uint8_t)instrument;
+    module->key_track[2] = (uint8_t)note;
+    module->key_track[3] = 1;
+    vi->track_data = module->key_track;
+    vi->track_data_position = 0;
+    vi->transpose = 0;
+    vi->arpeggio_values = module->default_arpeggio;
+    vi->arpeggio_position = 0;
+    parse_track_data(vi, module);
+    module->key_held = true;
+    return 1;
+}
+
+int rk_key_active(const RkModule* module) {
+    return module && module->key_active ? 1 : 0;
 }
 
 size_t rk_export(const RkModule* module, uint8_t* out, size_t max_size) {

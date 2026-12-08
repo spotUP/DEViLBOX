@@ -82,6 +82,13 @@ const ENGINE_MAP: Record<string, () => Promise<EngineAccessor>> = {
       prepare: () => { BeRoTrackerEngine.getInstance().ensureModule().catch((err) => console.error('[BeRoTrackerEngine] template', err)); },
     };
   },
+  RonKlarenWasmSynth: async () => {
+    const { RonKlarenEngine } = await import('@/engine/ronklaren/RonKlarenEngine');
+    return {
+      getEngine: () => RonKlarenEngine.hasInstance() ? getWorkletPort(RonKlarenEngine.getInstance()) : null,
+      prepare: () => { RonKlarenEngine.getInstance().ensureModule().catch((err) => console.error('[RonKlarenEngine] template', err)); },
+    };
+  },
   SoundFactory2WasmSynth: async () => {
     const { SoundFactory2Engine } = await import('@/engine/soundfactory/SoundFactory2Engine');
     return { getEngine: () => SoundFactory2Engine.hasInstance() ? getWorkletPort(SoundFactory2Engine.getInstance()) : null };

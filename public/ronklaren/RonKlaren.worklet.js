@@ -39,20 +39,45 @@ class RonKlarenProcessor extends AudioWorkletProcessor {
           this.module._free(wasmPtr);
           if (!this.handle) { this.port.postMessage({ type: 'error', message: 'rk_create failed (unsupported format)' }); return; }
           const subsongCount = this.module._rk_subsong_count(this.handle);
-          if (typeof data.subsong === 'number' && data.subsong > 0) this.module._rk_select_subsong(this.handle, data.subsong);
+          this.subsong = typeof data.subsong === 'number' && data.subsong > 0 ? data.subsong : 0;
+          if (this.subsong) this.module._rk_select_subsong(this.handle, this.subsong);
           this.playing = false;
+          this.keyUsed = false;
           this.port.postMessage({ type: 'moduleLoaded', subsongCount, channels: 4 });
         } catch (error) { this.port.postMessage({ type: 'error', message: error.message }); }
         break;
       }
-      case 'play': this.playing = true; if (this._outs && this.handle && this.module) this._outs.discardSeek((n) => this.module._rk_render_multi(this.handle, this.chPtrs[0], this.chPtrs[1], this.chPtrs[2], this.chPtrs[3], n), this.bufferSize); break;
+      case 'play':
+        // A key froze the song: restart it from its top.
+        if (this.keyUsed && this.handle) { this.keyUsed = false; this.module._rk_select_subsong(this.handle, this.subsong || 0); }
+        this.playing = true; if (this._outs && this.handle && this.module) this._outs.discardSeek((n) => this.module._rk_render_multi(this.handle, this.chPtrs[0], this.chPtrs[1], this.chPtrs[2], this.chPtrs[3], n), this.bufferSize); break;
       case 'stop':
         this.playing = false;
+        this.keyUsed = false;
         if (this.handle) this.module._rk_select_subsong(this.handle, 0);
         this.port.postMessage({ type: 'stopped' });
         break;
       case 'pause': this.playing = !this.playing; break;
-      case 'setSubsong': if (this.handle) this.module._rk_select_subsong(this.handle, data.subsong); break;
+      case 'setSubsong': if (this.handle) { this.subsong = data.subsong; this.keyUsed = false; this.module._rk_select_subsong(this.handle, data.subsong); } break;
+      case 'noteOn':
+        // Keyboard voice (rk_key on voice 0, 0-based instrument, Amiga period): the first key freezes the song.
+        if (this.handle && this.module._rk_key(this.handle, data.instrument, data.period) === 1) { this.keyUsed = true; this.playing = true; }
+        break;
+      case 'noteOff':
+        if (this.handle && this.keyUsed) this.module._rk_key(this.handle, 0, 0);
+        break;
+      case 'getInstrumentCount':
+        if (this.handle) this.port.postMessage({ type: 'instrumentCount', count: this.module._rk_get_instrument_count(this.handle) });
+        break;
+      case 'getInstrumentParam': {
+        if (!this.handle) break;
+        const len = this.module.lengthBytesUTF8(data.param) + 1;
+        const ptr = this.module._malloc(len);
+        this.module.stringToUTF8(data.param, ptr, len);
+        this.port.postMessage({ type: 'instrumentParamValue', inst: data.inst, param: data.param, value: this.module._rk_get_instrument_param(this.handle, data.inst, ptr) });
+        this.module._free(ptr);
+        break;
+      }
       case 'setChannelMask': if (this.handle) this.module._rk_set_channel_mask(this.handle, data.mask); break;
       case 'setCell': {        if (this.handle && this.module._rk_set_cell) {          this.module._rk_set_cell(this.handle, data.position, data.channel, data.offset, data.note);        }        break;      }      case 'setTrackByte': {        if (this.handle && this.module._rk_set_track_byte) {          this.module._rk_set_track_byte(this.handle, data.offset, data.value);        }        break;      }      case 'setInstrumentParam': {        if (this.handle && this.module._rk_set_instrument_param) {          var pLen = this.module.lengthBytesUTF8(data.param) + 1;          var pPtr = this.module._malloc(pLen);          this.module.stringToUTF8(data.param, pPtr, pLen);          this.module._rk_set_instrument_param(this.handle, data.instrument, pPtr, data.value);          this.module._free(pPtr);        }        break;      }      case 'dispose': this.cleanup(); break;
     }
@@ -173,7 +198,7 @@ class RonKlarenProcessor extends AudioWorkletProcessor {
       }
     }
 
-    if (this.module._rk_has_ended(this.handle)) this.port.postMessage({ type: 'songEnd' });
+    if (!this.keyUsed && this.module._rk_has_ended(this.handle)) this.port.postMessage({ type: 'songEnd' });
     return true;
   }
 }

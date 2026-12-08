@@ -108,6 +108,36 @@ export class RonKlarenEngine extends WASMChannelOutputsEngine {
     await this._initPromise;
     if (!this.workletNode) throw new Error('RonKlarenEngine not initialized');
     this.workletNode.port.postMessage({ type: 'loadModule', moduleData: buffer });
+    this._hasModule = true;
+  }
+
+  private _hasModule = false;
+  private _keyModule: Promise<void> | null = null;
+  private _keyGen = 0;
+
+  /** With no song loaded, load the shipped template (Ron Klaren's "Astra 2", a real song) so the
+   *  keyboard voice and the instrument editor have instruments to use. */
+  ensureModule(): Promise<void> {
+    if (this._hasModule) return Promise.resolve();
+    this._keyModule ??= fetch('/templates/ronklaren.rk')
+      .then((r) => { if (!r.ok) throw new Error(`Ron Klaren template fetch failed: ${r.status}`); return r.arrayBuffer(); })
+      .then((b) => this.loadTune(b))
+      .catch((err: unknown) => { this._keyModule = null; throw err; });
+    return this._keyModule;
+  }
+
+  /** Keyboard key (C rk_key on voice 0, the song's own track routine; the period picks the nearest
+   *  entry of the replayer's period table). The first key freezes the song; an instrument edit is
+   *  heard on the next key. Ron Klaren has no note volume, so velocity is unused. */
+  noteOn(instrument: number, period: number, _velocity: number): void {
+    const gen = ++this._keyGen;
+    const key = () => { if (gen === this._keyGen) this.workletNode?.port.postMessage({ type: 'noteOn', instrument, period }); };
+    this.ensureModule().then(key, (err) => console.error('[RonKlarenEngine] key module', err));
+  }
+
+  noteOff(): void {
+    this._keyGen++;
+    this.workletNode?.port.postMessage({ type: 'noteOff' });
   }
 
   play(): void {

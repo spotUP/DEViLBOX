@@ -218,6 +218,7 @@ export function getEditorMode(
   if (synthType === 'T0astWasmSynth') return 'wasm-param';
   if (synthType === 'AxsWasmSynth') return 'wasm-param';
   if (synthType === 'BeRoTrackerWasmSynth') return 'wasm-param';
+  if (synthType === 'RonKlarenWasmSynth') return 'wasm-param';
   // Sonix synth instruments get the first-class SonixControls editor. Sample-based
   // Sonix instruments keep synthType 'Sampler' (sample editor) — only the WASM-flagged
   // synth instruments are promoted to 'SonixSynth' by the param bridge.

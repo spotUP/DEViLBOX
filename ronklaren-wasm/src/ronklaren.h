@@ -33,6 +33,10 @@ int rk_get_instrument_count(const RkModule* module);
 float rk_get_instrument_param(const RkModule* module, int inst, const char* param);
 void rk_set_instrument_param(RkModule* module, int inst, const char* param, float value);
 
+// Keyboard voice on voice 0: period 0 releases. The first key freezes the song until rk_select_subsong.
+int rk_key(RkModule* module, int instrument, int period);
+int rk_key_active(const RkModule* module);
+
 size_t rk_export(const RkModule* module, uint8_t* out, size_t max_size);
 
 // Set the note of the note command at file_offset, as the grid shows it:

@@ -450,6 +450,27 @@ export const WASM_FORMAT_DESCRIPTORS: Record<string, WasmFormatDescriptor> = {
   // axs_set_instrument_param drives (0..127, same path as the song's controller commands).
   // BeRoTracker (IT-like): keys are brt_set_instrument_param numbers on the song's instrument
   // (sample-mode songs: the sample). Filter values 0..127; 128 turns the instrument filter off.
+  // Ron Klaren: keys are the rk_set_instrument_param names. The envelope climbs from 0 through four
+  // points (level, step per tick); the last point is the held level. Values are bytes; levels top at 63.
+  RonKlarenWasmSynth: {
+    name: 'Ron Klaren',
+    brandColor: '#cc4466',
+    params: [
+      { key: 'adsrPoint0', label: 'Attack Level', min: 0, max: 63, section: 'Envelope' },
+      { key: 'adsrIncrement0', label: 'Attack Step', min: 0, max: 63 },
+      { key: 'adsrPoint1', label: 'Decay Level', min: 0, max: 63 },
+      { key: 'adsrIncrement1', label: 'Decay Step', min: 0, max: 63 },
+      { key: 'adsrPoint2', label: 'Second Decay Level', min: 0, max: 63 },
+      { key: 'adsrIncrement2', label: 'Second Decay Step', min: 0, max: 63 },
+      { key: 'adsrPoint3', label: 'Sustain Level', min: 0, max: 63 },
+      { key: 'adsrIncrement3', label: 'Sustain Step', min: 0, max: 63 },
+      { key: 'vibratoSpeed', label: 'Vibrato Speed', min: 0, max: 255, section: 'Vibrato' },
+      { key: 'vibratoDepth', label: 'Vibrato Depth', min: 0, max: 255 },
+      { key: 'vibratoDelay', label: 'Vibrato Delay', min: 0, max: 255 },
+      { key: 'phaseSpeed', label: 'Phase Speed', min: 0, max: 255, section: 'Phasing' },
+      { key: 'phaseLengthInWords', label: 'Phase Length', min: 0, max: 255 },
+    ],
+  },
   BeRoTrackerWasmSynth: {
     name: 'BeRoTracker',
     brandColor: '#4488cc',
