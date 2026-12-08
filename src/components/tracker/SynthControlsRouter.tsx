@@ -17,7 +17,7 @@ import {
   DEFAULT_SOUNDMON, DEFAULT_SIDMON, DEFAULT_DIGMUG, DEFAULT_FC,
   DEFAULT_DELTAMUSIC1, DEFAULT_DELTAMUSIC2, DEFAULT_FRED, DEFAULT_TFMX,
   DEFAULT_OCTAMED, DEFAULT_SIDMON1, DEFAULT_HIPPEL_COSO, DEFAULT_ROB_HUBBARD, DEFAULT_STEVE_TURNER,
-  DEFAULT_DAVID_WHITTAKER, DEFAULT_SONIC_ARRANGER, DEFAULT_INSTEREO2, DEFAULT_WOBBLE_BASS, DEFAULT_SYMPHONIE,
+  DEFAULT_DAVID_WHITTAKER, DEFAULT_SONIC_ARRANGER, DEFAULT_INSTEREO1, DEFAULT_INSTEREO2, DEFAULT_WOBBLE_BASS, DEFAULT_SYMPHONIE,
   DEFAULT_FUTUREPLAYER,
   DEFAULT_FURNACE, DEFAULT_MAME_VFX, DEFAULT_MAME_DOC,
 } from '@typedefs/instrument';
@@ -483,7 +483,7 @@ export const SynthControlsRouter: React.FC<SynthControlsRouterProps> = ({ instru
       return <InStereo2Controls config={cfg} onChange={(u) => onUpdateLive('inStereo2', cfg, u)} />;
     }
     if (synthType === 'InStereo1Synth') {
-      const cfg = deepMerge(DEFAULT_INSTEREO2, instrument.inStereo1 || {});
+      const cfg = deepMerge(DEFAULT_INSTEREO1, instrument.inStereo1 || {});
       return <InStereo2Controls config={cfg} onChange={(u) => onUpdateLive('inStereo1', cfg, u)} />;
     }
     if (synthType === 'FCSynth') {

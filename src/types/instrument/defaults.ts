@@ -896,6 +896,14 @@ export const DEFAULT_INSTEREO2: InStereo2Config = {
   name: 'IS20 Synth',
 };
 
+// InStereo! 1.0 divides the vibrato step by vibratoLevel and zeroes the period at level 0
+// (instereo1.c do_vibrato), so a level-0 IS1 voice is silent; real IS1 songs use 81..255.
+export const DEFAULT_INSTEREO1: InStereo2Config = {
+  ...DEFAULT_INSTEREO2,
+  vibratoLevel: 128,
+  name: 'IS10 Synth',
+};
+
 export const DEFAULT_FRED: FredConfig = {
   envelopeVol:   64,
   attackSpeed:   1,

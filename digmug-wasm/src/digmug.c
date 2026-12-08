@@ -699,7 +699,9 @@ static void change_speed(DmModule* m, uint16_t new_speed) {
 static void initialize_sound(DmModule* m, int song_number) {
     m->sub_song_number = song_number;
 
-    int real_sub_song = m->sub_song_mapping[song_number];
+    // a module with only empty sequences (a one-instrument preview build) has no playable sub-song;
+    // the preview still drives sub-song 0's speed
+    int real_sub_song = song_number < m->sub_song_count ? m->sub_song_mapping[song_number] : 0;
     m->current_sub_song = &m->sub_songs[real_sub_song];
 
     m->speed = m->current_sub_song->song_speed;

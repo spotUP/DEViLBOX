@@ -9,7 +9,7 @@ import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { useFormatStore } from '@/stores/useFormatStore';
 import { playOnKeyboardCopy, releaseOnKeyboardCopy } from '@/engine/wholeSongKeyboard/configKeyboardCopy';
-import { DEFAULT_INSTEREO2 } from '@/types/instrument/defaults';
+import { DEFAULT_INSTEREO1 } from '@/types/instrument/defaults';
 import { InStereo1Engine } from './InStereo1Engine';
 import { saNoteForKey } from '@/engine/sonic-arranger/saKeyNote';
 
@@ -49,7 +49,7 @@ export class InStereo1Synth implements DevilboxSynth {
     playOnKeyboardCopy({
       engine: this.engine, songData: useFormatStore.getState().inStereo1FileData,
       instrumentId: this.instrumentId, synthType: 'InStereo1Synth',
-      withConfig: (inst) => ({ ...inst, inStereo1: { ...DEFAULT_INSTEREO2, ...inst.inStereo1 } }),
+      withConfig: (inst) => ({ ...inst, inStereo1: { ...DEFAULT_INSTEREO1, ...inst.inStereo1 } }),
       exporter: () => import('@/lib/export/InStereo1Exporter').then((m) => m.exportInStereo1),
     }, (fromConfig) => {
       const n = fromConfig ? 1 : this.instrumentNumber;

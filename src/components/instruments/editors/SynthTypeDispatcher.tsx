@@ -28,7 +28,7 @@ import {
   DEFAULT_SOUNDMON, DEFAULT_SIDMON, DEFAULT_RONKLAREN, DEFAULT_DIGMUG, DEFAULT_FC, DEFAULT_DELTAMUSIC1, DEFAULT_DELTAMUSIC2, DEFAULT_FRED, DEFAULT_TFMX,
   DEFAULT_OCTAMED, DEFAULT_SIDMON1, DEFAULT_HIPPEL_COSO, DEFAULT_ROB_HUBBARD, DEFAULT_STEVE_TURNER, DEFAULT_DAVID_WHITTAKER,
   DEFAULT_SONIC_ARRANGER,
-  DEFAULT_INSTEREO2,
+  DEFAULT_INSTEREO1, DEFAULT_INSTEREO2,
   DEFAULT_FUTUREPLAYER,
   DEFAULT_SYMPHONIE,
   DEFAULT_SUPERCOLLIDER,
@@ -1244,7 +1244,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
   if (editorMode === 'instereo2') {
     // IS10 reuses IS20 config shape, stored on inStereo1 key
     const isConfig = instrument.synthType === 'InStereo1Synth'
-      ? deepMerge(DEFAULT_INSTEREO2, instrument.inStereo1 || {})
+      ? deepMerge(DEFAULT_INSTEREO1, instrument.inStereo1 || {})
       : deepMerge(DEFAULT_INSTEREO2, instrument.inStereo2 || {});
     const configKey = instrument.synthType === 'InStereo1Synth' ? 'inStereo1' : 'inStereo2';
     return (
@@ -1259,7 +1259,7 @@ export const SynthTypeDispatcher: React.FC<SynthTypeDispatcherProps> = ({
           <InStereo2Controls
             config={isConfig}
             onChange={(updates) => {
-              const current = (instrument as unknown as Record<string, unknown>)[configKey] as Record<string, unknown> || DEFAULT_INSTEREO2;
+              const current = (instrument as unknown as Record<string, unknown>)[configKey] as Record<string, unknown> || (configKey === 'inStereo1' ? DEFAULT_INSTEREO1 : DEFAULT_INSTEREO2);
               handleChange({ [configKey]: { ...current, ...updates } });
             }}
           />
