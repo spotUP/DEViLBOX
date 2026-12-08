@@ -29,6 +29,9 @@ import { getNativeAudioNode } from '@/utils/audio-context';
 import { useUIStore } from '@/stores/useUIStore';
 import { useTransportStore } from '@/stores/useTransportStore';
 import { useTrackerStore } from '@/stores/useTrackerStore';
+import { useWasmPositionStore } from '@/stores/useWasmPositionStore';
+import { resolveWasmPattern } from '@/components/tracker/wasmPatternHold';
+import { heardContextTime } from './audioLatency';
 import { SCRATCH_PATTERNS, scratchEffectSlot, type ScratchPattern, type ScratchFrame } from './dj/DJScratchEngine';
 import { TurntablePhysics } from './turntable/TurntablePhysics';
 
@@ -571,14 +574,25 @@ export class TrackerScratchController {
 
     console.log('[TrackerScratch] Entering scratch mode');
 
-    // Capture current display position for scratch visual tracking
-    const audioState = replayer.getStateAtTime(Tone.now());
-    if (audioState) {
+    // Anchor the scratch at the row the pattern view shows now, read from the
+    // same clocks PatternEditorCanvas reads: the WASM engine position when one
+    // drives (the replayer's state is stale then), else the replayer at the
+    // heard time (Tone.now() is lookAhead + output latency ahead of the view).
+    const wasmPos = useWasmPositionStore.getState();
+    const tracker = useTrackerStore.getState();
+    const audioState = wasmPos.active ? null
+      : replayer.getStateAtTime(heardContextTime(Tone.getContext().rawContext as AudioContext));
+    if (wasmPos.active) {
+      this.scratchStartRow = wasmPos.row;
+      this.scratchStartPattern = resolveWasmPattern({
+        songPos: wasmPos.songPos, patternOrder: tracker.patternOrder, held: null, fallback: tracker.currentPatternIndex,
+      }).pattern;
+    } else if (audioState) {
       this.scratchStartRow = audioState.row;
       this.scratchStartPattern = audioState.pattern;
     } else {
       this.scratchStartRow = useTransportStore.getState().currentRow;
-      this.scratchStartPattern = useTrackerStore.getState().currentPatternIndex;
+      this.scratchStartPattern = tracker.currentPatternIndex;
     }
     this.scratchRowOffset = 0;
     const patterns = useTrackerStore.getState().patterns;
