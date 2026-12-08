@@ -625,23 +625,23 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
       {showActionBar && (
         <div className="px-2 py-2 bg-ft2-header border-b border-ft2-border flex-shrink-0">
           <div className="grid grid-cols-2 gap-1">
-            <button data-ui="button"
+            <Button variant="ghost" size="sm" data-ui="button"
               onClick={handleAdd}
               className="flex flex-col items-center gap-0.5 px-1 py-1.5 bg-ft2-bg border border-ft2-border hover:border-ft2-highlight hover:text-ft2-highlight transition-colors text-ft2-text"
               title="Add new instrument"
             >
               <Plus size={14} />
               <span className="text-[8px] font-bold">ADD</span>
-            </button>
+            </Button>
             {showEditButton && (
-              <button data-ui="button"
+              <Button variant="ghost" size="sm" data-ui="button"
                 onClick={() => onEditInstrument?.(currentInstrumentId!)}
                 className="flex flex-col items-center gap-0.5 px-1 py-1.5 bg-ft2-bg border border-ft2-border hover:border-ft2-highlight hover:text-ft2-highlight transition-colors text-ft2-text"
                 title="Edit current instrument"
               >
                 <Pencil size={14} />
                 <span className="text-[8px] font-bold">EDIT</span>
-              </button>
+              </Button>
             )}
           </div>
         </div>
@@ -851,36 +851,36 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
                 {/* Actions column (visible on hover, always when selected) */}
                 {showActions && (
                   <div className={`instrument-action-buttons flex gap-0.5 justify-end ${isSelected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'} transition-opacity`}>
-                    <button
+                    <Button variant="ghost" size="sm"
                       onClick={(e) => handlePopOut(e, instrument.id)}
                       className={`p-0.5 rounded ${isSelected ? 'hover:bg-ft2-bg/20 text-ft2-bg' : 'hover:bg-ft2-border text-accent-highlight'}`}
                       title="Pop out instrument editor" aria-label="Pop out instrument editor"
                     >
                       <ExternalLink size={10} />
-                    </button>
-                    <button
+                    </Button>
+                    <Button variant="ghost" size="sm"
                       onClick={(e) => handleClone(e, instrument.id)}
                       className={`p-0.5 rounded ${isSelected ? 'hover:bg-ft2-bg/20' : 'hover:bg-ft2-border'}`}
                       title="Duplicate instrument" aria-label="Duplicate instrument"
                     >
                       <Copy size={10} />
-                    </button>
+                    </Button>
                     {instrument.synthType === 'HivelySynth' && (
                       <>
-                        <button
+                        <Button variant="ghost" size="sm"
                           onClick={(e) => handleSaveAhi(e, instrument)}
                           className={`p-0.5 rounded ${isSelected ? 'hover:bg-ft2-bg/20 text-ft2-bg' : 'hover:bg-ft2-border text-accent-warning'}`}
                           title="Save instrument as .ahi file" aria-label="Save instrument as .ahi file"
                         >
                           <Download size={10} />
-                        </button>
-                        <button
+                        </Button>
+                        <Button variant="ghost" size="sm"
                           onClick={(e) => handleLoadAhi(e, instrument.id)}
                           className={`p-0.5 rounded ${isSelected ? 'hover:bg-ft2-bg/20 text-ft2-bg' : 'hover:bg-ft2-border text-accent-warning'}`}
                           title="Load instrument from .ahi file" aria-label="Load instrument from .ahi file"
                         >
                           <Upload size={10} />
-                        </button>
+                        </Button>
                       </>
                     )}
                     {isKlysSongSlot(instrument) && (
@@ -907,30 +907,30 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
                     )}
                     {instrument.synthType === 'Sampler' && (
                       <>
-                        <button
+                        <Button variant="ghost" size="sm"
                           onClick={(e) => handleSaveMli(e, instrument)}
                           className={`p-0.5 rounded ${isSelected ? 'hover:bg-ft2-bg/20 text-ft2-bg' : 'hover:bg-ft2-border text-accent-warning'}`}
                           title="Save instrument as .mli file" aria-label="Save instrument as .mli file"
                         >
                           <Download size={10} />
-                        </button>
-                        <button
+                        </Button>
+                        <Button variant="ghost" size="sm"
                           onClick={(e) => handleLoadMli(e, instrument.id)}
                           className={`p-0.5 rounded ${isSelected ? 'hover:bg-ft2-bg/20 text-ft2-bg' : 'hover:bg-ft2-border text-accent-warning'}`}
                           title="Load instrument from .mli file" aria-label="Load instrument from .mli file"
                         >
                           <Upload size={10} />
-                        </button>
+                        </Button>
                       </>
                     )}
                     {instruments.length > 1 && (
-                      <button
+                      <Button variant="ghost" size="sm"
                         onClick={(e) => handleDelete(e, instrument.id)}
                         className={`p-0.5 rounded ${isSelected ? 'hover:bg-ft2-bg/20 text-ft2-bg' : 'hover:bg-ft2-border text-accent-error'}`}
                         title="Delete instrument" aria-label="Delete instrument"
                       >
                         <Trash2 size={10} />
-                      </button>
+                      </Button>
                     )}
                   </div>
                 )}
@@ -1059,28 +1059,28 @@ export const InstrumentList: React.FC<InstrumentListProps> = memo(({
                 {/* Actions (on hover) */}
                 {showActions && (
                   <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-                    <button
+                    <Button variant="ghost" size="sm"
                       onClick={(e) => handlePopOut(e, instrument.id)}
                       className="p-1 text-text-muted hover:text-accent-highlight"
                       title="Pop out instrument editor" aria-label="Pop out instrument editor"
                     >
                       <ExternalLink size={12} />
-                    </button>
-                    <button
+                    </Button>
+                    <Button variant="ghost" size="sm"
                       onClick={(e) => handleClone(e, instrument.id)}
                       className="p-1 text-text-muted hover:text-accent-primary"
                       title="Clone instrument" aria-label="Clone instrument"
                     >
                       <Copy size={12} />
-                    </button>
+                    </Button>
                     {instruments.length > 1 && (
-                      <button
+                      <Button variant="ghost" size="sm"
                         onClick={(e) => handleDelete(e, instrument.id)}
                         className="p-1 text-text-muted hover:text-accent-error"
                         title="Delete instrument" aria-label="Delete instrument"
                       >
                         <Trash2 size={12} />
-                      </button>
+                      </Button>
                     )}
                   </div>
                 )}
@@ -1143,17 +1143,17 @@ const InstrumentRolePicker: React.FC<InstrumentRolePickerProps> = ({ current, ve
     return () => document.removeEventListener('pointerdown', handler);
   }, [onClose]);
   const chip = (active: boolean, onClick: () => void, name: string) => (
-    <button data-ui="button" aria-pressed={active}
+    <Button variant="default" size="sm" data-ui="button" aria-pressed={active}
       key={name}
       onClick={onClick}
-      className={`text-[9px] px-1.5 py-0.5 rounded font-mono font-bold border transition-colors ${
+      className={`text-[9px] px-1.5 py-0.5 rounded font-mono border transition-colors ${
         active
           ? 'bg-accent-highlight/20 text-accent-highlight border-accent-highlight/50'
           : 'bg-dark-bgSecondary text-text-secondary border-dark-border hover:border-accent-primary hover:text-accent-primary'
       }`}
     >
       {name}
-    </button>
+    </Button>
   );
   return (
     <div
@@ -1163,9 +1163,9 @@ const InstrumentRolePicker: React.FC<InstrumentRolePickerProps> = ({ current, ve
     >
       <div className="flex items-center justify-between mb-1.5">
         <span className="text-[9px] text-text-muted font-mono uppercase px-1">What is it?</span>
-        <button data-ui="button" onClick={onHear} className="text-[9px] px-1.5 py-0.5 rounded font-mono font-bold border border-accent-primary/40 text-accent-primary hover:bg-accent-primary/10 transition-colors" title="Play the instrument at the pitch the song uses">
+        <Button variant="ghost" size="sm" data-ui="button" onClick={onHear} className="text-[9px] px-1.5 py-0.5 rounded font-mono border border-accent-primary/40 text-accent-primary hover:bg-accent-primary/10 transition-colors" title="Play the instrument at the pitch the song uses">
           Hear
-        </button>
+        </Button>
       </div>
       <div className="text-[9px] text-text-muted font-mono uppercase px-1 mb-0.5">Drums</div>
       <div className="flex flex-wrap gap-1 mb-1.5">
@@ -1181,12 +1181,12 @@ const InstrumentRolePicker: React.FC<InstrumentRolePickerProps> = ({ current, ve
         </div>
       )}
       {current && (
-        <button data-ui="button"
+        <Button variant="default" size="sm" data-ui="button"
           onClick={() => onSelect(null)}
           className="mt-1.5 w-full text-[9px] px-1.5 py-0.5 rounded font-mono border border-dark-borderLight text-text-muted hover:text-accent-error hover:border-accent-error/40 transition-colors"
         >
           Clear label
-        </button>
+        </Button>
       )}
     </div>
   );

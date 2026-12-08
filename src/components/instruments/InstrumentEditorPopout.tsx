@@ -17,6 +17,7 @@ import { Settings, Sparkles, Save, Keyboard, ChevronDown, ChevronUp, ChevronLeft
 import type { InstrumentConfig } from '@typedefs/instrument';
 import { instrumentDisplayName } from '@/lib/instruments/instrumentDisplayName';
 
+import { Button } from '../ui/Button';
 type EditorTab = 'sound' | 'effects';
 
 export const InstrumentEditorPopout: React.FC = () => {
@@ -91,13 +92,13 @@ export const InstrumentEditorPopout: React.FC = () => {
       {/* Header */}
       <div className="flex items-center justify-between px-4 py-3 border-b border-dark-border bg-dark-bgSecondary shrink-0">
         <div className="flex items-center gap-2">
-          <button
+          <Button variant="default" size="sm"
             onClick={handlePrevInstrument}
             className="p-1.5 rounded hover:bg-dark-bgTertiary text-text-muted hover:text-text-primary transition-colors"
             title="Previous instrument"
           >
             <ChevronLeft size={20} />
-          </button>
+          </Button>
 
           <div className={`p-2 rounded-lg bg-dark-bg ${synthInfo?.color || 'text-text-primary'}`}>
             <SynthIconDisplay iconName={synthInfo.icon} size={20} />
@@ -122,24 +123,24 @@ export const InstrumentEditorPopout: React.FC = () => {
             </p>
           </div>
 
-          <button
+          <Button variant="default" size="sm"
             onClick={handleNextInstrument}
             className="p-1.5 rounded hover:bg-dark-bgTertiary text-text-muted hover:text-text-primary transition-colors"
             title="Next instrument"
           >
             <ChevronRight size={20} />
-          </button>
+          </Button>
         </div>
 
         <div className="flex items-center gap-2">
-          <button data-ui="button"
+          <Button variant="default" size="sm" data-ui="button"
             onClick={() => setShowSaveDialog(true)}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded bg-dark-bg hover:bg-dark-bgTertiary text-text-primary transition-colors text-sm border border-dark-border"
             title="Save as preset"
           >
             <Save size={14} />
             Save
-          </button>
+          </Button>
         </div>
       </div>
 
@@ -149,7 +150,7 @@ export const InstrumentEditorPopout: React.FC = () => {
           const TabIcon = tab.icon;
           const isActive = activeTab === tab.id;
           return (
-            <button data-ui="button" aria-pressed={isActive}
+            <Button variant="default" size="sm" data-ui="button" aria-pressed={isActive}
               key={tab.id}
               onClick={() => (tab.id === 'effects' ? setShowFx(true) : setActiveTab(tab.id))}
               className={`
@@ -162,7 +163,7 @@ export const InstrumentEditorPopout: React.FC = () => {
             >
               <TabIcon size={16} />
               {tab.label}
-            </button>
+            </Button>
           );
         })}
       </div>
@@ -184,7 +185,7 @@ export const InstrumentEditorPopout: React.FC = () => {
 
       {/* Test Keyboard (Collapsible) */}
       <div className="border-t border-dark-border shrink-0">
-        <button
+        <Button variant="default" size="sm"
           onClick={() => setShowKeyboard(!showKeyboard)}
           className="w-full px-4 py-2 flex items-center justify-between text-sm text-text-muted hover:text-text-primary hover:bg-dark-bgHover transition-colors"
         >
@@ -193,7 +194,7 @@ export const InstrumentEditorPopout: React.FC = () => {
             Test Keyboard
           </span>
           {showKeyboard ? <ChevronDown size={14} /> : <ChevronUp size={14} />}
-        </button>
+        </Button>
 
         {showKeyboard && (
           <div className="p-4 bg-dark-bgSecondary">

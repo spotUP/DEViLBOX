@@ -194,7 +194,7 @@ export const KontaktPlayer: React.FC = () => {
                 {plugins.map((plugin) => {
                   const isActive = pluginName === plugin.name;
                   return (
-                    <button
+                    <Button variant="default" size="sm"
                       key={plugin.name}
                       type="button"
                       onClick={() => { if (!isActive) loadPlugin(plugin.name); }}
@@ -209,7 +209,7 @@ export const KontaktPlayer: React.FC = () => {
                         <span className="truncate">{plugin.name}</span>
                         {isActive && <span className="text-[8px] text-accent-primary ml-2">Active</span>}
                       </div>
-                    </button>
+                    </Button>
                   );
                 })}
               </div>
@@ -252,7 +252,7 @@ export const KontaktPlayer: React.FC = () => {
                 {WHITE_KEYS.map((key) => {
                   const active = activeNotes.includes(key.midi);
                   return (
-                    <button
+                    <Button variant="default" size="sm"
                       key={key.midi}
                       type="button"
                       className={[
@@ -264,7 +264,7 @@ export const KontaktPlayer: React.FC = () => {
                       onPointerCancel={() => handleKeyUp(key.midi)}
                     >
                       <span className="absolute bottom-2 inset-x-0 text-center">{key.label}</span>
-                    </button>
+                    </Button>
                   );
                 })}
               </div>
@@ -272,7 +272,7 @@ export const KontaktPlayer: React.FC = () => {
                 {BLACK_KEYS_RENDER.map((key) => {
                   const active = activeNotes.includes(key.midi);
                   return (
-                    <button
+                    <Button variant="default" size="sm"
                       key={key.midi}
                       type="button"
                       className={[
@@ -285,7 +285,7 @@ export const KontaktPlayer: React.FC = () => {
                       onPointerCancel={() => handleKeyUp(key.midi)}
                     >
                       <span className="absolute bottom-2 inset-x-0 text-center">{key.label}</span>
-                    </button>
+                    </Button>
                   );
                 })}
               </div>

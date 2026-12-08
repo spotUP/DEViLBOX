@@ -8,6 +8,7 @@ import { PRESET_CATEGORIES, type PresetCategory } from '@constants/factoryPreset
 import type { InstrumentPreset } from '@typedefs/instrument';
 import { useInstrumentStore } from '@stores/useInstrumentStore';
 
+import { Button } from '../../ui/Button';
 interface PresetBrowserProps {
   instrumentId: number;
   onClose?: () => void;
@@ -93,13 +94,13 @@ export const PresetBrowser: React.FC<PresetBrowserProps> = ({ instrumentId, onCl
       <div className="flex items-center justify-between mb-3 pb-2 border-b border-ft2-border">
         <div className="text-ft2-highlight text-sm font-bold">FACTORY PRESETS</div>
         {onClose && (
-          <button data-ui="button"
+          <Button variant="ghost" size="sm" data-ui="button"
             onClick={onClose}
             className="px-3 py-1 text-xs border border-ft2-border bg-ft2-header
-                     hover:border-ft2-highlight hover:text-ft2-highlight transition-colors font-bold"
+                     hover:border-ft2-highlight hover:text-ft2-highlight transition-colors"
           >
             CLOSE
-          </button>
+          </Button>
         )}
       </div>
 
@@ -124,11 +125,11 @@ export const PresetBrowser: React.FC<PresetBrowserProps> = ({ instrumentId, onCl
           const categoryColor = getCategoryColor(category);
 
           return (
-            <button data-ui="button"
+            <Button variant="ghost" size="sm" data-ui="button"
               key={category}
               onClick={() => setActiveCategory(category)}
               className={`
-                px-3 py-1.5 text-xs font-mono transition-colors border font-bold
+                px-3 py-1.5 text-xs font-mono transition-colors border
                 ${
                   isActive
                     ? `bg-ft2-cursor text-ft2-bg ${categoryColor}`
@@ -137,7 +138,7 @@ export const PresetBrowser: React.FC<PresetBrowserProps> = ({ instrumentId, onCl
               `}
             >
               {category.toUpperCase()}
-            </button>
+            </Button>
           );
         })}
       </div>
@@ -151,7 +152,7 @@ export const PresetBrowser: React.FC<PresetBrowserProps> = ({ instrumentId, onCl
         ) : (
           <div className="grid grid-cols-3 gap-2">
             {filteredPresets.map((preset) => (
-              <button
+              <Button variant="ghost" size="sm"
                 key={preset.name}
                 onClick={() => handleLoadPreset(preset)}
                 onMouseEnter={() => setHoveredPreset(preset.name || null)}
@@ -226,7 +227,7 @@ export const PresetBrowser: React.FC<PresetBrowserProps> = ({ instrumentId, onCl
                     </span>
                   </div>
                 )}
-              </button>
+              </Button>
             ))}
           </div>
         )}
@@ -243,12 +244,12 @@ export const PresetBrowser: React.FC<PresetBrowserProps> = ({ instrumentId, onCl
               <span className="font-bold">{activeCategory}</span>
             </span>
             {searchQuery && (
-              <button
+              <Button variant="ghost" size="sm"
                 onClick={() => setSearchQuery('')}
-                className="text-ft2-highlight hover:text-ft2-cursor transition-colors font-bold"
+                className="text-ft2-highlight hover:text-ft2-cursor transition-colors"
               >
                 CLEAR
-              </button>
+              </Button>
             )}
           </div>
         </div>

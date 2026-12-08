@@ -582,19 +582,19 @@ export const MpcResamplerModal: React.FC<MpcResamplerModalProps> = ({
               <div className="flex gap-1 flex-wrap flex-1">
                 {savedPresets.map(preset => (
                   <div key={preset.name} className="flex items-center gap-0.5">
-                    <button
+                    <Button variant="default" size="sm"
                       onClick={() => handleLoadPreset(preset)}
                       className="px-2 py-0.5 text-[9px] font-mono rounded-l transition-colors bg-dark-bgTertiary text-text-secondary hover:bg-accent-warning/20 hover:text-accent-warning border border-dark-border border-r-0"
                     >
                       {preset.name}
-                    </button>
-                    <button
+                    </Button>
+                    <Button variant="default" size="sm"
                       onClick={() => handleDeletePreset(preset.name)}
                       className="px-1.5 py-0.5 text-[9px] font-mono rounded-r transition-colors bg-dark-bgTertiary text-text-muted hover:bg-accent-error/20 hover:text-accent-error border border-dark-border"
                       title="Delete preset"
                     >
                       ×
-                    </button>
+                    </Button>
                   </div>
                 ))}
               </div>
@@ -646,7 +646,7 @@ export const MpcResamplerModal: React.FC<MpcResamplerModalProps> = ({
               </label>
               <div className="flex gap-1 flex-wrap">
                 {RATE_PRESETS.map(preset => (
-                  <button
+                  <Button variant="default" size="sm"
                     key={preset.value}
                     onClick={() => {
                       updateOption('targetRate', preset.value);
@@ -654,14 +654,14 @@ export const MpcResamplerModal: React.FC<MpcResamplerModalProps> = ({
                         applyModelPreset(preset.model);
                       }
                     }}
-                    className={`px-2 py-1 text-[10px] font-mono font-bold rounded transition-colors cursor-pointer
+                    className={`px-2 py-1 text-[10px] font-mono rounded transition-colors cursor-pointer
                       ${options.targetRate === preset.value
                         ? 'bg-accent-warning text-text-inverse'
                         : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover hover:text-text-primary border border-dark-border'
                       }`}
                   >
                     {preset.label}
-                  </button>
+                  </Button>
                 ))}
               </div>
               <div className="flex items-center gap-2 mt-2">
@@ -730,46 +730,46 @@ export const MpcResamplerModal: React.FC<MpcResamplerModalProps> = ({
                 MPC Model
               </label>
               <div className="grid grid-cols-2 gap-1">
-                <button
+                <Button variant="default" size="sm"
                   onClick={() => applyModelPreset('MPC60')}
-                  className={`px-2 py-1.5 text-[10px] font-mono font-bold rounded transition-colors cursor-pointer
+                  className={`px-2 py-1.5 text-[10px] font-mono rounded transition-colors cursor-pointer
                     ${options.model === 'MPC60'
                       ? 'bg-accent-warning text-text-inverse'
                       : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover border border-dark-border'
                     }`}
                 >
                   MPC60
-                </button>
-                <button
+                </Button>
+                <Button variant="default" size="sm"
                   onClick={() => applyModelPreset('MPC3000')}
-                  className={`px-2 py-1.5 text-[10px] font-mono font-bold rounded transition-colors cursor-pointer
+                  className={`px-2 py-1.5 text-[10px] font-mono rounded transition-colors cursor-pointer
                     ${options.model === 'MPC3000'
                       ? 'bg-accent-warning text-text-inverse'
                       : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover border border-dark-border'
                     }`}
                 >
                   MPC3000
-                </button>
-                <button
+                </Button>
+                <Button variant="default" size="sm"
                   onClick={() => applyModelPreset('SP1200')}
-                  className={`px-2 py-1.5 text-[10px] font-mono font-bold rounded transition-colors cursor-pointer
+                  className={`px-2 py-1.5 text-[10px] font-mono rounded transition-colors cursor-pointer
                     ${options.model === 'SP1200'
                       ? 'bg-accent-warning text-text-inverse'
                       : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover border border-dark-border'
                     }`}
                 >
                   SP-1200
-                </button>
-                <button
+                </Button>
+                <Button variant="default" size="sm"
                   onClick={() => applyModelPreset('MPC2000XL')}
-                  className={`px-2 py-1.5 text-[10px] font-mono font-bold rounded transition-colors cursor-pointer
+                  className={`px-2 py-1.5 text-[10px] font-mono rounded transition-colors cursor-pointer
                     ${options.model === 'MPC2000XL'
                       ? 'bg-accent-warning text-text-inverse'
                       : 'bg-dark-bgTertiary text-text-secondary hover:bg-dark-bgHover border border-dark-border'
                     }`}
                 >
                   MPC2000XL
-                </button>
+                </Button>
               </div>
             </div>
 
@@ -799,13 +799,13 @@ export const MpcResamplerModal: React.FC<MpcResamplerModalProps> = ({
 
             {/* Advanced Section */}
             <div className="space-y-2">
-              <button
+              <Button variant="ghost" size="sm"
                 onClick={() => setShowAdvanced(!showAdvanced)}
-                className="w-full text-left text-[9px] font-mono font-bold uppercase text-text-muted hover:text-text-secondary transition-colors flex items-center gap-1"
+                className="w-full text-left text-[9px] font-mono uppercase text-text-muted hover:text-text-secondary transition-colors flex items-center gap-1"
               >
                 <span className="transform transition-transform" style={{ transform: showAdvanced ? 'rotate(90deg)' : 'rotate(0deg)' }}>▶</span>
                 Advanced
-              </button>
+              </Button>
 
               {showAdvanced && (
                 <div className="space-y-2 pl-3">

@@ -390,28 +390,28 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
           </div>
           <div className="flex items-center gap-2">
             <div className="flex bg-ft2-bg rounded overflow-hidden border border-ft2-border">
-              <button data-ui="button"
+              <Button variant="ghost" size="sm" data-ui="button"
                 onClick={() => handleModeChange('factory')}
                 className={`px-3 py-1.5 text-[10px] font-black uppercase tracking-tighter transition-all ${
                   activeBrowseMode === 'factory' ? 'bg-ft2-cursor text-ft2-bg' : 'text-ft2-textDim hover:text-ft2-text'
                 }`}
-              >Factory</button>
-              <button
+              >Factory</Button>
+              <Button variant="ghost" size="sm"
                 onClick={() => handleModeChange('user')}
                 className={`px-3 py-1.5 text-[10px] font-black uppercase tracking-tighter transition-all ${
                   activeBrowseMode === 'user' ? 'bg-accent-warning text-text-inverse' : 'text-ft2-textDim hover:text-ft2-text'
                 }`}
-              >User ({userPresets.length})</button>
-              <button data-ui="button" aria-pressed={activeBrowseMode === 'library'}
+              >User ({userPresets.length})</Button>
+              <Button variant="primary" size="sm" data-ui="button" aria-pressed={activeBrowseMode === 'library'}
                 onClick={() => handleModeChange('library')}
                 className={`px-3 py-1.5 text-[10px] font-black uppercase tracking-tighter transition-all flex items-center gap-1 ${
                   activeBrowseMode === 'library' ? 'bg-accent-primary text-text-inverse' : 'text-ft2-textDim hover:text-ft2-text'
                 }`}
-              ><Library size={10} /> Library</button>
+              ><Library size={10} /> Library</Button>
             </div>
-            <button onClick={onClose} className="p-2 text-ft2-textDim hover:text-ft2-text hover:bg-ft2-border rounded transition-colors">
+            <Button variant="ghost" size="sm" onClick={onClose} className="p-2 text-ft2-textDim hover:text-ft2-text hover:bg-ft2-border rounded transition-colors">
               <X size={20} />
-            </button>
+            </Button>
           </div>
         </div>
       )}
@@ -420,18 +420,18 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
       {embedded && (
         <div className="flex items-center gap-2 px-4 py-2 bg-dark-bgSecondary border-b border-dark-border">
           <div className="flex bg-dark-bgTertiary rounded overflow-hidden border border-dark-border">
-            <button data-ui="button" aria-pressed={activeBrowseMode === 'factory'}
+            <Button variant="primary" size="sm" data-ui="button" aria-pressed={activeBrowseMode === 'factory'}
               onClick={() => handleModeChange('factory')}
-              className={`px-3 py-1 text-[10px] font-bold uppercase tracking-wide transition-all ${
+              className={`px-3 py-1 text-[10px] uppercase tracking-wide transition-all ${
                 activeBrowseMode === 'factory' ? 'bg-accent-primary text-text-inverse' : 'text-text-muted hover:text-text-primary'
               }`}
-            >Factory</button>
-            <button data-ui="button" aria-pressed={activeBrowseMode === 'user'}
+            >Factory</Button>
+            <Button variant="primary" size="sm" data-ui="button" aria-pressed={activeBrowseMode === 'user'}
               onClick={() => handleModeChange('user')}
-              className={`px-3 py-1 text-[10px] font-bold uppercase tracking-wide transition-all ${
+              className={`px-3 py-1 text-[10px] uppercase tracking-wide transition-all ${
                 activeBrowseMode === 'user' ? 'bg-accent-primary text-text-inverse' : 'text-text-muted hover:text-text-primary'
               }`}
-            >User ({userPresets.length})</button>
+            >User ({userPresets.length})</Button>
           </div>
         </div>
       )}
@@ -460,7 +460,7 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
             factoryCategories.map((category) => {
               const isActive = activeCategory === category;
               return (
-                <button data-ui="button"
+                <Button variant="ghost" size="sm" data-ui="button"
                   key={category}
                   onClick={() => handleCategoryChange(category)}
                   className={`
@@ -472,7 +472,7 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
                   `}
                 >
                   {category}
-                </button>
+                </Button>
               );
             })
           ) : (
@@ -480,7 +480,7 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
               {userCategories.map((category) => {
                 const isActive = userFilterCategory === category;
                 return (
-                  <button
+                  <Button variant="ghost" size="sm"
                     key={category}
                     onClick={() => { setUserFilterCategory(category); setSelectedUserPresetId(null); }}
                     className={`
@@ -492,45 +492,45 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
                     `}
                   >
                     {category}
-                  </button>
+                  </Button>
                 );
               })}
               {/* Import/Export buttons in tab bar for user mode */}
               <div className="ml-auto flex items-center gap-1">
-                <button data-ui="button"
+                <Button variant="ghost" size="sm" data-ui="button"
                   onClick={() => fileInputRef.current?.click()}
-                  className="px-2 py-1.5 text-[10px] font-bold rounded bg-ft2-bg border border-ft2-border hover:border-ft2-highlight text-ft2-textDim hover:text-ft2-text transition-all flex items-center gap-1"
+                  className="px-2 py-1.5 text-[10px] rounded bg-ft2-bg border border-ft2-border hover:border-ft2-highlight text-ft2-textDim hover:text-ft2-text transition-all flex items-center gap-1"
                   title="Import presets from JSON file"
                 >
                   <Upload size={10} /> Import
-                </button>
-                <button data-ui="button"
+                </Button>
+                <Button variant="ghost" size="sm" data-ui="button"
                   onClick={() => nksfInputRef.current?.click()}
-                  className="px-2 py-1.5 text-[10px] font-bold rounded bg-ft2-bg border border-ft2-border hover:border-ft2-highlight text-ft2-textDim hover:text-ft2-text transition-all flex items-center gap-1"
+                  className="px-2 py-1.5 text-[10px] rounded bg-ft2-bg border border-ft2-border hover:border-ft2-highlight text-ft2-textDim hover:text-ft2-text transition-all flex items-center gap-1"
                   title="Import .nksf preset files"
                 >
                   <Upload size={10} /> NKSF
-                </button>
+                </Button>
                 <Button size="sm" variant="ghost" icon={<Upload size={10} />} onClick={() => presetFileInputRef.current?.click()} title={`Import synth preset files (${presetFileExtensions().join(', ')})`}>
                   SysEx
                 </Button>
                 <Button size="sm" variant="ghost" icon={<FolderOpen size={10} />} onClick={() => presetFolderInputRef.current?.click()} title="Import a folder: an .sfz with its samples, or a bank of preset files">
                   Folder
                 </Button>
-                <button data-ui="button"
+                <Button variant="ghost" size="sm" data-ui="button"
                   onClick={handleExportJSON}
-                  className="px-2 py-1.5 text-[10px] font-bold rounded bg-ft2-bg border border-ft2-border hover:border-ft2-highlight text-ft2-textDim hover:text-ft2-text transition-all flex items-center gap-1"
+                  className="px-2 py-1.5 text-[10px] rounded bg-ft2-bg border border-ft2-border hover:border-ft2-highlight text-ft2-textDim hover:text-ft2-text transition-all flex items-center gap-1"
                   title="Export all user presets as JSON"
                 >
                   <Download size={10} /> Export
-                </button>
-                <button data-ui="button"
+                </Button>
+                <Button variant="ghost" size="sm" data-ui="button"
                   onClick={() => exportAllPresetsAsNKSF('DEViLBOX User')}
-                  className="px-2 py-1.5 text-[10px] font-bold rounded bg-ft2-bg border border-ft2-border hover:border-ft2-highlight text-ft2-textDim hover:text-ft2-text transition-all flex items-center gap-1"
+                  className="px-2 py-1.5 text-[10px] rounded bg-ft2-bg border border-ft2-border hover:border-ft2-highlight text-ft2-textDim hover:text-ft2-text transition-all flex items-center gap-1"
                   title="Export all presets as .nksf files"
                 >
                   <Download size={10} /> NKS
-                </button>
+                </Button>
               </div>
             </>
           )}
@@ -583,7 +583,7 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
                   const isSelected = selectedPresetName === preset.name;
 
                   return (
-                    <button
+                    <Button variant="ghost" size="sm"
                       key={`${activeCategory}-${preset.name}-${index}`}
                       onClick={() => handleFactoryPresetClick(preset)}
                       onDoubleClick={() => handleLoadPreset(preset)}
@@ -611,7 +611,7 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
                           </span>
                         )}
                       </div>
-                    </button>
+                    </Button>
                   );
                 })}
               </div>
@@ -651,7 +651,7 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
                       `}
                     >
                       {/* Delete button */}
-                      <button
+                      <Button variant="default" size="sm"
                         onClick={(e) => handleDeleteUserPreset(e, preset.id)}
                         className={`absolute top-1 right-1 p-1 rounded opacity-0 group-hover:opacity-100 transition-opacity ${
                           isSelected ? 'hover:bg-dark-bg/20 text-text-inverse/60' : 'hover:bg-accent-error/20 text-accent-error/60 hover:text-accent-error'
@@ -659,7 +659,7 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
                         title="Delete preset"
                       >
                         <Trash2 size={12} />
-                      </button>
+                      </Button>
 
                       <div className="flex items-center gap-2 mb-1">
                         <IconComponent size={14} className={isSelected ? 'text-text-inverse' : synthInfo.color} />
@@ -719,13 +719,13 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
           </div>
 
           <div className="flex gap-2 w-full sm:w-auto">
-            <button data-ui="button"
+            <Button variant="ghost" size="sm" data-ui="button"
               onClick={onClose}
-              className="flex-1 sm:flex-none px-4 py-3 sm:py-2 bg-ft2-bg border border-ft2-border text-ft2-text hover:border-ft2-highlight rounded transition-colors font-bold text-xs uppercase"
+              className="flex-1 sm:flex-none px-4 py-3 sm:py-2 bg-ft2-bg border border-ft2-border text-ft2-text hover:border-ft2-highlight rounded transition-colors text-xs uppercase"
             >
               Cancel
-            </button>
-            <button data-ui="button"
+            </Button>
+            <Button variant="ghost" size="sm" data-ui="button"
               onClick={() => {
                 if (activeBrowseMode === 'user' && selectedUserPresetId) {
                   const preset = userPresets.find(p => p.id === selectedUserPresetId);
@@ -739,7 +739,7 @@ export const LoadPresetModal: React.FC<LoadPresetModalProps> = ({ onClose, embed
             >
               <Check size={16} />
               Load Preset
-            </button>
+            </Button>
           </div>
         </div>
         )} {/* end footer */}

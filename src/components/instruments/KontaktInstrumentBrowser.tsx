@@ -192,7 +192,7 @@ export const KontaktInstrumentBrowser: React.FC<KontaktInstrumentBrowserProps> =
         ) : (
           <div className="divide-y divide-dark-border/50">
             {filtered.map((inst) => (
-              <button
+              <Button variant="default" size="sm"
                 key={inst.path || inst.name}
                 className={[
                   'w-full flex items-center gap-3 px-3 py-2 text-left transition-colors',
@@ -233,7 +233,7 @@ export const KontaktInstrumentBrowser: React.FC<KontaktInstrumentBrowserProps> =
                     </span>
                   )}
                 </div>
-              </button>
+              </Button>
             ))}
           </div>
         )}

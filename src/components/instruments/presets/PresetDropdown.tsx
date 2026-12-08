@@ -12,6 +12,7 @@ import { getSynthInfo } from '@constants/synthCategories';
 import { useClickOutside } from '@hooks/useClickOutside';
 import { usePresetStore } from '@stores/usePresetStore';
 
+import { Button } from '../../ui/Button';
 interface PresetDropdownProps {
   synthType: SynthType;
   /**
@@ -108,7 +109,7 @@ export const PresetDropdown: React.FC<PresetDropdownProps> = ({
   const renderPreset = (preset: InstrumentPreset['config'], idx: number, depth: number) => {
     const isSelected = preset.name === selectedName;
     return (
-      <button
+      <Button variant="default" size="sm"
         key={`${preset.name}-${idx}`}
         style={{ paddingLeft: 12 + depth * 12 }}
         data-selected={isSelected}
@@ -135,7 +136,7 @@ export const PresetDropdown: React.FC<PresetDropdownProps> = ({
             <span className="text-accent-success/70">+{preset.effects.length} FX</span>
           )}
         </div>
-      </button>
+      </Button>
     );
   };
 
@@ -148,7 +149,7 @@ export const PresetDropdown: React.FC<PresetDropdownProps> = ({
         const open = openGroups.has(key);
         return (
           <React.Fragment key={key}>
-            <button
+            <Button variant="default" size="sm"
               onClick={() => toggleGroup(key)}
               aria-expanded={open}
               style={{ paddingLeft: 8 + depth * 12 }}
@@ -157,7 +158,7 @@ export const PresetDropdown: React.FC<PresetDropdownProps> = ({
               {open ? <ChevronDown size={12} className="text-text-muted flex-shrink-0" /> : <ChevronRight size={12} className="text-text-muted flex-shrink-0" />}
               <span className="truncate">{sub.label}</span>
               <span className="ml-auto text-text-muted">{countPresets(sub)}</span>
-            </button>
+            </Button>
             {open && renderGroup(sub, key, depth + 1)}
           </React.Fragment>
         );
@@ -178,7 +179,7 @@ export const PresetDropdown: React.FC<PresetDropdownProps> = ({
 
   return (
     <div className="relative" ref={dropdownRef}>
-      <button data-ui="button"
+      <Button variant="default" size="sm" data-ui="button"
         onClick={toggleOpen}
         className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-dark-bgSecondary border border-dark-border hover:border-text-muted transition-colors text-sm max-w-[200px]"
       >
@@ -190,7 +191,7 @@ export const PresetDropdown: React.FC<PresetDropdownProps> = ({
           size={14}
           className={`text-text-muted transition-transform flex-shrink-0 ${isOpen ? 'rotate-180' : ''}`}
         />
-      </button>
+      </Button>
 
       {isOpen && (
         <div className="absolute top-full right-0 mt-1 w-64 bg-dark-bgSecondary border border-dark-border rounded-lg shadow-xl z-[99990] overflow-hidden">

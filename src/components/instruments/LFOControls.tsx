@@ -10,6 +10,7 @@ import { Waves, Volume2, Music, Filter, Power } from 'lucide-react';
 import type { LFOConfig, LFOWaveform, InstrumentConfig } from '@typedefs/instrument';
 import { DEFAULT_LFO } from '@typedefs/instrument';
 
+import { Button } from '../ui/Button';
 interface LFOControlsProps {
   instrument: InstrumentConfig;
   onChange: (updates: Partial<InstrumentConfig>) => void;
@@ -51,7 +52,7 @@ export const LFOControls: React.FC<LFOControlsProps> = ({
     // Compact inline version for toolbar
     return (
       <div className="flex items-center gap-2 px-2 py-1 bg-dark-bgSecondary rounded-lg border border-dark-border">
-        <button data-ui="button" aria-pressed={lfo.enabled}
+        <Button variant="default" size="sm" data-ui="button" aria-pressed={lfo.enabled}
           onClick={toggleEnabled}
           className={`p-1.5 rounded transition-colors ${
             lfo.enabled
@@ -61,7 +62,7 @@ export const LFOControls: React.FC<LFOControlsProps> = ({
           title="Toggle LFO"
         >
           <Waves size={14} />
-        </button>
+        </Button>
 
         {lfo.enabled && (
           <>
@@ -104,7 +105,7 @@ export const LFOControls: React.FC<LFOControlsProps> = ({
           <Waves size={16} className="text-accent-primary" />
           <h3 className="text-sm font-semibold text-text-primary">LFO Modulation</h3>
         </div>
-        <button data-ui="button" aria-pressed={lfo.enabled}
+        <Button variant="default" size="sm" data-ui="button" aria-pressed={lfo.enabled}
           onClick={toggleEnabled}
           className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${
             lfo.enabled
@@ -114,7 +115,7 @@ export const LFOControls: React.FC<LFOControlsProps> = ({
         >
           <Power size={12} />
           {lfo.enabled ? 'ON' : 'OFF'}
-        </button>
+        </Button>
       </div>
 
       {/* LFO Visualizer */}
@@ -134,7 +135,7 @@ export const LFOControls: React.FC<LFOControlsProps> = ({
         <label className="block text-xs text-text-muted mb-2">Waveform</label>
         <div className="flex gap-1">
           {WAVEFORM_OPTIONS.map((opt) => (
-            <button data-ui="button" aria-pressed={lfo.waveform === opt.value}
+            <Button variant="default" size="sm" data-ui="button" aria-pressed={lfo.waveform === opt.value}
               key={opt.value}
               onClick={() => updateLFO({ waveform: opt.value })}
               className={`flex-1 px-2 py-2 rounded text-center text-lg transition-colors ${
@@ -145,7 +146,7 @@ export const LFOControls: React.FC<LFOControlsProps> = ({
               title={opt.label}
             >
               {opt.icon}
-            </button>
+            </Button>
           ))}
         </div>
       </div>
@@ -204,7 +205,7 @@ export const LFOControls: React.FC<LFOControlsProps> = ({
         />
         <div className="text-center">
           <label className="block text-[10px] text-text-muted mb-1">Retrigger</label>
-          <button data-ui="button" aria-pressed={lfo.retrigger}
+          <Button variant="default" size="sm" data-ui="button" aria-pressed={lfo.retrigger}
             onClick={() => updateLFO({ retrigger: !lfo.retrigger })}
             className={`px-3 py-1.5 rounded text-xs transition-colors ${
               lfo.retrigger
@@ -213,7 +214,7 @@ export const LFOControls: React.FC<LFOControlsProps> = ({
             }`}
           >
             {lfo.retrigger ? 'ON' : 'OFF'}
-          </button>
+          </Button>
         </div>
       </div>
     </div>
