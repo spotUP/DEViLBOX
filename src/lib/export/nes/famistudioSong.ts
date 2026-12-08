@@ -2456,7 +2456,9 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
   dpcmList.forEach((d, i) => {
     const at = sampleAt.get(d.sample)!;
     const smpLoop = at.loop ? 1 : 0;
-    music.set([at.off < 0 ? 0 : at.off >> 6, at.off < 0 ? 0 : (at.len - 1) >> 4, d.pitch | (smpLoop << 6), d.delta < 0 ? 64 : d.delta], smpOff + i * 4);
+    // Byte 3 = initial DMC counter; $80 (bit 7) tells the player to leave $4011 alone: Furnace writes it only for a note-map delta,
+    // a forced 64 on every start jumped the DAC (Byte-Sized Bop: 388 $4011 writes the reference never makes).
+    music.set([at.off < 0 ? 0 : at.off >> 6, at.off < 0 ? 0 : (at.len - 1) >> 4, d.pitch | (smpLoop << 6), d.delta < 0 ? 0x80 : d.delta], smpOff + i * 4);
   });
   envs.forEach((e, i) => music.set(e, envAddr[i] - base));
   streams.forEach((st, c) => {

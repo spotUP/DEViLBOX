@@ -6885,6 +6885,7 @@ sample_play:
     bit @update_flags
     bmi @start_dmc
     lda (@sample_data_ptr),y ; Initial DMC counter
+    bmi @start_dmc ; DEViLBOX: bit 7 = keep the DAC level (Furnace writes $4011 only for a note-map delta)
     sta FAMISTUDIO_APU_DMC_RAW
 
 @start_dmc:

@@ -187,7 +187,8 @@ const fmt = (x: ChState | undefined): string => (x ? FIELDS.map((f) => `${f}=${x
 /** `sig` = hash of the sample bytes played ($4012/$4013 at the start, read from DPCM memory: the sample identity, addresses differ
  *  between Furnace and the ROM); `loop` = $4010 bit 6; `loopSig` = bytes of the region the DMC repeats (Furnace rewrites $4012/$4013
  *  after the start for a sample loop point, nes.cpp:487-493; FamiStudio repeats the whole sample). */
-type DpcmFrame = { start: boolean; rate: number; len: number; play: boolean; pcm?: boolean; loop?: boolean; sig?: string; loopSig?: string };
+/** `dac` = last $4011 (DMC counter) value written this frame: Furnace writes it only for a note-map delta / effect, the ROM must match. */
+type DpcmFrame = { start: boolean; rate: number; len: number; play: boolean; pcm?: boolean; loop?: boolean; sig?: string; loopSig?: string; dac?: number };
 type DpcmMem = { addr: number; data: Uint8Array };
 const refDpcmBlocks: DpcmMem[] = [];
 const dpcmSig = (mem: DpcmMem | undefined, addr: number, len: number): string => {
@@ -199,10 +200,10 @@ const dpcmSig = (mem: DpcmMem | undefined, addr: number, len: number): string =>
 function dpcmFrames(writes: Array<Array<[number, number]>>, mem?: DpcmMem): DpcmFrame[] {
   let rate = 0, len = 0, play = false, loaded = false, pcm = false, addr = 0, loop = false, cur = mem;
   return writes.map((tick) => {
-    let start = false, sig: string | undefined;
+    let start = false, sig: string | undefined, dac: number | undefined;
     // $4015 bit 4 with no sample length ever written is the init enable, not a sample start.
-    for (const [a, v] of tick) { if (a === 0x4010) { rate = v & 15; loop = (v & 0x40) !== 0; } else if (a === 0x4012) addr = v; else if (a === 0x4013) { len = v; loaded = true; pcm = false; } else if (a === 0x4015) { play = (v & 16) !== 0 && loaded; if (play) { start = true; sig = dpcmSig(cur, addr, len); } } else if (a === 0x4018) { start = true; pcm = true; } else if (a === 0x401a && !mem) cur = refDpcmBlocks[v]; }
-    return { start, rate, len, play, pcm, loop, sig, loopSig: start && loop ? dpcmSig(cur, addr, len) : undefined };
+    for (const [a, v] of tick) { if (a === 0x4011) dac = v & 0x7f; else if (a === 0x4010) { rate = v & 15; loop = (v & 0x40) !== 0; } else if (a === 0x4012) addr = v; else if (a === 0x4013) { len = v; loaded = true; pcm = false; } else if (a === 0x4015) { play = (v & 16) !== 0 && loaded; if (play) { start = true; sig = dpcmSig(cur, addr, len); } } else if (a === 0x4018) { start = true; pcm = true; } else if (a === 0x401a && !mem) cur = refDpcmBlocks[v]; }
+    return { start, rate, len, play, pcm, loop, sig, loopSig: start && loop ? dpcmSig(cur, addr, len) : undefined, dac };
   });
 }
 
@@ -238,6 +239,7 @@ function lockstep(ref: ChState[][], got: ChState[][], rd: DpcmFrame[], gd: DpcmF
         else if (a.start && a.sig !== b.sig) note(t, 'sample', a.sig ?? '-', b.sig ?? '-');
         else if (a.start && (a.loop !== b.loop || a.loopSig !== b.loopSig)) note(t, 'loop', `${a.loop} ${a.loopSig ?? ''}`, `${b.loop} ${b.loopSig ?? ''}`);
         else if (a.play !== b.play) note(t, 'play', String(a.play), String(b.play));
+        else if (a.dac !== b.dac) note(t, 'dac', String(a.dac ?? '-'), String(b.dac ?? '-'));
         continue;
       }
       const a = ref[t][ch], b = got[t + lag]?.[ch] ?? null;
