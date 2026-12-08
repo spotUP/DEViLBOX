@@ -631,4 +631,12 @@ export const WASM_FORMAT_DESCRIPTORS: Record<string, WasmFormatDescriptor> = {
       { key: 'offset', label: 'Offset', min: 0, max: 65535 },
     ],
   },
+
+  BuzWasmSynth: {
+    name: 'Buzzic',
+    brandColor: '#4488aa',
+    params: [
+      { key: 'volume', label: 'Key Volume', min: 0, max: 100, section: 'Keyboard' },
+    ],
+  },
 };

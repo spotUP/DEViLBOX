@@ -252,6 +252,7 @@ export function getEditorMode(
   if (synthType === 'GmcWasmSynth') return 'wasm-param';
   if (synthType === 'SoundFxWasmSynth') return 'wasm-param';
   if (synthType === 'VoodooWasmSynth') return 'wasm-param';
+  if (synthType === 'BuzWasmSynth') return 'wasm-param';
   if (synthType === 'AsapSynth') return 'wasm-info';
   if (synthType === 'KlysSynth') return 'klystrack';
   if (synthType === 'QsfSynth') return 'wasm-info';

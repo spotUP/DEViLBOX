@@ -116,6 +116,10 @@ const ENGINE_MAP: Record<string, () => Promise<EngineAccessor>> = {
       prepare: () => { VoodooEngine.getInstance().ensureModule().catch((err) => console.error('[VoodooEngine] template', err)); },
     };
   },
+  BuzWasmSynth: async () => {
+    const { BuzEngine } = await import('@/engine/buz/BuzEngine');
+    return { getEngine: () => BuzEngine.hasInstance() ? getWorkletPort(BuzEngine.getInstance()) : null };
+  },
   ArtOfNoiseSynth: async () => {
     const { ArtOfNoiseEngine } = await import('@/engine/artofnoise/ArtOfNoiseEngine');
     return { getEngine: () => ArtOfNoiseEngine.hasInstance() ? getWorkletPort(ArtOfNoiseEngine.getInstance()) : null };

@@ -22,6 +22,7 @@ class BuzProcessor extends AudioWorkletProcessor {
     this.qlen = 0;
     this.frac = 0;
     this.drained = false;
+    this.keyUsed = false;
     this.port.onmessage = (event) => { this.handleMessage(event.data); };
   }
 
@@ -45,13 +46,41 @@ class BuzProcessor extends AudioWorkletProcessor {
         this.openSong(this.playing ? pos : 0);
         break;
       }
-      case 'play': this.playing = true; this.lastTick = -1; if (this.ended) this.openSong(0); break;
+      case 'play':
+        this.playing = true; this.lastTick = -1;
+        // A key froze the song: reopen it so play starts from the top.
+        if (this.ended || this.keyUsed) { this.keyUsed = false; this.openSong(0); }
+        break;
       case 'stop':
         this.playing = false;
+        this.keyUsed = false;
         this.openSong(0);
         this.port.postMessage({ type: 'stopped' });
         break;
       case 'pause': this.playing = !this.playing; break;
+      case 'noteOn':
+        // Keyboard voice: buz_key renders one note of the instrument; the song stays frozen.
+        if (this.open && this.module._buz_key(data.instrument, data.period) === 1) {
+          this.keyUsed = true; this.playing = true; this.ended = false;
+          this.qlen = 0; this.frac = 0; this.drained = false;
+        }
+        break;
+      case 'noteOff':
+        if (this.open && this.keyUsed) this.module._buz_key(0, 0);
+        break;
+      case 'getInstrumentCount':
+        if (this.open) this.port.postMessage({ type: 'instrumentCount', count: this.module._buz_instrument_count() });
+        break;
+      case 'getInstrumentParam':
+        // The key volume in percent; -1 (the song's own volume) reads as 100.
+        if (this.open && data.param === 'volume') {
+          const v = this.module._buz_get_key_volume(data.inst);
+          this.port.postMessage({ type: 'instrumentParamValue', inst: data.inst, param: data.param, value: v < 0 ? 100 : v });
+        }
+        break;
+      case 'setInstrumentParam':
+        if (this.open && data.param === 'volume') this.module._buz_set_key_volume(data.instrument, data.value);
+        break;
       case 'dispose': this.cleanup(); break;
     }
   }
@@ -175,10 +204,11 @@ class BuzProcessor extends AudioWorkletProcessor {
     this.frac = end - used;
     this.q.copyWithin(0, used * 2, this.qlen * 2);
     this.qlen = Math.max(0, this.qlen - used);
+    if (this.keyUsed) return true;
     const pos = this.module._buz_row();
     // A block is 16 rows: songPos = block, row = row inside it (what NativeEngineRouting reads).
     if (pos !== this.lastTick) { this.lastTick = pos; this.port.postMessage({ type: 'position', songPos: Math.floor(pos / 16), row: pos % 16 }); }
-    if (produced < n) { this.playing = false; this.ended = true; this.port.postMessage({ type: 'songEnd' }); }
+    if (produced < n && !this.keyUsed) { this.playing = false; this.ended = true; this.port.postMessage({ type: 'songEnd' }); }
     return true;
   }
 }

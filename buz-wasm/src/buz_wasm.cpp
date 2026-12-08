@@ -38,6 +38,20 @@ EMSCRIPTEN_KEEPALIVE int buz_render(float* out, int frames) {
   return g_open ? synthw_buz_render(out, frames) : 0;
 }
 
+/* Keyboard voice: the Amiga period maps to a semitone (428 = C, Buzzic note 36); period 0 cuts.
+ * The first key freezes the song until it is reopened. */
+EMSCRIPTEN_KEEPALIVE int buz_key(int inst, int period) {
+  if (!g_open) return 0;
+  if (period <= 0) return synthw_buz_key(inst, 0);
+  int note = 36 + (int)std::lround(12.0 * std::log2(428.0 / period));
+  return synthw_buz_key(inst, note < 1 ? 1 : note);
+}
+EMSCRIPTEN_KEEPALIVE int buz_key_active(void) { return g_open ? synthw_buz_key_active() : 0; }
+EMSCRIPTEN_KEEPALIVE int buz_instrument_count(void) { return g_open ? key_count() : 0; }
+/* The key volume of an instrument in percent; -1 while it uses the song's own. */
+EMSCRIPTEN_KEEPALIVE int buz_get_key_volume(int inst) { return g_open ? synthw_buz_key_volume(inst) : -1; }
+EMSCRIPTEN_KEEPALIVE void buz_set_key_volume(int inst, int vol) { if (g_open) synthw_buz_set_key_volume(inst, vol); }
+
 EMSCRIPTEN_KEEPALIVE void buz_close(void) {
   synthw_buz_close();
   g_open = 0;

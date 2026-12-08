@@ -19,6 +19,7 @@
 
 #include "engine.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -80,6 +81,13 @@ void set_name(synth_info* info, const uint8_t* name, size_t room) {
   out[n] = 0;
 }
 
+// A keyboard key: the note (and, when 0..100, the volume in percent) replace what the
+// instrument's streams give at the row; null when the song plays.
+struct KeyOverride {
+  int note;
+  int vol;
+};
+
 // ---------------------------------------------------------------- Buzzic 1
 
 struct B1 {
@@ -103,13 +111,13 @@ int b1_stream(const B1& b, int8_t v, int row) {
   return s8(b.pat[(k - 1) * 16 + row % 16]);
 }
 
-void b1_note(B1& b, const uint8_t* ins, int row) {
+void b1_note(B1& b, const uint8_t* ins, int row, const KeyOverride* key = nullptr) {
   float* out = b.buf.data();
   const long long F = b.F;
   int note = b1_stream(b, s8(ins[129]), row);
   if (note == 0) return;
   const int offset = s8(ins[134]);
-  note = static_cast<int8_t>(note + offset);
+  note = key ? key->note : static_cast<int8_t>(note + offset);
   const int lenval = b.v11 ? b1_stream(b, s8(ins[131]), row) : ins[131];
   const long long L = static_cast<long long>(lenval) * 441;
   if (L <= 0) return;
@@ -121,7 +129,7 @@ void b1_note(B1& b, const uint8_t* ins, int row) {
   const float c = static_cast<float>(b1_stream(b, s8(ins[138]), row)) * kCent;
   const float m = static_cast<float>(s8(ins[139])) * kCent;
   const float q = static_cast<float>(b1_stream(b, s8(ins[140]), row)) * kCent;
-  const float V = static_cast<float>(b1_stream(b, s8(ins[132]), row)) * kCent;
+  const float V = static_cast<float>(key && key->vol >= 0 ? key->vol : b1_stream(b, s8(ins[132]), row)) * kCent;
   const float W = static_cast<float>(b1_stream(b, s8(ins[144]), row)) * kCent;
   const float H = static_cast<float>(b1_stream(b, s8(ins[145]), row)) * kCent;
   const bool comp = ins[147] != 0;
@@ -150,7 +158,7 @@ void b1_note(B1& b, const uint8_t* ins, int row) {
 
   float la = 0, lb = 0, u = 0, w = 0;   // the filters' memories
   const float Lf = static_cast<float>(L);
-  const long long first = static_cast<long long>(row) * b.rows_per;
+  const long long first = key ? 0 : static_cast<long long>(row) * b.rows_per;
   for (long long k = 0; k < L && first + k <= F; ++k) {
     const float kf = static_cast<float>(k);
     const float p = kf / Lf;
@@ -332,14 +340,14 @@ bool b2_compile(const uint8_t* prog, int len, int row_len, std::vector<Op>& ops,
   return len == 0 || depth == 1;
 }
 
-void b2_note(B2& b, Instrument& in) {
+void b2_note(B2& b, Instrument& in, const KeyOverride* key = nullptr) {
   if (in.ops.empty()) return;
   const int r = b.row;
   const int len = b2_stream(b, in.len, r);
   const long long Ln = static_cast<long long>(len) * b.row_len / 8;
-  const int note = b2_stream(b, in.note, r);
+  const int note = b2_stream(b, in.note, r) != 0 && key ? key->note : b2_stream(b, in.note, r);
   if (Ln <= 0 || note == 0) return;
-  const float Vi = static_cast<float>(b2_stream(b, in.vol, r)) * kCent;
+  const float Vi = static_cast<float>(key && key->vol >= 0 ? key->vol : b2_stream(b, in.vol, r)) * kCent;
   const long long n = Ln < b.wn ? Ln : b.wn;
   const float Lnf = static_cast<float>(Ln);
   const float tR = static_cast<float>(static_cast<long long>(r) * b.row_len) / 44100.0f;
@@ -472,6 +480,13 @@ struct State {
   B2 b2;
   long long b1_pos = 0, b1_end = 0;
   float b1_gain = 0;
+  std::vector<uint8_t> raw;   // the song's bytes (Buzzic 1 reads its instruments again for a key)
+  int b1_ins = 0;             // Buzzic 1 instruments
+  // Keyboard: one fixed-length note rendered into key_buf; the song stays frozen meanwhile.
+  bool key = false;
+  std::vector<float> key_buf;
+  long long key_pos = 0, key_end = 0;
+  int key_vol[128];
 };
 
 State* g = nullptr;
@@ -486,6 +501,8 @@ const char* kCut = "the song is cut short";
 
 int open_b1(const uint8_t* data, size_t size, int track, synth_info* info) {
   B1& b = g->b1;
+  g->raw.assign(data, data + size);  // the caller frees data after open; keys read it later
+  data = g->raw.data();
   b.q = size == 44712 ? 148 : 152;
   b.v11 = b.q == 152;
   const uint8_t* base = data + 128 * b.q;
@@ -515,6 +532,7 @@ int open_b1(const uint8_t* data, size_t size, int track, synth_info* info) {
   g->b1_pos = start;
   g->b1_end = b.F;
   g->b1_gain = master * 0.9765625f;
+  g->b1_ins = n;
 
   for (int i = 0; i < n; ++i) set_name(info, data + static_cast<size_t>(i) * b.q, 128);
   std::snprintf(info->type, sizeof(info->type), "%s", b.v11 ? "Buzzic 1.1" : "Buzzic");
@@ -643,10 +661,104 @@ extern "C" int synthw_buz_open(const char* path, const uint8_t* data, size_t siz
   return ok;
 }
 
+// The first row from which instrument i strikes a note with a length, or -1.
+static int key_row(int i) {
+  if (g->kind == 1) {
+    B1& b = g->b1;
+    const uint8_t* ins = g->raw.data() + static_cast<size_t>(i) * b.q;
+    for (int r = 0; r < static_cast<int>(b.F / b.rows_per); ++r)
+      if (b1_stream(b, s8(ins[129]), r) != 0 && (b.v11 ? b1_stream(b, s8(ins[131]), r) : ins[131]) > 0) return r;
+  } else {
+    B2& b = g->b2;
+    Instrument& in = b.ins[i];
+    for (int r = 0; r <= b.last_row; ++r)
+      if (b2_stream(b, in.note, r) != 0 && b2_stream(b, in.len, r) > 0) return r;
+  }
+  return -1;
+}
+
+static int key_count() { return !g ? 0 : g->kind == 1 ? g->b1_ins : static_cast<int>(g->b2.ins.size()); }
+
+// Instrument i if it strikes a note in the song, else the lowest one that does, else -1.
+static int key_pick(int i) {
+  const int n = key_count();
+  if (i >= 0 && i < n && key_row(i) >= 0) return i;
+  for (int j = 0; j < n; ++j)
+    if (key_row(j) >= 0) return j;
+  return -1;
+}
+
+// Plays instrument inst at semitone note (Buzzic numbering, 45 = A 440 Hz) as one note of the
+// length the song gives it; note 0 cuts it. Returns 1 when a note sounds or was cut.
+extern "C" int synthw_buz_key(int inst, int note) {
+  if (!g || g->kind == 0) return 0;
+  if (note <= 0) {
+    g->key_pos = g->key_end;
+    return 1;
+  }
+  const int i = key_pick(inst);
+  if (i < 0) return 0;
+  if (!g->key) {
+    g->key = true;
+    for (int& v : g->key_vol) v = -1;
+  }
+  const int r = key_row(i);
+  const KeyOverride ko{note > 127 ? 127 : note, g->key_vol[i]};
+  if (g->kind == 1) {
+    B1& b = g->b1;
+    const long long saveF = b.F;
+    b.buf.swap(g->key_buf);
+    b.F = 10LL * kRate;  // room for the longest note (255 rows of 441) and its echoes
+    b.buf.assign(2 * static_cast<size_t>(b.F + 1), 0.0f);
+    b1_note(b, g->raw.data() + static_cast<size_t>(i) * b.q, r, &ko);
+    b.buf.swap(g->key_buf);
+    g->key_end = b.F + 1;
+    b.F = saveF;
+  } else {
+    B2& b = g->b2;
+    std::fill(b.window.begin(), b.window.end(), 0.0f);
+    b.row = r;
+    b2_note(b, b.ins[i], &ko);
+    g->key_buf = b.window;
+    g->key_end = b.wn;
+  }
+  g->key_pos = 0;
+  return 1;
+}
+
+extern "C" int synthw_buz_key_active(void) { return g && g->key ? 1 : 0; }
+
+// The key's volume for instrument inst in percent (0..100); -1 when the song's own is used.
+extern "C" int synthw_buz_key_volume(int inst) {
+  const int i = key_pick(inst);
+  return g && g->key && i >= 0 ? g->key_vol[i] : -1;
+}
+
+extern "C" void synthw_buz_set_key_volume(int inst, int vol) {
+  const int i = key_pick(inst);
+  if (!g || i < 0) return;
+  if (!g->key) {
+    g->key = true;
+    for (int& v : g->key_vol) v = -1;
+    g->key_pos = g->key_end = 0;
+  }
+  g->key_vol[i] = vol < 0 ? 0 : vol > 100 ? 100 : vol;
+}
+
 extern "C" int synthw_buz_render(float* out, int frames) {
   if (!g) return 0;
   int done = 0;
-  if (g->kind == 1) {
+  if (g->key) {
+    // Key mode never ends: the note, then silence until the next key or the song restarts.
+    const float gain = g->kind == 1 ? g->b1_gain : g->b2.master;
+    for (; done < frames; ++done)
+      for (int c = 0; c < 2; ++c) {
+        float v = g->key_pos < g->key_end ? g->key_buf[2 * g->key_pos + c] * gain : 0.0f;
+        if (v != v) v = 0;
+        out[2 * done + c] = v < -1.0f ? -1.0f : v > 1.0f ? 1.0f : v;
+        if (c == 1 && g->key_pos < g->key_end) ++g->key_pos;
+      }
+  } else if (g->kind == 1) {
     const float* buf = g->b1.buf.data();
     const float gain = g->b1_gain;
     while (done < frames && g->b1_pos < g->b1_end) {

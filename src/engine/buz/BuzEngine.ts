@@ -103,6 +103,40 @@ export class BuzEngine extends WASMChannelOutputsEngine {
     await this._initPromise;
     if (!this.workletNode) throw new Error('BuzEngine not initialized');
     this.workletNode.port.postMessage({ type: 'loadModule', moduleData: buffer });
+    this._hasModule = true;
+  }
+
+  private _hasModule = false;
+  private _keyModule: Promise<void> | null = null;
+  private _keyGen = 0;
+
+  /** With no song loaded, load the shipped template so the keyboard voice and the instrument
+   *  editor have instruments to use. */
+  ensureModule(): Promise<void> {
+    if (this._hasModule) return Promise.resolve();
+    this._keyModule ??= fetch('/templates/buzzic.buz2')
+      .then((r) => { if (!r.ok) throw new Error(`Buzzic template fetch failed: ${r.status}`); return r.arrayBuffer(); })
+      .then((b) => this.loadTune(b))
+      .catch((err: unknown) => { this._keyModule = null; throw err; });
+    return this._keyModule;
+  }
+
+  /** Keyboard key (C buz_key: one note of the instrument through the song's own note routine,
+   *  the length the song gives it). The first key freezes the song. Velocity is unused. */
+  noteOn(instrument: number, period: number, _velocity: number): void {
+    const gen = ++this._keyGen;
+    const key = () => { if (gen === this._keyGen) this.workletNode?.port.postMessage({ type: 'noteOn', instrument, period }); };
+    this.ensureModule().then(key, (err) => console.error('[BuzEngine] key module', err));
+  }
+
+  noteOff(): void {
+    this._keyGen++;
+    this.workletNode?.port.postMessage({ type: 'noteOff' });
+  }
+
+  /** Set an instrument parameter by name (only 'volume', the key volume in percent). */
+  setInstrumentParam(instrument: number, param: string, value: number): void {
+    this.workletNode?.port.postMessage({ type: 'setInstrumentParam', instrument, param, value });
   }
 
   /** Swap in an edited song while it plays (the replayer reopens it at the same song row). */
