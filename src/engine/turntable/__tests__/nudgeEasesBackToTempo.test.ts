@@ -15,7 +15,7 @@
 import { describe, it, expect, vi } from 'vitest';
 
 vi.mock('../../TrackerReplayer', () => ({ getTrackerReplayer: () => ({ isPlaying: () => true }) }));
-vi.mock('../../ToneEngine', () => ({ getToneEngine: () => ({}) }));
+vi.mock('../../ToneEngine', () => ({ getToneEngine: () => ({ setScratchLiveGate: () => {} }) }));
 vi.mock('../../dj/DeckScratchBuffer', () => ({ DeckScratchBuffer: class {}, TRACKER_SCRATCH_BUFFER_ID: 'x' }));
 import { TurntablePhysics } from '../TurntablePhysics';
 import { TrackerScratchController } from '../../TrackerScratchController';
@@ -47,7 +47,7 @@ describe('nudge recovery in TurntablePhysics', () => {
 
   it('forward nudge (impulse, DJ deck wheel) eases down to 1.0, never below', () => {
     const p = new TurntablePhysics();
-    p.applyImpulse(TurntablePhysics.deltaToImpulse(4000));
+    p.applyImpulse(TurntablePhysics.deltaToImpulse(-4000));
     const after = rates(p, 240);
     expect(after[0]).toBeGreaterThan(1.1);
     for (const r of after) expect(r).toBeGreaterThanOrEqual(1 - EPS);
@@ -57,7 +57,7 @@ describe('nudge recovery in TurntablePhysics', () => {
   it('backward nudge eases up to 1.0, never above', () => {
     for (const nudge of [
       (p: TurntablePhysics) => { p.setTouching(true); p.setHandRate(0.4); rates(p, 10); p.setTouching(false); },
-      (p: TurntablePhysics) => { p.applyImpulse(TurntablePhysics.deltaToImpulse(-4000)); },
+      (p: TurntablePhysics) => { p.applyImpulse(TurntablePhysics.deltaToImpulse(4000)); },
     ]) {
       const p = new TurntablePhysics();
       nudge(p);
@@ -118,6 +118,15 @@ describe('backward scratch release', () => {
   });
 });
 
+describe('wheel direction', () => {
+  it('scroll up (negative deltaY) pushes the record forward, scroll down pulls it back', () => {
+    expect(TurntablePhysics.deltaToImpulse(-100)).toBeGreaterThan(0);
+    expect(TurntablePhysics.deltaToImpulse(100)).toBeLessThan(0);
+    expect(TurntablePhysics.scrollNudgeToAngularVelocity(-100, DT)).toBeGreaterThan(0);
+    expect(TurntablePhysics.scrollNudgeToAngularVelocity(100, DT)).toBeLessThan(0);
+  });
+});
+
 describe('tracker wheel nudge', () => {
   it('the trackpad inertia tail of a forward flick never slows the record below tempo', () => {
     const sc = new TrackerScratchController() as unknown as {
@@ -127,7 +136,7 @@ describe('tracker wheel nudge', () => {
     sc.enterScratchMode = () => { sc._isActive = true; };
     let t = 100_000;
     // Flick: big deltas, then the Mac inertia tail decaying to 1px per frame.
-    for (const d of [40, 40, 30, 20, 12, 8, 5, 3, 2, 1, 1]) {
+    for (const d of [-40, -40, -30, -20, -12, -8, -5, -3, -2, -1, -1]) {
       t += DT * 1000;
       expect(sc.onScrollDelta(d, t)).toBe(true);
       expect(sc.physics.tick(DT)).toBeGreaterThanOrEqual(1 - EPS);

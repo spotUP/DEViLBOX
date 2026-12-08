@@ -623,7 +623,8 @@ export class TurntablePhysics {
 
   /**
    * Convert a scroll deltaY (pixels) to angular impulse torque.
-   * Positive deltaY = scroll down = speed up (forward nudge).
+   * Negative deltaY = scroll up = speed up (forward nudge): wheel and trackpad
+   * direction is inverted so it feels like pushing a platter (owner, 2026-12-09).
    *
    * @param deltaY Raw wheel event deltaY in pixels
    * @param deltaMode 0=pixel, 1=line, 2=page (WheelEvent.deltaMode)
@@ -638,7 +639,7 @@ export class TurntablePhysics {
     // Scale: ~100px scroll ≈ noticeable nudge (~5% speed change)
     // Impulse = delta × scale factor × I_baseline
     // Using I_baseline so the conversion is independent of current mass setting
-    return normalizedDelta * 0.00015 * I_BASELINE;
+    return -normalizedDelta * 0.00015 * I_BASELINE;
   }
 
   /**
@@ -662,10 +663,12 @@ export class TurntablePhysics {
    * A forward nudge pushes the record along and never brakes it: the trackpad's
    * decaying inertia tail (small deltas) would otherwise read as a slow forward
    * drag and pull the record below the tempo after the push (owner, 2026-12-09).
+   * Wheel deltaY is inverted (negative = forward) so it feels like a platter.
    */
   static scrollNudgeToAngularVelocity(deltaY: number, dt: number): number {
-    const omega = TurntablePhysics.deltaToAngularVelocity(deltaY, dt);
-    return deltaY > 0 ? Math.max(omega, OMEGA_33) : omega;
+    const forward = -deltaY;
+    const omega = TurntablePhysics.deltaToAngularVelocity(forward, dt);
+    return forward > 0 ? Math.max(omega, OMEGA_33) : omega;
   }
 
   /**

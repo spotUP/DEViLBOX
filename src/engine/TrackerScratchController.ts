@@ -214,7 +214,7 @@ export class TrackerScratchController {
    * Caller is responsible for determining when scratch should be enabled
    * (DJ view, scratch toggle, or during playback).
    *
-   * @param deltaY Raw scroll delta (positive = scroll down = forward nudge)
+   * @param deltaY Raw scroll delta (negative = scroll up = forward nudge)
    * @param timestamp Event timestamp (performance.now())
    * @param deltaMode WheelEvent.deltaMode (0=pixel, 1=line, 2=page)
    * @returns true if the event was consumed (scratch active), false if passthrough
@@ -359,7 +359,8 @@ export class TrackerScratchController {
 
     this.lastEventTime = timestamp;
 
-    const deltaY = clientY - this.grabLastY;
+    // Inverted like the wheel: drag up pushes the record forward (owner, 2026-12-09).
+    const deltaY = this.grabLastY - clientY;
     const dt = Math.max(0.001, (timestamp - this.grabLastTime) / 1000); // seconds
 
     this.grabLastY = clientY;
