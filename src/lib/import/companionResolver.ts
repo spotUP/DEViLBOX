@@ -537,8 +537,9 @@ export const PARTNER_REQUIRED_ROLES: ReadonlySet<string> = new Set(['jpn', 'jpnd
  *     it (`jpn.virocop-14` with no `smp.virocop-14`, `bob4e.dum` with no
  *     `bob4e.ins`, a Kris Hatlelid `.kh` with no `songplay` - UADE asks
  *     `/uade/songplay` again and again);
- *   * a StarTrekker `<module>.nt` whose `<module>` is not listed. The `.nt`
- *     holds synth data only; offered alone UADE says "Cannot play file".
+ *   * an AM bank - StarTrekker `<module>.nt` or Audio Sculpture
+ *     `<module>.as` - whose `<module>` is not listed. The bank holds synth
+ *     data only; offered alone UADE says "Cannot play file" / ret=-1.
  *
  * A song index must not offer these as songs (jukebox, 2026-10-06). The
  * partner is absent from the corpus, so no loader can supply it.
@@ -550,7 +551,7 @@ export function partnerlessFilesIn(listing: CompanionListing): Set<string> {
     const { role } = splitName(file);
     if (role !== null && PARTNER_REQUIRED_ROLES.has(role)
       && resolveCompanions(file, listing).companions.length === 0) out.add(file);
-    const owner = /^(.+)\.nt$/i.exec(file);
+    const owner = /^(.+)\.(nt|as)$/i.exec(file);
     if (owner && !names.has(lower(owner[1]))) out.add(file);
   }
   return out;

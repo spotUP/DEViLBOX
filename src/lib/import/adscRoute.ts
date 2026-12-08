@@ -27,17 +27,20 @@ export function adscRouteFor(companionKeys: Iterable<string>): AdscRoute {
 }
 
 /**
- * A plain `.mod` that arrived WITH its `<name>.mod.nt` is a StarTrekker AM
- * module: the AM synth instruments live in the .nt, and the TS tracker engine
- * (which sees only the sample table) plays it silent. UADE's StarTrekker AM
- * player plays the pair (amsyntdemo.mod + .nt: rms 0.156, 2026-10-05). The
- * companion the module came with decides, as for `.adsc`.
+ * A plain `.mod` that arrived WITH its AM bank is an AM module, and the bank
+ * is the marker: `<name>.mod.nt` is StarTrekker AM, `<name>.mod.as` is Audio
+ * Sculpture (Forni/m.mod + m.mod.as, an FLT4 module with an ST1.2 bank,
+ * 2026-12-08). The AM synth instruments live in the bank, and the TS tracker
+ * engine (which sees only the sample table) plays it silent. UADE plays the
+ * pair (amsyntdemo.mod + .nt: rms 0.156, 2026-10-05). The companion the
+ * module came with decides, as for `.adsc`. Returns that companion's key.
  */
-export function modHasStarTrekkerNt(filename: string, companionKeys: Iterable<string>): boolean {
-  if (!/\.mod$/i.test(filename)) return false;
-  const want = `${(filename.split('/').pop() ?? filename).toLowerCase()}.nt`;
+export function modAMBankKey(filename: string, companionKeys: Iterable<string>): string | undefined {
+  if (!/\.mod$/i.test(filename)) return undefined;
+  const base = (filename.split('/').pop() ?? filename).toLowerCase();
   for (const key of companionKeys) {
-    if ((key.split('/').pop() ?? key).toLowerCase() === want) return true;
+    const name = (key.split('/').pop() ?? key).toLowerCase();
+    if (name === `${base}.nt` || name === `${base}.as`) return key;
   }
-  return false;
+  return undefined;
 }

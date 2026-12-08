@@ -73,11 +73,11 @@ describe('StarTrekker AM .mod + .mod.nt', () => {
   }, 60_000);
 
   it('a plain .mod without the .nt is not claimed by the rule', async () => {
-    const { modHasStarTrekkerNt } = await import('../adscRoute');
-    expect(modHasStarTrekkerNt('plain.mod', [])).toBe(false);
-    expect(modHasStarTrekkerNt('plain.mod', ['other.mod.nt'])).toBe(false);
-    expect(modHasStarTrekkerNt('plain.xm', ['plain.xm.nt'])).toBe(false);
-    expect(modHasStarTrekkerNt('amsyntdemo.mod', ['amsyntdemo.mod.nt'])).toBe(true);
+    const { modAMBankKey } = await import('../adscRoute');
+    expect(modAMBankKey('plain.mod', [])).toBeUndefined();
+    expect(modAMBankKey('plain.mod', ['other.mod.nt'])).toBeUndefined();
+    expect(modAMBankKey('plain.xm', ['plain.xm.nt'])).toBeUndefined();
+    expect(modAMBankKey('amsyntdemo.mod', ['amsyntdemo.mod.nt'])).toBe('amsyntdemo.mod.nt');
   });
 
   it('UADE renders the pair as StarTrekker AM with audio', async () => {

@@ -80,6 +80,8 @@ export function parseStartrekkerAMFile(
   modBuffer: ArrayBuffer,
   filename: string,
   ntBuffer?: ArrayBuffer | null,
+  /** The bank came as an Audio Sculpture `.as` companion; absent: told by its AudioSculpture10 header. */
+  audioSculptureBank?: boolean,
 ): TrackerSong {
   const modBuf = new Uint8Array(modBuffer);
 
@@ -98,7 +100,7 @@ export function parseStartrekkerAMFile(
 
   // Parse NT instrument info if available
   const ntBuf = ntBuffer && ntBuffer.byteLength >= 24 ? new Uint8Array(ntBuffer) : null;
-  const audioSculpture = !!ntBuf && String.fromCharCode(...ntBuf.slice(0, 16)) === AS_MAGIC;
+  const audioSculpture = !!ntBuf && (audioSculptureBank ?? String.fromCharCode(...ntBuf.slice(0, 16)) === AS_MAGIC);
 
   // Count patterns to find where sample data starts
   let maxPat = 0;
