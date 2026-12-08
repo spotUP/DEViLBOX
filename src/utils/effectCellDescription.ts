@@ -12,6 +12,7 @@ import { isDubEffectTypeForDisplay } from '@/engine/dub/moveTable';
 import { getFT2EffectDescription } from '@/utils/ft2EffectDescriptions';
 import { TW_FX_BASE, TW_EFFECT_MEANINGS } from '@/lib/import/formats/tonyWilliamsEffectGlyphs';
 import { jxsDescribe } from '@/lib/import/formats/jxsEffectGlyphs';
+import { AMC_FX } from '@/lib/import/formats/commandStreamEffectGlyphs';
 import { scratchEffectSlot, SCRATCH_PATTERNS } from '@/engine/dj/DJScratchEngine';
 
 export interface EffectCellDescription {
@@ -35,6 +36,10 @@ export function describeEffectCell(effTyp: number, eff: number): EffectCellDescr
 
   const jx = jxsDescribe(effTyp, eff);
   if (jx) return { command, ...jx };
+
+  if (effTyp === AMC_FX.arpeggio) {
+    return { command, name: 'AM-Composer Arpeggio', meaning: 'Cycles the eight note periods stored in this arpeggio entry. Shown as J00 because the periods are not a plain 0xy chord (a zero or off-scale period); the entry is kept exactly as loaded. Type 0xy over it to replace it with a chord on the current note.', value: 'None (the periods live in the entry)' };
+  }
 
   // X (0x21): the tracker scratch command (SCR-TRACKER P11.3); X1x/X2x are extra fine portamento in note-number songs.
   if (effTyp === 0x21) {

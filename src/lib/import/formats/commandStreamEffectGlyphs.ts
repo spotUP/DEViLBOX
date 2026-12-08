@@ -4,7 +4,7 @@
  * SINGLE SOURCE OF TRUTH for the effTyp integers these two formats' commands occupy in the tracker grid. None is
  * an XM effect; each keeps its own id and its operand verbatim (low byte), named in the player's terms
  * (third-party/nuade/players/{riffraff,howiedavies}). `effTyp` is a GLOBAL id space shared by every format's
- * display path (xmEffectToString + TrackerGLRenderer + TrackerCanvas2DRenderer); the blocks are 0x510..0x517, 0x520..0x521, 0x530..0x531, 0x540..0x542, 0x550..0x554 and 0x560..0x56F
+ * display path (xmEffectToString + TrackerGLRenderer + TrackerCanvas2DRenderer); the blocks are 0x510..0x517, 0x520..0x521, 0x530..0x531, 0x540..0x542, 0x550..0x554, 0x560..0x56F and 0x5b0
  * (beathovenEffectGlyphs.ts holds 0x500..0x503).
  *
  * ZERO imports on purpose - imported by the renderer workers.
@@ -155,8 +155,15 @@ export const MD_FX = {
   transpose: MD_FX_BASE + 8,
 } as const;
 
+export const AMC_FX_BASE = 0x5b0;
+/** AM-Composer effect entries the standard columns cannot hold (AmComposerParser.ts amcEffectCell). */
+export const AMC_FX = {
+  /** J: arpeggio whose eight periods are not a 0xy chord (a zero or off-scale period); the loaded periods are kept, eff is 0. */
+  arpeggio: AMC_FX_BASE,
+} as const;
+
 export const CS_FX_MIN = RR_FX_BASE;
-export const CS_FX_MAX = MD_FX.transpose;
+export const CS_FX_MAX = AMC_FX.arpeggio;
 
 export const CS_EFFECT_GLYPH: Record<number, string> = {
   [RR_FX.setVolume]: 'V', [RR_FX.volumeSlide]: 'S', [RR_FX.volumeSlideRate]: 'R', [RR_FX.masterFade]: 'F',
@@ -172,6 +179,7 @@ export const CS_EFFECT_GLYPH: Record<number, string> = {
   [PR_FX.command24]: 'K', [PR_FX.command25]: 'J', [PR_FX.command26]: 'N',
   [MD_FX.volume]: 'V', [MD_FX.randomTrack]: 'R', [MD_FX.transpose]: 'T',
   [SPL_FX.extraNote1]: 'N', [SPL_FX.extraNote2]: 'N', [SPL_FX.extraNote3]: 'N',
+  [AMC_FX.arpeggio]: 'J',
 };
 
 /** A command of these formats as a 3-char grid token, or null outside the blocks. */

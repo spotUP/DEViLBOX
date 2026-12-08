@@ -27,6 +27,7 @@ import type { UADEVariablePatternLayout } from '@/engine/uade/UADEPatternEncoder
 import { periodToGridNote } from '@/lib/amiga/periodNotes';
 import { amComposerEncoder } from '@/engine/uade/encoders/AmComposerEncoder';
 import { createSamplerInstrument } from './AmigaUtils';
+import { AMC_FX } from './commandStreamEffectGlyphs';
 
 const MAGIC = 'AMC V1.2 REPLAY!';
 export const AMC_STEPS_OFFSET = 0x10;
@@ -140,8 +141,8 @@ export function amcCell(n: AmcNote): Pick<TrackerCell, 'note' | 'instrument' | '
 export const amcSemitones = (from: number, to: number): number =>
   from > 0 && to > 0 ? Math.max(0, Math.min(15, Math.round(12 * Math.log2(from / to)))) : 0;
 
-/** Grid effect type of an arpeggio the 0xy form cannot hold (IT's arpeggio letter J); the cell reads J00. */
-export const AMC_RAW_ARPEGGIO_EFFTYP = 0x13;
+/** Grid effect type of an arpeggio the 0xy form cannot hold (its own command-stream id, so help and tooltip name it); the cell reads J00. */
+export const AMC_RAW_ARPEGGIO_EFFTYP = AMC_FX.arpeggio;
 
 /**
  * The 0xy of an arpeggio, or null when 0xy would misstate it: the eight periods must cycle base, second, third, the

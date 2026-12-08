@@ -27,10 +27,13 @@ const u32 = (b: Uint8Array, o: number): number => ((b[o] << 24) | (b[o + 1] << 1
 const put32 = (b: Uint8Array, o: number, v: number): void => { b[o] = v >>> 24; b[o + 1] = v >>> 16; b[o + 2] = v >>> 8; b[o + 3] = v; };
 const word = (v: number): number[] => [(v >> 8) & 0xff, v & 0xff];
 
+/** J00 as loaded, or J typed from the keyboard (IT's arpeggio letter, effTyp 0x13). */
+const isRawArpeggio = (effTyp: number): boolean => effTyp === AMC_RAW_ARPEGGIO_EFFTYP || effTyp === 0x13;
+
 /** The command an effect cell asks for, or 0 when the cell holds no AM-Composer effect. */
 function cellCommand(effTyp: number, eff: number): number {
   if (effTyp === 0x00) return eff ? AMC_EFFECT_ARPEGGIO : 0;
-  if (effTyp === AMC_RAW_ARPEGGIO_EFFTYP) return AMC_EFFECT_ARPEGGIO;
+  if (isRawArpeggio(effTyp)) return AMC_EFFECT_ARPEGGIO;
   if (effTyp === 0x01 || effTyp === 0x02) return AMC_EFFECT_SLIDE;
   if (effTyp === 0x03) return AMC_EFFECT_SET_PERIOD;
   if (effTyp === 0x0c) return AMC_EFFECT_SET_VOLUME;
@@ -56,7 +59,7 @@ function effectArgs(command: number, effTyp: number, eff: number, e: AmcEffect |
     case AMC_EFFECT_SET_VOLUME: return [a ? a[0] : 0, ...word(Math.min(64, eff))];
     case AMC_EFFECT_ARPEGGIO: {
       // J00 has no periods of its own: only the loaded entry's can be kept.
-      if (effTyp === AMC_RAW_ARPEGGIO_EFFTYP) return a;
+      if (isRawArpeggio(effTyp)) return a;
       const base = a ? (a[1] << 8) | a[2] : period;
       if (!base) return null;
       const three = [base, Math.round(base / 2 ** ((eff >> 4) / 12)), Math.round(base / 2 ** ((eff & 0x0f) / 12))];

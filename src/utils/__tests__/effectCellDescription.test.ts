@@ -1,4 +1,5 @@
 import { describe, it, expect } from 'vitest';
+import { AMC_FX } from '@/lib/import/formats/commandStreamEffectGlyphs';
 import { describeEffectCell, describeEffectSlot } from '@/utils/effectCellDescription';
 import { TW_FX_BASE, TW_EFFECT_MEANINGS, TW_EFFECT_GLYPH } from '@/lib/import/formats/tonyWilliamsEffectGlyphs';
 import { JX_FX_BASE, JX_SINGLE_SCRIPTS, JX_SLOT_BASE, JX_SLOT_FIELDS } from '@/lib/import/formats/jxsEffectGlyphs';
@@ -23,6 +24,12 @@ describe('describeEffectCell', () => {
       expect(d!.meaning.length).toBeGreaterThan(10);
     }
     for (let f = 0; f < JX_SLOT_FIELDS; f++) expect(describeEffectCell(JX_SLOT_BASE + f, 1)).not.toBeNull();
+  });
+
+  it('names the AM-Composer J00 as an AM-Composer arpeggio, not an IT or FT2 effect', () => {
+    const d = describeEffectCell(AMC_FX.arpeggio, 0);
+    expect(d?.command).toBe('J00');
+    expect(d?.name).toBe('AM-Composer Arpeggio');
   });
 
   it('describes an FT2 effect and returns null for an empty slot', () => {

@@ -8,7 +8,7 @@
 import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'fs';
 import { join } from 'path';
-import { parseAmComposerFile, readAmComposer } from '../AmComposerParser';
+import { AMC_RAW_ARPEGGIO_EFFTYP, parseAmComposerFile, readAmComposer } from '../AmComposerParser';
 import { exportAmComposer } from '@/lib/export/AmComposerExporter';
 import { noteToPeriod } from '@/lib/amiga/periodNotes';
 
@@ -127,7 +127,7 @@ describe('AM-Composer step grid', () => {
     const arps = before.effects[2].filter((e) => e.command === 4);
     // voice 3: periods $8F, 0, $41F9 (and $97, $71, $C0C6) are not whole semitones up from the base
     expect(arps.map((e) => e.step)).toEqual([273, 275, 277, 279]);
-    for (const e of arps) expect(cellAt(song, 2, e.step)).toMatchObject({ effTyp: 0x13, eff: 0 });
+    for (const e of arps) expect(cellAt(song, 2, e.step)).toMatchObject({ effTyp: AMC_RAW_ARPEGGIO_EFFTYP, eff: 0 });
 
     Object.assign(cellAt(song, 2, 273), { effTyp: 0, eff: 0 });
     Object.assign(cellAt(song, 2, 277), { effTyp: 0, eff: 0 });
@@ -139,7 +139,7 @@ describe('AM-Composer step grid', () => {
     expect(after.effects[2]).toEqual(before.effects[2].filter((e) => e.step !== 273 && e.step !== 277));
     const reloaded = parseAmComposerFile(out.data.buffer.slice(0) as ArrayBuffer, 'x.amc')!;
     expect(cellAt(reloaded, 2, 273)).toMatchObject({ effTyp: 0, eff: 0 });
-    expect(cellAt(reloaded, 2, 275)).toMatchObject({ effTyp: 0x13, eff: 0 });
+    expect(cellAt(reloaded, 2, 275)).toMatchObject({ effTyp: AMC_RAW_ARPEGGIO_EFFTYP, eff: 0 });
     expect(cellAt(reloaded, 2, 277)).toMatchObject({ effTyp: 0, eff: 0 });
   });
 

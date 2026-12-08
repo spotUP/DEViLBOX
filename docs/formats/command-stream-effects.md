@@ -1,4 +1,4 @@
-# Command-stream format effects (Riff Raff, Howie Davies, Hippel CoSo, Sound Programming Language, Ron Klaren)
+# Command-stream format effects (Riff Raff, Howie Davies, Hippel CoSo, Sound Programming Language, Ron Klaren, AM-Composer)
 
 Source: src/lib/import/formats/commandStreamEffectGlyphs.ts, the table the grid renderer imports. These formats store compiled per-channel command streams; the editor shows them as a tick grid. None of their commands is a standard effect: a cell stores the effTyp below and the one-byte eff operand verbatim (the stream's argument byte). effTyp is one global id space, so write exactly these numbers with set_cells; the standard table (topic pc-tracker-composing) does not apply.
 
@@ -108,6 +108,12 @@ Formats: medley.
 - effTyp 1442 (0x5A2), grid Vxx: volume. Parameter: parameter meaning not documented.
 - effTyp 1444 (0x5A4), grid Rxx: random track. Parameter: parameter meaning not documented.
 - effTyp 1448 (0x5A8), grid Txx: transpose. Parameter: parameter meaning not documented.
+
+### AM-Composer (arpeggio entry whose eight periods are not a 0xy chord; the cell reads J00 and keeps the loaded periods, eff is 0; a plain chord shows as standard 0xy)
+
+Formats: amComposer.
+
+- effTyp 1456 (0x5B0), grid Jxx: arpeggio. Parameter: none; the periods stay in the loaded entry.
 
 ## Not verified
 
