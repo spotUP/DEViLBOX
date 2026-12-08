@@ -624,9 +624,10 @@ export const WASM_FORMAT_DESCRIPTORS: Record<string, WasmFormatDescriptor> = {
     name: 'Voodoo Supreme',
     brandColor: '#aa4488',
     params: [
+      { key: 'volume', label: 'Volume', min: 0, max: 64, section: 'Voice' },
       { key: 'isSample', label: 'Is Sample', min: 0, max: 1, type: 'checkbox', section: 'Waveform' },
-      { key: 'dataLength', label: 'Data Len', min: 0, max: 65535 },
-      { key: 'sampleLength', label: 'Sample Len', min: 0, max: 65535 },
+      { key: 'dataLength', label: 'Data Length', min: 0, max: 65535 },
+      { key: 'sampleLength', label: 'Sample Length', min: 0, max: 65535 },
       { key: 'offset', label: 'Offset', min: 0, max: 65535 },
     ],
   },

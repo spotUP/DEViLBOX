@@ -28,6 +28,7 @@ import { T0astEngine } from '@/engine/t0ast/T0astEngine';
 import { AxsEngine } from '@/engine/axs/AxsEngine';
 import { BeRoTrackerEngine } from '@/engine/berotracker/BeRoTrackerEngine';
 import { RonKlarenEngine } from '@/engine/ronklaren/RonKlarenEngine';
+import { VoodooEngine } from '@/engine/voodoo/VoodooEngine';
 
 /** What a whole-song engine must offer for keyboard preview. */
 export interface WholeSongKeyboardEngine {
@@ -51,6 +52,7 @@ export const WHOLE_SONG_KEYBOARD_ENGINES: Readonly<Record<string, () => WholeSon
   AxsWasmSynth: () => AxsEngine.getInstance(),
   BeRoTrackerWasmSynth: () => BeRoTrackerEngine.getInstance(),
   RonKlarenWasmSynth: () => RonKlarenEngine.getInstance(),
+  VoodooWasmSynth: () => VoodooEngine.getInstance(),
 };
 
 export function hasWholeSongKeyboard(synthType: string | null | undefined): boolean {

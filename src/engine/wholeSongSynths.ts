@@ -56,5 +56,4 @@ export function isWholeSongSynth(synthType: string | null | undefined): boolean 
  *  so creating one tells the user so (SILENT-VOICES G4, 2026-12-08). Remove a type once its C key routine lands. */
 export const KEYLESS_REPLAYER_SYNTH_TYPES: ReadonlySet<string> = new Set([
   'BuzWasmSynth',
-  'VoodooWasmSynth',
 ]);

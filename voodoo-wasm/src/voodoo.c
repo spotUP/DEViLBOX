@@ -271,7 +271,19 @@ struct VsModule {
     float tick_accumulator;
     float ticks_per_frame;
 
+    // Keyboard voice: per instrument, voice 0 state at the instrument's first song note
+    int          current_subsong;
+    VsVoiceInfo* key_setup;
+    uint8_t*     key_setup_valid;
+    uint16_t*    key_setup_length;   // Paula length (words) at capture
+    int          key_setup_count;
+    bool         key_capturing;
+    bool         key_active;         // song paused, voice 0 plays the key track
+    uint8_t      key_track[2];
+    VsTrackData  key_td;
 };
+
+#define VS_KEY_TRACK (-2)
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 // Big-endian reader
@@ -330,6 +342,7 @@ static VsModuleData* vs_get_data(VsModule* m, int idx) {
 }
 
 static VsTrackData* vs_get_track(VsModule* m, int idx) {
+    if (idx == VS_KEY_TRACK) return &m->key_td;
     VsModuleData* d = vs_get_data(m, idx);
     if (d && d->type == VS_DATA_TRACK) return &d->u.track;
     return nullptr;
@@ -905,6 +918,8 @@ static void build_all_samples(VsModule* m) {
 
 static void initialize_sound(VsModule* m, int subsong) {
     m->current_song = &m->subsongs[subsong];
+    m->current_subsong = subsong;
+    m->key_active = false;
 
     build_all_samples(m);
 
@@ -1666,6 +1681,13 @@ static void parse_track_data(VsModule* m, VsVoiceInfo* v, VsMixChannel* c) {
         else {
             v->note_period = get_period(v, cmd);
             v->new_note    = true;
+
+            int sn = v->sample1_number;
+            if (m->key_capturing && sn >= 0 && sn < m->key_setup_count && !m->key_setup_valid[sn]) {
+                m->key_setup[sn] = *v;
+                m->key_setup_length[sn] = c->paula_length;
+                m->key_setup_valid[sn] = 1;
+            }
         }
 
         v->synthesis_mode &= ~VS_SYNTH_STOP_SAMPLE;
@@ -1720,6 +1742,13 @@ static void process_voice(VsModule* m, VsVoiceInfo* v, VsMixChannel* c) {
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
 
 static void play_tick(VsModule* m) {
+    if (m->key_active) {
+        // Song paused: only voice 0 runs; its key track never advances past the note.
+        m->voices[0].tick_counter = 2;
+        process_voice(m, &m->voices[0], &m->channels[0]);
+        return;
+    }
+
     m->all_voices_taken = 0;
 
     for (int i = 0; i < 4; i++)
@@ -1729,6 +1758,84 @@ static void play_tick(VsModule* m) {
         m->end_reached = true;
         m->has_ended   = true;
     }
+}
+
+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+// Keyboard voice
+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+
+// Play the song silently once and keep, per instrument, voice state at its first note.
+static void key_capture_all(VsModule* m) {
+    int n = m->num_all_samples;
+    m->key_setup        = (VsVoiceInfo*)calloc(n > 0 ? n : 1, sizeof(VsVoiceInfo));
+    m->key_setup_valid  = (uint8_t*)calloc(n > 0 ? n : 1, 1);
+    m->key_setup_length = (uint16_t*)calloc(n > 0 ? n : 1, sizeof(uint16_t));
+    if (!m->key_setup || !m->key_setup_valid || !m->key_setup_length) return;
+    m->key_setup_count = n;
+
+    m->key_capturing = true;
+    for (int t = 0, found = 0; t < 15000 && !m->has_ended && found < n; t++) {
+        play_tick(m);
+        found = 0;
+        for (int i = 0; i < n; i++) found += m->key_setup_valid[i];
+    }
+    m->key_capturing = false;
+    initialize_sound(m, m->current_subsong);
+}
+
+// Instrument struck by the song, else the lowest one that was.
+static int key_pick(const VsModule* m, int inst) {
+    if (!m->key_setup_valid) return -1;
+    if (inst >= 0 && inst < m->key_setup_count && m->key_setup_valid[inst]) return inst;
+    for (int i = 0; i < m->key_setup_count; i++)
+        if (m->key_setup_valid[i]) return i;
+    return -1;
+}
+
+int vs_key(VsModule* m, int inst, int period) {
+    if (!m || !m->current_song) return 0;
+    VsVoiceInfo* v = &m->voices[0];
+    VsMixChannel* c = &m->channels[0];
+
+    if (period <= 0) {
+        if (m->key_active) {
+            v->master_volume = 0;
+            v->final_volume  = 0;
+            paula_set_volume(c, 0);
+        }
+        return 1;
+    }
+
+    int s = key_pick(m, inst);
+    if (s < 0) return 0;
+
+    if (!m->key_active)
+        for (int i = 1; i < 4; i++) paula_set_volume(&m->channels[i], 0);
+
+    *v = m->key_setup[s];
+    v->channel_number = 0;
+    v->transpose = 0;
+    stack_init(&v->stack);
+    paula_set_length(c, m->key_setup_length[s]);
+
+    int note = 0;
+    for (int i = 1; i < 99; i++)
+        if (abs((int)vs_periods[i] - period) < abs((int)vs_periods[note] - period)) note = i;
+
+    m->key_track[0] = (uint8_t)note;
+    m->key_track[1] = 255;
+    m->key_td.track  = m->key_track;
+    m->key_td.length = 2;
+    v->track_idx      = VS_KEY_TRACK;
+    v->track_position = 0;
+    parse_track_data(m, v, c);   // the song's own note routine
+
+    m->key_active = true;
+    return 1;
+}
+
+int vs_key_active(const VsModule* m) {
+    return m && m->key_active ? 1 : 0;
 }
 
 ///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
@@ -1909,8 +2016,10 @@ VsModule* vs_create(const uint8_t* data, size_t size, float sample_rate) {
     // CIA timing: 50 Hz (PAL)
     m->ticks_per_frame = sample_rate / 50.0f;
 
-    if (m->num_subsongs > 0)
+    if (m->num_subsongs > 0) {
         initialize_sound(m, 0);
+        key_capture_all(m);
+    }
 
     return m;
 }
@@ -1945,6 +2054,9 @@ void vs_destroy(VsModule* module) {
     }
 
     free(module->all_sample_indices);
+    free(module->key_setup);
+    free(module->key_setup_valid);
+    free(module->key_setup_length);
     if (module->original_data) free(module->original_data);
     free(module);
 }
@@ -1996,6 +2108,10 @@ float vs_get_instrument_param(const VsModule* module, int inst, const char* para
     if (md->type != VS_DATA_WAVEFORM) return -1.0f;
     const VsWaveform* wf = &md->u.waveform;
 
+    if (strcmp(param, "volume") == 0) {
+        int s = key_pick(module, inst);
+        return s < 0 ? -1.0f : (float)module->key_setup[s].master_volume;
+    }
     if (strcmp(param, "isSample") == 0)     return (float)wf->is_sample;
     if (strcmp(param, "dataLength") == 0)   return (float)wf->data_length;
     if (strcmp(param, "sampleLength") == 0) return (float)wf->sample_length;
@@ -2013,6 +2129,11 @@ void vs_set_instrument_param(VsModule* module, int inst, const char* param, floa
     VsWaveform* wf = &md->u.waveform;
 
     if (strcmp(param, "sampleLength") == 0) { wf->sample_length = (uint16_t)value; return; }
+    if (strcmp(param, "volume") == 0) {
+        int s = key_pick(module, inst);
+        if (s >= 0) module->key_setup[s].master_volume = (uint8_t)(value < 0 ? 0 : value > 64 ? 64 : value);
+        return;
+    }
 }
 
 size_t vs_export(const VsModule* module, uint8_t* out, size_t max_size) {

@@ -108,6 +108,36 @@ export class VoodooEngine extends WASMChannelOutputsEngine {
     await this._initPromise;
     if (!this.workletNode) throw new Error('VoodooEngine not initialized');
     this.workletNode.port.postMessage({ type: 'loadModule', moduleData: buffer });
+    this._hasModule = true;
+  }
+
+  private _hasModule = false;
+  private _keyModule: Promise<void> | null = null;
+  private _keyGen = 0;
+
+  /** With no song loaded, load the shipped template (a copy of the real song voo8.vss) so the
+   *  keyboard voice and the instrument editor have instruments to use. */
+  ensureModule(): Promise<void> {
+    if (this._hasModule) return Promise.resolve();
+    this._keyModule ??= fetch('/templates/voodoo.vss')
+      .then((r) => { if (!r.ok) throw new Error(`Voodoo template fetch failed: ${r.status}`); return r.arrayBuffer(); })
+      .then((b) => this.loadTune(b))
+      .catch((err: unknown) => { this._keyModule = null; throw err; });
+    return this._keyModule;
+  }
+
+  /** Keyboard key (C vs_key on voice 0, the song's own track routine with the instrument's song
+   *  setup; the period picks the nearest entry of the replayer's period table). The first key
+   *  freezes the song; a volume edit is heard on the next key. Velocity is unused. */
+  noteOn(instrument: number, period: number, _velocity: number): void {
+    const gen = ++this._keyGen;
+    const key = () => { if (gen === this._keyGen) this.workletNode?.port.postMessage({ type: 'noteOn', instrument, period }); };
+    this.ensureModule().then(key, (err) => console.error('[VoodooEngine] key module', err));
+  }
+
+  noteOff(): void {
+    this._keyGen++;
+    this.workletNode?.port.postMessage({ type: 'noteOff' });
   }
 
   play(): void {
