@@ -953,23 +953,29 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
     },
     "future-composer": {
       "roles": {
-        "rowBg": "#141414",
-        "rowAltBg": "#222222",
+        "rowBg": "#000000",
+        "rowAltBg": "#000000",
+        "rowAltBg2": "#000000",
         "cursorRowBg": "#888888",
-        "cursorRowText": "#1c1c1c",
+        "cursorRowText": "#000000",
         "note": "#8899dd",
-        "instrument": "#8877bb",
-        "volume": "#6688cc",
-        "effect": "#7766bb",
-        "effectParam": "#7766bb",
-        "rowNumber": "#5566cc",
-        "rowNumberBeat": "#ccccee",
-        "separator": "#858585",
-        "channelHeaderBg": "#1c1c1c",
-        "channelHeaderText": "#7383d6",
-        "rowAltBg2": "#222222",
+        "instrument": "#5566cc",
+        "volume": "#5566cc",
+        "effect": "#5566cc",
+        "effectParam": "#5566cc",
+        "rowNumber": "#cccccc",
+        "rowNumberBeat": "#cccccc",
+        "separator": "#888888",
+        "channelHeaderBg": "#000000",
+        "channelHeaderText": "#8899dd",
         "cursorBg": "#888888",
-        "cursorText": "#1c1c1c"
+        "cursorText": "#000000"
+      },
+      "chrome": {
+        "panel": "#888888",
+        "bevelLight": "#cccccc",
+        "bevelDark": "#444444",
+        "text": "#004422"
       }
     },
     "soundmon": {
@@ -3404,32 +3410,32 @@ export const CARD_FALLBACKS: Readonly<Record<string, { readonly card: DeviceCard
   },
   "pretracker": {
     "card": {
-      "chrome": "#9a5e5e",
-      "chromeText": "#fafafa",
-      "bg": "#030303",
-      "alt": "#030303",
-      "beat": "#030303",
-      "cur": "#543433",
-      "curText": "#CB9C9A",
-      "note": "#CB9C9A",
-      "ins": "#A36C6A",
-      "vol": "#CB9C9A",
-      "fx": "#A79898",
-      "num": "#965A59",
-      "numBeat": "#965A59",
-      "head": "#2F2E2E",
-      "headText": "#965A59"
+      "chrome": "#93625f",
+      "chromeText": "#ffffff",
+      "bg": "#000000",
+      "alt": "#000000",
+      "beat": "#000000",
+      "cur": "#282828",
+      "curText": "#bbbbbb",
+      "note": "#eeeeee",
+      "ins": "#eeeeee",
+      "vol": "#eeeeee",
+      "fx": "#eeeeee",
+      "num": "#999999",
+      "numBeat": "#d2d2d2",
+      "head": "#93625f",
+      "headText": "#ffffff"
     },
     "structure": {
       "font": "topaz",
       "bevel": [
-        "#be9e9e",
-        "#4e2e2e"
+        "#d5c9c8",
+        "#483c3b"
       ],
-      "btnBg": "#9a5e5e",
-      "btnBorder": "#4e2e2e",
-      "btnText": "#fafafa",
-      "shadow": "#4e2e2e"
+      "btnBg": "#624847",
+      "btnBorder": "#483c3b",
+      "btnText": "#ffffff",
+      "shadow": "#483c3b"
     },
     "formats": [
       "amiga_formats_catchall.prt"
@@ -4341,9 +4347,17 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
       "#8899dd",
       "#7799cc",
       "#6699bb",
-      "#6688bb",
-      "#5577aa"
-    ]
+      "#5599aa",
+      "#449999"
+    ],
+    "bevel": [
+      "#cccccc",
+      "#444444"
+    ],
+    "shadow": "#444444",
+    "btnBg": "#888888",
+    "btnBorder": "#444444",
+    "btnText": "#004422"
   },
   "fred-editor": {
     "grid": "fred",

@@ -1,8 +1,8 @@
 # DRAFTS-R gap table (2026-12-08, measured from palettes.json + formatThemeRegistry)
 
 cards 149
-- done: 118
-- BLOCKED: owner-driven Amiga screenshot round: 22
+- done: 121
+- BLOCKED: owner-driven Amiga screenshot round: 19
 - OPEN: needs a loader key: 4
 - OPEN: better source wanted: 5
 
@@ -29,7 +29,7 @@ cards 149
 | Amiga: AHX | registered (palette, 16/17 measured); keys hvl.ahx,uade_thx | - | done |
 | Amiga: OctaMED | registered (palette, 15/17 measured); keys med,mmdc | - | done |
 | Amiga: Oktalyzer | registered (palette, 13/17 measured); keys okt | - | done |
-| Amiga: Future Composer | registered (palette, 14/17 measured); keys fc | - | done |
+| Amiga: Future Composer | registered (palette, 15/17 measured); keys fc | - | done |
 | Amiga: Fred Editor | registered (palette, 13/17 measured); keys fred,uade_fredmon | - | done |
 | Amiga: Sonic Arranger | registered (palette, 13/17 measured); keys sonicarranger,sonicarrangersas,uade_sa_p,uade_sa_old | - | done |
 | Amiga: TFMX Editor | registered (palette, 13/17 measured); keys tfmx,uade_tfmxpro,uade_tfmx1_5,uade_tfhd1_5 +1 | - | done |
@@ -99,7 +99,7 @@ cards 149
 | Amiga: InStereo! | registered (card colours); keys instereo2,instereo1,instereoambiguous,uade_ins | - | done |
 | Amiga: Digital Mugician | registered (palette, 13/17 measured); keys mugician | - | done |
 | Amiga: Art of Noise | registered (palette, 9/17 measured); keys artofnoise | - | done |
-| Amiga: PreTracker | registered (card colours); keys amiga_formats_catchall.prt | low-confidence sample | BLOCKED: owner-driven Amiga screenshot round |
+| Amiga: PreTracker | registered (card colours); keys amiga_formats_catchall.prt | - | done |
 | Digital Symphony | registered (card colours); keys digitalsymphony | - | done (owner 2026-12-08) |
 | Graoumf Tracker | registered (palette, 14/17 measured); keys graoumftracker2 | - | done |
 | Amiga: Puma Tracker | registered (card colours); keys pumatracker | - | done |
@@ -143,7 +143,7 @@ cards 149
 | Amiga: Tronic | registered (card colours); keys tronic | draft: Estimate taken from the Amiga: ProTracker 2.3 palette for the Amiga platform; this editor  | BLOCKED: owner-driven Amiga screenshot round |
 | Amiga: Synth Pack | registered (card colours); keys synthpack | draft: Estimate taken from the Amiga: ProTracker 2.3 palette for the Amiga platform; this editor  | BLOCKED: owner-driven Amiga screenshot round |
 | Amiga: Professional Sound Artists | registered (card colours); keys psa | draft: Estimate taken from the Amiga: ProTracker 2.3 palette for the Amiga platform; this editor  | BLOCKED: owner-driven Amiga screenshot round |
-| Amiga: SunTronic | registered (card colours); keys suntronic,uade_sun | draft: Estimate taken from the Amiga: ProTracker 2.3 palette for the Amiga platform; this editor  | BLOCKED: owner-driven Amiga screenshot round |
+| Amiga: SunTronic | registered (card colours); keys suntronic,uade_sun | - | done (owner 2026-12-08) |
 | Amiga: Beathoven Synthesizer | registered (card colours); keys beathoven,uade_bvs | draft: Estimate taken from the Amiga: ProTracker 2.3 palette for the Amiga platform; this editor  | BLOCKED: owner-driven Amiga screenshot round |
 | Amiga: Dynamic Synthesizer | registered (card colours); keys dynamicsynthesizer | draft: Estimate taken from the Amiga: ProTracker 2.3 palette for the Amiga platform; this editor  | BLOCKED: owner-driven Amiga screenshot round |
 | Amiga: SynthDream | registered (card colours); keys synthdream | draft: Estimate taken from the Amiga: ProTracker 2.3 palette for the Amiga platform; this editor  | BLOCKED: owner-driven Amiga screenshot round |
@@ -156,7 +156,7 @@ cards 149
 | EasyTrax | registered (card colours); keys easytrax | - | done (owner 2026-12-08) |
 | Amiga: EarAche | registered (card colours); keys earache | - | done |
 | Amiga: A-Pro-Sys | registered (card colours); keys aprosys | - | done |
-| Amiga: MCMD | registered (card colours); keys mcmd | draft: Estimate taken from the Amiga: ProTracker 2.3 palette for the Amiga platform; this editor  | BLOCKED: owner-driven Amiga screenshot round |
+| Amiga: MCMD | registered (card colours); keys mcmd | - | done (owner 2026-12-08) |
 
 ## Fonts (CUSTOM-LOOKS-FONT-STANDINS)
 
@@ -172,5 +172,6 @@ cards 149
 - "done" means: registered, reachable by a format key, not flagged draft, confidence above low. It does not mean pixel-compared in a browser.
 - TFM Music Maker, Digital Symphony, AXS, T0AST, EasyTrax: owner 2026-12-08 accepted the Modern colours as final (no original look to match); confidence raised from low to medium on TFM.
 - 2026-12-08 owner capture round: TFMX Editor, Music Assembler, MultiMedia Sound, IceTracker, SoundMon, Art of Noise, Music Maker (Dire Cracks), AudioSculpture, Synthesis, Delta Music II and Face the Music re-measured from the owner FS-UAE captures (ImageMagick 12-bit histogram plus role crops); draft flags cleared, confidence raised from low to medium. Cursor colours for SoundMon, Music Maker, Delta Music II and Face the Music are not visible in the captures and use a measured inverse pair.
+- 2026-12-08 second batch: PreTracker re-measured from the owner capture of PreTracker v1.0 (PC tool; the instrument editor capture is version 1.0, old but similar layout); confidence low to medium. Future Composer (already done) re-measured from the three owner FS-UAE captures of V1.4: true black ground, row numbers #cccccc, info byte #5566cc, gradient tail #5599aa, #449999. SunTronic and MCMD: owner decision 2026-12-08, the shared Amiga family look (ProTracker 2.3 palette, Topaz) is final; no editor with a pattern view exists to measure.
 - Game Boy Color: owner 2026-12-08 accepted the hand-picked LSDj-style look as final; draft flag cleared.
 - The older ledger figure "94 fallback cards, 67 copied palettes" is stale. The generator now reports 83 cards on card colours (mostly platform cards, by design) and 40 editors without roles.
