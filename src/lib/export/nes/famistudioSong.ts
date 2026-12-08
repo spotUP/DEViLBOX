@@ -2455,9 +2455,23 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
   const expOff = insOff + insEnvs.length * 8;
   const smpOff = expOff + expRecs.length * 16;
   const envOff = smpOff + dpcmList.length * 4;
-  const envAddr: number[] = [];
-  let p = envOff;
-  for (const e of envs) { envAddr.push(base + p); p += e.length; }
+  // Envelopes are addressed by start pointer and read relative to it (loop/release bytes are offsets from the start),
+  // so one may start inside another or on another's tail when the bytes match: pack them as a common superstring.
+  const envAddr: number[] = new Array(envs.length);
+  const envStr = envs.map((e) => String.fromCharCode(...e));
+  let blob = '';
+  for (const i of envs.map((_, i) => i).sort((a, b) => envs[b].length - envs[a].length || a - b)) {
+    const e = envStr[i];
+    let at = blob.indexOf(e);
+    if (at < 0) {
+      let k = Math.min(e.length - 1, blob.length);
+      while (k > 0 && !blob.endsWith(e.slice(0, k))) k--;
+      at = blob.length - k; blob += e.slice(k);
+    }
+    envAddr[i] = base + envOff + at;
+  }
+  const envBlob = Array.from(blob, (c) => c.charCodeAt(0));
+  let p = envOff + envBlob.length;
   const waveTbl = expRecs.map((r) => { const at = p; p += (r.waves?.length ?? 0) * 2; return at; }); // N163 wave pointer tables
   const envEnd = p;
   const streamAddr: number[] = [];
@@ -2516,7 +2530,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     // a forced 64 on every start jumped the DAC (Byte-Sized Bop: 388 $4011 writes the reference never makes).
     music.set([at.off < 0 ? 0 : at.off >> 6, at.off < 0 ? 0 : (at.len - 1) >> 4, d.pitch | (smpLoop << 6), d.delta < 0 ? 0x80 : d.delta], smpOff + i * 4);
   });
-  envs.forEach((e, i) => music.set(e, envAddr[i] - base));
+  music.set(envBlob, envOff);
   streams.forEach((st, c) => {
     const bank = chnBank[c] === 0xff ? undefined : banks[chnBank[c]];
     const at = bank ? streamAddr[c] - 0xa000 : streamAddr[c] - base;

@@ -804,8 +804,9 @@ describe('furnaceToFamistudio', () => {
     expect(pcmLossy(34)).toBe(false); // NES instrument: nes.cpp:518 sets dpcmMode
   });
   it('keeps unsupported effects lossy with the channel kind', () => {
-    const song = music({ 0: { 0: { ...A4, ...fx(0x11, 0x01) } } });
-    expect(song.lossy.some((l) => l.startsWith('effect 11'))).toBe(true);
+    // 18xx is exported only on the DPCM channel; from a pulse channel it stays lossy (11xx became supported in 31809d1c75).
+    const song = music({ 0: { 0: { ...A4, ...fx(0x18, 0x01) } } });
+    expect(song.lossy.some((l) => l.startsWith('effect 18'))).toBe(true);
   });
 });
 

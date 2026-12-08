@@ -21,18 +21,22 @@ function nesE2Arp(arp: number[] | null, note = 7, eff = { type: 0xe2, value: 0xc
 }
 
 // The six bytes before the 0x50 slide note hold 0x4b (arp override + 2-byte envelope pointer) when it is sent.
-const arpOverride = (music: Uint8Array): boolean => [...music.slice(music.indexOf(0x50) - 6, music.indexOf(0x50))].includes(0x4b);
+// Searched in the streams only: packed envelope bytes can hold 0x50 too.
+const arpOverride = (song: ReturnType<typeof furnaceToFamistudio>): boolean => {
+  const st = song.music.slice(song.sizes.header + song.sizes.samples + song.sizes.envelopes);
+  return [...st.slice(st.indexOf(0x50) - 6, st.indexOf(0x50))].includes(0x4b);
+};
 
 describe('FamiStudio export: E1/E2 porta skips the instrument arp', () => {
   // Furnace E2xy (y > 0) sets inPorta (playback.cpp 0xe2 PRE_PORTA) and nes.cpp skips the arp macro while it is set
   // (non-NEW_ARP_STRAT). infinity_lp0 pulse2 frame 1755: the engine ran the instrument arp [-1 0] under the slide note
   // and played note 40 on the attack frame (period 369, Furnace 348).
   it('sends a flat arp override before an E2 slide note under an arp instrument', () => {
-    expect(arpOverride(furnaceToFamistudio(nesE2Arp([-1, 0])).music)).toBe(true);
+    expect(arpOverride(furnaceToFamistudio(nesE2Arp([-1, 0])))).toBe(true);
   });
 
   it('sends no override when the instrument has no arp macro', () => {
-    expect(arpOverride(furnaceToFamistudio(nesE2Arp(null)).music)).toBe(false);
+    expect(arpOverride(furnaceToFamistudio(nesE2Arp(null)))).toBe(false);
   });
 
   // An E1/E2 that reaches its target on the row tick clears inPorta at once (nes.cpp NOTE_PORTA sets inPorta=false on
