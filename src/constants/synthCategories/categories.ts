@@ -244,6 +244,7 @@ export const SYNTH_CATEGORIES: SynthCategory[] = [
       SYNTH_INFO.SonixSynth,
       SYNTH_INFO.HivelySynth,
       SYNTH_INFO.HippelCoSoSynth,
+      SYNTH_INFO.HippelStSynth,
       SYNTH_INFO.RobHubbardSynth,
       SYNTH_INFO.SteveTurnerSynth,
       SYNTH_INFO.DavidWhittakerSynth,

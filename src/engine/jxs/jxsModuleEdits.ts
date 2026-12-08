@@ -44,3 +44,22 @@ export async function editJxsInstrument(song: TrackerSong, instrumentId: number,
   if (next === current) return null;
   return commitJxsModule(song, next);
 }
+
+/** A real JayTrax module: the instrument bank of a JayTrax instrument made outside a JayTrax song. */
+const STANDALONE_MODULE_URL = '/data/songs/jaytrax/jbells.jxs';
+let standaloneLoad: Promise<void> | null = null;
+
+/**
+ * No JayTrax song loaded: put the standalone module in the format store, the field the instrument editor and the
+ * keyboard voice (JxsSynth) both read, so the instrument can be edited and heard. A song load replaces it.
+ */
+export function loadJxsStandaloneModule(): Promise<void> {
+  standaloneLoad ??= Promise.all([fetch(STANDALONE_MODULE_URL), import('@stores/useFormatStore')])
+    .then(async ([r, { useFormatStore }]) => {
+      if (!r.ok) throw new Error(`${STANDALONE_MODULE_URL}: HTTP ${r.status}`);
+      const buf = await r.arrayBuffer();
+      if (!useFormatStore.getState().jxsFileData) useFormatStore.setState({ jxsFileData: buf });
+    })
+    .catch((e: unknown) => { standaloneLoad = null; console.error('[jxs] standalone module load failed:', e); });
+  return standaloneLoad;
+}

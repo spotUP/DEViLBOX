@@ -82,6 +82,15 @@ export const amigaSynthEntries: Record<string, SynthInfo> = {
     icon: 'Disc',
     color: 'text-amber-400',
   },
+  HippelStSynth: {
+    type: 'HippelStSynth',
+    name: 'Hippel Atari ST',
+    shortName: 'Hippel ST',
+    description: 'Jochen Hippel Atari ST volume and sound sequences over a YM2149 voice',
+    bestFor: ['Atari ST chiptune', 'Game music', 'Jochen Hippel'],
+    icon: 'Disc',
+    color: 'text-accent-highlight',
+  },
   RobHubbardSynth: {
     type: 'RobHubbardSynth',
     name: 'Rob Hubbard',

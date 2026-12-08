@@ -25,6 +25,7 @@ import {
   readJxsArpeggio,
   readJxsInstrument,
   readJxsSample,
+  writeJxsInstrument,
   type JxsEdit,
   type JxsInstrument,
   type JxsScalars,
@@ -50,7 +51,12 @@ async function commitToSong(instrumentId: number, edit: JxsEdit): Promise<void> 
     import('@/engine/jxs/jxsModuleEdits'),
   ]);
   const song = getTrackerReplayer().getSong();
-  if (song) await editJxsInstrument(song, instrumentId, edit);
+  if (song?.jxsFileData) { await editJxsInstrument(song, instrumentId, edit); return; }
+  // Standalone module: only the store holds it; JxsSynth reloads its keyboard copy when the buffer changes.
+  const current = useFormatStore.getState().jxsFileData;
+  if (!current) return;
+  const next = writeJxsInstrument(new Uint8Array(current), instrumentId - 1, edit);
+  if (next.buffer !== current) useFormatStore.setState({ jxsFileData: next.buffer as ArrayBuffer });
 }
 
 /** int16 wave to the int8 range the shared canvases draw. */
@@ -538,8 +544,11 @@ export const JxsControls: React.FC<JxsControlsProps> = ({ instrumentId, onChange
     else void commitToSong(idRef.current, e);
   }, []);
 
+  useEffect(() => { if (!module) void import('@/engine/jxs/jxsModuleEdits').then((m) => m.loadJxsStandaloneModule()); }, [module]);
+
+  if (!module) return <div className="p-4 text-[10px] font-mono text-text-muted">Loading the JayTrax instrument bank...</div>;
   if (!inst || !arp) {
-    return <div className="p-4 text-xs text-text-muted">No JayTrax module loaded for instrument {instrumentId}.</div>;
+    return <div className="p-4 text-xs text-text-muted">The JayTrax module has no instrument {instrumentId}.</div>;
   }
   const hasSample = inst.version === 3457 && (sample !== null || inst.sampleFrames > 0 || inst.sharing > 0);
   const sections = hasSample ? SECTIONS : SECTIONS.slice(0, 5);

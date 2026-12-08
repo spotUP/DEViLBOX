@@ -10,7 +10,7 @@
  * Layout and drawing follow SonicArrangerControls / SoundMonControls / HivelyControls: instrument colours, section
  * labels, knob rows, a curve drawn per tick from the replayer's own arithmetic.
  */
-import React, { useCallback, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import type { InstrumentConfig } from '@/types/instrument';
 import { Knob } from '@components/controls/Knob';
 import { Toggle } from '@components/controls/Toggle';
@@ -24,7 +24,7 @@ import {
   medleyInstrumentWrite, medleyWaveRegionWrite, medleyModulatorWrite, medleyWaveFieldWrite,
   MEDLEY_REGION_START, type MedleyInstrumentScalar, type MedleyModulatorKey, type MedleyWrite, type MedleyModulator,
 } from '@/lib/import/formats/medleyInstrument';
-import { applyMedleyInstrumentWrites, medleyEditableModule } from '@/engine/medley/medleyInstrumentEdit';
+import { applyMedleyInstrumentWrites, loadMedleyStandaloneModule, medleyEditableModule } from '@/engine/medley/medleyInstrumentEdit';
 
 export interface MedleyControlsProps {
   instrument: InstrumentConfig;
@@ -66,14 +66,22 @@ const TickCurve: React.FC<{ data: number[]; max: number; color: string; height?:
 
 export const MedleyControls: React.FC<MedleyControlsProps> = ({ instrument }) => {
   const { knob, panelBg, panelStyle } = useInstrumentColors('#c08040', { knob: '#e0a060', dim: '#1a1008' });
-  const number = (instrument.metadata as { medleyInstrument?: number } | undefined)?.medleyInstrument ?? 0;
+  // Same fallback as the keyboard voice (InstrumentFactory MedleySynth case): no song number, the grid number.
+  const number = (instrument.metadata as { medleyInstrument?: number } | undefined)?.medleyInstrument ?? instrument.id;
   // The bytes change in place; `version` re-reads them after each write, the store field after a song change.
   const [version, setVersion] = useState(0);
   const moduleData = useFormatStore((s) => s.nuadeFileData);
   const playerId = useFormatStore((s) => s.nuadePlayerId);
   const [region, setRegion] = useState(0);
 
-  const buf = useMemo(() => (moduleData && playerId === 'medley' ? medleyEditableModule() : null),
+  // No Medley song: the standalone module (the keyboard voice's bank too) is fetched once, then read.
+  useEffect(() => {
+    if (moduleData && playerId === 'medley') return;
+    let live = true;
+    void loadMedleyStandaloneModule().then(() => { if (live) setVersion((v) => v + 1); });
+    return () => { live = false; };
+  }, [moduleData, playerId]);
+  const buf = useMemo(() => medleyEditableModule(),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [moduleData, playerId, version]);
   const ins = useMemo(() => (buf ? readMedleyInstrument(buf, number) : null), [buf, number]);
@@ -95,7 +103,7 @@ export const MedleyControls: React.FC<MedleyControlsProps> = ({ instrument }) =>
   if (!buf || !ins) {
     return (
       <div className="p-4 text-[10px] font-mono text-text-muted">
-        The instrument record is read from the Medley module playing on nuade. Load the song on the nuade engine to edit it.
+        {buf ? `The Medley module has no instrument ${number}.` : 'Loading the Medley instrument bank...'}
       </div>
     );
   }

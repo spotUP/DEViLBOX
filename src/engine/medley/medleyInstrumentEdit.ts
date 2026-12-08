@@ -16,11 +16,39 @@ import { useTransportStore } from '@/stores/useTransportStore';
 import { NuadeEngine } from '@/engine/nuade/NuadeEngine';
 import { applyMedleyWrite, type MedleyWrite } from '@/lib/import/formats/medleyInstrument';
 
-/** The module bytes the editor reads and writes, or null when no Medley song plays on nuade. */
-export function medleyEditableModule(): Uint8Array | null {
+/** A real Medley module: the instrument bank of a Medley instrument made outside a Medley song. */
+const STANDALONE_MODULE_URL = '/data/songs/medley/combat.mso';
+export const MEDLEY_STANDALONE_FILE_NAME = 'combat.mso';
+let standalone: ArrayBuffer | null = null;
+let standaloneLoad: Promise<ArrayBuffer | null> | null = null;
+
+/** True when a Medley song plays on nuade (its bytes are the module); else the standalone module is used. */
+export function medleySongLoaded(): boolean {
   const f = useFormatStore.getState();
-  if (f.nuadePlayerId !== 'medley' || !f.nuadeFileData) return null;
-  return new Uint8Array(f.nuadeFileData);
+  return f.nuadePlayerId === 'medley' && !!f.nuadeFileData;
+}
+
+/** Fetch the standalone module once. Edits are written into it in place, so it lives for the session. */
+export function loadMedleyStandaloneModule(): Promise<ArrayBuffer | null> {
+  standaloneLoad ??= fetch(STANDALONE_MODULE_URL)
+    .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(`${STANDALONE_MODULE_URL}: HTTP ${r.status}`))))
+    .then((buf) => (standalone = buf))
+    .catch((e: unknown) => { standaloneLoad = null; console.error('[medley] standalone module load failed:', e); return null; });
+  return standaloneLoad;
+}
+
+/**
+ * The module bytes the editor and the keyboard voice share: the Medley song's on nuade, else the standalone module
+ * once loadMedleyStandaloneModule has resolved; null before that.
+ */
+export function medleyKeyboardModule(): ArrayBuffer | null {
+  return medleySongLoaded() ? useFormatStore.getState().nuadeFileData : standalone;
+}
+
+/** The module bytes the editor reads and writes (a view on medleyKeyboardModule), or null when none is loaded. */
+export function medleyEditableModule(): Uint8Array | null {
+  const m = medleyKeyboardModule();
+  return m ? new Uint8Array(m) : null;
 }
 
 /** Write the fields and make both voices hear them. False when no Medley module is loaded or no byte changed. */
@@ -32,7 +60,7 @@ export function applyMedleyInstrumentWrites(writes: MedleyWrite[]): boolean {
   if (!changed) return false;
   if (NuadeEngine.hasInstance()) {
     NuadeEngine.getInstance().forgetKeyModule();
-    if (useTransportStore.getState().isPlaying) void swapIntoPlayingSong(buf);
+    if (medleySongLoaded() && useTransportStore.getState().isPlaying) void swapIntoPlayingSong(buf);
   }
   return true;
 }

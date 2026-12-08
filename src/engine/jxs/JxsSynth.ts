@@ -8,6 +8,7 @@
 import type { DevilboxSynth } from '@/types/synth';
 import { getDevilboxAudioContext, noteToMidi } from '@/utils/audio-context';
 import { useFormatStore } from '@/stores/useFormatStore';
+import { loadJxsStandaloneModule } from './jxsModuleEdits';
 import { JxsEngine } from './JxsEngine';
 import { jxsGridNoteToRaw } from '@lib/import/formats/jxsGrid';
 
@@ -40,7 +41,11 @@ export class JxsSynth implements DevilboxSynth {
   }
 
   async ready(): Promise<void> { return this.engine.ready(); }
-  async ensureInitialized(): Promise<void> { await this.engine.ready(); this.loadModule(); }
+  async ensureInitialized(): Promise<void> {
+    await this.engine.ready();
+    if (!useFormatStore.getState().jxsFileData) await loadJxsStandaloneModule();
+    this.loadModule();
+  }
   getEngine(): JxsEngine { return this.engine; }
   set(_param: string, _value: number): void {}
 
