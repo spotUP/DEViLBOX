@@ -23,6 +23,11 @@ import {
   DEFAULT_REBIRTH909,
   DEFAULT_OPL3,
   DEFAULT_DX7,
+  DEFAULT_FRED,
+  DEFAULT_SIDMON1,
+  DEFAULT_ROB_HUBBARD,
+  DEFAULT_HIVELY,
+  DEFAULT_GTULTRA,
 } from '@typedefs/instrument';
 import type { InstrumentConfig, SynthType } from '@typedefs/instrument';
 import { DEFAULT_TUNEFISH } from '@typedefs/tunefishInstrument';
@@ -144,6 +149,24 @@ export function applySynthTypeDefaults(instrument: InstrumentConfig, pickedType:
   }
   if (newType === 'DX7' && !instrument.dx7) {
     instrument.dx7 = { ...DEFAULT_DX7 };
+  }
+
+  // Amiga/C64 format voices: the factory builds the voice only when the format block is present,
+  // so a picker add without one is silent
+  if (newType === 'FredSynth' && !instrument.fred) {
+    instrument.fred = structuredClone(DEFAULT_FRED);
+  }
+  if (newType === 'SidMon1Synth' && !instrument.sidmon1) {
+    instrument.sidmon1 = structuredClone(DEFAULT_SIDMON1);
+  }
+  if (newType === 'RobHubbardSynth' && !instrument.robHubbard) {
+    instrument.robHubbard = structuredClone(DEFAULT_ROB_HUBBARD);
+  }
+  if (newType === 'HivelySynth' && !instrument.hively) {
+    instrument.hively = structuredClone(DEFAULT_HIVELY);
+  }
+  if (newType === 'GTUltraSynth' && !instrument.gtUltra) {
+    instrument.gtUltra = { ...DEFAULT_GTULTRA };
   }
 
   // Auto-apply first factory preset when synthType changes (unless this IS a preset load).

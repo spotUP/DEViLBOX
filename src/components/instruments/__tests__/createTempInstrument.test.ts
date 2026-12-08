@@ -28,3 +28,13 @@ describe('createTempInstrument', () => {
     expect(inst.xrns?.synthType).toBe('wavesabre-slaughter');
   });
 });
+
+describe('format voice defaults', () => {
+  it('seeds the format block the factory needs to build the voice', () => {
+    const cases = [
+      ['FredSynth', 'fred'], ['SidMon1Synth', 'sidmon1'], ['RobHubbardSynth', 'robHubbard'],
+      ['HivelySynth', 'hively'], ['GTUltraSynth', 'gtUltra'],
+    ] as const;
+    for (const [type, key] of cases) expect(createTempInstrument(type)[key], type).toBeDefined();
+  });
+});
