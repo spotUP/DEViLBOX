@@ -9,6 +9,7 @@ import type { TrackerCell } from '@/types/tracker';
 import type { Pattern } from '@/types';
 import type { TrackerOrderPosition } from '@/engine/dj/autodj/types';
 import { breakRow, flowRules } from '@/lib/tracker/flowRules';
+import type { PlayedRows } from '@/lib/tracker/tickGridPosition';
 
 /** What the walk reads of a song. */
 export type WalkedSong = Pick<TrackerSong, 'format' | 'patterns' | 'songPositions' | 'songLength' | 'initialSpeed' | 'initialBPM'> & Partial<Pick<TrackerSong, 'uadePatternLayout'>>;
@@ -52,6 +53,12 @@ export interface OrderWalk {
   tempoSeconds: Array<{ speed: number; bpm: number; seconds: number }>;
   /** Fxx speed / tempo commands met on the walk. */
   tempoCommands: number;
+  /** Per played position, the player tick each played row starts on (speed ticks a row, EEx delay included). */
+  rowTicks: number[][];
+  /** Where the player goes after the last walked row when the walk ended on a song loop (backward Bxx, a revisited row). */
+  loopTo?: { pos: number; row: number };
+  /** Player ticks of the whole walk: the tick the row after the last walked one would start on. */
+  endTick: number;
 }
 
 /**
@@ -69,10 +76,13 @@ export interface OrderWalk {
 export function timeOrderPositions(
   song: WalkedSong,
   /** startPos: the order position play starts at (a subsong's start). stopAt: positions already played by another subsong - reaching one ends the walk (OpenMPT GetLength). */
-  opts: { startPos?: number; stopAt?: ReadonlySet<number> } = {},
+  opts: { startPos?: number; stopAt?: ReadonlySet<number>; noExtended?: boolean } = {},
 ): OrderWalk {
   const positions: TrackerOrderPosition[] = [];
   const rowTimes: number[][] = [];
+  const rowTicks: number[][] = [];
+  let tick = 0;
+  let songLoop: { pos: number; row: number } | undefined;
   const spent = new Map<string, { speed: number; bpm: number; seconds: number }>();
   let tempoCommands = 0;
   let speed = song.initialSpeed > 0 ? song.initialSpeed : 6;
@@ -101,7 +111,8 @@ export function timeOrderPositions(
   while (!stop && pos < length) {
     const key = `${pos}:${startRow}`;
     if (!loopPass) {
-      if (visited.has(key) || opts.stopAt?.has(pos)) break;
+      if (visited.has(key)) { songLoop = { pos, row: startRow }; break; }
+      if (opts.stopAt?.has(pos)) break;
       visited.add(key);
       loopStart = [];
       loopCount = [];
@@ -112,6 +123,7 @@ export function timeOrderPositions(
     if (startRow >= rows) startRow = 0;
     const start = t;
     const times: number[] = [];
+    const ticks: number[] = [];
     let nextPos = pos + 1;
     let nextRow = 0;
     let loopTo: number | null = null;
@@ -131,6 +143,8 @@ export function timeOrderPositions(
               jump = v;
             } else if (typ === EFF_PATTERN_BREAK) {
               brk = breakRow(rules, v);
+            } else if (typ === EFF_EXTENDED && opts.noExtended) {
+              continue; // the format's Exx is not ProTracker's extended set (Audio Sculpture: E starts a macro)
             } else if (typ === EFF_EXTENDED && v >> 4 === EXT_PATTERN_DELAY && rules.patternDelay) {
               delay = Math.max(delay, v & 0x0f);
             } else if (typ === EFF_EXTENDED && v >> 4 === EXT_PATTERN_LOOP) {
@@ -145,14 +159,16 @@ export function timeOrderPositions(
       if (stop) break; // F00: the song stops at this row
       const rowDt = rowSeconds(speed, bpm);
       times.push(t);
+      ticks.push(tick);
       t += rowDt * (1 + delay);
+      tick += speed * (1 + delay);
       const g = Math.floor(r / TEMPO_GROUP_ROWS);
       if (g !== group.key || bpm !== group.bpm) { flushGroup(); group.key = g; group.bpm = bpm; }
       group.ticks += speed; group.rows++; group.seconds += rowDt;
       if (loopTo !== null) break; // E6x: the loop goes back before any break or jump of the row
       if (jump !== null || brk !== null) {
         if (jump !== null) {
-          if (jump <= pos) stop = true; // song loop
+          if (jump <= pos) { stop = true; songLoop = { pos: jump, row: brk ?? 0 }; } // song loop
           nextPos = jump;
         }
         nextRow = brk ?? 0;
@@ -162,6 +178,7 @@ export function timeOrderPositions(
     flushGroup();
     if (times.length > 0) {
       rowTimes.push(times);
+      rowTicks.push(ticks);
       positions.push({ index: pos, patternIndex, start, end: t, rows: times.length, startRow });
     }
     if (loopTo !== null && !stop) {
@@ -173,7 +190,7 @@ export function timeOrderPositions(
     pos = nextPos;
     startRow = nextRow;
   }
-  return { positions, rowTimes, tempoSeconds: [...spent.values()], tempoCommands };
+  return { positions, rowTimes, tempoSeconds: [...spent.values()], tempoCommands, rowTicks, loopTo: songLoop, endTick: tick };
 }
 
 /**
@@ -226,4 +243,25 @@ export function orderSubsongLoopStart(
   if (!subs || subs.current <= 0) return undefined;
   const start = subs.starts[subs.current];
   return start !== undefined && start < songLength ? start : undefined;
+}
+
+/**
+ * The walk as the rows a player plays, with the tick each starts on (tickGridPosition's `played`): a player that
+ * reports only its tick count follows the song's Dxx / Bxx / Fxx this way. Null when the walk is the plain grid
+ * (no flow command moves it), so the caller keeps the cheaper pattern-after-pattern mapping.
+ */
+export function playedRowsOf(song: WalkedSong, opts: { noExtended?: boolean; loopFrom?: number } = {}): PlayedRows | null {
+  const walk = timeOrderPositions(song, { noExtended: opts.noExtended });
+  const songPos: number[] = [];
+  const row: number[] = [];
+  const tick: number[] = [];
+  let plain = walk.tempoCommands === 0 && walk.positions.length === song.songPositions.length;
+  walk.positions.forEach((p, i) => {
+    if (p.index !== i || p.startRow !== 0 || p.rows !== (song.patterns[p.patternIndex]?.length ?? 64)) plain = false;
+    walk.rowTicks[i].forEach((t, r) => { songPos.push(p.index); row.push(p.startRow + r); tick.push(t); });
+  });
+  if (plain || tick.length === 0) return null;
+  const target = walk.loopTo ?? (opts.loopFrom !== undefined ? { pos: opts.loopFrom, row: 0 } : null);
+  const loopIndex = target ? songPos.findIndex((p, i) => p === target.pos && row[i] === target.row) : -1;
+  return { songPos, row, tick, endTick: walk.endTick, loopIndex };
 }

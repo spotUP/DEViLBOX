@@ -34,6 +34,32 @@ export interface TickGrid {
    * so a pass that is not a whole number of rows does not drift.
    */
   passTicks?: number;
+  /**
+   * The rows the player really plays, in play order, from the song walk (lib/tracker/orderWalk): Dxx / Bxx / Fxx
+   * move it off the plain pattern-after-pattern grid. Set, it replaces speed / patternLengths / loop fields.
+   */
+  played?: PlayedRows;
+}
+
+/** Played rows in play order: grid position and start tick of each; past endTick the player goes round from loopIndex (-1: holds the last row). */
+export interface PlayedRows { songPos: number[]; row: number[]; tick: number[]; endTick: number; loopIndex: number }
+
+function playedRowAt(ticks: number, p: PlayedRows): GridPosition {
+  const n = p.tick.length;
+  if (n === 0) return { songPos: 0, row: 0 };
+  let t = ticks;
+  if (t >= p.endTick) {
+    if (p.loopIndex < 0) return { songPos: p.songPos[n - 1], row: p.row[n - 1] };
+    const from = p.tick[p.loopIndex];
+    t = from + (t - p.endTick) % Math.max(1, p.endTick - from);
+  }
+  let lo = 0;
+  let hi = n - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (p.tick[mid] <= t) lo = mid; else hi = mid - 1;
+  }
+  return { songPos: p.songPos[lo], row: p.row[lo] };
 }
 
 export interface GridPosition { songPos: number; row: number }
@@ -43,6 +69,7 @@ export function tickGridPosition(ticks: number, grid: TickGrid): GridPosition {
   if (order.length === 0 || !Number.isFinite(ticks)) return { songPos: 0, row: 0 };
   const lenAt = (pos: number) => Math.max(1, grid.patternLengths[order[pos]] ?? 64);
   let t = Math.max(0, ticks - (grid.firstTick ?? 0));
+  if (grid.played) return playedRowAt(t, grid.played);
   if (grid.passTicks && grid.passTicks > 0) t %= grid.passTicks;
   let remaining = Math.floor(t / Math.max(1, grid.speed || 1));
   const loopRows = grid.loopRows ?? 0;
