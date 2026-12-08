@@ -269,7 +269,7 @@ function labelChannels(chs: ChannelVerdict[], song: { lossy: string[]; pitchLoss
     && (/ on DPCM|^DPCM/.test(l) ? i === 4 : / on noise/.test(l) ? i === 3 : /^effect 19/.test(l) ? i === 2 : true));
   const byField: Record<string, RegExp> = {
     // Each field is excused only by entries that change that field (Furnace NES 12xx duty, 13xy/14xy sweep, 19xx triangle linear counter, 11xx/18xx DPCM).
-    period: /slide|vibrato|pitch|arp|tempo|tick rate|note outside/i, sounding: /note cut|dropped to fit|tempo|tick rate|DPCM|delay|effect 19/i,
+    period: /slide|vibrato|pitch|arp(?! step above B-8)|tempo|tick rate|note outside/i, sounding: /note cut|dropped to fit|tempo|tick rate|DPCM|delay|effect 19/i,
     vol: /volume|vol macro|envelope|tempo|tick rate/i, noise: /noise/i, env: /envelope/i, duty: /duty|start phase|effect 12/i, sweep: /sweep|effect 1[34]/i, lin: /volume|vol macro|note cut|tempo|tick rate|effect 19/i, mode: /noise/i,
     start: /DPCM|tempo|tick rate/i, rate: /DPCM/i, length: /DPCM/i, sample: /DPCM/i, loop: /DPCM/i, play: /DPCM|tempo|tick rate/i,
   };

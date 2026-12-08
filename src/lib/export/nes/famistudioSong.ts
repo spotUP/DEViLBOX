@@ -1096,13 +1096,15 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
     /** Frames until the next note or slide effect on this channel (how long a slide runs). */
     const span = (i: number): number => Math.min(240, slideFrames(i));
     /** Frames until the next note or slide effect on this channel, uncapped; Infinity when none follows in this pass. */
-    const slideFrames = (i: number): number => {
+    /** The row that ends row i's slide (a note or a slide effect), -1 when none in i's pass. */
+    const slideEndRow = (i: number): number => {
       for (let j = i + 1; j < lim(i); j++) {
         const c = seq[j].cell;
-        if (c && (convertFurnaceNoteValue(c) >= 0 || c.effects.some((e) => SLIDE_FX.has(e.type)))) return seq[j].frame - seq[i].frame;
+        if (c && (convertFurnaceNoteValue(c) >= 0 || c.effects.some((e) => SLIDE_FX.has(e.type)))) return j;
       }
-      return Infinity;
+      return -1;
     };
+    const slideFrames = (i: number): number => { const j = slideEndRow(i); return j < 0 ? Infinity : seq[j].frame - seq[i].frame; };
     /** Bytes of a relative pitch envelope (lead byte, one byte per step or 3 for a wide one, held 192, end 0 + loop pointer). */
     const relEnvBytes = (d: number[]): number => 4 + d.reduce((a, v) => a + (clampEnv(v) === v ? 1 : 3), 0);
     /**
@@ -1929,7 +1931,10 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
             // The engine keeps one pitch offset: a relative slide envelope sent over an absolute vibrato envelope without an
             // attack starts from the vibrato's last value (Bop pulse1 order 5 row 80: 0320 under 0465 played 4 periods low).
             if (vibIn && noAttack && vibOn !== slideEnv) envCarry = ovrBefore ?? (ovr ? overrideValue(ovr, seq[ri].frame - ovr.at - 1) : envCarry);
-            if (curveMiss && (n > 0 || noAttack) && (vibOn === -1 || vibOn === slideEnv || vibIn) && playsOut() && !(vibIn && lateOvr >= 0)) {
+            // A slide that lands on its curve still goes into the envelope under a running vibrato: a 0x50 slide plays the target
+            // note under the vibrato envelope built for the start note, whose period offsets are scaled for that note's period
+            // (Byte-Sized Bop pulse1 order 2 row 5: E1C2 under 0465 from F-4, 145 for Furnace's 144 around G-4).
+            if ((curveMiss || (vibIn && to !== from && mag > 0)) && (n > 0 || noAttack) && (vibOn === -1 || vibOn === slideEnv || vibIn) && playsOut() && !(vibIn && lateOvr >= 0)) {
               // The envelope starts at the attack, so it runs at the note's own phase: an EDxx delay moves the attack by a
               // fractional frame (turtle_byte pulse2 frame 351, 50 Hz ED01: row phase -0.4 + delay 1.2 = attack phase -0.2).
               const rowPh = notePhase(rowPhase(ri) + delay * perTick - Math.round(delay * perTick)), raw = pulsePeriodRaw(nonLinSlide && nReal && from === n ? nReal : from), base = pFrom(from) + (fineSent || 0), d: number[] = [];
@@ -1938,6 +1943,10 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
               // mid-slide; stop it there, the held last offset covers the rest. A slide longer than one envelope (the engine's
               // pointer is 8-bit) runs on in chained envelopes, cut below (Rise order 35 row 48: 02 04 for 496 frames).
               let full = slideFrames(ri), stopAt = Infinity;
+              // Furnace slides on every tick before the row that ends the slide; that row starts up to half a frame after its
+              // frame, so its last ticks show on the row's own frame (Byte-Sized Bop order 5 row 127: 0200 after 02 01, triangle
+              // 796 and pulse1 200 there, one period short when the envelope froze at the frame before the row).
+              const endRi = slideEndRow(ri), endTk = endRi < 0 || delay > 0 ? Infinity : seq[endRi].tk - seq[ri].tk;
               // Furnace's vibrato runs on after a no-note slide stop (01/02/03 with value 0): hold the slide from that row and
               // run the envelope on to the next note or slide (Bop pulse1 order 5 row 127: 0200 froze the vibrato 4 frames).
               if (vibIn) for (let j = ri + 1; j < lim(ri); j++) {
@@ -1963,8 +1972,10 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
                 }
                 return xy & 15 ? vibUnits(xy & 15, pos + (xy >> 4) * (t - at)) : 0;
               };
-              for (let f = 0; f < Math.max(1, open ? OPEN_SLIDE_FRAMES : full); f++) {
-                u = Math.min(totalUnits, units * (tickAtFrame(Math.min(f, stopAt - 1), macroRate, rowPh) + 1));
+              // A no-note end row keeps the envelope running, so one more frame carries the end row's own frame (see endTk).
+              const endFrame = !open && stopAt === Infinity && !nonLinSlide && endTk !== Infinity && convertFurnaceNoteValue(seq[endRi].cell!) < 0 ? 1 : 0;
+              for (let f = 0; f < Math.max(1, open ? OPEN_SLIDE_FRAMES : full + endFrame); f++) {
+                u = Math.min(totalUnits, units * Math.min(tickAtFrame(f, macroRate, rowPh) + 1, endTk));
                 // Non-linear: Furnace subtracts the E5xx fine pitch as raw period units (calcFreq), and a note above B-8 plays
                 // its own period, so the envelope carries both (Future_Re-ference pulse2 frames 9163-9215: E581..E586 under a
                 // held 02 40 were sent as a pitch ratio, under 1 period up there). shortcut: the 01 stop note (179) is taken
@@ -1996,7 +2007,7 @@ function convert(m: FurnaceModule, subsong: number, dpcmCap: number, withCuts: b
                 // The next no-note slide row starts where this one stood, not on the whole note `to` (turtle_byte pulse2 frame
                 // 403: 0220 under ED01 ran 11 of 12 ticks, the 0210 row after it jumped the missing 32 units).
                 if (linear && !fdsSlideCh && !open && played > 0 && (slideFx === 0x01 || slideFx === 0x02))
-                  slideRem = (to > from ? 1 : -1) * Math.min(totalUnits, units * (tickAtFrame(Math.min(played - 1, stopAt - 1), macroRate, rowPh) + 1)) + rem - (to - from) * 128;
+                  slideRem = (to > from ? 1 : -1) * Math.min(totalUnits, units * (played >= slideFrames(ri) && endTk !== Infinity ? endTk : Math.min(endTk, tickAtFrame(played - 1, macroRate, rowPh) + 1))) + rem - (to - from) * 128;
                 ops.push(0x49, { env: slideEnv }); vibOn = slideEnv; ovr = null;
                 for (const l of lateVibs) vibMerged.add(l.j);
                 if (noAttack) tail.push(0x43);
