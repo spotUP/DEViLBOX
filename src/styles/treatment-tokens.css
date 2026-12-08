@@ -248,9 +248,7 @@
 /*
  * Dividers: an etched 2px groove in the bevel pair (dark, then light), the same line weight as
  * the bevelled buttons (owner 2026-12-08: "dividers etc are too thin"). Covers .divider,
- * .divider-vertical, 1px divider bars (w-px / h-px in a border colour) and side-border separators.
- * Side-border separators keep their 1px border and add the light half as an inset shadow, so no
- * layout moves; a surface (bg-*) keeps its panel frame.
+ * .divider-vertical and 1px divider bars (w-px / h-px in a border colour).
  */
 :is([data-format-treatments~="panelBevel"], [data-format-treatments~="bevel"]) .divider {
   border-top: 1px solid var(--ft-divider-dark);
@@ -274,14 +272,52 @@
   opacity: 1;
 }
 
-:is([data-format-treatments~="panelBevel"], [data-format-treatments~="bevel"]) [class~="border-l"]:is([class~="border-dark-border"], [class~="border-dark-borderLight"]):not([class*="bg-"], button, input) {
-  border-left-color: var(--ft-divider-dark);
-  box-shadow: inset 1px 0 0 var(--ft-divider-light);
+/*
+ * Side-border separators (owner 2026-12-08: "many vertical and horizontal divider lines dont have
+ * the retro bevel either they draw only one dark line"): Tailwind border-l/r/t/b/x/y and divide-x/y
+ * children. The 1px border stays and the second tone is an inset shadow beside it, so no layout
+ * moves; the groove reads dark then light, downwards and to the right, on every side.
+ * One candidate rule paints; the four side rules below only say which sides carry a line. The side
+ * tokens do not inherit (@property), or a child would repeat its parent's line.
+ * Left alone: real boxes (full border), controls, parts with their own bevel, accent / transparent /
+ * inline-coloured borders. ProTracker 2.3 (panelBevel) also skips surfaces: they carry the panel frame.
+ * Tailwind's ring and shadow layers are kept behind the groove.
+ * shortcut: the light half is an inset shadow, so a child with its own background flush against
+ * that edge covers it; switch to a pseudo-element line if such a spot is reported.
+ */
+@property --ft-etch-t { syntax: "*"; inherits: false; initial-value: 0 0 transparent; }
+@property --ft-etch-r { syntax: "*"; inherits: false; initial-value: 0 0 transparent; }
+@property --ft-etch-b { syntax: "*"; inherits: false; initial-value: 0 0 transparent; }
+@property --ft-etch-l { syntax: "*"; inherits: false; initial-value: 0 0 transparent; }
+
+:is([data-format-treatments~="panelBevel"] :not([class*="bg-"]), [data-format-treatments~="bevel"] *):is(
+  [class~="border-l"], [class~="border-r"], [class~="border-t"], [class~="border-b"], [class~="border-x"], [class~="border-y"],
+  :is([class~="divide-x"], [class~="divide-y"]) > :not([hidden]) ~ :not([hidden])
+):not(
+  button, input, textarea, select, [class~="border"], [class~="border-2"], [style*="border"],
+  [data-ui], [data-navbar], .ft2-toolbar, .ft2-numeric-value, [data-channel-header], [role="tab"],
+  [data-order-list], [data-order-list] *,
+  [class*="border-accent"], [class*="border-transparent"], [class*="border-current"], [class*="border-["], [class*="border-dark-bg"]
+) {
+  border-color: var(--ft-divider-dark) var(--ft-divider-light) var(--ft-divider-light) var(--ft-divider-dark);
+  box-shadow: var(--ft-etch-t, 0 0 transparent), var(--ft-etch-r, 0 0 transparent), var(--ft-etch-b, 0 0 transparent), var(--ft-etch-l, 0 0 transparent),
+    var(--tw-ring-offset-shadow, 0 0 transparent), var(--tw-ring-shadow, 0 0 transparent), var(--tw-shadow, 0 0 transparent);
 }
 
-:is([data-format-treatments~="panelBevel"], [data-format-treatments~="bevel"]) [class~="border-r"]:is([class~="border-dark-border"], [class~="border-dark-borderLight"]):not([class*="bg-"], button, input) {
-  border-right-color: var(--ft-divider-light);
-  box-shadow: inset -1px 0 0 var(--ft-divider-dark);
+:is([data-format-treatments~="panelBevel"], [data-format-treatments~="bevel"]) :is([class~="border-t"], [class~="border-y"], [class~="divide-y"] > :not([hidden]) ~ :not([hidden])) {
+  --ft-etch-t: inset 0 1px 0 var(--ft-divider-light);
+}
+
+:is([data-format-treatments~="panelBevel"], [data-format-treatments~="bevel"]) :is([class~="border-b"], [class~="border-y"]) {
+  --ft-etch-b: inset 0 -1px 0 var(--ft-divider-dark);
+}
+
+:is([data-format-treatments~="panelBevel"], [data-format-treatments~="bevel"]) :is([class~="border-l"], [class~="border-x"], [class~="divide-x"] > :not([hidden]) ~ :not([hidden])) {
+  --ft-etch-l: inset 1px 0 0 var(--ft-divider-light);
+}
+
+:is([data-format-treatments~="panelBevel"], [data-format-treatments~="bevel"]) :is([class~="border-r"], [class~="border-x"]) {
+  --ft-etch-r: inset -1px 0 0 var(--ft-divider-dark);
 }
 
 /*
