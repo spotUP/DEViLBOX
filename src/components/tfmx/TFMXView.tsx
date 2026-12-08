@@ -23,13 +23,11 @@ import { useWasmPositionStore } from '@stores/useWasmPositionStore';
 import { PatternEditorCanvas } from '@/components/tracker/PatternEditorCanvas';
 // tfmxAdapter used for format-mode single-pattern view (reserved for future per-pattern editing)
 import { TFMXTrackstepMatrix, TFMX_MATRIX_HEIGHT, TFMX_MATRIX_COLLAPSED_HEIGHT } from './TFMXTrackstepMatrix';
-import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
 import { getTrackerReplayer } from '@engine/TrackerReplayer';
 
 const TOOLBAR_H = 36;
 
 export const TFMXView: React.FC<{ width?: number; height?: number }> = () => {
-  const { isMobile } = useResponsiveSafe();
   const native = useFormatStore(s => s.tfmxNative);
   const selectedPattern = useFormatStore(s => s.tfmxSelectedPattern);
   const setSelectedPattern = useFormatStore(s => s.setTFMXSelectedPattern);
@@ -43,7 +41,8 @@ export const TFMXView: React.FC<{ width?: number; height?: number }> = () => {
   const editorFullscreen = useUIStore(s => s.editorFullscreen);
 
   const [activeStepIdx, setActiveStepIdx] = useState(0);
-  const [matrixCollapsed, setMatrixCollapsed] = useState(isMobile);
+  const matrixCollapsed = useUIStore(s => s.orderMatrixCollapsed);
+  const toggleOrderMatrixCollapsed = useUIStore(s => s.toggleOrderMatrixCollapsed);
 
   const matrixH = matrixCollapsed ? TFMX_MATRIX_COLLAPSED_HEIGHT : TFMX_MATRIX_HEIGHT;
 
@@ -247,7 +246,7 @@ export const TFMXView: React.FC<{ width?: number; height?: number }> = () => {
           onSelectPattern={handleSelectPattern}
           onStepChange={handleStepChange}
           collapsed={matrixCollapsed}
-          onToggleCollapse={() => setMatrixCollapsed(!matrixCollapsed)}
+          onToggleCollapse={toggleOrderMatrixCollapsed}
         />
       </div>
       )}

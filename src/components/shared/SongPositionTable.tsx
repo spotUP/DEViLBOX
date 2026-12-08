@@ -3,7 +3,8 @@
  * Music Assembler) above the pattern grid. Thin data adapter over SongOrderMatrix; draws nothing
  * when the loaded song has no position table.
  */
-import React, { useState } from 'react';
+import React from 'react';
+import { useUIStore } from '@stores/useUIStore';
 import { useFormatStore, useTrackerStore } from '@stores';
 import { useTransportStore } from '@stores/useTransportStore';
 import { positionTableChannels } from '@/lib/tracker/positionTable';
@@ -15,7 +16,8 @@ export const SongPositionTable: React.FC = () => {
   const table = useFormatStore((s) => s.positionTable);
   const position = useTrackerStore((s) => s.currentPositionIndex);
   const isPlaying = useTransportStore((s) => s.isPlaying);
-  const [collapsed, setCollapsed] = useState(false);
+  const collapsed = useUIStore((s) => s.orderMatrixCollapsed);
+  const toggleCollapsed = useUIStore((s) => s.toggleOrderMatrixCollapsed);
   if (!table) return null;
   const channels = positionTableChannels(table);
   return (
@@ -27,7 +29,7 @@ export const SongPositionTable: React.FC = () => {
       currentRow={table.followsSongPosition ? position : 0}
       isPlaying={table.followsSongPosition ? isPlaying : false}
       collapsed={collapsed}
-      onToggleCollapse={() => setCollapsed((c) => !c)}
+      onToggleCollapse={toggleCollapsed}
     />
   );
 };

@@ -108,6 +108,8 @@ interface UIStore {
   knobPanelCollapsed: boolean;
   scCollapsed: boolean;
   cmiCollapsed: boolean;
+  /** Order / position matrix above the pattern editor folded up to its handle. Shared by every format view; not persisted, starts expanded. */
+  orderMatrixCollapsed: boolean;
   oscilloscopeVisible: boolean;
   autoCompactApplied: boolean; // Track if we've already auto-compacted this session
   showSamplePackModal: boolean;
@@ -214,6 +216,7 @@ interface UIStore {
   setSCCollapsed: (collapsed: boolean) => void;
   toggleCMICollapsed: () => void;
   setCMICollapsed: (collapsed: boolean) => void;
+  toggleOrderMatrixCollapsed: () => void;
   toggleOscilloscopeVisible: () => void;
   setOscilloscopeVisible: (visible: boolean) => void;
   applyAutoCompact: () => void; // Auto-collapse panels on small screens
@@ -333,6 +336,7 @@ export const useUIStore = create<UIStore>()(
       knobPanelCollapsed: true, // TB-303 panel ALWAYS collapsed by default
       scCollapsed: true, // SC panel collapsed by default
       cmiCollapsed: false, // CMI panel expanded by default to show rich editor
+      orderMatrixCollapsed: false,
       oscilloscopeVisible: true,
       autoCompactApplied: false,
       showSamplePackModal: false,
@@ -595,6 +599,11 @@ export const useUIStore = create<UIStore>()(
       setCMICollapsed: (collapsed) =>
         set((state) => {
           state.cmiCollapsed = collapsed;
+        }),
+
+      toggleOrderMatrixCollapsed: () =>
+        set((state) => {
+          state.orderMatrixCollapsed = !state.orderMatrixCollapsed;
         }),
 
       toggleOscilloscopeVisible: () =>

@@ -8,6 +8,7 @@
 import React, { useMemo, useCallback } from 'react';
 import type { KlysNativeData } from '@/types/tracker';
 import { SongOrderMatrix } from '@/components/shared/SongOrderMatrix';
+import { useUIStore } from '@stores/useUIStore';
 import type { ColumnDef, FormatChannel, OnCellChange } from '@/components/shared/format-editor-types';
 import { klysSequenceSteps, klysStepIndexAt } from './klysAdapter';
 import { klysSequenceChange } from './klysEdit';
@@ -69,6 +70,8 @@ export const KlysPositionEditor: React.FC<KlysPositionEditorProps> = ({
   nativeData, songRow, isPlaying, onPositionClick,
 }) => {
   const numChannels = nativeData.channels;
+  const matrixCollapsed = useUIStore((s) => s.orderMatrixCollapsed);
+  const toggleOrderMatrixCollapsed = useUIStore((s) => s.toggleOrderMatrixCollapsed);
 
   const formatColumns = useMemo<ColumnDef[]>(() => [makePatternColumn(), makeOffsetColumn()], []);
 
@@ -107,6 +110,8 @@ export const KlysPositionEditor: React.FC<KlysPositionEditorProps> = ({
     <SongOrderMatrix
       label="Sequence"
       height={KLYS_MATRIX_HEIGHT}
+      collapsed={matrixCollapsed}
+      onToggleCollapse={toggleOrderMatrixCollapsed}
       formatColumns={formatColumns}
       formatChannels={formatChannels}
       currentRow={klysStepIndexAt(steps, songRow)}

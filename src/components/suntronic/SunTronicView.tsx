@@ -27,12 +27,10 @@ import {
   SUNTRONIC_MATRIX_HEIGHT,
   SUNTRONIC_MATRIX_COLLAPSED_HEIGHT,
 } from './SunTronicPositionEditor';
-import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
 
 const TOOLBAR_H = 36;
 
 export const SunTronicView: React.FC = () => {
-  const { isMobile } = useResponsiveSafe();
   const nativeData = useFormatStore(s => s.sunTronicNative);
   const currentPositionIndex = useTrackerStore(s => s.currentPositionIndex);
   const setCurrentPosition = useTrackerStore(s => s.setCurrentPosition);
@@ -41,7 +39,8 @@ export const SunTronicView: React.FC = () => {
   const editorFullscreen = useUIStore(s => s.editorFullscreen);
 
   const [editPosition, setEditPosition] = useState(0);
-  const [matrixCollapsed, setMatrixCollapsed] = useState(isMobile);
+  const matrixCollapsed = useUIStore(s => s.orderMatrixCollapsed);
+  const toggleOrderMatrixCollapsed = useUIStore(s => s.toggleOrderMatrixCollapsed);
 
   const positionH = matrixCollapsed ? SUNTRONIC_MATRIX_COLLAPSED_HEIGHT : SUNTRONIC_MATRIX_HEIGHT;
 
@@ -123,7 +122,7 @@ export const SunTronicView: React.FC = () => {
           isPlaying={isPlaying}
           onPositionChange={handlePositionChange}
           collapsed={matrixCollapsed}
-          onToggleCollapse={() => setMatrixCollapsed(!matrixCollapsed)}
+          onToggleCollapse={toggleOrderMatrixCollapsed}
         />
       </div>
       )}

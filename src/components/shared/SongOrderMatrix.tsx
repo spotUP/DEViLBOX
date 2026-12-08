@@ -13,6 +13,8 @@
  */
 
 import React, { useState, useCallback, useRef } from 'react';
+import { ChevronDown, ChevronUp } from 'lucide-react';
+import { Button } from '@components/ui/Button';
 import { PatternEditorCanvas } from '@/components/tracker/PatternEditorCanvas';
 import type { ColumnDef, FormatChannel, OnCellChange } from '@/components/shared/format-editor-types';
 
@@ -174,26 +176,29 @@ export const SongOrderMatrix: React.FC<SongOrderMatrixProps> = ({
     if (e.key === 'Escape') { e.preventDefault(); setSelection(null); return; }
   }, [enableBlockSelection, copySelection, cutSelection, pasteAtPosition, numChannels, numPositions]);
 
-  // ── Collapsed state ────────────────────────────────────────────────────────
+  // ── Collapse handle ────────────────────────────────────────────────────────
+  // Owner 2026-12-08: collapsible like the dub deck, folding UPWARD — the handle sits on the bottom edge,
+  // so collapsing removes the matrix above it and the pattern editor below takes the height.
+
+  const handle = onToggleCollapse ? (
+    <div
+      className="flex items-center px-2 bg-dark-bgSecondary border-b border-dark-border"
+      style={{ height: `${MATRIX_COLLAPSED_HEIGHT}px`, flexShrink: 0 }}
+    >
+      <Button
+        variant="ghost"
+        size="sm"
+        icon={collapsed ? <ChevronDown size={12} /> : <ChevronUp size={12} />}
+        onClick={onToggleCollapse}
+        title={collapsed ? `Expand ${label}` : `Collapse ${label} to give the pattern editor more room`}
+      >
+        {collapsed ? label : 'Collapse'}
+      </Button>
+    </div>
+  ) : null;
 
   if (collapsed) {
-    return (
-      <div
-        style={{
-          width: width ?? '100%',
-          height: `${MATRIX_COLLAPSED_HEIGHT}px`,
-          display: 'flex', alignItems: 'center', padding: '0 12px',
-          cursor: 'pointer',
-          backgroundColor: 'var(--color-bg-tertiary)',
-          borderBottom: '1px solid var(--color-border)',
-          fontSize: '11px', color: 'var(--color-text-muted)', userSelect: 'none',
-        }}
-        onClick={onToggleCollapse}
-      >
-        <span style={{ flex: 1 }}>{label} (collapsed)</span>
-        <span style={{ color: 'var(--color-text-muted)', fontSize: '10px' }}>[expand]</span>
-      </div>
-    );
+    return <div style={{ width: width ?? '100%' }}>{handle}</div>;
   }
 
   // ── Expanded state ─────────────────────────────────────────────────────────
@@ -206,38 +211,27 @@ export const SongOrderMatrix: React.FC<SongOrderMatrixProps> = ({
       style={{
         width: width ?? '100%',
         height: height === undefined ? '100%' : `${height}px`,
-        position: 'relative',
+        display: 'flex',
+        flexDirection: 'column',
         overflow: 'hidden',
         outline: 'none',
       }}
     >
-      <PatternEditorCanvas
-        formatColumns={formatColumns}
-        formatChannels={formatChannels}
-        formatCurrentRow={currentRow}
-        formatIsPlaying={isPlaying}
-        formatRowsArePositions
-        onFormatCellChange={onCellChange}
-        onFormatRowClick={onPositionClick}
-        hideVUMeters
-        alignToMainLayout
-        hideAutomationLanes={hideAutomationLanes}
-      />
-      {onToggleCollapse && (
-        <div
-          style={{
-            position: 'absolute', top: 2, right: 8,
-            fontSize: '10px', color: 'var(--color-text-muted)',
-            cursor: 'pointer', zIndex: 10, userSelect: 'none',
-            padding: '1px 4px',
-            backgroundColor: 'rgba(0,0,0,0.5)',
-            borderRadius: '3px',
-          }}
-          onClick={onToggleCollapse}
-        >
-          [collapse]
-        </div>
-      )}
+      <div style={{ flex: '1 1 0', minHeight: 0, position: 'relative', overflow: 'hidden' }}>
+        <PatternEditorCanvas
+          formatColumns={formatColumns}
+          formatChannels={formatChannels}
+          formatCurrentRow={currentRow}
+          formatIsPlaying={isPlaying}
+          formatRowsArePositions
+          onFormatCellChange={onCellChange}
+          onFormatRowClick={onPositionClick}
+          hideVUMeters
+          alignToMainLayout
+          hideAutomationLanes={hideAutomationLanes}
+        />
+      </div>
+      {handle}
     </div>
   );
 };

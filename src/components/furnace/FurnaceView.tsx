@@ -19,12 +19,10 @@ import { FurnaceOrderEditor, FURNACE_ORDER_MATRIX_HEIGHT, FURNACE_ORDER_MATRIX_C
 import { FurnaceMemoryComposition } from './FurnaceMemoryComposition';
 import { FURNACE_SNES_CHIP_ID } from '@/lib/export/tad/tadSongWriter';
 import { Button } from '@components/ui/Button';
-import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
 
 const TOOLBAR_H = 36;
 
 export const FurnaceView: React.FC<{ width?: number; height?: number }> = () => {
-  const { isMobile } = useResponsiveSafe();
   const nativeData = useFormatStore(s => s.furnaceNative);
   const currentPositionIndex = useTrackerStore(s => s.currentPositionIndex);
   const setCurrentPosition = useTrackerStore(s => s.setCurrentPosition);
@@ -38,7 +36,8 @@ export const FurnaceView: React.FC<{ width?: number; height?: number }> = () => 
   const [memOpen, setMemOpen] = useState(false);
   const isSnes = (nativeData?.chipIds ?? []).includes(FURNACE_SNES_CHIP_ID)
   const [editPosition, setEditPosition] = useState(0);
-  const [orderCollapsed, setOrderCollapsed] = useState(isMobile); // Collapsed by default on mobile
+  const orderCollapsed = useUIStore(s => s.orderMatrixCollapsed);
+  const toggleOrderMatrixCollapsed = useUIStore(s => s.toggleOrderMatrixCollapsed);
 
   const orderH = orderCollapsed ? FURNACE_ORDER_MATRIX_COLLAPSED_HEIGHT : FURNACE_ORDER_MATRIX_HEIGHT;
 
@@ -129,7 +128,7 @@ export const FurnaceView: React.FC<{ width?: number; height?: number }> = () => 
           height={orderH}
           collapsed={orderCollapsed}
           isPlaying={isPlaying}
-          onToggleCollapse={() => setOrderCollapsed(c => !c)}
+          onToggleCollapse={toggleOrderMatrixCollapsed}
           nativeData={nativeData}
           currentPosition={activePosition}
           onPositionChange={handlePositionChange}

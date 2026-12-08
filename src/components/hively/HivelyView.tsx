@@ -18,12 +18,10 @@ import { PatternEditorCanvas } from '@/components/tracker/PatternEditorCanvas';
 import { HIVELY_COLUMNS, hivelyToFormatChannels } from './hivelyAdapter';
 import { hivelyCellChangeFor } from './hivelyEdit';
 import { HivelyPositionEditor, HIVELY_MATRIX_HEIGHT, HIVELY_MATRIX_COLLAPSED_HEIGHT } from './HivelyPositionEditor';
-import { useResponsiveSafe } from '@/contexts/ResponsiveContext';
 
 const TOOLBAR_H = 36;
 
 export const HivelyView: React.FC<{ width?: number; height?: number }> = () => {
-  const { isMobile } = useResponsiveSafe();
   const nativeData = useFormatStore(s => s.hivelyNative);
   const currentPositionIndex = useTrackerStore(s => s.currentPositionIndex);
   const setCurrentPosition = useTrackerStore(s => s.setCurrentPosition);
@@ -32,7 +30,8 @@ export const HivelyView: React.FC<{ width?: number; height?: number }> = () => {
   const editorFullscreen = useUIStore(s => s.editorFullscreen);
 
   const [editPosition, setEditPosition] = useState(0);
-  const [matrixCollapsed, setMatrixCollapsed] = useState(isMobile); // Collapsed by default on mobile
+  const matrixCollapsed = useUIStore(s => s.orderMatrixCollapsed);
+  const toggleOrderMatrixCollapsed = useUIStore(s => s.toggleOrderMatrixCollapsed);
 
   const positionH = matrixCollapsed ? HIVELY_MATRIX_COLLAPSED_HEIGHT : HIVELY_MATRIX_HEIGHT;
 
@@ -120,7 +119,7 @@ export const HivelyView: React.FC<{ width?: number; height?: number }> = () => {
           isPlaying={isPlaying}
           onPositionChange={handlePositionChange}
           collapsed={matrixCollapsed}
-          onToggleCollapse={() => setMatrixCollapsed(!matrixCollapsed)}
+          onToggleCollapse={toggleOrderMatrixCollapsed}
         />
       </div>
       )}

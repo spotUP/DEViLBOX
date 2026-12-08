@@ -13,7 +13,7 @@
  * special channels on the right side of the pattern editor.
  */
 
-import React, { useCallback, useEffect, useRef, useState, lazy, Suspense } from 'react';
+import React, { useEffect, useRef, useState, lazy, Suspense } from 'react';
 import { PatternEditorCanvas } from '@/components/tracker/PatternEditorCanvas';
 import { GTU_COLUMNS } from './gtuAdapter';
 import { GTToolbar } from './GTToolbar';
@@ -43,7 +43,8 @@ export const GTUltraView: React.FC<{ width?: number; height?: number }> = () => 
   const containerRef = useRef<HTMLDivElement>(null);
   const [containerWidth, setContainerWidth] = useState(800);
   const [containerHeight, setContainerHeight] = useState(600);
-  const [ordersCollapsed, setOrdersCollapsed] = useState(false);
+  const ordersCollapsed = useUIStore(s => s.orderMatrixCollapsed);
+  const toggleOrderMatrixCollapsed = useUIStore(s => s.toggleOrderMatrixCollapsed);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -64,7 +65,6 @@ export const GTUltraView: React.FC<{ width?: number; height?: number }> = () => 
   useGTDAWKeyboardHandler(viewMode === 'daw');
   useGTUltraEngineInit();
 
-  const toggleOrdersCollapsed = useCallback(() => setOrdersCollapsed(v => !v), []);
 
   // DAW mode renders the modern visual editor
   if (viewMode === 'daw') {
@@ -113,7 +113,7 @@ export const GTUltraView: React.FC<{ width?: number; height?: number }> = () => 
             <GTOrderMatrix
               width={containerWidth}
               collapsed={ordersCollapsed}
-              onToggleCollapse={toggleOrdersCollapsed}
+              onToggleCollapse={toggleOrderMatrixCollapsed}
             />
           </div>
         </>

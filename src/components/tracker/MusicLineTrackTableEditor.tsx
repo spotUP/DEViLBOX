@@ -24,6 +24,7 @@ import { useTrackerStore, useFormatStore } from '@stores';
 import { useTransportStore } from '@stores/useTransportStore';
 import { useWasmPositionStore } from '@/stores/useWasmPositionStore';
 import { SongOrderMatrix } from '@/components/shared/SongOrderMatrix';
+import { useUIStore } from '@stores/useUIStore';
 import type { ColumnDef, FormatChannel, OnCellChange } from '@/components/shared/format-editor-types';
 import { headerChars } from '@/lib/tracker/caretGeometry';
 import { ML_TRACK_CMD_FLAG, ML_TRACK_CMD_END, ML_TRACK_CMD_JUMP, ML_TRACK_CMD_WAIT } from '@/lib/import/formats/MusicLineParser';
@@ -67,6 +68,8 @@ interface MusicLineTrackTableEditorProps {
 }
 
 export const MusicLineTrackTableEditor: React.FC<MusicLineTrackTableEditorProps> = ({ onSeek }) => {
+  const matrixCollapsed = useUIStore((s) => s.orderMatrixCollapsed);
+  const toggleOrderMatrixCollapsed = useUIStore((s) => s.toggleOrderMatrixCollapsed);
   const channelTrackTables = useFormatStore((state) => state.channelTrackTables);
   const setTrackEntry = useFormatStore((state) => state.setMusicLineTrackEntry);
   const channelTrackTransposes = useFormatStore((state) => state.channelTrackTransposes);
@@ -143,6 +146,8 @@ export const MusicLineTrackTableEditor: React.FC<MusicLineTrackTableEditorProps>
     <SongOrderMatrix
       label="TRACK TABLE"
       height={160}
+      collapsed={matrixCollapsed}
+      onToggleCollapse={toggleOrderMatrixCollapsed}
       formatColumns={formatColumns}
       formatChannels={formatChannels}
       currentRow={(isPlaying && wasmActive) ? Math.min(wasmSongPos, maxPositions - 1) : editPos}
