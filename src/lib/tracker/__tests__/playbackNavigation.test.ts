@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { resolveScrollRow, isManualRowNavAllowed } from '../playbackNavigation';
+import { resolveScrollRow, isManualRowNavAllowed, resolveFormatViewRow } from '../playbackNavigation';
 
 /**
  * M3: before this fix the pattern view hard-followed the play head whenever the
@@ -37,5 +37,19 @@ describe('playbackNavigation — scroll-lock policy (M3)', () => {
     it('is allowed while playing with follow OFF (scroll-lock live edit)', () => {
       expect(isManualRowNavAllowed(true, false)).toBe(true);
     });
+  });
+});
+
+/** Owner 2026-12-08: a wheel scratch froze format pattern views - the format engine pauses, its row freezes. */
+describe('resolveFormatViewRow during a scratch', () => {
+  const base = { rowsArePositions: false, hostPlaying: true, hostRow: 10, clockPlaying: true, clockRow: 10, cursorRow: 3, followPlayback: true, rowCount: 64 };
+  it('moves the grid row by the scratch offset from the frozen engine row', () => {
+    expect(resolveFormatViewRow({ ...base, scratchRowOffset: 5.25 })).toEqual({ row: 15, rideClock: false, scratchFraction: 0.25 });
+    expect(resolveFormatViewRow({ ...base, scratchRowOffset: -12.5 }).row).toBe(61);
+  });
+  it('leaves follow off, position matrices and no scratch alone', () => {
+    expect(resolveFormatViewRow({ ...base, followPlayback: false, scratchRowOffset: 5 }).row).toBe(3);
+    expect(resolveFormatViewRow({ ...base, rowsArePositions: true, scratchRowOffset: 5 }).row).toBe(10);
+    expect(resolveFormatViewRow({ ...base, scratchRowOffset: null })).toEqual({ row: 10, rideClock: true, scratchFraction: null });
   });
 });

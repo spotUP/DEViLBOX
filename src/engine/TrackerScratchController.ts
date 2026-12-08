@@ -152,6 +152,11 @@ export class TrackerScratchController {
     };
   }
 
+  /** Rows the scratch has moved the play head since it began (fractional, signed), null when no scratch runs. */
+  getScratchRowOffset(): number | null {
+    return this._isActive ? this.scratchRowOffset : null;
+  }
+
   // ── Initialization ───────────────────────────────────────────────────────
 
   /**

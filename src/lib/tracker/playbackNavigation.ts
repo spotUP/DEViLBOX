@@ -60,6 +60,10 @@ export interface FormatViewRowInput {
   /** The edit cursor's row. */
   cursorRow: number;
   followPlayback: boolean;
+  /** Rows a running scratch has moved the play head (fractional, signed), null when no scratch runs. */
+  scratchRowOffset?: number | null;
+  /** Rows in the grid, to wrap the scratched row like the scratch clock does. */
+  rowCount?: number;
 }
 
 /**
@@ -75,8 +79,18 @@ export interface FormatViewRowInput {
  * showed its cursor while the song played stepped once per pattern row
  * (PATTERN-MATRIX-SCROLL, owner 2026-10-14).
  */
-export function resolveFormatViewRow(i: FormatViewRowInput): { row: number; rideClock: boolean } {
+export function resolveFormatViewRow(i: FormatViewRowInput): { row: number; rideClock: boolean; scratchFraction: number | null } {
   const rideClock = !i.rowsArePositions && i.hostPlaying && i.clockPlaying;
   const playRow = rideClock ? i.clockRow : i.hostRow;
-  return { row: resolveScrollRow(i.hostPlaying, i.followPlayback, playRow, i.cursorRow), rideClock };
+  // A scratch pauses the format engine, so its row freezes where the scratch
+  // began; the play head is that row plus the scratch's own row offset. A
+  // matrix steps per pattern, which a scratch of a few rows never crosses.
+  const off = i.scratchRowOffset;
+  if (off != null && !i.rowsArePositions && i.hostPlaying && i.followPlayback) {
+    const len = i.rowCount && i.rowCount > 0 ? i.rowCount : Infinity;
+    const raw = playRow + Math.floor(off);
+    const row = len === Infinity ? Math.max(0, raw) : ((raw % len) + len) % len;
+    return { row, rideClock: false, scratchFraction: off - Math.floor(off) };
+  }
+  return { row: resolveScrollRow(i.hostPlaying, i.followPlayback, playRow, i.cursorRow), rideClock, scratchFraction: null };
 }

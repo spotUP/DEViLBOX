@@ -2422,7 +2422,10 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
           rowsArePositions: positions, hostPlaying: formatIsPlayingRef.current, hostRow: formatCurrentRowRef.current,
           clockPlaying: fps.isPlaying, clockRow: fps.row, cursorRow: formatCursorRef.current.rowIndex,
           followPlayback: useEditorStore.getState().followPlayback,
+          scratchRowOffset: getTrackerScratchController().getScratchRowOffset(),
+          rowCount: formatPatternSnapshotRef.current[0]?.length,
         });
+        if (view.scratchFraction !== null) smoothOffset = view.scratchFraction * rowHeightRef.current;
         const fpsActive = view.rideClock;
         isPlaying = positions ? formatIsPlayingRef.current : fpsActive;
         playRow = view.row;
@@ -2766,10 +2769,12 @@ export const PatternEditorCanvas: React.FC<PatternEditorCanvasProps> = React.mem
           const view = resolveFormatViewRow({
             rowsArePositions: formatRowsArePositionsRef.current, hostPlaying: newPlaying, hostRow: formatCurrentRowRef.current,
             clockPlaying: fps.isPlaying, clockRow: fps.row, cursorRow: formatCursorRef.current.rowIndex, followPlayback,
+            scratchRowOffset: getTrackerScratchController().getScratchRowOffset(),
+            rowCount: formatPatternSnapshotRef.current[0]?.length,
           });
           const fpsSmooth = view.rideClock;
           let newRow = view.row;
-          let smoothOffset = 0;
+          let smoothOffset = view.scratchFraction !== null ? view.scratchFraction * rowHeightRef.current : 0;
 
           if (viewFollows && fpsSmooth && fps.rowDuration > 0) {
             if (getEffectiveSmoothScrolling()) {
