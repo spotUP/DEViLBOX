@@ -1250,7 +1250,7 @@ export const FORMAT_THEME_PALETTES: FormatThemeRegistry = {
       },
       "chrome": {
         "panel": "#24272e",
-        "bevelLight": "#596070",
+        "bevelLight": "#4a505c",
         "bevelDark": "#0b0c10",
         "text": "#e8ecf2"
       },
@@ -3939,12 +3939,12 @@ export const CARD_STRUCTURES: Readonly<Record<string, CardStructure>> = {
     "grid": "tfmx",
     "font": "topaz",
     "bevel": [
-      "#eef1f6",
-      "#4a5060"
+      "#4a505c",
+      "#0b0c10"
     ],
-    "btnBg": "#c9cfda",
-    "btnBorder": "#8a92a3",
-    "btnText": "#0046d0"
+    "btnBg": "#353a45",
+    "btnBorder": "#4a505c",
+    "btnText": "#7ab0ff"
   },
   "musicline-editor": {
     "grid": "ml",
