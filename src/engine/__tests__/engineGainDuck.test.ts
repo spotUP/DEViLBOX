@@ -42,14 +42,16 @@ describe('ducking a chip engine on stop', () => {
     vi.useFakeTimers();
 
     // The real stop-path duck and the real disposeAllInstruments, on one engine
-    // whose only state is that the dispatch engine's output is routed.
+    // whose only state is that the dispatch engine's output is routed. Its own
+    // helpers (endReleaseFades...) are the real methods; any other field is an empty Map.
+    const proto = ToneEngine.prototype as unknown as Record<string, (...a: unknown[]) => void>;
+    const method = (k: string | symbol) => Object.getOwnPropertyDescriptor(proto, k)?.value as unknown;
     const engine = new Proxy({
       chipEngineDuck: new EngineGainDuck(),
       nativeEngineRouting: new Map([['FurnaceDispatchEngine', {}]]),
     } as Record<string | symbol, unknown>, {
-      get: (t, k) => (k in t ? t[k] : (t[k] = new Map())),
+      get: (t, k) => (k in t ? t[k] : typeof method(k) === 'function' ? method(k) : (t[k] = new Map())),
     });
-    const proto = ToneEngine.prototype as unknown as Record<string, (...a: unknown[]) => void>;
     proto.muteChipEngineOutputs.call(engine, 0);      // stop
     expect(g.gain.value).toBe(0);
     proto.disposeAllInstruments.call(engine);          // the next song's load

@@ -19,7 +19,6 @@ import { makeRowClock } from '../../lib/import/formats/stepRowClock';
 import { dwRowStartTick } from '../davidwhittaker/dwGridTicks';
 import { CINTER4_ROWS_PER_PATTERN } from '../../lib/import/formats/cinter4Music';
 import { uadeEditableLoadArgs } from '../uade/uadeLoadArgs';
-import { gridStartFrame } from './gridStartFrame';
 
 // ---------------------------------------------------------------------------
 // Engine registry types
@@ -102,7 +101,7 @@ export interface NativeEngineDescriptor {
   startAt?: (instance: WASMSingletonEngine, frame: number) => void | Promise<void>;
   /**
    * Engines without a row preview (so no rowStartFrame) name their seek target themselves: the unit startAt takes for grid
-   * row (`songPos`, `row`) of this song. Absent: the target is the row-preview frame.
+   * row (`songPos`, `row`) of this song. Absent or null: the target is the grid / row-preview frame below.
    */
   /**
    * 'grid': the frame comes from the song's grid clock (gridStartFrame), for engines whose worklet renders and
@@ -161,12 +160,13 @@ const GRID_FRAME_SEEK = {
 /**
  * TFMX start frame: the parser's timing table holds each grid row's time in 50 Hz jiffies from the decoder's own
  * speed / rate walk (TFMXParser stepJiffiesPerTick); the grid's speed / BPM is only a scroll pace, so gridStartFrame
- * would land elsewhere. A song without the table (none parsed) falls back to the grid clock.
+ * would land elsewhere. A song without the table (none parsed) gives null: the router then takes the grid clock
+ * (startFrames 'grid'). Calling gridStartFrame here would pull its dj/dub imports into this leaf registry.
  */
 export function tfmxStartFrame(song: TrackerSong, songPos: number, row: number, sampleRate: number): number | null {
   const pattern = song.songPositions[songPos] ?? songPos;
   const at = song.tfmxTimingTable?.find((e) => e.patternIndex === pattern && e.row === row);
-  return at ? Math.round((at.cumulativeJiffies * sampleRate) / 50) : gridStartFrame(song, songPos, row, sampleRate);
+  return at ? Math.round((at.cumulativeJiffies * sampleRate) / 50) : null;
 }
 
 /** Registry field of an engine whose instance loops Play Pattern itself (instance `setPatternLoop`, worklet `setLoop`). */

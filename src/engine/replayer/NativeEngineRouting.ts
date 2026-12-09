@@ -768,11 +768,10 @@ export async function startNativeEngines(
         // start unless told, so move it to the position's frame first. Position 0 row 0 stays the plain play path.
         if (desc.startAt && startPosition && (startPosition.songPos > 0 || startPosition.row > 0)) {
           const sampleRate = instance.output.context.sampleRate;
-          const frame = desc.startTargetOf
-            ? desc.startTargetOf(song, startPosition.songPos, startPosition.row, sampleRate)
-            : desc.startFrames === 'grid'
+          const frame = desc.startTargetOf?.(song, startPosition.songPos, startPosition.row, sampleRate)
+            ?? (desc.startFrames === 'grid'
               ? gridStartFrame(song, startPosition.songPos, startPosition.row, sampleRate)
-              : await rowStartFrame(song, startPosition.songPos, startPosition.row);
+              : await rowStartFrame(song, startPosition.songPos, startPosition.row));
           if (frame !== null && frame > 0) await desc.startAt(instance, frame);
         }
         const startMs = _pendingStartMs.get(desc.key);
