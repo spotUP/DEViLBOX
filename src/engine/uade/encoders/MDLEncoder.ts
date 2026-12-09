@@ -145,7 +145,7 @@ function encodeMDLTrack(rows: TrackerCell[]): Uint8Array {
     if (flags & MDLNOTE_NOTE) {
       // MDL note: 1-based, >120 = key-off
       if (note === 97) parts.push(0xFF); // key-off
-      else parts.push(note); // 1-based XM note = 1-based MDL note
+      else parts.push(note + 12); // grid (FT2 naming) + 12 = MDL / OpenMPT note
     }
     if (flags & MDLNOTE_SAMPLE) parts.push(instr);
     if (flags & MDLNOTE_VOLUME) {

@@ -408,7 +408,7 @@ function createSamplerInstrument16(
     sample: {
       audioBuffer: wavBuf,
       url:         dataUrl,
-      baseNote:    'C3',
+      baseNote:    'C4',
       detune:      0,
       loop:        hasLoop,
       loopType:    hasLoop ? 'forward' as const : 'off' as const,
@@ -684,7 +684,8 @@ export async function parseMDLFile(
                   if (nb > 120) {
                     cell.note = 97; // key-off
                   } else {
-                    cell.note = nb; // 1-based MDL note = 1-based XM note
+                    // MDL note = OpenMPT note; the grid names it in FT2 naming, 12 lower.
+                    cell.note = nb > 12 && nb <= 108 ? nb - 12 : 0;
                   }
                 }
 
@@ -857,7 +858,7 @@ export async function parseMDLFile(
           } else {
             instruments[sampleIndex] = createSamplerInstrument(
               sampleIndex, smpName || '',
-              smpRaw, Math.round(smpVolume * 64 / 255), sampleRate, loopStart, loopEnd,
+              smpRaw, Math.round(smpVolume * 64 / 255), sampleRate, loopStart, loopEnd, true,
             );
           }
           continue;
@@ -892,7 +893,7 @@ export async function parseMDLFile(
           }
           instruments[sampleIndex] = createSamplerInstrument(
             sampleIndex, smpName || '',
-            pcm8, Math.round(smpVolume * 64 / 255), sampleRate, loopStart, loopEnd,
+            pcm8, Math.round(smpVolume * 64 / 255), sampleRate, loopStart, loopEnd, true,
           );
         }
       }
@@ -944,7 +945,7 @@ export async function parseMDLFile(
 
   return {
     name:            songTitle || filename.replace(/\.[^/.]+$/i, ''),
-    format:          'MOD' as TrackerFormat,
+    format:          'XM' as TrackerFormat,
     patterns,
     instruments:     instrumentsList,
     songPositions:   finalPositions,

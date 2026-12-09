@@ -70,7 +70,7 @@ function encodeTrack(cells: Array<TrackerCell | undefined>, warn: (m: string) =>
     const body: number[] = [];
     if (note) {
       if (note === KEYOFF) body.push(0xFF);
-      else if (note >= 1 && note <= 120) body.push(note);
+      else if (note >= 1 && note <= 108) body.push(note + 12);
       else { warn(`note ${note} is outside MDL's range and was dropped`); body.push(0); }
       flags |= 1;
     }

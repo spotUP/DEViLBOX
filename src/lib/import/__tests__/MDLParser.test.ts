@@ -43,7 +43,7 @@ describe('parseMDLFile — mayday.mdl (Golden Zolee)', () => {
   it('returns correct format and basic metadata', async () => {
     const ab = loadFile(MAYDAY);
     const song = await parseMDLFile(ab, 'mayday.mdl');
-    expect(song.format).toBe('MOD');
+    expect(song.format).toBe('XM');
     expect(song.numChannels).toBeGreaterThan(0);
     expect(song.initialBPM).toBeGreaterThan(0);
     expect(song.initialSpeed).toBeGreaterThan(0);
