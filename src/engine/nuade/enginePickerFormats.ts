@@ -29,6 +29,7 @@ export const NO_ENGINE_CHOICE: Readonly<Record<string, string>> = {
   moshPacker: 'UADE plays the audio', multiMediaSound: 'UADE plays the audio', musicMaker4V: 'UADE plays the audio',
   musicMaker8V: 'UADE plays the audio', nickPellingPacker: 'UADE plays the audio', novoTradePacker: 'UADE plays the audio',
   paulTonge: 'UADE plays the audio', tcbTracker: 'UADE plays the audio', titanicsPacker: 'UADE plays the audio',
+  soprol: 'UADE plays the audio',
 };
 
 /** Keys whose route plays UADE when nothing is stored (it picks our parser only on 'native'). */

@@ -17,7 +17,7 @@ describe('engine picker list', () => {
     const ids = ENGINE_PICKER_FORMATS.map((f) => f.id);
     expect(new Set(ids).size).toBe(ids.length);
     expect(ENGINE_PICKER_FORMATS.filter((f) => f.role === 'own').map((f) => f.prefKey).sort()).toEqual([
-      'digi', 'iceTracker', 'jochenHippelST', 'kris', 'mod', 'sidmon1', 'soprol', 'steveTurner', 'tfmx', 'xTracker',
+      'digi', 'iceTracker', 'jochenHippelST', 'kris', 'mod', 'sidmon1', 'steveTurner', 'tfmx', 'xTracker',
     ]);
   });
 
