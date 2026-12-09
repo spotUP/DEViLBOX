@@ -53,6 +53,38 @@ interface UseSIDInfoDialogOptions {
   onClose: () => void;
 }
 
+/**
+ * DeepSID composer profile + HVSC file info (STIL, tags, lengths) of the loaded
+ * SID, shared by the inline SID info strip and the full SID info dialog.
+ */
+export function useSIDComposerInfo(author: string | undefined, title: string | undefined) {
+  const [composer, setComposer] = useState<ComposerData | null>(null);
+  const [composerLoading, setComposerLoading] = useState(false);
+  const [fileInfo, setFileInfo] = useState<DeepSIDFileInfo | null>(null);
+
+  useEffect(() => {
+    setComposer(null);
+    if (!author) return;
+    let cancelled = false;
+    setComposerLoading(true);
+    fetchComposerProfile({ author })
+      .then((result) => { if (!cancelled && result.found) setComposer(result); })
+      .finally(() => { if (!cancelled) setComposerLoading(false); });
+    return () => { cancelled = true; };
+  }, [author]);
+
+  useEffect(() => {
+    setFileInfo(null);
+    if (!composer?.fullname || !title) return;
+    let cancelled = false;
+    fetchFileInfoByPath(composer.fullname + '/' + title.replace(/\s+/g, '_') + '.sid')
+      .then((info) => { if (!cancelled && info) setFileInfo(info); });
+    return () => { cancelled = true; };
+  }, [composer?.fullname, title]);
+
+  return { composer, composerLoading, fileInfo };
+}
+
 export function useSIDInfoDialog({ onClose }: UseSIDInfoDialogOptions) {
   // ── Store subscriptions ────────────────────────────────────────────────────
   const { sidMetadata, setSidMetadata, songDBInfo } = useFormatStore(
@@ -63,14 +95,13 @@ export function useSIDInfoDialog({ onClose }: UseSIDInfoDialogOptions) {
     }))
   );
 
+  const { composer, composerLoading, fileInfo } = useSIDComposerInfo(sidMetadata?.author, sidMetadata?.title);
+
   const sidEngine = useSettingsStore((s) => s.sidEngine);
   const setSidEngine = useSettingsStore((s) => s.setSidEngine);
   const sidHwMode = useSettingsStore((s) => s.sidHardwareMode);
 
   // ── Local state ────────────────────────────────────────────────────────────
-  const [composer, setComposer] = useState<ComposerData | null>(null);
-  const [composerLoading, setComposerLoading] = useState(false);
-  const [fileInfo, setFileInfo] = useState<DeepSIDFileInfo | null>(null);
   const [tunes, setTunes] = useState<ComposerTune[]>([]);
   const [tunesTotal, setTunesTotal] = useState(0);
   const [showAllTunes, setShowAllTunes] = useState(false);
@@ -155,28 +186,6 @@ export function useSIDInfoDialog({ onClose }: UseSIDInfoDialogOptions) {
 
   // ── Data fetching effects ──────────────────────────────────────────────────
 
-  // Fetch composer profile when author changes
-  useEffect(() => {
-    if (!sidMetadata?.author) return;
-    setComposerLoading(true);
-    fetchComposerProfile({ author: sidMetadata.author })
-      .then((result) => {
-        if (result.found) setComposer(result);
-      })
-      .finally(() => setComposerLoading(false));
-  }, [sidMetadata?.author]);
-
-  // Fetch file info from DeepSID (for tags, YouTube, lengths)
-  useEffect(() => {
-    if (!sidMetadata?.title) return;
-    if (composer?.fullname && sidMetadata.title) {
-      fetchFileInfoByPath(
-        composer.fullname + '/' + sidMetadata.title.replace(/\s+/g, '_') + '.sid'
-      ).then((info) => {
-        if (info) setFileInfo(info);
-      });
-    }
-  }, [composer?.fullname, sidMetadata?.title]);
 
   // Fetch discography
   useEffect(() => {

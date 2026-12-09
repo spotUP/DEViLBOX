@@ -15,7 +15,8 @@ import { setSongLoadPhase, useSongLoadStore, throwIfSongLoadCancelled } from '@/
 import type { InstrumentConfig } from '@/types/instrument';
 import type { Pattern } from '@/types';
 import { useTrackerStore } from '@/stores/useTrackerStore';
-import { useFormatStore } from '@/stores/useFormatStore';
+import { useFormatStore, type FormatStore } from '@/stores/useFormatStore';
+import type { TrackerSong } from '@/engine/TrackerReplayer';
 import { useInstrumentStore, buildInstrumentConfig } from '@/stores/useInstrumentStore';
 import { useTransportStore } from '@/stores/useTransportStore';
 import { useUIStore } from '@/stores/useUIStore';
@@ -66,6 +67,52 @@ async function stopActivePlaybackForIncomingSong(
 // THE single import function for all tracker modules (MOD/XM/IT/S3M/FUR/DMF/
 // Amiga/UADE/etc.). Called by ImportModuleDialog's onImport callback from both
 // every view. All other import paths are dead — this is the one.
+
+/**
+ * The SID info strip / DeepSID dialog data of a C64 song, or null for every
+ * other song. Decided by content, never by the .sid extension: a PSID/RSID
+ * header (the file, or the PSID a SID-Wizard/SID Factory II parser built),
+ * a CheeseCutter store payload, or a GoatTracker .sng name block. Amiga
+ * SidMon .sid files have none of these and stay null.
+ */
+export function sidMetadataOf(
+  song: Pick<TrackerSong, 'c64SidFileData' | 'cheeseCutterStoreData'> & { goatTrackerSng?: Uint8Array },
+  fileBuf: ArrayBuffer | null,
+  subsong: number | undefined,
+): FormatStore['sidMetadata'] {
+  const psid = parseSIDHeader(song.c64SidFileData ?? (fileBuf ? new Uint8Array(fileBuf) : new Uint8Array(0)));
+  if (psid) {
+    return {
+      format: psid.format, version: psid.version,
+      title: psid.title, author: psid.author, copyright: psid.copyright,
+      chipModel: psid.chipModel, clockSpeed: psid.clockSpeed,
+      subsongs: psid.subsongs, defaultSubsong: psid.defaultSubsong,
+      currentSubsong: subsong ?? psid.defaultSubsong,
+      secondSID: psid.secondSID, thirdSID: psid.thirdSID,
+    };
+  }
+  const base = { version: 0, chipModel: 'Unknown' as const, clockSpeed: 'Unknown' as const, defaultSubsong: 0, secondSID: false, thirdSID: false };
+  const cc = song.cheeseCutterStoreData;
+  if (cc) {
+    return {
+      ...base, format: 'CheeseCutter', version: cc.version,
+      title: cc.title, author: cc.author, copyright: cc.release,
+      chipModel: cc.sidModel === 1 ? '8580' : '6581', clockSpeed: cc.clock === 1 ? 'NTSC' : 'PAL',
+      subsongs: Math.max(1, cc.subtuneCount), currentSubsong: subsong ?? 0,
+    };
+  }
+  const gt = song.goatTrackerSng;
+  // GoatTracker 2 .sng (GTS3-5): magic, then 32-byte name, author, copyright, then the subtune count.
+  if (gt && gt.length > 100 && String.fromCharCode(gt[0], gt[1], gt[2]) === 'GTS') {
+    const str = (o: number) => String.fromCharCode(...gt.subarray(o, o + 32)).replace(/\0.*$/s, '').trim();
+    return {
+      ...base, format: 'GoatTracker',
+      title: str(4), author: str(36), copyright: str(68),
+      subsongs: Math.max(1, gt[100]), currentSubsong: subsong ?? 0,
+    };
+  }
+  return null;
+}
 
 export async function importTrackerModule(
   info: ModuleInfo,
@@ -122,16 +169,7 @@ async function importTrackerModuleUnloaded(
   const song = await parseModuleToSong(file, options.subsong, options.uadeMetadata, options.midiOptions, options.companionFiles);
   // The PSID the song plays, not the file opened: a SID-Wizard .swm becomes a PSID in the parser,
   // and its SID badge / info dialog (Chip Model Override) must see that header.
-  const sidBytes = song.c64SidFileData ?? (buf ? new Uint8Array(buf) : null);
-  const sidInfo = sidBytes ? parseSIDHeader(sidBytes) : null;
-  useFormatStore.getState().setSidMetadata(sidInfo ? {
-    format: sidInfo.format, version: sidInfo.version,
-    title: sidInfo.title, author: sidInfo.author, copyright: sidInfo.copyright,
-    chipModel: sidInfo.chipModel, clockSpeed: sidInfo.clockSpeed,
-    subsongs: sidInfo.subsongs, defaultSubsong: sidInfo.defaultSubsong,
-    currentSubsong: options.subsong ?? sidInfo.defaultSubsong,
-    secondSID: sidInfo.secondSID, thirdSID: sidInfo.thirdSID,
-  } : null);
+  useFormatStore.getState().setSidMetadata(sidMetadataOf(song, buf, options.subsong));
   // The song keeps the companions it was opened with (a parser that does not store them, KDM): a reparse of the edited module needs them.
   if (options.companionFiles?.size && !song.uadeCompanionFiles) song.uadeCompanionFiles = options.companionFiles;
   if (!song.patterns.length) {
@@ -289,6 +327,8 @@ export async function loadSongFile(file: File, options: FileLoadOptions, preRead
         originalModuleData: null,
         engine: { goatTrackerData: gtSong },
       }, 'import');
+      // The SID info strip: a compiled .sid keeps its PSID header, a .sng its own name block.
+      useFormatStore.getState().setSidMetadata(sidMetadataOf({ goatTrackerSng: gtSong }, gtBuf, 0));
 
       return {
         success: true,
